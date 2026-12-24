@@ -1,6 +1,6 @@
 import { prisma } from "../../../lib/server/db.ts";
 import type { ClipType } from "../files.ts";
-import type { ClipFailed } from "../states.ts";
+import { clipIdOf, type ClipFailed } from "../states.ts";
 import { tellCreator } from "./notices.ts";
 
 interface Pending {
@@ -12,12 +12,13 @@ interface Pending {
 }
 
 /** Only a sent round. A replacement in a post that was sent back can be here for a day before it is sent. */
-export const toMake = () => prisma().$queryRaw<Pending[]>`
+export const toMake = (only?: { post: string; round: number }) => prisma().$queryRaw<Pending[]>`
   SELECT c."postId", c.round, c.type, c.tries, p.state::text AS state
   FROM "CreatorPost" p JOIN "FanClip" c ON c."postId" = p.id
   JOIN "FanClipSent" s ON s."postId" = p.id AND s.round = c.round AND s.at = p."sentAt"
   WHERE p.state IN ('making', 'sent_back', 'shown', 'taken_down')
     AND c."encodedAt" IS NULL AND c."cameAt" IS NOT NULL AND c.failed IS NULL
+    AND (${only?.post ?? null}::text IS NULL OR p.id = ${only?.post ?? null}::text AND c.round = ${only?.round ?? null}::int)
   ORDER BY p."sentAt", p.id`;
 
 type Sizes = { width: number; height: number; durationMs: number; sizes: number[] };
@@ -44,6 +45,9 @@ export const recordEncoding = ({ postId, round, state }: Pending, tries: number,
     }
     const { width, height, durationMs, sizes } = result;
     const { count } = await tx.fanClip.updateMany({ where, data: { tries, width, height, durationMs, sizes, encodedAt: now } });
-    if (count && state === "making") await tx.creatorPost.update({ where: { id: postId }, data: { state: "waiting" } });
+    if (count && state === "making") {
+      await tx.creatorPost.update({ where: { id: postId }, data: { state: "waiting" } });
+      await tx.aiLook.create({ data: { kind: "fan_clip", thingId: clipIdOf(postId, round), personId: post.creatorUserId, state: "waiting", at: now, dueAt: now } });
+    }
     return count === 1;
   });

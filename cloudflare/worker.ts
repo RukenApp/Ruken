@@ -4,7 +4,20 @@
 // wrangler.jsonc without one shows as a failed run instead of doing nothing.
 import app from "../.svelte-kit/cloudflare/_worker.js";
 
-export { ClipEncoder } from "./encoder/durable-object.ts";
+import { ClipEncoder as Encoder, type EncoderEnv } from "./encoder/durable-object.ts";
+
+/** Keep the built app and its jobs credential out of the encoder and the container. */
+export class ClipEncoder extends Encoder {
+  constructor(ctx: DurableObjectState, env: Env & EncoderEnv) {
+    super(ctx, env, async (post, round) => {
+      const response = await app.fetch(new Request("http://ruken.internal/jobs/look-clip", {
+        method: "POST", headers: { authorization: `Bearer ${env.JOBS_SECRET ?? ""}`, "content-type": "application/json" },
+        body: JSON.stringify({ post, round }),
+      }), env, ctx);
+      if (!response.ok) throw new Error("The fan clip job did not answer");
+    });
+  }
+}
 
 const JOBS: Readonly<Record<string, readonly string[]>> = {
   // 09:17 UTC every day: the books (slice 10), then the account purge (slice 3). With no payment provider the first does nothing.

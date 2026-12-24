@@ -4,7 +4,7 @@ import { mostOf } from "../../lib/server/ai-cost.ts";
 import type { Looker } from "../../lib/server/looker.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import type { Answer, Decider } from "../actions/actions.ts";
-import { gate } from "../creators/creators.ts";
+import { fanClipsToEncode, gate } from "../creators/creators.ts";
 import { finishRemovals } from "../games/games.ts";
 import type { MessageChecks } from "../gethelp/gethelp.ts";
 import { dropTaken, lookAtGrown } from "../profiles/profiles.ts";
@@ -231,6 +231,11 @@ export async function sweepLooks({ looker, looks, files, auth }: LookRoot, clock
   const now = () => new Date(clock.epochMs()), run = { looker, looks, files, auth, clock, wait, until: clock.epochMs() + SWEEP_MS };
   await lockReturned(run);
   await closeOld(now());
+  // If the alarm never reached the app, record its finished rounds before taking the hourly queue.
+  if (auth && gate({ auth }, "uploads", undefined, undefined, clock)) {
+    try { await fanClipsToEncode(files, clock); }
+    catch { captureException(new Error("Fan clip sizes could not be recorded")); }
+  }
   try {
     await lookAtGrown(looker, clock);
   } catch { captureException(new Error("What someone put up before they turned 18 doesn't wait for a look yet")); }

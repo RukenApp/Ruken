@@ -26,7 +26,8 @@ export function fakeEncoder(files: FileStore, repo: LadderRepository): ClipEncod
       for (const size of sizes) await files.put(folder + size + ".mp4", bytes);
       await files.put(folder + "poster.jpg", poster);
       if (look) {
-        await files.put(lookFolderOf(key) + "001.jpg", poster);
+        const count = fan ? Math.ceil(facts.durationMs / 1000) : 1;
+        for (let n = 1; n <= count; n++) await files.put(lookFolderOf(key) + String(n).padStart(3, "0") + ".jpg", poster);
         // The made-up checker reads its markers from here.
         if (facts.hasAudio) await files.put(lookFolderOf(key) + "sound.m4a", bytes);
       }

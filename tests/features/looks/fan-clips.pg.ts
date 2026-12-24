@@ -8,6 +8,7 @@ import { setAiLimit } from "../../../src/features/record/record.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { createFakeLooker, type Look, type Looker } from "../../../src/lib/server/looker.ts";
 import { POST } from "../../../src/routes/jobs/look-clip/+server.ts";
+import { empty } from "../../support/empty.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
@@ -57,10 +58,7 @@ beforeEach(async () => {
   asked = [];
   held = [];
   during = noWait;
-  const kept = ["StaffRecord", "ChildSafetyCase", "AiCall"];
-  for (const table of kept) await db.$executeRawUnsafe(`ALTER TABLE "${table}" DISABLE TRIGGER USER`);
-  await db.$executeRaw`TRUNCATE "User", "Game", "StaffRecord", "ChildSafetyCase", "AiCall", "AiLook", "AiFlag", "AiHold", "AiBudget", "StaffSwitch", "RateLimit" CASCADE`;
-  for (const table of kept) await db.$executeRawUnsafe(`ALTER TABLE "${table}" ENABLE TRIGGER USER`);
+  await empty(db, "User", "Game", "StaffRecord", "ChildSafetyCase", "AiCall", "AiLook", "AiFlag", "AiHold", "AiBudget", "StaffSwitch", "RateLimit");
   for (const id of ["maker", "creator"]) await db.user.create({ data: { id, name: id, email: id + "@example.test", adultOn: new Date("2000-01-01"), countryCode: "US", regionCode: "IL" } });
   await db.game.create({ data: { id: "game", publicId: "gamefilesa", slug: "moon-hop", name: "Moon Hop", makerUserId: "maker", oneLine: "Hop from crater to crater.",
     playsOn: "computer_only", repoFullName: "example/moon-hop", ageRating: "age_7", genres: ["racing"] } });
@@ -68,22 +66,31 @@ beforeEach(async () => {
   await limit(25_000_000);
 });
 
-async function waiting(says = "Look here", sound?: string) {
+async function waiting(says = "Look here", sound?: string, making = false) {
   const at = now(), facts = { width: 320, height: 240, durationMs: 15_000, sizes: [240] };
   const { id } = await db.creatorPost.create({ data: { kind: "clip", state: "draft", creatorUserId: "creator", gameId: "game", createdAt: at,
-    clip: { create: { ...facts, type: "video/webm", bytes: 1000, uploads: 1, round: 1, cameAt: at, encodedAt: at, says } } } });
+    clip: { create: { ...!making && { ...facts, encodedAt: at }, type: "video/webm", bytes: 1000, uploads: 1, round: 1, cameAt: at, says } } } });
   await db.fanClipSent.create({ data: { postId: id, round: 1, at } });
   await db.creatorPost.update({ where: { id }, data: { state: "making", sentAt: at } });
-  await db.creatorPost.update({ where: { id }, data: { state: "waiting" } });
+  if (!making) await db.creatorPost.update({ where: { id }, data: { state: "waiting" } });
   const key = originalOf(id, 1, "video/webm"), thingId = clipIdOf(id, 1), folder = lookFolderOf(key);
   await files.put(key, bytes("original"));
   await files.put(factsKeyOf(key), bytes(JSON.stringify({ ...facts, hasAudio: sound !== undefined })));
   for (let i = 1; i <= 15; i++) await files.put(folder + String(i).padStart(3, "0") + ".jpg", bytes("still " + String(i)));
   if (sound !== undefined) await files.put(folder + "sound.m4a", bytes(sound));
   const row = { kind: "fan_clip", thingId, personId: "creator", at, dueAt: at, state: "waiting" } as const;
-  await db.aiLook.create({ data: row });
+  if (!making) await db.aiLook.create({ data: row });
   return { id, key, folder, thingId, row: { ...row, round: 1, tries: 1, said: null, scores: null, aiCallId: null } satisfies Row };
 }
+
+it("recovers an encoded round when the alarm never reached the app", async () => {
+  const clip = await waiting("Good game", undefined, true);
+  expect(await db.aiLook.count()).toBe(0);
+  await sweep();
+  expect((await post(clip.id)).state).toBe("shown");
+  expect(await db.aiLook.count({ where: { thingId: clip.thingId, state: "done" } })).toBe(1);
+  expect(await one(clip.thingId)).toBe(0);
+});
 
 it("takes only the named round, once, and reserves the picture budget for speech and stills separately", async () => {
   const other = await waiting(), clip = await waiting("Call 312-555-0101", "[gore 3]");

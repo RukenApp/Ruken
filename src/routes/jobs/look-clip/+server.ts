@@ -1,6 +1,6 @@
 import type { RequestHandler } from "@sveltejs/kit";
 import { empty, noStore } from "../../../features/actions/actions.ts";
-import { clipIdOf, gate } from "../../../features/creators/creators.ts";
+import { clipIdOf, fanClipsToEncode, gate } from "../../../features/creators/creators.ts";
 import { lookAtClip } from "../../../features/looks/looks.ts";
 import { hasJobSecret } from "../../../lib/server/job-secret.ts";
 
@@ -12,5 +12,6 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   if (!input || typeof input !== "object" || !("post" in input) || !("round" in input) ||
     typeof input.post !== "string" || !/^[a-z][a-z0-9]{23}$/.test(input.post) ||
     typeof input.round !== "number" || !Number.isSafeInteger(input.round) || input.round < 1 || input.round > 999_999_999) return empty(400);
+  await fanClipsToEncode(locals.root.files, undefined, { post: input.post, round: input.round });
   return Response.json({ taken: await lookAtClip(locals.root, clipIdOf(input.post, input.round)) }, { headers: noStore });
 };

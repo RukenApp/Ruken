@@ -7,7 +7,6 @@ import { aiStops, looksOn } from "../record/record.ts";
 import { originalOf } from "./files.ts";
 import { gate, SINCE } from "./gates.ts";
 import { CLIP_BYTES, FOLLOWED_BACK_MS, FOLLOWED_MOST, UNSENT_MS } from "./limits.ts";
-import { notBuilt } from "./not-built.ts";
 import type { PostCard, SeenPost } from "./ports.ts";
 import type { Asker, Person } from "./states.ts";
 import { cardsOf } from "./store/cards.ts";
@@ -106,9 +105,9 @@ export async function countPost(seen: SeenPost, what: "watched" | "played", cloc
 }
 
 /** Record what finished and put the rest back on the line. Only the line knows if a third try is still running. */
-export async function fanClipsToEncode(files: FileStore, clock: Clock = systemClock): Promise<string[]> {
+export async function fanClipsToEncode(files: FileStore, clock: Clock = systemClock, only?: { post: string; round: number }): Promise<string[]> {
   const keys: string[] = [];
-  for (const clip of await toMake()) {
+  for (const clip of await toMake(only)) {
     const key = originalOf(clip.postId, clip.round, clip.type);
     try {
       const facts = await fanFacts(files, key);

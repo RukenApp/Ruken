@@ -10,7 +10,7 @@ const maker = "clips/abcdefghij/wide-0123456789abcdef.mov";
 
 /** Keep the object and bucket across restarts. Like an alarm in Workers, ring once at a time, but accept
  * new requests at any point, including in the middle of an encode. */
-function lineOf() {
+function lineOf(look?: (post: string, round: number) => Promise<void>) {
   const jobs = new Map<string, unknown>(), files = new Map<string, string>(), made: string[] = [];
   let when: number | null = null, pending = Promise.resolve(), running = 0, most = 0;
   const storage = {
@@ -44,7 +44,7 @@ function lineOf() {
       return container.answer(key);
     } }),
   };
-  const restart = () => new ClipEncoder({ storage, container }, { GAME_FILES: bucket });
+  const restart = () => new ClipEncoder({ storage, container }, { GAME_FILES: bucket }, look);
   const encoder = restart();
   const queue = async (n: number) => {
     files.set(fan(n), fan(n));
@@ -98,6 +98,22 @@ it("waits for makers, except removed clips and those that gave up or wait an hou
   line.files.set("undo/later/note", JSON.stringify([maker]));
   await line.ring();
   expect(line.made).toEqual([fan(1), fan(2), fan(3)]);
+});
+
+it("asks for just the completed round and advances even when the app is down", async () => {
+  const calls: [string, number][] = [];
+  const line = lineOf(async (post, round) => {
+    calls.push([post, round]);
+    throw new Error("App down");
+  });
+  await line.queue(7);
+  await line.queue(8);
+  line.files.set(factsKeyOf(fan(7)), "done");
+  await line.ring();
+  await line.ring();
+  expect(calls).toEqual([["abcdefghijklmnopqrstuvwx", 7]]);
+  expect(line.made).toEqual([fan(8)]);
+  expect(line.when()).toBeNull();
 });
 
 it("no instance costs no try, a crash goes to the tail, and three tries are all", async () => {
