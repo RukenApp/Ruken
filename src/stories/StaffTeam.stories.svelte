@@ -25,6 +25,7 @@
 <Story asChild name="Team added"><Team onback={() => {}} {view} said="Ivy Chen is on staff. Tell them to sign in at ruken.io/staff/sign-in." /></Story>
 <Story asChild name="AddPerson blank"><Team onback={() => {}} {view} sample={{}} /></Story>
 <Story asChild name="AddPerson found"><Team onback={() => {}} {view} sample={{ typed: "ivy", found: ivy, job: "help" }} /></Story>
+<Story asChild name="AddPerson with strikes"><Team onback={() => {}} {view} sample={{ typed: "ivy", found: { ...ivy, strikeCount: 2 }, job: "checker" }} /></Story>
 <Story asChild name="AddPerson for a Lead"><Team onback={() => {}} view={lead} sample={{ typed: "ivy", found: ivy }} /></Story>
 <Story asChild name="AddPerson nobody"><Team onback={() => {}} {view} sample={{ typed: "ivvy", look: "none" }} /></Story>
 <Story asChild name="AddPerson suspended"><Team onback={() => {}} {view} sample={{ typed: "ivy", found: { ...ivy, state: "paused" }, job: "help" }} /></Story>

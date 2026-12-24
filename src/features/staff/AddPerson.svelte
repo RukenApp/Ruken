@@ -100,7 +100,10 @@
       {#if look === "looking"}<p>{words.shell.loading}</p>
       {:else if look === "none"}<p>{w.none}</p>
       {:else if found}
-        <Row title={found.name} line={not || w.since(since!)}>{#snippet picture()}<span aria-hidden="true"><Face name={found!.name} /></span>{/snippet}</Row>
+        <Row title={found.name} >
+          {#snippet line()}{(not || w.since(since!)) + (found!.strikeCount ? " · " : "")}{#if found!.strikeCount}<b data-strikes>{words.standing.count(found!.strikeCount)}</b>{/if}{/snippet}
+          {#snippet picture()}<span aria-hidden="true"><Face name={found!.name} /></span>{/snippet}
+        </Row>
       {/if}
     </div>
   </div>
@@ -116,6 +119,7 @@
 
 <style>
   .who, .job { display: grid; gap: var(--space-2); min-width: 0; }
+  b { color: var(--chalk); font-weight: var(--weight-strong); }
   h3, p { margin: 0; }
   h3 { font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text); }
   .hint { color: var(--sage); font-size: var(--text-sm); }
