@@ -36,6 +36,6 @@ export const promised = (place: Streams, ms = PLACE_WAIT_MS): Streams => ({
   },
 });
 
-/** Production asks nobody until Ruken has an app of its own at a place, and never uses the fake. */
+/** Production asks nobody until Ruken has an app of its own at a place, and never uses the fake. Anything but a clear no is production, as in `gate()`. */
 export const streamsOf = (root: { auth: Pick<AppRoot["auth"], "production" | "baseURL"> }, place: Place, clock: Clock = systemClock): Streams =>
-  root.auth.production ? off : promised(fakeStreams(place, root.auth.baseURL, clock));
+  root.auth.production === false ? promised(fakeStreams(place, root.auth.baseURL, clock)) : off;

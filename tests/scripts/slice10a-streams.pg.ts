@@ -65,7 +65,7 @@ const wrong = live + move(down) + close(), takenDown = wrong + stop() + commit, 
 /** The Owner says that a locked stream isn't harm. One that was taken down before goes back to that. */
 const notHarm = move({ ...over, lockedAt: "NULL" }), stillDown = move({ state: "'taken_down'", lockedAt: "NULL" });
 /** A clip that waits for its look. */
-const clip = post("p", { kind: "'clip'", state: "'draft'", shownAt: "NULL" }) + `INSERT INTO "FanClip" ("postId",type,bytes) VALUES ('p','video/mp4',1);
+const clip = post("p", { kind: "'clip'", state: "'draft'", shownAt: "NULL" }) + `INSERT INTO "FanClip" ("postId",uploads,round,"cameAt",type,bytes) VALUES ('p',1,1,now(),'video/mp4',1);
   INSERT INTO "FanClipSent" ("postId",round,at) VALUES ('p',1,now());` + move({ state: "'making'", sentAt: "now()" }) + move({ state: "'waiting'" });
 const closed = (user: string) => `UPDATE "User" SET name='',email='gone-${user}@test.ruken.invalid',"phoneNumber"=NULL,status='deleted' WHERE id='${user}';`;
 const answered = { closedAt: "now()", closedAs: "'left_up'" };

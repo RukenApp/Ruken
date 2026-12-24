@@ -66,14 +66,24 @@ export const ROUTES = {
   "/api/money/creators/questions": pool,
   "/api/v1/money/creators": pool,
 
-  // It sweeps what each of these keeps, and touches no row while all of them are shut.
-  "/jobs/creators": ["uploads", "streams", "brings"],
   // The fake's own pages.
   "/studio/creator/streams/fake/[page]": [],
 } satisfies Record<string, Doors>;
 export type Address = keyof typeof ROUTES;
 
-const DOOR_OF: Record<PostKind, Gate> = { clip: "uploads", stream: "streams" };
+/**
+ * What asks no gate, by address and command: cleaning up, deleting one's own post and unlinking one's own channel. A gate that is shut again
+ * must never keep somebody from taking back what is theirs. Each asks for the row, so while nothing was ever stored it answers as an address
+ * that isn't there.
+ */
+export const NO_GATE = {
+  "/jobs/creators": ["POST"],
+  "/api/creators/posts/[post=id]": ["DELETE"],
+  "/api/creators/streams/[place=place]": ["DELETE"],
+} as const satisfies Record<string, readonly string[]>;
+
+/** The gate of each kind of post. */
+export const DOOR_OF: Record<PostKind, Gate> = { clip: "uploads", stream: "streams" };
 
 /**
  * Whether this door is open, or one that this address is behind: from the start of its day on. What answers an address asks it before it
@@ -81,7 +91,8 @@ const DOOR_OF: Record<PostKind, Gate> = { clip: "uploads", stream: "streams" };
  * with the kind of the post once it has read that, as each kind has a door of its own.
  */
 export function gate(root: { auth: { production: boolean } }, door: Gate | Address, kind?: PostKind, since = SINCE, clock = systemClock): boolean {
-  if (!root.auth.production) return true;
+  // Anything but a clear no is production.
+  if (root.auth.production === false) return true;
   const today = new Date(clock.epochMs()).toISOString().slice(0, 10);
   const doors: Doors = door in ROUTES ? ROUTES[door as Address] : [door as Gate];
   return doors.some(one => {

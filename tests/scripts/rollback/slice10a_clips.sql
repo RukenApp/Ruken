@@ -47,6 +47,7 @@ DROP TABLE "FanClip";
 DROP TABLE "LockedPostDeleted";
 DROP TABLE "CreatorPost";
 DROP FUNCTION "FanClip_of_clip"();
+DROP FUNCTION "FanClip_changes"();
 DROP FUNCTION "LockedPostDeleted_locked"();
 DROP FUNCTION "CreatorPost_moves"();
 DROP FUNCTION "CreatorPost_starts"();

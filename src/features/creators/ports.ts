@@ -3,30 +3,37 @@
 export type PostKind = "clip" | "stream";
 export type PostState = "draft" | "making" | "waiting" | "failed" | "sent_back" | "shown" | "live" | "ended" | "taken_down" | "locked" | "deleted";
 
-/** Why nobody but its creator, and staff with a report of it, sees a post that is up. It is worked out each time and never stored. */
-export type Hidden = "harm" | "stopped" | "switch" | "creator" | "young" | "game" | "maker_off" | "apart" | "age" | "sizes";
+/**
+ * Why nobody but its creator, and staff with a report of it, sees a post that is up. It is worked out each time and never stored. `game`: its
+ * game doesn't show it now. That is all a creator hears when the game is off, its maker takes no posts, it is for older players, or one of
+ * the two blocked the other, so nobody can tell from it who did what.
+ */
+export type Hidden = "harm" | "stopped" | "switch" | "creator" | "young" | "game" | "sizes";
 
 declare const asked: unique symbol;
-/**
- * What `canSee()` answered, and nothing else makes one: this person may see this post now. Whatever hands out a file, or takes a mark, a
- * report or a count, wants one of these and not a post's id, so none of them can forget to ask.
- */
-export interface SeenPost {
+interface Seen {
   readonly [asked]: true;
   readonly post: string;
   readonly kind: PostKind;
   readonly as: "anyone" | "creator" | "staff";
   /** `checking` is all that a creator hears of a locked one. */
   readonly state: Exclude<PostState, "locked" | "deleted"> | "checking";
-  /** Null for anyone else: for them a hidden post isn't there. Its creator's page never says that it is a block. */
+  /** Null for anyone else, for whom a hidden post isn't there, and for a locked one. */
   readonly hidden: Hidden | null;
-  /** `signed`: an address that is good for five minutes. `asked`: each piece of the file asks again. Null when there is no file for them. */
-  readonly files: "signed" | "asked" | null;
   /** They muted its creator or the game's maker. The feed and every list leave it out. Its own address answers, as a muted person's page does. */
   readonly muted: boolean;
   /** Its creator is under 18: their nickname and no picture. */
   readonly nicknameOnly: boolean;
 }
+/**
+ * What `canSee()` answered, and nothing else makes one: this person may see this post now. Whatever hands out a file, or takes a mark, a
+ * report or a count, wants one of these and not a post's id, so none of them can forget to ask. `round` is the number of the clip that is
+ * here, and is in its files' address. `signed`: others see it too, so an address can be good for five minutes. `asked`: each piece of a file
+ * asks again. Null: there is no file for them.
+ */
+export type SeenPost = Seen & ({ readonly files: "signed"; readonly round: number } | { readonly files: "asked"; readonly round: number } | { readonly files: null; readonly round: null });
+/** The only one whose files get an address that anybody signs. */
+export type SignedPost = Extract<SeenPost, { files: "signed" }>;
 
 /** A post with what its card shows. */
 export interface PostCard {
@@ -35,7 +42,7 @@ export interface PostCard {
   creator: { id: string; name: string; handle: string | null; photoKey: string | null };
   /** When people could first see it. */
   at: Date | null;
-  about: { says: string | null; round: number; durationMs: number | null; sizes: number[] } |
+  about: { says: string | null; durationMs: number | null; sizes: number[] } |
     // Its channel's name, and when it began there. Both are null once its creator unlinks that.
     { place: Place; channel: string | null; startedAt: Date | null; endedAt: Date | null; title: string | null; watching: number | null };
 }
