@@ -154,6 +154,7 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **`checkMonth()` is in `daily.ts`**, because it begins with the job's own steps that post, and asks the provider with the job's own time limit. The comparing is `compareMonth()` in `store/months.ts`, under the ledger's lock, after the provider has answered. The steps get one minute, because someone waits. A check of a month that hasn't closed is refused, and nothing is written when the provider can't say.
 - **A check needs an answer about every payment.** Only one the provider said `wait` for in this very run may excuse a gap. When a payment from before the check is neither in the books nor answered for, because the minute ran out, the call failed or it couldn't be posted, the check answers `down` and writes nothing: its price could hide a shortage. What was posted stays, so the next check goes on from there. One payment that came as two excuses nothing either.
 - **The check is as old as what it read**: it takes its time once it holds the ledger's lock.
+- **Money that moves during a check is never a difference.** No lock is held while the provider answers, so someone can buy or be paid back meanwhile, and the daily job can post. Then its answer is about another moment. `compareMonth()` sees it by a payment or a refund that isn't posted and is newer than the run, or by a line of `coinflow:held` or a refund that wasn't there before the provider was asked. It writes nothing, and `checkMonth()` posts and asks once more. When that happens twice, the check answers `down`. Both looks share the one minute for posting.
 - **By id goes by the day it happened, in Chicago**, as our own row has it. So a real provider's own time has to be the one in `paidAt`, `boughtAt`, `at` and `openedAt`, or a payment at midnight on the last day is on one list only. A payment that is on one list twice counts twice.
 - **A payment or a refund over 14 days old with no fee stops every month**, whichever month it is of, and no longer excuses the sum.
 - **At most three payouts nobody can explain excuse a gap.** With ten, some of them add up to most small amounts by chance, and a real shortage could hide. The sum must then fit without them. When more than one answer fits, the one with the fewest payouts counts.
@@ -471,7 +472,7 @@ Each finished Chicago day is added up once into `PlayDay`, one row for each memb
 
 ### 3.4 Checking a month
 
-`POST …/check` first posts anything new, as the daily job does. Then it asks the provider for the month's payments, refunds and disputes, and for what it holds now, and compares:
+`POST …/check` first posts anything new, as the daily job does. Then it asks the provider for the month's payments, refunds and disputes, and for what it holds now. If money moved meanwhile, it does both once more, and after a second time it says nothing. Then it compares:
 
 - **By id**, for everything that happened in that month whichever month it was posted in: on one list and not the other, or with another amount. A payment or a refund waiting for its fee is named, and is not a difference for its first 14 days.
 - **By sum**: what the provider has ready and coming, less what it will still bill Ruken for, against `coinflow:held`. They must be equal, but for four things, which the page names:
