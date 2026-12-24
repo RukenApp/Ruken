@@ -1,18 +1,23 @@
 import { expect, it } from "bun:test";
-import { createPulse, pulseShows } from "../../../src/features/play/playing-now.ts";
+import { createPulse, PULSE_SINCE, pulseOpen, pulseShows } from "../../../src/features/play/playing-now.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { PUT } from "../../../src/routes/api/make/[game]/playing-now/+server.ts";
 import { TestClock } from "../../support/test-clock.ts";
 
-/** A server whose games are played by this many people, null for one with too few. It keeps what it was asked to count. */
-function server(people: Record<string, number | null>, clock = new TestClock("2030-01-01T12:03:20Z")) {
-  const asked: { ids: string[]; from: string; to: string; least: number }[] = [], said: string[] = [];
+const preview = { auth: { production: false } }, production = { auth: { production: true } };
+const on = (...ids: string[]) => ids.map(id => ({ id, on: true }));
+/** Lets a count that has been started come in. */
+const settle = () => new Promise(done => { setTimeout(done, 0); });
+
+/** A server whose games are played by this many people. It keeps the times it was asked to count. */
+function server(people: Record<string, number>, clock = new TestClock("2030-01-01T12:03:20Z"), since: string | null = null) {
+  const asked: { from: string; to: string; least: number }[] = [], said: string[] = [];
   let broken = false;
-  const pulse = createPulse({ clock, log: line => { said.push(line); }, count: (async (ids: readonly string[], { from, to }: { from: Date; to: Date }, least: number) => {
-    asked.push({ ids: [...ids], from: from.toISOString(), to: to.toISOString(), least });
+  const pulse = createPulse({ clock, since, log: line => { said.push(line); }, count: async ({ from, to }, least) => {
+    asked.push({ from: from.toISOString(), to: to.toISOString(), least });
     if (broken) throw new Error("the database is away");
-    return ids.flatMap(gameId => gameId in people ? [{ gameId, people: people[gameId]! }] : []);
-  }) as never });
+    return Object.entries(people).map(([gameId, people]) => ({ gameId, people }));
+  } });
   return { clock, asked, said, ...pulse, breaks(now: boolean) { broken = now; } };
 }
 
@@ -20,75 +25,118 @@ it("rounds down to ten, and to a hundred from 1,000", () => {
   expect([10, 19, 20, 312, 999, 1000, 1099, 1100, 12_345].map(pulseShows)).toEqual([10, 10, 20, 310, 990, 1000, 1000, 1100, 12_300]);
 });
 
+it("is shut in production until the owner's day, and then nothing is counted and no page gets a number", async () => {
+  const last = new TestClock("2027-01-30T23:59:59Z"), first = new TestClock("2027-01-31T00:00:00Z"), since = "2027-01-31";
+  expect([pulseOpen(production, null, first), pulseOpen(production, since, last), pulseOpen(production, since, first), pulseOpen(preview, null, last)]).toEqual([false, false, true, true]);
+  if (PULSE_SINCE !== null) expect(new Date(PULSE_SINCE).toISOString().slice(0, 10)).toBe(PULSE_SINCE);
+  for (const [clock, day] of [[first, null], [last, since]] as const) {
+    const { playingNow, makersPulse, asked } = server({ orbit: 312 }, clock, day), take = playingNow(production);
+    await settle();
+    expect([take(on("orbit")).size, playingNow(production)(on("orbit")).size, await makersPulse(production, { id: "orbit", on: true }), asked.length]).toEqual([0, 0, "off", 0]);
+  }
+  const { playingNow } = server({ orbit: 312 }, first, since), take = playingNow(production);
+  await settle();
+  expect(take(on("orbit"))).toEqual(new Map([["orbit", 310]]));
+});
+
 it("counts the three minutes that end 10 seconds before the last five-minute mark, whatever the second it is asked", async () => {
   for (const at of ["2030-01-01T12:00:00Z", "2030-01-01T12:03:20.500Z", "2030-01-01T12:04:59.999Z"]) {
-    const { playingNow, asked } = server({ orbit: 312 }, new TestClock(at));
-    expect(await playingNow(["orbit"])).toEqual(new Map([["orbit", 310]]));
-    expect(asked).toEqual([{ ids: ["orbit"], from: "2030-01-01T11:56:50.000Z", to: "2030-01-01T11:59:50.000Z", least: 10 }]);
+    const { makersPulse, asked } = server({ orbit: 312 }, new TestClock(at));
+    expect(await makersPulse(preview, { id: "orbit", on: true })).toBe(310);
+    expect(asked).toEqual([{ from: "2030-01-01T11:56:50.000Z", to: "2030-01-01T11:59:50.000Z", least: 10 }]);
   }
 });
 
-it("asks the database once for a page's games, and not again before the next mark but for games it hasn't met", async () => {
-  const people: Record<string, number | null> = { orbit: 312, moss: 40, tide: null };
-  const { playingNow, asked, clock } = server(people), first = new Map([["orbit", 310], ["moss", 40]]);
-  expect(await playingNow([])).toEqual(new Map());
-  expect(asked).toEqual([]);
-  // A feed goes round and names a game again. One with too few and one that is off look the same.
-  expect(await playingNow(["orbit", "moss", "tide", "off", "orbit"])).toEqual(first);
-  expect(asked.map(({ ids }) => ids)).toEqual([["orbit", "moss", "tide", "off"]]);
-
-  Object.assign(people, { orbit: 900, moss: null, bloom: 20 });
-  for (let page = 0; page < 100; page++) expect(await playingNow(["orbit", "moss", "tide", "off"])).toEqual(first);
+it("counts every game once for each mark, however many pages ask and whatever is on them", async () => {
+  const people: Record<string, number> = { orbit: 312, moss: 40 }, { playingNow, makersPulse, asked, clock } = server(people);
+  const take = playingNow(preview);
+  await settle();
+  // A feed goes round and names a game again. One that is off and one with too few look the same.
+  expect(take([...on("orbit", "tide", "orbit"), { id: "moss", on: false }])).toEqual(new Map([["orbit", 310]]));
+  people.orbit = 900;
+  for (let page = 0; page < 100; page++) expect(playingNow(preview)(on("orbit", "moss"))).toEqual(new Map([["orbit", 310], ["moss", 40]]));
+  expect(await makersPulse(preview, { id: "orbit", on: true })).toBe(310);
   expect(asked).toHaveLength(1);
-  expect(await playingNow(["bloom", "orbit"])).toEqual(new Map([["bloom", 20], ["orbit", 310]]));
-  expect(asked.map(({ ids }) => ids)[1]).toEqual(["bloom"]);
 
   clock.set("2030-01-01T12:05:00Z");
-  expect(await playingNow(["orbit", "moss"])).toEqual(new Map([["orbit", 900]]));
-  expect([asked.length, asked[2]!.to]).toEqual([3, "2030-01-01T12:04:50.000Z"]);
+  const next = playingNow(preview);
+  await settle();
+  expect(next(on("orbit"))).toEqual(new Map([["orbit", 900]]));
+  expect([asked.length, asked[1]!.to]).toEqual([2, "2030-01-01T12:04:50.000Z"]);
 });
 
-it("keeps an answer that comes after the next mark out of that mark's numbers", async () => {
-  const clock = new TestClock("2030-01-01T12:04:59Z"), waiting: (() => void)[] = [];
-  let people = 20;
-  const { playingNow } = createPulse({ clock, count: (async () => {
-    const now = people;
-    if (waiting.length === 0) await new Promise<void>(go => { waiting.push(go); });
-    return [{ gameId: "orbit", people: now }];
-  }) as never });
-  const early = playingNow(["orbit"]);
-  clock.set("2030-01-01T12:05:01Z");
-  people = 50;
-  expect(await playingNow(["orbit"])).toEqual(new Map([["orbit", 50]]));
-  waiting[0]!();
-  expect(await early).toEqual(new Map([["orbit", 20]]));
-  expect(await playingNow(["orbit"])).toEqual(new Map([["orbit", 50]]));
+it("never keeps the maker's switch: off is off on the very next page, and on is on", async () => {
+  const { playingNow, makersPulse, asked } = server({ orbit: 312 }), page = (isOn: boolean) => playingNow(preview)([{ id: "orbit", on: isOn }]);
+  page(false);
+  await settle();
+  expect([true, false, true, false].map(isOn => page(isOn).get("orbit") ?? null)).toEqual([310, null, 310, null]);
+  expect(await makersPulse(preview, { id: "orbit", on: false })).toBe("off");
+  expect(asked).toHaveLength(1);
 });
 
-it("shows no number when the count fails, says so without a name, and asks again for the next page", async () => {
-  const { playingNow, breaks, said, asked } = server({ orbit: 312 });
+it("never makes a page wait: one that is ready first goes without, and the next has it", async () => {
+  const clock = new TestClock("2030-01-01T12:01:00Z"), lands: (() => void)[] = [];
+  const { playingNow } = createPulse({ clock, count: () => new Promise(done => { lands.push(() => { done([{ gameId: "orbit", people: 20 + lands.length }]); }); }) });
+  // Every page here is answered in the same turn, while the count is still out.
+  for (let page = 0; page < 20; page++) expect(playingNow(preview)(on("orbit")).size).toBe(0);
+  expect(lands).toHaveLength(1);
+  lands[0]!();
+  await settle();
+  expect(playingNow(preview)(on("orbit"))).toEqual(new Map([["orbit", 20]]));
+
+  // A request that went away took its count with it. Another page starts one after five seconds.
+  clock.set("2030-01-01T12:05:00Z");
+  playingNow(preview);
+  clock.set("2030-01-01T12:05:04.999Z");
+  playingNow(preview);
+  expect(lands).toHaveLength(2);
+  clock.set("2030-01-01T12:05:05Z");
+  playingNow(preview);
+  expect(lands).toHaveLength(3);
+  // The last mark's count comes in after this mark, and changes nothing here.
+  clock.set("2030-01-01T12:10:00Z");
+  playingNow(preview);
+  lands[1]!();
+  await settle();
+  expect(playingNow(preview)(on("orbit")).size).toBe(0);
+  lands[3]!();
+  await settle();
+  expect(playingNow(preview)(on("orbit"))).toEqual(new Map([["orbit", 20]]));
+});
+
+it("shows no number when the count fails, says so without a name, and tries again after five seconds", async () => {
+  const { playingNow, makersPulse, breaks, said, asked, clock } = server({ orbit: 312 }), line = "play: the count of who plays now failed; no number shows.";
   breaks(true);
-  expect(await playingNow(["orbit"])).toEqual(new Map());
-  expect(said).toEqual(["play: the count of who plays now failed; no number shows."]);
+  for (let page = 0; page < 5; page++) {
+    const take = playingNow(preview);
+    await settle();
+    expect(take(on("orbit")).size).toBe(0);
+  }
+  expect([said, asked.length]).toEqual([[line], 1]);
+  expect(await makersPulse(preview, { id: "orbit", on: true })).toBeNull();
   breaks(false);
-  expect(await playingNow(["orbit"])).toEqual(new Map([["orbit", 310]]));
-  expect(asked).toHaveLength(2);
+  clock.advance(5000);
+  playingNow(preview);
+  await settle();
+  expect(playingNow(preview)(on("orbit"))).toEqual(new Map([["orbit", 310]]));
 });
 
 it("tells the maker whether it is off, has too few, or the number others see", async () => {
-  const { makersPulse } = server({ orbit: 312, tide: null });
-  expect([await makersPulse("orbit"), await makersPulse("tide"), await makersPulse("off")]).toEqual([310, "few", "off"]);
+  const { makersPulse } = server({ orbit: 312 }), ask = (id: string, isOn = true) => makersPulse(preview, { id, on: isOn });
+  expect([await ask("orbit"), await ask("tide"), await ask("orbit", false)]).toEqual([310, "few", "off"]);
 });
 
-it("PUT playing-now looks at Origin, then at who asks, then for their own game, before anything they sent", async () => {
+it("PUT playing-now looks at Origin, then at the gate, then at who asks, then for their own game, before anything they sent", async () => {
   const url = new URL("https://ruken.test/api/make/test/playing-now");
-  const call = (origin: string | null, signedIn = true) => (PUT as (event: never) => Promise<Response>)({
-    url, params: { game: "test" }, locals: { viewer: signedIn ? { userId: "me" } : null },
+  const call = (origin: string | null, signedIn = true, root = preview) => (PUT as (event: never) => Promise<Response>)({
+    url, params: { game: "test" }, locals: { viewer: signedIn ? { userId: "me" } : null, root },
     request: new Request(url, { method: "PUT", headers: origin ? { origin } : {}, body: "{}" }),
   } as never);
-  for (const [origin, signedIn, status] of [[null, true, 403], ["https://other.test", true, 403], [url.origin, false, 401]] as const) {
-    const answer = await call(origin, signedIn);
-    expect([answer.status, answer.headers.get("cache-control")]).toEqual([status, "no-store"]);
+  // Outside a request the database can't be reached, so these ask it nothing.
+  for (const [origin, signedIn, root, status] of [[null, true, preview, 403], ["https://other.test", true, preview, 403], [url.origin, false, preview, 401],
+    ...(PULSE_SINCE === null ? [[url.origin, true, production, 404], [url.origin, false, production, 404]] as const : [])] as const) {
+    const answer = await call(origin, signedIn, root);
+    expect([answer.status, answer.headers.get("cache-control"), await answer.text()]).toEqual([status, "no-store", ""]);
   }
   const handle = databasePerRequest(() => ({ game: { findFirst({ where }: { where: object }) {
     expect(where).toMatchObject({ slug: "test", makerUserId: "me" });

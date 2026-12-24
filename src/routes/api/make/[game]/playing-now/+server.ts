@@ -1,12 +1,13 @@
 import type { RequestHandler } from "./$types";
 import { GameError } from "../../../../../features/games/games.ts";
-import { setPlayingNow } from "../../../../../features/play/play.ts";
+import { pulseOpen, setPlayingNow } from "../../../../../features/play/play.ts";
 import { pickMakerWords } from "../../../../../lib/words/maker/index.ts";
 import { bodyOf, makerChange, noStore } from "../maker.server.ts";
 
-/** Shows how many are playing a maker's own game, or stops. */
+/** Shows how many are playing a maker's own game, or stops. It isn't there until the owner opens it. */
 export const PUT: RequestHandler = async ({ request, url, locals, params }) => {
   if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
+  if (!pulseOpen(locals.root)) return new Response(null, { status: 404, headers: noStore });
   if (!locals.viewer) return new Response(null, { status: 401, headers: noStore });
   return makerChange(params.game, locals.viewer.userId, async game => {
     const { on } = await bodyOf(request);

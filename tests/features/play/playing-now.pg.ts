@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { PrismaPg } from "@prisma/adapter-pg";
 import pg from "pg";
-import { createPulse } from "../../../src/features/play/playing-now.ts";
+import { createPulse, setPlayingNow, type PulseGame } from "../../../src/features/play/playing-now.ts";
 import type { PlayBasis } from "../../../src/features/play/play.ts";
 import type { PrismaClient } from "../../../src/lib/server/db.ts";
 import { PUT } from "../../../src/routes/api/make/[game]/playing-now/+server.ts";
@@ -17,13 +17,12 @@ afterAll(async () => { await database?.stop(); });
 
 const inside = <T>(work: () => Promise<T>, client = db) => asRequest(client, work);
 
+const root = { auth: { production: false } };
 let made = 0;
-/** A game and its maker, with the switch on unless it says otherwise. */
-async function newGame(on = true) {
+async function newGame() {
   const makerUserId = await createUser(db), code = String.fromCharCode(97 + made / 26, 97 + made % 26), slug = "pulse-" + code;
   made++;
   const { id } = await db.game.create({ data: { publicId: "pulsegam" + code, slug, makerUserId, name: "Pulse " + code } });
-  if (on) await db.gamePulse.create({ data: { gameId: id, at: new Date("2030-01-01T00:00:00Z") } });
   return { id, slug, makerUserId };
 }
 async function people(count: number) {
@@ -31,6 +30,7 @@ async function people(count: number) {
   await db.user.createMany({ data: ids.map(id => ({ id, name: "Player", email: id + "@test.ruken.invalid" })) });
   return ids;
 }
+const beat = (sessionId: string, at: string, attentive = true) => db.playBeat.create({ data: { sessionId, receivedAt: new Date(`2030-01-01T${at}Z`), attentive } });
 /** One play with its beats, each on 1 January 2030. Its files and its pass aren't looked at here, so the database doesn't ask for them. */
 async function play(gameId: string, userId: string | null, beats: string[], { basis = "member" as PlayBasis, attentive = true, began = "2030-01-01T11:50:00Z" } = {}) {
   const id = crypto.randomUUID();
@@ -38,15 +38,17 @@ async function play(gameId: string, userId: string | null, beats: string[], { ba
     db.$executeRaw`SET LOCAL session_replication_role = replica`,
     db.$executeRaw`INSERT INTO "PlaySession" ("id", "gameId", "pullId", "passId", "userId", "basis", "tokenHash", "startedAt")
       VALUES (${id}, ${gameId}, 'pull', 'pass', ${userId}, ${basis}::"PlayBasis", repeat('a', 64), ${new Date(began)})`,
-    ...beats.map(at => db.$executeRaw`INSERT INTO "PlayBeat" ("sessionId", "receivedAt", "attentive") VALUES (${id}, ${new Date(`2030-01-01T${at}Z`)}, ${attentive})`),
   ]);
+  for (const at of beats) await beat(id, at, attentive);
+  return id;
 }
 const playing = async (gameId: string, count: number) => { for (const id of await people(count)) await play(gameId, id, ["11:59:00"]); };
-/** What one server answers at a time, for everyone and for the maker. A new one each time, so it knows nothing yet. */
-const ask = (gameId: string, at = "12:03:20", client = db) => inside(async () => {
-  const pulse = createPulse({ clock: new TestClock(`2030-01-01T${at}Z`) });
-  return [(await pulse.playingNow([gameId])).get(gameId) ?? null, await pulse.makersPulse(gameId)] as const;
-}, client);
+const server = (at = "12:03:20") => createPulse({ clock: new TestClock(`2030-01-01T${at}Z`) });
+/** What a new server says at a time, to the maker and to everyone, of a game that is on. */
+const ask = (id: string, at?: string) => inside(async () => {
+  const pulse = server(at), games = [{ id, on: true }], maker = await pulse.makersPulse(root, games[0]!);
+  return [pulse.playingNow(root)(games).get(id) ?? null, maker] as const;
+});
 
 it("shows nothing at 9 people, 10 at 10 and at 19, and 20 at 20", async () => {
   const { id } = await newGame();
@@ -76,9 +78,11 @@ it("counts a person once, and only someone who is there and plays as a member or
   await play((await newGame()).id, others[6]!, ["11:59:00"]);
   expect(await ask(id)).toEqual([null, "few"]);
   // Someone who was there and then looked away is.
-  const back = others[7]!;
-  await play(id, back, ["11:57:00"]);
-  await play(id, back, ["11:59:00"], { attentive: false });
+  const back = await play(id, others[7]!, ["11:57:00"]);
+  await beat(back, "11:59:00", false);
+  expect(await ask(id)).toEqual([10, 10]);
+  // A beat that was slow to be written has a later number than the ones it came before, and hides none of them.
+  await play(id, others[8]!, ["11:56:00"]);
   expect(await ask(id)).toEqual([10, 10]);
 });
 
@@ -86,34 +90,40 @@ it("gives one answer from every server until the next mark, whoever comes or goe
   const { id } = await newGame();
   await playing(id, 19);
   expect(await ask(id, "12:00:00")).toEqual([10, 10]);
-  // More people come after the last beat that counts, in the ten seconds before the mark and after it.
-  for (const person of await people(15)) await play(id, person, ["11:59:55", "12:00:25", "12:04:40"]);
+  // More people come after the last beat that counts, in the ten seconds before the mark and after it. Beats go in as time goes on.
+  const later: string[] = [];
+  for (const person of await people(15)) later.push(await play(id, person, []));
+  for (const at of ["11:59:55", "12:00:25", "12:04:40"]) for (const session of later) await beat(session, at);
   for (const at of ["12:00:01", "12:02:30", "12:04:59"]) expect(await ask(id, at), at).toEqual([10, 10]);
-  // At the next mark the first 19 have gone.
+  // At the next mark the first 19 have gone, and the 15 are there.
   expect(await ask(id, "12:05:00")).toEqual([10, 10]);
-  for (const person of await people(5)) await play(id, person, ["12:04:00"]);
+  for (const person of await people(5)) await play(id, person, ["12:04:30"]);
   expect(await ask(id, "12:09:59")).toEqual([20, 20]);
 });
 
-it("says nothing of a game that is off, and a maker's press shows at once on the server that took it", async () => {
-  const { id } = await newGame(false), other = await newGame();
-  for (const game of [id, other.id]) await playing(game, 12);
-  expect(await ask(id)).toEqual([null, "off"]);
+it("a maker's press is on every server's next page, with nothing counted again", async () => {
+  const game = await newGame(), other = await newGame();
+  for (const { id } of [game, other]) await playing(id, 12);
+  /** As a page reads its games: the switch comes with each. */
+  const read = async (): Promise<PulseGame[]> => (await db.game.findMany({ where: { id: { in: [game.id, other.id] } }, select: { id: true, pulse: { select: { gameId: true } } } }))
+    .map(({ id, pulse }) => ({ id, on: pulse !== null }));
   await inside(async () => {
-    const pulse = createPulse({ clock: new TestClock("2030-01-01T12:03:20Z") }), both = () => pulse.playingNow([id, other.id]);
-    expect(await both()).toEqual(new Map([[other.id, 10]]));
-    await pulse.setPlayingNow(id, true);
-    expect(await both()).toEqual(new Map([[id, 10], [other.id, 10]]));
-    await pulse.setPlayingNow(id, false);
-    expect(await both()).toEqual(new Map([[other.id, 10]]));
+    const servers = [server("12:00:10"), server("12:04:50")];
+    for (const one of servers) await one.makersPulse(root, { id: other.id, on: true });
+    const pages = async () => { const games = await read(); return servers.map(one => [...one.playingNow(root)(games).keys()].sort()); };
+    expect(await pages()).toEqual([[], []]);
+    await setPlayingNow(game.id, true);
+    expect(await pages()).toEqual([[game.id], [game.id]]);
+    await setPlayingNow(game.id, false);
+    expect(await pages()).toEqual([[], []]);
   });
 });
 
 it("PUT turns it on and off for the maker's own game, and twice is the same as once", async () => {
-  const { id, slug, makerUserId } = await newGame(false), stranger = await createUser(db);
+  const { id, slug, makerUserId } = await newGame(), stranger = await createUser(db);
   const put = (body: string, userId = makerUserId) => inside(async () => {
     const url = new URL(`https://ruken.test/api/make/${slug}/playing-now`);
-    const answer = await (PUT as (event: never) => Promise<Response>)({ url, params: { game: slug }, locals: { viewer: { userId } },
+    const answer = await (PUT as (event: never) => Promise<Response>)({ url, params: { game: slug }, locals: { viewer: { userId }, root },
       request: new Request(url, { method: "PUT", headers: { origin: url.origin }, body }) } as never);
     expect(answer.headers.get("cache-control")).toBe("no-store");
     return answer.status;
@@ -133,52 +143,61 @@ it("PUT turns it on and off for the maker's own game, and twice is the same as o
   expect(await db.gamePulse.count({ where: { gameId: id } })).toBe(1);
 });
 
-it("counts a page of 50 games on a full table with one question, by the indexes, in under 20 milliseconds", async () => {
-  // 20 days of 5,000 plays on 500 games, each with ten beats, and one game with 3,000 more plays today, 1,200 of them open now.
+it("costs what is played now and not the day: 51,000 plays and a million beats of the last 24 hours, in under 20 milliseconds", async () => {
+  // The day until 12:05: 50,000 plays of ten minutes on 500 games, about 350 open at any moment, and 1,000 more people on one game since 11:50.
+  // Each has a beat every 30 seconds, in the order they came. It is asked a second before the next mark, when there is most to read past.
   await db.$transaction(async tx => {
     await tx.$executeRaw`SET LOCAL session_replication_role = replica`;
     await tx.$executeRaw`INSERT INTO "User" ("id", "name", "email", "updatedAt") SELECT 'many-' || n, 'Many', 'many-' || n || '@test.ruken.invalid', now() FROM generate_series(1, 3000) n`;
-    await tx.$executeRaw`INSERT INTO "Game" ("id", "publicId", "slug", "makerUserId", "name", "updatedAt")
-      SELECT 'many-' || n, 'many' || translate(lpad(n::text, 6, '0'), '0123456789', 'abcdefghij'), 'many-' || n, 'many-1', 'A game', now() FROM generate_series(1, 500) n`;
-    await tx.$executeRaw`INSERT INTO "GamePulse" ("gameId", "at") SELECT 'many-' || n, now() FROM generate_series(1, 500) n`;
     await tx.$executeRaw`INSERT INTO "PlaySession" ("id", "gameId", "pullId", "passId", "userId", "basis", "tokenHash", "startedAt")
       SELECT 'many-' || n, 'many-' || n % 500 + 1, 'pull', 'pass', 'many-' || n % 3000 + 1, 'member', repeat('a', 64),
-        '2030-01-01T11:59:00Z'::timestamptz - n / 5000 * interval '1 day' - n % 5000 * interval '15 seconds' FROM generate_series(0, 99999) n`;
+        '2030-01-01T12:05:00Z'::timestamptz - n * interval '1.7 seconds' FROM generate_series(0, 49999) n`;
     await tx.$executeRaw`INSERT INTO "PlaySession" ("id", "gameId", "pullId", "passId", "userId", "basis", "tokenHash", "startedAt")
       SELECT 'busy-' || n, 'many-1', 'pull', 'pass', 'many-' || n, 'member', repeat('a', 64),
-        '2030-01-01T11:55:00Z'::timestamptz - CASE WHEN n <= 1200 THEN 0 ELSE n END * interval '20 seconds' FROM generate_series(1, 3000) n`;
+        '2030-01-01T11:50:00Z'::timestamptz + n * interval '20 milliseconds' FROM generate_series(1, 1000) n`;
     await tx.$executeRaw`INSERT INTO "PlayBeat" ("sessionId", "receivedAt", "attentive")
-      SELECT s."id", s."startedAt" + b * interval '30 seconds', true FROM "PlaySession" s CROSS JOIN generate_series(1, 10) b WHERE s."id" ~ '^(many|busy)-'`;
+      SELECT s."id", s."startedAt" + b * interval '30 seconds', true FROM "PlaySession" s
+      CROSS JOIN LATERAL generate_series(1, CASE WHEN s."id" LIKE 'busy-%' THEN 30 ELSE 20 END) b
+      WHERE s."id" ~ '^(many|busy)-' AND s."startedAt" + b * interval '30 seconds' < '2030-01-01T12:05:00Z'::timestamptz ORDER BY 2`;
   }, { timeout: 90_000 });
-  await db.$executeRaw`ANALYZE "Game", "GamePulse", "PlaySession", "PlayBeat"`;
+  await db.$executeRaw`ANALYZE "PlaySession", "PlayBeat"`;
+  const day = { gt: new Date("2029-12-31T12:05:00Z") }, [plays, beats] = await Promise.all([db.playSession.count({ where: { startedAt: day } }), db.playBeat.count({ where: { receivedAt: day } })]);
+  expect([plays >= 51_000, beats > 1_000_000]).toEqual([true, true]);
 
   const logged = new Client({ adapter: new PrismaPg({ connectionString: database.url }), log: [{ emit: "event", level: "query" }] });
-  const seen: { query: string; params: string }[] = [];
+  const seen: { query: string; params: string }[] = [], took: number[] = [], games = [{ id: "many-1", on: true }, { id: "many-2", on: true }];
   logged.$on("query", event => { seen.push(event); });
-  const page = Array.from({ length: 50 }, (_, n) => `many-${n + 1}`), took: number[] = [];
   try {
     await inside(async () => {
       for (let time = 0; time < 10; time++) {
-        const { playingNow } = createPulse({ clock: new TestClock("2030-01-01T12:03:20Z") }), began = performance.now();
-        expect(await playingNow(page)).toEqual(new Map([["many-1", 1200]]));
+        const pulse = server("12:04:59"), began = performance.now();
+        expect(await pulse.makersPulse(root, games[0]!)).toBe(1000);
         took.push(performance.now() - began);
-        // The next page with these games asks nothing.
-        await playingNow(page);
+        // Every page after it asks nothing.
+        expect(pulse.playingNow(root)(games)).toEqual(new Map([["many-1", 1000]]));
       }
     }, logged as unknown as PrismaClient);
   } finally { await logged.$disconnect(); }
-  expect(seen).toHaveLength(10);
-  // The quickest of the ten is the query itself. The others have waited for whatever else this machine does.
-  const quickest = Math.min(...took);
-  console.info(`Playing now for 50 games on a full table: ${quickest.toFixed(1)} ms`);
-  expect(quickest).toBeLessThan(20);
+  expect(seen).toHaveLength(20);
 
-  const client = new pg.Client({ connectionString: database.url });
+  // What the database really read, of each table and by which index.
+  interface Plan { "Node Type": string; "Relation Name"?: string; "Index Name"?: string; "Actual Rows": number; "Actual Loops": number; "Rows Removed by Filter"?: number; Plans?: Plan[] }
+  const parts = (plan: Plan): Plan[] => [plan, ...(plan.Plans ?? []).flatMap(parts)];
+  const client = new pg.Client({ connectionString: database.url }), reads: Plan[] = [];
   await client.connect();
   try {
-    const { rows } = await client.query("EXPLAIN (FORMAT JSON) " + seen[0]!.query, JSON.parse(seen[0]!.params));
-    const plan = JSON.stringify(rows[0]["QUERY PLAN"]);
-    for (const index of ["PlaySession_gameId_startedAt_idx", "PlayBeat_sessionId_receivedAt_idx"]) expect(plan).toContain(index);
-    expect(plan).not.toMatch(/"Node Type":"Seq Scan"[^{}]*"Relation Name":"Play(?:Session|Beat)"/);
+    for (const { query, params } of seen.slice(0, 2)) {
+      const { rows } = await client.query("EXPLAIN (ANALYZE, FORMAT JSON) " + query, JSON.parse(params));
+      reads.push(...parts(rows[0]["QUERY PLAN"][0].Plan).filter(part => part["Relation Name"]));
+    }
   } finally { await client.end(); }
+  expect([...new Set(reads.map(part => part["Index Name"]))].sort()).toEqual(["PlayBeat_pkey", "PlaySession_pkey"]);
+  const rowsOf = (table: string) => reads.filter(part => part["Relation Name"] === table).reduce((all, part) => all + (part["Actual Rows"] + (part["Rows Removed by Filter"] ?? 0)) * part["Actual Loops"], 0);
+  const quickest = Math.min(...took), read = { beats: rowsOf("PlayBeat"), plays: rowsOf("PlaySession") };
+  console.info(`Playing now, of ${plays} plays and ${beats} beats in 24 hours: it read ${read.beats} beats and ${read.plays} plays in ${quickest.toFixed(1)} ms`);
+  // The last nine minutes twice, and each open play once.
+  expect(read.beats).toBeLessThan(60_000);
+  expect(read.plays).toBeLessThan(2000);
+  // The quickest of the ten is the queries themselves. The others have waited for whatever else this machine does.
+  expect(quickest).toBeLessThan(20);
 }, 120_000);

@@ -3,7 +3,6 @@ import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { systemClock } from "../../lib/clock.ts";
 import { ladderFolderOf, visibleAges, testPlayPullId } from "../games/games.ts";
 import type { PlayRepository } from "./ports.ts";
-import { PLAY_SESSION_LIFE_MS } from "./time.ts";
 
 export const playLimiter = () => createRateLimiter(prisma(), systemClock);
 
@@ -95,24 +94,27 @@ export function playedSessions(userId: string, gameId?: string) {
   });
 }
 
+/** A beat has its time before it has its number, and may wait for the database in between. It never waits this long, as a wait is over after 10 seconds. */
+const LATE_MS = 60_000;
+
 /**
- * How many people played each of these games between two times, for the games whose maker shows it; the others have no row. Someone
- * with two pages open is one person, and one who looked away, staff, the maker and testers aren't counted. Below `least` it says null, so a
- * small number never leaves the database. The inner two are look-ups for each game and each play, so both go by an index.
+ * How many people played each game between two times, for each game with `least` or more. A small number never leaves the database.
+ * Someone with two pages open is one person, and one who looked away, staff, the maker and testers aren't counted.
+ *
+ * It reads back from the newest beat, and beats are numbered as they come. So it costs what was played in the last minutes, never what was
+ * played in the day, and it needs no index that isn't there. The number to stop at is asked for first, as the database then knows how
+ * little it has to read. Each play that is open is one look-up.
  */
-export function peoplePlaying(gameIds: readonly string[], { from, to }: { from: Date; to: Date }, least: number) {
-  const opened = new Date(from.getTime() - PLAY_SESSION_LIFE_MS);
-  return prisma().$queryRaw<{ gameId: string; people: number | null }[]>`
-    SELECT p."gameId", CASE WHEN n.people >= ${least}::int THEN n.people END AS people
-    FROM "GamePulse" p
-    CROSS JOIN LATERAL (
-      SELECT count(DISTINCT s."userId")::int AS people
-      FROM "PlaySession" s
-      CROSS JOIN LATERAL (SELECT 1 FROM "PlayBeat" b
-        WHERE b."sessionId" = s.id AND b."receivedAt" > ${from} AND b."receivedAt" <= ${to} AND b.attentive LIMIT 1) here
-      WHERE s."gameId" = p."gameId" AND s."startedAt" > ${opened} AND s."startedAt" <= ${to} AND s.basis IN ('member', 'free_game')
-    ) n
-    WHERE p."gameId" = ANY(${[...gameIds]}::text[])`;
+export async function peoplePlaying({ from, to }: { from: Date; to: Date }, least: number) {
+  const [before] = await prisma().$queryRaw<{ id: bigint }[]>`
+    SELECT id FROM "PlayBeat" WHERE "receivedAt" <= ${new Date(from.getTime() - LATE_MS)} ORDER BY id DESC LIMIT 1`;
+  return prisma().$queryRaw<{ gameId: string; people: number }[]>`
+    SELECT s."gameId", count(DISTINCT s."userId")::int AS people
+    FROM (SELECT DISTINCT b."sessionId" FROM "PlayBeat" b
+      WHERE b.id > ${before?.id ?? 0n} AND b."receivedAt" > ${from} AND b."receivedAt" <= ${to} AND b.attentive) here
+    CROSS JOIN LATERAL (SELECT p."gameId", p."userId" FROM "PlaySession" p
+      WHERE p.id = here."sessionId" AND p.basis IN ('member', 'free_game') LIMIT 1) s
+    GROUP BY s."gameId" HAVING count(DISTINCT s."userId") >= ${least}::int`;
 }
 
 /** Shows how many play a game, or stops. The same twice is the same as once. */
