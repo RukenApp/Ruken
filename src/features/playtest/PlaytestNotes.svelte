@@ -10,7 +10,7 @@
   import SignInAskCard from "../../lib/ui/SignInAskCard.svelte";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { getWords } from "../../lib/ui/words.ts";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { waitOrLeave } from "../../lib/machines/budget.ts";
   import type { PlaytestLook } from "./look.ts";
 
   let { look = $bindable(), game, soon, onplay, visit,
@@ -49,7 +49,7 @@
     const leaving = remove && picked;
     try {
       const response = await fetch("/api/playtest/" + game.slug + (leaving ? "?leave" : ""), {
-        method: remove ? "DELETE" : "POST", signal: AbortSignal.any([life.signal, AbortSignal.timeout(WAIT_BUDGET_MS)]),
+        method: remove ? "DELETE" : "POST", signal: waitOrLeave(life.signal),
       });
       if (!response.ok) throw new Error();
       look = await response.json();

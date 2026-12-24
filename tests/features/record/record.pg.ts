@@ -215,19 +215,19 @@ it("counts how often people disagreed over the last 60 checks", () => inside(asy
 const setLimit = (limitMicros: number, at = now) => db.$transaction(tx => setAiLimit(tx, { limitMicros, changedById: "lead", now: at }));
 
 it("holds each Chicago month to its own spend, and is 0 until a limit is set", () => inside(async () => {
-  expect(await aiBudget(now)).toEqual({ limitMicros: 0, spentMicros: 0, reached: true });
+  expect(await aiBudget(now)).toEqual({ limitMicros: 0, spentMicros: 0 });
   await setLimit(100);
   await Promise.all([ask(call({ costMicros: 60 })), ask(call({ costMicros: 30 }))]);
-  expect(await aiBudget(now)).toEqual({ limitMicros: 100, spentMicros: 90, reached: false });
+  expect(await aiBudget(now)).toEqual({ limitMicros: 100, spentMicros: 90 });
   await expect(db.$transaction(async tx => {
     await spendOn(tx, call({ costMicros: 10 }));
     throw new Error("the call failed");
   })).rejects.toThrow("the call failed");
   expect((await aiBudget(now)).spentMicros).toBe(90);
   await ask(call({ costMicros: 10 }));
-  expect((await aiBudget(now)).reached).toBe(true);
+  expect((await aiBudget(now)).spentMicros).toBe(100);
   await setLimit(500);
-  expect(await aiBudget(now)).toEqual({ limitMicros: 500, spentMicros: 100, reached: false });
+  expect(await aiBudget(now)).toEqual({ limitMicros: 500, spentMicros: 100 });
   expect((await aiBudget(new Date("2026-11-30T12:00:00Z"))).limitMicros).toBe(0);
 }));
 
@@ -236,24 +236,24 @@ it("carries the limit into a new month, where the first costs make its row", () 
   await ask(call({ at: new Date("2026-10-10T12:00:00Z"), costMicros: 500 }));
   // Midnight in Chicago is 06:00 UTC in winter. A month was skipped.
   const before = new Date("2027-01-01T05:59:59Z"), after = new Date("2027-01-01T06:00:00Z");
-  expect(await aiBudget(after)).toEqual({ limitMicros: 500, spentMicros: 0, reached: false });
+  expect(await aiBudget(after)).toEqual({ limitMicros: 500, spentMicros: 0 });
   await Promise.all(Array.from({ length: 6 }, () => ask(call({ at: after, costMicros: 7 }))));
-  expect(await aiBudget(after)).toEqual({ limitMicros: 500, spentMicros: 42, reached: false });
+  expect(await aiBudget(after)).toEqual({ limitMicros: 500, spentMicros: 42 });
   expect((await aiBudget(before)).spentMicros).toBe(0);
   expect(await db.aiBudget.findUnique({ where: { month: new Date("2027-01-01") } })).toMatchObject({
     changedById: "lead", changedAt: new Date("2026-10-10T12:00:00Z"),
   });
   await setLimit(40, after);
-  expect(await aiBudget(after)).toEqual({ limitMicros: 40, spentMicros: 42, reached: true });
+  expect(await aiBudget(after)).toEqual({ limitMicros: 40, spentMicros: 42 });
   // Setting a limit in a month whose first cost comes at the same moment keeps both.
   const february = new Date("2027-02-02T12:00:00Z");
   await Promise.all([setLimit(900, february), ask(call({ at: february, costMicros: 5 }))]);
-  expect(await aiBudget(february)).toEqual({ limitMicros: 900, spentMicros: 5, reached: false });
+  expect(await aiBudget(february)).toEqual({ limitMicros: 900, spentMicros: 5 });
 }));
 
 it("counts a cost even when no limit was ever set", () => inside(async () => {
   await ask(call({ costMicros: 5 }));
-  expect(await aiBudget(now)).toEqual({ limitMicros: 0, spentMicros: 5, reached: true });
+  expect(await aiBudget(now)).toEqual({ limitMicros: 0, spentMicros: 5 });
 }));
 
 it("shows one subject's lines, and still only a person's own to them", () => inside(async () => {

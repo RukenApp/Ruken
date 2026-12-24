@@ -19,8 +19,8 @@ let database: TestDatabase, db: TestDatabase["prisma"];
 const uses = { twilio: true, resend: false, github: true, sentry: true, posthog: false, didit: false, coinflow: false };
 
 async function visit(job: Job, address: string, body?: object) {
-  const userId = "job-" + job, url = new URL(origin), root = { auth: { production: false }, uses, keys: "never shown", ai: { decisions: createOffDecisions(), writer: { ...createOffWriter(), name: "vendor", key: "never shown" } },
-    pictures: { name: "off" }, links: { name: "local" }, files: new MemoryFileStore(), play: {} };
+  const userId = "job-" + job, url = new URL(origin), root = { auth: { production: false }, uses, keys: "never shown", ai: { decisions: createOffDecisions(), writer: { ...createOffWriter(), name: "vendor", most: () => 0, key: "never shown" } },
+    pictures: { name: "off" }, links: { name: "local" }, looker: { name: "vendor", key: "never shown" }, files: new MemoryFileStore(), play: {} };
   const request = new Request(url, body && { method: "PUT", body: JSON.stringify(body), headers: { origin, "content-type": "application/json" } });
   const event = { request, url, params: {}, locals: { root, viewer: { userId }, staff: { userId, sessionId: userId + "-staff", job, ticks: [], firstWeek: false, solo: false } } };
   const route = await import(`../../../src/routes${address}/+${body ? "server" : "page.server"}.ts`);
@@ -86,7 +86,7 @@ it("shows the Owner an ask nobody else can answer, and leaves one a Lead could a
 it("lists who works here, and each service as set up or not, with no key", async () => {
   const view = await room(), use = Object.fromEntries(view.services.map(({ name, use }) => [name, use]));
   expect(view.people.map(({ name, job }) => [name, job])).toEqual([["checker", "checker"], ["help", "help"], ["lead", "lead"]]);
-  expect(use).toMatchObject({ cloudflare: "own", neon: "own", twilio: "own", resend: "notUsed", github: "free", sentry: "free", posthog: "notUsed", didit: "notUsed", decisions: "notUsed", writer: "own", links: "notUsed" });
+  expect(use).toMatchObject({ cloudflare: "own", neon: "own", twilio: "own", resend: "notUsed", github: "free", sentry: "free", posthog: "notUsed", didit: "notUsed", decisions: "notUsed", writer: "own", openai: "own", links: "notUsed" });
   expect(JSON.stringify(view)).not.toContain("never shown");
 });
 
@@ -103,8 +103,29 @@ it("tells only the Owner about the last day's sign-ins and lock-outs", async () 
   const now = Date.now(), at = (ago: number) => new Date(now - ago).toISOString();
   await db.staffRecord.createMany({ data: [line("lead", "sign_in", now - HOUR), line("lead", "sign_in", now - 5 * HOUR), line("help", "sign_in", now - 25 * HOUR),
     line("checker", "sign_in.wrong_code", now - HOUR), line("checker", "sign_in.locked", now - 2 * HOUR)] });
-  expect((await desk()).watch).toEqual({ stopped: [], signIns: [{ name: "lead", at: [at(HOUR), at(5 * HOUR)] }], locked: [{ name: "checker", at: at(2 * HOUR) }], looks: [] });
+  expect((await desk()).watch).toEqual({ shut: null, stopped: [], signIns: [{ name: "lead", at: [at(HOUR), at(5 * HOUR)] }], locked: [{ name: "checker", at: at(2 * HOUR) }], looks: [] });
   for (const job of ["lead", "checker", "help"] as const) expect((await desk(job)).watch, job).toBeNull();
+});
+
+it("tells only the Owner that an account waits over a day to be deleted, for what could be harm to a child", async () => {
+  const id = "leaves-late", late = 14 * 24 * HOUR, at = (ago: number) => new Date(Date.now() - ago), stopped = async () => (await desk()).watch!.stopped;
+  await db.user.create({ data: { id, name: "Somebody", email: id + "@example.test", status: "pending_deletion" } });
+  const asked = await db.deletionRequest.create({ data: { userId: id, requestedAt: at(late + 23 * HOUR), purgeAfter: at(23 * HOUR) } });
+  const change = (data: { requestedAt?: Date; purgeAfter?: Date; cancelledAt?: Date; purgedAt?: Date | null }) => db.deletionRequest.update({ where: { id: asked.id }, data });
+  const look = { kind: "talk", thingId: "a-late-talk", personId: id, state: "waiting", dueAt: at(0), at: at(0) };
+  await db.aiLook.create({ data: { ...look, scores: { harm: [{ words: "print" }] } } });
+  expect(await stopped()).toEqual([]);
+  await change({ requestedAt: at(late + 25 * HOUR), purgeAfter: at(25 * HOUR) });
+  expect([await stopped(), (await desk("lead")).watch]).toEqual([["purge"], null]);
+  // Not once it is gone, or its writer stays, nor for a look that found nothing of the kind.
+  await change({ purgedAt: at(0) });
+  expect(await stopped()).toEqual([]);
+  await change({ purgedAt: null, cancelledAt: at(0) });
+  expect(await stopped()).toEqual([]);
+  await db.deletionRequest.create({ data: { userId: id, requestedAt: at(late + 25 * HOUR), purgeAfter: at(25 * HOUR) } });
+  expect(await stopped()).toEqual(["purge"]);
+  await db.aiLook.update({ where: { kind_thingId: { kind: look.kind, thingId: look.thingId } }, data: { scores: { got: "answers", answers: {} } } });
+  expect(await stopped()).toEqual([]);
 });
 
 it("says who covers while the Owner is away, and takes it back", async () => {

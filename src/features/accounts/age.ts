@@ -1,6 +1,7 @@
 import { ADULT_AGE } from "../../lib/account-rules.ts";
 import { Temporal } from "@js-temporal/polyfill";
 import { chicagoDayOf, type Clock } from "../../lib/clock.ts";
+import { strictestAgeIn } from "./countries.ts";
 
 /**
  * Age at sign-up. How old someone must be depends on where they live (`minAgeIn`). The birth date is
@@ -78,6 +79,11 @@ export function hasTurned(years: number, adultOn: Date, clock: Clock): boolean {
  */
 export function isAdultOn(adultOn: Date | null, clock: Clock): boolean {
   return adultOn !== null && hasTurned(ADULT_AGE, adultOn, clock);
+}
+
+/** Whether someone has reached the lowest age to have an account where they live. One whose age isn't known hasn't. */
+export function isOldEnough(person: { adultOn: Date | null; countryCode: string | null; regionCode: string | null }, clock: Clock): boolean {
+  return person.adultOn !== null && hasTurned(strictestAgeIn(person.countryCode, person.regionCode), person.adultOn, clock);
 }
 
 export function ageBand(adultOn: Date | null, clock: Clock) {

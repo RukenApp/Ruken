@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
 import { GAMES, seed, STUDIO_GAMES } from "../../../scripts/seed-preview.ts";
 import { purgeDueAccounts } from "../../../src/features/accounts/deletion.ts";
 import { leavers } from "../../../src/features/money/store/leaving.ts";
@@ -26,12 +26,16 @@ const origin = "http://localhost:5173", NEW_FILES = "seed-pull-new-files", DAY =
 type Who = (typeof people)[number];
 const root = { ai: { decisions: createOffDecisions(), writer: createOffWriter() }, files: new MemoryFileStore(), bans: { phoneKey: new Uint8Array(32) },
   play: { siteOrigin: "https://example.test", gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" } } as unknown as App.Locals["root"];
-let database: TestDatabase, db: TestDatabase["prisma"], here: Record<Who, Awaited<ReturnType<typeof atWork>>>;
+let seeded: TestDatabase, database: TestDatabase, db: TestDatabase["prisma"], here: Record<Who, Awaited<ReturnType<typeof atWork>>>;
 
+beforeAll(async () => {
+  seeded = await startTestDatabase();
+  await seed(seeded.prisma as unknown as PrismaClient);
+}, 60_000);
+afterAll(async () => { await seeded?.stop(); });
 beforeEach(async () => {
-  database = await startTestDatabase();
+  database = await startTestDatabase(seeded);
   db = database.prisma;
-  await seed(db as unknown as PrismaClient);
   await db.staffMember.updateMany({ data: { endedAt: new Date() } });
   await db.appeal.deleteMany();
   await db.moderationNotice.deleteMany();

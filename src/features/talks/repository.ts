@@ -2,14 +2,16 @@ import { apartOf, apartSql, notApart, restrictedSql } from "../people/people.ts"
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
+import type { Looker } from "../../lib/server/looker.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { whole } from "../../lib/whole.ts";
 import { isAdultOn, staffRolesOf } from "../accounts/accounts.ts";
-import { actionLimit, decided, fingerprint, holdTold, ownOf, receipted, recordOutcomes, reportedSince, waitingSince, type Decider, type HiddenResult, type Player, type Refusal, type Result, type Whose } from "../actions/actions.ts";
+import { actionLimit, decided, fingerprint, hiddenAs, holdTold, ownOf, receipted, recordOutcomes, reportedSince, waitingSince, type Decider, type HiddenResult, type Player, type Refusal, type Result, type Whose } from "../actions/actions.ts";
 import { mayReadReports } from "../checks/checks.ts";
+import { wordsLocked } from "../childsafety/childsafety.ts";
 import { REPORT_LIMITS, visibleAges } from "../games/games.ts";
 import { playedSecondsOf } from "../play/play.ts";
-import { appendRecord, tell } from "../record/record.ts";
+import { appendRecord, closeFlag, tell, wantLook } from "../record/record.ts";
 import type { Change, Post, Reason, Sort, TalkRepository } from "./ports.ts";
 import { mayPost, pageSize } from "./rules.ts";
 
@@ -86,7 +88,8 @@ async function playedGame(viewer: Player, change: Change) {
   return { gameId: game.id, ...(await playedSecondsOf(viewer.userId, game.id)) };
 }
 
-export function talkRepository(clock = systemClock, nextId?: () => string): TalkRepository {
+/** What saves words is given the `looker` that will look at them. Without one, nothing is written down to look at. */
+export function talkRepository(clock = systemClock, nextId?: () => string, looker: Pick<Looker, "name"> = { name: "off" }): TalkRepository {
   return {
     game: (viewer, slug) => prisma().game.findFirst({ where: { slug, ...live(viewer) }, select: { id: true } }),
     async save(viewer, id, change) {
@@ -104,7 +107,7 @@ export function talkRepository(clock = systemClock, nextId?: () => string): Talk
           if (result.allowed) played = await playedGame(viewer, change);
           return result;
         } },
-      (tx, now) => apply(tx, viewer, change, now, played, user, nextId), clock);
+      (tx, now) => apply(tx, viewer, change, now, played, user, looker, nextId), clock);
     },
   };
 }
@@ -130,9 +133,9 @@ async function holdPeople(tx: Tx, post: Post) {
   return whose;
 }
 
-/** Locks a post and those it tells, its talk before a reply as everywhere here, and answers the talk's id. */
-async function lockPost(tx: Tx, post: Post) {
-  await holdPeople(tx, post);
+/** Locks a post and those it tells, unless it tells nobody, its talk before a reply as everywhere here, and answers the talk's id. */
+async function lockPost(tx: Tx, post: Post, tells = true) {
+  if (tells) await holdPeople(tx, post);
   const talkId = "talkId" in post ? post.talkId : (await tx.talkReply.findUnique({ where: { id: post.replyId }, select: { talkId: true } }))?.talkId;
   if (!talkId) return null;
   await tx.$queryRaw`SELECT id FROM "Talk" WHERE id = ${talkId} FOR UPDATE`;
@@ -150,13 +153,14 @@ async function mark(tx: Tx, post: Post, talkId: string, data: { hiddenAt?: Date 
 /**
  * Hides a reported topic or reply until a person looks, and answers who wrote it. It hides nothing, and answers null, once it is
  * hidden already, its words have changed since `changedAt`, or no report on it from before `at`, when the AI read it, is open. A
- * person who left it up closed those, so a newer one is for a person.
+ * person who left it up closed those, so a newer one is for a person. Only possible harm to a child is hidden with no report
+ * (`harm`), and wherever its game or its writer stands by now. Then the caller has held the accounts it needs.
  */
-export async function hideTalk(tx: Tx, post: Post, changedAt: Date, reason: Reason, at: Date): Promise<string | null> {
-  const talkId = await lockPost(tx, post), select = { userId: true, changedAt: true } as const, reports = { some: { user: active, madeAt: { lte: at } } };
+export async function hideTalk(tx: Tx, post: Post, changedAt: Date, reason: Reason, at: Date, harm = false): Promise<string | null> {
+  const talkId = await lockPost(tx, post, !harm), select = { userId: true, changedAt: true } as const, reports = { some: { user: active, madeAt: { lte: at } } };
   if (!talkId) return null;
-  const found = "talkId" in post ? await tx.talk.findFirst({ where: { id: talkId, ...visible, reports }, select })
-    : await tx.talkReply.findFirst({ where: { id: post.replyId, ...replyInView, talk: visible, reports }, select });
+  const found = "talkId" in post ? await tx.talk.findFirst({ where: { id: talkId, ...harm ? { hiddenAt: null } : { ...visible, reports } }, select })
+    : await tx.talkReply.findFirst({ where: { id: post.replyId, ...harm ? { hiddenAt: null } : { ...replyInView, talk: visible, reports } }, select });
   if (!found || +found.changedAt !== +changedAt) return null;
   await mark(tx, post, talkId, { hiddenAt: at, hiddenById: null, hiddenReason: reason });
   return found.userId;
@@ -164,19 +168,21 @@ export async function hideTalk(tx: Tx, post: Post, changedAt: Date, reason: Reas
 
 /**
  * A person's decision on a post nobody but the AI has hidden: it stays hidden, as if they had taken it down, or it shows again.
- * Either way its reports close. The caller holds its open row in Held, and nothing else may call this. Answers who wrote it.
+ * Either way its reports close. While the Owner has a case about its words, it is theirs alone: `gone`. The caller holds its open
+ * row in Held, and nothing else may call this. Answers who wrote it, and why it was hidden.
  */
 export async function decideHiddenTalk(tx: Tx, by: Decider, post: Post, keep: boolean, at: Date): Promise<HiddenResult> {
-  const talkId = await lockPost(tx, post), select = { userId: true, hiddenAt: true, hiddenById: true, hiddenReason: true } as const;
+  const [kind, thingId] = keyOf(post), talkId = await lockPost(tx, post), select = { userId: true, changedAt: true, hiddenAt: true, hiddenById: true, hiddenReason: true } as const;
   const found = talkId && ("talkId" in post ? await tx.talk.findUnique({ where: { id: talkId }, select }) : await tx.talkReply.findUnique({ where: { id: post.replyId }, select }));
-  if (!talkId || !found || !found.hiddenAt || found.hiddenById) return "gone";
+  if (!talkId || !found || !found.hiddenAt || found.hiddenById || await wordsLocked({ kind, id: thingId }, tx)) return "gone";
   const press = await decided(tx, by, await whosePost(post, tx));
   if (!press) return "own";
   await mark(tx, post, talkId, keep ? { hiddenById: by.actorId } : { hiddenAt: null, hiddenReason: null });
   const reports = await closeReports(tx, post, keep, found.userId, at);
+  await closeFlag(tx, { kind, thingId, changedAt: found.changedAt }, keep ? "kept_hidden" : "put_back", by.actorId, at);
   await appendRecord(tx, { actor: "person", ...press, at, action: keep ? "held.keep_hidden" : "held.put_back", room: "held",
-    subjectKind: "talkId" in post ? "talk" : "reply", subjectId: "talkId" in post ? talkId : post.replyId, detail: { reports, ...keep && { reason: found.hiddenReason! } } });
-  return { writer: found.userId };
+    subjectKind: kind, subjectId: thingId, detail: { reports, ...keep && { reason: found.hiddenReason! } } });
+  return { writer: found.userId, reason: found.hiddenReason! };
 }
 
 async function recount(tx: Tx, talkId: string) {
@@ -185,8 +191,9 @@ async function recount(tx: Tx, talkId: string) {
 }
 
 async function apply(tx: Tx, viewer: Player, change: Change, now: Date, played: Awaited<ReturnType<typeof playedGame>>,
-  user: Prisma.UserWhereInput, nextId?: () => string): Promise<Refusal | { result: Result }> {
+  user: Prisma.UserWhereInput, looker: Pick<Looker, "name">, nextId?: () => string): Promise<Refusal | { result: Result }> {
   const { userId } = viewer;
+  const look = (kind: "talk" | "reply", thingId: string) => wantLook(tx, looker, { kind, thingId, personId: userId, at: now });
   const dates = { madeAt: now, changedAt: now };
   const writer = await tx.$queryRaw<{ id: string }[]>`
     SELECT id FROM "User" WHERE id = ${userId} AND status = 'active' FOR SHARE`;
@@ -195,8 +202,9 @@ async function apply(tx: Tx, viewer: Player, change: Change, now: Date, played: 
     const game = await tx.game.findFirst({ where: { id: change.gameId, ...live(viewer) }, select: gameFields });
     if (!game) return 404;
     if (!mayPost(game.makerUserId === userId, played?.gameId === game.id ? played.seconds : 0)) return 403;
-    return { result: await tx.talk.create({ data: { id: nextId?.(), gameId: game.id, userId, ...change.topic, ...dates },
-      select: { id: true } }) };
+    const result = await tx.talk.create({ data: { id: nextId?.(), gameId: game.id, userId, ...change.topic, ...dates }, select: { id: true } });
+    await look("talk", result.id);
+    return { result };
   }
 
   // Always lock the talk before a reply, matching account deletion. Recheck visibility after waiting.
@@ -236,6 +244,7 @@ async function apply(tx: Tx, viewer: Player, change: Change, now: Date, played: 
     const result = await tx.talkReply.create({ data: { id: nextId?.(), talkId, userId, parentId, words: change.words, ...dates },
       select: { id: true } });
     await recount(tx, talkId);
+    await look("reply", result.id);
     return { result };
   }
 
@@ -272,8 +281,9 @@ async function apply(tx: Tx, viewer: Player, change: Change, now: Date, played: 
     const whose = await whosePost(change.post, tx), press = await decided(tx, by, whose);
     if (!press) return 404;
     if (target.changedAt.toISOString() !== decision.version || reportedSince(held, whose)) return 409;
-    if (!await tx.talkReport.count({ where: { ...change.post, user: active } })) return 404;
-    const down = decision.action === "take-down";
+    const down = decision.action === "take-down", [kind, thingId] = keyOf(change.post), reported = await tx.talkReport.count({ where: { ...change.post, user: active } });
+    // Our AI can ask about a post that nobody reported.
+    if (!await closeFlag(tx, { kind, thingId, changedAt: target.changedAt }, down ? "taken_down" : "left_up", userId, now) && !reported) return 404;
     if (down) {
       const data = { hiddenAt: now, hiddenById: userId, hiddenReason: decision.reason };
       if (replyId) {
@@ -284,7 +294,7 @@ async function apply(tx: Tx, viewer: Player, change: Change, now: Date, played: 
     }
     const count = await closeReports(tx, change.post, down, target.userId, now);
     await appendRecord(tx, { actor: "person", ...press, at: now, action: down ? "report.post.take_down" : "report.post.leave_up",
-      room: "reports", subjectKind: replyId ? "reply" : "talk", subjectId: replyId ?? talkId,
+      room: reported ? "reports" : "held", subjectKind: kind, subjectId: thingId,
       detail: { reports: count, ...(decision.reason && { reason: decision.reason }) } });
     return { result: { hidden: down } };
   }
@@ -299,22 +309,26 @@ async function apply(tx: Tx, viewer: Player, change: Change, now: Date, played: 
   const changedAt = new Date(Math.max(now.getTime(), target.changedAt.getTime() + 1));
   if (change.kind === "edit-talk") await tx.talk.update({ where: { id: talkId }, data: { ...change.topic, changedAt } });
   if (change.kind === "edit-reply") await tx.talkReply.update({ where: { id: change.replyId }, data: { words: change.words, changedAt } });
+  await look(replyId ? "reply" : "talk", replyId ?? talkId);
   return { result: { changed: true } };
 }
 
 function fields(viewer: Reader) {
   return {
-    id: true, madeAt: true, changedAt: true, hiddenAt: true, likeCount: true, userId: true,
+    id: true, madeAt: true, changedAt: true, hiddenAt: true, hiddenById: true, likeCount: true, userId: true,
     user: { select: { name: true, adultOn: true, makerPage: { select: { listed: true, name: true, handle: true, photoKey: true } } } },
     likes: { where: { userId: viewer?.userId ?? "", user: active }, select: { id: true } },
   } as const;
 }
 type Row = Prisma.TalkGetPayload<{ select: ReturnType<typeof fields> }>;
 
-function show<T extends Row>({ user, userId, likes, hiddenAt, ...row }: T, viewer: Reader, makerId: string, clock: Clock) {
-  const page = user.makerPage?.listed ? user.makerPage : null;
+/** A topic or a reply with nothing in it, for one we are still checking. */
+const unsaid = <T extends object>(row: T): T => ({ ...row, ..."title" in row && { title: "", body: null }, ..."words" in row && { words: "" } });
+
+function show<T extends Row>({ user, userId, likes, hiddenAt, hiddenById, ...row }: T, viewer: Reader, makerId: string, clock: Clock) {
+  const page = user.makerPage?.listed ? user.makerPage : null, hidden = hiddenAs({ hiddenAt, hiddenById });
   return {
-    ...row, hidden: !!hiddenAt, liked: likes.length > 0, mine: viewer?.userId === userId,
+    ...hidden === "checking" ? unsaid(row) : row, hidden, liked: likes.length > 0, mine: viewer?.userId === userId,
     writer: { name: page?.name ?? user.name, handle: page?.handle ?? null, maker: makerId === userId,
       photoKey: page && isAdultOn(user.adultOn, clock) ? page.photoKey : null },
   };
@@ -335,30 +349,33 @@ export function talksOf(viewer: Reader, slug: string, sort: Sort, offset = 0, cl
 
 async function talkPage(viewer: Reader, slug: string, sort: Sort, offset: number, clock: Clock, studio: boolean) {
   const db = prisma();
-  const game = await db.game.findFirst({ where: { slug, ...live(viewer) }, select: gameFields });
+  const reader = studio ? null : viewer?.userId ?? null;
+  const [game, { muted }] = await Promise.all([
+    db.game.findFirst({ where: { slug, ...live(viewer) }, select: gameFields }), apartOf(reader),
+  ]);
   if (!game) return null;
   const makerId = game.makerUserId;
   if (studio && viewer?.userId !== makerId) return null;
-  const reader = studio ? null : viewer?.userId ?? null;
-  const { muted } = await apartOf(reader);
   // Busy needs only the newest eligible timestamp per topic, using the (talkId, madeAt) index.
   const last = studio || sort !== "busy" ? sql`t."lastReplyAt"` : sql`(
     SELECT r."madeAt" ${countedReplies(reader)} ORDER BY r."madeAt" DESC LIMIT 1
   )`;
   const where = { gameId: game.id, ...readable(studio ? null : viewer), ...(sort === "maker" && { userId: makerId }) };
-  const total = await db.talk.count({ where });
   // Busy orders by the start time when there are no replies. Prisma cannot order by COALESCE.
-  const ids = await db.$queryRaw<{ id: string }[]>(Prisma.sql`
+  const [total, ids] = await Promise.all([db.talk.count({ where }), db.$queryRaw<{ id: string }[]>(Prisma.sql`
     SELECT t.id FROM "Talk" t JOIN "User" u ON u.id = t."userId"
     WHERE t."gameId" = ${game.id} AND (t."hiddenAt" IS NULL OR t."userId" = ${reader}) AND u.status = 'active'
       AND ${apartSql(reader, Prisma.sql`u.id`)} AND u.id <> ALL(${[...muted]}::text[])
       AND (${sort !== "maker"} OR t."userId" = ${makerId})
     ORDER BY CASE WHEN ${sort === "busy"} THEN t."pinnedAt" END DESC NULLS LAST,
       CASE WHEN ${sort === "busy"} THEN COALESCE(${last}, t."madeAt") ELSE t."madeAt" END DESC,
-      t.id DESC LIMIT ${pageSize + 1} OFFSET ${offset}`);
-  const rows = await db.talk.findMany({ where: { ...where, id: { in: ids.slice(0, pageSize).map(r => r.id) } },
-    select: { ...fields(viewer), ...topic } });
-  if (!studio) await adjustCounts(rows, reader);
+      t.id DESC LIMIT ${pageSize + 1} OFFSET ${offset}`)]);
+  const shown = ids.slice(0, pageSize).map(r => r.id);
+  const [rows, counts] = await Promise.all([
+    db.talk.findMany({ where: { ...where, id: { in: shown } }, select: { ...fields(viewer), ...topic } }),
+    studio ? null : replyCounts(shown, reader),
+  ]);
+  if (counts) adjustCounts(rows, counts);
   const order = ids.map(r => r.id);
   rows.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
   return { total, talks: rows.map(row => show(row, viewer, makerId, clock)), next: next(offset, ids.length) };
@@ -367,11 +384,12 @@ async function talkPage(viewer: Reader, slug: string, sort: Sort, offset: number
 // Restricted replies leave neither a number nor a timestamp behind. Ordinary
 // blocks and mutes never affect stored aggregates. A talk we took down shows no replies.
 type Counted = { id: string; replyCount: number; lastReplyAt: Date | null };
-async function adjustCounts(rows: (Counted & { hiddenAt: Date | null })[], reader: string | null) {
-  if (!rows.length) return;
-  const counts = await prisma().$queryRaw<Counted[]>(sql`
+async function replyCounts(ids: string[], reader: string | null) {
+  return ids.length ? prisma().$queryRaw<Counted[]>(sql`
     SELECT r."talkId" AS id, count(*)::int AS "replyCount", max(r."madeAt") AS "lastReplyAt"
-    ${countedReplies(reader, rows.map(row => row.id))} GROUP BY r."talkId"`);
+    ${countedReplies(reader, ids)} GROUP BY r."talkId"`) : [];
+}
+function adjustCounts(rows: (Counted & { hiddenAt: Date | null })[], counts: Counted[]) {
   const byId = new Map(counts.map(row => [row.id, row]));
   for (const row of rows) {
     const result = row.hiddenAt ? undefined : byId.get(row.id);
@@ -389,7 +407,7 @@ export async function thread(viewer: Reader, id: string, clock = systemClock) {
   const row = await prisma().talk.findFirst({ where: { id, ...readable(viewer), user: await audience(viewer), game: live(viewer) },
     select: { ...fields(viewer), ...topic, game: { select: gameFields } } });
   if (!row) return null;
-  await adjustCounts([row], viewer?.userId ?? null);
+  adjustCounts([row], await replyCounts([row.id], viewer?.userId ?? null));
   const { game, ...post } = row;
   return { game: { slug: game.slug, name: game.name }, ...show(post, viewer, game.makerUserId, clock) };
 }

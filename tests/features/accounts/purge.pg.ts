@@ -96,6 +96,9 @@ async function seedPerson() {
       expiresAt,
     },
   });
+  // A wrong password, and a wish to hear when a country opens. Both are kept by the number alone.
+  await db().signInGuard.create({ data: { numberHash: hashNumber(number, SECRET), failures: 1, windowStartedAt: expiresAt } });
+  await db().countryWaitlist.create({ data: { countryCode: "GB", phoneNumber: number } });
   return { id: user.id, email, number };
 }
 
@@ -236,6 +239,8 @@ describe("purgeDueAccounts", () => {
       }),
     ).toBe(0);
     expect(await db().pendingSignUp.count({ where: { numberHash: hashNumber(number, SECRET) } })).toBe(0);
+    expect(await db().signInGuard.count({ where: { numberHash: hashNumber(number, SECRET) } })).toBe(0);
+    expect(await db().countryWaitlist.count({ where: { phoneNumber: number } })).toBe(0);
     expect(await db().account.count({ where: { userId: id } })).toBe(0);
     expect(await db().session.count({ where: { userId: id } })).toBe(0);
     expect(

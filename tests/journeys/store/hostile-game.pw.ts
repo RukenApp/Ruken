@@ -4,7 +4,7 @@ import { words } from "../../../src/lib/words/en.ts";
 import { GAMES_PORT } from "../../support/games-gate.ts";
 import { openApp } from "../../support/phone.ts";
 import { player, playing, screen } from "../../support/playing.ts";
-import { waitForState } from "../../support/wait.ts";
+import { stopClock, waitForState } from "../../support/wait.ts";
 
 test("a game without the kit that fills the screen again and again gets no press onto the buy card", async ({ page, browserName }) => {
   const who = await player(page), kit = `<script>${readFileSync("static/kit.js", "utf8")}</script>`;
@@ -38,7 +38,7 @@ test("a game without the kit that fills the screen again and again gets no press
       await expect(card.locator('.body [data-state="choosing"]')).toBeAttached();
     };
     // The second in which a press does nothing lasts until this test lets it pass. It starts again each time the game takes the screen.
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    await stopClock(page);
     await fill();
     await nothingStarted(1);
     for (let times = 2; times <= 5; times++) {

@@ -58,6 +58,11 @@ export function inRow(from: Box, to: Box): boolean {
   return Math.min(from.bottom, to.bottom) - Math.max(from.top, to.top) > TOUCHING;
 }
 
+/** Whether two boxes stand in one column. */
+export function inLine(from: Box, to: Box): boolean {
+  return Math.min(from.right, to.right) - Math.max(from.left, to.left) > TOUCHING;
+}
+
 /**
  * The index of the box the focus goes to from `from` going `way`, of those that lie that way. Left and right keep to
  * the row: a box in the same row comes first, the nearest of them, and only when none lies that way does the move go

@@ -74,11 +74,11 @@ export function addMonths(day: string, months: number): string {
   return dayOf(Date.UTC(targetYear, targetMonth, clamped));
 }
 
-/** "Friday 27 November": a decision day's own date in its own zone, for the words people read. */
+/** "Friday, November 27": a decision day's own date in its own zone, for the words people read. */
 export function dayWords(day: string): string {
   const [, month, date] = parts(day);
   const weekday = new Date(utcOf(day)).getUTCDay();
-  return `${WEEKDAYS[weekday] ?? ""} ${String(date)} ${MONTHS[month - 1] ?? ""}`;
+  return `${WEEKDAYS[weekday] ?? ""}, ${MONTHS[month - 1] ?? ""} ${String(date)}`;
 }
 
 /** How far `zone` is ahead of UTC at an instant, in milliseconds. */

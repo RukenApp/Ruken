@@ -53,7 +53,7 @@ test("a different person looks again", async ({ page }, info) => {
     // A Lead who didn't make the first call finds it from Reports, with keys.
     const { id: appeal } = await db.appeal.findFirstOrThrow({ where: { userId: member } }), one = page.locator(`[data-look="${appeal}"]`);
     await openApp(page, "/staff/reports");
-    await page.getByRole("link", { name: "Asks to look again" }).focus();
+    await page.locator("[data-look-again-row]").getByRole("link", { name: "Look again" }).focus();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL("/staff/reports/look-again");
     await expect(one).toContainText("I shared my own shop, not a scam.");

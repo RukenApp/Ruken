@@ -74,7 +74,7 @@ describe("a new account that picks Quebec first", () => {
     expect(await whole(id)).toBeNull();
   });
 
-  it("leaves no code and no waiting sign-up for its number, and nobody else's are touched", async () => {
+  it("leaves no code, no waiting sign-up, no wrong try and no country wish for its number, and nobody else's are touched", async () => {
     const { id, phone } = await newcomer(), other = await newcomer(), expiresAt = later;
     const { email } = (await whole(id))!, stays = [other.phone, other.id];
     await db.verification.createMany({ data: [
@@ -83,12 +83,18 @@ describe("a new account that picks Quebec first", () => {
     ] });
     await db.pendingSignUp.createMany({ data: [phone, other.phone].map(number => ({ numberHash: hashNumber(number, root.auth.secret),
       browserHash: "b".repeat(64), passwordHash: "x", adultOn: at, expiresAt })) });
+    await db.signInGuard.createMany({ data: [phone, other.phone].map(number => ({ numberHash: hashNumber(number, root.auth.secret), failures: 1, windowStartedAt: at })) });
+    await db.countryWaitlist.createMany({ data: [phone, other.phone].map(phoneNumber => ({ countryCode: "GB", phoneNumber })) });
     expect(await quebec(id)).toBe("removed");
     expect((await db.verification.findMany()).flatMap(({ identifier, value }) => [identifier, value]).filter(word => stays.includes(word)).sort()).toEqual([...stays].sort());
     expect(await db.verification.count()).toBe(2);
     expect(await db.pendingSignUp.findMany({ select: { numberHash: true } })).toEqual([{ numberHash: hashNumber(other.phone, root.auth.secret) }]);
+    expect(await db.signInGuard.findMany({ select: { numberHash: true } })).toEqual([{ numberHash: hashNumber(other.phone, root.auth.secret) }]);
+    expect(await db.countryWaitlist.findMany({ select: { phoneNumber: true } })).toEqual([{ phoneNumber: other.phone }]);
     await db.verification.deleteMany();
     await db.pendingSignUp.deleteMany();
+    await db.signInGuard.deleteMany();
+    await db.countryWaitlist.deleteMany();
   });
 
   it("is counted once in the log, with nothing about whose it was", async () => {
