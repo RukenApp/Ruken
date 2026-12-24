@@ -13,6 +13,7 @@
   import { ROOMS, type RoomsShell } from "./RoomsButton.svelte";
   import type { Shell } from "./rooms/shell.browser.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
+  import { isShown } from "../../lib/is-shown.ts";
 
   let { view, current, children, sample }: {
     view: Shell; current?: string; children: Snippet; sample?: { open?: true; you?: "rest" | "busy" | "failed" };
@@ -50,7 +51,7 @@
     you = false;
     await tick();
     // Below 1000 px the list has closed with the button that opened the card in it.
-    giveFocus(me?.checkVisibility() ? me : opener);
+    giveFocus(me && isShown(me) ? me : opener);
   }
 </script>
 

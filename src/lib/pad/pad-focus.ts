@@ -19,6 +19,7 @@
 
 import { pressesAt, type PadMemory, type PadPress, type PadReading } from "./gamepad.ts";
 import { inRow, nextBox, type Box, type Way } from "./pad-moves.ts";
+import { isShown } from "../is-shown.ts";
 
 /** Sent on the window when the gamepad asks for Ruken's menu over a game. */
 export const PAD_MENU = "rk-pad-menu";
@@ -65,7 +66,7 @@ function isControl(element: HTMLElement): boolean {
   if (element.closest("[inert], [aria-hidden='true']") !== null) return false;
   // A summary is only a control when it is its details' own first summary.
   if (element.tagName === "SUMMARY" && element.parentElement?.tagName !== "DETAILS") return false;
-  return element.checkVisibility({ visibilityProperty: true });
+  return isShown(element, { visibility: true });
 }
 
 /**
@@ -227,7 +228,7 @@ function scope(): Element | Document {
   );
   const sheet = sheets.at(-1);
   const held = [...document.querySelectorAll("[data-pad-scope]")].filter(
-    (menu) => menu.checkVisibility() && (sheet === undefined || sheet.contains(menu)),
+    (menu) => isShown(menu) && (sheet === undefined || sheet.contains(menu)),
   );
   return held.at(-1) ?? sheet ?? document;
 }
@@ -245,7 +246,7 @@ function focusedControl(where: Element | Document): HTMLElement | null {
   const roving =
     focused.matches("[role=radio], [role=tab], [role=option]") &&
     focused.closest("[inert], [aria-hidden='true']") === null &&
-    focused.checkVisibility({ visibilityProperty: true });
+    isShown(focused, { visibility: true });
   return (isControl(focused) || roving) && onScreen(focused) ? focused : null;
 }
 
@@ -525,7 +526,7 @@ export function startPad(options: PadOptions): () => void {
     if (row === undefined) return;
     // A row of tabs keeps only its picked tab in Tab's round (roving tabindex), so every tab on screen counts here.
     const tabs = [...row.querySelectorAll<HTMLElement>("[role=tab], button")].filter(
-      (one) => one.closest("[inert], [aria-hidden='true']") === null && one.checkVisibility({ visibilityProperty: true }),
+      (one) => one.closest("[inert], [aria-hidden='true']") === null && isShown(one, { visibility: true }),
     );
     const here = tabs.findIndex(
       (one) => one.getAttribute("aria-selected") === "true" || one.hasAttribute("aria-current"),

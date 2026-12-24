@@ -55,6 +55,9 @@
   let rest: ReturnType<typeof setTimeout> | undefined;
   /** The finger or button that is down went down while presses rested, so letting it go presses nothing either. */
   let early = false;
+  let lifted: ReturnType<typeof setTimeout> | undefined;
+  /** How long after a finger is lifted its own click can still come. */
+  const CLICK_MS = 500;
   const REST_MS = 1000;
   /** A mouse that only moves counts as steering for this long after the card opens. A hand that rests on it may never lie still. */
   const MOVES_MS = 3000;
@@ -174,6 +177,16 @@
       window.addEventListener(type, steer, { capture: true, passive: true, signal: events.signal });
     return () => events.abort();
   });
+  function down() {
+    clearTimeout(lifted);
+    early = resting;
+  }
+  /** A finger on a switched-off button makes no click, and neither does one that slid off. So what it waited for ends by itself, or the
+   * next press with no finger would be taken for that one. */
+  function up() {
+    clearTimeout(lifted);
+    lifted = setTimeout(() => { early = false; }, CLICK_MS);
+  }
   function press(event: MouseEvent) {
     // A key's click and a gamepad's come with no pointer, and `detail` 0.
     if (!resting && !(early && event.detail)) return;
@@ -266,7 +279,7 @@
   });
 </script>
 
-<svelte:window onclickcapture={press} onpointerdowncapture={() => { early = resting; }} onblur={reclaim} onfocusin={reclaim} />
+<svelte:window onclickcapture={press} onpointerdowncapture={down} onpointerupcapture={up} onpointercancelcapture={up} onblur={reclaim} onfocusin={reclaim} />
 {#snippet extras()}
   {@render store?.list({ read: recheck, onbuy: code => { buying = { code, opened: false }; } })}
 {/snippet}

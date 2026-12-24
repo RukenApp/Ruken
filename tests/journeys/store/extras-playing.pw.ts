@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { words } from "../../../src/lib/words/en.ts";
 import { checkPage } from "../inbox/check-page.ts";
 import { holdPad, PAD, plugInPad, pressPad, walkTo } from "../../support/pad.ts";
@@ -365,28 +365,30 @@ test("a mouse that only moves keeps a card that a game opened from being pressed
   } finally { await who.cleanup(); }
 });
 
+/** A screen reader's press. It comes with no finger before it, and can look like a finger's. */
+const say = (to: Locator) => to.evaluate(one => one.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 })));
+/** The game opens the card, and a finger comes down on `to` in the second in which a press does nothing. It is still down after it. */
+async function tooEarly(page: Page, ask: (code: string) => Promise<void>, to: Locator) {
+  // That second lasts until the test lets it pass.
+  await stopClock(page);
+  await ask("frog-island");
+  await expect(screen(page)).toHaveAttribute("data-buying", "resting");
+  // Hovering waits until the card has risen. A finger that comes down where the button was a moment ago lands on another.
+  await to.hover();
+  await page.mouse.down();
+  await page.clock.runFor(1500);
+  await expect(screen(page)).toHaveAttribute("data-buying", "open");
+}
+
 test("a screen reader's press is heard after a finger that went down too early", async ({ page }) => {
   const who = await player(page);
   try {
     await page.clock.install();
     const { ask } = await play(page);
     const apple = button(page, "Apple Pay");
-    // It comes with no finger before it, and can look like a finger's.
-    const say = (to: ReturnType<typeof button>) => to.evaluate(one => one.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 })));
-    const tooEarly = async () => {
-      // The second in which a press does nothing lasts until this test lets it pass.
-      await stopClock(page);
-      await ask("frog-island");
-      await expect(screen(page)).toHaveAttribute("data-buying", "resting");
-      // Hovering waits until the card has risen. A finger that comes down where the button was a moment ago lands on another.
-      await apple.hover();
-      await page.mouse.down();
-      await page.clock.runFor(1500);
-      await expect(screen(page)).toHaveAttribute("data-buying", "open");
-      await page.clock.resume();
-    };
     // The card goes while the finger is still down.
-    await tooEarly();
+    await tooEarly(page, ask, apple);
+    await page.clock.resume();
     const read = page.waitForResponse(STORE);
     await page.keyboard.press("Escape");
     await waitForState(screen(page), "playing");
@@ -399,11 +401,31 @@ test("a screen reader's press is heard after a finger that went down too early",
     await page.clock.fastForward(10_000);
 
     // The finger is lifted, and presses nothing.
-    await tooEarly();
+    await tooEarly(page, ask, apple);
+    await page.clock.resume();
     await page.mouse.up();
     await expect(card(page).locator('.body [data-state="choosing"]')).toBeAttached();
     expect(await mine(who)).toEqual([]);
     await say(apple);
+    await playing(page);
+    expect(await mine(who)).toEqual([["frog-island", 299]]);
+  } finally { await who.cleanup(); }
+});
+
+test("a screen reader's press is heard after a finger on a button that is switched off", async ({ page }) => {
+  const who = await player(page);
+  try {
+    await page.clock.install();
+    const { ask } = await play(page);
+    // Nobody picked how to pay yet, so this button makes no click when the finger is lifted.
+    const pay = button(page, "Pay $2.99");
+    await tooEarly(page, ask, pay);
+    await expect(pay).toBeDisabled();
+    await page.mouse.up();
+    await page.clock.runFor(600);
+    await page.clock.resume();
+    expect(await mine(who)).toEqual([]);
+    await say(button(page, "Apple Pay"));
     await playing(page);
     expect(await mine(who)).toEqual([["frog-island", 299]]);
   } finally { await who.cleanup(); }
