@@ -8,7 +8,7 @@ import { decided, type Decider, type HiddenResult, type Whose } from "../../acti
 import { DECISION_MS, whoseGame, type createChecks } from "../../checks/checks.ts";
 import { lockedAmong } from "../../childsafety/childsafety.ts";
 import { whoseAnswer } from "../../gethelp/gethelp.ts";
-import { holdHidden, waitsForCase } from "../../looks/looks.ts";
+import { holdHidden, waitingAmong, waitsForCase } from "../../looks/looks.ts";
 import { whosePage } from "../../profiles/profiles.ts";
 import { aiBudget, answerSpotCheck, appendRecord, lockAiLimit, setAiLimit, settle, startAgain, tell, type AiHold, type SpotCheck, type Stopped } from "../../record/record.ts";
 import { decideHiddenReview, hideReview, whoseReview, whoseReviews } from "../../reviews/reviews.ts";
@@ -112,6 +112,8 @@ export async function hiddenPosts() {
   });
 }
 
+/** Undoes all that its transaction did: somebody locked the post before that held it, and its case isn't there yet. */
+class LockWaits extends Error {}
 /** A person's decision on a post the AI hid, which its writer is told, with the reason when it stays hidden. It is the only way to put one back, and only while its row here is open. */
 export const decideHidden = (id: string, by: Decider, keep: boolean, at: Date) => prisma().$transaction(async (tx): Promise<HiddenResult> => {
   await tx.$queryRaw`SELECT id FROM "HeldPost" WHERE id = ${id} FOR UPDATE`;
@@ -120,20 +122,25 @@ export const decideHidden = (id: string, by: Decider, keep: boolean, at: Date) =
   const { kind, postId } = row;
   const result = isReview(kind) ? await decideHiddenReview(tx, by, kind, postId, keep, at) : await decideHiddenTalk(tx, by, talkOf(kind, postId), keep, at);
   if (typeof result === "string") return result;
+  // Only now is the post held, so a lock that came first shows.
+  if (await waitsForCase({ kind, thingId: postId }, tx)) throw new LockWaits();
   await tx.heldPost.update({ where: { id }, data: { decision: keep ? "kept_hidden" : "put_back", decidedAt: at, decidedById: by.actorId } });
   await tell(tx, { userId: result.writer, at, ...keep ? { kind: "message_taken_down", reason: result.reason } : { kind: "post_back" } });
   return result;
+}).catch((cause: unknown): HiddenResult => {
+  if (cause instanceof LockWaits) return "gone";
+  throw cause;
 });
 
 type Judged = Pick<SpotCheck, "purpose" | "subjectKind" | "subjectId">;
 /** What the AI judged, as it is now. When a game or page changed is `lastChanges`' to say. `reported` is whether a report on a game is still open. */
 export type Thing = { kind: "game" | "page" | "maker" | "player" | PostKind; name: string; words: string; changedAt?: Date; slug?: string; state?: string; reported?: boolean; handle?: string };
 const lines = (...said: (string | null)[]) => said.filter(Boolean).join("\n");
-/** The things these calls were about, by kind and id. One that was deleted has none, and nor does a post that the Owner has a case about. */
+/** The things these calls were about, by kind and id. One that was deleted has none, and nor does a post that the Owner has a case about, or is to get one about. */
 export async function judgedThings(calls: Judged[], db: Tx = prisma()): Promise<Map<string, Thing>> {
   const post = { words: true, changedAt: true } as const;
   const idsOf = (...kinds: string[]) => calls.flatMap(({ subjectKind, subjectId }) => subjectId && kinds.includes(subjectKind ?? "") ? [subjectId] : []);
-  const locked = await lockedAmong(idsOf("review", "answer", "talk", "reply"), db);
+  const posts = idsOf("review", "answer", "talk", "reply"), locked = new Set([...await lockedAmong(posts, db), ...await waitingAmong(posts, db)]);
   const ids = (...kinds: string[]) => ({ in: [...new Set(idsOf(...kinds))].filter(id => !locked.has(id)) });
   const games = await db.game.findMany({ where: { id: ids("game") }, select: { id: true, name: true, slug: true, state: true, oneLine: true, about: true,
     reports: { select: { userId: true }, take: 1 } } });

@@ -46,7 +46,7 @@ const locks: Drive[] = [
 ];
 /** The same for a post, as it was read in Held or on a report. */
 const onWords = (kind: (typeof kinds)[number], room: "held" | "reports"): Drive => ({
-  press: "POST /api/staff/child-safety", action: "child_safety.lock", ...room === "held" && { own: ["writer", "reporter", "maker"] }, room, limit: "api:staff:child-safety:", status: 204, make: async (db, whose) => {
+  press: "POST /api/staff/child-safety", action: "child_safety.lock", same: true, ...room === "held" && { own: ["writer", "reporter", "maker"] }, room, limit: "api:staff:child-safety:", status: 204, make: async (db, whose) => {
     const { id, changedAt } = await post(db, kind, whose), body = { room, kind, id, version: changedAt.toISOString() };
     return { params: {}, body, stale: { ...body, version: new Date(+changedAt - 1).toISOString() }, subject: { kind, id }, detail: itsCase };
   },

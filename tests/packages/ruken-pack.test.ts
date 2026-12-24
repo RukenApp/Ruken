@@ -17,7 +17,7 @@ it("installs the tarball outside the workspace and runs npx ruken --help", () =>
     const tools = execFileSync("npx", ["--no-install", "ruken", "mcp"], {
       ...options, input: '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n',
     });
-    expect(JSON.parse(tools).result.tools).toContainEqual(expect.objectContaining({ name: "set_banner" }));
+    for (const name of ["set_banner", "add_extra"]) expect(JSON.parse(tools).result.tools).toContainEqual(expect.objectContaining({ name }));
     expect(help).toContain("npx ruken video <game> upright|wide <file>");
   } finally {
     rmSync(cwd, { recursive: true, force: true });

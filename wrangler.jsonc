@@ -19,6 +19,11 @@
   // V1's schedules, which the live Worker runs: 09:17 UTC daily (the account purge) and every hour (decision day).
   // cloudflare/worker.ts says which jobs each knocks on; none until the accounts and review slices bring them.
   "triggers": { "crons": ["17 9 * * *", "0 * * * *"] },
+  // The Worker runs beside the database, which is in this AWS region: a page asks it many questions one after another,
+  // and from far away each one is a trip across the world. Only pages and calls move. Static files still come from near
+  // the visitor, and `request.cf` and the visitor's address still tell of the visitor (tried with the preview site running
+  // in Sydney). The crons run anywhere.
+  "placement": { "region": "aws:us-east-2" },
   // Cloudflare's connection pool in front of Neon. The id names a setting in the owner's account, not a credential.
   "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "eb64483c638e4f5eab2ce9dd1b7ea081" }],
   // Games and their clips. `wrangler dev` gives a local bucket and never reaches this one.
@@ -33,6 +38,7 @@
       "routes": [{ "pattern": "ruken.io", "custom_domain": true }],
       "name": "ruken",
       "main": "cloudflare/worker.ts",
+      "placement": { "region": "aws:us-east-2" },
       "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "eb64483c638e4f5eab2ce9dd1b7ea081" }],
       "r2_buckets": [{ "binding": "GAME_FILES", "bucket_name": "ruken-games" }],
       "media": { "binding": "MEDIA" },

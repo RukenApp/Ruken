@@ -2,6 +2,7 @@ import { GAMES, MAKERS, MEMBERS } from "../../../../scripts/seed-preview.ts";
 import { checksRepository, createChecks } from "../../../../src/features/checks/checks.ts";
 import { revision } from "../../../../src/features/staff/case.ts";
 import { systemClock } from "../../../../src/lib/clock.ts";
+import { played } from "../../../support/press.ts";
 import type { Drive, Made, Whose } from "./drive.ts";
 
 type Db = Parameters<Drive["make"]>[0];
@@ -30,6 +31,7 @@ const onGame = (action: string, order: object, says: Pick<Made, "why" | "detail"
   press: "POST /api/staff/games/[slug]", action, own: action === "game.take_down" ? ["writer", "reporter"] : ["writer"], make: async (db, { writer, reporter }) => {
     const { id, slug } = await game(db, state, writer);
     if (reporter) await db.gameReport.create({ data: { ...by(reporter)[0]!, gameId: id } });
+    if (action === "game.let_in") await played(db, { kind: "game", id });
     const version = revision((await checksRepository(systemClock, db).game(slug))!);
     return { params: { slug }, body: { ...order, version }, stale: { ...order, version: "old" }, subject: { kind: "game", id }, ...says };
   },

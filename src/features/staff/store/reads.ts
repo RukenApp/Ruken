@@ -117,19 +117,25 @@ function heldWords(answers: unknown, part: string) {
 export const sentAt = ({ pendingSince, changedAt }: { pendingSince: Date; changedAt: Date | null }) =>
   changedAt && changedAt > pendingSince ? changedAt : pendingSince;
 
-/** Games waiting for a person, new ones and changes alike. One with a call that waits for its decision day is decided. */
+const sentIn = { state: { in: ["waiting" as const, "live" as const] }, pendingSince: { not: null }, pendingPullId: { not: null }, pullProblem: null };
+const onItsDay = { goesOutOn: { not: null }, outcome: null };
+/** Whether there is a call on it that waits for its decision day, about the version that waits. `reviews` are those `onItsDay`. */
+const decided = ({ state, pendingPullId, changedAt, reviews }: { state: string; pendingPullId: string | null; changedAt: Date | null; reviews: { pullId: string; decidedAt: Date }[] }) =>
+  state === "waiting" && reviews.some(({ pullId, decidedAt }) => pullId === pendingPullId && !(changedAt && changedAt > decidedAt));
+
+/** Games waiting for a person, new ones and changes alike, but none that is decided. */
 async function waitingGames(): Promise<OpenCase[]> {
   const rows = await prisma().game.findMany({
-    where: { state: { in: ["waiting", "live"] }, pendingSince: { not: null }, pendingPullId: { not: null }, pullProblem: null },
+    where: sentIn,
     select: { id: true, name: true, oneLine: true, about: true, contentNote: true, heldAnswers: true, state: true, pendingPullId: true, pendingSince: true, changedAt: true,
-      reviews: { where: { goesOutOn: { not: null }, outcome: null }, select: { pullId: true, decidedAt: true } },
+      reviews: { where: onItsDay, select: { pullId: true, decidedAt: true } },
       updates: { where: { OR: [{ waiting: true }, { heldTitle: { not: null } }, { heldBody: { not: null } }] },
         select: { title: true, body: true, heldTitle: true, heldBody: true } },
       pendingPull: { select: { scan: { select: { flags: true, outsideHosts: true, unlistedHosts: true } } } } },
   });
-  return rows.flatMap(({ id, pendingSince, changedAt, state, pendingPullId, reviews, updates, pendingPull, ...game }): OpenCase[] => {
-    const decided = state === "waiting" && reviews.some(({ pullId, decidedAt }) => pullId === pendingPullId && !(changedAt && changedAt > decidedAt));
-    if (!pendingSince || decided) return [];
+  return rows.flatMap((row): OpenCase[] => {
+    const { id, pendingSince, changedAt, updates, pendingPull, ...game } = row;
+    if (!pendingSince || decided(row)) return [];
     const scan = pendingPull?.scan, next = (part: string, now: string | null) => heldWords(game.heldAnswers, part) ?? now;
     return [{ purpose: "game", kind: "game", id, waitingSince: pendingSince,
       since: sentAt({ pendingSince, changedAt }),
@@ -200,16 +206,17 @@ export async function notOnCards() {
 
 /** What waits for a person in each room, as plain counts. A report on a post that doesn't show waits for nobody. */
 export async function waitingCounts() {
-  const listed = await notOnCards();
-  const [games, pages, gameReports, reviews, talks, messages, checks, posts, flags] = await Promise.all([
-    prisma().game.count({ where: { state: { in: ["waiting", "live"] }, pendingSince: { not: null }, pendingPullId: { not: null }, pullProblem: null } }),
+  const unchecked = { state: "waiting" as const, game: { state: { notIn: ["taken_down" as const, "thrown_away" as const] } } }, listed = await notOnCards();
+  const [games, extras, achievements, pages, gameReports, reviews, talks, messages, checks, posts, flags] = await Promise.all([
+    prisma().game.findMany({ where: sentIn, select: { state: true, pendingPullId: true, changedAt: true, reviews: { where: onItsDay, select: { pullId: true, decidedAt: true } } } }),
+    prisma().extraDraft.count({ where: unchecked }), prisma().achievementDraft.count({ where: unchecked }),
     prisma().pageReport.count(), prisma().gameReport.count(),
     prisma().reviewReport.count({ where: { ...active, OR: [{ onAnswer: false, review: { ...up, game: live } }, { onAnswer: true, review: { ...up, game: live, answer: { is: up } } }] } }),
     prisma().talkReport.count({ where: { ...active, OR: [{ talk: up }, { reply: { ...up, ...inTalk } }] } }),
     prisma().helpReport.count({ where: active }), prisma().mediaCheck.count({ where: { state: { in: ["checking", "held"] }, ...listed } }),
     hiddenIds(1), waitingFlags(),
   ]);
-  return { games, reports: pages + gameReports + reviews + talks + messages, held: checks + (posts[0]?.total ?? 0) + flags.length };
+  return { games: games.filter(game => !decided(game)).length + extras + achievements, reports: pages + gameReports + reviews + talks + messages, held: checks + (posts[0]?.total ?? 0) + flags.length };
 }
 
 /** One account in numbers: what is out, what was reported, and what was decided. */

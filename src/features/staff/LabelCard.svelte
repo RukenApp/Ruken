@@ -11,24 +11,28 @@
   import { send } from "../actions/actions.browser.ts";
   import AIFinding from "./AIFinding.svelte";
   import { leadOf } from "./finding.ts";
+  import HarmLine from "./HarmLine.svelte";
   import { lockPost } from "./lock.ts";
   import LockButton from "./LockButton.svelte";
   import PressError from "./PressError.svelte";
   import type { FlaggedLabel, OnPostAsk, PostAsk } from "./rooms/held.browser.ts";
   import { waited } from "./views.ts";
 
-  type Phase = "rest" | "saving" | "failed" | "limited" | "left" | "down" | "locked" | "gone" | "kept" | "back" | "done";
+  type Phase = "rest" | "saving" | "failed" | "limited" | "left" | "down" | "locked" | "waits" | "gone" | "kept" | "back" | "done";
   type Action = "leave-up" | "take-down" | "keep-hidden" | "put-back" | "seen";
   const OVER = { "leave-up": "left", "take-down": "down", "keep-hidden": "kept", "put-back": "back", seen: "done" } as const;
-  let { label, now, owner, sample, onask }: {
-    label: FlaggedLabel; now: number; /** The Owner looks, who reports it themselves. */ owner: boolean; sample?: Phase; onask: OnPostAsk;
+  let { label, now, owner, locks, sample, onask }: {
+    label: FlaggedLabel; now: number; /** The Owner looks, who reports it themselves. */ owner: boolean; /** Staff can lock a name, a line or a link. */ locks: boolean; sample?: Phase; onask: OnPostAsk;
   } = $props();
+  const stop = $props.id();
   const { locale } = getWords(), staff = pickStaffWords(locale), { held: w, shell } = staff;
   let phase = $state<Phase>(untrack(() => sample ?? "rest")), going = $state<Action | "lock">("leave-up");
   /** What was decided. The buttons that held the focus are gone, so it takes it. */
   let said = $state<HTMLElement>(), opener: HTMLElement | undefined;
-  const over = $derived({ left: w.flags.left, down: w.flags.down, kept: w.flags.kept, back: w.flags.backUp, done: w.flags.done, locked: owner ? w.lockedOwner : w.locked, gone: w.gone }[phase as string]);
+  const over = $derived({ left: w.flags.left, down: w.flags.down, kept: w.flags.kept, back: w.flags.backUp, done: w.flags.done, locked: owner ? w.lockedOwner : w.locked, waits: owner ? w.lockWaitsOwner : w.lockWaits, gone: w.gone }[phase as string]);
   const title = $derived(staff.queue.kinds[label.kind]), lead = $derived(leadOf(label.ai));
+  /** An address has no lock at all: its card says what to do. */
+  const warned = $derived(!locks && label.kind !== "handle" ? stop : undefined);
 
   async function decide(action: Action, reason?: string) {
     if (phase === "saving") return;
@@ -63,12 +67,12 @@
   function take(event: MouseEvent) {
     // A link comes down for the reasons a check of one has, which call the first of these something else.
     const link = label.kind === "link", code = "saw" in label.ai ? label.ai.saw : "", saw = link && code === "not_for_kids" ? "sexual" : code;
-    ask(event, { why: Object.hasOwn(link ? w.reasons : staff.reasons, saw) ? saw : "", link }, reason => decide("take-down", reason));
+    ask(event, { why: Object.hasOwn(link ? w.reasons : staff.reasons, saw) ? saw : "", beside: link ? "link" : "label" }, reason => decide("take-down", reason));
   }
 </script>
 
 {#snippet press(action: Action, text: string, main: boolean, onclick: (event: MouseEvent) => void)}
-  <Button wide variant={main ? "main" : "quiet"} state={phase !== "saving" ? "rest" : going === action ? "busy" : "disabled"} busyWord={shell.saving} {onclick}>{text}</Button>
+  <Button wide aria-describedby={warned} variant={main ? "main" : "quiet"} state={phase !== "saving" ? "rest" : going === action ? "busy" : "disabled"} busyWord={shell.saving} {onclick}>{text}</Button>
 {/snippet}
 
 <article data-flagged-label={label.id} data-state={phase}>
@@ -79,14 +83,15 @@
       {#if label.hidden}<small>{w.hiddenBy}</small>{/if}
       <AIFinding view={label.ai} would={label.hidden ? "does" : "looks"} reasons={w.reasons} flat />
       <small><time datetime={label.since}>{w.flags.looked(waited(label.since, now, locale))}</time></small>
-      {#if label.kind === "handle"}<p>{w.flags.address}</p>{:else if label.kind === "link"}<p>{w.flags.link}</p>{/if}
+      {#if label.kind === "handle"}<p>{w.flags.address}</p>{:else if label.kind === "link" && locks}<p>{w.flags.link}</p>{/if}
       {#if label.account}<div><Row icon="you" title={staff.openAccount} href={label.account} /></div>{/if}
       {#if label.own}<p>{staff.own[label.own]}</p>
       {:else}
+        {#if warned}<HarmLine id={warned} {owner} beside={label.kind === "link" ? "link" : label.hidden ? "hidden" : "label"} address={label.hidden || label.kind === "link" ? null : label.account} />{/if}
         {#if phase === "failed" || phase === "limited"}<PressError text={phase === "limited" ? shell.limited : staff.failed} />{/if}
         {#if label.kind === "handle"}{@render press("seen", w.flags.seen, true, at("seen"))}
         {:else}
-          <LockButton state={phase !== "saving" ? "rest" : going === "lock" ? "busy" : "disabled"} onclick={event => ask(event, { lock: title }, lock)} />
+          {#if locks}<LockButton state={phase !== "saving" ? "rest" : going === "lock" ? "busy" : "disabled"} onclick={event => ask(event, { lock: title }, lock)} />{/if}
           {#if label.hidden}
             {@render press("put-back", w.putBack, false, at("put-back"))}
             {@render press("keep-hidden", w.keepHidden, true, at("keep-hidden"))}

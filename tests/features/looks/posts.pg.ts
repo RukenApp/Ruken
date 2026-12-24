@@ -30,7 +30,7 @@ async function inside<T>(work: () => Promise<T>): Promise<T> {
   return answer!;
 }
 const now = () => new Date(clock.epochMs());
-const sweep = (looker: Looker = fake) => inside(() => sweepLooks({ looker, files, looks: { saidKey: new Uint8Array(32) } }, clock, () => Promise.resolve()));
+const sweep = (looker: Looker = fake) => inside(() => sweepLooks({ looker, files, looks: { saidKey: new Uint8Array(32), postLockSince: null } }, clock, () => Promise.resolve()));
 /** A talk with harm in it, that somebody with a page of their own wrote and somebody else reported. It waits for its look. */
 async function harmful() {
   const by = "posts-writer-" + ++people, dates = { madeAt: now(), changedAt: now() };

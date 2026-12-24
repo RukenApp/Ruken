@@ -258,7 +258,11 @@ it("sweeps multiple batches, keeps the exact cutoff and newer receipts and requi
   expect(await db().commandReceipt.findMany({ where: { userId }, orderBy: { madeAt: "asc" }, select: { id: true } }))
     .toEqual(rows.slice(-2).map(({ id }) => ({ id })));
   expect(await sweepCommands(clock)).toBe(0);
+  // A number's wrong tries go with the same job, a day after the last one. The first run clears what was kept before.
+  const tried = (letter: string, updatedAt: Date) => ({ numberHash: letter.repeat(64), failures: 1, windowStartedAt: updatedAt, updatedAt });
+  await db().signInGuard.createMany({ data: [tried("a", new Date(Date.now() - 25 * 3600_000)), tried("b", new Date(Date.now() - 23 * 3600_000))] });
   await call("sweep", 200, { auth: true });
+  expect(await db().signInGuard.findMany({ select: { numberHash: true } })).toEqual([{ numberHash: "b".repeat(64) }]);
 }));
 
 it("counts attentive playtest time, excludes own and staff sessions and combines paid and free plays", () => inside(async () => {

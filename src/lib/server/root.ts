@@ -21,6 +21,7 @@ import { createFakePictureChecker, createOffPictureChecker, type PictureChecker 
 import { createFakeLinkChecker, createLocalLinkChecker, type LinkChecker } from "./link-check.ts";
 import { createFakeLooker, createOffLooker, type Looker } from "./looker.ts";
 import { createOpenAiLooker } from "./openai.ts";
+import { POST_LOCK_SINCE } from "./post-lock.ts";
 
 export interface Place { city: string | null; country: string | null; regionCode?: string | null }
 
@@ -104,8 +105,11 @@ export interface AppRoot extends Root {
   staff: { readonly sealKey: Uint8Array<ArrayBuffer> };
   /** The key banned phone numbers are hashed under. Reading it throws when the Worker has no auth secret. */
   bans: { readonly phoneKey: Uint8Array<ArrayBuffer> };
-  /** The key for the fingerprints of what the looker was sent. Reading it throws when the Worker has no auth secret. */
-  looks: { readonly saidKey: Uint8Array<ArrayBuffer> };
+  /**
+   * The key for the fingerprints of what the looker was sent. Reading it throws when the Worker has no auth secret. While `postLockSince`
+   * is null, nobody can lock a post.
+   */
+  looks: { readonly saidKey: Uint8Array<ArrayBuffer>; readonly postLockSince: string | null };
   runInBackground(task: () => Promise<void>): void;
 }
 
@@ -220,7 +224,7 @@ export function rootOf(origin = "https://ruken.io", production = true): { root: 
       // Worked out only when read: few requests need any of them.
       staff: { get sealKey() { return staffSealKey(secret); } },
       bans: { get phoneKey() { return bannedPhoneKey(secret); } },
-      looks: { get saidKey() { return lookKey(secret); } },
+      looks: { get saidKey() { return lookKey(secret); }, postLockSince: POST_LOCK_SINCE },
       files: r2FileStore(env.GAME_FILES),
       feedPublic: env.FEED_PUBLIC ?? "",
       sendLimits: () => sendLimits(env.PRIVATE),
