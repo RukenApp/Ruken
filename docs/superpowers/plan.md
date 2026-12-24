@@ -158,7 +158,7 @@ PRs #194–#212 and Unit M close Slice 7. At handoff, `main` was green and the l
 - [x] Review queue on screens, and asks to look again: once for each decision, answered by someone who didn't make it unless nobody else on staff may
 - [ ] An AI looks at each game first and turns down only the obvious noes; a person plays every game that gets in (owner, 2026-12-22, in place of "AI plays each game and says yes or no"). The finding, the send-back and its switch are built and off on the live site. Nothing plays a game yet: Gate 3
 - [ ] Staff AI (owner, 2026-12-12 04:42 UTC): Google's Gemini Decisions API makes the quick yes/no calls with a how-sure score (games, fan clips, pictures and links, sorting reports); the Claude API writes (morning brief, Ask box, account summaries, drafted answers). Read only: every question is recorded. It acts alone only in the safe direction: it may hide a clearly bad post until a person looks (owner cards, 04:41-04:42 UTC), and send back an obvious no. The ports, the findings, the hide, the limit, the weekly checks and the Ask box are built and off on the live site; each vendor is a Gate 3 card
-- [x] One Help person may refund one membership payment alone, and a second one asks Money (owner card, 2026-12-12 04:42 UTC). The rule and its screens are built; giving money back comes with Slice 9
+- [x] One Help person may refund one membership payment alone, and a second one asks Money (owner card, 2026-12-12 04:42 UTC). The rule and its screens are built. Slice 9 gives the money back, with a made-up provider on previews and off on the live site
 - [x] Reports queue; take down a game or page, suspend an account, remove a review, each with a reason sent to the maker
 - [x] Links checked by Ruken's own rules before anyone else sees them; one that breaks a rule waits for a person
 - [ ] Photos and banners looked at by a picture check. They show at once, with no approval (owner, 2026-12-22), anyone can report a page, and staff can lock a picture that could harm a child. The check itself, and an unsafe-sites list for links, are Gate 3 cards
@@ -171,13 +171,19 @@ PRs #203 to #276 and Unit M close Slice 8. No vendor is switched on. The AI, pic
 - [ ] Units N1, N2, 12 and 13, before Ruken's own first game is out: play it with no sign-in, games by kind, and one of them leading Home
 
 **Slice 9: Store** (V1 makers' sales; owner, 2026-12-05 07:47 UTC: "we have dlc and subscriptions")
-- [ ] The store on the game page: DLC, and subscriptions (in V1, a season pass bought once, never renewing)
-- [ ] The buy card from the game page, from Extras while playing, or opened by the game; back in the game with it unlocked
-- [ ] Making an extra on one short form; staff check it, playing to see it unlocks
-- [ ] Game page data V1's database lacks (section 5): store extras (DLC and season passes), purchases and who owns what; the way a game reports an achievement
-- [ ] Ruken hooks: achievements (the way a game reports one), stats, anonymous player analytics for makers, and the buy card request, from one script; an achievement shows "New" instead of a percent until about 50 players have played (owner, 2026-12-05)
-- [ ] Cancel and join again; no refunds for extras or season passes, only for Ruken membership (owner, 2026-12-05 08:55 UTC)
-- [ ] Membership in the profile's Settings: what you have, cancel, join again, the membership refund
+- [x] The store on the game page: DLC, and subscriptions (in V1, a season pass bought once, never renewing)
+- [x] The buy card from the game page, from Extras while playing, or opened by the game; back in the game with it unlocked
+- [x] Making an extra on one short form; staff check it, playing to see it unlocks
+- [x] Game page data V1's database lacks (section 5): store extras (DLC and season passes), purchases and who owns what; the way a game reports an achievement
+- [x] Ruken hooks: achievements (the way a game reports one), stats, anonymous player analytics for makers (events, shown in Numbers and never for a group under 10), and the buy card request, from one script; an achievement shows "New" instead of a percent until about 50 players have played (owner, 2026-12-05)
+- [x] Cancel and join again; no refunds for extras or season passes, only for Ruken membership (owner, 2026-12-05 08:55 UTC)
+- [x] Membership in the profile's Settings: what you have, cancel, join again, the membership refund
+
+A tick here means written and joined on one branch. **Nothing of Slice 9 is on `main` or live yet, and its joined tests haven't passed.** What still waits:
+- **The tests:** the whole suite on the joined branch, in both browsers and at the four layouts, with axe, and then the design reviews of the new screens.
+- **The legal wording:** the owner hasn't read the new Privacy and Cookies lines. Until they are live, production keeps no achievement, stat or event, and no maker there can send an achievement for a check.
+- **Real payments:** nobody can buy in production and no player sees a store there. Real money for extras, a paid membership and its refunds need the owner's one paid-launch card (Gate 3). Before the first sale the Terms and the maker agreement need their selling lines (Gate 6).
+- **The Slice 9 end:** the fresh walk, the design round and the owner's own walk.
 
 **Slice 10: Maker money** (V1 roadmap slice 5, money model)
 - [ ] Splits: who shares a game's money and in what shares
@@ -243,7 +249,7 @@ The work list, in roadmap order. The coordinator reads it on every wake and star
 | Slice 8: Staff (admin portal, authenticator sign-in, AI review and appeals, reports queue, image and link checks) | 3 | slice 7 merged; Staff mockups approved | Spec #203. Units: A #216–#220, #223; B #215, #224, #227; C #229, #230; D #241–#243; E #247, #248, #253; F #254, #264–#266; G #233, #236; H #238, #239, #255; I #268–#271; K #244, #258, #267; L #272; then J #274–#276, and M last. |
 | Slice 8 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 8 merged | waiting |
 | Public pages: the new front page and the pages for makers ([spec](specs/2026-12-22-public-pages-design.md)) | 3 | Unit 1: Slice 8 F1 and H4 merged. Unit 2: the owner's rules on who checks a game (`t3/ai-first-look`) merged | spec written; mockup approved 2026-12-22 |
-| Slice 9: Store (DLC and subscriptions on the game page, buy card, Extras while playing, Ruken hooks and achievements, cancel, membership refunds only) | 3 | slice 8 merged; Store mockups approved | waiting |
+| Slice 9: Store (DLC and subscriptions on the game page, buy card, Extras while playing, Ruken hooks and achievements, cancel, membership refunds only) | 3 | slice 8 merged; Store mockups approved | written and joined on one branch, not merged: the joined tests come first ([spec](specs/2026-12-22-slice-9-store-design.md)) |
 | Slice 9 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 9 merged | waiting |
 | Slice 10: Maker money (splits, ledger, pool, statements, bank, payouts) | 3 | slice 9 merged; Maker money mockups approved | waiting |
 | Slice 10 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 10 merged | waiting |
@@ -519,7 +525,7 @@ V1 was read from `RukenApp/RukenAppV1` at `main` (archived): its last roadmap (`
 | Edit the game page: about, what's new, release date, facts (controls, players, languages), genres and moods, the game's colours, clips and pictures (owner, 2026-12-05 16:32 UTC) | 4 | Drawn: `studio.html` (2026-12-05) |
 | Look after talks: reply as the maker, hide, report (owner, 2026-12-05 16:32 UTC) | 5 | Drawn: `studio.html` (2026-12-05) |
 | Make store extras (DLC and season passes) and achievements (owner, 2026-12-05 16:32 UTC; makers' sales 5.5) | 9 | Drawn: `studio.html` (2026-12-05) |
-| Achievements and stats a game reports; anonymous player analytics (apps spec, Ruken hooks) | 9 | Needs |
+| Achievements and stats a game reports; anonymous player analytics (apps spec, Ruken hooks) | 9 | Built from the library without a drawing: the kit page's guide lines, and three cards in Numbers. Opus looks at them |
 | Everything from the terminal or an AI agent: `npx ruken`, `npx ruken mcp`, full parity (Ruken from your computer) | 4 | No screen beyond the sign-in Yes; needs drawing |
 | Plays with: Gamepad is always ticked and can't be unticked; Touch is optional; Keyboard and mouse are one option (owner, 2026-12-11 19:07 UTC, replacing the 2026-12-06 05:00 rule) | 4 | Drawn: studio `#q-facts` (2026-12-11) |
 | Versions: as many as the maker likes, each on its own branch or zip with its own name and age answers; the Uncensored version (called that, not 18+, owner 19:04 UTC) must come out 18+; a staff check; only makers 18+ may send a grown-ups version; clips stay safe for everyone (owner, 2026-12-11 15:26 and 19:05 UTC) | 4 | Drawn: studio `#q-files.edition`, `#versions.editions` (`.adult`, `.classic`), `#live.editions`; game page `#ruken.editions` |
@@ -556,7 +562,7 @@ V1 was read from `RukenApp/RukenAppV1` at `main` (archived): its last roadmap (`
 
 | Feature | Slice | Mockup |
 |---|---|---|
-| Making an extra on one short form; staff check it, playing to see it unlocks (makers' sales 5.5) | 9 | Needs |
+| Making an extra on one short form; staff check it, playing to see it unlocks (makers' sales 5.5) | 9 | Drawn: studio `#x-kind` `#x-more` `#x-price` `#x-one`. The staff's check is built from the library without a drawing |
 | Splits: who shares a game's money and in what shares (makers' sales 5.6) | 10 | Drawn 2026-12-12 (mockup step 4, studio money screens; was: Needs) |
 | The ledger, the members' pool by play time, monthly statements (V1 slice 5, done in V1's code); 50% of each membership goes into the pool, Ruken keeps 30% of extras sales (owner, 2026-12-11 19:33 UTC) | 10 | Drawn 2026-12-12 (mockup step 4, studio money screens; was: Needs (the statement); the maker deal says "Half of every membership") |
 | Connect your bank, what you're owed, payouts through Coinflow, $25 minimum (V1 slice 5 E to K; Coinflow, not Stripe Connect, owner card 2026-12-05) | 10 | Drawn 2026-12-12 (mockup step 4, studio money screens; was: Part: studio `#money` `#shares`; adding a bank or wallet, the tax form and a statement still to draw) |
@@ -699,7 +705,7 @@ Every command keeps V1's rules: it answers in the same words as the screen, and 
 ## 7. Asked later, not now
 
 Each is asked on a card when its slice comes up, not before:
-- Slice 9: whether extras take real money before public launch (membership stays $0).
+- Slice 9: whether extras take real money before public launch (membership stays $0). Built so that they don't: nobody can buy in production until the owner says yes on the paid-launch card.
 - Slices 10 and 11: new spend V1 listed (Coinflow live payouts, Apple $99 a year, Google $25, an image-check service, an unsafe-sites key, Claude API for the help chat and AI review). Spend stays $0 until each is asked.
 - Slice 12: each store's review sets the public launch date; the carriers' approval for our notice texts (A2P 10DLC) is started at the beginning of slice 11 so it is not on the launch path (owner, 2026-12-06 21:35 UTC).
 - Slice 10: how money sits as USDC and is cashed out to a bank or as USDC, and what that costs (owner, 2026-12-06 20:20 UTC: "no research now").
