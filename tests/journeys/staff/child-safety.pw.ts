@@ -254,6 +254,7 @@ async function wrongCall(page: Page, browser: Browser, info: TestInfo, checked: 
     await db.mediaCheck.update({ where: { id: back.id }, data: { at: new Date("2001-02-03T04:05:06Z") } });
     expect([back.key, back.id]).toEqual([held.key, subjectId]);
     await checker.open();
+    await checker.card(back).locator("[data-blur=on]").click();
     await press(checker.card(back), "Let it show").click();
     await checker.said("It's showing. We told them.");
     await openApp(fern.page, fern.path);

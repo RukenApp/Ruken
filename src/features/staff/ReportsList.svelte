@@ -5,7 +5,6 @@
   import Button from "../../lib/ui/Button.svelte";
   import Chips from "../../lib/ui/Chips.svelte";
   import EmptyState from "../../lib/ui/EmptyState.svelte";
-  import Icon from "../../lib/ui/Icon.svelte";
   import Row from "../../lib/ui/Row.svelte";
   import Toast from "../../lib/ui/Toast.svelte";
   import { getWords } from "../../lib/ui/words.ts";
@@ -14,6 +13,7 @@
   import { send } from "../actions/actions.browser.ts";
   import { sortedBy } from "./finding.ts";
   import LookAgainRow from "./LookAgainRow.svelte";
+  import PickBox from "./PickBox.svelte";
   import ReasonCard from "./ReasonCard.svelte";
   import type { LooksWaiting } from "./rooms/appeals.browser.ts";
   import StaffPage from "./StaffPage.svelte";
@@ -156,10 +156,7 @@
       {@const result = results[key]}
       <article data-report-row={key} data-state={result ?? "rest"} data-seen={row.seen}>
         {#if !row.own && result !== "gone" && result !== "changed"}
-          <button type="button" class="pick" aria-pressed={on} aria-label={w.pick} aria-describedby={uid + key} disabled={!!going}
-            onclick={() => pick(key)}>
-            <span>{#if on}<Icon name="check" size="small" />{/if}</span>
-          </button>
+          <PickBox {on} about={uid + key} disabled={!!going} onclick={() => pick(key)} />
         {/if}
         <div id={uid + key}>
           <Row title={title(row)} onclick={() => visit(address(row))}>
@@ -209,9 +206,6 @@
   article :global(.row) { border-top: 0; }
   article b { color: var(--chalk); font-weight: var(--weight-strong); }
   article p { padding: 0 var(--space-2) var(--space-3); }
-  .pick { display: grid; place-items: center; flex: none; width: var(--target); height: var(--target); padding: 0; border: 0; border-radius: var(--radius-field); background: none; color: var(--chalk); cursor: pointer; }
-  .pick span { display: grid; place-items: center; width: var(--space-6); height: var(--space-6); border: var(--line) solid var(--sage); border-radius: var(--radius-box); }
-  .pick[aria-pressed="true"] span { border-color: var(--pay-light); background: var(--felt-deep); color: var(--pay-light); }
   .bar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-3) 0; background: var(--felt); }
   .bar p { flex: 1; min-width: 0; color: var(--wrong); }
   .bar b { flex: 1 0 auto; font-weight: var(--weight-strong); }

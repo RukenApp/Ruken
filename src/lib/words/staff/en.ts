@@ -315,7 +315,7 @@ export const words = {
   },
   held: {
     title: "Held", filters: { everything: "Everything", pictures: "Pictures", links: "Links", posts: "Posts" },
-    line: "Our checks held these before anyone saw them. Pictures stay blurred until you tap one.",
+    line: "Our checks held these before anyone saw them. Pictures stay blurred until you tap one, and you have to see one before you let it show.",
     postsLine: "Our AI hid these posts until a person looks.", none: "Nothing is held right now.",
     photo: (name: string) => `${name}'s picture`, banner: (name: string) => `${name}'s banner`, link: (name: string) => `A link on ${name}'s page`,
     post: (name: string) => `Written by ${name}`, clear: "Show the picture", blurred: "Blurred picture", blur: "Blur it again", said: "What the check said",

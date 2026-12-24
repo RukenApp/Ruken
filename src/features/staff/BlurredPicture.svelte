@@ -4,18 +4,25 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
 
-  let { src, title, clear = false }: { src: string; title: string; /** For the catalogue: starts with the blur off. */ clear?: boolean } = $props();
+  let { src, title, clear = false, onseen }: {
+    src: string; title: string; /** For the catalogue: starts with the blur off. */ clear?: boolean;
+    /** The picture has loaded and its blur is off, so the person can see it. */ onseen?: () => void;
+  } = $props();
   const { held: w, shell } = pickStaffWords(getWords().locale);
-  let blurred = $state(untrack(() => !clear)), broken = $state(false);
+  let blurred = $state(untrack(() => !clear)), broken = $state(false), here = $state(false);
   /** A picture that failed before the page came alive sends no error to hear. */
-  const loaded = (image: HTMLImageElement) => { broken = image.complete && !image.naturalWidth; };
+  const loaded = (image: HTMLImageElement) => {
+    here = image.complete && !!image.naturalWidth;
+    broken = image.complete && !here;
+  };
+  $effect(() => { if (here && !blurred && !broken) onseen?.(); });
 </script>
 
 <button type="button" class="look" data-blur={broken ? undefined : blurred ? "on" : "off"}
   onclick={() => { if (broken) broken = false; else blurred = !blurred; }}>
   <span class="shot">
     {#if broken}{shell.loadFailed}
-    {:else}<img {src} alt={blurred ? w.blurred : title} loading="lazy" onerror={() => broken = true} {@attach loaded} />{/if}
+    {:else}<img {src} alt={blurred ? w.blurred : title} loading="lazy" onload={() => here = true} onerror={() => broken = true} {@attach loaded} />{/if}
   </span>
   <span class="tap">{broken ? shell.retry : blurred ? w.clear : w.blur}</span>
 </button>
