@@ -28,7 +28,7 @@ test("copies the script line and a guide's line as they stand, and one guide is 
   await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { value: { writeText: async (text: string) => { document.body.dataset.copied = text; } } }));
   await open(page, "ready");
   const copied = page.locator("body"), lines = page.locator("[data-call]");
-  await page.getByRole("button", { name: "Copy" }).first().click();
+  await page.getByRole("button", { name: "Copy", exact: true }).first().click();
   await expect(copied).toHaveAttribute("data-copied", '<script src="https://ruken.io/kit.js"></script>');
   await expect(lines).toHaveCount(0);
   const guide = page.getByRole("button", { name: "Guide: Achievements" });

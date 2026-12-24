@@ -9,7 +9,7 @@ const letters = (used: number, most: number) => `${used} of ${most} letters.`;
 const step = (now: number, all: number) => `Question ${now} of ${all}`;
 
 export const words = {
-  change, connection, back: "Back", next: "Next", later: "Finish later", send, letters, step,
+  copy: "Copy", change, connection, back: "Back", next: "Next", later: "Finish later", send, letters, step,
   failed: "That didn't work. Try again.", missing: "This isn't here.", wait: "Wait a minute and try again.",
   state: {
     draft: "Not finished", waiting: "Waiting for a check", sent_back: "Sent back", live: "Live", retired: "Retired",

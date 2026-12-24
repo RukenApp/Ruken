@@ -38,7 +38,7 @@
 </script>
 
 {#snippet code(line: string)}
-  <div class="split line"><code>{line}</code><CopyButton text={line} /></div>
+  <div class="split line"><code>{line}</code><CopyButton label={all.copy} text={line} /></div>
 {/snippet}
 
 <section class="studio rk-solid" data-kit data-state={kit ? "ready" : "failed"}>

@@ -82,7 +82,7 @@
           <Button variant="remove" aria-label={w.toOne(w.stop, signal.name)} state={busy ? "disabled" : "rest"} onclick={() => { stopping = signal; problem = ""; asks = true; }}>{w.stop}</Button>
         {/if}
       </div>
-      <div class="split"><code>{signal.code}</code>{#if !signal.stopped}<CopyButton text={signal.code} />{/if}</div>
+      <div class="split"><code>{signal.code}</code>{#if !signal.stopped}<CopyButton label={all.copy} text={signal.code} />{/if}</div>
     </div>
   {/each}
   {#if adding}

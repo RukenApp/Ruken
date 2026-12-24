@@ -62,7 +62,7 @@
           {/snippet}
           <Row title={row.title} {line} {picture} href={resolve(base + "/achievements/" + award.id)} />
           <!-- Until it is sent, its code still follows its name, and nobody new can earn a retired one. -->
-          {#if award.codeFixed && award.state !== "retired"}<div class="copy"><CopyButton text={award.code} /></div>{/if}
+          {#if award.codeFixed && award.state !== "retired"}<div class="copy"><CopyButton label={w.copy} text={award.code} /></div>{/if}
           {#if award.why}<p class="why" data-why>{award.why}</p>{/if}
         </div>
       {/each}

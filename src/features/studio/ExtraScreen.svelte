@@ -103,7 +103,7 @@
     {#if row.code}
       <div class="row" data-part="code">
         <div class="group"><b>{w.extra.code}</b><span class="hint">{row.code}</span></div>
-        <CopyButton text={row.code} />
+        <CopyButton label={w.copy} text={row.code} />
       </div>
     {/if}
     {@render list(parts)}

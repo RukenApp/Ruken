@@ -80,7 +80,7 @@
     {#if !retired}
       <div class="row" data-part="code">
         <div class="group"><b>{w.rows.code}</b><span class="hint">{row.code}</span></div>
-        {#if row.codeFixed}<CopyButton text={row.code} />{/if}
+        {#if row.codeFixed}<CopyButton label={all.copy} text={row.code} />{/if}
       </div>
     {/if}
   </div>
