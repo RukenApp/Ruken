@@ -78,6 +78,10 @@ function view({ listed, fresh }: All, players: number) {
   ];
 }
 
+/** What a maker can earn in a test of their own game: each one that isn't retired, by the name they are giving it now. */
+export const testAwards = (awards: ReturnType<typeof view>) =>
+  awards.flatMap(award => award.state === "retired" ? [] : [{ code: award.code, title: (award.change ?? award).name }]);
+
 /**
  * Everything a maker does to their game's achievements. `owner` is their own game, and every change looks again under its lock.
  * While reports aren't `open` (`reportsOpen`), nobody can earn one, so none is sent for a check.

@@ -712,6 +712,12 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/studio/extras.pw.ts` › `a maker adds a season pass and sends it for a check`
 - Each question at the four layouts, the days a season can end, and a code asked for when a name makes none: the stories of `Studio/Store`, checked by `tests/stories/studio-store.pw.ts` and the catalogue. The days and the counts on the game's home: `tests/features/studio/extras.test.ts`.
 
+### M3. A maker's own test
+
+- `tests/journeys/store/maker-test.pw.ts` › `a maker tries buying an extra and earning an achievement in their own game, and nothing is sent or kept`
+- What is in it, all locked, also in production while nobody can buy: `tests/features/store/store.pg.ts`. An achievement's note, once and with nothing sent: `tests/features/kit/test-reporter.test.ts`.
+- What Extras, the card and both notes say in a test, at the four layouts: the stories of `Play/PlayScreen`, checked by `tests/stories/play-extras.pw.ts`, `play-note.pw.ts` and the catalogue.
+
 ## Public pages
 
 - The frame round every public page: `src/features/pages/frame/`, drawn by `src/routes/(public)/+layout.svelte`. Its stories: `tests/stories/public.pw.ts`.

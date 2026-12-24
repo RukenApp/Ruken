@@ -5,6 +5,7 @@ import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickSellingWords } from "../../lib/words/selling/index.ts";
 import { codeFrom, GameError, isCode, PICTURE_MAX_BYTES, storePicture, text, uploadBytes, type MakerGame } from "../games/games.ts";
 import { changingExtras, extrasFor, type ExtraAnswers, type ExtraStore, type Which } from "./selling-repository.ts";
+import type { Store } from "./rows.ts";
 import { EXTRA_PRICES, takeHome } from "./take-home.ts";
 
 const w = pickSellingWords("en"), format = makeFormat({ language: "en", country: "US" });
@@ -111,6 +112,20 @@ function view({ accepted, fresh }: Awaited<ReturnType<typeof extrasFor>>, clock:
     }),
     ...fresh.map(draft => ({ id: draft.id, code: draft.code, ...unfinished(draft), sold: 0, change: null })),
   ];
+}
+
+/**
+ * The store a maker tries in a test of their own game (section 6.4): every extra whose questions all have an answer, as they are
+ * working on it now, sent or not. None is owned yet, and it asks nobody whether buying is open. One that they took out is in it,
+ * because whoever bought it still has it.
+ */
+export function testStore(extras: ReturnType<typeof view>, clock: Clock = systemClock): Store {
+  const today = chicagoDayOf(clock.epochMs());
+  return { state: "open", step: "card", rows: extras.flatMap(extra => {
+    const { id, code } = extra, { kind, name, says, priceCents, picture, lastDay } = extra.change ?? extra;
+    if (code === null || name === null || says === null || priceCents === null || (kind === "pass") !== (lastDay !== null)) return [];
+    return [{ id, code, kind, name, says, priceCents, picture, lastDay, over: lastDay !== null && today > lastDay, version: 1, owned: false, paying: null, pressed: false }];
+  }) };
 }
 
 /**

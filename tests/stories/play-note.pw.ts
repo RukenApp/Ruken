@@ -6,7 +6,7 @@ import { waitForState } from "../support/wait.ts";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
 
 const index: { entries: Record<string, StoryEntry> } = JSON.parse(readFileSync("storybook-static/index.json", "utf8"));
-const states: Record<string, string> = { ach: "achievement", "ach.anew": "new", "ach long": "achievement", xgot: "owned" };
+const states: Record<string, string> = { ach: "achievement", "ach.anew": "new", "ach long": "achievement", xgot: "owned", "ach in a test": "new", "xgot in a test": "owned" };
 /** Opens a story of the play screen, and gives back its note. */
 async function open(page: Page, name: string) {
   await page.goto(storyPath(Object.values(index.entries).find(entry => entry.title === "Play/PlayScreen" && entry.name === name)!.id));

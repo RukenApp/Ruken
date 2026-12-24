@@ -1,6 +1,8 @@
 import { error } from "@sveltejs/kit";
 import { checkResult, contentMarks, type ContentAnswers } from "../../../../features/games/games.ts";
+import { makingAchievements, reportsOpen, testAwards } from "../../../../features/kit/kit.ts";
 import { playerFor } from "../../../../features/play/play.ts";
+import { makingExtras, testStore } from "../../../../features/store/store.ts";
 import { owned } from "../../studio.server.ts";
 import type { PageServerLoad } from "./$types";
 
@@ -15,5 +17,9 @@ export const load: PageServerLoad = async event => {
     return { menu: false, fullBleed: true, slug: game.slug, gate: { marks, initial } };
   }
   if ("refused" in play) error(play.refused === "busy" ? 429 : play.refused === "unavailable" ? 503 : 404);
-  return { menu: false, fullBleed: true, slug: game.slug, play };
+  const { root } = event.locals;
+  // Their extras to try, whether or not anyone can buy yet. Achievements wait for Privacy here too, as everywhere.
+  const store = testStore(await makingExtras(root.files, game).list());
+  const awards = reportsOpen(root) ? testAwards(await makingAchievements(game).list()) : [];
+  return { menu: false, fullBleed: true, slug: game.slug, play, store, awards };
 };

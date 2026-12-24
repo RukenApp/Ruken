@@ -12,6 +12,7 @@ import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { words as w } from "../../../src/lib/words/store/en.ts";
 import { GET as extras } from "../../../src/routes/api/games/[slug]/extras/+server.ts";
 import { load as gameLoad } from "../../../src/routes/g/[slug]/+page.server.ts";
+import { load as testLoad } from "../../../src/routes/make/[game]/play/+page.server.ts";
 import { load as playLoad } from "../../../src/routes/play/[slug]/+page.server.ts";
 import { load as storeLoad } from "../../../src/routes/g/[slug]/store/+page.server.ts";
 import { PrismaClient } from "../../support/generated/prisma/client.ts";
@@ -232,7 +233,7 @@ it("says the store didn't load, and the rest of the game page is as it was", () 
 const playing = (person: Viewer, production = false, of = slug, consent: { analytics: boolean; day: string | null } = { analytics: false, day: null }) => {
   const play = { passSecret: "example", siteOrigin: "https://example.test", gameAddressPattern: "https://{name}.games.test", pathHost: "" };
   return {
-    url: new URL("https://example.test/play/" + of), params: { slug: of }, parent: async () => ({ languages: ["en"] }), setHeaders() {}, getClientAddress: () => "test",
+    url: new URL("https://example.test/play/" + of), params: { slug: of, game: of }, parent: async () => ({ languages: ["en"] }), setHeaders() {}, getClientAddress: () => "test",
     request: new Request("https://example.test/"), cookies: { get: () => undefined },
     locals: { viewer: person, consent, root: { auth: { production }, play } },
   } as never;
@@ -307,4 +308,28 @@ it("tells a play what its player owns, whether or not anyone can buy, and gives 
     expect((await playLoad(event(other)) as { extras?: unknown }).extras).toBeUndefined();
     expect(await (await extras(event(other))).json()).not.toHaveProperty("line");
   } finally { await database.prisma.gameExtra.updateMany({ where: { gameId: id, offAt }, data: { offAt: null } }); }
+}));
+
+it("gives a maker's own test every extra that is whole as they work on it, all locked, also while nobody can buy", () => inside(async () => {
+  const own: Viewer = { ...viewer, userId: maker };
+  type Test = { store: { state: string; step: string; rows: { code: string; priceCents: number; owned: boolean; over: boolean }[] }; awards: { code: string; title: string }[] };
+  for (const production of [false, true]) {
+    queries = [];
+    const { store, awards } = await testLoad(playing(own, production)) as Test;
+    expect(store).toMatchObject({ state: "open", step: "card" });
+    // Party hats has a change waiting, at a new price. Pond music has questions left, so it isn't in it.
+    expect(store.rows.map(({ code, priceCents, over }) => [code, priceCents, over])).toEqual([
+      ["season-2-pass", 499, false], ["frog-island", 299, false], ["party-hats", 299, false], ["rain-levels", 99, false], ["season-1-pass", 299, expect.any(Boolean)],
+      ["gold-frog", 999, false], ["sky-levels", 299, false],
+    ]);
+    expect(store.rows.some(row => row.owned)).toBe(false);
+    // Nobody asked whether buying is on.
+    expect(queries.filter(query => query.includes('"StaffSwitch"'))).toEqual([]);
+    const codes = awards.map(({ code }) => code);
+    if (production && COVERED_SINCE === null) expect(codes).toEqual([]);
+    else expect(codes).toContain("dry-feet");
+    expect(codes).not.toContain("first-pond");
+  }
+  const refused = await Promise.resolve(testLoad(playing(viewer))).catch((thrown: unknown) => thrown);
+  expect(isHttpError(refused, 404)).toBe(true);
 }));
