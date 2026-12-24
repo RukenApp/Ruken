@@ -50,7 +50,7 @@ Standing directives, newest first:
 | Category | What | Status |
 |---|---|---|
 | **Buildable and testable now** (local, CI, PR previews) | Every unit of section 12: everything in this spec, with every vendor behind a port and its `off` or `fake` adapter | Starts when Slice 9 has merged (section 12), then proceeds under the overnight directive. Each unit merges on Neon's code review; each UI unit also on Opus's design review at real device sizes |
-| **Gate 1: dependency** | **None is needed.** Dates use the Temporal polyfill already in the app, sums are whole numbers, a statement's file is plain CSV | A unit that finds it needs a package stops and asks |
+| **Gate 1: dependency** | **One: `zod`, exactly `4.6.6`, on the server only**, for data that comes from outside, in new code. Better Auth already brings that version, so nothing new is downloaded. Dates use the Temporal polyfill already in the app, sums are whole numbers, a statement's file is plain CSV | Approved by the owner on 2026-12-24. Unit B1 adds it, and a test keeps it out of every file a browser loads. A unit that finds it needs another package stops and asks |
 | **Gate 2: workflows and the Cloudflare account** | No workflow file, binding, `wrangler.jsonc` line, new cron or secret. Two job paths join the two cron lines that already run (section 7.1) | A unit that finds it needs one stops and asks |
 | **Gate 3: vendor accounts, secrets, spend. MONEY** | **Not called, not configured:** Coinflow payouts and their contract, its bank form and ID check, its messages, a tax-form company, any wallet or bank of Ruken's, any real payout, dispute answer or tax filing | One owner card, "real payouts", listed in section 15. The way to build without it is the fakes |
 | **Gate 4: production data** | Three create-only migrations reach the live database by the existing deploy. No backfill, no change to an existing table. The V1 money tables this slice reuses may hold old rows; counting them on the live database is a read that needs the owner's word | The migrations are covered by the automatic deploy rule and the overnight directive. The count, and a rollback file run against tables that hold rows, are the owner's |
@@ -104,6 +104,17 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 | The schema goes in `prisma/schema/money.prisma` | It does. `tests/v1-copies.test.ts` held that file to V1's bytes, so Unit A takes the pin away. V1's migrations stay pinned | A |
 
 **What Units A and A2 add to section 9.** A month has a CHECK for its shape in every table that keeps one, not only in `MoneyIn`. `StudioLine.aboutPeriod` is the month a fix puts right, because its line on the statement reads `A fix to October`. A payment's parts can't be below zero, but for Ruken's, which is when the fee was more than the price. `SharePart.askId` and `SplitVersion.askId` have foreign keys, because they name a `ShareAsk` and nothing deletes one; the plain `askId` of 9.1 is the `StaffAsk` of `PayRun` and `MoneyHold`. A split with no shares at all is refused too. An answer to a question is at most 1,000 letters. Unit A is two PRs, money in and then shares, because together they pass 950 lines. A bank has no network either, only its token.
+
+**What Unit B1 adds to sections 6, 10 and 12.**
+
+- `answers.ts` **(new)** reads each answer of a port with `zod` before anything believes it. A call that fails, or an answer that can't be read, becomes the port's own word for "not known": `wait`, `unsure` or `Down`. So `send()` never answers no by accident, and callers need no `try`. `off` still throws, because calling it is a mistake of ours.
+- `Month` is in `calendar.ts`, where Unit B2 made it, and `ports.ts` takes it from there.
+- `Found.reason` is one of the four words `refused` has, and not any text, because `bank` and `wallet` mark that way as refused.
+- A refund in `report()` has the id of the payment it gave back: a payment is given back once, whole.
+- **The fakes' stories.** A bank token ends in the story, as `fake-bank:refused` does, and a wallet in four characters that every kind of address may have: `refused` (`dead`), `unsure` (`fade`), `seen` (`feed`), `back-early` (`bead`), `back-late` (`cafe`), `failed-late` (`deaf`), `stuck` (`beef`). Any other is paid. A payout costs 25¢, and nobody disputes a payment. `unsure` goes by the `PayoutCall` rows with `send`, so `payday.ts` writes one before each call, as 7.4 says.
+- **`person()` and `state()` of the fakes read `PayoutWay` and `PayoutPerson`**, because a fake keeps nothing. So Unit E2's test form writes those rows itself.
+- Rule 8 lets `store/fake-rows.ts` read a token and an address too, and rule 4 lets `answers.ts` hand `send` on.
+- B1 has Units B2, B3 and W joined into it, so it is the one place the next units start from.
 
 ### What the provider's public pages say
 
@@ -981,7 +992,8 @@ Three folders, after `20261225100200_slice9_membership_money`: the first two in 
 src/params/month.ts                             new
 src/features/money/                             new
   money.ts, money.browser.ts
-  ports.ts         the three ports, and Month
+  ports.ts         the three ports
+  answers.ts       what a provider answered, read with zod
   adapters.ts      takingsOf, payoutsOf, taxFormsOf, moneyOn, and off
   fake-takings.ts, fake-payouts.ts, fake-tax.ts
   sums.ts          percents and leftover cents
@@ -1032,8 +1044,9 @@ Two areas, so a maker's page never loads staff words: `src/lib/words/money/` (th
 5. The fakes are imported only by `adapters.ts`, behind `root.auth.production`. The production-root test asserts `off` for all three.
 6. No `.ts` file under `src/features/money/` calls `fetch`, or imports `coinflow.ts` or anything that signs for a wallet.
 7. Money is whole cents: no `parseFloat`, `toFixed`, or `/ 100` under `src/features/money/` but in the one function that writes an amount, and the ones in `sums.ts`.
-8. `address` and `token` of a way are read only in `store/ways.ts` and `store/payday.ts`, and the staff list gets the last four letters.
+8. `address` and `token` of a way are read only in `store/ways.ts`, `store/payday.ts` and `store/fake-rows.ts`, and the staff list gets the last four letters.
 9. No file under `src/features/staff/money/`, `src/routes/staff/money/`, `src/routes/staff/money-held/` or `src/routes/api/staff/money/` reads `solo`.
+10. No file a browser loads imports `zod`.
 
 Each rule has a mutation that makes it fail.
 
@@ -1244,7 +1257,7 @@ Thirty-four units, about 27,000 lines.
 | File or folder | Units, in order |
 |---|---|
 | `prisma/`, `tests/scripts/rollback/`, `tests/scripts/slice10-migrations.pg.ts` | A, A2 |
-| `tests/architecture.test.ts`; both barrels; `ports.ts`, `adapters.ts`, the three fakes, `store/fake-rows.ts`; `src/params/month.ts` | B1 |
+| `tests/architecture.test.ts`; both barrels; `ports.ts`, `answers.ts`, `adapters.ts`, the three fakes, `store/fake-rows.ts`; `src/params/month.ts`; `zod` in `package.json` and `pnpm-lock.yaml` | B1 |
 | `src/lib/words/money/`, `src/lib/words/moneydesk/` | W; a later unit changes a word only with the review saying so |
 | `sums.ts`, `calendar.ts`, `rules.ts` | B2 |
 | `month.ts`, `split.ts`, `pay-state.ts` | B3 |
@@ -1294,7 +1307,7 @@ Thirty-four units, about 27,000 lines.
 | `src/features/pages/changed.ts` (`PRIVACY_CHANGED` only), `src/features/pages/legal/signed.ts` (`OWNER_READ` only), `tests/features/pages/signed.test.ts` | D3, G |
 | `src/lib/words/site/`, the landing in `src/features/pages/`, `src/routes/+page.server.ts` | G |
 | `src/lib/words/help/` and its article, `plan.md`, `map/` | M |
-| `src/lib/words/en.ts`, `shape.ts`, `src/features/store/buying.ts`, `wrangler.jsonc`, `.github/`, `package.json` | nobody |
+| `src/lib/words/en.ts`, `shape.ts`, `src/features/store/buying.ts`, `wrangler.jsonc`, `.github/`, anything else in `package.json` | nobody |
 
 Every row but `features.md` is in merge order by the graph, so no two of its units are ever open at once. In `features.md` two units may be open together; each touches only the lines under its own sub-heading. Files under `src/features/money/` are named without the folder. A unit that finds it needs a file its row does not give it hands the change to the unit that has it.
 
