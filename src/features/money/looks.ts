@@ -23,20 +23,32 @@ export const movesTo = (state: Asked, says: Says) => MOVES[state][says];
 export interface Call { what: "send" | "find" | "written"; answer: string; at: Date }
 const HOUR_MS = 3_600_000;
 /** How long after a try the next one may go, how long after the first one tries go on, and how long after the last one a `none` counts. */
-const TRY_MS = HOUR_MS / 2, TRIES_MS = 24 * HOUR_MS, LOST_MS = 24 * HOUR_MS;
+const TRY_MS = HOUR_MS / 2, TRIES_MS = 23 * HOUR_MS, LOST_MS = 24 * HOUR_MS;
+
+const sendsOf = (calls: readonly Call[]) => calls.filter(({ what }) => what === "send");
+const triesOf = (calls: readonly Call[]) => sendsOf(calls).filter(({ answer }) => answer === "asking").map(({ at }) => at.getTime());
+/** Whether anything ever said that the provider had it. */
+const wasHad = (calls: readonly Call[]) => calls.some(({ what, answer }) => what === "send" ? answer === "seen" || answer.startsWith("sent:") : answer !== "none" && answer !== "down");
+/** The last no to a send. */
+const lastNo = (calls: readonly Call[]) => sendsOf(calls).findLast(({ answer }) => answer === "short" || answer.startsWith("refused:"));
+
+/**
+ * Whether the same key may go again, now or later. Not once the provider had it, or a second try was told no: that says nothing about the
+ * first. And only for 23 hours, because a key is sure to be remembered for a day.
+ */
+export const mayGoAgain = (calls: readonly Call[], now: Date) => {
+  const tries = triesOf(calls);
+  return tries.length > 0 && !wasHad(calls) && !lastNo(calls) && now.getTime() - Math.min(...tries) < TRIES_MS;
+};
 
 /**
  * What to do about a payout that is still `sending` and that the provider doesn't find, by everything it was asked and answered before.
  * `lost` is why it failed, once the silence counts: a day after the last try, with nothing that ever said the provider had it. Until then
- * `mayTry` says whether the same key may go again, which it may not once a second try was told no: that says nothing about the first.
+ * `mayTry` says whether the same key may go again at this moment.
  */
 export function notFound(calls: readonly Call[], now: Date): { mayTry: boolean; lost: string | null } {
-  const sends = calls.filter(({ what }) => what === "send"), tries = sends.filter(({ answer }) => answer === "asking").map(({ at }) => at.getTime());
-  const had = calls.some(({ what, answer }) => what === "send" ? answer === "seen" || answer.startsWith("sent:") : answer !== "none" && answer !== "down");
-  if (had || !tries.length) return { mayTry: false, lost: null };
-  const since = now.getTime() - Math.max(...tries), no = sends.filter(({ answer }) => answer === "short" || answer.startsWith("refused:")).at(-1);
-  return {
-    mayTry: !no && since >= TRY_MS && now.getTime() - Math.min(...tries) < TRIES_MS,
-    lost: since < LOST_MS ? null : no ? no.answer.replace("refused:", "") : "not-sent",
-  };
+  const tries = triesOf(calls);
+  if (wasHad(calls) || !tries.length) return { mayTry: false, lost: null };
+  const since = now.getTime() - Math.max(...tries);
+  return { mayTry: since >= TRY_MS && mayGoAgain(calls, now), lost: since < LOST_MS ? null : lastNo(calls)?.answer.replace("refused:", "") ?? "not-sent" };
 }

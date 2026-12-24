@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
 import { chicagoDayOf, systemClock, type Clock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
-import type { Payout, PayRun } from "../../../lib/server/generated/prisma/client.ts";
+import type { Payout, PayRun, Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { heldAt, isAdultOn } from "../../accounts/accounts.ts";
 import { monthOf, paydayOf, toMonth, type Day, type Month } from "../calendar.ts";
-import { notFound, type Asked } from "../looks.ts";
-import { payState, wayFor, type Payee, type PayState, type SavedWay } from "../pay-state.ts";
+import { mayGoAgain, notFound, type Asked } from "../looks.ts";
+import { payState, unconfirmed, wayFor, type Payee, type PayState, type SavedWay } from "../pay-state.ts";
 import type { Payouts, Way } from "../ports.ts";
 import { shareOut } from "../sums.ts";
 import { inLedger, openMonth, postEntry, type LedgerLine, type LedgerTx } from "./ledger.ts";
@@ -233,9 +233,59 @@ export async function holdPayout(tx: LedgerTx, id: string) {
   return tx.payout.findUniqueOrThrow({ where: { id }, include: { run: true } });
 }
 
-/** A list is done once nothing on it waits to be sent or to be known. One that was stopped stays stopped. */
-const endIfLast = (tx: LedgerTx, id: string, now: Date) =>
-  tx.payRun.updateMany({ where: { id, state: "approved", payouts: { none: { state: { in: ["ready", "sending"] } } } }, data: { state: "done", endedAt: now } });
+/** How long one hour's run may take. */
+export const RUN_MS = 8 * 60_000;
+/** After this many refusals with nothing sent in between, what we ask is more likely wrong than all of these people's banks. */
+export const MOST_REFUSED = 5;
+
+interface FirstAnswer { id: string; runId: string; wayId: string; state: string; endedAt: Date | null; at: Date; answer: string }
+/** What the provider answered the first call for each payout of a list, or for each one to a bank or wallet, in the order they were sent. One whose first call got no answer that was kept isn't in it. */
+async function firstAnswers(tx: LedgerTx, of: { runId: string } | { wayId: string }): Promise<FirstAnswer[]> {
+  // Everyone on a list was added at one moment, so `payoutsDue()` has them in the order of their ids too.
+  const sent = await tx.payout.findMany({ where: { ...of, sendingAt: { not: null } }, orderBy: [{ sendingAt: "asc" }, { id: "asc" }], select: {
+    id: true, runId: true, wayId: true, state: true, endedAt: true, sendingAt: true, calls: { where: { what: "send" }, orderBy: { at: "asc" }, select: { answer: true } },
+  } });
+  return sent.flatMap(({ sendingAt, calls, ...payout }) => {
+    const answers = calls.map(({ answer }) => answer), second = answers.indexOf("asking", answers.indexOf("asking") + 1);
+    const answer = answers.slice(0, second < 0 ? undefined : second).find(answer => answer !== "asking");
+    return sendingAt && answer ? [{ ...payout, at: sendingAt, answer }] : [];
+  });
+}
+
+/**
+ * The refusals that say more about what we ask than about these people: five in a row with nothing sent in between, or all of one hour's
+ * when there were two or more and each had the same reason. An answer that wasn't clear says nothing either way.
+ */
+function likelyOurs(answers: readonly FirstAnswer[]): Set<string> {
+  const hours: FirstAnswer[][] = [];
+  for (const one of answers.filter(({ answer }) => answer !== "unsure" && answer !== "seen")) {
+    const hour = hours.at(-1);
+    if (hour && one.at.getTime() - hour[0]!.at.getTime() < RUN_MS) hour.push(one);
+    else hours.push([one]);
+  }
+  return new Set(hours.flatMap(hour => {
+    if (hour.length > 1 && hour.every(({ answer }) => answer.startsWith("refused:") && answer === hour[0]!.answer)) return hour;
+    const rows: FirstAnswer[][] = [[]];
+    for (const one of hour) {
+      if (one.answer.startsWith("refused:")) rows.at(-1)!.push(one);
+      else rows.push([]);
+    }
+    return rows.filter(row => row.length >= MOST_REFUSED).flat();
+  }).map(({ id }) => id));
+}
+
+/** What a list has when something on it still waits to be sent or to be known. */
+const OPEN = { payouts: { some: { state: { in: ["ready", "sending"] } } } } satisfies Prisma.PayRunWhereInput;
+/**
+ * Ends a list once nothing on it waits. It is `done`, unless some of it was refused for what is likelier our mistake. Then it is `stopped`, so the month
+ * can have a new list and those people don't wait for the next one. One that was stopped stays as it is.
+ */
+async function endIfLast(tx: LedgerTx, id: string, now: Date) {
+  const run = await tx.payRun.findFirst({ where: { id, state: "approved", NOT: OPEN } });
+  if (!run) return;
+  if (likelyOurs(await firstAnswers(tx, { runId: id })).size) await endRun(tx, run, "The provider refused too many at once for it to be their banks", run.createdById, now);
+  else await tx.payRun.update({ where: { id }, data: { state: "done", endedAt: now } });
+}
 
 /** Writes down a question about a payout, or its answer. Each is later than the one before it, so the last one is the last also when two servers' clocks differ. */
 export async function noteCall(tx: LedgerTx, payoutId: string, what: "send" | "find", answer: string, now: Date) {
@@ -247,13 +297,28 @@ export async function noteCall(tx: LedgerTx, payoutId: string, what: "send" | "f
 export const callsOf = (tx: LedgerTx, payoutId: string) => tx.payoutCall.findMany({ where: { payoutId }, orderBy: { at: "asc" }, select: { what: true, answer: true, at: true } });
 
 /**
+ * Deletes the banks and wallets of someone whose account is deleted, as soon as nothing can be sent to one any more. That is while a payout of theirs is
+ * unknown too, once its key can't go again. Nothing for anyone else. The purge asks this, and so does whatever learns something about such a payout.
+ */
+export async function dropWays(tx: LedgerTx, userId: string, now: Date): Promise<void> {
+  if (!await tx.user.count({ where: { id: userId, status: "deleted" } })) return;
+  const open = await tx.payout.findMany({ where: { userId, state: { in: ["ready", "sending"] }, run: { state: { in: ["asked", "approved"] } } }, select: { id: true, state: true, wayId: true } });
+  const ways = await tx.payoutWay.findMany({ where: { userId }, select: { id: true, addedAt: true, refusedAt: true, confirmAskedAt: true, confirmedAt: true } });
+  for (const { id, state, wayId } of open) {
+    const good = ways.some(way => way.id === wayId && !way.refusedAt && !unconfirmed(way));
+    if (good && (state === "ready" || mayGoAgain(await callsOf(tx, id), now))) return;
+  }
+  await tx.payoutWay.deleteMany({ where: { userId } });
+}
+
+/**
  * Moves a payout that was set aside, one drawn move after another, each with its entry. `turn` goes up when its money comes back, or
  * turns out to have gone after all, and ends the key of that entry. So one the provider changes its mind about twice is posted twice.
- * It is for someone who is leaving or gone too. Once the answer about their last payout is known, a deleted person's bank or wallet has no use any more.
+ * It is for someone who is leaving or gone too. The list ends with its last payout, unless `endsLater` leaves that to `endHour()`.
  */
 export async function movePayout(
   tx: LedgerTx, { id, runId, userId, state: from, sentCents, turn: turns, providerId: number }: Payout, to: readonly Asked[],
-  { providerId, reason, now }: { providerId: string | null; reason: string; now: Date },
+  { providerId, reason, now, endsLater = false }: { providerId: string | null; reason: string; now: Date; endsLater?: boolean },
 ) {
   if (!to.length || !userId || sentCents === null) return;
   const cents = BigInt(sentCents), owed = `maker:${userId}:payable` as const, period = await openMonth(tx, monthOf(now.getTime()));
@@ -269,8 +334,8 @@ export async function movePayout(
     state = next;
   }
   if (from !== "sending") return;
-  await endIfLast(tx, runId, now);
-  await tx.payoutWay.deleteMany({ where: { userId, user: { status: "deleted" } } });
+  if (!endsLater) await endIfLast(tx, runId, now);
+  await dropWays(tx, userId, now);
 }
 
 /** What the provider is asked to send, and where to. */
@@ -308,14 +373,16 @@ export const setAside = (id: string, clock: Clock = systemClock): Promise<ToSend
 
 /**
  * Writes down that the provider is about to be asked again to send one it didn't find a moment ago, and answers what to send: the same
- * as before. Null when it may not go again: the list was stopped, payday is paused, the person has a hold, or what was answered before says so.
+ * as before. Null when it may not go again: the list was stopped, payday is paused, the person has a hold, their bank or wallet was refused since or
+ * staff asked whether it is theirs, or what was answered before says so.
  */
 export const tryAgain = (id: string, clock: Clock = systemClock): Promise<ToSend | null> => inLedger(async tx => {
   const { userId, wayId, state, sentCents, run } = await holdPayout(tx, id), now = new Date(clock.epochMs());
   if (!userId || sentCents === null || state !== "sending" || run.state !== "approved" || await isPaused(tx)) return null;
   if (await tx.accountHold.count({ where: { userId, ...heldAt(now) } })) return null;
   const { mayTry } = notFound(await callsOf(tx, id), now);
-  const to = mayTry && placeOf(await tx.payoutWay.findFirst({ where: { id: wayId, userId }, select: { token: true, address: true, network: true } }));
+  const way = mayTry && await tx.payoutWay.findFirst({ where: { id: wayId, userId }, select: { token: true, address: true, network: true, refusedAt: true, confirmAskedAt: true, confirmedAt: true } });
+  const to = way && !way.refusedAt && !unconfirmed(way) && placeOf(way);
   if (!to) return null;
   await noteCall(tx, id, "send", "asking", now);
   return { person: userId, to, cents: sentCents };
@@ -327,15 +394,24 @@ const wordOf = (said: Said) => "sent" in said ? "sent:" + said.sent : "refused" 
 /**
  * Writes down what the provider answered a send, and moves the payout only when that says for sure what became of the money. Otherwise it
  * stays as it is until a look finds out, and that is `kept`. Only a first call is believed when it says no: about a later one it says nothing of the calls before it.
- * A bank or wallet that was refused is marked by `markRefused()`, once it is known that the provider doesn't refuse everyone.
+ * The same answer a second time, as when it was kept and the connection broke right after, is what came of it the first time.
+ * What a refusal says about the bank or the wallet, and that nothing is left on the list, is for `endHour()`, once it is known whether the provider refuses everyone.
  */
 export const settlePayout = (id: string, said: Said, clock: Clock = systemClock): Promise<"sent" | "failed" | "kept"> => inLedger(async tx => {
-  const payout = await holdPayout(tx, id), { userId, state, run } = payout, now = new Date(clock.epochMs());
+  const payout = await holdPayout(tx, id), { userId, state, providerId, reason, run } = payout, now = new Date(clock.epochMs());
   const calls = await tx.payoutCall.count({ where: { payoutId: id, what: "send", answer: "asking" } });
-  // Kept whatever comes of it, also the provider's own number for a payout that has one already.
-  await noteCall(tx, id, "send", wordOf(said), now);
+  // Kept whatever comes of it, also the provider's own number for a payout that has one already. One that settled it already is there.
+  const word = wordOf(said), settled = state !== "sending";
+  if (!settled || !await tx.payoutCall.count({ where: { payoutId: id, what: "send", answer: word } })) await noteCall(tx, id, "send", word, now);
+  if (settled && "sent" in said && said.sent === providerId) return "sent";
+  if (state === "failed" && reason === ("refused" in said ? said.refused : "short" in said ? "short" : null)) return "failed";
   // Where a cash-out's own money goes back to is not known here.
-  if (state !== "sending" || !userId || "seen" in said || "unsure" in said) return "kept";
+  if (settled || !userId || "unsure" in said) return "kept";
+  // Whoever is gone needs no way any more once this one can't go again.
+  if ("seen" in said || !("sent" in said) && calls > 1) {
+    await dropWays(tx, userId, now);
+    return "kept";
+  }
 
   if ("sent" in said) {
     if (await tx.payout.count({ where: { providerId: said.sent } })) {
@@ -345,15 +421,30 @@ export const settlePayout = (id: string, said: Said, clock: Clock = systemClock)
     await movePayout(tx, payout, ["sent"], { providerId: said.sent, reason: "", now });
     return "sent";
   }
-  if (calls > 1) return "kept";
-  // Before the move, which would end a list with nothing left on it as done.
   if ("short" in said && run.state === "approved") await endRun(tx, run, "The provider holds too little to go on", run.createdById, now);
-  await movePayout(tx, payout, ["failed"], { providerId: null, reason: "refused" in said ? said.refused : "short", now });
+  await movePayout(tx, payout, ["failed"], { providerId: null, reason: "refused" in said ? said.refused : "short", now, endsLater: true });
   return "failed";
 });
 
-/** Says on the bank or wallet that a payout failed because of it. Nothing when it failed for something else, or when the way went with its account. */
-export const markRefused = (id: string): Promise<boolean> => inLedger(async tx => {
-  const { state, reason, wayId, endedAt } = await holdPayout(tx, id);
-  return state === "failed" && !!endedAt && (reason === "bank" || reason === "wallet") && markWay(tx, wayId, { refusedAt: endedAt });
+/** The lists an hour has to look at: those these payouts are on, and each one with nothing left on it that a run which stopped half way didn't end. */
+export const listsToEnd = async (sent: readonly string[]): Promise<string[]> => (await prisma().payRun.findMany({
+  where: { kind: "makers", OR: [{ payouts: { some: { id: { in: [...sent] } } } }, { state: "approved", NOT: OPEN }] }, orderBy: { createdAt: "asc" }, select: { id: true },
+})).map(({ id }) => id);
+
+/**
+ * What an hour's refusals come to, once the hour is over. Each bank or wallet that was refused is marked, but for the refusals that are likelier our mistake. Of those
+ * one is marked when it was refused on another list too, or someone with a bad bank would be refused for ever and never know. Then the list ends, if nothing is
+ * left on it. It answers the payouts that were refused for what is likelier our mistake. Doing it again changes nothing.
+ */
+export const endHour = (runId: string, clock: Clock = systemClock): Promise<string[]> => inLedger(async tx => {
+  await tx.$queryRaw`SELECT "id" FROM "PayRun" WHERE "id" = ${runId} FOR UPDATE`;
+  const answers = await firstAnswers(tx, { runId }), ours = likelyOurs(answers);
+  const refused = ({ state, answer }: FirstAnswer) => state === "failed" && (answer === "refused:bank" || answer === "refused:wallet");
+  for (const { id, wayId, endedAt } of answers.filter(refused)) {
+    if (!endedAt || ours.has(id) && !(await firstAnswers(tx, { wayId })).some(other => other.runId !== runId && refused(other))) continue;
+    // A way that is gone was deleted with its account.
+    await markWay(tx, wayId, { refusedAt: endedAt }, endedAt);
+  }
+  await endIfLast(tx, runId, new Date(clock.epochMs()));
+  return [...ours];
 });

@@ -22,7 +22,8 @@ const newest = <T extends SavedWay>(ways: readonly T[]) => ways.toSorted((a, b) 
 /** The way a month's payday uses: the newest one saved before the 10th began. */
 export const wayFor = <T extends SavedWay>(ways: readonly T[], month: Month): T | null => newest(ways.filter(({ addedAt }) => addedAt < waysFixedAt(month)));
 
-const unconfirmed = ({ confirmAskedAt, confirmedAt }: SavedWay) => !!confirmAskedAt && !(confirmedAt && confirmedAt >= confirmAskedAt);
+/** Staff asked whether it is theirs, and they haven't said yes since. */
+export const unconfirmed = ({ confirmAskedAt, confirmedAt }: SavedWay) => !!confirmAskedAt && !(confirmedAt && confirmedAt >= confirmAskedAt);
 
 export interface Payee {
   /** The payouts port is `off`. */
