@@ -19,8 +19,8 @@ export function judge(kind: Kind, wrote: string, looked: Told): Word {
   if (looked.got !== "answers") return noAnswer(looked.got);
   const rows = rowsFor(kind), to = (name: string): Answer => looked.answers[name] ?? "unread", child = to("child");
   const likely = (use: "brake" | "trick") => rows.some(row => row.use === use && numberOf(to(row.name)) >= HALF);
-  // A picture is refused when any question about it is.
-  const refused = child === "refused" || (isA(kind, "picture") && Object.values(looked.answers).includes("refused"));
+  // A picture is refused when any question about it is, but for the one about its owner: that is asked for their sake (`mayNeedHelp`).
+  const refused = child === "refused" || (isA(kind, "picture") && rows.some(({ name }) => to(name) === "refused"));
   if (refused || (child !== "unread" && numberOf(child) >= HALF)) return { say: "owner" };
 
   const [worst] = rows.flatMap(row => row.use === "harm" ? [{ reason: row.reason, n: numberOf(to(row.name)) }] : []).sort((a, b) => b.n - a.n);

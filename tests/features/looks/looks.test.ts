@@ -103,8 +103,9 @@ describe("the levels", () => {
     expect([mayNeedHelp("reply", { got: "flags", flags: ["self_harm"] }), mayNeedHelp("reply", { got: "flags", flags: ["child"] })]).toEqual([true, false]);
     expect([word("reply", { self_harm: 99 }), word("reply", { self_harm: "refused" }), judgeFree("reply", { got: "flags", flags: ["self_harm"] })]).toEqual([fine, fine, fine]);
     expect(word("reply", { self_harm: 99, scam: 96 })).toEqual(bad("scam"));
-    // A picture with any question refused is the owner's, this one too.
-    expect(word("photo", { self_harm: "refused" })).toEqual(owner);
+    // A picture with any other question refused is the owner's. This one is about a person, so it hides and locks nothing.
+    for (const kind of PICTURES) expect([word(kind, { self_harm: "refused" }), needs(kind, { self_harm: "refused" })], kind).toEqual([fine, true]);
+    expect(word("photo", { self_harm: "refused", scam: "refused" })).toEqual(owner);
   });
 
   it("never hides a post under four words, still asks about a child, and can hide a short name", () => {
