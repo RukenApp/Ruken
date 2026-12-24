@@ -8,7 +8,7 @@ import { sequence } from "@sveltejs/kit/hooks";
 import type { RequestEvent } from "@sveltejs/kit";
 import { version } from "$app/env";
 import { accountsOf, cookiePolicy, copyAuthCookies } from "./features/accounts/accounts.ts";
-import { isGoodAddress } from "./features/creators/creators.ts";
+import { gate, isGoodAddress } from "./features/creators/creators.ts";
 import { isStaffAccount, STAFF_HEADERS, STAFF_SIGN_IN, staffOf, staffRoute } from "./features/staff/staff.ts";
 import { premiumAccess } from "./features/membership/membership.ts";
 import { systemClock } from "./lib/clock.ts";
@@ -55,7 +55,11 @@ const identify: Handle = async ({ event, resolve }) => {
   locals.choiceOf = null;
   const cookie = cookies.get(cookiePolicy(locals.root.auth.baseURL).sessionCookieName);
   // A fan clip plays in many pieces. At an address that is still good for this reader, none of them asks the database anything, not even who they are.
-  if (event.route.id === "/media/fan/[post=id]/[round]/[file]" && isGoodAddress(locals.root, url, cookie || null)) return resolve(event);
+  if (event.route.id === "/media/fan/[post=id]/[round]/[file]") {
+    if (!gate(locals.root, "/media/fan/[post=id]/[round]/[file]")) return resolve(event);
+    locals.fanAddressUntil = isGoodAddress(locals.root, url, cookie || null) ? Number(url.searchParams.get("until")) : null;
+    if (locals.fanAddressUntil !== null) return resolve(event);
+  }
   let refreshed: string[] = [];
   if (!url.pathname.startsWith("/api/v1/") && cookie) {
     const session = await accountsOf(locals.root).session(request.headers);
@@ -123,6 +127,7 @@ export const handle: Handle = async ({ event, resolve }) => {
   const response = location ? moved(location) : await serve({ event, resolve });
   if (unlisted(event.url)) response.headers.set("x-robots-tag", "noindex");
   if (isPublicHost(event.url.hostname) && event.url.protocol === "https:") response.headers.set("strict-transport-security", "max-age=31536000");
+  if (event.url.pathname.startsWith("/media/fan/")) response.headers.set("x-robots-tag", "noindex");
   return response;
 };
 

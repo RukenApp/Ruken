@@ -19,10 +19,10 @@ const folderOf = (post: string, round: number) => `fan/${post}/${String(round)}/
 /** Where a clip's file is as it came. No address opens it. */
 export const originalOf = (post: string, round: number, type: ClipType) => `${folderOf(post, round)}original.${ENDINGS[type]}`;
 
-const ROUND = /^[1-9]\d{0,8}$/, SHOWN = /^(?:(?:240|360|480|720|1080)\.mp4|poster\.jpg)$/;
+const POST = /^[a-z][a-z0-9]{23}$/, ROUND = /^[1-9]\d{0,8}$/, SHOWN = /^(?:(?:240|360|480|720|1080)\.mp4|poster\.jpg)$/;
 /** Where a size or the poster of a clip is. Null for anything else, so nobody can ask for the original, the stills or the sound. */
 export const clipFileKey = (post: string, round: string, file: string) =>
-  ROUND.test(round) && SHOWN.test(file) ? ladderFolderOf(originalOf(post, Number(round), "video/mp4")) + file : null;
+  POST.test(post) && ROUND.test(round) && SHOWN.test(file) ? ladderFolderOf(originalOf(post, Number(round), "video/mp4")) + file : null;
 
 /** What a file is, by its first 12 bytes and never by its name. Null: no MP4, MOV or WebM. What is really in it the encoder finds out. */
 function typeOf(start: Uint8Array): ClipType | null {
@@ -86,7 +86,8 @@ export async function takeClipFile(root: Pick<AppRoot, "auth" | "files">, userId
   const anything = root.auth.production;
   if (!anything && !isSampleSize(bytes)) return refuse("sample");
   // A sample is small, so all of it is read before any of it is stored.
-  let start: Uint8Array | null = await startOf(reader, anything ? 12 : bytes);
+  let start: Uint8Array | null = await startOf(reader, anything ? 12 : bytes + 1);
+  if (start.length > bytes) return refuse("size");
   if (!anything && !isSample({ bytes: start.length, sha256: createHash("sha256").update(start).digest("hex") })) return refuse("sample");
   const type = typeOf(start);
   if (!type) return refuse("type");
@@ -110,8 +111,9 @@ export async function takeClipFile(root: Pick<AppRoot, "auth" | "files">, userId
   try {
     await files.putStream(key, passing, bytes);
   } catch (cause) {
+    void reader.cancel().catch(() => {});
     await orSweep(files.delete(key));
-    if (wrong) return refuse("size");
+    if (wrong) return "size";
     throw cause;
   }
   // If this throws, nobody knows whether it was written. The file stays, as a post must never name one that is gone, and the sweep asks again.
@@ -140,8 +142,9 @@ export function fileAddress(root: Pick<AppRoot, "auth">, seen: SignedPost, file:
 
 /** Whether an address was made for this reader and is still good. It asks the database nothing. */
 export function isGoodAddress(root: Pick<AppRoot, "auth">, address: URL, cookie: string | null, clock = systemClock) {
-  const [, post, round] = /^\/media\/fan\/([a-z][a-z0-9]{23})\/([1-9]\d{0,8})\/[^/]+$/.exec(address.pathname) ?? [], until = address.searchParams.get("until") ?? "";
-  if (!post || !round || !/^\d{13}$/.test(until) || Number(until) <= clock.epochMs()) return false;
+  if (!root.auth.secret.trim()) return false;
+  const [, post, round] = /^\/media\/fan\/([^/]+)\/([^/]+)\/[^/]+$/.exec(address.pathname) ?? [], until = address.searchParams.get("until") ?? "";
+  if (!post || !POST.test(post) || !round || !ROUND.test(round) || !/^\d{13}$/.test(until) || Number(until) <= clock.epochMs()) return false;
   const key = Buffer.from(address.searchParams.get("key") ?? ""), wanted = Buffer.from(signed(root, post, round, until, cookie));
   return key.length === wanted.length && timingSafeEqual(key, wanted);
 }
