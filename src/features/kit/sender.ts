@@ -1,42 +1,40 @@
-import { SIGNALS_MAX, TIMES_MAX } from "./limits.ts";
-import { retryIn } from "./reporter.ts";
+import { readConsent } from "../shell/consent.ts";
+import { saidYesToEvents } from "./covered.ts";
+import { retryIn, type Kept } from "./reporter.ts";
 
-/** How long a page gathers what a game says before it sends it. */
+/** How long a page gathers what a game says before it sends it, and how long while it is hidden, because it may be gone soon. */
 export const GATHER_MS = 10_000;
+export const HIDDEN_MS = 1000;
 
-/** Calls when the page may be about to go, until the signal ends it. */
-const leaving = (go: () => void, signal: AbortSignal) =>
-  document.addEventListener("visibilitychange", () => { if (document.hidden) go(); }, { signal });
+/** What sending asks of the page it is on. */
+const onPage = {
+  hidden: () => document.hidden,
+  /** Calls when the page is hidden, until the signal ends it. */
+  leaving(go: () => void, signal: AbortSignal) {
+    document.addEventListener("visibilitychange", () => { if (document.hidden) go(); }, { signal });
+  },
+  /** Whether events may still be sent. A person can say no in another tab while they play. */
+  events: () => saidYesToEvents(readConsent(undefined, document.cookie)),
+};
 
 /**
- * Sends a play's stats and events in one report every ten seconds, and at once when the page is hidden. A stat goes as its lowest
- * and its highest value, because only the server knows which is better, so sending those again changes nothing. An event counts
- * each time it arrives: it is sent again only after a 429, which counted nothing. The reporter loads this with the first of them.
+ * Sends what a play kept in one report every ten seconds, and at once when the page is hidden. A stat goes as its lowest and its
+ * highest value, because only the server knows which is better, so sending those again changes nothing. An event counts each time
+ * it arrives: it is sent again only after a 429, which counted nothing. The answer is what starts it when there is something new.
  */
-export function createSender(play: { session: string; token: string },
-  { send, wait }: { send: (body: object) => Promise<Response | null>; wait: (ms: number) => Promise<void> }, leave = leaving) {
-  let stats = new Map<string, [low: number, high: number]>(), events = new Map<string, number>();
-  let running = false, over = false, failures = 0, next = GATHER_MS;
-  const waiting = () => !over && stats.size + events.size > 0;
-  const hasRoom = (kept: Map<string, unknown>, code: string) => kept.has(code) || kept.size < SIGNALS_MAX;
-
-  function value(code: string, low: number, high = low) {
-    const [least, most] = stats.get(code) ?? [low, high];
-    if (hasRoom(stats, code)) stats.set(code, [Math.min(least, low), Math.max(most, high)]);
-  }
-  function happened(code: string, times = 1) {
-    if (hasRoom(events, code)) events.set(code, Math.min(TIMES_MAX, (events.get(code) ?? 0) + times));
-  }
+export function createSender(play: { session: string; token: string }, kept: Kept,
+  { send, wait }: { send: (body: object) => Promise<Response | null>; wait: (ms: number) => Promise<void> }, page = onPage) {
+  let running = false, over = false, failures = 0, again = 0;
+  const waiting = () => !over && kept.any();
 
   async function flush() {
     // What is said with no connection waits for it, so no event is lost to a request that can't leave.
     if (!waiting() || navigator.onLine === false) return;
-    const sent = { stats, events };
-    stats = new Map();
-    events = new Map();
-    const answer = await send({ ...play, kind: "signals", stats: Object.fromEntries(sent.stats), events: Object.fromEntries(sent.events) });
-    const again = retryIn(answer, failures);
-    next = again || GATHER_MS;
+    const { stats, events } = kept.take();
+    if (!page.events()) events.clear();
+    if (!stats.size && !events.size) return;
+    const answer = await send({ ...play, kind: "signals", stats: Object.fromEntries(stats), events: Object.fromEntries(events) });
+    again = retryIn(answer, failures);
     if (!again) {
       failures = 0;
       // This play is over, or somebody else signed in.
@@ -45,33 +43,25 @@ export function createSender(play: { session: string; token: string },
     }
     failures++;
     // What waited longest keeps its place.
-    const newer = stats;
-    stats = sent.stats;
-    newer.forEach(([low, high], code) => value(code, low, high));
-    if (answer?.status === 429) {
-      const since = events;
-      events = sent.events;
-      since.forEach((times, code) => happened(code, times));
-    }
+    const newer = kept.take();
+    for (const [code, [low, high]] of [...stats, ...newer.stats]) kept.value(code, low, high);
+    for (const [code, times] of [...answer?.status === 429 ? events : [], ...newer.events]) kept.happened(code, times);
     void run();
   }
   async function run() {
     if (running) return;
     running = true;
     const gone = new AbortController();
-    leave(() => void flush(), gone.signal);
+    let wake = () => {};
+    // The wait ends with it, so what a game says once the page is hidden has a short wait of its own.
+    page.leaving(() => { void flush(); wake(); }, gone.signal);
     while (waiting()) {
-      await wait(next);
+      const left = new Promise<void>(resolve => { wake = resolve; });
+      await Promise.race([wait(again || (page.hidden() ? HIDDEN_MS : GATHER_MS)), left]);
       await flush();
     }
     gone.abort();
     running = false;
   }
-
-  return (code: string, stat?: number) => {
-    if (over) return;
-    if (stat === undefined) happened(code);
-    else value(code, stat);
-    void run();
-  };
+  return () => void run();
 }

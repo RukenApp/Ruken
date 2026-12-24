@@ -107,6 +107,17 @@ it("counts an event by person and Chicago day", () => inside(async () => {
   ]);
 }));
 
+it("counts an event no more than 10,000 times for a person's day, also when many reports come at once", () => inside(async () => {
+  await (await making()).add(DONE);
+  const session = await play(one), many: Said = { events: { [DONE.code]: 1000 } };
+  await Promise.all(Array.from({ length: 12 }, () => say(one, session, many)));
+  expect(await events()).toEqual([{ userId: one, day: EVE, times: 10_000 }]);
+  expect(await say(one, session, done)).toBe(204);
+  clock.advance({ hours: 6 });
+  await say(one, session, done);
+  expect(await events()).toEqual([{ userId: one, day: EVE, times: 10_000 }, { userId: one, day: NEW_YEAR, times: 1 }]);
+}));
+
 it("keeps nothing its maker didn't list, stopped, or listed for another game or as the other kind", () => inside(async () => {
   const signals = await making(), session = await play(one);
   const nothing = async (why: string) => {
@@ -148,7 +159,7 @@ it("keeps an event only with the person's own yes, which the server reads from t
   // A best value is part of the person's account, so it needs no such yes.
   expect(await post(undefined, time(12))).toBe(204);
   expect(await bests()).toMatchObject([{ userId: one, best: 12 }]);
-  expect(await post(`v2.${new Date().toISOString().slice(0, 10)}.01`, done)).toBe(204);
+  expect(await post("v2.9999-12-31.01", done)).toBe(204);
   expect(await events()).toMatchObject([{ userId: one, times: 1 }]);
 }));
 
@@ -157,7 +168,7 @@ it("keeps nothing in production, and lets no maker add one, until Privacy covers
   const { id } = await signals.add(TIME);
   await signals.add(DONE);
   const post = await address(true), open = COVERED_SINCE !== null;
-  const award = { kind: "achievement", code: "first", stats: undefined, events: undefined }, yes = `v2.${new Date().toISOString().slice(0, 10)}.11`;
+  const award = { kind: "achievement", code: "first", stats: undefined, events: undefined }, yes = "v2.9999-12-31.11";
   // An achievement answers like a code nobody listed, so the page shows no note.
   expect(await post(yes, award)).toBe(open ? 200 : 204);
   for (const said of [time(12), done]) expect(await post(yes, said)).toBe(204);
