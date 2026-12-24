@@ -1,7 +1,7 @@
 // What the numbers mean (AI moderation spec, section 3). It only says so: hiding, listing and locking are done elsewhere.
 import type { Answer, Flag, Glanced, Looked } from "../../lib/server/looker.ts";
 import type { Kind, Word } from "./ports.ts";
-import { isA, rowsFor } from "./questions.ts";
+import { isA, mayAskCare, rowsFor } from "./questions.ts";
 
 /** Clearly bad, not sure, and enough for the owner to look, or for a brake or a trick to count. */
 const CLEAR = 95, DOUBT = 60, HALF = 50;
@@ -19,7 +19,7 @@ export function judge(kind: Kind, wrote: string, looked: Told): Word {
   if (looked.got !== "answers") return noAnswer(looked.got);
   const rows = rowsFor(kind), to = (name: string): Answer => looked.answers[name] ?? "unread", child = to("child");
   const likely = (use: "brake" | "trick") => rows.some(row => row.use === use && numberOf(to(row.name)) >= HALF);
-  // A picture is refused when any question about it is.
+  // A picture is refused when any question about it is, but for the one about its owner: that is asked for their sake (`mayNeedHelp`).
   const refused = child === "refused" || (isA(kind, "picture") && rows.some(({ name }) => to(name) === "refused"));
   if (refused || (child !== "unread" && numberOf(child) >= HALF)) return { say: "owner" };
 
@@ -27,7 +27,8 @@ export function judge(kind: Kind, wrote: string, looked: Told): Word {
   const short = isA(kind, "post") && wrote.trim().split(/\s+/).length < 4;
   if (worst && worst.n >= CLEAR && !short && !likely("brake")) return { say: "bad", reason: worst.reason };
   if (worst && worst.n >= DOUBT) return { say: "unsure", reason: worst.reason };
-  return child === "unread" || likely("trick") ? { say: "unsure", reason: "other" } : { say: "fine" };
+  // `sound` is no question: with it, nobody could make out what is said in a clip, so a person listens.
+  return child === "unread" || looked.answers.sound === "unread" || likely("trick") ? { say: "unsure", reason: "other" } : { say: "fine" };
 }
 
 /** What the free checker's word comes to. It knows fewer harms, so it is never more than not sure, unless it is about a child. */
@@ -47,7 +48,15 @@ export type Said =
 /** What either checker's answer comes to. */
 export const wordOf = (kind: Kind, wrote: string, said: Said): Word =>
   said.got === "flags" ? judgeFree(kind, said) : judge(kind, wrote, { ...said, costMicros: 0 });
-/** The same once the Owner said that it isn't harm to a child. An answer that said nothing else leaves the rest to staff. */
+/**
+ * Whether its writer may want to hurt themselves, so that staff look first. A doubt counts, and no brake does: a false alarm costs a minute.
+ * An answer to nothing at all says nothing here, as staff or the Owner get the whole post then.
+ */
+export function mayNeedHelp(kind: Kind, said: Said): boolean {
+  if (!mayAskCare(kind) || said.got === "refused" || said.got === "unread") return false;
+  return said.got === "flags" ? said.flags.includes("self_harm") : said.answers.self_harm !== undefined && numberOf(said.answers.self_harm) >= HALF;
+}
+/** What the rest of an answer comes to once the Owner said that it isn't harm to a child. An answer that said nothing else leaves the rest to staff. */
 export function wordWithoutChild(kind: Kind, wrote: string, said: Said): Word {
   if (said.got === "answers") return wordOf(kind, wrote, { ...said, answers: { ...said.answers, child: 0 } });
   return said.got === "flags" ? judgeFree(kind, { ...said, flags: said.flags.filter(flag => flag !== "child") }) : { say: "unsure", reason: "other" };

@@ -1,6 +1,7 @@
 import { expect, it } from "bun:test";
 import { databasePerRequest } from "../../src/lib/server/db.ts";
 import { createFakeLinkChecker } from "../../src/lib/server/link-check.ts";
+import { createOffLooker } from "../../src/lib/server/looker.ts";
 import { createFakePictureChecker } from "../../src/lib/server/picture-check.ts";
 import { PUT, DELETE } from "../../src/routes/api/make/page/banner/+server.ts";
 import { MemoryFileStore } from "../support/memory-file-store.ts";
@@ -31,7 +32,7 @@ function fixture() {
   } = {}) {
     const request = new Request(url, { method, headers: { origin, "content-type": type, "content-length": String(body.length) }, body });
     const result = await handler({ event: {} as never, resolve: async () => (method === "PUT" ? PUT : DELETE)({
-      request, url, locals: { viewer, root: { files, pictures: createFakePictureChecker(), links: createFakeLinkChecker() } }, cookies: { get: () => "en" },
+      request, url, locals: { viewer, root: { files, pictures: createFakePictureChecker(), links: createFakeLinkChecker(), looker: createOffLooker(), runInBackground: () => {} } }, cookies: { get: () => "en" },
     } as never) });
     expect(result.status).toBe(status);
     expect(result.headers.get("cache-control")).toBe("private, no-store");

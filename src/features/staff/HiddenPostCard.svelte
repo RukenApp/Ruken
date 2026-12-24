@@ -25,7 +25,7 @@
   let phase = $state<Phase>(untrack(() => sample ?? "rest")), going = $state<"keep-hidden" | "put-back" | "lock">("keep-hidden");
   /** What was decided. The buttons that held the focus are gone, so it takes it. */
   let said = $state<HTMLElement>(), opener: HTMLElement | undefined;
-  const over = $derived({ kept: w.hidden, back: w.putBackDone, locked: owner ? w.lockedOwner : w.locked, waits: owner ? w.lockWaitsOwner : w.lockWaits, gone: w.gone }[phase as string]);
+  const over = $derived({ kept: post.reported ? w.hidden : w.hiddenAlone, back: w.putBackDone, locked: owner ? w.lockedOwner : w.locked, waits: owner ? w.lockWaitsOwner : w.lockWaits, gone: w.gone }[phase as string]);
   /** With no words there is nothing that could harm a child. */
   const says = $derived(!!(post.words || post.title)), warned = $derived(says && !locks ? stop : undefined);
   const stateOf = (go: typeof going) => phase !== "saving" ? "rest" : going === go ? "busy" : "disabled";
@@ -72,7 +72,7 @@
       {#if post.ai}<AIFinding view={post.ai} would="does" flat />{/if}
       {#if post.own}<p>{staff.own[post.own]}</p>
       {:else}
-        {#if warned}<HarmLine id={warned} {owner} />{/if}
+        {#if warned}<HarmLine id={warned} {owner} beside="hidden" />{/if}
         {#if phase === "failed" || phase === "limited"}<PressError text={phase === "limited" ? shell.limited : staff.failed} />{/if}
         {#if says && locks}<LockButton state={stateOf("lock")} onclick={askLock} />{/if}
         <Button wide aria-describedby={warned} variant="quiet" state={stateOf("put-back")} busyWord={shell.saving} onclick={() => decide("put-back")}>{w.putBack}</Button>

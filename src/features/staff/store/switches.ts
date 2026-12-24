@@ -56,7 +56,7 @@ export const keepSwitch = (by: By, name: SwitchName, off: boolean, why?: string)
   return null;
 });
 
-// The three for new posts (AI moderation spec, section 11). They are the Owner's alone, and here no row means off.
+// Those for new posts (AI moderation spec, section 11). They are the Owner's alone, and here no row means off.
 
 /** At first the AI only lists: for this many days, and until staff agreed with this many of the newest it would have hidden. */
 const FIRST_DAYS = 28, NEWEST = 50, ENOUGH = 48, DAY_MS = 86_400_000;
@@ -87,11 +87,11 @@ export async function lookSwitches({ name: checker }: Pick<Looker, "name">, at: 
 
 /**
  * One press on one of them. It goes on only when it waits for nothing, and hiding sooner than the first period ends takes a
- * reason. When new posts aren't checked any more, the two that need it go off with it, each with its own line.
+ * reason. When new posts aren't checked any more, those that need it go off with it, each with its own line.
  */
 export const keepLook = (by: By, looker: Pick<Looker, "name">, name: LookSwitch, off: boolean, why?: string) => prisma().$transaction(async tx => {
   if (!await stillOnStaff(tx, by.staff)) return "missing" as const;
-  // One turn for all three, as they depend on each other.
+  // One turn for them all, as they depend on each other.
   await takeTurn(tx, LOOK_SWITCHES[0]);
   const change = { off, why, at: new Date(systemClock.epochMs()) }, all = await lookSwitches(looker, change.at, tx), one = all.find(row => row.name === name)!;
   if (one.on !== off || !off && one.waits.length) return "changed" as const;

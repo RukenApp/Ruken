@@ -9,7 +9,7 @@ export const words = {
   sent: (maker: string) => `Sent to ${maker}`, sentHint: "Their answer will come to your inbox.", done: "Done",
   thread: {
     title: "Your question", hint: (maker: string) => `You and ${maker}'s team see this. Ruken staff see it if one of you reports it.`,
-    hidden: "This answer was taken down.", hiddenMessage: "This message was taken down.",
+    hidden: "This answer was taken down.", hiddenMessage: "This message was taken down.", checking: "We're checking this message.",
     sent: (maker: string) => `${maker} has it. We'll tell you in your inbox when they answer.`,
     add: "Add more", waiting: (maker: string) => `${maker} hasn't answered in 2 days.`,
     waitingHint: "You can add more, or look in Help.", help: "Help",
@@ -35,5 +35,10 @@ export const words = {
     note: "Tell us what's wrong (you can leave it empty)", send: "Send report", thanks: "Thanks for telling us",
     sent: "Someone at Ruken will look at it. Your question stays open.",
     sentMaker: "Someone at Ruken will look at it. We'll tell you in your Studio inbox.",
+  },
+  /** Under the line that says who sees the chat, while our AI checks messages. `harm` is for when it can't hide a scam: then only the harm is said. */
+  checks: {
+    all: "Our AI checks messages for scams and harm to a child. It can hide one like that, and then Ruken staff see that one.",
+    harm: "Our AI checks messages for harm to a child. It can hide one like that, and then Ruken staff see that one.",
   },
 } as const;

@@ -12,12 +12,13 @@
   import Skeleton from "../../lib/ui/Skeleton.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickGetHelpWords } from "../../lib/words/gethelp/index.ts";
-  import { readWords, type Thread } from "./rules.ts";
+  import { readWords, type MessageChecks, type Thread } from "./rules.ts";
   import { destination, send } from "./request.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
+  import { loadLookAgain } from "../actions/actions.browser.ts";
 
-  let { thread, now, initial, draft = $bindable(""), onback, onthread, onrefresh }: {
-    thread: Thread | null; now: number; initial?: "loading" | "failed" | "writing" | "sending" | "report" | "reported" | "report-failed"; draft?: string;
+  let { thread, now, aiChecks = null, initial, draft = $bindable(""), onback, onthread, onrefresh }: {
+    thread: Thread | null; now: number; aiChecks?: MessageChecks | null; initial?: "loading" | "failed" | "writing" | "sending" | "report" | "reported" | "report-failed"; draft?: string;
     onback?: () => void; onthread?: (id: string) => void; onrefresh?: () => Promise<void>;
   } = $props();
   const copy = getWords(), w = pickGetHelpWords(copy.locale), t = w.thread;
@@ -89,7 +90,7 @@
     <h1>{t.title}</h1>
   </header>
   <div class="body" inert={!!target}>
-    {#if thread}<p>{t.hint(maker)}</p>{/if}
+    {#if thread}<p>{t.hint(maker)}</p>{#if aiChecks}<p>{w.checks[aiChecks]}</p>{/if}{/if}
     {#if shown === "loading"}<Skeleton />
     {:else if shown === "failed"}
       <h2>{t.loadFailed}</h2><Button onclick={retry}>{w.retry}</Button>
@@ -103,8 +104,9 @@
         <article class:mine={!message.fromMaker}>
           {#if message.fromMaker && thread.photo}<Face src={thread.photo} name="" size="small" />{/if}
           <small>{message.fromMaker ? maker : copy.chat.you} · <time datetime={message.madeAt.toISOString()}>{ago(now - message.madeAt.getTime())}</time></small>
-          {#if message.hidden}<p>{message.fromMaker ? t.hidden : t.hiddenMessage}</p>{/if}
+          {#if message.hidden}<p>{message.checking ? t.checking : message.fromMaker ? t.hidden : t.hiddenMessage}</p>{/if}
           {#if message.words !== null}<p>{message.words}</p>{/if}
+          {#if message.hidden && !message.checking && !message.fromMaker}{#await loadLookAgain() then LookAgain}<LookAgain kind="message" id={message.id} />{/await}{/if}
           {#if message.fromMaker && !message.hidden}
             <Button variant="link" onclick={event => openReport(event, message.id)}>{t.report}</Button>
           {/if}

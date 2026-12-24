@@ -142,8 +142,11 @@ function rules(): Rule[] {
   const everyState = [["draft", draft] as const, ["deleted", walk("clip", "deleted") + row("FanClip")] as const,
     ...Object.keys(way.clip).filter(state => state !== "draft" && state !== "deleted").map(state => [state, walk("clip", state)] as const),
     ...Object.keys(back.clip).map(was => ["locked", walk("clip", was, { locked: true })] as const)];
+  const newWords = { says: "'Level 5'" }, noWords = { says: "NULL" }, canChange = ["draft", "sent_back", "failed"];
   const never: Change[] = [{ round: '"round"-1' }, { uploads: '"uploads"-1' }, { type: "'video/webm'" }, { bytes: "2" }, { cameAt: LATER }, { postId: "'p-2'" },
-    { ...came, ...noFile }], open: Change[] = [came, begun, { says: "'Level 5'" }, { says: "NULL" }];
+    { ...came, ...noFile }];
+  /** Each other change, and the states it goes in. New words come with a new clip, or while the one that is here was never sent. */
+  const open: [Change, string[]][] = [[came, canChange], [begun, canChange], [{ ...came, ...newWords }, canChange], [newWords, ["draft"]], [noWords, ["draft", "deleted"]]];
   return [
     ...(["clip", "stream"] as const).flatMap(kind => states.filter(state => state !== starts[kind])
       .map((state): Rule => ["CreatorPost_starts", row("CreatorPost", { kind: `'${kind}'`, state: `'${state}'` }), walk(kind, starts[kind])])),
@@ -177,14 +180,16 @@ function rules(): Rule[] {
     // In every state: a clip's file and words change only while another one can take its place, and the file only with its number, which goes up.
     ...everyState.flatMap(([state, start]) => [
       ...never.map(bad => clip(start, bad)),
-      ...open.map(change => ["draft", "sent_back", "failed"].includes(state) || state === "deleted" && change.says === "NULL"
-        ? clip(start, { bytes: "2" }, change) : clip(start, change)),
+      ...open.map(([change, goesIn]) => goesIn.includes(state) ? clip(start, { bytes: "2" }, change) : clip(start, change)),
     ]),
     // Another file starts with nothing measured, and one that was never sent can go again.
     ...Object.keys(blank).map(column => clip(sentBack + update("FanClip", { ...made, failed: "'ours'" }),
       { ...came, ...blank, [column]: `"${column}"` }, { ...came, ...blank })),
     ["FanClip_changes", sentBack + update("FanClip", noFile), sentBack + upload() + update("FanClip", noFile)],
     ["FanClip_changes", shown + update("FanClip", noFile), draft + update("FanClip", noFile)],
+    // The words that were looked at stay, until another clip is here.
+    ...["sent_back", "failed"].flatMap((was): Rule[] => [newWords, noWords].map(change =>
+      ["FanClip_changes", walk("clip", was) + update("FanClip", { ...begun, ...change }), walk("clip", was) + upload() + update("FanClip", change)])),
     ["FanClip_of_clip", walk("stream", "live") + row("FanClip"), withPost("FanClip")],
     ...[{ round: "2" }, { round: "-1" }, { round: "0" }].map(bad => check("FanClip", "round", bad, empty)), check("FanClipSent", "round", { round: "0" }, { round: "2" }),
     ...shaped("FanClip_failed_check", words.failed, failed => withPost("FanClip", { failed })),
@@ -207,7 +212,10 @@ function rules(): Rule[] {
     twice("CreatorReport", "child_key", { id: "'2'", userId: "'older'" }), twice("CreatorReport", "child_key", { id: "'2'", reason: "'other'" }, closed),
     twice("CreatorReport", "other_key", { id: "'2'", reason: "'child'" }, { reason: "'other'", ...closed }),
     twice("CreatorReport", "other_key", { id: "'2'", userId: "'older'" }, { reason: "'scam'" }),
-    twice("CreatorMark", "pkey", { kind: "'save'" }), twice("PostDay", "pkey", { day: "'2027-03-02'" }), twice("FanClipSent", "pkey", { round: "2" }),
+    twice("CreatorMark", "pkey", { kind: "'save'" }), twice("PostDay", "pkey", { day: "'2027-03-02'" }),
+    // A clip is sent once, and no two of a post at the same time.
+    ...([["pkey", { at: LATER }], ["postId_at_key", { round: "2" }]] as const).map(([name, bad]): Rule =>
+      ["FanClipSent_" + name, withPost("FanClipSent") + row("FanClipSent", bad), withPost("FanClipSent") + row("FanClipSent", { round: "2", at: LATER })]),
     ...["FanClipsOff", "FanClip", "LockedPostDeleted"].map((table): Rule => [`${table}_pkey`, withPost(table) + row(table), withPost(table)]),
     // A post that isn't locked gets no such row.
     ...(["clip", "stream"] as const).flatMap(kind => Object.keys(moves[kind]).map((state): Rule =>

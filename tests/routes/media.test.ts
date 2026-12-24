@@ -11,20 +11,21 @@ const preview = "pictures/testorbit2/abcdef0123456789.jpg";
 const bytes = new TextEncoder().encode("0123456789");
 
 function serve(files: MemoryFileStore, key: string, headers: Record<string, string> = {}, method = "GET",
-  viewer: { userId: string; isStaff: boolean } | null = null) {
+  viewer: { userId: string; isStaff: boolean } | null = null, locked: string[] = []) {
   const request = new Request("https://example.test/media/" + key, { method, headers });
   const handle = databasePerRequest(() => ({ game: {
     async findFirst({ where }: { where: { state?: string; makerUserId?: string } }) {
       if (key !== preview) return { id: "live" };
       return where.state || (where.makerUserId && where.makerUserId !== "maker") ? null : { id: "preview" };
     },
-  }, mediaCheck: { findUnique: async () => null }, pageTakedown: { findFirst: async () => null }, childSafetyCase: { findMany: async () => [] },
-    gameExtra: { count: async () => 0 }, extraDraft: { count: async () => 0 } }) as never, () => {});
+  }, mediaCheck: { findUnique: async () => null }, pageTakedown: { findFirst: async () => null }, childSafetyCase: {
+    findMany: async ({ where }: { where: { key: string | { in: string[] } } }) => locked.filter(one => typeof where.key === "object" && where.key.in.includes(one)).map(id => ({ id })),
+  }, gameExtra: { count: async () => 0 }, extraDraft: { count: async () => 0 } }) as never, () => {});
   return handle({ event: {} as never, resolve: async () =>
     (method === "HEAD" ? HEAD : GET)({ request, params: { key }, locals: { viewer, root: { files } } } as never) });
 }
 
-it("serves only public media with key-derived types and immutable headers", async () => {
+it("serves only public media with key-derived types, and has a browser ask for each again after an hour, while it shows its own copy, as any can be locked", async () => {
   for (const [key, type] of [
     [picture + ".jpg", "image/jpeg"], [picture + ".png", "image/png"], [picture + ".webp", "image/webp"],
     [video, "video/mp4"], [folder + "poster.jpg", "image/jpeg"],
@@ -35,7 +36,7 @@ it("serves only public media with key-derived types and immutable headers", asyn
     const answer = await serve(files, key);
     expect(answer.status).toBe(200);
     expect(Object.fromEntries(answer.headers)).toEqual({
-      "cache-control": "public, max-age=31536000, immutable",
+      "cache-control": "public, max-age=3600, stale-while-revalidate=86400",
       "content-type": type,
       "content-length": "10",
       "accept-ranges": "bytes",
@@ -54,6 +55,20 @@ it("has no file of a fan clip, whoever asks: each has an address of its own", as
       expect((await serve(files, fan + name, {}, "GET", viewer)).status, name).toBe(404);
   }
   expect(files.reads).toEqual([]);
+});
+
+it("serves no size of a clip that is locked, whatever type of file it was, and any other clip as before", async () => {
+  const files = new MemoryFileStore(), at = (type: string) => [`clips/testorbit2/upright-5eed00000000a001.${type}`];
+  for (const key of [video, folder + "poster.jpg"]) {
+    await files.put(key, bytes);
+    for (const type of ["mp4", "webm", "mov"]) for (const method of ["GET", "HEAD"]) {
+      const answer = await serve(files, key, {}, method, { userId: "staff", isStaff: true }, at(type));
+      expect([answer.status, answer.headers.get("cache-control")]).toEqual([404, "no-store"]);
+    }
+    expect(files.reads).toEqual([]);
+    expect((await serve(files, key, {}, "GET", null, ["clips/testorbit2/upright-5eed00000000a002.mp4"])).status).toBe(200);
+    files.reads.length = 0;
+  }
 });
 
 it("keeps preview pictures private for every range, conditional request and HEAD", async () => {

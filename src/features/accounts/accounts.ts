@@ -32,7 +32,7 @@ export { purgePreviewAccounts } from "./deletion.ts";
 export { outcomes, type AgeOutcome } from "./age-check.ts";
 export { placeWarning, placeWords, WORDS as COMPUTER_WORDS } from "./computer-keys.ts";
 export { newBrowserValue, PENDING_MS } from "./pending-sign-up.ts";
-export { isAdultOn, isOldEnough } from "./age.ts";
+export { ageBand, isAdultOn, isOldEnough } from "./age.ts";
 export { setBirthDate, isKnownAdult } from "./birthday.ts";
 export { typedNumber, shownAs } from "./phone.ts";
 export type { ParentChoice, ParentPage } from "./parent-asks.ts";
@@ -115,7 +115,7 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
     },
     sessions: rows.sessions,
     learnerOf: rows.learnerOf,
-    saveName: rows.saveName,
+    saveName: (userId: string, typed: string, handle: string) => rows.saveName(userId, typed, handle, root.looker),
     savePlace: (id: string, country: string, region: string | null) => rows.savePlace(id, country, region, secret),
     async session(headers: Headers) {
       if (!secret) return null;

@@ -1211,7 +1211,7 @@ it("keeps the file of an upload that is still going when it is locked", async ()
 it("stays locked and unserved when a move stops at any step, and finishes it later", async () => {
   const said = spyOn(sentry, "captureException").mockImplementation(() => "");
   try {
-    const steps = [["get", /^photos/, 0], ["put", /^locked/, 0], ["get", /^locked/, 0], ["get", /^locked/, 1], ["delete", /^photos/, 0]] as const;
+    const steps = [["head", /^locked/, 0], ["get", /^photos/, 0], ["put", /^locked/, 0], ["head", /^locked/, 1], ["get", /^locked/, 0], ["delete", /^photos/, 0]] as const;
     for (const [name, keys, after] of steps) for (const later of ["open", "sweep", "show"] as const) {
       const { id, key } = await waiting(), mend = breaks(name, keys, after);
       expect(await held(rae, id, lock)).toBe(204);
@@ -1360,8 +1360,9 @@ it("locks a picture for our AI as a person does, says that it did, and puts a wr
     expect(row).toMatchObject({ kind, subjectId: id, wasUp: true, uploaderId: "leo", lockedById: "ai", aiCallId, reportedAt: null });
     expect((await lines("child_safety.lock")).at(-1)).toMatchObject({ actor: "ai", actorId: null, job: null, room: "child_safety", subjectKind: kind, subjectId: id, aiCallId, detail: { case: row.id } });
     expect(await openCase(row.id)).toMatchObject({ byAi: true, lockedBy: null, moving: false, post: null });
-    // Its owner isn't told. The one notice there can be is about the picture that was let in before.
-    expect([await serves(key), await waits(), await db.moderationNotice.count()]).toEqual([[404], [], wrong.length]);
+    // Its owner reads what they do of anything that our AI hides, and later what became of it.
+    const told = (await db.moderationNotice.findMany({ orderBy: { at: "asc" } })).map(notice => notice.kind);
+    expect([await serves(key), await waits(), told]).toEqual([[404], [], [...wrong.flatMap(() => ["post_hidden", "picture_back"]), "post_hidden"]]);
     await looked(row.id);
     expect(await (await press(answer, ava, row.id, notHarm)).json()).toEqual({ result: "back" });
     expect([await waits(), await bytesAt(key), await bytesAt(row.lockedKey)]).toEqual([[id], [...plain], [...plain]]);
@@ -1381,7 +1382,7 @@ it("leaves a wrong call locked when its file can't be put back, and takes the lo
   const quiet = spyOn(sentry, "captureException").mockImplementation(() => "");
   try {
     const { id, key, row } = await locked();
-    for (const [name, keys, after] of [["get", /^locked/, 0], ["put", /^photos/, 0], ["get", /^photos/, 0], ["get", /^photos/, 1], ["get", /^photos/, 2]] as const) {
+    for (const [name, keys, after] of [["get", /^locked/, 0], ["put", /^photos/, 0], ["head", /^photos/, 0], ["head", /^photos/, 1], ["head", /^photos/, 2], ["get", /^photos/, 0]] as const) {
       const mend = breaks(name, keys, after);
       await expect(press(answer, ava, row.id, notHarm)).rejects.toThrow();
       mend();
@@ -1434,7 +1435,7 @@ it("takes the second copy away when a wrong call stops after the copy back, and 
       return async () => { await db.$executeRaw`ALTER TABLE "StaffRecord" DROP CONSTRAINT nothing_new`; };
     };
     // The store fails as the copy is read back, or the database as the answer is written.
-    for (const stop of [() => Promise.resolve(breaks("get", /^photos/, 2)), refuse]) {
+    for (const stop of [() => Promise.resolve(breaks("get", /^photos/)), refuse]) {
       const { id, key, row } = await locked();
       expect(row.settledAt).not.toBeNull();
       const mend = await stop();

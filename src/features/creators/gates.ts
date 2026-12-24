@@ -72,14 +72,18 @@ export const ROUTES = {
 export type Address = keyof typeof ROUTES;
 
 /**
- * What asks no gate, by address and command: cleaning up, deleting one's own post and unlinking one's own channel. A gate that is shut again
- * must never keep somebody from taking back what is theirs. Each asks for the row, so while nothing was ever stored it answers as an address
- * that isn't there.
+ * What asks no gate, by address and what answers there: cleaning up, taking back what is one's own, and what staff still owe an answer. A gate
+ * that is shut again must never keep somebody from their own clip or channel, or leave a report open or a stop in force. Each asks for the row,
+ * so while nothing was ever stored it answers as an address that isn't there. The Creator studio is there for whoever has a row, and shows no
+ * more than Delete and Unlink then.
  */
 export const NO_GATE = {
   "/jobs/creators": ["POST"],
+  "/studio/creator": ["load"],
   "/api/creators/posts/[post=id]": ["DELETE"],
   "/api/creators/streams/[place=place]": ["DELETE"],
+  "/staff/reports/clip/[post=id]": ["load"],
+  "/api/staff/creators/posts/[post=id]": ["PUT"],
 } as const satisfies Record<string, readonly string[]>;
 
 /** The gate of each kind of post. */

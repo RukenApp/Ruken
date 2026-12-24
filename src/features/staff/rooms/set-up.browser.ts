@@ -22,7 +22,7 @@ export type SwitchKey = keyof ReturnType<typeof switchWords>;
 export interface SwitchRow { name: SwitchKey; /** Who turned it off, when and why, or null while it is on. */ off: { at: string; by: string | null; why: string } | null }
 type LookWords = StaffWords["setUp"]["looks"];
 export type LookKey = keyof LookWords["switches"];
-/** One of the switches for new posts. `last` is who pressed it last, and `waits` what has to be there before it can go on. */
+/** One of the switches for new posts. `last` is who pressed it last, or that it went off by itself, and `waits` what has to be there before it can go on. */
 export interface LookSwitchRow { name: LookKey; on: boolean; last: { at: string; by: string | null; why: string } | null; waits: (keyof LookWords["waits"])[] }
 export interface LooksView {
   /** The person looking may press them. */

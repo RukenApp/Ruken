@@ -71,7 +71,7 @@ test("a new picture says it is being checked, and visitors keep seeing the old o
     await expect(editor.getByRole("link", { name: /^(Photo|Banner)/ })).toContainText(["Being checked", "Being checked"]);
     await editor.getByRole("link", { name: "Banner" }).click();
     await expect(page).toHaveURL("/make/page/banner");
-    await expect(editor.locator('[data-check="held"]')).toContainText("We check new pictures before players see them.");
+    await expect(editor.locator('[data-check="held"]')).toContainText("Players can't see it until a person looks.");
     expect(await layoutProblems(page)).toEqual([]);
     await editor.getByRole("button", { name: "Take the banner off" }).click();
     await waitForState(editor, "saved");

@@ -9,6 +9,9 @@ export const UPLOADS_SWITCH = "fan_clips";
 export const STREAMS_SWITCH = "live_streams";
 export const uploadsStopped = async () => !!(await prisma().staffSwitch.findUnique({ where: { name: UPLOADS_SWITCH }, select: { off: true } }))?.off;
 
+/** The staff switch that turns every stream off. No row means on. Unit A12 puts it on Set up. */
+export const STREAMS_SWITCH = "live_streams";
+
 /** Holds a game of this maker's, so two presses come one after the other. False when it isn't theirs. */
 const holdGame = async (tx: Prisma.TransactionClient, makerId: string, gameId: string) =>
   (await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "Game" WHERE "id" = ${gameId} AND "makerUserId" = ${makerId} FOR NO KEY UPDATE`).length > 0;

@@ -1,21 +1,30 @@
 <!-- Game Pass activity row. The library Row stays passive inside the one destination. A strike has none, and offers to ask us to
-     look again under it. -->
+     look again under it. Our message to someone who may need help is read right here, with the help line one tap away. -->
 <script lang="ts">
   import { resolve } from "$app/paths";
   import type { PathnameWithSearchOrHash } from "$app/types";
   import Row from "../../lib/ui/Row.svelte";
   import Face from "../../lib/ui/Face.svelte";
+  import { getWords } from "../../lib/ui/words.ts";
+  import { pickInboxWords } from "../../lib/words/inbox/index.ts";
   import { loadLookAgain } from "../actions/actions.browser.ts";
   import type { notice } from "./rows.ts";
 
   let { item, fresh }: { item: ReturnType<typeof notice>; fresh: boolean } = $props();
+  const { care: help } = pickInboxWords(getWords().locale);
 </script>
 
 {#snippet face()}<Face name={item.name} src={item.photo} />{/snippet}
 {#snippet quote()}{item.quote}{/snippet}
+{#snippet care()}
+  <span class="care">
+    {#each item.care! as line (line)}<span>{line}</span>{/each}
+    <span class="lines"><a href="tel:988">{help.call}</a><a href="sms:988">{help.text}</a></span>
+  </span>
+{/snippet}
 {#snippet content()}
   <Row title={item.title} line={item.line} value={item.time} {fresh} icon={item.icon}
-    picture={item.icon ? undefined : face} below={item.quote ? quote : undefined} />
+    picture={item.icon ? undefined : face} below={item.care ? care : item.quote ? quote : undefined} />
 {/snippet}
 
 <li tabindex="-1">
@@ -36,6 +45,9 @@
   li, a { scroll-margin-block: calc(var(--top-row-height) + var(--space-3)) var(--space-3); }
   li { border-top: var(--thin-line) solid var(--wash); }
   a { display: block; text-decoration: none; border-radius: var(--radius-chip); }
+  .care { display: grid; gap: var(--space-3); font-size: var(--text-md); }
+  .lines { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: var(--space-3); }
+  .lines a { display: grid; place-items: center; min-height: var(--target); padding: 0 var(--space-4); border-radius: var(--radius-button); background: var(--pay); color: var(--chalk); font: var(--weight-strong) var(--text-lg) / var(--line-tight) var(--font-text); }
   li :global(.row) { padding: var(--space-3) 0; border: 0; line-height: 1.3; }
   li :global([data-look-again]) { padding: 0 0 var(--space-3) calc(var(--face) + var(--space-3)); }
   li :global(.pic) { align-self: start; }

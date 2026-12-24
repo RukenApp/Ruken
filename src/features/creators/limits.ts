@@ -15,6 +15,10 @@ export const LIMITS = {
   streamsADay: 20,
 } as const;
 
+/** Uploads into one post that can start in a day, and ever. Whoever gives one its number asks both: only what is sent counts above. */
+export const UPLOADS_A_DAY = 5;
+export const UPLOADS_MOST = 20;
+
 /** A draft with no file for this long gives its place among everybody's back. */
 export const EMPTY_DRAFT_MS = 60 * 60_000;
 /** A draft goes this long after it was made, and so does the file of a new clip that was never sent, after it came. It says where it was filmed. */
@@ -28,6 +32,8 @@ export const CLIP_BYTES = 95_000_000;
 export const CLIP_LEAST_MS = 15_000;
 export const CLIP_MOST_MS = 60_500;
 export const SAYS_MOST = 100;
+/** How long the address of a clip's file is good for, and the longest that a browser keeps one. So that long after a clip is hidden nobody can play it. */
+export const ADDRESS_MS = 5 * 60_000;
 // And these two of what a place says. A title is cut to it. A longer name is no name of theirs.
 export const STREAM_TITLE_MOST = 300;
 export const CHANNEL_NAME_MOST = 100;

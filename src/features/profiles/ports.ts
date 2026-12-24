@@ -23,6 +23,8 @@ export type HeldResult = "done" | "gone" | "own" | "no_file";
 /** Why something new isn't up, as its owner sees it. An older picture stays until the new one shows. */
 export type HeldBack = { state: "held" } | { state: "refused"; reason: RefusalReason };
 export type PictureChecks = { photo: HeldBack | null; banner: HeldBack | null };
+/** What became of a name or a line that we hid: a person still looks, or one said that it stays down. Null is one that is up. */
+export type HidWords = "waits" | "down" | null;
 
 export interface MakerPage {
   activity?: ActivityLine[];
@@ -68,6 +70,8 @@ export interface EditorPage {
   maker: boolean;
   sections: Section[];
   checks: PictureChecks;
+  /** Set while others stand in for the words they wrote. */
+  hid: { name: HidWords; line: HidWords };
   banner: string | null;
   name: string;
   handle: string;

@@ -4,25 +4,30 @@ import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import type { Decided } from "../../../lib/server/ai-decisions.ts";
 import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
 import { whole } from "../../../lib/whole.ts";
+import { isAdultOn } from "../../accounts/accounts.ts";
 import { decided, type Decider, type HiddenResult, type Whose } from "../../actions/actions.ts";
 import { DECISION_MS, whoseGame, type createChecks } from "../../checks/checks.ts";
-import { lockedAmong } from "../../childsafety/childsafety.ts";
+import { lockedAmong, lockedWriter } from "../../childsafety/childsafety.ts";
 import { whoseAnswer } from "../../gethelp/gethelp.ts";
-import { waitingAmong, waitsForCase } from "../../looks/looks.ts";
+import { holdHidden, waitingAmong, waitsForCase } from "../../looks/looks.ts";
 import { whosePage } from "../../profiles/profiles.ts";
-import { aiBudget, answerSpotCheck, appendRecord, lockAiLimit, setAiLimit, settle, startAgain, tell, type AiHold, type SpotCheck, type Stopped } from "../../record/record.ts";
+import { aiBudget, answerSpotCheck, appendRecord, lockAiLimit, newestActor, setAiLimit, settle, startAgain, tell, type AiHold, type SpotCheck, type Stopped } from "../../record/record.ts";
 import { decideHiddenReview, hideReview, whoseReview, whoseReviews } from "../../reviews/reviews.ts";
 import { decideHiddenTalk, hideTalk, whosePost, whosePosts } from "../../talks/talks.ts";
 import { hidesFor, turnsDownFor } from "../finding.ts";
 import type { PostKind } from "../views.ts";
 import { stillOnStaff, type Presser } from "./access.ts";
-import { hiddenIds, type OpenCase } from "./reads.ts";
+import { hiddenIds, type AdultsAmong, type OpenCase } from "./reads.ts";
 
 type Tx = Prisma.TransactionClient;
 
 /** Whether something staff can turn off is on. No row means nobody ever turned it off. */
 export const isOn = async (name: "ai_game_check" | "ai_auto_hide" | "ai_send_back", db: Tx = prisma()) =>
   !(await db.staffSwitch.findUnique({ where: { name }, select: { off: true } }))?.off;
+
+/** Says who is an adult to what the staff AI reads through, which may see no birthday. */
+export const adultsBy = (clock: Clock): AdultsAmong => async userIds =>
+  new Set((await prisma().user.findMany({ where: { id: { in: userIds } }, select: { id: true, adultOn: true } })).filter(({ adultOn }) => isAdultOn(adultOn, clock)).map(({ id }) => id));
 
 const isReview = (kind: PostKind): kind is "review" | "answer" => kind === "review" || kind === "answer";
 const talkOf = (kind: PostKind, id: string) => kind === "talk" ? { talkId: id } : { replyId: id };
@@ -68,12 +73,8 @@ export async function keepFinding({ purpose, kind, id, since }: Pick<OpenCase, "
   return !!reason && await prisma().$transaction(async tx => {
     if (!await isOn("ai_auto_hide", tx)) return false;
     const userId = isReview(post) ? await hideReview(tx, post, id, since, reason, at) : await hideTalk(tx, talkOf(post, id), since, reason, at);
-    if (!userId) return false;
-    await tx.heldPost.create({ data: { kind: post, postId: id, aiCallId, hiddenAt: at } });
-    await appendRecord(tx, { actor: "system", at, action: "post.hide", room: "held", ...about, aiCallId, detail: { reason } });
-    // It says the same of every post our AI hides. The reason comes once a person has decided.
-    await tell(tx, { userId, kind: "post_hidden", at });
-    return true;
+    if (userId) await holdHidden(tx, { kind: post, thingId: id, personId: userId }, reason, aiCallId, at);
+    return !!userId;
   });
 }
 
@@ -101,6 +102,14 @@ export async function postsNow(posts: { kind: PostKind; id: string }[]) {
       changedAt: post.changedAt, hiddenAt: post.hiddenAt, hiddenById: post.hiddenById }] as const] : [];
   }));
 }
+
+/** Who wrote a post that only the Owner decides on: it has a case, also once it is deleted, or it waits for one, which `writer` is for. */
+export const writerOfLocked = async (post: { kind: PostKind; id: string }, writer?: string) =>
+  await lockedWriter(post) ?? (writer && await waitsForCase({ kind: post.kind, thingId: post.id }, prisma()) ? writer : undefined);
+
+/** Whether somebody on staff ever took this post down, or kept it hidden. The record says so, also once the post is deleted. */
+export const tookDown = async ({ kind, id }: { kind: PostKind; id: string }) =>
+  await newestActor(prisma(), { subjectKind: kind, subjectId: id }, ["report.post.take_down", "held.keep_hidden"]) === "person";
 
 /** The posts the AI hid and nobody has decided, the longest wait first, each with everyone it is about. One its writer has deleted since is left out. */
 export async function hiddenPosts() {
@@ -140,11 +149,11 @@ type Judged = Pick<SpotCheck, "purpose" | "subjectKind" | "subjectId">;
 /** What the AI judged, as it is now. When a game or page changed is `lastChanges`' to say. `reported` is whether a report on a game is still open. */
 export type Thing = { kind: "game" | "page" | "maker" | "player" | PostKind; name: string; words: string; changedAt?: Date; slug?: string; state?: string; reported?: boolean; handle?: string };
 const lines = (...said: (string | null)[]) => said.filter(Boolean).join("\n");
-/** The things these calls were about, by kind and id. One that was deleted has none, and nor does a post that the Owner has a case about, or is to get one about. */
+/** The things these calls were about, by kind and id. One that was deleted has none, and nor does a post or a message that the Owner has a case about, or is to get one about. */
 export async function judgedThings(calls: Judged[], db: Tx = prisma()): Promise<Map<string, Thing>> {
   const post = { words: true, changedAt: true } as const;
   const idsOf = (...kinds: string[]) => calls.flatMap(({ subjectKind, subjectId }) => subjectId && kinds.includes(subjectKind ?? "") ? [subjectId] : []);
-  const posts = idsOf("review", "answer", "talk", "reply"), locked = new Set([...await lockedAmong(posts, db), ...await waitingAmong(posts, db)]);
+  const posts = idsOf("review", "answer", "talk", "reply", "message"), locked = new Set([...await lockedAmong(posts, db), ...await waitingAmong(posts, db)]);
   const ids = (...kinds: string[]) => ({ in: [...new Set(idsOf(...kinds))].filter(id => !locked.has(id)) });
   const games = await db.game.findMany({ where: { id: ids("game") }, select: { id: true, name: true, slug: true, state: true, oneLine: true, about: true,
     reports: { select: { userId: true }, take: 1 } } });

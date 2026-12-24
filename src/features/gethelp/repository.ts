@@ -2,16 +2,19 @@ import { notApart } from "../people/people.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
+import type { Looker } from "../../lib/server/looker.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { whole } from "../../lib/whole.ts";
-import { actionLimit, decided, holdTold, ownOf, recordOutcomes, reportedSince, waitingSince, fingerprint, receipted, type Decider, type Whose, type Player, type Answer, type Result } from "../actions/actions.ts";
+import { actionLimit, decided, hiddenAs, holdTold, ownOf, recordOutcomes, reportedSince, waitingSince, fingerprint, receipted, type Decider, type HiddenResult, type Whose, type Player, type Answer, type Result } from "../actions/actions.ts";
 import { staffRolesOf, isAdultOn } from "../accounts/accounts.ts";
 import { REPORT_LIMITS, visibleAges } from "../games/games.ts";
-import { readDecision, readReport, type AnswerCase, studioCursor, type Show, type ListingNews, type StudioNotice, type StudioRow, type StudioPage, fiveInRow, offered, threadState, type OfferedTopic, type Thread } from "./rules.ts";
+import { readDecision, readReport, type AnswerCase, type HelpReportReason, studioCursor, type Show, type ListingNews, type StudioNotice, type StudioRow, type StudioPage, fiveInRow, offered, threadState, type OfferedTopic, type Thread } from "./rules.ts";
 import { listingWhy, mayReadReports, type ListingKind } from "../checks/checks.ts";
-import { appendRecord, tell } from "../record/record.ts";
+import { lockedAmong, wordsLocked } from "../childsafety/childsafety.ts";
+import { appendRecord, closeFlag, tell, wantLook } from "../record/record.ts";
 
 type Tx = Prisma.TransactionClient;
+type Looks = Pick<Looker, "name">;
 const hour = 3600_000;
 const limits = { hourly: 3, daily: 10, game: 30, write: 20, state: 20 };
 const visible = (viewer: Player) => ({
@@ -31,8 +34,15 @@ async function lockMember(tx: Tx, userId: string) {
   await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;
 }
 
+/** Keeps a message, which waits for a look while our AI reads them. Nobody can change one later. Answers its id. */
+async function addMessage(tx: Tx, looker: Looks | undefined, message: { threadId: string; userId: string; fromMaker: boolean; words: string; madeAt: Date }) {
+  const { id } = await tx.helpMessage.create({ data: message, select: { id: true } });
+  if (looker) await wantLook(tx, looker, { kind: "message", thingId: id, personId: message.userId, at: message.madeAt });
+  return id;
+}
+
 export async function ask(viewer: Player, id: string, slug: string, topic: OfferedTopic, words: string,
-  clock = systemClock): Promise<Answer> {
+  clock = systemClock, looker?: Looks): Promise<Answer> {
   const { userId } = viewer;
   const query = { where: { slug, ...visible(viewer), maker: { status: "active" as const, ...notApart(userId) } }, select: { id: true, makerUserId: true } };
   const game = await prisma().game.findFirst(query);
@@ -62,10 +72,14 @@ export async function ask(viewer: Player, id: string, slug: string, topic: Offer
         const existing = await tx.helpThread.findFirstOrThrow({ where: { userId, gameId, state: "open" }, select: { id: true } });
         return { result: { threadId: existing.id, existing: true } };
       }
-      await tx.helpMessage.create({ data: { threadId: created.id, userId, fromMaker: false, words, madeAt: now } });
+      await addMessage(tx, looker, { threadId: created.id, userId, fromMaker: false, words, madeAt: now });
       return { result: { threadId: created.id, existing: false } };
     }, clock);
 }
+
+/** Whether a message is hidden, and whether that only waits for a person. */
+const markOf = (message: { hiddenAt: Date | null; hiddenById: string | null }) =>
+  ({ hidden: message.hiddenAt !== null, ...hiddenAs(message) === "checking" && { checking: true as const } });
 
 export async function threadForAsker(viewer: Player, id: string, clock = systemClock): Promise<Thread | null> {
   const row = await prisma().helpThread.findFirst({
@@ -74,7 +88,7 @@ export async function threadForAsker(viewer: Player, id: string, clock = systemC
       pictures: { take: 1, orderBy: { position: "asc" }, select: { key: true } },
       maker: { select: { name: true, adultOn: true, makerPage: { select: { name: true, listed: true, photoKey: true } } } } } },
       messages: { orderBy: [{ madeAt: "asc" }, { id: "asc" }],
-        select: { id: true, madeAt: true, fromMaker: true, words: true, hiddenAt: true } } },
+        select: { id: true, madeAt: true, fromMaker: true, words: true, hiddenAt: true, hiddenById: true } } },
   });
   if (!row) return null;
   const { name, slug, maker, pictures } = row.game;
@@ -83,8 +97,8 @@ export async function threadForAsker(viewer: Player, id: string, clock = systemC
   const photo = page?.listed && page.photoKey && isAdultOn(maker.adultOn, clock) ? "/media/" + page.photoKey : undefined;
   const state = threadState(row.state, lastOf(row.messages), clock);
   return { id, game: { name, slug, picture }, photo, maker: page?.name ?? maker.name, topic: offered(row.topic) ?? "other",
-    state, waiting: state === "waiting", messages: row.messages.map(({ hiddenAt, words, ...message }) =>
-      ({ ...message, hidden: hiddenAt !== null, words: hiddenAt && message.fromMaker ? null : words })) };
+    state, waiting: state === "waiting", messages: row.messages.map(({ hiddenAt, hiddenById, words, ...message }) =>
+      ({ ...message, ...markOf({ hiddenAt, hiddenById }), words: hiddenAt && message.fromMaker ? null : words })) };
 }
 
 // A player's message that was taken down waits for no answer, so nothing counts it as the last one.
@@ -104,7 +118,7 @@ function memberLimit(action: "write" | "state", userId: string, clock: Clock) {
 
 class StreakLimit extends Error {}
 
-export async function write(viewer: Player, id: string, threadId: string, words: string, clock = systemClock): Promise<Answer> {
+export async function write(viewer: Player, id: string, threadId: string, words: string, clock = systemClock, looker?: Looks): Promise<Answer> {
   const { userId } = viewer, kind = "help-write";
   try {
     return await receipted({ userId, id, kind, limit: memberLimit("write", userId, clock),
@@ -115,9 +129,9 @@ export async function write(viewer: Player, id: string, threadId: string, words:
       const last = await tx.helpMessage.findMany({ where: { threadId }, select: { fromMaker: true },
         orderBy: [{ madeAt: "desc" }, { id: "desc" }], take: 5 });
       if (fiveInRow(last)) throw new StreakLimit();
-      const message = await tx.helpMessage.create({ data: { threadId, userId, fromMaker: false, words, madeAt: now } });
+      const messageId = await addMessage(tx, looker, { threadId, userId, fromMaker: false, words, madeAt: now });
       await tx.helpThread.update({ where: { id: threadId }, data: { lastAt: now } });
-      return { result: { messageId: message.id } };
+      return { result: { messageId } };
     }, clock);
   } catch (error) {
     if (error instanceof StreakLimit) return { limited: hour / 1000 };
@@ -259,27 +273,27 @@ export async function forGame(userId: string, gameId: string) {
   })) ?? null;
 }
 
-type MakerOptions = { gameId?: string; clock?: Clock };
+type MakerOptions = { gameId?: string; clock?: Clock; looker?: Looks };
 export async function threadForMaker(userId: string, id: string, { gameId }: MakerOptions = {}) {
   const row = await prisma().helpThread.findFirst({
     where: { id, ...makerScope(userId, gameId) },
     select: { ...summary, game: { select: { name: true, slug: true,
       maker: { select: { name: true, makerPage: { select: { name: true } } } } } },
       messages: { orderBy: [{ madeAt: "asc" }, { id: "asc" }],
-        select: { id: true, madeAt: true, fromMaker: true, words: true, hiddenAt: true, hiddenReason: true } } },
+        select: { id: true, madeAt: true, fromMaker: true, words: true, hiddenAt: true, hiddenReason: true, hiddenById: true } } },
   });
   if (!row) return null;
   const { user, game: { maker, ...game }, messages, ...thread } = row;
   return { ...thread, game, topic: offered(thread.topic) ?? "other" as const,
     studio: maker.makerPage?.name ?? maker.name, player: shownName(user),
     needsAnswer: thread.state === "open" && lastOf(messages)?.fromMaker === false,
-    // The reason is for whoever wrote it.
-    messages: messages.map(({ hiddenAt, hiddenReason, words, ...message }) => ({ ...message, hidden: hiddenAt !== null,
-      ...(hiddenAt && !message.fromMaker ? { words: null, hiddenReason: null } : { words, hiddenReason }) })) };
+    // The reason is for whoever wrote it, once a person has decided.
+    messages: messages.map(({ hiddenAt, hiddenReason, hiddenById, words, ...message }) => ({ ...message, ...markOf({ hiddenAt, hiddenById }),
+      ...(hiddenAt && !message.fromMaker ? { words: null, hiddenReason: null } : { words, hiddenReason: hiddenById && hiddenReason }) })) };
 }
 
 export async function answer(userId: string, id: string, threadId: string, words: string,
-  { gameId, clock = systemClock }: MakerOptions = {}): Promise<Answer> {
+  { gameId, clock = systemClock, looker }: MakerOptions = {}): Promise<Answer> {
   const kind = "help-answer";
   return receipted({ userId, id, kind, fingerprint: await fingerprint(kind, { gameId: gameId ?? null, threadId, words }),
     limit: () => createRateLimiter(prisma(), clock).hit("api:help:answer:" + userId, { max: 60, windowMs: hour }) },
@@ -288,9 +302,9 @@ export async function answer(userId: string, id: string, threadId: string, words
     const thread = await tx.helpThread.findFirst({ where: { id: threadId, ...makerScope(userId, gameId) }, select: { state: true } });
     if (!thread) return 404;
     if (thread.state === "fixed") return 409;
-    const message = await tx.helpMessage.create({ data: { threadId, userId, fromMaker: true, words, madeAt: now } });
+    const messageId = await addMessage(tx, looker, { threadId, userId, fromMaker: true, words, madeAt: now });
     await tx.helpThread.update({ where: { id: threadId }, data: { lastAt: now } });
-    return { result: { messageId: message.id } };
+    return { result: { messageId } };
   }, clock);
 }
 
@@ -360,7 +374,8 @@ export async function caseForStaff(userId: string, id: string): Promise<Omit<Ans
   const messages = await prisma().helpMessage.findMany({ where: { threadId,
     OR: [{ madeAt: { lt: madeAt } }, { madeAt, id: { lt: id } }] },
     orderBy: [{ madeAt: "asc" }, { id: "asc" }],
-    select: { id: true, fromMaker: true, words: true, madeAt: true, hiddenAt: true } });
+    select: { id: true, fromMaker: true, words: true, madeAt: true, hiddenAt: true, hiddenById: true } });
+  const locked = await lockedAmong(messages.map(message => message.id));
   const reasons = { hateful: 0, scam: 0, spam: 0, other: 0 };
   const notes: string[] = [];
   for (const report of reports) {
@@ -370,7 +385,21 @@ export async function caseForStaff(userId: string, id: string): Promise<Omit<Ans
   return { id, game, from: from(fromMaker),
     // Whoever wrote it, and never the other one, who reported it.
     by: fromMaker ? maker.makerPage?.name ?? maker.name : shownName(user), message: { words, madeAt }, reasons, notes,
-    before: messages.map(({ hiddenAt, ...message }) => ({ ...message, hidden: hiddenAt !== null })) };
+    // One that our AI hid is read in Held, and one that the Owner has a case about by them alone.
+    before: messages.map(({ hiddenAt, hiddenById, words, ...message }) =>
+      ({ ...message, ...markOf({ hiddenAt, hiddenById }), words: hiddenAt && !hiddenById || locked.has(message.id) ? null : words })) };
+}
+
+/** Closes the reports on a message, and tells whoever made them what came of it. Answers how many there were. */
+async function closeReports(tx: Tx, messageId: string, fromMaker: boolean, down: boolean, at: Date): Promise<number> {
+  const reporters = await tx.helpReport.findMany({ where: { messageId }, select: { userId: true, user: { select: { status: true } } } });
+  if (fromMaker) await recordOutcomes(tx, reporters.map(r => r.userId), "help_answer", down ? "taken_down" : "left_up", at);
+  else {
+    for (const { userId, user } of reporters) if (user.status === "active")
+      await tell(tx, { userId, at, kind: down ? "message_report_taken_down" : "message_report_left_up" });
+  }
+  await tx.helpReport.deleteMany({ where: { messageId } });
+  return reporters.length;
 }
 
 export async function decide(by: Decider, id: string, messageId: string, decision: unknown, reason?: unknown,
@@ -392,17 +421,50 @@ export async function decide(by: Decider, id: string, messageId: string, decisio
     const down = input.decision === "take_down";
     if (down) await tx.helpMessage.update({ where: { id: messageId },
       data: { hiddenAt: now, hiddenReason: input.reason, hiddenById: userId } });
-    const reporters = await tx.helpReport.findMany({ where: { messageId }, select: { userId: true, user: { select: { status: true } } } });
-    if (target.fromMaker) await recordOutcomes(tx, reporters.map(r => r.userId), "help_answer", down ? "taken_down" : "left_up", now);
-    else {
-      for (const { userId, user } of reporters) if (user.status === "active")
-        await tell(tx, { userId, at: now, kind: down ? "message_report_taken_down" : "message_report_left_up" });
-    }
+    const reports = await closeReports(tx, messageId, target.fromMaker, down, now);
     if (down && target.user.status === "active") await tell(tx, { userId: target.userId, at: now, kind: "message_taken_down", reason: input.reason });
-    await tx.helpReport.deleteMany({ where: { messageId } });
     await appendRecord(tx, { actor: "person", ...press, at: now, action: down ? "report.message.take_down" : "report.message.leave_up",
-      room: "reports", subjectKind: "message", subjectId: messageId,
-      detail: { reports: reporters.length, ...(input.reason && { reason: input.reason }) } });
+      room: "reports", subjectKind: "message", subjectId: messageId, detail: { reports, ...(input.reason && { reason: input.reason }) } });
     return { result: { hidden: down } };
   }, clock);
+}
+
+/** Everyone a message is about, whether or not somebody reported it: its writer, and whoever it was written to. Undefined when it is gone. */
+export async function whoseMessage(id: string, db: Tx = prisma()): Promise<Whose | undefined> {
+  const row = await db.helpMessage.findUnique({ where: { id }, select: { ...people, thread: { select: { userId: true, game: { select: { makerUserId: true } } } } } });
+  return whole(row, "thread") ? { ...whose(row), maker: row.thread.game.makerUserId, under: [row.thread.userId] } : undefined;
+}
+/** Hides a held message that is up, until a person looks. Answers who wrote it, or null when it hid nothing. */
+export async function hideMessage(tx: Tx, id: string, reason: HelpReportReason, at: Date): Promise<string | null> {
+  const { count } = await tx.helpMessage.updateMany({ where: { id, hiddenAt: null }, data: { hiddenAt: at, hiddenById: null, hiddenReason: reason } });
+  return count ? (await tx.helpMessage.findUniqueOrThrow({ where: { id }, select: { userId: true } })).userId : null;
+}
+const SHOWN = { hiddenAt: null, hiddenById: null, hiddenReason: null };
+/** Shows a held message again, as it was. */
+export const undoHiddenMessage = (tx: Tx, id: string) => tx.helpMessage.update({ where: { id }, data: SHOWN });
+
+/** Holds a message, after the accounts that a decision on it may tell. */
+export async function holdMessage(tx: Tx, id: string): Promise<void> {
+  const held = await whoseMessage(id, tx);
+  if (held) await holdTold(tx, held);
+  await lockAnswer(tx, id);
+}
+/**
+ * A person's decision on a message that only our AI has hidden: it stays hidden, as if they had taken it down, or it shows again. Either
+ * way its reports close. While the Owner has a case about its words it is theirs alone: `gone`. The caller holds it, and nothing but
+ * its open card in Held may call this. Answers who wrote it, and why it was hidden.
+ */
+export async function decideHiddenMessage(tx: Tx, by: Decider, id: string, keep: boolean, at: Date): Promise<HiddenResult> {
+  const about = await whoseMessage(id, tx);
+  const found = await tx.helpMessage.findUnique({ where: { id }, select: { userId: true, fromMaker: true, madeAt: true, hiddenAt: true, hiddenById: true, hiddenReason: true } });
+  if (!about || !found?.hiddenAt || found.hiddenById || await wordsLocked({ kind: "message", id }, tx)) return "gone";
+  const press = await decided(tx, by, about);
+  if (!press) return "own";
+  if (keep) await tx.helpMessage.update({ where: { id }, data: { hiddenById: press.actorId } });
+  else await undoHiddenMessage(tx, id);
+  const reports = await closeReports(tx, id, found.fromMaker, keep, at), reason = found.hiddenReason!;
+  await closeFlag(tx, { kind: "message", thingId: id, changedAt: found.madeAt }, keep ? "kept_hidden" : "put_back", press.actorId, at);
+  await appendRecord(tx, { actor: "person", ...press, at, action: keep ? "held.keep_hidden" : "held.put_back", room: "held",
+    subjectKind: "message", subjectId: id, detail: { reports, ...keep && { reason } } });
+  return { writer: found.userId, reason };
 }

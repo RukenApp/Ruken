@@ -173,16 +173,17 @@ async function closeReports(tx: Tx, kind: PostKind, reviewId: string, hidden: bo
 /**
  * Hides a reported review or answer until a person looks, and answers who wrote it. It hides nothing, and answers null, once
  * it is hidden already, its words have changed since `changedAt`, or no report on it from before `at`, when the AI read it, is
- * open. A person who left it up closed those, so a newer one is for a person. Only possible harm to a child is hidden with no
- * report (`harm`), and wherever its game or its writer stands by now. Then the caller has held the accounts it needs.
+ * open. A person who left it up closed those, so a newer one is for a person. What a look at a new post found needs no report
+ * (`found`), and is hidden wherever its game or its writer stands by now. Then the caller has held the accounts it needs, and
+ * knows what staff said of the post.
  */
-export async function hideReview(tx: Tx, kind: PostKind, id: string, changedAt: Date, reason: ReportReason, at: Date, harm = false): Promise<string | null> {
+export async function hideReview(tx: Tx, kind: PostKind, id: string, changedAt: Date, reason: ReportReason, at: Date, found = false): Promise<string | null> {
   const onAnswer = kind === "answer";
-  if (!harm) await holdPeople(tx, kind, id);
+  if (!found) await holdPeople(tx, kind, id);
   await tx.$queryRaw`SELECT id FROM "PlayerReview" WHERE id = ${id} FOR UPDATE`;
-  const shown = { hiddenAt: null }, harmful = onAnswer ? { answer: shown } : shown;
+  const shown = { hiddenAt: null }, notHidden = onAnswer ? { answer: shown } : shown;
   const reported = { ...up, game: live, ...onAnswer && { answer: up }, reports: { some: { onAnswer, ...active, madeAt: { lte: at } } } };
-  const review = await tx.playerReview.findFirst({ where: { id, ...harm ? harmful : reported },
+  const review = await tx.playerReview.findFirst({ where: { id, ...found ? notHidden : reported },
     select: { userId: true, changedAt: true, answer: { select: { userId: true, changedAt: true } } } });
   const post = onAnswer ? review?.answer : review;
   if (!post || +post.changedAt !== +changedAt) return null;

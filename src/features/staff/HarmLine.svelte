@@ -4,17 +4,15 @@
 <script lang="ts">
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
-  import { harmOfPost } from "./views.ts";
+  import { harmOfPost, type Beside } from "./views.ts";
 
-  let { id, owner, post }: {
-    id: string; /** The person looking is the Owner, who has nobody to tell. */ owner: boolean;
-    /** A post that is still up. Without it, nobody else sees the post now. */ post?: { kind: string; id: string };
+  let { id, owner, beside, address }: {
+    id: string; /** The person looking is the Owner, who has nobody to tell. */ owner: boolean; beside: Beside; /** Where it is. What is hidden already waits in Held. */ address?: string | null;
   } = $props();
   const { held: { harm } } = pickStaffWords(getWords().locale);
-  const address = $derived(post && `/staff/reports/post/${post.kind}/${post.id}`);
 </script>
 
-<p {id}>{harmOfPost(harm, { owner, hidden: !post })}</p>
+<p {id}>{harmOfPost(harm, { owner }, beside)}</p>
 {#if address}<code>{address}</code>{/if}
 
 <style>

@@ -1,4 +1,5 @@
 import { captureException } from "@sentry/sveltekit";
+import { broughtBy } from "../../../features/creators/creators.ts";
 import { reviewsOf } from "../../../features/reviews/reviews.ts";
 import { error, redirect } from "@sveltejs/kit";
 import { checkResult, gamePage } from "../../../features/games/games.ts";
@@ -28,6 +29,9 @@ export const load: PageServerLoad = async ({ locals, params, url, parent, setHea
     slug, viewer: viewer && { ...viewer, isPlaytester }, clientAddress: getClientAddress(),
   });
   if (!("refused" in play)) {
+    // The post they came from, if any. It is kept once the game is on its way, on a connection of its own, so it can't hold up a play.
+    const from = url.searchParams.get("from");
+    if (viewer && from) root.runInBackground(() => broughtBy(root, viewer, from, play.session.id).catch(() => { captureException(new Error("Who brought a player wasn't kept")); }));
     const [{ languages }, result] = await Promise.all([
       parent(),
       reviewsOf(viewer, slug, { sort: "helpful", cursor: null }).catch(() => null),
@@ -51,7 +55,8 @@ export const load: PageServerLoad = async ({ locals, params, url, parent, setHea
   switch (play.refused) {
     case "sign-in":
     case "join":
-      return redirect(303, "/" + play.refused + "?next=" + encodeURIComponent(url.pathname));
+      // The whole address, so a post that somebody came from is still in it once they are in.
+      return redirect(303, "/" + play.refused + "?next=" + encodeURIComponent(url.pathname + url.search));
     case "age-check": {
       const game = await gamePage(slug, viewer);
       if (game.state !== "ready" || !viewer) error(404);
