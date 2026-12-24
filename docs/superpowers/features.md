@@ -826,7 +826,7 @@ These have no journey on purpose, because each would change the books that every
 ### A and L. The tables, the made-up money and the size of a month
 
 - The migrations only add, run on a database with rows in it, and can be taken back: `tests/scripts/slice10-migrations.pg.ts`.
-- The preview's money, once and the same after a second run, its books adding up, and refused anywhere but on this computer and the preview: `tests/scripts/seed.pg.ts` and `tests/scripts/seed.test.ts`. It has two final months and a closed one, a maker for each thing that can stand between someone and their pay, August's payday with a payout nobody can find, September's stopped half way with one paid, one refused and one sent back, held money, a dispute with an ask to give it back, and a question.
+- The preview's money, once and the same after a second run, its books adding up, and refused anywhere but on this computer and the preview: `tests/scripts/seed.pg.ts` and `tests/scripts/seed.test.ts`. It has two final months and a closed one, a maker for each thing that can stand between someone and their pay, August's payday with a payout nobody can find, September's stopped half way with one paid, one refused and one sent back, held money, a dispute with an ask to give it back, a question, and one cash-out by Ruken that arrived.
 - A month of 500 studios and 50,000 rows of play goes final in under 20 seconds: `tests/features/money/final-budget.pg.ts`.
 
 ### B1 to B3. The rules of the money
@@ -839,6 +839,7 @@ These have no journey on purpose, because each would change the books that every
 ### C1 to C4. The books, from a payment to a statement
 
 - One month from its rows of sales, memberships and play to one person's pay, adding up at each step: `tests/features/money/whole-month.pg.ts`.
+- Every cent somewhere after each of many random acts of makers and staff: `tests/features/money/adds-up.pg.ts`. A payout that came back, held money, a fix and a dispute, two at a time: `tests/features/money/pairs.pg.ts`.
 - Payments and refunds, each once, also from two jobs at once or after a stop half way: `tests/features/money/incoming.pg.ts`. Play added up by day: `tests/features/money/play-days.pg.ts`. Closing a month: `tests/features/money/months.pg.ts`.
 - The check against what the provider holds, and a final month with its statements: `tests/features/money/final.pg.ts`.
 - Disputes that are opened, won, lost and turned round, and a fix: `tests/features/money/disputes.pg.ts` and `tests/features/money/fixes.pg.ts`.
@@ -857,15 +858,14 @@ These have no journey on purpose, because each would change the books that every
 
 - A proof before anything is saved, which one a payday uses, one that was refused and one that staff ask about: `tests/features/money/ways.pg.ts`.
 
-### I1 to I5 and I7. Ruken's money rooms
-
-Ruken's own cash-out (I6) isn't in this list yet.
+### I1 to I7. Ruken's money rooms
 
 - `tests/journeys/staff/money.pw.ts` › `a Money person sees what came in and one payment`
 - `tests/journeys/staff/money.pw.ts` › `a Checker opens held money and its maker reads why`
 - `tests/journeys/staff/money.pw.ts` › `Help can't open the money rooms`
 - Who may open and press what: `tests/features/staff/powers.pg.ts` and `tests/features/staff/presses.pg.ts`. The second yes, the six numbers, someone alone, and nobody saying yes to their own money: `tests/features/staff/money-asks.pg.ts`.
 - Where the money went, for a month and a year: `tests/features/staff/ruken-money.pg.ts` and `tests/features/money/went.test.ts`.
+- Cashing out Ruken's own share. What is ready, to the cent: `tests/features/money/cash-out.test.ts`. The ask, the yes, the send, stopping it and where it goes: `tests/features/money/cash-out.pg.ts` and `tests/features/staff/cash-out-room.pg.ts`. The page in each state: `tests/stories/cash-out.pw.ts`.
 - Closing a month: `tests/features/staff/close-month.pg.ts`. Disputes: `tests/features/staff/disputes-room.pg.ts`. A fix: `tests/features/staff/fixes-room.pg.ts`.
 - Holding money, letting it go and the plays behind it: `tests/features/staff/holds-room.pg.ts`, `tests/features/staff/plays-room.pg.ts`, `tests/features/money/holds.pg.ts` and `tests/stories/held-plays.pw.ts`.
 - Payday, a payout nobody can explain, and the `payouts` switch: `tests/features/staff/payday-room.pg.ts` and `tests/features/staff/switches.pg.ts`.

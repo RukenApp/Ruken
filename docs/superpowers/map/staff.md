@@ -41,13 +41,14 @@ A tick adds one room's powers to a job: To check, Reports and safety, Help, Mone
 
 **What Slice 10 added.** All of it is built and shut: production has no payment provider, so it has neither room, and every address of them answers `404`.
 
-- Money says where the money went, and leads to closing a month, Payday, Who can be paid, disputes, a fix of the books and what makers ask about a statement. One payment has a page of its own. It names who paid at once only when there is a dispute, and otherwise after a why.
+- Money says where the money went, and leads to closing a month, Payday, Who can be paid, Ruken's own cash-out, disputes, a fix of the books and what makers ask about a statement. One payment has a page of its own. It names who paid at once only when there is a dispute, and otherwise after a why.
 - Money that goes out, comes back or puts the books right takes two people, and the second types the six numbers of their code app. Someone who is truly alone at work can do it alone, and the Record says `done alone`. Nobody says yes to their own money while someone else can.
 - Held payouts is a room of its own, so a Checker sees it and nothing else of Money. One person can hold money. Paying it after all, or giving it to the makers' pool, takes two.
+- Ruken's cash-out takes only what is Ruken's own, from final months. Two people agree to it, and one can stop it until it is sent. The owner says where it goes, which takes a second person, and what Ruken keeps back.
 - Set up turns payouts off for everyone with one press and a why. Turning them on again needs a second yes.
 - Read only sees Money and presses nothing. Help sees none of it.
 
-**Drawn, not built yet:** Ruken's own cash-out (Unit I6), Help, Law, Tell people, Numbers, countries, editing the rule book, fan clips, verified ticks, age checks, AccessCheck, SideBySide, the staff game page beyond the case in To check, a text to staff (when they are added, or sign in somewhere new), and the AI's account summaries and drafted answers. Section 14.2 of the spec says where each one goes.
+**Drawn, not built yet:** Help, Law, Tell people, Numbers, countries, editing the rule book, fan clips, verified ticks, age checks, AccessCheck, SideBySide, the staff game page beyond the case in To check, a text to staff (when they are added, or sign in somewhere new), and the AI's account summaries and drafted answers. Section 14.2 of the spec says where each one goes.
 
 **Built, off on the live site:** the AI (its findings, its hide, its send-backs, the Ask box and the morning brief), refunds (built whole, with a made-up provider on previews), buying and the store's switches, and the place for an outside check of pictures, which has no service behind it. Each waits for its own card or slice. Until then people decide everything. New pictures and banners show at once, and links are checked by Ruken's own rules about the address.
 
@@ -112,7 +113,7 @@ One account has one job. The same screens are drawn for each (add the class to a
 | Lead | Sam (`.vsam`) | every room but Owner; can press the switches; second yes |
 | Checker | Theo (`.vtheo`) | To check, Reports, Held, Safety, Our AI's weekly checks, Look up; no money |
 | Checker, first week | Rae (`.vrae`) | the same, but every call is looked over by someone else until "work alone" |
-| Money | Noor (`.vnoor`) | Look up; answers an ask for a refund; Money and Held payouts. Ruken's cash-out comes with Unit I6 |
+| Money | Noor (`.vnoor`) | Look up; answers an ask for a refund; Money, with Payday and Ruken's cash-out, and Held payouts |
 | Help | Kai (`.vkai`) | Look up; gives back one payment alone, and asks Money for a second. The Help room comes with slice 11 |
 | Read only | Lena, the accountant | sees the whole Record and Money; presses nothing |
 

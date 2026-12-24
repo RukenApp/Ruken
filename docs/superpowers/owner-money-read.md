@@ -9,7 +9,6 @@ How to read the tables:
 - The left side says when it shows. The right side has the sentences as they stand in the code, copied by a script on 2026-12-24.
 - Names, days and amounts are made up: Leo, Noor, Pixel Fern, $38.20. The real page puts the real ones there.
 - To change a sentence, say which one and what it should be. No sentence here is on a legal page yet.
-- **Not here yet:** how Ruken takes out its own money. That part is still being built, and its words come to this page with it.
 
 - [What makers read](#what-makers-read)
 - [What players and visitors read](#what-players-and-visitors-read)
@@ -33,6 +32,7 @@ How to read the tables:
 | When there is no money yet and no bank either | Add a bank now, so it's ready. |
 | While staff have payday turned off | Payday is paused. Your money is safe. |
 | When a month's statement isn't final after the 10th | October's statement is late. Your money is safe, and we'll tell you when it's final. |
+| A statement isn't as it was written, so we don't show it. The sum of that year isn't shown then either | One of your statements isn't here. Something is wrong with it, and we're looking into it.<br>3 of your statements aren't here. Something is wrong with them, and we're looking into it. |
 | When the 15th is a weekend or a bank holiday | Banks are closed on the 15th, so we pay on November 16. |
 | The three boxes on top: the next pay, this month so far, and the year | Coming on November 16<br>Waiting<br>On its way<br>Paid on November 16<br>October so far<br>Final on December 10<br>Pixel Fern this year<br>Up to October |
 | In the box for this month, as only sales are counted yet | The makers' pool is added on the 10th. |
@@ -53,8 +53,8 @@ One card on top of the page. Only that person and staff see which one it is. The
 | They are owed nothing | No money yet<br>When members buy your extras or play your games, the money shows up here. |
 | They are under 18 | Your money is safe.<br>We can't pay people under 18 yet. |
 | They have no bank and no wallet | You haven't added a bank yet<br>Your share waits until you do. A bank or a USDC wallet both work.<br>Add a bank |
-| Their bank refused the last pay | Your bank said no to the November 16 pay.<br>Your $38.20 is safe with us. Check your bank, and we send it on the next payday once it's fixed.<br>Fix it |
-| Their wallet didn't get the last pay | The November 16 pay didn't get to your wallet.<br>Your $38.20 is safe with us. Check your wallet's address, and we send it on the next payday once it's fixed. |
+| Their bank refused the last pay | Your bank said no to the November 16 pay.<br>Your $38.20 is safe with us. Check your bank. Once it's fixed, we send it on the next payday you can be paid on.<br>Fix it |
+| Their wallet didn't get the last pay | The November 16 pay didn't get to your wallet.<br>Your $38.20 is safe with us. Check your wallet's address. Once it's fixed, we send it on the next payday you can be paid on. |
 | Staff asked whether a new wallet is really theirs | Is this wallet yours?<br>You changed where your money goes, so we check with you first. Your money waits until you say yes.<br>Look at it |
 | The same, when it is their first wallet | You added a wallet, so we check with you first. Your money waits until you say yes. |
 | Coinflow is still checking who they are | Coinflow is checking<br>Coinflow checks who you are before your first pay. Your money waits, and it's safe. |
@@ -264,7 +264,7 @@ On the delete card in Settings. Never while nobody can be paid.
 |---|---|
 | In the inbox: a statement is final | Your October statement is final<br>Pixel Fern · $38.20 |
 | Pay was sent | We sent you $38.20<br>To your bank, ending 6789. It can take your bank a while to show it.<br>To your USDC wallet, ending 6789 |
-| Pay was refused | Your bank said no<br>Your pay didn't get to your wallet<br>Your $38.20 is safe with us. Fix it, and it goes on the next payday.<br>Fix it, so your next pay can get to you.<br>Fix it |
+| Pay was refused | Your bank said no<br>Your pay didn't get to your wallet<br>Your $38.20 is safe with us. Fix it, and it goes on the next payday you can be paid on.<br>Fix it, so your next pay can get to you.<br>Fix it |
 | Their bank or wallet changed | Where we pay you changed<br>Now the bank ending 6789. Not you? Change your password now, then check where your money goes.<br>Now the wallet ending 6789. Not you? Change your password now, then check where your money goes. |
 | Staff asked about a wallet | Is this wallet yours?<br>We send nothing there until you say yes. |
 | The tax form is wrong | Your tax form needs fixing<br>We can't pay you until it's right. |
@@ -363,6 +363,8 @@ On each press that needs a second yes, on the room's page and on the Desk.
 | A fix that only settles something | Noor: settle something that doesn't fit the books?<br>Yes, settle it<br>No, leave it<br>No money moves. |
 | What Coinflow answered about a payout | Noor: write down what Coinflow said about Leo's $38.20?<br>Yes, that's what it said<br>No, that's not right<br>We ask Coinflow once more before this counts. |
 | Turning payouts on again | Noor: turn payouts back on?<br>Yes, turn it on<br>No, keep it off<br>Payday can run again. A list that was agreed to can go out within the hour. |
+| A cash-out by Ruken | Noor: cash out $5,000.00 for Ruken?<br>Cash out $5,000.00 for Ruken?<br>Yes, send it<br>No, don't send it<br>It comes out of Ruken's own share. What makers are owed can't be touched. |
+| Another place for Ruken's money. The second person reads the whole address | Noor: change where Ruken's money goes?<br>Yes, that's Ruken's<br>No, don't change it<br>It takes the place of the old bank, or the old wallet. A cash-out that still waits to go to the old one won't go.<br>To Ruken's USDC wallet, ending a1b2: 0x…<br>Check it twice. Money sent to a wrong address can't come back. |
 
 ### Money
 
@@ -376,8 +378,8 @@ On each press that needs a second yes, on the room's page and on the Desk.
 | The numbers on top | Money in<br>Ruken keeps<br>After tax, payment and payout fees, refunds, disputes and fixes<br>Owed to makers<br>Paid on November 16<br>Paid so far $1,450.00 · still owed $1,204.00<br>Save as a file |
 | Where the money went | Where the money went<br>Makers<br>Ruken<br>Tax and payment fees<br>Lost fees and payout fees<br>Memberships<br>half of what's left goes to the makers' pool<br>Extras sold · 3<br>Ruken keeps 30% of what's left |
 | Only when there is any | Given back a second time<br>Fixes to Ruken's books<br>Refunds and disputes<br>$38.20 back to the people who paid<br>$38.20 came back from disputes we lost before<br>$38.20 in dispute<br>$38.20 still in dispute from earlier<br>$38.20 from longer payments was put aside until their last day<br>$38.20 from longer payments is counted now that their last day has passed<br>$38.20 that was put aside went back to the people who paid<br>$38.20 of the makers' pool wasn't shared out. It goes into next month's.<br>$38.20 of what makers are owed came from last month's pool. |
-| The way to each room | Payday, November 16<br>Held payouts<br>Refunds and disputes<br>Who can be paid<br>Close October<br>Money questions<br>Add a fix line |
-| What waits in each | Waits for a second yes<br>Needs your yes<br>Nothing waiting<br>3 held · $38.20<br>3 disputes to answer<br>3 people can't be paid yet · $38.20<br>Ready to check and close<br>Ready to start<br>Can close from November 10<br>$38.20 ready<br>3 questions to answer<br>Final since November 10 |
+| The way to each room | Payday, November 16<br>Held payouts<br>Refunds and disputes<br>Who can be paid<br>Close October<br>Money questions<br>Add a fix line<br>Cash out Ruken's share |
+| What waits in each | Waits for a second yes<br>Needs your yes<br>Nothing waiting<br>3 held · $38.20<br>3 disputes to answer<br>3 people can't be paid yet · $38.20<br>Ready to check and close<br>Ready to start<br>Can close from November 10<br>$7,419.02 ready<br>3 questions to answer<br>Final since November 10 |
 | Something came in that our books couldn't take | Doesn't fit the books<br>None of this is counted yet.<br>Its maker left, so Ruken has this part |
 | Why it doesn't fit | It isn't the same amount as its payment<br>Its payment isn't in our books, and never will be<br>A sale with no game<br>The same thing came in twice, and not the same<br>A fix settled this, and now it fits the books, so it could count twice<br>Coinflow hasn't said its fee yet<br>These books hold money from before, so nothing new is counted |
 | What to do about it | Find out what happened, then add a fix line.<br>Wait for it. Don't add a fix line.<br>Only the owner can settle this, by saying what that money is. |
@@ -440,7 +442,7 @@ On each press that needs a second yes, on the room's page and on the Desk.
 | Beside someone on the list | Coinflow refused them twice, so ask it why first.<br>They can't be paid now. |
 | Whys that Ruken writes in the record itself | October's pay.<br>The list for October took its place<br>It was taken back |
 | Lists from before | Other lists<br>Waits for a second yes<br>Not all sent yet<br>Done<br>Stopped |
-| Some didn't go through | 3 didn't go through · $38.20<br>Their money stays safe and goes on the next payday once they fix it.<br>See who can't be paid |
+| Some didn't go through | 3 didn't go through · $38.20<br>Their money stays safe. Once they fix it, it goes on the next payday they can be paid on.<br>See who can't be paid |
 | Why one didn't | The bank said no.<br>It didn't get to the wallet.<br>Coinflow can't pay this person.<br>Coinflow said no.<br>Coinflow didn't hold enough.<br>The bank sent it back.<br>It was never sent. |
 | Why someone was left out | Payday stopped<br>Suspended<br>No good bank or wallet now<br>New wallet not confirmed<br>Coinflow has to check them again<br>Tax form needs fixing<br>Nothing owed any more |
 
@@ -459,6 +461,31 @@ A card on Payday, one for each.
 | Something is missing or changed | Type Coinflow's number first.<br>That isn't a number Coinflow gave for this payout. Check it.<br>That took too long. Press again.<br>Coinflow's answer changed since this was asked, so it doesn't count. Look at it again. |
 | For the second person | Coinflow's number: 12345 |
 | Once asked, and once done | Asked for a second yes.<br>Written down. It's in the record. |
+| The same card for one of Ruken's own cash-outs, on Cash out | It isn't sent twice, and it isn't lost: it's in our books.<br>Nothing left, so it can be cashed out again.<br>It can be cashed out again. |
+
+### Cash out Ruken's share
+
+`/staff/money/cash-out`. Whoever sees Money can read it. The Owner, Leads and Money can press.
+
+| When | It says |
+|---|---|
+| The page | Cash out Ruken's share<br>$7,419.02 is ready. The $18,931.14 owed to makers is set aside and can't be cashed out.<br>One person asks, and another says yes. |
+| What is ready, and what it is made of. A line at $0 isn't shown | Ruken kept in closed months<br>Lost in the open month<br>Makers still owe this back<br>Cashed out before<br>Running costs<br>Kept back for refunds and disputes<br>Set aside for Coinflow's fees<br>Coinflow doesn't hold this much extra yet<br>− $600.00<br>Ready |
+| Nothing is ready yet, or some money is still to come | Ruken has to keep $550.00 more before anything is ready.<br>$104.45 from longer payments isn't Ruken's yet. |
+| Asking for one | How much?<br>All of it ($7,419.02)<br>As<br>Cash<br>USDC<br>To Ruken's bank, ending 6789<br>To Ruken's USDC wallet, ending 6789<br>Enough always stays for Coinflow's fees. This one's fee shows here once it's sent.<br>Ask for a second yes |
+| The amount or the place is wrong | Type an amount of money, like 500.<br>Only $7,419.02 is ready.<br>Pick where it goes first.<br>Only $7,419.02 is ready now, so nothing moved. Ask again for less.<br>A cash-out is already waiting. |
+| Once it is asked, and once it has its yes | You asked for $5,000.00. Nothing moves until a second person says yes.<br>Yes. $5,000.00 goes out next. It's in the record. |
+| Someone said no | Ava said no: "The servers are due on Friday." |
+| It waits to be sent, and it won't go or can't go yet | Less is ready now, so this one won't go.<br>The owner changed where Ruken's money goes, so this one won't go.<br>This one waits until Coinflow explains another payout.<br>Waits<br>Won't go |
+| Coinflow answers about another payout | Coinflow answers about another payout, so nothing can be cashed out yet. Write to Coinflow first.<br>Open that payout<br>Open that cash-out |
+| Stopping it before it is sent. One person can | Stop this cash-out<br>Stop this cash-out?<br>It hasn't gone yet, so nothing moves. You can ask again after. Say why. This goes in the record.<br>Stop it<br>Stopped. Nothing moved.<br>It was stopped: "The servers are due on Friday." |
+| What became of it | $5,000.00 is on its way.<br>Coinflow couldn't send it. Nothing moved. Try again.<br>It came back, so it can be cashed out again.<br>Less was ready when it was time to send it. Nothing moved.<br>The owner changed where Ruken's money goes before it was sent. Nothing moved. |
+| Those before | Before<br>Nothing cashed out yet<br>$5,000.00 · Cash · November 12<br>Noor started · Ava said yes<br>Leo · done alone<br>Coinflow's fee: $0.25<br>Goes out next<br>On its way<br>Paid<br>Didn't go<br>Came back<br>Stopped |
+| Where the money goes, for everyone but the owner | Only the owner can change where Ruken's money goes.<br>The owner hasn't added a bank or wallet for Ruken yet. |
+| Where the money goes, for the owner. It takes a second person | Where Ruken's money goes<br>Change it<br>A bank<br>It goes to the bank you gave Coinflow for Ruken.<br>A USDC wallet<br>Ruken's USDC wallet address<br>Check it twice. Money sent to a wrong address can't come back.<br>Yes, that's Ruken's<br>A cash-out still waits to go to the old one. It won't go once this changes.<br>Asked. Nothing changes until a second person says yes.<br>Saved. It's in the record. |
+| It can't be changed to that | That isn't a wallet address. Copy it again.<br>Coinflow has no bank for Ruken that's ready. Add it at Coinflow first.<br>The owner changed where Ruken's money goes. Look at it again. |
+| What Ruken keeps back, for the owner. One press | What Ruken keeps back<br>For running costs, in US dollars<br>For refunds and disputes, in US dollars<br>Save<br>Saved. It's in the record.<br>Type an amount of money, like 600. It can be 0. |
+| Whys that Ruken writes in the record itself | Ruken's own share.<br>Where Ruken's money goes. |
 
 ### Who can be paid
 
@@ -545,6 +572,7 @@ A card on Payday, one for each.
 |---|---|
 | The list | Money questions<br>Makers ask about a line on a statement, or about held money. One answer each, so make it whole.<br>Leo · October · Makers' pool<br>Asked 2 hours ago<br>Open the statement<br>They ask about this:<br>Held money |
 | There are none | No questions<br>Nobody is asking about money. |
+| A question is about a statement that isn't as it was written | 1 question isn't here, because its statement isn't as it was written. Tell the owner.<br>3 questions aren't here, because their statement isn't as it was written. Tell the owner. |
 | The answer | Your answer<br>Say it plainly, with the numbers. Never say which player or fan it was, or why someone else's pay waits.<br>Send the answer<br>Sent. They read it in their Studio inbox. It's in the record.<br>They're right? Send this, then add a fix line.<br>Add a fix line |
 | It can't be sent | Write an answer first.<br>Keep it to 1,000 letters.<br>Someone already answered this.<br>This is about your own money, so someone else answers. |
 
@@ -563,8 +591,8 @@ Each line says who did it. None has a wallet's address or a bank's number in it.
 
 | When | It says |
 |---|---|
-| Someone on staff did one of these | Noor checked October against Coinflow<br>Noor said yes to closing October<br>Noor saved the books of October as a file<br>Noor said yes to the payday of November 16<br>Noor stopped the payday of November 16<br>Noor asked Coinflow about Leo<br>Noor said yes to what Coinflow said about Leo<br>Noor held $38.20 of Pixel Fern<br>Noor said $38.20 of Pixel Fern can be paid<br>Noor sent $38.20 that 3 accounts brought to Pixel Fern back to the pool<br>Noor sent Coinflow an answer to a dispute<br>Noor said yes to giving back the money of a dispute<br>Noor said yes to a fix of Pixel Fern's statement<br>Noor asked Leo to confirm a new wallet<br>Noor answered a money question of Pixel Fern<br>Noor asked whose plays they were: Moss Runner<br>Noor asked who paid: a payment |
-| Someone asked for a second yes, said no or took it back | The line the Record had already, now also for: close October · start the payday of November 16 · pay $38.20 of Pixel Fern · send $38.20 of Pixel Fern back to the pool · give back the money of a dispute · write down what Coinflow said about Leo · turn payouts back on |
+| Someone on staff did one of these | Noor checked October against Coinflow<br>Noor said yes to closing October<br>Noor saved the books of October as a file<br>Noor said yes to the payday of November 16<br>Noor stopped the payday of November 16<br>Noor asked Coinflow about Leo<br>Noor said yes to what Coinflow said about Leo<br>Noor held $38.20 of Pixel Fern<br>Noor said $38.20 of Pixel Fern can be paid<br>Noor sent $38.20 that 3 accounts brought to Pixel Fern back to the pool<br>Noor sent Coinflow an answer to a dispute<br>Noor said yes to giving back the money of a dispute<br>Noor said yes to a fix of Pixel Fern's statement<br>Noor asked Leo to confirm a new wallet<br>Noor answered a money question of Pixel Fern<br>Noor asked whose plays they were: Moss Runner<br>Noor asked who paid: a payment<br>Ava said yes to a cash-out by Ruken<br>Noor stopped a cash-out by Ruken<br>Ava said yes to another place for Ruken's money<br>Ava changed what Ruken keeps back |
+| Someone asked for a second yes, said no or took it back | The line the Record had already, now also for: close October · start the payday of November 16 · pay $38.20 of Pixel Fern · send $38.20 of Pixel Fern back to the pool · give back the money of a dispute · write down what Coinflow said about Leo · turn payouts back on · cash out Ruken's share · change where Ruken's money goes |
 
 ## Lines for the Privacy page, proposed
 
@@ -616,6 +644,8 @@ A month keeps the rules it began with, so these two can't be changed afterwards.
 | **11. May makers' money wait at Coinflow from the sale to the 15th?** | Nothing is held, as payouts are off | Ask Coinflow in writing whether its licence covers this, everywhere we pay makers. Keep payouts off until it says yes |
 | **12. How long may deleting an account wait for a last pay?** Some privacy laws ask for 30 to 45 days | Up to 80 days, and the whole account stays until then | Delete most of it at once, such as photo, page, reviews, messages and phone number, and keep only what is needed to pay. This isn't built |
 | **13. Is someone still paid in the 14 days after they asked to delete?** | Yes, all they are owed from final months | Keep it |
+| **14. When two people call a maker's whole month fake, what goes to the makers' pool?** | The whole month: the plays' share, and also what real buyers paid for extras and what the maker's fans brought | Only the plays' share. Real sales and fan money stay with the maker, as nobody faked those. Holding only the plays already works. This part of ending a whole month isn't built |
+| **15. What happens to held money when the person it belongs to deleted their account, and the plays were real?** | It stays held for good, or two people give it to the makers' pool. It can't be paid | Treat it like any money nobody can be paid (question 9): keep it apart and never spend it. It goes to the pool only when the plays were fake |
 
 ### What only you can do
 
@@ -626,7 +656,7 @@ These need your own sign-in, your signature or your money. Until all of them are
 3. **A company for the tax forms**, and someone who knows tax, to say which forms makers get each year and who files them.
 4. **Sales tax:** whether Coinflow or someone else works it out and pays it.
 5. **The maker agreement and the Terms:** fees, the makers' pool, the $25, shares, held money, disputes, Bring a fan, and leaving.
-6. **Ruken's own bank or wallet**, and how much to keep back for running costs and refunds.
+6. **Ruken's own bank or wallet.** You give the bank to Coinflow. Then you choose it on the Cash out page, a second person says yes, and you say how much to keep back for running costs and refunds. With nothing saved there, nothing is kept back.
 7. **A look into the live database**, reading only: whether V1's money tables have any rows.
 8. **The first payday together:** one maker and one small amount.
-9. **A look at the new screens**, which had no drawing or changed from it: the pool's line on a statement, the box for the 6 numbers, Money questions, the plays behind held money, the frames round the bank and tax forms, a maker under 18, joining from a maker's link, the fees line, a late month, the line for fans in the beta, and the card for a payout nobody can explain.
+9. **A look at the new screens**, which had no drawing or changed from it: the pool's line on a statement, the box for the 6 numbers, Money questions, the plays behind held money, the frames round the bank and tax forms, a maker under 18, where Ruken's own money goes and what it keeps back, joining from a maker's link, the fees line, a late month, the line for fans in the beta, and the card for a payout nobody can explain.
