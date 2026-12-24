@@ -18,6 +18,8 @@ export interface Extra {
   owned: boolean;
   /** This person started a payment for it that nobody has an answer to yet, for this version at this price. */
   paying: { version: number; priceCents: number } | null;
+  /** This person pressed Pay for this version before and hasn't got it. That payment may still be about to start. */
+  pressed: boolean;
 }
 
 export type BuyStep = "card" | "sign-in" | "join" | "age-check" | "none";

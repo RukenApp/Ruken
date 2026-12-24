@@ -57,7 +57,7 @@ it("gives every answer to what Buy does", () => {
 });
 
 const row = (code: string, change: Partial<Store["rows"][number]> = {}): Store["rows"][number] => ({
-  id: code, code, kind: "keep", name: code, says: "", priceCents: 299, version: 1, picture: null, lastDay: null, owned: false, over: false, paying: null, ...change,
+  id: code, code, kind: "keep", name: code, says: "", priceCents: 299, version: 1, picture: null, lastDay: null, owned: false, over: false, paying: null, pressed: false, ...change,
 });
 const pass = (code: string, lastDay: string, over = false) => row(code, { kind: "pass", lastDay, over });
 const codes = (rows: { code: string }[]) => rows.map(({ code }) => code);

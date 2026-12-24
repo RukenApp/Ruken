@@ -56,6 +56,55 @@ test("a payment whose answer was lost is there after a reload, and is paid once"
   } finally { await who.cleanup(); }
 });
 
+test("a payment goes on when Back leaves its page, and the extra is there", async ({ page }) => {
+  const who = await player(page);
+  try {
+    await openApp(page, "/g/test-store-frog");
+    const all = page.getByRole("button", { name: "All 4 extras", exact: true });
+    await all.click();
+    await extra(page).getByRole("button").click();
+    await expect(page).toHaveURL(store + "?buy=frog-island");
+    let answer!: () => void;
+    const held = new Promise<void>(resolve => { answer = resolve; });
+    await page.route("**/api/extras/*/buy", async route => { const response = await route.fetch(); await held; await route.fulfill({ response }); }, { times: 1 });
+    await button(page, "Apple Pay").click();
+    await drawn(page, "paying");
+    await page.goBack();
+    await expect(page).toHaveURL("/g/test-store-frog");
+    await expect(card(page)).toHaveCount(0);
+    answer();
+    await expect.poll(() => mine(who)).toEqual([["frog-island", 299]]);
+    await all.click();
+    await expect(extra(page)).toHaveAttribute("data-extra", "owned");
+    await expect(card(page)).toHaveCount(0);
+  } finally { await who.cleanup(); }
+});
+
+test("a second tab pays while the first one's press is on its way, and it is paid once", async ({ page }) => {
+  const who = await player(page), other = await page.context().newPage();
+  try {
+    for (const tab of [page, other]) {
+      await openApp(tab, store + "?buy=frog-island");
+      await drawn(tab, "choosing");
+    }
+    let go!: () => void;
+    const held = new Promise<void>(resolve => { go = resolve; });
+    await page.route("**/api/extras/*/buy", async route => { await held; await route.continue(); }, { times: 1 });
+    await button(page, "Apple Pay").click();
+    await drawn(page, "paying");
+    await button(other, "Add a card").click();
+    await works(other).click();
+    await button(other, "Pay $2.99").click();
+    await drawn(other, "paid");
+    go();
+    await drawn(page, "paid");
+    expect(await mine(who)).toEqual([["frog-island", 299]]);
+  } finally {
+    await other.close();
+    await who.cleanup();
+  }
+});
+
 test("a declined card takes nothing and can be tried again", async ({ page }) => {
   const who = await player(page);
   try {

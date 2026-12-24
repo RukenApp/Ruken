@@ -240,10 +240,15 @@ stateDiagram-v2
   formLoading --> filling
   filling --> ready: every field right
   ready --> paying
+  filling --> choosing: Back
+  ready --> choosing: Back
   choosing --> paying: saved card / Apple Pay / Google Pay
   choosing --> walletPick: Pay with crypto
   walletPick --> walletWaiting: this device
   walletPick --> walletScan: another phone (QR)
+  walletPick --> choosing: Back
+  walletWaiting --> choosing: Back
+  walletScan --> choosing: Back
   walletWaiting --> paid
   walletWaiting --> walletNo
   walletScan --> paid
@@ -274,7 +279,7 @@ stateDiagram-v2
   storeWaiting --> storeFailed
 ```
 
-One machine for Join, the game page store, Extras while playing and buying in the apps. `offline` is only for a payment that never left the device, so nothing was taken. `unsure` is one that may have been: Check again finishes that payment and never starts a second. `askHelp` is a payment that went wrong, with nothing left to press. Paying out (Studio "Where should we pay you?") reuses the CardForm's loading and failed states with Coinflow's bank or wallet form.
+One machine for Join, the game page store, Extras while playing and buying in the apps. `offline` is only for a payment that never left the device, so nothing was taken. `unsure` is one that may have been: Check again finishes that payment and never starts a second. `askHelp` is a payment that went wrong, with nothing left to press. Back goes to the ways to pay, and is there only while nothing has been sent: a payment on its way, a wallet's too, is answered first. Paying out (Studio "Where should we pay you?") reuses the CardForm's loading and failed states with Coinflow's bank or wallet form.
 
 ### Second yes: a thing two people must agree
 

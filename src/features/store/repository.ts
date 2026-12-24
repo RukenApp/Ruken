@@ -7,7 +7,7 @@ import type { Extra } from "./rows.ts";
 
 type Tx = Prisma.TransactionClient;
 
-/** A game with every extra a person at Ruken accepted for it. `owned` and `paying` are about the one person asking. */
+/** A game with every extra a person at Ruken accepted for it. `owned`, `paying` and `pressed` are about the one person asking. */
 export interface Shelf extends PlayGame {
   /** Ruken has this game's store turned off. */
   storeOff: boolean;
@@ -29,7 +29,9 @@ async function shelf(db: Tx, which: Prisma.Sql, userId: string | null): Promise<
           'priceCents', e."priceCents", 'pictureKey', e."pictureKey", 'version', e.version, 'lastDay', e."lastDay", 'offAt', e."offAt",
           'owned', EXISTS (SELECT 1 FROM "ExtraPurchase" p WHERE p."extraId" = e.id AND p."userId" = ${userId}),
           'paying', (SELECT json_build_object('version', c."extraVersion", 'priceCents', c."priceCents") FROM "ExtraCheckout" c
-            WHERE c."extraId" = e.id AND c."userId" = ${userId} AND c.state = 'paying'))
+            WHERE c."extraId" = e.id AND c."userId" = ${userId} AND c.state = 'paying'),
+          'pressed', EXISTS (SELECT 1 FROM "ExtraCheckout" c
+            WHERE c."extraId" = e.id AND c."userId" = ${userId} AND c.state = 'open' AND c."extraVersion" = e.version))
           ORDER BY e.position, e.id)
         FROM "GameExtra" e WHERE e."gameId" = g.id), '[]') AS extras
     FROM "Game" g WHERE ${which}`);
