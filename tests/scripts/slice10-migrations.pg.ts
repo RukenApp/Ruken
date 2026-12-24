@@ -474,3 +474,30 @@ it("adds only new objects, refuses to drop rows, restores empty tables exactly a
     await admin.end();
   }
 }, 180_000);
+
+it("money_reads adds three indexes and nothing else, the database finds someone's statements by it, and its rollback takes them off again", async () => {
+  const unit = named("money_reads"), name = `ruken_slice10_reads_${crypto.randomUUID().replaceAll("-", "")}`, admin = new pg.Client({ connectionString: database });
+  const db = new pg.Client({ connectionString: new URL("/" + name, database).href });
+  await admin.connect();
+  try {
+    await admin.query(`CREATE DATABASE "${name}"`);
+    await db.connect();
+    for (const folder of folders) if (folder < unit) await db.query(sql(folder));
+    await db.query(existing);
+    const before = await whole(db), indexesNow = () => values(db, "SELECT indexname FROM pg_indexes WHERE schemaname='public' ORDER BY indexname"), had = await indexesNow();
+    await db.query(sql(unit));
+    expect((await indexesNow()).filter(index => !had.includes(index))).toEqual(["MoneyHoldPart_userId_idx", "Payout_userId_idx", "Statement_document_idx"]);
+    // Asked as `statementsFor` asks. With so few rows the planner would read them all, so that is off here.
+    await db.query("SET enable_seqscan = off");
+    const plan = (await values(db, `EXPLAIN SELECT id FROM "Statement" s WHERE s."makerUserId" = 'player' OR s."document" @> '{"people":[{"userId":"player"}]}'::jsonb`)).join("\n");
+    expect(plan).toContain("Statement_document_idx");
+    expect(plan).not.toContain("Seq Scan");
+    expect(await oneByOne(db, rollback(unit))).toEqual([]);
+    expect(await whole(db)).toEqual(before);
+    await db.query(sql(unit));
+  } finally {
+    await db.end().catch(() => {});
+    await admin.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
+    await admin.end();
+  }
+}, 60_000);

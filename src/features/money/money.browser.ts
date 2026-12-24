@@ -8,6 +8,7 @@ export * from "./split.ts";
 export * from "./pay-state.ts";
 export { broughtCents, canTick, heldCents, HOLD_REASONS, tickedCents, type HoldReason, type Sharer as HoldSharer } from "./holds.ts";
 export * from "./questions.ts";
+export type * from "./news.ts";
 export type { LastPay } from "./last-pay.ts";
 export type { Searched } from "./looks.ts";
 export { default as LastPayLines } from "./LastPayLines.svelte";

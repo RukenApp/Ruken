@@ -74,7 +74,15 @@ test("a maker asks about a line and reads Ruken's answer", async ({ page, browse
     await expect(asked).toHaveCount(0);
     await expect(desk.getByRole("status").filter({ hasText: "Sent." })).toBeVisible();
 
-    await openApp(phone, path);
+    // The Studio's home counts the statement and the answer, and the answer's row leads to it.
+    await openApp(phone, "/studio");
+    await phone.getByRole("link", { name: "2 new in your Studio inbox" }).click();
+    const inbox = phone.locator("[data-studio-inbox]");
+    await waitForState(inbox, "ready");
+    await expect(inbox.getByRole("link", { name: /statement is final/ })).toContainText("Pixel Fern · $7.80");
+    await checkPage(phone);
+    await inbox.getByRole("link", { name: /Ruken answered your money question/ }).click();
+    await expect(phone).toHaveURL(path);
     await expect(phone.locator('[data-asked="answered"]')).toContainText("It was their first month.");
     // They may ask about it again.
     await expect(button(phone, "Ask about Bring a fan · 4 fans")).toBeVisible();

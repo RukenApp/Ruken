@@ -192,8 +192,15 @@ export async function sharesWaiting(userId: string, { on, open }: { on: boolean;
   return { asks, studios: studios.map((studio, at) => ({ ...studio, waits: payees ? waitsIn(whose[at]!.ids, studio, userId, payees, paidNext(clock.epochMs())) : [] })) };
 }
 
-/** The statements someone may read: their own studio's, and any that shared something out to them. */
+/** The statements someone may read: their own studio's, and any that shared something out to them. For one that is known already. For all of them ask `statementsFor`, which an index answers. */
 export const readableBy = (userId: string) => ({ OR: [{ makerUserId: userId }, { document: { path: ["people"], array_contains: [{ userId }] } }] }) satisfies Prisma.StatementWhereInput;
+/** All of those, with the studio and the day each was final. `Statement_document_idx` answers this and no other way of asking, so nothing here reads a document. */
+export const statementsFor = (userId: string) => prisma().$queryRaw<{ id: string; makerUserId: string; finalAt: Date | null }[]>`
+  SELECT s."id", s."makerUserId", p."finalAt" FROM "Statement" s JOIN "LedgerPeriod" p ON p."period" = s."period"
+  WHERE s."makerUserId" = ${userId} OR s."document" @> ${JSON.stringify({ people: [{ userId }] })}::jsonb`;
+/** What a page that also counts the news has read already, so it is read once. */
+export interface HomeReads { shared: ReturnType<typeof sharedWith>; written: Promise<Awaited<ReturnType<typeof statementsFor>>> }
+export const homeReads = (userId: string, on: boolean, clock: Clock): HomeReads => ({ shared: sharedWith(userId, clock), written: on ? statementsFor(userId) : Promise.resolve([]) });
 
 /** The other studios whose money someone shared in a month that isn't final yet. They may share it no more, and what they earned then is still to come. */
 async function sharedBefore(userId: string, clock: Clock): Promise<string[]> {
@@ -205,11 +212,10 @@ async function sharedBefore(userId: string, clock: Clock): Promise<string[]> {
 }
 
 /** Whose money someone may see, their own studio first, and the open asks that name them. While money is off nothing is read of what V1 left: `on` is `moneyOn(root)`. */
-async function studiosFor(userId: string, on: boolean, clock: Clock) {
+async function studiosFor(userId: string, on: boolean, clock: Clock, reads: HomeReads = homeReads(userId, on, clock)) {
   const db = prisma();
   const [{ studios, asks }, games, before, written] = await Promise.all([
-    sharedWith(userId, clock), db.game.count({ where: { makerUserId: userId, state: { not: "thrown_away" } } }), on ? sharedBefore(userId, clock) : [],
-    on ? db.statement.findMany({ where: readableBy(userId), distinct: ["makerUserId"], select: { makerUserId: true } }) : [],
+    reads.shared, db.game.count({ where: { makerUserId: userId, state: { not: "thrown_away" } } }), on ? sharedBefore(userId, clock) : [], reads.written,
   ]);
   const makers = new Set([...games ? [userId] : [], ...studios, ...before, ...written.map(({ makerUserId }) => makerUserId)]);
   return { asks, makers: [...makers].sort((a, b) => Number(b === userId) - Number(a === userId)), hasStatement: written.length > 0 };
@@ -238,8 +244,8 @@ export async function moneyOpens(userId: string, clock: Clock = systemClock): Pr
   return asks.length + makers.length > 0;
 }
 /** The line about Money on the Studio's home, or null for someone Money doesn't open for. `on` is `moneyOn(root)`. */
-export async function moneyRow(userId: string, on: boolean, clock: Clock = systemClock): Promise<{ asked: boolean; soFar: { month: Month; cents: number } | null } | null> {
-  const { asks, makers: [first], hasStatement } = await studiosFor(userId, on, clock), asked = asks.some(({ answer }) => answer === null);
+export async function moneyRow(userId: string, on: boolean, clock: Clock = systemClock, reads?: HomeReads): Promise<{ asked: boolean; soFar: { month: Month; cents: number } | null } | null> {
+  const { asks, makers: [first], hasStatement } = await studiosFor(userId, on, clock, reads), asked = asks.some(({ answer }) => answer === null);
   if (!first) return asks.length ? { asked, soFar: null } : null;
   const now = (await soFarOf([first], userId, await splitsOf([first]), clock))(first).find(({ month }) => month === monthOf(clock.epochMs()));
   return { asked, soFar: now && (now.cents || hasStatement) ? { month: now.month, cents: now.cents } : null };
@@ -303,7 +309,7 @@ async function ownPay(userId: string, one: PersonOwed, payouts: Awaited<ReturnTy
 export async function moneyPage(userId: string, { on, open: mayAsk }: { on: boolean; open: boolean }, clock: Clock = systemClock): Promise<MoneyPage | null> {
   const db = prisma(), now = clock.epochMs(), month = monthOf(now), pays = paidNext(now), year = month.slice(0, 5);
   const { asks, studios: shared, whose } = await sharesOnMoney(userId, mayAsk, clock), sharesOf = new Map(whose.map(({ id, ids }, at) => [id, { ids, shares: shared[at]! }]));
-  const rows = !on ? [] : await db.statement.findMany({ where: readableBy(userId), orderBy: { period: "desc" }, select: { id: true, document: true, totalsHash: true } });
+  const rows = !on ? [] : await db.statement.findMany({ where: { id: { in: (await statementsFor(userId)).map(({ id }) => id) } }, orderBy: { period: "desc" }, select: { id: true, document: true, totalsHash: true } });
   const written = Map.groupBy(rows.map(row => ({ id: row.id, ...readStatement(row) })), ({ makerUserId }) => makerUserId);
   const makers = [...new Set([...sharesOf.keys(), ...on ? await sharedBefore(userId, clock) : [], ...written.keys()])].sort((a, b) => Number(b === userId) - Number(a === userId));
   const page = { asks, studios: [], pay: null, under18: false, leastCents: Number(rulesFor(month).leastCents), paused: false, late: null };
@@ -336,12 +342,16 @@ export async function moneyPage(userId: string, { on, open: mayAsk }: { on: bool
   return { ...page, studios, pay, under18: me.under18, paused: on && payday.paused, late: on ? late : null };
 }
 
-/** A statement's lines, with the name of each one's game and what Ruken kept of its sales. */
-export async function linesOf({ month, makerUserId, lines, rates }: StatementDocument): Promise<StatementPage["lines"]> {
-  const db = prisma(), used = await db.moneyIn.findMany({ where: { kind: "extra", makerUserId, period: month }, distinct: ["gameId", "rules"], orderBy: { rules: "asc" }, select: { gameId: true, rules: true } });
-  const percentsOf = (game?: string) => [...new Set(used.filter(({ gameId }) => gameId === game).flatMap(({ rules }) => rates.filter(({ number }) => number === rules).map(({ extraPercent }) => 100 - extraPercent)))];
-  const games = new Map((await db.game.findMany({ where: { id: { in: lines.flatMap(({ gameId }) => gameId ?? []) } }, select: { id: true, name: true } })).map(game => [game.id, game.name]));
-  return lines.map(line => ({ ...line, ...(line.gameId && games.has(line.gameId) && { game: games.get(line.gameId)! }), ...(line.key.startsWith("ruken:") && { percents: percentsOf(line.gameId) }) }));
+/** The lines of each statement, with the name of each one's game and what Ruken kept of its sales. It asks the database twice, however many statements there are. */
+export async function linesOf(statements: readonly StatementDocument[]): Promise<StatementPage["lines"][]> {
+  if (!statements.length) return [];
+  const db = prisma(), used = await db.moneyIn.groupBy({ by: ["makerUserId", "period", "gameId", "rules"], where: { kind: "extra", OR: statements.map(({ makerUserId, month }) => ({ makerUserId, period: month })) }, orderBy: { rules: "asc" } });
+  const ids = [...new Set(statements.flatMap(({ lines }) => lines.flatMap(({ gameId }) => gameId ?? [])))], games = new Map((await db.game.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })).map(game => [game.id, game.name]));
+  return statements.map(({ month, makerUserId, lines, rates }) => {
+    const sold = used.filter(one => one.makerUserId === makerUserId && one.period === month);
+    const percentsOf = (game?: string) => [...new Set(sold.filter(({ gameId }) => gameId === game).flatMap(({ rules }) => rates.filter(({ number }) => number === rules).map(({ extraPercent }) => 100 - extraPercent)))];
+    return lines.map(line => ({ ...line, ...(line.gameId && games.has(line.gameId) && { game: games.get(line.gameId)! }), ...(line.key.startsWith("ruken:") && { percents: percentsOf(line.gameId) }) }));
+  });
 }
 
 /** One statement, for its maker and everyone it shared something out to. Null for anyone else, as if there were none. */
@@ -362,7 +372,7 @@ export async function statementPage(id: string, userId: string, clock: Clock = s
   const finalOn = finalAt && chicagoDayOf(finalAt.getTime());
   return {
     id, month, studio: names.get(makerUserId) ?? null, finalOn, paid: paid?.paidAt ? chicagoDayOf(paid.paidAt.getTime()) : null, coming,
-    lines: await linesOf(written), cents, fake: gone.fake,
+    lines: (await linesOf([written]))[0]!, cents, fake: gone.fake,
     mayAsk: stillAsks(finalAt, clock), questions: row.questions.map(asRead),
     people: await Promise.all(people.map((person, at) => ({ ...person, key: personKey(at) })).sort(bySize).map(async ({ key, userId: one, percent, cents }) => {
       const you = one === userId, open = (you ? mine > gone.fake : cents > 0) && !sent.some(payout => payout.userId === one), waits = open && (you || shares && names.get(one)) ? waitsOf(payees.get(one), pays) : null;

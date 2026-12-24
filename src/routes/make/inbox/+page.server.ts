@@ -1,8 +1,10 @@
 import { error } from "@sveltejs/kit";
 import { captureException } from "@sentry/sveltekit";
 import { forMaker, studioQuery } from "../../../features/gethelp/gethelp.ts";
+import { shownUnder } from "../../../features/studio/studio.ts";
 import { pickMakerWords } from "../../../lib/words/maker/index.ts";
 import { maker } from "../studio.server.ts";
+import { moneyNotices } from "./money.server.ts";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async event => {
@@ -11,8 +13,11 @@ export const load: PageServerLoad = async event => {
   event.depends("studio:inbox");
   const query = studioQuery(event.url.searchParams);
   if (!query) error(400);
-  const title = pickMakerWords((await event.parent()).languages).inbox.title;
+  const { languages } = await event.parent(), title = pickMakerWords(languages).inbox.title;
   const page = { title, show: query.show, menu: true, backTo: "/studio" };
-  try { return { ...page, inbox: await forMaker(userId, query) }; }
-  catch (cause) { captureException(cause); return { ...page, inbox: null }; }
+  try {
+    // Money is on the first page, as the news is.
+    const [inbox, money] = await Promise.all([forMaker(userId, query), query.cursor ? { notices: [], failed: false } : moneyNotices(event.locals, userId, languages)]);
+    return { ...page, inbox, money: shownUnder(query.show, money.notices), moneyFailed: money.failed };
+  } catch (cause) { captureException(cause); return { ...page, inbox: null, money: [], moneyFailed: false }; }
 };
