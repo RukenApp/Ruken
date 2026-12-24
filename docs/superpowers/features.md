@@ -632,4 +632,4 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - One that is sent after the game is closed: `tests/journeys/store/achievements.pw.ts` › `an achievement a lost connection held back is sent after the game is closed`
 - The Studio's own play page: `tests/journeys/store/achievements.pw.ts` › `a maker who tries their own game sees the note, and nothing is kept`
 - Whose play it is, what is kept, and the number from the 50th player on: `tests/features/kit/reports.pg.ts`. What the address refuses: `tests/features/kit/reports.test.ts`.
-- What the page sends, keeps and sends again: `tests/features/kit/reporter.test.ts`. Where the note stands, two in turn, and one that waits while the game is paused: `tests/stories/play-note.pw.ts`.
+- What the page sends, keeps and sends again: `tests/features/kit/reporter.test.ts`. Where the note stands, the empty line the first one comes into, two in turn, and one that waits while the game is paused: `tests/stories/play-note.pw.ts`.
