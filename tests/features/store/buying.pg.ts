@@ -1,12 +1,14 @@
-import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test";
 import pg from "pg";
 import type { Viewer } from "../../../src/features/accounts/accounts.ts";
 import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
 import type { BuyAsk, PaidEvent, StorePayments } from "../../../src/features/store/ports.ts";
+import { checksRepository, createChecks } from "../../../src/features/checks/checks.ts";
 import { buy, settle } from "../../../src/features/store/buying.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { POST } from "../../../src/routes/api/extras/[extra=id]/buy/+server.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { played, pressBy } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
@@ -233,12 +235,37 @@ it("goes on after a stop between starting and paying, with the same key", async 
   expect([shared.taken.length, new Set(shared.asked).size]).toEqual([1, 1]);
 });
 
+it("finishes a payment that had started when its game's store was turned off, and starts no other", async () => {
+  const buyer = await person(), extra = await selling(), shared = bank({ pay: lost });
+  expect(await press(buyer, extra.id, shared)).toMatchObject({ state: "unsure" });
+  await db.gameStoreOff.create({ data: { gameId: extra.gameId, why: "Reports", byId: extra.makerUserId, at } });
+  shared.hooks.pay = undefined;
+  expect(await press(await person(), extra.id, shared)).toEqual({ state: "store-off" });
+  expect(await press(buyer, extra.id, shared)).toEqual({ state: "yours" });
+  expect([shared.taken.length, new Set(shared.asked).size, (await sales(buyer.userId)).length]).toEqual([1, 1, 1]);
+});
+
 it("is unsure when the provider says so, or says nothing in time", async () => {
   const buyer = await person(), extra = await selling(), unsure = { state: "unsure", version: 1, priceCents: 299 };
   expect(await press(buyer, extra.id, bank({ answer: () => ({ unsure: true }) }))).toEqual(unsure);
   const silent = bank({ pay: () => new Promise(() => {}) });
   expect(await press(buyer, extra.id, silent, {}, { timers: { setTimeout: run => setTimeout(run, 0), clearTimeout: id => clearTimeout(id as Timer) } })).toEqual(unsure);
   expect(await checkouts(buyer.userId)).toMatchObject([{ state: "paying", attempt: 1 }]);
+});
+
+it("sells nothing at the old price once a checker accepted a new one", async () => {
+  const buyer = await person(), { userId } = await person(), { id: extraId, gameId } = await selling(), one = bank();
+  await db.staffAssignment.create({ data: { userId, role: "curator" } });
+  const { id } = await db.extraDraft.create({ data: { gameId, extraId, code: "red-hat", kind: "keep", name: "Red hat", says: "A hat.", priceCents: 399,
+    state: "waiting", version: 2, sentAt: at } });
+  const checks = createChecks({ play: {} as never, files: new MemoryFileStore() }, clock, checksRepository(clock, db));
+  await played(db, { kind: "extra", id }, [userId], at);
+  await checks.decideListing(pressBy(userId), id, { version: 2, decision: "accepted" });
+  expect(await db.gameExtra.findUnique({ where: { id: extraId } })).toMatchObject({ version: 2, priceCents: 399 });
+  expect(await press(buyer, extraId, one)).toEqual({ state: "changed", version: 2, priceCents: 399 });
+  expect([one.asked, await sales(buyer.userId)]).toEqual([[], []]);
+  expect(await press(buyer, extraId, one, { version: 2 })).toEqual({ state: "yours" });
+  expect(await sales(buyer.userId)).toMatchObject([{ extraId, priceCents: 399 }]);
 });
 
 it("never pays a checkout that another tab closed for a new price", async () => {
@@ -356,7 +383,7 @@ const changes: [string, (extra: Awaited<ReturnType<typeof selling>>, time: TestC
   ["a pass ends", (_, time) => time.advance(DAY_MS), { state: "gone" }],
   ["the extra leaves the store", ({ id }) => db.gameExtra.update({ where: { id }, data: { offAt: at } }), { state: "gone" }],
   ["the game is taken down", ({ gameId }) => db.game.update({ where: { id: gameId }, data: { state: "taken_down", livePullId: null } }), { state: "gone" }],
-  ["the store is switched off", ({ gameId }) => db.gameStoreOff.create({ data: { gameId, why: "test", byId: "ruken-custodian", at } }), { state: "gone" }],
+  ["the store is switched off", ({ gameId }) => db.gameStoreOff.create({ data: { gameId, why: "test", byId: "ruken-custodian", at } }), { state: "store-off" }],
   ["the price goes up", ({ id }) => raise(id), { state: "changed", version: 2, priceCents: 399 }],
 ];
 describe.each(changes)("when %s before a payment starts", (_, change, state) => {
@@ -460,16 +487,20 @@ it("takes ten presses a minute", async () => {
   expect(await press(buyer, extra.id, { payments })).toEqual({ limited: expect.any(Number) });
 });
 
-it("answers a real buy at its address, and says when to try again after too many", async () => {
+it("answers a real buy at its address, asks nobody outside, and says when to try again after too many", async () => {
   const buyer = await person(), extra = await selling(), url = new URL(`/api/extras/${extra.id}/buy`, "https://test.ruken.invalid");
   const send = () => request(async () => POST({
     url, params: { extra: extra.id }, locals: { viewer: buyer, root: { auth: { production: false } } },
     request: new Request(url, { method: "POST", headers: { origin: url.origin, "content-type": "application/json" }, body: JSON.stringify({ method: "card", token: "fake-card", version: 1 }) }),
   } as unknown as Parameters<typeof POST>[0]));
-  for (let i = 0; i < 10; i++) {
-    const response = await send();
-    expect([response.status, await response.json()]).toEqual([200, { state: "yours" }]);
-  }
+  const sent = spyOn(globalThis, "fetch").mockImplementation((() => { throw new Error("no request may leave"); }) as never);
+  try {
+    for (let i = 0; i < 10; i++) {
+      const response = await send();
+      expect([response.status, await response.json()]).toEqual([200, { state: "yours" }]);
+    }
+    expect(sent).not.toHaveBeenCalled();
+  } finally { sent.mockRestore(); }
   expect(await sales(buyer.userId)).toHaveLength(1);
   const limited = await send(), wait = Number(limited.headers.get("retry-after"));
   expect([limited.status, limited.headers.get("cache-control")]).toEqual([429, "private, no-store"]);

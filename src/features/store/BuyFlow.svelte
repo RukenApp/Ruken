@@ -64,7 +64,7 @@
   /** The press on its way finishes that earlier one. */
   let checking = $state(false);
   /** What the server said instead of taking a payment. `unread` is a store, or a newer version, that couldn't be read. */
-  let said = $state<Exclude<BuyStep, "card" | "none"> | "gone" | "paused" | "unread">();
+  let said = $state<Exclude<BuyStep, "card" | "none"> | "gone" | "paused" | "store-off" | "unread">();
 
   let machine: ReturnType<typeof payment.create>;
   let now = $state<PaymentState>("choosing");
@@ -232,7 +232,7 @@
   {@const about = now === "paid" ? extra : offer}
   <BuyCard bind:open name={about.name ?? extra.name} price={price(offer.priceCents)} {now} {device} checking={checking || reading} busy={sending} {form} {wallet} onevent={press} {onplay} {onclose}
     lines={{
-      ...w, back: opened ? undefined : leave, says: about.says, picture: about.picture,
+      ...w, noRefund: test ? undefined : w.noRefund, back: opened ? undefined : leave, stay: opened ? leave : undefined, says: about.says, picture: about.picture,
       notes: [...(test ? [w.test] : []), ...(opened ? [w.opened(game.name)] : []), ...(changed && now === "choosing" ? [w.changed] : []), ...(offer.says === undefined ? [w.older] : [])],
     }} />
 {:else if turn === "unread"}
@@ -240,7 +240,7 @@
     <p role="alert" data-state={turn}>{store.page.failed}. {store.page.failedLine}</p>
     {#snippet actions()}<Button wide state={sending ? "busy" : "rest"} busyWord={words.common.loading} onclick={renew}>{store.page.retry}</Button>{/snippet}
   </Card>
-{:else if turn === "gone" || turn === "paused"}
+{:else if turn === "gone" || turn === "paused" || turn === "store-off"}
   <Card open title={extra?.name ?? store.title} {onclose}>
     <p role="alert" data-state={turn}>{turn === "gone" ? w.gone : store.paused}</p>
     {#snippet actions()}<Button wide onclick={onclose}>{leave}</Button>{/snippet}

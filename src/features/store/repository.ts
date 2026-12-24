@@ -40,6 +40,9 @@ async function shelf(db: Tx, which: Prisma.Sql, userId: string | null): Promise<
   return found ?? null;
 }
 
+/** Whether Ruken has this game's store turned off. Its maker is told in their Store room. */
+export const storeIsOff = async (gameId: string) => await prisma().gameStoreOff.count({ where: { gameId } }) > 0;
+
 /** The codes of this game's extras that a person owns, whether or not anyone can buy right now. */
 export async function ownedCodes(userId: string, gameId: string): Promise<string[]> {
   const rows = await prisma().gameExtra.findMany({
@@ -49,12 +52,12 @@ export async function ownedCodes(userId: string, gameId: string): Promise<string
 }
 
 /** Everything a person ever bought, newest first, whatever became of the extra, its game or its maker. */
-export async function ownedExtras(userId: string) {
-  const bought = await prisma().extraPurchase.findMany({
+export async function ownedExtras(userId: string, db: Tx = prisma()) {
+  const bought = await db.extraPurchase.findMany({
     where: { userId }, orderBy: [{ boughtAt: "desc" }, { id: "desc" }], select: { gameId: true, boughtAt: true, extraId: true },
   });
   // Prisma asks for a relation of no rows too, and most people who open their You page own nothing.
-  const extras = bought.length ? await prisma().gameExtra.findMany({
+  const extras = bought.length ? await db.gameExtra.findMany({
     where: { id: { in: bought.map(({ extraId }) => extraId) } }, select: { id: true, name: true, kind: true },
   }) : [];
   const byId = new Map(extras.map(extra => [extra.id, extra]));

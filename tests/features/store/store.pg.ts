@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, expect, it } from "bun:test";
+import { afterAll, beforeAll, expect, it, spyOn } from "bun:test";
+import * as sentry from "@sentry/sveltekit";
 import { isHttpError } from "@sveltejs/kit";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { seed } from "../../../scripts/seed-preview.ts";
@@ -12,6 +13,7 @@ import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { words as w } from "../../../src/lib/words/store/en.ts";
 import { GET as extras } from "../../../src/routes/api/games/[slug]/extras/+server.ts";
 import { load as gameLoad } from "../../../src/routes/g/[slug]/+page.server.ts";
+import { load as testLoad } from "../../../src/routes/make/[game]/play/+page.server.ts";
 import { load as playLoad } from "../../../src/routes/play/[slug]/+page.server.ts";
 import { load as storeLoad } from "../../../src/routes/g/[slug]/store/+page.server.ts";
 import { PrismaClient } from "../../support/generated/prisma/client.ts";
@@ -235,10 +237,10 @@ it("says the store didn't load, and the rest of the game page is as it was", () 
 }));
 
 /** A play of a game, as its page asks for it. */
-const playing = (person: Viewer, production = false, of = slug, consent: { analytics: boolean; day: string | null } = { analytics: false, day: null }) => {
+const playing = (person: Viewer, production = false, of = slug, consent = { analytics: false, answered: false }) => {
   const play = { passSecret: "example", siteOrigin: "https://example.test", gameAddressPattern: "https://{name}.games.test", pathHost: "" };
   return {
-    url: new URL("https://example.test/play/" + of), params: { slug: of }, parent: async () => ({ languages: ["en"] }), setHeaders() {}, getClientAddress: () => "test",
+    url: new URL("https://example.test/play/" + of), params: { slug: of, game: of }, parent: async () => ({ languages: ["en"] }), setHeaders() {}, getClientAddress: () => "test",
     request: new Request("https://example.test/"), cookies: { get: () => undefined },
     locals: { viewer: person, consent, root: { auth: { production }, play } },
   } as never;
@@ -277,7 +279,7 @@ it("starts a game whose store can't be read, or is slow, and says that it doesn'
 }, 20_000);
 
 it("has a play send stats and events that count: none in a test play or while Privacy doesn't cover them, and events only after a yes", () => inside(async () => {
-  const yes = { analytics: true, day: "9999-12-31" };
+  const yes = { analytics: true, answered: true };
   const sends = async (person: Viewer, production = false, consent?: typeof yes) => (await playLoad(playing(person, production, slug, consent)) as { reports?: object }).reports;
   expect(await sends(viewer)).toEqual({ stats: true, events: false });
   expect(await sends(viewer, false, yes)).toEqual({ stats: true, events: true });
@@ -313,4 +315,43 @@ it("tells a play what its player owns, whether or not anyone can buy, and gives 
     expect((await playLoad(event(other)) as { extras?: unknown }).extras).toBeUndefined();
     expect(await (await extras(event(other))).json()).not.toHaveProperty("line");
   } finally { await database.prisma.gameExtra.updateMany({ where: { gameId: id, offAt }, data: { offAt: null } }); }
+}));
+
+it("gives a maker's own test every extra that is whole as they work on it, all locked, also while nobody can buy", () => inside(async () => {
+  const own: Viewer = { ...viewer, userId: maker };
+  type Test = { store: { state: string; step: string; rows: { code: string; priceCents: number; owned: boolean; over: boolean }[] }; awards: { code: string; title: string }[] };
+  for (const production of [false, true]) {
+    queries = [];
+    const { store, awards } = await testLoad(playing(own, production)) as Test;
+    expect(store).toMatchObject({ state: "open", step: "card" });
+    // Party hats has a change waiting, at a new price. Pond music has questions left, so it isn't in it.
+    expect(store.rows.map(({ code, priceCents, over }) => [code, priceCents, over])).toEqual([
+      ["season-2-pass", 499, false], ["frog-island", 299, false], ["party-hats", 299, false], ["rain-levels", 99, false], ["season-1-pass", 299, expect.any(Boolean)],
+      ["gold-frog", 999, false], ["sky-levels", 299, false],
+    ]);
+    expect(store.rows.some(row => row.owned)).toBe(false);
+    // Nobody asked whether buying is on.
+    expect(queries.filter(query => query.includes('"StaffSwitch"'))).toEqual([]);
+    const codes = awards.map(({ code }) => code);
+    if (production && COVERED_SINCE === null) expect(codes).toEqual([]);
+    else expect(codes).toContain("dry-feet");
+    expect(codes).not.toContain("first-pond");
+  }
+  const refused = await Promise.resolve(testLoad(playing(viewer))).catch((thrown: unknown) => thrown);
+  expect(isHttpError(refused, 404)).toBe(true);
+}));
+
+it("still lets a maker play their game when its extras or its achievements can't be read, and reports it", () => inside(async () => {
+  const own: Viewer = { ...viewer, userId: maker }, reported = spyOn(sentry, "captureException").mockImplementation(() => "");
+  try {
+    for (const [table, extras, awards] of [["ExtraDraft", false, true], ["AchievementDraft", true, false]] as const) {
+      await database.prisma.$executeRawUnsafe(`ALTER TABLE "${table}" RENAME TO "Away"`);
+      try {
+        const loaded = await testLoad(playing(own)) as { play: { game: { slug: string } }; store: { state: string; rows: object[] }; awards: object[] };
+        expect(loaded, table).toMatchObject({ play: { game: { slug } }, store: { state: "open" } });
+        expect([loaded.store.rows.length > 0, loaded.awards.length > 0], table).toEqual([extras, awards]);
+      } finally { await database.prisma.$executeRawUnsafe(`ALTER TABLE "Away" RENAME TO "${table}"`); }
+    }
+    expect(reported).toHaveBeenCalledTimes(2);
+  } finally { reported.mockRestore(); }
 }));

@@ -14,7 +14,7 @@
   } = $props();
   const { locale } = getWords(), w = pickStoreWords(locale).note;
   const percent = new Intl.NumberFormat(locale, { style: "percent" });
-  const kind = $derived(!note ? "hidden" : note.kind === "owned" ? "owned" : note.percent === null ? "new" : "achievement");
+  const kind = $derived(!note ? "hidden" : note.kind === "owned" ? "owned" : note.percent === null ? "new" : note.percent === "few" ? "few" : "achievement");
   $effect(() => {
     if (!note || stays) return;
     const timer = setTimeout(ongone, STAYS_MS);
@@ -27,11 +27,12 @@
     {#key note}
       <div class="line">
         {#if note.kind === "owned"}
-          <span class="big"><Icon name="check" /></span><strong>{w.bought(note.name)}</strong>
+          <span class="big"><Icon name="check" /></span>
+          <span class="text"><strong>{w.bought(note.name)}</strong>{#if note.test}<small>{w.test}</small>{/if}</span>
         {:else}
-          {@const have = note.percent === null ? null : percent.format(note.percent / 100)}
-          <span class="big" aria-hidden="true">{have ?? w.fresh}</span>
-          <span class="text"><small class="what">{w.achievement}</small><strong>{note.title}</strong><small>{have ? w.have(have) : w.freshLine}</small></span>
+          {@const have = typeof note.percent !== "number" ? null : percent.format(note.percent / 100)}
+          <span class="big" aria-hidden="true">{#if note.percent === "few"}<Icon name="star" filled />{:else}{have ?? w.fresh}{/if}</span>
+          <span class="text"><small class="what">{w.achievement}</small><strong>{note.title}</strong><small>{note.test ? w.test : have ? w.have(have) : note.percent === "few" ? w.few : w.freshLine}</small></span>
         {/if}
       </div>
     {/key}

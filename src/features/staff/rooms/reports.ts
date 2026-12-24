@@ -16,6 +16,7 @@ import type { ReportedPage, ReportedPost, ReportQueue, ReportRow } from "../view
 import { findingFor, seriousFirst } from "./ai.ts";
 import { putUp } from "./child-safety.ts";
 import { accountAddress } from "./find.browser.ts";
+import { storeOf, storesOff, type StoreRoot } from "./games.ts";
 import { ownFor, pressOf, restOf, TAKES_DOWN, tooMany } from "./record.ts";
 import type { Access, PressRun } from "./shell.ts";
 
@@ -95,10 +96,10 @@ async function takers(rows: Open[]) {
   return (row: Open) => { const take = last.get(nameOf(row)); return take && take.at >= row.since ? take : null; };
 }
 
-export async function reportList(access: Access): Promise<ReportQueue> {
+export async function reportList(access: Access, root: StoreRoot): Promise<ReportQueue> {
   const found = await open(access), since = await judgedSince(found);
   const rows = await seriousFirst(found, row => aboutOf(row, since(row))), taker = await takers(rows);
-  return { now: systemClock.epochMs(), rows: await Promise.all(rows.map(async ({ subject, ...row }) => {
+  return { now: systemClock.epochMs(), stores: await storesOff(access, root), rows: await Promise.all(rows.map(async ({ subject, ...row }) => {
     const open = { subject, ...row }, take = taker(open);
     // Only for a case of their own does it matter who else could decide it.
     return { ...row, own: row.own && await ownFor(access, await whoseOf(access, open)), taken: take && (take.actorId === access.userId ? { you: true } : { you: false, name: take.name }) };
@@ -160,11 +161,12 @@ export async function reportedPost(access: Access, kind: string, id: string): Pr
   throw new GameError(words.missing, 404);
 }
 
-export async function report(access: Access) {
+export async function report(access: Access, root: StoreRoot) {
   const { checks, userId, slug } = access, { id, page, ...found } = await checks.reported(userId, slug), { down: whose } = await checks.whoseGame(userId, slug);
   const own = await ownFor(access, whose), down = await ownFor(access, whose, TAKES_DOWN), up = found.state !== "taken_down";
   return { ...found, ...shownOf(page), reports: found.reports.map(({ reason, note, changedAt }) => ({ reason, note, changedAt })), own,
-    ai: await foundOn(access, { kind: "game", subject: id }, found.reports), rest: up && !own ? restOf(down) : null, canRemove: up && !down };
+    ai: await foundOn(access, { kind: "game", subject: id }, found.reports), rest: up && !own ? restOf(down) : null, canRemove: up && !down,
+    store: await storeOf(access, root, whose) };
 }
 
 export async function reportedAnswer(access: Access, id: string) {

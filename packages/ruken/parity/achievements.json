@@ -43,7 +43,7 @@
   },
   {
     "id": "achievements-retire",
-    "browser": "Retire an achievement for good. Players who have it keep it, and nobody new can earn it. Set confirm to its code",
+    "browser": "Retire an achievement for good. Players who have it keep it, and nobody new can earn it. If you have a change to it, that is deleted too. Set confirm to its code",
     "command": "achievements retire",
     "mcp": "retire_achievement",
     "endpoint": "POST /api/v1/games/<game>/achievements/<code>/state",

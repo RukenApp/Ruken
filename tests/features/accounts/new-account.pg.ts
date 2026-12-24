@@ -138,6 +138,16 @@ const play = async (tx: Pick<PrismaClient, "playPass" | "playSession">, userId: 
 };
 const lock = (tx: Pick<PrismaClient, "childSafetyCase">, uploaderId: string) => tx.childSafetyCase.create({ data: {
   kind: "photo", subjectId: crypto.randomUUID(), key: "photos/" + uploaderId, lockedKey: "locked/" + uploaderId, wasUp: true, uploaderId, facts: { name: "River" }, lockedAt: at, lockedById: "maker" } });
+/** A checkout for a new extra of the maker's game. */
+const buying = async (userId: string, paid?: object) => {
+  const { id: extraId } = await db.gameExtra.create({ data: { gameId, code: "x" + crypto.randomUUID().slice(0, 8), kind: "keep", name: "Sky levels", says: "Ten levels.", priceCents: 299, version: 1, position: 0, acceptedAt: at } });
+  return db.extraCheckout.create({ data: { userId, extraId, extraVersion: 1, priceCents: 299, provider: "fake", openedAt: at, ...paid } });
+};
+const bought = async (userId: string, makerUserId: string) => {
+  const { id: checkoutId, extraId } = await buying(userId, { state: "paid", paidAt: at, providerSessionId: crypto.randomUUID() });
+  await db.extraPurchase.create({ data: { userId, makerUserId, extraId, gameId, checkoutId, provider: "fake", providerPaymentId: crypto.randomUUID(), priceCents: 299, boughtAt: at } });
+};
+const signal = async (kind: "stat" | "event") => (await db.gameSignal.create({ data: { gameId, kind, code: "s" + crypto.randomUUID().slice(0, 8), name: "Frogs" } })).id;
 const page = (userId: string, data: object) => db.makerPage.update({ where: { userId }, data });
 const about = (subjectId: string, subjectKind = "account") => ({ subjectKind, subjectId, at });
 
@@ -172,6 +182,12 @@ describe("an account that isn't new", () => {
     ["is something staff were asked about", userId => db.staffAsk.create({ data: { subjectKind: "account", subjectId: userId, kind: "ban", why: "x", askedById: "maker", askedAt: at } })],
     ["is something the AI was asked about", userId => db.aiCall.create({ data: { ...about(userId), port: "decisions", adapter: "fake", purpose: "x" } })],
     ["has a page the AI was asked about", userId => db.aiCall.create({ data: { ...about(userId, "page"), port: "decisions", adapter: "fake", purpose: "report" } })],
+    ["was buying an extra", userId => buying(userId)],
+    ["bought an extra", userId => bought(userId, "maker")],
+    ["sold an extra", userId => bought("maker", userId)],
+    ["has a best score", async userId => db.playerStat.create({ data: { userId, signalId: await signal("stat"), best: 7, at } })],
+    ["did something its game counts", async userId => db.playerEvent.create({ data: { userId, signalId: await signal("event"), day: at } })],
+    ["paid for membership", userId => db.membershipCharge.create({ data: { userId, provider: "fake", providerPaymentId: crypto.randomUUID(), cents: 499, periodStart: at, periodEnd: later, paidAt: at } })],
     ["asked to be deleted", async userId => service.requestDeletion(userId, null)],
   ])("stays whole when it %s", async (_, use) => {
     const { id } = await newcomer();
@@ -208,13 +224,13 @@ describe("an account that isn't new", () => {
     const staff = [
       "AccountHold.liftedById", "AccountHold.madeById", "AccountStrike.givenById", "AccountStrike.liftedById", "AiBudget.changedById", "AiCall.askedById", "AiFlag.decidedById",
       "AiSpotCheck.checkedById", "Appeal.decidedById", "Appeal.firstCallById", "ChildSafetyCase.lockedById", "ChildSafetyCase.notHarmById",
-      "ChildSafetyCase.reportedById", "HeldPost.decidedById", "MediaCheck.decidedById", "PageTakedown.byId", "PageTakedown.liftedById", "StaffAsk.answeredById",
+      "ChildSafetyCase.reportedById", "GameStoreOff.byId", "HeldPost.decidedById", "ListingCheck.byId", "MediaCheck.decidedById", "PageTakedown.byId", "PageTakedown.liftedById", "StaffAsk.answeredById",
       "StaffAsk.askedById", "StaffAway.coverId", "StaffHowTo.changedById", "StaffHowToSuggestion.decidedById", "StaffLookOver.byId", "StaffMember.addedById",
       "StaffNote.byId", "StaffRecord.actorId", "StaffSwitch.byId", "StaffTick.givenById",
     ];
-    // These name something else: a game, a theme, a post, a checkout, a session, or what someone's appeal is about, which names them by a key.
+    // These name something else: a game, a theme, a post, a maker's extra or achievement, a checkout, a session, or what someone's appeal is about, which names them by a key.
     const others = ["AiFlag.thingId", "AiLook.thingId", "Appeal.subjectId", "ChildSafetyCase.subjectId", "Game.publicId", "GitHubInstallation.installationId", "HeldPost.postId",
-      "MakerPage.themeId", "MembershipStart.checkoutIntentId", "StaffLookOver.recordId", "StaffSession.memberSessionId", "StripeFeeRow.incurredBy"];
+      "ListingCheck.listingId", "MakerPage.themeId", "MembershipStart.checkoutIntentId", "StaffLookOver.recordId", "StaffSession.memberSessionId", "StripeFeeRow.incurredBy"];
     expect(loose.map(({ name }) => name).sort()).toEqual([...asked, ...staff, ...others].sort());
   });
 });

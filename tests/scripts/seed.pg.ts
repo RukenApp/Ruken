@@ -34,7 +34,7 @@ const URL_OWN = own.toString();
 /** Slice 9's tables that the seed writes. */
 const STORE_TABLES = [
   "GameExtra", "ExtraDraft", "ExtraCheckout", "ExtraPurchase", "ListingCheck", "AchievementDraft", "GameSignal", "PlayerStat", "PlayerEvent",
-  "MembershipCharge", "MembershipRefund",
+  "MembershipCharge", "MembershipRefund", "GameStoreOff",
 ] as const;
 // The tables the seed writes, and the test-data mark each row carries.
 const TABLES = [
@@ -91,7 +91,7 @@ const snapshot = async (client = db) => {
     GamePullScan: ["pullId"], YourTurnRemoval: ["userId", "gameId"],
     ReviewVote: ["reviewId", "userId"], ReviewAnswer: ["reviewId"], PlayBeat: ["sessionId", "receivedAt", "id"],
     StaffMember: ["userId"], StaffTick: ["userId", "room"], StaffCodeApp: ["userId"], AiSpotCheck: ["aiCallId"],
-    AiBudget: ["month"], BannedPhone: ["phoneHash"], PlayerStat: ["signalId", "userId"], PlayerEvent: ["signalId", "userId", "day"], StaffSwitch: ["name"], StaffLookOver: ["recordId"], StaffPractice: ["userId", "caseRef"],
+    AiBudget: ["month"], BannedPhone: ["phoneHash"], PlayerStat: ["signalId", "userId"], PlayerEvent: ["signalId", "userId", "day"], GameStoreOff: ["gameId"], StaffSwitch: ["name"], StaffLookOver: ["recordId"], StaffPractice: ["userId", "caseRef"],
   };
   for (const table of TABLES) {
     const key = (keys[table] ?? ["id"]).map(column => `"${column}"`).join(", ");
@@ -535,6 +535,7 @@ describe("the preview seed, on Postgres", () => {
       { code: "rain-levels", kind: "keep", off: true, over: null, game: "live" },
       { code: "season-1-pass", kind: "pass", off: false, over: true, game: "live" },
       { code: "night-track", kind: "keep", off: false, over: null, game: "taken_off" },
+      { code: "lane-lights", kind: "keep", off: false, over: null, game: "live" },
     ]);
     // A change has a higher version than what it replaces, or an old page would buy at the new price.
     expect((await db.query(`SELECT d.code, d.state::text, d.version > e.version AS higher, d."priceCents" <> e."priceCents" AS price
@@ -544,17 +545,34 @@ describe("the preview seed, on Postgres", () => {
     ]);
     expect((await db.query(`SELECT c.decision::text FROM "ListingCheck" c JOIN "ExtraDraft" d ON d.id=c."listingId" AND d.version=c.version
       WHERE d.state='sent_back'`)).rows).toEqual([{ decision: "sent_back" }]);
-    expect((await db.query(`SELECT code, state::text FROM "AchievementDraft"`)).rows).toEqual([{ code: "dry-feet", state: "waiting" }]);
+    expect((await db.query(`SELECT c.decision::text FROM "ListingCheck" c JOIN "AchievementDraft" d ON d.id=c."listingId" AND d.version=c.version
+      WHERE d.state='sent_back'`)).rows).toEqual([{ decision: "sent_back" }]);
+    // One waits, one came back, one isn't finished, and one changes an achievement of the same game that players can earn.
+    expect((await db.query(`SELECT d.code, d.state::text, d.description IS NOT NULL AS how, a.code AS live, d.description <> a.description AS changed
+      FROM "AchievementDraft" d LEFT JOIN "GameAchievement" a ON a.id=d."achievementId" AND a."gameId"=d."gameId" AND NOT a.retired ORDER BY d.code`)).rows).toEqual([
+      { code: "dry-feet", state: "waiting", how: true, live: null, changed: null }, { code: "first-over", state: "sent_back", how: true, live: null, changed: null },
+      { code: "five", state: "draft", how: true, live: "five", changed: true }, { code: "lily-hopper", state: "draft", how: false, live: null, changed: null },
+    ]);
     expect((await db.query(`SELECT p."userId", e.code, p."priceCents" = e."priceCents" AND c."priceCents" = e."priceCents" AS price,
       p."makerUserId" = g."makerUserId" AS maker, c.state::text
       FROM "ExtraPurchase" p JOIN "GameExtra" e ON e.id=p."extraId" AND e."gameId"=p."gameId" JOIN "Game" g ON g.id=p."gameId"
       JOIN "ExtraCheckout" c ON c.id=p."checkoutId" AND c."userId"=p."userId" AND c."extraId"=e.id ORDER BY p."boughtAt"`)).rows).toEqual([
       { userId: STORE_PEOPLE[1]!.id, code: "night-track", price: true, maker: true, state: "paid" },
       { userId: STORE_PEOPLE[1]!.id, code: "frog-island", price: true, maker: true, state: "paid" },
+      { userId: STORE_PEOPLE[2]!.id, code: "lane-lights", price: true, maker: true, state: "paid" },
     ]);
-    expect((await db.query(`SELECT s.kind::text, count(DISTINCT t."userId")::int AS stats, count(DISTINCT e."userId")::int AS events
+    // Ruken turned one store off, and it has a buyer. One payment in a store that is open was never answered.
+    expect((await db.query(`SELECT o."gameId", g.state::text, count(p.id)::int AS bought FROM "GameStoreOff" o JOIN "Game" g ON g.id=o."gameId"
+      LEFT JOIN "ExtraPurchase" p ON p."gameId"=g.id GROUP BY o."gameId", g.state`)).rows).toEqual([{ gameId: "seed-store-race", state: "live", bought: 1 }]);
+    expect((await db.query(`SELECT c."userId", e.code, c."priceCents" = e."priceCents" AND c."extraVersion" = e.version AS now, e."offAt" AS off
+      FROM "ExtraCheckout" c JOIN "GameExtra" e ON e.id=c."extraId" WHERE c.state='paying'`)).rows)
+      .toEqual([{ userId: STORE_PEOPLE[3]!.id, code: "party-hats", now: true, off: null }]);
+    expect((await db.query(`SELECT s.code, s.kind::text, s.stopped, count(DISTINCT t."userId")::int AS stats, count(DISTINCT e."userId")::int AS events
       FROM "GameSignal" s LEFT JOIN "PlayerStat" t ON t."signalId"=s.id LEFT JOIN "PlayerEvent" e ON e."signalId"=s.id
-      GROUP BY s.kind ORDER BY s.kind`)).rows).toEqual([{ kind: "stat", stats: 12, events: 0 }, { kind: "event", stats: 0, events: 12 }]);
+      GROUP BY s.id ORDER BY s."gameId", s.kind`)).rows).toEqual([
+      { code: "best-time", kind: "stat", stopped: false, stats: 12, events: 0 }, { code: "level-3-done", kind: "event", stopped: false, stats: 0, events: 12 },
+      { code: "top-speed", kind: "stat", stopped: true, stats: 12, events: 0 }, { code: "race-won", kind: "event", stopped: false, stats: 0, events: 3 },
+    ]);
   });
 
   it("shows only pictures that a signed-out person may load", async () => {
@@ -563,7 +581,7 @@ describe("the preview seed, on Postgres", () => {
       FROM (SELECT "gameId", "pictureKey" FROM "GameExtra" UNION ALL SELECT "gameId", "pictureKey" FROM "ExtraDraft") x
       LEFT JOIN "GamePicture" p ON p."gameId"=x."gameId" AND p.key=x."pictureKey"
         AND EXISTS (SELECT 1 FROM "Game" g WHERE g.id=p."gameId" AND g.state='live' AND split_part(p.key, '/', 2)=g."publicId")
-      WHERE x."pictureKey" IS NOT NULL`)).rows).toEqual([{ pictures: 8, public: 8 }]);
+      WHERE x."pictureKey" IS NOT NULL`)).rows).toEqual([{ pictures: 9, public: 9 }]);
   });
 
   it("has one member who pays, one who cancelled and one who got the money back, and nothing that runs out", async () => {
@@ -708,10 +726,13 @@ describe("the preview seed, on Postgres", () => {
     await changed(`UPDATE "StaffHowToSuggestion" SET state='taken'`);
     await changed(`UPDATE "StaffHowTo" SET body='Ask the Lead.', slug='held-things' WHERE slug='held'`);
     await changed(`UPDATE "Game" SET state='taken_down', "livePullId"=NULL WHERE id='seed-mod-game'`);
-    // The store: what waited was accepted, an extra went out of the store and a member cancelled.
+    // The store: what waited was accepted, an extra went out of the store, a store was turned on again, a payment was answered
+    // and a member cancelled.
     await changed(`DELETE FROM "ExtraDraft" WHERE state='waiting'`);
     await changed(`DELETE FROM "AchievementDraft"`);
     await changed(`UPDATE "GameExtra" SET "offAt"=now(), version=2 WHERE code='party-hats'`);
+    await changed(`DELETE FROM "GameStoreOff"`);
+    await changed(`UPDATE "ExtraCheckout" SET state='closed' WHERE state='paying'`);
     await changed(`UPDATE "PremiumMembership" SET state='canceling' WHERE state='active' AND NOT "isBetaFree"`);
     await again();
 
@@ -789,6 +810,28 @@ describe("the preview seed, on Postgres", () => {
     const added = await snapshot(client);
     expect(without(added)).toEqual(older);
     for (const table of TABLES) expect(added[table]!.length, table).toBe(whole[table]!.length);
+    await seed(prisma);
+    expect(await snapshot(client)).toEqual(added);
+  }), 120_000);
+
+  it("gives a preview that has the store's first rows its later ones, once, and changes nothing it had", () => inOwn(async (prisma, client) => {
+    await seed(prisma);
+    const whole = await snapshot(client), race = "seed-store-race";
+    // Takes them out as if they had never been there. What was bought and checked can't be deleted, so its triggers are set aside.
+    await client.query("SET session_replication_role = replica");
+    for (const table of ["PlayerStat", "PlayerEvent"]) await client.query(`DELETE FROM "${table}" WHERE "signalId" IN (SELECT id FROM "GameSignal" WHERE "gameId"=$1)`, [race]);
+    await client.query(`DELETE FROM "ExtraCheckout" WHERE state='paying' OR "extraId" IN (SELECT id FROM "GameExtra" WHERE "gameId"=$1)`, [race]);
+    for (const table of ["GameSignal", "ExtraPurchase", "GameExtra", "AchievementDraft", "ListingCheck", "GameStoreOff"])
+      await client.query(`DELETE FROM "${table}" WHERE "gameId"=$1`, [race]);
+    await client.query("SET session_replication_role = DEFAULT");
+    const older = await snapshot(client);
+
+    await seed(prisma);
+    const added = await snapshot(client);
+    for (const table of TABLES) {
+      expect(added[table]!.length, table).toBe(whole[table]!.length);
+      expect(added[table], table).toEqual(expect.arrayContaining(older[table]!));
+    }
     await seed(prisma);
     expect(await snapshot(client)).toEqual(added);
   }), 120_000);

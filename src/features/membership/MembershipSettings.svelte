@@ -3,6 +3,7 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { watchInputWay } from "../../lib/pad/input-way.ts";
   import Button from "../../lib/ui/Button.svelte";
   import Card from "../../lib/ui/Card.svelte";
   import FieldError from "../../lib/ui/FieldError.svelte";
@@ -20,6 +21,8 @@
   const { locale, gettingIn } = getWords();
   const w = pickStoreWords(locale).membership;
   const first = untrack(() => sample);
+  // WebKit counts a focus given back after a press as a key's, so the ring asks which it was.
+  watchInputWay();
   // What the last press left, until the page is read again.
   let mine = $derived(membership);
   let asking = $state<Ask | null>(first?.asking ?? null), phase = $state<"rest" | "busy" | "failed">(first?.phase ?? "rest");

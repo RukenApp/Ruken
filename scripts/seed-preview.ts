@@ -29,7 +29,7 @@ import { pickStaffWords } from "../src/lib/words/staff/index.ts";
 import { purgePreviewAccounts } from "../src/features/accounts/accounts.ts";
 import { r2FileStore, type R2Bucket } from "../src/lib/files/r2-store.ts";
 import { servedTypeFor } from "../src/lib/files/content-types.ts";
-import { seedStore, storeId } from "./seed-store.ts";
+import { seedRace, seedStore, storeId } from "./seed-store.ts";
 
 export const TEST_EMAIL_DOMAIN = "test.ruken.invalid";
 export const PREVIEW_BUCKET = "ruken-preview-games";
@@ -231,10 +231,11 @@ export const STUDIO_GAMES = ([
   ...game, id: `seed-game-${code}`, slug: `test-${code}`, makerUserId: MAKERS[0].id,
   oneLine: "Catch the falling stars.", pullId: `seed-pull-${code}`, commitSha: `a${i}`.padStart(40, "0"),
 }));
-// Neither has a clip, so the live one stays out of the feed and search, as the mod game does.
+// None has a clip, so the live ones stay out of the feed and search, as the mod game does.
 export const STORE_GAMES = ([
   { code: "frog", publicId: "teststore7", state: "live", name: "Test Frog Hop", oneLine: "Hop across the pond." },
   { code: "lap", publicId: "testlapss3", state: "taken_off", name: "Test Night Lap", oneLine: "Race in the dark." },
+  { code: "race", publicId: "testraces4", state: "live", name: "Test Pond Race", oneLine: "Race a frog across the pond." },
 ] as const).map(({ code, ...game }, i) => ({
   ...game, id: `seed-store-${code}`, slug: `test-store-${code}`, makerUserId: STORE_PEOPLE[0]!.id,
   pullId: `seed-pull-store-${code}`, commitSha: `b${i}`.padStart(40, "0"),
@@ -1341,6 +1342,7 @@ export async function seed(db: PrismaClient, remote = false, clock: Clock = syst
   await seedStaff(db);
   await seedCases(db, now);
   await seedStore(db, STORE_PLAYERS);
+  await seedRace(db, STORE_PLAYERS);
   const { gameId, shape, id, key, file, metadata } = HELD_CLIP;
   await db.gameHeldClip.upsert({
     where: { id }, update: {},

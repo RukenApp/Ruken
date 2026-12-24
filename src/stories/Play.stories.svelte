@@ -31,11 +31,14 @@
 <Story asChild name="drag"><PlayScreen {...props} sample={{ state: "playing", dragging: true, place: { side: "left", height: .4 } }} /></Story>
 <Story asChild name="ach"><PlayScreen {...props} sample={{ state: "playing", note: { kind: "achievement", title: "Coin keeper", percent: 12 } }} /></Story>
 <Story asChild name="ach.anew"><PlayScreen {...props} sample={{ state: "playing", note: { kind: "achievement", title: "Coin keeper", percent: null } }} /></Story>
+<Story asChild name="ach few"><PlayScreen {...props} sample={{ state: "playing", note: { kind: "achievement", title: "Coin keeper", percent: "few" } }} /></Story>
 <Story asChild name="ach long"><PlayScreen {...props} sample={{ state: "playing", place: { side: "right", height: 0 }, note: { kind: "achievement", title: "Keeper of every last coin in the old pond", percent: 100 } }} /></Story>
 <Story asChild name="ach two"><PlayScreen {...props} reporter={earned("Coin keeper", "Pond hopper")} sample={{ state: "playing" }} /></Story>
 <Story asChild name="ach later"><PlayScreen {...props} reporter={later} sample={{ state: "playing" }} /></Story>
 <Story asChild name="ach held"><PlayScreen {...props} reporter={earned("Coin keeper")} sample={{ state: "paused" }} /></Story>
 <Story asChild name="xgot"><PlayScreen {...props} sample={{ state: "playing", note: { kind: "owned", name: "Frog Island" } }} /></Story>
+<Story asChild name="ach in a test"><PlayScreen {...props} sample={{ state: "playing", note: { kind: "achievement", title: "Keeper of every last coin in the old pond", percent: null, test: true } }} /></Story>
+<Story asChild name="xgot in a test"><PlayScreen {...props} sample={{ state: "playing", note: { kind: "owned", name: long.name, test: true } }} /></Story>
 <Story asChild name="open"><PlayScreen {...props} sample={{ state: "paused" }} /></Story>
 <Story asChild name="openright"><PlayScreen {...props} sample={{ state: "paused", place: { side: "right", height: .25 } }} /></Story>
 <Story asChild name="open muted"><PlayScreen {...props} sample={{ state: "paused", muted: true }} /></Story>
@@ -47,6 +50,7 @@
 <Story asChild name="extras"><PlayExtrasStage rows={extras} /></Story>
 <Story asChild name="extras long"><PlayExtrasStage rows={[{ ...pass, ...long, code: "moss-pass" }, { ...long, id: "long" }]} /></Story>
 <Story asChild name="extras buying off"><PlayExtrasStage rows={extras} state="paused" /></Story>
+<Story asChild name="extras in a test"><PlayExtrasStage rows={extras} test /></Story>
 <Story asChild name="extras loading"><PlayExtrasStage reads="loading" /></Story>
 <Story asChild name="extras failed"><PlayExtrasStage reads="failed" /></Story>
 <Story asChild name="restart"><PlayScreen {...props} sample={{ state: "paused", panel: "restart" }} /></Story>

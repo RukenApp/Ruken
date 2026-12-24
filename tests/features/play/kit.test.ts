@@ -34,11 +34,24 @@ function open({ inRuken = true, readyState = "loading", ...document }: { inRuken
   };
 }
 
+/** What is wrong with the file: too big, a word it may not hold, or something the file check finds. */
+const faults = (code: string) => [
+  ...gzipSync(code).length > 2048 ? ["too big"] : [],
+  ...code.match(/https?:|\/\/\w+\.|cookie|storage|indexedDB|fetch|XMLHttp|sendBeacon|WebSocket|import|<\/script/gi) ?? [],
+  ...scanFiles([{ path: "kit.js", bytes: new TextEncoder().encode(code) }], { playsOffline: true, connectHosts: [] }).flags,
+];
+
 it("is small, reaches nothing by itself and raises nothing in the file check", () => {
-  expect(gzipSync(code).length).toBeLessThanOrEqual(2048);
-  expect(code).not.toMatch(/https?:|\/\/\w+\.|cookie|storage|indexedDB|fetch|XMLHttp|sendBeacon|WebSocket|import|<\/script/i);
-  expect(scanFiles([{ path: "kit.js", bytes: new TextEncoder().encode(code) }], { playsOffline: true, connectHosts: [] }))
-    .toEqual({ outsideHosts: [], unlistedHosts: [], flags: [], saidOffline: true });
+  expect(faults(code)).toEqual([]);
+  expect(faults(code + "\nvar quiet = 1;")).toEqual([]);
+  // Numbers that don't repeat, so they can't be packed small.
+  const long = "//" + Array.from({ length: 600 }, (_, i) => (i * 2654435761 >>> 0).toString(36)).join();
+  for (const [line, fault] of [
+    [long, "too big"], ['var at = "https://example.test/x.js";', "unlisted_host"], ['var at = "//example.test/x.js";', "//example."],
+    ["document.cookie;", "cookie"], ["localStorage.length;", "Storage"], ['indexedDB.open("x");', "indexedDB"], ['fetch("/api/me");', "fetch"],
+    ["new XMLHttpRequest();", "XMLHttp"], ['navigator.sendBeacon("/x");', "sendBeacon"], ['new WebSocket("/x");', "WebSocket"],
+    ['import("./x.js");', "import"], ['navigator.serviceWorker.register("x.js");', "service_worker"],
+  ] as const) expect(faults(code + "\n" + line), line).toContain(fault);
 });
 
 it("says it is ready once the page is read, and says it takes sound only when it does", () => {

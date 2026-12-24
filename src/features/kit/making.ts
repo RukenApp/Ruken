@@ -42,7 +42,7 @@ async function codeFor(kept: AchievementStore, { title = "", code = codeFrom(tit
 
 /**
  * Changes what the maker is working on, or starts a change beside the achievement that is out. Players keep that one until a
- * person accepts the change. Answers the achievement's id.
+ * person accepts the change. One put back to what players have is no change any more, so it goes. Answers the achievement's id.
  */
 async function change(kept: AchievementStore, which: WhichAchievement, said: Partial<AchievementAnswers>) {
   const { listed, draft } = await kept.achievementBy(which), was = listed ?? draft;
@@ -56,11 +56,12 @@ async function change(kept: AchievementStore, which: WhichAchievement, said: Par
   // Only what differs from what is there. When nothing does, one that waits goes on waiting.
   const next = Object.fromEntries(Object.entries(answers).filter(([part, answer]) => answer !== now[part as keyof AchievementAnswers])) as Partial<AchievementAnswers>;
   if (!Object.keys(next).length) return was.id;
-  if (draft) await kept.saveDraft(draft.id, next);
-  else if (listed) {
-    const { id: achievementId, code, title, description, hidden } = listed;
-    await kept.addDraft({ achievementId, code, title, description, hidden, ...next });
-  }
+  if (listed) {
+    const { id: achievementId, code, title, description, hidden } = listed, out = { code, title, description, hidden };
+    if (!draft) await kept.addDraft({ achievementId, ...out, ...next });
+    else if (Object.entries(out).every(([part, answer]) => answer === { ...draft, ...next }[part as keyof AchievementAnswers])) await kept.dropDraft(draft.id);
+    else await kept.saveDraft(draft.id, next);
+  } else await kept.saveDraft(was.id, next);
   return was.id;
 }
 
@@ -69,17 +70,21 @@ const shown = ({ title, description, hidden }: { title: string; description: str
   ({ name: title, how: description, secret: hidden });
 const unfinished = (draft: All["fresh"][number]) => ({ ...shown(draft), state: draft.state, words: w.state[draft.state] });
 
-/** A maker's achievements: each that is out or retired with the change beside it, then the new ones. */
+/** A maker's achievements: each that is out or retired with the change beside it, then the new ones. Once one was sent, its code is fixed. */
 function view({ listed, fresh }: All, players: number) {
   return [
     ...listed.map(award => {
       const state = award.retired ? "retired" as const : "live" as const;
-      return { id: award.id, code: award.code, ...shown(award), state, words: w.state[state], percent: percentOf(award.earned, players),
+      return { id: award.id, code: award.code, codeFixed: true, ...shown(award), state, words: w.state[state], percent: percentOf(award.earned, players),
         change: award.change && unfinished(award.change) };
     }),
-    ...fresh.map(draft => ({ id: draft.id, code: draft.code, ...unfinished(draft), percent: null, change: null })),
+    ...fresh.map(draft => ({ id: draft.id, code: draft.code, codeFixed: draft.version > 0, ...unfinished(draft), percent: null, change: null })),
   ];
 }
+
+/** What a maker can earn in a test of their own game: each one that isn't retired, by the name they are giving it now. */
+export const testAwards = (awards: ReturnType<typeof view>) =>
+  awards.flatMap(award => award.state === "retired" ? [] : [{ code: award.code, title: (award.change ?? award).name }]);
 
 /**
  * Everything a maker does to their game's achievements. `owner` is their own game, and every change looks again under its lock.
@@ -119,15 +124,19 @@ export function makingAchievements(owner: MakerGame, { open = false, clock = sys
     }),
     /**
      * Sends a new achievement, or the change beside one that is out, for a check. It has to say how to earn it, and its game has to
-     * be sent, so there is a version to play. One that waits already stays as it is, with its place in the queue.
+     * be sent, so there is a version to play. One that waits already stays as it is, with its place in the queue. `seen` is what
+     * Studio's page showed: what was changed since, in the terminal or on another page, isn't sent unread.
      */
-    async send(which: WhichAchievement) {
+    async send(which: WhichAchievement, seen?: unknown) {
       if (!open) throw new GameError(w.achievements.closed, 409);
       return save(async kept => {
         const { listed, draft } = await kept.achievementBy(which);
         if (!draft) throw listed ? new GameError(listed.retired ? w.wrong.retired : w.wrong.nothingToSend, 409) : missing();
+        if (seen !== undefined && Object.entries({ code: draft.code, ...shown(draft) }).some(([part, now]) => Object(seen)[part] !== now))
+          throw new GameError(w.wrong.changed, 409);
         if (draft.state !== "waiting") {
           if (draft.description === null) throw new GameError(w.wrong.unfinished);
+          if (await kept.gameIsOff()) throw new GameError(w.achievements.gameOff, 409);
           if (!await kept.canPlay()) throw new GameError(w.wrong.notSent, 409);
           await kept.sendDraft(draft.id, new Date(clock.epochMs()));
         }

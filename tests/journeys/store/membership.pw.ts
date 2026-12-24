@@ -51,7 +51,7 @@ test("a member cancels and joins again", async ({ page, baseURL }, info) => {
     await expect(page.getByRole("alert")).toHaveText(w.cancel.unsure);
     expect(await db.premiumMembership.findUnique({ where })).toMatchObject({ state: "active", cancelAt: null });
 
-    await pressWithKeys(w.cancel.retry);
+    await pressWithKeys(words.common.tryAgain);
     await shows(page, "none");
     await expect(page.getByRole("status")).toBeFocused();
     expect(await db.premiumMembership.findUnique({ where })).toMatchObject({ state: "ended" });
@@ -152,7 +152,7 @@ test("a membership payment is refunded and extras stay", async ({ page }, info) 
     await pressPad(page, PAD.a);
     await shows(page, "failed");
     await expect(page.getByRole("alert")).toHaveText(w.refund.unsure);
-    await walkTo(page, button(page, w.refund.retry));
+    await walkTo(page, button(page, words.common.tryAgain));
     await pressPad(page, PAD.a);
     await shows(page, "refunded");
     await expect(page.getByRole("status")).toBeFocused();

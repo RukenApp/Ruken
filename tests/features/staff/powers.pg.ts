@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { readdirSync } from "node:fs";
 import { GAMES, HELP_MESSAGES, MAKERS, REVIEWS, STUDIO_GAMES, WEEK_PERSON, seed } from "../../../scripts/seed-preview.ts";
+import { EXTRA_DRAFTS } from "../../../scripts/seed-store.ts";
 import { GAME_PARTS, NOTE_LETTERS, SOMETHING_ELSE } from "../../../src/features/checks/checks.ts";
 import { roomAddress, ROOMS, rolesOf, type Room, type Tick } from "../../../src/features/staff/jobs.ts";
 import { shellOf } from "../../../src/features/staff/staff.ts";
@@ -41,6 +42,8 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/staff/accounts/[id=id]": { params: { id: member }, ...lookers },
   "/staff/games": games,
   "/staff/games/[slug]": { params: { slug: waiting }, ...games },
+  "/staff/store/[listing=id]": { params: { listing: EXTRA_DRAFTS[0].id }, ...games },
+  "/api/staff/listings/[listing=id]": { params: { listing: EXTRA_DRAFTS[0].id }, ...games, press: { decision: "accepted" } },
   "/staff/reports": reports,
   "/staff/reports/look-again": reports,
   "/api/staff/appeals/[id=id]": { params: { id: LOOK }, ...reports, press: { do: "change", why: "Because." } },
@@ -91,6 +94,7 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
     press: { payment: "pay-2-" + member, reason, step: "refund" } },
   "/api/staff/notes": { ...lookers, press: { account: member, words: "Because." } },
   "/api/staff/games/[slug]": { params: { slug: waiting }, ...games, press: { do: "take-down", reason: "Because." } },
+  "/api/staff/games/[slug]/store": { params: { slug: waiting }, ...reports, press: { off: true, why: "Because." } },
   "/api/staff/reports/[slug]": { params: { slug }, ...reports, press: { do: "leave-up" } },
   "/api/staff/posts/[kind=post]/[id=id]": { params: { kind: "review", id: review }, ...reports,
     press: { action: "take-down", reason, version: "any" } },
@@ -178,7 +182,7 @@ it("a press by a job without the power changes nothing, and neither does a membe
     await db.gameReport.count(), await db.pageReport.count(), await db.pageTakedown.count(), await db.reviewReport.count(), await db.helpReport.count(), await db.gameReview.count(),
     await db.staffRecord.count(), await db.staffNote.count(), await db.staffMember.findMany({ orderBy: { userId: "asc" } }), await db.staffAssignment.count(), await db.commandReceipt.count(), await db.accountStrike.count(), await db.accountHold.count(),
     await db.aiSpotCheck.count(), Number((await db.aiBudget.findFirstOrThrow({ orderBy: { month: "desc" } })).limitMicros),
-    await db.staffAsk.findMany({ orderBy: { id: "asc" } }), await db.staffAway.count(), await db.bannedPhone.count(),
+    await db.staffAsk.findMany({ orderBy: { id: "asc" } }), await db.staffAway.count(), await db.bannedPhone.count(), await db.gameStoreOff.count(),
     await db.appeal.findMany({ orderBy: { id: "asc" } }),
   ]);
   const before = await rows();

@@ -1,4 +1,5 @@
 import { askOrTell } from "../lib/ask.js";
+import { answers } from "../lib/flags.js";
 import { Told } from "../lib/told.js";
 import { achievements as words } from "../words/achievements.js";
 import { making } from "../words/making.js";
@@ -16,19 +17,6 @@ const flags = {
   "--secret": secret => ({ secret: secret === "yes" ? true : secret === "no" ? false : secret }),
 };
 
-/** @param {string[]} args */
-function answers(args) {
-  const json = {}, seen = new Set();
-  for (let n = 0; n < args.length; n += 2) {
-    const [flag = "", value] = args.slice(n, n + 2);
-    const read = Object.hasOwn(flags, flag) && !seen.has(flag) ? flags[flag] : undefined;
-    if (!read || value === undefined) throw new Told(words.usage);
-    seen.add(flag);
-    Object.assign(json, read(value));
-  }
-  return json;
-}
-
 /** @param {string[]} args @param {import("../lib/types.js").Ctx} ctx */
 async function run(args, ctx) {
   const [action = "", game, target, ...rest] = args, { usage } = words;
@@ -42,8 +30,8 @@ async function run(args, ctx) {
   if (!target?.trim()) throw new Told(usage);
   const one = path + "/" + segment(target, usage);
   let saved;
-  if (action === "add") saved = await askOrTell(ctx, "POST", path, { json: { ...answers(rest), name: target } });
-  else if (action === "change" && rest.length) saved = await askOrTell(ctx, "PATCH", one, { json: answers(rest) });
+  if (action === "add") saved = await askOrTell(ctx, "POST", path, { json: { ...answers(rest, flags, usage), name: target } });
+  else if (action === "change" && rest.length) saved = await askOrTell(ctx, "PATCH", one, { json: answers(rest, flags, usage) });
   else if (action === "send" && !rest.length) saved = await askOrTell(ctx, "POST", one + "/state", { json: { action } });
   else if (action === "retire" && !rest.length) {
     // Only one that is live is worth asking about. One that is retired already stays as it is.
@@ -52,7 +40,7 @@ async function run(args, ctx) {
     if (!saved) throw new Told(words.missing);
     if (saved.state !== "retired") {
       if (saved.state !== "live") throw new Told(words.notOut);
-      if ((await ctx.prompt(words.sure(target))).trim() !== target) throw new Told(words.kept);
+      if ((await ctx.prompt(words.sure(target, !!saved.change))).trim() !== target) throw new Told(words.kept);
       saved = await askOrTell(ctx, "POST", one + "/state", { json: { action } });
     }
   } else if (action === "remove" && !rest.length) {

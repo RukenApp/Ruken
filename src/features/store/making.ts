@@ -4,7 +4,9 @@ import { makeFormat } from "../../lib/words/format.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickSellingWords } from "../../lib/words/selling/index.ts";
 import { codeFrom, GameError, isCode, PICTURE_MAX_BYTES, storePicture, text, uploadBytes, type MakerGame } from "../games/games.ts";
+import { lastSeasonDay } from "./season.ts";
 import { changingExtras, extrasFor, type ExtraAnswers, type ExtraStore, type Which } from "./selling-repository.ts";
+import type { Store } from "./rows.ts";
 import { EXTRA_PRICES, takeHome } from "./take-home.ts";
 
 const w = pickSellingWords("en"), format = makeFormat({ language: "en", country: "US" });
@@ -22,11 +24,10 @@ function words(value: unknown, most: number, problem: string) {
   return said;
 }
 
-/** A day from tomorrow to a year from now, in Chicago. */
+/** A day from today to a year from now, in Chicago. A pass is sold until its last day ends, so today still counts. */
 function lastDayFrom(value: unknown, clock: Clock) {
   const day = text(value), date = new Date(day), today = chicagoDayOf(clock.epochMs());
-  if (!/^\d{4}-\d\d-\d\d$/.test(day) || Number.isNaN(+date) || dayOf(date) !== day || day <= today ||
-      day > dayOf(new Date(Date.parse(today) + 365 * 86_400_000))) throw new GameError(w.wrong.lastDay);
+  if (!/^\d{4}-\d\d-\d\d$/.test(day) || Number.isNaN(+date) || dayOf(date) !== day || day < today || day > lastSeasonDay(today)) throw new GameError(w.wrong.lastDay);
   return date;
 }
 
@@ -69,9 +70,12 @@ function dayNeedsPass(said: Partial<ExtraAnswers>, kind: ExtraAnswers["kind"]) {
   if (said.lastDay && (said.kind ?? kind) !== "pass") throw new GameError(w.wrong.kind);
 }
 
+const same = (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other);
+
 /**
  * Changes what the maker is working on, or starts a change beside the accepted extra, from what players see and its version.
- * Players keep the accepted one until a person accepts the change. Answers the extra's id and a picture whose file can go.
+ * Players keep the accepted one until a person accepts the change. One put back to what players have is no change any more, so it
+ * goes. Answers the extra's id and a picture whose file can go.
  */
 async function change(extras: ExtraStore, which: Which, said: Partial<ExtraAnswers>) {
   const { extra, draft } = await extras.extraBy(which), was = draft ?? extra;
@@ -80,13 +84,17 @@ async function change(extras: ExtraStore, which: Which, said: Partial<ExtraAnswe
   // Once an extra is sent, the game's own code may use its code. Until then the one its name makes follows the name, typed or not. Any other stays.
   const unsent = draft && !extra && !draft.version;
   if (said.code && said.code !== was.code && !unsent) throw new GameError(w.wrong.codeSent, 409);
-  const next = unsent && (said.code || (said.name && (!draft.code || draft.code === codeFrom(draft.name ?? ""))))
+  const answers = unsent && (said.code || (said.name && (!draft.code || draft.code === codeFrom(draft.name ?? ""))))
     ? { ...said, code: await codeFor(extras, said, draft.id) } : said;
-  if (draft) await extras.saveDraft(draft.id, next);
-  else if (extra) {
-    const { id: extraId, code, kind, name, says, priceCents, pictureKey, lastDay, version } = extra;
-    await extras.addDraft({ extraId, code, kind, name, says, priceCents, pictureKey, lastDay, version, ...next });
-  }
+  // Only what differs from what is there. When nothing does, one that waits goes on waiting. Written out, two dates of one day are equal.
+  const next = Object.fromEntries(Object.entries(answers).filter(([part, answer]) => !same(answer, was[part as keyof ExtraAnswers]))) as Partial<ExtraAnswers>;
+  if (!Object.keys(next).length) return { id: extra?.id ?? was.id, unused: null };
+  if (extra) {
+    const { id: extraId, code, kind, name, says, priceCents, pictureKey, lastDay, version } = extra, out = { code, kind, name, says, priceCents, pictureKey, lastDay };
+    if (!draft) await extras.addDraft({ extraId, version, ...out, ...next });
+    else if (Object.entries(out).every(([part, answer]) => same(answer, { ...draft, ...next }[part as keyof ExtraAnswers]))) await extras.dropDraft(draft.id);
+    else await extras.saveDraft(draft.id, next);
+  } else await extras.saveDraft(was.id, next);
   const old = said.pictureKey === undefined ? null : was.pictureKey;
   return { id: extra?.id ?? was.id, unused: old && await extras.pictureIsFree(old) ? old : null };
 }
@@ -101,16 +109,30 @@ const shown = ({ kind, name, says, priceCents, pictureKey, lastDay }: Omit<Row, 
 });
 const unfinished = (draft: Row) => ({ ...shown(draft), state: draft.state, words: w.state[draft.state] });
 
-/** A maker's extras: each accepted one with the change beside it, then the new ones. */
+/** A maker's extras: each accepted one with the change beside it, then the new ones. Once one was sent, its code is fixed. */
 function view({ accepted, fresh }: Awaited<ReturnType<typeof extrasFor>>, clock: Clock) {
   const today = chicagoDayOf(clock.epochMs());
   return [
     ...accepted.map(extra => {
       const state = extra.offAt ? "off" as const : extra.lastDay && today > dayOf(extra.lastDay) ? "over" as const : "in_store" as const;
-      return { id: extra.id, code: extra.code, ...shown(extra), state, words: w.state[state], sold: extra.sold, change: extra.change && unfinished(extra.change) };
+      return { id: extra.id, code: extra.code, codeFixed: true, ...shown(extra), state, words: w.state[state], sold: extra.sold, change: extra.change && unfinished(extra.change) };
     }),
-    ...fresh.map(draft => ({ id: draft.id, code: draft.code, ...unfinished(draft), sold: 0, change: null })),
+    ...fresh.map(draft => ({ id: draft.id, code: draft.code, codeFixed: draft.version > 0, ...unfinished(draft), sold: 0, change: null })),
   ];
+}
+
+/**
+ * The store a maker tries in a test of their own game (section 6.4): every extra whose questions all have an answer, as they are
+ * working on it now, sent or not. None is owned yet, and it asks nobody whether buying is open. One that they took out is in it,
+ * because whoever bought it still has it.
+ */
+export function testStore(extras: ReturnType<typeof view>, clock: Clock = systemClock): Store {
+  const today = chicagoDayOf(clock.epochMs());
+  return { state: "open", step: "card", rows: extras.flatMap(extra => {
+    const { id, code } = extra, { kind, name, says, priceCents, picture, lastDay } = extra.change ?? extra;
+    if (code === null || name === null || says === null || priceCents === null || (kind === "pass") !== (lastDay !== null)) return [];
+    return [{ id, code, kind, name, says, priceCents, picture, lastDay, over: lastDay !== null && today > lastDay, version: 1, owned: false, paying: null, pressed: false }];
+  }) };
 }
 
 /**
@@ -165,15 +187,19 @@ export function makingExtras(files: FileStore, owner: MakerGame, clock: Clock = 
     },
     /**
      * Sends a new extra, or the change beside an accepted one, for a check. It has to be whole, and its game sent, so there is a
-     * version to play. One that waits already stays as it is, with its place in the queue.
+     * version to play. One that waits already stays as it is, with its place in the queue. `seen` is what Studio's page showed:
+     * what was changed since, in the terminal or on another page, isn't sent unread.
      */
-    send: (which: Which) => changingExtras(owner, async extras => {
+    send: (which: Which, seen?: unknown) => changingExtras(owner, async extras => {
       const { extra, draft } = await extras.extraBy(which);
       if (!draft) throw extra ? new GameError(w.wrong.nothingToSend, 409) : missing();
+      if (seen !== undefined && Object.entries({ code: draft.code, ...shown(draft) }).some(([part, now]) => Object(seen)[part] !== now))
+        throw new GameError(w.wrong.changed, 409);
       if (draft.state !== "waiting") {
         if (!whole(draft)) throw new GameError(w.wrong.unfinished);
-        // The day was right when they picked it.
-        if (draft.lastDay && dayOf(draft.lastDay) <= chicagoDayOf(clock.epochMs())) throw new GameError(w.wrong.lastDay);
+        // The day was right when they picked it. On the day itself players can still buy it.
+        if (draft.lastDay && dayOf(draft.lastDay) < chicagoDayOf(clock.epochMs())) throw new GameError(w.wrong.lastDay);
+        if (await extras.gameIsOff()) throw new GameError(w.store.gameOff, 409);
         if (!await extras.canPlay()) throw new GameError(w.wrong.notSent, 409);
         await extras.sendDraft(draft.id, new Date(clock.epochMs()));
       }

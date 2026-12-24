@@ -127,7 +127,7 @@ export const words = {
     },
     waiting: (n: number) => n === 1 ? "1 waiting" : `${n} waiting`, oldest: (age: string) => `Oldest: ${age}`,
     rows: {
-      owner: "Things only you can do", asks: "Needs your yes", games: "Games to check", reports: "Reports",
+      owner: "Things only you can do", asks: "Needs your yes", games: "To check", reports: "Reports",
       held: "Held pictures, links and posts", appeals: "Asks to look again", lookOver: "Calls to look over", ai: "Check the AI",
       lostPhones: "Lost phones", suggestions: "Changes to How we do it",
     },
@@ -184,6 +184,8 @@ export const words = {
   },
   account: {
     title: "Account", about: "About", since: (date: string) => `On Ruken since ${date}`, own: "This is you", owns: (studio: string) => `Owner of ${studio}`,
+    has: "What they have", membership: "Membership", member: "On now", noMember: "Not on now",
+    extras: "Extras", bought: (n: number) => n === 0 ? "None" : `${n} bought`,
     pages: "Pages", noPage: "No page yet", games: "Games", noGames: "No games", reports: "Reports about them", noReports: "No reports",
     ownReports: "Reports about you", allReports: "See all reports", ownNothing: "You haven't done anything here.",
     gone: { title: "This account is gone", line: "It was deleted, or it was never here.", back: "Back to Look up" },
@@ -194,13 +196,13 @@ export const words = {
     onStaff: "Take them off staff first", onStaffLine: "Someone on staff can't get a strike or be suspended.",
     notYours: "Strikes and suspensions are for Checkers and Leads.",
   },
-  // The WhyGate. The keys are the reasons the server takes.
+  // The WhyGate. The keys are the reasons the server takes. `bought` is whether the page speaks of extras at all.
   details: {
-    title: "Personal details", line: "Their phone number and where they sign in stay hidden until you say why.", show: "Show them",
-    ownLine: "Your phone number and where you sign in stay hidden until you say why.",
+    title: "Personal details", line: "Their phone number and where they sign in stay hidden until you say why.", boughtLine: "Their phone number, where they sign in and what they bought stay hidden until you say why.", show: "Show them",
+    ownLine: "Your phone number and where you sign in stay hidden until you say why.", ownBoughtLine: "Your phone number, where you sign in and what you bought stay hidden until you say why.",
     question: "Why do you need to see them?", hint: "Pick one. This look goes in the record with your reason.",
     why: { help: "A help chat", report: "A report", money: "Money", law: "The law", lead: "Owner and Leads" },
-    phone: "Phone", noPhone: "No phone number", signsIn: "Signs in from", noPlaces: "Not signed in anywhere",
+    phone: "Phone", noPhone: "No phone number", signsIn: "Signs in from", noPlaces: "Not signed in anywhere", bought: "Bought",
     seen: (why: string) => `You said why: ${why}. This look is in the record. They hide again when you leave this page.`,
     hide: "Hide again", failed: "We couldn't show them. Try again.",
   },
@@ -518,6 +520,7 @@ export const words = {
       refundNo: (who: string, about: string) => `${who} tried to refund ${about}, but the payment couldn't go back`,
       asked: (who: string, about: string) => `${who} asked for a second yes: ${about}`,
       saidNo: (who: string, about: string) => `${who} said no: ${about}`, tookBack: (who: string, about: string) => `${who} took back an ask: ${about}`,
+      storeOff: (who: string, about: string) => `${who} turned off the store of ${about}`, storeOn: (who: string, about: string) => `${who} turned on the store of ${about}`,
       switchedOff: (who: string, about: string) => `${who} turned off: ${about}`, switchedOn: (who: string, about: string) => `${who} turned on: ${about}`,
       asksAi: (who: string) => `${who} asked Ruken AI a question`, agreedAi: (who: string) => `${who} agreed with the AI`,
       disagreedAi: (who: string) => `${who} disagreed with the AI`, limit: (who: string, about: string) => `${who} set the AI limit to ${about}`,
@@ -714,7 +717,8 @@ export const words = {
   lookOver: {
     title: (name: string) => `Look over ${name}'s call`, counts: "It already counts. They see your answer, so they learn from it.",
     yourCalls: "Your calls", lookedOver: "Looked over", agree: "I agree", disagree: "I don't agree", why: "What would you have done?", hint: sayWhy,
-    agreed: "You agreed.", disagreed: "Saved. If a different call is needed, make it from the case.", disagreedOnly: "Saved. They see what you would have done.", nothing: "What this was about can't be shown any more.", openPage: "See it on their page", kind: { message: "Help message", link: "Link" }, openCase: "Open the case", none: "No calls to look over.",
+    agreed: "You agreed.", disagreed: "Saved. If a different call is needed, make it from the case.", disagreedOnly: "Saved. They see what you would have done.", nothing: "What this was about can't be shown any more.", openPage: "See it on their page", kind: { message: "Help message", link: "Link", extra: "Extra", achievement: "Achievement" },
+    note: (note: string) => `We told the maker: "${note}"`, openCase: "Open the case", none: "No calls to look over.",
     saidYes: (name: string) => `${name} agreed`,
     saidNo: (name: string, why: string) => `${name} didn't agree: "${why}"`, waiting: "Waiting for someone to look it over",
   },

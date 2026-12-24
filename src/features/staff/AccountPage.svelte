@@ -72,6 +72,10 @@
     <p>{[view.handle && words.shell.address(view.handle), w.since(since)].filter(Boolean).join(" · ")}</p>
     <p>{[words.find.states[stands], view.reported && words.find.reported, view.own && w.own].filter(Boolean).join(" · ")}</p>
   </Tile>
+  <Tile title={w.has}>
+    <Row title={w.membership} value={view.member ? w.member : w.noMember} />
+    {#if view.extras !== null}<Row title={w.extras} value={w.bought(view.extras)} />{/if}
+  </Tile>
   <RefundTile {view} bind:refund={payments} sample={refund} {blocked} bind:asking={refunding} />
   <Tile title={w.pages}>
     {#if view.page && view.handle}
@@ -112,7 +116,7 @@
     {#if !view.everyones}<p class="hint">{words.record.own} {words.record.who}</p>{/if}
   </Tile>
   {#snippet side()}
-    <WhyGate id={view.id} own={view.own} law={view.law} now={view.now} sample={why} {blocked} bind:asking={whying} />
+    <WhyGate id={view.id} own={view.own} law={view.law} bought={view.extras !== null} now={view.now} sample={why} {blocked} bind:asking={whying} />
     <PutUpPictures at={{ room: "find", account: view.id }} name={view.name} pictures={view.pictures} owner={view.owner} sample={lock} {blocked} bind:asking={locking} />
     {#if standing.ask}<AskCard ask={standing.ask} now={view.now} sample={answer} {blocked} bind:asking={answering} onanswered={answered} />{/if}
     {#if payments.waits}<AskCard ask={payments.waits} now={view.now} sample={standing.ask ? undefined : answer} {blocked} bind:asking={paying} onanswered={answered} />{/if}

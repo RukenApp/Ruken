@@ -1,4 +1,5 @@
 import { askOrTell } from "../lib/ask.js";
+import { answers } from "../lib/flags.js";
 import { Told } from "../lib/told.js";
 import { extras as words } from "../words/extras.js";
 import { making } from "../words/making.js";
@@ -18,25 +19,13 @@ const flags = {
   "--until": day => day === "none" ? { kind: "keep" } : { kind: "pass", lastDay: day },
 };
 
-/** @param {string[]} args */
-function answers(args) {
-  const json = {}, seen = new Set();
-  for (let n = 0; n < args.length; n += 2) {
-    const [flag = "", value] = args.slice(n, n + 2);
-    const read = Object.hasOwn(flags, flag) && !seen.has(flag) ? flags[flag] : undefined;
-    if (!read || value === undefined) throw new Told(words.usage);
-    seen.add(flag);
-    Object.assign(json, read(value));
-  }
-  return json;
-}
-
 /** @param {string[]} args @param {import("../lib/types.js").Ctx} ctx */
 async function run(args, ctx) {
   const [action = "", game, target, ...rest] = args, { usage } = words;
   const path = `/api/v1/games/${segment(args.length === 1 ? action : game, usage)}/extras`;
   if (args.length === 1) {
-    const { extras } = await askOrTell(ctx, "GET", path);
+    const { closed, extras } = await askOrTell(ctx, "GET", path);
+    if (closed) ctx.out(plain(closed));
     if (!extras.length) ctx.out(words.empty);
     for (const extra of extras) ctx.out(plain(words.row(extra)));
     return;
@@ -44,8 +33,8 @@ async function run(args, ctx) {
   if (!target?.trim()) throw new Told(usage);
   const one = path + "/" + segment(target, usage), [first = ""] = rest;
   let saved;
-  if (action === "add") saved = await askOrTell(ctx, "POST", path, { json: { ...answers(rest), name: target } });
-  else if (action === "change" && rest.length) saved = await askOrTell(ctx, "PATCH", one, { json: answers(rest) });
+  if (action === "add") saved = await askOrTell(ctx, "POST", path, { json: { ...answers(rest, flags, usage), name: target } });
+  else if (action === "change" && rest.length) saved = await askOrTell(ctx, "PATCH", one, { json: answers(rest, flags, usage) });
   else if (action === "picture" && rest.length === 1) saved = first === "remove"
     ? await askOrTell(ctx, "PATCH", one, { json: { picture: null } }) : await upload(ctx, "PUT", one + "/picture", first);
   else if (["send", "take-off", "put-back"].includes(action) && !rest.length)

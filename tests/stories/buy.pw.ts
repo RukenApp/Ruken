@@ -52,10 +52,25 @@ for (const story of stories)
       await page.setViewportSize(viewport);
       for (const pay of await card(page).locator(".actions button").all()) await expect(pay, name).toBeInViewport({ ratio: 1 });
       if (["choosing", "filling", "paying", "declined", "offline", "unsure", "walletPick", "walletWaiting", "walletScan", "walletNo"].includes(drawn))
-        await expect(card(page).locator(".actions").getByText("This can't be refunded."), name).toBeInViewport({ ratio: 1 });
+        // Nobody pays in a maker's test, so there it says neither this nor who keeps the card safe.
+        await (story.name.endsWith("in a test") ? expect(card(page), name).not.toContainText(/refunded|Coinflow/)
+          : expect(card(page).locator(".actions").getByText("This can't be refunded."), name).toBeInViewport({ ratio: 1 }));
       await checkAxe(page);
     }
   });
+
+test("on a phone every way to pay up to crypto shows without scrolling, also on a card a game opened", async ({ page }) => {
+  await page.setViewportSize(LAYOUTS.phone.viewport);
+  for (const name of ["choosing", "choosing opened by the game"]) {
+    await open(page, name);
+    const { y: foot } = (await card(page).locator(".actions").boundingBox())!;
+    for (const way of ["Apple Pay", "Google Pay", "Pay with crypto"]) {
+      await expect(button(page, way), way).toBeInViewport({ ratio: 1 });
+      const { y, height } = (await button(page, way).boundingBox())!;
+      expect(y + height, `${way} on ${name}`).toBeLessThanOrEqual(foot);
+    }
+  }
+});
 
 test("a payment nobody has an answer to shows the price it was started for, and no way to pay again", async ({ page }) => {
   await open(page, "unsure");
@@ -91,7 +106,7 @@ test("a double press pays once, and the card stays until the answer is in", asyn
   await expect.poll(() => asked).toBe(1);
   answer();
   await state(page, "paid");
-  await expect(card(page)).toHaveAccessibleName("Frog Island is yours");
+  await expect(card(page)).toHaveAccessibleName("You got Frog Island");
   await expect(card(page).locator(".actions button")).toHaveText(["Play it now", "Back to the store"]);
   expect(asked).toBe(1);
 });
@@ -308,7 +323,7 @@ for (const [way, place, waits] of [["this device", /^A wallet on this/, "walletW
 
 test("each answer that takes no payment opens what has to happen first", async ({ page }) => {
   for (const [answer, says] of [
-    [{ state: "gone" }, "This isn't in the store any more."], [404, "This isn't in the store any more."], [{ state: "paused" }, "Buying is off for a bit."],
+    [{ state: "gone" }, "This isn't in the store any more."], [404, "This isn't in the store any more."], [{ state: "paused" }, "Buying is off for a bit."], [{ state: "store-off" }, "Buying is off for a bit."],
     [401, "Then Frog Island stays with your account. After you sign in, you go straight back to buying it."], [{ state: "age-check" }, "Didit checks you're 18 or over."],
   ] as const) {
     await page.unrouteAll();
@@ -337,7 +352,7 @@ test("over a game, joining is asked first, with a way to stay", async ({ page })
 
 test("the button that only closes the card says where that leads", async ({ page }) => {
   for (const [story, buttons] of [
-    ["gone", ["Back to the store"]], ["gone over a game", ["Back to Extras"]], ["gone after the game opened it", ["Keep playing"]],
+    ["choosing", ["Pay $2.99"]], ["choosing opened by the game", ["Pay $2.99", "Keep playing"]], ["gone", ["Back to the store"]], ["gone over a game", ["Back to Extras"]], ["gone after the game opened it", ["Keep playing"]],
     ["paused after the game opened it", ["Keep playing"]], ["unsure while buying is off", ["Check again", "Close"]],
     ["paid over a game", ["Play it now", "Back to Extras"]],
   ] as const) {

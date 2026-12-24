@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path/posix";
 import { execFileSync } from "node:child_process";
 import { COMMANDS } from "../../packages/ruken/cli.js";
+import { achievements } from "../../packages/ruken/words/achievements.js";
 import { slashed } from "../../scripts/paths.ts";
 
 const directory = "packages/ruken/parity";
@@ -172,13 +173,13 @@ it("makes extras and sends them for a check through the CLI and MCP with the sam
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
     const path = new URL(request.url).pathname, { method } = request;
     requests.push({ method, path, body: method === "GET" ? null : await request.json() });
-    return Response.json(method === "GET" ? { extras: [{ ...row, change }] } : row);
+    return Response.json(method === "GET" ? { closed: "\u001b[31mYour store is off.", extras: [{ ...row, change }] } : row);
   } });
   const code = "frog-island", shown = "frog-island · Frog · Something to keep · $2.99 · You get about $1.82 · No picture · In the store\n  Levels\n  3 sold";
   try {
     const cases = [
       ["extras pond", "list_extras", {}, "GET", base, null,
-        shown + "\n  Your change: Big Frog · Season pass until 2027-03-31 · No price yet · No picture · Not finished\n  Levels"],
+        "Your store is off.\n" + shown + "\n  Your change: Big Frog · Season pass until 2027-03-31 · No price yet · No picture · Not finished\n  Levels"],
       ["extras add pond Frog --says Levels --price 2.99", "add_extra", { name: "Frog", says: "Levels", price: "2.99" }, "POST", base,
         { name: "Frog", says: "Levels", priceCents: 299 }, shown],
       // Ruken alone says which prices there are, so both send whatever was typed.
@@ -205,6 +206,11 @@ it("makes extras and sends them for a check through the CLI and MCP with the sam
     expect(replies.map(reply => reply.isError)).toEqual(wrong.map(() => true));
     expect(requests).toEqual(expected);
   } finally { server.stop(true); }
+});
+
+it("says that few players have an achievement, and never how many", () => {
+  const award = { code: "dry-feet", name: "Dry feet", how: "Touch no water", secret: false, state: "live", words: "Live", percent: "few" as const, change: null };
+  expect(achievements.row(award)).toBe("dry-feet · Dry feet · Not a secret · Live\n  Touch no water\n  Fewer than 10 players have it");
 });
 
 it("makes achievements and sends them for a check through the CLI and MCP with the same requests, and asks before it retires one", async () => {
@@ -240,6 +246,43 @@ it("makes achievements and sends them for a check through the CLI and MCP with t
       ["add_achievement", { name: "Feet", secret: "yes" }], ["change_achievement", { code }], ["send_achievement", {}]] as const;
     const replies = await tools(server.port!, [...cases.map(([, name, args]) => [name, args] as const), ...wrong]);
     expect(replies.splice(0, cases.length).map(reply => [reply.isError, reply.content[0].text])).toEqual(cases.map(one => [false, one[6]]));
+    expect(replies.map(reply => reply.isError)).toEqual(wrong.map(() => true));
+    expect(requests).toEqual(expected);
+  } finally { server.stop(true); }
+});
+
+it("lists, adds and stops stats and events through the CLI and MCP with the same requests, and asks before it stops one", async () => {
+  const requests: object[] = [];
+  const base = "/api/v1/games/pond/signals", code = "best-time";
+  const time = { id: "one", kind: "stat", code, name: "\u001b[31mBest time", lowerIsBetter: true, stopped: false };
+  const splash = { id: "two", kind: "event", code, name: "Splash", lowerIsBetter: false, stopped: false }, old = { ...splash, code: "old", stopped: true };
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
+    const path = new URL(request.url).pathname, { method } = request;
+    requests.push({ method, path, body: method === "GET" ? null : await request.json() });
+    return Response.json(method === "GET" ? { signals: [time, splash, old] } : method === "DELETE" ? { ...splash, stopped: true } : time);
+  } });
+  const shown = "best-time · Best time · A best score or time · Lower is better", list = { method: "GET", path: base, body: null };
+  const post = (body: object) => ({ method: "POST", path: base, body });
+  try {
+    const cases = [
+      ["kit pond", "list_signals", {}, [list], shown + "\nbest-time · Splash · Something that happens\nold · Splash · Something that happens · Stopped"],
+      ["kit add pond stat Time --better lower --code best-time", "add_signal", { kind: "stat", name: "Time", better: "lower", code },
+        [post({ kind: "stat", name: "Time", lowerIsBetter: true, code })], shown],
+      ["kit add pond stat Time --better higher", "add_signal", { kind: "stat", name: "Time", better: "higher" }, [post({ kind: "stat", name: "Time", lowerIsBetter: false })], shown],
+      ["kit add pond event Splash", "add_signal", { kind: "event", name: "Splash" }, [post({ kind: "event", name: "Splash" })], shown],
+      // A stat has the same code, so the address says that it is the event.
+      ["kit stop pond event best-time", "stop_signal", { kind: "event", code, confirm: code }, [list, { method: "DELETE", path: base + "/event/best-time", body: {} }],
+        "best-time · Splash · Something that happens · Stopped"],
+      // One that is stopped already stays as it is.
+      ["kit stop pond event old", "stop_signal", { kind: "event", code: "old", confirm: "old" }, [list], "old · Splash · Something that happens · Stopped"],
+    ] as const;
+    const expected = cases.flatMap(([, , , asked]) => [...asked]);
+    for (const [command, , , , text] of cases) expect(await cli(server.port!, command, code + "\n")).toBe(text + "\n");
+    expect(requests.splice(0)).toEqual(expected);
+    const wrong = [["stop_signal", { kind: "event", code }], ["stop_signal", { kind: "event", code, confirm: "pond" }], ["stop_signal", { code, confirm: code }],
+      ["add_signal", { name: "Splash" }], ["add_signal", { kind: "score", name: "Splash" }], ["add_signal", { kind: "event", name: "Splash", better: "lower" }]] as const;
+    const replies = await tools(server.port!, [...cases.map(([, name, args]) => [name, args] as const), ...wrong]);
+    expect(replies.splice(0, cases.length).map(reply => [reply.isError, reply.content[0].text])).toEqual(cases.map(one => [false, one[4]]));
     expect(replies.map(reply => reply.isError)).toEqual(wrong.map(() => true));
     expect(requests).toEqual(expected);
   } finally { server.stop(true); }

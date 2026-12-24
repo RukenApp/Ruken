@@ -44,7 +44,7 @@ test("a game reports an achievement and the note shows once", async ({ page }) =
     await frame.contentFrame().locator("canvas").click();
     await expect(note).toContainText("First light");
     // Other journeys play this game too, so it may have its 50 players.
-    await expect(note).toHaveAttribute("data-state", /^(new|achievement)$/);
+    await expect(note).toHaveAttribute("data-state", /^(new|few|achievement)$/);
     expect(await note.evaluate(el => {
       const { x, y, width, height } = el.getBoundingClientRect();
       return [document.activeElement?.tagName, document.elementFromPoint(x + width / 2, y + height / 2)?.tagName];
@@ -53,11 +53,14 @@ test("a game reports an achievement and the note shows once", async ({ page }) =
     expect(said).toEqual(["first", "first", "never-listed"]);
 
     // The next play says it again, and nothing shows.
-    const again = page.waitForResponse(response => isReport(response.url()));
+    const answer = (code: string) => page.waitForResponse(response => isReport(response.url()) && response.request().postDataJSON().code === code);
+    const again = answer("first"), last = answer("never-listed");
     await openApp(page, "/play/test-orbit-hop");
     await playing(page);
     expect((await again).status()).toBe(204);
-    await waitForState(note, "hidden");
+    await last;
+    // The note's own file comes with the first note, so a play without one has nothing there.
+    await expect(note).toHaveCount(0);
     await openApp(page, "/g/test-orbit-hop/achievements");
     await expect(page.locator(".award").filter({ hasText: "First light" })).toContainText(words.gamePage.earned);
   } finally { await member.cleanup(); }

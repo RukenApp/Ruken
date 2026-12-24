@@ -1,17 +1,18 @@
 import { afterAll, beforeAll, expect, it, setDefaultTimeout } from "bun:test";
 import { seed } from "../../../scripts/seed-preview.ts";
 import { ACHIEVEMENT_DRAFT, EXTRA_DRAFTS, EXTRAS, storeId } from "../../../scripts/seed-store.ts";
-import { checksRepository, createChecks, type ListingCall } from "../../../src/features/checks/checks.ts";
+import { checksRepository, createChecks, withReasons, type ListingCall } from "../../../src/features/checks/checks.ts";
 import { createGames, gamesRepository, ownGameOr404 } from "../../../src/features/games/games.ts";
 import { forMaker, studioInboxCount } from "../../../src/features/gethelp/gethelp.ts";
 import { markSeen } from "../../../src/features/inbox/inbox.ts";
 import { acceptAchievement, COVERED_SINCE, makingAchievements } from "../../../src/features/kit/kit.ts";
 import { gamesOf } from "../../../src/features/staff/repository.ts";
+import { openedSince } from "../../../src/features/record/record.ts";
 import { acceptExtra, extraPicture, makingExtras } from "../../../src/features/store/store.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
-import { pressBy } from "../../support/press.ts";
+import { played, pressBy } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { createUser } from "../accounts/create-user.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
@@ -49,12 +50,16 @@ const decide = (id: string, call: ListingCall, by = staff) => checks.decideListi
 let made = 0;
 const pictureKey = () => `pictures/teststore7/${(++made).toString(16).padStart(16, "0")}.png`;
 /** One more of each that waits, as a send leaves it. */
-const extra = (data: object = {}) => db.extraDraft.create({ data: { gameId, code: `level-${++made}`, kind: "keep", name: "Level", says: "One more level.", priceCents: 299,
+const sentExtra = (data: object = {}) => db.extraDraft.create({ data: { gameId, code: `level-${++made}`, kind: "keep", name: "Level", says: "One more level.", priceCents: 299,
   state: "waiting", version: 1, sentAt: at, ...data } });
-const award = (data: object = {}) => db.achievementDraft.create({ data: { gameId, code: `award-${++made}`, title: "High jump", description: "Jump over a tree.",
+const sentAward = (data: object = {}) => db.achievementDraft.create({ data: { gameId, code: `award-${++made}`, title: "High jump", description: "Jump over a tree.",
   state: "waiting", version: 1, sentAt: at, ...data } });
+/** The same, once the checker has played it. */
+const extra = async (data: object = {}) => { const row = await sentExtra(data); await played(db, { kind: "extra", id: row.id }, [staff], at); return row; };
+const award = async (data: object = {}) => { const row = await sentAward(data); await played(db, { kind: "achievement", id: row.id }, [staff], at); return row; };
 const answers = (listingId: string) => db.listingCheck.findMany({ where: { listingId }, orderBy: { version: "asc" } });
-const lines = (subjectId: string) => db.staffRecord.findMany({ where: { subjectId }, orderBy: { at: "asc" } });
+/** The lines about it, but not that somebody played it. */
+const lines = (subjectId: string) => db.staffRecord.findMany({ where: { subjectId, action: { not: "listing.look" } }, orderBy: { at: "asc" } });
 /** Everything an answer can change. */
 const kept = async () => JSON.stringify(await Promise.all([
   db.extraDraft.findMany({ orderBy: { id: "asc" } }), db.achievementDraft.findMany({ orderBy: { id: "asc" } }), db.gameExtra.findMany({ orderBy: { id: "asc" } }),
@@ -80,11 +85,91 @@ it("lists what waits for a check, the oldest first, for staff who check", async 
   } finally { await db.game.update({ where, data: { state: "live" } }); }
 });
 
+it("shows a checker what waits beside what players have now, and why it can't go in", async () => {
+  const { name } = await db.user.findUniqueOrThrow({ where: { id: maker } }), about = { game: { slug: "test-store-frog", name: "Test Frog Hop" }, maker: name, plays: "live" as const, stop: null, off: false as const };
+  const words = { kind: hats.kind, name: hats.name, says: hats.says, picture: "/media/" + hats.pictureKey, lastDay: null };
+  expect(await checks.listing(staff, newPrice.id)).toEqual({ writer: maker, view: { ...about, id: newPrice.id, code: "party-hats", version: 2, kind: "extra",
+    asked: { ...words, priceCents: 299 }, out: { ...words, priceCents: 199 } } });
+  const { id, code, title, description } = ACHIEVEMENT_DRAFT;
+  expect(await checks.listing(staff, id)).toEqual({ writer: maker, view: { ...about, id, code, version: 1, kind: "achievement", asked: { name: title, how: description, secret: false }, out: null } });
+  const over = await extra({ kind: "pass", lastDay: new Date("2026-12-19T00:00:00Z") }), last = await extra({ kind: "pass", lastDay: new Date("2026-12-20T00:00:00Z") });
+  expect((await checks.listing(staff, over.id)).view).toMatchObject({ stop: "over", asked: { lastDay: "2026-12-19" } });
+  expect((await checks.listing(staff, last.id)).view.stop).toBeNull();
+  await db.extraDraft.deleteMany({ where: { id: { in: [over.id, last.id] } } });
+  await expect(checks.listing(maker, sky.id)).rejects.toMatchObject(GONE);
+  // One that was sent back, and one that never was.
+  for (const gone of [EXTRA_DRAFTS[1].id, sky.id + "x"]) await expect(checks.listing(staff, gone)).rejects.toMatchObject(GONE);
+});
+
+it("opens the version players have, or the one that waits while there is none, and keeps only that they did", async () => {
+  const where = { id: gameId }, { livePullId } = await db.game.findUniqueOrThrow({ where }), next = "listing-next", players: string[] = [];
+  await db.gamePull.create({ data: { id: next, gameId, commitSha: "a".repeat(40), fileCount: 1, totalBytes: 3, connectHosts: [], pulledAt: at } });
+  const look = (by = staff, version = 1) => checks.lookListing(pressBy(by), sky.id, version);
+  /** The versions someone new to it was let into. */
+  const opened = async () => {
+    const userId = await checker();
+    players.push(userId);
+    expect((await look(userId)).look).toStartWith("https://");
+    return (await db.playPass.findMany({ where: { userId } })).map(({ pullId }) => pullId);
+  };
+  const counts = async () => [await db.extraPurchase.count(), await db.playSession.count(), await db.playerAchievement.count(), await db.listingCheck.count()], before = await counts();
+  try {
+    const plays = async () => (await checks.listing(staff, sky.id)).view.plays;
+    expect([await opened(), await plays()]).toEqual([[livePullId!], "live"]);
+    // A yes puts it out in the live version at once, so that is the one they play. Nobody has opened what waits, and the AI may still send that back.
+    await db.game.update({ where, data: { pendingPullId: next, pendingSince: at } });
+    expect([await opened(), await plays(), await openedSince(db as never, gameId, at)]).toEqual([[livePullId!], "live", false]);
+    await db.game.update({ where, data: { state: "waiting", livePullId: null } });
+    expect([await opened(), await plays(), await openedSince(db as never, gameId, at)]).toEqual([[next], "waiting", true]);
+    const line = { actor: "person", room: "games" }, about = { ...line, action: "listing.look", subjectKind: "extra", subjectId: sky.id, detail: null };
+    const looks = () => db.staffRecord.findMany({ where: { actorId: { in: players } } }), all = () => db.staffRecord.count(), kept = await all();
+    expect((await looks()).toSorted((a, b) => players.indexOf(a.actorId!) - players.indexOf(b.actorId!))).toMatchObject([{ ...about, actorId: players[0] }, { ...about, actorId: players[1] },
+      { ...line, actorId: players[2], action: "game.look", subjectKind: "game", subjectId: gameId, detail: { listing: sky.id } }]);
+    await expect(look(staff, 2)).rejects.toMatchObject(OLD);
+    await db.staffAssignment.create({ data: { userId: maker, role: "curator" } });
+    await expect(look(maker)).rejects.toMatchObject(GONE);
+    await db.game.update({ where, data: { pullProblem: "Add your game's files first." } });
+    expect((await checks.listing(staff, sky.id)).view).toMatchObject({ plays: null, stop: "no_game" });
+    await expect(look()).rejects.toMatchObject({ status: 409, message: "There's no version of this game to play, so it can't go in yet. Send it back, or wait for the game's files." });
+    expect(await all()).toBe(kept);
+    expect(await counts()).toEqual(before);
+  } finally {
+    await db.game.update({ where, data: { state: "live", livePullId, pendingPullId: null, pendingSince: null, pullProblem: null } });
+    await db.staffAssignment.deleteMany({ where: { userId: maker } });
+  }
+});
+
+it("takes a yes only from someone who played it from here since it was sent, and a no from anyone", async () => {
+  const refused = { status: 400, message: "Play it yourself first. A person plays everything that gets in." }, other = await checker(), where = { id: gameId };
+  const { state, livePullId } = await db.game.findUniqueOrThrow({ where });
+  for (const [kind, send] of [["extra", sentExtra], ["achievement", sentAward]] as const) {
+    const { id } = await send(), back = await send(), waits = await send();
+    // Someone else did, they did before it was sent, and they opened the game from its own case.
+    await played(db, { kind, id }, [other], at);
+    await played(db, { kind, id }, [staff], new Date(+at - 1));
+    await played(db, { kind: "game", id: gameId }, [staff], at);
+    const before = await kept();
+    await expect(decide(id, yes())).rejects.toMatchObject(refused);
+    expect(await kept()).toBe(before);
+    await checks.lookListing(pressBy(staff), id, 1);
+    await decide(id, yes());
+    await decide(back.id, no(["rude"]));
+    // One in a game that isn't out, whose own version they play.
+    await db.game.update({ where, data: { state: "waiting", livePullId: null, pendingPullId: livePullId, pendingSince: at } });
+    try {
+      await expect(decide(waits.id, yes())).rejects.toMatchObject(refused);
+      await checks.lookListing(pressBy(staff), waits.id, 1);
+      await decide(waits.id, yes());
+    } finally { await db.game.update({ where, data: { state, livePullId, pendingPullId: null, pendingSince: null } }); }
+    expect((await Promise.all([id, back.id, waits.id].map(answers))).flat().map(({ decision }) => decision)).toEqual(["accepted", "sent_back", "accepted"]);
+  }
+});
+
 it("puts a new extra in the store with its draft's id, so its picture and its address still work", () => inside(async () => {
   const key = pictureKey(), { id, code } = await extra({ pictureKey: key, kind: "pass", lastDay: new Date("2027-03-31T00:00:00Z"), version: 3 });
   const last = await db.gameExtra.findFirstOrThrow({ where: { gameId }, orderBy: { position: "desc" } });
   expect(await extraPicture(key, null)).toBeNull();
-  expect(await decide(id, yes(3))).toEqual({ says: "Accepted. It's out now." });
+  expect(await decide(id, yes(3))).toEqual({ says: "Accepted." });
   expect(await db.gameExtra.findUnique({ where: { id } })).toMatchObject({ gameId, code, kind: "pass", name: "Level", says: "One more level.", priceCents: 299, pictureKey: key,
     lastDay: new Date("2027-03-31T00:00:00Z"), version: 3, position: last.position + 1, offAt: null, acceptedAt: at });
   expect(await db.extraDraft.count({ where: { id } })).toBe(0);
@@ -98,6 +183,7 @@ it("puts a new extra in the store with its draft's id, so its picture and its ad
 
 it("changes the extra that is out, raises its version, and lets go of its old picture", async () => {
   const where = { id: hats.id }, before = await db.gameExtra.findUniqueOrThrow({ where });
+  await played(db, { kind: "extra", id: newPrice.id }, [staff], at);
   await decide(newPrice.id, yes(2));
   expect(await db.gameExtra.findUnique({ where })).toMatchObject({ ...before, updatedAt: expect.any(Date), priceCents: 299, version: 2, acceptedAt: at });
   expect(await db.gameExtra.count({ where: { code: hats.code } })).toBe(1);
@@ -117,6 +203,7 @@ it("changes the extra that is out, raises its version, and lets go of its old pi
 
 it("puts out a new achievement and changes one that is out, and whoever earned it keeps it", () => inside(async () => {
   const last = await db.gameAchievement.findFirstOrThrow({ where: { gameId }, orderBy: { position: "desc" } }), { id, code, title, description } = ACHIEVEMENT_DRAFT;
+  await played(db, { kind: "achievement", id }, [staff], at);
   await decide(id, yes());
   expect(await db.gameAchievement.findUnique({ where: { id } })).toMatchObject({ gameId, code, title, description, hidden: false, retired: false, position: last.position + 1 });
   await db.playerAchievement.create({ data: { achievementId: id, userId: staff, earnedAt: at } });
@@ -166,11 +253,11 @@ it("tells its maker in their Studio inbox, once for each answer, with why it cam
   const news = async (...names: string[]) => (await forMaker(maker, { clock })).notices.flatMap(one => one.kind === "listing" && names.includes(one.name) ? [one] : []);
   await decide(hats.id, no(["not_as_said", "something_else"], "  The hats are blue. "));
   await decide(cloud.id, no(["not_this_game"]));
-  const told = { id: expect.any(String), at: at.toISOString(), kind: "listing", fresh: true, game: "Test Frog Hop", accepted: false };
+  const told = { id: expect.any(String), at: at.toISOString(), kind: "listing", fresh: true, game: "Test Frog Hop", slug: "test-store-frog", accepted: false };
   // Nothing here says who answered.
-  const back = { ...told, name: "Cloud hats", why: "What players get isn't what you wrote. Change the words or your game. The hats are blue." };
+  const back = { ...told, opens: "store/" + hats.id, name: "Cloud hats", why: "What players get isn't what you wrote. Change the words or your game. The hats are blue." };
   expect(await news("Cloud hats")).toEqual([back] as never);
-  expect(await news("High cloud")).toEqual([{ ...told, name: "High cloud", why: "This isn't about Test Frog Hop. Say what it is in your game." }] as never);
+  expect(await news("High cloud")).toEqual([{ ...told, opens: "achievements/" + cloud.id, name: "High cloud", why: "This isn't about Test Frog Hop. Say what it is in your game." }] as never);
 
   // Sent again as it is. An answer that is refused says nothing, and one that is kept says so once.
   await makingExtras(files, await own(), clock).send({ id: hats.id });
@@ -181,7 +268,7 @@ it("tells its maker in their Studio inbox, once for each answer, with why it cam
   expect(await studioInboxCount(maker, clock)).toBe(before + 3);
   // One its maker deletes has only its code left.
   await makingAchievements(await own(), { clock }).remove({ id: cloud.id });
-  expect(await news("High cloud", cloud.code)).toMatchObject([{ name: cloud.code }]);
+  expect(await news("High cloud", cloud.code)).toMatchObject([{ name: cloud.code, opens: null }]);
 
   expect((await forMaker(maker, { clock, show: "needs" })).notices).toEqual([]);
   expect((await forMaker(staff, { clock })).notices).toEqual([]);
@@ -200,7 +287,12 @@ it("tells a maker every answer, and never gives a deleted one the name of anothe
   const first = await extra({ name: "Rude pond" });
   for (const [id, version] of [[change.id, 2], [other.id, 1], [first.id, 1]] as const) await decide(id, no(["rude"], undefined, version));
   expect(await names()).toEqual(expect.arrayContaining(["Rude cave", "Rude climb", "Rude pond"]));
+  // A change opens the one it is to, and a new one opens itself, as long as it is there.
+  const opens = async () => (await forMaker(maker, { clock })).notices.flatMap(one => one.kind === "listing" && ["Rude cave", "Rude climb", "Rude pond", code].includes(one.name) ? [one.opens] : []);
+  expect((await opens()).sort()).toEqual(["store/" + extraId, "store/" + first.id, "achievements/" + out.id].sort());
   await db.extraDraft.deleteMany({ where: { id: { in: [change.id, first.id] } } });
+  // The deleted change has only its code, which opens nothing.
+  expect((await opens()).sort()).toEqual(["achievements/" + out.id, null]);
   await db.achievementDraft.delete({ where: { id: other.id } });
   await decide((await extra({ code: first.code, name: "Kind pond" })).id, yes());
   const now = await names();
@@ -215,6 +307,29 @@ it("tells a maker every answer, and never gives a deleted one the name of anothe
     decision: "sent_back" as const, reasons: ["rude"], byId: staff, at })) });
   expect((await forMaker(busy, { clock })).notices).toHaveLength(130);
   expect(await studioInboxCount(busy, clock)).toBe(130);
+}));
+
+it("keeps why one came back beside it while its maker works on it, until it is sent again", () => inside(async () => {
+  const owner = await own(), extras = makingExtras(files, owner, clock), awards = makingAchievements(owner, { open: true, clock });
+  const { id: extraId, code } = await db.gameExtra.create({ data: { gameId, code: `level-${++made}`, kind: "keep", name: "Cave", says: "One more level.", priceCents: 199, position: 60, version: 1, acceptedAt: at } });
+  const change = await extra({ extraId, code, version: 2 }), fresh = await extra(), climb = await award();
+  const whys = async () => {
+    const rows = [...await withReasons(owner, await extras.list()), ...await withReasons(owner, await awards.list())];
+    return [extraId, fresh.id, climb.id].map(id => rows.find(row => row.id === id)!.why);
+  };
+  expect(await whys()).toEqual([null, null, null]);
+  await decide(change.id, no(["something_else"], "Say how big the cave is.", 2));
+  await decide(fresh.id, no(["not_as_said"]));
+  await decide(climb.id, no(["not_this_game"]));
+  const said = ["Say how big the cave is.", "What players get isn't what you wrote. Change the words or your game.", "This isn't about Test Frog Hop. Say what it is in your game."];
+  expect(await whys()).toEqual(said);
+  for (const id of [extraId, fresh.id]) await extras.change({ id }, { says: "A cave of ten rooms." });
+  await awards.change({ id: climb.id }, { how: "Climb the oak." });
+  expect(await whys()).toEqual(said);
+  await extras.send({ id: extraId });
+  await extras.send({ id: fresh.id });
+  await awards.send({ id: climb.id });
+  expect(await whys()).toEqual([null, null, null]);
 }));
 
 it("refuses an old version, one that doesn't wait, a person's own and half an answer, and changes nothing", async () => {
@@ -233,6 +348,7 @@ it("refuses an old version, one that doesn't wait, a person's own and half an an
   for (const { id } of [...still, { id: sky.id + "x" }]) await expect(decide(id, yes())).rejects.toMatchObject(CHANGED);
   expect(await kept()).toBe(before);
   // Nobody else could decide it, so its maker may, and the line says so.
+  await played(db, { kind: "extra", id: waiting[0]!.id }, [maker], at);
   await checks.decideListing({ ...pressBy(maker), alone: async () => true }, waiting[0]!.id, yes(2));
   expect(await lines(waiting[0]!.id)).toMatchObject([{ actorId: maker, doneAlone: true }]);
 });
@@ -255,7 +371,7 @@ it("never puts a changed price out under a version that is out, or a lower one",
 it("refuses a yes to a season that is over in Chicago, which staff can send back", async () => {
   const season = (day: string) => extra({ kind: "pass", lastDay: new Date(day + "T00:00:00Z") });
   const over = await season("2026-12-19"), before = await kept();
-  await expect(decide(over.id, yes())).rejects.toMatchObject({ status: 409, message: "This season is already over. Send it back so its maker can pick a new last day." });
+  await expect(decide(over.id, yes())).rejects.toMatchObject({ status: 400, message: "This season is already over. Send it back so its maker can pick a new last day." });
   expect(await kept()).toBe(before);
   expect(await decide(over.id, no(["something_else"], "Pick a new last day."))).toEqual({ says: "Sent back. We told the maker." });
 
@@ -270,7 +386,7 @@ it("refuses a yes to a season that is over in Chicago, which staff can send back
 it("lets nothing in that nobody can play, and still sends it back", async () => {
   const where = { id: gameId }, { state, livePullId, pendingPullId, pendingSince, pullProblem } = await db.game.findUniqueOrThrow({ where });
   const waiting = { state: "waiting", livePullId: null, pendingPullId: livePullId, pendingSince: at, pullProblem: null } as const;
-  const refused = { status: 409, message: "There's no version of this game to play, so it can't go in yet. Send it back, or wait for the game's files." };
+  const refused = { status: 400, message: "There's no version of this game to play, so it can't go in yet. Send it back, or wait for the game's files." };
   const drafts = [await extra(), await award()], back = [await extra(), await award()];
   try {
     for (const nothing of [{ pendingPullId: null }, { pendingSince: null }, { pullProblem: "Add your game's files first." }]) {
@@ -293,11 +409,11 @@ it("lets no achievement in while production takes none, and still sends it back 
   const answer = (id: string, call: ListingCall) => live.decideListing(pressBy(staff), id, call);
   if (COVERED_SINCE === null) {
     const before = await kept();
-    await expect(answer(one.id, yes())).rejects.toMatchObject({ status: 409, message: "Ruken doesn't take achievements yet. This one can wait, or you can send it back." });
+    await expect(answer(one.id, yes())).rejects.toMatchObject({ status: 400, message: "Ruken doesn't take achievements yet. This one can wait, or you can send it back." });
     expect(await kept()).toBe(before);
   }
   expect(await answer(one.id, no(["rude"]))).toEqual({ says: "Sent back. We told the maker." });
-  expect(await answer(hat.id, yes())).toEqual({ says: "Accepted. It's out now." });
+  expect(await answer(hat.id, yes())).toEqual({ says: "Accepted." });
 });
 
 it("keeps nothing of an answer whose line can't be kept", async () => {

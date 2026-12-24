@@ -181,7 +181,9 @@ function studioNotices(userId: string, now: Date) {
  */
 function listingNews(userId: string, now: Date) {
   return sql`
-    SELECT c.id, 'listing' AS kind, c.at, c.at > coalesce(s."studioSeenAt", 'epoch') AS fresh, c.kind::text AS about, g.name AS game,
+    SELECT c.id, 'listing' AS kind, c.at, c.at > coalesce(s."studioSeenAt", 'epoch') AS fresh, c.kind::text AS about, g.name AS game, g.slug,
+      CASE WHEN g.state NOT IN ('taken_down', 'thrown_away') THEN CASE c.kind WHEN 'extra' THEN 'store/' || coalesce(x.id, xd."extraId", xd.id)
+        ELSE 'achievements/' || coalesce(a.id, ad."achievementId", ad.id) END END AS opens,
       c.decision = 'accepted' AS accepted, c.reasons, c.note,
       coalesce(xd.name, ad.title, CASE c.kind WHEN 'extra' THEN x.name ELSE a.title END, c.code) AS name
     FROM "ListingCheck" c JOIN "Game" g ON g.id = c."gameId" LEFT JOIN "InboxState" s ON s."userId" = g."makerUserId"

@@ -8,7 +8,7 @@ A real company's back office for a very small team, which may be one person. The
 
 ## What is built
 
-Slice 8 built these rooms. The server asks who may open a room on every read and every press.
+Slice 8 built these rooms, and Slice 9 added to them. The server asks who may open a room on every read and every press.
 
 | Room | Address | Opens for |
 |---|---|---|
@@ -29,9 +29,16 @@ Slice 8 built these rooms. The server asks who may open a room on every read and
 
 A tick adds one room's powers to a job: To check, Reports and safety, Help, Money, The whole record, Set up. Reports and safety opens Look up too, because a strike is given on the account. No tick gives the Owner room or the Staff room.
 
+**What Slice 9 added:**
+
+- To check also lists extras and achievements. Each opens at `/staff/store/<id>`: what is asked beside what players have now, and Play it yourself, with the extra locked and then unlocked, or the achievement's note. A yes asks once, and needs a person who played it since it was sent. A no needs a reason, and staff can tell the maker more.
+- Set up turns buying off for everyone, with a why. Turning it back on needs a second yes.
+- One game's store can be turned off with a why and on again, on the game's case in To check and on its reports. The games whose store is off are over the list of reports, for whoever may turn one on again. What people bought stays theirs.
+- An account shows whether someone is a member and how many extras they bought. Which ones comes after a why.
+
 **Drawn, not built yet:** Money, Help, Law, Tell people, Numbers, countries, editing the rule book, fan clips, verified ticks, age checks, AccessCheck, SideBySide, the staff game page beyond the case in To check, the payment page, a text to staff (when they are added, or sign in somewhere new), and the AI's account summaries and drafted answers. Section 14.2 of the spec says where each one goes.
 
-**Built, off on the live site:** the AI (its findings, its hide, its send-backs, the Ask box and the morning brief), refunds, and the place for an outside check of pictures, which has no service behind it. Each waits for its own card or slice. Until then people decide everything. New pictures and banners show at once, and links are checked by Ruken's own rules about the address.
+**Built, off on the live site:** the AI (its findings, its hide, its send-backs, the Ask box and the morning brief), refunds (built whole, with a made-up provider on previews), buying and the store's switches, and the place for an outside check of pictures, which has no service behind it. Each waits for its own card or slice. Until then people decide everything. New pictures and banners show at once, and links are checked by Ruken's own rules about the address.
 
 ### Locks: accounts first, then the post
 
@@ -65,7 +72,7 @@ Only here:
 | **MoneyPage** (Ruken's) | money in, what Ruken keeps and why, where the money went, by month or year | `#rmoney` |
 | **MonthClose** | close a month: checked by Ruken AI, then two people | `#mclose` |
 | **CashOut** | cash out Ruken's share: how much, as cash or USDC, asked of a second person | `#rcash` |
-| **SwitchBoard** | the big off switches: fan clip uploads, new sign-ups, buying, payouts, new games, live streams, the AI helper, the AI game check; and one game or one store. Built: new sign-ups, buying, new games, the AI game checker, the AI's send-backs, the AI's hide | `#switches` |
+| **SwitchBoard** | the big off switches: fan clip uploads, new sign-ups, buying, payouts, new games, live streams, the AI helper, the AI game check; and one game or one store. Built: one game's store (on the game's case and its reports, not in Set up), new sign-ups, buying, new games, the AI game checker, the AI's send-backs, the AI's hide | `#switches` |
 | **CountryList** | where Ruken is open, with each country's languages, texts and money | `#countries`, `.onectry` |
 | **RuleBook** | strikes, what always needs a person, and the words we send (reasons for games, fan clips, reports; Help's saved answers) | `#rulesr` |
 | **AIPage** | what the AI may do alone (quick calls), what it drafts, what it never does; its limit; this week's spot checks | `#ourai` |

@@ -76,16 +76,28 @@ sending with `set moon-run address new-address`. For online play choose
   to delete a new one or a change.
   `extras send moon-run crater-pack` sends it for a check. It needs a name, what players get and a price, and you
   have to send your game first. We'll tell you in your Studio inbox when it's checked. If you change it while it
-  waits, send it again.
+  waits, send it again. If we send it back, `extras moon-run` says why until you send it again. It also says
+  when players can't see your store because we turned it off, you took your game off Ruken or buying isn't open yet.
+  It gives no other reason. Players can't see your store before your game is out either: while it's a draft, waits
+  for its first check or has a later release date.
 
 - Run `achievements moon-run` to see what players can earn and how many of them have each one. Add one with
   `achievements add moon-run "Coin keeper" --how "Finish a level with every coin"`. Add `--secret yes` to hide it
   until a player earns it. Its code works as an extra's does. `achievements change moon-run coin-keeper` takes the
   same flags, and players keep the one that is out until we've checked the change. Use `achievements remove` to
   delete a new one or a change. `achievements send moon-run coin-keeper` sends it for a check, as with an extra,
-  once it says how to earn it. If Ruken doesn't take achievements yet, it says so and keeps what you made.
+  once it says how to earn it, and `achievements moon-run` says why if we send it back. If Ruken doesn't take
+  achievements yet, it says so and keeps what you made.
   `achievements retire` is for a live one, and asks for its code first: players who
-  have it keep it, nobody new can earn it, and you can't bring it back.
+  have it keep it, nobody new can earn it, and you can't bring it back. If you have a
+  change to it, that is deleted too.
+
+- Run `kit moon-run` to see the stats and events your game reports for Numbers in Studio. A stat is a player's best
+  score or time: `kit add moon-run stat "Best time" --better lower`. Without `--better lower`, higher is better. An
+  event is something that happens: `kit add moon-run event "Level 3 done"`. Its code works as an extra's does, but it
+  never changes. A game can have 20 of them, with the ones you stopped. `kit stop moon-run stat best-time` asks for its
+  code first: nothing more is kept for it, and its numbers stay. Add its code again to start it again. If Ruken doesn't
+  keep stats and events yet, `kit add` says so.
 
 - If we send a game back or take it down and you think we got it wrong, run
   `look-again moon-run "Why you think so"`. We'll look at it again. You can ask once for each decision.
@@ -116,4 +128,4 @@ For `set_answer`, supply the game address in `game`, the answer name in
 You must run `npx ruken agree <game>`, `npx ruken throw-away <game>` and
 `npx ruken page take-down` yourself. The tools `take_off` and
 `delete_left_files` require `confirm` to match `game` exactly, and
-`retire_achievement` requires it to match `code`.
+`retire_achievement` and `stop_signal` require it to match `code`.

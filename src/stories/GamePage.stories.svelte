@@ -26,8 +26,10 @@
     achievements: [
       { earned: true, retired: false, title: "First light", description: "Catch a star.", percent: 86 },
       { earned: false, retired: false, title: "A handful", description: "Catch five stars.", percent: 31 },
-      { earned: false, retired: false, title: null, description: null, percent: 4 },
+      { earned: false, retired: false, title: null, description: null, percent: "few" as const },
       { earned: true, retired: true, title: "Old bridge", description: "Cross the old bridge.", percent: 9 },
+      { earned: true, retired: false, title: "Early bird", description: "Play in the first week.", percent: null },
+      { earned: false, retired: false, title: "Night owl", description: "Play at midnight.", percent: null },
     ],
     more: [{ name: "Moss Runner", slug: "moss-runner", poster }],
   };

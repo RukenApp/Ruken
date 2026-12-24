@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { hashPassword } from "better-auth/crypto";
 import { checkPage } from "../inbox/check-page.ts";
+import { words } from "../../../src/lib/words/en.ts";
 import { accountFixture } from "../../support/accounts.ts";
 import { PAD, plugInPad, pressPad, walkTo } from "../../support/pad.ts";
 import { openApp, tabKey } from "../../support/phone.ts";
@@ -24,11 +25,12 @@ test("a member buys an extra once", async ({ page }) => {
     await expect(page).toHaveURL(store + "?buy=frog-island");
     await expect(card(page)).toContainText("This can't be refunded.");
     await checkPage(page);
-    await button(page, "Pay $2.99").click();
+    await expect(button(page, "Pay $2.99")).toBeDisabled();
+    await button(page, "Add a card").click();
     await works(page).click();
     await button(page, "Pay $2.99").dblclick();
     await drawn(page, "paid");
-    await expect(card(page)).toHaveAccessibleName("Frog Island is yours");
+    await expect(card(page)).toHaveAccessibleName("You got Frog Island");
     await checkPage(page);
     expect(await mine(who)).toEqual([["frog-island", 299]]);
     // A reload shows what is true, and pays nothing.
@@ -169,7 +171,7 @@ test("a signed-out person signs in and comes back to the store", async ({ page }
     await state("signin", "blank");
     await page.getByLabel("Phone number", { exact: true }).fill(phone);
     await page.getByLabel("Password").and(page.locator("input")).fill(password);
-    await button(page, "Sign in").click();
+    await button(page, words.gettingIn.signIn).click();
     // They aren't a member yet, so joining comes first. Then the same extra is open again, with nothing started.
     const join = page.locator("[data-join]");
     await waitForState(join, "pick");
@@ -179,7 +181,11 @@ test("a signed-out person signs in and comes back to the store", async ({ page }
     expect(await db.extraCheckout.count({ where: { userId: id } })).toBe(0);
     await button(page, "Close").click();
     await expect(page).toHaveURL(store);
-  } finally { await cleanup(); }
+  } finally {
+    // The database keeps for good that somebody joined, so they stay and only give the number back.
+    await db.user.updateMany({ where: { id }, data: { phoneNumber: null, phoneNumberVerified: false } });
+    await cleanup();
+  }
 });
 
 test("an extra is bought with keys alone", async ({ page }) => {

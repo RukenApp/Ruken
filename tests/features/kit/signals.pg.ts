@@ -1,11 +1,14 @@
-import { afterAll, beforeAll, beforeEach, expect, it } from "bun:test";
+import * as sentry from "@sentry/sveltekit";
+import { afterAll, beforeAll, beforeEach, expect, it, spyOn } from "bun:test";
 import { GAMES, MEMBERS, seed, STORE_GAMES } from "../../../scripts/seed-preview.ts";
 import { gamePage, gamesRepository, ownGameOr404 } from "../../../src/features/games/games.ts";
-import { COVERED_SINCE, makingSignals, reportedNumbers, REPORTS_A_MINUTE, SIGNALS_MAX, takeReport, type Report } from "../../../src/features/kit/kit.ts";
+import { COVERED_SINCE, eventsMark, forgetEvents, FORGET_MS, makingSignals, reportedNumbers, REPORTS_A_MINUTE, SIGNALS_MAX, takeReport, type Report } from "../../../src/features/kit/kit.ts";
 import type { PlayBasis } from "../../../src/features/play/play.ts";
-import { readConsent } from "../../../src/features/shell/consent.ts";
+import { consentValue, readConsent } from "../../../src/features/shell/consent.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { DELETE } from "../../../src/routes/api/me/events/+server.ts";
 import { POST } from "../../../src/routes/api/play/report/+server.ts";
+import { load } from "../../../src/routes/make/[game]/numbers/+page.server.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
@@ -31,6 +34,7 @@ beforeEach(async () => {
   await database.prisma.playerStat.deleteMany({ where: { signal: { gameId: ours } } });
   await database.prisma.playerEvent.deleteMany({ where: { signal: { gameId: ours } } });
   await database.prisma.gameSignal.deleteMany({ where: { gameId: ours } });
+  await database.prisma.rateLimit.deleteMany({ where: { key: { startsWith: "api:events-forgotten:" } } });
   await database.prisma.playerAchievement.deleteMany({ where: { achievement: { gameId: game.id } } });
 });
 
@@ -137,6 +141,9 @@ it("keeps nothing its maker didn't list, stopped, or listed for another game or 
   await nothing("stopped");
 }));
 
+/** A yes to both switches as Ruken saves it now, so it is one to events also once `COVERED_SINCE` is set. */
+const YES = consentValue({ errors: true, analytics: true }, new Date());
+
 /** What the address answers in a play that begins now, because it reads the real time. */
 async function address(production: boolean) {
   clock = new TestClock(new Date().toISOString());
@@ -159,8 +166,85 @@ it("keeps an event only with the person's own yes, which the server reads from t
   // A best value is part of the person's account, so it needs no such yes.
   expect(await post(undefined, time(12))).toBe(204);
   expect(await bests()).toMatchObject([{ userId: one, best: 12 }]);
-  expect(await post("v2.9999-12-31.01", done)).toBe(204);
+  expect(await post(YES, done)).toBe(204);
   expect(await events()).toMatchObject([{ userId: one, times: 1 }]);
+}));
+
+it("deletes a person's events in every game on a no, and nothing else", () => inside(async () => {
+  const signals = await making(), { id: theirs } = await (await making(other)).add(DONE);
+  await signals.add(SCORE);
+  await signals.add(DONE);
+  const session = await play(one);
+  for (const said of [score(12), done]) await say(one, session, said);
+  await say(two, await play(two), done);
+  await database.prisma.playerEvent.create({ data: { signalId: theirs, userId: one, day: new Date(EVE), times: 4 } });
+  const award = await database.prisma.gameAchievement.findFirstOrThrow({ where: { gameId: game.id } });
+  await database.prisma.playerAchievement.create({ data: { achievementId: award.id, userId: one } });
+
+  clock.advance(1000);
+  // Pressed twice, and once more later.
+  await Promise.all([forgetEvents(one, clock), forgetEvents(one, clock)]);
+  await forgetEvents(one, clock);
+  expect(await events()).toEqual([{ userId: two, day: EVE, times: 1 }]);
+  expect(await bests()).toMatchObject([{ userId: one, best: 12 }]);
+  expect(await database.prisma.playerAchievement.count({ where: { userId: one, achievementId: award.id } })).toBe(1);
+}));
+
+it("keeps no event of a report that was on its way when the person said no", () => inside(async () => {
+  const signals = await making();
+  await signals.add(SCORE);
+  await signals.add(DONE);
+  const session = await play(one), before = new TestClock(START), late = report(session, { ...score(5), ...done });
+  await Promise.all([...Array.from({ length: 6 }, () => say(one, session, done)), forgetEvents(one, clock), ...Array.from({ length: 6 }, () => say(one, session, done))]);
+  expect(await events()).toEqual([]);
+  // One that began before the no and is only now written, and one that comes a little after it. Its best value counts.
+  clock.advance(FORGET_MS - 1);
+  await forgetEvents(one, clock);
+  for (const at of [before, clock]) expect(await takeReport({ userId: one, events: true }, late, at)).toBe(204);
+  expect(await events()).toEqual([]);
+  expect(await bests()).toMatchObject([{ userId: one, best: 5 }]);
+  // Another person's are kept meanwhile, and this person's again after a new yes.
+  await say(two, await play(two), done);
+  clock.advance(FORGET_MS);
+  await say(one, session, done);
+  expect((await events()).map(({ userId }) => userId).sort()).toEqual([one, two].sort());
+}));
+
+it("deletes up to the day of a no that comes late, so what a newer yes allowed stays, and takes one from the future as one from now", () => inside(async () => {
+  await (await making()).add(DONE);
+  await say(one, await play(one), done);
+  // They say no that evening, and the page can't reach the server. The next day they say yes, and play.
+  clock.advance({ hours: 24 });
+  const session = await play(one);
+  await say(one, session, done);
+  await forgetEvents(one, clock, 23 * 3_600_000);
+  expect(await events()).toEqual([{ userId: one, day: NEW_YEAR, times: 1 }]);
+  // Nothing is still on its way after so long, so the next one counts at once.
+  await say(one, session, done);
+  expect(await events()).toEqual([{ userId: one, day: NEW_YEAR, times: 2 }]);
+  await forgetEvents(one, clock, -48 * 3_600_000);
+  await say(one, session, done);
+  expect(await events()).toEqual([]);
+}));
+
+it("deletes at its address only for whoever is signed in and the page was opened for", () => inside(async () => {
+  const { id } = await (await making()).add(DONE), url = new URL("https://app.test/api/me/events");
+  const ask = async (locals: object, whose: string | undefined = eventsMark(one), origin = url.origin, ago?: unknown) => {
+    await database.prisma.playerEvent.deleteMany({ where: { signalId: id } });
+    await database.prisma.playerEvent.create({ data: { signalId: id, userId: one, day: new Date(EVE), times: 1 } });
+    const { status } = await DELETE({ url, locals: { choiceOf: null, ...locals },
+      request: new Request(url, { method: "DELETE", headers: { origin }, body: JSON.stringify({ whose, ago }) }) } as never);
+    return [status, (await events()).length];
+  };
+  expect(await ask({ choiceOf: one }, eventsMark(one), "https://evil.test")).toEqual([403, 1]);
+  expect(await ask({})).toEqual([401, 1]);
+  expect(await ask({ choiceOf: two }, eventsMark(two))).toEqual([204, 1]);
+  // Somebody else signed in since the page was opened, or it doesn't say whose.
+  for (const whose of [eventsMark(two), one, ""]) expect(await ask({ choiceOf: one }, whose), whose).toEqual([401, 1]);
+  expect(await ask({ choiceOf: one })).toEqual([204, 0]);
+  // The event is from a later day than a no of two days ago, or of any time before. What isn't a time counts as now.
+  for (const [ago, left] of [[2 * 86_400_000, 1], [Number.MAX_SAFE_INTEGER, 1], [0, 0], [-86_400_000, 0], ["2", 0], [null, 0], [1.5, 0]] as const)
+    expect(await ask({ choiceOf: one }, eventsMark(one), url.origin, ago), String(ago)).toEqual([204, left]);
 }));
 
 it("keeps nothing in production, and lets no maker add one, until Privacy covers it", () => inside(async () => {
@@ -168,18 +252,18 @@ it("keeps nothing in production, and lets no maker add one, until Privacy covers
   const { id } = await signals.add(TIME);
   await signals.add(DONE);
   const post = await address(true), open = COVERED_SINCE !== null;
-  const award = { kind: "achievement", code: "first", stats: undefined, events: undefined }, yes = "v2.9999-12-31.11";
+  const award = { kind: "achievement", code: "first", stats: undefined, events: undefined };
   // An achievement answers like a code nobody listed, so the page shows no note.
-  expect(await post(yes, award)).toBe(open ? 200 : 204);
-  for (const said of [time(12), done]) expect(await post(yes, said)).toBe(204);
+  expect(await post(YES, award)).toBe(open ? 200 : 204);
+  for (const said of [time(12), done]) expect(await post(YES, said)).toBe(204);
   expect(await bests()).toHaveLength(open ? 1 : 0);
   expect(await events()).toHaveLength(open ? 1 : 0);
   expect(await database.prisma.playerAchievement.count({ where: { userId: one, achievement: { gameId: game.id } } })).toBe(open ? 1 : 0);
 
-  const closed = await making(game, false);
-  await expect(closed.add(SCORE)).rejects.toMatchObject({ status: 404 });
+  const closed = await making(game, false), notYet = { status: 409, message: "You can't add stats and events yet." };
+  await expect(closed.add(SCORE)).rejects.toMatchObject(notYet);
   await closed.stop({ id });
-  await expect(closed.add(TIME)).rejects.toMatchObject({ status: 404 });
+  await expect(closed.add(TIME)).rejects.toMatchObject(notYet);
   expect((await closed.list()).map(({ code, stopped }) => [code, stopped])).toEqual([[TIME.code, true], [DONE.code, false]]);
 }));
 
@@ -312,7 +396,7 @@ it("counts the events of the period, today included, and the best values of all 
   }
 }));
 
-it("names the achievement most players earned and the rarest, with the game page's percent from the 50th player on", () => inside(async () => {
+it("names the achievement most players earned and the rarest once ten people have it, with the game page's percent from the 50th player on", () => inside(async () => {
   const owner = await own(game), db = database.prisma, at = new Date(START);
   const awards = await db.gameAchievement.findMany({ where: { gameId: game.id }, orderBy: { position: "asc" } });
   const [first, five, ten] = awards.map(({ id }) => id) as [string, string, string];
@@ -324,16 +408,19 @@ it("names the achievement most players earned and the rarest, with the game page
   for (const id of players.slice(0, 40)) await play(id);
   // Until somebody earns one, neither is named.
   expect(await award()).toEqual({ most: null, rarest: null });
+  await earn(ten, players.slice(0, 9));
+  expect(await award()).toEqual({ most: "Fewer than 10", rarest: "Fewer than 10" });
   await earn(five, players.slice(0, 30));
   await earn(first, players.slice(0, 20));
-  await earn(ten, players.slice(0, 9));
   // Too few players for a percent, as on the game's page.
-  expect(await award()).toEqual({ most: { name: "A handful", percent: null }, rarest: { name: "Constellation", percent: "Fewer than 10" } });
+  expect(await award()).toEqual({ most: { name: "A handful", percent: null }, rarest: "Fewer than 10" });
   for (const id of players.slice(40)) await play(id);
-  expect(await award()).toEqual({ most: { name: "A handful", percent: 30 }, rarest: { name: "Constellation", percent: 9 } });
+  expect(await award()).toEqual({ most: { name: "A handful", percent: 30 }, rarest: "Fewer than 10" });
   const page = await gamePage(game.slug, null);
   if (page.state !== "ready") throw new Error("Missing game");
-  expect(page.achievements.find(({ title }) => title === "Constellation")?.percent).toBe(9);
+  expect(page.achievements.find(({ title }) => title === "Constellation")?.percent).toBe("few");
+  await earn(ten, players.slice(9, 10));
+  expect(await award()).toEqual({ most: { name: "A handful", percent: 30 }, rarest: { name: "Constellation", percent: 10 } });
   await db.gameAchievement.updateMany({ where: { id: { in: [five, ten] } }, data: { retired: true } });
   try {
     expect(await award()).toEqual({ most: { name: "First light", percent: 20 }, rarest: null });
@@ -341,6 +428,33 @@ it("names the achievement most players earned and the rarest, with the game page
     await db.gameAchievement.updateMany({ where: { id: { in: [five, ten] } }, data: { retired: false } });
   }
 }), 30_000);
+
+it("gives Numbers what the game reported for the period it shows, and in production nothing until Privacy covers it", () => inside(async () => {
+  const { id } = await (await making()).add(DONE), today = Date.now(), ids = await people(10);
+  for (const [days, times] of [[0, 1], [20, 2]] as const)
+    await database.prisma.playerEvent.createMany({ data: ids.map(userId => ({ signalId: id, userId, day: new Date(today - days * 86_400_000), times })) });
+  const page = async (production: boolean, period = "") => {
+    const url = new URL("https://app.test/make/" + game.slug + "/numbers" + period);
+    return await load({ url, request: new Request(url), params: { game: game.slug }, setHeaders() {},
+      locals: { viewer: { userId: game.makerUserId }, root: { auth: { production } } } } as never) as { figures: { period: string }; reported: { events: unknown[] } | null };
+  };
+  for (const [asked, period, times] of [["", "7d", 10], ["?period=28d", "28d", 30], ["?period=never", "7d", 10]] as const) {
+    const { figures, reported } = await page(false, asked);
+    expect(figures.period).toBe(period);
+    expect(reported?.events).toMatchObject([{ name: DONE.name, people: 10, times }]);
+  }
+  expect((await page(true)).reported === null).toBe(COVERED_SINCE === null);
+  // The other numbers still show when these can't be read, and Ruken hears of it.
+  const heard = spyOn(sentry, "captureException").mockImplementation(() => "");
+  await database.prisma.$executeRawUnsafe('ALTER TABLE "GameSignal" RENAME TO "Away"');
+  try {
+    expect(await page(false)).toMatchObject({ figures: { period: "7d" }, reported: "failed" });
+    expect(heard).toHaveBeenCalledTimes(1);
+  } finally {
+    await database.prisma.$executeRawUnsafe('ALTER TABLE "Away" RENAME TO "GameSignal"');
+    heard.mockRestore();
+  }
+}));
 
 it("shows the seed's twelve people", () => inside(async () => {
   const numbers = await reportedNumbers(await own(STORE_GAMES[0]!), "all", clock);

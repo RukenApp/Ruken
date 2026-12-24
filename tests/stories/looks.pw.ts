@@ -4,6 +4,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { words } from "../../src/lib/words/en.ts";
 import { viewportProblems } from "../support/layout.ts";
 import { PAD, plugInPad, pressPad } from "../support/pad.ts";
 import { LAYOUTS } from "../support/phone.ts";
@@ -321,7 +322,7 @@ test("a small phone shows a whole line of the Record, and says who sees what und
   await expect(page.locator("section ~ .note")).toContainText("Everyone else sees only their own.");
 });
 
-for (const name of ["CaseScreen own", "ReportCase own", "PostCase own", "HelpCase own"])
+for (const name of ["CaseScreen own", "ListingCase own", "ReportCase own", "PostCase own", "HelpCase own"])
   test(`the decision card says it is not theirs: ${name}`, async ({ page }) => {
     await open(page, name);
     const card = page.locator(".tile", { hasText: "so someone else decides." });
@@ -409,6 +410,27 @@ test("Let it in asks once, and sends nothing until then", async ({ page }) => {
   expect(sent).toBe(1);
 });
 
+for (const [name, asks] of [["ListingCase extra", "Let Sky levels in? Your yes counts right away."], ["ListingCase change", "Let the changes to Sky levels in? Your yes counts right away."],
+  ["ListingCase achievement", "Let Dry feet in? Your yes counts right away."]] as const)
+  test(`letting in what a maker adds asks once too, and sends nothing until then: ${name}`, async ({ page }) => {
+    const sent: unknown[] = [];
+    await page.route("**/api/staff/listings/*", route => { sent.push(route.request().postDataJSON()); return route.fulfill({ json: { says: "Accepted." } }); });
+    await open(page, name);
+    const call = page.locator(".tile", { hasText: "Your call" }), card = page.getByRole("dialog");
+    await call.getByRole("button", { name: "Let it in" }).click();
+    await expect(card).toContainText("Sure?");
+    await expect(card).toContainText(asks);
+    await card.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(card).toHaveCount(0);
+    expect(sent).toEqual([]);
+    await call.getByRole("button", { name: "Let it in" }).click();
+    await card.getByRole("button", { name: "Let it in" }).click();
+    await expect(card).toHaveCount(0);
+    await expect(page.getByRole("status")).toHaveText("Accepted.");
+    await expect(page.getByRole("status")).toBeFocused();
+    expect(sent).toEqual([{ version: 2, decision: "accepted" }]);
+  });
+
 for (const [name, said, buttons] of [["CaseScreen decided", /Sam let .+ in/, 0], ["CaseScreen sent back by Ruken", /Ruken sent .+ back/, 0], ["CaseScreen let in, and out", /Sam let .+ in/, 1]] as const)
   test(`a decided game says what was decided, by whom and when: ${name}`, async ({ page }) => {
     await open(page, name);
@@ -424,6 +446,81 @@ test("the decision card of a game whose newest files didn't copy has no buttons,
   const card = page.locator(".tile", { hasText: "Your call" });
   await expect(card).toContainText("The newest files didn't copy. The maker has to fix them first.");
   await expect(card.getByRole("button")).toHaveCount(0);
+});
+
+for (const [name, why] of [["season over", "This season is already over."], ["no game", "There's no version of this game to play"]] as const)
+  test(`an extra that can't go in can only be sent back, and says why: ${name}`, async ({ page }) => {
+    await open(page, "ListingCase " + name);
+    const card = page.locator(".tile", { hasText: "Your call" });
+    await expect(card).toContainText(why);
+    await expect(card.getByRole("button")).toHaveText(["Send it back"]);
+    await expect(page.getByRole("button", { name: "Play it yourself" })).toHaveCount(name === "no game" ? 0 : 1);
+  });
+
+test("an extra whose game lost its last version meanwhile says why it can't go in, and can still be sent back", async ({ page }) => {
+  const says = "There's no version of this game to play, so it can't go in yet. Send it back, or wait for the game's files.";
+  await page.route("**/api/staff/listings/*", route => route.fulfill({ status: 400, json: { says } }));
+  await open(page, "ListingCase let in");
+  const card = page.getByRole("dialog");
+  await card.getByRole("button", { name: "Let it in" }).click();
+  await expect(card.getByRole("alert")).toHaveText(says);
+  await card.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await page.getByRole("button", { name: "Send it back" }).click();
+  await expect(page.getByRole("dialog").getByRole("textbox", { name: "Tell the maker more" })).toBeVisible();
+});
+
+test("a changed extra shows its new price beside the one in the store", async ({ page }) => {
+  await open(page, "ListingCase change");
+  const tile = (title: string) => page.locator("[data-listing] .tile").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+  await expect(tile("Waiting")).toContainText("$4.99");
+  await expect(tile("In the store now")).toContainText("$2.99");
+  await expect(page.locator(".tile", { hasText: "What changed" })).toContainText("Picture · Price");
+  // Its new picture is blurred until a tap, as every picture that waits is. The one players see already isn't.
+  const look = tile("Waiting").locator("[data-blur]");
+  await expect(look).toHaveAttribute("data-blur", "on");
+  await look.click();
+  await expect(look).toHaveAttribute("data-blur", "off");
+  await expect(tile("In the store now").locator("img")).toHaveCount(1);
+  await expect(tile("In the store now").locator("[data-blur]")).toHaveCount(0);
+});
+
+for (const [name, version] of [["extra", "This is the version players have now."], ["game not out", "The game isn't out yet."]] as const)
+  test(`the check says which version of the game is played: ${name}`, async ({ page }) => {
+    await open(page, "ListingCase " + name);
+    await expect(page.locator(".staff")).toContainText(version);
+  });
+
+test("a game that can't be opened says what the server said, or that it didn't work", async ({ page }) => {
+  let answer: object | undefined = { says: "It changed since you looked. Look again." };
+  await page.route("**/api/staff/listings/*", route => route.fulfill(answer ? { status: 409, json: answer } : { status: 404 }));
+  await open(page, "ListingCase extra");
+  const play = page.getByRole("button", { name: "Play it yourself" });
+  await play.click();
+  await expect(page.getByRole("alert")).toHaveText("It changed since you looked. Look again.");
+  answer = undefined;
+  await play.click();
+  await expect(page.getByRole("alert")).toHaveText("That didn't work. Try again.");
+});
+
+test("an extra its maker changed meanwhile says so, and takes no other press", async ({ page }) => {
+  const sent: unknown[] = [], says = "The maker changed this. Look at the new one.";
+  await page.route("**/api/staff/listings/*", route => { sent.push(route.request().postDataJSON()); return route.fulfill({ status: 409, json: { says } }); });
+  await open(page, "ListingCase send back");
+  const card = page.getByRole("dialog"), send = card.getByRole("button", { name: "Send it back" });
+  await send.click();
+  await expect(card.getByRole("alert")).toHaveText("Pick a reason.");
+  await card.getByRole("switch", { name: "Something else" }).click();
+  await send.click();
+  await expect(card.getByRole("alert")).toHaveText("Say what's wrong in your own words.");
+  expect(sent).toEqual([]);
+  await card.getByRole("textbox", { name: "Tell the maker more" }).fill("The clouds are missing.");
+  await send.click();
+  await expect(card).toHaveCount(0);
+  await expect(page.getByRole("status")).toHaveText(says);
+  await expect(page.getByRole("status")).toBeFocused();
+  await expect(page.locator(".tile", { hasText: "Your call" }).getByRole("button")).toHaveText(["To check"]);
+  expect(sent).toEqual([{ version: 2, decision: "sent_back", reasons: ["something_else"], note: "The clouds are missing." }]);
 });
 
 for (const name of ["PageCase ready", "PostCase review ready", "HelpCase ready"])
@@ -444,7 +541,7 @@ test("a help message reported again meanwhile asks to be opened again, and takes
   await expect(page.locator(".tile", { hasText: "Your call" }).getByRole("button")).toHaveCount(0);
 });
 
-for (const name of ["CaseScreen send back", "PostCase take down", "HelpCase confirming"])
+for (const name of ["CaseScreen send back", "ListingCase send back", "PostCase take down", "HelpCase confirming"])
   test(`a long card scrolls under its title, with its button in view: ${name}`, async ({ page }) => {
     await open(page, name, { width: 844, height: 390 });
     const body = page.locator("dialog .body");
@@ -528,6 +625,12 @@ test("Accounts/Settings shows the same Central time for sessions and computers",
     stamp + " · Unknown location", stamp + " · Texas", stamp + " · Texas",
   ]);
   await expect(page.getByText("Last used on " + stamp, { exact: true })).toBeVisible();
+});
+
+test("Accounts/Settings starts an older yes to Shows what people like off, as the cookie card does, and keeps the other answer", async ({ page }) => {
+  await open(page, "scook older yes", LAYOUTS.phone.viewport);
+  await expect(page.getByRole("switch", { name: words.cookies.breaks.title })).toBeChecked();
+  await expect(page.getByRole("switch", { name: words.cookies.likes.title })).not.toBeChecked();
 });
 
 test("Accounts/Settings gives the link location only once and shows the command as plain text", async ({ page }) => {

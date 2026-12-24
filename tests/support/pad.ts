@@ -110,7 +110,10 @@ export async function pressPad(page: Page, button: number, from?: string): Promi
     pad.tap(button);
     while (!pad.up(button)) await pad.frames(1);
     await pad.frames(2);
-  }, { button, from });
+  }, { button, from }).catch((error: unknown) => {
+    // A press that opens another page takes this one away before its release can be seen.
+    if (!String(error).includes("Execution context was destroyed")) throw error;
+  });
 }
 
 /** Holds a button down, or lets it go. */
@@ -124,9 +127,19 @@ export async function walkTo(page: Page, control: Locator) {
       const at = document.activeElement;
       if (at === to) return null;
       if (!at || at === document.body || at.matches("dialog")) return ["down" as const];
-      const here = at.getBoundingClientRect(), there = to.getBoundingClientRect();
-      const along = there.top >= here.bottom ? ["down" as const] : there.bottom <= here.top ? ["up" as const] : [];
-      const across = there.left >= here.right ? ["right" as const] : there.right <= here.left ? ["left" as const] : [];
+      const here = at.getBoundingClientRect();
+      let { top, right, bottom, left } = to.getBoundingClientRect();
+      // From outside the list it scrolls in, the way to one that is scrolled out of sight is into that list: from the
+      // buttons under a list, up, though the control itself lies further down.
+      for (let list = to.parentElement; list && !list.contains(at); list = list.parentElement) {
+        const { overflowX, overflowY } = getComputedStyle(list);
+        if (overflowX === "visible" && overflowY === "visible") continue;
+        const seen = list.getBoundingClientRect();
+        [top, bottom] = [top, bottom].map(y => Math.min(Math.max(y, seen.top), seen.bottom)) as [number, number];
+        [left, right] = [left, right].map(x => Math.min(Math.max(x, seen.left), seen.right)) as [number, number];
+      }
+      const along = top >= here.bottom ? ["down" as const] : bottom <= here.top ? ["up" as const] : [];
+      const across = left >= here.right ? ["right" as const] : right <= here.left ? ["left" as const] : [];
       return [...along, ...across];
     });
     if (!ways) return;

@@ -41,6 +41,10 @@ export async function player(page: Page) {
     earns: (achievementId: string) => db.playerAchievement.create({ data: { userId: id, achievementId } }),
     reports: () => db.gameReport.findMany({ where: { userId: id }, select: { reason: true, note: true } }),
     bought: () => db.extraPurchase.findMany({ where: { userId: id }, select: { priceCents: true, extra: { select: { code: true } } } }),
+    async event() {
+      const { id: signalId } = await db.gameSignal.findFirstOrThrow({ where: { kind: "event", code: "level-3-done", game: { slug: "test-store-frog" } } });
+      await db.playerEvent.create({ data: { signalId, userId: id, day: new Date("2026-12-01"), times: 1 } });
+    },
     async signals() {
       const [stats, events] = await Promise.all([db.playerStat.findMany({ where: { userId: id } }), db.playerEvent.findMany({ where: { userId: id } })]);
       return { stats: stats.map(({ best }) => best), events: events.map(({ times }) => times) };

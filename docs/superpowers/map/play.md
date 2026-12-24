@@ -1,6 +1,6 @@
 # Playing a game
 
-Part of the [component and architecture map](README.md). Mockup: `play.html` (63 states) with `loading.html#game`. Approved by the owner 2026-12-06 02:29 UTC; Extras and the achievement pop-up were added 2026-12-11. Slices: `play` (roadmap slice 3), `reviews` (slice 5), `store` (slice 9). Proposed address: `/play/<game>`.
+Part of the [component and architecture map](README.md). Mockup: `play.html` (63 states) with `loading.html#game`. Approved by the owner 2026-12-06 02:29 UTC; Extras and the achievement pop-up were added 2026-12-11. Slices: `play` (roadmap slice 3), `reviews` (slice 5), `store` (slice 9). Address: `/play/<game>`, and `/make/<game>/play` for a maker's own test. The rest of this page describes the mockup; [What Slice 9 built](#what-slice-9-built) says what the store and the kit look like in the code.
 
 The game takes the whole screen (as Xbox Game Pass does). Ruken keeps one small see-through "R" tab on the edge. Tapping it pauses the game and grows the Play card out of it.
 
@@ -16,8 +16,20 @@ Only here:
 | **EdgeTab** | the "R" on the edge. Tap opens the card. Drag it up or down the edge or across to the other side; it lifts and follows the finger | `.tab` (`#closed`, `#closedlow`, `#drag`, `#closedright`) |
 | **PlayCard** | solid felt card beside the tab, three groups: who (Paused, the game's name, maker, Follow), what to do (Sound, Full screen, reviews line, Extras), where to go (Keep playing, Game page, Start over, Report a problem). One main action, no X | `.card` |
 | **ExtrasList** | the game's store over the paused game: each extra with Buy, and what is already yours | `#xp` |
-| **AchievementPop** | a small note that slides in when an achievement is earned; a new game's says "New" instead of a percent | `#ach`, `#ach.anew` |
+| **AchievementPop** | a small note that slides in when an achievement is earned; a new game's says "New" instead of a percent, and one fewer than 10 players have says that | `#ach`, `#ach.anew` |
 | **UnlockedNote** | back in the game after buying: "Unlocked" | `#xgot` |
+
+## What Slice 9 built
+
+| Drawn | Built as |
+|---|---|
+| **AchievementPop** and **UnlockedNote** | one `PlayNote`: a line at the top edge that takes no focus and no press and leaves after 5 seconds. Its states are `hidden`, `achievement` (with a percent), `few` (fewer than 10 players have it), `new` (the game has fewer than 50 players) and `owned` |
+| **ExtrasList** | `ExtrasList`, behind Extras on the Play card. Someone sees it when the game has something on sale or they own something of it. While buying is off in production nobody has it |
+| The buy card, from Extras or opened by the game (`#xgame`) | `BuyFlow` over the paused game, the same machine as on the game page. A game can only ask: a card it opened can't be pressed at first, so a tap meant for the game buys nothing. After two such cards that were closed, that play opens no more of them |
+| How a game talks to Ruken | `static/kit.js` in the game and `bridge.ts` on the page: achievements, stats, events, what the player owns, and an ask to buy. At most 20 messages of a kind are heard in a second, and one it doesn't know is dropped |
+| A maker's own test | `/make/<game>/play`: everything starts locked, Buy and the notes say it is a test, and nothing is sent or kept |
+
+**Drawn, not built:** a saved card, the wallets and Coinflow's form (they need the paid-launch card), and the phone apps' prices (Slice 11). On a preview the payment is a made-up one. In production nobody can buy.
 
 ## State machines
 

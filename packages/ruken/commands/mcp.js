@@ -1,6 +1,7 @@
 import achievements from "../parity/achievements.json" with { type: "json" };
 import extras from "../parity/extras.json" with { type: "json" };
 import inbox from "../parity/inbox.json" with { type: "json" };
+import kit from "../parity/kit.json" with { type: "json" };
 import talks from "../parity/talks.json" with { type: "json" };
 import reviews from "../parity/reviews.json" with { type: "json" };
 import { createInterface } from "node:readline";
@@ -25,6 +26,7 @@ const inputs = {
   "extras picture": "game code file", "extras send": "game code", "extras take-off": "game code", "extras put-back": "game code", "extras remove": "game code",
   achievements: "game", "achievements add": "game name --code --how --secret", "achievements change": "game code --name --newCode --how --secret",
   "achievements send": "game code", "achievements retire": "game code confirm", "achievements remove": "game code",
+  kit: "game", "kit add": "game kind name --better --code", "kit stop": "game kind code confirm",
   inbox: "game", "inbox read": "game thread", "inbox answer": "game thread --words", "inbox report": "game thread message --reason --note",
   reviews: "game", "reviews answer": "game review words", "reviews report": "game review reason --note",
   talks: "game", "talks start": "game title --body", "talks pin": "game talk on?",
@@ -71,7 +73,7 @@ function tool(row) {
   return { command: row.command, fields, spec: { name: row.mcp, description: row.browser, inputSchema } };
 }
 
-const tools = [...account, ...games, ...github, ...page, ...media, ...look, ...playtest, ...numbers, ...inbox, ...talks, ...reviews, ...extras, ...achievements]
+const tools = [...account, ...games, ...github, ...page, ...media, ...look, ...playtest, ...numbers, ...inbox, ...talks, ...reviews, ...extras, ...achievements, ...kit]
   .filter(row => row.command !== "look banner" && row.mcp && !("browserOnly" in row && row.browserOnly)).map(tool);
 
 /** @param {string} text */

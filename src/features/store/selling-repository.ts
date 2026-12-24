@@ -48,6 +48,8 @@ function extraStore(tx: Prisma.TransactionClient, gameId: string) {
       return await tx.gameExtra.count({ where: { gameId, offAt: null } }) + await tx.extraDraft.count({ where: { gameId, extraId: null } });
     },
     canPlay: () => hasPlayable(tx, gameId),
+    /** Whether its maker took the game off Ruken. It keeps its last version, but there is no game to sell something in. */
+    gameIsOff: async () => await tx.game.count({ where: { id: gameId, state: "taken_off" } }) > 0,
     async addDraft(data: Partial<ExtraAnswers> & Pick<ExtraAnswers, "kind"> & { extraId?: string; version?: number }) {
       return (await tx.extraDraft.create({ data: { ...data, gameId }, select: { id: true } })).id;
     },
@@ -101,7 +103,7 @@ export async function changingExtras<T>(owner: MakerGame, work: (extras: ExtraSt
 export async function acceptExtra(tx: Prisma.TransactionClient, id: string, acceptedAt: Date): Promise<string | null> {
   const { gameId, extraId, code, kind, name, says, priceCents, pictureKey, lastDay, version } = await tx.extraDraft.findUniqueOrThrow({ where: { id } });
   if (code === null || name === null || says === null || priceCents === null) throw new Error("An extra that was sent is whole");
-  if (lastDay && lastDay.toISOString().slice(0, 10) < chicagoDayOf(+acceptedAt)) throw new GameError(pickSellingWords("en").check.over, 409);
+  if (lastDay && lastDay.toISOString().slice(0, 10) < chicagoDayOf(+acceptedAt)) throw new GameError(pickSellingWords("en").check.over);
   const data = { kind, name, says, priceCents, pictureKey, lastDay, version, acceptedAt }, where = { gameId };
   await tx.extraDraft.delete({ where: { id } });
   if (!extraId) {

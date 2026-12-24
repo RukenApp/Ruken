@@ -20,7 +20,7 @@
     full: boolean; canFull: boolean; onfull: () => void; onmute: () => void; onkeep: () => void;
     onback: () => void; onrestart: () => void;
     /** The game's extras, when it has any for this person. */
-    shop?: { title: string; whole: string; list: Snippet; onwhole: () => void }; initial?: Panel; sample?: "busy" | "failed" | "picked";
+    shop?: { title: string; whole?: string; list: Snippet; onwhole?: () => void }; initial?: Panel; sample?: "busy" | "failed" | "picked";
   } = $props();
   const words = getWords(), w = words.playCard, r = words.report;
   const reviews = getContext<{ line: () => string; body: Snippet<[() => void, () => void]> }>("play-reviews");
@@ -90,7 +90,7 @@
     <div class="body">{@render shop.list()}</div>
     <footer>
       <Button wide data-pad-first="" onclick={onkeep}><Icon name="play" filled />{w.keep}</Button>
-      <div class="links"><Button variant="link" onclick={shop.onwhole}>{shop.whole}</Button></div>
+      {#if shop.whole}<div class="links"><Button variant="link" onclick={shop.onwhole}>{shop.whole}</Button></div>{/if}
     </footer>
   {:else if panel === "open"}
     <header><strong>{w.paused}</strong><h2>{game.name}</h2></header>
@@ -195,6 +195,9 @@
   footer :global(.main) { min-height: var(--play-action); font-size: var(--play-action-text); }
   .links { display: flex; justify-content: space-evenly; }
   .links :global(.link) { font-size: var(--text-md); color: var(--pay-light); text-decoration: none; padding: 0 var(--space-1); }
+  @media (min-height: 31.3125rem) and (orientation: landscape) {
+    dialog[data-state="extras"] { width: min(var(--play-extras), 100% - 2 * var(--gap)); }
+  }
   @media (orientation: portrait) {
     dialog { width: min(var(--card-width-upright), 100% - 2 * var(--gap)); }
   }

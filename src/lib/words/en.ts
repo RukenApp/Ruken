@@ -404,6 +404,8 @@ export const words = {
     likes: { title: "Shows what people like", line: "Which screens people use, never who you are." },
     note: "No ads. We never sell your data.",
     save: "Save",
+    notDeleted: "It's off now, but the deleting didn't finish. Try again.",
+    signInToDelete: "It's off now. Sign in again, so we can delete what games told us.",
     keep: "What always stays",
     keeps: [
       { title: "That you're signed in", line: "So you don't sign in every time." },
@@ -511,7 +513,7 @@ export const words = {
     storeWaiting: "Say yes on the store's sheet",
     storeCancelled: "You didn't buy it. Nothing was taken.",
     storeFailed: "The store didn't take it. Nothing was taken.",
-    bought: (name: string) => `${name} is yours`,
+    bought: (name: string) => `You got ${name}`,
     playNow: "Play it now",
   },
   appeal: {

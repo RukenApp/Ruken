@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { Desk, StaffShell, type AskAiSample, type DeskView, type Shell, PostCase, type ReportedPost, ToCheck, CaseScreen, ReportsList, ReportCase, PageCase, type ReportedPage, type ReportQueue, type Queue, type Review, type Reported } from "../features/staff/staff.browser.ts";
+  import { Desk, StaffShell, type AskAiSample, type DeskView, type Shell, PostCase, type ReportedPost, ToCheck, CaseScreen, ListingCase, type Listing, ReportsList, ReportCase, PageCase, type ReportedPage, type ReportQueue, type Queue, type Review, type Reported } from "../features/staff/staff.browser.ts";
   import wide from "./clips/wide.mp4";
   import poster from "./clips/ladder/wide/poster.jpg";
   import shot from "../../tests/support/sample-game/0.jpg";
@@ -12,9 +12,19 @@
       { game: "soup-day", name: "Soup Day", maker: "Frog Friends", kind: "back", flagged: false, since: "2026-12-17T11:00Z" },
       { game: "rain-cats", name: "Rain Cats", maker: "Mia", kind: "update", flagged: false, since: "2026-12-17T17:30Z" },
     ],
+    listings: [
+      { id: "s".repeat(24), kind: "extra", name: "Sky levels", change: false, version: 1, game: { slug: "frog-hop", name: "Frog Hop" }, maker: "Pixel Fern", since: "2026-12-16T18:00Z" },
+      { id: "d".repeat(24), kind: "achievement", name: "Dry feet", change: true, version: 2, game: { slug: "frog-hop", name: "Frog Hop" }, maker: "Pixel Fern", since: "2026-12-17T16:00Z" },
+    ],
   };
+  const listed = { id: "s".repeat(24), version: 2, game: { slug: "frog-hop", name: "Frog Hop" }, maker: "Pixel Fern", plays: "live", stop: null, own: null, off: false } as const;
+  const clouds = { kind: "keep", name: "Sky levels", says: "Ten levels above the clouds.", priceCents: 299, picture: shot, lastDay: null } as const;
+  const extra: Listing = { ...listed, kind: "extra", code: "sky-levels", asked: clouds, out: null };
+  const change: Listing = { ...extra, asked: { ...clouds, priceCents: 499, picture: poster }, out: clouds };
+  const season: Listing = { ...extra, code: "season-2-pass", stop: "over", asked: { ...clouds, kind: "pass", name: "Season 2 pass", says: "Every level added this season.", lastDay: "2026-12-14" } };
+  const award: Listing = { ...listed, kind: "achievement", code: "dry-feet", asked: { name: "Dry feet", how: "Finish a level and never touch the water.", secret: true }, out: null };
   const view: Review = {
-    slug: "hop-lab", name: "Hop Lab", maker: "Pixel Fern", kind: "update", admitted: 2, version: "sample", ai: null, asked: null,
+    slug: "hop-lab", name: "Hop Lab", maker: "Pixel Fern", kind: "update", admitted: 2, version: "sample", ai: null, asked: null, store: null,
     waiting: true, decision: null, own: null, rest: null, canRemove: true, canPlay: true, parts: ["name", "one_line", "files", "about", "pictures"],
     rows: [
       { title: "One line", value: "Hop from one lily pad to the next.", before: null },
@@ -27,7 +37,10 @@
     findings: ["Says it plays without internet, but its files name play.example.com."],
   };
   const over = { waiting: false, canRemove: false, canPlay: false };
+  const storeOff = { by: "Theo", at: "2026-12-17T16:12Z", why: "Six people say the season pass never unlocks." };
+  const selling: Review = { ...view, waiting: false, canRemove: true, store: { maker: view.maker, off: null, can: true } };
   const reported: Reported = {
+    store: null,
     name: "Bog Bash", slug: "bog-bash", state: "live", maker: "Pixel Fern", oneLine: "Everyone jumps in the bog.", about: "A party game for one pond and up to eight frogs.", href: "#bog-bash",
     clips: [{ src: wide, poster, label: "Wide, for computers", held: false }], pictures: [{ src: shot, held: false }], version: "sample", ai: null, own: null, rest: null, canRemove: true, reports: [
       { reason: "ads", note: "There's an ad between levels.", changedAt: new Date("2026-12-17T10:00Z") },
@@ -52,7 +65,7 @@
   const withPictures: ReportedPage = { ...page, banner: shot,
     pictures: [{ kind: "photo", key: "photos/0000000000000001.jpg" }, { kind: "banner", key: "pages/banners/0000000000000001.jpg" }] };
   const row = { count: 1, version: "sample", own: null, taken: null, since: "2026-12-17T13:00Z" };
-  const reports: ReportQueue = { now: queue.now, rows: [
+  const reports: ReportQueue = { now: queue.now, stores: [], rows: [
     { ...row, kind: "game", id: "bog-bash", title: "Bog Bash", about: null, count: 14, since: "2026-12-15T17:00Z", taken: { you: false, name: "Ava" } },
     { ...row, kind: "page", id: "fastfrog", title: "Fast Frog", about: "@fastfrog", count: 6, since: "2026-12-16T15:00Z", taken: { you: true } },
     { ...row, kind: "review", id: "a", title: "The new level is way too hard.", about: "Moss Runner", count: 3 },
@@ -64,6 +77,8 @@
   const found = (state: "sure" | "fairly" | "unsure", verdict: "fine" | "no" | "unsure", saw = "") => ({ state, verdict, saw }) as const;
   const STATES = ["serious", "look", "lookOver", "fine"] as const;
   const looked = <T extends object>(rows: T[], all = true) => rows.map((row, i) => ({ ...row, seen: all ? STATES[i % 4] : STATES[i] }));
+  const stores: ReportQueue["stores"] = [{ slug: "bog-bash", name: "Bog Bash", by: "Theo", at: "2026-12-17T16:12Z" },
+    { slug: "hop-lab", name: "Hop Lab and the Very Long Way Back to the Old Lily Pond", by: null, at: "2026-12-16T09:30Z" }];
   const noGames: ReportQueue = { ...reports, rows: reports.rows.slice(1) };
   /** Every room there will be, for each job that sees it (staff spec, section 2.4). */
   const own = ["first_week", "practice", "how", "record"] as const, cases = ["games", "reports", "held", "safety"] as const;
@@ -85,7 +100,20 @@
 </script>
 
 <Story asChild name="ToCheck ready"><ToCheck onback={() => {}} view={queue} /></Story>
-<Story asChild name="ToCheck empty"><ToCheck onback={() => {}} view={{ ...queue, waiting: [] }} /></Story>
+<Story asChild name="ToCheck empty"><ToCheck onback={() => {}} view={{ ...queue, waiting: [], listings: [] }} /></Story>
+<Story asChild name="ToCheck extras alone"><ToCheck onback={() => {}} view={{ ...queue, waiting: [] }} /></Story>
+<Story asChild name="ListingCase extra"><ListingCase onback={() => {}} view={extra} /></Story>
+<Story asChild name="ListingCase change"><ListingCase onback={() => {}} view={change} /></Story>
+<Story asChild name="ListingCase change out of the store"><ListingCase onback={() => {}} view={{ ...change, off: true } as Listing} /></Story>
+<Story asChild name="ListingCase season over"><ListingCase onback={() => {}} view={season} /></Story>
+<Story asChild name="ListingCase no game"><ListingCase onback={() => {}} view={{ ...extra, plays: null, stop: "no_game" }} /></Story>
+<Story asChild name="ListingCase game not out"><ListingCase onback={() => {}} view={{ ...extra, plays: "waiting" }} /></Story>
+<Story asChild name="ListingCase achievement"><ListingCase onback={() => {}} view={award} /></Story>
+<Story asChild name="ListingCase achievement change"><ListingCase onback={() => {}} view={{ ...award, out: { name: "Dry feet", how: "Keep dry.", secret: false } } as Listing} /></Story>
+<Story asChild name="ListingCase own"><ListingCase onback={() => {}} view={{ ...extra, own: "yours" }} /></Story>
+<Story asChild name="ListingCase send back"><ListingCase onback={() => {}} view={extra} initial="sent_back" /></Story>
+<Story asChild name="ListingCase let in"><ListingCase onback={() => {}} view={extra} initial="accepted" /></Story>
+<Story asChild name="ListingCase let a change in"><ListingCase onback={() => {}} view={change} initial="accepted" /></Story>
 <Story asChild name="ToCheck sorted"><ToCheck onback={() => {}} view={{ ...queue, waiting: looked(queue.waiting) }} /></Story>
 <Story asChild name="CaseScreen AI sure"><CaseScreen onback={() => {}} view={{ ...view, ai: found("sure", "no", "wont_start") }} /></Story>
 <Story asChild name="CaseScreen asked again"><CaseScreen onback={() => {}} view={{ ...view, ai: found("sure", "no", "ads"), asked: { byAi: true, words: "It has no ads. That sign in level 2 is part of the story." } }} /></Story>
@@ -119,7 +147,9 @@
 <Story asChild name="ReportsList take all down"><ReportsList onback={() => {}} view={noGames} sample={{ picked: 1, ask: "down" }} /></Story>
 <Story asChild name="ReportsList some failed"><ReportsList onback={() => {}} view={reports} sample={{ results: ["failed", "gone", "changed", "limited"], said: "3 left up. 4 didn't go through. They're still in the list." }} /></Story>
 <Story asChild name="ReportsList picked again after some failed"><ReportsList onback={() => {}} view={noGames} sample={{ picked: 2, results: ["failed", "limited"], said: "1 taken down. We couldn't confirm 1." }} /></Story>
-<Story asChild name="ReportsList empty"><ReportsList onback={() => {}} view={{ now: queue.now, rows: [] }} /></Story>
+<Story asChild name="ReportsList empty"><ReportsList onback={() => {}} view={{ now: queue.now, rows: [], stores: [] }} /></Story>
+<Story asChild name="ReportsList stores off"><ReportsList onback={() => {}} view={{ ...reports, stores }} again={{ n: 2, others: 0 }} /></Story>
+<Story asChild name="ReportsList stores off, no reports"><ReportsList onback={() => {}} view={{ now: queue.now, rows: [], stores }} /></Story>
 <Story asChild name="PageCase ready"><PageCase onback={() => {}} view={page} /></Story>
 <Story asChild name="PageCase leave up"><PageCase onback={() => {}} view={page} sample={{ ask: "leave-up" }} /></Story>
 <Story asChild name="PageCase take down"><PageCase onback={() => {}} view={page} sample={{ ask: "take-down" }} /></Story>
@@ -140,6 +170,8 @@
 <Story asChild name="ReportCase only leave up"><ReportCase onback={() => {}} view={{ ...reported, canRemove: false, rest: "down_reported" }} /></Story>
 <Story asChild name="ReportCase take down"><ReportCase onback={() => {}} view={reported} initial="take-down" /></Story>
 <Story asChild name="ReportCase leave up"><ReportCase onback={() => {}} view={reported} initial="leave-up" /></Story>
+<Story asChild name="ReportCase store off, no reports"><ReportCase onback={() => {}} view={{ ...reported, reports: [], store: { maker: view.maker, off: storeOff, can: true } }} /></Story>
+<Story asChild name="ReportCase store on"><ReportCase onback={() => {}} view={{ ...reported, store: selling.store }} /></Story>
 <Story asChild name="PostCase review ready"><PostCase onback={() => {}} view={review} /></Story>
 <Story asChild name="PostCase answer ready"><PostCase onback={() => {}} view={answer} /></Story>
 <Story asChild name="PostCase talk ready"><PostCase onback={() => {}} view={talk} /></Story>
@@ -180,6 +212,13 @@
 <Story asChild name="Desk refund asks, read only"><StaffShell view={shell("read_only", "Lena")} current="desk"><Desk view={shell("read_only", "Lena")} desk={refunds} /></StaffShell></Story>
 <Story asChild name="Desk refund yes"><StaffShell view={shell("money", "Noor")} current="desk"><Desk view={shell("money", "Noor")} desk={refunds} sample={{ answer: "yes" }} /></StaffShell></Story>
 <Story asChild name="StaffShell queue"><StaffShell view={shell("checker", "Theo")} current="games"><ToCheck onback={() => {}} view={queue} /></StaffShell></Story>
+<Story asChild name="CaseScreen store on"><CaseScreen onback={() => {}} view={selling} /></Story>
+<Story asChild name="CaseScreen store off"><CaseScreen onback={() => {}} view={{ ...selling, store: { maker: view.maker, off: storeOff, can: true } }} /></Story>
+<Story asChild name="CaseScreen store off, not theirs"><CaseScreen onback={() => {}} view={{ ...selling, store: { maker: view.maker, off: { ...storeOff, by: null }, can: false } }} /></Story>
+<Story asChild name="CaseScreen store asking"><CaseScreen onback={() => {}} view={selling} store={{ asking: true }} /></Story>
+<Story asChild name="CaseScreen store no why"><CaseScreen onback={() => {}} view={selling} store={{ asking: true, says: "Say why first." }} /></Story>
+<Story asChild name="CaseScreen store saving"><CaseScreen onback={() => {}} view={selling} store={{ asking: true, typed: storeOff.why, saving: true }} /></Story>
+<Story asChild name="CaseScreen store failed"><CaseScreen onback={() => {}} view={{ ...selling, store: { maker: view.maker, off: storeOff, can: true } }} store={{ says: "We couldn’t confirm your decision. Try again." }} /></Story>
 <Story asChild name="StaffShell case"><StaffShell view={shell("checker", "Theo")} current="games"><CaseScreen onback={() => {}} {view} /></StaffShell></Story>
 <Story asChild name="StaffShell open owner"><StaffShell view={shell("owner")} current="games" sample={{ open: true }}><ToCheck onback={() => {}} view={queue} /></StaffShell></Story>
 <Story asChild name="StaffShell open long name"><StaffShell view={shell("checker", "Bartholomew Featherstonehaugh-Cholmondeley", true)} current="first_week" sample={{ open: true }}><Desk view={shell("checker")} desk={calm} /></StaffShell></Story>

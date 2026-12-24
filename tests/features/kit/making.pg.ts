@@ -1,6 +1,11 @@
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { createGames, gamesRepository, ownGameOr404, type MakerGame } from "../../../src/features/games/games.ts";
-import { ACHIEVEMENTS_MAX, listedAchievement, makingAchievements } from "../../../src/features/kit/kit.ts";
+import { ACHIEVEMENTS_MAX, COVERED_SINCE, listedAchievement, makingAchievements, makingSignals } from "../../../src/features/kit/kit.ts";
+import { POST as studioState } from "../../../src/routes/api/make/[game]/achievements/[award=id]/state/+server.ts";
+import { load as newPage } from "../../../src/routes/make/[game]/achievements/new/+page.server.ts";
+import { load as stepPage } from "../../../src/routes/make/[game]/achievements/[award=id]/[step=awardstep]/+page.server.ts";
+import { load as onePage } from "../../../src/routes/make/[game]/achievements/[award=id]/+page.server.ts";
+import { load as kitPage } from "../../../src/routes/make/[game]/kit/+page.server.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { sendGame } from "../../support/send-game.ts";
 import { TestClock } from "../../support/test-clock.ts";
@@ -42,13 +47,13 @@ const used = { status: 409, message: "Your game already uses that code. Pick ano
 it("saves an achievement answer by answer, with a code from its name until it was sent", () => inside(async () => {
   const { owner, making } = await studio();
   const { id, ...first } = await making.add({ name: "  Coin   keeper " });
-  expect(first).toEqual({ code: "coin-keeper", name: "Coin keeper", how: null, secret: false, state: "draft", words: "Not finished", percent: null, change: null });
+  expect(first).toEqual({ code: "coin-keeper", codeFixed: false, name: "Coin keeper", how: null, secret: false, state: "draft", words: "Not finished", percent: null, change: null });
   expect(await making.change({ code: "coin-keeper" }, { name: "Gold keeper", how: "Finish a level\nwith every coin.", secret: true }))
     .toMatchObject({ id, code: "gold-keeper", name: "Gold keeper", how: SHOWN.how, secret: true });
   // Sent once, its code is fixed. Changing what waits takes it back.
   for (const state of ["waiting", "sent_back"] as const) {
     await sent(id, state);
-    expect(await making.change({ id }, { name: `Silver ${state}` })).toMatchObject({ code: "gold-keeper", name: `Silver ${state}`, state: "draft" });
+    expect(await making.change({ id }, { name: `Silver ${state}` })).toMatchObject({ code: "gold-keeper", codeFixed: true, name: `Silver ${state}`, state: "draft" });
   }
   await expect(making.change({ id }, { code: "silver-keeper" }))
     .rejects.toMatchObject({ status: 409, message: "Its code can't change after you send it for a check, because your game may use it." });
@@ -122,7 +127,7 @@ it("holds 100 at once: live, waiting and unfinished ones count, and retired ones
 it("changes one that is out beside it, and nothing players see", () => inside(async () => {
   const { owner, making } = await studio(), before = await accepted(owner, "coin-keeper"), where = { id: before.id };
   expect(await making.change({ code: "coin-keeper" }, { name: "Gold keeper", secret: true })).toEqual({
-    ...SHOWN, id: before.id, code: "coin-keeper", state: "live", words: "Live", percent: null,
+    ...SHOWN, id: before.id, code: "coin-keeper", codeFixed: true, state: "live", words: "Live", percent: null,
     change: { name: "Gold keeper", how: SHOWN.how, secret: true, state: "draft", words: "Not finished" },
   });
   await making.change(where, { how: "Finish two levels with every coin." });
@@ -178,6 +183,62 @@ it("sends none until Ruken keeps what players earn, and leaves what its maker ma
   expect(await making.send({ code: "coin-keeper" })).toMatchObject({ secret: true, state: "waiting" });
 }));
 
+it("has no screen for one in Studio, and sends none from it, while production keeps nothing that players earn", () => inside(async () => {
+  const { owner, making } = await studio(), { id } = await making.add({ name: "Coin keeper", how: SHOWN.how }), before = await drafts(owner);
+  await sendGame(database.prisma, owner.id, at);
+  const url = new URL(`https://ruken.test/make/${owner.slug}/achievements`);
+  const asked = (production: boolean, body?: object) => ({
+    url, params: { game: owner.slug, award: id, step: "how" }, setHeaders() {}, locals: { viewer: { userId: owner.makerUserId }, root: { auth: { production } } },
+    request: new Request(url, { method: "POST", headers: { origin: url.origin }, body: JSON.stringify(body ?? {}) }),
+  }) as never;
+  const pages = [newPage, stepPage, onePage].map(load => async (production: boolean) => load(asked(production)));
+  const send = async (production: boolean) => studioState(asked(production, { action: "send", shown: { ...SHOWN, code: "coin-keeper" } }));
+  if (COVERED_SINCE === null) {
+    for (const load of pages) await expect(load(true)).rejects.toMatchObject({ status: 404 });
+    const answer = await send(true);
+    expect([answer.status, await answer.json()]).toEqual([409, { problem: "You can't send achievements for a check yet. What you made is saved." }]);
+    expect(await drafts(owner)).toEqual(before);
+  }
+  // A preview is open. One that was never sent goes on from its last question.
+  expect(await pages[0]!(false)).toMatchObject({ slug: owner.slug });
+  expect(await pages[1]!(false)).toMatchObject({ award: { id, codeFixed: false, why: null }, step: "how", onechange: false });
+  await expect(pages[2]!(false)).rejects.toMatchObject({ status: 303, location: `/make/${owner.slug}/achievements/${id}/secret` });
+  expect(await (await send(false)).json()).toMatchObject({ id, state: "waiting" });
+  expect(await pages[2]!(false)).toMatchObject({ award: { id, state: "waiting" }, off: false, inbox: false });
+  // A game its maker took off can only be read, one that was never sent too.
+  await making.add({ name: "Deep dig" });
+  await database.prisma.game.update({ where: { id: owner.id }, data: { state: "taken_off" } });
+  await expect(pages[0]!(false)).rejects.toMatchObject({ status: 303, location: `/make/${owner.slug}/achievements` });
+  await expect(pages[1]!(false)).rejects.toMatchObject({ status: 303, location: `/make/${owner.slug}/achievements/${id}` });
+  expect(await pages[2]!(false)).toMatchObject({ award: { id }, off: true });
+}));
+
+it("reads for the kit page what a game has, and no achievement, stat or event while production keeps none", () => inside(async () => {
+  const { owner, making } = await studio();
+  await accepted(owner, "coin-keeper");
+  await making.add({ name: "Deep dig" });
+  const signals = makingSignals(owner, true), best = await signals.add({ kind: "stat", name: "Best time", lowerIsBetter: true });
+  const done = await signals.stop({ id: (await signals.add({ kind: "event", name: "Level 3 done" })).id });
+  const load = (production: boolean) => kitPage({
+    url: new URL(`https://ruken.test/make/${owner.slug}/kit?achievements`), params: { game: owner.slug }, setHeaders() {},
+    locals: { viewer: { userId: owner.makerUserId }, root: { auth: { production }, files: {} } }, request: new Request("https://ruken.test"),
+  } as never);
+  expect(await load(false)).toMatchObject({ awards: true, kit: { achievements: 1, signals: [best, done], extras: 0, closed: null, codes: { earn: "coin-keeper", stat: "best-time", event: undefined } } });
+  if (COVERED_SINCE === null) expect(await load(true)).toMatchObject({ awards: false, kit: { achievements: null, signals: null, extras: 0, closed: "notOpen", codes: { earn: undefined, stat: undefined } } });
+}));
+
+it("sends only what Studio's page showed, and nothing while the game is off Ruken", () => inside(async () => {
+  const { owner, making } = await studio(), { id } = await making.add({ name: "Coin keeper", how: SHOWN.how });
+  await sendGame(database.prisma, owner.id, at);
+  const seen = { ...SHOWN, code: "coin-keeper" }, before = await drafts(owner), changed = { status: 409, message: "This changed while you were here. Load the page again." };
+  for (const old of [null, {}, { ...seen, how: "Win." }, { ...seen, secret: true }, { ...seen, code: "coin" }]) await expect(making.send({ id }, old)).rejects.toMatchObject(changed);
+  await database.prisma.game.update({ where: { id: owner.id }, data: { state: "taken_off" } });
+  await expect(making.send({ id }, seen)).rejects.toMatchObject({ status: 409, message: "Your game is off Ruken, so nobody can check this. Put the game back first." });
+  expect(await drafts(owner)).toEqual(before);
+  await database.prisma.game.update({ where: { id: owner.id }, data: { state: "waiting" } });
+  expect(await making.send({ id }, seen)).toMatchObject({ state: "waiting" });
+}));
+
 it("sends the change beside one that is out, and nothing when there is none", () => inside(async () => {
   const { owner, making } = await studio(), before = await accepted(owner, "coin-keeper"), send = () => making.send({ code: "coin-keeper" });
   await accepted(owner, "first-coin", { retired: true });
@@ -205,7 +266,9 @@ it("saves only what differs from what is there, and nothing when all of it is th
   expect(await making.change({ id: out }, { ...SHOWN, name: "Deep dig" })).toMatchObject({ change: { name: "Deep dig", how: SHOWN.how } });
   await sent((await drafts(owner)).find(({ achievementId }) => achievementId === out)!.id);
   expect(await making.change({ id: out }, { name: "Deep dig" })).toMatchObject({ change: { state: "waiting" } });
-  expect(await making.change({ id: out }, { name: SHOWN.name })).toMatchObject({ change: { name: SHOWN.name, state: "draft" } });
+  // Put back to what players have, it is no change any more, so nothing is left to send.
+  expect(await making.change({ id: out }, { name: SHOWN.name })).toMatchObject({ ...SHOWN, id: out, change: null });
+  expect((await drafts(owner)).filter(({ achievementId }) => achievementId === out)).toEqual([]);
 }));
 
 it("retires one for good: whoever has it keeps it, nobody new can earn it, and a change beside it goes", () => inside(async () => {
@@ -231,7 +294,7 @@ it("retires one for good: whoever has it keeps it, nobody new can earn it, and a
   await expect(making.retire({ code: "nothing" })).rejects.toMatchObject({ status: 404 });
 }));
 
-it("says how many of its players have one from the 50th player on, and saves nothing when they can't be counted", () => inside(async () => {
+it("says how many of its players have one from the 50th player on, once ten have it, and saves nothing when they can't be counted", () => inside(async () => {
   const { owner: { id: gameId }, owner, making } = await studio(), { id: achievementId } = await accepted(owner, "coin-keeper");
   const pull = await database.prisma.gamePull.create({ data: { id: crypto.randomUUID(), gameId, commitSha: "a".repeat(40), fileCount: 1, totalBytes: 10n, connectHosts: [], pulledAt: at } });
   async function plays() {
@@ -240,12 +303,16 @@ it("says how many of its players have one from the 50th player on, and saves not
     await database.prisma.playSession.create({ data: { ...theirs, id, passId, basis: "member", startedAt: at, tokenHash: "a".repeat(64) } });
     return userId;
   }
-  await database.prisma.playerAchievement.create({ data: { achievementId, userId: await plays(), earnedAt: at } });
-  for (let n = 2; n < 50; n++) await plays();
+  const earn = (ids: string[]) => database.prisma.playerAchievement.createMany({ data: ids.map(userId => ({ achievementId, userId, earnedAt: at })) });
+  const players: string[] = [];
+  while (players.length < 49) players.push(await plays());
+  await earn(players.slice(0, 9));
   expect(await making.list()).toMatchObject([{ percent: null }]);
   await plays();
-  expect(await making.list()).toMatchObject([{ percent: 2 }]);
-  expect(await making.change({ code: "coin-keeper" }, { secret: true })).toMatchObject({ percent: 2 });
+  expect(await making.list()).toMatchObject([{ percent: "few" }]);
+  await earn(players.slice(9, 10));
+  expect(await making.list()).toMatchObject([{ percent: 20 }]);
+  expect(await making.change({ code: "coin-keeper" }, { secret: true })).toMatchObject({ percent: 20 });
   await making.remove({ code: "coin-keeper" });
 
   await database.prisma.$executeRawUnsafe('ALTER TABLE "PlaySession" RENAME TO "PlaySessionAway"');

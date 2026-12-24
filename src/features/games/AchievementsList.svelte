@@ -1,6 +1,7 @@
 <!-- Xbox Game Pass achievements, with rarity in place of art. -->
 <script lang="ts">
   import Chips from "../../lib/ui/Chips.svelte";
+  import Icon from "../../lib/ui/Icon.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickGamePageWords } from "../../lib/words/gamepage/index.ts";
   import type { GamePage } from "./page.ts";
@@ -17,9 +18,10 @@
 {/if}
 {#each rows as row, i (i)}
   <div class="award" class:earned={row.earned}>
-    <b>{#if row.percent === null}{w.fresh}{:else}{percent.format(row.percent / 100)}<small>{w.have}</small>{/if}</b>
+    <!-- "New" stands for the percent of a game too new for one, but not on what they already have. -->
+    <b>{#if row.percent === null}{#if row.earned}<Icon name="star" filled />{:else}{w.fresh}{/if}{:else if row.percent === "few"}<small>{copy.few}</small>{:else}{percent.format(row.percent / 100)}<small>{w.have}</small>{/if}</b>
     <span><strong>{row.title ?? w.hidden} {#if row.retired}<span class="retired">{copy.retired}</span>{/if}</strong>{#if row.description}<small>{row.description}</small>{/if}</span>
-    {#if row.earned}<strong>{w.earned}</strong>{/if}
+    {#if row.earned}<strong class="got"><Icon name="check" size="small" />{w.earned}</strong>{/if}
   </div>
 {:else}
   <span>{!game.achievements.length ? w.none : selected[0] === "mine" ? w.noneEarned : w.done}</span>
@@ -27,10 +29,11 @@
 <style>
   .award { display: grid; grid-template-columns: var(--target-big) 1fr auto; align-items: center; gap: var(--space-3); border-top: var(--line) solid var(--wash); padding-top: var(--space-3); }
   small { display: block; color: var(--pg-soft); }
-  b { display: grid; text-align: center; align-content: center; background: var(--pg-bg); border-radius: var(--radius-field); aspect-ratio: 1; font-size: var(--text-lg); }
+  b { display: grid; text-align: center; place-content: center; background: var(--pg-bg); border-radius: var(--radius-field); aspect-ratio: 1; font-size: var(--text-lg); }
   b small { font-size: var(--text-xs); }
   .retired { display: inline-block; padding: var(--space-1) var(--space-2); border-radius: var(--radius-chip); background: var(--pg-bg); color: var(--pg-soft); font-size: var(--text-xs); line-height: 1; }
   .earned b { background: var(--pg-main); }
   .earned b small { color: inherit; }
+  .got { display: flex; align-items: center; gap: var(--space-1); }
   .earned > strong { font-size: var(--text-sm); color: var(--pg-accent); }
 </style>

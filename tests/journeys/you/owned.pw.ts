@@ -15,7 +15,8 @@ test("what you own lists each extra, also of a game that left", async ({ page },
       url: info.project.use.baseURL!, httpOnly: true }]);
     await plugInPad(page);
     await openApp(page, "/me");
-    await waitForState(page.locator('[data-you="home"]'), "ready");
+    // They own extras and have played no game.
+    await waitForState(page.locator('[data-you="home"]'), "empty");
     const row = page.getByRole("button", { name: "What you own" });
     await expect(row).toContainText("2 extras");
     await walkTo(page, row);

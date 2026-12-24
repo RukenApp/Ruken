@@ -16,7 +16,7 @@ type Tx = Prisma.TransactionClient;
 
 /** The calls that wait to be looked over in a first week: every decision about a game, a post, a held thing or a member. A lock is none, as only the Owner sees what is locked. */
 export const CALLS: readonly string[] = [
-  "game.let_in", "game.send_back", "game.take_down", "listing.accept", "listing.send_back", "report.game.leave_up", "report.game.take_down", "report.post.leave_up", "report.post.take_down",
+  "game.let_in", "game.send_back", "game.take_down", "game.store_off", "game.store_on", "listing.accept", "listing.send_back", "report.game.leave_up", "report.game.take_down", "report.post.leave_up", "report.post.take_down",
   "report.message.leave_up", "report.message.take_down", "report.page.leave_up", "report.page.take_down", "held.show", "held.keep_out",
   "held.keep_hidden", "held.put_back",
   "account.strike", "account.hold", "account.lift", "account.ban", "ask.refuse", "appeal.change", "appeal.keep",
@@ -128,6 +128,33 @@ async function writtenIn(lines: RecordLine[]): Promise<Map<string, Written>> {
 const asItWas = ({ post, over }: Written, { at }: RecordLine) => post.changedAt.toISOString() <= at && [post, ...over].every(row => whole(row, "user") && row.user.status === "active");
 
 /**
+ * The extra or achievement each of these calls was about, and the names a lock could keep it out by. A yes deletes the draft
+ * the line names, so the answer says whose code it was. Nothing once the maker changed it, or staff answered about it again.
+ */
+async function listingsIn(lines: RecordLine[]): Promise<Map<string, { about: CallWords; names: string[] }>> {
+  const ids = lines.flatMap(({ subjectKind, subjectId }) => ["extra", "achievement"].includes(subjectKind!) ? [subjectId!] : []);
+  if (!ids.length) return new Map();
+  const db = prisma(), asked = await db.listingCheck.findMany({ where: { listingId: { in: ids }, game: { maker: { status: "active" } } },
+    select: { kind: true, listingId: true, gameId: true, code: true, decision: true, note: true, at: true, game: { select: { name: true } } } });
+  const where = { OR: asked.map(({ gameId, code }) => ({ gameId, code })) }, returned = { ...where, state: "sent_back" } as const;
+  const extra = { gameId: true, code: true, name: true, says: true, pictureKey: true } as const, award = { gameId: true, code: true, title: true, description: true } as const;
+  const [answers, extras, awards, extraDrafts, awardDrafts] = await Promise.all([
+    db.listingCheck.findMany({ where, select: { kind: true, gameId: true, code: true, decision: true, at: true } }),
+    db.gameExtra.findMany({ where, select: extra }), db.gameAchievement.findMany({ where, select: award }),
+    db.extraDraft.findMany({ where: returned, select: extra }), db.achievementDraft.findMany({ where: returned, select: award }),
+  ]);
+  return new Map(lines.flatMap(({ id, subjectKind, subjectId, at }): [string, { about: CallWords; names: string[] }][] => {
+    const check = asked.find(one => one.kind === subjectKind && one.listingId === subjectId && one.at.toISOString() === at);
+    if (!check) return [];
+    const { kind, gameId, code, decision, note, game } = check, out = decision === "accepted", its = (row: { gameId: string; code: string | null }) => row.gameId === gameId && row.code === code;
+    if (answers.some(one => its(one) && one.kind === kind && one.decision === decision && one.at > check.at)) return [];
+    const sold = kind === "extra" ? (out ? extras : extraDrafts).find(its) : undefined, earned = kind === "achievement" ? (out ? awards : awardDrafts).find(its) : undefined;
+    const title = sold?.name ?? earned?.title, words = sold?.says ?? earned?.description;
+    return title && words ? [[id, { about: { kind, game: game.name, title, words, ...note && { note } }, names: [gameId, ...sold?.pictureKey ? [sold.pictureKey] : []] }]] : [];
+  }));
+}
+
+/**
  * What each of these calls was about, when there is no case to open: the words, or the page a picture is still on. Nothing
  * for what has changed since, is locked as harm to a child, or belongs to someone who is leaving. The card says the same for
  * each of those, as only the Owner may know that something is locked.
@@ -135,18 +162,19 @@ const asItWas = ({ post, over }: Written, { at }: RecordLine) => post.changedAt.
 export async function thingsOf(lines: RecordLine[]): Promise<Map<string, { post: CallWords } | { page: string }>> {
   const posts = lines.filter(({ subjectKind }) => ["review", "answer", "talk", "reply"].includes(subjectKind!)), db = prisma(), owner = { status: "active" } as const;
   const about = (...kinds: string[]) => ({ in: lines.flatMap(({ subjectKind, subjectId }) => kinds.includes(subjectKind!) ? [subjectId!] : []) });
-  const [written, messages, checks] = await Promise.all([
-    writtenIn(posts),
+  const [written, listings, messages, checks] = await Promise.all([
+    writtenIn(posts), listingsIn(lines),
     db.helpMessage.findMany({ where: { id: about("message"), user: owner }, select: { id: true, words: true, thread: { select: { game: { select: { name: true } } } } } }),
     db.mediaCheck.findMany({ where: { id: about("photo", "banner", "link"), owner }, select: { id: true, kind: true, key: true, state: true, decidedAt: true,
       owner: { select: { makerPage: { select: { handle: true, listed: true, photoKey: true, extra: { select: { bannerKey: true } } } } } } } }),
   ]);
-  const locked = await lockedAmong([...lines.flatMap(({ subjectId }) => subjectId ?? []), ...checks.map(({ key }) => key)]);
+  const locked = await lockedAmong([...lines.flatMap(({ subjectId }) => subjectId ?? []), ...checks.map(({ key }) => key), ...[...listings.values()].flatMap(({ names }) => names)]);
   const links = await db.pageLink.findMany({ where: { id: { in: checks.flatMap(({ kind, key }) => kind === "link" ? [key] : []) } }, select: { id: true, title: true, url: true } });
   return new Map(lines.flatMap((line): [string, { post: CallWords } | { page: string }][] => {
-    const { id, subjectId } = line, post = written.get(id), message = messages.find(one => one.id === subjectId), check = checks.find(one => one.id === subjectId);
+    const { id, subjectId } = line, post = written.get(id), listing = listings.get(id), message = messages.find(one => one.id === subjectId), check = checks.find(one => one.id === subjectId);
     if (locked.has(subjectId!) || check && locked.has(check.key)) return [];
     if (post) return asItWas(post, line) ? [[id, { post: post.about }]] : [];
+    if (listing) return listing.names.some(name => locked.has(name)) ? [] : [[id, { post: listing.about }]];
     if (whole(message, "thread")) return [[id, { post: { kind: "message", game: message.thread.game.name, words: message.words } }]];
     // Checked again since: the call was about something else.
     if (!whole(check, "owner") || check.decidedAt?.toISOString() !== line.at) return [];
