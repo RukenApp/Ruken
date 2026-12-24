@@ -3,6 +3,7 @@ import type { MoneyDispute, MoneyDisputeState, MoneyIn } from "../../../lib/serv
 import { endLostDays } from "../../membership/membership.ts";
 import { monthOf, type Month } from "../calendar.ts";
 import type { Down, ProviderDispute } from "../ports.ts";
+import { notSettled } from "./fixes.ts";
 import { countEach, giveBack, isGone, takenFrom, type Counted, type MoneyDay } from "./incoming.ts";
 import { inLedger, openMonth, postEntry, type LedgerLine, type LedgerTx } from "./ledger.ts";
 
@@ -66,28 +67,46 @@ const stillToGive = async (listed: readonly ProviderDispute[]) => (await prisma(
   orderBy: { respondBy: "asc" }, select: { providerDisputeId: true },
 })).map(({ providerDisputeId: id }) => ({ id }));
 
-/** Everyone with a lost dispute on days that aren't over, and all of their payments that were lost. */
+/**
+ * Everyone with a lost dispute on days that aren't over, and all of their payments that were lost. Someone who paid again since their last
+ * loss, and still has that payment, isn't one of them: they joined again, and a renewal that fails leaves them its 7 days as it does anyone.
+ */
 const lostDays = (now: Date) => prisma().$queryRaw<{ id: string; charges: string[] }[]>`
   SELECT c."userId" AS "id", array_agg(DISTINCT c."id") AS "charges"
   FROM "MoneyDispute" d JOIN "MoneyIn" m ON m."id" = d."moneyInId" JOIN "MembershipCharge" c ON c."id" = m."sourceId"
-  WHERE d."state" = 'lost' AND m."kind" = 'membership' AND c."periodEnd" > ${now} GROUP BY c."userId" ORDER BY c."userId"`;
+  WHERE d."state" = 'lost' AND m."kind" = 'membership' AND c."periodEnd" > ${now} GROUP BY c."userId"
+  HAVING bool_or(NOT EXISTS (SELECT 1 FROM "MembershipCharge" l WHERE l."userId" = c."userId" AND l."paidAt" > d."endedAt"
+    AND NOT EXISTS (SELECT 1 FROM "MembershipRefund" r WHERE r."chargeId" = l."id"))) ORDER BY c."userId"`;
+
+/** Whether a payment that isn't in the books will be. Not one that no sale and no charge has, and not one that a fix settled, which is never posted. */
+async function isComing(providerPaymentId: string) {
+  const one = { where: { providerPaymentId }, select: { id: true } } as const, db = prisma();
+  const source = await db.extraPurchase.findUnique(one) ?? await db.membershipCharge.findUnique(one);
+  return !!source && (await notSettled([source])).length > 0;
+}
 
 async function postDispute(theirs: ProviderDispute, now: Date) {
   const paid = await prisma().moneyIn.findUnique({ where: { paymentId: theirs.paymentId } });
-  if (!paid) return "waits";
+  if (!paid) return await isComing(theirs.paymentId) ? "waits" : "payment";
   if (paid.cents !== theirs.cents) return "amount";
   return inLedger(tx => moveDispute(tx, theirs, paid, now));
 }
 
 async function moveDispute(tx: LedgerTx, theirs: ProviderDispute, paid: MoneyIn, now: Date) {
   const known = await tx.moneyDispute.findUnique({ where: { providerDisputeId: theirs.id }, select: { id: true } });
-  const ours = known && await holdDispute(tx, known.id) || await openDispute(tx, theirs, paid);
+  const ours = known && await holdDispute(tx, known.id) || await openDispute(tx, theirs, paid, now);
   if (ours.moneyInId !== paid.id) return "clash";
-  const state = NEXT[ours.state][theirs.state];
-  if (!state) return known ? "already" : "posted";
+  const state = NEXT[ours.state][theirs.state], key = `dispute:${ours.id}` as const;
+  // The first fee the provider names is the one that is posted, also when it names it after the last move. The row can't change then, so
+  // the books say which it was. Another one later is for two people to put right.
+  const posted = await tx.journalLine.findFirst({ where: { entry: { idempotencyKey: `${key}:fee` }, account: "platform:costs" }, select: { amount: true } });
+  const feeCents = posted ? Number(posted.amount) : theirs.feeCents, names = !posted && feeCents > 0;
+  if (!state && !names) return known ? "already" : "posted";
 
   const entry = { period: await openMonth(tx, monthOf(now.getTime())), kind: "chargeback", gameId: paid.gameId } as const;
-  const key = `dispute:${ours.id}` as const, cents = BigInt(paid.cents), at = { period: entry.period, now };
+  if (names) await postFee(tx, { ...entry, key, feeCents });
+  if (!state) return "posted";
+  const cents = BigInt(paid.cents), at = { period: entry.period, now };
   // Each move that changes who bears the money is a turn. The first win changes nobody's part.
   const turn = ours.turn + (state === "lost" || ours.state === "lost" ? 1 : 0);
   if (state === "lost") {
@@ -99,15 +118,14 @@ async function moveDispute(tx: LedgerTx, theirs: ProviderDispute, paid: MoneyIn,
   } else if (state === "won") {
     await postEntry(tx, { ...entry, key: `${key}:won`, lines: [["coinflow:held", cents], ["bank:disputed", -cents]] });
   }
-  // The first fee the provider names is the one that is posted. Another one later is for two people to put right.
-  const feeCents = ours.feeCents || theirs.feeCents;
-  await postFee(tx, { ...entry, key, feeCents });
   await tx.moneyDispute.update({ where: { id: ours.id }, data: { state, turn, feeCents, ...(state !== "answered" && { endedAt: now }) } });
   return "posted";
 }
 
 /** Writes a new one down. Its money is gone from the day it was opened, whatever becomes of it. */
-async function openDispute(tx: LedgerTx, { id, cents, feeCents, reason, openedAt, respondBy }: ProviderDispute, paid: MoneyIn) {
+async function openDispute(tx: LedgerTx, { id, cents, feeCents, reason, openedAt: said, respondBy }: ProviderDispute, paid: MoneyIn, now: Date) {
+  // Never later than now, whatever the provider's clock says: it would open a month that hasn't begun.
+  const openedAt = said > now ? now : said;
   const ours = await tx.moneyDispute.create({ data: { providerDisputeId: id, moneyInId: paid.id, cents, feeCents, reason, openedAt, respondBy } });
   // Never before its payment, whatever the provider says: a month older than the first payment would stop the daily job.
   const entry = { period: await openMonth(tx, monthOf(Math.max(openedAt.getTime(), paid.at.getTime()))), kind: "chargeback", gameId: paid.gameId } as const, key = `dispute:${ours.id}` as const;
@@ -173,9 +191,9 @@ async function isRefunded(tx: LedgerTx, { kind, sourceId }: MoneyIn) {
 /** A dispute as an answer needs it. */
 export const disputeWith = (id: string) => prisma().moneyDispute.findUnique({ where: { id }, select: { providerDisputeId: true, state: true, answer: true } });
 
-/** Writes down that Ruken fights it, once the provider has said that it has the answer. One that moved on meanwhile stays as it is. */
-export const keepFight = (id: string, at: Date) =>
-  prisma().moneyDispute.updateMany({ where: { id, state: "open" }, data: { state: "answered", answer: "fight", answeredAt: at } });
+/** Writes down that Ruken fights it, once the provider has said that it has the answer. False for one that moved on meanwhile, which stays as it is. */
+export const keepFight = async (id: string, at: Date) =>
+  (await prisma().moneyDispute.updateMany({ where: { id, state: "open" }, data: { state: "answered", answer: "fight", answeredAt: at } })).count > 0;
 
 /** It was answered, or it has ended, so nobody can agree to give it back any more. */
 export class DisputeOver extends Error {

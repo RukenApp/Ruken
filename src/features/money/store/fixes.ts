@@ -33,15 +33,16 @@ export async function fixProblem(tx: LedgerTx, fix: Fix, now: Date): Promise<Fix
 
 /**
  * Posts a fix that two people agreed on. It belongs in the transaction of the second yes, under the ledger's lock, which is taken
- * before the ask's row. It throws `FixRefused` when it can't be made any more, and then no yes is kept either.
+ * before the ask's row. It throws `FixRefused` when it can't be made any more, and then no yes is kept either. The same yes again is that fix.
  */
 export async function addFix(tx: LedgerTx, askId: string, fix: Fix, now: Date): Promise<void> {
+  if (await tx.journalEntry.count({ where: { idempotencyKey: `fix:${askId}` } })) return;
   const problem = await fixProblem(tx, fix, now);
   if (problem) throw new FixRefused(problem);
   const period = await openMonth(tx, monthOf(now.getTime())), cents = BigInt(fix.cents);
   const lines: LedgerLine[] = fix.makerUserId === undefined ? [["coinflow:held", cents], ["platform:costs", -cents]] : [["platform:costs", cents], [`studios:${period}`, -cents]];
-  const did = await postEntry(tx, { key: `fix:${askId}`, period, kind: "correction", lines });
-  if (did === "posted" && fix.makerUserId !== undefined) await tx.studioLine.create({ data: {
+  await postEntry(tx, { key: `fix:${askId}`, period, kind: "correction", lines });
+  if (fix.makerUserId !== undefined) await tx.studioLine.create({ data: {
     makerUserId: fix.makerUserId, period, kind: "fix", refId: askId, cents: fix.cents, says: fix.says, aboutPeriod: fix.about, at: now,
   } });
 }
