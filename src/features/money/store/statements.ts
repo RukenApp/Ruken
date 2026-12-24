@@ -35,9 +35,11 @@ export class FinalRefused extends Error {
 export class MonthDoesNotAddUp extends Error {
   override readonly name = "MonthDoesNotAddUp";
 }
-/** A statement isn't the one that was written. */
+/** A statement isn't the one that was written. `statement` is its id, when whoever read it knew that. */
 export class StatementChanged extends Error {
   override readonly name = "StatementChanged";
+  readonly statement: string | null;
+  constructor(statement: string | null = null) { super(statement ?? ""); this.statement = statement; }
 }
 
 const DAY_MS = 864e5;
@@ -62,10 +64,12 @@ const hashOf = (facts: unknown) => createHash("sha256").update(JSON.stringify(fa
   : part)).digest("hex");
 
 /** A statement as it was written. It throws `StatementChanged` when it isn't that any more. */
-export function readStatement({ document, totalsHash }: { document: Prisma.JsonValue; totalsHash: string }): StatementDocument {
-  if (hashOf(document) !== totalsHash) throw new StatementChanged();
+export function readStatement({ id, document, totalsHash }: { id?: string; document: Prisma.JsonValue; totalsHash: string }): StatementDocument {
+  if (hashOf(document) !== totalsHash) throw new StatementChanged(id);
   return document as unknown as StatementDocument;
 }
+/** Everyone a statement names, also when it isn't as it was written: that keeps nobody from being told whose money it is. */
+export const namedIn = (document: Prisma.JsonValue) => ((document as unknown as Partial<StatementDocument> | null)?.people ?? []).map(({ userId }) => userId);
 
 /** What a final month came to: how many studios have a statement, and what all of them add up to. */
 async function sharedOut(tx: LedgerTx, month: Month) {
