@@ -65,13 +65,18 @@ export const words = {
   ruken: {
     state: { open: (month: string) => `${month} · not closed yet`, closed: (month: string) => `${month} · waits to go final`, final: (month: string, day: string) => `${month} · final since ${day}` },
     year: "This year", none: "No money yet", noneLine: "It shows here once someone pays.", save: "Save as a file", failed: "The numbers didn't load",
-    in: "Money in", keeps: "Ruken keeps", keepsLine: "After tax and payment fees", keepsWhy: (percent: string) => `Half of what memberships leave, and ${percent} of what extras leave.`,
+    in: "Money in", keeps: "Ruken keeps", keepsLine: "After tax, payment and payout fees, refunds, disputes and fixes", keepsWhy: (percent: string) => `Half of what memberships leave, and ${percent} of what extras leave.`,
     owed: "Owed to makers", paidOn: (day: string) => `Paid on ${day}`, soFar: (paid: string, owed: string) => `Paid so far ${paid} · still owed ${owed}`,
-    went: "Where the money went", makers: "Makers", own: "Ruken", fees: "Tax and payment fees", costs: "Lost fees and payout fees",
+    went: "Where the money went", makers: "Makers", own: "Ruken", fees: "Tax and payment fees", costs: "Lost fees and payout fees", again: "Given back a second time", fixed: "Fixes to Ruken's books",
     memberships: "Memberships", half: "half of what's left goes to the makers' pool", extras: (n: number) => `Extras sold · ${n.toLocaleString("en-US")}`, share: (percent: string) => `Ruken keeps ${percent} of what's left`,
-    given: "Refunds and disputes", back: (amount: string) => `${amount} back to members`, disputed: (amount: string) => `${amount} in dispute`,
-    later: (amount: string) => `${amount} from longer payments waits until their last day`,
-    counted: (amount: string) => `${amount} from longer payments is counted now that their last day has passed`,
+    given: "Refunds and disputes", back: (amount: string) => `${amount} back to the people who paid`, turned: (amount: string) => `${amount} came back from disputes we lost before`,
+    disputed: (amount: string) => `${amount} in dispute`, earlier: (amount: string) => `${amount} still in dispute from earlier`,
+    // A payment for longer than a month is put aside, and then shared out or given back.
+    aside: (amount: string) => `${amount} from longer payments was put aside until their last day`,
+    split: (amount: string) => `${amount} from longer payments is counted now that their last day has passed`,
+    freed: (amount: string) => `${amount} that was put aside went back to the people who paid`,
+    onward: (amount: string) => `${amount} of the makers' pool wasn't shared out. It goes into next month's.`,
+    brought: (amount: string) => `${amount} of what makers are owed came from last month's pool.`,
     rooms: {
       payday: (day: string) => `Payday, ${day}`, held: "Held payouts", disputes: "Refunds and disputes", people: "Who can be paid", close: (month: string) => `Close ${month}`,
       cashOut: "Cash out Ruken's share", questions: "Money questions", fix: "Add a fix line",

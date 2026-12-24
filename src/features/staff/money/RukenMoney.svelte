@@ -29,8 +29,11 @@
   const owedLine = (one: MoneySpan) => "month" in one ? one.paidOn ? w.paidOn(dayOf(one.paidOn, locale)) : undefined : w.soFar(money(one.paid), money(one.still));
   const parts = $derived(span ? [
     { id: "makers", name: w.makers, cents: span.makers }, { id: "own", name: w.own, cents: span.ruken }, { id: "fees", name: w.fees, cents: span.fees },
-    ...span.costs ? [{ id: "costs", name: w.costs, cents: span.costs }] : [],
+    ...(["costs", "again", "fixed"] as const).filter(id => span[id]).map(id => ({ id, name: w[id], cents: span[id] })),
   ] : []);
+  /** Each only when there is some of it, and none is taken off another. */
+  const given = $derived(span ? (["back", "turned", "disputed", "earlier"] as const).filter(id => span[id]).map(id => w[id](money(span[id]))) : []);
+  const notes = $derived(span ? (["aside", "split", "freed", ..."month" in span ? ["onward", "brought"] as const : []] as const).filter(id => span[id]).map(id => w[id](money(span[id]))) : []);
   const percent = $derived(new Intl.NumberFormat(locale, { style: "percent" }).format((span?.percent ?? 0) / 100));
 </script>
 
@@ -50,11 +53,9 @@
       <dl>
         <div><dt>{w.memberships}</dt><dd>{money(span.memberships)} · {w.half}</dd></div>
         <div><dt>{w.extras(span.sold)}</dt><dd>{money(span.extras)} · {w.share(percent)}</dd></div>
-        {#if span.back || span.disputed}
-          <div><dt>{w.given}</dt><dd>{[span.back && w.back(money(span.back)), span.disputed && w.disputed(money(span.disputed))].filter(Boolean).join(" · ")}</dd></div>
-        {/if}
+        {#if given.length}<div><dt>{w.given}</dt><dd>{given.join(" · ")}</dd></div>{/if}
       </dl>
-      {#if span.later}<p class="hint">{span.later > 0 ? w.later(money(span.later)) : w.counted(money(-span.later))}</p>{/if}
+      {#each notes as note (note)}<p class="hint">{note}</p>{/each}
     </Tile>
   {:else}
     <EmptyState icon="coin" title={w.none} line={w.noneLine} />
@@ -64,7 +65,7 @@
 <style>
   .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: var(--space-3); }
   .stats :global(.stat) { background: var(--felt-raised); }
-  .bar { display: flex; gap: var(--line); height: var(--space-3); overflow: hidden; border-radius: var(--radius-chip); background: var(--past); }
+  .bar { display: flex; gap: var(--line); height: var(--space-3); overflow: hidden; border-radius: var(--radius-chip); background: var(--felt-deep); }
   .bar i { flex-basis: 0; min-width: var(--line); }
   ul { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); }
   li { display: inline-flex; align-items: center; gap: var(--space-2); }
@@ -73,6 +74,8 @@
   .own { background: var(--lilac); }
   .fees { background: var(--past); }
   .costs { background: var(--coral); }
+  .again { background: var(--coral-light); }
+  .fixed { background: var(--sage); }
   dl { display: grid; margin: 0; }
   dl div { display: grid; gap: var(--space-1); padding: var(--space-3) 0; border-top: var(--thin-line) solid var(--wash); }
   dt, .hint { color: var(--sage); font-size: var(--text-sm); }

@@ -7,42 +7,59 @@ import type { BookPart, BookParts } from "../went.ts";
 
 /** What makers are owed, whether or not it is shared out yet. */
 const OWED = Prisma.sql`(l."account" LIKE 'studios:%' OR l."account" LIKE 'pool:premium:%' OR l."account" LIKE 'maker:%' OR l."account" LIKE 'held:%')`;
-/** Each time a payment was given back. An even turn is a lost dispute that was turned round, so it counts the other way. */
-const TURNED = Prisma.sql`CASE WHEN b."turn" % 2 = 1 THEN 1 ELSE -1 END`;
+/** Each time a payment was given back. An even turn is a lost dispute that was turned round. */
+const LOST = Prisma.sql`b."turn" % 2 = 1`;
+/** A payout, a maker's or Ruken's own. Nothing else is paid, whatever its kind: money that is held only moves between two accounts of what makers are owed. */
+const PAYOUT = Prisma.sql`(e."kind" = 'transfer' AND e."idempotencyKey" LIKE 'payout:%')`;
+
+/** What some months hold. `disputed` has every dispute that nobody has decided, by the month it began, also those before the first of them. */
+export interface Books { parts: Map<Month, BookParts>; owedCents: number; disputed: { month: string; cents: number }[] }
 
 /**
  * The parts of each of these months, and what makers are owed now over all of them. One statement reads it all, so a payment that is
  * posted meanwhile is in every part or in none. A payment whose fee was its whole price has no entry, so what was paid is read from
- * `MoneyIn`, which is written with the entry.
+ * `MoneyIn`, which is written with the entry. Each part is read by itself, and `wentOf()` says which of them make up what was paid.
  */
-export async function booksOf(months: readonly Month[]): Promise<{ parts: Map<Month, BookParts>; owedCents: number }> {
+export async function booksOf(months: readonly Month[]): Promise<Books> {
   const wanted = [...months];
   const rows = await prisma().$queryRaw<{ period: string; part: BookPart | "owed"; cents: bigint }[]>(Prisma.sql`
+    WITH line AS (
+      SELECT e."period", e."kind", e."idempotencyKey" AS "key", l."account", l."amount", ${PAYOUT} AS "payout", ${OWED} AS "owed"
+      FROM "JournalEntry" e JOIN "JournalLine" l ON l."entryId" = e."id" WHERE e."period" = ANY(${wanted}::text[])
+    ), back AS (
+      SELECT b."period", b."cents", b."lostCents", i."feeCents", ${LOST} AS "lost" FROM "MoneyBack" b JOIN "MoneyIn" i ON i."id" = b."moneyInId" WHERE b."period" = ANY(${wanted}::text[])
+    )
     SELECT "period", "part", sum("cents")::bigint AS "cents" FROM (
-      SELECT e."period", CASE
-          WHEN e."kind" = 'transfer' THEN 'paid'
-          WHEN l."account" = 'tax:owed' THEN 'tax'
-          WHEN l."account" = 'membership:later' THEN 'later'
-          WHEN l."account" = 'platform:costs' THEN 'costs'
-          WHEN l."account" LIKE 'platform:revenue:%' THEN 'ruken'
-          WHEN ${OWED} THEN 'makers'
-          ELSE 'cash' END AS "part", l."amount" AS "cents"
-        FROM "JournalEntry" e JOIN "JournalLine" l ON l."entryId" = e."id"
-        WHERE e."period" = ANY(${wanted}::text[]) AND (e."kind" <> 'transfer' OR l."account" LIKE 'maker:%')
+      SELECT "period", CASE
+          WHEN "payout" THEN 'paid'
+          WHEN "owed" THEN 'makers'
+          WHEN "account" = 'tax:owed' THEN 'tax'
+          WHEN "account" LIKE 'platform:revenue:%' THEN 'revenue'
+          WHEN "account" = 'platform:costs' THEN 'spent'
+          WHEN "key" LIKE 'later:%' THEN 'split'
+          WHEN "amount" < 0 THEN 'aside'
+          ELSE 'freed' END AS "part", CASE WHEN "payout" OR "account" = 'platform:costs' THEN "amount" WHEN "account" = 'membership:later' THEN abs("amount") ELSE -"amount" END AS "cents"
+        FROM line WHERE CASE WHEN "payout" THEN "account" LIKE 'maker:%' ELSE "owed" OR "account" IN ('tax:owed', 'platform:costs', 'membership:later') OR "account" LIKE 'platform:revenue:%' END
+      UNION ALL SELECT "period", 'charged', "amount" FROM line WHERE "account" = 'platform:costs' AND ("kind" = 'payout_cost' OR "kind" IN ('refund', 'chargeback') AND "key" LIKE '%:fee')
+      UNION ALL SELECT "period", 'again', "amount" FROM line WHERE "account" = 'platform:costs' AND "kind" IN ('refund', 'chargeback') AND "key" NOT LIKE '%:fee'
+      UNION ALL SELECT "period", 'fixed', -"amount" FROM line WHERE "account" = 'coinflow:held' AND "kind" = 'correction'
+      UNION ALL SELECT substr("account", 14), CASE WHEN "amount" > 0 THEN 'onward' ELSE 'brought' END, abs("amount") FROM (
+        SELECT l."account", l."amount" FROM "JournalEntry" e JOIN "JournalLine" l ON l."entryId" = e."id" WHERE e."kind" = 'pool_carry' AND l."account" LIKE 'pool:premium:%') carried
+        WHERE substr("account", 14) = ANY(${wanted}::text[])
       UNION ALL SELECT i."period", v."part", v."cents" FROM "MoneyIn" i
         CROSS JOIN LATERAL (VALUES (i."kind"::text, i."cents"::bigint), ('fee', i."feeCents"::bigint), ('sold', (i."kind" = 'extra')::int::bigint)) v("part", "cents")
         WHERE i."period" = ANY(${wanted}::text[])
-      UNION ALL SELECT b."period", v."part", v."cents" * ${TURNED} FROM "MoneyBack" b JOIN "MoneyIn" i ON i."id" = b."moneyInId"
-        CROSS JOIN LATERAL (VALUES ('back', b."cents"::bigint), ('fee', -i."feeCents"::bigint)) v("part", "cents")
-        WHERE b."period" = ANY(${wanted}::text[])
+      UNION ALL SELECT "period", v."part", v."cents" FROM back
+        CROSS JOIN LATERAL (VALUES (CASE WHEN "lost" THEN 'back' ELSE 'turned' END, "cents"::bigint), ('fee', CASE WHEN "lost" THEN -"feeCents" ELSE "feeCents" END::bigint),
+          ('lost', CASE WHEN "lost" THEN "feeCents" ELSE -"feeCents" END::bigint), ('again', CASE WHEN "lost" THEN -"lostCents" ELSE "lostCents" END::bigint)) v("part", "cents")
       UNION ALL SELECT open."period", 'disputed', open."cents" FROM (
         SELECT min(e."period") AS "period", sum(l."amount") AS "cents" FROM "JournalLine" l JOIN "JournalEntry" e ON e."id" = l."entryId"
-          WHERE l."account" = 'bank:disputed' GROUP BY split_part(e."idempotencyKey", ':', 2)) open
-        WHERE open."period" = ANY(${wanted}::text[])
+          WHERE l."account" = 'bank:disputed' GROUP BY split_part(e."idempotencyKey", ':', 2) HAVING sum(l."amount") <> 0) open
       UNION ALL SELECT '', 'owed', -l."amount" FROM "JournalLine" l WHERE ${OWED}
     ) read GROUP BY 1, 2`);
   const parts = new Map(months.map(month => [month, Object.fromEntries(rows.filter(({ period }) => period === month).map(({ part, cents }) => [part, cents])) as BookParts]));
-  return { parts, owedCents: Number(rows.find(({ part }) => part === "owed")?.cents ?? 0n) };
+  return { parts, owedCents: Number(rows.find(({ part }) => part === "owed")?.cents ?? 0n),
+    disputed: rows.filter(({ part }) => part === "disputed").map(({ period, cents }) => ({ month: period, cents: Number(cents) })) };
 }
 
 /** How a month stands, and the day its payday was set for once two people agreed to it. */
