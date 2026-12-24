@@ -74,3 +74,52 @@ export interface Streams {
 }
 /** `title`: null when there is none, or only spaces. */
 export type Live = { name: string; startedAt: Date; title: string | null; watching: number | null; grownUps: "yes" | "no" | "unknown" };
+
+/** Where one of their clips stands, as its creator reads it: `data-post`. `asked-again` comes with the ask itself, and nothing answers it yet. */
+export type OwnState = "draft" | "making" | "failed" | "waiting" | "shown" | "sent-back" | "asked-again" | "taken-down" | "hidden" | "checking";
+/** A clip in its creator's own list. */
+export interface OwnClip {
+  id: string;
+  state: OwnState;
+  game: { slug: string; name: string };
+  /** Why it was sent back or taken down, or what was wrong with one that failed. */
+  why: string | null;
+  /** `game`: its game doesn't show it now. `ready`: its sizes are being made again. `else`: no more than that nobody else sees it. */
+  hidden: "game" | "ready" | "else" | null;
+  /** How often others watched it, while it is up. */
+  watched: number;
+  /** Null when there is no picture of it, or none for them. */
+  poster: string | null;
+}
+/** The same on its own page. */
+export interface OwnClipPage extends OwnClip {
+  says: string | null;
+  wide: boolean;
+  /** The game's page is there for them. */
+  opens: boolean;
+  /** The game's. Null for one that is being checked. */
+  maker: { name: string; handle: string | null } | null;
+  /** When it was sent, while nobody has answered. */
+  sentAt: string | null;
+  /** How often others tapped Play on it, and never who. */
+  played: number;
+  likes: number;
+  video: string | null;
+}
+/** What is left of theirs behind a gate that is shut: enough to delete a clip or unlink a channel. `day` is Chicago's, as "2027-06-01". */
+export interface LeftClip { id: string; game: string; day: string }
+export interface LeftChannel { place: Place; name: string }
+export interface CreatorStudio {
+  /** Null while clips aren't open. */
+  clips: OwnClip[] | null;
+  tooYoung: boolean;
+  left: { clips: LeftClip[]; channels: LeftChannel[] };
+}
+export interface CreatorTile {
+  /** Null while neither is open, for somebody who left something there. */
+  open: "both" | "clips" | "streams" | null;
+  tooYoung: boolean;
+  clips: number;
+  waiting: number;
+  places: Place[];
+}

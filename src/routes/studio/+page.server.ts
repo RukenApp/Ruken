@@ -1,14 +1,30 @@
+import { captureException } from "@sentry/sveltekit";
+import { creatorTile, type CreatorTile } from "../../features/creators/creators.ts";
 import { studioInboxCount } from "../../features/gethelp/gethelp.ts";
 import { makerGameCount } from "../../features/games/games.ts";
 import { fansOpen, moneyOn, sharesOpen } from "../../features/money/money.ts";
+import { pickCreatorsWords } from "../../lib/words/creators/index.ts";
 import { moneyAtHome } from "../make/inbox/money.server.ts";
 import type { PageServerLoad } from "./$types";
+
+/** The way to the Creator studio, written here so the page loads none of its words. */
+function creatorAtHome({ open, tooYoung, clips, waiting, places }: CreatorTile, languages: string[]) {
+  const { tile: w, places: names, post, channel } = pickCreatorsWords(languages), [first] = places;
+  const has = [clips ? w.count(clips) : "", first ? w.linked(places.length > 1 ? w.both : names[first]) : ""].filter(Boolean).join(" · ");
+  const none = open && (tooYoung ? open === "streams" ? channel.young : post.young : w.empty[open]);
+  return { title: w.title, line: has || none || "", waiting: waiting ? w.waiting(waiting) : null };
+}
 
 export const load: PageServerLoad = async event => {
   event.setHeaders({ "cache-control": "no-store" });
   const { viewer, root } = event.locals;
-  if (!viewer) return { count: null, inboxCount: 0, money: null };
   const { languages } = await event.parent();
-  const [count, inboxCount, money] = await Promise.all([makerGameCount(viewer.userId), studioInboxCount(viewer.userId), moneyOn(root) || sharesOpen(root) || fansOpen(root) ? moneyAtHome(event.locals, viewer.userId, languages) : null]);
-  return { count, inboxCount: inboxCount + (money?.toLookAt ?? 0), name: viewer.name, money: money && money.way };
+  // The rest of the Studio stands without it.
+  const tile = creatorTile(root, viewer).then(found => found && creatorAtHome(found, languages)).catch((cause: unknown) => {
+    captureException(new Error("The way to the Creator studio didn't load: " + (cause instanceof Error ? cause.name : "unknown")));
+    return null;
+  });
+  if (!viewer) return { count: null, inboxCount: 0, money: null, creator: await tile };
+  const [creator, count, inboxCount, money] = await Promise.all([tile, makerGameCount(viewer.userId), studioInboxCount(viewer.userId), moneyOn(root) || sharesOpen(root) || fansOpen(root) ? moneyAtHome(event.locals, viewer.userId, languages) : null]);
+  return { count, inboxCount: inboxCount + (money?.toLookAt ?? 0), name: viewer.name, money: money && money.way, creator };
 };

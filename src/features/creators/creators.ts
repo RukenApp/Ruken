@@ -17,3 +17,5 @@ export * from "./states.ts";
 export { closeCreator } from "./store/leaving.ts";
 export { fromLock, seenPosts, type LockPost } from "./store/posts.ts";
 export { sweepCreators } from "./sweep.ts";
+export { creatorStudio, creatorTile, ownClipPage, studioOpen } from "./own.ts";
+export { notBuilt } from "./not-built.ts";

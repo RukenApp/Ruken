@@ -1054,3 +1054,8 @@ These have no journey on purpose, because each would change the books that every
 - Ruken's own eight games: `tests/features/games/ruken-games.test.ts`.
 - What the server draws, and that each of the eight games has its two drawings and its line: `tests/features/pages/home.test.ts`.
 - Play on the first screen, the card that asks a visitor to sign in, the clip, keys and a gamepad: `tests/stories/home.pw.ts`.
+
+### Creator studio
+
+- The Studio tile, private clip totals, Delete and Unlink after the gates close are covered by `tests/features/creators/own.pg.ts`.
+- Each clip state, empty lists, long names, keyboard and gamepad are covered by `tests/stories/creator-studio.pw.ts`.
