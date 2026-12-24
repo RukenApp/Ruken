@@ -97,6 +97,9 @@ test("a 13-year-old in Quebec sees the age refusal, which says 14, and nothing i
   try {
     await signup(page, phone);
     await page.getByLabel(w.pickPassword).and(page.locator("input")).fill("eight123");
+    // The page starts with the place the test computer is really in, which on a shared runner can be Quebec already. Another country
+    // first clears the province.
+    await pick(page, words.field.countryCode("+1"), "United States");
     await pick(page, words.field.countryCode("+1"), "Canada");
     // Born on 1 January, so they are 13 for the whole of this year.
     await pick(page, words.field.month, "January");
