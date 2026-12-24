@@ -1,0 +1,65 @@
+import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { LAYOUTS } from "../support/phone.ts";
+import { padReachesEverything, plugInPad } from "../support/pad.ts";
+import { checkAxe } from "../journeys/inbox/check-page.ts";
+import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
+
+const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as { entries: Record<string, StoryEntry> };
+const stories = Object.values(entries).filter(entry => entry.title === "Studio/Creator studio" && entry.type === "story");
+async function open(page: Page, name: string) {
+  await page.goto(storyPath(stories.find(story => story.name === name)!.id));
+  await storyHasSettled(page);
+}
+
+for (const story of stories) test(`Creator studio / ${story.name}`, async ({ page }) => {
+  await open(page, story.name);
+  for (const { viewport } of Object.values(LAYOUTS)) {
+    await page.setViewportSize(viewport);
+    await expect(page.locator(".studio")).toBeVisible();
+    expect(await page.locator(".studio").evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await checkAxe(page);
+  }
+});
+
+test("the list and each clip agree, and checking reveals no reason or file", async ({ page }) => {
+  await open(page, "your clips");
+  const states = await page.locator("[data-post]").evaluateAll(rows => rows.map(row => row.getAttribute("data-post")!));
+  expect(new Set(states).size).toBe(10);
+  for (const state of states) {
+    await open(page, state);
+    await expect(page.locator("[data-creator=clip]")).toHaveAttribute("data-post", state);
+    await expect(page.locator(".studio ul")).toHaveCount(state === "shown" ? 1 : 0);
+  }
+  await open(page, "checking");
+  await expect(page.locator(".studio img, .studio video, .studio p, .studio h2")).toHaveCount(0);
+  await expect(page.getByText("We're checking this clip")).toBeVisible();
+  await open(page, "shown");
+  await expect(page.locator(".studio li")).toHaveText(["Watched 2,310 times", "Play tapped 167 times", "91 likes"]);
+});
+
+for (const name of ["your clips", "shown", "gates shut"]) for (const { viewport } of Object.values(LAYOUTS))
+  test(`Tab and pad reach every press on ${name} at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await plugInPad(page);
+    await open(page, name);
+    await padReachesEverything(page);
+  });
+
+test("with the gates shut Delete acts at once and Unlink asks first", async ({ page }) => {
+  const calls: string[] = [];
+  await page.route("**/api/creators/**", async route => {
+    calls.push(route.request().method());
+    await route.fulfill({ status: 204 });
+  });
+  await open(page, "gates shut");
+  await expect(page.locator(".studio a")).toHaveCount(1);
+  await page.getByRole("button", { name: /Delete clip/ }).press("Enter");
+  await expect(page.locator("[data-left=clips]")).toHaveCount(0);
+  await page.getByRole("button", { name: /Unlink/ }).press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  expect(calls).toEqual(["DELETE"]);
+  await page.getByRole("dialog").getByRole("button", { name: "Unlink", exact: true }).press("Enter");
+  await expect(page.locator("[data-left=channels]")).toHaveCount(0);
+  expect(calls).toEqual(["DELETE", "DELETE"]);
+});

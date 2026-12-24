@@ -1168,6 +1168,9 @@ describe("the store, the kit, the money and creators", () => {
 
     /** The functions that find posts for nobody who looks at them, as `path name`, and why. A unit that writes one adds it here. */
     const FOR_NOBODY: Record<string, string> = {
+      [creators + "store/own.ts ownFacts"]: "details of own clips after canSee, restricted again by creator id",
+      [creators + "store/own.ts clipsLeft"]: "only game and day to delete an own clip with uploads shut",
+      [creators + "store/unlink.ts unlink"]: "lock the channel owner's streams to end or hide them on unlink",
       [creators + "store/encoding.ts toMake"]: "sent rounds that still need sizes, for the hourly job",
       [creators + "store/encoding.ts recordEncoding"]: "hold the post to record its sizes or tell its creator of a failure",
       [posts + " countsOf"]: "how many clips there are, for the limits", [posts + " addDraft"]: "a creator's own empty draft, given back instead of a second", [posts + " holdOwn"]: "a creator's own clip, by their id, for what they do with it",
@@ -1247,6 +1250,7 @@ describe("the store, the kit, the money and creators", () => {
     const PAY = /\b(?:askPool|answerPool|poolFor|payCreators|shareCreators|creatorStatementOf|earnedBy|holdCreator)\b/;
     /** Pages that are there without creators, each with the test that shuts its part while the gate is. A unit that adds a part adds its page. */
     const WITHOUT_THEM: Record<string, string> = {
+      "src/routes/studio/+page.server.ts": "tests/features/creators/own.pg.ts",
       "src/routes/play/[slug]/+page.server.ts": "tests/features/creators/brought.pg.ts", "src/routes/join/+layout.server.ts": "tests/features/creators/brought.pg.ts",
     };
 

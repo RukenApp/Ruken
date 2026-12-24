@@ -96,7 +96,7 @@ export const words = {
     title: "Post a fan clip", at: (n: number, of: number) => `${n} of ${of}`, back: "Back", next: "Next",
     signIn: "Sign in to post a fan clip", age: "Tell us your birthday first", young: "You can post fan clips when you're 18.",
     // The switch is off, and then: no look can run. Neither says until when, because we don't know.
-    closed: "Posting fan clips is off for a bit.", rest: "Fan clips are taking a break. Try again later.",
+    closed: "Posting fan clips is off for a bit.", rest: "Fan clips are taking a break. Try again tomorrow.",
     limit: {
       going: (n: number) => n === 1 ? "You have 1 clip on the way. Wait until it's done, then post the next one." : `You have ${n} clips on the way. Wait until one is done, then post the next one.`,
       hour: (n: number) => `You've posted ${some(n, "clip", "clips")} in the last hour. Take a break, then post the next one.`,
@@ -124,6 +124,8 @@ export const words = {
       tooBig: "This video is too big", tooBigLine: (most: string) => `Fan clips can be up to ${most}. Make it shorter or smaller, then try again.`,
       // Only in a preview, never on the live site.
       sample: "Only Ruken's sample clips can be sent here.",
+      daily: "You've added 5 videos to this clip today. Try again tomorrow.",
+      total: "You've added 20 videos to this clip. Delete it and start a new one.",
     },
     say: {
       title: "Say something, if you like", hint: "Like what you did, or a tip", seen: "People see this with your clip.",

@@ -19,6 +19,7 @@ declare global {
       playFrom?: PlayFrom;
       shared?: boolean;
       revealed?: boolean;
+      clipDeleted?: boolean;
     }
     interface Locals {
       /** What this request can ask of the outside world (the composition root). */

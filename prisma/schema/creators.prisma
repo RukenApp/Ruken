@@ -65,6 +65,7 @@ model CreatorPost {
 
   @@index([gameId, state, shownAt])
   @@index([creatorUserId, createdAt])
+  @@index([creatorUserId, shownAt])
   @@index([state, sentAt])
 }
 

@@ -1,4 +1,5 @@
-import type { Clock } from "../../lib/clock.ts";
+import { unlink } from "./store/unlink.ts";
+import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import type { Viewer } from "../accounts/accounts.ts";
 import { notBuilt } from "./not-built.ts";
@@ -15,7 +16,7 @@ export const linkChannel: (root: AppRoot, viewer: Viewer, place: Place, clock?: 
 export const finishLink: (root: AppRoot, viewer: Viewer, place: Place, back: { state: string; code: string | null }, clock?: Clock) =>
   Promise<"linked" | "said-no" | "stale" | "taken" | "kept" | "down"> = notBuilt;
 /** Ends any stream of it and hides the channel. The sweep deletes it once `CHANNEL_KEPT_MS` have passed and nothing about a stream of it is open. False when there was none. It asks no gate, so it works also once that is shut again. */
-export const unlinkChannel: (userId: string, place: Place, clock?: Clock) => Promise<boolean> = notBuilt;
+export const unlinkChannel = (userId: string, place: Place, clock: Clock = systemClock) => unlink(userId, place, new Date(clock.epochMs()));
 /**
  * Ends the stop that one stream brought, `postId`. It takes the creator's own lock, then the post and then the stop, so of two people who end the
  * last two, one sees that none is left. `on`: their streams show again, and only then does `streams_on` go out. `others`: another stream still

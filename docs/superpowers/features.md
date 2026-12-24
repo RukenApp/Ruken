@@ -987,14 +987,6 @@ These have no journey on purpose, because each would change the books that every
 - Who counts, one answer for each five-minute mark, and what the count costs: `tests/features/play/playing-now.pg.ts`. Which clips have a number: `tests/features/feed/service.test.ts` and `tests/features/feed/repository.pg.ts`.
 - The mark beside a long name, in thousands and with the playtest mark, and the maker's switch in each state, at the four layouts: the stories `Playing now` and `live playing now`, checked by `tests/stories/playing-now.pw.ts` and the catalogue.
 
-### C4. Who brought a player
-
-- Shut in production until the owner's day, `BRINGS_SINCE` in `src/features/creators/gates.ts`: which post somebody came from isn't read. Checked by `tests/features/creators/brought.pg.ts`.
-- `tests/journeys/creators/brought.pw.ts` › `someone signed out opens a game from a clip, signs in, joins and plays, and the clip counts`
-- `tests/journeys/creators/brought.pw.ts` › `an adult opens an 18+ game from a clip, passes the age check, joins and plays, and the clip counts`
-- Who counts as new, two posts at once, and that the game opens before it is kept and when it can't be: `tests/features/creators/brought.pg.ts`.
-- The age check goes back to a play address as it goes back to a game's page, and nowhere else: `tests/journeys/age-check.pw.ts` › `the age check goes back to the game or the extra it was asked for, and nowhere else`
-
 ### B4. Posts in the feed: server
 
 - Shut in production with the gates `uploads` and `streams`: a page says nothing of posts, and `GET /api/feed/posts` answers `404`. No screen shows them before B7.
@@ -1002,6 +994,14 @@ These have no journey on purpose, because each would change the books that every
 - The ranker's page and cursor stay as they are, a first page brings no post itself, and Followed: `tests/features/feed/posts.test.ts`.
 - Who sees a post, what its card says, what a list of one's own can ask, and what the reading costs: `tests/features/creators/cards.pg.ts`.
 - `/c/<post>` opens the feed with that post first, is one missing page for every post somebody can't see, and names no creator in a link's preview: `tests/features/creators/post-page.pg.ts`. No answer under it is for search engines: `tests/features/shell/host.test.ts`.
+
+### C4. Who brought a player
+
+- Shut in production until the owner's day, `BRINGS_SINCE` in `src/features/creators/gates.ts`: which post somebody came from isn't read. Checked by `tests/features/creators/brought.pg.ts`.
+- `tests/journeys/creators/brought.pw.ts` › `someone signed out opens a game from a clip, signs in, joins and plays, and the clip counts`
+- `tests/journeys/creators/brought.pw.ts` › `an adult opens an 18+ game from a clip, passes the age check, joins and plays, and the clip counts`
+- Who counts as new, two posts at once, and that the game opens before it is kept and when it can't be: `tests/features/creators/brought.pg.ts`.
+- The age check goes back to a play address as it goes back to a game's page, and nowhere else: `tests/journeys/age-check.pw.ts` › `the age check goes back to the game or the extra it was asked for, and nowhere else`
 
 ## Public pages
 
@@ -1059,3 +1059,12 @@ These have no journey on purpose, because each would change the books that every
 - Ruken's own eight games: `tests/features/games/ruken-games.test.ts`.
 - What the server draws, and that each of the eight games has its two drawings and its line: `tests/features/pages/home.test.ts`.
 - Play on the first screen, the card that asks a visitor to sign in, the clip, keys and a gamepad: `tests/stories/home.pw.ts`.
+
+### Creator studio
+
+- The Studio tile, private clip totals, Delete and Unlink after the gates close are covered by `tests/features/creators/own.pg.ts`.
+- Each clip state, empty lists, long names, keyboard and gamepad are covered by `tests/stories/creator-studio.pw.ts`.
+- `tests/journeys/creators/post.pw.ts` › `keys only: pick a game, write during upload and see the checked clip`
+- `tests/journeys/creators/post.pw.ts` › `pad only: replace a sent-back clip on the same post and keep its words`
+- `tests/journeys/creators/post.pw.ts` › `a break is visible before a game or a file can be picked`
+- `tests/journeys/creators/post.pw.ts` › `reject size and length before upload, stop, then retry after losing the connection`

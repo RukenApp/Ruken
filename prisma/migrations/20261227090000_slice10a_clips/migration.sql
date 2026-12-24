@@ -115,6 +115,8 @@ CREATE INDEX "CreatorPost_gameId_state_shownAt_idx" ON "CreatorPost"("gameId", "
 
 CREATE INDEX "CreatorPost_creatorUserId_createdAt_idx" ON "CreatorPost"("creatorUserId", "createdAt");
 
+CREATE INDEX "CreatorPost_creatorUserId_shownAt_idx" ON "CreatorPost"("creatorUserId", "shownAt");
+
 CREATE INDEX "CreatorPost_state_sentAt_idx" ON "CreatorPost"("state", "sentAt");
 
 -- How many clips came in on a day.

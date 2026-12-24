@@ -85,11 +85,15 @@ describe("creators' posts in Fresh", () => {
 
   it("goes on without posts when they can't be read, and logs no more than that", async () => {
     const lines: string[] = [], fails = port({ forPage: () => Promise.reject(new Error("the words of a clip")), ofPeople: () => Promise.reject(new Error("the words of a clip")) }).posts;
-    const feed = createFeedService({ ...many, posts: fails, followedMakerIds: async () => ["maker-1"], log: line => { lines.push(line); } }), first = await feed.page(null);
+    const reports: Error[] = [];
+    const feed = createFeedService({ ...many, posts: fails, followedMakerIds: async () => ["maker-1"], reportPosts: error => { reports.push(error); },
+      log: line => { lines.push(line); } }), first = await feed.page(null);
     lines.length = 0;
     expect((await feed.page(first.next!))!.clips.length).toBeGreaterThan(0);
     expect((await feed.followedPage("ana")).page.clips.length).toBeGreaterThan(0);
-    expect(lines.filter(line => line.includes("posts"))).toHaveLength(2);
+    expect(await feed.postsPage(DAY, ["id-w60-g1"])).toEqual({ clips: [], next: null });
+    expect(lines.filter(line => line.includes("posts"))).toHaveLength(3);
+    expect(reports.map(error => error.message)).toEqual(lines.filter(line => line.includes("posts")));
     expect(lines.join()).not.toContain("words");
   });
 

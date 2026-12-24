@@ -1,8 +1,9 @@
-import { systemClock } from "../../../lib/clock.ts";
+import { chicagoDayOf, systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { ageBand } from "../../accounts/accounts.ts";
 import { apartSql } from "../../people/people.ts";
+import { gate, SINCE } from "../gates.ts";
 import { LIMITS, LIVE_FOR_MS } from "../limits.ts";
 import type { Place, PostCard, PostKind, PostState } from "../ports.ts";
 import { canSee, factsOf, type Asker, type OpenHarm, type PostRows } from "../states.ts";
@@ -33,19 +34,28 @@ export async function cardsOf(root: Parameters<typeof factsOf>[0], asker: Asker,
   const here = Prisma.sql`(u."status" = 'active' AND NOT EXISTS (SELECT FROM "AccountHold" h
     WHERE h."userId" = u."id" AND h."liftedAt" IS NULL AND (h."until" IS NULL OR h."until" > ${now}::timestamptz)))`;
   const left = person ? [...person.apart.apart, ...person.apart.muted] : [];
-  const others = Prisma.sql`p."creatorUserId" <> ALL(${left}::text[]) AND EXISTS (SELECT FROM "User" u WHERE u."id" = p."creatorUserId" AND ${here})`;
+  // Match harmHides before LIMIT, including repeat reports and a reporter whose last was left up.
+  const others = Prisma.sql`p."creatorUserId" <> ALL(${left}::text[])
+    AND EXISTS (SELECT FROM "User" u WHERE u."id" = p."creatorUserId" AND ${here}
+      AND (p."kind" = 'clip' AND ${gate(root, "young", undefined, SINCE, clock)}::boolean OR u."adultOn" <= ${chicagoDayOf(clock.epochMs())}::date))
+    AND NOT EXISTS (SELECT FROM "PersonLimit" l WHERE l."kind" = 'block'
+      AND (l."userId" = game."makerUserId" AND l."otherId" = p."creatorUserId"
+        OR l."userId" = p."creatorUserId" AND l."otherId" = game."makerUserId"))
+    AND NOT EXISTS (SELECT FROM harm h WHERE h."last" IS DISTINCT FROM 'left_up' AND NOT h."again"
+      AND (p."kind" = 'clip' AND h."postId" = p."id"
+        OR p."kind" = 'stream' AND h."kind" = 'stream' AND h."creatorUserId" = p."creatorUserId"))`;
   const newest = Prisma.sql`ORDER BY p."shownAt" DESC, p."id"`;
-  const which = "posts" in wanted ? Prisma.sql`SELECT unnest(${[...wanted.posts]}::text[]) AS "id"`
+  const which = "posts" in wanted ? Prisma.sql`SELECT unnest(${[...new Set(wanted.posts)]}::text[]) AS "id"`
     : "games" in wanted ? Prisma.sql`
-      SELECT o."id" FROM unnest(${[...wanted.games]}::text[]) AS a("gameId") CROSS JOIN LATERAL (
+      SELECT o."id" FROM unnest(${[...new Set(wanted.games)]}::text[]) AS a("gameId") JOIN "Game" game ON game."id" = a."gameId" CROSS JOIN LATERAL (
         (SELECT p."id" FROM "CreatorPost" p JOIN "LiveStream" s ON s."postId" = p."id"
           WHERE p."gameId" = a."gameId" AND p."state" = 'live' AND s."seenAt" >= ${fresh}::timestamptz AND ${others} ${newest} LIMIT ${wanted.most}::int)
         UNION ALL
         (SELECT p."id" FROM "CreatorPost" p JOIN "FanClip" c ON c."postId" = p."id"
           WHERE p."gameId" = a."gameId" AND p."state" = 'shown' AND c."encodedAt" IS NOT NULL AND ${others} ${newest} LIMIT ${wanted.most}::int)) o`
     : "people" in wanted ? Prisma.sql`
-      SELECT p."id" FROM "CreatorPost" p LEFT JOIN "LiveStream" s ON s."postId" = p."id" LEFT JOIN "FanClip" c ON c."postId" = p."id"
-      WHERE p."creatorUserId" = ANY(${[...wanted.people]}::text[]) AND p."shownAt" >= ${wanted.since}::timestamptz AND ${others}
+      SELECT p."id" FROM "CreatorPost" p JOIN "Game" game ON game."id" = p."gameId" LEFT JOIN "LiveStream" s ON s."postId" = p."id" LEFT JOIN "FanClip" c ON c."postId" = p."id"
+      WHERE game."ageRating" <> 'age_18' AND p."creatorUserId" = ANY(${[...new Set(wanted.people)]}::text[]) AND p."shownAt" >= ${wanted.since}::timestamptz AND ${others}
         AND (p."state" = 'shown' AND c."encodedAt" IS NOT NULL OR p."state" = 'live' AND s."seenAt" >= ${fresh}::timestamptz)
       ${newest} LIMIT ${wanted.most}::int`
     : Prisma.sql`
@@ -54,13 +64,13 @@ export async function cardsOf(root: Parameters<typeof factsOf>[0], asker: Asker,
       UNION ALL
       (SELECT p."id" FROM "CreatorPost" p WHERE p."creatorUserId" = ${wanted.person} AND p."kind" = 'stream' ORDER BY p."createdAt" DESC, p."id" LIMIT ${STREAMS_OF_ONE}::int)`;
   const rows = await prisma().$queryRaw<Row[]>(Prisma.sql`
-    WITH wanted AS (${which}), harm AS MATERIALIZED (
+    WITH harm AS MATERIALIZED (
       SELECT r."postId", o."kind", o."creatorUserId",
         (SELECT a."closedAs" FROM "CreatorReport" a WHERE a."userId" = r."userId" AND a."reason" = 'child' AND a."closedAs" <> 'gone'
           ORDER BY a."closedAt" DESC, a."id" DESC LIMIT 1) AS "last",
         EXISTS (SELECT FROM "CreatorReport" b WHERE b."postId" = r."postId" AND b."reason" = 'child' AND b."closedAs" <> 'gone') AS "again"
       FROM "CreatorReport" r JOIN "CreatorPost" o ON o."id" = r."postId" WHERE r."reason" = 'child' AND r."closedAt" IS NULL
-    )
+    ), wanted AS (${which})
     SELECT p."id", p."kind"::text AS "kind", p."state"::text AS "state", p."shownAt",
       EXISTS (SELECT FROM "LockedPostDeleted" d WHERE d."postId" = p."id") AS "gone",
       -- For a stream, a report of any of its creator's.
@@ -76,7 +86,7 @@ export async function cardsOf(root: Parameters<typeof factsOf>[0], asker: Asker,
       p."creatorUserId" AS "creatorId", u."adultOn", ${here} AS "here",
       EXISTS (SELECT FROM "StreamsStopped" t WHERE t."userId" = p."creatorUserId" AND t."endedAt" IS NULL) AS "stopped",
       COALESCE(m."name", u."name") AS "creatorName", CASE WHEN m."listed" THEN m."handle" END AS "handle", CASE WHEN m."listed" THEN m."photoKey" END AS "photoKey",
-      EXISTS (SELECT FROM "MakerFollow" f WHERE f."followerId" = ${me}::text AND f."makerId" = p."creatorUserId") AS "following",
+      m."listed" IS TRUE AND EXISTS (SELECT FROM "MakerFollow" f WHERE f."followerId" = ${me}::text AND f."makerId" = p."creatorUserId") AS "following",
       g."id" AS "gameId", g."slug", g."name" AS "gameName", g."makerUserId" AS "makerId", COALESCE(g."ageRating", 'age_18')::text AS "ageRating",
       g."state" = 'live' AND g."livePullId" IS NOT NULL AND (g."releasedAt" IS NULL OR g."releasedAt" <= ${now}::timestamptz) AS "out",
       NOT EXISTS (SELECT FROM "FanClipsOff" x WHERE x."gameId" = g."id") AS "takesPosts",
@@ -87,8 +97,10 @@ export async function cardsOf(root: Parameters<typeof factsOf>[0], asker: Asker,
       LEFT JOIN "LiveStream" s ON s."postId" = p."id" LEFT JOIN "CreatorChannel" n ON n."id" = s."channelId"
       CROSS JOIN LATERAL (
         SELECT count(*) FILTER (WHERE v."kind" = 'like')::int AS "likes", count(*) FILTER (WHERE v."kind" = 'save')::int AS "saves",
-          count(*) FILTER (WHERE v."kind" = 'repost')::int AS "reposts", COALESCE(bool_or(v."kind" = 'like' AND v."userId" = ${me}::text), false) AS "liked",
-          COALESCE(bool_or(v."kind" = 'save' AND v."userId" = ${me}::text), false) AS "saved", COALESCE(bool_or(v."kind" = 'repost' AND v."userId" = ${me}::text), false) AS "reposted"
+          count(*) FILTER (WHERE v."kind" = 'repost')::int AS "reposts",
+          EXISTS (SELECT FROM "CreatorMark" mine WHERE mine."userId" = ${me}::text AND mine."postId" = p."id" AND mine."kind" = 'like') AS "liked",
+          EXISTS (SELECT FROM "CreatorMark" mine WHERE mine."userId" = ${me}::text AND mine."postId" = p."id" AND mine."kind" = 'save') AS "saved",
+          EXISTS (SELECT FROM "CreatorMark" mine WHERE mine."userId" = ${me}::text AND mine."postId" = p."id" AND mine."kind" = 'repost') AS "reposted"
         FROM "CreatorMark" v WHERE v."postId" = p."id") k
     ORDER BY COALESCE(p."shownAt", p."createdAt") DESC, p."id"`);
   return rows.flatMap(row => {
