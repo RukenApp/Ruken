@@ -79,7 +79,7 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/api/staff/money/disputes/[dispute=id]": { params: dispute, jobs: ["owner", "lead", "money"], tick: "money", press: { fight: "They played it." } },
   // A Checker holds money and sees none of the rest, and the money tick doesn't open what they hold.
   "/staff/money-held": { jobs: ["owner", "lead", "checker", "money"] },
-  "/api/staff/money/holds": { jobs: ["owner", "lead", "checker", "money"], press: { studio: member, month: "2026-11", why: "Because.", owed: 0 } },
+  "/api/staff/money/holds": { jobs: ["owner", "lead", "checker", "money"], press: { studio: member, month: "2026-11", reason: "check", note: "Because.", owed: 0 } },
   "/api/staff/money/holds/[hold=id]": { params: held, jobs: ["owner", "lead", "money"], tick: "money", press: { end: "pay", why: "Because.", code: "123456", alone: false } },
   "/staff/owner": owner,
   "/api/staff/owner/away": { ...owner, press: { do: "away", from: "2030-01-01", until: "2030-01-08", cover: "job-lead" } },

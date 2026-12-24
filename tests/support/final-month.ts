@@ -44,7 +44,7 @@ export async function finalMonth(db: Db, { maker, friend }: { maker?: string; fr
 }
 /** Holds money of that month as someone on staff would, and answers its id. All of the studio's month when nothing is named. */
 export async function heldOf(db: Db, { month, studio }: { month: Month; studio: string }, more: Partial<ToHold> = {}, byId = "job-checker") {
-  const held = await asRequest(db, () => inLedger(async tx => holdMoney(tx, { studio, month, game: null, people: null, says: "We're checking some plays.", owed: (await studioMonth(tx, studio, month))!.owed, ...more }, byId, new Date())));
+  const held = await asRequest(db, () => inLedger(async tx => holdMoney(tx, { studio, month, game: null, people: null, says: "plays", owed: (await studioMonth(tx, studio, month))!.owed, ...more }, byId, new Date())));
   if (typeof held === "string") throw new Error(held);
   return held;
 }

@@ -11,10 +11,12 @@
   import TextArea from "../../lib/ui/TextArea.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickMoneyWords } from "../../lib/words/money/index.ts";
   import { pickMoneyDeskWords } from "../../lib/words/moneydesk/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import CodeBox from "./money/CodeBox.svelte";
+  import HeldAccounts from "./money/HeldAccounts.svelte";
   import LossLines from "./money/LossLines.svelte";
   import MonthSeen from "./money/MonthSeen.svelte";
   import { ASK_WHY_LONGEST, ASK_WORDS, MONEY_WAIT_MS, sendAsk, type AskRow, type CodeProblem } from "./rooms/asks.browser.ts";
@@ -35,7 +37,7 @@
     onlate?: (ask: AskRow) => Promise<string | null>;
   } = $props();
   const { locale } = getWords();
-  const words = pickStaffWords(locale), w = words.secondYes, desk = pickMoneyDeskWords(locale);
+  const words = pickStaffWords(locale), w = words.secondYes, desk = pickMoneyDeskWords(locale), { reasons } = pickMoneyWords(locale).held;
   const first = untrack(() => sample);
   let answer = $state<Answer | undefined>(first?.answer), typed = $state(first?.typed ?? ""), saving = $state(!!first?.saving), says = $state(first?.says ?? ""), language = $state(false);
   let code = $state(first?.code ?? ""), problem = $state(first?.problem);
@@ -108,7 +110,11 @@
       {#if whole || linked}<div><Row icon="flag" title={desk.disputes.open} href="/staff/money/disputes/{ask.dispute}" /></div>{/if}
     {/if}
     {#if ask.kind === "money_hold_paid" || ask.kind === "money_hold_fake"}
-      {#if ask.says}<p class="hint">{desk.hold.reads(ask.says)}</p>{/if}
+      {#if ask.note}<p>{desk.hold.noted(ask.note)}</p>{/if}
+      {#if ask.says}
+        <p class="hint">{desk.hold.reads(reasons[ask.says])}</p>
+        <HeldAccounts accounts={ask.accounts} />
+      {/if}
       {#if whole || linked}<div><Row icon="lock" title={desk.hold.title} href="/staff/money-held" /></div>{/if}
     {/if}
     <p class="hint">{seat}</p>

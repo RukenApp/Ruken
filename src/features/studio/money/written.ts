@@ -65,7 +65,7 @@ export function payCard({ pay, leastCents }: Pick<MoneyPage, "pay" | "leastCents
 }
 
 /** Whether there is nothing to show yet: nothing made, nothing owed and no statement. */
-export const isEmpty = ({ pay, studios }: MoneyPage) => !!pay && !pay.cents && !pay.last && !pay.held.length
+export const isEmpty = ({ pay, studios }: MoneyPage) => !!pay && !pay.cents && !pay.last && !pay.held.length && !pay.fake.length
   && studios.every(({ statements, open }) => !statements.length && open.every(({ cents }) => !cents));
 
 /** The page's `data-state`. */

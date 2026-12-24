@@ -55,6 +55,13 @@ test("says when it was paid and to which, and promises no day while the reader's
   await expect(statement(page)).not.toContainText(/Coming on|Paid on|ending/);
   await open(page, "part of your share waits");
   await expect(people(page).first()).toContainText("paid to your bank, ending 4410 · part of your share waits");
+  await expect(page.locator("[data-fake]")).toHaveCount(0);
+  await open(page, "part of your share went back");
+  await expect(statement(page)).toContainText("Paid on December 15.");
+  await expect(page.locator("[data-fake]")).toHaveText("We looked, and the plays weren't real. $100.00 went back to the makers' pool.");
+  await open(page, "all of your share went back");
+  await expect(page.locator("[data-fake]")).toContainText("$353.04 went back");
+  await expect(statement(page)).not.toContainText(/Coming on|Paid on|ending/);
 });
 
 test("says staff's reason under a fix, and that nobody has to send money", async ({ page }) => {

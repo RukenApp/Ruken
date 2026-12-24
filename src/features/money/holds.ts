@@ -7,6 +7,13 @@ import { shareOut } from "./sums.ts";
 const least = (a: bigint, b: bigint) => a < b ? a : b;
 const add = (to: Map<string, bigint>, key: string, amount: bigint) => to.set(key, (to.get(key) ?? 0n) + amount);
 
+/** Why money is held, as everyone it is taken from reads it. Nobody writes them a reason of their own: it could accuse someone, name a player or say how we look. */
+export const HOLD_REASONS = ["plays", "studio", "check"] as const;
+export type HoldReason = (typeof HOLD_REASONS)[number];
+export const isHoldReason = (value: unknown): value is HoldReason => HOLD_REASONS.some(one => one === value);
+/** The reason a hold keeps. */
+export const reasonHeld = (says: string): HoldReason => isHoldReason(says) ? says : "check";
+
 /** What was written down of one game when its month's pool was shared. `weight` is in billionths of a cent. */
 export interface SharedGame { gameId: string; seconds: number; weight: bigint; cents: bigint }
 /** What one account brought to a game: its own payments' part, and its hours' part of the money that goes by everyone's hours. */
@@ -41,6 +48,19 @@ export function broughtTo(month: PoolMonth, gameId: string, kept: readonly Share
 /** The part of a game's cents that some accounts brought, rounded down. */
 export const broughtCents = (weights: readonly bigint[], game: Pick<SharedGame, "weight" | "cents">) =>
   game.weight > 0n ? weights.reduce((all, weight) => all + weight, 0n) * game.cents / game.weight : 0n;
+
+/** An account that can be ticked. `held` is what other holds of that game and month have of what it brought, in cents, and null when none names it. */
+export interface Tickable { weight: bigint; held: number | null }
+/** What no hold has yet of what one brought, in cents times the game's weight, so that nothing is rounded. */
+const restOf = ({ weight, held }: Tickable, game: Pick<SharedGame, "weight" | "cents">) => weight * game.cents - BigInt(held ?? 0) * game.weight;
+/** Whether a hold can still take something of it. One that a hold named is done, unless that hold couldn't take a whole cent more that it brought. */
+export const canTick = (one: Tickable, game: Pick<SharedGame, "weight" | "cents">) => one.held === null || game.weight > 0n && restOf(one, game) >= game.weight;
+/** What the accounts that `canTick` brought that no hold has, rounded down once, and what of `cents` is each one's. A hold can come to less, when less is owed. */
+export function tickedCents<One extends Tickable & { userId: string }>(ticked: readonly One[], game: Pick<SharedGame, "weight" | "cents">) {
+  const rests = new Map(ticked.filter(one => canTick(one, game)).map(one => [one.userId, restOf(one, game)] as const));
+  const cents = game.weight > 0n ? [...rests.values()].reduce((all, rest) => all + rest, 0n) / game.weight : 0n;
+  return { fresh: rests.size, cents, partsOf: (cents: bigint) => cents > 0n ? shareOut(cents, rests) : new Map<string, bigint>() };
+}
 
 /** Someone who shares a studio's month: their percent on its statement, and what they are still owed of it, in cents. */
 export interface Sharer { percent: number; owed: number }

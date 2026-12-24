@@ -2,6 +2,7 @@ import { WAIT_BUDGET_MS } from "../../../lib/machines/budget.ts";
 import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import type { StrikeReason } from "../../accounts/accounts.browser.ts";
 import { send } from "../../actions/actions.browser.ts";
+import type { HoldReason } from "../../money/money.browser.ts";
 import type { RefundReason } from "./refunds.browser.ts";
 import type { MonthBooks, MonthSeen } from "./close.browser.ts";
 import type { Losing } from "./disputes.browser.ts";
@@ -44,8 +45,10 @@ export interface SwitchAsk extends Waiting { kind: (typeof SECOND_YES)[number] }
 export interface FinalAsk extends Waiting { kind: "money_final"; month: string; seen: MonthSeen; books: MonthBooks }
 /** A dispute to give back, by its id, and what that takes from each place. The name in `about` is who paid. */
 export interface GiveBackAsk extends Waiting { kind: "money_give_back"; dispute: string; cents: number; losing: Losing | null }
-/** Held money to pay after all, or to give to the makers' pool, by the hold's id. The name in `about` is its game's, or its studio's when all of a month is held. `says` is what they read. */
-export interface HoldAsk extends Waiting { kind: "money_hold_paid" | "money_hold_fake"; hold: string; cents: number; says: string }
+/** Held money to pay after all, or to give to the makers' pool, by the hold's id. The name in `about` is its game's, or its studio's when all of a month is held. `says` is the reason they read, and null once it isn't held. `note` is what whoever held it wrote for staff. */
+export interface HoldAsk extends Waiting { kind: "money_hold_paid" | "money_hold_fake"; hold: string; cents: number; says: HoldReason | null; note: string | null; accounts: HeldAccount[] }
+/** An account a hold was for, without its name: when it was made, and what it brought. */
+export interface HeldAccount { made: string; cents: number }
 export type AskRow = BanAsk | RefundAsk | LimitAsk | SwitchAsk | FinalAsk | GiveBackAsk | HoldAsk;
 
 /** How long an answer about money is waited for. It takes its turn in the books, which can be 10 seconds, and a month that goes final may take 60 after that. */

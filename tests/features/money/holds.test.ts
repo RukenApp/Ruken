@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { broughtCents, broughtTo, holdParts, stillOwed, type OwedLine } from "../../../src/features/money/holds.ts";
+import { broughtCents, broughtTo, canTick, holdParts, isHoldReason, reasonHeld, stillOwed, tickedCents, type OwedLine } from "../../../src/features/money/holds.ts";
 import { sharePool, type PoolMonth } from "../../../src/features/money/month.ts";
 
 // Every expected number was worked out apart from the code.
@@ -38,6 +38,35 @@ describe("what accounts brought to a game", () => {
   });
 
   it("is nothing for a game with no weight", () => expect(broughtCents([], { weight: 0n, cents: 0n })).toBe(0n));
+});
+
+describe("ticking accounts", () => {
+  // 1,000 cents by weight: the first brought 333.4, the second 333.4 and the third 333.2.
+  const game = { weight: 5000n, cents: 1000n }, one = (userId: string, weight: number, held: number | null = null) => ({ userId, weight: BigInt(weight), held });
+  const ticked = (...all: ReturnType<typeof one>[]) => { const { fresh, cents, partsOf } = tickedCents(all, game); return [fresh, Number(cents), Object.fromEntries([...partsOf(cents)].map(([id, part]) => [id, Number(part)]))]; };
+
+  it("rounds all of them down once, and says what of it is whose", () => {
+    expect(ticked(one("a", 1667))).toEqual([1, 333, { a: 333 }]);
+    expect(ticked(one("a", 1667), one("b", 1667), one("c", 1666))).toEqual([3, 1000, { a: 334, b: 333, c: 333 }]);
+  });
+
+  it("leaves out one that is held, but for what its hold couldn't take", () => {
+    expect([one("a", 1667), one("a", 1667, 333), one("a", 1667, 200), one("a", 0), one("a", 0, 0)].map(each => canTick(each, game))).toEqual([true, false, true, true, false]);
+    expect(ticked(one("a", 1667, 333), one("b", 1667))).toEqual([1, 333, { b: 333 }]);
+    expect(ticked(one("a", 1667, 200))).toEqual([1, 133, { a: 133 }]);
+    expect(ticked(one("a", 1667, 333))).toEqual([0, 0, {}]);
+  });
+
+  it("is nothing for accounts that brought nothing, and for a game with no weight", () => {
+    expect(ticked(one("a", 0))).toEqual([1, 0, {}]);
+    expect(tickedCents([one("a", 0)], { weight: 0n, cents: 0n })).toMatchObject({ fresh: 1, cents: 0n });
+  });
+});
+
+describe("why money is held", () => {
+  it("is one of the reasons to pick, and the plainest one for anything else that was kept", () => {
+    expect([isHoldReason("plays"), isHoldReason("Because."), isHoldReason(null), reasonHeld("studio"), reasonHeld("Because.")]).toEqual([true, false, false, "studio", "check"]);
+  });
 });
 
 describe("what a hold takes from each", () => {

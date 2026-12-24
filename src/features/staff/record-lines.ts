@@ -3,6 +3,7 @@ import { csvCell, csvFile } from "../../lib/csv.ts";
 import type { StaffWords } from "../../lib/words/staff/index.ts";
 import { pickGetHelpWords } from "../../lib/words/gethelp/index.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
+import { pickMoneyWords } from "../../lib/words/money/index.ts";
 import { dollars, monthOf, pageReasons } from "./views.ts";
 import type { RecordLine, RecordShow } from "../record/record.browser.ts";
 import { SECOND_YES } from "./rooms/asks.browser.ts";
@@ -92,7 +93,7 @@ function reasonOf({ code, part }: RoomLine["reasons"][number], w: StaffWords, ki
   }
   if (kind === "extra" || kind === "achievement") return listingReasons(kind).find(reason => reason.code === code)?.staff;
   // A page has the reasons members pick from, and a strike a list of its own. The same code can say something else about another thing.
-  const first = kind === "page" ? pageReasons(w.locale) : kind === "account" ? w.standing.reasons : {};
+  const first = kind === "page" ? pageReasons(w.locale) : kind === "account" ? w.standing.reasons : kind === "hold" ? pickMoneyWords(w.locale).held.reasons : {};
   return own<string>(first, code) ?? own(w.reasons, code) ?? own(w.held.reasons, code) ?? own(pickGetHelpWords(w.locale).report.reasons, code);
 }
 
