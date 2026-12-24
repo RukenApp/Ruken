@@ -105,7 +105,7 @@ it("says of a clip what its card shows, and to each person their own marks", asy
 
   // A page that isn't there for others gives a name and no link, and so does nobody's page.
   await db.makerPage.update({ where: { userId: rosa }, data: { listed: false } });
-  expect((await open(fan, id))!.creator).toMatchObject({ name: "Page " + rosa, handle: null, photoKey: null });
+  expect((await open(fan, id))!.creator).toMatchObject({ name: "Page " + rosa, handle: null, photoKey: null, following: false });
   expect((await open(fan, await clip(other)))!.creator).toMatchObject({ name: "Account " + other, handle: null, photoKey: null });
 });
 
@@ -165,7 +165,8 @@ it("keeps apart who blocked whom, both ways, and an older game from who is too y
     expect(await open(null, id)).not.toBeNull();
     await unblock(one, two);
   }
-  expect(await lists(fan, late, creator, night.id)).toEqual([true, true, true]);
+  // Adults can open it from the game or the profile. Followed has no 18+ games.
+  expect(await lists(fan, late, creator, night.id)).toEqual([true, true, false]);
   for (const band of ["under18", "under16"] as const) {
     expect(await open(fan, late, band)).toBeNull();
     expect(await lists(fan, late, creator, night.id, band)).toEqual([false, false, false]);
@@ -230,9 +231,10 @@ it("hides every stream with one switch, all of somebody's once one was wrong, an
   await db.creatorReport.update({ where: { id }, data: { closedAt: now(), closedAs: "left_up" } });
   expect(await open(fan, second)).not.toBeNull();
   // The next such report by the same person hides nothing, and waits for somebody.
-  const third = await clip(await person());
+  const other = await person(), third = await clip(other);
   await db.creatorReport.create({ data: { userId: fan, postId: third, reason: "child", madeAt: now(), changedAt: now() } });
   expect(await open(null, third)).not.toBeNull();
+  expect(await lists(fan, third, other)).toEqual([true, true, true]);
 
   await db.$transaction(async tx => {
     await tx.creatorPost.update({ where: { id: first }, data: { state: "taken_down", why: "other", downAt: now(), downById: "staff" } });
@@ -259,6 +261,21 @@ it("gives of each game who is live and then the newest clips, and nobody hidden 
   }
 });
 
+it("skips blocked and reported clips before picking four and never doubles a repeated game", async () => {
+  const fan = await person(), visible = await person(), blocked = await person(), reported = await person();
+  const game = moss.id, ids: string[] = [];
+  for (let i = 1; i <= 4; i++) ids.push(await clip(visible, { game, at: before(i * 1000) }));
+  await block(moss.makerUserId, blocked);
+  for (let i = 0; i < 4; i++) {
+    await clip(blocked, { game });
+    const postId = await clip(reported, { game });
+    await db.creatorReport.create({ data: { userId: fan, postId, reason: "child", madeAt: now(), changedAt: now() } });
+  }
+  const who = (await inside(() => asker(fan)))!;
+  expect(idsOf(await inside(() => postsOfGame(preview, who, [game, game], 4, clock)))).toEqual(ids);
+  expect(idsOf(await inside(() => postsOfPeople(preview, who, [visible, visible, blocked, reported], clock)))).toEqual(ids);
+});
+
 it("gives Followed what people showed in the last 30 days, twenty at most and the newest first", async () => {
   const [ana, ben, fan] = [await person(), await person(), await person()], start = clock.epochMs(), at = (minutes: number) => new Date(start - minutes * 60_000);
   const get = () => inside(async () => postsOfPeople(preview, (await asker(fan))!, [ana, ben], clock));
@@ -270,6 +287,7 @@ it("gives Followed what people showed in the last 30 days, twenty at most and th
   const ids: string[] = [];
   for (let minute = FOLLOWED_MOST + 3; minute > 0; minute--) ids.unshift(await clip(minute % 2 ? ana : ben, { at: at(minute) }));
   const live = await stream(ben, { at: at(0) });
+  for (let i = 0; i < FOLLOWED_MOST; i++) await clip(ana, { game: night.id, at: at(0) });
   expect(idsOf(await get())).toEqual([live, ...ids].slice(0, FOLLOWED_MOST));
   // Without one of the two there is room for the other's.
   await block(fan, ben, "mute");
@@ -360,6 +378,10 @@ it("reads a page's posts with two questions, and of 10,000 posts only those near
     const posts = feedPosts(preview as never, undefined, clock)!;
     expect(await inside(() => posts.forPage({ userId: fan, ageBand: "adult" }, "2027-01-02", [{ key: "a", gameId: null }]), logged as unknown as typeof db)).toEqual([]);
     expect(seen).toHaveLength(20);
+    const who = (await inside(() => asker(fan)))!;
+    const following = await inside(() => postsOfPeople(preview, who, ["crowd-1", "crowd-2"], clock), logged as unknown as typeof db);
+    expect(following).toHaveLength(FOLLOWED_MOST);
+    expect(seen).toHaveLength(21);
   } finally { await logged.$disconnect(); }
 
   interface Plan { "Relation Name"?: string; "Actual Rows": number; "Actual Loops": number; "Rows Removed by Filter"?: number; Plans?: Plan[] }
@@ -373,5 +395,12 @@ it("reads a page's posts with two questions, and of 10,000 posts only those near
     // The time is only printed: it says as much about this machine as about the query. The rows are what is held to a limit.
     console.info(`A page's posts, of 10,000: ${String(count)} rows of posts in ${Math.min(...took).toFixed(1)} ms`);
     expect(count).toBeLessThan(500);
+
+    const followed = seen[20]!;
+    const result = await client.query("EXPLAIN (ANALYZE, FORMAT JSON) " + followed.query, JSON.parse(followed.params));
+    const readByPeople = parts(result.rows[0]["QUERY PLAN"][0].Plan).filter(part => part["Relation Name"] === "CreatorPost")
+      .reduce((sum, part) => sum + (part["Actual Rows"] + (part["Rows Removed by Filter"] ?? 0)) * part["Actual Loops"], 0);
+    console.info(`Followed, two people of 200: ${String(readByPeople)} rows of posts`);
+    expect(readByPeople).toBeLessThan(500);
   } finally { await client.end(); }
 });

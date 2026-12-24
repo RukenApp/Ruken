@@ -25,7 +25,7 @@ const guards = ["CreatorPost_moves", "CreatorPost_starts", "FanClip_changes", "F
 const triggers = [...guards, "CreatorPost_forward_only", "CreatorPost_forward_only_truncate", "CreatorReport_answered", "FanClipSent_append_only",
   "FanClipSent_append_only_truncate", "LockedPostDeleted_append_only", "LockedPostDeleted_append_only_truncate"];
 const indexes = ["CreatorMark_postId_kind_idx", "CreatorMark_userId_kind_at_idx", "CreatorNotice_at_idx", "CreatorNotice_userId_at_idx",
-  "CreatorPost_creatorUserId_createdAt_idx", "CreatorPost_gameId_state_shownAt_idx", "CreatorPost_state_sentAt_idx", "CreatorReport_child_idx",
+  "CreatorPost_creatorUserId_createdAt_idx", "CreatorPost_creatorUserId_shownAt_idx", "CreatorPost_gameId_state_shownAt_idx", "CreatorPost_state_sentAt_idx", "CreatorReport_child_idx",
   "CreatorReport_open_idx", "CreatorReport_userId_postId_idx", "FanClipSent_at_idx"];
 /** The words there are today, by column. The database only looks at their shape. */
 const words = {

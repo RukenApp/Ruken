@@ -79,6 +79,7 @@ export interface FeedServiceDeps extends Pick<FeedRepository, "liveGames" | "mem
   playingNow?: () => (games: { id: string; on: boolean }[]) => ReadonlyMap<string, number>;
   /** What creators post. Left out or null while none of it is open, and then no answer says that there could be any. */
   posts?: FeedPosts | null;
+  reportPosts?: (error: Error) => void;
   /** The private ranker, when this app has one bound; left out or null, the open ranker answers every page. */
   privateRanker?: () => Ranker | null;
   /** The open ranker; left out, the feed's own (public-ranker.ts). */
@@ -139,7 +140,7 @@ export interface FeedClip {
 
 /**
  * A creator's post: the clip of its game, with the post's own file and marks, and whose it is. It goes after the clip whose key is `after`, or
- * first when that is null. Those after one clip come in the order they are in.
+ * first when that is null. On postsPage, after is the game id. Those after one clip come in the order they are in.
  */
 export interface FeedPost extends FeedClip {
   after: string | null;
@@ -325,7 +326,9 @@ export function createFeedService(deps: FeedServiceDeps) {
     try {
       return deps.posts ? await read(deps.posts) : [];
     } catch (error) {
-      log(`feed: the posts could not be read (${error instanceof Error ? error.name : "unknown"}); the page went without them.`);
+      const line = `feed: the posts could not be read (${error instanceof Error ? error.name : "unknown"}); the page went without them.`;
+      log(line);
+      deps.reportPosts?.(new Error(line));
       return [];
     }
   }
@@ -581,7 +584,8 @@ export function createFeedService(deps: FeedServiceDeps) {
     const { posts } = deps, page: FeedPage = { clips: [], next: null };
     if (!posts) return page;
     const playing = deps.playingNow?.(), byId = new Map((await candidates(ageBand, viewerId)).games.map(game => [game.id, game]));
-    const placed = (await posts.forPage(viewerId === null ? null : readerOf(viewerId, ageBand), seed, gameIds.map(id => ({ key: id, gameId: byId.has(id) ? id : null }))))
+    const placed = (await orNone(port => port.forPage(viewerId === null ? null : readerOf(viewerId, ageBand), seed,
+      gameIds.map(id => ({ key: id, gameId: byId.has(id) ? id : null })))))
       // A game that is there twice doesn't say after which of its clips.
       .filter(({ after }) => gameIds.indexOf(after) === gameIds.lastIndexOf(after));
     if (!placed.length) return page;

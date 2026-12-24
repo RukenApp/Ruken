@@ -1,3 +1,4 @@
+import { captureException } from "@sentry/sveltekit";
 import { hasUnseen, yourTurn } from "../sends/sends.ts";
 import { followedAmong, followedMakerIds, marksOf, friendLikesOf, markCounts } from "../actions/actions.ts";
 import { playingNow, pulseOpen } from "../play/play.ts";
@@ -46,6 +47,7 @@ export function feedOf(root: Root & Parameters<typeof playingNow>[0], reader?: F
     ...feedRepository(systemClock, () => pulseOpen(root)), hasUnseen, yourTurn, followedAmong, followedMakerIds, marksOf, friendLikesOf, markCounts,
     playingNow: () => playingNow(root),
     posts: feedPosts(root, reader, systemClock),
+    reportPosts: captureException,
     clock: systemClock,
     media,
     logMissing: true,
