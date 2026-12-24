@@ -14,8 +14,9 @@
   import { release, type Game } from "./rooms.ts";
   import "./studio.css";
 
-  let { game, waiting, reason, byAi = false, look, confirm, store = { selling: 0, waiting: 0 } }: {
+  let { game, waiting, reason, byAi = false, look, confirm, store = { selling: 0, waiting: 0 }, awards = null }: {
     /** How many extras players can buy, and how many wait for a check. */ store?: { selling: number; waiting: number };
+    /** How many achievements players can earn, and how many wait for a check. Null while no game may have one. */ awards?: { live: number; waiting: number } | null;
     game: Game; waiting?: string | null; reason?: string | null; /** A machine sent it back last, so no person has looked yet. */ byAi?: boolean; /** Where the ask to look again stands. */ look?: AppealState | null; confirm?: "take-off" | "throw-away";
   } = $props();
   let off = $state(untrack(() => confirm === "take-off"));
@@ -23,7 +24,7 @@
   let put = $state(false);
   const { locale } = getWords();
   const { rooms: r, studio: w, social } = pickMakerWords(locale);
-  const selling = pickSellingWords(locale).store;
+  const { store: selling, achievements } = pickSellingWords(locale);
   const base = $derived("/make/" + game.slug);
   const view = $derived(game.state === "taken_down" ? "down" : game.state === "taken_off" ? "off"
     : game.state === "waiting" ? "waiting" : game.soon ? "soon" : "live");
@@ -36,6 +37,7 @@
       ["chat", social.talks, social.talksHint, base + "/talks"],
     ] as const : [],
     ["bag", selling.title, selling.tile(store.selling, store.waiting), base + "/store"],
+    ...awards ? [["star", achievements.title, achievements.tile(awards.live, awards.waiting), base + "/achievements"]] as const : [],
     ["pad", r.testers, r.invite, base + "/playtesters"],
   ] as const);
 </script>

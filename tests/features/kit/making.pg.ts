@@ -1,6 +1,10 @@
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { createGames, gamesRepository, ownGameOr404, type MakerGame } from "../../../src/features/games/games.ts";
-import { ACHIEVEMENTS_MAX, listedAchievement, makingAchievements } from "../../../src/features/kit/kit.ts";
+import { ACHIEVEMENTS_MAX, COVERED_SINCE, listedAchievement, makingAchievements } from "../../../src/features/kit/kit.ts";
+import { POST as studioState } from "../../../src/routes/api/make/[game]/achievements/[award=id]/state/+server.ts";
+import { load as newPage } from "../../../src/routes/make/[game]/achievements/new/+page.server.ts";
+import { load as stepPage } from "../../../src/routes/make/[game]/achievements/[award=id]/[step=awardstep]/+page.server.ts";
+import { load as onePage } from "../../../src/routes/make/[game]/achievements/[award=id]/+page.server.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { sendGame } from "../../support/send-game.ts";
 import { TestClock } from "../../support/test-clock.ts";
@@ -42,13 +46,13 @@ const used = { status: 409, message: "Your game already uses that code. Pick ano
 it("saves an achievement answer by answer, with a code from its name until it was sent", () => inside(async () => {
   const { owner, making } = await studio();
   const { id, ...first } = await making.add({ name: "  Coin   keeper " });
-  expect(first).toEqual({ code: "coin-keeper", name: "Coin keeper", how: null, secret: false, state: "draft", words: "Not finished", percent: null, change: null });
+  expect(first).toEqual({ code: "coin-keeper", codeFixed: false, name: "Coin keeper", how: null, secret: false, state: "draft", words: "Not finished", percent: null, change: null });
   expect(await making.change({ code: "coin-keeper" }, { name: "Gold keeper", how: "Finish a level\nwith every coin.", secret: true }))
     .toMatchObject({ id, code: "gold-keeper", name: "Gold keeper", how: SHOWN.how, secret: true });
   // Sent once, its code is fixed. Changing what waits takes it back.
   for (const state of ["waiting", "sent_back"] as const) {
     await sent(id, state);
-    expect(await making.change({ id }, { name: "Silver keeper" })).toMatchObject({ code: "gold-keeper", name: "Silver keeper", state: "draft" });
+    expect(await making.change({ id }, { name: `Silver ${state}` })).toMatchObject({ code: "gold-keeper", codeFixed: true, name: `Silver ${state}`, state: "draft" });
   }
   await expect(making.change({ id }, { code: "silver-keeper" }))
     .rejects.toMatchObject({ status: 409, message: "Its code can't change after you send it for a check, because your game may use it." });
@@ -122,7 +126,7 @@ it("holds 100 at once: live, waiting and unfinished ones count, and retired ones
 it("changes one that is out beside it, and nothing players see", () => inside(async () => {
   const { owner, making } = await studio(), before = await accepted(owner, "coin-keeper"), where = { id: before.id };
   expect(await making.change({ code: "coin-keeper" }, { name: "Gold keeper", secret: true })).toEqual({
-    ...SHOWN, id: before.id, code: "coin-keeper", state: "live", words: "Live", percent: null,
+    ...SHOWN, id: before.id, code: "coin-keeper", codeFixed: true, state: "live", words: "Live", percent: null,
     change: { name: "Gold keeper", how: SHOWN.how, secret: true, state: "draft", words: "Not finished" },
   });
   await making.change(where, { how: "Finish two levels with every coin." });
@@ -176,6 +180,42 @@ it("sends none until Ruken keeps what players earn, and leaves what its maker ma
   // The rest works meanwhile.
   await closed.change({ code: "coin-keeper" }, { secret: true });
   expect(await making.send({ code: "coin-keeper" })).toMatchObject({ secret: true, state: "waiting" });
+}));
+
+it("has no screen for one in Studio, and sends none from it, while production keeps nothing that players earn", () => inside(async () => {
+  const { owner, making } = await studio(), { id } = await making.add({ name: "Coin keeper", how: SHOWN.how }), before = await drafts(owner);
+  await sendGame(database.prisma, owner.id, at);
+  const url = new URL(`https://ruken.test/make/${owner.slug}/achievements`);
+  const asked = (production: boolean, body?: object) => ({
+    url, params: { game: owner.slug, award: id, step: "how" }, setHeaders() {}, locals: { viewer: { userId: owner.makerUserId }, root: { auth: { production } } },
+    request: new Request(url, { method: "POST", headers: { origin: url.origin }, body: JSON.stringify(body ?? {}) }),
+  }) as never;
+  const pages = [newPage, stepPage, onePage].map(load => async (production: boolean) => load(asked(production)));
+  const send = async (production: boolean) => studioState(asked(production, { action: "send", shown: { ...SHOWN, code: "coin-keeper" } }));
+  if (COVERED_SINCE === null) {
+    for (const load of pages) await expect(load(true)).rejects.toMatchObject({ status: 404 });
+    const answer = await send(true);
+    expect([answer.status, await answer.json()]).toEqual([409, { problem: "You can't send achievements for a check yet. What you made is saved." }]);
+    expect(await drafts(owner)).toEqual(before);
+  }
+  // A preview is open. One that was never sent goes on from its last question.
+  expect(await pages[0]!(false)).toMatchObject({ slug: owner.slug });
+  expect(await pages[1]!(false)).toMatchObject({ award: { id, codeFixed: false, why: null }, step: "how", onechange: false });
+  await expect(pages[2]!(false)).rejects.toMatchObject({ status: 303, location: `/make/${owner.slug}/achievements/${id}/secret` });
+  expect(await (await send(false)).json()).toMatchObject({ id, state: "waiting" });
+  expect(await pages[2]!(false)).toMatchObject({ award: { id, state: "waiting" }, inbox: false });
+}));
+
+it("sends only what Studio's page showed, and nothing while the game is off Ruken", () => inside(async () => {
+  const { owner, making } = await studio(), { id } = await making.add({ name: "Coin keeper", how: SHOWN.how });
+  await sendGame(database.prisma, owner.id, at);
+  const seen = { ...SHOWN, code: "coin-keeper" }, before = await drafts(owner), changed = { status: 409, message: "This changed while you were here. Load the page again." };
+  for (const old of [null, {}, { ...seen, how: "Win." }, { ...seen, secret: true }, { ...seen, code: "coin" }]) await expect(making.send({ id }, old)).rejects.toMatchObject(changed);
+  await database.prisma.game.update({ where: { id: owner.id }, data: { state: "taken_off" } });
+  await expect(making.send({ id }, seen)).rejects.toMatchObject({ status: 409, message: "Your game is off Ruken, so nobody can check this. Put the game back first." });
+  expect(await drafts(owner)).toEqual(before);
+  await database.prisma.game.update({ where: { id: owner.id }, data: { state: "waiting" } });
+  expect(await making.send({ id }, seen)).toMatchObject({ state: "waiting" });
 }));
 
 it("sends the change beside one that is out, and nothing when there is none", () => inside(async () => {

@@ -83,7 +83,7 @@
           {#if one.kind === "listing"}
             {@const { why } = one}
             {#snippet below()}{why}{/snippet}
-            <Row href={one.extra ? resolve(`/make/${one.slug}/store/${one.extra}?inbox`) : undefined} title={one.accepted ? w.passed(one.name) : w.sentBack(one.name)} line={w.line(one.game, time)} {fresh}
+            <Row href={one.opens ? resolve(`/make/${one.slug}/${one.opens}?inbox`) : undefined} title={one.accepted ? w.passed(one.name) : w.sentBack(one.name)} line={w.line(one.game, time)} {fresh}
               icon={one.accepted ? "check" : "info"} below={why ? below : undefined} />
           {:else}
             <Row title={Object.hasOwn(w.told, one.kind) ? w.told[one.kind] : w.toldOther} line={time} {fresh}

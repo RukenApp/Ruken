@@ -4,6 +4,7 @@ import { firstUnanswered, mergedAnswers, type MakerGame, type makerGames } from 
 import type { GameRow } from "./answers.ts";
 
 export { tally, unanswered } from "./extras.ts";
+export { awardTally, isFresh, nextStep } from "./awards.ts";
 
 export function gameRows(games: Awaited<ReturnType<typeof makerGames>>, clock = systemClock): GameRow[] {
   return games.map(game => {

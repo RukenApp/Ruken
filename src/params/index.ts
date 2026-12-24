@@ -3,6 +3,7 @@ import { match as article } from "./article.ts";
 import { match as topic } from "./topic.ts";
 import { match } from "./at.ts";
 import { match as bare } from "./bare.ts";
+import { match as awardstep } from "./awardstep.ts";
 import { match as extrastep } from "./extrastep.ts";
 import { match as id } from "./id.ts";
 import { match as post } from "./post.ts";
@@ -14,6 +15,7 @@ export const params = defineParams({
   topic: value => topic(value) ? value : undefined,
   at: value => match(value) ? value : undefined,
   bare: value => bare(value) ? value : undefined,
+  awardstep: value => awardstep(value) ? value : undefined,
   extrastep: value => extrastep(value) ? value : undefined,
   id: value => id(value) ? value : undefined,
   post: value => post(value) ? value : undefined,

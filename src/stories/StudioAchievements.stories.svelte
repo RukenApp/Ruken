@@ -1,0 +1,45 @@
+<script module lang="ts">
+  import { defineMeta } from "@storybook/sveltekit";
+  import { AchievementQuestion, AchievementScreen, AchievementsRoom, type MyAward } from "../features/studio/studio.browser.ts";
+  import { words as w } from "../lib/words/selling/en.ts";
+
+  const { Story } = defineMeta({ title: "Studio/Achievements" });
+  const visit = () => undefined;
+  const game = { slug: "moss-runner", name: "Moss Runner" }, asked = { visit, slug: game.slug };
+  const own = (state: MyAward["state"], name: string, more: Partial<MyAward> = {}): MyAward => ({
+    id: name, code: name.toLowerCase().replaceAll(" ", "-"), codeFixed: true, name, how: "Grab 100 coins", secret: false, state, words: w.state[state], percent: null, change: null, why: null, ...more,
+  });
+  /** One with a change to how it is earned beside it. */
+  const beside = (state: "draft" | "waiting" | "sent_back", award: MyAward): MyAward =>
+    ({ ...award, change: { name: award.name, how: "Grab 200 coins", secret: award.secret, state, words: w.state[state] } });
+  const why = "Your words don't say how to earn it. Say what a player has to do. Say which level it is in.";
+  const coin = own("live", "Coin Keeper", { percent: 64 }), windy = own("waiting", "Windy Cliffs", { how: "Finish level 7" });
+  const leaf = own("draft", "Golden Leaf", { codeFixed: false, how: null }), bridge = own("retired", "Old Bridge", { percent: 9 });
+  // The longest name, words and code an achievement may have.
+  const long = beside("sent_back", own("live", "Thunderstorm Lighthouse Adventures Boxes", { percent: 100, why,
+    how: "Carry the lantern up all thirty stormy stairs of the lighthouse and never drop it".slice(0, 80) }));
+  const rows = [coin, own("live", "Moon Jump", { percent: 2, secret: true, how: "Jump over the moon" }), windy, leaf, own("draft", "Dry Feet", { codeFixed: false }),
+    own("sent_back", "Frog Friend", { why }), long, bridge];
+</script>
+
+<Story asChild name="room ready"><AchievementsRoom {visit} {...game} awards={rows} /></Story>
+<Story asChild name="room empty"><AchievementsRoom {visit} {...game} awards={[]} /></Story>
+<Story asChild name="room failed"><AchievementsRoom {visit} {...game} awards={null} /></Story>
+<Story asChild name="achievement live"><AchievementScreen {...asked} award={coin} /></Story>
+<Story asChild name="achievement new to players"><AchievementScreen {...asked} award={own("live", "Coin Keeper", { secret: true })} /></Story>
+<Story asChild name="achievement retiring it"><AchievementScreen {...asked} award={coin} ask="retire" /></Story>
+<Story asChild name="achievement retired"><AchievementScreen {...asked} award={bridge} /></Story>
+<Story asChild name="achievement waiting"><AchievementScreen {...asked} award={windy} /></Story>
+<Story asChild name="achievement sent back"><AchievementScreen {...asked} award={own("sent_back", "Frog Friend", { why })} inbox /></Story>
+<Story asChild name="achievement changed after it was sent"><AchievementScreen {...asked} award={own("draft", "Frog Friend")} /></Story>
+<Story asChild name="achievement failed"><AchievementScreen {...asked} award={own("draft", "Frog Friend")} sample={w.wrong.notSent} /></Story>
+<Story asChild name="achievement deleting it"><AchievementScreen {...asked} award={own("draft", "Frog Friend")} ask="remove" /></Story>
+<Story asChild name="achievement with a change"><AchievementScreen {...asked} award={beside("draft", coin)} /></Story>
+<Story asChild name="achievement with a change waiting"><AchievementScreen {...asked} award={beside("waiting", coin)} /></Story>
+<Story asChild name="achievement with a change sent back, long"><AchievementScreen {...asked} award={long} /></Story>
+<Story asChild name="question name"><AchievementQuestion {...asked} step="name" award={null} /></Story>
+<Story asChild name="question name, going on"><AchievementQuestion {...asked} step="name" award={leaf} /></Story>
+<Story asChild name="question name with no code in it"><AchievementQuestion {...asked} step="name" award={own("draft", "カエルの友だち", { code: "kaeru", codeFixed: false })} /></Story>
+<Story asChild name="question how"><AchievementQuestion {...asked} step="how" award={leaf} /></Story>
+<Story asChild name="question secret"><AchievementQuestion {...asked} step="secret" award={{ ...leaf, how: "Find every golden leaf in world 2" }} /></Story>
+<Story asChild name="question how, changing it"><AchievementQuestion {...asked} step="how" award={long} onechange /></Story>

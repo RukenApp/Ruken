@@ -39,9 +39,9 @@ export type StudioRow = { id: string; at: string; player: string; game: string; 
 export type StudioNotice = { id: string; at: string; kind: keyof MakerWordsShape["inbox"]["told"]; fresh: boolean };
 /**
  * What a person at Ruken answered about an extra or an achievement of theirs, and why it came back. It never says who answered.
- * `extra` is the one it opens in their Store room, or null when that isn't there any more.
+ * `opens` is its screen under their game in Studio, such as `store/<id>`, or null when it isn't there any more.
  */
-export type ListingNews = { id: string; at: string; kind: "listing"; fresh: boolean; name: string; game: string; slug: string; extra: string | null; accepted: boolean; why: string | null };
+export type ListingNews = { id: string; at: string; kind: "listing"; fresh: boolean; name: string; game: string; slug: string; opens: string | null; accepted: boolean; why: string | null };
 export type StudioPage = { notices: (StudioNotice | ListingNews)[]; rows: StudioRow[]; next: string | null; asOf: string; studio: string };
 export function studioCursor({ at, id }: Pick<StudioRow, "at" | "id">) {
   return btoa(at + "|" + id).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
