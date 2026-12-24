@@ -56,7 +56,7 @@ export const DID = {
   "staff.add": "added", "staff.job": "job", "staff.reset": "reset", "staff.pause": "paused", "staff.let_back": "letIn", "staff.alone": "alone", "staff.end": "tookOff",
   "staff.tick": "ticked", "staff.untick": "unticked", "staff.put_back": "returned", "staff.look_over": "agreed",
   "practice.call": "practised", "how.edit": "page", "how.take": "tookChange", "how.leave": "leftChange", "refund.done": "refund", "refund.also": "refundToo", "refund.refused": "refundNo", "refund.ask": "asked", "owner.away": "away",
-  "month.check": "monthChecked", "month.final": "monthClosed",
+  "month.check": "monthChecked", "month.file": "savedBooks", "month.final": "monthClosed",
 } as const satisfies Record<string, keyof StaffWords["record"]["did"]>;
 /** The other sentence of an action that can be a yes or a no. */
 const DISAGREED: Partial<Record<string, keyof StaffWords["record"]["did"]>> = { "ai.spot_check": "disagreedAi", "staff.look_over": "disagreed", "owner.away": "home" };
@@ -124,7 +124,7 @@ const FORMULA = /(^|[;,\t])([\s"']*)(?=[=+\-@＝＋－＠])/g;
  * One cell. A spreadsheet runs a cell that starts with one of these signs, so each gets an apostrophe before it. That goes
  * for one after a semicolon or a comma too, because a spreadsheet set up for another language may split there.
  */
-const cell = (value: string) => '"' + value.replace(/[\p{Cc}\u2028\u2029]+/gu, " ").replace(FORMULA, "$1$2'").replaceAll('"', '""') + '"';
+export const cell = (value: string) => '"' + value.replace(/[\p{Cc}\u2028\u2029]+/gu, " ").replace(FORMULA, "$1$2'").replaceAll('"', '""') + '"';
 
 /** The lines as a file for a spreadsheet, with the words the screen has. */
 export function fileOf(lines: RoomLine[], w: StaffWords) {

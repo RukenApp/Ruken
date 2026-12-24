@@ -1,13 +1,15 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from "bun:test";
 import { addDays, addMonths, finalFrom, type Month } from "../../../src/features/money/calendar.ts";
-import { finalStops } from "../../../src/features/money/store/desk.ts";
+import { booksOf, finalStops } from "../../../src/features/money/store/desk.ts";
+import { postPayments, postRefunds } from "../../../src/features/money/store/incoming.ts";
 import { inLedger, postEntry } from "../../../src/features/money/store/ledger.ts";
+import { wentOf } from "../../../src/features/money/went.ts";
 import { closeRoom, closeRow, deskRoom, rukenMoney, staffLoad } from "../../../src/features/staff/staff.ts";
 import type { CloseView } from "../../../src/features/staff/rooms/close.browser.ts";
 import type { Access } from "../../../src/features/staff/rooms/shell.ts";
 import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
-import { asRequest, booksIn } from "../../support/books.ts";
+import { asRequest, booksIn, moneyDay, takingsSaying } from "../../support/books.ts";
 import { checkedMonth, closedMonth, twoBack } from "../../support/closed-month.ts";
 import { atWork } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
@@ -188,6 +190,45 @@ it("isn't there for a job without the power, or while there is no provider", asy
   const off = (await inside(() => staffLoad(event("ava", {}, { production: true }), "every_job", deskRoom))).asks;
   expect([off, await state()]).toEqual([[], "closed"]);
   await expect(inside(() => staffLoad(event("ava", {}, { production: true }), "money_see", access => closeRoom(access)))).rejects.toMatchObject({ status: 404 });
+});
+
+it("saves the books of a final month as a file, with ids and amounts and no names", async () => {
+  await books.clear();
+  const maker = await books.person(), game = await books.game(maker);
+  await db.user.update({ where: { id: maker }, data: { name: "Fern Maker" } });
+  // Its fee is its whole price, so it has no entry.
+  await books.charge(`${month}-05T18:00:00Z`, { id: "wholefee", cents: 31 });
+  const back = await books.charge(`${month}-05T19:00:00Z`);
+  await books.sale(game, maker, `${month}-06T18:00:00Z`);
+  await books.refund(back, `${month}-07T18:00:00Z`);
+  await inside(() => postPayments(moneyDay(takingsSaying(), new Date())));
+  await inside(() => postRefunds(moneyDay(takingsSaying(), new Date())));
+  await books.close(month);
+  const save = async (who: Who, of: string = month, body: object = { save: true }) => {
+    const { POST } = await import("../../../src/routes/api/staff/money/months/[month=month]/file/+server.ts") as { POST: (event: never) => Promise<Response> };
+    const response = await inside(() => POST(event(who, { month: of }, { body })));
+    return { response, text: await response.text() };
+  };
+  const early = await save("noor");
+  expect([early.response.status, JSON.parse(early.text)]).toEqual([409, { says: "You can save a month's books once it's final." }]);
+  await db.ledgerPeriod.update({ where: { period: month }, data: { state: "final", finalAt: new Date() } });
+
+  const { response, text } = await save("lena");
+  expect([response.status, response.headers.get("content-disposition"), response.headers.get("cache-control")]).toEqual([200, `attachment; filename="ruken-books-${month}.csv"`, "private, no-store"]);
+  const [head, ...rows] = text.replace(/^\uFEFF/, "").trimEnd().split("\r\n").map(line => line.split(",").map(cell => cell.replace(/^"|"$/g, "")));
+  expect(head!.slice(0, 4)).toEqual(["Day", "What", "Id", "Payment"]);
+  const { in: came, back: gave } = wentOf([(await inside(() => booksOf([month]))).parts.get(month)!]);
+  // The headings of the amounts have a comma of their own, so a row is read by its places.
+  const cents = (place: number, from = rows) => from.reduce((all, row) => all + Math.round(Number(row[place]) * 100), 0), paid = rows.filter(row => row[4]);
+  expect([cents(4), cents(5), cents(7)]).toEqual([came - gave, (await db.moneyIn.aggregate({ where: { period: month }, _sum: { feeCents: true } }))._sum.feeCents!, 0]);
+  expect(paid.map(row => [row[1], row[2], row[4]])).toEqual([["membership", "wholefee", "0.31"], ["membership", back, "9.99"], ["extra", expect.any(String), "4.99"], ["refund", expect.any(String), "-9.99"]]);
+  expect(rows).toHaveLength(4 + await db.journalLine.count({ where: { entry: { period: month } } }));
+  expect(text).not.toContain("Fern");
+  expect(text).not.toContain("@");
+  expect((await save("noor")).text).toBe(text);
+  expect(await lines()).toEqual([["month.file", "lena", false], ["month.file", "noor", false]]);
+
+  expect([(await save("kai")).response.status, (await save("noor", month, {})).response.status, (await save("noor", month, { save: true, more: 1 })).response.status]).toEqual([404, 400, 400]);
 });
 
 it("shows no month before there is any money", async () => {

@@ -129,7 +129,9 @@ export const words = {
     go: (month: string) => `Close ${month}`, ask: (month: string) => `Close ${month}?`, line: goesFinal, once: "We ask Coinflow once more first.",
     asked: "Waiting for a second yes. Nothing is final until then.", closed: (month: string, n: number) => `${month} is closed. ${areFinal(n)}.`, saidYes: (month: string) => `${month} is closed. Its statements are final.`, by: (first: string, second: string) => `${first} asked and ${second} said yes`, byOne: (name: string) => `${name} · done alone`,
     failed: "It didn't add up, so nothing went final. Check again.", later: "Found something later? Add a fix line to the next statement.",
-    file: "File for the accountant", fileLine: "It has ids and amounts, and no names.", fileName: (month: string) => `ruken-${month}.csv`, saved: (file: string) => `File saved: ${file}.`, past: "Past months", pastLine: (day: string) => `Closed ${day}`, noPast: "No month is closed yet.",
+    file: "Save the books as a file", fileLine: "It has ids and amounts, and no names.", fileEarly: "You can save a month's books once it's final.", fileName: (month: string) => `ruken-books-${month}.csv`,
+    columns: { day: "Day", what: "What", id: "Id", payment: "Payment", paid: "Paid, US dollars", fee: "Card fee, US dollars", account: "Account", moved: "Moved, US dollars" },
+    past: "Past months", pastLine: (day: string) => `Closed ${day}`, noPast: "No month is closed yet.",
   },
   disputes: {
     title: "Refunds and disputes", line: "A dispute is a bank asking for money back for a member.", none: "No disputes", noneLine: "No bank is asking for money back.",
@@ -257,6 +259,6 @@ export const words = {
     fought: (who: string, about: string) => `${who} answered a dispute of ${about}`, askedGive: (who: string, about: string) => `${who} asked to give back the disputed money of ${about}`, gave: (who: string, about: string) => `${who} gave back the disputed money of ${about}`,
     askedFix: (who: string, about: string) => `${who} asked for a fix line for ${about}`, fixed: (who: string, about: string) => `${who} said yes to a fix line for ${about}`, askedBooks: (who: string) => `${who} asked to fix Ruken's books`, booksFixed: (who: string) => `${who} said yes to a fix of Ruken's books`,
     askedCash: (who: string) => `${who} asked to cash out Ruken's share`, cashed: (who: string) => `${who} said yes to a cash-out`, kept: (who: string) => `${who} changed what Ruken keeps back`, way: (who: string) => `${who} changed where Ruken's money goes`,
-    answered: (who: string, about: string) => `${who} answered a money question of ${about}`, payment: (who: string) => `${who} opened a payment`, file: (who: string, month: string) => `${who} saved the accountant's file for ${month}`,
+    answered: (who: string, about: string) => `${who} answered a money question of ${about}`, payment: (who: string) => `${who} opened a payment`,
   },
 };

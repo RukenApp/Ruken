@@ -7,21 +7,24 @@
   import EmptyState from "../../../lib/ui/EmptyState.svelte";
   import FieldError from "../../../lib/ui/FieldError.svelte";
   import { giveFocus } from "../../../lib/ui/give-focus.ts";
+  import Icon from "../../../lib/ui/Icon.svelte";
   import Row from "../../../lib/ui/Row.svelte";
   import Tile from "../../../lib/ui/Tile.svelte";
   import Toast from "../../../lib/ui/Toast.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickMoneyDeskWords } from "../../../lib/words/moneydesk/index.ts";
   import { pickStaffWords } from "../../../lib/words/staff/index.ts";
+  import { send } from "../../actions/actions.browser.ts";
   import LanguagePicker from "../../shell/LanguagePicker.svelte";
   import AskCard from "../AskCard.svelte";
   import { CHECK_WAIT_MS, type Closed, type CloseView, type FinalStop, type MonthDifference } from "../rooms/close.browser.ts";
   import { pressTeam } from "../rooms/people.browser.ts";
+  import { saveFile } from "../save-file.ts";
   import StaffPage from "../StaffPage.svelte";
   import { dayOf, dollars, monthOf, waited } from "../views.ts";
   import MonthSeen from "./MonthSeen.svelte";
 
-  type Press = "check" | "final";
+  type Press = "check" | "final" | "file";
   /** For the catalogue. */
   interface Sample { asking?: boolean; saving?: Press; says?: string }
   let { view, onback, onagain, sample }: { view: CloseView; onback?: () => void; /** Reads the page again. */ onagain: () => Promise<void>; sample?: Sample } = $props();
@@ -44,7 +47,19 @@
     return ours === null ? w.differ.theirs(id, money(theirs ?? 0)) : theirs === null ? w.differ.ours(id, money(ours)) : w.differ.amount(id, money(theirs), money(ours));
   }
 
-  async function press(what: Press, body: object) {
+  /** The file is as long as the month was, so it gets the longer wait too. */
+  async function save() {
+    if (saving || !month) return;
+    [saving, says, toast] = ["file", "", { message: "", bad: false }];
+    try {
+      const response = await send(`/api/staff/money/months/${month.month}/file`, { method: "POST", body: { save: true } },
+        ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(CHECK_WAIT_MS) })) as typeof fetch);
+      if (response.ok) toast = { message: words.record.saved(await saveFile(response)), bad: false };
+      else says = response.status === 429 ? words.shell.limited : words.record.noFile;
+    } catch { says = words.record.noFile; }
+    saving = undefined;
+  }
+  async function press(what: "check" | "final", body: object) {
     if (saving || !month) return;
     [saving, says, toast] = [what, "", { message: "", bad: false }];
     const answer = await pressTeam<CloseView>(`money/months/${month.month}/${what}`, "POST", crypto.randomUUID(), body, words, CHECK_WAIT_MS);
@@ -69,6 +84,8 @@
         <Tile title={w.closed(named(month.month), month.statements)}>
           {#if month.by}<p>{byLine(month.by)}</p>{/if}
           <p class="hint">{w.later}</p>
+          <Button wide variant="quiet" state={saving === "file" ? "busy" : "rest"} busyWord={words.record.saving} onclick={save}><Icon name="dl" size="small" />{w.file}</Button>
+          <p class="hint">{w.fileLine}</p>
         </Tile>
       {/if}
       <Tile title={w.ours}>

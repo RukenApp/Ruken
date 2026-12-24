@@ -74,6 +74,7 @@ it.each([
   [{ action: "refund.refused", about: { kind: "account", name: "Dana" } }, "Theo tried to refund Dana, but the payment couldn't go back"],
   [{ action: "month.check", about: { kind: "month", name: "2026-11" } }, "Theo checked November 2026 against Coinflow"],
   [{ action: "ask.make", about: { kind: "month", name: "2026-11" } }, "Theo asked for a second yes: November 2026"],
+  [{ action: "month.file", about: { kind: "month", name: "2026-11" } }, "Theo saved the books of November 2026 as a file"],
   [{ action: "month.final", about: { kind: "month", name: "2026-11" } }, "Theo said yes to closing November 2026"],
   [{ action: "owner.away", about: null, agreed: true }, "Theo went away"],
   [{ action: "owner.away", about: null, agreed: false }, "Theo came back"],

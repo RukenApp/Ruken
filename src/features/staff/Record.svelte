@@ -19,6 +19,7 @@
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
   import { LONGEST_SEARCH, MOST_SAVED, told, type RecordView, type RoomLine } from "./record-lines.ts";
+  import { saveFile } from "./save-file.ts";
   import StaffPage from "./StaffPage.svelte";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
@@ -104,13 +105,8 @@
     said = undefined;
     try {
       const response = await send("/api/staff/record", { method: "POST", body: { show, search: asked, first: lines[0]!.id, last: lines.at(-1)!.id, count: lines.length } }, request);
-      if (response.ok) {
-        const file = response.headers.get("content-disposition")!.match(/filename="(.+)"/)![1]!;
-        const link = document.createElement("a"), href = URL.createObjectURL(await response.blob());
-        Object.assign(link, { href, download: file }).click();
-        setTimeout(() => URL.revokeObjectURL(href), WAIT_BUDGET_MS);
-        said = { saved: r.saved(file) };
-      } else said = { failed: response.status === 409 || response.status === 429 ? (await response.json()).says : r.noFile };
+      if (response.ok) said = { saved: r.saved(await saveFile(response)) };
+      else said = { failed: response.status === 409 || response.status === 429 ? (await response.json()).says : r.noFile };
     } catch { said = { failed: r.noFile }; } finally { saving = false; }
   }
 

@@ -122,7 +122,7 @@ describe("a staff press", () => {
 
   /** Someone whose job doesn't have the power, and the tick that gives it or opens more of the room. No tick gives the rest. */
   const TICKED: Partial<Record<Power, [StaffJob, Tick[]]>> = {
-    to_check: ["read_only", ["to_check"]], reports: ["read_only", ["safety"]], look_up: ["read_only", ["help"]], refund: ["read_only", ["help"]], refund_yes: ["read_only", ["money"]], money_move: ["read_only", ["money"]], every_job: ["checker", ["record"]] };
+    to_check: ["read_only", ["to_check"]], reports: ["read_only", ["safety"]], look_up: ["read_only", ["help"]], refund: ["read_only", ["help"]], refund_yes: ["read_only", ["money"]], money_see: ["checker", ["money"]], money_move: ["read_only", ["money"]], every_job: ["checker", ["record"]] };
   const LOST: Record<string, (userId: string) => Promise<unknown>> = {
     "is taken off staff": userId => db.staffMember.update({ where: { userId }, data: { endedAt: new Date() } }),
     "is paused": userId => db.staffMember.update({ where: { userId }, data: { pausedAt: new Date() } }),

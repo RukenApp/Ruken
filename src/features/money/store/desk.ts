@@ -84,6 +84,21 @@ export async function closedMonths(): Promise<{ month: Month; state: "closed" | 
   const rows = await prisma().ledgerPeriod.findMany({ where: { state: { not: "open" } }, orderBy: { period: "desc" }, select: { period: true, state: true, finalAt: true, _count: { select: { statements: true } } } });
   return rows.map(({ period, state, finalAt, _count }) => ({ month: toMonth(period), state: state === "final" ? "final" : "closed", finalAt, statements: _count.statements }));
 }
+/** One row of a month's books. A payment or money given back has `paid`, and a line of an entry has `account` and `moved`. In cents. */
+export interface BookLine { at: Date; what: string; id: string; payment: string | null; paid: number | null; fee: number | null; account: string | null; moved: bigint | null }
+/**
+ * All of a month's books: what people paid and were given back, with what the card fee was, and then every line of the journal. The
+ * payments are there by themselves because no entry has a fee, and a payment that was all fee has no entry. It has ids and no names.
+ */
+export const bookLines = (month: Month) => prisma().$queryRaw<BookLine[]>(Prisma.sql`
+  SELECT * FROM (
+    SELECT i."at", i."kind"::text AS "what", i."sourceId" AS "id", i."paymentId" AS "payment", i."cents" AS "paid", i."feeCents" AS "fee", NULL::text AS "account", NULL::bigint AS "moved"
+      FROM "MoneyIn" i WHERE i."period" = ${month}
+    UNION ALL SELECT b."at", b."kind"::text, b."refId", i."paymentId", CASE WHEN ${LOST} THEN -b."cents" ELSE b."cents" END, NULL, NULL, NULL
+      FROM "MoneyBack" b JOIN "MoneyIn" i ON i."id" = b."moneyInId" WHERE b."period" = ${month}
+    UNION ALL SELECT e."createdAt", e."kind"::text, e."idempotencyKey", NULL, NULL, NULL, l."account", l."amount"
+      FROM "JournalEntry" e JOIN "JournalLine" l ON l."entryId" = e."id" WHERE e."period" = ${month}
+  ) line ORDER BY "account" IS NOT NULL, "at", "id", "account"`);
 /** The month that should have closed by now and hasn't, or null. */
 export const monthDue = (now: Date) => nextToClose(prisma(), now);
 

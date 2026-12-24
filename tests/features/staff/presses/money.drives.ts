@@ -1,5 +1,6 @@
 import { expect } from "bun:test";
-import { checkedMonth, closedMonth } from "../../../support/closed-month.ts";
+import { addMonths } from "../../../../src/features/money/calendar.ts";
+import { checkedMonth, closedMonth, twoBack } from "../../../support/closed-month.ts";
 import type { Drive } from "./drive.ts";
 
 const months = "POST /api/staff/money/months/[month=month]/", room = "money", why = "It agrees with the provider.", check = expect.any(String) as string;
@@ -9,6 +10,11 @@ export const drives: Drive[] = [
   { press: months + "check", action: "month.check", room, limit: "api:staff:month:", later: true, make: async db => {
     const { month } = await closedMonth(db);
     return { params: { month }, body: { last: null }, stale: { last: "another" }, subject: { kind: "month", id: month }, detail: { check, agrees: true, differences: 0 } };
+  } },
+  { press: months + "file", action: "month.file", room, limit: "api:staff:month:", again: true, alone: true, make: async db => {
+    const { books } = await closedMonth(db), month = addMonths(twoBack(), -1);
+    await books.final(month, [await books.person(), 500]);
+    return { params: { month }, body: { save: true }, subject: { kind: "month", id: month }, detail: { lines: 2 } };
   } },
   { press: months + "final", action: "ask.make", room, limit: "api:staff:month:", later: true, make: async db => {
     const { month } = await closedMonth(db), { id } = await checkedMonth(db, month);

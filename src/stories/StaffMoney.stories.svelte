@@ -22,6 +22,7 @@
   const closing: ClosingMonth = { month: "2026-11", state: "closed", books: { in: 3_397_788, owed: 1_809_000, keeps: 1_329_177, fees: 245_620 }, from: "2026-12-10", finalOn: null, statements: 0, stop: "unchecked", check: null, ask: null, by: null };
   const past: CloseView["past"] = [{ month: "2026-10", finalOn: "2026-11-10", by: { asked: "Noor", yes: "Ava", alone: false } }, { month: "2026-09", finalOn: "2026-10-12", by: { asked: "Ava", yes: "Ava", alone: true } }];
   const close = (month: Partial<ClosingMonth> | null, more: Partial<CloseView> = {}): CloseView => ({ now, month: month && { ...closing, ...month }, can: true, alone: false, past, ...more });
+  const closed = close({ state: "final", stop: null, check: checked(matches), finalOn: "2026-12-10", statements: 212, by: { asked: "Noor", yes: "Ava", alone: false } });
   const ready = close({ stop: null, check: checked(matches) });
   const waits = (seat: AskSeat, seen = matches): Partial<ClosingMonth> => ({ stop: null, check: checked(seen), ask: { kind: "money_final", id: "ask", about: { id: "", name: null }, by: seat === "second" ? "Noor" : "Ava", mine: seat !== "second", why: "It agrees with the provider.", at: "2026-12-10T17:50:00Z", seat, month: "2026-11", seen } });
 </script>
@@ -63,6 +64,8 @@
 <Story asChild name="MonthClose waits for someone else"><MonthClose {onback} {onagain} view={close(waits("own"))} /></Story>
 <Story asChild name="MonthClose alone"><MonthClose {onback} {onagain} view={close(waits("alone", unsure), { alone: true })} /></Story>
 <Story asChild name="MonthClose read only"><MonthClose {onback} {onagain} view={close({ stop: null, check: checked(matches) }, { can: false })} /></Story>
-<Story asChild name="MonthClose closed"><MonthClose {onback} {onagain} view={close({ state: "final", stop: null, check: checked(matches), finalOn: "2026-12-10", statements: 212, by: { asked: "Noor", yes: "Ava", alone: false } })} /></Story>
+<Story asChild name="MonthClose closed"><MonthClose {onback} {onagain} view={closed} /></Story>
+<Story asChild name="MonthClose saving the books"><MonthClose {onback} {onagain} view={closed} sample={{ saving: "file" }} /></Story>
+<Story asChild name="MonthClose books not saved"><MonthClose {onback} {onagain} view={closed} sample={{ says: "The file didn't arrive. Try again." }} /></Story>
 <Story asChild name="MonthClose still open"><MonthClose {onback} {onagain} view={close({ state: "open", stop: "open" })} /></Story>
 <Story asChild name="MonthClose no month yet"><MonthClose {onback} {onagain} view={close(null, { past: [] })} /></Story>

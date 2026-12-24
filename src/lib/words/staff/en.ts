@@ -521,7 +521,7 @@ export const words = {
       refundToo: (who: string, about: string) => `${who} also pressed refund for ${about}`,
       refundNo: (who: string, about: string) => `${who} tried to refund ${about}, but the payment couldn't go back`,
       asked: (who: string, about: string) => `${who} asked for a second yes: ${about}`,
-      monthChecked: (who: string, about: string) => `${who} checked ${about} against Coinflow`, monthClosed: (who: string, about: string) => `${who} said yes to closing ${about}`,
+      monthChecked: (who: string, about: string) => `${who} checked ${about} against Coinflow`, monthClosed: (who: string, about: string) => `${who} said yes to closing ${about}`, savedBooks: (who: string, about: string) => `${who} saved the books of ${about} as a file`,
       saidNo: (who: string, about: string) => `${who} said no: ${about}`, tookBack: (who: string, about: string) => `${who} took back an ask: ${about}`,
       storeOff: (who: string, about: string) => `${who} turned off the store of ${about}`, storeOn: (who: string, about: string) => `${who} turned on the store of ${about}`,
       switchedOff: (who: string, about: string) => `${who} turned off: ${about}`, switchedOn: (who: string, about: string) => `${who} turned on: ${about}`,

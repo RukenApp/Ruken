@@ -5,11 +5,12 @@ import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { empty } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
 import {
-  booksOf, checkMonth, closedMonths, FINAL_ASK, finalFrom, finalLooks, finalStops, isMonth, lastCheck, monthDue, payoutsWith, wentOf, type Month,
+  bookLines, booksOf, checkMonth, closedMonths, FINAL_ASK, finalFrom, finalLooks, finalStops, isMonth, lastCheck, monthDue, payoutsWith, wentOf, type Month,
 } from "../../money/money.ts";
 import { namesOf } from "../../record/record.ts";
 import { may } from "../jobs.ts";
-import { aloneWith, askAboutMoney, finalWith, keepMonthCheck, stillHere, takeMonth } from "../repository.ts";
+import { cell } from "../record-lines.ts";
+import { aloneWith, askAboutMoney, finalWith, keepMonthCheck, keepSaved, stillHere, takeMonth } from "../repository.ts";
 import { dayOf, monthOf } from "../views.ts";
 import { finalAsks } from "./asks.ts";
 import type { Closed, CloseRow, CloseView, ClosingMonth, FinalStop, MonthSeen } from "./close.browser.ts";
@@ -101,6 +102,23 @@ export const checkTheMonth: PressRun = async (access, { last, ...rest }, { param
   if ("says" in answer) return monthNow(access, month, answer);
   const { id, agrees, differences } = answer;
   return await keepMonthCheck({ staff: access.staff, press: pressOf(access) }, month, { id, agrees, differences: differences.length }) ? monthNow(access, month, { answer }) : empty(404);
+};
+
+/** An amount as a spreadsheet adds it up, with no sign for the money. */
+const amount = (cents: number | bigint | null) => cents === null ? "" : (Number(cents) / 100).toFixed(2);
+/** Saves the books of a final month, for whoever does Ruken's books. It is the same file each time, because nothing is posted into that month any more. */
+export const saveBooks: PressRun = async (access, { save, ...rest }, { params: { month = "" } }) => {
+  if (save !== true || !isMonth(month) || Object.keys(rest).length) return empty(400);
+  const no = await mayPress(access);
+  if (no) return no;
+  if (!(await closedMonths()).some(one => one.month === month && one.state === "final")) throw new GameError(w.fileEarly, 409);
+  const lines = await bookLines(month);
+  const rows = lines.map(line => [chicagoDayOf(line.at.getTime()), cell(line.what), cell(line.id), cell(line.payment ?? ""), amount(line.paid), amount(line.fee), cell(line.account ?? ""), amount(line.moved)]);
+  const kept = await keepSaved(access.staff, { actor: "person", actorId: access.userId, job: access.staff.job, doneAlone: false, at: new Date(systemClock.epochMs()), action: "month.file", room: "money", subjectKind: "month", subjectId: month, detail: { lines: lines.length } });
+  if (!kept) return empty(404);
+  // The mark at the start tells Excel the letters are UTF-8.
+  return new Response("\uFEFF" + [Object.values(w.columns).map(cell), ...rows].map(row => row.join(",") + "\r\n").join(""), { headers: { "content-type": "text/csv; charset=utf-8",
+    "content-disposition": `attachment; filename="${w.fileName(month)}"` } });
 };
 
 /**
