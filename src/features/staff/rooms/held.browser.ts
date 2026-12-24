@@ -1,6 +1,6 @@
 import type { Own } from "../../actions/actions.browser.ts";
 import type { AiView } from "../finding.ts";
-import type { LabelKind, PostKind } from "../views.ts";
+import type { LabelKind, PictureKind, PostKind } from "../views.ts";
 import type { StaffWords } from "../../../lib/words/staff/shape.ts";
 
 export { default as Held } from "../Held.svelte";
@@ -20,6 +20,8 @@ export interface HeldRow {
   said: HeldSaid | null;
   /** What the AI that looks at pictures found. A link is checked by rules, so it has none. */
   ai?: AiView;
+  /** It was up until our AI hid it, and `since` says when that was. */
+  hidden?: boolean;
   /** Set on this person's own: `other` waits for someone else, and `alone` is theirs because nobody else could decide it. */
   own: "other" | "alone" | null;
 }
@@ -37,18 +39,19 @@ export interface FlaggedPost {
   since: string; version: string; ai: AiView; own: Own;
 }
 /**
- * A name, a line, a link or a page's address that our AI wants a person to look at. `id` is its card, `thingId` is what a lock of it goes
- * by, and `hidden` is one that our AI hid until then. A page's address is never hidden.
+ * A name, a line, a link, a page's address or a picture that our AI wants a person to look at. `id` is its card, `thingId` is what a lock
+ * of it goes by, and `hidden` is one that our AI hid until then. A page's address is never hidden, and a hidden picture is among `rows`.
+ * `picture` is where one is served to staff, and `words` is whose it is then.
  */
 export interface FlaggedLabel {
-  id: string; kind: LabelKind; thingId: string; words: string; hidden: boolean; account: string | null;
+  id: string; kind: LabelKind | PictureKind; thingId: string; words: string; picture: string | null; hidden: boolean; account: string | null;
   since: string; version: string; ai: AiView; own: Own;
 }
 /**
  * What a post's card asks over the whole page: why it comes down, with the reason it opens with, or whether to lock it, with whose it is.
- * A `link` has the reasons of a link.
+ * A link and a picture have reasons of their own, and a picture other words for what a lock does.
  */
-export type PostAsk = { why: string; link?: boolean } | { lock: string };
+export type PostAsk = { why: string; of?: "link" | "picture" } | { lock: string; picture?: boolean };
 /** Asks that. The answer is null when it was closed. */
 export type OnPostAsk = (about: PostAsk, answer: (reason: string | null) => void) => void;
 /**

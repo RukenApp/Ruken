@@ -1,4 +1,4 @@
-<!-- Xbox Game Pass tile, staff.html #holdp. A name, a line, an address or a link our AI asks about, and a person's call. One it hid says so. -->
+<!-- Xbox Game Pass tile, staff.html #holdp. A name, a line, an address, a link or a picture our AI asks about, and a person's call. One it hid says so. -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
@@ -10,12 +10,13 @@
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
   import AIFinding from "./AIFinding.svelte";
+  import BlurredPicture from "./BlurredPicture.svelte";
   import { leadOf } from "./finding.ts";
-  import { lockPost } from "./lock.ts";
+  import { lockPicture, lockPost } from "./lock.ts";
   import LockButton from "./LockButton.svelte";
   import PressError from "./PressError.svelte";
   import type { FlaggedLabel, OnPostAsk, PostAsk } from "./rooms/held.browser.ts";
-  import { waited } from "./views.ts";
+  import { age, waited } from "./views.ts";
 
   type Phase = "rest" | "saving" | "failed" | "limited" | "left" | "down" | "locked" | "gone" | "kept" | "back" | "done";
   type Action = "leave-up" | "take-down" | "keep-hidden" | "put-back" | "seen";
@@ -25,10 +26,12 @@
   } = $props();
   const { locale } = getWords(), staff = pickStaffWords(locale), { held: w, shell } = staff;
   let phase = $state<Phase>(untrack(() => sample ?? "rest")), going = $state<Action | "lock">("leave-up");
+  /** The picture was opened, so a person can say that it is fine. */
+  let seen = $state(false);
   /** What was decided. The buttons that held the focus are gone, so it takes it. */
   let said = $state<HTMLElement>(), opener: HTMLElement | undefined;
   const over = $derived({ left: w.flags.left, down: w.flags.down, kept: w.flags.kept, back: w.flags.backUp, done: w.flags.done, locked: owner ? w.lockedOwner : w.locked, gone: w.gone }[phase as string]);
-  const title = $derived(staff.queue.kinds[label.kind]), lead = $derived(leadOf(label.ai));
+  const title = $derived(label.kind === "photo" || label.kind === "banner" ? w[label.kind](label.words) : staff.queue.kinds[label.kind]), lead = $derived(leadOf(label.ai));
 
   async function decide(action: Action, reason?: string) {
     if (phase === "saving") return;
@@ -46,7 +49,8 @@
     if (phase === "saving" || label.kind === "handle") return;
     going = "lock";
     phase = "saving";
-    phase = await lockPost({ kind: label.kind, id: label.thingId, version: label.version }, "held");
+    phase = label.kind === "photo" || label.kind === "banner" ? await lockPicture(label.thingId)
+      : await lockPost({ kind: label.kind, id: label.thingId, version: label.version }, "held");
     await tick();
     giveFocus(said ?? opener);
   }
@@ -61,24 +65,29 @@
   }
   const at = (action: Action) => (event: MouseEvent) => { opener = event.currentTarget as HTMLElement; decide(action); };
   function take(event: MouseEvent) {
-    // A link comes down for the reasons a check of one has, which call the first of these something else.
-    const link = label.kind === "link", code = "saw" in label.ai ? label.ai.saw : "", saw = link && code === "not_for_kids" ? "sexual" : code;
-    ask(event, { why: Object.hasOwn(link ? w.reasons : staff.reasons, saw) ? saw : "", link }, reason => decide("take-down", reason));
+    // A link and a picture come down for the reasons a check of one has, which call the first of these something else.
+    const of = label.picture ? "picture" : label.kind === "link" ? "link" : undefined, code = "saw" in label.ai ? label.ai.saw : "", saw = of && code === "not_for_kids" ? "sexual" : code;
+    ask(event, { why: Object.hasOwn(of ? w.reasons : staff.reasons, saw) ? saw : "", of }, reason => decide("take-down", reason));
   }
 </script>
 
-{#snippet press(action: Action, text: string, main: boolean, onclick: (event: MouseEvent) => void)}
-  <Button wide variant={main ? "main" : "quiet"} state={phase !== "saving" ? "rest" : going === action ? "busy" : "disabled"} busyWord={shell.saving} {onclick}>{text}</Button>
+{#snippet press(action: Action, text: string, main: boolean, onclick: (event: MouseEvent) => void, off?: boolean)}
+  <Button wide variant={main ? "main" : "quiet"} state={phase !== "saving" ? off ? "disabled" : "rest" : going === action ? "busy" : "disabled"} busyWord={shell.saving} {onclick}>{text}</Button>
 {/snippet}
 
 <article data-flagged-label={label.id} data-state={phase}>
   <Tile {title}>
     {#if over}<p role="status" tabindex="-1" bind:this={said}>{over}</p>
     {:else}
-      <p class="words">{label.words}</p>
+      {#if label.picture}<BlurredPicture src={label.picture} {title} onseen={() => seen = true} />{:else}<p class="words">{label.words}</p>{/if}
       {#if label.hidden}<small>{w.hiddenBy}</small>{/if}
-      <AIFinding view={label.ai} would={label.hidden ? "does" : "looks"} reasons={w.reasons} flat />
-      <small><time datetime={label.since}>{w.flags.looked(waited(label.since, now, locale))}</time></small>
+      {#if "verdict" in label.ai}
+        <AIFinding view={label.ai} would={label.hidden ? "does" : "looks"} reasons={w.reasons} flat />
+        <small><time datetime={label.since}>{w.flags.looked(waited(label.since, now, locale))}</time></small>
+      {:else}
+        <p>{w.flags.notLooked}</p>
+        <small><time datetime={label.since}>{staff.queue.waiting(age(label.since, now, locale))}</time></small>
+      {/if}
       {#if label.kind === "handle"}<p>{w.flags.address}</p>{:else if label.kind === "link"}<p>{w.flags.link}</p>{/if}
       {#if label.account}<div><Row icon="you" title={staff.openAccount} href={label.account} /></div>{/if}
       {#if label.own}<p>{staff.own[label.own]}</p>
@@ -86,12 +95,12 @@
         {#if phase === "failed" || phase === "limited"}<PressError text={phase === "limited" ? shell.limited : staff.failed} />{/if}
         {#if label.kind === "handle"}{@render press("seen", w.flags.seen, true, at("seen"))}
         {:else}
-          <LockButton state={phase !== "saving" ? "rest" : going === "lock" ? "busy" : "disabled"} onclick={event => ask(event, { lock: title }, lock)} />
+          <LockButton state={phase !== "saving" ? "rest" : going === "lock" ? "busy" : "disabled"} onclick={event => ask(event, { lock: title, picture: !!label.picture }, lock)} />
           {#if label.hidden}
             {@render press("put-back", w.putBack, false, at("put-back"))}
             {@render press("keep-hidden", w.keepHidden, true, at("keep-hidden"))}
           {:else}
-            {@render press("leave-up", staff.leave, lead === "leave", at("leave-up"))}
+            {@render press("leave-up", staff.leave, lead === "leave", at("leave-up"), !!label.picture && !seen)}
             {@render press("take-down", staff.down, lead === "down", take)}
           {/if}
         {/if}

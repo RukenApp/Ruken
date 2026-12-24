@@ -123,7 +123,7 @@ test("a switch for new posts that waits can't be pressed, and says what for", as
 test("what a switch for new posts does, what it waits for and since when it is off are three lines, the last one red", async ({ page }) => {
   await open(page, "SetUp new posts turned off");
   const row = (name: string) => page.locator(`[data-look="${name}"]`), since = /^Off since December 17, 2026, .* · by Theo: "Too much at once"$/;
-  const reads = "Our AI reads each review, answer, talk, reply, name, line and page address, and lists what it isn't sure about in Held";
+  const reads = "Our AI looks at each review, answer, talk, reply, name, line, page address, link and picture, and lists what it isn't sure about in Held";
   await expect(row("ai_looks").getByText(reads, { exact: true })).toBeVisible();
   await expect(row("ai_look_messages").getByText('Not yet. "Check new posts" goes on first.', { exact: true })).toBeVisible();
   for (const name of ["ai_looks", "ai_look_messages"]) {

@@ -1,11 +1,12 @@
 import { systemClock } from "../../../lib/clock.ts";
+import type { FileStore } from "../../../lib/files/store.ts";
 import { pickMakerWords } from "../../../lib/words/maker/index.ts";
 import { empty, respond } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
 import { lockHeld, REFUSAL_REASONS, refuseHeld, showHeld } from "../../profiles/profiles.ts";
 import { findingsOf } from "../../record/record.ts";
 import { viewOf } from "../finding.ts";
-import { decideHidden, decideLabel, DOWN_REASONS, flagged, heldRows, keepSeen, type HeldKind, type LabelCall } from "../repository.ts";
+import { decideHidden, decideLabel, decidePicture, DOWN_REASONS, flagged, heldRows, keepSeen, sawHidden, type HeldKind, type LabelCall } from "../repository.ts";
 import type { Flagged, HeldQueue, HeldSaid, HeldShow } from "./held.browser.ts";
 import { hiddenQueue } from "./ai.ts";
 import { ownFor, pressOf } from "./record.ts";
@@ -29,10 +30,10 @@ function placeOf(cursor: string | null) {
   return { at, id };
 }
 
-/** What our AI asks a person, the most serious first. The links have a filter of their own, and the rest go with the posts. */
+/** What our AI asks a person, the most serious first. The pictures and the links have a filter of their own, and the rest go with the posts. */
 async function flaggedQueue(access: Access, show: HeldShow): Promise<Flagged> {
-  const all = await flagged(), { more } = all, { posts, floods } = show === "links" ? { posts: [], floods: [] } : all;
-  const labels = all.labels.filter(({ kind }) => show === "everything" || (kind === "link") === (show === "links"));
+  const all = await flagged(), { more } = all, { posts, floods } = show === "links" || show === "pictures" ? { posts: [], floods: [] } : all;
+  const labels = all.labels.filter(({ kind, picture }) => show === "everything" || show === (picture ? "pictures" : kind === "link" ? "links" : "posts"));
   return { more,
     posts: await Promise.all(posts.map(async ({ at, changedAt, whose, ...post }) => ({ ...post, since: at.toISOString(), version: changedAt.toISOString(), own: await ownFor(access, whose) }))),
     labels: await Promise.all(labels.map(async ({ at, changedAt, personId: writer, ...card }) => ({ ...card, since: at.toISOString(), version: changedAt.toISOString(),
@@ -45,44 +46,52 @@ async function flaggedQueue(access: Access, show: HeldShow): Promise<Flagged> {
 export async function heldQueue(access: Access, { searchParams }: URL): Promise<HeldQueue> {
   const { userId, staff } = access, asked = searchParams.get("show"), after = searchParams.get("after");
   const show = asked === "pictures" || asked === "links" || asked === "posts" ? asked : "everything";
-  const held = heldRows(), withCards = after === null && show !== "pictures";
+  const held = heldRows(), withCards = after === null;
   const { rows, more } = await held.waiting(KINDS[show], placeOf(after));
   const own = rows.some(({ ownerId }) => ownerId === userId) && (await ownFor(access, { writer: userId, reporters: [] }) ? "other" : "alone");
   const last = rows.at(-1);
+  const hid = await sawHidden(rows.flatMap(({ kind, id }) => kind === "link" ? [] : [{ kind, id }]));
   // Every row here still waits, so none is a picture somebody locked.
   const found = new Map((await findingsOf(rows.flatMap(({ kind, aiCallId }) => kind !== "link" && aiCallId ? aiCallId : []))).map(said => [said.callId, viewOf(said)]));
   return {
-    posts: withCards && show !== "links" ? await hiddenQueue(access) : [], flagged: withCards ? await flaggedQueue(access, show) : { posts: [], labels: [], floods: [], more: false },
+    posts: withCards && (show === "everything" || show === "posts") ? await hiddenQueue(access) : [], flagged: withCards ? await flaggedQueue(access, show) : { posts: [], labels: [], floods: [], more: false },
     owner: staff.job === "owner", now: systemClock.epochMs(), show, next: more && last ? last.at.toISOString() + "_" + last.id : null,
-    rows: rows.map(({ id, kind, key, state, why, aiCallId, at, ownerId, owner, link }) => ({
-      id, kind, name: owner.name, handle: owner.makerPage?.handle ?? null, since: at.toISOString(),
-      picture: kind === "link" ? null : "/media/" + key, link: link && { title: link.title, url: link.url },
-      // A row still in `checking` had no answer. With no code, no check looked, and there is nothing to say.
-      said: state === "checking" ? "slow" : SAID.get(why ?? "") ?? null,
-      own: ownerId === userId && own ? own : null, ai: found.get(aiCallId ?? ""),
-    })),
+    rows: rows.map(({ id, kind, key, state, why, aiCallId, at, ownerId, owner, link }) => {
+      // One that our AI hid was up until then.
+      const saw = hid.get(kind + " " + id);
+      return {
+        id, kind, name: owner.name, handle: owner.makerPage?.handle ?? null, since: (saw?.at ?? at).toISOString(), hidden: !!saw,
+        picture: kind === "link" ? null : "/media/" + key, link: link && { title: link.title, url: link.url },
+        // A row still in `checking` had no answer. With no code, no check looked, and there is nothing to say.
+        said: state === "checking" ? "slow" : SAID.get(why ?? "") ?? null,
+        own: ownerId === userId && own ? own : null, ai: saw?.ai ?? found.get(aiCallId ?? ""),
+      };
+    }),
   };
 }
 
 /** `gone` is no longer what they saw, and `own` reads as a missing address does (staff spec, section 2.4). */
 const STATUS = { done: 204, gone: 409, own: 404, no_file: 422 } as const;
 
-/** One decision on a post the AI hid, or on a name, a line or a link, up or hidden. The id says which: each has a row of its own. */
-async function decidePost(access: Access, id: string, call: LabelCall) {
+/**
+ * One decision on a post the AI hid, on a name, a line or a link, up or hidden, or on a picture that is up. The id says which: each has a
+ * row of its own.
+ */
+async function decidePost(access: Access, id: string, call: LabelCall, files: FileStore) {
   const limit = await heldRows().limit(access.userId);
   if (!limit.allowed) return respond({ limited: limit.retryAfterSeconds });
   const by = pressOf(access), now = new Date(systemClock.epochMs()), onHidden = call.do === "keep-hidden" || call.do === "put-back";
-  const result = await decideLabel(id, by, call, now) ?? (onHidden ? await decideHidden(id, by, call.do === "keep-hidden", now) : "gone");
+  const result = await decideLabel(id, by, call, now) ?? await decidePicture(id, by, call, files, now) ?? (onHidden ? await decideHidden(id, by, call.do === "keep-hidden", now) : "gone");
   return empty(typeof result === "string" ? STATUS[result] : STATUS.done);
 }
 
 /** One decision on one thing, or its lock. The change, its line and its notice are one transaction, in `profiles`. */
 export const decideHeld: PressRun = async (access, { do: action, reason: said }, { params, locals }) => {
   const { userId } = access, id = params.id ?? "", { files } = locals.root;
-  if (action === "keep-hidden" || action === "put-back" || action === "leave-up") return decidePost(access, id, { do: action });
+  if (action === "keep-hidden" || action === "put-back" || action === "leave-up") return decidePost(access, id, { do: action }, files);
   if (action === "take-down") {
     const why = DOWN_REASONS.find(known => known === said);
-    return why ? decidePost(access, id, { do: action, reason: why }) : empty(400);
+    return why ? decidePost(access, id, { do: action, reason: why }, files) : empty(400);
   }
   const reason = action === "keep-out" ? REFUSAL_REASONS.find(known => known === said) : null;
   if (reason === undefined || action !== "show" && action !== "keep-out" && action !== "lock" && action !== "seen") return empty(400);

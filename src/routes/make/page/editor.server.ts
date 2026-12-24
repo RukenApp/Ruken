@@ -31,8 +31,8 @@ export function finish(problem: EditorProblem | null, path = "/make/page") {
   redirect(303, path);
 }
 
-/** The same for words of theirs. Once those are saved, they are looked at. */
-export function finishWords({ locals: { root, viewer } }: RequestEvent, problem: EditorProblem | null, path?: string) {
+/** The same for words or a picture of theirs. Once that is saved, it is looked at. */
+export function finishAndLook({ locals: { root, viewer } }: RequestEvent, problem: EditorProblem | null, path?: string) {
   if (!problem && viewer) lookSoon(root, viewer.userId);
   return finish(problem, path);
 }

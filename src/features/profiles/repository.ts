@@ -9,7 +9,7 @@ import { systemClock, type Clock } from "../../lib/clock.ts";
 import { isAdultOn } from "../accounts/accounts.ts";
 import { visibleAges, ladderFolderOf } from "../games/games.ts";
 import { closeCase, everLocked, lastLock, MOVING, newId, openCase, reportCase, uploaderOf } from "../childsafety/childsafety.ts";
-import { appendRecord, blot, endCards, hiddenLabels, recordAiCall, renewCard, tell, wantLabelLook, wantLook } from "../record/record.ts";
+import { appendRecord, blot, closeFlag, endCards, hiddenLabels, looksOn, recordAiCall, renewCard, tell, wantLabelLook, wantLook } from "../record/record.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import type { Looker } from "../../lib/server/looker.ts";
 import type { Finding } from "../../lib/server/picture-check.ts";
@@ -51,22 +51,33 @@ async function lockPage(tx: Prisma.TransactionClient, userId: string) {
  */
 const retired = { state: "refused", why: null, decidedById: null } as const;
 
+/** Puts a picture on a page the caller has locked, or none, and answers the key of the old one. */
+async function putOn(tx: Prisma.TransactionClient, userId: string, pageId: string, kind: PictureKind, key: string | null): Promise<string | null> {
+  if (kind === "photo") {
+    const { photoKey } = await tx.makerPage.findUniqueOrThrow({ where: { userId }, select: { photoKey: true } });
+    await tx.makerPage.update({ where: { userId }, data: { photoKey: key } });
+    return photoKey;
+  }
+  const { bannerKey } = await extras(tx, pageId);
+  await tx.$executeRaw`INSERT INTO "PageExtra" ("pageId", "bannerKey", "changedAt")
+    VALUES (${pageId}, ${key}, NOW()) ON CONFLICT ("pageId")
+    DO UPDATE SET "bannerKey" = EXCLUDED."bannerKey", "changedAt" = NOW()`;
+  return bannerKey;
+}
+/** Ends what our AI asked staff about these pictures, as nobody has them up any more. Each goes by its check, and their page is held. */
+async function endLooks(tx: Prisma.TransactionClient, kind: PictureKind, keys: string[]) {
+  const checks = await tx.mediaCheck.findMany({ where: { kind, key: { in: keys } }, select: { id: true } }), at = new Date();
+  for (const { id } of checks) await endCards(tx, { kind, thingId: id }, at);
+}
+
 /**
  * Puts a picture on a page the caller has locked, and answers the old one, whose file is deleted after the commit. A key
  * with no row is served to anyone, so while Ruken has the page down the old one keeps a row, refused by nobody.
  */
 async function swapPicture(tx: Prisma.TransactionClient, userId: string, pageId: string, kind: PictureKind, key: string | null): Promise<Unused[]> {
-  let old: string | null;
-  if (kind === "photo") {
-    ({ photoKey: old } = await tx.makerPage.findUniqueOrThrow({ where: { userId }, select: { photoKey: true } }));
-    await tx.makerPage.update({ where: { userId }, data: { photoKey: key } });
-  } else {
-    ({ bannerKey: old } = await extras(tx, pageId));
-    await tx.$executeRaw`INSERT INTO "PageExtra" ("pageId", "bannerKey", "changedAt")
-      VALUES (${pageId}, ${key}, NOW()) ON CONFLICT ("pageId")
-      DO UPDATE SET "bannerKey" = EXCLUDED."bannerKey", "changedAt" = NOW()`;
-  }
+  const old = await putOn(tx, userId, pageId, kind, key);
   if (!old || old === key) return [];
+  await endLooks(tx, kind, [old]);
   if (await openTakedown(tx, userId)) {
     const at = new Date(), wasUp = { ...retired, decidedAt: at };
     const { id } = await tx.mediaCheck.upsert({ where: { kind_key: { kind, key: old } },
@@ -88,6 +99,7 @@ async function retire(tx: Prisma.TransactionClient, ownerId: string, kind: Pictu
   const wasUp = (row: (typeof rows)[number]) => row.decidedAt && !row.decidedById;
   await tx.mediaCheck.updateMany({ where: { id: { in: rows.filter(row => !wasUp(row)).map(row => row.id) } },
     data: { ...retired, decidedAt: null } });
+  await endLooks(tx, kind, rows.map(row => row.key));
   return rows.map(row => row.aiCallId || wasUp(row) ? { id: row.id, key: row.key } : { key: row.key });
 }
 
@@ -97,11 +109,30 @@ export async function forgetPictures(unused: Unused[], db = prisma()) {
   if (ids.length) await db.mediaCheck.deleteMany({ where: { id: { in: ids }, state: "refused", decidedById: null } });
 }
 
-/** The owner's newest pictures that aren't up. One refused by nobody is only waiting for its file to go. */
+/**
+ * Takes a picture that is up off its page and keeps its check: hidden until a person says, or refused by one. It keeps the time it was
+ * sent, as a case goes by that. Answers its key, whose file goes after the commit when it was refused, or null when it isn't up.
+ */
+export async function takeDownPicture(tx: Prisma.TransactionClient, id: string,
+  how: { state: "held"; aiCallId: string } | { state: "refused"; why: RefusalReason; decidedAt: Date; decidedById: string }): Promise<string | null> {
+  const check = await tx.mediaCheck.findFirst({ where: { id, state: "shown", kind: { not: "link" } }, select: { kind: true, key: true, ownerId: true } });
+  if (!check) return null;
+  const { key, ownerId } = check, kind = check.kind as PictureKind, pageId = await lockAnyPage(tx, ownerId);
+  if (!pageId || (await picturesUp(ownerId, tx))[kind] !== key) return null;
+  await putOn(tx, ownerId, pageId, kind, null);
+  await tx.mediaCheck.update({ where: { id }, data: { why: null, decidedAt: null, decidedById: null, ...how } });
+  return key;
+}
+
+/**
+ * The owner's newest pictures that aren't up: one that waits, or else the last that was refused, which can have been sent before
+ * another was. One refused by nobody is only waiting for its file to go.
+ */
 async function newPictures(db: Prisma.TransactionClient, ownerId: string) {
   const rows = await db.mediaCheck.findMany({
     where: { ownerId, kind: { in: ["photo", "banner"] }, OR: [{ state: waiting }, { state: "refused", decidedById: { not: null } }] },
-    orderBy: { at: "desc" }, select: { kind: true, key: true, state: true, why: true },
+    // Postgres puts one with no decision first.
+    orderBy: [{ decidedAt: "desc" }, { at: "desc" }], select: { kind: true, key: true, state: true, why: true },
   });
   const of = (kind: PictureKind) => {
     const row = rows.find(row => row.kind === kind);
@@ -143,9 +174,9 @@ export async function mediaAccess(key: string, viewerId: string | null, isStaffS
   return isStaffSession || ownerId === viewerId ? "private" : null;
 }
 
-/** The key, kind and owner of a picture that waits. Null for a link, which has no file, and for anything that no longer waits. */
-export async function waitingPicture(id: string, db = prisma()) {
-  const found = await db.mediaCheck.findFirst({ where: { id, state: waiting, kind: { not: "link" } }, select: { key: true, kind: true, ownerId: true } });
+/** The key, kind and owner of a picture that waits, or that is up when `orUp` says so. Null for a link, which has no file, and for any other. */
+export async function waitingPicture(id: string, orUp = false, db = prisma()) {
+  const found = await db.mediaCheck.findFirst({ where: { id, state: orUp ? { not: "refused" } : waiting, kind: { not: "link" } }, select: { key: true, kind: true, ownerId: true } });
   return found && { ...found, kind: found.kind as PictureKind };
 }
 
@@ -182,8 +213,10 @@ export function decideMedia(id: string, by: Decider, reason: RefusalReason | nul
     await tell(tx, reason ? { userId, at, kind: `${about}_refused`, reason } : { userId, at, kind: `${about}_back` });
     if (kind === "link") return { result: "done", unused: [] };
     // An older one still waiting must not come after this one.
-    return { result: "done", unused: reason ? [{ key }]
-      : [...await swapPicture(tx, userId, pageId, kind, key), ...await retire(tx, userId, kind, check.at)] };
+    const unused = reason ? [{ key }] : [...await swapPicture(tx, userId, pageId, kind, key), ...await retire(tx, userId, kind, check.at)];
+    // One that our AI hid has a card as well. That comes last, as what they say of it can end the hiding.
+    await closeFlag(tx, { kind, thingId: id, changedAt: new Date(0) }, reason ? "kept_hidden" : "put_back", press.actorId, at);
+    return { result: "done", unused };
   });
 }
 
@@ -211,15 +244,17 @@ export async function pictureNow({ ownerId, kind, key }: SeenPicture, db: Prisma
  */
 async function leaveToCase(tx: Prisma.TransactionClient, { ownerId, kind, key }: SeenPicture, pageId: string, isUp: boolean) {
   if (isUp) await swapPicture(tx, ownerId, pageId, kind, null);
+  else await endLooks(tx, kind, [key]);
   await tx.mediaCheck.deleteMany({ where: { kind, key } });
 }
 
 /**
  * Locks a picture that could harm a child, whether it is up or still waits. It comes off the page, and its check leaves
  * this table for the case, so no other press, late answer, job or purge can find it to change or delete, and nobody is
- * served it. Its owner isn't told. A person can't lock their own unless nobody else could, and our AI has none.
+ * served it. Its owner isn't told when a person locks it. When our AI takes one off the page they read what they do of anything it
+ * hides, which hints at nothing. A person can't lock their own unless nobody else could, and our AI has none.
  */
-export function lockMedia(seen: SeenPicture, by: Decider | AiLock, room: LockRoom, clock: Clock, db = prisma()) {
+export function lockMedia(seen: SeenPicture, by: Decider | AiLock, room: LockRoom, clock: Pick<Clock, "epochMs">, db = prisma()) {
   const { ownerId, kind, key } = seen;
   return db.$transaction(async (tx): Promise<{ result: "done"; caseId: string } | { result: "gone" | "own" }> => {
     const pageId = await lockAnyPage(tx, ownerId);
@@ -238,6 +273,7 @@ export function lockMedia(seen: SeenPicture, by: Decider | AiLock, room: LockRoo
     await leaveToCase(tx, seen, pageId, isUp);
     await appendRecord(tx, { ...press ? { actor: "person" as const, ...press } : { actor: "ai" as const }, at, action: "child_safety.lock", room, subjectKind: kind, subjectId,
       ...aiCallId && { aiCallId }, detail: { case: caseId } });
+    if (!press && isUp) await tell(tx, { userId: ownerId, kind: "post_hidden", at });
     return { result: "done", caseId };
   });
 }
@@ -569,11 +605,32 @@ async function labelsHid(userId: string, db: Prisma.TransactionClient): Promise<
 }
 const LABELS = [["name", "name"], ["line", "oneLine"], ["handle", "handle"]] as const;
 
+/** How far back `lookAtGrown` goes, so a job that didn't run for days misses nobody. */
+const GROWN_MS = 7 * 86_400_000;
+/**
+ * Has what people put up before they turned 18 wait for a look, once they have: their photo, their banner and their links, which nobody else
+ * saw and which never went to our AI. What was looked at already isn't asked about again. Nor is a picture from before there were checks.
+ */
+export async function lookAtGrown(looker: Pick<Looker, "name">, clock: Clock, db = prisma()): Promise<void> {
+  if (looker.name === "off" || !(await looksOn(looker, db)).looks) return;
+  const at = new Date(clock.epochMs());
+  const people = await db.user.findMany({ select: { id: true, adultOn: true }, where: { status: "active", adultOn: { gte: new Date(at.getTime() - GROWN_MS), lte: at }, makerPage: { isNot: null } } });
+  for (const { id: personId } of people.filter(({ adultOn }) => isAdultOn(adultOn, clock))) await db.$transaction(async tx => {
+    const pageId = await lockAnyPage(tx, personId);
+    if (!pageId) return;
+    const links = (await tx.pageLink.findMany({ where: { pageId }, select: { id: true } })).map(({ id }) => id), held = await heldLinks(tx, links);
+    const pictures = await tx.mediaCheck.findMany({ where: { ownerId: personId, kind: { in: ["photo", "banner"] }, state: "shown" }, select: { id: true, kind: true } });
+    const things = [...pictures.map(({ id, kind }) => ({ kind: kind as string, thingId: id })), ...links.filter(id => !held.has(id)).map(thingId => ({ kind: "link", thingId }))];
+    const known = await tx.aiLook.findMany({ where: { personId, thingId: { in: things.map(({ thingId }) => thingId) } }, select: { thingId: true } });
+    for (const thing of things) if (!known.some(({ thingId }) => thingId === thing.thingId)) await wantLook(tx, looker, { ...thing, personId, at });
+  });
+}
+
 export function editorRepository(userId: string, db = prisma(), clock = systemClock) {
-  /** Has a link that is up wait for a look, when its owner is an adult: the links of anyone younger never go to our AI. */
-  async function lookAtLink(tx: Prisma.TransactionClient, thingId: string, looker: Pick<Looker, "name"> | undefined, at: Date) {
+  /** Has a picture or a link that is up wait for a look, when its owner is an adult: those of anyone younger never go to our AI. */
+  async function lookIfAdult(tx: Prisma.TransactionClient, thing: { kind: PictureKind | "link"; thingId: string }, looker: Pick<Looker, "name"> | undefined, at: Date) {
     const user = looker && await tx.user.findUnique({ where: { id: userId }, select: { adultOn: true } });
-    if (looker && user && isAdultOn(user.adultOn, clock)) await wantLook(tx, looker, { kind: "link", thingId, personId: userId, at });
+    if (looker && user && isAdultOn(user.adultOn, clock)) await wantLook(tx, looker, { ...thing, personId: userId, at });
   }
   return {
     async read() {
@@ -619,7 +676,7 @@ export function editorRepository(userId: string, db = prisma(), clock = systemCl
     /**
      * Keeps what a check answered, and shows the thing only when it is fine. Answers the pictures it takes the place of.
      * When a newer picture or address, a removal or a person got there first, only the call is kept, and `lost` says a
-     * picture's own file is unused too. With a `looker`, a link that shows waits for a look. One that is held waits for a person.
+     * picture's own file is unused too. With a `looker`, what shows waits for a look. What is held waits for a person.
      */
     settle: (id: string, kind: PictureKind | "link", adapter: string, found: Finding, looker?: Pick<Looker, "name">) => db.$transaction(async tx => {
       // The account may have been deleted since, and its page with it.
@@ -634,7 +691,7 @@ export function editorRepository(userId: string, db = prisma(), clock = systemCl
         data: { state, aiCallId, why: saw || null, decidedAt: fine ? at : null } });
       if (kind === "link") {
         const link = count && fine ? await tx.mediaCheck.findUnique({ where: { id }, select: { key: true } }) : null;
-        if (link) await lookAtLink(tx, link.key, looker, at);
+        if (link) await lookIfAdult(tx, { kind, thingId: link.key }, looker, at);
         return { lost: false, unused: [] };
       }
       if (!count || !pageId) {
@@ -645,7 +702,10 @@ export function editorRepository(userId: string, db = prisma(), clock = systemCl
       }
       const check = await tx.mediaCheck.findUniqueOrThrow({ where: { id }, select: { key: true, at: true } });
       const older = await retire(tx, userId, kind, check.at);
-      return { lost: false, unused: fine ? [...older, ...await swapPicture(tx, userId, pageId, kind, check.key)] : older };
+      if (!fine) return { lost: false, unused: older };
+      const old = await swapPicture(tx, userId, pageId, kind, check.key);
+      await lookIfAdult(tx, { kind, thingId: id }, looker, at);
+      return { lost: false, unused: [...older, ...old] };
     }),
     sections: (sections: Section[]) => db.$executeRaw`
       INSERT INTO "PageExtra" ("pageId", sections, "changedAt")
@@ -698,7 +758,7 @@ export function editorRepository(userId: string, db = prisma(), clock = systemCl
       const about = { kind: "link", thingId: key } as const, at = new Date(clock.epochMs());
       if (before?.url === link.url) {
         if (before.title === link.title) return { saved: true, check: null } as const;
-        if (!(await heldLinks(tx, [key])).size) await lookAtLink(tx, key, looker, at);
+        if (!(await heldLinks(tx, [key])).size) await lookIfAdult(tx, about, looker, at);
         await tx.mediaCheck.updateMany({ where: { kind: "link", key, state: "held" }, data: { id: newId() } });
         await renewCard(tx, about, newId(), at);
         return { saved: true, check: null } as const;

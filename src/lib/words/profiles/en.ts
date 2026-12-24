@@ -46,7 +46,7 @@ export const words = {
     down: { row: "Taken down", name: "We took your name down. You can pick a new one now.", line: "We took your line down. You can write a new one now." },
   },
   checks: {
-    held: "Being checked", note: "We check new pictures before players see them.",
+    held: "Being checked", note: "Players can't see it until a person looks. You can pick another one now.",
     refused: { photo: "We couldn't use your new picture", banner: "We couldn't use your new banner" },
     keeps: { photo: "Your old picture stays.", banner: "Your old banner stays." },
     another: { photo: "Pick another picture", banner: "Pick another banner" },

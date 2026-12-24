@@ -44,7 +44,7 @@ export function pageEditor(userId: string, files: FileStore, checkers: Checkers,
       throw error;
     }
     const found = await askCheck(() => checkers.pictures.check({ ...upload, bytes, kind }));
-    const { lost, unused } = await rows.settle(id, kind, checkers.pictures.name, found);
+    const { lost, unused } = await rows.settle(id, kind, checkers.pictures.name, found, checkers.looker);
     await discard(kind, lost ? [...unused, { key, id }] : unused);
     return null;
   }

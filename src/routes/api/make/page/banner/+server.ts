@@ -1,4 +1,5 @@
 import { GameError, uploadBytes } from "../../../../../features/games/games.ts";
+import { lookSoon } from "../../../../../features/looks/looks.ts";
 import { isPhotoContentType, pageEditor, PHOTO_MAX_BYTES } from "../../../../../features/profiles/profiles.ts";
 import { pickProfileWords } from "../../../../../lib/words/profiles/index.ts";
 import type { RequestHandler } from "./$types";
@@ -16,6 +17,7 @@ export const PUT: RequestHandler = async ({ request, url, locals, cookies }) => 
     const bytes = await uploadBytes(request, PHOTO_MAX_BYTES, size => words.photoLarge((size / 1_000_000).toFixed(1)));
     const result = await pageEditor(locals.viewer.userId, locals.root.files, locals.root, undefined, languages)
       .banner({ bytes, contentType });
+    if (!result) lookSoon(locals.root, locals.viewer.userId);
     return new Response(result?.problem ?? null, { status: result ? 400 : 204, headers: noStore });
   } catch (error) {
     if (error instanceof GameError) return new Response(error.message, { status: error.status, headers: noStore });

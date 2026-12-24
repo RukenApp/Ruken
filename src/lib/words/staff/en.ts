@@ -365,7 +365,7 @@ export const words = {
   },
   held: {
     title: "Held", filters: { everything: "Everything", pictures: "Pictures", links: "Links", posts: "Posts" },
-    line: "Our checks held these before anyone saw them. Pictures stay blurred until you tap one, and you have to see one before you let it show.",
+    line: "Nobody else can see these until a person looks. Pictures stay blurred until you tap one, and you have to see one before you let it show.",
     postsLine: "Our AI hid these posts until a person looks.", none: "Nothing is held right now.",
     photo: (name: string) => `${name}'s picture`, banner: (name: string) => `${name}'s banner`, link: (name: string) => `A link on ${name}'s page`,
     post: (name: string) => `Written by ${name}`, clear: "Show the picture", blurred: "Blurred picture", blur: "Blur it again", said: "What the check said",
@@ -417,6 +417,8 @@ export const words = {
       // On a name, a line or an address. Our AI never hides an address.
       address: "We don't hide an address. If it breaks a rule, act on the account.", link: "Don't open it if it could harm a child. Lock it instead.", backUp: "It's back up. We told them.", kept: "It stays hidden. We told them why.",
       noAccount: "This account is gone.", seen: "I've looked", done: "Done. It's in the record.", seenBy: "Someone else has looked.",
+      // On a picture our AI didn't get to. The free checker can't see harm to a child in one, so a person has to.
+      notLooked: "Our AI didn't look at this one, so a person has to.",
     },
   },
   // The Owner's own room. Ruken sends no report: a person makes it.
@@ -743,9 +745,9 @@ export const words = {
       itself: "itself", putBack,
       switches: {
         ai_looks: {
-          title: "Check new posts", line: "Our AI reads each review, answer, talk, reply, name, line and page address, and lists what it isn't sure about in Held", ask: "Turn checking new posts off?",
+          title: "Check new posts", line: "Our AI looks at each review, answer, talk, reply, name, line, page address, link and picture, and lists what it isn't sure about in Held", ask: "Turn checking new posts off?",
           off: "Nothing checks new posts. People can still report them. The other two go off too.",
-          back: "Turn checking new posts on?", on: "Our AI reads each new post, name, line and page address, and lists what it isn't sure about in Held. It hides one only when it could harm a child, and that goes to you first. It can't hide an address.",
+          back: "Turn checking new posts on?", on: "Our AI looks at each new post, name, line, page address, link and picture, and lists what it isn't sure about in Held. It hides one only when it could harm a child, and that goes to you first. It can't hide an address. It never gets the links and pictures of people under 18.",
         },
         ai_look_messages: {
           title: "Check help messages", line: "It reads the private messages between players and makers too", ask: "Turn checking help messages off?",
@@ -753,9 +755,9 @@ export const words = {
           back: "Turn checking help messages on?", on: "Our AI reads each new help message too.",
         },
         ai_look_hide: {
-          title: "Hide clearly bad posts", line: "It may hide a new post, name or line until a person looks", ask: "Turn hiding new posts off?",
+          title: "Hide clearly bad posts", line: "It may hide a new post, name, line, link or picture until a person looks", ask: "Turn hiding new posts off?",
           off: "New posts stay up until a person looks. What's hidden now stays hidden until someone decides.",
-          back: "Let our AI hide clearly bad posts?", on: "Our AI may hide a clearly bad new post, name or line until a person looks. We tell the person who wrote it.",
+          back: "Let our AI hide clearly bad posts?", on: "Our AI may hide a clearly bad new post, name, line, link or picture until a person looks. We tell whoever put it up.",
         },
       },
     },
@@ -864,8 +866,8 @@ export const words = {
         "The people who reported it hear that it was taken down, or that it doesn't break our rules. Never say who reported it.", "Give a strike only when someone broke a rule.",
       ] },
       held: { title: "Held", steps: [
-        "Nobody but the owner of a held thing can see it yet. Start with the oldest.", "Tap a picture to see it.", "Fine? Let it show. Not fine? Keep it out and pick a reason.",
-        "For a hidden post, put it back unless it breaks a rule.", "A post our AI wants you to look at is still up. Leave it up unless it breaks a rule.", "A hidden name shows as Player and four digits until someone decides, or they pick a new one.", "Could a picture or a post harm a child? Press \"Lock it: it could harm a child\". It's locked, not deleted, and it's first in the owner's list, so tell them now. Don't save it or send it to anyone, and don't tell the account.",
+        "Nobody but its owner can see a held thing. Start with the oldest.", "Tap a picture to see it.", "Fine? Let it show. Not fine? Keep it out and pick a reason.",
+        "For a hidden post, put it back unless it breaks a rule.", "A post or a picture our AI wants you to look at is still up. Leave it up unless it breaks a rule.", "A hidden name shows as Player and four digits until someone decides, or they pick a new one.", "Could a picture or a post harm a child? Press \"Lock it: it could harm a child\". It's locked, not deleted, and it's first in the owner's list, so tell them now. Don't save it or send it to anyone, and don't tell the account.",
         "Could a link harm a child? Don't open it. Send its address to the owner, then keep it out.",
       ] },
       safety: { title: "Safety", steps: [

@@ -132,6 +132,8 @@ export function goBack(room: string) {
 export type PostKind = "review" | "answer" | "talk" | "reply";
 /** The short words on somebody's page: their name, the line about them, its address and each of their links. */
 export type LabelKind = "name" | "line" | "handle" | "link";
+/** The pictures on somebody's page. */
+export type PictureKind = "photo" | "banner";
 export type ReportedPost = {
   kind: PostKind; id: string; words: string | null; stars?: number | null; game: { name: string };
   writer: string; account: Account; version: string; own: Own; ai: AiView | null; title?: string;

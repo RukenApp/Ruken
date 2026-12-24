@@ -1,6 +1,6 @@
 import { error, fail } from "@sveltejs/kit";
 import { offeredThemes, PHOTO_MAX_BYTES } from "../../../../features/profiles/profiles.ts";
-import { finish, finishWords, submission } from "../editor.server.ts";
+import { finish, finishAndLook, submission } from "../editor.server.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
 function roomOf(room: string) {
@@ -23,9 +23,9 @@ export const actions: Actions = {
         return result ? fail(400, result) : { saved: true };
       }
       case "banner": return error(405);
-      case "address": return finishWords(event, await edit.handle(text("value").trim().toLowerCase()));
-      case "name": return finishWords(event, await edit.name(text("value")));
-      case "about": return finishWords(event, await edit.oneLine(text("value")));
+      case "address": return finishAndLook(event, await edit.handle(text("value").trim().toLowerCase()));
+      case "name": return finishAndLook(event, await edit.name(text("value")));
+      case "about": return finishAndLook(event, await edit.oneLine(text("value")));
       case "colours": {
         const choice = text("value");
         return finish(await edit.theme(/^(0|[1-9]\d*)$/.test(choice) ? Number(choice) : NaN));
@@ -34,7 +34,7 @@ export const actions: Actions = {
         const file = form.get("photo");
         if (!file || typeof file === "string") return finish({ problem: words.photoType });
         if (file.size > PHOTO_MAX_BYTES) return finish({ problem: words.photoLarge((file.size / 1_000_000).toFixed(1)) });
-        return finish(await edit.photo({ contentType: file.type, bytes: new Uint8Array(await file.arrayBuffer()) }));
+        return finishAndLook(event, await edit.photo({ contentType: file.type, bytes: new Uint8Array(await file.arrayBuffer()) }));
       }
     }
   },

@@ -1,24 +1,26 @@
+import { captureException } from "@sentry/sveltekit";
+import type { FileStore } from "../../../lib/files/store.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import { decided, type Decider } from "../../actions/actions.ts";
 import { holdPage } from "../../childsafety/childsafety.ts";
-import { isLabel, labelOf, waitsForCase } from "../../looks/looks.ts";
-import { clearLabel, recheckLink, REFUSAL_REASONS, setLabel } from "../../profiles/profiles.ts";
+import { isLabel, isPicture, labelOf, waitsForCase } from "../../looks/looks.ts";
+import { clearLabel, recheckLink, REFUSAL_REASONS, setLabel, takeDownPicture } from "../../profiles/profiles.ts";
 import { appendRecord, chicagoDay, closeFlag, tell, wasFine } from "../../record/record.ts";
 import { REPORT_REASONS, type AiView } from "../finding.ts";
-import type { LabelKind, PostKind } from "../views.ts";
+import type { LabelKind, PictureKind, PostKind } from "../views.ts";
 import { MOST_POSTS, postsNow } from "./ai.ts";
 import { waitingFlags } from "./reads.ts";
 
 // What our AI saw when a post went up (AI moderation spec, section 11). It lists: the post stays up until a person says otherwise.
 
-/** What it said, as staff read it. One it would have hidden is one it is sure about. */
+/** What it said, as staff read it. One it would have hidden is one it is sure about, and nothing looked at one that is `not_looked`. */
 const flagView = ({ wouldHide, reason: saw }: { wouldHide: boolean; reason: string }): AiView =>
-  wouldHide ? { state: "sure", verdict: "no", saw } : { state: "unsure", verdict: "unsure", saw };
+  saw === "not_looked" ? { state: "none" } : wouldHide ? { state: "sure", verdict: "no", saw } : { state: "unsure", verdict: "unsure", saw };
 
-/** What a look saw in each of these posts that it hid by itself, by kind and id. One hidden after a report has what our AI found then. */
-export async function sawHidden(posts: { kind: PostKind; postId: string }[]): Promise<Map<string, AiView>> {
-  const cards = await prisma().aiFlag.findMany({ where: { hid: true, decidedAt: null, thingId: { in: posts.map(({ postId }) => postId) } }, select: { kind: true, thingId: true, wouldHide: true, reason: true } });
-  return new Map(cards.map(({ kind, thingId, ...card }) => [kind + " " + thingId, flagView(card)]));
+/** What a look saw in each of these posts and pictures that it hid by itself, and when, by kind and id. One hidden after a report has what our AI found then. */
+export async function sawHidden(things: { kind: PostKind | PictureKind; id: string }[]): Promise<Map<string, { ai: AiView; at: Date }>> {
+  const cards = await prisma().aiFlag.findMany({ where: { hid: true, decidedAt: null, thingId: { in: things.map(({ id }) => id) } }, select: { kind: true, thingId: true, wouldHide: true, reason: true, at: true } });
+  return new Map(cards.map(({ kind, thingId, at, ...card }) => [kind + " " + thingId, { ai: flagView(card), at }]));
 }
 
 /**
@@ -28,10 +30,13 @@ export async function sawHidden(posts: { kind: PostKind; postId: string }[]): Pr
 export async function flagged() {
   const all = await waitingFlags(), people = all.filter(({ kind }) => kind === "person").slice(0, MOST_POSTS);
   const first = all.filter(({ kind }) => kind !== "person").slice(0, MOST_POSTS - people.length);
-  const about = first.flatMap(({ kind, thingId, ...flag }) => isLabel(kind) ? [] : [{ ...flag, kind: kind as PostKind, id: thingId }]), labels = [];
+  const about = first.flatMap(({ kind, thingId, ...flag }) => isLabel(kind) || isPicture(kind) ? [] : [{ ...flag, kind: kind as PostKind, id: thingId }]), labels = [];
   for (const { id, kind, thingId, personId, at, ...flag } of first) {
+    const card = { id, kind: kind as LabelKind | PictureKind, thingId, personId, at, ai: flagView(flag) };
     const label = isLabel(kind) && await labelOf(prisma(), kind, thingId);
-    if (label) labels.push({ id, kind: kind as LabelKind, thingId, personId, words: label.wrote, hidden: !!label.hiddenAt, changedAt: label.changedAt, at, ai: flagView(flag) });
+    if (label) labels.push({ ...card, words: label.wrote, picture: null, hidden: !!label.hiddenAt, changedAt: label.changedAt });
+    const check = isPicture(kind) && await prisma().mediaCheck.findUnique({ where: { id: thingId }, select: { key: true, at: true, owner: { select: { name: true } } } });
+    if (check) labels.push({ ...card, words: check.owner.name, picture: "/media/" + check.key, hidden: false, changedAt: check.at });
   }
   const posts = await postsNow(about);
   const names = await prisma().user.findMany({ where: { id: { in: people.map(({ thingId }) => thingId) } }, select: { id: true, name: true } });
@@ -55,7 +60,7 @@ const CALLS = {
   "leave-up": { decision: "left_up", action: "report.post.leave_up" }, "take-down": { decision: "taken_down", action: "report.post.take_down" },
   "put-back": { decision: "put_back", action: "held.put_back" }, "keep-hidden": { decision: "kept_hidden", action: "held.keep_hidden" },
 } as const;
-/** The reason a link stays out, from what a person picked or our AI saw. */
+/** The reason a link or a picture stays out, from what a person picked or our AI saw. */
 const whyOut = (code: string) => REFUSAL_REASONS.find(one => one === (code === "not_for_kids" ? "sexual" : code)) ?? "other";
 /**
  * A person's decision on a name, a line or a link that our AI asked about, up or hidden. A name or a line that stays down leaves its
@@ -94,6 +99,32 @@ export const decideLabel = (id: string, by: Decider, call: LabelCall, at: Date) 
   await closeFlag(tx, { ...about, changedAt: new Date(0) }, decision, press.actorId, at);
   return "done";
 });
+
+/**
+ * A person's decision on a photo or a banner that is up and that our AI asked about. One that it hid is among what Held holds, and decided
+ * there. One that comes down is deleted once that is kept, and its owner reads why. `gone` and null are those of `decideLabel`.
+ */
+export async function decidePicture(id: string, by: Decider, call: LabelCall, files: FileStore, at: Date): Promise<"done" | "own" | "gone" | null> {
+  const { result, unused } = await prisma().$transaction(async (tx): Promise<{ result: "done" | "own" | "gone" | null; unused?: string | null }> => {
+    const found = await tx.aiFlag.findUnique({ where: { id }, select: { kind: true, thingId: true, personId: true } }), kind = found?.kind;
+    if (!found || !isPicture(kind)) return { result: null };
+    const { thingId, personId: userId } = found, about = { kind, thingId };
+    await holdPage(tx, userId);
+    const waits = await tx.aiFlag.count({ where: { id, decidedAt: null } }) && await tx.mediaCheck.count({ where: { id: thingId, state: "shown" } });
+    if (!waits || call.do !== "leave-up" && call.do !== "take-down" || await waitsForCase(about, tx)) return { result: "gone" };
+    const press = await decided(tx, by, { writer: userId, reporters: [] });
+    if (!press) return { result: "own" };
+    const { decision, action } = CALLS[call.do], reason = call.do === "take-down" ? whyOut(call.reason) : undefined;
+    const key = reason ? await takeDownPicture(tx, thingId, { state: "refused", why: reason, decidedAt: at, decidedById: press.actorId }) : null;
+    await appendRecord(tx, { actor: "person", ...press, at, action, room: "held", subjectKind: kind, subjectId: thingId, ...reason && { detail: { reason } } });
+    if (reason) await tell(tx, { userId, at, kind: "picture_refused", reason });
+    await closeFlag(tx, { ...about, changedAt: new Date(0) }, decision, press.actorId, at);
+    return { result: "done", unused: key };
+  });
+  // Its check says that it was refused, so nobody is served a file that can't be deleted.
+  if (unused) await files.delete(unused).catch(captureException);
+  return result;
+}
 
 /** Closes the card about someone who posted that much, or about an address, once a person has looked. It changes nothing for them. */
 export const keepSeen = (id: string, by: Decider, at: Date) => prisma().$transaction(async (tx): Promise<"done" | "own" | "gone"> => {

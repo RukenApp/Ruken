@@ -214,9 +214,11 @@
 {/if}
 {#if postAsk}
   {#if "lock" in postAsk.about}
-    <ReasonCard title={w.locking} lines={[postAsk.about.lock, w.lockPost, view.owner ? w.lockNextOwner : w.lockNext]} go={w.lockYes} onpick={answerPost} onclose={() => answerPost(null)} />
+    <ReasonCard title={w.locking} lines={[postAsk.about.lock, postAsk.about.picture ? w.lockLine : w.lockPost, view.owner ? w.lockNextOwner : w.lockNext]} go={w.lockYes} onpick={answerPost} onclose={() => answerPost(null)} />
   {:else}
-    <ReasonCard title={whyDown} lines={[w.flags.tell]} warning={w.harm.post} go={down} reasons={Object.entries(postAsk.about.link ? w.reasons : reasons).map(([value, title]) => ({ value, title }))} bind:reason={why} onpick={answerPost} onclose={() => answerPost(null)} />
+    {@const { of } = postAsk.about}
+    <ReasonCard title={whyDown} lines={[w.flags.tell]} warning={of === "picture" ? w.harm.one : w.harm.post} go={down}
+      reasons={Object.entries(of ? w.reasons : reasons).map(([value, title]) => ({ value, title })).filter(({ value }) => value !== "unsafe" || of !== "picture")} bind:reason={why} onpick={answerPost} onclose={() => answerPost(null)} />
   {/if}
 {/if}
 {#key toast}{#if toast}<Toast message={toast.message} kind={toast.kind} place={cards.length ? "top" : "bottom"} onretry={toast.retry} stays={!!start.sample?.said} />{/if}{/key}

@@ -152,8 +152,9 @@ async function decisionAbout(userId: string, kind: AppealKind, thing: string | n
       const post = await postOf(db, kind, thing!);
       return post?.hiddenAt && { id: postDecision(thing!, post.hiddenAt) };
     }
-    // The newest that isn't up is the one their page speaks of.
-    return db.mediaCheck.findFirst({ where: { ownerId: userId, kind, OR: [{ state: { in: [...WAITING] } }, { state: "refused", decidedById: { not: null } }] }, orderBy: { at: "desc" }, select: { id: true } });
+    // The one their page speaks of: one that waits, or the last that was refused.
+    return db.mediaCheck.findFirst({ where: { ownerId: userId, kind, OR: [{ state: { in: [...WAITING] } }, { state: "refused", decidedById: { not: null } }] },
+      orderBy: [{ decidedAt: "desc" }, { at: "desc" }], select: { id: true } });
   }
   const found = await find(), decision = found && await decisionOf(db, kind, found.id, at);
   return decision?.owner === userId ? { id: found!.id, decision } : null;
@@ -307,7 +308,8 @@ async function undo(tx: Tx, kind: LookKind, subjectId: string, decision: Decisio
     await undoFlag(tx, { kind, thingId: decision.owner }, decision.at, by, at);
   } else {
     await undoRefusal(tx, id, by, at);
-    const thingId = kind === "link" ? await linkOf(tx, id) : undefined;
+    // The same picture is left alone when they pick it again.
+    const thingId = kind === "link" ? await linkOf(tx, id) : id;
     if (thingId) await undoFlag(tx, { kind, thingId }, decision.at, by, at);
   }
 }

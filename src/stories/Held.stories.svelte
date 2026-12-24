@@ -19,12 +19,16 @@
   const flag: FlaggedPost = { id: "flag", kind: "talk", name: "Pebble", game: "Moss Runner", title: "Free coins here", words: "Send me your password.", to: null,
     since: "2026-12-17T15:00Z", version: "sample", ai: { state: "sure", verdict: "no", saw: "scam" }, own: null };
   const flood: Flood = { id: "flood", name: "Fast Frog", account: "/staff/accounts/ck12345678901234567890ab", n: 214, since: "2026-12-17T14:00Z", own: null };
-  const label: FlaggedLabel = { id: "name", kind: "name", thingId: "sample", words: "Free Coins Here", hidden: false, account: flood.account, since: "2026-12-17T13:00Z", version: "sample",
+  const label: FlaggedLabel = { id: "name", kind: "name", thingId: "sample", words: "Free Coins Here", picture: null, hidden: false, account: flood.account, since: "2026-12-17T13:00Z", version: "sample",
     ai: { state: "unsure", verdict: "unsure", saw: "scam" }, own: null };
   const labels: FlaggedLabel[] = [{ ...label, id: "name-hidden", words: "Send Me Your Password", hidden: true, ai: { state: "sure", verdict: "no", saw: "scam" } }, label,
     { ...label, id: "line", kind: "line", words: "Ask me for free coins. I only need your password, and I give it back to you the next day.", account: null },
     { ...label, id: "handle", kind: "handle", words: "free-coins-here" }, { ...label, id: "line-own", kind: "line", words: "I beat everyone.", own: "yours" },
     { ...label, id: "link", kind: "link", thingId: "samplelink", words: "Free coins for everyone\nhttps://example.com/free-coins" }];
+  const pictures: FlaggedLabel[] = [{ ...label, id: "photo-up", kind: "photo", thingId: "samplephoto", words: "Pixel Fern", picture: photo, ai: { state: "sure", verdict: "no", saw: "sexual" } },
+    { ...label, id: "banner-up", kind: "banner", thingId: "samplebanner", words: "Fast Frog", picture: wide, ai: { state: "none" } }];
+  const onlyPictures: HeldQueue = { ...view, show: "pictures", flagged: { posts: [], labels: pictures, floods: [], more: false },
+    rows: [{ ...rows[1]!, id: "hidden", said: null, hidden: true, ai: { state: "sure", verdict: "no", saw: "violence" } }] };
   const flagged: Flagged = { more: true, labels: [], posts: [flag,
     { ...flag, id: "flag-reply", kind: "reply", title: null, words: "You're the worst player ever.", to: "I keep falling on the second level.", ai: { state: "unsure", verdict: "unsure", saw: "hateful" } },
     { ...flag, id: "flag-own", kind: "review", title: null, words: "Too hard for me.", ai: { state: "unsure", verdict: "unsure", saw: "other" }, own: "on_your_game" }],
@@ -52,6 +56,9 @@
 <Story asChild name="Held only a flood"><Held {onback} view={{ ...view, show: "posts", rows: [], flagged: { posts: [], labels: [], floods: [flood], more: false } }} /></Story>
 <Story asChild name="Held names and lines"><Held {onback} view={{ ...view, show: "posts", rows: [], flagged: { posts: [], labels, floods: [], more: false } }} /></Story>
 {#snippet named(sample: "saving" | "failed" | "left" | "down" | "kept" | "back" | "locked" | "gone" | "done", label: FlaggedLabel)}<StaffPage title="Held" room="held" back="/staff/desk" phase="ready" {onback}><LabelCard {label} now={view.now} owner={false} {sample} onask={() => {}} /></StaffPage>{/snippet}
+<Story asChild name="Held pictures AI asks about"><Held {onback} view={onlyPictures} /></Story>
+<Story asChild name="Held take a picture down"><Held {onback} view={onlyPictures} sample={{ post: { why: "sexual", of: "picture" } }} /></Story>
+<Story asChild name="Held lock a picture that is up"><Held {onback} view={onlyPictures} sample={{ post: { lock: "Pixel Fern's picture", picture: true } }} /></Story>
 <Story asChild name="LabelCard saving">{@render named("saving", label)}</Story>
 <Story asChild name="LabelCard failed">{@render named("failed", labels[0]!)}</Story>
 <Story asChild name="LabelCard left up">{@render named("left", label)}</Story>

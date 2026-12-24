@@ -1,20 +1,22 @@
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { systemClock, type Clock } from "../../lib/clock.ts";
+import { servedTypeFor } from "../../lib/files/content-types.ts";
+import { cleanPicture } from "../../lib/files/picture.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
-import type { Looker } from "../../lib/server/looker.ts";
+import type { Look, Looker } from "../../lib/server/looker.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { isAdultOn, isOldEnough } from "../accounts/accounts.ts";
 import { decided, type Decider, type Whose } from "../actions/actions.ts";
 import { closeWords, copiesOf, holdPage, keepWords, lockedPost, lockWords, newId, postsNotHeld, reportCase, reportedToo, wordsLocked, type PostFacts } from "../childsafety/childsafety.ts";
-import { clearLabel, recheckLink, setLabel } from "../profiles/profiles.ts";
+import { clearLabel, lockPicture, recheckLink, setLabel, takeDownPicture } from "../profiles/profiles.ts";
 import { aiStops, appendRecord, blot, cameTo, chicagoDay, endLock, hiddenLabels, lastCalls, lastDone, lockAiLimit, looksOn, newestCall, otherSince, recordAiCall, restLooks, settle, tell, wasShown, type AiHold, type FreeAiCall } from "../record/record.ts";
 import { hideReview, undoHidden, whoseReviews } from "../reviews/reviews.ts";
 import { hideTalk, undoHiddenPost, whosePosts, type Reason as PostReason } from "../talks/talks.ts";
 import { wordWithoutChild, type Said } from "./levels.ts";
-import type { Back, LabelKind, Reason, Shut, Word } from "./ports.ts";
+import type { Back, LabelKind, PictureKind, Reason, Shut, Word } from "./ports.ts";
 import type { Thing } from "./questions.ts";
 
 // The rows that wait for a look, what may be sent of a post, and what an answer does to it (AI moderation spec, sections 2 to 5).
@@ -24,6 +26,8 @@ import type { Thing } from "./questions.ts";
 type Tx = Prisma.TransactionClient;
 /** Makes fingerprints of words, with a key that only the server has. */
 export const printWith = ({ saidKey }: AppRoot["looks"]) => (words: string) => createHmac("sha256", saidKey).update(words).digest("hex");
+/** All that is sent, for its fingerprint. A picture counts by what is in it, so the same one picked again is known. */
+export const allOf = (look: Look) => JSON.stringify(look, (_, value: unknown) => value instanceof Uint8Array ? createHash("sha256").update(value).digest("hex") : value);
 /** The posts that are looked at. */
 const POSTS = ["review", "answer", "talk", "reply"] as const;
 export type PostKind = (typeof POSTS)[number];
@@ -34,10 +38,15 @@ export const isPost = (kind: unknown): kind is PostKind => POSTS.some(one => one
  */
 const LABELS = ["name", "line", "handle", "link"] as const satisfies readonly LabelKind[];
 export const isLabel = (kind: unknown): kind is LabelKind => LABELS.some(one => one === kind);
+/** Somebody's photo and their banner. What was written is the file's key then, which nothing sends. What hides one is its check. */
+const PICTURES = ["photo", "banner"] as const satisfies readonly PictureKind[];
+export const isPicture = (kind: unknown): kind is PictureKind => PICTURES.some(one => one === kind);
+/** What is made of words. */
+type Worded = PostKind | LabelKind;
 /** What is looked at. The other kinds come with their own units, and nothing takes a row of theirs before that. */
-export type Looked = PostKind | LabelKind;
-const LOOKED: Looked[] = [...POSTS, ...LABELS];
-/** What a row is for, a post or a label, and who wrote it. */
+export type Looked = Worded | PictureKind;
+const LOOKED: Looked[] = [...POSTS, ...LABELS, ...PICTURES];
+/** What a row is for, a post, a label or a picture, and whose it is. */
 type About = { kind: Looked; thingId: string; personId: string };
 /** A row that one run has for now. `round` tells whether the post was changed since. */
 export type Row = About & {
@@ -80,8 +89,8 @@ const LASTS_MS = 30 * DAY;
 const KEPT_MS = 90 * DAY;
 /** How many posts of one person get a paid look in a day. No ordinary day comes near it, so what is past it is a flood. */
 const A_DAY = { max: 200, windowMs: DAY };
-/** The same for their name, their line and their address, which nobody changes that often either. */
-const LABELS_A_DAY = { max: 10, windowMs: DAY };
+/** The same for their name, their line and their address, which nobody changes that often either, and for their pictures. */
+const LABELS_A_DAY = { max: 10, windowMs: DAY }, PICTURES_A_DAY = { max: 10, windowMs: DAY };
 /** How long whoever found possible harm to a child has to hand it on, before the hourly job may. */
 const HAND_ON_MS = 2 * 60_000;
 /** What a paid look and a free one are called in the AI's calls. */
@@ -96,8 +105,8 @@ const still = ({ kind, thingId, round }: { kind: string; thingId: string; round:
 /**
  * Takes the row that has waited longest, and never one that another run has. `lateMs` keeps to those that late. It is taken for two
  * minutes, which is longer than a look, and for twice as long each time after, so one that always goes wrong comes round less and
- * less. One that may hold an answer is never too old. One that holds possible harm to a child is free again for each hourly job, and
- * `harmOnly` takes no other.
+ * less. One that may hold an answer is never too old, nor is a picture, which goes to staff then. One that holds possible harm to a
+ * child is free again for each hourly job, and `harmOnly` takes no other.
  */
 export async function claim(now: Date, { personId = null, lateMs = 0, harmOnly = false }: { personId?: string | null; lateMs?: number; harmOnly?: boolean } = {}): Promise<Row | null> {
   const [row] = await prisma().$queryRaw<Row[]>(Prisma.sql`
@@ -105,7 +114,7 @@ export async function claim(now: Date, { personId = null, lateMs = 0, harmOnly =
       "leaseUntil" = ${now}::timestamptz + make_interval(mins => least((2 ^ least("tries" + 1, 10))::int, CASE WHEN ${HARM} THEN 50 ELSE 1024 END))
     WHERE ("kind", "thingId") = (
       SELECT "kind", "thingId" FROM "AiLook"
-      WHERE "state" = 'waiting' AND "dueAt" <= ${before(now, lateMs)}::timestamptz AND ("at" > ${before(now, WAITS_MS)}::timestamptz OR "said" IS NOT NULL OR ${HARM})
+      WHERE "state" = 'waiting' AND "dueAt" <= ${before(now, lateMs)}::timestamptz AND ("at" > ${before(now, WAITS_MS)}::timestamptz OR "said" IS NOT NULL OR "kind" = ANY(${PICTURES}::text[]) OR ${HARM})
         AND (${HARM} OR NOT ${harmOnly}::boolean) AND ("leaseUntil" IS NULL OR "leaseUntil" <= ${now}::timestamptz) AND "kind" = ANY(${LOOKED}::text[])
         AND (${personId}::text IS NULL OR "personId" = ${personId}::text)
       ORDER BY "dueAt" LIMIT 1 FOR UPDATE SKIP LOCKED)
@@ -120,7 +129,7 @@ const game = { select: { name: true, slug: true, ageRating: true, genres: true, 
 const own = { changedAt: true, hiddenAt: true, hiddenById: true, user: person } as const;
 type Written = { hiddenAt: Date | null; user: Prisma.UserGetPayload<typeof person> };
 type Post = Written & {
-  wrote: string; changedAt: Date; hiddenById: string | null; place: PostFacts; /** A label has none. */ game?: Prisma.GameGetPayload<typeof game>;
+  wrote: string; changedAt: Date; hiddenById: string | null; place: PostFacts; /** A label and a picture have none. */ game?: Prisma.GameGetPayload<typeof game>;
   /** When a name, a line or a link was locked, while only the Owner may decide on it. A post is asked for that itself. */
   lockedAt?: Date;
   /** For a reply: its talk, and the reply that it is under. */
@@ -157,9 +166,16 @@ export async function labelOf(db: Tx, kind: LabelKind, id: string): Promise<Post
   return { user: page.user, wrote: hide?.kept ?? { name: page.name, line: page.oneLine, handle: page.handle }[kind], changedAt: await changedOf(db, kind, id),
     hiddenAt: hide?.at ?? null, hiddenById: hide?.decidedById ?? null, lockedAt: lock?.at, place: { game: "", address: "/@" + page.handle, answers: null } };
 }
-/** A post or a label as it is now, with whoever wrote each part of what would be sent. */
+/** A photo or a banner, by its check. Each one that is picked has a check and a key of its own, so it never changes. */
+async function pictureOf(db: Tx, kind: PictureKind, id: string): Promise<Post | null> {
+  const check = await db.mediaCheck.findFirst({ where: { id, kind }, select: { key: true, state: true, at: true, decidedAt: true, decidedById: true, owner: person } });
+  return check && { user: check.owner, wrote: check.key, changedAt: check.at, hiddenAt: check.state === "shown" ? null : check.decidedAt ?? check.at,
+    hiddenById: check.decidedById, place: { game: "", address: "", answers: null } };
+}
+/** A post, a label or a picture as it is now, with whoever wrote each part of what would be sent. */
 async function postOf(db: Tx, kind: Looked, id: string): Promise<Post | null> {
   if (isLabel(kind)) return labelOf(db, kind, id);
+  if (isPicture(kind)) return pictureOf(db, kind, id);
   if (kind === "review") {
     const row = await db.playerReview.findUnique({ where: { id }, select: { ...own, words: true, game } });
     return row && { ...row, wrote: row.words ?? "", place: placeOf(row.game, "reviews") };
@@ -180,8 +196,8 @@ async function postOf(db: Tx, kind: Looked, id: string): Promise<Post | null> {
 /** Takes the writer's account before their post. One on its way out is left alone, as in `holdTold`: its purge takes the post first. */
 const holdWriter = (tx: Tx, id: string) => tx.$queryRaw<{ id: string }[]>`SELECT id FROM "User" WHERE id = ${id} AND status = 'active' FOR KEY SHARE`;
 
-/** How a person on staff lets a post stay, the second look at one that was taken down too. */
-const LET_STAY = ["report.post.leave_up", "held.put_back", "appeal.change"];
+/** How a person on staff lets a post stay, the second look at one that was taken down too. `held.show` is about a picture. */
+const LET_STAY = ["report.post.leave_up", "held.put_back", "held.show", "appeal.change"];
 /**
  * Whether a person on staff let this post stay: `now` when nobody saved it since, `before` when somebody did, and null when none did.
  * One saved since can say the same again, and nothing here can tell. A label can't: its card has the fingerprint of the words they let
@@ -198,15 +214,30 @@ async function letStay(db: Tx, { kind, thingId: id }: About, changedAt: Date): P
 }
 
 /**
- * What to send about a post, or null when nothing may be: it is gone, hidden or empty, a person left it up, or its writer left or
- * is below the lowest age where they live. A link goes only while its owner is an adult. A reply goes without the talk's or the other
- * reply's words when that is true of those, and a game's name stays out when its maker is too young.
+ * A picture as it may be sent, or null when its file is gone. It is cleaned once more, so no other copy ever goes. `unclean` is one that
+ * can't be, which a person looks at instead.
  */
-export async function read(row: Row, clock: Clock): Promise<{ thing: Thing; wrote: string; changedAt: Date; place: PostFacts } | null> {
-  const db = prisma(), post = await postOf(db, row.kind, row.thingId);
+async function copyFor(files: FileStore, key: string) {
+  const found = await files.get(key);
+  if (!found) return null;
+  const bytes = cleanPicture(new Uint8Array(await new Response(found.body).arrayBuffer()));
+  return bytes ? { bytes, contentType: servedTypeFor(key).contentType } : "unclean";
+}
+
+/**
+ * What to send about a post, or null when nothing may be: it is gone, hidden or empty, a person left it up, or its writer left or
+ * is below the lowest age where they live. A link and a picture go only while their owner is an adult. A reply goes without the talk's
+ * or the other reply's words when that is true of those, and a game's name stays out when its maker is too young.
+ */
+export async function read(row: Row, files: FileStore, clock: Clock): Promise<{ thing: Thing; wrote: string; changedAt: Date; place: PostFacts } | "unclean" | null> {
+  const db = prisma(), post = await postOf(db, row.kind, row.thingId), adultsOnly = row.kind === "link" || isPicture(row.kind);
   const mayGo = ({ hiddenAt, user }: Written) => !hiddenAt && user.status === "active" && isOldEnough(user, clock);
-  if (!post || !post.wrote.trim() || !mayGo(post) || row.kind === "link" && !isAdultOn(post.user.adultOn, clock) || await letStay(db, row, post.changedAt) === "now") return null;
+  if (!post || !post.wrote.trim() || !mayGo(post) || adultsOnly && !isAdultOn(post.user.adultOn, clock) || await letStay(db, row, post.changedAt) === "now") return null;
   const { wrote, changedAt, place, talk, under } = post, around = talk && mayGo(talk) ? talk : null;
+  if (isPicture(row.kind)) {
+    const picture = await copyFor(files, wrote);
+    return picture && (picture === "unclean" ? picture : { changedAt, wrote, place, thing: { kind: row.kind, pictures: [picture] } });
+  }
   // Nothing goes with a label, not even whose it is.
   if (!post.game) return { changedAt, wrote, place, thing: { kind: row.kind, wrote } };
   const { name, ageRating, genres, maker } = post.game;
@@ -283,9 +314,9 @@ async function write(tx: Pick<Tx, "$executeRaw" | "aiLook">, row: Row, answer: A
 /** The same for an answer that is known already. */
 export const keep = (row: Row, answer: Answered, now: Date) => write(prisma(), row, answer, now);
 
-/** Whether this person has a paid look left today. A post counts once, however often it is tried. Labels are counted by themselves. */
+/** Whether this person has a paid look left today. A post counts once, however often it is tried. Labels are counted by themselves, and so are pictures. */
 export async function mayPayFor({ kind, personId, tries }: Row, clock: Clock) {
-  const limiter = createRateLimiter(prisma(), clock), [most, of] = isLabel(kind) ? [LABELS_A_DAY, "label:"] : [A_DAY, ""];
+  const limiter = createRateLimiter(prisma(), clock), [most, of] = isLabel(kind) ? [LABELS_A_DAY, "label:"] : isPicture(kind) ? [PICTURES_A_DAY, "picture:"] : [A_DAY, ""];
   const key = `api:look:${of}${chicagoDay(new Date(clock.epochMs())).day}:${personId}`;
   return tries > 1 ? await limiter.count(key, most) <= most.max : (await limiter.hit(key, most)).allowed;
 }
@@ -298,10 +329,13 @@ export const tellOfFlood = ({ personId }: Row, now: Date) => prisma().$transacti
     await tx.aiFlag.createMany({ skipDuplicates: true, data: { ...card, personId, reason: "flood", wouldHide: false, at: now } });
 });
 
-/** Tries a look again in an hour, then in two, in four and so on, and a last time once it has waited a day. */
+/**
+ * Tries a look again in an hour, then in two, in four and so on, and a last time once it has waited a day. An hour after that it has
+ * waited too long: `closeOld` closes it, or staff get a picture.
+ */
 export function later(row: Row, now: Date) {
-  const next = after(now, HOUR * 2 ** (row.tries - 1)), last = after(row.at, DAY);
-  return prisma().aiLook.updateMany({ where: still(row), data: { dueAt: now < last && last < next ? last : next, leaseUntil: null } });
+  const next = after(now, HOUR * 2 ** (row.tries - 1)), last = [after(row.at, DAY), after(row.at, WAITS_MS)].find(at => at > now);
+  return prisma().aiLook.updateMany({ where: still(row), data: { dueAt: last && last < next ? last : next, leaseUntil: null } });
 }
 
 /** Stops the paid looks until a person ends that, and lets go of this one, so the free checker takes it next. */
@@ -413,10 +447,15 @@ async function dropCopies(files: FileStore, keys: string[]) {
 const TABLE: Record<PostKind, Prisma.Sql> = {
   review: Prisma.sql`"PlayerReview"`, answer: Prisma.sql`"PlayerReview"`, talk: Prisma.sql`"Talk"`, reply: Prisma.sql`"TalkReply"`,
 };
-const isReview = (kind: Looked): kind is "review" | "answer" => kind === "review" || kind === "answer";
+const isReview = (kind: Worded): kind is "review" | "answer" => kind === "review" || kind === "answer";
 const talkOf = (kind: "talk" | "reply", id: string) => kind === "talk" ? { talkId: id } : { replyId: id };
-/** Holds a post, its talk before a reply as everywhere, or the page a label is on, and answers it as it is then. */
+/** Holds a post, its talk before a reply as everywhere, or the page a label or a picture is on, and answers it as it is then. */
 async function holdPost(tx: Tx, kind: Looked, id: string) {
+  if (isPicture(kind)) {
+    const owner = (await tx.mediaCheck.findUnique({ where: { id }, select: { ownerId: true } }))?.ownerId;
+    if (owner) await holdPage(tx, owner);
+    return pictureOf(tx, kind, id);
+  }
   if (isLabel(kind)) {
     const owner = await ownerOf(tx, kind, id);
     if (owner) await holdPage(tx, owner);
@@ -445,7 +484,7 @@ async function takeOff(tx: Tx, kind: LabelKind, id: string, aiCallId: string | n
  * card that is closed from the start, also when it was hidden before: until the Owner answers, or a new one is picked, nobody else
  * decides on it. That of a name or a line keeps the words. A page's address stays, as nothing can stand in for it.
  */
-async function hideAsHarm(tx: Tx, kind: Looked, id: string, { changedAt, wrote, hiddenAt, lockedAt, user }: Post, at: Date) {
+async function hideAsHarm(tx: Tx, kind: Worded, id: string, { changedAt, wrote, hiddenAt, lockedAt, user }: Post, at: Date) {
   if (isLabel(kind)) {
     if (kind === "handle" || lockedAt) return;
     if (await takeOff(tx, kind, id, null, at)) await tell(tx, { userId: user.id, kind: "post_hidden", at });
@@ -458,10 +497,10 @@ async function hideAsHarm(tx: Tx, kind: Looked, id: string, { changedAt, wrote, 
 }
 /**
  * What goes with a post our AI hid until staff look: its row in Held, its line, and what its writer reads. The reason comes once a
- * person has decided. A label's own card is what waits in Held.
+ * person has decided. A label's own card is what waits in Held, and a picture's check.
  */
-export async function holdHidden(tx: Tx, { kind, thingId, personId }: About, reason: PostReason, aiCallId: string, at: Date) {
-  if (!isLabel(kind)) await tx.heldPost.create({ data: { kind, postId: thingId, aiCallId, hiddenAt: at } });
+export async function holdHidden(tx: Tx, { kind, thingId, personId }: About, reason: Reason, aiCallId: string, at: Date) {
+  if (isPost(kind)) await tx.heldPost.create({ data: { kind, postId: thingId, aiCallId, hiddenAt: at } });
   await appendRecord(tx, { actor: "system", at, action: "post.hide", room: "held", subjectKind: kind, subjectId: thingId, aiCallId, detail: { reason } });
   await tell(tx, { userId: personId, kind: "post_hidden", at });
 }
@@ -476,9 +515,11 @@ async function holdHeld(tx: Tx, { kind, thingId }: { kind: string; thingId: stri
  * long ago it was found, nor what staff said of the post, nor the switch. A post that still says the words, saved again or not, is
  * hidden first, so a store that is slow or down never leaves it up. Then the copy is made, and then the case, locked at the time of
  * that hide. The case always gets the copy, unless a case has these words of this post already. What else the post says by now stays
- * up and waits for a look of its own. When a person locked these words too, the case is the one that their line names.
+ * up and waits for a look of its own. When a person locked these words too, the case is the one that their line names. A picture has no
+ * words: its case takes the file itself (`lockSeen`).
  */
 export async function handOn({ kind, thingId, personId }: About, held: Held, files: FileStore, now: Date): Promise<void> {
+  if (isPicture(kind)) return lockSeen({ kind, thingId, personId }, held, files, now);
   const about = { kind, thingId }, subject = { kind, id: thingId }, lockedKey = copyOf(about, held);
   /** Hides the post, and once there is a copy opens the case. Answers whether it did, or null when another run handed the words on meanwhile. */
   const step = (copied: boolean) => prisma().$transaction(async tx => {
@@ -510,10 +551,19 @@ export async function handOn({ kind, thingId, personId }: About, held: Held, fil
   if (!await step(true)) await dropCopies(files, [lockedKey]);
 }
 
+/**
+ * The same for a picture, through the lock that a person has for one. With one that was replaced, removed or locked since, that does
+ * nothing: its file is gone, or the Owner has it. Only then does the harm come off the row, so a lock that fails is tried again every hour.
+ */
+async function lockSeen({ kind, thingId, personId: ownerId }: About & { kind: PictureKind }, { wrote: key, kept }: Held, files: FileStore, now: Date) {
+  await lockPicture({ ownerId, kind, key }, { aiCallId: kept?.aiCallId ?? null }, "child_safety", files, { epochMs: () => now.getTime() });
+  await prisma().aiLook.updateMany({ where: { kind, thingId }, data: { scores: Prisma.DbNull, ...kept, state: "done", doneAt: now, leaseUntil: null } });
+}
+
 /** Undoes all that its transaction did. The row still waits then, and is read again. */
 class Undone extends Error {}
 /** The reason a post is hidden for. The others are a picture's. */
-const forPost = (reason: Reason): PostReason => reason === "sexual" || reason === "violence" || reason === "unsafe" ? "other" : reason;
+const forPost = (reason: Reason): PostReason => reason === "sexual" || reason === "violence" ? "other" : reason;
 /**
  * Asks staff about a held post that isn't fine, unless one of them let it stay as it is. With `mayHide` one that is clearly bad is hidden
  * until they say. One they let stay before it was saved again only gets the card, as it can be the same words.
@@ -525,11 +575,12 @@ async function askStaff(tx: Tx, about: About, changedAt: Date, word: Word, { sai
   await tx.aiFlag.createMany({ skipDuplicates: true, data: { ...about, ...card } });
   if (!mayHide || !card.wouldHide || stayed || !aiCallId) return;
   const reason = forPost(word.reason);
-  const took = isLabel(kind) ? await takeOff(tx, kind, thingId, aiCallId, now) : await hidePost(tx, kind, thingId, changedAt, reason, now) ? { kept: null } : null;
+  const took = isLabel(kind) ? await takeOff(tx, kind, thingId, aiCallId, now)
+    : (isPicture(kind) ? await takeDownPicture(tx, thingId, { state: "held", aiCallId }) : await hidePost(tx, kind, thingId, changedAt, reason, now)) ? { kept: null } : null;
   if (!took) return;
   // One that was open already is about this now.
   await tx.aiFlag.updateMany({ where: { kind, thingId, decidedAt: null }, data: { ...card, hid: true, ...took } });
-  await holdHidden(tx, about, reason, aiCallId, now);
+  await holdHidden(tx, about, isPicture(kind) ? word.reason : reason, aiCallId, now);
 }
 /**
  * Does what an answer asks for. Possible harm to a child goes to the Owner. What isn't fine gets a card for staff and stays up. What is
@@ -553,6 +604,26 @@ export async function finish(row: Row, { files, looker }: Pick<AppRoot, "files" 
   }
 }
 
+/**
+ * Ends a look that came to nothing: it was tried for a day, our call was wrong, or a picture can't be cleaned or is one more than a day's.
+ * Words only close. The free checker can't see harm to a child in a picture, so one that is still up goes to staff and never stays unseen.
+ */
+export async function giveUp(row: Row, looker: Looker, now: Date): Promise<unknown> {
+  const { kind, thingId, personId } = row;
+  if (!isPicture(kind)) return close(row, "gave_up", now);
+  try {
+    await prisma().$transaction(async tx => {
+      await holdWriter(tx, personId);
+      const post = await holdPost(tx, kind, thingId), { count } = await tx.aiLook.updateMany({ where: still(row), data: { state: "gave_up", doneAt: now, leaseUntil: null } });
+      if (!count || !(await looksOn(looker, tx)).looks) throw new Undone();
+      if (post && !post.hiddenAt && await letStay(tx, row, post.changedAt) !== "now")
+        await tx.aiFlag.createMany({ skipDuplicates: true, data: { kind, thingId, personId, reason: "not_looked", wouldHide: false, at: now } });
+    });
+  } catch (problem) {
+    if (!(problem instanceof Undone)) throw problem;
+  }
+}
+
 type Locked = NonNullable<Awaited<ReturnType<typeof lockedPost>>>;
 /** What the copy of a case ends with. Another case with the same ending is about the same words. */
 const sameWords = ({ lockedKey }: Locked) => "-" + lockedKey.split("-").at(-1);
@@ -569,17 +640,17 @@ async function backOf(caseId: string, about: Locked, post: Post | null, looks: A
   return own && !await reportedToo(caseId, about, sameWords(about), db) ? "up" : "down";
 }
 /** The post that a case about words is about, and what "not harm" would do to it. Null for a case about a picture. */
-export async function wordsCase(caseId: string, { looks }: Pick<AppRoot, "looks">): Promise<{ kind: Looked; back: Back } | null> {
+export async function wordsCase(caseId: string, { looks }: Pick<AppRoot, "looks">): Promise<{ kind: Worded; back: Back } | null> {
   const db = prisma(), about = await lockedPost(caseId, db);
   if (!about) return null;
-  const kind = about.kind as Looked;
+  const kind = about.kind as Worded;
   return { kind, back: await backOf(caseId, about, await postOf(db, kind, about.id), looks, db) };
 }
 /** Holds the post of a case, once its writer's account is, and answers it as it is then. */
 async function holdCase(tx: Tx, caseId: string) {
   const about = await lockedPost(caseId, tx);
   if (!about) return null;
-  const kind = about.kind as Looked;
+  const kind = about.kind as Worded;
   await holdWriter(tx, about.writerId);
   return { ...about, kind, post: await holdPost(tx, kind, about.id) };
 }
@@ -639,9 +710,9 @@ export const keepReport = (caseId: string, number: string, by: Decider, { looks 
   });
 
 /** A post, a name, a line or a link that somebody on staff read. `version` is when its words last changed. */
-export type SeenPost = { kind: Exclude<Looked, "handle">; thingId: string; version: string };
+export type SeenPost = { kind: Exclude<Worded, "handle">; thingId: string; version: string };
 /** Everyone a post is about, or undefined when it is gone. */
-async function whoseOf(tx: Tx, kind: Looked, id: string): Promise<Whose | undefined> {
+async function whoseOf(tx: Tx, kind: Worded, id: string): Promise<Whose | undefined> {
   if (!isLabel(kind)) return (isReview(kind) ? await whoseReviews([{ kind, id }], tx) : await whosePosts([{ kind, id }], tx)).get(kind + " " + id);
   const writer = await ownerOf(tx, kind, id);
   return writer === undefined ? undefined : { writer, reporters: [] };
@@ -680,14 +751,14 @@ export const keepLock = ({ kind, thingId, version }: SeenPost, by: Decider, room
 
 /**
  * Closes what waited too long. Nobody looked at it. One that may hold an answer stays: a run finishes it, or closes it when that
- * answer was about other words. While the looks are off no run does, so it closes after 90 days. One that holds possible harm to a
- * child never closes here. `wakeLooks` takes the rows in the same order.
+ * answer was about other words. A picture stays too, and a run gives it to staff (`giveUp`). While the looks are off no run does, so
+ * those close after 90 days. One that holds possible harm to a child never closes here. `wakeLooks` takes the rows in the same order.
  */
 export const closeOld = (now: Date) => prisma().$executeRaw(Prisma.sql`
   WITH old AS (
     SELECT "kind", "thingId" FROM "AiLook"
     WHERE "state" = 'waiting' AND "kind" = ANY(${LOOKED}::text[]) AND ("leaseUntil" IS NULL OR "leaseUntil" <= ${now}::timestamptz) AND NOT (${HARM})
-      AND ("said" IS NULL AND "at" <= ${before(now, WAITS_MS)}::timestamptz OR "at" <= ${before(now, KEPT_MS)}::timestamptz)
+      AND ("said" IS NULL AND "kind" <> ALL(${PICTURES}::text[]) AND "at" <= ${before(now, WAITS_MS)}::timestamptz OR "at" <= ${before(now, KEPT_MS)}::timestamptz)
     ORDER BY "kind", "thingId" FOR UPDATE)
   UPDATE "AiLook" look SET "state" = 'gave_up', "doneAt" = ${now}::timestamptz, "leaseUntil" = NULL
   FROM old WHERE look."kind" = old."kind" AND look."thingId" = old."thingId"`);

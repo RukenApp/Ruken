@@ -4,11 +4,12 @@ import { mostOf } from "../../lib/server/ai-cost.ts";
 import type { Looker } from "../../lib/server/looker.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import type { Answer, Decider } from "../actions/actions.ts";
+import { lookAtGrown } from "../profiles/profiles.ts";
 import { looksOn, setAside } from "../record/record.ts";
 import { wordOf, wordWithoutChild, type Said } from "./levels.ts";
 import type { Word } from "./ports.ts";
 import { lookAt } from "./questions.ts";
-import { claim, close, closeOld, count, finish, FREE, handOn, heldOn, holdReturned, isOld, isPost, isResting, keep, keepLock, keepReport, later, mayPayFor, mayReturn, PAID, printWith, read, rest, saidBefore, tellOfFlood, tidy, type Kept, type Row, type SeenPost } from "./repository.ts";
+import { allOf, claim, close, closeOld, count, finish, FREE, giveUp, handOn, heldOn, holdReturned, isOld, isPicture, isPost, isResting, keep, keepLock, keepReport, later, mayPayFor, mayReturn, PAID, printWith, read, rest, saidBefore, tellOfFlood, tidy, type Kept, type Row, type SeenPost } from "./repository.ts";
 
 // Looks at what people post, once they have their answer (AI moderation spec, sections 2, 7 and 8). A post waits in its own row
 // until its look is over, so a run may stop anywhere and lose nothing.
@@ -18,8 +19,8 @@ type Wait = (ms: number) => Promise<void>;
 type Run = LookRoot & { clock: Clock; wait: Wait; until: number };
 const pause: Wait = ms => new Promise(done => setTimeout(done, ms));
 
-/** Cloudflare stops what goes on after an answer at 30 seconds, and one call can take 8. So the last one starts by then. */
-const SOON_MS = 16_000;
+/** Cloudflare stops what goes on after an answer at 30 seconds, and a call about a picture can take 15. So the last one starts by then. */
+const SOON_MS = 13_000;
 const SWEEP_MS = 60_000;
 /** A row this late was left behind, and anybody's next post takes it along. */
 const LATE_MS = 5 * 60_000;
@@ -43,9 +44,12 @@ async function lookAtRow({ looker, looks, files, clock, wait, until }: Run, row:
   // Possible harm to a child that we know of goes to the Owner, whatever became of the switch, the key or the post. No other row is taken while the looks are off.
   if (held) return handOn(row, held, files, now());
   if (!how || looker.name === "off") return;
-  const post = await read(row, clock);
+  // One that waited so long isn't read again first, so a store that is down never keeps it from staff.
+  if (isPicture(row.kind) && !row.said && isOld(row, now())) return giveUp(row, looker, now());
+  const post = await read(row, files, clock);
+  if (post === "unclean") return giveUp(row, looker, now());
   if (!post) return close(row, "skipped", now());
-  const look = lookAt(post.thing, now()), print = printOf(JSON.stringify(look)), words = printOf(post.wrote);
+  const look = lookAt(post.thing, now()), print = printOf(allOf(look)), words = printOf(post.wrote);
   const before = await saidBefore(row, { print, words }, now());
   if (before === "left_up") return close(row, "done", now());
   // Once the Owner said that these words on this post aren't harm to a child, no answer says so again, an old one or a new one.
@@ -56,14 +60,15 @@ async function lookAtRow({ looker, looks, files, clock, wait, until }: Run, row:
     await keep(row, answer, now());
     return finish(row, { files, looker }, answer, now());
   }
-  if (isOld(row, now())) return close(row, "gave_up", now());
+  if (isOld(row, now())) return giveUp(row, looker, now());
   // Someone who posts more than that in a day gets the free checker for the rest, at once, so harm to a child is always looked for.
-  // Staff hear of a lot of posts, and never of a lot of new names: only the last one shows.
+  // It can't see that in a picture, so staff get those. They hear of a lot of posts, and never of a lot of new names: only the last one shows.
   const mayPay = await mayPayFor(row, clock);
+  if (!mayPay && isPicture(row.kind)) return giveUp(row, looker, now());
   if (!mayPay && isPost(row.kind)) await tellOfFlood(row, now());
 
   for (let again = false; ; again = true) {
-    const at = now(), aside = mayPay && how === "paid" ? await setAside({ lane: "words", micros: mostOf(looker, look), at }) : "free";
+    const at = now(), aside = mayPay && how === "paid" ? await setAside({ lane: isPicture(row.kind) ? "pictures" : "words", micros: mostOf(looker, look), at }) : "free";
     // Whatever stops the money, a call that cost too much included, the free checker goes on. It hides only possible harm to a child.
     const hold = typeof aside === "string" ? null : aside;
     const { costMicros, ...got } = hold ? await looker.look(look) : { ...await looker.glance(look), costMicros: 0 };
@@ -77,7 +82,7 @@ async function lookAtRow({ looker, looks, files, clock, wait, until }: Run, row:
       return finish(row, { files, looker }, about({ ...kept, aiCallId }), now());
     }
     await count(row, hold, call(got.got), costMicros);
-    if (got.got === "mistake") return close(row, "gave_up", now());
+    if (got.got === "mistake") return giveUp(row, looker, now());
     if (got.got !== "later" && hold) return rest(row, got.got, now());
     if (got.got !== "later" || again || clock.epochMs() + AGAIN_MS > until) return later(row, now());
     await wait(AGAIN_MS);
@@ -160,11 +165,17 @@ export async function lockPost(seen: SeenPost, by: Decider, room: "held" | "repo
   return result;
 }
 
-/** The hourly job: hides what came back, closes what waited too long, looks at what still waits for a minute, and tidies up. Answers how many it took. */
+/**
+ * The hourly job: hides what came back, closes what waited too long, has what someone put up before they turned 18 wait, looks at what
+ * waits for a minute, and tidies up. Answers how many it took.
+ */
 export async function sweepLooks({ looker, looks, files }: LookRoot, clock = systemClock, wait = pause): Promise<number> {
   const now = () => new Date(clock.epochMs()), run = { looker, looks, files, clock, wait, until: clock.epochMs() + SWEEP_MS };
   await lockReturned(run);
   await closeOld(now());
+  try {
+    await lookAtGrown(looker, clock);
+  } catch { captureException(new Error("What someone put up before they turned 18 doesn't wait for a look yet")); }
   const taken = await lookAtRows(run, Infinity);
   await tidy(files, now());
   return taken;

@@ -64,7 +64,7 @@ describe("the levels", () => {
     ["private details in words", "talk", { private: 96 }, bad("private_info")],
     ["a sexual picture", "photo", { sexual: 96 }, bad("sexual")],
     ["a cruel picture", "banner", { gore: 96 }, bad("violence")],
-    ["private details in a picture", "photo", { private: 96 }, bad("unsafe")],
+    ["private details in a picture", "photo", { private: 96 }, bad("private_info")],
     ["49 on the child question", "review", { child: 49 }, fine],
     ["50 on the child question, over every brake", "review", { child: 50, game: 99, scam: 99 }, owner],
     ["a refused child question", "review", { child: "refused" }, owner],

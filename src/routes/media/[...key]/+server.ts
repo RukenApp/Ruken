@@ -11,10 +11,10 @@ function missing() {
 
 export const GET: RequestHandler = async ({ locals, params, request }) => {
   const key = params.key ?? "";
-  const { viewer, staff } = locals;
+  const { viewer, staff } = locals, isTheirs = PHOTO_KEY.test(key) || BANNER_KEY.test(key);
   const access = PICTURE_KEY.test(key) ? await pictureAccess(key, viewer)
     // Only a staff session whose job may decide what is held. `Viewer.isStaff` is a member's own, which opens nothing here.
-    : PHOTO_KEY.test(key) || BANNER_KEY.test(key)
+    : isTheirs
       ? await mediaAccess(key, viewer?.userId ?? null, !!staff && may(staff.job, staff.ticks, "reports"))
     : isLadderKey(key) ? "public" : null;
   if (!access) return missing();
@@ -25,7 +25,8 @@ export const GET: RequestHandler = async ({ locals, params, request }) => {
   const { size, etag } = stored;
   const headers = new Headers({
     "accept-ranges": "bytes",
-    "cache-control": access === "private" ? "private, no-store" : "public, max-age=31536000, immutable",
+    // A person's own picture can be hidden after it was up, so a browser asks for it again after an hour. The rest never change.
+    "cache-control": access === "private" ? "private, no-store" : isTheirs ? "public, max-age=3600" : "public, max-age=31536000, immutable",
     "content-type": servedTypeFor(key).contentType,
     "x-content-type-options": "nosniff",
     etag,

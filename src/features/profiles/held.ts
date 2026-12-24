@@ -22,7 +22,7 @@ export function refuseHeld(id: string, reason: RefusalReason, by: Decider, files
  * may do it as a person does, and a wrong one goes to Held the same way. `room` is where it was pressed. `done` is locked, moved
  * or not: a move that fails is finished later. Anything else changed nothing.
  */
-export async function lockPicture(seen: SeenPicture, by: Decider | AiLock, room: LockRoom, files: FileStore, clock: Clock = systemClock): Promise<HeldResult> {
+export async function lockPicture(seen: SeenPicture, by: Decider | AiLock, room: LockRoom, files: FileStore, clock: Pick<Clock, "epochMs"> = systemClock): Promise<HeldResult> {
   // A row comes before its file, so one can wait with nothing to lock. A store that can't say never stops the lock.
   if (!await files.head(seen.key).catch(() => true)) {
     if (!isAi(by) && !await pressOn(by, seen.ownerId)) return "own";
@@ -33,9 +33,9 @@ export async function lockPicture(seen: SeenPicture, by: Decider | AiLock, room:
   return locked.result;
 }
 
-/** Locks one that waits in Held, by its check. */
+/** Locks one that Held shows, by its check: it waits there, or it is up and our AI asked about it. */
 export async function lockHeld(id: string, by: Decider, files: FileStore, clock?: Clock): Promise<HeldResult> {
-  const picture = await waitingPicture(id);
+  const picture = await waitingPicture(id, true);
   return picture ? lockPicture(picture, by, "held", files, clock) : "gone";
 }
 

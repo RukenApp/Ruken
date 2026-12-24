@@ -177,14 +177,15 @@ export async function waitingFlags() {
   const flags = await prisma().aiFlag.findMany({ where: { decidedAt: null, person: { status: "active" } },
     orderBy: [{ wouldHide: "desc" }, { at: "asc" }, { id: "asc" }], take: MOST_FLAGS, select: { id: true, kind: true, thingId: true, personId: true, reason: true, wouldHide: true, at: true } });
   const ids = (kind: string) => ({ in: flags.flatMap(flag => flag.kind === kind ? [flag.thingId] : []) }), quiet = { none: active };
-  const [reviews, answers, talks, replies, locked] = await Promise.all([
+  const [reviews, answers, talks, replies, pictures, locked] = await Promise.all([
     prisma().playerReview.findMany({ where: { ...up, id: ids("review"), game: live, reports: { none: { onAnswer: false, ...active } } }, select: { id: true } }),
     prisma().playerReview.findMany({ where: { ...up, id: ids("answer"), game: live, answer: { is: up }, reports: { none: { onAnswer: true, ...active } } }, select: { id: true } }),
     prisma().talk.findMany({ where: { ...up, id: ids("talk"), reports: quiet }, select: { id: true } }),
     prisma().talkReply.findMany({ where: { ...up, ...inTalk, id: ids("reply"), reports: quiet }, select: { id: true } }),
+    prisma().mediaCheck.findMany({ where: { state: "shown", id: { in: [...ids("photo").in, ...ids("banner").in] } }, select: { id: true } }),
     prisma().aiFlag.findMany({ where: { decision: "locked", personId: { in: flags.flatMap(({ kind, personId }) => isLabel(kind) ? [personId] : []) } }, select: { kind: true, thingId: true } }),
   ]);
-  const waits = new Map(Object.entries({ review: reviews, answer: answers, talk: talks, reply: replies }).map(([kind, rows]) => [kind, new Set(rows.map(({ id }) => id))]));
+  const waits = new Map(Object.entries({ review: reviews, answer: answers, talk: talks, reply: replies, photo: pictures, banner: pictures }).map(([kind, rows]) => [kind, new Set(rows.map(({ id }) => id))]));
   return flags.filter(({ kind, thingId }) => kind === "person" || waits.get(kind)?.has(thingId)
     || isLabel(kind) && !locked.some(one => one.kind === kind && one.thingId === thingId));
 }

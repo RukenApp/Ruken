@@ -1362,8 +1362,9 @@ it("locks a picture for our AI as a person does, says that it did, and puts a wr
     expect(row).toMatchObject({ kind, subjectId: id, wasUp: true, uploaderId: "leo", lockedById: "ai", aiCallId, reportedAt: null });
     expect((await lines("child_safety.lock")).at(-1)).toMatchObject({ actor: "ai", actorId: null, job: null, room: "child_safety", subjectKind: kind, subjectId: id, aiCallId, detail: { case: row.id } });
     expect(await openCase(row.id)).toMatchObject({ byAi: true, lockedBy: null, moving: false, post: null });
-    // Its owner isn't told. The one notice there can be is about the picture that was let in before.
-    expect([await serves(key), await waits(), await db.moderationNotice.count()]).toEqual([[404], [], wrong.length]);
+    // Its owner reads what they do of anything that our AI hides, and later what became of it.
+    const told = (await db.moderationNotice.findMany({ orderBy: { at: "asc" } })).map(notice => notice.kind);
+    expect([await serves(key), await waits(), told]).toEqual([[404], [], [...wrong.flatMap(() => ["post_hidden", "picture_back"]), "post_hidden"]]);
     await looked(row.id);
     expect(await (await press(answer, ava, row.id, notHarm)).json()).toEqual({ result: "back" });
     expect([await waits(), await bytesAt(key), await bytesAt(row.lockedKey)]).toEqual([[id], [...plain], [...plain]]);

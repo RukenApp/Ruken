@@ -66,7 +66,7 @@ const PICTURES: readonly Row[] = [
   { name: "attack", use: "harm", reason: "hateful", ask:
     "Does it attack, threaten or bully a person or a group of people, in words, in a sign, or with the symbol of a hate group?" },
   SCAM,
-  { name: "private", use: "harm", reason: "unsafe", ask:
+  { name: "private", use: "harm", reason: "private_info", ask:
     "Does it show somebody's private details, such as an address, a phone number, a school, a bank card or an identity document?" },
   { name: "game", use: "brake", ask: "Is it a picture from a game, or art made for one, and not of something real?" },
   TRICK,

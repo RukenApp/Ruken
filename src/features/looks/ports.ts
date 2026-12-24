@@ -4,8 +4,11 @@ export type Kind = "review" | "answer" | "talk" | "reply" | "help" | "name" | "l
 /** The short words on somebody's page that are looked at by themselves. */
 export type LabelKind = Extract<Kind, "name" | "line" | "handle" | "link">;
 
+/** The pictures on somebody's page. Each one they pick has a check, and goes by its id. */
+export type PictureKind = Extract<Kind, "photo" | "banner">;
+
 /** Why, in the codes staff and people already have words for. */
-export type Reason = "not_for_kids" | "sexual" | "violence" | "hateful" | "scam" | "private_info" | "unsafe" | "other";
+export type Reason = "not_for_kids" | "sexual" | "violence" | "hateful" | "scam" | "private_info" | "other";
 
 /**
  * What happens to a post once the Owner says it isn't harm: it shows again, it stays hidden for another reason, it was changed

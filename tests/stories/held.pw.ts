@@ -236,6 +236,42 @@ test("a name, a line or a link our AI asks about has the calls it needs, and an 
     ["link", { do: "take-down", reason: "unsafe" }]]);
 });
 
+test("a picture our AI asks about is seen before it is left up, and is taken down or locked in words of its own", async ({ page }) => {
+  const sent: unknown[] = [], photo = page.locator('[data-flagged-label="photo-up"]'), banner = page.locator('[data-flagged-label="banner-up"]'), dialog = page.getByRole("dialog");
+  await page.route("**/api/staff/held/*", (route) => { sent.push([route.request().url().split("/").at(-1), route.request().postDataJSON()]); return route.fulfill({ status: 204 }); });
+  await open(page, "Held pictures AI asks about");
+  await expect(card(page, "hidden")).toContainText("Hidden by our AI until a person looks");
+  await expect(photo).toContainText("It shows nudity or sex");
+  await expect(photo).not.toContainText("Hidden by our AI");
+  // It can come down without a look, and never stay up without one.
+  await expect(button(photo, "Take it down")).toBeEnabled();
+  for (const label of [photo, banner]) {
+    await expect(button(label, "Leave it up")).toBeDisabled();
+    await label.locator("[data-blur=on]").click();
+    await expect(button(label, "Leave it up")).toBeEnabled();
+  }
+  await button(photo, "Take it down").click();
+  await expect(dialog.getByRole("radio", { name: "It shows nudity or sex" })).toBeChecked();
+  await expect(dialog).toContainText("This deletes it.");
+  await expect(dialog.getByRole("radio", { name: "That site isn't safe" })).toHaveCount(0);
+  await button(dialog, "Take it down").click();
+  await expect(photo.getByRole("status")).toHaveText("Taken down. We told them why.");
+  await expect(photo.getByRole("status")).toBeFocused();
+  // Nothing looked at this one, and no words of an answer say otherwise.
+  await expect(banner).toContainText("Our AI didn't look at this one, so a person has to.");
+  await expect(banner.locator("[data-ai]")).toHaveCount(0);
+  await button(banner, "Leave it up").click();
+  await expect(banner.getByRole("status")).toHaveText("Left up.");
+  await open(page, "Held pictures AI asks about");
+  await button(photo, "Lock it: it could harm a child").click();
+  await expect(dialog).toContainText("Pixel Fern's picture");
+  await expect(dialog).toContainText("We lock it, so nobody but the owner of Ruken can see it. It isn't deleted, and we don't tell the account.");
+  await button(dialog, "Yes, lock it").click();
+  await expect(photo.getByRole("status")).toHaveText("Locked. It's first in the owner's list. Tell them now.");
+  // A lock goes by the picture's own check, and the rest by its card.
+  expect(sent).toEqual([["photo-up", { do: "take-down", reason: "sexual" }], ["banner-up", { do: "leave-up" }], ["samplephoto", { do: "lock" }]]);
+});
+
 test("someone whose name or line is hidden reads that in their editor, and what they can do", async ({ page }) => {
   const editor = "Profiles/PageEditor", again = page.getByRole("button", { name: "Ask us to look again" });
   await page.route(/\/api\/appeals\?/, (route) => route.fulfill({ json: { state: "open" } }));

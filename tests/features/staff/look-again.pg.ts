@@ -487,6 +487,14 @@ it("shows nobody a link that the Owner has a case about until they say it isn't 
   expect(await db.aiFlag.findUniqueOrThrow({ where: { id: kept.id } })).toMatchObject({ decision: "put_back", decidedById: staffer("sam") });
 });
 
+it.each(["photo", "banner"] as const)("counts a changed call about a %s on our AI's card, so the same one is left alone when it is picked again", async kind => {
+  const { about, owner, subject } = await thing(kind), at = new Date();
+  const { id } = await db.aiFlag.create({ data: { kind, thingId: subject.id, personId: owner, reason: "scam", wouldHide: true, hid: true, at, decision: "kept_hidden", decidedAt: at, decidedById: staffer("theo") } });
+  await ask(owner, about);
+  expect(await answer("sam", (await lastAsk()).id)).toBe(200);
+  expect(await db.aiFlag.findUniqueOrThrow({ where: { id } })).toMatchObject({ decision: "put_back", decidedById: staffer("sam") });
+});
+
 it("lets a post that is taken down a second time be asked about a second time", async () => {
   const { about, owner } = await thing("review");
   await ask(owner, about);

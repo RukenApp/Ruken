@@ -53,7 +53,7 @@ export const createOffLooker = (): Looker => ({ name: "off" });
 const MARK = /\[([a-z_]{2,32}) (\d{1,3}|refused|unread)\]/g;
 const WHOLE = /\[checker (refused|unread|later|money|key|mistake)\]/;
 
-/** What the markers say. A picture's are read from its bytes, so a test can add one to the end of any picture. */
+/** What the markers say. A picture's are read from its bytes, so a test can put one among its pixels, which cleaning leaves alone. */
 function marksIn({ wrote, pictures }: Look) {
   const text = [wrote, ...pictures.map(({ bytes }) => new TextDecoder("latin1").decode(bytes))].join("\n");
   return {
