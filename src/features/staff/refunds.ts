@@ -1,3 +1,5 @@
+import { yearBefore } from "../../lib/clock.ts";
+
 /** What the press would do: give it back, ask Money, or give it back with nobody else there to ask. */
 export const REFUND_STEPS = ["refund", "ask", "alone"] as const;
 export type RefundStep = (typeof REFUND_STEPS)[number];
@@ -11,8 +13,6 @@ export function refundStep(ask: {
   mayRefund: boolean; payments: number; refundedAt: Date | null; /** This person has `refund_yes`. */ mayAnswer: boolean; /** Nobody else could. */ alone: boolean;
 }, now: Date): RefundStep | null {
   if (!ask.mayRefund) return null;
-  const yearAgo = new Date(now);
-  yearAgo.setUTCFullYear(yearAgo.getUTCFullYear() - 1);
-  if (ask.payments === 1 && (!ask.refundedAt || ask.refundedAt <= yearAgo)) return "refund";
+  if (ask.payments === 1 && (!ask.refundedAt || ask.refundedAt <= yearBefore(now))) return "refund";
   return ask.mayAnswer && ask.alone ? "alone" : "ask";
 }

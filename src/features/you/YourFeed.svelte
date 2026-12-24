@@ -12,6 +12,7 @@
   import type { Settings } from "../accounts/accounts.browser.ts";
   import PrivateLine from "./PrivateLine.svelte";
   import { saves, visit, words } from "./controls.svelte.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   let language = $state(false);
 
@@ -57,7 +58,7 @@
       return;
     }
     switchSave = false;
-    void tick().then(() => section?.querySelector<HTMLElement>('[role="switch"]')?.focus());
+    void tick().then(() => giveFocus(section?.querySelector<HTMLElement>('[role="switch"]')));
   });
 
   function remove(id: string, button: EventTarget | null) {
@@ -71,14 +72,14 @@
       const left = buttons();
       const heading = section?.closest("dialog")?.querySelector("h2");
       if (heading) heading.tabIndex = -1;
-      (left[index] ?? left.at(-1) ?? heading)?.focus();
+      giveFocus(left[index] ?? left.at(-1) ?? heading);
     });
   }
 
   async function finish(id: string) {
     receipt = id;
     await tick();
-    pair?.querySelector("button")?.focus();
+    giveFocus(pair?.querySelector("button"));
   }
 </script>
 

@@ -20,6 +20,7 @@ import {
 } from "../../../src/features/accounts/text-words.ts";
 import type { PrismaClient } from "../../../src/lib/server/db.ts";
 import type { MailMessage, Mailer } from "../../../src/lib/server/mail.ts";
+import { createRateLimiter, RATE_LIMIT_ROWS_KEPT_MS } from "../../../src/lib/server/rate-limit.ts";
 
 import { TextError, type Texter } from "../../../src/lib/server/text.ts";
 import { createCaptureMailer } from "./capture-mailer.ts";
@@ -425,6 +426,53 @@ describe("sign-in with a phone number and a password", () => {
 
     expect(statuses.slice(0, 30).every((status) => status === 401)).toBe(true);
     expect(statuses[30]).toBe(429);
+  });
+});
+
+describe("the counters better-auth and our own limits share", () => {
+  const ok = (ip: string) =>
+    theAuth().handler(new Request(`${ORIGIN}/api/auth/ok`, { headers: { "x-ruken-client-ip": ip } }));
+
+  it("keeps a day's limit for its whole day when better-auth clears old rows, and lets older rows go", async () => {
+    const day = { max: 2, windowMs: RATE_LIMIT_ROWS_KEPT_MS };
+    const fiveMinutes = 5 * 60_000;
+    const now = Date.now();
+    const dayClock = new TestClock(new Date(now - day.windowMs + fiveMinutes).toISOString());
+    const limiter = createRateLimiter(db(), dayClock);
+    for (const allowed of [true, true, false])
+      expect(await limiter.hit("api:test:day", day)).toMatchObject({ allowed });
+
+    const ip = nextIp();
+    const old = ["api:test:over", `${ip}|/get-session`];
+    const lastRequest = BigInt(now - day.windowMs - fiveMinutes);
+    await db().rateLimit.createMany({ data: old.map((key) => ({ key, count: 1, lastRequest })) });
+
+    // better-auth clears old rows when a window of its own has ended and the client comes back.
+    expect((await ok(ip)).status).toBe(200);
+    await db().rateLimit.update({
+      where: { key: `${ip}|/ok` },
+      data: { lastRequest: BigInt(Date.now() - 60_000) },
+    });
+    expect((await ok(ip)).status).toBe(200);
+    // These two going shows that it did run.
+    expect(await db().rateLimit.count({ where: { key: { in: old } } })).toBe(0);
+
+    dayClock.set(new Date(now).toISOString());
+    expect(await limiter.hit("api:test:day", day)).toEqual({ allowed: false, retryAfterSeconds: 300 });
+    dayClock.advance(fiveMinutes);
+    expect(await limiter.hit("api:test:day", day)).toEqual({ allowed: true });
+  });
+
+  it("leaves better-auth's own limits as they were", async () => {
+    const ip = nextIp();
+    const key = `${ip}|/ok`;
+    for (let request = 0; request < 3; request += 1) expect((await ok(ip)).status).toBe(200);
+    await db().rateLimit.update({ where: { key }, data: { count: 100, lastRequest: BigInt(Date.now()) } });
+    expect((await ok(ip)).status).toBe(429);
+    // Its usual window is ten seconds.
+    await db().rateLimit.update({ where: { key }, data: { lastRequest: BigInt(Date.now() - 11_000) } });
+    expect((await ok(ip)).status).toBe(200);
+    expect((await db().rateLimit.findUniqueOrThrow({ where: { key } })).count).toBe(1);
   });
 });
 

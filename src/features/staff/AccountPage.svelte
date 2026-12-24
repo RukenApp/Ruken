@@ -17,6 +17,7 @@
   import StaffPage from "./StaffPage.svelte";
   import { dayOf, visit, waited } from "./views.ts";
   import WhyGate, { type Sample as WhySample } from "./WhyGate.svelte";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   let { view, onback, why, note, call, answer, lock, refund }: {
     view: AccountView; onback?: () => void; /** For the catalogue. */ why?: WhySample; note?: NoteSample; call?: CallSample; answer?: AskSample; lock?: LockSample; refund?: RefundSample;
@@ -39,7 +40,7 @@
   /** The sentence for each line there is about an account itself. The Record room has every other kind. */
   const did = words.record.did;
   const sentences: Record<string, (who: string, about: string) => string> = {
-    "account.note": did.note, "account.strike": did.strike, "account.hold": did.suspended, "account.lift": did.lifted, "refund.done": did.refund, "refund.ask": did.asked,
+    "account.note": did.note, "account.strike": did.strike, "account.hold": did.suspended, "account.lift": did.lifted, "refund.done": did.refund, "refund.also": did.refundToo, "refund.refused": did.refundNo, "refund.ask": did.asked,
     "account.ban": did.gone, "ask.make": did.asked, "ask.refuse": did.saidNo, "ask.take_back": did.tookBack,
   };
   const happened = $derived(view.happened.flatMap(({ id, action, by, at }) =>
@@ -51,7 +52,7 @@
     if (after.standing) standing = after.standing;
     if (after.refund) payments = after.refund;
     said = after.said;
-    void tick().then(() => document.querySelector<HTMLElement>(after.ask.kind === "refund" ? "[data-refund]" : "[data-account-call]")?.focus({ preventScroll: true }));
+    void tick().then(() => giveFocus(document.querySelector<HTMLElement>(after.ask.kind === "refund" ? "[data-refund]" : "[data-account-call]"), { preventScroll: true }));
   };
 </script>
 

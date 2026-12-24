@@ -8,6 +8,8 @@ One line per journey: what a person does, and the test that proves it, written `
 - Back stays inside the app: `tests/journeys/frame.pw.ts` › `Back from an external entry stays in Ruken in any language`
 - The frame fits every layout, including sign-in on a landscape tablet: `tests/journeys/frame.pw.ts` › `nothing spills past the screen and no two controls overlap`
 - Keys reach every control, with the ring only for keys: `tests/journeys/frame.pw.ts` › `Tab reaches every control and the ring shows only for keyboard focus`
+- A card gives the focus back in Safari's first seconds too: `tests/journeys/give-focus.pw.ts` › `a card gives the focus back to the button that opened it while styles are on their way`. After a change to the page the focus goes through `giveFocus`, which `pnpm lint` checks
+- So do the picture viewer and a card over it: `tests/journeys/give-focus.pw.ts` › `a card over the picture viewer, then the viewer, give the focus back while styles are on their way`
 - The gamepad reaches every control: `tests/journeys/frame.pw.ts` › `the stand-in gamepad reaches every control`
 - Leaving while it loads, then coming back: `tests/journeys/frame.pw.ts` › `a page closed while it loads opens ready next time`
 - Fonts come from Ruken itself: `tests/journeys/frame.pw.ts` › `fonts come from the app's own address`
@@ -123,6 +125,8 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - `tests/journeys/accounts-signin.pw.ts` › `sign in works for existing accounts, pauses after ten wrong tries, and password reset by text signs back in`
 - `tests/journeys/accounts-signup.pw.ts` › `an adult visitor signs up with code, name, handle suggestions, and country then returns to their destination`
 - `tests/journeys/accounts-signup.pw.ts` › `an under-13 birth date shows the age refusal and stores nothing`
+- `tests/journeys/accounts-signup.pw.ts` › `a 13-year-old in Quebec sees the age refusal, which says 14, and nothing is stored or texted`
+- The youngest age is 13, and 14 in Quebec, on the server and at Chicago midnight on the birthday. Canada asks for the province before the text. A 13-year-old's account can't move to Quebec: `tests/features/accounts/accounts.pg.ts` and `tests/features/accounts/age.test.ts`
 - `tests/journeys/accounts-signup.pw.ts` › `a closed country shows Tell me when and records the waitlist request without texting`
 
 - First-visit cookies notice saves choices, switches language, and gates telemetry: `tests/journeys/consent-notice.pw.ts` › `the first-visit cookie notice saves choices, preserves focus across What always stays, and gates telemetry`
@@ -500,6 +504,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/people/checks.pw.ts` › `a new picture says it is being checked, and visitors keep seeing the old one`
 - `tests/journeys/people/checks.pw.ts` › `a picture we couldn't use says why and asks for another`
 - `tests/journeys/people/checks.pw.ts` › `a new link is left off the page until it is checked`
+- Every photo, banner and game picture is cleaned of extra data on the server before it is checked or stored, and looks the same: `tests/lib/files/picture.test.ts`, `tests/stories/pictures.pw.ts`. A colour profile keeps its colours and loses its date, its words and the names in it. An Ultra HDR photo keeps the photo and loses the part that makes some screens brighter.
 - Everything a check held waits in one room, the longest wait first. Each decision writes its line and its notice with the change: `tests/features/staff/held.pg.ts`.
 - What has the focus in that room stays in sight, comes back to the button pressed, and only that button says it is saving: `tests/stories/held.pw.ts`.
 - `tests/journeys/staff/held.pw.ts` › `a new picture is checked before anyone else sees it`
@@ -601,3 +606,12 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - The Studio's own play page: `tests/journeys/store/achievements.pw.ts` › `a maker who tries their own game sees the note, and nothing is kept`
 - Whose play it is, what is kept, and the number from the 50th player on: `tests/features/kit/reports.pg.ts`. What the address refuses: `tests/features/kit/reports.test.ts`.
 - What the page sends, keeps and sends again: `tests/features/kit/reporter.test.ts`. Where the note stands, two in turn, and one that waits while the game is paused: `tests/stories/play-note.pw.ts`.
+
+### I. Membership in Settings
+
+- With keys, after a try that fails: `tests/journeys/store/membership.pw.ts` › `a member cancels and joins again`
+- With a gamepad: `tests/journeys/store/membership.pw.ts` › `a paid member keeps their membership`
+- The money back, after a try whose answer is lost: `tests/journeys/store/membership.pw.ts` › `a membership payment is refunded and extras stay`
+- `tests/features/membership/refund.pg.ts` holds the refund's rules: once in 12 months to the day, one refund from two presses, one key, an answer that was lost, is no or comes late, money that went back after a no, one of two payments for the same days, no day left that nobody paid for, the hourly job's own address, nothing locked meanwhile, and off in production. `tests/features/staff/refund.pg.ts` holds the staff's side of it, with a payment the provider refuses.
+- `tests/features/membership/cancel.pg.ts` holds the rules under them: each press twice and two at once, the last millisecond, no day lost or added, a failed payment remembered, no payment touched, a press waiting for whoever holds the account, and a paid membership past its last day joining again once.
+- A cancel whose answer was lost, a double click that must not reach Keep, too many tries, what each answer to a refund says, a refund that has started, one of two payments, changing your mind, and a last day in Auckland: `tests/stories/membership.pw.ts`.

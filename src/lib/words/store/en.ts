@@ -3,6 +3,7 @@
 const retry = "Try again";
 const connection = "Check your Wi-Fi or data, then try again.";
 const failed = "That didn't go through. " + connection;
+const unsure = "We couldn't tell if that went through. " + connection;
 const back = "Back to the store";
 const keeps = "Everything you bought stays yours.";
 
@@ -43,21 +44,28 @@ export const words = {
     everywhere: "Yours on every phone, tablet and computer you sign in on.",
   },
   membership: {
-    title: "Membership", member: "You're a member",
-    free: "Free in the public beta", freeLine: "After launch it's $9.99 a month. Nothing is charged unless you say yes.",
+    title: "Membership", member: "You're a member", cancelled: "Cancelled", not: "Not a member",
+    // Beside Membership in Settings, only while it is true.
+    now: "Free for now", free: "Free in the public beta", freeLine: "After launch it's $9.99 a month. Nothing is charged unless you say yes.",
     paid: (price: string) => `${price} a month`, next: (day: string) => `Next payment ${day}`,
     until: (day: string) => `You're a member until ${day}`, untilLine: "Nothing more is charged. " + keeps,
     none: "Join Ruken to play", join: "Join Ruken", again: "Join again",
     cancel: {
-      go: "Cancel membership", ask: "Cancel your membership?", keep: "Keep my membership", sending: "Cancelling", failed, retry,
+      go: "Cancel membership", ask: "Cancel your membership?", keep: "Keep my membership", sending: "Cancelling", failed, unsure, retry,
       paid: (day: string) => `You stay a member until ${day}, and nothing more is charged.`, paidLine: keeps + " Join again any time.",
       free: `Your membership ends now. ${keeps} Join again any time.`,
     },
     refund: {
       go: "Ask for your money back", ask: (price: string) => `Get this month's ${price} back?`,
       line: "It goes back to how you paid, and your membership ends now. Extras and season passes stay yours, and can't be refunded.",
-      yes: (price: string) => `Get my ${price} back`, sending: "Sending", failed, retry,
-      done: (price: string) => `${price} is on its way back`, doneLine: "Your membership has ended. " + keeps,
+      // Two payments for the same days, and only one goes back.
+      lineStays: "It goes back to how you paid. Another payment covers these days, so you stay a member. Extras and season passes can't be refunded.",
+      yes: (price: string) => `Get my ${price} back`, sending: "Sending", failed, unsure, retry, back: "Back",
+      started: "A refund has started, and isn't finished yet.",
+      // The provider said no. Trying again starts a new one.
+      refused: "Your money couldn't go back, so nothing changed. Try again later, or ask Help.",
+      title: "Money back", done: (price: string) => `${price} is on its way back`, doneLine: "Your membership has ended. " + keeps,
+      stays: "Another payment covers these days, so you're still a member.",
       only: "Only membership can be refunded. Extras and season passes can't.",
     },
   },

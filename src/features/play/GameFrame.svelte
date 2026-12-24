@@ -4,6 +4,7 @@
   import { gameBridge, type GameCommand } from "./bridge.ts";
   import { GAME_FRAME_ALLOW, GAME_FRAME_SANDBOX } from "./frame.ts";
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   let { frameUrl, title, paused, onready, onearn, onloaded, onfailed }: {
     frameUrl: string; title: string; paused: boolean;
@@ -17,7 +18,7 @@
 
   const bridge = $derived(frame?.contentWindow ? gameBridge(frameUrl, frame.contentWindow) : undefined);
   export function send(command: GameCommand) { bridge?.send(command); }
-  export function focus() { frame?.focus(); }
+  export function takeFocus() { giveFocus(frame); }
   export function attending() {
     const box = frame?.getBoundingClientRect();
     return {

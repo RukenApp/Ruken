@@ -107,6 +107,7 @@
 <Story asChild name="RefundTile ask asking"><AccountPage onback={() => {}} view={{ ...view, refund: again }} refund={{ phase: "asking", reason: "asked" }} /></Story>
 <Story asChild name="RefundTile asked Money"><AccountPage onback={() => {}} view={{ ...view, refund: waiting }} refund={{ phase: "done", says: "We asked Money. The answer shows here." }} /></Story>
 <Story asChild name="RefundTile said no"><AccountPage onback={() => {}} view={{ ...view, refund: { ...again, ask: { state: "no", by: "Noor", why: "They used it all month." } } }} /></Story>
+<Story asChild name="RefundTile refused after a yes"><AccountPage onback={() => {}} view={{ ...view, refund: { ...again, ask: { state: "refused", by: null, why: null } } }} /></Story>
 <Story asChild name="AskCard refund"><AccountPage onback={() => {}} view={money} /></Story>
 <Story asChild name="AskCard refund yes"><AccountPage onback={() => {}} view={money} answer={{ answer: "yes" }} /></Story>
 <Story asChild name="AskCard refund no"><AccountPage onback={() => {}} view={money} answer={{ answer: "no", typed: "They used it all month." }} /></Story>

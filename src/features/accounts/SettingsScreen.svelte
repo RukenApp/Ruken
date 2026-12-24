@@ -12,13 +12,14 @@
   import DevicesCard from "./DevicesCard.svelte";
   import AccountFields from "./AccountFields.svelte";
   import { change, type Settings, type Section } from "./settings.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
-  let { settings, games = 0, gamesLabel, fromPeople = false, peopleLabel, peopleValue, friendsLabel, videoLabel, videoValue, section, kept = false, visit = (path: string) => location.assign(path), sample }: {
-    settings: Settings; games?: number; gamesLabel?: string; fromPeople?: boolean; peopleLabel?: string; peopleValue?: string; friendsLabel?: string; videoLabel?: string; videoValue?: string; visit?: (path: string) => void; section?: Section; kept?: boolean; sample?: "phone" | "confirm" | "ask";
+  let { settings, games = 0, gamesLabel, fromPeople = false, membershipLabel, membershipValue, peopleLabel, peopleValue, friendsLabel, videoLabel, videoValue, section, kept = false, visit = (path: string) => location.assign(path), sample }: {
+    settings: Settings; games?: number; gamesLabel?: string; fromPeople?: boolean; membershipLabel?: string; membershipValue?: string; peopleLabel?: string; peopleValue?: string; friendsLabel?: string; videoLabel?: string; videoValue?: string; visit?: (path: string) => void; section?: Section; kept?: boolean; sample?: "phone" | "confirm" | "ask";
   } = $props();
   let peopleRow = $state<HTMLDivElement>();
   $effect(() => {
-    if (fromPeople && peopleRow) void tick().then(() => peopleRow?.querySelector("button")?.focus());
+    if (fromPeople && peopleRow) void tick().then(() => giveFocus(peopleRow?.querySelector("button")));
   });
   const words = getWords();
   const w = words.settings;
@@ -68,6 +69,7 @@
         <Row title={w.phone} value={settings.ending && "•••• " + settings.ending} onclick={navigate("/settings/phone")} />
         <Row title={words.gettingIn.password} onclick={navigate("/settings/password")} />
         <Row title={w.devices} value={w.places(settings.count)} onclick={navigate("/settings/devices")} />
+        {#if membershipLabel}<Row title={membershipLabel} value={membershipValue} onclick={navigate("/settings/membership")} />{/if}
         {#if settings.teen}<Row title={w.feed} onclick={navigate("/settings/feed")} />{/if}
         {#if friendsLabel}<Row title={friendsLabel} onclick={navigate("/settings/friends")} />{/if}
         {#if peopleLabel}
@@ -120,7 +122,7 @@
       </div>
     {/snippet}
   </Card>
-{:else if section !== "language" && section !== "devices" && section !== "video" && section !== "people" && section !== "friends"}
+{:else if section !== "language" && section !== "devices" && section !== "membership" && section !== "video" && section !== "people" && section !== "friends"}
   <AccountFields {settings} {section} {sample} {onback} {onclose} {onlanguage} />
 {/if}
 <LanguagePicker solid bind:open={language} onclose={() => { if (section === "language") onback(); }} />
