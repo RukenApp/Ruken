@@ -69,7 +69,8 @@
       <b>{view.size}</b><p>{view.sites}</p>
       <b>{!view.findings ? w.noScan : view.findings.length ? gameFiles.flagged : w.clean}</b>
       {#if view.outside?.length}<p>{w.outside(view.outside.join(", "))}</p>{/if}
-      {#each view.findings ?? [] as finding (finding)}<p>{finding}</p>{/each}
+      <!-- While there is a call to make, what was flagged is over its buttons. -->
+      {#if !view.waiting || view.own}{#each view.findings ?? [] as finding (finding)}<p>{finding}</p>{/each}{/if}
       <Button variant="quiet" wide aria-expanded={expanded} onclick={() => expanded = !expanded}>{w.list}</Button>
       {#if expanded}
         {#each view.files as file (file.path)}

@@ -3,6 +3,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { LAYOUTS } from "../support/phone.ts";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
 
 const { entries } = JSON.parse(readFileSync(join(process.cwd(), "storybook-static/index.json"), "utf8")) as { entries: Record<string, StoryEntry> };
@@ -25,4 +26,23 @@ for (const [name, count] of [["PageCase ready", 1], ["PageCase owner took it dow
     if (name.startsWith("PageCase")) await expect(page.locator("main img")).toHaveCount(count);
     await looks.first().click();
     await expect(looks.first()).toHaveAttribute("data-blur", "off");
+  });
+
+for (const [layout, { viewport }] of Object.entries(LAYOUTS))
+  test(`what the scan flagged is right over "Let it in" on a ${layout}`, async ({ page }) => {
+    await open(page, "CaseScreen ready", viewport);
+    const said = page.getByText("Says it plays without internet, but its files name play.example.com."), go = page.getByRole("button", { name: "Let it in" });
+    await expect(said).toHaveCount(1);
+    await go.scrollIntoViewIfNeeded();
+    await expect(said).toBeInViewport({ ratio: 1 });
+    const [above, below] = [(await said.boundingBox())!, (await go.boundingBox())!];
+    expect(below.y - (above.y + above.height)).toBeGreaterThan(0);
+    expect(below.y - (above.y + above.height)).toBeLessThan(40);
+    await expect(page.locator("main")).toContainText("The maker says: uses no other websites");
+    // With nothing left to decide it is with the files, and one's own game has no call to make.
+    for (const story of ["CaseScreen files not copied", "CaseScreen own"]) {
+      await open(page, story, viewport);
+      await expect(said).toHaveCount(1);
+      await expect(page.locator("[data-flagged]")).toHaveCount(0);
+    }
   });

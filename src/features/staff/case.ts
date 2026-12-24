@@ -78,7 +78,7 @@ export function caseView(game: Case, files: { path: string; bytes: number }[]) {
     slug: game.slug, name: next.name, maker: game.maker.name, admitted: game.maker._count.games, kind, day,
     version: revision(game), rows, clips, pictures, updates, changes, findings, files,
     size: pull && checks.files(pull.fileCount, Math.ceil(Number(pull.totalBytes) / 1_000_000)),
-    sites: pull && checks.sites(pull.connectHosts), outside: scan?.outsideHosts, canPlay: !!(pull && game.pendingSince),
+    sites: pull && gameCase.sites(pull.connectHosts.join(", ")), outside: scan?.outsideHosts, canPlay: !!(pull && game.pendingSince),
     waiting: open && !game.pullProblem, notCopied: open && !!game.pullProblem,
     canRemove: !day && (kind !== "game" || game.state === "taken_off"),
     parts: GAME_PARTS.filter(p => game.state !== "live" || ["name", "one_line", "files"].includes(p) || held.has(p)),

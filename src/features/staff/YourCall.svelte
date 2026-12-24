@@ -20,7 +20,7 @@
   let { view, action = $bindable(), phase = $bindable("ready") }: {
     view: Review | Reported; action?: Action; phase?: string;
   } = $props();
-  const { staff: w, checks } = pickMakerWords(getWords().locale);
+  const { staff: w, checks, gameFiles } = pickMakerWords(getWords().locale);
   const all = pickStaffWords(getWords().locale), { own, notCall, rest, shell, locale } = all;
   const titles = { "send-back": w.send, "take-down": w.down, "leave-up": w.leave, accept: shell.sure };
   const decision = $derived("decision" in view ? view.decision : null);
@@ -30,6 +30,8 @@
     decision.by.actor === "person" ? decision.by.actorName ?? shell.left : shell[decision.by.actor], view.name));
   /** Nothing here is anybody's to press once a call was made, but a game that is out can still be taken down. */
   const settled = $derived(!!decision && !view.canRemove && !theirs);
+  /** What the scan flagged, while a person can still answer it. After that it is with the files. */
+  const flagged = $derived("findings" in view && view.waiting ? view.findings ?? [] : []);
   const list = $derived("reports" in view ? "/staff/reports" : "/staff/games");
   let language = $state(false), reason = $state(""), message = $state("");
   // svelte-ignore state_referenced_locally
@@ -73,6 +75,7 @@
     {/if}
     {#if theirs}<p>{own[theirs]}</p>{:else}
     {#if phase === "failed" && !action}<p role="alert">{message}</p>{/if}
+    {#if flagged.length}<div class="flagged" data-flagged><b>{gameFiles.flagged}</b>{#each flagged as finding (finding)}<p>{finding}</p>{/each}</div>{/if}
     {#if "waiting" in view && view.waiting}
       <Button wide state={busy ? "disabled" : "rest"} onclick={() => action = "accept"}>{w.accept}</Button>
       <Button wide variant="quiet" state={busy ? "disabled" : "rest"} onclick={() => action = "send-back"}>{w.send}</Button>
@@ -115,5 +118,6 @@
 {/if}
 {#if language}<LanguagePicker bind:open={language} />{/if}
 <style>
-  .decision { display: grid; gap: var(--space-2); }
+  .decision, .flagged { display: grid; gap: var(--space-2); }
+  .flagged b { color: var(--coral-light); font-weight: var(--weight-strong); }
 </style>

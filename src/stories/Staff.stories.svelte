@@ -22,7 +22,7 @@
       { title: "Kind", value: "Jumping, Cozy", before: null }, { title: "Good to know", value: "Gamepad, Touch · Just you", before: null },
     ],
     changes: ["About", "Pictures"], clips: [{ src: wide, poster, label: "Wide, for computers", held: false }],
-    pictures: [{ src: shot, held: true }], updates: [], sites: "Uses no other websites", size: "2 files, 1 MB",
+    pictures: [{ src: shot, held: true }], updates: [], sites: "The maker says: uses no other websites", size: "2 files, 1 MB",
     files: [{ path: "index.html", bytes: 256 }, { path: "game.js", bytes: 8192 }],
     findings: ["Says it plays without internet, but its files name play.example.com."],
   };

@@ -247,6 +247,7 @@ export const words = {
     play: "Open its page and play it", playLine: "As players see it. Come back here to decide.",
     off: "It isn't on Ruken right now, so there's no page to open.",
     unlisted: "It talks to a website the maker didn't list",
+    sites: (hosts: string) => "The maker says: uses " + (hosts || "no other websites"),
     decided: "What was decided", goesOut: (day: string) => `It goes out on ${day}. The maker hears then.`,
     // What "Let it in" does, by what waits. Nobody can take it back in To check.
     letIn: {
