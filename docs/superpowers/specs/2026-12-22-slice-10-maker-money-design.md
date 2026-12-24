@@ -84,6 +84,27 @@ This spec PR changes two files: this one, and `owner-rules.md`, which gains the 
 
 **What Slice 9 gives this slice** (names from its spec): `ExtraPurchase` (one row a sale, with `priceCents`, `providerPaymentId`, `boughtAt`), written only by `settle()`; `MembershipCharge` (`cents`, `periodStart`, `periodEnd`, `paidAt`); `MembershipRefund` (one for each charge at most, `cents`, `at`); `GameExtra.offAt`; and `take-home.ts`, whose `You get about` is `68% − 21¢`.
 
+### What `main` has now (read at `e17a3664`, 2026-12-24 UTC)
+
+Slices 8 and 9 have merged. Every name this spec takes from them is there but for the rows below. Where a row and the text above or below it differ, the row counts.
+
+| This spec says | `main` has | Who it touches |
+|---|---|---|
+| `othersWho(tx, power, userId)`, new, says who is alone (8.4) | `aloneWith(powers, whose, db)` and `atWork(db)` in `src/features/staff/store/alone.ts` already count everyone at work with a power, by job or by tick, before their first sign-in too. Use `atWork`, and add no second rule | I1 and every money press |
+| The asks route takes the ledger before the ask's row (2.5) | `settleAsk()` runs its `lock` first, and then `stillOnStaff()` locks two `User` rows when the ask is about an account. So a money ask is never about an account, or the ledger would be held while a `User` row is locked, the other way round from the purge | I1, I2, I4 to I7 |
+| `purgeOne()` deletes files before `finishDeletion()`, so `mayGo` is asked before `accountFiles()` (8.3) | `purgeOne()` starts with a transaction of its own: `startPurge()` ends the days in which the person can come back, and `leaveGames()` takes their games down. So `mayGo` is asked before that one | J |
+| The purge takes the ledger right after its `User` lock (2.5) | `finishDeletion()` then locks `MakerPage`, the posts and every `Game` of the maker, `FOR UPDATE`. A `MoneyIn` row names a game, so its insert waits for that lock. The ledger has to come before `MakerPage` | J |
+| Buying, joining and refunding hold the `User` row `FOR UPDATE` | Starting to buy and joining do. `settle()` and a refund hold it `FOR NO KEY UPDATE`. The rule stays: none of them takes the ledger | C4 |
+| `MembershipCharge` is written by Slice 9 | The table, its reads and its refunds are there. **Nothing in `src/` writes a charge yet**: paid launch brings that. The seeds and the tests write them | C1, L |
+| `MembershipRefund` | Its id is the id of a `MembershipRefundIntent`, saved before the provider is asked. One that is still an intent hasn't gone back, so only `MembershipRefund` rows are posted | C1 |
+| The hourly line has three paths | Four. `/jobs/staff-ai` is the last | H2 |
+| A matcher is a file in `src/params/` | It also needs its line in `src/params/index.ts` | B1 |
+| Staff rooms are files under `src/features/staff/` | Each room also has its server half and its browser barrel in `src/features/staff/rooms/` | I1 to I7, F2 |
+| The landing's words about pay are in `src/lib/words/site/en.ts` | They are, and the makers' pages say the same in `src/lib/words/makerpages/en.ts`: fees first, half of every membership, shared by how long people play | G |
+| The schema goes in `prisma/schema/money.prisma` | It does. `tests/v1-copies.test.ts` held that file to V1's bytes, so Unit A takes the pin away. V1's migrations stay pinned | A |
+
+**What Units A and A2 add to section 9.** A month has a CHECK for its shape in every table that keeps one, not only in `MoneyIn`. A payment's parts can't be below zero, but for Ruken's, which is when the fee was more than the price. `SharePart.askId` and `SplitVersion.askId` have foreign keys, because they name a `ShareAsk` and nothing deletes one; the plain `askId` of 9.1 is the `StaffAsk` of `PayRun` and `MoneyHold`. A split with no shares at all is refused too. An answer to a question is at most 1,000 letters. Unit A is two PRs, money in and then shares, because together they pass 950 lines.
+
 ### What the provider's public pages say
 
 Read on 2026-12-22, with no account and nothing about Ruken sent. They shape the ports. Everything here is confirmed with Coinflow before real money (section 15).
