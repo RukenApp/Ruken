@@ -3,7 +3,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import pg from "pg";
 import { createPulse, setPlayingNow, type PulseGame } from "../../../src/features/play/playing-now.ts";
 import type { PlayBasis } from "../../../src/features/play/play.ts";
-import type { PrismaClient } from "../../../src/lib/server/db.ts";
+import { createSharedClient, databasePerRequest, poolOptions, prisma, type PrismaClient } from "../../../src/lib/server/db.ts";
 import { PUT } from "../../../src/routes/api/make/[game]/playing-now/+server.ts";
 import { asRequest } from "../../support/books.ts";
 import { PrismaClient as Client } from "../../support/generated/prisma/client.ts";
@@ -17,7 +17,7 @@ afterAll(async () => { await database?.stop(); });
 
 const inside = <T>(work: () => Promise<T>, client = db) => asRequest(client, work);
 
-const root = { auth: { production: false } };
+const root = { auth: { production: false }, runInBackground: (task: () => Promise<void>) => { void task(); } };
 let made = 0;
 async function newGame() {
   const makerUserId = await createUser(db), code = String.fromCharCode(97 + made / 26, 97 + made % 26), slug = "pulse-" + code;
@@ -86,6 +86,66 @@ it("counts a person once, and only someone who is there and plays as a member or
   expect(await ask(id)).toEqual([10, 10]);
 });
 
+it("doesn't count the testers of a free game that isn't out yet", async () => {
+  const { id } = await newGame(), out = (releasedAt: string | null) => db.game.update({ where: { id }, data: { freeToPlay: true, releasedAt } });
+  const free = async (count: number, began: string) => { for (const person of await people(count)) await play(id, person, ["11:59:00"], { basis: "free_game", began }); };
+  await free(12, "2030-01-01T11:50:00Z");
+  await out("2030-02-01T00:00:00Z");
+  expect(await ask(id)).toEqual([null, "few"]);
+  // It comes out while they play, and nine others begin. They are too few until there is a tenth.
+  await out("2030-01-01T11:58:00Z");
+  await free(9, "2030-01-01T11:58:00Z");
+  expect(await ask(id)).toEqual([null, "few"]);
+  await free(1, "2030-01-01T11:58:30Z");
+  expect(await ask(id)).toEqual([10, 10]);
+  // A game with no date was out as soon as it was live, so all 22 count.
+  await out(null);
+  expect(await ask(id)).toEqual([20, 20]);
+});
+
+it("counts on a connection of its own, and goes on when the page answers and closes its own first", async () => {
+  const { id } = await newGame();
+  await playing(id, 12);
+  // What each connection was asked, and a database too slow to answer about beats before the page is gone.
+  const asked: string[][] = [], isCount = (sql: string) => sql.includes('"PlayBeat"');
+  let answers!: () => void;
+  const slow = new Promise<void>(done => { answers = done; });
+  const client = createSharedClient(async () => {
+    const connection = await new PrismaPg(poolOptions(database.url)).connect(), queryRaw = connection.queryRaw.bind(connection), mine: string[] = [];
+    asked.push(mine);
+    connection.queryRaw = async query => {
+      mine.push(query.sql);
+      const found = await queryRaw(query);
+      if (isCount(query.sql)) await slow;
+      return found;
+    };
+    return connection;
+  }, Client as never);
+  // As hooks.server.ts puts them together: what runs in the background has a connection apart from the page's.
+  const closes: Promise<unknown>[] = [], background: Promise<unknown>[] = [];
+  const handle = databasePerRequest(() => client, work => { closes.push(work); });
+  const scope = (work: () => Promise<void>) => handle({ event: {} as never, resolve: async () => { await work(); return new Response(); } });
+  const pulse = server(), here = { ...root, runInBackground: (task: () => Promise<void>) => { background.push(Promise.resolve(scope(task))); } };
+  const page = async () => {
+    let numbers = new Map<string, number>();
+    await scope(async () => {
+      const take = pulse.playingNow(here), games = await prisma().game.findMany({ where: { id }, select: { id: true } });
+      numbers = take(games.map(({ id }) => ({ id, on: true })));
+    });
+    return numbers;
+  };
+  expect(await page()).toEqual(new Map());
+  // The page has answered and its connection is closed, and the count's first query hasn't come back.
+  expect(closes).toHaveLength(1);
+  await closes[0];
+  answers();
+  await Promise.all(background);
+  expect(await page()).toEqual(new Map([[id, 10]]));
+  await Promise.all(closes);
+  // Two pages with one read each, and the count's two queries on a connection no page used.
+  expect(asked.map(mine => [mine.length, mine.filter(isCount).length]).sort()).toEqual([[1, 0], [1, 0], [2, 2]]);
+});
+
 it("gives one answer from every server until the next mark, whoever comes or goes meanwhile", async () => {
   const { id } = await newGame();
   await playing(id, 19);
@@ -149,6 +209,7 @@ it("costs what is played now and not the day: 51,000 plays and a million beats o
   await db.$transaction(async tx => {
     await tx.$executeRaw`SET LOCAL session_replication_role = replica`;
     await tx.$executeRaw`INSERT INTO "User" ("id", "name", "email", "updatedAt") SELECT 'many-' || n, 'Many', 'many-' || n || '@test.ruken.invalid', now() FROM generate_series(1, 3000) n`;
+    await tx.game.createMany({ data: Array.from({ length: 500 }, (_, n) => ({ id: `many-${n + 1}`, publicId: "manygame" + String.fromCharCode(97 + n / 26, 97 + n % 26), slug: `many-${n + 1}`, makerUserId: "many-1", name: "Many" })) });
     await tx.$executeRaw`INSERT INTO "PlaySession" ("id", "gameId", "pullId", "passId", "userId", "basis", "tokenHash", "startedAt")
       SELECT 'many-' || n, 'many-' || n % 500 + 1, 'pull', 'pass', 'many-' || n % 3000 + 1, 'member', repeat('a', 64),
         '2030-01-01T12:05:00Z'::timestamptz - n * interval '1.7 seconds' FROM generate_series(0, 49999) n`;
@@ -160,7 +221,7 @@ it("costs what is played now and not the day: 51,000 plays and a million beats o
       CROSS JOIN LATERAL generate_series(1, CASE WHEN s."id" LIKE 'busy-%' THEN 30 ELSE 20 END) b
       WHERE s."id" ~ '^(many|busy)-' AND s."startedAt" + b * interval '30 seconds' < '2030-01-01T12:05:00Z'::timestamptz ORDER BY 2`;
   }, { timeout: 90_000 });
-  await db.$executeRaw`ANALYZE "PlaySession", "PlayBeat"`;
+  await db.$executeRaw`ANALYZE "Game", "PlaySession", "PlayBeat"`;
   const day = { gt: new Date("2029-12-31T12:05:00Z") }, [plays, beats] = await Promise.all([db.playSession.count({ where: { startedAt: day } }), db.playBeat.count({ where: { receivedAt: day } })]);
   expect([plays >= 51_000, beats > 1_000_000]).toEqual([true, true]);
 
@@ -191,12 +252,13 @@ it("costs what is played now and not the day: 51,000 plays and a million beats o
       reads.push(...parts(rows[0]["QUERY PLAN"][0].Plan).filter(part => part["Relation Name"]));
     }
   } finally { await client.end(); }
-  expect([...new Set(reads.map(part => part["Index Name"]))].sort()).toEqual(["PlayBeat_pkey", "PlaySession_pkey"]);
+  expect([...new Set(reads.map(part => part["Index Name"]))].sort()).toEqual(["Game_pkey", "PlayBeat_pkey", "PlaySession_pkey"]);
   const rowsOf = (table: string) => reads.filter(part => part["Relation Name"] === table).reduce((all, part) => all + (part["Actual Rows"] + (part["Rows Removed by Filter"] ?? 0)) * part["Actual Loops"], 0);
   // The time is only printed: it says as much about this machine as about the queries. The rows are what is held to a limit.
-  const quickest = Math.min(...took), read = { beats: rowsOf("PlayBeat"), plays: rowsOf("PlaySession") };
+  const quickest = Math.min(...took), read = { beats: rowsOf("PlayBeat"), plays: rowsOf("PlaySession"), games: rowsOf("Game") };
   console.info(`Playing now, of ${plays} plays and ${beats} beats in 24 hours: it read ${read.beats} beats and ${read.plays} plays in ${quickest.toFixed(1)} ms`);
-  // The last nine minutes twice, and each open play once.
+  // The last nine minutes twice, and each open play once with its game.
   expect(read.beats).toBeLessThan(60_000);
   expect(read.plays).toBeLessThan(2000);
+  expect(read.games).toBeLessThan(2000);
 }, 120_000);

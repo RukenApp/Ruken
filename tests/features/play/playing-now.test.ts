@@ -4,7 +4,8 @@ import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { PUT } from "../../../src/routes/api/make/[game]/playing-now/+server.ts";
 import { TestClock } from "../../support/test-clock.ts";
 
-const preview = { auth: { production: false } }, production = { auth: { production: true } };
+const runInBackground = (task: () => Promise<void>) => { void task(); };
+const preview = { auth: { production: false }, runInBackground }, production = { auth: { production: true }, runInBackground };
 const on = (...ids: string[]) => ids.map(id => ({ id, on: true }));
 /** Lets a count that has been started come in. */
 const settle = () => new Promise(done => { setTimeout(done, 0); });
@@ -84,7 +85,7 @@ it("never makes a page wait: one that is ready first goes without, and the next 
   await settle();
   expect(playingNow(preview)(on("orbit"))).toEqual(new Map([["orbit", 20]]));
 
-  // A request that went away took its count with it. Another page starts one after five seconds.
+  // A count can be cut off and never come in. Another page starts one after five seconds.
   clock.set("2030-01-01T12:05:00Z");
   playingNow(preview);
   clock.set("2030-01-01T12:05:04.999Z");
@@ -102,6 +103,20 @@ it("never makes a page wait: one that is ready first goes without, and the next 
   lands[3]!();
   await settle();
   expect(playingNow(preview)(on("orbit"))).toEqual(new Map([["orbit", 20]]));
+});
+
+it("keeps a newer mark's numbers when a request that is still before the mark asks", async () => {
+  const before = new TestClock("2030-01-01T12:04:59.999Z"), after = new TestClock("2030-01-01T12:05:00Z"), asked: string[] = [];
+  let clock = after;
+  const { playingNow, makersPulse } = createPulse({ clock: { now: () => clock.now(), epochMs: () => clock.epochMs() },
+    count: async ({ to }) => { asked.push(to.toISOString()); return [{ gameId: "orbit", people: 40 }]; } });
+  playingNow(preview);
+  await settle();
+  for (clock of [before, after]) {
+    expect(playingNow(preview)(on("orbit"))).toEqual(new Map([["orbit", 40]]));
+    expect(await makersPulse(preview, { id: "orbit", on: true })).toBe(40);
+  }
+  expect(asked).toEqual(["2030-01-01T12:04:50.000Z"]);
 });
 
 it("shows no number when the count fails, says so without a name, and tries again after five seconds", async () => {

@@ -1,4 +1,5 @@
 import { systemClock, type Clock } from "../../lib/clock.ts";
+import type { AppRoot } from "../../lib/server/root.ts";
 import { peoplePlaying, setPulse } from "./repository.ts";
 
 // How many people are playing a game now, where its maker shows it. It is worked out once for each five-minute mark on the clock, from
@@ -10,7 +11,7 @@ const MARK_MS = 5 * 60_000;
 const COUNTED_MS = 3 * 60_000;
 /** A beat sent just before a mark may still be on its way at the mark. The count stops this long before it, so such a beat changes no answer. */
 const SETTLED_MS = 10_000;
-/** A count that failed, or whose request went away, is tried again after this long. */
+/** A count that failed, or that hasn't come in after this long, is tried again by the next page. */
 const TRY_AGAIN_MS = 5_000;
 /** With fewer people than this nobody is told a number, as a small one could point at someone. */
 export const PULSE_LEAST = 10;
@@ -40,7 +41,8 @@ export function createPulse({ count = peoplePlaying, clock = systemClock, since 
 
   function sinceMark(): Known {
     const now = clock.epochMs(), mark = now - now % MARK_MS;
-    if (known.mark !== mark) known = { mark, triedAt: -Infinity };
+    // A request's own time stands still between its reads, so one can still be before a mark that another has passed. It takes the newer.
+    if (mark > known.mark) known = { mark, triedAt: -Infinity };
     return known;
   }
   async function counted(of: Known) {
@@ -53,15 +55,16 @@ export function createPulse({ count = peoplePlaying, clock = systemClock, since 
   return {
     /**
      * Call it as a page begins, and what it answers when the page is ready. That gives the number for each of these games that shows one,
-     * from what is known by then, and it never waits. The first page after a mark starts the count beside its own reads. If the page is
-     * ready first it goes without numbers, and the count is there for the next one. A game that is off or has too few people isn't in it.
+     * from what is known by then, and it never waits. The first page after a mark starts the count in the background, on a connection of
+     * its own: it takes none of the page's, and it goes on when the page has answered. If the page is ready first it goes without numbers,
+     * and the count is there for the next one. A game that is off or has too few people isn't in it.
      */
-    playingNow(root: Root): (games: readonly PulseGame[]) => Map<string, number> {
+    playingNow(root: Root & Pick<AppRoot, "runInBackground">): (games: readonly PulseGame[]) => Map<string, number> {
       if (!pulseOpen(root, since, clock)) return () => new Map();
       const of = sinceMark(), now = clock.epochMs();
       if (!of.shown && now - of.triedAt >= TRY_AGAIN_MS) {
         of.triedAt = now;
-        counted(of).catch(failed);
+        root.runInBackground(() => counted(of).then(() => {}, failed));
       }
       return games => {
         const numbers = new Map<string, number>();
