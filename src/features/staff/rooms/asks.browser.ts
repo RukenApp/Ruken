@@ -49,7 +49,7 @@ export interface GiveBackAsk extends Waiting { kind: "money_give_back"; dispute:
 /** A mistake to put right, and all that does. The name in `about` is the maker's. */
 export interface FixAsk extends Waiting { kind: "money_fix"; cents: number; fix: FixSeen }
 /** Held money to pay after all, or to give to the makers' pool, by the hold's id. The name in `about` is its game's, or its studio's when all of a month is held. `held` is null once it isn't held any more. */
-export interface HoldAsk extends Waiting { kind: "money_hold_paid" | "money_hold_fake"; hold: string; cents: number; held: { studio: string | null; /** As 2027-03. */ month: string } & HeldBehind | null }
+export interface HoldAsk extends Waiting { kind: "money_hold_paid" | "money_hold_fake"; hold: string; cents: number; held: { studio: string | null; /** As 2027-03. */ month: string; /** Where the plays behind it are, for someone who may open those. */ plays: string | null } & HeldBehind | null }
 /** What both the hold and the ask to end it say of the money. */
 export interface HeldBehind {
   /** What of it is of someone who closed their account. Paying the rest leaves this held. */

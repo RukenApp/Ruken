@@ -600,7 +600,7 @@ export const words = {
       keptCall: (who: string, about: string) => `${who} looked again at ${about} and kept the call`,
       opened: (who: string, about: string) => `${who} opened the account of ${about}`,
       missed: (who: string) => `${who} looked for a phone number nobody has`,
-      looked: (who: string, about: string) => `${who} looked at the details of ${about}`,
+      looked: (who: string, about: string) => `${who} looked at the details of ${about}`, askedWho: (who: string, about: string) => `${who} asked whose plays they were: ${about}`,
       note: (who: string, about: string) => `${who} wrote a note on ${about}`, refund: (who: string, about: string) => `${who} refunded ${about}`,
       refundToo: (who: string, about: string) => `${who} also pressed refund for ${about}`,
       refundNo: (who: string, about: string) => `${who} tried to refund ${about}, but the payment couldn't go back`,

@@ -1,5 +1,5 @@
 <!-- The plays behind a held share (no approved mockup draws it: spec 2026-12-22 slice 10, gate 5): pick a month, a studio and a game, tick the
-     accounts whose plays look fake, and hold what they brought, the whole game's share or the whole month. A row says no name: whose account it is stays behind a why. What a hold comes to is worked
+     accounts whose plays look fake, and hold what they brought, the whole game's share or the whole month. A row says no name and no id: whose account it is stays behind a why (WhoseIs). What a hold comes to is worked
      out with the sums the server uses. Reference: Xbox Game Pass tiles and rows, and the picking of the reports list. -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
@@ -23,17 +23,16 @@
   import { broughtCents, canTick, heldCents, HOLD_REASONS, tickedCents, type HoldReason } from "../../money/money.browser.ts";
   import LanguagePicker from "../../shell/LanguagePicker.svelte";
   import PickBox from "../PickBox.svelte";
-  import { accountAddress } from "../rooms/find.browser.ts";
   import { HOLD_NOTE_LONGEST, MOST_TICKED } from "../rooms/holds.browser.ts";
   import { holdIt, MORE_ACCOUNTS, MOST_ACCOUNTS, MOST_GAMES, playsQuery, type PlaysAccount, type PlaysView } from "../rooms/plays.browser.ts";
   import StaffPage from "../StaffPage.svelte";
-  import { dayOf, dollars, monthOf } from "../views.ts";
-  import WhyGate, { type Sample as WhySample } from "../WhyGate.svelte";
+  import { dayOf, dollars, hoursOf, monthOf } from "../views.ts";
+  import WhoseIs, { type Sample as WhoseSample } from "./WhoseIs.svelte";
 
   /** The accounts that are ticked, the whole game's share, or all of the studio's month. */
   type What = "ticked" | "game" | "month";
   /** For the catalogue. */
-  interface Sample { ticked?: string[]; what?: What; reason?: HoldReason; note?: string; says?: string; saving?: boolean; /** The account that is pressed, and how its why stands. */ who?: string; gate?: WhySample }
+  interface Sample { ticked?: string[]; what?: What; reason?: HoldReason; note?: string; says?: string; saving?: boolean; /** The account that is pressed, and how its why stands. */ who?: string; gate?: WhoseSample }
   let { view, onback, onagain, onvisit, sample }: {
     view: PlaysView; onback?: () => void; /** Reads the page again. */ onagain: () => Promise<void>;
     /** Shows this page with another query. */ onvisit: (query: string) => Promise<void>; sample?: Sample;
@@ -64,7 +63,7 @@
   async function whose(id: string) {
     who = who === id ? "" : id;
     await tick();
-    if (who) giveFocus(top?.querySelector("[data-why-gate] button"), { preventScroll: true });
+    if (who) giveFocus(top?.querySelector("[data-whose] button"), { preventScroll: true });
   }
   function open(one: What) {
     [what, says, toast] = [one, "", { message: "", bad: false }];
@@ -124,13 +123,11 @@
             <article data-account={one.id} inert={asking}>
               <PickBox {on} about={uid + one.id} disabled={saving || !can || full && !on} onclick={() => pick(one.id)} />
               <div id={uid + one.id}>
-                <Row title={w.made(dayOf(one.made, locale))} line={[w.hours(Math.round(one.seconds / 360) / 10), w.brought(money(broughtBy(one))), ...can ? [] : [w.held]].join(" · ")} onclick={() => whose(one.id)} />
+                <Row title={w.made(dayOf(one.made, locale))} line={[w.hours(hoursOf(one.seconds)), w.brought(money(broughtBy(one))), ...can ? [] : [w.held], ...one.gone ? [w.gone] : []].join(" · ")} onclick={one.gone ? undefined : () => whose(one.id)} />
               </div>
             </article>
             {#if who === one.id}
-              <WhyGate id={one.id} own={one.own} law={view.law} bought now={view.now} sample={start?.gate} blocked={saving || !!what || asking} bind:asking>
-                {#snippet opened()}<Row icon="you" title={words.openAccount} href={accountAddress(one.id)} />{/snippet}
-              </WhyGate>
+              <WhoseIs row={{ studio: studio.id, month, game: game.id, account: one.id }} law={view.law} sample={start?.gate} blocked={saving || !!what || asking} bind:asking />
             {/if}
           {/each}
         </div>
@@ -156,7 +153,8 @@
         <TextField label={w.studio} name="at" hint={desk.fix.studioHint} most={80} autocomplete="off" error={view.missing && typed === view.at ? desk.fix.wrong.studio : undefined} bind:value={typed} />
         <Button wide variant="quiet" type="submit">{words.find.search}</Button>
       </form>
-      {#if view.at && !view.missing}
+      {#if view.own}<p role="alert">{desk.hold.own}</p>
+      {:else if view.at && !view.missing}
         <Tile title={maker}>
           {#if studio}
             <p>{desk.hold.whole(named(month), people.length)}</p>

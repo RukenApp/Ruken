@@ -206,10 +206,12 @@ export const words = {
     title: (game: string) => `Plays behind ${game}'s share`, line: "Tick the accounts whose plays look fake. We work out what they brought.", back: "Back to Held payouts", pick: "Pick a studio, a month and a game", month: "Month", game: "Game", studio: "Studio",
     account: "Account", made: (day: string) => `Made ${day}`, hours: (n: number) => some(n, "hour", "hours"), brought: (amount: string) => `Brought ${amount}`, share: (amount: string) => `${amount} in all`,
     ticked: (n: number, amount: string) => `${accounts(n)} ticked · ${amount}`, hold: (amount: string) => `Hold ${amount}`, wholeGame: "Hold the whole game's share", none: "No plays counted for this game that month.", notFinal: "You can hold money once its month is final.",
-    differs: "The shares don't come out the same now, so nothing can be held from here. Hold the whole share, or tell the owner.",
+    differs: "The shares don't come out the same now, so you can't tick accounts here. You can still hold a whole share. Tell the owner.",
     // Unit I4's, for the owner to read.
     biggest: (n: number) => `The ${n} biggest shares are here. Type a studio's address to see its games.`, nothing: "This studio made nothing that month.", mostTicked: (n: number) => `You can tick ${accounts(n)} at a time.`,
-    whose: "Press one to see whose it is. You say why first.", held: "Held already",
+    whose: "Press one to see whose it is. You say why first.", held: "Held already", open: "See the plays behind it", gone: "This account is gone",
+    whoseIs: { title: "Whose account is it?", line: "Their name stays hidden until you say why.", show: "Show the name", question: "Why do you need to know?",
+      seen: (why: string) => `You said why: ${why}. It's in the record. The name hides again when you leave this page.` },
   },
   payday: {
     title: (day: string) => `Payday, ${day}`, line: (least: string, owed: string) => `This pays everyone owed ${least} or more: ${owed} is owed in all.`, closed: (month: string, day: string) => `${month} closed on ${day}.`,

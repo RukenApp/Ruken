@@ -14,6 +14,7 @@ import { booksIn, finalSays, seenIn } from "./close.ts";
 import { giveBackOver, losingNow, tellToGiveBack, whoseDispute } from "./disputes.ts";
 import { fixOf, fixOver, fixSeen, mustNotFit, whoseFix } from "./fixes.ts";
 import { behindHolds, holdOver } from "./holds.ts";
+import { playsQuery } from "./plays.browser.ts";
 import { REFUND_REASONS, type RefundReason } from "./refunds.browser.ts";
 import type { Access } from "./shell.ts";
 
@@ -191,10 +192,11 @@ export async function holdAsks(who: Who & Pick<Access, "open">): Promise<HoldAsk
   if (!who.open("money_move")) return [];
   const asks = (await Promise.all(Object.values(HOLD_ASKS).map(kind => waiting(who, kind, undefined, (row, ask) => ({ row, ask, kind }))))).flat();
   if (!asks.length) return [];
-  const held = await heldMoney(new Date(systemClock.epochMs())), name = await namesOf(held.map(({ studioUserId }) => studioUserId)), behind = await behindHolds(who.userId, held);
+  const held = await heldMoney(new Date(systemClock.epochMs())), name = await namesOf(held.map(({ studioUserId }) => studioUserId)), behind = await behindHolds(who.userId, held), looks = may(who.staff.job, who.staff.ticks, "money_hold");
   return asks.map(({ row, ask, kind }) => {
-    const hold = held.find(({ id }) => id === ask.about), studio = hold ? name(hold.studioUserId) : null;
-    return { ...row, kind, about: { id: "", name: hold?.game ?? studio }, hold: ask.about, cents: Number(ask.payload.cents), held: hold ? { studio, month: hold.period, stays: hold.stays, says: hold.says, ...behind(hold) } : null };
+    const hold = held.find(({ id }) => id === ask.about), studio = hold ? name(hold.studioUserId) : null, seen = hold && behind(hold);
+    const plays = hold && !seen!.own && looks && (hold.gameId || hold.handle) ? "/staff/money-held/plays?" + playsQuery({ month: hold.period, ...hold.gameId ? { game: hold.gameId } : { at: hold.handle! } }) : null;
+    return { ...row, kind, about: { id: "", name: hold?.game ?? studio }, hold: ask.about, cents: Number(ask.payload.cents), held: hold ? { studio, month: hold.period, plays, stays: hold.stays, says: hold.says, ...seen! } : null };
   });
 }
 

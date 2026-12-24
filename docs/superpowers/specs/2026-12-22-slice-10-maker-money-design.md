@@ -387,7 +387,11 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **The page promises no day.** Money that is let go is owed again, and goes on the next payday that person can be paid on: they may be owed less than $25, have no way to be paid, or payday may be paused.
 - **Not as `#heldpay` draws it:** `Open the case` comes with I3, asking for another look with F2, and Ruken AI says nothing here. The plays behind a share are a page of their own, `/staff/money-held/plays`, with the same power as the room.
 - **That page picks a month, a studio and a game**: the last 12 final months, the 50 biggest shares of one, and all of one studio's by its address. Then it lists the accounts behind the game's share, 100 at a time and at most 1,000, the ones who brought the most first. What a hold comes to is worked out with the sums the press uses.
-- **An account there has no name**, only when it was made, its hours and what it brought. Whose it is comes behind the `WhyGate` of the account page, which writes the look down with its why, and then a link to that account. One that is held already says so and can't be ticked.
+- **An account there has no name**, only when it was made, its hours and what it brought. The page has no account's id either: a row has a key made from the month, the game and the account with the server's own secret, and holding sends those keys. One that is held already says so and can't be ticked.
+- **Whose it is has a press of its own**, `account.whose`. It writes the look down with its why, and in the same transaction reads the name. It answers the name and a link to the account, and nothing else: no phone number, no sign-in places and no extras. The record lists it with the look-ups. It isn't counted as opening someone's details. The account of someone who left has no name, so its row says that it is gone and has no press.
+- **Nobody opens the plays of a studio whose money is partly their own** while someone else at work may hold or move money: the page says so, and the press answers `409`. Someone truly alone can, and the line of their look is marked `done alone`.
+- **The ask to end a hold links to the plays behind it**, for those who may open them.
+- **When the shares don't come out the same any more**, no account can be ticked, and the page says that a whole share can still be held.
 
 **What Unit E2 has to know from E1.**
 
@@ -608,8 +612,9 @@ US rules moved after the mockup was drawn: the $600 line on the staff screen is 
 | `POST /api/staff/money/payday`; `PUT /api/staff/money/payday/[run=id]` | `{ code }`; `{ stop: true, why }` | I3 |
 | `PUT /api/staff/money/payouts/[payout=id]` | `{ look: true }`, or `{ coinflowSays: "arrived" \| "not_sent" \| "came_back", reference, why, code }`, which makes a `StaffAsk` (section 7.4) | I3 |
 | `POST /api/staff/money/people/[id=id]/confirm` | `{}`: ask them to confirm a new wallet, on every row of it (`markWay()`) | I7 |
-| `POST /api/staff/money/holds`; `PUT …/holds/[hold=id]` | `{ studio, month, game?, people?, reason, note, owed }`; `{ end: "pay" \| "fake", why, code, alone }` | I4 |
+| `POST /api/staff/money/holds`; `PUT …/holds/[hold=id]` | `{ studio, month, game?, people?, reason, note, owed }`, with the keys of the ticked rows as `people`; `{ end: "pay" \| "fake", why, code, alone }` | I4 |
 | `PUT /api/staff/money/disputes/[dispute=id]` | `{ fight }`, or `{ giveBack: true, why, code, alone }`, which makes a `StaffAsk` | I5 |
+| `POST /api/staff/money/plays` | `{ studio, month, game, account, why }`; answers `{ name, href }` | I4 |
 | `POST /api/staff/money/fixes` | `{ against: "maker" \| "books", studio?, about?, cents, why, odd? }` with `look: true` or `{ code, alone, last }`; `odd` is the id of a row that doesn't fit, which the yes settles | I5 |
 | `PUT /api/staff/money/reserve`, `/way`; `POST /api/staff/money/cash-out` | `{ costsCents, backCents }`; `{ kind, address?, code }`; `{ cents, code }` | I6 |
 | `PUT /api/staff/money/questions/[question=id]` | `{ answer }` | F2 |

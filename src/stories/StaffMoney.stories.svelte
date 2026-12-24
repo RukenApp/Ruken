@@ -46,16 +46,16 @@
   const cloud: HoldRow = { id: "one", game: "Cloud Jump", studio: "Pixel Fern", month: "2026-11", cents: 32_000, says: "plays", note: "Fourteen new accounts that only play at night.", accounts: [], stays: 0, own: false, by: "Ava", at: "2026-12-10T17:00:00Z", until: null, ask: null, asked: false, alone: false };
   const holds = (rows: HoldRow[] = [cloud], more: Partial<HoldsView> = {}): HoldsView => ({ now, rows, can: true, two: true, pool: "2026-12", ...more });
   const letGo = (seat: AskSeat, kind: HoldAsk["kind"] = "money_hold_paid", more: Partial<HoldAsk["held"]> = {}): HoldAsk => ({ kind, id: "ask", about: { id: "", name: "Cloud Jump" }, by: seat === "own" || seat === "alone" ? "Ava" : "Noor", mine: seat === "own" || seat === "alone", why: "Those accounts are a school's computer club.", at: "2026-12-10T17:50:00Z", seat, code: true, hold: "one", cents: 32_000,
-    held: { studio: cloud.studio, month: cloud.month, stays: 0, says: cloud.says, note: cloud.note, accounts: ticked, own: false, ...more } });
+    held: { studio: cloud.studio, month: cloud.month, plays: "/staff/money-held/plays?month=2026-11&game=jump", stays: 0, says: cloud.says, note: cloud.note, accounts: ticked, own: false, ...more } });
   const club = "Those accounts are a school's computer club.", alone = holds([{ ...cloud, alone: true }], { two: false });
 
   const onvisit = async () => {};
-  const plays: PlaysView = { now, law: false, months: ["2026-11", "2026-10", "2026-09"], month: "2026-11", at: "", missing: false, studio: null, game: null, two: true,
+  const plays: PlaysView = { law: false, months: ["2026-11", "2026-10", "2026-09"], month: "2026-11", at: "", missing: false, studio: null, game: null, two: true, own: false,
     games: [{ id: "jump", name: "Cloud Jump", studio: "Pixel Fern", cents: 48_600 }, { id: "bog", name: "Bog Bash", studio: "Marsh Co.", cents: 21_250 }, { id: "old", name: null, studio: null, cents: 320 }] };
   const fern: PlaysView = { ...plays, at: "pixel-fern", games: plays.games.slice(0, 1), studio: { id: "fern", name: "Pixel Fern", owed: 48_600, people: [{ percent: 70, owed: 34_020 }, { percent: 30, owed: 14_580 }] } };
   const long = (id: string) => id.padEnd(24, "0");
   /** An account that brought this many cents. */
-  const account = (id: string, cents: number, hours: number, held: number | null = null): PlaysAccount => ({ id: long(id), own: false, held, made: "2026-11-02T18:00:00Z", seconds: hours * 3600, weight: cents + "0".repeat(9) });
+  const account = (id: string, cents: number, hours: number, held: number | null = null): PlaysAccount => ({ id: long(id), gone: false, held, made: "2026-11-02T18:00:00Z", seconds: hours * 3600, weight: cents + "0".repeat(9) });
   const crowd = Array.from({ length: 101 }, (_, n) => account("p" + n, 470, 20));
   const jump = (more: Partial<PlaysGame> = {}): PlaysView => ({ ...fern, game: { id: "jump", name: "Cloud Jump", cents: 48_600, weight: 48_600 + "0".repeat(9), left: 48_600, more: false,
     accounts: [account("a", 18_000, 412.5), account("b", 14_000, 390), account("c", 470, 1), account("d", 95, 0.2)], ...more } });
@@ -192,8 +192,11 @@
 <Story asChild name="HeldPlays ticked more than is left"><HeldPlays {onback} {onagain} {onvisit} view={jump({ left: 9_000 })} sample={{ ticked: [long("a"), long("b")] }} /></Story>
 <Story asChild name="HeldPlays one is held already"><HeldPlays {onback} {onagain} {onvisit} view={jump({ left: 30_600, accounts: [account("a", 18_000, 412.5, 18_000), account("b", 14_000, 390), account("c", 470, 1)] })} sample={{ ticked: [long("b")] }} /></Story>
 <Story asChild name="HeldPlays whose it is"><HeldPlays {onback} {onagain} {onvisit} view={jump()} sample={{ who: long("b") }} /></Story>
-<Story asChild name="HeldPlays asking why"><HeldPlays {onback} {onagain} {onvisit} view={jump()} sample={{ who: long("b"), gate: { phase: "asking", why: "money" } }} /></Story>
-<Story asChild name="HeldPlays after the why"><HeldPlays {onback} {onagain} {onvisit} view={jump()} sample={{ who: long("b"), gate: { phase: "open", why: "money", details: { phone: "+1 ••• ••• 0142", extras: [], places: [] } } }} /></Story>
+<Story asChild name="HeldPlays asking why"><HeldPlays {onback} {onagain} {onvisit} view={jump()} sample={{ who: long("b"), gate: { why: "money" } }} /></Story>
+<Story asChild name="HeldPlays asking why fails"><HeldPlays {onback} {onagain} {onvisit} view={jump()} sample={{ who: long("b"), gate: { why: "money", says: "That didn't work. Nothing changed. Try again." } }} /></Story>
+<Story asChild name="HeldPlays after the why"><HeldPlays {onback} {onagain} {onvisit} view={jump()} sample={{ who: long("b"), gate: { why: "money", whose: { name: "tomtom", href: "/staff/accounts/" + long("tomtom") } } }} /></Story>
+<Story asChild name="HeldPlays someone left"><HeldPlays {onback} {onagain} {onvisit} view={jump({ accounts: [{ ...account("a", 18_000, 412.5), gone: true }, account("b", 14_000, 390)] })} /></Story>
+<Story asChild name="HeldPlays money of your own"><HeldPlays {onback} {onagain} {onvisit} view={{ ...plays, at: "pixel-fern", games: [], own: true }} /></Story>
 <Story asChild name="HeldPlays all of it is held"><HeldPlays {onback} {onagain} {onvisit} view={jump({ left: 0 })} /></Story>
 <Story asChild name="HeldPlays as many as one press takes"><HeldPlays {onback} {onagain} {onvisit} view={jump({ accounts: crowd, more: true })} sample={{ ticked: crowd.slice(1).map(({ id }) => id) }} /></Story>
 <Story asChild name="HeldPlays shares that differ"><HeldPlays {onback} {onagain} {onvisit} view={jump({ accounts: null })} /></Story>

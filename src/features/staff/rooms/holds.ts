@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { systemClock, type Clock } from "../../../lib/clock.ts";
 import { pickMoneyDeskWords } from "../../../lib/words/moneydesk/index.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
@@ -58,10 +59,12 @@ export async function holdsRow(access: Access): Promise<HoldsRow | null> {
 }
 
 const WHY_NOT: Record<HoldProblem, string> = { "not-final": plays.notFinal, differs: plays.differs, moved: shell.fresh, "on-way": w.onWay, sent: w.sent, held: w.already, empty: w.brought, nothing: w.most("$0.00") };
-const isId = (value: unknown): value is string => typeof value === "string" && /^[\w-]{1,64}$/.test(value);
+/** What the plays page has for an account behind a game's share, in place of its id. It is of that game and month alone, so it says nothing anywhere else. */
+export const rowKey = (key: Uint8Array, month: string, game: string) => (userId: string) => createHmac("sha256", key).update(`plays:${month}:${game}:${userId}`).digest("base64url");
+export const isId = (value: unknown): value is string => typeof value === "string" && /^[\w-]{1,64}$/.test(value);
 
-/** Holds money, by one person: `{ studio, month, game?, people?, reason, note, owed }`. They read the `reason`, and only staff the `note`. `owed` is what their page said is still owed of that month. */
-export const holdPay: PressRun = async (access, fields) => {
+/** Holds money, by one person: `{ studio, month, game?, people?, reason, note, owed }`. `people` has the keys of the rows that are ticked. They read the `reason`, and only staff the `note`. `owed` is what their page said is still owed of that month. */
+export const holdPay: PressRun = async (access, fields, { locals: { root } }) => {
   const { studio, month, game, people, reason, owed } = fields, note = typedIn(fields.note, HOLD_NOTE_LONGEST), { staff, userId } = access;
   if (!only(fields, "studio", "month", "reason", "note", "owed", ...game === undefined ? [] : ["game"], ...people === undefined ? [] : ["people"]) || !note || !isHoldReason(reason) || !isId(studio) || typeof month !== "string" || !isMonth(month)
     || game !== undefined && !isId(game) || typeof owed !== "number" || !Number.isSafeInteger(owed) || owed < 0) return empty(400);
@@ -73,7 +76,7 @@ export const holdPay: PressRun = async (access, fields) => {
     if (!await stillOnStaff(tx, staff)) return "missing" as const;
     const at = new Date(systemClock.epochMs()), sharers = (await studioMonth(tx, studio, month))?.sharers.map(({ userId }) => userId) ?? [];
     if (forOthers(await atWork(tx), userId, sharers)) return "own" as const;
-    const made = await holdMoney(tx, { studio, month, game: game ?? null, people: ticked, says: reason, owed }, userId, at);
+    const made = await holdMoney(tx, { studio, month, game: game ?? null, people: ticked, ...game !== undefined && { keyOf: rowKey(root.staff.sealKey, month, game) }, says: reason, owed }, userId, at);
     if (typeof made !== "string") await appendRecord(tx, { actor: "person", actorId: userId, job: staff.job, doneAlone: sharers.includes(userId), why: note, at, action: "hold.make", room: ROOM, subjectKind: "hold", subjectId: made.id, detail: { cents: made.cents, reason } });
     return made;
   });

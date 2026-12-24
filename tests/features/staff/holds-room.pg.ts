@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { addMonths, monthOf } from "../../../src/features/money/calendar.ts";
 import { moneyPage } from "../../../src/features/money/money.ts";
-import { deskRoom, holdsRoom, holdsRow, recordRoom, staffLoad, type Access } from "../../../src/features/staff/staff.ts";
+import { deskRoom, holdsRoom, holdsRow, recordRoom, rowKey, staffLoad, type Access } from "../../../src/features/staff/staff.ts";
 import type { HoldRow } from "../../../src/features/staff/rooms/holds.browser.ts";
 import { createFakeDecisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
@@ -66,6 +66,8 @@ const lines = async (id: string) => (await db.staffRecord.findMany({ where: { su
 const waiting = () => db.staffAsk.findMany({ where: { kind: { startsWith: "money_hold" }, answer: null } });
 /** What someone with a part in the studio reads about it. */
 const told = async (userId: string) => (await asRequest(db, () => moneyPage(userId, { on: true, open: true })))!.pay!.held.map(({ cents, says }) => [cents, says]);
+/** These accounts as the plays page has them. */
+const rowsOf = ({ month, game }: { month: string; game: string }, ...ids: string[]) => ids.map(rowKey(sealKey, month, game));
 /** Holds the part `one` brought, as Chip. */
 const heldOne = (final: Awaited<ReturnType<typeof finalMonth>>) => heldOf(db, final, { game: final.game, people: [final.one] });
 /** Asks to end it, as Noor. */
@@ -79,7 +81,7 @@ const GONE = "This is the part of someone who closed their account, so it can't 
 describe("holding", () => {
   it("is one press by one person, a Checker too, and everyone with a part reads the reason and never the note", async () => {
     const { books, month, studio, sharer, game, one } = await finalMonth(db);
-    expect(await hold("chip", { studio, month, game, people: [one], reason: "plays", note: ` ${NOTE} `, owed: 1175 })).toEqual({ status: 200, cents: 671 });
+    expect(await hold("chip", { studio, month, game, people: rowsOf({ month, game }, one), reason: "plays", note: ` ${NOTE} `, owed: 1175 })).toEqual({ status: 200, cents: 671 });
     const { id } = await db.moneyHold.findFirstOrThrow();
     expect((await books.accounts())[`held:${id}`]).toBe(-671);
     expect([await told(studio), await told(sharer)]).toEqual([[[403, "plays"]], [[268, "plays"]]]);
@@ -91,7 +93,7 @@ describe("holding", () => {
     // The room says when it was made and what it brought, and not whose it is.
     expect(JSON.stringify(await room("chip"))).not.toContain(one);
     // The page they pressed it on is an old one now.
-    expect(await hold("chip", { studio, month, game, people: [one], reason: "plays", note: NOTE, owed: 1175 })).toEqual({ status: 409, says: FRESH });
+    expect(await hold("chip", { studio, month, game, people: rowsOf({ month, game }, one), reason: "plays", note: NOTE, owed: 1175 })).toEqual({ status: 409, says: FRESH });
     expect(await db.moneyHold.count()).toBe(1);
   });
 
@@ -110,10 +112,11 @@ describe("holding", () => {
     expect(await hold("noor", { ...body, month: addMonths(month, 1) })).toEqual(notFinal);
     // It is another studio's game.
     expect(await hold("noor", { ...body, game: theirs })).toEqual(notFinal);
-    expect(await hold("noor", { ...body, game, people: ["nobody"] })).toEqual({ status: 409, says: FRESH });
-    expect((await hold("noor", { ...body, game, people: [one] })).cents).toBe(671);
-    expect(await hold("noor", { ...body, game, people: [one], owed: 504 })).toEqual(already);
-    expect((await hold("noor", { ...body, game, people: [one, two], owed: 504 })).cents).toBe(184);
+    // An account's own id is no row of the page.
+    for (const none of ["nobody", one]) expect(await hold("noor", { ...body, game, people: [none] })).toEqual({ status: 409, says: FRESH });
+    expect((await hold("noor", { ...body, game, people: rowsOf({ month, game }, one) })).cents).toBe(671);
+    expect(await hold("noor", { ...body, game, people: rowsOf({ month, game }, one), owed: 504 })).toEqual(already);
+    expect((await hold("noor", { ...body, game, people: rowsOf({ month, game }, one, two), owed: 504 })).cents).toBe(184);
     // A cent of rounding is left of the game's 856.
     expect((await hold("noor", { ...body, game, owed: 320 })).cents).toBe(1);
     expect(await hold("noor", { ...body, game, owed: 319 })).toEqual(already);
@@ -123,7 +126,7 @@ describe("holding", () => {
   });
 
   it("refuses what it can't read, a reason that isn't one of ours, and a note that is empty or too long", async () => {
-    const { month, studio, game, one } = await finalMonth(db), body = { studio, month, game, people: [one], reason: "plays", note: NOTE, owed: 1175 };
+    const { month, studio, game, one } = await finalMonth(db), body = { studio, month, game, people: rowsOf({ month, game }, one), reason: "plays", note: NOTE, owed: 1175 };
     for (const wrong of [{ note: " " }, { note: "a".repeat(301) }, { note: 5 }, { reason: "They cheat." }, { reason: "" }, { reason: 5 }, { why: NOTE }, { month: "2027-13" }, { studio: "" }, { studio: { not: "" } }, { game: null }, { people: [] }, { people: one }, { people: [5] },
       { people: Array.from({ length: 101 }, (_, n) => "p" + n) }, { owed: -1 }, { owed: 1.5 }, { owed: "1175" }, { cents: 5 }]) expect((await hold("noor", { ...body, ...wrong })).status, JSON.stringify(wrong)).toBe(400);
     // Accounts are ticked for one game.
@@ -148,13 +151,16 @@ describe("holding", () => {
 
 describe("money that is partly a staff person's own", () => {
   it.each([["whoever made the game", "maker"], ["whoever shares the money", "friend"]] as const)("says nothing of who is behind it to %s while somebody else can look, and they can't hold it", async (_, part) => {
-    const { studio, month, game, one } = await finalMonth(db, part === "maker" ? { maker: idOf("ava") } : { friend: idOf("ava") }), body = { studio, month, game, people: [one], reason: "plays", note: NOTE, owed: 1175 };
+    const { studio, month, game, one } = await finalMonth(db, part === "maker" ? { maker: idOf("ava") } : { friend: idOf("ava") }), body = { studio, month, game, people: rowsOf({ month, game }, one), reason: "plays", note: NOTE, owed: 1175 };
     expect(await hold("ava", body)).toEqual({ status: 409, says: OWN });
     expect(await hold("chip", body)).toEqual({ status: 200, cents: 671 });
     expect((await end("noor", (await row()).id, await ends())).status).toBe(200);
     expect(await row("ava")).toMatchObject({ cents: 671, says: "plays", own: true, note: null, accounts: [], ask: { seat: "first", held: { own: true, note: null, accounts: [] } } });
     expect(JSON.stringify([await room("ava"), await reads("ava", "every_job", deskRoom)])).not.toContain(NOTE);
     expect(await row("sam")).toMatchObject({ own: false, note: NOTE, accounts: [{ cents: 671 }], ask: { held: { own: false, note: NOTE, accounts: [{ cents: 671 }] } } });
+    // The plays behind it are for those who may open them.
+    const plays = `/staff/money-held/plays?month=${month}&game=${game}`, link = async (who: Who) => (await row(who)).ask?.held?.plays;
+    expect([await link("sam"), await link("noor"), await link("ava")]).toEqual([plays, plays, null]);
     // With nobody else at work they see it all.
     await only("ava");
     expect(await row("ava")).toMatchObject({ own: false, note: NOTE, accounts: [{ cents: 671 }] });

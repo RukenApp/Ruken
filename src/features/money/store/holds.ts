@@ -62,6 +62,8 @@ export async function gameMonth(tx: LedgerTx, studio: string, month: Month, game
 /** A whole studio's month, one game's share of it, or the part of that share some accounts brought. */
 export interface ToHold {
   studio: string; month: Month; game: string | null; people: readonly string[] | null;
+  /** What `people` has for an account, when that isn't its id. */
+  keyOf?: (userId: string) => string;
   /** What its maker and everyone who shares it read. */
   says: HoldReason;
   /** What the page said is still owed of that month. The same press twice finds less, so it holds nothing twice. */
@@ -78,7 +80,7 @@ export type HoldProblem = "not-final" | "differs" | "moved" | "on-way" | "sent" 
  * Holds it, under the ledger's lock. Money that was sent is never asked back, so it can take less than what it covers. Whoever has no part in it isn't named.
  * It keeps what it covers, with the accounts that were ticked and what each brought. What a hold covers no other one takes again, also when some of it was sent already.
  */
-export async function holdMoney(tx: LedgerTx, { studio, month, game, people, says, owed }: ToHold, byId: string, now: Date): Promise<{ id: string; cents: number } | HoldProblem> {
+export async function holdMoney(tx: LedgerTx, { studio, month, game, people, keyOf = id => id, says, owed }: ToHold, byId: string, now: Date): Promise<{ id: string; cents: number } | HoldProblem> {
   const found = await studioMonth(tx, studio, month);
   if (!found) return "not-final";
   if (found.owed !== owed) return "moved";
@@ -91,7 +93,7 @@ export async function holdMoney(tx: LedgerTx, { studio, month, game, people, say
     if (people) {
       const accounts = await share.accounts();
       if (!accounts) return "differs";
-      const picked = accounts.filter(({ userId }) => people.includes(userId));
+      const picked = accounts.filter(({ userId }) => people.includes(keyOf(userId)));
       if (picked.length !== new Set(people).size) return "moved";
       ticked = tickedCents(picked, share);
       hours = new Map(picked.map(({ userId, seconds }) => [userId, seconds]));
@@ -177,11 +179,11 @@ export const holdsNamed = async (ids: string[]) => !ids.length ? [] : (await pri
  */
 export async function heldMoney(now: Date) {
   const rows = await prisma().moneyHold.findMany({ where: { state: "held" }, orderBy: [{ at: "asc" }, { id: "asc" }],
-    select: { id: true, studioUserId: true, period: true, cents: true, says: true, byId: true, at: true, game: { select: { name: true } }, parts: { select: { userId: true, cents: true, user: { select: { status: true } } } },
-      accounts: { orderBy: [{ cents: "desc" }, { userId: "asc" }], select: { cents: true, seconds: true, user: { select: { createdAt: true } } } }, cover: { select: { restOfId: true } }, studio: { select: { holds: { where: heldAt(now), select: { until: true } } } } } });
-  return rows.map(({ game, parts, accounts, cover, says, studio: { holds }, ...row }) => {
+    select: { id: true, studioUserId: true, period: true, gameId: true, cents: true, says: true, byId: true, at: true, game: { select: { name: true } }, parts: { select: { userId: true, cents: true, user: { select: { status: true } } } },
+      accounts: { orderBy: [{ cents: "desc" }, { userId: "asc" }], select: { cents: true, seconds: true, user: { select: { createdAt: true } } } }, cover: { select: { restOfId: true } }, studio: { select: { makerPage: { select: { handle: true } }, holds: { where: heldAt(now), select: { until: true } } } } } });
+  return rows.map(({ game, parts, accounts, cover, says, studio: { makerPage, holds }, ...row }) => {
     const ends = holds.map(({ until }) => until?.getTime() ?? Infinity), last = Math.max(...ends);
-    return { ...row, says: reasonHeld(says), game: game?.name ?? null, people: parts.map(({ userId }) => userId), stays: centsOf(parts.filter(({ userId, user }) => userId === CUSTODIAN || user.status === "deleted")),
+    return { ...row, says: reasonHeld(says), game: game?.name ?? null, handle: makerPage?.handle ?? null, people: parts.map(({ userId }) => userId), stays: centsOf(parts.filter(({ userId, user }) => userId === CUSTODIAN || user.status === "deleted")),
       heldAs: cover?.restOfId ?? row.id, accounts: accounts.map(({ cents, seconds, user }) => ({ made: user.createdAt, seconds, cents })), until: ends.length && last < Infinity ? new Date(last) : null };
   });
 }
@@ -199,11 +201,17 @@ export async function gameShares(month: Month, { studio, game, most }: { studio?
   return rows.map(({ gameId, makerUserId, amountCents, game }) => ({ id: gameId!, name: game?.name ?? null, studio: makerUserId, cents: Number(amountCents) }));
 }
 
-/** The accounts behind a game's share, up to `most` of them, the ones who brought the most first: when each was made, and never whose it is. `accounts` is null when nobody can say any more what each brought. */
+/** The accounts behind a game's share, up to `most` of them, the ones who brought the most first: when each was made, and whether it is gone. `accounts` is null when nobody can say any more what each brought. */
 export async function playsBehind(studio: string, month: Month, gameId: string, most: number) {
   const db = prisma(), share = await gameMonth(db, studio, month, gameId);
   if (!share) return null;
   const { cents, weight, left } = share, all = await share.accounts(), shown = all?.slice(0, most) ?? [];
-  const made = new Map((await db.user.findMany({ where: { id: { in: shown.map(({ userId }) => userId) } }, select: { id: true, createdAt: true } })).map(({ id, createdAt }) => [id, createdAt]));
-  return { cents, weight, left, more: (all?.length ?? 0) > most, accounts: all && shown.map(one => ({ ...one, made: made.get(one.userId)! })) };
+  const rows = new Map((await db.user.findMany({ where: { id: { in: shown.map(({ userId }) => userId) } }, select: { id: true, createdAt: true, status: true } })).map(({ id, createdAt, status }) => [id, { made: createdAt, gone: status === "deleted" }]));
+  return { cents, weight, left, more: (all?.length ?? 0) > most, accounts: all && shown.map(one => ({ ...one, ...rows.get(one.userId)! })) };
+}
+
+/** Whose account has this key among those behind a game's share, or null when none does. */
+export async function playerWith(key: string, keyOf: (userId: string) => string, studio: string, month: Month, gameId: string) {
+  const accounts = await (await gameMonth(prisma(), studio, month, gameId))?.accounts();
+  return accounts?.find(({ userId }) => keyOf(userId) === key)?.userId ?? null;
 }

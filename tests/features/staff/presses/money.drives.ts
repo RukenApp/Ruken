@@ -1,7 +1,8 @@
 import { expect } from "bun:test";
 import { addMonths } from "../../../../src/features/money/calendar.ts";
 import { checkedMonth, closedMonth, twoBack } from "../../../support/closed-month.ts";
-import { codeApps, numbersNow } from "../../../support/code-app.ts";
+import { rowKey } from "../../../../src/features/staff/staff.ts";
+import { codeApps, numbersNow, sealKey } from "../../../support/code-app.ts";
 import { disputed } from "../../../support/dispute.ts";
 import type { TestDatabase } from "../../accounts/database.ts";
 import { finalMonth, heldOf } from "../../../support/final-month.ts";
@@ -76,8 +77,12 @@ export const drives: Drive[] = [
   } },
   // Held payouts. A Checker holds too, and only those who may move money end one.
   { press: "POST /api/staff/money/holds", action: "hold.make", room: "money_held", limit: standing, make: async db => {
-    const { studio, month, game, one } = await finalMonth(db), body = { studio, month, game, people: [one], reason: "plays", note: words, owed: 1175 };
+    const { studio, month, game, one } = await finalMonth(db), body = { studio, month, game, people: [rowKey(sealKey, month, game)(one)], reason: "plays", note: words, owed: 1175 };
     return { params: {}, body, stale: { ...body, owed: 1174 }, subject: { kind: "hold", id: expect.any(String) as string }, why: words, detail: { cents: 671, reason: "plays" } };
+  } },
+  { press: "POST /api/staff/money/plays", action: "account.whose", room: "money_held", limit: "api:staff:whose:", again: true, alone: true, make: async db => {
+    const { studio, month, game, one } = await finalMonth(db), body = { studio, month, game, account: rowKey(sealKey, month, game)(one), why: "money" };
+    return { params: {}, body, stale: { ...body, account: "another" }, subject: { kind: "account", id: one }, why: "Money", detail: { why: "money" } };
   } },
   { press: "PUT /api/staff/money/holds/[hold=id]", action: "ask.make", room: "money_held", limit: standing, make: async db => {
     const { id } = await heldOf(db, await finalMonth(db));
