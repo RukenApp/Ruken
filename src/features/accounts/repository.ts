@@ -864,7 +864,7 @@ function removedGames(makerUserId: string) {
 /**
  * Marks this person's games as leaving, under their locks and before any file is deleted, and answers the public id of each that is
  * off Ruken. One of those has no live files from now on, so taking back its take-down can't put it up again. And nothing that waits
- * for staff, an extra included, can be let in once its files are about to go.
+ * for staff, an extra or an achievement included, can be let in once its files are about to go.
  */
 export async function leaveGames(tx: Prisma.TransactionClient, userId: string) {
   // In the order a decision day takes them.
@@ -872,7 +872,9 @@ export async function leaveGames(tx: Prisma.TransactionClient, userId: string) {
   const removed = removedGames(userId);
   await tx.game.updateMany({ where: removed, data: { livePullId: null } });
   await tx.game.updateMany({ where: { makerUserId: userId, pendingSince: { not: null } }, data: { pendingSince: null } });
-  await tx.extraDraft.updateMany({ where: { state: "waiting", game: { makerUserId: userId } }, data: { state: "draft" } });
+  const back = { where: { state: "waiting" as const, game: { makerUserId: userId } }, data: { state: "draft" as const } };
+  await tx.extraDraft.updateMany(back);
+  await tx.achievementDraft.updateMany(back);
   return (await tx.game.findMany({ where: removed, select: { publicId: true } })).map(game => game.publicId);
 }
 
