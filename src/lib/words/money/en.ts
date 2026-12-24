@@ -250,7 +250,7 @@ export const words = {
     extra: "When you buy an extra", fees: feesFirst, ruken: "Ruken",
     play: "When members play", playLine: "Half of every membership goes into the makers' pool. Each member's part goes to the games they played, by how long they played each one.",
     fan: "A studio that brings someone new to Ruken gets half of what that member adds to the pool, for 12 months.",
-    inside: (studio: string) => `Inside ${studio}`, member: "A team member", left: "Someone who left", failed: "This page didn't load",
+    inside: (studio: string) => `Inside ${studio}`, member: "A team member",
   },
   // One line each, on pages that have words of their own.
   home: { title: "Money", none: "No money yet", soFar: (month: string, amount: string) => `${month} so far: ${amount}`, asked: "Shares wait for your answer" },

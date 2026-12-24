@@ -5,6 +5,7 @@ import { privacyParts } from "../../../src/features/pages/long-read.ts";
 import { pickLegalWords } from "../../../src/lib/words/legal/index.ts";
 import { load } from "../../../src/routes/(public)/privacy/+page.server.ts";
 import { POST } from "../../../src/routes/api/money/shares/+server.ts";
+import { load as split } from "../../../src/routes/[handle=at]/money/+page.server.ts";
 import { load as form } from "../../../src/routes/studio/money/shares/+page.server.ts";
 
 const production = { auth: { production: true } }, preview = { auth: { production: false } }, origin = "https://test.ruken.invalid";
@@ -29,14 +30,15 @@ it("says who shares a studio's money on Privacy, letter for letter, only where s
   expect([await says(production), await says(preview)]).toEqual([SHARES_SINCE !== null, true]);
 });
 
-it("takes no ask and has no form while it is shut, whoever comes", async () => {
-  // There is no database here, so either would fail if it looked for anything first.
+it("takes no ask and has no form and no public page while it is shut, whoever comes", async () => {
+  // There is no database here, so each would fail if it looked for anything first.
   if (SHARES_SINCE !== null) return;
   for (const viewer of [null, { userId: "maker" }]) {
     const url = new URL("/api/money/shares", origin), locals = { viewer, held: null, root: production };
     const request = new Request(url, { method: "POST", headers: { origin, "content-type": "application/json" }, body: '{"people":[],"instead":null}' });
     expect((await POST({ request, url, locals } as never)).status).toBe(404);
     await expect((async () => form({ url, request, setHeaders: () => {}, locals } as never))()).rejects.toMatchObject({ status: 404 });
+    await expect((async () => split({ params: { handle: "@pixelfern" }, setHeaders: () => {}, locals } as never))()).rejects.toMatchObject({ status: 404 });
   }
 });
 

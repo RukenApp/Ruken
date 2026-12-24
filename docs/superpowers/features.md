@@ -807,9 +807,11 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 
 ### D3. Sharing a studio's money
 
-- Shut in production until the owner's date: nobody can ask, and Privacy doesn't have the line. The gate is `SHARES_SINCE` in `src/features/money/shares.ts`, checked by `tests/features/money/shares-open.test.ts`, with the Privacy line letter for letter.
+- Shut in production until the owner's date: nobody can ask, no studio has a public split page, and Privacy doesn't have the line. The gate is `SHARES_SINCE` in `src/features/money/shares.ts`, checked by `tests/features/money/shares-open.test.ts`, with the Privacy line letter for letter.
 - `tests/journeys/money/shares.pw.ts` › `two people agree new shares and they start next month`
 - `tests/journeys/money/shares.pw.ts` › `one no keeps the old shares`
+- `tests/journeys/money/split.pw.ts` › `anyone sees shares and no amounts`
+- The public split page, `/@…/money`, at the four layouts, with ten people with long names and with someone whose name isn't shown: the stories of `Pages/How a studio's money is shared`, checked by `tests/stories/split-page.pw.ts` and the catalogue. Who may open it, and the whole of what its data holds: `tests/features/money/split-page.pg.ts`. Whose names it shows: `tests/features/money/shares.pg.ts`.
 - The form in every state at the four layouts with one main button, and the two parts that Money places, `ShareAsks` and `SharesCard`: the stories of `Studio/Who gets a share`, checked by `tests/stories/studio-shares.pw.ts` and the catalogue. No page places the two parts until F1's Money page is joined.
 - Who may ask, what is wrong with an ask, a changed ask that takes the old one's place, an ask that ends when someone in it closes their account, and what each person sees of it: `tests/features/money/shares.pg.ts` and `tests/features/money/shares-routes.pg.ts`. The origin, the sign-in and the shape of a press: `tests/features/money/shares-routes.test.ts`.
 
