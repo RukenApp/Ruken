@@ -34,7 +34,9 @@ CREATE TABLE "LockedPostDeleted" (
 
 CREATE TABLE "FanClip" (
     "postId" TEXT NOT NULL,
-    "round" INTEGER NOT NULL DEFAULT 1,
+    "uploads" INTEGER NOT NULL DEFAULT 0,
+    "round" INTEGER NOT NULL DEFAULT 0,
+    "cameAt" TIMESTAMPTZ,
     "says" TEXT,
     "failed" TEXT,
     "type" TEXT NOT NULL,
@@ -190,7 +192,11 @@ ALTER TABLE "CreatorPost" ADD CONSTRAINT "CreatorPost_why_check"
 ALTER TABLE "CreatorPost" ADD CONSTRAINT "CreatorPost_down_check"
     CHECK (("downAt" IS NOT NULL) = ("why" IS NOT NULL AND "shownAt" IS NOT NULL) AND ("downAt" IS NULL) = ("downById" IS NULL));
 
+-- Each upload takes the next number when it starts, and the clip has the number of the one whose file is here. Before the first there is none.
 ALTER TABLE "FanClip" ADD CONSTRAINT "FanClip_round_check"
+    CHECK ("round" BETWEEN 0 AND "uploads" AND ("round" > 0 OR "cameAt" IS NULL));
+
+ALTER TABLE "FanClipSent" ADD CONSTRAINT "FanClipSent_round_check"
     CHECK ("round" >= 1);
 
 ALTER TABLE "FanClip" ADD CONSTRAINT "FanClip_failed_check"
@@ -266,7 +272,8 @@ CREATE TRIGGER "CreatorPost_forward_only_truncate" BEFORE TRUNCATE ON "CreatorPo
 -- was taken down, with a reason alone it was sent back, and with a time alone people could see it. It goes back there with the reason it
 -- had, and a stream that was live is over. With neither it still waited for its look, or had waited too long, and the rest of that look says.
 -- A clip that its creator deleted meanwhile is deleted, whatever it was. A clip goes to be made once for each time it is sent, and each
--- time has a row, so no clip goes uncounted and no two have one key.
+-- time has a row, so no clip goes uncounted. What is shown for the first time is the clip that was sent last, so nobody sees one that
+-- wasn't looked at.
 CREATE FUNCTION "CreatorPost_moves"() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
     may text[];
@@ -282,11 +289,6 @@ BEGIN
         WHEN NEW."state" = 'sent_back' THEN ARRAY['why']
         WHEN NEW."state" = 'shown' AND OLD."shownAt" IS NULL THEN ARRAY['shownAt', 'why']
         ELSE ARRAY['why', 'downAt', 'downById'] END;
-    IF NEW."state" = 'making' AND NOT EXISTS (SELECT FROM "FanClip" JOIN "FanClipSent" USING ("postId", "round")
-            WHERE "postId" = OLD."id" AND "at" = NEW."sentAt" AND (OLD."sentAt" IS NULL OR "at" > OLD."sentAt")) THEN
-        RAISE EXCEPTION 'post %: no row says that this clip was sent then', OLD."id"
-            USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME;
-    END IF;
     IF OLD."state" = 'locked' THEN
         may := ARRAY['state', 'lockedAt'] || CASE
             WHEN NEW."state" = 'sent_back' AND OLD."why" IS NULL THEN ARRAY['why']
@@ -306,6 +308,13 @@ BEGIN
     END IF;
     IF to_jsonb(NEW) - may IS DISTINCT FROM to_jsonb(OLD) - may THEN
         RAISE EXCEPTION 'post %: moving % → % may only change %', OLD."id", OLD."state", NEW."state", array_to_string(may, ', ')
+            USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME;
+    END IF;
+    IF (NEW."state" = 'making' OR NEW."state" = 'shown' AND OLD."shownAt" IS NULL)
+        AND NOT EXISTS (SELECT FROM "FanClip" JOIN "FanClipSent" USING ("postId", "round")
+            WHERE "postId" = OLD."id" AND "cameAt" IS NOT NULL AND "at" = NEW."sentAt"
+                AND (NEW."state" = 'shown' OR OLD."sentAt" IS NULL OR "at" > OLD."sentAt")) THEN
+        RAISE EXCEPTION 'post %: no row says that this clip was sent then', OLD."id"
             USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME;
     END IF;
     RETURN NEW;
@@ -351,6 +360,42 @@ $$;
 
 CREATE TRIGGER "FanClip_of_clip" BEFORE INSERT ON "FanClip"
     FOR EACH ROW EXECUTE FUNCTION "FanClip_of_clip"();
+
+-- What was looked at is what people see. So a clip's file and its words change only while its post is a draft, was sent back or failed, and
+-- its number only goes up. Another file is another number, with nothing measured yet. One that was never sent can go again, and the words of
+-- a deleted post go. What the encoder measured is written at any time. It takes the post's lock, so two tabs come one after the other.
+-- Whoever writes to both rows takes the post first, or this and a move could wait for each other.
+CREATE FUNCTION "FanClip_changes"() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+    measured CONSTANT text[] := ARRAY['failed', 'width', 'height', 'durationMs', 'sizes', 'encodedAt', 'tries'];
+    may text[] := measured;
+    now_is "CreatorPostState";
+BEGIN
+    IF to_jsonb(NEW) - measured = to_jsonb(OLD) - measured THEN
+        RETURN NEW;
+    END IF;
+    SELECT "state" INTO now_is FROM "CreatorPost" WHERE "id" = OLD."postId" FOR NO KEY UPDATE;
+    IF now_is = 'deleted' AND NEW."says" IS NULL THEN
+        may := may || ARRAY['says'];
+    ELSIF now_is IN ('draft', 'sent_back', 'failed') AND NEW."uploads" >= OLD."uploads" THEN
+        may := may || ARRAY['uploads', 'says'];
+        IF NEW."round" > OLD."round" AND NEW."cameAt" IS NOT NULL AND NEW."tries" = 0 AND cardinality(NEW."sizes") = 0
+            AND num_nonnulls(NEW."failed", NEW."width", NEW."height", NEW."durationMs", NEW."encodedAt") = 0 THEN
+            may := may || ARRAY['round', 'cameAt', 'type', 'bytes'];
+        ELSIF NEW."cameAt" IS NULL AND NOT EXISTS (SELECT FROM "FanClipSent" WHERE "postId" = OLD."postId" AND "round" = OLD."round") THEN
+            may := may || ARRAY['cameAt'];
+        END IF;
+    END IF;
+    IF to_jsonb(NEW) - may IS DISTINCT FROM to_jsonb(OLD) - may THEN
+        RAISE EXCEPTION 'post %: while it is % its clip can''t change like that', OLD."postId", now_is
+            USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER "FanClip_changes" BEFORE UPDATE ON "FanClip"
+    FOR EACH ROW EXECUTE FUNCTION "FanClip_changes"();
 
 CREATE TRIGGER "FanClipSent_append_only" BEFORE UPDATE OR DELETE ON "FanClipSent"
     FOR EACH ROW EXECUTE FUNCTION reject_append_only_change('FanClipSent');

@@ -1,24 +1,30 @@
 import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
+import type { Gate } from "../../../src/features/creators/gates.ts";
 import * as limits from "../../../src/features/creators/limits.ts";
-import type { Hidden, PostState } from "../../../src/features/creators/ports.ts";
+import type { PostState } from "../../../src/features/creators/ports.ts";
 import * as states from "../../../src/features/creators/states.ts";
+import { TestClock } from "../../support/test-clock.ts";
 
-const { afterLock, canSee, harmHides, hiddenBy, mayMove, MOVES } = states;
+const { afterLock, canSee, factsOf, harmHides, hiddenBy, mayMove, MOVES } = states;
 type Facts = states.PostFacts;
-type Change = Partial<Omit<Facts, "creator" | "game">> & { creator?: Partial<Facts["creator"]>; game?: Partial<Facts["game"]> };
+type Rows = states.PostRows;
+/** `open`: the gates that are open that day on ruken.io. */
+type Change = Partial<Omit<Rows, "creator" | "game">> & { creator?: Partial<Rows["creator"]>; game?: Partial<Rows["game"]>; open?: Gate[] };
+type Why = ReturnType<typeof hiddenBy>;
 
 const sql = readFileSync("prisma/migrations/20261227090000_slice10a_clips/migration.sql", "utf8");
 
+const now = new TestClock("2027-06-01T12:00:00Z"), ago = (ms: number) => new Date(now.epochMs() - ms);
 /** A post that everybody can see, but for what a test changes. */
-function post({ creator, game, ...change }: Change = {}): Facts {
-  const kind = change.kind ?? "clip";
-  return {
-    id: "post", kind, state: kind === "clip" ? "shown" : "live", open: true, gone: false, encoded: kind === "clip", harm: [], reported: false,
-    switchedOff: false, young: true, ...change,
+function post({ creator, game, open = ["uploads", "young", "streams"], ...change }: Change = {}): Facts {
+  const kind = change.kind ?? "clip", clip = kind === "clip", day = (one: Gate) => open.includes(one) ? "2027-06-01" : null;
+  return factsOf({ auth: { production: true } }, {
+    id: "post", kind, state: clip ? "shown" : "live", gone: false, round: clip ? 2 : null, seenAt: clip ? null : ago(60_000), encoded: clip, harm: [], reported: false,
+    switchedOff: false, ...change,
     creator: { id: "creator", ageBand: "adult", here: true, stopped: false, ...creator },
     game: { makerId: "maker", ageRating: "age_3", out: true, takesPosts: true, apart: false, ...game },
-  };
+  }, now, { uploads: day("uploads"), young: day("young"), streams: day("streams"), playerHere: null, brings: null, pool: null });
 }
 const person = (userId = "viewer", more: Partial<states.Person> = {}, limited: Partial<Record<"apart" | "muted" | "restrictedBy", string[]>> = {}): states.Person => ({
   userId, ageBand: "adult", ...more, apart: { apart: new Set(limited.apart), muted: new Set(limited.muted), restrictedBy: new Set(limited.restrictedBy) },
@@ -27,6 +33,7 @@ type Eyes = ("anyone" | "creator" | "staff" | null)[];
 /** Whether a member, a visitor, its creator and staff with a report of it see a post, and as whom. */
 const who = (one: Facts): Eyes => [canSee(person(), one), canSee(null, one), canSee(person("creator"), one), canSee("reports", { ...one, reported: true })].map(seen => seen?.as ?? null);
 const everybody: Eyes = ["anyone", "anyone", "creator", "staff"], theirs: Eyes = [null, null, "creator", "staff"], nobody: Eyes = [null, null, null, null];
+const harm = [{ last: null, again: false }];
 
 describe("who sees a post", () => {
   it("shows only one that is up, and its creator every one but a deleted one", () => {
@@ -43,8 +50,13 @@ describe("who sees a post", () => {
     expect(canSee("reports", post({ kind: "stream" }))).toBeNull();
   });
 
-  it("tells the creator of a locked one only that we are checking it, with no file", () => {
-    expect(canSee(person("creator"), post({ state: "locked" }))).toMatchObject({ state: "checking", files: null, hidden: null });
+  it("tells the creator of a locked one only that we are checking it: no file and no reason, whatever is so", () => {
+    for (const kind of ["clip", "stream"] as const) {
+      const told = canSee(person("creator"), post({ kind, state: "locked" }));
+      expect(told, kind).toMatchObject({ state: "checking", hidden: null, files: null, round: null });
+      for (const change of [{ encoded: false }, { harm, reported: true }, { game: { apart: true } }, { creator: { stopped: true } }, { switchedOff: true }])
+        expect(canSee(person("creator"), post({ kind, state: "locked", ...change })), `${kind} ${JSON.stringify(change)}`).toEqual(told);
+    }
     expect(canSee(person("creator"), post({ state: "waiting" }))).toMatchObject({ state: "waiting", files: "asked" });
   });
 
@@ -53,29 +65,47 @@ describe("who sees a post", () => {
     for (const state of ["locked", "ended", "taken_down"] as const) expect(who(post({ kind: "stream", state, gone: true })), state).toEqual(nobody);
   });
 
-  it("shows nobody a post whose gate is shut, its creator among them", () => {
-    for (const kind of ["clip", "stream"] as const) expect(who(post({ kind, open: false }))).toEqual(nobody);
+  it("shows nobody a post whose gate is shut, its creator among them, whatever other gate is open", () => {
+    expect(who(post({ open: ["young", "streams"] }))).toEqual(nobody);
+    expect(who(post({ kind: "stream", open: ["uploads", "young"] }))).toEqual(nobody);
+    for (const kind of ["clip", "stream"] as const) expect(who(post({ kind, open: [] })), kind).toEqual(nobody);
+  });
+
+  it("calls a stream over once it wasn't seen on the air for 5 minutes, though nobody ended it", () => {
+    const state = (seenAt: Date | null) => [person(), person("creator")].map(asker => canSee(asker, post({ kind: "stream", seenAt }))?.state);
+    expect(state(ago(0))).toEqual(["live", "live"]);
+    expect(state(ago(limits.LIVE_FOR_MS))).toEqual(["live", "live"]);
+    expect(state(ago(limits.LIVE_FOR_MS + 1))).toEqual(["ended", "ended"]);
+    expect(state(null)).toEqual(["ended", "ended"]);
+    expect(canSee(person("creator"), post({ kind: "stream", state: "taken_down", seenAt: null }))).toMatchObject({ state: "taken_down" });
   });
 
   it("hides one that is up for each reason, from everybody but its creator and staff", () => {
-    const harm = [{ last: null, again: false }];
-    const both: [Hidden, Change][] = [
+    const both: [Why, Change][] = [
       ["harm", { harm }], ["creator", { creator: { here: false } }], ["game", { game: { out: false } }], ["maker_off", { game: { takesPosts: false } }],
       ["apart", { game: { apart: true } }], ["age", { creator: { ageBand: "under16" }, game: { ageRating: "age_16" } }],
     ];
     for (const kind of ["clip", "stream"] as const) for (const [why, change] of [...both,
-      ...kind === "clip" ? [["sizes", { encoded: false }], ["young", { young: false, creator: { ageBand: "under18" } }]] as [Hidden, Change][]
+      ...kind === "clip" ? [["sizes", { encoded: false }], ["young", { open: ["uploads", "streams"], creator: { ageBand: "under18" } }]] as [Why, Change][]
         // A stream by somebody under 18 stays hidden, also once they can post clips.
-        : [["stopped", { creator: { stopped: true } }], ["switch", { switchedOff: true }], ["young", { creator: { ageBand: "under18" } }]] as [Hidden, Change][],
+        : [["stopped", { creator: { stopped: true } }], ["switch", { switchedOff: true }], ["young", { creator: { ageBand: "under18" } }]] as [Why, Change][],
     ]) {
       const one = post({ ...change, kind }), wanted = why === "age" && kind === "stream" ? "young" : why;
       expect(hiddenBy(one), `${kind} ${why}`).toBe(wanted);
       expect(who(one), `${kind} ${why}`).toEqual(theirs);
-      expect(canSee(person("creator"), one)).toMatchObject({ hidden: wanted });
+      expect(canSee(person("creator"), one)).toMatchObject({ hidden: wanted && ["maker_off", "apart", "age"].includes(wanted) ? "game" : wanted });
     }
     // What is only for streams never hides a clip.
     expect(who(post({ creator: { stopped: true }, switchedOff: true }))).toEqual(everybody);
     expect(who(post({ kind: "stream" }))).toEqual(everybody);
+  });
+
+  it("answers a creator the same when their maker blocked them, takes no posts or took the game off, so a block tells them nothing", () => {
+    for (const kind of ["clip", "stream"] as const) for (const asker of [person("creator"), "reports"] as const) {
+      const told = canSee(asker, post({ kind, reported: true, game: { out: false } }));
+      expect(told).toMatchObject({ hidden: "game" });
+      for (const game of [{ apart: true }, { takesPosts: false }, { apart: true, takesPosts: false }]) expect(canSee(asker, post({ kind, reported: true, game })), kind).toEqual(told);
+    }
   });
 
   it("goes by the viewer's age against the game's", () => {
@@ -105,6 +135,12 @@ describe("who sees a post", () => {
     expect([files(person(), {}), files(null, {}), files(person("creator"), {})]).toEqual(["signed", "signed", "signed"]);
     expect([files("reports", {}), files(person("creator"), { state: "sent_back" }), files(person("creator"), { game: { takesPosts: false } })]).toEqual(["asked", "asked", "asked"]);
     expect([files(person(), { kind: "stream" }), files(person("creator"), { kind: "stream" })]).toEqual([null, null]);
+  });
+
+  it("names the clip that is here with its files, and has neither for a draft with no file yet", () => {
+    expect(canSee(null, post({ round: 3 }))).toMatchObject({ files: "signed", round: 3 });
+    expect(canSee(person("creator"), post({ state: "draft", round: 1 }))).toMatchObject({ files: "asked", round: 1 });
+    expect(canSee(person("creator"), post({ state: "draft", round: null }))).toMatchObject({ state: "draft", files: null, round: null });
   });
 });
 

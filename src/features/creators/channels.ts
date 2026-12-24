@@ -11,7 +11,7 @@ export const linkChannel: (root: AppRoot, viewer: Viewer, place: Place, clock?: 
 /** What the way back came to. `taken`: another member linked that channel. */
 export const finishLink: (root: AppRoot, viewer: Viewer, place: Place, back: { state: string; code: string | null }, clock?: Clock) =>
   Promise<"linked" | "said-no" | "stale" | "taken" | "kept" | "down"> = notBuilt;
-/** Ends any stream of it and forgets the channel. False when there was none. */
+/** Ends any stream of it and forgets the channel. False when there was none. It asks no gate, so it works also once that is shut again. */
 export const unlinkChannel: (userId: string, place: Place, clock?: Clock) => Promise<boolean> = notBuilt;
 /** Lets a creator's streams show again after one was taken down or locked. `postId` is that stream. False when they weren't stopped. Unit A9. */
 export const letChannelOn: (staffId: string, postId: string, clock?: Clock) => Promise<boolean> = notBuilt;

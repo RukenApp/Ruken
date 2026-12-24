@@ -1,6 +1,7 @@
 import { expect, it } from "bun:test";
 import { streamsOf } from "../../../src/features/creators/adapters.ts";
-import { gate, ROUTES, SINCE, type Address, type Gate } from "../../../src/features/creators/gates.ts";
+import { gate, NO_GATE, ROUTES, SINCE, type Address, type Gate } from "../../../src/features/creators/gates.ts";
+import { environmentOf } from "../../../src/features/shell/errors.ts";
 import { TestClock } from "../../support/test-clock.ts";
 
 const production = { auth: { production: true } }, preview = { auth: { production: false } };
@@ -16,6 +17,22 @@ it("is shut in production, each gate and each address, and open in a preview", (
   }
   // As they are today. The change that opens one moves its line here.
   expect(gates.filter(one => SINCE[one] !== null)).toEqual([]);
+});
+
+it("is shut on Ruken's own address and on the Worker's, each of the six, as the hooks name them", () => {
+  // `rootOf()` gets `production` in just this way.
+  for (const host of ["ruken.io", "ruken.ruken-beta.workers.dev"]) {
+    const root = { auth: { production: environmentOf(host) === "production" } };
+    for (const door of gates) expect(gate(root, door, undefined, shut, first), `${door} on ${host}`).toBe(false);
+  }
+  // Nor is it open where nobody said which it is.
+  for (const door of gates) expect(gate({ auth: {} as { production: boolean } }, door, undefined, shut, first), door).toBe(false);
+});
+
+it("asks no gate for cleaning up, for deleting one's own post or for unlinking one's own channel", () => {
+  expect(NO_GATE).toEqual({ "/jobs/creators": ["POST"], "/api/creators/posts/[post=id]": ["DELETE"], "/api/creators/streams/[place=place]": ["DELETE"] });
+  // The job has nothing else, so no gate is named for it. What else the two others take asks theirs.
+  expect(Object.keys(NO_GATE).filter(address => !(address in ROUTES))).toEqual(["/jobs/creators"]);
 });
 
 it("opens at the start of its day, and only what is behind it", () => {
