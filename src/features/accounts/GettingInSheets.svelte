@@ -75,6 +75,8 @@
   let tries = 0;
   let timer: ReturnType<typeof setInterval>;
   let request: AbortController | undefined;
+  /** The number a parent's text was asked for when no answer came. The text may have gone. */
+  let unanswered = "";
   const checking = $derived(sheet === "code" || sheet === "newpw");
   const busy = $derived($formMachine === "sending" || $challenge === "checking" || ["checking","sending","saving"].includes(reason));
   const drawn = $derived(reason || (sheet === "young" ? "too-young" : sheet === "nocountry" ? "country-closed" :
@@ -174,9 +176,10 @@
       step === "signin" || step === "newpw" ? { step, ...fields, password, code: digits } :
       step === "code" ? { step, ...fields, code: digits } : { step, ...fields };
     const route = step === "nocountry" ? "country-waitlist" : step === "parent" ? "parent-ask" : "getting-in";
-    request = new AbortController();
-    const late = AbortSignal.timeout(WAIT_BUDGET_MS);
-    const signal = AbortSignal.any([request.signal, late]);
+    const sending = request = new AbortController();
+    const { signal } = sending;
+    let late = false;
+    const limit = setTimeout(() => { late = true; sending.abort(); }, WAIT_BUDGET_MS);
     try {
       if (sheet === "parentsent") {
         const cancelled = await fetch("/api/accounts/parent-ask", { method: "DELETE", signal });
@@ -187,8 +190,8 @@
       // Signed out since this sheet opened, as when the answer that removed the account never came. The page then starts over.
       if (response.status === 401 && step === "about") return location.reload();
       const result = response.ok ? await response.json() : { outcome: response.status === 429 ? "many" : response.status === 400 ? "badphone" : "failed" };
-      if (request.signal.aborted) return;
-      const outcome = result.told ? "told" : result.outcome;
+      if (signal.aborted && !late) return;
+      const outcome = result.told ? "told" : result.outcome === "waiting" && number === unanswered ? "texted" : result.outcome;
       if (outcome === "joining-closed") {
         if (verify) challenge = code.create();
         else formMachine.send("wrong");
@@ -233,11 +236,12 @@
         default: reason = outcome;
       }
     } catch {
-      if (request.signal.aborted) return;
+      if (signal.aborted && !late) return;
+      if (step === "parent") unanswered = number;
       if (verify) challenge = code.create();
-      else if (formMachine.can("offline")) formMachine.send(late.aborted ? "wrong" : "offline");
-      reason = late.aborted ? "failed" : "noconn";
-    }
+      else if (formMachine.can("offline")) formMachine.send(late ? "wrong" : "offline");
+      reason = late ? "failed" : "noconn";
+    } finally { clearTimeout(limit); }
   }
 
   const primary = $derived({

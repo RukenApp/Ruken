@@ -11,7 +11,7 @@
   import IconButton from "../../lib/ui/IconButton.svelte";
   import TextArea from "../../lib/ui/TextArea.svelte";
   import { getWords } from "../../lib/ui/words.ts";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { waitOrLeave } from "../../lib/machines/budget.ts";
   import type { GamePreview } from "./ports.ts";
 
   let { game, side, muted, ready, offline, full, canFull, onfull, onmute, onkeep, onback, onrestart,
@@ -70,7 +70,7 @@
     const result = await fetch("/api/games/" + encodeURIComponent(game.slug) + "/report", {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ reason, note: details }),
-      signal: AbortSignal.any([abort.signal, AbortSignal.timeout(WAIT_BUDGET_MS)]),
+      signal: waitOrLeave(abort.signal),
     }).catch(() => null);
     if (abort.signal.aborted) return;
     if (result?.ok) show(unsafe ? "problemsent.unsafe" : "problemsent");

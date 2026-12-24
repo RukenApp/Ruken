@@ -3,7 +3,7 @@
   import { onMount, tick, untrack } from "svelte";
   import { SvelteMap, SvelteURLSearchParams } from "svelte/reactivity";
   import { followMaker } from "../actions/actions.browser.ts";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { waitOrLeave } from "../../lib/machines/budget.ts";
   import Button from "../../lib/ui/Button.svelte";
   import Card from "../../lib/ui/Card.svelte";
   import Tabs from "../../lib/ui/Tabs.svelte";
@@ -45,7 +45,7 @@
     const query = new SvelteURLSearchParams({ tab, q });
     if (cursor) query.set("cursor", cursor);
     try {
-      const signal = AbortSignal.any([current.signal, AbortSignal.timeout(WAIT_BUDGET_MS)]);
+      const signal = waitOrLeave(current.signal);
       const response = await fetch("/api/pages/" + handle + "/follows?" + query, { signal });
       if (!response.ok) throw new Error();
       const page: FollowPage = await response.json();

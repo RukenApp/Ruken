@@ -21,7 +21,8 @@
   "triggers": { "crons": ["17 9 * * *", "0 * * * *"] },
   // The Worker runs beside the database, which is in this AWS region: a page asks it many questions one after another,
   // and from far away each one is a trip across the world. Only pages and calls move. Static files still come from near
-  // the visitor, and `request.cf` and the visitor's address still tell of the visitor. The crons run anywhere.
+  // the visitor, and `request.cf` and the visitor's address still tell of the visitor (tried with the preview site running
+  // in Sydney). The crons run anywhere.
   "placement": { "region": "aws:us-east-2" },
   // Cloudflare's connection pool in front of Neon. The id names a setting in the owner's account, not a credential.
   "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "eb64483c638e4f5eab2ce9dd1b7ea081" }],

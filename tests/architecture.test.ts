@@ -319,6 +319,10 @@ it("the accounts country table is the only country list", () => {
   })).toEqual([]);
 });
 
+it("never uses AbortSignal.any, which the oldest browsers Ruken is built for don't have: waitOrLeave does the same", () => {
+  expect(sourceFiles.filter(path => /AbortSignal\s*\.\s*any\s*\(/.test(readFileSync(path, "utf8")))).toEqual([]);
+});
+
 it("imports UI components directly, never through the folder or index", () => {
   const wrong: string[] = [];
   for (const path of sourceFiles) {

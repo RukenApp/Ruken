@@ -1,10 +1,10 @@
 // The machines that run something: Loader's wait budget (spec section 9: no spinner without an end) and Command's
 // device-made id and leaving mid-request (spec section 11; spec 2026-12-12 Edge cases). Clocks are injected.
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
 import { fakeClock } from "../../support/clock.ts";
 import { startLoad } from "../../../src/lib/machines/loader.ts";
 import { startCommand } from "../../../src/lib/machines/command.ts";
-import { WAIT_BUDGET_MS } from "../../../src/lib/machines/budget.ts";
+import { WAIT_BUDGET_MS, waitOrLeave } from "../../../src/lib/machines/budget.ts";
 
 /** A promise a test settles by hand. */
 function later<T>() {
@@ -151,5 +151,39 @@ describe("startCommand", () => {
     save.tap();
     await tick();
     expect(save.machine.state).toBe("failed");
+  });
+});
+
+describe("waitOrLeave, in a browser without AbortSignal.any", () => {
+  /** Makes a signal with that function gone and the budget's own signal in the test's hands. */
+  function make(leaving: AbortSignal) {
+    const budget = new AbortController();
+    const any = Object.getOwnPropertyDescriptor(AbortSignal, "any")!;
+    const timeout = spyOn(AbortSignal, "timeout").mockReturnValue(budget.signal);
+    Reflect.deleteProperty(AbortSignal, "any");
+    try {
+      return { signal: waitOrLeave(leaving), budget, waits: timeout.mock.calls };
+    } finally {
+      Object.defineProperty(AbortSignal, "any", any);
+      timeout.mockRestore();
+    }
+  }
+
+  it("stops when the screen goes", () => {
+    const screen = new AbortController(), { signal } = make(screen.signal);
+    expect(signal.aborted).toBe(false);
+    screen.abort("gone");
+    expect(signal).toMatchObject({ aborted: true, reason: "gone" });
+  });
+
+  it("stops when the wait budget is over, and says why", () => {
+    const { signal, budget, waits } = make(new AbortController().signal);
+    expect(waits).toEqual([[WAIT_BUDGET_MS]]);
+    budget.abort("late");
+    expect(signal).toMatchObject({ aborted: true, reason: "late" });
+  });
+
+  it("is already stopped for a screen that has gone", () => {
+    expect(make(AbortSignal.abort("gone")).signal).toMatchObject({ aborted: true, reason: "gone" });
   });
 });

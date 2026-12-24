@@ -130,7 +130,9 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 ## Accounts and getting in (slice 3)
 
 - `tests/journeys/accounts-signin.pw.ts` › `sign in works for existing accounts, pauses after ten wrong tries, and password reset by text signs back in`
-- `tests/journeys/accounts-signin.pw.ts` › `signing in gives up when no answer comes, keeps what was typed and tries again`
+- `tests/journeys/accounts-signin.pw.ts` › `signing in gives up when no answer comes, keeps what was typed and tries again, on the oldest browsers too`
+- `tests/journeys/accounts-signup.pw.ts` › `a parent's text whose answer was lost is not called a failure on the next try`
+- A checked code always ends with a whole account, even when the sheet was closed: `tests/features/accounts/accounts.pg.ts` › `checks the code and saves the password in work that outlives a closed sheet`
 - `tests/journeys/accounts-signup.pw.ts` › `an adult visitor signs up with code, name, handle suggestions, and country then returns to their destination`
 - `tests/journeys/accounts-signup.pw.ts` › `an under-13 birth date shows the age refusal and stores nothing`
 - `tests/journeys/accounts-signup.pw.ts` › `a 13-year-old in Quebec sees the age refusal, which says 14, and nothing is stored or texted`

@@ -3,7 +3,7 @@
   import Card from "../../lib/ui/Card.svelte";
   import Button from "../../lib/ui/Button.svelte";
   import { getWords } from "../../lib/ui/words.ts";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { waitOrLeave } from "../../lib/machines/budget.ts";
   import type { Gate, Mark } from "./page.ts";
   let { marks, initial = "start", onclose, onplay }: {
     marks: Mark[]; initial?: Gate; onclose?: () => void; onplay?: () => void;
@@ -24,7 +24,7 @@
       const response = await fetch("/api/accounts/age-check/start", {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ next: location.pathname + "?checked=1" }),
-        signal: AbortSignal.any([abort.signal, AbortSignal.timeout(WAIT_BUDGET_MS)]),
+        signal: waitOrLeave(abort.signal),
       });
       if (!response.ok) throw new Error();
       const result = await response.json();

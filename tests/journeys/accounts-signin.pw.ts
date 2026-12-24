@@ -5,6 +5,7 @@ import { openApp } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
 import { accountsOf } from "../../src/features/accounts/accounts.ts";
 import { createFakeTexter } from "../../src/lib/server/text.ts";
+import { WAIT_BUDGET_MS } from "../../src/lib/machines/budget.ts";
 import { words } from "../../src/lib/words/en.ts";
 
 test("sign in works for existing accounts, pauses after ten wrong tries, and password reset by text signs back in", async ({ page, baseURL }, info) => {
@@ -54,12 +55,14 @@ test("sign in works for existing accounts, pauses after ten wrong tries, and pas
   } finally { await cleanup(); }
 });
 
-test("signing in gives up when no answer comes, keeps what was typed and tries again", async ({ page }) => {
-  // The wait is the real one, made twenty times shorter.
-  await page.addInitScript(() => {
-    const wait = AbortSignal.timeout.bind(AbortSignal);
-    AbortSignal.timeout = ms => wait(ms / 20);
-  });
+test("signing in gives up when no answer comes, keeps what was typed and tries again, on the oldest browsers too", async ({ page }) => {
+  await page.addInitScript((budget) => {
+    // Safari 16.4, Chrome 111 and Firefox 114 don't have it.
+    Reflect.deleteProperty(AbortSignal, "any");
+    // The wait is the real one, made twenty times shorter.
+    const wait = window.setTimeout.bind(window) as (run: TimerHandler, ms?: number, ...rest: unknown[]) => number;
+    window.setTimeout = ((run: TimerHandler, ms?: number, ...rest: unknown[]) => wait(run, ms === budget ? budget / 20 : ms, ...rest)) as typeof window.setTimeout;
+  }, WAIT_BUDGET_MS);
   const w = words.gettingIn;
   await openApp(page, "/sign-in");
   const sheet = page.locator('[data-sheet="signin"]');
