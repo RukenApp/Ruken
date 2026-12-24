@@ -207,10 +207,10 @@ async function fanOf(db: Tx, id: string): Promise<Post | null> {
   const postId = id.split(".")[0]!;
   const row = await db.creatorPost.findUnique({ where: { id: postId }, select: { state: true, sentAt: true, creator: person, game, clip: true } });
   const clip = row?.clip;
-  if (!row?.sentAt || row.state !== "waiting" || !clip?.encodedAt || !clip.durationMs || clipIdOf(postId, clip.round) !== id) return null;
+  if (!row?.sentAt || row.state !== "waiting" || !clip || clipIdOf(postId, clip.round) !== id) return null;
   const key = originalOf(postId, clip.round, clip.type as ClipType);
   return { user: row.creator, game: row.game, changedAt: row.sentAt, hiddenAt: null, hiddenById: null, wrote: key,
-    fan: { key, caption: clip.says ?? "", durationMs: clip.durationMs },
+    ...clip.encodedAt && clip.durationMs && { fan: { key, caption: clip.says ?? "", durationMs: clip.durationMs } },
     place: { game: row.game.name, address: "/c/" + postId, answers: null }, was: { sentAt: row.sentAt.toISOString(), isUp: false } };
 }
 
@@ -295,7 +295,8 @@ function wordsOf(kind: Worded, { wrote, game: made, talk, under }: Post, clock: 
 export async function read(row: Row, files: FileStore, clock: Clock, young = false): Promise<{ thing: Thing; sound?: Sound | null; wrote: string; changedAt: Date; place: PostFacts; was?: Was } | "unclean" | null> {
   const db = prisma(), post = await postOf(db, row.kind, row.thingId), adultsOnly = row.kind === "link" || isPicture(row.kind) || isFile(row.kind);
   if (row.kind === "fan_clip") {
-    if (!post?.fan || !post.game || post.user.id !== row.personId || !mayGo(post, clock) || !young && !isAdultOn(post.user.adultOn, clock)) return "unclean";
+    if (!post) return null;
+    if (!post.fan || !post.game || post.user.id !== row.personId || !mayGo(post, clock) || !young && !isAdultOn(post.user.adultOn, clock)) return "unclean";
     const { fan, game, changedAt, place, was, wrote } = post, clip = await clipLook(files, fan.key);
     if (!clip || clip.stills.length < Math.floor(fan.durationMs / 1000)) return "unclean";
     return { changedAt, place, was, wrote, sound: clip.sound, thing: { kind: row.kind, pictures: clip.stills, wrote: fan.caption,
@@ -726,8 +727,9 @@ export async function finish(row: Row, { files, looker }: Pick<AppRoot, "files" 
       if (kind === "fan_clip") {
         const post = await holdPost(tx, kind, thingId);
         const { count } = await tx.aiLook.updateMany({ where: still(row), data: { ...kept, state: "done", doneAt: now, leaseUntil: null } });
-        if (!count || !post || !(await looksOn(looker, tx)).looks) throw new Undone();
-        if (post.user.id !== personId || post.changedAt.getTime() !== changedAt.getTime() || post.wrote !== wrote) throw new Undone();
+        if (!count || !(await looksOn(looker, tx)).looks) throw new Undone();
+        if (!post || post.user.id !== personId || post.changedAt.getTime() !== changedAt.getTime() || post.wrote !== wrote) return;
+        if (!post.fan) throw new Undone();
         const [postId, round] = thingId.split(".") as [string, string];
         const where = { id: postId, state: "waiting" as const, clip: { round: Number(round) } };
         if (word.say === "fine") {
@@ -804,12 +806,13 @@ export async function wantFiles(looker: Pick<Looker, "name">, clock: Clock): Pro
   await db.aiLook.createMany({ skipDuplicates: true, data: data.filter(({ thingId }) => !cased.some(({ subjectId }) => subjectId === thingId)) });
 }
 /** After commit only. A replacement has a different folder. Leave an original needed to settle a lock in place. */
-export async function cleanFan(files: FileStore, thingId: string) {
-  const db = prisma(), row = await db.aiLook.findUnique({ where: { kind_thingId: { kind: "fan_clip", thingId } }, select: { state: true } });
+export async function cleanFan(files: FileStore, thingId: string, now: Date) {
+  const db = prisma(), row = await db.aiLook.findUnique({ where: { kind_thingId: { kind: "fan_clip", thingId } }, select: { state: true, doneAt: true } });
   if (!row || row.state === "waiting") return;
   const [id, number] = thingId.split(".") as [string, string], round = Number(number);
   const post = await db.creatorPost.findUnique({ where: { id }, select: { state: true, clip: { select: { round: true, type: true, encodedAt: true } } } });
   if (post?.clip?.round === round && (post.state === "locked" || !post.clip.encodedAt)) return;
+  if (post?.clip?.round === round && post.state === "failed" && row.doneAt && row.doneAt > before(now, HOUR)) return;
   if (post?.clip?.round === round && (post.state === "shown" || post.state === "sent_back"))
     await files.delete(originalOf(id, round, post.clip.type as ClipType));
   await dropClipLook(files, originalOf(id, round, "video/mp4"));
@@ -823,7 +826,7 @@ async function dropClips(files: FileStore, now: Date) {
     const match = /^fan\/([^/]+)\/([1-9]\d*)\/mp4\/original\/look\//.exec(key);
     if (match) fans.add(clipIdOf(match[1]!, Number(match[2])));
   }
-  for (const id of fans) await cleanFan(files, id);
+  for (const id of fans) await cleanFan(files, id, now);
   const clips = await clipsWithLook(files);
   if (!clips.length) return;
   const rows = await prisma().aiLook.findMany({ where: { kind: "clip", thingId: { in: clips.map(fileIdOf) } }, select: { thingId: true, state: true } });

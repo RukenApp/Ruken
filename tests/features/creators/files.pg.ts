@@ -114,7 +114,7 @@ it("takes only the three samples outside production, and stores nothing of anyth
     longer.set(sample);
     const post = await clipIn(db, "draft", { empty: true }), unchanged = await asItWas(post);
     for (const [answer, bytes, said, piece] of [
-      ["sample", video(), 200, 64], ["sample", other, length, 9000], ["sample", sample.slice(1), length, 9000], ["sample", sample, length + 1, 9000],
+      ["sample", video(), 200, 64], ["sample", other, length, 9000], ["size", sample.slice(1), length, 9000], ["sample", sample, length + 1, 9000],
       // One byte more than it said, in the last piece and in one of its own.
       ["size", longer, length, 9000], ["size", longer, length, length],
     ] as const) expect(await send(files, post, { bytes, said, production: false, piece })).toBe(answer);

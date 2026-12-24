@@ -145,6 +145,7 @@ it("sends the exact key once and records a final failure only once, including th
   await mark("ours");
   await Promise.all([recover(), recover()]);
   expect(await stateOf(id)).toBe("failed");
+  expect(await files.head(key)).toBeNull();
   expect(await clipOf(id)).toMatchObject({ tries: 3, failed: "ours" });
   expect(await db.creatorNotice.findMany({ where: { postId: id }, select: { kind: true, why: true } })).toEqual([{ kind: "failed", why: "ours" }]);
   expect((await countsOf(db, who.userId, now())).ours).toBe(true);
@@ -169,7 +170,13 @@ it("makes a preview sample, waits for its look, then restores a shown clip witho
   await deleteLadderOf(files, key);
   expect(await recover()).not.toContain(key);
   await db.creatorPost.update({ where: { id }, data: { state: "shown", lockedAt: null } });
-  expect(await recover()).toContain(key);
+  for (const why of ["ours", "too_slow"]) {
+    await files.put(failedMarkOf(key), new TextEncoder().encode(JSON.stringify({ tries: 3, at: clock.epochMs(), why })));
+    expect(await recover()).not.toContain(key);
+    expect(await files.head(failedMarkOf(key))).toBeNull();
+    expect((await clipOf(id)).failed).toBeNull();
+    expect(await recover()).toContain(key);
+  }
   await files.put(factsKeyOf(key), new TextEncoder().encode(JSON.stringify({ width: 360, height: 640, durationMs: 20_000, hasAudio: false, sizes: [240, 360] })));
   expect(await recover()).not.toContain(key);
   expect([await stateOf(id), (await clipOf(id)).encodedAt, await files.head(key)]).toEqual(["shown", now(), null]);

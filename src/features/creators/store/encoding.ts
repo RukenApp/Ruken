@@ -36,12 +36,13 @@ export const recordEncoding = ({ postId, round, state }: Pending, tries: number,
       return false;
     }
     if (typeof result === "string") {
+      if (state !== "making") return false;
       const { count } = await tx.fanClip.updateMany({ where, data: { tries, failed: result } });
-      if (count && state === "making") {
+      if (count) {
         await tx.creatorPost.update({ where: { id: postId }, data: { state: "failed" } });
         await tellCreator(tx, post.creatorUserId, { kind: "failed", postId, why: result }, now);
       }
-      return false;
+      return count === 1;
     }
     const { width, height, durationMs, sizes } = result;
     const { count } = await tx.fanClip.updateMany({ where, data: { tries, width, height, durationMs, sizes, encodedAt: now } });

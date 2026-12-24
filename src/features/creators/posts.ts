@@ -1,8 +1,9 @@
+import { captureException } from "@sentry/sveltekit";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import type { Viewer } from "../accounts/accounts.ts";
-import { dropClipLook, encoderOf, failureOf, fanFacts, LADDER_TRIES } from "../games/games.ts";
+import { dropClipLook, encoderOf, failedMarkOf, failureOf, fanFacts, LADDER_TRIES } from "../games/games.ts";
 import { aiStops, looksOn } from "../record/record.ts";
 import { originalOf } from "./files.ts";
 import { gate, SINCE } from "./gates.ts";
@@ -121,7 +122,13 @@ export async function fanClipsToEncode(files: FileStore, clock: Clock = systemCl
           await files.delete(key);
         }
       } else if (failure?.why || !failure && clip.state === "making" && clip.tries >= LADDER_TRIES) {
-        await recordEncoding(clip, tries, failure?.why ?? "ours", now);
+        if (clip.state !== "making") {
+          // This already passed a look. Keep the restored source and let the next sweep start a fresh attempt.
+          captureException(new Error("A restored fan clip needs another encoding attempt"));
+          await files.delete(failedMarkOf(key));
+        } else if (await recordEncoding(clip, tries, failure?.why ?? "ours", now)) {
+          await files.delete(key);
+        }
       } else if (await files.head(key)) {
         if (tries > clip.tries && tries < LADDER_TRIES) await recordEncoding(clip, tries, null, now);
         keys.push(key);

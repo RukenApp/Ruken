@@ -87,11 +87,14 @@ export async function takeClipFile(root: Pick<AppRoot, "auth" | "files">, userId
   if (!anything && !isSampleSize(bytes)) return refuse("sample");
   // A sample is small, so all of it is read before any of it is stored.
   let start: Uint8Array | null = await startOf(reader, anything ? 12 : bytes + 1);
-  if (start.length > bytes) return refuse("size");
+  if (start.length > bytes || !anything && start.length !== bytes) return refuse("size");
   if (!anything && !isSample({ bytes: start.length, sha256: createHash("sha256").update(start).digest("hex") })) return refuse("sample");
   const type = typeOf(start);
   if (!type) return refuse("type");
-  const round = await startUpload(userId, postId, clock);
+  const round = await startUpload(userId, postId, clock).catch(problem => {
+    void reader.cancel().catch(() => {});
+    throw problem;
+  });
   if (typeof round === "string") return refuse(round);
 
   const key = originalOf(postId, round, type);

@@ -14,6 +14,7 @@ export class ClipEncoder extends Encoder {
         method: "POST", headers: { authorization: `Bearer ${env.JOBS_SECRET ?? ""}`, "content-type": "application/json" },
         body: JSON.stringify({ post, round }),
       }), env, ctx);
+      void response.body?.cancel().catch(() => {});
       if (!response.ok) throw new Error("The fan clip job did not answer");
     });
   }

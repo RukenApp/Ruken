@@ -143,7 +143,7 @@ async function lookAtRows(run: Run, most: number, whose?: { personId?: string; l
     if (!row) break;
     try {
       await lookAtRow(run, row, how);
-      if (row.kind === "fan_clip") await cleanFan(run.files, row.thingId);
+      if (row.kind === "fan_clip") await cleanFan(run.files, row.thingId, new Date(run.clock.epochMs()));
       if (isPicture(row.kind)) await dropTaken(run.files, new Date(run.clock.epochMs()), row.thingId);
     } catch {
       // The row is free again once its time is over. What went wrong stays out of the error, which could hold somebody's words.

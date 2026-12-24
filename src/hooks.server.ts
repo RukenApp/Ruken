@@ -127,7 +127,6 @@ export const handle: Handle = async ({ event, resolve }) => {
   const response = location ? moved(location) : await serve({ event, resolve });
   if (unlisted(event.url)) response.headers.set("x-robots-tag", "noindex");
   if (isPublicHost(event.url.hostname) && event.url.protocol === "https:") response.headers.set("strict-transport-security", "max-age=31536000");
-  if (event.url.pathname.startsWith("/media/fan/")) response.headers.set("x-robots-tag", "noindex");
   return response;
 };
 
