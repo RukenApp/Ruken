@@ -1,6 +1,6 @@
 import { expect, it } from "bun:test";
 import { addMonths, toMonth } from "../../../src/features/money/calendar.ts";
-import { sharePool, statementOf, studioTotals, type MonthFacts, type PoolMonth } from "../../../src/features/money/month.ts";
+import { cameBackOf, sharePool, statementOf, studioTotals, type MonthFacts, type PoolMonth } from "../../../src/features/money/month.ts";
 import { RULES } from "../../../src/features/money/rules.ts";
 import { sharesFor } from "../../../src/features/money/split.ts";
 import { splitExtra, splitMembership, type Parts } from "../../../src/features/money/sums.ts";
@@ -50,7 +50,7 @@ function keepBooks(seed: number, months: number) {
   for (let now = 0; now < months; now++) {
     const month = addMonths(toMonth("2027-01"), now), quiet = next(20) === 0;
     const play: PoolMonth["play"][number][] = [], others: MonthFacts["others"][number][] = [];
-    let cameBackCents = 0n;
+    const backAtStart = new Set(payments.filter(({ back }) => back));
 
     function pay(cents: bigint, more: Partial<Payment>) {
       const paid = { cents, taxCents: next(3) ? 0n : cents / 12n, feeCents: BigInt(next(8)) + cents * 29n / 1000n + 30n };
@@ -97,18 +97,20 @@ function keepBooks(seed: number, months: number) {
         post({ ...went, studios: sign * studio, pool: sign * pool, ruken: sign * rukenCents });
         const makerUserId = gameId ? makerOf(gameId) : payment.broughtBy!;
         if (studio) others.push({ makerUserId, kind: payment.back ? "dispute_back" : "dispute", refId: newId(), cents: -sign * studio, ...(gameId && { gameId }) });
-        // In its own month a payment is simply there or not. Later, what comes back has no payment of that month behind it.
-        if (payment.back && payment.place === "final") cameBackCents += pool;
       }
       payment.back = payment.back ? undefined : from;
       if (++payment.turns === 3) seen.thirdTurns++;
     }
 
     const poolCents = -of("pool");
+    // In its own month a payment is simply there or not. Later, what comes back has no payment of that month behind it.
+    const cameBackCents = cameBackOf(payments.filter(({ gameId, place }) => !gameId && place === "final").map(payment => ({
+      poolCents: payment.makersCents - payment.fan, backAtStart: backAtStart.has(payment), backAtEnd: !!payment.back,
+    })));
     const pool = sharePool({
-      poolCents, play, carriedCents, cameBackCents, leftOut: new Set([OURS]), fanPercent: RULE.fanPercent,
+      poolCents, play, carriedCents, cameBackCents, leftOut: new Set([OURS]),
       payments: payments.filter(({ gameId, place, back }) => !gameId && place === "open" && !back).map(({ id, userId, makersCents, broughtBy, until, yearPlay }) => ({
-        id, userId, broughtBy, cents: makersCents, ...(until !== undefined && { longPlay: [...yearPlay].map(([gameId, seconds]) => ({ gameId, seconds })) }),
+        id, userId, broughtBy, cents: makersCents, rules: RULE.number, fanPercent: RULE.fanPercent, ...(until !== undefined && { longPlay: [...yearPlay].map(([gameId, seconds]) => ({ gameId, seconds })) }),
       })),
     });
     const shared = add(pool.games) + add(pool.fans);
