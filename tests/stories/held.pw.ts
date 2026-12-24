@@ -331,7 +331,7 @@ test("a post has no lock when it isn't theirs to decide or has no words, and the
 
 test("while nobody can lock a post there is no lock, and every button says what to do when it could harm a child", async ({ page }) => {
   const up = "Could it harm a child? Copy its address, take it down, then tell the owner now.", hidden = "Could it harm a child? Don't press these. It stays hidden. Tell the owner now.";
-  const upOwner = "Could it harm a child? Copy the words and who wrote them, take it down, then report it to the national tip line.", hiddenOwner = upOwner.replace("take it down", "keep it hidden");
+  const upOwner = "Could it harm a child? Copy its address, take it down, then report it to the national tip line. You can still open that address.", hiddenOwner = "Could it harm a child? Don't press these. It stays hidden. Report it to the national tip line now.";
   const noLock = () => expect(button(page.locator("[data-flagged-post], [data-hidden-post], aside, [role=dialog]"), "Lock it: it could harm a child")).toHaveCount(0);
   for (const [story, flagged, hid] of [["Held posts, no lock yet", up, hidden], ["Held posts, no lock yet, owner", upOwner, hiddenOwner]] as const) {
     await open(page, story);
@@ -351,8 +351,8 @@ test("while nobody can lock a post there is no lock, and every button says what 
     await noLock();
     for (const name of ["Take it down", "Leave it up"]) await expect(button(page, name), story).toHaveAccessibleDescription(says);
   }
-  // Staff can copy the address, as nothing opens the post once it is down. The owner copies the words.
-  for (const [story, shown] of [["PostCase no lock yet", 1], ["PostCase no lock yet, owner", 0]] as const) {
+  // Its address is there to copy, as the owner opens it there once it is down.
+  for (const [story, shown] of [["PostCase no lock yet", 1], ["PostCase no lock yet, owner", 1], ["PostCase taken down, owner", 0]] as const) {
     await open(page, story);
     await expect(page.locator("aside code, .side code").filter({ hasText: /^\/staff\/reports\/post\/(review|answer|talk|reply)\/\S+$/ }), story).toHaveCount(shown);
   }
@@ -361,6 +361,13 @@ test("while nobody can lock a post there is no lock, and every button says what 
     await noLock();
     await expect(button(page.getByRole("dialog"), "Take it down"), story).toHaveAccessibleDescription(says);
   }
+});
+
+test("a post that staff took down is there for the owner to read and report, with nothing to decide", async ({ page }) => {
+  await open(page, "PostCase taken down, owner");
+  await expect(page.getByText("The new level is way too hard.")).toBeVisible();
+  for (const name of ["Take it down", "Leave it up", "Lock it: it could harm a child"]) await expect(button(page, name)).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Report it to the national tip line" })).toHaveAttribute("href", "https://report.cybertip.org/");
 });
 
 test("a reported post opens with what our AI found after the report", async ({ page }) => {

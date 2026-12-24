@@ -384,8 +384,10 @@ export const words = {
       // Over the buttons of a post while staff can't lock one, and on the card that asks why it comes down.
       openPost: "Could it harm a child? Copy its address, take it down, then tell the owner now.", hiddenPost: "Could it harm a child? Don't press these. It stays hidden. Tell the owner now.",
       // The Owner has nobody to tell.
-      postOwner: "Could it harm a child? Copy the words and who wrote them, take it down, then report it to the national tip line.",
-      hiddenOwner: "Could it harm a child? Copy the words and who wrote them, keep it hidden, then report it to the national tip line.",
+      postOwner: "Could it harm a child? Copy its address, take it down, then report it to the national tip line. You can still open that address.",
+      hiddenOwner: "Could it harm a child? Don't press these. It stays hidden. Report it to the national tip line now.",
+      // On a post that staff took down, which the Owner alone can still open.
+      downTitle: "Staff took it down", down: "Nobody but you can open it now. If it could harm a child, report it to the national tip line. Don't save it or send it to anyone else, and don't tell the account.",
       // On the card that asks why a post comes down, once staff can lock one.
       post: "If it could harm a child, go back and press \"Lock it: it could harm a child\" instead.",
     },

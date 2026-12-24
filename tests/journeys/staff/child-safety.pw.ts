@@ -119,7 +119,7 @@ test("a picture that could harm a child is locked, reported and kept", async ({ 
 
 // Only one of these two can be true at a time. The live Privacy page decides which.
 if (POST_LOCK_SINCE === null) test("while nobody can lock a post, staff hide one that could harm a child, and nothing more is kept of it", async ({ page, browser }, info) => {
-  const fern = await maker(browser, info, "229"), checker = await staff(page, info, "230"), { db } = checker, stranger = await browser.newContext(info.project.use);
+  const fern = await maker(browser, info, "229"), checker = await staff(page, info, "230"), { db } = checker, owner = await ownerOf(browser, info, db), stranger = await browser.newContext(info.project.use);
   try {
     const talk = await fern.talk("Meet me after school"), path = "/g/test-orbit-hop/talks/" + talk, post = checker.room.locator(`[data-flagged-post="${talk}"]`);
     await checker.open();
@@ -137,14 +137,21 @@ if (POST_LOCK_SINCE === null) test("while nobody can lock a post, staff hide one
     await go.click();
     await waitForState(post, "down");
     expect((await stranger.request.get(path)).status()).toBe(404);
-    // The owner can find it by its address: the words are still there.
-    expect(await db.talk.count({ where: { id: talk, title: "Meet me after school" } })).toBe(1);
+    // Its address now opens for the owner alone, and nothing keeps a copy of the page.
+    const address = "/staff/reports/post/talk/" + talk;
+    expect((await page.request.get(address)).status()).toBe(404);
+    expect((await stranger.request.get(address)).status()).toBe(404);
+    const read = await owner.page.goto(address);
+    expect([read!.status(), read!.headers()["cache-control"]]).toEqual([200, "private, no-store"]);
+    await expect(owner.page.getByText("Meet me after school")).toBeVisible();
+    await expect(press(owner.page, "Take it down")).toHaveCount(0);
     expect(await db.childSafetyCase.count({ where: { subjectId: talk } })).toBe(0);
     expect(await db.staffRecord.count({ where: { subjectId: talk, action: "child_safety.lock" } })).toBe(0);
   } finally {
     await stranger.close();
     await fern.finish();
     await checker.finish();
+    await owner.finish();
   }
 });
 else test("a post that could harm a child is locked, and the owner reads its words", async ({ page, browser }, info) => {

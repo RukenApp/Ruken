@@ -196,6 +196,7 @@
 <Story asChild name="PostCase take down"><PostCase onback={() => {}} view={post} confirmDown /></Story>
 <Story asChild name="PostCase no lock yet"><PostCase onback={() => {}} view={{ ...post, locks: false }} /></Story>
 <Story asChild name="PostCase no lock yet, owner"><PostCase onback={() => {}} view={{ ...post, owner: true, locks: false }} /></Story>
+<Story asChild name="PostCase taken down, owner"><PostCase onback={() => {}} view={{ ...post, owner: true, locks: false, down: true, reports: [] }} /></Story>
 <Story asChild name="PostCase take down, no lock yet"><PostCase onback={() => {}} view={{ ...post, locks: false }} confirmDown /></Story>
 <Story asChild name="PostCase lock"><PostCase onback={() => {}} view={post} confirmLock /></Story>
 {#snippet desk(view: Shell, more: Partial<DeskView> = {}, asked?: AskAiSample)}<StaffShell {view} current="desk"><Desk {view} desk={{ ...calm, ...more }} {asked} /></StaffShell>{/snippet}

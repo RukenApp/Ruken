@@ -1,6 +1,6 @@
 <!-- Over the buttons of a post while nobody can lock one, as on a held picture: what to do when it could harm a child. Staff hide it and
-     tell the Owner, who reports it. No staff page opens a post that was taken down, so its address is
-     here to copy, and never its words. Its `id` describes the buttons. Reference: Xbox Game Pass tiles. -->
+     tell the Owner, who reports it. Its address is here to copy, and never its words: once it is
+     down, that address opens for the Owner alone. Its `id` describes the buttons. Reference: Xbox Game Pass tiles. -->
 <script lang="ts">
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
@@ -11,7 +11,7 @@
     /** A post that is still up. Without it, nobody else sees the post now. */ post?: { kind: string; id: string };
   } = $props();
   const { held: { harm } } = pickStaffWords(getWords().locale);
-  const address = $derived(post && !owner && `/staff/reports/post/${post.kind}/${post.id}`);
+  const address = $derived(post && `/staff/reports/post/${post.kind}/${post.id}`);
 </script>
 
 <p {id}>{harmOfPost(harm, { owner, hidden: !post })}</p>

@@ -18,6 +18,7 @@
   import LockButton from "./LockButton.svelte";
   import PressError from "./PressError.svelte";
   import ReasonCard from "./ReasonCard.svelte";
+  import { TIP_LINE } from "./rooms/child-safety.browser.ts";
   import StaffPage from "./StaffPage.svelte";
   import { harmOfPost, momentOf, visit, type ReportedPost } from "./views.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
@@ -127,10 +128,15 @@
       <!-- With an answer from when it went up, a tile that says it hasn't looked would be wrong. -->
       {#if view.ai && (!view.went || "verdict" in view.ai)}<AIFinding view={view.ai} would="does" title={w.finding.after} />{/if}
       {#if view.went}<AIFinding view={view.went} would="looks" title={w.finding.went} />{/if}
-      <Tile title={view.own ? w.notCall : w.call}>
+      <Tile title={view.down ? w.held.harm.downTitle : view.own ? w.notCall : w.call}>
         {#if phase === "decided" || phase === "locked" || phase === "waits" || phase === "conflict"}
           <p role="status" tabindex="-1" bind:this={said}>{phase === "conflict" ? w.conflict : phase === "locked" ? view.owner ? w.held.lockedOwner : w.held.locked : phase === "waits" ? view.owner ? w.held.lockWaitsOwner : w.held.lockWaits : hidden ? w.removed : w.left}</p>
           <Button wide onclick={() => visit("/staff/reports")}>{w.reports}</Button>
+        {:else if view.down}
+          <p>{w.held.harm.down}</p>
+          <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- The tip line's own site. -->
+          <a href={TIP_LINE.address} target="_blank" rel="noopener noreferrer">{w.childSafety.go}</a>
+          <small>{w.childSafety.newTab}</small>
         {:else if view.own}<p>{w.own[view.own]}</p>
         {:else}
           {#if warned}<HarmLine id={warned} owner={view.owner} post={view} />{/if}
@@ -165,6 +171,7 @@
 <style>
   article { display: grid; gap: var(--space-2); padding: var(--space-4); background: var(--felt); border-radius: var(--radius-field); }
   .words { font-size: var(--text-xl); }
+  a { display: grid; align-items: center; min-height: var(--target); color: var(--pay-light); }
   .side { display: grid; gap: var(--space-4); min-width: 0; }
   .post-reasons { display: grid; gap: var(--space-2); }
   .harm { margin: 0; color: var(--coral-light); font-weight: var(--weight-strong); line-height: var(--line-tight); }

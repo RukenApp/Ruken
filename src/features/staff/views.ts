@@ -149,6 +149,8 @@ export type ReportedPost = {
   owner: boolean;
   /** Staff can lock a post that could harm a child. */
   locks: boolean;
+  /** Staff took it down. The Owner alone can still read it, to report it, and there is nothing left to decide. */
+  down?: boolean;
   reports: { reason: "not_for_kids" | "hateful" | "scam" | "private_info" | "other"; note: string | null; at: string }[];
 };
 

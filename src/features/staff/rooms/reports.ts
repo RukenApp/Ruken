@@ -12,8 +12,8 @@ import { mayLockPosts } from "../../looks/looks.ts";
 import { moderatePost, postCase, reportedTalks, talkRepository, whosePost } from "../../talks/talks.ts";
 import { shownOf } from "../case.ts";
 import { may } from "../jobs.ts";
-import { keepTaken, lastChanges, latest, saidAtFirst, stillHere } from "../repository.ts";
-import type { ReportedPage, ReportedPost, ReportQueue, ReportRow } from "../views.ts";
+import { keepTaken, lastChanges, latest, postsNow, saidAtFirst, stillHere } from "../repository.ts";
+import type { PostKind, ReportedPage, ReportedPost, ReportQueue, ReportRow } from "../views.ts";
 import { findingFor, seriousFirst } from "./ai.ts";
 import { putUp } from "./child-safety.ts";
 import { accountAddress } from "./find.browser.ts";
@@ -146,6 +146,14 @@ export const decideReportedPage: PressRun = async (access, { do: action, reason:
   return result === "done" ? Response.json({ down: call.do === "take-down" }) : empty(result === "changed" ? 409 : 404);
 };
 
+/** A post that a person took down, for the Owner alone: staff send them its address when it could harm a child, and they report it. */
+async function takenDown(access: Access, kind: PostKind, id: string): Promise<ReportedPost | null> {
+  const post = access.staff.job === "owner" && (await postsNow([{ kind, id }])).get(kind + " " + id);
+  if (!post || !post.hiddenAt || !post.hiddenById) return null;
+  return { kind, id, owner: true, locks: mayLockPosts(access.looks), down: true, version: post.changedAt.toISOString(), account: accountOf(access, post.whose), own: null, ai: null, went: null,
+    writer: post.name, game: { name: post.game }, title: post.title ?? undefined, words: post.words, reports: [] };
+}
+
 export async function reportedPost(access: Access, kind: string, id: string): Promise<ReportedPost> {
   const { userId } = access, owner = access.staff.job === "owner", locks = mayLockPosts(access.looks);
   if (kind === "review" || kind === "answer") {
@@ -161,6 +169,8 @@ export async function reportedPost(access: Access, kind: string, id: string): Pr
       reports: row.reports.map(({ reason, note, changedAt }) => ({ reason, note, at: changedAt.toISOString() })),
     };
   }
+  const down = await takenDown(access, kind as PostKind, id);
+  if (down) return down;
   throw new GameError(words.missing, 404);
 }
 
