@@ -95,7 +95,7 @@ model PoolVersion {
 }
 
 /// A player that a creator was paid for, with their cents, which can be 0. The key makes them count once for a game, ever. Added, never
-/// changed or deleted, and never into a final month.
+/// changed or deleted. "PlayerCounted_open_period" checks every distinct month of a batch and refuses a final month.
 /// SQL: CHECKs "PlayerCounted_people_check" (creator, player and maker are three people), "PlayerCounted_kind_check" (a short word),
 /// "PlayerCounted_cents_check" and "PlayerCounted_rules_check" (1 or more); "PlayerCounted_fits" checks that the payment is a membership payment of this player.
 model PlayerCounted {
@@ -155,6 +155,7 @@ model CreatorLine {
 
   @@unique([kind, refId, gameId, playerUserId])
   @@index([gameId, playerUserId])
+  @@index([period])
   @@index([creatorUserId, period])
   @@index([studioUserId, period])
 }

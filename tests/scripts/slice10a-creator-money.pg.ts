@@ -25,14 +25,15 @@ const enums: Record<string, string[]> = {
   PoolAskState: ["open", "agreed", "taken_back"],
   PoolReply: ["yes", "no"],
 };
-const functions = ["CreatorHoldPlayer_fits", "CreatorHold_whole", "CreatorLine_fits", "PlayerCounted_fits", "PoolAnswer_open", "PoolAsk_whole", "PoolVersion_whole"];
+const namedChecks = ["CreatorHoldPlayer_fits", "CreatorHold_whole", "CreatorLine_fits", "PlayerCounted_fits", "PoolAnswer_open", "PoolAsk_whole", "PoolVersion_whole"];
+const functions = [...namedChecks, "PlayerCounted_open_period"];
 /** The triggers that name themselves when they refuse. */
-const guards = [...functions, "CreatorHoldPlayer_whole", "PoolAnswer_open_change"];
+const guards = [...namedChecks, "CreatorHoldPlayer_whole", "PoolAnswer_open_change"];
 const triggers = [...guards, ...books.flatMap(table => [`${table}_append_only`, `${table}_append_only_truncate`]),
   ...["PlayerCounted", "CreatorLine", "CreatorStatement"].map(table => `${table}_open_period`), "PlayerBrought_append_only",
   "PoolAsk_forward_only", "PoolAsk_forward_only_truncate", "PoolAnswer_open_truncate", "CreatorQuestion_answered"];
 const indexes = ["CreatorHoldPlayer_gameId_playerUserId_idx", "CreatorHold_studioUserId_idx", "CreatorLine_creatorUserId_period_idx",
-  "CreatorLine_gameId_playerUserId_idx", "CreatorLine_studioUserId_period_idx", "CreatorQuestion_userId_askedAt_idx", "CreatorQuestion_waiting_idx",
+  "CreatorLine_gameId_playerUserId_idx", "CreatorLine_period_idx", "CreatorLine_studioUserId_period_idx", "CreatorQuestion_userId_askedAt_idx", "CreatorQuestion_waiting_idx",
   "PlayerBrought_at_idx", "PlayerBrought_playerUserId_idx", "PlayerBrought_postId_idx", "PlayerCounted_creatorUserId_period_idx",
   "PlayerCounted_moneyInId_idx", "PlayerCounted_studioUserId_period_idx", "PoolAnswer_userId_idx", "PoolAsk_studioUserId_askedAt_idx",
   "PoolVersion_studioUserId_fromPeriod_idx"];
@@ -127,7 +128,7 @@ function rules(): Rule[] {
     ["CreatorHold_pkey", counted + holds() + row("CreatorHold", { studioUserId: "'older'" }), counted + holds()],
 
     // Nobody is counted by somebody else's payment, by an extra they bought, or by one that isn't there.
-    payment({ moneyInId: "'paid-older'" }, {}), payment({ playerUserId: "'older'" }, older), payment({ moneyInId: "'in-player'" }, again), payment({ moneyInId: "'none'" }, {}),
+    payment({ moneyInId: "'paid-older'" }, {}), payment({ playerUserId: "'older'" }, older), payment({ moneyInId: "'in-player'" }, again),
 
     // Nobody is added to a question that is over, and an answer to one stays as it is. Only a question that was taken back lets go of them.
     // One that is open doesn't, or the next yes would agree without the person who said no.
@@ -277,6 +278,8 @@ it("adds only new objects, keeps the books as they are, refuses to drop rows, re
     expect([...new Set(tried.map(([constraint]) => constraint).filter(name => !name.endsWith("_pkey")))].sort())
       .toEqual([...await constraints("contype='c'"), ...await listed("LIKE"), ...guards].sort());
     expect((await listed("NOT LIKE")).sort()).toEqual(indexes.toSorted());
+    expect(await values(full, `SELECT tgname FROM pg_trigger WHERE tgrelid = '"PlayerCounted"'::regclass
+      AND tgnewtable = 'inserted' AND tgtype = 4 ORDER BY tgname`)).toEqual(["PlayerCounted_fits", "PlayerCounted_open_period"]);
 
     // A question ends once, and only the time it ended changes with that.
     const others: Change = { id: "'2'", studioUserId: "'player'", percent: "20", clips: "50", askedAt: "now() + interval '1 day'" };
@@ -288,6 +291,17 @@ it("adds only new objects, keeps the books as they are, refuses to drop rows, re
     for (const [from, to] of [["agreed", "taken_back"], ["agreed", "open"], ["taken_back", "agreed"], ["taken_back", "open"]] as const)
       await expect(undone(full, `${row("PoolAsk")} ${ends(from)} UPDATE "PoolAsk" SET state='${to}'`)).rejects.toThrow(`moving ${from} → ${to} is not allowed`);
     await expect(undone(full, `${row("PoolAsk")} DELETE FROM "PoolAsk"`)).rejects.toThrow("PoolAsk rows are never deleted");
+
+    // The row's foreign keys run before the statement's checks. The payment must exist as well as belong to the player.
+    await expect(undone(full, row("PlayerCounted", { moneyInId: "'none'" }))).rejects.toMatchObject({ code: "23503", constraint: "PlayerCounted_moneyInId_fkey" });
+    const batch = (change: Change) => row("PlayerCounted").slice(0, -1) + ", (" +
+      Object.values({ ...good.PlayerCounted, gameId: "'g-2'", ...change }).join(",") + ");";
+    await expect(full.query(batch({ moneyInId: "'paid-older'" }))).rejects.toMatchObject({ code: "23514", constraint: "PlayerCounted_fits",
+      message: "payment paid-older is not a membership payment of the player who is counted by it" });
+    expect(await values(full, 'SELECT "gameId" FROM "PlayerCounted"')).toEqual([]);
+    await expect(full.query(batch({ period: "'2026-11'" }))).rejects.toMatchObject({ code: "23001", message: "period 2026-11 is final and takes no new entries" });
+    expect(await values(full, 'SELECT "gameId" FROM "PlayerCounted"')).toEqual([]);
+    await undone(full, batch({ period: "'2027-04'" }));
 
     // A final month takes no more of a creator's money.
     for (const table of ["PlayerCounted", "CreatorLine", "CreatorStatement"])

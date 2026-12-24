@@ -88,6 +88,7 @@ export function audit(source: string) {
     const target = /^ALTER TABLE "(\w+)" ADD CONSTRAINT "\w+"\s+(?:CHECK|FOREIGN KEY)\s*\(/.exec(statement)
       ?? /^CREATE (?:UNIQUE )?INDEX "\w+" ON "(\w+)"\s*\(/.exec(statement)
       ?? /^CREATE TRIGGER "\w+" BEFORE (?:INSERT|UPDATE|UPDATE OR DELETE|TRUNCATE) ON "(\w+)"\s/.exec(statement)
+      ?? /^CREATE TRIGGER "PlayerCounted_(?:fits|open_period)" AFTER INSERT ON "(PlayerCounted)"\s+REFERENCING NEW TABLE AS inserted\s+FOR EACH STATEMENT EXECUTE FUNCTION "PlayerCounted_(?:fits|open_period)"\(\)$/.exec(statement)
       ?? /^CREATE CONSTRAINT TRIGGER "\w+" AFTER INSERT(?: OR UPDATE)? ON "(\w+)"\s+DEFERRABLE INITIALLY DEFERRED\s/.exec(statement);
     if (!target) throw new Error(`Not one of the seven kinds: ${statement}`);
     if (statement.startsWith("ALTER") && statementsOf(statement, ",").length > 1) throw new Error(`More than one action: ${statement}`);

@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { prisma } from "../../../lib/server/db.ts";
 import type { JournalEntryKind, Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { addMonths, toMonth, type Month } from "../calendar.ts";
@@ -85,9 +85,23 @@ export async function postEntries(tx: LedgerTx, entries: readonly LedgerEntry[])
   // The ids are made here, so the lines can name their entries.
   const fresh = asked.filter(({ key, moved }) => !kept.has(key) && moved.length).map(entry => ({ ...entry, id: randomUUID() }));
   if (!fresh.length) return 0;
-  await tx.journalEntry.createMany({ data: fresh.map(({ id, key, period, kind, gameId, linesHash }) => ({ id, idempotencyKey: key, period, kind, gameId, linesHash })) });
-  await tx.journalLine.createMany({ data: fresh.flatMap(({ id, moved }) => moved.map(([account, amount]) =>
-    ({ entryId: id, account, amount, makerUserId: /^maker:(.+):payable$/.exec(account)?.[1] }))) });
+  // One array per column keeps the query size constant. Amounts go as decimal strings, including beyond Number's exact range.
+  const lines = fresh.flatMap(({ id, moved }) => moved.map(([account, amount]) => ({
+    id: "l" + randomBytes(12).toString("hex").slice(1), entryId: id, account, amount: String(amount),
+    makerUserId: /^maker:(.+):payable$/.exec(account)?.[1] ?? null,
+  })));
+  await tx.$executeRaw`
+    INSERT INTO "JournalEntry" (id, "idempotencyKey", period, kind, "gameId", "linesHash")
+    SELECT * FROM unnest(
+      ${fresh.map(e => e.id)}::text[], ${fresh.map(e => e.key)}::text[], ${fresh.map(e => e.period)}::text[],
+      ${fresh.map(e => e.kind)}::"JournalEntryKind"[], ${fresh.map(e => e.gameId ?? null)}::text[], ${fresh.map(e => e.linesHash)}::text[]
+    )`;
+  await tx.$executeRaw`
+    INSERT INTO "JournalLine" (id, "entryId", account, amount, "makerUserId")
+    SELECT * FROM unnest(
+      ${lines.map(l => l.id)}::text[], ${lines.map(l => l.entryId)}::text[], ${lines.map(l => l.account)}::text[],
+      ${lines.map(l => l.amount)}::bigint[], ${lines.map(l => l.makerUserId)}::text[]
+    )`;
   return fresh.length;
 }
 
