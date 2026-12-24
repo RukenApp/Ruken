@@ -1,8 +1,8 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
+  import Icon from "../../../lib/ui/Icon.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickHelpWords } from "../../../lib/words/help/index.ts";
-  import SiteFoot from "../SiteFoot.svelte";
   import AnswerLinks from "./AnswerLinks.svelte";
   import { byTopic, type Topic } from "./articles.ts";
   import "./help.css";
@@ -12,8 +12,8 @@
 </script>
 
 <div class="help" data-state="ready">
+  <a href={resolve("/(public)/help")}><Icon name="back" size="small" />{w.home}</a>
   <h1>{w.topics[topic]}</h1>
   <AnswerLinks ids={byTopic[topic]} from={topic} />
-  {#if topic === "making"}<a href={resolve("/legal/maker-agreement")}>{w.pay}</a>{/if}
+  {#if topic === "making"}<a href={resolve("/(public)/legal/maker-agreement")}>{w.pay}</a>{/if}
 </div>
-<SiteFoot />

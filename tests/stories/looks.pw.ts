@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { viewportProblems } from "../support/layout.ts";
 import { PAD, plugInPad, pressPad } from "../support/pad.ts";
 import { LAYOUTS } from "../support/phone.ts";
+import { pageHasSettled } from "../support/wait.ts";
 import { storyHasSettled, storyPath, tabKey, type StoryEntry } from "./support/story.ts";
 
 const entries = Object.values(
@@ -163,6 +164,8 @@ for (const size of [
 ]) {
   test(`SignInAskCard fits over the feed at ${size.width}x${size.height}`, async ({ page }) => {
     await open(page, "SignInAskCard", size);
+    // The card's code comes after the feed behind it, so the card may still be rising when the feed has settled.
+    await pageHasSettled(page, "dialog[open]");
     await expectMessageAboveActions(page, 'dialog [data-state="ask"]');
     if (size.height <= 320) await expectNoDialogScroll(page);
   });
