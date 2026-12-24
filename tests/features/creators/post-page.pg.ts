@@ -5,6 +5,9 @@ import { feedOf, type FeedPage } from "../../../src/features/feed/feed.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { AppRoot } from "../../../src/lib/server/root.ts";
 import { load } from "../../../src/routes/c/[post=id]/+page.server.ts";
+import { GET } from "../../../src/routes/api/creators/stream/[post=id]/+server.ts";
+import { hideSignIn, watchLimit } from "../../../src/features/creators/creators.ts";
+import { GET as fakePage } from "../../../src/routes/studio/creator/streams/fake/[page]/+server.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
@@ -48,6 +51,73 @@ const open = (post: string, who: string | null = null, ageBand: Band = "adult", 
 } as never)) as Promise<Opened>;
 /** All that a page says when it isn't there. */
 const missing = (...asked: Parameters<typeof open>) => open(...asked).then(() => "It opened", (error: unknown) => JSON.stringify(error));
+
+it("keeps the local player and channel outside the app shell and out of production", async () => {
+  const get = async (page: string, place: string, production: boolean) => {
+    const url = new URL(`https://ruken.test/studio/creator/streams/fake/${page}?place=${place}&name=rosa`);
+    const event = { url, request: new Request(url), params: { page }, locals: { root: rootFor(production), viewer: null } };
+    hideSignIn(event);
+    const result = await fakePage(event as never);
+    expect(result.headers.get("cache-control")).toBe("private, no-store");
+    return result;
+  };
+  for (const page of ["channel", "player"]) {
+    expect((await get(page, "twitch", true)).status).toBe(404);
+    const result = await get(page, "twitch", false);
+    expect(result.status).toBe(200);
+    expect(await result.text()).not.toMatch(/<script|<iframe|https?:/);
+  }
+  expect((await get("player", "kick", false)).status).toBe(404);
+  expect((await get("channel", "kick", false)).status).toBe(200);
+});
+
+it("returns only a visible stream's status, checks again on every poll and limits before reading", async () => {
+  const maker = await person(), fan = await person(), post = await stream(maker);
+  const url = new URL("https://ruken.test/api/creators/stream/" + post);
+  const read = async (who: string | null, production = false, origin?: string) => {
+    const response = await inside(async () => GET({
+      url, request: new Request(url, { headers: origin ? { origin } : {} }), params: { post },
+      getClientAddress: () => { if (production) throw new Error("gate missed"); return "192.0.2.1"; },
+      locals: { root: rootFor(production), viewer: who && { userId: who, ageBand: "adult" } },
+    } as never));
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    return response;
+  };
+  expect((await read(null, true)).status).toBe(404);
+  expect((await read(null, false, "https://elsewhere.test")).status).toBe(403);
+  const { first, preview } = await open(post);
+  const card = first!.posts![0]!.post;
+  expect(card.says).toBe("A long evening");
+  expect(card.stream?.pages?.frame).toStartWith("/studio/creator/streams/fake/player?");
+  expect(card.stream?.pages?.channel).toStartWith("/studio/creator/streams/fake/channel?");
+  expect(JSON.stringify([preview, card.stream])).not.toContain(card.says!);
+  expect(await (await read(null)).json()).toEqual({ live: true, watching: 12 });
+  expect(await (await read(fan)).json()).toEqual({ live: true, watching: 12 });
+  await db.makerPage.create({ data: { userId: maker, name: "Rosa", handle: "rosa-stream", listed: true } });
+  await db.makerFollow.create({ data: { followerId: fan, makerId: maker, followedAt: now } });
+  const followed = () => inside(() => feedOf(rootFor(false)).followedPage(fan, "adult"));
+  expect((await followed()).page.posts?.[0]?.post.stream?.pages).toEqual(card.stream?.pages);
+  await db.personLimit.create({ data: { userId: maker, otherId: fan, kind: "block", madeAt: now } });
+  expect((await read(fan)).status).toBe(404);
+  expect((await followed()).page.posts ?? []).toEqual([]);
+  const name = "live_streams";
+  await db.staffSwitch.create({ data: { name, off: true, why: "", byId: "seed-staff-owner", at: now } });
+  try {
+    expect((await read(null)).status).toBe(404);
+    expect((await read(maker)).status).toBe(404);
+  } finally { await db.staffSwitch.delete({ where: { name } }); }
+  await db.$transaction(async tx => {
+    await tx.creatorPost.update({ where: { id: post }, data: { state: "ended" } });
+    await tx.liveStream.update({ where: { postId: post }, data: { endedAt: new Date() } });
+  });
+  expect(await (await read(null)).json()).toEqual({ live: false, watching: null });
+  expect((await open(post)).first!.posts![0]!.post).toMatchObject({ says: null, stream: { live: false, pages: { frame: null } } });
+  const limited = await person();
+  await inside(() => watchLimit(limited, () => "", "test-signing-only", 120));
+  const refused = await read(limited);
+  expect(refused.status).toBe(429);
+  expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
+});
 
 it("opens the feed with the post first, and says of the link only which game it is", async () => {
   const creator = await person("Rosa Example"), fan = await person(), id = await stream(creator), fresh = await inside(() => feedOf(rootFor(false)).page(null));

@@ -11,7 +11,8 @@
   import wide from "./clips/wide.mp4";
   import tall from "./clips/ladder/tall/240.mp4";
 
-  let { tab = "fresh", end = false, failed = false, cue = false, card, name = "Orbit", playing, playtestBadge, fan }: {
+  let { tab = "fresh", end = false, failed = false, cue = false, card, name = "Orbit", playing, playtestBadge, fan, stream }: {
+    stream?: "twitch" | "kick" | "ended" | "external";
     fan?: string;
     tab?: "fresh" | "followed" | "your-turn";
     end?: boolean;
@@ -30,8 +31,13 @@
     { value: "your-turn", label: "Your turn" },
   ];
   const source = (url: string) => ({ poster: "", files: [{ size: 360, url }] });
+  const place = $derived(stream === "kick" ? "kick" as const : "twitch" as const);
   const item = $derived({
-    post: fan ? { id: "sample", kind: "clip" as const, says: "Made it without a single hit!", stream: null,
+    post: fan ? { id: "sample", kind: stream ? "stream" as const : "clip" as const, says: stream === "ended" ? null : "Made it without a single hit!",
+      stream: stream ? { place, channel: "rosa", live: stream !== "ended", watching: stream === "ended" ? null : 1234,
+        endedAt: stream === "ended" ? "2026-12-22T01:00:00Z" : null, endedAgoMs: stream === "ended" ? 7_200_000 : undefined,
+        pages: { channel: "/studio/creator/streams/fake/channel?name=rosa&place=" + place,
+          frame: stream === "twitch" ? "/studio/creator/streams/fake/player?name=rosa&place=twitch" : null } } : null,
       creator: { name: fan, handle: "rosa", photo: null, following: false, mine: false }, by: { name: "Pixel", handle: "pixel" } } : undefined,
     id: "orbit", key: "orbit", slug: "orbit", name, playing, playtestBadge, oneLine: "Hop from moon to moon.",
     wide: source(wide), upright: source(tall),

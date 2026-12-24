@@ -13,9 +13,22 @@ const escape = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "
 // A standalone form like the place's own. Nothing to hydrate, and no app shell, analytics or third-party requests.
 export const GET: RequestHandler = ({ locals, params }) => {
   if (!gate(locals.root, "/studio/creator/streams/fake/[page]")) return new Response(null, { status: 404, headers: noStore });
-  if (params.page !== "sign-in" || !locals.viewer) return new Response(null, { status: 404, headers: noStore });
   const query = signInQuery(locals);
   const place = query.get("place") ?? "", state = query.get("state") ?? "", challenge = query.get("challenge") ?? "";
+  if (params.page === "player" || params.page === "channel") {
+    const name = query.get("name") ?? "", player = params.page === "player";
+    if (!match(place) || (player && (place !== "twitch" || !gate(locals.root, "playerHere"))) || !/^[a-z0-9_-]{1,100}$/i.test(name))
+      return new Response(null, { status: 404, headers: noStore });
+    const { locale, viewer, places } = pickCreatorsWords();
+    const down = name.endsWith("_down"), ended = name.endsWith("_ended");
+    const title = escape(down ? viewer.wont : ended ? viewer.over(name) : viewer.title(name));
+    const policy = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors " + (player ? "'self'" : "'none'");
+    return new Response(`<!doctype html><html lang="${escape(locale)}" data-state="${down ? "down" : ended ? "ended" : "live"}">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title>
+<style>:root { color-scheme: dark; } body { display: grid; place-items: center; margin: 0; min-height: 100vh; font: 1rem system-ui; text-align: center; overflow-wrap: anywhere; }</style>
+<main><h1>${title}</h1><p>${escape(places[place])}</p></main></html>`, { headers: { ...headers, "content-security-policy": policy } });
+  }
+  if (params.page !== "sign-in" || !locals.viewer) return new Response(null, { status: 404, headers: noStore });
   if (!match(place) || !proof.test(state) || !proof.test(challenge)) return new Response(null, { status: 404, headers: noStore });
   const { locale, places, channel: { preview } } = pickCreatorsWords();
   const title = escape(preview.title(places[place]));

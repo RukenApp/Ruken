@@ -97,6 +97,7 @@
   });
   let hidden = $state<string[]>([]);
   let taste = $state(false);
+  let watching = $state(false);
   let list = $state.raw(first ? append(emptyList<FeedClip>(), first) : emptyList<FeedClip>());
   let machine = $state.raw(loader.create(first ? "ready" : "loading"));
   let index = $state(0),
@@ -109,7 +110,8 @@
     const clips = items.map(clip => {
       const { marks, maker, wishlisted } = actions.view(clip);
       // How many are playing is only true as the page comes, so Back doesn't bring an old number.
-      return { ...clip, marks, maker, wishlisted, playing: undefined };
+      const post = clip.post;
+      return { ...clip, marks, maker, wishlisted, playing: undefined, post: post?.stream ? { ...post, says: null } : post };
     });
     return { index: Math.min(index, clips.length - 1), items: clips, next: list.next, end: list.end, signedIn };
   }
@@ -254,9 +256,11 @@
       return;
     }
     if (kind === "game") return openGame();
-    if (!share && !taste)
+    if (!share && !taste && !watching)
       opener = document.activeElement instanceof HTMLElement && document.activeElement.closest("button")
         ? document.activeElement : lastButton;
+    if (kind === "watch") { watching = true; return; }
+    if (kind !== "follow" || !signedIn) watching = false;
     if (kind === "share" || (kind === "send" && signedIn)) {
       share = true;
       return;
@@ -285,7 +289,7 @@
   function close(keep = false) {
     if (guard.can("close")) guard.send("close");
     if (!keep) takePress();
-    ask = taste = share = false;
+    ask = taste = share = watching = false;
     if (showFocus()) void tick().then(() => giveFocus(opener, { preventScroll: true }));
     else {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -460,6 +464,7 @@
     }));
   }
   function changeIndex(next: number) {
+    if (watching) return;
     if (next && !finite && !askedPosts && fresh?.postsSeed) {
       askedPosts = true;
       void posts(fresh);
@@ -531,7 +536,7 @@
       {#if tab === "fresh" || finite}
         <div data-turn={turn ? "" : undefined} data-state={turn ? phase : undefined}>
         {#key tab}
-          <FeedPager {covered} onclip={openGame} bind:this={pager} {items}
+          <FeedPager covered={covered || watching} onclip={openGame} bind:this={pager} {items}
             bind:index={() => finite ? tabIndex : index, changeIndex}
             bind:failed={() => failed, changeFailure} {playing}>
             {#if frame.now !== "on"}<NoConnectionCard now={frame.now} onretry={() => frame.retry()} />
@@ -550,13 +555,16 @@
       {/if}
     </main>
     <MenuBar current="feed" overClip inboxNew={data.inboxNew ?? page.data.inboxNew ?? 0} onpick={(place) => (place === "feed" ? choose("fresh") : press(place))} />
-    {#if notice}
-      {#key notice}<Toast stays={!!preview} {...notice} place="top" ongone={() => notice = undefined} />{/key}
-    {:else if actions.notice}
-      {#key actions.notice}<Toast {...actions.notice} place="top" ongone={actions.dismiss} />{/key}
-    {/if}
-    {#if item?.post && extra && (taste || share)}
-      <extra.Panel {share} {item} onclose={close} onhide={() => item && hideGame(target(item))} />
+    {#snippet feedback()}
+      {#if notice}
+        {#key notice}<Toast stays={!!preview} {...notice} place="top" ongone={() => notice = undefined} />{/key}
+      {:else if actions.notice}
+        {#key actions.notice}<Toast {...actions.notice} place="top" ongone={actions.dismiss} />{/key}
+      {/if}
+    {/snippet}
+    {#if !watching}{@render feedback()}{/if}
+    {#if item?.post && extra && (taste || share || watching)}
+      <extra.Panel notice={feedback} {share} {watching} {press} {item} onclose={close} onhide={() => item && hideGame(target(item))} />
     {:else if taste && item}
       {#await import("./TasteCard.svelte") then card}
         <card.default removeLabel={data.tabWords?.removeLabel} onremove={() => press("remove")} game={item} onclose={close} onhide={hideGame} />

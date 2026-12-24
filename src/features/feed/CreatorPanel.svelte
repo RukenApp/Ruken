@@ -9,10 +9,16 @@
   import { pickCreatorsWords } from "../../lib/words/creators/index.ts";
   import { changeLimit } from "../people/people.browser.ts";
   import { send } from "../actions/actions.browser.ts";
+  import { StreamViewer } from "../creators/creators.browser.ts";
+  import type { Pending } from "./clip-actions.svelte.ts";
   import type { FeedClip } from "./service.ts";
   import { shareVia } from "./share.ts";
 
-  let { item, share, onclose, onhide }: { item: FeedClip; share: boolean; onclose: () => void; onhide: () => void } = $props();
+  let { item, share, watching, press, onclose, onhide, notice }: {
+    notice?: import("svelte").Snippet;
+    item: FeedClip & { pending?: Pending }; share: boolean; watching: boolean;
+    press: (kind: string) => void; onclose: () => void; onhide: () => void;
+  } = $props();
   const ui = getWords(), words = pickCreatorsWords(ui.locale), w = words.feed, r = words.report;
   const post = $derived(item.post!), who = $derived(post.creator), kind = $derived(post.kind);
   const link = $derived(page.url.origin + "/c/" + post.id);
@@ -38,7 +44,13 @@
   }
 </script>
 
-{#if share || who.mine}
+{#if watching && !report && post.stream?.pages?.frame}
+  <StreamViewer {notice} id={post.id} frame={post.stream.pages.frame} channel={post.stream.pages.channel}
+    creator={who.name} photo={who.photo} game={item.name} maker={post.by?.name} {onclose}
+    following={!!item.maker?.following} pending={item.pending?.follow}
+    onfollow={who.handle && !who.mine ? () => press("follow") : undefined}
+    onplay={() => press("play")} onreport={who.mine ? undefined : () => { if (page.data.signedIn) report = true; else press("more"); }} />
+{:else if share || who.mine}
   <ShareCard open linkAlone name={item.name} {link} {onclose} onway={key => shareVia(key, w.preview[kind], link)} />
 {:else if report}
   <ReportCard open title={r[kind]} reasons={choices.map(([, label]) => label)} bind:picked bind:other now={phase} {onclose} onsend={submit}>
