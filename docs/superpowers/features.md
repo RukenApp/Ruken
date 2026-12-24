@@ -722,14 +722,14 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 
 - L2a's journey goes from the Achievements room to the kit page, and reads the line for an achievement that is live.
 - Every guide line runs with no kit loaded, and with it says what the page says, with a code the server takes that can't change any more, or an example that the page calls one: `tests/features/studio/kit-lines.test.ts`.
-- What is copied, one guide at a time, where Back goes, no achievement where no game may have one, and no stats and events before N2b: the stories of `Studio/Kit`, checked by `tests/stories/studio-kit.pw.ts` and the catalogue. What the server counts, in production too: `tests/features/kit/making.pg.ts`.
+- What is copied, one guide at a time, where Back goes, no achievement where no game may have one, and no stats and events until a maker can list them: the stories of `Studio/Kit`, checked by `tests/stories/studio-kit.pw.ts` and the catalogue. What the server counts, in production too: `tests/features/kit/making.pg.ts`.
 
 ### N1. Stats and events a game reports
 
 - `tests/journeys/store/signals.pw.ts` › `a game's stats and events go in one report, and events only with the person's yes`
 - `tests/journeys/store/signals.pw.ts` › `turning Shows what people like off deletes the events games told us, on Cookies, in Settings and on the cookie card`
 - That no, pressed twice, with reports on their way, and what it leaves alone: `tests/features/kit/signals.pg.ts`. One that failed is asked for again on the next visit, and never for another account: `tests/features/shell/forget-events.test.ts`. While Ruken keeps no events, no page asks: `tests/routes/layout-inbox.test.ts`.
-- What the page gathers, holds back and never sends twice, when it is hidden, after a no and when what sends it doesn't come: `tests/features/kit/sender.test.ts`. What a play may send: `tests/features/store/store.pg.ts`. Numbers shows them with N2.
+- What the page gathers, holds back and never sends twice, when it is hidden, after a no and when what sends it doesn't come: `tests/features/kit/sender.test.ts`. What a play may send: `tests/features/store/store.pg.ts`. Numbers shows them with N2b.
 - What the server takes and what a maker reads of it is in `tests/features/kit/signals.pg.ts`: a person's best value, also of many at once; an event for each person and Chicago day, only with that person's own yes; nothing from a test play, or for one the maker never listed or has stopped; 20 a game; and totals only, with `Fewer than 10` for 9 people and a number for 10.
 - Nothing is kept in production until Privacy covers it, and an older yes to the switch doesn't count: `tests/features/kit/covered.test.ts` and `signals.pg.ts`. Until then no achievement is let in, and none is on a game's page or in `Just earned`: `tests/features/checks/listings.pg.ts`, `tests/features/kit/reports.pg.ts` and `tests/features/people/friends-see.pg.ts`.
 - What the address refuses: `tests/features/kit/reports.test.ts`.
@@ -761,6 +761,12 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/store/maker-test.pw.ts` › `a maker tries buying an extra and earning an achievement in their own game, and nothing is sent or kept`
 - What is in it, all locked, also in production while nobody can buy, and a game that still plays when its extras or achievements can't be read: `tests/features/store/store.pg.ts`. An achievement's note, once and with nothing sent: `tests/features/kit/test-reporter.test.ts`.
 - What Extras, the card and both notes say in a test, at the four layouts: the stories of `Play/PlayScreen`, checked by `tests/stories/play-extras.pw.ts`, `play-note.pw.ts` and the catalogue.
+
+### N2b. What a game reported, in Numbers
+
+- `tests/journeys/studio/signals.pw.ts` › `a maker sees how many people finished a level`
+- For the period Numbers shows, and nothing in production until Privacy covers it: `tests/features/kit/signals.pg.ts`.
+- Each card at the four layouts, a group under 10, a name of 40 letters, a game nobody earned anything in, and Numbers without any of it: `tests/stories/studio-numbers.pw.ts` and the catalogue.
 
 ## Public pages
 

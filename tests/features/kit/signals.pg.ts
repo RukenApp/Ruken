@@ -7,6 +7,7 @@ import { readConsent } from "../../../src/features/shell/consent.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { DELETE } from "../../../src/routes/api/me/events/+server.ts";
 import { POST } from "../../../src/routes/api/play/report/+server.ts";
+import { load } from "../../../src/routes/make/[game]/numbers/+page.server.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
@@ -400,6 +401,23 @@ it("names the achievement most players earned and the rarest, with the game page
     await db.gameAchievement.updateMany({ where: { id: { in: [five, ten] } }, data: { retired: false } });
   }
 }), 30_000);
+
+it("gives Numbers what the game reported for the period it shows, and in production nothing until Privacy covers it", () => inside(async () => {
+  const { id } = await (await making()).add(DONE), today = Date.now(), ids = await people(10);
+  for (const [days, times] of [[0, 1], [20, 2]] as const)
+    await database.prisma.playerEvent.createMany({ data: ids.map(userId => ({ signalId: id, userId, day: new Date(today - days * 86_400_000), times })) });
+  const page = async (production: boolean, period = "") => {
+    const url = new URL("https://app.test/make/" + game.slug + "/numbers" + period);
+    return await load({ url, request: new Request(url), params: { game: game.slug }, setHeaders() {},
+      locals: { viewer: { userId: game.makerUserId }, root: { auth: { production } } } } as never) as { figures: { period: string }; reported: { events: unknown[] } | null };
+  };
+  for (const [asked, period, times] of [["", "7d", 10], ["?period=28d", "28d", 30], ["?period=never", "7d", 10]] as const) {
+    const { figures, reported } = await page(false, asked);
+    expect(figures.period).toBe(period);
+    expect(reported?.events).toMatchObject([{ name: DONE.name, people: 10, times }]);
+  }
+  expect((await page(true)).reported === null).toBe(COVERED_SINCE === null);
+}));
 
 it("shows the seed's twelve people", () => inside(async () => {
   const numbers = await reportedNumbers(await own(STORE_GAMES[0]!), "all", clock);

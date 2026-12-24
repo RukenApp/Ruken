@@ -14,7 +14,7 @@
 <Story asChild name="in production now"><KitPage {...game} kit={{ ...kit, achievements: null, closed: "notOpen", codes: { buy: "moss-pass" } }} shows="card" /></Story>
 <Story asChild name="from the Achievements room"><KitPage {...game} {kit} awards /></Story>
 <Story asChild name="guide for the buy card, long"><KitPage {...game} kit={{ ...kit, closed: "gameOff", codes: { buy: long } }} shows="card" /></Story>
-<!-- What N2b turns on. -->
+<!-- What N2 turns on. -->
 <Story asChild name="guide for events"><KitPage {...game} kit={{ ...kit, signals: 3, codes: { event: "boss-beaten", stat: "most-coins" } }} shows="events" /></Story>
 <Story asChild name="guide for pause and sound"><KitPage {...game} {kit} shows="pause" /></Story>
 <Story asChild name="failed"><KitPage {...game} kit={null} /></Story>

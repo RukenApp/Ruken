@@ -9,7 +9,7 @@ export const load: PageServerLoad = async event => {
   const game = await editable(event), { root } = event.locals, { slug, name } = game;
   const open = reportsOpen(root), page = { menu: false, slug, name, awards: open && event.url.searchParams.has("achievements") };
   try {
-    // N2b turns on Events for Numbers here, with `open ? await signalsFor(game.id) : null`. Until then a maker
+    // N2 turns on Events for Numbers here, with `open ? await signalsFor(game.id) : null`. Until then a maker
     // can list no stat or event, so none is kept and the page has no row for them.
     const signals = null;
     const [extras, closed, awards] = await Promise.all([makingExtras(root.files, game).list(), storeClosed(event.locals, game),

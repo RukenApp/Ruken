@@ -1,0 +1,54 @@
+// What a game reported, in Numbers: each fact is said, a group under 10 has no number, and nothing is cut off. The rest of Numbers
+// is in the catalogue test.
+import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { checkAxe } from "../journeys/inbox/check-page.ts";
+import { LAYOUTS } from "../support/phone.ts";
+import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
+
+const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as { entries: Record<string, StoryEntry> };
+const card = (page: Page, name: string) => page.locator(`[data-reported="${name}"]`);
+
+async function open(page: Page, name: string) {
+  await page.goto(storyPath(Object.values(entries).find(entry => entry.title === "Studio/Adding a game" && entry.name === name)!.id));
+  await storyHasSettled(page);
+}
+
+for (const [name, cards] of [["r-numbers", []], ["r-numbers nothing reported yet", ["achievements"]], ["r-numbers small groups", ["achievements", "stats", "events"]],
+  ["r-numbers with what the game reported", ["achievements", "stats", "events"]]] as const)
+  test(`Numbers / ${name}`, async ({ page }) => {
+    await open(page, name);
+    expect(await page.locator("[data-reported]").evaluateAll(all => all.map(one => one.getAttribute("data-reported")))).toEqual([...cards]);
+    for (const [layout, { viewport }] of Object.entries(LAYOUTS)) {
+      await page.setViewportSize(viewport);
+      expect(await page.locator("[data-reported], [data-reported] *").evaluateAll(all => all.filter(one =>
+        one.scrollWidth > one.clientWidth + 1 && getComputedStyle(one).display !== "inline").map(one => one.textContent)), layout).toEqual([]);
+      await checkAxe(page);
+    }
+  });
+
+test("Numbers says what the game reported, and since when", async ({ page }) => {
+  await open(page, "r-numbers with what the game reported");
+  for (const said of ["Achievements", "Since it came out", "Coin Keeper · 64%", "Moon Jump · 2%"]) await expect(card(page, "achievements")).toContainText(said);
+  await expect(card(page, "stats")).toContainText("Since it came out");
+  await expect(card(page, "stats").locator(".split")).toHaveText(["Best time1,104 people", "Coins640 people"]);
+  await expect(card(page, "stats")).toContainText("The middle one is 2,155 · Lower is better");
+  await expect(card(page, "stats")).toContainText("The middle one is 48 · Higher is better · Stopped");
+  // These are of the days picked above.
+  await expect(card(page, "events")).not.toContainText("Since it came out");
+  await expect(card(page, "events")).toContainText("1,890 times");
+  await expect(card(page, "events")).toContainText("44 times · Stopped");
+});
+
+test("a group under 10 has no number in Numbers, and a game nobody earned anything in says so", async ({ page }) => {
+  await open(page, "r-numbers small groups");
+  await expect(card(page, "achievements")).toContainText("Moon Jump · Fewer than 10");
+  // From 10 people on, and before the 50th player, there is no percent.
+  await expect(card(page, "achievements").locator("b").first()).toHaveText("The Keeper of Every Single Coin There Is");
+  for (const name of ["stats", "events"]) {
+    for (const row of await card(page, name).locator(".split b").all()) await expect(row).toHaveText("Fewer than 10");
+    await expect(card(page, name)).not.toContainText(/The middle one|times ·|\d times/);
+  }
+  await open(page, "r-numbers nothing reported yet");
+  await expect(card(page, "achievements")).toContainText("Nothing yet");
+});
