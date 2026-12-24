@@ -1,6 +1,9 @@
 import type { Takings } from "../../src/features/money/ports.ts";
+import { addDays, addMonths, toMonth } from "../../src/features/money/calendar.ts";
 import type { MoneyDay } from "../../src/features/money/store/incoming.ts";
+import { chicagoDayOf } from "../../src/lib/clock.ts";
 import { databasePerRequest, type PrismaClient } from "../../src/lib/server/db.ts";
+import type { PlayBasis } from "../../src/lib/server/generated/prisma/client.ts";
 import { empty } from "./empty.ts";
 
 // What the money tests share: the rows the store and the membership write, and what the books say afterwards.
@@ -32,7 +35,7 @@ export function booksIn(db: PrismaClient) {
   let made = 0;
   const email = (id: string) => id + "@test.ruken.invalid";
   return {
-    clear: () => empty(db, "StudioLine", "MoneyIn", "LedgerPeriod", "ExtraPurchase", "MembershipCharge", "MoneyLeaving"),
+    clear: () => empty(db, "StudioLine", "MoneyIn", "LedgerPeriod", "ExtraPurchase", "MembershipCharge", "MoneyLeaving", "PlayPass", "PlayDay", "PlayDayRun"),
     async person(id = "person" + ++made) {
       await db.user.upsert({ where: { id }, create: { id, name: id, email: email(id) }, update: {} });
       return id;
@@ -61,6 +64,35 @@ export function booksIn(db: PrismaClient) {
     async refund(chargeId: string, at: string) {
       const { userId, cents } = await db.membershipCharge.findUniqueOrThrow({ where: { id: chargeId } });
       await db.membershipRefund.create({ data: { id: "refund-" + chargeId, chargeId, userId, cents, at: new Date(at) } });
+    },
+    /** A maker brings a member, whose first membership starts then. */
+    async brought(userId: string, broughtByUserId: string, at: string) {
+      const startedAt = new Date(at);
+      await db.membershipStart.create({ data: { checkoutIntentId: "intent-" + userId, userId, provider: "fake", providerSubscriptionId: userId, plan: "monthly", startedAt, broughtByUserId, arrivalPath: "/join", arrivedAt: startedAt } });
+    },
+    /** Someone leaves a game open, and it says so every 30 seconds, or only at these seconds, each with whether they were looking. */
+    async plays(userId: string, gameId: string, at: string, beats: number | [seconds: number, attentive: boolean][], basis: PlayBasis = "member") {
+      const id = String(++made).padStart(22, "0"), pullId = "pull-" + gameId, startedAt = new Date(at);
+      await db.gamePull.createMany({ data: { id: pullId, gameId, commitSha: "a".repeat(40), fileCount: 1, totalBytes: 1, connectHosts: [], pulledAt: new Date(0) }, skipDuplicates: true });
+      await db.playPass.create({ data: { id, gameId, pullId, userId, madeAt: startedAt, expiresAt: new Date(+startedAt + DAY) } });
+      await db.playSession.create({ data: { id, gameId, pullId, passId: id, userId, basis, tokenHash: "a".repeat(64), startedAt } });
+      const all = typeof beats === "number" ? Array.from({ length: beats / 30 }, (_, n) => [30 * n + 30, true] as const) : beats;
+      await db.playBeat.createMany({ data: all.map(([seconds, attentive]) => ({ sessionId: id, receivedAt: new Date(+startedAt + seconds * 1000), attentive })) });
+    },
+    /** What a finished day has for a member and a game, as adding it up writes it. */
+    async played(userId: string, gameId: string, day: string, seconds: number) {
+      await db.playDay.create({ data: { userId, gameId, day: new Date(day), seconds } });
+    },
+    /** Every day of these months is added up, from the first payment on, but for the ones in `but`. */
+    async addedUp(months: string[], but: string[] = []) {
+      const first = await db.membershipCharge.aggregate({ _min: { paidAt: true } }), from = chicagoDayOf(+first._min.paidAt!), days: string[] = [];
+      for (const month of months) for (let day = `${month}-01`; day < `${addMonths(toMonth(month), 1)}-01`; day = addDays(day, 1)) if (day >= from && !but.includes(day)) days.push(day);
+      await db.playDayRun.createMany({ data: days.map(day => ({ day: new Date(day), rolledAt: new Date(0) })) });
+    },
+    /** An entry V1 could have left: one by another key, or with an invoice. */
+    async stranger(period: string, more: { idempotencyKey: string; stripeInvoiceId?: string }) {
+      await db.ledgerPeriod.createMany({ data: { period }, skipDuplicates: true });
+      await db.journalEntry.create({ data: { period, kind: "payment", linesHash: "v1", ...more, lines: { create: [{ account: "stripe:balance", amount: 5n }, { account: "platform:costs", amount: -5n }] } } });
     },
     async close(...months: string[]) {
       for (const period of months) await db.ledgerPeriod.upsert({ where: { period }, create: { period, state: "closed" }, update: { state: "closed" } });

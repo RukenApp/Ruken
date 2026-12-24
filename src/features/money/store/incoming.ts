@@ -1,7 +1,7 @@
 import { chicagoDayOf } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { MoneyIn, MoneyInKind } from "../../../lib/server/generated/prisma/client.ts";
-import { longUntil, monthOf } from "../calendar.ts";
+import { addDays, longUntil, monthOf, monthOfDay } from "../calendar.ts";
 import type { Takings } from "../ports.ts";
 import { rulesFor } from "../rules.ts";
 import { splitExtra, splitMembership } from "../sums.ts";
@@ -19,9 +19,10 @@ export interface MoneyDay {
   hasTime: () => boolean;
 }
 
-/** Why something doesn't fit the books: a refund of another amount than its payment, or one key for two different things. */
-type Odd = "amount" | "clash";
+/** Why something doesn't fit the books: a refund of another amount than its payment, one key for two different things, or a month with an entry this feature didn't write. */
+type Odd = "amount" | "clash" | "stranger";
 export interface Counted {
+  /** Entries posted, days of play added up, or months closed. */
   posted: number;
   /** Not known yet. It is asked about again the next day. */
   waiting: number;
@@ -32,8 +33,14 @@ export interface Counted {
   left: number;
 }
 
+export const nothingYet = (): Counted => ({ posted: 0, waiting: 0, odd: [], failed: 0, left: 0 });
+export function doesNotFit(all: Counted, id: string, why: Odd) {
+  console.error(`${id} doesn't fit the books: ${why}`);
+  all.odd.push({ id, why });
+}
+
 async function countEach<Row extends { id: string }>({ hasTime }: MoneyDay, rows: readonly Row[], post: (row: Row) => Promise<"posted" | "already" | "waits" | Odd>): Promise<Counted> {
-  const all: Counted = { posted: 0, waiting: 0, odd: [], failed: 0, left: 0 };
+  const all = nothingYet();
   for (const [at, row] of rows.entries()) {
     if (!hasTime()) {
       all.left = rows.length - at;
@@ -47,16 +54,13 @@ async function countEach<Row extends { id: string }>({ hasTime }: MoneyDay, rows
     if (did === "posted") all.posted++;
     else if (did === "waits") all.waiting++;
     else if (did === "failed") all.failed++;
-    else if (did !== "already") {
-      console.error(`${row.id} doesn't fit the books: ${did}`);
-      all.odd.push({ id: row.id, why: did });
-    }
+    else if (did !== "already") doesNotFit(all, row.id, did);
   }
   return all;
 }
 
 /** Ruken's own account, which holds the games of makers who left. */
-const CUSTODIAN = "ruken-custodian";
+export const CUSTODIAN = "ruken-custodian";
 /** Whether a maker's account is gone, so that nobody is left to pay or to charge. */
 const isGone = async (tx: LedgerTx, userId: string) =>
   userId === CUSTODIAN || await tx.user.count({ where: { id: userId, status: "deleted" } }) > 0;
@@ -88,7 +92,7 @@ export async function takenFrom(tx: LedgerTx, userId: string, cents: number, now
 export class OlderBooks extends Error {
   override readonly name = "OlderBooks";
 }
-async function notOlder() {
+export async function notOlder() {
   const db = prisma();
   const first = await db.ledgerPeriod.findFirst({ orderBy: { period: "asc" }, select: { period: true } });
   if (!first) return;
@@ -177,7 +181,7 @@ export async function postRefunds(day: MoneyDay): Promise<Counted> {
 }
 
 async function postRefund(tx: LedgerTx, { id, at }: Refund, paid: MoneyIn, refundFeeCents: bigint, now: Date) {
-  const key = `refund:${id}`;
+  const key = `refund:${id}` as const;
   if (await tx.journalEntry.count({ where: { idempotencyKey: key } })) return "already";
   const period = await openMonth(tx, monthOf(at.getTime()));
   const last = await tx.moneyBack.findFirst({ where: { moneyInId: paid.id }, orderBy: { turn: "desc" }, select: { turn: true, kind: true } });
@@ -206,4 +210,38 @@ async function giveBack(tx: LedgerTx, paid: MoneyIn, { id, at, period, turn, now
   const rest: LedgerLine[] = waits ? [["membership:later", BigInt(makersCents + rukenCents)]]
     : [[`pool:premium:${period}`, BigInt(makersCents)], ["platform:revenue:premium", BigInt(rukenCents)]];
   return [["tax:owed", BigInt(taxCents)], ...rest, [`studios:${period}`, BigInt(fanCents)], ["platform:costs", BigInt(lostCents)]];
+}
+
+interface Later {
+  id: string;
+  sourceId: string;
+  laterUntil: Date;
+  makersCents: number;
+  rukenCents: number;
+}
+
+/**
+ * The payments for longer than 31 days whose last day has passed and that aren't split yet: not given back, also not by a refund that
+ * still waits for its fee, and with no dispute open. One whose fee was its whole price has nothing to split.
+ */
+const readyToSplit = (db: LedgerTx, now: Date, id: string | null = null) => db.$queryRaw<Later[]>`
+  SELECT m."id", m."sourceId", m."laterUntil", m."makersCents", m."rukenCents" FROM "MoneyIn" m
+  WHERE m."laterUntil" < ${chicagoDayOf(now.getTime())}::date AND m."makersCents" + m."rukenCents" <> 0 AND (${id}::text IS NULL OR m."id" = ${id})
+    AND NOT EXISTS (SELECT 1 FROM "JournalEntry" e WHERE e."idempotencyKey" = 'later:' || m."sourceId")
+    AND NOT EXISTS (SELECT 1 FROM "MembershipRefund" r WHERE r."chargeId" = m."sourceId")
+    AND NOT EXISTS (SELECT 1 FROM "MoneyDispute" d WHERE d."moneyInId" = m."id" AND d."state" IN ('open', 'answered'))
+    AND coalesce((SELECT b."kind" = 'reversed' FROM "MoneyBack" b WHERE b."moneyInId" = m."id" ORDER BY b."turn" DESC LIMIT 1), true)
+  ORDER BY m."laterUntil", m."id"`;
+
+/** Splits each of those as any other payment, by the parts it was given on the day it was paid. It runs after refunds and disputes. */
+export async function releaseLater(day: MoneyDay): Promise<Counted> {
+  return countEach(day, await readyToSplit(prisma(), day.now), ({ id }) => inLedger(async tx => {
+    const [paid] = await readyToSplit(tx, day.now, id);
+    if (!paid) return "already";
+    const { sourceId, laterUntil, makersCents, rukenCents } = paid;
+    const period = await openMonth(tx, monthOfDay(addDays(laterUntil.toISOString().slice(0, 10), 1)));
+    return postEntry(tx, { key: `later:${sourceId}`, period, kind: "payment", lines: [
+      ["membership:later", BigInt(makersCents + rukenCents)], [`pool:premium:${period}`, -BigInt(makersCents)], ["platform:revenue:premium", -BigInt(rukenCents)],
+    ] });
+  }));
 }

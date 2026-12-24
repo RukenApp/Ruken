@@ -27,7 +27,7 @@ const refunds = (takings: Takings = takingsSaying(), { now = NOW, on = db } = {}
 const did = (counted: object) => ({ posted: 0, waiting: 0, odd: [], failed: 0, left: 0, ...counted });
 
 describe("the ledger", () => {
-  const entry = (more: Partial<LedgerEntry>): LedgerEntry => ({ key: "k", period: toMonth("2027-03"), kind: "correction", lines: [["coinflow:held", 5n], ["platform:costs", -5n]], ...more });
+  const entry = (more: Partial<LedgerEntry>): LedgerEntry => ({ key: "fix:k", period: toMonth("2027-03"), kind: "correction", lines: [["coinflow:held", 5n], ["platform:costs", -5n]], ...more });
   const post = (more: Partial<LedgerEntry> = {}) => asRequest(db, () => inLedger(tx => postEntry(tx, entry(more))));
   beforeEach(async () => { await db.ledgerPeriod.create({ data: { period: "2027-03" } }); });
 
@@ -42,7 +42,7 @@ describe("the ledger", () => {
   it("refuses one key with other lines, and lines that don't add up to zero", async () => {
     await post();
     await expect(post({ lines: [["coinflow:held", 6n], ["platform:costs", -6n]] })).rejects.toBeInstanceOf(LedgerClash);
-    await expect(post({ key: "other", lines: [["coinflow:held", 5n], ["platform:costs", -4n]] })).rejects.toThrow("other don't add up to zero");
+    await expect(post({ key: "fix:other", lines: [["coinflow:held", 5n], ["platform:costs", -4n]] })).rejects.toThrow("fix:other don't add up to zero");
     expect(await books.accounts()).toEqual({ "coinflow:held": 5, "platform:costs": -5 });
   });
 
@@ -193,7 +193,7 @@ describe("refunds", () => {
       if (owed !== undefined) await db.ledgerPeriod.update({ where: { period: "2027-03" }, data: { state: "final", finalAt: NOW } });
       if (owed) await asRequest(db, () => inLedger(async tx => {
         await tx.ledgerPeriod.create({ data: { period: "2027-04" } });
-        await postEntry(tx, { key: "owed", period: toMonth("2027-04"), kind: "correction", lines: [["platform:costs", BigInt(owed)], [`maker:${maker}:payable`, -BigInt(owed)]] });
+        await postEntry(tx, { key: "fix:owed", period: toMonth("2027-04"), kind: "correction", lines: [["platform:costs", BigInt(owed)], [`maker:${maker}:payable`, -BigInt(owed)]] });
       }));
       await db.user.update({ where: { id: maker }, data: { status } });
       if (lastDay) await db.moneyLeaving.create({ data: { userId: maker, lastDay: new Date(lastDay), at: NOW } });
@@ -210,7 +210,7 @@ describe("refunds", () => {
     const year = { until: "2028-03-05T12:00:00Z", cents: 9990 }, waits = await paid(year), split = await paid(year);
     await asRequest(db, () => inLedger(async tx => {
       await tx.ledgerPeriod.create({ data: { period: "2028-03" } });
-      await postEntry(tx, { key: "later:" + split.id, period: toMonth("2028-03"), kind: "payment", lines: [["membership:later", 9670n], ["pool:premium:2028-03", -4835n], ["platform:revenue:premium", -4835n]] });
+      await postEntry(tx, { key: `later:${split.id}`, period: toMonth("2028-03"), kind: "payment", lines: [["membership:later", 9670n], ["pool:premium:2028-03", -4835n], ["platform:revenue:premium", -4835n]] });
     }));
     for (const { id } of [waits, split]) await books.refund(id, "2028-03-08T12:00:00Z");
     await refunds();
@@ -263,47 +263,46 @@ describe("the daily job", () => {
   it("posts a payment and its refund in one run", async () => {
     await books.refund(await books.charge("2027-03-05T12:00:00Z"), "2027-03-05T18:00:00Z");
     const answer = await job();
-    expect([answer.status, answer.headers.get("cache-control"), await answer.json()]).toEqual([200, "no-store", { did: { payments: did({ posted: 1 }), refunds: did({ posted: 1 }) }, failed: [] }]);
+    expect([answer.status, answer.headers.get("cache-control")]).toEqual([200, "no-store"]);
+    expect(await answer.json()).toMatchObject({ did: { payments: did({ posted: 1 }), refunds: did({ posted: 1 }) }, failed: [] });
     expect(await books.accounts()).toEqual({ "coinflow:held": -59, "platform:costs": 59 });
   });
 
-  it("posts nothing on books it didn't begin, says so, and still runs the next step", async () => {
+  it("posts nothing on books it didn't begin, closes none, says so, and still runs the other steps", async () => {
     await books.close("2026-11");
     await books.charge("2027-03-05T12:00:00Z");
     const answer = await job();
-    expect([answer.status, await answer.json()]).toEqual([500, { did: { refunds: did({}) }, failed: ["payments"] }]);
+    expect(answer.status).toBe(500);
+    expect(await answer.json()).toMatchObject({ did: { refunds: did({}), later: did({}) }, failed: ["payments", "months"] });
     expect(await books.entries()).toEqual({});
   });
 
   it("posts nothing on books that hold an entry and no payment", async () => {
-    await asRequest(db, () => inLedger(async tx => {
-      await tx.ledgerPeriod.create({ data: { period: "2027-03" } });
-      await postEntry(tx, { key: "paid:older", period: toMonth("2027-03"), kind: "payment", lines: [["coinflow:held", 5n], ["platform:costs", -5n]] });
-    }));
+    await books.stranger("2027-03", { idempotencyKey: "paid:older" });
     await books.charge("2027-03-05T12:00:00Z");
     expect(await payments().catch(error => error)).toBeInstanceOf(OlderBooks);
     expect(await books.entries()).toEqual({ "paid:older": "2027-03" });
   });
 
   /** The job by a clock that moves only when `asked` moves it, with 20 ms for each answer. */
-  const run = (takings: Takings, clock = new TestClock("2027-04-12T09:17:00Z")) => asRequest(db, () => runMoneyDay(root as never, clock, takings, { runMs: 8 * 60_000, callMs: 20 }));
+  const run = (takings: Takings, clock = new TestClock("2027-04-12T09:17:00Z")) => asRequest(db, () => runMoneyDay(root as never, clock, takings, { runMs: 8 * 60_000, askMs: 5 * 60_000, callMs: 20 }));
 
-  it("still answers when the provider never does, and posts the payment the next day", async () => {
+  it("still answers and adds up play when the provider never answers, and posts the payment the next day", async () => {
     await books.charge("2027-03-05T12:00:00Z");
-    expect(await run(takingsSaying({}, () => new Promise(() => {})))).toEqual({ did: { payments: did({ failed: 1 }), refunds: did({}) }, failed: ["payments"] });
+    expect(await run(takingsSaying({}, () => new Promise(() => {})))).toMatchObject({ did: { payments: did({ failed: 1 }), refunds: did({}), play: did({ posted: 38 }), months: did({}) }, failed: ["payments"] });
     expect(await books.entries()).toEqual({});
     expect(await run(takingsSaying())).toMatchObject({ did: { payments: did({ posted: 1 }) }, failed: [] });
   });
 
-  it("begins nothing after 8 minutes, says how many are left, and goes on the next day", async () => {
+  it("asks nothing after 5 minutes and begins nothing after 8, says how many are left, and goes on the next day", async () => {
     const first = await books.charge("2027-03-05T12:00:00Z");
     for (const day of ["06", "07", "08"]) await books.charge(`2027-03-${day}T12:00:00Z`);
     await run(takingsSaying(), new TestClock("2027-04-11T09:17:00Z"));
     await books.refund(first, "2027-03-09T12:00:00Z");
     for (const day of ["10", "11", "12"]) await books.charge(`2027-03-${day}T12:00:00Z`);
     const clock = new TestClock("2027-04-12T09:17:00Z"), slow = takingsSaying({}, async () => clock.advance({ minutes: 4 }));
-    expect(await run(slow, clock)).toEqual({ did: { payments: did({ posted: 2, left: 1 }), refunds: did({ left: 1 }) }, failed: [] });
-    expect(await run(takingsSaying())).toEqual({ did: { payments: did({ posted: 1 }), refunds: did({ posted: 1 }) }, failed: [] });
+    expect(await run(slow, clock)).toMatchObject({ did: { payments: did({ posted: 2, left: 1 }), refunds: did({ left: 1 }), play: did({ left: 1 }) }, failed: [] });
+    expect(await run(takingsSaying())).toMatchObject({ did: { payments: did({ posted: 1 }), refunds: did({ posted: 1 }), play: did({ posted: 1 }) }, failed: [] });
   });
 
   it("names the step that found something that doesn't fit, and logs its id and why", async () => {
