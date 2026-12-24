@@ -101,15 +101,24 @@ async function hasMoreComing(db: LedgerTx, userId: string, now: Date, lastDay: D
   return earned.some(from => sharesFor(from.studio, toMonth(from.month), splitsOf(from.studio), [{ userId, lastDay }]).some(share => share.userId === userId));
 }
 
-/** What the delete card says about someone's last pay. Null is today's card: money is off, or nothing is owed or still to come, and no month needs them. */
+/**
+ * Whether a payout has left and may still come back. Only the purge deletes a way. So a payout whose way is gone had its yes before, and one
+ * that turns out to have been sent after all can't take that back.
+ */
+async function isUnderWay(db: LedgerTx, userId: string): Promise<boolean> {
+  const ways = await db.payoutWay.findMany({ where: { userId }, select: { id: true } });
+  return await db.payout.count({ where: { userId, state: { in: ["sending", "sent"] }, wayId: { in: ways.map(({ id }) => id) } } }) > 0;
+}
+
+/** What the delete card says about someone's last pay. Null is today's card: money is off, or nothing is owed, on its way or still to come, and no month needs them. */
 export async function lastPayOf(on: boolean, userId: string, clock: Clock = systemClock, db: PrismaClient = prisma()): Promise<LastPay | null> {
   if (!on) return null;
   const now = new Date(clock.epochMs()), { free, held } = await owedTo(db, userId);
   const coming = free <= 0n && await hasMoreComing(db, userId, now, chicagoDayOf(+now));
   const request = await db.deletionRequest.findFirst({ where: { userId, cancelledAt: null, purgedAt: null }, select: { purgeAfter: true } });
   const lastDay = request ? chicagoDayOf(+request.purgeAfter) : addDays(chicagoDayOf(+now), DELETION_WAIT_DAYS);
-  const needed = await monthNeeds(db, userId, lastDay), none = free <= 0n && held <= 0n && !coming;
-  if (none && !needed) return null;
+  const stays = await monthNeeds(db, userId, lastDay) || await isUnderWay(db, userId), none = free <= 0n && held <= 0n && !coming;
+  if (none && !stays) return null;
 
   const state = await stateBy(db, userId, clock, lastDay);
   const onHold = await db.accountHold.count({ where: { userId, ...heldAt(now) } }) > 0;
@@ -124,8 +133,8 @@ export async function lastPayOf(on: boolean, userId: string, clock: Clock = syst
     : state === "check-no" && (person?.check ?? "none") === "none" ? "check" : null;
   return {
     cents: free > 0n ? Number(free) : null, sharers: !!split?.shares.some(share => share.userId !== userId),
-    // The purge's own two reasons to say no.
-    late: needed || !NEVER.includes(state) && (free + held > 0n || coming),
+    // The purge's own reasons to say no.
+    late: stays || !NEVER.includes(state) && (free + held > 0n || coming),
     // While they are suspended there is nothing they can do first.
     way: none ? "nothing" : state === "under-18" ? "young" : !payable || first && onHold ? "cant" : first ?? (state === "checking" ? state
       : state === "ready" || state === "next-time" ? saved?.kind ?? "none" : "cant"),
@@ -162,10 +171,8 @@ export function leavers(on: boolean, clock: Clock = systemClock, db: PrismaClien
     const asked = left || on ? null : await tx.deletionRequest.findFirst({ where: { userId }, orderBy: { requestedAt: "desc" }, select: { requestedAt: true } });
     const from = left ? dayOf(left.lastDay) : asked ? chicagoDayOf(+asked.requestedAt) : today;
     if (today >= addDays(from, MOST_DAYS)) return false;
-    // Money that has left may still come back, whatever else is true of them. Only the purge deletes a way. So a payout whose way is gone
-    // had its yes before, and one that turns out to have been sent after all can't take that back.
-    const ways = await tx.payoutWay.findMany({ where: { userId }, select: { id: true } });
-    if (await tx.payout.count({ where: { userId, state: { in: ["sending", "sent"] }, wayId: { in: ways.map(({ id }) => id) } } })) return true;
+    // Whatever else is true of them.
+    if (await isUnderWay(tx, userId)) return true;
     if (NEVER.includes(await stateBy(tx, userId, clock, from))) return false;
     const { free, held } = await owedTo(tx, userId);
     return free + held > 0n || hasMoreComing(tx, userId, now(), left ? from : today);

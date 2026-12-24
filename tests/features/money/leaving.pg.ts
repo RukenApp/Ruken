@@ -662,6 +662,16 @@ describe("the delete card", () => {
     expect([await whole(owed), await whole(gave), await whole(alone)]).toEqual([kept(owed), kept(gave), GONE]);
   }, 60_000);
 
+  it.each<[PayoutState, boolean]>([["sending", true], ["sent", true], ["ready", false], ["paid", false], ["returned", false]])(
+    "with nothing else owed, and a last pay that is %s: may the account stay longer? %s", async (state, late) => {
+      const one = await maker(), said = late ? { cents: null, way: "nothing" as const, sharers: false, late } : null;
+      await payout(one, state);
+      expect(await card(one)).toEqual(said);
+      expect(await card(one, false)).toBeNull();
+      await requestDeletion({ prisma: db, clock }, one.id);
+      expect(await card(one)).toEqual(said);
+    }, 60_000);
+
   it("promises no money that is held or only pays back a debt, and names the people who share", async () => {
     const held = await maker(), owes = await maker();
     await db.moneyHold.create({ data: { studioUserId: held.id, period: "2027-02", cents: 900, says: "We are looking.", byId: "staff", at, parts: { create: { userId: held.id, cents: 900 } } } });

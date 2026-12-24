@@ -35,9 +35,10 @@ it("promises no pay to someone who can't be paid", () => {
 });
 
 it("says how long the account may stay when no pay is promised, on the card and once they have asked", () => {
-  const LATE = "It can take up to 80 more days.";
+  const LATE = "Deleting your account can take up to 80 more days.";
   for (const asked of [false, true]) {
     expect(lines("nothing", { cents: null, sharers: true, late: true, asked })).toEqual([GOES, w.sharers, LATE]);
+    expect(lines("nothing", { cents: null, late: true, asked })).toEqual([GOES, LATE]);
     for (const way of ["none", "tax", "confirm", "check", "cant", "young"] as const) {
       expect(lines(way, { late: true, asked }), way).toContain(LATE);
       expect(lines(way, { asked }), way).not.toContain(LATE);

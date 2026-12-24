@@ -3,13 +3,13 @@ import type { MoneyWords } from "../../lib/words/money/index.ts";
 /** The longest an account waits for a last pay. The longest honest wait is 79 days: a month that began on the last day, its payday missed, and the next one. */
 export const MOST_DAYS = 80;
 
-/** What the delete card says to someone who is owed money, has earned some that isn't final, or whose studio others still earn from. Everyone else has today's card. */
+/** What the delete card says to someone who is owed money, has earned some that isn't final, whose last pay is on its way, or whose studio others still earn from. Everyone else has today's card. */
 export interface LastPay {
   /** What can be paid of it now. Null when it is all still to come. */
   cents: number | null;
   /**
    * Where it would go, or what is in the way. They can still put right `none` (no way to be paid, or a bank that said no), `tax`,
-   * `confirm` (a wallet they haven't said is theirs) and `check` (an ID check they never began). `checking` ends by itself. `nothing` is no money of theirs.
+   * `confirm` (a wallet they haven't said is theirs) and `check` (an ID check they never began). `checking` ends by itself. `nothing` is nothing owed or still to come.
    */
   way: "bank" | "usdc" | "none" | "tax" | "confirm" | "check" | "checking" | "young" | "cant" | "nothing";
   /** Someone else has a share of their studio's money. */

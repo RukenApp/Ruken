@@ -254,8 +254,8 @@ export const words = {
     keepFirst: "To do that, keep your account.",
     checking: "Coinflow is checking who you are. If the check passes, we pay you first, then delete your account.",
     wait: (days: number) => `Paying you can take up to ${days} more days.`,
-    // For someone who is promised no pay, whose account still stays a while: for the people who share, or for money we look at.
-    late: (days: number) => `It can take up to ${days} more days.`,
+    // For someone who is promised no pay, whose account still stays a while: for the people who share, for money we look at, or for a last pay that is on its way.
+    late: (days: number) => `Deleting your account can take up to ${days} more days.`,
     money: "There's money here that we haven't paid you.",
     cant: "We can't pay you right now. If you delete your account, you may not get this money.",
     young: "We can't pay you before you're 18. If you delete your account, we can't pay you later.",
