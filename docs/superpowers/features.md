@@ -669,6 +669,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/store/extras-playing.pw.ts` › `a game isn't told that someone owns nothing when nobody could read it`
 - `tests/journeys/store/extras-playing.pw.ts` › `someone who has to join first is told that the game closes, and can stay`
 - `tests/journeys/store/extras-playing.pw.ts` › `a game that asks for what this person can't buy opens nothing and hears nothing`
+- `tests/journeys/store/extras-playing.pw.ts` › `buying turned off under an open card says so, and the card still closes`
 - `tests/journeys/store/extras-playing.pw.ts` › `a payment whose answer was lost while playing is told in the game`
 - `tests/journeys/store/extras-playing.pw.ts` › `an extra is bought while playing with keys alone, and Extras rests with no connection`
 - `tests/journeys/store/extras-playing.pw.ts` › `an extra is bought while playing with a gamepad`
@@ -679,15 +680,15 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 ### N1. Stats and events a game reports
 
 - `tests/journeys/store/signals.pw.ts` › `a game's stats and events go in one report, and events only with the person's yes`
-- What the page gathers, holds back and never sends twice: `tests/features/kit/sender.test.ts`. What a play may send: `tests/features/store/store.pg.ts`. Numbers shows them with N2.
+- What the page gathers, holds back and never sends twice, when it is hidden, after a no and when what sends it doesn't come: `tests/features/kit/sender.test.ts`. What a play may send: `tests/features/store/store.pg.ts`. Numbers shows them with N2.
 - What the server takes and what a maker reads of it is in `tests/features/kit/signals.pg.ts`: a person's best value, also of many at once; an event for each person and Chicago day, only with that person's own yes; nothing from a test play, or for one the maker never listed or has stopped; 20 a game; and totals only, with `Fewer than 10` for 9 people and a number for 10.
-- Nothing is kept in production until Privacy covers it, and an older yes to the switch doesn't count: `tests/features/kit/covered.test.ts` and `signals.pg.ts`.
+- Nothing is kept in production until Privacy covers it, and an older yes to the switch doesn't count: `tests/features/kit/covered.test.ts` and `signals.pg.ts`. Until then no achievement is let in, and none is on a game's page or in `Just earned`: `tests/features/checks/listings.pg.ts`, `tests/features/kit/reports.pg.ts` and `tests/features/people/friends-see.pg.ts`.
 - What the address refuses: `tests/features/kit/reports.test.ts`.
 
 ### O1. Buying off for everyone
 
 - No journey: one that turned buying off on the shared preview would stop every purchase beside it. `tests/features/staff/switches.pg.ts` turns it off at its real address, buys nothing, and buys again once a second person said yes, with `404` for whoever hasn't the switch. In production the switch opens nothing.
-- A press that came in before the switch starts no payment after it, and a payment nobody knows about waits and is then taken once: `tests/features/store/buying.pg.ts`.
+- A press that came in before the switch starts no payment after it, and a payment nobody knows about waits and is then taken once. Nothing starts when the switch can't be read, and someone whose payment landed is told it is theirs while buying is off: `tests/features/store/buying.pg.ts`.
 - Set up with two asks at once, and what it says where nothing is sold: `tests/stories/set-up.pw.ts`. A store that is opened while buying is off keeps the card of a started payment: `tests/features/store/shop.test.ts` and `store.pg.ts`.
 
 ### I. Membership in Settings

@@ -5,7 +5,7 @@ import { checksRepository, createChecks, withReasons, type ListingCall } from ".
 import { createGames, gamesRepository, ownGameOr404 } from "../../../src/features/games/games.ts";
 import { forMaker, studioInboxCount } from "../../../src/features/gethelp/gethelp.ts";
 import { markSeen } from "../../../src/features/inbox/inbox.ts";
-import { acceptAchievement, makingAchievements } from "../../../src/features/kit/kit.ts";
+import { acceptAchievement, COVERED_SINCE, makingAchievements } from "../../../src/features/kit/kit.ts";
 import { gamesOf } from "../../../src/features/staff/repository.ts";
 import { acceptExtra, extraPicture, makingExtras } from "../../../src/features/store/store.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
@@ -21,6 +21,7 @@ setDefaultTimeout(60_000);
 const clock = new TestClock("2026-12-20T12:00:00Z"), at = new Date(clock.epochMs()), files = new MemoryFileStore();
 const gameId = "seed-store-frog", maker = storeId("maker"), [sky, , , newPrice] = EXTRA_DRAFTS, hats = EXTRAS[2];
 const play = { siteOrigin: "https://example.test", gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" };
+const auth = { production: false, baseURL: "", secret: "" };
 const CHANGED = { status: 409, message: "It changed since you looked. Look again." }, OLD = { status: 409, message: "The maker changed this. Look at the new one." };
 const GONE = { status: 404, message: "We can't find that game." };
 const yes = (version = 1): ListingCall => ({ version, decision: "accepted" });
@@ -32,7 +33,7 @@ beforeAll(async () => {
   db = database.prisma;
   await seed(db as unknown as PrismaClient);
   staff = await checker();
-  checks = createChecks({ play, files }, clock, checksRepository(clock, db));
+  checks = createChecks({ play, files, auth }, clock, checksRepository(clock, db));
 });
 afterAll(async () => { await database?.stop(); });
 
@@ -313,6 +314,18 @@ it("lets nothing in that nobody can play, and still sends it back", async () => 
     await db.game.update({ where, data: { state, livePullId, pendingPullId: null, pullProblem: "Add your game's files first." } });
     await decide(drafts[1]!.id, yes());
   } finally { await db.game.update({ where, data: { state, livePullId, pendingPullId, pendingSince, pullProblem } }); }
+});
+
+it("lets no achievement in while production takes none, and still sends it back and takes an extra", async () => {
+  const live = createChecks({ play, files, auth: { ...auth, production: true } }, clock, checksRepository(clock, db)), one = await award(), hat = await extra();
+  const answer = (id: string, call: ListingCall) => live.decideListing(pressBy(staff), id, call);
+  if (COVERED_SINCE === null) {
+    const before = await kept();
+    await expect(answer(one.id, yes())).rejects.toMatchObject({ status: 409, message: "Ruken doesn't take achievements yet. This one can wait, or you can send it back." });
+    expect(await kept()).toBe(before);
+  }
+  expect(await answer(one.id, no(["rude"]))).toEqual({ says: "Sent back. We told the maker." });
+  expect(await answer(hat.id, yes())).toEqual({ says: "Accepted. It's out now." });
 });
 
 it("keeps nothing of an answer whose line can't be kept", async () => {

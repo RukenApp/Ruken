@@ -337,6 +337,7 @@ test("over a game, joining is asked first, with a way to stay", async ({ page })
 test("the button that only closes the card says where that leads", async ({ page }) => {
   for (const [story, buttons] of [
     ["gone", ["Back to the store"]], ["gone over a game", ["Back to Extras"]], ["gone after the game opened it", ["Keep playing"]],
+    ["paused after the game opened it", ["Keep playing"]], ["unsure while buying is off", ["Check again", "Close"]],
     ["paid over a game", ["Play it now", "Back to Extras"]],
   ] as const) {
     await open(page, story);

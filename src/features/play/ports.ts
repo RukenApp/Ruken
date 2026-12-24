@@ -15,9 +15,9 @@ export interface GamePreview {
 export type GameNote = ({ kind: "achievement"; title: string; percent: number | null } | { kind: "owned"; name: string }) & { test?: boolean };
 
 /** Takes what a game reports in one play. The kit's is above this feature, so a route hands it to the play screen. `say` is for an
- * event, or for a stat with its value. */
+ * event, or for a stat with its value, and `close` for a game that has gone. */
 export type MakeReporter = (session: { id: string; token: string }, tell: (note: GameNote) => void) =>
-  { earn(code: string): void; say?(code: string, stat?: number): void };
+  { earn(code: string): void; say?(code: string, stat?: number): void; close?(): void };
 
 /** An extra this person owns. A game is told its code and nothing else. */
 export interface OwnedExtra { code: string; name: string }

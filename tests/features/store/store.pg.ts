@@ -272,7 +272,7 @@ it("starts a game whose store can't be read, or is slow, and says that it doesn'
 }, 20_000);
 
 it("has a play send stats and events that count: none in a test play or while Privacy doesn't cover them, and events only after a yes", () => inside(async () => {
-  const yes = { analytics: true, day: new Date().toISOString().slice(0, 10) };
+  const yes = { analytics: true, day: "9999-12-31" };
   const sends = async (person: Viewer, production = false, consent?: typeof yes) => (await playLoad(playing(person, production, slug, consent)) as { reports?: object }).reports;
   expect(await sends(viewer)).toEqual({ stats: true, events: false });
   expect(await sends(viewer, false, yes)).toEqual({ stats: true, events: true });

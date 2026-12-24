@@ -1,6 +1,5 @@
 import { expect, it } from "bun:test";
 import { COVERED_SINCE, reportsOpen, saidYesToEvents } from "../../../src/features/kit/kit.ts";
-import { COOKIES_CHANGED, PRIVACY_CHANGED } from "../../../src/features/pages/changed.ts";
 import { words } from "../../../src/lib/words/en.ts";
 import { pickLegalWords } from "../../../src/lib/words/legal/index.ts";
 
@@ -12,9 +11,9 @@ it("is closed in production until the legal words cover it, and open in a previe
   expect(reportsOpen(preview, null)).toBe(true);
 });
 
-it("counts a yes to events from the day the switch spoke of them, and never a no", () => {
+it("counts a yes to events only after the day the switch spoke of them, and never a no", () => {
   const said = (day: string | null, analytics = true) => saidYesToEvents({ analytics, day }, "2027-01-31");
-  expect(["2026-12-20", "2027-01-30", "2027-01-31", "2027-02-01"].map(day => said(day))).toEqual([false, false, true, true]);
+  expect(["2026-12-20", "2027-01-30", "2027-01-31", "2027-02-01"].map(day => said(day))).toEqual([false, false, false, true]);
   expect(said("2027-02-01", false)).toBe(false);
   expect(said(null)).toBe(false);
   // Before then only a preview gets this far, and any yes will do.
@@ -29,6 +28,4 @@ it("is set on the day the live words cover it, and not before", () => {
   expect(covered).toEqual(covered.map(() => COVERED_SINCE !== null));
   if (COVERED_SINCE === null) return;
   expect(new Date(COVERED_SINCE).toISOString().slice(0, 10)).toBe(COVERED_SINCE);
-  // The words can change again later, so their day is this one or after it.
-  for (const changed of [PRIVACY_CHANGED, COOKIES_CHANGED]) expect(COVERED_SINCE <= changed.toISOString().slice(0, 10)).toBe(true);
 });

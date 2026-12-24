@@ -283,9 +283,9 @@ export function checksRepository(clock: Clock, db = prisma()) {
     waitingListings: () => waitingListings(db),
     /**
      * One answer about an extra or an achievement, on the version its checker looked at. The answer, what it changes and its line
-     * are kept together or not at all. Answers a picture whose file can go.
+     * are kept together or not at all. Answers a picture whose file can go. `earns` is whether an achievement can be earned here.
      */
-    decideListing: (by: Decider, id: string, call: ListingCall) => db.$transaction(async tx => {
+    decideListing: (by: Decider, id: string, call: ListingCall, earns: boolean) => db.$transaction(async tx => {
       const { checks } = pickMakerWords("en"), held = await holdListing(tx, id);
       if (!held) throw new GameError(checks.changed, 409);
       const { kind, gameId, code, version, writer } = held;
@@ -295,6 +295,7 @@ export function checksRepository(clock: Clock, db = prisma()) {
       // Its maker took it back, or someone else answered first.
       if (!held.waits) throw new GameError(checks.changed, 409);
       if (call.version !== version) throw new GameError(pickSellingWords("en").check.old, 409);
+      if (call.decision === "accepted" && kind === "achievement" && !earns) throw new GameError(pickSellingWords("en").check.closed, 409);
       // A person plays everything that gets in.
       if (call.decision === "accepted" && !await hasPlayable(tx, gameId)) throw new GameError(pickSellingWords("en").check.noGame, 409);
       const reasons = call.decision === "sent_back" ? call.reasons : [], note = call.decision === "sent_back" && call.note?.trim() || null;
