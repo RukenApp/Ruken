@@ -4,7 +4,7 @@ import { checkPage } from "../inbox/check-page.ts";
 import { holdPad, PAD, plugInPad, pressPad, walkTo } from "../../support/pad.ts";
 import { openApp, tabKey } from "../../support/phone.ts";
 import { player, playing, screen } from "../../support/playing.ts";
-import { waitForState } from "../../support/wait.ts";
+import { stopClock, waitForState } from "../../support/wait.ts";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const card = (page: Page) => page.getByRole("dialog", { name: "Buy Frog Island" });
@@ -188,7 +188,7 @@ test("a paused game that fills the screen is taken out of it, and a press on the
     await ask("frog-island");
     await expect(screen(page)).toHaveAttribute("data-buying", "open");
     // The second in which a press does nothing lasts until this test lets it pass.
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    await stopClock(page);
     await fill();
     await expect(page.locator("body")).toHaveAttribute("data-screens", "iframe none iframe none");
     await expect(screen(page)).toHaveAttribute("data-buying", "resting");
@@ -214,11 +214,16 @@ test("a card that a game opened can't be pressed while someone still steers", as
     };
     // A direction that was held before the card came up, for longer than a second, and then A.
     await holdPad(page, PAD.down, true);
+    // Time stands still but for what this test lets pass. A slow computer would else leave a quiet second before a press.
+    await stopClock(page);
     await ask("frog-island");
     await expect(card(page)).toBeVisible();
     await page.clock.runFor(2000);
     await nothingStarted("resting");
-    await pressPad(page, PAD.a);
+    for (const down of [true, false]) {
+      await holdPad(page, PAD.a, down);
+      await page.clock.runFor(100);
+    }
     await nothingStarted("resting");
 
     // The same with a key, and Enter.
@@ -256,6 +261,7 @@ test("a card that a game opened can't be pressed while someone still steers", as
     await nothingStarted("open");
     expect(await mine(who)).toEqual([]);
 
+    await page.clock.resume();
     await apple.click();
     await playing(page);
     expect(await mine(who)).toEqual([["frog-island", 299]]);
@@ -340,7 +346,7 @@ test("a mouse that only moves keeps a card that a game opened from being pressed
     await page.clock.install();
     const { ask } = await play(page);
     // Time stands still but for what this test lets pass.
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    await stopClock(page);
     await ask("frog-island");
     await expect(card(page)).toBeVisible();
     let x = 20;
@@ -369,7 +375,7 @@ test("a screen reader's press is heard after a finger that went down too early",
     const say = (to: ReturnType<typeof button>) => to.evaluate(one => one.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 })));
     const tooEarly = async () => {
       // The second in which a press does nothing lasts until this test lets it pass.
-      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+      await stopClock(page);
       await ask("frog-island");
       await expect(screen(page)).toHaveAttribute("data-buying", "resting");
       const box = (await apple.boundingBox())!;
