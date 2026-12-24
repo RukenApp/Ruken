@@ -753,7 +753,7 @@ describe("the store, the kit and the money", () => {
 
   /** The functions that may read a draft, as `path name`: all for the maker, staff or the purge. A unit that writes one adds it here. */
   const DRAFT_READERS = [
-    "src/features/accounts/repository.ts leaveGames", "src/features/accounts/repository.ts heldFiles", "src/features/accounts/repository.ts finishDeletion",
+    "src/features/accounts/repository.ts leaveGames", "src/features/accounts/repository.ts stopSelling", "src/features/accounts/repository.ts heldFiles", "src/features/accounts/repository.ts finishDeletion",
     ...["extrasIn", "extraBy", "inStore", "addDraft", "saveDraft", "sendDraft", "dropDraft", "pictureIsFree", "extraPicture", "acceptExtra"].map(name => `src/features/store/selling-repository.ts ${name}`),
     ...["achievementsIn", "achievementBy", "inUse", "addDraft", "saveDraft", "sendDraft", "dropDraft", "acceptAchievement"].map(name => `src/features/kit/repository.ts ${name}`),
     ...["holdListing", "waitingListing", "waitingListings", "decideListing", "withReasons"].map(name => `src/features/checks/repository.ts ${name}`),

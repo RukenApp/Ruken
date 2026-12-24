@@ -82,6 +82,12 @@ export function paydayOf(month: Month): Day {
   while (!isWorkingDay(day)) day = addDays(day, 1);
   return day;
 }
+/** The last payday on or before a day. */
+export function lastPaydayBy(day: Day): Day {
+  let month = addMonths(monthOfDay(day), -1);
+  while (paydayOf(month) > day) month = addMonths(month, -1);
+  return paydayOf(month);
+}
 
 /** The month whose payday comes next, today's too: the last one until it was paid, and then this one. */
 export function paidNext(epochMs: number): Month {

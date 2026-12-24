@@ -22,7 +22,8 @@ const newest = <T extends SavedWay>(ways: readonly T[]) => ways.toSorted((a, b) 
 /** The way a month's payday uses: the newest one saved before the 10th began. */
 export const wayFor = <T extends SavedWay>(ways: readonly T[], month: Month): T | null => newest(ways.filter(({ addedAt }) => addedAt < waysFixedAt(month)));
 
-const unconfirmed = ({ confirmAskedAt, confirmedAt }: SavedWay) => !!confirmAskedAt && !(confirmedAt && confirmedAt >= confirmAskedAt);
+/** Ruken asked whether this wallet is theirs, and there is no yes since. An older yes doesn't count. */
+export const unconfirmed = ({ confirmAskedAt, confirmedAt }: SavedWay) => !!confirmAskedAt && !(confirmedAt && confirmedAt >= confirmAskedAt);
 
 export interface Payee {
   /** The payouts port is `off`. */

@@ -1,5 +1,6 @@
 import { expect, it } from "bun:test";
 import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
+import { leavers } from "../../../src/features/money/store/leaving.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase } from "./database.ts";
@@ -8,7 +9,7 @@ it("purges both sides of sends and keeps only surviving players' questions on li
   const { prisma, stop } = await startTestDatabase();
   const clock = new TestClock("2026-12-01T12:00:00Z");
   const madeAt = new Date(clock.epochMs());
-  const deps = { prisma, clock, files: new MemoryFileStore(), secret: "test-secret-that-is-long-enough" };
+  const deps = { prisma, clock, files: new MemoryFileStore(), secret: "test-secret-that-is-long-enough", money: leavers(false, clock, prisma) };
   try {
     await prisma.user.createMany({ data: ["member", "maker", "player", "other"].map(id => ({
       id, name: id, email: id + "@test.ruken.invalid",

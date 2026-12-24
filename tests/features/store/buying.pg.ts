@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test";
 import pg from "pg";
 import type { Viewer } from "../../../src/features/accounts/accounts.ts";
 import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
+import { leavers } from "../../../src/features/money/store/leaving.ts";
 import type { BuyAsk, PaidEvent, StorePayments } from "../../../src/features/store/ports.ts";
 import { checksRepository, createChecks } from "../../../src/features/checks/checks.ts";
 import { buy, settle } from "../../../src/features/store/buying.ts";
@@ -450,7 +451,7 @@ it.each(["payment", "deletion"] as const)("finishes both a payment and its maker
   const { id: signalId } = await db.gameSignal.create({ data: { gameId: extra.gameId, kind: "stat", code: "best-time", name: "Best time" } });
   await requestDeletion({ prisma: db, clock: leaving }, extra.makerUserId);
   leaving.advance(15 * DAY_MS);
-  const work = [() => land(event()), () => purgeDueAccounts({ prisma: db, clock: leaving, files: new MemoryFileStore(), secret: "test-secret-that-is-long-enough" })];
+  const work = [() => land(event()), () => purgeDueAccounts({ prisma: db, clock: leaving, files: new MemoryFileStore(), secret: "test-secret-that-is-long-enough", money: leavers(false, leaving, db) })];
   let both!: Promise<unknown[]>;
   await db.$transaction(async tx => {
     // Each needs this row once it holds its own locks, so the first is stopped with them held.

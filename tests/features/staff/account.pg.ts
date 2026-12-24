@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from "bun:test";
 import type { AccountView } from "../../../src/features/staff/staff.browser.ts";
 import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
+import { leavers } from "../../../src/features/money/store/leaving.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { atWork } from "../../support/press.ts";
@@ -282,7 +283,7 @@ it("leaves none of a deleted person's details in the notes that outlive them", a
   const id = "q".repeat(24), number = "+13125550177", email = "quinn@example.test";
   await db.user.create({ data: { id, name: "Quinn", email, phoneNumber: number, adultOn: new Date(birthday) } });
   expect((await press("notes", { account: id, words: `Quinn is ${number} or 312-555-0177, ${email}, 02/03/2001.` })).status).toBe(200);
-  const clock = new TestClock(at.toISOString()), deps = { prisma: db, clock, files: new MemoryFileStore(), secret: "test-secret-that-is-long-enough" };
+  const clock = new TestClock(at.toISOString()), deps = { prisma: db, clock, files: new MemoryFileStore(), secret: "test-secret-that-is-long-enough", money: leavers(false, clock, db) };
   await requestDeletion(deps, id);
   clock.advance(15 * 864e5);
   expect(await purgeDueAccounts(deps)).toBe(1);

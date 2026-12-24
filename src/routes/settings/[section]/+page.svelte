@@ -7,6 +7,7 @@
   import { settingsScreen } from "../../../features/accounts/accounts.browser.ts";
   import type { PageProps } from "./$types";
   let { data }: PageProps = $props();
+  const loadMoney = () => import("../../../features/money/money.browser.ts");
 </script>
 
 {#if data.section === "people"}
@@ -31,9 +32,13 @@
 {:else if data.section === "video"}
   <VideoQuality onback={() => goto(resolve("/settings"))} onclose={() => goto(resolve("/feed"))} />
 {:else}
-  {#await settingsScreen() then screen}
+  {@const known = data.lastPay}
+  {#await Promise.all([settingsScreen(), known ? loadMoney() : null]) then [screen, money]}
+    {#snippet lastPay(day: string)}
+      {#if known && money}<money.LastPayLines lastPay={known} {day} onfirst={path => location.assign(path)} />{/if}
+    {/snippet}
     {#key data.settings}
-      <screen.default settings={data.settings} eventsOf={data.eventsOf} section={data.section} />
+      <screen.default settings={data.settings} eventsOf={data.eventsOf} section={data.section} lastPay={known ? lastPay : undefined} />
     {/key}
   {/await}
 {/if}
