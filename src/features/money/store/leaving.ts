@@ -149,8 +149,9 @@ export function leavers(on: boolean, clock: Clock = systemClock, db: PrismaClien
     }, { maxWait: 10_000, timeout: 60_000 }),
 
     /**
-     * Asks again, now that nobody else can move money, and deletes what is personal. The purge calls it with only the account held. False
-     * undoes the purge. What stays names an id with no name behind it: the books, statements, agreed shares, payouts and the last day.
+     * Asks again, now that nobody else can move money, and deletes what is personal. The purge calls it with only the account held,
+     * FOR NO KEY UPDATE, and before it changes the email: until this has the ledger and the asks, others who hold them may still add a row
+     * that names this person. False undoes the purge. What stays names an id with no name behind it: the books, statements, agreed shares, payouts and the last day.
      */
     async closeMoney(tx: LedgerTx, userId: string): Promise<boolean> {
       await lockLedger(tx);

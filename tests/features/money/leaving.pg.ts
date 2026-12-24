@@ -334,22 +334,30 @@ describe("at the same moment as someone else", () => {
     return one;
   }
 
-  it("the daily job posts a sale of theirs, and an ask names them", async () => {
+  /** The purge has their account, and a row that names them can still be added. With FOR UPDATE, or a changed email, that row would wait for the purge. */
+  async function heldButNamed({ id }: Maker) {
+    expect(await db.$queryRaw`SELECT id FROM "User" WHERE id = ${id} FOR NO KEY UPDATE SKIP LOCKED`).toEqual([]);
+    expect(await db.$queryRaw`SELECT id FROM "User" WHERE id = ${id} FOR KEY SHARE SKIP LOCKED`).toEqual([{ id }]);
+  }
+
+  it("the daily job posts a sale of theirs, and an ask that holds the ledger names them, with no deadlock", async () => {
     const one = await leaver(), other = await maker();
     await due(one);
     let ask = "";
     expect(await meets(lockLedger, async tx => {
+      await heldButNamed(one);
       await tx.moneyIn.create({ data: moneyIn(one) });
       ask = (await tx.shareAsk.create({ data: { studioUserId: other.id, askedAt: at, parts: { create: [{ userId: other.id, percent: 60 }, { userId: one.id, percent: 40 }] } } })).id;
     })).toBe(1);
     expect([await whole(one), await askOf(ask), await db.moneyIn.count()]).toEqual([GONE, ["taken_back", true, 0], 1]);
   }, 60_000);
 
-  it("the last yes to a share of theirs, which then stays", async () => {
+  it("the last yes to a share of theirs holds the ask, and their share then stays, with no deadlock", async () => {
     const one = await leaver(), other = await maker(), percents = [{ userId: other.id, percent: 60 }, { userId: one.id, percent: 40 }];
     const askId = await shares(other.id, { [other.id]: 60, [one.id]: 40 }, "open");
     await due(one);
     expect(await meets(tx => tx.$queryRaw`SELECT id FROM "ShareAsk" WHERE id = ${askId} FOR UPDATE`, async tx => {
+      await heldButNamed(one);
       await tx.shareAsk.update({ where: { id: askId }, data: { state: "agreed", endedAt: at } });
       await tx.splitVersion.create({ data: { studioUserId: other.id, fromPeriod: "2027-04", askId, at, shares: { create: percents } } });
     })).toBe(1);

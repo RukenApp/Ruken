@@ -1046,8 +1046,11 @@ export function finishDeletion(
     });
     if (claimed.count === 0) return false;
     // A ban locks the account and then ends its sessions, which this ends too. So the account comes first here as well.
+    // It has to stay FOR NO KEY UPDATE. An ask for shares holds the ledger, and a last yes holds the ask, while each adds a row that names
+    // this person. FOR UPDATE would make that row wait for this purge, while the purge waits for the ledger or the ask: a deadlock.
     await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;
     // Whoever posts money holds the ledger and then names people and games. So its lock comes before every other here but the account's.
+    // This also has to come before the account's email and phone change. They are unique, so changing them locks the row as FOR UPDATE does.
     if (closeMoney && !await closeMoney(tx, userId)) throw new MoneyMoved();
     // Every change to a page's pictures and links locks the page before its checks. Keep that order here.
     await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
