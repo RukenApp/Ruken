@@ -10,7 +10,10 @@ import { inLedger, lockLedger, postEntry } from "../../../src/features/money/sto
 import { payeesOf, setAside } from "../../../src/features/money/store/payday.ts";
 import { forgetAsks } from "../../../src/features/money/store/shares.ts";
 import type { PayoutState } from "../../../src/lib/server/generated/prisma/client.ts";
+import { load as held } from "../../../src/routes/held/+page.server.ts";
 import { POST as purgeJob } from "../../../src/routes/jobs/purge-accounts/+server.ts";
+import { load as settings } from "../../../src/routes/settings/+page.server.ts";
+import { load as section } from "../../../src/routes/settings/[section]/+page.server.ts";
 import { asRequest, booksIn, moneyDay, takingsSaying } from "../../support/books.ts";
 import { empty } from "../../support/empty.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
@@ -475,12 +478,12 @@ describe("leaving as a creator", () => {
   });
 
   const withPool = () => leavers(true, clock, db, true);
-  async function brought(creator: Maker, seconds = 900, paid = true) {
+  async function brought(creator: Maker, seconds = 900, paid = true, start = ASKED) {
     const studio = await maker(), gameId = studio.game, playerUserId = await books.person();
     const postId = await shownClip(db as unknown as PrismaClient, creator.id, gameId);
-    await db.playerBrought.create({ data: { gameId, playerUserId, postId, at } });
-    const charge = paid ? await books.charge(ASKED, { userId: playerUserId }) : null;
-    await books.played(playerUserId, gameId, "2027-03-06", seconds);
+    await db.playerBrought.create({ data: { gameId, playerUserId, postId, at: new Date(start) } });
+    const charge = paid ? await books.charge(start, { userId: playerUserId }) : null;
+    await books.played(playerUserId, gameId, new Date(Date.parse(start) + DAY).toISOString().slice(0, 10), seconds);
     return { gameId, playerUserId, charge };
   }
 
@@ -493,6 +496,7 @@ describe("leaving as a creator", () => {
     expect(await lastDays()).toEqual([[one.id, "2027-03-20"]]);
     expect(await whole(one)).toEqual(kept(one));
     expect(await db.playerBrought.count()).toBe(1);
+    await post();
     await books.close("2027-03");
     clock.advance(19 * DAY);
     expect(await purge(withPool())).toBe(0);
@@ -526,16 +530,18 @@ describe("leaving as a creator", () => {
     expect(await purge(withPool())).toBe(1);
   });
 
-  it("waits for the later pool month when a fee arrives after March closes", async () => {
+  it.each(["closed", "final"] as const)("waits for April when a fee arrives after March is %s", async state => {
     const one = await maker();
     await brought(one);
     await due(one);
     expect(await purge(withPool())).toBe(0);
-    await books.close("2027-03");
+    if (state === "final") await final("2027-03");
+    else await books.close("2027-03");
     clock.set("2027-04-09T18:00:00Z");
+    expect(await purge(withPool())).toBe(0);
     await post();
     expect(await db.moneyIn.findFirst()).toMatchObject({ period: "2027-04" });
-    await db.ledgerPeriod.update({ where: { period: "2027-03" }, data: { state: "final" } });
+    if (state === "closed") await db.ledgerPeriod.update({ where: { period: "2027-03" }, data: { state: "final" } });
     expect(await purge(withPool())).toBe(0);
     await final("2027-04");
     expect(await purge(withPool())).toBe(1);
@@ -551,6 +557,28 @@ describe("leaving as a creator", () => {
     clock.advance(DAY);
     expect(await purge(withPool())).toBe(1);
     expect(await whole(one)).toEqual(GONE);
+  });
+
+  it("shows creator pay on all three delete cards only with the pool gate open", async () => {
+    const one = await maker(), userId = one.id;
+    // The routes use the system clock, so the qualifying play must already be in the past.
+    await brought(one, 900, true, "2026-08-05T12:00:00Z");
+    for (const production of [true, false]) {
+      const root = { auth: { production, secret: SECRET, baseURL: "https://example.test" }, placeOf: () => ({ country: "US" }) };
+      const event = (who: object) => ({
+        locals: { root, consent: { errors: false, analytics: false }, ...who }, params: { section: "delete" },
+        request: new Request(root.auth.baseURL), setHeaders: () => {},
+      }) as never;
+      await asRequest(db, async () => {
+        const pending = await settings(event({ pendingDeletion: { userId, purgeAfter: at } }));
+        const deleting = await section(event({ viewer: { userId } }));
+        const suspended = await held(event({ held: { userId, held: {} } }));
+        const lastPay = production ? null : expect.objectContaining({ late: true });
+        expect(pending).toMatchObject({ lastPay });
+        expect(deleting).toMatchObject({ lastPay });
+        expect(suspended).toMatchObject({ leaving: { lastPay } });
+      });
+    }
   });
 
   it("with the pool shut the delete card stays byte-equal even after a player qualifies", async () => {

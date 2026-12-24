@@ -68,7 +68,7 @@ async function monthNeeds(db: LedgerTx, userId: string, lastDay: Day): Promise<b
 
 // Like the final, count each covered day once and use the payment on the day they crossed 15 minutes.
 // A creator earns directly, so a null studio bypasses the split below.
-const creatorMonths = (userId: string, lastDay: Day, final: string) => Prisma.sql`
+const creatorMonths = (userId: string, lastDay: Day, final: string, month: string) => Prisma.sql`
   UNION ALL
   (SELECT NULL::text, period FROM (
     SELECT greatest(to_char(d.day, 'YYYY-MM'), paid.reached) AS period, d.seconds,
@@ -77,7 +77,7 @@ const creatorMonths = (userId: string, lastDay: Day, final: string) => Prisma.sq
     JOIN "PlayDay" d ON d."gameId" = b."gameId" AND d."userId" = b."playerUserId"
       AND d.day BETWEEN (b.at AT TIME ZONE ${CALENDAR_ZONE})::date AND (b.at AT TIME ZONE ${CALENDAR_ZONE})::date + 29
     CROSS JOIN LATERAL (
-      SELECT coalesce(${REACHED}, to_char(m."laterUntil" + 1, 'YYYY-MM')) AS reached FROM "MembershipCharge" c
+      SELECT coalesce(${REACHED}, greatest(to_char(m."laterUntil" + 1, 'YYYY-MM'), ${month})) AS reached FROM "MembershipCharge" c
       LEFT JOIN "MoneyIn" m ON m.kind = 'membership' AND m."sourceId" = c.id
       WHERE ${COVERS} AND ${stood()} AND NOT EXISTS (SELECT FROM "MembershipRefund" r WHERE r."chargeId" = c.id)
       ORDER BY c."periodStart", c.id LIMIT 1
@@ -109,7 +109,7 @@ async function hasMoreComing(db: LedgerTx, userId: string, now: Date, lastDay: D
       WHERE ${OF_NOW} AND c."paidAt" < ${startOf(addDays(lastDay, 1))} AND NOT EXISTS (SELECT 1 FROM "MembershipRefund" r WHERE r."chargeId" = c."id")
         AND c."paidAt" < (SELECT min(f."paidAt") FROM "MembershipCharge" f WHERE f."userId" = s."userId") + make_interval(months => ${fanMonths}::int)
     ) AS "all" WHERE "studio" = ANY(${studios}) AND "month" > ${final?.period ?? ""}
-    ${pool ? creatorMonths(userId, lastDay, final?.period ?? "") : Prisma.empty}`);
+    ${pool ? creatorMonths(userId, lastDay, final?.period ?? "", month) : Prisma.empty}`);
   if (paid.some(row => row.studio === null)) return true;
   const earned = [...paid, ...await playedIn(db, studios, final?.period ?? "", lastDay)];
   if (!earned.length) return false;
