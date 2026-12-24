@@ -872,7 +872,7 @@ describe("the store, the kit and the money", () => {
     const store = money + "store/payday.ts", loads = imports(path, source).filter(from => target(path, from) === store).length;
     if (!loads || path === payday) return [];
     const lists = [...(source ?? readFileSync(path, "utf8")).matchAll(/\b(?:import|export)\s+([^;"']*?)\s*from\s*["']([^"']+)["']/g)].filter(([, , from]) => target(path, from!) === store).map(([, list]) => list!);
-    const wrong = lists.filter(list => list.includes("*") || /\b(?:setAside|settlePayout|markRefused)\b/.test(list));
+    const wrong = lists.filter(list => list.includes("*") || /\b(?:setAside|settlePayout|endHour)\b/.test(list));
     return [...(lists.length < loads ? ["all of it"] : []), ...wrong].map(list => `${path} can settle a payout: ${list}`);
   }
 

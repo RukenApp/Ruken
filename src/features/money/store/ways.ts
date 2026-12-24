@@ -89,21 +89,22 @@ export const addWallet = (who: Payer, wallet: { usdc: string; network: string },
   add(tx, who.userId, await allOf(tx, who.userId), wallet, { last4: wallet.usdc.slice(-4) }, now));
 
 /** Writes one thing on every row there is of the same bank or wallet as this one. False when there was nothing to write it on. */
-async function mark(tx: Tx, userId: string, id: string, said: { refusedAt: Date } | { confirmAskedAt: Date } | { confirmedAt: Date }): Promise<boolean> {
+async function mark(tx: Tx, userId: string, id: string, said: { refusedAt: Date } | { confirmAskedAt: Date } | { confirmedAt: Date }, addedBefore?: Date): Promise<boolean> {
   const ways = await allOf(tx, userId), one = ways.find(way => way.id === id), to = one && placeOf(one);
   if (!to) return false;
-  const only = "refusedAt" in said ? { refusedAt: null } : "confirmedAt" in said ? { confirmAskedAt: { not: null } } : {};
+  const only = "refusedAt" in said ? { refusedAt: null, addedAt: { lt: addedBefore } } : "confirmedAt" in said ? { confirmAskedAt: { not: null } } : {};
   return (await tx.payoutWay.updateMany({ where: { id: { in: ways.filter(way => samePlace(way, to)).map(way => way.id) }, ...only }, data: said })).count > 0;
 }
 
 /**
  * Says that a payout to a way was refused or came back, or that staff ask whether a wallet is theirs. One bank or wallet can have more than
  * one row, and a payday may use any of them, so all that exist now are marked. A refused one that is saved again starts afresh, and a question goes with it. Nothing else
- * writes either. It holds the ways, so it comes after the ledger, the run and the payout.
+ * writes either. It holds the ways, so it comes after the ledger, the run and the payout. A refusal that is written down later than it was
+ * heard says nothing about a row that was added since, so `addedBefore` leaves those out.
  */
-export async function markWay(tx: Tx, id: string, said: { refusedAt: Date } | { confirmAskedAt: Date }): Promise<boolean> {
+export async function markWay(tx: Tx, id: string, said: { refusedAt: Date } | { confirmAskedAt: Date }, addedBefore?: Date): Promise<boolean> {
   const way = await tx.payoutWay.findUnique({ where: { id }, select: { userId: true } });
-  return !!way && mark(tx, way.userId, id, said);
+  return !!way && mark(tx, way.userId, id, said, addedBefore);
 }
 
 const keepCheck = (tx: Tx, userId: string, check: PersonAtProvider["check"], checkAt: Date) =>
