@@ -292,6 +292,27 @@ function inBrowser([changed, text]: Source = [""]) {
   return loaded;
 }
 
+it("Money and statements leave the secondary money words to their own pages", () => {
+  const studio = "src/features/studio/money/", words = "src/lib/words/money/";
+  const pages = [studio + "MoneyPage.svelte", studio + "StatementPage.svelte"];
+  const starts = [...files(words), ...pages];
+  function strays(changed?: Source) {
+    return reach(starts, (path, source) => {
+      if (!path.startsWith(studio) && !path.startsWith(words)) return [];
+      return running(path, source ?? readFileSync(path, "utf8"));
+    }, changed).filter(path => path.startsWith("src/lib/words/moneypages/"));
+  }
+  expect(strays()).toEqual([]);
+  proves(strays, [
+    plus(words + "index.ts", 'export * from "../moneypages/index.ts";'),
+    ...pages.map(path => plus(path, '<script>import "$lib/words/moneypages/index.ts";</script>')),
+    plus(studio + "written.ts", 'const later = () => import("../../../lib/words/moneypages/index.ts");'),
+  ], [
+    plus(studio + "written.ts", 'import type { MoneyPageWords } from "$lib/words/moneypages/index.ts";'),
+    plus("src/features/money/money.browser.ts", 'export * from "../../lib/words/moneypages/index.ts";'),
+  ]);
+});
+
 it("the money browser barrel and studio money pages keep Temporal out of their first load", () => {
   const barrel = "src/features/money/money.browser.ts";
   const pages = ["src/routes/studio/money/+page.svelte", "src/routes/studio/money/statements/[statement=id]/+page.svelte"];
