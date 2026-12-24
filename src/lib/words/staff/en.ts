@@ -629,6 +629,7 @@ export const words = {
     notYet: "Hasn't set up a code app yet", paused: "Paused", lost: "Lost their phone",
     adding: {
       title: "Add someone to staff", label: "Their ruken.io address", since: (date: string) => `Member since ${date} · not on staff`,
+    calls: (n: number) => n === 1 ? "1 call to look over" : `${n} calls to look over`,
       none: "No one has that address. They need a Ruken account first: send them ruken.io/join.", job: "What will they do?",
       lead: "Only the owner can make a Lead", hint: "You can tick more for them after they join. They set up a code app on their phone first. " + inRecord,
       go: "Add them", added: (name: string) => `${name} is on staff. Tell them to sign in at ruken.io/staff/sign-in.`,

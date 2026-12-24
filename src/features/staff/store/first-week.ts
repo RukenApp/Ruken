@@ -5,7 +5,7 @@ import { heldAt } from "../../accounts/accounts.ts";
 import { asksForNote, type Fix } from "../../checks/checks.ts";
 import { lockedAmong } from "../../childsafety/childsafety.ts";
 import { appendRecord, blot, linesBy, recordLines, type Press, type RecordLine, type StaffJob } from "../../record/record.ts";
-import { countOf, lockStanding, stillOnStaff, type Count, type Presser, type TeamRefusal } from "../repository.ts";
+import { lockStanding, stillOnStaff, type Presser, type TeamRefusal } from "../repository.ts";
 import type { CallWords, PracticeCall, PracticePost } from "../rooms/first-week.browser.ts";
 
 // A first week: the calls someone else looks over, and the past cases a new person practises on. The record keeps the
@@ -42,12 +42,12 @@ export async function callsOf(userId: string): Promise<{ line: RecordLine; look:
   });
 }
 
-/** How many of these people's calls nobody has looked over, and since when. */
-export async function notLookedOver(people: string[]): Promise<Count> {
+/** These people's calls that nobody has looked over. */
+export async function notLookedOver(people: string[]): Promise<{ by: string; at: Date }[]> {
   const lines = await linesBy(people, CALLS);
   const looked = await prisma().staffLookOver.findMany({ where: { recordId: { in: lines.map(({ id }) => id) } }, select: { recordId: true } });
   const done = new Set(looked.map(({ recordId }) => recordId));
-  return countOf(lines.filter(({ id }) => !done.has(id)).map(({ at }) => at));
+  return lines.flatMap(({ id, at, actorId }) => done.has(id) ? [] : [{ by: actorId!, at }]);
 }
 
 /** These lines of the record. */
