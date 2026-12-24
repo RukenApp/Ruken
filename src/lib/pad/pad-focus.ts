@@ -178,6 +178,11 @@ export function onScreen(element: Element): boolean {
 export function clearing(element: Element): number {
   if (pinned(element) || onScreen(element)) return 0;
   const box = element.getBoundingClientRect();
+  const container = scrollerOf(element);
+  if (container) {
+    const top = container.getBoundingClientRect().top;
+    if (box.top < top || box.bottom > top + container.clientHeight) return 0;
+  }
   const hit = document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2);
   const over = hit === null ? null : pinnedIn(hit);
   if (over === null || over.contains(element)) return 0;

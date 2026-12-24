@@ -26,6 +26,11 @@ it("can reach controls scrolled out of a fixed dialog without treating the dialo
     hit = dialog;
     expect(onScreen(button(200))).toBe(true);
     expect(clearing(button(360))).toBe(0);
+    // The sticky actions are a sibling of the scrolling body.
+    hit = { position: "sticky", parentElement: dialog, contains: () => false, getBoundingClientRect: () => rect(350, 100) };
+    expect(onScreen(button(360))).toBe(false);
+    expect(clearing(button(360))).toBe(0);
+    expect(covered(button(360))).toBe(false);
     hit = { ...dialog, contains: () => false };
     expect(onScreen(button(200))).toBe(false);
     expect(covered(button(200))).toBe(true);

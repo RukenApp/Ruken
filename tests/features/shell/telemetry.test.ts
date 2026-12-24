@@ -56,11 +56,11 @@ it("revokes consent before the analytics module loads and drops queued events", 
   startTelemetry({ ...off, analytics: true }, { ...config, analyticsKey: "test" }, tell, undefined, load);
   capture("Play tapped", "orbit");
   startTelemetry(off, config, tell);
+  expect(sessionStorage.removeItem).toHaveBeenCalledWith("ph_key");
   await import("../../../src/features/shell/analytics.ts");
   await Promise.resolve();
   expect(load).not.toHaveBeenCalled();
   expect(states).toEqual(["starting", "off"]);
-  expect(sessionStorage.removeItem).toHaveBeenCalledWith("ph_key");
 });
 
 it("closes a running Sentry client on the same page and drops further reports", async () => {

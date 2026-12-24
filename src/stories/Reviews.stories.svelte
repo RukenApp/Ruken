@@ -5,7 +5,7 @@
   import ReviewsPlayStage from "./ReviewsPlayStage.svelte";
   import sets from "./game-sets.json";
   import shot from "../../tests/support/sample-game/0.jpg";
-  import { ReviewShell, ReviewForm, ReviewsTile, ReviewsGlance, type Summary } from "../features/reviews/reviews.browser.ts";
+  import { ReviewShell, ReviewForm, ReviewsTile, loadReviewsGlance, type Summary } from "../features/reviews/reviews.browser.ts";
   import { reviewScore } from "../features/reviews/reviews.browser.ts";
   const { Story } = defineMeta({ title: "Games/Reviews" });
   const date = new Date("2026-12-01");
@@ -54,12 +54,17 @@
 <Story asChild name="list"><ReviewsTile full data={sample(3)} /></Story>
 <Story asChild name="loading" tags={["display"]}><ReviewsTile data={undefined} /></Story>
 <Story asChild name="load failed"><ReviewsTile data={null} /></Story>
-<Story asChild name="glance mine"><ReviewsGlance data={changing} {...glance} /></Story>
-<Story asChild name="glance loading"><ReviewsGlance {...glance} /></Story>
-<Story asChild name="glance failed"><ReviewsGlance data={null} {...glance} /></Story>
-<Story asChild name="glance none"><ReviewsGlance data={sample(0)} {...glance} /></Story>
-<Story asChild name="glance short"><ReviewsGlance {data} {...glance} /></Story>
-<Story asChild name="glance scored"><ReviewsGlance data={sample(3)} {...glance} /></Story>
+{#snippet previewGlance(summary: Summary | null | undefined)}
+  {#await loadReviewsGlance() then ReviewsGlance}
+    <ReviewsGlance data={summary} {...glance} />
+  {/await}
+{/snippet}
+<Story asChild name="glance mine">{@render previewGlance(changing)}</Story>
+<Story asChild name="glance loading">{@render previewGlance(undefined)}</Story>
+<Story asChild name="glance failed">{@render previewGlance(null)}</Story>
+<Story asChild name="glance none">{@render previewGlance(sample(0))}</Story>
+<Story asChild name="glance short">{@render previewGlance(data)}</Story>
+<Story asChild name="glance scored">{@render previewGlance(sample(3))}</Story>
 <Story asChild name="PlayCard open"><ReviewsPlayStage data={scored} initial="open" /></Story>
 <Story asChild name="PlayCard reviews"><ReviewsPlayStage data={scored} initial="reviews" /></Story>
 {#snippet reviews()}<ReviewsTile data={scored} />{/snippet}

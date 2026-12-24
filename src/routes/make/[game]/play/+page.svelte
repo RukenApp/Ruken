@@ -2,7 +2,7 @@
   import { setContext } from "svelte";
   import { goto, invalidateAll } from "$app/navigation";
   import { resolve } from "$app/paths";
-  import { GrownUpGate } from "../../../../features/games/games.browser.ts";
+  import { LazyGrownUpGate } from "../../../../features/games/games.browser.ts";
   import { PlayScreen, type PlayStore } from "../../../../features/play/play.browser.ts";
   import { createTestReporter } from "../../../../features/kit/kit.browser.ts";
   import { loadBuyFlow, loadExtrasList, pageOf } from "../../../../features/store/store.browser.ts";
@@ -64,7 +64,7 @@
   {/key}
 {/snippet}
 {#if data.gate}
-  <GrownUpGate {...data.gate} onclose={back} onplay={() => invalidateAll()} />
+  <LazyGrownUpGate {...data.gate} onclose={back} onplay={() => invalidateAll()} />
 {:else}
   {#key data.play.session.id}<PlayScreen {...data.play} reporter={createTestReporter(data.awards)} onback={back} />{/key}
 {/if}

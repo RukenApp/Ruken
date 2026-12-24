@@ -6,7 +6,8 @@ import { tick } from "svelte";
 export function giveFocus(to: HTMLElement | null | undefined, options?: FocusOptions): void {
   to?.getBoundingClientRect();
   to?.focus(options);
-  if (!options?.preventScroll) to?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  if (!options?.preventScroll && to && to.ownerDocument?.activeElement === to)
+    to.scrollIntoView?.({ block: "nearest", inline: "nearest" });
 }
 
 /** The same once the page has changed, and only when what had the focus is gone or shut away: a button that was pressed and has nothing left to do. */
