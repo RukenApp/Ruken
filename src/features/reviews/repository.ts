@@ -174,7 +174,7 @@ async function closeReports(tx: Tx, kind: PostKind, reviewId: string, hidden: bo
  * Hides a reported review or answer until a person looks, and answers who wrote it. It hides nothing, and answers null, once
  * it is hidden already, its words have changed since `changedAt`, or no report on it from before `at`, when the AI read it, is
  * open. A person who left it up closed those, so a newer one is for a person. Only possible harm to a child is hidden with no
- * report (`harm`), and wherever its game or its writer stands by now. That tells nobody, so the caller holds the accounts it needs.
+ * report (`harm`), and wherever its game or its writer stands by now. Then the caller has held the accounts it needs.
  */
 export async function hideReview(tx: Tx, kind: PostKind, id: string, changedAt: Date, reason: ReportReason, at: Date, harm = false): Promise<string | null> {
   const onAnswer = kind === "answer";
@@ -195,7 +195,7 @@ export async function hideReview(tx: Tx, kind: PostKind, id: string, changedAt: 
 /**
  * A person's decision on a post nobody but the AI has hidden: it stays hidden, as if they had taken it down, or it shows again.
  * Either way its reports close. While the Owner has a case about its words, it is theirs alone: `gone`. The caller holds its open
- * row in Held, and nothing else may call this. Answers who wrote it.
+ * row in Held, and nothing else may call this. Answers who wrote it, and why it was hidden.
  */
 export async function decideHiddenReview(tx: Tx, by: Decider, kind: PostKind, id: string, keep: boolean, at: Date): Promise<HiddenResult> {
   const onAnswer = kind === "answer", mark = { userId: true, changedAt: true, hiddenAt: true, hiddenById: true, hiddenReason: true } as const;
@@ -214,7 +214,7 @@ export async function decideHiddenReview(tx: Tx, by: Decider, kind: PostKind, id
   await closeFlag(tx, { kind, thingId: id, changedAt: post.changedAt }, keep ? "kept_hidden" : "put_back", by.actorId, at);
   await appendRecord(tx, { actor: "person", ...press, at, action: keep ? "held.keep_hidden" : "held.put_back", room: "held", subjectKind: kind, subjectId: id,
     detail: { reports, ...keep && { reason: post.hiddenReason! } } });
-  return { writer: post.userId };
+  return { writer: post.userId, reason: post.hiddenReason! };
 }
 
 /** Shows a review or an answer that was taken down, in the transaction of the second look, which holds its row. */

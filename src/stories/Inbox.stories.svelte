@@ -31,7 +31,7 @@
   ];
   const told = ([
     ["page_report_taken_down"], ["page_report_left_up"], ["page_taken_down", "copied"], ["page_back"], ["picture_refused", "violence"],
-    ["picture_back"], ["picture_refused", "copied", true], ["picture_back", undefined, true], ["link_refused", "unsafe"], ["link_back"], ["post_hidden", "private_info"], ["post_back"], ["message_taken_down", "spam"],
+    ["picture_back"], ["picture_refused", "copied", true], ["picture_back", undefined, true], ["link_refused", "unsafe"], ["link_back"], ["post_hidden"], ["post_back"], ["message_taken_down", "spam"],
     ["strike", "harassment"], ["hold", "hateful"], ["hold_lifted"], ["appeal_changed"], ["appeal_kept"],
   ] as const).map(([kind, reason, banner], i) => row("moderation", i * 200, { ...flat, extra: { told: kind, reason, banner } }));
   const long = [

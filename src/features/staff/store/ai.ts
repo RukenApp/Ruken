@@ -70,7 +70,8 @@ export async function keepFinding({ purpose, kind, id, since }: Pick<OpenCase, "
     if (!userId) return false;
     await tx.heldPost.create({ data: { kind: post, postId: id, aiCallId, hiddenAt: at } });
     await appendRecord(tx, { actor: "system", at, action: "post.hide", room: "held", ...about, aiCallId, detail: { reason } });
-    await tell(tx, { userId, kind: "post_hidden", reason, at });
+    // It says the same of every post our AI hides. The reason comes once a person has decided.
+    await tell(tx, { userId, kind: "post_hidden", at });
     return true;
   });
 }
@@ -114,7 +115,7 @@ export async function hiddenPosts() {
   });
 }
 
-/** A person's decision on a post the AI hid. It is the only way to put one back, and only while its row here is open. */
+/** A person's decision on a post the AI hid, which its writer is told, with the reason when it stays hidden. It is the only way to put one back, and only while its row here is open. */
 export const decideHidden = (id: string, by: Decider, keep: boolean, at: Date) => prisma().$transaction(async (tx): Promise<HiddenResult> => {
   await tx.$queryRaw`SELECT id FROM "HeldPost" WHERE id = ${id} FOR UPDATE`;
   const row = await tx.heldPost.findUnique({ where: { id }, select: { kind: true, postId: true, decidedAt: true } });
@@ -123,7 +124,7 @@ export const decideHidden = (id: string, by: Decider, keep: boolean, at: Date) =
   const result = isReview(kind) ? await decideHiddenReview(tx, by, kind, postId, keep, at) : await decideHiddenTalk(tx, by, talkOf(kind, postId), keep, at);
   if (typeof result === "string") return result;
   await tx.heldPost.update({ where: { id }, data: { decision: keep ? "kept_hidden" : "put_back", decidedAt: at, decidedById: by.actorId } });
-  if (!keep) await tell(tx, { userId: result.writer, kind: "post_back", at });
+  await tell(tx, { userId: result.writer, at, ...keep ? { kind: "message_taken_down", reason: result.reason } : { kind: "post_back" } });
   return result;
 });
 

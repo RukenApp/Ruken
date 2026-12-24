@@ -113,11 +113,11 @@ beforeEach(async () => {
 describe.each(kinds)("a clearly bad %s somebody reported", kind => {
   const post = POSTS[kind];
 
-  it("is hidden by nobody, waits in Held, and its writer is told once", async () => {
+  it("is hidden by nobody, waits in Held, and its writer is told once, without a reason", async () => {
     const row = await hide(kind), call = await db.aiCall.findFirstOrThrow();
     expect(row).toMatchObject({ kind, postId: post.id, aiCallId: call.id, decision: null });
     expect(await post.read()).toMatchObject({ hiddenAt: row.hiddenAt, hiddenById: null, hiddenReason: "scam" });
-    expect(await notices()).toEqual([{ kind: "post_hidden", reason: "scam" }]);
+    expect(await notices()).toEqual([{ kind: "post_hidden", reason: null }]);
     expect(await db.staffRecord.findFirstOrThrow({ where: { action: "post.hide" } }))
       .toMatchObject({ actor: "system", actorId: null, room: "held", subjectKind: kind, subjectId: post.id, aiCallId: call.id });
     // Nothing is decided yet, so its report stays open.
@@ -128,9 +128,9 @@ describe.each(kinds)("a clearly bad %s somebody reported", kind => {
 
   it("comes back when a person puts it back, and is not hidden again", async () => {
     const { id } = await hide(kind);
-    expect(await decide(id, false)).toEqual({ writer });
+    expect(await decide(id, false)).toEqual({ writer, reason: "scam" });
     expect(await post.read()).toMatchObject({ hiddenAt: null, hiddenById: null, hiddenReason: null });
-    expect(await notices()).toEqual([{ kind: "post_hidden", reason: "scam" }, { kind: "post_back", reason: null }]);
+    expect(await notices()).toEqual([{ kind: "post_hidden", reason: null }, { kind: "post_back", reason: null }]);
     expect(await db.reportOutcome.findMany({ select: { userId: true, kind: true, outcome: true } })).toEqual([{ userId: reporter, kind: post.outcome, outcome: "left_up" }] as never);
     expect(await db.heldPost.findUniqueOrThrow({ where: { id } })).toMatchObject({ decision: "put_back", decidedById: rae, decidedAt: expect.any(Date) });
     if (kind === "reply") expect(await replies()).toBe(1);
@@ -152,13 +152,14 @@ describe.each(kinds)("a clearly bad %s somebody reported", kind => {
     expect([(await post.read()).hiddenAt, await held(), await reports()]).toEqual([null, [], 1]);
   });
 
-  it("stays hidden when a person keeps it so, as if they took it down", async () => {
+  it("stays hidden when a person keeps it so, as if they took it down, and then its writer reads why", async () => {
     const { id } = await hide(kind);
-    expect(await decide(id, true)).toEqual({ writer });
+    expect(await decide(id, true)).toEqual({ writer, reason: "scam" });
     expect(await post.read()).toMatchObject({ hiddenAt: expect.any(Date), hiddenById: rae, hiddenReason: "scam" });
     expect(await db.reportOutcome.findMany({ select: { userId: true, kind: true, outcome: true } })).toEqual([{ userId: reporter, kind: post.outcome, outcome: "taken_down" }] as never);
     expect([await reports(), (await held()).length]).toEqual([0, 0]);
     expect(await actions()).toEqual(["ai.decide", "held.keep_hidden", "post.hide"]);
+    expect(await notices()).toEqual([{ kind: "post_hidden", reason: null }, { kind: "message_taken_down", reason: "scam" }]);
     expect(await decide(id, false)).toBe("gone");
   });
 });
@@ -280,7 +281,7 @@ describe("a decision on a post while an account it is about is being deleted", (
     await POSTS[kind].report();
     expect(await meet(lockOf(kind), look, () => leave(writer))).toEqual([1, { purgeAfter: expect.any(Date) }]);
     expect(await POSTS[kind].read()).toMatchObject({ hiddenAt: expect.any(Date), hiddenById: null });
-    expect([await notices(), await status(writer)]).toEqual([[{ kind: "post_hidden", reason: "scam" }], "pending_deletion"]);
+    expect([await notices(), await status(writer)]).toEqual([[{ kind: "post_hidden", reason: null }], "pending_deletion"]);
   });
 
   it.each(kinds)("a person takes a %s down and tells its reporter, who then leaves", async kind => {
@@ -313,7 +314,7 @@ describe("a decision on a post while an account it is about is being deleted", (
 
   it.each(kinds)("a person puts a hidden %s back and tells its writer, who then leaves", async kind => {
     const { id } = await hide(kind);
-    expect(await meet(lockOf(kind), () => decide(id, false), () => leave(writer))).toEqual([{ writer }, { purgeAfter: expect.any(Date) }]);
+    expect(await meet(lockOf(kind), () => decide(id, false), () => leave(writer))).toEqual([{ writer, reason: "scam" }, { purgeAfter: expect.any(Date) }]);
     expect((await notices()).map(({ kind }) => kind)).toEqual(["post_hidden", "post_back"]);
     expect(await status(writer)).toBe("pending_deletion");
   });
@@ -375,7 +376,7 @@ describe("a decision on a post while an account it is about is being deleted", (
     const { id } = await db.heldPost.create({ data: { kind: "talk", postId: talkId, aiCallId: "none", hiddenAt: ago(1) } });
     await leave(leaving);
     const request = await db.deletionRequest.findFirstOrThrow({ where: { userId: leaving, purgedAt: null } });
-    expect(await meet(talkId, () => decide(id, true), () => finishDeletion(db, request.id, leaving, later(15), "test"))).toEqual([{ writer: leaving }, true]);
+    expect(await meet(talkId, () => decide(id, true), () => finishDeletion(db, request.id, leaving, later(15), "test"))).toEqual([{ writer: leaving, reason: "scam" }, true]);
     expect([await db.talk.count({ where: { id: talkId } }), await db.talkReport.count({ where: { userId: leaving } }), await status(leaving)]).toEqual([0, 0, "deleted"]);
     expect(await db.heldPost.findUniqueOrThrow({ where: { id } })).toMatchObject({ decision: "kept_hidden", decidedById: rae });
   });
