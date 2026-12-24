@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, expect, it, setDefaultTimeout } from "
 import { GAMES, seed } from "../../../scripts/seed-preview.ts";
 import { answer, ask, report, threadForAsker, threadForMaker } from "../../../src/features/gethelp/gethelp.ts";
 import { sweepLooks } from "../../../src/features/looks/looks.ts";
-import { setAiLimit } from "../../../src/features/record/record.ts";
+import { restLooks, setAiLimit } from "../../../src/features/record/record.ts";
 import { heldQueue, staffLoad } from "../../../src/features/staff/staff.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { createFakeLooker, createOffLooker, type Look, type Looker } from "../../../src/lib/server/looker.ts";
@@ -124,20 +124,34 @@ it("sends nothing and writes nothing down about a message unless both switches a
   expect([sent.length, await reads(thread, id)]).toEqual([1, [[CHECKING, SCAM], [CHECKING, null]]]);
 });
 
-it("says in the chat that our AI checks each message only while it does", async () => {
+it("says in the chat what our AI checks messages for, and only while it does", async () => {
   const { writer, thread } = await asks("My save is gone since the update");
   const says = (looker: Looker = fake) => inside(() => Promise.all(([[askerSees, writer], [makerSees, maker]] as const).map(async ([load, who]) =>
     (await load({ params: { id: thread }, url: new URL(origin), request: new Request(origin), parent: () => Promise.resolve({ languages: ["en"] }), setHeaders: () => {},
-      locals: { viewer: player(who), root: { looker } } } as never) as { aiChecks: boolean }).aiChecks)));
-  expect([await says(), await says(createOffLooker())]).toEqual([[true, true], [false, false]]);
+      locals: { viewer: player(who), root: { looker } } } as never) as { aiChecks: unknown }).aiChecks)));
+  const all = ["all", "all"], harm = ["harm", "harm"], nothing = [null, null];
+  expect([await says(), await says(createOffLooker())]).toEqual([all, nothing]);
   for (const off of ["ai_looks", "ai_look_messages"]) {
     await turn(off, true);
-    expect(await says(), off).toEqual([false, false]);
+    expect(await says(), off).toEqual(nothing);
     await turn(off, false);
   }
+  // A scam is named only while one would be hidden: not in the first weeks, while the paid looks rest, or without money for them.
+  await turn("ai_look_hide", true);
+  expect(await says()).toEqual(harm);
+  await turn("ai_look_hide", false);
+  await db.$transaction(tx => restLooks(tx, "money", now()));
+  expect(await says()).toEqual(harm);
+  await db.staffSwitch.delete({ where: { name: "ai_looks_rest" } });
+  expect(await says()).toEqual(all);
+  await db.aiBudget.deleteMany();
+  expect(await says()).toEqual(harm);
+  // The free checker was turned away too, so nothing looks at a message now.
+  await db.aiCall.create({ data: { at: new Date(), port: "decisions", adapter: "fake", purpose: "look_free", answer: "key" } });
+  expect(await says()).toEqual(nothing);
   // With no saved row a switch is off.
   await db.staffSwitch.deleteMany();
-  expect(await says()).toEqual([false, false]);
+  expect(await says()).toEqual(nothing);
 });
 
 it("asks about harm to a child and scams alone, one message at a time, and never says who wrote it", async () => {

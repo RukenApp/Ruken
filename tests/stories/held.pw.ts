@@ -299,6 +299,8 @@ test("a name, a line or a link our AI asks about has the calls it needs, and an 
   await expect(label("message")).toContainText("It's from a private chat between a player and a maker. You see only this message.");
   await expect(label("message")).toContainText("Hidden by our AI until a person looks");
   await expect(button(label("message"), "Leave it up")).toHaveCount(0);
+  // So the card that asks why something comes down, and says that its writer can ask us once to look again, never opens for one.
+  await expect(button(label("message"), "Take it down")).toHaveCount(0);
   await button(label("message"), "Keep it hidden").click();
   await says("message", "It stays hidden. We told them why.");
   // A link has the reasons of a link, and nobody has to open it.

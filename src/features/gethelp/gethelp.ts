@@ -1,15 +1,11 @@
 import type { Looker } from "../../lib/server/looker.ts";
 import { command, type Answer, type Result } from "../actions/actions.ts";
-import { looksOn } from "../record/record.ts";
 import { makerGame, forGame, threadForMaker, answer, report } from "./repository.ts";
 import { readReport, readWords } from "./rules.ts";
 export { studioQuery, readCursor, studioCursor } from "./rules.ts";
 export { forGame, threadForMaker, answer, report };
 export { forMaker, studioInboxCount, ask, openThreadId, threadForAsker, write, setState } from "./repository.ts";
-export { readWords, offered } from "./rules.ts";
-
-/** Whether our AI checks each message now, so the chat says that it does. */
-export const checksMessages = async (looker: Pick<Looker, "name">) => looker.name !== "off" && (await looksOn(looker)).messages;
+export { readWords, offered, type MessageChecks } from "./rules.ts";
 
 export const noStore = { "cache-control": "private, no-store" };
 export const empty = (status: number) => new Response(null, { status, headers: noStore });

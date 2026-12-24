@@ -9,7 +9,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickGetHelpWords } from "../../lib/words/gethelp/index.ts";
   import { pickTalkWords } from "../../lib/words/talks/index.ts";
-  import { readWords, type Thread } from "./rules.ts";
+  import { readWords, type MessageChecks, type Thread } from "./rules.ts";
   import { send } from "./request.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
   import { loadLookAgain } from "../actions/actions.browser.ts";
@@ -19,8 +19,8 @@
   };
   type Phase = "ready" | "sending" | "failed" | "sent" | "closed";
   type Reporting = "report" | "reported" | "report-failed";
-  let { thread, now, aiChecks = false, initial, reporting, draft = $bindable("") }: {
-    thread: Conversation; now: number; aiChecks?: boolean; initial?: Phase; reporting?: Reporting; draft?: string;
+  let { thread, now, aiChecks = null, initial, reporting, draft = $bindable("") }: {
+    thread: Conversation; now: number; aiChecks?: MessageChecks | null; initial?: Phase; reporting?: Reporting; draft?: string;
   } = $props();
   const copy = getWords(), w = pickGetHelpWords(copy.locale), a = w.answer;
   const { ago } = pickTalkWords(copy.locale);
@@ -65,7 +65,7 @@
 <section data-help-answer data-state={target ? reported ? "reported" : "report" : phase} inert={!!target}>
   <h1>{a.title(player)}</h1>
   <p>{a.hint(player)}</p>
-  {#if aiChecks}<p>{w.checks}</p>{/if}
+  {#if aiChecks}<p>{w.checks[aiChecks]}</p>{/if}
   <article>
     <small>{a.details(thread.game.name, w.topics[thread.topic], ago(now - thread.madeAt.getTime()))}</small>
     {#each thread.messages as message (message.id)}

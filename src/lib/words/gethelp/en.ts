@@ -1,14 +1,14 @@
 export const words = {
   locale: "en",
   title: (maker: string) => `Get help from ${maker}`,
-  hint: "Only their team sees it. Their answer comes to your inbox.",
+  hint: (maker: string) => `You and ${maker}'s team see this. Ruken staff see it if one of you reports it. ${maker}'s answer comes to your inbox.`,
   topics: { wont_start: "It won't start", save: "My save", other: "Something else" },
   happened: "What happened?", pick: "Pick what it's about", say: "Say what happened",
   send: (name: string) => `Send to ${name}`, sending: "Sending", retry: "Try again",
   failed: "That didn't send. Check your Wi‑Fi or data, then try again.",
   sent: (maker: string) => `Sent to ${maker}`, sentHint: "Their answer will come to your inbox.", done: "Done",
   thread: {
-    title: "Your question", hint: (maker: string) => `Only you and ${maker}'s team see this.`,
+    title: "Your question", hint: (maker: string) => `You and ${maker}'s team see this. Ruken staff see it if one of you reports it.`,
     hidden: "This answer was taken down.", hiddenMessage: "This message was taken down.", checking: "We're checking this message.",
     sent: (maker: string) => `${maker} has it. We'll tell you in your inbox when they answer.`,
     add: "Add more", waiting: (maker: string) => `${maker} hasn't answered in 2 days.`,
@@ -21,7 +21,7 @@ export const words = {
   },
   answer: {
     title: (player: string) => `${player} needs help`,
-    hint: (player: string) => `Only ${player} and your team see this. Your answer goes to ${player}'s inbox.`,
+    hint: (player: string) => `${player} and your team see this. Ruken staff see it if one of you reports it. Your answer goes to ${player}'s inbox.`,
     details: (game: string, topic: string, time: string) => `${game} · ${topic} · ${time}`,
     write: (player: string) => `Write to ${player}`, sending: "Sending…",
     failed: "It didn't send. Check your Wi-Fi or data, then try again.",
@@ -36,6 +36,9 @@ export const words = {
     sent: "Someone at Ruken will look at it. Your question stays open.",
     sentMaker: "Someone at Ruken will look at it. We'll tell you in your Studio inbox.",
   },
-  /** Under the line that says who sees the chat, only while our AI checks messages. */
-  checks: "Our AI checks every message for scams and harm to a child. It can hide one like that, and Ruken staff see it.",
+  /** Under the line that says who sees the chat, while our AI checks messages. `harm` is for when it can't hide a scam: then only the harm is said. */
+  checks: {
+    all: "Our AI checks messages for scams and harm to a child. It can hide one like that, and then Ruken staff see that one.",
+    harm: "Our AI checks messages for harm to a child. It can hide one like that, and then Ruken staff see that one.",
+  },
 } as const;

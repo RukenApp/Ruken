@@ -1,7 +1,8 @@
 import { captureException } from "@sentry/sveltekit";
 import { systemClock } from "../../../../lib/clock.ts";
 import { error, redirect } from "@sveltejs/kit";
-import { checksMessages, noStore, threadForAsker } from "../../../../features/gethelp/gethelp.ts";
+import { noStore, threadForAsker } from "../../../../features/gethelp/gethelp.ts";
+import { checksMessages } from "../../../../features/looks/looks.ts";
 import { pickGetHelpWords } from "../../../../lib/words/gethelp/index.ts";
 import type { PageServerLoad } from "./$types";
 
@@ -14,7 +15,7 @@ export const load: PageServerLoad = async ({ locals, params, parent, setHeaders 
     captureException(cause);
     return null;
   });
-  if (!found) return { ...page, thread: null, aiChecks: false };
+  if (!found) return { ...page, thread: null, aiChecks: null };
   const [thread, aiChecks] = found;
   if (!thread) error(404);
   return { ...page, thread, aiChecks };

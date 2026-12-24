@@ -8,11 +8,11 @@
   import TextArea from "../../lib/ui/TextArea.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickGetHelpWords } from "../../lib/words/gethelp/index.ts";
-  import { topics, readWords, type OfferedTopic } from "./rules.ts";
+  import { topics, readWords, type MessageChecks, type OfferedTopic } from "./rules.ts";
   import { destination, send } from "./request.ts";
 
-  let { maker, slug, aiChecks = false, initial = {}, onclose, onsent, onthread }: {
-    maker: string; slug: string; aiChecks?: boolean;
+  let { maker, slug, aiChecks = null, initial = {}, onclose, onsent, onthread }: {
+    maker: string; slug: string; aiChecks?: MessageChecks | null;
     initial?: { topic?: OfferedTopic; words?: string; phase?: "sending" | "failed" | "sent" };
     onclose?: () => void; onsent?: (id: string) => void; onthread?: (id: string) => void;
   } = $props();
@@ -55,8 +55,8 @@
       <p role="status">{w.sentHint}</p>
       {#if thread}<Button variant="link" onclick={() => onthread?.(thread)}>{w.thread.title}</Button>{/if}
     {:else}
-      <p>{w.hint}</p>
-      {#if aiChecks}<p>{w.checks}</p>{/if}
+      <p>{w.hint(maker)}</p>
+      {#if aiChecks}<p>{w.checks[aiChecks]}</p>{/if}
       <div inert={shown === "sending"}><Chips {chips} bind:value={selected} label={w.pick} onpick={edit} /></div>
       <TextArea label={w.happened} bind:value={draft} oninput={edit} disabled={shown === "sending"}
         error={draft.trim() && !words ? copy.field.count([...draft.trim()].length, 1000) : undefined} />

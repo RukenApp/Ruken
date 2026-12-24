@@ -5,12 +5,13 @@ import type { Looker } from "../../lib/server/looker.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import type { Answer, Decider } from "../actions/actions.ts";
 import { finishRemovals } from "../games/games.ts";
+import type { MessageChecks } from "../gethelp/gethelp.ts";
 import { dropTaken, lookAtGrown } from "../profiles/profiles.ts";
-import { looksOn, setAside } from "../record/record.ts";
+import { aiStops, looksOn, setAside } from "../record/record.ts";
 import { wordOf, wordWithoutChild, type Said } from "./levels.ts";
 import type { Word } from "./ports.ts";
 import { lookAt } from "./questions.ts";
-import { allOf, claim, close, closeOld, count, finish, FREE, giveUp, handOn, HEARD, heldOn, holdReturned, isFile, isOld, isPicture, isPost, isResting, keep, keepLock, keepReport, later, mayPayFor, mayReturn, PAID, printWith, read, rest, saidBefore, tellOfFlood, tidy, wantFiles, type Kept, type Row, type SeenPost } from "./repository.ts";
+import { allOf, claim, close, closeOld, count, finish, FREE, giveUp, handOn, HEARD, heldOn, holdReturned, isFile, isOld, isPicture, isPost, isResting, keep, keepLock, keepReport, later, mayPayFor, mayReturn, PAID, printWith, read, rest, saidBefore, shutOut, tellOfFlood, tidy, wantFiles, type Kept, type Row, type SeenPost } from "./repository.ts";
 
 // Looks at what people post, once they have their answer (AI moderation spec, sections 2, 7 and 8). A post waits in its own row
 // until its look is over, so a run may stop anywhere and lose nothing.
@@ -38,6 +39,18 @@ type How = { paid: boolean; care: boolean; messages: boolean };
 async function howNow(looker: Looker, now: Date): Promise<How | null> {
   const { looks, rests, care, messages } = await looksOn(looker);
   return looks ? { paid: !rests && !await isResting(now), care, messages } : null;
+}
+
+/**
+ * What the chat between a player and a maker says that our AI checks messages for now, or null while nothing checks them. It names scams
+ * only while a clear one would be hidden: the paid looks run and hiding is on. The free checker knows of harm to a child alone.
+ */
+export async function checksMessages(looker: Pick<Looker, "name">, clock: Pick<Clock, "epochMs"> = systemClock): Promise<MessageChecks | null> {
+  if (looker.name === "off") return null;
+  const now = new Date(clock.epochMs()), { messages, hide, rests } = await looksOn(looker);
+  if (!messages) return null;
+  const [shut, resting, { stopOf }] = await Promise.all([shutOut(looker, now), isResting(now), aiStops(now)]);
+  return shut ? null : hide && !rests && !resting && !stopOf("words") ? "all" : "harm";
 }
 
 /** What a call came to, as one code. A refused or unread question about a child counts as the whole call: it decides everything. */

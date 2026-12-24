@@ -1,4 +1,5 @@
-import { checksMessages, openThreadId } from "../../../features/gethelp/gethelp.ts";
+import { openThreadId } from "../../../features/gethelp/gethelp.ts";
+import { checksMessages } from "../../../features/looks/looks.ts";
 import { pageActions } from "../../../features/actions/actions.ts";
 import { pickSendWords } from "../../../lib/words/sends/index.ts";
 import { reviewsSlot } from "./reviews-slot.server.ts";
@@ -28,6 +29,6 @@ export const load: PageServerLoad = async ({ locals, params, parent, url }) => {
   ]);
   const unseenLabel = behind?.unseen ? pickSendWords(languages).yourTurn.unseenLabel : undefined;
   const asker = actions && !actions.own ? locals.viewer : null;
-  const [openHelpThreadId, aiChecksHelp] = await Promise.all([asker && openThreadId(asker, params.slug), !!asker && checksMessages(locals.root.looker)]);
+  const [openHelpThreadId, aiChecksHelp] = await Promise.all([asker && openThreadId(asker, params.slug), asker && checksMessages(locals.root.looker)]);
   return { openHelpThreadId, aiChecksHelp, editor, first: behind, unseenLabel, result, look, soon, now, actions, reviews, talks, staff: !!locals.viewer?.isStaff };
 };

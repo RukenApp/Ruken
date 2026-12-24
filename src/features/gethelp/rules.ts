@@ -11,6 +11,9 @@ export function readWords(value: unknown) {
   return words && !words.includes("\0") && [...words].length <= 1000 ? words : null;
 }
 
+/** What our AI checks messages for now, as far as the chat says it: scams too, or possible harm to a child alone. */
+export type MessageChecks = "all" | "harm";
+
 type Message = { fromMaker: boolean; madeAt: Date };
 export function threadState(state: "open" | "fixed", last: Message | undefined, clock: Clock) {
   if (state === "fixed") return "fixed";

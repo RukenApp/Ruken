@@ -1,6 +1,7 @@
 import { error } from "@sveltejs/kit";
 import { systemClock } from "../../../../../lib/clock.ts";
-import { checksMessages, threadForMaker } from "../../../../../features/gethelp/gethelp.ts";
+import { threadForMaker } from "../../../../../features/gethelp/gethelp.ts";
+import { checksMessages } from "../../../../../features/looks/looks.ts";
 import { pickMakerWords } from "../../../../../lib/words/maker/index.ts";
 import { maker } from "../../../studio.server.ts";
 import type { PageServerLoad } from "./$types";
