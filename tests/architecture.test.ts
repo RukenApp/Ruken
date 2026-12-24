@@ -1160,6 +1160,7 @@ describe("the store, the kit, the money and creators", () => {
 
     /** The functions that find posts for nobody who looks at them, as `path name`, and why. A unit that writes one adds it here. */
     const FOR_NOBODY: Record<string, string> = {
+      [creators + "store/channels.ts unlink"]: "end the creator's own live stream and remember an unlink beside a lock, without returning a post",
       [posts + " countsOf"]: "how many clips there are, for the limits", [posts + " addDraft"]: "a creator's own empty draft, given back instead of a second", [posts + " holdOwn"]: "a creator's own clip, by their id, for what they do with it",
       [posts + " takesFile"]: "an upload, of the person's own post, which answers a number and nothing of the post",
       [posts + " unsentSince"]: "the sweep of what nobody sent", [creators + "store/notices.ts noticesFor"]: "what a creator was told, with the id of their own post",

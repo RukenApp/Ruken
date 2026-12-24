@@ -48,7 +48,7 @@ export function fakeStreams(place: Place, baseURL: string, clock: Clock): Stream
       if (code === "down") return "down";
       const [name = "", challenge] = code.split(".");
       const proof = Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))).toString("base64url");
-      return isName(name) && challenge === proof ? { id: ID + name, name } : "stale";
+      return isName(name) && challenge === proof && code === fakeCode(name, proof) ? { id: ID + name, name } : "stale";
     },
     async live(ids) {
       if (ids.some(id => lastWord(id) === "down")) throw new Error("The fake is down");

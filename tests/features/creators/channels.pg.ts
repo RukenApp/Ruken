@@ -1,0 +1,126 @@
+import { afterAll, beforeAll, expect, it as test, spyOn } from "bun:test";
+import { createHash } from "node:crypto";
+import { finishLink, linkChannel, myChannels, streamsOf, unlinkChannel, type Place } from "../../../src/features/creators/creators.ts";
+import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { creatorWorld } from "../../support/fan-clips.ts";
+import { TestClock } from "../../support/test-clock.ts";
+import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
+
+const root = { auth: { production: false, baseURL: "https://ruken.test" } };
+const clock = new TestClock("2027-06-01T12:00:00Z");
+const adult = (userId: string) => ({ userId, sessionId: "s-" + userId, ageBand: "adult" as const });
+const rosa = adult("creator"), other = adult("viewer");
+let database: TestDatabase, db: TestDatabase["prisma"];
+const it = (title: string, body: () => Promise<void>) => test(title, async () => {
+  let failed: unknown;
+  await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => {
+    try { await body(); } catch (cause) { failed = cause; }
+    return new Response();
+  } });
+  if (failed) throw failed;
+}, 60_000);
+beforeAll(async () => {
+  database = await startTestDatabase();
+  db = database.prisma;
+  await creatorWorld(db, "first", "second");
+}, 60_000);
+afterAll(async () => { await database?.stop(); });
+
+async function trip(person = rosa, place: Place = "twitch", name = "rosa") {
+  const answer = await linkChannel(root, person, place, clock);
+  if ("problem" in answer) throw new Error(answer.problem);
+  const query = answer.go.searchParams;
+  return { state: query.get("state") ?? "", code: name + "." + query.get("challenge") };
+}
+const back = (ask: Awaited<ReturnType<typeof trip>>, person = rosa, place: Place = "twitch") => finishLink(root, person, place, ask, clock);
+
+it("keeps only a digest of a fresh state and challenges the proof, never sending it", async () => {
+  const a = await trip(), b = await trip();
+  expect(a.state).toHaveLength(43);
+  expect(a.state).not.toBe(b.state);
+  const stateHash = createHash("sha256").update(a.state).digest("hex");
+  const row = await db.channelAsk.findUniqueOrThrow({ where: { stateHash } });
+  expect(row.until.getTime() - clock.epochMs()).toBe(600_000);
+  expect(a.code).toBe("rosa." + createHash("sha256").update(row.verifier).digest("base64url"));
+  expect(await back({ ...a, state: "forged" })).toBe("stale");
+  expect(await back({ ...a, code: b.code })).toBe("stale");
+  expect(await back(a)).toBe("stale");
+  expect(await back({ ...b, code: b.code + ".extra" })).toBe("stale");
+});
+
+it("consumes even a wrong session, wrong person, wrong place, no session, no, or late return", async () => {
+  for (const person of [other, { ...rosa, sessionId: "new" }, null, { ...rosa, ageBand: "under18" as const }]) {
+    const a = await trip();
+    expect(await finishLink(root, person, "twitch", a, clock)).toBe("stale");
+    expect(await back(a)).toBe("stale");
+  }
+  const wrong = await trip(), no = await trip(), late = await trip();
+  expect(await back(wrong, rosa, "kick")).toBe("stale");
+  expect(await back(wrong)).toBe("stale");
+  expect(await finishLink(root, rosa, "twitch", { ...no, code: null }, clock)).toBe("said-no");
+  expect(await back(no)).toBe("stale");
+  clock.advance(600_000);
+  expect(await back(late)).toBe("stale");
+  expect(await db.channelAsk.count()).toBe(0);
+  for (const ageBand of ["under16", "under18"] as const)
+    expect(await linkChannel(root, { ...rosa, ageBand }, "kick", clock)).toEqual({ problem: "age" });
+});
+
+it("never passes out a provider error, even one carrying everything it was given", async () => {
+  const fake = streamsOf(root, "twitch", clock);
+  const logs = (["log", "error", "warn", "info", "debug"] as const).map(key => spyOn(console, key).mockImplementation(() => {}));
+  try {
+    expect(await linkChannel(root, rosa, "twitch", clock, { ...fake, signIn(state, proof) { throw new Error(state + proof); } })).toEqual({ problem: "down" });
+    const ask = await trip();
+    let consumed = false;
+    const result = await finishLink(root, rosa, "twitch", ask, clock, { ...fake, async who(code, proof) {
+      consumed = await db.channelAsk.count() === 0;
+      throw new Error(ask.state + code + proof);
+    } });
+    expect(consumed).toBe(true);
+    expect(result).toBe("down");
+    expect(await back(ask)).toBe("stale");
+    expect(await back({ ...await trip(), code: "down" })).toBe("down");
+    for (const log of logs) expect(log).not.toHaveBeenCalled();
+  } finally {
+    for (const log of logs) log.mockRestore();
+  }
+});
+
+it("two returns race over one trip, and two people over one channel", async () => {
+  const a = adult("first"), b = adult("second");
+  const one = await trip(a, "kick");
+  expect((await Promise.all([back(one, a, "kick"), back(one, a, "kick")])).sort()).toEqual(["linked", "stale"]);
+  const yeses = await Promise.all([a, b].map(async person => back(await trip(person, "twitch", "same"), person)));
+  expect(yeses.sort()).toEqual(["linked", "taken"]);
+});
+
+it("ends live, keeps a lock and its stop, and only the same member can link the retained channel again", async () => {
+  expect(await back(await trip())).toBe("linked");
+  expect(await linkChannel(root, rosa, "twitch", clock)).toEqual({ problem: "linked" });
+  expect(await back(await trip(other), other)).toBe("taken");
+  const userId = rosa.userId, at = new Date(clock.epochMs());
+  const { id: channelId } = await db.creatorChannel.findFirstOrThrow({ where: { userId } });
+  await db.$transaction(async tx => {
+    for (const id of ["locked", "live"]) {
+      await tx.creatorPost.create({ data: { id, creatorUserId: userId, gameId: "game", kind: "stream", state: "live", createdAt: at, shownAt: at } });
+      await tx.liveStream.create({ data: { postId: id, channelId, place: "twitch", startedAt: at, seenAt: at, title: "Moss", watching: 3 } });
+      if (id === "locked") {
+        await tx.creatorPost.update({ where: { id }, data: { state: "locked", lockedAt: at } });
+        await tx.liveStream.update({ where: { postId: id }, data: { endedAt: at } });
+        await tx.streamsStopped.create({ data: { postId: id, userId, at } });
+      }
+    }
+  });
+  expect(await unlinkChannel(userId, "twitch", clock)).toBe(true);
+  expect(await unlinkChannel(userId, "twitch", clock)).toBe(false);
+  expect(await myChannels(userId)).toEqual({ twitch: null, kick: null });
+  expect(await db.liveStream.findUnique({ where: { postId: "live" } })).toMatchObject({ endedAt: at, title: null, watching: null });
+  expect(await db.creatorPost.findUnique({ where: { id: "locked" } })).toMatchObject({ state: "locked" });
+  expect(await db.lockedPostDeleted.count({ where: { postId: "locked" } })).toBe(1);
+  clock.advance({ days: 6 });
+  expect(await back(await trip(other), other)).toBe("kept");
+  expect(await back(await trip())).toBe("linked");
+  expect(await db.creatorChannel.findUnique({ where: { id: channelId } })).toMatchObject({ name: "rosa", unlinkedAt: null });
+  expect(await db.streamsStopped.count({ where: { userId, endedAt: null } })).toBe(1);
+});
