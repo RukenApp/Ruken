@@ -125,7 +125,11 @@ export async function unexplained(clock: Clock = systemClock, only?: string, tx:
 export type WrittenProblem = "off" | "down" | "odd" | "state" | "early" | "number" | "old" | "changed";
 export class WrittenRefused extends Error {
   override readonly name = "WrittenRefused";
-  constructor(readonly problem: WrittenProblem) { super(problem); }
+  readonly problem: WrittenProblem;
+  constructor(problem: WrittenProblem) {
+    super(problem);
+    this.problem = problem;
+  }
 }
 
 /** Where a payout stands, and what the search said of it last. The first press keeps this with its ask, and the second compares. */
@@ -172,8 +176,8 @@ export async function coinflowSaid(tx: LedgerTx, answer: WrittenAnswer, asked: S
 
   await noteCall(tx, id, "written", [said, asked.search, ...number === null ? [] : [number]].join(" "), now);
   // One that came back did so because of where it went. A way that is gone was deleted with its account.
-  const one = { where: { id: payout.wayId }, select: { kind: true } } as const;
-  const way = said !== "came-back" ? null : payout.userId ? await tx.payoutWay.findUnique(one) : await tx.rukenWay.findUnique(one);
+  const where = { id: payout.wayId };
+  const way = said !== "came-back" ? null : payout.userId ? await tx.payoutWay.findUnique({ where, select: { kind: true } }) : await tx.rukenWay.findUnique({ where, select: { kind: true } });
   await movePayout(tx, payout, moves, { providerId: number, reason: way ? way.kind === "bank" ? "bank" : "wallet" : said === "never-sent" ? "not-sent" : "other", now });
   if (way) await markWay(tx, payout.wayId, { refusedAt: now });
   return moves.at(-1) ?? asked.state;

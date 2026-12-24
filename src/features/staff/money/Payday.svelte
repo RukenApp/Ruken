@@ -91,8 +91,8 @@
     await onagain();
   }
   const PEOPLE = "/staff/money/people";
-  const lookTitle = (one: PaydayLookRow) => one.kind === "own" ? w.look.own(one.n) : one.kind === "young" ? w.look.young(one.name ?? desk.plays.game, money(one.cents)) : one.kind === "big" ? w.look.big(nameOf(one.name), money(one.cents)) : (one.first ? w.look.firstWallet : w.look.wallet)(nameOf(one.name));
-  const lookLine = (one: PaydayLookRow) => one.kind === "own" ? undefined : one.kind === "young" ? w.look.youngLine : one.kind === "big" ? w.look.bigLine : w.look.walletLine(day(one.at));
+  const lookTitle = (one: PaydayLookRow) => one.kind === "own" ? w.look.own(one.n) : one.kind === "wallet" ? (one.first ? w.look.firstWallet : w.look.wallet)(nameOf(one.name)) : one.kind === "young" ? w.look.young(one.name ?? desk.plays.game, money(one.cents)) : w.look.big(nameOf(one.name), money(one.cents));
+  const lookLine = (one: PaydayLookRow) => one.kind === "own" ? undefined : one.kind === "wallet" ? w.look.walletLine(day(one.at)) : one.kind === "young" ? w.look.youngLine : w.look.bigLine;
   const lookHref = ({ kind, id, name }: PaydayLookRow) => kind === "own" ? undefined : kind !== "young" ? shown.opens && name ? accountAddress(id) : undefined : shown.holds ? "/staff/money-held/plays?" + playsQuery({ month: shown.month, game: id }) : undefined;
   const NOT = { ...desk.who.why, ...w.look.not, own: desk.who.not.own };
   /** Asks someone whether their new wallet is theirs, which takes them off the list until they say yes. */

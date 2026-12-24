@@ -1,6 +1,8 @@
 import { createHmac } from "node:crypto";
 import { expect, test, type Browser, type Page, type TestInfo } from "@playwright/test";
 import { accountFixture, secret } from "../../support/accounts.ts";
+import { handOn, type Hand } from "../../support/hands.ts";
+import { plugInPad } from "../../support/pad.ts";
 import { openApp, pageRoot } from "../../support/phone.ts";
 import { waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
@@ -122,3 +124,33 @@ test("one no keeps the old shares", async ({ page, browser }, info) => {
     expect(await db.splitVersion.count({ where: { studioUserId: maker } })).toBe(0);
   } finally { await finish(); }
 });
+
+/** The whole of it with one thing in their hands: the maker's form, and Leo's yes. */
+async function shareWith(hand: Hand, area: string, browser: Browser, page: Page, info: TestInfo) {
+  const { db, maker, leo, on, finish } = await twoPeople(browser, page, info, area);
+  try {
+    const [asker, asked] = [await on(maker), await on(leo)], at = handOn(asker, hand), other = handOn(asked, hand);
+    if (hand === "pad") for (const one of [asker, asked]) await plugInPad(one);
+    await openApp(asker, "/studio/money/shares");
+    await waitForState(pageRoot(asker), "ready");
+    await at.type(asker.getByLabel("Pixel Fern's share, in percent"), "60");
+    await at.type(asker.getByLabel("Their Ruken address"), leo);
+    await at.press(button(asker, "Add them"));
+    const theirs = asker.getByLabel("@" + leo + "'s share, in percent");
+    // Whoever was added is the next to get a number.
+    await expect(theirs).toBeFocused();
+    await at.type(theirs, "40");
+    await at.press(button(asker, "Ask everyone"));
+    await expect(asker).toHaveURL(/\/studio\/money\/shares\/[a-z][a-z0-9]{23}$/);
+    await isAt(asker, "yes");
+    await openApp(asked, new URL(asker.url()).pathname);
+    await waitForState(pageRoot(asked), "ready");
+    await other.press(button(asked, "Yes, that's fine"));
+    await isAt(asked, "agreed");
+    expect(await db.splitVersion.count({ where: { studioUserId: maker } })).toBe(1);
+  } finally { await finish(); }
+}
+
+test("two people share with the keyboard alone", async ({ page, browser }, info) => { await shareWith("keys", "804", browser, page, info); });
+
+test("two people share with a gamepad alone", async ({ page, browser }, info) => { await shareWith("pad", "805", browser, page, info); });

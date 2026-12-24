@@ -38,7 +38,7 @@ it("refuses everything in production, with no query, no text and no word to a pr
 });
 
 it("changes how someone is paid only through the file that asks for a proof first", async () => {
-  const store = "src/features/money/store/ways.ts", safe = ["checksOf", "isYoung", "markWay", "walletOf", "waysOf", "KeptWay", "Payer", "ShownWay"];
+  const store = "src/features/money/store/ways.ts", safe = ["checksOf", "isYoung", "markWay", "notSaved", "walletOf", "waysOf", "KeptWay", "Payer", "ShownWay"];
   /** What else a file takes from the store. Anything but a list of names could take all of it. */
   function strays(path: string, source = readFileSync(path, "utf8")): string[] {
     const loads = imports(path, source).filter(from => target(path, from) === store).length;
@@ -49,8 +49,9 @@ it("changes how someone is paid only through the file that asks for a proof firs
   }
   expect(files("src").flatMap(path => strays(path))).toEqual([]);
   // That file has them all and money.ts passes on all of it, so it may export nothing else, under any name. H1's `askAgain` keeps only
-  // what the provider and the tax company answer, and it can't change where money goes.
-  const may = ["WALLET_NETWORK", "askAgain", "paidFrom", "payWays"];
+  // what the provider and the tax company answer, and it can't change where money goes. I6's `rukenPlace`
+  // reads where Ruken's own money could go, and saves nothing.
+  const may = ["WALLET_NETWORK", "askAgain", "paidFrom", "payWays", "rukenPlace"];
   expect(Object.keys(await import("../../../src/features/money/ways.ts")).filter(name => !may.includes(name))).toEqual([]);
   const barrel = "src/features/money/money.ts", route = "src/routes/api/money/pay/bank/+server.ts", from = `from "../../../../../features/money/store/ways.ts";`;
   for (const source of [`export * from "./store/ways.ts";`, `export { waysOf, useAgain } from "./store/ways.ts";`, `export { addBank as waysOf } from "./store/ways.ts";`, `const ways = await import("./store/ways.ts");`])

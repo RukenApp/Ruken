@@ -277,6 +277,8 @@ it("takes one question of up to 500 letters, and 30 in an hour", async () => {
   const refused = await ask("money", "Any news?", { port });
   expect([refused.status, Number(refused.headers.get("retry-after")) > 0]).toEqual([429, true]);
   expect([asked.length, (await kept()).length - before]).toEqual([30, 30]);
+  // It is told nothing of the money rooms, which are the ones someone on Money has.
+  expect(asked[0]!.facts).toEqual({ waiting: {} });
   expect((await ask("read_only", "Any news?", { port })).status).toBe(200);
 });
 

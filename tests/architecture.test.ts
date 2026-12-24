@@ -1189,7 +1189,10 @@ describe("every staff page and press checks a power", () => {
     const lines = new Map(presses.map(({ press, lines, byKind }) => [press, byKind ? ["every_job"] : Object.values(lines)]));
     for (const path of routes) for (const [name, power] of Object.entries(powersOf(path))) {
       const wanted = lines.get(name + " " + addressOf(path))?.filter(known => Object.hasOwn(POWERS, known)) ?? [];
-      if (wanted.length) expect(wanted, `${path} ${name} and its row in the press manifest`).toContain(power);
+      // The address of a press about money asks for a money power (below), so one that is the owner's alone asks for the owner first thing inside.
+      const inside = wanted.join() === "owner" && power.startsWith("money_") ? /, "money_\w+", (\w+)\)/.exec(readFileSync(path, "utf8"))?.[1] : undefined;
+      if (inside) expect(files("src/features/staff/rooms").some(file => new RegExp(`export const ${inside}: PressRun = async [^\\n]*\\n  access\\.needs\\("owner"\\);`).test(readFileSync(file, "utf8"))), `${path} ${name} asks for the owner first`).toBe(true);
+      else if (wanted.length) expect(wanted, `${path} ${name} and its row in the press manifest`).toContain(power);
       const room = name === "load" && roomAt(addressOf(path));
       if (room && Object.hasOwn(ROOMS, room)) expect(power, path + " and its room").toBe(ROOMS[room as keyof typeof ROOMS]);
     }

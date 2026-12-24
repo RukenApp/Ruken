@@ -33,7 +33,7 @@ const page = (who: Who, id: string) => asRequest(db, () => staffLoad(event(who),
 async function whose(who: Who, payment: string, body: object = { why: "money" }, from?: string) {
   const { POST } = await import("../../../src/routes/api/staff/money/payments/[payment=id]/+server.ts");
   const response = await asRequest(db, async () => POST(event(who, { payment }, body, from))), raw = await response.text();
-  return { status: response.status, ...raw ? JSON.parse(raw) as object : {} };
+  return { status: response.status, ...raw ? JSON.parse(raw) as object : {} } as { status: number; [key: string]: unknown };
 }
 /** Its row in the books. */
 const paid = (payment: string) => db.moneyIn.findUniqueOrThrow({ where: { paymentId: "pay-" + payment }, select: { id: true, period: true } });

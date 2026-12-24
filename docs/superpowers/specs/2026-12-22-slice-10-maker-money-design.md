@@ -1526,7 +1526,9 @@ Six folders, after `20261225100200_slice9_membership_money`: the first two in Un
 `scripts/seed-money.ts` **(new)**, called by one line in `scripts/seed-preview.ts`, on accounts of its own. It goes through `postEntry()`, so a seeded ledger adds up or the seed fails.
 
 - **Unit L**: a studio of two people at 60 and 40, with two final months and one closed one; one shared by ten; two of one person each, one of whom owes; a maker with nothing yet; payments, a refund, a fix, an open share ask and a brought fan; an open dispute, a held share, August's payday with one payout still `sending`, and someone for each `payState()` a row can make. The screens of F1, E2 and the staff's rooms need them before M.
-- **Unit M**, once the code that posts them has merged: a payday with `paid`, `failed` and `returned` payouts, and a question waiting. It is September's, because August has its run. It is written once, with a mark of its own, and it leaves Kite's payout as it is.
+- **Unit M**, once the code that posts them has merged: a payday with `paid`, `failed` and `returned` payouts, a question waiting, and Ruken's bank with one cash-out that arrived. The payday is September's, because August has its run, and it was stopped half way: Lantern and Wilhelmina are left out and still owed theirs, so a preview can start a new list. Three new people share a new game for it, so nobody from Unit L changes. It leaves Kite's payout as it is.
+- **All of it is in the one transaction of Unit L, with that one mark**, and Unit M has none of its own: no preview had Unit L's part yet. The cash-out goes before October closes, so it makes no month. $67.16 is ready after it.
+- **What the seed loads must run in plain Node**, which takes out types and nothing else. So an error class there writes its fields out, and what `store/looks.ts` writes is written by hand. `tests/scripts/seed.test.ts` starts it that way.
 - **It doesn't go stale.** Its months are fixed, in the past, and it only inserts. It never makes the current month.
 - **No journey presses Final, a hold, a payday's yes, a fix or a cash-out on the shared preview, and none answers Kite's open ask about shares or takes it back.** They change the whole preview's books, or end the only open ask there is, and can't be undone. They are proved in Postgres tests on their own databases, and drawn in stories.
 
@@ -1626,9 +1628,10 @@ Each rule has a mutation that makes it fail.
 | `data-shares`, `data-ask` | `alone`, `shared`, `asked`; `mine-to-answer`, `yes`, `no`, `agreed`, `taken-back` |
 | `data-pay-way` | `pick` (a bank, and its form isn't open yet), `is-it-you`, `form`, `address`, `twice`, `checking`, `saved`, `down`, `failed` |
 | `data-fans` | `none`, `some` |
-| `data-month` (staff) | `open`, `closed`, `differs`, `agrees`, `asked`, `final` |
+| `data-when`, `data-agrees` (staff, Close a month) | `open`, `closed`, `final`; `true`, `false`. An ask that waits is a card on the page |
+| `data-cash-out` (staff) | `none`, `asked`, `next`, `gone`, `paid`, `failed`, `returned`, `less`, `way`, `stopped` |
 | `data-payday`, `data-payout` | `not-yet`, `ready`, `asked`, `approved`, `sending`, `short`, `stopped`, `done`; `asking-coinflow`, `asked`, `arrived`, `not-sent`, `came-back`, `changed` for one nobody can explain |
-| `data-hold`, `data-dispute` | `held`, `asked`, `paid`, `fake`; the four of `MoneyDispute` |
+| `data-held`, `data-dispute` | the id of what is held; the state of a dispute |
 
 ### Keys, the pad, layouts and engines
 
@@ -1929,6 +1932,36 @@ Under `## Maker money (slice 10)`:
 - Ruken: `tests/journeys/staff/money.pw.ts` › `a Money person sees what came in and one payment`, `a Checker opens held money and its maker reads why` (Unit M, with its seed), `Help can't open the money rooms`
 
 Closing a month, a hold, payday, a fix, a cash-out and the `payouts` switch have no journey: each would change the shared preview's books for everything else running (section 9.4).
+
+### What proves each line, read by Unit M
+
+Every file below is in the tree. **None of them has run on the joined branch yet**: the Mac runs them. Paths without a folder are in `tests/features/money/`.
+
+| Layer | Proved by |
+|---|---|
+| Unit | `sums`, `calendar`, `rules`, `month`, `split`, `pay-state`, `adapters`, `wallet-address`, `went`, `holds`, `looks`, `last-pay`, `pay-page`, `cash-out` (`rukenReady`), each `.test.ts`; CSV cells in `tests/features/studio/statement-file.test.ts` |
+| Made-up months | `made-up-months.test.ts`; the same idea on real tables, with staff's acts in any order, in `adds-up.pg.ts` |
+| Routes | `money-routes`, `pay-routes`, `shares-routes`, `share-ask-routes`, `shares-open`, `fans-open`, `split-page`; in `tests/features/staff/`: `powers.pg.ts`, `presses.pg.ts`, `money-asks.pg.ts` and each room's own. Production, over every address on disk: `shut.pg.ts` |
+| Postgres | `incoming`, `play-days`, `months`, `final`, `whole-month`, `disputes`, `fixes`, `shares`, `ways`, `payday`, `sending`, `looks`, `holds`, `pairs`, `leaving`, `fans`, `questions`, `news`, `cash-out`, each `.pg.ts`; in `tests/features/staff/`: `close-month`, `disputes-room`, `fixes-room`, `holds-room`, `plays-room`, `payday-room`, `payments`, `who-paid`, `money-questions`, `ruken-money`, `cash-out-room`, `switches` |
+| Two at once | each row of 7.6 in the file of its own subject. Two cash-outs: `cash-out.pg.ts` › `is one at a time, also when two press at once` and `cash-out-room.pg.ts` › `is asked for once when two people press at one moment` |
+| Payouts in any order | `looks.pg.ts` › `a thousand orders of crash, retry, late answer, stop, pause and hold` |
+| Migration and rollback | `tests/scripts/slice10-migrations.pg.ts` |
+| Architecture | `tests/architecture.test.ts` |
+| No spend | `tests/lib/server/root.test.ts`, `tests/architecture.test.ts`, and `shut.pg.ts` with a `fetch` that fails |
+| Terminal | `tests/packages/ruken-pack.test.ts`, `ruken-parity.test.ts`, `ruken-v1-golden.test.ts`; `tests/api/v1-cli.pg.ts`, `v1-money.pg.ts` |
+| Stories | `StudioMoney`, `StudioMoneyPay`, `StudioShares`, `StudioShareAsk`, `StudioStatement`, `StudioFans`, `SplitPage`, `StaffMoney`, `StaffCashOut`, all in the catalogue's own test |
+| Journeys | the titles above, and shares, a bank and a wallet with keys alone, and shares and a wallet with a gamepad alone |
+| Accessibility | axe on every story above and in the journeys, but only where `AXE_PATH` names an axe file |
+| Budget | `feed-budget`, `money-budget` and `store-budget` in `tests/journeys/site/`; `final-budget.pg.ts` |
+| Invariant 18 | `tests/features/staff/desk.pg.ts`: what the AI's brief gets of the money rooms is a count and nothing more |
+
+**What it still lacks:**
+
+- **The `/join` budget** has no number and no test. The number has to be measured on `main`, and then the test is one line beside the others.
+- **A bank with a gamepad alone can't be met.** The bank form is Coinflow's, in a frame, and a page can't reach into it. The page says so to someone on a gamepad, and that is tested in `tests/stories/studio-money-pay.pw.ts`. A wallet has no frame, so it can.
+- **Axe isn't one of Ruken's packages**, so CI skips it and says nothing. Someone has to run it with `AXE_PATH`, or the owner says yes to the package.
+- **The thousand random orders are of makers' payouts.** A cash-out goes through the same sender, and its crashes, late answers and second tries are tested one by one in `cash-out.pg.ts`.
+- **`data-line` is only ever `plain`**, as a question is asked on a card of its own.
 
 ### Risks
 

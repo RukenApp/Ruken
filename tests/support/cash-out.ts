@@ -32,7 +32,7 @@ export async function ownMoney(db: Db, cents: number, ...owed: [userId: string, 
 export const loses = (db: Db, cents: number) => asRequest(db, () => inLedger(async tx => {
   const period = monthOf(Date.now());
   await tx.ledgerPeriod.createMany({ data: { period }, skipDuplicates: true });
-  await postEntry(tx, { key: "fix:lost" + cents, period, kind: "correction", lines: [["platform:costs", BigInt(cents)], ["coinflow:held", -BigInt(cents)]] });
+  await postEntry(tx, { key: `fix:lost${cents}`, period, kind: "correction", lines: [["platform:costs", BigInt(cents)], ["coinflow:held", -BigInt(cents)]] });
 }));
 
 /** A cash-out to Ruken's bank that someone asked for. Answers its ask. */
