@@ -61,8 +61,8 @@
     await focusOn(name);
   }
   const leave = () => {
-    if (!from || !until) says = from ? w.away.wrong : w.away.pick;
-    else if (!picked) says = w.away.noCover;
+    if (!from || !until) return;
+    if (!picked) says = w.away.noCover;
     else void press("away", "owner/away", { do: "away", from, until, cover: picked }, from > view.today ? w.away.savedLater(dayIn(from)) : w.away.saved);
   };
   function hand() {
@@ -137,14 +137,16 @@
         <Button wide variant="quiet" onclick={() => visit("/staff/people")}>{w.hand.add}</Button>
       {:else}
         <Calendar label={w.away.title} range first={view.today} bind:shown bind:from bind:to={until} onpick={() => says = ""} />
-        <p role="status">{from ? w.away.from + ": " + dayIn(from) + (until ? " · " + w.away.until + ": " + dayIn(until) : "") : w.away.pick}</p>
+        <p role="status">{from ? w.away.from + ": " + dayIn(from) + (until ? " · " + w.away.until + ": " + dayIn(until) : ". " + w.away.wrong) : w.away.pick}</p>
         <h2>{w.away.cover}</h2>
         <ChoiceList label={w.away.cover} choices={leads.map(({ id, name }) => ({ value: id, title: name }))} bind:value={picked} />
       {/if}
     </div>
     {#snippet actions()}
       {#if says}<FieldError text={says} />{/if}
-      {#if !room}<Button wide state={saving ? "busy" : "rest"} busyWord={words.shell.saving} onclick={leave}>{w.away.save}</Button>
+      {#if !room}
+        {#if picked}<p class="cover">{w.away.covers(leads.find(({ id }) => id === picked)?.name ?? "")}</p>{/if}
+        <Button wide state={saving ? "busy" : from && until ? "rest" : "disabled"} busyWord={words.shell.saving} onclick={leave}>{w.away.save}</Button>
       {:else if takers.length}
         <Button wide state={saving ? "busy" : taker ? "rest" : "disabled"} busyWord={words.shell.saving} onclick={hand}>{!taker ? w.who.change : takes ? w.hand.take(taker.name) : w.hand.go(taker.name)}</Button>
       {/if}
@@ -165,5 +167,6 @@
   .room span { display: grid; flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
   b { font-weight: var(--weight-strong); }
   small { color: var(--sage); }
+  .cover { margin: 0; }
   h2 { margin: 0; font: var(--weight-text) var(--title-md)/var(--line-tight) var(--font-display); }
 </style>

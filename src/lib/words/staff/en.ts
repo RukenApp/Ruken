@@ -569,7 +569,7 @@ export const words = {
     },
     away: {
       title: "I'm away", line: (name: string) => `${name} answers day-to-day questions. Child safety, Leads and the AI limit still wait for you.`, noLead: "Add a Lead first, so someone can cover.", addLead: "Add a Lead",
-      from: "From", until: "Until", cover: "Who covers?", save: "Turn away on", on: (until: string, name: string) => `On until ${until} · ${name} covers`,
+      from: "From", until: "Until", cover: "Who covers?", save: "Start my time away", on: (until: string, name: string) => `On until ${until} · ${name} covers`,
       later: (from: string, until: string) => `From ${from} until ${until}`, covers: (name: string) => `${name} covers`,
       end: "I'm back", saved: "Away is on. It shows on the Desk.", ended: "Welcome back. Away is off.",
       savedLater: (from: string) => `Away starts on ${from}. It shows on the Desk then.`, cancel: "Cancel my time away", cancelled: "Your time away is cancelled.",
