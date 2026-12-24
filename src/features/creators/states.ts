@@ -58,7 +58,8 @@ export type ClosedAs = (typeof CLOSED_AS)[number];
 /** `ours`: it was no fault of the file. */
 export const CLIP_FAILED = ["too_short", "too_long", "too_slow", "unreadable", "ours"] as const;
 export type ClipFailed = (typeof CLIP_FAILED)[number];
-export const NOTICE_KINDS = ["shown", "sent_back", "failed", "taken_down", "hidden", "back", "streams_stopped", "streams_on"] as const;
+/** What a creator is told. Not that a clip is hidden, or shows again: a row for the maker's switch alone would give the other reasons away. */
+export const NOTICE_KINDS = ["shown", "sent_back", "failed", "taken_down", "streams_stopped", "streams_on"] as const;
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
 /** Where somebody can link a channel. `src/params/place.ts` has the same two for an address. */
 export const PLACES = ["twitch", "kick"] as const satisfies readonly Place[];

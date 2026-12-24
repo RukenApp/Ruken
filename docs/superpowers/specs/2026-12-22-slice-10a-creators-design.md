@@ -365,7 +365,7 @@ Nobody but the creator sees a clip before this.
 - **An AI's fine is not proof.** It can't hear music (section 3.7), it sees one still a second, and a face or a school's name can slip through. What holds then is a report, one press to take it down, and strikes.
 - **The first 28 days of our AI only list, and that doesn't change this.** The rule is about hiding what is up. A fan clip isn't up yet.
 
-**What the creator hears** is a row in their inbox: in the feed, sent back with the reason, taken down with the reason, hidden because the game's maker turned clips off, back again. Rows live 90 days. **A row keeps the reason it gave**, in a `why` of its own: the post can get another one, or none, when a new clip takes its place.
+**What the creator hears** is a row in their inbox: in the feed, sent back with the reason, taken down with the reason. One that was taken down and is put back gets the first row again. **Nothing tells them that a clip is hidden, or shows again, whatever the reason**: a row for the maker's switch alone would give the other reasons away, and one for a block would announce it. The clip's own page says it, in the one sentence of section 3.2. Rows live 90 days. **A row keeps the reason it gave**, in a `why` of its own: the post can get another one, or none, when a new clip takes its place.
 
 **Sent back is the end of that clip, but not of the post.** `Pick another video` puts a new one in its place, and the words stay (section 3.2). `Ask to look again` for a sent-back clip needs a person, so it comes with section 3.12. One that a person took down after a report has it from the first day, through the appeals that exist (section 3.10).
 
@@ -677,7 +677,7 @@ Twitch and Kick let 13 to 17 stream with a parent. Ruken's rule is that nobody s
 
 ### 5.4 The maker's switch
 
-`#live`'s `In the feed` card, on `/make/<game>`: **`Fan clips and streams`**, one switch for both, as drawn. Off asks once (`#fanq`), then hides at once every clip and stream of that game; `Off. The 12 clips are hidden and streams don't show. Turn it on and they show again.` Clips that wait for a look stay there and pass into hiding. Creators are told once a day at most, in one row for each game. **`Playing now`** is the second switch, off at first.
+`#live`'s `In the feed` card, on `/make/<game>`: **`Fan clips and streams`**, one switch for both, as drawn. Off asks once (`#fanq`), then hides at once every clip and stream of that game; `Off. The 12 clips are hidden and streams don't show. Turn it on and they show again.` Clips that wait for a look stay there and pass into hiding. Creators get no notice of it: their clip's page says that the game doesn't show it, and not why. **`Playing now`** is the second switch, off at first.
 
 The game's maker can press either, and the last press wins. Each switch is one row or none, `FanClipsOff` and `GamePulse`, and says nothing of who pressed. When a maker leaves and a live game passes to Ruken, its `GamePulse` row is deleted in the same transaction, as nobody could turn it off after them.
 
@@ -1067,7 +1067,7 @@ Four folders, after `20261226090500_slice10_money_reads`, in Units A1, B1, A10 a
 | `CreatorReport.reason` | the six that are drawn: `other_game`, `not_for_kids`, `hateful`, `scam`, `copied`, `other`; and `child` |
 | `CreatorReport.closedAs` | `left_up`, `taken_down`, `locked`, and `gone` for a post its creator deleted |
 | `FanClip.failed` | `too_short`, `too_long`, `too_slow`, `unreadable`, and `ours` |
-| `CreatorNotice.kind` | `shown`, `sent_back`, `failed`, `taken_down`, `hidden`, `back`, `streams_stopped`, `streams_on` |
+| `CreatorNotice.kind` | `shown`, `sent_back`, `failed`, `taken_down`, `streams_stopped`, `streams_on` |
 | `CreatorNotice.why` | the post's `why` as it was then, or for `failed` the clip's |
 | `CreatorChannel.place`, `ChannelAsk.place`, `LiveStream.place` | `twitch`, `kick` |
 | `CreatorChannel.answer` | `live`, `not_live`, `grown_ups`, `unsure`, `gone`, `down` |
@@ -1471,7 +1471,7 @@ Sizes are changed lines, estimated, tests and stories included. **None goes over
 | **B7** | `CreatorInfo.svelte`, the lazy module, the question at the first move, marks by post, Share, `from` on Play and in `share.ts`, More's rows, `watched` with both counts; saved, liked and reposted posts on your page | A9, B6. **Not C4**: until that is there, the play page doesn't read `from`, and nothing else changes | 950; your page apart | stories against `#fresh.fanclip` in four layouts; the budget; `/feed` with posts waiting asks for no script of `creators` and no post until the first move, then the first post is after the fifth clip; a late answer moves nothing under the person; a post already seen is dropped; a module that fails; a press on Play adds one to `played`; our own share panel and never the browser's; journey: signed out, Play on a clip, sign in, and the post's id is still in the address | — |
 | **B8** | `FanTile.svelte` on the game page, for clips; `Fan clips and streams` on the maker's card, with its question and its command | B7 | 650 | on, off and on again; the tile with none and with clips; stories against `.t-fans`, `#live`, `#fanq` | — |
 | **B9** | The profile's `Fan clips` tab | B8. **Not A11** | 450 | a friend, a stranger and a visitor on a page of someone who is 15; blocked; a hidden clip; stories against the creator's page | — |
-| **B11** | Creators' rows in the inbox, streams' two among them | B9 | 350 | each row once; a row for a hidden post; paging unmoved | words |
+| **B11** | Creators' rows in the inbox, streams' two among them | B9 | 350 | each row once; a row for a post that is hidden since; no row when a clip is hidden or shows again; paging unmoved | words |
 | **B10** | Streams in the feed, `StreamViewer.svelte`, `/api/creators/stream`, the fake's player page | A12, B11 | 950; the viewer apart | nothing of Twitch's asked for at all; the box measured in each layout and turned; nothing over it; ended, down, too narrow; Kick a link; an axe pass | the real player, by hand, before `playerHere` |
 | **B12** | Who is live on the game page's tile; the profile's `Streams` tab, `Live now` and the links to a channel | B10 | 450 | live, over, stopped and unlinked; the maker's switch off; a stranger on a page of someone who is 15; stories against `.t-fans` and the creator's page | — |
 
@@ -1777,6 +1777,7 @@ All of Slice 10's "real payouts" card, and:
 |---|---|---|
 | "a person sees the unsure ones, a new creator's first clip and every ask to look again" (2026-12-12 04:30) | "should not need approval, that's dumb" (2026-12-22), and our AI looks at everything posted (2026-12-23) | Our AI alone, and a switch for the rest (question 1) |
 | The AI looks' own spec: "no fan clip passes on the AI's word alone", for the music (its section 6) | The same | Reports for the music (question 5). **That spec has to follow the answers**: its lines are listed below |
+| `#c-clip.chid` and its row in `#c-home`: `Its maker turned fan clips off.` | It would tell them, by what it doesn't say, when it was a block | One sentence for all four reasons (section 3.2), and no row in the inbox |
 | `#c-clip.cback.cappealp`: a sent-back clip can be looked at again | Nobody looks until question 1 is answered | It comes with A13. A taken-down one has it from the start. `Pick another video`, beside it, is built |
 | `#fanclips` draws a room of its own | `/staff/held` and `/staff/reports` have the cards | Those rooms |
 | "a game's creator pool is shared among its creators by the real players each brings" (2026-12-12 03:59) | One friend's $9.99 account could take a whole month's pool of a game with few creators | Shared as the rule says, but one payment brings one creator no more than 40% of what it put in, and all of them no more than half, over all months; the rest stays with the maker (question 4) |
@@ -1865,7 +1866,7 @@ Besides what 15.1 and 15.4 say:
 - Privacy, with `brings`: `Which clip or stream brought you. If you tap Play on one and the game is new to you, we keep which one it was, so its creator can be paid. They and the game's maker see how many people came once there are 10, never who. If it didn't count, we delete it after 90 days, or when the month it could count in is final, if that is later. If it did count, we keep it after you delete your account, without your name.`
 - Privacy, with `pool`: `What creators earn. We keep what you earned, from which games, what we paid you, and if we held some of it and why. We keep it after you delete your account, without your name. If you ask about a line, we keep your question and our answer until then.` And: `Creator pools you were asked about. If everyone said yes, we keep who agreed. If not, we delete a no after 7 days and every other answer within a day of the end of the question.`
 - Cookies, with `playerHere`: `When you press Watch here, Twitch plays the stream and may keep its own cookies on your device. They are Twitch's, and Twitch can know you watched.`
-- A creator's rows: `Your fan clip is in the feed.`, `We couldn't put your fan clip in the feed.` with the reason, `Your fan clip came down.` with the reason, `Moss Runner turned fan clips off, so yours are hidden.`, `Your fan clips of Moss Runner are back.`
+- A creator's rows: `Your fan clip is in the feed.`, `We couldn't put your fan clip in the feed.` with the reason, `Your fan clip came down.` with the reason.
 - A locked clip, to its creator: `We're checking this clip.` and nothing else.
 - The pool, for a week after a no: `You can ask again from 14 January.`
 - The pool, to its maker for 30 days after a question that changed nothing: `Your last question is over. It changed nothing. A question ends after 7 days, when you take it back, or when someone in it can't be asked any more.`

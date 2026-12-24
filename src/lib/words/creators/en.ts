@@ -247,11 +247,10 @@ export const words = {
     told: { title: "Fan clips are coming to your games", line: "Members will be able to post short clips of your games. It's on for each game, and you can turn it off on the game's page in Studio." },
   },
 
-  // A row in the inbox. The keys are the database's CreatorNoticeKind. The reason under one that was sent back or taken down is `why`, and under one that failed it is `broke`.
-  // `streams_stopped` never says why.
+  // A row in the inbox. The keys are the words of `CreatorNotice.kind`. The reason under one that was sent back or taken down is `why`, and under one that failed it is `broke`.
+  // `streams_stopped` never says why. There is no row for a clip that is hidden, or shows again: its page says so, in `clip.hidden`.
   notice: {
     shown: "Your fan clip is in the feed.", sent_back: "We couldn't put your fan clip in the feed.", failed: "We couldn't use your fan clip.", taken_down: "Your fan clip came down.",
-    hidden: (game: string) => `${game} turned fan clips off, so yours are hidden.`, back: (game: string) => `Your fan clips of ${game} are back.`,
     streams_stopped: "Your streams don't show on Ruken right now.", streams_on: "Your streams show on Ruken again.",
     of: (game: string) => `Your clip of ${game}`,
   },

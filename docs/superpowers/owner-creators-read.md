@@ -27,7 +27,7 @@ How to read the tables: the right side has the sentences as they stand in the co
 | Our AI wasn't sure | We couldn't be sure about this one. | new |
 | Somebody reported it and we took it down | Your fan clip came down.<br>Then the reason, like: It's someone else's video. | new |
 | It is locked, because it could harm a child | We're checking this clip | new. The page says nothing else, and never why |
-| The game is off, its maker turned fan clips off, it is for older players, or one of the two blocked the other | Moss Runner doesn't show your clip right now, so nobody else sees it. If that changes, it's back by itself. | changed: the mockup says that the maker turned them off. It never says which of the four |
+| The game is off, its maker turned fan clips off, it is for older players, or one of the two blocked the other | Moss Runner doesn't show your clip right now, so nobody else sees it. If that changes, it's back by itself. | changed: the mockup says that the maker turned them off. It never says which of the four, and nothing in their inbox tells of it |
 | It's hidden for a reason that isn't theirs to know, like a report | Nobody else can see it right now. | new |
 | The maker and they have blocked each other, or they are too young for the game | You can't post a clip of this game | new. It never says which |
 

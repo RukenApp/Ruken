@@ -76,7 +76,7 @@ it("never says, or hints, why a post is being checked", () => {
   // And someone who is blocked, or too young, reads the same.
   expect(where(/\bblock|\btoo young/i)).toEqual([]);
   expect(creators.post.game.no).toBe("You can't post a clip of this game");
-  // Nor does a clip that its game doesn't show say which of the four it is.
+  // Nor does a clip that its game doesn't show say which of the four it is, and no row in the inbox tells of it.
   expect([Object.keys(creators.clip.hidden), creators.clip.hidden.game("Moss Runner")]).toEqual([["game", "ready", "else"], "Moss Runner doesn't show your clip right now, so nobody else sees it. If that changes, it's back by itself."]);
 });
 
@@ -105,7 +105,7 @@ it("uses the words the spec proposed", () => {
   expect([
     post.game.isOff("Moss Runner"), post.say.yours, creators.broke.too_slow, creators.broke.ours, creators.why.unsure.what, clip.hidden.ready, post.limit.day(5), post.limit.everyone, post.file.sample, creators.maker.music, post.say.money,
     post.file.tooBigLine("95 MB"), channel.line, channel.young, channel.unlink.keeps, channel.wrong.kept("Twitch"), creators.report.told, channel.reported, creators.home.how, viewer.first("Twitch"), viewer.narrow,
-    notice.shown, notice.sent_back, notice.taken_down, notice.hidden("Moss Runner"), notice.back("Moss Runner"),
+    notice.shown, notice.sent_back, notice.taken_down,
   ]).toEqual([
     "Moss Runner isn't taking fan clips", "Post only what you made and can share.", "This clip took too long to get ready. Try another one.", "We couldn't get this clip ready. Try again.", "We couldn't be sure about this one.",
     "Getting your clip ready again. Nobody else can see it right now.", "You've posted 5 clips today. Try again tomorrow.", "Lots of clips came in today. Try again tomorrow.", "Only Ruken's sample clips can be sent here.",
@@ -114,7 +114,7 @@ it("uses the words the spec proposed", () => {
     "We show your live stream on Ruken, beside the game you're playing, with your name and how many are watching.", "You can link a stream when you're 18.", "We hide it now and delete it after 7 days. If a person still has to look at a stream of yours, we keep it until they have.",
     "You can't link that Twitch right now.", "You already told us this could harm a child. We're looking at it.",
     "Someone reported your stream, so a person looks at it first.", "Play the game on Ruken while you stream, and your stream shows up here.", "Twitch plays this, and may keep cookies on your device.", "Turn your phone sideways to watch here.",
-    "Your fan clip is in the feed.", "We couldn't put your fan clip in the feed.", "Your fan clip came down.", "Moss Runner turned fan clips off, so yours are hidden.", "Your fan clips of Moss Runner are back.",
+    "Your fan clip is in the feed.", "We couldn't put your fan clip in the feed.", "Your fan clip came down.",
   ]);
 });
 

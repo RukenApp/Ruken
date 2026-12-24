@@ -33,7 +33,7 @@ const words = {
   failed: ["too_short", "too_long", "too_slow", "unreadable", "ours"],
   reason: ["other_game", "not_for_kids", "hateful", "scam", "copied", "other", "child"],
   closedAs: ["left_up", "taken_down", "locked", "gone"],
-  kind: ["shown", "sent_back", "failed", "taken_down", "hidden", "back", "streams_stopped", "streams_on"],
+  kind: ["shown", "sent_back", "failed", "taken_down", "streams_stopped", "streams_on"],
 };
 const shapeless = ["''", "'a'", "'Music'", "'not ours'", "'_music'", "'blurry2'", "repeat('a',33)"];
 

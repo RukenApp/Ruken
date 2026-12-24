@@ -411,7 +411,7 @@ Checked 2026-12-06 21:13 UTC by following every button and link on every page in
 | Studio, Money | Open (a month) | One month's statement, and asking about a line (drawn 2026-12-12, step 4) | 10 | 10 |
 | Studio, Money | (no link yet) | The public split page; cash out to a bank or as USDC (drawn 2026-12-12, step 4) | 10 | 10 |
 | Studio, the check | (staff side) | Staff review, AI verdicts, appeals, reports queue, take-downs, held pictures and links, the record of staff actions (drawn 2026-12-12, step 4; built) | 11 | 8 |
-| Creator studio, Sent for a check; one fan clip | (inbox) | The creator's inbox notices: a fan clip passed, was sent back, or was hidden because the maker turned fan clips off | 14 | 10a |
+| Creator studio, Sent for a check; one fan clip | (inbox) | The creator's inbox notices: a fan clip passed, was sent back or came down. Not that it's hidden: that is on the clip's page only, and never says why | 14 | 10a |
 | Studio, Preview | Try it | A try mode for team and playtesters: the game runs without saving, with a "This is a try" bar | 7 | 4 |
 | Studio, Team and AI helpers | Turn it on (two-step sign-in) | Turning on two-step sign-in for an Owner | 4 | 4 |
 | Studio, Verified tick | Add it (studio: legal name and number, address, company email and its code) | The three forms for the studio tick | 7 | Deferred at Gate 3 |
