@@ -1130,7 +1130,7 @@ describe("the store, the kit, the money and creators", () => {
 
     /** The functions that find posts for nobody who looks at them, as `path name`, and why. A unit that writes one adds it here. */
     const FOR_NOBODY: Record<string, string> = {};
-    const POSTS = ["creatorPost", "fanClip", "liveStream", "post"];
+    const POSTS = ["creatorPost", "fanClip", "liveStream", "post", "streams"];
     /** Whether the function round this hands `canSee()` whom it was told of, and uses what that answers. One for staff is told of nobody, and says so. */
     function asksWho(node: ts.Node): boolean {
       const body = owner(node)?.body, told = body?.parameters.filter(one => /:\s*(?:Asker|Person)\b/.test(one.getText())).map(one => one.name.getText()) ?? [];
@@ -1153,6 +1153,7 @@ describe("the store, the kit, the money and creators", () => {
         [posts, "export const postsOf = (id: string) => prisma().creatorPost.findMany({ where: { gameId: id } });"],
         [posts, "export async function oneOf(id: string) { return prisma().fanClip.findUnique({ where: { postId: id } }); }"], [posts, "export const live = (id: string) => prisma().liveStream.findMany({ where: { id } });"],
         [creators + "store/marks.ts", "export const saved = (userId: string) => prisma().creatorMark.findMany({ where: { userId }, select: { post: { select: { id: true } } } });"],
+        [creators + "store/channels.ts", "export const linked = (userId: string) => prisma().creatorChannel.findMany({ where: { userId }, select: { streams: { select: { postId: true } } } });"],
         [posts, 'export const postsOf = (id: string) => prisma().$queryRaw`SELECT p.id FROM "CreatorPost" p WHERE p."gameId" = ${id}`;'], [posts, "const rows = await prisma().creatorPost.findMany();"],
         [posts, 'export const held = (tx: Tx) => tx.$queryRaw`SELECT id FROM "LiveStream" FOR UPDATE `;'], [posts, "export const postsOf = (id: string) => { const table = prisma().creatorPost; return table.findMany({ where: { id } }); };"],
         // It is told who asks, and forgets them, asks for somebody else, or drops the answer.
@@ -1247,7 +1248,7 @@ describe("the store, the kit, the money and creators", () => {
       const up = (path: string) => "../".repeat(path.split("/").length);
       const from = (path: string, names: string, feature = "creators") => `import { ${names} } from "${up(path)}features/${feature}/${feature}.ts";\n`;
       const shut = (address: string, on = "event.locals", then = "error(404)") => `if (!gate(${on}.root, "${address}")) ${then};`;
-      const home = "studio/creator/+page.server.ts", clip = "c/[post=id]/+page.server.ts";
+      const home = "studio/creator/+page.server.ts", pick = "studio/creator/post/+page.server.ts", clip = "c/[post=id]/+page.server.ts", answer = "api/staff/creators/posts/[post=id]/+server.ts";
       const own = "api/creators/posts/[post=id]/+server.ts", sweep = "jobs/creators/+server.ts", report = "api/creators/posts/[post=id]/report/+server.ts", media = "media/fan/[post=id]/[round]/[file]/+server.ts";
       const press = (body: string) => `export const POST: RequestHandler = async ({ request, url, locals }) => { ${body} };`;
       const load = (body: string) => `export const load: PageServerLoad = async event => { ${body} };`;
@@ -1262,19 +1263,22 @@ describe("the store, the kit, the money and creators", () => {
         ["api/v1/streams/[place=place]/+server.ts", "export const DELETE = () => read();"], ["staff/reports/clip/+page.server.ts", "export const load = () => read();"],
         ["studio/money/creators/old/+page.server.ts", "export const load = () => read();"],
         // In it, and shut for nobody, too late, for another address, by another function, or drawn before anybody asks.
-        [home, from(home, "gate") + load("return { posts: await read() };")], [home, from(home, "gate") + load(`const posts = await read(); ${shut("/studio/creator")} return { posts };`)],
-        [home, from(home, "gate") + load(`${shut("/c/[post=id]")} return {};`)], [home, load(`${shut("/studio/creator")} return {};`)],
-        [home, from(home, "isSample as gate") + load(`${shut("/studio/creator")} return {};`)],
-        [home, from(home, "gate") + load(`if (event.locals.viewer) { ${shut("/studio/creator")} } return {};`)], [home, `${from(home, "gate")}export const prerender = true;`],
-        [home, `${from(home, "gate")}export const load = async (event, view = await read(event)) => { ${shut("/studio/creator")} return view; };`],
+        [pick, from(pick, "gate") + load("return { games: await read() };")], [pick, from(pick, "gate") + load(`const games = await read(); ${shut("/studio/creator/post")} return { games };`)],
+        [pick, from(pick, "gate") + load(`${shut("/c/[post=id]")} return {};`)], [pick, load(`${shut("/studio/creator/post")} return {};`)],
+        [pick, from(pick, "isSample as gate") + load(`${shut("/studio/creator/post")} return {};`)],
+        [pick, from(pick, "gate") + load(`if (event.locals.viewer) { ${shut("/studio/creator/post")} } return {};`)], [pick, `${from(pick, "gate")}export const prerender = true;`],
+        [pick, `${from(pick, "gate")}export const load = async (event, view = await read(event)) => { ${shut("/studio/creator/post")} return view; };`],
         [report, from(report, "gate") + press(`${ORIGIN} return save();`)], [report, from(report, "gate") + press(`${ORIGIN} const said = await request.json(); ${reported} return save(said);`)],
         ["c/[post=id]/+page.svelte", "<h1>A clip</h1>"],
-        // Taking back what is one's own waits for no gate. Sending does.
+        // Taking back what is one's own waits for no gate, and neither does what staff still owe an answer. Sending does.
+        [home, from(home, "gate") + load(`${shut("/studio/creator")} return {};`)], [home, from(home, "sendClip") + `${load("return mine();")}\nexport const actions = { send };`],
+        [answer, from(answer, "gate, answerReport") + `export const PUT: RequestHandler = async ({ locals }) => { ${shut("/api/staff/creators/posts/[post=id]", "locals", "return empty(404)")} return save(); };`],
         [own, from(own, "gate, deletePost") + `export const DELETE: RequestHandler = async ({ locals }) => { ${shut("/api/creators/posts/[post=id]", "locals", "return empty(404)")} return drop(); };`],
         [own, from(own, "sendClip") + "export const DELETE: RequestHandler = async () => drop();\nexport const PUT: RequestHandler = async () => send();"],
         [sweep, from(sweep, "gate, sweepCreators") + 'export const POST: RequestHandler = async ({ locals }) => { if (!gate(locals.root, "uploads")) return empty(404); return sweep(); };'],
       ] as const).map(route), ([
-        [home, from(home, "gate, postsOfPerson") + load(`${shut("/studio/creator")} return {};`)], [clip, from(clip, "gate") + load(`${shut("/c/[post=id]")} return {};`)],
+        [pick, from(pick, "gate, postsOfPerson") + load(`${shut("/studio/creator/post")} return {};`)], [home, from(home, "postsOfPerson") + load("return mine();")],
+        [answer, from(answer, "answerReport") + "export const PUT: RequestHandler = async () => save();"], [clip, from(clip, "gate") + load(`${shut("/c/[post=id]")} return {};`)],
         [report, from(report, "gate") + press(`${ORIGIN} ${reported} return save();`)],
         [media, `${from(media, "gate")}export const GET: RequestHandler = async ({ locals }) => { ${shut("/media/fan/[post=id]/[round]/[file]", "locals", gone)} return read(); };\nexport const HEAD = GET;`],
         ["g/[slug]/+page.server.ts", from("g/[slug]/+page.server.ts", "postsOfGame") + "export const load = () => read();"],
@@ -1298,13 +1302,20 @@ describe("the store, the kit, the money and creators", () => {
       const ours = (from: string) => (target(path, from) ?? "").startsWith(creators);
       if (!path.startsWith("src/features/") || path.startsWith(creators) || !imports(path, source).some(ours)) return [];
       const file = parse(path, source), names = new Set<string>(), from = (node: ts.Expression | undefined) => !!node && ts.isStringLiteral(node) && ours(node.text);
+      /** Whether this has one of them as it is, wherever in it. Calling one doesn't, and a function of its own is its own. */
+      const has = (node: ts.Node): boolean => ts.isIdentifier(node) ? names.has(node.text) : ts.isFunctionLike(node) || ts.isTypeNode(node) ? false
+        : ts.isPropertyAccessExpression(node) ? has(node.expression) : ts.isPropertyAssignment(node) ? has(node.initializer)
+        : ts.isCallExpression(node) ? node.arguments.some(has) : ts.forEachChild(node, has) ?? false;
       for (const one of file.statements) if (ts.isImportDeclaration(one) && from(one.moduleSpecifier)) {
         const named = one.importClause?.namedBindings;
         if (named) for (const { name } of ts.isNamespaceImport(named) ? [named] : named.elements) names.add(name.text);
       }
-      return file.statements.filter(one => ts.isExportDeclaration(one) && !one.isTypeOnly
+      // Under a name of the file's own it is still theirs.
+      for (const one of file.statements) if (ts.isVariableStatement(one)) for (const { name, initializer } of one.declarationList.declarations)
+        if (initializer && has(initializer)) names.add(name.getText());
+      return file.statements.filter(one => ts.isExportAssignment(one) ? has(one.expression) : ts.isExportDeclaration(one) && !one.isTypeOnly
         ? from(one.moduleSpecifier) || !one.moduleSpecifier && !!one.exportClause && ts.isNamedExports(one.exportClause) && one.exportClause.elements.some(({ propertyName, name }) => names.has((propertyName ?? name).text))
-        : ts.isVariableStatement(one) && /^export\b/.test(one.getText()) && one.declarationList.declarations.some(({ initializer }) => initializer && names.has(initializer.getText().split(".")[0]!) && !ts.isCallExpression(initializer)))
+        : ts.isVariableStatement(one) && /^export\b/.test(one.getText()) && one.declarationList.declarations.some(({ initializer }) => initializer && has(initializer)))
         .map(one => `${path} hands on what is of creators: ${one.getText().slice(0, 80)}`);
     }
 
@@ -1314,7 +1325,11 @@ describe("the store, the kit, the money and creators", () => {
       proves(passesOn, [
         [feed, `export { postsOfGame } from ${barrelOf};`], [feed, `export * from ${barrelOf};`], [feed, `import { postsOfGame } from ${barrelOf};\nexport { postsOfGame as latest };`],
         [feed, `import { postsOfGame } from ${barrelOf};\nexport const latest = postsOfGame;`], [feed, `import * as creators from ${barrelOf};\nexport const latest = creators.postsOfGame;`],
+        [feed, `import { postsOfGame } from ${barrelOf};\nexport default postsOfGame;`], [feed, `import { postsOfGame } from ${barrelOf};\nexport default { latest: postsOfGame };`],
+        [feed, `import { postsOfGame } from ${barrelOf};\nexport const posts = { postsOfGame };`], [feed, `import * as creators from ${barrelOf};\nexport const posts = Object.freeze({ all: [creators.postsOfGame] });`],
+        [feed, `import { postsOfGame } from ${barrelOf};\nconst posts = { latest: postsOfGame };\nexport { posts };`],
       ], [
+        [feed, `import { postsForPage } from ${barrelOf};\nexport default { postsForPage: (seed: string) => postsForPage(seed, [], []) };`],
         [feed, `export type { PostCard } from ${barrelOf};`], [feed, `import { postsForPage } from ${barrelOf};\nexport const page = (seed: string) => postsForPage(seed, [], []);`],
         [feed, 'export { feedPage } from "./service.ts";'],
       ]);
