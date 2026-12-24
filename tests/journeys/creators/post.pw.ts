@@ -73,6 +73,23 @@ test("keys only: pick a game, write during upload and see the checked clip", asy
   });
 });
 
+test("Go on resumes an uploaded draft without another upload", async ({ page }, info) => {
+  await withStudio(page, info, true, async fixture => {
+    await openApp(page, post + "?game=test-orbit-hop");
+    await waitForState(step(page, "file"), "empty");
+    await input(page).setInputFiles(sample);
+    await waitForState(step(page, "file"), "ready");
+    await openApp(page, "/studio/creator");
+    await page.locator("a[data-post=draft]").click();
+    await page.getByRole("link", { name: "Go on" }).click();
+    await waitForState(step(page, "say"), "ready");
+    await button(page, "Send for a check").click();
+    await waitForState(step(page, "sent"), "sent");
+    const row = await answer(fixture, 1, "shown");
+    expect(row.clip?.uploads).toBe(1);
+  });
+});
+
 test("pad only: replace a sent-back clip on the same post and keep its words", async ({ page }, info) => {
   await plugInPad(page);
   await withStudio(page, info, true, async fixture => {

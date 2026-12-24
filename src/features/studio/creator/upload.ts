@@ -7,6 +7,7 @@ export interface Start {
   post: string | null;
   says: string;
   replace: boolean;
+  uploaded?: boolean;
   name: string;
   young: boolean;
   preview: boolean;
@@ -21,7 +22,7 @@ export async function write(post: string | null, data: object, signal: AbortSign
     method: post ? "PUT" : "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data), signal,
   });
   if (response.status === 204 && post) return post;
-  if (response.status === 404) throw new Refused("changed");
+  if (response.status === 403 || response.status === 404) throw new Refused("changed");
   const answer = await response.json().catch(() => null) as { id?: string; problem?: string } | null;
   if (response.ok && answer?.id) return answer.id;
   if (answer?.problem || response.status === 409) throw new Refused(answer?.problem ?? "changed");
@@ -59,7 +60,7 @@ export function upload(post: string, file: File, signal: AbortSignal, progress: 
       signal.removeEventListener("abort", stop);
       const problem = (request.response as { problem?: string } | null)?.problem;
       if (request.status === 204) resolve();
-      else if (problem || request.status === 404) reject(new Refused(problem ?? "changed"));
+      else if (problem || request.status === 403 || request.status === 404) reject(new Refused(problem ?? "changed"));
       else reject(new Error());
     };
     signal.addEventListener("abort", stop);

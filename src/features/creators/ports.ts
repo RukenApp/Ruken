@@ -94,6 +94,8 @@ export interface OwnClip {
 }
 /** The same on its own page. */
 export interface OwnClipPage extends OwnClip {
+  /** Only for a draft whose upload finished. */
+  uploaded?: true;
   says: string | null;
   wide: boolean;
   /** The game's page is there for them. */

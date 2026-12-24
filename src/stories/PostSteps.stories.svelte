@@ -16,6 +16,7 @@
 <Story asChild name="games played and clips off"><PostSteps {start} /></Story>
 <Story asChild name="nothing played"><PostSteps start={{ ...start, games: [] }} /></Story>
 <Story asChild name="from a game"><PostSteps start={picked} /></Story>
+<Story asChild name="resume an uploaded draft"><PostSteps start={{ ...picked, post: "p".repeat(24), uploaded: true, says: text }} /></Story>
 <Story asChild name="pick another video"><PostSteps start={replacement} /></Story>
 <Story asChild name="sending"><PostSteps start={picked} sample={{ step: "file", phase: "going" }} /></Story>
 <Story asChild name="long game name"><PostSteps start={{ ...picked, picked: { ...game, name: "TheLongRoadBackToTheMossyPond".repeat(2) } }} /></Story>
