@@ -15,6 +15,8 @@ const unit = folders.find(folder => folder.endsWith("_slice10a_creator_money"))!
 const rollback = readFileSync("tests/scripts/rollback/slice10a_creator_money.sql", "utf8");
 
 type Change = Record<string, string>;
+/** Changes that don't all name the same columns. In a plain list each would have the others' as well, as `undefined`. */
+const each = (...changes: Change[]) => changes;
 const tables = ["PlayerBrought", "PoolAsk", "PoolAnswer", "PoolVersion", "PlayerCounted", "CreatorLine", "CreatorStatement", "CreatorHold",
   "CreatorHoldPlayer", "CreatorQuestion"];
 const books = ["PoolVersion", "PlayerCounted", "CreatorLine", "CreatorStatement", "CreatorHold", "CreatorHoldPlayer"];
@@ -56,7 +58,7 @@ const row = (table: string, change: Change = {}) => {
 };
 const ends = (state: string, id = "ask") => `UPDATE "PoolAsk" SET state='${state}',"endedAt"=now() WHERE id='${id}';`;
 /** Slice 10's own row of a hold on what one person is owed, and their part of it. */
-const held = (id = "h", cents = 188, { who = "rosa", part = who, month = "2027-03", game = "NULL" } = {}) => `
+const held = (id = "h", cents = 188, { who = "rosa", part = who, month = "2027-03", game = "NULL" }: { who?: string; part?: string; month?: string; game?: string } = {}) => `
   INSERT INTO "MoneyHold" (id,"studioUserId",period,"gameId",cents,says,"byId",at) VALUES ('${id}','${who}','${month}',${game},${cents},'We look at some plays.','staff',now());
   INSERT INTO "MoneyHoldPart" ("holdId","userId",cents) VALUES ('${id}','${part}',${cents});`;
 /** The hold, whose pay it is about, and the one player in it. */
@@ -94,7 +96,7 @@ function rules(): Rule[] {
   const hold = (bad: string): Rule => ["CreatorHold_whole", counted + bad, counted + holds()];
   const pay = row("CreatorHold"), inHold = row("CreatorHoldPlayer");
   return [
-    ...["PoolAsk", "PoolVersion"].flatMap(table => [{ percent: "12" }, { percent: "25" }, { clips: "40" }, { clips: "0" }].map(bad => check(table, "deal", bad))),
+    ...["PoolAsk", "PoolVersion"].flatMap(table => each({ percent: "12" }, { percent: "25" }, { clips: "40" }, { clips: "0" }).map(bad => check(table, "deal", bad))),
     ...["0", "5", "10", "15", "20"].flatMap(percent => ["30", "50", "70"].map(clips => check("PoolAsk", "deal", { percent, clips: "100" }, { percent, clips }))),
     check("PoolAsk", "ended", { endedAt: "now()" }), check("PoolAsk", "ended", { state: "'taken_back'" }, { state: "'taken_back'", endedAt: "now()" }),
     check("PoolAnswer", "answered", { answer: "NULL" }, silent), check("PoolAnswer", "answered", { answeredAt: "NULL" }, { answer: "'no'" }),
@@ -102,14 +104,14 @@ function rules(): Rule[] {
     // It starts after the month it was agreed in, by the clock in Chicago: March still has five hours when April has begun in UTC.
     check("PoolVersion", "fromPeriod", { fromPeriod: "'2027-03'" }), check("PoolVersion", "fromPeriod", { fromPeriod: "'2027-02'" }, { fromPeriod: "'2027-05'" }),
     check("PoolVersion", "fromPeriod", { at: "'2027-04-01T05:00Z'" }, { at: "'2027-04-01T04:59:59Z'" }),
-    ...[{ creatorUserId: "'player'" }, { creatorUserId: "'maker'" }, { playerUserId: "'maker'", moneyInId: "'paid-maker'" }].map(same => check("PlayerCounted", "people", same)),
+    ...each({ creatorUserId: "'player'" }, { creatorUserId: "'maker'" }, { playerUserId: "'maker'", moneyInId: "'paid-maker'" }).map(same => check("PlayerCounted", "people", same)),
     ...["''", "'a'", "'Clip'", "'fan clip'", "'_clip'", "'clip2'", "repeat('a',33)"].map(kind => check("PlayerCounted", "kind", { kind }, { kind: "'stream'" })),
     check("PlayerCounted", "cents", { cents: "-1" }, { cents: "0" }), check("PlayerCounted", "rules", { rules: "0" }, { rules: "2" }), check("CreatorLine", "cents", { cents: "0" }, { cents: "1" }),
     ["CreatorHoldPlayer_cents_check", withRows("CreatorHoldPlayer", { cents: "-1" }), withRows("CreatorHoldPlayer") + counted.replace("'g'", "'g-2'")
       + row("CreatorHoldPlayer", { gameId: "'g-2'", cents: "0" })],
     check("CreatorQuestion", "words", { lineKey: long(101) }, { lineKey: long(100) }), check("CreatorQuestion", "words", { says: long(501) }, { says: long(500) }),
     check("CreatorQuestion", "words", { ...answered, answer: long(1001) }, { ...answered, answer: long(1000) }),
-    ...[{ lineKey: "''" }, { says: "''" }, { ...answered, answer: "''" }].map(empty => check("CreatorQuestion", "words", empty)),
+    ...each({ lineKey: "''" }, { says: "''" }, { ...answered, answer: "''" }).map(empty => check("CreatorQuestion", "words", empty)),
     ...Object.keys(answered).map(column => check("CreatorQuestion", "answered", { ...answered, [column]: "NULL" }, answered)),
 
     twice("PoolAsk", "open_key", { id: "'2'" }, { id: "'2'", studioUserId: "'player'" }),
@@ -135,7 +137,7 @@ function rules(): Rule[] {
     // A pool is what everyone agreed to.
     whole(asked + yes + version), whole(asked + yes + version + ends("taken_back")), whole(asked + version + agreed),
     ...[{ answer: "'no'" }, silent].map(other => whole(asked + yes + row("PoolAnswer", { userId: "'player'", ...other }) + version + agreed)),
-    ...[{ percent: "20" }, { clips: "50" }, { studioUserId: "'player'" }].map(other => whole(asked + yes + row("PoolVersion", other) + agreed)),
+    ...each({ percent: "20" }, { clips: "50" }, { studioUserId: "'player'" }).map(other => whole(asked + yes + row("PoolVersion", other) + agreed)),
     // And one that was agreed to has its pool, whether everyone said yes or not.
     ended(asked + yes + agreed), ended(asked + row("PoolAnswer", { answer: "'no'" }) + agreed), ended(asked + agreed), ended(row("PoolAsk", { state: "'agreed'", endedAt: "now()" })),
 
