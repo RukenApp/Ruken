@@ -895,18 +895,18 @@ Three folders, after `20261225100200_slice9_membership_money`: the first two in 
 
 | Table | Columns | Rules in SQL |
 |---|---|---|
-| `MoneyIn` | `id`, `kind` (`extra`, `membership`), `sourceId`, `paymentId`, `gameId?`, `makerUserId?`, `period`, `cents`, `taxCents`, `feeCents`, `makersCents`, `rukenCents`, `rules`, `laterUntil?`, `at` | append-only; unique `(kind, sourceId)`, unique `paymentId`; CHECK `laterUntil` only on a `membership`; CHECK the four parts add up to `cents`; CHECK game and maker set exactly for an `extra`; CHECK the month's shape; index `(makerUserId, period)`, `(period)` |
-| `MoneyBack` | `id`, `moneyInId`, `turn`, `kind` (`refund`, `dispute`, `reversed`), `refId`, `period`, `cents`, `taxCents`, `makersCents`, `fanCents`, `rukenCents`, `lostCents`, `at` | append-only; unique `(moneyInId, turn)`; CHECK `turn` 1 or more, and `reversed` exactly on the even ones; CHECK the five parts add up |
+| `MoneyIn` | `id`, `kind` (`extra`, `membership`), `sourceId`, `paymentId`, `gameId?`, `makerUserId?`, `period`, `cents`, `taxCents`, `feeCents`, `makersCents`, `rukenCents`, `rules`, `laterUntil?`, `at` | append-only; unique `(kind, sourceId)`, unique `paymentId`; CHECK `laterUntil` only on a `membership`; CHECK the four parts add up to `cents`; CHECK game and maker set exactly for an `extra`; CHECK the month's shape; **a final month takes no more**, by V1's `reject_entry_into_final_period()`, here and on the next two; index `(makerUserId, period)`, `(period)` |
+| `MoneyBack` | `id`, `moneyInId`, `turn`, `kind` (`refund`, `dispute`, `reversed`), `refId`, `period`, `cents`, `taxCents`, `makersCents`, `fanCents`, `rukenCents`, `lostCents`, `at` | append-only; unique `(moneyInId, turn)`; CHECK `turn` 1 or more, and `reversed` exactly on the even ones; CHECK the five parts add up; a trigger refuses a turn with none before it, a refund turned round, and more `cents` than were paid |
 | `StudioLine` | `id`, `makerUserId`, `period`, `kind` (`fan`, `fan_back`, `dispute`, `dispute_back`, `fix`), `refId`, `cents`, `gameId?`, `says?`, `aboutPeriod?`, `at` | append-only; unique `(kind, refId)`, where `refId` is the `MoneyBack` row for the middle three; CHECK `cents <> 0`, above zero for `fan` and `dispute_back`, below for `fan_back` and `dispute`; CHECK `aboutPeriod` set exactly on a `fix`, and no later than `period`; index `(makerUserId, period)` |
-| `MoneyDispute` | `id`, `providerDisputeId`, `moneyInId`, `cents`, `feeCents`, `reason`, `respondBy`, `state` (`open`, `answered`, `won`, `lost`), `turn`, `answer?` (`fight`, `give_back`), `openedAt`, `answeredAt?`, `endedAt?` | forward-only, with `lost` to `won` and `won` to `lost` among its moves; written once its payment is posted; unique `providerDisputeId`; index `(state, respondBy)` |
-| `MonthCheck` | `id`, `period`, `oursCents`, `theirsCents`, `waitingCents`, `goneCents`, `backCents`, `entries`, `differences` JSON, `agrees`, `byId?`, `at` | append-only; index `(period, at)` |
+| `MoneyDispute` | `id`, `providerDisputeId`, `moneyInId`, `cents`, `feeCents`, `reason`, `respondBy`, `state` (`open`, `answered`, `won`, `lost`), `turn`, `answer?` (`fight`, `give_back`), `openedAt`, `answeredAt?`, `endedAt?` | forward-only, with `lost` to `won` and `won` to `lost` among its moves; written once its payment is posted; unique `providerDisputeId`; CHECK `answer` and `answeredAt` set together; index `(state, respondBy)` |
+| `MonthCheck` | `id`, `period`, `oursCents`, `theirsCents`, `waitingCents`, `goneCents`, `backCents`, `entries`, `differences` JSON, `agrees`, `byId?`, `at` | append-only; CHECK `agrees` is false when `differences` lists any; index `(period, at)` |
 
 **`20261226090100_slice10_money_shares`**
 
 | Table | Columns | Rules in SQL |
 |---|---|---|
 | `ShareAsk` | `id`, `studioUserId`, `state` (`open`, `agreed`, `taken_back`), `askedAt`, `endedAt?` | forward-only; partial unique `studioUserId` where `open` |
-| `SharePart` | `askId`, `userId`, `percent`, `answer?` (`yes`, `no`), `answeredAt?` | primary key `(askId, userId)`; CHECK 0 to 100, where 0 is someone losing their share; index `userId` |
+| `SharePart` | `askId`, `userId`, `percent`, `answer?` (`yes`, `no`), `answeredAt?` | primary key `(askId, userId)`; CHECK 0 to 100, where 0 is someone losing their share; CHECK that an answer has its time; index `userId` |
 | `SplitVersion` | `id`, `studioUserId`, `fromPeriod`, `askId`, `at` | append-only; unique `askId`; index `(studioUserId, fromPeriod)` |
 | `SplitShare` | `versionId`, `userId`, `percent` | append-only; primary key `(versionId, userId)`; CHECK 1 to 100; a deferred trigger that a version's percents add up to 100; index `userId` |
 | `StatementQuestion` | `id`, `statementId`, `lineKey`, `userId`, `says`, `askedAt`, `answer?`, `answeredById?`, `answeredAt?` | CHECK lengths; CHECK the three answer columns set together; index `(userId, askedAt)`; partial index where unanswered |
@@ -943,7 +943,7 @@ Three folders, after `20261225100200_slice9_membership_money`: the first two in 
 3. The statement reader passes each file: creates only, each on a table the same file makes.
 4. Each CHECK, unique key, partial index and deferred trigger refuses what it should: parts that miss by a cent, shares of 99, a second open ask, a second makers' run for a month, a second payout `sending` to one person, more sent than listed, a `reversed` on an odd turn, a way with both a token and an address.
 5. `UPDATE`, `DELETE` and `TRUNCATE` refused on every append-only table; each move that 7.2 doesn't draw refused on `Payout`, and each like it on the others.
-6. The Worker of the last merged Slice 9 commit still runs its own queries: a purchase, a refund, a purge.
+6. The older Worker's writes still go in, before the new tables and after them: a purchase, a payment and its refund, a hold, and the last write of a deleted account. They are SQL written out in the rehearsal. It doesn't run that Worker.
 7. Each rollback refuses with a row in each of its tables in turn, and drops nothing.
 8. Empty, the three rollbacks leave the schema equal to step 1; the migrations then run again.
 9. A held lock on `User` makes the migration fail within 5 seconds and change nothing.
