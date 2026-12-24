@@ -1,5 +1,6 @@
 import { expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
+import { minAgeIn, OPEN_COUNTRIES } from "../../../src/features/accounts/countries.ts";
 import { colourCodes, shown } from "../../../src/features/pages/company/colours.ts";
 import { dayOf, newestFirst, posts } from "../../../src/features/pages/company/posts.ts";
 import { publicMenu } from "../../../src/features/pages/frame/menu.ts";
@@ -17,6 +18,13 @@ it("says who looks at a game in the words How we choose uses", () => {
 it("says what Ruken never does in Help's words", () => {
   const said: readonly string[] = help.feed[2].lines.flatMap(line => line.split(/(?<=\.) /));
   for (const line of words.about.nevers) expect(said).toContain(line);
+});
+
+it("says how old someone must be, and every place that asks for more", () => {
+  const older = OPEN_COUNTRIES.flatMap(({ code, subdivisions = [] }) =>
+    subdivisions.filter(place => minAgeIn(code, place.code) !== minAgeIn(code, null))
+      .map(place => `, or ${minAgeIn(code, place.code)} and up in ${place.name}`));
+  expect<string>(words.about.ages).toBe(`Ruken is for people ${minAgeIn(null, null)} and up${older.join("")}.`);
 });
 
 // Section 7 of the public pages spec: each of these isn't true today, or nothing backs it.
