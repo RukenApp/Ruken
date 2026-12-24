@@ -98,6 +98,7 @@ export type CashOutProblem = "off" | "down" | "odd" | "old" | "open" | "way" | "
 /** Nothing of the press is kept. `readyCents` comes with `less`. */
 export class CashOutRefused extends Error {
   override readonly name = "CashOutRefused";
+  // Written out, as in PaydayRefused, for the preview's seed.
   readonly problem: CashOutProblem;
   readonly readyCents: bigint;
   constructor(problem: CashOutProblem, readyCents = 0n) {

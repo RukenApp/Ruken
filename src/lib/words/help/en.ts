@@ -34,6 +34,13 @@ export const words = {
       "For a new game, look in Studio for the next decision day. " + maker.checks.decisions,
       "Open your game in Studio to see how it went. If it's accepted, it can go live. If we send it back, we say why so you can fix it and send it again.",
     ], action: studio },
+    // Only where somebody can be paid (src/features/pages/help/articles.ts).
+    mpaid: { title: "When do I get paid?", lines: [
+      "Once a month, on the 15th, for the month before. If banks are closed that day, we pay on the next day they're open.",
+      "Add a bank or a USDC wallet before the 10th, in Studio, under Money. The first time, there's an ID check and a tax form too.",
+      "We pay once you're owed $25. Until then, your money waits and adds up.",
+      "Your statement shows where the money came from, line by line.",
+    ], note: "We can't pay people under 18 yet. Their money is safe.", action: { label: "Open Money", href: "/studio/money" } },
     "how-the-feed-works": { title: "How the feed works", lines: ["This is how Ruken picks the games you see."], action: { href: "/cookies", label: "Open Cookies" } },
     "get-your-game-on-ruken": { title: "Get your game on Ruken", lines: [first], action: studio },
     github: { title: "Put your game on GitHub", lines: ["GitHub is a free website that keeps your game's files. Ruken copies your game from there."], action: { href: "https://github.com/new", label: "Make a repository on GitHub" } },

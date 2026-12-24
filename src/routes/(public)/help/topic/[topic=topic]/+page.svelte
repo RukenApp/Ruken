@@ -7,4 +7,4 @@
 </script>
 
 <PageHead title={data.title} description={data.description} path={`/help/topic/${data.topic}`} />
-<HelpTopic topic={data.topic} />
+<HelpTopic topic={data.topic} pays={data.pays} />
