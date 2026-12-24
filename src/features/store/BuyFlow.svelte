@@ -45,6 +45,9 @@
   const words = getWords(), store = pickStoreWords(words.locale), w = store.card;
   const price = (cents: number) => makeFormat({ language: words.locale, timeZone: "UTC" }).price(cents, "USD");
 
+  /** What the button says that only closes the card: where that leads. */
+  const leave = $derived(opened ? store.playing.keep : playing ? store.playing.back : w.back);
+
   let open = $state(true);
   let testCard = $state("");
   type Offer = Pick<ShownRow, "version" | "priceCents"> & Partial<Pick<ShownRow, "name" | "says" | "picture">>;
@@ -225,7 +228,7 @@
   {@const about = now === "paid" ? extra : offer}
   <BuyCard bind:open name={about.name ?? extra.name} price={price(offer.priceCents)} {now} {device} checking={checking || reading} busy={sending} {form} {wallet} onevent={press} {onplay} {onclose}
     lines={{
-      ...w, says: about.says, picture: about.picture,
+      ...w, back: opened ? undefined : leave, says: about.says, picture: about.picture,
       notes: [...(test ? [w.test] : []), ...(opened ? [w.opened(game.name)] : []), ...(changed && now === "choosing" ? [w.changed] : []), ...(offer.says === undefined ? [w.older] : [])],
     }} />
 {:else if turn === "unread" && extra}
@@ -236,7 +239,7 @@
 {:else if turn === "gone" || turn === "paused"}
   <Card open title={extra?.name ?? store.title} {onclose}>
     <p role="alert" data-state={turn}>{turn === "gone" ? w.gone : store.paused}</p>
-    {#snippet actions()}<Button wide onclick={onclose}>{w.back}</Button>{/snippet}
+    {#snippet actions()}<Button wide onclick={onclose}>{leave}</Button>{/snippet}
   </Card>
 {:else if turn === "join" && playing && extra}
   <Card open title={extra.name} {onclose}>

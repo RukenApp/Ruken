@@ -37,7 +37,7 @@ export const words = {
   },
   // The paused card in a game.
   playing: {
-    extras: "Extras", failed: "Extras didn't load", failedLine: connection, retry, keep: "Keep playing", whole: "The whole store",
+    extras: "Extras", failed: "Extras didn't load", failedLine: connection, retry, keep: "Keep playing", whole: "The whole store", back: "Back to Extras",
   },
   // The small note over a game.
   note: {
