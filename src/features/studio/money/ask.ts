@@ -25,7 +25,7 @@ export interface Said {
 }
 
 /** What someone asks about: a line of a statement, or money that is held, which counts to its month's statement. */
-export interface About { statement: string; line: string; /** It in words. */ title: string; held?: boolean }
+export interface About { statement: string; line: string; /** It in words. */ title: string; /** What the line says it is. */ amount?: string; held?: boolean }
 
 /** Money, where these pages go back to for whoever it opens for. */
 export const HOME = "/studio/money";

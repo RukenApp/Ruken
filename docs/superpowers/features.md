@@ -859,11 +859,11 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 ### F2. Asking about a line
 
 - `tests/journeys/money/questions.pw.ts` › `a maker asks about a line and reads Ruken's answer`
-- Who may ask and about what, 90 days to the day, ten a day, one at a time about a line, two at once, and that everyone sees only their own: `tests/features/money/questions.pg.ts` and `tests/features/money/questions.test.ts`.
+- Who may ask and about what, 90 days to the day, ten a day, one at a time about a line, two at once also for the last of the day, and that everyone sees only their own: `tests/features/money/questions.pg.ts` and `tests/features/money/questions.test.ts`.
 - Asking about held money while it is held, only by whoever has a part in it, and where the answer is once somebody has looked: `tests/features/money/questions.pg.ts` and the stories of `Studio/Money`, checked by `tests/stories/studio-money.pw.ts`.
-- What staff read of each one, its one answer, a record line without the question or the answer, and that nobody answers about their own money while someone else can: `tests/features/staff/money-questions.pg.ts`.
+- What staff read of each one with the asked line marked and its game named, those about their own money last, its one answer also from two at once, the room shut in production, a record line without the question or the answer, and that nobody answers about their own money while someone else can: `tests/features/staff/money-questions.pg.ts`.
 - The buttons, what was asked and answered under its line, and the card with each reason a question wasn't kept: the stories of `Studio/Statement` and `Cards/Ask about a line`, checked by `tests/stories/studio-statement.pw.ts` and the catalogue.
-- Asking from the terminal by the line's number: `tests/api/v1-money.pg.ts` and `tests/packages/ruken-parity.test.ts`. Shut while the pages are: `tests/features/money/money-routes.test.ts`.
+- Asking from the terminal by the line's number: `tests/api/v1-money.pg.ts` and `tests/packages/ruken-parity.test.ts`. A computer that was let in before money opened asks nothing: `tests/api/v1-money-keys.pg.ts`. Shut while the pages are: `tests/features/money/money-routes.test.ts`.
 
 ### F3. What someone earned, in the Store room and Numbers
 

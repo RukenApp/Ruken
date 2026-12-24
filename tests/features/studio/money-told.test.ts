@@ -56,10 +56,13 @@ it("reads a statement out, with a fix's reason, what each person got, and what t
     title: "September 2026 · Fern", says: "Final on October 10. Coming on November 16.", made: "What Fern made",
     lines: [{ says: "Extras sold · 1 sale · Moss Run · $4.99", why: null, asked: [] },
       { says: "A fix to August 2026 · −$1.00", why: "Counted twice", asked: ["You asked: Counted when?", "Ruken answered · October 14", "On August 12."] }],
-    total: "Fern's money · $3.99", shared: "Shared out", below: null, mayAsk: true,
+    total: "Fern's money · $3.99", shared: "Shared out", below: null, held: null, mayAsk: true,
     people: [{ says: "You (Fern) · 60% · $2.39 · USDC to your wallet, ending a1b2 · part of your share waits", asked: [] },
       { says: "Mia · 40% · $1.60 · waits until Mia adds a bank or wallet", asked: ["You asked: Is this right?", "Asked · waiting for an answer"] }],
   });
+  // What was asked about money that isn't held any more is on no line, so it comes after everyone.
+  expect(statementTold({ ...statement, questions: [...statement.questions, { line: "held:one", says: "Which plays?", answer: "Those of October 3.", answeredOn: "2026-10-15" }] }, w, f).held).toEqual({
+    title: "Held money", asked: ["You asked: Which plays?", "Ruken answered · October 15", "Those of October 3."] });
   // Nothing goes to anyone from a month below zero, and nothing is said of the pay of someone who left.
   const [you, mia] = statement.people, below: StatementPage = { ...statement, coming: null, cents: -5, people: [{ ...you!, cents: -3, way: null, mine: null }, { ...mia!, name: null, cents: -2, waits: null }] };
   expect(statementTold(below, w, f)).toMatchObject({

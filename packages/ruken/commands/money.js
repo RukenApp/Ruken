@@ -34,7 +34,7 @@ async function run([what, id, ...rest], ctx) {
     }
     say(["", words.change(rukenAddress(ctx.env))]);
   } else if (what === "statement" && !rest.length) {
-    const { title, says, made, lines, total, shared, below, people, mayAsk } = await askOrTell(ctx, "GET", path + "/statements/" + segment(id, words.usage));
+    const { title, says, made, lines, total, shared, below, people, held, mayAsk } = await askOrTell(ctx, "GET", path + "/statements/" + segment(id, words.usage));
     say([title, says, "", made].filter((line, at) => line || at === 2));
     // Its number is how someone asks about it: the lines first, then who shares it.
     let number = 0;
@@ -43,6 +43,7 @@ async function run([what, id, ...rest], ctx) {
     lines.forEach(row);
     say(["  " + total, "", shared, ...below ? [below] : []]);
     people.forEach(row);
+    if (held) say(["", held.title, ...held.asked.map((/** @type {string} */ more) => "  " + more)]);
     if (mayAsk) say(["", words.ask(id)]);
   } else if (what === "ask" && /^[1-9]\d{0,5}$/.test(rest[0] ?? "") && rest.slice(1).join(" ").trim()) {
     const { says } = await askOrTell(ctx, "POST", path + "/questions", { json: { statement: segment(id, words.usage), line: Number(rest[0]), says: rest.slice(1).join(" ") } });

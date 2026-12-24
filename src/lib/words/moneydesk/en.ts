@@ -244,7 +244,7 @@ export const words = {
   },
   questions: {
     title: "Money questions", line: "Makers ask about a line on a statement, or about held money. One answer each, so make it whole.", none: "No questions", noneLine: "Nobody is asking about money.",
-    one: (name: string, month: string, line: string) => `${name} · ${month} · ${line}`, asked: (when: string) => `Asked ${when}`, statement: "Open the statement", held: "Held money",
+    one: (name: string, month: string, line: string) => `${name} · ${month} · ${line}`, asked: (when: string) => `Asked ${when}`, statement: "Open the statement", here: "They ask about this:", held: "Held money",
     label: "Your answer", hint: "Say it plainly, with the numbers. Never say which player or fan it was, or why someone else's pay waits.", send: "Send the answer", sent: `Sent. They read it in their Studio inbox. ${recorded}`, empty: "Write an answer first.", long: (most: number) => `Keep it to ${most} letters.`,
     right: "They're right? Send this, then add a fix line.", fix: "Add a fix line", already: "Someone already answered this.", own: "This is about your own money, so someone else answers.",
   },

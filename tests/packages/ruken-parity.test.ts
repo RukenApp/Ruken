@@ -171,7 +171,8 @@ it("reads money and asks about it through the CLI and MCP with the same requests
       { name: "\u001b[31mFern", made: ["October so far · $62.23"], statements: [{ id, says: "September 2026 · final · $66.84" }] }, { name: "Moss", made: [], statements: [] }] },
     [base + "/shares"]: { asks: ["Moss wants to change shares · You said yes"], studios: [{ name: "Fern", people: ["You · 60%", "Mia · 40%"], says: ["Everyone said yes."] }] },
     [base + "/statements/" + id]: { title: "September 2026 · Fern", says: "Final on October 10.", made: "What Fern made", total: "Fern's money · −$0.05", shared: "Shared out", below: "It comes off later.", mayAsk: true,
-      lines: [{ says: "Extras sold · 1 sale · $4.99", why: null, asked: [] }, { says: "A fix to August 2026 · −$5.04", why: "Counted twice", asked: ["You asked: Why?\u001b[31m", "Asked · waiting for an answer"] }], people: [{ says: "You (Fern) · 100% · −$0.05", asked: [] }] },
+      lines: [{ says: "Extras sold · 1 sale · $4.99", why: null, asked: [] }, { says: "A fix to August 2026 · −$5.04", why: "Counted twice", asked: ["You asked: Why?\u001b[31m", "Asked · waiting for an answer"] }], people: [{ says: "You (Fern) · 100% · −$0.05", asked: [] }],
+      held: { title: "Held money", asked: ["You asked: Which plays?\u001b[31m", "Ruken answered · October 15", "Those of October 3."] } },
     [base + "/statements/" + late]: { title: "May 2026 · Fern", says: "", made: "What Fern made", total: "Fern's money · $4.99", shared: "Shared out", below: null, mayAsk: false, lines: [{ says: "Extras sold · 1 sale · $4.99", why: null, asked: [] }], people: [] },
     [base + "/questions"]: { says: "Sent. A person answers in your Studio inbox." },
   };
@@ -187,7 +188,7 @@ it("reads money and asks about it through the CLI and MCP with the same requests
       "To read one, type npx ruken money statement and the code at the end of its line." + change],
     ["money shares", "show_shares", {}, base + "/shares", "Moss wants to change shares · You said yes\nFern\n  You · 60%\n  Mia · 40%\n  Everyone said yes.\n" + change],
     ["money statement " + id, "show_statement", { statement: id }, base + "/statements/" + id, "September 2026 · Fern\nFinal on October 10.\n\nWhat Fern made\n  1. Extras sold · 1 sale · $4.99\n  2. A fix to August 2026 · −$5.04\n    Counted twice\n    You asked: Why?\n    Asked · waiting for an answer\n" +
-      "  Fern's money · −$0.05\n\nShared out\nIt comes off later.\n  3. You (Fern) · 100% · −$0.05\n\nTo ask about a line, type npx ruken money ask " + id + ", the line's number and your question."],
+      "  Fern's money · −$0.05\n\nShared out\nIt comes off later.\n  3. You (Fern) · 100% · −$0.05\n\nHeld money\n  You asked: Which plays?\n  Ruken answered · October 15\n  Those of October 3.\n\nTo ask about a line, type npx ruken money ask " + id + ", the line's number and your question."],
     // Once nobody may ask about it any more, its lines have no numbers.
     ["money statement " + late, "show_statement", { statement: late }, base + "/statements/" + late, "May 2026 · Fern\n\nWhat Fern made\n  Extras sold · 1 sale · $4.99\n  Fern's money · $4.99\n\nShared out"],
     ["money ask " + id + " 3 Why so few?", "ask_about_money", { statement: id, line: 3, words: "Why so few?" }, base + "/questions", "Sent. A person answers in your Studio inbox."],

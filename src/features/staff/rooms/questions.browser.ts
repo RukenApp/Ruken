@@ -1,13 +1,15 @@
 export { default as MoneyQuestions } from "../money/MoneyQuestions.svelte";
 
 /** One line of a statement, or one person's part of it, with its amount. */
-export interface StatementRow { says: string; more?: string; cents: string }
+export interface StatementRow { says: string; more?: string; cents: string; /** It is what the question is about. */ asked?: true }
 /** A question about someone's money that waits for its answer. */
 export interface QuestionRow {
   id: string;
   /** Who asks. Null for someone who left. */
   name: string | null;
-  /** The month, and the line they ask about, in words. */
+  /** Whose statement it is, when it isn't whoever asks. */
+  studio: string | null;
+  /** The month, and the line they ask about with its game, in words. */
   month: string; about: string;
   says: string; askedAt: string;
   /** For held money: how much, and why. */

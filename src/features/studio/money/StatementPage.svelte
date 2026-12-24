@@ -13,7 +13,7 @@
   import type { About } from "./ask.ts";
   import Asked from "./Asked.svelte";
   import Asking from "./Asking.svelte";
-  import { lineWords, moneyFormat, partGoes, statementLede } from "./written.ts";
+  import { lineTitle, lineWords, moneyFormat, partGoes, statementLede } from "./written.ts";
   import "../studio.css";
 
   type Saved = "saved" | "failed" | null;
@@ -29,8 +29,8 @@
   let about = $state.raw<About>(), heading = $state<HTMLElement>();
 
   const name = (person: string | null) => person ?? w.left;
-  /** A game's name is only needed when there is more than one. */
-  const games = $derived(new Set(statement?.lines.flatMap(({ game }) => game ?? [])).size > 1);
+  /** A game's name is only needed when there is more than one. One whose name is gone counts too. */
+  const games = $derived(new Set(statement?.lines.flatMap(({ gameId, game }) => gameId ?? game ?? [])).size > 1);
 
   const asked = (key: string) => statement?.questions.filter(({ line }) => line === key) ?? [];
   /** Held money that isn't held any more is on no other page, so what was asked about it is here. */
@@ -51,9 +51,9 @@
   }
 </script>
 
-{#snippet go(line: string, title: string)}
+{#snippet go(line: string, title: string, cents: number)}
   {#if statement?.mayAsk && asked(line).every(({ answer }) => answer !== null)}
-    <Button variant="link" aria-label={ask.about(title)} onclick={() => about = { statement: statement.id, line, title }}>{ask.go}</Button>
+    <Button variant="link" aria-label={ask.about(title)} onclick={() => about = { statement: statement.id, line, title, amount: f.price(cents) }}>{ask.go}</Button>
   {/if}
 {/snippet}
 
@@ -86,7 +86,7 @@
                 <p class="hint">{more}</p>
               </details>
             {:else}<div class="line">{@render inside()}</div>{/if}
-            {@render go(line.key, title)}
+            {@render go(line.key, games ? lineTitle(line, all, f) : title, line.cents)}
             <Asked questions={asked(line.key)} />
           </li>
         {/each}
@@ -109,7 +109,7 @@
               </div>
               <strong>{f.price(person.cents)}</strong>
             </div>
-            {@render go(person.key, title)}
+            {@render go(person.key, title, person.cents)}
             <Asked questions={asked(person.key)} />
           </li>
         {/each}

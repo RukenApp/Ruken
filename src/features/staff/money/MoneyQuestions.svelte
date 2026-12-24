@@ -1,4 +1,4 @@
-<!-- Money questions, from library parts (no mockup draws this room): what makers ask about a statement, the longest wait first, each with the
+<!-- Money questions, from library parts (no mockup draws this room): what makers ask about a statement, the longest wait first and one's own last, each with the
      statement and one box for its answer. Reference: Xbox Game Pass tiles. -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
@@ -51,8 +51,8 @@
   }
 </script>
 
-{#snippet line({ says, more, cents }: StatementRow, total = false)}
-  <li class:total><span>{says}{#if more}<span class="hint">{more}</span>{/if}</span><strong>{cents}</strong></li>
+{#snippet line({ says, more, cents, asked }: StatementRow, total = false)}
+  <li class:total class:asked data-asked={asked}><span>{#if asked}<span class="hint">{w.here}</span>{/if}{says}{#if more}<span class="hint">{more}</span>{/if}</span><strong>{cents}</strong></li>
 {/snippet}
 
 <StaffPage {onback} title={w.title} room="money" back="/staff/money" phase={saving ? "saving" : now.rows.length ? "ready" : "empty"}>
@@ -63,7 +63,7 @@
     {/if}
     {#each now.rows as one (one.id)}
       <article data-question={one.id} data-state={one.own ? "own" : "waiting"}>
-        <Tile title={w.one(one.name ?? words.shell.left, one.month, one.about)}>
+        <Tile title={w.one([one.name ?? words.shell.left, one.studio].filter(Boolean).join(" · "), one.month, one.about)}>
           <p class="says">{one.says}</p>
           {#if one.held}<p class="hint" data-held>{one.held}</p>{/if}
           <p class="hint">{w.asked(dayOf(one.askedAt, locale))}</p>
@@ -102,5 +102,6 @@
   ul { display: grid; margin: 0 0 var(--space-3); padding: 0; list-style: none; }
   li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3); padding-block: var(--space-2); border-top: var(--thin-line) solid var(--wash); }
   li strong { font-variant-numeric: tabular-nums; }
+  .asked { padding-inline: var(--space-3); border-radius: var(--radius-box); background: var(--felt); }
   .total { font-weight: var(--weight-strong); }
 </style>

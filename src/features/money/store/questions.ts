@@ -37,10 +37,12 @@ export const questionsToAnswer = () => prisma().statementQuestion.count({ where:
 
 const whoseIs = (userId: string, { makerUserId, people }: StatementDocument) => [...new Set([userId, makerUserId, ...people.map(person => person.userId)])];
 
-/** The questions that waited longest, each with the statement it is about. */
-export async function moneyQuestions(): Promise<WaitingQuestion[]> {
-  const asked = await prisma().statementQuestion.findMany({ where: waiting, orderBy: [{ askedAt: "asc" }, { id: "asc" }], take: MOST,
+/** The questions that waited longest, each with the statement it is about. Those about the reader's own money come last, so they never fill the page while others wait. */
+export async function moneyQuestions(reader: string): Promise<WaitingQuestion[]> {
+  const own = { OR: [{ userId: reader }, { statement: readableBy(reader) }] } satisfies Prisma.StatementQuestionWhereInput;
+  const oldest = (which: Prisma.StatementQuestionWhereInput, take: number) => prisma().statementQuestion.findMany({ where: { ...waiting, ...which }, orderBy: [{ askedAt: "asc" }, { id: "asc" }], take,
     select: { id: true, userId: true, lineKey: true, says: true, askedAt: true, statement: { select: { id: true, document: true, totalsHash: true } } } });
+  const others = await oldest({ NOT: own }, MOST), asked = others.length < MOST ? [...others, ...await oldest(own, MOST - others.length)] : others;
   const read = new Map(asked.map(({ statement }) => [statement.id, readStatement(statement)]));
   const lines = new Map(await Promise.all([...read].map(async ([id, one]) => [id, await linesOf(one)] as const)));
   const holds = await prisma().moneyHold.findMany({ where: { id: { in: asked.flatMap(({ lineKey }) => heldId(lineKey) ?? []) } }, select: { id: true, says: true, cents: true } });
@@ -48,7 +50,7 @@ export async function moneyQuestions(): Promise<WaitingQuestion[]> {
   return asked.map(({ id, userId, lineKey: line, says, askedAt, statement }) => {
     const one = read.get(statement.id)!, { month, cents, makerUserId, people } = one, hold = holds.find(({ id }) => id === heldId(line));
     return {
-      id, userId, name: names.get(userId) ?? null, line, says, askedAt, whose: whoseIs(userId, one), held: hold ? { says: hold.says, cents: hold.cents } : null,
+      id, userId, name: names.get(userId) ?? null, line, says, askedAt, whose: whoseIs(userId, one), theirs: userId === makerUserId, held: hold ? { says: hold.says, cents: hold.cents } : null,
       statement: { month, studio: names.get(makerUserId) ?? null, cents, lines: lines.get(statement.id)!, people: people.map(({ userId, percent, cents }, at) => ({ key: personKey(at), name: names.get(userId) ?? null, percent, cents })) },
     };
   });

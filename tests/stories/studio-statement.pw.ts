@@ -96,6 +96,11 @@ test("offers to ask about each line and each person's part, but not while a ques
   await expect(people(page).first()).toContainText("It's before your own tax. We never take tax out of your share.");
   // An answer may lead to another question.
   await expect(button(page, "Ask about You (Mia) · 60%")).toBeVisible();
+  // Two games each have such a line, so the button says which it is about, and so does its card.
+  await open(page, "two games, long names and ten people");
+  await expect(button(page, "Ask about Tax and payment fees · Moss Garden")).toHaveCount(1);
+  await button(page, "Ask about Tax and payment fees · Bartholomew's Endless Underwater Railway Station").click();
+  await expect(page.getByRole("dialog", { name: "Ask about this line" })).toContainText(/Tax and payment fees · Bartholomew's Endless Underwater Railway Station\s*−\$80,000\.00/);
   await open(page, "too late to ask");
   await expect(page.getByRole("button", { name: /^Ask about / })).toHaveCount(0);
   await expect(statement(page)).toContainText("You can ask for 90 days after a statement is final. That time is over.");
@@ -111,7 +116,7 @@ test("sends a question once it has words, says why one wasn't kept, and gives th
   await open(page, "coming");
   const card = page.getByRole("dialog", { name: "Ask about this line" }), send = card.getByRole("button", { name: "Send", exact: true });
   await button(page, "Ask about Tax and payment fees").click();
-  await expect(card).toContainText("Tax and payment fees");
+  await expect(card).toContainText(/Tax and payment fees\s*−\$40\.00/);
   await expect(card.getByRole("textbox", { name: "Your question" })).toBeFocused();
   await padReachesEverything(page);
   await checkAxe(page);

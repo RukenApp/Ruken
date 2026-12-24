@@ -27,10 +27,10 @@
   const waits = (seat: AskSeat, seen = matches): Partial<ClosingMonth> => ({ stop: null, check: checked(seen), ask: { kind: "money_final", id: "ask", about: { id: "", name: null }, by: seat === "own" || seat === "alone" ? "Ava" : "Noor", mine: seat === "own" || seat === "alone", why: "It agrees with Coinflow.", at: "2026-12-10T17:50:00Z", seat, month: "2026-11", seen, books: closing.books } });
 
   const asks: QuestionsView = { now, can: true, most: 1000, n: 2, rows: [
-    { id: "q1", name: "Mia", month: "November 2026", about: "Tax and payment fees", says: "Why is this so much?\nIt was half of that in October.", askedAt: "2026-12-10T17:00:00Z", held: null, own: false, statement: { studio: "Pixel Fern", total: { says: "Pixel Fern's money", cents: "$588.40" },
-      lines: [{ says: "Extras sold · 64 sales · Moss Garden", cents: "$640.00" }, { says: "Tax and payment fees · Moss Garden", cents: "−$40.00" }, { says: "Ruken keeps 30% · Moss Garden", more: "This is counted after tax and payment fees.", cents: "−$180.00" }],
+    { id: "q1", name: "Mia", studio: "Pixel Fern", month: "November 2026", about: "Tax and payment fees · Moss Garden", says: "Why is this so much?\nIt was half of that in October.", askedAt: "2026-12-10T17:00:00Z", held: null, own: false, statement: { studio: "Pixel Fern", total: { says: "Pixel Fern's money", cents: "$588.40" },
+      lines: [{ says: "Extras sold · 64 sales · Moss Garden", cents: "$640.00" }, { says: "Tax and payment fees · Moss Garden", cents: "−$40.00", asked: true }, { says: "Ruken keeps 30% · Moss Garden", more: "This is counted after tax and payment fees.", cents: "−$180.00" }, { says: "Tax and payment fees · Pond", cents: "−$3.10" }],
       people: [{ says: "Mia · 60%", cents: "$353.04" }, { says: "Leo · 40%", cents: "$235.36" }] } },
-    { id: "q2", name: null, month: "October 2026", about: "Someone who left · 10%", says: "W".repeat(120), askedAt: "2026-12-10T17:30:00Z", held: null, own: false, statement: { studio: "The Wonderfully Long Pixel Fern Workshop", lines: [], total: { says: "The Wonderfully Long Pixel Fern Workshop's money", cents: "$117,680,000.00" }, people: [{ says: "Someone who left · 10%", cents: "$11,768,000.00" }] } },
+    { id: "q2", name: null, studio: "The Wonderfully Long Pixel Fern Workshop", month: "October 2026", about: "Someone who left · 10%", says: "W".repeat(120), askedAt: "2026-12-10T17:30:00Z", held: null, own: false, statement: { studio: "The Wonderfully Long Pixel Fern Workshop", lines: [], total: { says: "The Wonderfully Long Pixel Fern Workshop's money", cents: "$117,680,000.00" }, people: [{ says: "Someone who left · 10%", cents: "$11,768,000.00", asked: true }] } },
   ] };
 </script>
 
@@ -85,7 +85,7 @@
 <Story asChild name="RukenMoney no questions"><RukenMoney {onback} {view} questions={0} /></Story>
 <Story asChild name="MoneyQuestions"><MoneyQuestions {onback} {onagain} view={asks} /></Story>
 <Story asChild name="MoneyQuestions one is your own"><MoneyQuestions {onback} {onagain} view={{ ...asks, n: 1, rows: [{ ...asks.rows[0]!, own: true }] }} /></Story>
-<Story asChild name="MoneyQuestions about held money"><MoneyQuestions {onback} {onagain} view={{ ...asks, n: 1, rows: [{ ...asks.rows[0]!, about: "Held money", says: "Which plays?", held: "$412.00 · Some of these plays look like one person with many accounts." }] }} /></Story>
+<Story asChild name="MoneyQuestions about held money"><MoneyQuestions {onback} {onagain} view={{ ...asks, n: 1, rows: [{ ...asks.rows[0]!, studio: null, about: "Held money", says: "Which plays?", held: "$412.00 · Some of these plays look like one person with many accounts." }] }} /></Story>
 <Story asChild name="MoneyQuestions read only"><MoneyQuestions {onback} {onagain} view={{ ...asks, can: false }} /></Story>
 <Story asChild name="MoneyQuestions sending"><MoneyQuestions {onback} {onagain} view={asks} sample={{ id: "q1", answer: "The tax was higher in two states.", saving: true }} /></Story>
 <Story asChild name="MoneyQuestions no answer typed"><MoneyQuestions {onback} {onagain} view={asks} sample={{ id: "q1", says: "Write an answer first." }} /></Story>
