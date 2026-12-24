@@ -40,7 +40,7 @@
   const store = $derived("/make/" + slug + "/store"), api = $derived("/api/make/" + slug + "/extras/" + row.id);
 
   let busy = $state(""), problem = $state(untrack(() => sample)), out = $state(untrack(() => takenOut));
-  let heading = $state<HTMLElement>();
+  let heading = $state<HTMLElement>(), foot = $state<HTMLElement>();
   let asksOut = $state(untrack(() => ask === "take-off"));
   /** Says what to do, and shows what came of it. The reason it was sent back is the page's own. */
   async function act(action: "send" | "take-off" | "put-back") {
@@ -55,7 +55,8 @@
     } catch (e) { problem = e instanceof Error ? e.message : w.failed; }
     busy = "";
     asksOut = false;
-    if (!problem) await giveLostFocus(() => heading);
+    // Putting it back is where taking it out was, with the note that says it is out.
+    if (!problem) await giveLostFocus(() => out ? foot?.querySelector<HTMLElement>(":scope > button") : heading);
   }
   function gone() {
     if (isNew) visit(store);
@@ -127,8 +128,9 @@
     <div class="split"><Button onclick={() => visit(store)}>{w.extra.toStore}</Button></div>
   {/if}
   {#if !reads}
-    <div class="group end">
+    <div class="group end" bind:this={foot}>
       {#if row.state === "off"}
+        {#if out}<Toast kind="undo" message={w.extra.offDone(name)} stays={takenOut} onundo={() => act("put-back")} ongone={() => out = false} />{/if}
         <Button variant="quiet" state={busy === "put-back" ? "busy" : busy ? "disabled" : "rest"} busyWord={studio.saving} onclick={() => act("put-back")}>{w.extra.on}</Button>
       {:else if !isNew}
         <Button variant="remove" state={busy ? "disabled" : "rest"} onclick={() => asksOut = true}>{w.extra.off}</Button>
@@ -139,10 +141,11 @@
 </section>
 <ConfirmCard bind:open={asksOut} question={w.extra.offAsk(name)} line={w.extra.offLine(row.sold)} yes={w.extra.offYes} keep={w.extra.offNo}
   state={busy ? "busy" : "rest"} busyWord={studio.saving} onyes={() => act("take-off")} />
-{#if out}<Toast kind="undo" message={w.extra.offDone(name)} stays={takenOut} onundo={() => act("put-back")} ongone={() => out = false} />{/if}
 
 <style>
   .start { justify-content: start; }
   .end { justify-items: start; }
+  /* In its place in the page: over it, it would cover a Change, and a gamepad would not reach Undo. */
+  .end > :global(.toast) { position: static; transform: none; max-width: 100%; }
   img { width: calc(1.6 * var(--target)); height: var(--target); object-fit: cover; border-radius: var(--radius-box); }
 </style>
