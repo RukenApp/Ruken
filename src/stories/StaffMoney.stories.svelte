@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { Desk, DisputeCase, Disputes, HeldMoney, MonthClose, RukenMoney, type AskSeat, type CloseRow, type CloseView, type ClosingMonth, type DisputeRow, type DisputesView, type DisputeView, type GiveBackAsk, type HoldAsk, type HoldRow, type HoldsView, type Losing, type MoneySpan, type MoneyView, type MonthSeen } from "../features/staff/staff.browser.ts";
+  import { Desk, DisputeCase, Disputes, HeldMoney, HeldPlays, MonthClose, RukenMoney, type AskSeat, type CloseRow, type CloseView, type ClosingMonth, type DisputeRow, type DisputesView, type DisputeView, type GiveBackAsk, type HoldAsk, type HoldRow, type HoldsView, type Losing, type MoneySpan, type MoneyView, type MonthSeen, type PlaysAccount, type PlaysGame, type PlaysView } from "../features/staff/staff.browser.ts";
   const { Story } = defineMeta({ title: "Staff" });
   const onback = () => {};
   const november: MoneySpan = { month: "2026-11", state: "final", finalOn: "2026-12-10", paidOn: "2026-12-15", percent: 30, in: 3_397_788, memberships: 1_998_000, extras: 1_399_788, sold: 2_812, back: 8_991, turned: 0, disputed: 499, earlier: 0, aside: 0, split: 0, freed: 0,
@@ -41,6 +41,17 @@
   const holds = (rows: HoldRow[] = [cloud], more: Partial<HoldsView> = {}): HoldsView => ({ now, rows, can: true, two: true, pool: "2026-12", ...more });
   const letGo = (seat: AskSeat, kind: HoldAsk["kind"] = "money_hold_paid"): HoldAsk => ({ kind, id: "ask", about: { id: "", name: "Cloud Jump" }, by: seat === "own" || seat === "alone" ? "Ava" : "Noor", mine: seat === "own" || seat === "alone", why: "Those accounts are a school's computer club.", at: "2026-12-10T17:50:00Z", seat, code: true, hold: "one", cents: 32_000, says: cloud.says, note: cloud.note, accounts: ticked });
   const club = "Those accounts are a school's computer club.", alone = holds([{ ...cloud, alone: true }], { two: false });
+
+  const onvisit = async () => {};
+  const plays: PlaysView = { now, law: false, months: ["2026-11", "2026-10", "2026-09"], month: "2026-11", at: "", missing: false, studio: null, game: null, two: true,
+    games: [{ id: "jump", name: "Cloud Jump", studio: "Pixel Fern", cents: 48_600 }, { id: "bog", name: "Bog Bash", studio: "Marsh Co.", cents: 21_250 }, { id: "old", name: null, studio: null, cents: 320 }] };
+  const fern: PlaysView = { ...plays, at: "pixel-fern", games: plays.games.slice(0, 1), studio: { id: "fern", name: "Pixel Fern", owed: 48_600, people: [{ percent: 70, owed: 34_020 }, { percent: 30, owed: 14_580 }] } };
+  const long = (id: string) => id.padEnd(24, "0");
+  /** An account that brought this many cents. */
+  const account = (id: string, cents: number, hours: number, held: number | null = null): PlaysAccount => ({ id: long(id), own: false, held, made: "2026-11-02T18:00:00Z", seconds: hours * 3600, weight: cents + "0".repeat(9) });
+  const crowd = Array.from({ length: 101 }, (_, n) => account("p" + n, 470, 20));
+  const jump = (more: Partial<PlaysGame> = {}): PlaysView => ({ ...fern, game: { id: "jump", name: "Cloud Jump", cents: 48_600, weight: 48_600 + "0".repeat(9), left: 48_600, more: false,
+    accounts: [account("a", 18_000, 412.5), account("b", 14_000, 390), account("c", 470, 1), account("d", 95, 0.2)], ...more } });
 </script>
 
 <Story asChild name="RukenMoney last month"><RukenMoney {onback} {view} /></Story>
@@ -144,3 +155,24 @@
 <Story asChild name="HeldMoney waits for someone else"><HeldMoney {onback} {onagain} view={holds([{ ...cloud, asked: true, ask: letGo("own") }])} /></Story>
 <Story asChild name="HeldMoney waits and it's your own money"><HeldMoney {onback} {onagain} view={holds([{ ...cloud, asked: true, ask: letGo("first") }])} /></Story>
 <Story asChild name="Desk held money to let go"><Desk view={{ name: "Ava", job: "owner", firstWeek: false, ticked: false, unreported: null, rooms: [] }} desk={{ now, rows: [], asks: [letGo("second")], rest: null, away: null, watch: null, solo: false }} /></Story>
+
+<Story asChild name="HeldPlays pick a game"><HeldPlays {onback} {onagain} {onvisit} view={plays} /></Story>
+<Story asChild name="HeldPlays no month is final"><HeldPlays {onback} {onagain} {onvisit} view={{ ...plays, months: [], month: null, games: [] }} /></Story>
+<Story asChild name="HeldPlays nobody has that address"><HeldPlays {onback} {onagain} {onvisit} view={{ ...plays, at: "pixel-frn", missing: true, games: [] }} /></Story>
+<Story asChild name="HeldPlays a studio"><HeldPlays {onback} {onagain} {onvisit} view={fern} /></Story>
+<Story asChild name="HeldPlays a studio that made nothing"><HeldPlays {onback} {onagain} {onvisit} view={{ ...plays, at: "marsh-co", games: [] }} /></Story>
+<Story asChild name="HeldPlays holding the month"><HeldPlays {onback} {onagain} {onvisit} view={fern} sample={{ what: "month" }} /></Story>
+<Story asChild name="HeldPlays a game"><HeldPlays {onback} {onagain} {onvisit} view={jump()} /></Story>
+<Story asChild name="HeldPlays ticked"><HeldPlays {onback} {onagain} {onvisit} view={jump()} sample={{ ticked: [long("a"), long("b")] }} /></Story>
+<Story asChild name="HeldPlays ticked more than is left"><HeldPlays {onback} {onagain} {onvisit} view={jump({ left: 9_000 })} sample={{ ticked: [long("a"), long("b")] }} /></Story>
+<Story asChild name="HeldPlays one is held already"><HeldPlays {onback} {onagain} {onvisit} view={jump({ left: 30_600, accounts: [account("a", 18_000, 412.5, 18_000), account("b", 14_000, 390), account("c", 470, 1)] })} sample={{ ticked: [long("b")] }} /></Story>
+<Story asChild name="HeldPlays whose it is"><HeldPlays {onback} {onagain} {onvisit} view={jump()} sample={{ who: long("b") }} /></Story>
+<Story asChild name="HeldPlays asking why"><HeldPlays {onback} {onagain} {onvisit} view={jump()} sample={{ who: long("b"), gate: { phase: "asking", why: "money" } }} /></Story>
+<Story asChild name="HeldPlays after the why"><HeldPlays {onback} {onagain} {onvisit} view={jump()} sample={{ who: long("b"), gate: { phase: "open", why: "money", details: { phone: "+1 ••• ••• 0142", extras: [], places: [] } } }} /></Story>
+<Story asChild name="HeldPlays all of it is held"><HeldPlays {onback} {onagain} {onvisit} view={jump({ left: 0 })} /></Story>
+<Story asChild name="HeldPlays as many as one press takes"><HeldPlays {onback} {onagain} {onvisit} view={jump({ accounts: crowd, more: true })} sample={{ ticked: crowd.slice(1).map(({ id }) => id) }} /></Story>
+<Story asChild name="HeldPlays shares that differ"><HeldPlays {onback} {onagain} {onvisit} view={jump({ accounts: null })} /></Story>
+<Story asChild name="HeldPlays no plays"><HeldPlays {onback} {onagain} {onvisit} view={jump({ accounts: [] })} /></Story>
+<Story asChild name="HeldPlays holding"><HeldPlays {onback} {onagain} {onvisit} view={jump()} sample={{ ticked: [long("a"), long("b")], what: "ticked", reason: "plays", note: cloud.note! }} /></Story>
+<Story asChild name="HeldPlays nothing written"><HeldPlays {onback} {onagain} {onvisit} view={{ ...jump(), two: false }} sample={{ what: "game", says: "Pick what they read, and write your note first." }} /></Story>
+<Story asChild name="HeldPlays saving"><HeldPlays {onback} {onagain} {onvisit} view={jump()} sample={{ what: "game", reason: "check", note: cloud.note!, saving: true }} /></Story>

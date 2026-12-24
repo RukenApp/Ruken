@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { broughtCents, broughtTo, canTick, holdParts, isHoldReason, reasonHeld, stillOwed, tickedCents, type OwedLine } from "../../../src/features/money/holds.ts";
+import { broughtCents, broughtTo, canTick, heldCents, holdParts, isHoldReason, reasonHeld, stillOwed, tickedCents, type OwedLine } from "../../../src/features/money/holds.ts";
 import { sharePool, type PoolMonth } from "../../../src/features/money/month.ts";
 
 // Every expected number was worked out apart from the code.
@@ -76,6 +76,18 @@ describe("what a hold takes from each", () => {
     [1175n, [705, 0], [705n, 0n]], [1175n, [100, 470], [100n, 470n]], [0n, [705, 470], [0n, 0n]], [-5n, [705, 470], [0n, 0n]],
   ] as const)("%s of a studio shared 60 and 40", (all, owed, parts) => {
     expect(holdParts(all, [{ percent: 60, owed: owed[0] }, { percent: 40, owed: owed[1] }])).toEqual([...parts]);
+  });
+});
+
+describe("what the page says a hold comes to", () => {
+  const people = [{ percent: 60, owed: 705 }, { percent: 40, owed: 470 }];
+  it.each([
+    ["all that is left of the share", 856n, undefined, people, 856], ["what the ticked accounts brought", 856n, 671n, people, 671],
+    // Another hold has some of it.
+    ["no more than is left", 185n, 671n, people, 185], ["no more than is still owed", 856n, 671n, [{ percent: 60, owed: 100 }, { percent: 40, owed: 0 }], 100],
+    ["nothing", 0n, 671n, people, 0],
+  ])("is %s", (_, left, brought, who, all) => {
+    expect(heldCents(left, who, brought)).toBe(all);
   });
 });
 

@@ -21,4 +21,5 @@ export * from "./rooms/money.browser.ts";
 export * from "./rooms/close.browser.ts";
 export * from "./rooms/disputes.browser.ts";
 export * from "./rooms/holds.browser.ts";
+export * from "./rooms/plays.browser.ts";
 export type * from "./views.ts";

@@ -165,3 +165,25 @@ export async function heldMoney(now: Date) {
       accounts: accounts.map(({ cents, user }) => ({ made: user.createdAt, cents })), until: ends.length && last < Infinity ? new Date(last) : null };
   });
 }
+
+/** The same for a page that only looks, so it waits for nobody's turn. The press that holds reads it again. */
+export const studioNow = (studio: string, month: Month) => studioMonth(prisma(), studio, month);
+
+/** Who has the page at this address. */
+export const studioAt = async (handle: string) => (await prisma().makerPage.findUnique({ where: { handle }, select: { userId: true } }))?.userId ?? null;
+
+/** What games got of a final month's pool, the most first: every studio's, one studio's, or one game. */
+export async function gameShares(month: Month, { studio, game, most }: { studio?: string; game?: string; most: number }) {
+  const rows = await prisma().poolShare.findMany({ where: { period: month, kind: "play", makerUserId: studio, gameId: game, amountCents: { gt: 0 } }, orderBy: [{ amountCents: "desc" }, { gameId: "asc" }], take: most,
+    select: { gameId: true, makerUserId: true, amountCents: true, game: { select: { name: true } } } });
+  return rows.map(({ gameId, makerUserId, amountCents, game }) => ({ id: gameId!, name: game?.name ?? null, studio: makerUserId, cents: Number(amountCents) }));
+}
+
+/** The accounts behind a game's share, up to `most` of them, the ones who brought the most first: when each was made, and never whose it is. `accounts` is null when nobody can say any more what each brought. */
+export async function playsBehind(studio: string, month: Month, gameId: string, most: number) {
+  const db = prisma(), share = await gameMonth(db, studio, month, gameId);
+  if (!share) return null;
+  const { cents, weight, left } = share, all = await share.accounts(), shown = all?.slice(0, most) ?? [];
+  const made = new Map((await db.user.findMany({ where: { id: { in: shown.map(({ userId }) => userId) } }, select: { id: true, createdAt: true } })).map(({ id, createdAt }) => [id, createdAt]));
+  return { cents, weight, left, more: (all?.length ?? 0) > most, accounts: all && shown.map(one => ({ ...one, made: made.get(one.userId)! })) };
+}

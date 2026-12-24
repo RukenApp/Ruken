@@ -6,7 +6,7 @@ export * from "./calendar.ts";
 export * from "./rules.ts";
 export * from "./split.ts";
 export * from "./pay-state.ts";
-export { HOLD_REASONS, type HoldReason } from "./holds.ts";
+export { broughtCents, canTick, heldCents, HOLD_REASONS, tickedCents, type HoldReason, type Sharer as HoldSharer } from "./holds.ts";
 export type { LastPay } from "./last-pay.ts";
 export { default as LastPayLines } from "./LastPayLines.svelte";
 export type * from "./shares.ts";
