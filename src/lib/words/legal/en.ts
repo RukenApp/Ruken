@@ -1,9 +1,15 @@
-import { ADULT_AGE, MIN_AGE, CODE_LIFETIME_MS, DELETION_WAIT_DAYS, KEY_UNUSED_DAYS, PENDING_MS, SESSION_SECONDS, STAFF_SESSION_SECONDS, WELCOME_BACK_MAX_AGE_SECONDS } from "../../account-rules.ts";
+import { ADULT_AGE, MIN_AGE, QUEBEC_MIN_AGE, CODE_LIFETIME_MS, DELETION_WAIT_DAYS, KEY_UNUSED_DAYS, PENDING_MS, SESSION_SECONDS, STAFF_SESSION_SECONDS, WELCOME_BACK_MAX_AGE_SECONDS } from "../../account-rules.ts";
 import { words as common } from "../en.ts";
 
 const sessionDays = SESSION_SECONDS / 86400;
 const pendingMinutes = PENDING_MS / 60000;
 
+// A line under NOT LIVE YET is about code that isn't on main. Before the pages' dates move, that code merges and the mark goes, or the
+// line goes. tests/features/pages/legal-words.test.ts holds the two together. What a mark waits for:
+// - AI checks: Units A to D and H of the AI moderation spec, and its switch. Names and links are Unit F, pictures G, clips J1 and J2,
+//   questions to a maker I, hiding posts E, someone in danger M.
+// - store: Slice 9's spec, decision 27. COVERED_SINCE is set in the same commit. Deleting what games told us is its Unit N3.
+// - deleting an account, leftovers: the purge that also clears a live game's waiting version.
 export const words = {
   locale: "en",
   terms: {
@@ -12,7 +18,7 @@ export const words = {
     intro: "These are the rules for using Ruken. By making an account, you agree to them.",
     short: [
         "One account per person. Sign in with your phone number and a password. Keep your code to yourself: Ruken never asks for it.",
-        "Games run in your browser. Your saves stay with your account. A game can be taken down; if it is, your saves are kept.",
+        "Games run in your browser, and your saves stay there. We don't have a copy, so they don't follow you to another phone or computer. A game can be taken down.",
         "Extras and season passes are yours to keep, even if the maker takes them out of the store. They can't be refunded.",
         `Free while Ruken is in public beta. ${common.join.price}`,
         "Reviews, talks, clips and your page are yours. You let Ruken show them on Ruken. We take down what breaks the rules.",
@@ -31,7 +37,7 @@ export const words = {
     who: {
       title: "Who can join",
       bullets: [
-        `You must be ${MIN_AGE} or older to make an account.`,
+        `You must be ${MIN_AGE} or older to make an account, or ${QUEBEC_MIN_AGE} or older if you live in Quebec.`,
         "Sign-up is open to phone numbers in the United States and Canada.",
         "One person, one account. Use a phone number that's yours.",
         `If you're under ${ADULT_AGE}, you don't see games made for adults.`,
@@ -109,7 +115,9 @@ export const words = {
         "Membership is free during the public beta. We don't take a card or payment method.",
         "We count how long members play each game, so we can pay the people who made it.",
         "Ruken has no ads, and no game on Ruken may have ads. We don't sell what we know about you.",
-        `You can delete your account at any time. ${DELETION_WAIT_DAYS} days later, your details are gone.`,
+        // NOT LIVE YET (AI checks)
+        "An AI made by OpenAI may check what you post. We don't tell it who posted it.",
+        `You can delete your account at any time. ${DELETION_WAIT_DAYS} days later, your details are gone, apart from a few records we keep.`,
       ],
     keep: {
       title: "What we keep",
@@ -118,22 +126,55 @@ export const words = {
         "Your password. We keep it scrambled, so nobody at Ruken can read it.",
         "Your name. The name you give when you join. People who follow you, your friends and anyone who sees your games see it.",
         "Your address. We make one from your name, so friends can find you and send you games.",
-        `Your age. We ask for your date of birth to check you're ${MIN_AGE} or older. We keep only the day you turn ${ADULT_AGE}, so we know if you're under ${ADULT_AGE}. If you're under ${MIN_AGE}, we keep nothing you typed.`,
+        `Your age. We ask for your date of birth to check you're ${MIN_AGE} or older, or ${QUEBEC_MIN_AGE} or older in Quebec. We keep only the day you turn ${ADULT_AGE}, so we know if you're under ${ADULT_AGE}. If you're too young to join, we keep nothing you typed.`,
+        "Where you live. We keep your country, and your state or province. It tells us how old you must be to join.",
+        "If Ruken isn't open in your country yet. You can ask us to tell you when it opens. Then we keep your phone number and your country, to send you one text.",
         `While you sign up. Until you type the code we texted, we keep your number, your scrambled password and the day you turn ${ADULT_AGE}, for up to ${pendingMinutes} minutes.`,
         `Where you're signed in. For each phone or computer you sign in on, we keep its internet address and the name of its browser. A sign-in lasts ${sessionDays} days after you last used Ruken, or until you sign out.`,
         `Your computers. If you let a computer use your Ruken (npx ruken sign-in), we keep its name, a scrambled copy of its key, and when it was let in and last used. A key stops working after ${KEY_UNUSED_DAYS} days unused, or when you remove it. Changing or resetting your password removes every computer.`,
         `While a computer asks to sign in. We keep the city and country it asked from, to show you before you say Yes. The code works for ${CODE_LIFETIME_MS / 60000} minutes, and old codes are cleared out as new ones come in.`,
         "Your member page. We keep your name and member address, one line about you, any picture, banner and links you add, and the order of your sections. If you put your page up, anyone can see your name and address. The counts are plain totals.",
-        "Pictures and banners. A new picture or banner shows at once. Nobody at Ruken looks at it first. Anyone can report a page, and then a person at Ruken looks. We send your pictures to no outside checker.",
-        "Links. We check the address of a new link against our own rules before anyone else sees it. We send it to nobody. If it doesn't pass, a person at Ruken looks at it.",
+        // NOT LIVE YET (AI checks, pictures): until then it ends "We send your pictures to no outside checker."
+        "Pictures and banners. A new picture or banner shows at once. Nobody at Ruken looks at it first. Anyone can report a page, and then a person at Ruken looks.",
+        // NOT LIVE YET (AI checks, names and links): until then its second sentence is "We send it to nobody."
+        "Links. We check the address of a new link against our own rules before anyone else sees it. If it doesn't pass, a person at Ruken looks at it.",
         "Your inbox. We work out your inbox from things already on Ruken: answers to you, likes, follows, and games you follow or wishlisted. We keep when you last looked and which kinds you asked us to flag.",
-        "Questions to a maker. When you ask a maker for help, the maker's team can read your question and what you write after it. Ruken staff read it only if you or the maker report something in it. We delete it when you delete your account.",
+        // NOT LIVE YET (AI checks, questions to a maker): until then without ", or if our AI hides it"
+        "Questions to a maker. When you ask a maker for help, the maker's team can read your question and what you write after it. Ruken staff read it only if you or the maker report something in it, or if our AI hides it. We delete it when you delete your account.",
         "You can report anyone's page. We keep which page, your reason, any words you wrote and when. Only staff read the report. You can choose to mute the person once the report goes through.",
         "Reports. When you report something, we keep a note of what we decided for 90 days so we can tell you. We never tell anyone who made a report.",
         "When Ruken acts. If we send a game back, take something down, give a warning or pause an account, we keep what we did, when and why. Staff can also write notes about an account. We keep these after an account is deleted. They name the account by a code, and we hide phone numbers, emails and birth dates that staff type.",
         "If we tell you about something we decided, the message stays in your inbox for 90 days. If you ask us to look again, we delete your words with your account.",
         "If we close an account for good, we keep a scrambled copy of its phone number, so it can't be used to join again. We keep it after the account is deleted.",
-        `Harm to a child. If a picture or banner could harm a child, we lock it away and may report it to the CyberTipline, as the law asks. We keep the picture and who put it up, with their name, address on Ruken, phone number, the day they turn ${ADULT_AGE}, country and region, when they joined, the email they pay with if there is one, and up to 50 sign-ins with the internet address, the kind of device and roughly where. We keep this after the account is deleted. If we locked it by mistake and reported nothing, we clear those details about the person, and our locked copy of the picture, a week after we find the mistake. We wait longer while another picture of theirs is locked or was reported. After that we keep only a note that it was locked, with a code for the account.`,
+        `Harm to a child. If a picture or banner could harm a child, we lock it away and may report it to the CyberTipline, as the law asks. We keep the picture and who put it up, with their name, address on Ruken, phone number, the day they turn ${ADULT_AGE}, country and region, when they joined, the email they pay with if there is one, and up to 50 sign-ins with the internet address, the kind of device and roughly where. We keep this after the account is deleted.`,
+        // NOT LIVE YET (AI checks)
+        "We do the same with a review, an answer, a talk or a reply that our AI finds could harm a child.",
+        "If we locked something by mistake and reported nothing, we clear those details about the person, and our locked copy, 7 days after we find the mistake. We wait longer while something else of theirs, or the same picture, is locked or was reported. After that we keep only a note that it was locked, with a code for the account.",
+        // NOT LIVE YET (store)
+        "What you buy. We keep what you bought, when, and what it cost. If you delete your account, we keep the sale without your name, so the people who made it can be paid.",
+      ],
+    },
+    // NOT LIVE YET (AI checks): this whole part. A line that names more waits for that too.
+    checks: {
+      title: "How we check what you post",
+      text: "Most of what you post shows at once. After that, an AI made by OpenAI may check it for us. We don't tell it who posted it.",
+      bullets: [
+        "What you write. The AI reads reviews, answers, talks and replies. We take out phone numbers, emails and birth dates that we find. With your words we send which game they're about, and what you were answering.",
+        // NOT LIVE YET (AI checks, names and links)
+        `Your name, your line and your links. The AI reads them too. For a link, it gets the title and the address, and it doesn't open the link. If you're under ${ADULT_AGE}, we don't send your links.`,
+        // NOT LIVE YET (AI checks, pictures)
+        `Pictures and banners. We send a copy without hidden details, like where it was taken. If you're under ${ADULT_AGE}, nobody else sees your picture, so we don't send it.`,
+        // NOT LIVE YET (AI checks, clips)
+        "Clips. While we get a new clip ready, the AI looks at still pictures from it, and turns what is said into words. If it can't, a person at Ruken looks instead.",
+        // NOT LIVE YET (AI checks, questions to a maker)
+        "Questions to a maker. The AI checks these for two things only: harm to a child, and scams.",
+        "If something looks wrong, a person at Ruken looks. If it could harm a child, we hide it until then.",
+        // NOT LIVE YET (AI checks, hiding posts)
+        "We may also hide other posts that are clearly bad until a person looks. Then we tell you why.",
+        "What the AI can't do. It never closes an account, deletes anything or gives a warning. A person decides. It doesn't see everything, so please report what looks wrong.",
+        "What is kept. OpenAI keeps what we send for up to 30 days, to stop misuse. It can keep it longer if the law asks, or to protect someone from harm. It doesn't use it to teach its AI. We keep what the AI answered, with a code for the post.",
+        // NOT LIVE YET (AI checks, someone in danger)
+        "If you may be in danger. If something you post sounds like you may hurt yourself, a person at Ruken may write to you. If we think your life is in danger, we may tell emergency services what we know.",
       ],
     },
     safe: {
@@ -153,7 +194,6 @@ export const words = {
       bullets: [
         "Twilio sends our texts. We only text codes, notes about your account, and a teen's ask to their parent.",
         "Reply STOP to stop texts, or HELP for help. Message and data rates may apply.",
-        "We keep a note that a text went out and when. That note doesn't hold your number.",
         "Sign-up is open to phone numbers in the United States and Canada.",
       ],
     },
@@ -171,6 +211,14 @@ export const words = {
         "Each time you press Play, we keep which game, when, and your account if you're signed in.",
         "This is how we measure play time. Members' play time decides how their money is shared between makers, and which games come first in the feed.",
         "Games run on their own address, apart from Ruken, and never see your sign-in. A game can talk to other websites its maker named, and those websites see your internet address, as any website does.",
+        // NOT LIVE YET (store)
+        "What a game learns. A game can ask which of its own extras you have. It never gets your name or your account.",
+        // NOT LIVE YET (store)
+        "Achievements and scores. A game can tell us what you earned, your best scores and your best times. We keep them with your account until you delete it. The maker sees only numbers for all players together, never your name. Your friends can see what you just earned, unless you turn that off in Settings.",
+        // NOT LIVE YET (store)
+        "What happens in a game. If \"Shows what people like\" is on, a game can tell us when something happens, like when you reach a level. We keep the game, what happened, the day and how many times, with your account. The maker sees only numbers for all players together, never your name.",
+        // NOT LIVE YET (store, deleting what games told us)
+        "Your choice is for the browser you're using. If you turn \"Shows what people like\" off, we stop there at once. If you're signed in, we also delete everything games told us this way about your account.",
       ],
     },
     feed: {
@@ -246,6 +294,8 @@ export const words = {
         "GitHub, for makers only, lets Ruken read the repositories they pick.",
         "Sentry helps us find errors.",
         "PostHog counts visits in the EU.",
+        // NOT LIVE YET (AI checks)
+        "OpenAI's AI may check what people post.",
       ],
     },
     errors: {
@@ -258,7 +308,7 @@ export const words = {
     },
     long: {
       title: "How long we keep it",
-      text: "While you have an account, we keep what this page lists.",
+      text: "While you have an account, we keep what this page lists. Some of it goes sooner, where this page says so. \"Deleting your account\" says what stays after that.",
     },
     choices: {
       title: "Your choices",
@@ -272,7 +322,7 @@ export const words = {
     under: {
       title: `Under ${ADULT_AGE}`,
       bullets: [
-        `Ruken is for people ${MIN_AGE} and up. If you're under ${MIN_AGE}, you can't make an account.`,
+        `Ruken is for people ${MIN_AGE} and up, or ${QUEBEC_MIN_AGE} and up in Quebec. If you're younger, you can't make an account.`,
         `If you're under ${ADULT_AGE}, or we don't know your age, you don't see games made for adults.`,
         "We keep the same details about you as about anyone else, and your asks for a parent's yes, and nothing more.",
         `If you're under ${ADULT_AGE}, your page is for friends only. Others see just your name, address, counts and Follow. Nobody else, even a friend, sees your picture, banner or links. Only signed-in members can find you in Search, and only by your whole address.`,
@@ -283,10 +333,20 @@ export const words = {
       title: "Deleting your account",
       bullets: [
         `When you delete your account, your membership ends at once. You're signed out everywhere, and every computer you let in is removed. You have ${DELETION_WAIT_DAYS} days to change your mind: just sign in again.`,
-        `After ${DELETION_WAIT_DAYS} days, we remove your phone number, email, name and age, your page, photo and links, your GitHub connection and your list of games. Your games come off Ruken, with their files and clips. Two things can stay: a scrambled copy of your phone number, if we closed your account for good, and what we keep when a picture or banner could harm a child.`,
+        `After ${DELETION_WAIT_DAYS} days, we remove your phone number, email, name and age, where you live, your page, photo and links, your reviews, answers, talks and replies, your GitHub connection and your list of games.`,
         "At the same time, we remove your banner, section choices and What friends see switches. We clear blocks, mutes and restrictions in both directions.",
-        "Some records stay, with no phone number or email on them: payments, play time, which agreement a maker agreed to, and that texts went out. We need them to keep our money records right. What we did about your account and why, and staff notes about it, stay too. They name your account by a code.",
-        "If you made games, each game's name and line, the GitHub repository it came from, and staff notes about it stay too. A repository's name often holds your GitHub name.",
+        "If you made games, the ones that are out stay on Ruken, and Ruken looks after them. The others come off, with their files, clips and pictures.",
+        // NOT LIVE YET (deleting an account, leftovers)
+        "A new version of a game that still waits for our check goes too.",
+        "A few records stay. They name your account by a code, not by your name, phone number or email.",
+        "What stays about money and play: your payments, and which games you played and when. We need them to pay the people who made the games.",
+        "What stays about your account: the days you joined and left, if we sent you a launch email, and which maker agreement you said yes to.",
+        "What stays about what we decided: what we did about your account and why, and what staff wrote about it.",
+        // NOT LIVE YET (AI checks)
+        "What our AI answered about your posts stays too, with a code for each post.",
+        "If you made games: each game's name, what you wrote about it, the GitHub repository it came from, and staff notes about it. A repository's name often holds your GitHub name.",
+        "If we closed your account for good, we also keep a scrambled copy of your phone number.",
+        "If something you put up could harm a child, we also keep what this page lists under \"Harm to a child\". That has your name and phone number on it.",
         "Twilio keeps its own records under its own rules.",
       ],
     },
@@ -320,14 +380,16 @@ export const words = {
     choices: { title: "Your choices" },
     working: { title: "Keeps Ruken working", line: "Signing in, your language and your cookie choices.", always: "Always on" },
     breaks: { title: "Finds what breaks", line: "Tells us when a screen fails, so we can fix it." },
-    likes: { title: "Shows what people like", line: "Which screens people use, never who you are." },
+    // NOT LIVE YET (store): until then "Which screens people use, never who you are."
+    likes: { title: "Shows what people like", line: "Which screens people use, and what happens in the games you play." },
     use: {
       title: "The cookies we use",
       text: "Ruken uses these cookies to keep things working. You choose whether Sentry finds what breaks and PostHog counts visits in the EU.",
     },
     long: {
       title: "How long they last",
-      text: "Turning a switch off stops that tool at once and removes what it kept in your browser.",
+      // NOT LIVE YET (store, deleting what games told us): the last sentence
+      text: "Turning a switch off stops that tool at once and removes what it kept in your browser. Your choices are for this browser. Pick again on another phone or computer. Turning off \"Shows what people like\" while you're signed in also deletes what games told us happened while you played.",
     },
     saved: "Saved",
   },

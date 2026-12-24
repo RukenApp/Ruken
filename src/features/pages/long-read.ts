@@ -26,7 +26,7 @@ export function termsSections({ terms }: LegalWordsShape): Part[] {
 
 export function privacyParts(words: LegalWordsShape): Part[] {
   const { privacy } = words;
-  return (["keep", "safe", "age", "texts", "membership", "play", "feed", "clip", "friends", "wish", "reviews",
+  return (["keep", "checks", "safe", "age", "texts", "membership", "play", "feed", "clip", "friends", "wish", "reviews",
     "testing", "makers", "cookies", "share", "errors", "logs", "long", "choices", "under", "delete", "changes"] as const)
     .map((id): Part => {
       const part = { id, ...privacy[id], inContents: ["keep", "age", "share", "texts", "choices", "delete"].includes(id) };

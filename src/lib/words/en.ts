@@ -401,7 +401,8 @@ export const words = {
     title: "Cookies",
     line: "A few always stay, so you can sign in and play. These two are up to you.",
     breaks: { title: "Finds what breaks", line: "Tells us when a screen fails." },
-    likes: { title: "Shows what people like", line: "Which screens people use, never who you are." },
+    // NOT LIVE YET (store): until then "Which screens people use, never who you are."
+    likes: { title: "Shows what people like", line: "Which screens people use, and what happens in the games you play." },
     note: "No ads. We never sell your data.",
     save: "Save",
     keep: "What always stays",

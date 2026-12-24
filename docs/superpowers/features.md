@@ -282,7 +282,10 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - `tests/journeys/legal.pw.ts` › `sign-up links to the terms and to privacy, and the keyboard alone reaches them`
 - `tests/journeys/legal.pw.ts` › `the Privacy page names what marks, follows, sends, reviews and talks keep`
 - `tests/journeys/legal.pw.ts` › `Privacy explains inbox activity, maker questions and report decisions`
+- `tests/journeys/legal.pw.ts` › `Terms and Privacy say how old you must be, in Quebec too`
+- `tests/journeys/legal.pw.ts` › `Privacy says what the AI is sent and what games tell us, and Cookies says what a no deletes`
 - `tests/journeys/legal.pw.ts` › `the Cookies page lists every cookie and keeps a changed switch`
+- Every change to Terms, Privacy and Cookies that waits for the owner is in one version. What changed and why is in [the owner's reading list](owner-legal-read.md). A line whose code isn't on `main` is marked in `src/lib/words/legal/en.ts`, and the pages' dates can't move while a mark is left: `tests/features/pages/legal-words.test.ts`.
 - `tests/journeys/legal.pw.ts` › `a long read is readable at twice the size on a phone`
 
 ## Help (slice 6)
@@ -574,7 +577,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - Every press that changes something for staff has a row in the manifest, with no list of exceptions left: `tests/staff-rules.test.ts`, and `tests/features/staff/presses.pg.ts` for what each writes in the Record.
 - Each link in Child safety says what it opens: `tests/stories/child-safety.pw.ts`.
 - A preview has a refund that waits for Money, on Test Case Reported: `tests/scripts/seed.pg.ts`.
-- Privacy and Terms say what Slice 8 keeps, and the live lines it made untrue are corrected: `tests/journeys/legal.pw.ts`. Gate 6 still needs the owner's reading of those lines and of Slice 7's before the dates change. Both lists are in the [Slice 8 spec](specs/2026-12-21-slice-8-staff-design.md#gate-6-hand-back-for-the-owner).
+- Privacy and Terms say what Slice 8 keeps, and the live lines it made untrue are corrected: `tests/journeys/legal.pw.ts` › `Privacy and Terms say what Ruken keeps when it acts, and what stays after an account is deleted`. Gate 6 still needs the owner's reading of those lines and of Slice 7's before the dates change. Both lists are in the [Slice 8 spec](specs/2026-12-21-slice-8-staff-design.md#gate-6-hand-back-for-the-owner).
 
 ## Public pages
 

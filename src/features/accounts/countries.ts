@@ -3,7 +3,7 @@
 // https://www.twilio.com/docs/verify/verify-countries-and-regions-deliverability
 // A region may ask for an older age than MIN_AGE to make an account (Quebec, owner 2026-12-23).
 // Dialing and language data from mledoze/countries, ISO codes and subdivisions from pycountry.
-import { MIN_AGE } from "../../lib/account-rules.ts";
+import { MIN_AGE, QUEBEC_MIN_AGE } from "../../lib/account-rules.ts";
 
 export interface CountryEntry {
   code: string;
@@ -85,7 +85,7 @@ export const COUNTRIES: readonly CountryEntry[] = [
     { code: "NU", name: "Nunavut" },
     { code: "ON", name: "Ontario" },
     { code: "PE", name: "Prince Edward Island" },
-    { code: "QC", name: "Quebec", minAge: 14 },
+    { code: "QC", name: "Quebec", minAge: QUEBEC_MIN_AGE },
     { code: "SK", name: "Saskatchewan" },
     { code: "YT", name: "Yukon" },
   ] },

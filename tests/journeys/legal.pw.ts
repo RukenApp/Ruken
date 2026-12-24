@@ -280,7 +280,7 @@ test("Privacy explains inbox activity, maker questions and report decisions", as
   const article = page.getByRole("article");
   for (const line of [
     "Your inbox. We work out your inbox from things already on Ruken: answers to you, likes, follows, and games you follow or wishlisted. We keep when you last looked and which kinds you asked us to flag.",
-    "Questions to a maker. When you ask a maker for help, the maker's team can read your question and what you write after it. Ruken staff read it only if you or the maker report something in it. We delete it when you delete your account.",
+    "Questions to a maker. When you ask a maker for help, the maker's team can read your question and what you write after it. Ruken staff read it only if you or the maker report something in it, or if our AI hides it. We delete it when you delete your account.",
     "Reports. When you report something, we keep a note of what we decided for 90 days so we can tell you. We never tell anyone who made a report.",
   ]) await expect(article).toContainText(line);
 });
@@ -294,12 +294,41 @@ test("Privacy and Terms say what Ruken keeps when it acts, and what stays after 
     "we keep what we did, when and why. Staff can also write notes about an account.",
     "the message stays in your inbox for 90 days",
     "we keep a scrambled copy of its phone number, so it can't be used to join again",
-    "If we locked it by mistake and reported nothing, we clear those details about the person, and our locked copy of the picture, a week after we find the mistake.",
-    "Two things can stay: a scrambled copy of your phone number",
-    "What we did about your account and why, and staff notes about it, stay too.",
+    "If we locked something by mistake and reported nothing, we clear those details about the person, and our locked copy, 7 days after we find the mistake.",
+    "They name your account by a code, not by your name, phone number or email.",
+    "what we did about your account and why, and what staff wrote about it",
+    "the ones that are out stay on Ruken, and Ruken looks after them",
+    "If we closed your account for good, we also keep a scrambled copy of your phone number.",
+    "That has your name and phone number on it.",
   ]) await expect(article.getByText(phrase)).toBeVisible();
   await openApp(page, "/terms");
   await expect(article.getByText("Sometimes we can't give the full reason, for example when the law or someone's safety is involved.")).toBeVisible();
+});
+
+test("Terms and Privacy say how old you must be, in Quebec too", async ({ page }) => {
+  const article = page.getByRole("article");
+  await openApp(page, "/terms");
+  await expect(article.getByText("You must be 13 or older to make an account, or 14 or older if you live in Quebec.")).toBeVisible();
+  await openApp(page, "/privacy");
+  for (const phrase of ["to check you're 13 or older, or 14 or older in Quebec", "Ruken is for people 13 and up, or 14 and up in Quebec."])
+    await expect(article.getByText(phrase)).toBeVisible();
+});
+
+test("Privacy says what the AI is sent and what games tell us, and Cookies says what a no deletes", async ({ page }) => {
+  await openApp(page, "/privacy");
+  const article = page.getByRole("article");
+  await expect(article.getByRole("heading", { name: legal.privacy.checks.title })).toBeVisible();
+  for (const phrase of [
+    "We take out phone numbers, emails and birth dates that we find.",
+    "OpenAI keeps what we send for up to 30 days",
+    "It never closes an account, deletes anything or gives a warning.",
+    "OpenAI's AI may check what people post.",
+    "A game can tell us what you earned, your best scores and your best times.",
+    "a game can tell us when something happens, like when you reach a level",
+    "Your choice is for the browser you're using.",
+  ]) await expect(article.getByText(phrase)).toBeVisible();
+  await openApp(page, "/cookies");
+  await expect(article.getByText("while you're signed in also deletes what games told us happened while you played")).toBeVisible();
 });
 
 test("the Cookies page lists every cookie and keeps a changed switch", async ({ page }) => {

@@ -17,7 +17,7 @@ export function articleOf(html: string): string[] {
 }
 
 /**
- * The words of a legal page, as ruken.io showed them on 2026-12-22, before these pages moved into the public frame. A change
+ * The words of a legal page. They began as what ruken.io showed on 2026-12-22, before these pages moved into the public frame. A change
  * made to those words on purpose changes the file too.
  */
 export function legalText(name: "terms" | "privacy" | "cookies" | "maker-agreement"): string[] {

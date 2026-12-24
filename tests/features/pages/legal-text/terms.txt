@@ -3,12 +3,12 @@ Changed on December 20, 2026
 This is a draft. A lawyer has not checked it yet. It says how Ruken works today, and it will change before Ruken's public launch.
 The short version
 One account per person. Sign in with your phone number and a password. Keep your code to yourself: Ruken never asks for it.
-Games run in your browser. Your saves stay with your account. A game can be taken down; if it is, your saves are kept.
+Games run in your browser, and your saves stay there. We don't have a copy, so they don't follow you to another phone or computer. A game can be taken down.
 Extras and season passes are yours to keep, even if the maker takes them out of the store. They can't be refunded.
 Free while Ruken is in public beta. $9.99 a month from launch. You won't be charged unless you add a payment method.
 Reviews, talks, clips and your page are yours. You let Ruken show them on Ruken. We take down what breaks the rules.
 Makers own their games and agree to the maker deal in Studio. Every game is played by a person before it goes out.
-Tell us with Report a problem. We can pause an account that breaks the rules, and we tell you why.
+Tell us with Report a problem. We can pause an account that breaks the rules, and we tell you why. Sometimes we can't give the full reason, for example when the law or someone's safety is involved.
 These are the rules for using Ruken. By making an account, you agree to them.
 What Ruken is
 Ruken is a place to find and play games in your browser.
@@ -16,7 +16,7 @@ Watching is free. Anyone can watch the feed without an account.
 Playing needs a membership. Some games are free for everyone, and they say so.
 Makers put their games on Ruken. Each maker has a page with their games and links.
 Who can join
-You must be 13 or older to make an account.
+You must be 13 or older to make an account, or 14 or older if you live in Quebec.
 Sign-up is open to phone numbers in the United States and Canada.
 One person, one account. Use a phone number that's yours.
 If you're under 18, you don't see games made for adults.

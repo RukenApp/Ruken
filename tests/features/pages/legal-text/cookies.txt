@@ -11,7 +11,7 @@ Always on
 Finds what breaks
 Tells us when a screen fails, so we can fix it.
 Shows what people like
-Which screens people use, never who you are.
+Which screens people use, and what happens in the games you play.
 The cookies we use
 Ruken uses these cookies to keep things working. You choose whether Sentry finds what breaks and PostHog counts visits in the EU.
 rk_consent
@@ -29,4 +29,4 @@ Staff sign-in. If you work at Ruken, we keep a second sign-in on this device whi
 rk_welcome_back
 Says "Welcome back" once, after you undo deleting your account. 5 minutes.
 How long they last
-Turning a switch off stops that tool at once and removes what it kept in your browser.
+Turning a switch off stops that tool at once and removes what it kept in your browser. Your choices are for this browser. Pick again on another phone or computer. Turning off "Shows what people like" while you're signed in also deletes what games told us happened while you played.
