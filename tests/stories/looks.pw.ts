@@ -314,6 +314,14 @@ test("the Record's filters stay where they are while lines load", async ({ page 
   expect(new Set(tops).size, String(tops)).toBe(1);
 });
 
+test("a line of the Record from an earlier day says the day in full, and fits a small phone", async ({ page }) => {
+  await open(page, "Record ready", { width: 360, height: 640 });
+  const line = page.locator("li[data-line]", { hasText: "Sam took Bog Bash down" });
+  await expect(line).toContainText("December 21, 2026 · 4:30 PM CST");
+  expect(await line.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await expect(page.locator("li[data-line]").first()).not.toContainText("2026");
+});
+
 test("a small phone shows a whole line of the Record, and says who sees what under the lines", async ({ page }) => {
   await open(page, "Record ready", { width: 360, height: 640 });
   await expect(page.locator("li[data-line]").first()).toBeInViewport({ ratio: 1 });
@@ -375,9 +383,9 @@ test("someone with strikes can still be added to staff, and the card says how ma
   await expect(card.getByRole("button", { name: "Add them" })).toBeEnabled();
 });
 
-test("Asks to look again has a heading with its whole name on a phone", async ({ page }) => {
+test("Look again has a heading with its whole name on a phone", async ({ page }) => {
   await open(page, "Appeals ready", { width: 360, height: 640 });
-  await expect(page.getByRole("heading", { level: 1, name: "Asks to look again" })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("heading", { level: 1, name: "Look again" })).toBeInViewport({ ratio: 1 });
 });
 
 test("the staff list says whose calls wait to be looked over", async ({ page }) => {

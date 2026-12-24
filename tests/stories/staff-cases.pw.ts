@@ -110,7 +110,7 @@ test("the room list says how many child safety cases to report, with room round 
   await expect(page.locator("main")).toContainText("2 to report, the first locked");
 });
 
-for (const [name, said] of [["CaseScreen AI resting", "Ruken AI is resting, so this one is yours to decide."], ["ReportCase AI hasn't looked", "Our AI hasn't looked."]] as const)
+for (const [name, said] of [["CaseScreen AI resting", "Our AI is resting, so this one is yours to decide."], ["ReportCase AI hasn't looked", "Our AI hasn't looked."]] as const)
   test(`with nothing from our AI there is one quiet line under the call: ${name}`, async ({ page }) => {
     await open(page, name);
     const line = page.locator("p[data-ai]"), call = page.locator(".tile", { has: page.getByRole("heading", { name: "Your call" }) });

@@ -249,6 +249,8 @@ Setting, changing or ending a job writes `StaffMember` and replaces that account
 
 A line holds: `at`; `actor` (`person`, `ai` or `system`); `actorId` and the job held at that moment; `action` (a dotted name such as `report.page.take_down`); `room`; `subjectKind` and `subjectId`; `why`; `doneAlone`; `aiCallId`; and `detail`, a small JSON object.
 
+A game that is sent back keeps what staff typed about each part as its `why`, blotted as every other `why` is. One line holds 500 letters, so longer notes are cut there, and the review keeps them whole. A line about a second yes says what was asked for, such as "Theo asked for a second yes: refund Dana".
+
 **What a line never holds:** a phone number, an email, a birth date, an address, a picture, the words of a post, or a reporter's id. `subjectId` is an opaque id. A unit test builds each line this slice writes and fails on any of those shapes in `detail`.
 
 ### 3.2 Where it lives, and why it cannot be skipped

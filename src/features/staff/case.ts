@@ -3,7 +3,7 @@ import { pickStaffWords } from "../../lib/words/staff/index.ts";
 import { pickWords } from "../../lib/words/index.ts";
 import { GAME_PARTS, heldParts, standing, type Case, type ReviewSnapshot } from "../checks/checks.ts";
 import { ladderFolderOf, languages, mergedAnswers, serverAreas, type HeldAnswers, type Part } from "../games/games.ts";
-import type { Media } from "./views.ts";
+import { momentOf, type Media } from "./views.ts";
 
 const { questions, checks, studio, content, staff, gameFiles } = pickMakerWords("en");
 const { gameCase } = pickStaffWords("en");
@@ -27,7 +27,7 @@ function answers(game: Case) {
     age_rating: [game.ageRating && page.ages[game.ageRating], list(page.marks, game.contentMarks.filter(m => m !== "none")),
       game.contentNote, ...topics].filter(Boolean).join("\n"),
     other_websites: checks.sites(game.connectHosts),
-    release: game.releasedAt?.toLocaleString("en-US", { timeZone: "America/Chicago", timeZoneName: "short" }) ?? questions.now,
+    release: game.releasedAt ? momentOf(game.releasedAt, "en") : questions.now,
   };
 }
 
