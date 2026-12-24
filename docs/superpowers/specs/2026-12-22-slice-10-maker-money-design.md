@@ -200,6 +200,23 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **The ledger's lock comes before the ask's row and before `stillOnStaff()`**, and an ask about money runs with the times of `inLedger()`. That is only for an ask with no account as its subject, as payday's is. For one with an account, `stillOnStaff()` locks `User` rows, and those come before the ledger. `makeAsk()` has no place for a lock yet, and `settleAsk()` has.
 - H1 writes no line in the staff record. I3 writes one for each press, and one for each month in `closed`, whose list the new one ended. `why` is stored as it is given, so I3 cleans it as it does an ask's.
 
+**What Unit H2 adds to section 7.4.**
+
+- **Three steps, two transactions.** `setAside()` takes one payout and answers what to send. `sendNext()` sends it with no lock held. `settlePayout()` writes down the answer. Only a `ready` payout can be set aside, so of two runs at one moment one gets it, and one that is `sending` is never sent again here.
+- **Someone whose earlier payout isn't known yet waits.** `payState()` says `in-flight`, and the payout stays `ready` for the next hour. It isn't one of the hundred, so those behind it aren't held up.
+- **`left_out` keeps the word of `payState()`** as its reason, `failed` keeps whose fault it was or `short`, and what a stopped run leaves out keeps `stopped`.
+- **An hour answers `500`** for an error of ours, for `short`, for three in a row with no clear answer, and when the 8 minutes are over. A refusal, or more than a hundred that are due, is no failure. The answer and the logs hold counts and a payout's id, and nothing about a person.
+- **What an answer is called in `PayoutCall`**: `asking` before the call, in the transaction that sets the money aside, and then `sent:<number>`, `refused:<fault>`, `short`, `seen` or `unsure`. All have `what: send`.
+- **The number of another payout is not believed.** The answer is written down and logged, and the payout stays `sending`.
+
+**What H3, J and I6 have to know from H2.**
+
+- **A second try writes its own `asking` row before the call.** `settlePayout()` counts those rows: with more than one, it writes down `refused` or `short` and moves nothing. H3 also has to look for `seen` among the rows before it tries again or believes `none`.
+- **`settlePayout()` answers `kept` when nothing moved**, also for a payout that was settled meanwhile. A different number for one that has a number is then only in `PayoutCall`.
+- **H3's look-ups join `/jobs/payouts` after `sendNext()`**, and have what is left of the same 8 minutes. The one `.send(` in `payday.ts` has to serve the second tries too, because a test allows only one.
+- **A run is `done` when its last payout moves**, and that is written where it moves. H3 calls `endIfLast()` in the same way. J's purge leaves out a `ready` payout without it, so an approved run whose last person is purged stays `approved`. That holds up no later list.
+- **I6's cash-out isn't sent yet.** `payoutsDue()` takes only `makers` runs, and `setAside()` and a refusal change nothing for a payout with no person.
+
 **What Unit E2 has to know from E1.**
 
 - **`sent` has to be true.** When a phone's number may have changed hands, the code goes to the person's email, and waits for help when there is none. Today `sure()` answers `sent` for all three. E2 makes it say which, so the screen never says `The 6 numbers we texted` about an email, or about nothing at all. The answer goes only to someone who is signed in, and forgot-password goes on saying the same for everyone.
@@ -731,7 +748,7 @@ Held money is taken out of what is owed before this rule runs, and shown on its 
 | Path | On | Does |
 |---|---|---|
 | `/jobs/money` **(new)** | `17 9 * * *`, before `/jobs/purge-accounts` | post payments, refunds, disputes; split longer payments whose last day has passed; look at late payouts; add up play; close a month from the 8th |
-| `/jobs/payouts` **(new)** | `0 * * * *`, after the three there now | look up payouts in flight; send the next ones |
+| `/jobs/payouts` **(new)** | `0 * * * *`, after the four there now | look up payouts in flight; send the next ones |
 
 Each step runs on its own: one that fails is counted and the next still runs, and the path then answers `500` so Cloudflare shows it. **`/jobs/money` begins nothing new after 8 minutes**, as Cloudflare gives it and the purge after it 15 minutes together. Payments end after 4 of them and refunds after 6, so each has time of its own. It gives the provider 20 seconds for each answer and ends a step after 3 in a row without one, says how many it left, and goes on the next day. **The job only stops waiting at 20 seconds, so the real adapter cancels its own call by then**, as a call that hangs keeps a connection the purge needs. In the worker, a job that throws doesn't stop the next one. **With the adapters `off`, both answer `{ idle: true }` before any query.** The job secret guards both, as it does the others. The worker stays at two crons.
 
@@ -1111,7 +1128,7 @@ src/features/staff/money/                       new
 src/lib/words/money/, src/lib/words/moneydesk/  new: {en,index,shape}.ts each
 ```
 
-**Every name this slice adds.** The files in the tree, and the test, story and seed files that sections 9, 10 and 13 name; the twenty tables of 9.1 and an enum for each list of words there; the powers `money_see`, `money_hold`, `money_move` and the rooms `money` and `money_held`; and the functions `postEntry`, `lockLedger`, `postPayments`, `postRefunds`, `releaseLater`, `rollUpPlay`, `closeMonths`, `checkMonth`, `makeFinal`, `sharePool`, `studioTotals`, `statementOf`, `sharesFor`, `payState`, `wayFor`, `askForPayday`, `askAgain`, `buildPayday`, `approvePayday`, `stopPayday`, `peopleOwed`, `whoIsPaid`, `notChecked`, `sendNext`, `settlePayout`, `lookUpPayouts`, `coinflowSaid`, `holdMoney`, `endHold`, `postDisputes`, `fightDispute`, `canGiveBack`, `agreeToGiveBack`, `giveDisputeBack`, `endLostDays`, `fixProblem`, `addFix`, `notSettled`, `mayGo`, `closeMoney`, `stopSelling`, `freshCode`, `poolOf`, `bringerOf`, `rukenReady`, `takeShareChange`, `splitsOf`, `askForShares`, `answerShares`, `shareAskFor`, `studioShares`, `sharedWith`, `publicSplit`, `takingsOf`, `payoutsOf`, `taxFormsOf` and `moneyOn`.
+**Every name this slice adds.** The files in the tree, and the test, story and seed files that sections 9, 10 and 13 name; the twenty tables of 9.1 and an enum for each list of words there; the powers `money_see`, `money_hold`, `money_move` and the rooms `money` and `money_held`; and the functions `postEntry`, `lockLedger`, `postPayments`, `postRefunds`, `releaseLater`, `rollUpPlay`, `closeMonths`, `checkMonth`, `makeFinal`, `sharePool`, `studioTotals`, `statementOf`, `sharesFor`, `payState`, `wayFor`, `askForPayday`, `askAgain`, `buildPayday`, `approvePayday`, `stopPayday`, `peopleOwed`, `whoIsPaid`, `notChecked`, `sendNext`, `payoutsDue`, `setAside`, `settlePayout`, `lookUpPayouts`, `coinflowSaid`, `holdMoney`, `endHold`, `postDisputes`, `fightDispute`, `canGiveBack`, `agreeToGiveBack`, `giveDisputeBack`, `endLostDays`, `fixProblem`, `addFix`, `notSettled`, `mayGo`, `closeMoney`, `stopSelling`, `freshCode`, `poolOf`, `bringerOf`, `rukenReady`, `takeShareChange`, `splitsOf`, `askForShares`, `answerShares`, `shareAskFor`, `studioShares`, `sharedWith`, `publicSplit`, `takingsOf`, `payoutsOf`, `taxFormsOf` and `moneyOn`.
 
 **Every name that is not on `main` yet.** Slice 8's: `AccountPage.svelte`, `WhyGate`, `switches()`, `/staff/set-up`, `/api/staff/asks`, `src/features/staff/refunds.ts`. Slice 9's: `ExtraPurchase`, `MembershipCharge`, `MembershipRefund`, `GameExtra`, `StoreRoom.svelte`, `store.ts`. If one lands under another name, the unit that uses it follows the code.
 
