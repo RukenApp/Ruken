@@ -257,7 +257,7 @@
     .page { --menu-clear: var(--space-5); }
     .page:not(.bare,.bleed) { padding-left: calc(var(--rail-width) + 2 * var(--space-5)); }
     .page:not(.bare,.bleed) :global(header.top[data-state]) { padding-left: var(--edge); }
-    .page.bare :global(header.top[data-state]) { padding-inline: max(var(--edge), (100% - var(--reading-width)) / 2); }
+    .page.bare :global(header.top[data-state]) { padding-inline: max(var(--edge), (100% - var(--top-width, var(--reading-width))) / 2); }
     .page:not(.bare,.bleed) :global(.top .wordmark) { visibility: hidden; }
   }
   /* With no menu the page keeps no room for it, and a toast sits at the bottom edge (site.html #cookiep.saved). */

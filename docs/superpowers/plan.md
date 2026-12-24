@@ -170,6 +170,13 @@ PRs #203 to #276 and Unit M close Slice 8. No vendor is switched on. The AI, pic
 - [ ] Units 9 to 11 and R: a smaller cookie notice, game links with their own title and picture, How we decide (after Slice 8 F and M), a truer `Ready in`
 - [ ] Units N1, N2, 12 and 13, before Ruken's own first game is out: play it with no sign-in, games by kind, and one of them leading Home
 
+**AI moderation** (owner, 2026-12-23: "can all posted text, picture, and video go through AI moderating?", then "yes to Gemini, $25 a month is fine"; its own track after Slice 8, off until the owner presses it; [spec](specs/2026-12-23-ai-moderation-design.md))
+- [ ] Before anything is sent: the owner's own steps, with ready words, on [their page](owner-ai-moderation.md): OpenAI's written answer, a mail address on `ruken.io`, the applications to match known child-abuse pictures, and the key (Gate 3). Then the Privacy lines (Gate 6). The owner said yes to OpenAI on 2026-12-23, as Google's terms bar sites that under-18s are likely to use
+- [ ] Units A to C and K: the hard $25 stop, the checker behind one port, a look in the background after each post, and the made-up examples
+- [ ] Units D to F and I: what staff see and the three switches; hiding clearly bad posts; names, lines and links; help messages, for harm to a child and scams only
+- [ ] Units H, G, J1 and J2: possible harm to a child first, once `t3/wrong-lock-clears` is merged; pictures and banners; a clip's stills and speech; games' clips and pictures. Fan clips' part is Slice 10a's
+- [ ] Unit L, and on: a first period of at least 28 days where the AI only lists, apart from possible harm to a child. Then the owner may let it hide
+
 **Slice 9: Store** (V1 makers' sales; owner, 2026-12-05 07:47 UTC: "we have dlc and subscriptions")
 - [x] The store on the game page: DLC, and subscriptions (in V1, a season pass bought once, never renewing)
 - [x] The buy card from the game page, from Extras while playing, or opened by the game; back in the game with it unlocked

@@ -30,7 +30,9 @@
   let open = $state(start === "menu");
   let opener = $state<HTMLElement | null>(null);
 
-  const rooms = $derived(menu.lines.map((line) => ({ ...line, id: line.href, count: 0 })));
+  // A member's `/` is the feed, so their way to the front page asks for it.
+  const front = $derived(signedIn ? "/?home" : "/");
+  const rooms = $derived(menu.lines.map((line) => ({ ...line, href: line.href === "/" ? front : line.href, id: line.href, count: 0 })));
   const more = $derived({ label: w.menu.more, open: start === "more", parts: menu.more });
   const signIn = $derived(signedIn ? undefined : `/sign-in?next=${encodeURIComponent(next ?? path)}`);
   // Not named `foot`: Wrangler's bundler lifts the snippet of that name over it, and the page fails on the server.
@@ -61,11 +63,11 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -- The menu's own list holds full addresses, and links.test.ts checks each. -->
 <div class="frame rk-solid" data-public-frame data-state={open ? "open" : "closed"} {@attach clearFocus}>
   <a class="skip" href="#the-page" inert={open}>{w.skip}</a>
-  <SiteTopRow home="/" {signIn} menubar={!open} onlanguage={language}>
+  <SiteTopRow home={front} {signIn} menubar={!open} onlanguage={language}>
     {#snippet buttons()}<IconButton icon={open ? "close" : "rooms"} label={open ? w.menu.close : w.menu.open} aria-expanded={open} onclick={press} />{/snippet}
   </SiteTopRow>
   <RoomList look="site" name={w.menu.name} {rooms} current={path} {more} {opener} bind:open>
-    {#snippet head()}<a class="mark" href="/"><Wordmark /></a>{/snippet}
+    {#snippet head()}<a class="mark" href={front}><Wordmark /></a>{/snippet}
     {#snippet foot()}
       {#if signedIn}<a class="line" href="/feed">{w.back}</a>{:else}
         <div class="join">

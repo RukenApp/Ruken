@@ -2,9 +2,10 @@ import { afterEach, beforeEach, expect, it } from "bun:test";
 import pg from "pg";
 import {
   aiBudget, answerSpotCheck, appendRecord, disagreeRate, findingsOf, findingsOn, recordAiCall, recordLines, setAiLimit, spotChecks, tell, unanswered,
-  type NewAiCall, type NewLine, type Press, type See,
+  type FreeAiCall, type NewAiCall, type NewLine, type Press, type See,
 } from "../../../src/features/record/record.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { spendOn } from "../../support/ai-spend.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
 let database: TestDatabase;
@@ -20,14 +21,14 @@ const press: Press = { actorId: "checker", job: "checker", why: "Copied", doneAl
 const line = (over: Partial<NewLine> = {}) => ({
   actor: "person", ...press, at: now, action: "report.page.take_down", room: "reports", subjectKind: "page", subjectId: "member", ...over,
 }) as NewLine;
-const call = (over: object = {}) => ({
-  at: now, port: "decisions", adapter: "fake", purpose: "report", costMicros: 0, verdict: "no", sure: 72,
-  subjectKind: "page", subjectId: "member", ...over,
-}) as NewAiCall;
+const free = (over: object = {}) => ({
+  at: now, port: "decisions", adapter: "fake", purpose: "report", verdict: "no", sure: 72, subjectKind: "page", subjectId: "member", ...over,
+}) as FreeAiCall;
+const call = (over: object = {}) => ({ ...free(), costMicros: 0, ...over }) as NewAiCall;
 const write = (...lines: NewLine[]) => db.$transaction(async tx => { for (const each of lines) await appendRecord(tx, each); });
 const ask = (...calls: NewAiCall[]) => db.$transaction(async tx => {
   const ids: string[] = [];
-  for (const each of calls) ids.push(await recordAiCall(tx, each));
+  for (const each of calls) ids.push(await spendOn(tx, each));
   return ids;
 });
 const counts = async () => [await db.staffRecord.count(), await db.aiCall.count(), await db.moderationNotice.count(), await db.staffNote.count()];
@@ -42,7 +43,7 @@ afterEach(async () => { await database?.stop(); });
 it("commits a line, an AI call and a notice with the press, and leaves none when the press rolls back", async () => {
   const decide = (fail: boolean) => db.$transaction(async tx => {
     await tx.staffNote.create({ data: { subjectKind: "page", subjectId: "member", words: "Down", byId: "checker", at: now } });
-    const aiCallId = await recordAiCall(tx, call());
+    const aiCallId = await recordAiCall(tx, free());
     await appendRecord(tx, line({ aiCallId, detail: { reports: 3 } }));
     await tell(tx, { userId: "member", kind: "page_taken_down", reason: "copied", at: now });
     if (fail) throw new Error("the press failed");
@@ -68,10 +69,10 @@ it("rolls the press back when its line, its AI call or its notice is refused", a
     ["a detail over 2,048 bytes", tx => appendRecord(tx, line({
       detail: Object.fromEntries(Array.from({ length: 40 }, (_, n) => ["k" + n, "a".repeat(60)])) }))],
     ["a person with no id", tx => appendRecord(tx, line({ actorId: undefined }))],
-    ["a sure of 101", tx => recordAiCall(tx, call({ sure: 101 }))],
-    ["a cost below 0", tx => recordAiCall(tx, call({ costMicros: -1 }))],
-    ["a question of 2,001", tx => recordAiCall(tx, call({ port: "writer", question: "a".repeat(2001) }))],
-    ["an answer of 8,001", tx => recordAiCall(tx, call({ answer: "a".repeat(8001) }))],
+    ["a sure of 101", tx => recordAiCall(tx, free({ sure: 101 }))],
+    ["a cost below 0", tx => spendOn(tx, call({ costMicros: -1 }))],
+    ["a question of 2,001", tx => recordAiCall(tx, free({ port: "writer", question: "a".repeat(2001) }))],
+    ["an answer of 8,001", tx => recordAiCall(tx, free({ answer: "a".repeat(8001) }))],
     ["a reason that is an id", tx => tell(tx, { userId: "member", kind: "strike", reason: "ck12345678901234567890ab", at: now })],
     ["a notice to nobody", tx => tell(tx, { userId: "nobody", kind: "strike", at: now })],
   ];
@@ -219,7 +220,7 @@ it("holds each Chicago month to its own spend, and is 0 until a limit is set", (
   await Promise.all([ask(call({ costMicros: 60 })), ask(call({ costMicros: 30 }))]);
   expect(await aiBudget(now)).toEqual({ limitMicros: 100, spentMicros: 90, reached: false });
   await expect(db.$transaction(async tx => {
-    await recordAiCall(tx, call({ costMicros: 10 }));
+    await spendOn(tx, call({ costMicros: 10 }));
     throw new Error("the call failed");
   })).rejects.toThrow("the call failed");
   expect((await aiBudget(now)).spentMicros).toBe(90);

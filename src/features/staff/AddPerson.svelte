@@ -16,6 +16,7 @@
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import type { Found, PersonFound } from "./rooms/find.browser.ts";
   import { ADDED_JOBS, pressTeam, type TeamView } from "./rooms/people.browser.ts";
+  import { monthOf } from "./views.ts";
 
   /** `looking` until someone types an address and the answer is back. `unsure` is when it never came. */
   type Look = "blank" | "looking" | "found" | "none" | "unsure";
@@ -40,7 +41,7 @@
   /** Why the person found can't be added. The press asks again. */
   const not = $derived(!found ? "" : view.people.some(({ id, left }) => id === found!.id && left) ? w.was
     : { staff: w.already, paused: w.held, gone: w.held, leaving: w.leaving, member: "", maker: "" }[found.state]);
-  const since = $derived(found && new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(found.since)));
+  const since = $derived(found && monthOf(found.since, locale));
 
   /** The name in an address, however much of it was typed. */
   const handleIn = (text: string) => text.trim().toLowerCase().replace(/^(?:https?:\/\/)?(?:www\.)?ruken\.io\//, "").replace(/^@/, "").replace(/[/?#].*$/, "");
@@ -99,7 +100,10 @@
       {#if look === "looking"}<p>{words.shell.loading}</p>
       {:else if look === "none"}<p>{w.none}</p>
       {:else if found}
-        <Row title={found.name} line={not || w.since(since!)}>{#snippet picture()}<span aria-hidden="true"><Face name={found!.name} /></span>{/snippet}</Row>
+        <Row title={found.name} >
+          {#snippet line()}{(not || w.since(since!)) + (found!.strikeCount ? " · " : "")}{#if found!.strikeCount}<b data-strikes>{words.standing.count(found!.strikeCount)}</b>{/if}{/snippet}
+          {#snippet picture()}<span aria-hidden="true"><Face name={found!.name} /></span>{/snippet}
+        </Row>
       {/if}
     </div>
   </div>
@@ -115,6 +119,7 @@
 
 <style>
   .who, .job { display: grid; gap: var(--space-2); min-width: 0; }
+  b { color: var(--chalk); font-weight: var(--weight-strong); }
   h3, p { margin: 0; }
   h3 { font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text); }
   .hint { color: var(--sage); font-size: var(--text-sm); }

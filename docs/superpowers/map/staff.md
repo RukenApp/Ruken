@@ -52,12 +52,12 @@ Only here:
 
 | Component | What it is | Drawn as |
 |---|---|---|
-| **StaffShell** | the room list on the left from 1000px wide; on a phone or tablet a Rooms button slides it in. Back returns to the page you came from | `.kside`, `.kmenu` |
+| **StaffShell** | the room list on the left from 1000px wide; on a phone or tablet a Rooms button slides it in. Back returns to the staff page you came from, or to the room when no staff page came before | `.kside`, `.kmenu` |
 | **RoomList** | the mockup draws Desk, Look up, Owner, To check, Help, Games, Money, Safety, Law, Tell people, Numbers, Set up, Staff, Record; the rooms that exist are in [What is built](#what-is-built); a room shows only to a job that may use it | `.kside` |
 | **MeCard** | "You": your job, sign out | `.meq` |
 | **Desk** | the greeting, "Waiting now" (what needs you, by room; drawn as "This morning"), your first week, and "While it's just you" for a solo founder | `#desk` |
 | **AskAI** | a box on the Desk and on Numbers: ask Ruken AI a question about Ruken; it answers with where it looked, says when it can't, and rests when it is close to its limit | `.askai`, `.asking`, `.asknone`, `.asknorole`, `.aioff` |
-| **AIFinding** | "What our AI found": what it saw, how sure it is, what it would do | blocks titled "What our AI found", "Ruken AI" |
+| **AIFinding** | "What our AI found": what it saw, how sure it is, what it would do; one line under "Your call" when it found nothing | blocks titled "What our AI found", "Ruken AI" |
 | **Queue** | a list of things to decide, with Yours, Everything, and a count; rows can be picked many at once | `#toreview`, `#reports`, `#holdp`, `#fanclips`, `#ticks`, `#helpq`, `#odd` |
 | **CaseScreen** | one thing to decide: the facts, the AI's finding, the person's side, then "Your call" with two or three buttons | `#review1`, `#report1`, `#tick1`, `#odd1`, `#age1` |
 | **SideBySide** | two pages or games next to each other, for a copy or an impersonator | "Side by side" |
@@ -141,7 +141,7 @@ stateDiagram-v2
 
 This is a game's path. The mockup lets the AI pass quick calls alone; that is not built, and the owner's rule of 2026-12-22 is that a person plays every game that gets in. With the AI off, as on the live site, every game goes straight to the queue.
 
-A picture or a banner is not in this queue: it shows at once, and waits in Held only when a picture check says no or isn't sure, or when a lock turned out to be wrong. No picture check is switched on. A link that breaks Ruken's own rules waits in Held. A person can lock a picture that could harm a child, and it then leaves Held for Child safety.
+A picture or a banner is not in this queue: it shows at once, and waits in Held only when a picture check says no or isn't sure, or when a lock turned out to be wrong. No picture check is switched on. A link that breaks Ruken's own rules waits in Held. A person can lock a picture that could harm a child, and it then leaves Held for Child safety. Every picture there is blurred until it is tapped, and `Let it show` can't be pressed until the picture has been seen; `Keep it out` and the lock always can.
 
 An ask to look again goes to a person who did not make the first call, unless nobody else on staff may answer it. It can be asked once for each decision.
 

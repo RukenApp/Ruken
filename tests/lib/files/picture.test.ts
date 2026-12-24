@@ -97,12 +97,20 @@ describe("extra data", () => {
       const [one, other] = [first!, second!].map(turn => join("Exif\0\0", cameraNotes(turn))) as [Uint8Array, Uint8Array], stays = first === 6;
       expect(cleanPicture(jpegFile({ before: [JFIF, segment(0xe1, one), segment(0xe1, other)] })))
         .toEqual(jpegFile({ before: [JFIF, ...stays ? [segment(0xe1, join("Exif\0\0", turned(6)))] : []] }));
-      expect(cleanPicture(pngFile({ before: [chunk("eXIf", one), chunk("eXIf", other)] })))
+      expect(cleanPicture(pngFile({ before: [first!, second!].map(turn => chunk("eXIf", cameraNotes(turn))) })))
         .toEqual(pngFile({ before: stays ? [chunk("eXIf", turned(6))] : [] }));
       expect(cleanPicture(webpFile(vp8x(8), pixels, riff("EXIF", one), riff("EXIF", other))))
         .toEqual(stays ? webpFile(vp8x(8), pixels, riff("EXIF", turned(6))) : webpFile(vp8x(0), pixels));
     }
     expect(cleanPicture(jpegFile({ before: [JFIF, segment(0xe1, "Exif\0\0MM"), segment(0xe1, join("Exif\0\0", cameraNotes(6)))] }))).toEqual(jpegFile());
+  });
+
+  it("turns no picture that wasn't turned before", () => {
+    // In a PNG the notes start at once, and a WebP says first that it has them. Screens pass over any others.
+    expect(cleanPicture(pngFile({ before: [chunk("eXIf", join("Exif\0\0", cameraNotes(6)))] }))).toEqual(pngFile());
+    expect(cleanPicture(webpFile(vp8x(0x30), riff("ICCP", colours), pixels, riff("EXIF", cameraNotes(6))))).toEqual(webpFile(vp8x(0x30), riff("ICCP", colours), pixels));
+    // A WebP's are read with and without the word that starts a JPEG's.
+    for (const start of ["", "Exif\0\0"]) expect(cleanPicture(webpFile(vp8x(8), pixels, riff("EXIF", join(start, cameraNotes(6))))), start).toEqual(webpFile(vp8x(8), pixels, riff("EXIF", turned(6))));
   });
 });
 
@@ -158,6 +166,13 @@ describe("a colour profile", () => {
     }
   });
 
+  it("has at most 255 pieces in a JPEG, and any piece after those is blank", () => {
+    const pieces = (profile: Uint8Array, count: number) => Array.from({ length: count }, () => jpegColours(profile)[0]!);
+    const clean = profileOf(cleanPicture(pngFile({ before: [pngColours(personal)] })));
+    expect(cleanPicture(jpegFile({ before: [JFIF, ...pieces(personal, 258)] })))
+      .toEqual(jpegFile({ before: [JFIF, ...pieces(clean, 255), ...pieces(new Uint8Array(personal.length), 3)] }));
+  });
+
   it("goes from a PNG when it can't be unpacked or unpacks to too much, and only the first counts", () => {
     const huge = pngColours(new Uint8Array(4_000_001));
     for (const odd of [chunk("iCCP", join("x", [0, 0], PLACE)), chunk("iCCP", PLACE), chunk("iCCP"), huge])
@@ -166,9 +181,21 @@ describe("a colour profile", () => {
 });
 
 describe("a file that can't be read part by part", () => {
-  it("is refused wherever it is cut short", () => {
-    for (const bytes of [pngFile({ before: [chunk("tEXt", PLACE)] }), webpFile(vp8x(2), frame(pixels))])
-      for (let end = 0; end < bytes.length; end++) expect(cleanPicture(bytes.subarray(0, end)), String(end)).toBeNull();
+  it("is refused wherever a WebP is cut short, and wherever a PNG is before its pixels end", () => {
+    const png = pngFile({ before: [chunk("tEXt", PLACE)] });
+    for (const [bytes, whole] of [[png, png.length - 12], [webpFile(vp8x(2), frame(pixels)), Infinity]] as const)
+      for (let end = 0; end < Math.min(bytes.length, whole); end++) expect(cleanPicture(bytes.subarray(0, end)), String(end)).toBeNull();
+  });
+
+  it("is taken in when it is a PNG that stops after its pixels, and gets the end it lacks", () => {
+    const words = chunk("tEXt", PLACE), png = pngFile({ after: [words] });
+    for (let end = png.length - 12 - words.length; end < png.length; end++) expect(cleanPicture(png.subarray(0, end)), String(end)).toEqual(pngFile());
+    // More pixels had begun, so some of them are gone.
+    const more = pngFile({ after: [chunk("IDAT", [1, 2, 3])] });
+    for (let end = more.length - 12 - 7; end < more.length - 12; end++) expect(cleanPicture(more.subarray(0, end)), String(end)).toBeNull();
+    // A frame that was cut goes, and the ones before it stay.
+    const frames = [chunk("fcTL", new Array<number>(26).fill(1)), chunk("fdAT", [0, 0, 0, 1, 9])];
+    expect(cleanPicture(pngFile({ after: [...frames, ...frames] }).subarray(0, -14))).toEqual(pngFile({ after: [...frames, frames[0]!] }));
   });
 
   it("is taken in when it is a JPEG that stops after some of its pixels, and gets the end it lacks", () => {

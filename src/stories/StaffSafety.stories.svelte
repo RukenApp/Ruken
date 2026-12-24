@@ -35,11 +35,13 @@
 <Story asChild name="Safety empty"><Safety onback={() => {}} view={none} /></Story>
 <Story asChild name="Safety answering"><Safety onback={() => {}} {view} sample={{ answer: { answer: "yes" } }} /></Story>
 <Story asChild name="Safety saying no"><Safety onback={() => {}} {view} sample={{ answer: { answer: "no" } }} /></Story>
-<Story asChild name="Safety with asks to look again"><Safety onback={() => {}} {view} again={2} /></Story>
+<Story asChild name="Safety with asks to look again"><Safety onback={() => {}} {view} again={{ n: 2, others: 1 }} /></Story>
 
 <Story asChild name="Appeals ready"><Appeals onback={() => {}} view={looks} /></Story>
 <Story asChild name="Appeals alone"><Appeals onback={() => {}} view={banned} /></Story>
 <Story asChild name="Appeals about strikes"><Appeals onback={() => {}} view={strikes} sample={{ go: "change" }} /></Story>
+<Story asChild name="Appeals about the rest"><Appeals onback={() => {}} view={{ ...looks, rows: [strikes.rows[1]!, look("v", "review", "Pebble", { shown: "Way too hard." }),
+  look("w", "page", "Marsh Co.", { handle: "marsh-co", wasOff: true }), look("x", "game", "Frog Friends", { shown: "Soup Day", wasOff: true })] }} /></Story>
 <Story asChild name="Appeals changing a game"><Appeals onback={() => {}} view={{ ...looks, rows: looks.rows.filter(({ kind }) => kind === "game") }} sample={{ go: "change" }} /></Story>
 <Story asChild name="Appeals empty"><Appeals onback={() => {}} view={{ ...looks, rows: [] }} /></Story>
 <Story asChild name="Appeals changing"><Appeals onback={() => {}} view={looks} sample={{ go: "change" }} /></Story>

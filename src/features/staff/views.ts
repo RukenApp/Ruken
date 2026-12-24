@@ -2,6 +2,7 @@ import { makeFormat } from "../../lib/words/format.ts";
 import { pickProfileWords } from "../../lib/words/profiles/index.ts";
 import { pickStaffWords } from "../../lib/words/staff/index.ts";
 import type { StaffWords } from "../../lib/words/staff/shape.ts";
+import type { RecordLine } from "../record/record.browser.ts";
 import type { Own, Waiting } from "../actions/actions.browser.ts";
 import type { ListingToCheck, WaitingListing } from "../checks/checks.browser.ts";
 import type { Part } from "../games/games.browser.ts";
@@ -22,15 +23,17 @@ export interface Queue {
   week: { day: string; taken: number; seats: number };
 }
 export type Listing = ListingToCheck & { own: Own };
-export interface Review {
+/** What a game shows of itself. `held`: it waits for a check, so players don't see it yet. */
+export interface Media { clips: { label: string; src: string; poster: string; held: boolean }[]; pictures: { src: string; held: boolean }[] }
+export interface Review extends Media {
   slug: string; name: string; maker: string; kind: Kind; admitted: number; version: string; own: Own; rest: Rest;
-  canPlay: boolean; waiting: boolean; canRemove: boolean; decided: string | null; parts: Part[];
+  canPlay: boolean; waiting: boolean; canRemove: boolean; parts: Part[];
+  /** The last call on it, while nothing about it waits. `day` is when that goes out, for one that is still to come. */
+  decision: { did: "gameIn" | "gameBack" | "tookDown"; by: Pick<RecordLine, "actor" | "actorName">; at: string; day: string | null } | null;
   /** Why the maker says the last decision was wrong, when a person has to look again, and whether that decision was our AI's. */
   asked: { words: string; byAi: boolean } | null;
   rows: { title: string; value: string | null; before: string | null }[];
-  clips: { label: string; src: string; poster: string; held: boolean }[];
-  pictures: { src: string; held: boolean }[];
-  updates: { title: string; body: string; picture: string | null }[];
+  updates: { title: string; body: string; picture: string | null; /** The picture still waits for a check. */ held: boolean }[];
   changes: string[]; findings?: string[]; outside?: string[]; sites: string | null; size: string | null;
   files: { path: string; bytes: number }[];
   /** What the AI found. Null when nothing is waiting to be judged. */
@@ -56,17 +59,22 @@ export interface ReportedPage {
   handle: string; name: string; oneLine: string; photo: string | null; banner: string | null; links: { title: string; url: string }[];
   account: Account; listed: boolean; takenDown: boolean; version: string; own: Own; ai: AiView | null; reports: Report[]; pictures: PutUp[]; /** The Owner looks. */ owner: boolean;
 }
-export interface Reported {
+/** A reported game, with what players see of it now. */
+export interface Reported extends Media {
   slug: string; name: string; state: string; version: string; own: Own; rest: Rest; canRemove: boolean; ai: AiView | null; reports: Report[];
   store: Review["store"];
+  maker: string; oneLine: string | null; about: string | null; /** Its own page, where anyone can play it. Null while it is off Ruken. */ href: string | null;
 }
 
+/** How long ago something was, as in `2 days ago`. From a whole day on it counts days of the calendar, so `yesterday` is the day before. */
 export function waited(since: string, now: number, locale: string) {
   const minutes = Math.max(0, Math.floor((now - Date.parse(since)) / 60000));
-  const unit = minutes >= 1440 ? "day" : minutes >= 60 ? "hour" : "minute";
-  const count = Math.floor(minutes / (unit === "day" ? 1440 : unit === "hour" ? 60 : 1));
+  const days = minutes < 1440 ? 0 : Math.round((Date.parse(dayKey(now)) - Date.parse(dayKey(Date.parse(since)))) / 86_400_000);
+  const [count, unit] = days ? [days, "day"] as const : minutes >= 60 ? [Math.floor(minutes / 60), "hour"] as const : [minutes, "minute"] as const;
   return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-count, unit);
 }
+/** The Chicago day a moment falls on, as 2026-12-23. */
+const dayKey = (at: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(at);
 
 /** How long something has waited, as in `2 days`. */
 export function age(since: string, now: number, locale: string) {
@@ -83,14 +91,21 @@ export const choicesOf = (reasons: Record<string, string>) => Object.entries(rea
 export const toReport = ({ count, since, now }: { count: number; since: string; now: number }, { childSafety, locale }: StaffWords) =>
   childSafety.toReport(count, waited(since, now, locale));
 
-/** A day in full, such as December 29, 2026. Ruken's days are Chicago's. */
+/** A day in full, such as December 29, 2026. Ruken's days are Chicago's. A day with no hour is given its noon, which is the same day there. */
 export const dayOf = (at: string, locale: string) =>
-  new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "America/Chicago" }).format(new Date(at));
+  new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "America/Chicago" }).format(new Date(/^\d{4}-\d\d-\d\d$/.test(at) ? at + "T18:00:00Z" : at));
 
-/** What the AI costs and what a member paid are in US dollars, wherever staff are. */
 /** How a part of Ruken is now. Nobody else does the AI's writing while it rests. */
 export const serviceLine = (name: string, state: ServiceState, up: StaffWords["setUp"]["up"]) => name === "writer" && state === "resting" ? up.rests : up[state];
+/** What the AI costs and what a member paid are in US dollars, wherever staff are. */
 export const dollars = (cents: number, locale: string) => makeFormat({ language: locale }).price(cents, "USD");
+
+/** A day and a time in Chicago, such as December 23, 2026 at 5:15 PM CST. */
+export const momentOf = (at: string | Date, locale: string) =>
+  new Intl.DateTimeFormat(locale, { year: "numeric", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short", timeZone: "America/Chicago" }).format(new Date(at));
+/** The month an account was made in, such as December 2026. */
+export const monthOf = (at: string, locale: string) =>
+  new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "America/Chicago" }).format(new Date(at));
 
 /** A time of day in Chicago, such as 1:50 PM CST. */
 export const timeOf = (at: string | number, locale: string) =>
@@ -104,6 +119,17 @@ export function partOfDay(now: number): "morning" | "afternoon" | "evening" {
 
 export function visit(path: string) {
   location.assign(path);
+}
+
+/**
+ * Back to the staff page before this one in the tab, or to `room` when there is none: the tab is new, or a page for members or
+ * the staff sign-in came before. A browser that can't say what came before gets the room too.
+ */
+export function goBack(room: string) {
+  const { navigation } = globalThis as { navigation?: Navigation }, here = navigation?.currentEntry?.index ?? 0;
+  const from = navigation?.entries()[here - 1]?.url, path = from ? new URL(from).pathname : "";
+  if (path.startsWith("/staff/") && path !== "/staff/sign-in") history.back();
+  else visit(room);
 }
 
 export type PostKind = "review" | "answer" | "talk" | "reply";

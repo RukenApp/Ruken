@@ -585,9 +585,9 @@ export function editorRepository(userId: string, db = prisma(), clock = systemCl
       // The account may have been deleted since, and its page with it.
       const pageId = await lockAnyPage(tx, userId);
       const at = new Date(clock.epochMs());
-      const { verdict, sure, saw, costMicros } = found;
+      const { verdict, sure, saw } = found;
       const aiCallId = await recordAiCall(tx, { at, port: kind === "link" ? "links" : "pictures", adapter, purpose: kind, subjectKind: kind,
-        subjectId: id, verdict, sure, costMicros, ...saw && { answer: saw } });
+        subjectId: id, verdict, sure, ...saw && { answer: saw } });
       const fine = verdict === "fine";
       const state: CheckState = fine ? "shown" : "held";
       const { count } = await tx.mediaCheck.updateMany({ where: { id, state: "checking" },

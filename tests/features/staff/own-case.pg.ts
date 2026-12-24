@@ -126,6 +126,23 @@ it("lets someone who reported a game let it in, and hides only Take it down", as
   expect(await page()).toMatchObject({ own: null, rest: null, canRemove: true });
 });
 
+it("says what was decided on a game, by whom and when, once nothing about it waits", async () => {
+  await hire("checker");
+  const { make, press } = drive("/games/", "game.let_in"), { params, body, subject } = await make(db, {}), page = () => gamePage("games", params);
+  expect(await page()).toMatchObject({ waiting: true, decision: null });
+  expect((await asOwner(press, params, body)).status).toBe(200);
+  const { goesOutOn } = await db.gameReview.findFirstOrThrow({ where: { gameId: subject!.id } }), line = await db.staffRecord.findFirstOrThrow({ where: { subjectId: subject!.id } });
+  const name = (await db.user.findUniqueOrThrow({ where: { id: me } })).name;
+  expect(await page()).toMatchObject({ waiting: false, canRemove: false, decision: { did: "gameIn", by: { actor: "person", actorName: name }, at: line.at.toISOString(), day: goesOutOn!.toISOString().slice(0, 10) } });
+  // An old take-down says nothing about a game that is up again.
+  const row = { actor: "person", actorId: other, job: "checker", room: "games", subjectKind: "game", subjectId: subject!.id } as const, later = (minutes: number) => new Date(line.at.getTime() + minutes * 60_000);
+  await db.staffRecord.create({ data: { ...row, action: "game.take_down", at: later(1) } });
+  await db.game.update({ where: { id: subject!.id }, data: { state: "live", pendingSince: null, livePullId: (await db.gamePull.findFirstOrThrow({ where: { gameId: subject!.id } })).id } });
+  expect(await page()).toMatchObject({ decision: { did: "gameIn", day: null } });
+  await db.game.update({ where: { id: subject!.id }, data: { state: "taken_off" } });
+  expect(await page()).toMatchObject({ decision: { did: "tookDown", at: later(1).toISOString() } });
+});
+
 it("lets nobody decide a game whose newest files didn't copy, and says why", async () => {
   await hire("help");
   const { make, press } = drive("/games/", "game.let_in"), { params, body, subject } = await make(db, {}), page = () => gamePage("games", params);

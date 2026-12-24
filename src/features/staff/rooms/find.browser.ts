@@ -8,7 +8,9 @@ export { default as AccountPage } from "../AccountPage.svelte";
 export { default as StaffError } from "../StaffError.svelte";
 
 export type PersonState = "member" | "maker" | "staff" | "paused" | "gone" | "leaving";
-export interface PersonFound { id: string; name: string; handle: string | null; since: string; state: PersonState; reported: boolean }
+export interface PersonFound { id: string; name: string; handle: string | null; since: string; state: PersonState; reported: boolean;
+  /** The strikes that count against them now, for someone who may put them on staff. */
+  strikeCount?: number }
 /** `makerId` is null when Ruken keeps the game for someone who left. */
 export interface GameFound { id: string; name: string; maker: string; makerId: string | null }
 /** Nothing but the digits and signs a phone number is typed with. */

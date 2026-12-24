@@ -133,7 +133,9 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - `tests/journeys/accounts-signup.pw.ts` › `an adult visitor signs up with code, name, handle suggestions, and country then returns to their destination`
 - `tests/journeys/accounts-signup.pw.ts` › `an under-13 birth date shows the age refusal and stores nothing`
 - `tests/journeys/accounts-signup.pw.ts` › `a 13-year-old in Quebec sees the age refusal, which says 14, and nothing is stored or texted`
-- The youngest age is 13, and 14 in Quebec, on the server and at Chicago midnight on the birthday. Canada asks for the province before the text. A 13-year-old's account can't move to Quebec: `tests/features/accounts/accounts.pg.ts` and `tests/features/accounts/age.test.ts`
+- The youngest age is 13, and 14 in Quebec, on the server and at Chicago midnight on the birthday. Canada asks for the province before the text, and a press without one says `Pick your province first.` A 13-year-old's account can't move to Quebec: `tests/features/accounts/accounts.pg.ts` and `tests/features/accounts/age.test.ts`
+- `tests/journeys/accounts-signup.pw.ts` › `a 13-year-old who picks Quebec only after signing up has the new account removed`. An account made over 24 hours ago, one that ever had a place, and one with anything of its own stay: `tests/features/accounts/new-account.pg.ts`
+- `tests/journeys/accounts-signup.pw.ts` › `a new account removed while the connection drops starts over on the next try`
 - `tests/journeys/accounts-signup.pw.ts` › `a closed country shows Tell me when and records the waitlist request without texting`
 
 - First-visit cookies notice saves choices, switches language, and gates telemetry: `tests/journeys/consent-notice.pw.ts` › `the first-visit cookie notice saves choices, preserves focus across What always stays, and gates telemetry`
@@ -432,6 +434,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - The room list stands on the left from 1000 px wide and slides in from a Rooms button below that. The Desk lists the same rooms.
 - A job sees and opens only its rooms: `tests/journeys/staff/rooms.pw.ts` › `each job sees only its rooms`
 - Keys, the gamepad and a press beside it work the slid-in list: `tests/journeys/staff/rooms.pw.ts` › `the room list opens on a phone`
+- Back returns to the staff page you came from, and the tab names the room: `tests/journeys/staff/rooms.pw.ts` › `Back goes to the page you came from, and each room names its tab`
 - Who you are, and Sign out: `tests/journeys/staff/rooms.pw.ts` › `signing out from the room list shuts the staff door`
 
 ### D. The record
@@ -819,6 +822,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/home.pw.ts` › `a stranger reads what Ruken is, sees the game picked for today and presses Play`
 - `tests/journeys/home.pw.ts` › `the picked game's clip comes from the site's own files and plays without its sound`
 - `tests/journeys/home.pw.ts` › `a signed-in person opening ruken.io lands on the feed`
+- `tests/journeys/home.pw.ts` › `a signed-in person presses Ruken in the feed's menu, sees Home, and plays from there without being asked to sign in`
 - `tests/journeys/home.pw.ts` › `Home stands with no game when the database is down or never answers`
 - `tests/journeys/home.pw.ts` › `Home's blue button is on the first screen at every size, with a game and with none`
 - `tests/journeys/home.pw.ts` › `keys reach everything on Home, and nothing hides under a bar`

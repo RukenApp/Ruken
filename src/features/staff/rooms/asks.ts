@@ -7,7 +7,7 @@ import { finishRefund, refundsOf, startRefund } from "../../membership/membershi
 import { namesOf, type Detail, type NewLine } from "../../record/record.ts";
 import { may, type Power } from "../jobs.ts";
 import { aloneWith, changeLimit, memberThere, openAsks, turn, type Ask, type AskTx } from "../repository.ts";
-import { SECOND_YES, type AskKind, type AskSeat, type BanAsk, type LimitAsk, type RefundAsk, type SwitchAsk, type Waiting } from "./asks.browser.ts";
+import { SECOND_YES, type AskKind, type AskRow, type AskSeat, type BanAsk, type LimitAsk, type RefundAsk, type SwitchAsk, type Waiting } from "./asks.browser.ts";
 import { REFUND_REASONS, type RefundReason } from "./refunds.browser.ts";
 import type { Access } from "./shell.ts";
 
@@ -71,13 +71,15 @@ export async function checkBan(tx: AskTx, about: string, at: Date, reason: Strik
   return { reason, first: heldBy };
 }
 
+/** Who an ask counts as the own case of. An older ask names one person who made the first call, or nobody. */
+const whoseAsk = ({ about, askedById, payload: { first } }: Pick<Ask, "about" | "askedById" | "payload">) =>
+  ({ writer: about, reporters: [askedById, ...[first].flat().filter(id => typeof id === "string")] });
+
 /** What this person can do with an ask. The press asks again, in its own transaction. */
 export async function seatOf({ userId, job, ticks }: Access["staff"], ask: Pick<Ask, "about" | "askedById" | "payload">, kind: AskKind, tx?: AskTx): Promise<AskSeat> {
-  const { yes } = KINDS[kind], mine = ask.askedById === userId, { first } = ask.payload;
+  const { yes } = KINDS[kind], mine = ask.askedById === userId, whose = whoseAsk(ask);
   // Nobody answers an ask about themselves, alone or not.
   if (!may(job, ticks, yes, { own: ask.about === userId, job: null })) return mine ? "own" : "job";
-  // An older ask names one person, or nobody.
-  const whose = { writer: ask.about, reporters: [ask.askedById, ...[first].flat().filter(id => typeof id === "string")] };
   if (!ownOf(whose, userId)) return "second";
   return await aloneWith([yes], whose, tx) ? "alone" : mine ? "own" : "first";
 }
@@ -97,3 +99,15 @@ export const refundAsks = (who: Who, about?: string) =>
 export const limitAsks = (who: Who) => waiting(who, "ai_limit", undefined, (row, { payload }): LimitAsk => ({ ...row, kind: "ai_limit", cents: Number(payload.cents) }));
 export const switchAsks = async (who: Who) =>
   (await Promise.all(SECOND_YES.map(kind => waiting(who, kind, undefined, (row): SwitchAsk => ({ ...row, kind }))))).flat();
+
+/** Every ask that waits for this person alone: they can answer it, and nobody else at work can. */
+export async function asksOnlyFor(who: Who): Promise<AskRow[]> {
+  const rows: AskRow[] = (await Promise.all([limitAsks(who), banAsks(who), refundAsks(who), switchAsks(who)])).flat(), asks = await openAsks(Object.keys(KINDS));
+  const only = await Promise.all(rows.map(async ({ id, kind, seat }) => {
+    const ask = asks.find(one => one.id === id);
+    if (!ask || seat !== "second") return seat === "alone";
+    const { writer, reporters } = whoseAsk(ask);
+    return aloneWith([KINDS[kind].yes], { writer, reporters: [...reporters, who.userId] });
+  }));
+  return rows.filter((_, i) => only[i]);
+}

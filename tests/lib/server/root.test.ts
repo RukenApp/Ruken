@@ -127,6 +127,28 @@ it("hands the fakes out only when it is not production, and they send nothing", 
   }
 });
 
+it("calls OpenAI only in production with its key, and gives that key to nothing else", async () => {
+  const { rootOf } = await import("../../../src/lib/server/root.ts");
+  const bindings = (await import("cloudflare:workers")).env as { OPENAI_API_KEY?: string };
+  const sent = spyOn(globalThis, "fetch").mockImplementation((() => { throw new Error("no request may leave"); }) as never);
+  try {
+    for (const key of [undefined, ""]) {
+      bindings.OPENAI_API_KEY = key;
+      expect(rootOf().root.looker).toEqual({ name: "off" });
+    }
+    bindings.OPENAI_API_KEY = "made-up-key";
+    const made = rootOf();
+    expect(made.root.looker.name).toBe("vendor");
+    expect(namesOf(made)).toEqual({ decisions: "off", writer: "off", pictures: "off", links: "local" });
+    expect(JSON.stringify([made.root.looker, made.root.ai, made.root.uses])).not.toContain("made-up-key");
+    expect(rootOf("https://preview.test", false).root.looker.name).toBe("fake");
+    expect(sent).not.toHaveBeenCalled();
+  } finally {
+    delete bindings.OPENAI_API_KEY;
+    sent.mockRestore();
+  }
+});
+
 it("says whether each outside service has a key, and never the key", async () => {
   const { rootOf } = await import("../../../src/lib/server/root.ts");
   const bindings = (await import("cloudflare:workers")).env as { TWILIO_API_KEY?: string }, before = bindings.TWILIO_API_KEY;

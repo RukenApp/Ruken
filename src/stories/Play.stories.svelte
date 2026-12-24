@@ -3,7 +3,7 @@
   import { PlayScreen, type GameNote, type MakeReporter } from "../features/play/play.browser.ts";
   import PlayExtrasStage from "./PlayExtrasStage.svelte";
   import wide from "./clips/wide.mp4";
-  import tall from "./clips/tall.mp4";
+  import tall from "./clips/ladder/tall/240.mp4";
   const { Story } = defineMeta({ title: "Play/PlayScreen" });
   const game = { name: "Moss Runner", maker: "Pixel Fern", slug: "moss-runner", id: "moss",
     clips: [{ src: wide, shape: "wide", poster: "" }, { src: tall, shape: "upright", poster: "" }] };

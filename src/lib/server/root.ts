@@ -19,6 +19,8 @@ import { createFakeDecisions, createOffDecisions, type Decisions } from "./ai-de
 import { createFakeWriter, createOffWriter, type Writer } from "./ai-writer.ts";
 import { createFakePictureChecker, createOffPictureChecker, type PictureChecker } from "./picture-check.ts";
 import { createFakeLinkChecker, createLocalLinkChecker, type LinkChecker } from "./link-check.ts";
+import { createFakeLooker, createOffLooker, type Looker } from "./looker.ts";
+import { createOpenAiLooker } from "./openai.ts";
 
 export interface Place { city: string | null; country: string | null; regionCode?: string | null }
 
@@ -96,6 +98,8 @@ export interface AppRoot extends Root {
   /** What looks at a new picture or banner, and at a new link, before anyone else sees it. */
   pictures: PictureChecker;
   links: LinkChecker;
+  /** What looks at new posts, names and pictures. Production has none until its key is set, and the staff AI never gets that key. */
+  looker: Looker;
   /** The key that seals staff code apps. Reading it throws when the Worker has no auth secret. */
   staff: { readonly sealKey: Uint8Array<ArrayBuffer> };
   /** The key banned phone numbers are hashed under. Reading it throws when the Worker has no auth secret. */
@@ -142,6 +146,7 @@ interface Env {
   COINFLOW_MERCHANT_ID?: string;
   COINFLOW_WEBHOOK_SECRET?: string;
   COINFLOW_ENV?: string;
+  OPENAI_API_KEY?: string;
   GAME_FILES: R2Bucket;
   FEED_PUBLIC?: string;
   PRIVATE?: { feed: PrivateFeed; sendLimits(): Promise<SendLimits> };
@@ -209,6 +214,7 @@ export function rootOf(origin = "https://ruken.io", production = true): { root: 
         : { decisions: createFakeDecisions(), writer: createFakeWriter() },
       pictures: production ? createOffPictureChecker() : createFakePictureChecker(),
       links: production ? createLocalLinkChecker() : createFakeLinkChecker(),
+      looker: production ? env.OPENAI_API_KEY ? createOpenAiLooker({ key: env.OPENAI_API_KEY }) : createOffLooker() : createFakeLooker(),
       // Worked out only when read: few requests need either.
       staff: { get sealKey() { return staffSealKey(secret); } },
       bans: { get phoneKey() { return bannedPhoneKey(secret); } },

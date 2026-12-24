@@ -151,6 +151,7 @@
     if ((sheet === "signin" || sheet === "forgot") && !selected.open) { reason = "nophone"; return; }
     if (sheet === "signup" && !selected.open) return turn("nocountry");
     if (sheet === "signup" && !(day && year && month)) { reason = "nobday"; return; }
+    if (sheet === "signup" && asksRegion && !subdivision) { reason = "noprovince"; return; }
     if (!resend && fresh && (password.length < 8 || password.length > 128)) { reason = "short"; return; }
     if (sheet === "name" && (!validHandle(handle) || handle.includes("-"))) { reason = "badaddr"; return; }
     const step = resend ? (sheet === "newpw" ? "forgot" : sheet === "code" ? "signup" : "parent") : sheet;
@@ -179,6 +180,8 @@
       }
       const response = await fetch("/api/accounts/" + route, { method: "POST", signal: request.signal,
         headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+      // Signed out since this sheet opened, as when the answer that removed the account never came. The page then starts over.
+      if (response.status === 401 && step === "about") return location.reload();
       const result = response.ok ? await response.json() : { outcome: response.status === 429 ? "many" : response.status === 400 ? "badphone" : "failed" };
       if (request.signal.aborted) return;
       const outcome = result.told ? "told" : result.outcome;
@@ -199,7 +202,7 @@
       switch (outcome) {
         case "signed-in": ondone?.(); break;
         case "country-closed": turn("nocountry"); break;
-        case "too-young": if (step === "about") reason = outcome; else turn("young"); break;
+        case "too-young": if (step === "about" && !result.removed) reason = outcome; else turn("young"); break;
         case "sent":
           if (resend) {
             digits = "";
@@ -240,14 +243,16 @@
     young: w.clips, nocountry: reason === "told" ? w.clips : w.tell,
   }[sheet]);
   const disabled = $derived(sheet === "signin" ? !phone || (!password && reason !== "locked") :
-    sheet === "signup" ? !phone || (!password && selected.open) || (asksRegion && !subdivision) :
+    sheet === "signup" ? !phone || (!password && selected.open) :
     sheet === "forgot" || sheet === "parent" ? !phone :
     checking ? digits.length !== 6 || (sheet === "newpw" && !password) || codeState === "tooMany" :
     sheet === "name" ? !name.trim() || !handle : asksRegion && !subdivision);
 </script>
 
 {#snippet regionPick()}
-  <div class="region" class:field={sheet === "signup"}>{labels.region}<ListPick label={labels.region} choices={regions} value={subdivision} onopen={() => list("region", regions)} /></div>
+  {@const missing = reason === "noprovince"}
+  <div class="region" class:field={sheet === "signup"}>{labels.region}<ListPick label={labels.region} choices={regions} value={subdivision} onopen={() => list("region", regions)}
+    describedby={missing ? `${formId}-region` : undefined} />{#if missing}<FieldError id="{formId}-region" text={w.noprovince} />{/if}</div>
 {/snippet}
 
 {#if picker}

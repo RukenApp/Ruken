@@ -330,12 +330,94 @@ for (const name of ["CaseScreen own", "ListingCase own", "ReportCase own", "Post
     await expect(card.getByRole("button")).toHaveCount(0);
   });
 
+test("a reported game shows what players see, and leaving it up comes first", async ({ page }) => {
+  await open(page, "ReportCase ready", { width: 360, height: 640 });
+  await expect(page.locator(".tile", { hasText: "What players see" })).toContainText("Everyone jumps in the bog.");
+  await expect(page.getByRole("link", { name: "Open its page and play it" })).toHaveAttribute("href", "#bog-bash");
+  await expect(page.getByRole("img", { name: "Picture 1" })).toBeVisible();
+  const call = page.locator(".tile", { hasText: "Your call" }).getByRole("button");
+  await expect(call).toHaveText(["Leave it up", "Take it down"]);
+  await expect(call.nth(1)).toHaveClass(/quiet/);
+  await open(page, "ReportCase off Ruken");
+  await expect(page.locator(".staff")).toContainText("It isn't on Ruken right now");
+  await expect(page.getByRole("link", { name: "Open its page and play it" })).toHaveCount(0);
+});
+
 for (const [name, buttons] of [["CaseScreen reported by them", ["Let it in", "Send it back"]], ["ReportCase only leave up", ["Leave it up"]]] as const)
   test(`the decision card says why Take it down is missing: ${name}`, async ({ page }) => {
     await open(page, name);
     const card = page.locator(".tile", { hasText: "Your call" });
     await expect(card.getByRole("button")).toHaveText([...buttons]);
     await expect(card).toContainText("You reported this game, so someone else takes it down.");
+  });
+
+test("a mark on a report leaves its title the width of the row on a phone", async ({ page }) => {
+  await open(page, "ReportsList sorted", { width: 360, height: 640 });
+  const row = page.locator("[data-report-row]", { hasText: "Look again" }).first();
+  const [all, words] = await Promise.all(["button.row", ".words"].map(part => row.locator(part).evaluate(el => el.clientWidth)));
+  expect(words).toBeGreaterThan(all! * 0.75);
+});
+
+test("an account shows the line of a press that was just made", async ({ page }) => {
+  const line = { id: "new", action: "account.note", by: "Kai", at: "2026-12-22T18:00Z" };
+  await page.route("**/api/staff/notes", route => route.fulfill({ json: { id: "n", words: "They called.", by: "Kai", at: line.at } }));
+  await page.route("**/api/staff/accounts/*/happened", route => route.fulfill({ json: [line] }));
+  await open(page, "StaffNote asking");
+  const card = page.getByRole("dialog");
+  await card.getByRole("textbox").fill("They called.");
+  await card.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator(".tile", { hasText: "What happened" })).toContainText(/Kai wrote a note on/);
+});
+
+test("someone with strikes can still be added to staff, and the card says how many first", async ({ page }) => {
+  await open(page, "AddPerson with strikes");
+  const card = page.getByRole("dialog");
+  await expect(card.locator("[data-strikes]")).toHaveText("2 strikes");
+  await expect(card.getByRole("button", { name: "Add them" })).toBeEnabled();
+});
+
+test("Asks to look again has a heading with its whole name on a phone", async ({ page }) => {
+  await open(page, "Appeals ready", { width: 360, height: 640 });
+  await expect(page.getByRole("heading", { level: 1, name: "Asks to look again" })).toBeInViewport({ ratio: 1 });
+});
+
+test("the staff list says whose calls wait to be looked over", async ({ page }) => {
+  await open(page, "Team ready");
+  await expect(page.getByRole("link", { name: /^Rae/ })).toContainText("2 calls to look over");
+});
+
+test("saving How we do it with nothing changed sends nothing", async ({ page }) => {
+  let sent = 0;
+  await page.route("**/api/staff/how/*", route => { sent++; return route.fulfill({ status: 500 }); });
+  await open(page, "How ready");
+  await page.locator('[data-do="edit"]').click();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator('[data-do="edit"]')).toBeFocused();
+  expect(sent).toBe(0);
+});
+
+test("Let it in asks once, and sends nothing until then", async ({ page }) => {
+  let sent = 0;
+  await page.route("**/api/staff/games/*", route => { sent++; return route.fulfill({ json: { says: "It's in." } }); });
+  await open(page, "CaseScreen ready");
+  const call = page.locator(".tile", { hasText: "Your call" }), card = page.getByRole("dialog");
+  await call.getByRole("button", { name: "Let it in" }).click();
+  await expect(card).toContainText("Sure?");
+  await expect(card).toContainText("Players see");
+  expect(sent).toBe(0);
+  await card.getByRole("button", { name: "Let it in" }).click();
+  await expect(page.getByRole("status")).toHaveText("It's in.");
+  expect(sent).toBe(1);
+});
+
+for (const [name, said, buttons] of [["CaseScreen decided", /Sam let .+ in/, 0], ["CaseScreen sent back by Ruken", /Ruken sent .+ back/, 0], ["CaseScreen let in, and out", /Sam let .+ in/, 1]] as const)
+  test(`a decided game says what was decided, by whom and when: ${name}`, async ({ page }) => {
+    await open(page, name);
+    const card = page.locator(".tile", { has: page.locator("[data-decision]") });
+    await expect(card).toContainText(said);
+    // Kept as 9:40 PM in UTC, which is 3:40 PM in Chicago.
+    await expect(card).toContainText("3:40");
+    await expect(card.getByRole("button")).toHaveCount(buttons);
   });
 
 test("the decision card of a game whose newest files didn't copy has no buttons, and says who has to fix them", async ({ page }) => {
@@ -370,6 +452,13 @@ test("a changed extra shows its new price beside the one in the store", async ({
   await expect(tile("Waiting")).toContainText("$4.99");
   await expect(tile("In the store now")).toContainText("$2.99");
   await expect(page.locator(".tile", { hasText: "What changed" })).toContainText("Picture · Price");
+  // Its new picture is blurred until a tap, as every picture that waits is. The one players see already isn't.
+  const look = tile("Waiting").locator("[data-blur]");
+  await expect(look).toHaveAttribute("data-blur", "on");
+  await look.click();
+  await expect(look).toHaveAttribute("data-blur", "off");
+  await expect(tile("In the store now").locator("img")).toHaveCount(1);
+  await expect(tile("In the store now").locator("[data-blur]")).toHaveCount(0);
 });
 
 for (const [name, version] of [["extra", "This is the version players have now."], ["game not out", "The game isn't out yet."]] as const)
@@ -479,6 +568,13 @@ test("the menu bar on a computer shows the short mark R, over a clip and on a so
   for (const name of ["MenuBar, over a clip", "MenuBar, feed lit"]) {
     await open(page, name);
     await expect(page.locator(".mark .wordmark"), name).toHaveText("R");
+    // It leads to the front page, and stands as clear of the bar's edge as any button.
+    const mark = page.getByRole("navigation").getByRole("link", { name: "Ruken", exact: true });
+    await expect(mark, name).toHaveAttribute("href", "/?home");
+    const [link, letter] = [await mark.boundingBox(), await page.locator(".mark .wordmark").boundingBox()];
+    expect(link!.width, name).toBeGreaterThanOrEqual(44);
+    expect(link!.height, name).toBeGreaterThanOrEqual(44);
+    expect(letter!.x - link!.x, name).toBeGreaterThanOrEqual(12);
   }
 });
 

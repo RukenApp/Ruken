@@ -4,12 +4,11 @@
   import Row from "../../lib/ui/Row.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
-  import { dayWords } from "../checks/checks.browser.ts";
   import { pickSellingWords } from "../../lib/words/selling/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { sortedBy } from "./finding.ts";
   import StaffPage from "./StaffPage.svelte";
-  import { waited, visit, type Queue } from "./views.ts";
+  import { dayOf, waited, visit, type Queue } from "./views.ts";
   let { onback, view }: { onback?: () => void; view: Queue } = $props();
   const { staff: w, checks, gameFiles, locale } = pickMakerWords(getWords().locale), { queue: q } = pickStaffWords(locale), selling = pickSellingWords(locale);
   const by = $derived(sortedBy(view.waiting));
@@ -37,7 +36,7 @@
   {/if}
   {#snippet side()}
     <Tile title={w.friday}>
-      <small>{dayWords(view.week.day)}</small>
+      <small>{dayOf(view.week.day, locale)}</small>
       <b>{w.seats(view.week.taken, view.week.seats)}</b>
       <ProgressBar value={view.week.taken / view.week.seats} label={w.friday} />
     </Tile>

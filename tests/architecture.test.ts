@@ -43,6 +43,7 @@ const LAYERS = [
   "src/features/inbox",
   "src/features/you",
   "src/features/studio",
+  "src/features/looks",
   "src/features/staff",
   "src/features/pages",
   "src/routes",
@@ -50,7 +51,7 @@ const LAYERS = [
 
 const BARRELS = [
   "record", "accounts", "membership", "people", "games", "play", "actions", "sends", "feed", "gamefiles",
-  "kit", "store", "checks", "childsafety", "profiles", "playtest", "reviews", "talks", "gethelp", "inbox", "you", "studio", "staff",
+  "kit", "store", "checks", "childsafety", "profiles", "playtest", "reviews", "talks", "gethelp", "inbox", "you", "studio", "looks", "staff",
 ];
 
 /** Prisma's own code, generated or not, and the one file that holds the request's client. */
@@ -207,8 +208,8 @@ describe("the layer rule", () => {
   });
 
   it("only the composition root reads the platform's env or names a binding", () => {
-    // The staff AI and the checks have no vendor yet. The names their secrets will take are held for the root now.
-    const BINDING = /\bplatform\??\.env\b|\b(GITHUB_APP_(?:ID|SLUG|CLIENT_ID|CLIENT_SECRET|PRIVATE_KEY)|(?:GEMINI|ANTHROPIC|PICTURE_CHECK|LINK_CHECK)_API_KEY|HYPERDRIVE|GAME_FILES|MEDIA|ENCODER|PRIVATE|ASSETS)\b|cloudflare:workers/;
+    // Only OpenAI's key has a reader so far. The names the others' secrets will take are held for the root now.
+    const BINDING = /\bplatform\??\.env\b|\b(GITHUB_APP_(?:ID|SLUG|CLIENT_ID|CLIENT_SECRET|PRIVATE_KEY)|(?:OPENAI|GEMINI|ANTHROPIC|PICTURE_CHECK|LINK_CHECK)_API_KEY|HYPERDRIVE|GAME_FILES|MEDIA|ENCODER|PRIVATE|ASSETS)\b|cloudflare:workers/;
     const wrong = files("src")
       // Type declarations name nothing at run time (src/cloudflare.d.ts types Cloudflare's module for the root).
       .filter((path) => path !== join("src/lib/server/root.ts") && !path.endsWith(".d.ts"))
@@ -224,6 +225,12 @@ describe("the layer rule", () => {
     expect(wrong).toEqual([]);
     // SvelteKit 3 has no `platform.env`: the root reads the request's bindings from Cloudflare's module.
     expect(readFileSync("src/lib/server/root.ts", "utf8")).toContain('from "cloudflare:workers"');
+  });
+
+  it("only openai.ts names OpenAI's address, and only the composition root makes the port that calls it", () => {
+    const naming = (what: RegExp) => files("src").filter(path => what.test(readFileSync(path, "utf8"))).sort();
+    expect(naming(/api\.openai\.com/i)).toEqual(["src/lib/server/openai.ts"]);
+    expect(naming(/\bcreateOpenAiLooker\b/)).toEqual(["src/lib/server/openai.ts", "src/lib/server/root.ts"]);
   });
 });
 

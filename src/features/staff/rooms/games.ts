@@ -5,6 +5,7 @@ import { pickSellingWords } from "../../../lib/words/selling/index.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { empty, type Whose } from "../../actions/actions.ts";
 import { GAME_PARTS, NOTE_LETTERS, type Fix } from "../../checks/checks.ts";
+import { recordLines } from "../../record/record.ts";
 import { GameError } from "../../games/games.ts";
 import { storePaymentsOf } from "../../store/store.ts";
 import { caseView, revision } from "../case.ts";
@@ -15,6 +16,7 @@ import { findingFor, seriousFirst } from "./ai.ts";
 import { whyIn } from "./people.ts";
 import { ownFor, pressOf, restOf, TAKES_DOWN, tooMany } from "./record.ts";
 import type { Access, PressRun } from "./shell.ts";
+import type { Review } from "../views.ts";
 
 const words = pickMakerWords("en").checks;
 
@@ -45,20 +47,27 @@ export async function storesOff(access: Access, root: StoreRoot): Promise<Report
   return all.flat();
 }
 
+/** The calls on a game that its page names once nothing about it waits. A take-down is one only while the game is off: it may have been put back since. */
+const CALLS: Record<string, NonNullable<Review["decision"]>["did"]> =
+  { "game.let_in": "gameIn", "game.send_back": "gameBack", "game.take_down": "tookDown", "report.game.take_down": "tookDown" };
+
 export async function review(access: Access, root: StoreRoot) {
   const { checks, userId, slug } = access;
   const game = await checks.gameForReview(userId, slug);
   if (!["live", "waiting", "taken_off", "sent_back"].includes(game.state)) throw new GameError(words.missing, 404);
-  const { notCopied, ...view } = caseView(game, await checks.files(userId, game)), whose = await checks.whoseGame(userId, slug);
+  const { notCopied, day, ...view } = caseView(game, await checks.files(userId, game)), whose = await checks.whoseGame(userId, slug);
   // Someone who reported the game may still let it in or send it back, but not take it down. For who sent it back it is the other way round.
   const letIn = await ownFor(access, whose.check), down = await ownFor(access, whose.down, TAKES_DOWN);
   const can = { canPlay: view.canPlay && !letIn, waiting: view.waiting && !letIn, canRemove: view.canRemove && !down };
   const rest = notCopied ? "not_copied" as const : can.waiting && view.canRemove ? restOf(down) : can.canRemove && view.waiting && letIn ? letIn === "first_call" ? "let_in_first" as const : "let_in" as const : null;
   const { id, pendingSince, changedAt } = game;
-  const waits = pendingSince && !view.decided, asked = waits ? await checks.asked(id) : null;
+  const waits = pendingSince && !day, asked = waits ? await checks.asked(id) : null;
   // A game somebody asked about waits again as it was, so what the AI found before still holds.
   const ai = waits ? await findingFor(access, { purpose: "game", kind: "game", id, since: asked ? new Date(0) : sentAt({ pendingSince, changedAt }) }) : null;
-  return { ...view, ...can, rest, ai, asked, own: can.waiting || can.canRemove || notCopied ? null : letIn ?? down,
+  const calls = Object.keys(CALLS).filter(action => game.state === "taken_off" || CALLS[action] !== "tookDown");
+  const [last] = waits ? [] : (await recordLines({ see: "every", about: { kind: "game", id }, any: { actions: calls } }))!.lines;
+  const decision = last ? { did: CALLS[last.action]!, by: { actor: last.actor, actorName: last.actorName }, at: last.at, day: day ?? null } : null;
+  return { ...view, ...can, decision, rest, ai, asked, own: can.waiting || can.canRemove || notCopied ? null : letIn ?? down,
     store: await storeOf(access, root, whose.down) };
 }
 

@@ -10,19 +10,17 @@
   import { giveFocus } from "../../lib/ui/give-focus.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
-  import { makeFormat } from "../../lib/words/format.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickSellingWords } from "../../lib/words/selling/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { listingReasons, NOTE_LETTERS, sendBackProblem, type ListedAchievement, type ListedExtra, type ListingCall } from "../checks/checks.browser.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
+  import BlurredPicture from "./BlurredPicture.svelte";
   import PlayItYourself from "./PlayItYourself.svelte";
   import StaffPage from "./StaffPage.svelte";
-  import { dollars, visit, type Listing } from "./views.ts";
+  import { dayOf, dollars, visit, type Listing } from "./views.ts";
   let { onback, view, initial = false }: { onback?: () => void; view: Listing; /** The card that sends it back is open. */ initial?: boolean } = $props();
   const { locale } = getWords(), { staff: w } = pickMakerWords(locale), { own, notCall } = pickStaffWords(locale), s = pickSellingWords(locale);
-  // The last day is a day already, so no time zone may move it.
-  const format = makeFormat({ language: locale, timeZone: "UTC" });
   // svelte-ignore state_referenced_locally
   let sending = $state(initial);
   let phase = $state("ready"), message = $state(""), note = $state(""), language = $state(false), picked = $state<Record<string, boolean>>({});
@@ -34,7 +32,7 @@
   type Shown = { name: string; picture: string | null; lines: { title: string; value: string }[] };
   const extra = ({ kind, name, says, priceCents, picture, lastDay }: ListedExtra, { rows } = s.extra): Shown => ({ name, picture, lines: [
     { title: rows.kind, value: s.kinds[kind].name }, { title: rows.says, value: says }, { title: rows.price, value: dollars(priceCents, locale) },
-    ...lastDay ? [{ title: rows.lastDay, value: format.date(new Date(lastDay)) }] : [],
+    ...lastDay ? [{ title: rows.lastDay, value: dayOf(lastDay, locale) }] : [],
   ] });
   const award = ({ name, how, secret }: ListedAchievement, { rows, isSecret, isShown } = s.achievements): Shown =>
     ({ name, picture: null, lines: [{ title: rows.how, value: how }, { title: rows.secret, value: secret ? isSecret : isShown }] });
@@ -71,9 +69,9 @@
   }
 </script>
 
-{#snippet shown({ name, picture, lines }: Shown)}
+{#snippet shown({ name, picture, lines }: Shown, held = false)}
   <b>{name}</b>
-  {#if picture}<img src={picture} alt={name} />{/if}
+  {#if picture && held}<BlurredPicture src={picture} title={name} />{:else if picture}<img src={picture} alt={name} />{/if}
   {#each lines as { title, value } (title)}<div><small>{title}</small><p>{value}</p></div>{/each}
 {/snippet}
 
@@ -81,7 +79,7 @@
   <h1>{view.asked.name}</h1>
   <div class="listing" data-listing="waiting">
     <Tile title={s.check.waiting}>
-      {@render shown(asked)}
+      {@render shown(asked, asked.picture !== out?.picture)}
       <div><small>{s.achievements.rows.code}</small><p><code>{view.code}</code></p></div>
     </Tile>
     {#if out}<Tile title={view.kind === "achievement" ? w.live : view.off ? s.state.off : s.check.now}>{@render shown(out)}</Tile>{/if}

@@ -1,24 +1,24 @@
 <script lang="ts">
   import Button from "../../lib/ui/Button.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
-  import ClipThumb from "../../lib/ui/ClipThumb.svelte";
-  import ClipPlayer from "../../lib/ui/ClipPlayer.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { reasonsFor } from "../checks/checks.browser.ts";
   import AIFinding from "./AIFinding.svelte";
+  import BlurredPicture from "./BlurredPicture.svelte";
   import GameStore, { type Sample as StoreSample } from "./GameStore.svelte";
+  import GameMedia from "./GameMedia.svelte";
   import PlayItYourself from "./PlayItYourself.svelte";
   import StaffPage from "./StaffPage.svelte";
   import YourCall from "./YourCall.svelte";
   import type { Review } from "./views.ts";
-  let { onback, view, initial, store }: { onback?: () => void; view: Review; initial?: "send-back" | "take-down"; /** For the catalogue. */ store?: StoreSample } = $props();
+  let { onback, view, initial, store }: { onback?: () => void; view: Review; initial?: "accept" | "send-back" | "take-down"; /** For the catalogue. */ store?: StoreSample } = $props();
   const words = getWords();
-  const { staff: w, gameFiles, studio } = pickMakerWords(words.locale);
+  const { staff: w, gameFiles } = pickMakerWords(words.locale);
   const reasons = Object.fromEntries(reasonsFor("files").map(({ code, staff }) => [code, staff]));
   // svelte-ignore state_referenced_locally
-  let action = $state<"send-back" | "take-down" | "leave-up" | undefined>(initial);
-  let phase = $state("ready"), expanded = $state(false), viewing = $state(-1), storing = $state(false);
+  let action = $state<"accept" | "send-back" | "take-down" | "leave-up" | undefined>(initial);
+  let phase = $state("ready"), expanded = $state(false), storing = $state(false);
   const opened = () => { if (phase === "failed") phase = "ready"; };
 </script>
 
@@ -35,34 +35,18 @@
     {/each}
     {#each view.updates as update, i (i)}
       <b>{update.title}</b><p>{update.body}</p>
-      {#if update.picture}<img src={update.picture} alt={update.title} />{/if}
+      {#if update.picture && update.held}<b>{w.pending}</b><BlurredPicture src={update.picture} title={update.title} />
+      {:else if update.picture}<img src={update.picture} alt={update.title} />{/if}
     {/each}
   </Tile>
-  {#if view.clips.length || view.pictures.length}
-    <Tile title={words.gamePage.media}>
-      {#each view.clips as clip, i (clip.src)}
-        <small>{clip.label} · {i + 1}{clip.held ? " · " + w.pending : ""}</small>
-        {#if viewing === i}
-          <ClipPlayer wide={clip.src} poster={clip.poster} label={clip.label} framed contained fixedWide controls solidSound loop />
-          <Button wide variant="quiet" onclick={() => viewing = -1}>{studio.stop}</Button>
-        {:else}
-          <ClipThumb label={clip.label} onclick={() => viewing = i}>
-            {#snippet picture()}<img src={clip.poster} alt="" />{/snippet}
-          </ClipThumb>
-        {/if}
-      {/each}
-      {#each view.pictures as picture, i (i)}
-        {#if picture.held}<b>{w.pending}</b>{/if}
-        <img src={picture.src} alt={studio.picture(i + 1)} loading="lazy" />
-      {/each}
-    </Tile>
-  {/if}
+  <GameMedia clips={view.clips} pictures={view.pictures} />
   {#if view.size}
     <Tile title={w.files}>
       <b>{view.size}</b><p>{view.sites}</p>
       <b>{!view.findings ? w.noScan : view.findings.length ? gameFiles.flagged : w.clean}</b>
       {#if view.outside?.length}<p>{w.outside(view.outside.join(", "))}</p>{/if}
-      {#each view.findings ?? [] as finding (finding)}<p>{finding}</p>{/each}
+      <!-- While there is a call to make, what was flagged is over its buttons. -->
+      {#if !view.waiting || view.own}{#each view.findings ?? [] as finding (finding)}<p>{finding}</p>{/each}{/if}
       <Button variant="quiet" wide aria-expanded={expanded} onclick={() => expanded = !expanded}>{w.list}</Button>
       {#if expanded}
         {#each view.files as file (file.path)}

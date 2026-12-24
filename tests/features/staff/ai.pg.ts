@@ -3,6 +3,8 @@ import { GAMES, HELP_MESSAGES, MAKERS, MEMBERS, REVIEWS, seed, STUDIO_GAMES } fr
 import { makerPage } from "../../../src/features/profiles/profiles.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
 import { lookAtCases } from "../../../src/features/staff/staff.ts";
+import { chicagoStartOf } from "../../../src/lib/chicago-day.ts";
+import { chicagoDayOf, systemClock } from "../../../src/lib/clock.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { createFakeDecisions, createOffDecisions, type Decisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
@@ -24,6 +26,8 @@ let database: TestDatabase, db: TestDatabase["prisma"], asked: Parameters<Decisi
 const listening = (answer?: Partial<Awaited<ReturnType<Decisions["decide"]>>>): Decisions => ({
   name: "fake", decide: async ask => { asked.push(ask); return { ...await createFakeDecisions().decide(ask), ...answer }; },
 });
+/** A service that costs money: what it says an ask can cost, and what it then costs. */
+const paid = (most: number, costMicros = most): Decisions => ({ ...listening({ costMicros }), name: "vendor", most: () => most });
 async function inside<T>(work: () => Promise<T>): Promise<T> {
   let answer: T;
   await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => { answer = await work(); return new Response(); } });
@@ -61,6 +65,7 @@ beforeEach(async () => {
   await db.$executeRaw`TRUNCATE "StaffRecord", "AiCall" CASCADE`;
   await db.$executeRaw`ALTER TABLE "AiCall" ENABLE TRIGGER USER`;
   await db.$executeRaw`ALTER TABLE "StaffRecord" ENABLE TRIGGER USER`;
+  await db.aiHold.deleteMany();
   await checkGames(false);
   await setLimit(5_000_000n);
   await say("I loved the last jump.");
@@ -140,6 +145,36 @@ it("counts a call that got no answer, says nothing of it, and asks about that ca
   expect(await written()).toEqual([2, 1]);
 });
 
+it("counts a run that goes past midnight in the day it began, so what it set aside and what it spent agree", async () => {
+  const people = Array.from({ length: 6 }, (_, i) => "night" + i);
+  await db.user.createMany({ data: people.map(id => ({ id, name: id, email: id + "@example.test" })) });
+  await db.playerReview.createMany({ data: people.map(id => ({ id, gameId, userId: id, stars: 1, words: "Too dark", playedSeconds: 1200, madeAt: ago(9), changedAt: ago(9) })) });
+  await db.reviewReport.createMany({ data: people.map(reviewId => ({ ...reported(), reviewId, onAnswer: false })) });
+  const midnight = chicagoStartOf(chicagoDayOf(Date.now() + 86_400_000))!.getTime();
+  let at = midnight - 1_000;
+  const clock = { ...systemClock, epochMs: () => at };
+  const night: Decisions = { ...paid(20), decide: async ask => { at = midnight + 1_000; return { ...await createFakeDecisions().decide(ask), costMicros: 20 }; } } as Decisions;
+  const run = () => inside(() => lookAtCases({ ai: { decisions: night, writer: createOffWriter() }, files: new MemoryFileStore(), play: {} as never }, clock));
+  try {
+    // A day may use 100, so five fit. The sixth waits, though it is the next day by then.
+    await db.aiBudget.updateMany({ data: { limitMicros: 1_000n, spentMicros: 0n } });
+    expect(await run()).toBe(5);
+    expect((await db.aiCall.findMany()).map(call => call.at.getTime())).toEqual(Array(5).fill(midnight - 1_000));
+    expect(await run()).toBe(1);
+  } finally {
+    await db.playerReview.deleteMany({ where: { id: { in: people } } });
+    await db.user.deleteMany({ where: { id: { in: people } } });
+  }
+});
+
+it("counts all it set aside when a service that costs money gives no answer", async () => {
+  await reportReview();
+  const spent = async () => (await db.aiBudget.findFirstOrThrow({ orderBy: { month: "desc" } })).spentMicros, before = await spent();
+  expect(await look({ name: "vendor", most: () => 300, decide: async () => { throw new Error("down"); } })).toBe(1);
+  expect(await db.aiCall.findMany()).toMatchObject([{ adapter: "vendor", verdict: null, costMicros: 300n }]);
+  expect([await spent() - before, await db.aiHold.count()]).toEqual([300n, 0]);
+});
+
 it("leaves a case to a person after three calls with no answer, until it changes", async () => {
   await reportReview();
   expect([await look(down), await look(down), await look(down), await look(down), await look()]).toEqual([1, 1, 1, 0, 0]);
@@ -156,6 +191,8 @@ it("keeps what it found on the others when one case goes wrong, and then says so
   try {
     await expect(look()).rejects.toThrow("The staff AI's look went wrong for 1 of 2 cases.");
     expect(await db.aiCall.findMany({ select: { subjectKind: true } })).toEqual([{ subjectKind: "game" }]);
+    // What was set aside for the review stays so, until it is counted as spent.
+    expect(await db.aiHold.count()).toBe(1);
   } finally {
     await db.$executeRaw`ALTER TABLE "AiCall" DROP CONSTRAINT "test_no_review"`;
   }
@@ -207,18 +244,21 @@ it("never sends a phone number, an email, a birth date or who anyone is", async 
   expect(sent).toContain("•••");
 });
 
-it("stops at the month's limit, and at 50 in one go", async () => {
+it("stops before a day's share or the month's limit is passed, and at 50 in one go", async () => {
   await db.user.createMany({ data: Array.from({ length: 60 }, (_, i) => ({ id: "many" + i, name: "Many " + i, email: `many${i}@example.test` })) });
   await db.playerReview.createMany({ data: Array.from({ length: 60 }, (_, i) => ({ id: "manyreview" + i, gameId, userId: "many" + i, stars: 1, words: "Too hard " + i, playedSeconds: 1200, madeAt: ago(9), changedAt: ago(9) })) });
   await db.reviewReport.createMany({ data: Array.from({ length: 60 }, (_, i) => ({ ...reported(ago(100 - i)), reviewId: "manyreview" + i, onAnswer: false })) });
   await setLimit(0n);
   expect(await look()).toBe(0);
-  // Five are asked at once, so the limit is passed by a few at most.
-  await setLimit(10n);
-  expect(await look(listening({ costMicros: 4 }))).toBe(5);
-  expect(asked.map(({ text }) => text)).toEqual([0, 1, 2, 3, 4].map(i => "review: Too hard " + i));
+  // A day may use a tenth, so a third call at 4 would pass it.
+  await db.aiBudget.updateMany({ data: { limitMicros: 100n, spentMicros: 0n } });
+  expect([await look(paid(4)), await look(paid(4))]).toEqual([2, 0]);
+  await db.aiBudget.updateMany({ data: { limitMicros: 1_000n, spentMicros: 989n } });
+  expect([await look(paid(4, 1)), await look(paid(4, 1)), await look(paid(4))]).toEqual([2, 2, 1]);
+  expect(asked.map(({ text }) => text)).toEqual([0, 1, 2, 3, 4, 5, 6].map(i => "review: Too hard " + i));
+  expect([(await db.aiBudget.findFirstOrThrow({ orderBy: { month: "desc" } })).spentMicros, await db.aiHold.count()]).toEqual([997n, 0]);
   await setLimit(5_000_000n);
-  expect([await look(), await look()]).toEqual([50, 5]);
+  expect([await look(), await look()]).toEqual([50, 3]);
   await db.playerReview.deleteMany({ where: { id: { startsWith: "manyreview" } } });
   await db.user.deleteMany({ where: { id: { startsWith: "many" } } });
 });

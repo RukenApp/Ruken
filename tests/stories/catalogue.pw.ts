@@ -666,10 +666,13 @@ async function checkSheet(page: Page, name: string, height: number) {
   if (name === "signup blank" || name === "young too-young") await expect(age).toContainText("13 or older");
   if (["signup quebec", "young quebec", "about too-young"].includes(name)) await expect(age).toContainText("14 or older");
   if (name === "signup blank") await expect(card.getByRole("button", { name: /^(State|Province)/ })).toHaveCount(0);
-  if (name === "signup canada" || name === "signup quebec") {
-    const picked = name === "signup quebec";
+  if (["signup canada", "signup noprovince", "signup quebec"].includes(name)) {
+    const picked = name === "signup quebec", asked = name === "signup noprovince";
     await expect(card.getByRole("button", { name: picked ? "Province, Quebec" : "Province", exact: true })).toBeVisible();
-    await expect(card.locator(".main")).toBeEnabled({ enabled: picked });
+    // The press says what is missing, so the button is never grey for it.
+    await expect(card.locator(".main")).toBeEnabled();
+    await expect(card.getByRole("alert")).toHaveText(asked ? ["Pick your province first."] : []);
+    if (asked) await expect(card.getByRole("button", { name: "Province", exact: true })).toHaveAccessibleDescription("Pick your province first.");
   }
   if (name === "signin locked") {
     await expect(card.getByRole("alert")).toHaveCount(1);
