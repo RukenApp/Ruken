@@ -24,11 +24,11 @@ it("a tick opens its room for a question too", () => {
 
 const services = (names: Record<"decisions" | "writer" | "pictures" | "links", string>, askDatabase = async () => {}) => {
   const of = (name: keyof typeof names) => ({ name: names[name], key: "never shown" });
-  return upNow({ askDatabase, ai: { decisions: of("decisions"), writer: of("writer") }, pictures: of("pictures"), links: of("links") } as never);
+  return upNow({ askDatabase, ai: { decisions: of("decisions"), writer: of("writer") }, pictures: of("pictures"), links: of("links") } as never, "free");
 };
 it("says how each part of Ruken is, by the kind of service alone", async () => {
   const live = await services({ decisions: "off", writer: "off", pictures: "off", links: "local" });
-  expect(live.services).toEqual({ site: "working", database: "working", decisions: "resting", writer: "resting", pictures: "unchecked", links: "rules" });
+  expect(live.services).toEqual({ site: "working", database: "working", decisions: "resting", writer: "resting", pictures: "unchecked", links: "rules", looks: "free" });
   expect(JSON.stringify(live)).not.toContain("never shown");
   expect((await services({ decisions: "fake", writer: "vendor", pictures: "fake", links: "vendor" })).services)
     .toMatchObject({ decisions: "practice", writer: "working", pictures: "practice", links: "working" });

@@ -2,11 +2,11 @@ import { describe, expect, it } from "bun:test";
 import { isReasonFor, OBVIOUS_NOES, reasonsFor } from "../../../src/features/checks/checks.ts";
 import { askOf, decide } from "../../../src/features/staff/ai/decisions.ts";
 import { write, WRITE_BUDGET_MS } from "../../../src/features/staff/ai/writer.ts";
-import { bySeen, hidesFor, seenAs, sortedBy, turnsDownFor, viewOf, type Seen } from "../../../src/features/staff/finding.ts";
+import { bySeen, hidesFor, leadOf, seenAs, sortedBy, turnsDownFor, viewOf, type AiView, type Seen } from "../../../src/features/staff/finding.ts";
 import type { Clock } from "../../../src/lib/machines/budget.ts";
 import type { Decisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createFakeWriter, createOffWriter, SEEDED_QUESTIONS, type Writer } from "../../../src/lib/server/ai-writer.ts";
-import { CHECK_BUDGET_MS, noAnswer } from "../../../src/lib/server/picture-check.ts";
+import { CHECK_BUDGET_MS } from "../../../src/lib/server/picture-check.ts";
 import { pickStaffWords } from "../../../src/lib/words/staff/index.ts";
 
 // What the staff AI is asked and how its answer reads (staff spec, sections 6.1 to 6.4). tests/features/staff/ai.pg.ts has
@@ -20,7 +20,6 @@ function hurried() {
 }
 const answering = (answer: unknown): Decisions => ({ name: "fake", decide: async () => answer as never });
 const post = { purpose: "post", words: { review: "Great game" } } as const;
-const unsure = { verdict: "unsure", sure: 0, costMicros: 0 };
 
 describe("what the AI is asked", () => {
   it("is a rule and what a member wrote, kept apart, and nothing else", () => {
@@ -39,13 +38,14 @@ describe("what the AI is asked", () => {
     expect(codes("game")).not.toContain("not_good_enough");
   });
 
-  it("takes a slow, broken or odd answer as not sure", async () => {
+  it("takes a slow, broken or odd answer, or one with no cost, as none", async () => {
     expect(await decide(answering({ verdict: "no", sure: 97, saw: "scam", costMicros: 3 }), post)).toEqual({ verdict: "no", sure: 97, saw: "scam", costMicros: 3 });
-    for (const odd of [null, {}, { verdict: "ban", sure: 97, saw: "", costMicros: 0 }, { verdict: "no", sure: 400, saw: "", costMicros: 0 }])
-      expect(await decide(answering(odd), post)).toMatchObject(unsure);
-    expect(await decide({ name: "fake", decide: async () => { throw new Error("down"); } }, post)).toMatchObject(unsure);
+    for (const odd of [null, {}, { verdict: "ban", sure: 97, saw: "", costMicros: 0 }, { verdict: "no", sure: 400, saw: "", costMicros: 0 },
+      { verdict: "no", sure: 97, saw: "" }, { verdict: "no", sure: 97, saw: "", costMicros: -1 }])
+      expect(await decide(answering(odd), post)).toBeNull();
+    expect(await decide({ name: "fake", decide: async () => { throw new Error("down"); } }, post)).toBeNull();
     const { clock, waits } = hurried();
-    expect(await decide({ name: "fake", decide: () => new Promise(() => {}) }, post, clock)).toBe(noAnswer);
+    expect(await decide({ name: "fake", decide: () => new Promise(() => {}) }, post, clock)).toBeNull();
     expect(waits).toEqual([CHECK_BUDGET_MS]);
   });
 });
@@ -98,6 +98,13 @@ describe("what a finding says", () => {
     expect(viewOf(said)).toEqual({ state, verdict, saw: "scam" });
     expect(seenAs(said)).toBe(seen);
   });
+
+  const sureNo: AiView = { state: "sure", verdict: "no", saw: "scam" }, fairNo: AiView = { ...sureNo, state: "fairly" }, sureFine: AiView = { ...sureNo, verdict: "fine" }, unsure: AiView = { state: "unsure", verdict: "unsure", saw: "" };
+  it.each([
+    ["a sure no", sureNo, null, "down"], ["a fairly sure no", fairNo, null, null], ["not sure", unsure, null, null], ["a sure yes", sureFine, null, "leave"], ["no answer", null, null, null],
+    ["no answer while it rests", { state: "off" }, null, null], ["no answer yet", { state: "none" }, null, null], ["a sure no when it went up, and nothing since", { state: "none" }, sureNo, "down"], ["not sure when it went up", null, unsure, null],
+    ["a sure no after the report", sureNo, sureFine, "down"], ["a sure yes after the report, over one it wasn't sure of", sureFine, unsure, "leave"], ["a sure yes after a sure no", sureFine, sureNo, null], ["not sure after a sure no", unsure, sureNo, null],
+  ] as const)("on a post opens a person's call by what it said: %s", (_, ai, went, lead) => { expect(leadOf(ai, went)).toBe(lead); });
 
   it("puts the most serious first and keeps the order of those alike", () => {
     const rows = (["fine", undefined, "look", "serious", undefined, "lookOver", "serious"] as (Seen | undefined)[]).map((seen, id) => ({ id, seen }));

@@ -1,0 +1,17 @@
+/** What can be looked at. `help` is a private message, and `handle` is a page's address. */
+export type Kind = "review" | "answer" | "talk" | "reply" | "help" | "name" | "line" | "link" | "handle" | "photo" | "banner";
+
+/** Why, in the codes staff and people already have words for. */
+export type Reason = "not_for_kids" | "sexual" | "violence" | "hateful" | "scam" | "private_info" | "unsafe" | "other";
+
+/**
+ * What happens to a post once the Owner says it isn't harm: it shows again, it stays hidden for another reason, it was changed
+ * before it was locked and stays as it is, it says the locked words again and stays up, or it was deleted and only our copy is left.
+ */
+export type Back = "up" | "down" | "edited" | "stays" | "kept";
+
+/** Why nothing looks at new posts though the looks are on: our key or our credit was turned away, or there is no checker at all. */
+export type Shut = "key" | "money" | "none";
+
+/** What a look comes to. `owner` is possible harm to a child: the owner looks before anyone else. */
+export type Word = { say: "owner" | "fine" } | { say: "bad" | "unsure"; reason: Reason };

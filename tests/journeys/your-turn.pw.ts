@@ -66,6 +66,8 @@ test("a friend's game shows in Your turn with a dot, Remove takes it away only a
     await page.reload();
     await waitForState(pageRoot(page), "ready");
     await expect(current).toHaveAttribute("data-slug", "test-orbit-hop");
+    // A slow computer draws little until the clip has started, and the move needs what it draws.
+    await waitForState(current.locator(".clip"), "playing");
     await page.keyboard.press("PageDown");
     await waitForState(page.locator('[data-tab="your-turn"]'), "end");
     await expect(page.locator("[data-moving]")).toHaveAttribute("data-moving", "no");

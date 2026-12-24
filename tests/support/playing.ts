@@ -26,6 +26,8 @@ export async function player(page: Page) {
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url.href }) });
   const id = crypto.randomUUID(), token = crypto.randomUUID().replaceAll("-", "");
   const expiresAt = new Date("2099-01-01");
+  // Players have addresses of their own. Journeys share one, and together start more than its 30 plays a minute.
+  await db.rateLimit.deleteMany({ where: { key: { startsWith: "api:play-start:" } } });
   await db.user.create({ data: {
     id, email: id + "@test.ruken.invalid", name: "Test Player", adultOn: new Date("2000-01-01"),
     sessions: { create: { token, expiresAt } },
@@ -36,9 +38,24 @@ export async function player(page: Page) {
   await page.context().addCookies([{ name: "rk_session", value: encodeURIComponent(token + "." + signature),
     url: "http://localhost:4173", httpOnly: true }]);
   return {
+    earns: (achievementId: string) => db.playerAchievement.create({ data: { userId: id, achievementId } }),
     reports: () => db.gameReport.findMany({ where: { userId: id }, select: { reason: true, note: true } }),
+    bought: () => db.extraPurchase.findMany({ where: { userId: id }, select: { priceCents: true, extra: { select: { code: true } } } }),
+    async event() {
+      const { id: signalId } = await db.gameSignal.findFirstOrThrow({ where: { kind: "event", code: "level-3-done", game: { slug: "test-store-frog" } } });
+      await db.playerEvent.create({ data: { signalId, userId: id, day: new Date("2026-12-01"), times: 1 } });
+    },
+    async signals() {
+      const [stats, events] = await Promise.all([db.playerStat.findMany({ where: { userId: id } }), db.playerEvent.findMany({ where: { userId: id } })]);
+      return { stats: stats.map(({ best }) => best), events: events.map(({ times }) => times) };
+    },
     async cleanup() {
-      try { await db.session.deleteMany({ where: { userId: id } }); }
+      try {
+        await db.playerStat.deleteMany({ where: { userId: id } });
+        await db.playerEvent.deleteMany({ where: { userId: id } });
+        await db.playerAchievement.deleteMany({ where: { userId: id } });
+        await db.session.deleteMany({ where: { userId: id } });
+      }
       finally { await db.$disconnect(); }
     },
   };

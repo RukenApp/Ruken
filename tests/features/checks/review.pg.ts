@@ -9,7 +9,7 @@ import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { POST as review } from "../../../src/routes/jobs/review/+server.ts";
 import { POST as owner } from "../../../src/routes/jobs/first-owner/+server.ts";
 import { POST as day } from "../../../src/routes/jobs/decision-day/+server.ts";
-import { atWork, pressBy } from "../../support/press.ts";
+import { atWork, played, pressBy } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
@@ -49,6 +49,12 @@ async function post(handler: typeof review, body: object = {}) {
     event: {} as never, resolve: async () => handler({ request, locals: { root } } as never),
   });
   return { status: response.status, body: await response.json() };
+}
+
+/** A yes from the staff member, who has played it as it is now. */
+async function letIn(game: Parameters<typeof checks.decide>[1] & { id: string }, seen = start) {
+  await played(db, { kind: "game", id: game.id }, [staff], new Date(clock.epochMs()));
+  return checks.decide(pressBy(staff), game, { do: "accept", seen });
 }
 
 let made = 0;
@@ -117,7 +123,7 @@ it("lists, opens a staff pass, checks seen, holds the yes and send-back and runs
   const by = { actor: "system", actorId: null, job: null, room: "games", subjectKind: "game" } as const;
   expect(await db.staffRecord.findMany({ orderBy: { action: "asc" } })).toMatchObject([
     { ...by, action: "game.let_in", subjectId: id }, { ...by, action: "game.look", subjectId: id },
-    { ...by, action: "game.send_back", subjectId: second.id, detail: { about: "something_else" } },
+    { ...by, action: "game.send_back", subjectId: second.id, why: "About: Show more.", detail: { about: "something_else" } },
   ]);
 });
 
@@ -125,7 +131,7 @@ it("serializes the last seat, frees it on a change and applies each due day once
   await appoint();
   const games: Awaited<ReturnType<typeof waiting>>[] = [];
   for (let n = 0; n < 11; n++) games.push(await waiting());
-  const accept = (game: typeof games[number]) => checks.decide(pressBy(staff), game, { do: "accept", seen: start });
+  const accept = (game: typeof games[number]) => letIn(game);
   for (const game of games.slice(0, 9)) await accept(game);
   const results = await Promise.allSettled(games.slice(9).map(accept));
   expect(results.filter(r => r.status === "fulfilled")).toHaveLength(1);
@@ -147,10 +153,10 @@ it("serializes the last seat, frees it on a change and applies each due day once
     { part: "kind", reason: "wrong_kind" }, { part: "facts", reason: "something_else", note: "  Show more. " },
   ] });
   expect(await checks.makerState(maker, another.slug)).toMatchObject({ fixes: [], state: "waiting",
-    waiting: "We tell everyone on Fridays at noon New York time. The next one is Friday 27 November." });
+    waiting: "We tell everyone on Fridays at noon New York time. The next one is Friday, November 27." });
   clock.set("2026-11-27T17:00Z");
   expect(await checks.sendOutDecisionDays()).toEqual([
-    "Friday 20 November went out: 10 got in, 0 went back.", "Friday 27 November went out: 0 got in, 1 went back.",
+    "Friday, November 20 went out: 10 got in, 0 went back.", "Friday, November 27 went out: 0 got in, 1 went back.",
   ]);
   expect(await checks.sendOutDecisionDays()).toEqual([]);
   expect(await db.decisionDay.count({ where: { seats: 10 } })).toBe(2);
@@ -168,6 +174,26 @@ it("serializes the last seat, frees it on a change and applies each due day once
   expect(await checksRepository(clock, db).acceptance()).toEqual({ decided: 11, accepted: 10 });
 }, 60000);
 
+it("takes a yes only from someone who played the game since it was sent in or last changed", async () => {
+  await appoint();
+  const { id, slug } = await waiting(), other = await createUser(db), refused = { status: 400, message: "Play it yourself first. A person plays everything that gets in." };
+  const read = () => checks.gameForReview(staff, slug), yes = async () => { const game = await read(); return checks.decide(pressBy(staff), game, { do: "accept", seen: game.changedAt!.toISOString() }); };
+  await expect(yes()).rejects.toMatchObject(refused);
+  // Someone else did, and the review job, which is nobody.
+  await played(db, { kind: "game", id }, [other], new Date(clock.epochMs()));
+  expect((await post(review, { do: "look", game: slug })).status).toBe(200);
+  await expect(yes()).rejects.toMatchObject(refused);
+  await checks.look(pressBy(staff), await read());
+  clock.advance(1000);
+  await db.game.update({ where: { id }, data: { changedAt: new Date(clock.epochMs()) } });
+  await expect(yes()).rejects.toMatchObject(refused);
+  expect(await db.gameReview.count()).toBe(0);
+  await checks.look(pressBy(staff), await read());
+  expect((await yes()).says).toContain("Waves gets in on Friday");
+  // A no needs none.
+  expect((await checks.decide(pressBy(staff), await waiting(), { do: "send-back", parts: [{ part: "files", reason: "breaks" }] })).says).toContain("goes back to its maker on Friday");
+});
+
 it("applies a returning game and a live update immediately, refusing stale state, changes and unreviewed parts", async () => {
   await appoint();
   const game = await waiting();
@@ -176,7 +202,7 @@ it("applies a returning game and a live update immediately, refusing stale state
     decision: "accepted", decidedAt: new Date("2026-09-01T00:00Z") } });
   expect((await checks.list(staff)).waiting[0]?.kind).toBe("back");
   expect((await checks.makerState(maker, game.slug)).waiting).toBe("We're looking at it. Come back here to see when it's live.");
-  expect(await checks.decide(pressBy(staff), game, { do: "accept", seen: start })).toEqual({ says: "Waves is live." });
+  expect(await letIn(game)).toEqual({ says: "Waves is live." });
   await expect(checks.decide(pressBy(staff), game, { do: "send-back", parts: [{ part: "files", reason: "breaks" }] }))
     .rejects.toMatchObject({ status: 409 });
   clock.advance(1000);
@@ -194,7 +220,7 @@ it("applies a returning game and a live update immediately, refusing stale state
   await expect(checks.decide(pressBy(staff), edited, { do: "send-back", parts: [{ part: "age_rating", reason: "wrong_age" }] }))
     .rejects.toMatchObject({ status: 400 });
   expect(await db.gameReview.count()).toBe(2);
-  expect(await checks.decide(pressBy(staff), edited, { do: "accept", seen: edited.changedAt!.toISOString() }))
+  expect(await letIn(edited, edited.changedAt!.toISOString()))
     .toEqual({ says: "Waves's new version is live." });
   expect(await db.game.findUnique({ where })).toMatchObject({ state: "live", about: "Two waves.", heldAnswers: null });
   const again = await db.game.update({ where, data: { pendingSince: at, pendingPullId: game.slug, changedAt: at,
@@ -251,7 +277,7 @@ it("sends out a day while a maker with two decisions on it is deleted", async ()
   const [low, high] = [await waiting(), await waiting()].sort((a, b) => a.id < b.id ? -1 : 1);
   // Decided in the other order, so a day that took them as they were decided would hold one while the deletion holds the other.
   for (const game of [high!, low!]) {
-    await checks.decide(pressBy(staff), game, { do: "accept", seen: start });
+    await letIn(game);
     clock.advance(1000);
   }
   clock.set("2026-11-20T17:00Z");
@@ -275,14 +301,14 @@ it("sends out a day while a maker with two decisions on it is deleted", async ()
     void both.catch(() => {});
     await waits(2);
   }, { timeout: 20_000 });
-  expect(await both).toEqual([[expect.stringContaining("Friday 20 November went out")], true]);
+  expect(await both).toEqual([[expect.stringContaining("Friday, November 20 went out")], true]);
 });
 
 it("keeps earlier days committed when a later day fails and retries just the missing day", async () => {
   await appoint();
   clock.set("2026-11-21T16:00Z");
   const game = await waiting();
-  await checks.decide(pressBy(staff), game, { do: "accept", seen: game.changedAt!.toISOString() });
+  await letIn(game, game.changedAt!.toISOString());
   await db.$executeRaw`ALTER TABLE "DecisionDay" ADD CONSTRAINT stop_second CHECK (day < '2026-11-27')`;
   clock.set("2026-11-27T17:00Z");
   await expect(checks.sendOutDecisionDays()).rejects.toThrow();
@@ -291,7 +317,7 @@ it("keeps earlier days committed when a later day fails and retries just the mis
   expect((await checks.makerState(maker, game.slug)).state).toBe("waiting");
   await db.$executeRaw`ALTER TABLE "DecisionDay" DROP CONSTRAINT stop_second`;
   const sent = await Promise.all([checks.sendOutDecisionDays(), checks.sendOutDecisionDays()]);
-  expect(sent.flat()).toEqual(["Friday 27 November went out: 1 got in, 0 went back."]);
+  expect(sent.flat()).toEqual(["Friday, November 27 went out: 1 got in, 0 went back."]);
   expect(await db.decisionOutcome.count()).toBe(1);
 });
 
@@ -325,6 +351,7 @@ it("restricts API decisions to curators and resolves only the anonymous reports 
     expect((await run(POST, id, {})).status).toBe(404);
   }
   const { version } = await (await run(GET, staff)).json();
+  await played(db, { kind: "game", id: game.id }, [staff], new Date(clock.epochMs()));
   const calls = await Promise.all(["accept", "send-back"].map(action =>
     run(POST, staff, { version, do: action, parts: [{ part: "about", reason: "something_else", note: "Add details." }] })));
   expect(calls.map(r => r.status).sort()).toEqual([200, 409]);

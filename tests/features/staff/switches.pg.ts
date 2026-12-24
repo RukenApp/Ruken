@@ -1,7 +1,9 @@
-import { afterAll, beforeAll, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, setDefaultTimeout } from "bun:test";
 import { seed, STUDIO_GAMES } from "../../../scripts/seed-preview.ts";
+import { storeId } from "../../../scripts/seed-store.ts";
 import { sampleRepo } from "../../../src/features/gamefiles/fake-github.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
+import { recordAiCall, restLooks } from "../../../src/features/record/record.ts";
 import type { DeskView } from "../../../src/features/staff/rooms/desk.browser.ts";
 import type { SetUpView, SwitchKey } from "../../../src/features/staff/rooms/set-up.browser.ts";
 import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
@@ -18,13 +20,13 @@ setDefaultTimeout(60_000);
 const origin = "https://example.test", jobs = ["owner", "lead", "checker"] as const;
 type Job = (typeof jobs)[number];
 let database: TestDatabase, db: TestDatabase["prisma"];
-const root = { ai: { decisions: createOffDecisions(), writer: createOffWriter() }, pictures: { name: "off" }, links: { name: "local" }, askDatabase: async () => {},
+const root = { ai: { decisions: createOffDecisions(), writer: createOffWriter() }, pictures: { name: "off" }, links: { name: "local" }, looker: { name: "off" }, askDatabase: async () => {},
   auth: { baseURL: origin, secret: "test-secret-long-enough-for-better-auth", production: false }, files: new MemoryFileStore(), play: {} };
 
 async function visit(address: string, userId: string, { job, params = {}, body, method = "PUT" }: { job?: Job; params?: object; body?: object; method?: "PUT" | "POST" }) {
   const url = new URL(origin), request = new Request(url, body && { method, body: JSON.stringify(body), headers: { origin, "content-type": "application/json" } });
   const event = { request, url, params, getClientAddress: () => "192.0.2.1", cookies: { get: () => undefined, set: () => {}, delete: () => {} },
-    locals: { root, viewer: { userId, ageBand: "adult" }, staff: job && { userId, sessionId: userId + "-staff", job, ticks: [], firstWeek: false, solo: false } } };
+    locals: { root, viewer: { userId, ageBand: "adult", isMember: true }, staff: job && { userId, sessionId: userId + "-staff", job, ticks: [], firstWeek: false, solo: false } } };
   const route = await import(`../../../src/routes${address}/+${body ? "server" : "page.server"}.ts`);
   return databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => body ? route[method](event) : Response.json(await route.load(event)) });
 }
@@ -79,7 +81,7 @@ beforeEach(async () => {
 });
 
 it("has every switch on until someone turns it off, and says who did, when and why", async () => {
-  expect((await room()).switches).toEqual((["sign_ups", "new_games", "ai_game_check", "ai_send_back", "ai_auto_hide"] as const).map(name => ({ name, off: null })));
+  expect((await room()).switches).toEqual((["sign_ups", "buying", "new_games", "ai_game_check", "ai_send_back", "ai_auto_hide"] as const).map(name => ({ name, off: null })));
   for (const [name, body, why] of [["ai_send_back", { off: true, reason: "broken" }, "Something is broken"], ["ai_auto_hide", { off: true, reason: "other", why: " It hid a joke. " }, "It hid a joke."]] as const) {
     const { switches } = await (await press(name, body)).json() as SetUpView;
     expect(switches.find(one => one.name === name)!.off).toEqual({ at: expect.any(String), by: "lead", why });
@@ -99,9 +101,125 @@ it("refuses a press with no reason, a reason nobody offered, or a switch there i
     { off: false, reason: "flood" }, { off: false, why: "It works." }, { off: "yes", reason: "flood" }, { off: true, reason: "flood", more: 1 }])
     expect((await press("new_games", body)).status, JSON.stringify(body)).toBe(400);
   expect((await press("sign_ups", { off: false })).status, "asking needs a why").toBe(400);
-  for (const name of ["buying", "toString", ""]) expect((await press(name as SwitchKey, { off: true, reason: "flood" })).status).toBe(404);
+  for (const name of ["payouts", "toString", ""]) expect((await press(name as SwitchKey, { off: true, reason: "flood" })).status).toBe(404);
   expect((await press("new_games", { off: true, reason: "flood" }, "checker")).status).toBe(404);
   expect([await db.staffSwitch.count(), await lines()]).toEqual([0, []]);
+});
+
+describe("the switches for new posts", () => {
+  const all = ["ai_looks", "ai_look_messages", "ai_look_hide"], DAY = 86_400_000, waits = async () => Object.fromEntries((await room("owner")).looks.rows.map(({ name, waits }) => [name, waits]));
+  const look = (name: string, body: object, job: Job = "owner") => as(job, "/api/staff/ai/switches/[name]", { params: { name }, body });
+  const on = async () => (await room("owner")).looks.rows.flatMap(row => row.on ? [row.name] : []);
+  const statuses = async (...presses: [string, object][]) => { const said = []; for (const [name, body] of presses) said.push((await look(name, body)).status); return said; };
+  const limit = () => db.aiBudget.create({ data: { month: new Date("2026-01-01"), limitMicros: 25_000_000, changedById: "job-owner", changedAt: new Date() } });
+  /** Cards that somebody decided, the last one last. */
+  const decided = (decisions: string[], more: object = {}) => db.aiFlag.createMany({ data: decisions.map((decision, n) => ({ kind: "talk", thingId: crypto.randomUUID(), personId: "job-checker", reason: "scam",
+    wouldHide: true, at: new Date(Date.now() - DAY), decision, decidedAt: new Date(Date.now() - (1000 - n) * 1000), ...more })) });
+  /** New posts have been checked for this long. */
+  const checkedFor = (ms: number) => db.staffSwitch.create({ data: { name: "ai_looks", off: false, why: "", byId: "job-owner", at: new Date(Date.now() - ms) } });
+  beforeEach(async () => {
+    root.looker.name = "fake";
+    await db.aiFlag.deleteMany();
+    await db.aiBudget.deleteMany();
+  });
+
+  it("start off, and none goes on before what it waits for is there", async () => {
+    root.looker.name = "off";
+    expect((await room("owner")).looks).toEqual({ owner: true, first: { days: 0, agreed: 0, of: 0, ready: false }, rows: [
+      { name: "ai_looks", on: false, last: null, waits: ["checker", "limit", "privacy"] },
+      { name: "ai_look_messages", on: false, last: null, waits: ["first", "built", "privacy"] },
+      { name: "ai_look_hide", on: false, last: null, waits: ["first", "built"] }] });
+    const every = all.map((name): [string, object] => [name, { off: false, ...name === "ai_look_hide" && { why: "I read them all." } }]);
+    expect(await statuses(...every)).toEqual([409, 409, 409]);
+    // With a key and a limit, it still waits for the Privacy page.
+    root.looker.name = "vendor";
+    await limit();
+    expect(await waits()).toMatchObject({ ai_looks: ["privacy"] });
+    expect(await statuses(...every)).toEqual([409, 409, 409]);
+    // A row that says on changes nothing while that isn't there.
+    await checkedFor(30 * DAY);
+    expect(await waits()).toEqual({ ai_looks: ["privacy"], ai_look_messages: ["first", "built", "privacy"], ai_look_hide: ["first", "built"] });
+    expect(await statuses(...every)).toEqual([409, 409, 409]);
+    expect([await on(), await lines()]).toEqual([[], []]);
+  });
+
+  it("go on in order, and all go off with the first, each with its own line", async () => {
+    expect(await waits()).toEqual({ ai_looks: ["limit"], ai_look_messages: ["first"], ai_look_hide: ["first"] });
+    await limit();
+    expect(await statuses(["ai_look_messages", { off: false }], ["ai_looks", { off: false }], ["ai_looks", { off: false }], ["ai_look_messages", { off: false }], ["ai_look_hide", { off: false, why: "I read them all." }]))
+      .toEqual([409, 200, 409, 200, 200]);
+    expect(await on()).toEqual(all as never);
+    const { looks } = await (await look("ai_looks", { off: true, reason: "flood" })).json() as SetUpView;
+    expect(looks.rows.map(({ on, last }) => [on, last?.why])).toEqual(Array(3).fill([false, "Too much at once"]));
+    const said = await lines();
+    expect(said.slice(0, 3)).toEqual([["switch.on", "job-owner", "ai_looks", null, false], ["switch.on", "job-owner", "ai_look_messages", null, false], ["switch.on", "job-owner", "ai_look_hide", "I read them all.", false]]);
+    // One press wrote these, at one moment.
+    expect(said.slice(3).sort()).toEqual(all.map(name => ["switch.off", "job-owner", name, "Too much at once", false]).sort());
+    // On again, it brings neither of the others back.
+    expect(await statuses(["ai_looks", { off: false }])).toEqual([200]);
+    expect(await on()).toEqual(["ai_looks"]);
+  });
+
+  it("hide with no reason only after 28 days, when staff agreed with 48 of the newest 50", async () => {
+    await limit();
+    await checkedFor(28 * DAY - 60_000);
+    // The oldest two are past the newest 50. A card it wouldn't have hidden, and one that closed by itself, say nothing.
+    await decided([...Array(2).fill("left_up"), ...Array(46).fill("taken_down"), "kept_hidden", "kept_hidden", "left_up", "put_back"]);
+    await decided(["left_up"], { wouldHide: false });
+    await decided(["changed"]);
+    const first = async () => (await room("owner")).looks.first, hide = () => statuses(["ai_look_hide", { off: false }]);
+    expect([await first(), await hide()]).toEqual([{ days: 27, agreed: 48, of: 50, ready: false }, [409]]);
+    await db.staffSwitch.update({ where: { name: "ai_looks" }, data: { at: new Date(Date.now() - 28 * DAY - 60_000) } });
+    await decided(["left_up"], { decidedAt: new Date() });
+    expect([await first(), await hide()]).toEqual([{ days: 28, agreed: 47, of: 50, ready: false }, [409]]);
+    await db.aiFlag.deleteMany({ where: { decision: { in: ["left_up", "put_back"] } } });
+    expect([await first(), await hide()]).toEqual([{ days: 28, agreed: 48, of: 48, ready: false }, [409]]);
+    await decided(["taken_down", "taken_down"]);
+    expect([await first(), await hide()]).toEqual([{ days: 28, agreed: 50, of: 50, ready: true }, [200]]);
+    expect(await lines()).toEqual([["switch.on", "job-owner", "ai_look_hide", null, false]]);
+  });
+
+  it("say what checks new posts in Is everything working?", async () => {
+    const checks = async () => (await room()).up.services.looks;
+    expect(await checks()).toBe("unchecked");
+    await checkedFor(DAY);
+    // With no money for the full check, only the free checker looks.
+    expect(await checks()).toBe("free");
+    await limit();
+    expect(await checks()).toBe("practice");
+    await db.$transaction(tx => restLooks(tx, "key", new Date()));
+    expect(await checks()).toBe("free");
+    await db.$transaction(tx => recordAiCall(tx, { at: new Date(), port: "decisions", adapter: "fake", purpose: "look_free", answer: "key" }));
+    expect(await checks()).toBe("down");
+    // Started again, the full check has the next post. With no key at all, nothing does.
+    await db.staffSwitch.deleteMany({ where: { name: "ai_looks_rest" } });
+    expect(await checks()).toBe("practice");
+    root.looker.name = "off";
+    expect(await checks()).toBe("down");
+    root.looker.name = "fake";
+    // Off, it is nobody's fault.
+    expect(await statuses(["ai_looks", { off: true, reason: "flood" }])).toEqual([200]);
+    expect(await checks()).toBe("unchecked");
+  });
+
+  it("are the Owner's alone, and refuse a press that says too little or too much", async () => {
+    await limit();
+    expect((await room("lead")).looks.owner).toBe(false);
+    for (const job of ["lead", "checker"] as const) expect((await look("ai_looks", { off: false }, job)).status).toBe(404);
+    for (const [name, body] of [["ai_looks", {}], ["ai_looks", { off: true }], ["ai_looks", { off: true, reason: "other" }], ["ai_looks", { off: false, why: "It is time." }], ["ai_looks", { off: false, reason: "flood" }],
+      ["ai_looks", { off: false, more: 1 }], ["ai_look_hide", { off: false, why: " " }]] as const) expect((await look(name, body)).status, name + JSON.stringify(body)).toBe(400);
+    for (const name of ["new_games", "ai_looks_rest", "ai_over_words", "toString", ""]) expect((await look(name, { off: false })).status, name).toBe(404);
+    // The switches a Lead has reach none of these.
+    for (const name of all) expect((await press(name as SwitchKey, { off: false })).status, name).toBe(404);
+    expect([await db.staffSwitch.count(), await lines()]).toEqual([0, []]);
+  });
+
+  it("never leave hiding on with nothing to need it, when two presses come at once", async () => {
+    await limit();
+    await checkedFor(DAY);
+    const [off] = await Promise.all([look("ai_looks", { off: true, reason: "broken" }), look("ai_look_hide", { off: false, why: "I read them all." })]);
+    expect([off.status, await on()]).toEqual([200, []]);
+  });
 });
 
 it("closes joining, for someone halfway too, until a second person says yes", async () => {
@@ -111,26 +229,26 @@ it("closes joining, for someone halfway too, until a second person says yes", as
   expect([await join("signup"), await join("code")]).toEqual([closed, closed]);
 
   const asked = await (await press("sign_ups", { off: false, why: "It is quiet again." })).json() as SetUpView;
-  expect(asked.ask).toMatchObject({ kind: "sign_ups", by: "lead", mine: true, seat: "own", why: "It is quiet again.", about: { id: "" } });
+  expect(asked.asks).toMatchObject([{ kind: "sign_ups", by: "lead", mine: true, seat: "own", why: "It is quiet again.", about: { id: "" } }]);
   expect(asked.switches[0]!.off, "asking changes nothing").not.toBeNull();
   expect((await press("sign_ups", { off: false, why: "Me too." }, "owner")).status, "one ask at a time").toBe(409);
-  expect((await answer(asked.ask!.id, { do: "yes" }, "lead")).status).toBe(404);
-  expect((await answer(asked.ask!.id, { do: "yes" }, "checker")).status).toBe(404);
+  expect((await answer(asked.asks[0]!.id, { do: "yes" }, "lead")).status).toBe(404);
+  expect((await answer(asked.asks[0]!.id, { do: "yes" }, "checker")).status).toBe(404);
   expect(await join("signup")).toEqual(closed);
 
   // The Desk has it for whoever can answer, and not for whoever asked.
   const desk = async (job: Job) => (await (await as(job, "/staff/desk")).json() as { desk: DeskView }).desk.asks.map(({ kind }) => kind);
   expect([await desk("owner"), await desk("lead"), await desk("checker")]).toEqual([["sign_ups"], [], []]);
-  expect((await answer(asked.ask!.id, { do: "yes" }, "owner")).status).toBe(200);
+  expect((await answer(asked.asks[0]!.id, { do: "yes" }, "owner")).status).toBe(200);
   expect((await join("signup")).outcome).toBe("nobday");
-  expect(await room()).toMatchObject({ ask: null, switches: [{ name: "sign_ups", off: null }, {}, {}, {}, {}] });
+  expect(await room()).toMatchObject({ asks: [], switches: [{ name: "sign_ups", off: null }, {}, {}, {}, {}, {}] });
   expect((await lines()).map(([action, who, , , alone]) => [action, who, alone])).toEqual([
     ["switch.off", "job-lead", false], ["ask.make", "job-lead", false], ["switch.on", "job-owner", false]]);
 });
 
 it("keeps joining closed after a no, and lets someone alone say yes to their own ask", async () => {
   await press("sign_ups", { off: true, reason: "broken" });
-  const ask = async () => (await (await press("sign_ups", { off: false, why: "It works." })).json() as SetUpView).ask!;
+  const ask = async () => (await (await press("sign_ups", { off: false, why: "It works." })).json() as SetUpView).asks[0]!;
   expect((await answer((await ask()).id, { do: "no", why: "Not yet." }, "owner")).status).toBe(200);
   expect((await answer((await ask()).id, { do: "take-back" }, "lead")).status).toBe(200);
   expect((await join("signup")).outcome).toBe("joining-closed");
@@ -140,6 +258,88 @@ it("keeps joining closed after a no, and lets someone alone say yes to their own
   expect((await answer(alone.id, { do: "yes" }, "lead")).status).toBe(200);
   expect((await join("signup")).outcome).toBe("nobday");
   expect((await lines()).at(-1)).toEqual(["switch.on", "job-lead", "sign_ups", null, true]);
+});
+
+it("stops buying at the store's own address until a second person says yes, and only for whoever has the switch", async () => {
+  const buyer = storeId("buyer"), body = { method: "card", token: "fake-card", version: 1 };
+  const buy = async (extra: string) => (await visit("/api/extras/[extra=id]/buy", buyer, { method: "POST", params: { extra: storeId(extra) }, body })).json() as Promise<{ state: string }>;
+  const started = () => db.extraCheckout.count({ where: { userId: buyer } }), before = await started();
+  expect((await press("buying", { off: true, reason: "broken" }, "checker")).status).toBe(404);
+  expect((await press("buying", { off: true, reason: "broken" })).status).toBe(200);
+  expect([await buy("hats"), await started()]).toEqual([{ state: "paused" }, before]);
+  // Joining is a switch of its own.
+  expect((await join("signup")).outcome).toBe("nobday");
+
+  expect((await press("buying", { off: false })).status, "asking needs a why").toBe(400);
+  expect((await press("buying", { off: false, why: "Refunds are fixed." }, "checker")).status).toBe(404);
+  await press("sign_ups", { off: true, reason: "flood" });
+  await press("sign_ups", { off: false, why: "It is quiet again." }, "owner");
+  const { asks } = await (await press("buying", { off: false, why: "Refunds are fixed." })).json() as SetUpView;
+  expect(asks).toMatchObject([{ kind: "sign_ups", by: "owner", seat: "second" }, { kind: "buying", by: "lead", seat: "own", about: { id: "" } }]);
+  const { id } = asks[1]!;
+  for (const job of ["lead", "checker"] as const) expect((await answer(id, { do: "yes" }, job)).status, job).toBe(404);
+  expect([await buy("hats"), await started()]).toEqual([{ state: "paused" }, before]);
+  expect((await answer(id, { do: "yes" }, "owner")).status).toBe(200);
+  const now = await room();
+  expect([now.asks.map(({ kind }) => kind), now.switches.filter(({ off }) => off).map(({ name }) => name)]).toEqual([["sign_ups"], ["sign_ups"]]);
+  expect(await buy("hats")).toEqual({ state: "yours" });
+  expect((await lines()).filter(([, , about]) => about === "buying")).toEqual([
+    ["switch.off", "job-lead", "buying", "Something is broken", false], ["ask.make", "job-lead", "buying", "Refunds are fixed.", false], ["switch.on", "job-owner", "buying", null, false]]);
+});
+
+/** Buying is off, and the lead asked to turn it back on. */
+async function askedToBuy() {
+  await press("buying", { off: true, reason: "broken" });
+  return (await (await press("buying", { off: false, why: "Refunds are fixed." })).json() as SetUpView).asks[0]!.id;
+}
+const buyingOff = async () => (await room()).switches.some(({ name, off }) => name === "buying" && !!off);
+
+it("keeps buying off when whoever says yes left staff, was paused or was signed out since their page opened", async () => {
+  const id = await askedToBuy(), at = new Date();
+  try {
+    for (const [why, stop] of [
+      ["left", () => db.staffMember.update({ where: { userId: "job-owner" }, data: { endedAt: at } })],
+      ["paused", () => db.staffMember.update({ where: { userId: "job-owner" }, data: { pausedAt: at } })],
+      ["signed out", () => db.session.deleteMany({ where: { userId: "job-owner" } })],
+    ] as const) {
+      await atWork(db, "job-owner", "owner");
+      await stop();
+      expect((await answer(id, { do: "yes" }, "owner")).status, why).toBe(404);
+      expect([await buyingOff(), (await db.staffAsk.findUniqueOrThrow({ where: { id } })).answer], why).toEqual([true, null]);
+    }
+  } finally { await atWork(db, "job-owner", "owner"); }
+  expect((await answer(id, { do: "yes" }, "owner")).status).toBe(200);
+  expect(await buyingOff()).toBe(false);
+});
+
+it("takes one answer when two people answer the ask to sell again at once", async () => {
+  const second = "job-second";
+  await db.user.create({ data: { id: second, name: "second", email: second + "@example.test" } });
+  await atWork(db, second, "lead");
+  try {
+    for (let round = 0; round < 4; round++) {
+      const id = await askedToBuy();
+      const answers = await Promise.all([answer(id, { do: "yes" }, "owner"),
+        visit("/api/staff/asks/[id=id]", second, { job: "lead", params: { id }, body: round % 2 ? { do: "yes" } : { do: "no", why: "Not yet." } })]);
+      expect(answers.map(({ status }) => status).sort()).toEqual([200, 409]);
+      const { answer: said } = await db.staffAsk.findUniqueOrThrow({ where: { id } });
+      expect(await buyingOff()).toBe(said === "no");
+      expect((await lines()).filter(([action, who]) => action !== "ask.make" && who !== "job-lead")).toHaveLength(round + 1);
+      if (said === "no") await db.staffSwitch.deleteMany();
+    }
+  } finally { await db.staffMember.update({ where: { userId: second }, data: { endedAt: new Date() } }); }
+});
+
+it("says that nothing is sold in production, where the switch opens nothing", async () => {
+  expect((await room()).sells).toBe(true);
+  root.auth.production = true;
+  try {
+    expect((await room()).sells).toBe(false);
+    const buy = () => visit("/api/extras/[extra=id]/buy", storeId("buyer"), { method: "POST", params: { extra: storeId("hats") }, body: { method: "card", token: "fake-card", version: 1 } });
+    expect((await buy()).status).toBe(404);
+    expect((await press("buying", { off: true, reason: "flood" })).status).toBe(200);
+    expect((await buy()).status).toBe(404);
+  } finally { root.auth.production = false; }
 });
 
 it("closes sending a game from Studio, and opens it with one press", async () => {

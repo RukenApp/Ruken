@@ -1,6 +1,7 @@
 // Child safety (staff spec, section 5.5): what could harm a child is locked and kept, and the Owner reports it or says it
 // isn't harm. The picture is always the plain one of tests/support/pictures.
 import { expect, type Browser, type Locator, type Page, type TestInfo } from "@playwright/test";
+import { POST_LOCK_SINCE } from "../../../src/lib/server/post-lock.ts";
 import { test } from "../people/member-test.ts";
 import { PAD, plugInPad, pressPad } from "../../support/pad.ts";
 import { openApp, tabKey } from "../../support/phone.ts";
@@ -84,10 +85,13 @@ test("a picture that could harm a child is locked, reported and kept", async ({ 
 
     // The rest by keys alone.
     const number = shown.getByRole("textbox", { name: "The report number they give you" }), done = press(shown, "Reported");
+    await expect(done).toBeDisabled();
+    await number.focus();
+    await owner.page.keyboard.type("none");
     await reach(owner.page, done);
     await owner.page.keyboard.press("Enter");
     await expect(shown).toContainText("Type the number as they gave it");
-    await number.focus();
+    await number.fill("");
     await owner.page.keyboard.type("123456789");
     await reach(owner.page, done);
     await owner.page.keyboard.press("Enter");
@@ -108,6 +112,96 @@ test("a picture that could harm a child is locked, reported and kept", async ({ 
   } finally {
     await owner.finish();
     await visitor.close();
+    await fern.finish();
+    await checker.finish();
+  }
+});
+
+// Only one of these two can be true at a time. The live Privacy page decides which.
+if (POST_LOCK_SINCE === null) test("while nobody can lock a post, staff hide one that could harm a child, and nothing more is kept of it", async ({ page, browser }, info) => {
+  const fern = await maker(browser, info, "229"), checker = await staff(page, info, "230"), { db } = checker, owner = await ownerOf(browser, info, db), stranger = await browser.newContext(info.project.use);
+  try {
+    const talk = await fern.talk("Meet me after school"), path = "/g/test-orbit-hop/talks/" + talk, post = checker.room.locator(`[data-flagged-post="${talk}"]`);
+    await checker.open();
+    await expect(press(post, "Take it down")).toHaveAccessibleDescription("Could it harm a child? Copy its address, take it down, then tell the owner now.");
+    await expect(post.locator("code")).toHaveText("/staff/reports/post/talk/" + talk);
+    await expect(press(post, "Lock it: it could harm a child")).toHaveCount(0);
+    await check(page);
+    const { changedAt } = await db.talk.findUniqueOrThrow({ where: { id: talk } }), headers = { origin: info.project.use.baseURL! };
+    for (const room of ["held", "reports"]) expect((await page.request.post("/api/staff/child-safety", { headers, data: { room, kind: "talk", id: talk, version: changedAt.toISOString() } })).status()).toBe(404);
+    expect((await stranger.request.get(path)).status()).toBe(200);
+    await press(post, "Take it down").click();
+    const why = page.getByRole("dialog"), go = press(why, "Take it down");
+    await expect(go).toHaveAccessibleDescription("Could it harm a child? Copy its address, take it down, then tell the owner now.");
+    await why.getByRole("radio").last().click();
+    await go.click();
+    await waitForState(post, "down");
+    expect((await stranger.request.get(path)).status()).toBe(404);
+    // Its address now opens for the owner alone, and nothing keeps a copy of the page.
+    const address = "/staff/reports/post/talk/" + talk;
+    expect((await page.request.get(address)).status()).toBe(404);
+    expect((await stranger.request.get(address)).status()).toBe(404);
+    const read = await owner.page.goto(address);
+    expect([read!.status(), read!.headers()["cache-control"]]).toEqual([200, "private, no-store"]);
+    await expect(owner.page.getByText("Meet me after school")).toBeVisible();
+    await expect(press(owner.page, "Take it down")).toHaveCount(0);
+    expect(await db.childSafetyCase.count({ where: { subjectId: talk } })).toBe(0);
+    expect(await db.staffRecord.count({ where: { subjectId: talk, action: "child_safety.lock" } })).toBe(0);
+  } finally {
+    await stranger.close();
+    await fern.finish();
+    await checker.finish();
+    await owner.finish();
+  }
+});
+else test("a post that could harm a child is locked, and the owner reads its words", async ({ page, browser }, info) => {
+  const fern = await maker(browser, info, "229"), checker = await staff(page, info, "230"), { db } = checker, owner = await ownerOf(browser, info, db);
+  try {
+    const talk = await fern.talk("Meet me after school"), path = "/g/test-orbit-hop/talks/" + talk, post = checker.room.locator(`[data-flagged-post="${talk}"]`);
+    expect((await owner.page.request.get(path)).status()).toBe(200);
+    await plugInPad(page);
+    await checker.open();
+    const lock = press(post, "Lock it: it could harm a child"), sure = page.getByRole("dialog", { name: "Could it harm a child?" }), yes = press(sure, "Yes, lock it");
+    await lock.focus();
+    await pressPad(page, PAD.a);
+    await expect(sure).toContainText("nobody but the owner of Ruken can read it");
+    await check(page);
+    await pressPad(page, PAD.b);
+    await expect(lock).toBeFocused();
+    await pressPad(page, PAD.a);
+    for (let i = 0; i < 6 && !await yes.evaluate(el => el === document.activeElement); i++) await pressPad(page, PAD.down);
+    await pressPad(page, PAD.a);
+    await waitForState(post, "locked");
+    await expect(post.getByRole("status")).toHaveText("Locked. It's first in the owner's list. Tell them now.");
+    await expect(post.getByRole("status")).toBeFocused();
+    await check(page);
+
+    // Nobody else reads it any more, and its writer hears no reason.
+    for (const who of [page, owner.page]) expect((await who.request.get(path)).status()).toBe(404);
+    expect(await fern.notices()).toEqual([{ kind: "post_hidden", reason: null }]);
+    // Nothing else may be waiting by now.
+    await openApp(page, "/staff/held");
+    await expect(checker.room).toHaveAttribute("data-state", /^(ready|empty)$/);
+    await expect(post).toHaveCount(0);
+
+    const { id } = await db.childSafetyCase.findFirstOrThrow({ where: { subjectId: talk } });
+    expect(await db.staffRecord.findMany({ where: { subjectId: talk }, select: { action: true, actorId: true, room: true, detail: true } }))
+      .toEqual([{ action: "child_safety.lock", actorId: checker.id, room: "held", detail: { case: id } }]);
+    await openApp(owner.page, "/staff/child-safety");
+    await owner.page.locator(`a[href$="${id}"]`).click();
+    const shown = owner.page.locator('[data-staff-room="child_safety"]');
+    await waitForState(shown, "ready");
+    await expect(shown).toContainText("This is hidden. Nobody else can see it now.");
+    await press(shown, "Show the words").click();
+    await expect(shown).toContainText("Meet me after school");
+    await expect(shown).toContainText("Send me your password.");
+    await check(owner.page);
+    await press(shown, "This isn't harm").click();
+    await press(owner.page.getByRole("dialog", { name: "Not harm?" }), "Put it back up").click();
+    await waitForState(shown, "closed");
+    expect((await owner.page.request.get(path)).status()).toBe(200);
+  } finally {
+    await owner.finish();
     await fern.finish();
     await checker.finish();
   }
@@ -227,7 +321,12 @@ async function wrongCall(page: Page, browser: Browser, info: TestInfo, checked: 
     await openApp(owner.page, "/staff/child-safety/" + id);
     const shown = owner.page.locator('[data-staff-room="child_safety"]'), wrong = press(shown, "This isn't harm");
     await waitForState(shown, "ready");
-    await expect(shown).toContainText("Yes, it was on their page");
+    await expect(shown.locator("dl div", { hasText: "Was it up before" }).locator("dd")).toHaveText("Yes");
+    // Nobody says what a picture is that they haven't seen, and the server refuses it too.
+    await expect(wrong).toHaveCount(0);
+    const early = await owner.page.request.post("/api/staff/child-safety/" + id, { headers, data: { do: "not-harm", gone: false } });
+    expect([early.status(), await early.json()]).toEqual([409, { result: "unseen" }]);
+    await press(shown, "Show the picture").click();
     // The card opens and closes by the pad, and gives its button the focus back.
     await wrong.focus();
     await pressPad(owner.page, PAD.a);
@@ -254,6 +353,7 @@ async function wrongCall(page: Page, browser: Browser, info: TestInfo, checked: 
     await db.mediaCheck.update({ where: { id: back.id }, data: { at: new Date("2001-02-03T04:05:06Z") } });
     expect([back.key, back.id]).toEqual([held.key, subjectId]);
     await checker.open();
+    await checker.card(back).locator("[data-blur=on]").click();
     await press(checker.card(back), "Let it show").click();
     await checker.said("It's showing. We told them.");
     await openApp(fern.page, fern.path);

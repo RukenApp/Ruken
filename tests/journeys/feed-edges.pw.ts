@@ -268,7 +268,9 @@ test("a stuck tab pressed again asks again, and leaves the page behind it alone"
   ];
   for (const path of ["/feed", "/g/test-orbit-hop"]) {
     for (const again of presses) {
-      // Set before the page opens: a busy Chromium page can send a request past a route set just before it.
+      // Both set before the page opens: a busy Chromium page can send a request past a route set just before it. The newer
+      // one is asked first, and only once.
+      const answer = await hold(page, "**/feed/your-turn/__data.json*");
       const stuck = Promise.withResolvers<void>();
       await page.route("**/feed/your-turn/__data.json*", () => stuck.resolve(), { times: 1 });
       await openApp(page, path);
@@ -281,7 +283,6 @@ test("a stuck tab pressed again asks again, and leaves the page behind it alone"
       });
       await turn.click();
       await stuck.promise;
-      const answer = await hold(page, "**/feed/your-turn/__data.json*");
       await again();
       await answer.asked;
       await expect(page.locator("[data-current=true] .clip")).toBeVisible();

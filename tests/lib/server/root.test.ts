@@ -2,10 +2,14 @@ import { expect, it, mock, spyOn } from "bun:test";
 import { readFileSync } from "node:fs";
 import { address } from "../../support/worker.ts";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { mayLockPosts } from "../../../src/features/looks/looks.ts";
+import { PRIVACY_CHANGED } from "../../../src/features/pages/changed.ts";
 import { SEEDED_QUESTIONS } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { UNSAFE_TEST_HOST } from "../../../src/lib/server/link-check.ts";
+import { POST_LOCK_SINCE } from "../../../src/lib/server/post-lock.ts";
 import type { AppRoot } from "../../../src/lib/server/root.ts";
+import { pickLegalWords } from "../../../src/lib/words/legal/index.ts";
 
 it("reads the connection address in the request that first queries the shared client", async () => {
   // Bun runs the Node client. The Worker client expects workerd to supply compiled Wasm.
@@ -127,6 +131,28 @@ it("hands the fakes out only when it is not production, and they send nothing", 
   }
 });
 
+it("calls OpenAI only in production with its key, and gives that key to nothing else", async () => {
+  const { rootOf } = await import("../../../src/lib/server/root.ts");
+  const bindings = (await import("cloudflare:workers")).env as { OPENAI_API_KEY?: string };
+  const sent = spyOn(globalThis, "fetch").mockImplementation((() => { throw new Error("no request may leave"); }) as never);
+  try {
+    for (const key of [undefined, ""]) {
+      bindings.OPENAI_API_KEY = key;
+      expect(rootOf().root.looker).toEqual({ name: "off" });
+    }
+    bindings.OPENAI_API_KEY = "made-up-key";
+    const made = rootOf();
+    expect(made.root.looker.name).toBe("vendor");
+    expect(namesOf(made)).toEqual({ decisions: "off", writer: "off", pictures: "off", links: "local" });
+    expect(JSON.stringify([made.root.looker, made.root.ai, made.root.uses])).not.toContain("made-up-key");
+    expect(rootOf("https://preview.test", false).root.looker.name).toBe("fake");
+    expect(sent).not.toHaveBeenCalled();
+  } finally {
+    delete bindings.OPENAI_API_KEY;
+    sent.mockRestore();
+  }
+});
+
 it("says whether each outside service has a key, and never the key", async () => {
   const { rootOf } = await import("../../../src/lib/server/root.ts");
   const bindings = (await import("cloudflare:workers")).env as { TWILIO_API_KEY?: string }, before = bindings.TWILIO_API_KEY;
@@ -160,6 +186,7 @@ it("derives the seal's key and the banned phones' key from the auth secret, each
         const { root } = rootOf("https://ruken.io", production);
         expect(root.staff.sealKey).toEqual(await expected(secret, "ruken-staff-code-app"));
         expect(root.bans.phoneKey).toEqual(await expected(secret, "ruken-banned-phone"));
+        expect(root.looks.saidKey).toEqual(await expected(secret, "ruken-look-fingerprint"));
         expect(root.staff.sealKey).not.toEqual(root.bans.phoneKey);
         expect(root.staff.sealKey).toHaveLength(32);
       }
@@ -168,6 +195,18 @@ it("derives the seal's key and the banned phones' key from the auth secret, each
     if (before === undefined) delete bindings.BETTER_AUTH_SECRET;
     else bindings.BETTER_AUTH_SECRET = before;
   }
+});
+
+it("lets nobody lock a post until the live Privacy page says what that keeps, in production and on a preview", async () => {
+  const { rootOf } = await import("../../../src/lib/server/root.ts");
+  for (const production of [true, false]) expect(mayLockPosts(rootOf("https://ruken.io", production).root.looks)).toBe(POST_LOCK_SINCE !== null);
+  expect([null, "2027-01-31"].map(postLockSince => mayLockPosts({ postLockSince }))).toEqual([false, true]);
+
+  const waiting = readFileSync("src/lib/words/legal/en.ts", "utf8").includes("NOT LIVE YET (words that could harm a child)");
+  expect(POST_LOCK_SINCE !== null).toBe(!waiting && /a talk or a reply that could harm a child/.test(JSON.stringify(pickLegalWords("en").privacy)));
+  if (POST_LOCK_SINCE === null) return;
+  expect(new Date(POST_LOCK_SINCE).toISOString().slice(0, 10)).toBe(POST_LOCK_SINCE);
+  expect(PRIVACY_CHANGED.toISOString().slice(0, 10) >= POST_LOCK_SINCE).toBe(true);
 });
 
 it("makes no key from an empty secret, and still builds the rest of the root", async () => {
@@ -183,6 +222,7 @@ it("makes no key from an empty secret, and still builds the rest of the root", a
       expect(root.links.name).toBe("local");
       expect(() => root.staff.sealKey).toThrow("BETTER_AUTH_SECRET");
       expect(() => root.bans.phoneKey).toThrow("BETTER_AUTH_SECRET");
+      expect(() => root.looks.saidKey).toThrow("BETTER_AUTH_SECRET");
     }
   } finally {
     if (before === undefined) delete bindings.BETTER_AUTH_SECRET;

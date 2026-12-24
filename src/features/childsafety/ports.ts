@@ -1,5 +1,8 @@
-/** What a locked thing was. Slice 10a's fan clips add theirs here. */
-export type SafetyKind = "photo" | "banner";
+/** What a locked thing was. `words` is what somebody wrote in a post, kept as a text file. Slice 10a's fan clips add theirs here. */
+export type SafetyKind = "photo" | "banner" | "words";
+
+/** Where a post was when our AI looked, or a person locked it: its game's name, its address on Ruken, and the words it answers, if it answers any. */
+export type PostFacts = { game: string; address: string; answers: string | null };
 
 /** What a report needs that we hold, copied when the thing is locked, because the account may go later. */
 export type SafetyFacts = {
@@ -7,6 +10,8 @@ export type SafetyFacts = {
   /** The day they turn 18, as a date alone. Null when their age isn't known. */
   adultOn: string | null; country: string | null; region: string | null; joined: string;
   signIns: { ip: string | null; from: string; at: string; seen: string }[];
+  /** Only for words, and not for a case from before this was kept. */
+  post?: PostFacts;
 };
 
 /** One row of the list. Nothing in it is personal but the name the held queue shows too, which is null once it was cleared. */
@@ -16,7 +21,10 @@ export type SafetyCase = CaseRow & {
   uploaderId: string;
   /** Null for one put up before anything was checked. */
   sentAt: string | null;
-  /** It was on their page when it was locked, so others could have seen it. */
+  /**
+   * It was on their page when it was locked, so others could have seen it. False for words is a post that was changed or deleted
+   * between our AI's look and the hide: the case has the copy, and holds nothing. Saying those words again gets a case that does.
+   */
   wasUp: boolean;
   /** Null once they were cleared. */
   facts: SafetyFacts | null;
@@ -28,5 +36,7 @@ export type SafetyCase = CaseRow & {
   type: string;
   /** The move of its file isn't finished. It is tried again each time the case is opened, and every hour. */
   moving: boolean;
+  /** Our AI locked it, and nobody on staff did. */
+  byAi: boolean;
   lockedBy: string | null; reportedBy: string | null; reportNumber: string | null;
 };

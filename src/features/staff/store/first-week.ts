@@ -1,11 +1,12 @@
 import { systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
+import { whole } from "../../../lib/whole.ts";
 import { heldAt } from "../../accounts/accounts.ts";
 import { asksForNote, type Fix } from "../../checks/checks.ts";
 import { lockedAmong } from "../../childsafety/childsafety.ts";
 import { appendRecord, blot, linesBy, recordLines, type Press, type RecordLine, type StaffJob } from "../../record/record.ts";
-import { countOf, lockStanding, stillOnStaff, type Count, type Presser, type TeamRefusal } from "../repository.ts";
+import { lockStanding, stillOnStaff, type Presser, type TeamRefusal } from "../repository.ts";
 import type { CallWords, PracticeCall, PracticePost } from "../rooms/first-week.browser.ts";
 
 // A first week: the calls someone else looks over, and the past cases a new person practises on. The record keeps the
@@ -15,10 +16,12 @@ type Tx = Prisma.TransactionClient;
 
 /** The calls that wait to be looked over in a first week: every decision about a game, a post, a held thing or a member. A lock is none, as only the Owner sees what is locked. */
 export const CALLS: readonly string[] = [
-  "game.let_in", "game.send_back", "game.take_down", "report.game.leave_up", "report.game.take_down", "report.post.leave_up", "report.post.take_down",
+  "game.let_in", "game.send_back", "game.take_down", "game.store_off", "game.store_on", "listing.accept", "listing.send_back", "report.game.leave_up", "report.game.take_down", "report.post.leave_up", "report.post.take_down",
   "report.message.leave_up", "report.message.take_down", "report.page.leave_up", "report.page.take_down", "held.show", "held.keep_out",
-  "held.keep_hidden", "held.put_back",
-  "account.strike", "account.hold", "account.lift", "account.ban", "ask.refuse", "appeal.change", "appeal.keep", "refund.done",
+  "held.keep_hidden", "held.put_back", "held.seen",
+  "account.strike", "account.hold", "account.lift", "account.ban", "ask.refuse", "appeal.change", "appeal.keep",
+  // The same call each time, whatever became of the money.
+  "refund.done", "refund.also", "refund.refused",
 ];
 const MOST_PAGES = 20;
 
@@ -42,12 +45,12 @@ export async function callsOf(userId: string): Promise<{ line: RecordLine; look:
   });
 }
 
-/** How many of these people's calls nobody has looked over, and since when. */
-export async function notLookedOver(people: string[]): Promise<Count> {
+/** These people's calls that nobody has looked over. */
+export async function notLookedOver(people: string[]): Promise<{ by: string; at: Date }[]> {
   const lines = await linesBy(people, CALLS);
   const looked = await prisma().staffLookOver.findMany({ where: { recordId: { in: lines.map(({ id }) => id) } }, select: { recordId: true } });
   const done = new Set(looked.map(({ recordId }) => recordId));
-  return countOf(lines.filter(({ id }) => !done.has(id)).map(({ at }) => at));
+  return lines.flatMap(({ id, at, actorId }) => done.has(id) ? [] : [{ by: actorId!, at }]);
 }
 
 /** These lines of the record. */
@@ -117,12 +120,39 @@ async function writtenIn(lines: RecordLine[]): Promise<Map<string, Written>> {
     if (kind === "review" && review?.words) return [[id, { about: { kind, game: review.game.name, stars: review.stars, words: review.words }, post: review, over: [], makerId: review.game.makerUserId }]];
     if (kind === "answer" && review?.answer) return [[id, { about: { kind, game: review.game.name, words: review.answer.words }, post: review.answer, over: [review], makerId: review.game.makerUserId }]];
     if (kind === "talk" && talk) return [[id, { about: { kind, game: talk.game.name, title: talk.title, words: talk.body ?? "" }, post: talk, over: [], makerId: talk.game.makerUserId }]];
-    if (kind === "reply" && reply) return [[id, { about: { kind, game: reply.talk.game.name, words: reply.words }, post: reply, over: [reply.talk, ...reply.parent ? [reply.parent] : []], makerId: reply.talk.game.makerUserId }]];
+    if (kind === "reply" && whole(reply, "talk")) return [[id, { about: { kind, game: reply.talk.game.name, words: reply.words }, post: reply, over: [reply.talk, ...reply.parent ? [reply.parent] : []], makerId: reply.talk.game.makerUserId }]];
     return [];
   }));
 }
 /** It says what it said when the call was made, and everyone who wrote it or what it is under is still here. */
-const asItWas = ({ post, over }: Written, { at }: RecordLine) => post.changedAt.toISOString() <= at && [post, ...over].every(({ user }) => user.status === "active");
+const asItWas = ({ post, over }: Written, { at }: RecordLine) => post.changedAt.toISOString() <= at && [post, ...over].every(row => whole(row, "user") && row.user.status === "active");
+
+/**
+ * The extra or achievement each of these calls was about, and the names a lock could keep it out by. A yes deletes the draft
+ * the line names, so the answer says whose code it was. Nothing once the maker changed it, or staff answered about it again.
+ */
+async function listingsIn(lines: RecordLine[]): Promise<Map<string, { about: CallWords; names: string[] }>> {
+  const ids = lines.flatMap(({ subjectKind, subjectId }) => ["extra", "achievement"].includes(subjectKind!) ? [subjectId!] : []);
+  if (!ids.length) return new Map();
+  const db = prisma(), asked = await db.listingCheck.findMany({ where: { listingId: { in: ids }, game: { maker: { status: "active" } } },
+    select: { kind: true, listingId: true, gameId: true, code: true, decision: true, note: true, at: true, game: { select: { name: true } } } });
+  const where = { OR: asked.map(({ gameId, code }) => ({ gameId, code })) }, returned = { ...where, state: "sent_back" } as const;
+  const extra = { gameId: true, code: true, name: true, says: true, pictureKey: true } as const, award = { gameId: true, code: true, title: true, description: true } as const;
+  const [answers, extras, awards, extraDrafts, awardDrafts] = await Promise.all([
+    db.listingCheck.findMany({ where, select: { kind: true, gameId: true, code: true, decision: true, at: true } }),
+    db.gameExtra.findMany({ where, select: extra }), db.gameAchievement.findMany({ where, select: award }),
+    db.extraDraft.findMany({ where: returned, select: extra }), db.achievementDraft.findMany({ where: returned, select: award }),
+  ]);
+  return new Map(lines.flatMap(({ id, subjectKind, subjectId, at }): [string, { about: CallWords; names: string[] }][] => {
+    const check = asked.find(one => one.kind === subjectKind && one.listingId === subjectId && one.at.toISOString() === at);
+    if (!check) return [];
+    const { kind, gameId, code, decision, note, game } = check, out = decision === "accepted", its = (row: { gameId: string; code: string | null }) => row.gameId === gameId && row.code === code;
+    if (answers.some(one => its(one) && one.kind === kind && one.decision === decision && one.at > check.at)) return [];
+    const sold = kind === "extra" ? (out ? extras : extraDrafts).find(its) : undefined, earned = kind === "achievement" ? (out ? awards : awardDrafts).find(its) : undefined;
+    const title = sold?.name ?? earned?.title, words = sold?.says ?? earned?.description;
+    return title && words ? [[id, { about: { kind, game: game.name, title, words, ...note && { note } }, names: [gameId, ...sold?.pictureKey ? [sold.pictureKey] : []] }]] : [];
+  }));
+}
 
 /**
  * What each of these calls was about, when there is no case to open: the words, or the page a picture is still on. Nothing
@@ -132,21 +162,22 @@ const asItWas = ({ post, over }: Written, { at }: RecordLine) => post.changedAt.
 export async function thingsOf(lines: RecordLine[]): Promise<Map<string, { post: CallWords } | { page: string }>> {
   const posts = lines.filter(({ subjectKind }) => ["review", "answer", "talk", "reply"].includes(subjectKind!)), db = prisma(), owner = { status: "active" } as const;
   const about = (...kinds: string[]) => ({ in: lines.flatMap(({ subjectKind, subjectId }) => kinds.includes(subjectKind!) ? [subjectId!] : []) });
-  const [written, messages, checks] = await Promise.all([
-    writtenIn(posts),
+  const [written, listings, messages, checks] = await Promise.all([
+    writtenIn(posts), listingsIn(lines),
     db.helpMessage.findMany({ where: { id: about("message"), user: owner }, select: { id: true, words: true, thread: { select: { game: { select: { name: true } } } } } }),
     db.mediaCheck.findMany({ where: { id: about("photo", "banner", "link"), owner }, select: { id: true, kind: true, key: true, state: true, decidedAt: true,
       owner: { select: { makerPage: { select: { handle: true, listed: true, photoKey: true, extra: { select: { bannerKey: true } } } } } } } }),
   ]);
-  const locked = await lockedAmong([...lines.flatMap(({ subjectId }) => subjectId ?? []), ...checks.map(({ key }) => key)]);
+  const locked = await lockedAmong([...lines.flatMap(({ subjectId }) => subjectId ?? []), ...checks.map(({ key }) => key), ...[...listings.values()].flatMap(({ names }) => names)]);
   const links = await db.pageLink.findMany({ where: { id: { in: checks.flatMap(({ kind, key }) => kind === "link" ? [key] : []) } }, select: { id: true, title: true, url: true } });
   return new Map(lines.flatMap((line): [string, { post: CallWords } | { page: string }][] => {
-    const { id, subjectId } = line, post = written.get(id), message = messages.find(one => one.id === subjectId), check = checks.find(one => one.id === subjectId);
+    const { id, subjectId } = line, post = written.get(id), listing = listings.get(id), message = messages.find(one => one.id === subjectId), check = checks.find(one => one.id === subjectId);
     if (locked.has(subjectId!) || check && locked.has(check.key)) return [];
     if (post) return asItWas(post, line) ? [[id, { post: post.about }]] : [];
-    if (message) return [[id, { post: { kind: "message", game: message.thread.game.name, words: message.words } }]];
+    if (listing) return listing.names.some(name => locked.has(name)) ? [] : [[id, { post: listing.about }]];
+    if (whole(message, "thread")) return [[id, { post: { kind: "message", game: message.thread.game.name, words: message.words } }]];
     // Checked again since: the call was about something else.
-    if (check?.decidedAt?.toISOString() !== line.at) return [];
+    if (!whole(check, "owner") || check.decidedAt?.toISOString() !== line.at) return [];
     const link = links.find(one => check.kind === "link" && one.id === check.key), page = check.owner.makerPage;
     if (link) return [[id, { post: { kind: "link", title: link.title, words: link.url } }]];
     return check.state === "shown" && page?.listed && [page.photoKey, page.extra?.bannerKey].includes(check.key) ? [[id, { page: "/@" + page.handle }]] : [];

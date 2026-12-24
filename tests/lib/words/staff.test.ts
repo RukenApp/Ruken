@@ -41,8 +41,8 @@ it("has a word for every name the server keeps", () => {
     "hateful", "sexual", "scam", "copied", "harassment", "child_safety", "fraud", "threats", "other",
   ]);
   expect(Object.keys(w.lookAgain.kinds)).toEqual(["game", "page", "photo", "banner", "link", "strike", "hold"]);
-  expect(Object.keys(w.setUp.switches)).toEqual(["sign_ups", "new_games", "ai_game_check", "ai_send_back", "ai_auto_hide"]);
-  expect(Object.keys(w.secondYes.asks)).toEqual(["for_good", "sign_ups", "refund", "ai_limit"]);
+  expect(Object.keys(w.setUp.switches)).toEqual(["sign_ups", "buying", "new_games", "ai_game_check", "ai_send_back", "ai_auto_hide"]);
+  expect(Object.keys(w.secondYes.asks)).toEqual(["for_good", "sign_ups", "buying", "refund", "ai_limit"]);
   expect(Object.keys(w.how.first)).toEqual(["games", "reports", "held", "safety", "set_up"]);
 });
 
@@ -58,11 +58,11 @@ it("uses the drawn words the spec quotes", () => {
   expect(w.signIn.wrong).toBe("Those numbers didn't work. They change every 30 seconds, so type the new ones.");
   expect([w.signIn.out.title, w.signIn.out.go]).toEqual(["You're not on staff any more", "Go to Ruken"]);
   expect(w.signIn.setUp.cant + " " + w.signIn.setUp.type).toBe("On this phone, or can't scan it? Type a code instead");
-  expect([w.finding.sure, w.finding.fairly, w.finding.unsure, w.finding.wasnt]).toEqual(["Sure", "Fairly sure", "Not sure", "AI wasn't sure"]);
+  expect([w.finding.sure, w.finding.fairly, w.finding.unsure]).toEqual(["Sure", "Fairly sure", "Not sure"]);
   expect([w.held.show, w.held.keep, w.held.blur, w.held.keepHidden, w.held.putBack]).toEqual([
     "Let it show", "Keep it out", "Blur it again", "Keep it hidden", "Put it back",
   ]);
-  expect([w.lookAgain.change, w.lookAgain.keep]).toEqual(["Change the call", "Keep the call"]);
+  expect([w.lookAgain.go.page.change, w.lookAgain.go.page.keep]).toEqual(["Put the page back up", "Keep it down"]);
   expect([w.messageCase.player, w.messageCase.maker]).toEqual(["A player's message", "A maker's answer"]);
   expect([w.account.onStaff, w.shell.left, w.shell.alone]).toEqual(["Take them off staff first", "Someone who left", "done alone"]);
   expect([w.team.adding.lead, w.person.lead]).toEqual(["Only the owner can make a Lead", "Only the owner can pause or take off a Lead."]);
@@ -70,6 +70,11 @@ it("uses the drawn words the spec quotes", () => {
   expect([w.desk.brief.title, w.desk.solo.title, w.owner.only, w.owner.services.plan]).toEqual([
     "Waiting now", "While it's just you", "Only you", "Free plan",
   ]);
+});
+
+it("names the button in Our AI on the Desk as it is there", () => {
+  const { stopped } = w.ai;
+  for (const [lane, name] of Object.entries(stopped.again)) expect(w.desk.stopped[lane as keyof typeof stopped.again], lane).toContain(`press "${name}" in Our AI.`);
 });
 
 it("counts one thing as one", () => {

@@ -1,4 +1,4 @@
-import { ADULT_AGE, MIN_AGE, QUEBEC_MIN_AGE, CODE_LIFETIME_MS, DELETION_WAIT_DAYS, KEY_UNUSED_DAYS, PENDING_MS, SESSION_SECONDS, STAFF_SESSION_SECONDS, WELCOME_BACK_MAX_AGE_SECONDS } from "../../account-rules.ts";
+import { ADULT_AGE, MIN_AGE, MIN_AGE_QUEBEC, CODE_LIFETIME_MS, DELETION_WAIT_DAYS, KEY_UNUSED_DAYS, PENDING_MS, SESSION_SECONDS, STAFF_SESSION_SECONDS, WELCOME_BACK_MAX_AGE_SECONDS } from "../../account-rules.ts";
 import { words as common } from "../en.ts";
 
 const sessionDays = SESSION_SECONDS / 86400;
@@ -44,7 +44,7 @@ export const words = {
     who: {
       title: "Who can join",
       bullets: [
-        `You must be ${MIN_AGE} or older to make an account, or ${QUEBEC_MIN_AGE} or older if you live in Quebec.`,
+        `You must be ${MIN_AGE} or older to make an account, or ${MIN_AGE_QUEBEC} or older if you live in Quebec.`,
         "Sign-up is open to phone numbers in the United States and Canada.",
         "One person, one account. Use a phone number that's yours.",
         `If you're under ${ADULT_AGE}, you don't see games made for adults.`,
@@ -133,7 +133,7 @@ export const words = {
         "Your password. We keep it scrambled, so nobody at Ruken can read it.",
         "Your name. The name you give when you join. People who follow you, your friends and anyone who sees your games see it.",
         "Your address. We make one from your name, so friends can find you and send you games.",
-        `Your age. We ask for your date of birth to check you're ${MIN_AGE} or older, or ${QUEBEC_MIN_AGE} or older in Quebec. We keep only the day you turn ${ADULT_AGE}, so we know if you're under ${ADULT_AGE}. If you're too young to join, we keep nothing you typed.`,
+        `Your age. We ask for your date of birth to check you're ${MIN_AGE} or older, or ${MIN_AGE_QUEBEC} or older in Quebec. We keep only the day you turn ${ADULT_AGE}, so we know if you're under ${ADULT_AGE}. If you're too young to join, we keep nothing you typed.`,
         "Where you live. We keep your country, and your state or province. It tells us how old you must be to join.",
         // NOT LIVE YET (old numbers, t3/clear-old-numbers): until then without the last sentence
         "If Ruken isn't open in your country yet. You can ask us to tell you when it opens. Then we keep your phone number and your country, to send you one text. We delete the number after that text, or when you delete an account that uses it.",
@@ -332,7 +332,7 @@ export const words = {
     under: {
       title: `Under ${ADULT_AGE}`,
       bullets: [
-        `Ruken is for people ${MIN_AGE} and up, or ${QUEBEC_MIN_AGE} and up in Quebec. If you're younger, you can't make an account.`,
+        `Ruken is for people ${MIN_AGE} and up, or ${MIN_AGE_QUEBEC} and up in Quebec. If you're younger, you can't make an account.`,
         `If you're under ${ADULT_AGE}, or we don't know your age, you don't see games made for adults.`,
         "We keep the same details about you as about anyone else, and your asks for a parent's yes, and nothing more.",
         `If you're under ${ADULT_AGE}, your page is for friends only. Others see just your name, address, counts and Follow. Nobody else, even a friend, sees your picture, banner or links. Only signed-in members can find you in Search, and only by your whole address.`,

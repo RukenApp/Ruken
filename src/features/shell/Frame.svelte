@@ -114,7 +114,7 @@
     }
   }
   afterNavigate((navigation) => {
-    needsConsent = currentConsent().day === null;
+    needsConsent = !currentConsent().answered;
     // Kit keeps the index unchanged when a search replaces its history entry.
     const index = history.state?.["sveltekit:metadata"]?.historyIndex;
     if (navigation.type === "enter") depth = 0;
@@ -131,8 +131,19 @@
     }
   }
 
+  const eventsOf = $derived(page.data.eventsOf as string | null | undefined);
+  /** The feed loads this file first, so what deletes events comes only for someone whose events Ruken keeps. */
+  function forget(what: "forgetEvents" | "forgetOwed") {
+    const whose = eventsOf;
+    if (whose) void import("./forget-events.ts").then(async file => { await file[what](whose); }).catch(() => {});
+  }
+  // What an earlier visit couldn't delete is asked for again, once for each account that opens a page here.
+  $effect(() => forget("forgetOwed"));
+
   async function saved(choices: Choices) {
     needsConsent = false;
+    // They may have said yes in another browser. When it fails, the next visit asks again.
+    if (!choices.analytics) forget("forgetEvents");
     startTelemetry(choices, page.data.telemetry as Telemetry, (service, state) => (services[service] = state));
     // WebKit can leave focus on Save until the closed dialog leaves the DOM.
     await tick();
@@ -163,7 +174,7 @@
     const consent = currentConsent();
     if (consent.day !== null)
       startTelemetry(consent, page.data.telemetry as Telemetry, (service, state) => (services[service] = state));
-    needsConsent = consent.day === null;
+    needsConsent = !consent.answered;
     started = true;
     return () => {
       stopWatching();
@@ -220,7 +231,7 @@
   {#if started && !notice && account}{@render account()}{/if}
   {#if notice}
     <!-- The address, not the route's id: the id is longer, and the feed loads this file first. -->
-    <ConsentDialog onsaved={saved} onwhole={() => goto(resolve("cookies"))} />
+    <ConsentDialog errors={currentConsent().errors} onsaved={saved} onwhole={() => goto(resolve("cookies"))} />
   {/if}
 </div>
 <style>
@@ -246,7 +257,7 @@
     .page { --menu-clear: var(--space-5); }
     .page:not(.bare,.bleed) { padding-left: calc(var(--rail-width) + 2 * var(--space-5)); }
     .page:not(.bare,.bleed) :global(header.top[data-state]) { padding-left: var(--edge); }
-    .page.bare :global(header.top[data-state]) { padding-inline: max(var(--edge), (100% - var(--reading-width)) / 2); }
+    .page.bare :global(header.top[data-state]) { padding-inline: max(var(--edge), (100% - var(--top-width, var(--reading-width))) / 2); }
     .page:not(.bare,.bleed) :global(.top .wordmark) { visibility: hidden; }
   }
   /* With no menu the page keeps no room for it, and a toast sits at the bottom edge (site.html #cookiep.saved). */

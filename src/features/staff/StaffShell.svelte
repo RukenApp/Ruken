@@ -12,8 +12,8 @@
   import MeCard from "./MeCard.svelte";
   import { ROOMS, type RoomsShell } from "./RoomsButton.svelte";
   import type { Shell } from "./rooms/shell.browser.ts";
-  import { toReport } from "./views.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
+  import { isShown } from "../../lib/is-shown.ts";
 
   let { view, current, children, sample }: {
     view: Shell; current?: string; children: Snippet; sample?: { open?: true; you?: "rest" | "busy" | "failed" };
@@ -24,7 +24,7 @@
     ai: "bars", people: "you", first_week: "star", practice: "play", how: "info", record: "clock",
   };
   const rooms = $derived(view.rooms.map(({ id, href }) => ({ id, href, label: w.rooms[id], icon: icons[id],
-    ...id === "child_safety" && view.unreported ? { count: view.unreported.count, line: toReport(view.unreported, w) } : { count: 0 } })));
+    ...id === "child_safety" && view.unreported ? { count: view.unreported.count, line: w.childSafety.waits(view.unreported.count) } : { count: 0 } })));
   const job = $derived(view.firstWeek ? w.jobs.firstWeek(w.jobs[view.job].name) : w.jobs[view.job].name);
   const start = untrack(() => sample);
   let open = $state(!!start?.open), you = $state(!!start?.you);
@@ -51,7 +51,7 @@
     you = false;
     await tick();
     // Below 1000 px the list has closed with the button that opened the card in it.
-    giveFocus(me?.checkVisibility() ? me : opener);
+    giveFocus(me && isShown(me) ? me : opener);
   }
 </script>
 

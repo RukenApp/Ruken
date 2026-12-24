@@ -6,12 +6,12 @@ import { empty } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
 import { aiBudget } from "../../record/record.ts";
 import { keepAway, linesSince, MICROS_IN_A_CENT, ownerAway, team, type Standing } from "../repository.ts";
-import { limitAsks } from "./asks.ts";
+import { asksOnlyFor } from "./asks.ts";
 import type { Looks, OwnerView, ServiceUse } from "./owner.browser.ts";
 import { tooMany } from "./record.ts";
 import type { Access, PressRun } from "./shell.ts";
 
-type Root = Pick<AppRoot, "uses" | "ai" | "pictures" | "links">;
+type Root = Pick<AppRoot, "uses" | "ai" | "pictures" | "links" | "looker">;
 const HOUR = 3_600_000;
 
 /** Who lost their phone and has only the Owner to reset their code app: a Lead, and everyone while no Lead is at work. */
@@ -31,19 +31,19 @@ export async function looksLately(now: Date): Promise<Looks[]> {
 }
 
 /** Every outside service, and whether it is set up. The free ones are on plans the owner picked. No vendor is asked what it costs. */
-function servicesOf({ uses, ai, pictures, links }: Root): OwnerView["services"] {
+function servicesOf({ uses, ai, pictures, links, looker }: Root): OwnerView["services"] {
   const outside = ({ name }: { name: string }) => !["off", "fake", "local"].includes(name);
   const own = (used: boolean): ServiceUse => used ? "own" : "notUsed", free = (used: boolean): ServiceUse => used ? "free" : "notUsed";
   return Object.entries({
     cloudflare: "own", neon: "own", twilio: own(uses.twilio), resend: own(uses.resend), github: free(uses.github), sentry: free(uses.sentry), posthog: free(uses.posthog),
-    didit: free(uses.didit), coinflow: own(uses.coinflow), decisions: own(outside(ai.decisions)), writer: own(outside(ai.writer)), pictures: own(outside(pictures)), links: own(outside(links)), domain: "own",
+    didit: free(uses.didit), coinflow: own(uses.coinflow), decisions: own(outside(ai.decisions)), writer: own(outside(ai.writer)), openai: own(outside(looker)), pictures: own(outside(pictures)), links: own(outside(links)), domain: "own",
   } satisfies Record<OwnerView["services"][number]["name"], ServiceUse>).map(([name, use]) => ({ name, use }) as OwnerView["services"][number]);
 }
 
 export async function ownerRoom(access: Access, root: Root): Promise<OwnerView> {
   const now = new Date(systemClock.epochMs()), people = await team(), away = await ownerAway(now), { limitMicros, spentMicros } = await aiBudget(now);
   return {
-    now: now.getTime(), today: chicagoDayOf(now.getTime()), asks: await limitAsks(access), lost: lostToOwner(people).map(({ id, name }) => ({ id, name })),
+    now: now.getTime(), today: chicagoDayOf(now.getTime()), asks: await asksOnlyFor(access), lost: lostToOwner(people).map(({ id, name }) => ({ id, name })),
     people: people.filter(({ job, endedAt, pausedAt }) => job !== "owner" && !endedAt && !pausedAt).map(({ id, name, job, ticks, version }) => ({ id, name, job, ticks, version })),
     looks: await looksLately(now), ai: { spent: Math.round(spentMicros / MICROS_IN_A_CENT), limit: Math.floor(limitMicros / MICROS_IN_A_CENT) },
     away: away && { from: away.from.toISOString(), until: away.until.toISOString(), cover: away.cover }, services: servicesOf(root),

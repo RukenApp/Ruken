@@ -1,10 +1,11 @@
 <!-- One account (staff.html #acct): who they are, their page and games, what was reported and what staff did, with the
      personal details behind a why. Reference: Xbox Game Pass tiles. -->
 <script lang="ts">
-  import { tick, type ComponentProps } from "svelte";
+  import { tick, untrack, type ComponentProps } from "svelte";
   import Row from "../../lib/ui/Row.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import Toast from "../../lib/ui/Toast.svelte";
+  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
@@ -15,7 +16,8 @@
   import RefundTile, { type Sample as RefundSample } from "./RefundTile.svelte";
   import StaffNote, { type Sample as NoteSample } from "./StaffNote.svelte";
   import StaffPage from "./StaffPage.svelte";
-  import { dayOf, visit, waited } from "./views.ts";
+  import { askedFor } from "./record-lines.ts";
+  import { dayOf, monthOf, visit, waited } from "./views.ts";
   import WhyGate, { type Sample as WhySample } from "./WhyGate.svelte";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
@@ -35,16 +37,25 @@
   const s = words.standing, hold = $derived(standing.hold), counted = $derived(standing.strikes.filter(({ state }) => state === "counts").length);
   /** What the account is now. A press here can suspend it, or end the suspension it came with. */
   const stands = $derived(view.state === "leaving" ? view.state : hold ? hold.until ? "paused" : "gone" : view.state !== "paused" ? view.state : view.games.length ? "maker" : "member");
-  const since = $derived(new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(view.since)));
+  const since = $derived(monthOf(view.since, locale));
 
   /** The sentence for each line there is about an account itself. The Record room has every other kind. */
   const did = words.record.did;
   const sentences: Record<string, (who: string, about: string) => string> = {
-    "account.note": did.note, "account.strike": did.strike, "account.hold": did.suspended, "account.lift": did.lifted, "refund.done": did.refund, "refund.ask": did.asked,
+    "account.note": did.note, "account.strike": did.strike, "account.hold": did.suspended, "account.lift": did.lifted, "refund.done": did.refund, "refund.also": did.refundToo, "refund.refused": did.refundNo, "refund.ask": did.asked,
     "account.ban": did.gone, "ask.make": did.asked, "ask.refuse": did.saidNo, "ask.take_back": did.tookBack,
   };
-  const happened = $derived(view.happened.flatMap(({ id, action, by, at }) =>
-    sentences[action] ? [{ id, at, title: sentences[action](by ?? words.shell.left, view.name) }] : []));
+  /** As it came, until a press here adds a line. */
+  let lines = $derived(view.happened);
+  async function reread() {
+    try {
+      const response = await fetch(`/api/staff/accounts/${view.id}/happened`, { signal: AbortSignal.timeout(WAIT_BUDGET_MS) });
+      if (response.ok) lines = await response.json() as AccountView["happened"];
+    } catch { /* The press was kept, and the line is here the next time the page opens. */ }
+  }
+  $effect(() => { if (standing !== view.standing || payments !== view.refund) void untrack(reread); });
+  const happened = $derived(lines.flatMap(({ id, action, room, by, at }) =>
+    sentences[action] ? [{ id, at, title: sentences[action](by ?? words.shell.left, askedFor({ action, room }, view.name, words) ?? view.name) }] : []));
 
   let said = $state("");
   /** The ask goes with its answer, so the focus moves to what can be done here now. */
@@ -61,6 +72,10 @@
   <Tile title={w.about}>
     <p>{[view.handle && words.shell.address(view.handle), w.since(since)].filter(Boolean).join(" · ")}</p>
     <p>{[words.find.states[stands], view.reported && words.find.reported, view.own && w.own].filter(Boolean).join(" · ")}</p>
+  </Tile>
+  <Tile title={w.has}>
+    <Row title={w.membership} value={view.member ? w.member : w.noMember} />
+    {#if view.extras !== null}<Row title={w.extras} value={w.bought(view.extras)} />{/if}
   </Tile>
   <RefundTile {view} bind:refund={payments} sample={refund} {blocked} bind:asking={refunding} />
   <Tile title={w.pages}>
@@ -102,11 +117,11 @@
     {#if !view.everyones}<p class="hint">{words.record.own} {words.record.who}</p>{/if}
   </Tile>
   {#snippet side()}
-    <WhyGate id={view.id} own={view.own} law={view.law} now={view.now} sample={why} {blocked} bind:asking={whying} />
+    <WhyGate id={view.id} own={view.own} law={view.law} bought={view.extras !== null} now={view.now} sample={why} {blocked} bind:asking={whying} />
     <PutUpPictures at={{ room: "find", account: view.id }} name={view.name} pictures={view.pictures} owner={view.owner} sample={lock} {blocked} bind:asking={locking} />
     {#if standing.ask}<AskCard ask={standing.ask} now={view.now} sample={answer} {blocked} bind:asking={answering} onanswered={answered} />{/if}
     {#if payments.waits}<AskCard ask={payments.waits} now={view.now} sample={standing.ask ? undefined : answer} {blocked} bind:asking={paying} onanswered={answered} />{/if}
-    <StaffNote id={view.id} own={view.own} notes={view.notes} older={view.olderNotes} now={view.now} sample={note} {blocked} bind:asking={noting} />
+    <StaffNote id={view.id} own={view.own} notes={view.notes} older={view.olderNotes} now={view.now} sample={note} {blocked} bind:asking={noting} onadded={reread} />
     <AccountCall {view} bind:standing sample={call} {blocked} bind:asking={calling} />
   {/snippet}
 </StaffPage>

@@ -38,6 +38,7 @@ An older version ignores what newer tables say, and the tables stay. **Fix forwa
 
 | Back past | What the older version does |
 |---|---|
+| Money set aside for the AI (`ai_looks`) | Counts what an AI call cost only after it, so calls at once can pass the month's limit by a few. With no AI service switched on, nothing costs anything. It leaves the new tables alone, so an account it deletes keeps its rows in them, and `AiFlag` can hold a name or a line that was hidden. Once the newer version is back, [clear them](#accounts-deleted-while-an-older-version-ran). **Before going back**, [let the hourly job finish](#before-going-back-past-ai_looks) |
 | Wrong locks clear their details (`slice8_wrong_lock_clears`) | Stops clearing them, and takes no report for a wrong call. A wrong call it writes is never cleared, not even once the newer version is back. The 7 days of the others go on meanwhile, though nobody can type a late number. So the newer version, at its first hourly run, gives every one that isn't cleared yet the whole time since the job last ran, and clears nothing in that run. That is automatic and needs no step: leave the `job:child-safety` row in `RateLimit` alone, and if it is gone each gets 7 days. After less than 2 hours back nothing is given, and a case loses at most that much of its 7 days. In the Owner's list a case that was cleared has `undefined` for a name, and its page doesn't open. Every other case opens and can be reported. Leave the migration in place |
 | #276, Set up | Ignores every switch: anything turned off, such as joining or sending games, is open again |
 | #264, gone for good | Lets a banned phone number join again |
@@ -47,9 +48,59 @@ An older version ignores what newer tables say, and the tables stay. **Fix forwa
 | #238, held pictures | Serves a held picture to anyone with its address |
 | #227, the staff door | Opens `/staff` to a member session with a staff role, with no code |
 
-**The SQL files are not the way back on live data.** `tests/scripts/rollback/slice8_*.sql` run newest first: `wrong_lock_clears`, `was_up`, `child_safety`, `desk`, `moderation`, `record`, `staff_access`. The Worker goes back before any of them. Each refuses while its tables or columns hold anything, and on the live database they do. Emptying them to get past that deletes the Record and the suspensions, so it needs the owner's word (Gate 4).
+#### Before going back past `ai_looks`
+
+A post that could harm a child waits on its `AiLook` row until the owner has a case about it. That takes seconds, or longer while our file storage is down. An older version doesn't know these rows.
+
+1. In Set up, have the owner turn "Check new posts" off, so nothing new is found. Once posts can be locked (`POST_LOCK_SINCE`), a person's lock of one waits there too, with that switch on or off, so ask staff to lock none until you are done.
+2. Count what still waits, on the live database. This only reads:
+
+   ```sql
+   SELECT count(*) FROM "AiLook" WHERE ("scores" -> 'harm') IS NOT NULL;
+   ```
+
+3. If it isn't 0, leave the newer version up until the hourly job has run, on the hour, and count again. Go back only at 0. If it stays above 0, our file storage may be down, so look at that first.
+
+If the site can't wait, tell the owner what going back too early costs. Nobody tells them about those posts until the newer version is back, and one that wasn't hidden yet stays up. If the writer's account is deleted meanwhile, the later case has the words, but not the name, the phone number or the sign-ins that a report needs. At any count, an older version doesn't hide a post that says again what the owner has a case about.
+
+#### Accounts deleted while an older version ran
+
+A version from before `ai_looks` deletes an account and leaves what the AI kept about it. Once the newer version is back, run this on the live database. It deletes real rows, so it needs the owner's word first. It touches only accounts that are gone already, and running it twice does no harm. Words that could be harm to a child and have no case yet stay, and the hourly job hands them to the owner.
+
+```sql
+DELETE FROM "AiFlag" USING "User" WHERE "User"."id" = "AiFlag"."personId" AND "User"."status" = 'deleted';
+DELETE FROM "AiLook" USING "User" WHERE "User"."id" = "AiLook"."personId" AND "User"."status" = 'deleted' AND ("AiLook"."scores" -> 'harm') IS NULL;
+```
+
+**The SQL files are not the way back on live data.** `tests/scripts/rollback/slice8_*.sql` run newest first, after `ai_looks.sql` beside them: `wrong_lock_clears`, `was_up`, `child_safety`, `desk`, `moderation`, `record`, `staff_access`. The Worker goes back before any of them. Each refuses while its tables or columns hold anything, and on the live database they do. Emptying them to get past that deletes the Record and the suspensions, so it needs the owner's word (Gate 4).
 
 **Changing `BETTER_AUTH_SECRET`** resets every staff code app, so each person sets theirs up again after a reset, the Owner by [Owner lost their phone](owner-lost-phone.md). It also makes every banned phone number unknown again, for good: only the scrambled copy is kept.
+
+### Going back past Slice 9 (Store)
+
+**Once buying (Unit E1) or making extras (Unit K1) is out, don't go back past the store's purge (Unit J) without pausing the purge job first.** An older version doesn't know the store's rows. It would close an account for good and leave its unfinished checkouts, best scores and events. A maker's extras would stay on sale with nobody to pay, and their drafts and waiting pictures would stay too. The account is marked as done, so the newer version never looks at it again.
+
+1. With the owner's word, remove the `17 9 * * *` trigger from the `ruken` Worker in the Cloudflare dashboard (Settings, Trigger events). Leave the hourly one. A version rollback doesn't change triggers, so do this before it, and not close to 09:17 UTC. If a run may have started, wait until it has ended.
+2. Go back. Accounts that come due wait, and nothing of theirs is lost.
+3. Any deploy of `ruken` puts the trigger back from `wrangler.jsonc`. So the next deploy must have Unit J in it, or have that trigger taken out of the file. After it, check that the trigger is there. Its first run deletes the accounts that waited.
+
+### If a migration stops on its lock
+
+Every migration since Slice 8 waits 5 seconds for a table that is in use and then gives up. The deploy stops there and the Worker isn't touched. Prisma's log doesn't name the cause: it says `current transaction is aborted, commands ignored until end of transaction block`. Rehearsed on a local Postgres with Slice 9's files on 2026-12-23.
+
+**Nothing of that file is in the database**, because each file is one transaction. Files before it in the same deploy are in, and stay. But Prisma keeps the file as failed, and every later deploy refuses until someone says it was undone.
+
+1. Check that none of the tables the file creates is there. If one is, stop: something else went wrong.
+2. See what held the lock, in `pg_stat_activity`. Wait for it to end. Accounts are deleted at 09:17 UTC each day and other jobs run on the hour, so keep away from both.
+3. With the owner's word, because it writes to the live database, run this from the commit that was being deployed:
+
+   ```sh
+   pnpm exec prisma migrate resolve --rolled-back "$MIGRATION_FOLDER"
+   ```
+
+4. Run the deploy again. It starts with that file and goes on with those after it.
+
+Never mark the file as applied, and never run its rollback file: there is nothing to roll back.
 
 ### Historical preview measurement (2026-12-12)
 
@@ -73,13 +124,15 @@ neonctl is signed in on the owner's computer, and cloud sessions cannot reach Po
 
 1. Pick the moment, in UTC, just before the bad change (the deploy's run time, or the migration's time in `_prisma_migrations`).
 2. Find the production branch's name: `npx neonctl branches list --project-id "$NEON_PROJECT_ID"`.
-3. Set `PRODUCTION_BRANCH` and `RESTORE_UTC` (ISO UTC ending in Z) from steps 1 and 2. Restore in place, keeping the current state as a backup branch:
+3. **Pause the hourly job first.** In Cloudflare, open **Workers & Pages**, **ruken**, **Settings**, and delete the cron trigger `0 * * * *`. Don't deploy until step 5 is done: a deploy puts it back. The job deletes each copy of locked words that no child-safety case points to, and the restored database doesn't have the cases that came after `RESTORE_UTC`. Those copies are evidence, and nothing can bring them back.
+4. Set `PRODUCTION_BRANCH` and `RESTORE_UTC` (ISO UTC ending in Z) from steps 1 and 2. Restore in place, keeping the current state as a backup branch:
 
    ```sh
    npx neonctl branches restore "$PRODUCTION_BRANCH" "^self@$RESTORE_UTC" --preserve-under-name "${PRODUCTION_BRANCH}_before_restore" --project-id "$NEON_PROJECT_ID"
    ```
 
-4. Check: `/health` on the workers.dev address says ok, and the next deploy's own `prisma migrate status` step finds nothing unexpected. If code was rolled back too, its `rollback` job's `/health` check is that check.
-5. Once the restore is confirmed good, the backup branch can be deleted; until then it is the way back from the restore itself.
+5. Copy the `ChildSafetyCase` rows that the backup branch has and the restored one doesn't into the restored one, and count both again. Only then add the cron trigger `0 * * * *` back.
+6. Check: `/health` on the workers.dev address says ok, and the next deploy's own `prisma migrate status` step finds nothing unexpected. If code was rolled back too, its `rollback` job's `/health` check is that check.
+7. Once the restore is confirmed good, the backup branch can be deleted; until then it is the way back from the restore itself.
 
 The preview branch (`preview`, schema only) holds only test data and is never restored: the next preview run migrates and seeds it again (`pnpm seed:preview`, idempotent).

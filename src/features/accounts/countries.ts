@@ -3,7 +3,7 @@
 // https://www.twilio.com/docs/verify/verify-countries-and-regions-deliverability
 // A region may ask for an older age than MIN_AGE to make an account (Quebec, owner 2026-12-23).
 // Dialing and language data from mledoze/countries, ISO codes and subdivisions from pycountry.
-import { MIN_AGE, QUEBEC_MIN_AGE } from "../../lib/account-rules.ts";
+import { MIN_AGE, MIN_AGE_QUEBEC } from "../../lib/account-rules.ts";
 
 export interface CountryEntry {
   code: string;
@@ -85,7 +85,7 @@ export const COUNTRIES: readonly CountryEntry[] = [
     { code: "NU", name: "Nunavut" },
     { code: "ON", name: "Ontario" },
     { code: "PE", name: "Prince Edward Island" },
-    { code: "QC", name: "Quebec", minAge: QUEBEC_MIN_AGE },
+    { code: "QC", name: "Quebec", minAge: MIN_AGE_QUEBEC },
     { code: "SK", name: "Saskatchewan" },
     { code: "YT", name: "Yukon" },
   ] },
@@ -349,6 +349,14 @@ export function countryOf(code: string): CountryEntry | null {
 export function minAgeIn(countryCode: string | null, regionCode: string | null): number {
   const country = COUNTRIES.find(({ code }) => code === countryCode);
   return country?.subdivisions?.find(({ code }) => code === regionCode)?.minAge ?? MIN_AGE;
+}
+
+/** As `minAgeIn`, but for someone whose country or region isn't known, it is the highest that it could be. */
+export function strictestAgeIn(countryCode: string | null, regionCode: string | null): number {
+  const country = COUNTRIES.find(({ code }) => code === countryCode);
+  const regions = (country ? [country] : COUNTRIES).flatMap(({ subdivisions }) => subdivisions ?? []);
+  if (country && regions.some(({ code }) => code === regionCode)) return minAgeIn(countryCode, regionCode);
+  return Math.max(MIN_AGE, ...regions.map(({ minAge }) => minAge ?? MIN_AGE));
 }
 
 /** Whether the youngest age depends on the region, so sign-up asks for it before it keeps or texts anything. */

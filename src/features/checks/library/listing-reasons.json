@@ -1,0 +1,56 @@
+[
+  {
+    "kinds": ["extra", "achievement"],
+    "code": "rude",
+    "staff": "It's rude.",
+    "maker": "We can't show this on Ruken. It's rude. Change it."
+  },
+  {
+    "kinds": ["extra", "achievement"],
+    "code": "not_this_game",
+    "staff": "It's not about this game.",
+    "maker": "This isn't about {name}. Say what it is in your game."
+  },
+  {
+    "kinds": ["extra"],
+    "code": "stays_locked",
+    "staff": "It doesn't unlock.",
+    "maker": "We tried it and it stayed locked. Fix your game, then send it again."
+  },
+  {
+    "kinds": ["extra"],
+    "code": "never_locked",
+    "staff": "It's open without buying it.",
+    "maker": "Players can use this without buying it. Lock it in your game, then send it again."
+  },
+  {
+    "kinds": ["extra"],
+    "code": "not_as_said",
+    "staff": "It isn't what the words say.",
+    "maker": "What players get isn't what you wrote. Change the words or your game."
+  },
+  {
+    "kinds": ["extra"],
+    "code": "wrong_picture",
+    "staff": "The picture doesn't show it.",
+    "maker": "The picture doesn't show what players get. Pick another."
+  },
+  {
+    "kinds": ["achievement"],
+    "code": "never_comes",
+    "staff": "The game doesn't send it.",
+    "maker": "We did it and your game didn't tell us. Check the code in your game, then send it again."
+  },
+  {
+    "kinds": ["achievement"],
+    "code": "cant_be_earned",
+    "staff": "Nobody can earn it.",
+    "maker": "We couldn't earn this one. Make sure players can, then send it again."
+  },
+  {
+    "kinds": ["achievement"],
+    "code": "not_how",
+    "staff": "It doesn't say how to earn it.",
+    "maker": "Your words don't say how to earn it. Say what a player has to do."
+  }
+]

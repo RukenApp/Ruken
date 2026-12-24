@@ -3,9 +3,10 @@
   import { SetUp } from "../../../features/staff/staff.browser.ts";
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickSiteWords } from "../../../lib/words/site/index.ts";
+  import { pickStoreWords } from "../../../lib/words/store/index.ts";
   import type { PageProps } from "./$types";
   let { data }: PageProps = $props();
-  const { closed } = pickSiteWords(getWords().locale);
+  const { locale } = getWords(), closed = { ...pickSiteWords(locale).closed, buying: pickStoreWords(locale).paused };
 </script>
 
 <SetUp view={data.view} {closed} onagain={invalidateAll} />

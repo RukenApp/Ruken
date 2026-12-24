@@ -6,7 +6,7 @@ import { GameError } from "../../games/games.ts";
 import { namesOf } from "../../record/record.ts";
 import { may } from "../jobs.ts";
 import { answerAppeal, appealState, appealsToAnswer, appealsWaiting, askAbout, lookSeat, openAppeals, takeSecondLook } from "../repository.ts";
-import { LOOK_WHY_LONGEST, type LookRow, type LookView } from "./appeals.browser.ts";
+import { LOOK_WHY_LONGEST, type LookRow, type LooksWaiting, type LookView } from "./appeals.browser.ts";
 import { pressOf } from "./record.ts";
 import type { Access, PressRun } from "./shell.ts";
 
@@ -57,8 +57,11 @@ function kindsFor({ staff }: Pick<Access, "staff">): readonly LookKind[] {
 }
 const reader = ({ staff, userId }: Access) => ({ id: userId, owner: may(staff.job, staff.ticks, "owner") });
 
-/** How many asks wait for this person's job, for the rooms that link to the list of them. */
-export const looksWaiting = (access: Access) => appealsWaiting(kindsFor(access), reader(access));
+/** How many asks wait for this person's job, and how many of those someone else answers, for the rooms that link to the list of them. */
+export async function looksWaiting(access: Access): Promise<LooksWaiting> {
+  const n = await appealsWaiting(kindsFor(access), reader(access));
+  return { n, others: n && n - await looksToAnswer(access) };
+}
 
 /** How many of them this person can answer now, for their Desk. */
 export const looksToAnswer = (access: Access) => appealsToAnswer(kindsFor(access), reader(access));

@@ -8,6 +8,22 @@ const connection = "Check your Wi-Fi or data, then try again.";
 const inRecord = "This goes in the record.";
 const sayWhy = "Say why. " + inRecord;
 const back = "Go back";
+// What the AI stopped by itself, on the Desk and in Our AI. The keys are the names the server keeps.
+const overCost = "One call cost more than we set aside for it.";
+const stopped = {
+  words: "Our AI stopped its full check of words. " + overCost, pictures: "Our AI stopped checking pictures and clips. " + overCost,
+  staff: "Our AI stopped helping staff. " + overCost, rest_money: "The credit for our AI is used up, so it stopped its full check of posts.",
+  rest_key: "The key for our AI was turned away, so it stopped its full check of posts.",
+};
+// Only while it does.
+const goesOn = " Our free checker goes on.";
+/** The button that starts each of them again, in Our AI. The Desk names the same button. */
+const again = { words: retry + ": words", pictures: retry + ": pictures and clips", staff: retry + ": helping staff", rest_money: retry + ": posts", rest_key: retry + ": posts" };
+const thenAgain = (what: keyof typeof again) => ` When that's sorted out, press "${again[what]}" in Our AI.`;
+const stillReportNow = " People can still report posts", stillReport = stillReportNow + ".";
+const notOn = "Not switched on", notWorking = "Not working";
+const noKey = "The key for our AI was turned away, and our free checker uses the same one." + stillReport;
+const noMoney = "The credit for our AI is used up, and our free checker was turned away too." + stillReport;
 
 export const words = {
   help: "Help answers", before: "Earlier messages", player: "Player", maker: "Maker", notes: "Notes",
@@ -51,7 +67,7 @@ export const words = {
     limited: "You've done that a lot. Wait a little, then try again.",
     saving: "Saving…", done: "Done", cancel: "Cancel", open: "Open", clear: "Clear", undo: "Undo",
     see: "See it on Ruken", inRecord, recorded: "It's in the record.",
-    sure: "Sure?", alone: "done alone", left: "Someone who left", system: "Ruken", ai: "Ruken AI",
+    sure: "Sure?", alone: "done alone", left: "Someone who left", system: "Ruken", ai: "Our AI",
     noReason: "Pick a reason first.", noWhy: "Say why first.", other: "Something else",
     most: (n: number) => `Up to ${n} letters`, tooLong: (n: number) => `Keep it under ${n} letters.`,
   },
@@ -121,13 +137,13 @@ export const words = {
     calm: "Nothing is waiting for you right now.", firstDays: "You're in your first week. Practice first.",
     soloLine: "You're the only one on staff, so every job is yours for now.",
     brief: {
-      title: "Waiting now", by: (sure: string) => `Written by Ruken AI · ${sure}`, counts: "Counted by Ruken",
+      title: "Waiting now", by: (sure: string) => `Written by our AI · ${sure}`, counts: "Counted by Ruken",
       nothing: "Nothing is waiting.", from: (rooms: string) => `Read from: ${rooms}. In the record.`,
     },
     waiting: (n: number) => n === 1 ? "1 waiting" : `${n} waiting`, oldest: (age: string) => `Oldest: ${age}`,
     rows: {
-      owner: "Things only you can do", asks: "Needs your yes", games: "Games to check", reports: "Reports",
-      held: "Held pictures, links and posts", appeals: "Asks to look again", lookOver: "Calls to look over", ai: "Check the AI",
+      owner: "Things only you can do", asks: "Needs a second yes", games: "To check", reports: "Reports",
+      held: "Held pictures, links and posts", appeals: "Look again", lookOver: "Calls to look over", ai: "Check the AI",
       lostPhones: "Lost phones", suggestions: "Changes to How we do it",
     },
     none: {
@@ -146,6 +162,16 @@ export const words = {
       title: "Staff sign-ins since yesterday", none: "Nobody signed in.", line: (name: string, time: string) => `${name} · ${time}`,
       locked: (name: string, time: string) => `${name} typed too many wrong codes at ${time}. That locks their staff sign-in for 15 minutes.`,
     },
+    // `refused` shows for a day after it last happened, so it says what goes on "while" it does, and never that it is over.
+    stopped: {
+      words: stopped.words + goesOn + thenAgain("words"), pictures: stopped.pictures + thenAgain("pictures"), staff: stopped.staff + thenAgain("staff"),
+      rest_money: stopped.rest_money + thenAgain("rest_money"), rest_key: stopped.rest_key + thenAgain("rest_key"),
+      purge: "An account that should be deleted by now is still here. Something they wrote could harm a child, and we have no locked copy of it yet. We try every hour. If this stays, our file storage may be down.",
+      refused: "Our AI gave no answer we could use 5 times in a row. While that goes on, it takes breaks of 10 minutes and our free checker looks at new posts.",
+    },
+    // The red line at the top. It goes once a look gives an answer again, and at once after Try again. While the full check doesn't wait for
+    // that, it goes after a day in which nobody was asked too.
+    shut: { title: "Nothing is checking new posts", none: "The checks are on, but our AI has no key." + stillReport, key: noKey, money: noMoney },
     looks: (name: string, n: number) => `${name} looked at personal details ${n} times in the last hour.`,
     week: { title: "Your first week", line: "Practice on past cases first. Nothing you press in practice is real.", go: "Practice now" },
     solo: {
@@ -156,14 +182,20 @@ export const words = {
   },
   ask: {
     label: "Ask our AI about Ruken", placeholder: "How many reports last week?", send: "Ask", another: "Ask something else",
-    asking: "Ruken AI is reading…", readOnly: "It only reads. It changes nothing.", from: (places: string) => `Read from: ${places}. This question is in the record.`,
+    asking: "Our AI is reading…", readOnly: "It only reads. It changes nothing.", from: (places: string) => `Read from: ${places}. This question is in the record.`,
     kept: "This question is in the record.",
     none: "I couldn't find that in our data.",
     noRole: (room: string) => `That's in ${room}, and your job can't open ${room}. Ask a Lead.`,
     ownerOnly: (room: string) => `That's in the ${room} room, and only the owner can open it.`,
     failed: "No answer came back. Try again.",
-    off: { title: "Ruken AI is resting", line: "People do its work for now. Every game and report goes to a person." },
-    limit: { title: "Ruken AI is resting", badge: "Limit reached", line: "The AI's limit for this month is used up. The Ask box waits, and every game and report goes to a person, until the owner raises it or a new month starts." },
+    // Why it waits. The keys are the names the server keeps.
+    resting: "Our AI is resting", badges: { limit: "Limit reached", day: "Used up for today", over: "It stopped itself" },
+    rests: {
+      off: "People do its work for now. Every game and report goes to a person.",
+      limit: "The AI's limit for this month is used up. The Ask box waits, and every game and report goes to a person, until the owner raises it or a new month starts.",
+      day: "The AI used its share for today. The Ask box waits, and every game and report goes to a person, until tomorrow.",
+      over: overCost + " The Ask box waits, and every game and report goes to a person, until the owner starts it again.",
+    },
     empty: "Type a question first.",
   },
   find: {
@@ -178,6 +210,8 @@ export const words = {
   },
   account: {
     title: "Account", about: "About", since: (date: string) => `On Ruken since ${date}`, own: "This is you", owns: (studio: string) => `Owner of ${studio}`,
+    has: "What they have", membership: "Membership", member: "On now", noMember: "Not on now",
+    extras: "Extras", bought: (n: number) => n === 0 ? "None" : `${n} bought`,
     pages: "Pages", noPage: "No page yet", games: "Games", noGames: "No games", reports: "Reports about them", noReports: "No reports",
     ownReports: "Reports about you", allReports: "See all reports", ownNothing: "You haven't done anything here.",
     gone: { title: "This account is gone", line: "It was deleted, or it was never here.", back: "Back to Look up" },
@@ -188,13 +222,13 @@ export const words = {
     onStaff: "Take them off staff first", onStaffLine: "Someone on staff can't get a strike or be suspended.",
     notYours: "Strikes and suspensions are for Checkers and Leads.",
   },
-  // The WhyGate. The keys are the reasons the server takes.
+  // The WhyGate. The keys are the reasons the server takes. `bought` is whether the page speaks of extras at all.
   details: {
-    title: "Personal details", line: "Their phone number and where they sign in stay hidden until you say why.", show: "Show them",
-    ownLine: "Your phone number and where you sign in stay hidden until you say why.",
+    title: "Personal details", line: "Their phone number and where they sign in stay hidden until you say why.", boughtLine: "Their phone number, where they sign in and what they bought stay hidden until you say why.", show: "Show them",
+    ownLine: "Your phone number and where you sign in stay hidden until you say why.", ownBoughtLine: "Your phone number, where you sign in and what you bought stay hidden until you say why.",
     question: "Why do you need to see them?", hint: "Pick one. This look goes in the record with your reason.",
     why: { help: "A help chat", report: "A report", money: "Money", law: "The law", lead: "Owner and Leads" },
-    phone: "Phone", noPhone: "No phone number", signsIn: "Signs in from", noPlaces: "Not signed in anywhere",
+    phone: "Phone", noPhone: "No phone number", signsIn: "Signs in from", noPlaces: "Not signed in anywhere", bought: "Bought",
     seen: (why: string) => `You said why: ${why}. This look is in the record. They hide again when you leave this page.`,
     hide: "Hide again", failed: "We couldn't show them. Try again.",
   },
@@ -206,20 +240,25 @@ export const words = {
   },
   // What our AI found, on a case. `sure` is the word for its score; people press every button.
   finding: {
-    title: "What our AI found", sure: "Sure", fairly: "Fairly sure", unsure: "Not sure", wasnt: "AI wasn't sure",
+    title: "What our AI found", sure: "Sure", fairly: "Fairly sure", unsure: "Not sure",
     saw: "What it saw", would: "What it would do", advice: "This is advice. You decide.", from: "In the record.",
     does: { fine: "Leave it up", no: "Take it down", unsure: "Ask a person" },
+    // When a post goes up. It hides nothing for good.
+    looks: { fine: "Leave it up", no: "Hide it until a person looks", unsure: "Ask a person" }, went: "What our AI found when it went up", after: "What our AI found after the report",
     game: { fine: "Let it in", no: "Send it back", unsure: "Ask a person" },
     media: { fine: "Let it show", no: "Keep it out", unsure: "Ask a person" },
-    off: "Our AI hasn't looked", offLine: "Ruken AI is resting, so this one is yours to decide.",
-    limitLine: "Ruken AI is resting until the owner raises this month's limit. This one is yours to decide.",
+    off: "Our AI hasn't looked.",
+    rests: {
+      off: "Our AI is resting, so this one is yours to decide.", limit: "Our AI is resting until the owner raises this month's limit. This one is yours to decide.",
+      day: "Our AI is resting until tomorrow. This one is yours to decide.", over: "Our AI stopped itself until the owner starts it again. This one is yours to decide.",
+    },
   },
   queue: {
     yours: "Yours", everything: "Everything", nobodys: "Nobody's", waiting: (age: string) => `Waiting ${age}`,
     sorted: "Most serious first. The AI looked at each one; you decide.", some: "Most serious first, as far as our AI has looked. You decide.", plain: "Most reported first, then the ones waiting longest.",
     done: "All done", noReports: "No reports to check.", noGames: "No games need a person.",
     noneYours: "Nothing is yours yet", noneYoursLine: "Look under Everything.", pick: "Pick", picked: (n: number) => `${n} picked`,
-    take: "I'll take it", taken: "It's yours.", allTaken: (n: number) => n === 1 ? "It's yours." : `${n} are yours.`, has: (name: string) => `${name} has this one. You can read it, but they answer.`,
+    take: "I'll look at these", takeOne: "I'll look at this", taken: "It's yours.", allTaken: (n: number) => n === 1 ? "It's yours." : `${n} are yours.`, has: (name: string) => `${name} has this one. You can read it, but they answer.`,
     looking: (name: string) => `${name} is looking`, own: "Someone else decides", gameAlone: "To take a game down, open it and say why.",
     again: "This one changed. Open it to see what's new.", reopen: "Open it again",
     leaveAll: "Leave them all up", downAll: "Take them all down", ownersSee: "A page's owner sees your reason.", eachLine: "Each one gets its own line in the record.",
@@ -243,10 +282,23 @@ export const words = {
     isDown: "Ruken took this page down.", ownerDown: "Its owner has taken this page down, so nobody else can see it.",
     changed: "This page changed. Open it again to see what's new.", reported: "You reported this page, so someone else decides.", none: "No reports on this page now.",
   },
+  gameCase: {
+    play: "Open its page and play it", playLine: "As players see it. Come back here to decide.",
+    off: "It isn't on Ruken right now, so there's no page to open.",
+    unlisted: "It talks to a website the maker didn't list",
+    sites: (hosts: string) => "The maker says: uses " + (hosts || "no other websites"),
+    decided: "What was decided", goesOut: (day: string) => `It goes out on ${day}. The maker hears then.`,
+    // What "Let it in" does, by what waits. Nobody can take it back in To check.
+    letIn: {
+      game: (name: string) => `Let ${name} in? It takes a seat on the next list, and you can't change that after.`,
+      back: (name: string) => `Let ${name} in? Players see the new version right away.`,
+      update: (name: string) => `Let the changes to ${name} in? Players see them right away.`,
+    },
+  },
   messageCase: {
     player: "A player's message", maker: "A maker's answer", playerBy: (name: string) => `${name} wrote this to the maker`,
     downLine: "The player sees your reason.",
-    left: "Left up. We told the maker who reported it.", removed: "Taken down. We told the player why and the maker who reported it.",
+    left: "Left up. We told the maker, who reported it.", removed: "Taken down. We told the player why, and the maker, who reported it.",
   },
   // Strikes and suspensions. The reason keys are the database's StrikeReason.
   standing: {
@@ -286,21 +338,31 @@ export const words = {
   },
   // Asks to look again. The keys of `kinds` are the subjects an ask can be about.
   lookAgain: {
-    title: "Asks to look again", line: "Someone else looks the second time, unless it's just you.", one: "Ask to look again",
+    title: "Look again", line: "Someone else looks the second time, unless it's just you.", one: "Ask to look again",
     kinds: { game: "A game", page: "A page", photo: "A picture", banner: "A banner", link: "A link", strike: "A strike", hold: "A suspension" }, closed: "A closed account",
     says: "What they say", first: (name: string, date: string) => `First call: ${name}, ${date}`, why: "Why we said no",
     last: (name: string) => `You're a different person from ${name}, so your answer is the last one.`,
     yours: "You made the first call, so someone else has to look.",
     solo: "You made the first call. It's just you, so look again with fresh eyes.",
-    change: "Change the call", keep: "Keep the call", changing: "Change the first call?", keeping: "Keep the first call?", hint: "Say why. We tell them either way. " + inRecord,
+    // What each answer does, by what they ask about. `off` is a page or game they had taken off themselves, which stays off.
+    go: {
+      page: { change: "Put the page back up", keep: "Keep it down" }, game: { change: "Put the game back up", keep: "Keep it down" },
+      off: { change: "Let them put it back up", keep: "Keep it down" }, post: { change: "Put it back up", keep: "Keep it down" },
+      picture: { change: "Let them pick it again", keep: "Keep it out" }, link: { change: "Let the link show", keep: "Keep it out" },
+      strike: { change: "Take the strike away", keep: "Keep the strike" }, hold: { change: "Lift the suspension", keep: "Keep the suspension" },
+      closed: { change: "Open the account again", keep: "Keep it closed" },
+    },
+    changing: "Change the first call?", keeping: "Keep the first call?", hint: "Say why. We tell them either way. " + inRecord,
     changed: "Changed. We told them.", kept: "Kept. We told them.", none: "Nobody is asking us to look again.",
+    // Asks this person can't answer, because they made the first call.
+    allOthers: "for someone else", others: (n: number) => `${n} for someone else`,
     was: "What it was", until: (day: string) => `Off until ${day}`, warning: "A warning", wasUntil: (day: string) => `A strike that paused them until ${day}`, forGood: "Gone for good", noted: "What we wrote then", say: "Say why",
-    noPicture: "We deleted the picture when we said no. If you change the call, they can pick it again.",
+    noPicture: "We deleted the picture when we said no, so it can't come back by itself.",
     opens: "Their account opens again.", strikeToo: "The strike goes too.", strikeGone: "The strike goes, so it won't count toward the next one.", gameToo: "The game goes back on Ruken.", gameLost: "Changes that waited for a check are gone, and it no longer asks for playtesters.", stillOff: "It was already off Ruken when we took it down, so it stays off until they put it back.", numberToo: "Their account opens again, and so does their phone number.",
   },
   held: {
     title: "Held", filters: { everything: "Everything", pictures: "Pictures", links: "Links", posts: "Posts" },
-    line: "Our checks held these before anyone saw them. Pictures stay blurred until you tap one.",
+    line: "Our checks held these before anyone saw them. Pictures stay blurred until you tap one, and you have to see one before you let it show.",
     postsLine: "Our AI hid these posts until a person looks.", none: "Nothing is held right now.",
     photo: (name: string) => `${name}'s picture`, banner: (name: string) => `${name}'s banner`, link: (name: string) => `A link on ${name}'s page`,
     post: (name: string) => `Written by ${name}`, clear: "Show the picture", blurred: "Blurred picture", blur: "Blur it again", said: "What the check said",
@@ -319,10 +381,22 @@ export const words = {
       many: "This deletes the pictures. If one could harm a child, go back, unpick it and press \"Lock it: it could harm a child\" on it.",
       link: "If this link could harm a child, don't open it. Send its address to the owner, then keep it out.",
       linkOwner: "If this link could harm a child, don't open it. Copy its address, keep it out, then report it to the national tip line.",
+      // Over the buttons of a post while staff can't lock one, and on the card that asks why it comes down.
+      openPost: "Could it harm a child? Copy its address, take it down, then tell the owner now.", hiddenPost: "Could it harm a child? Don't press these. It stays hidden. Tell the owner now.",
+      // The Owner has nobody to tell.
+      postOwner: "Could it harm a child? Copy its address, take it down, then report it to the national tip line. You can still open that address.",
+      hiddenOwner: "Could it harm a child? Don't press these. It stays hidden. Report it to the national tip line now.",
+      // On a post that staff took down, which the Owner alone can still open.
+      downTitle: "Staff took it down", down: "Nobody else on staff can open it now. If it could harm a child, report it to the national tip line. Don't save it or send it to anyone else, and don't tell the account.",
+      // On the card that asks why a post comes down, once staff can lock one.
+      post: "If it could harm a child, go back and press \"Lock it: it could harm a child\" instead.",
     },
     locking: "Could it harm a child?", lockLine: "We lock it, so nobody but the owner of Ruken can see it. It isn't deleted, and we don't tell the account.",
+    lockPost: "We hide it and keep its words, so nobody but the owner of Ruken can read it. We don't tell the writer why.",
     lockNext: "The owner reports it.", lockNextOwner: "You report it from Child safety.", lockYes: "Yes, lock it",
     locked: "Locked. It's first in the owner's list. Tell them now.", lockedOwner: "Locked. It's in Child safety, ready to report.",
+    // A post that is hidden while our store can't keep its words.
+    lockWaits: "It's hidden. The owner gets it as soon as our file storage works. Tell them now.", lockWaitsOwner: "It's hidden. You get it in Child safety as soon as our file storage works.",
     reasons: {
       sexual: "It shows nudity or sex", violence: "It's too gory", hateful: "It's mean or hateful", copied: "It's someone else's",
       unsafe: "That site isn't safe", scam: "It's a scam or asks for passwords", other: "Something else",
@@ -338,13 +412,24 @@ export const words = {
     allKept: (n: number) => n === 1 ? "1 kept out. We told its owner why." : `${n} kept out. We told their owners why.`,
     keepHidden: "Keep it hidden", putBack: "Put it back", hidden: "It stays hidden. We told the people who reported it.", putBackDone: "It's back up. We told the person who wrote it.",
     hiddenBy: "Hidden by our AI until a person looks",
+    // These stay up. Our AI looked when they went up.
+    flags: {
+      title: "Our AI wants you to look", line: "These are still up. The most serious come first.",
+      to: (words: string) => `Answers: ${words}`, looked: (age: string) => `Our AI looked ${age}`,
+      left: "Left up.", down: "Taken down. We told them why.", tell: "We tell them why. They can ask us once to look again.",
+      more: "There are more. When these are done, open Held again.",
+      today: (name: string, n: string) => `${name} posted ${n} things today`, on: (name: string, n: string, day: string) => `${name} posted ${n} things on ${day}`,
+      floodLine: "That's more than our AI looks at in full. The free checker looks at the rest, and it can miss things.",
+      noAccount: "This account is gone.", seen: "I've looked", done: "Done. It's in the record.", seenBy: "Someone else has looked.",
+    },
   },
   // The Owner's own room. Ruken sends no report: a person makes it.
   childSafety: {
     line: "Anything that could harm a child is locked and kept here. Only you can open it. You report it to the national tip line.",
     none: "Nothing to report", waiting: "Not reported yet", answered: "Reported and closed",
+    waits: (n: number) => `${n} to report`,
     toReport: (n: number, age: string) => n === 1 ? `1 to report, locked ${age}` : `${n} to report, the first locked ${age}`,
-    kinds: { photo: "A picture on a profile", banner: "A banner on a profile" },
+    kinds: { photo: "A picture on a profile", banner: "A banner on a profile", words: "Words in a post" },
     row: (name: string, said: string) => `${name} · ${said}`,
     locked: (age: string) => `locked ${age}`, reported: (age: string) => `reported ${age}`, notHarm: (age: string) => `not harm, ${age}`,
     putUp: "Pictures on their page", replaced: "This picture isn't the same now. They may have changed it, or someone on staff may have locked it. Open the page again to see what's there.",
@@ -357,25 +442,47 @@ export const words = {
     factsGo: "We copied this when it was locked. 7 days after you said it isn't harm we clear who they are, all but the account's id, and then nobody can bring it back. We keep it while another case about them is open, and for good if one is reported.",
     cleared: "Details cleared", factsCleared: "The lock was a mistake and nothing was reported, so we cleared their name, phone number and the rest about them. The account's id stays.",
     fact: {
-      what: "What it is", file: "Type of file", sent: "Sent", seen: "Could others see it", locked: "Locked", account: "Account", name: "Name", address: "Page",
+      what: "What it is", file: "Type of file", sent: "Sent", seen: "Was it up before", locked: "Locked", account: "Account", name: "Name", address: "Page",
       phone: "Phone", paidWith: "Email they pay with", adultOn: "Day they turn 18", place: "Country and region", joined: "Joined Ruken", signIn: "Signed in",
+      game: "Game", post: "Where it was", answers: "What it answers",
     },
-    wasUp: "Yes, it was on their page", wasHeld: "No, only the account and staff",
+    wasUp: "Yes", wasHeld: "No", postAt: (path: string) => "ruken.io" + path,
     unknown: "Not known", lockedBy: (when: string, name: string) => `${when}, by ${name}`,
     signIn: (ip: string, from: string, at: string, seen: string) => `${ip} · ${from} · ${at}, last used ${seen}`,
     report: "Report it", reportLine: "Ruken doesn't send it for you. Open the tip line, paste in what we know, and say what you saw.",
-    go: "Report it to the national tip line", newTab: "It opens in a new tab.", call: (phone: string) => `Or call the national tip line: ${phone}`,
+    go: "Report it to the national tip line", newTab: "It opens in a new tab.", call: "Or call the national tip line:",
     number: "The report number they give you", numberWrong: "Type the number as they gave it: letters, numbers and dashes only.", numberTyped: "You typed a report number. Press Reported, or empty the box if you didn't report it.", done: "Reported",
     already: "This picture was already reported. Type the same number here.",
     sure: (number: string) => `Is ${number} right?`, sureLine: "You can't change it later. The case is kept for good.", sureLate: "We lock the picture again, wherever it is now.",
     by: (name: string, age: string) => `Reported by ${name} · ${age}. Kept safe.`, you: "you", numberWas: (number: string) => `Report number ${number}`,
-    wrong: "This isn't harm", wrongSure: "Not harm?", wrongAsk: "Only if you haven't reported it. If you have, go back and type the number.", wrongLine: "It goes back to Held, and someone decides there as usual.",
+    readFirst: "If you think it isn't harm, show the picture first.", wrong: "This isn't harm", wrongSure: "Not harm?", wrongAsk: "Only if you haven't reported it. If you have, go back and type the number.", wrongLine: "It goes back to Held, and someone decides there as usual.",
     wrongGone: "Their account is gone, so the picture can't go back to Held. It stays locked, and we delete it with the details.",
     wrongClears: "After 7 days we clear their name, phone number and everything else we copied about them, all but the account's id, and then nobody can bring it back. We keep it while another case about them is open, and for good if one is reported.",
     back: "It's back in Held.", kept: "Closed. The page is gone, so the picture stays locked until we delete it.", closed: (age: string) => `You said it isn't harm · ${age}.`,
     late: "Did you report it after all? Type the number while the details are still here. We lock the picture again and keep everything.",
-    closeTitle: "The account", closeLine: "If you close it, they read that they broke our rules. Nothing they see says what you reported.",
+    closeTitle: "The account", closeGo: "Close the account for good", closeLine: "If you close it, they read that they broke our rules. Nothing they see says what you reported.",
     closeWhy: "The second person can't open this case, so say enough for them to answer.",
+    byAi: "our AI",
+    // What the same page says of a post, where it isn't a picture. `up`, `down`, `edited`, `stays` and `kept` are what became of it.
+    ofPost: {
+      show: "Show the words", hide: "Hide them", picture: "The locked words",
+      hidden: "Our AI hid this. Nobody else can see it now.", byStaff: "This is hidden. Nobody else can see it now.", readFirst: "If you think it isn't harm, show the words first.", putBack: "Put it back up",
+      sureLate: "If the post is up, we hide it again, whatever it says now. If it says something new, we lock a copy of that too, as a case of its own.",
+      late: "Did you report it after all? Type the number while the details are still here. If the post is up, we hide it again, and we keep everything.",
+      up: "The post is back up.", down: "Closed. The post stays hidden for another reason.", kept: "Closed. The post was deleted, so our copy stays locked until we delete it.",
+      edited: "Closed. The post says something else now, so it stays as it is.", stays: "Closed. The post says these words again, and it stays up.",
+      after: {
+        up: "The post goes back up at once, just as it was.", down: "The post was hidden for another reason too, so it stays hidden.",
+        kept: "The post was deleted, so nothing goes back up. We delete our copy with the details.",
+        edited: "The post says something else now, so it stays as it is. We delete our copy with the details.",
+        stays: "The post says these words again, and it stays up. We delete our copy with the details.",
+      },
+      // A post that was changed or deleted before our AI could hide it. We have the copy, and hide the post only if it says that again.
+      older: {
+        wasHeld: "Yes, until it was changed or deleted", sureLate: "The post was changed or deleted before we locked this. We hide it only if it says these words again.",
+        late: "Did you report it after all? Type the number while the details are still here. We keep everything. The post was changed or deleted before we locked this. We hide it only if it says these words again.",
+      },
+    },
   },
   safety: {
     title: "Suspended and gone", now: "Now", ended: "Ended", suspended: "Suspended now", gone: "Gone for good",
@@ -394,8 +501,10 @@ export const words = {
         does: "They're signed out everywhere, and their phone number can't be used to join again." },
       sign_ups: { ask: (who: string) => `${who}: turn new sign-ups back on?`, yes: "Yes, turn it on", no: "No, keep it off",
         does: "People can join Ruken again." },
+      buying: { ask: (who: string) => `${who}: turn buying back on?`, yes: "Yes, turn it on", no: "No, keep it off",
+        does: "Buying isn't turned off any more." },
       refund: { ask: (who: string, amount: string, about: string) => `${who}: refund ${amount} to ${about}?`, yes: "Yes, refund it", no: "No, don't refund it",
-        does: "The payment goes back the way they paid. Their membership ends now." },
+        does: "The payment goes back the way they paid. Their membership ends now, unless another payment covers today or later." },
       ai_limit: { ask: (who: string, amount: string) => `${who}: raise the AI limit to ${amount} a month?`, yes: "Yes, raise it", no: "No, keep the limit",
         does: "The AI can cost up to that much each month, until you change it." },
     },
@@ -413,11 +522,13 @@ export const words = {
     off: "Refunds open with paid membership.", paid: (date: string, amount: string) => `Last paid: ${date} · ${amount}`,
     given: (date: string) => `Last refund: ${date}`,
     question: (amount: string, name: string) => `Refund ${amount} to ${name}?`,
-    line: "The payment goes back the way they paid. Their membership ends now. They can join again any time.",
+    line: "The payment goes back the way they paid. Their membership ends now, unless another payment covers today or later. They can join again any time.",
     reasons: { twice: "Charged twice", asked: "They asked in a help chat", mistake: "Our mistake", other: "Something else" },
     go: (amount: string) => `Refund ${amount}`, no: "Don't", done: (amount: string) => `Refunded ${amount}.`, already: "This payment was already refunded.",
     deleted: "That account was deleted, so there's nothing to refund.",
     failed: "The refund didn't go through. Nothing changed. Try again.",
+    // After a yes: the ask is answered, so trying again is a new one.
+    refused: "The payment couldn't go back. Ask again.",
     askTitle: (name: string) => `Ask Money to refund ${name}?`, askLine: "They had a refund in the last 12 months, so this one goes to a Money person.",
     askHint: "Nothing is refunded until Money says yes. " + inRecord, ask: "Ask Money", asked: "We asked Money. The answer shows here.",
     yours: (name: string) => `${name} asked for this refund. It needs your yes.`, again: "They had a refund in the last 12 months.",
@@ -428,7 +539,7 @@ export const words = {
     own: "These are your own lines.",
     // At the bottom, under the lines.
     who: "The owner, Leads, Read only and anyone given the whole record see every line. Everyone else sees only their own.",
-    filters: { everything: "Everything", presses: "What staff did", ai: "Ruken AI", looks: "Looked at details", signIns: "Sign-ins" },
+    filters: { everything: "Everything", presses: "What staff did", ai: "Our AI", looks: "Looked at details", signIns: "Sign-ins" },
     search: "Search the record", hint: "Staff, whole game name, @address", ownHint: "Whole game name or @address", none: "Nothing found",
     noneLine: "No lines for that. Type a staff member's name, a game's whole name, a member's @address, or what was done, like \"took down\".",
     noneOwn: "You have no lines for that. Type a game's whole name, a member's @address, or what you did, like \"took down\".",
@@ -451,11 +562,18 @@ export const words = {
       reply: (game: string | null) => game === null ? "a reply" : `a reply about ${game}`,
       message: (game: string | null) => game === null ? "a help message" : `a help message about ${game}`,
       photo: (name: string | null) => name ?? "a picture", banner: (name: string | null) => name ?? "a banner", link: (name: string | null) => name ?? "a link",
+      extra: (game: string | null) => game === null ? "an extra" : `an extra of ${game}`,
+      achievement: (game: string | null) => game === null ? "an achievement" : `an achievement of ${game}`,
       how: (page: string | null) => page ?? "a page",
       child_safety: (name: string | null) => name ?? "a child safety case", switch: (name: string | null) => name ?? "a switch",
       other: (name: string | null) => name ?? "something",
     },
     limitOf: (amount: string) => `an AI limit of ${amount}`,
+    // What a second yes was asked for. The keys are the kinds of ask.
+    asks: {
+      ban: (about: string) => `close the account of ${about} for good`, refund: (about: string) => `refund ${about}`,
+      ai_limit: (amount: string) => `raise the AI limit to ${amount}`, sign_ups: "turn new sign-ups back on", buying: "turn buying back on",
+    },
     // One sentence for each kind of line. `who` is the person, and `about` is the thing or person the line is about. `about` can be
     // "someone who left", so nothing is said to be its own with an 's.
     did: {
@@ -465,8 +583,8 @@ export const words = {
       leftUp: (who: string, about: string) => `${who} kept ${about} up`, tookDown: (who: string, about: string) => `${who} took ${about} down`,
       putBack: (who: string, about: string) => `${who} put ${about} back`, keptHidden: (who: string, about: string) => `${who} kept ${about} hidden`,
       lockedHarm: (who: string, about: string) => `${who} locked ${about}: it could harm a child`,
-      caseOpened: (who: string) => `${who} opened a child safety case`, caseShown: (who: string) => `${who} looked at a locked picture`,
-      caseReported: (who: string) => `${who} reported a child safety case`, caseWrong: (who: string) => `${who} said a locked picture isn't harm`,
+      caseOpened: (who: string) => `${who} opened a child safety case`, caseShown: (who: string) => `${who} looked at what a child safety case holds`,
+      caseReported: (who: string) => `${who} reported a child safety case`, caseWrong: (who: string) => `${who} said a child safety case isn't harm`,
       caseCleared: (who: string) => `${who} cleared the details of a child safety case that wasn't harm`,
       letShow: (who: string, about: string) => `${who} let ${about} show`, keptOut: (who: string, about: string) => `${who} kept ${about} out`,
       strike: (who: string, about: string) => `${who} gave ${about} a strike`,
@@ -478,10 +596,13 @@ export const words = {
       missed: (who: string) => `${who} looked for a phone number nobody has`,
       looked: (who: string, about: string) => `${who} looked at the details of ${about}`,
       note: (who: string, about: string) => `${who} wrote a note on ${about}`, refund: (who: string, about: string) => `${who} refunded ${about}`,
-      asked: (who: string, about: string) => `${who} asked for a second yes: ${about}`,
-      saidNo: (who: string, about: string) => `${who} said no: ${about}`, tookBack: (who: string, about: string) => `${who} took back an ask: ${about}`,
+      refundToo: (who: string, about: string) => `${who} also pressed refund for ${about}`,
+      refundNo: (who: string, about: string) => `${who} tried to refund ${about}, but the payment couldn't go back`,
+      asked: (who: string, ask: string) => `${who} asked for a second yes: ${ask}`,
+      saidNo: (who: string, ask: string) => `${who} said no: ${ask}`, tookBack: (who: string, ask: string) => `${who} took back an ask: ${ask}`,
+      storeOff: (who: string, about: string) => `${who} turned off the store of ${about}`, storeOn: (who: string, about: string) => `${who} turned on the store of ${about}`,
       switchedOff: (who: string, about: string) => `${who} turned off: ${about}`, switchedOn: (who: string, about: string) => `${who} turned on: ${about}`,
-      asksAi: (who: string) => `${who} asked Ruken AI a question`, agreedAi: (who: string) => `${who} agreed with the AI`,
+      asksAi: (who: string) => `${who} asked our AI a question`, agreedAi: (who: string) => `${who} agreed with the AI`,
       disagreedAi: (who: string) => `${who} disagreed with the AI`, limit: (who: string, about: string) => `${who} set the AI limit to ${about}`,
       added: (who: string, about: string) => `${who} added ${about} to staff`, job: (who: string, about: string) => `${who} changed the job of ${about}`,
       ticked: (who: string, about: string) => `${who} ticked more for ${about}`, unticked: (who: string, about: string) => `${who} took a tick from ${about}`,
@@ -496,15 +617,20 @@ export const words = {
       locked: (who: string) => `${who} typed too many wrong codes`, lostPhone: (who: string) => `${who} said they lost their phone`,
       setUp: (who: string) => `${who} set up a code app`, ownerReset: "The owner's code app was reset by the reset job",
       aiHid: (who: string, about: string) => `${who} hid ${about} until a person looks`, aiLooked: (who: string, about: string) => `${who} looked at ${about}`,
-      checked: (about: string) => `Ruken checked ${about}`,
+      checked: (about: string) => `Ruken checked ${about}`, aiOver: "Our AI cost more than expected, so that work stopped",
+      aiRefused: "Our AI gave no answer we could use 5 times in a row", aiStopped: "Our AI and our free checker were turned away, so nothing checked new posts",
+      startedAi: (who: string) => `${who} started the AI again`, sawFlood: (who: string, about: string) => `${who} looked at how much ${about} posted`,
     },
   },
   ai: {
     title: "Our AI", now: "Who answers now", month: "Spent this month", spent: (spent: string, limit: string) => `${spent} of a ${limit} limit`,
+    held: (amount: string) => `${amount} more is set aside for calls that aren't over.`,
+    stopped: { title: "It stopped itself", ...stopped, goesOn, credit: "Add credit first.", ownerOnly: "Only the owner can start it again.", started: "Started again. It's in the record.", again },
     disagreed: (n: number, of: number) => `People disagreed with ${n} of ${of}`, noChecks: "Nobody has checked a call yet.",
     limit: {
       label: "Monthly limit, in US dollars", close: "Close to the limit", closeLine: "When it runs out, the AI's work goes to people until the owner raises it or a new month starts.",
-      reached: "Limit reached", reachedLine: "The AI's work goes to people until the owner raises it or a new month starts.", none: "No limit is set, so the AI rests.", ask: "Ask the owner to raise it", asked: "Asked the owner. It shows on the Owner room.",
+      reached: "Limit reached", reachedLine: "The AI's work goes to people until the owner raises it or a new month starts.",
+      today: "Used up for today", todayLine: "The AI may use a tenth of the limit in one day. Its work goes to people until tomorrow.", none: "No limit is set, so the AI rests.", ask: "Ask the owner to raise it", asked: "Asked the owner. It shows on the Owner room.",
       raise: "Change the limit", save: "Save the limit", saved: "Saved. It's in the record.", wrong: "Type an amount of money, like 50.", ownerOnly: "Only the owner can change the limit.",
       higher: "Type more than the limit is now.", askWhy: "Why more?", moved: "The limit changed after they asked. Say no, or set it yourself in Our AI.",
     },
@@ -513,15 +639,23 @@ export const words = {
       line: "A few of its calls, picked at random. Read each one, then say if you'd have said the same.", none: "No calls to check this week.",
       agree: "Agree", disagree: "Disagree", agreed: "Agreed", disagreed: "Disagreed", question: "What would you have said?",
       hint: "This counts as a disagreement. " + inRecord, send: "Save", all: "All done this week.",
-      changed: "It was changed after the AI looked.", gone: "It isn't there any more. This is only what the AI said.", said: "Ruken AI said:",
+      changed: "It was changed after the AI looked.", gone: "It isn't there any more. This is only what the AI said.", said: "Our AI said:",
     },
     quick: {
       title: "Quick calls", games: { title: "Games", line: "Says what it thinks. Only a person lets a game in." },
       reports: { title: "Reports", line: "Sorts them by how serious they look. A person decides." },
       media: { title: "Pictures and links", line: "Holds any it isn't sure of. A person looks at those." }, links: "Links",
     },
+    looks: {
+      title: "New posts", off: "Our AI isn't checking new posts.", switches: "Turn it on or off", see: "See the switches", today: "Looked at today",
+      counts: (full: string, free: string) => `${full} in full, ${free} by the free checker`, missed: "Not looked at today",
+      agreed: "Staff agreed", agreedLine: (n: string, of: string) => `With ${n} of the last ${of} it would have hidden`, none: "Nobody has decided one yet",
+      free: "The free checker looks at new posts until then.", out: "The full check of new posts has used up its share of the month's limit.",
+      outFree: "The free checker looks at them until the owner raises it or a new month starts.",
+    },
     alone: { title: "Alone", line: "It may hide a clearly bad reported post until a person looks. It may send a game back for a plain reason, like ads, and its maker can ask a person. ",
-      holds: { media: "It shows pictures and links it finds fine, and holds the rest for a person.", links: "It shows links it finds fine, and holds the rest for a person." }, else: "It does nothing else by itself." },
+      holds: { media: "It shows pictures and links it finds fine, and holds the rest for a person.", links: "It shows links it finds fine, and holds the rest for a person." },
+      harm: "It hides a new post that could harm a child, and the owner decides.", else: "It does nothing else by itself." },
     writes: {
       title: "Writing", brief: { title: "Desk", line: "The Ask box" },
       how: { title: "How we do it", line: "Suggests changes. The owner says yes or no." },
@@ -531,7 +665,7 @@ export const words = {
   },
   owner: {
     title: "Owner", line: "What only you can do, and who does everything else.", soloLine: "It's just you, so every job is yours until your first hire.",
-    only: "Only you", none: "Nothing waits for you.", always: "Always yours: child safety, the AI limit, making a Lead, and this room.",
+    only: "Only you", none: "Nothing here waits for you.", always: "Always yours: child safety, the AI limit, making a Lead, and this room.",
     raise: (name: string) => `${name} asks you to raise the AI limit`,
     lost: (name: string) => `${name} lost their phone`, lostLine: "Check it's them, then reset their code app.", yes: "Say yes", no: "Say no",
     saidNo: "Said no. It's in the record.",
@@ -545,7 +679,7 @@ export const words = {
     },
     away: {
       title: "I'm away", line: (name: string) => `${name} answers day-to-day questions. Child safety, Leads and the AI limit still wait for you.`, noLead: "Add a Lead first, so someone can cover.", addLead: "Add a Lead",
-      from: "From", until: "Until", cover: "Who covers?", save: "Turn away on", on: (until: string, name: string) => `On until ${until} · ${name} covers`,
+      from: "From", until: "Until", cover: "Who covers?", save: "Start my time away", on: (until: string, name: string) => `On until ${until} · ${name} covers`,
       later: (from: string, until: string) => `From ${from} until ${until}`, covers: (name: string) => `${name} covers`,
       end: "I'm back", saved: "Away is on. It shows on the Desk.", ended: "Welcome back. Away is off.",
       savedLater: (from: string) => `Away starts on ${from}. It shows on the Desk then.`, cancel: "Cancel my time away", cancelled: "Your time away is cancelled.",
@@ -557,25 +691,31 @@ export const words = {
       names: {
         cloudflare: "Cloudflare · the site, games and videos", neon: "Neon · where our data lives", twilio: "Twilio · texts", resend: "Resend · emails",
         github: "GitHub · makers' game files", sentry: "Sentry · finding bugs", posthog: "PostHog · counting visits", didit: "Didit · age checks", coinflow: "Coinflow · payments",
-        decisions: "Quick AI calls", writer: "AI writing", pictures: "Picture checks", links: "Link checks", domain: "The ruken.io name",
+        decisions: "Quick AI calls", writer: "AI writing", openai: "OpenAI · checks of new posts", pictures: "Picture checks", links: "Link checks", domain: "The ruken.io name",
       },
     },
   },
   // Set up. The keys of `switches` are the names the server keeps.
   setUp: {
     title: "Set up", tabs: { switches: "Switches", ai: "Our AI", up: "Is everything working?" },
-    line: "You can turn a switch off at once.", lineTwo: "Turning sign-ups back on needs a second yes.",
-    aiRests: "Our AI is resting, so its switches do nothing yet.",
+    line: "You can turn a switch off at once.", lineTwo: "Turning sign-ups or buying back on needs a second yes.",
+    buyingRests: "Nobody can buy extras yet, so this does nothing for now.",
+    aiRests: "The AI for games and reports is resting, so its three switches do nothing yet.",
     on: "On", off: "Off", offSince: (time: string, name: string, why: string) => `Off since ${time} · by ${name}: "${why}"`,
     // `off` is what the question card says. `theySee` follows it, with the line members get from the site words.
     theySee: {
-      sign_ups: (says: string) => `People who try to join see: "${says}"`, new_games: (says: string) => `Makers see: "${says}"`,
+      sign_ups: (says: string) => `People who try to join see: "${says}"`, buying: (says: string) => `Players see: "${says}"`, new_games: (says: string) => `Makers see: "${says}"`,
     },
     switches: {
       sign_ups: {
         title: "New sign-ups", line: "People can join Ruken", ask: "Turn new sign-ups off?",
         off: "Nobody new can join. Members keep playing.",
         back: "Turn new sign-ups back on?", on: "People can join Ruken again.",
+      },
+      buying: {
+        title: "Buying", line: "People can buy extras", ask: "Turn buying off?",
+        off: "Nobody can buy extras, and a payment that isn't finished waits. People keep what they own. Joining Ruken stays open.",
+        back: "Turn buying back on?", on: "Buying isn't turned off any more.",
       },
       new_games: {
         title: "New games", line: "Makers can send games", ask: "Turn new games off?",
@@ -598,14 +738,48 @@ export const words = {
         back: "Turn hiding reported posts back on?", on: "The AI may hide a clearly bad reported post until a person looks.",
       },
     },
+    // The AI's switches for new posts, which are the owner's. `waits` says what each needs before it can go on.
+    looks: {
+      title: "Checks of new posts", line: "Our AI can read what people post, right after it goes up. All of this starts off.", ownerOnly: "Only the owner can turn these on or off.",
+      notYet: (why: string) => `Not yet. ${why}`, isOn: (name: string) => `On: ${name}. It's in the record.`,
+      waits: {
+        checker: "There's no key for the AI that checks posts.", limit: "Our AI has no monthly limit. Set one in Our AI.", first: "\"Check new posts\" goes on first.",
+        built: "We're still building this part.", privacy: "The Privacy page doesn't tell people yet.",
+      },
+      soFar: (days: string, agreed: string, of: string) => `For now it only lists posts. Days so far: ${days}. Staff agreed with ${agreed} of ${of} it would have hidden. It's ready after 28 days, when staff agreed with 48 of the last 50.`,
+      ready: (agreed: string, of: string) => `It's ready. The 28 days are over, and staff agreed with ${agreed} of the last ${of} it would have hidden.`,
+      sooner: "You can turn it on sooner. Say why.",
+      switches: {
+        ai_looks: {
+          title: "Check new posts", line: "Our AI reads each review, answer, talk and reply, and lists what it isn't sure about in Held", ask: "Turn checking new posts off?",
+          off: "Nothing checks new posts. People can still report them. The other two go off too.",
+          back: "Turn checking new posts on?", on: "Our AI reads each new post, and lists what it isn't sure about in Held. It hides one only when it could harm a child, and that goes to you first.",
+        },
+        ai_look_messages: {
+          title: "Check help messages", line: "It reads the private messages between players and makers too", ask: "Turn checking help messages off?",
+          off: "Nothing checks help messages. People can still report them.",
+          back: "Turn checking help messages on?", on: "Our AI reads each new help message too.",
+        },
+        ai_look_hide: {
+          title: "Hide clearly bad posts", line: "It may hide a new post until a person looks", ask: "Turn hiding new posts off?",
+          off: "New posts stay up until a person looks. What's hidden now stays hidden until someone decides.",
+          back: "Let our AI hide clearly bad posts?", on: "Our AI may hide a clearly bad new post until a person looks. We tell the person who wrote it.",
+        },
+      },
+    },
     why: "Why", reasons: { flood: "Too much at once", broken: "Something is broken", other: "Something else" },
     turnOff: "Turn it off", turningOff: "Turning it off…", turnOn: "Turn it on", turningOn: "Turning it on…",
     one: "Turning it back on takes one yes.", two: "Turning it back on needs a second yes.", onlyYours: "This one needs only your yes. " + inRecord,
+    // The same, where the box to say why has the line about the record already.
+    yours: "This one needs only your yes.",
     askOn: "Ask to turn it back on", askedOn: "You asked to turn it back on. Waiting for a Lead or the owner.",
     isOff: (name: string) => `Off: ${name}. It's in the record.`, isOn: (name: string) => `On again: ${name}. It's in the record.`,
     up: {
-      title: "Is everything working?", working: "Working", down: "Not answering", resting: "Resting. People do its work", rests: "Resting", unchecked: "Not switched on. New pictures show at once", rules: "Working, with our own rules", practice: "Practice answers",
-      database: "Our data", site: "Ruken itself", decisions: "Quick AI calls", writer: "AI writing", pictures: "Picture checks", links: "Link checks",
+      title: "Is everything working?", working: "Working", down: "Not answering", resting: "Resting. People do its work", rests: "Resting", unchecked: notOn + ". New pictures show at once", rules: "Working, with our own rules", practice: "Practice answers", stopped: "It stopped itself",
+      free: "Only our free checker for now", unlooked: notOn + "." + stillReportNow, noLook: notWorking + "." + stillReportNow,
+      // While our own data doesn't answer, nobody can send a picture or a report.
+      notOn, notWorking,
+      database: "Our data", site: "Ruken itself", decisions: "Quick AI calls", writer: "AI writing", pictures: "Picture checks", links: "Link checks", looks: "Checks of new posts",
       checked: (time: string) => `Checked ${time}`, again: "Check again", checking: "Checking…",
     },
   },
@@ -615,6 +789,7 @@ export const words = {
     firstLine: "Until then, your one yes is enough for every step that needs two people. Each asks \"Sure?\" and the record marks it \"done alone\".",
     you: (name: string) => `${name} (you)`, left: "Left staff", leftOn: (job: string, date: string) => `${job} · left ${date} · what they did stays in the record`,
     notYet: "Hasn't set up a code app yet", paused: "Paused", lost: "Lost their phone",
+    calls: (n: number) => n === 1 ? "1 call to look over" : `${n} calls to look over`,
     adding: {
       title: "Add someone to staff", label: "Their ruken.io address", since: (date: string) => `Member since ${date} · not on staff`,
       none: "No one has that address. They need a Ruken account first: send them ruken.io/join.", job: "What will they do?",
@@ -658,7 +833,7 @@ export const words = {
       app: "Set up a code app on your phone", read: (page: string) => `Read "${page}"`,
       practice: (done: number, of: number) => `Practice on ${of} past cases: ${done} done`, live: "First live week: someone looks over each of your calls",
     },
-    same: (n: number, of: number) => `${n} of ${of} the same as the team`, finished: "Done", notYet: "Not yet", go: "Keep practising",
+    same: (n: number, of: number) => `${n} of ${of} the same as the team`, finished: "Done", notYet: "Not yet", go: "Keep practicing",
     stuck: "Stuck?", stuckLine: "Ask a Lead anything.",
     calls: (n: number, changed: number) => n === 1 ? `1 call looked over, ${changed} not agreed` : `${n} calls looked over, ${changed} not agreed`,
     answers: (name: string) => `${name}'s practice answers`, theirs: (call: string, team: string) => `They said: ${call} · the team: ${team}`, noAnswers: "No practice answers yet.",
@@ -669,7 +844,8 @@ export const words = {
   lookOver: {
     title: (name: string) => `Look over ${name}'s call`, counts: "It already counts. They see your answer, so they learn from it.",
     yourCalls: "Your calls", lookedOver: "Looked over", agree: "I agree", disagree: "I don't agree", why: "What would you have done?", hint: sayWhy,
-    agreed: "You agreed.", disagreed: "Saved. If a different call is needed, make it from the case.", disagreedOnly: "Saved. They see what you would have done.", nothing: "What this was about can't be shown any more.", openPage: "See it on their page", kind: { message: "Help message", link: "Link" }, openCase: "Open the case", none: "No calls to look over.",
+    agreed: "You agreed.", disagreed: "Saved. If a different call is needed, make it from the case.", disagreedOnly: "Saved. They see what you would have done.", nothing: "What this was about can't be shown any more.", openPage: "See it on their page", kind: { message: "Help message", link: "Link", extra: "Extra", achievement: "Achievement" },
+    note: (note: string) => `We told the maker: "${note}"`, openCase: "Open the case", none: "No calls to look over.",
     saidYes: (name: string) => `${name} agreed`,
     saidNo: (name: string, why: string) => `${name} didn't agree: "${why}"`, waiting: "Waiting for someone to look it over",
   },
@@ -678,14 +854,19 @@ export const words = {
     game: (name: string) => `Would you let ${name} in?`, report: "Would you leave this up?",
     calls: { accept: "Let it in", send_back: "Send it back", leave: "Leave it up", take_down: "Take it down" },
     same: "Same as the team", other: "Not the same as the team", team: (call: string) => `The team said: ${call}`, next: "Next one", rule: "See the rule",
-    done: "Practice done", score: (n: number, of: number) => `${n} of ${of} the same as the team.`, back: "Back to my week", none: "No past cases to practise on yet.",
+    done: "Practice done", score: (n: number, of: number) => `${n} of ${of} the same as the team.`, back: "Back to my week", none: "No past cases to practice on yet.",
   },
   how: {
     title: "How we do it", line: "One page for each room. New people read theirs first.",
     change: "Change", save: "Save", editing: (page: string) => `Change "${page}"`, body: "What to do", hint: "One step on each line.", clash: "Someone changed this page meanwhile. Save again to put yours in its place.", saved: "Changed. Everyone on staff sees it. It's in the record.",
     empty: "Write something first.", last: (date: string, name: string | null) => `Last changed ${date} by ${name ?? "someone who left"}`, wrong: "If something here is wrong, tell a Lead.",
-    suggested: "Suggested change", by: "Ruken AI suggests", before: "Now", after: "Change to", add: "Add", yes: "Yes, change it", no: "No, leave it", ownerOnly: "The owner says yes or no.",
+    suggested: "Suggested change", by: "Our AI suggests", before: "Now", after: "Change to", add: "Add", yes: "Yes, change it", no: "No, leave it", ownerOnly: "The owner says yes or no.",
     taken: "Changed. Everyone on staff sees it. It's in the record.", left: "Left as it is. It's in the record.",
+    // The last steps of the first page about Held. `open` is for once staff can lock a post too.
+    harm: {
+      closed: ["Could a picture harm a child? Press \"Lock it: it could harm a child\". It's locked, not deleted, and it's first in the owner's list, so tell them now. Don't save it or send it to anyone, and don't tell the account.", "Could a post harm a child? Copy its address, take it down, then tell the owner now. Copy only the address, never the words. If it's hidden already, press nothing: it stays hidden. Tell the owner now."],
+      open: ["Could a picture or a post harm a child? Press \"Lock it: it could harm a child\". It's locked, not deleted, and it's first in the owner's list, so tell them now. Don't save it or send it to anyone, and don't tell the account."],
+    },
     // The first pages. Staff change them from then on.
     first: {
       games: { title: "To check", steps: [
@@ -698,15 +879,14 @@ export const words = {
       ] },
       held: { title: "Held", steps: [
         "Nobody but the owner of a held thing can see it yet. Start with the oldest.", "Tap a picture to see it.", "Fine? Let it show. Not fine? Keep it out and pick a reason.",
-        "For a hidden post, put it back unless it breaks a rule.", "Could a picture harm a child? Press \"Lock it: it could harm a child\". It's locked, not deleted, and it's first in the owner's list, so tell them now. Don't save it or send it to anyone, and don't tell the account.",
-        "Could a link harm a child? Don't open it. Send its address to the owner, then keep it out.",
+        "For a hidden post, put it back unless it breaks a rule.", "A post our AI wants you to look at is still up. Leave it up unless it breaks a rule.", "Could a link harm a child? Don't open it. Send its address to the owner, then keep it out.",
       ] },
       safety: { title: "Safety", steps: [
         "Strikes go in order: a warning, 7 days off, 30 days off, then gone for good.", "Strikes fade after 12 months.",
         "Harming a child, fraud and threats go straight to gone for good.", "Gone for good needs two people.", "Only a Lead or the owner can lift a suspension.",
       ] },
       set_up: { title: "Set up", steps: [
-        "The owner or a Lead can turn a switch off at once. Say why.", "Turning sign-ups back on needs a second yes. The others need one.",
+        "The owner or a Lead can turn a switch off at once. Say why.", "Turning sign-ups or buying back on needs a second yes. The others need one.",
         "Look at Is everything working before you turn something back on.",
       ] },
     },

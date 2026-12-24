@@ -1,6 +1,6 @@
 <!-- One ask that waits for a second yes (staff.html #heldpay .yes2): who asks for what and why, then yes or no, or taking
      back one's own. It is on the account it is about, in the Safety room for a ban, on the Desk for a refund, in Our AI and the Owner room for the AI limit, and in Set up and
-     on the Desk for new sign-ups. Reference: Xbox Game Pass's one card with one
+     on the Desk for new sign-ups and buying. Reference: Xbox Game Pass's one card with one
      main action. -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
@@ -39,11 +39,14 @@
   const amount = $derived("cents" in ask ? dollars(ask.cents, locale) : ""), strong = $derived(ask.kind === "ban" ? "danger" : "main");
   const title = $derived.by(() => {
     const by = ask.mine ? w.mine : w.by(ask.by ?? words.shell.left), about = ask.about.name ?? words.shell.left;
-    return ask.kind === "refund" ? w.asks.refund.ask(by, amount, about) : ask.kind === "ai_limit" ? w.asks.ai_limit.ask(by, amount) : ask.kind === "sign_ups" ? w.asks.sign_ups.ask(by) : w.asks.for_good.ask(by, about);
+    return ask.kind === "refund" ? w.asks.refund.ask(by, amount, about) : ask.kind === "ai_limit" ? w.asks.ai_limit.ask(by, amount) : ask.kind === "ban" ? w.asks.for_good.ask(by, about) : w.asks[ask.kind].ask(by);
   });
+  /** Whose account a yes closes, and why, said again on the card that does it. */
+  const about = $derived(ask.kind === "ban" ? { title: words.standing.banning(ask.about.name ?? words.shell.left),
+    lines: [(ask.mine ? w.mine : w.by(ask.by ?? words.shell.left)) + " · " + words.standing.reasons[ask.reason], w.reason(ask.why, ask.mine)] } : { title: words.shell.sure, lines: [title] });
   const seat = $derived({ second: w.second, alone: w.solo, own: w.own, first: w.first, job: w.notYours }[ask.seat]);
   const card = $derived({
-    yes: { title: words.shell.sure, line: k.does, go: k.yes }, no: { title: w.whyNo, line: "", go: k.no },
+    yes: { title: about.title, line: k.does, go: k.yes }, no: { title: w.whyNo, line: "", go: k.no },
     "take-back": { title: words.shell.sure, line: words.shell.inRecord, go: w.takeBack },
   });
 
@@ -71,7 +74,7 @@
     // The page takes this away with the ask, before the effect above could say the card has gone.
     asking = false;
     onanswered({ ask: about, standing, refund, done: problem ? null : done,
-      said: problem || { yes: about.kind === "refund" ? words.refund.done(dollars(about.cents, locale)) : about.kind === "ai_limit" ? words.ai.limit.saved : about.kind === "sign_ups" ? words.setUp.isOn(words.setUp.switches.sign_ups.title) : words.standing.banned, no: w.refused, "take-back": w.takenBack }[done] });
+      said: problem || { yes: about.kind === "refund" ? words.refund.done(dollars(about.cents, locale)) : about.kind === "ai_limit" ? words.ai.limit.saved : about.kind === "ban" ? words.standing.banned : words.setUp.isOn(words.setUp.switches[about.kind].title), no: w.refused, "take-back": w.takenBack }[done] });
   }
 </script>
 
@@ -81,17 +84,17 @@
     <!-- A refund is only ever asked for when they had one lately. -->
     <p>{ask.kind === "refund" ? words.refund.again : w.reason(ask.why, ask.mine)}</p>
     <p class="hint">{seat}</p>
+    {#if linked && ask.about.id}<div><Row icon="you" title={words.safety.open} href={accountAddress(ask.about.id)} /></div>{/if}
     {#if decides}
       <Button wide variant={strong} data-answer="yes" onclick={() => answer = "yes"}>{k.yes}</Button>
       {#if !ask.mine}<Button wide variant="quiet" data-answer="no" onclick={() => answer = "no"}>{k.no}</Button>{/if}
     {/if}
     {#if ask.mine}<Button wide variant="quiet" data-answer="take-back" onclick={() => answer = "take-back"}>{w.takeBack}</Button>{/if}
-    {#if linked && ask.about.id}<div><Row icon="you" title={words.safety.open} href={accountAddress(ask.about.id)} /></div>{/if}
   </Tile>
 </div>
 {#if answer}
   <Card open scrolls beside look="solid" title={card[answer].title} busy={saving} holdsWords={!!typed.trim()} onlanguage={() => language = true} onclose={close}>
-    <p>{title}</p>
+    {#each answer === "yes" ? about.lines : [title] as line (line)}<p>{line}</p>{/each}
     {#if card[answer].line}<p>{card[answer].line}</p>{/if}
     {#if answer === "no"}
       <TextArea label={w.sayWhy} most={ASK_WHY_LONGEST} disabled={saving} bind:value={typed} oninput={() => says = ""} />

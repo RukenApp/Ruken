@@ -143,7 +143,7 @@ export const words = {
     taken: "This number already has an account.", nophone: "No account uses this number yet. Check it, or make an account.",
     wrongpw: "That password doesn't match. Try again, or use Forgot your password.",
     locked: "Too many wrong tries. Choose “Text me the code” to reset your password.",
-    short: "Your password needs 8 to 128 characters.", nobday: "Pick your birthday first.",
+    short: "Your password needs 8 to 128 characters.", nobday: "Pick your birthday first.", noprovince: "Pick your province first.",
     noconn: "No connection. Check your Wi-Fi or data, then try again.", failed: "We couldn't save that. Try again.",
     many: "Too many tries. Wait a little, then try again.", forgot: "We'll text a code to your phone, then you pick a new password.",
     display: "Your name", address: "Your member address", badaddr: "Use 3 to 30 lowercase letters, numbers and dots.",
@@ -192,6 +192,8 @@ export const words = {
     share: "Share",
     settings: "Settings",
     signIn: "Sign in",
+    // Where a writer's own words were, while nobody has decided on a post that our AI hid. It is one line for all of them.
+    checking: "We're checking this post",
   },
   search: {
     label: "Search games and makers",
@@ -405,6 +407,8 @@ export const words = {
     likes: { title: "Shows what people like", line: "Which screens people use, and what happens in the games you play." },
     note: "No ads. We never sell your data.",
     save: "Save",
+    notDeleted: "It's off now, but the deleting didn't finish. Try again.",
+    signInToDelete: "It's off now. Sign in again, so we can delete what games told us.",
     keep: "What always stays",
     keeps: [
       { title: "That you're signed in", line: "So you don't sign in every time." },
@@ -512,7 +516,7 @@ export const words = {
     storeWaiting: "Say yes on the store's sheet",
     storeCancelled: "You didn't buy it. Nothing was taken.",
     storeFailed: "The store didn't take it. Nothing was taken.",
-    bought: (name: string) => `${name} is yours`,
+    bought: (name: string) => `You got ${name}`,
     playNow: "Play it now",
   },
   appeal: {

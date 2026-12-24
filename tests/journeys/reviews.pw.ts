@@ -58,15 +58,24 @@ test("a player who played 15 minutes writes a review with stars, changes it, and
     await button(page, "Save changes").click();
     await expect(mine).toContainText(reviewText);
     await expect(mine).toContainText("changed");
-    const { db } = accountFixture(page, info, "685");
-    try {
-      await db.playerReview.update({
-        where: { gameId_userId: { gameId: "seed-game-tide", userId: member.userId } },
-        data: { hiddenAt: new Date(), hiddenReason: "other" },
-      });
-    } finally { await db.$disconnect(); }
-    await openApp(page, tide);
+    const hide = async (hiddenById: string | null) => {
+      const { db } = accountFixture(page, info, "685");
+      try {
+        await db.playerReview.update({
+          where: { gameId_userId: { gameId: "seed-game-tide", userId: member.userId } },
+          data: { hiddenAt: new Date(), hiddenById, hiddenReason: "other" },
+        });
+      } finally { await db.$disconnect(); }
+      await openApp(page, tide);
+    };
+    // Our AI hid it and nobody has decided, so it says no more than that.
+    await hide(null);
+    await expect(mine).toContainText("We're checking this post");
+    await expect(page.getByText(reviewText)).toHaveCount(0);
+    await expect(page.getByText("Ask us to look again")).toHaveCount(0);
+    await hide("seed-staff-one");
     await expect(mine).toContainText("Ruken took this down.");
+    await expect(mine).toContainText(reviewText);
     await expect(mine.getByRole("button", { name: "Change", exact: true })).toHaveCount(0);
     const guest = await browser.newPage({ baseURL: info.project.use.baseURL });
     try {

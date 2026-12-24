@@ -174,11 +174,35 @@ test("the list is nowhere to stay, and a control a person moved to is", async ({
   }
 });
 
+for (const size of [PHONE, ...SIDEWAYS, { width: 1440, height: 900 }])
+  test(`how many are picked, Clear and taking them stand on one line at ${size.width}x${size.height}`, async ({ page }) => {
+    await open(page, "ReportsList picked", size);
+    const parts = [page.locator(".bar [role=status]"), button(page, "Clear"), button(page, "I'll look at these")];
+    const boxes = await Promise.all(parts.map(async (one) => (await one.boundingBox())!)), middle = boxes.map(({ y, height }) => y + height / 2);
+    for (const at of middle) expect(Math.abs(at - middle[0]!)).toBeLessThan(4);
+    for (const [i, box] of boxes.entries()) if (i) expect(box.x).toBeGreaterThanOrEqual(boxes[i - 1]!.x + boxes[i - 1]!.width);
+    await expect(parts[0]!).toHaveText("3 picked");
+  });
+
+test("the games whose store is off are over the list, also when nothing is reported, and none is there otherwise", async ({ page }) => {
+  for (const name of ["ReportsList stores off", "ReportsList stores off, no reports"]) {
+    await open(page, name);
+    const stores = page.locator("[data-stores-off]").getByRole("link");
+    await expect(stores).toHaveCount(2);
+    await expect(stores.first()).toHaveAttribute("href", "/staff/reports/bog-bash");
+    await expect(stores.first()).toContainText("Store off · by Theo · December 17, 2026");
+    await expect(stores.last()).toContainText("by Someone who left");
+  }
+  await expect(page.getByText("No reports to check.")).toBeVisible();
+  await open(page, "ReportsList ready");
+  await expect(page.locator("[data-stores-off]")).toHaveCount(0);
+});
+
 test("what is taken is under Yours", async ({ page }) => {
   const { answer } = await holdPresses(page);
   await open(page, "ReportsList ready");
   await pick(page, REVIEW).click();
-  await button(page, "I'll take it").click();
+  await button(page, "I'll look at this").click();
   expect(await answer(200)).toMatchObject([{ path: "/api/staff/reports", body: { kind: "review", id: "a" } }]);
   await expect(page.getByText("It's yours.", { exact: true })).toBeVisible();
   await page.getByRole("radio", { name: "Yours" }).or(button(page, "Yours")).first().click();

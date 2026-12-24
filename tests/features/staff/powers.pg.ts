@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { readdirSync } from "node:fs";
 import { GAMES, HELP_MESSAGES, MAKERS, REVIEWS, STUDIO_GAMES, WEEK_PERSON, seed } from "../../../scripts/seed-preview.ts";
+import { EXTRA_DRAFTS } from "../../../scripts/seed-store.ts";
 import { GAME_PARTS, NOTE_LETTERS, SOMETHING_ELSE } from "../../../src/features/checks/checks.ts";
 import { roomAddress, ROOMS, rolesOf, type Room, type Tick } from "../../../src/features/staff/jobs.ts";
 import { shellOf } from "../../../src/features/staff/staff.ts";
@@ -20,9 +21,9 @@ const jobs = ["owner", "lead", "checker", "help", "money", "read_only"] as const
 type Job = (typeof jobs)[number];
 type Person = { id: string; job: Job; ticks: Tick[] };
 const origin = "https://example.test", reason = "other" as const;
-const root = { files: new MemoryFileStore(), auth: { production: false }, bans: { phoneKey: new Uint8Array(32).fill(9) }, play: {
+const root = { files: new MemoryFileStore(), looks: { postLockSince: null }, auth: { production: false }, bans: { phoneKey: new Uint8Array(32).fill(9) }, play: {
   siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
-  ai: { decisions: createOffDecisions(), writer: createOffWriter() }, askDatabase: async () => {}, pictures: { name: "off" }, links: { name: "local" }, uses: {} };
+  ai: { decisions: createOffDecisions(), writer: createOffWriter() }, askDatabase: async () => {}, pictures: { name: "off" }, links: { name: "local" }, looker: { name: "off" }, uses: {} };
 const member = "seed-member-one";
 const { slug } = GAMES[0], waiting = STUDIO_GAMES.find(({ slug }) => slug === "test-waiting")!.slug;
 const HELD = "heldpicture0000000000000", CASE = "childsafetycase000000000", ASK = "asktoclose00000000000000", LOOK = "asktolookagain0000000000";
@@ -41,6 +42,8 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/staff/accounts/[id=id]": { params: { id: member }, ...lookers },
   "/staff/games": games,
   "/staff/games/[slug]": { params: { slug: waiting }, ...games },
+  "/staff/store/[listing=id]": { params: { listing: EXTRA_DRAFTS[0].id }, ...games },
+  "/api/staff/listings/[listing=id]": { params: { listing: EXTRA_DRAFTS[0].id }, ...games, press: { decision: "accepted" } },
   "/staff/reports": reports,
   "/staff/reports/look-again": reports,
   "/api/staff/appeals/[id=id]": { params: { id: LOOK }, ...reports, press: { do: "change", why: "Because." } },
@@ -60,6 +63,8 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/staff/ai": { jobs: checkers },
   "/api/staff/ai/spot/[id=id]": { params: { id: "seedmodcall0xxxxxxxxxxxx" }, jobs: checkers, press: { agreed: true } },
   "/api/staff/ai/limit": { ...leads, tick: "set_up", press: { cents: 100_000, was: 500, why: "It ran out." } },
+  "/api/staff/ai/again": { ...owner, press: { what: "staff" } },
+  "/api/staff/ai/switches/[name]": { params: { name: "ai_looks" }, ...owner, press: { off: false } },
   "/api/staff/ai/ask": { jobs, press: { question: "How many reports are open?" } },
   "/staff/owner": owner,
   "/api/staff/owner/away": { ...owner, press: { do: "away", from: "2030-01-01", until: "2030-01-08", cover: "job-lead" } },
@@ -81,6 +86,7 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/api/staff/people/[id=id]": { params: { id: worker }, ...leads, press: { do: "end", reason: "left", version: "any" } },
   "/api/staff/find": { ...lookers, press: { q: "+1 312 555 0100" } },
   "/api/staff/accounts/[id=id]/details": { params: { id: member }, ...lookers, press: { why: "help" } },
+  "/api/staff/accounts/[id=id]/happened": { params: { id: member }, ...lookers },
   "/api/staff/accounts/[id=id]/standing": { params: { id: member }, ...reports, press: { do: "strike", reason, note: "", step: "warning" } },
   "/staff/safety": reports,
   "/api/staff/asks": { jobs: checkers, press: { kind: "ban", account: member, reason, why: "Because." } },
@@ -90,6 +96,7 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
     press: { payment: "pay-2-" + member, reason, step: "refund" } },
   "/api/staff/notes": { ...lookers, press: { account: member, words: "Because." } },
   "/api/staff/games/[slug]": { params: { slug: waiting }, ...games, press: { do: "take-down", reason: "Because." } },
+  "/api/staff/games/[slug]/store": { params: { slug: waiting }, ...reports, press: { off: true, why: "Because." } },
   "/api/staff/reports/[slug]": { params: { slug }, ...reports, press: { do: "leave-up" } },
   "/api/staff/posts/[kind=post]/[id=id]": { params: { kind: "review", id: review }, ...reports,
     press: { action: "take-down", reason, version: "any" } },
@@ -177,7 +184,7 @@ it("a press by a job without the power changes nothing, and neither does a membe
     await db.gameReport.count(), await db.pageReport.count(), await db.pageTakedown.count(), await db.reviewReport.count(), await db.helpReport.count(), await db.gameReview.count(),
     await db.staffRecord.count(), await db.staffNote.count(), await db.staffMember.findMany({ orderBy: { userId: "asc" } }), await db.staffAssignment.count(), await db.commandReceipt.count(), await db.accountStrike.count(), await db.accountHold.count(),
     await db.aiSpotCheck.count(), Number((await db.aiBudget.findFirstOrThrow({ orderBy: { month: "desc" } })).limitMicros),
-    await db.staffAsk.findMany({ orderBy: { id: "asc" } }), await db.staffAway.count(), await db.bannedPhone.count(),
+    await db.staffAsk.findMany({ orderBy: { id: "asc" } }), await db.staffAway.count(), await db.bannedPhone.count(), await db.gameStoreOff.count(),
     await db.appeal.findMany({ orderBy: { id: "asc" } }),
   ]);
   const before = await rows();

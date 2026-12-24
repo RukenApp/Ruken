@@ -1,9 +1,11 @@
+import { captureException } from "@sentry/sveltekit";
 import { DELETION_WAIT_DAYS } from "../../lib/account-rules.ts";
 import type { Clock } from "../../lib/clock.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import type { AccountDatabase } from "./repository.ts";
 import {
-  beginDeletion, cancelDeletion, dueDeletions, accountFiles, finishDeletion, stalePreviewUsers, claimPreview,
+  beginDeletion, cancelDeletion, dueDeletions, accountFiles, finishDeletion, leaveGames, stalePreviewUsers, claimPreview,
+  startPurge,
 } from "./repository.ts";
 
 // "Delete my account".
@@ -68,6 +70,10 @@ export async function restoreOnSignIn(prisma: AccountDatabase, clock: Clock, use
  * claimed first (only the run that marks it purged goes on), so two runs at once never both finish the same
  * account. The `User` row stays, as a tombstone with nothing of the person in it, so the payment rows that point
  * at it stay true. A later slice that stores more of a person adds its own removal here, with a test.
+ *
+ * One that waits for a case about harm to a child (`finishDeletion`) is no failure: the hourly job opens it within the hour.
+ * More than a day late, counted from the ask, something is wrong. So each run says so, and never whose account it is. The Owner's
+ * Desk says it too.
  */
 export async function purgeDueAccounts(deps: PurgeDeps): Promise<number> {
   if (!deps.secret) throw new Error("Authentication unavailable");
@@ -76,10 +82,13 @@ export async function purgeDueAccounts(deps: PurgeDeps): Promise<number> {
   const due = await dueDeletions(prisma, now);
   let finished = 0;
   let failures = 0;
-  for (const { id, userId } of due) {
+  for (const { id, userId, requestedAt } of due) {
     // One account that fails (the bucket, or the database) is left open for tomorrow's run and does not stop the rest.
     try {
-      if (await purgeOne(deps, id, userId, now)) finished += 1;
+      const done = await purgeOne(deps, id, userId, now);
+      if (done === true) finished += 1;
+      if (done === "waits" && +now - +requestedAt > (DELETION_WAIT_DAYS + 1) * DAY_MS)
+        captureException(new Error("An account can't be deleted: something that could harm a child has had no case for over a day"));
     } catch {
       console.error("An account purge failed. The next run will retry it.");
       failures++;
@@ -93,25 +102,39 @@ export async function purgeDueAccounts(deps: PurgeDeps): Promise<number> {
   return finished;
 }
 
-/** Finishes one person's deletion. Answers false when another run claimed it first. */
-async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date): Promise<boolean> {
+/** Finishes one person's deletion. Answers false when another run claimed it first or the person came back just before, and "waits" when a later run has to (`finishDeletion`). */
+async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date): Promise<boolean | "waits"> {
   const { prisma, files } = deps;
+  // Nothing is deleted before this ends, and nobody can undo the request after it.
   // A picture can be locked as a danger to a child, and then its file must stay. So each is first refused,
   // up or not, under the lock that press takes: one locked before this isn't among the keys below, and none is after.
-  await prisma.$transaction(async tx => {
+  const games = await prisma.$transaction(async tx => {
+    if (!await startPurge(tx, id, now)) return null;
     await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
     const page = await tx.makerPage.findUnique({ where: { userId }, select: { photoKey: true, extra: { select: { bannerKey: true } } } });
     const up = [{ kind: "photo" as const, key: page?.photoKey }, { kind: "banner" as const, key: page?.extra?.bannerKey }];
     await tx.mediaCheck.createMany({ skipDuplicates: true,
       data: up.flatMap(({ kind, key }) => key ? { ownerId: userId, kind, key, state: "refused" as const, at: now } : []) });
     await tx.mediaCheck.updateMany({ where: { ownerId: userId, kind: { in: ["photo", "banner"] } }, data: { state: "refused" } });
+    return leaveGames(tx, userId);
   });
-  // Delete these files while the rows still hold their keys. A retry can safely delete a missing file.
-  const { checkedKeys, photoKey, bannerKey, games, orphanedKeys } = await accountFiles(prisma, userId);
+  if (!games) return false;
+  const { removed, waiting } = games;
+  // Delete these files while the rows still hold their keys and the request is open, so the next run finishes one that fails.
+  // A retry can safely delete a missing file.
+  const { checkedKeys, photoKey, bannerKey, heldKeys, draftKeys } = await accountFiles(prisma, userId);
   for (const key of checkedKeys) await files.delete(key);
   if (photoKey) await files.delete(photoKey);
   if (bannerKey) await files.delete(bannerKey);
-  for (const { publicId } of games) {
+  for (const key of heldKeys) {
+    await files.delete(key);
+    // Its smaller sizes, and the pieces an older clip was once cut into.
+    if (key.startsWith("clips/"))
+      for (const made of ["mp4", "hls"]) await files.deleteAll(key.replace(/\/([^/]+)\.\w+$/, `/${made}/$1/`));
+  }
+  for (const key of draftKeys) await files.delete(key);
+  for (const folder of waiting) await files.deleteAll(folder);
+  for (const publicId of removed) {
     await files.deleteAll(`files/${publicId}/`);
     for (const mark of await files.list(`clips/${publicId}/hls/`)) {
       if (mark.endsWith("/ready")) await files.delete(mark);
@@ -120,14 +143,7 @@ async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date):
     await files.deleteAll(`pictures/${publicId}/`);
   }
 
-  const finished = await finishDeletion(prisma, id, userId, now, deps.secret);
-  if (finished) {
-    for (const key of await orphanedKeys()) {
-      await files.delete(key);
-      if (key.startsWith("clips/")) await files.deleteAll(key.replace(/\/([^/]+)\.\w+$/, "/mp4/$1/"));
-    }
-  }
-  return finished;
+  return finishDeletion(prisma, id, userId, now, deps.secret, removed);
 }
 
 // The seed has already checked every account. Restrict each claim again, so unrelated

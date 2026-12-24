@@ -5,30 +5,32 @@
   import Button from "../../lib/ui/Button.svelte";
   import Chips from "../../lib/ui/Chips.svelte";
   import EmptyState from "../../lib/ui/EmptyState.svelte";
-  import Icon from "../../lib/ui/Icon.svelte";
   import Row from "../../lib/ui/Row.svelte";
   import Toast from "../../lib/ui/Toast.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickGetHelpWords } from "../../lib/words/gethelp/index.ts";
+  import { pickSellingWords } from "../../lib/words/selling/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
   import { sortedBy } from "./finding.ts";
   import LookAgainRow from "./LookAgainRow.svelte";
+  import PickBox from "./PickBox.svelte";
   import ReasonCard from "./ReasonCard.svelte";
+  import type { LooksWaiting } from "./rooms/appeals.browser.ts";
   import StaffPage from "./StaffPage.svelte";
-  import { age, choicesOf, pageReasons, visit, type ReportQueue, type ReportRow } from "./views.ts";
+  import { age, choicesOf, dayOf, pageReasons, timeOf, visit, type ReportQueue, type ReportRow } from "./views.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Go = "take" | "leave" | "down";
   type Result = "done" | "gone" | "changed" | "limited" | "failed";
   type Show = "everything" | "yours";
-  let { view, again = 0, onback, sample }: {
-    view: ReportQueue; /** How many asks to look again wait. */ again?: number; onback?: () => void;
+  let { view, again, onback, sample }: {
+    view: ReportQueue; /** The asks to look again that wait. */ again?: LooksWaiting; onback?: () => void;
     sample?: { show?: Show; picked?: number; ask?: "leave" | "down"; results?: Result[]; said?: string };
   } = $props();
   const uid = $props.id();
   const { locale } = getWords();
-  const staff = pickStaffWords(locale), { queue: w, shell } = staff, help = pickGetHelpWords(locale).report.reasons;
+  const staff = pickStaffWords(locale), { queue: w, shell } = staff, help = pickGetHelpWords(locale).report.reasons, { off } = pickSellingWords(locale);
   const notes = { done: "", gone: staff.held.gone, changed: w.again, limited: shell.limited, failed: staff.failed };
   const isHelp = (kind: ReportRow["kind"]) => kind === "maker" || kind === "player";
   const keyOf = ({ kind, id }: Pick<ReportRow, "kind" | "id">) => kind + "/" + id;
@@ -63,7 +65,7 @@
     return (lists[0] ?? []).filter(({ value, title }) => lists.every(list => list.some(reason => reason.value === value && reason.title === title)));
   }
   const title = ({ title }: ReportRow) => typeof title === "string" ? title : staff.stars(title.stars);
-  function line(row: ReportRow) {
+  function about(row: ReportRow) {
     const { taken } = row;
     return [w.kinds[row.kind], row.about, staff.count(row.count), w.waiting(age(row.since, view.now, locale)), row.own && w.own,
       taken && (taken.you ? w.taken : w.looking(taken.name ?? shell.left))].filter(Boolean).join(" · ");
@@ -144,7 +146,14 @@
 </script>
 
 <StaffPage {onback} title={staff.reports} room="reports" back="/staff/desk" phase={shown.length ? "ready" : "empty"} blocked={!!ask}>
-  {#if again}<LookAgainRow n={again} />{/if}
+  {#if again?.n}<LookAgainRow {...again} />{/if}
+  {#if view.stores.length}
+    <div class="stores" data-stores-off>
+      {#each view.stores as { slug, name, by, at } (slug)}
+        <Row icon="bag" title={name} line={off.by(by ?? shell.left, `${dayOf(at, locale)}, ${timeOf(at, locale)}`)} href={"/staff/reports/" + slug} />
+      {/each}
+    </div>
+  {/if}
   <Chips label={staff.reports} chips={[{ value: "everything", label: w.everything }, { value: "yours", label: w.yours }]}
     bind:value={() => [show], ([value]) => { if (value) show = value; }} onpick={() => { picked = []; }} />
   {#if shown.length}<p>{w[sortedBy(shown)]}</p>{/if}
@@ -155,13 +164,12 @@
       {@const result = results[key]}
       <article data-report-row={key} data-state={result ?? "rest"} data-seen={row.seen}>
         {#if !row.own && result !== "gone" && result !== "changed"}
-          <button type="button" class="pick" aria-pressed={on} aria-label={w.pick} aria-describedby={uid + key} disabled={!!going}
-            onclick={() => pick(key)}>
-            <span>{#if on}<Icon name="check" size="small" />{/if}</span>
-          </button>
+          <PickBox {on} about={uid + key} disabled={!!going} onclick={() => pick(key)} />
         {/if}
         <div id={uid + key}>
-          <Row title={title(row)} line={line(row)} value={row.seen && w.states[row.seen]} onclick={() => visit(address(row))} />
+          <Row title={title(row)} onclick={() => visit(address(row))}>
+            {#snippet line()}{#if row.seen}<b>{w.states[row.seen]}</b>{/if}{(row.seen ? " · " : "") + about(row)}{/snippet}
+          </Row>
           {#if result && notes[result]}<p role="alert">{notes[result]}</p>{/if}
         </div>
       </article>
@@ -177,9 +185,11 @@
     </div>
   {:else if chosen.length}
     <div class="bar" bind:offsetHeight={barHeight}>
-      <b role="status">{w.picked(chosen.length)}</b>
-      <Button variant="plain" state={barState()} onclick={clear}>{shell.clear}</Button>
-      <Button variant="quiet" state={barState("take")} busyWord={shell.saving} onclick={event => { press(event); run("take", chosen); }}>{w.take}</Button>
+      <div class="picked">
+        <b role="status">{w.picked(chosen.length)}</b>
+        <Button variant="plain" state={barState()} onclick={clear}>{shell.clear}</Button>
+        <Button variant="quiet" state={barState("take")} busyWord={shell.saving} onclick={event => { press(event); run("take", chosen); }}>{chosen.length === 1 ? w.takeOne : w.take}</Button>
+      </div>
       <Button state={barState("leave")} busyWord={shell.saving} onclick={event => { press(event); ask = "leave"; }}>{leaveWord}</Button>
       {#if games}<small>{w.gameAlone}</small>
       {:else}<Button variant="quiet" state={barState("down")} busyWord={shell.saving} onclick={event => { press(event); ask = "down"; }}>{downWord}</Button>{/if}
@@ -195,6 +205,8 @@
 {#key toast}{#if toast && toast.kind !== "failed"}<Toast message={toast.message} kind={toast.kind} place={chosen.length ? "top" : "bottom"} stays={!!start.sample?.said} />{/if}{/key}
 
 <style>
+  .stores { border-radius: var(--radius-field); background: var(--felt-raised); padding-inline: var(--space-2); }
+  .stores :global(.row:first-child) { border-top: 0; }
   .list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); outline: none; }
   /* A control that takes the focus stays clear of the top row and of the row of buttons under it. */
   .list :global(button) { scroll-margin-block: calc(var(--top-row-height) + var(--space-2)) calc(var(--bar-height, 0rem) + var(--space-2)); }
@@ -204,11 +216,10 @@
   article { display: flex; align-items: center; padding: var(--space-1) var(--space-2); border-radius: var(--radius-field); background: var(--felt-raised); }
   article > div { flex: 1; min-width: 0; }
   article :global(.row) { border-top: 0; }
+  article b { color: var(--chalk); font-weight: var(--weight-strong); }
   article p { padding: 0 var(--space-2) var(--space-3); }
-  .pick { display: grid; place-items: center; flex: none; width: var(--target); height: var(--target); padding: 0; border: 0; border-radius: var(--radius-field); background: none; color: var(--chalk); cursor: pointer; }
-  .pick span { display: grid; place-items: center; width: var(--space-6); height: var(--space-6); border: var(--line) solid var(--sage); border-radius: var(--radius-box); }
-  .pick[aria-pressed="true"] span { border-color: var(--pay-light); background: var(--felt-deep); color: var(--pay-light); }
   .bar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-3) 0; background: var(--felt); }
+  .picked { display: flex; flex: 1 0 auto; align-items: center; gap: var(--space-2); }
   .bar p { flex: 1; min-width: 0; color: var(--wrong); }
   .bar b { flex: 1 0 auto; font-weight: var(--weight-strong); }
   .bar small { flex: 1 1 10rem; }
@@ -222,7 +233,6 @@
   @media (max-width: 37.5rem) {
     .bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .bar :global(button) { padding-inline: var(--space-2); }
-    .bar :global(.plain) { justify-self: end; }
-    .bar p, .bar > :global(:last-child) { grid-column: 1 / -1; }
+    .bar p, .bar small, .picked, .bar:is(:has(> p), :has(> small)) > :global(button) { grid-column: 1 / -1; }
   }
 </style>

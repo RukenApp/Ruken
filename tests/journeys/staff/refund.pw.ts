@@ -3,6 +3,7 @@ import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { secret } from "../../support/accounts.ts";
 import { PAD, padReachesEverything, plugInPad, pressPad, walkTo } from "../../support/pad.ts";
 import { openApp } from "../../support/phone.ts";
+import { twoPayments } from "../../support/charges.ts";
 import { settingsFixture } from "../../support/settings.ts";
 import { cardGivesFocusBack, passStaffDoor, takeOffStaff } from "../../support/staff.ts";
 import { pageHasSettled, waitForState } from "../../support/wait.ts";
@@ -11,13 +12,14 @@ import { checkPage } from "../inbox/check-page.ts";
 const tile = (page: Page) => page.locator("[data-refund]");
 const opener = (page: Page) => tile(page).getByRole("button", { name: "Refund last payment" });
 
-/** Someone on Help, and a member whose two payments the fake makes up. */
+/** Someone on Help, and a member with two payments. Payments are only ever added, so the member stays, with an id of this run. */
 async function helper(page: Page, info: TestInfo, area: string) {
   const staff = await settingsFixture(page, info, area), { db, id } = staff;
   await passStaffDoor(db, page.context(), id, { id: staff.sessionId }, "help");
   const mark = crypto.randomUUID().replaceAll("-", "").slice(0, 23), member = "r" + mark, money = "m" + mark, base = info.project.use.baseURL!;
   const contexts: ReturnType<Page["context"]>[] = [];
   await db.user.create({ data: { id: member, name: "Robin", email: member + "@test.ruken.invalid" } });
+  await db.membershipCharge.createMany({ data: twoPayments(member) });
   return { db, id, member, money,
     /** Someone on Money, with a browser of their own. */
     async onMoney() {
@@ -36,7 +38,7 @@ async function helper(page: Page, info: TestInfo, area: string) {
       await db.staffAsk.deleteMany({ where: { subjectId: member } });
       await db.commandReceipt.deleteMany({ where: { userId: { in: [id, member, money] } } });
       await takeOffStaff(db, money);
-      await db.user.deleteMany({ where: { id: { in: [member, money] } } });
+      await db.user.deleteMany({ where: { id: money } });
       await takeOffStaff(db, id);
       await staff.finish();
     },
@@ -114,7 +116,7 @@ test("a second refund asks Money", async ({ page }, info) => {
     // It still waits for whoever opens the account next.
     await openApp(page, "/staff/accounts/" + member);
     await expect(tile(page)).toContainText("We asked Money. The answer shows here.");
-    await expect(page.locator(".tile", { hasText: "What happened" })).toContainText("asked for a second yes: Robin");
+    await expect(page.locator(".tile", { hasText: "What happened" })).toContainText("asked for a second yes: refund Robin");
     const { id: askId } = await db.staffAsk.findFirstOrThrow({ where: { subjectId: member } }), mine = page.locator(`[data-ask="${askId}"]`);
     await expect(mine).toContainText("You asked for this, so someone else has to answer.");
     await expect(mine.getByRole("button")).toHaveText(["Take it back"]);

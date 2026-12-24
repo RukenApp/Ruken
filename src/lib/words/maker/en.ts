@@ -20,6 +20,8 @@ export const words = {
       appeal_changed: "We looked again and changed our call.", appeal_kept: "We looked again. Our call stands.",
     },
     toldOther: "There's news from Ruken.",
+    // An extra or an achievement.
+    passed: (name: string) => `${name} passed our check`, sentBack: (name: string) => `We sent ${name} back`,
   },
   gameReport: {
     title: "Report this game", signedOut: "Sign in to report a game.", own: "You can't report your own game.",
@@ -160,6 +162,7 @@ export const words = {
     full: "This week's seats are taken. It can get in next week.",
     decided: (name: string, day: string) => `There's already a decision on ${name}. It goes out on ${day}.`,
     changed: "It changed since you looked. Look again.",
+    unplayed: "Play it yourself first. A person plays everything that gets in.",
     sent: (day: string, yes: number, back: number) => `${day} went out: ${yes} got in, ${back} went back.`,
     nothing: "Nothing to send out.",
     phone: "Send the phone number of the account.",
@@ -186,7 +189,7 @@ export const words = {
     down: (name: string) => `${name} was taken down.`,
     marks: { sex_or_nudity: "Sex or nudity", gore: "Gore", drugs: "Drugs" },
     sites: (hosts: string[]) => hosts.length ? `Uses ${hosts.join(", ")}` : "Uses no other websites",
-    files: (count: number, mb: number) => `${count} files, ${mb.toLocaleString("en-US")} MB`,
+    files: (count: number, mb: number) => `${count === 1 ? "1 file" : `${count} files`}, ${mb.toLocaleString("en-US")} MB`,
   },
   look: {
     title: "Make it yours", colors: "Colors", colours: "More colors", swap: "Swap colors", font: "Title font",
@@ -267,7 +270,7 @@ export const words = {
   social: {
     reviews: "Reviews", reviewsHint: "Answer your players", noReviews: "No reviews yet.",
     talks: "Talks", talksHint: "Join the conversation", noTalks: "No talks yet.",
-    answer: "Answer", change: "Change my answer", label: "Your answer", send: "Post answer", save: "Save changes",
+    answer: "Answer", change: "Change my answer", label: "Your answer", mine: (said: string) => `Your answer: ${said}`, send: "Post answer", save: "Save changes",
     cancel: "Cancel", report: "Report", takenDown: "Ruken took this down.", maker: "Maker",
     pin: "Pin it", unpin: "Unpin", close: "Close it", reopen: "Open it again", more: "Show more",
   },

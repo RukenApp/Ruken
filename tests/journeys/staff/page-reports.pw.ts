@@ -130,6 +130,13 @@ test("a page left up tells the reporter", async ({ page }, info) => {
   try {
     const path = "/staff/reports/page/" + moss.handle;
     await open(path);
+    // Back and Language stand over the ends of the page's two columns.
+    if (page.viewportSize()!.width >= 1100) {
+      const [back, first, side, language] = await Promise.all([page.getByRole("button", { name: "Back", exact: true }), room.getByRole("heading", { level: 1 }), room.locator("aside"),
+        room.getByRole("button", { name: "Language" })].map(async one => (await one.boundingBox())!));
+      expect(Math.abs(back!.x - first!.x)).toBeLessThan(2);
+      expect(Math.abs(language!.x + language!.width - side!.x - side!.width)).toBeLessThan(2);
+    }
     // Changed since it was opened, it isn't decided on what they read then.
     await moss.change();
     const card = page.getByRole("dialog", { name: "Leave this page up?" });
@@ -183,7 +190,7 @@ test("many reports are decided at once", async ({ page }, info) => {
     await check(page);
 
     // Taken first, they are under Yours, for this person and nobody else.
-    await room.getByRole("button", { name: "I'll take it" }).click();
+    await room.getByRole("button", { name: /^I'll look at (this|these)$/ }).click();
     await said("3 are yours.");
     await room.getByRole("radio", { name: "Yours" }).click();
     await expect(room.locator("[data-report-row]")).toHaveCount(3);

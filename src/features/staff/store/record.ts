@@ -1,6 +1,7 @@
 import { systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
+import { whole } from "../../../lib/whole.ts";
 import { appendRecord, type NewLine } from "../../record/record.ts";
 import { stillOnStaff, type Presser } from "./access.ts";
 
@@ -13,19 +14,22 @@ export async function gamesOf(lines: Subject[]): Promise<Map<string, string>> {
   const about = (...kinds: string[]) => ({ id: { in: [...new Set(lines.flatMap(({ subjectKind, subjectId }) =>
     subjectKind && subjectId && kinds.includes(subjectKind) ? [subjectId] : []))] } });
   const db = prisma(), select = { id: true, game: { select: { name: true } } };
-  const [games, reviews, talks, replies, messages] = await Promise.all([
+  const [games, reviews, talks, replies, messages, listings] = await Promise.all([
     db.game.findMany({ where: about("game"), select: { id: true, name: true } }),
     // A maker's answer is named by its review.
     db.playerReview.findMany({ where: about("review", "answer"), select }),
     db.talk.findMany({ where: about("talk"), select }),
     db.talkReply.findMany({ where: about("reply"), select: { id: true, talk: { select } } }),
     db.helpMessage.findMany({ where: about("message"), select: { id: true, thread: { select } } }),
+    // An accepted draft is deleted, and its check stays. One that was sent twice has two, of the same game.
+    db.listingCheck.findMany({ where: { listingId: about("extra", "achievement").id }, select: { listingId: true, game: { select: { name: true } } } }),
   ]);
   return new Map([
     ...games.map(({ id, name }) => [id, name] as const),
     ...[...reviews, ...talks].map(({ id, game }) => [id, game.name] as const),
-    ...replies.map(({ id, talk }) => [id, talk.game.name] as const),
-    ...messages.map(({ id, thread }) => [id, thread.game.name] as const),
+    ...replies.filter(row => whole(row, "talk")).map(({ id, talk }) => [id, talk.game.name] as const),
+    ...messages.filter(row => whole(row, "thread")).map(({ id, thread }) => [id, thread.game.name] as const),
+    ...listings.map(({ listingId, game }) => [listingId, game.name] as const),
   ]);
 }
 

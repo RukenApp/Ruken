@@ -18,6 +18,8 @@ export interface TeamRow {
   left: string | null;
 }
 export interface TeamView {
+  /** How many calls of someone in their first week wait to be looked over by the person looking, by their id. */
+  calls: Record<string, number>;
   /** The person looking may make a Lead. */
   makesLeads: boolean;
   people: TeamRow[];

@@ -1,10 +1,13 @@
+import { DELETION_WAIT_DAYS } from "../../../lib/account-rules.ts";
 import { systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import { createRateLimiter, type RateLimitResult } from "../../../lib/server/rate-limit.ts";
+import { whole } from "../../../lib/whole.ts";
 import { WAITING } from "../../profiles/profiles.ts";
-import { appendRecord, recordAiCall, recordLines, type RecordLine } from "../../record/record.ts";
+import { appendRecord, recordAiCall, recordLines, settle, type AiHold, type FreeAiCall, type RecordLine } from "../../record/record.ts";
 import { stillOnStaff, type Presser } from "./access.ts";
 import { hiddenPosts } from "./ai.ts";
+import { waitingFlags } from "./reads.ts";
 
 // What the Desk says waits (staff spec, section 7.1), and what somebody asked the staff AI there (section 6.4).
 
@@ -31,10 +34,10 @@ export async function reportsWaiting(): Promise<Count> {
   return countOf(things.flat().map(({ _min: { madeAt } }) => madeAt!));
 }
 
-/** The pictures, banners and links that wait for a person, and the posts the AI hid until one looks. */
+/** The pictures, banners and links that wait for a person, the posts the AI hid until one looks, and what it isn't sure about. */
 export async function heldWaiting(): Promise<Count> {
   const { _count, _min } = await prisma().mediaCheck.aggregate({ where: { state: { in: [...WAITING] } }, _count: true, _min: { at: true } });
-  const posts = countOf((await hiddenPosts()).map(({ hiddenAt }) => hiddenAt)), dates = [_min.at, posts.since].filter(at => at !== null);
+  const posts = countOf([...(await hiddenPosts()).map(({ hiddenAt }) => hiddenAt), ...(await waitingFlags()).map(({ at }) => at)]), dates = [_min.at, posts.since].filter(at => at !== null);
   return { n: _count + posts.n, since: countOf(dates).since };
 }
 
@@ -44,15 +47,16 @@ export const askLimit = (userId: string): Promise<RateLimitResult> =>
 
 /**
  * Keeps a question and its answer, with its line. Answers false for someone who left staff meanwhile: their words are not
- * kept, but a call that cost money still counts towards the month.
+ * kept, but a call that was made still counts towards the month. `paid` is what was set aside for it and what it cost, or null when nobody was asked.
  */
-export const keepQuestion = (by: Presser, call: { at: Date; adapter: string; question: string; answer?: string; costMicros: number }) => prisma().$transaction(async tx => {
+export const keepQuestion = (by: Presser, call: { at: Date; adapter: string; question: string; answer?: string }, paid: { hold: AiHold; costMicros: number } | null) => prisma().$transaction(async tx => {
   const writer = { port: "writer", purpose: "ask", askedById: by.userId } as const;
+  const keep = (row: FreeAiCall) => paid ? settle(tx, paid.hold, { ...row, costMicros: paid.costMicros }) : recordAiCall(tx, row);
   if (!await stillOnStaff(tx, by)) {
-    if (call.costMicros) await recordAiCall(tx, { ...writer, at: call.at, adapter: call.adapter, costMicros: call.costMicros });
+    if (paid) await keep({ ...writer, at: call.at, adapter: call.adapter });
     return false;
   }
-  const aiCallId = await recordAiCall(tx, { ...writer, ...call });
+  const aiCallId = await keep({ ...writer, ...call });
   await appendRecord(tx, { actor: "person", actorId: by.userId, job: by.job, at: call.at, action: "ai.ask", room: "desk", aiCallId });
   return true;
 });
@@ -72,12 +76,17 @@ export async function linesSince(actions: string[], from: Date): Promise<RecordL
   }
 }
 
+/** Whether an account should have been gone for over a day, and waits because something they wrote could harm a child and has no case yet. */
+export const purgeWaits = async (now: Date) => (await prisma().$queryRaw<unknown[]>`SELECT 1 FROM "DeletionRequest" r
+  JOIN "AiLook" l ON l."personId" = r."userId" AND (l."scores" -> 'harm') IS NOT NULL
+  WHERE r."cancelledAt" IS NULL AND r."purgedAt" IS NULL AND r."purgeAfter" <= ${now} AND r."requestedAt" < ${new Date(+now - (DELETION_WAIT_DAYS + 1) * 86_400_000)} LIMIT 1`).length > 0;
+
 const LEAD = { job: "lead", endedAt: null, pausedAt: null } as const;
 /** The Owner's time away, unless it is over. `cover` is null once that person is no longer a Lead at work. */
 export async function ownerAway(now: Date) {
   const db = prisma(), row = await db.staffAway.findFirst({
     where: { until: { gt: now }, user: { staffMember: { is: { job: "owner", endedAt: null } } } }, include: { user: { select: { name: true } } } });
-  if (!row) return null;
+  if (!whole(row, "user")) return null;
   const cover = row.coverId && await db.user.findFirst({ where: { id: row.coverId, staffMember: { is: LEAD } }, select: { id: true, name: true } });
   return { userId: row.userId, name: row.user.name, from: row.fromAt, until: row.until, cover: cover || null };
 }

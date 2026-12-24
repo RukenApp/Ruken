@@ -7,7 +7,7 @@ import { prisma } from "../../lib/server/db.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { visibleAges, ladderFolderOf } from "../games/games.ts";
-import { closeCase, everLocked, lastLock, MOVING, openCase, reportCase, uploaderOf } from "../childsafety/childsafety.ts";
+import { closeCase, everLocked, lastLock, MOVING, newId, openCase, reportCase, uploaderOf } from "../childsafety/childsafety.ts";
 import { appendRecord, blot, recordAiCall, tell } from "../record/record.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import type { Finding } from "../../lib/server/picture-check.ts";
@@ -184,8 +184,11 @@ export function decideMedia(id: string, by: Decider, reason: RefusalReason | nul
   });
 }
 
-/** Where a lock was pressed, for its line. */
-export type LockRoom = "held" | "find" | "reports";
+/** Where a lock was pressed, for its line. Our AI presses nowhere, so its line is in the Owner's own room. */
+export type LockRoom = "held" | "find" | "reports" | "child_safety";
+/** Our AI, when it is what locks a picture, with the call it goes by. */
+export type AiLock = { aiCallId: string | null };
+export const isAi = (by: Decider | AiLock): by is AiLock => !("actorId" in by);
 /** A person's photo or banner, by the key of the one that was seen. A newer one in its place is not what was meant. */
 export type SeenPicture = { ownerId: string; kind: PictureKind; key: string };
 
@@ -211,26 +214,26 @@ async function leaveToCase(tx: Prisma.TransactionClient, { ownerId, kind, key }:
 /**
  * Locks a picture that could harm a child, whether it is up or still waits. It comes off the page, and its check leaves
  * this table for the case, so no other press, late answer, job or purge can find it to change or delete, and nobody is
- * served it. Its owner isn't told.
+ * served it. Its owner isn't told. A person can't lock their own unless nobody else could, and our AI has none.
  */
-export function lockMedia(seen: SeenPicture, by: Decider, room: LockRoom, clock: Clock, db = prisma()) {
+export function lockMedia(seen: SeenPicture, by: Decider | AiLock, room: LockRoom, clock: Clock, db = prisma()) {
   const { ownerId, kind, key } = seen;
   return db.$transaction(async (tx): Promise<{ result: "done"; caseId: string } | { result: "gone" | "own" }> => {
     const pageId = await lockAnyPage(tx, ownerId);
     if (!pageId) return { result: "gone" };
-    const press = await pressOn(by, ownerId, tx);
-    if (!press) return { result: "own" };
+    const press = isAi(by) ? null : await pressOn(by, ownerId, tx);
+    if (!press && !isAi(by)) return { result: "own" };
     const { check, isUp, isThere } = await pictureNow(seen, tx), at = new Date(clock.epochMs());
     if (!isThere) return { result: "gone" };
     // A wrong call takes a picture off the page, and its new check can only say when it was locked, so an earlier case knows better.
     const earlier = await lastLock(key, tx);
     // One put up before there were checks has none, and nothing says when it was sent. Its id has to fit the address of a held
-    // thing, for a wrong call, and has no digits, as the record refuses an id that could be a phone number.
-    const subjectId = check?.id ?? crypto.randomUUID().replaceAll("-", "").slice(0, 24).replace(/\d/g, digit => "ghijklmnop"[Number(digit)]!), aiCallId = check?.aiCallId ?? null;
+    // thing, for a wrong call.
+    const subjectId = check?.id ?? newId(), aiCallId = isAi(by) ? by.aiCallId : check?.aiCallId ?? null;
     const caseId = await openCase(tx, { kind, subjectId, key, sentAt: earlier ? earlier.sentAt : check?.at ?? null, why: check?.why ?? null, aiCallId,
-      wasUp: isUp || !!earlier?.wasUp, uploaderId: ownerId, lockedAt: at, lockedById: press.actorId });
+      wasUp: isUp || !!earlier?.wasUp, uploaderId: ownerId, lockedAt: at, lockedById: press?.actorId ?? "ai" });
     await leaveToCase(tx, seen, pageId, isUp);
-    await appendRecord(tx, { actor: "person", ...press, at, action: "child_safety.lock", room, subjectKind: kind, subjectId,
+    await appendRecord(tx, { ...press ? { actor: "person" as const, ...press } : { actor: "ai" as const }, at, action: "child_safety.lock", room, subjectKind: kind, subjectId,
       ...aiCallId && { aiCallId }, detail: { case: caseId } });
     return { result: "done", caseId };
   });
@@ -347,7 +350,7 @@ export function profileRepository(clock: Clock = systemClock, db = prisma()) {
       });
       return games.map(tile);
     },
-    async activity(userId: string, viewer: NonNullable<Visitor>) {
+    async activity(userId: string, viewer: NonNullable<Visitor>, earns: boolean) {
       if (userId !== viewer.userId && (await relationTo(userId, viewer.userId)).restricted) return [];
       const show = await friendsSee(userId);
       const lines: ActivityLine[] = [];
@@ -371,7 +374,7 @@ export function profileRepository(clock: Clock = systemClock, db = prisma()) {
           if (played) lines.push({ kind: "played", ...tile(played) });
         }
       }
-      if (show.earned) {
+      if (show.earned && earns) {
         const award = await db.playerAchievement.findFirst({
           where: { userId, earnedAt: week, achievement: { hidden: false, retired: false, game: visible(viewer) } },
           orderBy: [{ earnedAt: "desc" }, { id: "desc" }], select: { achievement: { select: { game, title: true } } },
@@ -585,9 +588,9 @@ export function editorRepository(userId: string, db = prisma(), clock = systemCl
       // The account may have been deleted since, and its page with it.
       const pageId = await lockAnyPage(tx, userId);
       const at = new Date(clock.epochMs());
-      const { verdict, sure, saw, costMicros } = found;
+      const { verdict, sure, saw } = found;
       const aiCallId = await recordAiCall(tx, { at, port: kind === "link" ? "links" : "pictures", adapter, purpose: kind, subjectKind: kind,
-        subjectId: id, verdict, sure, costMicros, ...saw && { answer: saw } });
+        subjectId: id, verdict, sure, ...saw && { answer: saw } });
       const fine = verdict === "fine";
       const state: CheckState = fine ? "shown" : "held";
       const { count } = await tx.mediaCheck.updateMany({ where: { id, state: "checking" },

@@ -1,6 +1,9 @@
 import { WAIT_BUDGET_MS } from "../../../lib/machines/budget.ts";
 import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import { send } from "../../actions/actions.browser.ts";
+import type { Shut } from "../../looks/looks.browser.ts";
+import type { Stopped } from "../../record/record.browser.ts";
+import type { Rest } from "../finding.ts";
 import type { Room } from "../jobs.ts";
 import type { RefundAsk, SwitchAsk } from "./asks.browser.ts";
 import type { Looks } from "./owner.browser.ts";
@@ -13,12 +16,12 @@ export interface DeskView {
   rows: DeskRow[];
   /** What this person can say yes or no to: new sign-ups back on, and refunds, which Money has no other room for. */
   asks: (RefundAsk | SwitchAsk)[];
-  /** Why the Ask box waits: no service, or this month's limit. Null while it answers. */
-  rest: "off" | "limit" | null;
+  /** Why the Ask box waits, or null while it answers. */
+  rest: Rest | null;
   /** The Owner is away, as the person looking has to know it: it is them, they cover, or they ask who does. */
   away: { who: "own" | "cover" | "other"; owner: string; until: string; cover: string | null } | null;
-  /** What only the Owner is told: every staff sign-in of the last day, who got locked out, and who looks at a lot of personal details. */
-  watch: { signIns: { name: string | null; at: string[] }[]; locked: { name: string | null; at: string }[]; looks: Looks[] } | null;
+  /** What only the Owner is told: every staff sign-in of the last day, who got locked out, who looks at a lot of personal details, and which AI work stopped itself. `refused` is breaks of 10 minutes. `shut` is why nothing looks at new posts, or null while something does. `purge` is an account that couldn't be deleted for over a day. */
+  watch: { shut: Shut | null; stopped: (Stopped | "refused" | "purge")[]; signIns: { name: string | null; at: string[] }[]; locked: { name: string | null; at: string }[]; looks: Looks[] } | null;
   /** Nobody else on staff is an Owner or a Lead. */
   solo: boolean;
 }
@@ -27,7 +30,7 @@ export type { Sample as AskAiSample } from "../AskAi.svelte";
 
 export const QUESTION_LONGEST = 500;
 /** What one question came to. One that is `no-role` was never sent anywhere. */
-export type AskAnswer = { state: "answered"; words: string; looked: string[] } | { state: "none" } | { state: "no-role"; room: Room } | { state: "off" | "limit" };
+export type AskAnswer = { state: "answered"; words: string; looked: string[] } | { state: "none" } | { state: "no-role"; room: Room } | { state: Rest };
 
 /** The server gives the AI two of these, and what it does round that has one. */
 const ASK_BUDGET_MS = 3 * WAIT_BUDGET_MS;

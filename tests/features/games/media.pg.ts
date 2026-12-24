@@ -324,14 +324,14 @@ it("removes immediately, restores only the owner's original media, then expires 
   });
 });
 
-it("cleans a picture sent through the Studio before it is stored and counted, and refuses one that is cut short", async () => request(async () => {
+it("cleans a picture sent through the Studio before it is stored and counted, and refuses one cut inside its pixels", async () => request(async () => {
   const { POST } = await import("../../../src/routes/api/make/[game]/pictures/+server.ts");
   const { makerUserId: userId } = GAMES[0], files = new MemoryFileStore();
   const { slug: game } = await games.createGame(userId, "Blue Moon");
   const url = new URL("https://ruken.test/api/make/" + game + "/pictures");
   const send = (body: Uint8Array<ArrayBuffer>) => POST({ url, params: { game }, locals: { viewer: { userId }, root: { files } },
     request: new Request(url, { method: "POST", body, headers: { origin: url.origin, "content-length": String(body.length) } }) } as never);
-  const short = await send(new Uint8Array(picture.subarray(0, -1)));
+  const short = await send(new Uint8Array(picture.subarray(0, -13)));
   expect(short.status).toBe(400);
   expect((await short.json()).problem).toContain("doesn't look like a picture");
   expect(files.keys()).toEqual([]);

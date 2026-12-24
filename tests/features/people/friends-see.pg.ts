@@ -19,7 +19,7 @@ const owner = { userId: "owner", ageBand: "adult" } as const;
 const viewer = { userId: "reader", ageBand: "adult" } as const;
 const now = new Date("2026-12-21T12:00:00Z");
 const clock = new TestClock(now.toISOString());
-const page = () => makerPage("owner", viewer, clock);
+const page = () => makerPage("owner", viewer, clock, undefined, undefined, true);
 const settings = true;
 const body = '{"playing":false}';
 beforeAll(async () => {
@@ -82,14 +82,14 @@ it("serializes overlapping flips on a new row, preserving the last write and its
 
 it("omits the whole section for a guest, a stranger and a one-way follower", () => inside(async () => {
   const stranger = { ...viewer, userId: "stranger" };
-  for (const visitor of [null, stranger]) expect((await makerPage("owner", visitor, clock))?.sections).not.toContain("activity");
+  for (const visitor of [null, stranger]) expect((await makerPage("owner", visitor, clock, undefined, undefined, true))?.sections).not.toContain("activity");
   await db().makerFollow.create({ data: { followerId: "stranger", makerId: "owner", followedAt: now } });
-  expect((await makerPage("owner", stranger, clock))?.activity).toBeUndefined();
+  expect((await makerPage("owner", stranger, clock, undefined, undefined, true))?.activity).toBeUndefined();
 }));
 
 it("shows owner and friend the same newest beat, three distinct other games and only the newest public award", () => inside(async () => {
   const result = await page();
-  expect(result?.activity).toEqual((await makerPage("owner", owner, clock))?.activity);
+  expect(result?.activity).toEqual((await makerPage("owner", owner, clock, undefined, undefined, true))?.activity);
   expect(result?.activity?.map(line => [line.kind, line.slug])).toEqual([
     ["playing", GAMES[0].slug], ["played", GAMES[1].slug], ["played", GAMES[2].slug], ["played", GAMES[3].slug],
     ["earned", GAMES[0].slug],
@@ -98,9 +98,16 @@ it("shows owner and friend the same newest beat, three distinct other games and 
   expect(JSON.stringify(result)).not.toMatch(/"hidden"|"retired"/);
 }));
 
+it("shows no award while nobody can earn one, not even to the owner", () => inside(async () => {
+  for (const who of [viewer, owner]) {
+    const activity = (await makerPage("owner", who, clock))?.activity;
+    expect(activity?.map(line => line.kind)).toEqual(["playing", "played", "played", "played"]);
+  }
+}));
+
 it("expires beats after 120 seconds and sessions and awards after seven days", () => inside(async () => {
   const time = new TestClock(now.toISOString());
-  const read = async () => (await makerPage("owner", viewer, time))?.activity;
+  const read = async () => (await makerPage("owner", viewer, time, undefined, undefined, true))?.activity;
   time.advance(120000);
   expect((await read())?.[0]?.kind).toBe("playing");
   time.advance(1);
@@ -126,7 +133,7 @@ for (const [reason, data] of [
   const { state, releasedAt, ageRating, contentMarks } = await db().game.findUniqueOrThrow({ where });
   await db().game.update({ where, data: "ageRating" in data ? { ...data, contentMarks: [...data.contentMarks] } : data });
   try {
-    const result = await makerPage("owner", { ...viewer, ageBand: "under18" }, clock);
+    const result = await makerPage("owner", { ...viewer, ageBand: "under18" }, clock, undefined, undefined, true);
     expect(result?.activity?.some(line => line.slug === GAMES[0].slug)).toBeFalse();
     if (reason === "18+") expect((await page())?.activity?.[0]?.kind).toBe("playing");
   } finally { await db().game.update({ where, data: { state, releasedAt, ageRating, contentMarks } }); }

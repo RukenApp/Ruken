@@ -4,6 +4,7 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writ
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import pg from "pg";
+import { audit, fingerprint, functionsOf, oneByOne, statementsOf, undone, values, whole } from "../support/migrations.ts";
 
 const database = process.env.TEST_DATABASE_URL;
 if (!database) throw new Error("TEST_DATABASE_URL is required");
@@ -17,7 +18,11 @@ const record = "20261223090100_slice8_record";
 const moderation = "20261223090200_slice8_moderation";
 const desk = "20261223090300_slice8_desk";
 const childSafety = "20261224090000_slice8_child_safety";
-const units = [access, record, moderation, desk, childSafety];
+/** AI moderation's one file. It isn't Slice 8's, and is held to the same rules. */
+const aiLooks = "20261225090000_ai_looks";
+const units = [access, record, moderation, desk, childSafety, aiLooks];
+/** What a file's rollback says when it won't drop rows. */
+const refusal = (unit: string) => (unit === aiLooks ? "ai_looks" : "slice8") + " rollback refused";
 /** The one file that isn't create-only: two columns that hold nothing for a row that is already there. */
 const wasUp = "20261224100000_slice8_was_up";
 /** The one that changes a rule and no table: a wrong call may empty what a case copied about the person. */
@@ -28,6 +33,7 @@ const tablesOf: Record<string, string[]> = {
   [moderation]: ["AccountStrike", "AccountHold", "BannedPhone", "PageTakedown", "MediaCheck", "HeldPost", "Appeal", "ModerationNotice"],
   [desk]: ["StaffAsk", "StaffSwitch", "StaffNote", "StaffAway", "StaffLookOver", "StaffPractice", "StaffHowTo", "StaffHowToSuggestion"],
   [childSafety]: ["ChildSafetyCase"],
+  [aiLooks]: ["AiLook", "AiFlag", "AiHold"],
 };
 const tables = units.flatMap(unit => tablesOf[unit]!);
 const enums: Record<string, string[]> = {
@@ -54,112 +60,24 @@ const triggers = ["AiCall_append_only", "AiCall_append_only_truncate", "ChildSaf
 const checks = ["StaffCodeApp_iv_check", "StaffRecord_action_check", "StaffRecord_why_check", "StaffRecord_detail_check",
   "StaffRecord_actor_check", "AiCall_sure_check", "AiCall_question_check", "AiCall_answer_check", "AiCall_costMicros_check",
   "AiBudget_micros_check", "AccountHold_until_check", "Appeal_words_check", "Appeal_decidedById_check",
-  "StaffAsk_answeredById_check", "StaffNote_words_check", "StaffHowTo_body_check", "ChildSafetyCase_answer_check"];
+  "StaffAsk_answeredById_check", "StaffNote_words_check", "StaffHowTo_body_check", "ChildSafetyCase_answer_check",
+  "AiLook_kind_check", "AiLook_state_check", "AiFlag_kind_check", "AiFlag_decision_check", "AiHold_micros_check", "AiHold_lane_check"];
 const indexes = ["StaffMember_one_owner_key", "StaffSession_tokenHash_key", "StaffSession_userId_expiresAt_idx",
   "StaffRecord_at_idx", "StaffRecord_actorId_at_idx", "StaffRecord_subjectKind_subjectId_at_idx", "StaffRecord_action_at_idx",
   "AiCall_at_idx", "AiCall_subjectKind_subjectId_idx", "AiSpotCheck_week_idx", "AccountStrike_userId_givenAt_idx",
   "AccountHold_userId_until_idx", "PageTakedown_open_key", "MediaCheck_kind_key_key", "MediaCheck_state_at_idx",
   "MediaCheck_ownerId_idx", "HeldPost_open_key", "Appeal_subjectKind_subjectId_key", "ModerationNotice_userId_studio_at_idx",
   "ModerationNotice_at_idx", "StaffAsk_answer_askedAt_idx", "StaffNote_subjectKind_subjectId_at_idx", "StaffHowTo_slug_key",
-  "StaffHowToSuggestion_state_at_idx", "ChildSafetyCase_lockedKey_key", "ChildSafetyCase_key_idx"];
+  "StaffHowToSuggestion_state_at_idx", "ChildSafetyCase_lockedKey_key", "ChildSafetyCase_key_idx",
+  "AiLook_state_dueAt_idx", "AiLook_personId_idx", "AiLook_said_idx", "AiFlag_kind_thingId_idx", "AiFlag_personId_idx", "AiFlag_said_idx", "AiFlag_open_key"];
 /** The tables with a foreign key to User, and the column that holds it. */
 const people: Record<string, string> = {
   StaffMember: "userId", StaffTick: "userId", StaffCodeApp: "userId", StaffSession: "userId", AccountStrike: "userId",
   AccountHold: "userId", PageTakedown: "pageUserId", MediaCheck: "ownerId", Appeal: "userId", ModerationNotice: "userId",
-  StaffAway: "userId", StaffPractice: "userId",
+  StaffAway: "userId", StaffPractice: "userId", AiLook: "personId", AiFlag: "personId",
 };
 
 // Step 8's reader -----------------------------------------------------------------------------------------------------
-
-/**
- * Cuts SQL into statements in one walk. A semicolon cuts only outside a string, a quoted name, a dollar-quoted body and
- * a comment. Comments are left out, so a statement always starts with its own first word. Given a comma instead, it
- * cuts one statement into its actions, at the commas outside parentheses too.
- */
-function statementsOf(source: string, separator: ";" | "," = ";"): string[] {
-  const statements: string[] = [];
-  let current = "";
-  let at = 0;
-  let depth = 0;
-  const cut = () => {
-    if (current.trim()) statements.push(current.trim());
-    current = "";
-  };
-  const end = (index: number, length: number) => {
-    if (index < 0) throw new Error("The SQL ends inside a quote or a comment");
-    return index + length;
-  };
-  while (at < source.length) {
-    const from = at;
-    const char = source[at]!;
-    const tag = char === "$" && !/[\w$]/.test(source[at - 1] ?? "") ? /^\$(?:[A-Za-z_]\w*)?\$/.exec(source.slice(at, at + 66))?.[0] : undefined;
-    if (source.startsWith("--", at)) {
-      // Postgres ends one at either character.
-      const line = source.slice(at).search(/[\n\r]/);
-      at = line < 0 ? source.length : at + line;
-      current += " ";
-    } else if (source.startsWith("/*", at)) {
-      // Postgres nests these.
-      let nested = 0;
-      do {
-        const next = /\/\*|\*\//g;
-        next.lastIndex = at;
-        const mark = next.exec(source);
-        at = end(mark?.index ?? -1, 2);
-        nested += mark![0] === "/*" ? 1 : -1;
-      } while (nested);
-      current += " ";
-    } else if (char === "'" || char === '"') {
-      // A doubled quote reads as two quoted runs side by side. Only E'' strings take a backslash.
-      const escapes = char === "'" && /(?:^|[^\w$])E$/i.test(source.slice(Math.max(0, at - 2), at));
-      at++;
-      while (at < source.length && source[at] !== char) at += escapes && source[at] === "\\" ? 2 : 1;
-      at = end(at < source.length ? at : -1, 1);
-      current += source.slice(from, at);
-    } else if (tag) {
-      at = end(source.indexOf(tag, at + tag.length), tag.length);
-      current += source.slice(from, at);
-    } else {
-      at++;
-      if (char === "(") depth++;
-      if (char === ")") depth--;
-      if (char === separator && (separator === ";" || depth === 0)) cut();
-      else current += char;
-    }
-  }
-  cut();
-  return statements;
-}
-
-/**
- * Throws on anything but one transaction that holds the lock timeout and then the six kinds of 9.1, each on a table this
- * same file creates. `prisma migrate deploy` sends each statement on its own, so the file has to open the transaction:
- * without one SET LOCAL does nothing, and a migration that fails halfway leaves its first half behind.
- */
-function audit(source: string) {
-  const [begin, timeout, ...statements] = statementsOf(source);
-  if (begin !== "BEGIN") throw new Error(`The file must open with BEGIN: ${begin}`);
-  if (timeout !== "SET LOCAL lock_timeout = '5s'") throw new Error(`BEGIN must be followed by the lock timeout: ${timeout}`);
-  if (statements.pop() !== "COMMIT") throw new Error("The file must end with COMMIT");
-  const created = new Set<string>();
-  for (const statement of statements) {
-    const forbidden = /^(UPDATE|DELETE|INSERT|DROP|TRUNCATE|DO|ALTER\s+TYPE)\b/i.exec(statement);
-    if (forbidden) throw new Error(`${forbidden[1]!.toUpperCase()} is not allowed: ${statement}`);
-    if (/^CREATE TYPE "\w+" AS ENUM\s*\(/.test(statement)) continue;
-    if (/^CREATE FUNCTION "\w+"\(\) RETURNS trigger\s/.test(statement)) continue;
-    const table = /^CREATE TABLE "(\w+)"\s*\(/.exec(statement);
-    if (table) {
-      created.add(table[1]!);
-      continue;
-    }
-    const target = /^ALTER TABLE "(\w+)" ADD CONSTRAINT "\w+"\s+(?:CHECK|FOREIGN KEY)\s*\(/.exec(statement)
-      ?? /^CREATE (?:UNIQUE )?INDEX "\w+" ON "(\w+)"\s*\(/.exec(statement)
-      ?? /^CREATE TRIGGER "\w+" BEFORE (?:UPDATE OR DELETE|TRUNCATE) ON "(\w+)"\s/.exec(statement);
-    if (!target) throw new Error(`Not one of the six kinds: ${statement}`);
-    if (statement.startsWith("ALTER") && statementsOf(statement, ",").length > 1) throw new Error(`More than one action: ${statement}`);
-    if (!created.has(target[1]!)) throw new Error(`"${target[1]!}" is not made by this file: ${statement}`);
-  }
-}
 
 /** A row on each of the two tables that `wasUp` adds a column to. */
 const takenDown = `
@@ -329,54 +247,13 @@ const rows: Record<string, (user: string) => string> = {
   StaffHowTo: () => `INSERT INTO "StaffHowTo" VALUES ('howto','safety','reports','Reports','Read it','owner',now())`,
   ChildSafetyCase: user => `INSERT INTO "ChildSafetyCase" (id,kind,"subjectId",key,"lockedKey","wasUp","uploaderId",facts,"lockedAt","lockedById")
     VALUES ('case','photo','check','photos/a.jpg','locked/a.jpg',true,'${user}','{"name":"Test"}',now(),'staff')`,
+  AiLook: user => `INSERT INTO "AiLook" (kind,"thingId","personId",state,"dueAt",at) VALUES ('review','r','${user}','waiting',now(),now())`,
+  AiFlag: user => `INSERT INTO "AiFlag" (id,kind,"thingId","personId",reason,"wouldHide",at) VALUES ('flag','review','r','${user}','scam',true,now())`,
+  AiHold: () => `INSERT INTO "AiHold" (id,month,micros,lane,at) VALUES ('held','2026-12-01',100,'words',now())`,
   StaffHowToSuggestion: () => `INSERT INTO "StaffHowToSuggestion" VALUES ('idea','howto','Say more','call','open',now())`,
 };
 /** What a row's foreign key needs first, where that is not a person. */
 const needs: Record<string, string> = { AiSpotCheck: "AiCall", StaffHowToSuggestion: "StaffHowTo" };
-
-const values = async (db: pg.Client, query: string, params: unknown[] = []) =>
-  (await db.query({ text: query, values: params, rowMode: "array" })).rows.map(row => row[0] as string);
-
-/** Every table's columns (without the database's own name), constraints, indexes, triggers and rows. */
-async function fingerprint(db: pg.Client, exclude: string[] = []) {
-  const found = (await db.query(`
-    SELECT t.tablename,
-      (SELECT json_agg(to_jsonb(c) - '{table_catalog,udt_catalog}'::text[] ORDER BY ordinal_position) FROM information_schema.columns c
-       WHERE table_schema='public' AND table_name=t.tablename) AS columns,
-      (SELECT json_agg(ARRAY[conname::text,pg_get_constraintdef(oid)] ORDER BY conname)
-       FROM pg_constraint WHERE conrelid=quote_ident(t.tablename)::regclass) AS constraints,
-      (SELECT json_agg(indexdef ORDER BY indexname) FROM pg_indexes i
-       WHERE i.schemaname='public' AND i.tablename=t.tablename) AS indexes,
-      (SELECT json_agg(pg_get_triggerdef(oid) ORDER BY tgname) FROM pg_trigger
-       WHERE tgrelid=quote_ident(t.tablename)::regclass AND NOT tgisinternal) AS triggers
-    FROM pg_tables t WHERE schemaname='public' AND NOT (tablename=ANY($1)) ORDER BY tablename`, [exclude])).rows;
-  for (const table of found)
-    table.data = await values(db, `SELECT md5(row_to_json(t)::text) AS hash FROM "${table.tablename}" t ORDER BY hash`);
-  return found;
-}
-const typesOf = async (db: pg.Client) => (await db.query(`SELECT typname, json_agg(enumlabel ORDER BY enumsortorder) AS labels
-  FROM pg_type JOIN pg_enum ON enumtypid=pg_type.oid WHERE typnamespace='public'::regnamespace GROUP BY typname ORDER BY typname`)).rows;
-const functionsOf = (db: pg.Client) => values(db, `SELECT pg_get_functiondef(oid) FROM pg_proc
-  WHERE pronamespace='public'::regnamespace ORDER BY proname`);
-const whole = async (db: pg.Client, exclude: string[] = []) => ({ tables: await fingerprint(db, exclude), types: await typesOf(db), functions: await functionsOf(db) });
-
-/** Runs a query and puts everything back, whether it worked or not. */
-async function undone(db: pg.Client, query: string) {
-  await db.query("BEGIN");
-  try {
-    await db.query(query);
-  } finally {
-    await db.query("ROLLBACK");
-  }
-}
-
-/** Sends a file as `psql -f` does: each statement on its own, going on after an error. Answers what went wrong. */
-async function oneByOne(db: pg.Client, source: string) {
-  const errors: string[] = [];
-  for (const statement of statementsOf(source))
-    await db.query(statement).catch((error: Error) => errors.push(error.message));
-  return errors;
-}
 
 /** Step 3: everything new is there, by name. */
 async function everythingIsThere(db: pg.Client, before: Awaited<ReturnType<typeof whole>>, exclude: string[] = []) {
@@ -428,6 +305,11 @@ async function rulesHold(db: pg.Client) {
   const howTo = (length: number) => `INSERT INTO "StaffHowTo" VALUES ('bad','help','bad','Bad',repeat('é',${length}),'owner',now());`;
   const answered = (set: string) => `${rows.ChildSafetyCase!("player")}; UPDATE "ChildSafetyCase" SET ${set};`;
   const reported = `"reportNumber"='1',"reportedAt"=now(),"reportedById"='owner'`, wrong = `"notHarmAt"=now(),"notHarmById"='owner'`;
+  const look = (kind: string, state = "waiting", done = "NULL") => `INSERT INTO "AiLook" (kind,"thingId","personId",state,"dueAt",at,"doneAt")
+    VALUES ('${kind}','r','player','${state}',now(),now(),${done});`;
+  const flag = (id: string, decision = "NULL,NULL,NULL", kind = "review", reason = "scam") => `INSERT INTO "AiFlag"
+    (id,kind,"thingId","personId",reason,"wouldHide",at,decision,"decidedAt","decidedById") VALUES ('${id}','${kind}','r','player','${reason}',true,now(),${decision});`;
+  const held = (micros: number, lane: string) => `INSERT INTO "AiHold" VALUES ('bad','2026-12-01',${micros},'${lane}',now());`;
   const json = (length: number) => `to_jsonb(repeat('a',${length}))`;
 
   const cases: [constraint: string, bad: string, good: string][] = [
@@ -463,6 +345,19 @@ async function rulesHold(db: pg.Client) {
     ["ChildSafetyCase_answer_check", answered(`"reportedAt"=now()`), answered(reported)],
     ["ChildSafetyCase_answer_check", answered(`"notHarmAt"=now()`), answered(wrong)],
     ["ChildSafetyCase_answer_check", answered(`${reported},${wrong}`), answered(reported)],
+    ["AiLook_pkey", look("review") + look("review"), look("review") + look("answer")],
+    ["AiLook_kind_check", look("Game clip"), look("game_clip")],
+    ["AiLook_state_check", look("review", "lost", "now()"), look("review", "gave_up", "now()")],
+    ["AiLook_state_check", look("review", "waiting", "now()"), look("review", "skipped", "now()")],
+    ["AiLook_state_check", look("review", "done"), look("review", "done", "now()")],
+    ["AiFlag_open_key", flag("a") + flag("b"), flag("a", "'left_up',now(),'staff'") + flag("b")],
+    ["AiFlag_kind_check", flag("a", undefined, "A review"), flag("a", undefined, "name")],
+    ["AiFlag_kind_check", flag("a", undefined, "name", "It is a scam"), flag("a", undefined, "name", "not_for_kids")],
+    ["AiFlag_decision_check", flag("a", "'left_up',NULL,NULL"), flag("a", "'changed',now(),NULL")],
+    ["AiFlag_decision_check", flag("a", "NULL,now(),NULL"), flag("a", "'took_down',now(),'staff'")],
+    ["AiFlag_decision_check", flag("a", "NULL,NULL,'staff'"), flag("a")],
+    ["AiHold_micros_check", held(-1, "words"), held(0, "words")],
+    ["AiHold_lane_check", held(1, "clips"), held(1, "staff")],
   ];
   for (const [constraint, bad, good] of cases) {
     await expect(undone(db, bad)).rejects.toMatchObject({ constraint });
@@ -553,12 +448,12 @@ it("adds only new objects, keeps every line, refuses to drop rows, restores empt
     // Step 6 with rows: each file refuses, newest first, and changes nothing.
     const populated = await whole(full);
     for (const unit of units.toReversed()) {
-      await expect(full.query(rollback(unit))).rejects.toThrow("slice8 rollback refused");
+      await expect(full.query(rollback(unit))).rejects.toThrow(refusal(unit));
       await full.query("ROLLBACK");
       expect(await whole(full)).toEqual(populated);
       const errors = await oneByOne(full, rollback(unit));
       expect(await whole(full)).toEqual(populated);
-      expect(errors[0]).toStartWith("slice8 rollback refused");
+      expect(errors[0]).toStartWith(refusal(unit));
     }
 
     // Step 6 with none: one row in any single table is enough to refuse, and an empty set goes back exactly.
@@ -568,7 +463,7 @@ it("adds only new objects, keeps every line, refuses to drop rows, restores empt
       for (const table of tablesOf[unit]!) {
         const parent = needs[table] ? `${rows[needs[table]]!("player")};` : "";
         await expect(undone(empty, `${parent}${rows[table]!("player")};${rollback(unit)}`))
-          .rejects.toThrow(`slice8 rollback refused: "${table}" holds rows`);
+          .rejects.toThrow(`${refusal(unit)}: "${table}" holds rows`);
       }
       // Once the check has passed, no row can arrive before the drops.
       const statements = statementsOf(rollback(unit));
@@ -584,7 +479,7 @@ it("adds only new objects, keeps every line, refuses to drop rows, restores empt
     // Step 7, then the Prisma schema against the SQL.
     for (const unit of units) await empty.query(sql(unit));
     expect(await whole(empty)).toEqual(forward);
-    for (const folder of folders) if (folder > childSafety) await empty.query(sql(folder));
+    for (const folder of folders) if (folder > childSafety && !units.includes(folder)) await empty.query(sql(folder));
     execFileSync("pnpm", ["exec", "prisma", "migrate", "diff", "--from-config-datasource", "--to-schema", "prisma/schema", "--exit-code"], {
       env: { PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: address(names[1]), DIRECT_DATABASE_URL: address(names[1]) },
     });

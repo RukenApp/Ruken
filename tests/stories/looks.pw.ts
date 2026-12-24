@@ -4,6 +4,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { words } from "../../src/lib/words/en.ts";
 import { viewportProblems } from "../support/layout.ts";
 import { PAD, plugInPad, pressPad } from "../support/pad.ts";
 import { LAYOUTS } from "../support/phone.ts";
@@ -282,6 +283,11 @@ test("the room list opens with keys, puts the focus on the room you are in, and 
   await expect(page.getByRole("button", { name: "Rooms" })).toBeFocused();
 });
 
+test("a maker whose answer is being checked reads that it is the answer, not the review", async ({ page }) => {
+  await open(page, "ReviewsRoom being checked");
+  await expect(page.getByText("Your answer: We're checking this post", { exact: true })).toBeVisible();
+});
+
 for (const [name, quiet] of [["CaseScreen ready", "Send it back"], ["PostCase review ready", "Take it down"], ["HelpCase ready", "Take it down"]] as const)
   test(`a quiet button stands out from its tile: ${name}`, async ({ page }) => {
     await open(page, name);
@@ -314,6 +320,14 @@ test("the Record's filters stay where they are while lines load", async ({ page 
   expect(new Set(tops).size, String(tops)).toBe(1);
 });
 
+test("a line of the Record from an earlier day says the day in full, and fits a small phone", async ({ page }) => {
+  await open(page, "Record ready", { width: 360, height: 640 });
+  const line = page.locator("li[data-line]", { hasText: "Sam took Bog Bash down" });
+  await expect(line).toContainText("December 21, 2026 · 4:30 PM CST");
+  expect(await line.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await expect(page.locator("li[data-line]").first()).not.toContainText("2026");
+});
+
 test("a small phone shows a whole line of the Record, and says who sees what under the lines", async ({ page }) => {
   await open(page, "Record ready", { width: 360, height: 640 });
   await expect(page.locator("li[data-line]").first()).toBeInViewport({ ratio: 1 });
@@ -321,13 +335,26 @@ test("a small phone shows a whole line of the Record, and says who sees what und
   await expect(page.locator("section ~ .note")).toContainText("Everyone else sees only their own.");
 });
 
-for (const name of ["CaseScreen own", "ReportCase own", "PostCase own", "HelpCase own"])
+for (const name of ["CaseScreen own", "ListingCase own", "ReportCase own", "PostCase own", "HelpCase own"])
   test(`the decision card says it is not theirs: ${name}`, async ({ page }) => {
     await open(page, name);
     const card = page.locator(".tile", { hasText: "so someone else decides." });
     await expect(card.getByRole("heading")).toHaveText("Not your call");
     await expect(card.getByRole("button")).toHaveCount(0);
   });
+
+test("a reported game shows what players see, and leaving it up comes first", async ({ page }) => {
+  await open(page, "ReportCase ready", { width: 360, height: 640 });
+  await expect(page.locator(".tile", { hasText: "What players see" })).toContainText("Everyone jumps in the bog.");
+  await expect(page.getByRole("link", { name: "Open its page and play it" })).toHaveAttribute("href", "#bog-bash");
+  await expect(page.getByRole("img", { name: "Picture 1" })).toBeVisible();
+  const call = page.locator(".tile", { hasText: "Your call" }).getByRole("button");
+  await expect(call).toHaveText(["Leave it up", "Take it down"]);
+  await expect(call.nth(1)).toHaveClass(/quiet/);
+  await open(page, "ReportCase off Ruken");
+  await expect(page.locator(".staff")).toContainText("It isn't on Ruken right now");
+  await expect(page.getByRole("link", { name: "Open its page and play it" })).toHaveCount(0);
+});
 
 for (const [name, buttons] of [["CaseScreen reported by them", ["Let it in", "Send it back"]], ["ReportCase only leave up", ["Leave it up"]]] as const)
   test(`the decision card says why Take it down is missing: ${name}`, async ({ page }) => {
@@ -337,11 +364,176 @@ for (const [name, buttons] of [["CaseScreen reported by them", ["Let it in", "Se
     await expect(card).toContainText("You reported this game, so someone else takes it down.");
   });
 
+test("a mark on a report leaves its title the width of the row on a phone", async ({ page }) => {
+  await open(page, "ReportsList sorted", { width: 360, height: 640 });
+  const row = page.locator("[data-report-row]", { hasText: "Look again" }).first();
+  const [all, words] = await Promise.all(["button.row", ".words"].map(part => row.locator(part).evaluate(el => el.clientWidth)));
+  expect(words).toBeGreaterThan(all! * 0.75);
+});
+
+test("an account shows the line of a press that was just made", async ({ page }) => {
+  const line = { id: "new", action: "account.note", by: "Kai", at: "2026-12-22T18:00Z" };
+  await page.route("**/api/staff/notes", route => route.fulfill({ json: { id: "n", words: "They called.", by: "Kai", at: line.at } }));
+  await page.route("**/api/staff/accounts/*/happened", route => route.fulfill({ json: [line] }));
+  await open(page, "StaffNote asking");
+  const card = page.getByRole("dialog");
+  await card.getByRole("textbox").fill("They called.");
+  await card.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator(".tile", { hasText: "What happened" })).toContainText(/Kai wrote a note on/);
+});
+
+test("someone with strikes can still be added to staff, and the card says how many first", async ({ page }) => {
+  await open(page, "AddPerson with strikes");
+  const card = page.getByRole("dialog");
+  await expect(card.locator("[data-strikes]")).toHaveText("2 strikes");
+  await expect(card.getByRole("button", { name: "Add them" })).toBeEnabled();
+});
+
+test("Look again has a heading with its whole name on a phone", async ({ page }) => {
+  await open(page, "Appeals ready", { width: 360, height: 640 });
+  await expect(page.getByRole("heading", { level: 1, name: "Look again" })).toBeInViewport({ ratio: 1 });
+});
+
+test("the staff list says whose calls wait to be looked over", async ({ page }) => {
+  await open(page, "Team ready");
+  await expect(page.getByRole("link", { name: /^Rae/ })).toContainText("2 calls to look over");
+});
+
+test("saving How we do it with nothing changed sends nothing", async ({ page }) => {
+  let sent = 0;
+  await page.route("**/api/staff/how/*", route => { sent++; return route.fulfill({ status: 500 }); });
+  await open(page, "How ready");
+  await page.locator('[data-do="edit"]').click();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator('[data-do="edit"]')).toBeFocused();
+  expect(sent).toBe(0);
+});
+
+test("Let it in asks once, and sends nothing until then", async ({ page }) => {
+  let sent = 0;
+  await page.route("**/api/staff/games/*", route => { sent++; return route.fulfill({ json: { says: "It's in." } }); });
+  await open(page, "CaseScreen ready");
+  const call = page.locator(".tile", { hasText: "Your call" }), card = page.getByRole("dialog");
+  await call.getByRole("button", { name: "Let it in" }).click();
+  await expect(card).toContainText("Sure?");
+  await expect(card).toContainText("Players see");
+  expect(sent).toBe(0);
+  await card.getByRole("button", { name: "Let it in" }).click();
+  await expect(page.getByRole("status")).toHaveText("It's in.");
+  expect(sent).toBe(1);
+});
+
+for (const [name, asks] of [["ListingCase extra", "Let Sky levels in? Your yes counts right away."], ["ListingCase change", "Let the changes to Sky levels in? Your yes counts right away."],
+  ["ListingCase achievement", "Let Dry feet in? Your yes counts right away."]] as const)
+  test(`letting in what a maker adds asks once too, and sends nothing until then: ${name}`, async ({ page }) => {
+    const sent: unknown[] = [];
+    await page.route("**/api/staff/listings/*", route => { sent.push(route.request().postDataJSON()); return route.fulfill({ json: { says: "Accepted." } }); });
+    await open(page, name);
+    const call = page.locator(".tile", { hasText: "Your call" }), card = page.getByRole("dialog");
+    await call.getByRole("button", { name: "Let it in" }).click();
+    await expect(card).toContainText("Sure?");
+    await expect(card).toContainText(asks);
+    await card.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(card).toHaveCount(0);
+    expect(sent).toEqual([]);
+    await call.getByRole("button", { name: "Let it in" }).click();
+    await card.getByRole("button", { name: "Let it in" }).click();
+    await expect(card).toHaveCount(0);
+    await expect(page.getByRole("status")).toHaveText("Accepted.");
+    await expect(page.getByRole("status")).toBeFocused();
+    expect(sent).toEqual([{ version: 2, decision: "accepted" }]);
+  });
+
+for (const [name, said, buttons] of [["CaseScreen decided", /Sam let .+ in/, 0], ["CaseScreen sent back by Ruken", /Ruken sent .+ back/, 0], ["CaseScreen let in, and out", /Sam let .+ in/, 1]] as const)
+  test(`a decided game says what was decided, by whom and when: ${name}`, async ({ page }) => {
+    await open(page, name);
+    const card = page.locator(".tile", { has: page.locator("[data-decision]") });
+    await expect(card).toContainText(said);
+    // Kept as 9:40 PM in UTC, which is 3:40 PM in Chicago.
+    await expect(card).toContainText("3:40");
+    await expect(card.getByRole("button")).toHaveCount(buttons);
+  });
+
 test("the decision card of a game whose newest files didn't copy has no buttons, and says who has to fix them", async ({ page }) => {
   await open(page, "CaseScreen files not copied");
   const card = page.locator(".tile", { hasText: "Your call" });
   await expect(card).toContainText("The newest files didn't copy. The maker has to fix them first.");
   await expect(card.getByRole("button")).toHaveCount(0);
+});
+
+for (const [name, why] of [["season over", "This season is already over."], ["no game", "There's no version of this game to play"]] as const)
+  test(`an extra that can't go in can only be sent back, and says why: ${name}`, async ({ page }) => {
+    await open(page, "ListingCase " + name);
+    const card = page.locator(".tile", { hasText: "Your call" });
+    await expect(card).toContainText(why);
+    await expect(card.getByRole("button")).toHaveText(["Send it back"]);
+    await expect(page.getByRole("button", { name: "Play it yourself" })).toHaveCount(name === "no game" ? 0 : 1);
+  });
+
+test("an extra whose game lost its last version meanwhile says why it can't go in, and can still be sent back", async ({ page }) => {
+  const says = "There's no version of this game to play, so it can't go in yet. Send it back, or wait for the game's files.";
+  await page.route("**/api/staff/listings/*", route => route.fulfill({ status: 400, json: { says } }));
+  await open(page, "ListingCase let in");
+  const card = page.getByRole("dialog");
+  await card.getByRole("button", { name: "Let it in" }).click();
+  await expect(card.getByRole("alert")).toHaveText(says);
+  await card.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await page.getByRole("button", { name: "Send it back" }).click();
+  await expect(page.getByRole("dialog").getByRole("textbox", { name: "Tell the maker more" })).toBeVisible();
+});
+
+test("a changed extra shows its new price beside the one in the store", async ({ page }) => {
+  await open(page, "ListingCase change");
+  const tile = (title: string) => page.locator("[data-listing] .tile").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+  await expect(tile("Waiting")).toContainText("$4.99");
+  await expect(tile("In the store now")).toContainText("$2.99");
+  await expect(page.locator(".tile", { hasText: "What changed" })).toContainText("Picture · Price");
+  // Its new picture is blurred until a tap, as every picture that waits is. The one players see already isn't.
+  const look = tile("Waiting").locator("[data-blur]");
+  await expect(look).toHaveAttribute("data-blur", "on");
+  await look.click();
+  await expect(look).toHaveAttribute("data-blur", "off");
+  await expect(tile("In the store now").locator("img")).toHaveCount(1);
+  await expect(tile("In the store now").locator("[data-blur]")).toHaveCount(0);
+});
+
+for (const [name, version] of [["extra", "This is the version players have now."], ["game not out", "The game isn't out yet."]] as const)
+  test(`the check says which version of the game is played: ${name}`, async ({ page }) => {
+    await open(page, "ListingCase " + name);
+    await expect(page.locator(".staff")).toContainText(version);
+  });
+
+test("a game that can't be opened says what the server said, or that it didn't work", async ({ page }) => {
+  let answer: object | undefined = { says: "It changed since you looked. Look again." };
+  await page.route("**/api/staff/listings/*", route => route.fulfill(answer ? { status: 409, json: answer } : { status: 404 }));
+  await open(page, "ListingCase extra");
+  const play = page.getByRole("button", { name: "Play it yourself" });
+  await play.click();
+  await expect(page.getByRole("alert")).toHaveText("It changed since you looked. Look again.");
+  answer = undefined;
+  await play.click();
+  await expect(page.getByRole("alert")).toHaveText("That didn't work. Try again.");
+});
+
+test("an extra its maker changed meanwhile says so, and takes no other press", async ({ page }) => {
+  const sent: unknown[] = [], says = "The maker changed this. Look at the new one.";
+  await page.route("**/api/staff/listings/*", route => { sent.push(route.request().postDataJSON()); return route.fulfill({ status: 409, json: { says } }); });
+  await open(page, "ListingCase send back");
+  const card = page.getByRole("dialog"), send = card.getByRole("button", { name: "Send it back" });
+  await send.click();
+  await expect(card.getByRole("alert")).toHaveText("Pick a reason.");
+  await card.getByRole("switch", { name: "Something else" }).click();
+  await send.click();
+  await expect(card.getByRole("alert")).toHaveText("Say what's wrong in your own words.");
+  expect(sent).toEqual([]);
+  await card.getByRole("textbox", { name: "Tell the maker more" }).fill("The clouds are missing.");
+  await send.click();
+  await expect(card).toHaveCount(0);
+  await expect(page.getByRole("status")).toHaveText(says);
+  await expect(page.getByRole("status")).toBeFocused();
+  await expect(page.locator(".tile", { hasText: "Your call" }).getByRole("button")).toHaveText(["To check"]);
+  expect(sent).toEqual([{ version: 2, decision: "sent_back", reasons: ["something_else"], note: "The clouds are missing." }]);
 });
 
 for (const name of ["PageCase ready", "PostCase review ready", "HelpCase ready"])
@@ -362,7 +554,7 @@ test("a help message reported again meanwhile asks to be opened again, and takes
   await expect(page.locator(".tile", { hasText: "Your call" }).getByRole("button")).toHaveCount(0);
 });
 
-for (const name of ["CaseScreen send back", "PostCase take down", "HelpCase confirming"])
+for (const name of ["CaseScreen send back", "ListingCase send back", "PostCase take down", "HelpCase confirming"])
   test(`a long card scrolls under its title, with its button in view: ${name}`, async ({ page }) => {
     await open(page, name, { width: 844, height: 390 });
     const body = page.locator("dialog .body");
@@ -413,6 +605,13 @@ test("the menu bar on a computer shows the short mark R, over a clip and on a so
   for (const name of ["MenuBar, over a clip", "MenuBar, feed lit"]) {
     await open(page, name);
     await expect(page.locator(".mark .wordmark"), name).toHaveText("R");
+    // It leads to the front page, and stands as clear of the bar's edge as any button.
+    const mark = page.getByRole("navigation").getByRole("link", { name: "Ruken", exact: true });
+    await expect(mark, name).toHaveAttribute("href", "/?home");
+    const [link, letter] = [await mark.boundingBox(), await page.locator(".mark .wordmark").boundingBox()];
+    expect(link!.width, name).toBeGreaterThanOrEqual(44);
+    expect(link!.height, name).toBeGreaterThanOrEqual(44);
+    expect(letter!.x - link!.x, name).toBeGreaterThanOrEqual(12);
   }
 });
 
@@ -439,6 +638,12 @@ test("Accounts/Settings shows the same Central time for sessions and computers",
     stamp + " · Unknown location", stamp + " · Texas", stamp + " · Texas",
   ]);
   await expect(page.getByText("Last used on " + stamp, { exact: true })).toBeVisible();
+});
+
+test("Accounts/Settings starts an older yes to Shows what people like off, as the cookie card does, and keeps the other answer", async ({ page }) => {
+  await open(page, "scook older yes", LAYOUTS.phone.viewport);
+  await expect(page.getByRole("switch", { name: words.cookies.breaks.title })).toBeChecked();
+  await expect(page.getByRole("switch", { name: words.cookies.likes.title })).not.toBeChecked();
 });
 
 test("Accounts/Settings gives the link location only once and shows the command as plain text", async ({ page }) => {

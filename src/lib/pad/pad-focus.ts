@@ -18,7 +18,8 @@
 // the pad itself, and only the menu press counts here.
 
 import { pressesAt, type PadMemory, type PadPress, type PadReading } from "./gamepad.ts";
-import { inRow, nextBox, type Box, type Way } from "./pad-moves.ts";
+import { inLine, inRow, nextBox, type Box, type Way } from "./pad-moves.ts";
+import { isShown } from "../is-shown.ts";
 
 /** Sent on the window when the gamepad asks for Ruken's menu over a game. */
 export const PAD_MENU = "rk-pad-menu";
@@ -65,7 +66,7 @@ function isControl(element: HTMLElement): boolean {
   if (element.closest("[inert], [aria-hidden='true']") !== null) return false;
   // A summary is only a control when it is its details' own first summary.
   if (element.tagName === "SUMMARY" && element.parentElement?.tagName !== "DETAILS") return false;
-  return element.checkVisibility({ visibilityProperty: true });
+  return isShown(element, { visibility: true });
 }
 
 /**
@@ -227,7 +228,7 @@ function scope(): Element | Document {
   );
   const sheet = sheets.at(-1);
   const held = [...document.querySelectorAll("[data-pad-scope]")].filter(
-    (menu) => menu.checkVisibility() && (sheet === undefined || sheet.contains(menu)),
+    (menu) => isShown(menu) && (sheet === undefined || sheet.contains(menu)),
   );
   return held.at(-1) ?? sheet ?? document;
 }
@@ -245,7 +246,7 @@ function focusedControl(where: Element | Document): HTMLElement | null {
   const roving =
     focused.matches("[role=radio], [role=tab], [role=option]") &&
     focused.closest("[inert], [aria-hidden='true']") === null &&
-    focused.checkVisibility({ visibilityProperty: true });
+    isShown(focused, { visibility: true });
   return (isControl(focused) || roving) && onScreen(focused) ? focused : null;
 }
 
@@ -274,6 +275,29 @@ function startingControl(where: Element | Document): HTMLElement | null {
     shown[0] ??
     null
   );
+}
+
+/**
+ * On a short screen a card's list can show the top of its first item and none of its buttons, so nothing in it counts as on
+ * screen. The one nearest to what the list shows, of a list that lies between two controls of the same card, or null.
+ */
+function hiddenBetween(from: Element, to: Element, card: Element, controls: HTMLElement[]): HTMLElement | null {
+  const middle = (element: Element) => {
+    const { top, bottom } = element.getBoundingClientRect();
+    return (top + bottom) / 2;
+  };
+  const [above, below] = [middle(from), middle(to)].sort((a, b) => a - b) as [number, number];
+  let best: HTMLElement | null = null;
+  let least = Infinity;
+  for (const control of controls) {
+    const list = scrollerOf(control);
+    if (list === null || !card.contains(list) || list.contains(from) || list.contains(to)) continue;
+    const at = middle(list);
+    if (at <= above || at >= below) continue;
+    const off = Math.abs(middle(control) - at);
+    if (off < least) [best, least] = [control, off];
+  }
+  return best;
 }
 
 /** Offers a key to the screen, as if it were pressed on the focused control. True when the screen took it. */
@@ -383,12 +407,24 @@ export function startPad(options: PadOptions): () => void {
       way,
     );
     const target = shown[index];
+    // One on screen that stands off to the side, while the next one straight on is below the fold and nearer: the page scrolls to
+    // that one, or the focus would go to and fro between two columns and never reach the foot of its own.
+    if (target !== undefined && (way === "up" || way === "down") && !inLine(box, place(target)) && !leaves(from, target, way)) {
+      const next = others.filter((control) => pinnedIn(control) === layer && scrollerOf(control) === scrollerOf(from) &&
+        inLine(box, place(control)) && !onScreen(control) && !covered(control));
+      const nearest = [target, ...next][nextBox(box, [target, ...next].map(place), way)]!;
+      if (nearest !== target) {
+        focusOn(nearest);
+        return;
+      }
+    }
     // A move stays in its part of the screen while that part has more that way, even scrolled out of sight: down goes
     // on through a long page before it drops to the pinned bar, and up through a list of results before the search box.
     // From one pinned part to the next one that way (the bar up to the cookie card just above it), the move goes there:
-    // the screen behind both is not between them.
-    if (target !== undefined && pinned(from) && pinned(target)) {
-      focusOn(target);
+    // the screen behind both is not between them. A list in an open card is, between its title row and its buttons.
+    if (target !== undefined && layer !== null && pinned(target)) {
+      const listed = pinnedIn(target) === layer && (way === "up" || way === "down") ? hiddenBetween(from, target, layer, others) : null;
+      focusOn(listed ?? target);
       return;
     }
     if (target !== undefined && leaves(from, target, way)) {
@@ -420,7 +456,8 @@ export function startPad(options: PadOptions): () => void {
     // Nothing that way on screen: the box the focus scrolls in may hold more below or above. Only that box: a result
     // scrolled up out of its list is not above the search page's Back, which scrolls in no box of its own.
     const sameBox = scrollerOf(from);
-    const inBox = others.filter((control) => scrollerOf(control) === sameBox && !pinned(control));
+    // A pinned column taller than the window (a staff page's side) holds more of its own below, which a scroll shows.
+    const inBox = others.filter((control) => scrollerOf(control) === sameBox && (!pinned(control) || pinnedIn(control) === layer));
     index = nextBox(
       box,
       inBox.map(place),
@@ -501,7 +538,7 @@ export function startPad(options: PadOptions): () => void {
     if (row === undefined) return;
     // A row of tabs keeps only its picked tab in Tab's round (roving tabindex), so every tab on screen counts here.
     const tabs = [...row.querySelectorAll<HTMLElement>("[role=tab], button")].filter(
-      (one) => one.closest("[inert], [aria-hidden='true']") === null && one.checkVisibility({ visibilityProperty: true }),
+      (one) => one.closest("[inert], [aria-hidden='true']") === null && isShown(one, { visibility: true }),
     );
     const here = tabs.findIndex(
       (one) => one.getAttribute("aria-selected") === "true" || one.hasAttribute("aria-current"),

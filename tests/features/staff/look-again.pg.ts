@@ -5,7 +5,9 @@ import { purgeDueAccounts } from "../../../src/features/accounts/deletion.ts";
 import { repository } from "../../../src/features/accounts/repository.ts";
 import { STRIKE_REASONS, type StrikeReason } from "../../../src/features/accounts/standing.ts";
 import { APPEAL_KINDS, type AppealKind } from "../../../src/features/actions/appeals.ts";
+import { lockWords } from "../../../src/features/childsafety/childsafety.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
+import { firstPeriod } from "../../../src/features/staff/repository.ts";
 import type { AccountView, LookView, RecordView } from "../../../src/features/staff/staff.browser.ts";
 import { looksToAnswer } from "../../../src/features/staff/staff.ts";
 import { systemClock } from "../../../src/lib/clock.ts";
@@ -86,7 +88,7 @@ async function room(who: Who) {
 const toAnswer = (who: Who) => inside(() => looksToAnswer({ userId: staffer(who), staff: here[who] } as never));
 async function counted(who: Who) {
   const { load } = await import("../../../src/routes/staff/reports/+page.server.ts");
-  return (await inside(async () => await load(event(who, {})) as { again: number })).again;
+  return (await inside(async () => await load(event(who, {})) as { again: { n: number } })).again.n;
 }
 const asks = () => db.appeal.findMany({ orderBy: { askedAt: "asc" } });
 const lastAsk = async () => (await asks()).at(-1)!;
@@ -229,6 +231,20 @@ it.each([7, null].flatMap(days => (["change", "keep"] as const).map(act => ({ da
     expect(other.slice(-3)).toEqual(act === "keep" ? ["kept", [409, '{"state":"kept"}'], [{ kind: "appeal_kept", reason: null, studio: false }]]
       : [[404, ""], [404, ""], [{ kind: "appeal_changed", reason: null, studio: false }]]);
   });
+
+it.each(["review", "answer", "talk", "reply"] as const)("counts a %s that a second look put back as one where staff didn't agree with our AI", async kind => {
+  const { about, owner, back } = await thing(kind), { hiddenAt } = await back() as { hiddenAt: Date }, before = new Date(hiddenAt.getTime() - DAY);
+  const card = { kind, thingId: about.id!, personId: owner, reason: "scam", wouldHide: true, decision: "taken_down" };
+  await db.aiFlag.deleteMany();
+  // The first is about an older decision, which this one doesn't touch.
+  await db.aiFlag.createMany({ data: [{ ...card, at: before, decidedAt: before, decidedById: staffer("rae") }, { ...card, at: hiddenAt, decidedAt: hiddenAt, decidedById: staffer("theo") }] });
+  const agreed = async () => { const { agreed, of } = await inside(() => firstPeriod(new Date())); return [agreed, of]; };
+  expect(await agreed()).toEqual([2, 2]);
+  await ask(owner, about);
+  expect(await answer("sam", (await lastAsk()).id)).toBe(200);
+  expect(await agreed()).toEqual([1, 2]);
+  expect((await db.aiFlag.findMany({ orderBy: { at: "asc" } })).map(({ decision, decidedById }) => [decision, decidedById])).toEqual([["taken_down", staffer("rae")], ["put_back", staffer("sam")]]);
+});
 
 it("offers the ask on the page of everyone who is suspended, whatever it was for", async () => {
   for (const reason of STRIKE_REASONS) {
@@ -420,6 +436,30 @@ it("waits for a person first when only the AI hid a post", async () => {
   const { about, owner } = await thing("talk");
   await db.talk.update({ where: { id: about.id! }, data: { hiddenById: null } });
   expect([await state(owner, about), await ask(owner, about)]).toEqual([[404, ""], [404, ""]]);
+});
+
+it.each(["review", "answer", "talk", "reply"] as const)("shows nobody a %s that the Owner has a case about until they say it isn't harm, and its writer reads the same", async kind => {
+  const { about, owner, back, still } = await thing(kind), postId = about.id!;
+  await ask(owner, about);
+  const { id } = await lastAsk();
+  await db.$transaction(tx => lockWords(tx, { kind, id: postId, lockedKey: `locked/words/${kind}/${postId}/1.txt`, sentAt: new Date(), writerId: owner, aiCallId: null }, new Date()));
+  for (const who of ["ava", "sam", "theo"] as const) expect(await room(who), who).toEqual([]);
+  expect([await state(owner, about), await answer("sam", id), await back()]).toEqual(["asked", 409, still] as never);
+  await db.childSafetyCase.updateMany({ where: { subjectId: postId }, data: { notHarmAt: new Date(), notHarmById: staffer("ava") } });
+  expect(await room("sam")).toMatchObject([{ id, kind }]);
+  expect(await answer("sam", id)).toBe(200);
+});
+
+it.each(["review", "answer", "talk", "reply"] as const)("shows nobody a %s that somebody locked before the Owner has a case, and puts it back for nobody", async kind => {
+  const { about, owner, back, still } = await thing(kind), thingId = about.id!;
+  await ask(owner, about);
+  const { id } = await lastAsk(), at = new Date();
+  // As a lock leaves it while our store can't keep the words.
+  await db.aiLook.create({ data: { kind, thingId, personId: owner, state: "waiting", at, dueAt: at, scores: { harm: [{ words: "print", wrote: "Meet me", changedAt: at.toISOString() }] } } });
+  for (const who of ["ava", "sam", "theo"] as const) expect(await room(who), who).toEqual([]);
+  expect([await state(owner, about), await answer("sam", id), await back()]).toEqual(["asked", 409, still] as never);
+  await db.aiLook.deleteMany({ where: { kind, thingId } });
+  expect(await answer("sam", id)).toBe(200);
 });
 
 it("lets a post that is taken down a second time be asked about a second time", async () => {

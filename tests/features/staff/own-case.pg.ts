@@ -23,7 +23,7 @@ import type { Whose } from "./presses/drive.ts";
 // Who else could decide a case of someone's own, and when that is asked (staff spec, section 2.4).
 setDefaultTimeout(60_000);
 const me = "mine", other = "other", third = "third", player = "seed-member-one", origin = "https://example.test";
-const root = { files: new MemoryFileStore(), play: { siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
+const root = { files: new MemoryFileStore(), looks: { postLockSince: null }, play: { siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
   ai: { decisions: createOffDecisions(), writer: createOffWriter() } };
 let database: TestDatabase, db: TestDatabase["prisma"];
 async function inside<T>(work: () => T | Promise<T>): Promise<T> {
@@ -99,7 +99,8 @@ async function inQueue(id: string, who: Who) {
   const { view } = await inside(() => load({ params: {}, url: new URL(origin), locals: signedIn(who) } as never)) as { view: ReportQueue };
   return view.rows.filter(row => row.id === id).map(({ own }) => own);
 }
-const linesOn = (id: string) => db.staffRecord.findMany({ where: { subjectId: id }, orderBy: [{ at: "asc" }, { id: "asc" }], select: { action: true, actorId: true, doneAlone: true } });
+/** The lines about it, but not that somebody played it. */
+const linesOn = (id: string) => db.staffRecord.findMany({ where: { subjectId: id, action: { not: "game.look" } }, orderBy: [{ at: "asc" }, { id: "asc" }], select: { action: true, actorId: true, doneAlone: true } });
 
 it("does not let an Owner with an active Checker let in their own game", async () => {
   const { make, press } = drive("/games/", "game.let_in"), { params, body, subject } = await make(db, { writer: me });
@@ -107,7 +108,7 @@ it("does not let an Owner with an active Checker let in their own game", async (
   expect((await asOwner(press, params, body)).status).toBe(404);
   await hire("help");
   expect((await asOwner(press, params, body)).status).toBe(200);
-  expect(await db.staffRecord.findMany({ where: { subjectId: subject!.id }, select: { action: true, doneAlone: true } }))
+  expect(await db.staffRecord.findMany({ where: { subjectId: subject!.id, action: { not: "game.look" } }, select: { action: true, doneAlone: true } }))
     .toEqual([{ action: "game.let_in", doneAlone: true }]);
 });
 
@@ -123,6 +124,23 @@ it("lets someone who reported a game let it in, and hides only Take it down", as
   expect((await asOwner(press, params, { ...body, version })).status).toBe(200);
   await hire("help");
   expect(await page()).toMatchObject({ own: null, rest: null, canRemove: true });
+});
+
+it("says what was decided on a game, by whom and when, once nothing about it waits", async () => {
+  await hire("checker");
+  const { make, press } = drive("/games/", "game.let_in"), { params, body, subject } = await make(db, {}), page = () => gamePage("games", params);
+  expect(await page()).toMatchObject({ waiting: true, decision: null });
+  expect((await asOwner(press, params, body)).status).toBe(200);
+  const { goesOutOn } = await db.gameReview.findFirstOrThrow({ where: { gameId: subject!.id } }), line = await db.staffRecord.findFirstOrThrow({ where: { subjectId: subject!.id, action: "game.let_in" } });
+  const name = (await db.user.findUniqueOrThrow({ where: { id: me } })).name;
+  expect(await page()).toMatchObject({ waiting: false, canRemove: false, decision: { did: "gameIn", by: { actor: "person", actorName: name }, at: line.at.toISOString(), day: goesOutOn!.toISOString().slice(0, 10) } });
+  // An old take-down says nothing about a game that is up again.
+  const row = { actor: "person", actorId: other, job: "checker", room: "games", subjectKind: "game", subjectId: subject!.id } as const, later = (minutes: number) => new Date(line.at.getTime() + minutes * 60_000);
+  await db.staffRecord.create({ data: { ...row, action: "game.take_down", at: later(1) } });
+  await db.game.update({ where: { id: subject!.id }, data: { state: "live", pendingSince: null, livePullId: (await db.gamePull.findFirstOrThrow({ where: { gameId: subject!.id } })).id } });
+  expect(await page()).toMatchObject({ decision: { did: "gameIn", day: null } });
+  await db.game.update({ where: { id: subject!.id }, data: { state: "taken_off" } });
+  expect(await page()).toMatchObject({ decision: { did: "tookDown", at: later(1).toISOString() } });
 });
 
 it("lets nobody decide a game whose newest files didn't copy, and says why", async () => {
@@ -200,8 +218,8 @@ it("counts in the transaction it is given", async () => {
 
 it("treats a talk with the person's own reported reply under it as their own", async () => {
   await hire("checker");
-  // One drive for each kind of post: a review, an answer, a talk and a reply.
-  const { make, press } = drives.filter(one => one.action === "report.post.take_down")[2]!, dates = { madeAt: at(), changedAt: at() };
+  // One drive for each kind of reported post: a review, an answer, a talk and a reply. The ones only our AI asked about have a room.
+  const { make, press } = drives.filter(one => one.action === "report.post.take_down" && !one.room)[2]!, dates = { madeAt: at(), changedAt: at() };
   const { params, body } = await make(db, {});
   expect(params.kind).toBe("talk");
   const { id: replyId } = await db.talkReply.create({ data: { ...dates, talkId: params.id!, userId: me, words: "Mine" } });
@@ -246,9 +264,9 @@ it("asks inside the decision's transaction, and only about a case of the person'
       expect(typeof answer, action).toBe("object");
       made++;
     }
-    expect(made).toBe(7);
+    expect(made).toBe(11);
     return asked;
   };
-  expect(await run({})).toEqual(Array(7).fill("still inside"));
-  expect(await run({ writer: me })).toEqual(Array(7).fill(["still inside", "alone inside"]).flat());
+  expect(await run({})).toEqual(Array(11).fill("still inside"));
+  expect(await run({ writer: me })).toEqual(Array(11).fill(["still inside", "alone inside"]).flat());
 });

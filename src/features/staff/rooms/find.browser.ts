@@ -8,7 +8,9 @@ export { default as AccountPage } from "../AccountPage.svelte";
 export { default as StaffError } from "../StaffError.svelte";
 
 export type PersonState = "member" | "maker" | "staff" | "paused" | "gone" | "leaving";
-export interface PersonFound { id: string; name: string; handle: string | null; since: string; state: PersonState; reported: boolean }
+export interface PersonFound { id: string; name: string; handle: string | null; since: string; state: PersonState; reported: boolean;
+  /** The strikes that count against them now, for someone who may put them on staff. */
+  strikeCount?: number }
 /** `makerId` is null when Ruken keeps the game for someone who left. */
 export interface GameFound { id: string; name: string; maker: string; makerId: string | null }
 /** Nothing but the digits and signs a phone number is typed with. */
@@ -41,13 +43,17 @@ export interface AccountView extends PersonFound {
   /** May lift a suspension. */
   lifts: boolean;
   refund: RefundView;
+  /** A member now. */
+  member: boolean;
+  /** How many extras they bought, or null where nobody ever bought or can buy one. Which ones is behind the why. */
+  extras: number | null;
   /** Where those are decided, for someone who may. */
   decide: string | null;
   /** What they have up, for someone who may lock it. Empty for anyone else. */
   pictures: PutUp[];
   /** The Owner looks, who reports a locked one themselves. */
   owner: boolean;
-  happened: { id: string; action: string; by: string | null; at: string }[];
+  happened: { id: string; action: string; room: string; by: string | null; at: string }[];
   /** False when `happened` holds this person's own lines alone. */
   everyones: boolean;
   notes: Note[];
@@ -57,5 +63,5 @@ export interface AccountView extends PersonFound {
 export const WHYS = ["help", "report", "money", "law"] as const;
 export type Why = (typeof WHYS)[number];
 /** What a why opens. */
-export interface Details { phone: string | null; places: { id: string; device: "phone" | "tablet" | "computer"; place: string; at: string }[] }
+export interface Details { phone: string | null; /** The names of the extras they bought, newest first. */ extras: string[]; places: { id: string; device: "phone" | "tablet" | "computer"; place: string; at: string }[] }
 export const NOTE_LONGEST = 1000;

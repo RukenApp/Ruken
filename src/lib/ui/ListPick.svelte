@@ -8,6 +8,7 @@
   import { tick } from "svelte";
   import Icon from "./Icon.svelte";
   import { giveFocus } from "./give-focus.ts";
+  import { hideOnTop, showOnTop } from "./on-top.ts";
 
   let {
     label,
@@ -15,12 +16,15 @@
     value = $bindable(""),
     onopen,
     onpick,
+    describedby,
   }: {
     label: string;
     choices: { value: string; label: string }[];
     value?: string;
     onopen?: () => void;
     onpick?: (value: string) => void;
+    /** The id of the line under it that says what is wrong. */
+    describedby?: string;
   } = $props();
 
   const id = $props.id();
@@ -42,7 +46,7 @@
     const below = innerHeight - box.bottom;
     const up = below < most && box.top > below;
     place = { left: box.left, top: up ? box.top : box.bottom, width: box.width, height: Math.max(below, box.top), up };
-    list.showPopover();
+    showOnTop(list);
     open = true;
     await tick();
     const at = items().find((item) => item.getAttribute("aria-selected") === "true") ?? items()[0];
@@ -54,7 +58,7 @@
     if (!open) return;
     open = false;
     closedAt = performance.now();
-    if (list?.matches(":popover-open")) list.hidePopover();
+    if (list) hideOnTop(list);
     if (back) button?.focus();
   }
 
@@ -96,6 +100,8 @@
     };
     const outside = (event: Event) => {
       const target = event.target as Node;
+      // In a layer of its own the list has the whole press, so that its click can't land on the button behind and open it again.
+      if (event.type === "pointerdown" && target === list?.closest(".rk-on-top")) return;
       if (!list?.contains(target) && !button?.contains(target)) hide(false);
     };
     const scrolled = (event: Event) => {
@@ -103,11 +109,13 @@
     };
     card?.addEventListener("cancel", cancel, { capture: true });
     addEventListener("pointerdown", outside, { capture: true });
+    addEventListener("click", outside, { capture: true });
     addEventListener("scroll", scrolled, { capture: true });
     addEventListener("resize", () => hide(false), { once: true });
     return () => {
       card?.removeEventListener("cancel", cancel, { capture: true });
       removeEventListener("pointerdown", outside, { capture: true });
+      removeEventListener("click", outside, { capture: true });
       removeEventListener("scroll", scrolled, { capture: true });
     };
   });
@@ -136,6 +144,7 @@
     aria-haspopup={onopen ? "dialog" : "listbox"}
     aria-expanded={open}
     aria-controls={id}
+    aria-describedby={describedby}
     data-pointer={byPointer ? "" : undefined}
     onpointerdown={() => (byPointer = true)}
     onkeydown={() => (byPointer = false)}
@@ -180,7 +189,10 @@
   .words { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .quiet { color: var(--field-quiet); }
   .rk-pick-list { position: fixed; inset: auto; margin: var(--space-1) 0 0; display: none; flex-direction: column; overflow: auto; padding: var(--space-1); border: 0; border-radius: var(--radius-field); background: var(--felt-raised); color: var(--chalk); box-shadow: var(--card-shadow); }
+  /* Two rules: a browser that doesn't know the first drops it whole. The second is all `:global`, or Svelte takes it out: here the list
+     never lies in that layer, only `showOnTop` puts it there. */
   .rk-pick-list:popover-open { display: flex; }
+  :global(.rk-on-top > .rk-pick-list.rk-pick-list) { display: flex; }
   .up { translate: 0 -100%; margin: calc(var(--space-1) * -1) 0 0; }
   .rk-pick-item { display: flex; flex: none; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--target-small); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-chip); background: none; color: var(--chalk); font: var(--weight-strong) var(--text-md) / 1 var(--font-text); text-align: left; cursor: pointer; }
   /* The lit choice is drawn by its fill, for keys, the pad and a finger alike, so no ring on top of it. */

@@ -3,6 +3,7 @@
   import { onDestroy, untrack } from "svelte";
   import { form } from "../../lib/machines/form.ts";
   import { code, type CodeState } from "../../lib/machines/code.ts";
+  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
   import AddressField from "../../lib/ui/AddressField.svelte";
   import BirthdayField from "../../lib/ui/BirthdayField.svelte";
   import Button from "../../lib/ui/Button.svelte";
@@ -74,6 +75,8 @@
   let tries = 0;
   let timer: ReturnType<typeof setInterval>;
   let request: AbortController | undefined;
+  /** The number a parent's text was asked for when no answer came. The text may have gone. */
+  let unanswered = "";
   const checking = $derived(sheet === "code" || sheet === "newpw");
   const busy = $derived($formMachine === "sending" || $challenge === "checking" || ["checking","sending","saving"].includes(reason));
   const drawn = $derived(reason || (sheet === "young" ? "too-young" : sheet === "nocountry" ? "country-closed" :
@@ -128,10 +131,11 @@
   }
   async function changeNumber() {
     if (sheet === "parentsent") {
+      const late = AbortSignal.timeout(WAIT_BUDGET_MS);
       try {
-        const cancelled = await fetch("/api/accounts/parent-ask", { method: "DELETE" });
+        const cancelled = await fetch("/api/accounts/parent-ask", { method: "DELETE", signal: late });
         if (!cancelled.ok) { reason = "failed"; return; }
-      } catch { reason = "noconn"; return; }
+      } catch { reason = late.aborted ? "failed" : "noconn"; return; }
       turn("parent");
     } else turn(sheet === "newpw" ? "forgot" : "signup");
   }
@@ -151,6 +155,7 @@
     if ((sheet === "signin" || sheet === "forgot") && !selected.open) { reason = "nophone"; return; }
     if (sheet === "signup" && !selected.open) return turn("nocountry");
     if (sheet === "signup" && !(day && year && month)) { reason = "nobday"; return; }
+    if (sheet === "signup" && asksRegion && !subdivision) { reason = "noprovince"; return; }
     if (!resend && fresh && (password.length < 8 || password.length > 128)) { reason = "short"; return; }
     if (sheet === "name" && (!validHandle(handle) || handle.includes("-"))) { reason = "badaddr"; return; }
     const step = resend ? (sheet === "newpw" ? "forgot" : sheet === "code" ? "signup" : "parent") : sheet;
@@ -171,17 +176,22 @@
       step === "signin" || step === "newpw" ? { step, ...fields, password, code: digits } :
       step === "code" ? { step, ...fields, code: digits } : { step, ...fields };
     const route = step === "nocountry" ? "country-waitlist" : step === "parent" ? "parent-ask" : "getting-in";
-    request = new AbortController();
+    const sending = request = new AbortController();
+    const { signal } = sending;
+    let late = false;
+    const limit = setTimeout(() => { late = true; sending.abort(); }, WAIT_BUDGET_MS);
     try {
       if (sheet === "parentsent") {
-        const cancelled = await fetch("/api/accounts/parent-ask", { method: "DELETE", signal: request.signal });
+        const cancelled = await fetch("/api/accounts/parent-ask", { method: "DELETE", signal });
         if (!cancelled.ok) throw new Error();
       }
-      const response = await fetch("/api/accounts/" + route, { method: "POST", signal: request.signal,
+      const response = await fetch("/api/accounts/" + route, { method: "POST", signal,
         headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+      // Signed out since this sheet opened, as when the answer that removed the account never came. The page then starts over.
+      if (response.status === 401 && step === "about") return location.reload();
       const result = response.ok ? await response.json() : { outcome: response.status === 429 ? "many" : response.status === 400 ? "badphone" : "failed" };
-      if (request.signal.aborted) return;
-      const outcome = result.told ? "told" : result.outcome;
+      if (signal.aborted && !late) return;
+      const outcome = result.told ? "told" : result.outcome === "waiting" && number === unanswered ? "texted" : result.outcome;
       if (outcome === "joining-closed") {
         if (verify) challenge = code.create();
         else formMachine.send("wrong");
@@ -199,7 +209,7 @@
       switch (outcome) {
         case "signed-in": ondone?.(); break;
         case "country-closed": turn("nocountry"); break;
-        case "too-young": if (step === "about") reason = outcome; else turn("young"); break;
+        case "too-young": if (step === "about" && !result.removed) reason = outcome; else turn("young"); break;
         case "sent":
           if (resend) {
             digits = "";
@@ -226,11 +236,12 @@
         default: reason = outcome;
       }
     } catch {
-      if (request.signal.aborted) return;
+      if (signal.aborted && !late) return;
+      if (step === "parent") unanswered = number;
       if (verify) challenge = code.create();
-      else if (formMachine.can("offline")) formMachine.send("offline");
-      reason = "noconn";
-    }
+      else if (formMachine.can("offline")) formMachine.send(late ? "wrong" : "offline");
+      reason = late ? "failed" : "noconn";
+    } finally { clearTimeout(limit); }
   }
 
   const primary = $derived({
@@ -240,14 +251,16 @@
     young: w.clips, nocountry: reason === "told" ? w.clips : w.tell,
   }[sheet]);
   const disabled = $derived(sheet === "signin" ? !phone || (!password && reason !== "locked") :
-    sheet === "signup" ? !phone || (!password && selected.open) || (asksRegion && !subdivision) :
+    sheet === "signup" ? !phone || (!password && selected.open) :
     sheet === "forgot" || sheet === "parent" ? !phone :
     checking ? digits.length !== 6 || (sheet === "newpw" && !password) || codeState === "tooMany" :
     sheet === "name" ? !name.trim() || !handle : asksRegion && !subdivision);
 </script>
 
 {#snippet regionPick()}
-  <div class="region" class:field={sheet === "signup"}>{labels.region}<ListPick label={labels.region} choices={regions} value={subdivision} onopen={() => list("region", regions)} /></div>
+  {@const missing = reason === "noprovince"}
+  <div class="region" class:field={sheet === "signup"}>{labels.region}<ListPick label={labels.region} choices={regions} value={subdivision} onopen={() => list("region", regions)}
+    describedby={missing ? `${formId}-region` : undefined} />{#if missing}<FieldError id="{formId}-region" text={w.noprovince} />{/if}</div>
 {/snippet}
 
 {#if picker}

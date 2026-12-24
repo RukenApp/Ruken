@@ -36,6 +36,7 @@ export const words = {
     game: decision("game"), review: decision("review"), talk: decision("talk"),
     answer: decision("answer"), reply: decision("answer"), help_answer: decision("answer"),
   },
+  refund: (price: string) => `${price} is on its way back`, refundLine: "It goes back to how you paid.",
   // What Ruken decided about them. The keys are the database's ModerationNoticeKind. `whys` is for what isn't on
   // their page: the profile words say why a page, a picture or a link went.
   told: {

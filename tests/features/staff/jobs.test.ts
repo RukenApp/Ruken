@@ -41,6 +41,11 @@ it.each([
     expect(may(job, [tick], power), job + " " + power).toBe(may(job, [], power) || added.includes(power));
 });
 
+it("lets whoever opens Held open an account too, so a card there with none to open is about one that is gone", () => {
+  for (const job of jobs) for (const ticks of [[], ["to_check"], ["safety"], ["help"], ["money"], ["record"], ["set_up"]] as Tick[][])
+    if (may(job, ticks, ROOMS.held)) expect(may(job, ticks, "look_up"), job + " " + ticks.join()).toBe(true);
+});
+
 it("a job has a tick already when it has everything the tick adds", () => {
   const ticks: Tick[] = ["to_check", "safety", "help", "money", "record", "set_up"], has = (job: Job) => ticks.filter(tick => inJob(job, tick));
   expect(jobs.map(has)).toEqual([ticks, ticks, ["to_check", "safety"], ["help"], ["help", "money"], ["record"]]);
@@ -105,7 +110,7 @@ it("lists the rooms each job may open, and what a tick adds", () => {
 it("knows the room of every staff address", () => {
   for (const room of Object.keys(ROOMS) as (keyof typeof ROOMS)[]) expect(roomAt(roomAddress(room))).toBe(room);
   for (const [address, room] of [
-    ["/staff/accounts/[id=id]", "find"], ["/staff/games/[slug]", "games"], ["/staff/reports/page/[handle]", "reports"],
+    ["/staff/accounts/[id=id]", "find"], ["/staff/games/[slug]", "games"], ["/staff/store/[listing=id]", "games"], ["/staff/reports/page/[handle]", "reports"],
     ["/staff/people/[id=id]", "people"], ["/staff/how/[page]", "how"], ["/staff", undefined], [null, undefined],
   ] as const) expect(roomAt(address), String(address)).toBe(room);
 });

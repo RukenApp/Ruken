@@ -365,8 +365,8 @@ describe("the staff AI only reads", () => {
 
 it("hands out the fake checks, AI and refunds only when it is not production", () => {
   const root = "src/lib/server/root.ts";
-  const fakes = /\bcreateFake(?:Decisions|Writer|PictureChecker|LinkChecker)\b/;
-  const homes = ["ai-decisions", "ai-writer", "picture-check", "link-check"].map(name => `src/lib/server/${name}.ts`);
+  const fakes = /\bcreateFake(?:Decisions|Writer|PictureChecker|LinkChecker|Looker)\b/;
+  const homes = ["ai-decisions", "ai-writer", "picture-check", "link-check", "looker"].map(name => `src/lib/server/${name}.ts`);
   expect(files("src").filter(path => fakes.test(code(path))).sort()).toEqual([...homes, root].sort());
   const file = parse(root);
   const made: string[] = [];
@@ -430,5 +430,16 @@ describe("the press manifest", () => {
       for (const action of Object.keys(lines)) expect(action, press).toMatch(/^[a-z_]+(?:\.[a-z_]+)*$/);
     }
     expect(found.sort()).toEqual(named.sort());
+  });
+});
+
+describe("the time on a staff page", () => {
+  /** Staff read one clock, Chicago's. A page with another names an hour, and sometimes a day, that no other page does. */
+  const zones = (source: string) => (source.match(/timeZone: "[^"]+"/g) ?? []).filter(zone => zone !== 'timeZone: "America/Chicago"');
+
+  it("is Chicago's in every room", () => {
+    const wrong = files("src/features/staff", /\.(?:svelte|ts)$/).flatMap(path => zones(readFileSync(path, "utf8")).map(zone => path + " has " + zone));
+    // The day somebody turned 18 is a day and no moment.
+    expect(wrong).toEqual([staff + 'ChildSafetyCase.svelte has timeZone: "UTC"']);
   });
 });

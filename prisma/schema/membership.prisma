@@ -149,3 +149,55 @@ model MembershipStart {
   @@index([userId])
   @@index([broughtByUserId])
 }
+
+/// One membership payment and the days it paid for, from any provider but Stripe (MembershipPayment holds those). Added, never
+/// changed or deleted. SQL: CHECKs "MembershipCharge_provider_check", "MembershipCharge_cents_check" (above 0) and
+/// "MembershipCharge_period_check" (it ends after it starts); triggers refuse UPDATE, DELETE and TRUNCATE.
+model MembershipCharge {
+  id                String   @id @default(cuid(2))
+  userId            String
+  provider          String
+  providerPaymentId String   @unique
+  cents             Int
+  periodStart       DateTime @db.Timestamptz
+  periodEnd         DateTime @db.Timestamptz
+  paidAt            DateTime @db.Timestamptz
+
+  user         User                    @relation(fields: [userId], references: [id], onDelete: Restrict)
+  refundIntent MembershipRefundIntent?
+  /// One at most: `chargeId` is unique there. Prisma would want a second unique index to say so.
+  membershipRefunds MembershipRefund[]
+
+  /// For MembershipRefund's foreign key to point at.
+  @@unique([id, userId, cents])
+  @@index([userId, paidAt])
+}
+
+/// A refund that was started and has no kept answer yet. It is saved before the provider is asked, its id is the key the provider
+/// gets, and `line` is what the staff record will say. The row goes when the answer is kept, so one that is still here is asked
+/// about again.
+model MembershipRefundIntent {
+  id       String   @id @default(cuid(2))
+  chargeId String   @unique
+  line     Json
+  askedAt  DateTime @db.Timestamptz
+
+  charge MembershipCharge @relation(fields: [chargeId], references: [id], onDelete: Restrict)
+}
+
+/// A payment that went back, once for each charge. Added, never changed or deleted, as MembershipCharge is. The person and the
+/// cents are its charge's: the foreign key holds them to it.
+/// SQL: CHECK "MembershipRefund_cents_check" (above 0).
+model MembershipRefund {
+  /// Its MembershipRefundIntent's id, which was the key the provider got. That row is gone by then, so this keeps the key.
+  id       String   @id
+  chargeId String   @unique
+  userId   String
+  cents    Int
+  at       DateTime @db.Timestamptz
+
+  charge MembershipCharge @relation(fields: [chargeId, userId, cents], references: [id, userId, cents], onDelete: Restrict)
+  user   User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, at])
+}

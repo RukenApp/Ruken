@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, setDefaultTimeout } from "bun:test";
 import { GAMES, HELP_MESSAGES, MEMBERS, REVIEWS, seed } from "../../../scripts/seed-preview.ts";
 import { beginDeletion, cancelDeletion, finishDeletion } from "../../../src/features/accounts/repository.ts";
+import { lockWords } from "../../../src/features/childsafety/childsafety.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
 import { decideHidden, waitingCounts } from "../../../src/features/staff/repository.ts";
 import { decide as decideHelp } from "../../../src/features/gethelp/gethelp.ts";
@@ -60,7 +61,7 @@ async function hide(kind: Kind) {
 }
 const thinking = (meanwhile: () => Promise<unknown>): Decisions => ({ name: "fake", decide: async ask => { await meanwhile(); return createFakeDecisions().decide(ask); } });
 /** What waits in Held, as Rae sees it. */
-const queue = (query = "", client?: unknown) => inside(() => staffLoad({ params: {}, locals: { root: { files: new MemoryFileStore(), play: {} }, viewer: { userId: rae }, staff: { userId: rae, job: "checker", ticks: [] } } } as never, "reports",
+const queue = (query = "", client?: unknown) => inside(() => staffLoad({ params: {}, locals: { root: { files: new MemoryFileStore(), looks: { postLockSince: null }, play: {} }, viewer: { userId: rae }, staff: { userId: rae, job: "checker", ticks: [] } } } as never, "reports",
   access => heldQueue(access, new URL("https://example.test/staff/held" + query))), client) as Promise<HeldQueue>;
 /** Waits until this many wait for a row that something else holds. */
 async function waiting(count: number) {
@@ -112,11 +113,11 @@ beforeEach(async () => {
 describe.each(kinds)("a clearly bad %s somebody reported", kind => {
   const post = POSTS[kind];
 
-  it("is hidden by nobody, waits in Held, and its writer is told once", async () => {
+  it("is hidden by nobody, waits in Held, and its writer is told once, without a reason", async () => {
     const row = await hide(kind), call = await db.aiCall.findFirstOrThrow();
     expect(row).toMatchObject({ kind, postId: post.id, aiCallId: call.id, decision: null });
     expect(await post.read()).toMatchObject({ hiddenAt: row.hiddenAt, hiddenById: null, hiddenReason: "scam" });
-    expect(await notices()).toEqual([{ kind: "post_hidden", reason: "scam" }]);
+    expect(await notices()).toEqual([{ kind: "post_hidden", reason: null }]);
     expect(await db.staffRecord.findFirstOrThrow({ where: { action: "post.hide" } }))
       .toMatchObject({ actor: "system", actorId: null, room: "held", subjectKind: kind, subjectId: post.id, aiCallId: call.id });
     // Nothing is decided yet, so its report stays open.
@@ -127,9 +128,9 @@ describe.each(kinds)("a clearly bad %s somebody reported", kind => {
 
   it("comes back when a person puts it back, and is not hidden again", async () => {
     const { id } = await hide(kind);
-    expect(await decide(id, false)).toEqual({ writer });
+    expect(await decide(id, false)).toEqual({ writer, reason: "scam" });
     expect(await post.read()).toMatchObject({ hiddenAt: null, hiddenById: null, hiddenReason: null });
-    expect(await notices()).toEqual([{ kind: "post_hidden", reason: "scam" }, { kind: "post_back", reason: null }]);
+    expect(await notices()).toEqual([{ kind: "post_hidden", reason: null }, { kind: "post_back", reason: null }]);
     expect(await db.reportOutcome.findMany({ select: { userId: true, kind: true, outcome: true } })).toEqual([{ userId: reporter, kind: post.outcome, outcome: "left_up" }] as never);
     expect(await db.heldPost.findUniqueOrThrow({ where: { id } })).toMatchObject({ decision: "put_back", decidedById: rae, decidedAt: expect.any(Date) });
     if (kind === "reply") expect(await replies()).toBe(1);
@@ -151,13 +152,14 @@ describe.each(kinds)("a clearly bad %s somebody reported", kind => {
     expect([(await post.read()).hiddenAt, await held(), await reports()]).toEqual([null, [], 1]);
   });
 
-  it("stays hidden when a person keeps it so, as if they took it down", async () => {
+  it("stays hidden when a person keeps it so, as if they took it down, and then its writer reads why", async () => {
     const { id } = await hide(kind);
-    expect(await decide(id, true)).toEqual({ writer });
+    expect(await decide(id, true)).toEqual({ writer, reason: "scam" });
     expect(await post.read()).toMatchObject({ hiddenAt: expect.any(Date), hiddenById: rae, hiddenReason: "scam" });
     expect(await db.reportOutcome.findMany({ select: { userId: true, kind: true, outcome: true } })).toEqual([{ userId: reporter, kind: post.outcome, outcome: "taken_down" }] as never);
     expect([await reports(), (await held()).length]).toEqual([0, 0]);
     expect(await actions()).toEqual(["ai.decide", "held.keep_hidden", "post.hide"]);
+    expect(await notices()).toEqual([{ kind: "post_hidden", reason: null }, { kind: "message_taken_down", reason: "scam" }]);
     expect(await decide(id, false)).toBe("gone");
   });
 });
@@ -279,7 +281,7 @@ describe("a decision on a post while an account it is about is being deleted", (
     await POSTS[kind].report();
     expect(await meet(lockOf(kind), look, () => leave(writer))).toEqual([1, { purgeAfter: expect.any(Date) }]);
     expect(await POSTS[kind].read()).toMatchObject({ hiddenAt: expect.any(Date), hiddenById: null });
-    expect([await notices(), await status(writer)]).toEqual([[{ kind: "post_hidden", reason: "scam" }], "pending_deletion"]);
+    expect([await notices(), await status(writer)]).toEqual([[{ kind: "post_hidden", reason: null }], "pending_deletion"]);
   });
 
   it.each(kinds)("a person takes a %s down and tells its reporter, who then leaves", async kind => {
@@ -312,7 +314,7 @@ describe("a decision on a post while an account it is about is being deleted", (
 
   it.each(kinds)("a person puts a hidden %s back and tells its writer, who then leaves", async kind => {
     const { id } = await hide(kind);
-    expect(await meet(lockOf(kind), () => decide(id, false), () => leave(writer))).toEqual([{ writer }, { purgeAfter: expect.any(Date) }]);
+    expect(await meet(lockOf(kind), () => decide(id, false), () => leave(writer))).toEqual([{ writer, reason: "scam" }, { purgeAfter: expect.any(Date) }]);
     expect((await notices()).map(({ kind }) => kind)).toEqual(["post_hidden", "post_back"]);
     expect(await status(writer)).toBe("pending_deletion");
   });
@@ -374,10 +376,39 @@ describe("a decision on a post while an account it is about is being deleted", (
     const { id } = await db.heldPost.create({ data: { kind: "talk", postId: talkId, aiCallId: "none", hiddenAt: ago(1) } });
     await leave(leaving);
     const request = await db.deletionRequest.findFirstOrThrow({ where: { userId: leaving, purgedAt: null } });
-    expect(await meet(talkId, () => decide(id, true), () => finishDeletion(db, request.id, leaving, later(15), "test"))).toEqual([{ writer: leaving }, true]);
+    expect(await meet(talkId, () => decide(id, true), () => finishDeletion(db, request.id, leaving, later(15), "test"))).toEqual([{ writer: leaving, reason: "scam" }, true]);
     expect([await db.talk.count({ where: { id: talkId } }), await db.talkReport.count({ where: { userId: leaving } }), await status(leaving)]).toEqual([0, 0, "deleted"]);
     expect(await db.heldPost.findUniqueOrThrow({ where: { id } })).toMatchObject({ decision: "kept_hidden", decidedById: rae });
   });
+});
+
+it.each(kinds)("leaves a hidden %s to the Owner while they have a case about its words", async kind => {
+  const { id } = await hide(kind), before = (await inside(waitingCounts)).held, { id: postId } = POSTS[kind];
+  await db.$transaction(tx => lockWords(tx, { kind, id: postId, lockedKey: `locked/words/${kind}/${crypto.randomUUID()}.txt`, sentAt: ago(6), writerId: writer, aiCallId: null }, new Date()));
+  expect([(await queue()).posts, (await inside(waitingCounts)).held]).toEqual([[], before - 1]);
+  expect([await decide(id, true), await decide(id, false)]).toEqual(["gone", "gone"]);
+  expect([await POSTS[kind].read(), (await held()).length]).toMatchObject([{ hiddenAt: expect.any(Date), hiddenById: null }, 1]);
+  // Once the Owner says that it isn't harm, it waits for staff like any other.
+  await db.childSafetyCase.updateMany({ where: { subjectId: postId, notHarmAt: null }, data: { notHarmAt: new Date(), notHarmById: "owner" } });
+  expect((await queue()).posts!.map(post => post.id)).toEqual([id]);
+  expect(await decide(id, false)).toEqual({ writer, reason: "scam" });
+});
+
+it.each(kinds)("counts a report on a %s only while it shows", async kind => {
+  const counted = async () => (await inside(waitingCounts)).reports, before = await counted();
+  await POSTS[kind].report();
+  expect(await counted()).toBe(before + 1);
+  // Nor while what it answers is down.
+  const above = kind === "answer" ? (data: object) => db.playerReview.update({ where: { id: review }, data }) : kind === "reply" ? (data: object) => db.talk.update({ where: { id: "hidetalk" }, data }) : null;
+  if (above) {
+    await above({ hiddenAt: ago(1), hiddenById: rae, hiddenReason: "other" });
+    expect(await counted()).toBe(before);
+    await above({ hiddenAt: null, hiddenById: null, hiddenReason: null });
+  }
+  // One that our AI hid waits in Held, and its report is still there.
+  await POSTS[kind].say(BAD);
+  await look();
+  expect([await counted(), await reports(), (await held()).length]).toEqual([before, 1, 1]);
 });
 
 it("gives two people deciding at once one answer, and puts back nothing a person hid", async () => {
@@ -397,7 +428,7 @@ it("keeps the call and what it cost when the hiding goes wrong, and goes on with
   for (const kind of ["review", "talk"] as const) { await POSTS[kind].say(BAD); await POSTS[kind].report(); }
   await db.$executeRaw`ALTER TABLE "HeldPost" ADD CONSTRAINT "test_no_review" CHECK (kind <> 'review') NOT VALID`;
   try {
-    await expect(look({ name: "fake", decide: async ask => ({ ...await createFakeDecisions().decide(ask), costMicros: 7 }) })).rejects.toThrow("went wrong for 1 of 2 cases");
+    await expect(look({ name: "vendor", most: () => 7, decide: async ask => ({ ...await createFakeDecisions().decide(ask), costMicros: 7 }) })).rejects.toThrow("went wrong for 1 of 2 cases");
   } finally {
     await db.$executeRaw`ALTER TABLE "HeldPost" DROP CONSTRAINT "test_no_review"`;
   }
@@ -432,7 +463,7 @@ it("leaves out one deleted while the list was being read", async () => {
 it("lists them in Held with what the AI found, and leaves out one its writer deleted", async () => {
   const { id } = await hide("talk");
   const { name } = await db.user.findUniqueOrThrow({ where: { id: writer } });
-  const row = { id, kind: "talk", name, game: GAMES[0].name, title: "Tips", words: BAD, since: expect.any(String), ai: { state: "sure", verdict: "no", saw: "scam" }, own: null };
+  const row = { id, postId: expect.any(String), version: expect.any(String), kind: "talk", name, game: GAMES[0].name, title: "Tips", words: BAD, since: expect.any(String), ai: { state: "sure", verdict: "no", saw: "scam" }, own: null };
   expect((await queue()).posts).toEqual([row] as never);
   expect(await queue("?show=posts")).toMatchObject({ show: "posts", rows: [], posts: [row] });
   expect((await queue("?show=links")).posts).toEqual([]);

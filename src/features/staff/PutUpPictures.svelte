@@ -4,13 +4,13 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
-  import Button from "../../lib/ui/Button.svelte";
   import FieldError from "../../lib/ui/FieldError.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
   import BlurredPicture from "./BlurredPicture.svelte";
+  import LockButton from "./LockButton.svelte";
   import ReasonCard from "./ReasonCard.svelte";
   import type { PutUp } from "./rooms/child-safety.browser.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
@@ -61,8 +61,7 @@
         {:else}
           <BlurredPicture src={first?.src ?? "/media/" + key} title={w[kind](name)} />
           {#if said[kind]}<FieldError text={said[kind]} />{/if}
-          <Button wide variant="remove" state={busy === kind ? "busy" : busy ? "disabled" : "rest"} busyWord={shell.saving}
-            onclick={event => { opener = event.currentTarget as HTMLElement; ask = kind; }}>{w.lock}</Button>
+          <LockButton state={busy === kind ? "busy" : busy ? "disabled" : "rest"} onclick={event => { opener = event.currentTarget as HTMLElement; ask = kind; }} />
         {/if}
       {/each}
     </Tile>
@@ -77,7 +76,6 @@
   /* Pictures can make this column taller than any window. Stuck in place, its last button could not be scrolled to. */
   :global(.staff aside:has([data-put-up])) { position: static; }
   div :global(button) { scroll-margin-block: calc(var(--top-row-height) + var(--space-2)) var(--space-2); }
-  div :global(.remove) { color: var(--coral-light); line-height: var(--line-tight); }
   b { font-weight: var(--weight-strong); }
   p:focus { outline: none; }
 </style>
