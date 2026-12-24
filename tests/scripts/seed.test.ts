@@ -8,7 +8,7 @@ import { describe, expect, it } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { isSample } from "../../src/features/creators/samples.ts";
-import { CHANNELS, CREATORS, CREATOR_MONTH, FAN_CLIPS, seedCreatorMoney } from "../../scripts/seed-creators.ts";
+import { CHANNELS, CREATORS, CREATOR_MONTH, FAN_CLIPS, POOL_ASKS, seedCreatorMoney } from "../../scripts/seed-creators.ts";
 import { monthOf } from "../../src/features/money/calendar.ts";
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -133,15 +133,15 @@ describe("what the seed puts in", () => {
   it("gives every route-addressed fixture a fixed id the router accepts", () => {
     const rows = [...TASTES, ...REVIEWS, ...TALKS, ...REPLIES, ...HELP_THREADS, ...HELP_MESSAGES, ...MOD_ADDRESSED, ...CASE_PEOPLE, WEEK_PERSON,
       ...STORE_PEOPLE, ...EXTRAS, ...EXTRA_DRAFTS, RETIRED, ACHIEVEMENT_DRAFT, RACE_EXTRA, ...RACE_AWARDS, ...MONEY_PEOPLE, ...MONEY_EXTRAS,
-      ...CREATORS, ...FAN_CLIPS, ...CHANNELS, ...CHANNELS.map(({ postId }) => ({ id: postId }))];
-    expect(new Set(rows.map(row => row.id)).size).toBe(138);
+      ...CREATORS, ...FAN_CLIPS, ...CHANNELS, ...CHANNELS.map(({ postId }) => ({ id: postId })), ...Object.values(POOL_ASKS).map(id => ({ id }))];
+    expect(new Set(rows.map(row => row.id)).size).toBe(140);
     for (const { id } of rows) expect(match(id), id).toBe(true);
   });
 
   it("never updates or deletes rows through append-only Prisma delegates", () => {
     const source = ["seed-preview", "seed-store", "seed-money", "seed-creators"].map(name => readFileSync(join(ROOT, `scripts/${name}.ts`), "utf8")).join("\n");
     const delegates = [
-      "fanClipSent", "lockedPostDeleted", "poolVersion", "playerCounted", "creatorStatement", "creatorHold", "creatorHoldPlayer",
+      "fanClipSent", "lockedPostDeleted", "poolVersion", "playerCounted", "creatorStatement", "creatorLine", "creatorHold", "creatorHoldPlayer",
       "membershipPayment", "membershipStart", "gamePull", "playPass", "playSession", "playBeat", "gameReview",
       "makerAgreement", "wishlistMail", "journalEntry", "gameReviewPart", "textSent", "decisionDay", "decisionOutcome",
       "staffRecord", "aiCall", "staffNote", "staffLookOver", "moderationNotice", "bannedPhone",

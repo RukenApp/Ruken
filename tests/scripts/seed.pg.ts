@@ -17,7 +17,7 @@ import {
   STAFF_PEOPLE, MOD_PEOPLE, CASE_PEOPLE, WEEK_PERSON, MAKERS, MEMBERS, MONEY_GAMES, MONEY_PEOPLE, MONEY_PLAYERS, STORE_GAMES, STORE_PEOPLE,
   STORE_PLAYERS, TEST_EMAIL_DOMAIN, CREATOR_PEOPLE,
 } from "../../scripts/seed-preview.ts";
-import { FAN_CLIPS, unchangedClips } from "../../scripts/seed-creators.ts";
+import { FAN_CLIPS, POOL_ASKS, unchangedClips } from "../../scripts/seed-creators.ts";
 import { match } from "../../src/params/id.ts";
 import { fakeStreams } from "../../src/features/creators/fake-streams.ts";
 import { MONEY_DISPUTE, MONEY_LOGINS, moneyId } from "../../scripts/seed-money.ts";
@@ -27,6 +27,7 @@ import { checkMonth } from "../../src/features/money/daily.ts";
 import { fakePayouts } from "../../src/features/money/fake-payouts.ts";
 import { PAY_STATES, payState } from "../../src/features/money/pay-state.ts";
 import { readyNow } from "../../src/features/money/store/cash-out.ts";
+import { answerPool } from "../../src/features/money/store/creator-pool.ts";
 import { postDisputes } from "../../src/features/money/store/disputes.ts";
 import { fakeRows } from "../../src/features/money/store/fake-rows.ts";
 import { readStatement } from "../../src/features/money/store/statements.ts";
@@ -642,7 +643,9 @@ describe("the preview seed, on Postgres", () => {
     expect((await db.query(`SELECT count(*)::int AS bare FROM "JournalEntry" e WHERE NOT EXISTS (SELECT 1 FROM "JournalLine" l WHERE l."entryId"=e.id)`)).rows).toEqual([{ bare: 0 }]);
     // Every date of the money is behind us, or so far ahead that it never comes.
     expect((await db.query(`SELECT x.what FROM (SELECT 'way' AS what, "addedAt" AS at FROM "PayoutWay" UNION ALL SELECT 'dispute', "respondBy" FROM "MoneyDispute"
-      UNION ALL SELECT 'paid', at FROM "MoneyIn" UNION ALL SELECT 'ask', "askedAt" FROM "ShareAsk" UNION ALL SELECT 'played', day FROM "PlayDay") x
+      UNION ALL SELECT 'paid', at FROM "MoneyIn" UNION ALL SELECT 'ask', "askedAt" FROM "ShareAsk" UNION ALL SELECT 'played', day FROM "PlayDay"
+      UNION ALL SELECT 'pool', "askedAt" FROM "PoolAsk" UNION ALL SELECT 'hold', at FROM "MoneyHold"
+      UNION ALL SELECT 'brought', at FROM "PlayerBrought" UNION ALL SELECT 'counted', at FROM "PlayerCounted") x
       WHERE x.at >= '2026-12-01T00:00:00Z' AND x.at < '2099-01-01T00:00:00Z'`)).rows).toEqual([]);
     // October's sales and memberships wait to be shared.
     const accounts = Object.fromEntries((await db.query(`SELECT account, sum(amount)::int AS cents FROM "JournalLine" GROUP BY account HAVING sum(amount) <> 0`)).rows
@@ -865,14 +868,18 @@ describe("the preview seed, on Postgres", () => {
     for (const table of TABLES) expect(second[table]!.length).toBeGreaterThan(0);
   }, 60_000);
 
-  it("leaves a deleted draft, a removed mark and a changed switch alone on a shared preview", () => inOwn(async prisma => {
+  it("preserves a deleted draft, a removed mark, a changed switch and a pool answer on a shared preview", () => inOwn(async prisma => {
     await seed(prisma);
     const draft = FAN_CLIPS.find(clip => clip.state === "draft")!;
     expect(await unchangedClips(prisma)).toHaveLength(7);
     await prisma.creatorPost.update({ where: { id: draft.id }, data: { state: "deleted" } });
     await prisma.creatorMark.deleteMany({ where: { kind: "save" } });
     await prisma.gamePulse.delete({ where: { gameId: "seed-money-lantern" } });
+    const askId = POOL_ASKS.openId, userId = moneyId("wilhelmina"), answered = "2026-11-13T18:00:00Z";
+    expect(await asRequest(prisma as unknown as AppClient, () => answerPool(askId, userId, "no", at(answered)))).toBe("open");
     await seed(prisma);
+    expect(await prisma.poolAnswer.findUniqueOrThrow({ where: { askId_userId: { askId, userId } } }))
+      .toMatchObject({ answer: "no", answeredAt: new Date(answered) });
     const clips = await unchangedClips(prisma);
     expect(clips).toHaveLength(6);
     const keys: string[] = [];

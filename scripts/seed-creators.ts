@@ -121,6 +121,7 @@ export async function seedCreators(db: PrismaClient, gameId: string, offGameId: 
 
 const studio = moneyId("lantern"), partner = moneyId("wilhelmina");
 export const CREATOR_MONTH = toMonth("2026-08");
+export const POOL_ASKS = { askId: idOf("pool"), openId: idOf("change") };
 const holdAt = new Date("2026-11-12T18:00:00Z");
 const pool = { studioUserId: studio, percent: 10, clips: 50 };
 
@@ -129,7 +130,7 @@ const pool = { studioUserId: studio, percent: 10, clips: 50 };
 export async function seedCreatorMoney(db: PrismaClient, players: readonly { id: string }[], now: number) {
   const november = monthOf(holdAt.getTime());
   if (november >= monthOf(now)) throw new Error("The creator seed needs November 2026 to be over.");
-  const askId = idOf("pool"), openId = idOf("change");
+  const { askId, openId } = POOL_ASKS;
   await db.$transaction(async own => {
     const tx = own as unknown as LedgerTx;
     await lockLedger(tx);
@@ -164,6 +165,7 @@ export async function seedCreatorMoney(db: PrismaClient, players: readonly { id:
     const held = await holdCreator(tx, { creator: reed.id, studio, month: CREATOR_MONTH, people: [players[4]!.id], says: "plays", owed },
       "seed-staff-money", holdAt);
     if (typeof held === "string" || held.cents !== owed) throw new Error("Expected to hold Reed's $1.12 from Lantern.");
+    // Keep openId in November with the hold. If /jobs/sweep-commands runs, forgetAsks() closes it. A rerun preserves that change.
     await tx.poolAsk.create({ data: { ...pool, id: openId, clips: 70, askedAt: holdAt, answers: {
       create: [{ userId: studio, answer: "yes", answeredAt: holdAt }, { userId: partner }],
     } } });
