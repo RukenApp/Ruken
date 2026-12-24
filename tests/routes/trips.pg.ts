@@ -75,8 +75,8 @@ async function open(path: string, signedIn: boolean, frames: Load[], page: Load,
 }
 
 const openFeed = (signedIn: boolean) => open("/feed", signedIn, [everyPage as Load], feed as Load);
-const openGame = (signedIn: boolean) =>
-  open("/g/test-bloom", signedIn, [everyPage as Load, gameFrame as Load], gamePage as Load, { slug: "test-bloom" });
+const openGame = (signedIn: boolean, slug = "test-bloom") =>
+  open("/g/" + slug, signedIn, [everyPage as Load, gameFrame as Load], gamePage as Load, { slug });
 
 test.each([["signed out", false, 4], ["signed in", true, 16]] as const)("the feed, %s", async (_, signedIn, most) => {
   const { trips, answer } = await openFeed(signedIn);
@@ -87,5 +87,11 @@ test.each([["signed out", false, 4], ["signed in", true, 16]] as const)("the fee
 test.each([["signed out", false, 18], ["signed in", true, 27]] as const)("a game page, %s", async (_, signedIn, most) => {
   const { trips, answer } = await openGame(signedIn);
   expect(answer).toMatchObject({ signedIn, game: { state: "ready", slug: "test-bloom" }, reviews: { slug: "test-bloom" }, talks: { slug: "test-bloom" } });
+  expect(trips).toBe(most);
+});
+
+test.each([["signed out", false, 18], ["signed in", true, 27]] as const)("the page of a game with a store, %s", async (_, signedIn, most) => {
+  const { trips, answer } = await openGame(signedIn, "test-store-frog");
+  expect(answer).toMatchObject({ signedIn, game: { state: "ready" }, storeTile: { state: "ready", pass: { code: "season-2-pass" } } });
   expect(trips).toBe(most);
 });
