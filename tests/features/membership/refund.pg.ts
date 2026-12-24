@@ -1,10 +1,13 @@
-import { afterAll, beforeAll, expect, it } from "bun:test";
+import { afterAll, beforeAll, expect, it, spyOn } from "bun:test";
 import { seed, STORE_PEOPLE } from "../../../scripts/seed-preview.ts";
 import { inboxNew, inboxPage } from "../../../src/features/inbox/inbox.ts";
 import { fakeRefunds } from "../../../src/features/membership/fake-refunds.ts";
 import { finishRefund, finishRefunds, membershipOf, refundsOf, startRefund, type Refunds } from "../../../src/features/membership/membership.ts";
 import { membershipRepository } from "../../../src/features/membership/repository.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { POST as cancel } from "../../../src/routes/api/membership/cancel/+server.ts";
+import { POST as keep } from "../../../src/routes/api/membership/keep/+server.ts";
+import { POST as refund } from "../../../src/routes/api/membership/refund/+server.ts";
 import { POST as hourly } from "../../../src/routes/jobs/sweep-commands/+server.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
@@ -39,12 +42,13 @@ const lost = () => Promise.reject(new Error("no answer"));
 
 const charge = (userId: string, id = "charge-" + userId, periodStart = now, periodEnd = until) => db.membershipCharge.create({ data: {
   id, userId, provider: "fake", providerPaymentId: "pay:" + id, cents: 999, periodStart, periodEnd, paidAt: periodStart } });
-/** Someone who pays, with one payment for the days they are in. */
-async function member(userId: string, row: object = {}) {
+/** Someone who pays, with one payment for the days they are in: 20 of them, from `start`. */
+async function member(userId: string, row: object = {}, start = now) {
+  const end = new Date(+start + 20 * DAY);
   await db.user.create({ data: { id: userId, email: userId + "@test.ruken.invalid", name: "Dana" } });
   await db.premiumMembership.create({ data: {
-    userId, provider: "fake", providerSubscriptionId: "sub:" + userId, plan: "monthly", state: "active", currentPeriodEnd: until, ...row } });
-  await charge(userId);
+    userId, provider: "fake", providerSubscriptionId: "sub:" + userId, plan: "monthly", state: "active", currentPeriodEnd: end, ...row } });
+  await charge(userId, undefined, start, end);
 }
 /** A payment of theirs that went back at that moment. */
 async function before(userId: string, at: Date) {
@@ -307,6 +311,27 @@ it("offers nothing in production, to an account that is leaving, or after ten pr
   for (let i = 0; i < 10; i++) await service.press("live", "keep");
   expect(await service.refund("live")).toEqual({ limited: expect.any(Number) });
   expect([(await kept("live")).started, (await kept("leaver")).started, keys]).toEqual([[], [], []]);
+});
+
+it.each([false, true])("Cancel, Keep and Refund ask nobody outside at their own addresses (production %p)", async production => {
+  // The addresses read the real time, so this payment is for the days around it.
+  const userId = "at-the-address-" + production, start = new Date(), until = new Date(+start + 20 * DAY).toISOString();
+  await member(userId, {}, start);
+  const locals = { viewer: { userId }, root: { ...root, auth: { ...root.auth, production } } }, still = { ...paid, until, back: production ? 0 : 999 };
+  const sent = spyOn(globalThis, "fetch").mockImplementation((() => { throw new Error("no request may leave"); }) as never);
+  try {
+    for (const [name, POST, said] of [
+      ["cancel", cancel, { state: "canceling", until }], ["keep", keep, still], ["refund", refund, production ? still : refunded.result],
+    ] as const) {
+      const url = new URL("/api/membership/" + name, "https://test.ruken.invalid");
+      const headers = { origin: url.origin, "content-type": "application/json", "Idempotency-Key": crypto.randomUUID() };
+      const request = new Request(url, { method: "POST", headers, body: "{}" });
+      const response = await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => POST({ request, url, locals } as never) });
+      expect([name, response.status, await response.json()]).toEqual([name, 200, said]);
+    }
+    expect(sent).not.toHaveBeenCalled();
+  } finally { sent.mockRestore(); }
+  expect((await kept(userId)).refunds).toHaveLength(production ? 0 : 1);
 });
 
 it("leaves every extra with the member who had their money back", async () => {
