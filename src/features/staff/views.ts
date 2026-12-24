@@ -83,6 +83,10 @@ export function age(since: string, now: number, locale: string) {
   return new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "long" }).format(Math.floor(minutes / size));
 }
 
+/** How long something took, in whole hours, or in minutes when it was less than one. */
+export const lasted = (seconds: number, locale: string) =>
+  new Intl.NumberFormat(locale, { style: "unit", unit: seconds >= 3600 ? "hour" : "minute", unitDisplay: "long" }).format(seconds >= 3600 ? Math.floor(seconds / 3600) : Math.max(1, Math.floor(seconds / 60)));
+
 /** The reasons a page can be reported and taken down for, as its reporter read them. Its owner reads the same ones back. */
 export const pageReasons = (locale: string): Record<string, string> => ({ ...pickProfileWords(locale).pageReport.reasons, other: pickStaffWords(locale).reasons.other });
 export const choicesOf = (reasons: Record<string, string>) => Object.entries(reasons).map(([value, title]) => ({ value, title }));

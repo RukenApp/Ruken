@@ -3,6 +3,7 @@ import { csvCell, csvFile } from "../../lib/csv.ts";
 import type { StaffWords } from "../../lib/words/staff/index.ts";
 import { pickGetHelpWords } from "../../lib/words/gethelp/index.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
+import { pickMoneyWords } from "../../lib/words/money/index.ts";
 import { dollars, monthOf, pageReasons } from "./views.ts";
 import type { RecordLine, RecordShow } from "../record/record.browser.ts";
 import { SECOND_YES } from "./rooms/asks.browser.ts";
@@ -17,8 +18,10 @@ export type RoomLine = Pick<RecordLine, "id" | "at" | "actor" | "actorName" | "j
   gave?: string;
   /** What was said about someone's call. False is also the Owner's coming back. */
   agreed?: boolean;
-  /** The limit a line about the AI's limit set, or was about. */
+  /** The limit a line about the AI's limit set, or was about, or the money that a hold took. */
   cents?: number;
+  /** How many accounts brought held money, or 0 for a whole share. */
+  accounts?: number;
   /** The codes picked as reasons, each with the part of a game it is about when it was sent back. */
   reasons: { code: string; part?: string }[];
 };
@@ -58,7 +61,7 @@ export const DID = {
   "staff.add": "added", "staff.job": "job", "staff.reset": "reset", "staff.pause": "paused", "staff.let_back": "letIn", "staff.alone": "alone", "staff.end": "tookOff",
   "staff.tick": "ticked", "staff.untick": "unticked", "staff.put_back": "returned", "staff.look_over": "agreed",
   "practice.call": "practised", "how.edit": "page", "how.take": "tookChange", "how.leave": "leftChange", "refund.done": "refund", "refund.also": "refundToo", "refund.refused": "refundNo", "refund.ask": "asked", "owner.away": "away",
-  "month.check": "monthChecked", "month.file": "savedBooks", "month.final": "monthClosed",
+  "month.check": "monthChecked", "month.file": "savedBooks", "month.final": "monthClosed", "dispute.fight": "disputeFought", "dispute.give_back": "disputeGiven", "hold.make": "moneyHeld", "hold.pay": "moneyLetGo", "hold.fake": "moneyFake",
 } as const satisfies Record<string, keyof StaffWords["record"]["did"]>;
 /** The other sentence of an action that can be a yes or a no. */
 const DISAGREED: Partial<Record<string, keyof StaffWords["record"]["did"]>> = { "ai.spot_check": "disagreedAi", "staff.look_over": "disagreed", "owner.away": "home" };
@@ -66,9 +69,9 @@ const DISAGREED: Partial<Record<string, keyof StaffWords["record"]["did"]>> = { 
 type Asked = keyof StaffWords["record"]["asks"];
 /**
  * The kind of ask a line in each room is about, as `KINDS` says. An ask in Set up is about a switch, whose name is its kind. A room for money has
- * more than one kind, so what it is about tells which.
+ * more than one kind, so what it is about tells which. Held money has two, and `money_hold` says no more than both do.
  */
-export const ASKED_IN: Readonly<Record<string, Asked>> = { safety: "ban", find: "refund", ai: "ai_limit" }, ASKED_ABOUT: Readonly<Record<string, Asked>> = { month: "money_final" };
+export const ASKED_IN: Readonly<Record<string, Asked>> = { safety: "ban", find: "refund", ai: "ai_limit" }, ASKED_ABOUT: Readonly<Record<string, Asked>> = { month: "money_final", dispute: "money_give_back", hold: "money_hold" };
 const ASKS: readonly string[] = ["ask.make", "ask.refuse", "ask.take_back", "refund.ask"];
 /** What a line about an ask says was asked for, or undefined for any other line. `about` is the person, or the amount of a limit. */
 export function askedFor({ action, room, about: thing }: Pick<RoomLine, "action" | "room"> & Partial<Pick<RoomLine, "about">>, about: string, w: StaffWords) {
@@ -90,7 +93,7 @@ function reasonOf({ code, part }: RoomLine["reasons"][number], w: StaffWords, ki
   }
   if (kind === "extra" || kind === "achievement") return listingReasons(kind).find(reason => reason.code === code)?.staff;
   // A page has the reasons members pick from, and a strike a list of its own. The same code can say something else about another thing.
-  const first = kind === "page" ? pageReasons(w.locale) : kind === "account" ? w.standing.reasons : {};
+  const first = kind === "page" ? pageReasons(w.locale) : kind === "account" ? w.standing.reasons : kind === "hold" ? pickMoneyWords(w.locale).held.reasons : {};
   return own<string>(first, code) ?? own(w.reasons, code) ?? own(w.held.reasons, code) ?? own(pickGetHelpWords(w.locale).report.reasons, code);
 }
 
@@ -102,10 +105,10 @@ export function told(line: RoomLine, w: StaffWords) {
   const name = about?.kind === "switch" ? own<{ title: string }>({ ...w.setUp.switches, ...w.setUp.looks.switches }, about.name ?? "")?.title ?? null
     : about?.kind === "month" && about.name ? monthOf(about.name + "-15", w.locale) : about?.name ?? null;
   const amount = line.cents === undefined ? null : dollars(line.cents, w.locale);
-  const subject = amount !== null ? line.action === "ai.limit" ? amount : r.limitOf(amount) : !about ? "" : (own(r.about, about.kind) ?? r.about.other)(name);
+  const subject = amount !== null && about?.kind === "hold" ? r.heldOf(amount, name ?? r.about.account(null), line.accounts ?? 0) : amount !== null ? line.action === "ai.limit" ? amount : r.limitOf(amount) : !about ? "" : (own(r.about, about.kind) ?? r.about.other)(name);
   const did = line.agreed === false && DISAGREED[line.action] || own(DID, line.action), sentence = did && r.did[did];
   // An action with no sentence yet shows its own name, so no line is ever left out.
-  const said = !sentence ? who + " · " + line.action : typeof sentence === "string" ? sentence : sentence(who, askedFor(line, amount ?? subject, w) ?? subject);
+  const said = !sentence ? who + " · " + line.action : typeof sentence === "string" ? sentence : sentence(who, askedFor(line, about ? subject : amount ?? subject, w) ?? subject);
   const gave = line.gave && (own<{ name: string }>(w.ticks, line.gave) ?? own<{ name: string }>(w.jobs, line.gave))?.name;
   return {
     who, about: subject,

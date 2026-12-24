@@ -1,9 +1,10 @@
 import { chicagoDayOf, systemClock } from "../../../lib/clock.ts";
 import type { RateLimitResult } from "../../../lib/server/rate-limit.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
-import { recordLines, type Press, type RecordLine, type RecordShow, type See } from "../../record/record.ts";
+import { namesOf, recordLines, type Press, type RecordLine, type RecordShow, type See } from "../../record/record.ts";
 import { GameError } from "../../games/games.ts";
 import { empty, ownOf, type Decider, type Own, type Whose } from "../../actions/actions.ts";
+import { holdsNamed } from "../../money/money.ts";
 import { may, type Power } from "../jobs.ts";
 import { howTitle } from "./how.ts";
 import { codesFor, fileOf, LONGEST_SEARCH, MOST_SAVED, type RecordView, type RoomLine } from "../record-lines.ts";
@@ -54,15 +55,22 @@ async function reader(access: Access, { show, search = "" }: Ask) {
   return (cursor: string | null) => recordLines({ see, show, cursor, any });
 }
 
+/** Whose money each line about held money is about, how much it is and how many accounts brought it, by the line's id. */
+async function holdsIn(lines: RecordLine[]) {
+  const about = lines.filter(({ subjectKind }) => subjectKind === "hold"), holds = await holdsNamed([...new Set(about.map(({ subjectId }) => subjectId!))]), name = await namesOf(holds.map(({ studioUserId }) => studioUserId));
+  return new Map(about.flatMap(({ id, subjectId }) => holds.filter(hold => hold.id === subjectId).map(({ studioUserId, cents, accounts }) => [id, { name: name(studioUserId), held: { cents, accounts } }] as const)));
+}
+
 /** The lines as a screen reads them. */
 export async function roomLines(lines: RecordLine[]): Promise<RoomLine[]> {
-  const games = await gamesOf(lines);
+  const games = await gamesOf(lines), holds = await holdsIn(lines);
   return lines.map(({ id, at, actor, actorName, job, action, room, why, doneAlone, subjectKind, subjectId, subjectName, detail }) => ({
     id, at, actor, actorName, job, action, room, why, doneAlone,
-    about: subjectKind && { kind: subjectKind, name: subjectKind === "switch" || subjectKind === "month" ? subjectId : subjectName ?? games.get(subjectId!) ?? (subjectKind === "how" ? howTitle(subjectId!) : null) },
+    about: subjectKind && { kind: subjectKind, name: subjectKind === "hold" ? holds.get(id)?.name ?? null : subjectKind === "switch" || subjectKind === "month" ? subjectId : subjectName ?? games.get(subjectId!) ?? (subjectKind === "how" ? howTitle(subjectId!) : null) },
     ...(action === "staff.look_over" || action === "ai.spot_check") && { agreed: detail?.agreed === true },
     ...action === "owner.away" && { agreed: detail?.on === true },
     ...room === "ai" && detail?.cents !== undefined && { cents: Number(detail.cents) },
+    ...holds.get(id)?.held,
     ...action.startsWith("staff.") && { gave: detail?.tick ?? detail?.job },
     reasons: action === "game.send_back" ? Object.entries(detail ?? {}).map(([part, code]) => ({ part, code: String(code) }))
       : action === "listing.send_back" ? Object.keys(detail ?? {}).map(code => ({ code }))

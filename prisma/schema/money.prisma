@@ -749,6 +749,7 @@ model MoneyHold {
   period       String
   gameId       String?
   cents        Int
+  /// The key of the reason that everyone it is taken from reads.
   says         String
   state        MoneyHoldState @default(held)
   byId         String
@@ -756,9 +757,10 @@ model MoneyHold {
   at           DateTime       @db.Timestamptz
   endedAt      DateTime?      @db.Timestamptz
 
-  studio User            @relation(fields: [studioUserId], references: [id], onDelete: Restrict)
-  game   Game?           @relation(fields: [gameId], references: [id], onDelete: Restrict)
-  parts  MoneyHoldPart[]
+  studio   User               @relation(fields: [studioUserId], references: [id], onDelete: Restrict)
+  game     Game?              @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  parts    MoneyHoldPart[]
+  accounts MoneyHoldAccount[]
 
   @@index([state])
   @@index([studioUserId, period])
@@ -767,6 +769,19 @@ model MoneyHold {
 /// What one sharer's part of a hold is. Added, never changed or deleted. SQL: CHECK "MoneyHoldPart_cents_check",
 /// and "MoneyHoldPart_whole" checks at COMMIT that the parts add up to the hold.
 model MoneyHoldPart {
+  holdId String
+  userId String
+  cents  Int
+
+  hold MoneyHold @relation(fields: [holdId], references: [id], onDelete: Restrict)
+  user User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([holdId, userId])
+}
+
+/// What a hold took of what one account brought to the game. None when the hold is of a whole share. No page of a maker reads it. Added, never
+/// changed or deleted. SQL: CHECK "MoneyHoldAccount_cents_check", and "MoneyHoldAccount_whole" checks at COMMIT that they add up to the hold.
+model MoneyHoldAccount {
   holdId String
   userId String
   cents  Int

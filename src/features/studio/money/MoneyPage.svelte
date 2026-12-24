@@ -111,8 +111,14 @@
     {#each own?.held ?? [] as held (held.id)}
       <div class="panel group" data-held>
         <h2>{w.held.title(f.price(held.cents))}</h2>
-        <p>{w.held.why(held.says)}</p>
+        <p>{w.held.why(w.held.reasons[held.says])}</p>
         {#if !young}<p class="hint">{w.held.line}</p>{/if}
+      </div>
+    {/each}
+    {#each own?.fake ?? [] as fake (fake.id)}
+      <div class="panel group" data-fake>
+        <p>{w.held.fake(f.price(fake.cents))}</p>
+        <p class="hint">{f.monthYear(fake.month)}</p>
       </div>
     {/each}
     {#if many}

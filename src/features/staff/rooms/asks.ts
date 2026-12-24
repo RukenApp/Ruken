@@ -5,12 +5,14 @@ import { closable, closeForGood, lockComputers, STRIKE_REASONS, type StrikeReaso
 import { ownOf } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
 import { finishRefund, refundsOf, startRefund } from "../../membership/membership.ts";
-import { FINAL_ASK, finalStops, makeFinal, MonthDoesNotAddUp, toMonth } from "../../money/money.ts";
-import { namesOf, type Detail, type NewLine } from "../../record/record.ts";
+import { agreeToGiveBack, disputeCase, endHold, FINAL_ASK, finalStops, GIVE_BACK_ASK, heldMoney, HOLD_ASKS, makeFinal, MonthDoesNotAddUp, toMonth } from "../../money/money.ts";
+import { appendRecord, namesOf, type Detail, type NewLine } from "../../record/record.ts";
 import { may, type Power } from "../jobs.ts";
 import { aloneWith, changeLimit, memberThere, openAsks, turn, type Ask, type AskTx, type Settle, type TypedCode } from "../repository.ts";
-import { SECOND_YES, type AskKind, type AskRow, type AskSeat, type BanAsk, type CodeProblem, type FinalAsk, type LimitAsk, type RefundAsk, type SwitchAsk, type Waiting } from "./asks.browser.ts";
+import { SECOND_YES, type AskKind, type AskRow, type AskSeat, type BanAsk, type CodeProblem, type FinalAsk, type GiveBackAsk, type HoldAsk, type LimitAsk, type RefundAsk, type SwitchAsk, type Waiting } from "./asks.browser.ts";
 import { booksIn, finalSays, seenIn } from "./close.ts";
+import { giveBackOver, losingNow, tellToGiveBack } from "./disputes.ts";
+import { behindHold, holdOver, heldNotes } from "./holds.ts";
 import { REFUND_REASONS, type RefundReason } from "./refunds.browser.ts";
 import type { Access } from "./shell.ts";
 
@@ -47,6 +49,10 @@ const backOn = (name: SwitchAsk["kind"]): Kind => ({ ask: "set_up", yes: "set_up
     if (!await turn(tx, name, by, { off: false, why, at })) throw new GameError(shell.fresh, 409);
   } });
 
+/** A hold that ends with a second yes. Letting it go can let money leave, and so can the pool's. */
+const holdEnds = (end: keyof typeof HOLD_ASKS): Kind => ({ ask: "money_move", yes: "money_move", money: { code: true }, room: "money_held", did: "hold." + end, detail: ({ payload }) => ({ cents: Number(payload.cents) }),
+  run: (tx, { id, about }, at) => endHold(tx, about, end, id, at).catch(holdOver) });
+
 /** Every kind of ask. A new one is a line here, its words, and a press that calls `makeAsk`. */
 export const KINDS: Record<AskKind, Kind> = {
   ban: { ask: "ban_ask", yes: "ban_yes", room: "safety", did: "account.ban", detail: ask => ({ reason: strikeReason(ask) }), lock: lockComputers,
@@ -77,6 +83,14 @@ export const KINDS: Record<AskKind, Kind> = {
         throw new GameError(finalSays(month, "sums"), 409);
       }
     } },
+  // Coinflow is only told once both yeses are kept. If that stops half way, the daily job tells it.
+  [GIVE_BACK_ASK]: { ask: "money_move", yes: "money_move", money: { code: true }, room: "money", did: "dispute.give_back", detail: ({ payload }) => ({ cents: Number(payload.cents) }),
+    run: async (tx, { about }, at, _root, _by, line) => {
+      await agreeToGiveBack(tx, about, at).catch(giveBackOver);
+      await appendRecord(tx, line);
+    },
+    finish: ({ about }, root) => tellToGiveBack(root, about) },
+  [HOLD_ASKS.pay]: holdEnds("pay"), [HOLD_ASKS.fake]: holdEnds("fake"),
 };
 export const kindOf = (kind: string) => Object.hasOwn(KINDS, kind) ? kind as AskKind : null;
 
@@ -139,9 +153,28 @@ export const switchAsks = async (who: Who) =>
 export const finalAsks = async (who: Who & Pick<Access, "open">, month?: string) => !who.open("money_move") ? [] : Promise.all(
   (await waiting(who, FINAL_ASK, month, (row, ask) => ({ row, ask }))).map(async ({ row, ask }): Promise<FinalAsk> => ({ ...row, kind: FINAL_ASK, month: ask.about, seen: await seenIn(ask.payload), books: await booksIn(toMonth(ask.about)) })));
 
+/** The disputes to give back. Both people see where the money comes from, as the books have it now. */
+export const giveBackAsks = async (who: Who & Pick<Access, "open">, dispute?: string) => !who.open("money_move") ? [] : Promise.all(
+  (await waiting(who, GIVE_BACK_ASK, dispute, (row, ask) => ({ row, ask }))).map(async ({ row, ask }): Promise<GiveBackAsk> => {
+    const buyer = (await disputeCase(ask.about))?.buyerId, name = await namesOf(buyer ? [buyer] : []);
+    return { ...row, kind: GIVE_BACK_ASK, about: { id: "", name: buyer ? name(buyer) : null }, dispute: ask.about, cents: Number(ask.payload.cents), losing: await losingNow(ask.about, new Date(systemClock.epochMs())) };
+  }));
+
+/** Held money that someone asked to end, for those who may move money. */
+export async function holdAsks(who: Who & Pick<Access, "open">): Promise<HoldAsk[]> {
+  if (!who.open("money_move")) return [];
+  const asks = (await Promise.all(Object.values(HOLD_ASKS).map(kind => waiting(who, kind, undefined, (row, ask) => ({ row, ask, kind }))))).flat();
+  if (!asks.length) return [];
+  const held = await heldMoney(new Date(systemClock.epochMs())), name = await namesOf(held.map(({ studioUserId }) => studioUserId)), notes = await heldNotes(asks.map(({ ask }) => ask.about));
+  return asks.map(({ row, ask, kind }) => {
+    const hold = held.find(({ id }) => id === ask.about);
+    return { ...row, kind, about: { id: "", name: hold ? hold.game ?? name(hold.studioUserId) : null }, hold: ask.about, cents: Number(ask.payload.cents), says: hold?.says ?? null, note: notes.get(ask.about) ?? null, accounts: hold ? behindHold(hold) : [] };
+  });
+}
+
 /** Every ask that waits for this person alone: they can answer it, and nobody else at work can. */
 export async function asksOnlyFor(who: Who & Pick<Access, "open">): Promise<AskRow[]> {
-  const rows: AskRow[] = (await Promise.all([limitAsks(who), banAsks(who), refundAsks(who), switchAsks(who), finalAsks(who)])).flat(), asks = await openAsks(Object.keys(KINDS));
+  const rows: AskRow[] = (await Promise.all([limitAsks(who), banAsks(who), refundAsks(who), switchAsks(who), finalAsks(who), giveBackAsks(who), holdAsks(who)])).flat(), asks = await openAsks(Object.keys(KINDS));
   const only = await Promise.all(rows.map(async ({ id, kind, seat }) => {
     const ask = asks.find(one => one.id === id);
     if (!ask || seat !== "second") return seat === "alone";

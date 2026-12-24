@@ -1,6 +1,7 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { chicagoDayOf } from "../../lib/clock.ts";
 import type { Day, Month } from "./calendar.ts";
+import type { HoldReason } from "./holds.ts";
 import type { PayState } from "./pay-state.ts";
 import { RULES, rulesFor, type Rules } from "./rules.ts";
 import type { SharesOnMoney } from "./shares.ts";
@@ -69,8 +70,11 @@ export interface PoolShares {
 export const cameBackOf = (earlier: readonly { poolCents: bigint; backAtStart: boolean; backAtEnd: boolean }[]) =>
   sum(earlier.filter(({ backAtStart, backAtEnd }) => backAtStart && !backAtEnd).map(({ poolCents }) => poolCents));
 
-/** Shares one month's pool. The fans', the games' and what carries always add up to the pool. */
-export function sharePool({ poolCents, payments, play, carriedCents, cameBackCents, leftOut }: PoolMonth): PoolShares {
+/**
+ * Shares one month's pool. The fans', the games' and what carries always add up to the pool. `each` is told every amount that goes to a
+ * game, in billionths of a cent, and whose own payments it was: null for the money that goes by everyone's hours.
+ */
+export function sharePool({ poolCents, payments, play, carriedCents, cameBackCents, leftOut }: PoolMonth, each?: (gameId: string, userId: string | null, weight: bigint) => void): PoolShares {
   if (cameBackCents < 0n || payments.some(({ cents }) => cents < 0n)) throw new RangeError("Money that reached the pool can't be below zero");
   if (new Set(payments.map(({ id }) => id)).size < payments.length) throw new RangeError("A payment is in the pool twice");
   if ([...play, ...payments.flatMap(({ longPlay }) => longPlay ?? [])].some(({ seconds }) => !Number.isSafeInteger(seconds) || seconds < 0))
@@ -85,10 +89,14 @@ export function sharePool({ poolCents, payments, play, carriedCents, cameBackCen
 
   const weights = new Map<string, bigint>(), everyone = hoursOf(play), seconds = new Map(everyone);
   for (const gameId of everyone.keys()) weights.set(gameId, 0n);
-  /** Lets an amount follow some hours. False when there are none. */
-  function follow(amount: bigint, hours: ReadonlyMap<string, bigint>) {
+  /** Lets an amount of someone's follow some hours. False when there are none. */
+  function follow(amount: bigint, hours: ReadonlyMap<string, bigint>, whose: string | null) {
     const all = sum(hours.values());
-    for (const [gameId, played] of hours) add(weights, gameId, amount * played / all);
+    for (const [gameId, played] of hours) {
+      const weight = amount * played / all;
+      add(weights, gameId, weight);
+      each?.(gameId, whose, weight);
+    }
     return all > 0n;
   }
 
@@ -100,12 +108,12 @@ export function sharePool({ poolCents, payments, play, carriedCents, cameBackCen
     if (!longPlay) { add(own, userId, rest); continue; }
     const hours = hoursOf(longPlay);
     for (const [gameId, played] of hours) add(seconds, gameId, played);
-    if (!follow(rest, hours)) loose += rest;
+    if (!follow(rest, hours, userId)) loose += rest;
   }
   // One person's payments follow the same hours, so together they are one payment.
   const playOf = Map.groupBy(play, ({ userId }) => userId);
-  for (const [userId, rest] of own) if (!follow(rest, hoursOf(playOf.get(userId) ?? []))) loose += rest;
-  if (!follow(loose, everyone)) weights.set(CARRY, loose);
+  for (const [userId, rest] of own) if (!follow(rest, hoursOf(playOf.get(userId) ?? []), userId)) loose += rest;
+  if (!follow(loose, everyone, null)) weights.set(CARRY, loose);
 
   const pool = poolCents > 0n ? poolCents : 0n, wanted = sum(fanParts.values());
   const fans = wanted > pool ? shareOut(pool, fanParts) : fanParts;
@@ -233,7 +241,9 @@ export interface OwnPay {
   fixTax: boolean;
   taxDone: boolean;
   /** Theirs of what is held while a person looks. */
-  held: { id: string; cents: number; says: string }[];
+  held: { id: string; cents: number; says: HoldReason }[];
+  /** Theirs of what turned out to be from fake plays and went back to the pool, with the month it was of, for 90 days. */
+  fake: { id: string; cents: number; month: Month }[];
 }
 
 /** One studio's money, for its maker and whoever shares it. It holds nobody's id. */
@@ -244,7 +254,7 @@ export interface StudioMoney {
   open: { month: Month; cents: number; final: Day | null }[];
   /** All of this year's statements together, when the reader may see every one of them. */
   year: { cents: number; upTo: Month } | null;
-  statements: { id: string; month: Month; cents: number; /** `part`: some of it is held, or was let go and hasn't gone out. */ mine: "paid" | "waits" | "part" | "final"; paidOn: Day | null }[];
+  statements: { id: string; month: Month; cents: number; /** `part`: some of it is held, or was let go and hasn't gone out. `fake`: some went back to the pool. */ mine: "paid" | "waits" | "part" | "fake" | "final"; paidOn: Day | null }[];
   /** None for someone who shares it no more. */
   shares: SharesOnMoney["studios"][number] | null;
   /** One for each of the people in `shares`, in their order. Null too for someone an open ask would add. */
@@ -278,6 +288,8 @@ export interface StatementPage {
   /** `game` is the game's name, on the lines one made. `percents` is what Ruken kept of that game's sales, on its line. More than one only when the rates changed. */
   lines: (MoneyLine<number> & { game?: string; percents?: number[] })[];
   cents: number;
+  /** What of the reader's own part was from fake plays and went back to the pool. */
+  fake: number;
   /** `way` and `mine` are only the reader's own. `waits`: something is in the way of their pay. `part`: some of their part is held, or was let go and hasn't gone out. */
   people: { name: string | null; you: boolean; percent: number; cents: number; way: WayEnd | null; mine: "waits" | "part" | null; waits: Waits }[];
 }

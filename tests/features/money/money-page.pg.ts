@@ -49,7 +49,7 @@ describe("what a maker and whoever shares with them see", () => {
     expect({ asks, late, paused, under18, leastCents }).toEqual({ asks: [], late: null, paused: false, under18: false, leastCents: 2500 });
     expect(pay).toEqual({
       state: "ready", cents: 8225, way: { kind: "bank", last4: "6789" }, coming: "2026-11-16", days: { next: "2026-11-16", after: "2026-12-15" }, last: null, refusedOn: null,
-      onlyWay: true, unchecked: false, fixTax: false, taxDone: true, held: [{ id: moneyId("holdcomet"), cents: 271, says: "Some of these plays look like one person with many accounts. We're looking at them." }],
+      onlyWay: true, unchecked: false, fixTax: false, taxDone: true, held: [{ id: moneyId("holdcomet"), cents: 271, says: "plays" }], fake: [],
     });
     expect(studios).toHaveLength(1);
     // October's three Lantern oils and three Comet trails, 658 and 1,338 each, and 235 from the fan who stayed.
@@ -106,7 +106,7 @@ describe("what a maker and whoever shares with them see", () => {
 describe("one statement", () => {
   it("adds up, line by line and person by person, and says where only the reader's own part goes", async () => {
     const mine = (await statement("lantern", SEPTEMBER))!, theirs = (await statement("lantern", SEPTEMBER, "wilhelmina"))!;
-    expect(mine).toMatchObject({ month: SEPTEMBER, studio: "Test Lantern Workshop", finalOn: "2026-10-10", paid: null, coming: "2026-11-16", cents: 6684 });
+    expect(mine).toMatchObject({ month: SEPTEMBER, studio: "Test Lantern Workshop", finalOn: "2026-10-10", paid: null, coming: "2026-11-16", cents: 6684, fake: 0 });
     expect(mine.lines.map(({ percents }) => percents)).toEqual(mine.lines.map(({ key }) => key.startsWith("ruken:") ? [30] : undefined));
     expect(mine.lines.map(({ key }) => key.split(":")[0])).toEqual(["sales", "fees", "ruken", "sales", "fees", "ruken", "pool", "pool", "fans", "fan-back"]);
     // Each line of a game has the game's name as it is today.

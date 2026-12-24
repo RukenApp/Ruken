@@ -11,7 +11,7 @@ const stories = Object.values(entries).filter(entry => entry.title === "Studio/M
 const STATE: Record<string, [state: string, pay: string | null]> = {
   "nothing yet": ["nothing", "nothing"], "nothing yet, with a way to add a bank": ["nothing", "nothing"], "nothing yet, with a bank": ["nothing", "nothing"], off: ["nothing", "off"], "off, with shares and an ask": ["nothing", "off"], failed: ["failed", null], "only an ask": ["nothing", null],
   coming: ["coming", "ready"], "coming on another day than the 15th": ["coming", "ready"], paid: ["owed", "nothing"], paused: ["paused", "ready"], late: ["owed", "ready"], held: ["coming", "ready"],
-  "only an ask, answered": ["nothing", null], "asks, one of them answered": ["coming", "ready"], "sent, and not there after its payday": ["owed", "nothing"], "paid, but for a part that is held": ["owed", "nothing"],
+  "only an ask, answered": ["nothing", null], "asks, one of them answered": ["coming", "ready"], "sent, and not there after its payday": ["owed", "nothing"], "paid, but for a part that is held": ["owed", "nothing"], "paid, but for a part that went back": ["owed", "nothing"],
   "suspended, nothing yet": ["nothing", "suspended"], "under-18, while payday is paused": ["paused", "under-18"],
   "under-18, nothing yet": ["nothing", "nothing"], "shares asked": ["coming", "ready"], "shares that start next month": ["coming", "ready"], "two studios, long names and ten people": ["coming", "ready"],
 };
@@ -79,6 +79,10 @@ test("says why money waits, and one thing about it at a time", async ({ page }) 
   await expect(page.locator(".stat").first()).toHaveText(/On its way\s*\$353\.04/);
   await open(page, "paid, but for a part that is held");
   await expect(page.locator("[data-statements] li").first()).toContainText("November 2026 · part of your share waits");
+  await expect(page.locator("[data-held]")).toContainText("Why: We're checking this month's plays.");
+  await open(page, "paid, but for a part that went back");
+  await expect(page.locator("[data-statements] li").first()).toContainText("November 2026 · money went back to the makers' pool");
+  await expect(page.locator("[data-fake]")).toHaveText(/We looked, and the plays weren't real\. \$412\.00 went back to the makers' pool\.\s*November 2026/);
   await open(page, "suspended, nothing yet");
   await expect(money(page)).toContainText("No money yet");
   await expect(money(page)).not.toContainText("Your money waits");

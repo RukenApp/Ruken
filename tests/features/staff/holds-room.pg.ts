@@ -1,0 +1,270 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { addMonths, monthOf } from "../../../src/features/money/calendar.ts";
+import { moneyPage } from "../../../src/features/money/money.ts";
+import { deskRoom, holdsRoom, holdsRow, staffLoad, type Access } from "../../../src/features/staff/staff.ts";
+import type { HoldRow } from "../../../src/features/staff/rooms/holds.browser.ts";
+import { createFakeDecisions } from "../../../src/lib/server/ai-decisions.ts";
+import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
+import { asRequest } from "../../support/books.ts";
+import { codeApps, numbersNow, sealKey, wrongNumbers } from "../../support/code-app.ts";
+import { finalMonth, heldOf } from "../../support/final-month.ts";
+import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { atWork } from "../../support/press.ts";
+import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
+
+// Held payouts, the staff's room. The month is the one `finalMonth` makes: 1,175 cents shared 705 and 470, and `one` brought 671 of its game's 856.
+const origin = "http://localhost:5173", crew = { ava: "owner", sam: "lead", noor: "money", chip: "checker", lena: "read_only", kai: "help" } as const;
+type Who = keyof typeof crew;
+const people = Object.keys(crew) as Who[], idOf = (who: Who) => ("hold" + who).padEnd(24, "0");
+let database: TestDatabase, db: TestDatabase["prisma"], here: Record<Who, Awaited<ReturnType<typeof atWork>>>;
+const rootOf = (production = false) => ({ auth: { baseURL: origin, secret: "test", production }, staff: { sealKey }, ai: { decisions: createFakeDecisions(), writer: createOffWriter() }, pictures: { name: "off" }, files: new MemoryFileStore(), play: {} }) as unknown as App.Locals["root"];
+beforeAll(async () => {
+  database = await startTestDatabase();
+  db = database.prisma;
+  for (const who of people) await db.user.create({ data: { id: idOf(who), name: who, email: who + "@example.test" } });
+}, 60_000);
+afterAll(async () => { await database?.stop(); });
+beforeEach(async () => {
+  await db.rateLimit.deleteMany();
+  // Every test's books have the same people.
+  await db.user.updateMany({ where: { status: "deleted" }, data: { status: "active" } });
+  here = {} as typeof here;
+  for (const who of people) here[who] = await atWork(db, idOf(who), crew[who]);
+  await codeApps(db, ...people.map(idOf));
+});
+
+type Sent = { production?: boolean; from?: string };
+const event = (who: Who, method: "GET" | "POST" | "PUT", params: object, body?: object, { production = false, from = origin }: Sent = {}) => ({ params, url: new URL(origin), locals: { root: rootOf(production), viewer: { userId: idOf(who), name: who }, staff: here[who] },
+  request: new Request(origin, { method, body: body && JSON.stringify(body), headers: { origin: from, "content-type": "application/json" } }) }) as never;
+const reads = <T>(who: Who, power: "money_see" | "money_hold" | "every_job", read: (access: Access) => Promise<T>, production = false) => asRequest(db, () => staffLoad(event(who, "GET", {}, undefined, { production }), power, read));
+const room = (who: Who = "noor") => reads(who, "money_hold", access => holdsRoom(access));
+const row = async (who: Who = "noor"): Promise<HoldRow> => (await room(who)).rows[0]!;
+const line = (who: Who) => reads(who, "money_see", holdsRow);
+async function answered(run: () => Promise<Response> | Response) {
+  const response = await asRequest(db, async () => run()), raw = await response.text(), said = (raw ? JSON.parse(raw) : {}) as { says?: string; code?: string; cents?: number; done?: boolean };
+  return { status: response.status, ...said };
+}
+async function hold(who: Who, body: object, more?: Sent) {
+  const { POST } = await import("../../../src/routes/api/staff/money/holds/+server.ts");
+  return answered(() => POST(event(who, "POST", {}, body, more)));
+}
+async function end(who: Who, id: string, body: object, more?: Sent) {
+  const { PUT } = await import("../../../src/routes/api/staff/money/holds/[hold=id]/+server.ts");
+  return answered(() => PUT(event(who, "PUT", { hold: id }, body, more)));
+}
+async function answer(who: Who, id: string, body: object) {
+  const { PUT } = await import("../../../src/routes/api/staff/asks/[id=id]/+server.ts");
+  return answered(() => PUT(event(who, "PUT", { id }, body)));
+}
+const only = (...who: Who[]) => db.staffMember.updateMany({ where: { userId: { notIn: who.map(idOf) } }, data: { pausedAt: new Date() } });
+const NOTE = "Four new accounts, all at night.", LOOKED = "I looked at every account.";
+const ends = async (how: "pay" | "fake" = "pay", more: object = {}) => ({ end: how, why: LOOKED, code: await numbersNow(), alone: false, ...more });
+const yes = async (typed?: string) => ({ do: "yes", code: typed ?? await numbersNow() });
+const state = async (id: string) => (await db.moneyHold.findUniqueOrThrow({ where: { id } })).state;
+const lines = async (id: string) => (await db.staffRecord.findMany({ where: { subjectKind: "hold", subjectId: id }, orderBy: [{ at: "asc" }, { action: "asc" }] }))
+  .map(({ action, actorId, why, doneAlone, room }) => [action, people.find(who => idOf(who) === actorId), why, doneAlone, room]);
+const waiting = () => db.staffAsk.findMany({ where: { kind: { startsWith: "money_hold" }, answer: null } });
+/** What someone with a part in the studio reads about it. */
+const told = async (userId: string) => (await asRequest(db, () => moneyPage(userId, { on: true, open: true })))!.pay!.held.map(({ cents, says }) => [cents, says]);
+/** Holds the part `one` brought, as Chip. */
+const heldOne = (final: Awaited<ReturnType<typeof finalMonth>>) => heldOf(db, final, { game: final.game, people: [final.one] });
+/** Asks to end it, as Noor. */
+async function asked(id: string, how: "pay" | "fake" = "pay") {
+  expect(await end("noor", id, await ends(how))).toEqual({ status: 200, done: false });
+  return (await waiting())[0]!.id;
+}
+const MOVED = "This changed since it was asked. Look again, then ask again.", ALREADY = "Someone already asked for this. It waits for a second yes.", FRESH = "Someone changed this while you had it open. This is how it is now.";
+const GONE = "Someone this money goes to closed their account, so it can't be paid. It stays held.";
+
+describe("holding", () => {
+  it("is one press by one person, a Checker too, and everyone with a part reads the reason and never the note", async () => {
+    const { books, month, studio, sharer, game, one } = await finalMonth(db);
+    expect(await hold("chip", { studio, month, game, people: [one], reason: "plays", note: ` ${NOTE} `, owed: 1175 })).toEqual({ status: 200, cents: 671 });
+    const { id } = await db.moneyHold.findFirstOrThrow();
+    expect((await books.accounts())[`held:${id}`]).toBe(-671);
+    expect([await told(studio), await told(sharer)]).toEqual([[[403, "plays"]], [[268, "plays"]]]);
+    expect(JSON.stringify(await asRequest(db, () => moneyPage(studio, { on: true, open: true })))).not.toContain(NOTE);
+    expect(await lines(id)).toEqual([["hold.make", "chip", NOTE, false, "money_held"]]);
+    expect((await db.staffRecord.findFirstOrThrow({ where: { subjectId: id } })).detail).toEqual({ cents: 671, reason: "plays" });
+    const made = (await db.user.findUniqueOrThrow({ where: { id: one } })).createdAt.toISOString();
+    expect(await row("chip")).toMatchObject({ id, game: "A game", studio, month, cents: 671, says: "plays", note: NOTE, accounts: [{ made, cents: 671 }], gone: false, by: "chip", until: null, ask: null, asked: false });
+    // The room says when it was made and what it brought, and not whose it is.
+    expect(JSON.stringify(await room("chip"))).not.toContain(one);
+    // The page they pressed it on is an old one now.
+    expect(await hold("chip", { studio, month, game, people: [one], reason: "plays", note: NOTE, owed: 1175 })).toEqual({ status: 409, says: FRESH });
+    expect(await db.moneyHold.count()).toBe(1);
+  });
+
+  it("takes phone numbers out of the note", async () => {
+    const { month, studio } = await finalMonth(db);
+    expect((await hold("noor", { studio, month, reason: "check", note: "They called from +1 312 555 0100 about this.", owed: 1175 })).status).toBe(200);
+    const { note, accounts } = await row();
+    expect(note).toStartWith("They called from ");
+    expect(note).not.toContain("555");
+    // It is the whole share, so no account is named.
+    expect([accounts, await told(studio)]).toEqual([[], [[705, "check"]]]);
+  });
+
+  it("says why it can't be held", async () => {
+    const { month, studio, game, theirs, one, two } = await finalMonth(db), body = { studio, month, reason: "plays", note: NOTE, owed: 1175 }, already = { status: 409, says: "This money is held already." }, notFinal = { status: 409, says: "You can hold money once its month is final." };
+    expect(await hold("noor", { ...body, month: addMonths(month, 1) })).toEqual(notFinal);
+    // It is another studio's game.
+    expect(await hold("noor", { ...body, game: theirs })).toEqual(notFinal);
+    expect(await hold("noor", { ...body, game, people: ["nobody"] })).toEqual({ status: 409, says: FRESH });
+    expect((await hold("noor", { ...body, game, people: [one] })).cents).toBe(671);
+    expect(await hold("noor", { ...body, game, people: [one], owed: 504 })).toEqual(already);
+    expect((await hold("noor", { ...body, game, people: [one, two], owed: 504 })).cents).toBe(184);
+    // A cent of rounding is left of the game's 856.
+    expect((await hold("noor", { ...body, game, owed: 320 })).cents).toBe(1);
+    expect(await hold("noor", { ...body, game, owed: 319 })).toEqual(already);
+    expect((await hold("noor", { ...body, owed: 319 })).cents).toBe(319);
+    expect(await hold("noor", { ...body, owed: 0 })).toEqual(already);
+    expect(await db.moneyHold.count()).toBe(4);
+  });
+
+  it("refuses what it can't read, a reason that isn't one of ours, and a note that is empty or too long", async () => {
+    const { month, studio, game, one } = await finalMonth(db), body = { studio, month, game, people: [one], reason: "plays", note: NOTE, owed: 1175 };
+    for (const wrong of [{ note: " " }, { note: "a".repeat(301) }, { note: 5 }, { reason: "They cheat." }, { reason: "" }, { reason: 5 }, { why: NOTE }, { month: "2027-13" }, { studio: "" }, { studio: { not: "" } }, { game: null }, { people: [] }, { people: one }, { people: [5] },
+      { people: Array.from({ length: 101 }, (_, n) => "p" + n) }, { owed: -1 }, { owed: 1.5 }, { owed: "1175" }, { cents: 5 }]) expect((await hold("noor", { ...body, ...wrong })).status, JSON.stringify(wrong)).toBe(400);
+    // Accounts are ticked for one game.
+    expect((await hold("noor", { studio, month, people: [one], reason: "plays", note: NOTE, owed: 1175 })).status).toBe(400);
+    expect(await db.moneyHold.count()).toBe(0);
+  });
+
+  it("isn't there for someone who may not hold, nor while money is off", async () => {
+    const { month, studio } = await finalMonth(db), body = { studio, month, reason: "plays", note: NOTE, owed: 1175 }, { id } = await heldOf(db, { month, studio });
+    for (const who of ["lena", "kai"] as const) {
+      await expect(room(who)).rejects.toMatchObject({ status: 404 });
+      expect([(await hold(who, body)).status, (await end(who, id, await ends())).status]).toEqual([404, 404]);
+    }
+    // A Checker holds, and lets nothing go.
+    expect((await end("chip", id, await ends())).status).toBe(404);
+    for (const [more, status] of [[{ production: true }, 404], [{ from: "https://other.test" }, 403]] as const)
+      expect([(await hold("noor", body, more)).status, (await end("noor", id, await ends(), more)).status]).toEqual([status, status]);
+    await expect(reads("noor", "money_hold", access => holdsRoom(access), true)).rejects.toMatchObject({ status: 404 });
+    expect([await db.moneyHold.count(), await state(id), (await waiting()).length]).toEqual([1, "held", 0]);
+  });
+});
+
+describe("what the room says", () => {
+  it("has nothing in it when nothing is held", async () => {
+    await finalMonth(db);
+    expect(await room()).toMatchObject({ rows: [], can: true, two: true });
+    expect([await line("noor"), await line("lena")]).toEqual([{ n: 0, cents: 0, ask: null }, null]);
+  });
+
+  it("shows a Checker that someone asked, and not what they said, and the second person which accounts it is about", async () => {
+    const final = await finalMonth(db), { id } = await heldOne(final), ask = await asked(id), made = (await db.user.findUniqueOrThrow({ where: { id: final.one } })).createdAt.toISOString();
+    expect(await room("chip")).toMatchObject({ can: false, rows: [{ id, ask: null, asked: true }] });
+    expect(await row("noor")).toMatchObject({ asked: true, ask: { id: ask, seat: "own", mine: true } });
+    expect(await row("ava")).toMatchObject({ asked: true, ask: { id: ask, kind: "money_hold_paid", seat: "second", code: true, by: "noor", why: LOOKED, cents: 671, says: "plays", accounts: [{ made, cents: 671 }], hold: id } });
+    expect([await line("ava"), await line("noor")]).toEqual([{ n: 1, cents: 671, ask: "yours" }, { n: 1, cents: 671, ask: "asked" }]);
+    const asks = async (who: Who) => (await reads(who, "every_job", deskRoom)).asks.map(one => one.id);
+    expect([await asks("ava"), await asks("noor"), await asks("chip")]).toEqual([[ask], [], []]);
+  });
+
+  it("says how long its maker is suspended, while that runs and ends", async () => {
+    const { studio, month } = await finalMonth(db), now = Date.now(), until = new Date(now + 5 * 864e5);
+    await heldOf(db, { studio, month });
+    const holds = (when: Date | null) => db.accountHold.create({ data: { userId: studio, kind: when ? "days" : "for_good", reason: "other", madeById: idOf("ava"), fromAt: new Date(now - 864e5), until: when } });
+    await holds(until);
+    expect((await row()).until).toBe(until.toISOString());
+    await holds(null);
+    expect((await row()).until).toBeNull();
+    await db.$transaction([db.$executeRaw`SET LOCAL session_replication_role = replica`, db.$executeRaw`DELETE FROM "AccountHold" WHERE "userId" = ${studio}`]);
+  });
+});
+
+describe("ending one", () => {
+  it.each([["pay", "paid", "hold.pay", 0], ["fake", "fake", "hold.fake", -1175]] as const)("%s needs a second person and right numbers from both", async (how, ended, action, pool) => {
+    const final = await finalMonth(db), { books, studio, sharer } = final, { id } = await heldOf(db, final), open = monthOf(Date.now());
+    expect(await end("noor", id, await ends(how, { code: await wrongNumbers() }))).toEqual({ status: 409, code: "wrong" });
+    expect(await waiting()).toEqual([]);
+    const ask = await asked(id, how);
+    expect((await db.staffAsk.findUniqueOrThrow({ where: { id: ask } })).payload).toEqual({ cents: 1175, first: expect.arrayContaining([studio, sharer]) });
+    // Neither who asked nor a Checker says yes.
+    expect([(await answer("noor", ask, await yes(await numbersNow(1)))).status, (await answer("chip", ask, await yes())).status]).toEqual([404, 404]);
+    expect(await answer("ava", ask, await yes(await wrongNumbers()))).toMatchObject({ status: 409, code: "wrong" });
+    expect(await state(id)).toBe("held");
+    expect((await answer("ava", ask, await yes())).status).toBe(200);
+    const accounts = await books.accounts(), had = (userId: string) => accounts[`maker:${userId}:payable`] ?? 0;
+    expect([await state(id), accounts[`held:${id}`] ?? 0, had(studio), had(sharer)]).toEqual([ended, 0, how === "pay" ? -705 : 0, how === "pay" ? -470 : 0]);
+    expect((await books.accounts(`hold:${id}:${ended}`))[`pool:premium:${open}`] ?? 0).toBe(pool);
+    expect(await lines(id)).toEqual([["ask.make", "noor", LOOKED, false, "money_held"], [action, "ava", null, false, "money_held"]]);
+    expect((await room()).rows).toEqual([]);
+    expect(await end("sam", id, await ends())).toEqual({ status: 409, says: MOVED });
+  });
+
+  it("stays held after a no, and after it is taken back", async () => {
+    const { id } = await heldOf(db, await finalMonth(db));
+    expect((await answer("ava", await asked(id), { do: "no", why: "Look once more." })).status).toBe(200);
+    expect([await state(id), (await row()).asked]).toEqual(["held", false]);
+    expect((await end("sam", id, await ends("fake"))).status).toBe(200);
+    expect((await answer("sam", (await waiting())[0]!.id, { do: "take-back" })).status).toBe(200);
+    expect([await state(id), (await row()).asked]).toEqual(["held", false]);
+  });
+
+  it.each(["maker", "sharer"] as const)("can't be paid once its %s has closed their account, and can still be called fake", async who => {
+    const final = await finalMonth(db), { id } = await heldOf(db, final), ask = await asked(id);
+    await db.user.update({ where: { id: who === "maker" ? final.studio : final.sharer }, data: { status: "deleted" } });
+    // It was asked before they left, so the yes finds it.
+    expect(await answer("ava", ask, await yes())).toEqual({ status: 409, says: GONE });
+    expect([await state(id), (await row()).gone, (await waiting()).length]).toEqual(["held", true, 1]);
+    expect((await answer("noor", ask, { do: "take-back" })).status).toBe(200);
+    expect(await end("sam", id, await ends("pay"))).toEqual({ status: 409, says: GONE });
+    expect(await end("sam", id, await ends("fake", { code: await numbersNow(1) }))).toEqual({ status: 200, done: false });
+    expect((await answer("ava", (await waiting())[0]!.id, await yes(await numbersNow(1)))).status).toBe(200);
+    expect(await state(id)).toBe("fake");
+  });
+
+  it("has one ask at a time, whichever way it goes", async () => {
+    const { id } = await heldOf(db, await finalMonth(db));
+    await asked(id);
+    for (const how of ["pay", "fake"] as const) expect(await end("sam", id, await ends(how))).toEqual({ status: 409, says: ALREADY });
+    expect(await waiting()).toHaveLength(1);
+  });
+
+  it("is one ask when two people ask for different ends at once", async () => {
+    const { id } = await heldOf(db, await finalMonth(db)), both = await Promise.all([end("noor", id, await ends("pay")), end("sam", id, await ends("fake"))]);
+    expect(both.map(({ status }) => status).sort()).toEqual([200, 409]);
+    expect(await waiting()).toHaveLength(1);
+  });
+
+  it.each([["whoever made the game", "maker"], ["whoever shares the money", "friend"]] as const)("never takes the yes of %s while a Money person can give it", async (_, part) => {
+    const { id } = await heldOf(db, await finalMonth(db, part === "maker" ? { maker: idOf("ava") } : { friend: idOf("ava") }));
+    expect((await end("sam", id, await ends())).status).toBe(200);
+    const ask = (await waiting())[0]!.id;
+    expect((await row("ava")).ask).toMatchObject({ seat: "first" });
+    expect((await answer("ava", ask, await yes())).status).toBe(404);
+    expect((await answer("noor", ask, await yes())).status).toBe(200);
+  });
+
+  it("is one press for someone alone, and an ask once somebody else is back", async () => {
+    const first = await heldOf(db, await finalMonth(db));
+    await only("noor");
+    expect(await room()).toMatchObject({ two: false, rows: [{ alone: true }] });
+    expect(await end("noor", first.id, await ends("pay", { alone: true }))).toEqual({ status: 200, done: true });
+    expect([await state(first.id), await lines(first.id)]).toEqual(["paid", [["ask.make", "noor", LOOKED, false, "money_held"], ["hold.pay", "noor", LOOKED, true, "money_held"]]]);
+    const second = await heldOf(db, await finalMonth(db));
+    here.ava = await atWork(db, idOf("ava"), "owner");
+    expect(await end("noor", second.id, await ends("pay", { alone: true, code: await numbersNow(1) }))).toEqual({ status: 200, done: false });
+    expect([await state(second.id), (await waiting()).length]).toEqual(["held", 1]);
+  });
+
+  it("lets a maker who is the only one on staff end their own", async () => {
+    const { id } = await heldOf(db, await finalMonth(db, { maker: idOf("noor") }));
+    // Ava can say yes, so it takes two.
+    expect((await row()).alone).toBe(false);
+    await only("noor");
+    expect((await row()).alone).toBe(true);
+    expect(await end("noor", id, await ends("fake", { alone: true }))).toEqual({ status: 200, done: true });
+    expect((await lines(id)).at(-1)).toEqual(["hold.fake", "noor", LOOKED, true, "money_held"]);
+  });
+
+  it("refuses an order it can't read, and one about nothing that is held", async () => {
+    const { id } = await heldOf(db, await finalMonth(db));
+    for (const wrong of [{ end: "keep" }, { why: "" }, { why: "a".repeat(501) }, { code: "12345" }, { alone: "yes" }, { cents: 5 }]) expect((await end("noor", id, await ends("pay", wrong))).status, JSON.stringify(wrong)).toBe(400);
+    expect(await end("noor", "nohold".padEnd(24, "0"), await ends())).toEqual({ status: 409, says: MOVED });
+    expect(await waiting()).toEqual([]);
+  });
+});

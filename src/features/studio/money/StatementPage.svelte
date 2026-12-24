@@ -100,6 +100,7 @@
           </li>
         {/each}
       </ul>
+      {#if statement.fake}<p data-fake>{all.held.fake(f.price(statement.fake))}</p>{/if}
       <div><Button variant="quiet" state={saving ? "busy" : saved === "failed" ? "failed" : "rest"} busyWord={w.saving} onclick={save}><Icon name="dl" size="small" />{w.save}</Button></div>
     </div>
   {/if}

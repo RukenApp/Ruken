@@ -260,7 +260,7 @@ async function holdComet(tx: LedgerTx) {
   const { amountCents } = await tx.poolShare.findFirstOrThrow({ where: { period: SEPTEMBER, kind: "play", gameId }, select: { amountCents: true } });
   const parts = [...shareOut(amountCents, new Map([[moneyId("lantern"), 60n], [moneyId("wilhelmina"), 40n]]))];
   await tx.moneyHold.create({ data: {
-    id, studioUserId: moneyId("lantern"), period: SEPTEMBER, gameId, cents: Number(amountCents), says: "Some of these plays look like one person with many accounts. We're looking at them.",
+    id, studioUserId: moneyId("lantern"), period: SEPTEMBER, gameId, cents: Number(amountCents), says: "plays",
     byId: MONEY, at: on(10, 12), parts: { create: parts.map(([userId, cents]) => ({ userId, cents: Number(cents) })) },
   } });
   await postEntry(tx, { key: `hold:${id}`, period: await openMonth(tx, OCTOBER), kind: "correction",

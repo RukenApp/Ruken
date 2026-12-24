@@ -566,16 +566,18 @@ export const words = {
       extra: (game: string | null) => game === null ? "an extra" : `an extra of ${game}`,
       achievement: (game: string | null) => game === null ? "an achievement" : `an achievement of ${game}`,
       how: (page: string | null) => page ?? "a page",
-      month: (month: string | null) => month ?? "a month",
+      month: (month: string | null) => month ?? "a month", dispute: (name: string | null) => name ?? "a dispute", hold: (name: string | null) => `money of ${name ?? "a studio"}`,
       child_safety: (name: string | null) => name ?? "a child safety case", switch: (name: string | null) => name ?? "a switch",
       other: (name: string | null) => name ?? "something",
     },
     limitOf: (amount: string) => `an AI limit of ${amount}`,
+    /** Held money. `n` is how many accounts brought it, and 0 is a whole share. */
+    heldOf: (amount: string, name: string, n: number) => n ? `${amount} that ${n === 1 ? "1 account" : `${n.toLocaleString("en-US")} accounts`} brought to ${name}` : `${amount} of ${name}`,
     // What a second yes was asked for. The keys are the kinds of ask.
     asks: {
       ban: (about: string) => `close the account of ${about} for good`, refund: (about: string) => `refund ${about}`,
       ai_limit: (amount: string) => `raise the AI limit to ${amount}`, sign_ups: "turn new sign-ups back on", buying: "turn buying back on",
-      money_final: (month: string) => `close ${month}`,
+      money_final: (month: string) => `close ${month}`, money_give_back: "give back the money of a dispute", money_hold: (about: string) => `end the hold on ${about}`,
     },
     // One sentence for each kind of line. `who` is the person, and `about` is the thing or person the line is about. `about` can be
     // "someone who left", so nothing is said to be its own with an 's.
@@ -603,6 +605,8 @@ export const words = {
       refundNo: (who: string, about: string) => `${who} tried to refund ${about}, but the payment couldn't go back`,
       asked: (who: string, ask: string) => `${who} asked for a second yes: ${ask}`,
       monthChecked: (who: string, about: string) => `${who} checked ${about} against Coinflow`, monthClosed: (who: string, about: string) => `${who} said yes to closing ${about}`, savedBooks: (who: string, about: string) => `${who} saved the books of ${about} as a file`,
+      disputeFought: (who: string, about: string) => `${who} answered ${about}`, disputeGiven: (who: string, about: string) => `${who} said yes to giving back the money of ${about}`,
+      moneyHeld: (who: string, about: string) => `${who} held ${about}`, moneyLetGo: (who: string, about: string) => `${who} said ${about} can be paid`, moneyFake: (who: string, about: string) => `${who} sent ${about} back to the pool`,
       saidNo: (who: string, ask: string) => `${who} said no: ${ask}`, tookBack: (who: string, ask: string) => `${who} took back an ask: ${ask}`,
       storeOff: (who: string, about: string) => `${who} turned off the store of ${about}`, storeOn: (who: string, about: string) => `${who} turned on the store of ${about}`,
       switchedOff: (who: string, about: string) => `${who} turned off: ${about}`, switchedOn: (who: string, about: string) => `${who} turned on: ${about}`,

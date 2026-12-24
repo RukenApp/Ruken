@@ -87,9 +87,10 @@ export async function countEach<Row extends { id: string }>({ hasTime }: MoneyDa
 
 /** Ruken's own account, which holds the games of makers who left. */
 export const CUSTODIAN = "ruken-custodian";
-/** Whether a maker's account is gone, so that nobody is left to pay or to charge. */
-export const isGone = async (tx: LedgerTx, userId: string) =>
-  userId === CUSTODIAN || await tx.user.count({ where: { id: userId, status: "deleted" } }) > 0;
+/** Whether one of these accounts is gone, so that nobody is left to pay or to charge. */
+export const anyGone = async (tx: LedgerTx, people: readonly string[]) =>
+  people.includes(CUSTODIAN) || await tx.user.count({ where: { id: { in: [...people] }, status: "deleted" } }) > 0;
+export const isGone = (tx: LedgerTx, userId: string) => anyGone(tx, [userId]);
 
 /**
  * What a maker is owed, with their part of money that is held, and what their studio made in months that aren't final yet. The
@@ -243,23 +244,27 @@ async function postRefund(tx: LedgerTx, { id, at }: Refund, paid: MoneyIn, refun
   return "posted";
 }
 
-/** Writes down that a membership payment was given back, and answers where each part of it is taken from. */
-export async function giveBack(tx: LedgerTx, paid: MoneyIn, { kind, id, at, period, turn, now }: { kind: "refund" | "dispute"; id: string; at: Date; period: string; turn: number; now: Date }): Promise<LedgerLine[]> {
+/** Where each part of a membership payment is taken from when it is given back now. It writes nothing. */
+export async function partsBack(tx: LedgerTx, paid: MoneyIn, period: string, now: Date) {
   // A fan's line is written as its month goes final. Until then the fan's part is still in the pool with the rest.
   const fan = await tx.studioLine.findUnique({ where: { kind_refId: { kind: "fan", refId: paid.id } }, select: { makerUserId: true, cents: true } });
   const fanCents = fan ? await takenFrom(tx, fan.makerUserId, fan.cents, now) : 0;
   const { taxCents, rukenCents } = paid, makersCents = paid.makersCents - (fan?.cents ?? 0);
   // Nobody gives the card fee back, and a maker who left may not be owed enough. Ruken bears both.
   const lostCents = paid.cents - taxCents - rukenCents - makersCents - fanCents;
-  const back = await tx.moneyBack.create({ data: {
-    moneyInId: paid.id, turn, kind, refId: id, period, cents: paid.cents, taxCents, makersCents, fanCents, rukenCents, lostCents, at,
-  }, select: { id: true } });
-  if (fan && fanCents) await tx.studioLine.create({ data: { makerUserId: fan.makerUserId, period, kind: "fan_back", refId: back.id, cents: -fanCents, at } });
-
   const waits = paid.laterUntil && !await tx.journalEntry.count({ where: { idempotencyKey: `later:${paid.sourceId}` } });
   const rest: LedgerLine[] = waits ? [["membership:later", BigInt(makersCents + rukenCents)]]
     : [[`pool:premium:${period}`, BigInt(makersCents)], ["platform:revenue:premium", BigInt(rukenCents)]];
-  return [["tax:owed", BigInt(taxCents)], ...rest, [`studios:${period}`, BigInt(fanCents)], ["platform:costs", BigInt(lostCents)]];
+  const lines: LedgerLine[] = [["tax:owed", BigInt(taxCents)], ...rest, [`studios:${period}`, BigInt(fanCents)], ["platform:costs", BigInt(lostCents)]];
+  return { makerUserId: fan?.makerUserId ?? null, parts: { taxCents, makersCents, fanCents, rukenCents, lostCents }, lines };
+}
+
+/** Writes down that a membership payment was given back, and answers where each part of it is taken from. */
+export async function giveBack(tx: LedgerTx, paid: MoneyIn, { kind, id, at, period, turn, now }: { kind: "refund" | "dispute"; id: string; at: Date; period: string; turn: number; now: Date }): Promise<LedgerLine[]> {
+  const { makerUserId, parts, lines } = await partsBack(tx, paid, period, now);
+  const back = await tx.moneyBack.create({ data: { moneyInId: paid.id, turn, kind, refId: id, period, cents: paid.cents, ...parts, at }, select: { id: true } });
+  if (makerUserId && parts.fanCents) await tx.studioLine.create({ data: { makerUserId, period, kind: "fan_back", refId: back.id, cents: -parts.fanCents, at } });
+  return lines;
 }
 
 interface Later {
