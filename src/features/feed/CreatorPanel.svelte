@@ -7,7 +7,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickCreatorsWords } from "../../lib/words/creators/index.ts";
   import { changeLimit } from "../people/people.browser.ts";
-  import { StreamViewer } from "../creators/creators.browser.ts";
+  import { ClipReport, StreamViewer } from "../creators/creators.browser.ts";
   import type { Pending } from "./clip-actions.svelte.ts";
   import type { FeedClip } from "./service.ts";
   import { shareVia } from "./share.ts";
@@ -41,9 +41,7 @@
 {:else if share || who.mine}
   <ShareCard open linkAlone name={item.name} {link} {onclose} onway={key => shareVia(key, w.preview[kind], link)} />
 {:else if report}
-  {#await import("../creators/creators.browser.ts") then { ClipReport }}
-    <ClipReport id={post.id} name={who.name} game={item.name} place={post.stream?.place} {onclose} />
-  {/await}
+  <ClipReport id={post.id} name={who.name} game={item.name} place={post.stream?.place} {onclose} />
 {:else}
   <Card open beside title={ui.rail.more} look="glass" {onclose} busy={phase === "sending"}>
     <Button variant="plain" wide onclick={() => { phase = "rest"; report = true; }}>{w.report[kind]}</Button>

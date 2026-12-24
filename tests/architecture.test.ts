@@ -1170,9 +1170,15 @@ describe("the store, the kit, the money and creators", () => {
     const everything = () => all(/\.(?:ts|svelte)$/);
     const read = ([path, source]: Source) => source ?? readFileSync(path, "utf8");
 
-    it("keeps unfinished stubs out of creators", () => {
+    it("keeps unfinished stubs out of src", () => {
       const stub = /notBuilt|not-built|Not built yet/;
-      expect(everything().filter(one => one[0].startsWith(creators) && (stub.test(one[0]) || stub.test(read(one))))).toEqual([]);
+      const unfinished = (one: Source) => stub.test(one[0]) || stub.test(read(one)) ? [one[0]] : [];
+      expect(everything().flatMap(unfinished)).toEqual([]);
+      proves(unfinished, [
+        ["src/lib/not-built.ts", ""],
+        ["src/lib/example.ts", "export const notBuilt = true;"],
+        ["src/features/feed/Example.svelte", "<p>Not built yet</p>"],
+      ], [["src/lib/example.ts", "export const ready = true;"]]);
     });
 
     /** All tables of creators. A unit that adds one adds it here. */
@@ -1389,7 +1395,7 @@ describe("the store, the kit, the money and creators", () => {
         ["studio/money/pool/+page.server.ts", `import { dealsOf } from "${up("studio/money/pool/+page.server.ts")}features/money/store/creator-pool";\nexport const load = () => read();`],
         ["studio/money/pool/+page.server.ts", 'import { ask } from "../creators/ask.server.ts";\nexport const load = () => ask();'], ["studio/money/ask.server.ts", 'export { ask } from "./creators/ask.server";'],
         ["feed/+page.svelte", `<script>import { pick } from "${up("feed/+page.svelte")}lib/words/creators/index.ts";</script>`], ["(rooms)/studio/creator/more/+page.svelte", "<h1>More</h1>"],
-        ["api/v1/streams/[place=place]/+server.ts", "export const DELETE = () => read();"], ["staff/reports/clip/+page.server.ts", "export const load = () => read();"],
+        ["api/v1/streams/link/+server.ts", "export const DELETE = () => read();"], ["staff/reports/clip/+page.server.ts", "export const load = () => read();"],
         ["studio/money/creators/old/+page.server.ts", "export const load = () => read();"],
         // In it, and shut for nobody, too late, for another address, by another function, or drawn before anybody asks.
         [pick, from(pick, "gate") + load("return { games: await read() };")], [pick, from(pick, "gate") + load(`const games = await read(); ${shut("/studio/creator/post")} return { games };`)],

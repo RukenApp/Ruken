@@ -60,11 +60,15 @@ it("locks a clip with an open child report when its creator presses Delete with 
     locals: { viewer: { userId: "creator" }, root: { ...root, files, runInBackground: (run: () => Promise<void>) => { jobs.push(run()); } } },
     request: new Request(origin, { method: "DELETE", headers: { origin } }) } as never);
   await Promise.all(jobs);
+  expect(jobs).toHaveLength(1);
   expect(response.status).toBe(204);
   expect(response.headers.get("cache-control")).toBe("private, no-store");
   expect(await db.creatorPost.findUniqueOrThrow({ where: { id } })).toMatchObject({ state: "locked" });
   expect(await db.lockedPostDeleted.count({ where: { postId: id } })).toBe(1);
-  expect(await db.childSafetyCase.count({ where: { subjectId: clipIdOf(id, 1) } })).toBe(1);
+  const cases = await db.childSafetyCase.findMany({ where: { subjectId: clipIdOf(id, 1) } });
+  expect(cases).toHaveLength(1);
+  expect(cases[0]).toMatchObject({ settledAt: expect.any(Date) });
+  expect(await files.head(originalOf(id, 1, "video/mp4"))).toBeNull();
 });
 
 it("keeps a hundred ordinary reports visible, hides once for harm, and leaves later reports waiting", async () => {

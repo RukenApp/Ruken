@@ -1029,6 +1029,7 @@ The gates are shut in production. The journeys use preview games, channels and m
 
 - `tests/journeys/staff/fan-clips.pw.ts` › `a clip that may harm a child goes to the owner alone and comes back when it isn't harm`
 - `tests/journeys/creators/report.pw.ts` › `a member reports a fan clip and staff takes it down`
+- A reported fan clip stays blurred and silent until opened in `tests/stories/reports.pw.ts`.
 - The look and the lock each have a Postgres check in `tests/features/looks/fan-clips.pg.ts` and `tests/features/childsafety/fan-clips.pg.ts`. Reports, appeals and Delete with an open child report are in `tests/features/creators/reports.pg.ts`. Leaving and the sweep are in `tests/features/creators/leaving.pg.ts`.
 - Which notices go out and where they lead are in `tests/features/creators/notices.pg.ts`, `tests/features/inbox/creators.pg.ts` and `tests/stories/inbox-creators.pw.ts`.
 
@@ -1047,6 +1048,7 @@ The gates are shut in production. The journeys use preview games, channels and m
 - `tests/journeys/money/creator-earned.pw.ts` › `read and ask about posting by pad`
 - `tests/journeys/money/creator-pool.pw.ts` › `everyone agrees and it starts next month`
 - `tests/journeys/money/creator-pool.pw.ts` › `one no changes nothing, and nobody is asked again for 7 days`
+- `tests/features/money/leaving.pg.ts` checks when a creator sees their pay while deleting an account.
 - In `tests/features/money/`, `creators.test.ts`, `creator-pool.test.ts` and `made-up-creators.test.ts` check the split, consent and 10,000 made-up months. The pool, final month, statements and payday have `creator-pool.pg.ts`, `pool-pages.pg.ts`, `creator-final.pg.ts`, `creator-earned.pg.ts` and `creator-lines.pg.ts`.
 - `tests/features/money/creator-lines.pg.ts` checks holds, refunds and reversals in different orders against an independent calculation. `tests/features/money/creator-budget.pg.ts` times the split across 1,000 studios.
 - The stories are in `tests/stories/creator-pool.pw.ts`, `tests/stories/earned.pw.ts` and `tests/stories/creator-payday.pw.ts`.

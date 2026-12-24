@@ -48,7 +48,9 @@ A tick adds one room's powers to a job: To check, Reports and safety, Help, Mone
 - Set up turns payouts off for everyone with one press and a why. Turning them on again needs a second yes.
 - Read only sees Money and presses nothing. Help sees none of it.
 
-**Slice 10a.** Held lets a checker show a waiting clip or send it back. Reports opens `/staff/reports/clip/<post>` for a clip or stream. Staff can take it down, put it back or lift a stream stop. A child safety lock keeps the case for the Owner. With production gates shut, staff can still answer an outstanding report. The staff lock switch stays shut.
+**Slice 10a.** Held lets a checker show a waiting clip or send it back. Clip review in Held and appeals stay off while `PEOPLE_LOOK_SINCE` is `null`. In Set up, the fan clip and live stream switches stay behind `uploads` and `streams` respectively.
+
+Reports opens `/staff/reports/clip/<post>` for a clip or stream. Staff can take it down, put it back or lift a stream stop. A child safety lock keeps the case for the Owner. With production gates shut, staff can still answer an outstanding report. The staff lock switch stays shut.
 
 Money questions, held plays and payday include the creator's part on previews. Production payouts stay off.
 

@@ -134,7 +134,7 @@ A game opens its game page; a maker or member opens their profile; Follow works 
 
 ### Watch here (StreamViewer)
 
-Ask first → `loading` (`#fresh.live.watch.wload`) → `playing` (`#fresh.live.watch`, Twitch) → `ended` ("Rosa's stream ended", Play Moss Runner, Back to the feed) or `failed` (`.wfail`, Try again, Open on Twitch).
+Ask first → `loading` (`#fresh.live.watch.wload`) → `playing` (`#fresh.live.watch`, Twitch) → `too-narrow`, `ended` ("Rosa's stream ended", Play Moss Runner, Back to the feed) or `failed` (`.wfail`, Try again, Open on Twitch).
 
 Kick opens the channel outside Ruken. The viewer checks `/api/creators/stream/<post>` for the end of a stream.
 
