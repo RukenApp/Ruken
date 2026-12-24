@@ -300,6 +300,16 @@ describe("what an hour stops at", () => {
     expect((await refusedWays()).length).toBe(marked);
   });
 
+  it("marks a refused bank in the next hour when its own stopped half way, though nobody knows what became of the other payout", async () => {
+    const { runId } = await some(2), [first, second] = (await db.payout.findMany({ orderBy: { id: "asc" } })).map(({ id }) => id);
+    await sayNo(first!);
+    await asRequest(db, () => setAside(second!, at(PAYDAY)));
+    expect(await hour()).toEqual({ did: NONE, failed: [] });
+    expect(await refusedWays()).toEqual([]);
+    expect(await hour(undefined, { clock: at(NEXT_HOUR) })).toEqual({ did: NONE, failed: [] });
+    expect([(await refusedWays()).length, await runState(runId), sends]).toEqual([1, "approved", []]);
+  });
+
   it("says who was refused on two lists when no bank is to blame, has them on the next list, and forgets it once they were sent something", async () => {
     const userId = await payee(), twice = () => asRequest(db, () => refusedTwice()), standing = () => asRequest(db, () => inLedger(tx => whoIsPaid(tx, MARCH, at(ELEVENTH))));
     await agreed([userId, 3000]);

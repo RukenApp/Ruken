@@ -3,7 +3,7 @@ import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import type { StrikeReason } from "../../accounts/accounts.browser.ts";
 import { send } from "../../actions/actions.browser.ts";
 import type { RefundReason } from "./refunds.browser.ts";
-import type { MonthSeen } from "./close.browser.ts";
+import type { MonthBooks, MonthSeen } from "./close.browser.ts";
 import type { Asked, Standing } from "./safety.browser.ts";
 
 /** The kinds of ask someone can answer. Each has its line in `KINDS` in asks.ts, and its words under the name here: those about money in the words of the money rooms. */
@@ -39,25 +39,28 @@ export const SECOND_YES = ["sign_ups", "buying"] as const;
 export const needsTwo = (name: string) => (SECOND_YES as readonly string[]).includes(name);
 /** One of those switches, back on. */
 export interface SwitchAsk extends Waiting { kind: (typeof SECOND_YES)[number] }
-/** A month to make final, as 2026-08, and all that its check took as known. */
-export interface FinalAsk extends Waiting { kind: "money_final"; month: string; seen: MonthSeen }
+/** A month to make final, as 2026-08, all that its check took as known, and what our books have of it. */
+export interface FinalAsk extends Waiting { kind: "money_final"; month: string; seen: MonthSeen; books: MonthBooks }
 export type AskRow = BanAsk | RefundAsk | LimitAsk | SwitchAsk | FinalAsk;
+
+/** How long an answer about money is waited for. It takes its turn in the books, which can be 10 seconds, and a month that goes final may take 60 after that. */
+export const MONEY_WAIT_MS = 75_000;
 
 /**
  * Sends an ask, or an answer to the ask `id`. `now` is how the account stands after it, which a refusal says too, and
- * `refund` the same of its payments when the ask was about one. `says` is why it was refused, and `code` says it of the six numbers. When no answer came back it may have been kept, so nobody is told that nothing changed.
+ * `refund` the same of its payments when the ask was about one. `says` is why it was refused, and `code` says it of the six numbers. When no answer came back it may have been kept, so nobody is told that nothing changed: then it is `late`.
  */
-export async function sendAsk(id: string | null, body: object, { shell, failed }: StaffWords): Promise<{ now?: Asked["standing"]; refund?: Asked["refund"]; code?: CodeProblem; says?: string }> {
+export async function sendAsk(id: string | null, body: object, { shell, failed }: StaffWords, wait = WAIT_BUDGET_MS): Promise<{ now?: Asked["standing"]; refund?: Asked["refund"]; code?: CodeProblem; says?: string; late?: true }> {
   try {
     const response = await send("/api/staff/asks" + (id ? "/" + id : ""), { method: id ? "PUT" : "POST", body },
-      ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
+      ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(wait) })) as typeof fetch);
     if (response.ok || response.status === 409) {
       const { standing: now, refund, code, says } = await response.json() as Asked & { code?: CodeProblem; says?: string };
       return { now, refund, code, says };
     }
     const { status } = response;
-    return { says: status === 429 ? shell.limited : status === 404 ? shell.changed : status >= 500 ? failed : shell.nogo };
-  } catch { return { says: failed }; }
+    return status >= 500 ? { says: failed, late: true } : { says: status === 429 ? shell.limited : status === 404 ? shell.changed : shell.nogo };
+  } catch { return { says: failed, late: true }; }
 }
 
 /**

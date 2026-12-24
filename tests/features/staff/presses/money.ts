@@ -4,5 +4,5 @@ import type { PressRow } from "./row.ts";
 export const presses: PressRow[] = [
   { press: "POST /api/staff/money/months/[month=month]/check", lines: { "month.check": "money_move" } },
   { press: "POST /api/staff/money/months/[month=month]/file", lines: { "month.file": "money_see" } },
-  { press: "POST /api/staff/money/months/[month=month]/final", lines: { "ask.make": "money_move" } },
+  { press: "POST /api/staff/money/months/[month=month]/final", lines: { "month.check": "money_move", "ask.make": "money_move" } },
 ];

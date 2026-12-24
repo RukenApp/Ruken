@@ -55,9 +55,9 @@ export interface PersonView extends TeamRow {
 
 /**
  * What a press about the team came to: the room as it is now, or why nothing changed. A press refused because the page was
- * old has both. When no answer came back, or the server broke, it may have been kept, so nobody is told that nothing changed.
+ * old has both. When no answer came back, or the server broke, it may have been kept, so nobody is told that nothing changed: then it is `late`.
  */
-export async function pressTeam<T extends object>(address: string, method: "POST" | "PUT", id: string, body: object, { shell: says, failed }: StaffWords, wait = WAIT_BUDGET_MS): Promise<{ now: T; says?: string } | { now?: undefined; says: string; gone?: boolean }> {
+export async function pressTeam<T extends object>(address: string, method: "POST" | "PUT", id: string, body: object, { shell: says, failed }: StaffWords, wait = WAIT_BUDGET_MS): Promise<{ now: T; says?: string } | { now?: undefined; says: string; gone?: boolean; late?: boolean }> {
   try {
     const response = await send("/api/staff/" + address, { method, id, body },
       ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(wait) })) as typeof fetch);
@@ -68,6 +68,6 @@ export async function pressTeam<T extends object>(address: string, method: "POST
     }
     // Out of this person's reach since the page was read. Only the page itself says what is there now.
     if (response.status === 404) return { says: says.changed, gone: true };
-    return { says: response.status === 429 ? says.limited : response.status >= 500 ? failed : says.nogo };
-  } catch { return { says: failed }; }
+    return response.status >= 500 ? { says: failed, late: true } : { says: response.status === 429 ? says.limited : says.nogo };
+  } catch { return { says: failed, late: true }; }
 }

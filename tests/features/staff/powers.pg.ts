@@ -68,7 +68,7 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/staff/money/close": { jobs: ["owner", "lead", "money", "read_only"], tick: "money" },
   "/api/staff/money/months/[month=month]/check": { params: { month: "2026-11" }, jobs: ["owner", "lead", "money"], tick: "money", press: { last: null } },
   "/api/staff/money/months/[month=month]/file": { params: { month: "2026-11" }, jobs: ["owner", "lead", "money", "read_only"], tick: "money", press: { save: true } },
-  "/api/staff/money/months/[month=month]/final": { params: { month: "2026-11" }, jobs: ["owner", "lead", "money"], tick: "money", press: { check: "any" } },
+  "/api/staff/money/months/[month=month]/final": { params: { month: "2026-11" }, jobs: ["owner", "lead", "money"], tick: "money", press: { check: "any", saw: [], alone: false } },
   "/staff/owner": owner,
   "/api/staff/owner/away": { ...owner, press: { do: "away", from: "2030-01-01", until: "2030-01-08", cover: "job-lead" } },
   "/staff/set-up": { jobs: ["owner", "lead"], tick: "set_up" },

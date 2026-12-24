@@ -89,16 +89,29 @@ export interface BookLine { at: Date; what: string; id: string; payment: string 
 /**
  * All of a month's books: what people paid and were given back, with what the card fee was, and then every line of the journal. The
  * payments are there by themselves because no entry has a fee, and a payment that was all fee has no entry. It has ids and no names.
+ * `part` and `row` are only for the order: no two lines are the same in all of it.
  */
-export const bookLines = (month: Month) => prisma().$queryRaw<BookLine[]>(Prisma.sql`
-  SELECT * FROM (
-    SELECT i."at", i."kind"::text AS "what", i."sourceId" AS "id", i."paymentId" AS "payment", i."cents" AS "paid", i."feeCents" AS "fee", NULL::text AS "account", NULL::bigint AS "moved"
-      FROM "MoneyIn" i WHERE i."period" = ${month}
-    UNION ALL SELECT b."at", b."kind"::text, b."refId", i."paymentId", CASE WHEN ${LOST} THEN -b."cents" ELSE b."cents" END, NULL, NULL, NULL
-      FROM "MoneyBack" b JOIN "MoneyIn" i ON i."id" = b."moneyInId" WHERE b."period" = ${month}
-    UNION ALL SELECT e."createdAt", e."kind"::text, e."idempotencyKey", NULL, NULL, NULL, l."account", l."amount"
-      FROM "JournalEntry" e JOIN "JournalLine" l ON l."entryId" = e."id" WHERE e."period" = ${month}
-  ) line ORDER BY "account" IS NOT NULL, "at", "id", "account"`);
+const linesOf = (month: Month) => Prisma.sql`(
+  SELECT 0 AS "part", i."id" AS "row", i."at", i."kind"::text AS "what", i."sourceId" AS "id", i."paymentId" AS "payment", i."cents" AS "paid", i."feeCents" AS "fee", NULL::text AS "account", NULL::bigint AS "moved"
+    FROM "MoneyIn" i WHERE i."period" = ${month}
+  UNION ALL SELECT 0, b."id", b."at", b."kind"::text, b."refId", i."paymentId", CASE WHEN ${LOST} THEN -b."cents" ELSE b."cents" END, NULL, NULL, NULL
+    FROM "MoneyBack" b JOIN "MoneyIn" i ON i."id" = b."moneyInId" WHERE b."period" = ${month}
+  UNION ALL SELECT 1, l."id", e."createdAt", e."kind"::text, e."idempotencyKey", NULL, NULL, NULL, l."account", l."amount"
+    FROM "JournalEntry" e JOIN "JournalLine" l ON l."entryId" = e."id" WHERE e."period" = ${month}
+) line`;
+export const countBooks = async (month: Month) => Number((await prisma().$queryRaw<[{ count: bigint }]>(Prisma.sql`SELECT count(*) FROM ${linesOf(month)}`))[0].count);
+/** The same lines, some at a time, so a long month is never all in memory. It is for a final month, because nothing in that changes between two pages. */
+export async function* bookPages(month: Month, size = 2_000): AsyncGenerator<BookLine[]> {
+  // The moment is kept as the database writes it: a Date has no millionths of a second, and would skip or repeat a line.
+  let last: { part: number; moment: string; id: string; account: string | null; row: string } | undefined;
+  do {
+    const after = last ? Prisma.sql`WHERE ("part", "at", "id", coalesce("account", ''), "row") > (${last.part}::int, ${last.moment}::timestamptz, ${last.id}, ${last.account ?? ""}, ${last.row})` : Prisma.empty;
+    const lines: (BookLine & NonNullable<typeof last>)[] = await prisma().$queryRaw<(BookLine & NonNullable<typeof last>)[]>(Prisma.sql`
+      SELECT *, "at"::text AS "moment" FROM ${linesOf(month)} ${after} ORDER BY "part", "at", "id", coalesce("account", ''), "row" LIMIT ${size}`);
+    if (lines.length) yield lines;
+    last = lines.length < size ? undefined : lines.at(-1);
+  } while (last);
+}
 /** The month that should have closed by now and hasn't, or null. */
 export const monthDue = (now: Date) => nextToClose(prisma(), now);
 
