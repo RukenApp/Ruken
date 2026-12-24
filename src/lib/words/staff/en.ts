@@ -211,7 +211,7 @@ export const words = {
     does: { fine: "Leave it up", no: "Take it down", unsure: "Ask a person" },
     game: { fine: "Let it in", no: "Send it back", unsure: "Ask a person" },
     media: { fine: "Let it show", no: "Keep it out", unsure: "Ask a person" },
-    off: "Our AI hasn't looked", offLine: "Ruken AI is resting, so this one is yours to decide.",
+    off: "Our AI hasn't looked.", offLine: "Ruken AI is resting, so this one is yours to decide.",
     limitLine: "Ruken AI is resting until the owner raises this month's limit. This one is yours to decide.",
   },
   queue: {
