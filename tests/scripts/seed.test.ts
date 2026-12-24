@@ -29,7 +29,7 @@ import {
   TEST_EMAIL_DOMAIN,
   uploadSamples,
 } from "../../scripts/seed-preview.ts";
-import { ACHIEVEMENT_DRAFT, EXTRA_DRAFTS, EXTRAS, RETIRED } from "../../scripts/seed-store.ts";
+import { ACHIEVEMENT_DRAFT, EXTRA_DRAFTS, EXTRAS, RACE_AWARDS, RACE_EXTRA, RETIRED } from "../../scripts/seed-store.ts";
 
 const ROOT = join(import.meta.dir, "../..");
 const NEON = "postgresql://someone:secret@ep-quiet-sea-123456.eu-central-1.aws.neon.tech/neondb?sslmode=require";
@@ -112,8 +112,8 @@ describe("what the seed puts in", () => {
 
   it("gives every route-addressed fixture a fixed id the router accepts", () => {
     const rows = [...TASTES, ...REVIEWS, ...TALKS, ...REPLIES, ...HELP_THREADS, ...HELP_MESSAGES, ...MOD_ADDRESSED, ...CASE_PEOPLE, WEEK_PERSON,
-      ...STORE_PEOPLE, ...EXTRAS, ...EXTRA_DRAFTS, RETIRED, ACHIEVEMENT_DRAFT];
-    expect(new Set(rows.map(row => row.id)).size).toBe(95);
+      ...STORE_PEOPLE, ...EXTRAS, ...EXTRA_DRAFTS, RETIRED, ACHIEVEMENT_DRAFT, RACE_EXTRA, ...RACE_AWARDS];
+    expect(new Set(rows.map(row => row.id)).size).toBe(99);
     for (const { id } of rows) expect(match(id), id).toBe(true);
   });
 

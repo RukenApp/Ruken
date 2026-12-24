@@ -1,15 +1,15 @@
-// The store's part of the preview seed (spec slice 9, section 9.4): one game that sells things, one that left Ruken, and what
-// their maker, their buyers and staff see. The people and the two games are in seed-preview.ts, which runs this. Only made-up
-// money is in here: every payment is the fake one's.
+// The store's part of the preview seed (spec slice 9, section 9.4): one game that sells things, one that left Ruken, one whose
+// store Ruken turned off, and what their maker, their buyers and staff see. The people and the games are in seed-preview.ts,
+// which runs this. Only made-up money is in here: every payment is the fake one's.
 //
 // It never goes stale. A charge can't be changed later, so whatever is still running ends in 2099. The 365 days a maker may
 // give a pass are a rule of the form, not of the database.
-import type { PrismaClient } from "../tests/support/generated/prisma/client.ts";
+import type { Prisma, PrismaClient } from "../tests/support/generated/prisma/client.ts";
 
 /** An address takes only an id of a real row's shape: 24 small letters and digits. */
 export const storeId = (name: string) => ("seedstore" + name).padEnd(24, "x");
 
-const frog = "seed-store-frog", lap = "seed-store-lap";
+const frog = "seed-store-frog", lap = "seed-store-lap", race = "seed-store-race";
 const maker = storeId("maker"), buyer = storeId("buyer"), leaver = storeId("leaver"), refunded = storeId("refunded");
 const on = (day: number) => new Date(Date.UTC(2026, 11, day, 12));
 const LAST = new Date("2099-12-31T00:00:00Z");
@@ -50,10 +50,34 @@ export const RETIRED = { id: storeId("awardold"), gameId: frog, code: "first-pon
 export const ACHIEVEMENT_DRAFT = { id: storeId("awardnew"), gameId: frog, code: "dry-feet", title: "Dry feet",
   description: "Finish a level and never touch the water.", state: "waiting", version: 1, sentAt: on(12) } as const;
 
+/** The third game's own. Its store is off, so only the person who bought this still sees it. */
+export const RACE_EXTRA = { id: storeId("lights"), gameId: race, code: "lane-lights", kind: "keep", name: "Lane lights", position: 0,
+  says: "Lights along every lane, so you can race at night.", priceCents: 199, pictureKey: "pictures/testraces4/5eed000000000001.jpg" } as const;
+/** What its maker is still working on: one that came back, one that isn't finished, and a change they haven't sent. */
+export const RACE_AWARDS = [
+  { id: storeId("awardback"), gameId: race, code: "first-over", title: "First over", description: "Win.", state: "sent_back", version: 1, sentAt: on(14) },
+  { id: storeId("awardbegun"), gameId: race, code: "lily-hopper", title: "Lily hopper" },
+  { id: storeId("awardchange"), gameId: race, achievementId: "seed-achievement-testraces4-five", code: "five", title: "A handful",
+    description: "Catch five stars in one race." },
+] as const;
+
+/** Something a person bought, with its payment. */
+async function bought(tx: Prisma.TransactionClient, userId: string, day: number, extra: { id: string; gameId: string; code: string; priceCents: number }) {
+  const { priceCents } = extra, id = storeId("buy" + extra.code.replace("-", ""));
+  await tx.extraCheckout.create({ data: {
+    id, userId, extraId: extra.id, extraVersion: 1, priceCents, provider: "fake",
+    providerSessionId: `fake:${id}:${priceCents}`, state: "paid", openedAt: on(day), paidAt: on(day),
+  } });
+  await tx.extraPurchase.create({ data: {
+    id: storeId("own" + extra.code.replace("-", "")), userId, extraId: extra.id, gameId: extra.gameId, makerUserId: maker,
+    checkoutId: id, provider: "fake", providerPaymentId: `fake:payment:${id}:1`, priceCents, boughtAt: on(day),
+  } });
+}
+
 /**
  * Written once, all in one transaction. A person who tries the preview decides things: they accept a draft, which deletes it,
  * or cancel a membership. So a row that is gone or changed later stays that way. The check says it is all in, because nothing
- * can delete that row. New rows for a preview that has these need a step of their own.
+ * can delete that row. New rows for a preview that has these need a step of their own, as `seedRace` is.
  */
 export async function seedStore(db: PrismaClient, players: readonly { id: string }[]) {
   await db.$transaction(async tx => {
@@ -69,17 +93,7 @@ export async function seedStore(db: PrismaClient, players: readonly { id: string
     } });
 
     // The frog game is still here. The other one left after this was bought.
-    for (const [day, extra] of [[5, track], [6, island]] as const) {
-      const id = storeId("buy" + extra.code.replace("-", "")), { priceCents } = extra;
-      await tx.extraCheckout.create({ data: {
-        id, userId: buyer, extraId: extra.id, extraVersion: 1, priceCents, provider: "fake",
-        providerSessionId: `fake:${id}:${priceCents}`, state: "paid", openedAt: on(day), paidAt: on(day),
-      } });
-      await tx.extraPurchase.create({ data: {
-        id: storeId("own" + extra.code.replace("-", "")), userId: buyer, extraId: extra.id, gameId: extra.gameId, makerUserId: maker,
-        checkoutId: id, provider: "fake", providerPaymentId: `fake:payment:${id}:1`, priceCents, boughtAt: on(day),
-      } });
-    }
+    for (const [day, extra] of [[5, track], [6, island]] as const) await bought(tx, buyer, day, extra);
 
     await tx.gameAchievement.create({ data: RETIRED });
     await tx.playerAchievement.create({ data: { userId: buyer, achievementId: RETIRED.id, earnedAt: on(3) } });
@@ -115,5 +129,39 @@ export async function seedStore(db: PrismaClient, players: readonly { id: string
       } });
       if (state === "ended") await tx.membershipRefund.create({ data: { id: `seed-refund-${userId}`, chargeId, userId, cents, at: on(4) } });
     }
+  }, { timeout: 60_000, maxWait: 10_000 });
+}
+
+/** The second step, written once in the same way: the states a person walks through by hand that the first two games don't have. */
+export async function seedRace(db: PrismaClient, players: readonly { id: string }[]) {
+  await db.$transaction(async tx => {
+    const check = storeId("checkrace"), [back] = RACE_AWARDS;
+    if (await tx.listingCheck.count({ where: { id: check } })) return;
+
+    await tx.achievementDraft.createMany({ data: [...RACE_AWARDS] });
+    await tx.listingCheck.create({ data: {
+      id: check, gameId: race, kind: "achievement", listingId: back.id, code: back.code, version: back.version,
+      decision: "sent_back", reasons: ["something_else"], note: "Win what? Say how somebody gets it.", byId: "seed-staff-lead", at: on(15),
+    } });
+
+    // A stat its maker stopped, whose numbers stay, and an event of three people, too few for a number.
+    const stat = storeId("statrace"), event = storeId("eventrace");
+    await tx.gameSignal.createMany({ data: [
+      { id: stat, gameId: race, kind: "stat", code: "top-speed", name: "Top speed", stopped: true },
+      { id: event, gameId: race, kind: "event", code: "race-won", name: "Race won" },
+    ] });
+    await tx.playerStat.createMany({ data: players.map(({ id: userId }, i) => ({ signalId: stat, userId, best: 20 + i, at: on(8) })) });
+    await tx.playerEvent.createMany({ data: players.slice(0, 3).map(({ id: userId }) => ({ signalId: event, userId, day: new Date("2026-12-08T00:00:00Z") })) });
+
+    await tx.gameExtra.create({ data: { ...RACE_EXTRA, version: 1, acceptedAt: on(2) } });
+    await bought(tx, leaver, 7, RACE_EXTRA);
+    await tx.gameStoreOff.create({ data: { gameId: race, why: "Two people say the lights never came on.", byId: "seed-staff-lead", at: on(16) } });
+
+    // Somebody pressed Pay in the first game and never heard back. The card says so, and goes on with the same payment.
+    const id = storeId("buyunsure"), { priceCents } = hats;
+    await tx.extraCheckout.create({ data: {
+      id, userId: refunded, extraId: hats.id, extraVersion: 1, priceCents, provider: "fake", providerSessionId: `fake:${id}:${priceCents}`,
+      state: "paying", openedAt: on(9),
+    } });
   }, { timeout: 60_000, maxWait: 10_000 });
 }
