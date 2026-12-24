@@ -87,7 +87,7 @@ const good: Record<string, Record<string, string>> = {
   StudioLine: { id: "'line'", makerUserId: "'maker'", period: "'2027-04'", kind: "'dispute'", refId: "'back'", cents: "-319", at: "now()" },
   MoneyDispute: { id: "'d'", providerDisputeId: "'p'", moneyInId: "'in'", cents: "499", feeCents: "1500", reason: "'fraud'", respondBy: "now()",
     state: "'open'", turn: "0", answer: "'fight'", openedAt: "now()", answeredAt: "now()", endedAt: "now()" },
-  MonthCheck: { id: "'c'", period: "'2027-03'", oursCents: "10310", theirsCents: "10310", waitingCents: "0", goneCents: "0", backCents: "0",
+  MonthCheck: { id: "'c'", period: "'2027-03'", oursCents: "10310", theirsCents: "10310", waitingCents: "0", waitingBackCents: "0", goneCents: "0", backCents: "0",
     entries: "12", differences: "'[]'", agrees: "true", at: "now()" },
 };
 /** The new table a row can't go in without. */
