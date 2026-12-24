@@ -127,7 +127,7 @@ export const words = {
     },
     waiting: (n: number) => n === 1 ? "1 waiting" : `${n} waiting`, oldest: (age: string) => `Oldest: ${age}`,
     rows: {
-      owner: "Things only you can do", asks: "Needs your yes", games: "Games to check", reports: "Reports",
+      owner: "Things only you can do", asks: "Needs a second yes", games: "Games to check", reports: "Reports",
       held: "Held pictures, links and posts", appeals: "Look again", lookOver: "Calls to look over", ai: "Check the AI",
       lostPhones: "Lost phones", suggestions: "Changes to How we do it",
     },
