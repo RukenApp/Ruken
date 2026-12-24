@@ -27,7 +27,7 @@ export interface HoldRow {
 export interface HoldsView {
   now: number;
   rows: HoldRow[];
-  /** Whether this person may end one. A Checker only holds. `two`: somebody else can say yes to each of them, so the page may say that it takes two people. */
+  /** Whether this person may end one. A Checker only holds. `two`: each of them takes two people whoever asks, so the page may say so. */
   can: boolean; two: boolean;
   /** The day money goes out that is let go now, and the month whose pool gets money from fake plays, as 2027-04. */
   payday: string; pool: string;
