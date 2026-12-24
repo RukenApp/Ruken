@@ -93,6 +93,8 @@ it.each([
   [{ action: "hold.make", about: { kind: "hold", name: "Fern" }, cents: 40_400, accounts: 0 }, "Theo held $404.00 of Fern"],
   [{ action: "hold.make", about: { kind: "hold", name: "Fern" }, cents: 40_400, accounts: 1 }, "Theo held $404.00 that 1 account brought to Fern"],
   [{ action: "ask.make", about: { kind: "hold", name: "Fern" }, cents: 40_400, accounts: 3 }, "Theo asked for a second yes: end the hold on $404.00 that 3 accounts brought to Fern"],
+  [{ action: "ask.make", about: { kind: "hold", name: "Fern" }, cents: 40_400, accounts: 3, end: "pay" }, "Theo asked for a second yes: pay $404.00 that 3 accounts brought to Fern"],
+  [{ action: "ask.make", about: { kind: "hold", name: "Fern" }, cents: 40_400, accounts: 0, end: "fake" }, "Theo asked for a second yes: send $404.00 of Fern back to the pool"],
   [{ action: "hold.pay", about: { kind: "hold", name: "Fern" }, cents: 40_400, accounts: 3 }, "Theo said $404.00 that 3 accounts brought to Fern can be paid"],
   [{ action: "hold.fake", about: { kind: "hold", name: null }, cents: 40_400, accounts: 3 }, "Theo sent $404.00 that 3 accounts brought to someone who left back to the pool"],
   [{ action: "owner.away", about: null, agreed: true }, "Theo went away"],

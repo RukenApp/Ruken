@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { addMonths, monthOf } from "../../../src/features/money/calendar.ts";
 import { moneyPage } from "../../../src/features/money/money.ts";
-import { deskRoom, holdsRoom, holdsRow, staffLoad, type Access } from "../../../src/features/staff/staff.ts";
+import { deskRoom, holdsRoom, holdsRow, recordRoom, staffLoad, type Access } from "../../../src/features/staff/staff.ts";
 import type { HoldRow } from "../../../src/features/staff/rooms/holds.browser.ts";
 import { createFakeDecisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
@@ -74,7 +74,7 @@ async function asked(id: string, how: "pay" | "fake" = "pay") {
   return (await waiting())[0]!.id;
 }
 const MOVED = "This changed since it was asked. Look again, then ask again.", ALREADY = "Someone already asked for this. It waits for a second yes.", FRESH = "Someone changed this while you had it open. This is how it is now.";
-const GONE = "Someone this money goes to closed their account, so it can't be paid. It stays held.";
+const GONE = "This is the part of someone who closed their account, so it can't be paid. It stays held.", OWN = "Some of this money is yours, so someone else on staff looks at it.";
 
 describe("holding", () => {
   it("is one press by one person, a Checker too, and everyone with a part reads the reason and never the note", async () => {
@@ -87,7 +87,7 @@ describe("holding", () => {
     expect(await lines(id)).toEqual([["hold.make", "chip", NOTE, false, "money_held"]]);
     expect((await db.staffRecord.findFirstOrThrow({ where: { subjectId: id } })).detail).toEqual({ cents: 671, reason: "plays" });
     const made = (await db.user.findUniqueOrThrow({ where: { id: one } })).createdAt.toISOString();
-    expect(await row("chip")).toMatchObject({ id, game: "A game", studio, month, cents: 671, says: "plays", note: NOTE, accounts: [{ made, cents: 671 }], gone: false, by: "chip", until: null, ask: null, asked: false });
+    expect(await row("chip")).toMatchObject({ id, game: "A game", studio, month, cents: 671, says: "plays", note: NOTE, accounts: [{ made, seconds: 3 * 3600, cents: 671 }], stays: 0, own: false, by: "chip", until: null, ask: null, asked: false });
     // The room says when it was made and what it brought, and not whose it is.
     expect(JSON.stringify(await room("chip"))).not.toContain(one);
     // The page they pressed it on is an old one now.
@@ -146,6 +146,28 @@ describe("holding", () => {
   });
 });
 
+describe("money that is partly a staff person's own", () => {
+  it.each([["whoever made the game", "maker"], ["whoever shares the money", "friend"]] as const)("says nothing of who is behind it to %s while somebody else can look, and they can't hold it", async (_, part) => {
+    const { studio, month, game, one } = await finalMonth(db, part === "maker" ? { maker: idOf("ava") } : { friend: idOf("ava") }), body = { studio, month, game, people: [one], reason: "plays", note: NOTE, owed: 1175 };
+    expect(await hold("ava", body)).toEqual({ status: 409, says: OWN });
+    expect(await hold("chip", body)).toEqual({ status: 200, cents: 671 });
+    expect((await end("noor", (await row()).id, await ends())).status).toBe(200);
+    expect(await row("ava")).toMatchObject({ cents: 671, says: "plays", own: true, note: null, accounts: [], ask: { seat: "first", held: { own: true, note: null, accounts: [] } } });
+    expect(JSON.stringify([await room("ava"), await reads("ava", "every_job", deskRoom)])).not.toContain(NOTE);
+    expect(await row("sam")).toMatchObject({ own: false, note: NOTE, accounts: [{ cents: 671 }], ask: { held: { own: false, note: NOTE, accounts: [{ cents: 671 }] } } });
+    // With nobody else at work they see it all.
+    await only("ava");
+    expect(await row("ava")).toMatchObject({ own: false, note: NOTE, accounts: [{ cents: 671 }] });
+  });
+
+  it("can be held by someone who is truly alone, and the record says so", async () => {
+    const { studio, month } = await finalMonth(db, { maker: idOf("noor") });
+    await only("noor");
+    expect(await hold("noor", { studio, month, reason: "check", note: NOTE, owed: 1175 })).toEqual({ status: 200, cents: 1175 });
+    expect(await lines((await row()).id)).toEqual([["hold.make", "noor", NOTE, true, "money_held"]]);
+  });
+});
+
 describe("what the room says", () => {
   it("has nothing in it when nothing is held", async () => {
     await finalMonth(db);
@@ -157,7 +179,8 @@ describe("what the room says", () => {
     const final = await finalMonth(db), { id } = await heldOne(final), ask = await asked(id), made = (await db.user.findUniqueOrThrow({ where: { id: final.one } })).createdAt.toISOString();
     expect(await room("chip")).toMatchObject({ can: false, rows: [{ id, ask: null, asked: true }] });
     expect(await row("noor")).toMatchObject({ asked: true, ask: { id: ask, seat: "own", mine: true } });
-    expect(await row("ava")).toMatchObject({ asked: true, ask: { id: ask, kind: "money_hold_paid", seat: "second", code: true, by: "noor", why: LOOKED, cents: 671, says: "plays", accounts: [{ made, cents: 671 }], hold: id } });
+    expect(await row("ava")).toMatchObject({ asked: true, ask: { id: ask, kind: "money_hold_paid", seat: "second", code: true, by: "noor", why: LOOKED, cents: 671, hold: id,
+      held: { studio: final.studio, month: final.month, stays: 0, says: "plays", own: false, accounts: [{ made, seconds: 3 * 3600, cents: 671 }] } } });
     expect([await line("ava"), await line("noor")]).toEqual([{ n: 1, cents: 671, ask: "yours" }, { n: 1, cents: 671, ask: "asked" }]);
     const asks = async (who: Who) => (await reads(who, "every_job", deskRoom)).asks.map(one => one.id);
     expect([await asks("ava"), await asks("noor"), await asks("chip")]).toEqual([[ask], [], []]);
@@ -191,6 +214,8 @@ describe("ending one", () => {
     expect([await state(id), accounts[`held:${id}`] ?? 0, had(studio), had(sharer)]).toEqual([ended, 0, how === "pay" ? -705 : 0, how === "pay" ? -470 : 0]);
     expect((await books.accounts(`hold:${id}:${ended}`))[`pool:premium:${open}`] ?? 0).toBe(pool);
     expect(await lines(id)).toEqual([["ask.make", "noor", LOOKED, false, "money_held"], [action, "ava", null, false, "money_held"]]);
+    expect((await db.staffRecord.findMany({ where: { subjectId: id }, orderBy: { at: "asc" } })).map(({ detail }) => detail)).toEqual([{ cents: 1175, end: how }, { cents: 1175, end: how }]);
+    expect((await reads("ava", "every_job", access => recordRoom(access, null))).lines.filter(({ room }) => room === "money_held").slice(0, 2)).toMatchObject([{ action, cents: 1175 }, { action: "ask.make", cents: 1175, end: how }]);
     expect((await room()).rows).toEqual([]);
     expect(await end("sam", id, await ends())).toEqual({ status: 409, says: MOVED });
   });
@@ -204,17 +229,26 @@ describe("ending one", () => {
     expect([await state(id), (await row()).asked]).toEqual(["held", false]);
   });
 
-  it.each(["maker", "sharer"] as const)("can't be paid once its %s has closed their account, and can still be called fake", async who => {
-    const final = await finalMonth(db), { id } = await heldOf(db, final), ask = await asked(id);
-    await db.user.update({ where: { id: who === "maker" ? final.studio : final.sharer }, data: { status: "deleted" } });
-    // It was asked before they left, so the yes finds it.
-    expect(await answer("ava", ask, await yes())).toEqual({ status: 409, says: GONE });
-    expect([await state(id), (await row()).gone, (await waiting()).length]).toEqual(["held", true, 1]);
+  it.each([["maker", 705, 470], ["sharer", 470, 705]] as const)("pays the others once its %s has closed their account, and keeps that part held with its note", async (who, stays, goes) => {
+    const final = await finalMonth(db), { studio, month, books } = final;
+    expect((await hold("chip", { studio, month, reason: "plays", note: NOTE, owed: 1175 })).status).toBe(200);
+    const { id } = await row(), ask = await asked(id);
+    await db.user.update({ where: { id: final[who === "maker" ? "studio" : "sharer"] }, data: { status: "deleted" } });
+    // Both agreed to pay all of it, and it would be less by now.
+    expect(await answer("ava", ask, await yes())).toEqual({ status: 409, says: MOVED });
+    expect([await state(id), (await row()).stays, (await waiting()).length]).toEqual(["held", stays, 1]);
     expect((await answer("noor", ask, { do: "take-back" })).status).toBe(200);
-    expect(await end("sam", id, await ends("pay"))).toEqual({ status: 409, says: GONE });
-    expect(await end("sam", id, await ends("fake", { code: await numbersNow(1) }))).toEqual({ status: 200, done: false });
+    expect((await end("sam", id, await ends("pay"))).status).toBe(200);
+    expect((await row("ava")).ask).toMatchObject({ cents: goes, held: { stays } });
     expect((await answer("ava", (await waiting())[0]!.id, await yes(await numbersNow(1)))).status).toBe(200);
-    expect(await state(id)).toBe("fake");
+    // What nobody is left to take is a hold of its own, which can only be called fake.
+    const rest = await row();
+    expect([await state(id), rest]).toMatchObject(["paid", { cents: stays, stays, note: NOTE, says: "plays", by: "chip", asked: false }]);
+    expect((await books.accounts())[`held:${rest.id}`]).toBe(-stays);
+    // The first press is refused, so its numbers aren't used up.
+    expect(await end("noor", rest.id, await ends("pay", { code: await numbersNow(1) }))).toEqual({ status: 409, says: GONE });
+    expect(await end("noor", rest.id, await ends("fake", { code: await numbersNow(1) }))).toEqual({ status: 200, done: false });
+    expect(await state(rest.id)).toBe("held");
   });
 
   it("has one ask at a time, whichever way it goes", async () => {

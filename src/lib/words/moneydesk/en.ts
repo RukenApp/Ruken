@@ -189,7 +189,8 @@ export const words = {
     askedPay: "Asked for a second yes to pay it.", askedFake: "Asked for a second yes to send it back to the pool.", notYours: "Only Money people, Leads and the owner can let held money go.",
     // Unit I4's, for the owner to read. `noNames` belongs at every box for a reason in the money rooms.
     noNames: "Don't write anyone's name here.", note: "Your note, for staff only", noted: (why: string) => `Our note: "${why}"`, from: (n: number) => n ? `From ${accounts(n)}` : "All of the share",
-    already: "This money is held already.", brought: "These plays brought no money.", gone: "Someone this money goes to closed their account, so it can't be paid. It stays held.",
+    already: "This money is held already.", brought: "These plays brought no money.", gone: "This is the part of someone who closed their account, so it can't be paid. It stays held.",
+    stays: (amount: string) => `${amount} of this is the part of someone who closed their account. Paying the rest leaves that part held.`, own: "Some of this money is yours, so someone else on staff looks at it.",
     paid: `${owedAgain} ${recorded}`, faked: `It's back in the makers' pool. ${recorded}`, pool: "Money that turns out to be from fake play goes back to the makers' pool next month.",
   },
   plays: {

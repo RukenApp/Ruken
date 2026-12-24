@@ -85,12 +85,12 @@
           <p class="hint">{w.by(one.by ?? words.shell.left, dayOf(one.at, locale))}</p>
           <p class="said">{w.reads(reasons[one.says])}</p>
           {#if one.note}<p class="said">{w.noted(one.note)}</p>{/if}
-          <HeldAccounts accounts={one.accounts} />
-          {#if one.gone}<p>{w.gone}</p>{/if}
+          {#if one.own}<p>{w.own}</p>{:else}<HeldAccounts accounts={one.accounts} />{/if}
+          {#if one.stays}<p>{one.stays < one.cents ? w.stays(dollars(one.stays, locale)) : w.gone}</p>{/if}
           {#if one.asked && !one.ask}<p>{desk.two.waiting}</p>{/if}
           {#if view.can && !one.asked}
             <div class="ends">
-              <Button wide variant="quiet" data-end="pay" state={saving || one.gone ? "disabled" : "rest"} onclick={() => picked = { id: one.id, end: "pay" }}>{w.pay}</Button>
+              <Button wide variant="quiet" data-end="pay" state={saving || one.stays >= one.cents ? "disabled" : "rest"} onclick={() => picked = { id: one.id, end: "pay" }}>{w.pay}</Button>
               <Button wide variant="quiet" data-end="fake" state={saving ? "disabled" : "rest"} onclick={() => picked = { id: one.id, end: "fake" }}>{w.fake}</Button>
             </div>
           {/if}
@@ -108,8 +108,10 @@
 </StaffPage>
 {#if open && picked}
   {@const pays = picked.end === "pay"}
-  <Card open scrolls look="solid" title={pays ? w.payAsk(thing(open), amount(open)) : w.fakeAsk} busy={saving} holdsWords={!!why.trim()} onlanguage={() => language = true} onclose={close}>
-    <p>{pays ? w.payLine : w.fakeLine(thing(open), amount(open), named(view.pool))}</p>
+  {@const moves = dollars(open.cents - (pays ? open.stays : 0), locale)}
+  <Card open scrolls look="solid" title={pays ? w.payAsk(thing(open), moves) : w.fakeAsk} busy={saving} holdsWords={!!why.trim()} onlanguage={() => language = true} onclose={close}>
+    <p>{pays ? w.payLine : w.fakeLine(thing(open), moves, named(view.pool))}</p>
+    {#if pays && open.stays}<p>{w.stays(dollars(open.stays, locale))}</p>{/if}
     {#if pays && open.until}<p>{w.suspended(studioOf(open), dayOf(open.until, locale))}</p>{/if}
     <p>{open.alone ? desk.two.alone : desk.two.needs}</p>
     <TextArea label={words.secondYes.sayWhy} hint={w.noNames} most={ASK_WHY_LONGEST} disabled={saving} bind:value={why} oninput={() => says = ""} />

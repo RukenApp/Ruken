@@ -36,10 +36,11 @@
   const fought = { state: "answered", answer: "fight", answered: { at: "2026-12-10T17:00:00Z", who: "Ava", words: "The member bought Swamp Pass on 9 December. It unlocked at once and they have played 6 hours with it since." } } as const;
   const giveBack = (seat: AskSeat): GiveBackAsk => ({ kind: "money_give_back", id: "ask", about: { id: "", name: "tomtom" }, by: seat === "own" || seat === "alone" ? "Ava" : "Noor", mine: seat === "own" || seat === "alone", why: "They never opened the game.", at: "2026-12-10T17:50:00Z", seat, code: true, dispute: "one", cents: 499, losing: ofExtra });
 
-  const ticked = Array.from({ length: 14 }, (_, n) => ({ made: `2026-11-${String(n % 3 + 2).padStart(2, "0")}T18:00:00Z`, cents: 2_290 - n }));
-  const cloud: HoldRow = { id: "one", game: "Cloud Jump", studio: "Pixel Fern", month: "2026-11", cents: 32_000, says: "plays", note: "Fourteen new accounts that only play at night.", accounts: [], gone: false, by: "Ava", at: "2026-12-10T17:00:00Z", until: null, ask: null, asked: false, alone: false };
+  const ticked = Array.from({ length: 14 }, (_, n) => ({ made: `2026-11-${String(n % 3 + 2).padStart(2, "0")}T18:00:00Z`, seconds: 86_400 - n * 1_800, cents: 2_290 - n }));
+  const cloud: HoldRow = { id: "one", game: "Cloud Jump", studio: "Pixel Fern", month: "2026-11", cents: 32_000, says: "plays", note: "Fourteen new accounts that only play at night.", accounts: [], stays: 0, own: false, by: "Ava", at: "2026-12-10T17:00:00Z", until: null, ask: null, asked: false, alone: false };
   const holds = (rows: HoldRow[] = [cloud], more: Partial<HoldsView> = {}): HoldsView => ({ now, rows, can: true, two: true, pool: "2026-12", ...more });
-  const letGo = (seat: AskSeat, kind: HoldAsk["kind"] = "money_hold_paid"): HoldAsk => ({ kind, id: "ask", about: { id: "", name: "Cloud Jump" }, by: seat === "own" || seat === "alone" ? "Ava" : "Noor", mine: seat === "own" || seat === "alone", why: "Those accounts are a school's computer club.", at: "2026-12-10T17:50:00Z", seat, code: true, hold: "one", cents: 32_000, says: cloud.says, note: cloud.note, accounts: ticked });
+  const letGo = (seat: AskSeat, kind: HoldAsk["kind"] = "money_hold_paid", more: Partial<HoldAsk["held"]> = {}): HoldAsk => ({ kind, id: "ask", about: { id: "", name: "Cloud Jump" }, by: seat === "own" || seat === "alone" ? "Ava" : "Noor", mine: seat === "own" || seat === "alone", why: "Those accounts are a school's computer club.", at: "2026-12-10T17:50:00Z", seat, code: true, hold: "one", cents: 32_000,
+    held: { studio: cloud.studio, month: cloud.month, stays: 0, says: cloud.says, note: cloud.note, accounts: ticked, own: false, ...more } });
   const club = "Those accounts are a school's computer club.", alone = holds([{ ...cloud, alone: true }], { two: false });
 </script>
 
@@ -129,7 +130,9 @@
 <Story asChild name="RukenMoney held money waits for your yes"><RukenMoney {onback} {view} held={{ n: 1, cents: 32_000, ask: "yours" }} /></Story>
 <Story asChild name="HeldMoney"><HeldMoney {onback} {onagain} view={holds([cloud, { ...cloud, id: "two", game: null, studio: "Marsh Co.", month: "2026-10", cents: 9_200, says: "studio", note: null, by: null }])} /></Story>
 <Story asChild name="HeldMoney from ticked accounts"><HeldMoney {onback} {onagain} view={holds([{ ...cloud, accounts: ticked }])} /></Story>
-<Story asChild name="HeldMoney of someone who closed their account"><HeldMoney {onback} {onagain} view={holds([{ ...cloud, studio: null, gone: true }])} /></Story>
+<Story asChild name="HeldMoney of someone who closed their account"><HeldMoney {onback} {onagain} view={holds([{ ...cloud, studio: null, cents: 9_600, stays: 9_600 }])} /></Story>
+<Story asChild name="HeldMoney shared with someone who closed their account"><HeldMoney {onback} {onagain} view={holds([{ ...cloud, stays: 9_600 }])} sample={{ id: "one", end: "pay" }} /></Story>
+<Story asChild name="HeldMoney that is partly your own"><HeldMoney {onback} {onagain} view={holds([{ ...cloud, note: null, own: true }])} /></Story>
 <Story asChild name="HeldMoney none"><HeldMoney {onback} {onagain} view={holds([])} /></Story>
 <Story asChild name="HeldMoney for a Checker"><HeldMoney {onback} {onagain} view={holds([cloud, { ...cloud, id: "two", asked: true }], { can: false })} /></Story>
 <Story asChild name="HeldMoney paying it"><HeldMoney {onback} {onagain} view={holds()} sample={{ id: "one", end: "pay", why: club }} /></Story>
@@ -142,5 +145,5 @@
 <Story asChild name="HeldMoney waits for your yes"><HeldMoney {onback} {onagain} view={holds([{ ...cloud, asked: true, ask: letGo("second") }])} /></Story>
 <Story asChild name="HeldMoney fake play waits for your yes"><HeldMoney {onback} {onagain} view={holds([{ ...cloud, asked: true, ask: letGo("second", "money_hold_fake") }])} /></Story>
 <Story asChild name="HeldMoney waits for someone else"><HeldMoney {onback} {onagain} view={holds([{ ...cloud, asked: true, ask: letGo("own") }])} /></Story>
-<Story asChild name="HeldMoney waits and it's your own money"><HeldMoney {onback} {onagain} view={holds([{ ...cloud, asked: true, ask: letGo("first") }])} /></Story>
+<Story asChild name="HeldMoney waits and it's your own money"><HeldMoney {onback} {onagain} view={holds([{ ...cloud, asked: true, ask: letGo("first", "money_hold_paid", { note: null, accounts: [], own: true }), note: null, own: true }])} /></Story>
 <Story asChild name="Desk held money to let go"><Desk view={{ name: "Ava", job: "owner", firstWeek: false, ticked: false, unreported: null, rooms: [] }} desk={{ now, rows: [], asks: [letGo("second")], rest: null, away: null, watch: null, solo: false }} /></Story>

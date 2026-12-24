@@ -62,12 +62,12 @@ export const drives: Drive[] = [
   { press: "PUT /api/staff/money/holds/[hold=id]", action: "ask.make", room: "money_held", limit: standing, make: async db => {
     const { id } = await heldOf(db, await finalMonth(db));
     await codeApps(db, ...pressers);
-    return { params: { hold: id }, body: { end: "pay", why: words, code: await numbersNow(), alone: false }, subject: { kind: "hold", id }, why: words };
+    return { params: { hold: id }, body: { end: "pay", why: words, code: await numbersNow(), alone: false }, subject: { kind: "hold", id }, why: words, detail: { cents: 1175, end: "pay" } };
   } },
   ...(["pay", "fake"] as const).map((end): Drive => ({ press: "PUT /api/staff/asks/[id=id]", action: "hold." + end, room: "money_held", limit: standing, make: async db => {
     const month = await finalMonth(db), hold = await heldOf(db, month);
     await codeApps(db, ...pressers);
     const { id } = await db.staffAsk.create({ data: { kind: end === "pay" ? "money_hold_paid" : "money_hold_fake", subjectKind: "hold", subjectId: hold.id, why: words, payload: { cents: hold.cents, first: [month.studio, month.sharer] }, askedById: "job-lead", askedAt: new Date() } });
-    return { params: { id }, body: { do: "yes", code: await numbersNow() }, subject: { kind: "hold", id: hold.id }, detail: { cents: 1175 } };
+    return { params: { id }, body: { do: "yes", code: await numbersNow() }, subject: { kind: "hold", id: hold.id }, detail: { cents: 1175, end } };
   } })),
 ];
