@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, expect, it, setDefaultTimeout } from "bun:test";
 import { GAMES, seed } from "../../../scripts/seed-preview.ts";
-import type { MakerPage } from "../../../src/features/profiles/profiles.ts";
+import { TestClock } from "../../support/test-clock.ts";
+import { LIVE_FOR_MS, unlinkChannel } from "../../../src/features/creators/creators.ts";
+import { makerPage, type MakerPage } from "../../../src/features/profiles/profiles.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { load } from "../../../src/routes/[handle=at]/+page.server.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
@@ -55,14 +57,18 @@ it("shows a 15-year-old's clips only to friends, leaving the entire stranger and
   ] });
   const before = await read(handle, stranger), visitor = await read(handle, null);
   const id = await shownClip(db, userId, game.id);
-  expect(await read(handle, stranger)).toEqual(before);
-  expect(await read(handle, null)).toEqual(visitor);
+  await liveStream(db, userId, game.id);
+  expect(JSON.stringify(await read(handle, stranger))).toBe(JSON.stringify(before));
+  expect(JSON.stringify(await read(handle, null))).toBe(JSON.stringify(visitor));
   for (const page of [before, visitor]) {
     expect(page.privacy).toBe("friends");
     expect(page).not.toHaveProperty("fanClips");
+    expect(page).not.toHaveProperty("channels");
     expect(page.counts).not.toHaveProperty("clips");
   }
   const page = await read(handle, friend);
+  expect(page).not.toHaveProperty("channels");
+  expect(await read(handle, userId)).not.toHaveProperty("channels");
   expect(page.relation).toBe("friend");
   expect(page.details).toBeNull();
   expect(page.fanClips).toEqual({ own: false, canPost: false, clips: [
@@ -73,6 +79,7 @@ it("shows a 15-year-old's clips only to friends, leaving the entire stranger and
 it("keeps the tab out for a block in either direction, a mute and a block of the game's maker", async () => {
   const { userId, handle } = await creator("apart-clips"), fan = await grownUp(db);
   await shownClip(db, userId, game.id);
+  await liveStream(db, userId, game.id);
   expect((await read(handle, fan)).fanClips?.clips).toHaveLength(1);
   for (const limit of [
     { userId: fan, otherId: userId, kind: "block" },
@@ -81,11 +88,76 @@ it("keeps the tab out for a block in either direction, a mute and a block of the
     { userId: game.makerUserId, otherId: fan, kind: "block" },
   ] as const) {
     await db.personLimit.create({ data: { ...limit, madeAt: now } });
-    expect(await read(handle, fan)).not.toHaveProperty("fanClips");
+    const page = await read(handle, fan);
+    expect(page).not.toHaveProperty("fanClips");
+    if (limit.otherId === userId) expect(page).not.toHaveProperty("channels");
+    else expect(page.channels?.[0]?.live).toBeNull();
     await db.personLimit.deleteMany({ where: limit });
   }
   await db.personLimit.create({ data: { userId, otherId: fan, kind: "block", madeAt: now } });
   await expect(read(handle, fan)).rejects.toMatchObject({ status: 404 });
+});
+
+it("puts the live channel first, drops the game when hidden or over, and removes unlinked channels", async () => {
+  const { userId, handle } = await creator("two-channels"), fan = await grownUp(db);
+  const twitch = await liveStream(db, userId, game.id), kick = await liveStream(db, userId, other.id, "kick");
+  await db.$transaction(async tx => {
+    await tx.creatorPost.update({ where: { id: twitch }, data: { state: "ended" } });
+    await tx.liveStream.update({ where: { postId: twitch }, data: { endedAt: new Date() } });
+  });
+  for (const who of [userId, fan, null]) {
+    const page = await read(handle, who);
+    expect(page.channels).toEqual([
+      { place: "kick", name: "test_plays", href: baseURL + "/studio/creator/streams/fake/channel?place=kick&name=test_plays", live: { post: kick, game: other.name } },
+      { place: "twitch", name: "test_plays", href: baseURL + "/studio/creator/streams/fake/channel?place=twitch&name=test_plays", live: null },
+    ]);
+    expect(page).not.toHaveProperty("fanClips");
+  }
+  await db.fanClipsOff.create({ data: { gameId: other.id, at: now } });
+  try {
+    for (const who of [userId, fan, null]) expect((await read(handle, who)).channels?.map(c => c.live)).toEqual([null, null]);
+  } finally { await db.fanClipsOff.delete({ where: { gameId: other.id } }); }
+  expect((await read(handle, fan)).channels?.[0]?.live?.post).toBe(kick);
+  await databasePerRequest(() => database.prisma, () => {})({ event: {} as never, resolve: async () => {
+    expect(await unlinkChannel(userId, "kick")).toBe(true);
+    return new Response();
+  } });
+  expect((await read(handle, fan)).channels?.map(c => c.place)).toEqual(["twitch"]);
+  await db.creatorChannel.updateMany({ where: { userId, place: "twitch" }, data: { goneAt: new Date(), answer: "gone" } });
+  expect(await read(handle, null)).not.toHaveProperty("channels");
+});
+
+it("drops Live now just after five minutes without a new sighting, even before cleanup", async () => {
+  const { userId, handle } = await creator("stream-time");
+  const postId = await liveStream(db, userId, game.id);
+  const { seenAt } = await db.liveStream.findUniqueOrThrow({ where: { postId } });
+  const clock = new TestClock(seenAt.toISOString());
+  const reader = { auth: { baseURL, production: false, secret: "test" }, cookie: () => null };
+  await databasePerRequest(() => database.prisma, () => {})({ event: {} as never, resolve: async () => {
+    const channel = async () => (await makerPage(handle, null, clock, undefined, ["en"], false, reader))?.channels?.[0];
+    clock.advance(LIVE_FOR_MS);
+    expect((await channel())?.live?.post).toBe(postId);
+    clock.advance(1);
+    expect((await channel())?.live).toBeNull();
+    return new Response();
+  } });
+});
+
+it("staff switch and creator stop hide every channel, including from the creator's public page", async () => {
+  const { userId, handle } = await creator("stopped-streams"), name = "live_streams";
+  const postId = await liveStream(db, userId, game.id);
+  await liveStream(db, userId, other.id, "kick");
+  await db.staffSwitch.create({ data: { name, off: true, at: now, byId: "seed-staff-owner", why: "" } });
+  try {
+    expect(await read(handle, null)).not.toHaveProperty("channels");
+  } finally { await db.staffSwitch.delete({ where: { name } }); }
+  expect((await read(handle, null)).channels).toHaveLength(2);
+  await db.$transaction(async tx => {
+    const at = new Date();
+    await tx.creatorPost.update({ where: { id: postId }, data: { state: "taken_down", why: "other", downAt: at, downById: "staff" } });
+    await tx.streamsStopped.create({ data: { postId, userId, at } });
+  });
+  for (const who of [null, userId]) expect(await read(handle, who)).not.toHaveProperty("channels");
 });
 
 it("shows only openable clips, with the studio state on your own page and no private reasons", async () => {
@@ -133,6 +205,7 @@ it("leaves the page unchanged for everybody with the uploads gate shut", async (
   const viewers = [userId, fan, null];
   const before = await Promise.all(viewers.map(who => read(handle, who, true)));
   await shownClip(db, userId, game.id);
+  await liveStream(db, userId, game.id);
   for (const [index, who] of viewers.entries()) {
     expect((await read(handle, who)).fanClips?.clips).toHaveLength(1);
     expect(await read(handle, who, true)).toEqual(before[index]!);

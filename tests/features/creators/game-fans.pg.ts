@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, it, setDefaultTimeout } from "bun:test";
 import { readFileSync } from "node:fs";
 import { GAMES, seed } from "../../../scripts/seed-preview.ts";
-import { postForAddress, type GameFans } from "../../../src/features/creators/creators.ts";
+import { gate, postForAddress, unlinkChannel, type GameFans } from "../../../src/features/creators/creators.ts";
 import { gamePage } from "../../../src/features/games/games.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { createOffLooker } from "../../../src/lib/server/looker.ts";
@@ -50,6 +50,9 @@ const tile = async (userId: string | null = null) => {
 };
 
 it("the gate shuts just the tile and the setting, including both API addresses", () => inside(async () => {
+  const streamsOnly = { uploads: null, young: null, streams: "2000-01-01", playerHere: null, brings: null, pool: null };
+  expect(gate(root(true), "/api/games/[slug]/fan-clips", "stream", streamsOnly)).toBe(true);
+  expect(gate(root(true), "/api/games/[slug]/fan-clips", "clip", streamsOnly)).toBe(false);
   expect(await gameLoad(event(null, true, true))).not.toHaveProperty("fans");
   expect(await makerLoad(event(makerUserId, true, true))).not.toHaveProperty("fans");
   expect(readFileSync("src/routes/g/[slug]/+page.svelte", "utf8")).toContain("if (!slug || revealed) return;");
@@ -72,9 +75,11 @@ it("empty, the newest twelve, hidden for both kinds and back again without notif
     where: { gameId: id, kind: "clip", state: "shown" },
     select: { id: true }, orderBy: [{ shownAt: "desc" }, { id: "asc" }],
   })).map(post => post.id);
+  expect((await tile())!.clips.map(c => c.post)).toEqual(posts.slice(0, 12));
   const live = await liveStream(db, creator, id);
-  const clips = (await tile())!.clips;
-  expect(clips.map(c => c.post)).toEqual(posts.slice(0, 12));
+  const { clips, live: streams } = (await tile())!;
+  expect(streams).toEqual([{ post: live, name: "Test Creator", place: "twitch", watching: null }]);
+  expect(clips.map(c => c.post)).toEqual(posts.slice(0, 11));
   expect(clips[0]!.poster).toContain("/poster.jpg?until=");
   const notices = await db.creatorNotice.count();
   for (const on of [false, false, true]) {
@@ -84,10 +89,46 @@ it("empty, the newest twelve, hidden for both kinds and back again without notif
     expect(await makerLoad(event(makerUserId))).toMatchObject({ fans: { on } });
     expect(await tile(makerUserId)).toMatchObject({ mine: true, on });
     for (const post of [posts[0]!, live]) expect(!!await postForAddress(root(), null, post)).toBe(on);
-    if (on) expect((await tile())!.clips.map(c => c.post)).toEqual(posts.slice(0, 12));
-    else expect(await tile()).toBeNull();
+    if (on) {
+      const back = (await tile())!;
+      expect(back.live).toEqual(streams);
+      expect(back.clips.map(c => c.post)).toEqual(posts.slice(0, 11));
+    } else {
+      expect(await tile()).toBeNull();
+      expect(await tile(makerUserId)).not.toHaveProperty("live");
+    }
     expect(await db.creatorNotice.count()).toBe(notices);
   }
+}));
+
+it("filters live cards for the reader, a staff shutdown, an unlink and a stop", () => inside(async () => {
+  const fan = await grownUp(db), host = await grownUp(db);
+  const clip = await shownClip(db, host, id);
+  const post = await liveStream(db, host, id);
+  const shows = async () => (await tile(fan))?.live?.some(card => card.post === post) ?? false;
+  expect(await shows()).toBe(true);
+  for (const kind of ["mute", "block"] as const) {
+    const limit = { userId: fan, otherId: host, kind };
+    await db.personLimit.create({ data: { ...limit, madeAt: new Date() } });
+    expect(await shows()).toBe(false);
+    await db.personLimit.deleteMany({ where: limit });
+  }
+  const name = "live_streams";
+  await db.staffSwitch.create({ data: { name, off: true, at: new Date(), byId: "seed-staff-owner", why: "" } });
+  try {
+    expect(await tile(fan)).not.toHaveProperty("live");
+    expect((await tile(fan))?.clips.map(card => card.post)).toContain(clip);
+  } finally { await db.staffSwitch.delete({ where: { name } }); }
+  expect(await shows()).toBe(true);
+  expect(await unlinkChannel(host, "twitch")).toBe(true);
+  expect(await shows()).toBe(false);
+  const postId = await liveStream(db, host, id, "kick");
+  await db.$transaction(async tx => {
+    const at = new Date();
+    await tx.creatorPost.update({ where: { id: postId }, data: { state: "taken_down", why: "other", downAt: at, downById: "staff" } });
+    await tx.streamsStopped.create({ data: { postId, userId: host, at } });
+  });
+  expect((await tile(fan))?.live?.map(card => card.post) ?? []).not.toContain(postId);
 }));
 
 it("rejects an invalid slug before querying the game", async () => {

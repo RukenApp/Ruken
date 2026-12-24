@@ -1,7 +1,7 @@
 import type { Section } from "./sections.ts";
 import type { PageLook } from "../../lib/ui/PageColours.svelte";
 import type { Viewer } from "../accounts/accounts.browser.ts";
-import type { OwnState } from "../creators/creators.browser.ts";
+import type { OwnState, Place } from "../creators/creators.browser.ts";
 import type { LinkInput } from "./links.ts";
 import type { SocialSite } from "./social.ts";
 
@@ -14,6 +14,12 @@ export type ProfileClip = { id: string; name: string } & (
   | { state: OwnState; poster: string | null }
   | { state: null; poster: string; watched: number }
 );
+export interface ProfileChannel {
+  place: Place;
+  name: string;
+  href: string;
+  live: { post: string; game: string } | null;
+}
 export interface FanClips {
   own: boolean;
   canPost: boolean;
@@ -39,6 +45,7 @@ export type HidWords = "waits" | "down" | null;
 export interface MakerPage {
   activity?: ActivityLine[];
   fanClips?: FanClips;
+  channels?: ProfileChannel[];
   sections: Section[];
   relation: "self" | "none" | "friend" | "blocked" | "muted";
   kinds: ("member" | "maker")[];

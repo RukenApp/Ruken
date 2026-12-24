@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { checkAxe } from "../journeys/inbox/check-page.ts";
+import { padReachesEverything, plugInPad } from "../support/pad.ts";
 import { LAYOUTS } from "../support/phone.ts";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
 import { waitForState } from "../support/wait.ts";
@@ -22,6 +24,32 @@ for (const [name, state] of [["Fan clips empty", "empty"], ["Fan clips", "some"]
       expect(await tile.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     }
   });
+}
+
+for (const { viewport } of Object.values(LAYOUTS)) {
+  for (const name of ["Fans live", "Fans live maker", "Streams alone", "Streams empty"]) {
+    test(`${name} at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await plugInPad(page);
+      await page.goto(path("Games/Game page", name));
+      await storyHasSettled(page);
+      const tile = page.locator("[data-fans]");
+      await waitForState(tile, name === "Streams empty" ? "empty" : "live");
+      await expect(tile.getByRole("link", { name: "Post a fan clip" })).toHaveCount(Number(name === "Fans live"));
+      if (name === "Streams empty") await expect(tile).toContainText("Nobody is live right now.");
+      else {
+        const cards = tile.locator(".game");
+        await expect(cards.first()).toHaveAttribute("data-state", "live");
+        await expect(cards.first()).toContainText("Rosa");
+        if (name !== "Streams alone") await expect(cards.nth(1)).toContainText("Fan clip");
+      }
+      expect(await tile.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      if (name.startsWith("Fans")) {
+        await checkAxe(page);
+        await padReachesEverything(page);
+      }
+    });
+  }
 }
 
 for (const [name, state] of [["live fans", "on"], ["live fans off", "off"], ["live fans question", "asking"], ["live clips alone", "on"]] as const) {

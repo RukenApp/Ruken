@@ -7,6 +7,7 @@ export type GameFans = {
   kind: FanSetting["kind"];
   mine: boolean;
   on: boolean;
+  live?: { post: string; name: string; place: Place; watching: number | null }[];
   clips: { post: string; name: string; poster: string }[];
 };
 export type PostState = "draft" | "making" | "waiting" | "failed" | "sent_back" | "shown" | "live" | "ended" | "taken_down" | "locked" | "deleted";
