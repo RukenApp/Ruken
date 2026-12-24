@@ -2,7 +2,7 @@ import { DELETION_WAIT_DAYS } from "../../../lib/account-rules.ts";
 import { chicagoDayOf, systemClock, type Clock } from "../../../lib/clock.ts";
 import { prisma, type PrismaClient } from "../../../lib/server/db.ts";
 import { heldAt, isAdultOn, startPurge, stopSelling } from "../../accounts/accounts.ts";
-import { addDays, monthOf, startOf, toMonth, type Day } from "../calendar.ts";
+import { addDays, addMonths, monthOf, monthOfDay, startOf, toMonth, type Day } from "../calendar.ts";
 import { MOST_DAYS, type LastPay } from "../last-pay.ts";
 import { payState, type PayState } from "../pay-state.ts";
 import { rulesFor } from "../rules.ts";
@@ -39,14 +39,45 @@ async function owedTo(db: LedgerTx, userId: string) {
   return { free: -(books._sum.amount ?? 0n), held: BigInt(held._sum.cents ?? 0) };
 }
 
+const lastFinal = (db: LedgerTx) => db.ledgerPeriod.findFirst({ where: { state: "final" }, orderBy: { period: "desc" }, select: { period: true } });
+
+/** The months after `final` in which a member who paid played a studio's games, up to a day. */
+const playedIn = (db: LedgerTx, studios: string[], final: string, lastDay: Day) => db.$queryRaw<{ studio: string; month: string }[]>`
+  SELECT DISTINCT g."makerUserId" AS "studio", to_char(d."day", 'YYYY-MM') AS "month" FROM "PlayDay" d JOIN "Game" g ON g."id" = d."gameId"
+  WHERE g."makerUserId" = ANY(${studios}) AND to_char(d."day", 'YYYY-MM') > ${final} AND d."day" <= ${lastDay}::date AND EXISTS (SELECT 1 FROM "MembershipCharge" c WHERE c."userId" = d."userId"
+    AND d."day" BETWEEN (c."periodStart" AT TIME ZONE 'America/Chicago')::date AND (c."periodEnd" AT TIME ZONE 'America/Chicago')::date
+    AND NOT EXISTS (SELECT 1 FROM "MembershipRefund" r WHERE r."chargeId" = c."id"))`;
+
+/** Every split of some studios, as `sharesFor` takes one studio's. */
+async function splitsIn(db: LedgerTx, studios: string[]) {
+  const versions = await db.splitVersion.findMany({ where: { studioUserId: { in: studios } },
+    select: { id: true, studioUserId: true, fromPeriod: true, at: true, shares: { select: { userId: true, percent: true } } } });
+  return (studio: string): Split[] => versions.filter(({ studioUserId }) => studioUserId === studio)
+    .map(({ id, fromPeriod, at, shares }) => ({ id, from: toMonth(fromPeriod), at, shares }));
+}
+
+/**
+ * Whether a month up to someone's last day isn't final yet, and in it their own studio was shared or a member who paid played its games.
+ * Such a month still needs them as its maker: Ruken holds the games of someone who is gone, and those earn nothing for anyone.
+ */
+async function monthNeeds(db: LedgerTx, userId: string, lastDay: Day): Promise<boolean> {
+  const final = await lastFinal(db), last = monthOfDay(lastDay);
+  if ((await playedIn(db, [userId], final?.period ?? "", lastDay)).length) return true;
+  const splits = (await splitsIn(db, [userId]))(userId), first = splits.map(({ from }) => from).sort()[0];
+  if (!first) return false;
+  const next = final && addMonths(toMonth(final.period), 1);
+  for (let month = next && next > first ? next : first; month <= last; month = addMonths(month, 1))
+    if (sharesFor(userId, month, splits).some(share => share.userId !== userId)) return true;
+  return false;
+}
+
 /** Whether a month that isn't final yet will bring someone money, from a studio of theirs or one they share, up to their last day. */
 async function hasMoreComing(db: LedgerTx, userId: string, now: Date, lastDay: Day): Promise<boolean> {
   const shared = await db.splitVersion.findMany({ where: { shares: { some: { userId } } }, distinct: ["studioUserId"], select: { studioUserId: true } });
   const studios = [...new Set([userId, ...shared.map(({ studioUserId }) => studioUserId)])];
-  const final = await db.ledgerPeriod.findFirst({ where: { state: "final" }, orderBy: { period: "desc" }, select: { period: true } });
-  const month = monthOf(+now), { fanMonths } = rulesFor(month);
+  const final = await lastFinal(db), month = monthOf(+now), { fanMonths } = rulesFor(month);
   // What was sold and isn't in the books yet goes in the month that is open then, also when it was sold after their last day.
-  const earned = await db.$queryRaw<{ studio: string; month: string }[]>`
+  const paid = await db.$queryRaw<{ studio: string; month: string }[]>`
     SELECT DISTINCT "studio", "month" FROM (
       SELECT m."makerUserId" AS "studio", m."period" AS "month" FROM "MoneyIn" m WHERE m."kind" = 'extra' AND m."makersCents" > 0
       UNION ALL
@@ -58,22 +89,15 @@ async function hasMoreComing(db: LedgerTx, userId: string, now: Date, lastDay: D
       UNION ALL
       SELECT l."makerUserId", l."period" FROM "StudioLine" l WHERE l."cents" > 0
       UNION ALL
-      SELECT g."makerUserId", to_char(d."day", 'YYYY-MM') FROM "PlayDay" d JOIN "Game" g ON g."id" = d."gameId"
-      WHERE d."day" <= ${lastDay}::date AND EXISTS (SELECT 1 FROM "MembershipCharge" c WHERE c."userId" = d."userId"
-        AND d."day" BETWEEN (c."periodStart" AT TIME ZONE 'America/Chicago')::date AND (c."periodEnd" AT TIME ZONE 'America/Chicago')::date
-        AND NOT EXISTS (SELECT 1 FROM "MembershipRefund" r WHERE r."chargeId" = c."id"))
-      UNION ALL
       SELECT s."broughtByUserId", to_char(c."paidAt" AT TIME ZONE 'America/Chicago', 'YYYY-MM') FROM "MembershipStart" s
       JOIN "MembershipCharge" c ON c."userId" = s."userId"
       WHERE c."paidAt" < ${startOf(addDays(lastDay, 1))} AND NOT EXISTS (SELECT 1 FROM "MembershipRefund" r WHERE r."chargeId" = c."id")
         AND c."paidAt" < (SELECT min(f."paidAt") FROM "MembershipCharge" f WHERE f."userId" = s."userId") + make_interval(months => ${fanMonths}::int)
     ) AS "all" WHERE "studio" = ANY(${studios}) AND "month" > ${final?.period ?? ""}`;
+  const earned = [...paid, ...await playedIn(db, studios, final?.period ?? "", lastDay)];
   if (!earned.length) return false;
 
-  const versions = await db.splitVersion.findMany({ where: { studioUserId: { in: studios } },
-    select: { id: true, studioUserId: true, fromPeriod: true, at: true, shares: { select: { userId: true, percent: true } } } });
-  const splitsOf = (studio: string): Split[] => versions.filter(({ studioUserId }) => studioUserId === studio)
-    .map(({ id, fromPeriod, at, shares }) => ({ id, from: toMonth(fromPeriod), at, shares }));
+  const splitsOf = await splitsIn(db, studios);
   return earned.some(from => sharesFor(from.studio, toMonth(from.month), splitsOf(from.studio), [{ userId, lastDay }]).some(share => share.userId === userId));
 }
 
@@ -138,6 +162,19 @@ export function leavers(on: boolean, clock: Clock = systemClock, db: PrismaClien
     return free + held > 0n || hasMoreComing(tx, userId, now(), left ? from : today);
   }
 
+  /**
+   * Whether the purge is held for a month that still needs them, whether or not they can be paid themselves. It too ends at 80 days. While
+   * money is off no month goes final, so nothing is held. Only the first ask asks this, because play can still be added up after a yes.
+   * A purge that began before and wrote no last day had its yes then, and keeps it when it comes back for a file that failed.
+   */
+  async function held(tx: LedgerTx, userId: string, begun: boolean): Promise<boolean> {
+    if (!on) return false;
+    const today = chicagoDayOf(+now()), left = await tx.moneyLeaving.findUnique({ where: { userId }, select: { lastDay: true } });
+    if (!left) return !begun && monthNeeds(tx, userId, today);
+    const lastDay = dayOf(left.lastDay);
+    return today < addDays(lastDay, MOST_DAYS) && monthNeeds(tx, userId, lastDay);
+  }
+
   /** Leaves out what was only listed, and deletes how they are paid and what they asked. From here on nobody can pay them. */
   async function finish(tx: LedgerTx, userId: string, endedAt: Date) {
     const runs = await tx.$queryRaw<{ id: string }[]>`SELECT r."id" FROM "PayRun" r
@@ -165,12 +202,13 @@ export function leavers(on: boolean, clock: Clock = systemClock, db: PrismaClien
       if (await nothing(tx, userId)) return true;
       // Either answer is for good, so nobody may come back after it, not even by a sign-in that began while the 14 days still
       // ran. The purge holds the request before the ledger, and so does this.
-      const request = await tx.deletionRequest.findFirst({ where: { userId, cancelledAt: null, purgedAt: null }, select: { id: true } });
+      const request = await tx.deletionRequest.findFirst({ where: { userId, cancelledAt: null, purgedAt: null }, select: { id: true, requestedAt: true, purgeAfter: true } });
       if (!request || !await startPurge(tx, request.id, now())) return false;
       await lockLedger(tx);
       await endAsks(tx, userId, now());
       await stopSelling(tx, userId, now());
-      if (!await waits(tx, userId)) {
+      // `startPurge` leaves 1 ms between the two. A preview's request always has that, so a preview's purge is never held.
+      if (!await held(tx, userId, +request.purgeAfter - +request.requestedAt === 1) && !await waits(tx, userId)) {
         await finish(tx, userId, now());
         return true;
       }

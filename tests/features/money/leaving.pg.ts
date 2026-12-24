@@ -278,14 +278,99 @@ describe("someone with money still to come", () => {
     const one = await maker(), other = await maker();
     await shares(other.id, { [other.id]: 60, [one.id]: 40 }, "agreed", "2027-02");
     await shares(other.id, { [other.id]: 100 });
-    // All of their own studio's money goes to the other maker.
-    await shares(one.id, { [other.id]: 100 });
     await books.sale(other.game, other.id, "2027-03-10T12:00:00Z");
-    await books.sale(one.game, one.id, "2027-03-10T12:00:00Z");
     await plays(one.game, "2027-03-10", false);
     await due(one);
     expect(await purge()).toBe(1);
     expect([await whole(one), await lastDays()]).toEqual([GONE, []]);
+  }, 60_000);
+});
+
+describe("a studio whose month isn't final", () => {
+  const noWay = ({ id }: Maker) => db.payoutWay.deleteMany({ where: { userId: id } });
+  const share = async ({ id }: Maker, own: number, from = "2027-03") => {
+    const other = await books.person();
+    await shares(id, own ? { [id]: own, [other]: 100 - own } : { [other]: 100 }, "agreed", from);
+  };
+
+  it.each<[string, (one: Maker) => Promise<unknown>]>([
+    ["can't be paid and shares it", async one => { await noWay(one); await share(one, 60); }],
+    ["can't be paid, and members who paid played its games", async one => { await noWay(one); await plays(one.game, "2027-03-10"); }],
+    ["can be paid, and gave all of it to someone else", one => share(one, 0)],
+  ])("keeps its maker who %s, until that month is final", async (_, but) => {
+    const one = await maker();
+    await but(one);
+    await due(one);
+    expect(await purge()).toBe(0);
+    expect([await whole(one), await lastDays()]).toEqual([kept(one), [[one.id, "2027-03-20"]]]);
+    clock.advance(22 * DAY);
+    expect(await purge()).toBe(0);
+    await final("2027-03");
+    expect(await purge()).toBe(1);
+    expect(await whole(one)).toEqual(GONE);
+  }, 60_000);
+
+  it("keeps its maker for a month before their last one too", async () => {
+    const one = await maker();
+    await noWay(one);
+    await plays(one.game, "2027-02-20");
+    await due(one);
+    expect(await purge()).toBe(0);
+    await final("2027-02");
+    expect(await purge()).toBe(1);
+  }, 60_000);
+
+  it("keeps its maker for 79 days and no longer, also when the month still isn't final", async () => {
+    const one = await maker();
+    await noWay(one);
+    await share(one, 60);
+    await due(one);
+    expect(await purge()).toBe(0);
+    clock.advance(79 * DAY);
+    expect(await purge()).toBe(0);
+    clock.advance(DAY);
+    expect(await purge()).toBe(1);
+    expect(await whole(one)).toEqual(GONE);
+  }, 60_000);
+
+  it.each<[string, (one: Maker) => Promise<unknown>]>([
+    ["shared it only in months that are final", async one => {
+      await share(one, 60, "2027-02");
+      await shares(one.id, { [one.id]: 100 });
+      await final("2027-02");
+    }],
+    ["shares it only from the next month on", one => share(one, 60, "2027-04")],
+    ["only has a part in another's", async ({ id }) => { const other = await maker(); await shares(other.id, { [other.id]: 60, [id]: 40 }); }],
+    ["had play nobody paid for", ({ game }) => plays(game, "2027-03-10", false)],
+  ])("lets its maker go at once who can't be paid and %s", async (_, but) => {
+    const one = await maker();
+    await noWay(one);
+    await but(one);
+    await due(one);
+    expect(await purge()).toBe(1);
+    expect([await whole(one), await lastDays()]).toEqual([GONE, []]);
+  }, 60_000);
+
+  it("doesn't take a yes back for play that is added up after it, when a file failed", async () => {
+    const one = await maker();
+    await noWay(one);
+    await due(one);
+    files.fails = true;
+    await expect(purge()).rejects.toThrow("1 account(s) could not be deleted; 0 were.");
+    await plays(one.game, "2027-03-20");
+    clock.advance(DAY);
+    expect(await purge()).toBe(1);
+    expect([await whole(one), await lastDays()]).toEqual([GONE, []]);
+  }, 60_000);
+
+  it("keeps nobody for it while money is off, when no month goes final", async () => {
+    const one = await maker();
+    await noWay(one);
+    await share(one, 60);
+    await db.moneyIn.create({ data: moneyIn(one) });
+    await due(one);
+    expect(await purge(leavers(false, clock, db))).toBe(1);
+    expect(await whole(one)).toEqual(GONE);
   }, 60_000);
 });
 
