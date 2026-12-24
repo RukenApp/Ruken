@@ -1,5 +1,6 @@
 import { systemClock } from "../../../lib/clock.ts";
 import type { AppRoot } from "../../../lib/server/root.ts";
+import { pickMoneyDeskWords } from "../../../lib/words/moneydesk/index.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { closable, closeForGood, lockComputers, STRIKE_REASONS, type StrikeReason } from "../../accounts/accounts.ts";
 import { ownOf } from "../../actions/actions.ts";
@@ -20,7 +21,7 @@ import { playsQuery } from "./plays.browser.ts";
 import { REFUND_REASONS, type RefundReason } from "./refunds.browser.ts";
 import type { Access } from "./shell.ts";
 
-const { account, standing: w, secondYes, refund, ai, shell } = pickStaffWords("en");
+const { account, standing: w, secondYes, refund, ai, shell } = pickStaffWords("en"), { close: { fine: { ruken } } } = pickMoneyDeskWords("en");
 
 /** What a press that needs two people is. */
 interface Kind {
@@ -224,7 +225,8 @@ export async function holdAsks(who: Who & Pick<Access, "open">): Promise<HoldAsk
 export const saidAsks = async (who: Who & Pick<Access, "open">): Promise<SaidAsk[]> => {
   if (!who.open("money_move")) return [];
   const asks = await waiting(who, SAID_ASK, undefined, (row, ask) => ({ row, ask, whose: String([ask.payload.first].flat()[0] ?? "") })), name = await namesOf(asks.map(({ whose }) => whose)), searched = await searchedOf(asks.map(({ ask }) => ask.about));
-  return asks.map(({ row, ask, whose }) => ({ ...row, kind: SAID_ASK, about: { id: "", name: name(whose) }, payout: ask.about, ...saidOf(ask), ...searched(ask.about), cents: Number(ask.payload.cents) }));
+  // One that is nobody's pay is Ruken's own.
+  return asks.map(({ row, ask, whose }) => ({ ...row, kind: SAID_ASK, about: { id: "", name: whose ? name(whose) : ruken }, ...!whose && { own: true }, payout: ask.about, ...saidOf(ask), ...searched(ask.about), cents: Number(ask.payload.cents) }));
 };
 
 /** Every ask that waits for this person alone: they can answer it, and nobody else at work can. */

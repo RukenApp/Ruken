@@ -1,4 +1,4 @@
-<!-- One payout nobody can explain, in Payday: that Coinflow is being asked about it, Ask Coinflow again, and what it answered, which two people enter. No mockup draws it. It follows the
+<!-- One payout nobody can explain, in Payday or in Cash out: that Coinflow is being asked about it, Ask Coinflow again, and what it answered, which two people enter. No mockup draws it. It follows the
      tiles and the one card of staff.html #payrun. Reference: Xbox order history, where one order that waits says plainly what is known. -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
@@ -33,8 +33,8 @@
   let saving = $state(start?.saving), says = $state(start?.says ?? ""), changed = $state(!!start?.changed), answering = $state(false), language = $state(false), tile: HTMLElement;
   $effect.pre(() => { busy = asking || answering || !!saving; });
   const stands = $derived(changed ? "changed" : pay.state), open = $derived(pay.state === "asking-coinflow" || pay.state === "asked");
-  const ended = $derived(pay.state === "not-sent" ? { title: pay.reason === "not-sent" ? w.never : failedWhy({ state: "failed", reason: pay.reason }, desk), line: w.neverLine } : saidWords(pay.state === "came-back" ? "came_back" : "arrived", desk));
-  const choices = $derived(pay.can.map(one => ({ value: one, ...saidWords(one, desk) }))), needsNumber = $derived(!!said && said !== "not_sent");
+  const ended = $derived(pay.state === "not-sent" ? { title: pay.reason === "not-sent" ? w.never : failedWhy({ state: "failed", reason: pay.reason }, desk), line: pay.own ? w.own.never : w.neverLine } : saidWords(pay.state === "came-back" ? "came_back" : "arrived", desk, pay.own));
+  const choices = $derived(pay.can.map(one => ({ value: one, ...saidWords(one, desk, pay.own) }))), needsNumber = $derived(!!said && said !== "not_sent");
 
   function openCard() {
     [asking, says] = [true, ""];
@@ -100,7 +100,7 @@
   <Tile title={open ? w.title : ended.title}>
     <p>{w.one(pay.name ?? words.shell.left, dollars(pay.cents, locale))}</p>
     <p class="hint">{w.since(dayOf(pay.since, locale))}</p>
-    <p>{open ? w.line : ended.line}</p>
+    <p>{open ? pay.own ? w.own.line : w.line : ended.line}</p>
     {#if !pay.ask}{#each againstSaid("", pay, desk) as line (line)}<p data-against>{line}</p>{/each}{/if}
     {#if changed}<p><b>{w.changed}</b></p>{/if}
     {#if can && open && pay.can.length}<p class="hint">{w.write}</p>{/if}

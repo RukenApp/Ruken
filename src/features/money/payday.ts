@@ -3,12 +3,13 @@ import type { AppRoot } from "../../lib/server/root.ts";
 import { payoutsOf, taxFormsOf } from "./adapters.ts";
 import { within } from "./daily.ts";
 import type { Down, Payouts } from "./ports.ts";
+import { CashOutRefused, cashOutsBack, type HeldReady } from "./store/cash-out.ts";
 import { keepLook, payoutsOut, standsAt, unexplained, WrittenRefused, type Stands } from "./store/looks.ts";
 import { endHour, listsRefused, listsToEnd, MOST_REFUSED, notChecked, PaydayRefused, payoutsDue, refusedTwice, RUN_MS, setAside, settlePayout, tryAgain, type ToSend } from "./store/payday.ts";
 import { refusedBefore } from "./store/paydays.ts";
 import { askAgain } from "./ways.ts";
 
-// What payday asks the provider: before a list, and once an hour to send what two people agreed to and to see what became of it. Call none of it inside a transaction.
+// What payday and Ruken's cash-out ask the provider: before a list, and once an hour to send what two people agreed to and to see what became of it. Call none of it inside a transaction.
 
 /** What was heard right before a list: what the provider holds ready, when it said so, and how many people nothing new is known about: there was no time to ask, no answer came, or it couldn't be kept. */
 export interface Heard { readyCents: number; heardAt: Date; notAsked: number }
@@ -23,6 +24,30 @@ export async function askForPayday(root: Pick<AppRoot, "auth">, clock: Clock = s
   const held = await within(payouts.held()).catch((): Down => ({ down: true }));
   if ("down" in held) throw new PaydayRefused("down");
   return { readyCents: held.readyCents, heardAt: new Date(clock.epochMs()), notAsked };
+}
+
+/** For how long one that failed or came back can still turn out to have gone, as the daily looks have it. */
+const BACK_MS = 30 * 86_400_000;
+/**
+ * Asks what only the provider can say before a cash-out is asked for, and again before its yes: what became of each one that failed or came back, because one it has after all is out of what's ready
+ * then, and what it holds ready. What it will still bill Ruken for isn't Ruken's to take.
+ */
+export async function askForCashOut(root: Pick<AppRoot, "auth">, clock: Clock = systemClock, payouts = payoutsOf(root), callMs?: number): Promise<HeldReady> {
+  if (payouts.name === "off") throw new CashOutRefused("off");
+  for (const { id } of await cashOutsBack(new Date(clock.epochMs() - BACK_MS))) {
+    await askAbout(root, id, clock, payouts, callMs).catch((error: unknown) => {
+      if (!(error instanceof WrittenRefused)) throw error;
+      if (error.problem !== "state") throw new CashOutRefused(error.problem === "odd" ? "odd" : "down");
+    });
+  }
+  const held = await heldReady(payouts, clock, callMs);
+  if (!held) throw new CashOutRefused("down");
+  return held;
+}
+/** What the provider holds for Ruken to send, or null when it doesn't say. */
+async function heldReady(payouts: Payouts, clock: Clock, callMs?: number): Promise<HeldReady | null> {
+  const held = await within(payouts.held(), callMs).catch((): Down => ({ down: true }));
+  return "down" in held ? null : { readyCents: held.readyCents - held.owedCents, heardAt: new Date(clock.epochMs()) };
 }
 
 /** What one hour sends at most. */
@@ -49,7 +74,7 @@ async function send(payouts: Payouts, id: string, what: ToSend, clock: Clock, ca
  * This only stops waiting: a real adapter must cancel its own call by then.
  *
  * `failed` says what a person should look at: `errors` of ours, `short` when the provider holds too little, `silent` when it gave no
- * clear answer three times in a row, `refused` when it refused five in a row or everyone it was asked about for one reason, `odd` when an answer can't be right, as a key it had before that we never
+ * clear answer three times in a row or doesn't say what it holds before a cash-out, `refused` when it refused five in a row or everyone it was asked about for one reason, `odd` when an answer can't be right, as a key it had before that we never
  * used or another payout's number, and `time` when its part of the hour was over first. Each of those but `errors` ends this at once. What was refused is only
  * weighed once the hour is over, and so is whether a list has ended: `endHour()`. Only `payHour()` calls it.
  */
@@ -81,8 +106,16 @@ export async function sendNext(root: Pick<AppRoot, "auth">, clock: Clock = syste
       break;
     }
     try {
-      const next = await setAside(id, clock);
-      if (next === "waits") continue;
+      let next = await setAside(id, clock);
+      if (next === "asks") {
+        const heard = await heldReady(payouts, clock, callMs);
+        if (!heard) {
+          failed.push("silent");
+          break;
+        }
+        next = await setAside(id, clock, heard);
+      }
+      if (next === "waits" || next === "asks") continue;
       if (next === "left_out") {
         did.leftOut++;
         continue;

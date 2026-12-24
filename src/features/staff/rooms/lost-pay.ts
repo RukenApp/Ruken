@@ -17,7 +17,7 @@ import type { Access, PressRun } from "./shell.ts";
 
 // A payout nobody can explain. Somebody writes to Coinflow, and two people then enter what it answered. Nothing here sends money, and Coinflow is asked right before each of the two presses.
 
-const { shell, secondYes } = pickStaffWords("en"), { payday: { lost: w } } = pickMoneyDeskWords("en");
+const { shell, secondYes } = pickStaffWords("en"), { payday: { lost: w }, close: { fine: { ruken } } } = pickMoneyDeskWords("en");
 /** What Coinflow can have answered, as a press names it and as the books do. */
 const SAID: Record<CoinflowSays, WrittenAnswer["said"]> = { arrived: "arrived", not_sent: "never-sent", came_back: "came-back" };
 const saysOf = (said: unknown) => (Object.keys(SAID) as CoinflowSays[]).filter(one => SAID[one] === said);
@@ -51,15 +51,16 @@ export async function enterSaid(tx: AskTx, ask: Ask): Promise<void> {
 const STANDS = { sending: "asking-coinflow", sent: "asking-coinflow", paid: "arrived", failed: "not-sent", returned: "came-back" } as const satisfies Record<LostPayout["state"], LostPay["state"]>;
 async function cardsOf(access: Access, rows: readonly LostPayout[]): Promise<LostPay[]> {
   if (!rows.length) return [];
-  const { staff, userId } = access, moves = may(staff.job, staff.ticks, "money_move"), asks = await saidAsks(access), name = await namesOf(rows.map(row => row.userId)), searched = await searchedOf(rows.map(({ id }) => id));
+  const { staff, userId } = access, moves = may(staff.job, staff.ticks, "money_move"), asks = await saidAsks(access), name = await namesOf(rows.flatMap(({ userId: whose }) => whose ?? [])), searched = await searchedOf(rows.map(({ id }) => id));
   return Promise.all(rows.map(async (row): Promise<LostPay> => {
     const ask = asks.find(({ payout }) => payout === row.id) ?? null;
-    return { id: row.id, name: name(row.userId), cents: row.cents, since: row.sentAt.toISOString(), reason: row.reason, ...searched(row.id), ask, state: ask ? "asked" : row.lost ? "asking-coinflow" : STANDS[row.state],
-      can: moves && !ask ? row.can.flatMap(saysOf) : [], alone: moves && await aloneWith(["money_move"], { writer: "", reporters: [row.userId, userId] }) };
+    return { id: row.id, name: row.userId ? name(row.userId) : ruken, ...!row.userId && { own: true }, cents: row.cents, since: row.sentAt.toISOString(), reason: row.reason, ...searched(row.id), ask, state: ask ? "asked" : row.lost ? "asking-coinflow" : STANDS[row.state],
+      can: moves && !ask ? row.can.flatMap(saysOf) : [], alone: moves && await aloneWith(["money_move"], { writer: "", reporters: [...row.userId ? [row.userId] : [], userId] }) };
   }));
 }
-/** Every payout nobody can explain, those whose answer was written down lately, and `picked`. With `picked` alone, only that one. */
-export const lostPays = async (access: Access, picked: string | null, alone = false): Promise<LostPay[]> => alone && !picked ? [] : cardsOf(access, await lostPayouts({ picked: picked ?? undefined, alone }));
+/** Every payout nobody can explain, those whose answer was written down lately, and `picked`. With `picked` alone, only that one. `of` is whose the page is about: makers' pay, or Ruken's own cash-outs. */
+export const lostPays = async (access: Access, picked: string | null, { alone = false, of }: { alone?: boolean; of?: "makers" | "ruken" } = {}): Promise<LostPay[]> =>
+  alone && !picked ? [] : cardsOf(access, await lostPayouts({ picked: picked ?? undefined, alone, of }));
 
 /**
  * Asks Coinflow about a payout again, `{ look: true }`, or enters what it wrote, `{ coinflowSays, reference, why, code, alone }`, which asks for a second yes. `reference` is Coinflow's own number
@@ -71,7 +72,7 @@ export const pressPayout: PressRun = async (access, fields, { params: { payout: 
   if (!look && (!isSays(says) || !why || !code || typeof alone !== "boolean" || (says === "not_sent" ? fields.reference !== null : !number) || !only(fields, "coinflowSays", "reference", "why", "code", "alone"))) return empty(400);
   const no = refusal(await takeStanding(userId));
   if (no) return no;
-  const before = await standsAt(id), pay = async () => (await lostPays(access, id, true))[0] ?? null;
+  const before = await standsAt(id), pay = async () => (await lostPays(access, id, { alone: true }))[0] ?? null;
   if (!before || !await stillHere(staff)) return empty(404);
   const refused = async (text: string) => Response.json({ says: text, pay: await pay() }, { status: 409 });
   // Coinflow isn't asked again for a press that was sent twice.
@@ -89,7 +90,7 @@ export const pressPayout: PressRun = async (access, fields, { params: { payout: 
     const made = await askAboutMoney({ staff, press: { ...pressOf(access), why: why! } }, { kind: SAID_ASK, subject: { kind: "payout", id }, why: why!, room: "money", detail: { said: answer.said } }, async tx => {
       const problem = await writtenProblem(tx, answer);
       if (problem) throw new WrittenRefused(problem);
-      return { said: answer.said, number, stands: { ...stands }, cents: row.cents, first: [row.userId] };
+      return { said: answer.said, number, stands: { ...stands }, cents: row.cents, first: row.userId ? [row.userId] : [] };
     }, { code: code!, ...alone === true && { alone: ask => yesTo(access, ask, SAID_ASK, root) } });
     if (made.no !== null) return made.no === "missing" ? empty(404) : isCodeProblem(made.no) ? noCode(made.no) : refused(secondYes.already);
     return Response.json({ pay: await pay(), done: made.done } satisfies PayoutAnswer);

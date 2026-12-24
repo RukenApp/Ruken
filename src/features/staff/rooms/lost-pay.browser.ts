@@ -7,8 +7,8 @@ import { MONEY_WAIT_MS, type CodeProblem, type CoinflowSays, type SaidAsk } from
 /** One payout that somebody asks Coinflow about. In cents. */
 export interface LostPay extends Searched {
   id: string;
-  /** Whose pay it is, or null when they left. `since` is when it was sent. */
-  name: string | null; cents: number; since: string;
+  /** Whose pay it is, or null when they left. `own` is a cash-out by Ruken. `since` is when it was sent. */
+  name: string | null; own?: true; cents: number; since: string;
   /** `asked`: what Coinflow wrote waits for a second yes. */
   state: "asking-coinflow" | "asked" | "arrived" | "not-sent" | "came-back";
   /** Why it failed or came back, as a code. */
@@ -21,8 +21,8 @@ export interface LostPay extends Searched {
 export type PayoutAnswer = { pay: LostPay | null; same?: boolean; done?: boolean };
 
 /** What each answer is called, and what it does to the payout. */
-export const saidWords = (said: CoinflowSays, { payday: { lost: w } }: MoneyDeskWords) =>
-  ({ arrived: { title: w.arrived, line: w.arrivedLine }, not_sent: { title: w.never, line: w.neverLine }, came_back: { title: w.back, line: w.backLine } })[said];
+export const saidWords = (said: CoinflowSays, { payday: { lost: w } }: MoneyDeskWords, own = false) =>
+  ({ arrived: { title: w.arrived, line: w.arrivedLine }, not_sent: { title: w.never, line: own ? w.own.never : w.neverLine }, came_back: { title: w.back, line: own ? w.own.back : w.backLine } })[said];
 
 /** What both people hold an answer against before they enter it: what Coinflow's search said last, and for one that was never sent the number that says Coinflow had it. */
 export const againstSaid = (said: string, { search, held }: Searched, { payday: { lost: w } }: MoneyDeskWords): string[] =>

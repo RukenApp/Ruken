@@ -262,6 +262,8 @@ export const words = {
         failed: "Coinflow's search says it failed.", returned: "Coinflow's search says it came back.", stuck: "Coinflow's search says it failed, but not that the money is back.",
       },
       held: (number: string) => `Coinflow gave us a number for this payout, and it gives one when it takes a payout: ${number}`,
+      /** For one of Ruken's own cash-outs, in place of the lines about a maker. */
+      own: { line: "It isn't sent twice, and it isn't lost: it's in our books.", never: "Nothing left, so it can be cashed out again.", back: "It can be cashed out again." },
     },
   },
   who: {

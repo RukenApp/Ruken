@@ -7,15 +7,17 @@ import { monthOf, paydayOf, toMonth, type Day, type Month } from "../calendar.ts
 import { mayGoAgain, notFound, type Asked } from "../looks.ts";
 import type { WayEnd } from "../month.ts";
 import { isListed, payState, unconfirmed, wayFor, type Payee, type PayState, type SavedWay } from "../pay-state.ts";
+import { isAmount, RUKEN } from "../cash-out.ts";
 import type { Payouts, Way } from "../ports.ts";
 import { shareOut } from "../sums.ts";
+import { anyOdd, CashOutRefused, cashOutStops, readyNow, rukenWay, type HeldReady } from "./cash-out.ts";
 import { inLedger, openMonth, postEntry, type LedgerLine, type LedgerTx } from "./ledger.ts";
 import { splitsOf } from "./shares.ts";
 import { markWay } from "./ways.ts";
 
 // The payday list: who is paid, how much, and on which bank or wallet. One person asks and another says yes. Each of those changes runs
 // inside the transaction of the ask or of its answer, under the ledger's lock, which is taken before the ask's row. Then what goes before
-// and after each payout is sent. Nothing here sends money: `payday.ts` does, between two transactions.
+// and after each payout is sent. Ruken's own cash-out is a list too, with one payout and no person on it. Nothing here sends money: `payday.ts` does, between two transactions.
 
 /**
  * `off`: there is no provider. `down`: it can't say what it holds. `odd`: asked about someone it refused, it answers about another payout. `no-month`: no month is final. `already`: this payday has a list.
@@ -232,11 +234,36 @@ export async function approvePayday(tx: LedgerTx, askId: string, agreed: AgreedL
 }
 
 /**
+ * Makes the list for a cash-out: one payout, to the bank or wallet that the owner chose for Ruken. `heard` is what `askForCashOut()` heard just before. It throws `CashOutRefused` when there
+ * can't be one, and then no ask is kept either. A second one waits until the first has gone or is over.
+ */
+export async function buildCashOut(tx: LedgerTx, askId: string, byId: string, { cents, wayId }: { cents: number; wayId: string }, heard: HeldReady, clock: Clock = systemClock): Promise<void> {
+  const now = new Date(clock.epochMs()), month = monthOf(now.getTime()), ready = BigInt(heard.readyCents);
+  if (await tx.payRun.count({ where: { kind: "ruken", state: { in: ["asked", "approved"] } } })) throw new CashOutRefused("open");
+  if (now.getTime() - heard.heardAt.getTime() > HEARD_MS) throw new CashOutRefused("old");
+  if (!isAmount(cents)) throw new CashOutRefused("less", (await readyNow(tx, ready)).ready.readyCents);
+  const stops = await cashOutStops(tx, { cents, wayId }, ready);
+  if (stops) throw stops;
+  const { hash, ...sums } = sumUp(month, [{ userId: null, cents, wayId }]);
+  await tx.payRun.create({ data: { kind: "ruken", period: month, askId, ...sums, listHash: hash, startsOn: today(clock), createdById: byId, createdAt: now, payouts: { create: { cents, wayId, createdAt: now } } } });
+}
+
+/** The second yes to a cash-out. What is ready is worked out again, from the books as they are now. The hourly job then sends it. `alone` is as for a payday. */
+export async function approveCashOut(tx: LedgerTx, askId: string, by: { userId: string; alone: boolean }, clock: Clock = systemClock): Promise<void> {
+  const run = await tx.payRun.findFirst({ where: { kind: "ruken", askId }, include: { payouts: true } }), payout = run?.payouts[0];
+  if (run?.state !== "asked" || !payout) throw new CashOutRefused("over");
+  if (run.createdById === by.userId && !by.alone) throw new CashOutRefused("own");
+  const stops = await cashOutStops(tx, payout, null);
+  if (stops) throw stops;
+  await tx.payRun.update({ where: { id: run.id }, data: { state: "approved", approvedAt: new Date(clock.epochMs()) } });
+}
+
+/**
  * Ends a list that is asked or approved, so a new one can be made at once: Stop, by the list's id, or a No or a take-back, by its ask's.
  * What wasn't sent never is. `sending` is how many were on their way already and can't be called back.
  */
 export async function stopPayday(tx: LedgerTx, which: { id: string } | { askId: string }, why: string, byId: string, clock: Clock = systemClock): Promise<{ leftOut: number; sending: number }> {
-  const run = await tx.payRun.findFirst({ where: { kind: "makers", ...which } });
+  const run = await tx.payRun.findFirst({ where: "id" in which ? { kind: "makers", ...which } : which });
   if (run?.state !== "asked" && run?.state !== "approved") throw new PaydayRefused("over");
   return endRun(tx, run, why, byId, new Date(clock.epochMs()));
 }
@@ -259,11 +286,11 @@ export const isPaused = async (db: LedgerTx) => !!(await db.staffSwitch.findUniq
 /** Today in Chicago, as a column that holds a day reads back. */
 const today = (clock: Clock) => new Date(chicagoDayOf(clock.epochMs()));
 
-/** Every payout that may be sent now: two people agreed to its list, the list's day has come, and payday isn't paused. A cash-out by Ruken isn't one. */
+/** Every payout that may be sent now: two people agreed to its list, the list's day has come, and payday isn't paused. A cash-out by Ruken comes after everyone's pay. */
 export async function payoutsDue(clock: Clock = systemClock): Promise<string[]> {
   const db = prisma();
   if (await isPaused(db)) return [];
-  const due = await db.payout.findMany({ where: { state: "ready", run: { kind: "makers", state: "approved", startsOn: { lte: today(clock) } } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true } });
+  const due = await db.payout.findMany({ where: { state: "ready", run: { state: "approved", startsOn: { lte: today(clock) } } }, orderBy: [{ run: { kind: "asc" } }, { createdAt: "asc" }, { id: "asc" }], select: { id: true } });
   return due.map(({ id }) => id);
 }
 
@@ -376,11 +403,13 @@ export async function dropWaysOfLeaver(tx: LedgerTx, userId: string, now: Date):
   await tx.payoutWay.deleteMany({ where: { userId, id: { notIn: needed } } });
 }
 
-/** The same once their account is deleted, for whatever learns something about a payout of theirs. Nothing for anyone else. */
-export async function dropWays(tx: LedgerTx, userId: string, now: Date): Promise<void> {
-  if (await tx.user.count({ where: { id: userId, status: "deleted" } })) await dropWaysOfLeaver(tx, userId, now);
+/** The same once their account is deleted, for whatever learns something about a payout of theirs. Nothing for anyone else, or for Ruken's own. */
+export async function dropWays(tx: LedgerTx, userId: string | null, now: Date): Promise<void> {
+  if (userId && await tx.user.count({ where: { id: userId, status: "deleted" } })) await dropWaysOfLeaver(tx, userId, now);
 }
 
+/** Whose money a payout is, and where it goes back to when it doesn't arrive. */
+const accountOf = (userId: string | null) => userId ? `maker:${userId}:payable` as const : "platform:drawn";
 /**
  * Moves a payout that was set aside, one drawn move after another, each with its entry. `turn` goes up when its money comes back, or
  * turns out to have gone after all, and ends the key of that entry. So one the provider changes its mind about twice is posted twice.
@@ -390,8 +419,8 @@ export async function movePayout(
   tx: LedgerTx, { id, runId, userId, state: from, sentCents, turn: turns, providerId: number }: Payout, to: readonly Asked[],
   { providerId, reason, now, endsLater = false }: { providerId: string | null; reason: string; now: Date; endsLater?: boolean },
 ) {
-  if (!to.length || !userId || sentCents === null) return;
-  const cents = BigInt(sentCents), owed = `maker:${userId}:payable` as const, period = await openMonth(tx, monthOf(now.getTime()));
+  if (!to.length || sentCents === null) return;
+  const cents = BigInt(sentCents), owed = accountOf(userId), period = await openMonth(tx, monthOf(now.getTime()));
   const post = (key: string, lines: readonly LedgerLine[]) => postEntry(tx, { key: `payout:${id}:${key}`, period, kind: "transfer", lines });
   let state: string = from, turn = turns;
   for (const next of to) {
@@ -417,10 +446,30 @@ const placeOf = (way: { token: string | null; address: string | null; network: s
  * Sets one payout's money aside and writes down that the provider is about to be asked. What comes back is what to send, and only one
  * run ever gets it. `waits`: it may not go now, and nothing was changed. `left_out`: this person can't be paid any more, or is owed nothing, and what
  * they are owed stays theirs. They get what they are still owed and never more than the list said.
+ *
+ * A cash-out goes whole or not at all. `asks`: the provider has to say first what it holds, and `heard` is its answer. `left_out` is also when less is ready by then, or the owner chose another place.
  */
-export const setAside = (id: string, clock: Clock = systemClock): Promise<ToSend | "waits" | "left_out"> => inLedger(async tx => {
+export const setAside = (id: string, clock: Clock = systemClock, heard?: HeldReady): Promise<ToSend | "waits" | "left_out" | "asks"> => inLedger(async tx => {
   const { userId, wayId, state, cents: listed, run } = await holdPayout(tx, id), now = new Date(clock.epochMs());
-  if (!userId || state !== "ready" || run.state !== "approved" || run.startsOn > today(clock) || await isPaused(tx)) return "waits";
+  if (state !== "ready" || run.state !== "approved" || run.startsOn > today(clock) || await isPaused(tx)) return "waits";
+  const leaveOut = async (reason: string) => {
+    await tx.payout.update({ where: { id }, data: { state: "left_out", reason, endedAt: now } });
+    await endIfLast(tx, run.id, now);
+    await dropWays(tx, userId, now);
+    return "left_out" as const;
+  };
+  const start = async (person: string, to: Way, cents: number): Promise<ToSend> => {
+    await postEntry(tx, { key: `payout:${id}:start`, period: await openMonth(tx, monthOf(now.getTime())), kind: "transfer", lines: [[accountOf(userId), BigInt(cents)], ["payouts:sending", -BigInt(cents)]] });
+    await tx.payout.update({ where: { id }, data: { state: "sending", sentCents: cents, sendingAt: now } });
+    await noteCall(tx, id, "send", "asking", now);
+    return { person, to, cents };
+  };
+
+  if (!userId) {
+    if (!heard || now.getTime() - heard.heardAt.getTime() > HEARD_MS) return "asks";
+    const stops = await cashOutStops(tx, { cents: listed, wayId }, BigInt(heard.readyCents)), to = await rukenWay(tx, wayId);
+    return stops?.problem === "odd" ? "waits" : stops || !to ? leaveOut(stops?.problem === "less" ? "less" : "no-way") : start(RUKEN, to, listed);
+  }
 
   const [person] = await peopleOwed(tx, clock, userId);
   // A way that is gone was deleted with its account.
@@ -428,35 +477,30 @@ export const setAside = (id: string, clock: Clock = systemClock): Promise<ToSend
   const to = placeOf(way);
   const standing = person ? payState({ ...person, ways: way ? [way] : [] }, toMonth(run.period), "send") : "nothing";
   if (standing === "in-flight") return "waits";
-  if (!person || !to || standing !== "ready") {
-    await tx.payout.update({ where: { id }, data: { state: "left_out", reason: standing === "ready" ? "no-way" : standing, endedAt: now } });
-    await endIfLast(tx, run.id, now);
-    await dropWays(tx, userId, now);
-    return "left_out";
-  }
-
-  const cents = person.owedCents < BigInt(listed) ? Number(person.owedCents) : listed;
-  await postEntry(tx, { key: `payout:${id}:start`, period: await openMonth(tx, monthOf(now.getTime())), kind: "transfer", lines: [[`maker:${userId}:payable`, BigInt(cents)], ["payouts:sending", -BigInt(cents)]] });
-  await tx.payout.update({ where: { id }, data: { state: "sending", sentCents: cents, sendingAt: now } });
-  await noteCall(tx, id, "send", "asking", now);
-  return { person: userId, to, cents };
+  if (!person || !to || standing !== "ready") return leaveOut(standing === "ready" ? "no-way" : standing);
+  return start(userId, to, person.owedCents < BigInt(listed) ? Number(person.owedCents) : listed);
 });
+
+/** Where one goes that may be sent again, or null when it may go there no more. */
+async function placeAgain(tx: LedgerTx, userId: string | null, wayId: string): Promise<Way | null> {
+  if (!userId) return await anyOdd(tx) ? null : rukenWay(tx, wayId);
+  const way = await tx.payoutWay.findFirst({ where: { id: wayId, userId }, select: { token: true, address: true, network: true, refusedAt: true, confirmAskedAt: true, confirmedAt: true } });
+  return way && !way.refusedAt && !unconfirmed(way) ? placeOf(way) : null;
+}
 
 /**
  * Writes down that the provider is about to be asked again to send one it didn't find a moment ago, and answers what to send: the same
  * as before. Null when it may not go again: the list was stopped, payday is paused, the person has a hold, their bank or wallet was refused since or
- * staff asked whether it is theirs, or what was answered before says so.
+ * staff asked whether it is theirs, the owner chose another place for Ruken's, or what was answered before says so.
  */
 export const tryAgain = (id: string, clock: Clock = systemClock): Promise<ToSend | null> => inLedger(async tx => {
   const { userId, wayId, state, sentCents, run } = await holdPayout(tx, id), now = new Date(clock.epochMs());
-  if (!userId || sentCents === null || state !== "sending" || run.state !== "approved" || await isPaused(tx)) return null;
-  if (await tx.accountHold.count({ where: { userId, ...heldAt(now) } })) return null;
-  const { mayTry } = notFound(await callsOf(tx, id), now);
-  const way = mayTry && await tx.payoutWay.findFirst({ where: { id: wayId, userId }, select: { token: true, address: true, network: true, refusedAt: true, confirmAskedAt: true, confirmedAt: true } });
-  const to = way && !way.refusedAt && !unconfirmed(way) && placeOf(way);
+  if (sentCents === null || state !== "sending" || run.state !== "approved" || await isPaused(tx)) return null;
+  if (userId && await tx.accountHold.count({ where: { userId, ...heldAt(now) } })) return null;
+  const to = notFound(await callsOf(tx, id), now).mayTry && await placeAgain(tx, userId, wayId);
   if (!to) return null;
   await noteCall(tx, id, "send", "asking", now);
-  return { person: userId, to, cents: sentCents };
+  return { person: userId ?? RUKEN, to, cents: sentCents };
 });
 
 type Said = Awaited<ReturnType<Payouts["send"]>>;
@@ -477,8 +521,7 @@ export const settlePayout = (id: string, said: Said, clock: Clock = systemClock)
   if (!settled || !await tx.payoutCall.count({ where: { payoutId: id, what: "send", answer: word } })) await noteCall(tx, id, "send", word, now);
   if (settled && "sent" in said && said.sent === providerId) return "sent";
   if (state === "failed" && reason === ("refused" in said ? said.refused : "short" in said ? "short" : null)) return "failed";
-  // Where a cash-out's own money goes back to is not known here.
-  if (settled || !userId || "unsure" in said) return "kept";
+  if (settled || "unsure" in said) return "kept";
   // Whoever is gone needs no way any more once this one can't go again.
   if ("seen" in said || !("sent" in said) && calls > 1) {
     await dropWays(tx, userId, now);
@@ -501,7 +544,7 @@ export const settlePayout = (id: string, said: Said, clock: Clock = systemClock)
 
 /** The lists an hour has to look at: those these payouts are on, and each one with nothing left on it that a run which stopped half way didn't end. */
 export const listsToEnd = async (sent: readonly string[]): Promise<string[]> => (await prisma().payRun.findMany({
-  where: { kind: "makers", OR: [{ payouts: { some: { id: { in: [...sent] } } } }, { state: "approved", NOT: OPEN }] }, orderBy: { createdAt: "asc" }, select: { id: true },
+  where: { OR: [{ payouts: { some: { id: { in: [...sent] } } } }, { state: "approved", NOT: OPEN }] }, orderBy: { createdAt: "asc" }, select: { id: true },
 })).map(({ id }) => id);
 
 /**
@@ -509,7 +552,7 @@ export const listsToEnd = async (sent: readonly string[]): Promise<string[]> => 
  * does that, so whoever was refused is told, whatever becomes of the other one.
  */
 export const listsRefused = async (): Promise<string[]> => (await prisma().payRun.findMany({
-  where: { kind: "makers", state: "approved", AND: [OPEN, { payouts: { some: { state: "failed" } } }] }, orderBy: { createdAt: "asc" }, select: { id: true },
+  where: { state: "approved", AND: [OPEN, { payouts: { some: { state: "failed" } } }] }, orderBy: { createdAt: "asc" }, select: { id: true },
 })).map(({ id }) => id);
 
 /** Weighs what was refused on a list once an hour is over, and ends it if nothing is left on it. It answers the payouts that were refused for what is likelier our mistake. */

@@ -67,8 +67,8 @@ export interface HeldBehind {
 export interface HeldAccount { made: string; seconds: number; cents: number }
 /** What Coinflow can have written about a payout nobody can explain. */
 export type CoinflowSays = "arrived" | "not_sent" | "came_back";
-/** What Coinflow wrote about a payout, by the payout's id, with Coinflow's own number for it. The name in `about` is whose pay it is. */
-export interface SaidAsk extends Waiting, Searched { kind: "money_said"; payout: string; said: CoinflowSays; number: string | null; cents: number }
+/** What Coinflow wrote about a payout, by the payout's id, with Coinflow's own number for it. The name in `about` is whose pay it is. `own` is a cash-out by Ruken. */
+export interface SaidAsk extends Waiting, Searched { kind: "money_said"; own?: true; payout: string; said: CoinflowSays; number: string | null; cents: number }
 export type AskRow = BanAsk | RefundAsk | LimitAsk | SwitchAsk | FinalAsk | GiveBackAsk | FixAsk | PaydayAsk | HoldAsk | SaidAsk;
 
 /** How long an answer about money is waited for. It takes its turn in the books, which can be 10 seconds, and a month that goes final may take 60 after that. */

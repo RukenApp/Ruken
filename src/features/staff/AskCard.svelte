@@ -107,7 +107,7 @@
 
 {#snippet wrote()}
   {#if ask.kind === "money_said"}
-    {@const says = saidWords(ask.said, desk)}
+    {@const says = saidWords(ask.said, desk, ask.own)}
     <p><b>{says.title}</b> · {says.line}</p>
     {#if ask.number}<p class="hint number">{desk.payday.lost.gave(ask.number)}</p>{/if}
     {#each againstSaid(ask.said, ask, desk) as line (line)}<p class="number" data-against>{line}</p>{/each}
@@ -125,7 +125,7 @@
     {/if}
     {#if ask.kind === "money_fix"}<FixLines fix={ask.fix} />{/if}
     {@render wrote()}
-    {#if ask.kind === "money_said" && (whole || linked)}<div><Row icon="coin" title={desk.payday.lost.open} href="/staff/money/payday?payout={ask.payout}" /></div>{/if}
+    {#if ask.kind === "money_said" && (whole || linked)}<div><Row icon="coin" title={desk.payday.lost.open} href="/staff/money/{ask.own ? "cash-out" : "payday"}?payout={ask.payout}" /></div>{/if}
     {#if ask.kind === "money_payday" && (whole || linked)}<div><Row icon="coin" title={desk.payday.title(dayOf(ask.day, locale))} href="/staff/money/payday" /></div>{/if}
     {#if ask.kind === "money_hold_paid" || ask.kind === "money_hold_fake"}
       {#if ask.held}
