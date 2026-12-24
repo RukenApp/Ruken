@@ -37,6 +37,7 @@ it("counts one thing as one", () => {
   expect([money.fans.ended(1), money.fans.ended(2)]).toEqual(["Still counting · 1 fan's 12 months ended", "Still counting · 2 fans' 12 months ended"]);
   expect([desk.payday.yesAsk("$30.00", 1), desk.payday.yesAsk("$18,900", 1204)]).toEqual(["Pay $30.00 to 1 person?", "Pay $18,900 to 1,204 people?"]);
   expect([desk.close.line(1).split(".")[0], desk.close.line(38).split(".")[0]]).toEqual(["1 statement goes final", "38 statements go final"]);
+  expect([desk.close.closed("November", 1), desk.close.closed("November", 38)]).toEqual(["November is closed. 1 statement is final.", "November is closed. 38 statements are final."]);
   expect([desk.close.fine.fee(1, "$8.00"), desk.close.fine.fee(2, "$16.00")]).toEqual(["1 payment waits for a fee · $8.00", "2 payments wait for a fee · $16.00"]);
   expect([desk.who.waits(1, "$40.00"), desk.who.waits(5, "$210.00")]).toEqual(["This person is owed $40.00. It waits for them.", "These 5 are owed $210.00 in all. It waits for them."]);
 });
@@ -47,9 +48,37 @@ it("has a card for the person and a reason for staff in every state a pay can be
   expect(Object.keys(desk.who.why)).toEqual(states);
 });
 
+it("tells someone whose bank or wallet came too late that this payday pays nothing", () => {
+  const late = money.pay["next-time"];
+  expect([late.title("January 15"), late.small("January 15"), late.line("December 15")]).toEqual([
+    "You're paid on January 15", "Your next payday is January 15", "Your bank or wallet came too late for December 15. Your money is safe.",
+  ]);
+  expect(money.ways.set("December 15", "cash to your bank", "January 15")).toBe("December 15 is already set: cash to your bank. A change now starts on January 15.");
+});
+
+it("never tells someone who wasn't checked that a check failed", () => {
+  const { first, firstLine, firstGo } = money.pay["check-no"];
+  expect([first, firstGo, desk.who.notChecked]).toEqual(["One more thing: Coinflow checks who you are", "Open the form", "Coinflow hasn't checked who they are yet"]);
+  for (const text of [first, firstLine, desk.who.notChecked]) expect(text).not.toMatch(/couldn't|again/);
+});
+
+it("says a second person is needed only in lines an owner alone never reads", () => {
+  const { alone, needs } = desk.two;
+  expect([needs, alone]).toEqual(["A second person must say yes.", "Nobody else on staff can say yes to this, so your yes is enough. The record marks it \"done alone\"."]);
+  const both = { month: desk.close.line, give: desk.disputes.giveLine, givePool: desk.disputes.givePool, held: desk.hold.line, safe: desk.hold.safe, pay: desk.hold.payLine, fake: desk.hold.fakeLine, cashOut: desk.cashOut.line, lost: desk.payday.lost.write };
+  for (const { at, text } of read(both, "alone")) expect(text, at).not.toMatch(/second|two people/i);
+});
+
+it("says what to do about each thing the books couldn't take in, and never to fix one that only waits", () => {
+  const { why, todo } = desk.ruken.odd;
+  expect(Object.keys(todo)).toEqual(Object.keys(why));
+  expect(todo.fee).toBe("Wait for it. Don't add a fix line.");
+});
+
 it("speaks of no bank, wallet, tax form or Coinflow while nobody can be paid", () => {
-  const shown = read({ off: money.page.off, none: money.page.none, noneLine: money.page.noneLine, pay: money.pay.off, home: money.home.none, fans: money.fans, join: money.join, split: money.split, desk: desk.off }, "off");
-  for (const { at, text } of shown) expect(text, at).not.toMatch(/Coinflow|USDC|\bbank|wallet|tax form/i);
+  const shown = read({ off: money.page.off, none: money.page.none, pay: money.pay.off, ask: money.answer, home: money.home.none, fans: money.fans, join: money.join, split: money.split, desk: desk.off }, "off");
+  for (const { at, text } of shown) expect(text, at).not.toMatch(/Coinflow|USDC|\bbank|wallet|tax form|shows up here/i);
+  expect([money.pay.off.line, money.answer.today]).toEqual(Array(2).fill("Nobody pays yet: Ruken is free in the public beta."));
   expect([money.page.off("$25"), money.split.today, desk.off]).toEqual([
     "Nobody pays yet: Ruken is free in the public beta. From launch, statements are final on the 10th, and we pay on the 15th, once you're owed $25. Only you and people with a share see this.",
     "Nobody pays yet: Ruken is free in the public beta. This is how it works from launch.",
