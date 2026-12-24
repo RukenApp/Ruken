@@ -11,11 +11,13 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickSellingWords } from "../../lib/words/selling/index.ts";
   import { examplesIn, guideLines, KIT_LINE, type Guide, type KitSetUp } from "./kit-lines.ts";
+  import KitSignals from "./KitSignals.svelte";
   import "./studio.css";
 
-  let { slug, name, kit, awards = false, shows = awards ? "achievements" : null }: {
+  let { slug, name, kit, awards = false, shows = awards ? "achievements" : null, ask }: {
     slug: string; name: string; /** Null when it didn't load. */ kit: KitSetUp | null;
     /** They came from the Achievements room, so Back goes there. */ awards?: boolean; /** The guide that is open at first. */ shows?: Guide | null;
+    /** For the catalogue: what is open under Events for Numbers. */ ask?: "add" | "stop";
   } = $props();
   const { locale } = getWords(), all = pickSellingWords(locale), w = all.kit;
   const base = $derived("/make/" + slug), lines = $derived(guideLines(kit?.codes ?? {}));
@@ -24,7 +26,7 @@
   const pieces = $derived<Piece[]>([
     ...kit && kit.achievements !== null ? [{ guide: "achievements", icon: "star", title: all.achievements.title, line: w.achievements, count: kit.achievements, room: "/achievements" } as const] : [],
     { guide: "card", icon: "bag", title: w.card, line: w.cardLine, count: kit?.extras, note: kit?.closed && all.store[kit.closed], room: "/store" },
-    ...kit && kit.signals !== null ? [{ guide: "events", icon: "bars", title: w.events, line: w.eventsLine, count: kit.signals } as const] : [],
+    ...kit && kit.signals !== null ? [{ guide: "events", icon: "bars", title: w.events, line: w.eventsLine, count: kit.signals.filter(({ stopped }) => !stopped).length } as const] : [],
     { guide: "pause", icon: "pause", title: w.pauses, line: w.pause },
   ]);
   let open = $state(untrack(() => shows)), trying = $state(false);
@@ -69,6 +71,7 @@
               {/each}
               {#each examplesIn(guide, kit.codes) as example (example)}<p class="hint" data-example>{w.example(example)}</p>{/each}
               {#if room}<a href={resolve(base + room)}>{room === "/store" ? w.extraCodes : w.awardCodes}</a>{/if}
+              {#if guide === "events" && kit.signals}<KitSignals {slug} signals={kit.signals} {ask} />{/if}
             </div>
           {/if}
         </div>

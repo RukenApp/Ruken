@@ -6,10 +6,13 @@ export const KIT_LINE = '<script src="https://ruken.io/kit.js"></script>';
 
 const EXAMPLES = { earn: "coin-keeper", buy: "frog-island", event: "level-3-done", stat: "best-time" };
 
+/** A stat or an event a game may report. Its code never changes. */
+export interface MySignal { id: string; kind: "stat" | "event"; code: string; name: string; lowerIsBetter: boolean; stopped: boolean }
+
 /** What a maker has set up for the kit to use. */
 export interface KitSetUp {
   /** How many players can earn, or null while no game may have one. */ achievements: number | null;
-  /** How many stats and events a game reports, or null while there are none to list. The page then has no row for them. */ signals: number | null;
+  /** Every stat and event of the game, stopped ones too, or null while no game may have one. The page then has no row for them. */ signals: MySignal[] | null;
   extras: number;
   /** Why no player sees the store. */ closed: Closed;
   /** One code of theirs for each call. A call without one shows an example, and says so. */
@@ -23,11 +26,11 @@ const codeOf = <Row extends { state: string; code: string | null; codeFixed: boo
 /** `awards` and `signals` are null while there are none to show. */
 export function kitSetUp({ awards, extras, signals, closed }: {
   awards: Pick<MyAward, "state" | "code" | "codeFixed">[] | null; extras: Pick<MyExtra, "state" | "code" | "codeFixed">[];
-  signals: { kind: "stat" | "event"; code: string; stopped: boolean }[] | null; closed: Closed;
+  signals: MySignal[] | null; closed: Closed;
 }): KitSetUp {
-  const kept = (signals ?? []).filter(({ stopped }) => !stopped), first = (kind: "stat" | "event") => kept.find(one => one.kind === kind)?.code;
+  const first = (kind: MySignal["kind"]) => signals?.find(one => one.kind === kind && !one.stopped)?.code;
   return {
-    achievements: awards && awards.filter(({ state }) => state === "live").length, signals: signals && kept.length,
+    achievements: awards && awards.filter(({ state }) => state === "live").length, signals,
     extras: extras.filter(({ state }) => state === "in_store").length, closed,
     codes: { earn: codeOf(awards ?? [], "live"), buy: codeOf(extras, "in_store"), event: first("event"), stat: first("stat") },
   };

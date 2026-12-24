@@ -723,7 +723,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 
 - L2a's journey goes from the Achievements room to the kit page, and reads the line for an achievement that is live.
 - Every guide line runs with no kit loaded, and with it says what the page says, with a code the server takes that can't change any more, or an example that the page calls one: `tests/features/studio/kit-lines.test.ts`.
-- What is copied, one guide at a time, where Back goes, no achievement where no game may have one, and no stats and events until a maker can list them: the stories of `Studio/Kit`, checked by `tests/stories/studio-kit.pw.ts` and the catalogue. What the server counts, in production too: `tests/features/kit/making.pg.ts`.
+- What is copied, one guide at a time, where Back goes, and no achievement, stat or event where no game may have one: the stories of `Studio/Kit`, checked by `tests/stories/studio-kit.pw.ts` and the catalogue. What the server counts, in production too: `tests/features/kit/making.pg.ts`.
 
 ### N1. Stats and events a game reports
 
@@ -769,6 +769,13 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/studio/signals.pw.ts` › `a maker sees how many people finished a level`
 - For the period Numbers shows, and nothing in production until Privacy covers it: `tests/features/kit/signals.pg.ts`.
 - Each card at the four layouts, a group under 10, a name of 40 letters, a game nobody earned anything in, Numbers without any of it, and Numbers when it didn't load: `tests/stories/studio-numbers.pw.ts` and the catalogue.
+
+### N2c. Adding and stopping stats and events
+
+- `tests/journeys/studio/signals.pw.ts` › `a maker adds a best time on the kit page, stops it and starts it again`
+- What is sent, a code asked for when a name makes none, the second press before one stops, the focus after a refused save and the limit of 20, at the four layouts: the stories of `Studio/Kit`, checked by `tests/stories/studio-kit.pw.ts` and the catalogue.
+- `ruken kit`, `kit add` and `kit stop`, which asks for the code first, and the API: `tests/api/v1-cli.pg.ts`. The AI tools send the same: `tests/packages/ruken-parity.test.ts`.
+- None can be added in production until Privacy covers it, two at once, and another maker's game: `tests/features/kit/signals.pg.ts` and `making.pg.ts`. Studio's commands ask for the page's own address, a signed-in maker and their own game first: `tests/features/kit/maker-api.test.ts`.
 
 ## Public pages
 

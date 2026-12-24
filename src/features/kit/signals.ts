@@ -25,7 +25,7 @@ export function makingSignals(owner: MakerGame, open: boolean) {
   return {
     list: () => signalsFor(owner.id),
     async add({ kind, code, name, lowerIsBetter = false, ...other }: Record<string, unknown>) {
-      if (!open) throw new GameError(w.missing, 404);
+      if (!open) throw new GameError(w.kit.closed, 409);
       if ((kind !== "stat" && kind !== "event") || typeof lowerIsBetter !== "boolean" || (kind === "event" && lowerIsBetter) ||
           Object.keys(other).length) throw new GameError(w.failed);
       const called = line(name ?? "", 40, w.wrong.name), own = code === undefined ? codeFrom(called) : code;
