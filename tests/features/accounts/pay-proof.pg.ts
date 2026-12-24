@@ -128,10 +128,12 @@ it("counts its wrong codes with those of a new password, and pauses both after t
 });
 
 it("says an account that is leaving is gone, and texts it nothing", async () => {
-  const { phoneNumber, viewer, pay } = await person(), proof = proofIn(await pay.sure(viewer, address, { password }));
+  const { phoneNumber, viewer, pay, step } = await person(), proof = proofIn(await pay.sure(viewer, address, { password }));
   await database.prisma.user.update({ where: { id: viewer.userId }, data: { status: "pending_deletion" } });
   expect([await pay.sure(viewer, address, { password }), await pay.sure(viewer, address, { text: true }), await pay.sure(viewer, address, { code: "123456" })]).toEqual([{ outcome: "gone" }, { outcome: "gone" }, { outcome: "gone" }]);
   expect([await pay.checkProof(viewer, "pay", proof), await pay.forBank(viewer, proof)]).toEqual(["gone", null]);
+  // Settings gives such an account no proof either, and says so with the word it has for it.
+  expect(await step("current", { password })).toEqual({ outcome: "failed" });
   await Promise.all(tasks);
   expect(texter.last(phoneNumber)).toBeNull();
 });

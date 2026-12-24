@@ -19,7 +19,7 @@ export type TaxFormState = Exclude<Awaited<ReturnType<TaxForms["state"]>>, { dow
 export interface ShownWay extends SavedWay { id: string; kind: "bank" | "usdc"; last4: string; network: string | null }
 /**
  * `added` is false for the way they have already. `gone`: they left, or this session was ended meanwhile. `refused`: the bank or the
- * network sent a payout on it back. `older`: the form gave a bank they had before, and they have chosen another way since.
+ * network said no to a payout on it, or sent one back, and they haven't said to try it again. `older`: the form gave a bank they had before, and they have chosen another way since.
  */
 export type KeptWay = { way: ShownWay; added: boolean; now: Date } | "gone" | "missing" | "refused" | "unfinished" | "older";
 
@@ -38,24 +38,23 @@ export async function checksOf(userId: string) {
   return row ?? { check: "none" as const, tax: "none" as const, taxWhere: null };
 }
 
+/** One transaction. A database error can hold the values that were being written. So none of it goes on, only which kind it was. */
+const quietly = <T>(work: (tx: Tx) => Promise<T>): Promise<T> => prisma().$transaction(work).catch((error: unknown) => {
+  const code: unknown = Object(error).code;
+  throw new Error("How someone is paid could not be saved: " + (typeof code === "string" && /^P\d{4}$/.test(code) ? code : "unknown"));
+});
+
 /**
  * One change to how someone is paid, with their account held: two presses take turns, and the purge of an account that is
  * leaving waits for this or leaves nothing for it to add. A session that was ended while the provider was asked changes nothing.
- *
- * A database error can hold the values that were being written. So none of it goes on, only which kind it was.
  */
-function changing<T>({ userId, sessionId }: Payer, clock: Clock, work: (tx: Tx, now: Date) => Promise<T>): Promise<T | "gone"> {
-  return prisma().$transaction(async tx => {
-    const held = await tx.$queryRaw<unknown[]>`SELECT id FROM "User" WHERE id = ${userId} AND status = 'active' FOR NO KEY UPDATE`;
-    // After the wait for the lock, so a way is as old as its save and not as its press.
-    const now = new Date(clock.epochMs());
-    if (!held.length || !await tx.session.count({ where: { id: sessionId, userId, expiresAt: { gt: now } } })) return "gone";
-    return work(tx, now);
-  }).catch((error: unknown) => {
-    const code: unknown = Object(error).code;
-    throw new Error("How someone is paid could not be saved: " + (typeof code === "string" && /^P\d{4}$/.test(code) ? code : "unknown"));
-  });
-}
+const changing = <T>({ userId, sessionId }: Payer, clock: Clock, work: (tx: Tx, now: Date) => Promise<T>): Promise<T | "gone"> => quietly(async tx => {
+  const held = await tx.$queryRaw<unknown[]>`SELECT id FROM "User" WHERE id = ${userId} AND status = 'active' FOR NO KEY UPDATE`;
+  // After the wait for the lock, so a way is as old as its save and not as its press.
+  const now = new Date(clock.epochMs());
+  if (!held.length || !await tx.session.count({ where: { id: sessionId, userId, expiresAt: { gt: now } } })) return "gone";
+  return work(tx, now);
+});
 
 /**
  * Every way of theirs, the newest first, with each row held. So a mark that is being made on one is seen here, or waits and then
@@ -108,23 +107,36 @@ const keepCheck = (tx: Tx, userId: string, check: PersonAtProvider["check"], che
   tx.payoutPerson.upsert({ where: { userId }, create: { userId, check, checkAt }, update: { check, checkAt } });
 
 /**
+ * What the provider says now about someone's ID check, when Ruken asks by itself, as before a payday's list. There is no session then, and
+ * someone who is leaving still has a last pay to come. False for an account that is gone. It holds the account, so it comes before the ledger.
+ */
+export const keepCheckOf = (userId: string, check: PersonAtProvider["check"], clock: Clock): Promise<boolean> => quietly(async tx => {
+  const held = await tx.$queryRaw<unknown[]>`SELECT id FROM "User" WHERE id = ${userId} AND status <> 'deleted' FOR NO KEY UPDATE`;
+  if (!held.length) return false;
+  await keepCheck(tx, userId, check, new Date(clock.epochMs()));
+  return true;
+});
+
+/**
  * What came of a bank form: the ID check, and the bank when they gave one. The provider answers with the last bank it has, so a form that is
- * finished late, or was left unfinished, brings back an old one. That is no choice, and `useAgain` is how they make it.
+ * finished late, or was left unfinished, brings back an old one. That is no choice, and it doesn't make a bank that said no good again.
+ * `useAgain` is how they choose either.
  */
 export const addBank = (who: Payer, { check, bank }: PersonAtProvider, clock: Clock): Promise<KeptWay> => changing(who, clock, async (tx, now): Promise<KeptWay> => {
   await keepCheck(tx, who.userId, check, now);
   if (!bank) return "unfinished";
   const to = { bank: bank.token }, ways = await allOf(tx, who.userId), latest = ways.find(way => samePlace(way, to));
-  return latest && latest !== ways[0] && !latest.refusedAt ? "older" : add(tx, who.userId, ways, to, bank, now);
+  if (latest?.refusedAt) return "refused";
+  return latest && latest !== ways[0] ? "older" : add(tx, who.userId, ways, to, bank, now);
 });
 
-/** Goes back to a bank or a wallet they saved before. One that was refused has to be saved afresh. */
-export const useAgain = (who: Payer, id: string, clock: Clock): Promise<KeptWay> => changing(who, clock, async (tx, now): Promise<KeptWay> => {
+/** Goes back to a bank or a wallet they saved before. One that was refused only when they say to try it again, and that is a new row. */
+export const useAgain = (who: Payer, id: string, tryAgain: boolean, clock: Clock): Promise<KeptWay> => changing(who, clock, async (tx, now): Promise<KeptWay> => {
   const ways = await allOf(tx, who.userId), asked = ways.find(way => way.id === id), to = asked && placeOf(asked);
   // What became of it since counts, and that is on the newest row of the same bank or wallet.
   const latest = to && ways.find(way => samePlace(way, to));
   if (!latest) return "missing";
-  return latest.refusedAt ? "refused" : add(tx, who.userId, ways, to, latest, now);
+  return latest.refusedAt && !tryAgain ? "refused" : add(tx, who.userId, ways, to, latest, now);
 });
 
 /** Yes, this wallet is theirs, on whichever row it is. False when nobody asked about it. */
@@ -161,5 +173,8 @@ export const keepTestForm = (who: Payer, { check, bank, tax }: { check?: PersonA
   changing(who, clock, async (tx, now) => {
     const { userId } = who, said = { ...(check && { check, checkAt: now }), ...(tax && { tax, taxAt: now }) };
     await tx.payoutPerson.upsert({ where: { userId }, create: { userId, ...said }, update: said });
-    if (bank) await tx.payoutWay.create({ data: { userId, kind: "bank", ...bank, addedAt: after(await allOf(tx, userId), now) } });
+    if (!bank) return;
+    // The row is the fakes' memory, but a bank that said no stays refused until they press to try it again.
+    const ways = await allOf(tx, userId);
+    if (!ways.find(way => samePlace(way, { bank: bank.token }))?.refusedAt) await tx.payoutWay.create({ data: { userId, kind: "bank", ...bank, addedAt: after(ways, now) } });
   });

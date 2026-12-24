@@ -17,7 +17,7 @@ const isWallet = (address: string) => /^0x[0-9a-fA-F]{40}$/.test(address) && !/^
 
 const HOUR = 3_600_000;
 /** `changes` is what was saved, or typed as a wallet. The others are tries. */
-const LIMITS = { changes: { max: 10, windowMs: HOUR }, forms: { max: 20, windowMs: HOUR }, finishes: { max: 30, windowMs: HOUR }, looks: { max: 60, windowMs: HOUR } };
+const LIMITS = { changes: { max: 10, windowMs: HOUR }, forms: { max: 20, windowMs: HOUR }, finishes: { max: 30, windowMs: HOUR }, taxes: { max: 20, windowMs: HOUR }, looks: { max: 60, windowMs: HOUR } };
 
 /** The first payday, from `now` on, that uses a way saved at `addedAt`. One saved once the 10th has begun waits for the next month's. */
 export function paidFrom(addedAt: Date, now = addedAt): Day {
@@ -88,8 +88,9 @@ export function payWays(root: AppRoot, clock = systemClock, payouts = payoutsOf(
       return saved(kept);
     },
 
-    /** Goes back to a bank or a wallet they saved before. */
-    useAgain: (who: Payer, { way, proof }: { way: unknown; proof: unknown }) => proven(who, proof, "changes", async () => saved(await useAgain(who, said(way), clock))),
+    /** Goes back to a bank or a wallet they saved before. One that said no needs `tryAgain`, which is the press "Try this bank again". */
+    useAgain: (who: Payer, { way, proof, tryAgain }: { way: unknown; proof: unknown; tryAgain?: unknown }) =>
+      proven(who, proof, "changes", async () => saved(await useAgain(who, said(way), tryAgain === true, clock))),
 
     /** "Yes, that's mine", about the wallet they were shown. */
     confirm: (who: Payer, { way, proof }: { way: unknown; proof: unknown }) => proven(who, proof, "changes", async () => {
@@ -98,7 +99,7 @@ export function payWays(root: AppRoot, clock = systemClock, payouts = payoutsOf(
     }),
 
     /** Opens the tax form. It says who earns the money, so a session someone took must not open it in their name. */
-    openTax: (who: Payer, { where, back, proof }: { where: "us" | "other"; back: string; proof: unknown }) => proven(who, proof, "looks", async () => {
+    openTax: (who: Payer, { where, back, proof }: { where: "us" | "other"; back: string; proof: unknown }) => proven(who, proof, "taxes", async () => {
       const form = await taxForms.form(who.userId, where, back);
       if ("down" in form) return { outcome: "down" as const };
       return await keepTaxPlace(who, where, clock) === "gone" ? { outcome: "gone" as const } : { outcome: "form" as const, url: form.url };
