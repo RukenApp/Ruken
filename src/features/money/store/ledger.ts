@@ -14,7 +14,7 @@ type Account =
   | "platform:revenue:extras" | "platform:revenue:premium"
   | `studios:${string}` | `pool:premium:${string}` | `maker:${string}:payable` | `held:${string}`;
 /** What an entry's key begins with. A month that holds an entry with another one, which V1 may have left, never closes. */
-export const ENTRY_KEYS = ["extra", "membership", "later", "refund", "dispute", "pool", "carry", "release", "hold", "payout", "fix"] as const;
+export const ENTRY_KEYS = ["extra", "membership", "later", "refund", "dispute", "pool", "carry", "release", "creators", "hold", "payout", "fix"] as const;
 export type LedgerLine = readonly [account: Account, cents: bigint];
 export interface LedgerEntry {
   /** What happened, by its own id. It is posted once. */
@@ -29,6 +29,12 @@ export interface LedgerEntry {
 export class LedgerClash extends Error {
   override readonly name = "LedgerClash";
 }
+
+/** The same facts give the same hash, whatever order their keys come in: the database keeps those of a document in an order of its own. */
+export const hashOf = (facts: unknown) => createHash("sha256").update(JSON.stringify(facts, (_, part: unknown) => typeof part === "bigint" ? part.toString()
+  : part instanceof Set ? [...part].sort()
+  : part && typeof part === "object" && !Array.isArray(part) ? Object.fromEntries(Object.entries(part).sort(([a], [b]) => a < b ? -1 : 1))
+  : part)).digest("hex");
 
 /**
  * Everything that posts takes turns. It is the first lock of a transaction, but for a purge's `User` row. Whoever holds it locks no

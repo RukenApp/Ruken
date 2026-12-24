@@ -1,11 +1,11 @@
 import { CALENDAR_ZONE } from "../../../lib/clock.ts";
 import { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { addMonths, toMonth, type Month } from "../calendar.ts";
-import { CREATOR_RULES, shareCreators, type BroughtPlayer, type CreatorShares, type PoolDeal } from "../creators.ts";
-import type { StudioMonth } from "../month.ts";
+import { CREATOR_RULES, creatorStatementOf, shareCreators, type BroughtPlayer, type CreatorShares, type PoolDeal, type TurnedPlayer } from "../creators.ts";
+import { plain, sum, type StudioMonth } from "../month.ts";
 import { dealsOf } from "./creator-pool.ts";
 import { CUSTODIAN } from "./incoming.ts";
-import type { LedgerTx } from "./ledger.ts";
+import { hashOf, postEntries, type LedgerEntry, type LedgerLine, type LedgerTx } from "./ledger.ts";
 import { COVERS, earns, REACHED, stood } from "./months.ts";
 import { splitsOf } from "./shares.ts";
 
@@ -69,7 +69,7 @@ async function paymentsOf(tx: LedgerTx, rows: Reached[]) {
 }
 
 /** Under the final's ledger lock. A player who had to wait still needs a deal in their own month, and no share in it. */
-export async function countPlayers(tx: LedgerTx, month: Month, studios: StudioMonth[], leftOut: ReadonlySet<string>, at: Date): Promise<CreatorShares> {
+async function countPlayers(tx: LedgerTx, month: Month, studios: StudioMonth[], leftOut: ReadonlySet<string>): Promise<CreatorShares> {
   const versions = await tx.poolVersion.findMany({ where: { fromPeriod: { lte: month }, percent: { gt: 0 }, studioUserId: { not: CUSTODIAN } },
     select: { studioUserId: true }, distinct: ["studioUserId"] });
   if (!versions.length) return { players: [], studios: [] };
@@ -79,23 +79,69 @@ export async function countPlayers(tx: LedgerTx, month: Month, studios: StudioMo
     if (current?.percent) deals.set(studioUserId, current);
   }
   if (!deals.size) return { players: [], studios: [] };
-  const makers = [...deals.keys()], splits = await splitsOf(makers, tx), shares = new Map<string, Set<string>>();
+  const makers = [...deals.keys()], splits = await splitsOf(makers, tx), shares = new Map<string, Set<string> | null>();
   const rows = (await reachedBy(tx, month, makers)).filter(({ gameId, studioUserId, period, creatorUserId, playerUserId }) => {
     if (leftOut.has(gameId)) return false;
     const key = studioUserId + ":" + period;
     if (!shares.has(key)) {
       const own = toMonth(period);
-      if (own !== month && !deal(studioUserId, own)?.percent) return false;
-      shares.set(key, new Set(splits(studioUserId, own).map(({ userId }) => userId)));
+      shares.set(key, own !== month && !deal(studioUserId, own)?.percent ? null : new Set(splits(studioUserId, own).map(({ userId }) => userId)));
     }
-    const people = shares.get(key)!;
-    return !people.has(creatorUserId) && !people.has(playerUserId);
+    const people = shares.get(key);
+    return people && !people.has(creatorUserId) && !people.has(playerUserId);
   });
   const players = rows.map(({ gameId, playerUserId, creatorUserId, studioUserId, postId, kind, moneyInId }) =>
     ({ gameId, playerUserId, creatorUserId, studioUserId, postId, kind, moneyInId }));
-  const shared = shareCreators({ studios, deals, players, payments: await paymentsOf(tx, rows) });
+  return shareCreators({ studios, deals, players, payments: await paymentsOf(tx, rows) });
+}
+
+/** One studio can get money back even in a month when it made nothing, or after its deal ended. */
+export async function payCreators(tx: LedgerTx, month: Month, studios: StudioMonth[], leftOut: ReadonlySet<string>, at: Date): Promise<StudioMonth[]> {
+  const shared = await countPlayers(tx, month, studios, leftOut);
   if (shared.players.length) await tx.playerCounted.createMany({ data: shared.players.map(player => ({
     ...player, period: month, cents: Number(player.cents), rules: CREATOR_RULES, at,
   })) });
-  return shared;
+  // C6 writes the lines of refunds and reversals in this transaction, before this read. A hold already posted its own entry.
+  const lines = await tx.creatorLine.findMany({ where: { period: month, kind: { not: "fake_pool" } },
+    select: { studioUserId: true, creatorUserId: true, playerUserId: true, kind: true, cents: true } });
+  if (!shared.players.length && !lines.length) return studios;
+
+  const turns: TurnedPlayer[] = [], moves: { studioUserId: string; creatorUserId: string; cents: bigint }[] = [...shared.players];
+  const back = new Map<string, bigint>();
+  for (const { studioUserId, creatorUserId, playerUserId, kind, cents } of lines) {
+    const amount = kind === "player_again" ? -BigInt(cents) : BigInt(cents);
+    back.set(studioUserId, (back.get(studioUserId) ?? 0n) + amount);
+    if (kind === "player_back" || kind === "player_again") {
+      turns.push({ kind, creatorUserId, playerUserId, cents: BigInt(cents) });
+      moves.push({ studioUserId, creatorUserId, cents: -amount });
+    }
+  }
+  const entries = [...Map.groupBy(moves, row => row.studioUserId)].map(([studio, rows]): LedgerEntry => ({
+    key: `creators:${month}:${studio}`, period: month, kind: "release", lines: [
+      [`studios:${month}`, sum(rows.map(row => row.cents))],
+      ...rows.map(({ creatorUserId, cents }): LedgerLine => [`maker:${creatorUserId}:payable`, -cents]),
+    ],
+  }));
+  if (entries.length) await postEntries(tx, entries);
+
+  const brought = Map.groupBy(shared.players, row => row.creatorUserId), turned = Map.groupBy(turns, row => row.creatorUserId);
+  const people = new Set([...brought.keys(), ...turned.keys()]);
+  if (people.size) await tx.creatorStatement.createMany({ data: [...people].map(creatorUserId => {
+    const document = creatorStatementOf(creatorUserId, month, brought.get(creatorUserId) ?? [], turned.get(creatorUserId));
+    return { creatorUserId, period: month, at, document: document as unknown as Prisma.InputJsonObject, totalsHash: hashOf(document) };
+  }) });
+
+  const months = new Map(studios.map(studio => [studio.makerUserId, studio]));
+  for (const { makerUserId, percent, games, cents } of shared.studios) {
+    if (!cents) continue;
+    const studio = months.get(makerUserId)!;
+    const creators = { percent, games: games.map(game => ({ gameId: game.gameId, madeCents: plain(game.madeCents), cents: plain(game.cents) })) };
+    months.set(makerUserId, { ...studio, lines: [...studio.lines, { key: "creators", cents: -cents, creators }] });
+  }
+  for (const [makerUserId, cents] of back) {
+    if (!cents) continue;
+    const studio = months.get(makerUserId) ?? { makerUserId, lines: [], rules: new Set<number>() };
+    months.set(makerUserId, { ...studio, lines: [...studio.lines, { key: "creators-back", cents }] });
+  }
+  return [...months.values()];
 }

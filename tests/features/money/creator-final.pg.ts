@@ -1,11 +1,16 @@
 import { afterAll, beforeAll, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
 import { toMonth, type Month } from "../../../src/features/money/calendar.ts";
+import { checkMonth } from "../../../src/features/money/daily.ts";
+import { statementOf } from "../../../src/features/money/month.ts";
+import { rukenBooks } from "../../../src/features/money/store/cash-out.ts";
 import { askPool } from "../../../src/features/money/store/creator-pool.ts";
-import { countPlayers } from "../../../src/features/money/store/creators.ts";
+import { payCreators } from "../../../src/features/money/store/creators.ts";
 import { postDisputes } from "../../../src/features/money/store/disputes.ts";
 import { CUSTODIAN, postPayments, postRefunds, releaseLater } from "../../../src/features/money/store/incoming.ts";
-import { inLedger } from "../../../src/features/money/store/ledger.ts";
-import { asRequest, booksIn, moneyDay, takingsSaying } from "../../support/books.ts";
+import { hashOf, inLedger } from "../../../src/features/money/store/ledger.ts";
+import { countMoves } from "../../../src/features/money/store/months.ts";
+import { makeFinal, readStatement } from "../../../src/features/money/store/statements.ts";
+import { asRequest, booksIn, moneyDay, stoppingAt, takingsSaying } from "../../support/books.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { liveStream, shownClip } from "../../support/posts.ts";
 import { TestClock } from "../../support/test-clock.ts";
@@ -56,8 +61,8 @@ const post = (costs?: Parameters<typeof takingsSaying>[0]) => asRequest(db, () =
 async function count(month: Month = MARCH, games = [game]) {
   await db.ledgerPeriod.createMany({ data: { period: month }, skipDuplicates: true });
   const studios = [{ makerUserId: maker, rules: new Set<number>(), lines: games.map(gameId => ({ gameId, key: "pool:" + gameId, cents: 200_000n })) }];
-  const shared = await asRequest(db, () => inLedger(tx => countPlayers(tx, month, studios, new Set(), at)));
-  return shared.players.map(({ playerUserId, cents }) => [playerUserId, Number(cents)]);
+  await asRequest(db, () => inLedger(tx => payCreators(tx, month, studios, new Set(), at)));
+  return (await db.playerCounted.findMany({ where: { period: month } })).map(({ playerUserId, cents }) => [playerUserId, cents]);
 }
 
 it("uses the first start then the lowest charge id, even if that fee comes a month late", async () => {
@@ -77,7 +82,7 @@ it("uses the first start then the lowest charge id, even if that fee comes a mon
 it("one payment has 47 cents left for a second creator and nothing for the first in two more games", async () => {
   await agree();
   const userId = await player(), second = await books.game(maker), third = await books.game(maker);
-  await books.charge(paid, { userId });
+  await books.charge(paid, { userId, cents: 1998 });
   for (const [id, who] of [[second, creator], [third, await books.person()]] as const) {
     await brought(userId, await shownClip(posts, who, id), id, "2027-03-31T20:00:00Z");
     await books.played(userId, id, "2027-03-31", 899);
@@ -164,4 +169,184 @@ it("counts through each last day, leaves Ruken out, and never pays for a day aft
   await db.moneyLeaving.createMany({ data: [{ userId: creator, lastDay: new Date("2027-03-06"), at }, { userId: maker, lastDay: new Date("2027-03-07"), at }] });
   await post();
   expect(await count()).toEqual([[last, 188]]);
+});
+
+const fake = { auth: { production: false } } as Parameters<typeof checkMonth>[0];
+const check = (period = MARCH, now = at) => asRequest(db, () => checkMonth(fake, period, "staff", {
+  clock: new TestClock(now.toISOString()),
+  payouts: { held: async () => ({ readyCents: (await books.accounts())["coinflow:held"] ?? 0, comingCents: 0, owedCents: 0 }) },
+}));
+async function close(period = MARCH, now = at) {
+  await post();
+  await books.close(period);
+  expect(await check(period, now)).toMatchObject({ agrees: true });
+}
+const final = (on = db, period = MARCH, now = at) => asRequest(on, () => inLedger(tx => makeFinal(tx, period, now)));
+const statement = async (makerUserId: string, period = MARCH) =>
+  readStatement(await db.statement.findFirstOrThrow({ where: { makerUserId, period } }));
+
+it("shares section 7.3 from rows, leaves the other studio byte-equal, and keeps creator pay out of Ruken's cash", async () => {
+  await agree();
+  const friend = await books.person(), other = await books.person(), bog = await books.game(maker), hop = await books.game(other);
+  await split({ [maker]: 85, [friend]: 15 });
+  const rosa = await books.person("a-rosa"), kai = await books.person("b-kai");
+  const stream = await liveStream(posts, rosa, game), a = await shownClip(posts, rosa, game);
+  const b = await shownClip(posts, kai, game), c = await shownClip(posts, kai, bog);
+  const hours = [[6, 2, 0], [20, 10, 0], [12, 0, 4], [12, 0, 0], [0, 18, 0], [0, 0, 2], [0, 0, 3], [0, 0, 5], [0, 0, 9], [0, 0, 0]];
+  for (const [i, row] of hours.entries()) {
+    const userId = await books.person();
+    await books.charge(paid, { userId });
+    if (!i) await books.brought(userId, maker, paid);
+    const postId = [null, stream, a, b, c][i];
+    if (postId) await brought(userId, postId, i === 4 ? bog : game);
+    for (const [j, total] of row.entries()) for (let day = 6, left = total; left > 0; day++, left -= 3)
+      await books.played(userId, [game, bog, hop][j]!, "2027-03-" + String(day).padStart(2, "0"), Math.min(3, left) * 3600);
+  }
+  for (let n = 0; n < 2; n++) await books.sale(game, maker, paid);
+  await close();
+  const moves = await countMoves(db);
+  expect(await final()).toEqual({ studios: 2, cents: 5039 });
+  expect(await countMoves(db)).toBe(moves);
+  expect(await check()).toMatchObject({ agrees: true, differences: [] });
+  expect((await rukenBooks(db)).makers).toBe(5338n);
+  expect(await books.accounts(`creators:${MARCH}:${maker}`)).toEqual({
+    [`studios:${MARCH}`]: 299, [`maker:${rosa}:payable`]: -142, [`maker:${kai}:payable`]: -157,
+  });
+  const made = await statement(maker);
+  expect(made.cents).toBe(2936);
+  expect(Object.fromEntries(made.people.map(p => [p.userId, p.cents]))).toEqual({ [maker]: 2496, [friend]: 440 });
+  expect(made.lines.at(-1)).toMatchObject({ key: "creators", cents: -299, creators: { percent: 10 } });
+  expect(made.lines.at(-1)?.creators?.games).toContainEqual({ gameId: game, madeCents: 2178, cents: 217 });
+  const unchanged = statementOf({ makerUserId: other, rules: new Set(), lines: [{ key: "pool:" + hop, gameId: hop, seconds: 23 * 3600, cents: 2103n }] },
+    MARCH, [{ userId: other, percent: 100 }]);
+  expect(await statement(other)).toEqual(unchanged);
+  expect((await db.statement.findFirstOrThrow({ where: { makerUserId: other } })).totalsHash).toBe(hashOf(unchanged));
+  const hers = await db.creatorStatement.findFirstOrThrow({ where: { creatorUserId: rosa } });
+  expect(hers.totalsHash).toBe(hashOf(hers.document));
+  expect(hers.document).toEqual({ creatorUserId: rosa, month: MARCH, cents: 142, lines: [
+    { key: `clips:${maker}:${game}`, studioUserId: maker, gameId: game, cents: 76, players: "few" },
+    { key: `streams:${maker}:${game}`, studioUserId: maker, gameId: game, cents: 66, players: "few" },
+  ] });
+});
+
+it("finishes without a deal, even with a paying player brought", async () => {
+  await books.charge(paid, { userId: await player() });
+  await close();
+  expect(await final()).toEqual({ studios: 1, cents: 470 });
+  expect([await db.playerCounted.count(), await db.creatorStatement.count()]).toEqual([0, 0]);
+});
+
+it("finishes with two covering payments in either order, and excludes the maker with no shares and the sharer on both sides", async () => {
+  await agree();
+  const sharer = await books.person();
+  await split({ [sharer]: 100 });
+  for (const who of [maker, sharer]) {
+    await books.charge(paid, { userId: await player(clip, game, who) });
+    await books.charge(paid, { userId: await player(await shownClip(posts, who, game)) });
+  }
+  for (const ids of [["ab", "aa"], ["ba", "bb"]]) {
+    const userId = await player();
+    for (const id of ids) await books.charge(paid, { userId, id });
+  }
+  await close();
+  await final();
+  const counted = await db.playerCounted.findMany({ include: { moneyIn: true } });
+  expect(counted.map(row => row.moneyIn.sourceId).sort()).toEqual(["aa", "ba"]);
+  expect((await statement(maker)).people).toEqual([{ userId: sharer, percent: 100, cents: 3384 }]);
+});
+
+it("rolls back at every write and two finals give the same answer without counting twice", async () => {
+  await agree();
+  await books.charge(paid, { userId: await player() });
+  await close();
+  const entries = await books.entries();
+  for (let n = 1; n <= 12; n++) {
+    await expect(final(stoppingAt(db, n))).rejects.toThrow("stopped");
+    expect(await books.entries()).toEqual(entries);
+    expect([await db.poolRun.count(), await db.playerCounted.count(), await db.creatorStatement.count(), await db.statement.count()]).toEqual([0, 0, 0, 0]);
+    expect((await db.ledgerPeriod.findUniqueOrThrow({ where: { period: MARCH } })).state).toBe("closed");
+  }
+  const answer = { studios: 1, cents: 423 };
+  expect(await Promise.all([final(), final()])).toEqual([answer, answer]);
+  expect([await db.playerCounted.count(), await db.creatorStatement.count()]).toEqual([1, 1]);
+  expect(await books.accounts(`creators:${MARCH}:${maker}`)).toEqual({ [`studios:${MARCH}`]: 47, [`maker:${creator}:payable`]: -47 });
+});
+
+it("keeps an ordinary deletion, waits on harm and remembers a take-down through deletion and a lock", async () => {
+  await agree();
+  const removed = await shownClip(posts, creator, game), reported = await shownClip(posts, creator, game);
+  const stream = await liveStream(posts, creator, game);
+  for (const id of [clip, removed, reported, stream]) await books.charge(paid, { userId: await player(id) });
+  const down = { state: "taken_down", why: "other", downAt: at, downById: "staff" } as const;
+  await db.creatorPost.update({ where: { id: clip }, data: { state: "deleted" } });
+  await db.creatorPost.update({ where: { id: removed }, data: down });
+  await db.creatorPost.update({ where: { id: removed }, data: { state: "deleted" } });
+  await db.$transaction(async tx => {
+    await tx.creatorPost.update({ where: { id: stream }, data: down });
+    await tx.liveStream.update({ where: { postId: stream }, data: { endedAt: at } });
+    await tx.streamsStopped.create({ data: { postId: stream, userId: creator, at } });
+  });
+  await db.creatorPost.update({ where: { id: stream }, data: { state: "locked", lockedAt: at } });
+  await db.lockedPostDeleted.create({ data: { postId: stream, at } });
+  await db.creatorPost.update({ where: { id: stream }, data: { state: "taken_down", lockedAt: null } });
+  const report = await db.creatorReport.create({ data: { postId: reported, userId: maker, reason: "child", madeAt: at, changedAt: at } });
+  await close();
+  await final();
+  expect((await db.playerCounted.findMany()).map(row => row.postId)).toEqual([clip]);
+  await db.creatorReport.update({ where: { id: report.id }, data: { closedAt: at, closedAs: "left_up" } });
+  expect(await count(APRIL)).toHaveLength(1);
+  expect((await db.playerCounted.findFirstOrThrow({ where: { period: APRIL } })).postId).toBe(reported);
+});
+
+/** Supply the rows C6 writes at final. Each points at the real refund of that player's payment. */
+async function returnsInApril() {
+  const now = new Date("2027-04-12T18:00:00Z");
+  await asRequest(db, () => postRefunds(moneyDay(takingsSaying(), now)));
+  const counted = await db.playerCounted.findMany({ where: { period: MARCH } });
+  const refunds = new Map((await db.moneyBack.findMany()).map(row => [row.moneyInId, row.id]));
+  await db.creatorLine.createMany({ data: counted.map(({ playerUserId, gameId, creatorUserId, studioUserId, moneyInId, cents }) => ({
+    playerUserId, gameId, creatorUserId, studioUserId, cents, refId: refunds.get(moneyInId)!, period: APRIL, kind: "player_back" as const, at: now,
+  })) });
+}
+
+it("gives a studio with only creators-back a statement and posts the return once even after the deal ends", async () => {
+  await agree();
+  await agree(maker, "2027-03-12T18:00:00Z", 0);
+  const charge = await books.charge(paid, { userId: await player() });
+  await close();
+  await final();
+  await books.refund(charge, "2027-04-11T18:00:00Z");
+  await returnsInApril();
+  const now = new Date("2027-05-10T18:00:00Z");
+  await close(APRIL, now);
+  expect(await final(db, APRIL, now)).toEqual({ studios: 1, cents: 47 });
+  expect((await statement(maker, APRIL)).lines).toEqual([{ key: "creators-back", cents: 47 }]);
+  expect(await books.accounts(`creators:${APRIL}:${maker}`)).toEqual({ [`studios:${APRIL}`]: -47, [`maker:${creator}:payable`]: 47 });
+  const row = await db.creatorStatement.findFirstOrThrow({ where: { period: APRIL } });
+  expect(row.document).toEqual({ month: APRIL, creatorUserId: creator, cents: -47, lines: [{ key: "players-back", cents: -47, players: "few" }] });
+});
+
+it("a $5 month gives 50 cents at 10% even with $20 back, and no more because one game did well", async () => {
+  await agree();
+  const charges = [];
+  for (let n = 0; n < 11; n++) charges.push(await books.charge(paid, { userId: await player() }));
+  await post();
+  const base = { makerUserId: maker, rules: new Set<number>() };
+  const month = (period: Month, amount: bigint, loss: bigint) => asRequest(db, () => inLedger(tx => payCreators(tx, period,
+    [{ ...base, lines: [{ key: "pool:" + game, gameId: game, cents: amount }, { key: "fix:one", cents: loss }] }], new Set(), at)));
+  await month(MARCH, 20_000n, 0n);
+  expect((await db.creatorStatement.findFirstOrThrow()).document).toMatchObject({ cents: 2000, lines: [{ players: 11 }] });
+  await books.close(MARCH);
+  for (const id of charges) await books.refund(id, "2027-04-11T18:00:00Z");
+  await returnsInApril();
+  const userId = await books.person(), when = "2027-04-01T12:00:00Z";
+  await books.charge(when, { userId });
+  await brought(userId, clip, game, when);
+  await books.played(userId, game, "2027-04-02", 900);
+  await post();
+  const [studio] = await month(APRIL, 10_000n, -9500n);
+  expect(studio!.lines.slice(-2)).toMatchObject([{ key: "creators", cents: -50n }, { key: "creators-back", cents: 2000n }]);
+  expect((await db.creatorStatement.findFirstOrThrow({ where: { period: APRIL } })).document).toMatchObject({
+    cents: -1950, lines: [{ players: "few", cents: 50 }, { key: "players-back", players: 11, cents: -2000 }],
+  });
 });

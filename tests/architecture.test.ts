@@ -61,7 +61,7 @@ const BARRELS = [
 /** What creators earn, and the pool a studio gives them. They are left out of `money.ts`, and whoever may use them imports them by their own path, so a rule can see which routes do. */
 const OWN_PATH = ["creators.ts", "creator-pool.ts", "store/creator-pool.ts", "store/creators.ts"].map(file => "src/features/money/" + file);
 /** The money files that use those as more than types. No barrel may be here: what one takes, every route can have. */
-const POOL_USERS = ["creator-pool.ts", "store/creator-pool.ts", "store/creators.ts"].map(file => "src/features/money/" + file);
+const POOL_USERS = ["creator-pool.ts", "store/creator-pool.ts", "store/creators.ts", "store/statements.ts"].map(file => "src/features/money/" + file);
 
 /** Prisma's own code, generated or not, and the one file that holds the request's client. */
 const PRISMA = /(^@prisma\/|^prisma$|generated\/prisma|server\/db(\.ts)?$|^pg$)/;
@@ -1140,7 +1140,9 @@ describe("the store, the kit, the money and creators", () => {
       : named(tables).test(text) || new RegExp(`\\.(?:${tables.join("|")})$|^(?:${tables.join("|")})s?\\s*:\\s*(?:true\\b|\\{(?!\\s*connect\\b))`).test(text);
 
     /** The files of other features that may ask creators' tables something, and why. Those of the looks, the lock and the money come here, and no other needs one. */
-    const OUTSIDE: Record<string, string> = {};
+    const OUTSIDE: Record<string, string> = {
+      [money + "store/creators.ts"]: "the final checks the post and open harm reports before counting its players",
+    };
     const outside = (may: Record<string, string>) => (one: Source): string[] => one[0].startsWith(creators + "store/") || Object.hasOwn(may, one[0]) ? []
       : uses(one, TABLES).filter(reaches(TABLES)).map(({ text }) => `${one[0]} asks a table of creators: ${text}`);
 
