@@ -28,7 +28,7 @@ function rowOf(one: MoneyNews, words: MoneyWords, f: MoneyFormat): Row {
     case "tax": return { title: w.tax, line: w.taxLine, needs: w.fix, href: MONEY + "/tax", icon: "info" };
     case "held": return { title: w.held(f.price(one.cents)), href: MONEY };
     case "held-paid": return { title: w.heldPaid(f.price(one.cents)), href: MONEY };
-    case "held-fake": return { title: w.heldFake(f.price(one.cents)), href: MONEY };
+    case "held-fake": return { title: (one.creator ? words.held.creatorFake : w.heldFake)(f.price(one.cents)), href: MONEY };
     case "shares": return { title: w.shares(one.name ?? left), line: w.sharesLine, needs: w.look, href: shares(one.ask), face: one.name ?? left };
     case "agreed": return { title: w.agreed, line: w.agreedLine(one.studio ?? left, f.day(one.from + "-01")), href: shares(one.ask), icon: "check" };
     case "answer": return { title: w.answer, line: w.about(f.month(one.month), aboutOf(one.about, words, f)), href: statement(one.statement) };

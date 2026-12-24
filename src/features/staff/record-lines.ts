@@ -23,6 +23,8 @@ export type RoomLine = Pick<RecordLine, "id" | "at" | "actor" | "actorName" | "j
   cents?: number;
   /** How many accounts brought held money, or 0 for a whole share. */
   accounts?: number;
+  /** Only for a creator's hold. Null when the studio is gone. */
+  source?: string | null;
   /** Which end of a hold was asked for. */
   end?: "pay" | "fake";
   /** The codes picked as reasons, each with the part of a game it is about when it was sent back. */
@@ -81,8 +83,9 @@ export const ASKED_IN: Readonly<Record<string, Asked>> = { safety: "ban", find: 
 const HOLD_ENDS = { pay: "money_hold_paid", fake: "money_hold_fake" } as const satisfies Record<string, Asked>;
 const ASKS: readonly string[] = ["ask.make", "ask.refuse", "ask.take_back", "refund.ask"];
 /** What a line about an ask says was asked for, or undefined for any other line. `about` is the person, or the amount of a limit. */
-export function askedFor({ action, room, about: thing, end }: Pick<RoomLine, "action" | "room" | "end"> & Partial<Pick<RoomLine, "about">>, about: string, w: StaffWords) {
+export function askedFor({ action, room, about: thing, end, source }: Pick<RoomLine, "action" | "room" | "end" | "source"> & Partial<Pick<RoomLine, "about">>, about: string, w: StaffWords) {
   const kind = ASKS.includes(action) ? (end && HOLD_ENDS[end]) ?? own(ASKED_ABOUT, thing?.kind ?? "") ?? own(ASKED_IN, room) ?? SECOND_YES.find(name => thing?.kind === "switch" && thing.name === name) : undefined;
+  if (kind === "money_hold_fake" && source !== undefined) return pickMoneyDeskWords(w.locale).hold.markFake(about);
   const asked = kind && w.record.asks[kind];
   return typeof asked === "function" ? asked(about) : asked;
 }
@@ -112,10 +115,12 @@ export function told(line: RoomLine, w: StaffWords) {
   const name = about?.kind === "switch" ? own<{ title: string }>({ ...w.setUp.switches, ...w.setUp.looks.switches, payouts: pickMoneyDeskWords(w.locale).payouts }, about.name ?? "")?.title ?? null
     : about?.kind === "month" && about.name ? monthOf(about.name + "-15", w.locale) : about?.kind === "payday" && about.name ? dayOf(about.name, w.locale) : about?.name ?? null;
   const amount = line.cents === undefined ? null : dollars(line.cents, w.locale);
-  const subject = amount !== null && about?.kind === "hold" ? r.heldOf(amount, name ?? r.about.account(null), line.accounts ?? 0) : amount !== null ? line.action === "ai.limit" ? amount : r.limitOf(amount) : !about ? line.room === "money" ? r.about.money(null) : "" : (own(r.about, about.kind) ?? r.about.other)(name);
+  const hold = pickMoneyDeskWords(w.locale).hold;
+  const heldFor = line.source === undefined ? name : `${name ?? w.shell.left} · ${hold.source(line.source ?? w.shell.left)}`;
+  const subject = amount !== null && about?.kind === "hold" ? r.heldOf(amount, heldFor ?? r.about.account(null), line.accounts ?? 0) : amount !== null ? line.action === "ai.limit" ? amount : r.limitOf(amount) : !about ? line.room === "money" ? r.about.money(null) : "" : (own(r.about, about.kind) ?? r.about.other)(name);
   const did = line.agreed === false && DISAGREED[line.action] || line.room === "money" && own(IN_MONEY, line.action) || own(DID, line.action), sentence = did && r.did[did];
   // An action with no sentence yet shows its own name, so no line is ever left out.
-  const said = !sentence ? who + " · " + line.action : typeof sentence === "string" ? sentence : sentence(who, askedFor(line, about ? subject : amount ?? subject, w) ?? subject);
+  const said = line.action === "hold.fake" && line.source !== undefined ? hold.markedFake(who, subject) : !sentence ? who + " · " + line.action : typeof sentence === "string" ? sentence : sentence(who, askedFor(line, about ? subject : amount ?? subject, w) ?? subject);
   const gave = line.gave && (own<{ name: string }>(w.ticks, line.gave) ?? own<{ name: string }>(w.jobs, line.gave))?.name;
   return {
     who, about: subject,

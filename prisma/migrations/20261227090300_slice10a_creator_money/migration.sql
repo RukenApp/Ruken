@@ -144,6 +144,7 @@ CREATE INDEX "PlayerCounted_studioUserId_period_idx" ON "PlayerCounted"("studioU
 -- One payment given back, or one hold, makes one line of a kind for a player.
 CREATE UNIQUE INDEX "CreatorLine_kind_refId_gameId_playerUserId_key" ON "CreatorLine"("kind", "refId", "gameId", "playerUserId");
 CREATE INDEX "CreatorLine_gameId_playerUserId_idx" ON "CreatorLine"("gameId", "playerUserId");
+CREATE INDEX "CreatorLine_period_idx" ON "CreatorLine"("period");
 CREATE INDEX "CreatorLine_creatorUserId_period_idx" ON "CreatorLine"("creatorUserId", "period");
 CREATE INDEX "CreatorLine_studioUserId_period_idx" ON "CreatorLine"("studioUserId", "period");
 CREATE UNIQUE INDEX "CreatorStatement_creatorUserId_period_key" ON "CreatorStatement"("creatorUserId", "period");
@@ -260,8 +261,26 @@ CREATE TRIGGER "CreatorHoldPlayer_append_only_truncate" BEFORE TRUNCATE ON "Crea
     FOR EACH STATEMENT EXECUTE FUNCTION reject_append_only_change('CreatorHoldPlayer');
 
 -- A month that is final has paid its creators, so nothing more is counted, taken back or written into it.
-CREATE TRIGGER "PlayerCounted_open_period" BEFORE INSERT ON "PlayerCounted"
-    FOR EACH ROW EXECUTE FUNCTION reject_entry_into_final_period();
+-- Check each distinct month in this insert once. Missing months are rejected by the foreign key.
+CREATE FUNCTION "PlayerCounted_open_period"() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+    closed_period text;
+BEGIN
+    SELECT l."period" INTO closed_period
+        FROM (SELECT DISTINCT "period" FROM inserted) batch
+        JOIN "LedgerPeriod" l USING ("period")
+        WHERE l."state" = 'final' LIMIT 1;
+    IF FOUND THEN
+        RAISE EXCEPTION 'period % is final and takes no new entries', closed_period
+            USING ERRCODE = 'restrict_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+
+CREATE TRIGGER "PlayerCounted_open_period" AFTER INSERT ON "PlayerCounted"
+    REFERENCING NEW TABLE AS inserted
+    FOR EACH STATEMENT EXECUTE FUNCTION "PlayerCounted_open_period"();
 
 CREATE TRIGGER "CreatorLine_open_period" BEFORE INSERT ON "CreatorLine"
     FOR EACH ROW EXECUTE FUNCTION reject_entry_into_final_period();
@@ -364,18 +383,25 @@ CREATE CONSTRAINT TRIGGER "PoolAsk_whole" AFTER INSERT OR UPDATE ON "PoolAsk"
 -- A player is counted by a membership payment of their own. By another's, that person's refund would take the creator's pay off, theirs
 -- never would, and the limits on one payment would be used up on the wrong one.
 CREATE FUNCTION "PlayerCounted_fits"() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+    invalid_payment text;
 BEGIN
-    IF NOT EXISTS (SELECT FROM "MoneyIn" paid JOIN "MembershipCharge" charge ON charge."id" = paid."sourceId"
-        WHERE paid."id" = NEW."moneyInId" AND paid."kind" = 'membership' AND charge."userId" = NEW."playerUserId") THEN
-        RAISE EXCEPTION 'payment % is not a membership payment of the player who is counted by it', NEW."moneyInId"
+    SELECT player."moneyInId" INTO invalid_payment
+        FROM inserted player
+        LEFT JOIN "MoneyIn" paid ON paid."id" = player."moneyInId" AND paid."kind" = 'membership'
+        LEFT JOIN "MembershipCharge" charge ON charge."id" = paid."sourceId" AND charge."userId" = player."playerUserId"
+        WHERE charge."id" IS NULL LIMIT 1;
+    IF FOUND THEN
+        RAISE EXCEPTION 'payment % is not a membership payment of the player who is counted by it', invalid_payment
             USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME;
     END IF;
-    RETURN NEW;
+    RETURN NULL;
 END;
 $$;
 
-CREATE TRIGGER "PlayerCounted_fits" BEFORE INSERT ON "PlayerCounted"
-    FOR EACH ROW EXECUTE FUNCTION "PlayerCounted_fits"();
+CREATE TRIGGER "PlayerCounted_fits" AFTER INSERT ON "PlayerCounted"
+    REFERENCING NEW TABLE AS inserted
+    FOR EACH STATEMENT EXECUTE FUNCTION "PlayerCounted_fits"();
 
 -- A line is about the creator and the studio its player was counted for, and names what it comes from. One that takes the player off names a
 -- refund or a dispute of the payment they were counted by, one that puts them back a dispute that was turned round, and a fake one a hold

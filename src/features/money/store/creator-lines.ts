@@ -1,6 +1,6 @@
 import { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import type { Month } from "../calendar.ts";
-import type { LedgerTx } from "./ledger.ts";
+import type { LedgerLine, LedgerTx } from "./ledger.ts";
 import { stood } from "./months.ts";
 
 /** All amounts are parts of one player's cents, even if the payment changed hands many times. */
@@ -38,10 +38,49 @@ const PARTS = Prisma.sql`
   ) holds`;
 
 // A creator is here until their account is cleared. The maker gets one last statement for the month of their last day.
-const HERE = Prisma.sql`
-  NOT EXISTS (SELECT FROM "User" u WHERE u.id IN (p."creatorUserId", p."studioUserId") AND u.status = 'deleted')
+const MAKER_HERE = Prisma.sql`
+  NOT EXISTS (SELECT FROM "User" u WHERE u.id = p."studioUserId" AND u.status = 'deleted')
   AND NOT EXISTS (SELECT FROM "MoneyLeaving" l JOIN "LedgerPeriod" last_month
     ON last_month.period = to_char(l."lastDay", 'YYYY-MM') AND last_month.state = 'final' WHERE l."userId" = p."studioUserId")`;
+const HERE = Prisma.sql`${MAKER_HERE} AND NOT EXISTS (SELECT FROM "User" u WHERE u.id = p."creatorUserId" AND u.status = 'deleted')`;
+
+/** The row of a player is per game. The tap itself may have aged out by the time staff look. */
+export const playersToHold = (tx: LedgerTx, creator: string, studio: string, month: Month) => tx.$queryRaw<{
+  gameId: string; playerUserId: string; cents: number; held: number; left: number; made: Date; came: Date | null;
+}[]>(Prisma.sql`
+  SELECT p."gameId", p."playerUserId", p.cents, holds.held, u."createdAt" AS made, b.at AS came,
+    p.cents - greatest(holds.fake, lines.taken + lines.elsewhere) AS "left"
+  FROM "PlayerCounted" p JOIN "LedgerPeriod" l ON l.period = p.period AND l.state = 'final'
+  JOIN "User" u ON u.id = p."playerUserId"
+  LEFT JOIN "PlayerBrought" b ON b."gameId" = p."gameId" AND b."playerUserId" = p."playerUserId"
+  ${PARTS}
+  WHERE p."creatorUserId" = ${creator} AND p."studioUserId" = ${studio} AND p.period = ${month}
+  ORDER BY p."playerUserId", p."gameId"`);
+
+/** Read while this hold is still open, so holds.fake counts previous findings only. */
+export async function fakeCreator(tx: LedgerTx, id: string, period: Month, at: Date, studioFake: boolean) {
+  const players = await tx.$queryRaw<(Player & { here: boolean })[]>(Prisma.sql`
+    SELECT p."gameId", p."playerUserId", p."creatorUserId", p."studioUserId", part.cents, lines.*, holds.fake, (${MAKER_HERE}) AS here
+    FROM "CreatorHoldPlayer" part JOIN "PlayerCounted" p USING ("gameId", "playerUserId")
+    ${PARTS} WHERE part."holdId" = ${id}`);
+  const moves: LedgerLine[] = [], data: Prisma.CreatorLineCreateManyInput[] = [];
+  for (const player of players) {
+    const { gameId, playerUserId, creatorUserId, studioUserId, here } = player;
+    const returned = Math.min(player.cents, player.taken - (player.fake - player.elsewhere));
+    if (returned) moves.push([`maker:${creatorUserId}:payable`, -BigInt(returned)]);
+    const cents = player.cents - returned;
+    if (!cents) continue;
+    const pool = studioFake || !here;
+    moves.push([pool ? `pool:premium:${period}` : `studios:${period}`, -BigInt(cents)]);
+    data.push({ gameId, playerUserId, creatorUserId, studioUserId, cents, refId: id, period, at, kind: pool ? "fake_pool" : "fake" });
+  }
+  // The line trigger needs the ending before the lines. The caller does both under the same ledger lock.
+  return { moves, data };
+}
+
+export async function postFake(tx: LedgerTx, data: Prisma.CreatorLineCreateManyInput[]) {
+  if (data.length) await tx.creatorLine.createMany({ data });
+}
 
 /** Under the ledger lock in makeFinal. The latest turn at the time of the final counts, even if it was posted into a later month. */
 export async function postCreatorLines(tx: LedgerTx, period: Month, at: Date): Promise<void> {
@@ -73,22 +112,22 @@ export async function postCreatorLines(tx: LedgerTx, period: Month, at: Date): P
 export async function payWaits(tx: LedgerTx, people: string[], now: Date): Promise<Map<string, bigint>> {
   const waits = new Map<string, bigint>();
   if (!people.length) return waits;
-  type Waiting = Omit<Player, "studioUserId" | "gameId" | "playerUserId"> & { active: boolean; held: number };
+  type Waiting = Omit<Player, "studioUserId" | "gameId" | "playerUserId"> & { held: number };
   const players = await tx.$queryRaw<Waiting[]>(Prisma.sql`
-    SELECT p."creatorUserId", p.cents, lines.*, holds.*, c."periodEnd" > ${now} AS active
+    SELECT p."creatorUserId", p.cents, lines.*, holds.*
     FROM "PlayerCounted" p JOIN "LedgerPeriod" prior ON prior.period = p.period AND prior.state = 'final'
     JOIN "MoneyIn" m ON m.id = p."moneyInId"
     JOIN "MembershipCharge" c ON c.id = m."sourceId"
     ${PARTS}
     WHERE p."creatorUserId" = ANY(${people}) AND p.cents > 0
-      AND (c."periodEnd" > ${now} OR (${HERE} AND (
-        NOT ${stood()}
+      AND p.cents - lines.elsewhere - lines.taken > 0 AND ${HERE}
+      AND (c."periodEnd" > ${now} OR NOT ${stood()}
         OR EXISTS (SELECT FROM "MembershipRefund" r WHERE r."chargeId" = c.id)
         OR EXISTS (SELECT FROM "MembershipRefundIntent" i WHERE i."chargeId" = c.id)
-      )))`);
+      )`);
   for (const player of players) {
-    const { creatorUserId, active, held, taken } = player;
-    const cents = settlePlayer(player, true) - taken - (active ? held : 0);
+    const { creatorUserId, held, taken } = player;
+    const cents = Math.max(0, settlePlayer(player, true) - taken - held);
     if (cents > 0) waits.set(creatorUserId, (waits.get(creatorUserId) ?? 0n) + BigInt(cents));
   }
   return waits;

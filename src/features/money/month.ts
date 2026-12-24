@@ -248,9 +248,9 @@ export interface OwnPay {
   fixTax: boolean;
   taxDone: boolean;
   /** Theirs of what is held while a person looks. */
-  held: { id: string; cents: number; says: HoldReason; ask?: HeldAsk }[];
+  held: { id: string; cents: number; creator?: true; says: HoldReason; ask?: HeldAsk }[];
   /** Theirs of what turned out to be from fake plays and went back to the pool, with the month it was of, for 90 days. */
-  fake: { id: string; cents: number; month: Month }[];
+  fake: { id: string; cents: number; creator?: true; month: Month }[];
 }
 
 /** One studio's money, for its maker and whoever shares it. It holds nobody's id. */

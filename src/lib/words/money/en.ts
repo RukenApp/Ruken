@@ -103,6 +103,8 @@ export const words = {
     title: (amount: string) => `${amount} waits while we look`, why: (reason: string) => `Why: ${reason}`,
     reasons: { plays: "We're checking this month's plays.", studio: "We're checking something about this studio.", check: "We check some payouts by hand. This is one of them." },
     line: "If it's fine, it goes back to what you're owed. If the plays were fake, it goes back to the makers' pool.",
+    creator: "This is creator pay. If the plays were real, the money goes back to what you're owed.",
+    creatorFake: (amount: string) => `We looked, and the plays weren't real. You don't earn this ${amount} for them.`,
     paid: (amount: string) => `We looked, and it's fine. ${amount} is back in what you're owed.`,
     fake: (amount: string) => `We looked, and the plays weren't real. ${amount} went back to the makers' pool.`,
   },

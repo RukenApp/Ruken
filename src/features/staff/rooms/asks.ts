@@ -6,7 +6,7 @@ import { closable, closeForGood, lockComputers, STRIKE_REASONS, type StrikeReaso
 import { ownOf } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
 import { finishRefund, refundsOf, startRefund } from "../../membership/membership.ts";
-import { addFix, agreeToGiveBack, approveCashOut, approvePayday, CASH_ASK, cashOuts, changePlace, disputeCase, endHold, FINAL_ASK, finalStops, FIX_ASK, GIVE_BACK_ASK, heldMoney, HOLD_ASKS, makeFinal, MonthDoesNotAddUp, PAYDAY_ASK, paydayRuns, SAID_ASK, searchedOf, toMonth, WAY_ASK, type AgreedList } from "../../money/money.ts";
+import { addFix, agreeToGiveBack, approveCashOut, approvePayday, CASH_ASK, cashOuts, changePlace, creatorHoldConflicts, disputeCase, endHold, FINAL_ASK, finalStops, FIX_ASK, GIVE_BACK_ASK, heldMoney, HOLD_ASKS, makeFinal, MonthDoesNotAddUp, PAYDAY_ASK, paydayRuns, SAID_ASK, searchedOf, toMonth, WAY_ASK, type AgreedList } from "../../money/money.ts";
 import { appendRecord, namesOf, type Detail, type NewLine } from "../../record/record.ts";
 import { may, type Power } from "../jobs.ts";
 import { aloneWith, atWork, changeLimit, memberThere, openAsks, turn, type Ask, type AskTx, type Settle, type TypedCode } from "../repository.ts";
@@ -67,6 +67,7 @@ const backOn = (name: SwitchAsk["kind"]): Kind => ({ ask: "set_up", yes: "set_up
 
 /** A hold that ends with a second yes. Letting it go can let money leave, and so can the pool's. */
 const holdEnds = (end: keyof typeof HOLD_ASKS): Kind => ({ ask: "money_move", yes: "money_move", money: { code: true }, room: "money_held", did: "hold." + end, detail: ({ payload }) => ({ cents: Number(payload.cents), end }),
+  whose: async ({ about, payload }, now, tx) => payload.creator === true ? creatorHoldConflicts(about, now, tx) : [],
   run: (tx, { id, about, payload }, at) => endHold(tx, about, end, { askId: id, cents: Number(payload.cents) }, at).catch(holdOver) });
 
 /** Every kind of ask. A new one is a line here, its words, and a press that calls `makeAsk`. */
@@ -161,6 +162,7 @@ export async function seatOf({ userId, job, ticks }: Access["staff"], ask: Pick<
   if (!may(job, ticks, yes, { own: ask.about === userId, job: null })) return mine ? "own" : "job";
   const whose = await whoseAsk(ask, kind, tx);
   if (!ownOf(whose, userId)) return "second";
+  if ((kind === HOLD_ASKS.pay || kind === HOLD_ASKS.fake) && ask.payload.creator === true) return mine ? "own" : "first";
   return await aloneWith([yes], whose, tx) ? "alone" : mine ? "own" : "first";
 }
 

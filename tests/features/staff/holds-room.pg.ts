@@ -1,15 +1,21 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { addMonths, monthOf } from "../../../src/features/money/calendar.ts";
 import { moneyPage } from "../../../src/features/money/money.ts";
+import { askPool } from "../../../src/features/money/store/creator-pool.ts";
+import { postPayments } from "../../../src/features/money/store/incoming.ts";
 import { inLedger, openMonth, postEntry } from "../../../src/features/money/store/ledger.ts";
-import { deskRoom, holdsRoom, holdsRow, recordRoom, rowKey, staffLoad, type Access } from "../../../src/features/staff/staff.ts";
+import { deskRoom, holdsRoom, holdsRow, playsRoom, recordRoom, rowKey, staffLoad, type Access } from "../../../src/features/staff/staff.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
 import type { HeldMoneyRow } from "../../../src/features/staff/rooms/holds.browser.ts";
 import { createFakeDecisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
-import { asRequest } from "../../support/books.ts";
+import { asRequest, booksIn, moneyDay, takingsSaying } from "../../support/books.ts";
+import { twoBack } from "../../support/closed-month.ts";
 import { codeApps, numbersNow, sealKey, wrongNumbers } from "../../support/code-app.ts";
-import { finalMonth, heldOf } from "../../support/final-month.ts";
+import { finalMonth, goesFinal, heldOf, shared } from "../../support/final-month.ts";
+import type { PrismaClient } from "../../support/generated/prisma/client.ts";
+import { shownClip } from "../../support/posts.ts";
+import { TestClock } from "../../support/test-clock.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { atWork } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
@@ -77,6 +83,63 @@ async function asked(id: string, how: "pay" | "fake" = "pay") {
   expect(await end("noor", id, await ends(how))).toEqual({ status: 200, done: false });
   return (await waiting())[0]!.id;
 }
+
+async function creatorPay() {
+  const books = booksIn(db), month = twoBack(), at = "fern-plays";
+  await books.clear();
+  const studio = await books.person(), game = await books.game(studio), creator = await books.person(), player = await books.person();
+  await db.makerPage.deleteMany({ where: { handle: at } });
+  await db.makerPage.create({ data: { userId: studio, handle: at, name: "Fern" } });
+  const clock = new TestClock(`${addMonths(month, -1)}-01T18:00:00Z`);
+  expect(await asRequest(db, () => askPool(studio, { percent: 20, clips: 70 }, clock))).toMatchObject({ agreed: true });
+  await shared(db, studio, month, { [studio]: 60, [idOf("sam")]: 40 });
+  const postId = await shownClip(db as unknown as PrismaClient, creator, game), came = `${month}-06T18:00:00.000Z`;
+  await books.charge(`${month}-05T18:00:00Z`, { userId: player });
+  await db.playerBrought.create({ data: { gameId: game, playerUserId: player, postId, at: new Date(came) } });
+  await books.played(player, game, `${month}-06`, 900);
+  await asRequest(db, () => postPayments(moneyDay(takingsSaying(), new Date())));
+  await goesFinal(db, month);
+  const look = (who?: string, production = false) => reads("chip", "money_hold", access =>
+    playsRoom(access, new URLSearchParams({ month, at, ...who && { creator: who } }), rootOf(production)));
+  expect((await look()).creators).toEqual([{ id: creator, name: creator }]);
+  expect((await look(creator, true)).creator).toBeUndefined();
+  const view = await look(creator);
+  expect(view).toMatchObject({ studio: { id: studio, owed: 94 }, creator: { source: studio, players: [{ came, cents: 94 }] } });
+  expect(JSON.stringify(view)).not.toContain(`"${player}"`);
+  const body = { studio, month, creator, owed: 94, reason: "plays", note: NOTE, people: [view.creator!.players[0]!.id] };
+  expect((await hold("chip", body, { production: true })).status).toBe(404);
+  expect((await hold("chip", { ...body, game })).status).toBe(400);
+  expect((await hold("chip", { ...body, people: [player] })).status).toBe(409);
+  expect(await hold("chip", body)).toEqual({ status: 200, cents: 94 });
+  const held = await row();
+  expect(held).toMatchObject({ studio: creator, alone: false, pay: { source: studio, studioFirst: false, players: [{ came, cents: 94 }] } });
+  expect(JSON.stringify(held)).not.toContain(`"${player}"`);
+  return { id: held.id, creator, studio };
+}
+
+it("keeps creator pay out of studio staff decisions and shows both names in the record", async () => {
+  const { id, creator, studio } = await creatorPay();
+  expect((await row("sam")).pay?.conflict).toBe(true);
+  expect((await end("sam", id, await ends("fake"))).status).toBe(409);
+  const ask = await asked(id, "fake");
+  expect((await row("sam")).ask?.seat).toBe("first");
+  expect((await answer("sam", ask, await yes())).status).toBe(404);
+  expect((await row("ava")).ask?.held?.pay?.source).toBe(studio);
+  expect((await answer("ava", ask, await yes())).status).toBe(200);
+  const record = await reads("ava", "every_job", access => recordRoom(access, null));
+  expect(record.lines.find(line => line.action === "hold.fake")).toMatchObject({ about: { name: creator }, source: studio, accounts: 1 });
+  expect(await state(id)).toBe("fake");
+});
+
+it("even a sole Money person cannot approve their own creator payment", async () => {
+  const { id } = await creatorPay();
+  await only("noor");
+  expect((await row()).alone).toBe(false);
+  expect(await end("noor", id, await ends("pay", { alone: true }))).toEqual({ status: 200, done: false });
+  const ask = (await waiting())[0]!;
+  expect((await answer("noor", ask.id, await yes(await numbersNow(1)))).status).toBe(404);
+  expect(await state(id)).toBe("held");
+});
 const MOVED = "This changed since it was asked. Look again, then ask again.", ALREADY = "Someone already asked for this. It waits for a second yes.", FRESH = "Someone changed this while you had it open. This is how it is now.";
 const GONE = "This is the part of someone who closed their account, so it can't be paid. It stays held.", OWN = "Some of this money is yours, so someone else on staff looks at it.";
 

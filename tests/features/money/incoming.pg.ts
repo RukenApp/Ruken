@@ -50,6 +50,20 @@ describe("the ledger", () => {
     expect(Object.keys(await books.entries()).sort()).toEqual(["fix:k", "fix:three", "fix:two"]);
   });
 
+  it("keeps large whole cents, nullable ids and each entry's game aligned in a batch", async () => {
+    const maker = await books.person(), gameId = await books.game(maker), amount = 9_007_199_254_740_993n;
+    const first = entry({ gameId, lines: [["coinflow:held", amount], [`maker:${maker}:payable`, -amount]] });
+    const second = entry({ key: "fix:two", lines: [["coinflow:held", -7n], ["platform:costs", 7n]] });
+    const batch = () => asRequest(db, () => inLedger(tx => postEntries(tx, [first, second])));
+    expect(await batch()).toBe(2);
+    expect(await batch()).toBe(0);
+    const rows = await db.journalEntry.findMany({ orderBy: { idempotencyKey: "asc" }, include: { lines: { orderBy: { account: "asc" } } } });
+    expect(rows).toMatchObject([
+      { gameId, lines: [{ makerUserId: null, amount }, { makerUserId: maker, amount: -amount }] },
+      { gameId: null, lines: [{ makerUserId: null, amount: -7n }, { makerUserId: null, amount: 7n }] },
+    ]);
+  });
+
   it("refuses one key with other lines, and lines that don't add up to zero", async () => {
     await post();
     await expect(post({ lines: [["coinflow:held", 6n], ["platform:costs", -6n]] })).rejects.toBeInstanceOf(LedgerClash);

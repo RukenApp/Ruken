@@ -194,6 +194,14 @@ export const words = {
   },
   // Money we aren't paying yet.
   hold: {
+    creators: "Creator pay", source: (name: string) => `Creator pay from ${name}`, came: (day: string) => `First played on ${day}`,
+    players: (n: number) => `${n} ${n === 1 ? "player" : "players"}`,
+    studioFirst: "Decide about the studio’s held money for this month first.", conflict: "Someone else has to decide. Some of this money could come back to you.",
+    creatorTwo: "Two people decide what happens to held creator pay.",
+    creatorFake: "If we already took the money off, this covers it. The rest goes back to the studio. If the studio is gone or its plays were fake, the makers’ pool gets it.",
+    creatorAsk: (who: string, name: string, amount: string) => `${who} thinks ${name} earned ${amount} from fake plays. Do you agree?`,
+    creatorAsked: "Asked someone else to check for fake plays.", creatorDone: "We recorded that the plays were fake.",
+    markFake: (about: string) => `mark ${about} as fake play`, markedFake: (who: string, about: string) => `${who} marked ${about} as fake play`,
     title: "Held payouts", line: "Money we're not paying yet, and why. They see the reason.", two: "Paying it, or sending fake-play money back to the makers' pool, needs two people.",
     none: "Nothing held", noneLine: "No money is waiting for a look.", one: (name: string, amount: string) => `${name} · ${amount}`, by: (name: string, day: string) => `Held by ${name} on ${day}`, reads: (why: string) => `They read: "${why}"`,
     go: "Hold it", ask: (name: string, amount: string) => `Hold ${name}'s ${amount}?`, whole: (month: string, n: number) => `${month}'s share for ${people(n)}.`, part: (month: string, game: string) => `The part of ${month}'s share that came from ${game}.`,

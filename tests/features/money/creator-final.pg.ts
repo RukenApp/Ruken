@@ -81,6 +81,17 @@ it("uses the first start then the lowest charge id, even if that fee comes a mon
   expect(await db.playerCounted.findFirst({ include: { moneyIn: true } })).toMatchObject({ period: APRIL, moneyIn: { sourceId: "b-first" } });
 });
 
+it("two payments covering one day cannot turn 899 seconds into a counted player", async () => {
+  await agree();
+  const userId = await books.person();
+  await brought(userId);
+  await books.charge(paid, { userId });
+  await books.charge("2027-03-06T12:00:00Z", { userId });
+  await books.played(userId, game, "2027-03-06", 899);
+  await post();
+  expect(await count()).toEqual([]);
+});
+
 it("one payment has 47 cents left for a second creator and nothing for the first in two more games", async () => {
   await agree();
   const userId = await player(), second = await books.game(maker), third = await books.game(maker);
@@ -240,6 +251,7 @@ it("shares section 7.3 from rows, leaves the other studio byte-equal, and keeps 
   expect(await statement(other)).toEqual(unchanged);
   expect((await db.statement.findFirstOrThrow({ where: { makerUserId: other } })).totalsHash).toBe(hashOf(unchanged));
   const hers = await db.creatorStatement.findFirstOrThrow({ where: { creatorUserId: rosa } });
+  expect(hers.id).toMatch(/^[a-z][a-z0-9]{23}$/);
   expect(hers.totalsHash).toBe(hashOf(hers.document));
   expect(hers.document).toEqual({ creatorUserId: rosa, month: MARCH, cents: 142, lines: [
     { key: `clips:${maker}:${game}`, studioUserId: maker, gameId: game, cents: 76, players: "few" },

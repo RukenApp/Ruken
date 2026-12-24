@@ -249,6 +249,7 @@
 <Story asChild name="RukenMoney held money waits for your yes"><RukenMoney {onback} {view} held={{ n: 1, cents: 32_000, ask: "yours" }} /></Story>
 <Story asChild name="HeldMoney"><HeldMoney {onback} {onagain} view={holds([cloud, { ...cloud, id: "two", game: null, studio: "Marsh Co.", month: "2026-10", cents: 9_200, says: "studio", note: null, by: null }])} /></Story>
 <Story asChild name="HeldMoney from ticked accounts"><HeldMoney {onback} {onagain} view={holds([{ ...cloud, accounts: ticked }])} /></Story>
+<Story asChild name="HeldMoney creator pay"><HeldMoney {onback} {onagain} view={holds([{ ...cloud, studio: "Rosa", game: null, cents: 188, note: null, pay: { source: "Pixel Fern", studioFirst: true, players: [{ made: cloud.at, came: cloud.at, cents: 188 }] } }])} /></Story>
 <Story asChild name="HeldMoney of someone who closed their account"><HeldMoney {onback} {onagain} view={holds([{ ...cloud, studio: null, cents: 9_600, stays: 9_600 }])} /></Story>
 <Story asChild name="HeldMoney shared with someone who closed their account"><HeldMoney {onback} {onagain} view={holds([{ ...cloud, stays: 9_600 }])} sample={{ id: "one", end: "pay" }} /></Story>
 <Story asChild name="HeldMoney that is partly your own"><HeldMoney {onback} {onagain} view={holds([{ ...cloud, note: null, own: true }])} /></Story>
@@ -269,6 +270,7 @@
 <Story asChild name="Desk held money to let go"><Desk view={{ name: "Ava", job: "owner", firstWeek: false, ticked: false, unreported: null, rooms: [] }} desk={{ now, rows: [], asks: [letGo("second")], rest: null, away: null, watch: null, solo: false }} /></Story>
 
 <Story asChild name="HeldPlays pick a game"><HeldPlays {onback} {onagain} {onvisit} view={plays} /></Story>
+<Story asChild name="HeldPlays creator pay"><HeldPlays {onback} {onagain} {onvisit} view={{ ...fern, studio: { id: "fern", name: "Rosa", owed: 188, people: [] }, creator: { id: "rosa", source: "Pixel Fern", players: [{ id: "one", made: cloud.at, came: cloud.at, cents: 188 }] } }} /></Story>
 <Story asChild name="HeldPlays no month is final"><HeldPlays {onback} {onagain} {onvisit} view={{ ...plays, months: [], month: null, games: [] }} /></Story>
 <Story asChild name="HeldPlays nobody has that address"><HeldPlays {onback} {onagain} {onvisit} view={{ ...plays, at: "pixel-frn", missing: true, games: [] }} /></Story>
 <Story asChild name="HeldPlays a studio"><HeldPlays {onback} {onagain} {onvisit} view={fern} /></Story>

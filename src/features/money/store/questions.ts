@@ -19,7 +19,7 @@ export const askAboutLine = (userId: string, { statement: statementId, line: lin
   const [there] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "User" WHERE id = ${userId} AND status = 'active' FOR NO KEY UPDATE`;
   const row = there && await tx.statement.findFirst({ where: { id: statementId, ...readableBy(userId) }, select: { makerUserId: true, period: true, document: true, totalsHash: true, ledgerPeriod: { select: { finalAt: true } } } });
   if (!row?.ledgerPeriod.finalAt) return null;
-  const holdId = heldId(lineKey), hold = { state: "held" as const, studioUserId: row.makerUserId, period: row.period };
+  const holdId = heldId(lineKey), hold = { state: "held" as const, creator: null, studioUserId: row.makerUserId, period: row.period };
   if (holdId === null ? !askable(readStatement(row)).includes(lineKey) : !await tx.moneyHoldPart.count({ where: { holdId, userId, cents: { gt: 0 }, hold } })) return null;
   const waits = await tx.statementQuestion.findFirst({ where: { statementId, lineKey, userId, answeredAt: null }, select: { says: true } });
   if (waits) return waits.says === says ? "sent" : "asked";

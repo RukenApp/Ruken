@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { CALENDAR_ZONE } from "../../../lib/clock.ts";
 import { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { addMonths, toMonth, type Month } from "../calendar.ts";
@@ -30,10 +31,13 @@ function reachedBy(tx: LedgerTx, month: Month, makers: string[]) {
       WHERE r.reason = 'child' AND r."closedAt" IS NULL
         AND NOT EXISTS (SELECT FROM "CreatorReport" b WHERE b."postId" = r."postId" AND b.reason = 'child' AND b."closedAs" <> 'gone')
         AND (SELECT b."closedAs" FROM "CreatorReport" b WHERE b."userId" = r."userId" AND b.reason = 'child' AND b."closedAs" <> 'gone'
-          ORDER BY b."closedAt" DESC LIMIT 1) IS DISTINCT FROM 'left_up'
-    ), played AS (
-      SELECT b."gameId", b."playerUserId", b."postId", g."makerUserId" AS "studioUserId", p."creatorUserId", p."kind"::text,
-        d."day", d."seconds", paid.*, sum(d."seconds") OVER (PARTITION BY b."gameId", b."playerUserId" ORDER BY d."day") AS total
+          ORDER BY b."closedAt" DESC, b."id" DESC LIMIT 1) IS DISTINCT FROM 'left_up'
+    ), covered AS (
+      SELECT DISTINCT ON (b."gameId", b."playerUserId", d."day")
+        b."gameId", b."playerUserId", b."postId", g."makerUserId" AS "studioUserId", p."creatorUserId", p."kind"::text,
+        d."day", d."seconds", m."id" AS "moneyInId", ${REACHED} AS reached,
+        m."makersCents" / CASE WHEN m."laterUntil" IS NULL THEN 1
+          ELSE (m."laterUntil" - (c."periodStart" AT TIME ZONE ${CALENDAR_ZONE})::date + 30) / 31 END AS "poolCents"
       FROM "PlayerBrought" b
       JOIN "Game" g ON g."id" = b."gameId" AND g."makerUserId" = ANY(${makers})
       JOIN "CreatorPost" p ON p."id" = b."postId" AND p."gameId" = b."gameId"
@@ -42,22 +46,21 @@ function reachedBy(tx: LedgerTx, month: Month, makers: string[]) {
         AND d."day" >= (b."at" AT TIME ZONE ${CALENDAR_ZONE})::date
         AND d."day" < (b."at" AT TIME ZONE ${CALENDAR_ZONE})::date + ${DAYS}::int
         AND d."day" < ${addMonths(month, 1) + "-01"}::date
-      JOIN LATERAL (
-        SELECT m."id" AS "moneyInId", ${REACHED} AS reached,
-          m."makersCents" / CASE WHEN m."laterUntil" IS NULL THEN 1
-            ELSE (m."laterUntil" - (c."periodStart" AT TIME ZONE ${CALENDAR_ZONE})::date + 30) / 31 END AS "poolCents"
-        FROM "MembershipCharge" c LEFT JOIN "MoneyIn" m ON m."kind" = 'membership' AND m."sourceId" = c."id"
-        WHERE ${COVERS} AND ${stood()} AND ${stood(month)}
-          AND NOT EXISTS (SELECT FROM "MembershipRefund" r WHERE r."chargeId" = c."id")
-        ORDER BY c."periodStart", c."id" LIMIT 1
-      ) paid ON true
+      JOIN "MembershipCharge" c ON ${COVERS}
+      LEFT JOIN "MoneyIn" m ON m."kind" = 'membership' AND m."sourceId" = c."id"
       WHERE p."shownAt" IS NOT NULL AND p."why" IS NULL AND p."state" IN ('shown', 'deleted', 'live', 'ended')
+        AND ${stood()} AND ${stood(month)}
+        AND NOT EXISTS (SELECT FROM "MembershipRefund" r WHERE r."chargeId" = c."id")
         AND g."makerUserId" NOT IN (p."creatorUserId", b."playerUserId") AND p."creatorUserId" <> b."playerUserId"
         AND NOT EXISTS (SELECT FROM "PlayerCounted" n WHERE n."gameId" = b."gameId" AND n."playerUserId" = b."playerUserId")
         AND p.id NOT IN (SELECT id FROM hidden)
         AND (p.kind <> 'stream' OR p."creatorUserId" NOT IN (SELECT "creatorUserId" FROM hidden WHERE kind = 'stream'))
         AND NOT EXISTS (SELECT FROM "MoneyLeaving" l WHERE l."userId" = p."creatorUserId" AND l."lastDay" < d."day")
         AND ${earns(month)}
+      ORDER BY b."gameId", b."playerUserId", d."day", c."periodStart", c."id"
+    ), played AS (
+      SELECT covered.*, sum("seconds") OVER (PARTITION BY "gameId", "playerUserId" ORDER BY "day") AS total
+      FROM covered
     )
     SELECT "gameId", "playerUserId", "postId", "studioUserId", "creatorUserId", "kind", "moneyInId", "poolCents",
       greatest(to_char("day", 'YYYY-MM'), reached) AS period
@@ -106,15 +109,15 @@ async function countPlayers(tx: LedgerTx, month: Month, studios: StudioMonth[], 
 /** One studio can get money back even in a month when it made nothing, or after its deal ended. */
 export async function payCreators(tx: LedgerTx, month: Month, studios: StudioMonth[], leftOut: ReadonlySet<string>, at: Date): Promise<StudioMonth[]> {
   const shared = await countPlayers(tx, month, studios, leftOut);
-  // Eleven parameters however many players count. A bind for every field of 50,000 players would exceed the limit.
-  const players = shared.players, countedAt = at.toISOString();
+  // Only the fields that vary travel 50,000 times. A bind for every field of every player would exceed the limit.
+  const players = shared.players;
   if (players.length) await tx.$executeRaw`
-    INSERT INTO "PlayerCounted" ("gameId", "playerUserId", "creatorUserId", "studioUserId", "postId", kind, "moneyInId", period, cents, rules, at)
+    INSERT INTO "PlayerCounted" ("gameId", "playerUserId", "creatorUserId", "studioUserId", "postId", kind, "moneyInId", cents, period, rules, at)
     SELECT * FROM unnest(
       ${players.map(p => p.gameId)}::text[], ${players.map(p => p.playerUserId)}::text[], ${players.map(p => p.creatorUserId)}::text[],
       ${players.map(p => p.studioUserId)}::text[], ${players.map(p => p.postId)}::text[], ${players.map(p => p.kind)}::text[],
-      ${players.map(p => p.moneyInId)}::text[], ${players.map(() => month)}::text[], ${players.map(p => Number(p.cents))}::int[],
-      ${players.map(() => CREATOR_RULES)}::int[], ${players.map(() => countedAt)}::timestamptz[])`;
+      ${players.map(p => p.moneyInId)}::text[], ${players.map(p => Number(p.cents))}::int[]
+    ) AS player CROSS JOIN (VALUES (${month}::text, ${CREATOR_RULES}::int, ${at}::timestamptz)) AS batch`;
   await postCreatorLines(tx, month, at);
   // A hold already posted its own entry. Only its studio's statement needs the line.
   const lines = await tx.creatorLine.findMany({ where: { period: month, kind: { not: "fake_pool" } },
@@ -141,10 +144,19 @@ export async function payCreators(tx: LedgerTx, month: Month, studios: StudioMon
 
   const brought = Map.groupBy(shared.players, row => row.creatorUserId), turned = Map.groupBy(turns, row => row.creatorUserId);
   const people = new Set([...brought.keys(), ...turned.keys()]);
-  if (people.size) await tx.creatorStatement.createMany({ data: [...people].map(creatorUserId => {
-    const document = creatorStatementOf(creatorUserId, month, brought.get(creatorUserId) ?? [], turned.get(creatorUserId));
-    return { creatorUserId, period: month, at, document: document as unknown as Prisma.InputJsonObject, totalsHash: hashOf(document) };
-  }) });
+  if (people.size) {
+    // Keep the 24-character route id shape. Pass JSON as text so the driver never interprets its arrays as SQL arrays.
+    const statements = [...people].map(id => {
+      const document = creatorStatementOf(id, month, brought.get(id) ?? [], turned.get(id));
+      return { id: "c" + randomBytes(12).toString("hex").slice(1), document: JSON.stringify(document), hash: hashOf(document) };
+    });
+    await tx.$executeRaw`
+      INSERT INTO "CreatorStatement" (id, "creatorUserId", period, document, "totalsHash", at)
+      SELECT id, creator, ${month}, body::jsonb, hash, ${at} FROM unnest(
+        ${statements.map(s => s.id)}::text[], ${[...people]}::text[],
+        ${statements.map(s => s.document)}::text[], ${statements.map(s => s.hash)}::text[]
+      ) AS batch(id, creator, body, hash)`;
+  }
 
   const months = new Map(studios.map(studio => [studio.makerUserId, studio]));
   for (const { makerUserId, percent, games, cents } of shared.studios) {

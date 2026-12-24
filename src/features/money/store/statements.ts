@@ -291,7 +291,7 @@ const payoutsOf = (userId: string) => prisma().payout.findMany({ where: { userId
   orderBy: [{ run: { period: "desc" } }, { createdAt: "desc" }], select: { state: true, reason: true, cents: true, sentCents: true, wayId: true, paidAt: true, sendingAt: true, endedAt: true, createdAt: true, run: { select: { period: true } } } });
 /** Their parts of what a person looks at, or looked at and ended, the oldest first. */
 const heldFor = (userId: string) => prisma().moneyHoldPart.findMany({ where: { userId, cents: { gt: 0 } }, orderBy: { hold: { at: "asc" } },
-  select: { cents: true, hold: { select: { id: true, says: true, state: true, studioUserId: true, period: true, at: true, endedAt: true } } } });
+  select: { cents: true, hold: { select: { id: true, says: true, state: true, studioUserId: true, creator: { select: { holdId: true } }, period: true, at: true, endedAt: true } } } });
 type HeldPart = Awaited<ReturnType<typeof heldFor>>[number];
 const sumOf = (parts: readonly { cents: number }[]) => parts.reduce((all, { cents }) => all + cents, 0);
 /** A payout as a month asks about it. */
@@ -317,7 +317,7 @@ function paidWithin<One extends Went>(payouts: readonly One[], month: Month, let
  * `paid`: the pay that brought the rest, if one did. When all of that was held once, it is the pay after the last of it was let go, and not one before.
  */
 function partsOf<One extends Went>(mine: number, parts: readonly HeldPart[], payouts: readonly One[], maker: string, month: Month) {
-  const its = parts.filter(({ hold }) => hold.studioUserId === maker && hold.period === month), letGo = its.filter(({ hold }) => hold.state === "paid" && paidWithin(payouts, month, hold));
+  const its = parts.filter(({ hold }) => !hold.creator && hold.studioUserId === maker && hold.period === month), letGo = its.filter(({ hold }) => hold.state === "paid" && paidWithin(payouts, month, hold));
   const fake = sumOf(its.filter(({ hold }) => hold.state === "fake")), waits = sumOf(its.filter(part => part.hold.state !== "fake" && !letGo.includes(part))), rest = mine - waits - fake;
   // A month whose whole part is held or went back was paid by nothing, whatever they were paid after it.
   return { waits, fake, paid: rest > 0 ? paidWithin(payouts, month, sumOf(letGo) < rest ? undefined : letGo.at(-1)?.hold) : undefined };
@@ -330,7 +330,7 @@ const asRead = ({ lineKey, says, answer, answeredAt }: { lineKey: string; says: 
 const stillAsks = (finalAt: Date | null, clock: Clock) => !!finalAt && chicagoDayOf(clock.epochMs()) <= asksUntil(chicagoDayOf(finalAt.getTime()));
 /** What someone may ask, and asked, about each of their parts that are held, by the hold. One whose month has no statement yet isn't there. */
 async function asksOfHeld(userId: string, parts: Awaited<ReturnType<typeof heldFor>>, clock: Clock): Promise<Map<string, HeldAsk>> {
-  const holds = parts.flatMap(({ hold }) => hold.state === "held" ? hold : []);
+  const holds = parts.flatMap(({ hold }) => !hold.creator && hold.state === "held" ? hold : []);
   const rows = holds.length ? await prisma().statement.findMany({ where: { AND: [readableBy(userId), { OR: holds.map(({ studioUserId, period }) => ({ makerUserId: studioUserId, period })) }] },
     select: { id: true, makerUserId: true, period: true, ledgerPeriod: { select: { finalAt: true } }, questions: askedBy(userId) } }) : [];
   return new Map(holds.flatMap(({ id, studioUserId, period }) => rows.filter(row => row.makerUserId === studioUserId && row.period === period).map(row =>
@@ -354,8 +354,8 @@ async function ownPay(userId: string, one: PersonOwed, payouts: Awaited<ReturnTy
     } : null,
     refusedOn: refusedAt ? no ? paydayOf(toMonth(no.run.period)) : chicagoDayOf(refusedAt.getTime()) : null,
     onlyWay: ways.length === 1, unchecked: one.check === "none", fixTax: one.tax === "fix", taxDone: one.tax === "done",
-    held: held.filter(({ hold }) => hold.state === "held").map(({ cents, hold: { id, says } }) => ({ id, says: reasonHeld(says), cents })),
-    fake: held.filter(({ hold }) => hold.state === "fake" && hold.endedAt && clock.epochMs() - hold.endedAt.getTime() < FAKE_SHOWN * 86_400_000).map(({ cents, hold: { id, period } }) => ({ id, cents, month: toMonth(period) })),
+    held: held.filter(({ hold }) => hold.state === "held").map(({ cents, hold: { id, says, creator } }) => ({ id, ...creator && { creator: true as const }, says: reasonHeld(says), cents })),
+    fake: held.filter(({ hold }) => hold.state === "fake" && hold.endedAt && clock.epochMs() - hold.endedAt.getTime() < FAKE_SHOWN * 86_400_000).map(({ cents, hold: { id, period, creator } }) => ({ id, cents, ...creator && { creator: true as const }, month: toMonth(period) })),
   };
 }
 

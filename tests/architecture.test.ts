@@ -61,7 +61,7 @@ const BARRELS = [
 /** What creators earn, and the pool a studio gives them. They are left out of `money.ts`, and whoever may use them imports them by their own path, so a rule can see which routes do. */
 const OWN_PATH = ["creators.ts", "creator-pool.ts", "store/creator-pool.ts", "store/creators.ts", "store/creator-lines.ts"].map(file => "src/features/money/" + file);
 /** The money files that use those as more than types. No barrel may be here: what one takes, every route can have. */
-const POOL_USERS = ["creator-pool.ts", "store/creator-pool.ts", "store/creators.ts", "store/payday.ts", "store/statements.ts"].map(file => "src/features/money/" + file);
+const POOL_USERS = ["creator-pool.ts", "store/creator-pool.ts", "store/creators.ts", "store/holds.ts", "store/payday.ts", "store/statements.ts"].map(file => "src/features/money/" + file);
 
 /** Prisma's own code, generated or not, the file that holds the request's client and the one that opens its connections. */
 const PRISMA = /(^@prisma\/|^prisma$|generated\/prisma|server\/(?:db|pool)(\.ts)?$|^pg$)/;
@@ -998,10 +998,22 @@ describe("the store, the kit, the money and creators", () => {
   });
 
   /** Entries and their lines are each added in one place, the ledger. Nothing changes or removes either. */
+  // In postEntries alone, accept exactly the two parameterized inserts. Inspect the whole template, including everything after a bind.
+  const batches = [
+    'INSERT INTO "JournalEntry" (id, "idempotencyKey", period, kind, "gameId", "linesHash") SELECT * FROM unnest( ?::text[], ?::text[], ?::text[], ?::"JournalEntryKind"[], ?::text[], ?::text[] )',
+    'INSERT INTO "JournalLine" (id, "entryId", account, amount, "makerUserId") SELECT * FROM unnest( ?::text[], ?::text[], ?::text[], ?::bigint[], ?::text[] )',
+  ];
+  function ledgerBatch(node: ts.Node) {
+    if (!ts.isTemplateHead(node) || home(node) !== "postEntries" || !ts.isTemplateExpression(node.parent)) return false;
+    const tag = node.parent.parent;
+    if (!ts.isTaggedTemplateExpression(tag) || tag.tag.getText() !== "tx.$executeRaw") return false;
+    const query = node.text + node.parent.templateSpans.map(span => "?" + span.literal.text).join("");
+    return batches.includes(query.trim().replace(/\s+/g, " "));
+  }
   function posts(all: Source[]): string[] {
     const writes = all.flatMap(one => uses(one, ["journalEntry", "journalLine"])
-      .filter(({ asks, text }) => asks ? !READS.test(asks) : CHANGES.test(text)).map(({ asks, text }) => ({ path: one[0], asks, text })));
-    const wrong = writes.filter(({ path, asks }) => path !== ledger || !/^create(?:Many)?(?:AndReturn)?$/.test(asks)).map(({ path, text }) => `${path} writes the ledger: ${text}`);
+      .filter(({ asks, text }) => asks ? !READS.test(asks) : CHANGES.test(text)).map(({ asks, text, node }) => ({ path: one[0], asks, text, node })));
+    const wrong = writes.filter(({ path, asks, node }) => path !== ledger || !/^create(?:Many)?(?:AndReturn)?$/.test(asks) && !ledgerBatch(node)).map(({ path, text }) => `${path} writes the ledger: ${text}`);
     for (const table of [/journalEntry/i, /journalLine/i]) if (writes.filter(({ text }) => table.test(text)).length > 1) wrong.push(`${table} is written in more than one place`);
     return wrong;
   }
@@ -1010,7 +1022,11 @@ describe("the store, the kit, the money and creators", () => {
     expect(posts(all())).toEqual([]);
     const entry = "tx.journalEntry.create({ data });", lines = "tx.journalLine.createMany({ data });";
     expect(posts([[ledger, entry + lines], [payday, "tx.journalLine.findMany({})"]])).toEqual([]);
+    const bulk = 'function postEntries() { tx.$executeRaw`' + batches[1]!.replaceAll("?", '${column}') + '`; }';
+    expect(posts([[ledger, bulk]])).toEqual([]);
     for (const [path, source] of [
+      [payday, bulk], [ledger, bulk + bulk], [ledger, bulk.replace("postEntries", "elsewhere")],
+      [ledger, bulk.replace("`;", ' ON CONFLICT DO NOTHING`;')], [ledger, bulk.replace("amount", "other")],
       [payday, entry], [ledger, entry + entry], [ledger, "tx.journalLine.updateMany({})"], [ledger, "tx.journalEntry.delete({})"], [ledger, "const { journalLine } = tx; journalLine.deleteMany();"],
       [ledger, 'tx.$executeRaw`UPDATE "JournalLine" SET amount = 0`'], ["src/features/accounts/repository.ts", "tx.user.update({ data: { journalLines: { deleteMany: {} } } })"],
     ] as const) expect(posts([[path, source]]), source).not.toEqual([]);
