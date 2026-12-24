@@ -608,6 +608,7 @@ export const words = {
       monthChecked: (who: string, about: string) => `${who} checked ${about} against Coinflow`, monthClosed: (who: string, about: string) => `${who} said yes to closing ${about}`, savedBooks: (who: string, about: string) => `${who} saved the books of ${about} as a file`,
       disputeFought: (who: string, about: string) => `${who} sent Coinflow an answer to ${about}`, disputeGiven: (who: string, about: string) => `${who} said yes to giving back the money of ${about}`, moneyFixed: (who: string, about: string) => `${who} said yes to ${about}`,
       moneyHeld: (who: string, about: string) => `${who} held ${about}`, moneyLetGo: (who: string, about: string) => `${who} said ${about} can be paid`, moneyFake: (who: string, about: string) => `${who} sent ${about} back to the pool`,
+      moneyAnswered: (who: string, about: string) => `${who} answered a money question of ${about}`,
       saidNo: (who: string, ask: string) => `${who} said no: ${ask}`, tookBack: (who: string, ask: string) => `${who} took back an ask: ${ask}`,
       storeOff: (who: string, about: string) => `${who} turned off the store of ${about}`, storeOn: (who: string, about: string) => `${who} turned on the store of ${about}`,
       switchedOff: (who: string, about: string) => `${who} turned off: ${about}`, switchedOn: (who: string, about: string) => `${who} turned on: ${about}`,

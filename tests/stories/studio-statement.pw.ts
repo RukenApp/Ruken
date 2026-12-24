@@ -1,7 +1,8 @@
-// A statement, where the catalogue test cannot see: what each line says when it is opened, whose way is named, and that nothing is cut off at any size.
+// A statement, where the catalogue test cannot see: what each line says when it is opened, whose way is named, what the reader asked and what they were answered, and that nothing is cut off at any size.
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { LAYOUTS } from "../support/phone.ts";
+import { padReachesEverything, plugInPad } from "../support/pad.ts";
 import { checkAxe } from "../journeys/inbox/check-page.ts";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
 
@@ -87,4 +88,62 @@ test("says that the file is being saved, or that it didn't save, and offers to t
   await open(page, "didn't save");
   await expect(page.getByRole("status")).toContainText("It didn't save.");
   await expect(page.getByRole("button", { name: "Try again" })).toBeEnabled();
+});
+
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+test("offers to ask about each line and each person's part, but not while a question about it waits", async ({ page }) => {
+  await open(page, "coming");
+  await expect(page.getByRole("button", { name: /^Ask about / })).toHaveCount(7);
+  await expect(button(page, "Ask about Tax and payment fees")).toBeVisible();
+  await expect(button(page, "Ask about You (Mia) · 60%")).toBeVisible();
+  await open(page, "asked and answered");
+  await expect(button(page, "Ask about Tax and payment fees")).toHaveCount(0);
+  await expect(page.locator('[data-asked="waiting"]')).toHaveText(/You asked: Why is this so much\?\s*Asked · waiting for an answer/);
+  await expect(people(page).first().locator('[data-asked="answered"]')).toContainText("Ruken answered · December 14");
+  await expect(people(page).first()).toContainText("It's before your own tax. We never take tax out of your share.");
+  // An answer may lead to another question.
+  await expect(button(page, "Ask about You (Mia) · 60%")).toBeVisible();
+  // Two games each have such a line, so the button says which it is about, and so does its card.
+  await open(page, "two games, long names and ten people");
+  await expect(button(page, "Ask about Tax and payment fees · Moss Garden")).toHaveCount(1);
+  await button(page, "Ask about Tax and payment fees · Bartholomew's Endless Underwater Railway Station").click();
+  await expect(page.getByRole("dialog", { name: "Ask about this line" })).toContainText(/Tax and payment fees · Bartholomew's Endless Underwater Railway Station\s*−\$80,000\.00/);
+  await open(page, "too late to ask");
+  await expect(page.getByRole("button", { name: /^Ask about / })).toHaveCount(0);
+  await expect(statement(page)).toContainText("You can ask for 90 days after a statement is final. That time is over.");
+});
+
+test("sends a question once it has words, says why one wasn't kept, and gives the focus back", async ({ page }) => {
+  const sent: unknown[] = [], answers = [{ json: { outcome: "many" } }, { json: { outcome: "sent" } }, { status: 401 }];
+  await page.route("**/api/money/questions", route => {
+    sent.push(route.request().postDataJSON());
+    return route.fulfill(answers.shift()!);
+  });
+  await plugInPad(page);
+  await open(page, "coming");
+  const card = page.getByRole("dialog", { name: "Ask about this line" }), send = card.getByRole("button", { name: "Send", exact: true });
+  await button(page, "Ask about Tax and payment fees").click();
+  await expect(card).toContainText(/Tax and payment fees\s*−\$40\.00/);
+  await expect(card.getByRole("textbox", { name: "Your question" })).toBeFocused();
+  await padReachesEverything(page);
+  await checkAxe(page);
+  await send.click();
+  await expect(card).toContainText("Type your question first.");
+  expect(sent).toEqual([]);
+  await card.getByRole("textbox").fill(" Why is this so much? ");
+  await send.click();
+  await expect(card).toContainText("You can ask 10 questions a day. Ask this one tomorrow.");
+  expect(sent).toEqual([{ statement: "nov", line: "fees:one", says: "Why is this so much?" }]);
+  await send.click();
+  await expect(card).toHaveCount(0);
+  await expect(page.getByRole("status")).toContainText("Sent. A person answers in your Studio inbox.");
+  await expect(page.locator("h1")).toBeFocused();
+
+  await button(page, "Ask about Bring a fan · 4 fans").click();
+  await card.getByRole("textbox").fill("Which four?");
+  await send.click();
+  await expect(card.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+  // What they typed is still there, so closing asks first.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Leave without saving?" })).toBeVisible();
 });

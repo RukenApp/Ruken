@@ -6,6 +6,7 @@ import { load as statement } from "../../../src/routes/studio/money/statements/[
 import { GET as file } from "../../../src/routes/studio/money/statements/[statement=id]/file/+server.ts";
 import { GET as told } from "../../../src/routes/api/v1/money/+server.ts";
 import { GET as toldShares } from "../../../src/routes/api/v1/money/shares/+server.ts";
+import { POST as asksThere } from "../../../src/routes/api/v1/money/questions/+server.ts";
 import { GET as toldStatement } from "../../../src/routes/api/v1/money/statements/[statement]/+server.ts";
 
 // Nothing here has a database, so whoever is refused is refused before anything is read about them.
@@ -28,7 +29,7 @@ it.each(PAGES)("has no %s while nobody can be paid, and shows a stranger none of
 
 it("has no money in the terminal while its page is shut, whatever key asks", async () => {
   const shares = SHARES_SINCE === null, all = shares && FANS_SINCE === null;
-  for (const [answer, shut] of [[told, all], [toldShares, shares], [toldStatement, true]] as const) if (shut) for (const authorization of [undefined, "Bearer rk_" + "a".repeat(52)]) {
+  for (const [answer, shut] of [[told, all], [toldShares, shares], [toldStatement, true], [asksThere, true]] as const) if (shut) for (const authorization of [undefined, "Bearer rk_" + "a".repeat(52)]) {
     const url = new URL("/api/v1/money", origin), request = new Request(url, { headers: { ...authorization && { authorization } } });
     const response = await answer({ request, url, params: { statement: id }, locals: { viewer: null, root: { auth: { production: true } } } } as never);
     expect([response.status, await response.json()]).toEqual([404, { problem: "This isn't here." }]);

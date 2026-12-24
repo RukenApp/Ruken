@@ -18,7 +18,7 @@
   import StaffPage from "../StaffPage.svelte";
   import { dayOf, dollars, monthOf } from "../views.ts";
 
-  let { view, close = null, disputes = null, fix = null, held = null, onback, sample }: { view: MoneyView; /** The month to close next, once there is one. */ close?: CloseRow | null; /** Null while nobody ever paid. */ disputes?: DisputesRow | null; /** The same. */ fix?: FixRow | null; /** Null for someone who can't open that room, too. */ held?: HoldsRow | null; onback?: () => void; /** For the catalogue: the span that is open. */ sample?: number } = $props();
+  let { view, close = null, disputes = null, fix = null, held = null, questions = null, onback, sample }: { view: MoneyView; /** The month to close next, once there is one. */ close?: CloseRow | null; /** Null while nobody ever paid. */ disputes?: DisputesRow | null; /** The same. */ fix?: FixRow | null; /** Null for someone who can't open that room, too. */ held?: HoldsRow | null; /** How many wait for an answer. Null while nobody ever paid. */ questions?: number | null; onback?: () => void; /** For the catalogue: the span that is open. */ sample?: number } = $props();
   const { locale } = getWords(), desk = pickMoneyDeskWords(locale), w = desk.ruken;
   let picked = $state(untrack(() => String(sample ?? 0)));
   const span = $derived(view.spans[Number(picked)]);
@@ -71,13 +71,14 @@
     <EmptyState icon="coin" title={w.none} line={w.noneLine} />
   {/if}
   <!-- Each money room there is to open adds its row here. -->
-  {#if close || disputes || fix || held}
+  {#if close || disputes || fix || held || questions !== null}
     <Tile title={pickStaffWords(locale).shell.rooms}>
       <div>
         {#if close}<Row icon="bars" title={w.rooms.close(monthOf(close.month + "-15", locale))} line={closeLine(close)} href="/staff/money/close" fresh={close.state === "yours" || close.state === "due"} />{/if}
         {#if disputes}<Row icon="flag" title={w.rooms.disputes} line={disputesLine(disputes)} href="/staff/money/disputes" fresh={disputes.ask === "yours" || disputes.n > 0} />{/if}
         {#if fix}<Row icon="edit" title={w.rooms.fix} line={w.lines[fix.ask ?? "none"]} href="/staff/money/fix" fresh={fix.ask === "yours"} />{/if}
         {#if held}<Row icon="lock" title={w.rooms.held} line={heldLine(held)} href="/staff/money-held" fresh={held.ask === "yours"} />{/if}
+        {#if questions !== null}<Row icon="help" title={w.rooms.questions} line={questions ? w.lines.questions(questions) : w.lines.none} href="/staff/money/questions" fresh={questions > 0} />{/if}
       </div>
     </Tile>
   {/if}

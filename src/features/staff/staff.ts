@@ -24,3 +24,4 @@ export * from "./rooms/disputes.ts";
 export * from "./rooms/fixes.ts";
 export * from "./rooms/holds.ts";
 export * from "./rooms/plays.ts";
+export * from "./rooms/questions.ts";

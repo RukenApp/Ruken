@@ -25,5 +25,14 @@
     "endpoint": "GET /api/v1/money/shares",
     "actions": [],
     "built": true
+  },
+  {
+    "id": "money-ask",
+    "browser": "Ask about one line of a statement, by its number in show_statement. A person at Ruken answers in the Studio inbox",
+    "command": "money ask",
+    "mcp": "ask_about_money",
+    "endpoint": "POST /api/v1/money/questions",
+    "actions": [],
+    "built": true
   }
 ]

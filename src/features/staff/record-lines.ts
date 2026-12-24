@@ -63,7 +63,7 @@ export const DID = {
   "staff.add": "added", "staff.job": "job", "staff.reset": "reset", "staff.pause": "paused", "staff.let_back": "letIn", "staff.alone": "alone", "staff.end": "tookOff",
   "staff.tick": "ticked", "staff.untick": "unticked", "staff.put_back": "returned", "staff.look_over": "agreed",
   "practice.call": "practised", "how.edit": "page", "how.take": "tookChange", "how.leave": "leftChange", "refund.done": "refund", "refund.also": "refundToo", "refund.refused": "refundNo", "refund.ask": "asked", "owner.away": "away",
-  "month.check": "monthChecked", "month.file": "savedBooks", "month.final": "monthClosed", "dispute.fight": "disputeFought", "dispute.give_back": "disputeGiven", "money.fix": "moneyFixed", "hold.make": "moneyHeld", "hold.pay": "moneyLetGo", "hold.fake": "moneyFake",
+  "month.check": "monthChecked", "month.file": "savedBooks", "month.final": "monthClosed", "dispute.fight": "disputeFought", "dispute.give_back": "disputeGiven", "money.fix": "moneyFixed", "hold.make": "moneyHeld", "hold.pay": "moneyLetGo", "hold.fake": "moneyFake", "question.answer": "moneyAnswered",
 } as const satisfies Record<string, keyof StaffWords["record"]["did"]>;
 /** The other sentence of an action that can be a yes or a no. */
 const DISAGREED: Partial<Record<string, keyof StaffWords["record"]["did"]>> = { "ai.spot_check": "disagreedAi", "staff.look_over": "disagreed", "owner.away": "home" };

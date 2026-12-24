@@ -6,6 +6,7 @@ import { codeApps, numbersNow, sealKey } from "../../../support/code-app.ts";
 import { disputed } from "../../../support/dispute.ts";
 import type { TestDatabase } from "../../accounts/database.ts";
 import { finalMonth, heldOf } from "../../../support/final-month.ts";
+import { aStatement } from "../../../support/statement.ts";
 import type { Drive } from "./drive.ts";
 
 const months = "POST /api/staff/money/months/[month=month]/", room = "money", why = "It agrees with Coinflow.", check = expect.any(String) as string;
@@ -95,4 +96,9 @@ export const drives: Drive[] = [
     const { id } = await db.staffAsk.create({ data: { kind: end === "pay" ? "money_hold_paid" : "money_hold_fake", subjectKind: "hold", subjectId: hold.id, why: words, payload: { cents: hold.cents, first: [month.studio, month.sharer] }, askedById: "job-lead", askedAt: new Date() } });
     return { params: { id }, body: { do: "yes", code: await numbersNow() }, subject: { kind: "hold", id: hold.id }, detail: { cents: 1175, end } };
   } })),
+  { press: "PUT /api/staff/money/questions/[question=id]", action: "question.answer", room, limit: "api:staff:standing:", make: async db => {
+    const mark = crypto.randomUUID(), { id: maker } = await db.user.create({ data: { name: "Fern", email: mark + "@example.test" } }), statementId = await aStatement(db, { maker, period: "1911-01" });
+    const { id } = await db.statementQuestion.create({ data: { statementId, lineKey: "fans", userId: maker, says: "Why so few?", askedAt: new Date() } });
+    return { params: { question: id }, body: { answer: "Four fans paid that month." }, subject: { kind: "account", id: maker } };
+  } },
 ];

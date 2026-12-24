@@ -1,6 +1,6 @@
 import { localeOf, makeFormat } from "../../../lib/words/format.ts";
 import type { MoneyWords } from "../../../lib/words/money/index.ts";
-import type { MoneyPage, SharesOnMoney, StatementPage, StudioMoney, Waits, WayEnd } from "../../money/money.browser.ts";
+import type { AskedLine, MoneyPage, SharesOnMoney, StatementPage, StudioMoney, Waits, WayEnd } from "../../money/money.browser.ts";
 
 /** Amounts, days and months as the money pages write them. A payday is a day already, so no time zone may move it. */
 export function moneyFormat(language: string) {
@@ -39,6 +39,9 @@ export function lineWords({ key, sales = 0, seconds = 0, fans = 0, says, aboutPe
     default: return { title: lines[kind], more: more[kind] };
   }
 }
+
+/** A line with its game. Two games can each have a line of the same name, so whoever asks about one, answers or reads the answer sees which. */
+export const lineTitle = (line: StatementPage["lines"][number], words: MoneyWords, f: MoneyFormat) => [lineWords(line, words, f).title, line.game].filter(Boolean).join(" · ");
 
 /** The one card on top: what is in the way of someone's pay, and the word on the button that helps. Null when nothing is. */
 export function payCard({ pay, leastCents }: Pick<MoneyPage, "pay" | "leastCents">, { pay: w }: MoneyWords, { price, round, day }: MoneyFormat): { title: string; line: string; go?: string } | null {
@@ -109,6 +112,9 @@ export function partGoes({ name, way, mine, waits }: StatementPage["people"][num
   if (waits) return shareWaits(waits, name, words);
   return [way && (way.kind === "bank" ? paid ? w.paidBank : w.toBank : paid ? w.paidWallet : w.toWallet)(way.last4), mine && w[mine]].filter(Boolean).join(" · ");
 }
+
+/** Why a question about a line wasn't kept: how many days there are to ask, and how many questions fit in one. */
+export const askProblem = (why: Exclude<AskedLine, "sent">, { ask }: MoneyWords, days: number, most: number) => why === "asked" ? ask.asked : why === "late" ? ask.late(days) : ask.many(most);
 
 /** Nobody but the maker shares their money. */
 export const isAlone = ({ yours, people }: SharesOnMoney["studios"][number]) => yours && people.length === 1 && people[0]!.you;

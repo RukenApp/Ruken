@@ -8,7 +8,7 @@ import { plain } from "./social.js";
 const path = "/api/v1/money";
 
 /**
- * Ruken writes every amount, day and name, and this only puts them under each other. No request here changes anything.
+ * Ruken writes every amount, day and name, and this only puts them under each other. The one thing it sends is a question.
  * @param {string[]} args @param {import("../lib/types.js").Ctx} ctx
  */
 async function run([what, id, ...rest], ctx) {
@@ -34,12 +34,21 @@ async function run([what, id, ...rest], ctx) {
     }
     say(["", words.change(rukenAddress(ctx.env))]);
   } else if (what === "statement" && !rest.length) {
-    const { title, says, made, lines, total, shared, below, people, fake } = await askOrTell(ctx, "GET", path + "/statements/" + segment(id, words.usage));
+    const { title, says, made, lines, total, shared, below, people, fake, held, mayAsk } = await askOrTell(ctx, "GET", path + "/statements/" + segment(id, words.usage));
     say([title, says, "", made].filter((line, at) => line || at === 2));
-    for (const { says: line, why } of lines) say([line, ...why ? ["  " + why] : []], "  ");
+    // Its number is how someone asks about it: the lines first, then who shares it.
+    let number = 0;
+    /** @param {{ says: string, why?: string | null, asked: string[] }} one */
+    const row = ({ says: line, why, asked }) => say([(mayAsk ? `${++number}. ` : "") + line, ...[...why ? [why] : [], ...asked].map(more => "  " + more)], "  ");
+    lines.forEach(row);
     say(["  " + total, "", shared, ...below ? [below] : []]);
-    say(people, "  ");
+    people.forEach(row);
     if (fake) say([fake]);
+    if (held) say(["", held.title, ...held.asked.map((/** @type {string} */ more) => "  " + more)]);
+    if (mayAsk) say(["", words.ask(id)]);
+  } else if (what === "ask" && /^[1-9]\d{0,5}$/.test(rest[0] ?? "") && rest.slice(1).join(" ").trim()) {
+    const { says } = await askOrTell(ctx, "POST", path + "/questions", { json: { statement: segment(id, words.usage), line: Number(rest[0]), says: rest.slice(1).join(" ") } });
+    say([says]);
   } else throw new Told(words.usage);
 }
 
