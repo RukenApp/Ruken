@@ -1,0 +1,218 @@
+import { describe, expect, it } from "bun:test";
+import { toMonth } from "../../../src/features/money/calendar.ts";
+import { creatorStatementOf, MOST_BROUGHT_PERCENT, shareCreators, type BroughtPlayer, type CreatorMonth, type PoolDeal } from "../../../src/features/money/creators.ts";
+import { statementOf, type MoneyLine, type StudioMonth } from "../../../src/features/money/month.ts";
+
+// Every expected number was worked out apart from the code. A $9.99 payment puts 470 cents into the makers' pool, and can bring 235.
+
+const studio = (makerUserId: string, made: Record<string, number>, ...more: MoneyLine[]): StudioMonth => ({
+  makerUserId, rules: new Set([1]), lines: [...Object.entries(made).map(([gameId, cents]) => ({ key: `pool:${gameId}`, gameId, cents: BigInt(cents) })), ...more],
+});
+/** Players a creator brought to one game of Fern's. Each has a payment of their own, called after them. */
+const brought = (creatorUserId: string, gameId: string, players: readonly string[], kind: BroughtPlayer["kind"] = "clip"): BroughtPlayer[] =>
+  players.map(playerUserId => ({ gameId, playerUserId, creatorUserId, studioUserId: "fern", postId: `${creatorUserId}-${kind}`, kind, moneyInId: `pay-${playerUserId}` }));
+const people = (name: string, count: number) => Array.from({ length: count }, (_, at) => `${name}${String(at).padStart(2, "0")}`);
+
+const TEN: PoolDeal = { percent: 10, clips: 70 };
+/** Fern's month. `used` is what a player's payment has brought already, and `put` what it put into the pool. */
+const share = (month: StudioMonth, players: readonly BroughtPlayer[], { deal = TEN, used = {}, put = 470n }: { deal?: PoolDeal; used?: Record<string, bigint>; put?: bigint } = {}) => shareCreators({
+  studios: [month], deals: new Map([["fern", deal]]), players,
+  payments: new Map(players.map(({ moneyInId, playerUserId }) => [moneyInId, { poolCents: put, usedCents: used[playerUserId] ?? 0n }])),
+});
+/** What each player brought their creator, by game and player. */
+const cents = ({ players }: ReturnType<typeof shareCreators>) => Object.fromEntries(players.map(({ gameId, playerUserId, cents }) => [`${gameId} ${playerUserId}`, Number(cents)]));
+/** What each creator got, over everything. */
+function earned({ players }: ReturnType<typeof shareCreators>) {
+  const all: Record<string, number> = {};
+  for (const { creatorUserId, cents } of players) all[creatorUserId] = (all[creatorUserId] ?? 0) + Number(cents);
+  return all;
+}
+
+it("lets a payment bring creators half of what it put into the makers' pool", () => {
+  // A number the owner sets. It is here a second time, so nobody moves it by chance.
+  expect(MOST_BROUGHT_PERCENT).toBe(50);
+});
+
+describe("one month, worked to the cent", () => {
+  const month = toMonth("2027-03");
+  // Pixel Fern's lines in the month of month.test.ts: Moss Runner made 638 by extras and 1,540 by the pool, and Bog Bash 822.
+  const fern: StudioMonth = { makerUserId: "fern", rules: new Set([1]), lines: [
+    { key: "sales:moss", gameId: "moss", cents: 998n, sales: 2 }, { key: "fees:moss", gameId: "moss", cents: -88n }, { key: "ruken:moss", gameId: "moss", cents: -272n },
+    { key: "pool:bog", gameId: "bog", cents: 822n, seconds: 1 }, { key: "pool:moss", gameId: "moss", cents: 1540n, seconds: 1 }, { key: "fans", cents: 235n, fans: 1 },
+  ] };
+  const players = [
+    ...brought("c1-rosa", "moss", ["m3"]), ...brought("c2-kai", "moss", ["m4"]), ...brought("c1-rosa", "moss", ["m2"], "stream"), ...brought("c2-kai", "bog", ["m5"]),
+  ];
+  const shared = share(fern, players);
+
+  it("gives Rosa $1.42 and Kai $1.57", () => {
+    // Moss Runner's 217 are 151 for clips and 66 for streams. The odd cent of 75.5 and 75.5 is the lower id's. Bog Bash's 82 are all for clips.
+    expect(cents(shared)).toEqual({ "bog m5": 82, "moss m2": 66, "moss m3": 76, "moss m4": 75 });
+    expect(earned(shared)).toEqual({ "c1-rosa": 142, "c2-kai": 157 });
+    expect(shared.studios).toEqual([{ makerUserId: "fern", percent: 10, cents: 299n, games: [
+      { gameId: "bog", madeCents: 822n, cents: 82n }, { gameId: "moss", madeCents: 2178n, cents: 217n },
+    ] }]);
+  });
+
+  it("leaves Pixel Fern $29.36 to share 85 and 15", () => {
+    const left = { ...fern, lines: [...fern.lines, { key: "creators", cents: -shared.studios[0]!.cents }] };
+    // 2,495.6 and 440.4.
+    expect(statementOf(left, month, [{ userId: "fern", percent: 85 }, { userId: "leo", percent: 15 }])).toMatchObject({
+      cents: 2936, people: [{ userId: "fern", cents: 2496 }, { userId: "leo", cents: 440 }],
+    });
+  });
+
+  it("writes each creator's statement, with how many players and never who", () => {
+    const rosa = creatorStatementOf("c1-rosa", month, shared.players.filter(({ creatorUserId }) => creatorUserId === "c1-rosa"));
+    expect(rosa).toEqual({ month, creatorUserId: "c1-rosa", cents: 142, lines: [
+      { key: "clips:fern:moss", studioUserId: "fern", gameId: "moss", cents: 76, players: 1 },
+      { key: "streams:fern:moss", studioUserId: "fern", gameId: "moss", cents: 66, players: 1 },
+    ] });
+    expect(JSON.stringify(rosa)).not.toMatch(/m2|m3|playerUserId/);
+    expect(creatorStatementOf("c2-kai", month, shared.players.filter(({ creatorUserId }) => creatorUserId === "c2-kai"))).toMatchObject({
+      cents: 157, lines: [{ key: "clips:fern:bog", cents: 82 }, { key: "clips:fern:moss", cents: 75 }],
+    });
+  });
+
+  it("comes out as the mockup draws it: $64.40, and $19.07 for 11 of 26 players", () => {
+    const drawn = share(studio("fern", { moss: 64_400 }), [
+      ...brought("rosaplays", "moss", people("r", 11)), ...brought("c-ann", "moss", people("a", 8)), ...brought("c-ben", "moss", people("b", 4)), ...brought("c-cat", "moss", people("c", 3)),
+      ...brought("c-dan", "moss", people("d", 7), "stream"), ...brought("c-eve", "moss", people("e", 5), "stream"),
+    ]);
+    // Clips have 4,508, which is 173.38 a player: 1,907.23, 1,387.08, 693.54 and 520.15. Streams have 1,932, which is 161 a player.
+    expect(earned(drawn)).toEqual({ rosaplays: 1907, "c-ann": 1387, "c-ben": 694, "c-cat": 520, "c-dan": 1127, "c-eve": 805 });
+    expect(drawn.studios).toMatchObject([{ cents: 6440n }]);
+  });
+});
+
+describe("a game's part", () => {
+  const all = { percent: 10, clips: 50 };
+
+  it("stays with the studio when nobody was brought", () => {
+    expect(share(studio("fern", { moss: 2000 }), [])).toEqual({ players: [], studios: [{ makerUserId: "fern", percent: 10, cents: 0n, games: [{ gameId: "moss", madeCents: 2000n, cents: 0n }] }] });
+  });
+
+  it("is split between clips and streams, and is all one side's when the other brought nobody", () => {
+    const clip = brought("rosa", "moss", ["m1"]), stream = brought("kai", "moss", ["m2"], "stream");
+    for (const [clips, forClips, forStreams] of [[30, 60, 141], [50, 100, 101], [70, 140, 61]] as const)
+      expect(cents(share(studio("fern", { moss: 2010 }), [...clip, ...stream], { deal: { percent: 10, clips } }))).toEqual({ "moss m1": forClips, "moss m2": forStreams });
+    expect(cents(share(studio("fern", { moss: 2010 }), clip))).toEqual({ "moss m1": 201 });
+    expect(cents(share(studio("fern", { moss: 2010 }), stream))).toEqual({ "moss m2": 201 });
+  });
+
+  it("goes by how many each brought, and the cents left over to the largest remainder", () => {
+    // 100 over three players is 33.33 each: 66.67 and 33.33.
+    const shared = share(studio("fern", { moss: 1000 }), [...brought("a", "moss", ["m1"]), ...brought("b", "moss", ["m2", "m3"])], { deal: all });
+    expect(earned(shared)).toEqual({ a: 33, b: 67 });
+    expect(cents(shared)).toEqual({ "moss m1": 33, "moss m2": 34, "moss m3": 33 });
+  });
+
+  it("is nothing for a game that made nothing or less, and its players count at zero", () => {
+    const shared = share(studio("fern", { bog: -500, moss: 2000 }), [...brought("rosa", "bog", ["m1"]), ...brought("rosa", "moss", ["m2"]), ...brought("rosa", "hop", ["m3"])]);
+    expect(cents(shared)).toEqual({ "bog m1": 0, "hop m3": 0, "moss m2": 200 });
+    expect(shared.studios[0]!.games).toEqual([{ gameId: "bog", madeCents: -500n, cents: 0n }, { gameId: "hop", madeCents: 0n, cents: 0n }, { gameId: "moss", madeCents: 2000n, cents: 200n }]);
+  });
+
+  it("is smaller when the studio's whole month is less than its games' parts, and nothing below zero", () => {
+    const players = [...brought("rosa", "bog", people("b", 2)), ...brought("rosa", "moss", people("m", 3))];
+    const after = (fix: bigint) => share(studio("fern", { bog: 5000, moss: 10_000 }, { key: "fix:one", cents: fix }), players);
+    // 1,500 were wanted, and the month came to 1,000: 666.67 and 333.33, each rounded down.
+    expect(after(-14_000n).studios[0]).toMatchObject({ cents: 999n, games: [{ madeCents: 5000n, cents: 333n }, { madeCents: 10_000n, cents: 666n }] });
+    // With just enough, only each payment's own limit makes them smaller: 235 for each of two, and of three.
+    expect(after(-13_500n).studios[0]).toMatchObject({ cents: 1175n, games: [{ cents: 470n }, { cents: 705n }] });
+    for (const fix of [-15_000n, -20_000n]) expect(after(fix).studios[0]).toMatchObject({ cents: 0n });
+  });
+
+  it("leaves out what is the studio's and no game's", () => {
+    const month = studio("fern", { moss: 2000 }, { key: "fans", cents: 900n, fans: 2 }, { key: "fix:one", cents: 700n }, { key: "fan-back:one", cents: -100n });
+    expect(share(month, brought("rosa", "moss", ["m1"])).studios[0]).toMatchObject({ cents: 200n, games: [{ gameId: "moss", madeCents: 2000n, cents: 200n }] });
+    // A lost dispute on an extra is that game's.
+    expect(share(studio("fern", { moss: 2000 }, { key: "dispute:one", gameId: "moss", cents: -300n }), brought("rosa", "moss", ["m1"])).studios[0]).toMatchObject({ cents: 170n });
+  });
+
+  it("is by each studio's own deal", () => {
+    const [mine] = brought("rosa", "moss", ["m1"]), theirs = { ...brought("rosa", "hop", ["m1"])[0]!, studioUserId: "hopper" };
+    const { studios, players } = shareCreators({
+      studios: [studio("fern", { moss: 500 }), studio("hopper", { hop: 500 }), studio("ada", { sky: 500 })],
+      deals: new Map([["hopper", { percent: 20, clips: 50 }], ["fern", { percent: 5, clips: 50 }], ["ada", { percent: 0, clips: 50 }]]),
+      players: [mine!, theirs], payments: new Map([["pay-m1", { poolCents: 470n, usedCents: 0n }]]),
+    });
+    expect(studios.map(({ makerUserId, cents }) => [makerUserId, cents])).toEqual([["fern", 25n], ["hopper", 100n]]);
+    expect(creatorStatementOf("rosa", toMonth("2027-03"), players)).toMatchObject({ cents: 125, lines: [{ key: "clips:hopper:hop", cents: 100 }, { key: "clips:fern:moss", cents: 25 }] });
+  });
+});
+
+describe("what one payment can bring", () => {
+  const big = studio("fern", { moss: 200_000 }), one = brought("rosa", "moss", ["m1"]);
+
+  it("is $2.35 of $9.99, however much the game made, and the rest stays with the studio", () => {
+    expect(share(big, one).studios).toMatchObject([{ cents: 235n, games: [{ madeCents: 200_000n, cents: 235n }] }]);
+    // An odd cent of the half is nobody's.
+    expect(share(big, one, { put: 471n }).studios).toMatchObject([{ cents: 235n }]);
+    expect(cents(share(big, [...one, ...brought("kai", "moss", ["m2"])]))).toEqual({ "moss m1": 235, "moss m2": 235 });
+  });
+
+  it("counts what it brought in earlier months", () => {
+    // Paid in December and played in both months: December's 235 leave nothing for January, and the player counts at zero.
+    for (const [used, left] of [[0n, 235], [100n, 135], [234n, 1], [235n, 0], [470n, 0]] as const) expect(cents(share(big, one, { used: { m1: used } }))).toEqual({ "moss m1": left });
+  });
+
+  it("is over all its games together", () => {
+    const games = ["a", "b", "c", "d", "e", "f"], shared = share(studio("fern", Object.fromEntries(games.map(gameId => [gameId, 10_000]))), games.flatMap(gameId => brought("rosa", gameId, ["m1"])));
+    // 39.17 in each of six.
+    expect(Object.values(cents(shared))).toEqual([39, 39, 39, 39, 39, 39]);
+  });
+
+  it("is made smaller by the same proportion in each game", () => {
+    // 100 and 370 come to 470, twice what there is.
+    expect(cents(share(studio("fern", { a: 1000, b: 3700 }), ["a", "b"].flatMap(gameId => brought("rosa", gameId, ["m1"]))))).toEqual({ "a m1": 50, "b m1": 185 });
+  });
+
+  it("never gets a cent more in the last of three games", () => {
+    // Each game has 499 for three players, 166.33 each. m1's payment puts 472 in, so it can bring 236: 78.67 in each. One cent is left over in every game, and m1 has the largest remainder.
+    const games = ["a", "b", "c"], players = games.flatMap(gameId => brought("rosa", gameId, ["m1", `m2${gameId}`, `m3${gameId}`]));
+    const shared = share(studio("fern", { a: 4990, b: 4990, c: 4990 }), players, { put: 472n });
+    expect(cents(shared)).toEqual({ "a m1": 79, "a m2a": 166, "a m3a": 166, "b m1": 79, "b m2b": 166, "b m3b": 166, "c m1": 78, "c m2c": 167, "c m3c": 166 });
+    expect(shared.studios).toMatchObject([{ cents: 1233n }]);
+  });
+
+  it("leaves a cent that has no room with the studio", () => {
+    // Two payments with 117.5 in each of two games. The odd cent of each game is the lower creator's, whose payment has room for one.
+    const shared = share(studio("fern", { a: 10_000, b: 10_000 }), ["a", "b"].flatMap(gameId => [...brought("c1", gameId, ["m1"]), ...brought("c2", gameId, ["m2"])]));
+    expect(cents(shared)).toEqual({ "a m1": 118, "a m2": 117, "b m1": 117, "b m2": 117 });
+    expect(shared.studios).toMatchObject([{ cents: 469n }]);
+  });
+});
+
+it("gives the same cents in whatever order the facts come", () => {
+  const games = { a: 7331, b: 4990, c: 999 }, players = Object.keys(games).flatMap(gameId => [...brought("c1", gameId, ["m1", "m2"]), ...brought("c2", gameId, ["m3"]), ...brought("c2", gameId, ["m4", "m5"], "stream")]);
+  const month = studio("fern", games);
+  expect(share({ ...month, lines: month.lines.toReversed() }, players.toReversed())).toEqual(share(month, players));
+});
+
+it("refuses facts that can't be", () => {
+  const [one] = brought("rosa", "moss", ["m1"]), month: CreatorMonth = { studios: [studio("fern", { moss: 1000 })], deals: new Map([["fern", TEN]]), players: [one!], payments: new Map([["pay-m1", { poolCents: 470n, usedCents: 0n }]]) };
+  expect(shareCreators(month).players).toHaveLength(1);
+  const wrong: Partial<CreatorMonth>[] = [
+    { players: [one!, { ...one!, creatorUserId: "kai" }] }, { players: [one!, { ...one!, playerUserId: "m2" }] }, { payments: new Map() },
+    { deals: new Map() }, { deals: new Map([["fern", { percent: 0, clips: 70 }]]) },
+  ];
+  for (const change of wrong) expect(() => shareCreators({ ...month, ...change })).toThrow(RangeError);
+});
+
+describe("a creator's statement", () => {
+  const month = toMonth("2027-04");
+
+  it("takes back a player whose payment was given back, and gives back one who paid after all", () => {
+    const about = { studioUserId: "fern", gameId: "moss" };
+    expect(creatorStatementOf("rosa", month, [], [{ id: "l2", kind: "player_again", ...about, cents: 76n }, { id: "l1", kind: "player_back", ...about, cents: 235n }])).toEqual({
+      month, creatorUserId: "rosa", cents: -159, lines: [{ key: "player-back:l1", ...about, cents: -235 }, { key: "player-again:l2", ...about, cents: 76 }],
+    });
+  });
+
+  it("counts players who brought nothing, and refuses someone else's", () => {
+    const { players } = share(studio("fern", { moss: 0 }), brought("rosa", "moss", ["m1", "m2"]));
+    expect(creatorStatementOf("rosa", month, players)).toMatchObject({ cents: 0, lines: [{ key: "clips:fern:moss", cents: 0, players: 2 }] });
+    expect(() => creatorStatementOf("kai", month, players)).toThrow(RangeError);
+  });
+});

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { partOf, shareOut, splitExtra, splitMembership } from "../../../src/features/money/sums.ts";
+import { partOf, roundParts, shareOut, splitExtra, splitMembership } from "../../../src/features/money/sums.ts";
 import { EXTRA_PRICES, takeHome } from "../../../src/features/store/take-home.ts";
 
 /** The fee behind the price list: 2.9% to the nearest cent, and 30 cents. */
@@ -48,6 +48,28 @@ describe("one payment", () => {
     for (const wrong of [{ cents: -1n }, { taxCents: -1n }, { feeCents: -1n }])
       expect(() => splitExtra({ cents: 100n, taxCents: 0n, feeCents: 0n, ...wrong }, 70)).toThrow(RangeError);
     expect(() => partOf(100n, 12.5)).toThrow(RangeError);
+  });
+});
+
+describe("rounding parts", () => {
+  const thirds = weights({ a: 4n, b: 5n, c: 2n });
+
+  it("rounds each down, and gives what is left of them together to the largest remainders", () => {
+    // 1.33, 1.67 and 0.67 are 3.67 together. A tie goes to the lower key.
+    expect(roundParts(thirds, 3n)).toEqual(weights({ a: 1n, b: 2n, c: 0n }));
+    expect(roundParts(weights({ c: 2n, b: 5n, a: 4n }), 3n)).toEqual(weights({ a: 1n, b: 2n, c: 0n }));
+    expect(roundParts(new Map(), 3n)).toEqual(new Map());
+  });
+
+  it("comes to the total it is given", () => {
+    expect(roundParts(thirds, 3n, 4n)).toEqual(weights({ a: 1n, b: 2n, c: 1n }));
+    expect(roundParts(thirds, 3n, 2n)).toEqual(weights({ a: 1n, b: 1n, c: 0n }));
+  });
+
+  it("passes over one that a cent more doesn't fit, and gives nobody a second", () => {
+    expect(roundParts(thirds, 3n, 3n, key => key !== "b")).toEqual(weights({ a: 1n, b: 1n, c: 1n }));
+    expect(roundParts(thirds, 3n, 4n, key => key === "a")).toEqual(weights({ a: 2n, b: 1n, c: 0n }));
+    expect(roundParts(thirds, 3n, 4n, () => false)).toEqual(weights({ a: 1n, b: 1n, c: 0n }));
   });
 });
 
