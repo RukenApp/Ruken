@@ -294,10 +294,10 @@ describe("what an hour stops at", () => {
     expect(await hour(({ key }) => sends.length === 3 ? { sent: "co:" + key } : { unsure: true })).toEqual({ did: { ...NONE, sent: 1, unsure: 4 }, failed: [] });
   });
 
-  it("is eight minutes", async () => {
+  it("is six minutes, as two are for the looks", async () => {
     await five();
     const clock = at(PAYDAY);
-    expect(await hour(({ key }) => { clock.advance({ minutes: 3 }); return { sent: "co:" + key }; }, { clock })).toEqual({ did: { ...NONE, sent: 3, left: 2 }, failed: ["time"] });
+    expect(await hour(({ key }) => { clock.advance({ minutes: 3 }); return { sent: "co:" + key }; }, { clock })).toEqual({ did: { ...NONE, sent: 2, left: 3 }, failed: ["time"] });
   });
 
   it("is a hundred, and that is no failure", async () => {
