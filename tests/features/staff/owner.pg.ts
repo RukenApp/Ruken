@@ -19,7 +19,7 @@ let database: TestDatabase, db: TestDatabase["prisma"];
 const uses = { twilio: true, resend: false, github: true, sentry: true, posthog: false, didit: false, coinflow: false };
 
 async function visit(job: Job, address: string, body?: object) {
-  const userId = "job-" + job, url = new URL(origin), root = { uses, keys: "never shown", ai: { decisions: createOffDecisions(), writer: { ...createOffWriter(), name: "vendor", key: "never shown" } },
+  const userId = "job-" + job, url = new URL(origin), root = { uses, keys: "never shown", ai: { decisions: createOffDecisions(), writer: { ...createOffWriter(), name: "vendor", most: () => 0, key: "never shown" } },
     pictures: { name: "off" }, links: { name: "local" }, looker: { name: "vendor", key: "never shown" }, files: new MemoryFileStore(), play: {} };
   const request = new Request(url, body && { method: "PUT", body: JSON.stringify(body), headers: { origin, "content-type": "application/json" } });
   const event = { request, url, params: {}, locals: { root, viewer: { userId }, staff: { userId, sessionId: userId + "-staff", job, ticks: [], firstWeek: false, solo: false } } };
@@ -103,7 +103,7 @@ it("tells only the Owner about the last day's sign-ins and lock-outs", async () 
   const now = Date.now(), at = (ago: number) => new Date(now - ago).toISOString();
   await db.staffRecord.createMany({ data: [line("lead", "sign_in", now - HOUR), line("lead", "sign_in", now - 5 * HOUR), line("help", "sign_in", now - 25 * HOUR),
     line("checker", "sign_in.wrong_code", now - HOUR), line("checker", "sign_in.locked", now - 2 * HOUR)] });
-  expect((await desk()).watch).toEqual({ stopped: [], signIns: [{ name: "lead", at: [at(HOUR), at(5 * HOUR)] }], locked: [{ name: "checker", at: at(2 * HOUR) }], looks: [] });
+  expect((await desk()).watch).toEqual({ shut: null, stopped: [], signIns: [{ name: "lead", at: [at(HOUR), at(5 * HOUR)] }], locked: [{ name: "checker", at: at(2 * HOUR) }], looks: [] });
   for (const job of ["lead", "checker", "help"] as const) expect((await desk(job)).watch, job).toBeNull();
 });
 
