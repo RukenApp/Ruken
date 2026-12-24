@@ -164,7 +164,7 @@
       {/if}
       {#if view.games.length}
         <Tile title={words.find.games}>
-          <div>{#each view.games as one (one.id)}<Row icon="joystick" title={one.name ?? w.game} line={one.studio ?? words.shell.left} value={money(one.cents)} href={here + playsQuery({ month, at: view.at, game: one.id })} />{/each}</div>
+          <div>{#each view.games as one (one.id)}<Row icon="games" title={one.name ?? w.game} line={one.studio ?? words.shell.left} value={money(one.cents)} href={here + playsQuery({ month, at: view.at, game: one.id })} />{/each}</div>
           {#if !view.at && view.games.length === MOST_GAMES}<p class="hint">{w.biggest(MOST_GAMES)}</p>{/if}
         </Tile>
       {/if}

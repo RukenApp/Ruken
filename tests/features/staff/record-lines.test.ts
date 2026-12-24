@@ -169,7 +169,7 @@ it("finds the actions and the things that words name, as a code or as a line say
   const down = ["game.take_down", "report.game.take_down", "report.post.take_down", "report.message.take_down", "report.page.take_down"];
   expect(actions("took down")).toEqual(down);
   expect(actions("  Take_DOWN ")).toEqual(down);
-  expect(actions("sent back")).toEqual(["game.send_back", "listing.send_back"]);
+  expect(actions("sent back")).toEqual(["game.send_back", "listing.send_back", "hold.fake"]);
   expect(actions("signed in")).toEqual(["sign_in"]);
   expect(actions("asked who paid")).toEqual(["account.whose"]);
   expect([actions("agreed with the AI"), actions("disagreed with the AI")]).toEqual([["ai.spot_check"], ["ai.spot_check"]]);

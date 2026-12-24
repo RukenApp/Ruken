@@ -45,7 +45,7 @@ async function run([what, id, ...rest], ctx) {
     people.forEach(row);
     if (fake) say([fake]);
     if (held) say(["", held.title, ...held.asked.map((/** @type {string} */ more) => "  " + more)]);
-    if (mayAsk) say(["", words.ask(id)]);
+    if (mayAsk && id) say(["", words.ask(id)]);
   } else if (what === "ask" && /^[1-9]\d{0,5}$/.test(rest[0] ?? "") && rest.slice(1).join(" ").trim()) {
     const { says } = await askOrTell(ctx, "POST", path + "/questions", { json: { statement: segment(id, words.usage), line: Number(rest[0]), says: rest.slice(1).join(" ") } });
     say([says]);

@@ -43,7 +43,7 @@ async function payday(month: Month, but: string[] = []) {
 }
 const held = async (studio: string, month = MARCH) => {
   const hold = await world.hold(studio, month);
-  if (!("id" in hold)) throw new Error(hold.why);
+  if (!("id" in hold) || !hold.id) throw new Error(JSON.stringify(hold));
   return hold.id;
 };
 const PAID = (month: Month) => ({ money: ["paid", paydayOf(month)], statement: { paid: paydayOf(month), coming: null, fake: 0, mine: null } });

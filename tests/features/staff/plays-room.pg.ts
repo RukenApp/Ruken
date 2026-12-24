@@ -39,7 +39,7 @@ async function whose(more: object = {}, reader = NOOR, job = "money") {
   const event = { params: {}, url: new URL(origin), locals: { root, viewer: { userId: reader, name: reader }, staff: { userId: reader, sessionId: reader + "-staff", job, ticks: [], firstWeek: false, solo: false } },
     request: new Request(origin, { method: "POST", body: JSON.stringify(body), headers: { origin, "content-type": "application/json" } }) } as never;
   const response = await asRequest(db, async () => POST(event)), raw = await response.text();
-  return { status: response.status, ...(raw ? JSON.parse(raw) as object : {}) };
+  return { status: response.status, ...(raw ? JSON.parse(raw) as object : {}) } as { status: number; [key: string]: unknown };
 }
 /** Who shares the studio's month and what each is still owed of it, in the order of their ids. */
 const sharers = (studio: number, sharer: number) => [{ id: made.studio, percent: 60, owed: studio }, { id: made.sharer, percent: 40, owed: sharer }].sort((a, b) => a.id < b.id ? -1 : 1).map(({ percent, owed }) => ({ percent, owed }));

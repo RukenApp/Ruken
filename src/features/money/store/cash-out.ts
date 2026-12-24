@@ -98,7 +98,13 @@ export type CashOutProblem = "off" | "down" | "odd" | "old" | "open" | "way" | "
 /** Nothing of the press is kept. `readyCents` comes with `less`. */
 export class CashOutRefused extends Error {
   override readonly name = "CashOutRefused";
-  constructor(readonly problem: CashOutProblem, readonly readyCents = 0n) { super(problem); }
+  readonly problem: CashOutProblem;
+  readonly readyCents: bigint;
+  constructor(problem: CashOutProblem, readyCents = 0n) {
+    super(problem);
+    this.problem = problem;
+    this.readyCents = readyCents;
+  }
 }
 
 /** What the provider holds ready for Ruken, less what it will still bill, and when it said so. */

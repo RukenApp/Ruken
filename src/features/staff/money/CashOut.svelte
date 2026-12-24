@@ -161,7 +161,7 @@
     {#if says && of === "stop" && !asking}<FieldError text={says} />{/if}
     {#if next && shown.can}<Button wide variant="quiet" data-press="stop" state={blocked ? "disabled" : "rest"} onclick={() => open("stop")}>{w.stop}</Button>{/if}
     {#if shown.odd.length}
-      <div data-odd><p>{w.odd}</p>{#each shown.odd as { id, own } (id)}<Row icon="coin" title={w.oddOne(own)} href="/staff/money/{own ? "cash-out" : "payday"}?payout={id}" />{/each}</div>
+      <div data-odd><p>{w.odd}</p>{#each shown.odd as { id, own } (id)}<Row icon="coin" title={own ? w.oddCashOut : w.oddPayout} href="/staff/money/{own ? "cash-out" : "payday"}?payout={id}" />{/each}</div>
     {/if}
     {#if shown.ask}{@render ask(shown.ask)}{/if}
     {#each shown.ways as one (one.id)}{@render ask(one)}{/each}
