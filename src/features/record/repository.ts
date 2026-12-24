@@ -34,6 +34,10 @@ export const lastCalls = (db: Tx, purpose: string, take: number) =>
 export const newestCall = async (ids: string[], since: Date): Promise<string | null> =>
   (await prisma().aiCall.findFirst({ where: { id: { in: ids }, at: { gt: since } }, orderBy: { at: "desc" }, select: { id: true } }))?.id ?? null;
 
+/** Whether any call made for this since then came to something other than these. */
+export const otherSince = async (db: Tx, purpose: string, since: Date, answers: string[]) =>
+  !!await db.aiCall.count({ where: { purpose, at: { gt: since }, answer: { notIn: answers } } });
+
 /** Writes one AI call that cost nothing, and answers its id. One that can cost money starts at `setAside` and ends in `settle`. */
 export const recordAiCall = (tx: Tx, call: FreeAiCall): Promise<string> => countCall(tx, { ...call, costMicros: 0 }, monthDay(call.at));
 

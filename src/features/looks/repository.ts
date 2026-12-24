@@ -5,7 +5,7 @@ import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { isOldEnough } from "../accounts/accounts.ts";
 import { holdPage, keepWords, lockWords, wasNotHarm } from "../childsafety/childsafety.ts";
-import { appendRecord, chicagoDay, lastCalls, lastDone, lockAiLimit, looksOn, newestCall, recordAiCall, restLooks, settle, type AiHold, type FreeAiCall } from "../record/record.ts";
+import { appendRecord, chicagoDay, lastCalls, lastDone, lockAiLimit, looksOn, newestCall, otherSince, recordAiCall, restLooks, settle, type AiHold, type FreeAiCall } from "../record/record.ts";
 import { hideReview } from "../reviews/reviews.ts";
 import { hideTalk } from "../talks/talks.ts";
 import type { Said } from "./levels.ts";
@@ -60,7 +60,7 @@ const still = ({ kind, thingId, round }: { kind: string; thingId: string; round:
  * `harmOnly` takes no other.
  */
 export async function claim(now: Date, { personId = null, lateMs = 0, harmOnly = false }: { personId?: string | null; lateMs?: number; harmOnly?: boolean } = {}): Promise<Row | null> {
-  const [row] = await prisma().$queryRaw<Row[]>`
+  const [row] = await prisma().$queryRaw<Row[]>(Prisma.sql`
     UPDATE "AiLook" SET "tries" = "tries" + 1,
       "leaseUntil" = ${now}::timestamptz + make_interval(mins => least((2 ^ least("tries" + 1, 10))::int, CASE WHEN ${HARM} THEN 50 ELSE 1024 END))
     WHERE ("kind", "thingId") = (
@@ -69,7 +69,7 @@ export async function claim(now: Date, { personId = null, lateMs = 0, harmOnly =
         AND (${HARM} OR NOT ${harmOnly}::boolean) AND ("leaseUntil" IS NULL OR "leaseUntil" <= ${now}::timestamptz) AND "kind" = ANY(${[...POSTS]}::text[])
         AND (${personId}::text IS NULL OR "personId" = ${personId}::text)
       ORDER BY "dueAt" LIMIT 1 FOR UPDATE SKIP LOCKED)
-    RETURNING "kind", "thingId", "personId", "round", "at", "tries", "said", "scores", "aiCallId"`;
+    RETURNING "kind", "thingId", "personId", "round", "at", "tries", "said", "scores", "aiCallId"`);
   return row ?? null;
 }
 /** Whether a row waited so long that nobody is asked about it any more. */
@@ -235,7 +235,7 @@ async function tellOwner(tx: Tx, { at, answer }: FreeAiCall, aiCallId: string, p
   if (last && last > before(at, DAY)) return;
   if (paid) {
     const five = await lastPaid(tx, IN_A_ROW);
-    const goesOn = last && !await tx.aiCall.count({ where: { purpose: PAID, at: { gt: last }, answer: { notIn: [...FAILED, ...SHUT] } } });
+    const goesOn = last && !await otherSince(tx, PAID, last, [...FAILED, ...SHUT]);
     if (!useless(five) || !abouts(five).length || !failing(five) && !goesOn) return;
   }
   await appendRecord(tx, { actor: "ai", at, action, room: "ai", aiCallId, ...!paid && { detail: { why: answer! } } });
@@ -317,14 +317,14 @@ export async function finish(row: Row, files: FileStore, answer: Answered, at: D
  * answer was about other words. While the looks are off no run does, so it closes after 90 days. One that holds possible harm to a
  * child never closes here. `wakeLooks` takes the rows in the same order.
  */
-export const closeOld = (now: Date) => prisma().$executeRaw`
+export const closeOld = (now: Date) => prisma().$executeRaw(Prisma.sql`
   WITH old AS (
     SELECT "kind", "thingId" FROM "AiLook"
     WHERE "state" = 'waiting' AND "kind" = ANY(${[...POSTS]}::text[]) AND ("leaseUntil" IS NULL OR "leaseUntil" <= ${now}::timestamptz) AND NOT (${HARM})
       AND ("said" IS NULL AND "at" <= ${before(now, WAITS_MS)}::timestamptz OR "at" <= ${before(now, KEPT_MS)}::timestamptz)
     ORDER BY "kind", "thingId" FOR UPDATE)
   UPDATE "AiLook" look SET "state" = 'gave_up', "doneAt" = ${now}::timestamptz, "leaseUntil" = NULL
-  FROM old WHERE look."kind" = old."kind" AND look."thingId" = old."thingId"`;
+  FROM old WHERE look."kind" = old."kind" AND look."thingId" = old."thingId"`);
 
 /** Deletes what is past its 90 days, closes the cards of posts that are gone, and takes away the copies that a look left behind. */
 export async function tidy(files: FileStore, now: Date) {
