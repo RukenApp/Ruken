@@ -1,5 +1,5 @@
-<!-- A game's clips and pictures on its case, in To check and in Reports. A clip plays after a press. Reference: Xbox Game
-     Pass tiles. -->
+<!-- A game's clips and pictures on its case, in To check and in Reports. A clip plays after a press, and what still waits
+     for a check is blurred until one. Reference: Xbox Game Pass tiles. -->
 <script lang="ts">
   import Button from "../../lib/ui/Button.svelte";
   import ClipPlayer from "../../lib/ui/ClipPlayer.svelte";
@@ -7,6 +7,7 @@
   import Tile from "../../lib/ui/Tile.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import BlurredPicture from "./BlurredPicture.svelte";
   import type { Media } from "./views.ts";
 
   let { clips, pictures }: Media = $props();
@@ -23,17 +24,18 @@
         <Button wide variant="quiet" onclick={() => viewing = -1}>{studio.stop}</Button>
       {:else}
         <ClipThumb label={clip.label} onclick={() => viewing = i}>
-          {#snippet picture()}<img src={clip.poster} alt="" />{/snippet}
+          {#snippet picture()}<img class:held={clip.held} src={clip.poster} alt="" />{/snippet}
         </ClipThumb>
       {/if}
     {/each}
     {#each pictures as picture, i (i)}
-      {#if picture.held}<b>{w.pending}</b>{/if}
-      <img src={picture.src} alt={studio.picture(i + 1)} loading="lazy" />
+      {#if picture.held}<b>{w.pending}</b><BlurredPicture src={picture.src} title={studio.picture(i + 1)} />
+      {:else}<img src={picture.src} alt={studio.picture(i + 1)} loading="lazy" />{/if}
     {/each}
   </Tile>
 {/if}
 
 <style>
   img { width: 100%; display: block; border-radius: var(--radius-field); }
+  .held { filter: var(--play-blur); transform: scale(var(--clip-blur-scale)); }
 </style>

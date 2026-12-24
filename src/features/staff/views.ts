@@ -29,7 +29,7 @@ export interface Review extends Media {
   /** Why the maker says the last decision was wrong, when a person has to look again, and whether that decision was our AI's. */
   asked: { words: string; byAi: boolean } | null;
   rows: { title: string; value: string | null; before: string | null }[];
-  updates: { title: string; body: string; picture: string | null }[];
+  updates: { title: string; body: string; picture: string | null; /** The picture still waits for a check. */ held: boolean }[];
   changes: string[]; findings?: string[]; outside?: string[]; sites: string | null; size: string | null;
   files: { path: string; bytes: number }[];
   /** What the AI found. Null when nothing is waiting to be judged. */

@@ -102,6 +102,7 @@
 <Story asChild name="CaseScreen sent back by Ruken"><CaseScreen onback={() => {}} view={{ ...view, ...over, kind: "game", decision: { did: "gameBack", by: { actor: "system", actorName: null }, at: "2026-12-16T21:40Z", day: null } }} /></Story>
 <Story asChild name="CaseScreen let in, and out"><CaseScreen onback={() => {}} view={{ ...view, ...over, canRemove: true, decision: { did: "gameIn", by: { actor: "person", actorName: "Sam" }, at: "2026-12-16T21:40Z", day: null } }} /></Story>
 <Story asChild name="CaseScreen let in"><CaseScreen onback={() => {}} view={{ ...view, kind: "game", canRemove: false }} initial="accept" /></Story>
+<Story asChild name="CaseScreen picture on news"><CaseScreen onback={() => {}} view={{ ...view, updates: [{ title: "Night pond", body: "A new pond, lit by fireflies.", picture: shot, held: true }] }} /></Story>
 <Story asChild name="CaseScreen own"><CaseScreen onback={() => {}} view={{ ...view, own: "yours" }} /></Story>
 <Story asChild name="CaseScreen send back"><CaseScreen onback={() => {}} {view} initial="send-back" /></Story>
 <Story asChild name="CaseScreen reported by them"><CaseScreen onback={() => {}} view={{ ...view, canRemove: false, rest: "down_reported" }} /></Story>

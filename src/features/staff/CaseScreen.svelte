@@ -8,6 +8,7 @@
   import { reasonsFor } from "../checks/checks.browser.ts";
   import { GameFrame } from "../play/play.browser.ts";
   import AIFinding from "./AIFinding.svelte";
+  import BlurredPicture from "./BlurredPicture.svelte";
   import GameMedia from "./GameMedia.svelte";
   import StaffPage from "./StaffPage.svelte";
   import YourCall from "./YourCall.svelte";
@@ -58,7 +59,8 @@
     {/each}
     {#each view.updates as update, i (i)}
       <b>{update.title}</b><p>{update.body}</p>
-      {#if update.picture}<img src={update.picture} alt={update.title} />{/if}
+      {#if update.picture && update.held}<b>{w.pending}</b><BlurredPicture src={update.picture} title={update.title} />
+      {:else if update.picture}<img src={update.picture} alt={update.title} />{/if}
     {/each}
   </Tile>
   <GameMedia clips={view.clips} pictures={view.pictures} />

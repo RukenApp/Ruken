@@ -72,7 +72,7 @@ export function caseView(game: Case, files: { path: string; bytes: number }[]) {
   const clips = [...waiting.clips, ...live.clips], pictures = [...waiting.pictures, ...live.pictures];
   const updates = game.updates.map(u => {
     const key = u.heldPictureKey ?? u.pictureKey;
-    return { title: u.heldTitle ?? u.title, body: u.heldBody ?? u.body, picture: key && media(key) };
+    return { title: u.heldTitle ?? u.title, body: u.heldBody ?? u.body, picture: key && media(key), held: !!u.heldPictureKey };
   });
   return {
     slug: game.slug, name: next.name, maker: game.maker.name, admitted: game.maker._count.games, kind, day,
