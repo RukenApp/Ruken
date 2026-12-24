@@ -4,7 +4,7 @@ import { prisma, type PrismaClient } from "../../../lib/server/db.ts";
 import { heldAt, isAdultOn, startPurge, stopSelling } from "../../accounts/accounts.ts";
 import { addDays, addMonths, monthOf, monthOfDay, startOf, toMonth, type Day } from "../calendar.ts";
 import { MOST_DAYS, type LastPay } from "../last-pay.ts";
-import { payState, type PayState } from "../pay-state.ts";
+import { payState, unconfirmed, type PayState } from "../pay-state.ts";
 import { rulesFor } from "../rules.ts";
 import { sharesFor, type Split } from "../split.ts";
 import { lockLedger, type LedgerTx } from "./ledger.ts";
@@ -112,7 +112,8 @@ export async function lastPayOf(on: boolean, userId: string, clock: Clock = syst
   const state = await stateBy(db, userId, clock, request ? chicagoDayOf(+request.purgeAfter) : addDays(chicagoDayOf(+now), DELETION_WAIT_DAYS));
   const onHold = await db.accountHold.count({ where: { userId, ...heldAt(now) } }) > 0, taxDone = await db.payoutPerson.count({ where: { userId, tax: "done" } }) > 0;
   const split = await db.splitVersion.findFirst({ where: { studioUserId: userId }, orderBy: [{ fromPeriod: "desc" }, { at: "desc" }], select: { shares: { select: { userId: true } } } });
-  const saved = await db.payoutWay.findFirst({ where: { userId, refusedAt: null, OR: [{ confirmAskedAt: null }, { confirmedAt: { not: null } }] }, orderBy: { addedAt: "desc" }, select: { kind: true } });
+  const ways = await db.payoutWay.findMany({ where: { userId, refusedAt: null }, orderBy: { addedAt: "desc" }, select: { kind: true, addedAt: true, refusedAt: true, confirmAskedAt: true, confirmedAt: true } });
+  const saved = ways.find(way => !unconfirmed(way));
   // Money that is held, and money that only pays back what they owe, may never be theirs. So the card promises neither.
   const payable = free > 0n || free === 0n && coming;
   // A check that passes doesn't help someone whose tax form isn't done.

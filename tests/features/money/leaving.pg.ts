@@ -557,6 +557,7 @@ describe("at the same moment as someone else", () => {
 
 describe("the delete card", () => {
   const card = ({ id }: { id: string }, on = true) => lastPayOf(on, id, clock, db);
+  const WALLET = { kind: "usdc", address: "wallet", network: "base", last4: "beef" } as const;
   const suspend = (userId: string, until: string | null) =>
     db.accountHold.create({ data: { userId, kind: until ? "days" : "for_good", until: until && new Date(until), reason: "scam", fromAt: at, madeById: "staff" } });
 
@@ -574,7 +575,11 @@ describe("the delete card", () => {
   it.each<[string, string, (one: Maker) => Promise<unknown>]>([
     ["none", "no way", ({ id }) => db.payoutWay.deleteMany({ where: { userId: id } })],
     ["none", "a bank that said no", ({ id }) => db.payoutWay.updateMany({ where: { userId: id }, data: { refusedAt: at } })],
-    ["usdc", "a wallet saved since", ({ id }) => db.payoutWay.create({ data: { userId: id, kind: "usdc", address: "wallet", network: "base", last4: "beef", addedAt: new Date(+at + 1) } })],
+    ["usdc", "a wallet saved since", ({ id }) => db.payoutWay.create({ data: { userId: id, ...WALLET, addedAt: new Date(+at + 1) } })],
+    ["usdc", "a wallet they said is theirs", ({ id }) => db.payoutWay.create({ data: { userId: id, ...WALLET, addedAt: new Date(+at + 1), confirmAskedAt: new Date(+at + 2), confirmedAt: new Date(+at + 3) } })],
+    ["confirm", "a wallet asked about again since their yes", ({ id }) => db.payoutWay.create({ data: { userId: id, ...WALLET, addedAt: new Date(+at + 1), confirmAskedAt: new Date(+at + 3), confirmedAt: new Date(+at + 2) } })],
+    // Saved after the 10th that fixes this month's ways, so the bank is the way that is paid.
+    ["bank", "a bank, and a later wallet asked about again since their yes", ({ id }) => db.payoutWay.create({ data: { userId: id, ...WALLET, addedAt: new Date("2027-05-01"), confirmAskedAt: new Date("2027-05-03"), confirmedAt: new Date("2027-05-02") } })],
     ["young", "someone under 18", ({ id }) => db.user.update({ where: { id }, data: { adultOn: new Date("2030-01-01") } })],
     ["bank", "someone who turns 18 in time", ({ id }) => db.user.update({ where: { id }, data: { adultOn: new Date("2027-06-01") } })],
     ["bank", "a suspension that ends in time", ({ id }) => suspend(id, "2027-06-01T12:00:00Z")],
