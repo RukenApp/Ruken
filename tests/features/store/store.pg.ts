@@ -15,16 +15,18 @@ import { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
-let database: TestDatabase, logged: PrismaClient, queries: string[] = [];
+/** Says each query it sends. */
+const logging = (connectionString: string) => new PrismaClient({ adapter: new PrismaPg({ connectionString }), log: [{ emit: "event", level: "query" }] });
+let database: TestDatabase, logged: ReturnType<typeof logging>, queries: string[] = [];
 const handle = databasePerRequest(() => logged as unknown as TestDatabase["prisma"], () => {});
-const inside = (work: () => Promise<void>) => handle({
+const inside = async (work: () => Promise<void>) => { await handle({
   event: {} as never,
   resolve: async () => { await work(); return new Response(); },
-});
+}); };
 beforeAll(async () => {
   database = await startTestDatabase();
   await seed(database.prisma as unknown as PrismaClient);
-  logged = new PrismaClient({ adapter: new PrismaPg({ connectionString: database.url }), log: [{ emit: "event", level: "query" }] });
+  logged = logging(database.url);
   logged.$on("query", ({ query }) => { queries.push(query); });
 }, 60000);
 afterAll(async () => { await logged?.$disconnect(); await database?.stop(); });
@@ -36,9 +38,9 @@ const read = (person: Viewer | null = viewer, options: Parameters<typeof storeOf
 const codes = async (person?: Viewer | null) => (await read(person))?.rows.map(row => row.code);
 /** Changes the game for one test and puts it back. */
 async function having(data: Parameters<TestDatabase["prisma"]["game"]["update"]>[0]["data"], work: () => Promise<void>) {
-  const { state, livePullId, ageRating, releasedAt, makerUserId } = await database.prisma.game.findUniqueOrThrow({ where: { id } });
+  const { state, livePullId, ageRating, contentMarks, releasedAt, makerUserId } = await database.prisma.game.findUniqueOrThrow({ where: { id } });
   await database.prisma.game.update({ where: { id }, data });
-  try { await work(); } finally { await database.prisma.game.update({ where: { id }, data: { state, livePullId, ageRating, releasedAt, makerUserId } }); }
+  try { await work(); } finally { await database.prisma.game.update({ where: { id }, data: { state, livePullId, ageRating, contentMarks, releasedAt, makerUserId } }); }
 }
 
 it("reads what a person can buy and has in one query, and nothing its maker took out or hasn't had accepted", () => inside(async () => {
@@ -65,7 +67,7 @@ it("follows the game page's own age rule", () => inside(async () => {
     expect(await read(young)).toBeNull();
     expect(await codes(teen)).toHaveLength(4);
   });
-  await having({ ageRating: "age_18" }, async () => {
+  await having({ ageRating: "age_18", contentMarks: ["gore"] }, async () => {
     for (const person of [null, young, teen]) expect(await read(person)).toBeNull();
     // A grown-up sees the game's page before their check, so they see its store too. Buy asks for the check.
     expect(await read({ ...viewer, ageVerified: false })).toMatchObject({ step: "age-check" });
