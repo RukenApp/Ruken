@@ -17,10 +17,15 @@ export interface MoneyDay {
   now: Date;
   /** Whether the run still has time to begin one more thing. */
   hasTime: () => boolean;
+  /** The payments the provider answered for in this run. One that is in neither these nor the books was left, or got no answer. */
+  answered: Set<string>;
 }
 
-/** Why something doesn't fit the books: a refund of another amount than its payment, one key for two different things, or a month with an entry this feature didn't write. */
-type Odd = "amount" | "clash" | "stranger";
+/**
+ * Why something doesn't fit the books: a refund of another amount than its payment, one key for two different things, a month with an
+ * entry this feature didn't write, or a payment whose month closed without it.
+ */
+type Odd = "amount" | "clash" | "stranger" | "missed";
 export interface Counted {
   /** Entries posted, days of play added up, or months closed. */
   posted: number;
@@ -130,20 +135,24 @@ interface Payment {
   ends: Date | null;
 }
 
+/** Every sale and every membership payment that isn't in the books. */
+export const UNPOSTED = Prisma.sql`
+  SELECT 'extra' AS "kind", p."id", p."providerPaymentId" AS "paymentId", p."priceCents" AS "cents", p."boughtAt" AS "at",
+    p."gameId", p."makerUserId", NULL::timestamptz AS "starts", NULL::timestamptz AS "ends"
+  FROM "ExtraPurchase" p WHERE NOT EXISTS (SELECT 1 FROM "MoneyIn" m WHERE m."kind" = 'extra' AND m."sourceId" = p."id")
+  UNION ALL
+  SELECT 'membership', c."id", c."providerPaymentId", c."cents", c."paidAt", NULL, NULL, c."periodStart", c."periodEnd"
+  FROM "MembershipCharge" c WHERE NOT EXISTS (SELECT 1 FROM "MoneyIn" m WHERE m."kind" = 'membership' AND m."sourceId" = c."id")`;
+
 /** Posts every sale and every membership payment that isn't in the books yet. One whose fee the provider doesn't know waits: it is never guessed. */
 export async function postPayments(day: MoneyDay): Promise<Counted> {
   await notOlder();
-  const payments = await prisma().$queryRaw<Payment[]>`SELECT * FROM (
-    SELECT 'extra' AS "kind", p."id", p."providerPaymentId" AS "paymentId", p."priceCents" AS "cents", p."boughtAt" AS "at",
-      p."gameId", p."makerUserId", NULL::timestamptz AS "starts", NULL::timestamptz AS "ends"
-    FROM "ExtraPurchase" p WHERE NOT EXISTS (SELECT 1 FROM "MoneyIn" m WHERE m."kind" = 'extra' AND m."sourceId" = p."id")
-    UNION ALL
-    SELECT 'membership', c."id", c."providerPaymentId", c."cents", c."paidAt", NULL, NULL, c."periodStart", c."periodEnd"
-    FROM "MembershipCharge" c WHERE NOT EXISTS (SELECT 1 FROM "MoneyIn" m WHERE m."kind" = 'membership' AND m."sourceId" = c."id")
-    ) due ${shuffledBy(day)}`;
+  const payments = await prisma().$queryRaw<Payment[]>`SELECT * FROM (${UNPOSTED}) due ${shuffledBy(day)}`;
   return countEach(day, payments, async payment => {
     const costs = await day.takings.costs({ id: payment.paymentId, cents: payment.cents });
-    return "wait" in costs ? "waits" : inLedger(tx => postPayment(tx, payment, costs));
+    const did = "wait" in costs ? "waits" : await inLedger(tx => postPayment(tx, payment, costs));
+    day.answered.add(payment.id);
+    return did;
   });
 }
 

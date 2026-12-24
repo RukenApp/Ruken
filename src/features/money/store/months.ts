@@ -1,44 +1,63 @@
 import { CALENDAR_ZONE, chicagoDayOf } from "../../../lib/clock.ts";
+import { prisma } from "../../../lib/server/db.ts";
 import { Prisma } from "../../../lib/server/generated/prisma/client.ts";
-import { addDays, addMonths, closesOn, toMonth, type Day, type Month } from "../calendar.ts";
+import { addDays, addMonths, closesOn, finalFrom, startOf, toMonth, type Day, type Month } from "../calendar.ts";
 import { bringerOf, cameBackOf, type PoolMonth } from "../month.ts";
 import { RULES } from "../rules.ts";
-import { CUSTODIAN, doesNotFit, notOlder, nothingYet, type Counted, type MoneyDay } from "./incoming.ts";
+import { CUSTODIAN, doesNotFit, notOlder, nothingYet, UNPOSTED, type Counted, type MoneyDay } from "./incoming.ts";
 import { ENTRY_KEYS, inLedger, type LedgerTx } from "./ledger.ts";
 import { daysMissing } from "./play-days.ts";
 
 // A month closes, and what its pool is shared by. A closed month is never opened again and nothing is dated into it any more, so what
 // is read here for a closed month stays the same from its check until it is final.
 
-/** Closes every month whose 8th has come, in order. One with a day of play missing waits, and so does every month after it. */
-export async function closeMonths({ now, hasTime }: MoneyDay): Promise<Counted> {
+/** Closes every month whose 8th has come, in order. One that has to wait holds up every month after it. */
+export async function closeMonths(day: MoneyDay): Promise<Counted> {
   await notOlder();
   const all = nothingYet();
-  while (hasTime()) {
-    const did = await inLedger(tx => closeNext(tx, now));
-    if (did === "closed") all.posted++;
-    else if (did === "waits") all.waiting++;
-    else if (did) doesNotFit(all, did.stranger, "stranger");
-    if (did !== "closed") break;
+  for (;;) {
+    if (!day.hasTime()) {
+      // There may be more after it, but this is the one the next run begins with.
+      if (await nextToClose(prisma(), day.now)) all.left = 1;
+      return all;
+    }
+    const next = await inLedger(tx => closeNext(tx, day));
+    if (next === "waits") all.waiting++;
+    else if (next && "stranger" in next) doesNotFit(all, next.stranger, "stranger");
+    if (next === null || next === "waits" || "stranger" in next) return all;
+    all.posted++;
+    for (const id of next.missed) doesNotFit(all, id, "missed");
   }
-  return all;
 }
 
-async function closeNext(tx: LedgerTx, now: Date): Promise<"closed" | "waits" | { stranger: Month } | null> {
+/** The month that closes next, once its 8th has come. Months close in order, also one nothing was posted into. */
+async function nextToClose(tx: LedgerTx, now: Date): Promise<Month | null> {
   if (!await tx.moneyIn.findFirst({ select: { id: true } })) return null;
   const last = await tx.ledgerPeriod.findFirst({ where: { state: { not: "open" } }, orderBy: { period: "desc" }, select: { period: true } });
-  // Months close in order, also one nothing was posted into.
   const first = last ?? await tx.ledgerPeriod.findFirstOrThrow({ orderBy: { period: "asc" }, select: { period: true } });
   const period = last ? addMonths(toMonth(last.period), 1) : toMonth(first.period);
-  if (chicagoDayOf(now.getTime()) < closesOn(period)) return null;
+  return chicagoDayOf(now.getTime()) < closesOn(period) ? null : period;
+}
 
+/**
+ * A month waits for a day of play that isn't added up, and until the 10th for a payment of its time that this run left or got no
+ * answer for. From the 10th on it closes without those and says which they are: they count in the next month. A payment whose fee the
+ * provider doesn't know yet holds up nothing.
+ */
+async function closeNext(tx: LedgerTx, { now, answered }: MoneyDay): Promise<{ missed: string[] } | "waits" | { stranger: Month } | null> {
+  const period = await nextToClose(tx, now);
+  if (!period) return null;
   const stranger = await tx.journalEntry.findFirst({ select: { id: true }, where: { period,
     OR: [{ stripeInvoiceId: { not: null } }, { NOT: { OR: ENTRY_KEYS.map(key => ({ idempotencyKey: { startsWith: `${key}:` } })) } }] } });
   if (stranger) return { stranger: period };
-  if ((await daysMissing(tx, `${period}-01`, `${addMonths(period, 1)}-01`)).length) return "waits";
+  const ends = `${addMonths(period, 1)}-01`;
+  if ((await daysMissing(tx, `${period}-01`, ends)).length) return "waits";
+  const unposted = await tx.$queryRaw<{ id: string }[]>`SELECT due."id" FROM (${UNPOSTED}) due WHERE due."at" < ${startOf(ends)} ORDER BY due."id"`;
+  const missed = unposted.map(({ id }) => id).filter(id => !answered.has(id));
+  if (missed.length && chicagoDayOf(now.getTime()) < finalFrom(period)) return "waits";
   await tx.ledgerPeriod.createMany({ data: { period }, skipDuplicates: true });
   await tx.ledgerPeriod.update({ where: { period }, data: { state: "closed", closedAt: now } });
-  return "closed";
+  return { missed };
 }
 
 /** Whether a payment stood at the end of a month: it was never given back, or that was turned round. Without a month, as it stands now. */
@@ -48,8 +67,13 @@ const stood = (month?: Month) => Prisma.sql`coalesce((SELECT b."kind" = 'reverse
 const REACHED = Prisma.sql`(CASE WHEN m."laterUntil" IS NULL THEN m."period" ELSE (SELECT e."period" FROM "JournalEntry" e WHERE e."idempotencyKey" = 'later:' || m."sourceId") END)`;
 /** A day of play that a payment covers, from the day it starts to the day it ends. */
 const COVERS = Prisma.sql`c."userId" = d."userId" AND d."day" BETWEEN (c."periodStart" AT TIME ZONE ${CALENDAR_ZONE})::date AND (c."periodEnd" AT TIME ZONE ${CALENDAR_ZONE})::date`;
-/** Not on a game whose maker had left by that day. */
-const EARNS = Prisma.sql`NOT EXISTS (SELECT 1 FROM "Game" g JOIN "MoneyLeaving" l ON l."userId" = g."makerUserId" WHERE g."id" = d."gameId" AND l."lastDay" < d."day")`;
+/**
+ * Not on a game whose maker had left by that day. Of a month that was shared, that is the maker its share names, because Ruken holds
+ * the game once they are gone.
+ */
+const earns = (month: Month) => Prisma.sql`NOT EXISTS (SELECT 1 FROM "Game" g
+  LEFT JOIN "PoolShare" h ON h."period" = ${month} AND h."kind" = 'play' AND h."gameId" = g."id"
+  JOIN "MoneyLeaving" l ON l."userId" = coalesce(h."makerUserId", g."makerUserId") WHERE g."id" = d."gameId" AND l."lastDay" < d."day")`;
 /** A payment in the books by the end of the month that covers a day and stood. */
 const covered = (month: Month, only: Prisma.Sql) => Prisma.sql`EXISTS (SELECT 1 FROM "MembershipCharge" c JOIN "MoneyIn" m ON m."kind" = 'membership' AND m."sourceId" = c."id"
   WHERE ${COVERS} AND m."period" <= ${month} AND ${stood(month)} AND ${only})`;
@@ -100,11 +124,11 @@ export async function poolOf(tx: LedgerTx, month: Month): Promise<PoolMonth> {
     FROM "MoneyIn" y JOIN "JournalEntry" e ON e."idempotencyKey" = 'later:' || y."sourceId" AND e."period" = ${month}
     JOIN "MembershipCharge" o ON o."id" = y."sourceId"
     JOIN "PlayDay" d ON d."userId" = o."userId" AND d."day" BETWEEN (o."periodStart" AT TIME ZONE ${CALENDAR_ZONE})::date AND y."laterUntil"
-    WHERE ${EARNS} AND NOT ${covered(month, Prisma.sql`m."laterUntil" IS NOT NULL AND (c."periodStart", c."id") < (o."periodStart", o."id")`)}
+    WHERE ${earns(month)} AND NOT ${covered(month, Prisma.sql`m."laterUntil" IS NOT NULL AND (c."periodStart", c."id") < (o."periodStart", o."id")`)}
     GROUP BY y."id", d."gameId" ORDER BY y."id", d."gameId"`;
   const play = await tx.$queryRaw<{ userId: string; gameId: string; seconds: number }[]>`
     SELECT d."userId", d."gameId", sum(d."seconds")::int AS "seconds" FROM "PlayDay" d
-    WHERE d."day" >= ${begins}::date AND d."day" < ${next}::date AND ${EARNS}
+    WHERE d."day" >= ${begins}::date AND d."day" < ${next}::date AND ${earns(month)}
       AND ${covered(month, Prisma.sql`m."laterUntil" IS NULL`)} AND NOT ${covered(month, Prisma.sql`m."laterUntil" IS NOT NULL`)}
     GROUP BY d."userId", d."gameId" ORDER BY d."userId", d."gameId"`;
   // `makersCents` of a payment that turned is the pool's part without the fan's, which went back to the maker who brought them.
