@@ -25,6 +25,7 @@ import { TestClock } from "../../support/test-clock.ts";
 
 const SECRET = "test-secret-that-is-long-enough";
 const IP_HEADER = "x-test-client-ip";
+const SIGNED_IN_HEADER = "x-test-signed-in";
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 
@@ -64,7 +65,7 @@ function fakeLimiter(clock: TestClock): RateLimiter & { hits: Hit[] } {
 function setup() {
   const clock = new TestClock("2026-11-05T15:00:00Z");
   const limiter = fakeLimiter(clock);
-  const plugin = authLimitsPlugin({ limiter, secret: SECRET, clientIpHeader: IP_HEADER });
+  const plugin = authLimitsPlugin({ limiter, secret: SECRET, clientIpHeader: IP_HEADER, signedInHeader: SIGNED_IN_HEADER });
   const [hook, pausedHook] = plugin.hooks?.before ?? [];
   const afterHook = plugin.hooks?.after?.[0];
   if (hook === undefined || pausedHook === undefined || afterHook === undefined)
@@ -80,8 +81,10 @@ async function send(
   path: string,
   body: unknown,
   ip: string | null = "203.0.113.5",
+  signedIn = false,
 ): Promise<APIError | undefined> {
   const headers = new Headers();
+  if (signedIn) headers.set(SIGNED_IN_HEADER, "1");
   if (ip !== null) headers.set(IP_HEADER, ip);
   try {
     await hook.handler({ path, body, headers, context: {} } as never);
@@ -222,6 +225,18 @@ describe.each([SEND, RESET])("asking for a code at %s", (path) => {
     expect(await send(hook, path, { phoneNumber: NUMBER }, "192.0.2.9")).toBeUndefined();
   });
 
+  it("counts someone who is signed in apart, with the same limits, so nobody else is refused because of them", async () => {
+    const { hook, clock } = setup();
+    for (let n = 1; n <= 3; n += 1) {
+      expect(await send(hook, path, { phoneNumber: NUMBER }, "203.0.113.5", true)).toBeUndefined();
+      expect((await send(hook, path, { phoneNumber: NUMBER }, "192.0.2.9", true))?.body?.code).toBe(CODE_TOO_SOON);
+      // A stranger hears the same for a number that nobody has.
+      for (const phoneNumber of [NUMBER, OTHER_NUMBER]) expect(await send(hook, path, { phoneNumber }, "198.51.100.7")).toBeUndefined();
+      clock.advance(31_000);
+    }
+    expect((await send(hook, path, { phoneNumber: NUMBER }, "203.0.113.5", true))?.body?.code).toBe(RATE_LIMITED);
+  });
+
   it("allows 3 asks in 15 minutes from one client address and refuses the 4th", async () => {
     const { hook, clock } = setup();
     for (let attempt = 1; attempt <= 3; attempt += 1) {
@@ -290,7 +305,7 @@ describe("the keys", () => {
   it("depend on the server secret", async () => {
     const clock = new TestClock("2026-11-05T15:00:00Z");
     const limiter = fakeLimiter(clock);
-    const other = authLimitsPlugin({ limiter, secret: `${SECRET}-other`, clientIpHeader: IP_HEADER }).hooks
+    const other = authLimitsPlugin({ limiter, secret: `${SECRET}-other`, clientIpHeader: IP_HEADER, signedInHeader: SIGNED_IN_HEADER }).hooks
       ?.before?.[0];
     const { hook, limiter: first } = setup();
     if (other === undefined) throw new Error("no hook");

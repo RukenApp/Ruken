@@ -26,6 +26,12 @@ import { alreadyText, passwordChangedText } from "./text-words.ts";
 export const CLIENT_IP_HEADER = "x-ruken-client-ip";
 
 /**
+ * Says that the person who asks for a code is signed in, and that the number is their own. Only our own server sets it
+ * (accounts.ts), and the public route takes it off.
+ */
+export const SIGNED_IN_HEADER = "x-ruken-signed-in";
+
+/**
  * Set by the public /api/auth route (forward.ts) on every request it passes on, overwriting any
  * copy the client sent. Our own forms call better-auth without it, so better-auth can tell a
  * request that came through a form (with its age step, its limits and its checks) from one that
@@ -253,6 +259,7 @@ export function createAuth(options: AuthOptions) {
         limiter: createRateLimiter(prisma, clock),
         secret: options.secret,
         clientIpHeader: CLIENT_IP_HEADER,
+        signedInHeader: SIGNED_IN_HEADER,
       }),
       // Ten wrong passwords for one number pause password sign-in for that number for an hour.
       signInPausePlugin({ guards, prisma, texter, siteUrl: options.baseURL, log, runInBackground }),
