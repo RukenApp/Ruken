@@ -32,12 +32,12 @@ async function saidOf(abouts: About[]) {
 }
 
 /** What staff read when there was no money to set aside. */
-export const restOf = (stop: AiStop): Rest => stop === "day" || stop === "over" ? stop : "limit";
+export const restAfter = (stop: AiStop): Rest => stop === "day" || stop === "over" ? stop : "limit";
 /** Why the AI answers nothing now, or null when it answers. `port` is what would be asked, and `micros` the least it can cost. */
 export async function resting({ ai }: Ai, now = new Date(systemClock.epochMs()), port: "decisions" | "writer" = "decisions", micros = 0): Promise<Rest | null> {
   if (ai[port].name === "off") return "off";
   const stop = (await aiStops(now)).stopOf("staff", micros);
-  return stop && restOf(stop);
+  return stop && restAfter(stop);
 }
 
 /** What a case says the AI found. */
