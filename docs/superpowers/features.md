@@ -798,6 +798,13 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - Which way a code went, by text, by email or not at all: `tests/features/accounts/pay-proof.pg.ts`.
 - Privacy says what is kept of how someone is paid only where someone can be: `tests/features/pages/moved.test.ts`.
 
+### D2. Answering an ask for shares
+
+- `tests/journeys/money/share-ask.pw.ts` › `someone says no, is asked again, and says yes on another device`
+- `tests/journeys/money/share-ask.pw.ts` › `an ask that is taken back is gone for the person who was asked`
+- Every state at the four layouts with one main button and no amount, old and new shares next to each other, ten people with long names, a no that only whoever asked reads, and what each press sends: the stories of `Studio/An ask for shares`, checked by `tests/stories/studio-share-ask.pw.ts` and the catalogue.
+- `404` for a stranger, and for everyone while nobody has asked; two devices of one person; an answer that comes after the last yes or a take-back; the limit of 20 presses an hour: `tests/features/money/share-ask-routes.pg.ts`. The origin, the sign-in and the shape of a press: `tests/features/money/share-ask-routes.test.ts`.
+
 ## Public pages
 
 - The frame round every public page: `src/features/pages/frame/`, drawn by `src/routes/(public)/+layout.svelte`. Its stories: `tests/stories/public.pw.ts`.

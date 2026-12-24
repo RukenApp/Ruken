@@ -27,3 +27,4 @@ export { default as StudioInbox } from "./StudioInbox.svelte";
 export { default as PayPage } from "./money/PayPage.svelte";
 export { default as AddWay } from "./money/AddWay.svelte";
 export { default as TaxPage } from "./money/TaxPage.svelte";
+export { default as ShareAskPage } from "./money/ShareAskPage.svelte";

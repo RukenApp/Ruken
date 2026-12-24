@@ -123,6 +123,9 @@ const nameOf = (person?: Named) => person?.status !== "active" ? null : person.m
 const peopleOf = async (ids: readonly string[]) =>
   new Map((await prisma().user.findMany({ where: { id: { in: [...ids] } }, select: named })).map(person => [person.id, person]));
 
+/** Whether there is such an ask at all. It tells nothing else, so it can be asked for someone who is signed out. */
+export const isShareAsk = async (askId: string) => !!await prisma().shareAsk.count({ where: { id: askId } });
+
 /** One ask, for its maker and everyone in it. Null for anyone else, as if there were none. */
 export async function shareAskFor(askId: string, viewerId: string, clock: Clock = systemClock): Promise<ShareAskView | null> {
   const ask = await prisma().shareAsk.findFirst({ where: { id: askId, OR: [{ studioUserId: viewerId }, { parts: { some: { userId: viewerId } } }] }, select: {

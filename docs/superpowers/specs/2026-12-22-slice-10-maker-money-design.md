@@ -187,6 +187,17 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - The asker can't answer no to their own ask. They take it back.
 - **What J must do about shares.** In `closeMoney()`, under the ledger's lock, it finds every open `ShareAsk` where the person is the studio's maker **or** has a part. The maker may have no part, so both are asked. It locks those rows `FOR UPDATE`, in the order of their ids, and reads their state after the wait. For each one still open it deletes **all** its parts and sets `taken_back` and `endedAt`. An answer holds the same row, so this meets it in one order only. J does the same when it writes `MoneyLeaving`: an ask that names someone who is leaving can never get its last yes. Old splits, their shares and the parts of agreed asks stay. `splitsOf()` gives a leaver's part to the maker by `MoneyLeaving.lastDay`, or by `DeletionRequest.purgedAt` where there is no such row, so J keeps both.
 
+**What Unit D2 adds to sections 5 and 10.**
+
+- **One page for everyone in an ask.** Whoever asked opens the same address and sees what `#shares.asked` draws: `Waiting for everyone`, with each answer, `Ask again` after a no, and `Take it back` at any time. `data-ask` is `yes` for them while the ask is open. D3's page of all shares can link here and needs no waiting card of its own.
+- **Someone who is signed out gets `404` too while there is no such ask.** With one, they are sent to sign in and come back. So the address tells them only whether an ask with that id exists. The command answers them `401` either way, before it looks.
+- **The command needs a viewer, and that is how it refuses a closed or held account**: `locals.viewer` is null for both.
+- **An ask that was taken back is gone for the others**, because their parts are. So the page says `This ask was taken back.` only to someone who had it open and presses. Opened again, it is `404`. `#sharesyes.gone` draws `Mia took this ask back`. The line names nobody, because an ask also ends when someone in it closes their account (what J must do).
+- **A yes that waited for a take-back** gets `404` and not `over`: by then the ask isn't theirs to see.
+- **The studio and the person who asked have one name here**, the name on the maker's page. The mockup has Mia and Pixel Fern. `shareAskFor()` never gives a person's own name when they have a page.
+- **For the join with F1:** the page goes back to `HOME` in `src/features/studio/money/ask.ts`, as E2's pages do. The mockup goes back to the Studio inbox, where K1 puts the row.
+- **It doesn't wait for payouts.** It is open in production, and says `Nobody pays yet: Ruken is free in the public beta.` until someone can be paid.
+
 ### What the provider's public pages say
 
 Read on 2026-12-22, with no account and nothing about Ruken sent. They shape the ports. Everything here is confirmed with Coinflow before real money (section 15).

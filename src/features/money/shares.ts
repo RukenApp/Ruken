@@ -15,7 +15,9 @@ export interface WantedShare {
 export type AskProblem = SplitProblem | "person" | "open" | "missing";
 
 /** The asker can ask everyone again, or take the ask back. Everyone else says yes or no. */
-export type ShareReply = "yes" | "no" | "again" | "take_back";
+const REPLIES = ["yes", "no", "again", "take_back"] as const;
+export type ShareReply = (typeof REPLIES)[number];
+export const isShareReply = (said: unknown): said is ShareReply => (REPLIES as readonly unknown[]).includes(said);
 /** Where the ask is after a press. `over`: it had ended, so the press changed nothing. */
 export type ShareAskNow = "open" | "agreed" | "taken_back" | "over" | "missing";
 

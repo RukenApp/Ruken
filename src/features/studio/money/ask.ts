@@ -2,7 +2,7 @@ import type { MoneyWords } from "../../../lib/words/money/index.ts";
 import { localeOf } from "../../../lib/words/format.ts";
 import type { PayPage } from "../../money/money.browser.ts";
 
-/** What a press about how someone is paid was answered. `offline` never got there, and `gone` is someone who is signed out by now. */
+/** What a press about someone's money was answered. `offline` never got there, `gone` is someone who is signed out by now, and `missing` isn't there for them. */
 export interface Said {
   outcome: string;
   proof?: string;
@@ -26,7 +26,7 @@ export async function ask(method: "POST" | "PUT", path: string, body: object): P
   } catch {
     return { outcome: "offline" };
   }
-  if (!response.ok) return { outcome: response.status === 401 ? "gone" : "failed" };
+  if (!response.ok) return { outcome: response.status === 401 ? "gone" : response.status === 404 ? "missing" : "failed" };
   return response.json().catch(() => ({ outcome: "failed" }));
 }
 

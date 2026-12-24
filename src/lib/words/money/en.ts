@@ -160,7 +160,8 @@ export const words = {
     yes: "Yes, that's fine", no: "No, keep it as it is", sending: "Sending", failed: didntSend,
     saidYes: (names: string) => `You said yes. Waiting for ${names}.`, saidNo: (name: string) => `You said no. The old shares stay, and ${name} sees your answer.`,
     change: "Change my answer", agreed: (day: string) => `Everyone said yes. These shares start on ${day}.`,
-    gone: (name: string) => `${name} took this ask back. The shares stay as they are.`,
+    // Also when someone in it closed their account, so it names nobody.
+    gone: "This ask was taken back. The shares stay as they are.",
   },
   // How you're paid. None of it shows while nobody can be paid.
   ways: {
