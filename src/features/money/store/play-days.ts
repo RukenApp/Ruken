@@ -1,6 +1,5 @@
 import { chicagoDayOf } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
-import { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { LONGEST_COUNTED_GAP_MS, PLAY_SESSION_LIFE_MS } from "../../play/play.ts";
 import { addDays, addMonths, monthOfDay, startOf, toMonth, type Day } from "../calendar.ts";
 import { rulesFor } from "../rules.ts";
@@ -54,7 +53,7 @@ async function addUp(day: Day, now: Date): Promise<boolean> {
   const begins = startOf(day), ends = startOf(addDays(day, 1)), opened = new Date(begins.getTime() - PLAY_SESSION_LIFE_MS);
   // A beat further out counts nothing in the day, and neither does the time before it.
   const from = new Date(begins.getTime() - LONGEST_COUNTED_GAP_MS), to = new Date(ends.getTime() + LONGEST_COUNTED_GAP_MS);
-  const played = await prisma().$queryRaw<{ userId: string; gameId: string; seconds: number }[]>(Prisma.sql`
+  const played = await prisma().$queryRaw<{ userId: string; gameId: string; seconds: number }[]>`
     WITH beat AS (
       SELECT s."userId", g."id" AS "gameId", b."attentive", b."receivedAt" AS "till",
         lag(b."receivedAt", 1, s."startedAt") OVER (PARTITION BY s."id" ORDER BY b."receivedAt", b."id") AS "before"
@@ -76,7 +75,7 @@ async function addUp(day: Day, now: Date): Promise<boolean> {
     ), played AS (
       SELECT "userId", "gameId", floor(extract(epoch FROM sum("till" - "since")))::int AS "seconds" FROM fresh WHERE "since" < "till" GROUP BY "userId", "gameId"
     )
-    SELECT "userId", "gameId", least("seconds", ${rulesFor(monthOfDay(day)).mostSecondsADay}::int) AS "seconds" FROM played WHERE "seconds" > 0`);
+    SELECT "userId", "gameId", least("seconds", ${rulesFor(monthOfDay(day)).mostSecondsADay}::int) AS "seconds" FROM played WHERE "seconds" > 0`;
   return inLedger(async tx => {
     if (await tx.playDayRun.findUnique({ where: { day: new Date(day) } })) return false;
     await tx.$executeRaw`
