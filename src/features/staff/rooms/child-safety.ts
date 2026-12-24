@@ -66,7 +66,7 @@ export const answerCase: PressRun = async (access, { do: action, number, gone, .
   const limit = await cases.limit(access.userId);
   if (!limit.allowed) return respond({ limited: limit.retryAfterSeconds });
   const isWords = action !== "show" && !!await wordsCase(id);
-  if (action === "report") return empty(STATUS[isWords ? await reportWords(id, number as string, by) : await reportLocked(id, number as string, by, files)]);
+  if (action === "report") return empty(STATUS[isWords ? await reportWords(id, number as string, by, locals.root) : await reportLocked(id, number as string, by, files)]);
   if (action === "not-harm") {
     const result = isWords ? await returnWords(id, gone as boolean, by) : await returnLocked(id, gone as boolean, by, files);
     if (result === "already") return Response.json({ result }, { status: 409 });

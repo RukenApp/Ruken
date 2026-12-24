@@ -47,3 +47,8 @@ export type Said =
 /** What either checker's answer comes to. */
 export const wordOf = (kind: Kind, wrote: string, said: Said): Word =>
   said.got === "flags" ? judgeFree(kind, said) : judge(kind, wrote, { ...said, costMicros: 0 });
+/** The same once the Owner said that it isn't harm to a child. An answer that said nothing else leaves the rest to staff. */
+export function wordWithoutChild(kind: Kind, wrote: string, said: Said): Word {
+  if (said.got === "answers") return wordOf(kind, wrote, { ...said, answers: { ...said.answers, child: 0 } });
+  return said.got === "flags" ? judgeFree(kind, { ...said, flags: said.flags.filter(flag => flag !== "child") }) : { say: "unsure", reason: "other" };
+}

@@ -146,9 +146,10 @@ type Meeting = [what: string, press: (talk: { by: string; id: string }) => Promi
 const leaves = { purgeAfter: expect.any(Date) };
 describe.each<Meeting>([
   ["an edit", ({ by, id }) => inside(() => editTalk(talkRepository(clock, undefined, fake), adult(by), key(), id, { title: "All good now", body: null })),
-    [{ result: { changed: true } }, 2, ["up", 0]], [404, ["hidden", 1]]],
+    // The Owner gets the old words, and the new ones stay up.
+    [{ result: { changed: true } }, 2, ["up", 1]], [404, ["hidden", 1]]],
   ["a deletion", ({ by, id }) => inside(() => deletePost(talkRepository(clock, undefined, fake), adult(by), key(), { talkId: id })),
-    [{ result: { deleted: true } }, 1, ["gone", 0]], [{ result: { deleted: true } }, ["gone", 1]]],
+    [{ result: { deleted: true } }, 1, ["gone", 1]], [{ result: { deleted: true } }, ["gone", 1]]],
   ["a person who leaves it up", ({ id }) => inside(() => moderatePost(talkRepository(clock, undefined, fake), adult(rae), key(), { talkId: id },
     { action: "leave-up", version: now().toISOString(), reason: null } as never, pressBy(rae))),
     // Only the Owner ends what could be harm to a child.
@@ -173,7 +174,7 @@ describe.each<Meeting>([
   });
 });
 
-it.each<["first" | "second", End]>([["first", ["gone", 0]], ["second", ["gone", 1]]])("a look that finds harm meets the purge of its writer's account, which comes %s", async (order, end) => {
+it.each(["first", "second"] as const)("a look that finds harm meets the purge of its writer's account, which comes %s, and the Owner has the words either way", async order => {
   const { by, id } = await harmful(), reads = Promise.withResolvers<void>(), goesOn = Promise.withResolvers<void>();
   // The post was read while its writer was still here. The rest of the look comes when they are leaving for good.
   const looking = sweep({ ...fake, look: async look => { reads.resolve(); await goesOn.promise; return fake.look(look); } });
@@ -181,9 +182,14 @@ it.each<["first" | "second", End]>([["first", ["gone", 0]], ["second", ["gone", 
   await beginDeletion(db, by, null, clock.epochMs() - 1, now());
   const request = await db.deletionRequest.findFirstOrThrow({ where: { userId: by } });
   const look = () => { goesOn.resolve(); return looking; }, purge = () => finishDeletion(db, request.id, by, now(), "test");
-  if (order === "first") expect(await meet(id, purge, look)).toEqual([true, 1]);
-  else expect(await meet(id, look, purge)).toEqual([1, true]);
-  expect(await ended(id)).toEqual(end);
+  if (order === "first") {
+    // The purge finds that the Owner has no case yet, and leaves all as it was for its next run.
+    expect(await meet(id, purge, look)).toEqual([false, 1]);
+    expect(await ended(id)).toEqual(["hidden", 1]);
+    expect(await purge()).toBe(true);
+  } else expect(await meet(id, look, purge)).toEqual([1, true]);
+  expect(await ended(id)).toEqual(["gone", 1]);
+  expect(await db.childSafetyCase.findFirst({ where: { subjectId: id } })).toMatchObject({ uploaderId: by, wasUp: true, facts: { name: "Somebody", handle: by } });
 });
 
 it("takes the account, then its page, then the post, as the purge does", async () => {

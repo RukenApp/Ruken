@@ -96,6 +96,7 @@ test("a post that isn't harm says what becomes of it before and after, and sends
   for (const [story, result, before, after] of [
     ["ChildSafety post not harm", "up", "The post goes back up at once, just as it was.", "The post is back up."],
     ["ChildSafety post not harm, hidden for more", "down", "The post was hidden for another reason too, so it stays hidden.", "Closed. The post stays hidden for another reason."],
+    ["ChildSafety post not harm, changed", "edited", "The post says something else now, so it stays as it is.", "Closed. The post says something else now, so it stays as it is."],
     ["ChildSafety post not harm, deleted", "kept", "The post was deleted, so nothing goes back up.", "Closed. The post was deleted, so our copy stays locked until we delete it."],
   ] as const) {
     await open(page, story);
@@ -107,15 +108,25 @@ test("a post that isn't harm says what becomes of it before and after, and sends
     await expect(room(page).locator("p:focus")).toHaveText(after);
     expect(at.sent.at(-1)).toEqual({ do: "not-harm", gone: result === "kept" });
     // A report can still take its place, and says what that does to a post.
-    await expect(room(page)).toContainText("If the post is up, we hide it again, and we keep everything.");
+    await expect(room(page)).toContainText(result === "edited" ? "The post was changed or deleted before we locked this, so we hide nothing." : "If the post is up, we hide it again, and we keep everything.");
   }
-  // One that was reported in another case says what to do here instead.
-  Object.assign(at, { status: 409, refused: { result: "already" } });
-  await open(page, "ChildSafety post not harm");
-  await yes.click();
-  await expect(room(page)).toContainText("This post was already reported. Type the same number here.");
+  const late = page.getByRole("dialog", { name: "Is 123456789 right?" });
   await open(page, "ChildSafety post reported late");
-  await expect(page.getByRole("dialog", { name: "Is 123456789 right?" })).toContainText("If the post is up, we hide it again, whatever it says now.");
+  await expect(late).toContainText("If the post is up, we hide it again, whatever it says now. If it says something new, we lock a copy of that too, as a case of its own.");
+  await open(page, "ChildSafety post reported late, changed");
+  await expect(late).toContainText("The post was changed or deleted before we locked this, so we hide nothing.");
+});
+
+test("a case about a post says where it was, what it answers, and whether others could see it", async ({ page }) => {
+  await answers(page);
+  const known = room(page).locator("dl");
+  await open(page, "ChildSafety post");
+  for (const said of ["Moon Hop", "ruken.io/g/moon-hop/talks/sampletalk", "Where is the last coin?", "Yes, it was posted"]) await expect(known).toContainText(said);
+  // A review answers nothing, and this one was changed before our AI could lock it.
+  await open(page, "ChildSafety post not harm, changed");
+  await expect(known).toContainText("ruken.io/g/moon-hop/reviews");
+  await expect(known).toContainText("Yes, until it was changed or deleted");
+  await expect(known).not.toContainText("What it answers");
 });
 
 test("a report needs its number, asks once, and one that fails keeps the number", async ({ page }) => {

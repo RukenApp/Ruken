@@ -896,6 +896,9 @@ export async function accountFiles(prisma: AccountDatabase, userId: string) {
   };
 }
 
+/** Undoes a purge: something they wrote could be harm to a child, and the Owner has no case about it yet. */
+class HarmWaits extends Error {}
+/** Finishes one deletion. Answers false when another run claimed it first, or `HarmWaits`: the hourly job opens that case, and the next run goes on. */
 export function finishDeletion(prisma: AccountDatabase, id: string, userId: string, now: Date, secret: string) {
   const removed = removedGames(userId);
   return prisma.$transaction(async (tx) => {
@@ -922,7 +925,8 @@ export function finishDeletion(prisma: AccountDatabase, id: string, userId: stri
     await tx.moderationNotice.deleteMany({ where: { userId } });
     await tx.appeal.deleteMany({ where: { userId } });
     await tx.mediaCheck.deleteMany({ where: { ownerId: userId } });
-    await tx.aiLook.deleteMany({ where: { personId: userId } });
+    await tx.$executeRaw`DELETE FROM "AiLook" WHERE "personId" = ${userId} AND ("scores" -> 'harm') IS NULL`;
+    if (await tx.aiLook.count({ where: { personId: userId } })) throw new HarmWaits();
     await tx.aiFlag.deleteMany({ where: { personId: userId } });
     await tx.pageTakedown.deleteMany({ where: { pageUserId: userId } });
     await tx.accountHold.deleteMany({ where: { userId } });
@@ -1024,6 +1028,9 @@ export function finishDeletion(prisma: AccountDatabase, id: string, userId: stri
       },
     });
     return true;
+  }).catch((problem: unknown) => {
+    if (problem instanceof HarmWaits) return false;
+    throw problem;
   });
 }
 

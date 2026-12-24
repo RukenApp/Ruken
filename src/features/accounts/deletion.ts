@@ -93,7 +93,7 @@ export async function purgeDueAccounts(deps: PurgeDeps): Promise<number> {
   return finished;
 }
 
-/** Finishes one person's deletion. Answers false when another run claimed it first. */
+/** Finishes one person's deletion. Answers false when another run claimed it first, or when it has to wait for a later one (`finishDeletion`). */
 async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date): Promise<boolean> {
   const { prisma, files } = deps;
   // A picture can be locked as a danger to a child, and then its file must stay. So each is first refused,

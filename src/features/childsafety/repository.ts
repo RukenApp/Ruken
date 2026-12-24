@@ -6,7 +6,7 @@ import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import type { Decider } from "../actions/actions.ts";
 import { appendRecord, type Press } from "../record/record.ts";
 import { bringBack, keepLocked, quarantine } from "./move.ts";
-import type { CaseRow, SafetyCase, SafetyFacts, SafetyKind } from "./ports.ts";
+import type { CaseRow, PostFacts, SafetyCase, SafetyFacts, SafetyKind } from "./ports.ts";
 
 // The cases of what could harm a child (staff spec, section 5.5). Nothing here deletes one, and the database refuses to. What
 // was copied about the person is cleared 7 days after a wrong call, and the database refuses that any sooner or for another case.
@@ -50,44 +50,49 @@ async function factsOf(tx: Tx, userId: string): Promise<SafetyFacts> {
 const copied = (facts: Prisma.JsonValue) => Object.keys(facts as SafetyFacts).length ? facts as SafetyFacts : null;
 
 /** Writes the case, in the transaction that takes the thing out of every other press's reach. */
-export async function openCase(tx: Tx, locked: {
+export async function openCase(tx: Tx, { post, ...locked }: {
   kind: SafetyKind; subjectId: string; key: string; sentAt: Date | null; why: string | null; aiCallId: string | null; wasUp: boolean; uploaderId: string;
-  lockedAt: Date; lockedById: string; lockedKey?: string; settledAt?: Date;
+  lockedAt: Date; lockedById: string; lockedKey?: string; settledAt?: Date; post?: PostFacts;
 }): Promise<string> {
   const lockedKey = locked.lockedKey ?? `locked/${crypto.randomUUID().replaceAll("-", "")}.${locked.key.split(".").at(-1)}`;
   const { id } = await tx.childSafetyCase.create({ select: { id: true },
-    data: { ...locked, lockedKey, facts: await factsOf(tx, locked.uploaderId) } });
+    data: { ...locked, lockedKey, facts: { ...await factsOf(tx, locked.uploaderId), ...post && { post } } } });
   return id;
 }
 
 const wordsKey = ({ kind, id }: { kind: string; id: string }) => `words/${kind}/${id}.txt`;
 
 /**
- * Locks what somebody wrote in a post, in the transaction that hides it. Only the AI does. `keepWords` put the copy at `lockedKey`
- * before that began, so a post hidden as possible harm to a child always has one, and deleting the post or the account leaves it.
- * The writer's page is held (`holdPage`), as for every lock.
+ * Locks what somebody wrote in a post, in the transaction that hides it. `keepWords` put the copy at `lockedKey` before that began,
+ * so a post hidden as possible harm to a child always has one, and deleting the post or the account leaves it. `wasUp` is false when
+ * the post says something else by now, or is gone: the case then has only the copy and holds nothing. Our AI locks them, or `by` is
+ * the Owner, whose late report took newer words along. The writer's page is held (`holdPage`), as for every lock.
  */
 export async function lockWords(tx: Tx, post: {
-  kind: string; id: string; lockedKey: string; sentAt: Date; writerId: string; aiCallId: string | null;
+  kind: string; id: string; lockedKey: string; sentAt: Date; writerId: string; aiCallId: string | null; wasUp?: boolean; place?: PostFacts; by?: string;
 }, at: Date): Promise<void> {
-  const { kind, id: subjectId, lockedKey, sentAt, writerId, aiCallId } = post;
-  const id = await openCase(tx, { kind: "words", subjectId, key: wordsKey(post), lockedKey, sentAt, why: null, aiCallId, wasUp: true,
-    uploaderId: writerId, lockedAt: at, lockedById: "ai", settledAt: at });
-  await appendRecord(tx, { actor: "ai", at, action: "child_safety.lock", room: "child_safety", subjectKind: kind, subjectId,
+  const { kind, id: subjectId, lockedKey, sentAt, writerId, aiCallId, wasUp = true, place, by } = post;
+  const id = await openCase(tx, { kind: "words", subjectId, key: wordsKey(post), lockedKey, sentAt, why: null, aiCallId, wasUp,
+    uploaderId: writerId, lockedAt: at, lockedById: by ?? "ai", settledAt: at, post: place });
+  await appendRecord(tx, { actor: by ? "system" : "ai", at, action: "child_safety.lock", room: "child_safety", subjectKind: kind, subjectId,
     ...aiCallId && { aiCallId }, detail: { case: id } });
 }
 
-/** The post that a case about words is about, and when it was locked. Null for a case about a picture. */
+/** The post that a case about words is about, who wrote it, which call it was, and when it was locked. Null for a case about a picture. */
 export async function lockedPost(caseId: string, db: Tx = prisma()) {
-  const found = await db.childSafetyCase.findUnique({ where: { id: caseId }, select: { kind: true, key: true, subjectId: true, lockedAt: true } });
-  return found?.kind === "words" ? { kind: found.key.split("/")[1]!, id: found.subjectId, lockedAt: found.lockedAt } : null;
+  const found = await db.childSafetyCase.findUnique({ where: { id: caseId }, select: { kind: true, key: true, subjectId: true, uploaderId: true, aiCallId: true, lockedAt: true } });
+  return found?.kind === "words" ? { kind: found.key.split("/")[1]!, id: found.subjectId, writerId: found.uploaderId, aiCallId: found.aiCallId, lockedAt: found.lockedAt } : null;
 }
 
-/** Whether the Owner said of a copy of this post's words, one whose name ends so, that it isn't harm. A case keeps that name for good. */
-export const wasNotHarm = async (post: { kind: string; id: string }, ending: string, db = prisma()) =>
-  await db.childSafetyCase.count({ where: { key: wordsKey(post), lockedKey: { endsWith: ending }, notHarmAt: { not: null } } }) > 0;
+/** The cases with a copy of this post's words whose name ends so. A case keeps that name for good, so one that was cleared counts too. */
+export const copiesOf = (post: { kind: string; id: string }, ending: string, db: Tx = prisma()) => db.childSafetyCase.findMany({
+  where: { key: wordsKey(post), lockedKey: { endsWith: ending } }, select: { lockedKey: true, wasUp: true, notHarmAt: true } });
 
-/** Whether a case about this post's words stands. Only the Owner decides on the post then. */
+/** Whether another case that holds this post was reported. Then the post stays down, whatever the Owner says of this one. */
+export const reportedToo = async (caseId: string, post: { kind: string; id: string }, db: Tx) =>
+  await db.childSafetyCase.count({ where: { key: wordsKey(post), id: { not: caseId }, wasUp: true, reportedAt: { not: null } } }) > 0;
+
+/** Whether a case stands that holds this post, as it said those words when they were locked. Only the Owner decides on the post then. */
 export const wordsLocked = async (post: { kind: string; id: string }, db: Tx) => (await lockedAmong([wordsKey(post)], db)).size > 0;
 
 /** Whether the check with this id was ever locked. */
@@ -101,11 +106,15 @@ export const lockEnds = async (key: string, db: Tx = prisma()) =>
 export const lastLock = (key: string, db: Tx) =>
   db.childSafetyCase.findFirst({ where: { key }, orderBy: { lockedAt: "desc" }, select: { wasUp: true, sentAt: true } });
 
-/** Of these ids and keys, those a lock that stands is about: a thing, its file, or whoever put it up. */
+/**
+ * Of these ids and keys, those a lock that stands is about: a thing, its file, or whoever put it up. A post that already said
+ * something else when its old words were locked isn't among them: staff look after what it says now.
+ */
 export async function lockedAmong(names: string[], db: Tx = prisma()): Promise<Set<string>> {
-  const any = { in: names }, rows = await db.childSafetyCase.findMany({ select: { subjectId: true, key: true, uploaderId: true },
+  const any = { in: names }, rows = await db.childSafetyCase.findMany({ select: { kind: true, wasUp: true, subjectId: true, key: true, uploaderId: true },
     where: { notHarmAt: null, OR: [{ subjectId: any }, { key: any }, { uploaderId: any }] } });
-  return new Set(rows.flatMap(({ subjectId, key, uploaderId }) => [subjectId, key, uploaderId]).filter(name => names.includes(name)));
+  return new Set(rows.flatMap(({ kind, wasUp, subjectId, key, uploaderId }) => kind === "words" && !wasUp ? [uploaderId] : [subjectId, key, uploaderId])
+    .filter(name => names.includes(name)));
 }
 
 export const uploaderOf = async (id: string, db: Tx) =>
@@ -129,11 +138,10 @@ export const startReturn = (id: string, by: Decider, db = prisma()) => db.$trans
   return true;
 });
 
-/** A case that waits for an answer, held. Null once it has one. `already` is one whose file or post another case reported. */
+/** A case that waits for an answer, held. Null once it has one. */
 async function unanswered(tx: Tx, id: string) {
   const found = await hold(tx, id);
-  if (!found || found.reportedAt || found.notHarmAt) return null;
-  return await tx.childSafetyCase.count({ where: { key: found.key, reportedAt: { not: null } } }) ? "already" : found;
+  return found && !found.reportedAt && !found.notHarmAt ? found : null;
 }
 /** Keeps that it isn't harm, and whether it went back where it was. */
 async function keepNotHarm(tx: Tx, id: string, press: Press, at: Date, back: boolean) {
@@ -150,7 +158,8 @@ async function keepNotHarm(tx: Tx, id: string, press: Press, at: Date, back: boo
  */
 export async function closeCase(tx: Tx, id: string, files: FileStore, press: Press, at: Date, back: boolean) {
   const found = await unanswered(tx, id);
-  if (!found || found === "already") return found;
+  if (!found) return null;
+  if (await tx.childSafetyCase.count({ where: { key: found.key, reportedAt: { not: null } } })) return "already";
   if (back && found.settledAt) return "again";
   if (back) {
     await keepLocked(files, found, stillHeld(tx));
@@ -162,13 +171,13 @@ export async function closeCase(tx: Tx, id: string, files: FileStore, press: Pre
 
 /**
  * The same for what somebody wrote. No file moves: the words never left the post, so `back` is only whether it shows again, and
- * the locked copy stays where it is until `clearCase` takes it.
+ * the locked copy stays where it is until `clearCase` takes it. One post can have a case for each thing it said, so a report of
+ * another doesn't stop this. False for one that has an answer.
  */
-export async function closeWords(tx: Tx, id: string, press: Press, at: Date, back: boolean) {
-  const found = await unanswered(tx, id);
-  if (!found || found === "already") return found;
+export async function closeWords(tx: Tx, id: string, press: Press, at: Date, back: boolean): Promise<boolean> {
+  if (!await unanswered(tx, id)) return false;
   await keepNotHarm(tx, id, press, at, back);
-  return "done";
+  return true;
 }
 
 /**

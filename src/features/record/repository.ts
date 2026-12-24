@@ -374,10 +374,9 @@ export const restLooks = (tx: Tx, why: "money" | "key", at: Date) => turnOff(tx,
 
 /**
  * Writes down that a post has new words to look at, in the transaction that saves them. An edit starts the row again: its `round`
- * goes up, so an answer about the old words is thrown away, and what staff had to decide about those closes. The mark of possible
- * harm to a child stays, as this can't tell whether the same words were saved again: the look can. Nothing is written with no
- * checker or while the looks are off, and then what staff had to decide still waits for them. The post is locked before this, and
- * never after.
+ * goes up, so an answer about the old words is thrown away, and what staff had to decide about those closes. Possible harm to a
+ * child that is still to be handed to the Owner stays on the row. Nothing is written with no checker or while the looks are off, and
+ * then what staff had to decide still waits for them. The post is locked before this, and never after.
  */
 export async function wantLook(tx: Tx, looker: Pick<Looker, "name">, post: { kind: string; thingId: string; personId: string; at: Date }): Promise<void> {
   if (looker.name === "off" || gatesOf(LOOKS, looker.name).length) return;

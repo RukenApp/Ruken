@@ -398,8 +398,9 @@ export const words = {
     fact: {
       what: "What it is", file: "Type of file", sent: "Sent", seen: "Could others see it", locked: "Locked", account: "Account", name: "Name", address: "Page",
       phone: "Phone", paidWith: "Email they pay with", adultOn: "Day they turn 18", place: "Country and region", joined: "Joined Ruken", signIn: "Signed in",
+      game: "Game", post: "Where it was", answers: "What it answers",
     },
-    wasUp: "Yes, it was on their page", wasHeld: "No, only the account and staff",
+    wasUp: "Yes, it was on their page", wasHeld: "No, only the account and staff", postAt: (path: string) => "ruken.io" + path,
     unknown: "Not known", lockedBy: (when: string, name: string) => `${when}, by ${name}`,
     signIn: (ip: string, from: string, at: string, seen: string) => `${ip} · ${from} · ${at}, last used ${seen}`,
     report: "Report it", reportLine: "Ruken doesn't send it for you. Open the tip line, paste in what we know, and say what you saw.",
@@ -416,16 +417,22 @@ export const words = {
     closeTitle: "The account", closeLine: "If you close it, they read that they broke our rules. Nothing they see says what you reported.",
     closeWhy: "The second person can't open this case, so say enough for them to answer.",
     byAi: "our AI",
-    // What the same page says of a post, where it isn't a picture. `up`, `down` and `kept` are what became of it.
+    // What the same page says of a post, where it isn't a picture. `up`, `down`, `edited` and `kept` are what became of it.
     ofPost: {
       show: "Show the words", hide: "Hide them", picture: "The locked words", wasUp: "Yes, it was posted",
-      already: "This post was already reported. Type the same number here.",
-      sureLate: "If the post is up, we hide it again, whatever it says now.",
+      sureLate: "If the post is up, we hide it again, whatever it says now. If it says something new, we lock a copy of that too, as a case of its own.",
       late: "Did you report it after all? Type the number while the details are still here. If the post is up, we hide it again, and we keep everything.",
       up: "The post is back up.", down: "Closed. The post stays hidden for another reason.", kept: "Closed. The post was deleted, so our copy stays locked until we delete it.",
+      edited: "Closed. The post says something else now, so it stays as it is.",
       after: {
         up: "The post goes back up at once, just as it was.", down: "The post was hidden for another reason too, so it stays hidden.",
         kept: "The post was deleted, so nothing goes back up. We delete our copy with the details.",
+        edited: "The post says something else now, so it stays as it is. We delete our copy with the details.",
+      },
+      // A post that was changed or deleted before our AI could lock it. We have the copy, and hid nothing for it.
+      older: {
+        wasHeld: "Yes, until it was changed or deleted", sureLate: "The post was changed or deleted before we locked this, so we hide nothing.",
+        late: "Did you report it after all? Type the number while the details are still here. We keep everything. The post was changed or deleted before we locked this, so we hide nothing.",
       },
     },
   },

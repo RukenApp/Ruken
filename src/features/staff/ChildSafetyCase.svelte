@@ -20,8 +20,8 @@
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Ask = "report" | "not-harm";
-  /** Where it is once it isn't harm: a picture is back in Held, a post is up again or still down, and either can be gone but for our copy. */
-  type NotHarm = "back" | "up" | "down" | "kept";
+  /** Where it is once it isn't harm: a picture is back in Held, a post is up again, still down, or as it was changed, and either can be gone but for our copy. */
+  type NotHarm = "back" | "up" | "down" | "edited" | "kept";
   let { view, onback, sample }: {
     view: CaseView; onback?: () => void; /** For the catalogue. */ sample?: { picture?: string; wrote?: string; ask?: Ask; number?: string; failed?: string; close?: CloseSample };
   } = $props();
@@ -29,7 +29,7 @@
   const words = pickStaffWords(locale);
   const start = untrack(() => ({ view, sample }));
   /** A case about words says a few things in another way. */
-  const w = $derived({ ...words.childSafety, ...view.post && words.childSafety.ofPost });
+  const w = $derived({ ...words.childSafety, ...view.post && words.childSafety.ofPost, ...view.post && !view.wasUp && words.childSafety.ofPost.older });
   const thing = $derived(view.post ? words.queue.kinds[view.post.kind] : w.kinds[view.kind]);
   let picture = $state(start.sample?.picture), wrote = $state(start.sample?.wrote), number = $state(start.sample?.number ?? ""), wrong = $state("");
   let ask = $state(start.sample?.ask), busy = $state<Ask | "show" | undefined>(), problem = $state(start.sample?.failed ?? ""), showProblem = $state("");
@@ -44,6 +44,7 @@
   const { facts } = $derived(view);
   const known = $derived([
     [w.fact.what, thing], ...view.post ? [] : [[w.fact.file, view.type]], [w.fact.sent, view.sentAt && at(view.sentAt)], [w.fact.seen, view.wasUp ? w.wasUp : w.wasHeld],
+    ...facts?.post ? [[w.fact.game, facts.post.game], [w.fact.post, w.postAt(facts.post.address)], ...facts.post.answers ? [[w.fact.answers, facts.post.answers]] : []] : [],
     [w.fact.locked, w.lockedBy(at(view.lockedAt), view.byAi ? w.byAi : view.lockedBy ?? words.shell.left)], [w.fact.account, view.uploaderId],
     ...facts ? [
       [w.fact.name, facts.name], [w.fact.address, facts.handle && words.shell.address(facts.handle)], [w.fact.phone, facts.phone], [w.fact.paidWith, facts.paidWith],
@@ -69,7 +70,7 @@
     ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
   const said = (status: number) => status === 409 ? words.shell.changed : status === 429 ? words.shell.limited : words.failed;
 
-  /** Whether a wrong call was refused because another case about the same picture or post was reported. Any other refusal says nothing. */
+  /** Whether a wrong call was refused because another case about the same picture was reported. Any other refusal says nothing. */
   const reportedElsewhere = async (response: Response) =>
     response.status === 409 && (await response.json().catch(() => null) as { result?: string } | null)?.result === "already";
 
@@ -189,7 +190,7 @@
   .wrote { white-space: pre-wrap; overflow-wrap: anywhere; user-select: none; }
   dl { display: grid; gap: var(--space-3); margin: 0; }
   dt { color: var(--sage); font-size: var(--text-sm); }
-  dd { margin: 0; user-select: text; }
+  dd { margin: 0; overflow-wrap: anywhere; user-select: text; }
   a { display: inline-grid; align-items: center; min-height: var(--target); color: var(--pay-light); }
   .go { justify-items: center; padding: var(--space-2) var(--space-5); border-radius: var(--radius-button); background: var(--pay); color: var(--chalk); font: var(--weight-strong) var(--text-lg) / var(--line-tight) var(--font-text); text-align: center; text-decoration: none; }
   p:focus { outline: none; }

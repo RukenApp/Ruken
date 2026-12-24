@@ -151,7 +151,7 @@ export async function openCases({ games }: { games: boolean }): Promise<OpenCase
  * names it: it is theirs alone until they say that it isn't harm.
  */
 export async function hiddenIds(most: number) {
-  const owners = (await prisma().childSafetyCase.findMany({ where: { kind: "words", notHarmAt: null }, select: { key: true } })).map(({ key }) => key);
+  const owners = (await prisma().childSafetyCase.findMany({ where: { kind: "words", wasUp: true, notHarmAt: null }, select: { key: true } })).map(({ key }) => key);
   return prisma().$queryRaw<{ id: string; total: number }[]>`
   SELECT h.id, count(*) OVER ()::int AS total FROM "HeldPost" h
   LEFT JOIN "PlayerReview" r ON h.kind = 'review' AND r.id = h."postId"

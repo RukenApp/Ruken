@@ -50,11 +50,11 @@ An older version ignores what newer tables say, and the tables stay. **Fix forwa
 
 #### Accounts deleted while an older version ran
 
-A version from before `ai_looks` deletes an account and leaves what the AI kept about it. Once the newer version is back, run this on the live database. It deletes real rows, so it needs the owner's word first. It touches only accounts that are gone already, and running it twice does no harm.
+A version from before `ai_looks` deletes an account and leaves what the AI kept about it. Once the newer version is back, run this on the live database. It deletes real rows, so it needs the owner's word first. It touches only accounts that are gone already, and running it twice does no harm. Words that could be harm to a child and have no case yet stay, and the hourly job hands them to the owner.
 
 ```sql
 DELETE FROM "AiFlag" USING "User" WHERE "User"."id" = "AiFlag"."personId" AND "User"."status" = 'deleted';
-DELETE FROM "AiLook" USING "User" WHERE "User"."id" = "AiLook"."personId" AND "User"."status" = 'deleted';
+DELETE FROM "AiLook" USING "User" WHERE "User"."id" = "AiLook"."personId" AND "User"."status" = 'deleted' AND ("AiLook"."scores" -> 'harm') IS NULL;
 ```
 
 **The SQL files are not the way back on live data.** `tests/scripts/rollback/slice8_*.sql` run newest first, after `ai_looks.sql` beside them: `wrong_lock_clears`, `was_up`, `child_safety`, `desk`, `moderation`, `record`, `staff_access`. The Worker goes back before any of them. Each refuses while its tables or columns hold anything, and on the live database they do. Emptying them to get past that deletes the Record and the suspensions, so it needs the owner's word (Gate 4).

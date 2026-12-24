@@ -23,7 +23,10 @@
   const wrong: CaseView = { ...view, notHarmAt: "2026-12-20T17:00:00Z", clearsAt: "2026-12-27T17:00:00Z" };
   const told: CaseView = { ...view, reportedAt: "2026-12-22T17:00:00Z", reportedBy: "Ava", reportNumber: "123456789" };
   // Our AI locked what somebody wrote. Plain words stand in for it.
-  const post: CaseView = { ...view, kind: "words", type: "txt", byAi: true, lockedBy: null, post: { kind: "reply", back: "up" } };
+  const place = { game: "Moon Hop", address: "/g/moon-hop/talks/sampletalk", answers: "Where is the last coin?" };
+  const post: CaseView = { ...view, kind: "words", type: "txt", byAi: true, lockedBy: null, facts: { ...facts, post: place }, post: { kind: "reply", back: "up" } };
+  // It was changed before our AI could lock it.
+  const older: CaseView = { ...post, wasUp: false, post: { kind: "review", back: "edited" }, facts: { ...facts, post: { ...place, address: "/g/moon-hop/reviews", answers: null } } };
   const wrote = "I found the last coin.\nIt is behind the waterfall, on the left.";
   const ask: BanAsk = { id: "k".repeat(24), kind: "ban", about: { id: view.uploaderId, name: row.name }, by: "Ava", mine: true, reason: "child_safety",
     why: "I reported it today.", at: "2026-12-22T17:30:00Z", seat: "own" };
@@ -58,9 +61,11 @@
 <Story asChild name="ChildSafety post shown"><ChildSafetyCase {onback} view={post} sample={{ wrote }} /></Story>
 <Story asChild name="ChildSafety post not harm"><ChildSafetyCase {onback} view={post} sample={{ ask: "not-harm" }} /></Story>
 <Story asChild name="ChildSafety post not harm, hidden for more"><ChildSafetyCase {onback} view={{ ...post, post: { kind: "talk", back: "down" } }} sample={{ ask: "not-harm" }} /></Story>
+<Story asChild name="ChildSafety post not harm, changed"><ChildSafetyCase {onback} view={older} sample={{ ask: "not-harm" }} /></Story>
 <Story asChild name="ChildSafety post not harm, deleted"><ChildSafetyCase {onback} view={{ ...post, post: { kind: "answer", back: "kept" } }} sample={{ ask: "not-harm" }} /></Story>
 <Story asChild name="ChildSafety post reported"><ChildSafetyCase {onback} view={{ ...post, reportedAt: told.reportedAt, reportedBy: told.reportedBy, reportNumber: told.reportNumber }} /></Story>
 <Story asChild name="ChildSafety post reported late"><ChildSafetyCase {onback} view={{ ...post, notHarmAt: wrong.notHarmAt, clearsAt: wrong.clearsAt }} sample={{ ask: "report", number: "123456789" }} /></Story>
+<Story asChild name="ChildSafety post reported late, changed"><ChildSafetyCase {onback} view={{ ...older, notHarmAt: wrong.notHarmAt, clearsAt: wrong.clearsAt }} sample={{ ask: "report", number: "123456789" }} /></Story>
 {#snippet putUp(sample?: { ask?: PutUp["kind"]; locked?: PutUp["kind"]; failed?: PutUp["kind"] }, owner = false)}
   <StaffPage title="Look up" room="find" back="/staff/find" phase="ready" {onback} blocked={!!sample?.ask}>
     <p>Sample Person</p>
