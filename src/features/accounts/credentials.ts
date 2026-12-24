@@ -13,6 +13,15 @@ import { hashNumber, typedNumber, isMadeUpNumber } from "./phone.ts";
 import { passwordChangedText } from "./text-words.ts";
 import { pickWords } from "../../lib/words/index.ts";
 
+/** What a proof is good for, and nothing else: a new phone, a new password, how you're paid, or the bank from one form. */
+type Purpose = "phone" | "reset" | "pay" | "bank";
+const TEN_MINUTES = 600_000;
+/** The provider's own bank form is open for half an hour, and it may ask for an ID too. */
+const BANK_FORM = 3_600_000;
+
+type Who = Pick<Viewer, "userId" | "sessionId">;
+type Answer = { outcome: string } | { outcome: string; proof: string };
+
 interface Dependencies {
   db: AccountDatabase;
   clock: Clock;
@@ -50,35 +59,81 @@ export function credentials({ db, clock, root, auth, limiter, send, codeFailure 
     return reason;
   }
 
-  return async (viewer: Viewer, address: string, step: string, field: (key: string) => string) => {
-    const { userId, sessionId } = viewer;
+  /** Someone's phone and password, and the proofs made with them. Null for an account that has no phone or no password, and `gone` for one that is leaving. */
+  async function proofsOf({ userId, sessionId }: Who) {
     const user = await rows.credentials(userId);
+    if (!user) return "gone" as const;
     const number = user.phoneNumber;
     const hash = user.accounts[0]?.password;
-    if (!secret || !number || !hash) return { outcome: "failed" };
+    if (!secret || !number || !hash) return null;
 
-    // A step can only continue in this session, with the same phone and password, for ten minutes.
-    const sign = (purpose: string, until: string) => createHmac("sha256", secret)
+    // A step can only continue in this session, with the same phone and password, until the proof runs out.
+    const sign = (purpose: Purpose, until: string) => createHmac("sha256", secret)
       .update(JSON.stringify([purpose, until, userId, sessionId, number, hash])).digest("hex");
-    function grant(purpose: string) {
-      const until = String(clock.epochMs() + 600000);
-      return { outcome: "ok", proof: until + "." + sign(purpose, until) };
+    return {
+      number, hash,
+      grant(purpose: Purpose, forMs = TEN_MINUTES) {
+        const until = String(clock.epochMs() + forMs);
+        return { outcome: "ok", proof: until + "." + sign(purpose, until) };
+      },
+      proved(purpose: Purpose, proof: string) {
+        const [until, signature] = proof.split(".");
+        return !!until && Number(until) > clock.epochMs() && !!signature && /^[a-f0-9]{64}$/.test(signature) &&
+          timingSafeEqual(Buffer.from(signature), Buffer.from(sign(purpose, until)));
+      },
+    };
+  }
+
+  /** Checks a password, with every limit a sign-in has. Null when it is right. */
+  async function wrongPassword({ number, hash }: { number: string; hash: string }, password: string, address: string) {
+    if (!password || password.length > 128) return "wrongpw";
+    if (!await hitPasswordChangeLimit(limits, number, address)) return "many";
+    if (!(await reserveSignInAttempt(guards, number)).allowed) return "locked";
+    if (!await (await auth().$context).password.verify({ hash, password })) {
+      await recordWrongPassword(guards, number);
+      return "wrongpw";
     }
-    function proved(purpose: string) {
-      const [until, signature] = field("proof").split(".");
-      return !!until && Number(until) > clock.epochMs() && !!signature && /^[a-f0-9]{64}$/.test(signature) &&
-        timingSafeEqual(Buffer.from(signature), Buffer.from(sign(purpose, until)));
-    }
+    await clearSignInFailures(guards, number);
+    return null;
+  }
+
+  async function textCode(number: string, address: string) {
+    const response = await send("request-password-reset", address, { phoneNumber: number });
+    return { outcome: response.ok ? "sent" : response.status === 429 ? "many" : "failed" };
+  }
+
+  /**
+   * "Is it you?", before anything about how someone is paid is changed. It is not a step of the function below, because the
+   * settings address runs whatever step it is sent, and nobody can be paid in production yet.
+   */
+  const pay = {
+    async sure(who: Who, address: string, said: { password: string } | { text: true } | { code: string }): Promise<Answer> {
+      const proofs = await proofsOf(who);
+      if (!proofs || proofs === "gone") return { outcome: proofs ?? "failed" };
+      if ("text" in said) return textCode(proofs.number, address);
+      const wrong = "code" in said ? await consume(proofs.number, said.code, true) : await wrongPassword(proofs, said.password, address);
+      return wrong && wrong !== "ok" ? { outcome: wrong } : proofs.grant("pay");
+    },
+    /** Whether a proof still stands. `expired` is one to ask for again, and `gone` an account that has started to leave. */
+    async checkProof(who: Who, purpose: "pay" | "bank", proof: string): Promise<"ok" | "expired" | "gone"> {
+      const proofs = await proofsOf(who);
+      return proofs === "gone" ? proofs : proofs?.proved(purpose, proof) ? "ok" : "expired";
+    },
+    /** The proof that saves the bank from a form this one opens, because the form can take longer than ten minutes. It does nothing else. */
+    async forBank(who: Who, proof: string) {
+      const proofs = await proofsOf(who);
+      return proofs && proofs !== "gone" && proofs.proved("pay", proof) ? proofs.grant("bank", BANK_FORM).proof : null;
+    },
+  };
+
+  async function change(viewer: Viewer, address: string, step: string, field: (key: string) => string): Promise<Answer> {
+    const proofs = await proofsOf(viewer);
+    if (!proofs || proofs === "gone") return { outcome: "failed" };
+    const { number, hash, grant } = proofs;
+    const proved = (purpose: Purpose) => proofs.proved(purpose, field("proof"));
     if (step === "current" || step === "password") {
-      const password = field("password");
-      if (!password || password.length > 128) return { outcome: "wrongpw" };
-      if (!await hitPasswordChangeLimit(limits, number, address)) return { outcome: "many" };
-      if (!(await reserveSignInAttempt(guards, number)).allowed) return { outcome: "locked" };
-      if (!await (await auth().$context).password.verify({ hash, password })) {
-        await recordWrongPassword(guards, number);
-        return { outcome: "wrongpw" };
-      }
-      await clearSignInFailures(guards, number);
+      const wrong = await wrongPassword(proofs, field("password"), address);
+      if (wrong) return { outcome: wrong };
       if (step === "current") return grant("phone");
     }
     if (step === "phone" || step === "confirm") {
@@ -103,10 +158,7 @@ export function credentials({ db, clock, root, auth, limiter, send, codeFailure 
       notice(number, pickWords().settings.changedText(baseURL));
       return { outcome: "saved" };
     }
-    if (step === "forgot") {
-      const response = await send("request-password-reset", address, { phoneNumber: number });
-      return { outcome: response.ok ? "sent" : response.status === 429 ? "many" : "failed" };
-    }
+    if (step === "forgot") return textCode(number, address);
     if (step === "check") {
       const outcome = await consume(number, field("code"), true);
       return outcome === "ok" ? grant("reset") : { outcome };
@@ -120,5 +172,6 @@ export function credentials({ db, clock, root, auth, limiter, send, codeFailure 
     await rows.clearPasswordAttempts(hashNumber(number, secret), address);
     notice(number, passwordChangedText(baseURL));
     return { outcome: "saved" };
-  };
+  }
+  return Object.assign(change, { pay });
 }
