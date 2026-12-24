@@ -46,7 +46,7 @@ export const words = {
     few: "Fewer than 10 players have it", fresh: "New", freshLine: "New game, so no numbers yet", test: "Only a test. Nothing is kept.",
   },
   own: {
-    line: "Only you see this.", count: (extras: number) => extras === 1 ? "1 extra" : `${extras} extras`, none: "None yet",
+    count: (extras: number) => extras === 1 ? "1 extra" : `${extras} extras`, none: "None yet",
     bought: (day: string) => `Bought ${day}`, play: "Play", gone: (game: string) => `${game}, not on Ruken any more`,
     everywhere: "Yours on every phone, tablet and computer you sign in on.", older: "Some things you own are for when you're older.",
   },
@@ -58,7 +58,7 @@ export const words = {
     until: (day: string) => `You're a member until ${day}`, untilLine: "Nothing more is charged. " + keeps,
     none: "Join Ruken to play", join: "Join Ruken", again: "Join again",
     cancel: {
-      go: "Cancel membership", ask: "Cancel your membership?", keep: "Keep my membership", sending: "Cancelling", failed, unsure, retry,
+      go: "Cancel membership", ask: "Cancel your membership?", keep: "Keep my membership", sending: "Cancelling", failed, unsure,
       paid: (day: string) => `You stay a member until ${day}, and nothing more is charged.`, paidLine: keeps + " Join again any time.",
       free: `Your membership ends now. ${keeps} Join again any time.`,
     },
@@ -67,7 +67,7 @@ export const words = {
       line: "It goes back to how you paid, and your membership ends now. Extras and season passes stay yours, and can't be refunded.",
       // Two payments for the same days, and only one goes back.
       lineStays: "It goes back to how you paid. Another payment covers these days, so you stay a member. Extras and season passes can't be refunded.",
-      yes: (price: string) => `Get my ${price} back`, sending: "Sending", failed, unsure, retry, back: "Back",
+      yes: (price: string) => `Get my ${price} back`, sending: "Sending", failed, unsure, back: "Back",
       started: "A refund has started, and isn't finished yet.",
       // The provider said no. Trying again starts a new one.
       refused: "Your money couldn't go back, so nothing changed. Try again later, or ask Help.",

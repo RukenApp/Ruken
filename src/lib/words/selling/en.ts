@@ -1,8 +1,7 @@
 // Every word a maker reads about extras, achievements and the Ruken kit, and the words of the check on them (Slice 9). The
 // players' are in ../store. Prices, days and percents come in already written for the person's language.
-const retry = "Try again";
 const connection = "Check your Wi-Fi or data, then try again.";
-const copy = "Copy", copied = "Copied", change = "Change";
+const change = "Change";
 const checked = "Changes are checked before players see them.";
 const send = "Send for a check";
 const asked = "We'll tell you in your Studio inbox when it's checked.";
@@ -10,8 +9,8 @@ const letters = (used: number, most: number) => `${used} of ${most} letters.`;
 const step = (now: number, all: number) => `Question ${now} of ${all}`;
 
 export const words = {
-  copy, copied, change, retry, connection, back: "Back", next: "Next", later: "Finish later", send, letters, step,
-  failed: "That didn't work. Try again.", undo: "Undo", missing: "This isn't here.", wait: "Wait a minute and try again.",
+  change, connection, back: "Back", next: "Next", later: "Finish later", send, letters, step,
+  failed: "That didn't work. Try again.", missing: "This isn't here.", wait: "Wait a minute and try again.",
   state: {
     draft: "Not finished", waiting: "Waiting for a check", sent_back: "Sent back", live: "Live", retired: "Retired",
     in_store: "In the store", over: "Season over", off: "Out of the store",
@@ -70,7 +69,7 @@ export const words = {
     tile: (live: number, waiting: number) => `${live} live${waiting ? ` · ${waiting} waiting for a check` : ""}`,
     full: "A game can have 100 achievements. Retired ones don't count.", failed: "Your achievements didn't load", have: "have it", fresh: "New", secret: (name: string) => `Secret: ${name}`,
     secretLine: "Hidden until a player earns it", kept: "Players who have it keep it", how: "How your game tells Ruken",
-    made: "New achievement", name: "What's it called?", code: "Its code:", codeLine: "Your game sends this when a player earns it.",
+    name: "What's it called?", code: "Its code:", codeLine: "Your game sends this when a player earns it.",
     earn: (name: string) => `How does a player earn "${name}"?`, earnHint: "Players see this under the name.",
     hide: (name: string) => `Keep "${name}" secret until a player earns it?`, hideYes: "Yes, keep it secret",
     hideYesLine: "Each player sees \"Secret\" until they earn it.", hideNo: "No, show it", hideNoLine: "Players see its name and how to get it.",

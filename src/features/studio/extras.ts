@@ -2,7 +2,7 @@ import { makeFormat } from "../../lib/words/format.ts";
 import type { SellingWords } from "../../lib/words/selling/index.ts";
 
 /** What a maker said about an extra. What they haven't said yet is null. `lastDay` is a day in Chicago, such as 2027-03-31. */
-export interface ExtraParts {
+interface ExtraParts {
   kind: "keep" | "pass";
   name: string | null;
   says: string | null;
