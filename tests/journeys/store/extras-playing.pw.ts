@@ -323,10 +323,10 @@ test("someone can tab to Close while a paused game keeps taking the focus", asyn
     expect(there).toBe(true);
     // The keys were steering. After a second without any, Enter presses, unless the game had the focus just then.
     await expect(screen(page)).toHaveAttribute("data-buying", "open");
-    await expect(async () => {
+    await expect.poll(async () => {
       await page.keyboard.press("Enter");
-      await expect(card(page)).toHaveCount(0, { timeout: 500 });
-    }).toPass();
+      return await card(page).count();
+    }).toBe(0);
     await waitForState(screen(page), "playing");
     expect(await mine(who)).toEqual([]);
   } finally { await who.cleanup(); }
