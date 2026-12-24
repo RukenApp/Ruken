@@ -200,6 +200,34 @@ test("a post somebody else decided says so, and a flood is closed with one press
   await expect(flood.getByRole("status")).toBeFocused();
 });
 
+test("a card about someone who posted a lot opens their account, or says that it is gone", async ({ page }) => {
+  await open(page, "Held AI isn't sure");
+  const there = page.locator('[data-flood="flood"]'), old = page.locator('[data-flood="flood-old"]'), gone = "This account is gone.";
+  await expect(there.getByRole("link", { name: "Open their account" })).toHaveAttribute("href", /^\/staff\/accounts\//);
+  await expect(there).not.toContainText(gone);
+  await expect(old.getByRole("link")).toHaveCount(0);
+  await expect(old).toContainText(gone);
+  await expect(button(old, "I've looked")).toBeVisible();
+});
+
+test("a press that failed isn't read as one more line about harm to a child", async ({ page }) => {
+  for (const story of ["FlaggedPosts failed", "FlaggedPosts limited", "HiddenPosts failed", "PostCase failed"]) {
+    await open(page, story);
+    const wrong = page.getByRole("alert").first(), harm = page.getByText(/^Could it harm a child\?/).first();
+    await expect(wrong, story).toBeVisible();
+    // Another colour, and a box of its own.
+    const look = (line: Locator) => line.evaluate((el) => { const { color, backgroundColor } = getComputedStyle(el); return { color, backgroundColor }; });
+    const [one, other] = [await look(wrong), await look(harm)];
+    expect(one.color, story).not.toBe(other.color);
+    expect(one.backgroundColor, story).not.toBe(other.backgroundColor);
+  }
+});
+
+test("a post our AI isn't sure about says so once", async ({ page }) => {
+  await open(page, "Held AI isn't sure");
+  expect((await flagged(page, "flag-reply").innerText()).match(/(not|wasn't) sure/gi)).toHaveLength(1);
+});
+
 test("the main button on a post goes the way our AI is sure of, and neither is one when it isn't, or when it said nothing", async ({ page }) => {
   await open(page, "Held AI isn't sure");
   await expect(button(flagged(page), "Take it down")).toHaveClass(/main/);
@@ -230,8 +258,9 @@ test("every button on a post says what to do when it could harm a child, for sta
     await open(page, story);
     for (const name of ["Take it down", "Leave it up"]) await expect(button(page, name), story).toHaveAccessibleDescription(says);
   }
-  // And on the card that asks why.
-  for (const [story, says] of [["Held take a post down", tell], ["Held take a post down owner", report], ["PostCase take down", tell]] as const) {
+  // And on the card that asks why, which has only the one button.
+  const here = tell.replace("Don't press these", "Don't take it down here");
+  for (const [story, says] of [["Held take a post down", here], ["Held take a post down owner", report], ["PostCase take down", here]] as const) {
     await open(page, story);
     await expect(button(page.getByRole("dialog"), "Take it down"), story).toHaveAccessibleDescription(says);
   }

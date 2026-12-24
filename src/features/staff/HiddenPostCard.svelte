@@ -3,13 +3,13 @@
   import { tick, untrack } from "svelte";
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
   import Button from "../../lib/ui/Button.svelte";
-  import FieldError from "../../lib/ui/FieldError.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
   import AIFinding from "./AIFinding.svelte";
   import HarmLine from "./HarmLine.svelte";
+  import PressError from "./PressError.svelte";
   import type { HiddenPost } from "./rooms/held.browser.ts";
   import { waited } from "./views.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
@@ -50,7 +50,7 @@
       {#if post.own}<p>{staff.own[post.own]}</p>
       {:else}
         <HarmLine id={stop} {owner} hidden />
-        {#if phase === "failed" || phase === "limited"}<FieldError text={phase === "limited" ? shell.limited : staff.failed} />{/if}
+        {#if phase === "failed" || phase === "limited"}<PressError text={phase === "limited" ? shell.limited : staff.failed} />{/if}
         <Button wide aria-describedby={stop} variant="quiet" state={stateOf("put-back")} busyWord={shell.saving} onclick={() => decide("put-back")}>{w.putBack}</Button>
         <Button wide aria-describedby={stop} state={stateOf("keep-hidden")} busyWord={shell.saving} onclick={() => decide("keep-hidden")}>{w.keepHidden}</Button>
       {/if}

@@ -74,13 +74,19 @@ test("the Ask box comes after what waits, and isn't the main button then", async
   await expect(go).toHaveClass(/main/);
 });
 
-for (const [name, more] of [["Desk nothing checks new posts", "Try again"], ["Desk nothing checks new posts and nothing to press", ""], ["Desk nothing checks new posts, no key", ""], ["Desk nothing checks new posts, and work waits", "Try again"]] as const)
+for (const name of ["Desk nothing checks new posts", "Desk nothing checks new posts, no credit", "Desk nothing checks new posts, no key", "Desk nothing checks new posts, and work waits"])
   test(`the Owner reads first that nothing checks new posts, and goes to Our AI from there: ${name}`, async ({ page }) => {
     await open(page, name);
     const red = page.getByRole("link", { name: /^Nothing is checking new posts/ }), watch = page.locator("[data-watch]");
     await expect(red).toHaveAttribute("href", "/staff/ai");
-    if (more) await expect(red).toContainText(more);
-    else await expect(red).not.toContainText("Try again");
+    // It leads to Our AI, where the button is, so it names none.
+    await expect(red).not.toContainText("Try again");
+    // What is wrong has a line of its own, and why comes under it.
+    expect(await red.evaluate((el) => {
+      const what = el.querySelector("b")!, why = document.createRange(), { top, height } = what.getBoundingClientRect();
+      why.selectNodeContents(what.parentElement!.lastChild!);
+      return why.getClientRects()[0]!.top > top + height / 2;
+    })).toBe(true);
     await expect(red).toBeInViewport({ ratio: 1 });
     // Before every tile, and not said twice.
     expect(await red.evaluate((el) => [...document.querySelectorAll("main .tile")].every((tile) => !!(el.compareDocumentPosition(tile) & Node.DOCUMENT_POSITION_FOLLOWING)))).toBe(true);
@@ -92,8 +98,23 @@ for (const [name, more] of [["Desk nothing checks new posts", "Try again"], ["De
 test("a Desk whose posts are still checked has no red line, whatever else stopped", async ({ page }) => {
   await open(page, "Desk ai stopped itself");
   await expect(page.getByRole("link", { name: /Nothing is checking new posts/ })).toHaveCount(0);
-  await expect(page.locator("[data-watch]")).toContainText("it stopped its full check of posts");
+  await expect(page.locator("[data-ai-stopped]")).toContainText("it stopped its full check of posts");
   await expect(page.getByText("Nothing is waiting for you right now.")).toBeVisible();
+});
+
+test("what our AI stopped has a card of its own, which names the button and leads to Our AI", async ({ page }) => {
+  await page.route("**/staff/ai", (route) => route.fulfill({ contentType: "text/html", body: "" }));
+  await open(page, "Desk ai stopped itself");
+  const card = page.locator(".tile", { has: page.locator("[data-ai-stopped]") });
+  await expect(card.getByRole("heading")).toHaveText("Our AI");
+  for (const name of ["Try again: helping staff", "Try again: posts"]) await expect(card).toContainText(`press "${name}" in Our AI.`);
+  await expect(page.locator("[data-watch]")).not.toContainText("Our AI");
+  await card.getByRole("button", { name: "Open" }).click();
+  await page.waitForURL("**/staff/ai");
+  // An account that can't be deleted isn't our AI's doing.
+  await open(page, "Desk an account can't be deleted");
+  await expect(page.locator("[data-watch]")).toContainText("An account that should be deleted by now is still here.");
+  await expect(page.locator("[data-ai-stopped]")).toHaveCount(0);
 });
 
 for (const [width, height] of [[360, 640], [844, 390], [667, 330]] as const)

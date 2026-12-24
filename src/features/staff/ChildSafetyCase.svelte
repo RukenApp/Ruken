@@ -32,8 +32,8 @@
   const ofPost = words.childSafety.ofPost, w = $derived({ ...words.childSafety, ...view.post && ofPost, ...view.post && !view.wasUp && ofPost.older });
   const thing = $derived(view.post ? words.queue.kinds[view.post.kind] : w.kinds[view.kind]);
   let picture = $state(start.sample?.picture), wrote = $state(start.sample?.wrote), number = $state(start.sample?.number ?? ""), wrong = $state("");
-  /** The words were on this page since it was opened. Nobody says what words are that they haven't read, and the server refuses it too. */
-  let read = $state(start.sample?.wrote !== undefined);
+  /** The picture or the words were on this page since it was opened. Nobody says what a thing is that they haven't seen, and the server refuses it too. */
+  let seen = $state(start.sample?.picture !== undefined || start.sample?.wrote !== undefined);
   let ask = $state(start.sample?.ask), busy = $state<Ask | "show" | undefined>(), problem = $state(start.sample?.failed ?? ""), showProblem = $state("");
   /** What this person answered here, before the page is opened again. */
   let closing = $state(false), answer = $state<"reported" | NotHarm | undefined>(start.sample?.answer), opener: HTMLElement | null = null, outcome = $state<HTMLElement>();
@@ -75,10 +75,10 @@
     ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
   const said = (status: number) => status === 409 ? words.shell.changed : status === 429 ? words.shell.limited : words.failed;
 
-  /** What a refusal says: another case about the same picture was reported, or the words were never shown. Any other has no words of its own. */
+  /** What a refusal says: another case about the same picture was reported, or this one was never opened. Any other has no words of its own. */
   async function refusal(response: Response) {
     const why = response.status === 409 && (await response.json().catch(() => null) as { result?: string } | null)?.result;
-    return why === "already" ? w.already : why === "unseen" ? ofPost.readFirst : said(response.status);
+    return why === "already" ? w.already : why === "unseen" ? w.readFirst : said(response.status);
   }
 
   async function show() {
@@ -89,11 +89,11 @@
       const response = await post({ do: "show" });
       if (!response.ok) showProblem = response.status === 409 || response.status === 429 ? said(response.status) : w.showFailed;
       // Words are only ever text, so nothing in them is drawn, followed or run.
-      else if (view.post) {
-        wrote = await response.text();
-        read = true;
+      else {
+        if (view.post) wrote = await response.text();
+        else picture = URL.createObjectURL(await response.blob());
+        seen = true;
       }
-      else picture = URL.createObjectURL(await response.blob());
     } catch { showProblem = w.showFailed; }
     busy = undefined;
   }
@@ -173,8 +173,8 @@
         <a class="go" href={TIP_LINE.address} target="_blank" rel="noopener noreferrer">{w.go}</a>
         <p class="hint">{w.newTab} <a href="tel:+{TIP_LINE.phone.replaceAll("-", "")}"><span>{w.call} <span class="phone">{TIP_LINE.phone}</span></span></a></p>
         {@render tipNumber()}
-        {#if !view.post || read}<Button wide variant="plain" state={busy === "not-harm" ? "busy" : busy ? "disabled" : "rest"} busyWord={words.shell.saving} onclick={event => open(event, "not-harm")}>{w.wrong}</Button>
-        {:else}<p class="hint">{ofPost.readFirst}</p>{/if}
+        {#if seen}<Button wide variant="plain" state={busy === "not-harm" ? "busy" : busy ? "disabled" : "rest"} busyWord={words.shell.saving} onclick={event => open(event, "not-harm")}>{w.wrong}</Button>
+        {:else}<p class="hint">{w.readFirst}</p>{/if}
       {/if}
     </Tile></div>
     {#if reported && view.standing && facts}<CloseForGood id={view.id} account={view.uploaderId} name={facts.name} standing={view.standing} sample={start.sample?.close} bind:asking={closing} />{/if}

@@ -231,6 +231,11 @@ async function wrongCall(page: Page, browser: Browser, info: TestInfo, checked: 
     const shown = owner.page.locator('[data-staff-room="child_safety"]'), wrong = press(shown, "This isn't harm");
     await waitForState(shown, "ready");
     await expect(shown.locator("dl div", { hasText: "Was it up before" }).locator("dd")).toHaveText("Yes");
+    // Nobody says what a picture is that they haven't seen, and the server refuses it too.
+    await expect(wrong).toHaveCount(0);
+    const early = await owner.page.request.post("/api/staff/child-safety/" + id, { headers, data: { do: "not-harm", gone: false } });
+    expect([early.status(), await early.json()]).toEqual([409, { result: "unseen" }]);
+    await press(shown, "Show the picture").click();
     // The card opens and closes by the pad, and gives its button the focus back.
     await wrong.focus();
     await pressPad(owner.page, PAD.a);

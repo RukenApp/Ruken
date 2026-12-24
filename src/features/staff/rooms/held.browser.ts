@@ -32,7 +32,10 @@ export interface FlaggedPost {
   id: string; kind: PostKind; name: string; game: string; title: string | null; words: string | null; to: string | null;
   since: string; version: string; ai: AiView; own: Own;
 }
-/** Someone who posted more in a day than our AI looks at in full. `account` is where theirs opens, for someone who may look one up. */
+/**
+ * Someone who posted more in a day than our AI looks at in full. `account` is where theirs opens. Whoever may open Held may look one up,
+ * so null is an account that is gone.
+ */
 export interface Flood { id: string; name: string; account: string | null; n: number; since: string; own: Own }
 /** What our AI asks a person, shown before the first page of the rest too. `more`: there are more than fit. */
 export interface Flagged { posts: FlaggedPost[]; floods: Flood[]; more: boolean }

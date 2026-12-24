@@ -45,14 +45,15 @@ const locks: Drive[] = [
 ];
 /**
  * The Owner's answer to a case that is open. Its move isn't marked as finished: a wrong call marks that first, in a commit of its
- * own, which would stay when the line can't be kept.
+ * own, which would stay when the line can't be kept. `looked` is one whose picture the Owner has opened, as a wrong call needs.
  */
-const answer = (action: string, body: object, rest: Partial<Drive> = {}, says: Partial<Made> = {}): Drive => ({
+const answer = (action: string, body: object, rest: Partial<Drive> = {}, says: Partial<Made> = {}, looked = false): Drive => ({
   press: "POST /api/staff/child-safety/[id=id]", action, room: "child_safety", limit: "api:staff:child-safety:", ...rest, make: async db => {
     const { id: subjectId, key, ownerId: uploaderId } = await picture(db, "held"), lockedKey = `locked/${subjectId}.jpg`, at = new Date();
     await db.mediaCheck.delete({ where: { id: subjectId } });
     await files.put(lockedKey, new Uint8Array([255, 216, 255]));
     const { id } = await db.childSafetyCase.create({ data: { kind: "photo", subjectId, key, lockedKey, wasUp: false, uploaderId, facts: {}, lockedAt: at, lockedById: "job-checker" } });
+    if (looked) await db.staffRecord.create({ data: { at, actor: "person", actorId: "job-owner", job: "owner", action: "child_safety.show", room: "child_safety", subjectKind: "child_safety", subjectId: id } });
     return { params: { id }, body, subject: { kind: "child_safety", id }, ...says };
   },
 });
@@ -66,5 +67,5 @@ const flood: Drive = { press: "POST /api/staff/held/[id=id]", action: "held.seen
 
 /** Unit H's presses. */
 export const drives: Drive[] = [...locks, flood, answer("child_safety.show", { do: "show" }, { again: true, alone: true }),
-  answer("child_safety.report", { do: "report", number: "12345" }, { status: 204 }), answer("child_safety.not_harm", { do: "not-harm", gone: false }, {}, { detail: { back: true } }),
+  answer("child_safety.report", { do: "report", number: "12345" }, { status: 204 }), answer("child_safety.not_harm", { do: "not-harm", gone: false }, {}, { detail: { back: true } }, true),
   held("held.show", { do: "show" }), held("held.keep_out", { do: "keep-out", reason: "scam" }, "scam")];

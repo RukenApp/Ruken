@@ -44,8 +44,8 @@
 <Story asChild name="ChildSafety case little known"><ChildSafetyCase {onback} view={bare} /></Story>
 <Story asChild name="ChildSafety case shown"><ChildSafetyCase {onback} {view} sample={{ picture }} /></Story>
 <Story asChild name="ChildSafety case sure"><ChildSafetyCase {onback} {view} sample={{ ask: "report", number: "123456789" }} /></Story>
-<Story asChild name="ChildSafety case not harm"><ChildSafetyCase {onback} {view} sample={{ ask: "not-harm" }} /></Story>
-<Story asChild name="ChildSafety case not harm, account gone"><ChildSafetyCase {onback} view={{ ...view, standing: null, pageGone: true }} sample={{ ask: "not-harm" }} /></Story>
+<Story asChild name="ChildSafety case not harm"><ChildSafetyCase {onback} {view} sample={{ picture, ask: "not-harm" }} /></Story>
+<Story asChild name="ChildSafety case not harm, account gone"><ChildSafetyCase {onback} view={{ ...view, standing: null, pageGone: true }} sample={{ picture, ask: "not-harm" }} /></Story>
 <Story asChild name="ChildSafety case failed"><ChildSafetyCase {onback} {view} sample={{ number: "123456789", failed: "We couldn’t confirm your decision. Try again." }} /></Story>
 <Story asChild name="ChildSafety case reported"><ChildSafetyCase {onback} view={told} /></Story>
 <Story asChild name="ChildSafety case closing"><ChildSafetyCase {onback} view={told} sample={{ close: { typed: "I reported it today." } }} /></Story>

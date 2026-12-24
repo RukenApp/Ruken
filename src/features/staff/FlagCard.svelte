@@ -3,7 +3,6 @@
   import { tick, untrack } from "svelte";
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
   import Button from "../../lib/ui/Button.svelte";
-  import FieldError from "../../lib/ui/FieldError.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
   import { getWords } from "../../lib/ui/words.ts";
@@ -12,6 +11,7 @@
   import AIFinding from "./AIFinding.svelte";
   import { leadOf } from "./finding.ts";
   import HarmLine from "./HarmLine.svelte";
+  import PressError from "./PressError.svelte";
   import type { FlaggedPost } from "./rooms/held.browser.ts";
   import { waited } from "./views.ts";
 
@@ -72,7 +72,7 @@
       {#if post.own}<p>{staff.own[post.own]}</p>
       {:else}
         <HarmLine id={stop} {owner} />
-        {#if phase === "failed" || phase === "limited"}<FieldError text={phase === "limited" ? shell.limited : staff.failed} />{/if}
+        {#if phase === "failed" || phase === "limited"}<PressError text={phase === "limited" ? shell.limited : staff.failed} />{/if}
         <Button wide aria-describedby={stop} variant={lead === "leave" ? "main" : "quiet"} state={stateOf("leave-up")} busyWord={shell.saving} onclick={event => { opener = event.currentTarget as HTMLElement; decide("leave-up", null); }}>{staff.leave}</Button>
         <Button wide aria-describedby={stop} variant={lead === "down" ? "main" : "quiet"} state={stateOf("take-down")} busyWord={shell.saving} onclick={take}>{staff.down}</Button>
       {/if}

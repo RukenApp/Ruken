@@ -209,7 +209,7 @@
       .filter(({ value }) => value !== "unsafe" || links)} />
 {/if}
 {#if taking}
-  <ReasonCard title={whyDown} lines={[w.flags.tell]} warning={view.owner ? w.harm.postOwner : w.harm.post} go={down} reasons={Object.entries(reasons).map(([value, title]) => ({ value, title }))} bind:reason={why} onpick={answerWhy} onclose={() => answerWhy(null)} />
+  <ReasonCard title={whyDown} lines={[w.flags.tell]} warning={view.owner ? w.harm.postOwner : w.harm.postDown} go={down} reasons={Object.entries(reasons).map(([value, title]) => ({ value, title }))} bind:reason={why} onpick={answerWhy} onclose={() => answerWhy(null)} />
 {/if}
 {#key toast}{#if toast}<Toast message={toast.message} kind={toast.kind} place={cards.length ? "top" : "bottom"} onretry={toast.retry} stays={!!start.sample?.said} />{/if}{/key}
 

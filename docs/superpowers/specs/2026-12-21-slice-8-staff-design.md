@@ -482,6 +482,8 @@ stateDiagram-v2
 
    **A report can still come.** The report is made outside Ruken, so the card asks first: `Only if you haven't reported it. If you have, go back and type the number.` It doesn't open while the number box has text. Until the case is cleared, the Owner can also type the number on a case called a mistake. Then the wrong call leaves the row, the case stands as reported and is never cleared, the picture comes off the page or out of Held, and its file is locked again. The `child_safety.not_harm` line stays in the Record. A picture that one case reported can't go back to Held by another.
 
+   **Only someone who opened the picture can say it isn't harm.** Until then the page has no button for it and says `If you think it isn't harm, show the picture first.` The server asks the Record for that person's own `child_safety.show` line on the case, before anything moves. Without one the answer is `409` and `unseen`, and nothing changes.
+
    **The press says what was shown.** `not-harm` is sent with `gone`, whether their page was gone when the case was opened. Without it the answer is `400`, and when it is no longer so, `409` inside the transaction, so an old tab changes nothing.
 
    **Those decided before this keep everything.** They have no `clearsAt`, nor has one that an older Worker writes while it still runs, and neither the job, nor opening it, nor a report changes them. What becomes of them is the owner's to decide.
@@ -533,7 +535,7 @@ The map leaves these to this spec. `sure` is 0 to 100.
 |---|---|---|
 | 90 to 100 | `Sure` | on a reported post with verdict `no`, at 95 or over: an AI hide (6.3) |
 | 60 to 89 | `Fairly sure` | sorts the queue; nothing else |
-| 0 to 59 | `Not sure` | the case reads `AI wasn't sure` |
+| 0 to 59 | `Not sure` | a person decides, and no button stands out |
 
 `AIFinding` shows on a case: what it saw, the word, and what it would do. It is advice. On a report and a held picture, **a person presses every button**. On a game the AI may only turn down an obvious no (6.3.1).
 

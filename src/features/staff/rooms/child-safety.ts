@@ -56,7 +56,7 @@ export async function openedCase(access: Access, id: string, root: Pick<App.Loca
 /**
  * Shows the picture or the words, keeps the tip line's number, or answers that it isn't harm. That last one says whether their
  * page, or the post, was shown as `gone`, because it decides what happens. A tab from before it was asked for is refused, and so is
- * someone who never opened the words they answer about.
+ * someone who never opened the picture or the words they answer about.
  */
 export const answerCase: PressRun = async (access, { do: action, number, gone, ...rest }, { params, locals }) => {
   const id = params.id ?? "", { files } = locals.root, cases = safetyRows(), by = pressOf(access);
@@ -75,7 +75,7 @@ export const answerCase: PressRun = async (access, { do: action, number, gone, .
   }
   const places = await cases.places(id);
   if (!places) return empty(STATUS.gone);
-  // Only what opens is written down as shown: nobody may say "not harm" about words they couldn't read.
+  // Only what opens is written down as shown: nobody may say "not harm" about what they couldn't see.
   const file = await lockedFile(files, places);
   if (!file) return empty(STATUS.no_file);
   const shown = await cases.show(id, by);

@@ -4,7 +4,7 @@ import { prisma } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import type { Decider } from "../actions/actions.ts";
-import { appendRecord, type Press } from "../record/record.ts";
+import { appendRecord, wasShown, type Press } from "../record/record.ts";
 import { bringBack, keepLocked, quarantine } from "./move.ts";
 import type { CaseRow, PostFacts, SafetyCase, SafetyFacts, SafetyKind } from "./ports.ts";
 
@@ -145,12 +145,15 @@ const stillHeld = (tx: Tx) => async () => { await tx.$queryRaw`SELECT 1`; };
 
 /**
  * Says that an open case's file is on the move, in a commit of its own, before it is copied back. Whatever then stops the
- * answer, the hourly job finds the case and takes the second copy away. False, and nothing written, for someone taken off staff.
+ * answer, the hourly job finds the case and takes the second copy away. Nothing is written for someone taken off staff (`off`), or
+ * for someone who never opened the picture of a case that waits, so they can't know that it isn't harm (`unseen`).
  */
-export const startReturn = (id: string, by: Decider, db = prisma()) => db.$transaction(async tx => {
-  if (!await by.still(tx)) return false;
+export const startReturn = (id: string, by: Decider, db = prisma()) => db.$transaction(async (tx): Promise<"done" | "off" | "unseen"> => {
+  if (!await by.still(tx)) return "off";
+  // One that has an answer says so itself, after this.
+  if (await tx.childSafetyCase.count({ where: { id, ...open } }) && !await wasShown(tx, id, by.actorId)) return "unseen";
   await tx.childSafetyCase.updateMany({ where: { id, ...open, settledAt: { not: null } }, data: { settledAt: null } });
-  return true;
+  return "done";
 });
 
 /** A case that waits for an answer, held. Null once it has one. */

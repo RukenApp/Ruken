@@ -169,9 +169,9 @@
 <Story asChild name="Desk morning">{@render desk({ ...shell("owner"), unreported: { count: 1, since: "2026-12-17T14:00Z", now: queue.now } }, { rows: morning, solo: true })}</Story>
 <Story asChild name="Desk owner away">{@render desk(shell("owner"), { rows: [due("owner", 2)], away: { who: "own", owner: "Ava", until: "2026-12-28T06:00Z", cover: "Sam" }, watch: { shut: null, stopped: ["pictures", "refused"],
   signIns: [{ name: "Sam", at: ["2026-12-17T15:02Z", "2026-12-16T21:40Z"] }, { name: null, at: ["2026-12-17T14:00Z"] }], locked: [{ name: "Rae", at: "2026-12-17T16:12Z" }], looks: [{ id: "k", name: "Kai", n: 34 }] } })}</Story>
-<Story asChild name="Desk nothing checks new posts">{@render desk(shell("owner"), { watch: { shut: "key_again", stopped: [], signIns: [], locked: [], looks: [] } })}</Story>
-<Story asChild name="Desk nothing checks new posts, and work waits">{@render desk(shell("owner"), { rows: morning, watch: { shut: "key_again", stopped: ["staff"], signIns: [], locked: [], looks: [] } })}</Story>
-<Story asChild name="Desk nothing checks new posts and nothing to press">{@render desk(shell("owner"), { watch: { shut: "money", stopped: [], signIns: [], locked: [], looks: [] } })}</Story>
+<Story asChild name="Desk nothing checks new posts">{@render desk(shell("owner"), { watch: { shut: "key", stopped: [], signIns: [], locked: [], looks: [] } })}</Story>
+<Story asChild name="Desk nothing checks new posts, and work waits">{@render desk(shell("owner"), { rows: morning, watch: { shut: "key", stopped: ["staff"], signIns: [], locked: [], looks: [] } })}</Story>
+<Story asChild name="Desk nothing checks new posts, no credit">{@render desk(shell("owner"), { watch: { shut: "money", stopped: [], signIns: [], locked: [], looks: [] } })}</Story>
 <Story asChild name="Desk nothing checks new posts, no key">{@render desk(shell("owner"), { watch: { shut: "none", stopped: [], signIns: [], locked: [], looks: [] } })}</Story>
 <Story asChild name="Desk an account can't be deleted">{@render desk(shell("owner"), { watch: { shut: null, stopped: ["purge"], signIns: [], locked: [], looks: [] } })}</Story>
 <Story asChild name="Desk nobody signed in">{@render desk(shell("owner"), { watch: { shut: null, stopped: [], signIns: [], locked: [], looks: [] } })}</Story>

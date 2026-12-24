@@ -42,7 +42,7 @@
     {#if over}<p role="status" tabindex="-1" bind:this={said}>{over}</p>
     {:else}
       <p>{w.flags.floodLine}</p>
-      {#if flood.account}<div><Row icon="you" title={staff.openAccount} href={flood.account} /></div>{/if}
+      {#if flood.account}<div><Row icon="you" title={staff.openAccount} href={flood.account} /></div>{:else}<p>{w.flags.noAccount}</p>{/if}
       {#if flood.own}<p>{staff.own[flood.own]}</p>
       {:else}
         {#if phase === "failed" || phase === "limited"}<FieldError text={phase === "limited" ? shell.limited : staff.failed} />{/if}

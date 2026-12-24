@@ -4,7 +4,6 @@
   import Button from "../../lib/ui/Button.svelte";
   import Card from "../../lib/ui/Card.svelte";
   import ChoiceList from "../../lib/ui/ChoiceList.svelte";
-  import FieldError from "../../lib/ui/FieldError.svelte";
   import Row from "../../lib/ui/Row.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
@@ -15,6 +14,7 @@
   import AIFinding from "./AIFinding.svelte";
   import { leadOf } from "./finding.ts";
   import HarmLine from "./HarmLine.svelte";
+  import PressError from "./PressError.svelte";
   import StaffPage from "./StaffPage.svelte";
   import { momentOf, visit, type ReportedPost } from "./views.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
@@ -101,7 +101,7 @@
         {:else if view.own}<p>{w.own[view.own]}</p>
         {:else}
           <HarmLine id={stop} owner={view.owner} />
-          {#if !taking && phase === "failed"}<FieldError text={w.failed} />{/if}
+          {#if !taking && phase === "failed"}<PressError text={w.failed} />{/if}
           <Button wide aria-describedby={stop} variant={lead === "leave" ? "main" : "quiet"} state={busy && active !== "take-down" ? "busy" : busy ? "disabled" : "rest"} onclick={() => decide("leave-up")}>{w.leave}</Button>
           <Button wide aria-describedby={stop} variant={lead === "down" ? "main" : "quiet"} state={busy ? "disabled" : "rest"} onclick={openTakeDown}>{w.down}</Button>
         {/if}
@@ -114,8 +114,8 @@
           <ChoiceList label={w.reason} {choices} bind:value={reason} />
         </div>
         {#snippet actions()}
-          <HarmLine id="{stop}-why" owner={view.owner} />
-          {#if phase === "failed"}<FieldError text={w.failed} />{/if}
+          <HarmLine id="{stop}-why" owner={view.owner} down />
+          {#if phase === "failed"}<PressError text={w.failed} />{/if}
           <Button wide aria-describedby="{stop}-why" variant="danger" state={busy && active === "take-down" ? "busy" : !reason || busy ? "disabled" : "rest"}
             onclick={() => decide("take-down")}>{w.down}</Button>
         {/snippet}
