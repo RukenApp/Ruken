@@ -23,7 +23,7 @@ export type SafetyCase = CaseRow & {
   sentAt: string | null;
   /**
    * It was on their page when it was locked, so others could have seen it. False for words is a post that was changed or deleted
-   * between our AI's look and the lock: the case has the copy, and nothing was hidden for it.
+   * between our AI's look and the hide: the case has the copy, and holds nothing. Saying those words again gets a case that does.
    */
   wasUp: boolean;
   /** Null once they were cleared. */

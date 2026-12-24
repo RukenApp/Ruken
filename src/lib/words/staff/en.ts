@@ -161,6 +161,7 @@ export const words = {
     stopped: {
       words: stopped.words + thenAgain, pictures: stopped.pictures + thenAgain, staff: stopped.staff + thenAgain,
       rest_money: stopped.rest_money + thenAgain, rest_key: stopped.rest_key + thenAgain,
+      purge: "An account that should be deleted by now is still here. Something they wrote could harm a child, and we have no locked copy of it yet. We try every hour. If this stays, our file storage may be down.",
       refused: "Our AI gave no answer we could use 5 times in a row. While that goes on, it takes breaks of 10 minutes and our free checker looks at new posts.",
     },
     // The red line at the top. It goes once a look gives an answer again, or after a day in which nobody was asked.
@@ -444,23 +445,24 @@ export const words = {
     closeTitle: "The account", closeGo: "Close the account for good", closeLine: "If you close it, they read that they broke our rules. Nothing they see says what you reported.",
     closeWhy: "The second person can't open this case, so say enough for them to answer.",
     byAi: "our AI",
-    // What the same page says of a post, where it isn't a picture. `up`, `down`, `edited` and `kept` are what became of it.
+    // What the same page says of a post, where it isn't a picture. `up`, `down`, `edited`, `stays` and `kept` are what became of it.
     ofPost: {
       show: "Show the words", hide: "Hide them", picture: "The locked words",
       hidden: "Our AI hid this. Nobody else can see it now.", readFirst: "If you think it isn't harm, show the words first.", putBack: "Put it back up",
       sureLate: "If the post is up, we hide it again, whatever it says now. If it says something new, we lock a copy of that too, as a case of its own.",
       late: "Did you report it after all? Type the number while the details are still here. If the post is up, we hide it again, and we keep everything.",
       up: "The post is back up.", down: "Closed. The post stays hidden for another reason.", kept: "Closed. The post was deleted, so our copy stays locked until we delete it.",
-      edited: "Closed. The post says something else now, so it stays as it is.",
+      edited: "Closed. The post says something else now, so it stays as it is.", stays: "Closed. The post says these words again, and it stays up.",
       after: {
         up: "The post goes back up at once, just as it was.", down: "The post was hidden for another reason too, so it stays hidden.",
         kept: "The post was deleted, so nothing goes back up. We delete our copy with the details.",
         edited: "The post says something else now, so it stays as it is. We delete our copy with the details.",
+        stays: "The post says these words again, and it stays up. We delete our copy with the details.",
       },
-      // A post that was changed or deleted before our AI could lock it. We have the copy, and hid nothing for it.
+      // A post that was changed or deleted before our AI could hide it. We have the copy, and hide the post only if it says that again.
       older: {
-        wasHeld: "Yes, until it was changed or deleted", sureLate: "The post was changed or deleted before we locked this, so we hide nothing.",
-        late: "Did you report it after all? Type the number while the details are still here. We keep everything. The post was changed or deleted before we locked this, so we hide nothing.",
+        wasHeld: "Yes, until it was changed or deleted", sureLate: "The post was changed or deleted before we locked this. We hide it only if it says these words again.",
+        late: "Did you report it after all? Type the number while the details are still here. We keep everything. The post was changed or deleted before we locked this. We hide it only if it says these words again.",
       },
     },
   },

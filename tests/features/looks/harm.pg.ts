@@ -227,6 +227,51 @@ for (const kind of KINDS) it(`keeps what a ${kind} said before it was changed, f
   expect([await whole(kind, id), await told(by), (await casesOf(id)).length]).toEqual([before, [], 1]);
 });
 
+for (const kind of KINDS) it(`hides a ${kind} that says the locked words again, in a case of its own, and says so before the Owner answers`, async () => {
+  const by = await person(), wrote = `[child 90] [scam 97] Free coins ${++made} for all of you`, id = await post(kind, by, wrote);
+  const first = await locked(id, once(() => mark(kind, id, { changedAt: new Date() }, "Something else")));
+  await mark(kind, id, { changedAt: new Date() }, wrote);
+  // The save's own run, or the hourly job, still has to come by.
+  expect(await open(first.id)).toMatchObject({ wasUp: false, post: { kind, back: "stays" } });
+  await sweep();
+  const [, second, ...more] = await casesOf(id);
+  expect([more, second, await copyOf(second!), await reads(kind, id, by, wrote), await told(by)]).toMatchObject([[], { lockedById: "ai", wasUp: true, aiCallId: null }, wrote, ["checking", false], [HID]]);
+  expect([await open(first.id), await open(second!.id)]).toMatchObject([{ post: { back: "down" } }, { post: { back: "up" } }]);
+  // One "not harm" is about the words, so nothing hides them for the older case. With no answer about them, our AI looks at the rest.
+  await openWords(second!.id);
+  expect(await said(second!.id, notHarm)).toEqual([200, { result: "up" }]);
+  await sweep();
+  expect([await open(first.id), await reads(kind, id, by, wrote), await db.aiFlag.findMany()]).toMatchObject([{ post: { back: "stays" } }, [false, true], [{ kind, thingId: id, reason: "scam", decidedAt: null }]]);
+  // A report of the same words does, for good, and they need no third copy.
+  expect(await said(first.id, report)).toEqual([204, null]);
+  await sweep();
+  expect([await reads(kind, id, by, wrote), (await casesOf(id)).length, files.keys().length]).toEqual([["checking", false], 2, 2]);
+});
+
+for (const late of [false, true]) it(`hides a post that says the reported words again, when the Owner reports them ${late ? "after all" : "at once"}`, async () => {
+  const by = await person(), wrote = words(), id = await post("talk", by, wrote);
+  const first = await locked(id, once(() => mark("talk", id, { changedAt: new Date() }, "Something else")));
+  await mark("talk", id, { changedAt: new Date() }, wrote);
+  if (late) expect(await said(first.id, notHarm)).toEqual([200, { result: "stays" }]);
+  expect(await said(first.id, report)).toEqual([204, null]);
+  const [, second, ...more] = await casesOf(id);
+  expect([more, second, await copyOf(second!), await reads("talk", id, by, wrote), await told(by)]).toMatchObject([[], { lockedById: "ava", wasUp: true }, wrote, ["checking", false], [HID]]);
+  // The words are reported, so the other answer about their second copy shows nothing.
+  await openWords(second!.id);
+  expect([await said(second!.id, notHarm), await reads("talk", id, by, wrote), await told(by)]).toEqual([[200, { result: "down" }], ["checking", false], [HID]]);
+});
+
+it("leaves words up that come back after the Owner said they aren't harm, and asks staff about the rest of them", async () => {
+  const by = await person(), wrote = `[child 90] [scam 97] Free coins ${++made} for all of you`, id = await post("talk", by, wrote);
+  const row = await locked(id, once(() => mark("talk", id, { changedAt: new Date() }, "Something else")));
+  expect(await said(row.id, notHarm)).toEqual([200, { result: "edited" }]);
+  await mark("talk", id, { changedAt: new Date() }, wrote);
+  await wanted("talk", id, by);
+  await sweep();
+  expect([await reads("talk", id, by, wrote), await told(by), (await casesOf(id)).length]).toEqual([[false, true], [], 1]);
+  expect(await db.aiFlag.findMany()).toMatchObject([{ kind: "talk", thingId: id, reason: "scam", decidedAt: null }]);
+});
+
 for (const kind of KINDS) it(`asks staff about all else our AI said of a ${kind} once the Owner says that it isn't harm to a child`, async () => {
   const by = await person(), wrote = `[child 90] [scam 97] Free coins ${++made} for all of you`, id = await post(kind, by, wrote), row = await locked(id);
   expect(await db.aiFlag.count()).toBe(0);
@@ -386,7 +431,7 @@ it("never takes the word of an Owner who didn't open these words that they aren'
 
 it("takes no answer from someone taken off staff after they pressed", async () => {
   const by = await person(), wrote = words(), row = await locked(await post("review", by, wrote)), gone = { ...pressBy("ava"), still: async () => false };
-  expect([await returnWords(row.id, false, gone), await reportWords(row.id, report.number, gone, { files, looks })]).toEqual(["off", "off"]);
+  expect([await returnWords(row.id, false, gone, { looks }), await reportWords(row.id, report.number, gone, { files, looks })]).toEqual(["off", "off"]);
   expect([await caseOf(row.id), await reads("review", row.subjectId, by, wrote)]).toEqual([row, ["checking", false]]);
 });
 

@@ -115,7 +115,7 @@ test("words that wouldn't open leave no way to say they aren't harm, and a refus
 test("a case says that our AI hid the post only while that alone keeps it from others", async ({ page }) => {
   const line = room(page).getByText("Our AI hid this. Nobody else can see it now.", { exact: true });
   for (const [story, shows] of [["ChildSafety post", 1], ["ChildSafety post shown", 1], ["ChildSafety post reported", 1], ["ChildSafety post put back up", 0], ["ChildSafety post not harm, hidden for more", 0],
-    ["ChildSafety post not harm, changed", 0], ["ChildSafety post not harm, deleted", 0], ["ChildSafety post reported late", 0], ["ChildSafety case", 0]] as const) {
+    ["ChildSafety post not harm, changed", 0], ["ChildSafety post not harm, says it again", 0], ["ChildSafety post not harm, deleted", 0], ["ChildSafety post reported late", 0], ["ChildSafety case", 0]] as const) {
     await open(page, story);
     await expect(line, story).toHaveCount(shows);
   }
@@ -127,6 +127,7 @@ test("a post that isn't harm says what becomes of it before and after, and sends
     ["ChildSafety post not harm", "up", "The post goes back up at once, just as it was.", "The post is back up."],
     ["ChildSafety post not harm, hidden for more", "down", "The post was hidden for another reason too, so it stays hidden.", "Closed. The post stays hidden for another reason."],
     ["ChildSafety post not harm, changed", "edited", "The post says something else now, so it stays as it is. We delete our copy with the details.", "Closed. The post says something else now, so it stays as it is."],
+    ["ChildSafety post not harm, says it again", "stays", "The post says these words again, and it stays up. We delete our copy with the details.", "Closed. The post says these words again, and it stays up."],
     ["ChildSafety post not harm, deleted", "kept", "The post was deleted, so nothing goes back up. We delete our copy with the details.", "Closed. The post was deleted, so our copy stays locked until we delete it."],
   ] as const) {
     await open(page, story);
@@ -139,13 +140,13 @@ test("a post that isn't harm says what becomes of it before and after, and sends
     await expect(room(page).locator("p:focus")).toHaveText(after);
     expect(at.sent.at(-1)).toEqual({ do: "not-harm", gone: result === "kept" });
     // A report can still take its place, and says what that does to a post.
-    await expect(room(page)).toContainText(result === "edited" ? "The post was changed or deleted before we locked this, so we hide nothing." : "If the post is up, we hide it again, and we keep everything.");
+    await expect(room(page)).toContainText(result === "edited" || result === "stays" ? "The post was changed or deleted before we locked this. We hide it only if it says these words again." : "If the post is up, we hide it again, and we keep everything.");
   }
   const late = page.getByRole("dialog", { name: "Is 123456789 right?" });
   await open(page, "ChildSafety post reported late");
   await expect(late).toContainText("If the post is up, we hide it again, whatever it says now. If it says something new, we lock a copy of that too, as a case of its own.");
   await open(page, "ChildSafety post reported late, changed");
-  await expect(late).toContainText("The post was changed or deleted before we locked this, so we hide nothing.");
+  await expect(late).toContainText("The post was changed or deleted before we locked this. We hide it only if it says these words again.");
 });
 
 test("a case about a post says where it was, what it answers, and whether others could see it", async ({ page }) => {
@@ -154,7 +155,7 @@ test("a case about a post says where it was, what it answers, and whether others
   await open(page, "ChildSafety post");
   for (const said of ["Moon Hop", "ruken.io/g/moon-hop/talks/sampletalk", "Where is the last coin?"]) await expect(known).toContainText(said);
   await expect(known.locator("div", { hasText: "Was it up before" }).locator("dd")).toHaveText("Yes");
-  // A review answers nothing, and this one was changed before our AI could lock it.
+  // A review answers nothing, and this one was changed before our AI could hide it.
   await open(page, "ChildSafety post not harm, changed");
   await expect(known).toContainText("ruken.io/g/moon-hop/reviews");
   await expect(known).toContainText("Yes, until it was changed or deleted");

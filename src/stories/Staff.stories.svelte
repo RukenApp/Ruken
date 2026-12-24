@@ -172,6 +172,7 @@
 <Story asChild name="Desk nothing checks new posts">{@render desk(shell("owner"), { watch: { shut: "key_again", stopped: [], signIns: [], locked: [], looks: [] } })}</Story>
 <Story asChild name="Desk nothing checks new posts, and work waits">{@render desk(shell("owner"), { rows: morning, watch: { shut: "key_again", stopped: ["staff"], signIns: [], locked: [], looks: [] } })}</Story>
 <Story asChild name="Desk nothing checks new posts and nothing to press">{@render desk(shell("owner"), { watch: { shut: "money", stopped: [], signIns: [], locked: [], looks: [] } })}</Story>
+<Story asChild name="Desk an account can't be deleted">{@render desk(shell("owner"), { watch: { shut: null, stopped: ["purge"], signIns: [], locked: [], looks: [] } })}</Story>
 <Story asChild name="Desk nobody signed in">{@render desk(shell("owner"), { watch: { shut: null, stopped: [], signIns: [], locked: [], looks: [] } })}</Story>
 <Story asChild name="Desk cover">{@render desk(shell("lead", "Sam"), { away: { who: "cover", owner: "Ava", until: "2026-12-28T06:00Z", cover: "Sam" } })}</Story>
 <Story asChild name="Desk ask the cover">{@render desk(shell("help", "Kai"), { away: { who: "other", owner: "Ava", until: "2026-12-28T06:00Z", cover: "Sam" } })}</Story>

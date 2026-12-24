@@ -63,10 +63,11 @@ export async function openCase(tx: Tx, { post, ...locked }: {
 const wordsKey = ({ kind, id }: { kind: string; id: string }) => `words/${kind}/${id}.txt`;
 
 /**
- * Locks what somebody wrote in a post, in the transaction that hides it. `keepWords` put the copy at `lockedKey` before that began,
- * so a post hidden as possible harm to a child always has one, and deleting the post or the account leaves it. `wasUp` is false when
- * the post says something else by now, or is gone: the case then has only the copy and holds nothing. Our AI locks them, or `by` is
- * the Owner, whose late report took newer words along. The writer's page is held (`holdPage`), as for every lock.
+ * Locks what somebody wrote in a post, once it is hidden. `keepWords` put the copy at `lockedKey` before this transaction began,
+ * so a case always has one, and deleting the post or the account leaves it. `wasUp` is false when the post said something else, or was
+ * gone, before it could be hidden: the case then has only the copy and holds nothing. `at` is when the post was hidden, which is how
+ * "not harm" knows its own hide. Our AI locks them, or `by` is the Owner, whose report took the words along that the post has by
+ * now. The writer's page is held (`holdPage`), as for every lock.
  */
 export async function lockWords(tx: Tx, post: {
   kind: string; id: string; lockedKey: string; sentAt: Date; writerId: string; aiCallId: string | null; wasUp?: boolean; place?: PostFacts; by?: string;
@@ -78,19 +79,33 @@ export async function lockWords(tx: Tx, post: {
     ...aiCallId && { aiCallId }, detail: { case: id } });
 }
 
-/** The post that a case about words is about, who wrote it, which call it was, and when it was locked. Null for a case about a picture. */
+const kindIn = (key: string) => key.split("/")[1]!;
+/** The post that a case about words is about, who wrote it, which call it was, and its copy and when it was locked. Null for a case about a picture. */
 export async function lockedPost(caseId: string, db: Tx = prisma()) {
-  const found = await db.childSafetyCase.findUnique({ where: { id: caseId }, select: { kind: true, key: true, subjectId: true, uploaderId: true, aiCallId: true, lockedAt: true } });
-  return found?.kind === "words" ? { kind: found.key.split("/")[1]!, id: found.subjectId, writerId: found.uploaderId, aiCallId: found.aiCallId, lockedAt: found.lockedAt } : null;
+  const found = await db.childSafetyCase.findUnique({ where: { id: caseId }, select: { kind: true, key: true, lockedKey: true, subjectId: true, uploaderId: true, aiCallId: true, lockedAt: true } });
+  if (found?.kind !== "words") return null;
+  const { key, lockedKey, subjectId: id, uploaderId: writerId, aiCallId, lockedAt } = found;
+  return { kind: kindIn(key), id, writerId, aiCallId, lockedKey, lockedAt };
 }
 
 /** The cases with a copy of this post's words whose name ends so. A case keeps that name for good, so one that was cleared counts too. */
 export const copiesOf = (post: { kind: string; id: string }, ending: string, db: Tx = prisma()) => db.childSafetyCase.findMany({
-  where: { key: wordsKey(post), lockedKey: { endsWith: ending } }, select: { lockedKey: true, wasUp: true, notHarmAt: true } });
+  where: { key: wordsKey(post), lockedKey: { endsWith: ending } }, select: { lockedKey: true, wasUp: true, reportedAt: true, notHarmAt: true } });
 
-/** Whether another case that holds this post was reported. Then the post stays down, whatever the Owner says of this one. */
-export const reportedToo = async (caseId: string, post: { kind: string; id: string }, db: Tx) =>
-  await db.childSafetyCase.count({ where: { key: wordsKey(post), id: { not: caseId }, wasUp: true, reportedAt: { not: null } } }) > 0;
+/**
+ * The posts that said something else by the time their words were locked, while that case is open or reported: nothing holds one if
+ * it says those words again. By one writer, or by everyone.
+ */
+export const postsNotHeld = async (writerId?: string) => (await prisma().childSafetyCase.findMany({ distinct: ["key"],
+  where: { kind: "words", wasUp: false, notHarmAt: null, uploaderId: writerId }, select: { key: true, subjectId: true, uploaderId: true } }))
+  .map(({ key, subjectId, uploaderId }) => ({ kind: kindIn(key), id: subjectId, writerId: uploaderId }));
+
+/**
+ * Whether another case was reported that holds this post, or that has the same words of it, whose copy ends so. Then the post stays
+ * down, whatever the Owner says of this one.
+ */
+export const reportedToo = async (caseId: string, post: { kind: string; id: string }, ending: string, db: Tx) => await db.childSafetyCase.count({
+  where: { key: wordsKey(post), id: { not: caseId }, reportedAt: { not: null }, OR: [{ wasUp: true }, { lockedKey: { endsWith: ending } }] } }) > 0;
 
 /** Whether a case stands that holds this post, as it said those words when they were locked. Only the Owner decides on the post then. */
 export const wordsLocked = async (post: { kind: string; id: string }, db: Tx) => (await lockedAmong([wordsKey(post)], db)).size > 0;

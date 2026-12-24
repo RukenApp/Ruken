@@ -107,6 +107,27 @@ it("tells only the Owner about the last day's sign-ins and lock-outs", async () 
   for (const job of ["lead", "checker", "help"] as const) expect((await desk(job)).watch, job).toBeNull();
 });
 
+it("tells only the Owner that an account waits over a day to be deleted, for what could be harm to a child", async () => {
+  const id = "leaves-late", late = 14 * 24 * HOUR, at = (ago: number) => new Date(Date.now() - ago), stopped = async () => (await desk()).watch!.stopped;
+  await db.user.create({ data: { id, name: "Somebody", email: id + "@example.test", status: "pending_deletion" } });
+  const asked = await db.deletionRequest.create({ data: { userId: id, requestedAt: at(late + 23 * HOUR), purgeAfter: at(23 * HOUR) } });
+  const change = (data: { requestedAt?: Date; purgeAfter?: Date; cancelledAt?: Date; purgedAt?: Date | null }) => db.deletionRequest.update({ where: { id: asked.id }, data });
+  const look = { kind: "talk", thingId: "a-late-talk", personId: id, state: "waiting", dueAt: at(0), at: at(0) };
+  await db.aiLook.create({ data: { ...look, scores: { harm: [{ words: "print" }] } } });
+  expect(await stopped()).toEqual([]);
+  await change({ requestedAt: at(late + 25 * HOUR), purgeAfter: at(25 * HOUR) });
+  expect([await stopped(), (await desk("lead")).watch]).toEqual([["purge"], null]);
+  // Not once it is gone, or its writer stays, nor for a look that found nothing of the kind.
+  await change({ purgedAt: at(0) });
+  expect(await stopped()).toEqual([]);
+  await change({ purgedAt: null, cancelledAt: at(0) });
+  expect(await stopped()).toEqual([]);
+  await db.deletionRequest.create({ data: { userId: id, requestedAt: at(late + 25 * HOUR), purgeAfter: at(25 * HOUR) } });
+  expect(await stopped()).toEqual(["purge"]);
+  await db.aiLook.update({ where: { kind_thingId: { kind: look.kind, thingId: look.thingId } }, data: { scores: { got: "answers", answers: {} } } });
+  expect(await stopped()).toEqual([]);
+});
+
 it("says who covers while the Owner is away, and takes it back", async () => {
   const body = { do: "away", from: day(0), until: day(7), cover: "job-lead" };
   for (const wrong of [{}, { do: "away" }, { ...body, until: day(0) }, { ...body, from: "2026-02-30" }, { ...body, from: day(-9), until: day(-2) }, { ...body, cover: 1 }, { ...body, more: 1 }, { do: "back", until: day(7) }])

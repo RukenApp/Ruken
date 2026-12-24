@@ -45,12 +45,12 @@ export async function caseList(): Promise<CaseList> {
 }
 
 /** One case, once it is written down that it was opened. A move that stopped halfway is tried again first. Nothing is cleared. */
-export async function openedCase(access: Access, id: string, files: Parameters<typeof settleCases>[0]): Promise<CaseView> {
-  await settleCases(files, id);
+export async function openedCase(access: Access, id: string, root: Pick<App.Locals["root"], "files" | "looks">): Promise<CaseView> {
+  await settleCases(root.files, id);
   const found = await safetyRows().open(id, pressOf(access));
   if (!found) throw new GameError("", 404);
   const there = (await namesOf([found.uploaderId]))(found.uploaderId) !== null;
-  return { ...found, post: await wordsCase(id), now: systemClock.epochMs(), standing: there ? await standingOf(access, found.uploaderId) : null };
+  return { ...found, post: await wordsCase(id, root), now: systemClock.epochMs(), standing: there ? await standingOf(access, found.uploaderId) : null };
 }
 
 /**
@@ -66,10 +66,10 @@ export const answerCase: PressRun = async (access, { do: action, number, gone, .
   if (action === "report" && !(typeof number === "string" && REPORT_NUMBER.test(number))) return empty(400);
   const limit = await cases.limit(access.userId);
   if (!limit.allowed) return respond({ limited: limit.retryAfterSeconds });
-  const isWords = action !== "show" && !!await wordsCase(id);
+  const isWords = action !== "show" && !!await wordsCase(id, locals.root);
   if (action === "report") return empty(STATUS[isWords ? await reportWords(id, number as string, by, locals.root) : await reportLocked(id, number as string, by, files)]);
   if (action === "not-harm") {
-    const result = isWords ? await returnWords(id, gone as boolean, by) : await returnLocked(id, gone as boolean, by, files);
+    const result = isWords ? await returnWords(id, gone as boolean, by, locals.root) : await returnLocked(id, gone as boolean, by, files);
     if (result === "already" || result === "unseen") return Response.json({ result }, { status: 409 });
     return result === "changed" || result === "gone" || result === "off" ? empty(STATUS[result]) : Response.json({ result });
   }

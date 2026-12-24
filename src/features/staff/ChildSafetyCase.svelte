@@ -20,8 +20,8 @@
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Ask = "report" | "not-harm";
-  /** Where it is once it isn't harm: a picture is back in Held, a post is up again, still down, or as it was changed, and either can be gone but for our copy. */
-  type NotHarm = "back" | "up" | "down" | "edited" | "kept";
+  /** Where it is once it isn't harm: a picture is back in Held, a post is up again, still down, as it was changed, or up with the same words, and either can be gone but for our copy. */
+  type NotHarm = "back" | "up" | "down" | "edited" | "stays" | "kept";
   let { view, onback, sample }: {
     view: CaseView; onback?: () => void; /** For the catalogue. */ sample?: { picture?: string; wrote?: string; ask?: Ask; answer?: NotHarm; number?: string; failed?: string; close?: CloseSample };
   } = $props();
