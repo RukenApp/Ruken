@@ -1,11 +1,12 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { AchievementQuestion, AchievementScreen, AchievementsRoom, type MyAward } from "../features/studio/studio.browser.ts";
+  import { AchievementQuestion, AchievementScreen, AchievementsRoom, GameHome, type MyAward } from "../features/studio/studio.browser.ts";
   import { words as w } from "../lib/words/selling/en.ts";
 
   const { Story } = defineMeta({ title: "Studio/Achievements" });
   const visit = () => undefined;
   const game = { slug: "moss-runner", name: "Moss Runner" }, asked = { visit, slug: game.slug };
+  const home = { ...game, state: "live", everLive: true, sent: false, soon: null, parts: [], other: false }, awards = { live: 12, waiting: 2 };
   const own = (state: MyAward["state"], name: string, more: Partial<MyAward> = {}): MyAward => ({
     id: name, code: name.toLowerCase().replaceAll(" ", "-"), codeFixed: true, name, how: "Grab 100 coins", secret: false, state, words: w.state[state], percent: null, change: null, why: null, ...more,
   });
@@ -22,9 +23,14 @@
     own("sent_back", "Frog Friend", { why }), long, bridge];
 </script>
 
+<Story asChild name="home"><GameHome game={home} {awards} /></Story>
+<Story asChild name="home with nothing kept yet"><GameHome game={home} /></Story>
+<Story asChild name="home of a game that is off"><GameHome game={{ ...home, state: "taken_off" }} {awards} /></Story>
+<Story asChild name="home failed"><GameHome game={home} awards={null} /></Story>
 <Story asChild name="room ready"><AchievementsRoom {visit} {...game} awards={rows} /></Story>
 <Story asChild name="room empty"><AchievementsRoom {visit} {...game} awards={[]} /></Story>
 <Story asChild name="room failed"><AchievementsRoom {visit} {...game} awards={null} /></Story>
+<Story asChild name="room of a game that is off"><AchievementsRoom {visit} {...game} awards={[coin, leaf]} off /></Story>
 <Story asChild name="achievement live"><AchievementScreen {...asked} award={coin} /></Story>
 <Story asChild name="achievement new to players"><AchievementScreen {...asked} award={own("live", "Coin Keeper", { secret: true })} /></Story>
 <Story asChild name="achievement retiring it"><AchievementScreen {...asked} award={coin} ask="retire" /></Story>
@@ -37,6 +43,7 @@
 <Story asChild name="achievement with a change"><AchievementScreen {...asked} award={beside("draft", coin)} /></Story>
 <Story asChild name="achievement with a change waiting"><AchievementScreen {...asked} award={beside("waiting", coin)} /></Story>
 <Story asChild name="achievement with a change sent back, long"><AchievementScreen {...asked} award={long} /></Story>
+<Story asChild name="achievement of a game that is off"><AchievementScreen {...asked} award={beside("draft", coin)} off /></Story>
 <Story asChild name="question name"><AchievementQuestion {...asked} step="name" award={null} /></Story>
 <Story asChild name="question name, going on"><AchievementQuestion {...asked} step="name" award={leaf} /></Story>
 <Story asChild name="question name with no code in it"><AchievementQuestion {...asked} step="name" award={own("draft", "カエルの友だち", { code: "kaeru", codeFixed: false })} /></Story>

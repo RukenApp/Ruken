@@ -13,7 +13,7 @@ const MAIN: Record<string, string> = {
   "room ready": "Add an achievement", "room empty": "Add an achievement", "achievement waiting": "Back to Achievements",
   "achievement sent back": SEND, "achievement changed after it was sent": SEND, "achievement failed": SEND, "achievement with a change": SEND,
   "achievement with a change sent back, long": SEND, "question name": "Next", "question name, going on": "Next", "question name with no code in it": "Next",
-  "question how": "Next", "question secret": SEND, "question how, changing it": "Save",
+  "question how": "Next", "question secret": SEND, "question how, changing it": "Save", "home of a game that is off": "Put it back on Ruken",
 };
 
 for (const story of stories)
@@ -69,6 +69,25 @@ test("one that came back says why, and Back goes where they came from", async ({
   await open(page, "achievement retired");
   await expect(page.locator(".studio").getByRole("button")).toHaveCount(0);
   await expect(page.getByRole("link")).toHaveCount(1);
+});
+
+test("the game's home leads to its achievements only where a game may have them, and while it is off they can only be read", async ({ page }) => {
+  const tile = page.getByRole("link", { name: /^Achievements/ }), off = "Your game is off Ruken, so nobody can check this. Put the game back first.";
+  for (const [name, line] of [["home", "12 live · 2 waiting for a check"], ["home of a game that is off", off], ["home failed", "Your achievements didn't load"]] as const) {
+    await open(page, name);
+    await expect(tile).toHaveAttribute("href", "/make/moss-runner/achievements");
+    await expect(tile).toContainText(line);
+  }
+  await open(page, "home with nothing kept yet");
+  await expect(page.getByRole("link", { name: /^Store/ })).toBeVisible();
+  await expect(tile).toHaveCount(0);
+  for (const name of ["room", "achievement"]) {
+    await open(page, name + " of a game that is off");
+    await expect(page.locator("[data-closed]")).toHaveText(off);
+    await expect(page.locator(".studio .button")).toHaveCount(0);
+  }
+  await expect(page.locator("[data-change-list]")).toContainText("Grab 200 coins");
+  await expect(page.getByRole("link", { name: /^Change/ })).toHaveCount(0);
 });
 
 test("the code follows the name, and a name that makes none asks for one", async ({ page }) => {

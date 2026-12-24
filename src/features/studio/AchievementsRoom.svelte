@@ -14,8 +14,9 @@
   import { LOOKS, rowOf, type MyAward } from "./awards.ts";
   import "./studio.css";
 
-  let { visit = (path: string) => location.assign(path), slug, name, awards }: {
+  let { visit = (path: string) => location.assign(path), slug, name, awards, off = false }: {
     visit?: (path: string) => void; slug: string; name: string; /** Null when they didn't load. */ awards: MyAward[] | null;
+    /** Their game is off Ruken, so they can only be read. */ off?: boolean;
   } = $props();
   const { locale } = getWords(), w = pickSellingWords(locale), percent = new Intl.NumberFormat(locale, { style: "percent" });
   const base = $derived("/make/" + slug);
@@ -32,13 +33,14 @@
   <a href={resolve(base)}><Icon name="back" />{name}</a>
   <div class="split">
     <h1>{w.achievements.title}</h1>
-    {#if awards?.length}<Button onclick={add}>{w.achievements.add}</Button>{/if}
+    {#if awards?.length && !off}<Button onclick={add}>{w.achievements.add}</Button>{/if}
   </div>
+  {#if off}<p class="panel" data-closed>{w.achievements.gameOff}</p>{/if}
   {#if !awards}
     <FailedState title={w.achievements.failed} line={w.connection} {trying} onretry={retry} />
   {:else if !awards.length}
     <EmptyState icon="star" title={w.achievements.empty} line={w.achievements.emptyLine} />
-    <div class="split middle"><Button onclick={add}>{w.achievements.add}</Button></div>
+    {#if !off}<div class="split middle"><Button onclick={add}>{w.achievements.add}</Button></div>{/if}
   {:else}
     <p class="hint">{w.achievements.line}</p>
     <div class="panel awards">

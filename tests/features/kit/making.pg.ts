@@ -203,7 +203,13 @@ it("has no screen for one in Studio, and sends none from it, while production ke
   expect(await pages[1]!(false)).toMatchObject({ award: { id, codeFixed: false, why: null }, step: "how", onechange: false });
   await expect(pages[2]!(false)).rejects.toMatchObject({ status: 303, location: `/make/${owner.slug}/achievements/${id}/secret` });
   expect(await (await send(false)).json()).toMatchObject({ id, state: "waiting" });
-  expect(await pages[2]!(false)).toMatchObject({ award: { id, state: "waiting" }, inbox: false });
+  expect(await pages[2]!(false)).toMatchObject({ award: { id, state: "waiting" }, off: false, inbox: false });
+  // A game its maker took off can only be read, one that was never sent too.
+  await making.add({ name: "Deep dig" });
+  await database.prisma.game.update({ where: { id: owner.id }, data: { state: "taken_off" } });
+  await expect(pages[0]!(false)).rejects.toMatchObject({ status: 303, location: `/make/${owner.slug}/achievements` });
+  await expect(pages[1]!(false)).rejects.toMatchObject({ status: 303, location: `/make/${owner.slug}/achievements/${id}` });
+  expect(await pages[2]!(false)).toMatchObject({ award: { id }, off: true });
 }));
 
 it("sends only what Studio's page showed, and nothing while the game is off Ruken", () => inside(async () => {
@@ -228,6 +234,24 @@ it("sends the change beside one that is out, and nothing when there is none", ()
   await making.change({ id: before.id }, { secret: true });
   expect(await send()).toMatchObject({ ...SHOWN, id: before.id, state: "live", change: { secret: true, state: "waiting", words: "Waiting for a check" } });
   expect(await database.prisma.gameAchievement.findUnique({ where: { id: before.id } })).toEqual(before);
+}));
+
+it("saves only what differs from what is there, and nothing when all of it is the same", () => inside(async () => {
+  const { owner, making } = await studio(), { id } = await making.add({ name: SHOWN.name, how: SHOWN.how });
+  await sent(id);
+  const before = await drafts(owner);
+  // The same words with other white space are the same, too.
+  for (const same of [SHOWN, { name: "  Coin \n keeper " }, { how: " Finish a level with  every coin. " }, { secret: false }, { code: "coin-keeper" }])
+    expect(await making.change({ id }, same), JSON.stringify(same)).toMatchObject({ id, state: "waiting" });
+  expect(await drafts(owner)).toEqual(before);
+  expect(await making.change({ id }, { ...SHOWN, secret: true })).toMatchObject({ ...SHOWN, secret: true, state: "draft" });
+  // One that is out gets no change beside it that changes nothing. A change that waits goes on waiting, by what it says itself.
+  const { id: out } = await accepted(owner, "deep-dig");
+  expect(await making.change({ id: out }, SHOWN)).toMatchObject({ id: out, change: null });
+  expect(await making.change({ id: out }, { ...SHOWN, name: "Deep dig" })).toMatchObject({ change: { name: "Deep dig", how: SHOWN.how } });
+  await sent((await drafts(owner)).find(({ achievementId }) => achievementId === out)!.id);
+  expect(await making.change({ id: out }, { name: "Deep dig" })).toMatchObject({ change: { state: "waiting" } });
+  expect(await making.change({ id: out }, { name: SHOWN.name })).toMatchObject({ change: { name: SHOWN.name, state: "draft" } });
 }));
 
 it("retires one for good: whoever has it keeps it, nobody new can earn it, and a change beside it goes", () => inside(async () => {

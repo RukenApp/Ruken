@@ -17,8 +17,8 @@
   import DeleteExtra from "./DeleteExtra.svelte";
   import "./studio.css";
 
-  let { visit = (path: string) => location.assign(path), slug, award, inbox = false, ask, sample = "" }: {
-    visit?: (path: string) => void; slug: string; award: MyAward;
+  let { visit = (path: string) => location.assign(path), slug, award, off = false, inbox = false, ask, sample = "" }: {
+    visit?: (path: string) => void; slug: string; award: MyAward; /** A game its maker took off can only be read here. */ off?: boolean;
     /** They came from the Studio inbox, so Back goes there. */ inbox?: boolean;
     /** For the catalogue: a card that is open, and what went wrong. */ ask?: "retire" | "remove"; sample?: string;
   } = $props();
@@ -71,15 +71,16 @@
       {#if !isNew}<span class="hint">{share}</span>{/if}
     </div>
   </div>
+  {#if off}<p class="panel" data-closed>{w.gameOff}</p>{/if}
   {#if row.why && !waits}
     <div class="panel group" data-why><h2>{all.extra.sentBack}</h2><p>{row.why}</p></div>
   {/if}
   <div class="panel sheet">
-    {@render list(row, STEPS, !retired)}
+    {@render list(row, STEPS, !retired && !off)}
     {#if !retired}
       <div class="row" data-part="code">
         <div class="group"><b>{w.rows.code}</b><span class="hint">{row.code}</span></div>
-        <CopyButton text={row.code} />
+        {#if row.codeFixed}<CopyButton text={row.code} />{/if}
       </div>
     {/if}
   </div>
@@ -90,16 +91,16 @@
     </div>
   {/if}
   {#if waits}<p role="status">{w.asked}</p>
-  {:else}<p class="hint">{retired ? w.kept : w.checked}</p>{/if}
+  {:else if retired || !off}<p class="hint">{retired ? w.kept : w.checked}</p>{/if}
   {#if problem}<FieldError text={problem} />{/if}
   <div class="group end">
-    {#if work && !waits && work.how !== null}
+    {#if !off && work && !waits && work.how !== null}
       <Button state={busy === "send" ? "busy" : busy ? "disabled" : "rest"} onclick={() => act("send")}>{all.send}</Button>
     {:else if isNew && waits}
       <Button onclick={() => visit(room)}>{w.toRoom}</Button>
     {/if}
-    {#if work}<DeleteExtra {slug} id={row.id} what="achievements" change={!isNew} off={!!busy} ask={ask === "remove"} ongone={gone} />{/if}
-    {#if row.state === "live"}
+    {#if !off && work}<DeleteExtra {slug} id={row.id} what="achievements" change={!isNew} off={!!busy} ask={ask === "remove"} ongone={gone} />{/if}
+    {#if !off && row.state === "live"}
       <Button variant="remove" state={busy ? "disabled" : "rest"} onclick={() => asksRetire = true}>{w.retire}</Button>
     {/if}
   </div>

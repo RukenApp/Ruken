@@ -88,8 +88,8 @@
       <ChoiceList label={title} bind:value={hide} choices={[{ value: "yes", title: w.hideYes, line: w.hideYesLine }, { value: "no", title: w.hideNo, line: w.hideNoLine }]} />
     {/if}
   </div>
-  {#if problem}<FieldError text={problem} />{/if}
-  <div class="split">
+  <div class="split foot">
+    {#if problem}<FieldError text={problem} />{/if}
     <Button variant="plain" state={busy ? "disabled" : "rest"} onclick={back}>{onechange ? studio.cancel : all.back}</Button>
     <Button type="submit" state={busy === "save" ? "busy" : busy ? "disabled" : "rest"} busyWord={sends ? undefined : studio.saving}>{onechange ? studio.save : sends ? all.send : all.next}</Button>
   </div>

@@ -16,6 +16,8 @@ type Working = "draft" | "waiting" | "sent_back";
 export interface MyExtra extends ExtraParts {
   id: string;
   code: string | null;
+  /** Once it was sent its game may use its code, so that can't change any more. */
+  codeFixed: boolean;
   state: Working | "in_store" | "over" | "off";
   words: string;
   sold: number;
@@ -23,6 +25,9 @@ export interface MyExtra extends ExtraParts {
   /** Why a person at Ruken sent it, or the change, back. It stands until it is sent again. */
   why: string | null;
 }
+
+/** Why no player sees what a game sells now, as `store` in the words says it. */
+export type Closed = "gameOff" | "ruken" | "notOpen" | null;
 
 /** How a state shows: in `data-listing`, and as a pill. */
 export const LOOKS = {

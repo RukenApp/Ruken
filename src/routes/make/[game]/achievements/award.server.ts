@@ -15,5 +15,5 @@ export async function awardPage(event: RequestEvent) {
   const game = await awardGame(event), rows = await makingAchievements(game).list();
   const [award] = await withReasons(game, rows.filter(({ id }) => id === event.params.award));
   if (!award) error(404);
-  return { menu: false, slug: game.slug, award, inbox: event.url.searchParams.has("inbox") };
+  return { menu: false, slug: game.slug, award, off: game.state === "taken_off", inbox: event.url.searchParams.has("inbox") };
 }

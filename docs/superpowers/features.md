@@ -627,7 +627,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 ### L1. Making achievements in the terminal and the API
 
 - No journey changes: Studio's room comes with L2. A maker lists, adds, changes, retires and deletes achievements, and sends them for a check, with `npx ruken achievements`, its AI tools and the API. Retiring asks for its code first. In production none is sent until Privacy covers what players earn, and Ruken says so: `tests/api/v1-cli.pg.ts` and `tests/packages/ruken-parity.test.ts`.
-- Only for their own game, 100 at most besides retired ones, one code each among new, live and retired ones, and a change stays beside what players see. Whoever earned a retired one keeps it, and nobody new can earn it: `tests/features/kit/making.pg.ts`.
+- Only for their own game, 100 at most besides retired ones, one code each among new, live and retired ones, and a change stays beside what players see. An answer that is what is there already saves nothing, so one that waits keeps its place. Whoever earned a retired one keeps it, and nobody new can earn it: `tests/features/kit/making.pg.ts`.
 
 ### M1a. The answer about an extra or an achievement
 
@@ -677,17 +677,22 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - Every state at the four layouts, with one main button at most: the stories of `Studio/Store`, checked by `tests/stories/studio-store.pw.ts` and the catalogue. What each row says: `tests/features/studio/extras.test.ts`.
 - Studio's commands ask for the page's own address, a signed-in maker and their own game before they read anything, and stop at 60 a minute: `tests/features/store/maker-api.test.ts` and `tests/features/store/making.pg.ts`.
 - A season can be picked and sent until its last day ends in Chicago: `tests/features/store/making.pg.ts`.
-- Why one was sent back stands beside it until it is sent again, in Studio and in the terminal's lists, and the Studio inbox's row opens the extra: `tests/features/checks/listings.pg.ts`, `tests/api/v1-cli.pg.ts` and `tests/stories/studio-inbox.pw.ts`.
+- An answer that changes nothing saves nothing, Studio sends only what its page showed, and nothing of a game that is off Ruken is sent: `tests/features/store/making.pg.ts`.
+- Why no player sees the store, in the room and on an extra, a game that is off can only be read, and the focus goes to the heading once the pressed button is gone: `tests/stories/studio-store.pw.ts`.
+- Why one was sent back stands beside it until it is sent again, on its screen, under its row and in the terminal's lists, and the Studio inbox's row opens the extra: `tests/features/checks/listings.pg.ts`, `tests/api/v1-cli.pg.ts` and `tests/stories/studio-inbox.pw.ts`.
 
 ### K2b. Making an extra in five questions
 
 - `tests/journeys/studio/extras.pw.ts` › `a maker adds a season pass and sends it for a check`
-- Each question at the four layouts, the days a season can end, and a code asked for when a name makes none: the stories of `Studio/Store`, checked by `tests/stories/studio-store.pw.ts` and the catalogue. The days and the counts on the game's home: `tests/features/studio/extras.test.ts`.
+- `tests/journeys/studio/extras.pw.ts` › `a maker reads why no player sees their store, and only reads it while their game is off Ruken`
+- Each question at the four layouts, the days a season can end, and a code asked for when a name makes none: the stories of `Studio/Store`, checked by `tests/stories/studio-store.pw.ts` and the catalogue. The days and the counts on the game's home: `tests/features/studio/extras.test.ts`. The last day a season may end: `tests/features/store/season.test.ts`.
+- The store's tile on the game's home while a new game waits, while it is off and when its extras didn't load, the last row at the foot of a phone, a season pass kept without its day, and `Back` once a picture is saved: `tests/stories/studio-store.pw.ts`.
 
 ### L2a. The Achievements room, its three questions and one achievement
 
 - `tests/journeys/studio/achievements.pw.ts` › `a maker adds an achievement, sends it for a check, and retires one that is live`
 - Every state at the four layouts, with one main button at most, what each row says, and what the last question sends: the stories of `Studio/Achievements`, checked by `tests/stories/studio-achievements.pw.ts` and the catalogue. The rows and the counts on the game's home: `tests/features/studio/awards.test.ts`.
+- The achievements' tile on the game's home, also when they didn't load, no tile where no game may have them, and only reading while the game is off Ruken: `tests/stories/studio-achievements.pw.ts`.
 - In production there is no room and nothing is sent until Privacy covers what players earn, only what the page showed is sent, and an answer that is the same changes nothing: `tests/features/kit/making.pg.ts`. Studio's commands ask for the page's own address, a signed-in maker and their own game first: `tests/features/kit/maker-api.test.ts`.
 - The Studio inbox's row opens the achievement: `tests/features/checks/listings.pg.ts` and `tests/stories/studio-inbox.pw.ts`.
 

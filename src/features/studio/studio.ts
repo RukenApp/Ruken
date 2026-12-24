@@ -51,3 +51,4 @@ export function updateForMaker(post: { id: string; title: string; body: string; 
   return { id: post.id, tellFollowers: post.tellFollowers, title: post.heldTitle ?? post.title, body: post.heldBody ?? post.body,
     pictureKey: post.heldTitle ? post.heldPictureKey : post.pictureKey, waiting: post.waiting || !!post.heldTitle };
 }
+export type { Closed } from "./extras.ts";
