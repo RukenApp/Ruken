@@ -30,6 +30,9 @@
   const label = (kind: "name" | "handle"): CaseView => ({ ...post, post: { kind, back: kind === "name" ? "up" : "stays" }, facts: { ...facts, post: { game: "", address: "/@pebble", answers: null } } });
   // It was changed before our AI could hide it.
   const older: CaseView = { ...post, wasUp: false, post: { kind: "review", back: "edited" }, facts: { ...facts, post: { ...place, address: "/g/moon-hop/reviews", answers: null } } };
+  const fan: CaseView = { ...view, kind: "fan_clip", destination: "shown", type: "webm", facts: { ...facts, post: { game: "Moon Hop", address: "/c/sampleclip", answers: null } } };
+  const stream: CaseView = { ...view, kind: "words", stream: true, destination: "taken_down", type: "txt",
+    facts: { ...facts, post: { game: "Moon Hop", address: "/c/samplestream", answers: "twitch\nsampleperson\n2026-12-22T14:41:07Z" } } };
   // A game's clip, which goes back in its game and never to Held.
   const ofGame: CaseView = { ...view, kind: "clip", type: "mp4", facts: { ...facts, post: { game: "Moon Hop", address: "/g/moon-hop", answers: null } } };
   // Its owner took it away while our AI looked at it, so it never goes back. Of the clip that was gone, the pictures our AI was sent are left.
@@ -64,6 +67,9 @@
 <Story asChild name="ChildSafety case reported late"><ChildSafetyCase {onback} view={wrong} sample={{ ask: "report", number: "123456789" }} /></Story>
 <Story asChild name="ChildSafety case kept from before"><ChildSafetyCase {onback} view={{ ...wrong, clearsAt: null }} /></Story>
 <Story asChild name="ChildSafety case closed"><ChildSafetyCase {onback} view={{ ...wrong, name: null, facts: null, notHarmAt: "2026-12-10T17:00:00Z", clearsAt: "2026-12-17T17:00:00Z" }} /></Story>
+<Story asChild name="ChildSafety fan clip not harm"><ChildSafetyCase {onback} view={fan} sample={{ picture: clip, ask: "not-harm" }} /></Story>
+<Story asChild name="ChildSafety fan clip deleted"><ChildSafetyCase {onback} view={{ ...fan, destination: "deleted", pageGone: true }} /></Story>
+<Story asChild name="ChildSafety stream taken down"><ChildSafetyCase {onback} view={stream} sample={{ wrote: stream.facts?.post?.answers ?? "", ask: "not-harm" }} /></Story>
 <Story asChild name="ChildSafety clip"><ChildSafetyCase {onback} view={ofGame} /></Story>
 <Story asChild name="ChildSafety clip shown"><ChildSafetyCase {onback} view={ofGame} sample={{ picture: clip }} /></Story>
 <Story asChild name="ChildSafety clip not harm"><ChildSafetyCase {onback} view={ofGame} sample={{ picture: clip, ask: "not-harm" }} /></Story>

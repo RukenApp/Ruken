@@ -6,13 +6,20 @@ import { clearCase } from "../../../src/features/childsafety/repository.ts";
 import { clipIdOf, deletePost, fanClipsToEncode, fileAddress, originalOf, seenPosts, type ClipType } from "../../../src/features/creators/creators.ts";
 import { factsKeyOf, ladderFolderOf } from "../../../src/features/games/games.ts";
 import { restOfFanLook } from "../../../src/features/looks/looks.ts";
+import { rolesOf } from "../../../src/features/staff/jobs.ts";
+import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
+import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { AppRoot } from "../../../src/lib/server/root.ts";
 import { pickCreatorsWords } from "../../../src/lib/words/creators/index.ts";
+import { POST as pressLock } from "../../../src/routes/api/staff/child-safety/+server.ts";
+import { POST as decide } from "../../../src/routes/api/staff/child-safety/[id=id]/+server.ts";
+import { load as open } from "../../../src/routes/staff/child-safety/[id=id]/+page.server.ts";
 import { GET } from "../../../src/routes/media/fan/[post=id]/[round]/[file]/+server.ts";
 import { empty } from "../../support/empty.ts";
 import { clipIn, creatorWorld, moveClip } from "../../support/fan-clips.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { atWork } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
 setDefaultTimeout(60_000);
@@ -273,6 +280,14 @@ for (const down of [false, true]) {
     expect(JSON.stringify(found.facts) + text).not.toContain("Never keep this");
     expect(await release(found.id)).toBe("back");
     expect((await post(id)).state).toBe(down ? "taken_down" : "ended");
+    if (!down) {
+      expect(await lockFanPost(id, null, owner, root)).toBe("done");
+      const next = await db.childSafetyCase.findFirstOrThrow({ where: { subjectId: id, notHarmAt: null } });
+      expect(await reportFanPost(found.id, "12345", owner, files)).toBe("done");
+      expect(await release(next.id)).toBe("already");
+      expect((await post(id)).state).toBe("locked");
+      return;
+    }
     await passes(found.id, 6);
     await clearCase(found.id, files);
     expect(await files.head(found.lockedKey)).not.toBeNull();
@@ -281,3 +296,29 @@ for (const down of [false, true]) {
     expect(await files.head(found.lockedKey)).toBeNull();
   });
 }
+
+it("lets only the owner open the case and plays an MP4 kept at a WebM key before returning it", async () => {
+  const { id: post } = await shown("video/webm");
+  async function session(userId: "owner" | "checker") {
+    await db.staffAssignment.createMany({ data: rolesOf(userId).map(role => ({ userId, role })) });
+    return { staff: await atWork(db, userId, userId), viewer: { userId, name: userId, ageBand: "adult", isStaff: true },
+      root: { ...root, play: {}, ai: { decisions: createOffDecisions(), writer: createOffWriter() } } };
+  }
+  const admin = await session("owner"), staff = await session("checker"), url = new URL("https://example.test");
+  const press = (locals: typeof admin, body: object, id = "") => {
+    const request = new Request(url, { method: "POST", headers: { origin: url.origin, "content-type": "application/json" }, body: JSON.stringify(body) });
+    return (id ? decide : pressLock)({ url, request, params: { id }, locals } as never);
+  };
+  await issue(post);
+  expect((await press(staff, { post, round: 1 })).status).toBe(404);
+  expect((await press(admin, { post, round: 1 })).status).toBe(204);
+  const { id } = await held(subject(post));
+  expect((await press(staff, { do: "show" }, id)).status).toBe(404);
+  expect(await open({ params: { id }, locals: admin, url } as never)).toMatchObject({ view: { kind: "fan_clip", destination: "shown", pageGone: false } });
+  const response = await press(admin, { do: "show" }, id);
+  expect(response.status).toBe(200);
+  expect(response.headers.get("content-type")).toBe("video/mp4");
+  expect(new Uint8Array(await response.arrayBuffer())).toEqual(new Uint8Array(sample));
+  expect(await (await press(admin, { do: "not-harm", gone: false }, id)).json()).toEqual({ result: "back" });
+  expect(tasks).toHaveLength(1);
+});

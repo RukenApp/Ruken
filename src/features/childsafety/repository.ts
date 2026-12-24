@@ -488,10 +488,10 @@ export async function clearCase(id: string, files: FileStore, clock: Clock = sys
   await db.childSafetyCase.updateMany({ where: { id, settledAt: null }, data: { settledAt: new Date(clock.epochMs()) } });
 }
 
-const rowOf = { id: true, kind: true, facts: true, lockedAt: true, reportedAt: true, notHarmAt: true } as const;
+const rowOf = { id: true, kind: true, key: true, facts: true, lockedAt: true, reportedAt: true, notHarmAt: true } as const;
 type Row = Prisma.ChildSafetyCaseGetPayload<{ select: typeof rowOf }>;
-const shown = ({ id, kind, facts, lockedAt, reportedAt, notHarmAt }: Row): CaseRow => ({
-  id, kind: kind as SafetyKind, name: copied(facts)?.name ?? null, lockedAt: lockedAt.toISOString(),
+const shown = ({ id, kind, key, facts, lockedAt, reportedAt, notHarmAt }: Row): CaseRow => ({
+  id, kind: kind as SafetyKind, ...streamCase(key) && { stream: true as const }, name: copied(facts)?.name ?? null, lockedAt: lockedAt.toISOString(),
   reportedAt: reportedAt?.toISOString() ?? null, notHarmAt: notHarmAt?.toISOString() ?? null,
 });
 

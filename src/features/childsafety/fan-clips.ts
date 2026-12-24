@@ -1,7 +1,7 @@
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import { decided, type Decider } from "../actions/actions.ts";
-import { clipIdOf, fromLock, originalOf, postForCase, toLock, type ClipType, type LockPost, type RestOfLook } from "../creators/creators.ts";
+import { afterLock, clipIdOf, fromLock, originalOf, postForCase, toLock, type ClipType, type LockPost, type RestOfLook } from "../creators/creators.ts";
 import { appendRecord, type Press } from "../record/record.ts";
 import type { AiLock } from "./ports.ts";
 import { closeCase, closeWords, creatorCase, creatorTransaction, openCase, reportCase } from "./repository.ts";
@@ -66,6 +66,25 @@ export function lockCreatorPost(id: string, round: number | null, by: Decider, p
 export type Rest = (scores: unknown) => RestOfLook;
 type Result = "gone" | "changed" | "off" | "already" | "again" | "kept" | "back" | { encode: string };
 
+async function restOf(tx: Tx, post: Post, thingId: string, rest: Rest): Promise<RestOfLook> {
+  if (post.clip && !post.deletedWhileLocked && !post.shownAt && !post.why) {
+    const look = await tx.aiLook.findUnique({ where: { kind_thingId: { kind: "fan_clip", thingId } }, select: { scores: true } });
+    return rest(look?.scores);
+  }
+  return { to: "sent_back", why: "unsure" };
+}
+
+/** The confirmation and the press use the same rule. The press checks for deletion again. */
+export function fanDestination(id: string, rest: Rest) {
+  return creatorTransaction(async tx => {
+    const about = await creatorCase(tx, id);
+    if (!about?.post) return "deleted" as const;
+    const { post, found } = about;
+    const answer = await restOf(tx, post, found.subjectId, rest);
+    return afterLock({ ...post, gone: !!post.deletedWhileLocked }, answer.to);
+  });
+}
+
 export function restorePost(id: string, gone: boolean, by: Decider, files: FileStore, rest: Rest, at: Date) {
   return creatorTransaction(async (tx): Promise<Result> => {
     const about = await creatorCase(tx, id);
@@ -75,6 +94,8 @@ export function restorePost(id: string, gone: boolean, by: Decider, files: FileS
     const back = !!post && !post.deletedWhileLocked;
     if (gone === back || post && post.state !== "locked") return "changed";
     if (found.kind === "words") {
+      // The stream has only one version. A late report of it stands across later cases.
+      if (await tx.childSafetyCase.count({ where: { key: found.key, reportedAt: { not: null } } })) return "already";
       if (!found.settledAt || !await closeWords(tx, id, by, at, back)) return "gone";
     } else {
       const closed = await closeCase(tx, id, files, by, at, back);
@@ -82,9 +103,7 @@ export function restorePost(id: string, gone: boolean, by: Decider, files: FileS
       if (typeof closed === "string") return closed;
     }
     if (!post) return "kept";
-    const look = back && post.clip && !post.shownAt && !post.why
-      ? await tx.aiLook.findUnique({ where: { kind_thingId: { kind: "fan_clip", thingId: found.subjectId } }, select: { scores: true } }) : null;
-    await fromLock(tx, post, look ? rest(look.scores) : { to: "sent_back", why: "unsure" }, at);
+    await fromLock(tx, post, await restOf(tx, post, found.subjectId, rest), at);
     return !back ? "kept" : post.clip ? { encode: found.key } : "back";
   });
 }

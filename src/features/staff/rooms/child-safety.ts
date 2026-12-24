@@ -2,9 +2,9 @@ import { systemClock } from "../../../lib/clock.ts";
 import { servedTypeFor } from "../../../lib/files/content-types.ts";
 import { validHandle } from "../../accounts/accounts.ts";
 import { empty, respond } from "../../actions/actions.ts";
-import { isGameFile, lockedFile, lockGameFile, reportGameFile, returnGameFile, safetyRows, settleCases } from "../../childsafety/childsafety.ts";
+import { fanDestination, isGameFile, lockedFile, lockFanPost, lockGameFile, reportFanPost, reportGameFile, returnFanClip, returnGameFile, safetyRows, settleCases } from "../../childsafety/childsafety.ts";
 import { GameError, isClipKey, PICTURE_KEY } from "../../games/games.ts";
-import { isPost, lockPost, mayLockPosts, reportWords, returnWords, wordsCase } from "../../looks/looks.ts";
+import { isPost, lockPost, mayLockPosts, reportWords, restOfFanLook, returnWords, wordsCase } from "../../looks/looks.ts";
 import { lockPicture, picturesUp, reportedPage, reportLocked, returnLocked } from "../../profiles/profiles.ts";
 import { namesOf } from "../../record/record.ts";
 import { may } from "../jobs.ts";
@@ -76,8 +76,17 @@ const lockInGame: PressRun = async (access, { file, room, ...rest }, { locals })
   return empty(STATUS[locked.result]);
 };
 
+const lockCreator: PressRun = async (access, { post, round, ...rest }, { locals }) => {
+  if (Object.keys(rest).length || typeof post !== "string" || !/^[a-z][a-z0-9]{23}$/.test(post) ||
+    round !== null && (typeof round !== "number" || !Number.isSafeInteger(round) || round < 1)) return empty(400);
+  if (access.staff.job !== "owner" && !mayLockPosts(locals.root.looks)) return empty(404);
+  const limit = await safetyRows().limit(access.userId);
+  if (!limit.allowed) return respond({ limited: limit.retryAfterSeconds });
+  return empty(STATUS[await lockFanPost(post, round, pressOf(access), locals.root)]);
+};
+
 /** Locks what could harm a child where this person saw it: what somebody has up, what they wrote, or what is in their game. */
-export const lockSeen: PressRun = (access, fields, event) => ("file" in fields ? lockInGame : isWritten(fields.kind) ? lockWritten : lockPutUp)(access, fields, event);
+export const lockSeen: PressRun = (access, fields, event) => ("post" in fields ? lockCreator : "file" in fields ? lockInGame : isWritten(fields.kind) ? lockWritten : lockPutUp)(access, fields, event);
 
 export async function caseList(): Promise<CaseList> {
   return { now: systemClock.epochMs(), rows: await safetyRows().all() };
@@ -89,7 +98,8 @@ export async function openedCase(access: Access, id: string, root: Pick<App.Loca
   const found = await safetyRows().open(id, pressOf(access));
   if (!found) throw new GameError("", 404);
   const there = (await namesOf([found.uploaderId]))(found.uploaderId) !== null;
-  return { ...found, post: await wordsCase(id, root), now: systemClock.epochMs(), standing: there ? await standingOf(access, found.uploaderId) : null };
+  const creator = found.kind === "fan_clip" || found.stream;
+  return { ...found, ...creator && { destination: await fanDestination(id, restOfFanLook) }, post: creator ? null : await wordsCase(id, root), now: systemClock.epochMs(), standing: there ? await standingOf(access, found.uploaderId) : null };
 }
 
 /**
@@ -105,13 +115,13 @@ export const answerCase: PressRun = async (access, { do: action, number, gone, .
   if (action === "report" && !(typeof number === "string" && REPORT_NUMBER.test(number))) return empty(400);
   const limit = await cases.limit(access.userId);
   if (!limit.allowed) return respond({ limited: limit.retryAfterSeconds });
-  const about = action === "show" ? null : await cases.kind(id);
-  // A7 supplies the return and reporting paths. Never decide a fan clip as somebody's profile picture.
-  if (about === "fan_clip") return empty(404);
+  const about = await cases.kind(id);
+  const creator = about === "fan_clip" || about === "stream";
   if (action === "report") return empty(STATUS[about === "words" ? await reportWords(id, number as string, by, locals.root)
-    : await (isGameFile(about) ? reportGameFile : reportLocked)(id, number as string, by, files)]);
+    : await (creator ? reportFanPost : isGameFile(about) ? reportGameFile : reportLocked)(id, number as string, by, files)]);
   if (action === "not-harm") {
-    const result = about === "words" ? await returnWords(id, gone as boolean, by, locals.root) : await (isGameFile(about) ? returnGameFile : returnLocked)(id, gone as boolean, by, files);
+    const result = creator ? await returnFanClip(id, gone as boolean, by, locals.root, restOfFanLook)
+      : about === "words" ? await returnWords(id, gone as boolean, by, locals.root) : await (isGameFile(about) ? returnGameFile : returnLocked)(id, gone as boolean, by, files);
     if (result === "already" || result === "unseen") return Response.json({ result }, { status: 409 });
     return result === "changed" || result === "gone" || result === "off" ? empty(STATUS[result]) : Response.json({ result });
   }
@@ -120,7 +130,16 @@ export const answerCase: PressRun = async (access, { do: action, number, gone, .
   // Only what opens is written down as shown: nobody may say "not harm" about what they couldn't see.
   const file = await lockedFile(files, places);
   if (!file) return empty(STATUS.no_file);
+  // A .webm or .mov upload may have only its largest MP4 left when it was locked.
+  let type = servedTypeFor(file.key).contentType;
+  if (about === "fan_clip" && /\.(mov|webm)$/.test(file.key)) {
+    const header = await files.get(file.key, { offset: 0, length: 12 });
+    if (header) {
+      const brand = new TextDecoder().decode(await new Response(header.body).arrayBuffer()).slice(4, 12);
+      if (brand.startsWith("ftyp") && brand !== "ftypqt  ") type = "video/mp4";
+    }
+  }
   const shown = await cases.show(id, by);
   // `staffPress` makes every answer `private, no-store`.
-  return shown === "done" ? new Response(file.body, { headers: { "content-type": servedTypeFor(file.key).contentType, "x-content-type-options": "nosniff" } }) : empty(STATUS[shown]);
+  return shown === "done" ? new Response(file.body, { headers: { "content-type": type, "x-content-type-options": "nosniff" } }) : empty(STATUS[shown]);
 };

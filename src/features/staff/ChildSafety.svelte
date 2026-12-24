@@ -6,6 +6,7 @@
   import Row from "../../lib/ui/Row.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickCreatorDeskWords } from "../../lib/words/creatordesk/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import type { CaseList } from "./rooms/child-safety.browser.ts";
   import StaffPage from "./StaffPage.svelte";
@@ -13,7 +14,7 @@
 
   let { view, onback }: { view: CaseList; onback?: () => void } = $props();
   const { locale } = getWords();
-  const words = pickStaffWords(locale), w = words.childSafety;
+  const words = pickStaffWords(locale), w = words.childSafety, creators = pickCreatorDeskWords(locale).childSafety;
   const waits = $derived(view.rows.filter(row => !row.reportedAt && !row.notHarmAt));
   const answered = $derived(view.rows.filter(row => !waits.includes(row)));
   function said({ lockedAt, reportedAt, notHarmAt }: CaseList["rows"][number]) {
@@ -29,7 +30,7 @@
     {#if rows.length}
       <Tile {title}>
         <div>{#each rows as row (row.id)}
-          <Row title={w.kinds[row.kind]} line={w.row(row.name ?? w.cleared, said(row))} href={resolve("/staff/child-safety/[id=id]", { id: row.id })} />
+          <Row title={row.stream ? creators.kinds.stream : w.kinds[row.kind]} line={w.row(row.name ?? w.cleared, said(row))} href={resolve("/staff/child-safety/[id=id]", { id: row.id })} />
         {/each}</div>
       </Tile>
     {/if}

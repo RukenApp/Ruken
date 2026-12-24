@@ -56,6 +56,18 @@ export const words = {
   // In the child safety room, beside what it says of a maker's clip and of words.
   childSafety: {
     kinds: { fan_clip: "A fan clip", stream: "A live stream" }, fact: { channel: "Channel", live: "Live", watched: "Watched", caption: "What they wrote with it" },
+    ofFan: {
+      already: "This clip was already reported. Type the same number here.",
+      sureLate: "We keep the clip you saw. If it's still in the post, we lock it again.",
+      late: "Did you report it after all? Type the number while the details are still here. We keep this clip and its details.",
+    },
+    ofStream: {
+      already: "This stream was already reported. Type the same number here.",
+      show: "Show the stream details", hide: "Hide the details", picture: "The stream details",
+      readFirst: "If you think it isn't harm, open the stream details first.",
+      sureLate: "We lock this stream again. Their streams stay off until someone lets them show again.",
+      late: "Did you report it after all? Type the number while the details are still here. We keep the stream details.",
+    },
     noFile: "A stream leaves no file. We kept who it was, where, in which game and when.",
     deleted: "Its creator deleted it. We keep it for this case.",
     // What "This isn't harm" does, by where it goes back to.
