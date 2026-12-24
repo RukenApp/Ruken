@@ -34,11 +34,11 @@ it("refuses everything in production, with no query, no text and no word to a pr
     ways.useAgain(who, { way: "way", proof: "" }), ways.confirm(who, { way: "way", proof: "" }), ways.openTax(who, { where: "us", back: "/studio/money", proof: "" }), ways.look(who),
     ways.fillTestForm(who, { check: "passed", tax: "done" }),
   ]);
-  expect(answers).toEqual(answers.map(() => ({ outcome: "off" })));
+  expect<unknown>(answers).toEqual(answers.map(() => ({ outcome: "off" })));
 });
 
-it("changes how someone is paid only through the file that asks for a proof first", () => {
-  const store = "src/features/money/store/ways.ts", safe = ["checksOf", "markWay", "waysOf", "KeptWay", "Payer", "ShownWay"];
+it("changes how someone is paid only through the file that asks for a proof first", async () => {
+  const store = "src/features/money/store/ways.ts", safe = ["checksOf", "keepCheckOf", "markWay", "waysOf", "KeptWay", "Payer", "ShownWay"];
   /** What else a file takes from the store. Anything but a list of names could take all of it. */
   function strays(path: string, source = readFileSync(path, "utf8")): string[] {
     const loads = imports(path, source).filter(from => target(path, from) === store).length;
@@ -48,6 +48,8 @@ it("changes how someone is paid only through the file that asks for a proof firs
     return [...(lists.length < loads ? ["all of it"] : []), ...names.filter(name => !safe.includes(name))].map(name => `${path} takes ${name}`);
   }
   expect(files("src").flatMap(path => strays(path))).toEqual([]);
+  // That file has them all and money.ts passes on all of it, so it may export nothing else, under any name.
+  expect(Object.keys(await import("../../../src/features/money/ways.ts")).sort()).toEqual(["WALLET_NETWORK", "paidFrom", "payWays"]);
   const barrel = "src/features/money/money.ts", route = "src/routes/api/money/pay/bank/+server.ts", from = `from "../../../../../features/money/store/ways.ts";`;
   for (const source of [`export * from "./store/ways.ts";`, `export { waysOf, useAgain } from "./store/ways.ts";`, `export { addBank as waysOf } from "./store/ways.ts";`, `const ways = await import("./store/ways.ts");`])
     expect(strays(barrel, source), source).not.toEqual([]);

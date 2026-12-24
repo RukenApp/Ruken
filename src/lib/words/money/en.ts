@@ -178,6 +178,8 @@ export const words = {
     title: "Where should we pay you?", done: "Where we pay you", bank: "A bank", wallet: "A USDC wallet",
     bankLine: "Coinflow does the paying and keeps your bank details. We keep the last 4 numbers and your bank's country.", form: "Coinflow's form for your bank", down: "Coinflow's form didn't load. " + connection,
     checking: "Coinflow is checking", bankWrong: "Coinflow couldn't check that account. Look at the numbers, then try again.",
+    // The form gave a bank that a pay couldn't get to. Only the press uses it again.
+    refused: "That bank said no last time. Add another one, or try it again.", tryAgain: "Try this bank again",
     walletLine: "We keep this address so we can pay you. The people at Ruken who run payday see only the end of it.",
     usdc: "USDC is digital money. 1 USDC is made to be worth 1 US dollar.",
     twice: "Check it twice. Money sent to a wrong address can't come back.", network: (network: string) => `It has to be a USDC wallet on ${network}.`,
