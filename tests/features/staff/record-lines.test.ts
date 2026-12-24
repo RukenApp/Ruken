@@ -99,6 +99,7 @@ it("says why, with the words of the reasons that were picked", () => {
   // A page's reasons are the ones members pick from.
   for (const [code, said] of Object.entries(pickProfileWords().pageReport.reasons)) expect(why({ about: { kind: "page", name: "Fern" }, reasons: [{ code }] })).toBe(said);
   expect(why({ reasons: [{ part: "name", code: "rude" }, { part: "about", code: "something_else" }] })).toBe("It's rude (Name), Something else (About)");
+  expect(why({ why: "About: Show more.", reasons: [{ part: "about", code: "something_else" }] })).toBe("About: Show more, Something else (About)");
   expect(why({ reasons: [{ part: "name", code: "rude" }] })).not.toBe("rude");
   // The list for strikes has words of its own for the same codes.
   expect(why({ about: { kind: "account", name: "Dana" }, why: "Asked for a password.", reasons: [{ code: "scam" }] })).toBe("Asked for a password, A scam or stealing info");

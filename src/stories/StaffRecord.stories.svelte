@@ -9,7 +9,7 @@
   const hop = { kind: "game", name: "Hop Lab" }, long = "Bartholomew Featherstonehaugh-Cholmondeley";
   const presses = [
     line("a", "2026-12-22T17:40Z", "game.let_in", { about: hop }),
-    line("b", "2026-12-22T17:12Z", "game.send_back", { about: { kind: "game", name: "Soup Day" }, reasons: [{ part: "name", code: "rude" }, { part: "files", code: "something_else" }] }),
+    line("b", "2026-12-22T17:12Z", "game.send_back", { about: { kind: "game", name: "Soup Day" }, why: "Game files: The first level never ends.", reasons: [{ part: "name", code: "rude" }, { part: "files", code: "something_else" }] }),
     line("c", "2026-12-22T16:02Z", "report.post.take_down", { actorName: "Ava", job: "owner", room: "reports", about: { kind: "review", name: "Bog Bash" }, reasons: [{ code: "hateful" }], doneAlone: true }),
     line("d", "2026-12-21T22:30Z", "game.take_down", { actorName: "Sam", job: "lead", about: { kind: "game", name: "Bog Bash" }, why: "Copied from another game." }),
   ];
