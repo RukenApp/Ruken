@@ -6,14 +6,17 @@
   import IconButton from "../../lib/ui/IconButton.svelte";
   import Row from "../../lib/ui/Row.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickStoreWords } from "../../lib/words/store/index.ts";
   import PrivateLine from "./PrivateLine.svelte";
   import { visit as navigate, words } from "./controls.svelte.ts";
 
-  let { load, recent, count, maker, visit = navigate }: { load?: "loading" | "failed";
+  let { load, recent, count, maker, owned, visit = navigate }: { load?: "loading" | "failed";
     recent: { name: string; slug: string | null; poster: string | null; seconds: number }[];
-    count: number; maker: boolean; visit?: (path: string) => void;
+    count: number; maker: boolean;
+    /** Null is no row: nobody can buy, and this person owns nothing. A null count is a row that says no number. */
+    owned: { count: number | null } | null; visit?: (path: string) => void;
   } = $props();
-  const w = words(), settings = getWords();
+  const w = words(), settings = getWords(), { own } = pickStoreWords(settings.locale);
 </script>
 
 <section data-you="home" data-state={load ?? (count ? "ready" : "empty")}>
@@ -41,7 +44,9 @@
     {/if}
     <div class="rows">
       <Row title={w.library} value={w.games(count)} onclick={() => visit("/me/games")} />
-      <Row title={w.owned} onclick={() => visit("/me/owned")} />
+      {#if owned}
+        <Row title={w.owned} value={owned.count === null ? undefined : owned.count ? own.count(owned.count) : own.none} onclick={() => visit("/me/owned")} />
+      {/if}
       <Row title={settings.settings.feed} onclick={() => visit("/me/feed")} />
       {#if maker}<Row title={w.mine} onclick={() => visit("/make")} />{/if}
     </div>

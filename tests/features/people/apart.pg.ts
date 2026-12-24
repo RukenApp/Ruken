@@ -107,7 +107,7 @@ for (const [i, kind] of cases.entries()) it("§2.2 in both directions: " + kind,
         check("follows", !!list?.people.some(row => row.handle === other.userId), see && !(kind === "leaving" && me === b));
       }
       const hidden = leaving || (block && (kind === "block" ? me === b : me === a));
-      const profile = await makerPage(other.userId, viewer, clock);
+      const profile = await makerPage(other.userId, viewer, clock, undefined, undefined, true);
       check("profiles", !!profile, !hidden);
       check("activity", !!profile?.activity?.length, see && !(other === a && kind === "restrict"));
       if (profile) {

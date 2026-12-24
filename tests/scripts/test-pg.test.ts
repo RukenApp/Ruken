@@ -15,7 +15,8 @@ function testPg(files: Record<string, string>) {
   temp.push(cwd);
   mkdirSync(join(cwd, "tests/deep/er"), { recursive: true });
   for (const [name, text] of Object.entries(files)) writeFileSync(join(cwd, name), text);
-  const { exitCode, stderr } = Bun.spawnSync([process.execPath, resolve("scripts/test-pg.ts")], { cwd });
+  // These files need no database, and the folder has no migrations to make one from.
+  const { exitCode, stderr } = Bun.spawnSync([process.execPath, resolve("scripts/test-pg.ts")], { cwd, env: { ...process.env, TEST_DATABASE_URL: "" } });
   return { exitCode, said: stderr.toString() };
 }
 const passing = 'import { it } from "bun:test"; it("passes", () => {});';

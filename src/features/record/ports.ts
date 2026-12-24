@@ -109,3 +109,13 @@ export type AiStop = "day" | "words" | "month" | "over";
 export type Stopped = AiLane | "rest_money" | "rest_key";
 /** Money set aside for one call, until `settle` counts what the call cost. `month` is the one it counts in, by its first day. */
 export type AiHold = { id: string; micros: number; lane: AiLane; month: string };
+
+/** Somewhere in a game that a clip or a picture was, with all its row had. `up` is one that players had. A banner and the picture of news have no row. */
+export type GamePlace = { up: boolean } & (
+  | { as: "clip"; shape: "upright" | "wide"; position: number; contentType: string; bytes: number }
+  | { as: "picture"; position: number; contentType: string; bytes: number; width: number | null; height: number | null; alt: string }
+  | { as: "banner" }
+  | { as: "update"; id: string }
+);
+/** The game a clip or a picture was taken out of, and each place it was in. */
+export type GameFrom = { gameId: string; places: GamePlace[] };

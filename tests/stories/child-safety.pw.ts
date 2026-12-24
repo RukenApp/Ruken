@@ -163,6 +163,13 @@ test("a clip or a picture is locked from its game's case by the file that was se
   await yes.click();
   await expect(files.nth(0).getByRole("status")).toHaveText("Locked. It's in Child safety, ready to report.");
   expect(sent.at(-1)).toEqual({ file: "wide.mp4", room: "reports" });
+  // Until staff can lock what is in a game, it says once what to do.
+  for (const [name, says] of [["CaseScreen no lock yet", "Could a clip or a picture harm a child? Don't press anything here. Tell the owner now."],
+    ["ReportCase no lock yet, owner", "Could a clip or a picture harm a child? Don't save it. Write down whose game it is. Take the game down, or send it back if it isn't out yet. Then report it to the national tip line."]] as const) {
+    await open(page, name);
+    await expect(page.getByText(says, { exact: true })).toHaveCount(1);
+    await expect(lockOf(0)).toHaveCount(0);
+  }
   // Someone who may not lock has no such button.
   for (const name of ["CaseScreen ready", "ReportCase ready"]) {
     await open(page, name);

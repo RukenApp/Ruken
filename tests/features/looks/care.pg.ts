@@ -39,7 +39,7 @@ const now = () => new Date(clock.epochMs());
 function sweep() {
   if (fake.name === "off") throw new Error("The fake one looks");
   const looker: Looker = { ...fake, look: async look => { asked.push(look); return fake.look(look); }, glance: async look => { glanced.push(look); return fake.glance(look); } };
-  return inside(() => sweepLooks({ looker, files, looks: { saidKey: new Uint8Array(32) } }, clock, () => Promise.resolve()));
+  return inside(() => sweepLooks({ looker, files, looks: { saidKey: new Uint8Array(32), postLockSince: null } }, clock, () => Promise.resolve()));
 }
 const turn = (name: string, off: boolean) => {
   const row = { off, why: "A test", byId: "ava", at: now() };
@@ -78,7 +78,7 @@ const others = (personId: string) => db.aiFlag.findMany({ where: { personId, kin
 const isUp = async (id: string) => !(await db.talkReply.findUniqueOrThrow({ where: { id } })).hiddenAt;
 const told = (userId: string) => db.moderationNotice.count({ where: { userId } });
 const lines = async (subjectId: string) => (await db.staffRecord.findMany({ where: { subjectId, actor: "person" }, orderBy: { at: "asc" } })).map(({ actorId, action, room, subjectKind, why }) => [actorId, action, room, subjectKind, why]);
-const by = (userId: string) => ({ root: { files, play: {}, auth: {}, looker: { name: "fake" } }, viewer: { userId, ageBand: "adult", isStaff: true },
+const by = (userId: string) => ({ root: { files, looks: { postLockSince: null }, play: {}, auth: {}, looker: { name: "fake" } }, viewer: { userId, ageBand: "adult", isStaff: true },
   staff: { userId, sessionId: userId + "-staff", job: userId === "ava" ? "owner" : "checker", ticks: [], firstWeek: false, solo: false } });
 /** Held, as a checker opens it. */
 const held = (show = "everything") =>

@@ -1,6 +1,7 @@
 import { friendsSee } from "../../../features/people/people.ts";
 import { error, redirect } from "@sveltejs/kit";
 import { accountsOf, sections } from "../../../features/accounts/accounts.ts";
+import { membershipOf } from "../../../features/membership/membership.ts";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals, params, request, setHeaders }) => {
@@ -16,5 +17,6 @@ export const load: PageServerLoad = async ({ locals, params, request, setHeaders
   if (section === "devices") settings.devices = {
     sessions: await service.sessions(viewer), computers: await service.computersOf(viewer.userId),
   };
-  return { settings, section };
+  const membership = section === "membership" ? await membershipOf(root).mine(viewer.userId) : undefined;
+  return { settings, section, membership };
 };

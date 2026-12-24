@@ -1,4 +1,7 @@
+import achievements from "../parity/achievements.json" with { type: "json" };
+import extras from "../parity/extras.json" with { type: "json" };
 import inbox from "../parity/inbox.json" with { type: "json" };
+import kit from "../parity/kit.json" with { type: "json" };
 import talks from "../parity/talks.json" with { type: "json" };
 import reviews from "../parity/reviews.json" with { type: "json" };
 import { createInterface } from "node:readline";
@@ -19,6 +22,11 @@ import numbers from "../parity/numbers.json" with { type: "json" };
 /** @typedef {{name?:string, arguments?:Record<string,unknown>}} Params */
 /** @type {Record<string, string>} */
 const inputs = {
+  extras: "game", "extras add": "game name --code --says --price --until", "extras change": "game code --name --newCode --says --price --until",
+  "extras picture": "game code file", "extras send": "game code", "extras take-off": "game code", "extras put-back": "game code", "extras remove": "game code",
+  achievements: "game", "achievements add": "game name --code --how --secret", "achievements change": "game code --name --newCode --how --secret",
+  "achievements send": "game code", "achievements retire": "game code confirm", "achievements remove": "game code",
+  kit: "game", "kit add": "game kind name --better --code", "kit stop": "game kind code confirm",
   inbox: "game", "inbox read": "game thread", "inbox answer": "game thread --words", "inbox report": "game thread message --reason --note",
   reviews: "game", "reviews answer": "game review words", "reviews report": "game review reason --note",
   talks: "game", "talks start": "game title --body", "talks pin": "game talk on?",
@@ -50,7 +58,7 @@ function tool(row) {
     optional: (token.startsWith("--") && !["--words", "--reason"].includes(token)) || token.endsWith("?"),
   }));
   const properties = Object.fromEntries(fields.map(({ key }) => [key, {
-    type: ["new", "on", "tellFollowers"].includes(key) ? "boolean" : ["position", "set"].includes(key) ? "integer"
+    type: ["new", "on", "tellFollowers", "secret"].includes(key) ? "boolean" : ["position", "set"].includes(key) ? "integer"
       : key === "value" ? ["string", "boolean", "integer", "object", "array"] : "string",
   }]));
   if (row.command === "page set") Object.assign(properties, {
@@ -65,7 +73,7 @@ function tool(row) {
   return { command: row.command, fields, spec: { name: row.mcp, description: row.browser, inputSchema } };
 }
 
-const tools = [...account, ...games, ...github, ...page, ...media, ...look, ...playtest, ...numbers, ...inbox, ...talks, ...reviews]
+const tools = [...account, ...games, ...github, ...page, ...media, ...look, ...playtest, ...numbers, ...inbox, ...talks, ...reviews, ...extras, ...achievements, ...kit]
   .filter(row => row.command !== "look banner" && row.mcp && !("browserOnly" in row && row.browserOnly)).map(tool);
 
 /** @param {string} text */
@@ -92,7 +100,7 @@ async function call(main, ctx, params) {
     const value = args[key];
     if (optional && value === undefined) continue;
     if (key === "confirm") {
-      if (value !== args.game) return answer(words.confirm, true);
+      if (value !== (args.code ?? args.game)) return answer(args.code === undefined ? words.confirm : words.confirmCode, true);
       continue;
     }
     if (key === "game" && (typeof value !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(value)))
@@ -104,7 +112,12 @@ async function call(main, ctx, params) {
       argv.push("--tell-followers", value ? "on" : "off");
       continue;
     }
-    if (flag && value !== false) argv.push("--" + key);
+    if (key === "secret") {
+      argv.push("--secret", value ? "yes" : "no");
+      continue;
+    }
+    // `code` already says which one to change.
+    if (flag && value !== false) argv.push("--" + (key === "newCode" ? "code" : key));
     if (key === "new") continue;
     if (key === "on") argv.push(value ? "on" : "off");
     else if (Array.isArray(value)) argv.push(value.join(",") || "none");

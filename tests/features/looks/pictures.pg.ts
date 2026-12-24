@@ -33,7 +33,7 @@ const now = () => new Date(clock.epochMs());
 function sweep(meanwhile: () => Promise<unknown> = () => Promise.resolve()) {
   if (fake.name === "off") throw new Error("The fake one looks");
   const looker: Looker = { ...fake, look: async look => { asked.push(look); await meanwhile(); return fake.look(look); }, glance: async look => { glanced.push(look); return fake.glance(look); } };
-  return inside(() => sweepLooks({ looker, files, looks: { saidKey: new Uint8Array(32) } }, clock, () => Promise.resolve()));
+  return inside(() => sweepLooks({ looker, files, looks: { saidKey: new Uint8Array(32), postLockSince: null } }, clock, () => Promise.resolve()));
 }
 const turn = (name: string, off: boolean) => {
   const row = { off, why: "A test", byId: "owner", at: now() };
@@ -67,7 +67,7 @@ const decide = (id: string, call: LabelCall, by = "rae") => {
 };
 /** Held, as a checker opens it. */
 const held = (show = "pictures") => {
-  const event = { params: {}, locals: { root: { files, play: {} }, viewer: { userId: "rae" }, staff: { userId: "rae", job: "checker", ticks: [] } } } as never;
+  const event = { params: {}, locals: { root: { files, looks: { postLockSince: null }, play: {} }, viewer: { userId: "rae" }, staff: { userId: "rae", job: "checker", ticks: [] } } } as never;
   return inside(() => staffLoad(event, "reports", access => heldQueue(access, new URL("https://example.test/staff/held?show=" + show))));
 };
 /** Someone whose picture has a card, up or hidden by our AI. */

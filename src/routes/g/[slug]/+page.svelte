@@ -16,6 +16,7 @@
   import PageFeedback from "../../PageFeedback.svelte";
   import { pageCommands } from "../../page-actions.svelte.ts";
   import ReviewsSlot from "./ReviewsSlot.svelte";
+  import StoreSlot from "./StoreSlot.svelte";
   import TalksSlot from "./TalksSlot.svelte";
   import type { PageProps } from "./$types";
   let { data }: PageProps = $props();
@@ -147,6 +148,7 @@
     return () => clearInterval(timer);
   });
 </script>
+{#snippet store()}<StoreSlot />{/snippet}
 {#if data.editor && data.game.state === "ready"}
   {#key data.game.slug}
     {#await loadThemeEditor() then ThemeEditor}
@@ -161,7 +163,7 @@
 {/if}
 {#if !revealed || !data.first}
   {#key data.game.state === "ready" ? data.game.slug : data.game.state}
-    <GamePageScreen game={data.game} result={data.result} ondismiss={dismissResult} onback={back} {visit}
+    <GamePageScreen game={data.game} store={data.storeTile ? store : undefined} result={data.result} ondismiss={dismissResult} onback={back} {visit}
       {now} own={data.actions?.own} handle={data.actions?.handle} staff={data.staff} asking={actions?.commands.asking || !!actions?.card || actions?.signing}
       following={actions?.follow?.on} followState={actions?.follow?.phase} onfollow={actions?.follow?.tap}
       updates={actions?.bell?.on} updatesState={actions?.bell?.phase} onupdates={actions?.bell?.tap}

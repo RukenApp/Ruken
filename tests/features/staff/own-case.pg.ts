@@ -23,7 +23,7 @@ import type { Whose } from "./presses/drive.ts";
 // Who else could decide a case of someone's own, and when that is asked (staff spec, section 2.4).
 setDefaultTimeout(60_000);
 const me = "mine", other = "other", third = "third", player = "seed-member-one", origin = "https://example.test";
-const root = { files: new MemoryFileStore(), play: { siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
+const root = { files: new MemoryFileStore(), looks: { postLockSince: null }, play: { siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
   ai: { decisions: createOffDecisions(), writer: createOffWriter() } };
 let database: TestDatabase, db: TestDatabase["prisma"];
 async function inside<T>(work: () => T | Promise<T>): Promise<T> {
@@ -99,7 +99,8 @@ async function inQueue(id: string, who: Who) {
   const { view } = await inside(() => load({ params: {}, url: new URL(origin), locals: signedIn(who) } as never)) as { view: ReportQueue };
   return view.rows.filter(row => row.id === id).map(({ own }) => own);
 }
-const linesOn = (id: string) => db.staffRecord.findMany({ where: { subjectId: id }, orderBy: [{ at: "asc" }, { id: "asc" }], select: { action: true, actorId: true, doneAlone: true } });
+/** The lines about it, but not that somebody played it. */
+const linesOn = (id: string) => db.staffRecord.findMany({ where: { subjectId: id, action: { not: "game.look" } }, orderBy: [{ at: "asc" }, { id: "asc" }], select: { action: true, actorId: true, doneAlone: true } });
 
 it("does not let an Owner with an active Checker let in their own game", async () => {
   const { make, press } = drive("/games/", "game.let_in"), { params, body, subject } = await make(db, { writer: me });
@@ -107,7 +108,7 @@ it("does not let an Owner with an active Checker let in their own game", async (
   expect((await asOwner(press, params, body)).status).toBe(404);
   await hire("help");
   expect((await asOwner(press, params, body)).status).toBe(200);
-  expect(await db.staffRecord.findMany({ where: { subjectId: subject!.id }, select: { action: true, doneAlone: true } }))
+  expect(await db.staffRecord.findMany({ where: { subjectId: subject!.id, action: { not: "game.look" } }, select: { action: true, doneAlone: true } }))
     .toEqual([{ action: "game.let_in", doneAlone: true }]);
 });
 
@@ -130,7 +131,7 @@ it("says what was decided on a game, by whom and when, once nothing about it wai
   const { make, press } = drive("/games/", "game.let_in"), { params, body, subject } = await make(db, {}), page = () => gamePage("games", params);
   expect(await page()).toMatchObject({ waiting: true, decision: null });
   expect((await asOwner(press, params, body)).status).toBe(200);
-  const { goesOutOn } = await db.gameReview.findFirstOrThrow({ where: { gameId: subject!.id } }), line = await db.staffRecord.findFirstOrThrow({ where: { subjectId: subject!.id } });
+  const { goesOutOn } = await db.gameReview.findFirstOrThrow({ where: { gameId: subject!.id } }), line = await db.staffRecord.findFirstOrThrow({ where: { subjectId: subject!.id, action: "game.let_in" } });
   const name = (await db.user.findUniqueOrThrow({ where: { id: me } })).name;
   expect(await page()).toMatchObject({ waiting: false, canRemove: false, decision: { did: "gameIn", by: { actor: "person", actorName: name }, at: line.at.toISOString(), day: goesOutOn!.toISOString().slice(0, 10) } });
   // An old take-down says nothing about a game that is up again.

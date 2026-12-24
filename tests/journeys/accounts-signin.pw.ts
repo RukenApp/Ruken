@@ -2,8 +2,10 @@ import { expect, test } from "@playwright/test";
 import { hashPassword } from "better-auth/crypto";
 import { accountFixture, secret } from "../support/accounts.ts";
 import { openApp } from "../support/phone.ts";
+import { waitForState } from "../support/wait.ts";
 import { accountsOf } from "../../src/features/accounts/accounts.ts";
 import { createFakeTexter } from "../../src/lib/server/text.ts";
+import { WAIT_BUDGET_MS } from "../../src/lib/machines/budget.ts";
 import { words } from "../../src/lib/words/en.ts";
 
 test("sign in works for existing accounts, pauses after ten wrong tries, and password reset by text signs back in", async ({ page, baseURL }, info) => {
@@ -51,4 +53,29 @@ test("sign in works for existing accounts, pauses after ten wrong tries, and pas
     expect(await db.session.count({ where: { userId: id } })).toBe(1);
     expect((await (await page.request.get("/api/auth/get-session")).json()).user.id).toBe(id);
   } finally { await cleanup(); }
+});
+
+test("signing in gives up when no answer comes, keeps what was typed and tries again, on the oldest browsers too", async ({ page }) => {
+  await page.addInitScript((budget) => {
+    // Safari 16.4, Chrome 111 and Firefox 114 don't have it.
+    Reflect.deleteProperty(AbortSignal, "any");
+    // The wait is the real one, made twenty times shorter.
+    const wait = window.setTimeout.bind(window) as (run: TimerHandler, ms?: number, ...rest: unknown[]) => number;
+    window.setTimeout = ((run: TimerHandler, ms?: number, ...rest: unknown[]) => wait(run, ms === budget ? budget / 20 : ms, ...rest)) as typeof window.setTimeout;
+  }, WAIT_BUDGET_MS);
+  const w = words.gettingIn;
+  await openApp(page, "/sign-in");
+  const sheet = page.locator('[data-sheet="signin"]');
+  const phone = sheet.getByLabel(words.field.phone, { exact: true });
+  const signIn = page.getByRole("dialog").getByRole("button", { name: w.signIn, exact: true });
+  let sent = 0;
+  await page.route("**/api/accounts/getting-in", route => { if (++sent === 2) return route.fulfill({ json: { outcome: "wrongpw" } }); });
+  await phone.fill("3125550199");
+  await sheet.getByLabel(w.password).and(page.locator("input")).fill("eight123");
+  await signIn.click();
+  await waitForState(sheet, "failed");
+  await expect(sheet.getByText(w.failed)).toBeVisible();
+  await expect(phone).toHaveValue("3125550199");
+  await signIn.click();
+  await waitForState(sheet, "wrongpw");
 });

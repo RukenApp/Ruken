@@ -1,0 +1,173 @@
+// The store's tables (slice 9): extras and season passes, what a maker is still working on, buying, and who owns what. Every
+// foreign key is Restrict. The id of a staff member who acted (`byId`) is plain text, as in staff.prisma.
+
+enum ExtraKind {
+  keep
+  /// A season pass. It is bought once and never renews.
+  pass
+}
+
+/// An `open` one can be closed. A `paying` one can't, because money may be on its way: it is finished before another starts.
+enum ExtraCheckoutState {
+  open
+  paying
+  paid
+  closed
+}
+
+enum ListingKind {
+  extra
+  achievement
+}
+
+enum ListingDecision {
+  accepted
+  sent_back
+}
+
+/// An extra as a person at Ruken accepted it. It is the only table a player's read of the store may touch.
+/// SQL: CHECKs "GameExtra_code_check", "GameExtra_words_check" (40 and 300), "GameExtra_priceCents_check" (one of the twelve
+/// prices) and "GameExtra_lastDay_check" (a pass has one, and nothing else does).
+model GameExtra {
+  id         String    @id @default(cuid(2))
+  gameId     String
+  code       String
+  kind       ExtraKind
+  name       String
+  says       String
+  priceCents Int
+  pictureKey String?
+  /// Sold until this day ends in Chicago.
+  lastDay    DateTime? @db.Date
+  /// Higher after each accepted change. A page with an older one buys nothing.
+  version    Int
+  position   Int
+  /// When its maker took it out of the store.
+  offAt      DateTime? @db.Timestamptz
+  acceptedAt DateTime  @db.Timestamptz
+  createdAt  DateTime  @default(now()) @db.Timestamptz
+  updatedAt  DateTime  @updatedAt @db.Timestamptz
+
+  game           Game            @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  extraDraft     ExtraDraft?
+  checkouts      ExtraCheckout[]
+  extraPurchases ExtraPurchase[]
+
+  @@unique([gameId, code])
+  /// For ExtraPurchase's foreign key to point at.
+  @@unique([id, gameId])
+  @@index([gameId, position])
+}
+
+/// A new extra, or a change to an accepted one (`extraId`). No player ever reads this table. An answer is null until the maker
+/// gives it. `version` starts at the accepted row's and goes up with each send.
+/// SQL: CHECKs "ExtraDraft_code_check", "ExtraDraft_words_check", "ExtraDraft_priceCents_check" and "ExtraDraft_sent_check" (one
+/// that was sent is whole).
+model ExtraDraft {
+  id         String     @id @default(cuid(2))
+  gameId     String
+  extraId    String?    @unique
+  code       String?
+  kind       ExtraKind
+  name       String?
+  says       String?
+  priceCents Int?
+  pictureKey String?
+  lastDay    DateTime?  @db.Date
+  state      DraftState @default(draft)
+  version    Int        @default(0)
+  sentAt     DateTime?  @db.Timestamptz
+  createdAt  DateTime   @default(now()) @db.Timestamptz
+  updatedAt  DateTime   @updatedAt @db.Timestamptz
+
+  game  Game       @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  extra GameExtra? @relation(fields: [extraId], references: [id], onDelete: Restrict)
+
+  @@unique([gameId, code])
+}
+
+/// One person's purchase of one extra while it is under way. The price is copied from the extra. The key sent to the provider is
+/// `<id>:<attempt>`, and `attempt` goes up only after a definite no.
+/// SQL: partial unique index "ExtraCheckout_started_key" (one `open` or `paying` for a person and extra); CHECKs
+/// "ExtraCheckout_provider_check", "ExtraCheckout_numbers_check", "ExtraCheckout_session_check" (one being paid has a session) and
+/// "ExtraCheckout_paidAt_check" (set exactly when `paid`).
+model ExtraCheckout {
+  id                String             @id @default(cuid(2))
+  userId            String
+  extraId           String
+  extraVersion      Int
+  priceCents        Int
+  provider          String
+  providerSessionId String?            @unique
+  attempt           Int                @default(1)
+  state             ExtraCheckoutState @default(open)
+  openedAt          DateTime           @db.Timestamptz
+  paidAt            DateTime?          @db.Timestamptz
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Restrict)
+  extra         GameExtra      @relation(fields: [extraId], references: [id], onDelete: Restrict)
+  /// One at most: `checkoutId` is unique there. Prisma would want a second unique index to say so.
+  extraPurchases ExtraPurchase[]
+
+  /// For ExtraPurchase's foreign key to point at.
+  @@unique([id, userId, extraId, priceCents])
+  @@index([userId])
+}
+
+/// A sale, and the only thing that says a person owns an extra. Added, never changed or deleted: there are no refunds for extras.
+/// The buyer, extra and price are its checkout's, and the game is its extra's: the foreign keys hold them to it.
+/// SQL: CHECKs "ExtraPurchase_provider_check" and "ExtraPurchase_priceCents_check"; triggers refuse UPDATE, DELETE and TRUNCATE.
+model ExtraPurchase {
+  id                String   @id @default(cuid(2))
+  userId            String
+  extraId           String
+  gameId            String
+  /// Who made the game when the sale was settled. The game can move to `ruken-custodian` later, and this row can't change.
+  makerUserId       String
+  checkoutId        String   @unique
+  provider          String
+  providerPaymentId String   @unique
+  priceCents        Int
+  boughtAt          DateTime @db.Timestamptz
+
+  user     User          @relation("ExtraBuyer", fields: [userId], references: [id], onDelete: Restrict)
+  maker    User          @relation("ExtraMaker", fields: [makerUserId], references: [id], onDelete: Restrict)
+  extra    GameExtra     @relation(fields: [extraId, gameId], references: [id, gameId], onDelete: Restrict)
+  game     Game          @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  checkout ExtraCheckout @relation(fields: [checkoutId, userId, extraId, priceCents], references: [id, userId, extraId, priceCents], onDelete: Restrict)
+
+  @@unique([userId, extraId])
+  @@index([gameId, boughtAt])
+}
+
+/// A person at Ruken's answer about one version of an extra or an achievement. `listingId` is the draft's id, which has no foreign
+/// key because an accepted draft is deleted. Added, never changed or deleted, as ExtraPurchase is.
+/// SQL: CHECK "ListingCheck_note_check" (500).
+model ListingCheck {
+  id        String          @id @default(cuid(2))
+  gameId    String
+  kind      ListingKind
+  listingId String
+  code      String
+  version   Int
+  decision  ListingDecision
+  reasons   String[]        @default([])
+  note      String?
+  byId      String
+  at        DateTime        @db.Timestamptz
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Restrict)
+
+  @@unique([listingId, version])
+  @@index([gameId, at])
+}
+
+/// A row while Ruken has one game's store turned off.
+model GameStoreOff {
+  gameId String   @id
+  why    String
+  byId   String
+  at     DateTime @db.Timestamptz
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Restrict)
+}

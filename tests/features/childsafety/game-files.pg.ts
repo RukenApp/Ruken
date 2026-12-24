@@ -35,8 +35,10 @@ const it = (title: string, body: () => Promise<void>) => test(title, async () =>
   } });
   if (failed) throw failed;
 }, 60_000);
+/** The day the Privacy page covers a lock of what is in a game, or null while it doesn't. */
+let postLockSince: string | null = null;
 const locals = (staff: Staff | null, userId: string | null = staff?.userId ?? null) => ({
-  root: { files, runInBackground: (task: () => Promise<void>) => { later.push(task()); }, play: {}, auth: {}, ai: { decisions: createOffDecisions(), writer: createOffWriter() } },
+  root: { files, runInBackground: (task: () => Promise<void>) => { later.push(task()); }, looks: { postLockSince }, play: {}, auth: {}, ai: { decisions: createOffDecisions(), writer: createOffWriter() } },
   viewer: userId && { userId, name: userId, ageBand: "adult", isStaff: !!staff },
   staff: staff && { ...staff, ticks: [], firstWeek: false, solo: false, sessionId: staff.userId + "-staff" } });
 async function press(route: typeof lockUp | typeof answer, staff: Staff, body: object, id = "") {
@@ -76,6 +78,7 @@ beforeEach(async () => {
   await db.$executeRaw`TRUNCATE "User", "Game", "StaffRecord", "ChildSafetyCase", "AiCall", "RateLimit" CASCADE`;
   for (const table of ["StaffRecord", "ChildSafetyCase", "AiCall"]) await db.$executeRawUnsafe(`ALTER TABLE "${table}" ENABLE TRIGGER USER`);
   files = new MemoryFileStore();
+  postLockSince = "2027-01-31";
   for (const id of ["leo", "rae", "ava", "help"]) await db.user.create({ data: { id, name: "Name of " + id, email: id + "@example.test" } });
   for (const { userId, job } of [rae, ava, helper]) {
     await db.staffAssignment.createMany({ data: rolesOf(job).map(role => ({ userId, role })) });
@@ -121,6 +124,20 @@ it("serves no size of a clip from the moment it is locked, while the file is sti
   for (const one of [CLIP, ...sizesOf(CLIP)]) expect(await serves(one), one).toEqual([404]);
   // The other clip of the game plays on.
   for (const one of sizesOf(WAITS)) expect(await serves(one), one).toEqual([200]);
+});
+
+it("has no lock for what is in a game until the Privacy page says so, and has the one for its maker's photo", async () => {
+  const photo = "photos/00000000000000c1.jpg", locks = async () => [(await view<Review>(inCheck, rae, { slug })).locks, (await view<Reported>(onReport, rae, { slug })).locks];
+  await db.gameReport.create({ data: { gameId: "moonhop", userId: "help", reason: "other", madeAt: new Date(), changedAt: new Date() } });
+  await db.makerPage.create({ data: { userId: "leo", name: "Leo", handle: "leo", photoKey: photo } });
+  await files.put(photo, plain);
+  expect(await locks()).toEqual([true, true]);
+  postLockSince = null;
+  expect(await locks()).toEqual([false, false]);
+  expect([await lock(CLIP), await lock(CLIP, ava, "reports"), await lock(PICTURE)]).toEqual([404, 404, 404]);
+  expect([await db.childSafetyCase.count(), (await game()).clips.length]).toEqual([0, 1]);
+  expect((await press(lockUp, rae, { room: "find", account: "leo", kind: "photo", key: photo })).status).toBe(204);
+  expect(await caseOf(photo)).toMatchObject({ kind: "photo", uploaderId: "leo", lockedById: "rae" });
 });
 
 it("gives the lock to those who may decide, on a game or its report, and never on their own game", async () => {

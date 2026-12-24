@@ -1,6 +1,8 @@
 import type { RequestHandler } from "@sveltejs/kit";
+import { forgetOldSignInTries } from "../../../features/accounts/accounts.ts";
 import { empty, noStore, sweepCommands } from "../../../features/actions/actions.ts";
 import { clearCases, mendReturns, settleCases } from "../../../features/childsafety/childsafety.ts";
+import { finishRefunds, refundsOf } from "../../../features/membership/membership.ts";
 import { hasJobSecret } from "../../../lib/server/job-secret.ts";
 
 export const POST: RequestHandler = async ({ request, locals }) => {
@@ -10,5 +12,9 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   await settleCases(locals.root.files);
   await mendReturns(locals.root.files);
   await clearCases(locals.root.files);
-  return Response.json({ removed: await sweepCommands() }, { headers: noStore });
+  const removed = await sweepCommands();
+  await forgetOldSignInTries();
+  // Refunds whose answer was lost. Last, so one that still has none stops nothing else.
+  await finishRefunds(refundsOf(locals.root));
+  return Response.json({ removed }, { headers: noStore });
 };

@@ -12,8 +12,8 @@
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Phase = "rest" | "saving" | "locked" | "gone" | "limited" | "failed";
-  let { file, about, lock, room, onlock, sample, children }: {
-    file: string; /** What it is, for the card. */ about: string; lock: MayLock; room: "games" | "reports";
+  let { file, about, lock, locks, room, onlock, sample, children }: {
+    file: string; /** What it is, for the card. */ about: string; lock: MayLock; /** Staff can lock a file of a game. */ locks: boolean; room: "games" | "reports";
     onlock: (ask: LockAsk) => void; /** For the catalogue. */ sample?: Phase; children: Snippet;
   } = $props();
   const words = pickStaffWords(getWords().locale), { held: w } = words;
@@ -43,7 +43,7 @@
     <p role="status" tabindex="-1" bind:this={said}>{phase === "gone" ? words.childSafety.notInGame : lock === "owner" ? w.lockedOwner : w.locked}</p>
   {:else}
     {@render children()}
-    {#if lock}
+    {#if lock && locks}
       {#if phase === "failed" || phase === "limited"}<PressError text={phase === "limited" ? words.shell.limited : words.failed} />{/if}
       <LockButton state={phase === "saving" ? "busy" : "rest"} onclick={ask} />
     {/if}

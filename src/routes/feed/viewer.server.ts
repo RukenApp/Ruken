@@ -16,9 +16,10 @@ export async function feedViewer({ root, viewer, consent }: App.Locals) {
 export async function withBadges(page: FeedPage | null, { root, viewer }: App.Locals) {
   if (!page) return null;
   const ids = page.clips.flatMap(clip => clip.gameId ? [clip.gameId] : []);
-  const badges = await playtests(root).playtestBadgesForViewer(ids, viewer);
   const soon = page.clips.flatMap(clip => clip.soon && clip.gameId ? [clip.gameId] : []);
-  const buttons = viewer && soon.length ? await earlyButtons(soon, viewer.userId) : null;
+  const [badges, buttons] = await Promise.all([
+    playtests(root).playtestBadgesForViewer(ids, viewer), viewer && soon.length ? earlyButtons(soon, viewer.userId) : null,
+  ]);
   for (const clip of page.clips) {
     clip.playtestBadge = !!clip.gameId && badges.has(clip.gameId);
     if (!clip.soon || !clip.gameId) continue;

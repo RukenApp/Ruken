@@ -54,6 +54,12 @@ describe("wrangler.jsonc", () => {
     }
   });
 
+  it("runs beside the database, in production and in every preview, and leaves static files near the visitor", () => {
+    const preview = readJsonc("cloudflare/preview/app.wrangler.jsonc") as Record<string, unknown>;
+    for (const level of [config, production, preview]) expect(level.placement).toEqual({ region: "aws:us-east-2" });
+    for (const { assets } of [config, preview] as { assets: object }[]) expect(assets).not.toHaveProperty("run_worker_first");
+  });
+
   it("keeps V1's crons", () => {
     expect(config.triggers).toEqual({ crons: ["17 9 * * *", "0 * * * *"] });
   });

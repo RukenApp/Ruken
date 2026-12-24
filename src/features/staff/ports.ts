@@ -4,6 +4,7 @@ export type * from "./rooms/shell.ts";
 export type * from "./rooms/games.ts";
 export type * from "./rooms/reports.ts";
 export type * from "./rooms/held.ts";
+export type * from "./rooms/care.ts";
 export type * from "./rooms/child-safety.ts";
 export type * from "./rooms/safety.ts";
 export type * from "./rooms/asks.ts";

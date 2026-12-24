@@ -4,7 +4,7 @@ import { validHandle } from "../../accounts/accounts.ts";
 import { empty, respond } from "../../actions/actions.ts";
 import { isGameFile, lockedFile, lockGameFile, reportGameFile, returnGameFile, safetyRows, settleCases } from "../../childsafety/childsafety.ts";
 import { GameError, isClipKey, PICTURE_KEY } from "../../games/games.ts";
-import { isPost, lockPost, reportWords, returnWords, wordsCase } from "../../looks/looks.ts";
+import { isPost, lockPost, mayLockPosts, reportWords, returnWords, wordsCase } from "../../looks/looks.ts";
 import { lockPicture, picturesUp, reportedPage, reportLocked, returnLocked } from "../../profiles/profiles.ts";
 import { namesOf } from "../../record/record.ts";
 import { may } from "../jobs.ts";
@@ -30,7 +30,7 @@ export async function putUp(access: Pick<Access, "staff" | "power">, account: st
   return (["photo", "banner"] as const).flatMap(kind => up[kind] ? { kind, key: up[kind] } : []);
 }
 
-const STATUS = { done: 204, gone: 409, changed: 409, own: 404, off: 404, no_file: 422 } as const;
+const STATUS = { done: 204, waits: 202, gone: 409, changed: 409, own: 404, off: 404, no_file: 422 } as const;
 
 /**
  * Locks the photo or banner this person saw, wherever they saw it. One that was replaced since is `409`. An account page says
@@ -49,8 +49,9 @@ const lockPutUp: PressRun = async (access, { account, page, kind, key, room, ...
 /** What a person can lock by its words. A page's address can't be hidden, so it has no such press. */
 const isWritten = (kind: unknown) => isPost(kind) || kind === "message" || kind === "name" || kind === "line" || kind === "link" ? kind : null;
 /**
- * Locks the post, the message, the name, the line or the link this person read, in Held or on a report. One whose words have changed since, that was deleted, or that the Owner has
- * already is `409`.
+ * Locks the post, the message, the name, the line or the link this person read, in Held or on a report. One whose words have changed since, that was
+ * deleted, or that the Owner has already is `409`. `202` is one that is hidden, and that the Owner gets once our store can keep its words. `404`: nobody
+ * can lock one yet.
  */
 const lockWritten: PressRun = async (access, { kind: said, id, version, room, ...rest }, { locals }) => {
   const kind = isWritten(said);
@@ -62,12 +63,14 @@ const lockWritten: PressRun = async (access, { kind: said, id, version, room, ..
 
 /**
  * Locks the clip or the picture this person saw in a game, in To check or on a report. One that isn't in the game any more is `409`.
- * A clip can take a while to move, and nobody is served it meanwhile, so that is done after the answer.
+ * A clip can take a while to move, and nobody is served it meanwhile, so that is done after the answer. `404` until staff can lock a post:
+ * the Privacy page says nothing yet of what this keeps either.
  */
 const lockInGame: PressRun = async (access, { file, room, ...rest }, { locals }) => {
   if (Object.keys(rest).length || typeof file !== "string" || !isClipKey(file) && !PICTURE_KEY.test(file) || room !== "games" && room !== "reports") return empty(400);
   const limit = await safetyRows().limit(access.userId);
   if (!limit.allowed) return respond({ limited: limit.retryAfterSeconds });
+  if (!mayLockPosts(locals.root.looks)) return empty(STATUS.off);
   const locked = await lockGameFile(file, pressOf(access), room);
   if (locked.result === "done") locals.root.runInBackground(() => settleCases(locals.root.files, locked.caseId));
   return empty(STATUS[locked.result]);

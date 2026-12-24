@@ -48,14 +48,18 @@ export function fakeGitHub(): GitHub & GitHubConnect {
 }
 
 // Vite embeds the exact fixture that the local gate, preview seed and Bun tests play.
-function sampleHtml() {
+function readSample() {
   try {
     const games = import.meta.glob<string>("../../../tests/support/sample-game/index.html", {
       eager: true, query: "?raw", import: "default",
     });
-    return Object.values(games)[0]!;
+    const kits = import.meta.glob<string>("../../../static/kit.js", { eager: true, query: "?raw", import: "default" });
+    return { html: Object.values(games)[0]!, kit: Object.values(kits)[0]! };
   } catch {
-    return readFileSync(new URL("../../../tests/support/sample-game/index.html", import.meta.url), "utf8");
+    const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+    return { html: read("../../../tests/support/sample-game/index.html"), kit: read("../../../static/kit.js") };
   }
 }
-const starCatch = sampleHtml();
+const sample = readSample();
+// The sample has the script line a maker writes. Previews and tests play this branch's kit, not the live one.
+const starCatch = sample.html.replace('<script src="https://ruken.io/kit.js"></script>', () => `<script>${sample.kit}</script>`);
