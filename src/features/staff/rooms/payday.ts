@@ -75,7 +75,7 @@ const sumOf = (people: readonly PaydayPerson[]): Some => ({ n: people.length, ce
 const seenOf = ({ count, totalCents, hash }: AgreedList): SeenList => ({ count, cents: Number(totalCents), hash });
 /** How many of these had their bank or wallet refused on a list before, and would be tried on the same one again. */
 async function refusedOf(listed: readonly ListedPay[]) {
-  const before = new Set((await refusedBefore()).flatMap(({ userId, reason }) => userId && (reason === "bank" || reason === "wallet") ? [userId] : []));
+  const before = new Set((await refusedBefore()).flatMap(({ userId, reason, again }) => again && userId && (reason === "bank" || reason === "wallet") ? [userId] : []));
   return listed.filter(({ userId }) => before.has(userId)).length;
 }
 /** What somebody should look at before a list is agreed to: plain counts, and no AI. They only point, and a person decides. A game's share that is partly their own is only counted, while somebody else can look. */

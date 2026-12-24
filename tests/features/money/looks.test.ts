@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { doubtsPaid, lastSaid, mayGoAgain, movesWritten, notFound, stillWritten, type Asked, type Call, type Written } from "../../../src/features/money/looks.ts";
+import { doubtsPaid, lastSaid, mayGoAgain, mayHaveArrived, movesWritten, notFound, stillWritten, type Asked, type Call, type Written } from "../../../src/features/money/looks.ts";
 
 // A payout the provider doesn't find, by what it was asked and answered before. `15.5` is half past three in the afternoon of the first day.
 
@@ -58,6 +58,12 @@ describe("a written answer", () => {
     ["returned", "arrived", null, ["sent", "paid"]], ["returned", "never-sent", null, []], ["returned", "came-back", null, []],
   ])("for one that is %s and %s", (state, said, moves, odd) => {
     expect([movesWritten(state, said), movesWritten(state, said, true)]).toEqual([moves, odd]);
+  });
+
+  it("can be followed by one that says it arrived, for one that is back and only while the search answers about another payout", () => {
+    const wrote = first([1, "find", "another:co"], [2, "written", "never-sent another:co"], [3, "find", "another:co"]);
+    expect((["sending", "sent", "paid", "failed", "returned"] as const).filter(state => mayHaveArrived(state, wrote))).toEqual(["failed", "returned"]);
+    expect([mayHaveArrived("failed", [...wrote, ...calls([4, "find", "down"])]), mayHaveArrived("failed", [...wrote, ...calls([4, "find", "failed"])]), mayHaveArrived("failed", first())]).toEqual([true, false, false]);
   });
 
   it("is held against the last thing the search said, and never against whose number that was", () => {

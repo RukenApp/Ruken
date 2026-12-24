@@ -2,9 +2,9 @@ import { createHash } from "node:crypto";
 import { systemClock, type Clock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import { monthOf } from "../calendar.ts";
-import { DOUBT_MS, doubtsPaid, isAnother, lastSearch, movesTo, movesWritten, notFound, stillWritten, type Asked, type Written } from "../looks.ts";
+import { DOUBT_MS, doubtsPaid, isAnother, isBack, lastSearch, LOOK_DAYS, mayHaveArrived, movesTo, movesWritten, notFound, stillWritten, type Asked, type Written } from "../looks.ts";
 import type { Found } from "../ports.ts";
-import { oddOnes } from "./cash-out.ts";
+import { oddOnes, silentOnes } from "./cash-out.ts";
 import { inLedger, openMonth, postEntry, type LedgerTx } from "./ledger.ts";
 import { callsOf, dropWays, holdPayout, movePayout, noteCall } from "./payday.ts";
 import { markWay } from "./ways.ts";
@@ -27,13 +27,14 @@ export async function payoutsOut(clock: Clock = systemClock): Promise<{ id: stri
   return [...inTurn(sending, now), ...inTurn(sent, now)].map(({ id, userId }) => ({ id, own: userId === null }));
 }
 
-/** For how long one that ended is asked about each day. A bank can send money back days later, and one that failed can turn out to have gone. */
-const LOOK_MS = 30 * DAY_MS;
-/** Every payout that ended in the last 30 days. */
+/** Every payout that ended, for as many days as `LOOK_DAYS` says. One that is back is asked about after that too while nobody answers, because its person or the next cash-out waits for that. */
 export async function payoutsEnded(clock: Clock = systemClock): Promise<{ id: string }[]> {
-  const since = { gte: new Date(clock.epochMs() - LOOK_MS) };
+  const since = (days: number) => ({ gte: new Date(clock.epochMs() - days * DAY_MS) }), silent = [...await silentOnes("makers"), ...await silentOnes("ruken")];
   return inTurn(await prisma().payout.findMany({
-    where: { OR: [{ state: "paid", paidAt: since }, { state: { in: ["failed", "returned"] }, endedAt: since }] }, select: { id: true },
+    where: { OR: [
+      { state: "paid", paidAt: since(LOOK_DAYS.paid) }, { state: { in: ["failed", "returned"] }, endedAt: since(LOOK_DAYS.back) },
+      { state: { in: ["paid", "failed", "returned"] }, calls: { some: { what: "written", at: since(LOOK_DAYS.back) } } }, { id: { in: silent.map(({ id }) => id) } },
+    ] }, select: { id: true },
   }), clock.epochMs());
 }
 
@@ -110,7 +111,7 @@ export interface Unexplained { id: string; userId: string | null; cents: number;
  * One the search answers about with another payout's number is here at once, also when it failed or came back: no later look has to explain that. Only one that is `sending` has its day first.
  */
 export async function unexplained(clock: Clock = systemClock, only?: string, tx: LedgerTx = prisma()): Promise<Unexplained[]> {
-  const now = clock.epochMs(), odd = new Set((await oddOnes(tx)).map(({ id }) => id)), rows = await tx.payout.findMany({
+  const now = clock.epochMs(), odd = new Set((await oddOnes(tx, { id: only })).map(({ id }) => id)), rows = await tx.payout.findMany({
     where: { ...(only !== undefined && { id: only }), OR: [
       { state: "sending", sendingAt: { lt: new Date(now - SENDING_MS) } }, { state: "sent", sentAt: { lt: new Date(now - DOUBT_MS) } },
       { state: "paid", calls: { some: { OR: [{ what: "written" }, { what: "find", answer: "stuck" }] } } },
@@ -151,17 +152,17 @@ export async function standsAt(id: string, tx: LedgerTx = prisma()): Promise<Sta
  * for it, so nobody enters what was written about something else.
  */
 export interface WrittenAnswer { payoutId: string; said: Written; number: string | null }
-/** Why it can't be entered now, or null. For the one who asks, and again with the yes. A return can be entered for a `paid` one at any time, because the search may never show it. */
+/** Why it can't be entered now, or null. For the one who asks, and again with the yes. A return can be entered for a `paid` one at any time, because the search may never show it, and `arrived` as `mayHaveArrived()` has it. */
 export async function writtenProblem(tx: LedgerTx, { payoutId, said, number }: WrittenAnswer, clock: Clock = systemClock): Promise<WrittenProblem | null> {
   const payout = await tx.payout.findUnique({ where: { id: payoutId }, select: { state: true, providerId: true } });
   if (!payout || !isAsked(payout.state)) return "state";
-  const [lost] = await unexplained(clock, payoutId, tx);
-  if (!movesWritten(payout.state, said, lost?.odd)) return "state";
-  if (!lost && !(payout.state === "paid" && said === "came-back")) return "early";
+  const [lost] = await unexplained(clock, payoutId, tx), calls = await callsOf(tx, payoutId), after = said === "arrived" && mayHaveArrived(payout.state, calls);
+  if (!movesWritten(payout.state, said, lost?.odd || after)) return "state";
+  if (!lost && !after && !(payout.state === "paid" && said === "came-back")) return "early";
   if (said === "never-sent" && !payout.providerId) return number === null ? null : "number";
   if (!number || !/^\S{1,200}$/.test(number) || await tx.payout.count({ where: { providerId: number, id: { not: payoutId } } })) return "number";
   // An answer about a number we never saw for this payout is about something else.
-  return payout.providerId && payout.providerId !== number && !(await callsOf(tx, payoutId)).some(({ answer }) => answer === "number:" + number) ? "number" : null;
+  return payout.providerId && payout.providerId !== number && !calls.some(({ answer }) => answer === "number:" + number) ? "number" : null;
 }
 
 /** The search has to be asked right before each press, so this is how old its answer may be. */
@@ -186,6 +187,7 @@ export async function coinflowSaid(tx: LedgerTx, answer: WrittenAnswer, asked: S
   const where = { id: payout.wayId };
   const way = said !== "came-back" ? null : payout.userId ? await tx.payoutWay.findUnique({ where, select: { kind: true } }) : await tx.rukenWay.findUnique({ where, select: { kind: true } });
   await movePayout(tx, payout, moves, { providerId: number, reason: way ? way.kind === "bank" ? "bank" : "wallet" : said === "never-sent" ? "not-sent" : "other", now });
-  if (way) await markWay(tx, payout.wayId, { refusedAt: now });
+  // One that was back already says nothing about a bank or wallet that was saved again since.
+  if (way) await markWay(tx, payout.wayId, { refusedAt: now }, isBack(asked.state) ? payout.endedAt ?? undefined : undefined);
   return moves.at(-1) ?? asked.state;
 }

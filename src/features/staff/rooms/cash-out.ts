@@ -34,7 +34,7 @@ export function cashOutOver(cause: unknown): never {
 /** Asks Coinflow once more, right before the yes and outside its transaction. Answers why the ask is over: less is ready by now, or the owner chose another place. Anything else only has to wait. */
 export async function cashOutEnds({ id }: Ask, root: AppRoot): Promise<string | null> {
   const { readyCents } = await askForCashOut(root).catch(cashOutOver), stops = await askStops(id, BigInt(readyCents));
-  return !stops ? null : stops.problem === "odd" ? cashOutOver(stops) : saysOf(stops);
+  return !stops ? null : stops.problem === "odd" || stops.problem === "down" ? cashOutOver(stops) : saysOf(stops);
 }
 
 /** The place an ask keeps until its yes. */
