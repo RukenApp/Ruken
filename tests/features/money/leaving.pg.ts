@@ -155,7 +155,7 @@ describe("someone who is owed money", () => {
     }
     expect(await db.gameExtra.findUnique({ where: { id: one.game } })).toMatchObject({ offAt: new Date("2027-03-20T12:00:00Z") });
     expect(await db.extraDraft.findFirst()).toMatchObject({ state: "draft" });
-    expect(await askOf(askId)).toEqual(["taken_back", true, 0]);
+    expect(await askOf(askId)).toEqual(["taken_back", true, 1]);
     expect(await restoreOnSignIn(db, new TestClock("2027-03-05T12:00:01Z"), one.id)).toBe(false);
 
     await owe(one, -4200);
