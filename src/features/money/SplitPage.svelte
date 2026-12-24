@@ -22,7 +22,7 @@
   </ul>
 {/snippet}
 
-<section class="shared rk-solid" data-split>
+<section class="shared rk-solid" data-split data-state="ready">
   <div class="group">
     <h1>{w.title(split.studio)}</h1>
     <p>{split.friends ? w.lineFriends(split.studio, w.address(handle)) : w.line(w.address(handle))}</p>

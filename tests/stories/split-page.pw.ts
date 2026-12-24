@@ -37,7 +37,7 @@ test("says who gets what of an extra, and what each person inside the studio get
 
 test("says who can see it, and only friends can while the maker is under 18", async ({ page }) => {
   const rest = " can see this page at ruken.io/@pixelfern/money. Every studio with a game out has one. It shows shares, never amounts.";
-  for (const [name, who] of [["two people", "Anyone"], ["a maker under 18", "Only Pixel Fern's friends"]] as const) {
+  for (const [name, who] of [["two people", "Anyone"], ["a maker under 18", "For now, only Pixel Fern's friends"]] as const) {
     await open(page, name);
     await expect(split(page).getByText(who + rest, { exact: true }), name).toBeVisible();
   }

@@ -18,7 +18,8 @@ test("anyone sees shares and no amounts", async ({ page }, info) => {
     expect((await page.goto("/@" + maker + "/money"))?.status()).toBe(404);
     const pull = await db.gamePull.create({ data: { id: crypto.randomUUID(), gameId, commitSha: "a".repeat(40), fileCount: 1, totalBytes: 10n, connectHosts: [], pulledAt: at } });
     await db.game.update({ where: { id: gameId }, data: { state: "live", livePullId: pull.id, releasedAt: at } });
-    const { id: askId } = await db.shareAsk.create({ data: { studioUserId: maker, state: "agreed", askedAt: at, endedAt: at } });
+    const { id: askId } = await db.shareAsk.create({ data: { studioUserId: maker, state: "agreed", askedAt: at, endedAt: at,
+      parts: { create: [[maker, 50], [leo, 30], [kit, 20]].map(([userId, percent]) => ({ userId: userId as string, percent: percent as number, answer: "yes" as const, answeredAt: at })) } } });
     await db.splitVersion.create({ data: { studioUserId: maker, askId, fromPeriod: "2026-02", at, shares: { create: [{ userId: maker, percent: 50 }, { userId: leo, percent: 30 }, { userId: kit, percent: 20 }] } } });
 
     await openApp(page, "/@" + maker + "/money");
