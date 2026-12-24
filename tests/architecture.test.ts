@@ -278,9 +278,9 @@ const running = (path: string, source: string) =>
   imports(path, source.replace(/\b(?:import|export)\s+type\b[^;]*?\bfrom\s*["'][^"']+["']/g, ""));
 const ran = new Map<string, string[]>();
 
-/** What runs in a browser: each piece, each page's own script and each browser barrel, with all they load. */
+/** What runs in a browser: each piece, each page's own script, each browser barrel and what an address may hold, with all they load. */
 function inBrowser([changed, text]: Source = [""]) {
-  const starts = [...onDisk].filter(path => /\.svelte(?:\.ts)?$|\.browser\.ts$|\/\+(?:page|layout)\.ts$|^src\/hooks\.client\.ts$/.test(path));
+  const starts = [...onDisk].filter(path => /\.svelte(?:\.ts)?$|\.browser\.ts$|\/\+(?:page|layout)\.ts$|^src\/(?:hooks\.client|params\/index)\.ts$/.test(path));
   const loaded = new Map<string, string[]>();
   reach(starts, path => {
     if (!ran.has(path)) ran.set(path, running(path, readFileSync(path, "utf8")));
@@ -297,7 +297,7 @@ it("zod, which reads what comes from outside, stays on the server", () => {
   const screen = "src/features/feed/FeedScreen.svelte", barrel = "src/features/money/money.browser.ts";
   proves(strays, [
     plus(screen, '<script>import { z } from "zod";</script>'), plus(barrel, 'export * from "zod/mini";'), plus(barrel, 'export * from "./adapters.ts";'),
-    plus(barrel, 'export const later = () => import("./answers.ts");'),
+    plus(barrel, 'export const later = () => import("./answers.ts");'), plus("src/params/month.ts", 'import { z } from "zod";'),
   ], [plus(barrel, 'export type { Payouts } from "./adapters.ts";')]);
 }, 30_000);
 

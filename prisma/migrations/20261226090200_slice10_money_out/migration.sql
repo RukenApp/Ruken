@@ -210,6 +210,10 @@ ALTER TABLE "RukenWay" ADD CONSTRAINT "RukenWay_way_check"
 ALTER TABLE "PayRun" ADD CONSTRAINT "PayRun_period_check"
     CHECK ("period" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$');
 
+-- Nobody approves a run that pays nobody.
+ALTER TABLE "PayRun" ADD CONSTRAINT "PayRun_totals_check"
+    CHECK ("count" > 0 AND "totalCents" > 0);
+
 ALTER TABLE "Payout" ADD CONSTRAINT "Payout_cents_check"
     CHECK ("cents" > 0);
 
@@ -233,6 +237,22 @@ ALTER TABLE "MoneyHoldPart" ADD CONSTRAINT "MoneyHoldPart_cents_check"
 ALTER TABLE "RukenReserve" ADD CONSTRAINT "RukenReserve_cents_check"
     CHECK ("costsCents" >= 0 AND "backCents" >= 0);
 
+-- Where someone is paid is never edited: a new way is a new row. Only what was asked about it, or came of it, is filled in.
+CREATE FUNCTION "PayoutWay_fixed"() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+    may constant text[] := ARRAY['refusedAt', 'confirmAskedAt', 'confirmedAt'];
+BEGIN
+    IF to_jsonb(NEW) - may IS DISTINCT FROM to_jsonb(OLD) - may THEN
+        RAISE EXCEPTION 'way to be paid % is not edited, only replaced', OLD."id"
+            USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER "PayoutWay_fixed" BEFORE UPDATE ON "PayoutWay"
+    FOR EACH ROW EXECUTE FUNCTION "PayoutWay_fixed"();
+
 CREATE TRIGGER "PayRun_forward_only" BEFORE UPDATE OR DELETE ON "PayRun"
     FOR EACH ROW EXECUTE FUNCTION guard_forward_only('PayRun',
         'asked>approved asked>stopped approved>done approved>stopped',
@@ -249,6 +269,37 @@ CREATE TRIGGER "Payout_forward_only" BEFORE UPDATE OR DELETE ON "Payout"
 
 CREATE TRIGGER "Payout_forward_only_truncate" BEFORE TRUNCATE ON "Payout"
     FOR EACH STATEMENT EXECUTE FUNCTION reject_append_only_change('Payout');
+
+-- A payday pays people, and a cash-out pays Ruken.
+CREATE FUNCTION "Payout_person"() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+    run_kind "PayRunKind";
+BEGIN
+    SELECT "kind" INTO run_kind FROM "PayRun" WHERE "id" = NEW."runId";
+    IF (run_kind = 'makers') = (NEW."userId" IS NULL) THEN
+        RAISE EXCEPTION 'payout %: a makers run pays a person, and a ruken run pays none', NEW."id"
+            USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER "Payout_person" BEFORE INSERT ON "Payout"
+    FOR EACH ROW EXECUTE FUNCTION "Payout_person"();
+
+-- What was sent and the provider's id for it are filled in once. A payout that failed can still get them when it turns out to have gone.
+CREATE FUNCTION "Payout_written_once"() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF OLD."sentCents" <> coalesce(NEW."sentCents", 0) OR OLD."providerId" <> coalesce(NEW."providerId", '') THEN
+        RAISE EXCEPTION 'payout %: the sum sent and the provider id are written once', OLD."id"
+            USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER "Payout_written_once" BEFORE UPDATE ON "Payout"
+    FOR EACH ROW EXECUTE FUNCTION "Payout_written_once"();
 
 CREATE TRIGGER "MoneyHold_forward_only" BEFORE UPDATE OR DELETE ON "MoneyHold"
     FOR EACH ROW EXECUTE FUNCTION guard_forward_only('MoneyHold',
@@ -269,6 +320,32 @@ CREATE TRIGGER "MoneyHoldPart_append_only" BEFORE UPDATE OR DELETE ON "MoneyHold
 
 CREATE TRIGGER "MoneyHoldPart_append_only_truncate" BEFORE TRUNCATE ON "MoneyHoldPart"
     FOR EACH STATEMENT EXECUTE FUNCTION reject_append_only_change('MoneyHoldPart');
+
+-- The parts of a hold add up to it. They go in one row at a time, so this waits for COMMIT.
+-- TG_ARGV[0] names the column that holds the hold's id.
+CREATE FUNCTION "MoneyHold_whole"() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+    hold_id text := to_jsonb(NEW) ->> TG_ARGV[0];
+    held bigint;
+    total bigint;
+BEGIN
+    SELECT "cents" INTO held FROM "MoneyHold" WHERE "id" = hold_id;
+    SELECT coalesce(sum("cents"), 0) INTO total FROM "MoneyHoldPart" WHERE "holdId" = hold_id;
+    IF total <> held THEN
+        RAISE EXCEPTION 'hold % is for %, and its parts add up to %', hold_id, held, total
+            USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME;
+    END IF;
+    RETURN NULL;
+END;
+$$;
+
+CREATE CONSTRAINT TRIGGER "MoneyHold_whole" AFTER INSERT ON "MoneyHold"
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION "MoneyHold_whole"('id');
+
+CREATE CONSTRAINT TRIGGER "MoneyHoldPart_whole" AFTER INSERT ON "MoneyHoldPart"
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION "MoneyHold_whole"('holdId');
 
 CREATE TRIGGER "RukenReserve_append_only" BEFORE UPDATE OR DELETE ON "RukenReserve"
     FOR EACH ROW EXECUTE FUNCTION reject_append_only_change('RukenReserve');

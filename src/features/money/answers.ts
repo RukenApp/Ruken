@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Down, Payouts, Takings, TaxForms } from "./ports.ts";
+import type { Down, Payouts, ProviderDispute, Takings, TaxForms } from "./ports.ts";
 
 // What a provider answers comes from outside, so its shape is read here before anything believes it. A call that fails, or an
 // answer that can't be read, becomes the port's own word for "not known", and no money moves on that word.
@@ -7,16 +7,24 @@ import type { Down, Payouts, Takings, TaxForms } from "./ports.ts";
 type Answer<Call extends (...input: never[]) => unknown> = z.ZodType<Awaited<ReturnType<Call>>>;
 
 const id = z.string().min(1).max(200), cents = z.int().nonnegative(), yes = z.literal(true);
-const down = z.strictObject({ down: yes }), form = z.union([z.strictObject({ url: z.string().min(1) }), down]);
+const down = z.strictObject({ down: yes });
+const HERE = "https://here.invalid";
+/** Where people are sent to give a bank or a tax number: a page over https. The fake's form is a page of our own. */
+const form = (port: Payouts["name"] | TaxForms["name"]): z.ZodType<{ url: string } | Down> => z.union([z.strictObject({
+  url: z.string().refine(url => port === "fake" && url.startsWith("/")
+    ? URL.canParse(url, HERE) && new URL(url, HERE).origin === HERE
+    : URL.canParse(url) && new URL(url).protocol === "https:"),
+}), down]);
 const fault = z.enum(["bank", "wallet", "person", "other"]);
 
 const costs: Answer<Takings["costs"]> = z.union([
   z.strictObject({ feeCents: cents, taxCents: cents, refundFeeCents: cents.optional() }), z.strictObject({ wait: yes }),
 ]);
-const disputes: Answer<Takings["disputes"]> = z.union([z.array(z.strictObject({
+const oneDispute: z.ZodType<ProviderDispute> = z.strictObject({
   id, paymentId: id, cents: cents.positive(), feeCents: cents, reason: z.string(), openedAt: z.date(), respondBy: z.date(),
   state: z.enum(["open", "answered", "won", "lost"]),
-})), down]);
+});
+const disputeRows = z.union([z.array(z.unknown()), down]);
 const answered: Answer<Takings["answer"]> = z.enum(["done", "too-late", "unsure"]);
 const report: Answer<Takings["report"]> = z.union([
   z.array(z.strictObject({ id, kind: z.enum(["payment", "refund", "dispute"]), cents: cents.positive() })), down,
@@ -45,17 +53,26 @@ async function read<T>(call: string, shape: z.ZodType<T>, notKnown: NoInfer<T>, 
 }
 const DOWN: Down = { down: true };
 
+/** Each dispute is read by itself, so one that can't be read doesn't hide the others and their dates. When none can be, nothing is known. */
+async function readDisputes(ask: () => Promise<unknown>): Promise<ProviderDispute[] | Down> {
+  const rows = await read("disputes", disputeRows, DOWN, ask);
+  if (!Array.isArray(rows)) return rows;
+  const readable = rows.map(row => oneDispute.safeParse(row)).flatMap(row => row.success ? [row.data] : []);
+  if (readable.length < rows.length) console.error(`Disputes the provider sent that can't be read: ${rows.length - readable.length} of ${rows.length}`);
+  return rows.length && !readable.length ? DOWN : readable;
+}
+
 export const readTakings = (port: Takings): Takings => ({
   name: port.name,
   costs: payment => read("costs", costs, { wait: true }, () => port.costs(payment)),
-  disputes: since => read("disputes", disputes, DOWN, () => port.disputes(since)),
+  disputes: since => readDisputes(() => port.disputes(since)),
   answer: (dispute, how) => read("answer", answered, "unsure", () => port.answer(dispute, how)),
   report: month => read("report", report, DOWN, () => port.report(month)),
 });
 
 export const readPayouts = (port: Payouts): Payouts => ({
   name: port.name,
-  bankForm: (who, back) => read("bankForm", form, DOWN, () => port.bankForm(who, back)),
+  bankForm: (who, back) => read("bankForm", form(port.name), DOWN, () => port.bankForm(who, back)),
   person: who => read("person", person, DOWN, () => port.person(who)),
   held: () => read("held", held, DOWN, () => port.held()),
   // The money may have gone, so this is never a no.
@@ -65,6 +82,6 @@ export const readPayouts = (port: Payouts): Payouts => ({
 
 export const readTaxForms = (port: TaxForms): TaxForms => ({
   name: port.name,
-  form: (who, where, back) => read("form", form, DOWN, () => port.form(who, where, back)),
+  form: (who, where, back) => read("form", form(port.name), DOWN, () => port.form(who, where, back)),
   state: who => read("state", taxState, DOWN, () => port.state(who)),
 });

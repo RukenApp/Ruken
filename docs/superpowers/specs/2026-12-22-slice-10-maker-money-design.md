@@ -108,6 +108,9 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 **What Unit B1 adds to sections 6, 10 and 12.**
 
 - `answers.ts` **(new)** reads each answer of a port with `zod` before anything believes it. A call that fails, or an answer that can't be read, becomes the port's own word for "not known": `wait`, `unsure` or `Down`. So `send()` never answers no by accident, and callers need no `try`. `off` still throws, because calling it is a mistake of ours.
+- **A form's address is `https`**, or it is `Down`. The fake's may be a page of ours.
+- **Each dispute is read by itself.** One that can't be read is left out and the others are passed on, because each has a date to answer by. The port's answer has no place for a count, so the log says how many were left out, with no id. If none can be read, it is `Down`. The month's check still finds the money of one that was left out.
+- **Nothing here stops a call after 20 seconds.** That limit is for whoever makes the call: `payday.ts` (H2), or the real adapter. One that ran out is `unsure` for a send and `Down` for a look.
 - `Month` is in `calendar.ts`, where Unit B2 made it, and `ports.ts` takes it from there.
 - `Found.reason` is one of the four words `refused` has, and not any text, because `bank` and `wallet` mark that way as refused.
 - A refund in `report()` has the id of the payment it gave back: a payment is given back once, whole.
@@ -897,7 +900,7 @@ A buyer keeps the extra: "no refunds for extras", and a dispute doesn't change w
 
 New powers in `jobs.ts`: `money_see` (Owner, Lead, Money, Read only), `money_hold` (Owner, Lead, Checker, Money), `money_move` (Owner, Lead, Money). The `money` tick adds the first and last. The room `money` opens with `money_see`. **A second room, `money_held`, opens with `money_hold`**, because a Checker can hold money and has no `money_see`. It holds `/staff/money-held` and `/staff/money-held/plays`, and nothing else.
 
-- **Alone means nobody else could say yes.** For every ask in this slice the server counts, inside the press's transaction, the other active staff whose job or tick has the power the ask needs. If there is one, the asker's own `Sure?` is refused. `locals.staff.solo` counts only Owners and Leads, so no money press reads it. So an owner who hires one Money person stops being alone the moment that person is added, before their first sign-in. The count is `othersWho(tx, power, userId)`, beside the asks, and `money`'s functions are told its answer as `alone`.
+- **Alone means nobody else could say yes.** For every ask in this slice the server counts, inside the press's transaction, the other active staff whose job or tick has the power the ask needs. If there is one, the asker's own `Sure?` is refused. `locals.staff.solo` counts only Owners and Leads, so no money press reads it. So an owner who hires one Money person stops being alone the moment that person is added, before their first sign-in. The count is `atWork(tx)`, which `src/features/staff/store/alone.ts` has, and `money`'s functions are told its answer as `alone`.
 - **What each ask needs of the second person**: a payday, a final month, letting held money go or calling it fake, a fix, a dispute given back, what Coinflow answered, and a cash-out need `money_move`. `payouts` back on needs `set_up`, as Slice 8's switches do.
 - **A fresh code.** V1's rule was "money actions need a second person and a fresh code from an authenticator app". Slice 8 left it to this slice. So each press that can let money leave takes the 6 digits, and so does its yes: a payday, held money let go, a fix, a dispute given back, what Coinflow answered, and a cash-out. A new way for Ruken takes them once. The code is checked and used up by `totp.ts`, in the same transaction as the press. While the owner is alone, one code and one `Sure?` do both halves.
 - **A wrong code counts on the staff door's own key**, `staff:code:<userId>`: 5 in 15 minutes locks both. The count is saved even though the press fails, so the code is looked at before anything is written, and a wrong one ends the transaction with only the count and a record line in it.
@@ -920,18 +923,18 @@ Three folders, after `20261225100200_slice9_membership_money`: the first two in 
 
 | Table | Columns | Rules in SQL |
 |---|---|---|
-| `MoneyIn` | `id`, `kind` (`extra`, `membership`), `sourceId`, `paymentId`, `gameId?`, `makerUserId?`, `period`, `cents`, `taxCents`, `feeCents`, `makersCents`, `rukenCents`, `rules`, `laterUntil?`, `at` | append-only; unique `(kind, sourceId)`, unique `paymentId`; CHECK `laterUntil` only on a `membership`; CHECK the four parts add up to `cents`; CHECK game and maker set exactly for an `extra`; CHECK the month's shape; index `(makerUserId, period)`, `(period)` |
-| `MoneyBack` | `id`, `moneyInId`, `turn`, `kind` (`refund`, `dispute`, `reversed`), `refId`, `period`, `cents`, `taxCents`, `makersCents`, `fanCents`, `rukenCents`, `lostCents`, `at` | append-only; unique `(moneyInId, turn)`; CHECK `turn` 1 or more, and `reversed` exactly on the even ones; CHECK the five parts add up |
+| `MoneyIn` | `id`, `kind` (`extra`, `membership`), `sourceId`, `paymentId`, `gameId?`, `makerUserId?`, `period`, `cents`, `taxCents`, `feeCents`, `makersCents`, `rukenCents`, `rules`, `laterUntil?`, `at` | append-only; unique `(kind, sourceId)`, unique `paymentId`; CHECK `laterUntil` only on a `membership`; CHECK the four parts add up to `cents`; CHECK game and maker set exactly for an `extra`; CHECK the month's shape; **a final month takes no more**, by V1's `reject_entry_into_final_period()`, here and on the next two; index `(makerUserId, period)`, `(period)` |
+| `MoneyBack` | `id`, `moneyInId`, `turn`, `kind` (`refund`, `dispute`, `reversed`), `refId`, `period`, `cents`, `taxCents`, `makersCents`, `fanCents`, `rukenCents`, `lostCents`, `at` | append-only; unique `(moneyInId, turn)`; CHECK `turn` 1 or more, and `reversed` exactly on the even ones; CHECK the five parts add up; a trigger refuses a turn with none before it, a refund turned round, and more `cents` than were paid |
 | `StudioLine` | `id`, `makerUserId`, `period`, `kind` (`fan`, `fan_back`, `dispute`, `dispute_back`, `fix`), `refId`, `cents`, `gameId?`, `says?`, `aboutPeriod?`, `at` | append-only; unique `(kind, refId)`, where `refId` is the `MoneyBack` row for the middle three; CHECK `cents <> 0`, above zero for `fan` and `dispute_back`, below for `fan_back` and `dispute`; CHECK `aboutPeriod` set exactly on a `fix`, and no later than `period`; index `(makerUserId, period)` |
-| `MoneyDispute` | `id`, `providerDisputeId`, `moneyInId`, `cents`, `feeCents`, `reason`, `respondBy`, `state` (`open`, `answered`, `won`, `lost`), `turn`, `answer?` (`fight`, `give_back`), `openedAt`, `answeredAt?`, `endedAt?` | forward-only, with `lost` to `won` and `won` to `lost` among its moves; written once its payment is posted; unique `providerDisputeId`; index `(state, respondBy)` |
-| `MonthCheck` | `id`, `period`, `oursCents`, `theirsCents`, `waitingCents`, `goneCents`, `backCents`, `entries`, `differences` JSON, `agrees`, `byId?`, `at` | append-only; index `(period, at)` |
+| `MoneyDispute` | `id`, `providerDisputeId`, `moneyInId`, `cents`, `feeCents`, `reason`, `respondBy`, `state` (`open`, `answered`, `won`, `lost`), `turn`, `answer?` (`fight`, `give_back`), `openedAt`, `answeredAt?`, `endedAt?` | forward-only, with `lost` to `won` and `won` to `lost` among its moves; written once its payment is posted; unique `providerDisputeId`; CHECK `answer` and `answeredAt` set together; index `(state, respondBy)` |
+| `MonthCheck` | `id`, `period`, `oursCents`, `theirsCents`, `waitingCents`, `goneCents`, `backCents`, `entries`, `differences` JSON, `agrees`, `byId?`, `at` | append-only; CHECK `agrees` is false when `differences` lists any; index `(period, at)` |
 
 **`20261226090100_slice10_money_shares`**
 
 | Table | Columns | Rules in SQL |
 |---|---|---|
 | `ShareAsk` | `id`, `studioUserId`, `state` (`open`, `agreed`, `taken_back`), `askedAt`, `endedAt?` | forward-only; partial unique `studioUserId` where `open` |
-| `SharePart` | `askId`, `userId`, `percent`, `answer?` (`yes`, `no`), `answeredAt?` | primary key `(askId, userId)`; CHECK 0 to 100, where 0 is someone losing their share; index `userId` |
+| `SharePart` | `askId`, `userId`, `percent`, `answer?` (`yes`, `no`), `answeredAt?` | primary key `(askId, userId)`; CHECK 0 to 100, where 0 is someone losing their share; CHECK that an answer has its time; index `userId` |
 | `SplitVersion` | `id`, `studioUserId`, `fromPeriod`, `askId`, `at` | append-only; unique `askId`; index `(studioUserId, fromPeriod)` |
 | `SplitShare` | `versionId`, `userId`, `percent` | append-only; primary key `(versionId, userId)`; CHECK 1 to 100; a deferred trigger that a version's percents add up to 100; index `userId` |
 | `StatementQuestion` | `id`, `statementId`, `lineKey`, `userId`, `says`, `askedAt`, `answer?`, `answeredById?`, `answeredAt?` | CHECK lengths; CHECK the three answer columns set together; index `(userId, askedAt)`; partial index where unanswered |
@@ -940,13 +943,13 @@ Three folders, after `20261225100200_slice9_membership_money`: the first two in 
 
 | Table | Columns | Rules in SQL |
 |---|---|---|
-| `PayoutWay` | `id`, `userId`, `kind` (`bank`, `usdc`), `token?`, `address?`, `network?`, `last4`, `country?`, `addedAt`, `refusedAt?`, `confirmAskedAt?`, `confirmedAt?` | CHECK a bank has a token and no address, a wallet an address and network and no token; index `(userId, addedAt)` |
+| `PayoutWay` | `id`, `userId`, `kind` (`bank`, `usdc`), `token?`, `address?`, `network?`, `last4`, `country?`, `addedAt`, `refusedAt?`, `confirmAskedAt?`, `confirmedAt?` | CHECK a bank has a token and no address, a wallet an address and network and no token; a trigger lets only `refusedAt`, `confirmAskedAt` and `confirmedAt` change, so a new way is a new row; index `(userId, addedAt)` |
 | `PayoutPerson` | `userId`, `check` (`none`, `waiting`, `passed`, `failed`), `checkAt?`, `taxWhere?`, `tax` (`none`, `done`, `fix`), `taxAt?` | primary key `userId` |
-| `PayRun` | `id`, `kind` (`makers`, `ruken`), `period`, `state` (`asked`, `approved`, `done`, `stopped`), `askId`, `count`, `totalCents`, `listHash`, `startsOn`, `why?`, `createdById`, `createdAt`, `approvedAt?`, `endedAt?` | forward-only; partial unique `period` where `makers` and not `stopped`; partial unique one `ruken` run `asked` or `approved` |
-| `Payout` | `id`, `runId`, `userId?`, `wayId`, `cents`, `sentCents?`, `state` (7.2), `turn`, `providerId?`, `reason?`, `sendingAt?`, `sentAt?`, `paidAt?`, `endedAt?`, `createdAt` | forward-only on the moves of 7.2; unique `(runId, userId)`; partial unique `userId` where `ready` or `sending`; partial unique `runId` with no `userId`, so a cash-out is one payout; unique `providerId`; CHECK `cents > 0`; CHECK `sentCents > 0 AND sentCents <= cents`, and that it is set in every state but `ready` and `left_out`; CHECK a `providerId` when `sent`, `paid` or `returned`; index `(state, sendingAt)` |
+| `PayRun` | `id`, `kind` (`makers`, `ruken`), `period`, `state` (`asked`, `approved`, `done`, `stopped`), `askId`, `count`, `totalCents`, `listHash`, `startsOn`, `why?`, `createdById`, `createdAt`, `approvedAt?`, `endedAt?` | forward-only; partial unique `period` where `makers` and not `stopped`; partial unique one `ruken` run `asked` or `approved`; CHECK `count` and `totalCents` above zero |
+| `Payout` | `id`, `runId`, `userId?`, `wayId`, `cents`, `sentCents?`, `state` (7.2), `turn`, `providerId?`, `reason?`, `sendingAt?`, `sentAt?`, `paidAt?`, `endedAt?`, `createdAt` | forward-only on the moves of 7.2; unique `(runId, userId)`; partial unique `userId` where `ready` or `sending`; partial unique `runId` with no `userId`, so a cash-out is one payout; unique `providerId`; CHECK `cents > 0`; CHECK `sentCents > 0 AND sentCents <= cents`, and that it is set in every state but `ready` and `left_out`; CHECK a `providerId` when `sent`, `paid` or `returned`; a trigger keeps `sentCents` and `providerId` as they are once set; a trigger gives a `makers` run's payout a `userId` and a `ruken` run's none; index `(state, sendingAt)` |
 | `PayoutCall` | `id`, `payoutId`, `what` (`send`, `find`, `written`), `answer`, `at` | append-only; index `(payoutId, at)` |
-| `MoneyHold` | `id`, `studioUserId`, `period`, `gameId?`, `cents`, `says`, `state` (`held`, `paid`, `fake`), `byId`, `askId?`, `at`, `endedAt?` | forward-only; CHECK `cents > 0`; index `(state)`, `(studioUserId, period)` |
-| `MoneyHoldPart` | `holdId`, `userId`, `cents` | append-only; primary key `(holdId, userId)`; CHECK `cents > 0` |
+| `MoneyHold` | `id`, `studioUserId`, `period`, `gameId?`, `cents`, `says`, `state` (`held`, `paid`, `fake`), `byId`, `askId?`, `at`, `endedAt?` | forward-only; CHECK `cents > 0`; at `COMMIT` its parts add up to `cents`; index `(state)`, `(studioUserId, period)` |
+| `MoneyHoldPart` | `holdId`, `userId`, `cents` | append-only; primary key `(holdId, userId)`; CHECK `cents > 0`; at `COMMIT` they add up to the hold's `cents` |
 | `RukenReserve` | `id`, `costsCents`, `backCents`, `byId`, `at` | append-only; CHECK both 0 or more. The newest counts |
 | `RukenWay` | `id`, `kind`, `token?`, `address?`, `network?`, `last4`, `byId`, `at` | append-only; the CHECK of `PayoutWay`. The newest counts |
 | `MoneyLeaving` | `userId`, `lastDay`, `at` | append-only; primary key `userId` |
@@ -961,6 +964,8 @@ Three folders, after `20261225100200_slice9_membership_money`: the first two in 
 
 `tests/scripts/rollback/slice10_money_out.sql`, `slice10_money_shares.sql` and `slice10_money_in.sql`, run in that order. Each is one transaction: `LOCK TABLE … IN ACCESS EXCLUSIVE MODE`, a `DO` block that raises `slice10 rollback refused: "<Table>" holds rows`, then the drops, with no `CASCADE` and no `IF EXISTS`. **They never touch V1's money tables**, so after a first real entry the way back is the old Worker, not a rollback file: the journal keeps what happened.
 
+**Once real rows exist, no Worker from before Unit J runs with the purge job on.** That one knows none of these tables. It would delete someone who is still owed money, and leave their open asks, their way to be paid and their questions behind. Real rows begin with D3's shares. So going back stops at J, or the purge job is switched off first and stays off until J is back.
+
 `tests/scripts/slice10-migrations.pg.ts` follows `slice9-migrations.pg.ts` step by step. Unit A writes it for the first two files, and A2 adds the third to each step:
 
 1. Every migration up to `20261225100200_slice9_membership_money`, with rows in `User`, `Game`, `ExtraPurchase`, `MembershipCharge`, `MembershipRefund`, and V1's `LedgerPeriod`, `JournalEntry`, `JournalLine`, `PlayDay` and `Statement`.
@@ -968,7 +973,7 @@ Three folders, after `20261225100200_slice9_membership_money`: the first two in 
 3. The statement reader passes each file: creates only, each on a table the same file makes.
 4. Each CHECK, unique key, partial index and deferred trigger refuses what it should: parts that miss by a cent, shares of 99, a second open ask, a second makers' run for a month, a second payout `sending` to one person, more sent than listed, a `reversed` on an odd turn, a way with both a token and an address.
 5. `UPDATE`, `DELETE` and `TRUNCATE` refused on every append-only table; each move that 7.2 doesn't draw refused on `Payout`, and each like it on the others.
-6. The Worker of the last merged Slice 9 commit still runs its own queries: a purchase, a refund, a purge.
+6. The older Worker's writes still go in, before the new tables and after them: a purchase, a payment and its refund, a hold, and the last write of a deleted account. They are SQL written out in the rehearsal. It doesn't run that Worker.
 7. Each rollback refuses with a row in each of its tables in turn, and drops nothing.
 8. Empty, the three rollbacks leave the schema equal to step 1; the migrations then run again.
 9. A held lock on `User` makes the migration fail within 5 seconds and change nothing.
@@ -989,7 +994,7 @@ Three folders, after `20261225100200_slice9_membership_money`: the first two in 
 | `MoneyLeaving` | stays, so no later month pays a studio for days after they left |
 | `MembershipStart.broughtByUserId` | stays, for both sides |
 
-`closeMoney()` deletes these inside `finishDeletion()`, after the `User` lock Slice 9 gives it and the ledger's, and before the tombstone. **It ships (Unit J) before any unit that lets a person write a row it must clean**: J merges before D1, E1 and F2. The rows of `20261226090100_slice10_money_shares` are the first real ones in production, from Unit D3 on, so from then its rollback refuses and undoing it is the owner's word (Gate 4).
+`closeMoney()` deletes these inside `finishDeletion()`, after the `User` lock Slice 9 gives it and the ledger's, and before the tombstone. **It ships (Unit J) before any unit that lets a person write a row it must clean**: J merges before D1, E1 and F2. **J also widens `hasMoney()`** in `src/features/accounts/repository.ts`, which says whether an account has anything to do with money. Today it counts a payer and a journal line. It must count a share and a saved way to be paid too, because someone may have either before their first cent. The rows of `20261226090100_slice10_money_shares` are the first real ones in production, from Unit D3 on, so from then its rollback refuses and undoing it is the owner's word (Gate 4).
 
 ### 9.4 The preview seed
 
@@ -1031,7 +1036,7 @@ src/features/staff/money/                       new
 src/lib/words/money/, src/lib/words/moneydesk/  new: {en,index,shape}.ts each
 ```
 
-**Every name this slice adds.** The files in the tree, and the test, story and seed files that sections 9, 10 and 13 name; the twenty tables of 9.1 and an enum for each list of words there; the powers `money_see`, `money_hold`, `money_move` and the rooms `money` and `money_held`; and the functions `postEntry`, `lockLedger`, `postPayments`, `postRefunds`, `releaseLater`, `rollUpPlay`, `closeMonths`, `checkMonth`, `makeFinal`, `sharePool`, `studioTotals`, `statementOf`, `sharesFor`, `payState`, `wayFor`, `buildPayday`, `approvePayday`, `stopPayday`, `sendNext`, `settlePayout`, `lookUpPayouts`, `coinflowSaid`, `holdMoney`, `endHold`, `postDispute`, `addFix`, `mayGo`, `closeMoney`, `stopSelling`, `freshCode`, `othersWho`, `poolOf`, `bringerOf`, `rukenReady`, `takingsOf`, `payoutsOf`, `taxFormsOf` and `moneyOn`.
+**Every name this slice adds.** The files in the tree, and the test, story and seed files that sections 9, 10 and 13 name; the twenty tables of 9.1 and an enum for each list of words there; the powers `money_see`, `money_hold`, `money_move` and the rooms `money` and `money_held`; and the functions `postEntry`, `lockLedger`, `postPayments`, `postRefunds`, `releaseLater`, `rollUpPlay`, `closeMonths`, `checkMonth`, `makeFinal`, `sharePool`, `studioTotals`, `statementOf`, `sharesFor`, `payState`, `wayFor`, `buildPayday`, `approvePayday`, `stopPayday`, `sendNext`, `settlePayout`, `lookUpPayouts`, `coinflowSaid`, `holdMoney`, `endHold`, `postDispute`, `addFix`, `mayGo`, `closeMoney`, `stopSelling`, `freshCode`, `poolOf`, `bringerOf`, `rukenReady`, `takingsOf`, `payoutsOf`, `taxFormsOf` and `moneyOn`.
 
 **Every name that is not on `main` yet.** Slice 8's: `AccountPage.svelte`, `WhyGate`, `switches()`, `/staff/set-up`, `/api/staff/asks`, `src/features/staff/refunds.ts`. Slice 9's: `ExtraPurchase`, `MembershipCharge`, `MembershipRefund`, `GameExtra`, `StoreRoom.svelte`, `store.ts`. If one lands under another name, the unit that uses it follows the code.
 
@@ -1252,7 +1257,7 @@ Sizes are changed lines, estimated, tests and stories included. **No unit goes o
 | **E2** | How you're paid, add a bank or wallet, the tax form, and their commands; its Privacy line | D3 | 930; tax apart | stories of each `data-way`; the address shown twice; the provider down and back; **with `off`, `404` on every pay address, no text sent**, no Privacy line, which is why the Privacy page gains a server load; journey for each kind |
 | **G** | The link page, `/join/[handle=at]`, the three columns, `store/fans.ts`; the row on Money; the landing's line; the split page's sentence; **the Privacy line `Who brought you`, word for word, with the owner's date** (section 15) | E2, C4 | 820; join apart | `.pg.ts`: a first membership, a second one, the maker's own, a gone maker, V1's members; a maker's address nobody has; the approved line compared letter by letter; the address after signing in; `/join`'s stories unmoved but the line; both budgets; journey |
 | **F3** | A statement's file; `to you` in the Store room and `You earned` in Numbers | G | 480 | a name starting with `=`; a sharer with no share sees no amount |
-| **I1** | The powers, both rooms, the `money` tick; `freshCode`, `othersWho` and the asks route for money kinds; `/staff/money`; `CodeBox.svelte`; both rooms' names in the staff words | L | 880; `/staff/money` apart | each job against each address; **an Owner alone, with a Lead, with a Money person, with someone ticked `money`, with one paused**; five wrong codes on a press lock the door too; the count kept when the press fails; sums equal the ledger; with `off`, `404` for any command under `/api/staff/money/` and no press on any page; stories |
+| **I1** | The powers, both rooms, the `money` tick; `freshCode`, and the asks route for money kinds, with `atWork` to say who is alone; `/staff/money`; `CodeBox.svelte`; both rooms' names in the staff words | L | 880; `/staff/money` apart | each job against each address; **an Owner alone, with a Lead, with a Money person, with someone ticked `money`, with one paused**; five wrong codes on a press lock the door too; the count kept when the press fails; sums equal the ledger; with `off`, `404` for any command under `/api/staff/money/` and no press on any page; stories |
 | **I2** | Close a month: check, final, past months, the accountant's file | I1 | 800 | the ask and its answer through `StaffAsk`; an Owner with a Money person refused their own; a difference and an unsure amount drawn; the 9th; `409` when the check is old; stories |
 | **I5** | Disputes, one dispute, a fix line | I2, C4 | 860; fix apart | an answer too late; a give-back that needs two, one with a wrong second code, and one whose dispute has ended; a fix with one person and a code used twice; an Owner with a Money person refused their own; stories |
 | **I4** | `holds.ts`, `store/holds.ts`, Held money and the plays behind it | I5 | 900; plays apart | `.pg.ts`: a part by ticked accounts; more than is owed; a hold after some was paid, one on money that came back, and one after a fan's payment of that month was given back later, which finds 1,540 / 822 / 2,103 again; fake to the open month; two ends at once; a Checker opens the room, holds, and can't let go; an Owner with a Money person refused their own; the maker reads the reason |
@@ -1490,6 +1495,22 @@ The words are approved (2026-12-22 19:26 UTC). The day the page changed is still
 | **G**, Bring a fan | the same, for the day G merges | the same two values |
 
 `COOKIES_CHANGED` and `TERMS_CHANGED` stay: there is no new cookie, and no term changes. The landing has no date. **That yes covers the whole Privacy page**, so the owner also reads any line of Slices 7 to 9 that is on it by then without a yes. E2's lines need nothing until a provider is on, as nobody sees them.
+
+### Privacy lines proposed, for the owner
+
+Nothing on the Privacy page covers what these tables keep. Each line below is **proposed, for the owner**: none is approved, and none is on the page. **The first real row of each table waits for its line.** All of them wait for a real provider anyway, and nothing here is needed to build.
+
+| What we keep | The line, proposed, for the owner | Its first real row waits |
+|---|---|---|
+| The bank's country, with the last 4 numbers or the wallet | `How you're paid. Coinflow keeps your bank details and checks who you are. We keep the last 4 numbers and your bank's country, or your wallet address, until you delete your account.` | `PayoutWay` |
+| What the ID check said, and where the tax form stands | `If you can be paid. We keep whether your ID check passed, whether you pay tax in the US or somewhere else, and whether your tax form is done. We never see your ID or your tax number. We delete this when you delete your account.` | `PayoutPerson` |
+| Earnings and payouts, after an account is deleted | `What you earn. We keep what you earned, what we paid you, and when. We keep it after you delete your account, without your name.` | `MoneyIn`, `MoneyBack`, `StudioLine`, `Payout`, `PayoutCall` |
+| Questions about a statement | `Questions about your money. We keep what you ask about a statement, and our answer, until you delete your account.` | `StatementQuestion` |
+| Why money is held | `Money we hold. If we hold some of your money, we keep how much, why, and how it ended. We keep it after you delete your account, without your name.` | `MoneyHold`, `MoneyHoldPart` |
+| Why a payment was disputed | `If you ask your bank for your money back. We keep the reason your bank gives us, what we answered, and how it ended. We keep it after you delete your account, without your name.` | `MoneyDispute` |
+| What is kept when someone leaves | `When you leave. If we still owe you money, your account stays closed until we've paid you, for up to 80 days. After that we keep the day you left, without your name, so your studio's money is shared right.` | `MoneyLeaving` |
+
+The first and the third take the place of the two lines of decision 44. The last also changes the live line "14 days later, your details are gone".
 
 ### Before real money
 

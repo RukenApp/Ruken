@@ -169,8 +169,54 @@ ALTER TABLE "StudioLine" ADD CONSTRAINT "StudioLine_aboutPeriod_check"
     CHECK (CASE WHEN "kind" = 'fix' THEN "aboutPeriod" IS NOT NULL AND "aboutPeriod" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$' AND "aboutPeriod" <= "period"
         ELSE "aboutPeriod" IS NULL END);
 
+-- We answer a dispute at a moment.
+ALTER TABLE "MoneyDispute" ADD CONSTRAINT "MoneyDispute_answered_check"
+    CHECK (("answer" IS NULL) = ("answeredAt" IS NULL));
+
+-- A check that lists a difference doesn't agree.
+ALTER TABLE "MonthCheck" ADD CONSTRAINT "MonthCheck_agrees_check"
+    CHECK (NOT "agrees" OR "differences" = '[]'::jsonb);
+
 ALTER TABLE "MonthCheck" ADD CONSTRAINT "MonthCheck_period_check"
     CHECK ("period" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$');
+
+-- A final month's statements are made of these, so it takes no more of them, as it takes no more entries.
+CREATE TRIGGER "MoneyIn_open_period" BEFORE INSERT ON "MoneyIn"
+    FOR EACH ROW EXECUTE FUNCTION reject_entry_into_final_period();
+
+CREATE TRIGGER "MoneyBack_open_period" BEFORE INSERT ON "MoneyBack"
+    FOR EACH ROW EXECUTE FUNCTION reject_entry_into_final_period();
+
+CREATE TRIGGER "StudioLine_open_period" BEFORE INSERT ON "StudioLine"
+    FOR EACH ROW EXECUTE FUNCTION reject_entry_into_final_period();
+
+-- A payment is given back once: its turns come one after the other, only a lost dispute is turned round, and no turn is for
+-- more than was paid.
+CREATE FUNCTION "MoneyBack_turns"() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+    last_kind "MoneyBackKind";
+    paid integer;
+BEGIN
+    SELECT "kind" INTO last_kind FROM "MoneyBack" WHERE "moneyInId" = NEW."moneyInId" AND "turn" = NEW."turn" - 1;
+    SELECT "cents" INTO paid FROM "MoneyIn" WHERE "id" = NEW."moneyInId";
+    IF NEW."turn" > 1 AND last_kind IS NULL THEN
+        RAISE EXCEPTION 'payment %: turn % has no turn before it', NEW."moneyInId", NEW."turn"
+            USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME;
+    END IF;
+    IF NEW."kind" = 'reversed' AND last_kind = 'refund' THEN
+        RAISE EXCEPTION 'payment %: a refund is not turned round', NEW."moneyInId"
+            USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME;
+    END IF;
+    IF NEW."cents" > paid THEN
+        RAISE EXCEPTION 'payment %: more goes back than was paid', NEW."moneyInId"
+            USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER "MoneyBack_turns" BEFORE INSERT ON "MoneyBack"
+    FOR EACH ROW EXECUTE FUNCTION "MoneyBack_turns"();
 
 CREATE TRIGGER "MoneyIn_append_only" BEFORE UPDATE OR DELETE ON "MoneyIn"
     FOR EACH ROW EXECUTE FUNCTION reject_append_only_change('MoneyIn');
