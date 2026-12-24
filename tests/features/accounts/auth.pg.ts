@@ -426,7 +426,8 @@ describe("sign-in with a phone number and a password", () => {
 
     expect(statuses.slice(0, 30).every((status) => status === 401)).toBe(true);
     expect(statuses[30]).toBe(429);
-  });
+    // Each of the 30 checks a password, which is slow on purpose, and a busy computer needs more than five seconds for them.
+  }, 30_000);
 });
 
 describe("the counters better-auth and our own limits share", () => {

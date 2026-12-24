@@ -35,6 +35,8 @@ export const words = {
     none: "No money yet", noneLine: showsHere, noneBank: "Add a bank now, so it's ready.",
     paused: "Payday is paused. Your money is safe.",
     late: (month: string) => `${month}'s statement is late. Your money is safe, and we'll tell you when it's final.`,
+    // One that isn't as it was written. For the owner to read.
+    missing: (n: number) => n === 1 ? "One of your statements isn't here. Something is wrong with it, and we're looking into it." : `${n} of your statements aren't here. Something is wrong with them, and we're looking into it.`,
     moved: (day: string) => `Banks are closed on the 15th, so we pay on ${day}.`,
     // The three tiles.
     coming: (day: string) => `Coming on ${day}`, paid: (day: string) => `Paid on ${day}`, waiting: "Waiting", sent: "On its way",
@@ -58,9 +60,9 @@ export const words = {
     "no-way": { title: "You haven't added a bank yet", line: "Your share waits until you do. A bank or a USDC wallet both work.", go: "Add a bank" },
     "bank-no": {
       bank: (day: string) => `Your bank said no to the ${day} pay.`,
-      bankLine: (amount: string) => `Your ${amount} is safe with us. Check your bank, and we send it on the next payday once it's fixed.`,
+      bankLine: (amount: string) => `Your ${amount} is safe with us. Check your bank. Once it's fixed, we send it on the next payday you can be paid on.`,
       wallet: (day: string) => `The ${day} pay didn't get to your wallet.`,
-      walletLine: (amount: string) => `Your ${amount} is safe with us. Check your wallet's address, and we send it on the next payday once it's fixed.`,
+      walletLine: (amount: string) => `Your ${amount} is safe with us. Check your wallet's address. Once it's fixed, we send it on the next payday you can be paid on.`,
       go: "Fix it",
     },
     confirm: {
@@ -296,7 +298,7 @@ export const words = {
   inbox: {
     final: (month: string) => `Your ${month} statement is final`, made: (studio: string, amount: string) => `${studio} · ${amount}`,
     paid: (amount: string) => `We sent you ${amount}`, paidBank: (end: string) => `To your bank, ending ${end}. It can take your bank a while to show it.`, paidWallet: (end: string) => `To your USDC wallet, ending ${end}`,
-    bankNo: "Your bank said no", walletNo: "Your pay didn't get to your wallet", noLine: (amount: string) => `Your ${amount} is safe with us. Fix it, and it goes on the next payday.`, noNext: "Fix it, so your next pay can get to you.", fix: "Fix it",
+    bankNo: "Your bank said no", walletNo: "Your pay didn't get to your wallet", noLine: (amount: string) => `Your ${amount} is safe with us. Fix it, and it goes on the next payday you can be paid on.`, noNext: "Fix it, so your next pay can get to you.", fix: "Fix it",
     changed: "Where we pay you changed", changedBank: (end: string) => `Now the bank ending ${end}. Not you? Change your password now, then check where your money goes.`, changedWallet: (end: string) => `Now the wallet ending ${end}. Not you? Change your password now, then check where your money goes.`,
     confirm: isItYours, confirmLine: "We send nothing there until you say yes.", tax: "Your tax form needs fixing", taxLine: "We can't pay you until it's right.",
     held: (amount: string) => `${amount} waits while we look`, heldPaid: (amount: string) => `We looked. ${amount} is back in what you're owed`, heldFake: (amount: string) => `We looked. ${amount} went back to the makers' pool`,

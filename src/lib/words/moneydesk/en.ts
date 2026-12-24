@@ -60,8 +60,10 @@ export const words = {
       settle: { ask: (who: string) => `${who}: settle something that doesn't fit the books?`, yes: "Yes, settle it", no: "No, leave it", does: "No money moves." },
       coinflow_said: { ask: (who: string, name: string, amount: string) => `${who}: write down what Coinflow said about ${name}'s ${amount}?`, yes: "Yes, that's what it said", no: "No, that's not right",
         does: "We ask Coinflow once more before this counts." },
-      cash_out: { ask: (who: string, amount: string) => `${who}: cash out ${amount} for Ruken?`, yes: "Yes, send it", no: "No, don't send it",
+      cash_out: { ask: (who: string, amount: string) => `${who}: cash out ${amount} for Ruken?`, sure: (amount: string) => `Cash out ${amount} for Ruken?`, yes: "Yes, send it", no: "No, don't send it",
         does: "It comes out of Ruken's own share. What makers are owed can't be touched." },
+      way: { ask: (who: string) => `${who}: change where Ruken's money goes?`, yes: "Yes, that's Ruken's", no: "No, don't change it",
+        does: "It takes the place of the old bank, or the old wallet. A cash-out that still waits to go to the old one won't go." },
       payouts: { ask: (who: string) => `${who}: turn payouts back on?`, yes: "Yes, turn it on", no: "No, keep it off", does: runsAgain },
     },
   },
@@ -247,7 +249,7 @@ export const words = {
     /** Whys that Ruken writes in the record. */
     pay: (month: string) => `${month}'s pay.`, replaced: (month: string) => `The list for ${month} took its place`, tookBack: "It was taken back",
     before: "Other lists", states: { asked: "Waits for a second yes", approved: "Not all sent yet", done: "Done", stopped: "Stopped" },
-    failed: (n: number, amount: string) => `${n.toLocaleString("en-US")} didn't go through · ${amount}`, failedLine: "Their money stays safe and goes on the next payday once they fix it.", seeCant: "See who can't be paid",
+    failed: (n: number, amount: string) => `${n.toLocaleString("en-US")} didn't go through · ${amount}`, failedLine: "Their money stays safe. Once they fix it, it goes on the next payday they can be paid on.", seeCant: "See who can't be paid",
     why: { bank: "The bank said no.", wallet: "It didn't get to the wallet.", person: "Coinflow can't pay this person.", other: "Coinflow said no.", short: "Coinflow didn't hold enough.", returned: "The bank sent it back.", never: "It was never sent." },
     leftOut: { stopped: "Payday stopped", suspended: "Suspended", way: "No good bank or wallet now", confirm: "New wallet not confirmed", check: "Coinflow has to check them again", tax: "Tax form needs fixing", nothing: "Nothing owed any more" },
     // One payout nobody can explain. It holds up only that person.
@@ -267,6 +269,8 @@ export const words = {
       },
       /** The number itself is never shown: whoever enters an answer reads it in Coinflow's letter. */
       held: "We have a number from Coinflow for this payout, and it gives one when it takes a payout. The number in its letter has to be that one.",
+      /** For one of Ruken's own cash-outs, in place of the lines about a maker. */
+      own: { line: "It isn't sent twice, and it isn't lost: it's in our books.", never: "Nothing left, so it can be cashed out again.", back: "It can be cashed out again." },
     },
   },
   who: {
@@ -289,11 +293,19 @@ export const words = {
   cashOut: {
     title: "Cash out Ruken's share", line: (ready: string, owed: string) => `${ready} is ready. The ${owed} owed to makers is set aside and can't be cashed out.`, two: "One person asks, and another says yes.",
     kept: "Ruken kept in closed months", lost: "Lost in the open month", costs: "Running costs", back: "Kept back for refunds and disputes", drawn: "Cashed out before", less: (amount: string) => `− ${amount}`, ready: "Ready", waits: (amount: string) => `${amount} from longer payments isn't Ruken's yet.`,
+    under: "Coinflow doesn't hold this much extra yet", short: (amount: string) => `Ruken has to keep ${amount} more before anything is ready.`, why: "Ruken's own share.", place: (way: string, address: string) => `${way}: ${address}`,
+    owing: "Makers still owe this back", fees: "Set aside for Coinflow's fees",
+    odd: "Coinflow answers about another payout, so nothing can be cashed out yet. Write to Coinflow first.", oddOne: (own: boolean) => own ? "Open that cash-out" : "Open that payout", pick: "Pick where it goes first.",
     much: "How much?", all: (amount: string) => `All of it (${amount})`, only: (amount: string) => `Only ${amount} is ready.`, wrong: "Type an amount of money, like 500.", as: "As", cash: "Cash", usdc: "USDC", bank: (end: string) => `To Ruken's bank, ending ${end}`, wallet: (end: string) => `To Ruken's USDC wallet, ending ${end}`,
-    fee: "We don't know Coinflow's fee yet. It shows here once this is sent.", feeWas: (amount: string) => `Coinflow's fee: ${amount}`, go: askYes, asked: (amount: string) => `You asked for ${amount}. Nothing moves until a second person says yes.`, takeBack,
+    fee: "Enough always stays for Coinflow's fees. This one's fee shows here once it's sent.", feeWas: (amount: string) => `Coinflow's fee: ${amount}`, go: askYes, asked: (amount: string) => `You asked for ${amount}. Nothing moves until a second person says yes.`, takeBack,
     sent: (amount: string) => `Yes. ${amount} goes out next. ${recorded}`, gone: (amount: string) => `${amount} is on its way.`, no: (name: string, why: string) => `${name} said no: "${why}"`, failed: `Coinflow couldn't send it. ${nothingMoved} Try again.`, now: (amount: string) => `Only ${amount} is ready now, so ${nothingMoved.toLowerCase()} Ask again for less.`, open: "A cash-out is already waiting.",
-    before: "Before", one: (amount: string, way: string, day: string) => `${amount} · ${way} · ${day}`, by: (first: string, second: string) => `${first} started · ${second} said yes`, byOne: (name: string) => `${name} · done alone`, none: "Nothing cashed out yet",
-    where: { title: "Where Ruken's money goes", only: "Only the owner can change where Ruken's money goes.", none: "The owner hasn't added a bank or wallet for Ruken yet.", change: "Change it", bank: "A bank", wallet: "A USDC wallet", address: "Ruken's USDC wallet address", twice: "Check it twice. Money sent to a wrong address can't come back.", yes: "Yes, that's Ruken's", saved: `Saved. ${recorded}` },
+    before: "Before", one: (amount: string, way: string, day: string) => `${amount} · ${way} · ${day}`, by: (first: string, second: string) => `${first} started · ${second} said yes`, byOne: (name: string) => `${name} · done alone`, none: "Nothing cashed out yet", states: { next: "Goes out next", gone: "On its way", paid: "Paid", failed: "Didn't go", returned: "Came back", less: "Didn't go", way: "Didn't go", stopped: "Stopped" }, waiting: "Waits", wont: "Won't go",
+    holds: { less: "Less is ready now, so this one won't go.", way: "The owner changed where Ruken's money goes, so this one won't go.", odd: "This one waits until Coinflow explains another payout." },
+    stop: "Stop this cash-out", stopAsk: "Stop this cash-out?", stopLine: `It hasn't gone yet, so nothing moves. You can ask again after. Say why. ${inRecord}`, stopGo: "Stop it", stopDone: `Stopped. ${nothingMoved}`, stopped: (why: string) => `It was stopped: "${why}"`,
+    returned: "It came back, so it can be cashed out again.", notEnough: `Less was ready when it was time to send it. ${nothingMoved}`, left: `The owner changed where Ruken's money goes before it was sent. ${nothingMoved}`,
+    where: { title: "Where Ruken's money goes", only: "Only the owner can change where Ruken's money goes.", none: "The owner hasn't added a bank or wallet for Ruken yet.", change: "Change it", bank: "A bank", wallet: "A USDC wallet", address: "Ruken's USDC wallet address", twice: "Check it twice. Money sent to a wrong address can't come back.", yes: "Yes, that's Ruken's", saved: `Saved. ${recorded}`,
+      bankLine: "It goes to the bank you gave Coinflow for Ruken.", noBank: "Coinflow has no bank for Ruken that's ready. Add it at Coinflow first.", wrong: "That isn't a wallet address. Copy it again.", asked: "Asked. Nothing changes until a second person says yes.",
+      moved: "The owner changed where Ruken's money goes. Look at it again.", ends: "A cash-out still waits to go to the old one. It won't go once this changes.", why: "Where Ruken's money goes." },
     keep: { title: "What Ruken keeps back", costs: "For running costs, in US dollars", back: "For refunds and disputes, in US dollars", save: "Save", saved: `Saved. ${recorded}`, wrong: "Type an amount of money, like 600. It can be 0." },
   },
   questions: {
@@ -301,6 +313,8 @@ export const words = {
     one: (name: string, month: string, line: string) => `${name} · ${month} · ${line}`, asked: (when: string) => `Asked ${when}`, statement: "Open the statement", here: "They ask about this:", held: "Held money",
     label: "Your answer", hint: "Say it plainly, with the numbers. Never say which player or fan it was, or why someone else's pay waits.", send: "Send the answer", sent: `Sent. They read it in their Studio inbox. ${recorded}`, empty: "Write an answer first.", long: (most: number) => `Keep it to ${most} letters.`,
     right: "They're right? Send this, then add a fix line.", fix: "Add a fix line", already: "Someone already answered this.", own: "This is about your own money, so someone else answers.",
+    // For the owner to read.
+    missing: (n: number) => n === 1 ? "1 question isn't here, because its statement isn't as it was written. Tell the owner." : `${n.toLocaleString("en-US")} questions aren't here, because their statement isn't as it was written. Tell the owner.`,
   },
   /** Set up's payouts switch, in the shape of `setUp.switches` in ../staff. `theySee` takes what ../money says while it's off. */
   payouts: {

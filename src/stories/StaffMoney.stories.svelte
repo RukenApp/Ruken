@@ -62,7 +62,7 @@
   const cloud: HeldMoneyRow = { id: "one", game: "Cloud Jump", studio: "Pixel Fern", month: "2026-11", cents: 32_000, says: "plays", note: "Fourteen new accounts that only play at night.", accounts: [], stays: 0, own: false, by: "Ava", at: "2026-12-10T17:00:00Z", until: null, ask: null, asked: false, alone: false };
   const holds = (rows: HeldMoneyRow[] = [cloud], more: Partial<HoldsView> = {}): HoldsView => ({ now, rows, can: true, two: true, pool: "2026-12", ...more });
   const letGo = (seat: AskSeat, kind: HoldAsk["kind"] = "money_hold_paid", more: Partial<HoldAsk["held"]> = {}): HoldAsk => ({ kind, id: "ask", about: { id: "", name: "Cloud Jump" }, by: seat === "own" || seat === "alone" ? "Ava" : "Noor", mine: seat === "own" || seat === "alone", why: "Those accounts are a school's computer club.", at: "2026-12-10T17:50:00Z", seat, code: true, hold: "one", cents: 32_000,
-    held: { studio: cloud.studio, month: cloud.month, plays: "/staff/money-held/plays?month=2026-11&game=jump", stays: 0, says: cloud.says, note: cloud.note, accounts: ticked, own: false, ...more } });
+    held: { studio: cloud.studio, month: cloud.month, plays: "/staff/money-held/plays?month=2026-11&game=jump", moved: false, stays: 0, says: cloud.says, note: cloud.note, accounts: ticked, own: false, ...more } });
   const club = "Those accounts are a school's computer club.", alone = holds([{ ...cloud, alone: true }], { two: false });
 
   const onvisit = async () => {};
@@ -75,7 +75,7 @@
   const crowd = Array.from({ length: 101 }, (_, n) => account("p" + n, 470, 20));
   const jump = (more: Partial<PlaysGame> = {}): PlaysView => ({ ...fern, game: { id: "jump", name: "Cloud Jump", cents: 48_600, weight: 48_600 + "0".repeat(9), left: 48_600, more: false,
     accounts: [account("a", 18_000, 412.5), account("b", 14_000, 390), account("c", 470, 1), account("d", 95, 0.2)], ...more } });
-  const asks: QuestionsView = { now, can: true, most: 1000, n: 2, rows: [
+  const asks: QuestionsView = { now, can: true, most: 1000, n: 2, missing: 0, rows: [
     { id: "q1", name: "Mia", studio: "Pixel Fern", month: "November 2026", about: "Tax and payment fees · Moss Garden", says: "Why is this so much?\nIt was half of that in October.", askedAt: "2026-12-10T17:00:00Z", held: null, own: false, statement: { studio: "Pixel Fern", total: { says: "Pixel Fern's money", cents: "$588.40" },
       lines: [{ says: "Extras sold · 64 sales · Moss Garden", cents: "$640.00" }, { says: "Tax and payment fees · Moss Garden", cents: "−$40.00", asked: true }, { says: "Ruken keeps 30% · Moss Garden", more: "This is counted after tax and payment fees.", cents: "−$180.00" }, { says: "Tax and payment fees · Pond", cents: "−$3.10" }],
       people: [{ says: "Mia · 60%", cents: "$353.04" }, { says: "Leo · 40%", cents: "$235.36" }] } },
@@ -261,6 +261,7 @@
 <Story asChild name="HeldMoney wrong numbers"><HeldMoney {onback} {onagain} view={holds()} sample={{ id: "one", end: "pay", why: club, problem: "wrong" }} /></Story>
 <Story asChild name="HeldMoney asking"><HeldMoney {onback} {onagain} view={holds()} sample={{ id: "one", end: "pay", why: club, code: "123456", saving: true }} /></Story>
 <Story asChild name="HeldMoney waits for your yes"><HeldMoney {onback} {onagain} view={holds([{ ...cloud, asked: true, ask: letGo("second") }])} /></Story>
+<Story asChild name="HeldMoney has to be asked again"><HeldMoney {onback} {onagain} view={holds([{ ...cloud, stays: 12_800, asked: true, ask: letGo("second", "money_hold_paid", { stays: 12_800, moved: true }) }])} /></Story>
 <Story asChild name="HeldMoney fake play waits for your yes"><HeldMoney {onback} {onagain} view={holds([{ ...cloud, asked: true, ask: letGo("second", "money_hold_fake") }])} /></Story>
 <Story asChild name="HeldMoney waits for someone else"><HeldMoney {onback} {onagain} view={holds([{ ...cloud, asked: true, ask: letGo("own") }])} /></Story>
 <Story asChild name="HeldMoney waits and it's your own money"><HeldMoney {onback} {onagain} view={holds([{ ...cloud, asked: true, ask: letGo("first", "money_hold_paid", { note: null, accounts: [], own: true }), note: null, own: true }])} /></Story>
@@ -297,6 +298,7 @@
 <Story asChild name="MoneyQuestions read only"><MoneyQuestions {onback} {onagain} view={{ ...asks, can: false }} /></Story>
 <Story asChild name="MoneyQuestions sending"><MoneyQuestions {onback} {onagain} view={asks} sample={{ id: "q1", answer: "The tax was higher in two states.", saving: true }} /></Story>
 <Story asChild name="MoneyQuestions no answer typed"><MoneyQuestions {onback} {onagain} view={asks} sample={{ id: "q1", says: "Write an answer first." }} /></Story>
+<Story asChild name="MoneyQuestions some about a statement that changed"><MoneyQuestions {onback} {onagain} view={{ ...asks, n: 4, missing: 2 }} /></Story>
 <Story asChild name="MoneyQuestions none"><MoneyQuestions {onback} {onagain} view={{ ...asks, n: 0, rows: [] }} /></Story>
 
 <Story asChild name="Payday look at these first"><Payday {onback} {onagain} view={lookFirst} /></Story>

@@ -27,6 +27,8 @@ beforeEach(async () => {
 
 const asks = (userId: string, line: string, says = "Why so few?", at = SOON, statement = id) => asRequest(db, () => askAboutLine(userId, { statement, line, says }, new TestClock(at)));
 const reads = async (userId: string, at = SOON) => (await asRequest(db, () => statementPage(id, userId, new TestClock(at))))!;
+/** The questions this person on staff finds. */
+const waiting = async (reader: string) => (await asRequest(db, () => moneyQuestions(reader))).rows;
 /** Answers every question that waits. */
 const answers = async (answer = "Four fans paid that month.") => {
   for (const one of await db.statementQuestion.findMany({ where: { answeredAt: null } })) await db.$transaction(tx => keepAnswer(tx, one.id, answer, "staff", new Date("2026-12-12T18:00:00Z")));
@@ -84,7 +86,7 @@ it("gives staff the ones that wait, the longest first and the reader's own last,
   await asks(other, "person:1", "Is this mine?", "2026-12-12T18:00:00Z");
   await asks(maker, "fans");
   expect(await asRequest(db, questionsToAnswer)).toBe(2);
-  const [first, second] = await asRequest(db, () => moneyQuestions("staff"));
+  const [first, second] = await waiting("staff");
   expect([first!.says, second!.says]).toEqual(["Why so few?", "Is this mine?"]);
   expect(first).toMatchObject({ userId: maker, name: "Person", line: "fans", whose: [maker, other], theirs: true, statement: { month: "2026-11", cents: 780, people: [{ key: "person:0", percent: 60, cents: 468 }, { key: "person:1", percent: 40, cents: 312 }] } });
   expect(second!.theirs).toBe(false);
@@ -94,12 +96,24 @@ it("gives staff the ones that wait, the longest first and the reader's own last,
   const elsewhere = await aStatement(db, { maker: third, period: "2026-11", finalAt: FINAL });
   expect(await asks(third, "fans", "And mine?", SOON, elsewhere)).toBe("sent");
   for (const reader of [maker, other]) {
-    const shown = await asRequest(db, () => moneyQuestions(reader));
+    const shown = await waiting(reader);
     expect([shown.length, shown[0]!.says, shown.slice(1).every(({ whose }) => whose.includes(reader))]).toEqual([20, "And mine?", true]);
   }
-  expect((await asRequest(db, () => moneyQuestions("staff"))).some(({ says }) => says === "And mine?")).toBe(false);
+  expect((await waiting("staff")).some(({ says }) => says === "And mine?")).toBe(false);
   await answers();
-  expect([await asRequest(db, questionsToAnswer), await asRequest(db, () => moneyQuestions("staff"))]).toEqual([0, []]);
+  expect([await asRequest(db, questionsToAnswer), await waiting("staff")]).toEqual([0, []]);
+});
+
+it("leaves out only the questions about a statement that isn't as it was written, however many wait before the others", async () => {
+  await db.ledgerPeriod.createMany({ data: { period: "2026-10", state: "final", closedAt: FINAL, finalAt: FINAL }, skipDuplicates: true });
+  const { id: broken } = await db.statement.create({ data: { makerUserId: maker, period: "2026-10", document: { people: [{ userId: maker }] }, totalsHash: "another" } });
+  await db.statementQuestion.createMany({ data: Array.from({ length: 25 }, (_, n) => ({ statementId: broken, userId: maker, lineKey: "old:" + n, says: "Old?", askedAt: new Date("2026-12-01T18:00:00Z") })) });
+  await asks(other, "fans");
+  for (const reader of ["staff", maker]) {
+    const { rows, missing } = await asRequest(db, () => moneyQuestions(reader));
+    expect([rows.map(({ says }) => says), missing]).toEqual([["Why so few?"], { statements: [broken], questions: 25 }]);
+  }
+  expect(await asRequest(db, questionsToAnswer)).toBe(26);
 });
 
 it("asks about money that is held, while it is and only for whoever has a part in it", async () => {
@@ -114,7 +128,7 @@ it("asks about money that is held, while it is and only for whoever has a part i
   expect([await asks(other, line), await asks(maker, "held:" + early), await asks(maker, "held:" + "a".repeat(24)), await asks(maker, line, "Which plays?"), await asks(maker, line, "Still?")]).toEqual([null, null, null, "sent", "asked"]);
   const asked = [{ line, says: "Which plays?", answer: null, answeredOn: null }];
   expect([(await held())[0]!.ask!.questions, (await reads(maker)).questions, (await reads(other)).questions]).toEqual([asked, asked, []]);
-  expect((await asRequest(db, () => moneyQuestions("staff")))[0]).toMatchObject({ line, held: { says: "plays", cents: 300 } });
+  expect((await waiting("staff"))[0]).toMatchObject({ line, held: { says: "plays", cents: 300 } });
   // Once somebody has looked, what they asked and were told is still on the statement.
   await answers("The ones on November 3.");
   await db.moneyHold.update({ where: { id: one }, data: { state: "paid", endedAt: FINAL } });

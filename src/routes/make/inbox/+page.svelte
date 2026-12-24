@@ -8,8 +8,8 @@
   let { data }: PageProps = $props();
   const marked = new SvelteSet<string>();
   $effect(() => {
-    // What didn't load wasn't seen, so it is still new the next time.
-    const at = data.moneyFailed ? undefined : data.inbox?.asOf;
+    // What didn't load and may load the next time wasn't seen, so it is still new then. What never will doesn't keep the rest new.
+    const at = data.moneyCanPass ? undefined : data.inbox?.asOf;
     if (at && !marked.has(at)) return afterVisiblePaint(() => {
       marked.add(at);
       void markInboxSeen(at, true);

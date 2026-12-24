@@ -8,12 +8,11 @@ import {
   agreedOn, bigPays, leftOf, newWallets, studioNow, youngShares, type AgreedList, type Heard, type ListedPay, type Month, type OnList, type PaydayPerson, type PaydayRun,
 } from "../../money/money.ts";
 import { appendRecord, blot, namesOf, recordLines } from "../../record/record.ts";
-import { may, type Power } from "../jobs.ts";
+import { forOthers, may, type Power } from "../jobs.ts";
 import { aloneWith, askAboutMoney, atWork, keepStop, stillHere, switches, takeMonth, yesOn, type Ask, type AskTx } from "../repository.ts";
 import { monthOf } from "../views.ts";
 import { ASK_WHY_LONGEST } from "./asks.browser.ts";
 import { isCodeProblem, noCode, paydayAsks, typedCode, yesTo } from "./asks.ts";
-import { forOthers } from "./holds.ts";
 import { lostPays } from "./lost-pay.ts";
 import type { PaydayLookRow, PastList, PaydayRow, PaydayState, PaydayView, PayRow, SeenList, Short, Some, StartAnswer } from "./payday.browser.ts";
 import { pressOf, refusal } from "./record.ts";
@@ -116,7 +115,7 @@ export async function paydayRoom(access: Access, wanted: string | null = null, p
     // A list that stopped says who it paid, and what can be started now says who comes next.
     people: await rowsOf(starts && now ? now.listed : run ? await payoutsOn(run.id) : [], now?.people),
     ask: run?.state === "asked" ? (await paydayAsks(access)).find(({ day }) => day === run.day) ?? null : null,
-    lost: await lostPays(access, payout && /^[\w-]{1,64}$/.test(payout) ? payout : null, old),
+    lost: await lostPays(access, payout && /^[\w-]{1,64}$/.test(payout) ? payout : null, { alone: old, of: "makers" }),
     before: runs.filter(one => one !== run || starts).map((one): PastList => ({ id: one.id, day: one.day, state: one.state, went: went(one) })),
   };
 }

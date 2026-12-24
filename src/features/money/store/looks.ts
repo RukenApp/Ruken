@@ -18,11 +18,11 @@ const inTurn = (ids: readonly { id: string }[], now: number) =>
 const MINUTE_MS = 60_000, DAY_MS = 24 * 60 * MINUTE_MS;
 /** One that was only just sent has its answer written down first. */
 const YOUNG_MS = 2 * MINUTE_MS;
-/** What to ask about each hour: first every payout nobody knows about, and then those the provider has and hasn't handed over. A cash-out by Ruken isn't one. */
+/** What to ask about each hour: first every payout nobody knows about, and then those the provider has and hasn't handed over. A cash-out by Ruken is one like any other. */
 export async function payoutsOut(clock: Clock = systemClock): Promise<{ id: string }[]> {
-  const now = clock.epochMs(), old = { lte: new Date(now - YOUNG_MS) }, of = { kind: "makers" } as const;
-  const sending = await prisma().payout.findMany({ where: { state: "sending", sendingAt: old, run: of }, select: { id: true } });
-  const sent = await prisma().payout.findMany({ where: { state: "sent", sentAt: old, run: of }, select: { id: true } });
+  const now = clock.epochMs(), old = { lte: new Date(now - YOUNG_MS) };
+  const sending = await prisma().payout.findMany({ where: { state: "sending", sendingAt: old }, select: { id: true } });
+  const sent = await prisma().payout.findMany({ where: { state: "sent", sentAt: old }, select: { id: true } });
   return [...inTurn(sending, now), ...inTurn(sent, now)];
 }
 
@@ -32,7 +32,7 @@ const LOOK_MS = 30 * DAY_MS;
 export async function payoutsEnded(clock: Clock = systemClock): Promise<{ id: string }[]> {
   const since = { gte: new Date(clock.epochMs() - LOOK_MS) };
   return inTurn(await prisma().payout.findMany({
-    where: { run: { kind: "makers" }, OR: [{ state: "paid", paidAt: since }, { state: { in: ["failed", "returned"] }, endedAt: since }] }, select: { id: true },
+    where: { OR: [{ state: "paid", paidAt: since }, { state: { in: ["failed", "returned"] }, endedAt: since }] }, select: { id: true },
   }), clock.epochMs());
 }
 
@@ -51,7 +51,7 @@ export type Looked = "moved" | "same" | "none" | "down" | "odd";
  */
 export const keepLook = (id: string, found: Found, clock: Clock = systemClock): Promise<Looked> => inLedger(async tx => {
   const payout = await holdPayout(tx, id), { state, userId, wayId, providerId } = payout, now = new Date(clock.epochMs());
-  if (!isAsked(state) || !userId) return "same";
+  if (!isAsked(state)) return "same";
   const note = (answer: string) => noteCall(tx, id, "find", answer, now);
   /** It stays where it is, and that may be all there is to know: then a bank or wallet nobody needs any more goes. */
   const stays = async (looked: Looked) => {
@@ -98,21 +98,22 @@ export const keepLook = (id: string, found: Found, clock: Clock = systemClock): 
 
 /** After this long nobody can explain a payout that is `sending`. */
 const SENDING_MS = DAY_MS;
-export interface Unexplained { id: string; userId: string; cents: number; state: Asked; sendingAt: Date; month: string }
+/** `userId` is null for a cash-out by Ruken. */
+export interface Unexplained { id: string; userId: string | null; cents: number; state: Asked; sendingAt: Date; month: string }
 /**
  * Every payout nobody can explain, the oldest first, or `only` this one if it is such a payout. Someone writes to the provider about each, and two people enter its answer
  * with `coinflowSaid()`. One that is `paid` can only be in doubt once the search said `stuck` or something was written about it.
  */
 export async function unexplained(clock: Clock = systemClock, only?: string, tx: LedgerTx = prisma()): Promise<Unexplained[]> {
   const now = clock.epochMs(), rows = await tx.payout.findMany({
-    where: { ...(only !== undefined && { id: only }), run: { kind: "makers" }, OR: [
+    where: { ...(only !== undefined && { id: only }), OR: [
       { state: "sending", sendingAt: { lt: new Date(now - SENDING_MS) } }, { state: "sent", sentAt: { lt: new Date(now - DOUBT_MS) } },
       { state: "paid", calls: { some: { OR: [{ what: "written" }, { what: "find", answer: "stuck" }] } } },
     ] },
     orderBy: [{ sendingAt: "asc" }, { id: "asc" }],
     select: { id: true, userId: true, sentCents: true, state: true, sendingAt: true, run: { select: { period: true } }, calls: { orderBy: { at: "asc" }, select: { what: true, answer: true, at: true } } },
   });
-  return rows.flatMap(({ id, userId, sentCents, state, sendingAt, run, calls }) => !userId || !isAsked(state) || sentCents === null || !sendingAt || state === "paid" && !doubtsPaid(calls, new Date(now))
+  return rows.flatMap(({ id, userId, sentCents, state, sendingAt, run, calls }) => !isAsked(state) || sentCents === null || !sendingAt || state === "paid" && !doubtsPaid(calls, new Date(now))
     ? [] : [{ id, userId, cents: sentCents, state, sendingAt, month: run.period }]);
 }
 
@@ -131,8 +132,8 @@ export class WrittenRefused extends Error {
 export interface Stands { state: Asked; turn: number; search: string }
 /** Null for a payout the provider was never asked to send. */
 export async function standsAt(id: string, tx: LedgerTx = prisma()): Promise<Stands | null> {
-  const payout = await tx.payout.findUnique({ where: { id }, select: { state: true, turn: true, userId: true } });
-  return payout?.userId && isAsked(payout.state) ? { state: payout.state, turn: payout.turn, search: lastSearch(await callsOf(tx, id))?.answer ?? "none" } : null;
+  const payout = await tx.payout.findUnique({ where: { id }, select: { state: true, turn: true } });
+  return payout && isAsked(payout.state) ? { state: payout.state, turn: payout.turn, search: lastSearch(await callsOf(tx, id))?.answer ?? "none" } : null;
 }
 
 /**
@@ -142,8 +143,8 @@ export async function standsAt(id: string, tx: LedgerTx = prisma()): Promise<Sta
 export interface WrittenAnswer { payoutId: string; said: Written; number: string | null }
 /** Why it can't be entered now, or null. For the one who asks, and again with the yes. A return can be entered for a `paid` one at any time, because the search may never show it. */
 export async function writtenProblem(tx: LedgerTx, { payoutId, said, number }: WrittenAnswer, clock: Clock = systemClock): Promise<WrittenProblem | null> {
-  const payout = await tx.payout.findUnique({ where: { id: payoutId }, select: { state: true, userId: true, providerId: true } });
-  if (!payout?.userId || !isAsked(payout.state) || !movesWritten(payout.state, said)) return "state";
+  const payout = await tx.payout.findUnique({ where: { id: payoutId }, select: { state: true, providerId: true } });
+  if (!payout || !isAsked(payout.state) || !movesWritten(payout.state, said)) return "state";
   if (!(payout.state === "paid" && said === "came-back") && !(await unexplained(clock, payoutId, tx)).length) return "early";
   if (said === "never-sent" && !payout.providerId) return number === null ? null : "number";
   if (!number || !/^\S{1,200}$/.test(number) || await tx.payout.count({ where: { providerId: number, id: { not: payoutId } } })) return "number";
@@ -171,7 +172,8 @@ export async function coinflowSaid(tx: LedgerTx, answer: WrittenAnswer, asked: S
 
   await noteCall(tx, id, "written", [said, asked.search, ...number === null ? [] : [number]].join(" "), now);
   // One that came back did so because of where it went. A way that is gone was deleted with its account.
-  const way = said === "came-back" ? await tx.payoutWay.findUnique({ where: { id: payout.wayId }, select: { kind: true } }) : null;
+  const one = { where: { id: payout.wayId }, select: { kind: true } } as const;
+  const way = said !== "came-back" ? null : payout.userId ? await tx.payoutWay.findUnique(one) : await tx.rukenWay.findUnique(one);
   await movePayout(tx, payout, moves, { providerId: number, reason: way ? way.kind === "bank" ? "bank" : "wallet" : said === "never-sent" ? "not-sent" : "other", now });
   if (way) await markWay(tx, payout.wayId, { refusedAt: now });
   return moves.at(-1) ?? asked.state;

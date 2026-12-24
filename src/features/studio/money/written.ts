@@ -86,11 +86,11 @@ export function ownPart(page: MoneyPage, { page: w }: MoneyWords, { day }: Money
   return last && { label: !last.on ? state === "in-flight" ? w.waiting : w.sent : (last.arrived ? w.paid : w.coming)(day(last.on)), cents: last.cents, way: last.way };
 }
 
-/** What holds up everyone's pay, and a payday that isn't the 15th. */
+/** What holds up everyone's pay, statements that can't be shown, and a payday that isn't the 15th. */
 export function moneyNotes(page: MoneyPage, { page: w }: MoneyWords, { day, month }: MoneyFormat): { says: string; late?: boolean }[] {
-  const { paused, under18, late, pay } = page, coming = pay?.coming;
+  const { paused, under18, late, missing, pay } = page, coming = pay?.coming;
   return [
-    ...paused && !under18 && !nothingYet(page) ? [{ says: w.paused }] : [], ...late ? [{ says: w.late(month(late)), late: true }] : [],
+    ...paused && !under18 && !nothingYet(page) ? [{ says: w.paused }] : [], ...late ? [{ says: w.late(month(late)), late: true }] : [], ...missing.length ? [{ says: w.missing(missing.length) }] : [],
     ...coming && !coming.endsWith("-15") ? [{ says: w.moved(day(coming)) }] : [],
   ];
 }

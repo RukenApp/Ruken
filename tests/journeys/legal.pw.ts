@@ -199,8 +199,9 @@ test("Cookies remembers a saved choice after client navigation", async ({ page }
   await expect(breaks(page)).toBeChecked();
 });
 
-async function checkDraft(page: Page, copy: typeof legal.terms | typeof legal.privacy, date: Date) {
-  await expect(page.locator("body")).not.toContainText(/Coinflow/i);
+/** `pretend` is what the page says only because the money here is pretend. Production has none of it, so nothing else may name the company. */
+async function checkDraft(page: Page, copy: typeof legal.terms | typeof legal.privacy, date: Date, pretend: readonly string[] = []) {
+  await expect(page.getByText(/Coinflow/i)).toHaveText(pretend.filter(line => /Coinflow/i.test(line)));
   await expect(page.locator("article")).toContainText(/public beta\. We don't take a card or payment method|public beta\. You don't give a card or payment method/);
   await waitForState(page.locator(".long-read"), "ready");
   const article = page.getByRole("article");
@@ -231,7 +232,7 @@ test("terms open for anyone, say they are a draft, and lead to the maker agreeme
 test("privacy opens for anyone, says it is a draft, and leads to the terms", async ({ page }) => {
   await openApp(page, "/privacy", "unset");
   await expect(pageRoot(page)).toHaveAttribute("data-consent-notice", "closed");
-  await checkDraft(page, legal.privacy, PRIVACY_CHANGED);
+  await checkDraft(page, legal.privacy, PRIVACY_CHANGED, legal.privacy.paid);
   await inventory(page);
   await expect(page.locator('article a[href="/terms"]')).toBeVisible();
 });

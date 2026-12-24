@@ -568,6 +568,7 @@ export const words = {
       how: (page: string | null) => page ?? "a page",
       month: (month: string | null) => month ?? "a month", payday: (day: string | null) => day === null ? "a payday" : `the payday of ${day}`, dispute: (name: string | null) => name ?? "a dispute",
       money_fix: (name: string | null) => name ?? "a fix of the books", maker_fix: (studio: string | null) => studio === null ? "a fix of a maker's statement" : `a fix of ${studio}'s statement`, money_odd: (name: string | null) => name ?? "a fix of something that doesn't fit the books", money: (name: string | null) => name ?? "something about money", hold: (name: string | null) => `money of ${name ?? "a studio"}`, payout: (name: string | null) => name ?? "a payout",
+      cash_out: (name: string | null) => name ?? "a cash-out by Ruken", ruken_way: (name: string | null) => name ?? "where Ruken's money goes", ruken_reserve: (name: string | null) => name ?? "what Ruken keeps back",
       child_safety: (name: string | null) => name ?? "a child safety case", switch: (name: string | null) => name ?? "a switch",
       other: (name: string | null) => name ?? "something",
     },
@@ -580,6 +581,7 @@ export const words = {
       ai_limit: (amount: string) => `raise the AI limit to ${amount}`, sign_ups: "turn new sign-ups back on", buying: "turn buying back on",
       money_final: (month: string) => `close ${month}`, payouts: "turn payouts back on", money_give_back: (dispute: string) => `give back the money of ${dispute}`,
       money_payday: (payday: string) => `start ${payday}`, money_said: (payout: string) => `write down what Coinflow said about ${payout}`, money_hold: (about: string) => `end the hold on ${about}`, money_hold_paid: (about: string) => `pay ${about}`, money_hold_fake: (about: string) => `send ${about} back to the pool`,
+      money_cash_out: "cash out Ruken's share", money_way: "change where Ruken's money goes",
     },
     // One sentence for each kind of line. `who` is the person, and `about` is the thing or person the line is about. `about` can be
     // "someone who left", so nothing is said to be its own with an 's.
@@ -611,6 +613,7 @@ export const words = {
       walletAsked: (who: string, about: string) => `${who} asked ${about} to confirm a new wallet`,
       paydayYes: (who: string, about: string) => `${who} said yes to ${about}`, paydayStopped: (who: string, about: string) => `${who} stopped ${about}`,
       payoutAsked: (who: string, about: string) => `${who} asked Coinflow about ${about}`, payoutSaid: (who: string, about: string) => `${who} said yes to what Coinflow said about ${about}`,
+      cashedOut: (who: string) => `${who} said yes to a cash-out by Ruken`, cashOutStopped: (who: string) => `${who} stopped a cash-out by Ruken`, rukenWay: (who: string) => `${who} said yes to another place for Ruken's money`, rukenKept: (who: string) => `${who} changed what Ruken keeps back`,
       moneyHeld: (who: string, about: string) => `${who} held ${about}`, moneyLetGo: (who: string, about: string) => `${who} said ${about} can be paid`, moneyFake: (who: string, about: string) => `${who} sent ${about} back to the pool`,
       moneyAnswered: (who: string, about: string) => `${who} answered a money question of ${about}`,
       saidNo: (who: string, ask: string) => `${who} said no: ${ask}`, tookBack: (who: string, ask: string) => `${who} took back an ask: ${ask}`,

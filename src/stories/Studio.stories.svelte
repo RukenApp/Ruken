@@ -29,7 +29,7 @@
   const paid = { kind: "money" as const, line: null, needs: null, icon: "coin" as const, face: null, href: "/studio/money", at: "2026-12-17T09:00:00.000Z", fresh: true };
   const money = [
     { ...paid, id: "shares", title: "Mia Vandenberghe-Okonkwo-Lee wants to change shares", line: "Everyone has to say yes", needs: "Look at it", face: "Mia" },
-    { ...paid, id: "no", title: "Your bank said no", line: "Your $412.50 is safe with us. Fix it, and it goes on the next payday.", needs: "Fix it", icon: "info" as const },
+    { ...paid, id: "no", title: "Your bank said no", line: "Your $412.50 is safe with us. Fix it, and it goes on the next payday you can be paid on.", needs: "Fix it", icon: "info" as const },
     { ...paid, id: "answer", title: "Ruken answered your money question", line: "November statement · Makers' pool · 1,240 hours played" },
     { ...paid, id: "changed", title: "Where we pay you changed", line: "Now the bank ending 6789. Not you? Change your password now, then check where your money goes.", icon: "info" as const },
     { ...paid, id: "paid", title: "We sent you $82.25", line: "To your bank, ending 6789. It can take your bank a while to show it.", at: "2026-12-15T12:00:00.000Z", fresh: false },

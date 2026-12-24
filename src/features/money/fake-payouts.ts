@@ -1,3 +1,4 @@
+import { RUKEN } from "./cash-out.ts";
 import type { Fault, Found, Payouts, Way } from "./ports.ts";
 import type { FakeRows } from "./store/fake-rows.ts";
 
@@ -28,6 +29,8 @@ export const fakePayouts = (rows: Pick<FakeRows, "held" | "payout" | "person">):
   name: "fake",
   bankForm: async (_, back) => ({ url: "/studio/money/pay/test-form?" + new URLSearchParams({ form: "bank", back }) }),
   async person(person) {
+    // Ruken gave the provider its bank with its own account there, and no form of ours asks for it.
+    if (person === RUKEN) return { check: "passed", bank: { token: "fake-bank:ruken", last4: "7781", country: "US" } };
     const { check, bank } = await rows.person(person);
     return { check, bank };
   },

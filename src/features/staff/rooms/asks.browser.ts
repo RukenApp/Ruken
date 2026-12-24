@@ -1,4 +1,5 @@
 import { WAIT_BUDGET_MS } from "../../../lib/machines/budget.ts";
+import type { MoneyDeskWords } from "../../../lib/words/moneydesk/index.ts";
 import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import type { StrikeReason } from "../../accounts/accounts.browser.ts";
 import { send } from "../../actions/actions.browser.ts";
@@ -10,7 +11,7 @@ import type { FixSeen } from "./fixes.browser.ts";
 import type { Asked, Standing } from "./safety.browser.ts";
 
 /** The kinds of ask someone can answer. Each has its line in `KINDS` in asks.ts, and its words under the name here: those about money in the words of the money rooms. A fix has three, and `fixWords()` picks. */
-export const ASK_WORDS = { ban: "for_good", refund: "refund", ai_limit: "ai_limit", sign_ups: "sign_ups", buying: "buying", payouts: "payouts", money_final: "month", money_give_back: "give_back", money_fix: "fix_books", money_payday: "payday", money_hold_paid: "hold_paid", money_hold_fake: "hold_fake", money_said: "coinflow_said" } as const;
+export const ASK_WORDS = { ban: "for_good", refund: "refund", ai_limit: "ai_limit", sign_ups: "sign_ups", buying: "buying", payouts: "payouts", money_final: "month", money_give_back: "give_back", money_fix: "fix_books", money_payday: "payday", money_hold_paid: "hold_paid", money_hold_fake: "hold_fake", money_said: "coinflow_said", money_cash_out: "cash_out", money_way: "way" } as const;
 export type AskKind = keyof typeof ASK_WORDS;
 /** The longest why of an ask, and of a no to one. Both go in the record. */
 export const ASK_WHY_LONGEST = 500;
@@ -51,7 +52,7 @@ export interface FixAsk extends Waiting { kind: "money_fix"; cents: number; fix:
 /** A payday, by the first day any of it is sent: how many people get how much. The yes sends these back, with the hash of the list. */
 export interface PaydayAsk extends Waiting { kind: "money_payday"; day: string; n: number; cents: number; hash: string }
 /** Held money to pay after all, or to give to the makers' pool, by the hold's id. The name in `about` is its game's, or its studio's when all of a month is held. `held` is null once it isn't held any more. */
-export interface HoldAsk extends Waiting { kind: "money_hold_paid" | "money_hold_fake"; hold: string; cents: number; held: { studio: string | null; /** As 2027-03. */ month: string; /** Where the plays behind it are, for someone who may open those. */ plays: string | null } & HeldBehind | null }
+export interface HoldAsk extends Waiting { kind: "money_hold_paid" | "money_hold_fake"; hold: string; cents: number; held: { studio: string | null; /** As 2027-03. */ month: string; /** Where the plays behind it are, for someone who may open those. */ plays: string | null; /** Someone closed their account since the ask, so paying it moves less than was asked for, and it can only be asked again. */ moved: boolean } & HeldBehind | null }
 /** What both the hold and the ask to end it say of the money. */
 export interface HeldBehind {
   /** What of it is of someone who closed their account. Paying the rest leaves this held. */
@@ -67,9 +68,16 @@ export interface HeldBehind {
 export interface HeldAccount { made: string; seconds: number; cents: number }
 /** What Coinflow can have written about a payout nobody can explain. */
 export type CoinflowSays = "arrived" | "not_sent" | "came_back";
-/** What Coinflow wrote about a payout, by the payout's id, with Coinflow's own number for it. The name in `about` is whose pay it is. */
-export interface SaidAsk extends Waiting, Searched { kind: "money_said"; payout: string; said: CoinflowSays; number: string | null; cents: number }
-export type AskRow = BanAsk | RefundAsk | LimitAsk | SwitchAsk | FinalAsk | GiveBackAsk | FixAsk | PaydayAsk | HoldAsk | SaidAsk;
+/** What Coinflow wrote about a payout, by the payout's id, with Coinflow's own number for it. The name in `about` is whose pay it is. `own` is a cash-out by Ruken. */
+export interface SaidAsk extends Waiting, Searched { kind: "money_said"; own?: true; payout: string; said: CoinflowSays; number: string | null; cents: number }
+/** A bank or a wallet of Ruken's, by its last four. */
+export interface Place { kind: "bank" | "usdc"; last4: string }
+export const placeWords = ({ kind, last4 }: Place, { cashOut: w }: MoneyDeskWords) => (kind === "bank" ? w.bank : w.wallet)(last4);
+/** A cash-out of Ruken's own share, and where it goes. */
+export interface CashOutAsk extends Waiting { kind: "money_cash_out"; cents: number; way: Place | null }
+/** Another place for Ruken's money. `address` is the whole address of a wallet, for whoever can say yes to it and the owner who asked, and null for everyone else. */
+export interface WayAsk extends Waiting { kind: "money_way"; way: Place; address: string | null }
+export type AskRow = BanAsk | RefundAsk | LimitAsk | SwitchAsk | FinalAsk | GiveBackAsk | FixAsk | PaydayAsk | HoldAsk | SaidAsk | CashOutAsk | WayAsk;
 
 /** How long an answer about money is waited for. It takes its turn in the books, which can be 10 seconds, and a month that goes final may take 60 after that. */
 export const MONEY_WAIT_MS = 75_000;

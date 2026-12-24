@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { addMonths, monthOf } from "../../../src/features/money/calendar.ts";
 import { moneyPage } from "../../../src/features/money/money.ts";
+import { inLedger, openMonth, postEntry } from "../../../src/features/money/store/ledger.ts";
 import { deskRoom, holdsRoom, holdsRow, recordRoom, rowKey, staffLoad, type Access } from "../../../src/features/staff/staff.ts";
 import type { HeldMoneyRow } from "../../../src/features/staff/rooms/holds.browser.ts";
 import { createFakeDecisions } from "../../../src/lib/server/ai-decisions.ts";
@@ -166,6 +167,77 @@ describe("money that is partly a staff person's own", () => {
     expect(await row("ava")).toMatchObject({ own: false, note: NOTE, accounts: [{ cents: 671 }] });
   });
 
+  /** Ava shares the studio, and was paid their 470 before anybody looked at it. */
+  async function paidSharer() {
+    const final = await finalMonth(db, { friend: idOf("ava") });
+    await asRequest(db, () => inLedger(async tx => { await postEntry(tx, { key: "payout:early:start", period: await openMonth(tx, monthOf(Date.now())), kind: "transfer", lines: [[`maker:${idOf("ava")}:payable`, 470n], ["coinflow:held", -470n]] }); }));
+    return { ...final, body: { studio: final.studio, month: final.month, game: final.game, people: rowsOf(final, final.one), reason: "plays", note: NOTE, owed: 705 } };
+  }
+
+  it("is also theirs when they were paid before it was held: they read nothing of it, can't hold it, and never say the yes", async () => {
+    const { studio, body } = await paidSharer();
+    expect(await hold("ava", body)).toEqual({ status: 409, says: OWN });
+    // It takes only the studio's part, because the rest was sent.
+    expect(await hold("chip", body)).toEqual({ status: 200, cents: 403 });
+    const { id } = await row("chip");
+    expect((await db.moneyHoldPart.findMany({ where: { holdId: id } })).map(({ userId }) => userId)).toEqual([studio]);
+    expect(await row("ava")).toMatchObject({ cents: 403, own: true, note: null, accounts: [] });
+    expect((await end("noor", id, await ends())).status).toBe(200);
+    const ask = (await waiting())[0]!;
+    expect(ask.payload).toEqual({ cents: 403, first: expect.arrayContaining([studio, idOf("ava")]) });
+    expect((await row("ava")).ask).toMatchObject({ seat: "first", held: { own: true, note: null, accounts: [], plays: null } });
+    expect(JSON.stringify([await room("ava"), await reads("ava", "every_job", deskRoom)])).not.toContain(NOTE);
+    expect(await row("sam")).toMatchObject({ own: false, note: NOTE, ask: { seat: "second", held: { own: false, note: NOTE, accounts: [{ cents: 671 }] } } });
+    expect((await answer("ava", ask.id, await yes())).status).toBe(404);
+    expect((await answer("sam", ask.id, await yes())).status).toBe(200);
+    expect(await state(id)).toBe("paid");
+  });
+
+  it("waits for somebody else when they ask themselves, and is one press once nobody else is at work", async () => {
+    const { body } = await paidSharer();
+    expect((await hold("chip", body)).status).toBe(200);
+    const { id } = await row("chip");
+    expect((await row("ava")).alone).toBe(false);
+    expect(await end("ava", id, await ends("pay", { alone: true }))).toEqual({ status: 200, done: false });
+    expect((await answer("ava", (await waiting())[0]!.id, { do: "take-back" })).status).toBe(200);
+    await only("ava");
+    expect(await row("ava")).toMatchObject({ alone: true, own: false, note: NOTE });
+    expect(await end("ava", id, await ends("pay", { alone: true, code: await numbersNow(1) }))).toEqual({ status: 200, done: true });
+    expect((await lines(id)).at(-1)).toEqual(["hold.pay", "ava", LOOKED, true, "money_held"]);
+  });
+
+  it("is also the part that stays held for someone who left, for whoever shared the studio with them", async () => {
+    const { studio, month, sharer } = await finalMonth(db, { maker: idOf("ava") });
+    expect((await hold("chip", { studio, month, reason: "plays", note: NOTE, owed: 1175 })).status).toBe(200);
+    await db.user.update({ where: { id: sharer }, data: { status: "deleted" } });
+    expect((await end("noor", (await row("chip")).id, await ends())).status).toBe(200);
+    expect((await answer("sam", (await waiting())[0]!.id, await yes())).status).toBe(200);
+    const rest = await row("chip");
+    expect(rest).toMatchObject({ cents: 470, stays: 470, own: false, note: NOTE });
+    expect(await row("ava")).toMatchObject({ id: rest.id, own: true, note: null });
+    expect((await end("noor", rest.id, await ends("fake", { code: await numbersNow(1) }))).status).toBe(200);
+    const ask = (await waiting())[0]!.id;
+    expect((await answer("ava", ask, await yes())).status).toBe(404);
+    expect((await answer("sam", ask, await yes(await numbersNow(1)))).status).toBe(200);
+  });
+
+  it("has no note in the record for them either, on the page, in more and in a saved file", async () => {
+    const { body } = await paidSharer(), { GET, POST } = await import("../../../src/routes/api/staff/record/+server.ts");
+    expect((await hold("chip", body)).status).toBe(200);
+    const read = async (who: Who) => {
+      const made = (await reads(who, "every_job", access => recordRoom(access, null))).lines.find(({ action }) => action === "hold.make")!;
+      const more = await asRequest(db, async () => (await GET(event(who, "GET", {}))).json()) as { lines: typeof made[] };
+      const file = await asRequest(db, async () => (await POST(event(who, "POST", {}, { first: made.id, last: made.id, count: 1 }))).text());
+      return { made, whys: [made.why, more.lines.find(({ id }) => id === made.id)!.why], inFile: file.includes(NOTE), said: file.trimEnd().split("\r\n").length };
+    };
+    expect(await read("sam")).toMatchObject({ whys: [NOTE, NOTE], inFile: true, said: 2 });
+    // The line itself is there, with what it says of the money.
+    expect(await read("ava")).toMatchObject({ made: { cents: 403, room: "money_held" }, whys: [null, null], inFile: false, said: 2 });
+    // The note itself is still kept, and whoever is truly alone reads it.
+    await only("ava");
+    expect(await read("ava")).toMatchObject({ whys: [NOTE, NOTE], inFile: true });
+  });
+
   it("can be held by someone who is truly alone, and the record says so", async () => {
     const { studio, month } = await finalMonth(db, { maker: idOf("noor") });
     await only("noor");
@@ -240,12 +312,13 @@ describe("ending one", () => {
     expect((await hold("chip", { studio, month, reason: "plays", note: NOTE, owed: 1175 })).status).toBe(200);
     const { id } = await row(), ask = await asked(id);
     await db.user.update({ where: { id: final[who === "maker" ? "studio" : "sharer"] }, data: { status: "deleted" } });
-    // Both agreed to pay all of it, and it would be less by now.
+    // Both agreed to pay all of it, and it would be less by now. The card says so, and that it has to be asked again.
+    expect((await row("ava")).ask).toMatchObject({ cents: 1175, held: { stays, moved: true } });
     expect(await answer("ava", ask, await yes())).toEqual({ status: 409, says: MOVED });
     expect([await state(id), (await row()).stays, (await waiting()).length]).toEqual(["held", stays, 1]);
     expect((await answer("noor", ask, { do: "take-back" })).status).toBe(200);
     expect((await end("sam", id, await ends("pay"))).status).toBe(200);
-    expect((await row("ava")).ask).toMatchObject({ cents: goes, held: { stays } });
+    expect((await row("ava")).ask).toMatchObject({ cents: goes, held: { stays, moved: false } });
     expect((await answer("ava", (await waiting())[0]!.id, await yes(await numbersNow(1)))).status).toBe(200);
     // What nobody is left to take is a hold of its own, which can only be called fake.
     const rest = await row();

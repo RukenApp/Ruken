@@ -52,7 +52,7 @@ export async function checksOf(userId: string) {
 }
 
 /** A database error can hold the values that were being written. So none of it goes on, only which kind it was. */
-function notSaved(error: unknown): never {
+export function notSaved(error: unknown): never {
   const code: unknown = Object(error).code;
   throw new Error("How someone is paid could not be saved: " + (typeof code === "string" && /^P\d{4}$/.test(code) ? code : "unknown"));
 }

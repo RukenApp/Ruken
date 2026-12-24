@@ -313,7 +313,9 @@ describe("ending one", () => {
     expect(await heldNow()).toMatchObject([{ id, cents: 3235, stays }]);
     await end(id, "pay");
     const left = await heldNow(), rest = left[0]!.id;
-    expect(left).toMatchObject([{ studioUserId: fern, period: MARCH, cents: stays, stays, says: "plays", byId: "checker", at: new Date(NOW), people: [gone], heldAs: id }]);
+    expect(left).toMatchObject([{ studioUserId: fern, period: MARCH, cents: stays, stays, says: "plays", byId: "checker", at: new Date(NOW), heldAs: id }]);
+    // The month is the money of both of them, though only one has a part in this.
+    expect(left[0]!.people.toSorted()).toEqual([fern, friend].toSorted());
     expect(await books.accounts(`hold:${id}:paid`)).toEqual({ [`held:${id}`]: 3235, [`maker:${still}:payable`]: -goes, [`held:${rest}`]: -stays });
     expect([await payable(still, gone), await db.moneyHold.findUnique({ where: { id } })]).toMatchObject([[goes, 0], { state: "paid", cents: 3235 }]);
     // Nobody is left to pay the rest to, and it can still be called fake.

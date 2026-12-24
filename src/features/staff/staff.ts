@@ -29,3 +29,4 @@ export * from "./rooms/plays.ts";
 export * from "./rooms/questions.ts";
 export * from "./rooms/who-paid.ts";
 export * from "./rooms/payments.ts";
+export * from "./rooms/cash-out.ts";

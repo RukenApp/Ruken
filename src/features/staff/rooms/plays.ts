@@ -5,10 +5,11 @@ import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { empty } from "../../actions/actions.ts";
 import { closedMonths, gameShares, isMonth, playerWith, playsBehind, studioAt, studioNow, typedHandle, type Month } from "../../money/money.ts";
 import { namesOf } from "../../record/record.ts";
+import { forOthers } from "../jobs.ts";
 import { atWork, nameUnder, takeWhose } from "../repository.ts";
 import { accountAddress, WHYS } from "./find.browser.ts";
 import { lawful } from "./find.ts";
-import { forOthers, isId, rowKey, takesTwo } from "./holds.ts";
+import { isId, rowKey, takesTwo } from "./holds.ts";
 import { MORE_ACCOUNTS, MOST_ACCOUNTS, MOST_GAMES, type PlaysGame, type PlaysView, type Whose } from "./plays.browser.ts";
 import { refusal } from "./record.ts";
 import { only } from "./safety.ts";
@@ -25,13 +26,13 @@ export async function playsRoom(access: Access, asked: URLSearchParams, { staff 
   const one = asked.get("game") ?? "", [picked] = /^[\w-]{1,64}$/.test(one) ? await gameShares(month, { game: one, most: 1 }) : [];
   const studio = picked?.studio ?? (validHandle(at) ? await studioAt(at) : null);
   if (at && !studio) return { ...none, month, missing: true };
-  const its = studio ? await studioNow(studio, month) : null, ids = its ? its.sharers.map(({ userId }) => userId) : [], can = await atWork();
-  if (studio && forOthers(can, access.userId, [studio, ...ids])) return { ...none, month, missing: false, own: true };
+  const its = studio ? await studioNow(studio, month) : null, whose = studio ? [studio, ...its?.sharers.map(({ userId }) => userId) ?? []] : [], can = await atWork();
+  if (forOthers(can, access.userId, whose)) return { ...none, month, missing: false, own: true };
   // One studio's games are all there. It takes many to fill a page.
   const shares = picked ? [picked] : await gameShares(month, { studio: studio ?? undefined, most: studio ? MOST_ACCOUNTS : MOST_GAMES }), name = await namesOf([studio, ...shares.map(share => share.studio)]);
   return {
     ...none, month, missing: false, games: shares.map(({ id, name: title, studio, cents }) => ({ id, name: title, studio: name(studio), cents })),
-    studio: its && { id: studio!, name: name(studio), owed: its.owed, people: its.sharers.map(({ percent, owed }) => ({ percent, owed })) }, two: takesTwo(can("money_move"), ids),
+    studio: its && { id: studio!, name: name(studio), owed: its.owed, people: its.sharers.map(({ percent, owed }) => ({ percent, owed })) }, two: takesTwo(can("money_move"), whose),
     game: picked ? await gameOf(picked, month, Number(asked.get("show")), rowKey(staff.sealKey, month, picked.id)) : null,
   };
 }

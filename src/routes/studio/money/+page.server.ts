@@ -1,5 +1,5 @@
 import { error } from "@sveltejs/kit";
-import { fansOf, fansOpen, moneyOn, moneyPage, sharesOpen } from "../../../features/money/money.ts";
+import { fansOf, fansOpen, moneyOn, moneyPage, sharesOpen, tellChanged } from "../../../features/money/money.ts";
 import { maker } from "../../make/studio.server.ts";
 import { shown } from "./reader.server.ts";
 import type { PageServerLoad } from "./$types";
@@ -12,6 +12,7 @@ export const load: PageServerLoad = async event => {
   event.depends("studio:money");
   const read = async () => {
     const [page, fans] = await Promise.all([moneyPage(userId, { on, open }), brings ? fansOf(userId) : null]);
+    tellChanged(page?.missing ?? []);
     return page && { page, fans };
   };
   return { menu: false, on, open, ...await shown(read()) ?? { page: null, fans: null } };

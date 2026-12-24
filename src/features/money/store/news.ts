@@ -6,7 +6,7 @@ import { wayState } from "../pay-state.ts";
 import { heldId, personKey } from "../questions.ts";
 import { payeesOf } from "./payday.ts";
 import { namesOf, sharedWith } from "./shares.ts";
-import { homeReads, linesOf, moneyRow, readStatement, statementsFor, type HomeReads } from "./statements.ts";
+import { homeReads, linesOf, moneyRow, readEach, statementsFor, type Changed, type HomeReads } from "./statements.ts";
 import { checksOf, isYoung, waysOf } from "./ways.ts";
 
 // What the Studio inbox tells someone about money. Each row is read from the thing itself, so nothing is written for it, no row can be
@@ -54,11 +54,11 @@ async function shareNews(userId: string, at: Within, clock: Clock): Promise<News
   ];
 }
 
-async function statementNews(userId: string, at: Within): Promise<News[]> {
+async function statementNews(userId: string, at: Within, changed: Changed): Promise<News[]> {
   const finals = new Map((await statementsFor(userId)).filter(({ finalAt }) => isWithin(finalAt, at)).map(({ id, finalAt }) => [id, finalAt!]));
   const rows = await prisma().statement.findMany({ where: { id: { in: [...finals.keys()] } }, select: { id: true, document: true, totalsHash: true } });
-  const read = rows.map(row => ({ id: row.id, at: finals.get(row.id)!, ...readStatement(row) })), names = await namesOf(read.map(({ makerUserId }) => makerUserId));
-  return read.map(({ id, at, month, makerUserId, cents }) => ({ kind: "final", id, at, statement: id, month, studio: names.get(makerUserId) ?? null, cents }));
+  const read = readEach(rows, changed), names = await namesOf(read.map(({ makerUserId }) => makerUserId));
+  return read.map(({ id, month, makerUserId, cents }) => ({ kind: "final", id, at: finals.get(id)!, statement: id, month, studio: names.get(makerUserId) ?? null, cents }));
 }
 
 /** What went to them, what stops their next pay and they can put right, where their money goes, and what of it is held. */
@@ -75,12 +75,14 @@ async function ownNews(userId: string, at: Within, clock: Clock): Promise<News[]
   ];
 }
 
-async function answerNews(userId: string, at: Within): Promise<News[]> {
+async function answerNews(userId: string, at: Within, changed: Changed): Promise<News[]> {
   const rows = await prisma().statementQuestion.findMany({ where: { userId, answeredAt: at }, select: { id: true, lineKey: true, answeredAt: true, statement: { select: { id: true, document: true, totalsHash: true } } } });
-  const read = new Map(rows.map(({ statement }) => [statement.id, readStatement(statement)])), told = await linesOf([...read.values()]), lines = new Map([...read.keys()].map((id, at) => [id, told[at]!]));
+  const read = new Map(readEach(rows.map(({ statement }) => statement), changed).map(one => [one.id, one])), told = await linesOf([...read.values()]), lines = new Map([...read.keys()].map((id, at) => [id, told[at]!]));
   const names = await namesOf([...read.values()].flatMap(({ people }) => people.map(({ userId }) => userId)));
   return rows.flatMap(({ id, lineKey, answeredAt, statement }): News[] => {
-    const { month, people } = read.get(statement.id)!, part = people.find((_, at) => personKey(at) === lineKey), line = lines.get(statement.id)!.find(({ key }) => key === lineKey);
+    const its = read.get(statement.id);
+    if (!its) return [];
+    const { month, people } = its, part = people.find((_, at) => personKey(at) === lineKey), line = lines.get(statement.id)!.find(({ key }) => key === lineKey);
     const about: AskedAbout | null = heldId(lineKey) !== null ? "held" : part ? { name: names.get(part.userId) ?? null, percent: part.percent } : line ? { line } : null;
     return about ? [{ kind: "answer", id, at: answeredAt, statement: statement.id, month, about }] : [];
   });
@@ -90,16 +92,16 @@ const lastLooked = async (userId: string) => (await prisma().inboxState.findUniq
 
 /**
  * Everything about money the Studio inbox tells someone, the newest first. While nobody can be paid only shares are told: `on` is `moneyOn(root)`.
- * It is news for 90 days, but what waits for them stays until they did it. Each kind is read by itself, so a statement that isn't as it
- * was written never hides that their bank said no.
+ * It is news for 90 days, but what waits for them stays until they did it. Each kind is read by itself, so one that can't be read never
+ * hides that their bank said no. So is each statement: one that isn't as it was written is in `missed`, and the others are told.
  */
 export async function moneyNews(userId: string, on: boolean, clock: Clock = systemClock): Promise<MoneyTold> {
-  const now = clock.epochMs(), at: Within = { gte: newsSince(now), lte: new Date(now) };
-  const [seen, kinds] = await Promise.all([lastLooked(userId), Promise.allSettled([shareNews(userId, at, clock), ...on ? [statementNews(userId, at), ownNews(userId, at, clock), answerNews(userId, at)] : []])]);
+  const now = clock.epochMs(), at: Within = { gte: newsSince(now), lte: new Date(now) }, changed: Changed = new Map();
+  const [seen, kinds] = await Promise.all([lastLooked(userId), Promise.allSettled([shareNews(userId, at, clock), ...on ? [statementNews(userId, at, changed), ownNews(userId, at, clock), answerNews(userId, at, changed)] : []])]);
   const turn = ({ at }: News) => at ? +at : Infinity;
   return {
     news: kinds.flatMap(kind => kind.status === "fulfilled" ? kind.value : []).map((one): MoneyNews => ({ ...one, fresh: !seen || !one.at || one.at > seen })).sort((a, b) => turn(a) === turn(b) ? 0 : turn(b) - turn(a)),
-    missed: kinds.flatMap(kind => kind.status === "rejected" ? [kind.reason as unknown] : []),
+    missed: [...kinds.flatMap(kind => kind.status === "rejected" ? [kind.reason as unknown] : []), ...changed.values()],
   };
 }
 

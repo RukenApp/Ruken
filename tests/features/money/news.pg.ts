@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, it } from "bun:test";
+import { afterAll, beforeAll, expect, it, spyOn } from "bun:test";
 import { moneyId } from "../../../scripts/seed-money.ts";
 import { seed } from "../../../scripts/seed-preview.ts";
 import { toMonth } from "../../../src/features/money/calendar.ts";
@@ -119,14 +119,28 @@ it("tells the rest when a statement isn't as it was written, and says what it mi
   await db.payoutWay.create({ data: { userId, kind: "bank", token: "bank-hidden", last4: "4444", country: "US", addedAt: new Date("2026-07-01T12:00:00Z"), refusedAt: at } });
   await db.statementQuestion.create({ data: { statementId: good, lineKey: "fans", userId, says: "Why?", askedAt: at, answer: "Because.", answeredById: "staff", answeredAt: at } });
   await db.ledgerPeriod.create({ data: { period: "1805-09", state: "final", closedAt: at, finalAt: at } });
-  await db.statement.create({ data: { makerUserId: userId, period: "1805-09", document: { people: [{ userId }] }, totalsHash: "another" } });
+  const { id: broken } = await db.statement.create({ data: { makerUserId: userId, period: "1805-09", document: { people: [{ userId }] }, totalsHash: "another" } });
+  await db.statementQuestion.create({ data: { statementId: broken, lineKey: "fans", userId, says: "Why?", askedAt: at, answer: "Because.", answeredById: "staff", answeredAt: at } });
   const { news, missed } = await asRequest(db, () => moneyNews(userId, true, clock));
-  expect(news.map(({ kind }) => kind).sort()).toEqual(["answer", "no"]);
+  // Only what is of that one is missing: the other statement and the answer about it are told. It is missed once, though two kinds read it.
+  expect(news.map(({ kind, ...one }) => [kind, "statement" in one ? one.statement : null]).sort()).toEqual([["answer", good], ["final", good], ["no", null]]);
   expect(missed).toEqual([expect.any(StatementChanged)]);
-  // The home opens no statement, so it still counts all four.
-  expect(await asRequest(db, () => { const { row, toLookAt } = moneyHome(userId, true, clock); return row.then(() => toLookAt); })).toBe(4);
-  const page = await asRequest(db, async () => inbox(event(userId, "/make/inbox"))) as { inbox: object | null; money: { title: string }[]; moneyFailed: boolean };
-  expect([!!page.inbox, page.moneyFailed, page.money.map(({ title }) => title).includes("Your bank said no")]).toEqual([true, true, true]);
+  expect(missed).toMatchObject([{ statement: broken }]);
+  // The home opens no statement, so it still counts all five.
+  expect(await asRequest(db, () => { const { row, toLookAt } = moneyHome(userId, true, clock); return row.then(() => toLookAt); })).toBe(5);
+  const logged = spyOn(console, "error").mockImplementation(() => {});
+  try {
+    const opened = async (from = db) => {
+      const page = await asRequest(from, async () => inbox(event(userId, "/make/inbox"))) as { inbox: object | null; money: { title: string }[]; moneyFailed: boolean; moneyCanPass: boolean };
+      return [!!page.inbox, page.moneyFailed, page.moneyCanPass, page.money.map(({ title }) => title).includes("Your bank said no")];
+    };
+    // It says that something is missing. It never will load, so the inbox counts as looked at, and the rest is news once.
+    expect(await opened()).toEqual([true, true, false, true]);
+    expect(logged.mock.calls).toEqual([[`Statement ${broken} isn't as it was written. A person has to look at it now.`]]);
+    // What can load the next time is still new then, also when both go wrong.
+    const down = db.$extends({ query: { payoutWay: { findMany: () => Promise.reject(new Error("The database is down")) } } }) as unknown as typeof db;
+    expect(await opened(down)).toEqual([true, true, true, false]);
+  } finally { logged.mockRestore(); }
 });
 
 it("asks the database no more for ten statements than for one, on the home and in the inbox", async () => {

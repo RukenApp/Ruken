@@ -114,8 +114,9 @@ it("says the same of an ask that is over to everyone in it, and names nobody", (
   expect(money.answer.gone).toBe("This ask is over. It changed nothing.");
 });
 
-it("sends money a bank refused on the next payday, never at once", () => {
-  for (const text of [money.pay["bank-no"].bankLine("$12.00"), money.pay["bank-no"].walletLine("$12.00"), money.inbox.noLine("$12.00"), desk.payday.failedLine]) expect(text).toContain("on the next payday");
+it("sends money a bank refused on the next payday they can be paid on, never at once", () => {
+  // It can be under $25 by then, or their tax form needs fixing too.
+  for (const text of [money.pay["bank-no"].bankLine("$12.00"), money.pay["bank-no"].walletLine("$12.00"), money.inbox.noLine("$12.00"), desk.payday.failedLine]) expect(text).toMatch(/on the next payday (you|they) can be paid on\.$/);
 });
 
 it("writes a studio's address with its @", () => {

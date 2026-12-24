@@ -723,7 +723,7 @@ describe("the delete card", () => {
     await owe(some, 1000);
     for (const { id, game } of [none, some]) await books.sale(game, id, "2027-04-02T12:00:00Z");
     // Without a way to be paid it can't come, so the card says to add one. The last has only the loss, so there is nothing to add one for.
-    const first = { cents: null, way: "none", sharers: false, late: false };
+    const first = { cents: null, way: "none", sharers: false, late: false } as const;
     expect([await card(none), await card(some), await card(only)]).toEqual([first, first, null]);
   }, 60_000);
 
