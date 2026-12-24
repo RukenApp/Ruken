@@ -1,3 +1,4 @@
+import { making } from "./making.js";
 import { PREFIX } from "./prefix.js";
 
 /** @typedef {{ name: string, how: string | null, secret: boolean, words: string }} Said */
@@ -17,8 +18,8 @@ export const achievements = {
   missing: "Your game has no achievement with that code, so nothing was changed.",
   notOut: "Nobody can earn this one yet, so nothing was changed. Use remove to delete it.",
   kept: "That wasn't its code, so nothing was changed.",
-  /** @param {Said & { code: string, state: string, percent: number | null, change: Said | null }} award */
+  /** @param {Said & { code: string, state: string, percent: number | null, change: Said | null, why?: string | null }} award */
   row: award => `${award.code} · ${said(award)}` +
     (award.state !== "live" && award.state !== "retired" ? "" : `\n  ${award.percent === null ? "New, so no number yet" : `${award.percent}% of players have it`}`) +
-    (award.change ? `\n  Your change: ${said(award.change)}` : ""),
+    (award.change ? `\n  Your change: ${said(award.change)}` : "") + making.why(award.why),
 };

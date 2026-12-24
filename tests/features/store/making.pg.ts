@@ -2,6 +2,10 @@ import { afterAll, beforeAll, expect, it, spyOn } from "bun:test";
 import { createGames, gamesRepository, ownGameOr404, type MakerGame } from "../../../src/features/games/games.ts";
 import { EXTRAS_MAX, makingExtras } from "../../../src/features/store/store.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { POST as add } from "../../../src/routes/api/make/[game]/extras/+server.ts";
+import { DELETE as remove, PATCH as change } from "../../../src/routes/api/make/[game]/extras/[extra=id]/+server.ts";
+import { PUT as picture } from "../../../src/routes/api/make/[game]/extras/[extra=id]/picture/+server.ts";
+import { POST as state } from "../../../src/routes/api/make/[game]/extras/[extra=id]/state/+server.ts";
 import { GET as media } from "../../../src/routes/media/[...key]/+server.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { chunk, PLACE, pngFile } from "../../support/picture-files.ts";
@@ -79,9 +83,10 @@ it("refuses an answer Ruken didn't ask for, in words that say what to do", () =>
     ...["★", "カエルの島"].map(other => [{ name: other }, "This name has no letter from A to Z and no number to make a code from. Give it a code yourself, like frog-island."] as const),
     ...["", "Frog", "frog--island", "frog_island", "a".repeat(41), 7, null].map(code => [{ name: "Hats", code }, "A code has small letters, numbers and dashes, up to 40."] as const),
     ...[300, "299", null].map(priceCents => [{ priceCents }, prices] as const),
-    ...["2026-12-20", "2027-12-21", "2027-02-30", "soon"].map(lastDay => [{ kind: "pass", lastDay }, "Pick a day from tomorrow to a year from now."] as const),
+    ...["2026-12-19", "2027-12-21", "2027-02-30", "soon"].map(lastDay => [{ kind: "pass", lastDay }, "Pick a day from today to a year from now."] as const),
   ] as const) await expect(making.add(input), JSON.stringify(input)).rejects.toMatchObject({ status: 400, message });
-  for (const lastDay of ["2026-12-21", "2027-12-20"]) expect(await making.add({ kind: "pass", lastDay })).toMatchObject({ lastDay });
+  // Players can buy it until the day itself is over.
+  for (const lastDay of ["2026-12-20", "2027-12-20"]) expect(await making.add({ kind: "pass", lastDay })).toMatchObject({ lastDay });
   expect(await making.list()).toHaveLength(2);
   expect(await making.add({ name: "カエルの島 2", says: "Ten levels.\nOne hat." })).toMatchObject({ code: "2", name: "カエルの島 2", says: "Ten levels.\nOne hat." });
 }));
@@ -173,14 +178,19 @@ it("sends a whole extra once its game was sent, one time however often it is ask
     await send();
     expect(await drafts(owner)).toMatchObject([{ state: "waiting", version, sentAt: now() }]);
   }
-  // Sent back, it can go again as it is, unless its day has come meanwhile.
+  // Sent back, it can go again as it is, unless its last day has ended meanwhile.
   const back = () => database.prisma.extraDraft.update({ where: { id }, data: { state: "sent_back" } });
   await back();
   expect(await send()).toMatchObject({ state: "waiting" });
   await back();
-  today.advance({ days: 2 });
-  await expect(send()).rejects.toMatchObject({ status: 400, message: "Pick a day from tomorrow to a year from now." });
-  expect(await drafts(owner)).toMatchObject([{ state: "sent_back", version: 4 }]);
+  // Half past eleven at night on the last day in Chicago, which is the day after in London.
+  today.advance({ days: 2, hours: 17, minutes: 25 });
+  expect(today.now().toString()).toBe("2026-12-23T05:30:00Z");
+  expect(await send()).toMatchObject({ state: "waiting" });
+  await back();
+  today.advance({ minutes: 30 });
+  await expect(send()).rejects.toMatchObject({ status: 400, message: "Pick a day from today to a year from now." });
+  expect(await drafts(owner)).toMatchObject([{ state: "sent_back", version: 5 }]);
 }));
 
 it("sends the change beside an accepted extra, above its version, and nothing when there is none", () => inside(async () => {
@@ -228,6 +238,29 @@ it("takes an extra out of the store at once and puts it back as it was, and hold
   await making.add({ name: "Room again" });
   await expect(making.setOff({ id }, false)).rejects.toMatchObject(full);
   await expect(making.setOff({ code: "level-2" }, false)).rejects.toMatchObject({ status: 404 });
+}));
+
+it("does it all from Studio, by id, at most 60 times a minute", () => inside(async () => {
+  const { owner, making } = await shop(), url = new URL(`https://ruken.test/api/make/${owner.slug}/extras`);
+  const call = async (handler: unknown, method: string, body: BodyInit, extra?: string, headers: object = {}) => {
+    const request = new Request(url, { method, body, headers: { origin: url.origin, ...headers } });
+    const answer = await (handler as (event: object) => Promise<Response>)({ request, url, params: { game: owner.slug, extra }, locals: { viewer: { userId: owner.makerUserId }, root: { files } } });
+    return { status: answer.status, said: answer.status === 204 ? null : await answer.json() };
+  };
+  const { said: { id } } = await call(add, "POST", JSON.stringify({ kind: "keep" }));
+  expect(await call(change, "PATCH", JSON.stringify({ name: "Frog Island", says: "Twelve new levels.", priceCents: 299 }), id)).toMatchObject({ status: 200, said: { id, code: "frog-island" } });
+  expect((await call(picture, "PUT", photo as BodyInit, id, { "content-length": String(photo.length) })).said.picture).toStartWith("/media/pictures/");
+  const act = (action: unknown) => call(state, "POST", JSON.stringify({ action }), id);
+  expect(await act("send")).toMatchObject({ status: 409, said: { problem: "Send your game for a check first." } });
+  await sendGame(database.prisma, owner.id, new Date(clock.epochMs()));
+  expect(await act("send")).toMatchObject({ status: 200, said: { state: "waiting" } });
+  for (const action of ["sell", undefined]) expect(await act(action)).toMatchObject({ status: 400, said: { problem: "That didn't work. Try again." } });
+  expect(await call(remove, "DELETE", "{}", id)).toEqual({ status: 204, said: null });
+  expect(await making.list()).toEqual([]);
+  // The minute may turn while this counts, so it stops at the first no.
+  let last = await act("take-off");
+  for (let n = 0; n < 130 && last.status === 404; n++) last = await act("take-off");
+  expect(last).toEqual({ status: 429, said: { problem: "Wait a minute and try again." } });
 }));
 
 it("answers 404 for another maker's game, and changes nothing of one Ruken took down or holds", () => inside(async () => {

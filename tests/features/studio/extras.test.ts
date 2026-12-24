@@ -1,0 +1,30 @@
+import { expect, it } from "bun:test";
+import { partsOf, rowOf, unanswered, workOn, type MyExtra } from "../../../src/features/studio/extras.ts";
+import { words as w } from "../../../src/lib/words/selling/en.ts";
+
+const pass: MyExtra = { id: "pass", code: "moss-pass", kind: "pass", name: "Moss Pass", says: "Every level.", priceCents: 499, youGetCents: 318, picture: null,
+  lastDay: "2027-03-31", state: "in_store", words: "In the store", sold: 31, change: null, why: null };
+
+it("asks the first question that has no answer, and nothing about a picture", () => {
+  expect(unanswered(pass)).toBeNull();
+  const blank = { ...pass, name: null, says: null, priceCents: null, lastDay: null };
+  expect(unanswered(blank)).toBe("kind");
+  expect(unanswered({ ...blank, kind: "keep" })).toBe("name");
+  expect(unanswered({ ...blank, kind: "keep", name: "Hats" })).toBe("says");
+  expect(unanswered({ ...blank, kind: "keep", name: "Hats", says: "Six hats." })).toBe("price");
+});
+
+it("works on the change beside an accepted extra, or on a new one, and on nothing else", () => {
+  const change = { ...pass, state: "waiting" as const };
+  expect(workOn(pass)).toBeNull();
+  expect(workOn({ ...pass, state: "off", change })).toBe(change);
+  const fresh = { ...pass, state: "sent_back" as const };
+  expect(workOn(fresh)).toBe(fresh);
+});
+
+it("says the last day as it is, whatever the time zone, and a price with what its maker gets", () => {
+  expect(rowOf(pass, w, "en")).toEqual({ title: "Moss Pass", price: "$4.99", line: "A season pass · until March 31, 2027 · 31 sold" });
+  expect(rowOf({ ...pass, name: null, priceCents: null, lastDay: null, state: "draft", sold: 0 }, w, "en")).toEqual({ title: "No name yet", price: undefined, line: "A season pass" });
+  expect(partsOf(pass, w, "en").map(({ part, value }) => [part, value])).toEqual([["kind", "A season pass"], ["lastDay", "March 31, 2027"], ["name", "Moss Pass"],
+    ["says", "Every level."], ["picture", null], ["priceCents", "$4.99 · You get about $3.18"]]);
+});

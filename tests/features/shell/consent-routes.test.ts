@@ -16,7 +16,7 @@ it("classifies every page and endpoint, including server-only routes", () => {
   expect(consentRoute("/p/[token]")).toBe("machine");
   for (const id of ["/staff", "/staff/games", "/staff/games/[slug]", "/staff/reports", "/staff/reports/[slug]",
     "/studio", "/make", "/make/new", "/make/[game]/[question=question]", "/make/[game]/agreement", "/make/[game]", "/make/[game]/play", "/make/[game]/report",
-    "/make/[game]/check", "/make/[game]/page", "/make/[game]/page/post", "/make/[game]/clips", "/make/[game]/numbers", "/legal/maker-agreement",
+    "/make/[game]/check", "/make/[game]/page", "/make/[game]/page/post", "/make/[game]/clips", "/make/[game]/numbers", "/make/[game]/store", "/make/[game]/store/[extra=id]", "/legal/maker-agreement",
     "/make/page", "/make/page/[room]", "/make/page/links", "/make/page/links/[link]",
     "/make/page/links/[link]/where", "/make/page/take-down"]) {
     expect(routes.has(id), id).toBe(true);

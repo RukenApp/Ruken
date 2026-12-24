@@ -24,6 +24,9 @@ export async function shelfOf(slug: string, userId: string | null): Promise<Shel
   return shelf ?? null;
 }
 
+/** Whether Ruken has this game's store turned off. Its maker is told in their Store room. */
+export const storeIsOff = async (gameId: string) => await prisma().gameStoreOff.count({ where: { gameId } }) > 0;
+
 /** The codes of this game's extras that a person owns, whether or not anyone can buy right now. */
 export async function ownedCodes(userId: string, gameId: string): Promise<string[]> {
   const rows = await prisma().gameExtra.findMany({

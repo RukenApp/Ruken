@@ -692,7 +692,7 @@ describe("the store and the kit", () => {
     "src/features/accounts/repository.ts leaveGames", "src/features/accounts/repository.ts heldFiles", "src/features/accounts/repository.ts finishDeletion",
     ...["extrasIn", "extraBy", "inStore", "addDraft", "saveDraft", "sendDraft", "dropDraft", "pictureIsFree", "extraPicture", "acceptExtra"].map(name => `src/features/store/selling-repository.ts ${name}`),
     ...["achievementsIn", "achievementBy", "inUse", "addDraft", "saveDraft", "sendDraft", "dropDraft", "acceptAchievement"].map(name => `src/features/kit/repository.ts ${name}`),
-    ...["holdListing", "waitingListings", "decideListing"].map(name => `src/features/checks/repository.ts ${name}`),
+    ...["holdListing", "waitingListings", "decideListing", "withReasons"].map(name => `src/features/checks/repository.ts ${name}`),
     "src/features/gethelp/repository.ts listingNews",
   ];
   const drafts = (readers: string[]) => (one: Source) => uses(one, ["extraDraft", "achievementDraft"])

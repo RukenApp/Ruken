@@ -20,10 +20,10 @@
   ] };
   const notices = (["message_report_taken_down", "message_report_left_up", "appeal_changed", "appeal_kept"] as const)
     .map((kind, i) => ({ id: kind, kind, at: new Date(+date - (i + 1) * 5_000_000).toISOString(), fresh: i < 2 }));
-  const checked = { kind: "listing" as const, at: notices[0]!.at, fresh: true, game: game.name };
+  const checked = { kind: "listing" as const, at: notices[0]!.at, fresh: true, game: game.name, slug: game.slug };
   const listings = [
-    { ...checked, id: "passed", name: "Moss Pass", accepted: true, why: null },
-    { ...checked, id: "back", name: "Dry feet", accepted: false, fresh: false,
+    { ...checked, id: "passed", name: "Moss Pass", extra: "a".repeat(24), accepted: true, why: null },
+    { ...checked, id: "back", name: "Dry feet", extra: null, accepted: false, fresh: false,
       why: "Your words don't say how to earn it. Say what a player has to do. Say which level it is in." },
   ];
   const socialPost = { id: "abc", name: "Sam", madeAt: date, changedAt: date, hidden: false, mine: false };

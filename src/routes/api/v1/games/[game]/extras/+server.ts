@@ -1,10 +1,11 @@
+import { withReasons } from "../../../../../../features/checks/checks.ts";
 import { makingExtras } from "../../../../../../features/store/store.ts";
 import { pickSellingWords } from "../../../../../../lib/words/selling/index.ts";
 import { problem, readJson } from "../../../api.server.ts";
 import { onGame } from "../../../games/game-call.server.ts";
 
 export const GET = onGame(async ({ event, game }) =>
-  Response.json({ extras: await makingExtras(event.locals.root.files, game).list() }));
+  Response.json({ extras: await withReasons(game, await makingExtras(event.locals.root.files, game).list()) }));
 
 export const POST = onGame(async ({ event, game }) => {
   const input = await readJson(event.request) ?? {};
