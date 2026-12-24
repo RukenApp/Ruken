@@ -274,7 +274,7 @@ it("the feed never loads the store, the kit, the money or their words, at first 
   expect(firstLoadStrays()).toEqual([]);
   const barrel = "src/features/feed/feed.browser.ts", screen = "src/features/feed/FeedScreen.svelte";
   const banned = ["../kit/kit.browser.ts", "../store/store.browser.ts", "../../lib/words/store/index.ts", "../../lib/words/selling/index.ts",
-    "../money/money.browser.ts", "../../lib/words/money/index.ts", "../../lib/words/moneydesk/index.ts"];
+    "../money/money.browser.ts", "../../lib/words/money/index.ts", "../../lib/words/moneydesk/index.ts", "../../lib/words/creatordesk/index.ts"];
   const added = banned.flatMap(from => [plus(barrel, `export * from "${from}";`), plus(screen, `<script>import * as one from "${from}";</script>`)]);
   const tapped = banned.map(from => plus(barrel, `export const later = () => import("${from}");`));
   const harmless = plus(barrel, 'export * from "../../lib/clock.ts";');
@@ -285,12 +285,12 @@ it("the feed never loads the store, the kit, the money or their words, at first 
 
 it("the feed loads creators and their words only once a page has a post, and never the staff's words about them", () => {
   const barrel = "src/features/feed/feed.browser.ts", screen = "src/features/feed/FeedScreen.svelte", module = "../creators/creators.browser.ts";
-  // The words come with a unit of their own, and are asked about from then on.
-  const [ours, desk] = ["creators", "creatordesk"].map(name => [`../../lib/words/${name}/index.ts`].filter(from => onDisk.has(join("src/features/feed", from)))) as [string[], string[]];
-  const early = [module, ...ours, ...desk].flatMap(from => [plus(barrel, `export * from "${from}";`), plus(screen, `<script>import * as one from "${from}";</script>`)]);
-  const later = plus(barrel, `export const posts = () => import("${module}");`);
-  proves(firstLoadStrays, early, [later]);
-  proves(feedStrays, desk.map(from => plus(barrel, `export const later = () => import("${from}");`)), [later]);
+  const ours = "../../lib/words/creators/index.ts", desk = "../../lib/words/creatordesk/index.ts";
+  const early = [module, ours, desk].flatMap(from => [plus(barrel, `export * from "${from}";`), plus(screen, `<script>import * as one from "${from}";</script>`)]);
+  // Behind a tap: both of ours come with the first post, and the staff's never.
+  const behind = (from: string) => plus(barrel, `export const later = () => import("${from}");`), later = [module, ours].map(behind);
+  proves(firstLoadStrays, early, later);
+  proves(feedStrays, [behind(desk)], later);
 });
 
 /** What a file loads when it runs. A type is gone by then. */
