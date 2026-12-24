@@ -192,8 +192,8 @@ export const words = {
   },
   // The WhyGate. The keys are the reasons the server takes. `bought` is whether the page speaks of extras at all.
   details: {
-    title: "Personal details", line: (bought: boolean) => `Their phone number${bought ? ", where they sign in and what they bought" : " and where they sign in"} stay hidden until you say why.`, show: "Show them",
-    ownLine: (bought: boolean) => `Your phone number${bought ? ", where you sign in and what you bought" : " and where you sign in"} stay hidden until you say why.`,
+    title: "Personal details", line: "Their phone number and where they sign in stay hidden until you say why.", boughtLine: "Their phone number, where they sign in and what they bought stay hidden until you say why.", show: "Show them",
+    ownLine: "Your phone number and where you sign in stay hidden until you say why.", ownBoughtLine: "Your phone number, where you sign in and what you bought stay hidden until you say why.",
     question: "Why do you need to see them?", hint: "Pick one. This look goes in the record with your reason.",
     why: { help: "A help chat", report: "A report", money: "Money", law: "The law", lead: "Owner and Leads" },
     phone: "Phone", noPhone: "No phone number", signsIn: "Signs in from", noPlaces: "Not signed in anywhere", bought: "Bought",

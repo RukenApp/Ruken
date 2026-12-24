@@ -1132,9 +1132,11 @@ it("makes an achievement from the terminal and sends it until it is live, and re
     const out = `coin-keeper · Coin keeper · Not a secret · Live\n  ${how}\n  New, so no number yet\n`;
     expect(await cli(0, "coin-cave")).toBe(out);
     expect(await cli(0, "change", "coin-cave", "coin-keeper", "--secret", "yes")).toBe(out + `  Your change: Coin keeper · Secret · Not finished\n  ${how}\n`);
+    // Whoever is asked for the code hears that the change goes too, and only while there is one.
+    expect(await cli(1, "retire", "coin-cave", "coin-keeper")).toContain("you can't bring it back. Your change to it is deleted too. Type its code (coin-keeper)");
     expect(await cli(0, "remove", "coin-cave", "coin-keeper")).toBe("Deleted. What players can earn stays.\n");
     expect(await cli(1, "remove", "coin-cave", "coin-keeper")).toContain("There's no change to delete.");
-    for (typed of ["", "yes\n"]) expect(await cli(1, "retire", "coin-cave", "coin-keeper")).toContain("nothing was changed");
+    for (typed of ["", "yes\n"]) expect(await cli(1, "retire", "coin-cave", "coin-keeper")).toMatch(/you can't bring it back\. Type its code \(coin-keeper\)[^]*nothing was changed/);
     expect(await cli(0, "coin-cave")).toBe(out);
     typed = "coin-keeper\n";
     expect(await cli(0, "retire", "coin-cave", "coin-keeper")).toBe(out.replace("Live", "Retired"));

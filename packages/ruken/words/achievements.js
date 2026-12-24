@@ -13,8 +13,8 @@ export const achievements = {
   summary: "List, add, change or send for a check what players can earn in your game.",
   empty: "No achievements yet.",
   removed: "Deleted. What players can earn stays.",
-  /** @param {string} code */
-  sure: code => `Players who have it keep it. Nobody new can earn it, and you can't bring it back. Type its code (${code}) to go on:`,
+  /** @param {string} code @param {boolean} change Whether a change waits beside it. */
+  sure: (code, change) => `Players who have it keep it. Nobody new can earn it, and you can't bring it back.${change ? " Your change to it is deleted too." : ""} Type its code (${code}) to go on:`,
   missing: "Your game has no achievement with that code, so nothing was changed.",
   notOut: "Nobody can earn this one yet, so nothing was changed. Use remove to delete it.",
   kept: "That wasn't its code, so nothing was changed.",

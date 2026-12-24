@@ -55,7 +55,7 @@ test("counts what is set up, and promises nothing where players can't have it", 
   await expect(page.locator("[data-closed]")).toHaveCount(0);
   await open(page, "nothing set up yet");
   await expect(page.locator("[data-kit]")).not.toContainText("set up.");
-  await expect(page.locator("[data-example]")).toHaveText("frog-island is an example, not a code of yours.");
+  await expect(page.locator("[data-example]")).toHaveText("frog-island is an example. Put your own code there.");
   await open(page, "guide for events");
   await expect(page.locator("[data-example]")).toHaveCount(0);
   await open(page, "no stats or events yet");

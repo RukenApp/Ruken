@@ -10,7 +10,7 @@
   },
   {
     "id": "kit-add",
-    "browser": "Add a stat, which is a player's best score or time, or an event, which is something that happens. Set kind to stat or event. For a stat, set better to lower or higher. Its code, like best-time, comes from its name unless you give one. Adding the code of a stopped one starts it again with its numbers",
+    "browser": "Add a stat, which is a player's best score or time, or an event, which is something that happens. Set kind to stat or event. For a stat, set better to lower or higher. Its code, like best-time, comes from its name unless you give one. Adding the code of a stopped one starts it again with its numbers. If Ruken doesn't keep stats and events yet, it says so and nothing changes",
     "command": "kit add",
     "mcp": "add_signal",
     "endpoint": "POST /api/v1/games/<game>/signals",

@@ -87,14 +87,28 @@ test("a maker adds a best time on the kit page, stops it and starts it again", a
     await expect(events).toContainText("1 set up.");
     await checkPage(page);
 
-    await button("Stop it: Fastest lap").click();
-    await expect(page.getByRole("dialog")).toContainText("Its numbers stay in Numbers");
-    await page.getByRole("dialog").getByRole("button", { name: "Stop it", exact: true }).click();
-    await expect(mine.locator("[data-signal=fastest-lap]")).toContainText("Stopped");
-    await expect(page.getByRole("dialog")).toBeHidden();
-    await expect(page.getByRole("heading", { name: "Your stats and events" })).toBeFocused();
-    expect(await kept()).toEqual([{ ...lap, stopped: true }]);
+    const heading = page.getByRole("heading", { name: "Your stats and events" });
+    const stop = async () => {
+      await button("Stop it: Fastest lap").click();
+      await expect(page.getByRole("dialog")).toContainText("Its numbers stay in Numbers");
+      await page.getByRole("dialog").getByRole("button", { name: "Stop it", exact: true }).click();
+      await expect(mine.locator("[data-signal=fastest-lap]")).toContainText("Stopped");
+      await expect(page.getByRole("dialog")).toBeHidden();
+      await expect(heading).toBeFocused();
+      expect(await kept()).toEqual([{ ...lap, stopped: true }]);
+    };
+    await stop();
     await checkPage(page);
+    // Another window started it again first. Ruken refuses this one, and the page shows that it runs, with nothing wrong.
+    await db.gameSignal.updateMany({ where: { gameId }, data: { stopped: false } });
+    const refused = page.waitForResponse(answer => answer.url().endsWith("/signals") && answer.request().method() === "POST");
+    await button("Start it again: Fastest lap").click();
+    expect((await refused).status()).toBe(409);
+    await expect(button("Stop it: Fastest lap")).toBeVisible();
+    await expect(heading).toBeFocused();
+    await waitForState(mine, "ready");
+    await expect(mine.getByRole("alert")).toHaveCount(0);
+    await stop();
     await button("Start it again: Fastest lap").click();
     await expect(button("Stop it: Fastest lap")).toBeVisible();
     expect(await kept()).toEqual([{ ...lap, stopped: false }]);

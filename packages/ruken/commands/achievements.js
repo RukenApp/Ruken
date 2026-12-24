@@ -40,7 +40,7 @@ async function run(args, ctx) {
     if (!saved) throw new Told(words.missing);
     if (saved.state !== "retired") {
       if (saved.state !== "live") throw new Told(words.notOut);
-      if ((await ctx.prompt(words.sure(target))).trim() !== target) throw new Told(words.kept);
+      if ((await ctx.prompt(words.sure(target, !!saved.change))).trim() !== target) throw new Told(words.kept);
       saved = await askOrTell(ctx, "POST", one + "/state", { json: { action } });
     }
   } else if (action === "remove" && !rest.length) {
