@@ -14,6 +14,7 @@
   import { pickPeopleWords } from "../../lib/words/people/index.ts";
   import { changeLimit } from "./change.ts";
   import type { LimitKind, ListedPerson, ListProps } from "./people.browser.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   let { onback, onclose, onlanguage, sample }: ListProps = $props();
   const { list, menu, toast } = pickPeopleWords(getWords().locale);
@@ -134,7 +135,7 @@
       if (status === "loading") void load();
       feedback = { attempt, failed: true };
       await tick();
-      panel?.closest("dialog")?.querySelector<HTMLButtonElement>(".toast button")?.focus();
+      giveFocus(panel?.closest("dialog")?.querySelector<HTMLButtonElement>(".toast button"));
     } finally {
       pending = undefined;
     }

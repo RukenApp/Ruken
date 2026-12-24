@@ -16,6 +16,7 @@
   import { REPORT_NUMBER, TIP_LINE, type CaseView } from "./rooms/child-safety.browser.ts";
   import StaffPage from "./StaffPage.svelte";
   import { waited } from "./views.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Ask = "report" | "not-harm";
   let { view, onback, sample }: {
@@ -90,7 +91,7 @@
     ask = undefined;
     // The page behind the card is shut away until then.
     await tick();
-    opener?.focus();
+    giveFocus(opener);
   }
 
   async function decide(what: Ask) {
@@ -105,7 +106,7 @@
     } catch { problem = words.failed; }
     busy = undefined;
     await tick();
-    (problem ? opener : outcome ?? opener)?.focus();
+    giveFocus(problem ? opener : outcome ?? opener);
   }
 </script>
 

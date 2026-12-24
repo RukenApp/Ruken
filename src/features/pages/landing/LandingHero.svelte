@@ -41,7 +41,7 @@
         <p>{w.download} {words.join.beta}</p>
       </div>
       <a class="primary" id="start" data-pad-first="" href={resolve("/feed")}><Icon name="play" />{foot.play}</a>
-      <a class="news" href={resolve("/help/[article=article]", { article: "get-your-game-on-ruken" })}>{w.news}<Icon name="next" size="small" /></a>
+      <a class="news" href={resolve("/(public)/help/[article=article]", { article: "get-your-game-on-ruken" })}>{w.news}<Icon name="next" size="small" /></a>
     </div>
     <Wall {posters} />
   </section>
