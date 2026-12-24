@@ -11,6 +11,7 @@ export * from "./daily.ts";
 export * from "./payday.ts";
 export * from "./shares.ts";
 export * from "./ways.ts";
+export * from "./pay-page.ts";
 export * from "./questions.ts";
 export * from "./fans.ts";
 export * from "./holds.ts";

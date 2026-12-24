@@ -8,9 +8,6 @@ import { listOf, whoIsPaid, type AgreedList, type PaydayPerson } from "./payday.
 
 // What the staff's payday page reads. Nothing here writes, and of a bank or a wallet it reads only its kind and its last four.
 
-/** The kind of the ask for a payday. */
-export const PAYDAY_ASK = "money_payday";
-
 /** One list of a payday, in cents. `tally` has how many payouts of it stand where, with what was sent of those that were. */
 export interface PaydayRun {
   id: string; month: Month; day: Day; state: PayRunState; count: number; cents: number; hash: string; why: string | null; askId: string; byId: string; at: Date; endedAt: Date | null;

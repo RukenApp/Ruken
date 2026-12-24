@@ -2,6 +2,7 @@ import { friendsSee } from "../../../features/people/people.ts";
 import { error, redirect } from "@sveltejs/kit";
 import { accountsOf, sections } from "../../../features/accounts/accounts.ts";
 import { membershipOf } from "../../../features/membership/membership.ts";
+import { lastPayOf, moneyOn } from "../../../features/money/money.ts";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals, params, request, setHeaders }) => {
@@ -18,5 +19,6 @@ export const load: PageServerLoad = async ({ locals, params, request, setHeaders
     sessions: await service.sessions(viewer), computers: await service.computersOf(viewer.userId),
   };
   const membership = section === "membership" ? await membershipOf(root).mine(viewer.userId) : undefined;
-  return { settings, section, membership };
+  const lastPay = section === "delete" ? await lastPayOf(moneyOn(root), viewer.userId) : null;
+  return { settings, section, membership, lastPay };
 };

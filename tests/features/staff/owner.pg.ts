@@ -19,7 +19,7 @@ let database: TestDatabase, db: TestDatabase["prisma"];
 const uses = { twilio: true, resend: false, github: true, sentry: true, posthog: false, didit: false, coinflow: false };
 
 async function visit(job: Job, address: string, body?: object) {
-  const userId = "job-" + job, url = new URL(origin), root = { uses, keys: "never shown", ai: { decisions: createOffDecisions(), writer: { ...createOffWriter(), name: "vendor", key: "never shown" } },
+  const userId = "job-" + job, url = new URL(origin), root = { auth: { production: false }, uses, keys: "never shown", ai: { decisions: createOffDecisions(), writer: { ...createOffWriter(), name: "vendor", key: "never shown" } },
     pictures: { name: "off" }, links: { name: "local" }, files: new MemoryFileStore(), play: {} };
   const request = new Request(url, body && { method: "PUT", body: JSON.stringify(body), headers: { origin, "content-type": "application/json" } });
   const event = { request, url, params: {}, locals: { root, viewer: { userId }, staff: { userId, sessionId: userId + "-staff", job, ticks: [], firstWeek: false, solo: false } } };

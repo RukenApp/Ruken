@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
-  addDays, addMonths, closesOn, finalFrom, isMonth, isWorkingDay, longUntil, monthOf, monthOfDay, paydayOf, startOf, toMonth, waysFixedAt,
+  addDays, addMonths, closesOn, finalFrom, isMonth, isWorkingDay, lastPaydayBy, longUntil, monthOf, monthOfDay, paydayOf, startOf, toMonth, waysFixedAt,
 } from "../../../src/features/money/calendar.ts";
 
 const at = (iso: string) => new Date(iso);
@@ -72,6 +72,9 @@ describe("the dates of a month", () => {
     ["2027-12", "2028-01-18", "the 15th is a Saturday and that Monday is Martin Luther King Jr. Day"],
     ["2028-01", "2028-02-15", "the 15th is a Tuesday in a leap February"],
   ])("pays %s on %s, as %s", (month, day) => expect(paydayOf(toMonth(month))).toBe(day));
+
+  it.each([["2027-05-16", "2027-04-15"], ["2027-05-17", "2027-05-17"], ["2027-06-14", "2027-05-17"], ["2027-06-15", "2027-06-15"], ["2027-01-14", "2026-12-15"]])(
+    "finds the last payday by %s: %s", (day, payday) => expect(lastPaydayBy(day)).toBe(payday));
 
   it("fixes ways to be paid at midnight as the 10th begins, in winter and in summer", () => {
     expect(waysFixedAt(toMonth("2026-11"))).toEqual(at("2026-12-10T06:00:00Z"));

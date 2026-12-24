@@ -27,8 +27,10 @@ import { isMadeUpNumber } from "../src/lib/server/text.ts";
 import { seal } from "../src/features/staff/seal.ts";
 import { pickStaffWords } from "../src/lib/words/staff/index.ts";
 import { purgePreviewAccounts } from "../src/features/accounts/accounts.ts";
+import { leavers } from "../src/features/money/store/leaving.ts";
 import { r2FileStore, type R2Bucket } from "../src/lib/files/r2-store.ts";
 import { servedTypeFor } from "../src/lib/files/content-types.ts";
+import { MONEY_GAME_LIST, MONEY_LOGINS, MONEY_NAMES, moneyGame, moneyId, seedMoney } from "./seed-money.ts";
 import { seedRace, seedStore, storeId } from "./seed-store.ts";
 
 export const TEST_EMAIL_DOMAIN = "test.ruken.invalid";
@@ -132,6 +134,13 @@ export const WEEK_PERSON = { ...newPerson("staff-week", 131), id: "seedstaffweek
 export const STORE_PEOPLE = ["maker", "buyer", "leaver", "refunded"].map((name, i) => ({ ...newPerson("store-" + name, 132 + i), id: storeId(name) }));
 /** Twelve who only play. They have no login. */
 export const STORE_PLAYERS = Array.from({ length: 12 }, (_, i) => ({ ...newPerson(`store-player-${i + 1}`, 0), phoneNumber: null }));
+
+/** Slice 10's own people: who earns, and who shares it. Only the first can sign in, and nobody finds the players. */
+export const MONEY_PEOPLE = MONEY_NAMES.map(({ code, ...person }, i) => {
+  const { phoneNumber, ...known } = newPerson("money-" + code, 136 + i, true);
+  return { ...known, ...person, id: moneyId(code), phoneNumber: i < MONEY_LOGINS ? phoneNumber : null };
+});
+export const MONEY_PLAYERS = Array.from({ length: 12 }, (_, i) => ({ ...newPerson(`money-player-${i + 1}`, 0), phoneNumber: null }));
 
 /** Staff may act on these, so the seed writes their account and page once and leaves them as they are after. */
 const WRITTEN_ONCE = new Set<string>([...STAFF_PEOPLE, ...MOD_PEOPLE, WEEK_PERSON].map(person => person.id));
@@ -240,7 +249,12 @@ export const STORE_GAMES = ([
   ...game, id: `seed-store-${code}`, slug: `test-store-${code}`, makerUserId: STORE_PEOPLE[0]!.id,
   pullId: `seed-pull-store-${code}`, commitSha: `b${i}`.padStart(40, "0"),
 }));
-const games = [...GAMES.map(game => ({ ...game, state: "live" as const })), ...STUDIO_GAMES, ...STORE_GAMES];
+// None of these has a clip either. They were out before anyone bought something in them.
+export const MONEY_GAMES = MONEY_GAME_LIST.map(({ code, maker, ...game }, i) => ({
+  ...game, id: moneyGame(code), slug: `test-money-${code}`, state: "live" as const, makerUserId: moneyId(maker),
+  pullId: `seed-pull-money-${code}`, commitSha: `c${i}`.padStart(40, "0"), releasedAt: new Date("2026-07-15T17:00:00Z"),
+}));
+const games = [...GAMES.map(game => ({ ...game, state: "live" as const })), ...STUDIO_GAMES, ...STORE_GAMES, ...MONEY_GAMES];
 const BANNER = `pictures/${GAMES[0].publicId}/5eed00000000face.png`;
 
 // Key: clips/<publicId>/<shape>-<16 hex>.mp4, as every clip's (GameClip.key).
@@ -376,7 +390,7 @@ async function seedMembership(db: PrismaClient, userId: string) {
 
 /** A preview's visitor may have signed up with a number the seed needs. They keep the account and lose the number. */
 async function freeNumbers(db: PrismaClient) {
-  const numbers = [...MEMBERS, ...MAKERS, STAFF, ...STAFF_PEOPLE, ...MOD_PEOPLE, WEEK_PERSON, ...STORE_PEOPLE].map(person => person.phoneNumber);
+  const numbers = [...MEMBERS, ...MAKERS, STAFF, ...STAFF_PEOPLE, ...MOD_PEOPLE, WEEK_PERSON, ...STORE_PEOPLE, ...MONEY_PEOPLE].flatMap(person => person.phoneNumber ?? []);
   await db.user.updateMany({
     where: { phoneNumber: { in: numbers }, email: { endsWith: VISITORS } },
     data: { phoneNumber: null, phoneNumberVerified: false, phoneConfirmedAt: null },
@@ -385,7 +399,7 @@ async function freeNumbers(db: PrismaClient) {
 
 async function seedAccounts(db: PrismaClient) {
   const { hashPassword } = await import("better-auth/crypto");
-  for (const person of [...MEMBERS, ...MAKERS, STAFF, ...STAFF_PEOPLE, ...MOD_PEOPLE, WEEK_PERSON, ...STORE_PEOPLE, ...STORE_PLAYERS, CUSTODIAN]) {
+  for (const person of [...MEMBERS, ...MAKERS, STAFF, ...STAFF_PEOPLE, ...MOD_PEOPLE, WEEK_PERSON, ...STORE_PEOPLE, ...STORE_PLAYERS, ...MONEY_PEOPLE, ...MONEY_PLAYERS, CUSTODIAN]) {
     const { id, name, email, handle, listed, photoKey } = person;
     const login = person.phoneNumber !== null;
     const verified = id === "seed-member-one";
@@ -573,10 +587,11 @@ async function cleanPreview(db: PrismaClient, remote: boolean, clock: Clock) {
   }
 
   try {
+    // Both clients use the same schema, with different generated runtimes.
+    const prisma = db as unknown as import("../src/lib/server/db.ts").PrismaClient;
     await purgePreviewAccounts({
-      // Both clients use the same schema, with different generated runtimes.
-      prisma: db as unknown as import("../src/lib/server/db.ts").PrismaClient,
-      clock, secret: authSecret(),
+      // A preview's money is the fakes'.
+      prisma, money: leavers(true, clock, prisma), clock, secret: authSecret(),
       files: {
         list,
         async delete(key) {
@@ -639,7 +654,7 @@ async function seedGame(db: PrismaClient, game: typeof games[number]) {
     controls: ["gamepad", "touch", "keyboard_mouse"],
     about: draft ? null : `${oneLine} In this preview, guide your saucer under falling stars and try to catch ten in a row.`,
     releasedAt: id === "seed-game-cloud" ? new Date("2027-07-01T17:00:00Z")
-      : id === "seed-game-soon" ? new Date("2027-06-01T17:00:00Z") : state === "live" ? START : null,
+      : id === "seed-game-soon" ? new Date("2027-06-01T17:00:00Z") : "releasedAt" in game ? game.releasedAt : state === "live" ? START : null,
     playtestAsking: id === "seed-game-soon" || id === "seed-game-cloud",
     ...(draft ? {} : {
       playerModes: ["alone", "online"], languages: ["en"], genres: ["jumping"], moods: ["cozy"],
@@ -1343,6 +1358,7 @@ export async function seed(db: PrismaClient, remote = false, clock: Clock = syst
   await seedCases(db, now);
   await seedStore(db, STORE_PLAYERS);
   await seedRace(db, STORE_PLAYERS);
+  await seedMoney(db, MONEY_PLAYERS);
   const { gameId, shape, id, key, file, metadata } = HELD_CLIP;
   await db.gameHeldClip.upsert({
     where: { id }, update: {},
@@ -1399,7 +1415,7 @@ async function main() {
   } else if (!target.local) {
     console.log(`::warning::No CLOUDFLARE_API_TOKEN: the sample rows are written, but no file was put in ${PREVIEW_BUCKET}.`);
   }
-  console.log(`Seeded ${games.length} games, ${CLIPS.length} clips, ${MAKERS.length} makers, ${MEMBERS.length} members, ${STAFF_PEOPLE.length + 2} staff, ${MOD_PEOPLE.length} moderation and ${STORE_PEOPLE.length + STORE_PLAYERS.length} store accounts.`);
+  console.log(`Seeded ${games.length} games, ${CLIPS.length} clips, ${MAKERS.length} makers, ${MEMBERS.length} members, ${STAFF_PEOPLE.length + 2} staff, ${MOD_PEOPLE.length} moderation, ${STORE_PEOPLE.length + STORE_PLAYERS.length} store and ${MONEY_PEOPLE.length + MONEY_PLAYERS.length} money accounts.`);
 }
 
 if (process.argv[1] !== undefined && fileURLToPath(import.meta.url) === process.argv[1]) await main();

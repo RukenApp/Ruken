@@ -1,4 +1,5 @@
 import { chicagoDayOf, systemClock, type Clock } from "../../../lib/clock.ts";
+import { csvCell, csvFile, csvRow } from "../../../lib/csv.ts";
 import type { AppRoot } from "../../../lib/server/root.ts";
 import { pickMoneyDeskWords } from "../../../lib/words/moneydesk/index.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
@@ -9,7 +10,6 @@ import {
 } from "../../money/money.ts";
 import { namesOf } from "../../record/record.ts";
 import { may } from "../jobs.ts";
-import { cell } from "../record-lines.ts";
 import { agreedCheck, aloneWith, askAboutMoney, finalWith, keepMonthCheck, keepSaved, stillHere, takeMonth } from "../repository.ts";
 import { dayOf, monthOf } from "../views.ts";
 import { finalAsks, yesTo } from "./asks.ts";
@@ -93,7 +93,7 @@ async function monthNow(access: Access, wanted: Month, { says, answer }: { says?
 /** Asks the provider. It says why when nobody could say anything. */
 async function askProvider(root: AppRoot, month: Month, userId: string) {
   const answer = await checkMonth(root, month, userId);
-  return "problem" in answer ? { says: { open: finalSays(month, "open"), moved: w.moved, down: w.down, off: w.down, asked: secondYes.already }[answer.problem] } : answer;
+  return answer.problem ? { says: { open: finalSays(month, "open"), moved: w.moved, down: w.down, off: w.down, asked: secondYes.already }[answer.problem] } : answer;
 }
 type Answer = Exclude<Awaited<ReturnType<typeof askProvider>>, { says: string }>;
 /** Writes in the record that they checked it. False for someone who left staff meanwhile. */
@@ -114,7 +114,6 @@ export const checkTheMonth: PressRun = async (access, { last, ...rest }, { param
 
 /** An amount as a spreadsheet adds it up, with no sign for the money. */
 const amount = (cents: number | bigint | null) => cents === null ? "" : (Number(cents) / 100).toFixed(2);
-const row = (cells: readonly string[]) => cells.join(",") + "\r\n";
 /**
  * Saves the books of a final month, for whoever does Ruken's books. It is the same file each time, because nothing is posted into that month any more.
  * The rows go out as they are read. By then the request has given back its connection, so the work in the background reads them, on its own one.
@@ -130,10 +129,9 @@ export const saveBooks: PressRun = async (access, { save, ...rest }, { params: {
   root.runInBackground(async () => {
     const file = writable.getWriter();
     try {
-      // The mark at the start tells Excel the letters are UTF-8.
-      await file.write(text.encode("\uFEFF" + row(Object.values(w.columns).map(cell))));
+      await file.write(text.encode(csvFile([Object.values(w.columns).map(csvCell)])));
       for await (const lines of bookPages(month)) await file.write(text.encode(lines.map(line =>
-        row([chicagoDayOf(line.at.getTime()), cell(line.what), cell(line.id), cell(line.payment ?? ""), amount(line.paid), amount(line.fee), cell(line.account ?? ""), amount(line.moved)])).join("")));
+        csvRow([chicagoDayOf(line.at.getTime()), csvCell(line.what), csvCell(line.id), csvCell(line.payment ?? ""), amount(line.paid), amount(line.fee), csvCell(line.account ?? ""), amount(line.moved)])).join("")));
       await file.close();
     } catch (error) {
       // Half a file has to look broken, so that nobody saves it. The one who asked may also have left.

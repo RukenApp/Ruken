@@ -5,6 +5,7 @@ import { Prisma, type Payout, type PayRun } from "../../../lib/server/generated/
 import { heldAt, isAdultOn } from "../../accounts/accounts.ts";
 import { monthOf, paydayOf, toMonth, type Day, type Month } from "../calendar.ts";
 import { mayGoAgain, notFound, type Asked } from "../looks.ts";
+import type { WayEnd } from "../month.ts";
 import { isListed, payState, unconfirmed, wayFor, type Payee, type PayState, type SavedWay } from "../pay-state.ts";
 import type { Payouts, Way } from "../ports.ts";
 import { shareOut } from "../sums.ts";
@@ -25,7 +26,14 @@ export type PaydayProblem = "off" | "down" | "no-month" | "already" | "nobody" |
 /** Nothing of the press is kept. `missingCents` comes with `short`. */
 export class PaydayRefused extends Error {
   override readonly name = "PaydayRefused";
-  constructor(readonly problem: PaydayProblem, readonly missingCents = 0n) { super(problem); }
+  // Written out, as in FixRefused, for the preview's seed.
+  readonly problem: PaydayProblem;
+  readonly missingCents: bigint;
+  constructor(problem: PaydayProblem, missingCents = 0n) {
+    super(problem);
+    this.problem = problem;
+    this.missingCents = missingCents;
+  }
 }
 
 const PAYABLE = { startsWith: "maker:", endsWith: ":payable" } as const;
@@ -35,7 +43,7 @@ const PAYABLE = { startsWith: "maker:", endsWith: ":payable" } as const;
  * pool's part of such a month isn't known, and a month above zero doesn't make up for another, so this can keep back too much. What is
  * kept back too much is paid once that month is final.
  */
-async function lossesOf(tx: LedgerTx, people: readonly string[]): Promise<Map<string, bigint>> {
+export async function lossesOf(tx: LedgerTx, people: readonly string[]): Promise<Map<string, bigint>> {
   const losses = new Map<string, bigint>();
   if (!people.length) return losses;
   const shared = await tx.splitVersion.findMany({ where: { shares: { some: { userId: { in: [...people] } } } }, distinct: ["studioUserId"], select: { studioUserId: true } });
@@ -58,8 +66,8 @@ async function lossesOf(tx: LedgerTx, people: readonly string[]): Promise<Map<st
  * What each person can be paid from final months, below zero when they owe it. Money that is held and money that is on its way have
  * left this account already. Someone who is leaving isn't paid what open months take from them. Nobody at 0 is in it, but for them.
  */
-async function owedNow(tx: LedgerTx, only?: string): Promise<Map<string, bigint>> {
-  const sums = await tx.journalLine.groupBy({ by: ["account"], where: { account: only === undefined ? PAYABLE : `maker:${only}:payable` }, _sum: { amount: true } });
+async function owedNow(tx: LedgerTx, only?: readonly string[]): Promise<Map<string, bigint>> {
+  const sums = await tx.journalLine.groupBy({ by: ["account"], where: { account: only ? { in: only.map(id => `maker:${id}:payable`) } : PAYABLE }, _sum: { amount: true } });
   const owed = new Map(sums.map(({ account, _sum }) => [account.slice(PAYABLE.startsWith.length, -PAYABLE.endsWith.length), -(_sum.amount ?? 0n)] as const).filter(([, cents]) => cents));
   const leaving = await tx.moneyLeaving.findMany({ where: { userId: { in: [...owed].filter(([, cents]) => cents > 0n).map(([userId]) => userId) } }, select: { userId: true } });
   for (const [userId, lost] of await lossesOf(tx, leaving.map(({ userId }) => userId))) {
@@ -69,34 +77,31 @@ async function owedNow(tx: LedgerTx, only?: string): Promise<Map<string, bigint>
   return owed;
 }
 
-/** Someone who is owed money or owes it, with everything `payState()` asks about them. */
+/** Someone with everything `payState()` asks about them, and what their own page says of each way, the newest first. */
 export interface PersonOwed extends Payee {
   userId: string;
-  ways: (SavedWay & { id: string })[];
+  ways: (SavedWay & WayEnd & { id: string })[];
 }
 
 /**
  * Whose pay was refused on two lists or more for something about them, or for a reason the provider didn't name, with nothing sent to them since,
- * or whether `only` this person's was. No bank or wallet is to blame, so nothing tells them what to do, and a person at Ruken has to look.
+ * or, of `only` these people, whose was. No bank or wallet is to blame, so nothing tells them what to do, and a person at Ruken has to look.
  */
-export async function refusedTwice(only?: string, tx: LedgerTx = prisma()): Promise<Set<string>> {
+export async function refusedTwice(only?: readonly string[], tx: LedgerTx = prisma()): Promise<Set<string>> {
   const rows = await tx.$queryRaw<{ userId: string }[]>(Prisma.sql`
-    SELECT no."userId" FROM "Payout" no WHERE no."userId" ${only === undefined ? Prisma.sql`IS NOT NULL` : Prisma.sql`= ${only}`} AND no."state" IN ('failed', 'returned') AND no."reason" IN ('person', 'other')
+    SELECT no."userId" FROM "Payout" no WHERE no."userId" ${only === undefined ? Prisma.sql`IS NOT NULL` : Prisma.sql`= ANY(${[...only]})`} AND no."state" IN ('failed', 'returned') AND no."reason" IN ('person', 'other')
       AND NOT EXISTS (SELECT 1 FROM "Payout" went WHERE went."userId" = no."userId" AND went."state" IN ('sent', 'paid') AND went."createdAt" >= no."createdAt")
     GROUP BY no."userId" HAVING count(DISTINCT no."runId") > 1`);
   return new Set(rows.map(({ userId }) => userId));
 }
 
-/**
- * Everyone who is owed money or owes it, by their id, or `only` one person. The list and the send both read this, so both leave out the
- * same money. The send asks again about the one way it was listed with, so it puts that in place of `ways`.
- */
-export async function peopleOwed(tx: LedgerTx, clock: Clock = systemClock, only?: string): Promise<PersonOwed[]> {
-  const owed = await owedNow(tx, only), twice = await refusedTwice(only, tx);
+/** Each of these people, by their id, with what they are owed. `only` says whom `refusedTwice()` has to look at. */
+async function peopleWith(tx: LedgerTx, owed: ReadonlyMap<string, bigint>, clock: Clock, only?: readonly string[]): Promise<PersonOwed[]> {
+  const twice = await refusedTwice(only, tx);
   const people = await tx.user.findMany({ where: { id: { in: [...owed.keys()] } }, orderBy: { id: "asc" }, select: {
     id: true, status: true, adultOn: true, moneyLeaving: { select: { userId: true } }, payoutPerson: { select: { check: true, tax: true } },
     holds: { where: heldAt(new Date(clock.epochMs())), take: 1, select: { id: true } }, payouts: { where: { state: "sending" }, take: 1, select: { id: true } },
-    payoutWays: { select: { id: true, addedAt: true, refusedAt: true, confirmAskedAt: true, confirmedAt: true } },
+    payoutWays: { orderBy: { addedAt: "desc" }, select: { id: true, kind: true, last4: true, addedAt: true, refusedAt: true, confirmAskedAt: true, confirmedAt: true } },
   } });
   return people.map(({ id, status, adultOn, moneyLeaving, payoutPerson, holds, payouts, payoutWays }) => ({
     userId: id, off: false, onHold: holds.length > 0, inFlight: payouts.length > 0, owedCents: owed.get(id)!,
@@ -104,6 +109,20 @@ export async function peopleOwed(tx: LedgerTx, clock: Clock = systemClock, only?
     under18: status !== "deleted" && !isAdultOn(adultOn, clock),
     ways: payoutWays, check: payoutPerson?.check ?? "none", tax: payoutPerson?.tax ?? "none", leaving: !!moneyLeaving, refusedTwice: twice.has(id),
   }));
+}
+
+/**
+ * Everyone who is owed money or owes it, by their id, or `only` one person. The list and the send both read this, so both leave out the
+ * same money. The send asks again about the one way it was listed with, so it puts that in place of `ways`.
+ */
+export async function peopleOwed(tx: LedgerTx, clock: Clock = systemClock, only?: string): Promise<PersonOwed[]> {
+  const ids = only === undefined ? only : [only];
+  return peopleWith(tx, await owedNow(tx, ids), clock, ids);
+}
+/** The same of each of these people, also of those who are owed nothing. Money and a statement read it, so nobody is told another amount than payday pays. */
+export async function payeesOf(ids: readonly string[], clock: Clock = systemClock, tx: LedgerTx = prisma()): Promise<Map<string, PersonOwed>> {
+  const owed = await owedNow(tx, ids);
+  return new Map((await peopleWith(tx, new Map(ids.map(id => [id, owed.get(id) ?? 0n])), clock, ids)).map(person => [person.userId, person]));
 }
 
 /** The newest final month, which is the one that is paid next. */
@@ -235,7 +254,7 @@ async function endRun(tx: LedgerTx, { id, askId }: PayRun, why: string, byId: st
 }
 
 /** Whether staff paused payday. No row means that nobody ever did. */
-const isPaused = async (db: LedgerTx) => !!(await db.staffSwitch.findUnique({ where: { name: "payouts" }, select: { off: true } }))?.off;
+export const isPaused = async (db: LedgerTx) => !!(await db.staffSwitch.findUnique({ where: { name: "payouts" }, select: { off: true } }))?.off;
 /** Today in Chicago, as a column that holds a day reads back. */
 const today = (clock: Clock) => new Date(chicagoDayOf(clock.epochMs()));
 
@@ -342,18 +361,23 @@ export async function noteCall(tx: LedgerTx, payoutId: string, what: "send" | "f
 export const callsOf = (tx: LedgerTx, payoutId: string) => tx.payoutCall.findMany({ where: { payoutId }, orderBy: { at: "asc" }, select: { what: true, answer: true, at: true } });
 
 /**
- * Deletes the banks and wallets of someone whose account is deleted, as soon as nothing can be sent to one any more. That is while a payout of theirs is
- * unknown too, once its key can't go again. Nothing for anyone else. The purge asks this, and so does whatever learns something about such a payout.
+ * Deletes the banks and wallets of someone who is going, but for one that a payout of theirs may still be sent to. That is none while a payout
+ * is unknown and its key can't go again. The purge asks this, as it says yes and as it ends, before the account is `deleted`.
  */
-export async function dropWays(tx: LedgerTx, userId: string, now: Date): Promise<void> {
-  if (!await tx.user.count({ where: { id: userId, status: "deleted" } })) return;
+export async function dropWaysOfLeaver(tx: LedgerTx, userId: string, now: Date): Promise<void> {
   const open = await tx.payout.findMany({ where: { userId, state: { in: ["ready", "sending"] }, run: { state: { in: ["asked", "approved"] } } }, select: { id: true, state: true, wayId: true } });
   const ways = await tx.payoutWay.findMany({ where: { userId }, select: { id: true, addedAt: true, refusedAt: true, confirmAskedAt: true, confirmedAt: true } });
+  const needed: string[] = [];
   for (const { id, state, wayId } of open) {
     const good = ways.some(way => way.id === wayId && !way.refusedAt && !unconfirmed(way));
-    if (good && (state === "ready" || mayGoAgain(await callsOf(tx, id), now))) return;
+    if (good && (state === "ready" || mayGoAgain(await callsOf(tx, id), now))) needed.push(wayId);
   }
-  await tx.payoutWay.deleteMany({ where: { userId } });
+  await tx.payoutWay.deleteMany({ where: { userId, id: { notIn: needed } } });
+}
+
+/** The same once their account is deleted, for whatever learns something about a payout of theirs. Nothing for anyone else. */
+export async function dropWays(tx: LedgerTx, userId: string, now: Date): Promise<void> {
+  if (await tx.user.count({ where: { id: userId, status: "deleted" } })) await dropWaysOfLeaver(tx, userId, now);
 }
 
 /**

@@ -3,6 +3,7 @@ import { addMonths, paydayOf } from "../../../../src/features/money/calendar.ts"
 import { checkedMonth, closedMonth, twoBack } from "../../../support/closed-month.ts";
 import { codeApps, numbersNow } from "../../../support/code-app.ts";
 import { disputed } from "../../../support/dispute.ts";
+import { finalMonth, heldOf } from "../../../support/final-month.ts";
 import { lastMonth, listed, owing } from "../../../support/payday.ts";
 import type { TestDatabase } from "../../accounts/database.ts";
 import type { Drive } from "./drive.ts";
@@ -94,4 +95,20 @@ export const drives: Drive[] = [
     const subject = await payable(db), { runId } = await listed(db, "job-lead");
     return { params: { run: runId }, body: { stop: true, why: words }, subject, why: words, detail: { leftOut: 1, sending: 0 } };
   } },
+  // Held payouts. A Checker holds too, and only those who may move money end one.
+  { press: "POST /api/staff/money/holds", action: "hold.make", room: "money_held", limit: standing, make: async db => {
+    const { studio, month, game, one } = await finalMonth(db), body = { studio, month, game, people: [one], why: words, owed: 1175 };
+    return { params: {}, body, stale: { ...body, owed: 1174 }, subject: { kind: "hold", id: expect.any(String) as string }, why: words, detail: { cents: 671 } };
+  } },
+  { press: "PUT /api/staff/money/holds/[hold=id]", action: "ask.make", room: "money_held", limit: standing, make: async db => {
+    const { id } = await heldOf(db, await finalMonth(db));
+    await codeApps(db, ...pressers);
+    return { params: { hold: id }, body: { end: "pay", why: words, code: await numbersNow(), alone: false }, subject: { kind: "hold", id }, why: words };
+  } },
+  ...(["pay", "fake"] as const).map((end): Drive => ({ press: "PUT /api/staff/asks/[id=id]", action: "hold." + end, room: "money_held", limit: standing, make: async db => {
+    const month = await finalMonth(db), hold = await heldOf(db, month);
+    await codeApps(db, ...pressers);
+    const { id } = await db.staffAsk.create({ data: { kind: end === "pay" ? "money_hold_paid" : "money_hold_fake", subjectKind: "hold", subjectId: hold.id, why: words, payload: { cents: hold.cents, first: [month.studio, month.sharer] }, askedById: "job-lead", askedAt: new Date() } });
+    return { params: { id }, body: { do: "yes", code: await numbersNow() }, subject: { kind: "hold", id: hold.id }, detail: { cents: 1175 } };
+  } })),
 ];

@@ -9,4 +9,6 @@ export const presses: PressRow[] = [
   { press: "POST /api/staff/money/fixes", lines: { "ask.make": "money_move" } },
   { press: "POST /api/staff/money/payday", lines: { "ask.make": "money_move" } },
   { press: "PUT /api/staff/money/payday/[run=id]", lines: { "payday.stop": "money_move" } },
+  { press: "POST /api/staff/money/holds", lines: { "hold.make": "money_hold" } },
+  { press: "PUT /api/staff/money/holds/[hold=id]", lines: { "ask.make": "money_move" } },
 ];

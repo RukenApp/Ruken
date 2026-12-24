@@ -18,7 +18,9 @@ export type Fix = { cents: number } & ({ makerUserId: string; about: Month; says
 export type FixProblem = "early" | "nothing" | "month" | "gone" | "owed";
 export class FixRefused extends Error {
   override readonly name = "FixRefused";
-  constructor(readonly problem: FixProblem) { super(problem); }
+  // Written out, because plain Node runs the preview's seed and can't read a field in the parameters.
+  readonly problem: FixProblem;
+  constructor(problem: FixProblem) { super(problem); this.problem = problem; }
 }
 
 /** Why a fix can't be made now, or null. For the one who asks, and again with the yes. Only under the ledger's lock, but for a page that only looks. */

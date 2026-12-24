@@ -19,6 +19,8 @@ import {
   STUDIO_GAMES,
   STORE_GAMES,
   STORE_PEOPLE,
+  MONEY_GAMES,
+  MONEY_PEOPLE,
   MAKERS,
   MEMBERS,
   STAFF,
@@ -29,6 +31,7 @@ import {
   TEST_EMAIL_DOMAIN,
   uploadSamples,
 } from "../../scripts/seed-preview.ts";
+import { MONEY_EXTRAS } from "../../scripts/seed-money.ts";
 import { ACHIEVEMENT_DRAFT, EXTRA_DRAFTS, EXTRAS, RACE_AWARDS, RACE_EXTRA, RETIRED } from "../../scripts/seed-store.ts";
 
 const ROOT = join(import.meta.dir, "../..");
@@ -87,6 +90,13 @@ describe("where the seed may write", () => {
     expect(run.stderr).not.toContain("secret");
     expect(run.stdout).not.toContain("Seeded");
   });
+
+  // The preview runs it with Node and no build, which can't load Svelte, or a file that needs more than its types taken out.
+  it("plain Node loads it, with the money's own code", () => {
+    const run = spawnSync("node", [join(ROOT, "scripts/seed-preview.ts")], { env: { PATH: process.env.PATH, DIRECT_DATABASE_URL: NEON }, encoding: "utf8" });
+    expect(run.stderr).toContain("Refused");
+    expect(run.status).toBe(1);
+  }, 30_000);
 });
 
 describe("what the seed puts in", () => {
@@ -112,18 +122,20 @@ describe("what the seed puts in", () => {
 
   it("gives every route-addressed fixture a fixed id the router accepts", () => {
     const rows = [...TASTES, ...REVIEWS, ...TALKS, ...REPLIES, ...HELP_THREADS, ...HELP_MESSAGES, ...MOD_ADDRESSED, ...CASE_PEOPLE, WEEK_PERSON,
-      ...STORE_PEOPLE, ...EXTRAS, ...EXTRA_DRAFTS, RETIRED, ACHIEVEMENT_DRAFT, RACE_EXTRA, ...RACE_AWARDS];
-    expect(new Set(rows.map(row => row.id)).size).toBe(99);
+      ...STORE_PEOPLE, ...EXTRAS, ...EXTRA_DRAFTS, RETIRED, ACHIEVEMENT_DRAFT, RACE_EXTRA, ...RACE_AWARDS, ...MONEY_PEOPLE, ...MONEY_EXTRAS];
+    expect(new Set(rows.map(row => row.id)).size).toBe(119);
     for (const { id } of rows) expect(match(id), id).toBe(true);
   });
 
   it("never updates or deletes rows through append-only Prisma delegates", () => {
-    const source = ["seed-preview", "seed-store"].map(name => readFileSync(join(ROOT, `scripts/${name}.ts`), "utf8")).join("\n");
+    const source = ["seed-preview", "seed-store", "seed-money"].map(name => readFileSync(join(ROOT, `scripts/${name}.ts`), "utf8")).join("\n");
     const delegates = [
       "membershipPayment", "membershipStart", "gamePull", "playPass", "playSession", "playBeat", "gameReview",
       "makerAgreement", "wishlistMail", "journalEntry", "gameReviewPart", "textSent", "decisionDay", "decisionOutcome",
       "staffRecord", "aiCall", "staffNote", "staffLookOver", "moderationNotice", "bannedPhone",
       "extraPurchase", "listingCheck", "membershipCharge", "membershipRefund",
+      "journalLine", "playDay", "playDayRun", "poolRun", "poolShare", "statement", "moneyIn", "moneyBack", "studioLine", "moneyDispute", "monthCheck",
+      "shareAsk", "sharePart", "splitVersion", "splitShare", "payRun", "payout", "payoutCall", "moneyHold", "moneyHoldPart",
     ];
     const mutation = new RegExp(String.raw`\b(${delegates.join("|")})\s*\.\s*(update|delete)(Many)?\s*\(`, "g");
     expect(source.match(mutation) ?? []).toEqual([]);
@@ -139,7 +151,7 @@ describe("what the seed puts in", () => {
       expect(person.name.startsWith("Test ")).toBe(true);
       expect(person.id.startsWith("seed-")).toBe(true);
     }
-    for (const game of [...GAMES, ...STUDIO_GAMES, ...STORE_GAMES]) {
+    for (const game of [...GAMES, ...STUDIO_GAMES, ...STORE_GAMES, ...MONEY_GAMES]) {
       expect(game.name.startsWith("Test ")).toBe(true);
       expect(game.slug).not.toBe("inbox");
       expect(game.slug.startsWith("test-")).toBe(true);
@@ -195,7 +207,7 @@ describe("what the seed puts in", () => {
         expect(sent.find(item => item.key === folder + "/" + name)?.file).toBe(join(ROOT, "src/stories/clips/ladder", sample, name));
       }
     }
-    for (const game of [...GAMES, ...STUDIO_GAMES, ...STORE_GAMES]) {
+    for (const game of [...GAMES, ...STUDIO_GAMES, ...STORE_GAMES, ...MONEY_GAMES]) {
       const html = `files/${game.publicId}/${game.pullId}/index.html`;
       expected.push(html);
       expect(sent.find(item => item.key === html)?.bytes).toBe(previewFile(game.id === "seed-game-waiting" ? outsideRepo : sampleRepo).bytes.length);

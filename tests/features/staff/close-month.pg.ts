@@ -143,7 +143,7 @@ it("shows what its own check found first, when that is more than was read, and a
   try {
     let id = read!.check!.id;
     // The second time they only read the sums again, so the payout still wasn't named to them.
-    for (const _ of [1, 2]) {
+    for (let time = 0; time < 2; time++) {
       const { status, says, month: now } = await press("noor", "final", closes(id));
       expect([status, says, now!.ask, now!.check!.payouts]).toEqual([409, "This check found more that waits, or that we had to guess about. Read it, then close.", null, [{ id: "gone", name: null, own: true, cents: 200, did: "gone" }]]);
       id = now!.check!.id;
@@ -185,17 +185,16 @@ it("closes nothing on a check that is a day old, that isn't the newest, or that 
   expect((await room()).month!.stop).toBe("moved");
   // Nobody can check it again while the ask waits, and a newer check that is there all the same isn't what they saw.
   await expect(checkedMonth(db, month)).rejects.toThrow("asked");
-  const { id: _, ...now } = kept;
-  await db.monthCheck.create({ data: { ...now, differences: [], at: new Date() } });
+  await db.monthCheck.create({ data: { ...kept, id: undefined, differences: [], at: new Date() } });
   expect((await answer("ava", id, { do: "yes" })).status).toBe(409);
   expect(await state()).toBe("closed");
 });
 
 it("says that an old check is too old, and asks nothing", async () => {
-  const { id: _, ...now } = await db.monthCheck.findFirstOrThrow({ where: { id: (await checkedMonth(db, month)).id } });
+  const now = await db.monthCheck.findFirstOrThrow({ where: { id: (await checkedMonth(db, month)).id } });
   await books.clear();
   ({ month } = await closedMonth(db));
-  const { id } = await db.monthCheck.create({ data: { ...now, differences: [], at: new Date(Date.now() - 864e5 - 1000) } });
+  const { id } = await db.monthCheck.create({ data: { ...now, id: undefined, differences: [], at: new Date(Date.now() - 864e5 - 1000) } });
   expect(await press("noor", "final", closes(id))).toMatchObject({ status: 409, says: OLD, month: { stop: "unchecked", ask: null } });
   expect([await db.monthCheck.count(), await db.staffAsk.count({ where: { kind: "money_final", answer: null } })]).toEqual([1, 0]);
 });

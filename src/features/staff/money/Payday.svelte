@@ -178,7 +178,7 @@
 {:else if asking === "stop"}
   <Card open scrolls look="solid" title={w.stopAsk} busy={saving === "stop"} holdsWords={!!why.trim()} onlanguage={() => language = true} onclose={close}>
     <p>{w.stopLine}</p>
-    <TextArea label={words.secondYes.sayWhy} most={ASK_WHY_LONGEST} disabled={!!saving} bind:value={why} oninput={() => says = ""} />
+    <TextArea label={words.secondYes.sayWhy} hint={desk.hold.noNames} most={ASK_WHY_LONGEST} disabled={!!saving} bind:value={why} oninput={() => says = ""} />
     {#snippet actions()}
       {#if says}<FieldError text={says} />{/if}
       <Button wide variant="danger" state={saving ? "busy" : "rest"} busyWord={words.shell.saving} onclick={() => press("stop")}>{w.stopGo}</Button>

@@ -27,8 +27,8 @@ const root = { files: new MemoryFileStore(), auth: { production: false }, bans: 
   ai: { decisions: createOffDecisions(), writer: createOffWriter() }, askDatabase: async () => {}, pictures: { name: "off" }, links: { name: "local" }, uses: {} };
 const member = "seed-member-one";
 const { slug } = GAMES[0], waiting = STUDIO_GAMES.find(({ slug }) => slug === "test-waiting")!.slug;
-/** A dispute of the books. Its id is made with it. */
-const dispute = { dispute: "" };
+/** A dispute of the books, and held money. Their ids are made with them. */
+const dispute = { dispute: "" }, held = { hold: "" };
 const HELD = "heldpicture0000000000000", CASE = "childsafetycase000000000", ASK = "asktoclose00000000000000", LOOK = "asktolookagain0000000000";
 const review = REVIEWS[0].id, answer = HELP_MESSAGES.find(({ fromMaker }) => fromMaker)!.id;
 
@@ -80,6 +80,10 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/staff/money/payday": { jobs: ["owner", "lead", "money", "read_only"], tick: "money" },
   "/api/staff/money/payday": { jobs: ["owner", "lead", "money"], tick: "money", press: { code: "123456", alone: false } },
   "/api/staff/money/payday/[run=id]": { params: { run: "seednorun000xxxxxxxxxxxx" }, jobs: ["owner", "lead", "money"], tick: "money", press: { stop: true, why: "Because." } },
+  // A Checker holds money and sees none of the rest, and the money tick doesn't open what they hold.
+  "/staff/money-held": { jobs: ["owner", "lead", "checker", "money"] },
+  "/api/staff/money/holds": { jobs: ["owner", "lead", "checker", "money"], press: { studio: member, month: "2026-11", why: "Because.", owed: 0 } },
+  "/api/staff/money/holds/[hold=id]": { params: held, jobs: ["owner", "lead", "money"], tick: "money", press: { end: "pay", why: "Because.", code: "123456", alone: false } },
   "/staff/owner": owner,
   "/api/staff/owner/away": { ...owner, press: { do: "away", from: "2030-01-01", until: "2030-01-08", cover: "job-lead" } },
   "/staff/set-up": { jobs: ["owner", "lead"], tick: "set_up" },
@@ -133,6 +137,7 @@ beforeAll(async () => {
   for (const { id, job, ticks } of people) await db.user.create({ data: { id, name: id, email: id + "@example.test",
     staffAssignments: { create: rolesOf(job, ticks).map(role => ({ role })) } } });
   dispute.dispute = (await disputed(db)).id;
+  held.hold = (await db.moneyHold.create({ data: { studioUserId: member, period: "2026-11", cents: 100, says: "Because.", byId: "job-checker", at, parts: { create: { userId: member, cents: 100 } } } })).id;
   const by = { userId: "job-help", madeAt: at, changedAt: at, reason };
   await db.gameReport.create({ data: { ...by, gameId: GAMES[0].id } });
   await db.pageReport.create({ data: { ...by, pageUserId: MAKERS[0].id } });
@@ -199,7 +204,7 @@ it("a press by a job without the power changes nothing, and neither does a membe
     await db.gameReport.count(), await db.pageReport.count(), await db.pageTakedown.count(), await db.reviewReport.count(), await db.helpReport.count(), await db.gameReview.count(),
     await db.staffRecord.count(), await db.staffNote.count(), await db.staffMember.findMany({ orderBy: { userId: "asc" } }), await db.staffAssignment.count(), await db.commandReceipt.count(), await db.accountStrike.count(), await db.accountHold.count(),
     await db.aiSpotCheck.count(), Number((await db.aiBudget.findFirstOrThrow({ orderBy: { month: "desc" } })).limitMicros),
-    await db.staffAsk.findMany({ orderBy: { id: "asc" } }), await db.staffAway.count(), await db.bannedPhone.count(), await db.gameStoreOff.count(), await db.moneyDispute.findMany(),
+    await db.staffAsk.findMany({ orderBy: { id: "asc" } }), await db.staffAway.count(), await db.bannedPhone.count(), await db.gameStoreOff.count(), await db.moneyDispute.findMany(), await db.moneyHold.findMany(),
     await db.appeal.findMany({ orderBy: { id: "asc" } }),
   ]);
   const before = await rows();

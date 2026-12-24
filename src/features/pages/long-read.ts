@@ -24,12 +24,17 @@ export function termsSections({ terms }: LegalWordsShape): Part[] {
     ] }) }));
 }
 
-export function privacyParts(words: LegalWordsShape): Part[] {
+/**
+ * `pays` is whether anyone can be paid here. Until they can, the page says nothing of banks, wallets or tax. `shares` is whether a
+ * studio's money can be shared, and until it can, the page says nothing of that.
+ */
+export function privacyParts(words: LegalWordsShape, { pays = false, shares = false } = {}): Part[] {
   const { privacy } = words;
   return (["keep", "safe", "age", "texts", "membership", "play", "feed", "clip", "friends", "wish", "reviews",
     "testing", "makers", "cookies", "share", "errors", "logs", "long", "choices", "under", "delete", "changes"] as const)
     .map((id): Part => {
       const part = { id, ...privacy[id], inContents: ["keep", "age", "share", "texts", "choices", "delete"].includes(id) };
+      if (id === "keep") return { ...part, bullets: [...privacy.keep.bullets, ...shares ? [privacy.shares] : [], ...pays ? privacy.paid : []] };
       if (id === "play") {
         const [start, ...rest] = privacy.play.bullets;
         return { ...part, bullets: [start, privacy.play.beat(BEAT_EVERY_MS / 1000), ...rest],

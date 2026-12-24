@@ -23,3 +23,4 @@ export * from "./rooms/close.ts";
 export * from "./rooms/disputes.ts";
 export * from "./rooms/fixes.ts";
 export * from "./rooms/payday.ts";
+export * from "./rooms/holds.ts";

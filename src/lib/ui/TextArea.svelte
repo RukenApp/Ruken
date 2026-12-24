@@ -17,6 +17,7 @@
     rows = 4,
     disabled = false,
     focusNow = false,
+    exact = false,
     oninput,
   }: {
     label: string;
@@ -29,6 +30,8 @@
     disabled?: boolean;
     /** Puts the caret in it as it shows (a card that opens to write). */
     focusNow?: boolean;
+    /** It takes something copied letter for letter, such as an address, so nothing corrects, underlines or suggests it. */
+    exact?: boolean;
     oninput?: (value: string) => void;
   } = $props();
 
@@ -56,6 +59,10 @@
     {rows}
     {disabled}
     maxlength={most}
+    spellcheck={exact ? false : undefined}
+    autocorrect={exact ? "off" : undefined}
+    autocapitalize={exact ? "off" : undefined}
+    autocomplete={exact ? "off" : undefined}
     aria-invalid={error ? true : undefined}
     aria-describedby={error || hint ? `${id}-line` : undefined}
     onfocus={() => (focused = true)}

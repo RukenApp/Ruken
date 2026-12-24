@@ -5,14 +5,15 @@ import { closable, closeForGood, lockComputers, STRIKE_REASONS, type StrikeReaso
 import { ownOf } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
 import { finishRefund, refundsOf, startRefund } from "../../membership/membership.ts";
-import { addFix, agreeToGiveBack, approvePayday, disputeCase, FINAL_ASK, finalStops, FIX_ASK, GIVE_BACK_ASK, makeFinal, MonthDoesNotAddUp, PAYDAY_ASK, paydayRuns, toMonth, type AgreedList } from "../../money/money.ts";
+import { addFix, agreeToGiveBack, approvePayday, disputeCase, endHold, FINAL_ASK, finalStops, FIX_ASK, GIVE_BACK_ASK, heldMoney, HOLD_ASKS, makeFinal, MonthDoesNotAddUp, PAYDAY_ASK, paydayRuns, toMonth, type AgreedList } from "../../money/money.ts";
 import { appendRecord, namesOf, type Detail, type NewLine } from "../../record/record.ts";
 import { may, type Power } from "../jobs.ts";
 import { aloneWith, changeLimit, memberThere, openAsks, turn, type Ask, type AskTx, type Settle, type TypedCode } from "../repository.ts";
-import { SECOND_YES, type AskKind, type AskRow, type AskSeat, type BanAsk, type CodeProblem, type FinalAsk, type FixAsk, type GiveBackAsk, type LimitAsk, type PaydayAsk, type RefundAsk, type SwitchAsk, type Waiting } from "./asks.browser.ts";
+import { SECOND_YES, type AskKind, type AskRow, type AskSeat, type BanAsk, type CodeProblem, type FinalAsk, type FixAsk, type GiveBackAsk, type HoldAsk, type LimitAsk, type PaydayAsk, type RefundAsk, type SwitchAsk, type Waiting } from "./asks.browser.ts";
 import { booksIn, finalSays, seenIn } from "./close.ts";
 import { giveBackOver, losingNow, tellToGiveBack } from "./disputes.ts";
 import { fixOf, fixOver, fixSeen } from "./fixes.ts";
+import { holdOver } from "./holds.ts";
 import { dropPayday, paydayOver } from "./payday.ts";
 import { REFUND_REASONS, type RefundReason } from "./refunds.browser.ts";
 import type { Access } from "./shell.ts";
@@ -51,6 +52,10 @@ const backOn = (name: SwitchAsk["kind"]): Kind => ({ ask: "set_up", yes: "set_up
   run: async (tx, { why }, at, _root, by) => {
     if (!await turn(tx, name, by, { off: false, why, at })) throw new GameError(shell.fresh, 409);
   } });
+
+/** A hold that ends with a second yes. Letting it go can let money leave, and so can the pool's. */
+const holdEnds = (end: keyof typeof HOLD_ASKS): Kind => ({ ask: "money_move", yes: "money_move", money: { code: true }, room: "money_held", did: "hold." + end, detail: ({ payload }) => ({ cents: Number(payload.cents) }),
+  run: (tx, { id, about }, at) => endHold(tx, about, end, id, at).catch(holdOver) });
 
 /** Every kind of ask. A new one is a line here, its words, and a press that calls `makeAsk`. */
 export const KINDS: Record<AskKind, Kind> = {
@@ -98,6 +103,7 @@ export const KINDS: Record<AskKind, Kind> = {
       if (!saw) throw new Error("A yes to a payday came without its list");
       await approvePayday(tx, id, saw, { userId: by, alone: !!doneAlone }).catch(paydayOver);
     } },
+  [HOLD_ASKS.pay]: holdEnds("pay"), [HOLD_ASKS.fake]: holdEnds("fake"),
 };
 export const kindOf = (kind: string) => Object.hasOwn(KINDS, kind) ? kind as AskKind : null;
 
@@ -179,9 +185,21 @@ export const paydayAsks = async (who: Who & Pick<Access, "open">) => !who.open("
   (await waiting(who, PAYDAY_ASK, undefined, row => row)).map(async (row): Promise<PaydayAsk[]> =>
     (await paydayRuns(row.id)).map(({ day, count, cents, hash }) => ({ ...row, kind: PAYDAY_ASK, day, n: count, cents, hash }))))).flat();
 
+/** Held money that someone asked to end, for those who may move money. */
+export async function holdAsks(who: Who & Pick<Access, "open">): Promise<HoldAsk[]> {
+  if (!who.open("money_move")) return [];
+  const asks = (await Promise.all(Object.values(HOLD_ASKS).map(kind => waiting(who, kind, undefined, (row, ask) => ({ row, ask, kind }))))).flat();
+  if (!asks.length) return [];
+  const held = await heldMoney(new Date(systemClock.epochMs())), name = await namesOf(held.map(({ studioUserId }) => studioUserId));
+  return asks.map(({ row, ask, kind }) => {
+    const hold = held.find(({ id }) => id === ask.about);
+    return { ...row, kind, about: { id: "", name: hold ? hold.game ?? name(hold.studioUserId) : null }, hold: ask.about, cents: Number(ask.payload.cents), says: hold?.says ?? "" };
+  });
+}
+
 /** Every ask that waits for this person alone: they can answer it, and nobody else at work can. */
 export async function asksOnlyFor(who: Who & Pick<Access, "open">): Promise<AskRow[]> {
-  const rows: AskRow[] = (await Promise.all([limitAsks(who), banAsks(who), refundAsks(who), switchAsks(who), finalAsks(who), giveBackAsks(who), fixAsks(who), paydayAsks(who)])).flat(), asks = await openAsks(Object.keys(KINDS));
+  const rows: AskRow[] = (await Promise.all([limitAsks(who), banAsks(who), refundAsks(who), switchAsks(who), finalAsks(who), giveBackAsks(who), fixAsks(who), paydayAsks(who), holdAsks(who)])).flat(), asks = await openAsks(Object.keys(KINDS));
   const only = await Promise.all(rows.map(async ({ id, kind, seat }) => {
     const ask = asks.find(one => one.id === id);
     if (!ask || seat !== "second") return seat === "alone";

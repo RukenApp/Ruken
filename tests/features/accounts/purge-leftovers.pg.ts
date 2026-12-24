@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from "bun:test";
 import { purgeDueAccounts, requestDeletion, restoreOnSignIn } from "../../../src/features/accounts/deletion.ts";
+import { leavers } from "../../../src/features/money/store/leaving.ts";
 import { checksRepository, createChecks } from "../../../src/features/checks/checks.ts";
 import { gamesRepository } from "../../../src/features/games/repository.ts";
 import { applyDecision, undoTakeDown } from "../../../src/features/games/service.ts";
@@ -99,7 +100,7 @@ const heldRows = (gameId: string) => Promise.all([
   db.game.count({ where: { id: gameId, heldBannerKey: { not: null } } }),
 ]);
 
-const purge = () => purgeDueAccounts({ prisma: db, clock, files, secret: "test-secret-that-is-long-enough" });
+const purge = () => purgeDueAccounts({ prisma: db, clock, files, secret: "test-secret-that-is-long-enough", money: leavers(false, clock, db) });
 async function due(userId: string) {
   await requestDeletion({ prisma: db, clock }, userId);
   clock.advance(15 * DAY_MS);

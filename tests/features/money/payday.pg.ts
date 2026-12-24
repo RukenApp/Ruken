@@ -5,7 +5,7 @@ import { PAY_STATES, type PayState } from "../../../src/features/money/pay-state
 import { askForPayday } from "../../../src/features/money/payday.ts";
 import type { Payouts, TaxForms } from "../../../src/features/money/ports.ts";
 import { inLedger, postEntry, type LedgerLine, type LedgerTx } from "../../../src/features/money/store/ledger.ts";
-import { approvePayday, buildPayday, PaydayRefused, peopleOwed, stopPayday, whoIsPaid, type AgreedList } from "../../../src/features/money/store/payday.ts";
+import { approvePayday, buildPayday, PaydayRefused, payeesOf, peopleOwed, stopPayday, whoIsPaid, type AgreedList } from "../../../src/features/money/store/payday.ts";
 import { asRequest, booksIn } from "../../support/books.ts";
 import { empty } from "../../support/empty.ts";
 import { TestClock } from "../../support/test-clock.ts";
@@ -126,6 +126,9 @@ describe("who is on the list", () => {
     // The send reads the same about one person.
     expect(await inTurn(tx => peopleOwed(tx, at(NOW), leaver))).toMatchObject([{ userId: leaver, owedCents: 3500n, leaving: true }]);
     expect(await inTurn(tx => peopleOwed(tx, at(NOW), "nobody"))).toEqual([]);
+    // Their own page reads it too, and has someone who is owed nothing.
+    const none = await books.person(), pages = await inTurn(tx => payeesOf([leaver, none], at(NOW), tx));
+    expect([pages.get(leaver)?.owedCents, pages.get(none)?.owedCents]).toEqual([3500n, 0n]);
   });
 
   it("says that someone who is gone has no way to be paid", async () => {

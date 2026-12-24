@@ -1,0 +1,92 @@
+import { systemClock, type Clock } from "../../../lib/clock.ts";
+import { pickMoneyDeskWords } from "../../../lib/words/moneydesk/index.ts";
+import { pickStaffWords } from "../../../lib/words/staff/index.ts";
+import { empty } from "../../actions/actions.ts";
+import { GameError } from "../../games/games.ts";
+import { anyPaid, heldMoney, HOLD_ASKS, holdMoney, HoldOver, holdsGo, holdToEnd, inLedger, isMonth, type HoldProblem } from "../../money/money.ts";
+import { appendRecord, blot, namesOf } from "../../record/record.ts";
+import { may } from "../jobs.ts";
+import { askAboutMoney, atWork, openAsks, stillOnStaff, takeStanding } from "../repository.ts";
+import { ASK_WHY_LONGEST } from "./asks.browser.ts";
+import { holdAsks, isCodeProblem, noCode, typedCode, yesTo } from "./asks.ts";
+import { HOLD_SAYS_LONGEST, type HoldsRow, type HoldsView } from "./holds.browser.ts";
+import { pressOf, refusal } from "./record.ts";
+import { only, typedIn } from "./safety.ts";
+import type { Access, PressRun } from "./shell.ts";
+
+const { shell, secondYes } = pickStaffWords("en"), { hold: w, plays, two } = pickMoneyDeskWords("en");
+const ROOM = "money_held", KINDS = Object.values(HOLD_ASKS);
+
+/** Held payouts. */
+export async function holdsRoom(access: Access, clock: Clock = systemClock): Promise<HoldsView> {
+  const { staff, userId } = access, now = new Date(clock.epochMs()), rows = await heldMoney(now);
+  const asks = await holdAsks(access), waits = await openAsks(KINDS), name = await namesOf(rows.flatMap(({ studioUserId, byId }) => [studioUserId, byId])), others = (await atWork())("money_move").filter(one => one !== userId);
+  const isAlone = (people: readonly string[]) => !others.some(one => !people.includes(one));
+  return {
+    now: now.getTime(), two: !isAlone([]) && !rows.some(({ people }) => isAlone(people)), can: may(staff.job, staff.ticks, "money_move"), ...await holdsGo(now),
+    rows: rows.map(({ id, game, studioUserId, period, cents, says, byId, at, until, people }) => ({
+      id, game, studio: name(studioUserId), month: period, cents, says, by: name(byId), at: at.toISOString(), until: until?.toISOString() ?? null,
+      ask: asks.find(({ hold }) => hold === id) ?? null, asked: waits.some(({ about }) => about === id), alone: isAlone(people),
+    })),
+  };
+}
+
+/** What the list of money rooms says of it, or null for someone who can't open it and while nobody ever paid. */
+export async function holdsRow(access: Access): Promise<HoldsRow | null> {
+  if (!may(access.staff.job, access.staff.ticks, "money_hold") || !await anyPaid()) return null;
+  const rows = await heldMoney(new Date(systemClock.epochMs())), asks = await holdAsks(access);
+  return { n: rows.length, cents: rows.reduce((all, { cents }) => all + cents, 0), ask: asks.some(({ seat }) => seat === "second" || seat === "alone") ? "yours" : asks.length ? "asked" : null };
+}
+
+const WHY_NOT: Record<HoldProblem, string> = { "not-final": plays.notFinal, differs: plays.differs, moved: shell.fresh, "on-way": w.onWay, sent: w.sent, nothing: w.most("$0.00") };
+/** The most accounts one press can tick. */
+export const MOST_TICKED = 100;
+const isId = (value: unknown): value is string => typeof value === "string" && /^[\w-]{1,64}$/.test(value);
+
+/** Holds money, by one person: `{ studio, month, game?, people?, why, owed }`. They read the `why`. `owed` is what their page said is still owed of that month. */
+export const holdPay: PressRun = async (access, fields) => {
+  const { studio, month, game, people, owed } = fields, says = typedIn(fields.why, HOLD_SAYS_LONGEST), { staff, userId } = access;
+  if (!only(fields, "studio", "month", "why", "owed", ...game === undefined ? [] : ["game"], ...people === undefined ? [] : ["people"]) || !says || !isId(studio) || typeof month !== "string" || !isMonth(month)
+    || game !== undefined && !isId(game) || typeof owed !== "number" || !Number.isSafeInteger(owed) || owed < 0) return empty(400);
+  const ticked = people === undefined ? null : Array.isArray(people) && people.length && people.length <= MOST_TICKED && people.every(isId) ? people : undefined;
+  if (ticked === undefined || ticked && game === undefined) return empty(400);
+  const no = refusal(await takeStanding(userId));
+  if (no) return no;
+  const held = await inLedger(async tx => {
+    if (!await stillOnStaff(tx, staff)) return "missing" as const;
+    const at = new Date(systemClock.epochMs());
+    const made = await holdMoney(tx, { studio, month, game: game ?? null, people: ticked, says: blot(says, at), owed }, userId, at);
+    if (typeof made !== "string") await appendRecord(tx, { actor: "person", actorId: userId, job: staff.job, doneAlone: false, why: says, at, action: "hold.make", room: ROOM, subjectKind: "hold", subjectId: made.id, detail: { cents: made.cents } });
+    return made;
+  });
+  if (held === "missing") return empty(404);
+  return typeof held === "string" ? Response.json({ says: WHY_NOT[held] }, { status: 409 }) : Response.json({ cents: held.cents });
+};
+
+/** Says that a hold ended already. */
+export function holdOver(cause: unknown): never {
+  throw cause instanceof HoldOver ? new GameError(two.moved, 409) : cause;
+}
+
+/**
+ * Asks for a second yes to end a hold: `{ end, why, code, alone }`, with `end` as `pay` or `fake`. `alone` is what their page said: that nobody else can say yes.
+ * Then the one press asks and says yes.
+ */
+export const endHeld: PressRun = async (access, fields, { params: { hold: id = "" }, locals: { root } }) => {
+  const { end, alone } = fields, why = typedIn(fields.why, ASK_WHY_LONGEST), code = typedCode(fields.code, root);
+  if (!only(fields, "end", "why", "code", "alone") || end !== "pay" && end !== "fake" || !why || !code || typeof alone !== "boolean") return empty(400);
+  const no = refusal(await takeStanding(access.userId)), kind = HOLD_ASKS[end];
+  if (no) return no;
+  try {
+    const made = await askAboutMoney({ staff: access.staff, press: { ...pressOf(access), why } }, { kind, subject: { kind: "hold", id }, why, room: ROOM }, async tx => {
+      const hold = await holdToEnd(tx, id);
+      if (typeof hold === "string") throw new GameError(hold === "over" ? two.moved : secondYes.already, 409);
+      return { cents: hold.cents, first: hold.people };
+    }, { code, ...alone && { alone: ask => yesTo(access, ask, kind, root) } });
+    if (made.no === null) return Response.json({ done: made.done });
+    return made.no === "missing" ? empty(404) : isCodeProblem(made.no) ? noCode(made.no) : Response.json({ says: secondYes.already }, { status: 409 });
+  } catch (cause) {
+    if (!(cause instanceof GameError) || cause.status !== 409) throw cause;
+    return Response.json({ says: cause.message }, { status: 409 });
+  }
+};
