@@ -366,6 +366,7 @@ export const words = {
   childSafety: {
     line: "Anything that could harm a child is locked and kept here. Only you can open it. You report it to the national tip line.",
     none: "Nothing to report", waiting: "Not reported yet", answered: "Reported and closed",
+    waits: (n: number) => `${n} to report`,
     toReport: (n: number, age: string) => n === 1 ? `1 to report, locked ${age}` : `${n} to report, the first locked ${age}`,
     kinds: { photo: "A picture on a profile", banner: "A banner on a profile" },
     row: (name: string, said: string) => `${name} · ${said}`,
