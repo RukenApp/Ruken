@@ -44,7 +44,7 @@ async function played(page: Page, browser: Browser, info: TestInfo, area: string
   };
   try {
     const { base, pull: { id: pullId, gameId } } = await completeGame(page, fixture, false);
-    await db.game.update({ where: { slug }, data: { state: "live", livePullId: pullId, releasedAt: new Date(0), ageRating: "age_18", changedAt: null } });
+    await db.game.update({ where: { slug }, data: { state: "live", livePullId: pullId, releasedAt: new Date(0), ageRating: "age_18", contentMarks: ["gore"], changedAt: null } });
     // Plays are never deleted, so the same people play in every run.
     const players = Array.from({ length: people }, (_, n) => "pulse-player-" + n);
     await db.user.createMany({ data: players.map(id => ({ id, name: "Player", email: id + "@test.ruken.invalid" })), skipDuplicates: true });
@@ -73,10 +73,10 @@ async function played(page: Page, browser: Browser, info: TestInfo, area: string
       },
       forVisitor: () => db.$transaction([
         db.user.update({ where: { id }, data: { status: "pending_deletion" } }),
-        db.game.update({ where: { slug }, data: { ageRating: "age_3" } }),
+        db.game.update({ where: { slug }, data: { ageRating: "age_3", contentMarks: [] } }),
       ]),
       async forMaker() {
-        await db.game.update({ where: { slug }, data: { ageRating: "age_18" } });
+        await db.game.update({ where: { slug }, data: { ageRating: "age_18", contentMarks: ["gore"] } });
         // A list reads the games first and their makers next. One that has read the old age is done when this page is.
         await openApp(visitor, "/feed");
         await db.user.update({ where: { id }, data: { status: "active" } });
