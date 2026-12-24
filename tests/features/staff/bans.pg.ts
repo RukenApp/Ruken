@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, expect, it } from "bun:test";
 import { createHmac } from "node:crypto";
 import { accountsOf, closable, closeForGood, lockComputers, newBrowserValue } from "../../../src/features/accounts/accounts.ts";
 import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
+import { leavers } from "../../../src/features/money/store/leaving.ts";
 import { exchangeComputerKey, isTaken, repository } from "../../../src/features/accounts/repository.ts";
 import { alreadyText } from "../../../src/features/accounts/text-words.ts";
 import type { AccountView, SafetyView, Standing } from "../../../src/features/staff/staff.browser.ts";
@@ -269,7 +270,7 @@ it("bans the number that is on the account, though it changes at the same moment
 
 it("closes an account that is being deleted, and the ban outlives it", async () => {
   const { id, phoneNumber } = await person(), clock = new TestClock(new Date().toISOString());
-  const deps = { prisma: db, clock, files: new MemoryFileStore(), secret };
+  const deps = { prisma: db, clock, files: new MemoryFileStore(), secret, money: leavers(false, clock, db) };
   await db.deletionRequest.deleteMany();
   await requestDeletion(deps, id);
   expect((await open("theo", id)).standing.bans).toBe("ask");
@@ -297,7 +298,7 @@ async function waits(many: number) {
 }
 /** Someone signed in whose 14 days are over, and the job that finishes it. */
 async function due() {
-  const member = await signedIn(), clock = new TestClock(new Date().toISOString()), deps = { prisma: db, clock, files: new MemoryFileStore(), secret };
+  const member = await signedIn(), clock = new TestClock(new Date().toISOString()), deps = { prisma: db, clock, files: new MemoryFileStore(), secret, money: leavers(false, clock, db) };
   await db.deletionRequest.deleteMany();
   await requestDeletion(deps, member.id);
   // The wait signs them out. Someone who signs in at the last moment is signed in again.

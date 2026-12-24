@@ -10,6 +10,7 @@
   import Tile from "../../lib/ui/Tile.svelte";
   import Toast from "../../lib/ui/Toast.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickMoneyDeskWords } from "../../lib/words/moneydesk/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import AskAi, { type Sample as AskAiSample } from "./AskAi.svelte";
   import AskCard, { type Sample as AskSample } from "./AskCard.svelte";
@@ -20,8 +21,8 @@
   import { age, dayOf, partOfDay, timeOf, toReport, visit } from "./views.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
-  let { view, desk, sample, asked }: {
-    view: Shell; desk: DeskView;
+  let { view, desk, sample, asked, onagain = async () => {} }: {
+    view: Shell; desk: DeskView; /** Reads the page again. */ onagain?: () => Promise<void>;
     /** For the catalogue: the card of the first refund ask, and the Ask box. */ sample?: AskSample; asked?: AskAiSample;
   } = $props();
   const { locale } = getWords(), w = pickStaffWords(locale);
@@ -53,6 +54,11 @@
     asks = asks.flatMap(one => one.id !== after.ask.id ? [one] : after.refund?.waits ? [after.refund.waits] : []);
     said = { message: after.said, bad: !after.done };
     void tick().then(() => giveFocus(list, { preventScroll: true }));
+  };
+  const late: ComponentProps<typeof AskCard>["onlate"] = async ({ id }) => {
+    await onagain();
+    await tick();
+    return asks.some(one => one.id === id) ? null : pickMoneyDeskWords(locale).two.late;
   };
 </script>
 
@@ -88,7 +94,7 @@
     {#if asks.length}
       <h2>{w.secondYes.title}</h2>
       {#each asks as ask, i (ask.id)}
-        <AskCard {ask} now={desk.now} linked={finds} sample={i ? undefined : sample} blocked={!!open}
+        <AskCard {ask} now={desk.now} linked={finds} whole onlate={late} sample={i ? undefined : sample} blocked={!!open}
           bind:asking={() => open === ask.id, on => { if (on) open = ask.id; else if (open === ask.id) open = undefined; }} onanswered={answered} />
       {/each}
     {/if}

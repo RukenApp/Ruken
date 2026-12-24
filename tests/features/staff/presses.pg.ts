@@ -23,7 +23,7 @@ for (const file of readdirSync(folder).filter(name => name.endsWith(".drives.ts"
   drives.push(...(await import(new URL(file, folder).href)).drives);
 
 const origin = "https://example.test", jobs = POWERS.every_job;
-/** What a press leaves for after its answer. Here it is over before the answer is read. */
+/** What a press leaves for after its answer. Here it is over before `send` gives the answer back. */
 const later: Promise<void>[] = [];
 const root = { files, runInBackground: (task: () => Promise<void>) => { later.push(task()); }, auth: { baseURL: origin, secret: "test", production: false }, bans: { phoneKey: new Uint8Array(32).fill(9) }, play: {
   siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
@@ -80,12 +80,13 @@ describe("a staff press", () => {
     const event = { request, url, params, locals: { root, viewer: { userId, ageBand: "adult" },
       staff: job && { userId, sessionId: userId + "-staff", job, ticks, firstWeek: false, solo: true } } };
     const said = await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: () => route[method](event) });
-    await Promise.all(later.splice(0));
-    return said;
+    // The month's file is sent by that work, which goes on only while someone reads it.
+    const [read] = await Promise.all([said.body && said.arrayBuffer(), ...later.splice(0)]);
+    return new Response(read, said);
   }
 
   it.each(drives.map((drive, n) => ({ n, name: drive.press + " writes " + drive.action, drive })))("$n $name", async ({ drive }) => {
-    const { press, action, make, again, same, alone, later, room, limit, status = 200, by } = drive, power = presses.find(row => row.press === press)!.lines[action] as Power;
+    const { press, action, make, again, same, alone, later, room, limit, also = [], status = 200, by } = drive, power = presses.find(row => row.press === press)!.lines[action] as Power;
     const { params, body, stale, subject, why, detail, aiCallId } = await make(db, {});
     const before = await everything(db), allowed = jobs.filter(job => may(job, [], power)), who = by ?? allowed.at(-1)!, actorId = "job" + who;
 
@@ -108,7 +109,8 @@ describe("a staff press", () => {
     const response = await send(drive, params, who, body, once);
     expect([response.status, response.headers.get("cache-control")]).toEqual([status, "private, no-store"]);
     const lines = () => db.staffRecord.findMany({ where: { id: { notIn: seen } } });
-    const written = await lines();
+    const all = await lines(), written = all.filter(line => line.action === action);
+    expect(all.filter(line => line.action !== action).map(line => line.action).sort()).toEqual(also.toSorted());
     expect(written).toEqual([{
       id: expect.any(String), at: expect.any(Date), actor: "person", actorId, job: who, action, room: room ?? (press.includes("/games/") ? "games" : "reports"),
       subjectKind: subject?.kind ?? null, subjectId: subject?.id ?? null, why: why ?? null, doneAlone: false, aiCallId: aiCallId ?? null, detail: detail ?? null,
@@ -120,7 +122,7 @@ describe("a staff press", () => {
     if (again) return;
     await send(drive, params, who, body, once);
     expect(same ? [status] : [404, 409]).toContain((await send(drive, params, who, body)).status);
-    expect(await lines()).toHaveLength(1);
+    expect(await lines()).toHaveLength(1 + also.length);
     expect(await everything(db)).toEqual(after);
   });
 
@@ -129,7 +131,7 @@ describe("a staff press", () => {
 
   /** Someone whose job doesn't have the power, and the tick that gives it or opens more of the room. No tick gives the rest. */
   const TICKED: Partial<Record<Power, [StaffJob, Tick[]]>> = {
-    to_check: ["read_only", ["to_check"]], reports: ["read_only", ["safety"]], look_up: ["read_only", ["help"]], refund: ["read_only", ["help"]], refund_yes: ["read_only", ["money"]], every_job: ["checker", ["record"]] };
+    to_check: ["read_only", ["to_check"]], reports: ["read_only", ["safety"]], look_up: ["read_only", ["help"]], refund: ["read_only", ["help"]], refund_yes: ["read_only", ["money"]], money_see: ["checker", ["money"]], money_move: ["read_only", ["money"]], every_job: ["checker", ["record"]] };
   const LOST: Record<string, (userId: string) => Promise<unknown>> = {
     "is taken off staff": userId => db.staffMember.update({ where: { userId }, data: { endedAt: new Date() } }),
     "is paused": userId => db.staffMember.update({ where: { userId }, data: { pausedAt: new Date() } }),

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, it as test, spyOn } from "bun:test";
 import * as sentry from "@sentry/sveltekit";
 import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
+import { leavers } from "../../../src/features/money/store/leaving.ts";
 import { clearCases, settleCases } from "../../../src/features/childsafety/childsafety.ts";
 import { clearCase, settleCase } from "../../../src/features/childsafety/repository.ts";
 import { decidePage, lockPicture, pageEditor, returnLocked } from "../../../src/features/profiles/profiles.ts";
@@ -372,7 +373,7 @@ it("changes nothing for someone who was taken off staff after they were let in",
 });
 
 it("goes one way when a picture that is up is locked as its owner replaces it, removes it or is deleted", async () => {
-  const clock = new TestClock("2026-12-22T12:00:00Z"), deps = { prisma: db, clock, files, secret: "a-secret-long-enough-for-this" };
+  const clock = new TestClock("2026-12-22T12:00:00Z"), deps = { prisma: db, clock, files, secret: "a-secret-long-enough-for-this", money: leavers(false, clock, db) };
   for (let round = 0; round < 7; round++) {
     const kind = round % 2 ? "photo" : "banner", { key, seen } = await up(kind, round % 3 > 0), last = round === 6;
     if (last) { await requestDeletion(deps, "leo"); clock.advance(15 * DAY); }
@@ -388,7 +389,7 @@ it("goes one way when a picture that is up is locked as its owner replaces it, r
 });
 
 it("keeps a picture that was up when someone locks it as the account is being deleted", async () => {
-  const clock = new TestClock("2026-12-22T12:00:00Z"), deps = { prisma: db, clock, files, secret: "a-secret-long-enough-for-this" };
+  const clock = new TestClock("2026-12-22T12:00:00Z"), deps = { prisma: db, clock, files, secret: "a-secret-long-enough-for-this", money: leavers(false, clock, db) };
   const first = await up("photo", false), late = await up("banner");
   expect(await lockSeen(rae, first.seen)).toBe(204);
   await requestDeletion(deps, "leo");
@@ -475,7 +476,7 @@ it("lets no other press, upload, removal or job change a locked picture", async 
 });
 
 it("keeps the file of a picture that was up, whatever its owner does to the page and whatever cleans up after", async () => {
-  const clock = new TestClock("2026-12-22T12:00:00Z"), deps = { prisma: db, clock, files, secret: "a-secret-long-enough-for-this" };
+  const clock = new TestClock("2026-12-22T12:00:00Z"), deps = { prisma: db, clock, files, secret: "a-secret-long-enough-for-this", money: leavers(false, clock, db) };
   for (const kind of ["photo", "banner"] as const) for (const checked of [true, false]) {
     const { id, key, seen } = await up(kind, checked);
     expect(await lockSeen(rae, seen)).toBe(204);
@@ -592,7 +593,7 @@ it("gives a report on their page what is up for those who may lock it, and never
 });
 
 it("keeps the case and its file when the account is deleted, before or while it is locked", async () => {
-  const clock = new TestClock("2026-12-22T12:00:00Z"), deps = { prisma: db, clock, files, secret: "a-secret-long-enough-for-this" };
+  const clock = new TestClock("2026-12-22T12:00:00Z"), deps = { prisma: db, clock, files, secret: "a-secret-long-enough-for-this", money: leavers(false, clock, db) };
   const first = await locked(), late = await waiting("banner");
   await requestDeletion(deps, "leo");
   clock.advance(15 * DAY);
@@ -615,7 +616,7 @@ it("keeps the case and its file when the account is deleted, before or while it 
 });
 
 it("keeps the picture of a wrong call whose page is gone for 7 days, and never deletes one that was reported or still waits", async () => {
-  const clock = new TestClock("2026-12-22T12:00:00Z"), deps = { prisma: db, clock, files, secret: "a-secret-long-enough-for-this" };
+  const clock = new TestClock("2026-12-22T12:00:00Z"), deps = { prisma: db, clock, files, secret: "a-secret-long-enough-for-this", money: leavers(false, clock, db) };
   const wrong = await locked(), late = await locked("banner"), mia = await waiting("photo", { ownerId: "mia" });
   expect(await held(rae, mia.id, lock)).toBe(204);
   const unanswered = await db.childSafetyCase.findFirstOrThrow({ where: { uploaderId: "mia" } });
@@ -736,7 +737,7 @@ it("keeps everything about a picture that was locked twice while either lock sta
 });
 
 it("refuses a wrong call that doesn't say what the page showed, or says what is no longer so", async () => {
-  const clock = new TestClock("2026-12-22T12:00:00Z"), deps = { prisma: db, clock, files, secret: "a-secret-long-enough-for-this" };
+  const clock = new TestClock("2026-12-22T12:00:00Z"), deps = { prisma: db, clock, files, secret: "a-secret-long-enough-for-this", money: leavers(false, clock, db) };
   const { id, key, row } = await locked(), late = await locked("banner");
   const same = async (what: string) => {
     // A press that got as far as looking at the page leaves the move to be marked as finished again, and nothing else.
@@ -762,7 +763,7 @@ it("refuses a wrong call that doesn't say what the page showed, or says what is 
 });
 
 it("clears a wrong call whose account was deleted during the 7 days, with the picture that had gone back", async () => {
-  const clock = new TestClock("2026-12-22T12:00:00Z"), deps = { prisma: db, clock, files, secret: "a-secret-long-enough-for-this" };
+  const clock = new TestClock("2026-12-22T12:00:00Z"), deps = { prisma: db, clock, files, secret: "a-secret-long-enough-for-this", money: leavers(false, clock, db) };
   const { key, row } = await locked();
   expect(await wrongCall(row.id)).toBe(200);
   await requestDeletion(deps, "leo");
@@ -1169,7 +1170,7 @@ it("goes one way when a lock and another press, a removal or the deletion land a
     } else expect(won).toBe(409);
     expect(await db.childSafetyCase.count({ where: { subjectId: id } })).toBe(row ? 1 : 0);
   }
-  const clock = new TestClock("2026-12-22T12:00:00Z"), deps = { prisma: db, clock, files, secret: "a-secret-long-enough-for-this" };
+  const clock = new TestClock("2026-12-22T12:00:00Z"), deps = { prisma: db, clock, files, secret: "a-secret-long-enough-for-this", money: leavers(false, clock, db) };
   const { id } = await waiting();
   await requestDeletion(deps, "leo");
   clock.advance(15 * DAY);
@@ -1604,7 +1605,7 @@ it("keeps the locked copy for the next run when the transaction runs out while t
 
 it("puts an unreported case first in the Owner's rooms, and in nobody else's", async () => {
   const pages = ["/staff/desk", "/staff/find", "/staff/child-safety", "/staff/held"];
-  const shell = (staff: Staff) => shellOf(pages)({ staff, viewer: { name: staff.userId } } as never);
+  const shell = (staff: Staff) => shellOf(pages)({ staff, viewer: { name: staff.userId }, open: () => true } as never);
   expect(await shell(ava)).toMatchObject({ unreported: null, rooms: [{ id: "desk" }, { id: "find" }, { id: "child_safety" }, { id: "held" }] });
   const { row } = await locked(), second = await locked("banner");
   expect(await shell(ava)).toMatchObject({ unreported: { count: 2, since: row.lockedAt.toISOString() }, rooms: [{ id: "child_safety" }, { id: "desk" }, { id: "find" }, { id: "held" }] });

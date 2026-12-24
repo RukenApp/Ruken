@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it as test, spyOn } from "bun:test";
 import * as sentry from "@sentry/sveltekit";
 import { readFileSync } from "node:fs";
 import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
+import { leavers } from "../../../src/features/money/store/leaving.ts";
 import { makerPage, mediaAccess, outgoing, pageEditor, refuseHeld, showHeld } from "../../../src/features/profiles/profiles.ts";
 import { editorRepository, profileRepository } from "../../../src/features/profiles/repository.ts";
 import type { Decider } from "../../../src/features/actions/actions.ts";
@@ -730,7 +731,7 @@ it("leaves no file and no row when the account is deleted while a picture is bei
   const later = new TestClock("2026-12-22T12:00:00Z");
   await requestDeletion({ prisma: db, clock: later }, "member");
   later.advance({ hours: 24 * 15 });
-  expect(await purgeDueAccounts({ prisma: db, clock: later, files, secret: "test-secret-that-is-long-enough" })).toBe(1);
+  expect(await purgeDueAccounts({ prisma: db, clock: later, files, secret: "test-secret-that-is-long-enough", money: leavers(false, later, db) })).toBe(1);
   finish();
   expect(await done).toBeNull();
   expect([files.keys(), await db.mediaCheck.count()]).toEqual([[], 0]);
@@ -760,7 +761,7 @@ it("lets an upload end while its account is being deleted, and neither waits for
       await released;
     }, { timeout: 30_000 });
   });
-  const purge = purgeDueAccounts({ prisma: db, clock: later, files, secret: "test-secret-that-is-long-enough" });
+  const purge = purgeDueAccounts({ prisma: db, clock: later, files, secret: "test-secret-that-is-long-enough", money: leavers(false, later, db) });
   await stuck(1);
   finish();
   await stuck(2);

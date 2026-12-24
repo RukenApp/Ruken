@@ -1,16 +1,17 @@
 import { listingReasons, reasonsFor, type Fix } from "../checks/checks.browser.ts";
+import { csvCell, csvFile } from "../../lib/csv.ts";
 import type { StaffWords } from "../../lib/words/staff/index.ts";
 import { pickGetHelpWords } from "../../lib/words/gethelp/index.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
-import { dollars, pageReasons } from "./views.ts";
+import { dollars, monthOf, pageReasons } from "./views.ts";
 import type { RecordLine, RecordShow } from "../record/record.browser.ts";
-import { SECOND_YES, type AskKind } from "./rooms/asks.browser.ts";
+import { SECOND_YES } from "./rooms/asks.browser.ts";
 
 // What a line of the record says. The screen and the saved file are both made here, so the file can hold nothing more.
 
 /** A line as the server hands it out. It has names and codes, and no id but its own. */
 export type RoomLine = Pick<RecordLine, "id" | "at" | "actor" | "actorName" | "job" | "action" | "room" | "why" | "doneAlone"> & {
-  /** `name` is the person or game, the game a post is on, or a switch's key. It is null when that is gone. */
+  /** `name` is the person or game, the game a post is on, a switch's key, or a month as 2026-11. It is null when that is gone. */
   about: { kind: string; name: string | null } | null;
   /** The job or the tick a line about the team gave or took, as its code. */
   gave?: string;
@@ -57,16 +58,21 @@ export const DID = {
   "staff.add": "added", "staff.job": "job", "staff.reset": "reset", "staff.pause": "paused", "staff.let_back": "letIn", "staff.alone": "alone", "staff.end": "tookOff",
   "staff.tick": "ticked", "staff.untick": "unticked", "staff.put_back": "returned", "staff.look_over": "agreed",
   "practice.call": "practised", "how.edit": "page", "how.take": "tookChange", "how.leave": "leftChange", "refund.done": "refund", "refund.also": "refundToo", "refund.refused": "refundNo", "refund.ask": "asked", "owner.away": "away",
+  "month.check": "monthChecked", "month.file": "savedBooks", "month.final": "monthClosed",
 } as const satisfies Record<string, keyof StaffWords["record"]["did"]>;
 /** The other sentence of an action that can be a yes or a no. */
 const DISAGREED: Partial<Record<string, keyof StaffWords["record"]["did"]>> = { "ai.spot_check": "disagreedAi", "staff.look_over": "disagreed", "owner.away": "home" };
 
-/** The kind of ask a line in each room is about, as `KINDS` says. An ask in Set up is about a switch, whose name is its kind. */
-export const ASKED_IN: Readonly<Record<string, AskKind>> = { safety: "ban", find: "refund", ai: "ai_limit" };
+type Asked = keyof StaffWords["record"]["asks"];
+/**
+ * The kind of ask a line in each room is about, as `KINDS` says. An ask in Set up is about a switch, whose name is its kind. A room for money has
+ * more than one kind, so what it is about tells which.
+ */
+export const ASKED_IN: Readonly<Record<string, Asked>> = { safety: "ban", find: "refund", ai: "ai_limit" }, ASKED_ABOUT: Readonly<Record<string, Asked>> = { month: "money_final" };
 const ASKS: readonly string[] = ["ask.make", "ask.refuse", "ask.take_back", "refund.ask"];
 /** What a line about an ask says was asked for, or undefined for any other line. `about` is the person, or the amount of a limit. */
 export function askedFor({ action, room, about: thing }: Pick<RoomLine, "action" | "room"> & Partial<Pick<RoomLine, "about">>, about: string, w: StaffWords) {
-  const kind = ASKS.includes(action) ? own(ASKED_IN, room) ?? SECOND_YES.find(name => thing?.kind === "switch" && thing.name === name) : undefined;
+  const kind = ASKS.includes(action) ? own(ASKED_ABOUT, thing?.kind ?? "") ?? own(ASKED_IN, room) ?? SECOND_YES.find(name => thing?.kind === "switch" && thing.name === name) : undefined;
   const asked = kind && w.record.asks[kind];
   return typeof asked === "function" ? asked(about) : asked;
 }
@@ -92,8 +98,9 @@ function reasonOf({ code, part }: RoomLine["reasons"][number], w: StaffWords, ki
 export function told(line: RoomLine, w: StaffWords) {
   const r = w.record, { about } = line;
   const who = line.actor === "person" ? line.actorName ?? w.shell.left : w.shell[line.actor];
-  // A switch is named by its key.
-  const name = about?.kind === "switch" ? own<{ title: string }>({ ...w.setUp.switches, ...w.setUp.looks.switches }, about.name ?? "")?.title ?? null : about?.name ?? null;
+  // A switch is named by its key, and a month by its number.
+  const name = about?.kind === "switch" ? own<{ title: string }>({ ...w.setUp.switches, ...w.setUp.looks.switches }, about.name ?? "")?.title ?? null
+    : about?.kind === "month" && about.name ? monthOf(about.name + "-15", w.locale) : about?.name ?? null;
   const amount = line.cents === undefined ? null : dollars(line.cents, w.locale);
   const subject = amount !== null ? line.action === "ai.limit" ? amount : r.limitOf(amount) : !about ? "" : (own(r.about, about.kind) ?? r.about.other)(name);
   const did = line.agreed === false && DISAGREED[line.action] || own(DID, line.action), sentence = did && r.did[did];
@@ -129,13 +136,6 @@ export function codesFor(typed: string, w: StaffWords) {
   };
 }
 
-const FORMULA = /(^|[;,\t])([\s"']*)(?=[=+\-@＝＋－＠])/g;
-/**
- * One cell. A spreadsheet runs a cell that starts with one of these signs, so each gets an apostrophe before it. That goes
- * for one after a semicolon or a comma too, because a spreadsheet set up for another language may split there.
- */
-const cell = (value: string) => '"' + value.replace(/[\p{Cc}\u2028\u2029]+/gu, " ").replace(FORMULA, "$1$2'").replaceAll('"', '""') + '"';
-
 /** The lines as a file for a spreadsheet, with the words the screen has. */
 export function fileOf(lines: RoomLine[], w: StaffWords) {
   const { columns } = w.record, names = Object.keys(columns) as (keyof typeof columns)[];
@@ -143,6 +143,5 @@ export function fileOf(lines: RoomLine[], w: StaffWords) {
     const { said, ...rest } = told(line, w), row = { ...rest, at: line.at, action: said };
     return names.map(name => row[name]);
   });
-  // The mark at the start tells Excel the letters are UTF-8.
-  return "\uFEFF" + [names.map(name => columns[name]), ...rows].map(row => row.map(cell).join(",") + "\r\n").join("");
+  return csvFile([names.map(name => columns[name]), ...rows].map(row => row.map(csvCell)));
 }

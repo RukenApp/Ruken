@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from "bun:test";
 import { purgeDueAccounts, requestDeletion, restoreOnSignIn } from "../../../src/features/accounts/deletion.ts";
+import { leavers } from "../../../src/features/money/store/leaving.ts";
 import { checksRepository, createChecks } from "../../../src/features/checks/checks.ts";
 import { lockGameFile, settleCase } from "../../../src/features/childsafety/repository.ts";
 import { fileIdOf, finishRemovals } from "../../../src/features/games/games.ts";
@@ -112,7 +113,7 @@ async function waitsOn(id: string) {
 /** The part of the hourly job that deletes what had to stay. */
 const hourly = () => databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => { await finishRemovals(files, clock); return new Response(); } });
 
-const purge = () => purgeDueAccounts({ prisma: db, clock, files, secret: "test-secret-that-is-long-enough" });
+const purge = () => purgeDueAccounts({ prisma: db, clock, files, secret: "test-secret-that-is-long-enough", money: leavers(false, clock, db) });
 async function due(userId: string) {
   await requestDeletion({ prisma: db, clock }, userId);
   clock.advance(15 * DAY_MS);

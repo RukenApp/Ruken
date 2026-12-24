@@ -193,7 +193,7 @@ A tick here means written and joined on one branch. **Nothing of Slice 9 is on `
 - **The Slice 9 end:** the fresh walk, the design round and the owner's own walk.
 
 **Slice 10: Maker money** (V1 roadmap slice 5, money model)
-- [ ] Splits: who shares a game's money and in what shares
+- [ ] Splits: who shares a game's money and in what shares. Asking, the public page and the Privacy line are shut in production by one gate, `SHARES_SINCE`, until the owner gives the day. After Units F1 and D3 are joined, F1's Money page places D3's `ShareAsks` first and one `SharesCard` for each studio, and the journey finds the ask from the Studio's home. In the join with Unit J, `hasMoney()` keeps E1's version, which counts any share in someone else's studio, and `accounts.ts` keeps what E1 and D2 changed
 - [ ] The ledger, the members' pool by play time, monthly statements: half of every membership goes into that pool; Ruken keeps 30% of each extras sale (owner, 2026-12-11 19:33 UTC)
 - [ ] Connect your bank, what you're owed, payouts through Coinflow ($25 minimum; to a bank where Coinflow pays out, else USDC to a wallet; owner card 2026-12-05 17:25 UTC), the staff money screens with a second person
 - [ ] The public split page and questions about a line

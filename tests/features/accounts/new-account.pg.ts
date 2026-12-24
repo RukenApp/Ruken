@@ -234,11 +234,11 @@ describe("an account that isn't new", () => {
   });
 
   it("is looked for in every column that holds an id the database doesn't check, so one added later is thought about here", async () => {
-    // An id an outside service made, or the id of an AI call, names no account, so those columns are left out.
+    // An id an outside service made, or the id of an AI call, names no account, and neither does a date, so those columns are left out.
     const loose = await db.$queryRaw<{ name: string }[]>`
       SELECT c.table_name || '.' || c.column_name AS name FROM information_schema.columns c
       WHERE c.table_schema = current_schema() AND c.column_name ~ '((^|_)(ids?|by)|Ids?|By)$' AND c.column_name !~* 'provider|stripe|transaction|aiCall|delivery'
-        AND NOT (c.column_name = 'id') AND NOT EXISTS (SELECT 1 FROM pg_constraint k JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = ANY (k.conkey)
+        AND c.data_type NOT LIKE 'timestamp%' AND NOT (c.column_name = 'id') AND NOT EXISTS (SELECT 1 FROM pg_constraint k JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = ANY (k.conkey)
           WHERE k.contype = 'f' AND k.conrelid = format('%I', c.table_name)::regclass AND a.attname = c.column_name)`;
     // These can name someone who only joined, and `removeNewAccount` asks for each. A credential's own id goes with its account.
     const asked = ["Account.accountId", "AiCall.subjectId", "ChildSafetyCase.uploaderId", "StaffAsk.subjectId", "StaffNote.subjectId", "StaffRecord.subjectId"];
@@ -246,14 +246,16 @@ describe("an account that isn't new", () => {
     const staff = [
       "AccountHold.liftedById", "AccountHold.madeById", "AccountStrike.givenById", "AccountStrike.liftedById", "AiBudget.changedById", "AiCall.askedById", "AiFlag.decidedById",
       "AiSpotCheck.checkedById", "Appeal.decidedById", "Appeal.firstCallById", "ChildSafetyCase.lockedById", "ChildSafetyCase.notHarmById",
-      "ChildSafetyCase.reportedById", "GameStoreOff.byId", "HeldPost.decidedById", "ListingCheck.byId", "MediaCheck.decidedById", "PageTakedown.byId", "PageTakedown.liftedById", "StaffAsk.answeredById",
+      "ChildSafetyCase.reportedById", "GameStoreOff.byId", "HeldPost.decidedById", "ListingCheck.byId", "MediaCheck.decidedById", "MonthCheck.byId", "PageTakedown.byId", "PageTakedown.liftedById", "StaffAsk.answeredById",
       "StaffAsk.askedById", "StaffAway.coverId", "StaffHowTo.changedById", "StaffHowToSuggestion.decidedById", "StaffLookOver.byId", "StaffMember.addedById",
-      "StaffNote.byId", "StaffRecord.actorId", "StaffSwitch.byId", "StaffTick.givenById",
+      "StaffNote.byId", "StaffRecord.actorId", "StaffSwitch.byId", "StaffTick.givenById", "StatementQuestion.answeredById",
+      "MoneyHold.byId", "PayRun.createdById", "RukenReserve.byId", "RukenWay.byId",
     ];
-    // These name something else: a game, a theme, a post, a maker's extra or achievement, a checkout, a session, or what someone's appeal is about, which names them by a key.
+    // These name something else: a game, a theme, a post, a maker's extra or achievement, a checkout, a payment, a session, a staff ask, a way to be paid, or what someone's appeal is about, which names them by a key.
     // A look at someone's name, or a card about it, has their own id for the thing, and says whose it is in a column the database checks.
     const others = ["AiFlag.thingId", "AiLook.thingId", "Appeal.subjectId", "ChildSafetyCase.subjectId", "Game.publicId", "GitHubInstallation.installationId", "HeldPost.postId",
-      "ListingCheck.listingId", "MakerPage.themeId", "MembershipStart.checkoutIntentId", "StaffLookOver.recordId", "StaffSession.memberSessionId", "StripeFeeRow.incurredBy"];
+      "ListingCheck.listingId", "MakerPage.themeId", "MembershipStart.checkoutIntentId", "MoneyBack.refId", "MoneyIn.paymentId", "MoneyIn.sourceId", "StaffLookOver.recordId",
+      "StaffSession.memberSessionId", "StripeFeeRow.incurredBy", "StudioLine.refId", "MoneyHold.askId", "PayRun.askId", "Payout.wayId"];
     expect(loose.map(({ name }) => name).sort()).toEqual([...asked, ...staff, ...others].sort());
   });
 });

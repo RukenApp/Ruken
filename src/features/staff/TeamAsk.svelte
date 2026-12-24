@@ -8,6 +8,7 @@
   import FieldError from "../../lib/ui/FieldError.svelte";
   import TextArea from "../../lib/ui/TextArea.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickMoneyDeskWords } from "../../lib/words/moneydesk/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import type { Tick } from "./jobs.ts";
@@ -21,7 +22,7 @@
     says: string;
     onsend: (change: object) => void; onclose: () => void;
   } = $props();
-  const words = pickStaffWords(getWords().locale), w = words.person;
+  const { locale } = getWords(), words = pickStaffWords(locale), w = words.person, pays = pickMoneyDeskWords(locale).tick;
   const start = untrack(() => picked);
   let job = $state(start?.job ?? ""), reason = $state(start?.reason ?? ""), typed = $state(start?.typed ?? ""), noWhy = $state(false), language = $state(false);
 
@@ -31,10 +32,12 @@
     return { value, title: words.jobs[value].name, line: now ? w.now : lead ? words.team.adding.lead : words.jobs[value].line, off: now || lead };
   }));
   const reasons = OFF_REASONS.map(value => ({ value, title: w.offReasons[value] }));
+  /** The tick that lets someone move money says so, and whose money they can't. */
+  const moves = $derived(ask.do === "tick" && ask.tick === "money" && !!view.pays);
   const newJob = $derived(ADDED_JOBS.find(one => one === job));
   const card = $derived({
     job: { title: w.changing(name), line: w.changeLine, go: newJob ? w.make(name, words.jobs[newJob].name) : w.change },
-    tick: { title: ask.do === "tick" ? w.tick(words.ticks[ask.tick].name, name) : "", line: w.tickLine, go: w.tickYes },
+    tick: moves ? { title: pays.ask(name), line: w.tickLine, go: pays.yes(name) } : { title: ask.do === "tick" ? w.tick(words.ticks[ask.tick].name, name) : "", line: w.tickLine, go: w.tickYes },
     reset: { title: w.reset(name), line: w.resetLine, go: w.resetGo },
     pause: { title: w.pausing(name), line: w.pauseLine, go: w.pauseGo(name) },
     alone: { title: words.firstWeek.aloneAsk(name), line: words.firstWeek.aloneLine, go: words.firstWeek.aloneYes(name) },
@@ -54,7 +57,7 @@
 </script>
 
 <Card open scrolls beside look="solid" title={card.title} busy={saving} holdsWords={!!typed.trim()} onlanguage={() => language = true} {onclose}>
-  {#if ask.do === "tick"}<p>{words.ticks[ask.tick].line}.</p>{/if}
+  {#if ask.do === "tick"}<p>{moves ? pays.does(name) : words.ticks[ask.tick].line + "."}</p>{/if}
   <p>{card.line}</p>
   {#if ask.do === "job" || ask.do === "end"}
     <div class="choices" inert={saving}>

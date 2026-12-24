@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, setDefaultTimeou
 import { GAMES, MAKERS, MEMBERS, seed } from "../../../scripts/seed-preview.ts";
 import { beginDeletion, finishDeletion } from "../../../src/features/accounts/repository.ts";
 import { sweepLooks } from "../../../src/features/looks/looks.ts";
+import { leavers } from "../../../src/features/money/store/leaving.ts";
 import { setAiLimit, wantLook } from "../../../src/features/record/record.ts";
 import { answerReview, reviewRepository, saveReview } from "../../../src/features/reviews/reviews.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
@@ -183,7 +184,7 @@ it.each(["first", "second"] as const)("a look that finds harm meets the purge of
   await reads.promise;
   await beginDeletion(db, by, null, clock.epochMs() - 1, now());
   const request = await db.deletionRequest.findFirstOrThrow({ where: { userId: by } });
-  const look = () => { goesOn.resolve(); return looking; }, purge = () => finishDeletion(db, request.id, by, now(), "test");
+  const look = () => { goesOn.resolve(); return looking; }, purge = () => finishDeletion(db, request.id, by, now(), "test", [], leavers(false, clock, db).closeMoney);
   if (order === "first") {
     // The purge finds that the Owner has no case yet, and leaves all as it was for its next run.
     expect(await meet(id, purge, look)).toEqual(["waits", 1]);

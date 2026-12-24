@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, setDe
 import { GAMES, HELP_MESSAGES, MEMBERS, REVIEWS, seed } from "../../../scripts/seed-preview.ts";
 import { beginDeletion, cancelDeletion, finishDeletion } from "../../../src/features/accounts/repository.ts";
 import { lockWords } from "../../../src/features/childsafety/childsafety.ts";
+import { leavers } from "../../../src/features/money/store/leaving.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
 import { decideHidden, waitingCounts } from "../../../src/features/staff/repository.ts";
 import { decide as decideHelp } from "../../../src/features/gethelp/gethelp.ts";
@@ -513,7 +514,7 @@ describe("a decision on a post while an account it is about is being deleted", (
     const { id } = await db.heldPost.create({ data: { kind: "talk", postId: talkId, aiCallId: "none", hiddenAt: ago(1) } });
     await leave(leaving);
     const request = await db.deletionRequest.findFirstOrThrow({ where: { userId: leaving, purgedAt: null } });
-    expect(await meet(talkId, () => decide(id, true), () => finishDeletion(db, request.id, leaving, later(15), "test"))).toEqual([{ writer: leaving, reason: "scam" }, true]);
+    expect(await meet(talkId, () => decide(id, true), () => finishDeletion(db, request.id, leaving, later(15), "test", [], leavers(false, undefined, db).closeMoney))).toEqual([{ writer: leaving, reason: "scam" }, true]);
     expect([await db.talk.count({ where: { id: talkId } }), await db.talkReport.count({ where: { userId: leaving } }), await status(leaving)]).toEqual([0, 0, "deleted"]);
     expect(await db.heldPost.findUniqueOrThrow({ where: { id } })).toMatchObject({ decision: "kept_hidden", decidedById: rae });
   });

@@ -97,7 +97,8 @@
 <style>
   .code { display: grid; gap: var(--space-3); width: 100%; }
   .label { font: var(--weight-strong) var(--text-md) / 1 var(--font-text); }
-  .boxes { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, var(--code-box))); justify-content: center; gap: var(--space-2); }
+  /* Six boxes in a narrow card can be drawn lower than a finger needs, and what is pressed is the whole row. */
+  .boxes { position: relative; display: grid; align-content: center; min-height: var(--target-small); grid-template-columns: repeat(6, minmax(0, var(--code-box))); justify-content: center; gap: var(--space-2); }
   input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; font-size: var(--text-lg); caret-color: transparent; cursor: text; }
   .box { display: grid; place-items: center; aspect-ratio: 1; border-radius: var(--radius-field); background: var(--field-bg); color: var(--field-ink); font: var(--weight-strong) var(--text-xl) / 1 var(--font-text); }
   .cur { box-shadow: 0 0 0 var(--ring-width) var(--pay-light); }

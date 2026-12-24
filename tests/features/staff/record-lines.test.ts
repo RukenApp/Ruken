@@ -1,7 +1,6 @@
 import { expect, it } from "bun:test";
 import { STRIKE_REASONS } from "../../../src/features/accounts/accounts.browser.ts";
 import { REFUSAL_REASONS } from "../../../src/features/profiles/checks.ts";
-import type { AskKind } from "../../../src/features/staff/rooms/asks.browser.ts";
 import { KINDS } from "../../../src/features/staff/rooms/asks.ts";
 import { ASKED_IN, codesFor, DID, fileOf, told, type RoomLine } from "../../../src/features/staff/record-lines.ts";
 import { pickStaffWords } from "../../../src/lib/words/staff/index.ts";
@@ -88,6 +87,10 @@ it.each([
   [{ action: "refund.done", about: { kind: "account", name: "Dana" } }, "Theo refunded Dana"],
   [{ action: "refund.also", about: { kind: "account", name: "Dana" } }, "Theo also pressed refund for Dana"],
   [{ action: "refund.refused", about: { kind: "account", name: "Dana" } }, "Theo tried to refund Dana, but the payment couldn't go back"],
+  [{ action: "month.check", about: { kind: "month", name: "2026-11" } }, "Theo checked November 2026 against Coinflow"],
+  [{ action: "ask.make", about: { kind: "month", name: "2026-11" } }, "Theo asked for a second yes: close November 2026"],
+  [{ action: "month.file", about: { kind: "month", name: "2026-11" } }, "Theo saved the books of November 2026 as a file"],
+  [{ action: "month.final", about: { kind: "month", name: "2026-11" } }, "Theo said yes to closing November 2026"],
   [{ action: "owner.away", about: null, agreed: true }, "Theo went away"],
   [{ action: "owner.away", about: null, agreed: false }, "Theo came back"],
   [{ action: "ask.make", room: "ai", about: null, cents: 60_000 }, "Theo asked for a second yes: raise the AI limit to $600.00"],
@@ -102,8 +105,8 @@ it.each([
   expect(told(line(rest), w).said).toBe(said);
 });
 
-it("knows the kind of ask by the room its line is under", () => {
-  for (const [kind, { room }] of Object.entries(KINDS)) expect(ASKED_IN[room]).toBe(room === "set_up" ? undefined : kind as AskKind);
+it("knows the kind of ask by the room its line is under, or by what it is about", () => {
+  for (const [kind, { room, money }] of Object.entries(KINDS)) expect(ASKED_IN[room]).toBe(room === "set_up" || money ? undefined : kind as (typeof ASKED_IN)[string]);
 });
 
 it("says why, with the words of the reasons that were picked", () => {

@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path/posix";
 import { slashed } from "../../../scripts/paths.ts";
 import { consentRoute } from "../../../src/features/shell/consent-routes.ts";
+import { machineRoute } from "../../../src/features/shell/machine-routes.ts";
 
 it("classifies every page and endpoint, including server-only routes", () => {
   const files = readdirSync("src/routes", { recursive: true, encoding: "utf8" }).map(path => slashed(path));
@@ -15,7 +16,7 @@ it("classifies every page and endpoint, including server-only routes", () => {
   expect(consentRoute("/make/[game]/playtesters")).toBe("show");
   expect(consentRoute("/p/[token]")).toBe("machine");
   for (const id of ["/staff", "/staff/games", "/staff/games/[slug]", "/staff/reports", "/staff/reports/[slug]",
-    "/studio", "/make", "/make/new", "/make/[game]/[question=question]", "/make/[game]/agreement", "/make/[game]", "/make/[game]/play", "/make/[game]/report",
+    "/studio", "/studio/money", "/studio/money/statements/[statement=id]", "/make", "/make/new", "/make/[game]/[question=question]", "/make/[game]/agreement", "/make/[game]", "/make/[game]/play", "/make/[game]/report",
     "/make/[game]/check", "/make/[game]/page", "/make/[game]/page/post", "/make/[game]/clips", "/make/[game]/numbers", "/make/[game]/store", "/make/[game]/store/new", "/make/[game]/store/[extra=id]", "/make/[game]/store/[extra=id]/[step=extrastep]",
     "/make/[game]/achievements", "/make/[game]/achievements/new", "/make/[game]/achievements/[award=id]", "/make/[game]/achievements/[award=id]/[step=awardstep]", "/make/[game]/kit", "/legal/maker-agreement",
     "/make/page", "/make/page/[room]", "/make/page/links", "/make/page/links/[link]",
@@ -26,8 +27,9 @@ it("classifies every page and endpoint, including server-only routes", () => {
   expect(routes.has("/feed")).toBe(true);
   for (const id of routes) {
     const expected = /^\/(privacy$|cookies$|parent\/|play\/)/.test(id) ? "defer"
-      : /^\/(api\/|p\/|out\/|jobs\/|webhooks\/|health|make\/github(?:\/callback)?$|media\/|errors-check$|robots\.txt$|sitemap\.xml$)/.test(id) ? "machine" : "show";
-    expect(consentRoute(id), id).toBe(expected);
+      : /^\/(api\/|p\/|out\/|jobs\/|webhooks\/|health|make\/github(?:\/callback)?$|studio\/money\/pay\/(?:done|test-form)$|media\/|errors-check$|robots\.txt$|sitemap\.xml$)/.test(id) ? "machine" : "show";
+    // Frame never shows on a machine's address, so only the server's list has to know them all.
+    expect(machineRoute(id) ? "machine" : consentRoute(id), id).toBe(expected);
   }
 });
 
@@ -77,17 +79,19 @@ it.each([
   expect(consentRoute(id)).toBe("machine");
 });
 
+it.each(["/studio/money/pay", "/studio/money/pay/add", "/studio/money/tax", "/studio/money/shares", "/studio/money/shares/[ask=id]", "/[handle=at]/money"])("shows the consent choice in %s", id => expect(consentRoute(id)).toBe("show"));
+
 it.each(["/settings/people", "/settings/friends", "/settings/video", "/make/page/banner", "/make/page/sections"])(
   "shows the consent choice in %s", id => expect(consentRoute(id)).toBe("show"),
 );
 
 it.each([
   "/held", "/staff/sign-in", "/staff/desk", "/staff/find", "/staff/accounts/[id=id]", "/staff/reports/page/[handle]",
-  "/staff/held", "/staff/safety", "/staff/record", "/staff/set-up", "/staff/ai", "/staff/owner", "/staff/people",
+  "/staff/held", "/staff/safety", "/staff/record", "/staff/set-up", "/staff/ai", "/staff/money", "/staff/money/close", "/staff/owner", "/staff/people",
   "/staff/people/[id=id]", "/staff/first-week", "/staff/practice", "/staff/how", "/staff/how/[page]",
 ])("shows the consent choice in %s", id => expect(consentRoute(id)).toBe("show"));
 
-it.each(["/staffing", "/held/other"])("does not know %s, which only starts like a staff or held page", id => {
+it.each(["/staffing", "/studios", "/newsroom", "/held/other"])("does not know %s, which only starts like a page it knows", id => {
   expect(consentRoute(id)).toBeUndefined();
 });
 

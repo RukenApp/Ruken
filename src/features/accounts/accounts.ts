@@ -8,8 +8,9 @@ import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { bannedPhoneKey } from "../../lib/server/keys.ts";
 import { isMadeUpNumber } from "../../lib/server/text.ts";
 import { birthdayOf, database, repository, standingRows } from "./repository.ts";
-import { DELETION_WAIT_DAYS, requestDeletion, restoreOnSignIn, purgeDueAccounts } from "./deletion.ts";
-import { createAuth, sessionInfo, CLIENT_IP_HEADER } from "./auth.ts";
+import { DELETION_WAIT_DAYS, requestDeletion, restoreOnSignIn, purgeDueAccounts, type LeaverMoney } from "./deletion.ts";
+import { createAuth, sessionInfo, CLIENT_IP_HEADER, SIGNED_IN_HEADER } from "./auth.ts";
+import type { CodeWent } from "./changed-hands.ts";
 import { cookiePolicy } from "./cookies.ts";
 import { createParentAsks, readParentAskLimits } from "./parent-asks.ts";
 import { DiditAgeVerifier } from "./didit.ts";
@@ -23,7 +24,7 @@ import * as computers from "./computer-keys.ts";
 
 export * from "./accounts.browser.ts";
 export { textCountryOpenThenForget } from "./opening-text.ts";
-export { forgetOldSignInTries, closable, closeForGood, heldAt, lockComputers, staffRolesOf, undoHold, undoStrike, type StandingRefusal } from "./repository.ts";
+export { forgetOldSignInTries, closable, closeForGood, heldAt, lockComputers, staffRolesOf, startPurge, stopSelling, undoHold, undoStrike, type StandingRefusal } from "./repository.ts";
 export * from "./cookies.ts";
 export * from "./forward.ts";
 export { PUBLIC_AUTH_PATHS, CLIENT_IP_HEADER, PUBLIC_ROUTE_HEADER } from "./auth.ts";
@@ -55,19 +56,21 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
   const pending = { db, clock, secret };
   const verifier = production ? new DiditAgeVerifier(root.ageCheck, clock) : new FakeAgeVerifier();
   let instance: ReturnType<typeof createAuth> | undefined;
+  let resetWent: Promise<CodeWent> | null = null;
   function auth() {
     if (!secret) throw new Error("Authentication unavailable");
     return instance ??= createAuth({
       ...root.auth, prisma: db, clock, texter: root.texter, mailer: root.mailer,
-      cookies: cookiePolicy(baseURL), runInBackground: root.runInBackground,
+      cookies: cookiePolicy(baseURL), runInBackground: root.runInBackground, resetGoes: way => { resetWent = way; },
     });
   }
-  function postPhone(path: "send-otp" | "verify" | "request-password-reset" | "reset-password" | "signin", address: string, body: object) {
+  function postPhone(path: "send-otp" | "verify" | "request-password-reset" | "reset-password" | "signin", address: string, body: object, signedIn = false) {
     return auth().handler(new Request(new URL(path === "signin" ? "/api/auth/sign-in/phone-number" : "/api/auth/phone-number/" + path, baseURL), {
       method: "POST",
       headers: {
         ...(request && { "user-agent": sessionLabel(request, root.placeOf(request)) }),
         "content-type": "application/json", origin: new URL(baseURL).origin, [CLIENT_IP_HEADER]: address,
+        ...(signedIn && { [SIGNED_IN_HEADER]: "1" }),
       },
       body: JSON.stringify(body),
     }));
@@ -100,7 +103,7 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
   return {
     auth,
     clock,
-    credentials: credentials({ db, clock, root, auth, limiter, send: postPhone, codeFailure }),
+    credentials: credentials({ db, clock, root, auth, limiter, send: (path, address, body) => postPhone(path, address, body, true), codeFailure, codeWent: async () => await resetWent ?? "failed" }),
     available: rows.available,
     revoke: rows.revoke,
     setLearning: rows.setLearning,
@@ -184,9 +187,9 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
       !production && rows.complete(result, userId),
     requestDeletion: (userId: string, keepSessionId: string | null) => requestDeletion(deps, userId, keepSessionId),
     restoreOnSignIn: (userId: string) => restoreOnSignIn(db, clock, userId),
-    purge() {
+    purge(money: LeaverMoney) {
       if (!secret) throw new Error("Authentication unavailable");
-      return purgeDueAccounts({ ...deps, secret, files: root.files });
+      return purgeDueAccounts({ ...deps, secret, files: root.files, money });
     },
     startSignIn: (input: Parameters<typeof computers.startSignIn>[1]) => computers.startSignIn(deps, input),
     lookAtSignIn: (code: string, address: string) => computers.lookAtSignIn(deps, code, address),

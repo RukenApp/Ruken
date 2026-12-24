@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, it } from "bun:test";
+import { afterAll, beforeAll, expect, it, spyOn } from "bun:test";
 import { GAMES, seed } from "../../../scripts/seed-preview.ts";
 import { actionRepository, undoCommand } from "../../../src/features/actions/actions.ts";
 import { apartOf, apartSql, notApart, relationTo, setLimit } from "../../../src/features/people/people.ts";
@@ -25,6 +25,32 @@ beforeAll(async () => {
   await db().makerPage.createMany({ skipDuplicates: true, data: ids.map(id => ({ userId: id, handle: id, name: id })) });
 }, 60000);
 afterAll(async () => { await database?.stop(); });
+
+it("ends the open ask for shares that names someone the maker blocks, and only with a block that was saved", () => inside(async () => {
+  const askedAt = new Date(), of = (userId: string) => ({ userId, percent: 50 });
+  const { id } = await db().shareAsk.create({ data: { studioUserId: "tabs", askedAt, parts: { create: [{ ...of("tabs"), answer: "yes", answeredAt: askedAt }, of("large")] } } });
+  const state = async () => (await db().shareAsk.findUnique({ where: { id } }))?.state;
+  await call(200, { user: "tabs", handle: "large" });
+  await call(200, { user: "tabs", handle: "large", kind: "block", body: '{"on":false}' });
+  await call(404, { user: "tabs", handle: "missing", kind: "block" });
+  await call(200, { user: "tabs", handle: "third", kind: "block" });
+  expect(await state()).toBe("open");
+  await call(200, { user: "tabs", handle: "large", kind: "block" });
+  expect(await state()).toBe("taken_back");
+  // The block is saved and says so, also when nothing could be done about the ask.
+  const report = spyOn(console, "error").mockImplementation(() => {});
+  await db().$executeRaw`ALTER TABLE "ShareAsk" RENAME TO "ShareAskAway"`;
+  try {
+    await call(200, { user: "tabs", handle: "target", kind: "block" });
+    expect(report.mock.calls.map(([what]) => what as string)).toEqual(["shares:block"]);
+  } finally {
+    await db().$executeRaw`ALTER TABLE "ShareAskAway" RENAME TO "ShareAsk"`;
+    report.mockRestore();
+  }
+  expect(await db().personLimit.count({ where: { userId: "tabs", otherId: "target", kind: "block" } })).toBe(1);
+  for (const handle of ["large", "third", "target"]) await call(200, { user: "tabs", handle, kind: "block", body: '{"on":false}' });
+  await call(200, { user: "tabs", handle: "large", body: '{"on":false}' });
+}));
 
 it("replays the saved answer, hides missing and ineligible targets and lets a down page be removed", () => inside(async () => {
   for (const handle of ["missing", "viewer", "ruken-custodian"]) await call(404, { handle });

@@ -18,7 +18,7 @@ export async function call(status: number, options: {
   if (length) headers.set("content-length", length);
   const request = new Request(url, { method: read ? "GET" : "PUT", headers, body: read ? undefined : body });
   const viewer = user ? { userId: user, ageBand: "adult" } : null;
-  const response = await (options.settings ? friends : read ? GET : PUT)({ request, url, params: { handle, kind }, locals: { viewer } } as never);
+  const response = await (options.settings ? friends : read ? GET : PUT)({ request, url, params: { handle, kind }, locals: { viewer, root: { auth: { production: false } } } } as never);
   expect(response.status).toBe(status);
   expect(response.headers.get("cache-control")).toBe("private, no-store");
   if (status === 429) expect(Number(response.headers.get("retry-after"))).toBeGreaterThan(0);

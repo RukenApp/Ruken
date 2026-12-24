@@ -299,9 +299,10 @@ model Statement {
   totalsHash  String
   createdAt   DateTime @default(now()) @db.Timestamptz
 
-  maker        User            @relation(fields: [makerUserId], references: [id], onDelete: Restrict)
-  ledgerPeriod LedgerPeriod    @relation(fields: [period], references: [period], onDelete: Restrict)
+  maker        User                @relation(fields: [makerUserId], references: [id], onDelete: Restrict)
+  ledgerPeriod LedgerPeriod        @relation(fields: [period], references: [period], onDelete: Restrict)
   lines        StatementLine[]
+  questions    StatementQuestion[]
 
   @@unique([makerUserId, period])
 }
@@ -322,4 +323,487 @@ model StatementLine {
   game      Game?     @relation(fields: [gameId], references: [id], onDelete: Restrict)
 
   @@index([statementId])
+}
+
+// Slice 10: what came in and went back, a month's check, who shares a studio's money, and what is paid out or held. The cents of one
+// payment are an Int and a sum is a BigInt. Every foreign key is Restrict. A staff member's id (`byId`) is plain text, as in staff.prisma, and so is an id
+// that names a row of more than one table (`sourceId`, `refId`). A month is `YYYY-MM`: each table that keeps one has a CHECK for it.
+
+enum MoneyInKind {
+  extra
+  membership
+}
+
+enum MoneyBackKind {
+  refund
+  /// A dispute that was lost, or given back.
+  dispute
+  /// A lost dispute that was turned round.
+  reversed
+}
+
+enum StudioLineKind {
+  fan
+  fan_back
+  dispute
+  dispute_back
+  fix
+}
+
+enum MoneyDisputeState {
+  open
+  answered
+  won
+  lost
+}
+
+enum DisputeAnswer {
+  fight
+  give_back
+}
+
+/// One payment that was posted, and how it was split: tax, the provider's fee, the makers' part and Ruken's. `sourceId` is the
+/// ExtraPurchase or the MembershipCharge, `paymentId` the provider's own id, and `rules` the number of the rates it was split by.
+/// Added, never changed or deleted.
+/// SQL: CHECKs "MoneyIn_parts_check" (the four parts are the price; only Ruken's can be below zero), "MoneyIn_sale_check" (a game
+/// and a maker exactly for an extra) and "MoneyIn_laterUntil_check"; triggers refuse UPDATE, DELETE and TRUNCATE, and a row in a
+/// month that is final.
+model MoneyIn {
+  id          String      @id @default(cuid(2))
+  kind        MoneyInKind
+  sourceId    String
+  paymentId   String      @unique
+  gameId      String?
+  makerUserId String?
+  period      String
+  cents       Int
+  taxCents    Int
+  feeCents    Int
+  makersCents Int
+  rukenCents  Int
+  rules       Int
+  /// The last day of a payment for longer than 31 days. It is split the day after.
+  laterUntil  DateTime?   @db.Date
+  at          DateTime    @db.Timestamptz
+
+  game     Game?          @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  maker    User?          @relation(fields: [makerUserId], references: [id], onDelete: Restrict)
+  backs    MoneyBack[]
+  disputes MoneyDispute[]
+
+  @@unique([kind, sourceId])
+  @@index([makerUserId, period])
+  @@index([period])
+}
+
+/// One time a payment turned. An odd turn gave it back, and an even one is a lost dispute turned round. `refId` is the
+/// MembershipRefund or the MoneyDispute. Added, never changed or deleted.
+/// SQL: CHECKs "MoneyBack_turn_check" and "MoneyBack_parts_check" (the five parts are `cents`); triggers as on MoneyIn, and
+/// "MoneyBack_turns" refuses a turn with none before it, a refund turned round, and more than was paid.
+model MoneyBack {
+  id          String        @id @default(cuid(2))
+  moneyInId   String
+  turn        Int
+  kind        MoneyBackKind
+  refId       String
+  period      String
+  cents       Int
+  taxCents    Int
+  makersCents Int
+  fanCents    Int
+  rukenCents  Int
+  /// The card fee nobody gives back. Ruken bears it.
+  lostCents   Int
+  at          DateTime      @db.Timestamptz
+
+  moneyIn MoneyIn @relation(fields: [moneyInId], references: [id], onDelete: Restrict)
+
+  @@unique([moneyInId, turn])
+}
+
+/// A line of one studio's month that no sale and no pool share makes. `refId` is the MoneyIn of a `fan`, the MoneyBack of the next
+/// three, and the StaffAsk of a `fix`. Above zero is the maker's. Added, never changed or deleted.
+/// SQL: CHECKs "StudioLine_cents_check" (each kind's own side of zero) and "StudioLine_aboutPeriod_check"; triggers as on MoneyIn.
+model StudioLine {
+  id          String         @id @default(cuid(2))
+  makerUserId String
+  period      String
+  kind        StudioLineKind
+  refId       String
+  cents       Int
+  gameId      String?
+  says        String?
+  /// On a fix, and only there: the month it puts right.
+  aboutPeriod String?
+  at          DateTime       @db.Timestamptz
+
+  maker User  @relation(fields: [makerUserId], references: [id], onDelete: Restrict)
+  game  Game? @relation(fields: [gameId], references: [id], onDelete: Restrict)
+
+  @@unique([kind, refId])
+  @@index([makerUserId, period])
+}
+
+/// A payment someone asked their card company to take back, written once its payment is posted. `turn` goes up with each move that
+/// changes who bears the money. SQL: CHECK "MoneyDispute_answered_check" (`answer` and its time together); triggers let it change only when `state` moves, `won` and `lost` to each other too, and refuse
+/// DELETE and TRUNCATE.
+model MoneyDispute {
+  id                String            @id @default(cuid(2))
+  providerDisputeId String            @unique
+  moneyInId         String
+  cents             Int
+  /// What the provider charges for the dispute itself.
+  feeCents          Int
+  reason            String
+  respondBy         DateTime          @db.Timestamptz
+  state             MoneyDisputeState @default(open)
+  turn              Int               @default(0)
+  answer            DisputeAnswer?
+  openedAt          DateTime          @db.Timestamptz
+  answeredAt        DateTime?         @db.Timestamptz
+  endedAt           DateTime?         @db.Timestamptz
+
+  moneyIn MoneyIn @relation(fields: [moneyInId], references: [id], onDelete: Restrict)
+
+  @@index([state, respondBy])
+}
+
+/// One comparison of a month with the provider: what each says is held, the price of the payments and of the refunds that wait for their fee, and which payouts were taken as gone
+/// or as back. `entries` counts the month's entries, so one that comes in later shows. Added, never changed or deleted, as MoneyIn is.
+/// SQL: CHECK "MonthCheck_agrees_check" (one that lists a difference doesn't agree).
+model MonthCheck {
+  id               String   @id @default(cuid(2))
+  period           String
+  oursCents        BigInt
+  theirsCents      BigInt
+  waitingCents     BigInt
+  waitingBackCents BigInt
+  goneCents        BigInt
+  backCents        BigInt
+  entries          Int
+  differences      Json
+  agrees           Boolean
+  byId             String?
+  at               DateTime @db.Timestamptz
+
+  @@index([period, at])
+}
+
+enum ShareAskState {
+  open
+  agreed
+  taken_back
+}
+
+enum ShareAnswer {
+  yes
+  no
+}
+
+/// New shares a maker asked for. SQL: partial unique index "ShareAsk_open_key" (one `open` for a studio); triggers let it change
+/// only when `state` leaves `open`, and refuse DELETE and TRUNCATE.
+model ShareAsk {
+  id           String        @id @default(cuid(2))
+  studioUserId String
+  state        ShareAskState @default(open)
+  askedAt      DateTime      @db.Timestamptz
+  endedAt      DateTime?     @db.Timestamptz
+
+  studio User          @relation(fields: [studioUserId], references: [id], onDelete: Restrict)
+  parts  SharePart[]
+  split  SplitVersion?
+}
+
+/// One person an ask touches, with the share they would have and their answer. 0 percent is someone who loses theirs. Once
+/// the ask is taken back nobody sees them, and they are deleted: a no on the 8th day after it, the rest on the day after the ask.
+/// SQL: CHECKs "SharePart_percent_check" (0 to 100) and "SharePart_answered_check" (an answer has its time).
+model SharePart {
+  askId      String
+  userId     String
+  percent    Int
+  answer     ShareAnswer?
+  answeredAt DateTime?    @db.Timestamptz
+
+  ask  ShareAsk @relation(fields: [askId], references: [id], onDelete: Restrict)
+  user User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([askId, userId])
+  @@index([userId])
+}
+
+/// How a studio's money is split from one month on. Added, never changed or deleted: the newest whose month has come counts.
+/// SQL: triggers refuse UPDATE, DELETE and TRUNCATE, and "SplitVersion_whole" checks at COMMIT that its shares add up to 100.
+model SplitVersion {
+  id           String   @id @default(cuid(2))
+  studioUserId String
+  fromPeriod   String
+  askId        String   @unique
+  at           DateTime @db.Timestamptz
+
+  studio User         @relation(fields: [studioUserId], references: [id], onDelete: Restrict)
+  ask    ShareAsk     @relation(fields: [askId], references: [id], onDelete: Restrict)
+  shares SplitShare[]
+
+  @@index([studioUserId, fromPeriod])
+}
+
+/// One person's share of a SplitVersion. SQL: CHECK "SplitShare_percent_check" (1 to 100); triggers as on SplitVersion.
+model SplitShare {
+  versionId String
+  userId    String
+  percent   Int
+
+  version SplitVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  user    User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([versionId, userId])
+  @@index([userId])
+}
+
+/// A question about one line of a final statement, or about held money (`held:<hold id>`), and Ruken's one answer.
+/// SQL: CHECKs "StatementQuestion_words_check" (500 and 1,000) and "StatementQuestion_answered_check" (the three answer columns
+/// together); index "StatementQuestion_waiting_idx" on those with no answer.
+model StatementQuestion {
+  id           String    @id @default(cuid(2))
+  statementId  String
+  lineKey      String
+  userId       String
+  says         String
+  askedAt      DateTime  @db.Timestamptz
+  answer       String?
+  answeredById String?
+  answeredAt   DateTime? @db.Timestamptz
+
+  statement Statement @relation(fields: [statementId], references: [id], onDelete: Restrict)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, askedAt])
+}
+
+enum PayoutWayKind {
+  bank
+  usdc
+}
+
+enum PayoutCheck {
+  none
+  waiting
+  passed
+  failed
+}
+
+enum TaxPlace {
+  us
+  other
+}
+
+enum TaxState {
+  none
+  done
+  fix
+}
+
+enum PayRunKind {
+  makers
+  ruken
+}
+
+enum PayRunState {
+  asked
+  approved
+  done
+  stopped
+}
+
+enum PayoutState {
+  ready
+  left_out
+  sending
+  sent
+  paid
+  failed
+  returned
+}
+
+enum PayoutCallKind {
+  send
+  find
+  written
+}
+
+enum MoneyHoldState {
+  held
+  paid
+  fake
+}
+
+/// A bank or a wallet someone is paid to. `token` is the provider's name for a bank account and `address` a wallet's whole address;
+/// neither goes in a log. Deleted at the purge, so a payout names its way by a plain id.
+/// SQL: CHECK "PayoutWay_way_check" (a bank has a token only, a wallet an address and a network only),
+/// and "PayoutWay_fixed" refuses any change but to `refusedAt`, `confirmAskedAt` and `confirmedAt`: a new way is a new row.
+model PayoutWay {
+  id             String        @id @default(cuid(2))
+  userId         String
+  kind           PayoutWayKind
+  token          String?
+  address        String?
+  network        String?
+  last4          String
+  country        String?
+  addedAt        DateTime      @db.Timestamptz
+  /// When the bank or the network sent a payout on this way back.
+  refusedAt      DateTime?     @db.Timestamptz
+  confirmAskedAt DateTime?     @db.Timestamptz
+  confirmedAt    DateTime?     @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, addedAt])
+}
+
+/// What the provider and the tax company last said about one person. No tax number and no ID paper is kept here or anywhere.
+model PayoutPerson {
+  userId   String      @id
+  check    PayoutCheck @default(none)
+  checkAt  DateTime?   @db.Timestamptz
+  taxWhere TaxPlace?
+  tax      TaxState    @default(none)
+  taxAt    DateTime?   @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+}
+
+/// One payday's list, or one cash-out of Ruken's own money. `askId` is the StaffAsk, and `listHash` covers who, how much and where.
+/// SQL: CHECK "PayRun_totals_check" (both above zero); partial unique indexes "PayRun_makers_key" (a month has one payday that isn't `stopped`) and "PayRun_ruken_key" (one open
+/// cash-out); triggers let it change only when `state` moves, and refuse DELETE and TRUNCATE.
+model PayRun {
+  id          String      @id @default(cuid(2))
+  kind        PayRunKind
+  period      String
+  state       PayRunState @default(asked)
+  askId       String
+  count       Int
+  totalCents  BigInt
+  listHash    String
+  startsOn    DateTime    @db.Date
+  why         String?
+  createdById String
+  createdAt   DateTime    @db.Timestamptz
+  approvedAt  DateTime?   @db.Timestamptz
+  endedAt     DateTime?   @db.Timestamptz
+
+  payouts Payout[]
+}
+
+/// One person's pay in a run, or Ruken's own when `userId` is null. The row's id is the key the provider gets, for ever. `cents` is
+/// what was listed and `sentCents` what was sent. `turn` goes up each time the money comes back or turns out to have gone after all.
+/// `wayId` is a PayoutWay, or a RukenWay on a cash-out.
+/// SQL: partial unique indexes "Payout_open_key" (one `ready` or `sending` for a person) and "Payout_ruken_key" (one for a cash-out);
+/// CHECKs "Payout_cents_check", "Payout_sentCents_check" (from `sending` on, and never more than listed) and
+/// "Payout_providerId_check"; triggers let it change only when `state` moves along the drawn moves, and refuse DELETE and TRUNCATE;
+/// "Payout_written_once" keeps `sentCents` and `providerId` once they are set, and "Payout_person" gives a makers' run's payout a person.
+model Payout {
+  id         String      @id @default(cuid(2))
+  runId      String
+  userId     String?
+  wayId      String
+  cents      Int
+  sentCents  Int?
+  state      PayoutState @default(ready)
+  turn       Int         @default(0)
+  providerId String?     @unique
+  reason     String?
+  sendingAt  DateTime?   @db.Timestamptz
+  sentAt     DateTime?   @db.Timestamptz
+  paidAt     DateTime?   @db.Timestamptz
+  endedAt    DateTime?   @db.Timestamptz
+  createdAt  DateTime    @db.Timestamptz
+
+  run   PayRun       @relation(fields: [runId], references: [id], onDelete: Restrict)
+  user  User?        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  calls PayoutCall[]
+
+  @@unique([runId, userId])
+  @@index([state, sendingAt])
+}
+
+/// One question to the provider about a payout, or an answer two people entered. A send is written before it is asked and again with its
+/// answer, and a look only with its answer. Each row of a payout is later than the one before it. Added, never changed or deleted.
+model PayoutCall {
+  id       String         @id @default(cuid(2))
+  payoutId String
+  what     PayoutCallKind
+  answer   String
+  at       DateTime       @db.Timestamptz
+
+  payout Payout @relation(fields: [payoutId], references: [id], onDelete: Restrict)
+
+  @@index([payoutId, at])
+}
+
+/// Money of one studio's month that waits while someone looks at the plays behind it. `says` is what the maker reads.
+/// SQL: CHECK "MoneyHold_cents_check"; "MoneyHold_whole" checks at COMMIT that its parts add up to it; triggers let it change only when `state` leaves `held`, and refuse DELETE and TRUNCATE.
+model MoneyHold {
+  id           String         @id @default(cuid(2))
+  studioUserId String
+  period       String
+  gameId       String?
+  cents        Int
+  says         String
+  state        MoneyHoldState @default(held)
+  byId         String
+  askId        String?
+  at           DateTime       @db.Timestamptz
+  endedAt      DateTime?      @db.Timestamptz
+
+  studio User            @relation(fields: [studioUserId], references: [id], onDelete: Restrict)
+  game   Game?           @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  parts  MoneyHoldPart[]
+
+  @@index([state])
+  @@index([studioUserId, period])
+}
+
+/// What one sharer's part of a hold is. Added, never changed or deleted. SQL: CHECK "MoneyHoldPart_cents_check",
+/// and "MoneyHoldPart_whole" checks at COMMIT that the parts add up to the hold.
+model MoneyHoldPart {
+  holdId String
+  userId String
+  cents  Int
+
+  hold MoneyHold @relation(fields: [holdId], references: [id], onDelete: Restrict)
+  user User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([holdId, userId])
+}
+
+/// What Ruken keeps back from a cash-out, for costs and for money that may go back. The newest counts. Added, never changed or
+/// deleted. SQL: CHECK "RukenReserve_cents_check" (neither is below zero).
+model RukenReserve {
+  id         String   @id @default(cuid(2))
+  costsCents BigInt
+  backCents  BigInt
+  byId       String
+  at         DateTime @db.Timestamptz
+}
+
+/// Where Ruken's own money goes. The newest counts. Added, never changed or deleted. SQL: CHECK "RukenWay_way_check", as on PayoutWay.
+model RukenWay {
+  id      String        @id @default(cuid(2))
+  kind    PayoutWayKind
+  token   String?
+  address String?
+  network String?
+  last4   String
+  byId    String
+  at      DateTime      @db.Timestamptz
+}
+
+/// Someone who is leaving and is owed money, and the last day they earned any. Added, never changed or deleted.
+model MoneyLeaving {
+  userId  String   @id
+  lastDay DateTime @db.Date
+  at      DateTime @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
 }

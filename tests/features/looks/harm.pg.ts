@@ -4,6 +4,7 @@ import { GAMES, MEMBERS, seed } from "../../../scripts/seed-preview.ts";
 import { beginDeletion, finishDeletion } from "../../../src/features/accounts/repository.ts";
 import { clearCases, lockWords, wordsLocked, type SafetyFacts } from "../../../src/features/childsafety/childsafety.ts";
 import { reportWords, returnWords, sweepLooks } from "../../../src/features/looks/looks.ts";
+import { leavers } from "../../../src/features/money/store/leaving.ts";
 import { pageEditor } from "../../../src/features/profiles/profiles.ts";
 import { editorRepository } from "../../../src/features/profiles/repository.ts";
 import { appendRecord, setAiLimit, wantLook, type StaffJob } from "../../../src/features/record/record.ts";
@@ -451,7 +452,7 @@ for (const kind of KINDS) it(`leaves a ${kind} down that somebody on staff took 
   await db.staffAssignment.deleteMany({ where: { userId: sam } });
   expect(await beginDeletion(db, sam, null, Date.now() - 1000, new Date(Date.now() - 1))).toHaveProperty("purgeAfter");
   const request = await db.deletionRequest.findFirstOrThrow({ where: { userId: sam } });
-  expect(await finishDeletion(db, request.id, sam, new Date(), "test")).toBe(true);
+  expect(await finishDeletion(db, request.id, sam, new Date(), "test", [], leavers(false, systemClock, db).closeMoney)).toBe(true);
   expect(await open(row.id)).toMatchObject({ post: { kind, back: "down" } });
   expect([await said(row.id, notHarm), await reads(kind, id, by, wrote), await told(by)]).toEqual([[200, { result: "down" }], ["down", true], []]);
 });
@@ -501,7 +502,7 @@ it("lets a maker answer a review again, or change their answer, once the Owner s
 });
 
 it("puts what our AI locked first in the Owner's rooms, and in nobody else's", async () => {
-  const shell = (staff: Staff) => shellOf(["/staff/desk", "/staff/child-safety", "/staff/held"])(locals(staff) as never);
+  const shell = (staff: Staff) => shellOf(["/staff/desk", "/staff/child-safety", "/staff/held"])({ ...locals(staff), open: () => true } as never);
   const row = await locked(await post("talk", await person(), words()));
   expect(await shell(ava)).toMatchObject({ unreported: { count: 1, since: row.lockedAt.toISOString() }, rooms: [{ id: "child_safety" }, { id: "desk" }, { id: "held" }] });
   for (const staff of [lena, rae]) {

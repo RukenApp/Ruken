@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
 import { staffRolesOf } from "../../../src/features/accounts/accounts.ts";
 import { beginDeletion, finishDeletion } from "../../../src/features/accounts/repository.ts";
+import { leavers } from "../../../src/features/money/store/leaving.ts";
 import { createChecks, checksRepository } from "../../../src/features/checks/checks.ts";
 import { checkPass } from "../../../src/features/play/pass.ts";
 import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
@@ -297,7 +298,7 @@ it("sends out a day while a maker with two decisions on it is deleted", async ()
     const sending = checks.sendOutDecisionDays();
     void sending.catch(() => {});
     await waits(1);
-    both = Promise.all([sending, finishDeletion(db, request.id, maker, at(15), "test")]);
+    both = Promise.all([sending, finishDeletion(db, request.id, maker, at(15), "test", [], leavers(false, clock, db).closeMoney)]);
     void both.catch(() => {});
     await waits(2);
   }, { timeout: 20_000 });

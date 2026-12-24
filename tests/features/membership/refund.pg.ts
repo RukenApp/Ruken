@@ -153,15 +153,21 @@ it.each(["the next press", "the hourly run"])("finishes a refund whose answer wa
   expect(keys).toEqual([started[0]!.id, started[0]!.id]);
 });
 
-it("the hourly job's own address finishes a refund that was started", async () => {
-  const { service } = setUp(lost), userId = "by-the-hour";
+it("the hourly job's own address finishes a refund that was started, also when it can't forget who was asked for shares", async () => {
+  const { service } = setUp(lost), userId = "by-the-hour", report = spyOn(console, "error").mockImplementation(() => {});
   await member(userId);
   await expect(service.refund(userId)).rejects.toThrow("no answer");
   const { started: [started] } = await kept(userId);
   const request = new Request("http://localhost/jobs/sweep-commands", { method: "POST", headers: { authorization: "Bearer a-secret-for-the-jobs" } });
   const locals = { root: { ...root, jobs: { secret: "a-secret-for-the-jobs" }, files: new MemoryFileStore() } };
-  const said = await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => hourly({ request, locals } as never) });
-  expect(said.status).toBe(200);
+  await db.$executeRaw`ALTER TABLE "SharePart" RENAME TO "SharePartAway"`;
+  try {
+    const said = await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => hourly({ request, locals } as never) });
+    expect([said.status, report.mock.calls.map(([what]) => what as string)]).toEqual([200, ["shares:forget"]]);
+  } finally {
+    await db.$executeRaw`ALTER TABLE "SharePartAway" RENAME TO "SharePart"`;
+    report.mockRestore();
+  }
   expect(await kept(userId)).toMatchObject({ started: [], refunds: [{ id: started!.id, chargeId: "charge-" + userId, cents: 999 }], lines: [{ action: "refund.done" }] });
 });
 

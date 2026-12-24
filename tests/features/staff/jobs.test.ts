@@ -18,6 +18,10 @@ const TABLE: Record<Power, string> = {
   refund:     "yes yes no yes yes no",
   // Section 8: a bigger or second refund needs a Money person.
   refund_yes: "yes yes no no yes no",
+  // The maker money spec, section 8.4: a Checker holds money and sees none of the rest.
+  money_see:  "yes yes no no yes yes",
+  money_hold: "yes yes yes no yes no",
+  money_move: "yes yes no no yes no",
   record_all: "yes yes no no no yes",
   set_up:     "yes yes no no no no",
   spot_checks: "yes yes yes no no no",
@@ -34,7 +38,7 @@ it.each(powers.flatMap(power => TABLE[power].split(" ").map((want, at) => [power
   "%s for %s: %s", (power, job, want) => expect(may(job, [], power)).toBe(want === "yes"));
 
 it.each([
-  ["to_check", ["to_check"]], ["safety", ["reports", "look_up"]], ["help", ["look_up", "refund"]], ["money", ["refund_yes"]],
+  ["to_check", ["to_check"]], ["safety", ["reports", "look_up"]], ["help", ["look_up", "refund"]], ["money", ["refund_yes", "money_see", "money_move"]],
   ["record", ["record_all"]], ["set_up", ["set_up"]],
 ] as [Tick, Power[]][])("the %s tick adds its own powers and nothing else", (tick, added) => {
   for (const job of jobs) for (const power of powers)
@@ -97,13 +101,15 @@ it("gives every room a name, in the room list's order", () => {
 });
 
 it("lists the rooms each job may open, and what a tick adds", () => {
-  const desk = "desk", own = ["first_week", "practice", "how", "record"], cases = ["games", "reports", "held", "safety"];
+  const desk = "desk", own = ["first_week", "practice", "how", "record"];
   const seen = { owner: Object.keys(ROOMS), lead: Object.keys(ROOMS).filter(room => room !== "owner" && room !== "child_safety"),
-    checker: [desk, "find", ...cases, "ai", ...own], help: [desk, "find", ...own], money: [desk, "find", ...own], read_only: [desk, ...own] };
+    checker: [desk, "find", "games", "money_held", "reports", "held", "safety", "ai", ...own], help: [desk, "find", ...own], money: [desk, "find", "money", "money_held", ...own], read_only: [desk, "money", ...own] };
   for (const job of jobs) expect(roomsOf(job, []) as string[], job).toEqual(seen[job]);
-  expect(roomsOf("read_only", ["to_check", "set_up"]) as string[]).toEqual([desk, "games", "set_up", ...own]);
+  expect(roomsOf("read_only", ["to_check", "set_up"]) as string[]).toEqual([desk, "games", "money", "set_up", ...own]);
   // Strikes are given on the account page, so whoever has Reports and safety can open one.
-  expect(roomsOf("read_only", ["safety"]) as string[]).toEqual([desk, "find", "reports", "held", "safety", ...own]);
+  expect(roomsOf("read_only", ["safety"]) as string[]).toEqual([desk, "find", "money", "reports", "held", "safety", ...own]);
+  // The money tick opens Money, and not what a Checker holds.
+  expect(roomsOf("help", ["money"]) as string[]).toEqual([desk, "find", "money", ...own]);
   expect([roomAddress("set_up"), roomAddress("desk")]).toEqual(["/staff/set-up", "/staff/desk"]);
 });
 
@@ -111,6 +117,7 @@ it("knows the room of every staff address", () => {
   for (const room of Object.keys(ROOMS) as (keyof typeof ROOMS)[]) expect(roomAt(roomAddress(room))).toBe(room);
   for (const [address, room] of [
     ["/staff/accounts/[id=id]", "find"], ["/staff/games/[slug]", "games"], ["/staff/store/[listing=id]", "games"], ["/staff/reports/page/[handle]", "reports"],
-    ["/staff/people/[id=id]", "people"], ["/staff/how/[page]", "how"], ["/staff", undefined], [null, undefined],
+    ["/staff/people/[id=id]", "people"], ["/staff/how/[page]", "how"],
+    ["/staff/money/payments/[payment=id]", "money"], ["/staff/money-held", "money_held"], ["/staff/money-held/plays", "money_held"], ["/staff", undefined], [null, undefined],
   ] as const) expect(roomAt(address), String(address)).toBe(room);
 });
