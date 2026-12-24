@@ -58,31 +58,32 @@ async function runSteps(steps: readonly Step[], day: Omit<MoneyDay, "hasTime">, 
 export async function runMoneyDay(root: Pick<AppRoot, "auth">, clock: Clock = systemClock, takings: Takings = takingsOf(root), callMs = CALL_MS) {
   if (!moneyOn(root)) return { idle: true as const };
   const began = clock.epochMs(), now = new Date(began);
-  const { did, failed } = await runSteps(STEPS, { takings: timed(takings, callMs), now, answered: new Set() }, until => clock.epochMs() - began < until * 60_000);
+  const { did, failed } = await runSteps(STEPS, { takings: timed(takings, callMs), now, answered: new Map(), refundFees: new Map() }, until => clock.epochMs() - began < until * 60_000);
   // Written out, so that whoever reads the answer may ask for `failed` also when nothing was asked.
   return { did, failed };
 }
 
-/** How long a check posts what is new, because someone waits for it. A payment with no answer by then counts as one that waits for its fee. */
+/** How long a check posts what is new, because someone waits for it. With a payment left by then it can't say anything, and the next one goes on from there. */
 const CHECK_MS = 60_000;
 
 /**
  * Posts what is new, asks the provider what it has for a month that has closed, and writes down how that compares with the books.
- * Nothing is written when the provider can't say. No lock is held while it is asked.
+ * Nothing is written when the provider can't say, also of a single payment. No lock is held while it is asked.
  */
 export async function checkMonth(root: Pick<AppRoot, "auth">, month: Month, byId: string, {
   clock = systemClock, takings = takingsOf(root), payouts = payoutsOf(root), callMs = CALL_MS,
 }: { clock?: Clock; takings?: Takings; payouts?: Pick<Payouts, "held">; callMs?: number } = {}) {
   if (!moneyOn(root)) return { problem: "off" as const };
   if (!await hasClosed(month)) return { problem: "open" as const };
-  const began = clock.epochMs(), asked = timed(takings, callMs);
-  await runSteps(POSTS, { takings: asked, now: new Date(began), answered: new Set() }, () => clock.epochMs() - began < CHECK_MS);
-  const said = await Promise.all([asked.report(month), within(payouts.held(), callMs)]).catch((error: unknown) => {
+  const began = clock.epochMs();
+  const day: Omit<MoneyDay, "hasTime"> = { takings: timed(takings, callMs), now: new Date(began), answered: new Map(), refundFees: new Map() };
+  await runSteps(POSTS, day, () => clock.epochMs() - began < CHECK_MS);
+  const said = await Promise.all([day.takings.report(month), within(payouts.held(), callMs)]).catch((error: unknown) => {
     console.error(`The provider said nothing about a month: ${error instanceof Error ? error.name : "unknown"}`);
     return null;
   });
   if (!said) return { problem: "down" as const };
   const [report, held] = said;
   if (!Array.isArray(report) || "down" in held) return { problem: "down" as const };
-  return compareMonth(month, { report, held }, new Date(clock.epochMs()), byId);
+  return compareMonth(month, { report, held }, day, byId, clock);
 }

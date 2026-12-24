@@ -17,8 +17,13 @@ export interface MoneyDay {
   now: Date;
   /** Whether the run still has time to begin one more thing. */
   hasTime: () => boolean;
-  /** The payments the provider answered for in this run. One that is in neither these nor the books was left, or got no answer. */
-  answered: Set<string>;
+  /**
+   * The payments the provider answered for in this run, each with whether its fee is known yet. One that is in neither these nor the
+   * books was left, or got no answer.
+   */
+  answered: Map<string, "waits" | "known">;
+  /** What giving a payment back cost, by the refund, as the provider said in this run. */
+  refundFees: Map<string, number>;
 }
 
 /**
@@ -169,7 +174,7 @@ export async function postPayments(day: MoneyDay): Promise<Counted> {
   return countEach(day, payments, async payment => {
     const costs = await day.takings.costs({ id: payment.paymentId, cents: payment.cents });
     const did = "wait" in costs ? "waits" : await inLedger(tx => postPayment(tx, payment, costs));
-    day.answered.add(payment.id);
+    day.answered.set(payment.id, did === "waits" ? "waits" : "known");
     return did;
   });
 }
@@ -219,6 +224,7 @@ export async function postRefunds(day: MoneyDay): Promise<Counted> {
     const costs = await day.takings.costs({ id: paid.paymentId, cents: paid.cents });
     if ("wait" in costs || costs.refundFeeCents === undefined) return "waits";
     const { refundFeeCents } = costs;
+    day.refundFees.set(refund.id, refundFeeCents);
     return inLedger(tx => postRefund(tx, refund, paid, BigInt(refundFeeCents), day.now));
   });
 }

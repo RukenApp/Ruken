@@ -4,7 +4,7 @@ import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { addMonths, finalFrom, toMonth, type Month } from "../calendar.ts";
 import { sharePool, statementOf, studioTotals, type MonthFacts, type StatementDocument, type StudioMonth } from "../month.ts";
 import { CUSTODIAN } from "./incoming.ts";
-import { postEntry, type LedgerLine, type LedgerTx } from "./ledger.ts";
+import { postEntries, postEntry, type LedgerEntry, type LedgerLine, type LedgerTx } from "./ledger.ts";
 import { poolOf } from "./months.ts";
 import { splitsOf } from "./shares.ts";
 
@@ -125,7 +125,7 @@ async function shareOutStudios(tx: LedgerTx, month: Month, studios: readonly Stu
   await tx.statement.createMany({ data: statements.map(document => ({
     makerUserId: document.makerUserId, period: month, document: document as unknown as Prisma.InputJsonObject, totalsHash: hashOf(document),
   })) });
-  for (const { makerUserId, cents, people } of statements) await postEntry(tx, { key: `release:${month}:${makerUserId}`, period: month, kind: "release", lines: [
+  await postEntries(tx, statements.map(({ makerUserId, cents, people }): LedgerEntry => ({ key: `release:${month}:${makerUserId}`, period: month, kind: "release", lines: [
     [`studios:${month}`, BigInt(cents)], ...people.map((person): LedgerLine => [`maker:${person.userId}:payable`, -BigInt(person.cents)]),
-  ] });
+  ] })));
 }

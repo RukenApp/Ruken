@@ -1,4 +1,4 @@
-import { CALENDAR_ZONE, chicagoDayOf } from "../../../lib/clock.ts";
+import { CALENDAR_ZONE, chicagoDayOf, type Clock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { addDays, addMonths, finalFrom, startOf, type Day, type Month } from "../calendar.ts";
@@ -79,11 +79,14 @@ export type Difference =
 const MOST_WRITTEN = 200;
 
 const DAY_MS = 864e5, MOST_WAIT_MS = 14 * DAY_MS;
-/** With more payouts than this that nobody can explain, some of them would add up to nearly any gap, so none explains one. */
-const MOST_UNSURE = 10;
+/** With more payouts than this that nobody can explain, none explains a gap: of ten, some add up to nearly any small shortage by chance. */
+const MOST_UNSURE = 3;
 
 interface Waiting {
+  /** Our own, which the daily job names it by. */
   id: string;
+  /** The provider's, of its payment. */
+  paymentId: string;
   cents: number;
   at: Date;
 }
@@ -103,7 +106,7 @@ async function oursIn(tx: LedgerTx, month: Month, waiting: readonly Waiting[]): 
   const disputes = await tx.moneyDispute.findMany({ where: { openedAt: during }, select: { providerDisputeId: true, cents: true } });
   return [
     ...paid.map(({ paymentId, cents }) => ({ kind: "payment" as const, id: paymentId, cents })),
-    ...waiting.filter(({ at }) => at >= from && at < to).map(({ id, cents }) => ({ kind: "payment" as const, id, cents })),
+    ...waiting.filter(({ at }) => at >= from && at < to).map(({ paymentId, cents }) => ({ kind: "payment" as const, id: paymentId, cents })),
     ...back.map(({ charge, cents }) => ({ kind: "refund" as const, id: charge.providerPaymentId, cents })),
     ...disputes.map(({ providerDisputeId, cents }) => ({ kind: "dispute" as const, id: providerDisputeId, cents })),
   ];
@@ -149,14 +152,24 @@ function explain(gap: number, { sending, stuck, mostFeeCents, waitingCents }: Un
 /**
  * Compares a month with what the provider says of it, and keeps the answer for good. By id for all that happened in that month, and by
  * sum for what the provider holds now. What only waits is named beside it, because a check that lists anything doesn't agree.
+ *
+ * Only a payment the provider said `wait` for in this run may excuse that it holds more. One from before the run that was left, got no
+ * answer or couldn't be posted would hide a shortage of up to its price, so then nothing can be said, and nothing is written.
  */
-export const compareMonth = (month: Month, { report, held }: ProviderSays, now: Date, by: string) => inLedger(async tx => {
-  const payments = await tx.$queryRaw<Waiting[]>(Prisma.sql`SELECT due."paymentId" AS "id", due."cents", due."at" FROM (${UNPOSTED}) due ORDER BY due."at", due."id"`);
+export const compareMonth = (month: Month, { report, held }: ProviderSays, run: Pick<MoneyDay, "now" | "answered" | "refundFees">, by: string, clock: Clock) => inLedger(async tx => {
+  // After the wait for the lock, so a check is never older than what it read.
+  const now = new Date(clock.epochMs());
+  const payments = await tx.$queryRaw<Waiting[]>(Prisma.sql`SELECT due."id", due."paymentId", due."cents", due."at" FROM (${UNPOSTED}) due ORDER BY due."at", due."id"`);
   const refunds = await tx.$queryRaw<Waiting[]>(Prisma.sql`
-    SELECT c."providerPaymentId" AS "id", r."cents", r."at" FROM "MembershipRefund" r JOIN "MembershipCharge" c ON c."id" = r."chargeId"
+    SELECT r."id", c."providerPaymentId" AS "paymentId", r."cents", r."at" FROM "MembershipRefund" r JOIN "MembershipCharge" c ON c."id" = r."chargeId"
     WHERE NOT EXISTS (SELECT 1 FROM "JournalEntry" e WHERE e."idempotencyKey" = 'refund:' || r."id") ORDER BY r."at", r."id"`);
+  const [silent, ...others] = payments.filter(({ id, at }) => at <= run.now && !run.answered.has(id));
+  if (silent) {
+    console.error(`A month can't be checked: nothing is known of ${silent.id}${others.length ? ` and ${others.length} more` : ""}`);
+    return { problem: "down" as const };
+  }
   const isLate = ({ at }: Waiting) => now.getTime() - at.getTime() > MOST_WAIT_MS;
-  const waitingPayments = payments.filter(row => !isLate(row)), waitingRefunds = refunds.filter(row => !isLate(row));
+  const waitingPayments = payments.filter(row => run.answered.get(row.id) === "waits" && !isLate(row)), waitingRefunds = refunds.filter(row => !isLate(row));
   const sum = (rows: readonly { cents: number }[]) => rows.reduce((all, { cents }) => all + cents, 0);
 
   const ours = byId(await oursIn(tx, month, payments)), theirs = byId(report);
@@ -164,8 +177,8 @@ export const compareMonth = (month: Month, { report, held }: ProviderSays, now: 
     const both = { ours: ours.get(key)?.cents ?? null, theirs: theirs.get(key)?.cents ?? null };
     return both.ours === both.theirs ? [] : [{ what: kind, id, ...both }];
   });
-  for (const { id, cents } of payments.filter(isLate)) differences.push({ what: "late_payment", id, cents });
-  for (const { id, cents } of refunds.filter(isLate)) differences.push({ what: "late_refund", id, cents });
+  for (const { paymentId, cents } of payments.filter(isLate)) differences.push({ what: "late_payment", id: paymentId, cents });
+  for (const { paymentId, cents } of refunds.filter(isLate)) differences.push({ what: "late_refund", id: paymentId, cents });
 
   const unsure = (await tx.payout.findMany({ where: { state: "sending" }, orderBy: { id: "asc" }, select: { id: true, sentCents: true, sendingAt: true } }))
     .map(({ id, sentCents, sendingAt }) => ({ id, cents: sentCents ?? 0, isOld: !!sendingAt && now.getTime() - sendingAt.getTime() > DAY_MS }));
@@ -174,8 +187,8 @@ export const compareMonth = (month: Month, { report, held }: ProviderSays, now: 
 
   const account = await tx.journalLine.aggregate({ where: { account: "coinflow:held" }, _sum: { amount: true } });
   const oursCents = Number(account._sum.amount ?? 0n), theirsCents = held.readyCents + held.comingCents - held.owedCents;
-  const waitingCents = sum(waitingPayments), waitingBackCents = sum(waitingRefunds);
-  // A refund that waits has left the provider and not our books, all of it.
+  // A refund that waits has left the provider and not our books, all of it, and so has what the provider said that it cost.
+  const waitingCents = sum(waitingPayments), waitingBackCents = sum(waitingRefunds) + waitingRefunds.reduce((all, { id }) => all + (run.refundFees.get(id) ?? 0), 0);
   const explained = explain(theirsCents - oursCents + waitingBackCents, {
     sending: unsure.filter(({ isOld }) => isOld), stuck: await stuckPayouts(tx), mostFeeCents: most!.cents, waitingCents,
   });
@@ -189,7 +202,12 @@ export const compareMonth = (month: Month, { report, held }: ProviderSays, now: 
     period: month, oursCents, theirsCents, waitingCents, waitingBackCents, goneCents, backCents,
     entries: await tx.journalEntry.count({ where: { period: month } }), differences: written, agrees, byId: by, at: now,
   } });
-  return { id, agrees, differences: written, oursCents, theirsCents, waitingPayments, waitingRefunds, gone, back };
+  // By the provider's id, as in what is written down.
+  const named = (rows: readonly Waiting[]) => rows.map(({ paymentId, cents, at }) => ({ id: paymentId, cents, at }));
+  return {
+    id, agrees, differences: written, oursCents, theirsCents, waitingCents, waitingBackCents, goneCents, backCents,
+    waitingPayments: named(waitingPayments), waitingRefunds: named(waitingRefunds), gone, back,
+  };
 });
 
 /** Whether a payment stood at the end of a month: it was never given back, or that was turned round. Without a month, as it stands now. */

@@ -151,15 +151,18 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 
 **What Unit C3 adds to sections 3 and 7.**
 
-- **`checkMonth()` is in `daily.ts`**, because it begins with the job's own steps that post, and asks the provider with the job's own time limit. The comparing is `compareMonth()` in `store/months.ts`, under the ledger's lock, after the provider has answered. The steps get one minute, because someone waits. A payment they don't reach, or get no answer for, counts as one that waits for its fee. A check of a month that hasn't closed is refused, and nothing is written when the provider can't say.
+- **`checkMonth()` is in `daily.ts`**, because it begins with the job's own steps that post, and asks the provider with the job's own time limit. The comparing is `compareMonth()` in `store/months.ts`, under the ledger's lock, after the provider has answered. The steps get one minute, because someone waits. A check of a month that hasn't closed is refused, and nothing is written when the provider can't say.
+- **A check needs an answer about every payment.** Only one the provider said `wait` for in this very run may excuse a gap. When a payment from before the check is neither in the books nor answered for, because the minute ran out, the call failed or it couldn't be posted, the check answers `down` and writes nothing: its price could hide a shortage. What was posted stays, so the next check goes on from there. One payment that came as two excuses nothing either.
+- **The check is as old as what it read**: it takes its time once it holds the ledger's lock.
 - **By id goes by the day it happened, in Chicago**, as our own row has it. So a real provider's own time has to be the one in `paidAt`, `boughtAt`, `at` and `openedAt`, or a payment at midnight on the last day is on one list only. A payment that is on one list twice counts twice.
 - **A payment or a refund over 14 days old with no fee stops every month**, whichever month it is of, and no longer excuses the sum.
-- **At most ten payouts nobody can explain excuse a gap.** With more, some of them add up to nearly any amount, and a real shortage could hide. The sum must then fit without them. When more than one answer fits, the one with the fewest payouts counts.
+- **At most three payouts nobody can explain excuse a gap.** With ten, some of them add up to most small amounts by chance, and a real shortage could hide. The sum must then fit without them. When more than one answer fits, the one with the fewest payouts counts.
 - **The last answer of a payout is its newest `PayoutCall` that isn't `asking` or `down`.** H2 and H3 write those two words, as the fakes' tests already do: `asking` before a call, and `down` when a look got no answer.
-- The row keeps the cents of the payouts taken as gone and as back, with the fee that made them fit. Their ids, and the payments and refunds that wait, are in what `checkMonth()` answers. `differences` holds 200 at most, and then how many more there are.
+- The row keeps the cents of the payouts taken as gone and as back, with the fee that made them fit. Their ids, and the payments and refunds that wait, are in what `checkMonth()` answers, with the cents of each kind. **Both people have to see them before the second yes**: I2 keeps that answer in the ask's `payload`, because the row has no ids. `differences` holds 200 at most, and then how many more there are.
 - **`makeFinal(tx, month, now)` belongs in the transaction of the second yes**, under the ledger's lock, as `addFix()` does. The asks route writes the record's line in that same transaction, so `makeFinal()` writes none. It throws `FinalRefused` with the reason, and then no yes is kept. `finalProblem()` gives the first person the same reason, before anyone is asked.
 - **A maker who is gone and is owed nothing has no statement.** What their game sold after that is Ruken's, so the lines add up to 0. A maker who is here has one, also at 0.
 - `carry:<month>` is an entry of the month that ends, though it names the next month's pool. So it never makes the next month's check too old.
+- **What each studio is owed is posted as one write, and its lines as another** (`postEntries()`), however many studios there are. One by one, a month of about 1,500 studios would run out of its 60 seconds, with everyone waiting for the ledger.
 - `readStatement()` checks the hash. F1 and F2 read every statement through it.
 
 **What Unit D1 adds to sections 5, 8 and 9.**
@@ -453,14 +456,14 @@ Each finished Chicago day is added up once into `PlayDay`, one row for each memb
 
 - **By id**, for everything that happened in that month whichever month it was posted in: on one list and not the other, or with another amount. A payment or a refund waiting for its fee is named, and is not a difference for its first 14 days.
 - **By sum**: what the provider has ready and coming, less what it will still bill Ruken for, against `coinflow:held`. They must be equal, but for four things, which the page names:
-  1. **A payout `sending` for over a day either left whole or didn't leave.** So the provider's may be lower only by whole payouts like that, each with a fee of at most the most a payout has cost so far.
+  1. **A payout `sending` for over a day either left whole or didn't leave.** So the provider's may be lower only by whole payouts like that, each with a fee of at most the most a payout has cost so far. Until one has cost anything that is 0, so the first that left with a fee is a difference until it is explained. The provider states no highest fee we could use (6.1).
   2. **A payout we count as gone, whose last answer is `stuck`, is either back whole or isn't.** So the provider's may be higher only by whole payouts like that, each with its own fee or without it.
-  3. **A refund still waiting for its fee has left the provider and not our books.** So the provider's may be lower by exactly the price of each such refund, for its first 14 days.
+  3. **A refund still waiting for its fee has left the provider and not our books.** So the provider's may be lower by exactly the price of each such refund, for its first 14 days, and by what giving it back cost only once the provider has said it.
   4. After those, it may be higher by no more than the price of the payments still waiting for their fee.
 
   **Any other gap is a difference**: with a payout of $1,862 still `sending`, a shortage of $500 stops the month. So does a payment or a refund that has waited over 14 days for its fee. A payout `sending` for under a day stops the check too, because the next look will most likely settle it. An older one doesn't, so one payout nobody can explain never stops everyone's month.
 
-The answer is a `MonthCheck` row, kept for good, with the cents of the payouts it took as gone, of those it took as back, and of what was waiting. It `agrees` when there is no difference, and `differences` is then exactly `[]`, because the database refuses anything else. So what only waits is never in it: the price of the waiting payments is `waitingCents`, and that of the waiting refunds is a column of its own, `waitingBackCents`. The room shows our number, the provider's, and each difference. It can be asked again at any time.
+The answer is a `MonthCheck` row, kept for good, with the cents of the payouts it took as gone, of those it took as back, and of what was waiting. It `agrees` when there is no difference, and `differences` is then exactly `[]`, because the database refuses anything else. So what only waits is never in it: the price of the waiting payments is `waitingCents`, and that of the waiting refunds, with any cost the provider said, is a column of its own, `waitingBackCents`. The room shows our number, the provider's, and each difference. It can be asked again at any time.
 
 ### 3.5 Making it final
 
