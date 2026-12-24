@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { addDays, longUntil, monthOfDay, toMonth } from "../../../src/features/money/calendar.ts";
-import { bringerOf, sharePool, statementOf, studioTotals, type MonthFacts, type PoolMonth, type PoolPayment } from "../../../src/features/money/month.ts";
-import { rulesFor } from "../../../src/features/money/rules.ts";
+import { bringerOf, cameBackOf, sharePool, statementOf, studioTotals, type MonthFacts, type PoolMonth, type PoolPayment } from "../../../src/features/money/month.ts";
+import { RULES, rulesFor } from "../../../src/features/money/rules.ts";
 import { shareOut, splitExtra, splitMembership } from "../../../src/features/money/sums.ts";
 
 // Every expected number was worked out apart from the code.
@@ -9,16 +9,16 @@ import { shareOut, splitExtra, splitMembership } from "../../../src/features/mon
 const HOUR = 3600;
 /** The fake's fee: 2.9% to the nearest cent, and 30 cents. */
 const withFee = (cents: bigint) => ({ cents, taxCents: 0n, feeCents: (cents * 29n + 500n) / 1000n + 30n });
-const paid = (id: string, cents = 470n, more: Partial<PoolPayment> = {}): PoolPayment => ({ id, userId: id, cents, broughtBy: null, ...more });
+const paid = (id: string, cents = 470n, more: Partial<PoolPayment> = {}): PoolPayment => ({ id, userId: id, cents, rules: 1, fanPercent: 50, broughtBy: null, ...more });
 const played = (userId: string, hours: Record<string, number>) => Object.entries(hours).map(([gameId, count]) => ({ userId, gameId, seconds: count * HOUR }));
 const total = (rows: readonly { cents: bigint }[]) => rows.reduce((all, { cents }) => all + cents, 0n);
 
 /** A pool of exactly its payments, unless a test says otherwise. */
 const share = (month: Partial<PoolMonth> & Pick<PoolMonth, "payments">) => sharePool({
-  poolCents: total(month.payments), play: [], carriedCents: 0n, cameBackCents: 0n, leftOut: new Set(), fanPercent: 50, ...month,
+  poolCents: total(month.payments), play: [], carriedCents: 0n, cameBackCents: 0n, leftOut: new Set(), ...month,
 });
 /** What each side got, in cents: the games by id, each fan's part by its payment, and what carries. */
-function cents({ games, fans, carryCents }: ReturnType<typeof sharePool>) {
+function cents({ games, fans, carryCents }: ReturnType<typeof sharePool>): Record<string, number> {
   return {
     ...Object.fromEntries(games.map(({ gameId, cents }) => [gameId, Number(cents)])),
     ...Object.fromEntries(fans.map(({ paymentId, cents }) => [`fan ${paymentId}`, Number(cents)])),
@@ -162,7 +162,7 @@ describe("sharing the pool", () => {
 
   it("rounds the fan's part down and shares the rest by play", () => {
     expect(cents(share({ payments: [fan], play }))).toEqual({ "fan p1": 231, g1: 155, g2: 77 });
-    expect(share({ payments: [fan], play }).fans).toEqual([{ paymentId: "p1", userId: "m", makerUserId: "maker", cents: 231n }]);
+    expect(share({ payments: [fan], play }).fans).toEqual([{ paymentId: "p1", userId: "m", makerUserId: "maker", cents: 231n, rules: 1 }]);
   });
 
   it("lets a member who played nothing follow everyone else's hours, after the fan's part", () => {
@@ -180,6 +180,15 @@ describe("sharing the pool", () => {
     // 232 of the member's own, and a third and two thirds of the other 300.
     for (const from of [{ carriedCents: 300n }, { cameBackCents: 300n }, { carriedCents: 100n, cameBackCents: 200n }])
       expect(cents(share({ ...loose, ...from }))).toEqual({ "fan p1": 231, g1: 332, g2: 200 });
+  });
+
+  it("moves nothing when an earlier payment was lost and won back inside the month", () => {
+    const month = { payments: [paid("a"), paid("b")], play: [...played("a", { g1: 1 }), ...played("b", { g2: 9 })] };
+    const older = (backAtStart: boolean, backAtEnd: boolean) => cameBackOf([{ poolCents: 470n, backAtStart, backAtEnd }]);
+    expect(cents(share({ ...month, cameBackCents: older(false, false) }))).toEqual({ g1: 470, g2: 470 });
+    expect([older(false, true), older(true, true)]).toEqual([0n, 0n]);
+    // Lost in an earlier month and won back in this one, its 470 really came in, and goes by everyone's hours.
+    expect(cents(share({ ...month, poolCents: 1410n, cameBackCents: older(true, false) }))).toEqual({ g1: 517, g2: 893 });
   });
 
   it("makes every share smaller when less than nothing was carried in, and keeps a game that gets 0", () => {
@@ -245,6 +254,33 @@ describe("sharing the pool", () => {
   });
 });
 
+describe("a rate that changed after a payment", () => {
+  const rows = [RULES[0]!, { ...RULES[0]!, number: 2, from: toMonth("2027-04"), fanPercent: 40 }];
+  /** Ann's payment by the rates of the month it was paid in, in the pool of a later one. */
+  const brought = (paidIn: string, makersCents: bigint, more: Partial<PoolPayment> = {}) => {
+    const { number, fanPercent } = rulesFor(toMonth(paidIn), rows);
+    return paid("ann", makersCents, { broughtBy: "fern", rules: number, fanPercent, ...more });
+  };
+  const statement = (month: string, payment: PoolPayment) => {
+    const [fern] = studioTotals({ sales: [], pool: [], others: [], fans: share({ payments: [payment], play: played("ann", { hop: 1 }) }).fans });
+    return statementOf(fern!, toMonth(month), [{ userId: "fern", percent: 100 }], rows);
+  };
+
+  it("leaves a year's payment its own, so the maker gets $24.17 and not $19.34", () => {
+    const year = statement("2028-03", brought("2027-03", 4835n, { longPlay: played("ann", { hop: 90 }) }));
+    expect(year.cents).toBe(2417);
+    expect(statement("2028-03", brought("2027-04", 4835n)).cents).toBe(1934);
+    expect(year.rates).toMatchObject([{ number: 1, fanPercent: 50 }, { number: 2, fanPercent: 40 }]);
+  });
+
+  it("leaves a March payment that is posted in April its own", () => {
+    const april = statement("2027-04", brought("2027-03", 470n));
+    expect([april.cents, april.rates.map(({ number }) => number)]).toEqual([235, [1, 2]]);
+    const own = statement("2027-04", brought("2027-04", 470n));
+    expect([own.cents, own.rates.map(({ number }) => number)]).toEqual([188, [2]]);
+  });
+});
+
 describe("who brought a member", () => {
   const first = { startedAt: new Date("2027-01-10T18:00:00Z"), broughtBy: "fern" }, firstPaidAt = new Date("2027-03-05T18:00:00Z");
   const from = (starts: { startedAt: Date; broughtBy: string | null }[], paidAt = "2027-03-05T18:00:00Z") =>
@@ -270,9 +306,10 @@ describe("who brought a member", () => {
 describe("a statement", () => {
   it("counts a fan who paid twice once, and puts the other lines in order", () => {
     const others = (["fix", "dispute_back", "dispute", "fan_back"] as const).map((kind, at) => ({ makerUserId: "fern", kind, refId: `r${at}`, cents: 5n, says: kind === "fix" ? "Counted twice" : undefined }));
+    const fan = (userId: string, cents: bigint) => ({ makerUserId: "fern", userId, cents, rules: 1 });
     const [studio] = studioTotals({
       sales: [], pool: [{ makerUserId: "leo", gameId: "g1", seconds: 60, cents: 0n }], others,
-      fans: [{ makerUserId: "fern", userId: "a", cents: 235n }, { makerUserId: "fern", userId: "a", cents: 235n }, { makerUserId: "fern", userId: "b", cents: 1n }],
+      fans: [fan("a", 235n), fan("a", 235n), fan("b", 1n)],
     });
     expect(studio!.lines.map(({ key }) => key)).toEqual(["fans", "fan-back:r3", "dispute:r2", "dispute-back:r1", "fix:r0"]);
     expect(studio!.lines[0]).toEqual({ key: "fans", cents: 471n, fans: 2 });
