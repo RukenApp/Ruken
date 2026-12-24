@@ -27,7 +27,7 @@
 {/snippet}
 <Story asChild name="choosing">{@render flow()}</Story>
 <Story asChild name="choosing long">{@render flow({ extra: long })}</Story>
-<Story asChild name="choosing opened by the game">{@render flow({ opened: true })}</Story>
+<Story asChild name="choosing opened by the game">{@render flow({ opened: true, extra: row({ says: "A party hat for every frog in the pond, and a gold one for the king." }) })}</Story>
 <Story asChild name="choosing in a test">{@render flow({ test: true, step: "none" })}</Story>
 <Story asChild name="choosing after a press">{@render flow({ extra: row({ pressed: true }) })}</Story>
 <Story asChild name="choosing in a store that changes"><BuyStage first={row()} {game} /></Story>

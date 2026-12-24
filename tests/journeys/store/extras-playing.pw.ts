@@ -53,7 +53,7 @@ test("an extra bought while playing unlocks in the game", async ({ page }) => {
     await button(page, "Pay $2.99").click();
     await playing(page);
     await expect(game).toHaveAttribute("data-owned", "frog-island");
-    await expect(note(page)).toContainText("Frog Island is yours");
+    await expect(note(page)).toContainText("You got Frog Island");
     // It went on where it was, with the keys in its hands, and never heard that someone looked at a card.
     await expect(game).toHaveAttribute("data-told", "ruken:pause ruken:resume");
     await expect(screen(page).locator("iframe")).toBeFocused();
@@ -438,7 +438,7 @@ test("a game isn't told that someone owns nothing when nobody could read it", as
     // It was theirs before, so nothing says that it is new.
     await button(page, "Keep playing").click();
     await waitForState(screen(page), "playing");
-    await expect(page.getByText("Frog Island is yours")).toHaveCount(0);
+    await expect(page.getByText("You got Frog Island")).toHaveCount(0);
   } finally { await who.cleanup(); }
 });
 
@@ -553,7 +553,7 @@ test("a payment whose answer was lost while playing is told in the game", async 
     await expect(extras(page).locator('[data-extra="owned"]')).toContainText("Frog Island");
     await expect(game).toHaveAttribute("data-owned", "frog-island");
     await button(page, "Keep playing").click();
-    await expect(note(page)).toContainText("Frog Island is yours");
+    await expect(note(page)).toContainText("You got Frog Island");
     expect(await mine(who)).toEqual([["frog-island", 299]]);
   } finally { await who.cleanup(); }
 });

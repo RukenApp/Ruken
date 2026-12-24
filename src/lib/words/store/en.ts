@@ -42,7 +42,7 @@ export const words = {
   },
   // The small note over a game.
   note: {
-    bought: (name: string) => `${name} is yours`, achievement: "Achievement", have: (percent: string) => `${percent} of players have it`,
+    bought: (name: string) => `You got ${name}`, achievement: "Achievement", have: (percent: string) => `${percent} of players have it`,
     few: "Fewer than 10 players have it", fresh: "New", freshLine: "New game, so no numbers yet", test: "Only a test. Nothing is kept.",
   },
   own: {

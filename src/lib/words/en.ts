@@ -513,7 +513,7 @@ export const words = {
     storeWaiting: "Say yes on the store's sheet",
     storeCancelled: "You didn't buy it. Nothing was taken.",
     storeFailed: "The store didn't take it. Nothing was taken.",
-    bought: (name: string) => `${name} is yours`,
+    bought: (name: string) => `You got ${name}`,
     playNow: "Play it now",
   },
   appeal: {

@@ -52,7 +52,7 @@ test("a maker tries buying an extra and earning an achievement in their own game
     await button("Pay $2.99").click();
     await playing(page);
     await expect(game).toHaveAttribute("data-owned", "cloud-hats");
-    await expect(note).toContainText("Cloud hats is yours");
+    await expect(note).toContainText("You got Cloud hats");
     await expect(note).toContainText(KEPT);
 
     await button(words.playCard.menu).click();

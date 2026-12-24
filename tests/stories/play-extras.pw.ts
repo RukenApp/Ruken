@@ -71,7 +71,7 @@ test("what was paid for goes straight back to the game, and says so there", asyn
   await button(page, "Apple Pay").click();
   await waitForState(screen(page), "playing");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.locator("[data-play-note]")).toContainText("Frog Island is yours");
+  await expect(page.locator("[data-play-note]")).toContainText("You got Frog Island");
 });
 
 test("a maker's test says so before, on and after the card, and asks Ruken for nothing", async ({ page }) => {
@@ -85,7 +85,7 @@ test("a maker's test says so before, on and after the card, and asks Ruken for n
   await expect(page.getByText(/can't be refunded/)).toHaveCount(0);
   await button(page, "Apple Pay").click();
   await waitForState(screen(page), "playing");
-  await expect(page.locator("[data-play-note]")).toContainText("Frog Island is yours");
+  await expect(page.locator("[data-play-note]")).toContainText("You got Frog Island");
   await expect(page.locator("[data-play-note]")).toContainText("Only a test. Nothing is kept.");
   expect(asked).toEqual([]);
 });
