@@ -1201,9 +1201,10 @@ describe("the store, the kit, the money and creators", () => {
 
     /** The functions that find posts for nobody who looks at them, as `path name`, and why. A unit that writes one adds it here. */
     const FOR_NOBODY: Record<string, string> = {
+      [creators + "store/people-look.ts heldClips"]: "staff only, current uploads with an open fan clip flag",
       [creators + "store/reports.ts creatorCases"]: "queue of reported game names and outstanding stops, including after gates shut",
       [creators + "store/reports.ts priorHides"]: "count earlier harm hides without returning another post",
-      [creators + "store/reports.ts fanDecisionSql"]: "check whether the appealed takedown still stands",
+      [creators + "store/reports.ts fanDecisionSql"]: "check whether the appealed upload or takedown still stands",
       [creators + "store/reports.ts fanMakerSql"]: "exclude the game's maker from answering their own appeal",
       [creators + "store/settings.ts takesFans"]: "read only the maker's switch for this game",
       [creators + "store/cards.ts watchedOf"]: "aggregate views only for posts already signed for this viewer",
@@ -1461,7 +1462,7 @@ describe("the store, the kit, the money and creators", () => {
     it("nothing in public speaks of a door that is shut", () => {
       const inPublic = [...files("packages/ruken", /\.(?:js|json|md)$/), ...["src/lib/words/help", "src/features/pages/help", "src/routes/sitemap.xml"].flatMap(folder => files(folder))];
       expect(inPublic.flatMap(path => early(SINCE)([path]))).toEqual([]);
-      const none = { uploads: null, young: null, streams: null, playerHere: null, brings: null, pool: null }, help = "src/lib/words/help/en.ts", games = "packages/ruken/words/games.js";
+      const none = { uploads: null, young: null, streams: null, playerHere: null, brings: null, pool: null, peopleLook: null }, help = "src/lib/words/help/en.ts", games = "packages/ruken/words/games.js";
       proves(early(none), [
         [help, 'title: "How do I post a fan clip?"'], [games, 'usage: "ruken fan-clips"'], [games, 'name: "set_fan_clips"'], [games, "const fan_clips_post = true;"], [games, 'usage: "ruken streams"'],
         [games, 'name: "ruken_streams_unlink"'], [games, 'name: "money_creators"'], [games, 'says: "Link your Twitch"'], ["packages/ruken/parity/money.json", '{ "command": "money creators" }'],
@@ -1530,7 +1531,8 @@ describe("the store, the kit, the money and creators", () => {
       ]);
     });
 
-    /** The three places where a clip gets to be seen: a look that found nothing, a person who puts it back, and the Owner, whose answer `childsafety` hands over. */
+    /** The four places where a clip gets to be seen: a look that found nothing, a person who puts it back, a staff answer on a held or sent-back clip, and the Owner, whose answer `childsafety` hands over. */
+    const HUMAN = creators + "store/people-look.ts showClip";
     const SHOWS = ["src/features/looks/repository.ts finish", creators + "store/reports.ts putBack", posts + " fromLock"];
     /** What an object says, by its keys without their quotes. Nothing when a key is worked out, or another object is spread into it. */
     function plain(node: ts.Node | undefined): Map<string, ts.Node> | undefined {
@@ -1553,6 +1555,9 @@ describe("the store, the kit, the money and creators", () => {
           const asks = ts.isPropertyAccessExpression(table.parent) && table.parent.expression === table ? table.parent : undefined, call = asks && ts.isCallExpression(asks.parent) && asks.parent.expression === asks ? asks.parent : undefined;
           const args = plain(call?.arguments[0]), writes = ["data", "create", "update"].flatMap(key => args?.has(key) ? [plain(args.get(key))] : []);
           // A table that is handed on, a write that isn't written out here, or a state that is `shown` or worked out.
+          const state = writes[0]?.get("state");
+          if (`${path} ${home(node)}` === HUMAN && ts.isPropertyAccessExpression(table) && asks?.name.text === "update"
+            && writes.length === 1 && state && ts.isStringLiteral(state) && state.text === "shown") return;
           if (!asks || !call || !READS.test(asks.name.text) && !/^delete/.test(asks.name.text) && (!args || writes.some(data => !data || !other(data.get("state"))))) found.push(home(node));
         }
         // Through a row beside it, a post can be read and joined to, and never written.
@@ -1570,10 +1575,12 @@ describe("the store, the kit, the money and creators", () => {
       return found.filter(name => !SHOWS.includes(`${path} ${name}`)).map(name => `${path} ${name} can show a clip`);
     }
 
-    it("a clip gets to be seen in three places only", () => {
+    it("a clip gets to be seen in four places only", () => {
       expect(all().flatMap(shows)).toEqual([]);
       const show = 'tx.creatorPost.updateMany({ where: { id, state: "waiting" }, data: { state: "shown", shownAt: now } });';
       proves(shows, [
+        [creators + "store/people-look.ts", 'function showClip() { tx.creatorPost.update({ where, data: { ...other, state: "shown" } }); }'],
+        [creators + "store/people-look.ts", 'function showClip() { tx.creatorPost.update(args); }'],
         [posts, `export async function send(tx: Tx) { await ${show} }`], ["src/features/looks/repository.ts", `export async function claim(tx: Tx) { await ${show} }`],
         [posts, "export const move = (tx: Tx, state: State) => tx.creatorPost.update({ where, data: { state } });"],
         [posts, 'export const move = (tx: Tx) => tx.creatorPost.update({ where, data: { state: fine ? "shown" : "sent_back" } });'],
@@ -1589,6 +1596,7 @@ describe("the store, the kit, the money and creators", () => {
         [posts, 'export const move = (tx: Tx) => tx.$executeRaw`UPDATE "CreatorPost" SET why = NULL, state = \'shown\' WHERE id = ${id}`;'],
         [posts, 'export const move = (tx: Tx) => tx.$executeRaw`UPDATE "CreatorPost" SET "state" = ${to} WHERE id = ${id}`;'],
       ], [
+        [creators + "store/people-look.ts", 'function showClip() { tx.creatorPost.update({ where, data: { state: "shown" } }); }'],
         ["src/features/looks/repository.ts", `export async function finish(tx: Tx) { await ${show} }`],
         [posts, "export const fromLock = (tx: Tx) => tx.creatorPost.update({ where, data: { state: afterLock(post, rest) } });"],
         [posts, 'export const move = (tx: Tx) => tx.creatorPost.updateMany({ where: { id, state: "shown" }, data: { state: "deleted" } });'],

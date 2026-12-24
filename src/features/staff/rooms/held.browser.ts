@@ -78,7 +78,11 @@ export type CareAction = "care-write" | "care-leave" | "care-details";
 export interface CareDetails { phone: string | null; place: string | null }
 /** What our AI asks a person, shown before the first page of the rest too. `more`: there are more than fit. */
 export interface Flagged { posts: FlaggedPost[]; labels: FlaggedLabel[]; floods: Flood[]; more: boolean }
+export interface HeldClip {
+  id: string; game: string; name: string; caption: string | null; video: string; poster?: string;
+}
 export interface HeldQueue {
+  clips?: HeldClip[];
   /** The person looking is the Owner, who is told what to do rather than whom to tell. */
   owner: boolean;
   /** Staff can lock a post that could harm a child. */

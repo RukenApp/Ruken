@@ -7,6 +7,14 @@ const accounts = (n: number) => n === 1 ? "1 account" : `${n} accounts`;
 
 export const words = {
   locale: "en",
+  heldClip: {
+    by: (name: string) => `By ${name}`, show: "Put it in the feed", back: "Send it back", kept: "Keep it out of the feed",
+    shown: "It's in the feed. We told its creator.", sent: "Sent back. Its creator sees why.",
+    why: {
+      music: "Music we can't use", other_game: "It isn't this game", copied: "It's someone else's video",
+      not_for_kids: "It isn't OK for kids", blurry: "It's too blurry", shows_you: "It shows who you are",
+    },
+  },
   // One reported clip or stream.
   report: {
     lookAgain: "Look again", found: "What our AI found", fine: "Our AI found nothing wrong.", unsure: "Our AI wasn't sure.", no: "Our AI found a problem.", none: "No AI result.",

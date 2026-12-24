@@ -2,7 +2,7 @@
 <script lang="ts">
   import { invalidateAll } from "$app/navigation";
   import Button from "../../lib/ui/Button.svelte";
-  import ClipPlayer from "../../lib/ui/ClipPlayer.svelte";
+  import ReviewClip from "./ReviewClip.svelte";
   import Row from "../../lib/ui/Row.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import { getWords } from "../../lib/ui/words.ts";
@@ -43,13 +43,7 @@
   <h1>{title}</h1>
   <p>{w.reported(view.accounts)} · {w.by(view.name, view.watched.toLocaleString(locale))}</p>
   {#if view.video}
-    <div class="media" data-state={clear ? "playing" : "blurred"}>
-      {#if clear}
-        <ClipPlayer active contained controls fixedWide solidSound wide={view.video} label={title} />
-      {:else}<img src={poster ?? view.video.replace(/\d+\.mp4$/, "poster.jpg")} alt="" />{/if}
-    </div>
-    {#if clear}<p>{view.caption ?? ""}</p>{:else}<p>{w.blurred}</p>{/if}
-    <Button wide onclick={() => clear = !clear}>{clear ? w.hide : w.show.clip}</Button>
+    <ReviewClip bind:clear {poster} {title} video={view.video} caption={view.caption} />
   {:else if view.channel}<Row icon="next" title={w.show.stream} href={view.channel} />
   {:else if view.kind === "stream" && view.state !== "live"}<p>{w.noFile}</p>{/if}
   <Tile title={staff.count(view.reports.length)}>
@@ -98,7 +92,5 @@
 </StaffPage>
 
 <style>
-  .media { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--radius-card); }
-  img { width: 100%; height: 100%; object-fit: cover; filter: var(--play-blur); transform: scale(var(--clip-blur-scale)); }
   article { overflow-wrap: anywhere; }
 </style>

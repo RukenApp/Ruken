@@ -14,6 +14,8 @@
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
+  import ReviewClip from "./ReviewClip.svelte";
+  import { pickCreatorsWords } from "../../lib/words/creators/index.ts";
   import KeepClear from "./KeepClear.svelte";
   import { pickCreatorDeskWords } from "../../lib/words/creatordesk/index.ts";
   import { LOOK_WHY_LONGEST, type LookRow, type LookView } from "./rooms/appeals.browser.ts";
@@ -38,7 +40,8 @@
   const kind = ({ kind, shown }: LookRow) => kind === "hold" && !shown ? w.closed : kinds[kind];
   const who = (name: string | null) => name ?? shell.left;
   const firsts = ({ first }: LookRow) => first.names.length ? new Intl.ListFormat(locale).format(first.names.map(who)) : shell.system;
-  function reason({ kind, reason: code }: LookRow) {
+  function reason({ kind, reason: code, sentBack }: LookRow) {
+    if (sentBack) return Object.entries(pickCreatorsWords(locale).why).find(([key]) => key === code)?.[1].what ?? shell.other;
     if (kind === "fan_clip") return Object.entries(pickCreatorDeskWords(locale).report.why).find(([key]) => key === code)?.[1].label ?? shell.other;
     if (kind === "game") return code || shell.other;
     const said: Record<string, string> = kind === "hold" || kind === "strike" ? words.standing.reasons : kind === "page" ? pageReasons(locale)
@@ -49,7 +52,8 @@
     : kind === "hold" ? shown ? w.until(dayOf(shown, locale)) : w.forGood
     : kind === "strike" ? shown ? w.wasUntil(dayOf(shown, locale)) : w.warning : shown;
   /** The names of the two answers: what each does to this one. One its owner had taken off themselves only stops being kept down. */
-  const go = ({ kind, shown, wasOff }: LookRow) => wasOff ? w.go.off : kind === "hold" && !shown ? w.go.closed
+  const held = pickCreatorDeskWords(locale).heldClip;
+  const go = ({ kind, shown, wasOff, sentBack }: LookRow) => sentBack ? { change: held.show, keep: held.kept } : wasOff ? w.go.off : kind === "hold" && !shown ? w.go.closed
     : kind === "photo" || kind === "banner" ? w.go.picture : kind === "page" || kind === "game" || kind === "link" || kind === "strike" || kind === "hold" ? w.go[kind] : w.go.post;
   /** What a changed call does that its button doesn't say. */
   const does = ({ kind, shown, wasOff, strike }: LookRow) => wasOff ? w.stillOff : kind === "game" ? w.gameToo : kind === "strike" ? w.strikeGone
@@ -106,12 +110,13 @@
             {#if row.note}<dt>{w.noted}</dt><dd>{row.note}</dd>{/if}
             {#if about}<dt>{w.was}</dt><dd>{about}</dd>{/if}
           </dl>
-          <p class="hint">{w.first(firsts(row), dayOf(row.first.at, locale))} · {waited(row.at, view.now, locale)}</p>
+          <p class="hint">{#if !row.sentBack}{w.first(firsts(row), dayOf(row.first.at, locale))} · {/if}{waited(row.at, view.now, locale)}</p>
           {#if row.seat === "first"}<p class="hint">{w.yours}</p>
           {:else}
             {#if row.first.names.length}<p class="hint">{row.seat === "alone" ? w.solo : w.last(firsts(row))}</p>{/if}
           {/if}
           <div>
+            {#if row.sentBack}<ReviewClip title={kind(row)} {...row.sentBack} />{/if}
             {#if row.clip}<Row icon="flag" title={kind(row)} href={"/staff/reports/clip/" + row.clip} />{/if}
             {#if row.handle}<Row icon="you" title={words.pageCase.page} line={shell.address(row.handle)} href={"/staff/reports/page/" + row.handle} />{/if}
             {#if accountAddress(row.who.id)}<Row icon="you" title={words.safety.open} href={accountAddress(row.who.id)} />{/if}

@@ -11,7 +11,7 @@ const day = "2027-06-01", shut = Object.fromEntries(gates.map(one => [one, null]
 const last = new TestClock("2027-05-31T23:59:59Z"), first = new TestClock("2027-06-01T00:00:00Z");
 
 it("is shut in production, each gate and each address, and open in a preview", () => {
-  expect(gates).toHaveLength(6);
+  expect(gates).toHaveLength(7);
   for (const door of [...gates, ...addresses]) {
     expect(gate(production, door, undefined, shut, first), door).toBe(false);
     expect(gate(preview, door, undefined, shut, first), door).toBe(true);
@@ -20,7 +20,7 @@ it("is shut in production, each gate and each address, and open in a preview", (
   expect(gates.filter(one => SINCE[one] !== null)).toEqual([]);
 });
 
-it("is shut on Ruken's own address and on the Worker's, each of the six, as the hooks name them", () => {
+it("is shut on Ruken's own address and on the Worker's, each of the seven, as the hooks name them", () => {
   // `rootOf()` gets `production` in just this way.
   for (const host of ["ruken.io", "ruken.ruken-beta.workers.dev"]) {
     const root = { auth: { production: environmentOf(host) === "production" } };
@@ -72,7 +72,7 @@ it("never has the fake's pages in production, whatever is open", () => {
 });
 
 it("opens nothing before what it needs", () => {
-  for (const [needs, one] of [["uploads", "young"], ["streams", "playerHere"], ["brings", "pool"]] as const) if (SINCE[one] !== null) {
+  for (const [needs, one] of [["uploads", "young"], ["uploads", "peopleLook"], ["streams", "playerHere"], ["brings", "pool"]] as const) if (SINCE[one] !== null) {
     expect(SINCE[needs], `${one} needs ${needs}`).not.toBeNull();
     expect(SINCE[needs]! <= SINCE[one]!, `${one} needs ${needs}`).toBe(true);
   }

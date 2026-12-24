@@ -134,12 +134,13 @@ export function letChannelOn(by: Decider, postId: string, clock = systemClock) {
   });
 }
 
-export const fanDecisionSql = () => Prisma.sql`EXISTS (SELECT 1 FROM "CreatorPost" p WHERE p.kind = 'clip' AND p.state = 'taken_down'
-  AND p."creatorUserId" = a."userId" AND p.id = split_part(a."subjectId", '.', 1)
-  AND floor(extract(epoch FROM p."downAt") * 1000)::bigint::text = split_part(a."subjectId", '.', 2))`;
+export const fanDecisionSql = () => Prisma.sql`EXISTS (SELECT 1 FROM "CreatorPost" p JOIN "FanClip" c ON c."postId" = p.id
+  WHERE p.kind = 'clip' AND p."creatorUserId" = a."userId" AND p.id = split_part(a."subjectId", '.', 1)
+  AND (p.state = 'taken_down' AND floor(extract(epoch FROM p."downAt") * 1000)::bigint::text = split_part(a."subjectId", '.', 2)
+    OR p.state = 'sent_back' AND c."encodedAt" IS NOT NULL AND a."subjectId" = p.id || '.' || c.round))`;
 
 export const fanMakerSql = () => Prisma.sql`(SELECT g."makerUserId" FROM "CreatorPost" p JOIN "Game" g ON g.id = p."gameId"
-  WHERE p.id = split_part(a."subjectId", '.', 1))`;
+  WHERE p.state = 'taken_down' AND p.id = split_part(a."subjectId", '.', 1))`;
 
 export async function creatorCases() {
   const db = prisma();

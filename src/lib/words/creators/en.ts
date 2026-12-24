@@ -88,7 +88,8 @@ export const words = {
     // How often, and never who.
     watched: (n: string) => `Watched ${times(n)}`, tapped: (n: string) => `Play tapped ${times(n)}`, likes: (n: string) => n === "1" ? "1 like" : `${n} likes`,
     see: "See it in the feed", share: "Share", remove: "Delete clip", removed: "Clip deleted", notRemoved: "It didn't delete. " + connection,
-    // Only for one that was taken down. The card it opens is `appeal`, in ../en.ts.
+    // The shared appeal card opens for a sent-back upload or a takedown.
+    askAgain: "Ask to look again",
     dontAgree: "Don't agree?",
   },
 

@@ -5,7 +5,7 @@ import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
 import { whole } from "../../../lib/whole.ts";
 import { heldAt, undoHold, undoStrike } from "../../accounts/accounts.ts";
 import { keepAppeal, LOOK_KINDS, ownOf, type AppealKind, type AppealState, type LookKind, type Whose } from "../../actions/actions.ts";
-import { fanDecisionSql, fanMakerSql, postForCase, putBack } from "../../creators/creators.ts";
+import { allowSentBack, clipIdOf, fanDecisionSql, fanMakerSql, postForCase, putBack } from "../../creators/creators.ts";
 import { calledByNobody } from "../../checks/checks.ts";
 import { wordsLocked } from "../../childsafety/childsafety.ts";
 import { gamesRepository, undoTakeDown } from "../../games/games.ts";
@@ -31,6 +31,7 @@ export interface Decision {
   owner: string;
   /** Everyone who made the first call. Closing an account for good takes two, and the review job is nobody. */
   first: string[];
+  sentBack?: { video: string; caption: string | null };
   at: Date;
   /** Its code. For a game, the words the maker was told. */
   reason: string;
@@ -129,6 +130,11 @@ async function decisionOf(db: Tx, kind: LookKind, id: string, at: Date): Promise
   }
   if (kind === "fan_clip") {
     const thing = postIn(id), row = await postForCase(db, thing, false);
+    if (row?.state === "sent_back" && row.sentAt && row.clip?.encodedAt && row.clip.sizes[0] && clipIdOf(thing, row.clip.round) === id) {
+      return { owner: row.creatorUserId, first: [], at: row.sentAt, reason: row.why ?? "", note: null, power: "reports", room: "reports",
+        subject: { subjectKind: kind, subjectId: thing }, shown: row.game.name,
+        sentBack: { video: `/media/fan/${thing}/${row.clip.round}/${row.clip.sizes[0]}.mp4`, caption: row.clip.says } };
+    }
     if (row?.kind !== "clip" || row.state !== "taken_down" || !row.downAt || !row.downById || postDecision(thing, row.downAt) !== id) return null;
     return { owner: row.creatorUserId, first: [row.downById], maker: row.game.makerUserId, at: row.downAt, reason: row.why ?? "", note: null,
       power: "reports", room: "reports", subject: { subjectKind: kind, subjectId: thing }, shown: row.game.name };
@@ -163,6 +169,7 @@ async function decisionAbout(userId: string, kind: AppealKind, thing: string | n
     if (kind === "link") return db.mediaCheck.findFirst({ where: { ownerId: userId, kind, key: thing! }, select: { id: true } });
     if (isLabel(kind)) return db.aiFlag.findFirst({ where: { thingId: userId, kind, kept: { not: null }, decision: { in: TAKEN } }, select: { id: true } });
     if (kind === "fan_clip") {
+      if (thing?.includes(".")) return { id: thing };
       const post = await postForCase(db, thing!, false);
       return post?.downAt && { id: postDecision(thing!, post.downAt) };
     }
@@ -194,6 +201,12 @@ export async function appealState(userId: string, kind: AppealKind, thing: strin
 export async function askAbout(userId: string, kind: AppealKind, thing: string | null, words: string): Promise<"missing" | "asked" | null> {
   const askedAt = now(), found = await decisionAbout(userId, kind, thing, askedAt);
   if (!found) return "missing";
+  if (found.decision.sentBack) return prisma().$transaction(async (tx): Promise<"missing" | "asked" | null> => {
+    await postForCase(tx, postIn(found.id));
+    const current = await decisionOf(tx, kind, found.id, askedAt);
+    if (!current?.sentBack || current.owner !== userId) return "missing";
+    return await keepAppeal(tx, { userId, subjectKind: kind, subjectId: found.id, words, firstCallById: null, askedAt }) ? null : "asked";
+  });
   return await keepAppeal(prisma(), { userId, subjectKind: kind, subjectId: found.id, words, firstCallById: found.decision.first[0] ?? null, askedAt }) ? null : "asked";
 }
 
@@ -327,6 +340,7 @@ async function undo(tx: Tx, kind: LookKind, subjectId: string, decision: Decisio
   const id = postIn(subjectId);
   if (kind === "hold") await undoHold(tx, id, { by, at, phoneKey });
   else if (kind === "strike") await undoStrike(tx, id, { by, at });
+  else if (kind === "fan_clip" && decision.sentBack) await allowSentBack(tx, subjectId, at);
   else if (kind === "fan_clip") await putBack(tx, id, decision.at, at);
   else if (kind === "page") await undoTakedown(tx, id, by, at);
   else if (kind === "game") await undoTakeDown(decision.subject.subjectId, !decision.wasOff, gamesRepository(prisma(), tx));

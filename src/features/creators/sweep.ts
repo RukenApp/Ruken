@@ -5,6 +5,7 @@ import type { AppRoot } from "../../lib/server/root.ts";
 import { encoderOf } from "../games/games.ts";
 import { gate } from "./gates.ts";
 import { clearUnsent, fanClipsToEncode } from "./posts.ts";
+import { expireHeldClips } from "./store/people-look.ts";
 import { abandoned, dueChannels, endOldStops, forgetOld, sweepChannel } from "./store/leaving.ts";
 
 /** Check whole upload folders, including old ones left by a failed deletion. No file key outside fan/ is eligible. */
@@ -28,6 +29,7 @@ async function clearUploads(files: FileStore) {
 /** Closing a gate stops new work on the line. It never stops deletion or recording a finished upload. */
 export async function sweepCreators(root: AppRoot, clock: Clock = systemClock): Promise<void> {
   const now = new Date(clock.epochMs());
+  await expireHeldClips(now);
   await forgetOld(now);
   await endOldStops(now);
   for (const { id } of await dueChannels(now)) {

@@ -1,14 +1,15 @@
 import { systemClock } from "../../lib/clock.ts";
 import type { PostKind } from "./ports.ts";
 
-// The six doors of creators, and every address behind them. Each is shut on ruken.io until its own change sets a day here, together with the
+// The seven doors of creators, and every address behind them. Each is shut on ruken.io until its own change sets a day here, together with the
 // words, the dates and the yes from the owner that section 2 of the spec names. A preview has them all open, because nobody real is there.
 
 /**
+ * `peopleLook`: staff look at unsure clips and sent-back appeals.
  * `uploads`: fan clips, everywhere. `young`: posting by somebody under 18. `streams`: linking a channel, and every stream shown.
  * `playerHere`: Twitch's player inside our page. `brings`: keeping which post brought a new player. `pool`: the creator pool and creator pay.
  */
-export type Gate = "uploads" | "young" | "streams" | "playerHere" | "brings" | "pool";
+export type Gate = "uploads" | "young" | "streams" | "playerHere" | "brings" | "pool" | "peopleLook";
 
 /** The UTC day each opens on, as "2027-06-01". Null is shut. */
 export const FAN_CLIPS_SINCE: string | null = null;
@@ -18,8 +19,11 @@ export const TWITCH_PLAYER_SINCE: string | null = null;
 export const BRINGS_SINCE: string | null = null;
 export const CREATOR_POOL_SINCE: string | null = null;
 
+/** A person's look at an unsure clip, and another look at one sent back. */
+export const PEOPLE_LOOK_SINCE: string | null = null;
+
 export const SINCE: Readonly<Record<Gate, string | null>> = {
-  uploads: FAN_CLIPS_SINCE, young: YOUNG_CLIPS_SINCE, streams: STREAMS_SINCE, playerHere: TWITCH_PLAYER_SINCE, brings: BRINGS_SINCE, pool: CREATOR_POOL_SINCE,
+  peopleLook: PEOPLE_LOOK_SINCE, uploads: FAN_CLIPS_SINCE, young: YOUNG_CLIPS_SINCE, streams: STREAMS_SINCE, playerHere: TWITCH_PLAYER_SINCE, brings: BRINGS_SINCE, pool: CREATOR_POOL_SINCE,
 };
 
 type Doors = readonly Gate[];

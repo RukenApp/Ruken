@@ -93,7 +93,7 @@ export interface PostRows {
   encoded: boolean;
   /** For a clip the ones about it. For a stream the ones about any stream of its creator. */
   harm: readonly OpenHarm[];
-  /** Somebody reported it, whether that has an answer or not. */
+  /** Staff have a report, an open flag or a pending appeal for this upload. */
   reported: boolean;
   /** The switch that turns every stream off with one press. The one for clips stops new ones only, so it is never this. */
   switchedOff: boolean;
@@ -145,7 +145,7 @@ export function hiddenBy({ kind, creator, game, ...post }: PostFacts): Hidden | 
 
 /** A member. `apart` is `apartOf()` of them. */
 export type Person = Pick<Viewer, "userId" | "ageBand"> & { apart: Apart };
-/** Who asks: a member, somebody who isn't signed in, or a staff session with `reports`, which sees what was reported and nothing else. */
+/** Who asks: a member, somebody who isn't signed in, or a staff session with `reports`, which sees reports and the uploads waiting for staff. */
 export type Asker = Person | "reports" | null;
 
 /** Whether they may see this post, and as whom. Every page, answer and file asks this one function, for clips and streams alike. */

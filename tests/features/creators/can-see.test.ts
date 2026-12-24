@@ -24,7 +24,7 @@ function post({ creator, game, open = ["uploads", "young", "streams"], ...change
     switchedOff: false, ...change,
     creator: { id: "creator", ageBand: "adult", here: true, stopped: false, ...creator },
     game: { makerId: "maker", ageRating: "age_3", out: true, takesPosts: true, apart: false, ...game },
-  }, now, { uploads: day("uploads"), young: day("young"), streams: day("streams"), playerHere: null, brings: null, pool: null });
+  }, now, { uploads: day("uploads"), young: day("young"), streams: day("streams"), playerHere: null, brings: null, pool: null, peopleLook: null });
 }
 const person = (userId = "viewer", more: Partial<states.Person> = {}, limited: Partial<Record<"apart" | "muted" | "restrictedBy", string[]>> = {}): states.Person => ({
   userId, ageBand: "adult", ...more, apart: { apart: new Set(limited.apart), muted: new Set(limited.muted), restrictedBy: new Set(limited.restrictedBy) },

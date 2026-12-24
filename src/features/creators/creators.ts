@@ -17,6 +17,7 @@ export * from "./reports.ts";
 export { isSample } from "./samples.ts";
 export { hideSignIn, signInPath, signInQuery } from "./sign-in.ts";
 export * from "./states.ts";
+export { allowSentBack, answerHeldClip, heldClips } from "./store/people-look.ts";
 export { closeCreator } from "./store/leaving.ts";
 export { tellCreator } from "./store/notices.ts";
 export { onAirAtBeat } from "./store/on-air.ts";

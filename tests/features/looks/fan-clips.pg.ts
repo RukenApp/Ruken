@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
 import { unpackStills } from "../../../src/features/childsafety/childsafety.browser.ts";
+import { SINCE } from "../../../src/features/creators/gates.ts";
 import { clipIdOf, originalOf } from "../../../src/features/creators/creators.ts";
 import { factsKeyOf, lookFolderOf } from "../../../src/features/games/games.ts";
 import { lookAtClip, sweepLooks } from "../../../src/features/looks/looks.ts";
@@ -132,9 +133,20 @@ it.each([
   ["[gore 95]", "violence"], ["[gore 94]", "unsure"], ["[other_game 95]", "other_game"], ["[trick 90]", "unsure"], ["[checker unread]", "unsure"],
 ])("sends back %s with its reason and no staff card", async (says, why) => {
   const clip = await waiting(says);
-  await one(clip.thingId);
+  await inside(() => lookAtClip({ ...root(), auth: { production: true } }, clip.thingId, clock, noWait, { ...SINCE, uploads: "2026-01-01" }));
   expect(await post(clip.id)).toMatchObject({ state: "sent_back", why, shownAt: null, notices: [{ kind: "sent_back", why }] });
   expect(await db.aiFlag.count()).toBe(0);
+});
+
+it("holds only doubts, even on a first upload, and never asks twice", async () => {
+  const first = await waiting(), bad = await waiting("[gore 95]"), unsure = await waiting("[gore 94]");
+  for (const clip of [first, bad, unsure]) await one(clip.thingId);
+  expect((await post(first.id)).state).toBe("shown");
+  expect(await post(bad.id)).toMatchObject({ state: "sent_back", why: "violence" });
+  expect(await post(unsure.id)).toMatchObject({ state: "waiting", notices: [] });
+  expect(await one(unsure.thingId)).toBe(0);
+  expect(await db.aiFlag.findMany()).toMatchObject([{ kind: "fan_clip", thingId: unsure.thingId, personId: "creator", decidedAt: null }]);
+  expect(await files.head(unsure.key)).toBeNull();
 });
 
 it("never clears a clip with unheard sound or missing stills", async () => {
@@ -142,7 +154,8 @@ it("never clears a clip with unheard sound or missing stills", async () => {
   await files.delete(missing.folder + "004.jpg");
   await files.put(missing.folder + "016.jpg", bytes("extra"));
   await sweep();
-  expect(await post(unheard.id)).toMatchObject({ state: "sent_back", why: "unsure" });
+  expect(await post(unheard.id)).toMatchObject({ state: "waiting", why: null });
+  expect(await db.aiFlag.findFirstOrThrow()).toMatchObject({ kind: "fan_clip", thingId: unheard.thingId });
   expect(await post(missing.id)).toMatchObject({ state: "failed", clip: { failed: "ours" } });
   expect(asked).toHaveLength(1);
 });

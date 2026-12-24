@@ -712,7 +712,7 @@ async function askCare(db: Tx, { kind, thingId, personId }: About, { print, kept
  * new questions, new cards and that hide, and never what goes to the Owner. A private message needs its own switch as well. A writer who may need help gets a card whatever the rest of the
  * answer is, and also when the Owner alone may read the post.
  */
-export async function finish(row: Row, { files, looker }: Pick<AppRoot, "files" | "looker">, answer: Answered, now: Date): Promise<void> {
+export async function finish(row: Row, { files, looker, peopleLook }: Pick<AppRoot, "files" | "looker"> & { peopleLook?: boolean }, answer: Answered, now: Date): Promise<void> {
   const { kind, thingId, personId } = row, { changedAt, wrote, plain, word, kept } = answer, needsHelp = mayNeedHelp(kind, kept.scores);
   if (word.say === "owner") {
     // Nothing about this card may keep possible harm to a child from the Owner.
@@ -735,6 +735,8 @@ export async function finish(row: Row, { files, looker }: Pick<AppRoot, "files" 
         if (word.say === "fine") {
           await tx.creatorPost.update({ where, data: { state: "shown", shownAt: now } });
           await tellCreator(tx, personId, { kind: "shown", postId }, now);
+        } else if (word.say === "unsure" && peopleLook) {
+          await tx.aiFlag.create({ data: { kind, thingId, personId, at: now, aiCallId: kept.aiCallId, reason: "unsure", wouldHide: false } });
         } else {
           const why = word.say === "bad" ? word.reason : "unsure";
           await tx.creatorPost.update({ where, data: { state: "sent_back", why } });
@@ -815,7 +817,7 @@ export async function cleanFan(files: FileStore, thingId: string, now: Date) {
   const post = await db.creatorPost.findUnique({ where: { id }, select: { state: true, clip: { select: { round: true, type: true, encodedAt: true } } } });
   if (post?.clip?.round === round && (post.state === "locked" || !post.clip.encodedAt)) return;
   if (post?.clip?.round === round && post.state === "failed" && row.doneAt && row.doneAt > before(now, HOUR)) return;
-  if (post?.clip?.round === round && (post.state === "shown" || post.state === "sent_back"))
+  if (post?.clip?.round === round && (post.state === "shown" || post.state === "sent_back" || post.state === "waiting" && row.state === "done"))
     await files.delete(originalOf(id, round, post.clip.type as ClipType));
   await dropClipLook(files, originalOf(id, round, "video/mp4"));
 }

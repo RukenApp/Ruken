@@ -102,6 +102,7 @@ export interface OwnClip {
 }
 /** The same on its own page. */
 export interface OwnClipPage extends OwnClip {
+  appealClip?: string;
   /** Only for a draft whose upload finished. */
   uploaded?: true;
   says: string | null;
