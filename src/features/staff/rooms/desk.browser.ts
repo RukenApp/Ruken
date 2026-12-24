@@ -3,7 +3,7 @@ import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import { send } from "../../actions/actions.browser.ts";
 import type { AiLane } from "../../record/record.browser.ts";
 import type { Room } from "../jobs.ts";
-import type { RefundAsk, SwitchAsk } from "./asks.browser.ts";
+import type { FinalAsk, RefundAsk, SwitchAsk } from "./asks.browser.ts";
 import type { Looks } from "./owner.browser.ts";
 
 /** One line of Waiting now: how many things wait in a room, and since when the oldest has. `of` is what the AI's count is out of. */
@@ -13,7 +13,7 @@ export interface DeskView {
   /** What waits, for the rooms this person may open. One with nothing in it is left out. */
   rows: DeskRow[];
   /** What this person can say yes or no to: new sign-ups back on, and refunds, which Money has no other room for. */
-  asks: (RefundAsk | SwitchAsk)[];
+  asks: (RefundAsk | SwitchAsk | FinalAsk)[];
   /** Why the Ask box waits: no service, or this month's limit. Null while it answers. */
   rest: "off" | "limit" | null;
   /** The Owner is away, as the person looking has to know it: it is them, they cover, or they ask who does. */

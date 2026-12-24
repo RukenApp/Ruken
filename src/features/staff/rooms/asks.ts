@@ -5,10 +5,12 @@ import { closable, closeForGood, lockComputers, STRIKE_REASONS, type StrikeReaso
 import { ownOf } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
 import { finishRefund, refundsOf, startRefund } from "../../membership/membership.ts";
+import { FINAL_ASK, finalStops, makeFinal, MonthDoesNotAddUp, toMonth } from "../../money/money.ts";
 import { namesOf, type Detail, type NewLine } from "../../record/record.ts";
 import { may, type Power } from "../jobs.ts";
 import { aloneWith, changeLimit, memberThere, openAsks, turn, type Ask, type AskTx, type Settle, type TypedCode } from "../repository.ts";
-import { SECOND_YES, type AskKind, type AskRow, type AskSeat, type BanAsk, type CodeProblem, type LimitAsk, type RefundAsk, type SwitchAsk, type Waiting } from "./asks.browser.ts";
+import { SECOND_YES, type AskKind, type AskRow, type AskSeat, type BanAsk, type CodeProblem, type FinalAsk, type LimitAsk, type RefundAsk, type SwitchAsk, type Waiting } from "./asks.browser.ts";
+import { finalSays, seenIn } from "./close.ts";
 import { REFUND_REASONS, type RefundReason } from "./refunds.browser.ts";
 import type { Access } from "./shell.ts";
 
@@ -63,6 +65,18 @@ export const KINDS: Record<AskKind, Kind> = {
       if (!await changeLimit(tx, by, { cents: Number(payload.cents), was: Number(payload.was), at })) throw new GameError(ai.limit.moved, 409);
     } },
   sign_ups: backOn("sign_ups"), buying: backOn("buying"),
+  [FINAL_ASK]: { ask: "money_move", yes: "money_move", money: { code: false }, room: "money", did: "month.final", detail: ({ payload }) => ({ check: String(payload.id) }),
+    run: async (tx, { about, payload }, at) => {
+      const month = toMonth(about), stops = await finalStops(tx, month, String(payload.id), at);
+      if (stops) throw new GameError(finalSays(month, stops), 409);
+      try { await makeFinal(tx, month, at); }
+      catch (cause) {
+        if (!(cause instanceof MonthDoesNotAddUp)) throw cause;
+        // Nothing of it is kept, and somebody has to look at the books.
+        console.error("A month didn't add up, so it didn't go final: " + month);
+        throw new GameError(finalSays(month, "sums"), 409);
+      }
+    } },
 };
 export const kindOf = (kind: string) => Object.hasOwn(KINDS, kind) ? kind as AskKind : null;
 
@@ -120,10 +134,13 @@ export const refundAsks = (who: Who, about?: string) =>
 export const limitAsks = (who: Who) => waiting(who, "ai_limit", undefined, (row, { payload }): LimitAsk => ({ ...row, kind: "ai_limit", cents: Number(payload.cents) }));
 export const switchAsks = async (who: Who) =>
   (await Promise.all(SECOND_YES.map(kind => waiting(who, kind, undefined, (row): SwitchAsk => ({ ...row, kind }))))).flat();
+/** There are none while there is no provider. Each names the payouts and the money its check took as known, because both people have to see them. */
+export const finalAsks = async (who: Who & Pick<Access, "open">, month?: string) => !who.open("money_move") ? [] : Promise.all(
+  (await waiting(who, FINAL_ASK, month, (row, ask) => ({ row, ask }))).map(async ({ row, ask }): Promise<FinalAsk> => ({ ...row, kind: FINAL_ASK, month: ask.about, seen: await seenIn(ask.payload) })));
 
 /** Every ask that waits for this person alone: they can answer it, and nobody else at work can. */
-export async function asksOnlyFor(who: Who): Promise<AskRow[]> {
-  const rows: AskRow[] = (await Promise.all([limitAsks(who), banAsks(who), refundAsks(who), switchAsks(who)])).flat(), asks = await openAsks(Object.keys(KINDS));
+export async function asksOnlyFor(who: Who & Pick<Access, "open">): Promise<AskRow[]> {
+  const rows: AskRow[] = (await Promise.all([limitAsks(who), banAsks(who), refundAsks(who), switchAsks(who), finalAsks(who)])).flat(), asks = await openAsks(Object.keys(KINDS));
   const only = await Promise.all(rows.map(async ({ id, kind, seat }) => {
     const ask = asks.find(one => one.id === id);
     if (!ask || seat !== "second") return seat === "alone";

@@ -1,7 +1,11 @@
 import { prisma } from "../../../lib/server/db.ts";
 import { Prisma, type LedgerPeriodState } from "../../../lib/server/generated/prisma/client.ts";
-import type { Day, Month } from "../calendar.ts";
+import { toMonth, type Day, type Month } from "../calendar.ts";
 import type { BookPart, BookParts } from "../went.ts";
+import { nextToClose } from "./incoming.ts";
+import type { LedgerTx } from "./ledger.ts";
+import type { Difference } from "./months.ts";
+import { finalProblem, type FinalProblem } from "./statements.ts";
 
 // What the staff money rooms read of the books. Nothing here writes, and nothing says where anyone is paid.
 
@@ -74,6 +78,43 @@ export async function monthsAt(months: readonly Month[]): Promise<MonthStands[]>
   return rows.map(({ period, state, finalAt }) =>
     ({ month: period, state, finalAt, paidOn: runs.find(run => run.period === period)?.startsOn.toISOString().slice(0, 10) ?? null }));
 }
+
+/** Every month that has closed, the newest first. `statements` is how many it has, which is 0 until it is final. */
+export async function closedMonths(): Promise<{ month: Month; state: "closed" | "final"; finalAt: Date | null; statements: number }[]> {
+  const rows = await prisma().ledgerPeriod.findMany({ where: { state: { not: "open" } }, orderBy: { period: "desc" }, select: { period: true, state: true, finalAt: true, _count: { select: { statements: true } } } });
+  return rows.map(({ period, state, finalAt, _count }) => ({ month: toMonth(period), state: state === "final" ? "final" : "closed", finalAt, statements: _count.statements }));
+}
+/** The month that should have closed by now and hasn't, or null. */
+export const monthDue = (now: Date) => nextToClose(prisma(), now);
+
+/** What the newest check of a month wrote down, in cents. It has no payout's id: only the ask keeps those. */
+export interface KeptCheck {
+  id: string; at: Date; agrees: boolean; differences: Difference[];
+  oursCents: number; theirsCents: number; waitingCents: number; waitingBackCents: number; goneCents: number; backCents: number;
+}
+export async function lastCheck(month: Month): Promise<KeptCheck | null> {
+  const row = await prisma().monthCheck.findFirst({ where: { period: month }, orderBy: { at: "desc" } });
+  return row && {
+    id: row.id, at: row.at, agrees: row.agrees, differences: row.differences as unknown as Difference[], oursCents: Number(row.oursCents), theirsCents: Number(row.theirsCents),
+    waitingCents: Number(row.waitingCents), waitingBackCents: Number(row.waitingBackCents), goneCents: Number(row.goneCents), backCents: Number(row.backCents),
+  };
+}
+
+/** Why a month can't go final as it looks now, read without the ledger's turn. It is for a page: the press asks again. */
+export const finalLooks = (month: Month, now: Date) => finalProblem(prisma(), month, now);
+/**
+ * Why nobody may ask for a month to go final on this check, or say yes to that, or null. `changed`: it is final already, or somebody
+ * checked it again, so what both people saw isn't the newest any more. Only under the ledger's lock.
+ */
+export async function finalStops(tx: LedgerTx, month: Month, check: string, now: Date): Promise<FinalProblem | "changed" | null> {
+  const newest = await tx.monthCheck.findFirst({ where: { period: month }, orderBy: { at: "desc" }, select: { id: true } });
+  if (newest?.id !== check || await tx.ledgerPeriod.count({ where: { period: month, state: "final" } })) return "changed";
+  return finalProblem(tx, month, now);
+}
+
+/** Who each of these payouts is for and what it is of, in cents. One of Ruken's own is for nobody. */
+export const payoutsWith = async (ids: readonly string[]) => (await prisma().payout.findMany({ where: { id: { in: [...ids] } }, orderBy: { id: "asc" }, select: { id: true, userId: true, sentCents: true } }))
+  .map(({ id, userId, sentCents }) => ({ id, userId, cents: sentCents ?? 0 }));
 
 /** Whether anyone ever paid. */
 export const anyPaid = async () => !!await prisma().moneyIn.findFirst({ select: { id: true } });

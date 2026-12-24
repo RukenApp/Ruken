@@ -1,18 +1,21 @@
 <!-- Ruken's money (staff.html #rmoney, .year): what came in, what Ruken keeps and what makers are owed, for last month, this month or
-     the year so far, then where all of it went. Reference: Xbox Game Pass tiles. -->
+     the year so far, then where all of it went, and the way to the other money rooms. Reference: Xbox Game Pass tiles. -->
 <script lang="ts">
   import { untrack } from "svelte";
   import Chips from "../../../lib/ui/Chips.svelte";
   import EmptyState from "../../../lib/ui/EmptyState.svelte";
+  import Row from "../../../lib/ui/Row.svelte";
   import StatTile from "../../../lib/ui/StatTile.svelte";
   import Tile from "../../../lib/ui/Tile.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickMoneyDeskWords } from "../../../lib/words/moneydesk/index.ts";
+  import { pickStaffWords } from "../../../lib/words/staff/index.ts";
+  import type { CloseRow } from "../rooms/close.browser.ts";
   import type { MoneySpan, MoneyView } from "../rooms/money.browser.ts";
   import StaffPage from "../StaffPage.svelte";
-  import { dayOf, dollars } from "../views.ts";
+  import { dayOf, dollars, monthOf } from "../views.ts";
 
-  let { view, onback, sample }: { view: MoneyView; onback?: () => void; /** For the catalogue: the span that is open. */ sample?: number } = $props();
+  let { view, close = null, onback, sample }: { view: MoneyView; /** The month to close next, once there is one. */ close?: CloseRow | null; onback?: () => void; /** For the catalogue: the span that is open. */ sample?: number } = $props();
   const { locale } = getWords(), desk = pickMoneyDeskWords(locale), w = desk.ruken;
   let picked = $state(untrack(() => String(sample ?? 0)));
   const span = $derived(view.spans[Number(picked)]);
@@ -34,6 +37,8 @@
   /** Each only when there is some of it, and none is taken off another. */
   const given = $derived(span ? (["back", "turned", "disputed", "earlier"] as const).filter(id => span[id]).map(id => w[id](money(span[id]))) : []);
   const notes = $derived(span ? (["aside", "split", "freed", ..."month" in span ? ["onward", "brought"] as const : []] as const).filter(id => span[id]).map(id => w[id](money(span[id]))) : []);
+  const closeLine = ({ state, day }: CloseRow) => state === "yours" ? w.lines.yours : state === "waits" ? w.lines.asked : state === "due" || !day ? w.lines.due
+    : state === "early" ? w.lines.early(dayOf(day, locale)) : w.lines.closed(dayOf(day, locale));
   const percent = $derived(new Intl.NumberFormat(locale, { style: "percent" }).format((span?.percent ?? 0) / 100));
 </script>
 
@@ -59,6 +64,12 @@
     </Tile>
   {:else}
     <EmptyState icon="coin" title={w.none} line={w.noneLine} />
+  {/if}
+  <!-- Each money room there is to open adds its row here. -->
+  {#if close}
+    <Tile title={pickStaffWords(locale).shell.rooms}>
+      <Row icon="bars" title={w.rooms.close(monthOf(close.month + "-15", locale))} line={closeLine(close)} href="/staff/money/close" fresh={close.state === "yours" || close.state === "due"} />
+    </Tile>
   {/if}
 </StaffPage>
 

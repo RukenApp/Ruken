@@ -71,7 +71,7 @@ Only here:
 | **ReasonCard** | a question card that needs a reason picked or typed before its button works | `.backp`, `.offq`, `.outq`, `.holdq` |
 | **PaydayPage** | this payday: look at these first, how they asked to be paid, two people every time, stopped, the ones that didn't go through, all of them | `#payrun` |
 | **RukenMoney** | money in, what Ruken keeps, what makers are owed and where the money went, for last month, this month or the year. Its AI answers aren't built | `#rmoney` |
-| **MonthClose** | close a month: checked by Ruken AI, then two people | `#mclose` |
+| **MonthClose** | close a month: our books beside what Coinflow holds, what is known and fine, then two people. Past months are under it. What Ruken's AI says of it isn't built | `#mclose` |
 | **CashOut** | cash out Ruken's share: how much, as cash or USDC, asked of a second person | `#rcash` |
 | **SwitchBoard** | the big off switches: fan clip uploads, new sign-ups, buying, payouts, new games, live streams, the AI helper, the AI game check; and one game or one store. Built: one game's store (on the game's case and its reports, not in Set up), new sign-ups, buying, new games, the AI game checker, the AI's send-backs, the AI's hide | `#switches` |
 | **CountryList** | where Ruken is open, with each country's languages, texts and money | `#countries`, `.onectry` |
@@ -166,7 +166,7 @@ stateDiagram-v2
   done --> [*]
 ```
 
-Used today by: closing an account for good, a refund that needs Money, a higher AI limit, and turning new sign-ups or buying back on. The rest of the drawing waits for its slices: payday (`#payrun`: "Pay $18,931.14 to 471 people?"), letting a held payout go (`#heldpay`), giving money back on a dispute, closing a month, cashing out Ruken's share, closing many accounts for good, turning payouts back on, a notice to everyone, letting a staff member start and say yes to money, publishing the members' numbers.
+Used today by: closing an account for good, a refund that needs Money, a higher AI limit, turning new sign-ups or buying back on, and closing a month. The rest of the drawing waits for its slices: payday (`#payrun`: "Pay $18,931.14 to 471 people?"), letting a held payout go (`#heldpay`), giving money back on a dispute, cashing out Ruken's share, closing many accounts for good, turning payouts back on, a notice to everyone, letting a staff member start and say yes to money, publishing the members' numbers.
 
 ### A payout that looks wrong
 

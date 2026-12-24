@@ -19,3 +19,4 @@ export * from "./rooms/first-week.ts";
 export * from "./rooms/how.ts";
 export * from "./rooms/refunds.ts";
 export * from "./rooms/money.ts";
+export * from "./rooms/close.ts";

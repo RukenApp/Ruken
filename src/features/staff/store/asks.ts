@@ -3,15 +3,20 @@ import { systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter, type RateLimitResult, type RateLimitRule } from "../../../lib/server/rate-limit.ts";
-import { inLedger } from "../../money/money.ts";
+import { FINAL_ASK, inLedger } from "../../money/money.ts";
 import { appendRecord, blot, type Detail, type NewLine, type Press } from "../../record/record.ts";
 import { freshCode, isRight, stillOnStaff, type Presser, type TypedCode } from "../repository.ts";
 
 /** Strikes, suspensions, lifts, asks and answers together. */
 const STANDING: RateLimitRule = { max: 60, windowMs: 3_600_000 };
+/** Checking a month and asking for it to go final. Each asks the provider for a whole month, so nobody needs many. */
+const MONTHS: RateLimitRule = { max: 30, windowMs: 3_600_000 };
 /** Counts one against this person's hour. */
 export const takeStanding = (userId: string): Promise<RateLimitResult> =>
   createRateLimiter(prisma(), systemClock).hit("api:staff:standing:" + userId, STANDING);
+
+export const takeMonth = (userId: string): Promise<RateLimitResult> =>
+  createRateLimiter(prisma(), systemClock).hit("api:staff:month:" + userId, MONTHS);
 
 // The second yes (staff spec, section 7.5): a press that needs two people is asked here, then answered or taken back.
 
@@ -40,6 +45,18 @@ export async function askWith(id: string): Promise<Ask | null> {
 export const closedWith = (accounts: string[]) => prisma().staffAsk.findMany({
   where: { kind: "ban", answer: "yes", subjectKind: "account", subjectId: { in: accounts } }, orderBy: [{ answeredAt: "desc" }, { id: "desc" }],
   select: { subjectId: true, why: true, answeredById: true, doneAlone: true },
+});
+
+/** Who asked for each of these months to go final, and who said yes. */
+export const finalWith = (months: string[]) => prisma().staffAsk.findMany({
+  where: { kind: FINAL_ASK, answer: "yes", subjectKind: "month", subjectId: { in: months } }, select: { subjectId: true, askedById: true, answeredById: true, doneAlone: true },
+});
+/** Keeps the line that says someone checked a month. Answers false for someone who left staff meanwhile. */
+export const keepMonthCheck = ({ staff, press }: By, month: string, check: { id: string; agrees: boolean; differences: number }) => prisma().$transaction(async tx => {
+  if (!await stillOnStaff(tx, staff)) return false;
+  const { id, agrees, differences } = check;
+  await appendRecord(tx, lineOf({ staff, press }, new Date(systemClock.epochMs()), { kind: "month", id: month }, { action: "month.check", room: "money", detail: { check: id, agrees, differences } }));
+  return true;
 });
 
 const lineOf = ({ staff, press }: By, at: Date, about: Subject, rest: { action: string; room: string; detail?: Detail }): NewLine => {

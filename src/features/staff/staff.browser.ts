@@ -18,4 +18,5 @@ export * from "./rooms/first-week.browser.ts";
 export * from "./rooms/how.browser.ts";
 export * from "./rooms/refunds.browser.ts";
 export * from "./rooms/money.browser.ts";
+export * from "./rooms/close.browser.ts";
 export type * from "./views.ts";

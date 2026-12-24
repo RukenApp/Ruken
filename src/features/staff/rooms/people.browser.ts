@@ -57,10 +57,10 @@ export interface PersonView extends TeamRow {
  * What a press about the team came to: the room as it is now, or why nothing changed. A press refused because the page was
  * old has both. When no answer came back, or the server broke, it may have been kept, so nobody is told that nothing changed.
  */
-export async function pressTeam<T extends object>(address: string, method: "POST" | "PUT", id: string, body: object, { shell: says, failed }: StaffWords): Promise<{ now: T; says?: string } | { now?: undefined; says: string; gone?: boolean }> {
+export async function pressTeam<T extends object>(address: string, method: "POST" | "PUT", id: string, body: object, { shell: says, failed }: StaffWords, wait = WAIT_BUDGET_MS): Promise<{ now: T; says?: string } | { now?: undefined; says: string; gone?: boolean }> {
   try {
     const response = await send("/api/staff/" + address, { method, id, body },
-      ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
+      ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(wait) })) as typeof fetch);
     if (response.ok) return { now: await response.json() as T };
     if (response.status === 409) {
       const { says: why = says.changed, now } = await response.json() as { says?: string; now?: T };

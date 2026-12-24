@@ -3,10 +3,11 @@ import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import type { StrikeReason } from "../../accounts/accounts.browser.ts";
 import { send } from "../../actions/actions.browser.ts";
 import type { RefundReason } from "./refunds.browser.ts";
+import type { MonthSeen } from "./close.browser.ts";
 import type { Asked, Standing } from "./safety.browser.ts";
 
-/** The kinds of ask someone can answer. Each has its line in `KINDS` in asks.ts, and its words under the name here. */
-export const ASK_WORDS = { ban: "for_good", refund: "refund", ai_limit: "ai_limit", sign_ups: "sign_ups", buying: "buying" } as const;
+/** The kinds of ask someone can answer. Each has its line in `KINDS` in asks.ts, and its words under the name here: those about money in the words of the money rooms. */
+export const ASK_WORDS = { ban: "for_good", refund: "refund", ai_limit: "ai_limit", sign_ups: "sign_ups", buying: "buying", money_final: "month" } as const;
 export type AskKind = keyof typeof ASK_WORDS;
 /** The longest why of an ask, and of a no to one. Both go in the record. */
 export const ASK_WHY_LONGEST = 500;
@@ -38,7 +39,9 @@ export const SECOND_YES = ["sign_ups", "buying"] as const;
 export const needsTwo = (name: string) => (SECOND_YES as readonly string[]).includes(name);
 /** One of those switches, back on. */
 export interface SwitchAsk extends Waiting { kind: (typeof SECOND_YES)[number] }
-export type AskRow = BanAsk | RefundAsk | LimitAsk | SwitchAsk;
+/** A month to make final, as 2026-08, and all that its check took as known. */
+export interface FinalAsk extends Waiting { kind: "money_final"; month: string; seen: MonthSeen }
+export type AskRow = BanAsk | RefundAsk | LimitAsk | SwitchAsk | FinalAsk;
 
 /**
  * Sends an ask, or an answer to the ask `id`. `now` is how the account stands after it, which a refusal says too, and
