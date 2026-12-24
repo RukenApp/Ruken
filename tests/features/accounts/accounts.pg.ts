@@ -187,6 +187,23 @@ it("requires the same browser and a code, accepts eight characters and narrows t
   expect(await service.restoreOnSignIn(userId)).toBe(false);
 });
 
+it("checks the code and saves the password in work that outlives a closed sheet", async () => {
+  const db = database.prisma, phone = "+13125550137", browser = newBrowserValue();
+  expect(await service.beginSignUp({ ...input, phone, browser, address: "192.0.2.37" })).toBe("sent");
+  await Promise.all(tasks);
+  const code = texter.last(phone)!.code!;
+  // The Worker keeps this work going with waitUntil. Nothing of the account may happen outside it.
+  const { promise, resolve } = Promise.withResolvers<() => Promise<void>>();
+  const slow = { ...root, runInBackground: resolve } as typeof root;
+  void accountsOf(slow, db, clock).checkSignUp(phone, browser, code, "192.0.2.37");
+  const work = await promise;
+  expect(await db.user.count({ where: { phoneNumber: phone } })).toBe(0);
+  slow.runInBackground = root.runInBackground;
+  await work();
+  expect(await db.account.count({ where: { providerId: "credential", user: { phoneNumber: phone } } })).toBe(1);
+  expect(await service.signIn(phone, input.password, "192.0.2.37")).toBeArray();
+});
+
 it("accepts only the initiating adult's attempt, rejects replay and requires ID after a borderline estimate", async () => {
   const db = database.prisma;
   const user = await db.user.create({ data: { name: "Adult", email: "one@example.test", adultOn: new Date("2010-03-15") } });
