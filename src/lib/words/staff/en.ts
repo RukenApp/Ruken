@@ -567,17 +567,19 @@ export const words = {
       achievement: (game: string | null) => game === null ? "an achievement" : `an achievement of ${game}`,
       how: (page: string | null) => page ?? "a page",
       month: (month: string | null) => month ?? "a month", payday: (day: string | null) => day === null ? "a payday" : `the payday of ${day}`, dispute: (name: string | null) => name ?? "a dispute",
-      money_fix: (name: string | null) => name ?? "a fix of the books", maker_fix: (studio: string | null) => studio === null ? "a fix of a maker's statement" : `a fix of ${studio}'s statement`, money_odd: (name: string | null) => name ?? "a fix of something that doesn't fit the books", money: (name: string | null) => name ?? "something about money", hold: (name: string | null) => name ?? "a studio", payout: (name: string | null) => name ?? "a payout",
+      money_fix: (name: string | null) => name ?? "a fix of the books", maker_fix: (studio: string | null) => studio === null ? "a fix of a maker's statement" : `a fix of ${studio}'s statement`, money_odd: (name: string | null) => name ?? "a fix of something that doesn't fit the books", money: (name: string | null) => name ?? "something about money", hold: (name: string | null) => `money of ${name ?? "a studio"}`, payout: (name: string | null) => name ?? "a payout",
       child_safety: (name: string | null) => name ?? "a child safety case", switch: (name: string | null) => name ?? "a switch",
       other: (name: string | null) => name ?? "something",
     },
     limitOf: (amount: string) => `an AI limit of ${amount}`,
+    /** Held money. `n` is how many accounts brought it, and 0 is a whole share. */
+    heldOf: (amount: string, name: string, n: number) => n ? `${amount} that ${n === 1 ? "1 account" : `${n.toLocaleString("en-US")} accounts`} brought to ${name}` : `${amount} of ${name}`,
     // What a second yes was asked for. The keys are the kinds of ask, and `money_hold` is both of held money.
     asks: {
       ban: (about: string) => `close the account of ${about} for good`, refund: (about: string) => `refund ${about}`,
       ai_limit: (amount: string) => `raise the AI limit to ${amount}`, sign_ups: "turn new sign-ups back on", buying: "turn buying back on",
       money_final: (month: string) => `close ${month}`, payouts: "turn payouts back on", money_give_back: (dispute: string) => `give back the money of ${dispute}`,
-      money_payday: (payday: string) => `start ${payday}`, money_said: (payout: string) => `write down what Coinflow said about ${payout}`, money_hold: (of: string) => `end the hold on money of ${of}`,
+      money_payday: (payday: string) => `start ${payday}`, money_said: (payout: string) => `write down what Coinflow said about ${payout}`, money_hold: (about: string) => `end the hold on ${about}`,
     },
     // One sentence for each kind of line. `who` is the person, and `about` is the thing or person the line is about. `about` can be
     // "someone who left", so nothing is said to be its own with an 's.
@@ -608,7 +610,7 @@ export const words = {
       disputeFought: (who: string, about: string) => `${who} sent Coinflow an answer to ${about}`, disputeGiven: (who: string, about: string) => `${who} said yes to giving back the money of ${about}`, moneyFixed: (who: string, about: string) => `${who} said yes to ${about}`,
       paydayYes: (who: string, about: string) => `${who} said yes to ${about}`, paydayStopped: (who: string, about: string) => `${who} stopped ${about}`,
       payoutAsked: (who: string, about: string) => `${who} asked Coinflow about ${about}`, payoutSaid: (who: string, about: string) => `${who} said yes to what Coinflow said about ${about}`,
-      moneyHeld: (who: string, about: string) => `${who} held money of ${about}`, moneyLetGo: (who: string, about: string) => `${who} let the held money of ${about} go`, moneyFake: (who: string, about: string) => `${who} sent the held money of ${about} back to the pool`,
+      moneyHeld: (who: string, about: string) => `${who} held ${about}`, moneyLetGo: (who: string, about: string) => `${who} said ${about} can be paid`, moneyFake: (who: string, about: string) => `${who} sent ${about} back to the pool`,
       saidNo: (who: string, ask: string) => `${who} said no: ${ask}`, tookBack: (who: string, ask: string) => `${who} took back an ask: ${ask}`,
       storeOff: (who: string, about: string) => `${who} turned off the store of ${about}`, storeOn: (who: string, about: string) => `${who} turned on the store of ${about}`,
       switchedOff: (who: string, about: string) => `${who} turned off: ${about}`, switchedOn: (who: string, about: string) => `${who} turned on: ${about}`,

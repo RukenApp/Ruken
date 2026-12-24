@@ -3,6 +3,7 @@ import { chicagoDayOf, systemClock, type Clock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { addMonths, finalFrom, monthOf, paidNext, paydayOf, toMonth, type Day, type Month } from "../calendar.ts";
+import { reasonHeld } from "../holds.ts";
 import {
   sharePool, statementOf, studioTotals, type MoneyPage, type MonthFacts, type OwnPay, type StatementDocument, type StatementPage, type StudioMoney, type StudioMonth, type Waits, type WayEnd,
 } from "../month.ts";
@@ -231,12 +232,18 @@ export async function moneyRow(userId: string, on: boolean, clock: Clock = syste
 /** Every payout someone was sent, the newest first. */
 const payoutsOf = (userId: string) => prisma().payout.findMany({ where: { userId, run: { kind: "makers" }, state: { in: ["sending", "sent", "paid", "failed", "returned"] } },
   orderBy: [{ run: { period: "desc" } }, { createdAt: "desc" }], select: { state: true, reason: true, cents: true, sentCents: true, wayId: true, paidAt: true, createdAt: true, run: { select: { period: true } } } });
-/** Their parts of what a person looks at, or looked at and found to be fine, the oldest first. */
-const heldFor = (userId: string) => prisma().moneyHoldPart.findMany({ where: { userId, cents: { gt: 0 }, hold: { state: { in: ["held", "paid"] } } }, orderBy: { hold: { at: "asc" } },
+/** Their parts of what a person looks at, or looked at and ended, the oldest first. */
+const heldFor = (userId: string) => prisma().moneyHoldPart.findMany({ where: { userId, cents: { gt: 0 } }, orderBy: { hold: { at: "asc" } },
   select: { cents: true, hold: { select: { id: true, says: true, state: true, studioUserId: true, period: true, endedAt: true } } } });
-/** Whether part of what a studio's month gave someone hasn't gone out: it is held, or it was let go after their last pay was listed. */
-const partWaits = (parts: Awaited<ReturnType<typeof heldFor>>, paid: readonly { createdAt: Date }[], maker: string, month: Month) =>
-  parts.some(({ hold }) => hold.studioUserId === maker && hold.period === month && (hold.state === "held" || !paid.some(({ createdAt }) => hold.endedAt && createdAt >= hold.endedAt)));
+const sumOf = (parts: readonly { cents: number }[]) => parts.reduce((all, { cents }) => all + cents, 0);
+/** What of a studio's month someone hasn't got, in cents. `waits`: it is held, or it was let go after their last pay was listed. `fake`: it went back to the pool. */
+function partsHeld(parts: Awaited<ReturnType<typeof heldFor>>, paid: readonly { createdAt: Date }[], maker: string, month: Month) {
+  const its = parts.filter(({ hold }) => hold.studioUserId === maker && hold.period === month), fake = its.filter(({ hold }) => hold.state === "fake");
+  const waits = its.filter(({ hold }) => hold.state === "held" || hold.state === "paid" && !paid.some(({ createdAt }) => hold.endedAt && createdAt >= hold.endedAt));
+  return { waits: sumOf(waits), fake: sumOf(fake) };
+}
+/** For how many days Money says that some of theirs went back to the pool. The statement always says it. */
+const FAKE_SHOWN = 90;
 const wayEnd = (id: string) => prisma().payoutWay.findUnique({ where: { id }, select: { kind: true, last4: true } });
 
 async function ownPay(userId: string, one: PersonOwed, payouts: Awaited<ReturnType<typeof payoutsOf>>, held: Awaited<ReturnType<typeof heldFor>>, payday: Payday, clock: Clock): Promise<OwnPay> {
@@ -255,7 +262,8 @@ async function ownPay(userId: string, one: PersonOwed, payouts: Awaited<ReturnTy
     } : null,
     refusedOn: refusedAt ? no ? paydayOf(toMonth(no.run.period)) : chicagoDayOf(refusedAt.getTime()) : null,
     onlyWay: ways.length === 1, unchecked: one.check === "none", fixTax: one.tax === "fix", taxDone: one.tax === "done",
-    held: held.filter(({ hold }) => hold.state === "held").map(({ cents, hold: { id, says } }) => ({ id, says, cents })),
+    held: held.filter(({ hold }) => hold.state === "held").map(({ cents, hold: { id, says } }) => ({ id, says: reasonHeld(says), cents })),
+    fake: held.filter(({ hold }) => hold.state === "fake" && hold.endedAt && clock.epochMs() - hold.endedAt.getTime() < FAKE_SHOWN * 86_400_000).map(({ cents, hold: { id, period } }) => ({ id, cents, month: toMonth(period) })),
   };
 }
 
@@ -290,9 +298,10 @@ export async function moneyPage(userId: string, { on, open: mayAsk }: { on: bool
       // Someone who came later in the year doesn't see what the studio made before that, and so not the sum either.
       year: these[0] && these.length === inYear.find(({ makerUserId }) => makerUserId === id)?._count._all ? { cents: these.reduce((all, { cents }) => all + cents, 0), upTo: these[0].month } : null,
       statements: statements.map(one => {
-        const mine = one.people.find(person => person.userId === userId)?.cents ?? 0, part = partWaits(held, paid, id, one.month);
-        const sent = mine > 0 && !part ? paid.find(({ run }) => run.period >= one.month) : undefined;
-        return { id: one.id, month: one.month, cents: one.cents, mine: sent ? "paid" : mine > 0 && stuck ? "waits" : part ? "part" : "final", paidOn: sent?.paidAt ? chicagoDayOf(sent.paidAt.getTime()) : null };
+        const mine = one.people.find(person => person.userId === userId)?.cents ?? 0, { waits, fake } = partsHeld(held, paid, id, one.month);
+        // Nothing with a part that is held, or that went back, reads as paid.
+        const sent = mine > 0 && !waits && !fake ? paid.find(({ run }) => run.period >= one.month) : undefined;
+        return { id: one.id, month: one.month, cents: one.cents, mine: sent ? "paid" : fake && !waits ? "fake" : mine > 0 && stuck ? "waits" : waits ? "part" : "final", paidOn: sent?.paidAt ? chicagoDayOf(sent.paidAt.getTime()) : null };
       }),
     };
   });
@@ -317,14 +326,15 @@ export async function statementPage(id: string, userId: string, clock: Clock = s
   // The first pay after a month has everything they were still owed of it.
   const sent = await db.payout.findMany({ where: { userId: { in: ids }, state: "paid", run: { kind: "makers", period: { gte: month } } }, orderBy: { run: { period: "asc" } }, select: { userId: true, wayId: true, paidAt: true, createdAt: true } });
   const held = await heldFor(userId), me = payees.get(userId)!, own = await ownPay(userId, me, [], held, await paydayNow(clock), clock), mine = people.find(person => person.userId === userId)?.cents ?? 0;
-  const paid = mine > 0 ? sent.find(payout => payout.userId === userId) : undefined, coming = mine > 0 && !paid ? own.coming : null;
-  const part = partWaits(held, sent.filter(payout => payout.userId === userId), makerUserId, month);
+  const gone = partsHeld(held, sent.filter(payout => payout.userId === userId), makerUserId, month), rest = mine - gone.waits - gone.fake;
+  // A month whose whole part is held or went back was paid by nothing, whatever they were paid after it.
+  const paid = rest > 0 ? sent.find(payout => payout.userId === userId) : undefined, coming = rest > 0 && !paid ? own.coming : null;
   return {
     id, month, studio: names.get(makerUserId) ?? null, finalOn: finalAt && chicagoDayOf(finalAt.getTime()), paid: paid?.paidAt ? chicagoDayOf(paid.paidAt.getTime()) : null, coming,
-    lines: lines.map(line => ({ ...line, ...(line.gameId && games.has(line.gameId) && { game: games.get(line.gameId)! }), ...(line.key.startsWith("ruken:") && { percents: percentsOf(line.gameId) }) })), cents,
+    lines: lines.map(line => ({ ...line, ...(line.gameId && games.has(line.gameId) && { game: games.get(line.gameId)! }), ...(line.key.startsWith("ruken:") && { percents: percentsOf(line.gameId) }) })), cents, fake: gone.fake,
     people: await Promise.all(people.toSorted(bySize).map(async ({ userId: one, percent, cents }) => {
-      const you = one === userId, open = cents > 0 && !sent.some(payout => payout.userId === one), waits = open && (you || shares && names.get(one)) ? waitsOf(payees.get(one), pays) : null;
-      return { name: names.get(one) ?? null, you, percent, cents, way: !you ? null : paid ? await wayEnd(paid.wayId) : coming ? own.way : null, mine: !you ? null : waits ? "waits" : part ? "part" : null, waits: you ? null : waits };
+      const you = one === userId, open = (you ? mine > gone.fake : cents > 0) && !sent.some(payout => payout.userId === one), waits = open && (you || shares && names.get(one)) ? waitsOf(payees.get(one), pays) : null;
+      return { name: names.get(one) ?? null, you, percent, cents, way: !you ? null : paid ? await wayEnd(paid.wayId) : coming ? own.way : null, mine: !you ? null : waits ? "waits" : gone.waits ? "part" : null, waits: you ? null : waits };
     })),
   };
 }

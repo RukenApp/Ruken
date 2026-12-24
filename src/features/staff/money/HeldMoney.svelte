@@ -12,6 +12,7 @@
   import Tile from "../../../lib/ui/Tile.svelte";
   import Toast from "../../../lib/ui/Toast.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
+  import { pickMoneyWords } from "../../../lib/words/money/index.ts";
   import { pickMoneyDeskWords } from "../../../lib/words/moneydesk/index.ts";
   import { pickStaffWords } from "../../../lib/words/staff/index.ts";
   import LanguagePicker from "../../shell/LanguagePicker.svelte";
@@ -21,12 +22,13 @@
   import StaffPage from "../StaffPage.svelte";
   import { dayOf, dollars, monthOf } from "../views.ts";
   import CodeBox from "./CodeBox.svelte";
+  import HeldAccounts from "./HeldAccounts.svelte";
 
   type End = "pay" | "fake";
   /** For the catalogue. */
   interface Sample { id: string; end: End; why?: string; code?: string; problem?: CodeProblem; saving?: boolean; says?: string }
   let { view, onback, onagain, sample }: { view: HoldsView; onback?: () => void; /** Reads the page again. */ onagain: () => Promise<void>; sample?: Sample } = $props();
-  const { locale } = getWords(), words = pickStaffWords(locale), desk = pickMoneyDeskWords(locale), w = desk.hold, start = untrack(() => sample);
+  const { locale } = getWords(), words = pickStaffWords(locale), desk = pickMoneyDeskWords(locale), w = desk.hold, { reasons } = pickMoneyWords(locale).held, start = untrack(() => sample);
   let picked = $state(start && { id: start.id, end: start.end }), why = $state(start?.why ?? ""), code = $state(start?.code ?? ""), problem = $state(start?.problem), says = $state(start?.says ?? "");
   let saving = $state(!!start?.saving), answering = $state(""), language = $state(false), toast = $state({ message: "", bad: false }), top: HTMLElement;
   /** The hold on the card. Null when it ended meanwhile, and then the card is gone too. */
@@ -81,11 +83,14 @@
         <Tile title={w.one(one.game ? `${one.game} · ${studioOf(one)}` : studioOf(one), amount(one))}>
           <p>{named(one.month)}</p>
           <p class="hint">{w.by(one.by ?? words.shell.left, dayOf(one.at, locale))}</p>
-          <p class="said">{w.reads(one.says)}</p>
+          <p class="said">{w.reads(reasons[one.says])}</p>
+          {#if one.note}<p class="said">{w.noted(one.note)}</p>{/if}
+          <HeldAccounts accounts={one.accounts} />
+          {#if one.gone}<p>{w.gone}</p>{/if}
           {#if one.asked && !one.ask}<p>{desk.two.waiting}</p>{/if}
           {#if view.can && !one.asked}
             <div class="ends">
-              <Button wide variant="quiet" data-end="pay" state={saving ? "disabled" : "rest"} onclick={() => picked = { id: one.id, end: "pay" }}>{w.pay}</Button>
+              <Button wide variant="quiet" data-end="pay" state={saving || one.gone ? "disabled" : "rest"} onclick={() => picked = { id: one.id, end: "pay" }}>{w.pay}</Button>
               <Button wide variant="quiet" data-end="fake" state={saving ? "disabled" : "rest"} onclick={() => picked = { id: one.id, end: "fake" }}>{w.fake}</Button>
             </div>
           {/if}
@@ -104,7 +109,7 @@
 {#if open && picked}
   {@const pays = picked.end === "pay"}
   <Card open scrolls look="solid" title={pays ? w.payAsk(thing(open), amount(open)) : w.fakeAsk} busy={saving} holdsWords={!!why.trim()} onlanguage={() => language = true} onclose={close}>
-    <p>{pays ? w.payLine(dayOf(view.payday, locale)) : w.fakeLine(thing(open), amount(open), named(view.pool))}</p>
+    <p>{pays ? w.payLine : w.fakeLine(thing(open), amount(open), named(view.pool))}</p>
     {#if pays && open.until}<p>{w.suspended(studioOf(open), dayOf(open.until, locale))}</p>{/if}
     <p>{open.alone ? desk.two.alone : desk.two.needs}</p>
     <TextArea label={words.secondYes.sayWhy} hint={w.noNames} most={ASK_WHY_LONGEST} disabled={saving} bind:value={why} oninput={() => says = ""} />

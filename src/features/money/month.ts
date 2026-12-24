@@ -1,6 +1,7 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { chicagoDayOf } from "../../lib/clock.ts";
 import type { Day, Month } from "./calendar.ts";
+import type { HoldReason } from "./holds.ts";
 import type { PayState } from "./pay-state.ts";
 import { RULES, rulesFor, type Rules } from "./rules.ts";
 import type { SharesOnMoney } from "./shares.ts";
@@ -240,7 +241,9 @@ export interface OwnPay {
   fixTax: boolean;
   taxDone: boolean;
   /** Theirs of what is held while a person looks. */
-  held: { id: string; cents: number; says: string }[];
+  held: { id: string; cents: number; says: HoldReason }[];
+  /** Theirs of what turned out to be from fake plays and went back to the pool, with the month it was of, for 90 days. */
+  fake: { id: string; cents: number; month: Month }[];
 }
 
 /** One studio's money, for its maker and whoever shares it. It holds nobody's id. */
@@ -251,7 +254,7 @@ export interface StudioMoney {
   open: { month: Month; cents: number; final: Day | null }[];
   /** All of this year's statements together, when the reader may see every one of them. */
   year: { cents: number; upTo: Month } | null;
-  statements: { id: string; month: Month; cents: number; /** `part`: some of it is held, or was let go and hasn't gone out. */ mine: "paid" | "waits" | "part" | "final"; paidOn: Day | null }[];
+  statements: { id: string; month: Month; cents: number; /** `part`: some of it is held, or was let go and hasn't gone out. `fake`: some went back to the pool. */ mine: "paid" | "waits" | "part" | "fake" | "final"; paidOn: Day | null }[];
   /** None for someone who shares it no more. */
   shares: SharesOnMoney["studios"][number] | null;
   /** One for each of the people in `shares`, in their order. Null too for someone an open ask would add. */
@@ -285,6 +288,8 @@ export interface StatementPage {
   /** `game` is the game's name, on the lines one made. `percents` is what Ruken kept of that game's sales, on its line. More than one only when the rates changed. */
   lines: (MoneyLine<number> & { game?: string; percents?: number[] })[];
   cents: number;
+  /** What of the reader's own part was from fake plays and went back to the pool. */
+  fake: number;
   /** `way` and `mine` are only the reader's own. `waits`: something is in the way of their pay. `part`: some of their part is held, or was let go and hasn't gone out. */
   people: { name: string | null; you: boolean; percent: number; cents: number; way: WayEnd | null; mine: "waits" | "part" | null; waits: Waits }[];
 }

@@ -87,9 +87,10 @@ export async function countEach<Row extends { id: string }>({ hasTime }: MoneyDa
 
 /** Ruken's own account, which holds the games of makers who left. */
 export const CUSTODIAN = "ruken-custodian";
-/** Whether a maker's account is gone, so that nobody is left to pay or to charge. */
-export const isGone = async (tx: LedgerTx, userId: string) =>
-  userId === CUSTODIAN || await tx.user.count({ where: { id: userId, status: "deleted" } }) > 0;
+/** Whether one of these accounts is gone, so that nobody is left to pay or to charge. */
+export const anyGone = async (tx: LedgerTx, people: readonly string[]) =>
+  people.includes(CUSTODIAN) || await tx.user.count({ where: { id: { in: [...people] }, status: "deleted" } }) > 0;
+export const isGone = (tx: LedgerTx, userId: string) => anyGone(tx, [userId]);
 
 /**
  * What a maker is owed, with their part of money that is held, and what their studio made in months that aren't final yet. The

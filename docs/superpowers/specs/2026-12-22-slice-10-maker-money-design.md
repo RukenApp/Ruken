@@ -387,13 +387,17 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **What is still owed of a month is found in the lines of what a person is owed.** A payout names no month, so it pays the oldest one first. A month that ended below zero is made up by the next pay. A hold takes only what is left of its own month, never another month's money.
 - **Holding takes `owed` too**: what the page said is still owed of that month. When it is another amount by now, nothing is held, and the page is read again. So the same press sent twice holds once.
 - **A game's holds never add up to more than its share.** Those that were let go don't count. What ticked accounts brought is rounded down, once for all of them together. Each press ticks at most 100 accounts.
+- **A hold keeps which accounts were ticked**, in `MoneyHoldAccount`, with the cents each of them brought. One that a `held` or `fake` hold of that game and month names already is left out of the next, so nobody's plays are held twice. A hold that took only a part, because less was owed, leaves the rest of that account to be held. When every ticked account is held, the press answers `This money is held already.` All of it is read and written under the ledger's lock, so of two people who tick the same account at once only the first holds it. A hold of a whole share names no account.
+- **Those ids stay as long as the hold does**, also after it ended and after the account was deleted: a hold is part of the books, and `PlayDay` keeps the same ids. **No page of a maker ever shows them**, nor how many there were. Staff read when each account was made and what it brought, on the hold and on the ask to end it, and no name or id. The record says how many there were.
 - **What each account brought is worked out again** from the same payments and plays, by the same sums that shared the month. When the shares don't come out as they were written down, nobody can tick accounts any more. All of a game's share, or all of the month, can still be held.
 - **Whoever would have nothing taken isn't named in the hold**, and nobody there reads that something is held.
-- **The reason a maker reads is at most 300 characters.** Personal details are blotted out of it, and the box asks for no names. The line `hold.make` keeps the reason and the amount.
+- **A maker reads one of three fixed reasons**, and nothing that a person wrote: free words could accuse someone, name a player or say how we look. `MoneyHold.says` keeps its key: `plays`, `studio` or `check`. Whoever holds also writes a note of at most 300 characters. Only staff read it. It is the `why` of the line `hold.make`, with personal details blotted out, and is kept nowhere else. The box asks for no names.
+- **Everyone it was taken from reads how it ended.** After `pay` it is owed to them again, and that month says that a part waits until a payday takes it along. After `fake` their Money says for 90 days that it went back to the makers' pool. The month's row and its statement always say it, and that row never reads as paid.
+- **Money can't be paid to an account that is gone.** When anyone it was taken from has deleted their account, asking to pay it and the yes both answer `409`, and it stays held. It can still go to the pool. The owner has to say what else can become of it.
 - **An ask to end a hold is `money_hold_paid` or `money_hold_fake`.** Its `subjectKind` is `hold`, its `subjectId` is the hold's id, and its payload is `{ cents, first }`. `first` is everyone it was taken from. One hold has one open ask, whichever of the two it is.
 - **Asking to end one needs `money_move` as well as answering.** A Checker holds, and then reads that somebody asked and nothing more. The money tick has `money_move` and not `money_hold`: with it someone answers on the Desk, and the room stays shut.
 - **`alone` is in the body**, as for a dispute.
-- **The day the page names is the payday after next when the next one already has its list.** A list pays what it says and no more.
+- **The page promises no day.** Money that is let go is owed again, and goes on the next payday that person can be paid on: they may be owed less than $25, have no way to be paid, or payday may be paused.
 - **Not as `#heldpay` draws it:** `Open the case` comes with I3, asking for another look with F2, and Ruken AI says nothing here. The plays behind a share are a page of their own, and until it is there only the press can hold.
 
 **What Unit E2 has to know from E1.**
@@ -435,7 +439,7 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **An open month shows only to those who share that month**, and every month that isn't final has a tile, not only this one. `This month so far` is the studio's extras and fans together, before it is shared out.
 - **A day is promised only when it can be kept.** `Coming on` needs a `ready` pay and a payday that isn't paused, and no statement may be late, also one of an earlier month: no later month can go final before that one. Once a month has its payday list, whoever isn't on it is promised the next payday. The same goes for `You're paid on` when a bank came too late: with no sure day the card says `Your money waits`. Someone under 18 is given no payday at all, and their page has a line of its own without one, and no word about a pause.
 - **`Waiting` always has its reason on the page**: a card, the pause, or the month whose statement is late, also when that month made them nothing. The last pay is `Paid on`, while nothing newer is owed. One that left and isn't there after its payday is `On its way`, and one nobody knows about has no day.
-- **A part that is held never reads as paid.** That month then says `part of your share waits`, on its row and in the statement, also after it was let go, until a later pay takes it along.
+- **A part that is held never reads as paid.** That month then says `part of your share waits`, on its row and in the statement, also after it was let go, until a later pay takes it along. One that went back to the pool has a line of its own in both (Unit I4).
 - **An ask someone has answered doesn't stand first any more.** It goes under everything else, with what they said: `You said yes` or `You said no`.
 - **Nothing is said of the pay of someone who left**, and someone who shares a studio's money no more reads nothing about the others' pay of today.
 - **`Ruken keeps` has the percent that game's sales had**, from their own rows, and not every rate the month knew.
@@ -598,7 +602,7 @@ US rules moved after the mockup was drawn: the $600 line on the staff screen is 
 | `POST /api/staff/money/payday`; `PUT /api/staff/money/payday/[run=id]` | `{ code }`; `{ stop: true, why }` | I3 |
 | `PUT /api/staff/money/payouts/[payout=id]` | `{ look: true }`, or `{ coinflowSays: "arrived" \| "not_sent" \| "came_back", reference, why, code, alone }`, which makes a `StaffAsk` (section 7.4). `reference` is `null` for `not_sent` | I3 |
 | `POST /api/staff/money/people/[id=id]/confirm` | `{}`: ask them to confirm a new wallet, on every row of it (`markWay()`) | I7 |
-| `POST /api/staff/money/holds`; `PUT …/holds/[hold=id]` | `{ studio, month, game?, people?, why, owed }`; `{ end: "pay" \| "fake", why, code, alone }` | I4 |
+| `POST /api/staff/money/holds`; `PUT …/holds/[hold=id]` | `{ studio, month, game?, people?, reason, note, owed }`; `{ end: "pay" \| "fake", why, code, alone }` | I4 |
 | `PUT /api/staff/money/disputes/[dispute=id]` | `{ fight }`, or `{ giveBack: true, why, code, alone }`, which makes a `StaffAsk` | I5 |
 | `POST /api/staff/money/fixes` | `{ against: "maker" \| "books", studio?, about?, cents, why, odd? }` with `look: true` or `{ code, alone, last }`; `odd` is the id of a row that doesn't fit, which the yes settles | I5 |
 | `PUT /api/staff/money/reserve`, `/way`; `POST /api/staff/money/cash-out` | `{ costsCents, backCents }`; `{ kind, address?, code }`; `{ cents, code }` | I6 |
@@ -1244,7 +1248,7 @@ Decision 30.
 
 "Money from suspected fake play is held and the maker told plainly; if fake it goes back to the makers' pool next month, if not it is paid next payday" (owner's card, 2026-12-12 04:53 UTC).
 
-- **Holding takes one person** with `money_hold`, a reason the maker will read, and a final month. They hold a whole studio's month, or one game's pool share, or the part of it that came from accounts they tick. The server works out the cents: what those accounts brought to that game, which is their own payments' parts and their hours' part of the money that goes by everyone's hours (3.3). It runs `sharePool()` again as the month stood when it went final: the fans' parts come from that month's `fan` lines, and only `MoneyBack` rows of that month or earlier count. It takes the games in that month's `PoolShare` rows, and refuses if the shares don't come out the same. The ticked accounts' part of the game's sum, times the game's cents, is rounded down.
+- **Holding takes one person** with `money_hold`, one of three fixed reasons the maker will read, a note for staff, and a final month. They hold a whole studio's month, or one game's pool share, or the part of it that came from accounts they tick. The server works out the cents: what those accounts brought to that game, which is their own payments' parts and their hours' part of the money that goes by everyone's hours (3.3). It runs `sharePool()` again as the month stood when it went final: the fans' parts come from that month's `fan` lines, and only `MoneyBack` rows of that month or earlier count. It takes the games in that month's `PoolShare` rows, and refuses if the shares don't come out the same. The ticked accounts' part of the game's sum, times the game's cents, is rounded down.
 - It is taken from each sharer's payable by their percent. **Only what is still owed can be held.** Money already sent is never asked back.
 - **Letting it go, or calling it fake, takes two**, the second with `money_move`. Fake money goes into the open month's pool, for everyone.
 - The maker can ask for another look, with `Ask` beside the line (section 4.2).
@@ -1328,7 +1332,7 @@ New powers in `jobs.ts`: `money_see` (Owner, Lead, Money, Read only), `money_hol
 
 ### 9.1 Migrations
 
-Four folders, after `20261225100200_slice9_membership_money`: the first two in Unit A, the third in A2, the fourth in I5. Each opens `BEGIN; SET LOCAL lock_timeout = '5s';` and ends `COMMIT;`. Each only creates.
+Five folders, after `20261225100200_slice9_membership_money`: the first two in Unit A, the third in A2, the fourth in I5, the last in I4. Each opens `BEGIN; SET LOCAL lock_timeout = '5s';` and ends `COMMIT;`. Each only creates.
 
 **Amounts are whole US cents**: `INTEGER` for one payment, `BIGINT` for sums. *Append-only* means triggers that refuse `UPDATE`, `DELETE` and `TRUNCATE`. *Forward-only* means `guard_forward_only`, plus one that refuses `TRUNCATE`.
 
@@ -1373,6 +1377,12 @@ Four folders, after `20261225100200_slice9_membership_money`: the first two in U
 |---|---|---|
 | `DisputeFight` | `id`, `disputeId`, `state` (`sending`, `unsure`, `done`, `too_late`, `never`), `at` | forward-only; partial unique `disputeId` where `sending` or `unsure`. It holds no words and no person: those are in the record |
 
+**`20261226090400_slice10_held_accounts`**
+
+| Table | Columns | Rules |
+|---|---|---|
+| `MoneyHoldAccount` | `holdId`, `userId`, `cents` | append-only; primary key `(holdId, userId)`; CHECK `cents >= 0`; at `COMMIT` a hold has none, or they add up to its `cents` |
+
 - Every foreign key is `ON DELETE RESTRICT` and on a new table. Staff columns, `askId`, `wayId` (a `PayoutWay`, or a `RukenWay` on a cash-out), `refId` and `sourceId` are plain ids: a way is deleted at the purge, and staff leave.
 - **Reused as they are**: `LedgerPeriod`, `JournalEntry`, `JournalLine`, `PlayDay`, `PlayDayRun`, `PoolRun`, `PoolShare` (`play` rows only) and `Statement`. Nothing is added to them. `JournalEntry.kind` uses the ten words it has: sales and memberships are `payment`; refunds `refund`; disputes `chargeback`; the pool `pool_share` and `pool_carry`; share-outs `release`; payouts and cash-outs `transfer`; payout fees `payout_cost`; holds and fixes `correction`.
 - **`cents` is what was listed and `sentCents` what was sent.** The hash covers the first; the ledger, `send()` and every page after sending use the second.
@@ -1381,16 +1391,16 @@ Four folders, after `20261225100200_slice9_membership_money`: the first two in U
 
 ### 9.2 Rollback and its rehearsal
 
-`tests/scripts/rollback/slice10_dispute_fight.sql`, `slice10_money_out.sql`, `slice10_money_shares.sql` and `slice10_money_in.sql`, run in that order. Each is one transaction: `LOCK TABLE … IN ACCESS EXCLUSIVE MODE`, a `DO` block that raises `slice10 rollback refused: "<Table>" holds rows`, then the drops, with no `CASCADE` and no `IF EXISTS`. **They never touch V1's money tables**, so after a first real entry the way back is the old Worker, not a rollback file: the journal keeps what happened.
+`tests/scripts/rollback/slice10_held_accounts.sql`, `slice10_dispute_fight.sql`, `slice10_money_out.sql`, `slice10_money_shares.sql` and `slice10_money_in.sql`, run in that order. Each is one transaction: `LOCK TABLE … IN ACCESS EXCLUSIVE MODE`, a `DO` block that raises `slice10 rollback refused: "<Table>" holds rows`, then the drops, with no `CASCADE` and no `IF EXISTS`. **They never touch V1's money tables**, so after a first real entry the way back is the old Worker, not a rollback file: the journal keeps what happened.
 
 **The Worker goes back first, then the tables.** From Unit J on the purge reads these tables on every run, also while money is off. With the tables gone first, every deletion would fail until the older Worker is up.
 
 **Once real rows exist, no Worker from before Unit J runs with the purge job on.** That one knows none of these tables. It would delete someone who is still owed money, and leave their open asks, their way to be paid and their questions behind. Real rows begin with D3's shares. So going back stops at J, or the purge job is switched off first and stays off until J is back.
 
-`tests/scripts/slice10-migrations.pg.ts` follows `slice9-migrations.pg.ts` step by step. Unit A writes it for the first two files, A2 adds the third to each step, and I5 the fourth:
+`tests/scripts/slice10-migrations.pg.ts` follows `slice9-migrations.pg.ts` step by step. Unit A writes it for the first two files, A2 adds the third to each step, I5 the fourth, and I4 the fifth:
 
 1. Every migration up to `20261225100200_slice9_membership_money`, with rows in `User`, `Game`, `ExtraPurchase`, `MembershipCharge`, `MembershipRefund`, and V1's `LedgerPeriod`, `JournalEntry`, `JournalLine`, `PlayDay` and `Statement`.
-2. The four new files. Every earlier table's columns, constraints, triggers and rows are unchanged.
+2. The five new files. Every earlier table's columns, constraints, triggers and rows are unchanged.
 3. The statement reader passes each file: creates only, each on a table the same file makes.
 4. Each CHECK, unique key, partial index and deferred trigger refuses what it should: parts that miss by a cent, shares of 99, a second open ask, a second makers' run for a month, a second payout `sending` to one person, more sent than listed, a `reversed` on an odd turn, a way with both a token and an address.
 5. `UPDATE`, `DELETE` and `TRUNCATE` refused on every append-only table; each move that 7.2 doesn't draw refused on `Payout`, and each like it on the others.
@@ -1410,7 +1420,7 @@ Four folders, after `20261225100200_slice9_membership_money`: the first two in U
 | `ShareAsk` still `open` that names them | taken back, and its `SharePart` rows deleted |
 | Older `SharePart` rows, `SplitVersion`, `SplitShare` | stay: who had what share is part of the books. The page shows `Someone who left` |
 | `Statement`, `JournalEntry`, `JournalLine`, `PoolShare`, `PlayDay` | stay: ids only |
-| `MoneyIn`, `MoneyBack`, `StudioLine`, `MoneyDispute`, `DisputeFight`, `MoneyHold`, `MoneyHoldPart` | stay |
+| `MoneyIn`, `MoneyBack`, `StudioLine`, `MoneyDispute`, `DisputeFight`, `MoneyHold`, `MoneyHoldPart`, `MoneyHoldAccount` | stay |
 | Every other `Payout`, `PayoutCall`, `PayRun` | stay. They hold no bank number and no address |
 | `MoneyLeaving` | stays, so no later month pays a studio for days after they left |
 | `MembershipStart.broughtByUserId` | stays, for both sides |
@@ -1785,7 +1795,7 @@ Every row but `features.md` is in merge order by the graph, so no two of its uni
 | I1 | **who counts as alone**; no page and no command while `off`; the wrong-code count kept when the press fails; each job against each address; the ledger as the only source | a number a new hire can read, against `#rmoney` |
 | I2 | an old check; one transaction; `done alone` | the differences plain, against `#mclose` |
 | I5 | a code used twice; the sign of a fix; two people to give back | one main action a screen, against `#disputes` |
-| I4 | more held than owed; two ends at once | the reason a maker reads, against `#heldpay` |
+| I4 | more held than owed; one account held twice; two ends at once | what a maker reads after each end, against `#heldpay` |
 | I3 | no way to send but the job; stop against send; what the written answer may move | the two presses can't be mistaken for each other, against `#payrun`; the card for a payout nobody can explain is plain and calm |
 | I7 | reasons reach staff only; no wallet asked about that can't be confirmed | the list against `#canpay`, the payment against `#pay1` |
 | I6 | makers' money and what waits outside the sum; the sum worked out three times | what is set aside is as plain as what is ready, against `#rcash` |
@@ -1933,6 +1943,7 @@ Nothing on the Privacy page covers what these tables keep. Each line below is **
 | Earnings and payouts, after an account is deleted | `What you earn. We keep what you earned, what we paid you, and when. We keep it after you delete your account, without your name.` | `MoneyIn`, `MoneyBack`, `StudioLine`, `Payout`, `PayoutCall` |
 | Questions about a statement | `Questions about your money. We keep what you ask about a statement, and our answer, until you delete your account.` | `StatementQuestion` |
 | Why money is held | `Money we hold. If we hold some of your money, we keep how much, why, and how it ended. We keep it after you delete your account, without your name.` | `MoneyHold`, `MoneyHoldPart` |
+| Whose plays were behind held money | `If we look at plays. When we hold a maker's money while we look at some plays, we keep which accounts played. No maker sees that. We keep it after you delete your account, without your name.` | `MoneyHoldAccount` |
 | Why a payment was disputed | `If you ask your bank for your money back. We may answer the bank through Coinflow, and say what you bought, when, and how much you played it. We keep the reason your bank gives us, what we answered, and how it ended. We keep it after you delete your account, without your name.` | `MoneyDispute`, `DisputeFight` |
 | What is kept when someone leaves | `When you leave. If we still owe you money, your account stays closed until we've paid you, for up to 80 days. After that we keep the day you left, without your name, so your studio's money is shared right.` | `MoneyLeaving` |
 

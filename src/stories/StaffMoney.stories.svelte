@@ -58,9 +58,10 @@
   const paydayRowOf = (more: Partial<PaydayRow>): PaydayRow => ({ day: "2026-12-15", month: "2026-11", state: "ready", ask: null, n: 0, all: 0, ...more });
   const typed = { against: "maker", studio: "marsh-co", about: "2026-11", way: "more", amount: "6.38", why };
 
-  const cloud: HeldMoneyRow = { id: "one", game: "Cloud Jump", studio: "Pixel Fern", month: "2026-11", cents: 32_000, says: "We're checking some plays of Cloud Jump. Your money is safe.", by: "Ava", at: "2026-12-10T17:00:00Z", until: null, ask: null, asked: false, alone: false };
-  const holds = (rows: HeldMoneyRow[] = [cloud], more: Partial<HoldsView> = {}): HoldsView => ({ now, rows, can: true, two: true, payday: "2026-12-15", pool: "2026-12", ...more });
-  const letGo = (seat: AskSeat, kind: HoldAsk["kind"] = "money_hold_paid"): HoldAsk => ({ kind, id: "ask", about: { id: "", name: "Cloud Jump" }, by: seat === "own" || seat === "alone" ? "Ava" : "Noor", mine: seat === "own" || seat === "alone", why: "Those accounts are a school's computer club.", at: "2026-12-10T17:50:00Z", seat, code: true, hold: "one", cents: 32_000, says: cloud.says });
+  const ticked = Array.from({ length: 14 }, (_, n) => ({ made: `2026-11-${String(n % 3 + 2).padStart(2, "0")}T18:00:00Z`, cents: 2_290 - n }));
+  const cloud: HeldMoneyRow = { id: "one", game: "Cloud Jump", studio: "Pixel Fern", month: "2026-11", cents: 32_000, says: "plays", note: "Fourteen new accounts that only play at night.", accounts: [], gone: false, by: "Ava", at: "2026-12-10T17:00:00Z", until: null, ask: null, asked: false, alone: false };
+  const holds = (rows: HeldMoneyRow[] = [cloud], more: Partial<HoldsView> = {}): HoldsView => ({ now, rows, can: true, two: true, pool: "2026-12", ...more });
+  const letGo = (seat: AskSeat, kind: HoldAsk["kind"] = "money_hold_paid"): HoldAsk => ({ kind, id: "ask", about: { id: "", name: "Cloud Jump" }, by: seat === "own" || seat === "alone" ? "Ava" : "Noor", mine: seat === "own" || seat === "alone", why: "Those accounts are a school's computer club.", at: "2026-12-10T17:50:00Z", seat, code: true, hold: "one", cents: 32_000, says: cloud.says, note: cloud.note, accounts: ticked });
   const club = "Those accounts are a school's computer club.", alone = holds([{ ...cloud, alone: true }], { two: false });
 </script>
 
@@ -210,7 +211,9 @@
 
 <Story asChild name="RukenMoney held payouts"><RukenMoney {onback} {view} disputes={{ n: 0, ask: null }} held={{ n: 2, cents: 41_200, ask: null }} /></Story>
 <Story asChild name="RukenMoney held money waits for your yes"><RukenMoney {onback} {view} held={{ n: 1, cents: 32_000, ask: "yours" }} /></Story>
-<Story asChild name="HeldMoney"><HeldMoney {onback} {onagain} view={holds([cloud, { ...cloud, id: "two", game: null, studio: "Marsh Co.", month: "2026-10", cents: 9_200, says: "We have to look at your account first.\nYour money is safe.", by: null }])} /></Story>
+<Story asChild name="HeldMoney"><HeldMoney {onback} {onagain} view={holds([cloud, { ...cloud, id: "two", game: null, studio: "Marsh Co.", month: "2026-10", cents: 9_200, says: "studio", note: null, by: null }])} /></Story>
+<Story asChild name="HeldMoney from ticked accounts"><HeldMoney {onback} {onagain} view={holds([{ ...cloud, accounts: ticked }])} /></Story>
+<Story asChild name="HeldMoney of someone who closed their account"><HeldMoney {onback} {onagain} view={holds([{ ...cloud, studio: null, gone: true }])} /></Story>
 <Story asChild name="HeldMoney none"><HeldMoney {onback} {onagain} view={holds([])} /></Story>
 <Story asChild name="HeldMoney for a Checker"><HeldMoney {onback} {onagain} view={holds([cloud, { ...cloud, id: "two", asked: true }], { can: false })} /></Story>
 <Story asChild name="HeldMoney paying it"><HeldMoney {onback} {onagain} view={holds()} sample={{ id: "one", end: "pay", why: club }} /></Story>

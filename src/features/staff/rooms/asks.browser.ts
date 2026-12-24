@@ -2,6 +2,7 @@ import { WAIT_BUDGET_MS } from "../../../lib/machines/budget.ts";
 import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import type { StrikeReason } from "../../accounts/accounts.browser.ts";
 import { send } from "../../actions/actions.browser.ts";
+import type { HoldReason } from "../../money/money.browser.ts";
 import type { RefundReason } from "./refunds.browser.ts";
 import type { MonthBooks, MonthSeen } from "./close.browser.ts";
 import type { Losing } from "./disputes.browser.ts";
@@ -49,8 +50,10 @@ export interface GiveBackAsk extends Waiting { kind: "money_give_back"; dispute:
 export interface FixAsk extends Waiting { kind: "money_fix"; cents: number; fix: FixSeen }
 /** A payday, by the first day any of it is sent: how many people get how much. The yes sends these back, with the hash of the list. */
 export interface PaydayAsk extends Waiting { kind: "money_payday"; day: string; n: number; cents: number; hash: string }
-/** Held money to pay after all, or to give to the makers' pool, by the hold's id. The name in `about` is its game's, or its studio's when all of a month is held. `says` is what they read. */
-export interface HoldAsk extends Waiting { kind: "money_hold_paid" | "money_hold_fake"; hold: string; cents: number; says: string }
+/** Held money to pay after all, or to give to the makers' pool, by the hold's id. The name in `about` is its game's, or its studio's when all of a month is held. `says` is the reason they read, and null once it isn't held. `note` is what whoever held it wrote for staff. */
+export interface HoldAsk extends Waiting { kind: "money_hold_paid" | "money_hold_fake"; hold: string; cents: number; says: HoldReason | null; note: string | null; accounts: HeldAccount[] }
+/** An account a hold was for, without its name: when it was made, and what it brought. */
+export interface HeldAccount { made: string; cents: number }
 /** What Coinflow can have written about a payout nobody can explain. */
 export type CoinflowSays = "arrived" | "not_sent" | "came_back";
 /** What Coinflow wrote about a payout, by the payout's id, with Coinflow's own number for it. The name in `about` is whose pay it is. */

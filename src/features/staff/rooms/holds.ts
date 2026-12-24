@@ -3,13 +3,13 @@ import { pickMoneyDeskWords } from "../../../lib/words/moneydesk/index.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { empty } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
-import { anyPaid, heldMoney, HOLD_ASKS, holdMoney, HoldOver, holdsGo, holdToEnd, inLedger, isMonth, type HoldProblem } from "../../money/money.ts";
-import { appendRecord, blot, namesOf } from "../../record/record.ts";
+import { anyPaid, heldMoney, HOLD_ASKS, HoldGone, holdMoney, HoldOver, holdsGo, holdToEnd, inLedger, isHoldReason, isMonth, type HoldProblem } from "../../money/money.ts";
+import { appendRecord, namesOf, whysOf } from "../../record/record.ts";
 import { may } from "../jobs.ts";
 import { askAboutMoney, atWork, openAsks, stillOnStaff, takeStanding } from "../repository.ts";
 import { ASK_WHY_LONGEST } from "./asks.browser.ts";
 import { holdAsks, isCodeProblem, noCode, typedCode, yesTo } from "./asks.ts";
-import { HOLD_SAYS_LONGEST, type HoldsRow, type HoldsView } from "./holds.browser.ts";
+import { HOLD_NOTE_LONGEST, type HoldsRow, type HoldsView } from "./holds.browser.ts";
 import { pressOf, refusal } from "./record.ts";
 import { only, typedIn } from "./safety.ts";
 import type { Access, PressRun } from "./shell.ts";
@@ -20,15 +20,21 @@ const ROOM = "money_held", KINDS = Object.values(HOLD_ASKS);
 /** Whether letting money of these people go always takes two, whoever asks: more than one of those who may isn't one of them. */
 const takesTwo = (movers: readonly string[], people: readonly string[] = []) => movers.filter(one => !people.includes(one)).length > 1;
 
+type Held = Awaited<ReturnType<typeof heldMoney>>[number];
+/** What both the hold and the ask to end it say of the accounts it was for. */
+export const behindHold = ({ accounts }: Pick<Held, "accounts">) => accounts.map(({ made, cents }) => ({ made: made.toISOString(), cents }));
+/** What whoever held each of these wrote for staff. It is the why of that line in the record, and is kept nowhere else. */
+export const heldNotes = (ids: string[]) => whysOf("hold.make", "hold", ids);
+
 /** Held payouts. */
 export async function holdsRoom(access: Access, clock: Clock = systemClock): Promise<HoldsView> {
-  const { staff, userId } = access, now = new Date(clock.epochMs()), rows = await heldMoney(now);
+  const { staff, userId } = access, now = new Date(clock.epochMs()), rows = await heldMoney(now), notes = await heldNotes(rows.map(({ id }) => id));
   const asks = await holdAsks(access), waits = await openAsks(KINDS), name = await namesOf(rows.flatMap(({ studioUserId, byId }) => [studioUserId, byId])), movers = (await atWork())("money_move"), others = movers.filter(one => one !== userId);
   const isAlone = (people: readonly string[]) => !others.some(one => !people.includes(one));
   return {
-    now: now.getTime(), two: takesTwo(movers) && rows.every(({ people }) => takesTwo(movers, people)), can: may(staff.job, staff.ticks, "money_move"), ...await holdsGo(now),
-    rows: rows.map(({ id, game, studioUserId, period, cents, says, byId, at, until, people }) => ({
-      id, game, studio: name(studioUserId), month: period, cents, says, by: name(byId), at: at.toISOString(), until: until?.toISOString() ?? null,
+    now: now.getTime(), two: takesTwo(movers) && rows.every(({ people }) => takesTwo(movers, people)), can: may(staff.job, staff.ticks, "money_move"), pool: await holdsGo(now),
+    rows: rows.map(({ id, game, studioUserId, period, cents, says, byId, at, until, people, gone, accounts }) => ({
+      id, game, studio: name(studioUserId), month: period, cents, says, note: notes.get(id) ?? null, accounts: behindHold({ accounts }), gone, by: name(byId), at: at.toISOString(), until: until?.toISOString() ?? null,
       ask: asks.find(({ hold }) => hold === id) ?? null, asked: waits.some(({ about }) => about === id), alone: isAlone(people),
     })),
   };
@@ -41,15 +47,15 @@ export async function holdsRow(access: Access): Promise<HoldsRow | null> {
   return { n: rows.length, cents: rows.reduce((all, { cents }) => all + cents, 0), ask: asks.some(({ seat }) => seat === "second" || seat === "alone") ? "yours" : asks.length ? "asked" : null };
 }
 
-const WHY_NOT: Record<HoldProblem, string> = { "not-final": plays.notFinal, differs: plays.differs, moved: shell.fresh, "on-way": w.onWay, sent: w.sent, nothing: w.most("$0.00") };
+const WHY_NOT: Record<HoldProblem, string> = { "not-final": plays.notFinal, differs: plays.differs, moved: shell.fresh, "on-way": w.onWay, sent: w.sent, held: w.already, empty: w.brought, nothing: w.most("$0.00") };
 /** The most accounts one press can tick. */
 export const MOST_TICKED = 100;
 const isId = (value: unknown): value is string => typeof value === "string" && /^[\w-]{1,64}$/.test(value);
 
-/** Holds money, by one person: `{ studio, month, game?, people?, why, owed }`. They read the `why`. `owed` is what their page said is still owed of that month. */
+/** Holds money, by one person: `{ studio, month, game?, people?, reason, note, owed }`. They read the `reason`, and only staff the `note`. `owed` is what their page said is still owed of that month. */
 export const holdPay: PressRun = async (access, fields) => {
-  const { studio, month, game, people, owed } = fields, says = typedIn(fields.why, HOLD_SAYS_LONGEST), { staff, userId } = access;
-  if (!only(fields, "studio", "month", "why", "owed", ...game === undefined ? [] : ["game"], ...people === undefined ? [] : ["people"]) || !says || !isId(studio) || typeof month !== "string" || !isMonth(month)
+  const { studio, month, game, people, reason, owed } = fields, note = typedIn(fields.note, HOLD_NOTE_LONGEST), { staff, userId } = access;
+  if (!only(fields, "studio", "month", "reason", "note", "owed", ...game === undefined ? [] : ["game"], ...people === undefined ? [] : ["people"]) || !note || !isHoldReason(reason) || !isId(studio) || typeof month !== "string" || !isMonth(month)
     || game !== undefined && !isId(game) || typeof owed !== "number" || !Number.isSafeInteger(owed) || owed < 0) return empty(400);
   const ticked = people === undefined ? null : Array.isArray(people) && people.length && people.length <= MOST_TICKED && people.every(isId) ? people : undefined;
   if (ticked === undefined || ticked && game === undefined) return empty(400);
@@ -58,17 +64,17 @@ export const holdPay: PressRun = async (access, fields) => {
   const held = await inLedger(async tx => {
     if (!await stillOnStaff(tx, staff)) return "missing" as const;
     const at = new Date(systemClock.epochMs());
-    const made = await holdMoney(tx, { studio, month, game: game ?? null, people: ticked, says: blot(says, at), owed }, userId, at);
-    if (typeof made !== "string") await appendRecord(tx, { actor: "person", actorId: userId, job: staff.job, doneAlone: false, why: says, at, action: "hold.make", room: ROOM, subjectKind: "hold", subjectId: made.id, detail: { cents: made.cents } });
+    const made = await holdMoney(tx, { studio, month, game: game ?? null, people: ticked, says: reason, owed }, userId, at);
+    if (typeof made !== "string") await appendRecord(tx, { actor: "person", actorId: userId, job: staff.job, doneAlone: false, why: note, at, action: "hold.make", room: ROOM, subjectKind: "hold", subjectId: made.id, detail: { cents: made.cents, reason } });
     return made;
   });
   if (held === "missing") return empty(404);
   return typeof held === "string" ? Response.json({ says: WHY_NOT[held] }, { status: 409 }) : Response.json({ cents: held.cents });
 };
 
-/** Says that a hold ended already. */
+/** Says that a hold ended already, or that nobody is there to pay it to. */
 export function holdOver(cause: unknown): never {
-  throw cause instanceof HoldOver ? new GameError(two.moved, 409) : cause;
+  throw cause instanceof HoldOver ? new GameError(two.moved, 409) : cause instanceof HoldGone ? new GameError(w.gone, 409) : cause;
 }
 
 /**
@@ -82,8 +88,8 @@ export const endHeld: PressRun = async (access, fields, { params: { hold: id = "
   if (no) return no;
   try {
     const made = await askAboutMoney({ staff: access.staff, press: { ...pressOf(access), why } }, { kind, subject: { kind: "hold", id }, why, room: ROOM }, async tx => {
-      const hold = await holdToEnd(tx, id);
-      if (typeof hold === "string") throw new GameError(hold === "over" ? two.moved : secondYes.already, 409);
+      const hold = await holdToEnd(tx, id, end);
+      if (typeof hold === "string") throw new GameError({ over: two.moved, asked: secondYes.already, gone: w.gone }[hold], 409);
       return { cents: hold.cents, first: hold.people };
     }, { code, ...alone && { alone: ask => yesTo(access, ask, kind, root) } });
     if (made.no === null) return Response.json({ done: made.done });

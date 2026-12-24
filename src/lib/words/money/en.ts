@@ -92,16 +92,18 @@ export const words = {
   },
   /** All that others in a split are told about someone. Why, when it isn't a missing bank or wallet, is nobody else's to know. */
   others: { noWay: (name: string) => `waits until ${name} adds a bank or wallet`, waits: (name: string) => `${name}'s share waits` },
-  // Money held while a person at Ruken looks. The reason is what that person wrote.
+  // Money held while a person at Ruken looks. That person picks one of these reasons, and writes nothing to them: the keys are `HOLD_REASONS`. Unit I4's, for the owner to read.
   held: {
     title: (amount: string) => `${amount} waits while we look`, why: (reason: string) => `Why: ${reason}`,
-    line: "If it's fine, it goes on the next payday. If the plays were fake, it goes back to the makers' pool.",
-    paid: (amount: string) => `We looked, and it's fine. ${amount} goes on your next payday.`,
+    reasons: { plays: "We're checking this month's plays.", studio: "We're checking something about this studio.", check: "We check some payouts by hand. This is one of them." },
+    line: "If it's fine, it goes back to what you're owed. If the plays were fake, it goes back to the makers' pool.",
+    paid: (amount: string) => `We looked, and it's fine. ${amount} is back in what you're owed.`,
     fake: (amount: string) => `We looked, and the plays weren't real. ${amount} went back to the makers' pool.`,
   },
   statements: {
     title: "Statements", none: "No statements yet", older: "Older months", open: "Open", openOne: (month: string) => `Open ${month}`, openOf: (month: string, studio: string) => `Open ${month} of ${studio}`,
     final: (month: string) => `${month} · final`, paid: (month: string, day: string) => `${month} · paid ${day}`, waits: (month: string) => `${month} · your share waits`, part: (month: string) => `${month} · part of your share waits`,
+    fake: (month: string) => `${month} · money went back to the makers' pool`,
   },
   statement: {
     /** The browser's title for one. */
@@ -296,7 +298,7 @@ export const words = {
     bankNo: "Your bank said no", walletNo: "Your pay didn't get to your wallet", noLine: (amount: string) => `Your ${amount} is safe with us. Fix it, and it goes on the next payday.`, fix: "Fix it",
     changed: "Where we pay you changed", changedBank: (end: string) => `Now the bank ending ${end}. Not you? Change your password now, then check where your money goes.`, changedWallet: (end: string) => `Now the wallet ending ${end}. Not you? Change your password now, then check where your money goes.`,
     confirm: isItYours, confirmLine: "Your money waits until you say yes.", tax: "Your tax form needs fixing",
-    held: (amount: string) => `${amount} waits while we look`, heldPaid: (amount: string) => `We looked. ${amount} goes on your next payday`, heldFake: (amount: string) => `We looked. ${amount} went back to the makers' pool`,
+    held: (amount: string) => `${amount} waits while we look`, heldPaid: (amount: string) => `We looked. ${amount} is back in what you're owed`, heldFake: (amount: string) => `We looked. ${amount} went back to the makers' pool`,
     shares: (name: string) => `${name} wants to change shares`, sharesLine: "Everyone has to say yes", look: "Look at it",
     agreed: "Everyone said yes to the new shares", agreedLine: (studio: string, day: string) => `${studio} · from ${day}`,
     answer: "Ruken answered your money question", about: (month: string, line: string) => `${month} statement · ${line}`,

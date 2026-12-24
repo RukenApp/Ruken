@@ -13,7 +13,7 @@ import { SECOND_YES, type AskKind, type AskRow, type AskSeat, type BanAsk, type 
 import { booksIn, finalSays, seenIn } from "./close.ts";
 import { giveBackOver, losingNow, tellToGiveBack, whoseDispute } from "./disputes.ts";
 import { fixOf, fixOver, fixSeen, mustNotFit, whoseFix } from "./fixes.ts";
-import { holdOver } from "./holds.ts";
+import { behindHold, holdOver, heldNotes } from "./holds.ts";
 import { enterSaid, saidOf, saidOver } from "./lost-pay.ts";
 import { dropPayday, paydayOver } from "./payday.ts";
 import { REFUND_REASONS, type RefundReason } from "./refunds.browser.ts";
@@ -210,10 +210,10 @@ export async function holdAsks(who: Who & Pick<Access, "open">): Promise<HoldAsk
   if (!who.open("money_move")) return [];
   const asks = (await Promise.all(Object.values(HOLD_ASKS).map(kind => waiting(who, kind, undefined, (row, ask) => ({ row, ask, kind }))))).flat();
   if (!asks.length) return [];
-  const held = await heldMoney(new Date(systemClock.epochMs())), name = await namesOf(held.map(({ studioUserId }) => studioUserId));
+  const held = await heldMoney(new Date(systemClock.epochMs())), name = await namesOf(held.map(({ studioUserId }) => studioUserId)), notes = await heldNotes(asks.map(({ ask }) => ask.about));
   return asks.map(({ row, ask, kind }) => {
     const hold = held.find(({ id }) => id === ask.about);
-    return { ...row, kind, about: { id: "", name: hold ? hold.game ?? name(hold.studioUserId) : null }, hold: ask.about, cents: Number(ask.payload.cents), says: hold?.says ?? "" };
+    return { ...row, kind, about: { id: "", name: hold ? hold.game ?? name(hold.studioUserId) : null }, hold: ask.about, cents: Number(ask.payload.cents), says: hold?.says ?? null, note: notes.get(ask.about) ?? null, accounts: hold ? behindHold(hold) : [] };
   });
 }
 

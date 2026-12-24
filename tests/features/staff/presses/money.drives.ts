@@ -113,8 +113,8 @@ export const drives: Drive[] = [
   } },
   // Held payouts. A Checker holds too, and only those who may move money end one.
   { press: "POST /api/staff/money/holds", action: "hold.make", room: "money_held", limit: standing, make: async db => {
-    const { studio, month, game, one } = await finalMonth(db), body = { studio, month, game, people: [one], why: words, owed: 1175 };
-    return { params: {}, body, stale: { ...body, owed: 1174 }, subject: { kind: "hold", id: expect.any(String) as string }, why: words, detail: { cents: 671 } };
+    const { studio, month, game, one } = await finalMonth(db), body = { studio, month, game, people: [one], reason: "plays", note: words, owed: 1175 };
+    return { params: {}, body, stale: { ...body, owed: 1174 }, subject: { kind: "hold", id: expect.any(String) as string }, why: words, detail: { cents: 671, reason: "plays" } };
   } },
   { press: "PUT /api/staff/money/holds/[hold=id]", action: "ask.make", room: "money_held", limit: standing, make: async db => {
     const { id } = await heldOf(db, await finalMonth(db));
