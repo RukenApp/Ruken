@@ -7,6 +7,7 @@ import { reportWords, returnWords, sweepLooks } from "../../../src/features/look
 import { appendRecord, setAiLimit, wantLook, type StaffJob } from "../../../src/features/record/record.ts";
 import { answerReview, makerReviews, reviewRepository, reviewsOf } from "../../../src/features/reviews/reviews.ts";
 import type { CaseView } from "../../../src/features/staff/rooms/child-safety.browser.ts";
+import { judgedThings } from "../../../src/features/staff/repository.ts";
 import { shellOf } from "../../../src/features/staff/staff.ts";
 import { repliesOf, thread } from "../../../src/features/talks/talks.ts";
 import { systemClock } from "../../../src/lib/clock.ts";
@@ -503,6 +504,42 @@ it("clears nothing about someone without a page while another lock of theirs isn
   expect([seen.over, (await caseOf(row.id)).facts, await copyOf(row)]).toEqual([true, row.facts, wrote]);
 });
 
+/** Waits until this many of our own queries wait for a lock. */
+async function queued(count: number) {
+  for (let i = 0; ; i++) {
+    const [found] = await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+    if (found!.n >= count) return;
+    if (i > 500) throw new Error("Nothing waits");
+    await Bun.sleep(10);
+  }
+}
+for (const kind of KINDS) it(`never puts back a ${kind} that somebody locks at that moment while our store is down`, async () => {
+  const quiet = spyOn(sentry, "captureException").mockImplementation(() => ""), put = files.put.bind(files);
+  const by = await person(), id = await post(kind, by, `Meet me ${++made}`), hiddenAt = new Date(Date.now() - 1000);
+  const card = await db.heldPost.create({ data: { kind, postId: id, aiCallId: "none", hiddenAt } }), table = kind === "review" || kind === "answer" ? "PlayerReview" : kind === "talk" ? "Talk" : "TalkReply";
+  await mark(kind, id, { hiddenAt, hiddenById: null, hiddenReason: "scam" });
+  const before = await whole(kind, id);
+  try {
+    files.put = () => Promise.reject(new Error("The store is down"));
+    const { locking, back } = await db.$transaction(async tx => {
+      await tx.$queryRawUnsafe(`SELECT id FROM "${table}" WHERE id = $1 FOR UPDATE`, id);
+      // The lock is first in line for the post. The other press has found no lock by then, and waits behind it.
+      const locking = lock(rae, kind, id);
+      await queued(1);
+      const back = send(decide, lena, { id: card.id }, { do: "put-back" });
+      await queued(2);
+      return { locking, back };
+    }, { timeout: 30_000 });
+    expect([await locking, (await back).status]).toEqual([202, 409]);
+    expect([await whole(kind, id), await told(by), (await db.heldPost.findUniqueOrThrow({ where: { id: card.id } })).decision]).toEqual([before, [], null]);
+    expect(await db.staffRecord.count({ where: { action: "held.put_back", subjectId: id } })).toBe(0);
+  } finally {
+    files.put = put;
+    quiet.mockRestore();
+    await db.heldPost.delete({ where: { id: card.id } });
+  }
+});
+
 /** What the record says of locks, the first of them first. */
 const locks = () => db.staffRecord.findMany({ where: { action: "child_safety.lock" }, orderBy: { at: "asc" } });
 
@@ -515,8 +552,8 @@ for (const kind of KINDS) it(`hides a ${kind} that somebody on staff locks, and 
   expect([more, await copyOf(row!), await reads(kind, id, by, wrote), await told(by)]).toEqual([[], wrote, ["checking", false], [HID]]);
   expect(await locks()).toMatchObject([{ actor: "person", actorId: "rae", job: "checker", room: "held", subjectKind: kind, subjectId: id, detail: { case: row!.id } }]);
   expect(await open(row!.id)).toMatchObject({ kind: "words", uploaderId: by, wasUp: true, moving: false, byAi: false, lockedBy: "Name of rae", post: { kind, back: "up" }, facts: { post: await placeOf(kind, id) } });
-  // It is the Owner's alone from here, and pressing again changes nothing.
-  for (const staff of [rae, lena, ava]) expect(await lock(staff, kind, id)).toBe(409);
+  // It is the Owner's alone from here, and pressing again changes nothing. Whoever locked it reads the same again, as after a lost answer.
+  for (const [staff, status] of [[rae, 204], [lena, 409], [ava, 409]] as const) expect(await lock(staff, kind, id), staff.userId).toBe(status);
   expect([(await locks()).length, (await casesOf(id)).length]).toEqual([1, 1]);
 
   // A wrong call brings it back with its reports still open, so staff decide on it as usual.
@@ -565,12 +602,14 @@ it("hides a post at once when our store is down, keeps it from everyone's presse
   try {
     files.put = () => Promise.reject(new Error("The store is down"));
     // Pressed again, by them or by anyone else, it is still one press.
-    for (const staff of [rae, rae, lena]) expect(await lock(staff, "talk", id)).toBe(204);
-    expect(await lock(rae, "reply", hidden)).toBe(204);
+    for (const staff of [rae, rae, lena]) expect(await lock(staff, "talk", id)).toBe(202);
+    expect(await lock(rae, "reply", hidden)).toBe(202);
     expect([await db.childSafetyCase.count(), await reads("talk", id, by, wrote), await told(by), (await locks()).map(({ actorId }) => actorId)]).toEqual([0, ["checking", false], [HID], ["rae", "rae"]]);
     expect(quiet.mock.calls.map(([problem]) => String(problem))).toEqual(Array(4).fill("Error: A post that a person locked has no case yet"));
     for (const go of ["put-back", "keep-hidden"]) expect((await send(decide, lena, { id: card.id }, { do: go })).status).toBe(409);
     expect(await now("reply", hidden)).toMatchObject({ hiddenAt, hiddenById: null });
+    // Nor does the week's check of our AI's calls show what they say.
+    expect((await judgedThings([["talk", id], ["reply", hidden]].map(([subjectKind, subjectId]) => ({ purpose: "post", subjectKind: subjectKind!, subjectId: subjectId! })))).size).toBe(0);
 
     files.put = put;
     await db.staffSwitch.deleteMany();
@@ -597,6 +636,15 @@ it("locks a post again that the Owner said is fine, in a case with a copy of its
   expect([more, await copyOf(first!), await copyOf(second!), new Set(files.keys())]).toEqual([[], wrote, wrote, new Set([first!.lockedKey, second!.lockedKey])]);
   expect([await open(second!.id), await reads("review", id, by, wrote)]).toMatchObject([{ lockedBy: "Name of lena", post: { back: "up" } }, ["checking", false]]);
   expect((await locks()).map(({ actorId, room, detail }) => [actorId, room, detail])).toEqual([["rae", "held", { case: first!.id }], ["lena", "reports", { case: second!.id }]]);
+});
+
+it("says the same again to whoever locked a post only while their case is open", async () => {
+  const wrote = `Meet me ${++made}`, id = await post("talk", await person(), wrote);
+  expect([await lock(rae, "talk", id), await lock(rae, "talk", id), await lock(lena, "talk", id)]).toEqual([204, 204, 409]);
+  const [row, ...more] = await casesOf(id);
+  expect([more, (await locks()).length]).toEqual([[], 1]);
+  expect((await press(ava, row!.id, report)).status).toBe(204);
+  expect(await lock(rae, "talk", id)).toBe(409);
 });
 
 it("makes one case of two people's locks at the same moment", async () => {

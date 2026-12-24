@@ -6,7 +6,7 @@
   import type { HiddenPost, OnPostAsk } from "./rooms/held.browser.ts";
 
   let { posts, now, owner, sample, onask }: {
-    posts: HiddenPost[]; now: number; owner: boolean; onask: OnPostAsk; /** What the first one shows. */ sample?: "saving" | "failed" | "kept" | "back" | "locked" | "gone";
+    posts: HiddenPost[]; now: number; owner: boolean; onask: OnPostAsk; /** What the first one shows. */ sample?: "saving" | "failed" | "kept" | "back" | "locked" | "waits" | "gone";
   } = $props();
   const { held: w } = pickStaffWords(getWords().locale);
 </script>

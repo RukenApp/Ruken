@@ -27,7 +27,7 @@
   const onback = () => {};
 </script>
 
-{#snippet hidden(sample: "saving" | "failed" | "kept" | "back" | "locked" | "gone")}<StaffPage title="Held" room="held" back="/staff/desk" phase="ready" {onback}><HiddenPosts {posts} now={view.now} owner={false} {sample} onask={() => {}} /></StaffPage>{/snippet}
+{#snippet hidden(sample: "saving" | "failed" | "kept" | "back" | "locked" | "waits" | "gone")}<StaffPage title="Held" room="held" back="/staff/desk" phase="ready" {onback}><HiddenPosts {posts} now={view.now} owner={false} {sample} onask={() => {}} /></StaffPage>{/snippet}
 <Story asChild name="Held ready"><Held {onback} view={{ ...view, next: "more" }} /></Story>
 <Story asChild name="Held AI fairly sure"><Held {onback} view={{ ...view, rows: rows.map(row => row.picture ? { ...row, ai: { state: "fairly", verdict: "no", saw: "" } } : row) }} /></Story>
 <Story asChild name="Held posts"><Held {onback} view={{ ...view, posts }} /></Story>
@@ -37,8 +37,9 @@
 <Story asChild name="HiddenPosts kept">{@render hidden("kept")}</Story>
 <Story asChild name="HiddenPosts back">{@render hidden("back")}</Story>
 <Story asChild name="HiddenPosts locked">{@render hidden("locked")}</Story>
+<Story asChild name="HiddenPosts locked, storage down">{@render hidden("waits")}</Story>
 <Story asChild name="HiddenPosts gone">{@render hidden("gone")}</Story>
-{#snippet asked(sample: "saving" | "failed" | "limited" | "left" | "down" | "locked" | "gone")}<StaffPage title="Held" room="held" back="/staff/desk" phase="ready" {onback}><FlaggedPosts {flagged} now={view.now} owner={false} {sample} onask={() => {}} /></StaffPage>{/snippet}
+{#snippet asked(sample: "saving" | "failed" | "limited" | "left" | "down" | "locked" | "waits" | "gone")}<StaffPage title="Held" room="held" back="/staff/desk" phase="ready" {onback}><FlaggedPosts {flagged} now={view.now} owner={false} {sample} onask={() => {}} /></StaffPage>{/snippet}
 <Story asChild name="Held AI isn't sure"><Held {onback} view={{ ...view, posts, flagged }} /></Story>
 <Story asChild name="Held AI isn't sure owner"><Held {onback} view={{ ...view, owner: true, posts, flagged }} /></Story>
 <Story asChild name="Held only what AI isn't sure about"><Held {onback} view={{ ...view, show: "posts", rows: [], flagged: { ...flagged, more: false } }} /></Story>
@@ -52,6 +53,7 @@
 <Story asChild name="FlaggedPosts left up">{@render asked("left")}</Story>
 <Story asChild name="FlaggedPosts taken down">{@render asked("down")}</Story>
 <Story asChild name="FlaggedPosts locked">{@render asked("locked")}</Story>
+<Story asChild name="FlaggedPosts locked, storage down">{@render asked("waits")}</Story>
 <Story asChild name="FlaggedPosts gone">{@render asked("gone")}</Story>
 <Story asChild name="Held shown"><Held {onback} {view} sample={{ clear: true }} /></Story>
 <Story asChild name="Held picture failed"><Held {onback} view={{ ...view, rows: [{ ...rows[1]!, picture: "data:image/png," }, rows[2]!] }} /></Story>

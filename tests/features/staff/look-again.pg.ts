@@ -450,6 +450,18 @@ it.each(["review", "answer", "talk", "reply"] as const)("shows nobody a %s that 
   expect(await answer("sam", id)).toBe(200);
 });
 
+it.each(["review", "answer", "talk", "reply"] as const)("shows nobody a %s that somebody locked before the Owner has a case, and puts it back for nobody", async kind => {
+  const { about, owner, back, still } = await thing(kind), thingId = about.id!;
+  await ask(owner, about);
+  const { id } = await lastAsk(), at = new Date();
+  // As a lock leaves it while our store can't keep the words.
+  await db.aiLook.create({ data: { kind, thingId, personId: owner, state: "waiting", at, dueAt: at, scores: { harm: [{ words: "print", wrote: "Meet me", changedAt: at.toISOString() }] } } });
+  for (const who of ["ava", "sam", "theo"] as const) expect(await room(who), who).toEqual([]);
+  expect([await state(owner, about), await answer("sam", id), await back()]).toEqual(["asked", 409, still] as never);
+  await db.aiLook.deleteMany({ where: { kind, thingId } });
+  expect(await answer("sam", id)).toBe(200);
+});
+
 it("lets a post that is taken down a second time be asked about a second time", async () => {
   const { about, owner } = await thing("review");
   await ask(owner, about);

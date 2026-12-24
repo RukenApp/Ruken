@@ -388,6 +388,8 @@ export const words = {
     lockPost: "We hide it and keep its words, so nobody but the owner of Ruken can read it. We don't tell the writer why.",
     lockNext: "The owner reports it.", lockNextOwner: "You report it from Child safety.", lockYes: "Yes, lock it",
     locked: "Locked. It's first in the owner's list. Tell them now.", lockedOwner: "Locked. It's in Child safety, ready to report.",
+    // A post that is hidden while our store can't keep its words.
+    lockWaits: "It's hidden. The owner gets it as soon as our file storage works. Tell them now.", lockWaitsOwner: "It's hidden. You get it in Child safety as soon as our file storage works.",
     reasons: {
       sexual: "It shows nudity or sex", violence: "It's too gory", hateful: "It's mean or hateful", copied: "It's someone else's",
       unsafe: "That site isn't safe", scam: "It's a scam or asks for passwords", other: "Something else",

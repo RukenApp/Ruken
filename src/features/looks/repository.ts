@@ -60,6 +60,9 @@ export const waitsForCase = async (about: { kind: string; thingId: string }, db:
   harmOf((await db.aiLook.findUnique({ where: { kind_thingId: about }, select: { scores: true } }))?.scores as unknown as Scores | null).length > 0;
 /** Whether a row has that. It is true or false for a row with no answer too. */
 const HARM = Prisma.sql`("scores" -> 'harm') IS NOT NULL`;
+/** Of these posts, those that wait for a case in that way, by their ids. */
+export const waitingAmong = async (ids: string[], db: Tx) => (await db.$queryRaw<{ thingId: string }[]>(Prisma.sql`
+  SELECT "thingId" FROM "AiLook" WHERE "kind" = ANY(${[...POSTS]}::text[]) AND "thingId" = ANY(${ids}::text[]) AND ${HARM}`)).map(({ thingId }) => thingId);
 
 const HOUR = 3600_000, DAY = 24 * HOUR;
 /** A day, and an hour for the hourly job to come round. What waited longer with no answer closes as not looked at. */
@@ -534,6 +537,8 @@ const whoseOf = async (tx: Tx, kind: PostKind, id: string) =>
  *
  * `own` is a post that somebody else decides on, or someone taken off staff meanwhile. `changed` is one that says something else than
  * what they read, and `gone` one that was deleted or that the Owner has already. A lock that has no case yet is only handed on again.
+ * Whoever made the case that is open about these words hears `done` again: their first answer may have been lost, and they still have to
+ * tell the Owner.
  */
 export const keepLock = ({ kind, thingId, version }: SeenPost, by: Decider, room: "held" | "reports", { looks }: Pick<AppRoot, "looks">, clock: Clock) =>
   prisma().$transaction(async (tx): Promise<{ result: "done" | "gone" | "changed" | "own"; more?: { about: About; held: Held } }> => {
@@ -546,8 +551,10 @@ export const keepLock = ({ kind, thingId, version }: SeenPost, by: Decider, room
     const press = await decided(tx, by, whose);
     if (!press) return { result: "own" };
     if (post.changedAt.toISOString() !== version) return { result: "changed" };
-    if (!post.wrote.trim() || await wordsLocked({ kind, id: thingId }, tx)) return { result: "gone" };
+    if (!post.wrote.trim()) return { result: "gone" };
     const about = { kind, thingId, personId: writer }, words = printWith(looks)(post.wrote);
+    if (await wordsLocked({ kind, id: thingId }, tx)) return { result: (await copiesOf({ kind, id: thingId }, endOf(words), tx))
+      .some(({ lockedById, reportedAt, notHarmAt }) => lockedById === press.actorId && !reportedAt && !notHarmAt) ? "done" : "gone" };
     const waits = (await holdHeld(tx, about)).find(one => one.caseId && one.words === words);
     if (waits) return { result: "done", more: { about, held: waits } };
     if (!post.hiddenAt) await hideAsHarm(tx, kind, thingId, post, now);

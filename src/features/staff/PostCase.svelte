@@ -21,7 +21,7 @@
   import { momentOf, visit, type ReportedPost } from "./views.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
-  type Phase = "ready" | "deciding" | "decided" | "locked" | "conflict" | "failed" | "limited";
+  type Phase = "ready" | "deciding" | "decided" | "locked" | "waits" | "conflict" | "failed" | "limited";
   type Action = "take-down" | "leave-up";
   let { view, initial = "ready", confirmDown = false, confirmLock = false, onback }: {
     view: ReportedPost; initial?: Phase; confirmDown?: boolean; confirmLock?: boolean; onback?: () => void;
@@ -127,8 +127,8 @@
       {#if view.ai && (!view.went || "verdict" in view.ai)}<AIFinding view={view.ai} would="does" title={w.finding.after} />{/if}
       {#if view.went}<AIFinding view={view.went} would="looks" title={w.finding.went} />{/if}
       <Tile title={view.own ? w.notCall : w.call}>
-        {#if phase === "decided" || phase === "locked" || phase === "conflict"}
-          <p role="status" tabindex="-1" bind:this={said}>{phase === "conflict" ? w.conflict : phase === "locked" ? view.owner ? w.held.lockedOwner : w.held.locked : hidden ? w.removed : w.left}</p>
+        {#if phase === "decided" || phase === "locked" || phase === "waits" || phase === "conflict"}
+          <p role="status" tabindex="-1" bind:this={said}>{phase === "conflict" ? w.conflict : phase === "locked" ? view.owner ? w.held.lockedOwner : w.held.locked : phase === "waits" ? view.owner ? w.held.lockWaitsOwner : w.held.lockWaits : hidden ? w.removed : w.left}</p>
           <Button wide onclick={() => visit("/staff/reports")}>{w.reports}</Button>
         {:else if view.own}<p>{w.own[view.own]}</p>
         {:else}

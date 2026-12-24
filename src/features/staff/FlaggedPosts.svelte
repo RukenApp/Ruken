@@ -20,7 +20,7 @@
   {#if flagged.posts.length}<p>{w.line}</p>{/if}
   <div>
     {#each flagged.posts as post, i (post.id)}<FlagCard {post} {now} {owner} {onask} sample={i ? undefined : sample} />{/each}
-    {#each flagged.floods as flood, i (flood.id)}<FloodCard {flood} {now} sample={i || !sample ? undefined : sample === "left" || sample === "down" || sample === "locked" ? "done" : sample} />{/each}
+    {#each flagged.floods as flood, i (flood.id)}<FloodCard {flood} {now} sample={i || !sample ? undefined : sample === "left" || sample === "down" || sample === "locked" || sample === "waits" ? "done" : sample} />{/each}
   </div>
   {#if flagged.more}<p>{w.more}</p>{/if}
 </section>

@@ -97,7 +97,7 @@ export async function lockedPost(caseId: string, db: Tx = prisma()) {
 
 /** The cases with a copy of this post's words whose name ends so. A case keeps that name for good, so one that was cleared counts too. */
 export const copiesOf = (post: { kind: string; id: string }, ending: string, db: Tx = prisma()) => db.childSafetyCase.findMany({
-  where: { key: wordsKey(post), lockedKey: { endsWith: ending } }, select: { lockedKey: true, wasUp: true, reportedAt: true, notHarmAt: true } });
+  where: { key: wordsKey(post), lockedKey: { endsWith: ending } }, select: { lockedKey: true, lockedById: true, wasUp: true, reportedAt: true, notHarmAt: true } });
 
 /**
  * The posts that said something else by the time their words were locked, while that case is open or reported: nothing holds one if

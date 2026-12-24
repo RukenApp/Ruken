@@ -188,6 +188,7 @@
 <Story asChild name="PostCase failed"><PostCase onback={() => {}} view={post} initial="failed" /></Story>
 <Story asChild name="PostCase limited"><PostCase onback={() => {}} view={post} initial="limited" /></Story>
 <Story asChild name="PostCase locked"><PostCase onback={() => {}} view={post} initial="locked" /></Story>
+<Story asChild name="PostCase locked, storage down"><PostCase onback={() => {}} view={post} initial="waits" /></Story>
 <Story asChild name="PostCase only stars"><PostCase onback={() => {}} view={{ ...post, words: null }} /></Story>
 <Story asChild name="PostCase own"><PostCase onback={() => {}} view={{ ...post, own: "yours" }} /></Story>
 <Story asChild name="PostCase on their game"><PostCase onback={() => {}} view={{ ...post, own: "on_your_game" }} /></Story>

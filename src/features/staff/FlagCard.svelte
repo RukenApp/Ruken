@@ -16,7 +16,7 @@
   import type { FlaggedPost, OnPostAsk, PostAsk } from "./rooms/held.browser.ts";
   import { waited } from "./views.ts";
 
-  type Phase = "rest" | "saving" | "failed" | "limited" | "left" | "down" | "locked" | "gone";
+  type Phase = "rest" | "saving" | "failed" | "limited" | "left" | "down" | "locked" | "waits" | "gone";
   type Action = "leave-up" | "take-down";
   let { post, now, owner, sample, onask }: {
     post: FlaggedPost; now: number; /** The Owner looks, who reports it themselves. */ owner: boolean; sample?: Phase; onask: OnPostAsk;
@@ -25,7 +25,7 @@
   let phase = $state<Phase>(untrack(() => sample ?? "rest")), going = $state<Action | "lock">("leave-up");
   /** What was decided. The buttons that held the focus are gone, so it takes it. */
   let said = $state<HTMLElement>(), opener: HTMLElement | undefined;
-  const over = $derived({ left: w.flags.left, down: w.flags.down, locked: owner ? w.lockedOwner : w.locked, gone: w.gone }[phase as string]);
+  const over = $derived({ left: w.flags.left, down: w.flags.down, locked: owner ? w.lockedOwner : w.locked, waits: owner ? w.lockWaitsOwner : w.lockWaits, gone: w.gone }[phase as string]);
   const lead = $derived(leadOf(post.ai));
   const stateOf = (action: typeof going) => phase !== "saving" ? "rest" : going === action ? "busy" : "disabled";
   let pending: { body: string; key: string } | undefined;
