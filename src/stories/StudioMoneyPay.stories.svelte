@@ -13,7 +13,7 @@
   const none = { ...how, state: "no-way" as const, check: "none" as const, tax: "none" as const, bank: null, now: null, next: null };
   const young = { ...none, state: "under-18" as const };
   const page = { visit, reload }, add = { ...page, network: "Base", stands: ready };
-  const tax = { state: "none" as const, where: null }, taxDone = { state: "done" as const, where: "us" as const };
+  const tax = { state: "none" as const, where: null, young: false }, taxDone = { state: "done" as const, where: "us" as const, young: false };
   const said = (outcome: string) => ({ outcome, kind: "bank" as const, last4: "4410", way: "bank-1", from: "2027-01-15" });
 </script>
 
@@ -72,4 +72,7 @@
 <Story asChild name="tax form, not done yet"><TaxPage {reload} form={tax} sample={{ said: { outcome: "unfinished" } }} /></Story>
 <Story asChild name="tax form, it didn't load"><TaxPage {reload} form={tax} sample={{ said: { outcome: "down" } }} /></Story>
 <Story asChild name="tax form, done"><TaxPage {reload} form={taxDone} /></Story>
+<Story asChild name="tax form, under 18"><TaxPage {reload} form={{ ...tax, young: true }} /></Story>
+<Story asChild name="tax form, signed out"><TaxPage {visit} {reload} form={tax} sample={{ said: { outcome: "gone" } }} /></Story>
+<Story asChild name="tax form, done and maybe not sent again"><TaxPage {reload} form={taxDone} sample={{ kept: true }} /></Story>
 <Story asChild name="tax form, changing it"><TaxPage {reload} form={taxDone} sample={{ change: true }} /></Story>

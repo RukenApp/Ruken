@@ -19,18 +19,20 @@
   let { visit = (path: string) => location.assign(path), reload = invalidateAll, form, sample }: {
     visit?: (path: string) => void; reload?: () => Promise<void>;
     form: TaxForm;
-    /** For the catalogue: a done form that they change, the form that is open, and what the last press was answered. */ sample?: { change?: boolean; url?: string; said?: Said };
+    /** For the catalogue: a done form that they change, the form that is open, what the last press was answered, and that a change of it may not have been sent. */ sample?: { change?: boolean; url?: string; said?: Said; kept?: boolean };
   } = $props();
   const words = getWords(), w = pickMoneyWords(words.locale), { tax } = w;
 
   let where = $state<string>(untrack(() => form.where ?? "us")), changing = $state(untrack(() => !!sample?.change));
   let url = $state(untrack(() => sample?.url ?? "")), said = $state<Said | null>(untrack(() => sample?.said ?? null));
+  /** They came back from a form that changes a done one. */
+  let kept = $state(untrack(() => !!sample?.kept));
   let busy = $state(false), asks = $state<"" | "first" | "again">(""), heading = $state<HTMLElement>();
   const signIn = () => visit(signInTo("/studio/money/tax"));
   // It stays in this page, for as long as it lasts.
   let proof = "";
 
-  const step = $derived(url ? "form" : form.state !== "done" ? form.state : changing ? "change" : "done");
+  const step = $derived(form.young ? "young" : url ? "form" : form.state !== "done" ? form.state : changing ? "change" : "done");
   const problem = $derived.by(() => {
     switch (said?.outcome) {
       case undefined: return "";
@@ -57,6 +59,8 @@
       return;
     }
     if (answer.outcome === "form") url = answer.url ?? "";
+    // The page says it itself, once it knows how old they are.
+    else if (answer.outcome === "young") await reload();
     else said = answer;
     await giveLostFocus(() => heading);
   }
@@ -65,19 +69,22 @@
     asks = "";
     void open();
   }
-  async function shut(done: boolean) {
+  /** The form came back, or they closed it. The company may need a while to read it, and it may have been left half way: Ruken can't tell which. */
+  async function shut() {
     const before = form.state;
     url = "";
-    if (done) {
-      await reload();
-      if (form.state === "done") changing = false;
-      // The company may need a while to read it, and the form may have been left half way. Ruken can't tell which.
-      else if (form.state === before) said = { outcome: "unfinished" };
-    }
+    await reload();
+    if (form.state === "done") {
+      kept = before === "done";
+      changing = false;
+    } else if (form.state === before) said = { outcome: "unfinished" };
     await giveLostFocus(() => heading);
   }
-  function change() {
-    changing = true;
+  function change(to: boolean) {
+    changing = to;
+    where = form.where ?? "us";
+    kept = false;
+    said = null;
     void giveLostFocus(() => heading);
   }
 </script>
@@ -86,18 +93,24 @@
   <a href={resolve(HOME)}><Icon name="back" />{w.studio}</a>
   <div class="group">
     <h1 bind:this={heading} tabindex="-1">{step === "done" ? tax.done : tax.title}</h1>
-    <p class="hint">{step === "done" ? tax.doneLine : tax.line}</p>
+    {#if step !== "young"}<p class="hint">{step === "done" ? tax.doneLine : tax.line}</p>{/if}
   </div>
   {#if step === "form"}
-    <FormFrame {url} title={tax.form} close={w.add.close} ondone={() => shut(true)} onclose={() => shut(false)} ondown={() => { url = ""; said = { outcome: "down" }; }} />
+    <FormFrame {url} title={tax.form} close={w.add.close} ondone={shut} onclose={shut} ondown={() => { url = ""; said = { outcome: "down" }; }} />
+  {:else if step === "young"}
+    <div class="panel group">
+      <h2>{w.pay["under-18"].title}</h2>
+      <p>{w.pay["under-18"].line}</p>
+    </div>
   {:else if step === "done"}
+    {#if kept}<p role="status">{tax.kept}</p>{/if}
     {#if form.where}
       <div class="panel group">
         <p class="hint">{tax.said}</p>
         <p><strong>{tax[form.where]}</strong></p>
       </div>
     {/if}
-    <div><Button variant="quiet" onclick={change}>{tax.change}</Button></div>
+    <div><Button variant="quiet" onclick={() => change(true)}>{tax.change}</Button></div>
     <p class="hint">{tax.goesOn}</p>
     <p class="hint">{tax.safe}</p>
   {:else}
@@ -116,9 +129,14 @@
     </div>
     <div class="split foot">
       {#if problem}<FieldError text={problem} />{/if}
-      <Button state={busy ? "busy" : "rest"} busyWord={w.add.opening} onclick={open}>
-        {#if problem && said?.outcome !== "unfinished"}<Icon name="restart" size="small" />{w.retry}{:else}{tax.open}{/if}
-      </Button>
+      {#if step === "change"}<Button variant="quiet" state={busy ? "disabled" : "rest"} onclick={() => change(false)}>{tax.keep}</Button>{/if}
+      {#if said?.outcome === "gone"}
+        <Button onclick={signIn}>{words.common.signIn}</Button>
+      {:else}
+        <Button state={busy ? "busy" : "rest"} busyWord={w.add.opening} onclick={open}>
+          {#if problem && said?.outcome !== "unfinished"}<Icon name="restart" size="small" />{w.retry}{:else}{tax.open}{/if}
+        </Button>
+      {/if}
     </div>
   {/if}
 </section>

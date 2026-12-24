@@ -19,7 +19,7 @@ const MAIN: Record<string, string> = {
   "add, is it you with no way to send a code": "Save", "add, the wallet a second time": "Yes, that's mine", "add, checking": "Coinflow is checking", "add, saving a wallet": "Saving", "add, saved": "Done", "add, saved a wallet": "Done",
   "add, saved before the tax form": "Fill it in", "add, saved before the tax form is fixed": "Fix it", "add, saved before the check": "Done", "add, Coinflow is down": "Try again", "add, it didn't save": "Try again", "add, the form isn't finished": "Open Coinflow's form",
   "add, a bank that said no": "Try this bank again", "add, a bank from before": "Use this bank",
-  "tax form": "Open the form", "tax form, somewhere else": "Open the form", "tax form, to fix": "Open the form", "tax form, not done yet": "Open the form", "tax form, it didn't load": "Try again", "tax form, changing it": "Open the form",
+  "tax form": "Open the form", "tax form, somewhere else": "Open the form", "tax form, to fix": "Open the form", "tax form, not done yet": "Open the form", "tax form, it didn't load": "Try again", "tax form, changing it": "Open the form", "tax form, signed out": "Sign in",
 };
 
 async function open(page: Page, name: string) {
@@ -105,7 +105,7 @@ test("says that a bank isn't saved yet when Coinflow can't be asked about a fini
 });
 
 test("tells someone under 18 that their money is safe, names no day and opens no form", async ({ page }) => {
-  for (const name of ["paid, under 18", "paid, under 18 with a wallet", "add a bank, under 18", "add, saved a wallet, under 18"]) {
+  for (const name of ["paid, under 18", "paid, under 18 with a wallet", "add a bank, under 18", "add, saved a wallet, under 18", "tax form, under 18"]) {
     await open(page, name);
     const studio = page.locator(".studio");
     await expect(studio, name).toContainText("Your money is safe.");
@@ -247,9 +247,9 @@ test("asks who they are before the tax form, sends where they pay tax, and keeps
   await expect(page.getByTitle("The tax form")).toHaveAttribute("src", form.url);
   expect(sent.filter(({ path }) => path !== "sure")).toEqual(["ten", "ten", "new"].map(proof => ({ method: "POST", path: "tax", body: { where: "other", proof } })));
   // Escape closes the form, and what they picked is still picked.
-  await page.getByRole("heading", { level: 1 }).focus();
-  await page.keyboard.press("Escape");
+  await button(page, "Close the form").click();
   await expect(tax).toHaveAttribute("data-tax", "none");
+  await expect(page.getByRole("alert")).toHaveText("The form isn't done yet. If you sent it, come back a little later. If you didn't, open it again.");
   await expect(page.getByRole("radio", { name: "Somewhere else" })).toHaveAttribute("data-state", "on");
 });
 
@@ -264,4 +264,17 @@ test("shows a done tax form with where they pay tax, and opens it again only aft
   await expect(tax).toHaveAttribute("data-tax", "change");
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   await expect(button(page, "Open the form")).toBeVisible();
+  // They can leave it as it is, which says nothing about a form.
+  await button(page, "Keep it as it is").click();
+  await expect(tax).toHaveAttribute("data-tax", "done");
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  await expect(page.getByRole("status")).toHaveCount(0);
+  // Nobody tells Ruken whether a form that was closed had been sent.
+  await answers(page, { outcome: "ok", proof: "ten" }, { outcome: "form", url: "data:text/html,Tax" });
+  await button(page, "Change").click();
+  await button(page, "Open the form").click();
+  await itsMe(page);
+  await button(page, "Close the form").click();
+  await expect(tax).toHaveAttribute("data-tax", "done");
+  await expect(page.getByRole("status")).toHaveText("If you didn't send the new form, the old one stays.");
 });

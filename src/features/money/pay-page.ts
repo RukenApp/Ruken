@@ -19,9 +19,9 @@ export function paidHow(ways: readonly ShownWay[], { under18, check, tax }: Pick
 }
 
 /** How someone's tax form stands. It asks no tax company. */
-export async function taxForm(userId: string): Promise<TaxForm> {
-  const { tax, taxWhere } = await checksOf(userId);
-  return { state: tax, where: taxWhere };
+export async function taxForm(userId: string, clock = systemClock): Promise<TaxForm> {
+  const [{ tax, taxWhere }, young] = await Promise.all([checksOf(userId), isYoung(userId, clock)]);
+  return { state: tax, where: taxWhere, young };
 }
 
 /** Everything How you're paid says to its owner. Only they may be given it: a wallet that staff ask about is whole here. */

@@ -379,6 +379,7 @@ it("opens no form that asks who they are, and promises no payday, before they ar
     // A wallet asks nobody who they are, so it can be saved already.
     expect(await one.wallet(WALLET)).toMatchObject({ outcome: "saved" });
     expect(await page(one)).toMatchObject({ state: "under-18", now: "usdc", next: null, set: null });
+    expect(await request(() => taxForm(one.userId, one.clock))).toEqual({ state: "none", where: null, young: true });
   }
   expect(opened).toEqual([]);
   expect(await db.payoutPerson.count({ where: { userId: { in: [teen.userId, unknown.userId] } } })).toBe(0);
@@ -426,7 +427,7 @@ it("keeps pay going while a changed tax form is checked, and stops it only for o
   for (const [says, kept] of [["none", "none"], ["done", "done"], ["none", "done"], ["fix", "fix"], ["done", "done"]] as const) {
     state = says;
     expect(await run(ways => ways.look(who)), says).toEqual({ outcome: "known", check: "none", tax: kept, taxWhere: "other" });
-    expect(await request(() => taxForm(who.userId)), says).toEqual({ state: kept, where: "other" });
+    expect(await request(() => taxForm(who.userId)), says).toEqual({ state: kept, where: "other", young: false });
   }
 });
 

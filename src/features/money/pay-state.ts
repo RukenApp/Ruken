@@ -87,6 +87,8 @@ export interface TaxForm {
   state: Payee["tax"];
   /** Where they last said they pay tax, which picks the form. */
   where: "us" | "other" | null;
+  /** They are under 18, so no form opens for them yet. */
+  young: boolean;
 }
 
 /** What How you're paid shows its owner. Nothing here is an amount, a token or, but for the one case below, an address. */

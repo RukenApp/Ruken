@@ -159,6 +159,7 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **The two Privacy lines are written and gated** by `moneyOn()`. The owner has not read them, and no date moves.
 - **The tax form's page asks one thing: where they pay tax.** `#s-tax` draws a name, a tax number and an address on our page. They are typed in the tax company's form, so our button is `Open the form` and a done form shows no rows of them. It is a branch of its own, `t3/slice10-e2-tax`.
 - **The place is kept when the form is opened**, before it is sent. So a done form says `Where you said you pay tax`, which is true also when a change was left half way.
+- **Closing the form says so too.** Ruken isn't told whether a form was sent, left half way or closed. So a first form says `The form isn't done yet` with what to do, and a change of a done one says `If you didn't send the new form, the old one stays.` After `Change`, `Keep it as it is` goes back.
 - **No page says the day the tax form was done.** `#s-tax` draws `Done on 3 November.` Ruken keeps only `taxAt`, which moves with every answer, and the payday list needs it to: an older answer must not write over a newer one (H1). The day needs a column of its own, and so does the same day on the Money page (F1).
 - **A form that came back and isn't done** says so in words that fit both reasons, because the port can't tell a form that is being read from one that was left.
 

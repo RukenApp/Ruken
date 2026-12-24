@@ -213,7 +213,9 @@ export const words = {
     open: "Open the form", form: "The tax form", safe: "Ruken never sees your tax number.", said: "Where you said you pay tax",
     // The form came back, and nobody has said yet that it is done.
     notDone: "The form isn't done yet. If you sent it, come back a little later. If you didn't, open it again.", down: "The form didn't load. " + connection,
-    done: "Tax form done", doneOn: (day: string) => `Done on ${day}.`, doneLine: "If anything changed, change it here.", change: "Change",
+    done: "Tax form done", doneOn: (day: string) => `Done on ${day}.`, doneLine: "If anything changed, change it here.", change: "Change", keep: "Keep it as it is",
+    // A form that was opened to change a done one, and then closed or sent. Nobody tells Ruken which.
+    kept: "If you didn't send the new form, the old one stays.",
     goesOn: "Your pay doesn't stop while a changed form is checked.",
   },
   fans: {
