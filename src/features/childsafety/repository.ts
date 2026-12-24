@@ -4,10 +4,10 @@ import { prisma } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { decided, type Decider } from "../actions/actions.ts";
-import { clipIdOf, originalOf, type ClipType } from "../creators/creators.ts";
-import { deleteLadderOf, fileIdOf, gameOfFile, holdGame, holdGameOf, isClipKey, roomFor } from "../games/games.ts";
+import { clipIdOf, fanHoldOf, postForCase } from "../creators/creators.ts";
+import { deleteLadderOf, fileIdOf, gameOfFile, holdGame, holdGameOf, isClipKey, ladderFolderOf, roomFor } from "../games/games.ts";
 import { appendRecord, takeFile, tell, wasShown, type GameFrom, type Press } from "../record/record.ts";
-import { bringBack, keepLocked, quarantine } from "./move.ts";
+import { bringBack, keepLocked, keepWords, quarantine } from "./move.ts";
 import type { AiLock, CaseRow, LockRoom, PostFacts, SafetyCase, SafetyFacts, SafetyKind, Taken } from "./ports.ts";
 
 // The cases of what could harm a child (staff spec, section 5.5). Nothing here deletes one, and the database refuses to. What
@@ -100,7 +100,7 @@ const kindIn = (key: string) => key.split("/")[1]!;
 /** The post that a case about words is about, who wrote it, which call it was, and its copy and when it was locked. Null for a case about a picture. */
 export async function lockedPost(caseId: string, db: Tx = prisma()) {
   const found = await db.childSafetyCase.findUnique({ where: { id: caseId }, select: { kind: true, key: true, lockedKey: true, subjectId: true, uploaderId: true, aiCallId: true, lockedAt: true } });
-  if (found?.kind !== "words") return null;
+  if (found?.kind !== "words" || streamCase(found.key)) return null;
   const { key, lockedKey, subjectId: id, uploaderId: writerId, aiCallId, lockedAt } = found;
   return { kind: kindIn(key), id, writerId, aiCallId, lockedKey, lockedAt };
 }
@@ -116,7 +116,7 @@ export const copiesOf = (post: { kind: string; id: string }, ending: string, db:
  */
 export const postsNotHeld = async (writerId?: string) => (await prisma().childSafetyCase.findMany({ distinct: ["key"],
   where: { kind: "words", notHarmAt: null, uploaderId: writerId, OR: [{ wasUp: false }, ...["name", "line", "link"].map(kind => ({ key: { startsWith: `words/${kind}/` } }))],
-    NOT: { key: { startsWith: "words/handle/" } } }, select: { key: true, subjectId: true, uploaderId: true } }))
+    NOT: [{ key: { startsWith: "words/handle/" } }, { key: { startsWith: "words/stream/" } }] }, select: { key: true, subjectId: true, uploaderId: true } }))
   .map(({ key, subjectId, uploaderId }) => ({ kind: kindIn(key), id: subjectId, writerId: uploaderId }));
 
 /**
@@ -181,7 +181,7 @@ export const startReturn = (id: string, by: Decider, db = prisma()) => db.$trans
   const waits = await tx.childSafetyCase.findFirst({ where: { id, ...open }, select: { facts: true } });
   if (waits && isLost(waits)) return "done";
   if (waits && !await wasShown(tx, id, by.actorId)) return "unseen";
-  await tx.childSafetyCase.updateMany({ where: { id, ...open, settledAt: { not: null } }, data: { settledAt: null } });
+  await tx.childSafetyCase.updateMany({ where: { id, ...open, kind: { not: "words" }, settledAt: { not: null } }, data: { settledAt: null } });
   return "done";
 });
 
@@ -201,9 +201,38 @@ async function keepNotHarm(tx: Tx, id: string, press: Press, at: Date, back: boo
  * Puts the file of a held case where no address serves it, and deletes the sizes made from a clip, which show the same thing. They go
  * last: an encoder that is still at it stops once the clip is gone.
  */
-async function takeAway(files: FileStore, found: { kind: string; key: string; lockedKey: string }, tx: Tx) {
+async function takeAway(files: FileStore, found: { kind: string; key: string; lockedKey: string; facts: Prisma.JsonValue }, tx: Tx) {
+  if (streamCase(found.key)) {
+    const post = copied(found.facts)?.post;
+    if (!post) throw new Error("Missing stream facts");
+    await keepWords(files, found.lockedKey, [post.game, post.address, post.answers].join("\n"));
+    return;
+  }
+  // Revoke signed reads before copying a potentially large video. Keep the source until the copy reads back.
+  if (found.kind === "fan_clip") {
+    await keepWords(files, fanHoldOf(found.key), "held");
+    const original = await files.head(found.key);
+    if (original) await keepLocked(files, found, stillHeld(tx));
+    else if (!await files.head(found.lockedKey)) {
+      const folder = ladderFolderOf(found.key);
+      const sizes = (await files.list(folder)).flatMap(name => {
+        const size = /^(240|360|480|720|1080)\.mp4$/.exec(name.slice(folder.length));
+        return size ? [Number(size[1])] : [];
+      });
+      if (!sizes.length) throw new Error("Missing fan clip");
+      await keepLocked(files, { key: folder + Math.max(...sizes) + ".mp4", lockedKey: found.lockedKey }, stillHeld(tx));
+    }
+    await stillHeld(tx)();
+    await deleteLadderOf(files, found.key);
+    if (original) {
+      await stillHeld(tx)();
+      await files.delete(found.key);
+    }
+    await files.delete(fanHoldOf(found.key));
+    return;
+  }
   await quarantine(files, found, stillHeld(tx));
-  if (found.kind === "clip" || found.kind === "fan_clip") await deleteLadderOf(files, found.key);
+  if (found.kind === "clip") await deleteLadderOf(files, found.key);
 }
 
 /**
@@ -218,7 +247,11 @@ export async function closeCase(tx: Tx, id: string, files: FileStore, press: Pre
   if (await tx.childSafetyCase.count({ where: { key: found.key, reportedAt: { not: null } } })) return "already";
   if (back && found.settledAt) return "again";
   if (back) {
-    await keepLocked(files, found, stillHeld(tx));
+    if (found.kind === "fan_clip") {
+      await takeAway(files, found, tx);
+      // Even an old signed address must wait for the *database* to record the new sizes.
+      await keepWords(files, fanHoldOf(found.key), "held");
+    } else await keepLocked(files, found, stillHeld(tx));
     await bringBack(files, found, stillHeld(tx));
   } else if (!isLost(found)) await takeAway(files, found, tx);
   await keepNotHarm(tx, id, press, at, back);
@@ -305,24 +338,22 @@ export function lockGameFile(key: string, by: Decider | AiLock, room: LockRoom, 
   });
 }
 
-/** A look may finish after its day. Hold the post first, as deletion does, and never lock the replacement. */
-export function lockFanClip(subjectId: string, uploaderId: string, { aiCallId }: AiLock, at: Date) {
-  const id = subjectId.split(".")[0]!;
-  return prisma().$transaction(async (tx): Promise<{ result: "done"; caseId: string } | { result: "gone" }> => {
-    await tx.$queryRaw`SELECT id FROM "CreatorPost" WHERE id = ${id} FOR NO KEY UPDATE`;
-    const post = await tx.creatorPost.findUnique({ where: { id }, select: { creatorUserId: true, state: true, sentAt: true, game: { select: { name: true } }, clip: true } });
-    const clip = post?.clip;
-    if (!post || post.creatorUserId !== uploaderId || !clip || clipIdOf(id, clip.round) !== subjectId ||
-      post.state !== "waiting" && post.state !== "failed") return { result: "gone" };
-    const key = originalOf(id, clip.round, clip.type as ClipType);
-    await tx.creatorPost.update({ where: { id }, data: { state: "locked", lockedAt: at } });
-    await tx.fanClip.update({ where: { postId: id }, data: { encodedAt: null } });
-    const caseId = await openCase(tx, { kind: "fan_clip", subjectId, key, sentAt: post.sentAt, why: null, aiCallId, wasUp: false,
-      uploaderId, lockedAt: at, lockedById: "ai", post: { game: post.game.name, address: "/c/" + id, answers: null } });
-    await appendRecord(tx, { actor: "ai", at, action: "child_safety.lock", room: "child_safety", subjectKind: "fan_clip", subjectId,
-      ...aiCallId && { aiCallId }, detail: { case: caseId } });
-    return { result: "done", caseId };
-  });
+/** Acquire the post before its case, including during repair and clearing. */
+export const creatorTransaction = <T>(run: (tx: Tx) => Promise<T>) => prisma().$transaction(run, MOVING);
+export const streamCase = (key: string) => key.startsWith("words/stream/");
+type Subject = { kind: string; key: string; subjectId: string };
+async function casePost(tx: Tx, found: Subject, hold = true) {
+  if (found.kind !== "fan_clip" && !streamCase(found.key)) return null;
+  const post = await postForCase(tx, found.subjectId.split(".")[0]!, hold);
+  if (!post || post.state === "deleted") return null;
+  if (post.clip) return clipIdOf(post.id, post.clip.round) === found.subjectId ? post : null;
+  return post.stream && streamCase(found.key) ? post : null;
+}
+export async function creatorCase(tx: Tx, id: string) {
+  const found = await tx.childSafetyCase.findUnique({ where: { id } });
+  if (!found || found.kind !== "fan_clip" && !streamCase(found.key)) return null;
+  const post = copied(found.facts)?.taken ? null : await casePost(tx, found);
+  return { found, post };
 }
 
 /**
@@ -389,18 +420,36 @@ export function reportFromGame(caseId: string, number: string, by: Decider, cloc
  * was deleting the old file can have that delete land after the return. One that was refused, removed or locked since stays gone.
  * Its game is held for the question, as the purge of its maker holds it to delete the file.
  */
-async function putBackMissing(tx: Tx, files: FileStore, found: { key: string; lockedKey: string }) {
+async function putBackMissing(tx: Tx, files: FileStore, found: Subject & { lockedKey: string; facts: Prisma.JsonValue }) {
+  if (found.kind === "fan_clip") {
+    const post = await casePost(tx, found);
+    if (!post?.clip || post.state === "locked" || copied(found.facts)?.taken) return false;
+    if (post.clip.encodedAt) {
+      // The encoder could have stopped after recording the sizes but before releasing the files.
+      await files.delete(fanHoldOf(found.key));
+      await files.delete(found.key);
+      return false;
+    }
+    if (!await files.head(found.key)) {
+      await keepWords(files, fanHoldOf(found.key), "held");
+      await bringBack(files, found, stillHeld(tx));
+    }
+    return true;
+  }
+  if (streamCase(found.key)) return false;
   if (!await files.head(found.key) && (await tx.mediaCheck.count({ where: { key: found.key, state: { not: "refused" } } }) || await holdGameOf(tx, found.key)) && await files.head(found.lockedKey))
     await bringBack(files, found, stillHeld(tx));
+  return false;
 }
 
 /** Looks after the picture of a wrong call that isn't cleared yet: while its locked copy is there, it can still be put back. */
 export const mendReturn = (id: string, files: FileStore, db = prisma()) => db.$transaction(async tx => {
   const ownerId = await uploaderOf(id, tx);
   if (!ownerId) return;
+  await creatorCase(tx, id);
   await holdPage(tx, ownerId);
   const found = await hold(tx, id);
-  if (found?.clearsAt && copied(found.facts)) await putBackMissing(tx, files, found);
+  if (found?.clearsAt && (copied(found.facts) || found.kind === "fan_clip" && !found.settledAt)) await putBackMissing(tx, files, found);
 }, MOVING);
 
 /**
@@ -416,18 +465,23 @@ export async function clearCase(id: string, files: FileStore, clock: Clock = sys
   const lockedKey = await db.$transaction(async tx => {
     const about = await tx.childSafetyCase.findUnique({ where: { id }, select: { uploaderId: true, key: true } });
     if (!about) return null;
+    await creatorCase(tx, id);
     await holdPerson(tx, about.uploaderId);
     const times = await tx.$queryRaw<{ id: string; due: boolean | null }[]>`
       SELECT id, "clearsAt" <= now() AS due FROM "ChildSafetyCase" WHERE "uploaderId" = ${about.uploaderId} OR key = ${about.key} ORDER BY id FOR UPDATE`;
     const cases = await tx.childSafetyCase.findMany({ where: { OR: [{ uploaderId: about.uploaderId }, { key: about.key }] } });
     const found = cases.find(one => one.id === id);
     if (!found?.clearsAt) return null;
-    if (!copied(found.facts)) return found.settledAt ? null : found.lockedKey;
+    if (!copied(found.facts)) {
+      if (found.settledAt || found.kind === "fan_clip" && await putBackMissing(tx, files, found)) return null;
+      return found.lockedKey;
+    }
     if (!times.find(one => one.id === id)?.due || cases.some(other => other.id !== id && !other.notHarmAt)) return null;
-    await putBackMissing(tx, files, found);
+    // A slow encoder can keep the backup, never the person's details or the right to report late.
+    const waitForSizes = await putBackMissing(tx, files, found);
     await tx.childSafetyCase.update({ where: { id }, data: { facts: {}, settledAt: null } });
     await appendRecord(tx, { actor: "system", at: new Date(clock.epochMs()), action: "child_safety.clear", room: "child_safety", subjectKind: "child_safety", subjectId: id });
-    return found.lockedKey;
+    return waitForSizes ? null : found.lockedKey;
   }, MOVING);
   if (!lockedKey) return;
   await files.delete(lockedKey);
@@ -461,9 +515,13 @@ export function safetyRows(clock: Clock = systemClock, db = prisma()) {
     /** Wrong calls that aren't cleared yet and whose picture went back and is still up or waiting, for `mendReturn`. A game's file is asked for in its game then. */
     returned: () => db.$queryRaw<{ id: string; key: string }[]>`
       SELECT c.id, c.key FROM "ChildSafetyCase" c LEFT JOIN "MediaCheck" m ON m.key = c.key AND m.kind::text = c.kind AND m.state <> 'refused'
-      WHERE c."clearsAt" IS NOT NULL AND c.facts <> '{}'::jsonb AND (m.id IS NOT NULL OR c.kind = ANY(${GAME_FILES}::text[]))`,
+      WHERE c."clearsAt" IS NOT NULL AND (c.facts <> '{}'::jsonb OR c.kind = 'fan_clip' AND c."settledAt" IS NULL)
+        AND (m.id IS NOT NULL OR c.kind = 'fan_clip' OR c.kind = ANY(${GAME_FILES}::text[]))`,
     /** What a case is about, or null when there is none. */
-    kind: async (id: string) => (await db.childSafetyCase.findUnique({ where: { id }, select: { kind: true } }))?.kind ?? null,
+    kind: async (id: string) => {
+      const found = await db.childSafetyCase.findUnique({ where: { id }, select: { kind: true, key: true } });
+      return found && streamCase(found.key) ? "stream" : found?.kind ?? null;
+    },
     /** Those `clearCase` cleared and whose locked copy it didn't see gone. */
     halfCleared: async () => (await db.childSafetyCase.findMany({
       where: { clearsAt: { not: null }, facts: { equals: {} }, settledAt: null }, select: { id: true } })).map(({ id }) => id),
@@ -506,7 +564,9 @@ export function safetyRows(clock: Clock = systemClock, db = prisma()) {
       const names = await db.user.findMany({ where: { id: { in: [found.lockedById, found.reportedById ?? found.lockedById] } }, select: { id: true, name: true } });
       const nameOf = (userId: string | null) => names.find(({ id }) => id === userId)?.name ?? null;
       const from = copied(found.facts)?.from;
-      const pageGone = !!copied(found.facts)?.taken || (isGameFile(found.kind) ? !(from && await roomFor(db, found.key, from, at())) : !await db.makerPage.count({ where: { userId: found.uploaderId } }));
+      const creator = found.kind === "fan_clip" || streamCase(found.key);
+      const post = creator && await casePost(db, found, false);
+      const pageGone = !!copied(found.facts)?.taken || (creator ? !post || !!post.deletedWhileLocked : isGameFile(found.kind) ? !(from && await roomFor(db, found.key, from, at())) : !await db.makerPage.count({ where: { userId: found.uploaderId } }));
       return { ...shown(found), pageGone, clearsAt: found.clearsAt?.toISOString() ?? null, uploaderId: found.uploaderId,
         sentAt: found.sentAt?.toISOString() ?? null, wasUp: found.wasUp, facts: copied(found.facts),
         type: found.lockedKey.split(".").at(-1)!, moving: !found.settledAt, reportNumber: found.reportNumber,

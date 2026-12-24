@@ -1145,7 +1145,6 @@ describe("the store, the kit, the money and creators", () => {
     /** The files of other features that may ask creators' tables something, and why. Those of the looks, the lock and the money come here, and no other needs one. */
     const OUTSIDE: Record<string, string> = {
       "src/features/looks/repository.ts": "look at the submitted round and move only that clip when its look ends",
-      "src/features/childsafety/repository.ts": "lock the submitted round when a look finds possible harm",
     };
     const outside = (may: Record<string, string>) => (one: Source): string[] => one[0].startsWith(creators + "store/") || Object.hasOwn(may, one[0]) ? []
       : uses(one, TABLES).filter(reaches(TABLES)).map(({ text }) => `${one[0]} asks a table of creators: ${text}`);
@@ -1165,6 +1164,7 @@ describe("the store, the kit, the money and creators", () => {
 
     /** The functions that find posts for nobody who looks at them, as `path name`, and why. A unit that writes one adds it here. */
     const FOR_NOBODY: Record<string, string> = {
+      [posts + " postForCase"]: "hold the post before its case and keep only the facts needed for the lock",
       [creators + "store/encoding.ts toMake"]: "sent rounds that still need sizes, for the hourly job",
       [creators + "store/encoding.ts recordEncoding"]: "hold the post to record its sizes or tell its creator of a failure",
       [posts + " countsOf"]: "how many clips there are, for the limits", [posts + " addDraft"]: "a creator's own empty draft, given back instead of a second", [posts + " holdOwn"]: "a creator's own clip, by their id, for what they do with it",

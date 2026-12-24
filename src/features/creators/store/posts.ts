@@ -8,10 +8,9 @@ import { apartSql, notApart } from "../../people/people.ts";
 import { chicagoDay } from "../../record/record.ts";
 import type { ClipType } from "../files.ts";
 import { EMPTY_DRAFT_MS, LIMITS, UPLOADS_A_DAY, UPLOADS_MOST } from "../limits.ts";
-import { notBuilt } from "../not-built.ts";
 import type { PostState, SeenPost } from "../ports.ts";
 import type { NoClip } from "../posts.ts";
-import { canSee, factsOf, type Asker, type PostRows, type Why } from "../states.ts";
+import { afterLock, canSee, factsOf, type Asker, type PostRows, type Why } from "../states.ts";
 import { STREAMS_SWITCH } from "./settings.ts";
 
 type Tx = Prisma.TransactionClient;
@@ -241,12 +240,49 @@ export async function addToDay(postId: string, what: "watched" | "played", now: 
     ON CONFLICT ("postId", "day") DO UPDATE SET "watched" = "PostDay"."watched" + EXCLUDED."watched", "played" = "PostDay"."played" + EXCLUDED."played"`;
 }
 
-/**
- * Puts a locked post where `afterLock()` says, and answers that, or null when it isn't locked any more. `rest` is what its look said without the
- * harm. `childsafety` calls it once the Owner says that it isn't harm, and nobody else does. Unit A7.
- */
-export const fromLock: (tx: Prisma.TransactionClient, postId: string, rest: { to: "shown" } | { to: "sent_back"; why: Why }, now: Date) =>
-  Promise<PostState | null> = notBuilt;
+/** The post comes first, before its case or files. Never copy a stream title into a case. */
+export async function postForCase(tx: Tx, id: string, hold = true) {
+  if (hold) await tx.$queryRaw`SELECT id FROM "CreatorPost" WHERE id = ${id} FOR NO KEY UPDATE`;
+  return tx.creatorPost.findUnique({ where: { id }, select: {
+    id: true, state: true, kind: true, creatorUserId: true, why: true, shownAt: true, sentAt: true, lockedAt: true,
+    game: { select: { name: true, makerUserId: true } }, deletedWhileLocked: { select: { at: true } },
+    reports: { where: { closedAt: null }, select: { userId: true, reason: true } },
+    clip: { select: { type: true, round: true, encodedAt: true } },
+    stream: { select: { place: true, startedAt: true, seenAt: true, endedAt: true, channel: { select: { name: true, placeUserId: true } } } },
+  } });
+}
+
+type HeldPost = NonNullable<Awaited<ReturnType<typeof postForCase>>>;
+
+/** The post is held. A stream that was taken down may already have a stop of its own. */
+export async function toLock(tx: Tx, post: HeldPost, now: Date) {
+  const { id: postId, creatorUserId: userId } = post;
+  await tx.creatorPost.update({ where: { id: postId }, data: { state: "locked", lockedAt: now } });
+  if (post.kind === "clip") {
+    await tx.fanClip.update({ where: { postId }, data: { encodedAt: null } });
+  } else {
+    await tx.liveStream.updateMany({ where: { postId, endedAt: null }, data: { endedAt: now } });
+    if (!await tx.streamsStopped.count({ where: { postId, endedAt: null } }))
+      await tx.streamsStopped.create({ data: { postId, userId, at: now } });
+  }
+  await tx.creatorReport.updateMany({ where: { postId, closedAt: null }, data: { closedAt: now, closedAs: "locked" } });
+}
+
+export type RestOfLook = { to: "shown" } | { to: "sent_back"; why: Why };
+
+/** Only a clip never shown or sent back needs the rest of the look. Keep earlier reasons and dates. */
+export async function fromLock(tx: Tx, post: HeldPost, rest: RestOfLook, now: Date): Promise<PostState> {
+  const state = afterLock({ ...post, gone: !!post.deletedWhileLocked }, rest.to);
+  const { id: postId } = post;
+  await tx.creatorPost.update({ where: { id: postId, state: "locked" }, data: {
+    state, lockedAt: null,
+    ...state === "shown" && !post.shownAt && { shownAt: now },
+    ...state === "sent_back" && !post.why && rest.to === "sent_back" && { why: rest.why },
+  } });
+  if (post.clip) await tx.fanClip.update({ where: { postId }, data: state === "deleted" ? { says: null } : { failed: null, tries: 0 } });
+  await tx.creatorReport.updateMany({ where: { postId, closedAs: "locked", closedAt: post.lockedAt }, data: { closedAs: "left_up" } });
+  return state;
+}
 
 /**
  * The number of the clip that is here and of the upload that began last, of a post of theirs that takes a file now. It holds the post, so

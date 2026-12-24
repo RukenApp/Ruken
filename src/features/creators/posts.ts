@@ -5,7 +5,7 @@ import type { AppRoot } from "../../lib/server/root.ts";
 import type { Viewer } from "../accounts/accounts.ts";
 import { dropClipLook, encoderOf, failedMarkOf, failureOf, fanFacts, LADDER_TRIES } from "../games/games.ts";
 import { aiStops, looksOn } from "../record/record.ts";
-import { originalOf } from "./files.ts";
+import { fanHoldOf, originalOf } from "./files.ts";
 import { gate, SINCE } from "./gates.ts";
 import { CLIP_BYTES, FOLLOWED_BACK_MS, FOLLOWED_MOST, UNSENT_MS } from "./limits.ts";
 import type { PostCard, SeenPost } from "./ports.ts";
@@ -118,6 +118,7 @@ export async function fanClipsToEncode(files: FileStore, clock: Clock = systemCl
       if (facts) {
         if (await recordEncoding(clip, tries, facts, now) && clip.state !== "making") {
           // Back from a lock. Its owner already answered and no look needs the original.
+          await files.delete(fanHoldOf(key));
           await dropClipLook(files, key);
           await files.delete(key);
         }

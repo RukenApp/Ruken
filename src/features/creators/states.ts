@@ -33,7 +33,7 @@ export const mayMove = (kind: PostKind, from: PostState, to: PostState) => !!MOV
  * Where a locked post goes once the Owner says that it isn't harm: back to what it was, which `why` and `shownAt` say. `rest` is what its
  * look said without the harm, and counts only for a clip that had no answer yet. The database refuses any other way.
  */
-export function afterLock(post: { kind: PostKind; why: string | null; shownAt: Date | null; gone: boolean }, rest: "shown" | "sent_back"): PostState {
+export function afterLock(post: { kind: PostKind; why: string | null; shownAt: Date | null; gone: boolean }, rest: "shown" | "sent_back"): "shown" | "sent_back" | "taken_down" | "deleted" | "ended" {
   const clip = post.kind === "clip";
   if (clip && post.gone) return "deleted";
   if (post.shownAt) return post.why ? "taken_down" : clip ? "shown" : "ended";

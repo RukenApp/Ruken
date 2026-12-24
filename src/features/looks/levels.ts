@@ -1,5 +1,6 @@
 // What the numbers mean (AI moderation spec, section 3). It only says so: hiding, listing and locking are done elsewhere.
 import type { Answer, Flag, Glanced, Looked } from "../../lib/server/looker.ts";
+import type { RestOfLook } from "../creators/creators.ts";
 import type { Kind, Word } from "./ports.ts";
 import { isA, mayAskCare, rowsFor } from "./questions.ts";
 
@@ -57,6 +58,15 @@ export function mayNeedHelp(kind: Kind, said: Said): boolean {
   if (!mayAskCare(kind) || said.got === "refused" || said.got === "unread") return false;
   return said.got === "flags" ? said.flags.includes("self_harm") : said.answers.self_harm !== undefined && numberOf(said.answers.self_harm) >= HALF;
 }
+/** The owner cleared the child question. A refusal on any other question cannot lock it again. */
+export function restOfFanLook(scores: unknown): RestOfLook {
+  const unsure = { to: "sent_back", why: "unsure" } as const;
+  if (!scores || typeof scores !== "object" || !("got" in scores) || scores.got !== "answers" ||
+    !("answers" in scores) || !scores.answers || typeof scores.answers !== "object") return unsure;
+  const word = wordWithoutChild("fan_clip", "", scores as Said);
+  return word.say === "fine" ? { to: "shown" } : word.say === "bad" ? { to: "sent_back", why: word.reason } : unsure;
+}
+
 /** What the rest of an answer comes to once the Owner said that it isn't harm to a child. An answer that said nothing else leaves the rest to staff. */
 export function wordWithoutChild(kind: Kind, wrote: string, said: Said): Word {
   if (said.got === "answers") return wordOf(kind, wrote, { ...said, answers: { ...said.answers, child: 0 } });

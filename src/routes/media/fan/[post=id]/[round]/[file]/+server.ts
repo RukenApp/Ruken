@@ -1,6 +1,6 @@
 import type { RequestHandler } from "@sveltejs/kit";
 import { cookiePolicy } from "../../../../../../features/accounts/accounts.ts";
-import { ADDRESS_MS, clipFileKey, gate, isGoodAddress, seenPosts, type Asker } from "../../../../../../features/creators/creators.ts";
+import { ADDRESS_MS, clipFileKey, fanHoldOf, gate, isGoodAddress, seenPosts, type Asker } from "../../../../../../features/creators/creators.ts";
 import { apartOf } from "../../../../../../features/people/people.ts";
 import { may } from "../../../../../../features/staff/staff.ts";
 import { systemClock } from "../../../../../../lib/clock.ts";
@@ -18,13 +18,17 @@ export const GET: RequestHandler = async ({ locals, params, request, url, cookie
   let until = locals.fanAddressUntil;
   if (until === undefined) until = isGoodAddress(root, url, cookies.get(cookiePolicy(root.auth.baseURL).sessionCookieName) || null)
     ? Number(url.searchParams.get("until")) : null;
-  if (until !== null) return sendFile(root.files, key, request, keptFor(until - systemClock.epochMs()));
+  if (until !== null) {
+    // A previously signed address must wait out a lock or rebuild, without asking for a session or database.
+    if (await root.files.head(fanHoldOf(key))) return missing();
+    return sendFile(root.files, key, request, keptFor(until - systemClock.epochMs()));
+  }
 
   const as = async (asker: Asker) => (await seenPosts(root, asker, [post])).get(post);
   // What staff opens because of a report is kept nowhere, so that comes first.
   const reported = staff && may(staff.job, staff.ticks, "reports") ? await as("reports") : undefined;
   const seen = reported ?? await as(viewer && { userId: viewer.userId, ageBand: viewer.ageBand, apart: await apartOf(viewer.userId) });
-  if (!seen?.files || String(seen.round) !== round) return missing();
+  if (!seen?.files || String(seen.round) !== round || await root.files.head(fanHoldOf(key))) return missing();
   return sendFile(root.files, key, request, seen.files === "signed" ? keptFor(ADDRESS_MS) : { "cache-control": "private, no-store", vary: "Cookie" });
 };
 

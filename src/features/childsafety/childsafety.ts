@@ -2,13 +2,18 @@ import { captureException } from "@sentry/sveltekit";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import type { Decider } from "../actions/actions.ts";
+import type { AppRoot } from "../../lib/server/root.ts";
+import { fanHoldOf, gate } from "../creators/creators.ts";
+import { encoderOf } from "../games/games.ts";
+import { lockCreatorPost, reportCreatorCase, restorePost, type Rest } from "./fan-clips.ts";
 import { keepTaken } from "./move.ts";
 import type { AiLock, Taken } from "./ports.ts";
 import { clearCase, isCopy, mendReturn, openTaken, reportFromGame, returnToGame, safetyRows, settleCase, startReturn } from "./repository.ts";
 
 export type * from "./ports.ts";
+export { lockFanClip, lockReportedPost } from "./fan-clips.ts";
 export { keepWords, TAKEN } from "./move.ts";
-export { closeCase, closeWords, copiesOf, everLocked, holdPage, isAi, isGameFile, isLocked, lastLock, lockedAmong, lockedPost, lockedWriter, lockEnds, lockFanClip, lockGameFile, lockWords, MOVING, newId, openCase, postsNotHeld, reportCase, reportedToo, safetyRows, uploaderOf, wasTaken, wordsLocked } from "./repository.ts";
+export { closeCase, closeWords, copiesOf, everLocked, holdPage, isAi, isGameFile, isLocked, lastLock, lockedAmong, lockedPost, lockedWriter, lockEnds, lockGameFile, lockWords, MOVING, newId, openCase, postsNotHeld, reportCase, reportedToo, safetyRows, uploaderOf, wasTaken, wordsLocked } from "./repository.ts";
 
 /**
  * Finishes the move of one case's file, or of every one that isn't finished. A move that fails is only tried again later: the
@@ -55,11 +60,37 @@ export async function reportGameFile(caseId: string, number: string, by: Decider
   return result;
 }
 
+/** A press waits for the move. A failed move stays on the hourly list. */
+export async function lockFanPost(id: string, round: number | null, by: Decider, root: Pick<AppRoot, "auth" | "looks" | "files">, clock = systemClock) {
+  const locked = await lockCreatorPost(id, round, by, root.looks.postLockSince, clock);
+  if (locked.result === "done") await settleCases(root.files, locked.caseId);
+  return locked.result;
+}
+
+export async function returnFanClip(id: string, gone: boolean, by: Decider, root: Parameters<typeof encoderOf>[0], rest: Rest, clock = systemClock) {
+  return returning(id, by, async () => {
+    const result = await restorePost(id, gone, by, root.files, rest, new Date(clock.epochMs()));
+    if (typeof result === "string") return result;
+    if (!gate(root, "uploads", undefined, undefined, clock)) return "back" as const;
+    root.runInBackground(async () => {
+      try { await encoderOf(root).line(result.encode); }
+      catch { captureException(new Error("A returned clip is waiting for the hourly encoder")); }
+    });
+    return "back" as const;
+  });
+}
+
+export async function reportFanPost(id: string, number: string, by: Decider, files: FileStore, clock = systemClock) {
+  const result = await reportCreatorCase(id, number, by, new Date(clock.epochMs()));
+  if (result === "done") await settleCases(files, id);
+  return result;
+}
+
 /** Puts back each picture that went back after a wrong call and isn't there any more, while the case still has a copy of it. */
 export async function mendReturns(files: FileStore) {
   for (const { id, key } of await safetyRows().returned()) {
     try {
-      if (!await files.head(key)) await mendReturn(id, files);
+      if (!await files.head(key) || key.startsWith("fan/") && await files.head(fanHoldOf(key))) await mendReturn(id, files);
     } catch { captureException(new Error("A picture that went back may be missing")); }
   }
 }
