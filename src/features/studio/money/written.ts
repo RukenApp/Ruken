@@ -26,12 +26,12 @@ export const wayIn = ({ kind, last4 }: WayEnd, { ways }: MoneyWords) => (kind ==
 
 const HOUR = 3600;
 /** What a statement calls one of its lines, and what it says when it is opened. */
-export function lineWords({ key, sales = 0, seconds = 0, fans = 0, says, aboutPeriod }: StatementPage["lines"][number], rukenPercents: readonly number[],
+export function lineWords({ key, sales = 0, seconds = 0, fans = 0, says, aboutPeriod, percents = [] }: StatementPage["lines"][number],
   { statement: { lines, more } }: MoneyWords, { percent, monthYear, list }: MoneyFormat): { title: string; more?: string } {
   const kind = key.split(":")[0] as keyof typeof lines;
   switch (kind) {
     case "sales": return { title: lines.sales(sales) };
-    case "ruken": return { title: lines.ruken(list(rukenPercents.map(percent))), more: more.ruken };
+    case "ruken": return { title: lines.ruken(list(percents.map(percent))), more: more.ruken };
     // Under an hour is an hour: there is money for it.
     case "pool": return { title: lines.pool(Math.max(1, Math.round(seconds / HOUR))), more: more.pool };
     case "fans": return { title: lines.fans(fans), more: more.fans };
@@ -56,8 +56,8 @@ export function payCard({ pay, leastCents }: Pick<MoneyPage, "pay" | "leastCents
     case "check-no": return unchecked ? { title: w[state].first, line: w[state].firstLine, go: w[state].firstGo } : w[state];
     case "tax": return fixTax ? { title: w.tax.fix, line: w.tax.fixLine, go: w.tax.fixGo } : w.tax;
     case "next-time": {
-      const { title, small, line } = w[state];
-      return days && { title: (cents < leastCents ? small : title)(day(days.after)), line: line(day(days.next)) };
+      const { title, small, unsure, line } = w[state];
+      return days && { title: days.after ? (cents < leastCents ? small : title)(day(days.after)) : unsure, line: line(day(days.next)) };
     }
     case "small": return { title: w.small.title(round(leastCents)), line: w.small.line(owed) };
     default: return w[state];

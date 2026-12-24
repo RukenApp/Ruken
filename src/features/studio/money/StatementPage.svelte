@@ -30,9 +30,9 @@
     statement.finalOn && w.final(f.day(statement.finalOn)), statement.paid ? w.paid(f.day(statement.paid)) : statement.coming && w.coming(f.day(statement.coming)),
   ].filter(Boolean).join(" ") : "");
   /** Where someone's part went, goes, or why it waits. */
-  function goes({ name: who, way, stuck, waits }: StatementPage["people"][number]) {
-    if (way) return (way.kind === "bank" ? statement?.paid ? w.paidBank : w.toBank : statement?.paid ? w.paidWallet : w.toWallet)(way.last4);
-    return stuck ? w.waits : waits === "no-way" ? all.others.noWay(name(who)) : waits ? all.others.waits(name(who)) : "";
+  function goes({ name: who, way, mine, waits }: StatementPage["people"][number]) {
+    if (waits) return (waits === "no-way" ? all.others.noWay : all.others.waits)(name(who));
+    return [way && (way.kind === "bank" ? statement?.paid ? w.paidBank : w.toBank : statement?.paid ? w.paidWallet : w.toWallet)(way.last4), mine && w[mine]].filter(Boolean).join(" · ");
   }
 
   async function save() {
@@ -68,7 +68,7 @@
       <h2>{w.made(name(statement.studio))}</h2>
       <ul>
         {#each statement.lines as line (line.key)}
-          {@const { title, more } = lineWords(line, statement.rukenPercents, all, f)}
+          {@const { title, more } = lineWords(line, all, f)}
           <li data-line="plain">
             {#snippet inside()}
               <span>{title}{#if games && line.game}<span class="hint game">{line.game}</span>{/if}</span>
@@ -106,7 +106,7 @@
 </section>
 
 {#if saved}
-  {#key saved}<Toast message={saved === "saved" ? w.saved : w.saveFailed} kind={saved === "saved" ? "plain" : "note"} stays={sample !== null} />{/key}
+  {#key saved}<!-- Only the browser knows when the file is there. --><Toast message={saved === "saved" ? w.saving : w.saveFailed} kind={saved === "saved" ? "plain" : "note"} stays={sample !== null} />{/key}
 {/if}
 
 <style>

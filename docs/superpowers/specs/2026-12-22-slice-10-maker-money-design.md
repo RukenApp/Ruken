@@ -224,17 +224,24 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 
 - **While payouts are `off`, `/studio/money` is `404` to everyone and the Studio's home shows no row**, as the pay addresses do. Section 4.1 and criterion 22 say that production shows `No money yet`; the coordinator of this slice chose the `404`. The page still has its `off` state, with its story, so a change of that is one line in the route.
 - **`moneyPage()` in `store/statements.ts` is all that the page is given**, and it answers null for someone Money doesn't open for. Besides those of 4.1, it opens for someone who shares a studio's money no more but has a statement that names them: what they earned stays theirs to read. Such a person sees no open month and no shares.
-- **`nextPay()` is what the next payday pays someone**, or null. E2 writes `Your next pay` from it after the join. H2's `peopleOwed()` answers the same facts and leaves out what a leaver's open months lose, so whoever joins the two puts it in place of `payeesOf()`.
+- **`nextPay()` is someone's next pay and its day**, or null when no day can be promised. E2 writes `Your next pay` from it after the join. H2's `peopleOwed()` answers the same facts and leaves out what a leaver's open months lose, so whoever joins the two puts it in place of `payeesOf()`.
 - **What others are told of someone is worked out on the server**: `no-way`, `waits` or nothing, and nothing at all while they are owed nothing. The page's data has no id of anyone else, and a sharer who came later in the year gets no sum for the year.
 - **An open month shows only to those who share that month**, and every month that isn't final has a tile, not only this one. `This month so far` is the studio's extras and fans together, before it is shared out.
-- **A day is promised only when it can be kept.** `Coming on` needs a `ready` pay, a payday that isn't paused, and that month's statement not late. Until then the tile says `Waiting`. `Paid on` is the last pay, while nothing newer is owed. Someone under 18 is given no payday at all, and their page has a line of its own without one.
+- **A day is promised only when it can be kept.** `Coming on` needs a `ready` pay and a payday that isn't paused, and no statement may be late, also one of an earlier month: no later month can go final before that one. Once a month has its payday list, whoever isn't on it is promised the next payday. The same goes for `You're paid on` when a bank came too late: with no sure day the card says `Your money waits`. Someone under 18 is given no payday at all, and their page has a line of its own without one, and no word about a pause.
+- **`Waiting` always has its reason on the page**: a card, the pause, or the month whose statement is late, also when that month made them nothing. The last pay is `Paid on`, while nothing newer is owed. One that left and isn't there after its payday is `On its way`, and one nobody knows about has no day.
+- **A part that is held never reads as paid.** That month then says `part of your share waits`, on its row and in the statement, also after it was let go, until a later pay takes it along.
+- **An ask someone has answered doesn't stand first any more.** It goes under everything else, with the line that the old shares stay until everyone says yes.
+- **Nothing is said of the pay of someone who left**, and someone who shares a studio's money no more reads nothing about the others' pay of today.
+- **`Ruken keeps` has the percent that game's sales had**, from their own rows, and not every rate the month knew.
+- **What the mockup's Money has and F1 doesn't**: the buttons to ask for shares and the link to the public page (D3), Bring a fan (G), the makers' pool of Slice 10a, and the tax form's row (E2).
+- **Statements that shared something out to someone are found inside their JSON, with no index.** That reads each studio's rows, which is fast enough for the first years: a statement is one row for a studio and month. Once `/studio/money` is slow, a table of the people of each statement, or a GIN index on `document`, is the fix.
 - **Nothing here offers a bank until the page is given E2's address** (`pay` on `MoneyPage`). The join gives it in `src/routes/studio/money/+page.svelte`, and then the card's button and `How you're paid` appear. The tax form's row comes with E2 too.
 - **`paused` reads the `payouts` switch** that I3 will write, as H2 does.
 - **`/studio` and all under it ask for consent by one rule** in `consent-routes.ts`, which every page loads. So later units only add their addresses to its test.
 - **A statement and its file are on a branch of their own**, on top of the first. The file is here and not in F3, because F1's journey saves it. `statementPage()` answers null for an address that never was and for someone else's statement, and both are `404`.
 - **A statement says a day only as Money does.** `Paid on` is the day the reader's own part arrived, from the first pay after that month, and `Coming on` needs a next pay that nothing is in the way of. The reader's own way stands under their name, and `your share waits` while something is in the way. Of the others it has only the two words, and never that they were paid.
 - **A line is opened for what it means.** A game's name is on its lines only when the statement has more than one game. `Ask` comes with F2, and `data-statement="late"` with it.
-- **The file has the page's lines, its total and each person's part.** Its amounts are plain numbers, so a spreadsheet can add them up. It uses the same cells as the staff record's file (`src/lib/csv.ts`). A stranger who asks for it gets `401`, because a sign-in page would be saved as the file.
+- **The file has the page's lines, its total and each person's part.** Its amounts are plain numbers, so a spreadsheet can add them up. It uses the same cells as the staff record's file (`src/lib/csv.ts`). A stranger who asks for it gets `401`, because a sign-in page would be saved as the file. The page says `Saving` and not that it was saved, because only the browser knows that. A file whose statement didn't load is `503`, and what the database said about it is told to nobody.
 
 **What Unit L adds to sections 9 and 10.**
 
@@ -1243,7 +1250,7 @@ Each rule has a mutation that makes it fail.
 | `/feed` first load | 152,796 B on `main` | 153,600 B (unchanged) | Rule 2. No unit touches a file the feed loads. Each unit's build prints the number; the expected change is 0 B |
 | `/g/[slug]`, `/play/[slug]` | Slice 9's limits | the same | No unit touches them |
 | `/join` | measured by Unit G on `main` | that number plus 500 B | The maker's line comes from the server, and its words from the route's own area |
-| Money pages | — | `/studio/money` at most 20,000 B over `/studio` | Unit F1 measures `/studio` first |
+| Money pages | — | `/studio/money`, and a statement, each at most 20,000 B over `/studio` | Unit F1 measures `/studio` first |
 | `/jobs/money` | — | one month's final under 20 seconds with 500 studios and 50,000 play rows, on the test database | `.pg.ts`, in Unit L; a longer time means splitting the job, not a bigger limit |
 
 ## 11. Acceptance criteria
