@@ -640,3 +640,15 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - The Studio's own play page: `tests/journeys/store/achievements.pw.ts` › `a maker who tries their own game sees the note, and nothing is kept`
 - Whose play it is, what is kept, and the number from the 50th player on: `tests/features/kit/reports.pg.ts`. What the address refuses: `tests/features/kit/reports.test.ts`.
 - What the page sends, keeps and sends again: `tests/features/kit/reporter.test.ts`. Where the note stands, two in turn, and one that waits while the game is paused: `tests/stories/play-note.pw.ts`.
+
+### G. Buying from inside a game
+
+- `tests/journeys/store/extras-playing.pw.ts` › `an extra bought while playing unlocks in the game`
+- `tests/journeys/store/extras-playing.pw.ts` › `a game opens the buy card and only the person can pay`
+- `tests/journeys/store/extras-playing.pw.ts` › `a game that asks for what this person can't buy opens nothing and hears nothing`
+- `tests/journeys/store/extras-playing.pw.ts` › `a payment whose answer was lost while playing is told in the game`
+- `tests/journeys/store/extras-playing.pw.ts` › `an extra is bought while playing with keys alone, and Extras rests with no connection`
+- `tests/journeys/store/extras-playing.pw.ts` › `an extra is bought while playing with a gamepad`
+- The ten seconds, one ask at a time, and an answer that comes too late: `tests/features/play/asks.test.ts`.
+- What a play is told, who has Extras, and no trace of a store while buying is off: `tests/features/store/store.pg.ts` and `extras-route.test.ts`.
+- Extras at the four layouts, loading and failed, and one press back to the game: the stories of `Play/PlayScreen`, checked by `tests/stories/play-extras.pw.ts` and the catalogue.

@@ -9,7 +9,9 @@ import { setLimit } from "../../../src/features/people/people.ts";
 import { ownedCodes, storeOf, tileOf } from "../../../src/features/store/store.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { words as w } from "../../../src/lib/words/store/en.ts";
+import { GET as extras } from "../../../src/routes/api/games/[slug]/extras/+server.ts";
 import { load as gameLoad } from "../../../src/routes/g/[slug]/+page.server.ts";
+import { load as playLoad } from "../../../src/routes/play/[slug]/+page.server.ts";
 import { load as storeLoad } from "../../../src/routes/g/[slug]/store/+page.server.ts";
 import { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { TestClock } from "../../support/test-clock.ts";
@@ -184,4 +186,38 @@ it("says the store didn't load, and the rest of the game page is as it was", () 
   expect(page.storeTile).toMatchObject({ state: "failed", heading: "The store didn't load" });
   expect(page.reviews).not.toBeNull();
   expect(await storeLoad(event)).toMatchObject({ store: { state: "failed" } });
+}));
+
+it("tells a play what its player owns, whether or not anyone can buy, and gives Extras to a game that has some for them", () => inside(async () => {
+  const play = { passSecret: "example", siteOrigin: "https://example.test", gameAddressPattern: "https://{name}.games.test", pathHost: "" };
+  const event = (person: Viewer, production = false, of = slug) => ({
+    url: new URL("https://example.test/play/" + of), params: { slug: of }, parent: async () => ({ languages: ["en"] }), setHeaders() {}, getClientAddress: () => "test",
+    request: new Request("https://example.test/"), cookies: { get: () => undefined }, locals: { viewer: person, root: { auth: { production }, play } },
+  }) as never;
+  const other: Viewer = { ...viewer, userId: storeId("leaver") }, title = "Extras";
+  queries = [];
+  expect(await playLoad(event(viewer))).toMatchObject({ play: { game: { slug } }, owned: ["frog-island"], extras: { title, whole: "The whole store" } });
+  // One read of the store and one of what they own.
+  expect(queries.filter(query => query.includes('"GameExtra"'))).toHaveLength(2);
+  expect(await playLoad(event(other))).toMatchObject({ owned: [], extras: { title } });
+  // While buying isn't open, an owner still has theirs, and nothing says that there is a store.
+  const off = await playLoad(event(viewer, true)) as { extras?: unknown };
+  expect(off).toMatchObject({ owned: ["frog-island"] });
+  expect(off.extras).toBeUndefined();
+  expect(JSON.stringify(off)).not.toMatch(/priceCents|Frog Island|\$\d/);
+  expect((await extras(event(viewer, true))).status).toBe(404);
+
+  const answer = await extras(event(viewer));
+  expect(answer.headers.get("cache-control")).toBe("private, no-store");
+  expect(await answer.json()).toMatchObject({ state: "ready", step: "card", pass: { code: "season-2-pass", state: "buy" }, extras: [{ code: "frog-island", state: "owned" }, { code: "party-hats" }, { code: "season-1-pass", state: "season-over" }] });
+  expect((await extras(event(viewer, false, "missing"))).status).toBe(404);
+
+  // With nothing on sale, only someone who owns something has Extras. A season that is over is no reason for it.
+  const offAt = new Date("2026-12-19T12:00:00Z"), where = { gameId: id, offAt: null, code: { not: "season-1-pass" } };
+  await database.prisma.gameExtra.updateMany({ where, data: { offAt } });
+  try {
+    expect(await playLoad(event(viewer))).toMatchObject({ extras: { title } });
+    expect((await playLoad(event(other)) as { extras?: unknown }).extras).toBeUndefined();
+    expect(await (await extras(event(other))).json()).not.toHaveProperty("line");
+  } finally { await database.prisma.gameExtra.updateMany({ where: { gameId: id, offAt }, data: { offAt: null } }); }
 }));

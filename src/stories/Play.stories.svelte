@@ -1,12 +1,18 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
   import { PlayScreen, type GameNote, type MakeReporter } from "../features/play/play.browser.ts";
+  import PlayExtrasStage from "./PlayExtrasStage.svelte";
   import wide from "./clips/wide.mp4";
   import tall from "./clips/tall.mp4";
   const { Story } = defineMeta({ title: "Play/PlayScreen" });
   const game = { name: "Moss Runner", maker: "Pixel Fern", slug: "moss-runner", id: "moss",
     clips: [{ src: wide, shape: "wide", poster: "" }, { src: tall, shape: "upright", poster: "" }] };
   const props = { game, frameUrl: "", session: { id: "", token: "" }, onback: () => {} };
+  const pass = { name: "Moss Pass", code: "moss-pass", kind: "pass" as const, says: "4 new levels and the gold frog hat.", priceCents: 499 };
+  const extras = [pass, { name: "Frog Island" }, { name: "Night colours", code: "night", says: "The whole game at night", owned: true }];
+  // The longest name and words an extra may have.
+  const long = { name: "Thunderstorm Lighthouse Adventures Boxes", priceCents: 3999, picture: null,
+    says: "Thirty stormy levels round the lighthouse, with a lantern to carry and a boat to steer. ".repeat(4).slice(0, 300) };
   /** A game that has just earned these, with the notes coming and going as they do in a real play. */
   const earned = (...titles: string[]): MakeReporter => (_session, tell) => {
     for (const title of titles) tell({ kind: "achievement", title, percent: 12 } satisfies GameNote);
@@ -30,6 +36,13 @@
 <Story asChild name="open fullscreen"><PlayScreen {...props} sample={{ state: "paused", full: true }} /></Story>
 <Story asChild name="open offline"><PlayScreen {...props} sample={{ state: "paused", offline: true }} /></Story>
 <Story asChild name="open without kit or fullscreen"><PlayScreen {...props} sample={{ state: "paused", noControls: true }} /></Story>
+<Story asChild name="open with extras"><PlayExtrasStage panel="open" rows={extras} /></Story>
+<Story asChild name="open with extras offline"><PlayExtrasStage panel="open" rows={extras} offline /></Story>
+<Story asChild name="extras"><PlayExtrasStage rows={extras} /></Story>
+<Story asChild name="extras long"><PlayExtrasStage rows={[{ ...pass, ...long, code: "moss-pass" }, { ...long, id: "long" }]} /></Story>
+<Story asChild name="extras buying off"><PlayExtrasStage rows={extras} state="paused" /></Story>
+<Story asChild name="extras loading"><PlayExtrasStage reads="loading" /></Story>
+<Story asChild name="extras failed"><PlayExtrasStage reads="failed" /></Story>
 <Story asChild name="restart"><PlayScreen {...props} sample={{ state: "paused", panel: "restart" }} /></Story>
 <Story asChild name="problem"><PlayScreen {...props} sample={{ state: "paused", panel: "problem" }} /></Story>
 <Story asChild name="problem.unsafe"><PlayScreen {...props} sample={{ state: "paused", panel: "problem.unsafe" }} /></Story>

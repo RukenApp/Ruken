@@ -302,7 +302,7 @@ It posts to `window.parent` with the target `*` and accepts only messages whose 
 
 A code is `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 40 letters (`src/features/games/codes.ts`, new, shared by the makers' forms and the server). A stat is a whole number between −1,000,000,000 and 1,000,000,000. In any one second the page takes at most 20 stats and at most 20 of everything else, so never more than 40, and drops the rest. Stats are counted apart so that a game that sends one on every frame still gets its achievements through. Only messages of the shapes above are counted, so a game's own messages to the page around it change nothing. The count belongs to the bridge, so the frame keeps one bridge for as long as it lives.
 
-**That is all a game ever gets back**: codes of its own extras, and whether the card is open. No name, id, age, country, price paid or achievement list; and no answer to a report, so a game cannot learn whether anyone is signed in or which codes exist.
+**That is all a game ever gets back**: codes of its own extras, and whether a card it asked for is open. It isn't told of a card the person opened themselves: that someone looked and didn't buy is theirs. No name, id, age, country, price paid or achievement list; and no answer to a report, so a game cannot learn whether anyone is signed in or which codes exist.
 
 ### 4.3 Reporting
 
@@ -346,10 +346,11 @@ A maker lists what a game may report: a stat (`Best time`, lower or higher is be
 ## 5. Extras while playing
 
 - `Extras` on the paused card (`PlayCard.svelte`, a new `extras` panel) shows only when `storeOf` answers and the game has something on sale or this person owns something. Offline it is dimmed.
-- `/play/[slug]` hands `PlayScreen` a context, `play-store`: the owned codes, whether to show the button, and the two pieces to draw. The owned codes come from `ownedCodes(userId, gameId)`, which answers whatever the adapter is, also while `storeOf` is `null`. It is one query, streamed: the game never waits for it. A failed read is tried once more, then the game is told an empty list, and buying or opening Extras reads it again.
-- The panel (`ExtrasList.svelte`) reads `GET /api/games/[slug]/extras` when it opens; states: loading, ready, `Extras didn't load`. `Keep playing` is always there; `The whole store` opens the store page.
-- Buy opens the buy card over the paused game. After paying, the game is told the new list and resumes with the note.
-- **A game asking** (`ruken:buy`): Ruken pauses the game and opens the card with `Moss Runner opened this.` The person presses Pay on Ruken's own card, outside the game's frame, so a game can neither press it nor draw over it. The ask is ignored unless `buyStep` answers `card`, so never while the store's state is anything but `open`, never in production before paid launch, and never for someone who may not buy. It is also ignored when a card is already open, when the code isn't on sale or is owned, and for 10 seconds after the person closed one. The test play and the check answer it themselves (sections 6.3 and 6.4).
+- `/play/[slug]` hands `PlayScreen` a context, `play-store`: the owned codes, the words of the button when it shows, a way to read the store again, and the two pieces to draw. The owned codes come from `ownedCodes(userId, gameId)`, which answers whatever the adapter is, also while `storeOf` is `null`. It is one query, read with the page beside the reviews and the store. It can't be streamed: a request's database connection closes as its answer begins (`src/lib/server/db.ts`). A failed read is tried once more and never stops the game: then the game is told an empty list, and a card that goes, opening Extras, a game's ask and a connection that comes back each read the store again. That read also finds a payment whose answer was lost, and the game is told with the note. What a game was told is never taken back, because nothing bought is. While buying is `off` nothing is read again.
+- The panel reads `GET /api/games/[slug]/extras` when it opens; states: loading, ready, `Extras didn't load`. `PlayCard.svelte` draws the way back, `Keep playing` and `The whole store`, so they are there before `ExtrasList.svelte` has loaded. `Keep playing` is always there; `The whole store` opens the store page.
+- Buy opens the buy card over the paused game. After paying, the card goes, the game is told the new list and resumes with the note, as `#xgot` draws it. So `Frog Island is yours` is the note here, and no card.
+- **A game asking** (`ruken:buy`): Ruken pauses the game and opens the card with `Moss Runner opened this.` The person presses Pay on Ruken's own card, outside the game's frame, so a game can neither press it nor draw over it. The ask is ignored unless `buyStep` answers `card`, so never while the store's state is anything but `open`, never in production before paid launch, and never for someone who may not buy. It is also ignored when a card is already open, when the code isn't on sale or is owned, and for 10 seconds after a card has gone or an ask was refused. Each ask reads the store again, one at a time, and an answer that takes over 3 seconds is dropped. The game hears nothing of an ask that opened nothing. The test play and the check answer it themselves (sections 6.3 and 6.4).
+- **A game can't make anyone press Pay.** It could ask at the moment someone is tapping or pressing a button, so on a card a game opened nothing can be pressed until a second has passed without a press, by finger, key or gamepad, and its buttons are dim until then. A paused game that goes full screen would lie over the card with presses going through it, so Ruken takes it out of full screen at once and starts that second again.
 - `ExtrasList` and `BuyCard` load on the tap that opens them, never with the page.
 
 ## 6. Making
@@ -557,6 +558,7 @@ static/kit.js                                   new
 src/params/extrastep.ts, awardstep.ts           new
 src/features/games/codes.ts                     new: the code's shape, and a code made from a name
 src/features/play/PlayNote.svelte               new
+src/features/play/asks.ts                       new: when a game may open the buy card
 src/lib/play-beat.ts                            new: how often a page says it is still played, for the play screen and Privacy
 src/features/kit/                               new
   kit.ts, kit.browser.ts, ports.ts, repository.ts
@@ -645,6 +647,7 @@ Each rule has a mutation that makes it fail.
 | `BuyCard` | the payment machine's states; `gone` and `paused` stand on a small card of their own |
 | `data-extras` (while playing) | `loading`, `ready`, `failed` |
 | `data-play-note` | `hidden`, `achievement`, `new`, `owned` |
+| `data-buying` (on the play screen, while a card is up) | `resting` (a press does nothing yet), `open` |
 | `data-you="owned"` | `ready`, `empty`, `failed` |
 | `data-membership` | `free`, `paid`, `canceling`, `none`, `asking-cancel`, `asking-refund`, `refunded`, `busy`, `failed` |
 | `data-listing` (maker and staff) | `draft`, `waiting`, `sent-back`, `live`, `out`, `season-over`, `retired` |
@@ -665,7 +668,7 @@ Each rule has a mutation that makes it fail.
 | `/g/[slug]` first load | 189,889 B | **193,189 B** | The tile only. The server writes its words, so the store's words file isn't loaded. The store page is its own route; the buy card loads on the tap |
 | `/play/[slug]` first load | 160,673 B | **163,373 B** | The bridge and the reporter only. The note loads when the first one arrives, Extras and the buy card on the tap |
 | `/kit.js` | — | **2,048 B** gzip | Unit test |
-| Time to a playable game | — | no request added before the frame's address is known | The owned codes are streamed |
+| Time to a playable game | — | no request added before the frame's address is known | The owned codes and the store are two queries of the page's own, beside the reviews; one while buying is `off` |
 | Game page server work | — | one query, beside the others; none while buying is `off` | `.pg.ts` counts queries |
 
 `tests/journeys/site/store-budget.pw.ts` (new) measures the two pages as `feed-budget.pw.ts` measures the feed. Its two numbers above are the browser's reading on `main` at `45a79036`, before any of this slice, and its two limits are that reading plus 3,300 B for the game page and 2,700 B for play. The sizes under the facts at the top are older and come from the build's import graph.
@@ -799,7 +802,7 @@ Sizes are changed lines, estimated. No unit goes over about 1,000: one that woul
 | `src/lib/words/store/`, `src/lib/words/selling/` | B1; a later unit changes a word only with the review saying so |
 | `scripts/seed-store.ts`, `scripts/seed-preview.ts`, `tests/scripts/seed.pg.ts`, `seed.test.ts` | B2, P |
 | `static/kit.js`, `src/features/play/bridge.ts`, `tests/support/sample-game/`, `src/features/gamefiles/scan.ts`, `fake-github.ts`; `tests/features/play/local-gate.ts`, `bridge.test.ts`, `kit.test.ts`, `tests/features/gamefiles/scan.test.ts`, `tests/journeys/play.pw.ts`, `play-edges.pw.ts`, `store/kit.pw.ts`, `site/store-budget.pw.ts` | C |
-| `src/features/play/play.browser.ts` | C, F |
+| `src/features/play/play.browser.ts`, `ports.ts` | C, F, G (the type of `play-store`) |
 | `src/features/play/GameFrame.svelte` | C, F, G, M1 |
 | `src/features/play/PlayScreen.svelte` | C (the ready lines), F, G, M3 |
 | `src/routes/play/[slug]/` | F, G, O |
@@ -808,7 +811,7 @@ Sizes are changed lines, estimated. No unit goes over about 1,000: one that woul
 | `src/features/kit/repository.ts` | F, L1, M1, M2, L2, N |
 | `src/features/kit/making.ts` | L1, M1, M2, L2 |
 | `src/features/kit/signals.ts` | N |
-| `src/features/play/PlayCard.svelte`, `src/features/store/ExtrasList.svelte` | G |
+| `src/features/play/PlayCard.svelte`, `asks.ts`, `src/features/store/ExtrasList.svelte`; `src/stories/PlayExtrasStage.svelte` | G. G also has `tests/journeys/play.pw.ts` and `store/kit.pw.ts` pass over `ruken:owned`, one line each |
 | `src/routes/api/games/[slug]/extras/` | G, O |
 | `src/features/store/rows.ts` | D, E2 |
 | `src/features/games/GamePageScreen.svelte`; `src/features/store/StoreTile.svelte`, `StorePage.svelte`, `StoreFailed.svelte`, `ExtraRow.svelte` | D |
@@ -883,7 +886,7 @@ Under `## Store (slice 9)`:
 
 - the store: `tests/journeys/store/store.pw.ts` › `a game's extras and season pass show with their prices`, `a season that ended says so`, `a game with nothing to sell has no store on its page`
 - buying: `tests/journeys/store/buy.pw.ts` › `a member buys an extra once`, `a payment whose answer was lost is there after a reload, and is paid once`, `a declined card takes nothing and can be tried again`, `a signed-out person signs in and comes back to the store`, `an extra is bought with keys alone`, `an extra is bought with a gamepad`
-- playing: `tests/journeys/store/extras-playing.pw.ts` › `an extra bought while playing unlocks in the game`, `a game opens the buy card and only the person can pay`
+- playing: `tests/journeys/store/extras-playing.pw.ts` › `an extra bought while playing unlocks in the game`, `a game opens the buy card and only the person can pay`, `a game that asks for what this person can't buy opens nothing and hears nothing`, `a payment whose answer was lost while playing is told in the game`, `an extra is bought while playing with keys alone, and Extras rests with no connection`, `an extra is bought while playing with a gamepad`
 - the kit: `tests/journeys/store/kit.pw.ts` › `a game loads the kit from Ruken's address and its Sound button works`, `a game that never took sound shows no Sound button`, `a game made without the kit still has its Sound button, and is told only what changed`, `a game that says too much at once is heard 20 times`, `a game still plays when the kit can't be loaded`
 - achievements: `tests/journeys/store/achievements.pw.ts` › `a game reports an achievement and the note shows once`, `a retired achievement stays with those who earned it`
 - what you own: `tests/journeys/you/owned.pw.ts` › `what you own stays after a game leaves Ruken`
@@ -974,7 +977,7 @@ Under the overnight directive and the rule of 2026-12-17 05:42 UTC, each default
 6. **A maker can't buy their own extra.** They have the test play.
 7. **A price or words that changed since the page loaded stop the purchase** and show the new ones. The version says so, and every accepted change raises it.
 8. **The person comes back to the same extra after signing in, joining or the age check**, with the card open and nothing started. The approved mockup says so; V1 stopped at the store.
-9. **A game asking for the card is ignored for 10 seconds after the person closed one.** No source sets a number; it stops nagging without breaking a real button.
+9. **A game asking for the card is ignored for 10 seconds after a card has gone or an ask was refused.** No source sets a number; it stops nagging without breaking a real button.
 10. **Test plays, playtests and staff plays keep nothing, and count for nothing.** A percent is players who earned it out of players who played: only `member` and `free_game` plays are in either number.
 11. **Makers see totals, never a row about one player.** V1 planned rows under a made-up name. No V2 screen draws them; totals keep the promise of "anonymous" more simply. Keeping one row for each person, event and day lets rows come later.
 12. **An extra's files are not locked at the gate.** V1 asked for it. Someone who digs could unlock an extra in their own browser. Closing that needs a database for the games Worker, which is a new binding (Gate 2), or a new play address at each purchase, which would download the game again. Recommended: later, if a maker asks.
