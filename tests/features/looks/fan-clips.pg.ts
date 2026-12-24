@@ -230,6 +230,26 @@ it("resumes a saved answer after the switch comes back, for this round alone", a
   expect(asked).toHaveLength(2);
 });
 
+it.each([true, false])("closes a deleted clip and drops the stills, deleted before claim = %s", async early => {
+  const clip = await waiting();
+  const remove = () => db.creatorPost.update({ where: { id: clip.id }, data: { state: "deleted" } });
+  if (early) await remove();
+  else during = remove;
+  await one(clip.thingId);
+  expect((await db.aiLook.findFirstOrThrow()).state).toBe(early ? "skipped" : "done");
+  expect(await files.list(clip.folder)).toEqual([]);
+});
+
+it("keeps the stills for a late warning for one hour after timeout", async () => {
+  const clip = await waiting();
+  clock.advance({ hours: 25 });
+  await sweep();
+  expect(await files.list(clip.folder)).toHaveLength(15);
+  clock.advance({ hours: 1 });
+  await sweep();
+  expect(await files.list(clip.folder)).toEqual([]);
+});
+
 it("keeps a late warning for the owner even after the round timed out", async () => {
   const clip = await waiting("[child 50]");
   during = async () => { clock.advance({ hours: 25 }); await closeOld(now()); };

@@ -1148,10 +1148,13 @@ export function finishDeletion(
     // BannedPhone, StaffRecord, AiCall, StaffNote, StaffAsk and StaffLookOver stay: they hold opaque ids at most, and
     // the ban and the record must outlive the account.
     await tx.moderationNotice.deleteMany({ where: { userId } });
-    await tx.appeal.deleteMany({ where: { userId } });
+    await tx.appeal.deleteMany({ where: { userId, subjectKind: { not: "fan_clip" } } });
+    await tx.appeal.updateMany({ where: { userId, subjectKind: "fan_clip" }, data: { words: "" } });
     await tx.mediaCheck.deleteMany({ where: { ownerId: userId } });
-    await tx.$executeRaw`DELETE FROM "AiLook" WHERE "personId" = ${userId} AND ("scores" -> 'harm') IS NULL`;
-    if (await tx.aiLook.count({ where: { personId: userId } })) throw new HarmWaits();
+    // Fan looks keep their answer for the case and expire in tidy(). An unhandled harm answer still stops deletion.
+    await tx.$executeRaw`DELETE FROM "AiLook" WHERE "personId" = ${userId} AND kind <> 'fan_clip' AND ("scores" -> 'harm') IS NULL`;
+    const harm = await tx.$queryRaw<{ kind: string }[]>`SELECT kind FROM "AiLook" WHERE "personId" = ${userId} AND ("scores" -> 'harm') IS NOT NULL LIMIT 1`;
+    if (harm.length) throw new HarmWaits();
     await tx.aiFlag.deleteMany({ where: { personId: userId } });
     await tx.pageTakedown.deleteMany({ where: { pageUserId: userId } });
     await tx.accountHold.deleteMany({ where: { userId } });

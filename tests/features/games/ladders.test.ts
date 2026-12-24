@@ -70,6 +70,13 @@ describe("a fan clip on the line", () => {
     expect(await files.head(folder + "240.mp4")).not.toBeNull();
   });
 
+  test.each(["look/001.jpg", "look/sound.m4a"])("a missing %s leaves no facts mark", async missing => {
+    const files = await filesForFan();
+    const encode = () => tarOf({ ...pieces, "facts.json": JSON.stringify({ ...FACTS, durationMs: 15_000, hasAudio: true }), "look/sound.m4a": "voice", [missing]: "" });
+    expect(await makeFanLadder({ files, now: () => NOW, encode }, key)).toBe("retry");
+    expect(await files.list(folder)).toEqual([failedMarkOf(key)]);
+  });
+
   test("a partial tar leaves only its try, and the next complete one publishes once", async () => {
     const files = await filesForFan(), deps = { files, now: () => NOW };
     const encode = () => tarOf({ ...pieces, "360.mp4": "" });

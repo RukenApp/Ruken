@@ -98,6 +98,19 @@ test("a clip counts as seen once it plays, and a browser that can't play it says
   }
 });
 
+test("fan cases describe rebuilding, deletion and a stream that stays down", async ({ page }) => {
+  const sure = page.getByRole("dialog", { name: "Not harm?" });
+  await open(page, "ChildSafety fan clip not harm");
+  await expect(sure).toContainText("It goes back up once every size of it is made again.");
+  await open(page, "ChildSafety fan clip deleted");
+  await expect(room(page).locator("h1")).toHaveText("A fan clip");
+  await expect(room(page)).toContainText("Its creator deleted it. We keep it for this case.");
+  await open(page, "ChildSafety stream taken down");
+  await expect(sure).toContainText("It was taken down before, so it stays down.");
+  await expect(room(page)).toContainText("A stream leaves no file.");
+  await expect(room(page).locator("video")).toHaveCount(0);
+});
+
 test("a clip or a picture of a game that isn't harm goes back in its game, and never to Held", async ({ page }) => {
   const at = await answers(page), sure = page.getByRole("dialog", { name: "Not harm?" });
   for (const [story, result, before, after] of [

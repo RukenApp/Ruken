@@ -141,6 +141,7 @@ async function ready(port: Fetcher, signal?: AbortSignal): Promise<void> {
     signal?.throwIfAborted();
     try {
       const response = await port.fetch("http://encoder/health", signal ? { signal } : {});
+      void response.body?.cancel().catch(() => {});
       if (response.ok) return;
       if (signal && response.status === 503) throw new NoContainer();
     } catch (problem) {

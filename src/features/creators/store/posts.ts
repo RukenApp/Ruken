@@ -1,4 +1,5 @@
 import { systemClock, type Clock } from "../../../lib/clock.ts";
+import type { FileStore } from "../../../lib/files/store.ts";
 import { prisma, type PrismaClient } from "../../../lib/server/db.ts";
 import { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
@@ -7,22 +8,22 @@ import { visibleAges } from "../../games/games.ts";
 import { apartSql, notApart } from "../../people/people.ts";
 import { chicagoDay } from "../../record/record.ts";
 import type { ClipType } from "../files.ts";
-import { EMPTY_DRAFT_MS, LIMITS, UPLOADS_A_DAY, UPLOADS_MOST } from "../limits.ts";
-import { notBuilt } from "../not-built.ts";
+import { EMPTY_DRAFT_MS, LIMITS, STOP_ENDED_BY, UPLOADS_A_DAY, UPLOADS_MOST } from "../limits.ts";
 import type { PostState, SeenPost } from "../ports.ts";
 import type { NoClip } from "../posts.ts";
-import { canSee, factsOf, type Asker, type PostRows, type Why } from "../states.ts";
+import { afterLock, canSee, factsOf, type Asker, type PostRows, type Why } from "../states.ts";
 import { STREAMS_SWITCH } from "./settings.ts";
 
 type Tx = Prisma.TransactionClient;
+type Settle = (files: FileStore) => Promise<void>;
 /**
  * Locks a post as possible harm to a child, in the transaction it is given, which holds the post. Only `childsafety` has one, and it is above
- * `creators`. It writes rows and nothing else. Whoever hands it over has the file copied once the answer has gone, and the hourly job tries again
+ * `creators`. It writes rows and returns the file move for after the delete commits. The hourly job tries again
  * what failed: a delete that takes longer, or fails, would tell its creator that somebody reported the clip. For the same reason it takes no
  * `MakerPage`, as `holdPage()` does, and no `User` `FOR UPDATE`: the post is held already, and a lock that holds a page and then waits for the post
  * would never end. Every other lock of a fan clip takes the post first (section 8.1 of the Slice 10a spec).
  */
-export type LockPost = (tx: Tx, postId: string, now: Date) => Promise<void>;
+export type LockPost = (tx: Tx, postId: string, now: Date) => Promise<void | Settle>;
 /** Who posts, and whether somebody under 18 may. */
 type Poster = Pick<Viewer, "userId" | "ageBand"> & { young: boolean };
 
@@ -193,14 +194,14 @@ export const saveClip = (poster: Poster, postId: string, { says, send }: { says:
  * Null when there is nothing to delete. One that somebody reported as possible harm to a child, with no answer yet, is locked first, and all
  * of it or nothing is saved: the database refuses the row below for a clip that `lock` left unlocked.
  */
-export const dropOwn = (userId: string, postId: string, lock: LockPost, now: Date) => prisma().$transaction(async (tx): Promise<"all" | "but_look" | "none" | null> => {
+export const dropOwn = (userId: string, postId: string, lock: LockPost, now: Date) => prisma().$transaction(async (tx): Promise<"all" | "but_look" | "none" | Settle | null> => {
   const own = await holdOwn(tx, userId, postId);
   if (!own) return null;
   const open = { postId, closedAt: null }, harm = own.state !== "locked" && await tx.creatorReport.count({ where: { ...open, reason: "child" } }) > 0;
-  if (harm) await lock(tx, postId, now);
   if (harm || own.state === "locked") {
+    const settle = harm ? await lock(tx, postId, now) : undefined;
     await tx.lockedPostDeleted.create({ data: { postId, at: now } });
-    return "none";
+    return typeof settle === "function" ? settle : "none";
   }
   await tx.creatorPost.update({ where: { id: postId }, data: { state: "deleted" } });
   await tx.fanClip.update({ where: { postId }, data: { says: null } });
@@ -242,12 +243,53 @@ export async function addToDay(postId: string, what: "watched" | "played", now: 
     ON CONFLICT ("postId", "day") DO UPDATE SET "watched" = "PostDay"."watched" + EXCLUDED."watched", "played" = "PostDay"."played" + EXCLUDED."played"`;
 }
 
-/**
- * Puts a locked post where `afterLock()` says, and answers that, or null when it isn't locked any more. `rest` is what its look said without the
- * harm. `childsafety` calls it once the Owner says that it isn't harm, and nobody else does. Unit A7.
- */
-export const fromLock: (tx: Prisma.TransactionClient, postId: string, rest: { to: "shown" } | { to: "sent_back"; why: Why }, now: Date) =>
-  Promise<PostState | null> = notBuilt;
+/** The post comes first, before its case or files. Never copy a stream title into a case. */
+export async function postForCase(tx: Tx, id: string, hold = true) {
+  if (hold) await tx.$queryRaw`SELECT id FROM "CreatorPost" WHERE id = ${id} FOR NO KEY UPDATE`;
+  return tx.creatorPost.findUnique({ where: { id }, select: {
+    id: true, state: true, kind: true, creatorUserId: true, why: true, shownAt: true, sentAt: true, lockedAt: true,
+    game: { select: { name: true, makerUserId: true } }, deletedWhileLocked: { select: { at: true } },
+    reports: { where: { closedAt: null }, select: { userId: true, reason: true } },
+    clip: { select: { type: true, round: true, encodedAt: true } },
+    stream: { select: { place: true, startedAt: true, seenAt: true, endedAt: true, channel: { select: { name: true, placeUserId: true } } } },
+  } });
+}
+
+type HeldPost = NonNullable<Awaited<ReturnType<typeof postForCase>>>;
+
+/** The post is held. A stream that was taken down may already have a stop of its own. */
+export async function toLock(tx: Tx, post: HeldPost, now: Date) {
+  const { id: postId, creatorUserId: userId } = post;
+  await tx.creatorPost.update({ where: { id: postId }, data: { state: "locked", lockedAt: now } });
+  if (post.kind === "clip") {
+    await tx.fanClip.update({ where: { postId }, data: { encodedAt: null } });
+  } else {
+    await tx.liveStream.updateMany({ where: { postId, endedAt: null }, data: { endedAt: now } });
+    if (!await tx.streamsStopped.count({ where: { postId, endedAt: null } }))
+      await tx.streamsStopped.create({ data: { postId, userId, at: now } });
+  }
+  await tx.creatorReport.updateMany({ where: { postId, closedAt: null }, data: { closedAt: now, closedAs: "locked" } });
+}
+
+export type RestOfLook = { to: "shown" } | { to: "sent_back"; why: Why };
+
+/** Only a clip never shown or sent back needs the rest of the look. Keep earlier reasons and dates. */
+export async function fromLock(tx: Tx, post: HeldPost, rest: RestOfLook, now: Date): Promise<PostState> {
+  const state = afterLock({ ...post, gone: !!post.deletedWhileLocked }, rest.to);
+  const { id: postId } = post;
+  await tx.creatorPost.update({ where: { id: postId, state: "locked" }, data: {
+    state, lockedAt: null,
+    ...state === "shown" && !post.shownAt && { shownAt: now },
+    ...state === "sent_back" && !post.why && rest.to === "sent_back" && { why: rest.why },
+  } });
+  if (post.clip) await tx.fanClip.update({ where: { postId }, data: state === "deleted" ? { says: null } : { failed: null, tries: 0 } });
+  if (post.deletedWhileLocked) {
+    if (state === "ended") await tx.streamsStopped.updateMany({ where: { postId, endedAt: null }, data: { endedAt: now, endedById: STOP_ENDED_BY } });
+    await tx.postDay.deleteMany({ where: { postId } });
+  }
+  await tx.creatorReport.updateMany({ where: { postId, closedAs: "locked", closedAt: post.lockedAt }, data: { closedAs: "left_up" } });
+  return state;
+}
 
 /**
  * The number of the clip that is here and of the upload that began last, of a post of theirs that takes a file now. It holds the post, so

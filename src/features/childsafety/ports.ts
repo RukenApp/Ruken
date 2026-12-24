@@ -35,7 +35,7 @@ export type SafetyFacts = {
 export type Taken = { kind: Exclude<SafetyKind, "words">; key: string; subjectId: string; uploaderId: string; sentAt: Date | null; wasUp: boolean; post?: PostFacts };
 
 /** One row of the list. Nothing in it is personal but the name the held queue shows too, which is null once it was cleared. */
-export type CaseRow = { id: string; kind: SafetyKind; name: string | null; lockedAt: string; reportedAt: string | null; notHarmAt: string | null };
+export type CaseRow = { id: string; kind: SafetyKind; stream?: true; name: string | null; lockedAt: string; reportedAt: string | null; notHarmAt: string | null };
 
 export type SafetyCase = CaseRow & {
   uploaderId: string;
