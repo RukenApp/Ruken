@@ -91,6 +91,7 @@ describe("what the page says before anybody answers", () => {
     const { books, id, payment, cents } = await disputed(db, { kind }), before = await books.accounts(), { losing } = await page("lena", id);
     expect(losing).toMatchObject({ ...NOTHING, month: monthOf(Date.now()), ...places });
     expect(sum(losing!)).toBe(cents);
+    expect((await page("lena", id)).payment).toBe((await db.moneyIn.findUniqueOrThrow({ where: { paymentId: "pay-" + payment } })).id);
     // Looking wrote nothing.
     expect(await books.accounts()).toEqual(before);
     await hears(db, bankSays(payment, "lost", { cents }));

@@ -68,10 +68,11 @@ Only here:
 | **WhyGate** | personal details stay hidden until the staff member says why they need them; the why goes in the record | `.whyq`, `.whypick`, `.seen` |
 | **StaffNote** | a note on an account, a game or a payment, seen only by staff | `.noteq`, `.noted` |
 | **GamePage** (staff) | a game: versions, what changed a lot, reports, store, where it is, why it's down, who looks after it | `#game1` |
-| **PaymentPage** | one payment: who and what, dispute, notes | `#pay1` |
+| **PaymentPage** | one payment: what it was for, where each part of it went, its dispute, Coinflow's number, and who paid, whose account opens only after a why. Staff's notes and the card aren't built | `#pay1` |
 | **SecondYes** | an ask that waits for a second person: "<name> asks: ...?" with Yes and No, and who can't answer it (never the asker) | `.asked`, `.yes2`, `.no2`, `.confirmask` |
 | **ReasonCard** | a question card that needs a reason picked or typed before its button works | `.backp`, `.offq`, `.outq`, `.holdq` |
-| **PaydayPage** | this payday: look at these first, how they asked to be paid, two people every time, stopped, the ones that didn't go through, all of them | `#payrun` |
+| **Payday** | this payday: how they asked to be paid, two people every time, stopped, the ones that didn't go through, one that nobody can explain (ask Coinflow again, and what it answered), all of them, and the lists before it. "Look at these first" is three plain counts and no AI: a game played mostly by new accounts, a wallet saved just before the 10th, and pay over five times the last | `#payrun` |
+| **WhoCanBePaid** | everyone who is owed money: who can't be paid yet and why, who is under the least, whose money is held, who is ready and who left. One press asks someone whether a new wallet is theirs. Reminders and year-end tax forms aren't built | `#canpay` (`.none`, `.ready`) |
 | **RukenMoney** | money in, what Ruken keeps, what makers are owed and where the money went, for last month, this month or the year. Its AI answers aren't built | `#rmoney` |
 | **MonthClose** | close a month: our books beside what Coinflow holds, what is known and fine, then two people. Past months are under it, and a final one saves its books as a file. What Ruken's AI says of it isn't built | `#mclose` |
 | **Disputes** and **DisputeCase** | what a bank asks back: the first to answer first, what we know of each, the answer to the bank by one person, or giving it back with two, and where that money comes from before either yes. Also this month's and last month's membership refunds. Ruken AI's draft and the play log aren't built | `#disputes` (`.dsent`, `.won`, `.lost`), `#giveq` |
@@ -79,7 +80,7 @@ Only here:
 | **HeldMoney** | money that isn't paid yet: whose it is, who held it, what its maker reads, our own note, and which accounts it came from (**HeldAccounts**: when each was made, its hours and what it brought, and no name). Paying it after all, or giving it to the makers' pool, takes two people and the six numbers. A Checker sees it and has no buttons | `#heldpay`, `#letgoq`, `#fakeq` |
 | **HeldPlays** | the plays behind a game's share: a month, a studio and a game, then the accounts, each with when it was made, its hours and what it brought, and no name until someone says why (**WhoseIs**). Tick some and hold what they brought, or hold the whole game's share or month. Whoever shares that money isn't let in while somebody else can look | not drawn; `.holdq` for the card |
 | **CashOut** | cash out Ruken's share: how much, as cash or USDC, asked of a second person | `#rcash` |
-| **SwitchBoard** | the big off switches: fan clip uploads, new sign-ups, buying, payouts, new games, live streams, the AI helper, the AI game check; and one game or one store. Built: one game's store (on the game's case and its reports, not in Set up), new sign-ups, buying, new games, the AI game checker, the AI's send-backs, the AI's hide | `#switches` |
+| **SwitchBoard** | the big off switches: fan clip uploads, new sign-ups, buying, payouts, new games, live streams, the AI helper, the AI game check; and one game or one store. Built: one game's store (on the game's case and its reports, not in Set up), new sign-ups, buying, payouts, new games, the AI game checker, the AI's send-backs, the AI's hide | `#switches` |
 | **CountryList** | where Ruken is open, with each country's languages, texts and money | `#countries`, `.onectry` |
 | **RuleBook** | strikes, what always needs a person, and the words we send (reasons for games, fan clips, reports; Help's saved answers) | `#rulesr` |
 | **AIPage** | what the AI may do alone (quick calls), what it drafts, what it never does; its limit; this week's spot checks | `#ourai` |
@@ -103,7 +104,7 @@ One account has one job. The same screens are drawn for each (add the class to a
 | Lead | Sam (`.vsam`) | every room but Owner; can press the switches; second yes |
 | Checker | Theo (`.vtheo`) | To check, Reports, Held, Safety, Our AI's weekly checks, Look up; no money |
 | Checker, first week | Rae (`.vrae`) | the same, but every call is looked over by someone else until "work alone" |
-| Money | Noor (`.vnoor`) | Look up; answers an ask for a refund; Money. Payday and cash-outs come with slice 10 |
+| Money | Noor (`.vnoor`) | Look up; answers an ask for a refund; Money. Cash-outs come with slice 10 |
 | Help | Kai (`.vkai`) | Look up; gives back one payment alone, and asks Money for a second. The Help room comes with slice 11 |
 | Read only | Lena, the accountant | sees the whole Record and Money; presses nothing |
 
@@ -172,7 +173,7 @@ stateDiagram-v2
   done --> [*]
 ```
 
-Used today by: closing an account for good, a refund that needs Money, a higher AI limit, turning new sign-ups or buying back on, and closing a month. The rest of the drawing waits for its slices: payday (`#payrun`: "Pay $18,931.14 to 471 people?"), letting a held payout go (`#heldpay`), giving money back on a dispute, cashing out Ruken's share, closing many accounts for good, turning payouts back on, a notice to everyone, letting a staff member start and say yes to money, publishing the members' numbers.
+Used today by: closing an account for good, a refund that needs Money, a higher AI limit, turning new sign-ups, buying or payouts back on, closing a month, giving money back on a dispute, a fix of the books, what Coinflow answered about a payout nobody can explain, and payday (`#payrun`: "Pay $18,931.14 to 471 people?"). The rest of the drawing waits for its slices: letting a held payout go (`#heldpay`), cashing out Ruken's share, closing many accounts for good, a notice to everyone, letting a staff member start and say yes to money, publishing the members' numbers.
 
 ### A payout that looks wrong
 

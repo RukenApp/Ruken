@@ -29,10 +29,10 @@ export * from "./store/shares.ts";
 export { checksOf, markWay, waysOf, type KeptWay, type Payer, type ShownWay } from "./store/ways.ts";
 // What sets a payout's money aside or settles it is for payday.ts alone.
 export {
-  approvePayday, buildPayday, PaydayRefused, peopleOwed, stopPayday, whoIsPaid, type AgreedList, type PaydayList, type PaydayPerson, type PaydayProblem, type PersonOwed,
+  approvePayday, buildPayday, HELD_TOO_LITTLE, PaydayRefused, peopleOwed, stopPayday, whoIsPaid, type AgreedList, type PaydayList, type PaydayPerson, type PaydayProblem, type PersonOwed,
 } from "./store/payday.ts";
 export {
-  coinflowSaid, unexplained, WrittenRefused, writtenProblem, type Stands, type Unexplained, type WrittenAnswer, type WrittenProblem,
+  coinflowSaid, standsAt, unexplained, WrittenRefused, writtenProblem, type Stands, type Unexplained, type WrittenAnswer, type WrittenProblem,
 } from "./store/looks.ts";
 export * from "./store/holds.ts";
 export * from "./store/desk.ts";
@@ -43,3 +43,6 @@ export * from "./store/fans.ts";
 export * from "./store/earned.ts";
 export * from "./store/leaving.ts";
 export * from "./store/odd.ts";
+export * from "./store/paydays.ts";
+export * from "./store/who-paid.ts";
+export * from "./store/payments.ts";

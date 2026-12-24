@@ -1,12 +1,13 @@
 import { expect } from "bun:test";
-import { addMonths } from "../../../../src/features/money/calendar.ts";
+import { addMonths, paydayOf } from "../../../../src/features/money/calendar.ts";
 import { checkedMonth, closedMonth, twoBack } from "../../../support/closed-month.ts";
 import { rowKey } from "../../../../src/features/staff/staff.ts";
 import { codeApps, numbersNow, sealKey } from "../../../support/code-app.ts";
 import { disputed } from "../../../support/dispute.ts";
-import type { TestDatabase } from "../../accounts/database.ts";
 import { finalMonth, heldOf } from "../../../support/final-month.ts";
 import { aStatement } from "../../../support/statement.ts";
+import { lastMonth, listed, lostPay, owing, payee, toStart, walletOf } from "../../../support/payday.ts";
+import type { TestDatabase } from "../../accounts/database.ts";
 import type { Drive } from "./drive.ts";
 
 const months = "POST /api/staff/money/months/[month=month]/", room = "money", why = "It agrees with Coinflow.", check = expect.any(String) as string;
@@ -20,6 +21,13 @@ async function fixable(db: TestDatabase["prisma"]) {
   await codeApps(db, ...pressers);
   await db.staffAsk.updateMany({ where: { kind: "money_fix", answer: null }, data: { answer: "taken_back", answeredAt: new Date(), answeredById: "nobody" } });
   return (await db.staffAsk.findFirst({ where: { kind: "money_fix" }, orderBy: [{ askedAt: "desc" }, { id: "desc" }] }))?.id ?? null;
+}
+
+/** Last month is final and owes one person, and everyone's numbers count. */
+async function payable(db: TestDatabase["prisma"]) {
+  await owing(db, ["press-payee", 50_000]);
+  await codeApps(db, ...pressers);
+  return { kind: "payday", id: paydayOf(lastMonth()) };
 }
 
 /** Close a month. A check is written down before its line, so both presses that make one are `later`. The one that asks has a line for its own check too. */
@@ -76,6 +84,35 @@ export const drives: Drive[] = [
     const { id } = await db.staffAsk.create({ data: { kind: "money_fix", subjectKind: subject.kind, subjectId: subject.id, why: words, payload: { cents: 25, first: [] }, askedById: "job-lead", askedAt: new Date() } });
     return { params: { id }, body: { do: "yes", code: await numbersNow() }, subject, detail: { cents: 25 } };
   } },
+  // A payday.
+  { press: "POST /api/staff/money/payday", action: "ask.make", room, limit: "api:staff:month:", make: async db => {
+    const subject = await payable(db), body = { code: await numbersNow(), alone: false, list: await toStart(db) };
+    return { params: {}, body, stale: { ...body, list: { ...body.list, cents: body.list.cents + 1 } }, subject, why: expect.stringMatching(/^[A-Z][a-z]+ \d{4}'s pay\.$/) as string };
+  } },
+  { press: "PUT /api/staff/asks/[id=id]", action: "payday.approve", room, limit: standing, make: async db => {
+    const subject = await payable(db), { askId, list } = await listed(db, "job-lead"), body = { do: "yes", code: await numbersNow(), list };
+    return { params: { id: askId }, body, stale: { ...body, list: { ...list, cents: list.cents + 1 } }, subject };
+  } },
+  { press: "PUT /api/staff/money/payday/[run=id]", action: "payday.stop", room, limit: "api:staff:month:", make: async db => {
+    const subject = await payable(db), { runId } = await listed(db, "job-lead");
+    return { params: { run: runId }, body: { stop: true, why: words }, subject, why: words, detail: { leftOut: 1, sending: 0 } };
+  } },
+  // A payout nobody can explain. Coinflow is asked first, and what it said is kept whatever becomes of the press, so all three are `later`.
+  { press: "PUT /api/staff/money/payouts/[payout=id]", action: "payout.look", room, limit: standing, later: true, again: true, make: async db => {
+    const { id } = await lostPay(db, "press-lost");
+    return { params: { payout: id }, body: { look: true }, subject: { kind: "payout", id }, detail: { state: "sending" } };
+  } },
+  { press: "PUT /api/staff/money/payouts/[payout=id]", action: "ask.make", room, limit: standing, later: true, make: async db => {
+    const { id } = await lostPay(db, "press-lost");
+    await codeApps(db, ...pressers);
+    return { params: { payout: id }, body: { coinflowSays: "not_sent", reference: null, why: words, code: await numbersNow(), alone: false }, subject: { kind: "payout", id }, why: words, detail: { said: "never-sent" } };
+  } },
+  { press: "PUT /api/staff/asks/[id=id]", action: "payout.said", room, limit: standing, later: true, make: async db => {
+    const payout = await lostPay(db, "press-lost"), payload = { said: "arrived", number: "co-1", stands: { state: "sending", turn: 0, search: "none" }, cents: 50_000, first: ["press-lost"] };
+    await codeApps(db, ...pressers);
+    const { id } = await db.staffAsk.create({ data: { kind: "money_said", subjectKind: "payout", subjectId: payout.id, why: words, payload, askedById: "job-lead", askedAt: new Date() } });
+    return { params: { id }, body: { do: "yes", code: await numbersNow() }, subject: { kind: "payout", id: payout.id }, detail: { said: "arrived" } };
+  } },
   // Held payouts. A Checker holds too, and only those who may move money end one.
   { press: "POST /api/staff/money/holds", action: "hold.make", room: "money_held", limit: standing, make: async db => {
     const { studio, month, game, one } = await finalMonth(db), body = { studio, month, game, people: [rowKey(sealKey, month, game)(one)], reason: "plays", note: words, owed: 1175 };
@@ -100,5 +137,12 @@ export const drives: Drive[] = [
     const mark = crypto.randomUUID(), { id: maker } = await db.user.create({ data: { name: "Fern", email: mark + "@example.test" } }), statementId = await aStatement(db, { maker, period: "1911-01" });
     const { id } = await db.statementQuestion.create({ data: { statementId, lineKey: "fans", userId: maker, says: "Why so few?", askedAt: new Date() } });
     return { params: { question: id }, body: { answer: "Four fans paid that month." }, subject: { kind: "account", id: maker } };
+  } },
+  // Whether a new wallet is really theirs.
+  { press: "POST /api/staff/money/people/[id=id]/confirm", action: "money.confirm", room, limit: standing, make: async db => {
+    const id = await payee(db, "press-wallet");
+    await db.payoutWay.deleteMany({ where: { userId: id } });
+    await walletOf(db, id);
+    return { params: { id }, body: { ask: true }, subject: { kind: "account", id } };
   } },
 ];

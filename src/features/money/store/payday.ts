@@ -18,11 +18,11 @@ import { markWay } from "./ways.ts";
 // and after each payout is sent. Nothing here sends money: `payday.ts` does, between two transactions.
 
 /**
- * `off`: there is no provider. `down`: it can't say what it holds. `no-month`: no month is final. `already`: this payday has a list.
+ * `off`: there is no provider. `down`: it can't say what it holds. `odd`: asked about someone it refused, it answers about another payout. `no-month`: no month is final. `already`: this payday has a list.
  * `nobody`: nobody can be paid. `old`: what the provider holds was heard too long ago. `short`: the list is more than it holds ready. `over`: the list isn't waiting for this any more.
- * `own`: whoever asked can't say yes too. `changed`: the yes was for another list than the one that is kept.
+ * `own`: whoever asked can't say yes too. `changed`: someone started or agreed to another list than the one there is.
  */
-export type PaydayProblem = "off" | "down" | "no-month" | "already" | "nobody" | "old" | "short" | "over" | "own" | "changed";
+export type PaydayProblem = "off" | "down" | "odd" | "no-month" | "already" | "nobody" | "old" | "short" | "over" | "own" | "changed";
 /** Nothing of the press is kept. `missingCents` comes with `short`. */
 export class PaydayRefused extends Error {
   override readonly name = "PaydayRefused";
@@ -171,6 +171,10 @@ function sumUp(month: string, payouts: readonly { userId: string | null; cents: 
     hash: createHash("sha256").update([month, ...lines].join("\n")).digest("hex"),
   };
 }
+/** Each payout a month's list has for these people. */
+const payoutsFor = (people: readonly PaydayPerson[]) => people.flatMap(({ userId, owedCents, wayId }) => wayId ? [{ userId, wayId, cents: Number(owedCents) }] : []);
+/** What a list for these people comes to, for the page that shows it before anybody starts it. */
+export const listOf = (month: Month, people: readonly PaydayPerson[]): AgreedList => sumUp(month, payoutsFor(people));
 const same = (a: AgreedList, b: AgreedList) => a.count === b.count && a.totalCents === b.totalCents && a.hash === b.hash;
 
 export interface PaydayList extends AgreedList {
@@ -186,11 +190,11 @@ export interface PaydayList extends AgreedList {
 /** What the provider holds can change, so a list is made with what it said this long ago at most. */
 const HEARD_MS = 2 * 60_000;
 /**
- * Makes the list for the newest final month, for `askId`, the ask it goes with. `cash` is what `askForPayday()` heard just before. It throws
+ * Makes the list for the newest final month, for `askId`, the ask it goes with. `cash` is what `askForPayday()` heard just before, and `saw` the list that whoever starts it was shown: another one is never made. It throws
  * `PaydayRefused` when there can't be a list, and then no ask is kept either. An older month's list that wasn't sent yet ends here, as
  * all of that is still owed and so is in this one.
  */
-export async function buildPayday(tx: LedgerTx, askId: string, byId: string, cash: { readyCents: number; heardAt: Date }, clock: Clock = systemClock): Promise<PaydayList> {
+export async function buildPayday(tx: LedgerTx, askId: string, byId: string, cash: { readyCents: number; heardAt: Date }, clock: Clock = systemClock, saw?: AgreedList): Promise<PaydayList> {
   const month = await newestFinal(tx);
   if (!month) throw new PaydayRefused("no-month");
   const startsOn = paydayOf(month), now = new Date(clock.epochMs());
@@ -202,9 +206,10 @@ export async function buildPayday(tx: LedgerTx, askId: string, byId: string, cas
   for (const run of older) await endRun(tx, run, `The list for ${month} took its place`, byId, now);
 
   const people = await whoIsPaid(tx, month, clock);
-  const payouts = people.flatMap(({ userId, owedCents, wayId }) => wayId ? [{ userId, wayId, cents: Number(owedCents), createdAt: now }] : []);
+  const payouts = payoutsFor(people).map(payout => ({ ...payout, createdAt: now }));
   if (!payouts.length) throw new PaydayRefused("nobody");
   const { hash, ...sums } = sumUp(month, payouts), missing = sums.totalCents - BigInt(cash.readyCents);
+  if (saw && !same({ ...sums, hash }, saw)) throw new PaydayRefused("changed");
   if (missing > 0n) throw new PaydayRefused("short", missing);
   const { id } = await tx.payRun.create({ select: { id: true }, data: {
     kind: "makers", period: month, askId, ...sums, listHash: hash, startsOn: new Date(startsOn), createdById: byId, createdAt: now, payouts: { createMany: { data: payouts } },
@@ -236,6 +241,8 @@ export async function stopPayday(tx: LedgerTx, which: { id: string } | { askId: 
   return endRun(tx, run, why, byId, new Date(clock.epochMs()));
 }
 
+/** Why a list was stopped by the provider's own answer. The page has words of its own for it. */
+export const HELD_TOO_LITTLE = "The provider holds too little to go on";
 /** Stops a list. What was refused on it so far is weighed here, as no hour comes back to it, and nobody whose account is deleted keeps a bank or a wallet for it. */
 async function endRun(tx: LedgerTx, { id, askId }: PayRun, why: string, byId: string, now: Date) {
   // An ask that still waits is taken back. After a No it has its answer already.
@@ -488,7 +495,7 @@ export const settlePayout = (id: string, said: Said, clock: Clock = systemClock)
   }
   const runs = run.state === "approved";
   await movePayout(tx, payout, ["failed"], { providerId: null, reason: "refused" in said ? said.refused : "short", now, endsLater: runs });
-  if ("short" in said && runs) await endRun(tx, run, "The provider holds too little to go on", run.createdById, now);
+  if ("short" in said && runs) await endRun(tx, run, HELD_TOO_LITTLE, run.createdById, now);
   return "failed";
 });
 

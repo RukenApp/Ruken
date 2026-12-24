@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { systemClock, type Clock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import { monthOf } from "../calendar.ts";
-import { DOUBT_MS, doubtsPaid, lastSearch, movesTo, movesWritten, notFound, stillWritten, type Asked, type Written } from "../looks.ts";
+import { DOUBT_MS, doubtsPaid, isAnother, lastSearch, movesTo, movesWritten, notFound, stillWritten, type Asked, type Written } from "../looks.ts";
 import type { Found } from "../ports.ts";
 import { inLedger, openMonth, postEntry, type LedgerTx } from "./ledger.ts";
 import { callsOf, dropWays, holdPayout, movePayout, noteCall } from "./payday.ts";
@@ -117,11 +117,11 @@ export async function unexplained(clock: Clock = systemClock, only?: string, tx:
 }
 
 /**
- * `off`: there is no provider. `down`: the search doesn't answer, so nothing is entered. `state`: this answer can't be entered for a payout that stands there.
+ * `off`: there is no provider. `down`: the search doesn't answer, so nothing is entered. `odd`: it answers about another payout, so nothing is either. `state`: this answer can't be entered for a payout that stands there.
  * `early`: it can still explain itself. `number`: the provider's number is missing, or is another payout's. `old`: the search was asked
  * too long ago. `changed`: the payout moved, or the search says something else, since the first of the two asked. Then their ask is over.
  */
-export type WrittenProblem = "off" | "down" | "state" | "early" | "number" | "old" | "changed";
+export type WrittenProblem = "off" | "down" | "odd" | "state" | "early" | "number" | "old" | "changed";
 export class WrittenRefused extends Error {
   override readonly name = "WrittenRefused";
   constructor(readonly problem: WrittenProblem) { super(problem); }
@@ -158,6 +158,9 @@ const HEARD_MS = 2 * MINUTE_MS;
 export async function coinflowSaid(tx: LedgerTx, answer: WrittenAnswer, asked: Stands, clock: Clock = systemClock): Promise<Asked> {
   const { payoutId: id, said, number } = answer, payout = await holdPayout(tx, id), now = new Date(clock.epochMs());
   const search = lastSearch(await callsOf(tx, id));
+  // The hour can have asked since the second look. Then nothing new is known of this one, and the ask still waits.
+  if (search?.answer === "down") throw new WrittenRefused("down");
+  if (search && isAnother(search.answer)) throw new WrittenRefused("odd");
   if (!search || search.answer !== asked.search || payout.state !== asked.state || payout.turn !== asked.turn) throw new WrittenRefused("changed");
   if (now.getTime() - search.at.getTime() > HEARD_MS) throw new WrittenRefused("old");
   const problem = await writtenProblem(tx, answer, clock), moves = movesWritten(asked.state, said);

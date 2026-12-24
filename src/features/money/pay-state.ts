@@ -25,6 +25,12 @@ export const wayFor = <T extends SavedWay>(ways: readonly T[], month: Month): T 
 /** Staff asked whether it is theirs, and they haven't said yes since. */
 export const unconfirmed = ({ confirmAskedAt, confirmedAt }: Pick<SavedWay, "confirmAskedAt" | "confirmedAt">) => !!confirmAskedAt && !(confirmedAt && confirmedAt >= confirmAskedAt);
 
+/** The newest way, when it is a wallet that staff can still ask its owner about: on their page they can say yes only to the newest one, and only while nothing else is wrong with it. Null when they were asked about it before. */
+export function asksAbout<T extends SavedWay & { kind: "bank" | "usdc" }>({ ways, under18, onHold, leaving }: Pick<Payee, "under18" | "onHold" | "leaving"> & { ways: readonly T[] }): T | null {
+  const way = newest(ways);
+  return way?.kind === "usdc" && !way.refusedAt && !way.confirmAskedAt && !under18 && !onHold && !leaving ? way : null;
+}
+
 export interface Payee {
   /** The payouts port is `off`. */
   off: boolean;

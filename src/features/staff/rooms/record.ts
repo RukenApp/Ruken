@@ -71,7 +71,7 @@ export async function roomLines(lines: RecordLine[]): Promise<RoomLine[]> {
   const makers = new Map(lines.flatMap(({ id, subjectKind, subjectId }) => subjectKind === FIX_ASK && subjectId?.startsWith("fix-") ? [[id, subjectId.slice(4)] as const] : [])), nameOf = await namesOf([...makers.values()]);
   return lines.map(({ id, at, actor, actorName, job, action, room, why, doneAlone, subjectKind, subjectId, subjectName, detail }) => ({
     id, at, actor, actorName, job, action, room, why, doneAlone,
-    about: makers.has(id) ? { kind: "maker_fix", name: nameOf(makers.get(id)!) } : subjectKind && { kind: subjectKind, name: subjectKind === "hold" ? holds.get(id)?.name ?? null : subjectKind === "switch" || subjectKind === "month" ? subjectId : subjectName ?? games.get(subjectId!) ?? (subjectKind === "how" ? howTitle(subjectId!) : null) },
+    about: makers.has(id) ? { kind: "maker_fix", name: nameOf(makers.get(id)!) } : subjectKind && { kind: subjectKind, name: subjectKind === "hold" ? holds.get(id)?.name ?? null : subjectKind === "switch" || subjectKind === "month" || subjectKind === "payday" ? subjectId : subjectName ?? games.get(subjectId!) ?? (subjectKind === "how" ? howTitle(subjectId!) : null) },
     ...(action === "staff.look_over" || action === "ai.spot_check") && { agreed: detail?.agreed === true },
     ...action === "owner.away" && { agreed: detail?.on === true },
     ...room === "ai" && detail?.cents !== undefined && { cents: Number(detail.cents) },

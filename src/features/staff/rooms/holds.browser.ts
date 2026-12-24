@@ -5,7 +5,7 @@ import { MONEY_WAIT_MS, type CodeProblem, type HeldBehind, type HoldAsk } from "
 export { default as HeldMoney } from "../money/HeldMoney.svelte";
 
 /** Money that is held: one game's share of a studio's month, or all of that month. */
-export interface HoldRow extends HeldBehind {
+export interface HeldMoneyRow extends HeldBehind {
   id: string;
   /** Null when it is the whole month. */
   game: string | null;
@@ -24,7 +24,7 @@ export interface HoldRow extends HeldBehind {
 }
 export interface HoldsView {
   now: number;
-  rows: HoldRow[];
+  rows: HeldMoneyRow[];
   /** Whether this person may end one. A Checker only holds. `two`: each of them takes two people whoever asks, so the page may say so. */
   can: boolean; two: boolean;
   /** The month whose pool gets money from fake plays, as 2027-04. */

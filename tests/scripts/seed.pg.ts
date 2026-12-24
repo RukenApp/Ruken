@@ -523,7 +523,7 @@ describe("the preview seed, on Postgres", () => {
       .toEqual([{ changedById: "seed-staff-owner", spent: 0, open: true }]);
     expect((await db.query(`SELECT name, off FROM "StaffSwitch"`)).rows).toEqual([{ name: "ai_game_check", off: false }]);
     expect((await db.query(`SELECT kind, "subjectId" FROM "StaffAsk" WHERE answer IS NULL ORDER BY kind`)).rows)
-      .toEqual([{ kind: "ban", subjectId: "seed-mod-held" }, { kind: "refund", subjectId: caseReported }]);
+      .toEqual([{ kind: "ban", subjectId: "seed-mod-held" }, { kind: "money_give_back", subjectId: moneyId("dispute") }, { kind: "refund", subjectId: caseReported }]);
     // Money's yes sends back a payment the preview's refunds know, and only a second refund asks.
     const { payload } = (await db.query(`SELECT payload FROM "StaffAsk" WHERE kind='refund'`)).rows[0];
     expect((await db.query(`SELECT c.id AS payment, c.cents, 'asked' AS reason FROM "MembershipCharge" c WHERE c."userId"=$1 AND c.provider='fake'
@@ -648,24 +648,26 @@ describe("the preview seed, on Postgres", () => {
     expect(rows).toEqual([1, 2, 3, 4, 5, 6].map(n => ({ userId: "seed-money-player-" + n, state: "ended", last: true, cancelled: n !== 2, back: n === 2 ? true : null, same: true })));
   });
 
-  it("asks in the shapes the staff's rooms write: a fix, a payday whose list has the hash of a real one, and two final months with their check", async () => {
+  it("asks in the shapes the staff's rooms write: a fix, a payday whose list has the hash of a real one, two final months with their check, and money to give back that waits for a yes", async () => {
     const asks = (await db.query(`SELECT kind, "subjectKind", "subjectId", payload, "askedById", answer::text, "answeredById", "doneAlone" FROM "StaffAsk" WHERE kind LIKE 'money%' ORDER BY "askedAt", id`)).rows;
-    const both = { askedById: "seed-staff-money", answer: "yes", answeredById: "seed-staff-owner", doneAlone: false }, alone = { ...both, subjectKind: null, subjectId: null };
+    const both = { askedById: "seed-staff-money", answer: "yes", answeredById: "seed-staff-owner", doneAlone: false };
     const checks = (await db.query(`SELECT id, period, "oursCents"::int AS cents FROM "MonthCheck" ORDER BY period`)).rows as { id: string; period: string; cents: number }[];
     const final = ({ id, period, cents }: typeof checks[number]) => ({ ...both, kind: "money_final", subjectKind: "month", subjectId: period, payload: {
       id, agrees: true, differences: [], oursCents: cents, theirsCents: cents, waitingCents: 0, waitingBackCents: 0, goneCents: 0, backCents: 0, waitingPayments: [], waitingRefunds: [], gone: [], back: [], first: [],
     } });
     expect(checks.map(({ period }) => period)).toEqual(["2026-08", "2026-09"]);
-    expect(asks).toEqual([final(checks[0]!), { ...alone, kind: "money_payday", payload: {} },
-      { ...both, kind: "money_fix", subjectKind: "money_fix", subjectId: "fix-" + moneyId("acorn"), payload: { makerUserId: moneyId("acorn"), cents: -1000, about: "2026-08", says: "We paid you for a sale in August that was only a test.", first: [moneyId("acorn")] } }, final(checks[1]!)]);
-    // Each has its two lines in the record, the ask before the yes, as the staff's rooms keep them.
+    const [{ buyer }] = (await db.query(`SELECT p."userId" AS buyer FROM "MoneyDispute" d JOIN "MoneyIn" m ON m.id=d."moneyInId" JOIN "ExtraPurchase" p ON p.id=m."sourceId"`)).rows;
+    expect(asks).toEqual([final(checks[0]!), { ...both, kind: "money_payday", subjectKind: "payday", subjectId: "2026-09-15", payload: { first: [] } },
+      { ...both, kind: "money_fix", subjectKind: "money_fix", subjectId: "fix-" + moneyId("acorn"), payload: { makerUserId: moneyId("acorn"), cents: -1000, about: "2026-08", says: "We paid you for a sale in August that was only a test.", first: [moneyId("acorn")] } }, final(checks[1]!),
+      { ...both, answer: null, answeredById: null, kind: "money_give_back", subjectKind: "dispute", subjectId: moneyId("dispute"), payload: { cents: 1999, first: [buyer, moneyId("kite")] } }]);
+    // Each that was answered has its two lines in the record, the ask before the yes, as the staff's rooms keep them. The one that waits has its first.
     const lines = (await db.query(`SELECT "actorId", job::text, action, room, "subjectId", why, detail FROM "StaffRecord" WHERE room = 'money' ORDER BY at, id`)).rows;
     const by = (ask: typeof asks[number], done: string, detail: object | null = null, asked: object | null = null) => [
       { actorId: "seed-staff-money", job: "money", action: "ask.make", room: "money", subjectId: ask.subjectId, why: whys[ask.kind], detail: asked },
       { actorId: "seed-staff-owner", job: "owner", action: done, room: "money", subjectId: ask.subjectId, why: null, detail },
     ];
-    const whys: Record<string, string> = { money_final: "It agrees with Coinflow.", money_payday: "August's pay.", money_fix: "A test sale was paid." };
-    expect(lines).toEqual([...by(asks[0], "month.final", { check: checks[0]!.id }), ...by(asks[1], "payday.approve"), ...by(asks[2], "money.fix", { cents: -1000 }, { cents: -1000 }), ...by(asks[3], "month.final", { check: checks[1]!.id })]);
+    const whys: Record<string, string> = { money_final: "It agrees with Coinflow.", money_payday: "August's pay.", money_fix: "A test sale was paid.", money_give_back: "The card's owner never made this payment." };
+    expect(lines).toEqual([...by(asks[0], "month.final", { check: checks[0]!.id }), ...by(asks[1], "payday.approve"), ...by(asks[2], "money.fix", { cents: -1000 }, { cents: -1000 }), ...by(asks[3], "month.final", { check: checks[1]!.id }), by(asks[4], "", null, { cents: 1999 })[0]!]);
     // The month, and then who, how much and which way: what H2's list is made of.
     const list = ["2026-08", `["${moneyId("kite")}",4445,"${moneyId("waykite")}"]`].join("\n");
     expect((await db.query(`SELECT "listHash" FROM "PayRun"`)).rows).toEqual([{ listHash: createHash("sha256").update(list).digest("hex") }]);

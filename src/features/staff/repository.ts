@@ -4,6 +4,7 @@ export * from "./store/team.ts";
 export * from "./store/first-week.ts";
 export * from "./store/how.ts";
 export * from "./store/asks.ts";
+export * from "./store/wallet-asks.ts";
 export * from "./store/appeals.ts";
 export * from "./store/refunds.ts";
 export * from "./store/desk.ts";

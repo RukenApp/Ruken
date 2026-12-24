@@ -57,6 +57,8 @@ export async function addFix(tx: LedgerTx, askId: string, fix: Fix, now: Date): 
 
 /** The ask for a payday. */
 export const PAYDAY_ASK = "money_payday";
+/** The ask to enter what the provider wrote about a payout nobody can explain. It is about that payout. */
+export const SAID_ASK = "money_said";
 /** The ask for a fix. One about a payment, a refund or a dispute that doesn't fit the books has it as its subject: this kind, and the id the daily job named. */
 export const FIX_ASK = "money_fix";
 /** The ask to make a month final. It is about that month, and keeps all that `checkMonth()` answered. */

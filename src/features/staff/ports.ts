@@ -25,3 +25,5 @@ export type * from "./rooms/fixes.ts";
 export type * from "./rooms/holds.ts";
 export type * from "./rooms/plays.ts";
 export type * from "./rooms/questions.ts";
+export type * from "./rooms/who-paid.ts";
+export type * from "./rooms/payments.ts";

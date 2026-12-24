@@ -15,6 +15,7 @@ const noAnswer = "Coinflow didn't answer. Try again.";
 const nothingMoved = "Nothing moved.";
 // Someone suspended, under 18 or with no bank waits longer than the next one.
 const owedAgain = "They're owed it again. It goes on the next payday they can be paid on.";
+const runsAgain = "Payday can run again. A list that was agreed to can go out within the hour.";
 const some = (n: number, one: string, more: string) => n === 1 ? `1 ${one}` : `${n.toLocaleString("en-US")} ${more}`;
 const people = (n: number) => some(n, "person", "people");
 const accounts = (n: number) => some(n, "account", "accounts");
@@ -61,7 +62,7 @@ export const words = {
         does: "We ask Coinflow once more before this counts." },
       cash_out: { ask: (who: string, amount: string) => `${who}: cash out ${amount} for Ruken?`, yes: "Yes, send it", no: "No, don't send it",
         does: "It comes out of Ruken's own share. What makers are owed can't be touched." },
-      payouts: { ask: (who: string) => `${who}: turn payouts back on?`, yes: "Yes, turn it on", no: "No, keep it off", does: "Payday can run again." },
+      payouts: { ask: (who: string) => `${who}: turn payouts back on?`, yes: "Yes, turn it on", no: "No, keep it off", does: runsAgain },
     },
   },
   // Ruken's money, and the way to every other money room.
@@ -86,7 +87,7 @@ export const words = {
     },
     lines: {
       asked: "Waits for a second yes", yours: "Needs your yes", none: "Nothing waiting", held: (n: number, amount: string) => `${n.toLocaleString("en-US")} held · ${amount}`,
-      disputes: (n: number) => `${some(n, "dispute", "disputes")} to answer`, cant: (n: number, amount: string) => `${people(n)} can't be paid yet · ${amount}`, due: "Ready to check and close", early: (day: string) => `Can close from ${day}`,
+      disputes: (n: number) => `${some(n, "dispute", "disputes")} to answer`, cant: (n: number, amount: string) => `${people(n)} can't be paid yet · ${amount}`, due: "Ready to check and close", start: "Ready to start", early: (day: string) => `Can close from ${day}`,
       ready: (amount: string) => `${amount} ready`, questions: (n: number) => `${some(n, "question", "questions")} to answer`, closed: (day: string) => `Final since ${day}`,
     },
     // What the books couldn't take in, and what to do about each. `why` and `todo` have the same keys.
@@ -214,13 +215,13 @@ export const words = {
       seen: (why: string) => `You said why: ${why}. It's in the record. The name hides again when you leave this page.` },
   },
   payday: {
-    title: (day: string) => `Payday, ${day}`, line: (least: string, owed: string) => `This pays everyone owed ${least} or more: ${owed} is owed in all.`, closed: (month: string, day: string) => `${month} closed on ${day}.`,
+    name: "Payday", title: (day: string) => `Payday, ${day}`, line: (least: string, owed: string) => `This pays everyone owed ${least} or more: ${owed} is owed in all.`, closed: (month: string, day: string) => `${month} closed on ${day}.`,
     start: "Start payday", starting: "Asking Coinflow…", again: "Start it again", notYet: (month: string) => `Payday can start once ${month} is final.`, nobody: "Nobody can be paid this time.",
     toPay: "To pay", sent: "Sent", paid: "Paid", people, held: "Held", notIn: "Not in this payday", next: "Waits for next month", under: (n: number, least: string) => `${people(n)} owed under ${least}`, cant: "Can't be paid yet",
     look: {
       title: "Look at these first", line: "They may be fine. You decide.", none: "Nothing looks odd.",
       young: (game: string, amount: string) => `${game}'s share: ${amount}`, youngLine: "Over half of its paid hours came from accounts under 30 days old.", plays: "See the plays",
-      wallet: (name: string) => `${name} changed their wallet`, walletLine: (day: string) => `They saved it on ${day}, just before the 10th.`, confirm: "Ask them to confirm", asked: (name: string) => `We asked ${name} to confirm their new wallet.`,
+      wallet: (name: string) => `${name} changed their wallet`, firstWallet: (name: string) => `${name} added a wallet`, walletLine: (day: string) => `They saved it on ${day}, just before the 10th.`, confirm: "Ask them to confirm", asked: (name: string) => `We asked ${name} to confirm their new wallet.`,
       big: (name: string, amount: string) => `${name}: ${amount}`, bigLine: "That's over 5 times their last pay.",
     },
     how: "How they asked to be paid", bank: "Cash to a bank", wallet: "USDC to a wallet", way: (n: number, amount: string) => `${people(n)} · ${amount}`, all: (n: number) => `See all ${n.toLocaleString("en-US")}`, allTitle: (n: number) => `All ${n.toLocaleString("en-US")}`,
@@ -232,7 +233,16 @@ export const words = {
     stop: "Stop this payday", stopAsk: "Stop this payday?", stopLine: `Nobody else is paid until someone starts it again. One that's on its way can't be called back. Say why. ${inRecord}`, stopGo: "Stop payday",
     stopped: "Stopped", stoppedBy: (name: string, why: string) => `Stopped by ${name}: "${why}"`, nobodyPaid: "Nobody was paid.", somePaid: (n: number) => `${people(n)} got their pay sent first. The rest is still owed.`,
     short: "Coinflow doesn't hold enough", shortLine: (has: string, needs: string) => `It has ${has} ready, and this payday needs ${needs}. Nobody else is paid until there's enough.`,
-    wrong: { month: "No month is final yet.", open: "This payday was already started.", coinflow: noAnswer, changed: "The list changed since you saw it. Look at it again." },
+    wrong: { month: "No month is final yet.", open: "This payday was already started.", coinflow: noAnswer, changed: "The list changed since you saw it. Look at it again.",
+      odd: "Coinflow refused somebody before, and now it answers about another payout. Nothing was started. Write to Coinflow first.",
+      old: "Coinflow took too long, so nothing was started. Press again, and it goes on from there." },
+    /** Said before a second list, and after one was made. */
+    refused: (n: number) => `${people(n)} had their bank or wallet refused on the last list. If Coinflow refuses it again, they have to add another one.`,
+    notAsked: (n: number) => `Coinflow said nothing new about ${people(n)}, so the list goes by what it said last.`,
+    onWay: (n: number) => `${some(n, "payout is", "payouts are")} on the way and can't be called back.`, twice: "Coinflow refused them twice, so ask it why first.", missed: "They can't be paid now.",
+    /** Whys that Ruken writes in the record. */
+    pay: (month: string) => `${month}'s pay.`, replaced: (month: string) => `The list for ${month} took its place`, tookBack: "It was taken back",
+    before: "Other lists", states: { asked: "Waits for a second yes", approved: "Not all sent yet", done: "Done", stopped: "Stopped" },
     failed: (n: number, amount: string) => `${n.toLocaleString("en-US")} didn't go through · ${amount}`, failedLine: "Their money stays safe and goes on the next payday once they fix it.", seeCant: "See who can't be paid",
     why: { bank: "The bank said no.", wallet: "It didn't get to the wallet.", person: "Coinflow can't pay this person.", other: "Coinflow said no.", short: "Coinflow didn't hold enough.", returned: "The bank sent it back.", never: "It was never sent." },
     leftOut: { stopped: "Payday stopped", suspended: "Suspended", way: "No good bank or wallet now", confirm: "New wallet not confirmed", check: "Coinflow has to check them again", tax: "Tax form needs fixing", nothing: "Nothing owed any more" },
@@ -244,6 +254,14 @@ export const words = {
       arrivedLine: "It counts as paid.", neverLine: owedAgain, backLine: "They're owed it again. They fix their bank or wallet first.",
       number: "Coinflow's number for this payout", noNumber: "Type Coinflow's number first.", why: "What did it write?", go: askYes, asked: "Asked for a second yes.", down: `${noAnswer} Nothing was written down.`,
       changed: "Coinflow's answer changed since this was asked, so it doesn't count. Look at it again.", done: `Written down. ${recorded}`,
+      old: "That took too long. Press again.", badNumber: "That isn't a number Coinflow gave for this payout. Check it.", gave: (number: string) => `Coinflow's number: ${number}`, open: "Open the payout",
+      odd: "Coinflow answered about another payout, so nothing was written down. Write to Coinflow about it.",
+      /** What Coinflow's search said last. Both people read it, because what they write down can say something else. */
+      search: {
+        none: "Coinflow's search doesn't find it.", sent: "Coinflow's search still says it was sent.", paid: "Coinflow's search still says it was paid.",
+        failed: "Coinflow's search says it failed.", returned: "Coinflow's search says it came back.", stuck: "Coinflow's search says it failed, but not that the money is back.",
+      },
+      held: (number: string) => `Coinflow gave us a number for this payout, and it gives one when it takes a payout: ${number}`,
     },
   },
   who: {
@@ -258,7 +276,7 @@ export const words = {
     },
     /** For `check-no`, when Coinflow never checked them. */
     notChecked: "Coinflow hasn't checked who they are yet",
-    confirm: "Ask them to confirm", confirmed: (name: string) => `We asked ${name} to confirm their new wallet. They aren't paid until they do.`, already: "We asked them already.",
+    confirm: "Ask them to confirm", confirmed: (name: string) => `We asked ${name} to confirm their new wallet. They aren't paid until they do.`, already: "We asked them already.", search: "Search by name", nobody: "Nobody here.",
     gone: "These people left Ruken and couldn't be paid. We still owe it.", goneOne: "Someone who left", open: "Open", failed: "The list didn't load",
   },
   cashOut: {
@@ -280,7 +298,7 @@ export const words = {
   /** Set up's payouts switch, in the shape of `setUp.switches` in ../staff. `theySee` takes what ../money says while it's off. */
   payouts: {
     title: "Payouts", line: "Payday can run", ask: "Turn payouts off?", off: "Payday can't run. Nobody loses money: it waits. One that's on its way can't be called back.",
-    back: "Turn payouts back on?", on: "Payday can run again.", theySee: (says: string) => `Makers see: "${says}"`, two: "Turning sign-ups, buying or payouts back on needs a second yes.",
+    back: "Turn payouts back on?", on: runsAgain, theySee: (says: string) => `Makers see: "${says}"`, two: "Turning sign-ups, buying or payouts back on needs a second yes.",
   },
   /** Money rights for one person on staff. */
   tick: {

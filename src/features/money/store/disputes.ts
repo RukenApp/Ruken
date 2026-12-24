@@ -156,10 +156,10 @@ async function moveDispute(tx: LedgerTx, theirs: ProviderDispute, paid: MoneyIn,
   } else if (state === "won") {
     await postEntry(tx, { ...entry, key: `${key}:won`, lines: [["coinflow:held", cents], ["bank:disputed", -cents]] });
   }
-  // It is ours that the provider has, when one was sent and nobody was sure of it.
-  const fight = state === "answered" ? await unknownFight(ours.id, tx) : null;
+  // An answer to fight was sent and nobody was sure of it. It is ours that the provider has, or the bank has decided and nobody will ever ask about it again. Either way the dispute shows what was sent.
+  const fight = await unknownFight(ours.id, tx);
   if (fight) await tx.disputeFight.update({ where: { id: fight.id }, data: { state: "done" } });
-  await tx.moneyDispute.update({ where: { id: ours.id }, data: { state, turn, feeCents, ...(state !== "answered" && { endedAt: now }), ...fight && { answer: "fight", answeredAt: fight.at } } });
+  await tx.moneyDispute.update({ where: { id: ours.id }, data: { state, turn, feeCents, ...(state !== "answered" && { endedAt: now }), ...fight && !ours.answer && { answer: "fight", answeredAt: fight.at } } });
   return "posted";
 }
 
@@ -287,7 +287,7 @@ export const keepFight = (id: string) => prisma().$transaction(async tx => {
     return true;
   }
   // The daily job can have heard of it first.
-  return dispute?.answer === "fight" && dispute.answeredAt?.getTime() === at.getTime();
+  return dispute?.state === "answered" && dispute.answer === "fight" && dispute.answeredAt?.getTime() === at.getTime();
 });
 
 /** It was answered, or it has ended, so nobody can agree to give it back any more. `sending`: the provider may have an answer to fight it. */

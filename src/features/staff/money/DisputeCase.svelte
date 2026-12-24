@@ -6,6 +6,7 @@
   import Card from "../../../lib/ui/Card.svelte";
   import FieldError from "../../../lib/ui/FieldError.svelte";
   import { giveFocus } from "../../../lib/ui/give-focus.ts";
+  import Row from "../../../lib/ui/Row.svelte";
   import TextArea from "../../../lib/ui/TextArea.svelte";
   import Tile from "../../../lib/ui/Tile.svelte";
   import Toast from "../../../lib/ui/Toast.svelte";
@@ -84,6 +85,7 @@
       {#if shown.game}<p>{shown.game}</p>{/if}
       <p>{know}</p>
       {#if shown.played !== null}<p class="hint">{w.today}</p>{/if}
+      <div><Row icon="card" title={w.payment} href="/staff/money/payments/{shown.payment}" /></div>
     </Tile>
     {#if shown.answered?.words}
       <Tile title={w.answer}><p class="said">{shown.answered.words}</p><p class="hint">{w.sentBy(shown.answered.who ?? words.shell.left, day(shown.answered.at))}</p></Tile>

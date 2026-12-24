@@ -87,7 +87,7 @@ export async function disputeRoom(access: Access, id: string, clock: Clock = sys
   const name = await namesOf(buyerId ? [buyerId] : []), line = answer && answeredAt ? (await linesSince(["dispute.fight", "dispute.give_back"], answeredAt)).find(({ subjectId }) => subjectId === id) : undefined;
   const loss = state === "won" ? null : state === "lost" ? await lossOf(id) : await lossNow(id, now), stands = open && can ? await standsFor(access, found, now) : { own: false, alone: false };
   return {
-    now: now.getTime(), id, name: buyerId && name(buyerId), cents, thing, game, state, by: respondBy.toISOString(), reason, paidAt: paidAt.toISOString(), played: buyerId ? await playedFrom(buyerId, gameId, paidAt, until) : null,
+    now: now.getTime(), id, payment: found.moneyInId, name: buyerId && name(buyerId), cents, thing, game, state, by: respondBy.toISOString(), reason, paidAt: paidAt.toISOString(), played: buyerId ? await playedFrom(buyerId, gameId, paidAt, until) : null,
     answer, answered: answer && answeredAt && { at: answeredAt.toISOString(), who: line?.actorName ?? null, words: answer === "fight" ? line?.why ?? null : null },
     losing: loss && await placesOf(loss), fee: await disputeFee(id), turned: turn > (state === "lost" ? 1 : 0), can, own: stands.own, alone: stands.alone,
     ask: (await giveBackAsks(access, id))[0] ?? null,

@@ -1,0 +1,101 @@
+import { systemClock } from "../../../lib/clock.ts";
+import type { AppRoot } from "../../../lib/server/root.ts";
+import { pickMoneyDeskWords } from "../../../lib/words/moneydesk/index.ts";
+import { pickStaffWords } from "../../../lib/words/staff/index.ts";
+import { empty } from "../../actions/actions.ts";
+import { GameError } from "../../games/games.ts";
+import { askAbout, coinflowSaid, lostPayouts, SAID_ASK, searchedOf, standsAt, WrittenRefused, writtenProblem, type LostPayout, type Stands, type WrittenAnswer, type WrittenProblem } from "../../money/money.ts";
+import { namesOf } from "../../record/record.ts";
+import { may } from "../jobs.ts";
+import { aloneWith, askAboutMoney, keepSaved, openAsks, stillHere, takeStanding, type Ask, type AskTx } from "../repository.ts";
+import { ASK_WHY_LONGEST, type CoinflowSays } from "./asks.browser.ts";
+import { isCodeProblem, noCode, saidAsks, typedCode, yesTo } from "./asks.ts";
+import type { LostPay, PayoutAnswer } from "./lost-pay.browser.ts";
+import { pressOf, refusal } from "./record.ts";
+import { only, typedIn } from "./safety.ts";
+import type { Access, PressRun } from "./shell.ts";
+
+// A payout nobody can explain. Somebody writes to Coinflow, and two people then enter what it answered. Nothing here sends money, and Coinflow is asked right before each of the two presses.
+
+const { shell, secondYes } = pickStaffWords("en"), { payday: { lost: w } } = pickMoneyDeskWords("en");
+/** What Coinflow can have answered, as a press names it and as the books do. */
+const SAID: Record<CoinflowSays, WrittenAnswer["said"]> = { arrived: "arrived", not_sent: "never-sent", came_back: "came-back" };
+const saysOf = (said: unknown) => (Object.keys(SAID) as CoinflowSays[]).filter(one => SAID[one] === said);
+const isSays = (typed: unknown): typed is CoinflowSays => typeof typed === "string" && Object.hasOwn(SAID, typed);
+
+const WHY: Record<WrittenProblem, string> = { off: w.down, down: w.down, odd: w.odd, state: shell.fresh, early: shell.fresh, number: w.badNumber, old: w.old, changed: w.changed };
+function writtenOver(cause: unknown): never {
+  throw cause instanceof WrittenRefused ? new GameError(WHY[cause.problem], 409) : cause;
+}
+const isSame = (one: Stands, other: Stands) => one.state === other.state && one.turn === other.turn && one.search === other.search;
+
+/** What an ask keeps: the answer, and how the payout stood when it was asked. */
+function kept({ about, payload }: Ask): { answer: WrittenAnswer; stands: Stands } {
+  const { said, number, stands } = payload as Omit<WrittenAnswer, "payoutId"> & { stands: Stands };
+  return { answer: { payoutId: about, said, number }, stands };
+}
+/** What an ask says Coinflow answered, for whoever reads it. */
+export function saidOf({ payload }: Ask): { said: CoinflowSays; number: string | null } {
+  return { said: saysOf(payload.said)[0] ?? "arrived", number: typeof payload.number === "string" ? payload.number : null };
+}
+/** Asks Coinflow once more, right before the yes and outside its transaction. Answers why the ask is over, when Coinflow says something else by now or the payout stands somewhere else. */
+export async function saidOver(ask: Ask, root: AppRoot): Promise<string | null> {
+  return isSame(await askAbout(root, ask.about).catch(writtenOver), kept(ask).stands) ? null : w.changed;
+}
+/** Enters it, in the transaction of the yes. */
+export async function enterSaid(tx: AskTx, ask: Ask): Promise<void> {
+  const { answer, stands } = kept(ask);
+  await coinflowSaid(tx, answer, stands).catch(writtenOver);
+}
+
+const STANDS = { sending: "asking-coinflow", sent: "asking-coinflow", paid: "arrived", failed: "not-sent", returned: "came-back" } as const satisfies Record<LostPayout["state"], LostPay["state"]>;
+async function cardsOf(access: Access, rows: readonly LostPayout[]): Promise<LostPay[]> {
+  if (!rows.length) return [];
+  const { staff, userId } = access, moves = may(staff.job, staff.ticks, "money_move"), asks = await saidAsks(access), name = await namesOf(rows.map(row => row.userId)), searched = await searchedOf(rows.map(({ id }) => id));
+  return Promise.all(rows.map(async (row): Promise<LostPay> => {
+    const ask = asks.find(({ payout }) => payout === row.id) ?? null;
+    return { id: row.id, name: name(row.userId), cents: row.cents, since: row.sentAt.toISOString(), reason: row.reason, ...searched(row.id), ask, state: ask ? "asked" : row.lost ? "asking-coinflow" : STANDS[row.state],
+      can: moves && !ask ? row.can.flatMap(saysOf) : [], alone: moves && await aloneWith(["money_move"], { writer: "", reporters: [row.userId, userId] }) };
+  }));
+}
+/** Every payout nobody can explain, those whose answer was written down lately, and `picked`. With `picked` alone, only that one. */
+export const lostPays = async (access: Access, picked: string | null, alone = false): Promise<LostPay[]> => alone && !picked ? [] : cardsOf(access, await lostPayouts({ picked: picked ?? undefined, alone }));
+
+/**
+ * Asks Coinflow about a payout again, `{ look: true }`, or enters what it wrote, `{ coinflowSays, reference, why, code, alone }`, which asks for a second yes. `reference` is Coinflow's own number
+ * for the payout, and null for one that was never sent. Someone alone says yes with the same press. Either way Coinflow is asked first, and what it says is written down and can move the payout.
+ */
+export const pressPayout: PressRun = async (access, fields, { params: { payout: id = "" }, locals: { root } }) => {
+  const { staff, userId } = access, { coinflowSays: says, alone } = fields, look = fields.look === true && only(fields, "look");
+  const why = typedIn(fields.why, ASK_WHY_LONGEST), code = typedCode(fields.code, root), number = says === "not_sent" ? null : typedIn(fields.reference, 200);
+  if (!look && (!isSays(says) || !why || !code || typeof alone !== "boolean" || (says === "not_sent" ? fields.reference !== null : !number) || !only(fields, "coinflowSays", "reference", "why", "code", "alone"))) return empty(400);
+  const no = refusal(await takeStanding(userId));
+  if (no) return no;
+  const before = await standsAt(id), pay = async () => (await lostPays(access, id, true))[0] ?? null;
+  if (!before || !await stillHere(staff)) return empty(404);
+  const refused = async (text: string) => Response.json({ says: text, pay: await pay() }, { status: 409 });
+  // Coinflow isn't asked again for a press that was sent twice.
+  if (!look && (await openAsks([SAID_ASK], id)).length) return refused(secondYes.already);
+  try {
+    const stands = await askAbout(root, id);
+    if (look) {
+      const line = { actor: "person", actorId: userId, job: staff.job, doneAlone: false, at: new Date(systemClock.epochMs()), action: "payout.look", room: "money", subjectKind: "payout", subjectId: id, detail: { state: stands.state } } as const;
+      return await keepSaved(staff, line) ? Response.json({ pay: await pay(), same: isSame({ ...before, ...before.search === "down" && { search: stands.search } }, stands) } satisfies PayoutAnswer) : empty(404);
+    }
+    // That explained it, so there is nothing left to write down.
+    if (before.state !== stands.state) return refused(w.changed);
+    const [row] = await lostPayouts({ picked: id, alone: true }), answer: WrittenAnswer = { payoutId: id, said: SAID[says as CoinflowSays], number };
+    if (!row) return empty(404);
+    const made = await askAboutMoney({ staff, press: { ...pressOf(access), why: why! } }, { kind: SAID_ASK, subject: { kind: "payout", id }, why: why!, room: "money", detail: { said: answer.said } }, async tx => {
+      const problem = await writtenProblem(tx, answer);
+      if (problem) throw new WrittenRefused(problem);
+      return { said: answer.said, number, stands: { ...stands }, cents: row.cents, first: [row.userId] };
+    }, { code: code!, ...alone === true && { alone: ask => yesTo(access, ask, SAID_ASK, root) } });
+    if (made.no !== null) return made.no === "missing" ? empty(404) : isCodeProblem(made.no) ? noCode(made.no) : refused(secondYes.already);
+    return Response.json({ pay: await pay(), done: made.done } satisfies PayoutAnswer);
+  } catch (cause) {
+    if (cause instanceof WrittenRefused) return refused(WHY[cause.problem]);
+    if (cause instanceof GameError && cause.status === 409) return refused(cause.message);
+    throw cause;
+  }
+};

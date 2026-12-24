@@ -473,6 +473,19 @@ describe("an answer", () => {
     }
   });
 
+  it("to fight that nobody was sure of is over, and shown, once the daily job hears what the bank decided", async () => {
+    for (const state of ["won", "lost"] as const) {
+      const { sale, id } = await opened(), at = now();
+      await fight(id, "unsure");
+      asked = [];
+      clock.advance(60_000);
+      await run([dispute(sale, state)]);
+      expect(await ours(sale)).toMatchObject({ state, answer: "fight", answeredAt: at });
+      expect((await db.disputeFight.findFirstOrThrow({ where: { disputeId: id } })).state).toBe("done");
+      expect([await fight(id), asked]).toEqual(["over", []]);
+    }
+  });
+
   it("goes nowhere while the provider doesn't say what it has, or the bank has decided", async () => {
     const { sale, id } = await opened(), before = await ours(sale);
     await fight(id, "unsure");

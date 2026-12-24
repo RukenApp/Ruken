@@ -1,11 +1,12 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
   import { SetUp, type LookKey, type LooksView, type SetUpView, type SwitchAsk, type SwitchRow } from "../features/staff/staff.browser.ts";
+  import { pickMoneyWords } from "../lib/words/money/index.ts";
   import { pickSiteWords } from "../lib/words/site/index.ts";
   import { pickStoreWords } from "../lib/words/store/index.ts";
   const { Story } = defineMeta({ title: "Staff" });
-  const onback = () => {}, onagain = async () => {}, closed = { ...pickSiteWords("en").closed, buying: pickStoreWords("en").paused }, checkedAt = Date.parse("2026-12-17T18:00Z");
-  const names = ["sign_ups", "buying", "new_games", "ai_game_check", "ai_send_back", "ai_auto_hide"] as const;
+  const onback = () => {}, onagain = async () => {}, closed = { ...pickSiteWords("en").closed, buying: pickStoreWords("en").paused, payouts: pickMoneyWords("en").page.paused }, checkedAt = Date.parse("2026-12-17T18:00Z");
+  const names = ["sign_ups", "buying", "payouts", "new_games", "ai_game_check", "ai_send_back", "ai_auto_hide"] as const;
   const off = { at: "2026-12-17T16:10Z", by: "Theo", why: "Too much at once" }, switches: SwitchRow[] = names.map(name => ({ name, off: null }));
   const stopped = (...which: SwitchRow["name"][]) => switches.map(row => which.includes(row.name) ? { ...row, off } : row);
   const ask: SwitchAsk = { id: "s".repeat(24), kind: "sign_ups", about: { id: "", name: null }, by: "Theo", mine: false, why: "It is quiet again.", at: "2026-12-17T17:40Z", seat: "second" };
@@ -39,6 +40,9 @@
 <Story asChild name="SetUp second yes"><SetUp {closed} {onback} {onagain} view={{ ...view, switches: stopped("sign_ups"), asks: [ask] }} /></Story>
 <Story asChild name="SetUp two asks"><SetUp {closed} {onback} {onagain} view={{ ...view, switches: stopped("sign_ups", "buying"), asks: [ask, { ...ask, id: "b".repeat(24), kind: "buying", why: "Refunds are fixed." }] }} /></Story>
 <Story asChild name="SetUp turning off buying"><SetUp {closed} {onback} {onagain} {view} sample={{ asking: "buying", reason: "broken" }} /></Story>
+<Story asChild name="SetUp turning off payouts"><SetUp {closed} {onback} {onagain} {view} sample={{ asking: "payouts", reason: "broken" }} /></Story>
+<Story asChild name="SetUp payouts waits for a yes"><SetUp {closed} {onback} {onagain} view={{ ...view, switches: stopped("payouts"), asks: [{ ...ask, kind: "payouts", why: "Coinflow answers again." }] }} /></Story>
+<Story asChild name="SetUp nobody is paid yet"><SetUp {closed} {onback} {onagain} view={{ ...view, switches: switches.filter(({ name }) => name !== "payouts") }} /></Story>
 <Story asChild name="SetUp nothing sold yet"><SetUp {closed} {onback} {onagain} view={{ ...view, sells: false }} /></Story>
 <Story asChild name="SetUp alone"><SetUp {closed} {onback} {onagain} view={{ ...view, solo: true, switches: stopped("sign_ups"), asks: [{ ...ask, mine: true, seat: "alone" }] }} /></Story>
 <Story asChild name="SetUp new posts wait"><SetUp {closed} {onback} {onagain} view={{ ...view, looks: { ...looks, owner: true } }} /></Story>

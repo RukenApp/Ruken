@@ -81,7 +81,7 @@ beforeEach(async () => {
 });
 
 it("has every switch on until someone turns it off, and says who did, when and why", async () => {
-  expect((await room()).switches).toEqual((["sign_ups", "buying", "new_games", "ai_game_check", "ai_send_back", "ai_auto_hide"] as const).map(name => ({ name, off: null })));
+  expect((await room()).switches).toEqual((["sign_ups", "buying", "payouts", "new_games", "ai_game_check", "ai_send_back", "ai_auto_hide"] as const).map(name => ({ name, off: null })));
   for (const [name, body, why] of [["ai_send_back", { off: true, reason: "broken" }, "Something is broken"], ["ai_auto_hide", { off: true, reason: "other", why: " It hid a joke. " }, "It hid a joke."]] as const) {
     const { switches } = await (await press(name, body)).json() as SetUpView;
     expect(switches.find(one => one.name === name)!.off).toEqual({ at: expect.any(String), by: "lead", why });
@@ -101,7 +101,7 @@ it("refuses a press with no reason, a reason nobody offered, or a switch there i
     { off: false, reason: "flood" }, { off: false, why: "It works." }, { off: "yes", reason: "flood" }, { off: true, reason: "flood", more: 1 }])
     expect((await press("new_games", body)).status, JSON.stringify(body)).toBe(400);
   expect((await press("sign_ups", { off: false })).status, "asking needs a why").toBe(400);
-  for (const name of ["payouts", "toString", ""]) expect((await press(name as SwitchKey, { off: true, reason: "flood" })).status).toBe(404);
+  for (const name of ["cash_out", "toString", ""]) expect((await press(name as SwitchKey, { off: true, reason: "flood" })).status).toBe(404);
   expect((await press("new_games", { off: true, reason: "flood" }, "checker")).status).toBe(404);
   expect([await db.staffSwitch.count(), await lines()]).toEqual([0, []]);
 });
@@ -241,7 +241,7 @@ it("closes joining, for someone halfway too, until a second person says yes", as
   expect([await desk("owner"), await desk("lead"), await desk("checker")]).toEqual([["sign_ups"], [], []]);
   expect((await answer(asked.asks[0]!.id, { do: "yes" }, "owner")).status).toBe(200);
   expect((await join("signup")).outcome).toBe("nobday");
-  expect(await room()).toMatchObject({ asks: [], switches: [{ name: "sign_ups", off: null }, {}, {}, {}, {}, {}] });
+  expect(await room()).toMatchObject({ asks: [], switches: [{ name: "sign_ups", off: null }, {}, {}, {}, {}, {}, {}] });
   expect((await lines()).map(([action, who, , , alone]) => [action, who, alone])).toEqual([
     ["switch.off", "job-lead", false], ["ask.make", "job-lead", false], ["switch.on", "job-owner", false]]);
 });
@@ -328,6 +328,35 @@ it("takes one answer when two people answer the ask to sell again at once", asyn
       if (said === "no") await db.staffSwitch.deleteMany();
     }
   } finally { await db.staffMember.update({ where: { userId: second }, data: { endedAt: new Date() } }); }
+});
+
+it("stops payouts with one press, and lets them go again only with a second yes", async () => {
+  const payoutsOff = async () => (await room()).switches.some(({ name, off }) => name === "payouts" && !!off);
+  expect((await press("payouts", { off: true, reason: "broken" }, "checker")).status).toBe(404);
+  expect((await press("payouts", { off: true, reason: "broken" })).status).toBe(200);
+  // This is the row that the hour of payday reads before it sets any money aside.
+  expect(await db.staffSwitch.findUniqueOrThrow({ where: { name: "payouts" } })).toMatchObject({ off: true, byId: "job-lead" });
+  expect((await press("payouts", { off: false })).status, "asking needs a why").toBe(400);
+  const { asks } = await (await press("payouts", { off: false, why: "Coinflow answers again." })).json() as SetUpView, { id } = asks[0]!;
+  expect(asks).toMatchObject([{ kind: "payouts", seat: "own", about: { id: "" } }]);
+  expect((await answer(id, { do: "yes" }, "lead")).status).toBe(404);
+  expect(await payoutsOff()).toBe(true);
+  expect((await answer(id, { do: "yes" }, "owner")).status).toBe(200);
+  expect(await payoutsOff()).toBe(false);
+  expect(await lines()).toEqual([
+    ["switch.off", "job-lead", "payouts", "Something is broken", false], ["ask.make", "job-lead", "payouts", "Coinflow answers again.", false], ["switch.on", "job-owner", "payouts", null, false]]);
+});
+
+it("has no switch for payouts where nobody can be paid, and nobody asks for it there", async () => {
+  await db.staffAsk.create({ data: { kind: "payouts", subjectKind: "switch", subjectId: "payouts", why: "It works.", askedById: "job-owner", askedAt: new Date() } });
+  expect((await room()).asks).toMatchObject([{ kind: "payouts", why: "It works." }]);
+  root.auth.production = true;
+  try {
+    expect((await room()).asks).toEqual([]);
+    expect((await room()).switches.map(({ name }) => name)).not.toContain("payouts");
+    for (const body of [{ off: true, reason: "flood" }, { off: false, why: "It works." }]) expect((await press("payouts", body)).status).toBe(404);
+    expect(await db.staffSwitch.count()).toBe(0);
+  } finally { root.auth.production = false; }
 });
 
 it("says that nothing is sold in production, where the switch opens nothing", async () => {

@@ -544,7 +544,8 @@ describe("what the provider answers in writing", () => {
     expect([(await theOne()).state, await whereMoneyIs()]).toEqual(["returned", "owed"]);
   });
 
-  it("wants a number, and not another payout's", async () => {
+  /** The same with another payout that was sent, and that one's number. */
+  async function lostOfTwo() {
     await agreed(2);
     let other = "";
     onSend = one => {
@@ -553,11 +554,27 @@ describe("what the provider answers in writing", () => {
       return sent(one);
     };
     await quietly(() => hour(PAYDAY));
-    const { id } = await db.payout.findFirstOrThrow({ where: { state: "sending" } }), now = after(DAY + 1), asked = await ask(id, now);
+    return { id: (await db.payout.findFirstOrThrow({ where: { state: "sending" } })).id, other };
+  }
+
+  it("wants a number, and not another payout's", async () => {
+    const { id, other } = await lostOfTwo(), now = after(DAY + 1), asked = await ask(id, now);
     for (const number of [null, "", "two words", other]) {
       expect(await asRequest(db, () => inLedger(tx => coinflowSaid(tx, { payoutId: id, said: "arrived", number }, asked, at(now)))).catch(refusal), String(number)).toBe("number");
     }
     expect((await asRequest(db, () => standsAt(id)))?.state).toBe("sending");
+  });
+
+  it.each(["down", "odd"] as const)("isn't entered when a look between the second one and the yes hears nothing about it, and says so: %s", async heard => {
+    const { id, other } = await lostOfTwo(), now = after(DAY + 1), asked = await ask(id, now);
+    const yes = () => asRequest(db, () => inLedger(tx => coinflowSaid(tx, { payoutId: id, said: "never-sent", number: null }, asked, at(now)))).catch(refusal);
+    onFind = () => heard === "down" ? DOWN : { id: other, status: "paid" };
+    await quietly(async () => expect(await ask(id, now).catch(refusal)).toBe(heard));
+    expect([await yes(), (await db.payout.findUniqueOrThrow({ where: { id } })).state]).toEqual([heard, "sending"]);
+    // Nothing new is known, so the same answer counts as soon as the search is about this one again.
+    finding("none");
+    await ask(id, now);
+    expect(await yes()).toBe("failed");
   });
 
   it("isn't entered when the search says something else at the second press, or says what became of it", async () => {

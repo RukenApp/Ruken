@@ -2,9 +2,10 @@ import { listingReasons, reasonsFor, type Fix } from "../checks/checks.browser.t
 import { csvCell, csvFile } from "../../lib/csv.ts";
 import type { StaffWords } from "../../lib/words/staff/index.ts";
 import { pickGetHelpWords } from "../../lib/words/gethelp/index.ts";
+import { pickMoneyDeskWords } from "../../lib/words/moneydesk/index.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickMoneyWords } from "../../lib/words/money/index.ts";
-import { dollars, monthOf, pageReasons } from "./views.ts";
+import { dayOf, dollars, monthOf, pageReasons } from "./views.ts";
 import type { RecordLine, RecordShow } from "../record/record.browser.ts";
 import { SECOND_YES } from "./rooms/asks.browser.ts";
 
@@ -12,7 +13,7 @@ import { SECOND_YES } from "./rooms/asks.browser.ts";
 
 /** A line as the server hands it out. It has names and codes, and no id but its own. */
 export type RoomLine = Pick<RecordLine, "id" | "at" | "actor" | "actorName" | "job" | "action" | "room" | "why" | "doneAlone"> & {
-  /** `name` is the person or game, the game a post is on, a switch's key, or a month as 2026-11. It is null when that is gone. */
+  /** `name` is the person or game, the game a post is on, a switch's key, a month as 2026-11, or a payday as 2026-12-15. It is null when that is gone. */
   about: { kind: string; name: string | null } | null;
   /** The job or the tick a line about the team gave or took, as its code. */
   gave?: string;
@@ -63,7 +64,7 @@ export const DID = {
   "staff.add": "added", "staff.job": "job", "staff.reset": "reset", "staff.pause": "paused", "staff.let_back": "letIn", "staff.alone": "alone", "staff.end": "tookOff",
   "staff.tick": "ticked", "staff.untick": "unticked", "staff.put_back": "returned", "staff.look_over": "agreed",
   "practice.call": "practised", "how.edit": "page", "how.take": "tookChange", "how.leave": "leftChange", "refund.done": "refund", "refund.also": "refundToo", "refund.refused": "refundNo", "refund.ask": "asked", "owner.away": "away",
-  "month.check": "monthChecked", "month.file": "savedBooks", "month.final": "monthClosed", "dispute.fight": "disputeFought", "dispute.give_back": "disputeGiven", "money.fix": "moneyFixed", "hold.make": "moneyHeld", "hold.pay": "moneyLetGo", "hold.fake": "moneyFake", "question.answer": "moneyAnswered",
+  "month.check": "monthChecked", "month.file": "savedBooks", "month.final": "monthClosed", "dispute.fight": "disputeFought", "dispute.give_back": "disputeGiven", "money.fix": "moneyFixed", "money.confirm": "walletAsked", "payday.approve": "paydayYes", "payday.stop": "paydayStopped", "payout.look": "payoutAsked", "payout.said": "payoutSaid", "hold.make": "moneyHeld", "hold.pay": "moneyLetGo", "hold.fake": "moneyFake", "question.answer": "moneyAnswered",
 } as const satisfies Record<string, keyof StaffWords["record"]["did"]>;
 /** The other sentence of an action that can be a yes or a no. */
 const DISAGREED: Partial<Record<string, keyof StaffWords["record"]["did"]>> = { "ai.spot_check": "disagreedAi", "staff.look_over": "disagreed", "owner.away": "home" };
@@ -71,9 +72,9 @@ const DISAGREED: Partial<Record<string, keyof StaffWords["record"]["did"]>> = { 
 type Asked = keyof StaffWords["record"]["asks"];
 /**
  * The kind of ask a line in each room is about, as `KINDS` says. An ask in Set up is about a switch, whose name is its kind. A room for money has
- * more than one kind, so what it is about tells which. Held money has two, and the line itself says which. `money_hold` is for one that doesn't.
+ * more than one kind, so what it is about tells which. A fix has the same words in every line. Held money has two, and the line itself says which. `money_hold` is for one that doesn't.
  */
-export const ASKED_IN: Readonly<Record<string, Asked>> = { safety: "ban", find: "refund", ai: "ai_limit" }, ASKED_ABOUT: Readonly<Record<string, Asked>> = { month: "money_final", dispute: "money_give_back", hold: "money_hold" };
+export const ASKED_IN: Readonly<Record<string, Asked>> = { safety: "ban", find: "refund", ai: "ai_limit" }, ASKED_ABOUT: Readonly<Record<string, Asked>> = { month: "money_final", dispute: "money_give_back", payday: "money_payday", payout: "money_said", hold: "money_hold" };
 const HOLD_ENDS = { pay: "money_hold_paid", fake: "money_hold_fake" } as const satisfies Record<string, Asked>;
 const ASKS: readonly string[] = ["ask.make", "ask.refuse", "ask.take_back", "refund.ask"];
 /** What a line about an ask says was asked for, or undefined for any other line. `about` is the person, or the amount of a limit. */
@@ -105,8 +106,8 @@ export function told(line: RoomLine, w: StaffWords) {
   const r = w.record, { about } = line;
   const who = line.actor === "person" ? line.actorName ?? w.shell.left : w.shell[line.actor];
   // A switch is named by its key, and a month by its number.
-  const name = about?.kind === "switch" ? own<{ title: string }>({ ...w.setUp.switches, ...w.setUp.looks.switches }, about.name ?? "")?.title ?? null
-    : about?.kind === "month" && about.name ? monthOf(about.name + "-15", w.locale) : about?.name ?? null;
+  const name = about?.kind === "switch" ? own<{ title: string }>({ ...w.setUp.switches, ...w.setUp.looks.switches, payouts: pickMoneyDeskWords(w.locale).payouts }, about.name ?? "")?.title ?? null
+    : about?.kind === "month" && about.name ? monthOf(about.name + "-15", w.locale) : about?.kind === "payday" && about.name ? dayOf(about.name, w.locale) : about?.name ?? null;
   const amount = line.cents === undefined ? null : dollars(line.cents, w.locale);
   const subject = amount !== null && about?.kind === "hold" ? r.heldOf(amount, name ?? r.about.account(null), line.accounts ?? 0) : amount !== null ? line.action === "ai.limit" ? amount : r.limitOf(amount) : !about ? line.room === "money" ? r.about.money(null) : "" : (own(r.about, about.kind) ?? r.about.other)(name);
   const did = line.agreed === false && DISAGREED[line.action] || own(DID, line.action), sentence = did && r.did[did];
