@@ -148,7 +148,7 @@ export const words = {
         "If we close an account for good, we keep a scrambled copy of its phone number, so it can't be used to join again. We keep it after the account is deleted.",
         `Harm to a child. If a picture or banner could harm a child, we lock it away and may report it to the CyberTipline, as the law asks. We keep the picture and who put it up, with their name, address on Ruken, phone number, the day they turn ${ADULT_AGE}, country and region, when they joined, the email they pay with if there is one, and up to 50 sign-ins with the internet address, the kind of device and roughly where. We keep this after the account is deleted.`,
         // NOT LIVE YET (AI checks)
-        "We do the same with a review, an answer, a talk or a reply that our AI finds could harm a child.",
+        "We do the same with a review, an answer, a talk or a reply that our AI finds could harm a child, even if you change or delete it first. We keep the words, which game they're about, where they were, and what they answered, without the name of whoever wrote that.",
         "If we locked something by mistake and reported nothing, we clear those details about the person, and our locked copy, 7 days after we find the mistake. We wait longer while something else of theirs, or the same picture, is locked or was reported. After that we keep only a note that it was locked, with a code for the account.",
         // NOT LIVE YET (store)
         "What you buy. We keep what you bought, when, and what it cost. If you delete your account, we keep the sale without your name, so the people who made it can be paid.",
@@ -170,7 +170,8 @@ export const words = {
         "Questions to a maker. The AI checks these for two things only: harm to a child, and scams.",
         "If something looks wrong, a person at Ruken looks. If it could harm a child, we hide it until then.",
         // NOT LIVE YET (AI checks, hiding posts)
-        "We may also hide other posts that are clearly bad until a person looks. Then we tell you why.",
+        "We may also hide other posts that are clearly bad until a person looks.",
+        "When we hide something you wrote, we tell you. We don't always tell you why.",
         "What the AI can't do. It never closes an account, deletes anything or gives a warning. A person decides. It doesn't see everything, so please report what looks wrong.",
         "What is kept. OpenAI keeps what we send for up to 30 days, to stop misuse. It can keep it longer if the law asks, or to protect someone from harm. It doesn't use it to teach its AI. We keep what the AI answered, with a code for the post.",
         // NOT LIVE YET (AI checks, someone in danger)
@@ -348,6 +349,8 @@ export const words = {
         "If we closed your account for good, we also keep a scrambled copy of your phone number.",
         "If you asked us to tell you when Ruken opens in your country, the phone number you left stays on that list. The list has the number and the country, but not whose account it is.",
         "If something you put up could harm a child, we also keep what this page lists under \"Harm to a child\". That has your name and phone number on it.",
+        // NOT LIVE YET (AI checks)
+        "If someone answers you with words that could harm a child, we keep what you wrote with theirs, without your name.",
         "Twilio keeps its own records under its own rules.",
       ],
     },

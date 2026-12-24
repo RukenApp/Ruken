@@ -42,6 +42,7 @@ The page now lists them all:
 - The phone number they left on the "tell me when Ruken opens" list, not scrambled. This line changes if you say yes to question 3
 - The harm to a child records in 5, with name and phone number
 - **Waits:** what our AI answered about their posts
+- **Waits:** words of theirs that someone answered with words that could harm a child, without their name
 
 It also says that reviews, answers, talks and replies go, and where they live.
 
@@ -61,7 +62,7 @@ A new part, "How we check what you post", says:
 | Pictures and banners | We send a copy without hidden details. Pictures of under-18s aren't sent |
 | Clips | It looks at still pictures and reads what is said |
 | Questions to a maker | For two things only: harm to a child, and scams |
-| If something looks wrong | A person looks. If it could harm a child, we hide it until then. We may hide other clearly bad posts too, and say why |
+| If something looks wrong | A person looks. If it could harm a child, we hide it until then. We may hide other clearly bad posts too. When we hide something a person wrote, we tell them. We don't always tell them why |
 | What it can't do | Close an account, delete anything or give a warning |
 | What is kept | OpenAI keeps what we send for up to 30 days, or longer if the law asks or to protect someone. We keep what it answered |
 | Someone in danger | A person may write to them. If we think their life is in danger, we may tell emergency services |
@@ -75,7 +76,7 @@ A new part, "How we check what you post", says:
 - **Before:** nothing.
 - **After:** "If a picture or banner could harm a child, we lock it away and may report it to the CyberTipline, as the law asks." Then it lists what we keep: the picture, and the person's name, address on Ruken, phone number, the day they turn 18, country and region, when they joined, the email they pay with, and up to 50 sign-ins. "We keep this after the account is deleted."
 - **After, for a mistake:** "If we locked something by mistake and reported nothing, we clear those details about the person, and our locked copy, 7 days after we find the mistake. We wait longer while something else of theirs, or the same picture, is locked or was reported."
-- **Waits:** the same for a review, an answer, a talk or a reply that our AI finds.
+- **Waits:** the same for a review, an answer, a talk or a reply that our AI finds, also when it was changed or deleted first. With the words we keep which game they're about, where they were, and what they answered, without the name of whoever wrote that.
 - **Why:** We do this today, and the page doesn't say it. The 7 days are your own answer.
 
 ## 6. What games tell us, and the switch (waits)
