@@ -13,6 +13,8 @@ export interface RukenBooks {
   lost: bigint;
   /** What Ruken cashed out before, with what is on its way. */
   drawn: bigint;
+  /** What others owe Ruken: makers below zero, also on a closed account, where it may stay for good, and studios that lost money in a month that isn't final. */
+  owing: bigint;
   /** What the provider holds, by our books. */
   held: bigint;
   /** What makers are owed, whether or not it is shared out yet. Someone below zero takes nothing off what the others are owed. */
@@ -21,7 +23,13 @@ export interface RukenBooks {
   later: bigint;
   /** The rest that isn't Ruken's: tax, and what is on its way to someone. */
   rest: bigint;
+  /** What the provider may still take for sending: once for this cash-out, and once for everyone who is owed and each payout whose fee isn't known yet. */
+  fees: bigint;
 }
+/**
+ * What one payout is taken to cost while the provider has named no fee yet, in cents. After that it is the largest one it ever took. This is a guess: put its price here once Ruken has it in writing.
+ */
+export const FIRST_FEE_CENTS = 100;
 /** What the owner keeps back, in cents. */
 export interface Reserve { costsCents: bigint; backCents: bigint }
 
@@ -30,11 +38,13 @@ export interface RukenReady { readyCents: bigint; lessCents: bigint; shortCents:
 const least = (a: bigint, b: bigint) => a < b ? a : b, atLeast0 = (cents: bigint) => cents > 0n ? cents : 0n;
 
 /**
- * Ruken's part of final months, less what it paid for, what open months lost, what it cashed out before and what the owner keeps back. It is never more than what is
- * held beyond everything that is someone else's, so what makers are owed and what still waits can't be in it. `heardCents` is what the provider itself holds ready, when it was asked: the less of the two counts.
+ * Ruken's part of final months, less what it paid for, what open months lost, what others owe it, what it cashed out before and what the owner keeps back. A debt is money that Ruken put in
+ * already and may never see again, so it isn't there to take, also not while an open month's earnings make up for it. All of it is never more than what is held beyond everything that is someone else's, so
+ * what makers are owed and what still waits can't be in it. What the provider may still take for sending always stays behind, so that comes out of nobody else's money. `heardCents` is what the
+ * provider itself holds ready, when it was asked: the less of the two counts.
  */
-export function rukenReady({ earned, spent, lost, drawn, held, makers, later, rest }: RukenBooks, { costsCents, backCents }: Reserve, heardCents: bigint | null = null): RukenReady {
-  const own = earned - spent - lost - drawn - costsCents - backCents, beyond = (heardCents === null ? held : least(held, heardCents)) - makers - later - rest;
+export function rukenReady({ earned, spent, lost, drawn, owing, held, makers, later, rest, fees }: RukenBooks, { costsCents, backCents }: Reserve, heardCents: bigint | null = null): RukenReady {
+  const own = earned - spent - lost - drawn - owing - costsCents - backCents - fees, beyond = (heardCents === null ? held : least(held, heardCents)) - makers - later - rest - fees;
   const free = least(own, beyond);
   return { readyCents: atLeast0(free), lessCents: atLeast0(own - free), shortCents: atLeast0(-free) };
 }

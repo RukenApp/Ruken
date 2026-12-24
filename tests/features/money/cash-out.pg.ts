@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { payoutsOf } from "../../../src/features/money/adapters.ts";
 import { toMonth } from "../../../src/features/money/calendar.ts";
+import { FIRST_FEE_CENTS } from "../../../src/features/money/cash-out.ts";
 import { askAbout, askForCashOut, payHour } from "../../../src/features/money/payday.ts";
 import type { Found, Payouts } from "../../../src/features/money/ports.ts";
 import { rukenPlace } from "../../../src/features/money/ways.ts";
-import { cashOuts, changePlace, keepBack, readyNow, rukenPlaces, type CashOutRefused, type HeldReady } from "../../../src/features/money/store/cash-out.ts";
+import { cashOuts, changePlace, keepBack, oddPayouts, readyNow, rukenPlaces, type CashOutRefused, type HeldReady } from "../../../src/features/money/store/cash-out.ts";
 import { inLedger, postEntry, type LedgerLine } from "../../../src/features/money/store/ledger.ts";
 import { coinflowSaid, standsAt, unexplained } from "../../../src/features/money/store/looks.ts";
 import { approveCashOut, approvePayday, buildCashOut, buildPayday, stopPayday } from "../../../src/features/money/store/payday.ts";
@@ -40,16 +41,31 @@ const post = (period: typeof MARCH, ...lines: LedgerLine[]) => ledger(async tx =
 /** April pays for something, which is money Ruken has lost until April is final. */
 const loses = (cents: bigint) => post(APRIL, ["platform:costs", cents], ["coinflow:held", -cents]);
 
-/** March is final. Ruken earned $50.00 in it, a maker is owed $300.00, $20.00 waits for later days and $3.00 is tax. The provider holds all of that. */
+/** March is final. Ruken earned $52.00 in it, a maker is owed $300.00, $20.00 waits for later days and $3.00 is tax. The provider holds all of that. Two dollars stay for the fees of the maker's pay and of a cash-out, so $50.00 is ready. */
 beforeEach(async () => {
   [sends, onSend, onFind, onHeld] = [[], ({ key }) => ({ sent: "co:" + key }), key => ({ id: "co:" + key, status: "paid", feeCents: 25 }), () => ({ readyCents: 1_000_000, comingCents: 0, owedCents: 0 })];
   await books.clear();
   await empty(db, "PayRun", "PayoutWay", "PayoutPerson", "StaffAsk", "StaffSwitch", "RukenWay", "RukenReserve");
   await books.person("maker");
-  await post(MARCH, ["coinflow:held", 37_300n], ["platform:revenue:premium", -5000n], [`studios:${MARCH}`, -30_000n], ["membership:later", -2000n], ["tax:owed", -300n]);
+  await post(MARCH, ["coinflow:held", 37_500n], ["platform:revenue:premium", -5200n], [`studios:${MARCH}`, -30_000n], ["membership:later", -2000n], ["tax:owed", -300n]);
   await books.final(MARCH, ["maker", 30_000]);
   await db.rukenWay.create({ data: { id: "bank", kind: "bank", token: "fake-bank:ruken", last4: "7781", byId: "owner", at: new Date("2027-01-01") } });
 });
+
+/** The maker can be paid all they are owed, and two people agreed to that. */
+async function payday(now = NOW) {
+  await db.user.update({ where: { id: "maker" }, data: { adultOn: new Date("2015-01-01") } });
+  await db.payoutPerson.create({ data: { userId: "maker", check: "passed", tax: "done" } });
+  await db.payoutWay.create({ data: { userId: "maker", kind: "bank", token: "fake-bank:maker", last4: "4417", addedAt: new Date("2027-03-20") } });
+  await ledger(async tx => approvePayday(tx, "payday", await buildPayday(tx, "payday", "owner", heard(now), at(now)), { userId: "money", alone: false }, at(now)));
+}
+/** A payout of the maker's from long ago, that the provider has by this number or never took. */
+async function old(number: string | null) {
+  const askId = "old" + ++made, day = new Date("2026-02-01");
+  const run = await db.payRun.create({ data: { kind: "makers", period: 1900 + made + "-01", state: "done", askId, count: 1, totalCents: 1, listHash: "h", startsOn: day, createdById: "owner", createdAt: day } });
+  const { id } = await db.payout.create({ data: { runId: run.id, userId: "maker", wayId: "gone", cents: 1, sentCents: 1, providerId: number, sendingAt: day, createdAt: day, ...number ? { state: "sent", sentAt: later(5) } : { state: "failed", reason: "bank", endedAt: day } } });
+  return id;
+}
 
 const ready = async () => Number((await asRequest(db, () => readyNow())).ready.readyCents);
 const heard = (now = NOW, readyCents = 1_000_000): HeldReady => ({ readyCents, heardAt: now });
@@ -88,7 +104,7 @@ async function quietly<T>(work: () => Promise<T>): Promise<T> {
 describe("what is ready", () => {
   it("is Ruken's part of final months, and nobody else's money or money that waits", async () => {
     const { books: parts, ready: sum } = await asRequest(db, () => readyNow());
-    expect(parts).toEqual({ earned: 5000n, spent: 0n, lost: 0n, drawn: 0n, held: 37_300n, makers: 30_000n, later: 2000n, rest: 300n });
+    expect(parts).toEqual({ earned: 5200n, spent: 0n, lost: 0n, drawn: 0n, owing: 0n, held: 37_500n, makers: 30_000n, later: 2000n, rest: 300n, fees: 2n * BigInt(FIRST_FEE_CENTS) });
     expect(sum).toEqual({ readyCents: 5000n, lessCents: 0n, shortCents: 0n });
     // What Ruken earned in April isn't its own yet, and neither is what April's makers earned.
     await post(APRIL, ["coinflow:held", 9000n], ["platform:revenue:extras", -4000n], [`studios:${APRIL}`, -5000n]);
@@ -102,11 +118,39 @@ describe("what is ready", () => {
     // One maker owes Ruken $10.00. The other is still owed all of theirs.
     await books.person("owes");
     await post(APRIL, ["maker:owes:payable", 1000n], ["coinflow:held", -1000n]);
-    expect(await asRequest(db, () => readyNow())).toMatchObject({ books: { makers: 30_000n }, ready: { readyCents: 4000n, lessCents: 1000n } });
+    expect(await asRequest(db, () => readyNow())).toMatchObject({ books: { makers: 30_000n, owing: 1000n }, ready: { readyCents: 4000n, lessCents: 0n } });
     // April has $6.00 for its studios: one made $10.00, and the other lost $4.00.
     await post(APRIL, ["coinflow:held", 600n], [`studios:${APRIL}`, -600n]);
     await db.studioLine.createMany({ data: [{ makerUserId: "maker", kind: "dispute_back" as const, cents: 1000 }, { makerUserId: "owes", kind: "dispute" as const, cents: -400 }].map(line => ({ ...line, period: APRIL, refId: "line-" + line.kind, at: NOW })) });
-    expect(await asRequest(db, () => readyNow())).toMatchObject({ books: { makers: 31_000n }, ready: { readyCents: 3600n } });
+    expect(await asRequest(db, () => readyNow())).toMatchObject({ books: { makers: 31_000n, owing: 1400n }, ready: { readyCents: 3600n } });
+  });
+
+  it("counts a studio's loss once when that makes the whole month fall below zero", async () => {
+    // One made $10.00 and the other lost $14.00, so April's account has $4.00 too little. The first is still owed $10.00.
+    await books.person("owes");
+    await post(APRIL, [`studios:${APRIL}`, 400n], ["coinflow:held", -400n]);
+    await db.studioLine.createMany({ data: [{ makerUserId: "maker", kind: "dispute_back" as const, cents: 1000 }, { makerUserId: "owes", kind: "dispute" as const, cents: -1400 }].map(line => ({ ...line, period: APRIL, refId: "line-" + line.kind, at: NOW })) });
+    expect(await asRequest(db, () => readyNow())).toMatchObject({ books: { makers: 31_000n, owing: 1400n }, ready: { readyCents: 3600n } });
+  });
+
+  it("leaves out what a dispute took, held money, the pool, what is on its way and a closed account's debt, each by itself", async () => {
+    // A dispute took this, so less is held than Ruken's part, and from here on each cent that is left out by mistake shows.
+    await post(APRIL, ["bank:disputed", 600n], ["coinflow:held", -600n]);
+    expect(await ready()).toBe(4400);
+    await post(APRIL, ["maker:maker:payable", 4000n], ["held:one", -4000n]);
+    expect(await ready()).toBe(4400);
+    await post(APRIL, ["coinflow:held", 700n], [`pool:premium:${APRIL}`, -700n]);
+    expect(await ready()).toBe(4400);
+    await post(APRIL, ["maker:maker:payable", 5000n], ["payouts:sending", -5000n]);
+    expect(await ready()).toBe(4400);
+    // Someone left a shared studio, bore their part of its last loss, and closed their account. Nobody will ever pay that back.
+    await books.person("gone");
+    await db.user.update({ where: { id: "gone" }, data: { status: "deleted" } });
+    await post(APRIL, ["maker:gone:payable", 1000n], ["coinflow:held", -1000n]);
+    expect(await asRequest(db, () => readyNow())).toMatchObject({ books: { owing: 1000n, held: 36_600n, makers: 25_700n, later: 2000n, rest: 5300n, fees: 200n }, ready: { readyCents: 3400n } });
+    // What Ruken earns in April makes up for the dispute, but the debt stays off: April can still lose all of that again.
+    await post(APRIL, ["coinflow:held", 9000n], ["platform:revenue:extras", -9000n]);
+    expect(await ready()).toBe(4000);
   });
 
   it("keeps back what the owner said last, and says how much is short of it", async () => {
@@ -121,9 +165,9 @@ describe("the ask and the yes", () => {
   it("takes all there is and not a cent more, by the books and by what the provider holds", async () => {
     expect(await why(ask(5001))).toBe("less");
     for (const cents of [0, -5, 1.5, NaN]) expect(await why(ask(cents)), String(cents)).toBe("less");
-    expect(await why(ask(5000, { held: heard(NOW, 37_299) }))).toBe("less");
+    expect(await why(ask(5000, { held: heard(NOW, 37_499) }))).toBe("less");
     expect(await db.payRun.count()).toBe(0);
-    expect(await why(ask(5000, { held: heard(NOW, 37_300) }))).toBe("kept");
+    expect(await why(ask(5000, { held: heard(NOW, 37_500) }))).toBe("kept");
     expect(await theOne()).toMatchObject({ userId: null, wayId: "bank", cents: 5000, state: "ready", run: { kind: "ruken", period: APRIL, state: "asked", count: 1, totalCents: 5000n } });
   });
 
@@ -143,8 +187,8 @@ describe("the ask and the yes", () => {
     await yes(askId);
     expect(await why(ask(100))).toBe("open");
     await hour();
-    // It is out of what's ready, and the next one can be asked for.
-    expect([await ready(), await why(ask(2001)), await why(ask(2000))]).toEqual([2000, "less", "kept"]);
+    // It is out of what's ready, with a fee that isn't known yet, and the next one can be asked for.
+    expect([await ready(), await why(ask(1901)), await why(ask(1900))]).toEqual([1900, "less", "kept"]);
   });
 
   it("isn't agreed to by whoever asked, but when nobody else can", async () => {
@@ -163,10 +207,17 @@ describe("the ask and the yes", () => {
     expect(await why(ask(4999))).toBe("kept");
   });
 
-  it("can't be stopped as a payday is, by its id", async () => {
-    await ask(3000);
-    const { runId } = await theOne();
-    await expect(ledger(tx => stopPayday(tx, { id: runId }, "No.", "owner", at(NOW)))).rejects.toMatchObject({ problem: "over" });
+  it("can be stopped by one person until it is sent, and no later", async () => {
+    const stop = async () => { const { runId } = await theOne(); return ledger(tx => stopPayday(tx, { id: runId }, "Not today.", "money", at(NOW))); };
+    await agreed(3000);
+    await stop();
+    await hour();
+    expect([sends, await stands(), await ready()]).toEqual([[], ["left_out", "stopped", "stopped"], 5000]);
+    onSend = () => ({ unsure: true });
+    await agreed(3000, { now: later(0.1) });
+    await quietly(() => hour(later(0.1)));
+    await expect(stop()).rejects.toMatchObject({ problem: "over" });
+    expect([await stands(), await drawn()]).toEqual([["sending", null, "approved"], 3000]);
   });
 });
 
@@ -180,11 +231,25 @@ describe("the send", () => {
       ["sent", null, "done"], { "platform:drawn": 5000, "payouts:sending": -5000 }, { "payouts:sending": 5000, "coinflow:held": -5000 },
     ]);
     expect([await ready(), await hour(later(1))]).toMatchObject([0, { did: { looks: { moved: 1 } }, failed: [] }]);
-    // The provider's fee is a cost of April's, so it comes out of what is ready next.
+    // The provider's fee is a cost of April's, so it comes out of what is ready next. From now on that is what each payout is taken to cost.
     expect([await stands(), await books.accounts(`payout:${id}:cost`)]).toEqual([["paid", null, "done"], { "platform:costs": 25, "coinflow:held": -25 }]);
     expect(await asRequest(db, () => cashOuts())).toMatchObject([{ payoutId: id, cents: 5000, state: "done", payout: "paid", way: { kind: "bank", last4: "7781" }, feeCents: 25 }]);
+    expect(await asRequest(db, () => readyNow())).toMatchObject({ books: { lost: 25n, fees: 50n }, ready: { readyCents: 125n } });
     // What makers are owed was never touched.
     expect(await books.accounts()).toMatchObject({ "maker:maker:payable": -30_000, "membership:later": -2000, "tax:owed": -300 });
+  });
+
+  it("leaves the provider enough for its fees, so all of it covers everyone else after them", async () => {
+    await agreed(5000);
+    await payday();
+    onFind = key => ({ id: "co:" + key, status: "paid", feeCents: sends.find(one => one.key === key)?.person === "ruken" ? FIRST_FEE_CENTS : 40 });
+    await hour();
+    await hour(later(1));
+    expect(sends.map(({ person, cents }) => [person, cents])).toEqual([["maker", 30_000], ["ruken", 5000]]);
+    // The provider took both fees, and still holds what waits, the tax and what the maker's pay cost less than it could have.
+    expect(await books.accounts()).toMatchObject({ "coinflow:held": 2360, "membership:later": -2000, "tax:owed": -300 });
+    // The largest fee so far counts, and only for the next cash-out: everyone is paid.
+    expect((await asRequest(db, () => readyNow())).books.fees).toBe(BigInt(FIRST_FEE_CENTS));
   });
 
   it("waits for a yes and while payday is paused, and comes after everyone's pay", async () => {
@@ -197,13 +262,7 @@ describe("the send", () => {
     expect(sends).toEqual([]);
 
     await db.staffSwitch.update({ where: { name: "payouts" }, data: { off: false } });
-    await db.user.update({ where: { id: "maker" }, data: { adultOn: new Date("2015-01-01") } });
-    await db.payoutPerson.create({ data: { userId: "maker", check: "passed", tax: "done" } });
-    await db.payoutWay.create({ data: { userId: "maker", kind: "bank", token: "fake-bank:maker", last4: "4417", addedAt: new Date("2027-03-20") } });
-    await ledger(async tx => {
-      const list = await buildPayday(tx, "payday", "owner", heard(), at(NOW));
-      await approvePayday(tx, "payday", list, { userId: "money", alone: false }, at(NOW));
-    });
+    await payday();
     await hour();
     expect(sends.map(({ person }) => person)).toEqual(["maker", "ruken"]);
   });
@@ -218,11 +277,20 @@ describe("the send", () => {
   it("asks the provider what it holds, and leaves out what it still bills Ruken for", async () => {
     await agreed(5000);
     onHeld = () => ({ down: true });
-    expect(await quietly(hour)).toMatchObject({ did: { sends: { sent: 0, left: 1 } }, failed: ["silent"] });
+    expect(await quietly(hour)).toMatchObject({ did: { sends: { sent: 0, left: 1 } }, failed: ["cash-out-silent"] });
     expect((await theOne()).state).toBe("ready");
-    onHeld = () => ({ readyCents: 37_400, comingCents: 50_000, owedCents: 101 });
+    onHeld = () => ({ readyCents: 37_600, comingCents: 50_000, owedCents: 101 });
     await hour();
     expect([sends, await stands()]).toEqual([[], ["left_out", "less", "stopped"]]);
+  });
+
+  it("holds up nobody's second try while the provider doesn't say what it holds", async () => {
+    await agreed(5000);
+    await payday();
+    [onSend, onFind, onHeld] = [() => ({ unsure: true }), () => ({ none: true }), () => ({ down: true })];
+    expect(await quietly(hour)).toMatchObject({ did: { sends: { unsure: 1, left: 1 } }, failed: ["cash-out-silent"] });
+    expect(await quietly(() => hour(later(1)))).toMatchObject({ did: { looks: { none: 1, tried: 1 } }, failed: ["cash-out-silent"] });
+    expect(sends.map(({ person }) => person)).toEqual(["maker", "maker"]);
   });
 
   it("goes nowhere once the owner chose another place", async () => {
@@ -241,14 +309,58 @@ describe("the send", () => {
     const first = await theOne();
     onFind = () => ({ id: "co:someone-else", status: "paid" });
     // The other number is a payout of a maker's.
-    const run = await db.payRun.create({ data: { kind: "makers", period: "2026-01", state: "done", askId: "old", count: 1, totalCents: 1, listHash: "h", startsOn: NOW, createdById: "owner", createdAt: NOW } });
-    await db.payout.create({ data: { runId: run.id, userId: "maker", wayId: "gone", cents: 1, sentCents: 1, state: "sent", providerId: "co:someone-else", sendingAt: NOW, sentAt: later(5), createdAt: NOW } });
+    await old("co:someone-else");
     expect(await quietly(() => hour(later(1)))).toMatchObject({ did: { looks: { odd: 1 } }, failed: ["look-odd"] });
     expect([askId, await why(ask(100))]).toEqual([first.run.askId, "odd"]);
     // Once the search explains itself, they go on.
     onFind = key => ({ id: "co:" + key, status: "paid" });
     await asRequest(db, () => askAbout(root, first.id, at(later(2)), port()));
     expect(await why(ask(100, { now: later(2) }))).toBe("kept");
+  });
+
+  it("waits when a send was answered with another payout's number, until a search explains that one", async () => {
+    await agreed(1000);
+    await hour();
+    const first = "co:" + (await theOne()).id;
+    await agreed(3000, { now: later(0.1) });
+    await payday(later(0.1));
+    onSend = ({ key, person }) => ({ sent: person === "maker" ? first : "co:" + key });
+    expect(await quietly(() => hour(later(0.1)))).toMatchObject({ did: { sends: { unsure: 1, left: 1 } }, failed: ["odd"] });
+    const pay = await db.payout.findFirstOrThrow({ where: { userId: "maker" } });
+    expect([pay.state, sends.length]).toEqual(["sending", 2]);
+    // The search doesn't find it, and that explains nothing.
+    onFind = key => key === pay.id ? { none: true } : { id: "co:" + key, status: "paid", feeCents: 25 };
+    await hour(later(1.1));
+    expect([sends.length, (await theOne()).state]).toEqual([2, "ready"]);
+    onFind = key => ({ id: "co:" + key, status: "paid", feeCents: 25 });
+    await hour(later(2.1));
+    expect(sends.length).toBe(2);
+    await hour(later(3.1));
+    expect([sends.length, sends.at(-1)!.person, (await theOne()).state]).toEqual([3, "ruken", "sent"]);
+  });
+
+  it("isn't stopped for good by an old answer: that payout is asked about again", async () => {
+    const id = await old(null);
+    await db.payoutCall.create({ data: { payoutId: id, what: "find", answer: "another:co:gone", at: new Date("2026-02-02") } });
+    // What is wrong with the cash-out itself is said first.
+    expect([await why(ask(100)), await why(ask(5001)), await why(ask(100, { wayId: "nowhere" }))]).toEqual(["odd", "less", "way"]);
+    expect(await asRequest(db, () => oddPayouts())).toEqual([{ id, own: false }]);
+    const asks = (found: Found) => { onFind = () => found; return asRequest(db, () => askForCashOut(root, at(NOW), port())); };
+    await old("co:else");
+    await quietly(() => asks({ id: "co:else", status: "paid" }));
+    expect(await why(ask(100))).toBe("odd");
+    await asks({ id: "co:" + id, status: "failed" });
+    expect([await asRequest(db, () => oddPayouts()), await why(ask(100))]).toEqual([[], "kept"]);
+  });
+
+  it("ends while an odd answer holds it up, when the owner chooses another place", async () => {
+    await agreed(100);
+    await db.payoutCall.create({ data: { payoutId: await old(null), what: "find", answer: "another:co:gone", at: new Date("2026-02-02") } });
+    await hour();
+    expect(await stands()).toEqual(["ready", null, "approved"]);
+    await ledger(tx => changePlace(tx, { bank: "fake-bank:other", last4: "0002" }, "owner", NOW));
+    await hour(later(1));
+    expect([sends, await stands()]).toEqual([[], ["left_out", "no-way", "stopped"]]);
   });
 
   it("puts the money back when it is refused or comes back, and it can be asked for again", async () => {
@@ -295,7 +407,7 @@ describe("the send", () => {
     await quietly(hour);
     expect(await ready()).toBe(5000);
     await asRequest(db, () => askForCashOut(root, at(later(1)), port()));
-    expect([(await theOne()).state, await drawn(), await ready()]).toEqual(["paid", 5000, 0]);
+    expect([(await theOne()).state, await drawn(), await ready()]).toEqual(["paid", 5000, 125]);
     expect(await why(ask(5000, { now: later(1) }))).toBe("less");
   });
 
