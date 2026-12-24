@@ -4,6 +4,7 @@ import { toMonth, type Month } from "../../../src/features/money/calendar.ts";
 import { checkMonth } from "../../../src/features/money/daily.ts";
 import { sharePool } from "../../../src/features/money/month.ts";
 import type { Payouts, Takings } from "../../../src/features/money/ports.ts";
+import { FIX_ASK, ODD_MONEY } from "../../../src/features/money/store/fixes.ts";
 import { postPayments, postRefunds } from "../../../src/features/money/store/incoming.ts";
 import { inLedger, postEntry } from "../../../src/features/money/store/ledger.ts";
 import { closeMonths, poolOf } from "../../../src/features/money/store/months.ts";
@@ -161,6 +162,26 @@ describe("checking a month", () => {
     expect(await db.monthCheck.findFirst()).toMatchObject({ waitingCents: 0n, waitingBackCents: 999n });
     for (const more of [-1000, -998, 0]) expect(await heldDiffers(more, soon)).toBe(true);
     expect(await differs(0, says("2027-04-12T18:00:00Z"))).toEqual([{ what: "late_refund", id: "pay-" + id, cents: 999 }]);
+  });
+
+  it("looks for nothing that a fix settled, and lets it excuse nothing, but still counts its money", async () => {
+    const { id } = await member(), maker = await books.person(), sale = await books.sale(await books.game(maker), maker, "2027-03-06T18:00:00Z");
+    await post();
+    await close();
+    // One payment that came as two, a refund that never gets a fee, and a dispute about a payment nobody knows.
+    const twice = await books.charge("2027-03-28T18:00:00Z", { paymentId: "pay-" + sale });
+    await books.refund(id, "2027-03-20T18:00:00Z");
+    const says: Says = { costs: { ["pay-" + id]: { feeCents: 59, taxCents: 0 } }, report: right => [
+      ...right.filter(row => row.id !== "pay-" + sale || row.cents === 499).map(row => row.kind === "refund" ? { ...row, cents: 998 } : row), { id: "dp", kind: "dispute", cents: 499 },
+    ] };
+    expect(await found(5, says)).toMatchObject({ waitingPayments: [{ id: "pay-" + sale, cents: 999 }], differences: [
+      { what: "payment", id: "pay-" + sale, ours: 1498, theirs: 499 }, { what: "refund", id: "pay-" + id, ours: 999, theirs: 998 },
+      { what: "dispute", id: "dp", ours: null, theirs: 499 }, { what: "late_refund", id: "pay-" + id, cents: 999 },
+    ] });
+    const at = new Date(NOW), ask = { kind: FIX_ASK, subjectKind: ODD_MONEY, why: "Settled.", askedById: maker, askedAt: at, answer: "yes" as const, answeredById: maker, answeredAt: at };
+    await db.staffAsk.createMany({ data: [twice, "refund-" + id, "dp"].map(subjectId => ({ ...ask, subjectId })) });
+    expect(await found(0, says)).toMatchObject({ agrees: true, waitingPayments: [], waitingRefunds: [] });
+    expect(await differs(5, says)).toEqual([{ what: "held", ours: 1395, theirs: 1400 }]);
   });
 
   it("takes off what the provider will still bill, and adds what is on its way in", async () => {

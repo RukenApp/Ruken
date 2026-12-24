@@ -273,7 +273,7 @@ describe("the daily job", () => {
     await books.refund(await books.charge("2027-03-05T12:00:00Z"), "2027-03-05T18:00:00Z");
     const answer = await job();
     expect([answer.status, answer.headers.get("cache-control")]).toEqual([200, "no-store"]);
-    expect(await answer.json()).toMatchObject({ did: { payments: did({ posted: 1 }), refunds: did({ posted: 1 }) }, failed: [] });
+    expect(await answer.json()).toMatchObject({ did: { payments: did({ posted: 1 }), refunds: did({ posted: 1 }), disputes: did({}) }, failed: [] });
     expect(await books.accounts()).toEqual({ "coinflow:held": -59, "platform:costs": 59 });
   });
 
@@ -282,7 +282,7 @@ describe("the daily job", () => {
     await books.charge("2027-03-05T12:00:00Z");
     const answer = await job();
     expect(answer.status).toBe(500);
-    expect(await answer.json()).toMatchObject({ did: { refunds: did({}), later: did({}) }, failed: ["payments", "months"] });
+    expect(await answer.json()).toMatchObject({ did: { refunds: did({}), disputes: did({}), later: did({}) }, failed: ["payments", "months"] });
     expect(await books.entries()).toEqual({});
   });
 
@@ -298,7 +298,7 @@ describe("the daily job", () => {
 
   it("still answers and adds up play when the provider never answers, and posts the payment the next day", async () => {
     await books.charge("2027-03-05T12:00:00Z");
-    expect(await run(takingsSaying({}, () => new Promise(() => {})))).toMatchObject({ did: { payments: did({ failed: 1 }), refunds: did({}), play: did({ posted: 38 }), months: did({}) }, failed: ["payments"] });
+    expect(await run(takingsSaying({}, () => new Promise(() => {})))).toMatchObject({ did: { payments: did({ failed: 1 }), refunds: did({}), disputes: did({}), play: did({ posted: 38 }), months: did({}) }, failed: ["payments"] });
     expect(await books.entries()).toEqual({});
     expect(await run(takingsSaying())).toMatchObject({ did: { payments: did({ posted: 1 }) }, failed: [] });
   });
@@ -329,8 +329,23 @@ describe("the daily job", () => {
     for (const id of given) await books.refund(id, "2027-03-09T12:00:00Z");
     for (const day of ["10", "11", "12"]) await books.charge(`2027-03-${day}T12:00:00Z`);
     const clock = new TestClock("2027-04-12T09:17:00Z"), slow = takingsSaying({}, async () => clock.advance({ minutes: 2 }));
-    expect(await run(slow, clock)).toMatchObject({ did: { payments: did({ posted: 2, left: 1 }), refunds: did({ posted: 1, left: 1 }), play: did({ posted: 1 }) }, failed: ["payments", "refunds"] });
+    expect(await run(slow, clock)).toMatchObject({ did: { payments: did({ posted: 2, left: 1 }), refunds: did({ posted: 1, left: 1 }), disputes: did({}), play: did({ posted: 1 }) }, failed: ["payments", "refunds"] });
     expect(await run(takingsSaying())).toMatchObject({ did: { payments: did({ posted: 1 }), refunds: did({ posted: 1 }) }, failed: [] });
+  });
+
+  it("splits no payment for longer than 31 days on a day the disputes aren't all known, and does it the next day", async () => {
+    const id = await books.charge("2027-03-05T18:00:00Z", { until: "2028-03-05T18:00:00Z", cents: 9990 }), at = new Date("2028-03-01T12:00:00Z");
+    expect(await run(takingsSaying())).toMatchObject({ did: { payments: did({ posted: 1 }), later: did({}) }, failed: [] });
+    // The provider can't say, one can't be read, and one is about a payment nobody knows.
+    const nobodys = { id: "dp", paymentId: "nobodys", cents: 499, feeCents: 0, reason: "fraudulent", openedAt: at, respondBy: at, state: "open" as const };
+    const days = [["06", { down: true }], ["07", [{ unread: true }]], ["08", [nobodys]]] satisfies [string, Awaited<ReturnType<Takings["disputes"]>>][];
+    for (const [day, says] of days) {
+      const answer = await run({ ...takingsSaying(), disputes: async () => says }, new TestClock(`2028-03-${day}T09:17:00Z`));
+      expect([answer.failed?.includes("disputes"), answer.did?.later], day).toEqual([true, undefined]);
+    }
+    expect(await books.entries()).not.toHaveProperty("later:" + id);
+    expect(await run(takingsSaying(), new TestClock("2028-03-09T09:17:00Z"))).toMatchObject({ did: { later: did({ posted: 1 }) } });
+    expect(await books.entries()).toMatchObject({ ["later:" + id]: "2028-03" });
   });
 
   it("names the step that found something that doesn't fit, and logs its id and why", async () => {

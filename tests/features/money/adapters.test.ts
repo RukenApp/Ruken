@@ -146,10 +146,10 @@ describe("an answer from outside", () => {
     expect(await answerOf(asks(value)[call])).toEqual(NOT_KNOWN[call] as never);
   });
 
-  it("passes on the disputes it can read, and says how many it can't", async () => {
+  it("passes on the disputes it can read, and says where one can't be", async () => {
     const one = { id: "secret-one", paymentId: "p", cents: 499, feeCents: 1500, reason: "fraud", openedAt: new Date(0), respondBy: new Date(1), state: "open" };
     const two = { ...one, id: "secret-two" }, strange = { ...one, state: "escalated" };
-    expect(await asks([one, strange, two, null]).disputes()).toEqual([one, two] as never);
+    expect(await asks([one, strange, two, null]).disputes()).toEqual([one, { unread: true }, two, { unread: true }] as never);
     expect(logged.mock.calls).toEqual([["Disputes the provider sent that can't be read: 2 of 4"]]);
     expect(await asks([strange]).disputes()).toEqual(down as never);
   });

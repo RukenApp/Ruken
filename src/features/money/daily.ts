@@ -3,24 +3,28 @@ import type { AppRoot } from "../../lib/server/root.ts";
 import { moneyOn, payoutsOf, takingsOf } from "./adapters.ts";
 import type { Month } from "./calendar.ts";
 import type { Payouts, Takings } from "./ports.ts";
+import { postDisputes } from "./store/disputes.ts";
+import { notSettled } from "./store/fixes.ts";
 import { NoAnswer, postPayments, postRefunds, releaseLater, type Counted, type MoneyDay } from "./store/incoming.ts";
 import { closeMonths, compareMonth, hasClosed } from "./store/months.ts";
 import { rollUpPlay } from "./store/play-days.ts";
 
 type Step = readonly [name: string, step: (day: MoneyDay) => Promise<Counted>, until: number];
 /** The ones that post what is new. A month's check begins with them too. */
-const POSTS: readonly Step[] = [["payments", postPayments, 4], ["refunds", postRefunds, 6], ["later", releaseLater, 8]];
+const POSTS: readonly Step[] = [["payments", postPayments, 4], ["refunds", postRefunds, 6], ["disputes", postDisputes, 7], ["later", releaseLater, 8]];
 /**
- * What /jobs/money does each day, in this order, and the minute of the run after which a step begins nothing more. A refund waits for
- * its payment, so payments are first, and they leave refunds time of their own. The last three ask no provider, so they get their turn
- * also when it is slow, and a month closes when all that was known of it is posted. Cloudflare gives this job and the purge after it
- * 15 minutes together, so nothing begins after 8.
+ * What /jobs/money does each day, in this order, and the minute of the run after which a step begins nothing more. A refund and a
+ * dispute wait for their payment, so payments are first, and each step leaves the next one time of its own. The last three ask no
+ * provider, so they get their turn also when it is slow, and a month closes when all that was known of it is posted. Cloudflare gives
+ * this job and the purge after it 15 minutes together, so nothing begins after 8.
  */
 const STEPS: readonly Step[] = [...POSTS, ["play", rollUpPlay, 8], ["months", closeMonths, 8]];
+/** The steps where two people can settle what doesn't fit with a fix. */
+const SETTLED = ["payments", "refunds", "disputes"];
 
 /** How long the provider gets for one answer. This only stops waiting: a real adapter must cancel its own call by then, or the call keeps its connection. */
 const CALL_MS = 20_000;
-async function within<T>(answer: Promise<T>, ms: number): Promise<T> {
+export async function within<T>(answer: Promise<T>, ms = CALL_MS): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new NoAnswer()), ms); });
   try {
@@ -33,17 +37,21 @@ async function within<T>(answer: Promise<T>, ms: number): Promise<T> {
 /** The provider, with so long for each answer. */
 const timed = (takings: Takings, ms: number): Takings => ({
   ...takings, costs: payment => within(takings.costs(payment), ms), report: month => within(takings.report(month), ms),
+  disputes: since => within(takings.disputes(since), ms), answer: (id, how) => within(takings.answer(id, how), ms),
 });
 
 /**
  * Each step runs on its own: one that fails, finds something that doesn't fit the books or leaves something for the next day is named
- * in `failed`, and the next still runs.
+ * in `failed`, and the next still runs. Only `later` doesn't when `disputes` is named: a payment it would split could have a dispute
+ * that isn't written down.
  */
 async function runSteps(steps: readonly Step[], day: Omit<MoneyDay, "hasTime">, hasTime: (until: number) => boolean) {
   const did: Record<string, Counted> = {}, failed: string[] = [];
   for (const [name, step, until] of steps) {
+    if (name === "later" && failed.includes("disputes")) continue;
     try {
       const counted = did[name] = await step({ ...day, hasTime: () => hasTime(until) });
+      if (SETTLED.includes(name)) counted.odd = await notSettled(counted.odd);
       if (counted.left) console.error(`The money job's ${name} left ${counted.left} for the next day`);
       if (counted.failed || counted.odd.length || counted.left) failed.push(name);
     } catch (error) {
