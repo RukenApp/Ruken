@@ -785,6 +785,18 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `ruken kit`, `kit add` and `kit stop`, which asks for the code first, and the API: `tests/api/v1-cli.pg.ts`. The AI tools send the same: `tests/packages/ruken-parity.test.ts`.
 - None can be added in production until Privacy covers it, two at once, and another maker's game: `tests/features/kit/signals.pg.ts` and `making.pg.ts`. Studio's commands ask for the page's own address, a signed-in maker and their own game first: `tests/features/kit/maker-api.test.ts`.
 
+## Maker money (slice 10)
+
+### E2. How someone is paid
+
+- `tests/journeys/money/pay.pw.ts` › `a maker adds a bank after their password`
+- `tests/journeys/money/pay.pw.ts` › `a maker adds a wallet and sees it twice`
+- Every state at the four layouts with one main button, a whole wallet at 360 pixels, Coinflow down and back, `Try this bank again`, where a code went, and what each press sends: the stories of `Studio/How you're paid`, checked by `tests/stories/studio-money-pay.pw.ts` and the catalogue.
+- While nobody can be paid, every pay page and command answers `404` to everyone and sends no text: `tests/features/money/pay-routes.test.ts`. It also holds the origin, sign-in and shape of each command, and that the pretend form goes back only to Ruken.
+- A slip in a wallet's address, by its own checksum: `tests/features/money/wallet-address.test.ts`. Which payday is set, and with what: `tests/features/money/pay-page.test.ts`. A wallet is whole only for its owner, and only while staff ask about it: `tests/features/money/ways.pg.ts`.
+- Which way a code went, by text, by email or not at all: `tests/features/accounts/pay-proof.pg.ts`.
+- Privacy says what is kept of how someone is paid only where someone can be: `tests/features/pages/moved.test.ts`.
+
 ## Public pages
 
 - The frame round every public page: `src/features/pages/frame/`, drawn by `src/routes/(public)/+layout.svelte`. Its stories: `tests/stories/public.pw.ts`.

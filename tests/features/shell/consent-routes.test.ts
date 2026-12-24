@@ -26,7 +26,7 @@ it("classifies every page and endpoint, including server-only routes", () => {
   expect(routes.has("/feed")).toBe(true);
   for (const id of routes) {
     const expected = /^\/(privacy$|cookies$|parent\/|play\/)/.test(id) ? "defer"
-      : /^\/(api\/|p\/|out\/|jobs\/|webhooks\/|health|make\/github(?:\/callback)?$|media\/|errors-check$|robots\.txt$|sitemap\.xml$)/.test(id) ? "machine" : "show";
+      : /^\/(api\/|p\/|out\/|jobs\/|webhooks\/|health|make\/github(?:\/callback)?$|studio\/money\/pay\/(?:done|test-form)$|media\/|errors-check$|robots\.txt$|sitemap\.xml$)/.test(id) ? "machine" : "show";
     expect(consentRoute(id), id).toBe(expected);
   }
 });
@@ -76,6 +76,8 @@ it.each([
 ])("treats %s as a machine request", id => {
   expect(consentRoute(id)).toBe("machine");
 });
+
+it.each(["/studio/money/pay", "/studio/money/pay/add"])("shows the consent choice in %s", id => expect(consentRoute(id)).toBe("show"));
 
 it.each(["/settings/people", "/settings/friends", "/settings/video", "/make/page/banner", "/make/page/sections"])(
   "shows the consent choice in %s", id => expect(consentRoute(id)).toBe("show"),

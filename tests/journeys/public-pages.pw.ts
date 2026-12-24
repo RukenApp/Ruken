@@ -66,7 +66,10 @@ test("the legal pages say every word they said before they moved", async ({ page
     ["/legal/maker-agreement", "maker-agreement"]] as const) {
     const answer = await page.request.get(path);
     expect(answer.status(), path).toBe(200);
-    expect(articleOf(await answer.text()), path).toEqual(legalText(name));
+    const said = articleOf(await answer.text());
+    // The money here is pretend, so Privacy also says what is kept of how someone is paid. Production has neither line.
+    if (name === "privacy") expect(said.filter(line => legal.privacy.paid.includes(line)), path).toEqual(legal.privacy.paid);
+    expect(said.filter(line => !legal.privacy.paid.includes(line)), path).toEqual(legalText(name));
   }
 });
 

@@ -10,6 +10,7 @@ import { isMadeUpNumber } from "../../lib/server/text.ts";
 import { birthdayOf, database, repository, standingRows } from "./repository.ts";
 import { DELETION_WAIT_DAYS, requestDeletion, restoreOnSignIn, purgeDueAccounts } from "./deletion.ts";
 import { createAuth, sessionInfo, CLIENT_IP_HEADER } from "./auth.ts";
+import type { CodeWent } from "./changed-hands.ts";
 import { cookiePolicy } from "./cookies.ts";
 import { createParentAsks, readParentAskLimits } from "./parent-asks.ts";
 import { DiditAgeVerifier } from "./didit.ts";
@@ -54,11 +55,12 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
   const pending = { db, clock, secret };
   const verifier = production ? new DiditAgeVerifier(root.ageCheck, clock) : new FakeAgeVerifier();
   let instance: ReturnType<typeof createAuth> | undefined;
+  let resetWent: Promise<CodeWent> | null = null;
   function auth() {
     if (!secret) throw new Error("Authentication unavailable");
     return instance ??= createAuth({
       ...root.auth, prisma: db, clock, texter: root.texter, mailer: root.mailer,
-      cookies: cookiePolicy(baseURL), runInBackground: root.runInBackground,
+      cookies: cookiePolicy(baseURL), runInBackground: root.runInBackground, resetGoes: way => { resetWent = way; },
     });
   }
   function postPhone(path: "send-otp" | "verify" | "request-password-reset" | "reset-password" | "signin", address: string, body: object) {
@@ -90,7 +92,7 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
   return {
     auth,
     clock,
-    credentials: credentials({ db, clock, root, auth, limiter, send: postPhone, codeFailure }),
+    credentials: credentials({ db, clock, root, auth, limiter, send: postPhone, codeFailure, codeWent: async () => await resetWent ?? "failed" }),
     available: rows.available,
     revoke: rows.revoke,
     setLearning: rows.setLearning,

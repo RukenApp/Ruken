@@ -1,0 +1,167 @@
+// How someone is paid, where the catalogue test cannot see: one main action a screen, a whole wallet at every size, and what each answer leads to.
+import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { LAYOUTS } from "../support/phone.ts";
+import { checkAxe } from "../journeys/inbox/check-page.ts";
+import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
+
+const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as { entries: Record<string, StoryEntry> };
+const stories = Object.values(entries).filter(entry => entry.title === "Studio/How you're paid");
+const WALLET = "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed";
+/** The main button of each story. One where only the provider's form is open has none. */
+const MAIN: Record<string, string> = {
+  "paid to a bank": "Save", "paid to a bank, with the amount": "Save", "paid to a wallet, with a payday that is set": "Save", "paid, picking the other one": "Save", "paid, picking a wallet with none added": "Add a wallet",
+  "paid, nothing added yet": "Add a bank", "paid, the bank said no": "Try this bank again", "paid, the wallet said no": "Try this wallet again", "paid, is this wallet yours": "Yes, that's mine", "paid, is their first wallet theirs": "Yes, that's mine",
+  "paid, never checked": "Open the form", "paid, being checked": "Save", "paid, the check failed": "Try again", "paid, no tax form yet": "Save", "paid, the tax form needs fixing": "Save", "paid, it didn't save": "Try again", "paid, saved": "Save",
+  "add a bank": "Open Coinflow's form", "add a wallet": "Save", "add, is it you": "Save", "add, is it you with the wrong password": "Save", "add, is it you with a texted code": "Save", "add, is it you with a code by email": "Save",
+  "add, is it you with no way to send a code": "Save", "add, the wallet a second time": "Yes, that's mine", "add, checking": "Coinflow is checking", "add, saving a wallet": "Saving", "add, saved": "Done", "add, saved a wallet": "Done",
+  "add, saved before the tax form": "Done", "add, saved before the check": "Done", "add, Coinflow is down": "Try again", "add, it didn't save": "Try again", "add, the form isn't finished": "Open Coinflow's form",
+  "add, a bank that said no": "Try this bank again", "add, a bank from before": "Use this bank",
+};
+
+async function open(page: Page, name: string) {
+  await page.goto(storyPath(stories.find(story => story.name === name)!.id));
+  await storyHasSettled(page);
+}
+/** Answers each press in turn, and says what was sent. */
+async function answers(page: Page, ...said: (object | "offline")[]) {
+  const sent: { path: string; method: string; body: Record<string, unknown> }[] = [];
+  await page.route("**/api/money/**", route => {
+    const request = route.request(), next = said.shift();
+    sent.push({ path: new URL(request.url()).pathname.replace("/api/money/", ""), method: request.method(), body: request.postDataJSON() });
+    return next === "offline" || !next ? route.abort() : route.fulfill({ json: next });
+  });
+  return sent;
+}
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const way = (page: Page) => page.locator("[data-way]");
+async function itsMe(page: Page) {
+  await page.getByLabel("Your password").fill("eight123");
+  await page.getByRole("dialog").locator(".button.main").click();
+}
+
+for (const story of stories)
+  test(`How you're paid / ${story.name}`, async ({ page }) => {
+    await open(page, story.name);
+    const card = page.getByRole("dialog"), main = (await card.count() ? card : page.locator(".studio")).locator(".button.main:visible"), label = MAIN[story.name];
+    await expect(main).toHaveText(label ? [label] : []);
+    for (const { viewport } of Object.values(LAYOUTS)) {
+      await page.setViewportSize(viewport);
+      expect(await page.locator(".studio :is(h1, h2, h3, p, b, small, strong, .button), [role=dialog] :is(p, .label, .button)").evaluateAll(all => all.filter(one =>
+        one.scrollWidth > one.clientWidth + 1 && getComputedStyle(one).display !== "inline").map(one => one.textContent))).toEqual([]);
+      await checkAxe(page);
+    }
+  });
+
+test("shows a wallet whole at every size, before it is saved and when staff ask about it", async ({ page }) => {
+  for (const name of ["add, the wallet a second time", "paid, is this wallet yours"]) for (const { viewport } of Object.values(LAYOUTS)) {
+    await page.setViewportSize(viewport);
+    await open(page, name);
+    const address = page.locator("[data-address]");
+    expect(await address.evaluate(one => one.textContent)).toBe(WALLET);
+    const parts = await address.locator("span").evaluateAll(all => all.map(one => one.getBoundingClientRect()).map(({ left, right }) => left >= 0 && right <= innerWidth));
+    expect(parts).toEqual(Array(11).fill(true));
+  }
+});
+
+test("asks for the password before Coinflow's form opens, and goes back to it when Coinflow was down", async ({ page }) => {
+  await open(page, "add a bank");
+  const form = { outcome: "form", url: "data:text/html,Coinflow", proof: "hour" };
+  const sent = await answers(page, { outcome: "ok", proof: "ten" }, { outcome: "down" }, form);
+  await button(page, "Open Coinflow's form").click();
+  await expect(way(page)).toHaveAttribute("data-way", "is-it-you");
+  expect(sent).toEqual([]);
+  await itsMe(page);
+  await expect(way(page)).toHaveAttribute("data-way", "down");
+  await expect(page.getByRole("alert")).toHaveText("Coinflow's form didn't load. Check your Wi-Fi or data, then try again.");
+  // The proof still stands, so they aren't asked again.
+  await button(page, "Try again").click();
+  await expect(way(page)).toHaveAttribute("data-way", "form");
+  await expect(page.getByTitle("Coinflow's form for your bank")).toHaveAttribute("src", form.url);
+  expect(sent.map(({ method, path, body }) => [method, path, body])).toEqual([["POST", "sure", { password: "eight123" }], ["POST", "pay/bank", { proof: "ten" }], ["POST", "pay/bank", { proof: "ten" }]]);
+  // Escape closes the form and nothing else, and saves nothing.
+  await page.getByRole("heading", { level: 1 }).focus();
+  await page.keyboard.press("Escape");
+  await expect(way(page)).toHaveAttribute("data-way", "pick");
+  expect(sent).toHaveLength(3);
+});
+
+test("uses a bank that said no again only with its own press", async ({ page }) => {
+  await open(page, "add, a bank that said no");
+  await expect(page.getByRole("alert")).toHaveText("That bank said no last time. Add another one, or try it again.");
+  const sent = await answers(page, { outcome: "ok", proof: "ten" }, { outcome: "saved", kind: "bank", last4: "4410", from: "2027-01-15" });
+  await button(page, "Try this bank again").click();
+  await itsMe(page);
+  await expect(way(page)).toHaveAttribute("data-way", "saved");
+  await expect(way(page)).toContainText("From January 15 we pay to the bank ending 4410.");
+  expect(sent[1]).toEqual({ method: "PUT", path: "pay/again", body: { way: "bank-1", proof: "ten", tryAgain: true } });
+});
+
+test("shows a wallet a second time, and sends nothing to be saved before the yes and the password", async ({ page }) => {
+  await open(page, "add a wallet");
+  const sent = await answers(page, { outcome: "address" }, { outcome: "expired" }, { outcome: "ok", proof: "ten" }, { outcome: "expired" }, { outcome: "ok", proof: "new" }, "offline", { outcome: "saved", kind: "usdc", last4: "eAed", from: "2027-01-15" });
+  const field = page.getByLabel("Your USDC wallet address");
+  await button(page, "Save").click();
+  await expect(page.getByRole("alert")).toHaveText("That wallet address doesn't look right. Check it, then try again.");
+  expect(sent).toEqual([]);
+  await field.fill(WALLET.replace("6053", "6054"));
+  await button(page, "Save").click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(field).toHaveValue(WALLET.replace("6053", "6054"));
+  // A copied address can have a space or a line end in it.
+  await field.fill(` ${WALLET.slice(0, 20)} ${WALLET.slice(20)}\n`);
+  await button(page, "Save").click();
+  await expect(way(page)).toHaveAttribute("data-way", "twice");
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  await button(page, "Yes, that's mine").click();
+  await expect(way(page)).toHaveAttribute("data-way", "is-it-you");
+  await itsMe(page);
+  // It took too long, so they are asked once more, and told why.
+  await expect(page.getByRole("dialog").getByRole("alert")).toHaveText("That took a while, so we have to check again.");
+  await itsMe(page);
+  await expect(way(page)).toHaveAttribute("data-way", "failed");
+  await button(page, "Try again").click();
+  await expect(way(page)).toHaveAttribute("data-way", "saved");
+  expect(sent.filter(({ path }) => path !== "sure").map(({ body }) => body)).toEqual([
+    { address: WALLET.replace("6053", "6054"), proof: "" }, { address: WALLET, proof: "" }, ...["ten", "new", "new"].map(proof => ({ address: WALLET, proof })),
+  ]);
+  expect(page.url()).not.toContain(WALLET);
+});
+
+test("says where a code went, and takes the password when none could be sent", async ({ page }) => {
+  await open(page, "add a bank");
+  await answers(page, { outcome: "sent", end: "0142" }, { outcome: "emailed" }, { outcome: "wrong" }, { outcome: "unsent" });
+  await button(page, "Open Coinflow's form").click();
+  await button(page, "Text me a code instead").click();
+  await page.getByLabel("The 6 numbers we texted to the phone ending in 0142").waitFor();
+  await button(page, "Send me a new code").click();
+  const boxes = page.getByLabel("The 6 numbers we sent to your email");
+  await boxes.fill("000000");
+  await button(page, "Go on").click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toHaveText("Those numbers don't match. Try again.");
+  await button(page, "Use my password instead").click();
+  await button(page, "Text me a code instead").click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toHaveText("We can't text you a code right now. Use your password.");
+  await expect(page.getByLabel("Your password")).toBeVisible();
+});
+
+test("saves the one they picked, confirms the wallet they were shown, and opens the check's form for the check alone", async ({ page }) => {
+  await open(page, "paid, picking the other one");
+  let sent = await answers(page, { outcome: "ok", proof: "ten" }, { outcome: "saved", kind: "bank", last4: "4410", from: "2027-01-15" });
+  await button(page, "Save").click();
+  await itsMe(page);
+  await expect(page.getByRole("status")).toHaveText("Saved. We pay you this way from January 15.");
+  expect(sent[1]!.body).toEqual({ way: "bank-1", proof: "ten", tryAgain: false });
+  for (const [name, press, method, path, body, answer] of [
+    ["paid, is this wallet yours", "Yes, that's mine", "PUT", "pay/confirm", { way: "wallet-1", proof: "ten" }, { outcome: "confirmed" }],
+    ["paid, never checked", "Open the form", "POST", "pay/bank", { proof: "ten" }, { outcome: "form", url: "data:text/html,Coinflow", proof: "hour" }],
+  ] as const) {
+    await page.unroute("**/api/money/**");
+    await open(page, name);
+    sent = await answers(page, { outcome: "ok", proof: "ten" }, answer);
+    await button(page, press).click();
+    await itsMe(page);
+    await expect.poll(() => sent[1]).toEqual({ method, path, body });
+  }
+  await expect(page.getByTitle("Coinflow's form for your bank")).toBeVisible();
+});

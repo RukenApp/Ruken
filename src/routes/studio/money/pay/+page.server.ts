@@ -1,0 +1,10 @@
+import type { PageServerLoad } from "./$types";
+import { payPage, payWays } from "../../../../features/money/money.ts";
+import { payer } from "../payer.server.ts";
+
+export const load: PageServerLoad = async event => {
+  const { userId, sessionId } = payer(event);
+  // The ID check can end long after its form does, and nothing tells Ruken. When the provider can't be asked, what it said last stays.
+  await payWays(event.locals.root).look({ userId, sessionId });
+  return { menu: false, how: await payPage(userId) };
+};

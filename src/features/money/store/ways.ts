@@ -20,8 +20,9 @@ export interface ShownWay extends SavedWay { id: string; kind: "bank" | "usdc"; 
 /**
  * `added` is false for the way they have already. `gone`: they left, or this session was ended meanwhile. `refused`: the bank or the
  * network said no to a payout on it, or sent one back, and they haven't said to try it again. `older`: the form gave a bank they had before, and they have chosen another way since.
+ * Both say which one it is.
  */
-export type KeptWay = { way: ShownWay; added: boolean; now: Date } | "gone" | "missing" | "refused" | "unfinished" | "older";
+export type KeptWay = { way: ShownWay; added: boolean; now: Date } | { not: "refused" | "older"; way: Pick<ShownWay, "id" | "kind" | "last4"> } | "gone" | "missing" | "unfinished";
 
 const shown = { id: true, kind: true, last4: true, network: true, addedAt: true, refusedAt: true, confirmAskedAt: true, confirmedAt: true } as const;
 const whole = { ...shown, token: true, address: true, country: true } as const;
@@ -31,6 +32,10 @@ export const wayLimiter = (clock: Clock) => createRateLimiter(prisma(), clock);
 
 /** Every way someone saved, the newest first. */
 export const waysOf = (userId: string): Promise<ShownWay[]> => prisma().payoutWay.findMany({ where: { userId }, orderBy: { addedAt: "desc" }, select: shown });
+
+/** The whole address of one wallet, for nobody but its owner: staff ask them whether it is theirs, so they have to see it. */
+export const walletOf = async (userId: string, id: string) =>
+  (await prisma().payoutWay.findFirst({ where: { id, userId, kind: "usdc" }, select: { address: true } }))?.address ?? null;
 
 /** What is known of someone's ID check and tax form. */
 export async function checksOf(userId: string) {
@@ -116,8 +121,8 @@ export const addBank = (who: Payer, { check, bank }: PersonAtProvider, clock: Cl
   await keepCheck(tx, who.userId, check, now);
   if (!bank) return "unfinished";
   const to = { bank: bank.token }, ways = await allOf(tx, who.userId), latest = ways.find(way => samePlace(way, to));
-  if (latest?.refusedAt) return "refused";
-  return latest && latest !== ways[0] ? "older" : add(tx, who.userId, ways, to, bank, now);
+  if (latest?.refusedAt) return { not: "refused", way: latest };
+  return latest && latest !== ways[0] ? { not: "older", way: latest } : add(tx, who.userId, ways, to, bank, now);
 });
 
 /** Goes back to a bank or a wallet they saved before. One that was refused only when they say to try it again, and that is a new row. */
@@ -126,7 +131,7 @@ export const useAgain = (who: Payer, id: string, tryAgain: boolean, clock: Clock
   // What became of it since counts, and that is on the newest row of the same bank or wallet.
   const latest = to && ways.find(way => samePlace(way, to));
   if (!latest) return "missing";
-  return latest.refusedAt && !tryAgain ? "refused" : add(tx, who.userId, ways, to, latest, now);
+  return latest.refusedAt && !tryAgain ? { not: "refused", way: latest } : add(tx, who.userId, ways, to, latest, now);
 });
 
 /** Yes, this wallet is theirs, on whichever row it is. False when nobody asked about it. */

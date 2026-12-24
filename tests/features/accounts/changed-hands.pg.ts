@@ -131,7 +131,7 @@ describe("the reset code's email", () => {
     expect(resetCodeMessage("pay@example.test", "482913")).toEqual({
       to: "pay@example.test",
       subject: "Your Ruken code",
-      text: "Your code to choose a new password is 482913. It works for 10 minutes.",
+      text: "Your Ruken code is 482913. It shows us it's you, and it works for 10 minutes. Don't give it to anyone.",
     });
   });
 });

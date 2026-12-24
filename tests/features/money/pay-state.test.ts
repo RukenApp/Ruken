@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { toMonth } from "../../../src/features/money/calendar.ts";
-import { PAY_STATES, payState, wayFor, type Payee, type PayState, type SavedWay } from "../../../src/features/money/pay-state.ts";
+import { PAY_STATES, payState, wayFor, wayState, type Payee, type PayState, type SavedWay } from "../../../src/features/money/pay-state.ts";
 
 // November's payday: ways are fixed at midnight as 10 December begins in Chicago, 06:00 UTC.
 const NOVEMBER = toMonth("2026-11"), FIXED = Date.parse("2026-12-10T06:00:00Z");
@@ -48,6 +48,19 @@ describe("can this person be paid now", () => {
   it("asks at the send about everything but the 10th and the least amount", () => {
     expect(state({ ways: [late], owedCents: 1n }, "send")).toBe("ready");
     for (const [name, reason] of reasons) if (!["next-time", "small"].includes(name)) expect(state(reason, "send")).toBe(name);
+  });
+});
+
+describe("what still stands in the way of a pay", () => {
+  const ask = (more: Partial<Payee>, at?: "list" | "send") => wayState({ ways: [good], check: "passed", tax: "done", ...more }, NOVEMBER, at);
+
+  it("is the first of the things a person can put right, whatever they are owed", () => {
+    expect([ask({}), ask({ ways: [] }), ask({ ways: [{ ...good, refusedAt: then }] }), ask({ ways: [{ ...good, confirmAskedAt: then }] }), ask({ check: "waiting" }), ask({ check: "none" }), ask({ tax: "fix" })])
+      .toEqual(["ready", "no-way", "bank-no", "confirm", "checking", "check-no", "tax"]);
+  });
+
+  it("asks about the newest way whenever it was saved, or about one month's payday", () => {
+    expect([ask({ ways: [late] }), ask({ ways: [late] }, "list")]).toEqual(["ready", "next-time"]);
   });
 });
 

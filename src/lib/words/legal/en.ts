@@ -130,6 +130,11 @@ export const words = {
         "Reports. When you report something, we keep a note of what we decided for 90 days so we can tell you. We never tell anyone who made a report.",
       ],
     },
+    // Not read by the owner yet. The page has these only where someone can be paid, which is nowhere real.
+    paid: [
+      "How you're paid. Coinflow keeps your bank details and checks who you are. We keep the last 4 numbers and your bank's country, or your wallet address, until you delete your account.",
+      "If you can be paid. We keep whether your ID check passed, whether you pay tax in the US or somewhere else, and whether your tax form is done. We never see your ID or your tax number. We delete this when you delete your account.",
+    ],
     safe: {
       title: "Keeping your account safe",
       bullets: [

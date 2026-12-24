@@ -24,3 +24,5 @@ export type { MyAward } from "./awards.ts";
 export { default as KitPage } from "./KitPage.svelte";
 export type { KitSetUp, MySignal } from "./kit-lines.ts";
 export { default as StudioInbox } from "./StudioInbox.svelte";
+export { default as PayPage } from "./money/PayPage.svelte";
+export { default as AddWay } from "./money/AddWay.svelte";

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { paidFrom, payWays } from "../../../src/features/money/ways.ts";
 import { files, imports, target } from "../../support/source.ts";
 
-const who = { userId: "maker", sessionId: "session" }, address = "0x8b41D2c7aE90F35b6C1d7E24a9B05f6Ce1d83fA9";
+const who = { userId: "maker", sessionId: "session" }, address = "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed";
 
 it("uses a way saved before midnight on the 10th in Chicago for this payday, and one saved after it for the next", () => {
   // Midnight there is 06:00 in UTC in December and 05:00 in June.
@@ -38,7 +38,7 @@ it("refuses everything in production, with no query, no text and no word to a pr
 });
 
 it("changes how someone is paid only through the file that asks for a proof first", async () => {
-  const store = "src/features/money/store/ways.ts", safe = ["checksOf", "markWay", "waysOf", "KeptWay", "Payer", "ShownWay"];
+  const store = "src/features/money/store/ways.ts", safe = ["checksOf", "markWay", "walletOf", "waysOf", "KeptWay", "Payer", "ShownWay"];
   /** What else a file takes from the store. Anything but a list of names could take all of it. */
   function strays(path: string, source = readFileSync(path, "utf8")): string[] {
     const loads = imports(path, source).filter(from => target(path, from) === store).length;

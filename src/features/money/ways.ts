@@ -4,14 +4,13 @@ import { accountsOf } from "../accounts/accounts.ts";
 import { payoutsOf, taxFormsOf } from "./adapters.ts";
 import { addMonths, monthOf, paydayOf, waysFixedAt, type Day } from "./calendar.ts";
 import { addBank, addWallet, checksOf, confirmWay, keepChecks, keepTaxPlace, keepTestForm, useAgain, wayLimiter, type KeptWay, type Payer } from "./store/ways.ts";
+import { isWallet } from "./wallet-address.ts";
 
 // How a person says where their money goes (section 6.3): is it you, then a bank on the provider's own form or a wallet they
 // type. The provider is asked only between transactions. No answer, log or error here holds an address or a token.
 
 /** The network a wallet has to be on, which the screen names. Which one it is for real money is settled with the provider. */
 export const WALLET_NETWORK = "Base";
-/** An address of that kind, and not the one made of zeros, which nobody has. */
-const isWallet = (address: string) => /^0x[0-9a-fA-F]{40}$/.test(address) && !/^0x0{40}$/.test(address);
 
 const HOUR = 3_600_000;
 /** `changes` is what was saved, or typed as a wallet. The others are tries. */
@@ -27,7 +26,8 @@ export function paidFrom(addedAt: Date, now = addedAt): Day {
 }
 
 const said = (value: unknown) => typeof value === "string" ? value.trim() : "";
-const saved = (kept: KeptWay) => typeof kept === "string" ? { outcome: kept }
+/** One that wasn't saved is named, so the person can go back to that one and to no other. */
+const saved = (kept: KeptWay) => typeof kept === "string" ? { outcome: kept } : "not" in kept ? { outcome: kept.not, kind: kept.way.kind, last4: kept.way.last4, way: kept.way.id }
   : { outcome: "saved" as const, kind: kept.way.kind, last4: kept.way.last4, from: paidFrom(kept.way.addedAt, kept.now) };
 
 /**
@@ -50,7 +50,7 @@ export function payWays(root: AppRoot, clock = systemClock, payouts = payoutsOf(
 
   return {
     /** Their password, or the 6 numbers we text them. The answer to either is a proof that lasts ten minutes. */
-    async sure(who: Payer, address: string, how: { password: string } | { text: true } | { code: string }): Promise<{ outcome: string } | { outcome: string; proof: string }> {
+    async sure(who: Payer, address: string, how: { password: string } | { text: true } | { code: string }): Promise<{ outcome: string } | { outcome: string; proof: string } | { outcome: string; end: string }> {
       return off ? { outcome: "off" } : isYou().sure(who, address, how);
     },
 
@@ -82,7 +82,7 @@ export function payWays(root: AppRoot, clock = systemClock, payouts = payoutsOf(
       const still = await isYou().checkProof(who, "bank", said(proof));
       if (still !== "ok") return { outcome: still };
       const kept = await addBank(who, known, clock);
-      if (typeof kept === "object" && kept.added) await may(who, "changes");
+      if (typeof kept === "object" && "added" in kept && kept.added) await may(who, "changes");
       return saved(kept);
     },
 

@@ -172,14 +172,22 @@ export const words = {
     addBank: "Add a bank", addWallet: "Add a wallet", changeBank: "Change the bank", changeWallet: "Change the wallet",
     set: (day: string, way: string, next: string) => `${day} is already set: ${way}. A change now starts on ${next}.`,
     next: "Your next pay", inBank: (amount: string) => `${amount} in your bank`, inUsdc: (amount: string) => `${amount} in USDC`, nothing: "Nothing yet: your share waits for a bank or wallet",
+    // How a payday that is already set is made, inside `set`.
+    setBank: "cash to your bank", setWallet: "USDC to your wallet", walletSaid: "Your pay didn't get to your wallet",
     save: "Save", saving: "Saving", failed: didntSave, saved: (day: string) => `Saved. We pay you this way from ${day}.`,
   },
   add: {
     title: "Where should we pay you?", done: "Where we pay you", bank: "A bank", wallet: "A USDC wallet",
-    bankLine: "Coinflow does the paying and keeps your bank details. We keep the last 4 numbers and your bank's country.", form: "Coinflow's form for your bank", down: "Coinflow's form didn't load. " + connection,
-    checking: "Coinflow is checking", bankWrong: "Coinflow couldn't check that account. Look at the numbers, then try again.",
+    bankLine: "Coinflow does the paying and keeps your bank details. We keep the last 4 numbers and your bank's country.", form: "Coinflow's form for your bank",
+    // The bank's numbers are typed on Coinflow's own page, which opens inside ours.
+    formLine: "You type your bank details in Coinflow's form. It checks who you are there too.", open: "Open Coinflow's form", opening: "Opening", close: "Close the form", down: "Coinflow's form didn't load. " + connection,
+    checking: "Coinflow is checking", unfinished: "Coinflow's form isn't finished, so no bank was saved. Open it again when you're ready.",
     // The form gave a bank that a pay couldn't get to. Only the press uses it again.
     refused: "That bank said no last time. Add another one, or try it again.", tryAgain: "Try this bank again",
+    walletRefused: "A pay didn't get to this wallet last time. Add another one, or try it again.", tryWallet: "Try this wallet again",
+    // The form gave a bank from before, and they chose another way after it.
+    older: (end: string) => `You had the bank ending ${end} before. Do you want us to pay there again?`, useIt: "Use this bank",
+    gone: "You're signed out, so nothing was saved. Sign in, then try again.",
     walletLine: "We keep this address so we can pay you. The people at Ruken who run payday see only the end of it.",
     usdc: "USDC is digital money. 1 USDC is made to be worth 1 US dollar.",
     twice: "Check it twice. Money sent to a wrong address can't come back.", network: (network: string) => `It has to be a USDC wallet on ${network}.`,
@@ -192,6 +200,9 @@ export const words = {
   // Before a way to be paid is saved.
   sure: {
     title: "Is it you?", line: "This changes where your money goes, so we check first.", password: "Your password", code: (end: string) => `The 6 numbers we texted to the phone ending in ${end}`,
+    // A phone number that may have a new owner gets no code. It goes to the email they pay with, or nowhere.
+    emailCode: "The 6 numbers we sent to your email", unsent: "We can't text you a code right now. Use your password.",
+    empty: "Type your password first.", emptyCode: "Type all 6 numbers first.", checking: "Checking", failed: "That didn't work. " + connection,
     wrongPassword: "That's not your password. Try again.", wrongCode: "Those numbers don't match. Try again.", text: "Text me a code instead", texting: "Texting you", usePassword: "Use my password instead",
     noText: "We couldn't text you. Try again, or use your password.", many: "Too many tries. Wait a little, then try again.", old: "That took a while, so we have to check again.", go: "Go on",
   },
@@ -250,5 +261,12 @@ export const words = {
     cant: "We can't pay you right now. If you delete your account, you may not get this money.",
     young: "We can't pay you before you're 18. If you delete your account, we can't pay you later.",
     sharers: "People who share your studio's money stop earning from it then too.",
+  },
+  // The page that stands in for Coinflow's form where the money is pretend. Real makers never see it.
+  testForm: {
+    title: "Test form", line: "This stands in for Coinflow while the money is pretend. Don't type a real bank.",
+    end: "The last 4 numbers of a made-up bank", story: "What happens to a pay", stories: { fine: "It gets there", refused: "The bank says no", "back-late": "It comes back later" },
+    check: "The ID check", checks: { passed: "Passed", waiting: "Still checking", failed: "Didn't pass" },
+    save: "Save the bank", only: "Send the ID check only", leave: "Leave the form", wrong: "Type 4 numbers.",
   },
 };

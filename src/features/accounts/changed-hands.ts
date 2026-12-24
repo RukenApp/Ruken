@@ -15,6 +15,8 @@ export interface ResetChannelDeps {
 }
 
 export type ResetChannel = "text" | "email" | "help";
+/** What became of one code: the way it went, or that it couldn't be sent. */
+export type CodeWent = ResetChannel | "failed";
 
 /**
  * 1. since is the newest of the account's sessions and its last confirmation;
@@ -33,11 +35,14 @@ export async function resetChannel(
   return user.paperEmail === null ? "help" : "email";
 }
 
-/** The reset code's email, for a member whose number may have changed hands. Sent to the email they paid with. */
+/**
+ * The code's email, for a member whose number may have changed hands. Sent to the email they paid with. The same code picks a new password
+ * and says it's them before how they're paid is changed, so the line is true of both.
+ */
 export function resetCodeMessage(to: string, code: string): MailMessage {
   return {
     to,
     subject: "Your Ruken code",
-    text: `Your code to choose a new password is ${code}. It works for 10 minutes.`,
+    text: `Your Ruken code is ${code}. It shows us it's you, and it works for 10 minutes. Don't give it to anyone.`,
   };
 }

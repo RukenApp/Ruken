@@ -54,13 +54,26 @@ function fitsTheFrame(html: string, name: string) {
 
 it.each([
   ["terms", "terms", {}],
-  ["privacy", "privacy", {}],
+  ["privacy", "privacy", { data: { pays: false } }],
   ["cookies", "cookies", { data: { consent: { errors: false, analytics: false, day: null } } }],
   ["maker-agreement", "legal/maker-agreement", {}],
 ] as const)("keeps every word of %s as it was before the move", async (name, path, props) => {
   const html = await draw(PUBLIC + path + "/+page.svelte", props);
   expect(articleOf(html)).toEqual(legalText(name));
   fitsTheFrame(html, name);
+}, 30_000);
+
+it("says what is kept of how someone is paid only where someone can be", async () => {
+  const lines = (pays: boolean) => draw(PUBLIC + "privacy/+page.svelte", { data: { pays } }).then(articleOf);
+  const off = await lines(false), on = await lines(true);
+  expect(on.filter(line => !off.includes(line))).toEqual([
+    "How you're paid. Coinflow keeps your bank details and checks who you are. We keep the last 4 numbers and your bank's country, or your wallet address, until you delete your account.",
+    "If you can be paid. We keep whether your ID check passed, whether you pay tax in the US or somewhere else, and whether your tax form is done. We never see your ID or your tax number. We delete this when you delete your account.",
+  ]);
+  expect(off.join(" ")).not.toMatch(/Coinflow|wallet|tax form/);
+  const { load } = await import("../../../src/routes/(public)/privacy/+page.server.ts");
+  const asked = (production: boolean) => load({ locals: { root: { auth: { production } } } } as unknown as Parameters<typeof load>[0]);
+  expect([asked(true), asked(false)]).toEqual([{ pays: false }, { pays: true }]);
 }, 30_000);
 
 it("draws every Help page to stand in the frame", async () => {

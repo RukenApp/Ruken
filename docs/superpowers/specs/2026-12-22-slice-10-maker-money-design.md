@@ -138,6 +138,19 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **The email says what the code is for.** It reads `Your code to choose a new password is …` now, and the same code also says it's you before a change to how you're paid. E2 changes the line so it is true for both.
 - **A wallet's own checksum catches most typing slips.** An address with both small and capital letters carries one in its letters (EIP-55), so E2 checks it on the server, before anything is saved, and a wrong one answers `address`. One written all in small letters or all in capitals has none and is taken, so it is still shown again in full. The check needs Keccak-256, which is not the SHA3-256 that Node and Workers have. E2 writes that small hash itself, with no new dependency, and tests it on the published values of both. The addresses in `ways.pg.ts` are made up and don't pass, so they change with it.
 
+**What Unit E2 adds.**
+
+- **A bank is asked "Is it you?" before Coinflow's form, and a wallet after it was shown again.** `#addpay` draws the bank's fields on our page and the password on Save. The fields are Coinflow's, in a frame, so there is no Save of ours to ask on, and nobody should give a bank to a form that then can't be saved. `openBank()` needs the proof for the same reason.
+- **A form that is done comes back to `/studio/money/pay/done`** in its frame. The page around it reads the frame's address, which it can only do for a page of ours, and then asks the server. The frame can't take the page around it away. A frame that shows nothing for 20 seconds counts as down.
+- **`saveWallet()` with no proof is the check of an address.** It answers `address` for a slip and `expired` for one that can be right, and saves nothing. So the server's checksum is the only one, and the browser has no copy.
+- **`refused` and `older` name the bank** (`way`, `kind`, `last4`), because `useAgain()` needs to be told which.
+- **`Open the form` for the ID check opens the bank's form on How you're paid.** That page never calls `finishBank()`, only `look()`, so what the form says of a bank there changes nothing.
+- **A code says which way it went**: `sent` with the end of the number, `emailed`, or `unsent` when it waits for help. Forgot-password still says one thing to everyone.
+- **The inbox line waits for K1.** `add.told` (`We told you in your Studio inbox too.`) is written and not shown, because nothing tells them yet. K1 shows it with the notice.
+- **F1 gives `PayPage` the amount** as `owed`. Without it the page names the bank and the day.
+- **The two Privacy lines are written and gated** by `moneyOn()`. The owner has not read them, and no date moves.
+- **The tax form is the next branch.** Until it is there, a missing form is said and has no button.
+
 ### What the provider's public pages say
 
 Read on 2026-12-22, with no account and nothing about Ruken sent. They shape the ports. Everything here is confirmed with Coinflow before real money (section 15).
@@ -178,6 +191,7 @@ US rules moved after the mockup was drawn: the $600 line on the staff screen is 
 | `/studio/money/shares/[ask=id]`; `/studio/money/shares` | One ask, with Yes and No; who shares it, and asking for new shares | D2; D3 |
 | `/studio/money/pay`, `/studio/money/pay/add`, `/studio/money/tax` | How you're paid; add a bank or a wallet; the tax form. `404` while the provider is `off` | E2 |
 | `/studio/money/pay/test-form` | The fakes' bank and tax form. `404` in production | E2 |
+| `/studio/money/pay/done` | What a form comes back to, inside its frame. `404` while the provider is `off` | E2 |
 | `/studio/money/fans` | Bring a fan | G |
 | `/join/[handle=at]` | The join page, from one maker's link. `/join/pixelfern` with no @ answers `308` to it | G |
 | `/[handle=at]/money` | The public split page | D3 |
@@ -197,6 +211,7 @@ US rules moved after the mockup was drawn: the $600 line on the staff screen is 
 | `POST /api/money/sure` | `{ password }`, or `{ text: true }`, or `{ code }`; answers a ten-minute proof | E2 |
 | `POST /api/money/pay/bank`; `PUT /api/money/pay/bank` | `{ proof }`, answers the form's address and an hour-long proof; `{ proof }` with that one, when the form is done | E2 |
 | `PUT /api/money/pay/wallet`; `PUT /api/money/pay/confirm` | `{ address, proof }`; `{ way, proof }` | E2 |
+| `PUT /api/money/pay/again` | `{ way, proof, tryAgain }`, for one they saved before | E2 |
 | `POST /api/money/tax` | `{ where: "us" \| "other", proof }`, answers the form's address | E2 |
 | `POST /api/money/questions` | `{ statement, line, says }` | F2 |
 | `POST /api/membership/checkout` (on `main`) | gains `from?`, a maker's address | G |
@@ -1104,7 +1119,7 @@ Each rule has a mutation that makes it fail.
 | `data-statement` | `ready`, `late`, `failed` |
 | `data-line` | `plain`, `asking`, `asked`, `answered` |
 | `data-shares`, `data-ask` | `alone`, `shared`, `asked`; `mine-to-answer`, `yes`, `no`, `agreed`, `taken-back` |
-| `data-way` | `is-it-you`, `form`, `address`, `twice`, `checking`, `saved`, `down`, `failed` |
+| `data-way` | `pick` (a bank, and its form isn't open yet), `is-it-you`, `form`, `address`, `twice`, `checking`, `saved`, `down`, `failed` |
 | `data-fans` | `none`, `some` |
 | `data-month` (staff) | `open`, `closed`, `differs`, `agrees`, `asked`, `final` |
 | `data-payday`, `data-payout` | `not-yet`, `ready`, `asked`, `approved`, `sending`, `short`, `stopped`, `done`; `asking-coinflow`, `asked`, `arrived`, `not-sent`, `came-back`, `changed` for one nobody can explain |
