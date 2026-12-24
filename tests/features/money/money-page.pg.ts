@@ -52,7 +52,8 @@ describe("what a maker and whoever shares with them see", () => {
     expect({ asks, late, paused, under18, leastCents }).toEqual({ asks: [], late: null, paused: false, under18: false, leastCents: 2500 });
     expect(pay).toEqual({
       state: "ready", cents: 8225, way: { kind: "bank", last4: "6789" }, coming: "2026-11-16", days: { next: "2026-11-16", after: "2026-12-15" }, last: null, refusedOn: null,
-      onlyWay: true, unchecked: false, fixTax: false, taxDone: true, held: [{ id: moneyId("holdcomet"), cents: 271, says: "Some of these plays look like one person with many accounts. We're looking at them." }],
+      onlyWay: true, unchecked: false, fixTax: false, taxDone: true, held: [{ id: moneyId("holdcomet"), cents: 271, says: "Some of these plays look like one person with many accounts. We're looking at them.",
+        ask: { statement: studios[0]!.statements.find(({ month }) => month === SEPTEMBER)!.id, mayAsk: true, questions: [] } }],
     });
     expect(studios).toHaveLength(1);
     // October's three Lantern oils and three Comet trails, 658 and 1,338 each, and 235 from the fan who stayed.

@@ -133,7 +133,7 @@ export const words = {
   },
   // A question about one line, or about held money.
   ask: {
-    go: "Ask", title: "Ask about this line", held: "Ask about this money", label: "Your question", hint: "Type your question", about: (line: string) => `Ask about ${line}`, yours: (question: string) => `You asked: ${question}`,
+    go: "Ask", title: "Ask about this line", held: "Ask about this money", heldMoney: "Held money", label: "Your question", hint: "Type your question", about: (line: string) => `Ask about ${line}`, yours: (question: string) => `You asked: ${question}`,
     line: "A person at Ruken answers in your Studio inbox.", send: "Send", sending: "Sending", failed: didntSend,
     sent: "Sent. A person answers in your Studio inbox.", asked: "Asked · waiting for an answer", answered: (when: string) => `Ruken answered · ${when}`,
     empty: "Type your question first.", long: (most: number) => `Keep it to ${most} letters.`,

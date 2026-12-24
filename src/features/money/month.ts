@@ -2,7 +2,7 @@ import { Temporal } from "@js-temporal/polyfill";
 import { chicagoDayOf } from "../../lib/clock.ts";
 import type { Day, Month } from "./calendar.ts";
 import type { PayState } from "./pay-state.ts";
-import type { LineQuestion } from "./questions.ts";
+import type { HeldAsk, LineQuestion } from "./questions.ts";
 import { RULES, rulesFor, type Rules } from "./rules.ts";
 import type { SharesOnMoney } from "./shares.ts";
 import type { Share } from "./split.ts";
@@ -236,7 +236,7 @@ export interface OwnPay {
   fixTax: boolean;
   taxDone: boolean;
   /** Theirs of what is held while a person looks. */
-  held: { id: string; cents: number; says: string }[];
+  held: { id: string; cents: number; says: string; ask?: HeldAsk }[];
 }
 
 /** One studio's money, for its maker and whoever shares it. It holds nobody's id. */

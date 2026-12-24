@@ -10,6 +10,8 @@ export interface QuestionRow {
   /** The month, and the line they ask about, in words. */
   month: string; about: string;
   says: string; askedAt: string;
+  /** For held money: how much, and why. */
+  held: string | null;
   statement: { studio: string; lines: StatementRow[]; total: StatementRow; people: StatementRow[] };
   /** It is about this person's own money, and somebody else can answer. */
   own: boolean;

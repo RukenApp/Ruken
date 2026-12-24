@@ -1,5 +1,5 @@
 import { expect, it } from "bun:test";
-import { askable, asksUntil, QUESTION_LONGEST, questionIn } from "../../../src/features/money/questions.ts";
+import { askable, asksUntil, heldId, heldKey, QUESTION_LONGEST, questionIn } from "../../../src/features/money/questions.ts";
 
 it("keeps what was typed without the space round it, and nothing that is empty, too long or can't be kept", () => {
   expect(questionIn("  Why so few?\nIt was 9.  ")).toBe("Why so few?\nIt was 9.");
@@ -16,4 +16,5 @@ it("takes questions for 90 days, over a leap day and a change of the clocks", ()
 it("has a key for each line and each person", () => {
   expect(askable({ lines: [{ key: "fans", cents: 5 }, { key: "sales:one", cents: 1 }], people: [{ userId: "a", percent: 60, cents: 4 }, { userId: "b", percent: 40, cents: 2 }] }))
     .toEqual(["fans", "sales:one", "person:0", "person:1"]);
+  expect([heldKey("abc"), heldId("held:abc"), heldId("fans")]).toEqual(["held:abc", "abc", null]);
 });

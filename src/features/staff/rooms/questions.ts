@@ -19,12 +19,13 @@ export async function questionsRoom({ staff, userId }: Access): Promise<Question
   const { statement: s } = words, person = (name: string | null, percent: number) => s.person(name ?? s.left, format.percent(percent));
   return {
     now: systemClock.epochMs(), can: may(staff.job, staff.ticks, "money_move"), most: ANSWER_LONGEST, n,
-    rows: rows.map(({ id, name, line, says, askedAt, whose, statement: { month, studio, cents, lines, people } }) => {
+    rows: rows.map(({ id, name, line, says, askedAt, whose, held, statement: { month, studio, cents, lines, people } }) => {
       const written = lines.map(one => ({ ...lineWords(one, words, format), key: one.key, game: one.game }));
       const part = people.find(({ key }) => key === line);
       return {
         id, name, says, askedAt: askedAt.toISOString(), month: format.monthYear(month),
-        about: part ? person(part.name, part.percent) : written.find(({ key }) => key === line)?.title ?? line,
+        about: held ? w.held : part ? person(part.name, part.percent) : written.find(({ key }) => key === line)?.title ?? line,
+        held: held && `${format.price(held.cents)} · ${held.says}`,
         own: whose.includes(userId) && movers.some(one => !whose.includes(one)),
         statement: {
           studio: studio ?? s.left,

@@ -43,5 +43,6 @@
 <Story asChild name="didn't save"><StatementPage statement={november} sample="failed" /></Story>
 <Story asChild name="asked and answered"><StatementPage statement={{ ...november, questions: [waiting, answered] }} /></Story>
 <Story asChild name="asked again"><StatementPage statement={{ ...november, questions: [answered, { ...waiting, line: "person:0" }] }} /></Story>
+<Story asChild name="asked about held money"><StatementPage statement={{ ...november, questions: [{ ...answered, line: "held:one", says: "Which plays?", answer: "Forty accounts played it from one computer on November 3." }] }} /></Story>
 <Story asChild name="too late to ask"><StatementPage statement={{ ...november, mayAsk: false, questions: [answered] }} /></Story>
 <Story asChild name="failed"><StatementPage statement={null} /></Story>

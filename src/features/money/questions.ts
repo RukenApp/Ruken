@@ -17,7 +17,10 @@ export const asksUntil = (finalOn: Day): Day => addDays(finalOn, QUESTION_DAYS);
 
 /** What someone's own part of a statement is called in a question. The lines have a key of their own, and this is the person's place in what was written, which never changes. */
 export const personKey = (at: number) => `person:${at}`;
-/** Everything on a statement that can be asked about. */
+/** What money that is held is called in a question, on the statement of its studio and month. */
+export const heldKey = (holdId: string) => `held:${holdId}`;
+export const heldId = (key: string) => key.startsWith("held:") ? key.slice(5) : null;
+/** Every line and every part on a statement that can be asked about. */
 export const askable = ({ lines, people }: Pick<StatementDocument, "lines" | "people">) => [...lines.map(({ key }) => key), ...people.map((_, at) => personKey(at))];
 
 /** What became of a question. `asked`: another one about that line waits for its answer. `late`: the days are over. `many`: that was all for today. */
@@ -25,10 +28,15 @@ export type AskedLine = "sent" | "asked" | "late" | "many";
 /** One of the reader's own questions about a statement. Nobody else who shares it sees them. */
 export interface LineQuestion { line: string; says: string; answer: string | null; answeredOn: Day | null }
 
+/** What the reader may ask, and asked, about money that is held, once its month has a statement. */
+export interface HeldAsk { statement: string; mayAsk: boolean; questions: LineQuestion[] }
+
 /** One that waits for an answer, as staff read it. `whose` has everyone whose money it is about. */
 export interface WaitingQuestion {
   id: string; userId: string; name: string | null;
   line: string; says: string; askedAt: Date;
   whose: string[];
+  /** The hold it is about: why, in the words its people read, and all of it. */
+  held: { says: string; cents: number } | null;
   statement: Pick<StatementPage, "month" | "studio" | "cents" | "lines"> & { people: { key: string; name: string | null; percent: number; cents: number }[] };
 }

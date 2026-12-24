@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from "bun:test";
 import { askAboutLine, keepAnswer, moneyQuestions, questionsToAnswer } from "../../../src/features/money/store/questions.ts";
-import { statementPage } from "../../../src/features/money/store/statements.ts";
+import { moneyPage, statementPage } from "../../../src/features/money/store/statements.ts";
 import { POST } from "../../../src/routes/api/money/questions/+server.ts";
 import { asRequest } from "../../support/books.ts";
 import { aStatement } from "../../support/statement.ts";
@@ -81,6 +81,23 @@ it("gives staff the ones that wait, the longest first, with the statement and ev
   expect(first).toMatchObject({ userId: maker, name: "Person", line: "fans", whose: [maker, other], statement: { month: "2026-11", cents: 780, people: [{ key: "person:0", percent: 60, cents: 468 }, { key: "person:1", percent: 40, cents: 312 }] } });
   await answers();
   expect([await asRequest(db, questionsToAnswer), await asRequest(db, moneyQuestions)]).toEqual([0, []]);
+});
+
+it("asks about money that is held, while it is and only for whoever has a part in it", async () => {
+  const hold = async (more: { period?: string; at?: Date } = {}) => (await db.moneyHold.create({ data: { studioUserId: maker, period: "2026-11", cents: 300, says: "We are looking at some plays.", byId: "staff", at: FINAL, parts: { create: { userId: maker, cents: 300 } }, ...more } })).id;
+  const [one, early] = [await hold(), await hold({ period: "2026-12", at: new Date(SOON) })], line = "held:" + one;
+  const held = async () => (await asRequest(db, () => moneyPage(maker, { on: true, open: true }, new TestClock(SOON))))!.pay!.held;
+  expect((await held()).map(({ id, ask }) => [id, ask])).toEqual([[one, { statement: id, mayAsk: true, questions: [] }], [early, undefined]]);
+  // Someone else who shares the month has no part in it, and another month's hold isn't on this statement.
+  expect([await asks(other, line), await asks(maker, "held:" + early), await asks(maker, "held:" + "a".repeat(24)), await asks(maker, line, "Which plays?"), await asks(maker, line, "Still?")]).toEqual([null, null, null, "sent", "asked"]);
+  const asked = [{ line, says: "Which plays?", answer: null, answeredOn: null }];
+  expect([(await held())[0]!.ask!.questions, (await reads(maker)).questions, (await reads(other)).questions]).toEqual([asked, asked, []]);
+  expect((await asRequest(db, moneyQuestions))[0]).toMatchObject({ line, held: { says: "We are looking at some plays.", cents: 300 } });
+  // Once somebody has looked, what they asked and were told is still on the statement.
+  await answers("The ones on November 3.");
+  await db.moneyHold.update({ where: { id: one }, data: { state: "paid", endedAt: FINAL } });
+  expect([(await held()).map(({ id }) => id), await asks(maker, line, "And now?")]).toEqual([[early], null]);
+  expect((await reads(maker)).questions).toEqual([{ line, says: "Which plays?", answer: "The ones on November 3.", answeredOn: "2026-12-12" }]);
 });
 
 it("answers the page's press, and changes nothing for one that isn't right", async () => {

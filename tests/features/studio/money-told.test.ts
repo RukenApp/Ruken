@@ -29,11 +29,11 @@ it("says what comes and when, what each studio made and its statements", () => {
 });
 
 it("says first what waits for an answer, and then what is in the way", () => {
-  const held = { id: "held", cents: 271, says: "We're looking at some plays." };
+  const held = { id: "held", cents: 271, says: "We're looking at some plays.", ask: { statement: "one", mayAsk: true, questions: [{ line: "held:held", says: "Which plays?", answer: null, answeredOn: null }] } };
   expect(moneyTold({ ...page, asks: [ask, { ...ask, answer: "yes" }], paused: true, late: SEPTEMBER, pay: { ...pay, state: "small", coming: null, cents: 1000, held: [held] } }, w, f)).toMatchObject({
     says: ["Moss wants to change shares · @moss · Everyone has to say yes", lede, "Payday is paused. Your money is safe.", "September's statement is late. Your money is safe, and we'll tell you when it's final.",
       "Paid once you're owed $25", "You're owed $10.00 so far. It waits here until then.", "$2.71 waits while we look", "Why: We're looking at some plays.",
-      "If it's fine, it goes on the next payday. If the plays were fake, it goes back to the makers' pool."],
+      "If it's fine, it goes on the next payday. If the plays were fake, it goes back to the makers' pool.", "You asked: Which plays?", "Asked · waiting for an answer"],
     yours: "Waiting · $10.00",
   });
 });

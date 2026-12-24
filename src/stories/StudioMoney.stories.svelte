@@ -48,6 +48,10 @@
 <Story asChild name="suspended"><MoneyPage {visit} {pay} page={waits("suspended")} /></Story>
 <Story asChild name="in-flight"><MoneyPage {visit} {pay} page={waits("in-flight")} /></Story>
 <Story asChild name="owes"><MoneyPage {visit} {pay} page={waits("owes", { cents: -362 })} /></Story>
+<Story asChild name="held, and you can ask"><MoneyPage {visit} {pay} page={{ ...base, pay: { ...ready, held: [{ ...held[0]!, ask: { statement: "nov", mayAsk: true, questions: [] } }] } }} /></Story>
+<Story asChild name="held, asked and answered"><MoneyPage {visit} {pay} page={{ ...base, pay: { ...ready, held: [{ ...held[0]!, ask: { statement: "nov", mayAsk: true, questions: [
+  { line: "held:held", says: "Which plays?", answer: "Forty accounts played it from one computer on November 3.", answeredOn: "2026-12-14" }, { line: "held:held", says: "When will you know?", answer: null, answeredOn: null }] } }] } }} /></Story>
+<Story asChild name="held, too late to ask"><MoneyPage {visit} {pay} page={{ ...base, pay: { ...ready, held: [{ ...held[0]!, ask: { statement: "nov", mayAsk: false, questions: [] } }] } }} /></Story>
 <Story asChild name="under-18"><MoneyPage {visit} {pay} page={{ ...waits("under-18", { way: null, days: null, held }), under18: true }} /></Story>
 <Story asChild name="suspended, nothing yet"><MoneyPage {visit} {pay} page={{ ...nothing, pay: { ...nothing.pay!, state: "suspended" } }} /></Story>
 <Story asChild name="under-18, while payday is paused"><MoneyPage {visit} {pay} page={{ ...waits("under-18", { way: null, days: null }), under18: true, paused: true }} /></Story>

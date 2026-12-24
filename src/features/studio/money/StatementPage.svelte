@@ -7,10 +7,12 @@
   import FailedState from "../../../lib/ui/FailedState.svelte";
   import Icon from "../../../lib/ui/Icon.svelte";
   import Toast from "../../../lib/ui/Toast.svelte";
-  import { giveLostFocus } from "../../../lib/ui/give-focus.ts";
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickMoneyWords } from "../../../lib/words/money/index.ts";
-  import { QUESTION_DAYS, type StatementPage } from "../../money/money.browser.ts";
+  import { heldId, QUESTION_DAYS, type StatementPage } from "../../money/money.browser.ts";
+  import type { About } from "./ask.ts";
+  import Asked from "./Asked.svelte";
+  import Asking from "./Asking.svelte";
   import { lineWords, moneyFormat, partGoes, statementLede } from "./written.ts";
   import "../studio.css";
 
@@ -24,19 +26,15 @@
   const { locale } = getWords(), all = pickMoneyWords(locale), { statement: w, ask } = all, f = moneyFormat(locale);
   let saving = $state(false), saved = $state<Saved>(untrack(() => sample));
   /** The line someone asks about, while its card is open. */
-  let about = $state.raw<{ line: string; title: string }>(), sent = $state(false), heading = $state<HTMLElement>();
+  let about = $state.raw<About>(), heading = $state<HTMLElement>();
 
   const name = (person: string | null) => person ?? w.left;
   /** A game's name is only needed when there is more than one. */
   const games = $derived(new Set(statement?.lines.flatMap(({ game }) => game ?? [])).size > 1);
 
   const asked = (key: string) => statement?.questions.filter(({ line }) => line === key) ?? [];
-  async function reload() {
-    await onasked();
-    about = undefined;
-    sent = true;
-    void giveLostFocus(() => heading);
-  }
+  /** Held money that isn't held any more is on no other page, so what was asked about it is here. */
+  const held = $derived(statement?.questions.filter(({ line }) => heldId(line)) ?? []);
   async function save() {
     if (!statement || saving) return;
     saving = true;
@@ -55,17 +53,8 @@
 
 {#snippet go(line: string, title: string)}
   {#if statement?.mayAsk && asked(line).every(({ answer }) => answer !== null)}
-    <Button variant="link" aria-label={ask.about(title)} onclick={() => { sent = false; about = { line, title }; }}>{ask.go}</Button>
+    <Button variant="link" aria-label={ask.about(title)} onclick={() => about = { statement: statement.id, line, title }}>{ask.go}</Button>
   {/if}
-{/snippet}
-{#snippet told(line: string)}
-  {#each asked(line) as { says, answer, answeredOn }, at (at)}
-    <div class="asked" data-asked={answer === null ? "waiting" : "answered"}>
-      <p>{ask.yours(says)}</p>
-      <p class="hint">{answer !== null && answeredOn ? ask.answered(f.day(answeredOn)) : ask.asked}</p>
-      {#if answer !== null}<p>{answer}</p>{/if}
-    </div>
-  {/each}
 {/snippet}
 
 <section class="studio rk-solid" data-statement={statement ? "ready" : "failed"} data-state={!statement ? "failed" : saving ? "busy" : "ready"}>
@@ -98,7 +87,7 @@
               </details>
             {:else}<div class="line">{@render inside()}</div>{/if}
             {@render go(line.key, title)}
-            {@render told(line.key)}
+            <Asked questions={asked(line.key)} />
           </li>
         {/each}
         <li class="line total" data-total><strong>{w.total(name(statement.studio))}</strong><strong>{f.price(statement.cents)}</strong></li>
@@ -121,21 +110,22 @@
               <strong>{f.price(person.cents)}</strong>
             </div>
             {@render go(person.key, title)}
-            {@render told(person.key)}
+            <Asked questions={asked(person.key)} />
           </li>
         {/each}
       </ul>
       <div><Button variant="quiet" state={saving ? "busy" : saved === "failed" ? "failed" : "rest"} busyWord={w.saving} onclick={save}><Icon name="dl" size="small" />{w.save}</Button></div>
     </div>
+    {#if held.length}
+      <div class="panel group" data-asked-held>
+        <h2>{ask.heldMoney}</h2>
+        <Asked questions={held} />
+      </div>
+    {/if}
   {/if}
 </section>
 
-{#if statement && about}
-  {#await import("./LineAsk.svelte") then { default: LineAsk }}
-    <LineAsk statement={statement.id} line={about.line} about={about.title} onsent={reload} onclose={() => about = undefined} />
-  {:catch}<Toast message={ask.failed} kind="note" ongone={() => about = undefined} />{/await}
-{/if}
-{#if sent}<Toast message={ask.sent} ongone={() => sent = false} />{/if}
+<Asking bind:about {onasked} heading={() => heading} />
 {#if saved}
   {#key saved}<!-- Only the browser knows when the file is there. --><Toast message={saved === "saved" ? w.saving : w.saveFailed} kind={saved === "saved" ? "plain" : "note"} stays={sample !== null} />{/key}
 {/if}
@@ -148,8 +138,6 @@
   /* What is asked about a line stands under it, and the way to ask at its end. */
   .asks { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
   .asks :global(.button.link) { min-width: var(--target-small); }
-  .asked { display: grid; grid-column: 1 / -1; gap: var(--space-1); padding: var(--space-2) var(--space-3); margin-bottom: var(--space-3); border-radius: var(--radius-box); background: var(--felt); overflow-wrap: anywhere; }
-  .asked p { margin: 0; white-space: pre-line; }
   .line strong:last-of-type { text-align: right; font-variant-numeric: tabular-nums; }
   [data-shared] .line { grid-template-columns: minmax(0, 1fr) auto; }
   .game { display: block; }

@@ -10,7 +10,7 @@ const stories = Object.values(entries).filter(entry => entry.title === "Studio/M
 /** Each story that isn't in a state of its own name, and what its page says it is. */
 const STATE: Record<string, [state: string, pay: string | null]> = {
   "nothing yet": ["nothing", "nothing"], "nothing yet, with a way to add a bank": ["nothing", "nothing"], "nothing yet, with a bank": ["nothing", "nothing"], off: ["nothing", "off"], "off, with shares and an ask": ["nothing", "off"], failed: ["failed", null], "only an ask": ["nothing", null],
-  coming: ["coming", "ready"], "coming on another day than the 15th": ["coming", "ready"], paid: ["owed", "nothing"], paused: ["paused", "ready"], late: ["owed", "ready"], held: ["coming", "ready"],
+  coming: ["coming", "ready"], "coming on another day than the 15th": ["coming", "ready"], paid: ["owed", "nothing"], paused: ["paused", "ready"], late: ["owed", "ready"], held: ["coming", "ready"], "held, and you can ask": ["coming", "ready"], "held, asked and answered": ["coming", "ready"], "held, too late to ask": ["coming", "ready"],
   "only an ask, answered": ["nothing", null], "asks, one of them answered": ["coming", "ready"], "sent, and not there after its payday": ["owed", "nothing"], "paid, but for a part that is held": ["owed", "nothing"],
   "suspended, nothing yet": ["nothing", "suspended"], "under-18, while payday is paused": ["paused", "under-18"],
   "under-18, nothing yet": ["nothing", "nothing"], "shares asked": ["coming", "ready"], "shares that start next month": ["coming", "ready"], "two studios, long names and ten people": ["coming", "ready"],
@@ -161,4 +161,21 @@ test("shows the new shares beside the old ones until they start", async ({ page 
   await expect(page.locator("[data-shares]")).toContainText("These shares start on January 1. Until then, the old ones stay.");
   await open(page, "shares asked");
   await expect(page.locator("[data-shares]")).toContainText("Asked · waiting for Leo and Sam");
+});
+
+test("asks about held money, but not while a question about it waits or once it is too late", async ({ page }) => {
+  const held = page.locator("[data-held]"), ask = page.getByRole("button", { name: "Ask about $412.00", exact: true });
+  await open(page, "held, and you can ask");
+  await ask.click();
+  const card = page.getByRole("dialog", { name: "Ask about this money" });
+  await expect(card).toContainText("$412.00 waits while we look");
+  await page.keyboard.press("Escape");
+  await expect(card).toHaveCount(0);
+  await expect(ask).toBeFocused();
+  await open(page, "held, asked and answered");
+  await expect(held.locator("[data-asked]")).toHaveText([/You asked: Which plays\?\s*Ruken answered · December 14\s*Forty accounts/, /You asked: When will you know\?\s*Asked · waiting for an answer/]);
+  await expect(ask).toHaveCount(0);
+  await open(page, "held, too late to ask");
+  await expect(held).toContainText("You can ask for 90 days after a statement is final. That time is over.");
+  await expect(ask).toHaveCount(0);
 });

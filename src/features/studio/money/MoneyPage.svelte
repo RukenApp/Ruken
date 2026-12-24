@@ -12,23 +12,28 @@
   import { giveFocus } from "../../../lib/ui/give-focus.ts";
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickMoneyWords } from "../../../lib/words/money/index.ts";
-  import type { Fans, MoneyPage, StudioMoney } from "../../money/money.browser.ts";
+  import { heldKey, QUESTION_DAYS, type Fans, type MoneyPage, type StudioMoney } from "../../money/money.browser.ts";
+  import type { About } from "./ask.ts";
+  import Asked from "./Asked.svelte";
+  import Asking from "./Asking.svelte";
   import FansCard from "./FansCard.svelte";
   import ShareAsks from "./ShareAsks.svelte";
   import SharesCard from "./SharesCard.svelte";
   import { moneyFormat, moneyLede, moneyNotes, moneyState, nothingYet, ownPart, payCard, shareWaits, statementSays, wayIn } from "./written.ts";
   import "../studio.css";
 
-  let { page, visit = (path: string) => location.assign(path), pay = "", open = false, fans = null, trying = false, onretry }: {
+  let { page, visit = (path: string) => location.assign(path), pay = "", open = false, fans = null, trying = false, onretry, onasked = async () => {} }: {
     /** Null when it didn't load. */
     page: MoneyPage | null; visit?: (path: string) => void;
     /** Where How you're paid is, once there is such a page. Without it nothing here offers a bank. */
     pay?: string;
     /** A maker may ask for new shares. */ open?: boolean;
     /** The fans the maker brought. Null while no maker has a link, and for someone who makes no games. */ fans?: Fans | null;
-    trying?: boolean; onretry?: () => void;
+    trying?: boolean; onretry?: () => void; /** Reads the page again, with the question that was just sent. */ onasked?: () => Promise<void>;
   } = $props();
   const { locale } = getWords(), w = pickMoneyWords(locale), f = moneyFormat(locale);
+  /** The held money someone asks about, while its card is open. */
+  let about = $state.raw<About>(), heading = $state<HTMLElement>();
   /** How many statements are there before Older months is pressed. */
   const FIRST = 2;
   /** The studios whose older statements are shown, by their place on the page. */
@@ -76,7 +81,7 @@
     {#if !many && studios[0]}<span class="hint">{name(studios[0].name)}</span>{/if}
   </div>
   <div class="group">
-    <h1>{w.title}</h1>
+    <h1 bind:this={heading} tabindex="-1">{w.title}</h1>
     {#if page && own}<p class="hint">{moneyLede(page, w, f)}</p>{/if}
   </div>
   {#if !page}
@@ -101,6 +106,12 @@
         <h2>{w.held.title(f.price(held.cents))}</h2>
         <p>{w.held.why(held.says)}</p>
         {#if !young}<p class="hint">{w.held.line}</p>{/if}
+        {#if held.ask}
+          {@const { statement, mayAsk, questions } = held.ask}
+          <Asked {questions} />
+          {#if !mayAsk}<p class="hint">{w.ask.late(QUESTION_DAYS)}</p>
+          {:else if questions.every(({ answer }) => answer !== null)}<div><Button variant="quiet" aria-label={w.ask.about(f.price(held.cents))} onclick={() => about = { statement, line: heldKey(held.id), title: w.held.title(f.price(held.cents)), held: true }}>{w.ask.go}</Button></div>{/if}
+        {/if}
       </div>
     {/each}
     {#if many}
@@ -144,6 +155,7 @@
     <ShareAsks asks={answered} />
   {/if}
 </section>
+<Asking bind:about {onasked} heading={() => heading} />
 
 <style>
   .stats { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }

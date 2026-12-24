@@ -65,6 +65,7 @@
       <article data-question={one.id} data-state={one.own ? "own" : "waiting"}>
         <Tile title={w.one(one.name ?? words.shell.left, one.month, one.about)}>
           <p class="says">{one.says}</p>
+          {#if one.held}<p class="hint" data-held>{one.held}</p>{/if}
           <p class="hint">{w.asked(dayOf(one.askedAt, locale))}</p>
           <details>
             <summary>{w.statement}<Icon name="down" size="small" /></summary>

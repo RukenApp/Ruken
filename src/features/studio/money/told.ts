@@ -1,5 +1,5 @@
 import type { MoneyWords } from "../../../lib/words/money/index.ts";
-import type { MoneyPage, SharesOnMoney, SharesWaiting, StatementPage } from "../../money/money.browser.ts";
+import type { LineQuestion, MoneyPage, SharesOnMoney, SharesWaiting, StatementPage } from "../../money/money.browser.ts";
 import {
   lineWords, moneyLede, moneyNotes, nothingYet, ownPart, partGoes, payCard, sharesStand, shareWaits, statementLede, statementSays, wayIn, type MoneyFormat,
 } from "./written.ts";
@@ -10,6 +10,10 @@ const joined = (...parts: (string | null | undefined | false)[]) => parts.filter
 const askSays = ({ asker, handle, answer }: SharesOnMoney["asks"][number], { shares, statement }: MoneyWords) =>
   joined(shares.wants(asker ?? statement.left), handle && "@" + handle, answer === "yes" ? shares.saidYes : answer === "no" ? shares.saidNo : shares.wantsLine);
 
+/** What the reader asked about one thing, and the answers. */
+const askedSays = (questions: readonly LineQuestion[], { ask }: MoneyWords, f: MoneyFormat) =>
+  questions.flatMap(({ says, answer, answeredOn }) => [ask.yours(says), ...answer !== null && answeredOn ? [ask.answered(f.day(answeredOn)), answer] : [ask.asked]]);
+
 /** Money, as the page shows it: what waits for the reader and what is in the way first, then their own pay, then each studio. */
 export function moneyTold(page: MoneyPage, w: MoneyWords, f: MoneyFormat) {
   const { pay, asks, studios, under18 } = page, bare = nothingYet(page), mine = ownPart(page, w, f), card = bare ? null : payCard(page, w, f);
@@ -18,7 +22,7 @@ export function moneyTold(page: MoneyPage, w: MoneyWords, f: MoneyFormat) {
     says: [
       ...asks.filter(({ answer }) => answer === null).map(ask => askSays(ask, w)), ...pay ? [moneyLede(page, w, f)] : [], ...bare ? [none.title, none.line] : [],
       ...moneyNotes(page, w, f).map(({ says }) => says), ...card ? [card.title, card.line] : [],
-      ...(pay?.held ?? []).flatMap(({ cents, says }) => [w.held.title(f.price(cents)), w.held.why(says), ...under18 ? [] : [w.held.line]]),
+      ...(pay?.held ?? []).flatMap(({ cents, says, ask }) => [w.held.title(f.price(cents)), w.held.why(says), ...under18 ? [] : [w.held.line], ...askedSays(ask?.questions ?? [], w, f)]),
     ],
     yours: mine && joined(mine.label, f.price(mine.cents), mine.way && wayIn(mine.way, w)),
     studios: bare ? [] : studios.map(({ name, open, year, statements }) => ({
@@ -35,9 +39,8 @@ export function moneyTold(page: MoneyPage, w: MoneyWords, f: MoneyFormat) {
 
 /** One statement: its lines, its total, who got what, and what the reader asked about each of them. The terminal gives each one a number to ask by. */
 export function statementTold(page: StatementPage, w: MoneyWords, f: MoneyFormat) {
-  const { statement: s, ask } = w, studio = page.studio ?? s.left;
-  const asked = (key: string) => page.questions.filter(({ line }) => line === key)
-    .flatMap(({ says, answer, answeredOn }) => [ask.yours(says), ...answer !== null && answeredOn ? [ask.answered(f.day(answeredOn)), answer] : [ask.asked]]);
+  const { statement: s } = w, studio = page.studio ?? s.left;
+  const asked = (key: string) => askedSays(page.questions.filter(({ line }) => line === key), w, f);
   return {
     title: s.tab(f.monthYear(page.month), studio), says: statementLede(page, w, f), made: s.made(studio),
     lines: page.lines.map(line => ({ says: joined(lineWords(line, w, f).title, line.game, f.price(line.cents)), why: line.says ?? null, asked: asked(line.key) })),

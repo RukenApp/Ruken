@@ -44,11 +44,14 @@ it("shows the longest wait first, with the line in words and the statement as it
   const late = await asks("Is this mine?", { userId: leo, lineKey: "person:1" }), first = await asks("Why so few?", { askedAt: new Date("2026-12-01T18:00:00Z") });
   const { rows, n, can, most } = await room("noor");
   expect([rows.map(({ id }) => id), n, can, most]).toEqual([[first, late], 2, true, 1000]);
-  expect(rows[0]).toEqual({ id: first, name: "Fern", month: "January 1911", about: "Bring a fan · 4 fans", says: "Why so few?", askedAt: "2026-12-01T18:00:00.000Z", own: false, statement: {
+  expect(rows[0]).toEqual({ id: first, name: "Fern", month: "January 1911", about: "Bring a fan · 4 fans", says: "Why so few?", askedAt: "2026-12-01T18:00:00.000Z", held: null, own: false, statement: {
     studio: "Fern", total: { says: "Fern's money", cents: "$7.80" },
     lines: [{ says: "Bring a fan · 4 fans", more: expect.any(String), cents: "$8.80" }, { says: "A fix to January 1911", more: "Counted twice", cents: "−$1.00" }],
     people: [{ says: "Fern · 60%", cents: "$4.68" }, { says: "Leo · 40%", cents: "$3.12" }] } });
   expect(rows[1]).toMatchObject({ name: "Leo", about: "Leo · 40%" });
+  const { id: holdId } = await db.moneyHold.create({ data: { studioUserId: maker, period: "1911-01", cents: 300, says: "We are looking.", byId: idOf("noor"), at: new Date(), parts: { create: { userId: maker, cents: 300 } } } });
+  await asks("Which plays?", { lineKey: "held:" + holdId, askedAt: new Date("2026-11-30T18:00:00Z") });
+  expect((await room("noor")).rows[0]).toMatchObject({ about: "Held money", held: "$3.00 · We are looking." });
   // Someone who can only read gets no box.
   expect((await room("lena")).can).toBe(false);
   // Nobody ever paid here, so Money has no row for them.
