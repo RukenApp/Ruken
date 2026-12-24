@@ -53,11 +53,15 @@ export async function ownedCodes(userId: string, gameId: string): Promise<string
 
 /** Everything a person ever bought, newest first, whatever became of the extra, its game or its maker. */
 export async function ownedExtras(userId: string, db: Tx = prisma()) {
-  const rows = await db.extraPurchase.findMany({
-    where: { userId }, orderBy: [{ boughtAt: "desc" }, { id: "desc" }],
-    select: { gameId: true, boughtAt: true, extra: { select: { id: true, name: true, kind: true } } },
+  const bought = await db.extraPurchase.findMany({
+    where: { userId }, orderBy: [{ boughtAt: "desc" }, { id: "desc" }], select: { gameId: true, boughtAt: true, extraId: true },
   });
-  return rows.map(({ extra, ...bought }) => ({ ...bought, ...extra }));
+  // Prisma asks for a relation of no rows too, and most people who open their You page own nothing.
+  const extras = bought.length ? await db.gameExtra.findMany({
+    where: { id: { in: bought.map(({ extraId }) => extraId) } }, select: { id: true, name: true, kind: true },
+  }) : [];
+  const byId = new Map(extras.map(extra => [extra.id, extra]));
+  return bought.map(({ extraId, ...row }) => ({ ...row, ...byId.get(extraId)! }));
 }
 
 // Buying (spec slice 9, section 3.4). A checkout moves only while its buyer's `User` row is held, and a kept payment event is

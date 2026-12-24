@@ -21,9 +21,11 @@ const pause = (ms: number) => new Promise<void>(resolve => {
   window.addEventListener("online", go);
 });
 
+/** How long the server asks to be left alone, which is no failure of this page's own. */
+export const askedFor = (answer: Response | null) => Number(answer?.headers.get("retry-after")) * 1000;
 /** How long until the same is sent again, or 0 when the answer settles it. */
 export const retryIn = (answer: Response | null, failures: number) => answer && answer.status !== 429 && answer.status < 500 ? 0
-  : Number(answer?.headers.get("retry-after")) * 1000 || Math.min(LONGEST_WAIT_MS, 2000 * 2 ** failures);
+  : askedFor(answer) || Math.min(LONGEST_WAIT_MS, 2000 * 2 ** failures);
 
 /** What a play said and hasn't sent yet, in as much room as one report has: each stat's lowest and highest value, and how often each event happened. */
 function createKept() {
@@ -54,9 +56,10 @@ export type Kept = ReturnType<typeof createKept>;
  * request. What can't be sent is kept and sent again. The server keeps an achievement once, so sending again is safe when an
  * answer was lost. It goes on after the play screen has closed, for as long as something waits.
  * `takes` says which of the rest this play sends. They are kept here, and what sends them comes with the first one.
+ * `saysYes` is asked before each report: a person can say no to events in another tab while they play.
  */
 export function createReporter({ id: session, token }: { id: string; token: string }, tell: (note: GameNote) => void,
-  takes: { stats: boolean; events: boolean } = { stats: false, events: false },
+  takes: { stats: boolean; events: boolean; saysYes?: () => boolean } = { stats: false, events: false },
   { send, wait, load = () => import("./sender.ts") }: { send: typeof post; wait: typeof pause; load?: () => Promise<typeof import("./sender.ts")> } = { send: post, wait: pause }) {
   const heard = new Set<string>();
   const unsent: string[] = [];
@@ -71,7 +74,7 @@ export function createReporter({ id: session, token }: { id: string; token: stri
       if (failures && closed) return;
       const file = await load().catch(() => null);
       if (!file) continue;
-      go = file.createSender({ session, token }, kept, { send, wait });
+      go = file.createSender({ session, token }, kept, { send, wait, saysYes: takes.saysYes ?? (() => takes.events) });
       return go();
     }
   }
@@ -84,7 +87,7 @@ export function createReporter({ id: session, token }: { id: string; token: stri
       const answer = await send({ session, token, kind: "achievement", code: unsent[0] });
       const again = retryIn(answer, failures);
       if (again || !answer) {
-        failures++;
+        if (!askedFor(answer)) failures++;
         await wait(again);
         continue;
       }

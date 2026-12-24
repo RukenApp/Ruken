@@ -10,7 +10,7 @@ export const REPORTS_A_MINUTE = { max: 60, windowMs: 60_000 };
 /** The range the game's bridge and the database hold a stat to as well. */
 const isStat = (value: unknown): value is number => Number.isInteger(value) && Math.abs(value as number) <= 1_000_000_000;
 const isRange = (value: unknown): value is [number, number] =>
-  Array.isArray(value) && value.length === 2 && value.every(isStat) && value[0] <= value[1];
+  Array.isArray(value) && value.length === 2 && isStat(value[0]) && isStat(value[1]) && value[0] <= value[1];
 const isTimes = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0 && (value as number) <= TIMES_MAX;
 
 /** One value for each code, or null when any of it is something else. */

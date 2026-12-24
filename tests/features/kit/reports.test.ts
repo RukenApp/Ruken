@@ -3,7 +3,7 @@ import { readPlayReport } from "../../../src/features/kit/kit.ts";
 import { POST } from "../../../src/routes/api/play/report/+server.ts";
 
 const url = new URL("https://app.test/api/play/report");
-const good = { session: "play", token: "secret", kind: "achievement", code: "coin-keeper" };
+const good = { session: "play", token: "secret", kind: "achievement", code: "coin-keeper" } as const;
 
 it("refuses another origin, a wrong shape, a long one and a signed-out person before it reads a row", async () => {
   const json = "application/json";

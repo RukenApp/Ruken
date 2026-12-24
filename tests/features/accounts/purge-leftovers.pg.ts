@@ -1,9 +1,11 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from "bun:test";
-import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
+import { purgeDueAccounts, requestDeletion, restoreOnSignIn } from "../../../src/features/accounts/deletion.ts";
+import { checksRepository, createChecks } from "../../../src/features/checks/checks.ts";
 import { gamesRepository } from "../../../src/features/games/repository.ts";
 import { applyDecision, undoTakeDown } from "../../../src/features/games/service.ts";
 import type { PrismaClient } from "../../../src/lib/server/db.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { pressBy } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "./database.ts";
 
@@ -22,7 +24,7 @@ class Bucket extends MemoryFileStore {
   }
 }
 
-const at = new Date("2026-12-01T12:00:00Z"), DAY_MS = 86_400_000;
+const at = new Date("2026-12-01T12:00:00Z"), HOUR_MS = 3_600_000, DAY_MS = 86_400_000;
 let database: TestDatabase, db: PrismaClient, files: Bucket, clock: TestClock, made = 0;
 
 beforeAll(async () => {
@@ -48,30 +50,34 @@ const store = async (key: string) => {
   return key;
 };
 
-/** A game that is or was live, with its files, a clip and a picture. A live one also has a pull waiting for staff. */
-async function game(makerUserId: string, state: "live" | "taken_off" | "taken_down") {
+/** A game with its files, a clip and a picture. A live one also has a pull waiting for staff, and one that waits has only that. */
+async function game(makerUserId: string, state: "live" | "taken_off" | "taken_down" | "waiting") {
   const publicId = "left" + [...String(++made).padStart(6, "0")].map(digit => "abcdefghij"[Number(digit)]).join("");
   const { id } = await db.game.create({ data: { publicId, slug: publicId, makerUserId, name: "A game", oneLine: "A game about a thing.",
     playsOn: "phone_and_computer", repoFullName: "acme/game", ageRating: "age_12" } });
   const pull = { gameId: id, commitSha: "a".repeat(40), fileCount: 1, totalBytes: 10n, connectHosts: [], pulledAt: at };
   const up = await db.gamePull.create({ data: { ...pull, id: crypto.randomUUID() } });
   const next = await db.gamePull.create({ data: { ...pull, id: crypto.randomUUID() } });
-  await db.game.update({ where: { id }, data: { state, livePullId: up.id, ...state === "live" && { pendingPullId: next.id, pendingSince: at } } });
+  await db.game.update({ where: { id }, data: { state, ...state !== "waiting" && { livePullId: up.id },
+    ...["live", "waiting"].includes(state) && { pendingPullId: next.id, pendingSince: at } } });
   let names = 0;
   const name = () => String(++names).padStart(16, "0");
   const picture = () => store(`pictures/${publicId}/${name()}.jpg`);
   const clip = async () => {
     const shape = `upright-${name()}`;
-    await store(`clips/${publicId}/mp4/${shape}/360.mp4`);
+    for (const made of ["mp4/360.mp4", "hls/360/0.ts"]) await store(`clips/${publicId}/${made.replace("/", `/${shape}/`)}`);
     return store(`clips/${publicId}/${shape}.mp4`);
   };
-  await store(`files/${publicId}/${up.id}/index.html`);
+  if (state !== "waiting") await store(`files/${publicId}/${up.id}/index.html`);
+  if (["live", "waiting"].includes(state)) await store(`files/${publicId}/${next.id}/index.html`);
   await db.gameClip.create({ data: { gameId: id, shape: "upright", key: await clip(), contentType: "video/mp4", bytes: 1 } });
   await db.gamePicture.create({ data: { gameId: id, key: await picture(), position: 0, contentType: "image/jpeg", bytes: 1, alt: "Up" } });
   return { id, publicId, livePullId: up.id, pendingPullId: next.id, picture, clip };
 }
 type Game = Awaited<ReturnType<typeof game>>;
 
+/** The folder of the version that waits for staff. */
+const waitingFiles = ({ publicId, pendingPullId }: Game) => `files/${publicId}/${pendingPullId}/`;
 const holdPicture = (gameId: string, key: string, position = 0) =>
   db.gameHeldPicture.create({ data: { gameId, key, position, contentType: "image/jpeg", bytes: 1, alt: "Held" } });
 const post = (gameId: string, more: { pictureKey?: string; heldPictureKey?: string; waiting?: boolean }) =>
@@ -98,12 +104,12 @@ async function due(userId: string) {
   await requestDeletion({ prisma: db, clock }, userId);
   clock.advance(15 * DAY_MS);
 }
-/** Until something waits for a lock. */
-async function waits() {
+/** Until this many wait for a lock. */
+async function waits(count = 1) {
   for (const end = Date.now() + 5000; ; await Bun.sleep(5)) {
     const [row] = await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
-    if (row!.n) return;
-    if (Date.now() > end) throw new Error("Nothing waits");
+    if (row!.n >= count) return;
+    if (Date.now() > end) throw new Error(`${row!.n} wait, not ${count}`);
   }
 }
 const takeDown = ({ id, livePullId }: Game, repository = gamesRepository(db)) =>
@@ -121,20 +127,22 @@ function during(path: string, act: () => Promise<unknown>) {
 const statusOf = async (id: string) => (await db.user.findUniqueOrThrow({ where: { id } })).status;
 const FAILED = "1 account(s) could not be deleted; 0 were.";
 
-it.each(["banner", "clip", "its smaller sizes", "picture", "post", "waiting"] as const)(
+it.each(["banner", "clip", "its smaller sizes", "its old pieces", "picture", "post", "waiting", "its next version"] as const)(
   "deletes what waited on a live game in the next run when storage fails at the %s", async stuck => {
     const maker = await person(), live = await game(maker, "live");
     const before = files.keys();
     const held = await holdAll(live);
-    const ladder = held.clip.replace("/upright", "/mp4/upright").replace(".mp4", "/");
-    const waited = (key: string) => Object.values(held).includes(key) || key.startsWith(ladder);
+    const made = (folder: string) => held.clip.replace("/upright", `/${folder}/upright`).replace(".mp4", "/");
+    const folders = { "its smaller sizes": made("mp4"), "its old pieces": made("hls"), "its next version": waitingFiles(live) };
+    const waited = (key: string) => Object.values(held).includes(key) || Object.values(folders).some(folder => key.startsWith(folder));
     const kept = files.keys().filter(key => !waited(key));
-    expect(kept).toEqual(expect.arrayContaining(before));
+    expect(kept).toEqual(expect.arrayContaining(before.filter(key => !key.startsWith(waitingFiles(live)))));
+    expect(kept).toContain(`files/${live.publicId}/${live.livePullId}/index.html`);
     const rows = await heldRows(live.id);
     expect(rows).toEqual([1, 1, 2, 1]);
     await due(maker);
 
-    const broken = stuck === "its smaller sizes" ? ladder : held[stuck];
+    const broken = { ...held, ...folders }[stuck];
     files.before = path => path === broken ? Promise.reject(new Error("the bucket is down")) : Promise.resolve();
     await expect(purge()).rejects.toThrow(FAILED);
     // The rows still name the files, so the next run can find them.
@@ -215,7 +223,7 @@ it("hands over a game whole when its take-down is taken back just before the pur
 
 it("hands over a game whole when it is taken down and put back in the middle of the purge", async () => {
   const maker = await person(), off = await game(maker, "taken_off"), live = await game(maker, "live");
-  const kept = files.keys().filter(key => key.includes(live.publicId));
+  const kept = files.keys().filter(key => key.includes(live.publicId) && !key.startsWith(waitingFiles(live)));
   await due(maker);
   const back = during(`files/${off.publicId}/`, async () => {
     await takeDown(live);
@@ -239,11 +247,94 @@ it("keeps a waiting file that is also up, on another game, held by another game,
   await db.childSafetyCase.create({ data: { kind: "banner", subjectId: live.id, key: cased, lockedKey, wasUp: false, uploaderId: maker,
     facts: { name: "Leaving" }, lockedAt: at, lockedById: "staff" } });
   const cases = await db.childSafetyCase.findMany();
-  const kept = files.keys().filter(key => key !== alone);
+  const kept = files.keys().filter(key => key !== alone && !key.startsWith(waitingFiles(live)));
   await due(maker);
 
   expect(await purge()).toBe(1);
   expect(await statusOf(maker)).toBe("deleted");
   expect(files.keys()).toEqual(kept);
   expect(await db.childSafetyCase.findMany()).toEqual(cases);
+});
+
+/** A sign-in that began an hour before the wait was over. */
+const comesBack = (userId: string) => restoreOnSignIn(db, new TestClock(new Date(+at + 14 * DAY_MS - HOUR_MS).toISOString()), userId);
+
+it("deletes nothing when the person comes back just before the purge", async () => {
+  const maker = await person(), off = await game(maker, "taken_off"), live = await game(maker, "live");
+  await holdAll(live);
+  const kept = files.keys();
+  await due(maker);
+  let both!: Promise<[boolean, number]>;
+  await db.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM "DeletionRequest" WHERE "userId" = ${maker} FOR UPDATE`;
+    const back = comesBack(maker);
+    void back.catch(() => {});
+    await waits(1);
+    // The purge has read that the request is open, and now waits behind the sign-in.
+    both = Promise.all([back, purge()]);
+    void both.catch(() => {});
+    await waits(2);
+  }, { timeout: 20_000 });
+  expect(await both).toEqual([true, 0]);
+  expect(await statusOf(maker)).toBe("active");
+  expect(files.keys()).toEqual(kept);
+  expect(await db.game.findUniqueOrThrow({ where: { id: off.id } })).toMatchObject({ livePullId: off.livePullId });
+  expect(await db.game.findUniqueOrThrow({ where: { id: live.id } })).toMatchObject({ pendingPullId: live.pendingPullId, pendingSince: at });
+});
+
+it("tells a person who comes back once the purge has started that it is too late", async () => {
+  const maker = await person(), off = await game(maker, "taken_off");
+  await due(maker);
+  const answers: boolean[] = [];
+  files.before = async () => {
+    answers.push(await comesBack(maker));
+    throw new Error("the bucket is down");
+  };
+  await expect(purge()).rejects.toThrow(FAILED);
+  answers.push(await comesBack(maker));
+  expect(answers).toEqual([false, false]);
+  expect(await statusOf(maker)).toBe("pending_deletion");
+
+  files.before = () => Promise.resolve();
+  expect(await purge()).toBe(1);
+  expect(await statusOf(maker)).toBe("deleted");
+  expect(files.keys().filter(key => key.includes(off.publicId))).toEqual([]);
+});
+
+/** Staff, and a maker whose game waits for its first check with the account due to be deleted. */
+async function firstCheck() {
+  const maker = await person(), staff = await person(), waiting = await game(maker, "waiting");
+  await db.staffAssignment.create({ data: { userId: staff, role: "curator" } });
+  await due(maker);
+  const checks = createChecks({ play: { siteOrigin: "https://example.test", gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" }, files },
+    clock, checksRepository(clock, db));
+  const read = await checks.gameForReview(staff, waiting.publicId);
+  return { maker, waiting, checks, accept: () => checks.decide(pressBy(staff), read, { do: "accept", seen: undefined }) };
+}
+
+it("refuses staff who let in a game that waits for its first check while it is being deleted", async () => {
+  const { maker, waiting, accept } = await firstCheck();
+  let refused: unknown;
+  const pressed = during(`files/${waiting.publicId}/`, async () => { refused = await accept().catch((error: unknown) => error); });
+  expect(await purge()).toBe(1);
+  expect(pressed()).toBe(true);
+  expect(refused).toMatchObject({ status: 409 });
+  expect(files.keys()).toEqual([]);
+  expect(await db.gameReview.count({ where: { gameId: waiting.id } })).toBe(0);
+  expect(await db.game.findUniqueOrThrow({ where: { id: waiting.id } })).toMatchObject({ state: "taken_off", makerUserId: maker, livePullId: null });
+});
+
+it("lets no game in on a decision day that falls in the middle of its maker's purge", async () => {
+  const { maker, waiting, checks, accept } = await firstCheck();
+  await accept();
+  const review = await db.gameReview.findFirstOrThrow({ where: { gameId: waiting.id } });
+  clock.set(new Date(+review.goesOutOn! + DAY_MS).toISOString());
+  let says: string[] = [];
+  const sent = during(`files/${waiting.publicId}/`, async () => { says = await checks.sendOutDecisionDays(); });
+  expect(await purge()).toBe(1);
+  expect(sent()).toBe(true);
+  expect(says.at(-1)).toContain("0 got in, 0 went back.");
+  expect(await db.decisionOutcome.findMany({ where: { reviewId: review.id }, select: { result: true } })).toEqual([{ result: "lapsed" }]);
+  expect(files.keys()).toEqual([]);
+  expect(await db.game.findUniqueOrThrow({ where: { id: waiting.id } })).toMatchObject({ state: "taken_off", makerUserId: maker, livePullId: null });
 });
