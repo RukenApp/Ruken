@@ -1,12 +1,17 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { PlayScreen } from "../features/play/play.browser.ts";
+  import { PlayScreen, type GameNote, type MakeReporter } from "../features/play/play.browser.ts";
   import wide from "./clips/wide.mp4";
   import tall from "./clips/tall.mp4";
   const { Story } = defineMeta({ title: "Play/PlayScreen" });
   const game = { name: "Moss Runner", maker: "Pixel Fern", slug: "moss-runner", id: "moss",
     clips: [{ src: wide, shape: "wide", poster: "" }, { src: tall, shape: "upright", poster: "" }] };
   const props = { game, frameUrl: "", session: { id: "", token: "" }, onback: () => {} };
+  /** A game that has just earned these, with the notes coming and going as they do in a real play. */
+  const earned = (...titles: string[]): MakeReporter => (_session, tell) => {
+    for (const title of titles) tell({ kind: "achievement", title, percent: 12 } satisfies GameNote);
+    return { earn() {} };
+  };
 </script>
 
 <Story asChild name="closed"><PlayScreen {...props} sample={{ state: "playing" }} /></Story>
@@ -16,6 +21,8 @@
 <Story asChild name="ach"><PlayScreen {...props} sample={{ state: "playing", note: { kind: "achievement", title: "Coin keeper", percent: 12 } }} /></Story>
 <Story asChild name="ach.anew"><PlayScreen {...props} sample={{ state: "playing", note: { kind: "achievement", title: "Coin keeper", percent: null } }} /></Story>
 <Story asChild name="ach long"><PlayScreen {...props} sample={{ state: "playing", place: { side: "right", height: 0 }, note: { kind: "achievement", title: "Keeper of every last coin in the old pond", percent: 100 } }} /></Story>
+<Story asChild name="ach two"><PlayScreen {...props} reporter={earned("Coin keeper", "Pond hopper")} sample={{ state: "playing" }} /></Story>
+<Story asChild name="ach held"><PlayScreen {...props} reporter={earned("Coin keeper")} sample={{ state: "paused" }} /></Story>
 <Story asChild name="xgot"><PlayScreen {...props} sample={{ state: "playing", note: { kind: "owned", name: "Frog Island" } }} /></Story>
 <Story asChild name="open"><PlayScreen {...props} sample={{ state: "paused" }} /></Story>
 <Story asChild name="openright"><PlayScreen {...props} sample={{ state: "paused", place: { side: "right", height: .25 } }} /></Story>
