@@ -968,6 +968,14 @@ These have no journey on purpose, because each would change the books that every
 - Who counts, one answer for each five-minute mark, and what the count costs: `tests/features/play/playing-now.pg.ts`. Which clips have a number: `tests/features/feed/service.test.ts` and `tests/features/feed/repository.pg.ts`.
 - The mark beside a long name, in thousands and with the playtest mark, and the maker's switch in each state, at the four layouts: the stories `Playing now` and `live playing now`, checked by `tests/stories/playing-now.pw.ts` and the catalogue.
 
+### C4. Who brought a player
+
+- Shut in production until the owner's day, `BRINGS_SINCE` in `src/features/creators/gates.ts`: which post somebody came from isn't read. Checked by `tests/features/creators/brought.pg.ts`.
+- `tests/journeys/creators/brought.pw.ts` › `someone signed out opens a game from a clip, signs in, joins and plays, and the clip counts`
+- `tests/journeys/creators/brought.pw.ts` › `an adult opens an 18+ game from a clip, passes the age check, joins and plays, and the clip counts`
+- Who counts as new, two posts at once, and that the game opens before it is kept and when it can't be: `tests/features/creators/brought.pg.ts`.
+- The age check goes back to a play address as it goes back to a game's page, and nowhere else: `tests/journeys/age-check.pw.ts` › `the age check goes back to the game or the extra it was asked for, and nowhere else`
+
 ## Public pages
 
 - The frame round every public page: `src/features/pages/frame/`, drawn by `src/routes/(public)/+layout.svelte`. Its stories: `tests/stories/public.pw.ts`.
