@@ -161,6 +161,7 @@
   signIns: [{ name: "Sam", at: ["2026-12-17T15:02Z", "2026-12-16T21:40Z"] }, { name: null, at: ["2026-12-17T14:00Z"] }], locked: [{ name: "Rae", at: "2026-12-17T16:12Z" }], looks: [{ id: "k", name: "Kai", n: 34 }] } })}</Story>
 <Story asChild name="Desk nothing checks new posts">{@render desk(shell("owner"), { watch: { stopped: ["key_again"], signIns: [], locked: [], looks: [] } })}</Story>
 <Story asChild name="Desk nothing checks new posts and nothing to press">{@render desk(shell("owner"), { watch: { stopped: ["money"], signIns: [], locked: [], looks: [] } })}</Story>
+<Story asChild name="Desk an account can't be deleted">{@render desk(shell("owner"), { watch: { stopped: ["purge"], signIns: [], locked: [], looks: [] } })}</Story>
 <Story asChild name="Desk nobody signed in">{@render desk(shell("owner"), { watch: { stopped: [], signIns: [], locked: [], looks: [] } })}</Story>
 <Story asChild name="Desk cover">{@render desk(shell("lead", "Sam"), { away: { who: "cover", owner: "Ava", until: "2026-12-28T06:00Z", cover: "Sam" } })}</Story>
 <Story asChild name="Desk ask the cover">{@render desk(shell("help", "Kai"), { away: { who: "other", owner: "Ava", until: "2026-12-28T06:00Z", cover: "Sam" } })}</Story>

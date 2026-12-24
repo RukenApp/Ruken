@@ -854,7 +854,7 @@ export function cancelDeletion(prisma: AccountDatabase, userId: string, now: Dat
 export function dueDeletions(prisma: AccountDatabase, now: Date) {
   return prisma.deletionRequest.findMany({
     where: { cancelledAt: null, purgedAt: null, purgeAfter: { lte: now } },
-    select: { id: true, userId: true },
+    select: { id: true, userId: true, purgeAfter: true },
   });
 }
 
@@ -898,8 +898,8 @@ export async function accountFiles(prisma: AccountDatabase, userId: string) {
 
 /** Undoes a purge: something they wrote could be harm to a child, and the Owner has no case about it yet. */
 class HarmWaits extends Error {}
-/** Finishes one deletion. Answers false when another run claimed it first, or `HarmWaits`: the hourly job opens that case, and the next run goes on. */
-export function finishDeletion(prisma: AccountDatabase, id: string, userId: string, now: Date, secret: string) {
+/** Finishes one deletion. Answers false when another run claimed it first, and "waits" on `HarmWaits`: the hourly job opens that case, and the next run goes on. */
+export function finishDeletion(prisma: AccountDatabase, id: string, userId: string, now: Date, secret: string): Promise<boolean | "waits"> {
   const removed = removedGames(userId);
   return prisma.$transaction(async (tx) => {
     const claimed = await tx.deletionRequest.updateMany({
@@ -1029,7 +1029,7 @@ export function finishDeletion(prisma: AccountDatabase, id: string, userId: stri
     });
     return true;
   }).catch((problem: unknown) => {
-    if (problem instanceof HarmWaits) return false;
+    if (problem instanceof HarmWaits) return "waits" as const;
     throw problem;
   });
 }

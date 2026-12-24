@@ -492,7 +492,7 @@ model ChildSafetyCase {
   lockedKey    String    @unique
   /// Null for one put up before anything was checked.
   sentAt       DateTime? @db.Timestamptz
-  /// It was on the page when it was locked, and not only waiting. For words: the post still said them.
+  /// It was on the page when it was locked, and not only waiting. For words: the post still said them when it was hidden.
   wasUp        Boolean
   why          String?
   aiCallId     String?

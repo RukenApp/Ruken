@@ -184,10 +184,14 @@ it.each(["first", "second"] as const)("a look that finds harm meets the purge of
   const look = () => { goesOn.resolve(); return looking; }, purge = () => finishDeletion(db, request.id, by, now(), "test");
   if (order === "first") {
     // The purge finds that the Owner has no case yet, and leaves all as it was for its next run.
-    expect(await meet(id, purge, look)).toEqual([false, 1]);
+    expect(await meet(id, purge, look)).toEqual(["waits", 1]);
     expect(await ended(id)).toEqual(["hidden", 1]);
     expect(await purge()).toBe(true);
-  } else expect(await meet(id, look, purge)).toEqual([1, true]);
+  } else {
+    // The post is hidden before its words are copied, so the purge can come in between. Then it waits for its next run too.
+    const [looks, purged] = await meet(id, look, purge);
+    expect([looks, await purge()]).toEqual([1, purged === "waits"]);
+  }
   expect(await ended(id)).toEqual(["gone", 1]);
   expect(await db.childSafetyCase.findFirst({ where: { subjectId: id } })).toMatchObject({ uploaderId: by, wasUp: true, facts: { name: "Somebody", handle: by } });
 });

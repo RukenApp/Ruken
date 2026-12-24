@@ -6,9 +6,9 @@ export type Reason = "not_for_kids" | "sexual" | "violence" | "hateful" | "scam"
 
 /**
  * What happens to a post once the Owner says it isn't harm: it shows again, it stays hidden for another reason, it was changed
- * before it was locked and stays as it is, or it was deleted and only our copy is left.
+ * before it was locked and stays as it is, it says the locked words again and stays up, or it was deleted and only our copy is left.
  */
-export type Back = "up" | "down" | "edited" | "kept";
+export type Back = "up" | "down" | "edited" | "stays" | "kept";
 
 /** What a look comes to. `owner` is possible harm to a child: the owner looks before anyone else. */
 export type Word = { say: "owner" | "fine" } | { say: "bad" | "unsure"; reason: Reason };

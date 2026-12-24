@@ -6,7 +6,7 @@ import { blot, setAside, stoppedNow, type AiHold } from "../../record/record.ts"
 import { askOf, write } from "../ai/writer.ts";
 import { shutRoom } from "../ask-rooms.ts";
 import { may, roomsOf, type Power } from "../jobs.ts";
-import { askLimit, countOf, heldWaiting, keepQuestion, linesSince, MANY_LOOKS, notLookedOver, ownerAway, reportsWaiting, stillHere, team, type Count } from "../repository.ts";
+import { askLimit, countOf, heldWaiting, keepQuestion, linesSince, MANY_LOOKS, notLookedOver, ownerAway, purgeWaits, reportsWaiting, stillHere, team, type Count } from "../repository.ts";
 import { resting, restAfter, spotsLeft } from "./ai.ts";
 import { looksToAnswer } from "./appeals.ts";
 import { banAsks, limitAsks, refundAsks, signUpAsks } from "./asks.ts";
@@ -58,7 +58,8 @@ async function watchFor({ staff }: Access, now: Date): Promise<DeskView["watch"]
   // With the free checker turned away too, that line says it all. Our AI has a Try again only while the full check rests.
   const shut = (["key", "money"] as const).filter(what => what === why).map(what => rests ? `${what}_again` as const : what);
   const stopped = all.filter(what => !shut.length || !what.startsWith("rest_"));
-  return { stopped: [...stopped, ...refused, ...shut], signIns: [...people.values()], locked: lines.filter(({ action }) => action === "sign_in.locked").map(({ actorName, at }) => ({ name: actorName, at })),
+  const purge = await purgeWaits(now) ? ["purge" as const] : [];
+  return { stopped: [...stopped, ...refused, ...shut, ...purge], signIns: [...people.values()], locked: lines.filter(({ action }) => action === "sign_in.locked").map(({ actorName, at }) => ({ name: actorName, at })),
     looks: (await looksLately(now)).filter(({ n }) => n >= MANY_LOOKS) };
 }
 

@@ -38,7 +38,7 @@ An older version ignores what newer tables say, and the tables stay. **Fix forwa
 
 | Back past | What the older version does |
 |---|---|
-| Money set aside for the AI (`ai_looks`) | Counts what an AI call cost only after it, so calls at once can pass the month's limit by a few. With no AI service switched on, nothing costs anything. It leaves the new tables alone, so an account it deletes keeps its rows in them, and `AiFlag` can hold a name or a line that was hidden. Once the newer version is back, [clear them](#accounts-deleted-while-an-older-version-ran) |
+| Money set aside for the AI (`ai_looks`) | Counts what an AI call cost only after it, so calls at once can pass the month's limit by a few. With no AI service switched on, nothing costs anything. It leaves the new tables alone, so an account it deletes keeps its rows in them, and `AiFlag` can hold a name or a line that was hidden. Once the newer version is back, [clear them](#accounts-deleted-while-an-older-version-ran). **Before going back**, [let the hourly job finish](#before-going-back-past-ai_looks) |
 | Wrong locks clear their details (`slice8_wrong_lock_clears`) | Stops clearing them, and takes no report for a wrong call. A wrong call it writes is never cleared, not even once the newer version is back. The 7 days of the others go on meanwhile, though nobody can type a late number. So the newer version, at its first hourly run, gives every one that isn't cleared yet the whole time since the job last ran, and clears nothing in that run. That is automatic and needs no step: leave the `job:child-safety` row in `RateLimit` alone, and if it is gone each gets 7 days. After less than 2 hours back nothing is given, and a case loses at most that much of its 7 days. In the Owner's list a case that was cleared has `undefined` for a name, and its page doesn't open. Every other case opens and can be reported. Leave the migration in place |
 | #276, Set up | Ignores every switch: anything turned off, such as joining or sending games, is open again |
 | #264, gone for good | Lets a banned phone number join again |
@@ -47,6 +47,21 @@ An older version ignores what newer tables say, and the tables stay. **Fix forwa
 | #247, page take-downs | Lets an owner put a page back up that Ruken took down |
 | #238, held pictures | Serves a held picture to anyone with its address |
 | #227, the staff door | Opens `/staff` to a member session with a staff role, with no code |
+
+#### Before going back past `ai_looks`
+
+A post that could harm a child waits on its `AiLook` row until the owner has a case about it. That takes seconds, or longer while our file storage is down. An older version doesn't know these rows.
+
+1. In Set up, have the owner turn "Check new posts" off, so nothing new is found.
+2. Count what still waits, on the live database. This only reads:
+
+   ```sql
+   SELECT count(*) FROM "AiLook" WHERE ("scores" -> 'harm') IS NOT NULL;
+   ```
+
+3. If it isn't 0, leave the newer version up until the hourly job has run, on the hour, and count again. Go back only at 0. If it stays above 0, our file storage may be down, so look at that first.
+
+If the site can't wait, tell the owner what going back too early costs. Nobody tells them about those posts until the newer version is back, and one that wasn't hidden yet stays up. If the writer's account is deleted meanwhile, the later case has the words, but not the name, the phone number or the sign-ins that a report needs. At any count, an older version doesn't hide a post that says again what the owner has a case about.
 
 #### Accounts deleted while an older version ran
 

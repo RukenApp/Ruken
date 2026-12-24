@@ -50,7 +50,7 @@ async function call(handler: typeof PUT | typeof helpful | typeof GET | typeof r
   if (body) headers.set("content-type", "application/json");
   const request = new Request(url, { method: handler === GET ? "GET" : body ? "PUT" : "DELETE", headers,
     body: body ? JSON.stringify(body) : handler === GET ? undefined : "unread" });
-  const response = await handler({ url, request, params: { slug, review }, locals: { viewer: userId && viewer(userId), root: { looker: { name: "off" } } } } as never);
+  const response = await handler({ url, request, params: { slug, review }, locals: { viewer: userId && viewer(userId), root: { looker: { name: "off" }, runInBackground: () => {} } } } as never);
   expect(response.status).toBe(status);
   expect(response.headers.get("cache-control")).toBe("no-store");
   if (status === 429) expect(Number(response.headers.get("retry-after"))).toBeGreaterThan(0);
