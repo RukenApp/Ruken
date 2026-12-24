@@ -63,9 +63,9 @@ A new part, "How we check what you post", says:
 |---|---|
 | Reviews, answers, talks, replies | We take out phone numbers, emails and birth dates that we find. We send which game it is about, and what the person was answering |
 | Names, lines and links | The AI reads them. It doesn't open links. Links of under-18s aren't sent |
-| Pictures and banners | We send a copy without hidden details. Pictures of under-18s aren't sent |
-| Clips | It looks at still pictures and reads what is said |
-| Questions to a maker | For two things only: harm to a child, and scams |
+| Pictures, banners, and the pictures in a game | We send a copy without hidden details. If the person is under 18, we don't send it |
+| Clips | Soon after someone adds a clip to a game, the AI looks at still pictures from it, and turns what is said into words. If the person is under 18, we don't send it |
+| Questions to a maker | Whatever the person's age, for two things only: harm to a child, and scams |
 | If something looks wrong | A person looks. We may hide it until then. When we hide something a person wrote, we tell them. We don't always tell them why |
 | What it can't do | Close an account, delete anything or give a warning |
 | What is kept | OpenAI keeps what we send for up to 30 days, or longer if the law asks or to protect someone. We keep what it answered |
@@ -73,7 +73,7 @@ A new part, "How we check what you post", says:
 
 "Who we share with" gets "OpenAI's AI may check what people post."
 
-**Why:** You said yes to these checks, and people must read about them first. Only the check of reviews, answers, talks and replies is built, and it is off. The line on someone in danger also needs your yes to the staff guide. The page doesn't say which posts we hide, so nobody can tell from it why theirs was.
+**Why:** You said yes to these checks, and people must read about them first. All of these checks are written, still being tested, and off. The line on someone in danger also needs your yes to the staff guide. The page doesn't say which posts we hide, so nobody can tell from it why theirs was.
 
 ## 5. Harm to a child
 

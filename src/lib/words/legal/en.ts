@@ -168,11 +168,11 @@ export const words = {
         // NOT LIVE YET (AI checks, names and links)
         `Your name, your line and your links. The AI reads them too. For a link, it gets the title and the address, and it doesn't open the link. If you're under ${ADULT_AGE}, we don't send your links.`,
         // NOT LIVE YET (AI checks, pictures)
-        `Pictures and banners. We send a copy without hidden details, like where it was taken. If you're under ${ADULT_AGE}, nobody else sees your picture, so we don't send it.`,
+        `Pictures and banners, and the pictures in your games. We send a copy without hidden details, like where it was taken. If you're under ${ADULT_AGE}, we don't send it.`,
         // NOT LIVE YET (AI checks, clips)
-        "Clips. While we get a new clip ready, the AI looks at still pictures from it, and turns what is said into words. If it can't, a person at Ruken looks instead.",
+        `Clips. Soon after you add a clip to a game, the AI looks at still pictures from it, and turns what is said into words. If you're under ${ADULT_AGE}, we don't send it.`,
         // NOT LIVE YET (AI checks, questions to a maker)
-        "Questions to a maker. The AI checks these for two things only: harm to a child, and scams.",
+        "Questions to a maker. The AI checks these, whatever your age, for two things only: harm to a child, and scams.",
         "If something looks wrong, a person at Ruken looks. We may hide it until then.",
         "When we hide something you wrote, we tell you. We don't always tell you why.",
         "What the AI can't do. It never closes an account, deletes anything or gives a warning. A person decides. It doesn't see everything, so please report what looks wrong.",
