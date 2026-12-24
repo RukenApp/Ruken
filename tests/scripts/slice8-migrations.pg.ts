@@ -108,12 +108,13 @@ describe("the statement reader", () => {
   });
 
   const opening = `BEGIN; SET LOCAL lock_timeout = '5s'; CREATE TABLE "New" ("id" TEXT); `;
-  it("lets the six kinds through on a table of the same file", () => {
+  it("lets the seven kinds through on a table of the same file", () => {
     expect(() => audit(`${opening}${body}; CREATE TYPE "T" AS ENUM ('a;b'); CREATE INDEX "i" ON "New"("id");
       ALTER TABLE "New" ADD CONSTRAINT "c" CHECK ("id" <> 'DROP; UPDATE, (');
       ALTER TABLE "New" ADD CONSTRAINT "d" CHECK (coalesce("id", 'a') IN ('b', 'c'));
       ALTER TABLE "New" ADD CONSTRAINT "e" FOREIGN KEY ("id", "id") REFERENCES "User"("id", "id") ON DELETE RESTRICT;
-      CREATE TRIGGER "t" BEFORE UPDATE OR DELETE ON "New" FOR EACH ROW EXECUTE FUNCTION "f"(); COMMIT;`)).not.toThrow();
+      CREATE TRIGGER "t" BEFORE UPDATE OR DELETE ON "New" FOR EACH ROW EXECUTE FUNCTION "f"();
+      CREATE CONSTRAINT TRIGGER "u" AFTER INSERT ON "New" DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION "f"(); COMMIT;`)).not.toThrow();
   });
 
   it.each([
@@ -131,6 +132,8 @@ describe("the statement reader", () => {
     `ALTER TABLE "User" ADD CONSTRAINT "c" FOREIGN KEY ("id") REFERENCES "New"("id")`,
     `CREATE INDEX "i" ON "User"("name")`,
     `CREATE TRIGGER "t" BEFORE UPDATE OR DELETE ON "User" FOR EACH ROW EXECUTE FUNCTION "f"()`,
+    `CREATE CONSTRAINT TRIGGER "t" AFTER INSERT ON "User" DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION "f"()`,
+    `CREATE CONSTRAINT TRIGGER "t" AFTER INSERT ON "New" FOR EACH ROW EXECUTE FUNCTION "f"()`,
     `CREATE OR REPLACE FUNCTION "f"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN END $$`,
     `CREATE TABLE "Copy" AS SELECT * FROM "User"`,
     `SET LOCAL lock_timeout = '0'`,

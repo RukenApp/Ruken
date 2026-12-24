@@ -18,20 +18,23 @@ const named = (name: string) => {
   return folder;
 };
 
-const moneyIn = named("money_in");
-const units = [moneyIn];
+const moneyIn = named("money_in"), shares = named("money_shares");
+const units = [moneyIn, shares];
 /** Each table after the ones it points at. */
 const tablesOf: Record<string, string[]> = {
   [moneyIn]: ["MoneyIn", "MoneyBack", "StudioLine", "MoneyDispute", "MonthCheck"],
+  [shares]: ["ShareAsk", "SharePart", "SplitVersion", "SplitShare", "StatementQuestion"],
 };
 const tables = units.flatMap(unit => tablesOf[unit]!);
-const appendOnly = ["MoneyIn", "MoneyBack", "StudioLine", "MonthCheck"];
+const appendOnly = ["MoneyIn", "MoneyBack", "StudioLine", "MonthCheck", "SplitVersion", "SplitShare"];
 const enums: Record<string, string[]> = {
   MoneyInKind: ["extra", "membership"],
   MoneyBackKind: ["refund", "dispute", "reversed"],
   StudioLineKind: ["fan", "fan_back", "dispute", "dispute_back", "fix"],
   MoneyDisputeState: ["open", "answered", "won", "lost"],
   DisputeAnswer: ["fight", "give_back"],
+  ShareAskState: ["open", "agreed", "taken_back"],
+  ShareAnswer: ["yes", "no"],
 };
 /** Where a row may go from each state, and what may change with its state. Every other move and every other column is refused. */
 const moves: Record<string, { from: Record<string, string[]>; may: string[] }> = {
@@ -39,10 +42,12 @@ const moves: Record<string, { from: Record<string, string[]>; may: string[] }> =
     from: { open: ["answered", "won", "lost"], answered: ["won", "lost"], won: ["lost"], lost: ["won"] },
     may: ["feeCents", "turn", "answer", "answeredAt", "endedAt"],
   },
+  ShareAsk: { from: { open: ["agreed", "taken_back"], agreed: [], taken_back: [] }, may: ["endedAt"] },
 };
 /** The indexes that aren't unique: one for each read by a person, a month or what waits. */
 const indexes = ["MoneyDispute_state_respondBy_idx", "MoneyIn_makerUserId_period_idx", "MoneyIn_period_idx", "MonthCheck_period_at_idx",
-  "StudioLine_makerUserId_period_idx"];
+  "SharePart_userId_idx", "SplitShare_userId_idx", "SplitVersion_studioUserId_fromPeriod_idx", "StatementQuestion_userId_askedAt_idx",
+  "StatementQuestion_waiting_idx", "StudioLine_makerUserId_period_idx"];
 
 /** What the Worker of one version back writes for one person: a sale, a payment that is refunded, and a deleted account. */
 const olderWrites = (user: string) => `
@@ -85,9 +90,16 @@ const good: Record<string, Record<string, string>> = {
     state: "'open'", turn: "0", answer: "'fight'", openedAt: "now()", answeredAt: "now()", endedAt: "now()" },
   MonthCheck: { id: "'c'", period: "'2027-03'", oursCents: "10310", theirsCents: "10310", waitingCents: "0", goneCents: "0", backCents: "0",
     entries: "12", differences: "'[]'", agrees: "true", at: "now()" },
+  ShareAsk: { id: "'a'", studioUserId: "'maker'", state: "'open'", askedAt: "now()", endedAt: "now()" },
+  SharePart: { askId: "'a'", userId: "'player'", percent: "15" },
+  SplitVersion: { id: "'v'", studioUserId: "'maker'", fromPeriod: "'2027-04'", askId: "'a'", at: "now()" },
+  SplitShare: { versionId: "'v'", userId: "'player'", percent: "100" },
+  StatementQuestion: { id: "'q'", statementId: "'statement'", lineKey: "'fans'", userId: "'maker'", says: "'Why?'", askedAt: "now()" },
 };
 /** The new table a row can't go in without. */
-const needs: Record<string, string> = { MoneyBack: "MoneyIn", MoneyDispute: "MoneyIn" };
+const needs: Record<string, string> = {
+  MoneyBack: "MoneyIn", MoneyDispute: "MoneyIn", SharePart: "ShareAsk", SplitVersion: "ShareAsk", SplitShare: "SplitVersion",
+};
 type Change = Record<string, string>;
 const row = (table: string, change: Change = {}) => {
   const columns = { ...good[table], ...change };
@@ -104,12 +116,16 @@ const check = (table: string, name: string, bad: Change, fine: Change = {}): Rul
   [`${table}_${name}_check`, withNeeds(table, bad), withNeeds(table, fine)];
 const twice = (table: string, name: string, same: Change, other: Change): Rule => [`${table}_${name}`, beside(table, same), beside(table, other)];
 /** Every table that keeps a month, and its column. */
-const months = { MoneyIn: "period", MoneyBack: "period", StudioLine: "period", MonthCheck: "period" };
+const months = { MoneyIn: "period", MoneyBack: "period", StudioLine: "period", MonthCheck: "period", SplitVersion: "fromPeriod" };
 
 /** Each rule, with SQL it refuses and SQL beside it that goes in. */
 function rules(): Rule[] {
   const membership = { kind: "'membership'", gameId: "NULL", makerUserId: "NULL" };
   const line = (kind: string, bad: string, fine: string) => check("StudioLine", "cents", { kind: `'${kind}'`, cents: bad }, { kind: `'${kind}'`, cents: fine });
+  const long = (length: number) => `repeat('é',${length})`, answered = { answer: "'It was.'", answeredById: "'staff'", answeredAt: "now()" };
+  /** A split and its shares, checked as COMMIT does. */
+  const split = (...percents: number[]) => withNeeds("SplitVersion") + percents.map((percent, i) =>
+    row("SplitShare", { userId: ["'maker'", "'player'", "'older'"][i]!, percent: String(percent) })).join("") + "SET CONSTRAINTS ALL IMMEDIATE;";
   return [
     ...Object.entries(months).flatMap(([table, column]) =>
       ["'2027-13'", "'2027-00'", "'2027-3'", "'2027-03-01'"].map(bad => check(table, column, { [column]: bad }, { [column]: "'2027-12'" }))),
@@ -134,12 +150,31 @@ function rules(): Rule[] {
     check("MoneyBack", "parts", { cents: "0", makersCents: "0", rukenCents: "0", lostCents: "0" }, { makersCents: "530", rukenCents: "-75" }),
     line("fan", "-1", "1"), line("dispute_back", "-1", "1"), line("fan_back", "1", "-1"), line("dispute", "1", "-1"),
     line("fan", "0", "235"), line("dispute", "0", "-319"), line("fix", "0", "1"), line("fix", "0", "-1"),
+    check("SharePart", "percent", { percent: "-1" }, { percent: "0" }),
+    check("SharePart", "percent", { percent: "101" }, { percent: "100" }),
+    check("SplitShare", "percent", { percent: "0" }, { percent: "1" }),
+    check("SplitShare", "percent", { percent: "101" }, { percent: "100" }),
+    ...["says", "lineKey"].map(column => check("StatementQuestion", "words", { [column]: "''" }, { [column]: "'a'" })),
+    check("StatementQuestion", "words", { says: long(501) }, { says: long(500) }),
+    check("StatementQuestion", "words", { lineKey: long(101) }, { lineKey: long(100) }),
+    check("StatementQuestion", "words", { ...answered, answer: long(1001) }, { ...answered, answer: long(1000) }),
+    check("StatementQuestion", "words", { ...answered, answer: "''" }, answered),
+    ...Object.keys(answered).map(missing => check("StatementQuestion", "answered", { ...answered, [missing]: "NULL" }, answered)),
 
     twice("MoneyIn", "kind_sourceId_key", { id: "'2'", paymentId: "'pay-2'" }, { ...membership, id: "'2'", paymentId: "'pay-2'" }),
     twice("MoneyIn", "paymentId_key", { id: "'2'", sourceId: "'sale-2'" }, { id: "'2'", sourceId: "'sale-2'", paymentId: "'pay-2'" }),
     twice("MoneyBack", "moneyInId_turn_key", { id: "'2'" }, { id: "'2'", turn: "2", kind: "'reversed'" }),
     twice("StudioLine", "kind_refId_key", { id: "'2'" }, { id: "'2'", kind: "'dispute_back'", cents: "319" }),
     twice("MoneyDispute", "providerDisputeId_key", { id: "'2'" }, { id: "'2'", providerDisputeId: "'p-2'" }),
+    twice("ShareAsk", "open_key", { id: "'2'" }, { id: "'2'", state: "'agreed'" }),
+    twice("ShareAsk", "open_key", { id: "'2'" }, { id: "'2'", studioUserId: "'player'" }),
+    twice("SharePart", "pkey", {}, { userId: "'maker'" }),
+    ["SplitVersion_askId_key", beside("SplitVersion", { id: "'2'" }), row("ShareAsk", { id: "'a2'", state: "'agreed'" }) + beside("SplitVersion", { id: "'2'", askId: "'a2'" })],
+    twice("SplitShare", "pkey", { percent: "1" }, { userId: "'maker'" }),
+    // 99, 101, and a split that nobody shares. The first and the last are caught at the split, the first row that was added.
+    ["SplitVersion_whole", split(60, 39), split(60, 40)],
+    ["SplitVersion_whole", split(60, 41), split(60, 39, 1)],
+    ["SplitVersion_whole", split(), split(100)],
   ];
 }
 
@@ -185,7 +220,8 @@ it("adds only new objects, refuses to drop rows, restores empty tables exactly a
     expect(now.tables.map(table => table.tablename as string).sort()).toEqual([...before.tables.map(table => table.tablename as string), ...tables].sort());
     expect(now.types.filter(type => !before.types.some(old => old.typname === type.typname)))
       .toEqual(Object.entries(enums).sort().map(([typname, labels]) => ({ typname, labels })));
-    expect(now.functions).toEqual(before.functions);
+    expect(now.functions.filter(made => !before.functions.includes(made)).map(made => /FUNCTION public\."(\w+)"/.exec(made)?.[1])).toEqual(["SplitVersion_whole"]);
+    expect(now.functions).toEqual(expect.arrayContaining(before.functions));
     expect(await fingerprint(full, tables)).toEqual(before.tables);
     const constraints = (where: string) => values(full, `SELECT conname FROM pg_constraint
       WHERE ${where} AND conrelid=ANY(SELECT quote_ident(t)::regclass FROM unnest($1::text[]) t)`, [tables]);
@@ -199,7 +235,7 @@ it("adds only new objects, refuses to drop rows, restores empty tables exactly a
     }
     const uniques = await values(full, `SELECT indexname FROM pg_indexes WHERE schemaname='public' AND tablename=ANY($1)
       AND indexdef LIKE 'CREATE UNIQUE%' AND indexname NOT LIKE '%_pkey'`, [tables]);
-    expect([...new Set(tried.map(([constraint]) => constraint).filter(name => !name.endsWith("_pkey")))].sort())
+    expect([...new Set(tried.map(([constraint]) => constraint).filter(name => !/_(?:pkey|whole)$/.test(name)))].sort())
       .toEqual([...await constraints("contype='c'"), ...uniques].sort());
     expect((await values(full, `SELECT indexname FROM pg_indexes WHERE schemaname='public' AND tablename=ANY($1)
       AND indexdef NOT LIKE 'CREATE UNIQUE%'`, [tables])).toSorted()).toEqual(indexes.toSorted());
@@ -225,7 +261,13 @@ it("adds only new objects, refuses to drop rows, restores empty tables exactly a
       await expect(undone(full, `TRUNCATE "${table}" CASCADE`)).rejects.toThrow(`${table} is append-only`);
     }
 
-    // What came in, went back or was checked is never changed or removed.
+    // A share added later, on its own, breaks the 100 too.
+    await expect(undone(full, `${withNeeds("SplitShare")} SET CONSTRAINTS ALL IMMEDIATE; SET CONSTRAINTS ALL DEFERRED;
+      ${row("SplitShare", { userId: "'maker'", percent: "1" })} SET CONSTRAINTS ALL IMMEDIATE;`)).rejects.toMatchObject({ constraint: "SplitShare_whole" });
+    // And COMMIT is what checks it.
+    await expect(full.query(withNeeds("SplitVersion"))).rejects.toMatchObject({ constraint: "SplitVersion_whole" });
+
+    // What came in, went back, was checked or was agreed is never changed or removed.
     await full.query(tables.map(table => row(table)).join(""));
     const populated = await whole(full);
     for (const table of appendOnly) {

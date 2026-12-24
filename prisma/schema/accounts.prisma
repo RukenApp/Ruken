@@ -175,8 +175,13 @@ model User {
   membershipRefunds MembershipRefund[]
 
   // Slice 10's money tables point at a person; they are declared in money.prisma.
-  moneyIn     MoneyIn[]
-  studioLines StudioLine[]
+  moneyIn            MoneyIn[]
+  studioLines        StudioLine[]
+  shareAsks          ShareAsk[]
+  shareParts         SharePart[]
+  splitVersions      SplitVersion[]
+  splitShares        SplitShare[]
+  statementQuestions StatementQuestion[]
 }
 
 model Session {

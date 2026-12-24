@@ -226,7 +226,7 @@ describe("an account that isn't new", () => {
       "AiSpotCheck.checkedById", "Appeal.decidedById", "Appeal.firstCallById", "ChildSafetyCase.lockedById", "ChildSafetyCase.notHarmById",
       "ChildSafetyCase.reportedById", "GameStoreOff.byId", "HeldPost.decidedById", "ListingCheck.byId", "MediaCheck.decidedById", "MonthCheck.byId", "PageTakedown.byId", "PageTakedown.liftedById", "StaffAsk.answeredById",
       "StaffAsk.askedById", "StaffAway.coverId", "StaffHowTo.changedById", "StaffHowToSuggestion.decidedById", "StaffLookOver.byId", "StaffMember.addedById",
-      "StaffNote.byId", "StaffRecord.actorId", "StaffSwitch.byId", "StaffTick.givenById",
+      "StaffNote.byId", "StaffRecord.actorId", "StaffSwitch.byId", "StaffTick.givenById", "StatementQuestion.answeredById",
     ];
     // These name something else: a game, a theme, a post, a maker's extra or achievement, a checkout, a payment, a session, or what someone's appeal is about, which names them by a key.
     const others = ["AiFlag.thingId", "AiLook.thingId", "Appeal.subjectId", "ChildSafetyCase.subjectId", "Game.publicId", "GitHubInstallation.installationId", "HeldPost.postId",

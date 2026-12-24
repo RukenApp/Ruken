@@ -299,9 +299,10 @@ model Statement {
   totalsHash  String
   createdAt   DateTime @default(now()) @db.Timestamptz
 
-  maker        User            @relation(fields: [makerUserId], references: [id], onDelete: Restrict)
-  ledgerPeriod LedgerPeriod    @relation(fields: [period], references: [period], onDelete: Restrict)
+  maker        User                @relation(fields: [makerUserId], references: [id], onDelete: Restrict)
+  ledgerPeriod LedgerPeriod        @relation(fields: [period], references: [period], onDelete: Restrict)
   lines        StatementLine[]
+  questions    StatementQuestion[]
 
   @@unique([makerUserId, period])
 }
@@ -324,8 +325,8 @@ model StatementLine {
   @@index([statementId])
 }
 
-// Slice 10: what came in and went back, and a month's check. The cents of one payment are an Int and a sum is a BigInt.
-// Every foreign key is Restrict. A staff member's id (`byId`) is plain text, as in staff.prisma, and so is an id
+// Slice 10: what came in and went back, a month's check, and who shares a studio's money. The cents of one payment are an Int and a
+// sum is a BigInt. Every foreign key is Restrict. A staff member's id (`byId`) is plain text, as in staff.prisma, and so is an id
 // that names a row of more than one table (`sourceId`, `refId`). A month is `YYYY-MM`: each table that keeps one has a CHECK for it.
 
 enum MoneyInKind {
@@ -480,4 +481,94 @@ model MonthCheck {
   at           DateTime @db.Timestamptz
 
   @@index([period, at])
+}
+
+enum ShareAskState {
+  open
+  agreed
+  taken_back
+}
+
+enum ShareAnswer {
+  yes
+  no
+}
+
+/// New shares a maker asked for. SQL: partial unique index "ShareAsk_open_key" (one `open` for a studio); triggers let it change
+/// only when `state` leaves `open`, and refuse DELETE and TRUNCATE.
+model ShareAsk {
+  id           String        @id @default(cuid(2))
+  studioUserId String
+  state        ShareAskState @default(open)
+  askedAt      DateTime      @db.Timestamptz
+  endedAt      DateTime?     @db.Timestamptz
+
+  studio User          @relation(fields: [studioUserId], references: [id], onDelete: Restrict)
+  parts  SharePart[]
+  split  SplitVersion?
+}
+
+/// One person an ask touches, with the share they would have and their answer. 0 percent is someone who loses theirs. Deleted when
+/// the ask is taken back. SQL: CHECK "SharePart_percent_check" (0 to 100).
+model SharePart {
+  askId      String
+  userId     String
+  percent    Int
+  answer     ShareAnswer?
+  answeredAt DateTime?    @db.Timestamptz
+
+  ask  ShareAsk @relation(fields: [askId], references: [id], onDelete: Restrict)
+  user User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([askId, userId])
+  @@index([userId])
+}
+
+/// How a studio's money is split from one month on. Added, never changed or deleted: the newest whose month has come counts.
+/// SQL: triggers refuse UPDATE, DELETE and TRUNCATE, and "SplitVersion_whole" checks at COMMIT that its shares add up to 100.
+model SplitVersion {
+  id           String   @id @default(cuid(2))
+  studioUserId String
+  fromPeriod   String
+  askId        String   @unique
+  at           DateTime @db.Timestamptz
+
+  studio User         @relation(fields: [studioUserId], references: [id], onDelete: Restrict)
+  ask    ShareAsk     @relation(fields: [askId], references: [id], onDelete: Restrict)
+  shares SplitShare[]
+
+  @@index([studioUserId, fromPeriod])
+}
+
+/// One person's share of a SplitVersion. SQL: CHECK "SplitShare_percent_check" (1 to 100); triggers as on SplitVersion.
+model SplitShare {
+  versionId String
+  userId    String
+  percent   Int
+
+  version SplitVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  user    User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([versionId, userId])
+  @@index([userId])
+}
+
+/// A question about one line of a final statement, or about held money (`held:<hold id>`), and Ruken's one answer.
+/// SQL: CHECKs "StatementQuestion_words_check" (500 and 1,000) and "StatementQuestion_answered_check" (the three answer columns
+/// together); index "StatementQuestion_waiting_idx" on those with no answer.
+model StatementQuestion {
+  id           String    @id @default(cuid(2))
+  statementId  String
+  lineKey      String
+  userId       String
+  says         String
+  askedAt      DateTime  @db.Timestamptz
+  answer       String?
+  answeredById String?
+  answeredAt   DateTime? @db.Timestamptz
+
+  statement Statement @relation(fields: [statementId], references: [id], onDelete: Restrict)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, askedAt])
 }
