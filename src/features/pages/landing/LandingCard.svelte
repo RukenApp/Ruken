@@ -22,7 +22,7 @@
       <a href="#price">{w.seePrice}</a>
     {:else}
       <a class="primary" href={resolve("/make")}>{foot.add}</a>
-      <a href={resolve("/help/topic/[topic=topic]", { topic: "making" })}>{foot.makerHelp}</a>
+      <a href={resolve("/(public)/help/topic/[topic=topic]", { topic: "making" })}>{foot.makerHelp}</a>
     {/if}
   </div>
 </section>

@@ -413,6 +413,18 @@ it("checks address shapes before queries and requires a strict Origin check on e
     expect(() => guards(`src/routes/${folder}/+server.ts`, source), `${folder}: ${source}`).toThrow();
 });
 
+it("stores a picture a person sends only from the two places that clean it", () => {
+  const using = (call: RegExp) => files("src").filter(path => call.test(readFileSync(path, "utf8"))).sort();
+  expect(using(/\bcleanPicture\(/)).toEqual(["src/features/games/pictures.ts", "src/features/profiles/editor.ts", "src/lib/files/picture.ts"]);
+  expect(using(/\bstoreUpload\(/)).toEqual(["src/features/games/clips.ts", "src/features/games/pictures.ts"]);
+  // The rest store a game's own files, a clip's versions, a short-lived note, or an exact copy of a locked file. A new
+  // place that stores what a person sends as a picture cleans it first.
+  expect(using(/\bfiles\.put(?:Stream)?\(/)).toEqual([
+    "src/features/childsafety/move.ts", "src/features/gamefiles/pull.ts", "src/features/games/fake-encoder.ts",
+    "src/features/games/ladders.ts", "src/features/games/media.ts", "src/features/games/undo.ts", "src/features/profiles/editor.ts",
+  ]);
+});
+
 it("keeps SvelteKit's origin protection for form actions", () => {
   // SvelteKit 3 is configured in vite.config.ts in this app.
   const configs = readdirSync(".").filter(name => /^(vite|svelte)\.config\.[cm]?[jt]s$/.test(name));
@@ -467,12 +479,12 @@ it("keeps every matcher free of dependencies on the feed's first load", () => {
   }
 });
 
-it("allows only static public GitHub links in site and help words", () => {
+it("allows only static public GitHub links in site, help and company words", () => {
   for (const path of sourceFiles) {
     if (path.endsWith("-LICENSE.txt") || path === "src/features/profiles/social.ts" ||
       /^src\/features\/gamefiles\/github[^/]*\.ts$/.test(path)) continue;
     let source = readFileSync(path, "utf8");
-    if (/^src\/lib\/words\/(site|help)\//.test(path)) {
+    if (/^src\/lib\/words\/(site|help|company)\//.test(path)) {
       expect(source, path).not.toMatch(/api\.github\.com|\bfetch\b/i);
       source = source.replace(/(["'])https:\/\/github\.com\/[\w./#?-]*\1/g, "");
     }

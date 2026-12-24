@@ -6,12 +6,12 @@
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickHelpWords } from "../../../lib/words/help/index.ts";
   import { makeFormat } from "../../../lib/words/format.ts";
-  import SiteFoot from "../SiteFoot.svelte";
   import AnswerLinks from "./AnswerLinks.svelte";
+  import { aiLooksFirst } from "../check.ts";
   import { byTopic, changed, topicOf, type Article } from "./articles.ts";
   import "./help.css";
 
-  let { article, from = null }: { article: Article; from?: string | null } = $props();
+  let { article, from = null, aiFirst = aiLooksFirst }: { article: Article; from?: string | null; aiFirst?: boolean } = $props();
   const w = pickHelpWords(getWords().locale);
   const topic = $derived(topicOf(article, from));
   const related = $derived(byTopic[topic].filter(id => id !== article &&
@@ -26,7 +26,11 @@
 {/snippet}
 
 <article class="help" data-state="ready">
-  <a href={resolve("/help/topic/[topic=topic]", { topic })}><Icon name="back" size="small" />{w.topics[topic]}</a>
+  {#if from === "/help/get-your-game-on-ruken"}
+    <a href={resolve("/(public)/help/[article=article]", { article: "get-your-game-on-ruken" })}><Icon name="back" size="small" />{w.answers["get-your-game-on-ruken"].title}</a>
+  {:else}
+    <a href={resolve("/(public)/help/topic/[topic=topic]", { topic })}><Icon name="back" size="small" />{w.topics[topic]}</a>
+  {/if}
   <h1>{answer.title}</h1>
   {#if date}<small>{w.changed(makeFormat({ language: w.locale }).date(new Date(date)))}</small>{/if}
   {#if article === "get-your-game-on-ruken"}
@@ -39,7 +43,8 @@
     <ul>{#each w.needs as line (line)}<li>{line}</li>{/each}</ul>
     <AnswerLinks ids={["github","record-screen"]} from={article} />
     <h2>{w.steps}</h2>
-    {#each w.guide as part (part.title)}
+    {#each w.guide as step (step.title)}
+      {@const part = aiFirst && step === w.guide[3] ? w.aiFirst : step}
       <h3>{part.title}</h3>
       {#each part.lines as line (line)}<p>{line}</p>{/each}
     {/each}
@@ -60,7 +65,7 @@
       <h2>{part.title}</h2>
       <ul>{#each part.lines as line (line)}<li>{line}</li>{/each}</ul>
     {/each}
-    <a href={resolve("/privacy")}>{w.privacy}</a>
+    <a href={resolve("/(public)/privacy")}>{w.privacy}</a>
   {:else}
     {@render steps(answer.lines)}
   {/if}
@@ -78,7 +83,6 @@
     <AnswerLinks ids={related} />
   {/if}
 </article>
-<SiteFoot />
 
 <style>
   ol, ul { display:grid; gap:var(--space-3); padding-inline-start:var(--space-5); }

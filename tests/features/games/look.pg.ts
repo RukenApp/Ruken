@@ -6,6 +6,7 @@ import { GET } from "../../../src/routes/media/[...key]/+server.ts";
 import { POST as look } from "../../../src/routes/api/make/[game]/look/+server.ts";
 import { POST as banner } from "../../../src/routes/api/make/[game]/look/banner/+server.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { chunk, PLACE, pngFile } from "../../support/picture-files.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
@@ -24,10 +25,10 @@ afterAll(async () => { await database?.stop(); });
 const { id, slug, makerUserId, publicId, pullId } = GAMES[0];
 const row = () => database.prisma.game.findUniqueOrThrow({ where: { id } });
 const url = new URL("https://ruken.test/api/make/" + slug + "/look");
-const png = Buffer.from("89504e470d0a1a0a0000000d49484452000004b000000190", "hex");
+const png = pngFile({ width: 1200, height: 400 });
 const style = { set: 253, order: [1, 0, 2, 3], font: "bold" };
 
-function post(body: string | Buffer, userId: string = makerUserId, length = body.length) {
+function post(body: string | Uint8Array, userId: string = makerUserId, length = body.length) {
   const headers = new Headers({ origin: url.origin });
   if (length) headers.set("content-length", String(length));
   const request = new Request(url, { method: "POST", headers, body: typeof body === "string" ? body : new Uint8Array(body) });
@@ -112,6 +113,19 @@ it("takes back just the pending banner and leaves the public banner alone", asyn
     const before = await row();
     expect(await createGames().takeBackHeld(slug, makerUserId, "page_look")).toEqual([before.heldBannerKey!]);
     expect(await row()).toMatchObject({ heldBannerKey: null, bannerKey: before.bannerKey, pendingSince: null, toFix: [] });
+  });
+});
+
+it("cleans a banner before it is stored, and refuses one that is cut short", async () => {
+  await request(async () => {
+    const short = await post(png.slice(0, -1)).answer;
+    expect(short.status).toBe(400);
+    expect((await short.json()).problem).toContain("doesn't look like a picture");
+    expect((await row()).heldBannerKey).toBeNull();
+    expect((await post(pngFile({ width: 1200, height: 400, before: [chunk("tEXt", PLACE)] })).answer).status).toBe(204);
+    const key = (await row()).heldBannerKey!;
+    expect(new Uint8Array(await new Response((await files.get(key))!.body).arrayBuffer())).toEqual(png);
+    expect(await createGames().takeBackHeld(slug, makerUserId, "page_look")).toEqual([key]);
   });
 });
 

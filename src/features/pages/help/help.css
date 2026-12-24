@@ -1,5 +1,5 @@
 /* Linktree reading pages, site.html #help, #htopic and #ans. */
-.help { display:grid; gap:var(--space-4); width:min(100%, 42rem); margin:auto; padding-block:var(--space-4) var(--space-7); overflow-wrap:anywhere; font:var(--weight-text) var(--text-lg)/var(--line-text) var(--font-text); }
+.help { display:grid; gap:var(--space-4); width:min(100%, 42rem); padding-block:var(--space-4) var(--space-7); overflow-wrap:anywhere; font:var(--weight-text) var(--text-lg)/var(--line-text) var(--font-text); }
 .help > * { min-width:0; margin:0; }
 .help h1, .help h2 { font:var(--weight-text) var(--title-lg)/var(--line-tight) var(--font-display); }
 .help h2 { margin-top:var(--space-3); font-size:var(--title-sm); }

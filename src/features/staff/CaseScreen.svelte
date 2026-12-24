@@ -13,6 +13,7 @@
   import StaffPage from "./StaffPage.svelte";
   import YourCall from "./YourCall.svelte";
   import type { Review } from "./views.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
   let { onback, view, initial }: { onback?: () => void; view: Review; initial?: "send-back" | "take-down" } = $props();
   const words = getWords();
   const { staff: w, gameFiles, studio } = pickMakerWords(words.locale);
@@ -31,7 +32,7 @@
     played?.close();
     frameUrl = "";
     await tick();
-    if (played) player?.querySelector("button")?.focus();
+    if (played) giveFocus(player?.querySelector("button"));
   }
   const stop = () => leave("rest"), failed = () => leave("failed");
   async function play() {
