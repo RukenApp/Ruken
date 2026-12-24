@@ -31,7 +31,11 @@ async function inside<T>(work: () => Promise<T>): Promise<T> {
 const eventBy = (job: "checker" | "owner") => ({ params: {}, locals: { root: { files: new MemoryFileStore(), looks: { postLockSince: null }, play: {}, ai: { decisions: createOffDecisions(), writer: createOffWriter() } },
   viewer: { userId: rae }, staff: { userId: rae, job, ticks: [] } } }) as never, event = eventBy("checker");
 const queue = (query = "") => inside(() => staffLoad(event, "reports", access => heldQueue(access, new URL("https://example.test/staff/held" + query))));
-const inReports = ({ kind, id }: Post, by = event) => inside(() => staffLoad(by, "reports", access => reportedPost(access, kind, id)));
+const inReports = async ({ kind, id }: Post, by = event) => {
+  const view = await inside(() => staffLoad(by, "reports", access => reportedPost(access, kind, id)));
+  if ("gone" in view) throw new Error("The post is gone");
+  return view;
+};
 
 async function person(name = "Pebble") {
   const id = nextId();
@@ -95,7 +99,7 @@ it("lists what it would have hidden first, then the longest wait, each with what
   expect(posts[1]).toMatchObject({ title: null, to: "Any tips?", ai: { state: "unsure", verdict: "unsure", saw: "scam" } });
   expect(posts[3]).toMatchObject({ title: "Tips", to: null });
   expect((await queue("?show=posts")).flagged.posts).toHaveLength(4);
-  expect((await queue("?show=links")).flagged).toEqual({ posts: [], floods: [], more: false });
+  expect((await queue("?show=links")).flagged).toEqual({ posts: [], labels: [], floods: [], more: false });
   expect((await inside(heldWaiting)).n - before.desk.n).toBe(4);
   expect((await inside(waitingCounts)).held - before.ask).toBe(4);
 });
@@ -162,7 +166,7 @@ it("counts what somebody posted that day, and closes their card once a person ha
   const userId = await person("Fern"), at = ago(0), look = { kind: "talk", personId: userId, state: "waiting", dueAt: at };
   await db.aiLook.createMany({ data: [...[1, 2, 3].map(n => ({ ...look, thingId: "today" + n, at })), { ...look, thingId: "before", at: ago(48) }] });
   const { id } = await db.aiFlag.create({ data: { kind: "person", thingId: userId, personId: userId, reason: "flood", wouldHide: false, at } });
-  expect((await queue()).flagged).toEqual({ more: false, posts: [], floods: [{ id, name: "Fern", account: "/staff/accounts/" + userId, n: 3, since: at.toISOString(), own: null }] });
+  expect((await queue()).flagged).toEqual({ more: false, posts: [], labels: [], floods: [{ id, name: "Fern", account: "/staff/accounts/" + userId, n: 3, since: at.toISOString(), own: null }] });
   const seen = () => inside(() => keepSeen(id, pressBy(rae), new Date()));
   expect([await seen(), await seen(), await decisions()]).toEqual(["done", "gone", [["seen", rae]]]);
   expect((await queue()).flagged.floods).toEqual([]);

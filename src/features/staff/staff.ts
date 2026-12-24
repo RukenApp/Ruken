@@ -4,6 +4,7 @@ export * from "./rooms/shell.ts";
 export * from "./rooms/games.ts";
 export * from "./rooms/reports.ts";
 export * from "./rooms/held.ts";
+export * from "./rooms/care.ts";
 export * from "./rooms/child-safety.ts";
 export * from "./rooms/safety.ts";
 export * from "./rooms/asks.ts";

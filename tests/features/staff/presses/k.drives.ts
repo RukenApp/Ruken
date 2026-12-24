@@ -18,8 +18,8 @@ async function member(db: Db) {
 /** Someone on staff with a code app, and a sign-in in the staff pages. */
 export async function onStaff(db: Db, job: StaffJob, { ticks = [], ...more }: { ticks?: Tick[]; pausedAt?: Date; endedAt?: Date; endedWhy?: string } = {}) {
   const userId = await member(db), soon = new Date(Date.now() + 3600_000);
-  await db.staffMember.create({ data: { userId, job, addedAt: at(), addedById: "job-owner", ...more } });
-  await db.staffTick.createMany({ data: ticks.map(room => ({ userId, room, givenById: "job-owner", givenAt: at() })) });
+  await db.staffMember.create({ data: { userId, job, addedAt: at(), addedById: "jobowner", ...more } });
+  await db.staffTick.createMany({ data: ticks.map(room => ({ userId, room, givenById: "jobowner", givenAt: at() })) });
   if (more.endedAt) return userId;
   await db.staffAssignment.createMany({ data: rolesOf(job, ticks).map(role => ({ userId, role })) });
   const bytes = new Uint8Array(12);
@@ -78,8 +78,8 @@ export const drives: Drive[] = [
   { press: "POST /api/staff/practice", action: "practice.call", room: "practice", by: "checker", make: async db => {
     const userId = await member(db), { id: talk } = await db.talk.create({ data: { id: id(), gameId: GAMES[0].id, userId, title: "Tips?", body: "How do I jump?", madeAt: at(), changedAt: at() } });
     // Nobody practises on the calls of someone who is still learning.
-    await db.staffMember.update({ where: { userId: "job-lead" }, data: { aloneAt: at() } });
-    const past = await callBy(db, "job-lead", { action: "report.post.leave_up", subjectKind: "talk", subjectId: talk });
+    await db.staffMember.update({ where: { userId: "joblead" }, data: { aloneAt: at() } });
+    const past = await callBy(db, "joblead", { action: "report.post.leave_up", subjectKind: "talk", subjectId: talk });
     return { params: {}, body: { case: past, call: "take_down" }, stale: { case: "gone", call: "leave" }, detail: { same: false } };
   } },
   how("how.edit", true, async () => ({ do: "edit", body: "Ask the owner first." })),

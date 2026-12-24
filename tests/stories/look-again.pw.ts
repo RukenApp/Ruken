@@ -188,6 +188,43 @@ test("closing the card gives the focus back to the button that asked, though the
   await expect(ask).toBeFocused();
 });
 
+test("a private message that staff took down can be asked about by whoever wrote it, and one still being checked can't", async ({ page }) => {
+  const asked: string[] = [], ask = page.getByRole("button", { name: "Ask us to look again" });
+  await page.route("**/api/appeals?*", (route) => { asked.push(new URL(route.request().url()).search); return route.fulfill({ json: { state: "open" } }); });
+  await open(page, "GetHelp", "HelpThread own message taken down");
+  await expect(ask).toHaveCount(1);
+  expect(asked).toEqual(["?kind=message&id=3"]);
+  // Their own message and the maker's answer both wait here, and nobody has decided on either.
+  await open(page, "GetHelp", "HelpThread checking");
+  await expect(page.getByText("We're checking this message.")).toHaveCount(2);
+  await expect(page.locator("main")).not.toContainText("was taken down");
+  // The player's message was taken down, so the maker who reads it has nothing to ask.
+  await open(page, "GetHelp", "HelpAnswer taken down");
+  await expect(page.getByText("This message was taken down.")).toBeVisible();
+  await open(page, "GetHelp", "HelpAnswer checking");
+  await expect(page.getByText("We're checking this message.")).toBeVisible();
+  await expect(ask).toHaveCount(0);
+  expect(asked).toHaveLength(1);
+});
+
+test("the help chat says who sees it, and what our AI checks messages for only while it does, to whoever asks and to the maker", async ({ page }) => {
+  const line = page.getByText("Our AI checks"), seen = "Ruken staff see it if one of you reports it.", hides = " It can hide one like that, and then Ruken staff see that one.";
+  for (const [without, checks, who] of [
+    ["HelpCard topic", "HelpCard our AI checks", "Their team sees it."], ["HelpThread sent", "HelpThread our AI checks", "You and Pixel Fern's team see this."],
+    ["HelpAnswer ready", "HelpAnswer our AI checks", "Ava and your team see this."],
+  ] as const) {
+    await open(page, "GetHelp", without);
+    await expect(page.getByRole("button", { name: /Pick what it's about|Add more|Send to Ava/ }), without).toBeVisible();
+    await expect(page.getByText(`${who} ${seen}`), without).toBeVisible();
+    await expect(line, without).toHaveCount(0);
+    await open(page, "GetHelp", checks);
+    await expect(line, checks).toHaveText("Our AI checks messages for scams and harm to a child." + hides);
+    // While a scam can't be hidden, nothing says that our AI looks for one.
+    await open(page, "GetHelp", checks + " for harm");
+    await expect(line, checks).toHaveText("Our AI checks messages for harm to a child." + hides);
+  }
+});
+
 test("each answer says what it does to that one, and the way to look at it is above", async ({ page }) => {
   await open(page, "Staff", "Appeals ready");
   const asks = page.locator("[data-look]"), said = (one: number) => asks.nth(one).locator("[data-go]").allTextContents();
@@ -196,8 +233,11 @@ test("each answer says what it does to that one, and the way to look at it is ab
   const link = (await asks.nth(1).getByRole("link").first().boundingBox())!, go = (await asks.nth(1).locator("[data-go=change]").boundingBox())!;
   expect(link.y + link.height).toBeLessThanOrEqual(go.y);
   await open(page, "Staff", "Appeals about the rest");
-  expect(await Promise.all([0, 1, 2, 3].map(said))).toEqual([["Take the strike away", "Keep the strike"], ["Put it back up", "Keep it down"],
-    ["Let them put it back up", "Keep it down"], ["Let them put it back up", "Keep it down"]]);
+  expect(await Promise.all([0, 1, 2, 3, 4].map(said))).toEqual([["Take the strike away", "Keep the strike"], ["Put it back up", "Keep it down"],
+    ["Let them put it back up", "Keep it down"], ["Let them put it back up", "Keep it down"], ["Put it back up", "Keep it down"]]);
+  // A name shows the words it had, and why it came down.
+  await expect(asks.nth(4)).toContainText("Free Coins Here");
+  await expect(asks.nth(4)).toContainText("A name · Player 4821");
   // The card's own button says the same.
   await asks.nth(2).locator("[data-go=change]").click();
   await expect(page.getByRole("dialog")).toContainText("It was already off Ruken when we took it down, so it stays off until they put it back.");

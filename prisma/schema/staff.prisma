@@ -522,7 +522,7 @@ model ChildSafetyCase {
 /// SQL: CHECKs "AiLook_kind_check" (a short word) and "AiLook_state_check" (`waiting`, or `done`, `gave_up` or `skipped` with
 /// its `doneAt`).
 model AiLook {
-  /// Such as `review`, `name` or `photo`. Text, so a later kind needs no change here.
+  /// Such as `review`, `name`, `photo` or `clip`. Text, so a later kind needs no change here.
   kind       String
   thingId    String
   personId   String

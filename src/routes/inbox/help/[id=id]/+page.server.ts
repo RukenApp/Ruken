@@ -2,6 +2,7 @@ import { captureException } from "@sentry/sveltekit";
 import { systemClock } from "../../../../lib/clock.ts";
 import { error, redirect } from "@sveltejs/kit";
 import { noStore, threadForAsker } from "../../../../features/gethelp/gethelp.ts";
+import { checksMessages } from "../../../../features/looks/looks.ts";
 import { pickGetHelpWords } from "../../../../lib/words/gethelp/index.ts";
 import type { PageServerLoad } from "./$types";
 
@@ -10,13 +11,12 @@ export const load: PageServerLoad = async ({ locals, params, parent, setHeaders 
   if (!locals.viewer) redirect(303, "/sign-in?next=" + encodeURIComponent("/inbox/help/" + params.id));
   const page = { now: systemClock.epochMs(), title: pickGetHelpWords((await parent()).languages).thread.title,
     menu: true, topRow: false, backTo: "/inbox" };
-  let thread;
-  try {
-    thread = await threadForAsker(locals.viewer, params.id);
-  } catch (cause) {
+  const found = await Promise.all([threadForAsker(locals.viewer, params.id), checksMessages(locals.root.looker)]).catch((cause: unknown) => {
     captureException(cause);
-    return { ...page, thread: null };
-  }
+    return null;
+  });
+  if (!found) return { ...page, thread: null, aiChecks: null };
+  const [thread, aiChecks] = found;
   if (!thread) error(404);
-  return { ...page, thread };
+  return { ...page, thread, aiChecks };
 };

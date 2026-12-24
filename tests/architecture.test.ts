@@ -496,15 +496,16 @@ it("checks address shapes before queries and requires a strict Origin check on e
     expect(() => guards(`src/routes/${folder}/+server.ts`, source), `${folder}: ${source}`).toThrow();
 });
 
-it("stores a picture a person sends only from the two places that clean it", () => {
+it("stores a picture a person sends only from the two places that clean it, and cleans each once more before our AI gets a copy", () => {
   const using = (call: RegExp) => files("src").filter(path => call.test(readFileSync(path, "utf8"))).sort();
-  expect(using(/\bcleanPicture\(/)).toEqual(["src/features/games/pictures.ts", "src/features/profiles/editor.ts", "src/lib/files/picture.ts"]);
+  expect(using(/\bcleanPicture\(/)).toEqual(["src/features/games/pictures.ts", "src/features/looks/repository.ts", "src/features/profiles/editor.ts", "src/lib/files/picture.ts"]);
   expect(using(/\bstoreUpload\(/)).toEqual(["src/features/games/clips.ts", "src/features/games/pictures.ts"]);
   // The rest store a game's own files, a clip's versions, a short-lived note, or an exact copy of a locked file. A new
   // place that stores what a person sends as a picture cleans it first.
   expect(using(/\bfiles\.put(?:Stream)?\(/)).toEqual([
     "src/features/childsafety/move.ts", "src/features/gamefiles/pull.ts", "src/features/games/fake-encoder.ts",
     "src/features/games/ladders.ts", "src/features/games/media.ts", "src/features/games/undo.ts", "src/features/profiles/editor.ts",
+    "src/features/record/repository.ts",
   ]);
 });
 
@@ -793,6 +794,8 @@ describe("the store, the kit and the money", () => {
     ...["achievementsIn", "achievementBy", "inUse", "addDraft", "saveDraft", "sendDraft", "dropDraft", "acceptAchievement"].map(name => `src/features/kit/repository.ts ${name}`),
     ...["holdListing", "waitingListing", "waitingListings", "decideListing", "withReasons"].map(name => `src/features/checks/repository.ts ${name}`),
     "src/features/gethelp/repository.ts listingNews",
+    // A picture that waits on one is looked at, locked and put back like any other in the game.
+    "src/features/record/repository.ts takeFile", ...["sells", "fileById", "newFiles", "roomFor"].map(name => `src/features/games/repository.ts ${name}`),
     "src/features/staff/store/reads.ts waitingCounts", "src/features/staff/store/first-week.ts listingsIn",
   ];
   const drafts = (readers: string[]) => (one: Source) => uses(one, ["extraDraft", "achievementDraft"])

@@ -32,6 +32,26 @@ function scale(short: number): string {
   return `scale=w='if(gt(iw,ih),-2,${short})':h='if(gt(iw,ih),${short},-2)'`;
 }
 
+/** The long side of a still our AI looks at, and the most seconds of a clip it gets. A clip may be a minute long. */
+const STILL = 432;
+export const LOOK_SECONDS = 61;
+
+/**
+ * What our AI looks at in a clip: the first picture of each second, and the sound, small and in one channel. Nothing of when, where or
+ * with what it was made stays in them.
+ */
+export function lookArgs({ input, outDir, hasAudio }: { input: string; outDir: string; hasAudio: boolean }): string[] {
+  const size = `scale=w='if(gt(iw,ih),min(iw,${STILL}),-2)':h='if(gt(iw,ih),-2,min(ih,${STILL}))'`;
+  const args = ["-hide_banner", "-loglevel", "error", "-y", "-i", input];
+  args.push("-map", "0:v:0", "-vf", `setpts=PTS-STARTPTS,select='gte(t,selected_n)',${size}`, "-fps_mode", "vfr");
+  args.push("-frames:v", String(LOOK_SECONDS), "-q:v", "5", "-map_metadata", "-1", `${outDir}/%03d.jpg`);
+  if (hasAudio) {
+    args.push("-map", "0:a:0", "-t", String(LOOK_SECONDS), "-c:a", "aac", "-b:a", "32k", "-ac", "1", "-ar", "16000");
+    args.push("-map_metadata", "-1", "-map_chapters", "-1", `${outDir}/sound.m4a`);
+  }
+  return args;
+}
+
 export function ffmpegArgs(clip: {
   input: string;
   outDir: string;

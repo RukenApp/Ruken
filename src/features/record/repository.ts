@@ -2,11 +2,14 @@ import { Temporal } from "@js-temporal/polyfill";
 import { CALENDAR_ZONE, chicagoDayOf } from "../../lib/clock.ts";
 import { seededNumber } from "../../lib/random.ts";
 import { prisma } from "../../lib/server/db.ts";
+import { fileIdOf } from "../../lib/files/file-id.ts";
+import type { FileStore } from "../../lib/files/store.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import type { Looker } from "../../lib/server/looker.ts";
+import { pickStaffWords } from "../../lib/words/staff/index.ts";
 import { aiCallRow, lineRow, noticeRow } from "./lines.ts";
 import { gatesOf, LOOK_SWITCHES, type LookSwitch } from "./look-gates.ts";
-import type { AiAbout, AiBudget, AiCallLine, AiFinding, AiHold, AiLane, AiStop, Detail, FreeAiCall, LineAsk, NewAiCall, NewLine, NewNotice, RecordLine, RecordShow, See, Sought, SpotCheck, Stopped } from "./ports.ts";
+import type { AiAbout, AiBudget, AiCallLine, AiFinding, AiHold, AiLane, AiStop, Detail, FreeAiCall, GameFrom, GamePlace, LineAsk, NewAiCall, NewLine, NewNotice, RecordLine, RecordShow, See, Sought, SpotCheck, Stopped } from "./ports.ts";
 import { stopFor } from "./stops.ts";
 
 type Tx = Prisma.TransactionClient;
@@ -137,7 +140,7 @@ export async function namesOf(ids: (string | null)[]) {
 }
 
 const signIns = { OR: [{ action: "sign_in" }, { action: { startsWith: "sign_in." } }] };
-const lookUps = { action: { in: ["account.open", "account.miss", "account.details"] } };
+const lookUps = { action: { in: ["account.open", "account.miss", "account.details", "report.post.open"] } };
 const shown: Record<RecordShow, Prisma.StaffRecordWhereInput> = {
   presses: { actor: { not: "ai" }, NOT: [signIns, lookUps] }, ai: { actor: "ai" }, look_ups: lookUps, sign_ins: signIns,
 };
@@ -379,7 +382,7 @@ export async function settle(tx: Tx, hold: AiHold, call: NewAiCall): Promise<str
   return id;
 }
 
-const [LOOKS, LOOK_MESSAGES, LOOK_HIDE] = LOOK_SWITCHES, LOOKS_REST = "ai_looks_rest";
+const [LOOKS, LOOK_MESSAGES, LOOK_HIDE, LOOK_CARE] = LOOK_SWITCHES, LOOKS_REST = "ai_looks_rest";
 /**
  * What the AI may do with what people post. All of it starts off: no row means off here, and Slice 8's switches are on with none.
  * One that still waits for something (`gatesOf`) is off too. With no checker nothing can be sent, so there only the switch counts: one
@@ -388,7 +391,7 @@ const [LOOKS, LOOK_MESSAGES, LOOK_HIDE] = LOOK_SWITCHES, LOOKS_REST = "ai_looks_
 export async function looksOn(looker: Pick<Looker, "name">, db: Tx = prisma()) {
   const rows = await db.staffSwitch.findMany({ where: { name: { in: [...LOOK_SWITCHES, LOOKS_REST] } }, select: { name: true, off: true } });
   const on = (name: LookSwitch) => (looker.name === "off" || !gatesOf(name, looker.name).length) && rows.some(row => row.name === name && !row.off), looks = on(LOOKS);
-  return { looks, messages: looks && on(LOOK_MESSAGES), hide: looks && on(LOOK_HIDE), rests: rows.some(row => row.name === LOOKS_REST && row.off) };
+  return { looks, messages: looks && on(LOOK_MESSAGES), hide: looks && on(LOOK_HIDE), care: looks && on(LOOK_CARE), rests: rows.some(row => row.name === LOOKS_REST && row.off) };
 }
 /** Stops the paid looks: the company's credit is used up, or it turns our key away. Only `startAgain` ends it. */
 export const restLooks = (tx: Tx, why: "money" | "key", at: Date) => turnOff(tx, LOOKS_REST, why, at);
@@ -397,37 +400,205 @@ export const restLooks = (tx: Tx, why: "money" | "key", at: Date) => turnOff(tx,
  * Writes down that a post has new words to look at, in the transaction that saves them. An edit starts the row again: its `round`
  * goes up, so an answer about the old words is thrown away, and what staff had to decide about those closes. Possible harm to a
  * child that is still to be handed to the Owner stays on the row. Nothing is written with no checker or while the looks are off, and
- * then what staff had to decide still waits for them. The post is locked before this, and never after.
+ * then what staff had to decide still waits for them. The post is locked before this, and never after. A private message (`message`)
+ * needs the switch of its own too, so with that off nothing is written down about one.
  */
 export async function wantLook(tx: Tx, looker: Pick<Looker, "name">, post: { kind: string; thingId: string; personId: string; at: Date }): Promise<void> {
-  if (looker.name === "off" || gatesOf(LOOKS, looker.name).length) return;
-  const { kind, thingId, personId, at } = post;
+  const { kind, thingId, personId, at } = post, needs: LookSwitch[] = kind === "message" ? [LOOKS, LOOK_MESSAGES] : [LOOKS];
+  if (looker.name === "off" || needs.some(name => gatesOf(name, looker.name).length)) return;
   const queued = await tx.$executeRaw`
     INSERT INTO "AiLook" ("kind", "thingId", "personId", "state", "dueAt", "at")
     SELECT ${kind}::text, ${thingId}::text, ${personId}::text, 'waiting', ${at}::timestamptz, ${at}::timestamptz
-    FROM "StaffSwitch" WHERE "name" = ${LOOKS} AND NOT "off"
+    WHERE (SELECT count(*) FROM "StaffSwitch" WHERE "name" = ANY(${needs}::text[]) AND NOT "off") = ${needs.length}::int
     ON CONFLICT ("kind", "thingId") DO UPDATE SET "personId" = EXCLUDED."personId", "state" = 'waiting', "round" = "AiLook"."round" + 1, "tries" = 0,
       "dueAt" = EXCLUDED."dueAt", "at" = EXCLUDED."at", "leaseUntil" = NULL, "doneAt" = NULL`;
   if (queued) await tx.aiFlag.updateMany({ where: { kind, thingId, decidedAt: null }, data: { decision: "changed", decidedAt: at } });
 }
 
 /**
+ * Ends all that was asked, hidden or locked about short words that their writer changed or took away, while the looks are off too. The
+ * words of a hidden name or line are kept on its card, as others stand in for them, so that ends as well. The row's own time moves, so
+ * nobody can lock words they never read. The page is held before this.
+ */
+export async function endCards(tx: Tx, about: { kind: string; thingId: string }, at: Date): Promise<void> {
+  await tx.aiLook.updateMany({ where: about, data: { at } });
+  await tx.aiFlag.updateMany({ where: { ...about, decidedAt: null }, data: { decision: "changed", decidedAt: at } });
+  await tx.aiFlag.updateMany({ where: { ...about, kept: { not: null } }, data: { kept: null } });
+  await endLock(tx, about);
+}
+/**
+ * Gives the open card about a link another id, once its title changed and its address didn't. What was asked still stands, and a list from
+ * before that can't decide on a title that nobody read. The page is held before this.
+ */
+export async function renewCard(tx: Tx, about: { kind: string; thingId: string }, id: string, at: Date): Promise<void> {
+  await tx.aiLook.updateMany({ where: about, data: { at } });
+  await tx.aiFlag.updateMany({ where: { ...about, decidedAt: null }, data: { id } });
+}
+/**
+ * The same as `wantLook` for the short words on somebody's page: their name, their line, its address. Those are one each, so the person's
+ * own id says whose. Call it only when they really changed, with the page held. New ones end every card about the old ones.
+ */
+export async function wantLabelLook(tx: Tx, looker: Pick<Looker, "name"> | undefined, { kind, personId, at }: { kind: "name" | "line" | "handle"; personId: string; at: Date }): Promise<void> {
+  const about = { kind, thingId: personId };
+  if (looker) await wantLook(tx, looker, { ...about, personId, at });
+  await endCards(tx, about, at);
+}
+/**
+ * What hides a person's name or line now, the newest first, each with the words it keeps. `locked` is one that the Owner has a case about.
+ * With none of a kind, that one is up.
+ */
+export const hiddenLabels = (personId: string, db: Tx = prisma()) => db.aiFlag.findMany({ where: { personId, kept: { not: null } }, orderBy: [{ at: "desc" }, { id: "desc" }],
+  select: { kind: true, kept: true, at: true, decision: true, decidedById: true } });
+/**
+ * Whether somebody types the name or the line again that is hidden now. It then stays hidden, with what stands in for it and all that was
+ * decided, so nobody undoes a take-down by saving the same words. Other words end the hide (`endCards`). The page is held before this.
+ */
+export async function staysHid(tx: Tx, personId: string, kind: "name" | "line", typed: string): Promise<boolean> {
+  const plain = (words: string) => words.replace(/[\u200B-\u200D\u2060\uFEFF]/g, "").trim().toLowerCase();
+  return (await hiddenLabels(personId, tx)).some(({ kind: of, kept }) => of === kind && kept !== null && plain(kept) === plain(typed));
+}
+/** Ends what a lock left on a name, a line or a link: the mark that only the Owner decides on it, and the words it kept. */
+export const endLock = (tx: Tx, about: { kind: string; thingId: string }) => tx.aiFlag.updateMany({ where: { ...about, decision: "locked" }, data: { decision: "changed", kept: null } });
+
+/**
+ * This person's things of these kinds that our AI looks at right now, or that hold possible harm to a child with no case yet, by their ids.
+ * The file of one must stay until that is over. Their rows are held until the transaction ends, in the order the hourly job takes them in,
+ * so no look begins meanwhile. The page is held before this.
+ */
+export async function lookedAtNow(tx: Tx, personId: string, kinds: readonly string[], now: Date): Promise<Set<string>> {
+  const rows = await tx.$queryRaw<{ thingId: string; busy: boolean | null }[]>`
+    SELECT "thingId", ("scores" -> 'harm') IS NOT NULL OR "leaseUntil" > ${now}::timestamptz AS busy FROM "AiLook"
+    WHERE "personId" = ${personId} AND "state" = 'waiting' AND "kind" = ANY(${[...kinds]}::text[]) ORDER BY "kind", "thingId" FOR UPDATE`;
+  return new Set(rows.flatMap(({ thingId, busy }) => busy ? thingId : []));
+}
+/** Whether that is so of anything of theirs. Nothing holds the rows, as nothing of someone who is leaving is sent any more. */
+export async function lookGoesOn(tx: Tx, personId: string, now: Date): Promise<boolean> {
+  const [row] = await tx.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM "AiLook" WHERE "personId" = ${personId} AND "state" = 'waiting'
+    AND (("scores" -> 'harm') IS NOT NULL OR "leaseUntil" > ${now}::timestamptz)`;
+  return row!.n > 0;
+}
+/** A clip or a picture of a game, or the folder that all of either are in. A clip's sizes are deeper. */
+const OF_A_GAME = /^(?:clips|pictures)\/[^/]+\/[^/]*$/;
+/**
+ * Which clips and pictures among these files and folders must stay, though they left their game: one that our AI looks at now, one that
+ * holds possible harm to a child with no case yet, and a locked one whose move isn't over. Each can be the only copy the Owner will get.
+ * Call it once they are out of their game, as no look or lock begins then. A case is written before its harm comes off the look, so the
+ * looks are read first.
+ */
+export async function mustStay(files: Pick<FileStore, "list">, names: readonly string[], now: Date, db: Tx = prisma()): Promise<Set<string>> {
+  const keys: string[] = [];
+  for (const name of names) if (OF_A_GAME.test(name)) keys.push(...name.endsWith("/") ? (await files.list(name)).filter(key => OF_A_GAME.test(key)) : [name]);
+  if (!keys.length) return new Set();
+  const looks = await db.$queryRaw<{ thingId: string }[]>`
+    SELECT "thingId" FROM "AiLook" WHERE "kind" IN ('clip', 'game_picture') AND "thingId" = ANY(${keys.map(fileIdOf)}::text[]) AND "state" = 'waiting'
+      AND (("scores" -> 'harm') IS NOT NULL OR "leaseUntil" > ${now}::timestamptz)`;
+  const moves = await db.childSafetyCase.findMany({ where: { key: { in: keys }, settledAt: null, notHarmAt: null }, select: { key: true } });
+  return new Set(keys.filter(key => looks.some(({ thingId }) => thingId === fileIdOf(key)) || moves.some(move => move.key === key)));
+}
+/** Deletes a file, or all that is in a folder, but for what stays. */
+async function deleteBut(files: Pick<FileStore, "delete" | "deleteAll" | "list">, name: string, stays: ReadonlySet<string>): Promise<void> {
+  const isFolder = name.endsWith("/");
+  if (isFolder && ![...stays].some(key => key.startsWith(name))) {
+    await files.deleteAll(name);
+    return;
+  }
+  // The sizes of a game's clips, and the pieces older ones were cut into, are many files. None of those ever stays.
+  if (isFolder) for (const made of ["mp4", "hls"]) await files.deleteAll(`${name}${made}/`);
+  for (const key of isFolder ? await files.list(name) : [name]) if (!stays.has(key)) await files.delete(key);
+}
+/** Where it is written down which files still have to go. No game's id is that short, and no address serves it. */
+export const LATER = "undo/later/";
+/**
+ * Deletes files and whole folders that a game has no more. What must stay for now (`mustStay`) is written down first, so the hourly job
+ * deletes it once nothing needs it (`finishRemovals`), and a clip among it gets no new sizes.
+ */
+export async function deleteOrNote(files: Pick<FileStore, "delete" | "deleteAll" | "list" | "put">, names: readonly string[], now: Date, db: Tx = prisma()): Promise<void> {
+  const stays = await mustStay(files, names, now, db);
+  if (stays.size) await files.put(LATER + crypto.randomUUID(), new TextEncoder().encode(JSON.stringify([...stays])));
+  for (const name of names) await deleteBut(files, name, stays);
+}
+/**
+ * Takes a clip or a picture out of its held game, from every place it is in, and answers what is needed to put it back. The file
+ * itself stays where it is. What waits for a check still waits, as nothing is there that nobody has seen. An extra stays in the store
+ * with no picture, and whoever bought it keeps it.
+ */
+export async function takeFile(tx: Tx, key: string, gameId: string) {
+  const one = { where: { key } }, inUpdate = { OR: [{ pictureKey: key }, { heldPictureKey: key }] }, inStore = { gameId, pictureKey: key };
+  const game = await tx.game.findUniqueOrThrow({ where: { id: gameId }, select: { name: true, slug: true, state: true, bannerKey: true, heldBannerKey: true,
+    clips: one, heldClips: one, pictures: one, heldPictures: one, updates: { where: inUpdate, select: { id: true, pictureKey: true, waiting: true } },
+    extras: { where: inStore, select: { id: true } }, extraDrafts: { where: inStore, select: { id: true } } } });
+  const live = game.state === "live", { clips, heldClips, pictures, heldPictures, updates } = game;
+  const clip = clips[0] ?? heldClips[0], picture = pictures[0] ?? heldPictures[0], places: GamePlace[] = [];
+  if (clip) places.push({ as: "clip", up: live && !!clips[0], shape: clip.shape, position: clip.position, contentType: clip.contentType, bytes: clip.bytes });
+  if (picture) places.push({ as: "picture", up: live && !!pictures[0], position: picture.position, contentType: picture.contentType, bytes: picture.bytes,
+    width: picture.width, height: picture.height, alt: picture.alt });
+  if (game.bannerKey === key || game.heldBannerKey === key) places.push({ as: "banner", up: live && game.bannerKey === key });
+  for (const { id, pictureKey, waiting } of updates) places.push({ as: "update", up: live && !waiting && pictureKey === key, id });
+  for (const { id } of game.extras) places.push({ as: "extra", up: live, id });
+  for (const { id } of game.extraDrafts) places.push({ as: "extra_draft", up: false, id });
+  await tx.gameClip.deleteMany(one);
+  await tx.gameHeldClip.deleteMany(one);
+  await tx.gamePicture.deleteMany(one);
+  await tx.gameHeldPicture.deleteMany(one);
+  await tx.gameUpdate.updateMany({ where: { gameId, pictureKey: key }, data: { pictureKey: null } });
+  await tx.gameUpdate.updateMany({ where: { gameId, heldPictureKey: key }, data: { heldPictureKey: null } });
+  await tx.gameExtra.updateMany({ where: inStore, data: { pictureKey: null } });
+  await tx.extraDraft.updateMany({ where: inStore, data: { pictureKey: null } });
+  await tx.game.update({ where: { id: gameId }, data: { ...game.bannerKey === key && { bannerKey: null }, ...game.heldBannerKey === key && { heldBannerKey: null } } });
+  return { name: game.name, slug: game.slug, isUp: places.some(({ up }) => up), sentAt: (clip ?? picture)?.createdAt ?? null, from: { gameId, places } satisfies GameFrom };
+}
+
+/** How long the posts our AI hid by itself count, and how many a person must have decided before they say anything. */
+const HID_MS = 30 * 86_400_000, HID_LEAST = 20;
+/** The posts our AI hid by itself since then, how many of those a person decided, and how many they put back. */
+async function hidSince(db: Tx, from: Date) {
+  const rows = await db.aiFlag.groupBy({ by: ["decision"], where: { hid: true, at: { gte: from } }, _count: true });
+  const n = (...decisions: (string | null)[]) => rows.reduce((sum, row) => decisions.includes(row.decision) ? sum + row._count : sum, 0);
+  return { hid: rows.reduce((sum, row) => sum + row._count, 0), decided: n("kept_hidden", "put_back"), back: n("put_back") };
+}
+/** What our AI hid by itself in the last 30 days, and since when hiding is off because it stopped itself, or null when it didn't. */
+export async function hidLately(now: Date, db: Tx = prisma()): Promise<{ hid: number; back: number; stoppedAt: Date | null }> {
+  const { hid, back } = await hidSince(db, new Date(now.getTime() - HID_MS));
+  const row = await db.staffSwitch.findUnique({ where: { name: LOOK_HIDE }, select: { off: true, byId: true, at: true } });
+  return { hid, back, stoppedAt: row?.off && row.byId === "system" ? row.at : null };
+}
+/**
+ * Turns hiding off by itself, with its line, once staff put back more than 1 in 10 of what our AI hid in the last 30 days and decided on
+ * at least 20. Only what it hid since the switch last went on counts, so the Owner can turn it on again. Two decisions at once take
+ * turns at the switch, so the second counts the first. Every other lock is taken before that one.
+ */
+async function checkHides(tx: Tx, at: Date) {
+  const [on] = await tx.$queryRaw<{ at: Date }[]>`SELECT "at" FROM "StaffSwitch" WHERE "name" = ${LOOK_HIDE} AND NOT "off" FOR UPDATE`;
+  if (!on) return;
+  const { decided, back } = await hidSince(tx, new Date(Math.max(on.at.getTime(), at.getTime() - HID_MS)));
+  if (decided < HID_LEAST || back * 10 <= decided) return;
+  const why = pickStaffWords("en").setUp.looks.putBack;
+  await turnOff(tx, LOOK_HIDE, why, at);
+  await appendRecord(tx, { actor: "system", at, action: "switch.off", room: "set_up", subjectKind: "switch", subjectId: LOOK_HIDE, why });
+}
+
+/**
  * Closes what our AI asked staff about a post, in the transaction of their decision on it, so one decision ends its reports and this.
  * A card from before the post's `changedAt` was about other words, which nobody decided on, so it only closes as `changed`. Answers
- * whether anything was asked. The post is locked before this, and never after.
+ * whether anything was asked. The post is locked before this, and never after. What they say of a hidden one can end the hiding.
  */
 export async function closeFlag(tx: Tx, { changedAt, ...about }: { kind: string; thingId: string; changedAt: Date }, decision: "taken_down" | "left_up" | "kept_hidden" | "put_back", decidedById: string, at: Date) {
   const open = { ...about, decidedAt: null };
   const old = await tx.aiFlag.updateMany({ where: { ...open, at: { lt: changedAt } }, data: { decision: "changed", decidedAt: at } });
   const now = await tx.aiFlag.updateMany({ where: open, data: { decision, decidedAt: at, decidedById } });
+  if (now.count && (decision === "kept_hidden" || decision === "put_back")) await checkHides(tx, at);
   return old.count + now.count > 0;
 }
 /**
  * Turns round what staff said on the card of a post that was hidden at `hiddenAt`, in the transaction of the second look that shows
- * it again. So it counts as one where staff didn't agree with our AI, and the same words are left alone. The post is locked before this.
+ * it again. So it counts as one where staff didn't agree with our AI, and the same words are left alone. The words that the card of a
+ * name or a line kept are up again, so they go. The post is locked before this.
  */
-export const undoFlag = (tx: Tx, about: { kind: string; thingId: string }, hiddenAt: Date, decidedById: string, at: Date) => tx.aiFlag.updateMany({
-  where: { ...about, decision: { in: ["taken_down", "kept_hidden"] }, decidedAt: { gte: hiddenAt } }, data: { decision: "put_back", decidedAt: at, decidedById } });
+export async function undoFlag(tx: Tx, about: { kind: string; thingId: string }, hiddenAt: Date, decidedById: string, at: Date): Promise<void> {
+  const { count } = await tx.aiFlag.updateMany({
+    where: { ...about, decision: { in: ["taken_down", "kept_hidden"] }, decidedAt: { gte: hiddenAt } }, data: { decision: "put_back", decidedAt: at, decidedById, kept: null } });
+  if (count) await checkHides(tx, at);
+}
 
 /**
  * Someone who was leaving stays, so what was skipped meanwhile waits for a look again. One being skipped right now is read again.

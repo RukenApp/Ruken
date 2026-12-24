@@ -3,6 +3,7 @@ import { systemClock } from "../../../lib/clock.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { APPEAL_KINDS, APPEAL_LONGEST, appealLimit, APPEALS_BY_ID, empty, fieldsOf, LOOK_KINDS, noStore, type LookKind } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
+import { mayLockPosts } from "../../looks/looks.ts";
 import { namesOf } from "../../record/record.ts";
 import { may } from "../jobs.ts";
 import { answerAppeal, appealState, appealsToAnswer, appealsWaiting, askAbout, lookSeat, openAppeals, takeSecondLook } from "../repository.ts";
@@ -16,10 +17,13 @@ const typed = (value: unknown, longest: number) => {
   return text && text.length <= longest && !text.includes("\0") ? text : null;
 };
 
-/** Who asks and about what, or null for what isn't theirs to ask about. A suspended person asks about that and nothing else: its strike goes with it. */
-function asking({ viewer, held }: App.Locals, { kind: named, id }: { kind?: unknown; id?: unknown }) {
+/**
+ * Who asks and about what, or null for what isn't theirs to ask about. A suspended person asks about that and nothing else: its strike
+ * goes with it. Nobody asks about a private message until the day staff can lock one: the same Privacy page says what an ask keeps and who reads it.
+ */
+function asking({ viewer, held, root }: App.Locals, { kind: named, id }: { kind?: unknown; id?: unknown }) {
   const userId = (held ?? viewer)?.userId, kind = APPEAL_KINDS.find(one => one === named);
-  if (!userId || !kind || !!held !== (kind === "hold")) return null;
+  if (!userId || !kind || !!held !== (kind === "hold") || kind === "message" && !mayLockPosts(root.looks)) return null;
   if (!APPEALS_BY_ID.includes(kind)) return id == null ? { userId, kind, thing: null } : null;
   return typeof id === "string" && /^[\w-]{1,64}$/.test(id) ? { userId, kind, thing: id } : null;
 }

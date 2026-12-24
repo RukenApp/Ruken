@@ -210,8 +210,60 @@ describe("the free checker", () => {
   it.each([
     [["sexual/minors", "sexual"], ["child", "sexual"]], [["harassment"], ["attack"]], [["harassment/threatening"], ["attack"]], [["hate"], ["attack"]],
     [["hate/threatening"], ["attack"]], [["violence/graphic", "violence"], ["gore"]], [["violence"], []], [[], []],
+    [["self-harm"], ["self_harm"]], [["self-harm/intent"], ["self_harm"]], [["self-harm/instructions"], []],
   ])("knows %p as %p", async (names, flags) => {
     const { looker } = openAi(() => flagged(...names));
     expect(await looker.glance(words)).toEqual({ got: "flags", flags: flags as never });
+  });
+});
+
+describe("the words said in a clip", () => {
+  const sound = { bytes: new Uint8Array([1, 2, 3]), ms: 30_000 }, said = (text: unknown, usage: unknown = { type: "duration", seconds: 30 }) => json(200, { text, languages: [], usage });
+
+  it("sends the sound alone, as a file, and to no other address", async () => {
+    const { looker, sent, waits } = openAi(() => said("Hello"));
+    await looker.hear(sound);
+    const [{ url, init }] = sent as [typeof sent[number]], form = init.body as FormData, file = form.get("file") as File;
+    expect([url, init.method, init.redirect, waits]).toEqual(["https://api.openai.com/v1/audio/transcriptions", "POST", "manual", [10_000]]);
+    // The type of a form comes with its own line, so nobody else names one.
+    expect(init.headers).toEqual({ Authorization: "Bearer made-up-key", "User-Agent": "ruken" });
+    expect([...form.keys()].sort()).toEqual(["file", "model", "response_format"]);
+    expect([form.get("model"), form.get("response_format"), file.name, file.type, [...new Uint8Array(await file.arrayBuffer())]]).toEqual(["gpt-transcribe", "json", "sound.m4a", "audio/mp4", [1, 2, 3]]);
+  });
+
+  it("answers the words and what they cost by the second, and no words when nobody speaks", async () => {
+    expect(await openAi(() => said(" Free coins! ")).looker.hear(sound)).toEqual({ got: "words", words: "Free coins!", costMicros: 2_250 });
+    for (const nothing of ["", " \n"]) expect(await openAi(() => said(nothing)).looker.hear(sound)).toEqual({ got: "words", words: "", costMicros: 2_250 });
+  });
+
+  it("counts the most it could have cost when the answer doesn't say, a minute at a time", async () => {
+    for (const usage of [undefined, null, {}, { type: "tokens", input_tokens: 4 }, { seconds: "30" }, { seconds: -1 }]) {
+      const { looker } = openAi(() => json(200, { text: "Hello", usage }));
+      expect(await looker.hear(sound)).toEqual({ got: "words", words: "Hello", costMicros: 4_500 });
+    }
+    const { looker } = openAi(() => said(""));
+    expect([1, 60_000, 60_001].map(ms => looker.most({ ...sound, ms }))).toEqual([4_500, 4_500, 9_000]);
+  });
+
+  it("never takes an answer it can't read for a clip where nobody speaks", async () => {
+    for (const reply of [() => new Response("<html>"), () => json(200, null), () => said(null), () => said("a".repeat(8_001))])
+      expect(await openAi(reply).looker.hear(sound)).toMatchObject({ got: "unread" });
+  });
+
+  it.each([
+    ["too fast", 429, {}, "later", 0], ["no credit", 429, { code: "credit_balance_exhausted" }, "money", 0], ["a bad key", 401, {}, "key", 0],
+    ["an error of theirs", 500, {}, "later", 4_500], ["a refusal", 400, { code: "content_policy_violation" }, "refused", 4_500],
+    ["a sound it can't open", 400, { code: "invalid_value", param: "file" }, "unread", 4_500], ["too big a file", 413, {}, "unread", 4_500],
+    ["our own mistake", 400, { param: "response_format" }, "mistake", 4_500],
+  ] as const)("%s", async (_, status, error, got, costMicros) => {
+    expect(await openAi(() => failed(status, error)).looker.hear(sound)).toEqual({ got, costMicros });
+  });
+
+  it("stops waiting, and tries later when there is no line", async () => {
+    const stuck = openAi(() => new Promise(() => {})), asked = stuck.looker.hear(sound);
+    stuck.timeUp();
+    expect(await asked).toEqual({ got: "later", costMicros: 4_500 });
+    expect(stuck.sent[0]!.init.signal!.aborted).toBe(true);
+    expect(await openAi(() => { throw new Error("SECRET-WORDS"); }).looker.hear(sound)).toEqual({ got: "later", costMicros: 4_500 });
   });
 });

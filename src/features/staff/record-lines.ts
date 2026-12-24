@@ -43,7 +43,7 @@ export const LONGEST_SEARCH = 80;
 export const DID = {
   "game.look": "played", "game.let_in": "gameIn", "game.send_back": "gameBack", "game.take_down": "tookDown", "game.store_off": "storeOff", "game.store_on": "storeOn",
   "listing.look": "played", "listing.accept": "gameIn", "listing.send_back": "gameBack",
-  "report.game.leave_up": "leftUp", "report.game.take_down": "tookDown", "report.post.leave_up": "leftUp", "report.post.take_down": "tookDown",
+  "report.game.leave_up": "leftUp", "report.game.take_down": "tookDown", "report.post.leave_up": "leftUp", "report.post.take_down": "tookDown", "report.post.open": "openedDown",
   "report.message.leave_up": "leftUp", "report.message.take_down": "tookDown", "report.page.leave_up": "leftUp", "report.page.take_down": "tookDown",
   "report.take": "took", "record.save": "file",
   sign_in: "signedIn", "sign_in.sign_out": "signedOut", "sign_in.wrong_code": "wrongCode", "sign_in.locked": "locked",
@@ -53,7 +53,7 @@ export const DID = {
   "appeal.change": "changedCall", "appeal.keep": "keptCall", "held.show": "letShow", "held.keep_out": "keptOut",
   "child_safety.lock": "lockedHarm", "child_safety.open": "caseOpened", "child_safety.show": "caseShown", "child_safety.report": "caseReported",
   "child_safety.not_harm": "caseWrong", "child_safety.clear": "caseCleared", "child_safety.look_change": "changedCall", "child_safety.look_keep": "keptCall",
-  "ai.decide": "aiLooked", "post.hide": "aiHid", "held.keep_hidden": "keptHidden", "held.put_back": "putBack", "held.seen": "sawFlood",
+  "ai.decide": "aiLooked", "post.hide": "aiHid", "held.keep_hidden": "keptHidden", "held.put_back": "putBack", "held.seen": "sawFlood", "held.care_write": "wroteCare", "held.care_leave": "leftCare",
   "ai.ask": "asksAi", "ai.spot_check": "agreedAi", "ai.limit": "limit", "ai.again": "startedAi", "ai.over": "aiOver", "ai.refused": "aiRefused", "ai.stopped": "aiStopped", "switch.off": "switchedOff", "switch.on": "switchedOn",
   "staff.add": "added", "staff.job": "job", "staff.reset": "reset", "staff.pause": "paused", "staff.let_back": "letIn", "staff.alone": "alone", "staff.end": "tookOff",
   "staff.tick": "ticked", "staff.untick": "unticked", "staff.put_back": "returned", "staff.look_over": "agreed",

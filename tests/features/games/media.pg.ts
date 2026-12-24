@@ -7,6 +7,7 @@ import {
 } from "../../../src/features/games/games.ts";
 import { feedRepository } from "../../../src/features/feed/repository.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { createFakeLooker, createOffLooker, type Looker } from "../../../src/lib/server/looker.ts";
 import { GET as media } from "../../../src/routes/media/[...key]/+server.ts";
 import { POST as job } from "../../../src/routes/jobs/encode-clips/+server.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
@@ -37,7 +38,7 @@ video.writeUInt32BE(15000, video.indexOf("mvhd") + 20);
 const picture = Buffer.from(pngFile({ width: 640, height: 768 }));
 const files = new MemoryFileStore();
 const tasks: (() => Promise<void>)[] = [];
-const root = { files, encoder: null, auth: { production: false, secret: "", baseURL: "" },
+const root = { files, looks: { postLockSince: null }, encoder: null, auth: { production: false, secret: "", baseURL: "" },
   runInBackground: (task: () => Promise<void>) => tasks.push(task) };
 
 it("allocates distinct positions under contention and serves the fake ladder after the upload returns", async () => {
@@ -110,6 +111,28 @@ it("records both tables before retrying, skipping recent and final failures", as
       request: new Request("https://ruken.test", { method: "POST", headers: { authorization: "Bearer test" } }) } as never);
     expect(answer.status).toBe(200);
     expect(asked).toEqual([retry[0]!]);
+  });
+});
+
+it("asks for a clip's stills and sound only while our AI looks at what is new, and never of a maker under 18", async () => {
+  await request(async () => {
+    const db = database.prisma, { publicId, makerUserId } = await db.game.findUniqueOrThrow({ where: { id: GAMES[0].id } });
+    const files = new MemoryFileStore();
+    await files.put(`clips/${publicId}/wide-${"9".repeat(16)}.mp4`, video);
+    const asks = async (looker: Looker = createFakeLooker()) => {
+      const wanted: unknown[] = [], encoder = { stream: async (_key: string, look?: boolean) => { wanted.push(look); } };
+      await job({ locals: { root: { files, encoder, looker, auth: { production: true }, jobs: { secret: "test" } } },
+        request: new Request("https://ruken.test", { method: "POST", headers: { authorization: "Bearer test" } }) } as never);
+      return wanted;
+    };
+    expect(await asks()).toEqual([false]);
+    await db.staffSwitch.create({ data: { name: "ai_looks", off: false, why: "A test", byId: "owner", at: new Date() } });
+    expect([await asks(), await asks(createOffLooker())]).toEqual([[true], [false]]);
+    const { adultOn } = await db.user.findUniqueOrThrow({ where: { id: makerUserId } });
+    await db.user.update({ where: { id: makerUserId }, data: { adultOn: new Date("2090-01-01") } });
+    expect(await asks()).toEqual([false]);
+    await db.user.update({ where: { id: makerUserId }, data: { adultOn } });
+    await db.staffSwitch.deleteMany();
   });
 });
 

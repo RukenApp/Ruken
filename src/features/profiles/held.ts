@@ -3,9 +3,9 @@ import { captureException } from "@sentry/sveltekit";
 import type { FileStore } from "../../lib/files/store.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { Decider } from "../actions/actions.ts";
-import { lockEnds, settleCases, startReturn } from "../childsafety/childsafety.ts";
+import { isAi, lockEnds, returning, settleCases, type AiLock, type LockRoom } from "../childsafety/childsafety.ts";
 import type { HeldResult, RefusalReason } from "./ports.ts";
-import { decideMedia, forgetPictures, isAi, lockMedia, mediaAccess as accessByCheck, pictureNow, pressOn, reportMedia, returnMedia, waitingPicture, type AiLock, type LockRoom, type SeenPicture } from "./repository.ts";
+import { decideMedia, forgetPictures, lockMedia, mediaAccess as accessByCheck, pictureNow, pressOn, reportMedia, returnMedia, takenPictures, waitingPicture, type SeenPicture } from "./repository.ts";
 
 /** Lets a waiting picture, banner or link show. Anything but `done` changed nothing. */
 export function showHeld(id: string, by: Decider, files: FileStore, clock: Clock = systemClock) {
@@ -22,7 +22,7 @@ export function refuseHeld(id: string, reason: RefusalReason, by: Decider, files
  * may do it as a person does, and a wrong one goes to Held the same way. `room` is where it was pressed. `done` is locked, moved
  * or not: a move that fails is finished later. Anything else changed nothing.
  */
-export async function lockPicture(seen: SeenPicture, by: Decider | AiLock, room: LockRoom, files: FileStore, clock: Clock = systemClock): Promise<HeldResult> {
+export async function lockPicture(seen: SeenPicture, by: Decider | AiLock, room: LockRoom, files: FileStore, clock: Pick<Clock, "epochMs"> = systemClock): Promise<HeldResult> {
   // A row comes before its file, so one can wait with nothing to lock. A store that can't say never stops the lock.
   if (!await files.head(seen.key).catch(() => true)) {
     if (!isAi(by) && !await pressOn(by, seen.ownerId)) return "own";
@@ -33,9 +33,9 @@ export async function lockPicture(seen: SeenPicture, by: Decider | AiLock, room:
   return locked.result;
 }
 
-/** Locks one that waits in Held, by its check. */
+/** Locks one that Held shows, by its check: it waits there, or it is up and our AI asked about it. */
 export async function lockHeld(id: string, by: Decider, files: FileStore, clock?: Clock): Promise<HeldResult> {
-  const picture = await waitingPicture(id);
+  const picture = await waitingPicture(id, true);
   return picture ? lockPicture(picture, by, "held", files, clock) : "gone";
 }
 
@@ -43,14 +43,8 @@ export async function lockHeld(id: string, by: Decider, files: FileStore, clock?
  * Puts a picture that was locked by mistake back in Held, for a decision like any other, or leaves it locked when its page is
  * gone. `pageGone` is what the person was shown: when that has changed, so does nothing here. `unseen` is someone who never opened it.
  */
-export async function returnLocked(caseId: string, pageGone: boolean, by: Decider, files: FileStore, clock: Clock = systemClock) {
-  for (;;) {
-    const start = await startReturn(caseId, by);
-    if (start !== "done") return start;
-    const result = await returnMedia(caseId, pageGone, by, files, clock);
-    if (result !== "again") return result;
-  }
-}
+export const returnLocked = (caseId: string, pageGone: boolean, by: Decider, files: FileStore, clock: Clock = systemClock) =>
+  returning(caseId, by, () => returnMedia(caseId, pageGone, by, files, clock));
 
 /** Keeps the number of a report the Owner made. After a wrong call it locks the picture again. */
 export async function reportLocked(caseId: string, number: string, by: Decider, files: FileStore, clock: Clock = systemClock) {
@@ -70,6 +64,16 @@ export async function mediaAccess(key: string, viewerId: string | null, isStaffS
   const ends = await lockEnds(key);
   if (ends.includes(null)) return null;
   return ends.length ? accessByCheck(key, viewerId, isStaffSession, true) : access;
+}
+
+/** Deletes what its owner took away while our AI looked at it, once that look is over: one, by its check, or each that is left. */
+export async function dropTaken(files: FileStore, now: Date, id?: string): Promise<void> {
+  for (const picture of await takenPictures(now, id)) {
+    try {
+      await files.delete(picture.key);
+      await forgetPictures([picture]);
+    } catch { captureException(new Error("A picture that was taken away isn't deleted yet")); }
+  }
 }
 
 async function decide(id: string, by: Decider, reason: RefusalReason | null, files: FileStore, clock: Clock): Promise<HeldResult> {

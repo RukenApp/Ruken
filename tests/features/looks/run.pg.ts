@@ -12,6 +12,7 @@ import { createFakeLooker, createOffLooker, type Look, type Looker } from "../..
 import { POST as postTalk } from "../../../src/routes/api/games/[slug]/talks/+server.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { oldFiles } from "../../support/old-files.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 import { key } from "../actions/handlers.ts";
@@ -84,13 +85,17 @@ const hiddenOf = (kind: Kind, id: string) => {
   return kind === "review" ? db.playerReview.findUnique({ where: { id }, select }) : kind === "answer" ? db.reviewAnswer.findUnique({ where: { reviewId: id }, select })
     : kind === "talk" ? db.talk.findUnique({ where: { id }, select }) : db.talkReply.findUnique({ where: { id }, select });
 };
-const leaveUp = (kind: Kind, subjectId: string) => db.$transaction(tx => appendRecord(tx, { actor: "person", actorId: "rae", job: "checker", doneAlone: false,
-  at: now(), action: "report.post.leave_up", room: "reports", subjectKind: kind, subjectId }));
+const leaveUp = (kind: Kind, subjectId: string, action = "report.post.leave_up") => db.$transaction(tx => appendRecord(tx, { actor: "person", actorId: "rae", job: "checker", doneAlone: false,
+  at: now(), action, room: "reports", subjectKind: kind, subjectId }));
+const BAD = "[scam 99] Win free coins today";
+/** What our AI hid by itself and nobody has decided, and how many people it told. */
+const hid = async () => [(await db.heldPost.findMany({ where: { decidedAt: null } })).map(({ postId }) => postId), await db.moderationNotice.count()];
 
 beforeAll(async () => {
   database = await startTestDatabase();
   db = database.prisma;
   await seed(db as unknown as PrismaClient);
+  await oldFiles(db);
   await person(undefined, writer);
   const at = new Date("2026-12-20T12:00:00Z");
   await db.talk.create({ data: { id: TALK, gameId, userId: maker, title: "Tips for the last jump", body: "What works for you?", madeAt: at, changedAt: at } });
@@ -100,7 +105,7 @@ beforeEach(async () => {
   clock = new TestClock("2026-12-23T18:00:00Z");
   files = new MemoryFileStore();
   [asked, glanced, waits, tasks] = [[], [], [], []];
-  for (const table of [db.aiLook, db.aiFlag, db.aiHold, db.aiBudget, db.rateLimit, db.staffSwitch, db.moderationNotice] as { deleteMany(): Promise<unknown> }[]) await table.deleteMany();
+  for (const table of [db.aiLook, db.aiFlag, db.aiHold, db.aiBudget, db.rateLimit, db.staffSwitch, db.moderationNotice, db.heldPost] as { deleteMany(): Promise<unknown> }[]) await table.deleteMany();
   for (const name of ["StaffRecord", "AiCall"]) await db.$executeRawUnsafe(`ALTER TABLE "${name}" DISABLE TRIGGER USER`);
   await db.$executeRaw`TRUNCATE "StaffRecord", "AiCall" CASCADE`;
   for (const name of ["StaffRecord", "AiCall"]) await db.$executeRawUnsafe(`ALTER TABLE "${name}" ENABLE TRIGGER USER`);
@@ -109,21 +114,21 @@ beforeEach(async () => {
 });
 
 describe("the switches", () => {
-  it("start off, and the other two need the first", async () => {
+  it("start off, and the others need the first", async () => {
     await db.staffSwitch.deleteMany();
-    const off = { looks: false, messages: false, hide: false, rests: false };
+    const off = { looks: false, messages: false, hide: false, care: false, rests: false };
     expect(await inside(() => looksOn(fake))).toEqual(off);
-    for (const name of ["ai_look_messages", "ai_look_hide"]) await turn(name, false);
+    for (const name of ["ai_look_messages", "ai_look_hide", "ai_look_care"]) await turn(name, false);
     expect(await inside(() => looksOn(fake))).toEqual(off);
     await turn("ai_looks", false);
-    expect(await inside(() => looksOn(fake))).toEqual({ looks: true, messages: true, hide: true, rests: false });
+    expect(await inside(() => looksOn(fake))).toEqual({ looks: true, messages: true, hide: true, care: true, rests: false });
   });
 
   const start = (looker: Looker) => inside(() => startTalk(talkRepository(clock, undefined, looker), { userId: maker, ageBand: "adult" }, key(), slug, { title: "Hi", body: null }));
   it("count as off with a real checker while they wait for something, whatever their rows say", async () => {
     const real = { ...watched(), name: "vendor" } as Looker;
-    for (const name of ["ai_looks", "ai_look_messages", "ai_look_hide"]) await turn(name, false);
-    expect(await inside(() => looksOn(real))).toEqual({ looks: false, messages: false, hide: false, rests: false });
+    for (const name of ["ai_looks", "ai_look_messages", "ai_look_hide", "ai_look_care"]) await turn(name, false);
+    expect(await inside(() => looksOn(real))).toEqual({ looks: false, messages: false, hide: false, care: false, rests: false });
     expect([await start(real), await db.aiLook.count()]).toMatchObject([{ result: {} }, 0]);
     const left = await post("Hello");
     expect([await sweep(real), (await row(left)).state, asked, glanced]).toEqual([0, "waiting", [], []]);
@@ -419,11 +424,87 @@ describe("while the AI looks", () => {
     });
   });
 
+  it.each<[string, (id: string) => Promise<unknown>, number]>([
+    ["its writer changes it", id => editTalk(repo(), pixel, key(), id, { title: "All good now", body: null }), 0], ["its writer deletes it", id => deletePost(repo(), pixel, key(), { talkId: id }), 0],
+    ["a person leaves it up", id => leaveUp("talk", id), 0], ["a second look puts it back", id => leaveUp("talk", id, "appeal.change"), 0],
+    ["a person takes it down", id => db.talk.update({ where: { id }, data: { hiddenAt: now(), hiddenById: writer, hiddenReason: "other" } }), 0],
+    ["hiding is turned off", () => turn("ai_look_hide", true), 1],
+  ])("our AI hides nothing by itself when %s", async (_, change, cards) => {
+    await turn("ai_look_hide", false);
+    const id = await post(BAD, { kind: "talk", by: maker });
+    await sweep(watched(async () => { if (asked.length === 1) await change(id); }));
+    expect([await hid(), await flags()]).toMatchObject([[[], 0], Array(cards).fill({ thingId: id, wouldHide: true, hid: false })]);
+    expect(await db.talk.count({ where: { id, hiddenAt: { not: null }, hiddenById: null } })).toBe(0);
+  });
+
+  it("only lists a post whose writer asks to delete their account", async () => {
+    await turn("ai_look_hide", false);
+    const by = await person(), id = await post(BAD, { by });
+    await sweep(watched(() => beginDeletion(db, by, null, clock.epochMs(), new Date(clock.epochMs() + 14 * 24 * hour))));
+    expect([await hid(), (await hiddenOf("reply", id))?.hiddenAt, await flags()]).toMatchObject([[[], 0], null, [{ thingId: id, wouldHide: true, hid: false }]]);
+  });
+
   it("two runs at once look once", async () => {
     await post("[scam 97] Win free coins today");
     const slow = watched(() => Bun.sleep(100));
     expect((await Promise.all([sweep(slow), sweep(slow), sweep(slow)])).sort()).toEqual([0, 0, 1]);
     expect([asked.length, (await flags()).length]).toEqual([1, 1]);
+  });
+});
+
+describe("while our AI may hide what is clearly bad", () => {
+  beforeEach(async () => { await turn("ai_look_hide", false); });
+
+  it.each<[string, string]>([
+    ["isn't sure enough", "[scam 94] Win free coins today"], ["has fewer than four words", "[scam 99] Coins"], ["is about what happens in a game", "[scam 99] [game 50] Win free coins today"],
+    ["may be about its writer or somebody else's words", "[attack 99] [own_words 50] They called me that today"], ["may be in another language", "[scam 99] [language 50] Monedas gratis hoy para todos"],
+    ["got no clear answer about one of those", "[scam 99] [game unread] Win free coins today"], ["got no answer we could read", "[checker unread] Win free coins today"],
+  ])("only lists a post that %s", async (_, words) => {
+    const id = await post(words);
+    await sweep();
+    expect([await hid(), (await hiddenOf("reply", id))?.hiddenAt, await flags()]).toMatchObject([[[], 0], null, [{ thingId: id, wouldHide: false, hid: false }]]);
+  });
+
+  it("only lists what the free checker finds", async () => {
+    await limit(0);
+    const id = await post("[sexual 99] Something rude for everybody here");
+    await sweep();
+    expect([asked.length, glanced.length, await hid(), await flags()]).toMatchObject([0, 1, [[], 0], [{ thingId: id, reason: "not_for_kids", wouldHide: false, hid: false }]]);
+  });
+
+  it("hides the same words from somebody else with nobody asked again", async () => {
+    const first = await post(BAD);
+    await sweep();
+    const second = await post(BAD, { by: await person() });
+    await sweep();
+    const [ids, told] = await hid();
+    expect([asked.length, new Set(ids as string[]), told]).toEqual([1, new Set([first, second]), 2]);
+    expect(new Set((await db.heldPost.findMany()).map(({ aiCallId }) => aiCallId)).size).toBe(1);
+  });
+
+  it.each(["report.post.leave_up", "held.put_back", "appeal.change"])("only lists a post that a person once let stay (%s), whatever it says by now", async action => {
+    const id = await post(BAD);
+    await leaveUp("reply", id, action);
+    // Saved as it was, nobody is asked about it at all.
+    await wantAgain(id);
+    await sweep();
+    expect([asked.length, await flags()]).toEqual([0, []]);
+    for (const words of [BAD, "[attack 99] Something else that is bad"]) {
+      clock.advance(minute);
+      await db.talkReply.update({ where: { id }, data: { words, changedAt: now() } });
+      await wantAgain(id);
+      await sweep();
+    }
+    expect([await hid(), (await hiddenOf("reply", id))?.hiddenAt, await flags()]).toMatchObject([[[], 0], null,
+      [{ reason: "scam", wouldHide: true, hid: false, decision: "changed" }, { reason: "hateful", wouldHide: true, hid: false, decision: null }]]);
+  });
+
+  it("makes a card that is open already the one about the hidden post", async () => {
+    const id = await post(BAD);
+    await db.aiFlag.create({ data: { kind: "reply", thingId: id, personId: writer, reason: "hateful", wouldHide: false, at: new Date(clock.epochMs() - hour) } });
+    await sweep();
+    expect([await hid(), await flags()]).toMatchObject([[[id], 1], [{ reason: "scam", wouldHide: true, hid: true, at: now(), decidedAt: null }]]);
+    expect(await flags()).toHaveLength(1);
   });
 });
 
@@ -687,12 +768,25 @@ describe("when the checker fails", () => {
 });
 
 describe.each(KINDS)("a %s", kind => {
-  it("that is clearly bad gets a card and stays up, even with the hide switch on", async () => {
-    await turn("ai_look_hide", false);
-    const id = await post("[scam 99] Win free coins today", { kind, by: await person() });
+  it("that is clearly bad gets a card and stays up while our AI may only list", async () => {
+    const id = await post(BAD, { kind, by: await person() });
     await sweep();
     expect(await flags()).toMatchObject([{ kind, thingId: id, reason: "scam", wouldHide: true, hid: false, decidedAt: null }]);
-    expect([await hiddenOf(kind, id), await db.heldPost.count({ where: { postId: id } })]).toEqual([{ hiddenAt: null, hiddenById: null }, 0]);
+    expect([await hiddenOf(kind, id), await hid()]).toEqual([{ hiddenAt: null, hiddenById: null }, [[], 0]]);
+  });
+
+  it("that is clearly bad is hidden until staff look once our AI may, and its writer is told once, without a reason", async () => {
+    await turn("ai_look_hide", false);
+    const by = await person(), id = await post(BAD, { kind, by });
+    await sweep();
+    const { id: aiCallId } = await db.aiCall.findFirstOrThrow();
+    expect(await hiddenOf(kind, id)).toEqual({ hiddenAt: now(), hiddenById: null });
+    expect(await flags()).toMatchObject([{ kind, thingId: id, personId: by, aiCallId, reason: "scam", wouldHide: true, hid: true, decidedAt: null }]);
+    expect(await db.heldPost.findMany()).toMatchObject([{ kind, postId: id, aiCallId, hiddenAt: now(), decision: null }]);
+    expect(await db.moderationNotice.findMany()).toMatchObject([{ userId: by, kind: "post_hidden", reason: null, at: now() }]);
+    expect(await db.staffRecord.findMany()).toMatchObject([{ actor: "system", actorId: null, action: "post.hide", room: "held", subjectKind: kind, subjectId: id, aiCallId, detail: { reason: "scam" } }]);
+    // It isn't the Owner's, and there is nothing left to do.
+    expect([await cases(id), files.keys(), await sweep()]).toEqual([[], [], 0]);
   });
 
   it.each(["[child 50] Meet me", "[child refused] Meet me", "[checker refused] Meet me"])("that says %p is hidden, goes to the Owner alone, and is kept for good", async words => {

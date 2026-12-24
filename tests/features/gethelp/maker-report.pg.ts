@@ -75,6 +75,9 @@ it("shows staff whose message it is and never who reported it", inside(async () 
   expect(JSON.stringify(view)).not.toContain(studio);
   expect(JSON.stringify(view)).not.toContain(maker);
   expect(JSON.stringify(answer)).not.toContain("Rowan");
+  // An earlier one that our AI hid, and nobody has decided on, is read in Held alone.
+  await db.helpMessage.update({ where: { id: first }, data: { hiddenAt: time(), hiddenReason: "scam" } });
+  expect((await caseForStaff(staff, rude))!.before).toMatchObject([{ hidden: true, checking: true, words: null }, { hidden: false, words: "Try again" }]);
 }));
 
 it("leaves it up, and tells only the maker, in the Studio inbox", inside(async () => {

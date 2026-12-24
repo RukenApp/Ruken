@@ -1,7 +1,7 @@
 import { expect, it } from "bun:test";
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { ffmpegArgs, versionsFor, VERSIONS } from "../../cloudflare/encoder/ladder.ts";
+import { ffmpegArgs, lookArgs, versionsFor, VERSIONS } from "../../cloudflare/encoder/ladder.ts";
 
 it("always makes 240, and caps the rest at the source short side", () => {
   for (const [side, count] of [[199, 1], [359, 1], [360, 2], [480, 3], [719, 3], [720, 4], [1080, 5], [2160, 5]] as const) {
@@ -34,6 +34,13 @@ it("rounds the long side to even and caps the first-frame poster at an even 720 
     expect(poster[poster.indexOf("-frames:v") + 1]).toBe("1");
     expect(poster.at(-1)).toBe("out/poster.jpg");
   }
+});
+
+it("takes stills and the sound of no more than a clip may have, and asks a silent clip for no sound", () => {
+  const loud = lookArgs({ input: "in", outDir: "out", hasAudio: true }), silent = lookArgs({ input: "in", outDir: "out", hasAudio: false });
+  expect([loud.filter(arg => arg.startsWith("out/")), silent.filter(arg => arg.startsWith("out/"))]).toEqual([["out/%03d.jpg", "out/sound.m4a"], ["out/%03d.jpg"]]);
+  expect([loud[loud.indexOf("-frames:v") + 1], loud[loud.indexOf("-t") + 1]]).toEqual(["61", "61"]);
+  expect(silent).not.toContain("0:a:0");
 });
 
 const docker = spawnSync("docker", ["info"], { stdio: "ignore", timeout: 5_000 }).status === 0;

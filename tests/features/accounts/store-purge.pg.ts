@@ -3,6 +3,8 @@ import pg from "pg";
 import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
 import { leavers } from "../../../src/features/money/store/leaving.ts";
 import { finishDeletion } from "../../../src/features/accounts/repository.ts";
+import { lockGameFile } from "../../../src/features/childsafety/repository.ts";
+import { fileIdOf } from "../../../src/features/games/games.ts";
 import type { PrismaClient } from "../../../src/lib/server/db.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { TestClock } from "../../support/test-clock.ts";
@@ -301,8 +303,8 @@ describe("a maker leaves", () => {
 
     expect(await lasting()).toEqual(before);
     expect([await db.extraDraft.count({ where: theirs }), await db.achievementDraft.count({ where: theirs }), await db.gameSignal.count({ where: { ...theirs, stopped: false } })]).toEqual([0, 0, 0]);
-    // The day one was taken out stays, and what was accepted reads as it did.
-    expect(await accepted()).toEqual(wasAccepted.map(row => ({ ...row, offAt: row.offAt ?? new Date(clock.epochMs()) })));
+    // The day one was taken out stays, and what was accepted reads as it did. Only the files of a game that is off Ruken go, so nothing names those.
+    expect(await accepted()).toEqual(wasAccepted.map(row => ({ ...row, offAt: row.offAt ?? new Date(clock.epochMs()), pictureKey: row.gameId === off.id ? null : row.pictureKey })));
     expect(files.keys().sort()).toEqual([lockedKey, shown, kept, old, ...theirPictures].sort());
     expect(await naming(maker)).toEqual(["DeletionRequest", "ExtraPurchase", "Game"]);
     expect(await db.game.findUnique({ where: { id: live.id } })).toMatchObject({ makerUserId: CUSTODIAN, state: "live" });
@@ -326,6 +328,22 @@ describe("a maker leaves", () => {
     await due(maker);
     expect(await purge()).toBe(1);
     expect(files.keys()).toEqual([sold, drafted, held]);
+  }, 60_000);
+
+  it("never deletes a locked picture of an extra, and deletes one that came back once the Owner found no harm in it", async () => {
+    const maker = await person("maker"), live = await game(maker), off = await game(maker, "taken_off");
+    const back = await live.picture("a".repeat(16)), waited = await live.picture("b".repeat(16)), sold = await off.picture("c".repeat(16)), lockedKey = `locked/${live.publicId}.jpg`;
+    for (const [code, pictureKey] of [["back", back], ["waited", waited]] as const) await db.extraDraft.create({ data: { gameId: live.id, ...words(code), pictureKey } });
+    const { id } = await extra(off.id, "sold", { pictureKey: sold });
+    await files.put(lockedKey, new Uint8Array([1]));
+    await db.childSafetyCase.create({ data: { kind: "game_picture", subjectId: fileIdOf(back), key: back, lockedKey, wasUp: false, uploaderId: maker, facts: { name: "Leaving" }, lockedAt: at, lockedById: "staff",
+      settledAt: at, notHarmAt: at, notHarmById: "owner", clearsAt: new Date(+at + 30 * DAY_MS) } });
+    // Neither of the locked ones has moved yet.
+    for (const key of [waited, sold]) expect((await lockGameFile(key, { aiCallId: null }, "child_safety", clock, db)).result, key).toBe("done");
+    await due(maker);
+    expect(await purge()).toBe(1);
+    expect(files.keys().filter(key => !key.startsWith("undo/later/")).sort()).toEqual([lockedKey, waited, sold].sort());
+    expect(await db.gameExtra.findUniqueOrThrow({ where: { id } })).toMatchObject({ pictureKey: null });
   }, 60_000);
 
   /** A leaving maker with one extra that waits for staff. */

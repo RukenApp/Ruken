@@ -1,5 +1,5 @@
 <!-- One child safety case (staff.html #law.child.case and .reported): what was sent, what we know, and the report, which
-     a person makes. The picture, or the words of a post, show only after a press and are dropped when the page is left.
+     a person makes. The picture, the clip or the words of a post show only after a press and are dropped when the page is left.
      Reference: Xbox Game Pass. -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
@@ -9,9 +9,11 @@
   import FieldError from "../../lib/ui/FieldError.svelte";
   import TextField from "../../lib/ui/TextField.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
+  import { playClip } from "../../lib/machines/player.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
+  import { STILLS, unpackStills } from "../childsafety/childsafety.browser.ts";
   import CloseForGood, { type Sample as CloseSample } from "./CloseForGood.svelte";
   import ReasonCard from "./ReasonCard.svelte";
   import { REPORT_NUMBER, TIP_LINE, type CaseView } from "./rooms/child-safety.browser.ts";
@@ -20,18 +22,23 @@
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Ask = "report" | "not-harm";
-  /** Where it is once it isn't harm: a picture is back in Held, a post is up again, still down, as it was changed, or up with the same words, and either can be gone but for our copy. */
+  /** Where it is once it isn't harm: a picture is back in Held, or in its game, a post is up again, still down, as it was changed, or up with the same words, and either can be gone but for our copy. */
   type NotHarm = "back" | "up" | "down" | "edited" | "stays" | "kept";
   let { view, onback, sample }: {
-    view: CaseView; onback?: () => void; /** For the catalogue. */ sample?: { picture?: string; wrote?: string; ask?: Ask; answer?: NotHarm; number?: string; failed?: string; close?: CloseSample };
+    view: CaseView; onback?: () => void; /** For the catalogue. */ sample?: { picture?: string | string[]; wrote?: string; ask?: Ask; answer?: NotHarm; number?: string; failed?: string; close?: CloseSample };
   } = $props();
   const { locale } = getWords();
   const words = pickStaffWords(locale);
   const start = untrack(() => ({ view, sample }));
-  /** A case about words says a few things in another way. */
-  const ofPost = words.childSafety.ofPost, w = $derived({ ...words.childSafety, ...view.post && ofPost, ...view.post && !view.wasUp && ofPost.older });
+  /** A case about words, or about a game's clip or picture, says a few things in another way. */
+  const ofPost = words.childSafety.ofPost, isLabel = $derived(["name", "line", "handle"].some(kind => kind === view.post?.kind));
+  const isClip = $derived(view.kind === "clip"), ofGame = $derived(isClip || view.kind === "game_picture");
+  /** Its owner took it away before it was locked. Of a clip that was gone we keep the pictures our AI was sent, and of some we keep no file. */
+  const taken = $derived(view.facts?.taken), isStills = $derived(view.type === STILLS), lost = $derived(taken === "lost");
+  const w = $derived({ ...words.childSafety, ...ofGame && words.childSafety.ofGame, ...isClip && words.childSafety.ofClip, ...isStills && words.childSafety.ofStills,
+    ...taken && words.childSafety.ofTaken, ...lost && words.childSafety.ofTaken.lost, ...view.post && ofPost, ...view.post && !view.wasUp && ofPost.older, ...isLabel && ofPost.label, ...view.post?.kind === "handle" && ofPost.handle });
   const thing = $derived(view.post ? words.queue.kinds[view.post.kind] : w.kinds[view.kind]);
-  let picture = $state(start.sample?.picture), wrote = $state(start.sample?.wrote), number = $state(start.sample?.number ?? ""), wrong = $state("");
+  let pictures = $state<string[]>([start.sample?.picture ?? []].flat()), wrote = $state(start.sample?.wrote), number = $state(start.sample?.number ?? ""), wrong = $state("");
   /** The picture or the words were on this page since it was opened. Nobody says what a thing is that they haven't seen, and the server refuses it too. */
   let seen = $state(start.sample?.picture !== undefined || start.sample?.wrote !== undefined);
   let ask = $state(start.sample?.ask), busy = $state<Ask | "show" | undefined>(), problem = $state(start.sample?.failed ?? ""), showProblem = $state("");
@@ -46,8 +53,8 @@
 
   const { facts } = $derived(view);
   const known = $derived([
-    [w.fact.what, thing], ...view.post ? [] : [[w.fact.file, view.type]], [w.fact.sent, view.sentAt && at(view.sentAt)], [w.fact.seen, view.wasUp ? w.wasUp : w.wasHeld],
-    ...facts?.post ? [[w.fact.game, facts.post.game], [w.fact.post, w.postAt(facts.post.address)], ...facts.post.answers ? [[w.fact.answers, facts.post.answers]] : []] : [],
+    [w.fact.what, thing], ...view.post || lost ? [] : [[w.fact.file, isStills ? words.childSafety.ofStills.type : view.type]], [w.fact.sent, view.sentAt && at(view.sentAt)], [w.fact.seen, view.wasUp ? w.wasUp : w.wasHeld],
+    ...facts?.post ? [...facts.post.game ? [[w.fact.game, facts.post.game]] : [], [w.fact.post, w.postAt(facts.post.address)], ...facts.post.answers ? [[w.fact.answers, facts.post.answers]] : []] : [],
     [w.fact.locked, w.lockedBy(at(view.lockedAt), view.byAi ? w.byAi : view.lockedBy ?? words.shell.left)], [w.fact.account, view.uploaderId],
     ...facts ? [
       [w.fact.name, facts.name], [w.fact.address, facts.handle && words.shell.address(facts.handle)], [w.fact.phone, facts.phone], [w.fact.paidWith, facts.paidWith],
@@ -66,13 +73,15 @@
   const clears = $derived(closed && !!facts && (!!answer || !!view.clearsAt));
 
   function hide() {
-    if (picture) URL.revokeObjectURL(picture);
-    picture = wrote = undefined;
+    for (const src of pictures) URL.revokeObjectURL(src);
+    pictures = [];
+    wrote = undefined;
   }
   $effect(() => hide);
 
+  // A clip is as much as 30 MB to open or to move, so a slow connection gets longer for one.
   const post = (body: object) => send("/api/staff/child-safety/" + view.id, { method: "POST", body },
-    ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
+    ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(isClip ? 6 * WAIT_BUDGET_MS : WAIT_BUDGET_MS) })) as typeof fetch);
   const said = (status: number) => status === 409 ? words.shell.changed : status === 429 ? words.shell.limited : words.failed;
 
   /** What a refusal says: another case about the same picture was reported, or this one was never opened. Any other has no words of its own. */
@@ -91,8 +100,9 @@
       // Words are only ever text, so nothing in them is drawn, followed or run.
       else {
         if (view.post) wrote = await response.text();
-        else picture = URL.createObjectURL(await response.blob());
-        seen = true;
+        else pictures = (isStills ? unpackStills(await response.arrayBuffer()).map(still => new Blob([still], { type: "image/jpeg" })) : [await response.blob()]).map(file => URL.createObjectURL(file));
+        // A clip counts once it plays: not every browser can play every kind.
+        if (!isClip || isStills) seen = true;
       }
     } catch { showProblem = w.showFailed; }
     busy = undefined;
@@ -128,6 +138,12 @@
     await tick();
     giveFocus(problem ? opener : outcome ?? opener);
   }
+  /** The browser's own buttons on a clip don't hear a gamepad, whose press comes as a click that no person's pointer made. */
+  function pressedByPad({ isTrusted, currentTarget: clip }: MouseEvent & { currentTarget: HTMLVideoElement }) {
+    if (isTrusted) return;
+    if (clip.paused) void playClip(clip, () => clip.isConnected, () => {}).catch(() => {});
+    else clip.pause();
+  }
 </script>
 
 <!-- A browser can keep a left page to show again on Back, so it is left with no picture and no words on it. -->
@@ -142,12 +158,19 @@
 <StaffPage title={words.rooms.child_safety} room="child_safety" back="/staff/child-safety" phase={reported ? "reported" : closed ? "closed" : "ready"} {onback} blocked={!!ask || closing}>
   <h1>{thing}</h1>
   {#if hidden}<p><b>{view.byAi ? ofPost.hidden : ofPost.byStaff}</b></p>{/if}
+  {#if view.post?.kind === "handle" && !closed}<p><b>{ofPost.address}</b></p>{/if}
+  {#if taken && !closed}<p><b>{w.takenLine}</b></p>{/if}
   <p class="rule">{w.rule}</p>
   {#if view.moving && !closed}<p role="status">{w.moving}</p>{/if}
-  {#if !closed}
+  {#if !closed && !lost}
     <Tile title={w.picture}>
-      {#if picture || wrote !== undefined}
-        {#if picture}<img src={picture} alt={w.picture} draggable="false" />{:else}<p class="wrote" dir="auto">{wrote}</p>{/if}
+      {#if isStills}<p>{words.childSafety.ofStills.line}</p>{/if}
+      {#if pictures.length || wrote !== undefined}
+        {#if pictures.length && isClip && !isStills}
+          <!-- svelte-ignore a11y_media_has_caption -->
+          <video src={pictures[0]} aria-label={w.picture} controls tabindex="0" playsinline onclick={pressedByPad} onloadeddata={() => seen = true} onerror={() => { hide(); showProblem = words.childSafety.ofClip.cantPlay; }}></video>
+        {:else}{#each pictures as src, i (i)}<img {src} alt={isStills ? words.childSafety.ofStills.still(i + 1) : w.picture} draggable="false" />{/each}{/if}
+        {#if wrote !== undefined}<p class="wrote" dir="auto">{wrote}</p>{/if}
         <Button wide variant="quiet" onclick={hide}>{w.hide}</Button>
       {:else}
         <p class="hint">{w.showLine}</p>
@@ -173,7 +196,7 @@
         <a class="go" href={TIP_LINE.address} target="_blank" rel="noopener noreferrer">{w.go}</a>
         <p class="hint">{w.newTab} <a href="tel:+{TIP_LINE.phone.replaceAll("-", "")}"><span>{w.call} <span class="phone">{TIP_LINE.phone}</span></span></a></p>
         {@render tipNumber()}
-        {#if seen}<Button wide variant="plain" state={busy === "not-harm" ? "busy" : busy ? "disabled" : "rest"} busyWord={words.shell.saving} onclick={event => open(event, "not-harm")}>{w.wrong}</Button>
+        {#if seen || lost}<Button wide variant="plain" state={busy === "not-harm" ? "busy" : busy ? "disabled" : "rest"} busyWord={words.shell.saving} onclick={event => open(event, "not-harm")}>{w.wrong}</Button>
         {:else}<p class="hint">{w.readFirst}</p>{/if}
       {/if}
     </Tile></div>
@@ -201,7 +224,7 @@
   :global(.staff[data-staff-room="child_safety"] main :is(button, a, input)) { scroll-margin-block: calc(var(--top-row-height) + var(--space-2)) var(--space-2); }
   .rule { color: var(--coral-light); font-weight: var(--weight-strong); }
   .hint { color: var(--sage); font-size: var(--text-sm); }
-  img { display: block; width: 100%; max-height: 70vh; border-radius: var(--radius-field); background: var(--felt); object-fit: contain; }
+  img, video { display: block; width: 100%; max-height: 70vh; border-radius: var(--radius-field); background: var(--felt); object-fit: contain; }
   .wrote { font-size: var(--text-xl); white-space: pre-wrap; overflow-wrap: anywhere; user-select: none; }
   dl { display: grid; gap: var(--space-3); margin: 0; }
   dt { color: var(--sage); font-size: var(--text-sm); }

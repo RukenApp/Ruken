@@ -359,7 +359,7 @@ it("shows what stopped itself, and lets the Owner alone start each again", async
 });
 
 it("counts today's looks at new posts, what nothing looked at, and how often staff agreed", async () => {
-  const none = { on: false, shut: null, out: false, paid: 0, free: 0, missed: 0, agreed: 0, of: 0 }, now = new Date(), personId = MEMBERS[1].id;
+  const none = { on: false, shut: null, out: false, paid: 0, free: 0, missed: 0, agreed: 0, of: 0, hides: "off" as const, hid: 0, back: 0 }, now = new Date(), personId = MEMBERS[1].id;
   expect((await room()).rest!.looks).toEqual(none);
   const look = (purpose: "look" | "look_free", said: string, at = now) => call({ at, purpose, answer: said, verdict: null, sure: null });
   for (const said of ["fine", "scam"]) await look("look", said);
@@ -376,7 +376,7 @@ it("counts today's looks at new posts, what nothing looked at, and how often sta
       { ...row, thingId: "before", state: "gave_up", doneAt: new Date(now.getTime() - 2 * 86_400_000) }] });
     await db.aiFlag.createMany({ data: [{ ...card, thingId: "a", wouldHide: true, decision: "taken_down" }, { ...card, thingId: "b", wouldHide: true, decision: "left_up" }, { ...card, thingId: "c", wouldHide: false, decision: "left_up" }] });
     await db.staffSwitch.create({ data: { name: "ai_looks", off: false, why: "", byId: "job-owner", at: now } });
-    expect((await room()).rest!.looks).toEqual({ on: true, shut: null, out: false, paid: 2, free: 1, missed: 4, agreed: 1, of: 2 });
+    expect((await room()).rest!.looks).toEqual({ on: true, shut: null, out: false, paid: 2, free: 1, missed: 4, agreed: 1, of: 2, hides: "off", hid: 0, back: 0 });
     // The free checker is turned away now, and nothing has looked since. There is no limit, so the full check can't.
     await look("look_free", "key", new Date(now.getTime() + 2));
     expect((await room()).rest!.looks).toMatchObject({ on: true, shut: "key", paid: 2, free: 1 });
@@ -388,6 +388,26 @@ it("counts today's looks at new posts, what nothing looked at, and how often sta
     await db.aiLook.deleteMany({ where: { personId } });
     await db.aiFlag.deleteMany({ where: { personId } });
   }
+});
+
+it("says whether our AI hides new posts, that it stopped that itself, and what it hid in the last 30 days", async () => {
+  const personId = MEMBERS[1].id, DAY = 86_400_000, card = (thingId: string, days: number, more: object = {}) => ({ kind: "talk", thingId, personId, reason: "scam", wouldHide: true, hid: true, at: new Date(Date.now() - days * DAY), ...more });
+  const said = async () => { const { hides, hid, back } = (await room()).rest!.looks; return [hides, hid, back]; };
+  const turn = (name: string, off: boolean, byId = "job-owner") => { const row = { off, why: "", byId, at: new Date() }; return db.staffSwitch.upsert({ where: { name }, create: { name, ...row }, update: row }); };
+  try {
+    const decided = (decision: string) => ({ decision, decidedAt: new Date() });
+    await db.aiFlag.createMany({ data: [card("waits", 1), card("kept", 29, decided("kept_hidden")), card("back", 2, decided("put_back")),
+      card("old", 31, decided("put_back")), card("listed", 1, { hid: false, ...decided("put_back") })] });
+    expect(await said()).toEqual(["off", 3, 1]);
+    await turn("ai_look_hide", false);
+    expect(await said(), "the first switch is off").toEqual(["off", 3, 1]);
+    await turn("ai_looks", false);
+    expect(await said()).toEqual(["on", 3, 1]);
+    await turn("ai_look_hide", true, "system");
+    expect(await said()).toEqual(["stopped", 3, 1]);
+    await turn("ai_look_hide", true);
+    expect(await said()).toEqual(["off", 3, 1]);
+  } finally { await db.aiFlag.deleteMany({ where: { personId } }); }
 });
 
 it("never says who wrote or reported what a call was about", async () => {

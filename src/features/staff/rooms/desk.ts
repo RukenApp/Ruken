@@ -3,11 +3,11 @@ import { mostOf } from "../../../lib/server/ai-cost.ts";
 import type { Written } from "../../../lib/server/ai-writer.ts";
 import { empty } from "../../actions/actions.ts";
 import { shutOut } from "../../looks/looks.ts";
-import { blot, setAside, stoppedNow, type AiHold } from "../../record/record.ts";
+import { blot, hidLately, looksOn, setAside, stoppedNow, type AiHold } from "../../record/record.ts";
 import { askOf, write } from "../ai/writer.ts";
 import { shutRoom } from "../ask-rooms.ts";
 import { may, roomsOf, type Power } from "../jobs.ts";
-import { askLimit, countOf, heldWaiting, keepQuestion, linesSince, MANY_LOOKS, notLookedOver, ownerAway, purgeWaits, reportsWaiting, stillHere, team, type Count } from "../repository.ts";
+import { askLimit, careWaiting, countOf, heldWaiting, keepQuestion, linesSince, MANY_LOOKS, notLookedOver, ownerAway, purgeWaits, reportsWaiting, stillHere, team, type Count } from "../repository.ts";
 import { resting, restAfter, spotsLeft } from "./ai.ts";
 import { looksToAnswer } from "./appeals.ts";
 import { banAsks, finalAsks, limitAsks, refundAsks, switchAsks } from "./asks.ts";
@@ -23,6 +23,7 @@ const mine = async ({ staff, userId }: Access) =>
 
 /** What Waiting now counts, in the order it shows, each for someone with its power. */
 const COUNTS: { id: DeskRow["id"]; power: Power; href: string; count: (access: Access, now: Date) => Promise<Omit<DeskRow, "id" | "href">> }[] = [
+  { id: "care", power: "reports", href: "/staff/held", count: careWaiting },
   { id: "owner", power: "owner", href: "/staff/owner", count: async access =>
     ({ n: (await limitAsks(access)).length + lostToOwner(await team()).length, since: null }) },
   { id: "asks", power: "ban_yes", href: "/staff/safety", count: async access => countOf(answers(await banAsks(access)).map(({ at }) => at)) },
@@ -50,6 +51,14 @@ async function awayFor({ userId }: Access, now: Date): Promise<DeskView["away"]>
   return who === "other" && !away.cover ? null : { who, owner: away.name, until: away.until.toISOString(), cover: away.cover?.name ?? null };
 }
 
+/** How long the Desk says that hiding stopped itself. Our AI and Set up go on saying it until the Owner turns that on again. */
+const HIDING_MS = 7 * 86_400_000;
+/** Whether hiding stopped itself lately. With new posts not checked at all, that says nothing. */
+async function hidingStopped({ looker }: Pick<Access, "looker">, now: Date) {
+  const { stoppedAt } = await hidLately(now);
+  return !!stoppedAt && now.getTime() - stoppedAt.getTime() < HIDING_MS && (await looksOn(looker)).looks;
+}
+
 async function watchFor({ staff, looker }: Access, now: Date): Promise<DeskView["watch"]> {
   if (!may(staff.job, staff.ticks, "owner")) return null;
   const lines = await linesSince(["sign_in", "sign_in.locked", "ai.refused"], new Date(now.getTime() - 86_400_000)), people = new Map<string | null, { name: string | null; at: string[] }>();
@@ -57,7 +66,8 @@ async function watchFor({ staff, looker }: Access, now: Date): Promise<DeskView[
     if (action === "sign_in") people.set(actorId, { name: actorName, at: [...people.get(actorId)?.at ?? [], at] });
   const shut = await shutOut(looker, now);
   // While nothing checks new posts, the red line says it all, and leads to Our AI, which says what to press.
-  const stopped = [...(await stoppedNow()).filter(what => !shut || what !== "words" && !what.startsWith("rest_")), ...!shut && lines.some(({ action }) => action === "ai.refused") ? ["refused" as const] : [], ...await purgeWaits(now) ? ["purge" as const] : []];
+  const stopped = [...(await stoppedNow()).filter(what => !shut || what !== "words" && !what.startsWith("rest_")), ...!shut && lines.some(({ action }) => action === "ai.refused") ? ["refused" as const] : [],
+    ...await hidingStopped({ looker }, now) ? ["hiding" as const] : [], ...await purgeWaits(now) ? ["purge" as const] : []];
   return { shut, stopped, signIns: [...people.values()], locked: lines.filter(({ action }) => action === "sign_in.locked").map(({ actorName, at }) => ({ name: actorName, at })),
     looks: (await looksLately(now)).filter(({ n }) => n >= MANY_LOOKS) };
 }

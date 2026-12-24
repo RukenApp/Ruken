@@ -15,6 +15,7 @@ import { mayPlay } from "../../../src/features/play/may-play.ts";
 import { playRepository } from "../../../src/features/play/repository.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
+import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
@@ -375,7 +376,7 @@ it("saves, sends and withdraws a live change through the browser APIs and clears
     const url = new URL("https://example.test/api/make/test-soon/answers");
     const call = (route: typeof answers | typeof sendGame | typeof state, body: object) => route({
       url, request: new Request(url, { method: "POST", headers: { origin: url.origin }, body: JSON.stringify(body) }),
-      params: { game: slug }, locals: { viewer: { userId: maker } },
+      params: { game: slug }, locals: { root: { files: new MemoryFileStore() }, viewer: { userId: maker } },
     } as never);
     const change = { question: "about", about: "Next round" };
     expect((await call(answers, change)).status).toBe(200);

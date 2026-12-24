@@ -1,6 +1,6 @@
 // The encoder: a small web server in the Container, with ffmpeg beside it. Node runs it as it is (it strips the types). It is asked over the Container's port only
 // (its Durable Object in cloudflare/worker.js), never from the internet. One request is one clip: the original's bytes
-// in, a gzipped tar of its MP4s, poster and facts out (ladder.ts). It keeps nothing between requests.
+// in, a gzipped tar of its MP4s, poster and facts out (ladder.ts), and what our AI looks at when it is asked for. It keeps nothing between requests.
 import { spawn } from "node:child_process";
 import { createWriteStream } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -8,7 +8,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
-import { ffmpegArgs, versionsFor } from "./ladder.ts";
+import { ffmpegArgs, lookArgs, versionsFor } from "./ladder.ts";
 
 const PORT = Number(process.env.PORT ?? 8080);
 
@@ -57,6 +57,18 @@ async function describe(input: string): Promise<{ width: number; height: number;
   return { width, height, durationMs, hasAudio, sizes: versionsFor(width, height).map(v => v.short) };
 }
 
+/** The clip plays without them. So when they can't be made there are none, and the rest is sent all the same. */
+async function addLook(input: string, outDir: string, hasAudio: boolean): Promise<void> {
+  const look = join(outDir, "look");
+  try {
+    await mkdir(look);
+    await run("ffmpeg", lookArgs({ input, outDir: look, hasAudio }));
+  } catch (problem) {
+    console.error("A clip has no stills:", problem instanceof Error ? problem.message : String(problem));
+    await rm(look, { recursive: true, force: true });
+  }
+}
+
 async function encode(request: IncomingMessage, response: ServerResponse): Promise<void> {
   const work = await mkdtemp(join(tmpdir(), "clip-"));
   try {
@@ -66,6 +78,7 @@ async function encode(request: IncomingMessage, response: ServerResponse): Promi
     const facts = await describe(input);
     await mkdir(outDir);
     await run("ffmpeg", ffmpegArgs({ input, outDir, ...facts }));
+    if (request.headers["x-look"] === "1") await addLook(input, outDir, facts.hasAudio);
     await writeFile(join(outDir, "facts.json"), JSON.stringify(facts));
     response.writeHead(200, { "content-type": "application/gzip" });
     const tar = spawn("tar", ["-cz", "-C", outDir, "."]);

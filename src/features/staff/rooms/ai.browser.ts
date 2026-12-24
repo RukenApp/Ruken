@@ -43,8 +43,10 @@ export interface OurAiView {
     /**
      * The checks of new posts: today's looks in full and by the free checker, the posts nothing looked at, and how often staff agreed with
      * it. `shut` is why nothing looks at any, or null. `out`: the full check has used up its share of the month, and the rest hasn't.
+     * `hides` is whether it may hide a clearly bad one by itself, and `stopped` that it stopped that itself. `hid` is how many it hid in
+     * the last 30 days, and `back` how many of those staff put back.
      */
-    looks: { on: boolean; shut: Shut | null; out: boolean; paid: number; free: number; missed: number; agreed: number; of: number };
+    looks: { on: boolean; shut: Shut | null; out: boolean; paid: number; free: number; missed: number; agreed: number; of: number; hides: "on" | "off" | "stopped"; hid: number; back: number };
   } | null;
 }
 

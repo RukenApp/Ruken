@@ -6,8 +6,9 @@ import type { RecordLine } from "../record/record.browser.ts";
 import type { Own, Waiting } from "../actions/actions.browser.ts";
 import type { ListingToCheck, WaitingListing } from "../checks/checks.browser.ts";
 import type { Part } from "../games/games.browser.ts";
+import type { Word } from "../looks/looks.browser.ts";
 import type { AiView, Seen } from "./finding.ts";
-import type { PutUp } from "./rooms/child-safety.browser.ts";
+import type { MayLock, PutUp } from "./rooms/child-safety.browser.ts";
 import type { ServiceState } from "./rooms/set-up.browser.ts";
 
 /** The press on a game that someone else makes, and why, when this person still has the others. `not_copied`: nobody can let it in yet. */
@@ -22,10 +23,22 @@ export interface Queue {
   listings: WaitingListing[];
   week: { day: string; taken: number; seats: number };
 }
-export type Listing = ListingToCheck & { own: Own };
-/** What a game shows of itself. `held`: it waits for a check, so players don't see it yet. */
-export interface Media { clips: { label: string; src: string; poster: string; held: boolean }[]; pictures: { src: string; held: boolean }[] }
-export interface Review extends Media {
+/** What our AI says beside a clip or a picture of a game. Null is one it was asked about with no answer, and nothing is one it wasn't asked about. */
+interface Said { ai?: Word | null }
+/**
+ * What a game shows of itself. `key` is the file it was made from. `held`: it waits for a check, so players don't see it yet. `extra` is the
+ * name of what a picture sells, for one in the game's store.
+ */
+export interface Media {
+  clips: ({ key: string; label: string; src: string; poster: string; held: boolean } & Said)[]; pictures: ({ key: string; src: string; held: boolean; extra?: string } & Said)[];
+}
+/** A game on its case, where this person may lock a clip or a picture of it, or not. `locks`: staff can lock those at all. */
+interface InGame extends Media { lock: MayLock; locks: boolean }
+/** An extra or an achievement that waits. `pictures` has each picture of the extra once, though a change can keep the one it has. */
+export type Listing = ListingToCheck & Omit<InGame, "clips"> & { own: Own };
+/** One clip or picture that somebody is about to lock, for the card that asks. `go` locks it, and `back` is the card closed. */
+export interface LockAsk { about: string; go: () => void; back: () => void }
+export interface Review extends InGame {
   slug: string; name: string; maker: string; kind: Kind; admitted: number; version: string; own: Own; rest: Rest;
   canPlay: boolean; waiting: boolean; canRemove: boolean; parts: Part[];
   /** The last call on it, while nothing about it waits. `day` is when that goes out, for one that is still to come. */
@@ -33,7 +46,7 @@ export interface Review extends Media {
   /** Why the maker says the last decision was wrong, when a person has to look again, and whether that decision was our AI's. */
   asked: { words: string; byAi: boolean } | null;
   rows: { title: string; value: string | null; before: string | null }[];
-  updates: { title: string; body: string; picture: string | null; /** The picture still waits for a check. */ held: boolean }[];
+  updates: { title: string; body: string; picture: { key: string; src: string } & Said | null; /** The picture still waits for a check. */ held: boolean }[];
   changes: string[]; findings?: string[]; outside?: string[]; sites: string | null; size: string | null;
   files: { path: string; bytes: number }[];
   /** What the AI found. Null when nothing is waiting to be judged. */
@@ -60,7 +73,7 @@ export interface ReportedPage {
   account: Account; listed: boolean; takenDown: boolean; version: string; own: Own; ai: AiView | null; reports: Report[]; pictures: PutUp[]; /** The Owner looks. */ owner: boolean;
 }
 /** A reported game, with what players see of it now. */
-export interface Reported extends Media {
+export interface Reported extends InGame {
   slug: string; name: string; state: string; version: string; own: Own; rest: Rest; canRemove: boolean; ai: AiView | null; reports: Report[];
   store: Review["store"];
   maker: string; oneLine: string | null; about: string | null; /** Its own page, where anyone can play it. Null while it is off Ruken. */ href: string | null;
@@ -140,6 +153,10 @@ export function goBack(room: string) {
 }
 
 export type PostKind = "review" | "answer" | "talk" | "reply";
+/** The short words on somebody's page: their name, the line about them, its address and each of their links. */
+export type LabelKind = "name" | "line" | "handle" | "link";
+/** The pictures on somebody's page. */
+export type PictureKind = "photo" | "banner";
 export type ReportedPost = {
   kind: PostKind; id: string; words: string | null; stars?: number | null; game: { name: string };
   writer: string; account: Account; version: string; own: Own; ai: AiView | null; title?: string;
@@ -149,11 +166,20 @@ export type ReportedPost = {
   owner: boolean;
   /** Staff can lock a post that could harm a child. */
   locks: boolean;
-  /** Staff took it down. The Owner alone can still read it, to report it, and there is nothing left to decide. */
+  /** Staff took it down, so there is nothing left to decide. While nobody can lock a post the Owner alone reads it, to report it. After that staff can still lock it. */
   down?: boolean;
   reports: { reason: "not_for_kids" | "hateful" | "scam" | "private_info" | "other"; note: string | null; at: string }[];
 };
+/** A post with nothing left to read: it was deleted after staff took it down, or it is locked and the Owner's alone. It says nothing of who wrote it. */
+export type GonePost = Pick<ReportedPost, "kind" | "id" | "owner"> & { gone: "deleted" | "locked" };
 
-/** What to do about a post that could harm a child while nobody can lock one. The Owner has nobody to tell. */
-export const harmOfPost = (harm: StaffWords["held"]["harm"], { owner, hidden = false }: { owner: boolean; hidden?: boolean }) =>
-  harm[owner ? hidden ? "hiddenOwner" : "postOwner" : hidden ? "hiddenPost" : "openPost"];
+/**
+ * What the buttons beside it do: take a post down, which the Owner can still read then, nothing to one that is hidden, or take down what
+ * nobody can read after that. A `link` is for nobody to open. The buttons beside `other` are about something else.
+ */
+export type Beside = "post" | "hidden" | "label" | "link" | "other";
+const HARM = { post: ["openPost", "postOwner"], hidden: ["hiddenPost", "hiddenOwner"], label: ["openLabel", "labelOwner"], link: ["link", "linkOwner"], other: ["onlyTell", "onlyReport"] } as const;
+/** What to do about words that could harm a child while nobody can lock them. The Owner has nobody to tell. */
+export const harmOfPost = (harm: StaffWords["held"]["harm"], { owner }: { owner: boolean }, beside: Beside = "post") => harm[HARM[beside][owner ? 1 : 0]];
+/** Where a post opens, also once staff took it down: for the Owner alone while nobody can lock one. That of a private message tells which one it is, and opens only while it is up and reported. */
+export const postAddress = ({ kind, id }: { kind: PostKind | "message"; id: string }) => "/staff/reports/" + (kind === "message" ? "help/" : `post/${kind}/`) + id;

@@ -514,7 +514,8 @@ async function seedPage(db: PrismaClient, { id: gameId, publicId, state }: typeo
     const id = `seed-picture-${publicId}-${shot.position}`;
     await db.gamePicture.upsert({
       where: { id }, update: {},
-      create: { id, gameId, ...shot, contentType: "image/jpeg", bytes: statSync(file).size, width: 800, height: 450 },
+      // Like its clips, they came before our AI looked at what is new in a game.
+      create: { id, gameId, ...shot, contentType: "image/jpeg", bytes: statSync(file).size, width: 800, height: 450, createdAt: START },
     });
   }
   if (state !== "live") return;
@@ -594,6 +595,11 @@ async function cleanPreview(db: PrismaClient, remote: boolean, clock: Clock) {
       prisma, money: leavers(true, clock, prisma), clock, secret: authSecret(),
       files: {
         list,
+        async put(key, bytes) {
+          if (!remote) return (await store()).put(key, bytes);
+          const { r2Store } = await import("./reencode-clips.ts");
+          await r2Store(PREVIEW_BUCKET, process.env).put(key, bytes);
+        },
         async delete(key) {
           if (!remote) return (await store()).delete(key);
           const keys = (await list(key)).filter(found => found === key);

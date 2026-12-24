@@ -1,4 +1,5 @@
 import type { RequestEvent } from "@sveltejs/kit";
+import { lookSoon } from "../../../../features/looks/looks.ts";
 import { pageEditor, type EditorProblem } from "../../../../features/profiles/profiles.ts";
 import { pickProfileWords } from "../../../../lib/words/profiles/index.ts";
 import { api, maker, problem, readJson } from "../api.server.ts";
@@ -27,7 +28,15 @@ export function onPage(run: (call: PageCall) => Promise<Response | EditorProblem
   });
 }
 
-export async function saveLink({ event, edit }: PageCall) {
+/** Hands on what saving something of theirs answered. Once it is saved, it is looked at. */
+export async function looked({ event, caller }: Pick<PageCall, "event" | "caller">, saving: Promise<EditorProblem | null>) {
+  const refused = await saving;
+  if (!refused) lookSoon(event.locals.root, caller.userId);
+  return refused;
+}
+
+/** Adds a link, or changes one. */
+export async function saveLink({ event, caller, edit }: PageCall) {
   const { id } = event.params;
   const link = id ? (await edit.read()).links.find(row => row.id === id) : undefined;
   if (id && !link) return problem(404, words.missing);
@@ -40,5 +49,5 @@ export async function saveLink({ event, edit }: PageCall) {
   const { kind = link?.kind ?? "link", title = link?.title ?? "", url = link?.url } = body;
   if ((kind !== "link" && kind !== "social" && kind !== "game_elsewhere") ||
       typeof title !== "string" || typeof url !== "string") return problem(400, words.kind);
-  return edit.link({ kind, title, url }, id);
+  return looked({ event, caller }, edit.link({ kind, title, url }, id));
 }

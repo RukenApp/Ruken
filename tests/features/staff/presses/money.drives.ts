@@ -29,7 +29,7 @@ export const drives: Drive[] = [
   } },
   { press: "PUT /api/staff/asks/[id=id]", action: "month.final", room, limit: "api:staff:standing:", make: async db => {
     const { month } = await closedMonth(db), seen = await checkedMonth(db, month);
-    const { id } = await db.staffAsk.create({ data: { kind: "money_final", subjectKind: "month", subjectId: month, why, payload: { ...JSON.parse(JSON.stringify(seen)), first: [] }, askedById: "job-lead", askedAt: new Date() } });
+    const { id } = await db.staffAsk.create({ data: { kind: "money_final", subjectKind: "month", subjectId: month, why, payload: { ...JSON.parse(JSON.stringify(seen)), first: [] }, askedById: "joblead", askedAt: new Date() } });
     return { params: { id }, body: { do: "yes" }, subject: { kind: "month", id: month }, detail: { check: seen.id } };
   } },
 ];
