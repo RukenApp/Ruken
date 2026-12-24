@@ -1,0 +1,89 @@
+import type { Takings } from "../../src/features/money/ports.ts";
+import { databasePerRequest, type PrismaClient } from "../../src/lib/server/db.ts";
+import { empty } from "./empty.ts";
+
+// What the money tests share: the rows the store and the membership write, and what the books say afterwards.
+
+const DAY = 864e5, PRICE = 499;
+
+/** Runs as one request of its own, as each run of a job is. */
+export async function asRequest<T>(db: PrismaClient, work: () => Promise<T>): Promise<T> {
+  let result!: T;
+  const handle = databasePerRequest(() => db, () => {});
+  await handle({ event: {} as never, resolve: async () => { result = await work(); return new Response(); } });
+  return result;
+}
+
+/** The database, but the nth row a transaction adds never gets there, as when the run stops right before it. */
+export function stoppingAt(db: PrismaClient, nth: number): PrismaClient {
+  let added = 0;
+  const over = <T extends object>(whole: T, get: (name: string, value: unknown) => unknown): T => new Proxy({} as T, { get(_, name) {
+    const value: unknown = Reflect.get(whole, name), own = typeof value === "function" ? value.bind(whole) : value;
+    return typeof name === "string" ? get(name, own) : own;
+  } });
+  const stops = (tx: object) => over(tx, (_, table) => typeof table !== "object" || !table ? table : over(table, (asks, ask) =>
+    /^create/.test(asks) && typeof ask === "function" ? (...input: unknown[]) => ++added === nth ? Promise.reject(new Error("stopped")) : ask(...input) : ask));
+  return over(db, (name, value) => name !== "$transaction" ? value
+    : (work: (tx: object) => Promise<unknown>, options?: { maxWait?: number; timeout?: number }) => db.$transaction(tx => work(stops(tx)), options));
+}
+
+export function booksIn(db: PrismaClient) {
+  let made = 0;
+  const email = (id: string) => id + "@test.ruken.invalid";
+  return {
+    clear: () => empty(db, "StudioLine", "MoneyIn", "LedgerPeriod", "ExtraPurchase", "MembershipCharge", "MoneyLeaving"),
+    async person(id = "person" + ++made) {
+      await db.user.upsert({ where: { id }, create: { id, name: id, email: email(id) }, update: {} });
+      return id;
+    },
+    /** A game with one extra, at $4.99. Both have the same id. */
+    async game(makerUserId: string) {
+      const n = ++made, id = "game" + n, publicId = "books" + [...String(n).padStart(5, "0")].map(digit => "abcdefghij"[Number(digit)]).join("");
+      await db.game.create({ data: { id, publicId, slug: id, makerUserId, name: "A game" } });
+      await db.gameExtra.create({ data: { id, gameId: id, code: "hat", kind: "keep", name: "Hat", says: "A hat.", priceCents: PRICE, version: 1, position: 0, acceptedAt: new Date(0) } });
+      return id;
+    },
+    /** Someone new buys a game's extra. */
+    async sale(gameId: string, makerUserId: string, at: string, id = "sale" + ++made) {
+      const userId = await this.person(), when = new Date(at);
+      const checkout = await db.extraCheckout.create({ data: { userId, extraId: gameId, extraVersion: 1, priceCents: PRICE, provider: "fake", providerSessionId: "s-" + id, state: "paid", openedAt: when, paidAt: when } });
+      await db.extraPurchase.create({ data: { id, userId, extraId: gameId, gameId, makerUserId, checkoutId: checkout.id, provider: "fake", providerPaymentId: "pay-" + id, priceCents: PRICE, boughtAt: when } });
+      return id;
+    },
+    /** A membership payment, for 30 days unless `until` says otherwise. */
+    async charge(at: string, { id = "charge" + ++made, userId, until, cents = 999, paymentId = "pay-" + id }: { id?: string; userId?: string; until?: string; cents?: number; paymentId?: string } = {}) {
+      const paidAt = new Date(at);
+      await db.membershipCharge.create({ data: { id, userId: await this.person(userId), provider: "fake", providerPaymentId: paymentId, cents, paidAt, periodStart: paidAt,
+        periodEnd: until ? new Date(until) : new Date(+paidAt + 30 * DAY) } });
+      return id;
+    },
+    async refund(chargeId: string, at: string) {
+      const { userId, cents } = await db.membershipCharge.findUniqueOrThrow({ where: { id: chargeId } });
+      await db.membershipRefund.create({ data: { id: "refund-" + chargeId, chargeId, userId, cents, at: new Date(at) } });
+    },
+    async close(...months: string[]) {
+      for (const period of months) await db.ledgerPeriod.upsert({ where: { period }, create: { period, state: "closed" }, update: { state: "closed" } });
+    },
+    /** What each account holds, in cents, but for those at 0. Of one entry, or of all. */
+    async accounts(key?: string) {
+      const rows = await db.journalLine.groupBy({ by: ["account"], where: key ? { entry: { idempotencyKey: key } } : {}, _sum: { amount: true } });
+      const cents = rows.map(row => [row.account, Number(row._sum.amount)] as const).filter(([, sum]) => sum);
+      return Object.fromEntries(cents) as Record<string, number>;
+    },
+    /** Every entry's key, with the month it is in. */
+    async entries() {
+      const rows = await db.journalEntry.findMany({ select: { idempotencyKey: true, period: true } });
+      return Object.fromEntries(rows.map(row => [row.idempotencyKey, row.period]));
+    },
+  };
+}
+
+/** The fake's fee, 2.9% and 30 cents, unless a test says something else of a payment. */
+export const takingsSaying = (costs: Record<string, Awaited<ReturnType<Takings["costs"]>>> = {}, asked?: () => Promise<void>): Takings => ({
+  name: "fake",
+  costs: async ({ id, cents }) => {
+    await asked?.();
+    return costs[id] ?? { feeCents: Math.round(cents * 29 / 1000) + 30, taxCents: 0, refundFeeCents: 0 };
+  },
+  disputes: async () => [], answer: async () => "done", report: async () => [],
+});
