@@ -1,0 +1,193 @@
+// What creators post: fan clips and streams, what people did with them, and what a creator was told.
+// Migration 20261227090000_slice10a_clips. Prisma cannot express the CHECK rules, the triggers or the partial indexes, so each model names
+// its own, and tests/scripts/slice10a-clips.pg.ts tries them all.
+
+enum CreatorPostKind {
+  clip
+  stream
+}
+
+/// A clip is a `draft`, is `making` (its sizes), is `waiting` for our AI, and is then `shown` or `sent_back`. One that couldn't be made or
+/// looked at `failed`. A stream is `live` and then `ended`. Both can be `taken_down`, `locked` and `deleted`.
+enum CreatorPostState {
+  draft
+  making
+  waiting
+  failed
+  sent_back
+  shown
+  live
+  ended
+  taken_down
+  locked
+  deleted
+}
+
+/// `ours` is our fault, and the others are what is wrong with the file.
+enum FanClipFailure {
+  too_short
+  too_long
+  too_slow
+  unreadable
+  ours
+}
+
+enum CreatorNoticeKind {
+  shown
+  sent_back
+  failed
+  taken_down
+  hidden
+  back
+  streams_stopped
+  streams_on
+}
+
+/// A clip or a stream that somebody posted about a game. A row changes only when its state moves, each move names the columns that may
+/// change with it, and no row is ever deleted.
+/// SQL: CHECKs "CreatorPost_kind_check" (a state fits its kind), "CreatorPost_locked_check" (`lockedFrom` and `lockedAt` exactly while
+/// locked), "CreatorPost_round_check", "CreatorPost_times_check" (`sentAt` on a clip that is past its draft, `shownAt` on what people
+/// could see) and "CreatorPost_why_check" (the words, and exactly on one sent back or taken down). A locked post counts as what it was.
+/// Trigger "CreatorPost_forward_only" lists every move.
+model CreatorPost {
+  id            String            @id @default(cuid(2))
+  kind          CreatorPostKind
+  creatorUserId String
+  gameId        String
+  state         CreatorPostState
+  /// What it was when it was locked, which is where it goes back to. One that was `waiting` goes where the rest of its look says, and a
+  /// stream that was `live` is `ended` by then.
+  lockedFrom    CreatorPostState?
+  /// Which file of the clip this is: one more for each new clip in place of one that was sent back or failed.
+  round         Int               @default(1)
+  /// Why it was sent back or taken down, as a short word.
+  why           String?
+  createdAt     DateTime          @db.Timestamptz
+  /// When the clip was last sent for a look.
+  sentAt        DateTime?         @db.Timestamptz
+  /// When people could first see it. Putting it back doesn't change it. When a stream ended is in its own row.
+  shownAt       DateTime?         @db.Timestamptz
+  lockedAt      DateTime?         @db.Timestamptz
+
+  creator User            @relation(fields: [creatorUserId], references: [id], onDelete: Restrict)
+  game    Game            @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  gone    PostGone?
+  clip    FanClip?
+  marks   CreatorMark[]
+  reports CreatorReport[]
+  notices CreatorNotice[]
+  days    PostDay[]
+
+  @@index([gameId, state, shownAt])
+  @@index([creatorUserId, createdAt])
+  @@index([state, sentAt])
+}
+
+/// Its creator deleted this post while it was locked. They see it gone, and it is `deleted` once the Owner says that it isn't harm.
+/// Added and never changed.
+/// SQL: triggers "PostGone_locked" (only for a locked post) and "PostGone_append_only". "CreatorPost_forward_only" reads it.
+model PostGone {
+  postId String   @id
+  at     DateTime @db.Timestamptz
+
+  post CreatorPost @relation(fields: [postId], references: [id], onDelete: Restrict)
+}
+
+/// What a clip has and a stream doesn't: its words and its file.
+/// SQL: CHECKs "FanClip_says_check" (100 letters), "FanClip_bytes_check" (95 MB), "FanClip_durationMs_check" (15 to 60.5 seconds) and
+/// "FanClip_sizes_check" (the sizes there are, none exactly until encoded). Trigger "FanClip_as_sent": what was sent for a look stays as
+/// it was sent.
+model FanClip {
+  postId     String          @id
+  /// Its post's `round`, once that file is the one in this row.
+  round      Int             @default(1)
+  says       String?
+  failed     FanClipFailure?
+  type       String
+  bytes      Int
+  width      Int?
+  height     Int?
+  durationMs Int?
+  sizes      Int[]           @default([])
+  encodedAt  DateTime?       @db.Timestamptz
+  tries      Int             @default(0)
+
+  post CreatorPost @relation(fields: [postId], references: [id], onDelete: Restrict)
+}
+
+/// One person's like, save or repost of a post. Pressing again deletes the row.
+model CreatorMark {
+  userId String
+  postId String
+  kind   MarkKind
+  at     DateTime @db.Timestamptz
+
+  user User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  post CreatorPost @relation(fields: [postId], references: [id], onDelete: Restrict)
+
+  @@id([userId, postId, kind])
+  @@index([postId, kind])
+  @@index([userId, kind, at])
+}
+
+/// One person's report of a post. They can change it until a person has answered it, and it can only go after that.
+/// SQL: CHECKs "CreatorReport_reason_check" (the words; `child` is possible harm to a child), "CreatorReport_note_check" (500 letters) and
+/// "CreatorReport_closed_check" (when and as what, or neither: `left_up`, `taken_down`, `locked`, or `gone` when the post went first);
+/// indexes "CreatorReport_open_idx" on those with no answer and "CreatorReport_child_idx" on a person's `child` ones; trigger
+/// "CreatorReport_answered".
+model CreatorReport {
+  id        String    @id @default(cuid(2))
+  userId    String
+  postId    String
+  reason    String
+  note      String?
+  madeAt    DateTime  @db.Timestamptz
+  changedAt DateTime  @db.Timestamptz
+  closedAt  DateTime? @db.Timestamptz
+  closedAs  String?
+
+  user User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  post CreatorPost @relation(fields: [postId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, postId])
+}
+
+/// One line in a creator's inbox.
+model CreatorNotice {
+  id     String            @id @default(cuid(2))
+  userId String
+  kind   CreatorNoticeKind
+  postId String?
+  gameId String?
+  at     DateTime          @db.Timestamptz
+
+  user User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  post CreatorPost? @relation(fields: [postId], references: [id], onDelete: Restrict)
+  game Game?        @relation(fields: [gameId], references: [id], onDelete: Restrict)
+
+  @@index([userId, at])
+  @@index([at])
+}
+
+/// A row while a game's maker has fan clips off. No row means on, as every game starts.
+model FanClipsOff {
+  gameId String   @id
+  at     DateTime @db.Timestamptz
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Restrict)
+}
+
+/// What happened with a post on one day, as counts, never who.
+/// SQL: CHECK "PostDay_counts_check".
+model PostDay {
+  postId  String
+  day     DateTime @db.Date
+  /// How often it played for 3 seconds.
+  watched Int      @default(0)
+  /// The number of Play taps from this post that day: a count, with nothing about who. The code that handles Play from a post writes it.
+  played  Int      @default(0)
+
+  post CreatorPost @relation(fields: [postId], references: [id], onDelete: Restrict)
+
+  @@id([postId, day])
+}
