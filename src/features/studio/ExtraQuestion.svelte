@@ -87,7 +87,7 @@
       saved = true;
     } catch (e) { problem = e instanceof Error ? e.message : w.failed; }
     busy = "";
-    if (!picture) await giveLostFocus(() => heading);
+    await giveLostFocus(() => heading);
   }
 </script>
 
