@@ -6,6 +6,7 @@ import { ageBand, heldAt, type Viewer } from "../../accounts/accounts.ts";
 import { visibleAges } from "../../games/games.ts";
 import { apartSql, notApart } from "../../people/people.ts";
 import { chicagoDay } from "../../record/record.ts";
+import type { ClipType } from "../files.ts";
 import { EMPTY_DRAFT_MS, LIMITS, UPLOADS_A_DAY, UPLOADS_MOST } from "../limits.ts";
 import { notBuilt } from "../not-built.ts";
 import type { PostState, SeenPost } from "../ports.ts";
@@ -160,14 +161,14 @@ async function holdOwn(tx: Tx, userId: string, postId: string) {
     WHERE "id" = ${postId} AND "creatorUserId" = ${userId} AND "kind" = 'clip' AND "state" <> 'deleted' FOR NO KEY UPDATE`;
   // The rest is read once it is held, or it could be from before the wait.
   if (!held || await tx.lockedPostDeleted.count({ where: { postId } })) return null;
-  const { round, cameAt } = await tx.fanClip.findUniqueOrThrow({ where: { postId }, select: { round: true, cameAt: true } });
+  const { round, cameAt, type } = await tx.fanClip.findUniqueOrThrow({ where: { postId }, select: { round: true, cameAt: true, type: true } });
   const sent = await tx.fanClipSent.count({ where: { postId, round } }) > 0;
-  return { ...held, round, isHere: cameAt !== null, isOpen: OPEN.includes(held.state) && !sent };
+  return { ...held, round, type: type as ClipType, isHere: cameAt !== null, isOpen: OPEN.includes(held.state) && !sent };
 }
 
 /** Keeps the words of a clip that wasn't sent yet, and sends it with them. The words stay when it can't be sent now. */
 export const saveClip = (poster: Poster, postId: string, { says, send }: { says: string | null; send: boolean }, now: Date) =>
-  prisma().$transaction(async (tx): Promise<"kept" | "sent" | "missing" | "changed" | { problem: NoClip }> => {
+  prisma().$transaction(async (tx): Promise<"kept" | "missing" | "changed" | { problem: NoClip } | { round: number; type: ClipType }> => {
     if (send) await takeTurns(tx, poster.userId);
     const own = await holdOwn(tx, poster.userId, postId);
     if (!own) return "missing";
@@ -184,7 +185,7 @@ export const saveClip = (poster: Poster, postId: string, { says, send }: { says:
     const at = new Date(Math.max(now.getTime(), (own.sentAt?.getTime() ?? 0) + 1));
     await tx.fanClipSent.create({ data: { postId, round: own.round, at } });
     await tx.creatorPost.update({ where: { id: postId }, data: { state: "making", sentAt: at, why: null } });
-    return "sent";
+    return { round: own.round, type: own.type };
   });
 
 /**

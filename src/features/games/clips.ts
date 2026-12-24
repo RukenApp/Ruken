@@ -1,4 +1,5 @@
-import { deleteRemoved, keepForUndo, waitsToGo } from "./undo.ts";
+import { deleteRemoved, keepForUndo } from "./undo.ts";
+import { waitsToGo } from "../../lib/files/removals.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { looksOn } from "../record/record.ts";
