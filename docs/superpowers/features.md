@@ -614,6 +614,12 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - Every state at the four layouts, a double press, a lost or refused answer, a new price, crypto on this device and by scan, the maker's test, and the age check's way back: the stories of `Games/Buy`, checked by `tests/stories/buy.pw.ts` and the catalogue.
 - The machine against its drawing: `tests/lib/machines/arrows.test.ts`. A payment that was started, as the store reads it: `tests/features/store/store.pg.ts`. Join's way back: `tests/features/membership/routes.test.ts`.
 
+### H. What you own
+
+- `tests/journeys/you/owned.pw.ts` › `what you own lists each extra, also of a game that left`
+- Everything a person bought, for them alone, also when the game, its maker or the extra is gone, when they blocked the maker and while buying is off. A game above their age waits until they are older, and the list says that something does. Someone who owns nothing sees no trace of it until buying opens: `tests/features/you/owned.pg.ts`.
+- Each state, and the list at the four layouts: the stories of `Accounts/Settings/You`, checked by `tests/stories/you.pw.ts` and the catalogue.
+
 ### K1. Making extras in the terminal and the API
 
 - No journey changes: Studio's room comes with K2. A maker lists, adds, changes, takes out, puts back and deletes extras with `npx ruken extras`, its AI tools and the API. Nothing is sent for a check yet: `tests/api/v1-cli.pg.ts` and `tests/packages/ruken-parity.test.ts`.

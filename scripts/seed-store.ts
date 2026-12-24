@@ -13,7 +13,7 @@ const frog = "seed-store-frog", lap = "seed-store-lap";
 const maker = storeId("maker"), buyer = storeId("buyer"), leaver = storeId("leaver"), refunded = storeId("refunded");
 const on = (day: number) => new Date(Date.UTC(2026, 11, day, 12));
 const LAST = new Date("2099-12-31T00:00:00Z");
-/** A picture the frog game shows on its page, so anyone may load it. The media route knows nothing of extras yet. */
+/** A picture the frog game shows on its page, so anyone may load it, also while the extra it is on waits. */
 const picture = (position: 0 | 1 | 2) => `pictures/teststore7/5eed00000000000${position}.jpg`;
 
 /** In the store: a pass and two extras. Not in it: one its maker took out, a season that is over, and one whose game left. */

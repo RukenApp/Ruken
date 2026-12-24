@@ -8,6 +8,12 @@ export function releaseTime(date: Date, locale: string, timeZone: string) {
     ? new Intl.DateTimeFormat(locale, { ...options, minute: undefined }).format(date) : full.format(date);
 }
 
+/** The day something was bought. The year is said only when it isn't this one. */
+export function boughtDay(date: Date, now: Date, locale: string, timeZone: string) {
+  const year = (at: Date) => new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric" }).format(at);
+  return new Intl.DateTimeFormat(locale, { timeZone, day: "numeric", month: "long", year: year(date) === year(now) ? undefined : "numeric" }).format(date);
+}
+
 export function playedDay(date: Date, now: Date, locale: string, timeZone: string, w: YouWords) {
   const calendar = new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "numeric", day: "numeric" });
   function midnight(value: Date) {
