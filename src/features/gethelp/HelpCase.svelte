@@ -67,7 +67,7 @@
           </Tile>
         {/if}
         <Tile title={w.reports}>
-          {#each reasons as key (key)}
+          {#each reasons.filter(key => view.reasons[key]) as key (key)}
             <p>{help.report.reasons[key]} · {w.count(view.reasons[key])}</p>
           {/each}
         </Tile>

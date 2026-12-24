@@ -96,6 +96,7 @@
 <Story asChild name="PostCase AI sure"><PostCase onback={() => {}} view={{ ...post, ai: found("sure", "fine") }} /></Story>
 <Story asChild name="PageCase AI fairly sure"><PageCase onback={() => {}} view={{ ...page, ai: found("fairly", "no", "copied") }} /></Story>
 <Story asChild name="ReportCase AI not sure"><ReportCase onback={() => {}} view={{ ...reported, ai: found("unsure", "unsure", "copied") }} /></Story>
+<Story asChild name="ReportCase nothing left"><ReportCase onback={() => {}} view={{ ...reported, reports: [] }} /></Story>
 <Story asChild name="ReportCase AI hasn't looked"><ReportCase onback={() => {}} view={{ ...reported, ai: { state: "none" } }} /></Story>
 <Story asChild name="CaseScreen ready"><CaseScreen onback={() => {}} {view} /></Story>
 <Story asChild name="CaseScreen decided"><CaseScreen onback={() => {}} view={{ ...view, ...over, kind: "game", decision: { did: "gameIn", by: { actor: "person", actorName: "Sam" }, at: "2026-12-16T21:40Z", day: "2026-12-18" } }} /></Story>

@@ -28,7 +28,7 @@
     {:else}<p>{staff.gameCase.off}</p>{/if}
   </Tile>
   <GameMedia clips={view.clips} pictures={view.pictures} />
-  <Tile title={w.count(view.reports.length)}><ReportRows reports={view.reports} /></Tile>
+  {#if view.reports.length}<Tile title={w.count(view.reports.length)}><ReportRows reports={view.reports} /></Tile>{/if}
   {#snippet side()}
     <div class="side">
       {#if view.ai}<AIFinding view={view.ai} would="does" reasons={words.moderation.reasons} />{/if}

@@ -74,15 +74,17 @@
     {#if view.words}<p>{view.words}</p>{/if}
     {#if view.account}<div><Row icon="you" title={w.openAccount} href={view.account} /></div>{/if}
   </Tile>
-  <Tile title={w.count(view.reports.length)}>
-    {#each view.reports as report, i (i)}
-      <article>
-        <b>{w.reasons[report.reason]}</b>
-        {#if report.note}<p>{report.note}</p>{/if}
-        <small><time datetime={report.at}>{momentOf(report.at, locale)}</time></small>
-      </article>
-    {/each}
-  </Tile>
+  {#if view.reports.length}
+    <Tile title={w.count(view.reports.length)}>
+      {#each view.reports as report, i (i)}
+        <article>
+          <b>{w.reasons[report.reason]}</b>
+          {#if report.note}<p>{report.note}</p>{/if}
+          <small><time datetime={report.at}>{momentOf(report.at, locale)}</time></small>
+        </article>
+      {/each}
+    </Tile>
+  {/if}
   {#snippet side()}
     <div class="side" inert={taking}>
       {#if view.ai}<AIFinding view={view.ai} would="does" />{/if}
