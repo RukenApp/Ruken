@@ -233,6 +233,7 @@ export const words = {
     both: {
       title: "Fan clips and streams", on: (game: string) => `Members can post clips of ${game} and stream it. Our AI checks each clip first.`,
       isOff: "Off. Fan clips are hidden and streams don't show. Turn it on and they show again.", ask: "Turn fan clips and streams off?",
+      hidden: (n: number) => `Off. The ${n === 1 ? "clip is" : n + " clips are"} hidden and streams don't show. Turn it on and they show again.`,
       line: (game: string) => `Nobody can post new clips of ${game}, the ones already up are hidden, and streams of it stop showing. Turn it back on any time and they show again.`,
     },
     clips: {

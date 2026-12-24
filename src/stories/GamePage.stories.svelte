@@ -1,5 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
+  import { FanTile, type GameFans } from "../features/creators/creators.browser.ts";
   import { previewLook, type EditorState, loadThemeEditor, GamePageScreen, GrownUpGate, type GamePage } from "../features/games/games.browser.ts";
   import { PlaytestNotes } from "../features/playtest/playtest.browser.ts";
   import { loadPostReport } from "../features/actions/actions.browser.ts";
@@ -38,7 +39,18 @@
   const custom = { ...game, media: game.media.slice(1), look: previewLook(look, sets), banner };
   const release = new Date(2027, 0, 30, 12);
   const soonGame = { ...game, signedIn: true, released: new Date("2027-03-12T18:00Z") };
+  const fans: GameFans = { slug: game.slug, kind: "both", mine: false, on: true,
+    clips: ["Rosa", "Kai", "Ana", "Someone with a very long name"].map((name, i) => ({ name, post: "c" + String(i).padStart(23, "0"), poster })) };
 </script>
+{#snippet fanPage(tile: GameFans)}
+  <GamePageScreen game={tile.mine ? custom : game} own={tile.mine}>
+    {#snippet fansSlot()}<div class="fans"><FanTile fans={tile} visit={() => {}} /></div>{/snippet}
+  </GamePageScreen>
+{/snippet}
+<Story asChild name="Fan clips empty">{@render fanPage({ ...fans, clips: [] })}</Story>
+<Story asChild name="Fan clips">{@render fanPage(fans)}</Story>
+<Story asChild name="Fan clips maker">{@render fanPage({ ...fans, mine: true })}</Story>
+<Story asChild name="Fan clips maker off">{@render fanPage({ ...fans, mine: true, clips: [], on: false })}</Story>
 {#snippet playtest(action: "ask" | "asked" | "play")}
   <GamePageScreen game={soonGame} soon badge={action !== "play"} picked={action === "play"} onback={() => {}}>
     {#snippet notes(onplay)}

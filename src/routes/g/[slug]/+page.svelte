@@ -20,6 +20,19 @@
   import TalksSlot from "./TalksSlot.svelte";
   import type { PageProps } from "./$types";
   let { data }: PageProps = $props();
+  // Ask only after the page is on screen. A missing tile never holds up Play.
+  let fans = $state.raw<import("../../../features/creators/creators.browser.ts").GameFans>();
+  $effect(() => {
+    const slug = data.fans;
+    fans = undefined;
+    if (!slug || revealed) return;
+    const controller = new AbortController(), { signal } = controller;
+    void fetch(resolve("/api/games/[slug]/fan-clips", { slug }), { signal })
+      .then(response => response.ok ? response.json() : null)
+      .then(tile => { if (!signal.aborted && tile) fans = tile; })
+      .catch(() => {});
+    return () => controller.abort();
+  });
   let look = $derived(data.look);
   const words = getWords();
   const copy = pickActionWords(words.locale);
@@ -194,6 +207,14 @@
       {/snippet}
       {#snippet feedback()}{#if actions}<PageFeedback commands={actions.commands} />{/if}{/snippet}
       {#snippet reviews()}<ReviewsSlot />{/snippet}
+      {#snippet fansSlot()}
+        {#if fans}
+          {@const tile = fans}
+          {#await import("../../../features/creators/creators.browser.ts") then cards}
+            <div class="fans"><cards.FanTile fans={tile} {visit} /></div>
+          {:catch}<!-- The rest of the page stays usable. -->{/await}
+        {/if}
+      {/snippet}
       {#snippet talks()}<TalksSlot />{/snippet}
       {#snippet sendCard(onclose, onsignin)}
         {#if sharing && data.game.state === "ready"}

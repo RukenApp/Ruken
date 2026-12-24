@@ -38,6 +38,8 @@ it("counts one thing as one", () => {
     "1 fan clip", "4 fan clips", "Watched once", "Watched 2,310 times", "Play tapped once", "Play tapped 184 times", "1 like", "96 likes",
   ]);
   expect([0, 1, 12].map(maker.up)).toEqual(["None yet.", "1 clip is up.", "12 clips are up."]);
+  expect(maker.both.hidden(1)).toBe("Off. The clip is hidden and streams don't show. Turn it on and they show again.");
+  expect(maker.both.hidden(12)).toBe("Off. The 12 clips are hidden and streams don't show. Turn it on and they show again.");
   expect([post.file.is(1, 40), post.file.is(0, 8), post.file.is(2, 0), post.file.is(1, 1), post.file.is(0, 0)]).toEqual(["It's 1 minute 40 seconds", "It's 8 seconds", "It's 2 minutes", "It's 1 minute 1 second", "It's 0 seconds"]);
   expect([desk.report.reported(1), desk.report.reported(9), desk.report.by("rosaplays", "1"), desk.report.by("rosaplays", "1,900")]).toEqual([
     "Reported by 1 account", "Reported by 9 accounts", "By rosaplays · watched once", "By rosaplays · watched 1,900 times",

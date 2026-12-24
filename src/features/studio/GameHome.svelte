@@ -12,11 +12,14 @@
   import GameAction from "./GameAction.svelte";
   import HeldChanges from "./HeldChanges.svelte";
   import InFeed, { type Pulse } from "./InFeed.svelte";
+  import type { FanSetting } from "../creators/creators.browser.ts";
   import type { Closed } from "./extras.ts";
   import { release, type Game } from "./rooms.ts";
   import "./studio.css";
 
-  let { game, waiting, reason, byAi = false, look, confirm, store = { selling: 0, waiting: 0, closed: null }, awards, pulse }: {
+  let { game, waiting, reason, byAi = false, look, confirm, store = { selling: 0, waiting: 0, closed: null }, awards, pulse, fans, fanQuestion }: {
+    fans?: FanSetting;
+    fanQuestion?: boolean;
     /** How many extras players can buy, how many wait for a check, and why no player sees them. Null when they didn't load. */
     store?: { selling: number; waiting: number; closed: Closed } | null;
     /** How many achievements players can earn, and how many wait for a check. Null when they didn't load, and nothing while no game may have one. */
@@ -91,7 +94,9 @@
           </a>
         {/each}
       </nav>
-      {#if pulse !== undefined}<InFeed slug={game.slug} {pulse} />{/if}
+      {#if pulse !== undefined || fans}
+        <InFeed slug={game.slug} name={game.name} away={view === "off"} {pulse} {fans} {fanQuestion} />
+      {/if}
     {/if}
   </div>
   {#if game.state === "live"}

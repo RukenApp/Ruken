@@ -24,7 +24,8 @@
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   let { game, initialReport, editing = false, notes, badge, soon, picked, inner, onback, visit, result, ondismiss,
-    sendCard, help, reviews, store, talks, feedback, onshare, asking, ...controls }: GameControls & {
+    sendCard, help, reviews, store, talks, fansSlot, feedback, onshare, asking, ...controls }: GameControls & {
+    fansSlot?: Snippet;
     help?: Snippet; sendCard?: Snippet<[() => void, () => void]>; reviews?: Snippet; store?: Snippet; talks?: Snippet; feedback?: Snippet; asking?: boolean;
     initialReport?: ReportPreview; editing?: boolean; notes?: Snippet<[() => void]>; badge?: boolean; soon?: boolean; picked?: boolean;
     game: GameScreen; inner?: "updates" | "achievements" | "store"; onback?: () => void;
@@ -150,6 +151,7 @@
             <UpdatesList {game} preview />
           </Tile>
         {/snippet}
+        {@render fansSlot?.()}
         {#if game.more.length}
           <div class="across"><Tile title={w.more(game.maker)}>
             <div class="games">
@@ -213,7 +215,7 @@
   .inner { max-width: var(--reading-width); }
   .bento, .column, .games { display: grid; gap: var(--space-3); align-content: start; min-width: 0; }
   .bento { max-width: var(--game-width); grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: start; }
-  .across { grid-column: 1 / -1; min-width: 0; }
+  .across, .bento > :global(.fans) { grid-column: 1 / -1; min-width: 0; }
   .games { grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--game-tile)), 1fr)); }
   p { margin: 0; white-space: pre-line; }
   @media (orientation: portrait), (max-width: 43rem) {

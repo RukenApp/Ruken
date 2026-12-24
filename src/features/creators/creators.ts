@@ -1,5 +1,6 @@
 // The server barrel. `creators` never locks or looks at a clip by itself: `childsafety` and `looks` are above it, and use what is here.
 export type * from "./ports.ts";
+export { fanSetting, gameFans } from "./game-fans.ts";
 export { streamsOf } from "./adapters.ts";
 export { broughtBy } from "./brought.ts";
 export { finishLink, letChannelOn, linkChannel, unlinkChannel } from "./channels.ts";

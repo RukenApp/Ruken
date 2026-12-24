@@ -1243,7 +1243,13 @@ describe("the store, the kit, the money and creators", () => {
     /** What the money barrel has of creator pay. */
     const PAY = /\b(?:askPool|answerPool|poolFor|payCreators|shareCreators|creatorStatementOf|earnedBy|holdCreator)\b/;
     /** Pages that are there without creators, each with the test that shuts its part while the gate is. A unit that adds a part adds its page. */
-    const WITHOUT_THEM: Record<string, string> = { "src/routes/studio/+page.server.ts": "tests/features/creators/own.pg.ts", "src/routes/play/[slug]/+page.server.ts": "tests/features/creators/brought.pg.ts" };
+    const WITHOUT_THEM: Record<string, string> = {
+      "src/routes/studio/+page.server.ts": "tests/features/creators/own.pg.ts",
+      "src/routes/play/[slug]/+page.server.ts": "tests/features/creators/brought.pg.ts",
+      "src/routes/g/[slug]/+page.server.ts": "tests/features/creators/game-fans.pg.ts",
+      "src/routes/g/[slug]/+page.svelte": "tests/features/creators/game-fans.pg.ts",
+      "src/routes/make/[game]/+page.server.ts": "tests/features/creators/game-fans.pg.ts",
+    };
 
     /**
      * Each file of a route that shows or takes something of creators and isn't in the table of `gates.ts`, each handler there that doesn't ask its own gate

@@ -1,6 +1,14 @@
 // What creators post, as every other feature and the feed's own pieces may know it, and the port to Twitch and Kick. Types only.
 
 export type PostKind = "clip" | "stream";
+export type FanSetting = { kind: "both" | "clips" | "streams"; on: boolean; count: number | null };
+export type GameFans = {
+  slug: string;
+  kind: FanSetting["kind"];
+  mine: boolean;
+  on: boolean;
+  clips: { post: string; name: string; poster: string }[];
+};
 export type PostState = "draft" | "making" | "waiting" | "failed" | "sent_back" | "shown" | "live" | "ended" | "taken_down" | "locked" | "deleted";
 
 /**

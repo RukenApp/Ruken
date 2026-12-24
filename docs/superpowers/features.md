@@ -978,6 +978,8 @@ These have no journey on purpose, because each would change the books that every
 
 - Shut in production until the owner's day, `PULSE_SINCE` in `src/features/play/playing-now.ts`: no card in the Studio, nothing counted, and nothing more in the feed. Checked by `tests/features/play/playing-now.test.ts`.
 - `tests/journeys/creators/pulse.pw.ts` › `a maker turns Playing now on and the feed shows how many`
+- `tests/journeys/creators/game-fans.pw.ts` › `the maker keeps fan clips, hides them and brings them back from the game page`
+- The gated game tile, its newest twelve signed posters and the maker's switch for both clips and streams are covered by `tests/features/creators/game-fans.pg.ts` and `tests/stories/game-fans.pw.ts`.
 - `tests/journeys/creators/pulse.pw.ts` › `with fewer than 10 the feed shows nothing and the maker reads Fewer than 10`
 - Who counts, one answer for each five-minute mark, and what the count costs: `tests/features/play/playing-now.pg.ts`. Which clips have a number: `tests/features/feed/service.test.ts` and `tests/features/feed/repository.pg.ts`.
 - The mark beside a long name, in thousands and with the playtest mark, and the maker's switch in each state, at the four layouts: the stories `Playing now` and `live playing now`, checked by `tests/stories/playing-now.pw.ts` and the catalogue.
