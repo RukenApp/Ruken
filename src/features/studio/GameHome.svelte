@@ -6,14 +6,20 @@
   import StatePill from "../../lib/ui/StatePill.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import { pickSellingWords } from "../../lib/words/selling/index.ts";
   import type { AppealState } from "../actions/actions.browser.ts";
   import AskAgain from "./AskAgain.svelte";
   import GameAction from "./GameAction.svelte";
   import HeldChanges from "./HeldChanges.svelte";
+  import type { Closed } from "./extras.ts";
   import { release, type Game } from "./rooms.ts";
   import "./studio.css";
 
-  let { game, waiting, reason, byAi = false, look, confirm }: {
+  let { game, waiting, reason, byAi = false, look, confirm, store = { selling: 0, waiting: 0, closed: null }, awards }: {
+    /** How many extras players can buy, how many wait for a check, and why no player sees them. Null when they didn't load. */
+    store?: { selling: number; waiting: number; closed: Closed } | null;
+    /** How many achievements players can earn, and how many wait for a check. Null when they didn't load, and nothing while no game may have one. */
+    awards?: { live: number; waiting: number } | null;
     game: Game; waiting?: string | null; reason?: string | null; /** A machine sent it back last, so no person has looked yet. */ byAi?: boolean; /** Where the ask to look again stands. */ look?: AppealState | null; confirm?: "take-off" | "throw-away";
   } = $props();
   let off = $state(untrack(() => confirm === "take-off"));
@@ -21,10 +27,16 @@
   let put = $state(false);
   const { locale } = getWords();
   const { rooms: r, studio: w, social } = pickMakerWords(locale);
+  const { store: selling, achievements, kit } = pickSellingWords(locale);
   const base = $derived("/make/" + game.slug);
   const view = $derived(game.state === "taken_down" ? "down" : game.state === "taken_off" ? "off"
     : game.state === "waiting" ? "waiting" : game.soon ? "soon" : "live");
-  const rooms = $derived([
+  const sells = $derived(["bag", selling.title, !store ? selling.failed : store.closed ? selling[store.closed] : selling.tile(store.selling, store.waiting), base + "/store"] as const);
+  const earns = $derived(awards === undefined ? [] : [["star", achievements.title, !awards ? achievements.failed : view === "off" ? achievements.gameOff
+    : achievements.tile(awards.live, awards.waiting), base + "/achievements"]] as const);
+  const uses = $derived(["code", kit.title, awards === undefined ? kit.tileClosed : kit.tile, base + "/kit"] as const);
+  /** While a new game waits, and while it is off, only its store, its achievements and the kit have something to open. */
+  const rooms = $derived(view === "waiting" || view === "off" ? [sells, ...earns, uses] : [
     ["edit", r.page, r.pageHint, base + "/page"],
     ["image", r.yours, r.look, "/g/" + game.slug + "?edit=1"],
     ["bars", r.numbers, r.visits, base + "/numbers"],
@@ -32,6 +44,9 @@
       ["star", social.reviews, social.reviewsHint, base + "/reviews"],
       ["chat", social.talks, social.talksHint, base + "/talks"],
     ] as const : [],
+    sells,
+    ...earns,
+    uses,
     ["pad", r.testers, r.invite, base + "/playtesters"],
   ] as const);
 </script>
@@ -53,8 +68,8 @@
     {#if view === "down"}
       <p>{reason}</p>
       {#if look}<AskAgain slug={game.slug} {look} />{/if}
-    {:else if view !== "off"}
-      {#if waiting}
+    {:else}
+      {#if waiting && view !== "off"}
         <div class="group" role="status">
           {#if game.state === "live"}<h2>{w.state.held}</h2>{/if}
           <p>{waiting}</p>
@@ -63,16 +78,16 @@
       {/if}
       {#if view === "waiting"}
         <a href={resolve(base + "/check")}>{r.edit}</a>
-      {:else}
+      {:else if view !== "off"}
         <HeldChanges {game} />
-        <nav class="tiles">
-          {#each rooms as [icon, title, hint, path] (path)}
-            <a class="panel tile" href={resolve(path)}>
-              <Icon name={icon} /><span class="group"><b>{title}</b><span class="hint">{hint}</span></span><Icon name="next" />
-            </a>
-          {/each}
-        </nav>
       {/if}
+      <nav class="tiles">
+        {#each rooms as [icon, title, hint, path] (path)}
+          <a class="panel tile" href={resolve(path)}>
+            <Icon name={icon} /><span class="group"><b>{title}</b><span class="hint">{hint}</span></span><Icon name="next" />
+          </a>
+        {/each}
+      </nav>
     {/if}
   </div>
   {#if game.state === "live"}

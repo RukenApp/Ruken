@@ -64,7 +64,7 @@ async function hide(kind: Kind) {
 }
 const thinking = (meanwhile: () => Promise<unknown>): Decisions => ({ name: "fake", decide: async ask => { await meanwhile(); return createFakeDecisions().decide(ask); } });
 /** What waits in Held, as Rae sees it. */
-const queue = (query = "", client?: unknown) => inside(() => staffLoad({ params: {}, locals: { root: { files: new MemoryFileStore(), play: {} }, viewer: { userId: rae }, staff: { userId: rae, job: "checker", ticks: [] } } } as never, "reports",
+const queue = (query = "", client?: unknown) => inside(() => staffLoad({ params: {}, locals: { root: { files: new MemoryFileStore(), looks: { postLockSince: null }, play: {} }, viewer: { userId: rae }, staff: { userId: rae, job: "checker", ticks: [] } } } as never, "reports",
   access => heldQueue(access, new URL("https://example.test/staff/held" + query))), client) as Promise<HeldQueue>;
 /** Waits until this many wait for a row that something else holds. */
 async function waiting(count: number) {
@@ -95,7 +95,7 @@ async function write(kind: Kind, changedAt?: Date) {
   await db.$transaction(tx => wantLook(tx, createFakeLooker(), { kind, thingId: POSTS[kind].id, personId: writer, at: new Date() }));
 }
 /** Has our AI look at what is new, and answers how many it took. */
-const lookNew = () => inside(() => sweepLooks({ looker: createFakeLooker(), looks: { saidKey: new Uint8Array(32) }, files: new MemoryFileStore() }));
+const lookNew = () => inside(() => sweepLooks({ looker: createFakeLooker(), looks: { saidKey: new Uint8Array(32), postLockSince: null }, files: new MemoryFileStore() }));
 /** Has it hide a new one by itself, and answers its open row. */
 async function hideNew(kind: Kind) {
   await write(kind);

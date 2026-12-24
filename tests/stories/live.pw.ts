@@ -33,7 +33,6 @@ for (const [button, state, how, saved] of [
   ["Google Pay", "paying", "google", undefined],
   ["Add a card", "formLoading", "", undefined],
   ["Pay with crypto", "walletPick", "", undefined],
-  ["Pay $2.99", "formLoading", "", undefined],
   ["Pay $2.99", "paying", "saved", "Visa ending 4242"],
 ] as const)
   test(`on the Buy card, ${button}${saved ? " with a saved card" : ""} moves the machine to ${state}`, async ({ page }) => {
@@ -44,6 +43,14 @@ for (const [button, state, how, saved] of [
     await expect(demo).toHaveAttribute("data-how", how);
     await expect(page.locator("#storybook-root .buy")).toHaveAttribute("data-state", state);
   });
+
+test("on the Buy card, nothing looks like it pays until there is something to pay with", async ({ page }) => {
+  const pay = page.getByRole("button", { name: "Pay $2.99" });
+  await open(page, "BuyCard, driven by the machine");
+  await expect(pay).toBeDisabled();
+  await open(page, "BuyCard, driven by the machine, with a saved card");
+  await expect(pay).toBeEnabled();
+});
 
 test("ClipPlayer preloads at zero and loops only the active clip without a second Sound button", async ({ page }) => {
   await open(page, "ClipPlayer, next clip");

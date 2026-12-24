@@ -101,6 +101,7 @@
 <Story asChild name="PriceList, picked"><Stage column><PriceList label="Price" {prices} picked="$1.99" hint="You get about $1.14 from each $1.99 sale. Card fees and tax come off first, then you keep 70%." oncountries={() => {}} /></Stage></Story>
 <Story asChild name="PriceList, around the world" tags={["display"]}><Stage column><PriceList label="Price" {prices} countries={world} /></Stage></Story>
 <Story asChild name="Calendar, one day"><Stage column><Calendar label="Pick a day" shown="2026-12" from="2026-12-18" first="2026-12-12" /></Stage></Story>
+<Story asChild name="Calendar, with a last day"><Stage column><Calendar label="Pick a day" shown="2026-12" from="2026-12-18" first="2026-12-12" last="2026-12-23" /></Stage></Story>
 <Story asChild name="Calendar, sale days"><Stage column><Calendar label="Pick the sale days" shown="2026-12" from="2026-12-12" to="2026-12-15" range first="2026-12-12" /></Stage></Story>
 <Story asChild name="TimePicker, none picked"><Stage column><TimePicker label="Starts at" zone="Central Time" /></Stage></Story>
 <Story asChild name="TimePicker, picked"><Stage column><TimePicker label="Starts at" hour="12" minute="00" half="pm" zone="Central Time" /></Stage></Story>

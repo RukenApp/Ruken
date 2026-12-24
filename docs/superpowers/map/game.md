@@ -32,6 +32,16 @@ Only here:
 | **HelpAskCard** | "Get help from <maker>": pick what it's about, say what happened, send | `#helpp` |
 | **ThemeEditor** | "Make it yours": more colours, swap colours, title font, banner picture, Save my page | `.edit-panel` (`#edit`) |
 
+## What Slice 9 built
+
+- The tile on the game page is `StoreTile`, and `/g/<game>/store` is `StorePage`. `?buy=<extra's code>` opens the card on one extra, so signing in, joining and the age check can come back to it.
+- **ExtraRow** and **PassBox** are one component, `ExtraRow`: the pass is the first row, larger. A row says a price with Buy, `Yours`, a price alone, or that the season is over.
+- Buy is `BuyFlow` with the Payment machine of [components.md](components.md#payment). It pays with a new card or crypto. Both are made up on a preview.
+- **While nobody can buy, which is so in production, there is no store:** no tile, no price, and the page is `404`. Someone who owns an extra keeps it and sees it in `/me/owned`. A game with nothing to sell has no tile either. While buying is off for a bit, or Ruken turned one game's store off, a preview says so and sells nothing.
+- **AchievementRow** says a percent from the 50th player on, `Fewer than 10 have it` below ten, and `New` before that. A retired one stays only with whoever earned it.
+
+**Drawn, not built:** saved cards, `.apay`, the phone apps' prices and `site.html#storebuy` (Slice 11 or the paid-launch card), and bundles and sales.
+
 ## State machines
 
 ### The page itself

@@ -10,7 +10,7 @@ import { may, roomsOf, type Power } from "../jobs.ts";
 import { askLimit, careWaiting, countOf, heldWaiting, keepQuestion, linesSince, MANY_LOOKS, notLookedOver, ownerAway, purgeWaits, reportsWaiting, stillHere, team, type Count } from "../repository.ts";
 import { resting, restAfter, spotsLeft } from "./ai.ts";
 import { looksToAnswer } from "./appeals.ts";
-import { banAsks, limitAsks, refundAsks, signUpAsks } from "./asks.ts";
+import { banAsks, limitAsks, refundAsks, switchAsks } from "./asks.ts";
 import { QUESTION_LONGEST, type AskAnswer, type DeskRow, type DeskView } from "./desk.browser.ts";
 import { looksLately, lostToOwner } from "./owner.ts";
 import { refusal } from "./record.ts";
@@ -27,8 +27,10 @@ const COUNTS: { id: DeskRow["id"]; power: Power; href: string; count: (access: A
   { id: "owner", power: "owner", href: "/staff/owner", count: async access =>
     ({ n: (await limitAsks(access)).length + lostToOwner(await team()).length, since: null }) },
   { id: "asks", power: "ban_yes", href: "/staff/safety", count: async access => countOf(answers(await banAsks(access)).map(({ at }) => at)) },
-  { id: "games", power: "to_check", href: "/staff/games", count: async ({ checks, userId }): Promise<Count> =>
-    countOf((await checks.list(userId)).waiting.filter(({ decided }) => !decided).map(({ since }) => since)) },
+  { id: "games", power: "to_check", href: "/staff/games", count: async ({ checks, userId }): Promise<Count> => {
+    const games = (await checks.list(userId)).waiting.filter(({ decided }) => !decided);
+    return countOf([...games, ...await checks.listings(userId)].map(({ since }) => since));
+  } },
   { id: "reports", power: "reports", href: "/staff/reports", count: reportsWaiting },
   { id: "held", power: "reports", href: "/staff/held", count: heldWaiting },
   { id: "appeals", power: "reports", href: "/staff/reports/look-again", count: async access => ({ n: await looksToAnswer(access), since: null }) },
@@ -81,7 +83,7 @@ export async function deskRoom(access: Access): Promise<DeskView> {
   const { staff } = access, now = new Date(systemClock.epochMs());
   const rows = await Promise.all(COUNTS.filter(({ power }) => may(staff.job, staff.ticks, power))
     .map(async ({ id, href, count }): Promise<DeskRow> => ({ id, href, ...await count(access, now) })));
-  return { now: now.getTime(), rows: rows.filter(({ n }) => n), asks: answers([...await signUpAsks(access), ...await refundAsks(access)]), rest: await askRests(access, now),
+  return { now: now.getTime(), rows: rows.filter(({ n }) => n), asks: answers([...await switchAsks(access), ...await refundAsks(access)]), rest: await askRests(access, now),
     away: await awayFor(access, now), watch: await watchFor(access, now), solo: staff.solo };
 }
 

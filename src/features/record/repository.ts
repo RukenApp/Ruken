@@ -78,6 +78,16 @@ export const openedSince = async (db: Tx, gameId: string, since: Date) =>
 export const wasShown = async (db: Tx, caseId: string, actorId: string) =>
   !!await db.staffRecord.count({ where: { action: "child_safety.show", subjectKind: "child_safety", subjectId: caseId, actorId } });
 
+/**
+ * Whether this person opened a game to play it since then, or opened it from one `listing` that waits in it. A game that isn't
+ * out is played in the version that waits, so that line is about the game and names the listing.
+ */
+export const playedBy = async (db: Tx, actorId: string, since: Date, gameId: string, listing?: string) => {
+  const game = { action: "game.look", subjectKind: "game", subjectId: gameId };
+  return !!await db.staffRecord.count({ where: { actorId, at: { gte: since },
+    ...listing ? { OR: [{ action: "listing.look", subjectId: listing }, { ...game, detail: { path: ["listing"], equals: listing } }] } : game } });
+};
+
 /** Whether the send-back made at this moment was Ruken AI's own. */
 export const sentBackByAi = async (db: Tx, gameId: string, at: Date) =>
   !!await db.staffRecord.count({ where: { action: "game.send_back", subjectKind: "game", subjectId: gameId, at, aiCallId: { not: null } } });

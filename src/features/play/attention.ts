@@ -1,4 +1,4 @@
-import { BEAT_EVERY_MS } from "./time.ts";
+import { BEAT_EVERY_MS } from "../../lib/play-beat.ts";
 
 // Whether a person is playing, as the page can tell (spec 4.2): the tab is showing, the game's box is on screen and the
 // game has the focus. The page looks once a second; a stretch counts as attentive only when every look was. Pure,

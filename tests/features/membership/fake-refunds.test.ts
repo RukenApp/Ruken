@@ -1,26 +1,21 @@
 import { expect, it } from "bun:test";
 import { fakeRefunds } from "../../../src/features/membership/fake-refunds.ts";
 import { refundsOf } from "../../../src/features/membership/membership.ts";
-import { TestClock } from "../../support/test-clock.ts";
 
 const auth = { baseURL: "https://example.test", secret: "test" };
+/** One payment that went back with the key `one`, one that did not, and nothing else. */
+const rows = { payment: async (id: string) => id === "back" ? { membershipRefunds: [{ id: "one" }] } : id === "kept" ? { membershipRefunds: [] } : null };
 
-it("has two made-up payments, and gives each one back once", async () => {
-  const fake = fakeRefunds(new TestClock("2026-12-23T12:00:00Z")), ids = async () => (await fake.payments("ada")).map(({ id }) => id);
-  expect(await fake.payments("ada")).toEqual([
-    { id: "pay-2-ada", paidAt: new Date("2026-12-15T12:00:00Z"), cents: 999 }, { id: "pay-1-ada", paidAt: new Date("2026-11-15T12:00:00Z"), cents: 999 },
-  ]);
-  expect(await fake.refund("pay-2-ada", "one")).toBe("refunded");
-  expect(await fake.refund("pay-2-ada", "one")).toBe("refunded");
-  expect(await fake.refund("pay-2-ada", "two")).toBe("already");
-  expect(await ids()).toEqual(["pay-1-ada"]);
-  expect(await fake.refund("nothing", "one")).toBe("refused");
-  expect((await fake.payments("bo")).length).toBe(2);
+it("sends a payment back once, however often it is asked with one key, and never for another", async () => {
+  const fake = fakeRefunds(rows as never);
+  expect(await fake.refund("kept", "two")).toBe("refunded");
+  expect(await fake.refund("back", "one")).toBe("refunded");
+  expect(await fake.refund("back", "two")).toBe("already");
+  expect(await fake.refund("nobody's", "one")).toBe("refused");
 });
 
-it("is off in production, with no payments and nothing given back", async () => {
-  const off = refundsOf({ auth: { ...auth, production: true } });
-  expect([off.name, await off.payments("cy"), await off.refund("pay-2-cy", "one")]).toEqual(["off", [], "refused"]);
-  const fake = refundsOf({ auth: { ...auth, production: false } });
-  expect([fake.name, (await fake.payments("cy")).length]).toEqual(["fake", 2]);
+it("is off in production, whatever else is set", async () => {
+  const off = refundsOf({ auth: { ...auth, production: true } }, rows as never);
+  expect([off.name, await off.payments("cy"), await off.refund("kept", "one")]).toEqual(["off", [], "refused"]);
+  expect(refundsOf({ auth: { ...auth, production: false } }, rows as never).name).toBe("fake");
 });

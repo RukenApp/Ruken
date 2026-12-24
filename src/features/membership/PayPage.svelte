@@ -1,7 +1,7 @@
 <!-- Xbox Game Pass checkout. Only the preview provider uses local card fields. -->
 <script lang="ts">
   import { onMount, tick, untrack } from "svelte";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { waitOrLeave } from "../../lib/machines/budget.ts";
   import { payment, type PaymentState } from "../../lib/machines/payment.ts";
   import Button from "../../lib/ui/Button.svelte";
   import CardForm from "../../lib/ui/CardForm.svelte";
@@ -64,7 +64,7 @@
     try {
       const response = await fetch("/api/membership/checkout", {
         method: "POST", headers: { "content-type": "application/json" },
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(WAIT_BUDGET_MS)]),
+        signal: waitOrLeave(controller.signal),
         body: JSON.stringify({ idempotencyKey: key, next, ...values }),
       });
       if (response.status === 401) {

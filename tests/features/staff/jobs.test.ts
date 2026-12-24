@@ -110,7 +110,7 @@ it("lists the rooms each job may open, and what a tick adds", () => {
 it("knows the room of every staff address", () => {
   for (const room of Object.keys(ROOMS) as (keyof typeof ROOMS)[]) expect(roomAt(roomAddress(room))).toBe(room);
   for (const [address, room] of [
-    ["/staff/accounts/[id=id]", "find"], ["/staff/games/[slug]", "games"], ["/staff/reports/page/[handle]", "reports"],
+    ["/staff/accounts/[id=id]", "find"], ["/staff/games/[slug]", "games"], ["/staff/store/[listing=id]", "games"], ["/staff/reports/page/[handle]", "reports"],
     ["/staff/people/[id=id]", "people"], ["/staff/how/[page]", "how"], ["/staff", undefined], [null, undefined],
   ] as const) expect(roomAt(address), String(address)).toBe(room);
 });

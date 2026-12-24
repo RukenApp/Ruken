@@ -1,6 +1,7 @@
 <!-- Xbox Game Pass activity list, studio.html#s-inbox -->
 <script lang="ts">
   import { resolve } from "$app/paths";
+  import type { PathnameWithSearchOrHash } from "$app/types";
   import Button from "../../lib/ui/Button.svelte";
   import Chips from "../../lib/ui/Chips.svelte";
   import Face from "../../lib/ui/Face.svelte";
@@ -76,10 +77,19 @@
   {#if inbox && notices.length}
     <div class="panel group" data-news>
       <h2>{w.filters.news}</h2>
-      {#each notices as { id, kind, at, fresh } (id)}
+      {#each notices as one (one.id)}
+        {@const { fresh } = one}
+        {@const time = ago(Date.parse(inbox.asOf) - Date.parse(one.at))}
         <div class="told">
-          <Row title={Object.hasOwn(w.told, kind) ? w.told[kind] : w.toldOther} line={ago(Date.parse(inbox.asOf) - Date.parse(at))} {fresh}
-            icon={kind.startsWith("message") ? "flag" : kind === "appeal_changed" ? "check" : "info"} />
+          {#if one.kind === "listing"}
+            {@const { why } = one}
+            {#snippet below()}{why}{/snippet}
+            <Row href={one.opens ? resolve(`/make/${one.slug}/${one.opens}?inbox` as PathnameWithSearchOrHash) : undefined} title={one.accepted ? w.passed(one.name) : w.sentBack(one.name)} line={w.line(one.game, time)} {fresh}
+              icon={one.accepted ? "check" : "info"} below={why ? below : undefined} />
+          {:else}
+            <Row title={Object.hasOwn(w.told, one.kind) ? w.told[one.kind] : w.toldOther} line={time} {fresh}
+              icon={one.kind.startsWith("message") ? "flag" : one.kind === "appeal_changed" ? "check" : "info"} />
+          {/if}
         </div>
       {/each}
     </div>
@@ -92,6 +102,8 @@
   .studio a :global(.row) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-2); }
   .told :global(.mark) { width: var(--face-small); height: var(--face-small); }
   .told :global(.row) { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-2); }
+  .told :global(a.row) { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .told :global(.below) { overflow-wrap: anywhere; font-size: var(--text-sm); }
   .studio :is(a, .told) :global(.words) { grid-template-columns: minmax(0, 1fr); }
   .studio a :global(.value) { color: var(--pay-light); font-weight: var(--weight-strong); }
   @media (max-width: 37.5rem) {

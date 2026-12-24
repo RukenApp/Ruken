@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
 import { GAMES, seed, STUDIO_GAMES } from "../../../scripts/seed-preview.ts";
 import { purgeDueAccounts } from "../../../src/features/accounts/deletion.ts";
 import { createChecks } from "../../../src/features/checks/checks.ts";
@@ -13,7 +13,7 @@ import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
-import { atWork } from "../../support/press.ts";
+import { atWork, played } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
@@ -25,12 +25,16 @@ const origin = "http://localhost:5173", NEW_FILES = "seed-pull-new-files", DAY =
 type Who = (typeof people)[number];
 const root = { ai: { decisions: createOffDecisions(), writer: createOffWriter() }, files: new MemoryFileStore(), bans: { phoneKey: new Uint8Array(32) },
   play: { siteOrigin: "https://example.test", gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" } } as unknown as App.Locals["root"];
-let database: TestDatabase, db: TestDatabase["prisma"], here: Record<Who, Awaited<ReturnType<typeof atWork>>>;
+let seeded: TestDatabase, database: TestDatabase, db: TestDatabase["prisma"], here: Record<Who, Awaited<ReturnType<typeof atWork>>>;
 
+beforeAll(async () => {
+  seeded = await startTestDatabase();
+  await seed(seeded.prisma as unknown as PrismaClient);
+}, 60_000);
+afterAll(async () => { await seeded?.stop(); });
 beforeEach(async () => {
-  database = await startTestDatabase();
+  database = await startTestDatabase(seeded);
   db = database.prisma;
-  await seed(db as unknown as PrismaClient);
   await db.staffMember.updateMany({ data: { endedAt: new Date() } });
   await db.appeal.deleteMany();
   await db.moderationNotice.deleteMany();
@@ -71,7 +75,9 @@ const event = (who: Who, params: object, request?: Request) => ({ request, url: 
 const json = (method: string, body: object) => new Request(origin, { method, body: JSON.stringify(body), headers: { origin, "content-type": "application/json", "Idempotency-Key": crypto.randomUUID() } });
 /** A call on a game in To check. */
 async function decide(who: Who, slug: string, order: object) {
-  const { POST } = await import("../../../src/routes/api/staff/games/[slug]/+server.ts"), version = revision(await checks(c => c.gameForReview(who, slug)));
+  const { POST } = await import("../../../src/routes/api/staff/games/[slug]/+server.ts"), game = await checks(c => c.gameForReview(who, slug)), version = revision(game);
+  // Whoever lets one in has played it as it is now.
+  if ("do" in order && order.do === "accept") await played(db, { kind: "game", id: game.id }, [who], new Date(Math.max(Date.now(), Number(game.pendingSince), Number(game.changedAt))));
   return (await inside(() => POST(event(who, { slug }, json("POST", { ...order, version }))))).status;
 }
 const sendBack = (who: Who, part = "files", reason = "ads") => decide(who, live.slug, { do: "send-back", parts: [{ part, reason }] });

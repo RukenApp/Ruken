@@ -2,10 +2,14 @@ import { expect, it, mock, spyOn } from "bun:test";
 import { readFileSync } from "node:fs";
 import { address } from "../../support/worker.ts";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { mayLockPosts } from "../../../src/features/looks/looks.ts";
+import { PRIVACY_CHANGED } from "../../../src/features/pages/changed.ts";
 import { SEEDED_QUESTIONS } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { UNSAFE_TEST_HOST } from "../../../src/lib/server/link-check.ts";
+import { POST_LOCK_SINCE } from "../../../src/lib/server/post-lock.ts";
 import type { AppRoot } from "../../../src/lib/server/root.ts";
+import { pickLegalWords } from "../../../src/lib/words/legal/index.ts";
 
 it("reads the connection address in the request that first queries the shared client", async () => {
   // Bun runs the Node client. The Worker client expects workerd to supply compiled Wasm.
@@ -191,6 +195,18 @@ it("derives the seal's key and the banned phones' key from the auth secret, each
     if (before === undefined) delete bindings.BETTER_AUTH_SECRET;
     else bindings.BETTER_AUTH_SECRET = before;
   }
+});
+
+it("lets nobody lock a post until the live Privacy page says what that keeps, in production and on a preview", async () => {
+  const { rootOf } = await import("../../../src/lib/server/root.ts");
+  for (const production of [true, false]) expect(mayLockPosts(rootOf("https://ruken.io", production).root.looks)).toBe(POST_LOCK_SINCE !== null);
+  expect([null, "2027-01-31"].map(postLockSince => mayLockPosts({ postLockSince }))).toEqual([false, true]);
+
+  const waiting = readFileSync("src/lib/words/legal/en.ts", "utf8").includes("NOT LIVE YET (words that could harm a child)");
+  expect(POST_LOCK_SINCE !== null).toBe(!waiting && /a talk or a reply that could harm a child/.test(JSON.stringify(pickLegalWords("en").privacy)));
+  if (POST_LOCK_SINCE === null) return;
+  expect(new Date(POST_LOCK_SINCE).toISOString().slice(0, 10)).toBe(POST_LOCK_SINCE);
+  expect(PRIVACY_CHANGED.toISOString().slice(0, 10) >= POST_LOCK_SINCE).toBe(true);
 });
 
 it("makes no key from an empty secret, and still builds the rest of the root", async () => {
