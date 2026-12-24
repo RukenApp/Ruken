@@ -268,7 +268,7 @@ it("adds only new objects, changes a row only as drawn, refuses to drop rows, re
       for (const change of goes) await tries(full, start + update(table, { ...along, ...change }));
       for (const change of [...Object.entries(others[table]!).map(([column, value]): Change => ({ [column]: value })), ...not].filter(one => !same(one)))
         await expect(tries(full, start + update(table, { ...along, ...change })), `${table} ${name}: ${JSON.stringify(change)}`)
-          .rejects.toMatchObject(table === "ChannelAsk" ? { code: "23001" } : { constraint: expect.stringMatching(`^${table}_(?:moves|unlinked_check|channel_check)$`) });
+          .rejects.toMatchObject(table === "ChannelAsk" ? { code: "23001" } : { constraint: expect.stringMatching(new RegExp(`^${table}_(?:moves|unlinked_check|channel_check)$`)) });
     }
 
     // What stays can't be deleted. A trip out can, and a channel once no stream names it.
