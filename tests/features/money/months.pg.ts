@@ -108,8 +108,8 @@ describe("closing a month", () => {
     expect(await states()).toEqual({ "2027-03": "closed", "2027-04": "closed" });
   });
 
-  it("asks about the payments of a month that is due first, and only then", async () => {
-    // By their hashes, both of April are before both of March on either day.
+  it("asks about the payments of a month that is due first, until its 10th, and only then", async () => {
+    // By its hash, one of April is before both of March on each of these days.
     const first = async (now: string) => {
       await books.clear();
       await member("2027-03-05");
@@ -121,6 +121,8 @@ describe("closing a month", () => {
     };
     expect(await first("2027-04-07T09:17:00Z")).toEqual(["pay-apr2", "pay-apr3"]);
     expect(await first("2027-04-08T09:17:00Z")).toEqual(["pay-mar3", "pay-mar2"]);
+    expect(await first("2027-04-10T04:59:59Z")).toEqual(["pay-mar2", "pay-mar3"]);
+    expect(await first("2027-04-10T05:00:00Z")).toEqual(["pay-apr2", "pay-apr3"]);
   });
 
   it("says when there was no time to close a month that is due", async () => {
