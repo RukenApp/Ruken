@@ -18,7 +18,8 @@ function serve(files: MemoryFileStore, key: string, headers: Record<string, stri
       if (key !== preview) return { id: "live" };
       return where.state || (where.makerUserId && where.makerUserId !== "maker") ? null : { id: "preview" };
     },
-  }, mediaCheck: { findUnique: async () => null }, pageTakedown: { findFirst: async () => null }, childSafetyCase: { findMany: async () => [] } }) as never, () => {});
+  }, mediaCheck: { findUnique: async () => null }, pageTakedown: { findFirst: async () => null }, childSafetyCase: { findMany: async () => [] },
+    gameExtra: { count: async () => 0 }, extraDraft: { count: async () => 0 } }) as never, () => {});
   return handle({ event: {} as never, resolve: async () =>
     (method === "HEAD" ? HEAD : GET)({ request, params: { key }, locals: { viewer, root: { files } } } as never) });
 }

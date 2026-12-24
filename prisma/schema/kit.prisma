@@ -1,0 +1,86 @@
+// What a running game reports, and the achievements a maker is still working on (slice 9). An accepted achievement and who
+// earned it are in games.prisma. Every foreign key is Restrict.
+
+/// Where a maker's extra or achievement stands before a person at Ruken has accepted it.
+enum DraftState {
+  draft
+  waiting
+  sent_back
+}
+
+enum SignalKind {
+  stat
+  event
+}
+
+/// A new achievement, or a change to one that is out (`achievementId`). No player ever reads this table. `version` goes up with
+/// each send.
+/// SQL: CHECKs "AchievementDraft_code_check", "AchievementDraft_words_check" (40 and 80) and "AchievementDraft_sent_check" (one
+/// that was sent is whole).
+model AchievementDraft {
+  id            String     @id @default(cuid(2))
+  gameId        String
+  achievementId String?    @unique
+  code          String
+  title         String
+  /// Null until the maker answers.
+  description   String?
+  hidden        Boolean    @default(false)
+  state         DraftState @default(draft)
+  version       Int        @default(0)
+  sentAt        DateTime?  @db.Timestamptz
+  createdAt     DateTime   @default(now()) @db.Timestamptz
+  updatedAt     DateTime   @updatedAt @db.Timestamptz
+
+  game        Game             @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  achievement GameAchievement? @relation(fields: [achievementId], references: [id], onDelete: Restrict)
+
+  @@unique([gameId, code])
+}
+
+/// A stat or an event that a maker lets the game report. SQL: CHECKs "GameSignal_code_check" and "GameSignal_name_check" (40).
+model GameSignal {
+  id            String     @id @default(cuid(2))
+  gameId        String
+  kind          SignalKind
+  code          String
+  name          String
+  lowerIsBetter Boolean    @default(false)
+  stopped       Boolean    @default(false)
+  createdAt     DateTime   @default(now()) @db.Timestamptz
+
+  game   Game          @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  stats  PlayerStat[]
+  events PlayerEvent[]
+
+  @@unique([gameId, kind, code])
+}
+
+/// One person's best value. SQL: CHECK "PlayerStat_best_check" (a billion either way).
+model PlayerStat {
+  signalId String
+  userId   String
+  best     Int
+  at       DateTime @db.Timestamptz
+
+  signal GameSignal @relation(fields: [signalId], references: [id], onDelete: Restrict)
+  user   User       @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([signalId, userId])
+  @@index([userId])
+}
+
+/// How often something happened for one person on one Chicago day. Kept only with their yes to "Shows what people like".
+/// SQL: CHECK "PlayerEvent_times_check" (above 0).
+model PlayerEvent {
+  signalId String
+  userId   String
+  day      DateTime @db.Date
+  times    Int      @default(1)
+
+  signal GameSignal @relation(fields: [signalId], references: [id], onDelete: Restrict)
+  user   User       @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([signalId, userId, day])
+  @@index([userId])
+}

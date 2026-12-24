@@ -18,7 +18,7 @@
 // the pad itself, and only the menu press counts here.
 
 import { pressesAt, type PadMemory, type PadPress, type PadReading } from "./gamepad.ts";
-import { inRow, nextBox, type Box, type Way } from "./pad-moves.ts";
+import { inLine, inRow, nextBox, type Box, type Way } from "./pad-moves.ts";
 
 /** Sent on the window when the gamepad asks for Ruken's menu over a game. */
 export const PAD_MENU = "rk-pad-menu";
@@ -276,6 +276,29 @@ function startingControl(where: Element | Document): HTMLElement | null {
   );
 }
 
+/**
+ * On a short screen a card's list can show the top of its first item and none of its buttons, so nothing in it counts as on
+ * screen. The one nearest to what the list shows, of a list that lies between two controls of the same card, or null.
+ */
+function hiddenBetween(from: Element, to: Element, card: Element, controls: HTMLElement[]): HTMLElement | null {
+  const middle = (element: Element) => {
+    const { top, bottom } = element.getBoundingClientRect();
+    return (top + bottom) / 2;
+  };
+  const [above, below] = [middle(from), middle(to)].sort((a, b) => a - b) as [number, number];
+  let best: HTMLElement | null = null;
+  let least = Infinity;
+  for (const control of controls) {
+    const list = scrollerOf(control);
+    if (list === null || !card.contains(list) || list.contains(from) || list.contains(to)) continue;
+    const at = middle(list);
+    if (at <= above || at >= below) continue;
+    const off = Math.abs(middle(control) - at);
+    if (off < least) [best, least] = [control, off];
+  }
+  return best;
+}
+
 /** Offers a key to the screen, as if it were pressed on the focused control. True when the screen took it. */
 function offerKey(key: string): boolean {
   const target = document.activeElement ?? document.body;
@@ -383,12 +406,24 @@ export function startPad(options: PadOptions): () => void {
       way,
     );
     const target = shown[index];
+    // One on screen that stands off to the side, while the next one straight on is below the fold and nearer: the page scrolls to
+    // that one, or the focus would go to and fro between two columns and never reach the foot of its own.
+    if (target !== undefined && (way === "up" || way === "down") && !inLine(box, place(target)) && !leaves(from, target, way)) {
+      const next = others.filter((control) => pinnedIn(control) === layer && scrollerOf(control) === scrollerOf(from) &&
+        inLine(box, place(control)) && !onScreen(control) && !covered(control));
+      const nearest = [target, ...next][nextBox(box, [target, ...next].map(place), way)]!;
+      if (nearest !== target) {
+        focusOn(nearest);
+        return;
+      }
+    }
     // A move stays in its part of the screen while that part has more that way, even scrolled out of sight: down goes
     // on through a long page before it drops to the pinned bar, and up through a list of results before the search box.
     // From one pinned part to the next one that way (the bar up to the cookie card just above it), the move goes there:
-    // the screen behind both is not between them.
-    if (target !== undefined && pinned(from) && pinned(target)) {
-      focusOn(target);
+    // the screen behind both is not between them. A list in an open card is, between its title row and its buttons.
+    if (target !== undefined && layer !== null && pinned(target)) {
+      const listed = pinnedIn(target) === layer && (way === "up" || way === "down") ? hiddenBetween(from, target, layer, others) : null;
+      focusOn(listed ?? target);
       return;
     }
     if (target !== undefined && leaves(from, target, way)) {

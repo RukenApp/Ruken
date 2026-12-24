@@ -35,6 +35,11 @@ export async function pageHasSettled(page: Page, root = "[data-state]"): Promise
   });
 }
 
+/** Stops the page's own clock (`page.clock.install`), a second on, until the test moves it. It can't be stopped in the past, so
+ * where a slow computer let that second go by, it is asked again. */
+export const stopClock = (page: Page) =>
+  expect(async () => page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))).toPass({ timeout: WAIT_BUDGET_MS });
+
 /** Runs `work` while no other journey holds `name`, for what the whole site has only one of. A turn may last as long as one test. */
 export const inTurn = <T>(db: PrismaClient, name: string, work: () => Promise<T>): Promise<T> => db.$transaction(async turn => {
   await turn.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${"journey:" + name}, 0))`;

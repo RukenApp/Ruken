@@ -10,23 +10,27 @@
   import { send } from "../actions/actions.browser.ts";
   import AIFinding from "./AIFinding.svelte";
   import { leadOf } from "./finding.ts";
+  import HarmLine from "./HarmLine.svelte";
   import { lockPost } from "./lock.ts";
   import LockButton from "./LockButton.svelte";
   import PressError from "./PressError.svelte";
   import type { FlaggedPost, OnPostAsk, PostAsk } from "./rooms/held.browser.ts";
-  import { waited } from "./views.ts";
+  import { postAddress, waited } from "./views.ts";
 
-  type Phase = "rest" | "saving" | "failed" | "limited" | "left" | "down" | "locked" | "gone";
+  type Phase = "rest" | "saving" | "failed" | "limited" | "left" | "down" | "locked" | "waits" | "gone";
   type Action = "leave-up" | "take-down";
-  let { post, now, owner, sample, onask }: {
-    post: FlaggedPost; now: number; /** The Owner looks, who reports it themselves. */ owner: boolean; sample?: Phase; onask: OnPostAsk;
+  let { post, now, owner, locks, sample, onask }: {
+    post: FlaggedPost; now: number; /** The Owner looks, who reports it themselves. */ owner: boolean; /** Staff can lock a post. */ locks: boolean; sample?: Phase; onask: OnPostAsk;
   } = $props();
+  const stop = $props.id();
   const { locale } = getWords(), staff = pickStaffWords(locale), { held: w, shell } = staff;
   let phase = $state<Phase>(untrack(() => sample ?? "rest")), going = $state<Action | "lock">("leave-up");
   /** What was decided. The buttons that held the focus are gone, so it takes it. */
   let said = $state<HTMLElement>(), opener: HTMLElement | undefined;
-  const over = $derived({ left: w.flags.left, down: w.flags.down, locked: owner ? w.lockedOwner : w.locked, gone: w.gone }[phase as string]);
+  const over = $derived({ left: w.flags.left, down: w.flags.down, locked: owner ? w.lockedOwner : w.locked, waits: owner ? w.lockWaitsOwner : w.lockWaits, gone: w.gone }[phase as string]);
   const lead = $derived(leadOf(post.ai));
+  /** With no words there is nothing that could harm a child. */
+  const says = $derived(!!(post.words || post.title)), warned = $derived(says && !locks ? stop : undefined);
   const stateOf = (action: typeof going) => phase !== "saving" ? "rest" : going === action ? "busy" : "disabled";
   let pending: { body: string; key: string } | undefined;
 
@@ -80,10 +84,11 @@
       <small><time datetime={post.since}>{w.flags.looked(waited(post.since, now, locale))}</time></small>
       {#if post.own}<p>{staff.own[post.own]}</p>
       {:else}
+        {#if warned}<HarmLine id={warned} {owner} beside="post" address={postAddress(post)} />{/if}
         {#if phase === "failed" || phase === "limited"}<PressError text={phase === "limited" ? shell.limited : staff.failed} />{/if}
-        {#if post.words || post.title}<LockButton state={stateOf("lock")} onclick={event => ask(event, { lock: w.post(post.name) }, lock)} />{/if}
-        <Button wide variant={lead === "leave" ? "main" : "quiet"} state={stateOf("leave-up")} busyWord={shell.saving} onclick={event => { opener = event.currentTarget as HTMLElement; decide("leave-up", null); }}>{staff.leave}</Button>
-        <Button wide variant={lead === "down" ? "main" : "quiet"} state={stateOf("take-down")} busyWord={shell.saving} onclick={take}>{staff.down}</Button>
+        {#if says && locks}<LockButton state={stateOf("lock")} onclick={event => ask(event, { lock: w.post(post.name) }, lock)} />{/if}
+        <Button wide aria-describedby={warned} variant={lead === "leave" ? "main" : "quiet"} state={stateOf("leave-up")} busyWord={shell.saving} onclick={event => { opener = event.currentTarget as HTMLElement; decide("leave-up", null); }}>{staff.leave}</Button>
+        <Button wide aria-describedby={warned} variant={lead === "down" ? "main" : "quiet"} state={stateOf("take-down")} busyWord={shell.saving} onclick={take}>{staff.down}</Button>
       {/if}
     {/if}
   </Tile>

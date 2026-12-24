@@ -65,6 +65,7 @@ export async function roomLines(lines: RecordLine[]): Promise<RoomLine[]> {
     ...room === "ai" && detail?.cents !== undefined && { cents: Number(detail.cents) },
     ...action.startsWith("staff.") && { gave: detail?.tick ?? detail?.job },
     reasons: action === "game.send_back" ? Object.entries(detail ?? {}).map(([part, code]) => ({ part, code: String(code) }))
+      : action === "listing.send_back" ? Object.keys(detail ?? {}).map(code => ({ code }))
       : typeof detail?.reason === "string" ? [{ code: detail.reason }] : [],
   } as RoomLine));
 }

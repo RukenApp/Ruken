@@ -1,10 +1,10 @@
-import { reasonsFor, type Fix } from "../checks/checks.browser.ts";
+import { listingReasons, reasonsFor, type Fix } from "../checks/checks.browser.ts";
 import type { StaffWords } from "../../lib/words/staff/index.ts";
 import { pickGetHelpWords } from "../../lib/words/gethelp/index.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { dollars, pageReasons } from "./views.ts";
 import type { RecordLine, RecordShow } from "../record/record.browser.ts";
-import type { AskKind } from "./rooms/asks.browser.ts";
+import { SECOND_YES, type AskKind } from "./rooms/asks.browser.ts";
 
 // What a line of the record says. The screen and the saved file are both made here, so the file can hold nothing more.
 
@@ -40,7 +40,8 @@ export const LONGEST_SEARCH = 80;
  * their unit says what their line holds, and tests/features/staff/record-lines.test.ts fails until they do.
  */
 export const DID = {
-  "game.look": "played", "game.let_in": "gameIn", "game.send_back": "gameBack", "game.take_down": "tookDown",
+  "game.look": "played", "game.let_in": "gameIn", "game.send_back": "gameBack", "game.take_down": "tookDown", "game.store_off": "storeOff", "game.store_on": "storeOn",
+  "listing.look": "played", "listing.accept": "gameIn", "listing.send_back": "gameBack",
   "report.game.leave_up": "leftUp", "report.game.take_down": "tookDown", "report.post.leave_up": "leftUp", "report.post.take_down": "tookDown",
   "report.message.leave_up": "leftUp", "report.message.take_down": "tookDown", "report.page.leave_up": "leftUp", "report.page.take_down": "tookDown",
   "report.take": "took", "record.save": "file",
@@ -55,17 +56,17 @@ export const DID = {
   "ai.ask": "asksAi", "ai.spot_check": "agreedAi", "ai.limit": "limit", "ai.again": "startedAi", "ai.over": "aiOver", "ai.refused": "aiRefused", "ai.stopped": "aiStopped", "switch.off": "switchedOff", "switch.on": "switchedOn",
   "staff.add": "added", "staff.job": "job", "staff.reset": "reset", "staff.pause": "paused", "staff.let_back": "letIn", "staff.alone": "alone", "staff.end": "tookOff",
   "staff.tick": "ticked", "staff.untick": "unticked", "staff.put_back": "returned", "staff.look_over": "agreed",
-  "practice.call": "practised", "how.edit": "page", "how.take": "tookChange", "how.leave": "leftChange", "refund.done": "refund", "refund.ask": "asked", "owner.away": "away",
+  "practice.call": "practised", "how.edit": "page", "how.take": "tookChange", "how.leave": "leftChange", "refund.done": "refund", "refund.also": "refundToo", "refund.refused": "refundNo", "refund.ask": "asked", "owner.away": "away",
 } as const satisfies Record<string, keyof StaffWords["record"]["did"]>;
 /** The other sentence of an action that can be a yes or a no. */
 const DISAGREED: Partial<Record<string, keyof StaffWords["record"]["did"]>> = { "ai.spot_check": "disagreedAi", "staff.look_over": "disagreed", "owner.away": "home" };
 
-/** The kind of ask a line in each room is about. Each kind has a room of its own, as `KINDS` says. */
-export const ASKED_IN: Readonly<Record<string, AskKind>> = { safety: "ban", find: "refund", ai: "ai_limit", set_up: "sign_ups" };
+/** The kind of ask a line in each room is about, as `KINDS` says. An ask in Set up is about a switch, whose name is its kind. */
+export const ASKED_IN: Readonly<Record<string, AskKind>> = { safety: "ban", find: "refund", ai: "ai_limit" };
 const ASKS: readonly string[] = ["ask.make", "ask.refuse", "ask.take_back", "refund.ask"];
 /** What a line about an ask says was asked for, or undefined for any other line. `about` is the person, or the amount of a limit. */
-export function askedFor({ action, room }: Pick<RoomLine, "action" | "room">, about: string, w: StaffWords) {
-  const kind = ASKS.includes(action) ? own(ASKED_IN, room) : undefined;
+export function askedFor({ action, room, about: thing }: Pick<RoomLine, "action" | "room"> & Partial<Pick<RoomLine, "about">>, about: string, w: StaffWords) {
+  const kind = ASKS.includes(action) ? own(ASKED_IN, room) ?? SECOND_YES.find(name => thing?.kind === "switch" && thing.name === name) : undefined;
   const asked = kind && w.record.asks[kind];
   return typeof asked === "function" ? asked(about) : asked;
 }
@@ -81,6 +82,7 @@ function reasonOf({ code, part }: RoomLine["reasons"][number], w: StaffWords, ki
     const said = reasonsFor(part as Fix["part"]).find(reason => reason.code === code)?.staff, named = own(pickMakerWords(w.locale).checks.parts, part)?.[0];
     return said && named && r.onPart(bare(said), named);
   }
+  if (kind === "extra" || kind === "achievement") return listingReasons(kind).find(reason => reason.code === code)?.staff;
   // A page has the reasons members pick from, and a strike a list of its own. The same code can say something else about another thing.
   const first = kind === "page" ? pageReasons(w.locale) : kind === "account" ? w.standing.reasons : {};
   return own<string>(first, code) ?? own(w.reasons, code) ?? own(w.held.reasons, code) ?? own(pickGetHelpWords(w.locale).report.reasons, code);

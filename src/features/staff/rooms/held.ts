@@ -3,6 +3,7 @@ import type { FileStore } from "../../../lib/files/store.ts";
 import { pickMakerWords } from "../../../lib/words/maker/index.ts";
 import { empty, respond } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
+import { mayLockPosts } from "../../looks/looks.ts";
 import { lockHeld, REFUSAL_REASONS, refuseHeld, showHeld } from "../../profiles/profiles.ts";
 import { findingsOf } from "../../record/record.ts";
 import { viewOf } from "../finding.ts";
@@ -55,7 +56,7 @@ export async function heldQueue(access: Access, { searchParams }: URL): Promise<
   const found = new Map((await findingsOf(rows.flatMap(({ kind, aiCallId }) => kind !== "link" && aiCallId ? aiCallId : []))).map(said => [said.callId, viewOf(said)]));
   return {
     posts: withCards && (show === "everything" || show === "posts") ? await hiddenQueue(access) : [], flagged: withCards ? await flaggedQueue(access, show) : { posts: [], labels: [], floods: [], more: false },
-    owner: staff.job === "owner", now: systemClock.epochMs(), show, next: more && last ? last.at.toISOString() + "_" + last.id : null,
+    owner: staff.job === "owner", locks: mayLockPosts(access.looks), now: systemClock.epochMs(), show, next: more && last ? last.at.toISOString() + "_" + last.id : null,
     rows: rows.map(({ id, kind, key, state, why, aiCallId, at, ownerId, owner, link }) => {
       // One that our AI hid was up until then.
       const saw = hid.get(kind + " " + id);

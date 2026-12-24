@@ -31,3 +31,25 @@ it("reads at most 5 MB per file and 50 MB per pull, without charging binary file
     expect(scanFiles(files, answers)).toMatchObject({ flags: ["scan_incomplete"], outsideHosts: [] });
   }
 });
+
+it("lets the kit's own address through, and no other address like it", () => {
+  const flags = (text: string) => scanFiles([file("index.html", text)], { playsOffline: true, connectHosts: [] }).flags;
+  const line = (address: string) => `<script src="${address}"></script>`;
+  const kit = "https://ruken.io/kit.js";
+  for (const text of [line(kit), `<script src='${kit}'></script>`, `<script src=${kit}></script>`,
+    `<script src=${kit} defer></script>`, `<!-- ${kit} -->`, `load(\`${kit}\`)`]) expect(flags(text)).toEqual([]);
+  for (const address of [
+    "http://ruken.io/kit.js", "wss://ruken.io/kit.js", "https://ruken.io", "https://ruken.io/", "https://ruken.io/api/kit.js",
+    kit + "?a=1", kit + "#a", kit + "/more", kit + "on", kit + "\\x2fmore", kit + "&#47;more", "https://ruken.io/KIT.js",
+    "https://ruken.io:8443/kit.js", "https://www.ruken.io/kit.js", "https://ruken.io.example/kit.js", "https://ruken.io@example.com/kit.js",
+  ]) {
+    expect(flags(line(address)), address).toEqual(["unlisted_host", "offline_mismatch"]);
+    expect(flags(line(kit) + line(address)), address).toEqual(["unlisted_host", "offline_mismatch"]);
+  }
+  // A browser takes the line break out of each of these and asks for another address.
+  for (const text of [
+    line(kit + "\n?a=1"), line(kit + " ?a=1"), line(" " + kit + "\n?a=1"), line("\n" + kit + "\t/more"), line(kit + "'?a=1"), line(kit + "<?a=1"),
+    line(kit + ">?a=1"), line(kit + "\x60?a=1"), `<script src='${kit}"?a=1'></script>`, `<script src='${kit}\n?a=1'></script>`,
+    `<script src=${kit}"?a=1></script>`, `<script src=${kit}'></script>`, `<script src=${kit}<a></script>`,
+  ]) expect(flags(text), text).toEqual(["unlisted_host", "offline_mismatch"]);
+});

@@ -8,6 +8,7 @@
   canvas { width: min(100%, 177.77dvh); touch-action: none; }
 </style>
 <canvas width="800" height="450" aria-label="Catch falling stars. Move with the arrow keys, gamepad or touch."></canvas>
+<script src="https://ruken.io/kit.js"></script>
 <script>
   const canvas = document.querySelector("canvas");
   const ctx = canvas.getContext("2d");
@@ -112,17 +113,10 @@
     move(event);
   };
   canvas.onpointermove = event => { if (event.buttons) move(event); };
-  addEventListener("message", ({ source, data }) => {
-    if (source !== parent || data?.ruken !== 1) return;
-    switch (data.type) {
-      case "ruken:pause": paused = true; break;
-      case "ruken:resume": paused = false; break;
-      case "ruken:mute": muted = data.muted === true; break;
-      case "ruken:restart": restart(); break;
-    }
-  });
+  window.ruken?.onpause(value => { paused = value; });
+  window.ruken?.onmute(value => { muted = value; });
+  window.ruken?.onrestart(restart);
   restart();
   requestAnimationFrame(frame);
-  parent.postMessage({ ruken: 1, type: "ruken:ready" }, "*");
 </script>
 </html>
