@@ -97,7 +97,7 @@ it("says which way a code went, only to the one who is signed in", async () => {
   expect(await unpaid.pay.sure(unpaid.viewer, address, { text: true })).toEqual({ outcome: "unsent" });
   expect([texter.last(paid.phoneNumber), texter.last(unpaid.phoneNumber)]).toEqual([null, null]);
   const code = /\b\d{6}\b/.exec(mailed[0]?.text ?? "")?.[0] ?? "";
-  expect(mailed).toEqual([{ to: "pay@example.test", subject: "Your Ruken code", text: `Your Ruken code is ${code}. It shows us it's you, and it works for 10 minutes. Don't give it to anyone.` }] as never);
+  expect(mailed).toEqual([{ to: "pay@example.test", subject: "Your Ruken code", text: `Your Ruken code is ${code}. It shows us it's you, and it works for 10 minutes. Don't give it to anyone. If you didn't ask for it, you don't have to do anything.` }] as never);
   expect(await paid.pay.sure(paid.viewer, address, { code })).toHaveProperty("proof");
   // Picking a new password says the same for everyone, as it always did.
   for (const { step } of [paid, unpaid]) expect(await step("forgot", {})).toEqual({ outcome: "sent" });
