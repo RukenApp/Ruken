@@ -84,10 +84,13 @@ test("a picture that could harm a child is locked, reported and kept", async ({ 
 
     // The rest by keys alone.
     const number = shown.getByRole("textbox", { name: "The report number they give you" }), done = press(shown, "Reported");
+    await expect(done).toBeDisabled();
+    await number.focus();
+    await owner.page.keyboard.type("none");
     await reach(owner.page, done);
     await owner.page.keyboard.press("Enter");
     await expect(shown).toContainText("Type the number as they gave it");
-    await number.focus();
+    await number.fill("");
     await owner.page.keyboard.type("123456789");
     await reach(owner.page, done);
     await owner.page.keyboard.press("Enter");
@@ -254,6 +257,7 @@ async function wrongCall(page: Page, browser: Browser, info: TestInfo, checked: 
     await db.mediaCheck.update({ where: { id: back.id }, data: { at: new Date("2001-02-03T04:05:06Z") } });
     expect([back.key, back.id]).toEqual([held.key, subjectId]);
     await checker.open();
+    await checker.card(back).locator("[data-blur=on]").click();
     await press(checker.card(back), "Let it show").click();
     await checker.said("It's showing. We told them.");
     await openApp(fern.page, fern.path);

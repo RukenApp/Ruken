@@ -1,6 +1,6 @@
 import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import type { StaffJob, Tick } from "../jobs.ts";
-import type { LimitAsk } from "./asks.browser.ts";
+import type { AskRow } from "./asks.browser.ts";
 
 export { default as Owner } from "../Owner.svelte";
 
@@ -13,7 +13,8 @@ export interface OwnerView {
   now: number;
   /** The Chicago day it is, as 2026-12-22. */
   today: string;
-  asks: LimitAsk[];
+  /** What only the Owner can answer now. */
+  asks: AskRow[];
   /** Who lost their phone and has nobody else to reset their code app. */
   lost: { id: string; name: string }[];
   /** Everyone else at work. */

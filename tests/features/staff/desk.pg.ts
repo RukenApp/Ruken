@@ -4,6 +4,7 @@ import { shutOut } from "../../../src/features/looks/looks.ts";
 import { appendRecord, chicagoDay, restLooks } from "../../../src/features/record/record.ts";
 import { rolesOf, type StaffJob, type Tick } from "../../../src/features/staff/jobs.ts";
 import { waitingCounts } from "../../../src/features/staff/repository.ts";
+import type { LooksWaiting } from "../../../src/features/staff/rooms/appeals.browser.ts";
 import type { DeskView } from "../../../src/features/staff/rooms/desk.browser.ts";
 import { lookAtCases } from "../../../src/features/staff/staff.ts";
 import { createFakeDecisions, type Decisions } from "../../../src/lib/server/ai-decisions.ts";
@@ -129,8 +130,10 @@ it("counts an ask to look again for those who can answer it, and one about harm 
   await askAbout("child_safety");
   // Nothing on a Lead's Desk moves.
   expect([await counts(), (await desk("lead")).rows]).toEqual([{ owner: owner + 1, lead, checker }, seen]);
-  // The Lead made this call, so it waits for the Owner alone.
+  const waits = async (job: StaffJob) => ((await (await visit(job, "/staff/reports")).json()) as { again: LooksWaiting }).again, first = await waits("lead");
+  // The Lead made this call, so it waits for the Owner alone, and the rooms that count it say so.
   await askAbout("scam", "job-lead");
+  expect(await waits("lead")).toEqual({ n: first.n + 1, others: first.others + 1 });
   expect(await counts()).toEqual({ owner: owner + 2, lead, checker });
   // A page of the list is 50, and what they can answer counts behind any number of their own.
   const own = Array.from({ length: 50 }, (_, i) => ({ id: "own-call-" + i, userId: "seed-member-two", givenAt: ago(9) }));

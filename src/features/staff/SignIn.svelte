@@ -105,9 +105,7 @@
   <p class="sent" role="status"><Icon name="check" /><span>{w.lost.sent[ask]}</span></p>
 {/snippet}
 
-<svelte:head><title>{w.title}</title></svelte:head>
-
-<StaffPage title={s.shell.title} {phase}>
+<StaffPage title={s.shell.title} tab={w.title} {phase}>
   <div bind:this={root} class="door" class:wide={step === "set-up"} class:pair={step !== "locked" && step !== "set-up" && door.state !== "out" && door.state !== "paused"}
     data-staff-sign-in data-state={phase}>
     {#if door.state === "out"}

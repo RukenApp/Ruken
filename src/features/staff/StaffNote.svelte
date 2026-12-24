@@ -19,8 +19,8 @@
 
   type Phase = "rest" | "asking" | "saving" | "failed" | "done";
   export interface Sample { phase: Phase; typed?: string }
-  let { id, own, notes, older, now, sample, blocked, asking = $bindable(false) }: {
-    id: string; own: boolean; notes: Note[]; /** The account has more than these. */ older: boolean; now: number; /** For the catalogue. */ sample?: Sample; blocked: boolean; asking?: boolean;
+  let { id, own, notes, older, now, sample, blocked, asking = $bindable(false), onadded }: {
+    id: string; own: boolean; notes: Note[]; /** The account has more than these. */ older: boolean; now: number; /** For the catalogue. */ sample?: Sample; blocked: boolean; asking?: boolean; onadded?: () => void;
   } = $props();
   const { locale } = getWords();
   const words = pickStaffWords(locale), w = words.staffNotes;
@@ -57,6 +57,7 @@
         ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
       if (response.ok) {
         added = [await response.json() as Note, ...added];
+        onadded?.();
         pending = undefined;
         typed = "";
         refocus();

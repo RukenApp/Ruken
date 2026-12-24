@@ -15,19 +15,21 @@
   };
   const view: Review = {
     slug: "hop-lab", name: "Hop Lab", maker: "Pixel Fern", kind: "update", admitted: 2, version: "sample", ai: null, asked: null,
-    waiting: true, decided: null, own: null, rest: null, canRemove: true, canPlay: true, parts: ["name", "one_line", "files", "about", "pictures"],
+    waiting: true, decision: null, own: null, rest: null, canRemove: true, canPlay: true, parts: ["name", "one_line", "files", "about", "pictures"],
     rows: [
       { title: "One line", value: "Hop from one lily pad to the next.", before: null },
       { title: "About", value: "Bring the last firefly home before sunrise.", before: "Get home before sunrise." },
       { title: "Kind", value: "Jumping, Cozy", before: null }, { title: "Good to know", value: "Gamepad, Touch · Just you", before: null },
     ],
     changes: ["About", "Pictures"], clips: [{ src: wide, poster, label: "Wide, for computers", held: false }],
-    pictures: [{ src: shot, held: true }], updates: [], sites: "Uses no other websites", size: "2 files, 1 MB",
+    pictures: [{ src: shot, held: true }], updates: [], sites: "The maker says: uses no other websites", size: "2 files, 1 MB",
     files: [{ path: "index.html", bytes: 256 }, { path: "game.js", bytes: 8192 }],
     findings: ["Says it plays without internet, but its files name play.example.com."],
   };
+  const over = { waiting: false, canRemove: false, canPlay: false };
   const reported: Reported = {
-    name: "Bog Bash", slug: "bog-bash", state: "live", version: "sample", ai: null, own: null, rest: null, canRemove: true, reports: [
+    name: "Bog Bash", slug: "bog-bash", state: "live", maker: "Pixel Fern", oneLine: "Everyone jumps in the bog.", about: "A party game for one pond and up to eight frogs.", href: "#bog-bash",
+    clips: [{ src: wide, poster, label: "Wide, for computers", held: false }], pictures: [{ src: shot, held: false }], version: "sample", ai: null, own: null, rest: null, canRemove: true, reports: [
       { reason: "ads", note: "There's an ad between levels.", changedAt: new Date("2026-12-17T10:00Z") },
       { reason: "broken", note: "The second level doesn't start.", changedAt: new Date("2026-12-16T17:33Z") },
     ],
@@ -96,16 +98,21 @@
 <Story asChild name="PostCase AI sure"><PostCase onback={() => {}} view={{ ...post, ai: found("sure", "fine") }} /></Story>
 <Story asChild name="PageCase AI fairly sure"><PageCase onback={() => {}} view={{ ...page, ai: found("fairly", "no", "copied") }} /></Story>
 <Story asChild name="ReportCase AI not sure"><ReportCase onback={() => {}} view={{ ...reported, ai: found("unsure", "unsure", "copied") }} /></Story>
+<Story asChild name="ReportCase nothing left"><ReportCase onback={() => {}} view={{ ...reported, reports: [] }} /></Story>
 <Story asChild name="ReportCase AI hasn't looked"><ReportCase onback={() => {}} view={{ ...reported, ai: { state: "none" } }} /></Story>
 <Story asChild name="CaseScreen ready"><CaseScreen onback={() => {}} {view} /></Story>
-<Story asChild name="CaseScreen decided"><CaseScreen onback={() => {}} view={{ ...view, decided: "Gets in on Friday" }} /></Story>
+<Story asChild name="CaseScreen decided"><CaseScreen onback={() => {}} view={{ ...view, ...over, kind: "game", decision: { did: "gameIn", by: { actor: "person", actorName: "Sam" }, at: "2026-12-16T21:40Z", day: "2026-12-18" } }} /></Story>
+<Story asChild name="CaseScreen sent back by Ruken"><CaseScreen onback={() => {}} view={{ ...view, ...over, kind: "game", decision: { did: "gameBack", by: { actor: "system", actorName: null }, at: "2026-12-16T21:40Z", day: null } }} /></Story>
+<Story asChild name="CaseScreen let in, and out"><CaseScreen onback={() => {}} view={{ ...view, ...over, canRemove: true, decision: { did: "gameIn", by: { actor: "person", actorName: "Sam" }, at: "2026-12-16T21:40Z", day: null } }} /></Story>
+<Story asChild name="CaseScreen let in"><CaseScreen onback={() => {}} view={{ ...view, kind: "game", canRemove: false }} initial="accept" /></Story>
+<Story asChild name="CaseScreen picture on news"><CaseScreen onback={() => {}} view={{ ...view, updates: [{ title: "Night pond", body: "A new pond, lit by fireflies.", picture: shot, held: true }] }} /></Story>
 <Story asChild name="CaseScreen own"><CaseScreen onback={() => {}} view={{ ...view, own: "yours" }} /></Story>
 <Story asChild name="CaseScreen send back"><CaseScreen onback={() => {}} {view} initial="send-back" /></Story>
 <Story asChild name="CaseScreen reported by them"><CaseScreen onback={() => {}} view={{ ...view, canRemove: false, rest: "down_reported" }} /></Story>
 <Story asChild name="CaseScreen files not copied"><CaseScreen onback={() => {}} view={{ ...view, waiting: false, canRemove: false, rest: "not_copied" }} /></Story>
 <Story asChild name="CaseScreen take down"><CaseScreen onback={() => {}} {view} initial="take-down" /></Story>
 <Story asChild name="ReportsList ready"><ReportsList onback={() => {}} view={reports} /></Story>
-<Story asChild name="ReportsList with asks to look again"><ReportsList onback={() => {}} view={reports} again={2} /></Story>
+<Story asChild name="ReportsList with asks to look again"><ReportsList onback={() => {}} view={reports} again={{ n: 1, others: 1 }} /></Story>
 <Story asChild name="ReportsList yours"><ReportsList onback={() => {}} view={reports} sample={{ show: "yours" }} /></Story>
 <Story asChild name="ReportsList none yours"><ReportsList onback={() => {}} view={{ ...reports, rows: reports.rows.slice(0, 1) }} sample={{ show: "yours" }} /></Story>
 <Story asChild name="ReportsList picked"><ReportsList onback={() => {}} view={noGames} sample={{ picked: 3 }} /></Story>
@@ -130,6 +137,7 @@
 <Story asChild name="PageCase pictures down already"><PageCase onback={() => {}} view={{ ...withPictures, reports: [], listed: false, takenDown: true }} lock={{ src: shot }} /></Story>
 <Story asChild name="PageCase no reports"><PageCase onback={() => {}} view={{ ...page, reports: [], photo: null, banner: null, oneLine: "", links: [] }} /></Story>
 <Story asChild name="ReportCase ready"><ReportCase onback={() => {}} view={reported} /></Story>
+<Story asChild name="ReportCase off Ruken"><ReportCase onback={() => {}} view={{ ...reported, state: "taken_off", href: null, clips: [], pictures: [], about: null }} /></Story>
 <Story asChild name="ReportCase own"><ReportCase onback={() => {}} view={{ ...reported, own: "reported" }} /></Story>
 <Story asChild name="ReportCase only leave up"><ReportCase onback={() => {}} view={{ ...reported, canRemove: false, rest: "down_reported" }} /></Story>
 <Story asChild name="ReportCase take down"><ReportCase onback={() => {}} view={reported} initial="take-down" /></Story>

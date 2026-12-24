@@ -32,7 +32,7 @@ const COUNTS: { id: DeskRow["id"]; power: Power; href: string; count: (access: A
   { id: "held", power: "reports", href: "/staff/held", count: heldWaiting },
   { id: "appeals", power: "reports", href: "/staff/reports/look-again", count: async access => ({ n: await looksToAnswer(access), since: null }) },
   { id: "lookOver", power: "staff_room", href: "/staff/people", count: async access =>
-    notLookedOver((await mine(access)).filter(({ firstWeek }) => firstWeek).map(({ id }) => id)) },
+    countOf((await notLookedOver((await mine(access)).filter(({ firstWeek }) => firstWeek).map(({ id }) => id))).map(({ at }) => at)) },
   // One that only the Owner can reset is counted with their own things.
   { id: "lostPhones", power: "staff_room", href: "/staff/people", count: async access => {
     const lost = (await mine(access)).filter(({ asked }) => asked), theirs = access.staff.job === "owner" ? lostToOwner(await team()).map(({ id }) => id) : [];

@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { contrast, MIN_CONTRAST } from "../../src/features/profiles/themes.ts";
 import { PAD, plugInPad, pressPad } from "../support/pad.ts";
+import { LAYOUTS } from "../support/phone.ts";
 import { storyHasSettled, storyPath, tabKey, type StoryEntry } from "./support/story.ts";
 
 const entries = Object.values(
@@ -163,11 +164,15 @@ test("a case about a post says where it was, what it answers, and whether others
 test("a report needs its number, asks once, and one that fails keeps the number", async ({ page }) => {
   const at = await answers(page), sure = page.getByRole("dialog", { name: "Is 123456789 right?" });
   await open(page, "ChildSafety case");
-  // The tip line is the main thing to press until there is a number.
-  await expect(button(page, "Reported")).toHaveClass(/quiet/);
+  // The tip line is the main thing to press, and Reported waits, until there is a number.
+  for (const none of ["", "  "]) {
+    await number(page).fill(none);
+    await expect(button(page, "Reported")).toBeDisabled();
+    await expect(button(page, "Reported")).toHaveClass(/quiet/);
+  }
   await number(page).fill("1");
   await expect(button(page, "Reported")).toHaveClass(/main/);
-  for (const wrong of ["", "none", "12 34 56"]) {
+  for (const wrong of ["none", "12 34 56"]) {
     await number(page).fill(wrong);
     await button(page, "Reported").click();
     await expect(room(page)).toContainText("Type the number as they gave it");
@@ -188,6 +193,28 @@ test("a report needs its number, asks once, and one that fails keeps the number"
   await expect(room(page).locator("p:focus")).toContainText("Reported by you");
   expect(at.sent).toEqual([{ do: "report", number: "123456789" }, { do: "report", number: "123456789" }]);
 });
+
+for (const [layout, { viewport }] of Object.entries(LAYOUTS))
+  test(`the report comes before the long list, and its number stays on one line, on a ${layout}`, async ({ page }) => {
+    await open(page, "ChildSafety case", viewport);
+    const [picture, report, facts] = await Promise.all(["The locked picture", "Report it", "What we know"].map(async (title) =>
+      (await room(page).locator(".tile", { has: page.getByRole("heading", { name: title, exact: true }) }).boundingBox())!));
+    if (viewport.width < 768) {
+      expect(report!.y).toBeGreaterThan(picture!.y);
+      expect(facts!.y).toBeGreaterThan(report!.y + report!.height);
+    } else {
+      expect(report!.x).toBeGreaterThan(picture!.x + picture!.width);
+      expect(report!.y).toBeLessThanOrEqual(picture!.y);
+      // Right under the picture, however tall the side is.
+      expect(facts!.x).toBe(picture!.x);
+      expect(facts!.y - (picture!.y + picture!.height)).toBeLessThan(24);
+    }
+    const phone = room(page).getByText("1-800-843-5678", { exact: true });
+    expect(await phone.evaluate((el) => el.getClientRects().length)).toBe(1);
+    const copy = button(page, "Copy all of it"), show = button(page, "Show the picture");
+    expect(await copy.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(await show.evaluate((el) => getComputedStyle(el).backgroundColor));
+    expect((await copy.boundingBox())!.width).toBe((await show.boundingBox())!.width);
+  });
 
 test("a reported case asks for its account to be closed for good, and says who answers", async ({ page }) => {
   const sent: unknown[] = [], tile = page.locator("[data-close-for-good]"), card = page.getByRole("dialog", { name: "Close Sample Person's account for good?" });
@@ -302,7 +329,7 @@ test("each link in the room says which case or account it opens", async ({ page 
 
 for (const size of SIZES) {
   test(`keys reach every control of a case, clear of the top row, at ${size.width}x${size.height}`, async ({ page }) => {
-    await open(page, "ChildSafety case", size);
+    await open(page, "ChildSafety case number typed", size);
     const names = new Set<string>();
     for (let i = 0; i < 14; i++) {
       await page.keyboard.press(tabKey(page));

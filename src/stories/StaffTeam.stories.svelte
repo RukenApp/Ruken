@@ -5,9 +5,9 @@
   const row = (letter: string, name: string, job: TeamRow["job"], more: Partial<TeamRow> = {}): TeamRow =>
     ({ id: letter.repeat(24), name, own: false, job, firstWeek: false, paused: false, setUp: true, asked: false, left: null, ...more });
   const ava = row("a", "Ava", "owner", { own: true }), long = "Bartholomew Featherstonehaugh-Cholmondeley";
-  const view: TeamView = { makesLeads: true, people: [ava, row("b", "Kai", "help"), row("j", "Jun", "checker", { asked: true }), row("c", "Lena", "read_only", { setUp: false }), row("d", "Mo", "help", { left: "2026-10-02T17:00Z" }),
+  const view: TeamView = { makesLeads: true, calls: { ["f".repeat(24)]: 2 }, people: [ava, row("b", "Kai", "help"), row("j", "Jun", "checker", { asked: true }), row("c", "Lena", "read_only", { setUp: false }), row("d", "Mo", "help", { left: "2026-10-02T17:00Z" }),
     row("e", "Noor", "money", { paused: true }), row("f", "Rae", "checker", { firstWeek: true }), row("g", "Sam", "lead"), row("h", long, "checker")] };
-  const lead: TeamView = { makesLeads: false, people: view.people.map(one => ({ ...one, own: one.name === "Sam" })) };
+  const lead: TeamView = { makesLeads: false, calls: {}, people: view.people.map(one => ({ ...one, own: one.name === "Sam" })) };
   const ivy: PersonFound = { id: "i".repeat(24), name: "Ivy Chen", handle: "ivy", since: "2026-03-04T12:00Z", state: "member", reported: false };
 
   const kai: PersonView = { ...view.people[1]!, version: "v", shut: null, makesLeads: true, since: "2026-06-04T12:00Z", pausedAt: null, off: null,
@@ -21,10 +21,11 @@
 </script>
 
 <Story asChild name="Team ready"><Team onback={() => {}} {view} /></Story>
-<Story asChild name="Team solo"><Team onback={() => {}} view={{ makesLeads: true, people: [ava] }} /></Story>
+<Story asChild name="Team solo"><Team onback={() => {}} view={{ makesLeads: true, calls: {}, people: [ava] }} /></Story>
 <Story asChild name="Team added"><Team onback={() => {}} {view} said="Ivy Chen is on staff. Tell them to sign in at ruken.io/staff/sign-in." /></Story>
 <Story asChild name="AddPerson blank"><Team onback={() => {}} {view} sample={{}} /></Story>
 <Story asChild name="AddPerson found"><Team onback={() => {}} {view} sample={{ typed: "ivy", found: ivy, job: "help" }} /></Story>
+<Story asChild name="AddPerson with strikes"><Team onback={() => {}} {view} sample={{ typed: "ivy", found: { ...ivy, strikeCount: 2 }, job: "checker" }} /></Story>
 <Story asChild name="AddPerson for a Lead"><Team onback={() => {}} view={lead} sample={{ typed: "ivy", found: ivy }} /></Story>
 <Story asChild name="AddPerson nobody"><Team onback={() => {}} {view} sample={{ typed: "ivvy", look: "none" }} /></Story>
 <Story asChild name="AddPerson suspended"><Team onback={() => {}} {view} sample={{ typed: "ivy", found: { ...ivy, state: "paused" }, job: "help" }} /></Story>

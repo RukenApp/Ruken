@@ -1,6 +1,6 @@
 import { systemClock } from "../../../lib/clock.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
-import { accountsOf, shownAs, typedNumber, type Viewer } from "../../accounts/accounts.ts";
+import { accountsOf, shownAs, standing, typedNumber, type Viewer } from "../../accounts/accounts.ts";
 import { empty, keyed } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
 import type { Refunds } from "../../membership/membership.ts";
@@ -55,7 +55,10 @@ export const lookFor: PressRun = async (access, { q }) => {
   await look(access);
   if (number && !(await takePhone(access.userId)).allowed) throw new GameError(words.limited, 429);
   const found = number ? await findByPhone(number, access.staff) : await findByWords(term, access.staff);
-  return found ? Response.json({ by: number ? "phone" : "words", ...found } satisfies Found) : empty(404);
+  if (!found) return empty(404);
+  const strikes = may(access.staff.job, access.staff.ticks, "staff_room") ? await standing().counting(found.people.map(({ id }) => id)) : null;
+  const people = strikes ? found.people.map(person => ({ ...person, strikeCount: strikes.get(person.id) ?? 0 })) : found.people;
+  return Response.json({ by: number ? "phone" : "words", people, games: found.games } satisfies Found);
 };
 
 /** May say the law is why. */
@@ -68,7 +71,6 @@ export async function accountRoom(access: Access, id: string, refunds: Refunds):
   const account = await openAccount(id, staff);
   if (!account) throw new GameError("", 404);
   const everyones = can("record_all"), checks = can("to_check");
-  const record = await recordLines({ see: seeing(access), show: "presses", about: { kind: "account", id } });
   return {
     ...account, now: systemClock.epochMs(), own: id === userId, solo: staff.solo, law: lawful(access), everyones,
     games: account.games.map(({ id, name, slug, state }) => ({ id, name, state,
@@ -77,8 +79,14 @@ export async function accountRoom(access: Access, id: string, refunds: Refunds):
     standing: await standingOf(access, id), strikes: can("reports"), lifts: can("lift"),
     refund: await refundRoom(access, id, refunds),
     decide: can("reports") ? roomAddress("reports") : null, pictures: await putUp(access, id), owner: staff.job === "owner",
-    happened: record!.lines.map(({ id, action, actorName, at }) => ({ id, action, by: actorName, at })),
+    happened: await happenedTo(access, id),
   };
+}
+
+/** What staff did about an account, newest first. Its page reads it again after a press, which opens nothing, so no look is written down. */
+export async function happenedTo(access: Access, id: string): Promise<AccountView["happened"]> {
+  const record = await recordLines({ see: seeing(access), show: "presses", about: { kind: "account", id } });
+  return record!.lines.map(({ id, action, room, actorName, at }) => ({ id, action, room, by: actorName, at }));
 }
 
 /** Shows a member's phone number and where they sign in, once it is written down why. */

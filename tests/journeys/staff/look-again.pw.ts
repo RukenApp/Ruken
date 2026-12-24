@@ -53,20 +53,20 @@ test("a different person looks again", async ({ page }, info) => {
     // A Lead who didn't make the first call finds it from Reports, with keys.
     const { id: appeal } = await db.appeal.findFirstOrThrow({ where: { userId: member } }), one = page.locator(`[data-look="${appeal}"]`);
     await openApp(page, "/staff/reports");
-    await page.getByRole("link", { name: "Asks to look again" }).focus();
+    await page.locator("[data-look-again-row]").getByRole("link", { name: "Look again" }).focus();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL("/staff/reports/look-again");
     await expect(one).toContainText("I shared my own shop, not a scam.");
     await expect(one).toContainText("so your answer is the last one.");
     await pageHasSettled(page);
     await checkPage(page);
-    const opener = one.getByRole("button", { name: "Change the call" }), card = page.getByRole("dialog", { name: "Change the first call?" });
+    const opener = one.getByRole("button", { name: "Lift the suspension" }), card = page.getByRole("dialog", { name: "Change the first call?" });
     await opener.focus();
     await expect(opener).toBeInViewport({ ratio: 1 });
     await page.keyboard.press("Enter");
     await pageHasSettled(page, "dialog[open]");
     await checkPage(page);
-    const change = card.getByRole("button", { name: "Change the call" });
+    const change = card.getByRole("button", { name: "Lift the suspension" });
     await change.focus();
     await page.keyboard.press("Enter");
     await expect(card.getByRole("alert")).toHaveText("Say why first.");

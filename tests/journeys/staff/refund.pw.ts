@@ -114,7 +114,7 @@ test("a second refund asks Money", async ({ page }, info) => {
     // It still waits for whoever opens the account next.
     await openApp(page, "/staff/accounts/" + member);
     await expect(tile(page)).toContainText("We asked Money. The answer shows here.");
-    await expect(page.locator(".tile", { hasText: "What happened" })).toContainText("asked for a second yes: Robin");
+    await expect(page.locator(".tile", { hasText: "What happened" })).toContainText("asked for a second yes: refund Robin");
     const { id: askId } = await db.staffAsk.findFirstOrThrow({ where: { subjectId: member } }), mine = page.locator(`[data-ask="${askId}"]`);
     await expect(mine).toContainText("You asked for this, so someone else has to answer.");
     await expect(mine.getByRole("button")).toHaveText(["Take it back"]);

@@ -9,7 +9,7 @@
   import PublicStage from "./PublicStage.svelte";
   import tallPoster from "./clips/ladder/tall/poster.jpg";
   import tall240 from "./clips/ladder/tall/240.mp4";
-  import wide240 from "./clips/ladder/wide/240.mp4";
+  import wide240 from "./clips/small.mp4";
   import wide360 from "./clips/ladder/wide/360.mp4";
   import widePoster from "./clips/ladder/wide/poster.jpg";
 

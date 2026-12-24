@@ -13,7 +13,7 @@
   import type { HomePick } from "./picks.ts";
 
   const w = pickPublicWords(getWords().locale).home;
-  let { pick, games, choose, makers, ai = aiLooksFirst, why }: {
+  let { pick, games, choose, makers, signedIn = false, ai = aiLooksFirst, why }: {
     /** Null when no game can be shown now. */
     pick: HomePick | null;
     /** Ruken's own games. */
@@ -21,6 +21,7 @@
     /** The addresses of How we choose and For makers. */
     choose: string;
     makers: string;
+    signedIn?: boolean;
     ai?: boolean;
     /** For the catalogue: a note in place of the owner's. */
     why?: string;
@@ -42,7 +43,7 @@
     {#if !pick}<LinkButton look="main" href={resolve("/feed")} data-pad-first=""><Icon name="play" filled />{w.watch}</LinkButton>{/if}
   </header>
 
-  {#if pick}<PickedGame {pick} why={note} />{/if}
+  {#if pick}<PickedGame {pick} {signedIn} why={note} />{/if}
 
   <section class="good">
     <h2>{w.good}</h2>

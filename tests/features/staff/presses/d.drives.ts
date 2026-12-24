@@ -97,7 +97,7 @@ export const drives: Drive[] = [
   { ...onGame("game.look", { do: "look" }), again: true },
   onGame("game.let_in", { do: "accept" }),
   onGame("game.send_back", { do: "send-back", parts: [{ part: "name", reason: "rude" }, { part: "about", reason: "something_else", note: "Ask sam@example.test" }] },
-    { detail: { name: "rude", about: "something_else" } }),
+    { why: "About: Ask •••", detail: { name: "rude", about: "something_else" } }),
   onGame("game.take_down", { do: "take-down", reason: " Copied. Call 312-555-0101. " }, { why: "Copied. Call •••." }, "live"),
   onReports("report.game.leave_up", { do: "leave-up" }),
   onReports("report.game.take_down", { do: "take-down", reason: "Full of ads" }, { why: "Full of ads" }),

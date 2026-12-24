@@ -15,7 +15,7 @@
   import KeepClear from "./KeepClear.svelte";
   import StaffPage from "./StaffPage.svelte";
   import TeamAsk, { type Ask, type Picked } from "./TeamAsk.svelte";
-  import { dayOf, visit, waited } from "./views.ts";
+  import { dayOf, monthOf, visit, waited } from "./views.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   export interface Sample { ask?: Ask; picked?: Picked; saving?: string; says?: string; said?: string }
@@ -35,7 +35,7 @@
   const has = $derived(now.ticks.filter(({ state }) => state !== "off"));
   const facts = $derived.by(() => {
     if (left) return [w.offSince(dayOf(now.left!, locale), left.by ?? words.shell.left, left.why ?? "")];
-    const since = now.since && new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(now.since));
+    const since = now.since && monthOf(now.since, locale);
     const does = now.firstWeek ? words.jobs.firstWeek(job) : job;
     return [since ? w.since(does, since) : does, ...now.pausedAt ? [w.pausedOn(dayOf(now.pausedAt, locale))] : []];
   });

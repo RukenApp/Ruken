@@ -20,7 +20,7 @@
   <PageTop title={w.headline} line={w.intro} ways={[games]} />
   <img src={picture} alt={words.floorFifty} width="1280" height="648" />
   <div>
-    <Idea title={w.anyone} text={w.short} />
+    <Idea title={w.anyone} line={w.ages} text={w.short} />
     <Idea title={w.picky} text={`${aiFirst ? looks.ai : looks.person} ${w.getsIn}`} way={{ label: words.choose, href: "/how-we-choose" }} />
     <Idea title={w.who} text={w.makers} way={{ label: w.forMakers, href: "/for-makers" }} />
     <Idea title={w.never}><Ticks icon="block" lines={w.nevers} /></Idea>
