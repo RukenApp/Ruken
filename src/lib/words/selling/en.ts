@@ -72,7 +72,7 @@ export const words = {
     name: "What's it called?", code: "Its code:", codeLine: "Your game sends this when a player earns it.",
     earn: (name: string) => `How does a player earn "${name}"?`, earnHint: "Players see this under the name.",
     hide: (name: string) => `Keep "${name}" secret until a player earns it?`, hideYes: "Yes, keep it secret",
-    hideYesLine: "Each player sees \"Secret\" until they earn it.", hideNo: "No, show it", hideNoLine: "Players see its name and how to get it.",
+    hideYesLine: "Each player sees \"Hidden achievement\" until they earn it.", hideNo: "No, show it", hideNoLine: "Players see its name and how to get it.",
     share: (percent: string) => `${percent} of players have it.`, rows: { name: "Name", how: "How to earn it", secret: "Secret", code: "Code" },
     isSecret: "Yes, until a player earns it", isShown: "No, players see it", checked, asked, waiting: (name: string) => `${name} is waiting for a check`,
     retire: "Retire this achievement", retireAsk: (name: string) => `Retire ${name}?`,
