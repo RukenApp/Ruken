@@ -29,7 +29,7 @@ export interface Counted {
   /** Left alone until a person looks. */
   odd: { id: string; why: Odd }[];
   failed: number;
-  /** Not looked at, as the run was out of time. The next day goes on. */
+  /** Not looked at, as the run was out of time or the provider gave no answer. The next day goes on. */
   left: number;
 }
 
@@ -39,21 +39,30 @@ export function doesNotFit(all: Counted, id: string, why: Odd) {
   all.odd.push({ id, why });
 }
 
+/** The provider took too long. Nothing is known, so nothing is posted, and it is asked again the next day. */
+export class NoAnswer extends Error {
+  override readonly name = "NoAnswer";
+}
+/** After this many in a row the provider isn't there, and asking on would only use up the run and its connections. */
+const MOST_UNANSWERED = 3;
+
 async function countEach<Row extends { id: string }>({ hasTime }: MoneyDay, rows: readonly Row[], post: (row: Row) => Promise<"posted" | "already" | "waits" | Odd>): Promise<Counted> {
   const all = nothingYet();
+  let unanswered = 0;
   for (const [at, row] of rows.entries()) {
-    if (!hasTime()) {
+    if (!hasTime() || unanswered === MOST_UNANSWERED) {
       all.left = rows.length - at;
       break;
     }
     const did = await post(row).catch((error: unknown) => {
       if (error instanceof LedgerClash) return "clash" as const;
       console.error(`${row.id} wasn't posted: ${error instanceof Error ? error.name : "unknown"}`);
-      return "failed" as const;
+      return error instanceof NoAnswer ? "unanswered" as const : "failed" as const;
     });
+    unanswered = did === "unanswered" ? unanswered + 1 : 0;
     if (did === "posted") all.posted++;
     else if (did === "waits") all.waiting++;
-    else if (did === "failed") all.failed++;
+    else if (did === "failed" || did === "unanswered") all.failed++;
     else if (did !== "already") doesNotFit(all, row.id, did);
   }
   return all;
@@ -65,11 +74,15 @@ export const CUSTODIAN = "ruken-custodian";
 const isGone = async (tx: LedgerTx, userId: string) =>
   userId === CUSTODIAN || await tx.user.count({ where: { id: userId, status: "deleted" } }) > 0;
 
-/** What a maker is owed, with what their studio made in months that aren't final yet. The pool's part of those isn't known, so it isn't in it. */
+/**
+ * What a maker is owed, with their part of money that is held, and what their studio made in months that aren't final yet. The
+ * pool's part of those isn't known, so it isn't in it.
+ */
 async function stillOwed(tx: LedgerTx, userId: string): Promise<number> {
   const [row] = await tx.$queryRaw<{ cents: bigint }[]>`
     SELECT coalesce(sum("cents"), 0)::bigint AS "cents" FROM (
       SELECT -l."amount" AS "cents" FROM "JournalLine" l WHERE l."account" = ${`maker:${userId}:payable`}
+      UNION ALL SELECT p."cents" FROM "MoneyHoldPart" p JOIN "MoneyHold" h ON h."id" = p."holdId" WHERE p."userId" = ${userId} AND h."state" = 'held'
       UNION ALL SELECT n."cents" FROM (
         SELECT m."period", m."makersCents" AS "cents" FROM "MoneyIn" m WHERE m."makerUserId" = ${userId}
         UNION ALL SELECT s."period", s."cents" FROM "StudioLine" s WHERE s."makerUserId" = ${userId}

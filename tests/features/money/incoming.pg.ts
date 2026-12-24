@@ -183,17 +183,24 @@ describe("refunds", () => {
   });
 
   it("takes no more from a maker past their last day than they are still owed, and nothing from one who is gone", async () => {
-    // A fan's part of 235. It is still owed while March isn't final. After that, `owed` is all there is.
-    for (const { lastDay, status = "active", owed, taken } of [
+    // A fan's part of 235. It is still owed while March isn't final. After that, `owed` is all there is, held or not.
+    for (const { lastDay, status = "active", owed, hold, taken } of [
       { lastDay: "2027-04-12", owed: 0, taken: 235 }, { lastDay: "2027-04-11", taken: 235 }, { lastDay: "2027-04-11", owed: 100, taken: 100 },
       { lastDay: "2027-04-11", owed: 0, taken: 0 }, { status: "deleted", owed: 100, taken: 0 },
-    ] as { lastDay?: string; status?: "active" | "deleted"; owed?: number; taken: number }[]) {
+      { lastDay: "2027-04-11", owed: 100, hold: "held", taken: 100 }, { lastDay: "2027-04-11", owed: 100, hold: "paid", taken: 100 }, { lastDay: "2027-04-11", owed: 100, hold: "fake", taken: 0 },
+    ] as { lastDay?: string; status?: "active" | "deleted"; owed?: number; hold?: "held" | "paid" | "fake"; taken: number }[]) {
       await books.clear();
-      const { maker, id } = await brought(), says = `${lastDay} ${status} ${owed}`;
+      const { maker, id } = await brought(), says = `${lastDay} ${status} ${owed} ${hold}`;
       if (owed !== undefined) await db.ledgerPeriod.update({ where: { period: "2027-03" }, data: { state: "final", finalAt: NOW } });
       if (owed) await asRequest(db, () => inLedger(async tx => {
         await tx.ledgerPeriod.create({ data: { period: "2027-04" } });
         await postEntry(tx, { key: "fix:owed", period: toMonth("2027-04"), kind: "correction", lines: [["platform:costs", BigInt(owed)], [`maker:${maker}:payable`, -BigInt(owed)]] });
+        if (!hold) return;
+        const part = BigInt(owed), entry = { period: toMonth("2027-04"), kind: "correction" as const };
+        await tx.moneyHold.create({ data: { id: "h", studioUserId: maker, period: "2027-03", cents: owed, says: "A look", state: hold, byId: "staff", at: NOW, parts: { create: { userId: maker, cents: owed } } } });
+        await postEntry(tx, { ...entry, key: "hold:h", lines: [[`maker:${maker}:payable`, part], ["held:h", -part]] });
+        if (hold === "paid") await postEntry(tx, { ...entry, key: "hold:h:paid", lines: [["held:h", part], [`maker:${maker}:payable`, -part]] });
+        if (hold === "fake") await postEntry(tx, { ...entry, key: "hold:h:fake", lines: [["held:h", part], ["pool:premium:2027-04", -part]] });
       }));
       await db.user.update({ where: { id: maker }, data: { status } });
       if (lastDay) await db.moneyLeaving.create({ data: { userId: maker, lastDay: new Date(lastDay), at: NOW } });
@@ -285,7 +292,7 @@ describe("the daily job", () => {
   });
 
   /** The job by a clock that moves only when `asked` moves it, with 20 ms for each answer. */
-  const run = (takings: Takings, clock = new TestClock("2027-04-12T09:17:00Z")) => asRequest(db, () => runMoneyDay(root as never, clock, takings, { runMs: 8 * 60_000, askMs: 5 * 60_000, callMs: 20 }));
+  const run = (takings: Takings, clock = new TestClock("2027-04-12T09:17:00Z")) => asRequest(db, () => runMoneyDay(root as never, clock, takings, 20));
 
   it("still answers and adds up play when the provider never answers, and posts the payment the next day", async () => {
     await books.charge("2027-03-05T12:00:00Z");
@@ -294,15 +301,23 @@ describe("the daily job", () => {
     expect(await run(takingsSaying())).toMatchObject({ did: { payments: did({ posted: 1 }) }, failed: [] });
   });
 
-  it("asks nothing after 5 minutes and begins nothing after 8, says how many are left, and goes on the next day", async () => {
-    const first = await books.charge("2027-03-05T12:00:00Z");
-    for (const day of ["06", "07", "08"]) await books.charge(`2027-03-${day}T12:00:00Z`);
+  it("ends a step after three calls in a row with no answer, and one with an answer begins the count again", async () => {
+    for (const day of ["05", "06", "07", "08", "09", "10", "11"]) await books.charge(`2027-03-${day}T12:00:00Z`);
+    let asked = 0;
+    // The third one is answered.
+    expect(await run(takingsSaying({}, () => ++asked === 3 ? Promise.resolve() : new Promise(() => {})))).toMatchObject({
+      did: { payments: did({ posted: 1, failed: 5, left: 1 }), refunds: did({}) }, failed: ["payments"] });
+    expect(asked).toBe(6);
+  });
+
+  it("asks for no payment after 4 minutes and no refund after 6, says how many are left, and goes on the next day", async () => {
+    const given = [await books.charge("2027-03-05T12:00:00Z"), await books.charge("2027-03-06T12:00:00Z")];
     await run(takingsSaying(), new TestClock("2027-04-11T09:17:00Z"));
-    await books.refund(first, "2027-03-09T12:00:00Z");
+    for (const id of given) await books.refund(id, "2027-03-09T12:00:00Z");
     for (const day of ["10", "11", "12"]) await books.charge(`2027-03-${day}T12:00:00Z`);
-    const clock = new TestClock("2027-04-12T09:17:00Z"), slow = takingsSaying({}, async () => clock.advance({ minutes: 4 }));
-    expect(await run(slow, clock)).toMatchObject({ did: { payments: did({ posted: 2, left: 1 }), refunds: did({ left: 1 }), play: did({ left: 1 }) }, failed: [] });
-    expect(await run(takingsSaying())).toMatchObject({ did: { payments: did({ posted: 1 }), refunds: did({ posted: 1 }), play: did({ posted: 1 }) }, failed: [] });
+    const clock = new TestClock("2027-04-12T09:17:00Z"), slow = takingsSaying({}, async () => clock.advance({ minutes: 2 }));
+    expect(await run(slow, clock)).toMatchObject({ did: { payments: did({ posted: 2, left: 1 }), refunds: did({ posted: 1, left: 1 }), play: did({ posted: 1 }) }, failed: ["payments", "refunds"] });
+    expect(await run(takingsSaying())).toMatchObject({ did: { payments: did({ posted: 1 }), refunds: did({ posted: 1 }) }, failed: [] });
   });
 
   it("names the step that found something that doesn't fit, and logs its id and why", async () => {

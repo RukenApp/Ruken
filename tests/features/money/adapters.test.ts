@@ -135,14 +135,26 @@ describe("an answer from outside", () => {
     ["report", [{ id: "one", kind: "payment", cents: 499 }, { id: "", kind: "payment", cents: 499 }]], ["held", { readyCents: 100, comingCents: 0 }],
     ["send", { sent: "one", refused: "bank" }], ["send", { sent: "" }], ["send", { refused: "maybe" }], ["find", { id: "one", status: "paid", none: true }], ["find", { none: false }],
     ["person", { check: "passed", bank: { token: "t", last4: "123456789", country: "US" } }],
+    // Only the fake sends people to a page of ours, and nobody is sent anywhere without https.
+    ["bankForm", { url: "http://example.test" }], ["bankForm", { url: "/studio/money/pay/test-form" }], ["bankForm", { url: "javascript:alert(1)" }], ["bankForm", { url: "" }],
+    ["form", { url: "http://example.test" }], ["form", { url: "//example.test" }], ["form", { url: "/\\example.test" }], ["form", { url: "/\t/example.test" }],
   ] as const)("is not known when %s gets %j", async (call, value) => {
     expect(await asks(value)[call]()).toEqual(NOT_KNOWN[call] as never);
+  });
+
+  it("passes on the disputes it can read, and says how many it can't", async () => {
+    const one = { id: "secret-one", paymentId: "p", cents: 499, feeCents: 1500, reason: "fraud", openedAt: new Date(0), respondBy: new Date(1), state: "open" };
+    const two = { ...one, id: "secret-two" }, strange = { ...one, state: "escalated" };
+    expect(await asks([one, strange, two, null]).disputes()).toEqual([one, two] as never);
+    expect(logged.mock.calls).toEqual([["Disputes the provider sent that can't be read: 2 of 4"]]);
+    expect(await asks([strange]).disputes()).toEqual(down as never);
   });
 
   it.each([
     ["costs", { feeCents: 44, taxCents: 0 }], ["costs", { feeCents: 44, taxCents: 3, refundFeeCents: 0 }], ["costs", { wait: true }], ["answer", "too-late"],
     ["disputes", [{ id: "d", paymentId: "p", cents: 499, feeCents: 1500, reason: "fraud", openedAt: new Date(0), respondBy: new Date(1), state: "open" }]], ["disputes", []],
-    ["report", [{ id: "one", kind: "refund", cents: 999 }]], ["bankForm", { url: "https://example.test" }], ["person", { check: "waiting", bank: null }],
+    ["report", [{ id: "one", kind: "refund", cents: 999 }]], ["bankForm", { url: "https://example.test" }], ["form", { url: "https://example.test" }],
+    ["form", { url: "/studio/money/pay/test-form?form=tax&back=%2F" }], ["person", { check: "waiting", bank: null }],
     ["held", { readyCents: 0, comingCents: 5, owedCents: 1 }], ["send", { sent: "one" }], ["send", { short: true }], ["send", { seen: true }], ["send", { refused: "wallet" }],
     ["find", { id: "one", status: "stuck", reason: "bank", feeCents: 25 }], ["find", { id: "one", status: "sent" }], ["find", { none: true }], ["state", { state: "done" }],
   ] as const)("is passed on when %s gets %j", async (call, value) => {
