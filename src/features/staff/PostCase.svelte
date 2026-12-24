@@ -86,7 +86,9 @@
   </Tile>
   {#snippet side()}
     <div class="side" inert={taking}>
-      {#if view.ai}<AIFinding view={view.ai} would="does" />{/if}
+      {#if view.went}<AIFinding view={view.went} would="looks" title={w.finding.went} />{/if}
+      <!-- With an answer from when it went up, a tile that says it hasn't looked would be wrong. -->
+      {#if view.ai && (!view.went || "verdict" in view.ai)}<AIFinding view={view.ai} would="does" />{/if}
       <Tile title={view.own ? w.notCall : w.call}>
         {#if phase === "decided" || phase === "conflict"}
           <p role="status" tabindex="-1" bind:this={said}>{phase === "conflict" ? w.conflict : hidden ? w.removed : w.left}</p>

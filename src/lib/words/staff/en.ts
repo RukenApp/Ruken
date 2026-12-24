@@ -231,6 +231,8 @@ export const words = {
     title: "What our AI found", sure: "Sure", fairly: "Fairly sure", unsure: "Not sure", wasnt: "AI wasn't sure",
     saw: "What it saw", would: "What it would do", advice: "This is advice. You decide.", from: "In the record.",
     does: { fine: "Leave it up", no: "Take it down", unsure: "Ask a person" },
+    // When a post goes up. It hides nothing for good.
+    looks: { fine: "Leave it up", no: "Hide it until a person looks", unsure: "Ask a person" }, went: "What our AI found when it went up",
     game: { fine: "Let it in", no: "Send it back", unsure: "Ask a person" },
     media: { fine: "Let it show", no: "Keep it out", unsure: "Ask a person" },
     off: "Our AI hasn't looked",
@@ -363,6 +365,16 @@ export const words = {
     allKept: (n: number) => n === 1 ? "1 kept out. We told its owner why." : `${n} kept out. We told their owners why.`,
     keepHidden: "Keep it hidden", putBack: "Put it back", hidden: "It stays hidden. We told the people who reported it.", putBackDone: "It's back up. We told the person who wrote it.",
     hiddenBy: "Hidden by our AI until a person looks",
+    // These stay up. Our AI looked when they went up.
+    flags: {
+      title: "Ruken AI isn't sure", line: "These are still up. Our AI wants a person to look. The most serious come first.",
+      to: (words: string) => `Answers: ${words}`, looked: (age: string) => `Our AI looked ${age}`,
+      left: "Left up.", down: "Taken down. We told them why.", tell: "We tell them why. They can ask us once to look again.",
+      more: "There are more. When these are done, open Held again.",
+      today: (name: string, n: string) => `${name} posted ${n} things today`, on: (name: string, n: string, day: string) => `${name} posted ${n} things on ${day}`,
+      floodLine: "That's more than our AI looks at in full. The free checker looks at the rest, and it can miss things.",
+      seen: "I've looked", done: "Done. It's in the record.",
+    },
   },
   // The Owner's own room. Ruken sends no report: a person makes it.
   childSafety: {
@@ -523,7 +535,7 @@ export const words = {
       aiHid: (who: string, about: string) => `${who} hid ${about} until a person looks`, aiLooked: (who: string, about: string) => `${who} looked at ${about}`,
       checked: (about: string) => `Ruken checked ${about}`, aiOver: "Ruken AI cost more than expected, so that work stopped",
       aiRefused: "Ruken AI gave no answer we could use 5 times in a row", aiStopped: "Ruken AI and our free checker were turned away, so nothing checked new posts",
-      startedAi: (who: string) => `${who} started the AI again`,
+      startedAi: (who: string) => `${who} started the AI again`, sawFlood: (who: string, about: string) => `${who} looked at how much ${about} posted`,
     },
   },
   ai: {
@@ -728,7 +740,7 @@ export const words = {
       ] },
       held: { title: "Held", steps: [
         "Nobody but the owner of a held thing can see it yet. Start with the oldest.", "Tap a picture to see it.", "Fine? Let it show. Not fine? Keep it out and pick a reason.",
-        "For a hidden post, put it back unless it breaks a rule.", "Could a picture harm a child? Press \"Lock it: it could harm a child\". It's locked, not deleted, and it's first in the owner's list, so tell them now. Don't save it or send it to anyone, and don't tell the account.",
+        "For a hidden post, put it back unless it breaks a rule.", "A post Ruken AI isn't sure about is still up. Leave it up unless it breaks a rule.", "Could a picture harm a child? Press \"Lock it: it could harm a child\". It's locked, not deleted, and it's first in the owner's list, so tell them now. Don't save it or send it to anyone, and don't tell the account.",
         "Could a link harm a child? Don't open it. Send its address to the owner, then keep it out.",
       ] },
       safety: { title: "Safety", steps: [

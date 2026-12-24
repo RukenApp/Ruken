@@ -57,7 +57,14 @@ const answer = (action: string, body: object, rest: Partial<Drive> = {}, says: P
   },
 });
 
+/** Someone who posted more in a day than our AI looks at in full. */
+const flood: Drive = { press: "POST /api/staff/held/[id=id]", action: "held.seen", own: ["writer"], room: "held", limit: "api:staff:held:", status: 204, make: async (db, { writer }) => {
+  const id = "floodcard" + String(++made).padStart(15, "0"), personId = writer ?? (await db.user.create({ data: { name: "Pebble", email: id + "@example.test" } })).id;
+  await db.aiFlag.create({ data: { id, kind: "person", thingId: personId, personId, reason: "flood", wouldHide: false, at: new Date() } });
+  return { params: { id }, body: { do: "seen" }, subject: { kind: "account", id: personId } };
+} };
+
 /** Unit H's presses. */
-export const drives: Drive[] = [...locks, answer("child_safety.show", { do: "show" }, { again: true, alone: true }),
+export const drives: Drive[] = [...locks, flood, answer("child_safety.show", { do: "show" }, { again: true, alone: true }),
   answer("child_safety.report", { do: "report", number: "12345" }, { status: 204 }), answer("child_safety.not_harm", { do: "not-harm", gone: false }, {}, { detail: { back: true } }),
   held("held.show", { do: "show" }), held("held.keep_out", { do: "keep-out", reason: "scam" }, "scam")];

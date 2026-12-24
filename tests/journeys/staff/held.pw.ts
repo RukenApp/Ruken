@@ -153,6 +153,38 @@ test("a held link is let in", async ({ page, browser }, info) => {
   }
 });
 
+test("a Checker answers a post the AI wasn't sure about", async ({ page, browser }, info) => {
+  const fern = await maker(browser, info, "943"), { id, room, open, finish } = await staff(page, info, "944");
+  try {
+    const kept = await fern.talk("Free coins"), taken = await fern.talk("More free coins"), post = (talk: string) => room.locator(`[data-flagged-post="${talk}"]`);
+    await open();
+    await expect(post(kept)).toContainText("Send me your password.");
+    await expect(post(kept).locator('[data-ai="sure"]')).toContainText("Hide it until a person looks");
+    await check(page);
+    await post(kept).getByRole("button", { name: "Leave it up" }).click();
+    await waitForState(post(kept), "left");
+    await expect(post(kept).getByRole("status")).toBeFocused();
+    await post(taken).getByRole("button", { name: "Take it down" }).click();
+    const why = page.getByRole("dialog", { name: "Why take it down?" });
+    await expect(why.getByRole("radio", { name: "It's a scam or asks for passwords" })).toBeChecked();
+    await pageHasSettled(page, "dialog[open]");
+    await check(page);
+    await why.getByRole("button", { name: "Take it down", exact: true }).click();
+    await waitForState(post(taken), "down");
+    expect([await fern.flag(kept), await fern.flag(taken)]).toEqual([{ decision: "left_up", decidedById: id }, { decision: "taken_down", decidedById: id }]);
+    expect(await fern.notices()).toEqual([{ kind: "message_taken_down", reason: "scam" }]);
+    // Anyone else reads the one that stayed, and not the other.
+    for (const [talk, status] of [[kept, 200], [taken, 404]] as const) expect((await page.request.get("/g/test-orbit-hop/talks/" + talk)).status()).toBe(status);
+    // Nothing else may be waiting by now.
+    await openApp(page, "/staff/held");
+    await expect(room).toHaveAttribute("data-state", /^(ready|empty)$/);
+    for (const talk of [kept, taken]) await expect(post(talk)).toHaveCount(0);
+  } finally {
+    await fern.finish();
+    await finish();
+  }
+});
+
 test("many held things are decided at once, with keys and a gamepad", async ({ page, browser }, info) => {
   const fern = await maker(browser, info, "878"), { open, card, room, said, line, finish } = await staff(page, info, "879");
   try {

@@ -74,30 +74,42 @@ export async function keepFinding({ purpose, kind, id, since }: Pick<OpenCase, "
   });
 }
 
-/** The most hidden posts one look at Held shows. */
-const MOST_HIDDEN = 100;
-const hidden = { hiddenAt: true, hiddenById: true, user: { select: { name: true } } } as const, written = { ...hidden, words: true } as const;
+/** The most posts of one kind that one look at Held shows. */
+export const MOST_POSTS = 100;
+const mark = { hiddenAt: true, hiddenById: true, changedAt: true, user: { select: { name: true } } } as const, written = { ...mark, words: true } as const;
 const on = { select: { name: true } } as const;
 
-/** The posts the AI hid and nobody has decided, the longest wait first, each with everyone it is about. One its writer has deleted since is left out. */
-export async function hiddenPosts() {
-  const rows = await prisma().heldPost.findMany({ where: { id: { in: (await hiddenIds(MOST_HIDDEN)).map(({ id }) => id) } }, orderBy: [{ hiddenAt: "asc" }, { id: "asc" }],
-    select: { id: true, kind: true, postId: true, aiCallId: true, hiddenAt: true } });
-  const ids = (...kinds: PostKind[]) => ({ id: { in: rows.filter(({ kind }) => kinds.includes(kind)).map(({ postId }) => postId) } });
+/** These posts as they are now, by kind and id, each with everyone it is about and what it answers. One that is gone isn't here. */
+export async function postsNow(posts: { kind: PostKind; id: string }[]) {
+  const ids = (...kinds: PostKind[]) => ({ id: { in: posts.flatMap(({ kind, id }) => kinds.includes(kind) ? [id] : []) } });
   const reviews = await prisma().playerReview.findMany({ where: ids("review", "answer"), select: { id: true, ...written, game: on, answer: { select: written } } });
-  const talks = await prisma().talk.findMany({ where: ids("talk"), select: { id: true, ...hidden, title: true, body: true, game: on } });
-  const replies = (await prisma().talkReply.findMany({ where: ids("reply"), select: { id: true, ...written, talk: { select: { game: on } } } })).filter(row => whole(row, "talk"));
-  const posts = rows.map(({ kind, postId: id }) => ({ kind, id }));
+  const talks = await prisma().talk.findMany({ where: ids("talk"), select: { id: true, ...mark, title: true, body: true, game: on } });
+  const replies = (await prisma().talkReply.findMany({ where: ids("reply"), select: { id: true, ...written, parent: { select: { words: true } }, talk: { select: { title: true, game: on } } } })).filter(row => whole(row, "talk"));
   const whose = new Map([...await whoseReviews(posts.flatMap(({ kind, id }) => isReview(kind) ? [{ kind, id }] : [])),
     ...await whosePosts(posts.flatMap(({ kind, id }) => isReview(kind) ? [] : [{ kind, id }]))]);
-  return rows.flatMap(({ kind, postId, ...row }) => {
+  return new Map(posts.flatMap(({ kind, id: postId }) => {
     const review = reviews.find(({ id }) => id === postId), talk = talks.find(({ id }) => id === postId), reply = replies.find(({ id }) => id === postId);
     const post = kind === "review" ? review : kind === "answer" ? review?.answer && { ...review.answer, game: review.game }
       : kind === "talk" ? talk && { ...talk, words: talk.body } : reply && { ...reply, game: reply.talk.game };
-    const people = whose.get(kind + " " + postId);
-    // Each is read on its own, so one deleted or decided in between is left out here.
-    return people && whole(post, "user") && post.hiddenAt && !post.hiddenById
-      ? [{ ...row, kind, whose: people, name: post.user.name, game: post.game.name, title: kind === "talk" ? talk!.title : null, words: post.words }] : [];
+    const key = kind + " " + postId, people = whose.get(key);
+    // Each is read on its own, so one deleted in between is left out here.
+    return people && whole(post, "user") ? [[key, { whose: people, name: post.user.name, game: post.game.name, title: kind === "talk" ? talk!.title : null, words: post.words,
+      to: kind === "answer" ? review!.words : kind === "reply" ? reply!.parent?.words ?? reply!.talk.title : null,
+      changedAt: post.changedAt, hiddenAt: post.hiddenAt, hiddenById: post.hiddenById }] as const] : [];
+  }));
+}
+
+/** The posts the AI hid and nobody has decided, the longest wait first, each with everyone it is about. One its writer has deleted since is left out. */
+export async function hiddenPosts() {
+  const rows = await prisma().heldPost.findMany({ where: { id: { in: (await hiddenIds(MOST_POSTS)).map(({ id }) => id) } }, orderBy: [{ hiddenAt: "asc" }, { id: "asc" }],
+    select: { id: true, kind: true, postId: true, aiCallId: true, hiddenAt: true } });
+  const posts = await postsNow(rows.map(({ kind, postId: id }) => ({ kind, id })));
+  return rows.flatMap(({ kind, postId, ...row }) => {
+    const post = posts.get(kind + " " + postId);
+    // One decided since the rows were read is left out too.
+    if (!post?.hiddenAt || post.hiddenById) return [];
+    const { whose, name, game, title, words } = post;
+    return [{ ...row, kind, whose, name, game, title, words }];
   });
 }
 

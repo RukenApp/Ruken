@@ -34,7 +34,7 @@
   };
   const post: ReportedPost = {
     id: "sample", kind: "review", game: { name: "Hop Lab" }, writer: "Pebble", account: "/staff/accounts/ck12345678901234567890ab", stars: 2,
-    words: "The new level is way too hard.", version: "sample", ai: null, own: null,
+    words: "The new level is way too hard.", version: "sample", ai: null, went: null, own: null,
     reports: [{ reason: "hateful", note: "Please check this.", at: "2026-12-17T10:00Z" }],
   };
   const review = { ...post };
@@ -134,6 +134,8 @@
 <Story asChild name="ReportCase only leave up"><ReportCase onback={() => {}} view={{ ...reported, canRemove: false, rest: "down_reported" }} /></Story>
 <Story asChild name="ReportCase take down"><ReportCase onback={() => {}} view={reported} initial="take-down" /></Story>
 <Story asChild name="ReportCase leave up"><ReportCase onback={() => {}} view={reported} initial="leave-up" /></Story>
+<Story asChild name="PostCase AI when it went up"><PostCase onback={() => {}} view={{ ...post, ai: { state: "none" }, went: found("fairly", "fine") }} /></Story>
+<Story asChild name="PostCase AI both times"><PostCase onback={() => {}} view={{ ...post, ai: found("sure", "no", "hateful"), went: found("unsure", "unsure", "hateful") }} /></Story>
 <Story asChild name="PostCase review ready"><PostCase onback={() => {}} view={review} /></Story>
 <Story asChild name="PostCase answer ready"><PostCase onback={() => {}} view={answer} /></Story>
 <Story asChild name="PostCase talk ready"><PostCase onback={() => {}} view={talk} /></Story>

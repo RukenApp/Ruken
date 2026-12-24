@@ -10,7 +10,7 @@ import { recordLines } from "../../record/record.ts";
 import { moderateReview, readDecision, reportedReviews, reviewCase, reviewRepository, whoseReview } from "../../reviews/reviews.ts";
 import { moderatePost, postCase, reportedTalks, talkRepository, whosePost } from "../../talks/talks.ts";
 import { may } from "../jobs.ts";
-import { keepTaken, lastChanges, latest, stillHere } from "../repository.ts";
+import { keepTaken, lastChanges, latest, saidAtFirst, stillHere } from "../repository.ts";
 import type { ReportedPage, ReportedPost, ReportQueue, ReportRow } from "../views.ts";
 import { findingFor, seriousFirst } from "./ai.ts";
 import { putUp } from "./child-safety.ts";
@@ -118,7 +118,7 @@ export const takeReport: PressRun = async (access, { kind, id }) => {
 };
 
 /** Where the account of whoever wrote a reported thing opens, for someone who may look one up. It is never who reported it. */
-const accountOf = ({ staff }: Access, { writer }: Whose) => may(staff.job, staff.ticks, "look_up") ? accountAddress(writer) ?? null : null;
+export const accountOf = ({ staff }: Pick<Access, "staff">, { writer }: Pick<Whose, "writer">) => may(staff.job, staff.ticks, "look_up") ? accountAddress(writer) ?? null : null;
 
 /** A page and its reports. A page with none left still opens, to say so. */
 export async function pageCase(access: Access, handle: string): Promise<ReportedPage> {
@@ -147,11 +147,13 @@ export async function reportedPost(access: Access, kind: string, id: string): Pr
   const { userId } = access;
   if (kind === "review" || kind === "answer") {
     const row = await reviewCase(userId, kind, id), whose = row && await whoseReview(kind, id);
-    if (whose) return { ...row, account: accountOf(access, whose), own: await ownFor(access, whose), ai: await findingFor(access, aboutOf({ kind, subject: id }, new Date(row.version))) };
+    if (whose) return { ...row, account: accountOf(access, whose), own: await ownFor(access, whose), ai: await findingFor(access, aboutOf({ kind, subject: id }, new Date(row.version))),
+      went: await saidAtFirst(kind, id, new Date(row.version)) };
   } else if (kind === "talk" || kind === "reply") {
     const post = kind === "talk" ? { talkId: id } : { replyId: id }, row = await postCase(userId, post), whose = row && await whosePost(post);
     if (whose) return {
-      kind, id, version: row.version, account: accountOf(access, whose), own: await ownFor(access, whose), ai: await findingFor(access, aboutOf({ kind, subject: id }, row.changedAt)), writer: row.user.name, game: row.game,
+      kind, id, version: row.version, account: accountOf(access, whose), own: await ownFor(access, whose), ai: await findingFor(access, aboutOf({ kind, subject: id }, row.changedAt)),
+      went: await saidAtFirst(kind, id, row.changedAt), writer: row.user.name, game: row.game,
       ...("title" in row ? { title: row.title, words: row.body } : { words: row.words }),
       reports: row.reports.map(({ reason, note, changedAt }) => ({ reason, note, at: changedAt.toISOString() })),
     };

@@ -10,7 +10,7 @@ import { decided, fingerprint, holdTold, ownOf, receipted, recordOutcomes, repor
 import { mayReadReports } from "../checks/checks.ts";
 import { visibleAges } from "../games/games.ts";
 import { playedSecondsOf } from "../play/play.ts";
-import { appendRecord, tell, wantLook } from "../record/record.ts";
+import { appendRecord, closeFlag, tell, wantLook } from "../record/record.ts";
 import type { PostKind, ReportReason, ReviewChange, ReviewPage, ReviewRepository } from "./ports.ts";
 import { reportLimit } from "./reports.ts";
 import { minimumSeconds } from "./rules.ts";
@@ -133,8 +133,9 @@ async function onPost(tx: Tx, viewer: Player, change: Exclude<ReviewChange, { ki
   const whose = await whoseReview(change.post, reviewId, tx), press = await decided(tx, by, whose);
   if (!press) return 404;
   if (post.changedAt.toISOString() !== decision.version || reportedSince(held, whose)) return 409;
-  if (!await tx.reviewReport.count({ where: { reviewId, onAnswer, ...active } })) return 404;
-  const hidden = decision.action === "take-down";
+  const hidden = decision.action === "take-down", reported = await tx.reviewReport.count({ where: { reviewId, onAnswer, ...active } });
+  // Our AI can ask about a post that nobody reported.
+  if (!await closeFlag(tx, { kind: change.post, thingId: reviewId }, hidden ? "taken_down" : "left_up", userId, now) && !reported) return 404;
   if (hidden) {
     const data = { hiddenAt: now, hiddenById: userId, hiddenReason: decision.reason };
     if (onAnswer) await tx.reviewAnswer.update({ where: { reviewId }, data });
@@ -143,7 +144,7 @@ async function onPost(tx: Tx, viewer: Player, change: Exclude<ReviewChange, { ki
   }
   const count = await closeReports(tx, change.post, reviewId, hidden, { review: review.userId, answer: answer?.userId }, now);
   await appendRecord(tx, { actor: "person", ...press, at: now, action: hidden ? "report.post.take_down" : "report.post.leave_up",
-    room: "reports", subjectKind: change.post, subjectId: reviewId,
+    room: reported ? "reports" : "held", subjectKind: change.post, subjectId: reviewId,
     detail: { reports: count, ...(decision.reason && { reason: decision.reason }) } });
   return { result: { hidden } };
 }
@@ -208,6 +209,7 @@ export async function decideHiddenReview(tx: Tx, by: Decider, kind: PostKind, id
   if (onAnswer) await tx.reviewAnswer.update({ where: { reviewId: id }, data });
   else await tx.playerReview.update({ where: { id }, data });
   const reports = await closeReports(tx, kind, id, keep, { review: review.userId, answer: review.answer?.userId }, at);
+  await closeFlag(tx, { kind, thingId: id }, keep ? "kept_hidden" : "put_back", by.actorId, at);
   await appendRecord(tx, { actor: "person", ...press, at, action: keep ? "held.keep_hidden" : "held.put_back", room: "held", subjectKind: kind, subjectId: id,
     detail: { reports, ...keep && { reason: post.hiddenReason! } } });
   return { writer: post.userId };

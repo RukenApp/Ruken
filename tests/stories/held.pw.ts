@@ -141,6 +141,53 @@ test("only the button pressed says Saving, and a press that fails goes back to i
   await expect(saving).toHaveCount(1);
 });
 
+const flagged = (page: Page, id = "flag") => page.locator(`[data-flagged-post="${id}"]`);
+
+test("a post is taken down for the reason a person picks, and the card says so", async ({ page }) => {
+  const sent: { body: unknown; key: string | undefined }[] = [];
+  await page.route("**/api/staff/posts/talk/flag", async (route) => {
+    sent.push({ body: route.request().postDataJSON(), key: route.request().headers()["idempotency-key"] });
+    await (sent.length === 1 ? route.abort() : route.fulfill({ json: { hidden: true } }));
+  });
+  await open(page, "Held AI isn't sure");
+  const post = flagged(page), take = button(post, "Take it down"), why = page.getByRole("dialog");
+  await take.click();
+  // It opens with what our AI saw, and a person may say otherwise.
+  await expect(why.getByRole("radio", { name: "It's a scam or asks for passwords" })).toBeChecked();
+  await button(why, "Close").click();
+  await expect(why).toHaveCount(0);
+  await expect(take).toBeFocused();
+  expect(sent).toEqual([]);
+  const decide = async () => {
+    await take.click();
+    await why.getByRole("radio", { name: "It's mean or hateful" }).click();
+    await button(why, "Take it down").click();
+  };
+  await decide();
+  await expect(post.getByRole("alert")).toHaveText("We couldn’t confirm your decision. Try again.");
+  await expect(take).toBeFocused();
+  await decide();
+  await expect(post).toHaveAttribute("data-state", "down");
+  await expect(post.getByRole("status")).toBeFocused();
+  await expect(post.getByRole("button")).toHaveCount(0);
+  expect(sent.map(({ body }) => body)).toEqual(Array(2).fill({ action: "take-down", reason: "hateful", version: "sample" }));
+  // The same press sent again is one press.
+  expect(sent[0]!.key).toBe(sent[1]!.key);
+});
+
+test("a post somebody else decided says so, and a flood is closed with one press", async ({ page }) => {
+  await page.route("**/api/staff/posts/talk/flag", (route) => route.fulfill({ status: 409 }));
+  await page.route("**/api/staff/held/flood", (route) => route.fulfill({ status: 204 }));
+  await open(page, "Held AI isn't sure");
+  await button(flagged(page), "Leave it up").click();
+  await expect(flagged(page).getByRole("status")).toHaveText("This one isn't waiting any more. Someone decided it, or its owner changed it.");
+  await expect(flagged(page).getByRole("status")).toBeFocused();
+  const flood = page.locator('[data-flood="flood"]');
+  await button(flood, "I've looked").click();
+  await expect(flood.getByRole("status")).toHaveText("Done. It's in the record.");
+  await expect(flood.getByRole("status")).toBeFocused();
+});
+
 /** Holds each decision until it is given its answer. */
 async function holdPresses(page: Page) {
   const waiting: ((status: number) => void)[] = [];

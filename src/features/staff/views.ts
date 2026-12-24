@@ -100,5 +100,7 @@ export type PostKind = "review" | "answer" | "talk" | "reply";
 export type ReportedPost = {
   kind: PostKind; id: string; words: string | null; stars?: number | null; game: { name: string };
   writer: string; account: Account; version: string; own: Own; ai: AiView | null; title?: string;
+  /** What our AI said when these words went up, before anyone reported them. */
+  went: AiView | null;
   reports: { reason: "not_for_kids" | "hateful" | "scam" | "private_info" | "other"; note: string | null; at: string }[];
 };

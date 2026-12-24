@@ -10,7 +10,7 @@ import { actionLimit, decided, fingerprint, holdTold, ownOf, receipted, recordOu
 import { mayReadReports } from "../checks/checks.ts";
 import { REPORT_LIMITS, visibleAges } from "../games/games.ts";
 import { playedSecondsOf } from "../play/play.ts";
-import { appendRecord, tell, wantLook } from "../record/record.ts";
+import { appendRecord, closeFlag, tell, wantLook } from "../record/record.ts";
 import type { Change, Post, Reason, Sort, TalkRepository } from "./ports.ts";
 import { mayPost, pageSize } from "./rules.ts";
 
@@ -176,9 +176,10 @@ export async function decideHiddenTalk(tx: Tx, by: Decider, post: Post, keep: bo
   const press = await decided(tx, by, await whosePost(post, tx));
   if (!press) return "own";
   await mark(tx, post, talkId, keep ? { hiddenById: by.actorId } : { hiddenAt: null, hiddenReason: null });
-  const reports = await closeReports(tx, post, keep, found.userId, at);
+  const reports = await closeReports(tx, post, keep, found.userId, at), [kind, thingId] = keyOf(post);
+  await closeFlag(tx, { kind, thingId }, keep ? "kept_hidden" : "put_back", by.actorId, at);
   await appendRecord(tx, { actor: "person", ...press, at, action: keep ? "held.keep_hidden" : "held.put_back", room: "held",
-    subjectKind: "talkId" in post ? "talk" : "reply", subjectId: "talkId" in post ? talkId : post.replyId, detail: { reports, ...keep && { reason: found.hiddenReason! } } });
+    subjectKind: kind, subjectId: thingId, detail: { reports, ...keep && { reason: found.hiddenReason! } } });
   return { writer: found.userId };
 }
 
@@ -278,8 +279,9 @@ async function apply(tx: Tx, viewer: Player, change: Change, now: Date, played: 
     const whose = await whosePost(change.post, tx), press = await decided(tx, by, whose);
     if (!press) return 404;
     if (target.changedAt.toISOString() !== decision.version || reportedSince(held, whose)) return 409;
-    if (!await tx.talkReport.count({ where: { ...change.post, user: active } })) return 404;
-    const down = decision.action === "take-down";
+    const down = decision.action === "take-down", [kind, thingId] = keyOf(change.post), reported = await tx.talkReport.count({ where: { ...change.post, user: active } });
+    // Our AI can ask about a post that nobody reported.
+    if (!await closeFlag(tx, { kind, thingId }, down ? "taken_down" : "left_up", userId, now) && !reported) return 404;
     if (down) {
       const data = { hiddenAt: now, hiddenById: userId, hiddenReason: decision.reason };
       if (replyId) {
@@ -290,7 +292,7 @@ async function apply(tx: Tx, viewer: Player, change: Change, now: Date, played: 
     }
     const count = await closeReports(tx, change.post, down, target.userId, now);
     await appendRecord(tx, { actor: "person", ...press, at: now, action: down ? "report.post.take_down" : "report.post.leave_up",
-      room: "reports", subjectKind: replyId ? "reply" : "talk", subjectId: replyId ?? talkId,
+      room: reported ? "reports" : "held", subjectKind: kind, subjectId: thingId,
       detail: { reports: count, ...(decision.reason && { reason: decision.reason }) } });
     return { result: { hidden: down } };
   }

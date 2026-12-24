@@ -179,6 +179,9 @@ export async function findingsOf(callIds: string[]): Promise<AiFinding[]> {
   return callIds.length ? findingsIn(await prisma().aiCall.findMany({ where: { id: { in: callIds }, adapter: { not: "off" } }, select: found })) : [];
 }
 
+/** Whether this call was a full look since then that found nothing. The free checker knows too little to say so. */
+export const wasFine = async (id: string, since: Date) => !!await prisma().aiCall.count({ where: { id, purpose: "look", answer: "fine", at: { gte: since } } });
+
 const A_WEEK = 5;
 const LAST_CHECKED = 60;
 const dateOf = (day: string) => new Date(day + "T00:00:00Z");
@@ -366,6 +369,13 @@ export async function wantLook(tx: Tx, looker: Pick<Looker, "name">, post: { kin
       "scores" = "AiLook"."scores" - 'harm', "dueAt" = EXCLUDED."dueAt", "at" = EXCLUDED."at", "leaseUntil" = NULL, "doneAt" = NULL`;
   await tx.aiFlag.updateMany({ where: { kind, thingId, decidedAt: null }, data: { decision: "changed", decidedAt: at } });
 }
+
+/**
+ * Closes what our AI asked staff about a post, in the transaction of their decision on it, so one decision ends its reports and this.
+ * Answers whether anything was asked. The post is locked before this, and never after.
+ */
+export const closeFlag = async (tx: Tx, about: { kind: string; thingId: string }, decision: "taken_down" | "left_up" | "kept_hidden" | "put_back", decidedById: string, at: Date) =>
+  (await tx.aiFlag.updateMany({ where: { ...about, decidedAt: null }, data: { decision, decidedAt: at, decidedById } })).count > 0;
 
 /**
  * Someone who was leaving stays, so what was skipped meanwhile waits for a look again. One being skipped right now is read again.
