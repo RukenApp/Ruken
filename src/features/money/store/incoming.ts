@@ -1,6 +1,6 @@
 import { chicagoDayOf } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
-import type { MoneyIn, MoneyInKind } from "../../../lib/server/generated/prisma/client.ts";
+import { Prisma, type MoneyIn, type MoneyInKind } from "../../../lib/server/generated/prisma/client.ts";
 import { longUntil, monthOf } from "../calendar.ts";
 import type { Takings } from "../ports.ts";
 import { rulesFor } from "../rules.ts";
@@ -28,25 +28,37 @@ export interface Counted {
   /** Left alone until a person looks. */
   odd: { id: string; why: Odd }[];
   failed: number;
-  /** Not looked at, as the run was out of time. The next day goes on. */
+  /** Not looked at, as the run was out of time or the provider gave no answer. The next day goes on. */
   left: number;
 }
 
+/** The provider took too long. Nothing is known, so nothing is posted, and it is asked again the next day. */
+export class NoAnswer extends Error {
+  override readonly name = "NoAnswer";
+}
+/** After this many in a row the provider isn't there, and asking on would only use up the run and its connections. */
+const MOST_UNANSWERED = 3;
+
+/** Another order each day, so that the same three payments the provider never answers about don't hold up all the others for good. */
+const shuffledBy = ({ now }: MoneyDay) => Prisma.sql`ORDER BY md5(due."id" || ${chicagoDayOf(now.getTime())}::text), due."id"`;
+
 async function countEach<Row extends { id: string }>({ hasTime }: MoneyDay, rows: readonly Row[], post: (row: Row) => Promise<"posted" | "already" | "waits" | Odd>): Promise<Counted> {
   const all: Counted = { posted: 0, waiting: 0, odd: [], failed: 0, left: 0 };
+  let unanswered = 0;
   for (const [at, row] of rows.entries()) {
-    if (!hasTime()) {
+    if (!hasTime() || unanswered === MOST_UNANSWERED) {
       all.left = rows.length - at;
       break;
     }
     const did = await post(row).catch((error: unknown) => {
       if (error instanceof LedgerClash) return "clash" as const;
       console.error(`${row.id} wasn't posted: ${error instanceof Error ? error.name : "unknown"}`);
-      return "failed" as const;
+      return error instanceof NoAnswer ? "unanswered" as const : "failed" as const;
     });
+    unanswered = did === "unanswered" ? unanswered + 1 : 0;
     if (did === "posted") all.posted++;
     else if (did === "waits") all.waiting++;
-    else if (did === "failed") all.failed++;
+    else if (did === "failed" || did === "unanswered") all.failed++;
     else if (did !== "already") {
       console.error(`${row.id} doesn't fit the books: ${did}`);
       all.odd.push({ id: row.id, why: did });
@@ -61,11 +73,15 @@ const CUSTODIAN = "ruken-custodian";
 const isGone = async (tx: LedgerTx, userId: string) =>
   userId === CUSTODIAN || await tx.user.count({ where: { id: userId, status: "deleted" } }) > 0;
 
-/** What a maker is owed, with what their studio made in months that aren't final yet. The pool's part of those isn't known, so it isn't in it. */
+/**
+ * What a maker is owed, with their part of money that is held, and what their studio made in months that aren't final yet. The
+ * pool's part of those isn't known, so it isn't in it.
+ */
 async function stillOwed(tx: LedgerTx, userId: string): Promise<number> {
   const [row] = await tx.$queryRaw<{ cents: bigint }[]>`
     SELECT coalesce(sum("cents"), 0)::bigint AS "cents" FROM (
       SELECT -l."amount" AS "cents" FROM "JournalLine" l WHERE l."account" = ${`maker:${userId}:payable`}
+      UNION ALL SELECT p."cents" FROM "MoneyHoldPart" p JOIN "MoneyHold" h ON h."id" = p."holdId" WHERE p."userId" = ${userId} AND h."state" = 'held'
       UNION ALL SELECT n."cents" FROM (
         SELECT m."period", m."makersCents" AS "cents" FROM "MoneyIn" m WHERE m."makerUserId" = ${userId}
         UNION ALL SELECT s."period", s."cents" FROM "StudioLine" s WHERE s."makerUserId" = ${userId}
@@ -113,14 +129,14 @@ interface Payment {
 /** Posts every sale and every membership payment that isn't in the books yet. One whose fee the provider doesn't know waits: it is never guessed. */
 export async function postPayments(day: MoneyDay): Promise<Counted> {
   await notOlder();
-  const payments = await prisma().$queryRaw<Payment[]>`
+  const payments = await prisma().$queryRaw<Payment[]>`SELECT * FROM (
     SELECT 'extra' AS "kind", p."id", p."providerPaymentId" AS "paymentId", p."priceCents" AS "cents", p."boughtAt" AS "at",
       p."gameId", p."makerUserId", NULL::timestamptz AS "starts", NULL::timestamptz AS "ends"
     FROM "ExtraPurchase" p WHERE NOT EXISTS (SELECT 1 FROM "MoneyIn" m WHERE m."kind" = 'extra' AND m."sourceId" = p."id")
     UNION ALL
     SELECT 'membership', c."id", c."providerPaymentId", c."cents", c."paidAt", NULL, NULL, c."periodStart", c."periodEnd"
     FROM "MembershipCharge" c WHERE NOT EXISTS (SELECT 1 FROM "MoneyIn" m WHERE m."kind" = 'membership' AND m."sourceId" = c."id")
-    ORDER BY "at", "id"`;
+    ) due ${shuffledBy(day)}`;
   return countEach(day, payments, async payment => {
     const costs = await day.takings.costs({ id: payment.paymentId, cents: payment.cents });
     return "wait" in costs ? "waits" : inLedger(tx => postPayment(tx, payment, costs));
@@ -163,8 +179,8 @@ interface Refund {
 /** Posts every membership payment that went back. It waits for its payment, and for what giving it back cost. */
 export async function postRefunds(day: MoneyDay): Promise<Counted> {
   const refunds = await prisma().$queryRaw<Refund[]>`
-    SELECT r."id", r."chargeId", r."cents", r."at" FROM "MembershipRefund" r
-    WHERE NOT EXISTS (SELECT 1 FROM "JournalEntry" e WHERE e."idempotencyKey" = 'refund:' || r."id") ORDER BY r."at", r."id"`;
+    SELECT due."id", due."chargeId", due."cents", due."at" FROM "MembershipRefund" due
+    WHERE NOT EXISTS (SELECT 1 FROM "JournalEntry" e WHERE e."idempotencyKey" = 'refund:' || due."id") ${shuffledBy(day)}`;
   return countEach(day, refunds, async refund => {
     const paid = await prisma().moneyIn.findUnique({ where: { kind_sourceId: { kind: "membership", sourceId: refund.chargeId } } });
     if (!paid) return "waits";

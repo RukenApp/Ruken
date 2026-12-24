@@ -95,6 +95,9 @@ ALTER TABLE "StatementQuestion" ADD CONSTRAINT "StatementQuestion_userId_fkey" F
 ALTER TABLE "SharePart" ADD CONSTRAINT "SharePart_percent_check"
     CHECK ("percent" BETWEEN 0 AND 100);
 
+ALTER TABLE "SharePart" ADD CONSTRAINT "SharePart_answered_check"
+    CHECK (("answer" IS NULL) = ("answeredAt" IS NULL));
+
 ALTER TABLE "SplitShare" ADD CONSTRAINT "SplitShare_percent_check"
     CHECK ("percent" BETWEEN 1 AND 100);
 
