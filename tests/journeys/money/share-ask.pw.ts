@@ -16,6 +16,8 @@ async function anAsk(browser: Browser, page: Page, info: TestInfo, area: string)
   const { db, cleanup } = accountFixture(page, info, area), base = info.project.use.baseURL!, askedAt = new Date();
   const [maker, leo, id] = [newId(), newId(), newId()], contexts: Awaited<ReturnType<Browser["newContext"]>>[] = [];
   for (const [userId, name] of [[maker, "Pixel Fern"], [leo, "Leo"]] as const) await db.user.create({ data: { id: userId, name, email: userId + "@test.ruken.invalid", adultOn: new Date("2020-01-01") } });
+  // Only someone whose page is up can be asked, and asked again.
+  await db.makerPage.create({ data: { userId: leo, handle: leo.slice(0, 13), name: "Leo", listed: true } });
   // A game's own address has only these letters.
   const publicId = Array.from({ length: 10 }, () => "abcdefghij"[Math.floor(Math.random() * 10)]).join("");
   await db.game.create({ data: { publicId, slug: publicId, makerUserId: maker, name: "Lantern Frog" } });
@@ -33,6 +35,7 @@ async function anAsk(browser: Browser, page: Page, info: TestInfo, area: string)
       for (const context of contexts) await context.close();
       await db.game.deleteMany({ where: { makerUserId: maker } });
       await db.session.deleteMany({ where: { userId: { in: [maker, leo] } } });
+      await db.makerPage.updateMany({ where: { userId: leo }, data: { listed: false } });
       await cleanup();
     },
   };

@@ -31,7 +31,7 @@ for (const story of stories)
 
 test("says what a month made, line by line, and how it was shared out", async ({ page }) => {
   await open(page, "coming");
-  await expect(page.locator("h1")).toHaveText("November 2026");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("November 2026");
   await expect(statement(page)).toContainText("Final on December 10. Coming on December 15.");
   await expect(lines(page)).toHaveText([
     /Extras sold · 64 sales\s*\$640\.00/, /Tax and payment fees\s*−\$40\.00/, /Ruken keeps 30%\s*−\$180\.00/, /Makers' pool · from members who played 1,240 hours\s*\$159\.60/, /Bring a fan · 4 fans\s*\$8\.80/,

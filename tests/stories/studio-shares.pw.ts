@@ -137,7 +137,7 @@ test("says who can see the shares, and only what is so", async ({ page }) => {
 
 test("doesn't still say Asking when someone comes back to it", async ({ page }) => {
   await open(page, "the form, asking");
-  await expect(button(page, "Asking")).toBeVisible();
+  await expect(button(page, "Loading Asking")).toBeVisible();
   await page.evaluate(() => dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
   await expect(button(page, "Ask everyone")).toBeEnabled();
 });
