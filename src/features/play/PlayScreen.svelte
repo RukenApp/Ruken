@@ -40,6 +40,7 @@
   let PlayNote = $state.raw<typeof import("./PlayNote.svelte").default>();
   const tell = (...next: GameNote[]) => { notes = [...notes, ...next]; load(); };
   const reports = untrack(() => reporter?.(session, next => tell(next)));
+  onMount(() => reports?.close);
 
   const store = getContext<PlayStore | undefined>("play-store");
   const asks = createAsks();

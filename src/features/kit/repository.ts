@@ -4,6 +4,7 @@ import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import type { Clock } from "../../lib/clock.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError, gamesRepository, type MakerGame } from "../games/games.ts";
+import { DAY_TIMES_MAX } from "./limits.ts";
 import type { SignalKind } from "./ports.ts";
 
 const w = pickMakerWords("en").questions;
@@ -34,11 +35,11 @@ export async function keepBest({ id, lowerIsBetter }: { id: string; lowerIsBette
     WHERE CASE WHEN ${lowerIsBetter} THEN EXCLUDED.best < "PlayerStat".best ELSE EXCLUDED.best > "PlayerStat".best END`;
 }
 
-/** Counts an event so many times more for a person and a day. */
+/** Counts an event so many times more for a person and a day, up to a set number. */
 export async function countEvent(signalId: string, userId: string, day: string, times: number) {
   await prisma().$executeRaw`
     INSERT INTO "PlayerEvent" ("signalId", "userId", day, times) VALUES (${signalId}, ${userId}, ${day}::date, ${times})
-    ON CONFLICT ("signalId", "userId", day) DO UPDATE SET times = "PlayerEvent".times + EXCLUDED.times`;
+    ON CONFLICT ("signalId", "userId", day) DO UPDATE SET times = LEAST("PlayerEvent".times + EXCLUDED.times, ${DAY_TIMES_MAX}::int)`;
 }
 
 interface Totals { id: string; code: string; name: string; stopped: boolean; people: number }

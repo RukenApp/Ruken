@@ -2,3 +2,5 @@
 export const SIGNALS_MAX = 20;
 /** The most times one report counts an event. A page sends one every ten seconds, so only a game that says it on every frame meets this. */
 export const TIMES_MAX = 1000;
+/** The most times a person's day counts an event, however many reports say it. */
+export const DAY_TIMES_MAX = 10_000;
