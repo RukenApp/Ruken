@@ -138,7 +138,7 @@ it("the public page shows the running percent alone, never an amount or next mon
   const maker = await books.person(), gameId = await books.game(maker);
   await db.user.update({ where: { id: maker }, data: { adultOn: new Date("2000-01-01"), makerPage: { create: { name: "Pixel Fern", listed: true, handle: maker } } } });
   const pull = await db.gamePull.create({ data: { gameId, id: crypto.randomUUID(), commitSha: "a".repeat(40), fileCount: 1, totalBytes: 10n, connectHosts: [], pulledAt: new Date() } });
-  await db.game.update({ where: { id: gameId }, data: { state: "live", livePullId: pull.id, ageRating: "age_12" } });
+  await db.game.update({ where: { id: gameId }, data: { state: "live", livePullId: pull.id, ageRating: "age_12", oneLine: "A game.", playsOn: "phone_and_computer", repoFullName: "acme/game" } });
   const page = (production = false) => asRequest(db, async () => split({ ...event(maker, "", production), params: { handle: "@" + maker },
     parent: async () => ({ languages: ["en"] }), locals: { viewer: null, root: { auth: { production } } } } as never));
   const before = await page() as object;
@@ -189,7 +189,7 @@ it("withholds totals, sides and individual amounts before serialization, on the 
   for (const [name, counts] of [["Two small", [36, "few", "few"]], ["One small", [15, 14, "few"]]] as const) {
     const row = card(name);
     expect(Object.keys(row).sort()).toEqual(["cents", "creators", "game", "month"]);
-    expect(row.creators.map(c => c.players)).toEqual(counts);
+    expect(row.creators.map(c => c.players)).toEqual([...counts]);
     for (const person of row.creators) expect(Object.keys(person).sort()).toEqual(["name", "players"]);
     expect(pools.own!.games.find(g => g.game === name)).toEqual({ game: name, month, cents: row.cents, creators: 3 });
   }

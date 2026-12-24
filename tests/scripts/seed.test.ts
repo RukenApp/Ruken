@@ -9,7 +9,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { isSample } from "../../src/features/creators/samples.ts";
 import { CHANNELS, CREATORS, CREATOR_MONTH, FAN_CLIPS, POOL_ASKS, seedCreatorMoney } from "../../scripts/seed-creators.ts";
-import { monthOf } from "../../src/features/money/calendar.ts";
+import { monthOf, toMonth } from "../../src/features/money/calendar.ts";
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
@@ -105,7 +105,7 @@ describe("where the seed may write", () => {
 
 describe("what the seed puts in", () => {
   it("keeps creator earnings historical and refuses to post the hold while it is still November in Chicago", async () => {
-    expect(CREATOR_MONTH).toBe("2026-08");
+    expect(CREATOR_MONTH).toBe(toMonth("2026-08"));
     expect(FAN_CLIPS.every(clip => monthOf(clip.createdAt.getTime()) === CREATOR_MONTH)).toBe(true);
     await expect(seedCreatorMoney({} as never, [], Date.parse("2026-12-01T05:59:59Z"))).rejects.toThrow("November 2026");
   });

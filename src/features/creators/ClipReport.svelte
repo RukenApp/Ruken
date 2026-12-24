@@ -36,7 +36,7 @@
     {#if place}
       <div>
         <p>{r.aboutStream(name, words.places[place], game)}</p>
-        <p>{r.thereLine(words.places[place])} <a href={there[place]} rel="noreferrer" target="_blank">{r.there(words.places[place])}</a></p>
+        <p>{r.thereLine(words.places[place])} <a href={there[place]} rel="external noreferrer" target="_blank">{r.there(words.places[place])}</a></p>
       </div>
     {:else}<p>{r.aboutClip(name, game)}</p>{/if}
   {/snippet}

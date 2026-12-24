@@ -31,12 +31,13 @@ export async function openReportOf(root: Parameters<typeof gate>[0], userId: str
   const row = await prisma().creatorReport.findFirst({ where: { userId, postId, closedAt: null }, select: { id: true } });
   if (!row) return null;
   const post = await postForCase(prisma(), postId, false);
-  return post && gate(root, "/api/creators/posts/[post=id]/report", post.kind) ? { reportId: row.id, postId } : null;
+  return post && gate(root, "/api/creators/posts/[post=id]/report", post.kind) ? { reportId: row.id, post: postId } : null;
 }
 
 export function reportPost(userId: string, seen: SeenPost | NonNullable<Awaited<ReturnType<typeof openReportOf>>>, said: Said, clock = systemClock) {
   return prisma().$transaction(async (tx): Promise<"kept" | "answered" | "own" | "told" | "missing"> => {
-    const postId = "post" in seen ? seen.post : seen.postId, post = await postForCase(tx, postId);
+    const { post: postId } = seen;
+    const post = await postForCase(tx, postId);
     if (!post || post.state === "deleted") return "missing";
     if (post.creatorUserId === userId) return "own";
     const mine = await tx.creatorReport.findMany({ where: { userId, postId } });
@@ -162,13 +163,13 @@ export async function creatorCases() {
 
 // Reconstruct the guard at submission from retained answers. Never count a repeat on an answered post.
 async function priorHides(userId: string, id: string, before: Date) {
-  const [row] = await prisma().$queryRaw<{ n: number; harm: OpenHarm[] }[]>`
+  const [row] = await prisma().$queryRaw<{ n: number; harm: OpenHarm[] }[]>(Prisma.sql`
     SELECT count(DISTINCT r."postId")::int AS n, ${openHarmOn(Prisma.sql`ARRAY[${id}]::text[]`)} AS harm FROM "CreatorReport" r JOIN "CreatorPost" p ON p.id = r."postId"
     WHERE p."creatorUserId" = ${userId} AND p.id <> ${id} AND r.reason = 'child' AND r."madeAt" < ${before}
       AND NOT EXISTS (SELECT 1 FROM "CreatorReport" b WHERE b."postId" = p.id AND b.reason = 'child'
         AND b."closedAt" < r."madeAt" AND b."closedAs" <> 'gone')
       AND (SELECT b."closedAs" FROM "CreatorReport" b WHERE b."userId" = r."userId" AND b.reason = 'child'
-        AND b."closedAt" < r."madeAt" AND b."closedAs" <> 'gone' ORDER BY b."closedAt" DESC, b.id DESC LIMIT 1) IS DISTINCT FROM 'left_up'`;
+        AND b."closedAt" < r."madeAt" AND b."closedAs" <> 'gone' ORDER BY b."closedAt" DESC, b.id DESC LIMIT 1) IS DISTINCT FROM 'left_up'`);
   return { prior: row?.n ?? 0, hiding: harmHides(row?.harm ?? []) };
 }
 

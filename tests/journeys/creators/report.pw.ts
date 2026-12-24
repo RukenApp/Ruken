@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { player } from "../../support/feed-actions.ts";
 import { openApp } from "../../support/phone.ts";
-import { shownClip } from "../../support/posts.ts";
+import { earlierClip } from "../../support/posts.ts";
 import { passStaffDoor, takeOffStaff } from "../../support/staff.ts";
 import { studio } from "../../support/studio.ts";
 import { waitForState } from "../../support/wait.ts";
@@ -28,13 +28,13 @@ test("a member reports a fan clip and staff takes it down", async ({ page, brows
     reporter = await studio(page, info, "905");
     checker = await player(reviewer, info, "906");
     const { db } = author;
-    const post = await shownClip(db, author.id, "seed-game-night"), path = "/c/" + post;
+    const post = await earlierClip(db, author.id, "seed-game-night"), path = "/c/" + post;
     for (const who of [page, reviewer, creator]) {
       await who.route(`**/media/fan/${post}/1/*.mp4*`, route => route.fulfill({ path: "tests/support/maker-clip.mp4", contentType: "video/mp4" }));
     }
     await openApp(page, path);
     await expect(page.locator(`[data-post="${post}"]`)).toContainText("Test Night");
-    await page.getByRole("button", { name: /^More( or less like this)?$/ }).click();
+    await page.getByRole("button", { name: /^(More|Settings · More or less like this)$/ }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("button", { name: "Report this clip" }).click();
     await dialog.getByRole("radio", { name: "It's not this game" }).click();

@@ -127,7 +127,7 @@ Typing has two extra shapes on every field: with the phone's own keyboard up, th
 
 ## 7. Clips and pictures
 
-Slice 10a uses **GameTile** for the game's live streams and fan clips, **ReportCard** inside **ClipReport** for either kind, and **StreamViewer** for Watch here. These stay behind shut gates in production. See [the feed](feed.md) and [the game](game.md).
+Slice 10a uses **GameTile** for the game's live streams and fan clips, **ReportCard** inside the creator feature’s `ClipReport` for either kind, and its `StreamViewer` for Watch here. These stay behind shut gates in production. See [the feed](feed.md) and [the game](game.md).
 
 | Component | What it is | Drawn as |
 |---|---|---|

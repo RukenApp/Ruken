@@ -125,6 +125,8 @@ test("a stream that ends says so, and a failed check can be retried", async ({ p
   await page.clock.install();
   await streamCard(page, "twitch");
   await page.setViewportSize(LAYOUTS.tablet.viewport);
+  await pageHasSettled(page);
+  await expect(current(page)).toHaveAttribute("data-id", "post." + id);
   let checks = 0;
   await page.route("**/api/creators/stream/" + id, route => {
     checks++;

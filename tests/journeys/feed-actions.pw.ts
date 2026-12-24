@@ -54,7 +54,7 @@ test("the taste card keeps more and less of a game and its maker and reports the
   const { finish, id, db } = await player(page, info, "703");
   try {
     await clip(page, "test-orbit-hop");
-    const more = page.getByRole("button", { name: /^More( or less like this)?$/ });
+    const more = page.getByRole("button", { name: /^(More|Settings · More or less like this)$/ });
     await more.click();
     const card = page.locator("[data-taste]");
     await waitForState(card, "ready");
@@ -100,7 +100,7 @@ for (const teen of [true, false]) {
     try {
       await db.user.update({ where: { id }, data: teen ? { adultOn: new Date("2099-01-01") } : { feedPersonal: false } });
       await clip(page, "test-orbit-hop");
-      await page.getByRole("button", { name: /^More( or less like this)?$/ }).click();
+      await page.getByRole("button", { name: /^(More|Settings · More or less like this)$/ }).click();
       await waitForState(page.locator("[data-taste]"), "ready");
       await page.getByText("Report this game").click();
       await page.getByRole("radio", { name: "Ads" }).click();

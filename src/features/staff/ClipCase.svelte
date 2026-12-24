@@ -46,7 +46,7 @@
   <p>{w.reported(view.accounts)} · {view.kind === "stream" && view.place ? w.streamBy(view.name, places[view.place]) : w.by(view.name, view.watched.toLocaleString(locale))}</p>
   {#if view.video}
     <ReviewClip bind:clear {poster} {title} video={view.video} caption={view.caption} />
-  {:else if view.channel}<a href={view.channel} target="_blank" rel="noopener noreferrer">{w.show.stream}</a>
+  {:else if view.channel}<a href={view.channel} target="_blank" rel="external noopener noreferrer">{w.show.stream}</a>
   {:else if view.kind === "stream" && view.state !== "live"}<p>{w.noFile}</p>{/if}
   <Tile title={staff.count(view.reports.length)}>
     {#each view.reports as report, i (i)}

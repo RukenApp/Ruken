@@ -6,7 +6,7 @@ import { makerPage, type MakerPage } from "../../../src/features/profiles/profil
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { load } from "../../../src/routes/[handle=at]/+page.server.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
-import { grownUp, liveStream, shownClip } from "../../support/posts.ts";
+import { grownUp, liveStream, shownClip, stopStream } from "../../support/posts.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
 setDefaultTimeout(60_000);
@@ -152,11 +152,7 @@ it("staff switch and creator stop hide every channel, including from the creator
     expect(await read(handle, null)).not.toHaveProperty("channels");
   } finally { await db.staffSwitch.delete({ where: { name } }); }
   expect((await read(handle, null)).channels).toHaveLength(2);
-  await db.$transaction(async tx => {
-    const at = new Date();
-    await tx.creatorPost.update({ where: { id: postId }, data: { state: "taken_down", why: "other", downAt: at, downById: "staff" } });
-    await tx.streamsStopped.create({ data: { postId, userId, at } });
-  });
+  await stopStream(db, postId);
   for (const who of [null, userId]) expect(await read(handle, who)).not.toHaveProperty("channels");
 });
 

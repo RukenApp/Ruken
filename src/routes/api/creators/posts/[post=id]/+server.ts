@@ -25,5 +25,6 @@ export const PUT: RequestHandler = async ({ request, url, locals, params }) => {
 export const DELETE: RequestHandler = async ({ request, url, locals, params }) => {
   if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
   const { root, viewer } = locals;
-  return empty(viewer && await deletePost(root, viewer.userId, params.post, lockReportedPost) ? 204 : 404);
+  const removed = viewer && await deletePost(root, viewer.userId, params.post, lockReportedPost);
+  return new Response(null, { status: removed ? 204 : 404, headers: { "cache-control": "private, no-store" } });
 };

@@ -88,18 +88,20 @@ it("isolates months and waits for a released hold's payout, while a fake part ne
     const april = (day: number) => new Date(`2027-04-${day}T18:00:00Z`);
     const paid = "2027-03-12T18:00:00Z", later = new TestClock(april(17).toISOString());
     const released = await books.person(), fake = await books.person(), delayed = await books.person();
+    const releasedGame = await books.game(studio);
     for (const creator of [released, fake, delayed]) {
-      const gameId = await books.game(studio), playerUserId = await books.person();
+      const gameId = creator === released ? releasedGame : await books.game(studio), playerUserId = await books.person();
       const postId = await shownClip(db as unknown as PrismaClient, creator, gameId);
       const starts = creator === delayed ? "2027-03-21T18:00:00Z" : paid;
       await books.charge(starts, { userId: playerUserId });
       await db.playerBrought.create({ data: { gameId, playerUserId, postId, at: new Date(starts) } });
       await books.played(playerUserId, gameId, creator === delayed ? "2027-03-22" : "2027-03-13", 900);
-      if (creator === released) await creatorMonth(db, creator, "2027-02", studio, gameId, new Date("2027-03-10T18:00:00Z"));
     }
     await asRequest(db, () => askPool(studio, { percent: 20, clips: 70 }, new TestClock("2027-02-01T18:00:00Z")));
     await asRequest(db, () => postPayments(moneyDay(takingsSaying(), april(10))));
     await goesFinal(db, period, april(10));
+    // Add the standalone older statement after posting March. It has no payment history of its own.
+    await creatorMonth(db, released, "2027-02", studio, releasedGame, new Date("2027-03-10T18:00:00Z"));
     const pay = async (userId: string, at: Date, month: string) => {
       const id = crypto.randomUUID(), cents = 3000;
       const { id: runId } = await db.payRun.create({ data: { kind: "makers", period: month, state: "stopped", askId: id, count: 1, totalCents: 3000n, listHash: "h", startsOn: at, createdById: "staff", createdAt: at } });

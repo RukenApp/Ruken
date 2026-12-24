@@ -9,7 +9,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickCreatorsWords } from "../../lib/words/creators/index.ts";
   import { shortCount } from "../../lib/words/short.ts";
-  import { ago } from "../../lib/words/ago.ts";
+  import { ago } from "../../lib/words/relative-time.ts";
   import type { FeedClip } from "./service.ts";
   import type { Pending } from "./clip-actions.svelte.ts";
   import { count } from "./post-count.ts";

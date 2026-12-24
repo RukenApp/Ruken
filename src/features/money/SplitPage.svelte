@@ -13,13 +13,14 @@
     /** Makers can bring members, and get a part of what those add. */ fans?: boolean;
   } = $props();
   const { locale } = getWords(), w = pickMoneyWords(locale).split, percents = new Intl.NumberFormat(locale, { style: "percent" });
+  const shareOf = (value: number) => percents.format(value / 100);
   const sale = $derived([{ name: split.studio, percent: extraPercent }, { name: w.ruken, percent: 100 - extraPercent }]);
 </script>
 
 {#snippet rows(shares: PublicSplit["shares"])}
   <ul>
     {#each shares as { name, percent }, at (at)}
-      <li><span>{name ?? w.member}</span><strong>{percents.format(percent / 100)}</strong></li>
+      <li><span>{name ?? w.member}</span><strong>{shareOf(percent)}</strong></li>
     {/each}
   </ul>
 {/snippet}
@@ -34,7 +35,7 @@
   <div class="panel"><h2>{w.play}</h2><p class="hint">{w.playLine}</p>{#if fans}<p class="hint">{w.fan}</p>{/if}</div>
   <div class="panel" data-inside>
     <h2>{w.inside(split.studio)}</h2>
-    {#if pool}<p>{w.pool(percents.format(pool / 100))}</p>{/if}
+    {#if pool}<p>{w.pool(shareOf(pool))}</p>{/if}
     {@render rows(split.shares)}
   </div>
 </section>

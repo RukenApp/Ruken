@@ -16,13 +16,16 @@ export async function tellCreator(tx: Prisma.TransactionClient, userId: string, 
 
 /** A creator's own lines. One of a post that they deleted stays, and names no post any more. */
 export async function noticesFor(userId: string, now: Date): Promise<CreatorNews[]> {
-  const rows = await prisma().creatorNotice.findMany({
-    where: { userId, kind: { in: [...NOTICE_KINDS] }, at: { gt: new Date(now.getTime() - NOTICE_KEPT_MS) } },
-    orderBy: [{ at: "desc" }, { id: "desc" }], take: NOTICES_MOST,
-    select: {
-      id: true, kind: true, why: true, at: true, game: { select: { slug: true, name: true } },
-      post: { select: { id: true, state: true, deletedWhileLocked: { select: { postId: true } } } },
-    },
-  });
-  return rows.map(({ post, kind, ...row }) => ({ ...row, kind: kind as NoticeKind, post: post && post.state !== "deleted" && !post.deletedWhileLocked ? post.id : null }));
+  // The inbox count runs on every signed-in page. Fetch the game and deletion state in the same trip.
+  return prisma().$queryRaw<CreatorNews[]>`
+    SELECT n.id, n.kind, n.why, n.at,
+      CASE WHEN g.id IS NOT NULL THEN json_build_object('slug', g.slug, 'name', g.name) END AS game,
+      CASE WHEN p.state <> 'deleted' AND d."postId" IS NULL THEN p.id END AS post
+    FROM "CreatorNotice" n
+    LEFT JOIN "Game" g ON g.id = n."gameId"
+    LEFT JOIN "CreatorPost" p ON p.id = n."postId"
+    LEFT JOIN "LockedPostDeleted" d ON d."postId" = p.id
+    WHERE n."userId" = ${userId} AND n.kind = ANY(${[...NOTICE_KINDS]}::text[])
+      AND n.at > ${new Date(now.getTime() - NOTICE_KEPT_MS)}
+    ORDER BY n.at DESC, n.id DESC LIMIT ${NOTICES_MOST}`;
 }

@@ -97,7 +97,7 @@
     </header>
     <div class="stage" bind:clientWidth={width} bind:clientHeight={height}>
       {#if show}
-        <iframe data-no-pad="" title={w.title(creator)} src={frame} allow="autoplay; fullscreen" onload={event => ready(event.currentTarget)}></iframe>
+        <iframe data-no-pad="" title={w.title(creator)} src={frame} allow="autoplay; fullscreen" onload={event => { if (event.currentTarget instanceof HTMLIFrameElement) ready(event.currentTarget); }}></iframe>
       {:else}
         <div class="message" role="status">
           {#if phase === "ended"}

@@ -24,6 +24,7 @@ for (const size of [PHONE, { width: 844, height: 390 }, { width: 820, height: 11
     const story = entries.find(entry => entry.type === "story" && entry.title === "Staff/Creator reports" && entry.name === "Reported fan clip");
     if (!story) throw new Error("Missing fan clip case");
     await page.setViewportSize(size);
+    await plugInPad(page);
     await page.goto(storyPath(story.id));
     await storyHasSettled(page);
     const media = page.locator('[data-state="blurred"]');
@@ -35,7 +36,6 @@ for (const size of [PHONE, { width: 844, height: 390 }, { width: 820, height: 11
     await show.focus();
     await page.keyboard.press("Enter");
     await expect(page.locator('[data-state="playing"] video').first()).toBeVisible();
-    await plugInPad(page);
     await page.getByRole("button", { name: "Hide it", exact: true }).focus();
     await pressPad(page, PAD.a);
     await expect(media).toBeVisible();

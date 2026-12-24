@@ -44,6 +44,8 @@
     </button>
   {/if}
   {#each items as item (item.action)}
+    {@const label = words.rail[item.action]}
+    {@const count = counts[item.action]}
     <button
       type="button"
       class="item"
@@ -54,15 +56,15 @@
       aria-busy={pending[item.action] === "queued" || pending[item.action] === "sending"}
       class:failed={failed === item.action || pending[item.action] === "failed"}
       aria-pressed={item.action === "share" || item.action === "more" ? undefined : (on[item.action] ?? false)}
-      aria-label={words.rail[item.action]}
+      aria-label={count && count !== label ? label + " " + count : label}
       onclick={() => onaction?.(item.action)}
     >
       <span class="round rk-glass"><Icon name={item.icon} filled={on[item.action] ?? false} /></span>
-      {#if counts[item.action]}<span class="count">{counts[item.action]}</span>{/if}
+      {#if count}<span class="count">{count}</span>{/if}
     </button>
   {/each}
   {#if sound}
-    <button class="item extra" type="button" aria-label={words.feed.taste} onclick={() => onaction?.("more")}
+    <button class="item extra" type="button" aria-label={words.feed.settings + " · " + words.feed.taste} onclick={() => onaction?.("more")}
       ><span class="round rk-glass"><Icon name="taste" /></span><span class="count">{words.feed.settings}</span></button
     >
     <span class="item extra">{@render sound()}<span class="count">{words.feed.sound}</span></span>

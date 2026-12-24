@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { openApp } from "../../support/phone.ts";
 import { PAD, plugInPad, pressPad, walkTo } from "../../support/pad.ts";
-import { grownUp, shownClip } from "../../support/posts.ts";
+import { grownUp, earlierClip } from "../../support/posts.ts";
 import { completeGame, studio } from "../../support/studio.ts";
 import { waitForState } from "../../support/wait.ts";
 
@@ -16,7 +16,7 @@ test("the maker keeps fan clips, hides them and brings them back from the game p
     await db.game.update({ where: { slug }, data: {
       state: "live", livePullId: pull.id, ageRating: "age_18", contentMarks: ["gore"], releasedAt: new Date(0), changedAt: null,
     } });
-    const clip = await shownClip(db, await grownUp(db), pull.gameId);
+    const clip = await earlierClip(db, await grownUp(db), pull.gameId);
     const path = "/g/" + slug, change = tile.getByRole("link", { name: "Change" });
     await openApp(page, path);
     await waitForState(tile, "some");

@@ -11,8 +11,7 @@ export async function grownUp(db: PrismaClient): Promise<string> {
 }
 
 /** A clip of this game that is up. It answers its id. */
-export async function shownClip(db: PrismaClient, creatorUserId: string, gameId: string): Promise<string> {
-  const at = new Date();
+export async function shownClip(db: PrismaClient, creatorUserId: string, gameId: string, at = new Date()): Promise<string> {
   const { id } = await db.creatorPost.create({ data: { kind: "clip", creatorUserId, gameId, state: "draft", createdAt: at,
     clip: { create: { uploads: 1, round: 1, cameAt: at, type: "video/mp4", bytes: 1000 } } } });
   await db.$transaction(async tx => {
@@ -25,6 +24,11 @@ export async function shownClip(db: PrismaClient, creatorUserId: string, gameId:
   return id;
 }
 
+/** The layouts share an append-only upload history. Existing clips predate today's actual upload journeys. */
+export function earlierClip(db: PrismaClient, creatorUserId: string, gameId: string) {
+  return shownClip(db, creatorUserId, gameId, new Date(Date.now() - 2 * 86_400_000));
+}
+
 /** A stream of this game that is on now, on a channel of its own. One person has one channel at each place. */
 export async function liveStream(db: PrismaClient, creatorUserId: string, gameId: string, place: "twitch" | "kick" = "twitch"): Promise<string> {
   const at = new Date();
@@ -34,5 +38,16 @@ export async function liveStream(db: PrismaClient, creatorUserId: string, gameId
     const { id } = await tx.creatorPost.create({ data: { kind: "stream", creatorUserId, gameId, state: "live", createdAt: at, shownAt: at } });
     await tx.liveStream.create({ data: { postId: id, channelId: channel.id, place, startedAt: at, seenAt: at } });
     return id;
+  });
+}
+
+/** A takedown ends the broadcast and stops the creator in the same transaction. */
+export async function stopStream(db: PrismaClient, postId: string) {
+  await db.$transaction(async tx => {
+    const at = new Date();
+    const { creatorUserId } = await tx.creatorPost.update({ where: { id: postId },
+      data: { state: "taken_down", why: "other", downAt: at, downById: "staff" } });
+    await tx.liveStream.update({ where: { postId }, data: { endedAt: at } });
+    await tx.streamsStopped.create({ data: { postId, userId: creatorUserId, at } });
   });
 }

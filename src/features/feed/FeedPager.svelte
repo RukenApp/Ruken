@@ -79,7 +79,7 @@
   });
 </script>
 
-<div class="pager" tabindex="-1" data-moving={covered ? undefined : moving ? "yes" : "no"} data-pad={covered ? undefined : "line"} bind:this={pager} onscroll={scroll}>
+<div class="pager" inert={covered} tabindex="-1" data-moving={covered ? undefined : moving ? "yes" : "no"} data-pad={covered ? undefined : "line"} bind:this={pager} onscroll={scroll}>
   {#each items as item, i (item.entryKey)}
     <section data-id={item.id} data-entry={item.entryKey} data-slug={item.slug} data-current={!covered && i === index} inert={i !== index}>
       {#if Math.abs(i - index) <= 1}

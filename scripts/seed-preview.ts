@@ -1338,7 +1338,7 @@ async function seedCases(db: PrismaClient, now: number) {
   }, { timeout: 60_000, maxWait: 10_000 });
 }
 
-export async function seed(db: PrismaClient, remote = false, clock: Clock = systemClock) {
+export async function seed(db: PrismaClient, remote = false, clock: Clock = systemClock, books = seedCreatorMoney) {
   const real = await db.user.count({
     where: { NOT: { OR: TEST_DOMAINS.map(endsWith => ({ email: { endsWith } })) } },
   });
@@ -1373,7 +1373,7 @@ export async function seed(db: PrismaClient, remote = false, clock: Clock = syst
   await seedStore(db, STORE_PLAYERS);
   await seedRace(db, STORE_PLAYERS);
   await seedCreators(db, moneyGame("lantern"), moneyGame("comet"));
-  await seedCreatorMoney(db, MONEY_PLAYERS, now);
+  await books(db, MONEY_PLAYERS, now);
   const { gameId, shape, id, key, file, metadata } = HELD_CLIP;
   await db.gameHeldClip.upsert({
     where: { id }, update: {},

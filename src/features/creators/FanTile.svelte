@@ -19,7 +19,7 @@
   const state = $derived(!fans.on ? "off-maker" : fans.live?.length ? "live" : fans.clips.length ? "some" : "empty");
 </script>
 
-<div data-fans={state} data-state={state}>
+<div data-pad-column="" data-fans={state} data-state={state}>
   {#snippet actions()}
     {#if fans.mine}
       <div class="maker">
@@ -35,7 +35,7 @@
   <Tile title={w.title[fans.kind]} actions={fans.mine || fans.kind !== "streams" ? actions : undefined}>
     {#if fans.on}
       {#if fans.live?.length || fans.clips.length}
-        <div class="strip">
+        <div class="strip" data-pad-row="">
           {#each fans.live ?? [] as stream (stream.post)}
             {@const line = stream.watching === null ? creators.places[stream.place] : feed.watching(counts(stream.watching))}
             <GameTile name={stream.name} maker={line} mark={{ kind: "live", word: feed.live }}

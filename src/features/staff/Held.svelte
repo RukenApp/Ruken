@@ -171,7 +171,7 @@
   }
 </script>
 
-<StaffPage title={w.title} room="held" back="/staff/desk" phase={phase === "empty" && onTop ? "ready" : phase} {onback} blocked={!!ask || !!postAsk || !!pickingClip}>
+<StaffPage title={w.title} room="held" back="/staff/desk" phase={phase === "empty" && onTop ? "ready" : phase} {onback} blocked={!!ask || !!postAsk}>
   <Chips label={w.title} chips={shows} bind:value={() => [show], ([value]) => { if (value) show = value; }} onpick={() => load()} />
   <div class="list" tabindex="-1" bind:this={list} onfocusin={clearOfBar} style:--bar-height={cards.length ? `${barHeight / 16}rem` : undefined}>
     {#if phase !== "loading" && phase !== "failed"}

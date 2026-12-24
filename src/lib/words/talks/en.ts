@@ -1,4 +1,4 @@
-import { ago } from "../ago.ts";
+import { ago } from "../relative-time.ts";
 
 export const words = {
   title: "Talk about it", start: "Start a talk", all: (count: number) => count === 1 ? "All 1 talk" : `All ${count} talks`,

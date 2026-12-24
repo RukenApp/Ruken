@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Browser, type Page, type TestInfo } from "@playwright/test";
 import { creatorMonth } from "../../support/creator-statement.ts";
 import { handOn } from "../../support/hands.ts";
 import { plugInPad } from "../../support/pad.ts";
@@ -7,7 +7,10 @@ import { waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
 import { twoPeople } from "./two-people.ts";
 
-for (const hand of ["keys", "pad"] as const) test("read and ask about posting by " + hand, async ({ browser, page }, info) => {
+test("read and ask about posting by keys", async ({ browser, page }, info) => posting(browser, page, info, "keys"));
+test("read and ask about posting by pad", async ({ browser, page }, info) => posting(browser, page, info, "pad"));
+
+async function posting(browser: Browser, page: Page, info: TestInfo, hand: "keys" | "pad") {
   const { db, leo, maker, on, finish } = await twoPeople(browser, page, info, hand === "keys" ? "837" : "838");
   try {
     const game = await db.game.findFirstOrThrow({ where: { makerUserId: maker } });
@@ -30,4 +33,4 @@ for (const hand of ["keys", "pad"] as const) test("read and ask about posting by
     await db.creatorQuestion.deleteMany({ where: { userId: leo } });
     await finish();
   }
-});
+}

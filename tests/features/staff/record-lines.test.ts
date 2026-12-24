@@ -172,7 +172,7 @@ it("says why, with the words of the reasons that were picked", () => {
 
 it("finds the actions and the things that words name, as a code or as a line says it", () => {
   const actions = (typed: string) => codesFor(typed, w).actions, kinds = (typed: string) => codesFor(typed, w).kinds;
-  const down = ["game.take_down", "report.game.take_down", "report.post.take_down", "report.message.take_down", "report.page.take_down"];
+  const down = ["game.take_down", "report.game.take_down", "report.post.take_down", "report.message.take_down", "report.page.take_down", "report.take_down"];
   expect(actions("took down")).toEqual(down);
   expect(actions("  Take_DOWN ")).toEqual(down);
   expect(actions("sent back")).toEqual(["game.send_back", "listing.send_back", "hold.fake"]);

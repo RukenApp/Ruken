@@ -11,7 +11,7 @@ import { load as gameLoad } from "../../../src/routes/g/[slug]/+page.server.ts";
 import { load as makerLoad } from "../../../src/routes/make/[game]/+page.server.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
-import { grownUp, liveStream, shownClip } from "../../support/posts.ts";
+import { grownUp, liveStream, shownClip, stopStream } from "../../support/posts.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
 setDefaultTimeout(60_000);
@@ -50,7 +50,7 @@ const tile = async (userId: string | null = null) => {
 };
 
 it("the gate shuts just the tile and the setting, including both API addresses", () => inside(async () => {
-  const streamsOnly = { uploads: null, young: null, streams: "2000-01-01", playerHere: null, brings: null, pool: null };
+  const streamsOnly = { peopleLook: null, uploads: null, young: null, streams: "2000-01-01", playerHere: null, brings: null, pool: null };
   expect(gate(root(true), "/api/games/[slug]/fan-clips", "stream", streamsOnly)).toBe(true);
   expect(gate(root(true), "/api/games/[slug]/fan-clips", "clip", streamsOnly)).toBe(false);
   expect(await gameLoad(event(null, true, true))).not.toHaveProperty("fans");
@@ -131,11 +131,7 @@ it("filters live cards for the reader, a staff shutdown, an unlink and a stop", 
   expect(await unlinkChannel(host, "twitch")).toBe(true);
   expect(await shows()).toBe(false);
   const postId = await liveStream(db, host, id, "kick");
-  await db.$transaction(async tx => {
-    const at = new Date();
-    await tx.creatorPost.update({ where: { id: postId }, data: { state: "taken_down", why: "other", downAt: at, downById: "staff" } });
-    await tx.streamsStopped.create({ data: { postId, userId: host, at } });
-  });
+  await stopStream(db, postId);
   expect((await tile(fan))?.live?.map(card => card.post) ?? []).not.toContain(postId);
 }));
 

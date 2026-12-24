@@ -1,7 +1,7 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
   import type { PoolAskPage as Question, PoolGame, PoolPage } from "../features/money/creator-pool.ts";
-  import { SplitPage, toMonth, type MoneyPage as Money, type StatementPage as Statement } from "../features/money/money.browser.ts";
+  import { toMonth, type MoneyPage as Money, type StatementPage as Statement } from "../features/money/money.browser.ts";
   import { CreatorPool, MoneyPage, PoolAskPage, StatementPage } from "../features/studio/studio.browser.ts";
 
   const { Story } = defineMeta({ title: "Studio/Creator pool" });
@@ -22,7 +22,7 @@
   const money: Money = { asks: [], studios: [{ name: "Pixel Fern", yours: true, open: [], year: null, statements: [], shares: null, waits: [] }],
     pay: null, under18: false, leastCents: 2500, paused: false, late: null, missing: [] };
   const statement: Statement = {
-    id: "nov", month: game.month, studio: "Pixel Fern", finalOn: "2026-12-10", paid: null, coming: null,
+    id: "nov", month: game.month, studio: "Pixel Fern", finalOn: "2026-12-10", paid: null, coming: null, overdue: false,
     cents: 58000, fake: 0, mayAsk: false, questions: [],
     people: [{ key: "person:0", name: "Mia", you: true, percent: 100, cents: 58000, way: null, mine: null, waits: null }],
     lines: [{ key: "pool:one", gameId: "one", game: game.game, seconds: 360000, cents: 64400 },
@@ -40,9 +40,8 @@
 <Story asChild name="off next month"><CreatorPool {...form} page={{ ...on, next: { percent: 0, clips: 70 } }} /></Story>
 <Story asChild name="over"><CreatorPool {...form} page={{ ...off, ended: true, again: "2026-12-30" }} /></Story>
 <Story asChild name="said no"><PoolAskPage {visit} page={{ ...question, ask: { ...ask, people: ask.people.map(person => person.you ? { ...person, says: "no" } : person) } }} /></Story>
-<Story asChild name="36 and two small"><CreatorPool {...form} page={{ ...on, games: [small([36, "few", "few"])] }} paid /></Story>
-<Story asChild name="15 and 14 and one small"><CreatorPool {...form} page={{ ...on, games: [small([15, 14, "few"])] }} paid /></Story>
+<Story asChild exportName="ThirtySixAndTwoSmall" name="36 and two small"><CreatorPool {...form} page={{ ...on, games: [small([36, "few", "few"])] }} paid /></Story>
+<Story asChild exportName="FifteenAndFourteenAndOneSmall" name="15 and 14 and one small"><CreatorPool {...form} page={{ ...on, games: [small([15, 14, "few"])] }} paid /></Story>
 <Story asChild name="Money card"><MoneyPage {visit} page={money} pools={{ asks: [], own: { now, next, from, ended: false,
   games: [{ game: game.game, month: game.month, cents: game.cents, creators: 3 }] } }} /></Story>
 <Story asChild name="Statement lines"><StatementPage {statement} /></Story>
-<Story asChild name="Public split"><SplitPage handle="pixelfern" split={{ studio: "Pixel Fern", friends: false, shares: question.shares }} extraPercent={70} pool={10} /></Story>

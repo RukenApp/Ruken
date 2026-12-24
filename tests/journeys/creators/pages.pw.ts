@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import { player } from "../../support/feed-actions.ts";
 import { openApp } from "../../support/phone.ts";
-import { grownUp, liveStream, shownClip } from "../../support/posts.ts";
+import { grownUp, liveStream, earlierClip } from "../../support/posts.ts";
 import { completeGame, studio } from "../../support/studio.ts";
 import { waitForState } from "../../support/wait.ts";
 import { test as base } from "../people/member-test.ts";
@@ -36,7 +36,7 @@ test("a game shows who is live and its clips", async ({ page }, info) => {
       state: "live", livePullId: pull.id, ageRating: "age_18", contentMarks: ["gore"], releasedAt: new Date(0), changedAt: null,
     } });
     creator = await grownUp(db);
-    const clip = await shownClip(db, creator, pull.gameId);
+    const clip = await earlierClip(db, creator, pull.gameId);
     const stream = await liveStream(db, creator, pull.gameId), fans = page.locator("[data-fans]");
     await page.route(`**/media/fan/${clip}/1/*.mp4*`, route => route.fulfill({ path: "tests/support/maker-clip.mp4", contentType: "video/mp4" }));
     await openApp(page, "/g/" + slug);
@@ -63,7 +63,7 @@ test("a creator's page has clips and streams", async ({ page }, info) => {
   const userId = await grownUp(db), handle = "fern-" + userId.slice(0, 8);
   try {
     await db.makerPage.create({ data: { userId, handle, name: "Fern", listed: true } });
-    const clip = await shownClip(db, userId, "seed-game-night");
+    const clip = await earlierClip(db, userId, "seed-game-night");
     const stream = await liveStream(db, userId, "seed-game-night", "kick");
     await openApp(page, "/@" + handle);
     const profile = page.locator("[data-maker-page]");
@@ -96,7 +96,7 @@ test("a stranger sees no more of someone under 18", async ({ page }, info) => {
     await db.user.update({ where: { id: userId }, data: { adultOn } });
     await db.makerPage.create({ data: { userId, handle, name: "Reed", listed: true, oneLine } });
     // A live game without game clips serves the post directly but stays out of the feed.
-    const clip = await shownClip(db, userId, "seed-store-frog");
+    const clip = await earlierClip(db, userId, "seed-store-frog");
     await page.route(`**/media/fan/${clip}/1/*.mp4*`, route => route.fulfill({ path: "tests/support/maker-clip.mp4", contentType: "video/mp4" }));
     await openApp(page, "/c/" + clip);
     const card = page.locator(`[data-post="${clip}"]`);

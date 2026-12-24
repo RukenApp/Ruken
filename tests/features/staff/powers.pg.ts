@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { readdirSync } from "node:fs";
 import { GAMES, HELP_MESSAGES, MAKERS, REVIEWS, STUDIO_GAMES, WEEK_PERSON, seed } from "../../../scripts/seed-preview.ts";
+import { FAN_CLIPS } from "../../../scripts/seed-creators.ts";
 import { EXTRA_DRAFTS } from "../../../scripts/seed-store.ts";
 import { GAME_PARTS, NOTE_LETTERS, SOMETHING_ELSE } from "../../../src/features/checks/checks.ts";
 import { roomAddress, ROOMS, rolesOf, type Room, type Tick } from "../../../src/features/staff/jobs.ts";
@@ -25,7 +26,7 @@ const origin = "https://example.test", reason = "other" as const;
 const root = { files: new MemoryFileStore(), looks: { postLockSince: null }, auth: { production: false }, bans: { phoneKey: new Uint8Array(32).fill(9) }, play: {
   siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
   ai: { decisions: createOffDecisions(), writer: createOffWriter() }, askDatabase: async () => {}, pictures: { name: "off" }, links: { name: "local" }, looker: { name: "off" }, uses: {} };
-const member = "seed-member-one";
+const member = "seed-member-one", post = FAN_CLIPS.find(clip => clip.state === "shown")!.id;
 const { slug } = GAMES[0], waiting = STUDIO_GAMES.find(({ slug }) => slug === "test-waiting")!.slug;
 /** A dispute of the books, its payment, and held money. Their ids are made with them. */
 const dispute = { dispute: "" }, payment = { payment: "" }, held = { hold: "" };
@@ -49,6 +50,8 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/api/staff/listings/[listing=id]": { params: { listing: EXTRA_DRAFTS[0].id }, ...games, press: { decision: "accepted" } },
   "/staff/reports": reports,
   "/staff/reports/look-again": reports,
+  "/staff/reports/clip/[post=id]": { params: { post }, ...reports },
+  "/api/staff/creators/posts/[post=id]": { params: { post }, ...reports, press: { leaveUp: true } },
   "/api/staff/appeals/[id=id]": { params: { id: LOOK }, ...reports, press: { do: "change", why: "Because." } },
   "/staff/reports/[slug]": { params: { slug }, ...reports },
   "/staff/reports/post/[kind=post]/[id=id]": { params: { kind: "review", id: review }, ...reports },
@@ -161,6 +164,7 @@ beforeAll(async () => {
   await db.pageReport.create({ data: { ...by, pageUserId: MAKERS[0].id } });
   await db.reviewReport.create({ data: { ...by, reviewId: review, onAnswer: false } });
   await db.helpReport.create({ data: { ...by, messageId: answer } });
+  await db.creatorReport.create({ data: { userId: member, postId: post, reason: "copied", madeAt: at, changedAt: at } });
   await db.mediaCheck.create({ data: { id: HELD, ownerId: "seed-member-one", kind: "photo", key: "photos/0123456789abcdef.jpg", state: "held", at } });
   await db.childSafetyCase.create({ data: { id: CASE, kind: "photo", subjectId: "gone", key: "photos/fedcba9876543210.jpg", lockedKey: "locked/one.jpg",
     sentAt: at, wasUp: true, uploaderId: member, facts: { name: "Test", signIns: [], joined: at.toISOString() }, lockedAt: at, lockedById: "job-checker", settledAt: at } });
@@ -223,7 +227,7 @@ it("a press by a job without the power changes nothing, and neither does a membe
     await db.staffRecord.count(), await db.staffNote.count(), await db.staffMember.findMany({ orderBy: { userId: "asc" } }), await db.staffAssignment.count(), await db.commandReceipt.count(), await db.accountStrike.count(), await db.accountHold.count(),
     await db.aiSpotCheck.count(), Number((await db.aiBudget.findFirstOrThrow({ orderBy: { month: "desc" } })).limitMicros),
     await db.staffAsk.findMany({ orderBy: { id: "asc" } }), await db.staffAway.count(), await db.bannedPhone.count(), await db.gameStoreOff.count(), await db.moneyDispute.findMany(), await db.disputeFight.count(), await db.moneyHold.findMany(),
-    await db.appeal.findMany({ orderBy: { id: "asc" } }),
+    await db.appeal.findMany({ orderBy: { id: "asc" } }), await db.creatorReport.findMany({ orderBy: { id: "asc" } }),
   ]);
   const before = await rows();
   for (const [address, { press, jobs: open, tick }] of Object.entries(ADDRESSES)) {

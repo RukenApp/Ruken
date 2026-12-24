@@ -29,7 +29,7 @@
 </script>
 
 <div class="row" bind:clientWidth={width}>
-  <div class="strip" bind:this={strip} onscroll={measure} data-state={rest > 0 ? "more" : "all"}>
+  <div class="strip" data-pad-row="" bind:this={strip} onscroll={measure} data-state={rest > 0 ? "more" : "all"}>
     {#each items.slice(0, shown) as item, i (i)}
       <ClipThumb kind={item.kind} length={item.length} label={item.label} on={i === picked} onclick={() => { picked = i; onpick?.(i); }}>
         {#snippet picture()}{@render still(item, i)}{/snippet}

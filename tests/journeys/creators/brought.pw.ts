@@ -5,7 +5,7 @@ import { words } from "../../../src/lib/words/en.ts";
 import { accountFixture, secret } from "../../support/accounts.ts";
 import { openApp } from "../../support/phone.ts";
 import { playing } from "../../support/playing.ts";
-import { grownUp, shownClip } from "../../support/posts.ts";
+import { grownUp, earlierClip } from "../../support/posts.ts";
 import { waitForState } from "../../support/wait.ts";
 
 const password = "eight123";
@@ -18,7 +18,7 @@ async function cameFrom(page: Page, info: TestInfo, area: string, slug: string) 
     adultOn: new Date("2000-01-01"), accounts: { create: { providerId: "credential", accountId: id, password: await hashPassword(password) } },
   } });
   const game = await db.game.findUniqueOrThrow({ where: { slug }, select: { id: true, name: true } });
-  const clip = await shownClip(db, await grownUp(db), game.id), play = `/play/${slug}?from=${clip}`;
+  const clip = await earlierClip(db, await grownUp(db), game.id), play = `/play/${slug}?from=${clip}`;
   const screen = page.locator("[data-join]");
   return {
     ...fixture, id, play,

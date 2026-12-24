@@ -15,7 +15,7 @@ import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
 let database: TestDatabase, db: PrismaClient;
 const handle = databasePerRequest(() => database.prisma, () => {});
-const inside = (work: () => Promise<void>) => handle({
+const inside = async (work: () => Promise<void>) => handle({
   event: {} as never, resolve: async () => { await work(); return new Response(); },
 });
 const clock = new TestClock("2026-12-24T12:00:00Z"), at = new Date(clock.epochMs());
