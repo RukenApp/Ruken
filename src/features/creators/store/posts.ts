@@ -1,9 +1,11 @@
-import { systemClock } from "../../../lib/clock.ts";
-import { prisma } from "../../../lib/server/db.ts";
+import { systemClock, type Clock } from "../../../lib/clock.ts";
+import { prisma, type PrismaClient } from "../../../lib/server/db.ts";
 import { Prisma } from "../../../lib/server/generated/prisma/client.ts";
+import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
 import { ageBand } from "../../accounts/accounts.ts";
 import { apartSql } from "../../people/people.ts";
-import { lookedAtNow } from "../../record/record.ts";
+import { chicagoDay, lookedAtNow } from "../../record/record.ts";
+import { LIMITS } from "../limits.ts";
 import { notBuilt } from "../not-built.ts";
 import type { PostState, SeenPost } from "../ports.ts";
 import { canSee, clipIdOf, factsOf, type Asker, type PostRows, type Why } from "../states.ts";
@@ -49,28 +51,37 @@ export const fromLock: (tx: Prisma.TransactionClient, postId: string, rest: { to
   Promise<PostState | null> = notBuilt;
 
 type Tx = Prisma.TransactionClient;
-/** The number of the clip that is here, of a post of theirs that takes a file now. It holds the post, so nothing sends, locks or deletes it meanwhile. */
+/**
+ * The number of the clip that is here and of the upload that began last, of a post of theirs that takes a file now. It holds the post, so
+ * nothing sends, locks or deletes it meanwhile.
+ */
 async function takesFile(tx: Tx, userId: string, postId: string) {
   const [post] = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "CreatorPost" WHERE "id" = ${postId} AND "creatorUserId" = ${userId}
     AND "kind" = 'clip' AND "state" IN ('draft', 'sent_back', 'failed') FOR NO KEY UPDATE`;
-  return post ? tx.fanClip.findUnique({ where: { postId }, select: { round: true } }) : null;
+  return post ? tx.fanClip.findUnique({ where: { postId }, select: { round: true, uploads: true } }) : null;
 }
 
-/** The number of an upload that starts now, which no other gets. Null when there is no such post of theirs that takes a file. */
-export const startUpload = (userId: string, postId: string) => prisma().$transaction(async tx => {
-  if (!await takesFile(tx, userId, postId)) return null;
+/**
+ * The number of an upload that starts now, which no other gets. `missing`: there is no such post of theirs that takes a file. `day`: five of
+ * this post began today. It is asked once the post is known to be theirs, so nobody can use up what another has.
+ */
+export const startUpload = (userId: string, postId: string, clock: Clock) => prisma().$transaction(async (tx): Promise<number | "missing" | "day"> => {
+  if (!await takesFile(tx, userId, postId)) return "missing";
+  const key = `api:fan-clip:${postId}:${chicagoDay(new Date(clock.epochMs())).day}`;
+  if (!(await createRateLimiter(tx as PrismaClient, clock).hit(key, { max: LIMITS.uploadsADay, windowMs: 24 * 60 * 60_000 })).allowed) return "day";
   const { uploads } = await tx.fanClip.update({ where: { postId }, data: { uploads: { increment: 1 } }, select: { uploads: true } });
   return uploads;
 });
 
 /**
- * Puts a file that is whole in its post, over one that began earlier. Null when the post takes none any more, or has one that began later, and then
- * nothing changes. `before` is the number of the clip whose place it takes, or 0, and `looked` says that our AI looks at that one right now.
+ * Puts a file that is whole in its post. Null when the post takes none any more, or another upload began since, and then nothing changes.
+ * `before` is the number of the clip whose place it takes, or 0, and `looked` says that our AI looks at that one right now.
  */
 export const keepUpload = (userId: string, postId: string, { round, type, bytes }: { round: number; type: string; bytes: number }, now: Date) =>
   prisma().$transaction(async tx => {
-    const before = (await takesFile(tx, userId, postId))?.round;
-    if (before === undefined || before >= round) return null;
+    const clip = await takesFile(tx, userId, postId);
+    if (clip?.uploads !== round) return null;
+    const before = clip.round;
     await tx.fanClip.update({ where: { postId }, data: { round, type, bytes, cameAt: now,
       failed: null, width: null, height: null, durationMs: null, sizes: [], encodedAt: null, tries: 0 } });
     return { before, looked: (await lookedAtNow(tx, userId, ["fan_clip"], now)).has(clipIdOf(postId, before)) };

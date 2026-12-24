@@ -11,6 +11,8 @@ export const LIMITS = {
   /** New clips of everybody, and those of people who never had one shown. */
   everybodyADay: 100,
   newPeopleADay: 50,
+  /** Uploads of one post that start. One that is never sent counts for nothing else. */
+  uploadsADay: 5,
   /** Stream posts of one channel, as each change of game makes one. */
   streamsADay: 20,
 } as const;

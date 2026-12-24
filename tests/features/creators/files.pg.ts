@@ -39,9 +39,9 @@ const body = (bytes: Uint8Array, { piece = 64, wait = null as Promise<void> | nu
   } });
 };
 const root = (files: MemoryFileStore, production = true) => ({ files, auth: { production, baseURL: "https://ruken.io", secret: "a secret of these tests" } });
-type Sent = { bytes?: Uint8Array; said?: number; who?: string; production?: boolean } & Parameters<typeof body>[1];
-const send = (files: MemoryFileStore, post: string, { bytes = video(), said = bytes.length, who = "creator", production, ...how }: Sent = {}) =>
-  takeClipFile(root(files, production), who, post, body(bytes, how), said, clock);
+type Sent = { bytes?: Uint8Array; said?: number; who?: string; production?: boolean; at?: TestClock } & Parameters<typeof body>[1];
+const send = (files: MemoryFileStore, post: string, { bytes = video(), said = bytes.length, who = "creator", production, at = clock, ...how }: Sent = {}) =>
+  takeClipFile(root(files, production), who, post, body(bytes, how), said, at);
 const clipOf = (postId: string) => db.fanClip.findUniqueOrThrow({ where: { postId } });
 /** What a post had before, so a test can say that nothing of it changed but how many uploads began. */
 const asItWas = async (postId: string) => {
@@ -126,15 +126,40 @@ it("takes only the three samples outside production, and stores nothing of anyth
   }
 });
 
-it("gives two uploads for one post a number and a folder each, and the one that began later stays, whichever ends first", async () => {
+it("gives two uploads for one post a number and a folder each, and the later one ends the one before it, whichever is whole first", async () => {
   for (const laterEndsFirst of [false, true]) {
     const files = new MemoryFileStore(), post = await clipIn(db, "draft", { empty: true });
     const one = await begin(files, post, video("mp4", 300)), two = await begin(files, post, video("webm", 400));
     if (laterEndsFirst) expect([await two.end(), await one.end()]).toEqual(["taken", "missing"]);
-    else expect([await one.end(), await two.end()]).toEqual(["taken", "taken"]);
+    else expect([await one.end(), await two.end()]).toEqual(["missing", "taken"]);
     expect(files.keys()).toEqual([`fan/${post}/2/original.webm`]);
     expect(await clipOf(post)).toMatchObject({ uploads: 2, round: 2, type: "video/webm", bytes: 400 });
   }
+  // Also when the later one never comes whole.
+  const post = await clipIn(db, "sent_back"), { files } = await filled(post), keys = files.keys(), unchanged = await asItWas(post), one = await begin(files, post);
+  await expect(send(files, post, { stops: 128 })).rejects.toThrow();
+  expect(await one.end()).toBe("missing");
+  expect(files.keys()).toEqual(keys);
+  await unchanged();
+});
+
+it("starts five uploads of one post in a day, and counts none that was refused before it began, nor another person's", async () => {
+  const at = new TestClock("2027-06-01T12:00:00Z"), files = new MemoryFileStore(), [post, other] = [await clipIn(db, "sent_back"), await clipIn(db, "sent_back")];
+  for (let i = 0; i < 6; i++) expect([await send(files, post, { at, who: "viewer" }), await send(files, post, { at, bytes: video().slice(0, 11) })]).toEqual(["missing", "type"]);
+  await expect(send(files, post, { at, stops: 128 })).rejects.toThrow();
+  for (let i = 0; i < 4; i++) expect(await send(files, post, { at })).toBe("taken");
+  const keys = files.keys(), before = await clipOf(post);
+  // A day is Chicago's, and ends five hours after midnight in June.
+  for (const time of ["2027-06-01T12:00:01Z", "2027-06-02T04:59:59Z"]) {
+    at.set(time);
+    expect(await send(files, post, { at })).toBe("day");
+  }
+  expect(files.keys()).toEqual(keys);
+  expect(await clipOf(post)).toEqual(before);
+  expect(before).toMatchObject({ uploads: 6, round: 6 });
+  expect(await send(files, other, { at })).toBe("taken");
+  at.set("2027-06-02T05:00:00Z");
+  expect(await send(files, post, { at })).toBe("taken");
 });
 
 it("keeps no file and changes nothing when the post was sent, locked or deleted before the upload was over", async () => {

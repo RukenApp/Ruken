@@ -63,10 +63,11 @@ export async function dropClip(files: FileStore, post: string, round: number, lo
 }
 
 /**
- * `missing`: no such post of theirs that takes a file, or that still took this one when it was whole. `size`: over 95 MB, or not the size that was
- * said. `type`: no MP4, MOV or WebM. `sample`: outside production only Ruken's own sample clips are taken.
+ * `missing`: no such post of theirs that takes a file, or that still took this one when it was whole, as another upload that starts ends the one
+ * before it. `size`: over 95 MB, or not the size that was said. `type`: no MP4, MOV or WebM. `sample`: outside production only Ruken's own sample
+ * clips are taken. `day`: five uploads of this post began today.
  */
-export type FileAnswer = "taken" | "missing" | "size" | "type" | "sample";
+export type FileAnswer = "taken" | "missing" | "size" | "type" | "sample" | "day";
 /**
  * Takes a clip as it comes in, the first of a post or a new one, and never holds more of it than a piece. All that can be refused is refused
  * before a byte is stored or a number is given out. One that stops half way throws, and leaves the post as it was.
@@ -86,8 +87,8 @@ export async function takeClipFile(root: Pick<AppRoot, "auth" | "files">, userId
   if (!anything && !isSample({ bytes: start.length, sha256: createHash("sha256").update(start).digest("hex") })) return refuse("sample");
   const type = typeOf(start);
   if (!type) return refuse("type");
-  const round = await startUpload(userId, postId);
-  if (!round) return refuse("missing");
+  const round = await startUpload(userId, postId, clock);
+  if (typeof round === "string") return refuse(round);
 
   const key = originalOf(postId, round, type);
   let left = bytes, wrong = false;
