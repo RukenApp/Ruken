@@ -191,6 +191,15 @@ it.each([["a renewal paid early", until], ["a payment that ran longer", new Date
   }
 });
 
+it.each(["active", "canceling"] as const)("a later payment keeps a member whose payment for today goes back, until it goes back too: %s", async state => {
+  const set = setUp(), userId = "paid-ahead-" + state, later = new Date(+until + 30 * DAY), cancelAt = state === "canceling" ? later : null;
+  await member(userId, { state, currentPeriodEnd: later, cancelAt });
+  await charge(userId, "next-" + userId, until, later);
+  expect(await sendBack(set, userId, "charge-" + userId)).toMatchObject({ state, currentPeriodEnd: later, cancelAt });
+  expect(await set.service.mine(userId)).toMatchObject({ state: state === "active" ? "paid" : state, until: later.toISOString() });
+  expect(await sendBack(set, userId, "next-" + userId)).toMatchObject({ state: "ended", cancelAt: now });
+});
+
 it("a refund gives nobody more days than they had", async () => {
   const set = setUp(), userId = "shorter", soon = new Date(+now + DAY);
   // A cancel after a failed payment can end sooner than the days that were paid for.

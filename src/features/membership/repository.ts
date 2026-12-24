@@ -4,7 +4,7 @@ import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { appendRecord, type NewLine } from "../record/record.ts";
 import { premiumAccess } from "./access.ts";
-import { covers, refundable, writtenBy, type Press } from "./mine.ts";
+import { refundable, writtenBy, type Press } from "./mine.ts";
 import type { PaymentProvider } from "./payment.ts";
 
 interface Completed {
@@ -167,13 +167,14 @@ export function membershipRepository(db = prisma()) {
       // A payment whose days are over leaves today's membership alone, and none touches one they joined again free.
       if (charge.periodEnd <= at) return;
       const membership = { userId, isBetaFree: false, state: { not: "ended" } } as const;
-      const paid = await tx.membershipCharge.findMany({ where: { userId, membershipRefunds: { none: {} }, periodEnd: { gt: at } }, orderBy: { periodEnd: "desc" }, select: { periodStart: true, periodEnd: true } });
-      if (!paid.some(one => covers(one, at))) {
+      const last = await tx.membershipCharge.findFirst({ where: { userId, membershipRefunds: { none: {} }, periodEnd: { gt: at } }, orderBy: { periodEnd: "desc" }, select: { periodEnd: true } });
+      if (!last) {
         await tx.premiumMembership.updateMany({ where: membership, data: { state: "ended", cancelAt: at } });
         return;
       }
-      // Another payment covers today, so they stay a member for the days still paid for, and never for longer than they had.
-      const until = paid[0]!.periodEnd;
+      // Another payment is for today or for days to come, so they stay a member to the last day still paid for, and never for longer
+      // than they had. The days before it starts are theirs too: ending now would lose what they paid for.
+      const until = last.periodEnd;
       await tx.premiumMembership.updateMany({ where: { ...membership, currentPeriodEnd: { gt: until } }, data: { currentPeriodEnd: until } });
       await tx.premiumMembership.updateMany({ where: { ...membership, cancelAt: { gt: until } }, data: { cancelAt: until } });
     }),
