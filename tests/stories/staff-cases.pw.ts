@@ -8,8 +8,8 @@ import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts"
 
 const { entries } = JSON.parse(readFileSync(join(process.cwd(), "storybook-static/index.json"), "utf8")) as { entries: Record<string, StoryEntry> };
 const PHONE = { width: 360, height: 640 };
-async function open(page: Page, name: string, size: { width: number; height: number } = PHONE) {
-  const story = Object.values(entries).find((entry) => entry.type === "story" && entry.title === "Staff" && entry.name === name);
+async function open(page: Page, name: string, size: { width: number; height: number } = PHONE, title = "Staff") {
+  const story = Object.values(entries).find((entry) => entry.type === "story" && entry.title === title && entry.name === name);
   if (!story) throw new Error(`No story named "${name}"`);
   await page.setViewportSize(size);
   await page.goto(storyPath(story.id));
@@ -96,3 +96,42 @@ test("closing an account for good shows the way to it first, and the second card
   await expect(card).toContainText(reason!.trim());
   await expect(card).toContainText("They're signed out everywhere");
 });
+
+test("the room list says how many child safety cases to report, with room round both lines", async ({ page }) => {
+  await open(page, "ChildSafety to report", LAYOUTS.computer.viewport);
+  const row = page.locator("nav.rooms .room", { hasText: "Child safety" }), line = row.locator("small");
+  await expect(line).toHaveText("2 to report");
+  const [box, name] = [(await row.boundingBox())!, (await row.locator(".name").boundingBox())!];
+  expect(name.y - box.y).toBeGreaterThanOrEqual(8);
+  expect(box.y + box.height - (name.y + name.height)).toBeGreaterThanOrEqual(8);
+  // The Desk still says since when.
+  await expect(page.locator("main")).toContainText("2 to report, the first locked");
+});
+
+for (const [name, said] of [["CaseScreen AI resting", "Ruken AI is resting, so this one is yours to decide."], ["ReportCase AI hasn't looked", "Our AI hasn't looked."]] as const)
+  test(`with nothing from our AI there is one quiet line under the call: ${name}`, async ({ page }) => {
+    await open(page, name);
+    const line = page.locator("p[data-ai]"), call = page.locator(".tile", { has: page.getByRole("heading", { name: "Your call" }) });
+    await expect(line).toHaveText(said);
+    await expect(page.locator(".tile [data-ai], [data-ai] .tile")).toHaveCount(0);
+    const [box, over] = [(await line.boundingBox())!, (await call.boundingBox())!];
+    expect(box.y).toBeGreaterThanOrEqual(over.y + over.height);
+  });
+
+test("no screen counts reports there are none of", async ({ page }) => {
+  await open(page, "ReportCase nothing left");
+  await expect(page.locator("main")).not.toContainText("0 reports");
+  await expect(page.getByRole("heading", { name: "Your call" })).toBeVisible();
+  await open(page, "HelpCase ready", PHONE, "GetHelp");
+  await expect(page.locator("main")).toContainText("1 report");
+  await expect(page.locator("main")).not.toContainText("0 reports");
+});
+
+for (const [name, title] of [["PageCase ready", "Staff"], ["HelpCase ready", "GetHelp"]] as const)
+  test(`the top row stands over the two columns of ${name}`, async ({ page }) => {
+    await open(page, name, { width: 1900, height: 1000 }, title);
+    const [back, main, side, language] = await Promise.all([page.getByRole("button", { name: "Back", exact: true }).first(), page.locator("main h1").last(), page.locator("main aside"),
+      page.getByRole("button", { name: "Language" }).first()].map(async (one) => (await one.boundingBox())!));
+    expect(Math.abs(back!.x - main!.x)).toBeLessThan(4);
+    expect(Math.abs(language!.x + language!.width - (side!.x + side!.width))).toBeLessThan(4);
+  });

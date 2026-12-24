@@ -27,7 +27,7 @@
 <svelte:head><title>{said}</title></svelte:head>
 
 <div class="staff rk-solid" data-plain data-staff-room={room} data-state={phase}>
-  <div class="wrap" class:list inert={blocked}><TopRow {title} onback={onback ?? (back ? () => goBack(back) : undefined)} onlanguage={() => language = true}>
+  <div class="wrap" class:list class:wide={!!side} inert={blocked}><TopRow {title} onback={onback ?? (back ? () => goBack(back) : undefined)} onlanguage={() => language = true}>
     {#snippet buttons()}<RoomsButton />{/snippet}
   </TopRow></div>
   {#if language}<LanguagePicker bind:open={language} />{/if}
@@ -41,6 +41,8 @@
 
 <style>
   .wrap { display: contents; }
+  /* Its ends stand over the ends of two columns, which are only so wide. */
+  .wide > :global(.top) { padding-inline: max(var(--edge), (100% - var(--game-width)) / 2 + var(--edge)); }
   .staff { min-height: 100dvh; background: var(--felt); color: var(--chalk); overflow-wrap: anywhere; font: var(--weight-text) var(--text-md)/var(--line-text) var(--font-text); }
   main, .column { display: grid; gap: var(--space-4); min-width: 0; align-content: start; }
   main { max-width: var(--reading-width); margin: auto; padding: var(--space-3) var(--edge) var(--space-7); }
