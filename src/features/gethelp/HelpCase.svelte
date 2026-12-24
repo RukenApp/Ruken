@@ -67,7 +67,7 @@
           </Tile>
         {/if}
         <Tile title={w.reports}>
-          {#each reasons as key (key)}
+          {#each reasons.filter(key => view.reasons[key]) as key (key)}
             <p>{help.report.reasons[key]} · {w.count(view.reasons[key])}</p>
           {/each}
         </Tile>
@@ -106,7 +106,7 @@
 </div>
 
 <style>
-  .staff { min-height: 100dvh; background: var(--felt); color: var(--chalk); overflow-wrap: anywhere; }
+  .staff { --top-width: calc(var(--game-width) - 2 * var(--edge)); min-height: 100dvh; background: var(--felt); color: var(--chalk); overflow-wrap: anywhere; }
   main, main > div, aside, .help-reasons { display: grid; gap: var(--space-4); min-width: 0; align-items: start; }
   main { max-width: var(--game-width); margin: auto; padding: var(--space-3) var(--edge) var(--space-7); }
   p, h1 { margin: 0; white-space: pre-wrap; }

@@ -229,6 +229,19 @@ it("shows on the list who lost their phone, until it is reset", async () => {
   expect(await asked()).toEqual([]);
 });
 
+it("says on the list whose calls wait to be looked over, to who may look them over", async () => {
+  await door.person("kai", { job: "checker", app: true });
+  const call = (action: string) => db.staffRecord.create({ data: { at: new Date(), actor: "person", actorId: "kai", job: "checker", action, room: "held" } });
+  await call("held.show");
+  const { id } = await call("held.keep_out");
+  expect([(await list(owner)).calls, (await list(lead)).calls]).toEqual([{ kai: 2 }, { kai: 2 }]);
+  await db.staffLookOver.create({ data: { recordId: id, byId: "lead", agreed: true, at: new Date() } });
+  expect((await list(lead)).calls).toEqual({ kai: 1 });
+  // They work alone now, so nobody has to look.
+  await db.staffMember.update({ where: { userId: "kai" }, data: { aloneAt: new Date() } });
+  expect((await list(lead)).calls).toEqual({});
+});
+
 it("refuses an order that says too little, too much or nonsense", async () => {
   await door.person("kai", { job: "help" });
   for (const order of [{}, { do: "constructor" }, { do: "job" }, { do: "job", job: "boss" }, { do: "tick", tick: "money" }, { do: "tick", tick: "money", on: 1 },

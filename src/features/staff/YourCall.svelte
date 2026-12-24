@@ -13,18 +13,25 @@
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { NOTE_LETTERS, asksForNote, reasonsFor, partsProblem, noteProblem } from "../checks/checks.browser.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
-  import { visit, type Review, type Reported } from "./views.ts";
+  import { dayOf, momentOf, visit, type Review, type Reported } from "./views.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
-  type Action = "send-back" | "take-down" | "leave-up";
+  type Action = "accept" | "send-back" | "take-down" | "leave-up";
   let { view, action = $bindable(), phase = $bindable("ready") }: {
     view: Review | Reported; action?: Action; phase?: string;
   } = $props();
-  const { staff: w, checks } = pickMakerWords(getWords().locale);
-  const { own, notCall, rest } = pickStaffWords(getWords().locale);
-  const titles = { "send-back": w.send, "take-down": w.down, "leave-up": w.leave, accept: w.accept };
-  /** Why someone else decides, while the case is still open. */
-  const theirs = $derived("decided" in view && view.decided ? null : view.own);
+  const { staff: w, checks, gameFiles } = pickMakerWords(getWords().locale);
+  const all = pickStaffWords(getWords().locale), { own, notCall, rest, shell, locale } = all;
+  const titles = { "send-back": w.send, "take-down": w.down, "leave-up": w.leave, accept: shell.sure };
+  const decision = $derived("decision" in view ? view.decision : null);
+  /** Why someone else decides, while there is still something to decide. */
+  const theirs = $derived(decision?.day ? null : view.own);
+  const call = $derived(decision && all.record.did[decision.did](
+    decision.by.actor === "person" ? decision.by.actorName ?? shell.left : shell[decision.by.actor], view.name));
+  /** Nothing here is anybody's to press once a call was made, but a game that is out can still be taken down. */
+  const settled = $derived(!!decision && !view.canRemove && !theirs);
+  /** What the scan flagged, while a person can still answer it. After that it is with the files. */
+  const flagged = $derived("findings" in view && view.waiting ? view.findings ?? [] : []);
   const list = $derived("reports" in view ? "/staff/reports" : "/staff/games");
   let language = $state(false), reason = $state(""), message = $state("");
   // svelte-ignore state_referenced_locally
@@ -38,7 +45,7 @@
     action = undefined;
     if (phase === "failed") phase = "ready";
   }
-  async function decide(order: Action | "accept") {
+  async function decide(order: Action) {
     if (busy) return;
     const problem = order === "send-back" ? partsProblem(parts) : order === "take-down" ? noteProblem(reason) : null;
     if (problem) { message = problem; phase = "failed"; return; }
@@ -57,30 +64,34 @@
   }
 </script>
 
-<div inert={!!action}><Tile title={theirs ? notCall : w.call}>
+<div inert={!!action}><Tile title={theirs ? notCall : settled ? all.gameCase.decided : w.call}>
   {#if phase === "decided" || phase === "conflict"}
     <p role="status" tabindex="-1" bind:this={said}>{message}</p>
     <Button wide onclick={() => visit(list)}>{list === "/staff/reports" ? w.reports : w.queue}</Button>
-  {:else if "decided" in view && view.decided}
-    <p>{view.decided}</p>
-  {:else if theirs}<p>{own[theirs]}</p>
   {:else}
+    {#if decision}
+      <p data-decision><b>{call}</b><br />{momentOf(decision.at, locale)}</p>
+      {#if decision.day}<p>{all.gameCase.goesOut(dayOf(decision.day, locale))}</p>{/if}
+    {/if}
+    {#if theirs}<p>{own[theirs]}</p>{:else}
     {#if phase === "failed" && !action}<p role="alert">{message}</p>{/if}
+    {#if flagged.length}<div class="flagged" data-flagged><b>{gameFiles.flagged}</b>{#each flagged as finding (finding)}<p>{finding}</p>{/each}</div>{/if}
     {#if "waiting" in view && view.waiting}
-      <Button wide state={busy ? "busy" : "rest"} onclick={() => decide("accept")}>{w.accept}</Button>
+      <Button wide state={busy ? "disabled" : "rest"} onclick={() => action = "accept"}>{w.accept}</Button>
       <Button wide variant="quiet" state={busy ? "disabled" : "rest"} onclick={() => action = "send-back"}>{w.send}</Button>
     {/if}
-    {#if view.canRemove}
-      <Button wide variant="danger" state={busy ? "disabled" : "rest"} onclick={() => action = "take-down"}>{w.down}</Button>
-    {/if}
     {#if "reports" in view}
-      <Button wide variant="quiet" state={busy ? "disabled" : "rest"} onclick={() => action = "leave-up"}>{w.leave}</Button>
+      <Button wide state={busy ? "disabled" : "rest"} onclick={() => action = "leave-up"}>{w.leave}</Button>
+    {/if}
+    {#if view.canRemove}
+      <Button wide variant={"reports" in view ? "quiet" : "danger"} state={busy ? "disabled" : "rest"} onclick={() => action = "take-down"}>{w.down}</Button>
     {/if}
     {#if view.rest}<p>{rest[view.rest]}</p>{/if}
+    {/if}
   {/if}
 </Tile></div>
 {#if action}
-  <Card open scrolls look="solid" title={titles[action]} onclose={close} onlanguage={() => language = true}>
+  <Card open scrolls beside={action === "send-back" || action === "take-down"} look="solid" title={titles[action]} onclose={close} onlanguage={() => language = true}>
     <div class="decision" data-state={action}>
       {#if action === "send-back"}
         <p>{w.fix}</p>
@@ -95,16 +106,21 @@
         {/each}
       {:else if action === "take-down"}
         <TextArea label={w.reason} bind:value={reason} most={NOTE_LETTERS} rows={3} />
+      {:else if action === "accept" && "kind" in view}<p>{all.gameCase.letIn[view.kind](view.name)}</p>
       {:else}<p>{w.confirm(view.name)}</p>{/if}
     </div>
     {#snippet actions()}
       {#if phase === "failed"}<p role="alert">{message}</p>{/if}
       <Button wide variant={action === "take-down" ? "danger" : "main"} state={busy ? "busy" : "rest"}
-        onclick={() => action && decide(action)}>{action && titles[action]}</Button>
+        onclick={() => action && decide(action)}>{action === "accept" ? w.accept : action && titles[action]}</Button>
     {/snippet}
   </Card>
 {/if}
 {#if language}<LanguagePicker bind:open={language} />{/if}
 <style>
-  .decision { display: grid; gap: var(--space-2); }
+  .decision, .flagged { display: grid; gap: var(--space-2); }
+  /* The parts of a game are a list to look down, so they stand close. */
+  .decision[data-state="send-back"] { gap: 0; }
+  .decision :global(.rk-switch-row) { min-height: var(--target); padding: 0; }
+  .flagged b { color: var(--coral-light); font-weight: var(--weight-strong); }
 </style>

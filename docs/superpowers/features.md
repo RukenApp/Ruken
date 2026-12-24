@@ -428,6 +428,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - The room list stands on the left from 1000 px wide and slides in from a Rooms button below that. The Desk lists the same rooms.
 - A job sees and opens only its rooms: `tests/journeys/staff/rooms.pw.ts` › `each job sees only its rooms`
 - Keys, the gamepad and a press beside it work the slid-in list: `tests/journeys/staff/rooms.pw.ts` › `the room list opens on a phone`
+- Back returns to the staff page you came from, and the tab names the room: `tests/journeys/staff/rooms.pw.ts` › `Back goes to the page you came from, and each room names its tab`
 - Who you are, and Sign out: `tests/journeys/staff/rooms.pw.ts` › `signing out from the room list shuts the staff door`
 
 ### D. The record

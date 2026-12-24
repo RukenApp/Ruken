@@ -3,7 +3,7 @@ import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { empty, fingerprint, keyed } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
 import { inJob, may, POWERS, TICK_ROOMS } from "../jobs.ts";
-import { addPerson, changePerson, pressOnce, stillHere, team, teamDetails, teamMember, type Standing, type TeamChange, type TeamRefusal } from "../repository.ts";
+import { addPerson, changePerson, notLookedOver, pressOnce, stillHere, team, teamDetails, teamMember, type Standing, type TeamChange, type TeamRefusal } from "../repository.ts";
 import { OFF_REASONS, WHY_LONGEST, type PersonView, type TeamRow, type TeamView } from "./people.browser.ts";
 import type { Access, PressRun } from "./shell.ts";
 
@@ -24,8 +24,13 @@ const rowOf = ({ userId }: Access, { id, name, job, firstWeek, pausedAt, endedAt
   ({ id, name, own: id === userId, job, firstWeek, paused: !!pausedAt, setUp, asked, left: endedAt?.toISOString() ?? null });
 
 /** Everyone on staff, and who left. */
-export const teamRoom = async (access: Access): Promise<TeamView> =>
-  ({ makesLeads: makesLeads(access), people: (await team()).map(one => rowOf(access, one)) });
+export async function teamRoom(access: Access): Promise<TeamView> {
+  const { staff, userId } = access, people = await team(), calls: TeamView["calls"] = {};
+  // The same people as the count on the Desk that leads here.
+  const mine = people.filter(({ id, job, firstWeek, endedAt }) => firstWeek && !endedAt && may(staff.job, staff.ticks, "staff_room", { own: id === userId, job }));
+  for (const { by } of await notLookedOver(mine.map(({ id }) => id))) calls[by] = (calls[by] ?? 0) + 1;
+  return { makesLeads: makesLeads(access), calls, people: people.map(one => rowOf(access, one)) };
+}
 
 /** One person on staff, with what the person looking may change. */
 export async function personRoom(access: Access, id: string): Promise<PersonView> {

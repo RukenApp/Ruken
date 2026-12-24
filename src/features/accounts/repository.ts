@@ -664,6 +664,12 @@ export function standingRows(db: AccountDatabase, clock: Clock) {
       };
     },
 
+    /** How many strikes count against each of these accounts now. One with none isn't here. */
+    async counting(ids: string[]): Promise<Map<string, number>> {
+      const rows = await db.accountStrike.groupBy({ by: ["userId"], where: { userId: { in: ids }, liftedAt: null, fadesAt: { gt: now() } }, _count: true });
+      return new Map(rows.map(({ userId, _count }) => [userId, _count]));
+    },
+
     /** Everyone's suspensions, newest first: every one that runs, up to 200, and the last 50 that ended or were lifted. */
     async everyone() {
       const at = now(), orderBy = [{ fromAt: "desc" as const }, { id: "desc" as const }];

@@ -20,7 +20,7 @@ export async function lastDone(tx: Tx, action: string, { kind, id }: { kind: str
 }
 /** Which lines about these actions these people have, and when: enough to count them without reading what they say. */
 export const linesBy = (people: string[], actions: readonly string[]) =>
-  prisma().staffRecord.findMany({ where: { actor: "person", actorId: { in: people }, action: { in: [...actions] } }, select: { id: true, at: true } });
+  prisma().staffRecord.findMany({ where: { actor: "person", actorId: { in: people }, action: { in: [...actions] } }, select: { id: true, at: true, actorId: true } });
 /** Who wrote the newest of these lines about a thing, or null when there is none. */
 export const newestActor = async (db: Tx, subject: { subjectKind: string; subjectId: string }, actions: string[]) =>
   (await db.staffRecord.findFirst({ where: { ...subject, action: { in: actions } }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { actor: true } }))?.actor ?? null;

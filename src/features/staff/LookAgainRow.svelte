@@ -3,13 +3,13 @@
   import Row from "../../lib/ui/Row.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
-  import { LOOK_AGAIN } from "./rooms/appeals.browser.ts";
+  import { LOOK_AGAIN, type LooksWaiting } from "./rooms/appeals.browser.ts";
 
-  let { n }: { n: number } = $props();
+  let { n, others }: LooksWaiting = $props();
   const w = pickStaffWords(getWords().locale);
 </script>
 
-<div data-look-again-row><Row icon="restart" title={w.lookAgain.title} line={w.desk.waiting(n)} href={LOOK_AGAIN} /></div>
+<div data-look-again-row><Row icon="restart" title={w.lookAgain.title} line={[w.desk.waiting(n), others && (others === n ? w.lookAgain.allOthers : w.lookAgain.others(others))].filter(Boolean).join(" · ")} href={LOOK_AGAIN} /></div>
 
 <style>
   div { border-radius: var(--radius-field); background: var(--felt-raised); padding-inline: var(--space-2); }

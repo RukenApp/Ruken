@@ -126,9 +126,12 @@ test("the owner adds someone to staff and changes what they can do", async ({ pa
     await expect(press(page, "Change job")).toBeFocused();
     expect([await lines(), await roles()]).toEqual([["staff.add", "staff.tick", "staff.untick", "staff.job"], ["curator"]]);
     expect((await db.staffMember.findUniqueOrThrow({ where: { userId: member } })).job).toBe("checker");
-    // The Record says which job.
+    // The Record says which job. Other people's lines can fill the first page, so this person's are found by their address.
     await openApp(page, "/staff/record");
-    await expect(page.locator('[data-staff-room="record"]')).toContainText(`changed the job of ${name}: Checker`);
+    const record = page.locator('[data-staff-room="record"]');
+    await waitForState(record, "ready");
+    await record.getByRole("searchbox").fill("@" + handle);
+    await expect(record).toContainText(`changed the job of ${name}: Checker`);
   } finally { await finish(); }
 });
 
