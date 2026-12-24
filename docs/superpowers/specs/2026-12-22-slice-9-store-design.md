@@ -142,16 +142,18 @@ Each `api/make` command has a twin under `/api/v1/games/[game]/`, addressed by t
 
 ### 2.1 What a person sees
 
-- **The tile** (`GamePageScreen.svelte`, a new `store` snippet): `Extras from Pixel Fern`, the season pass first with its last day, then up to three extras, then `All 5 extras`. A game with no extras draws `No extras yet` / `Pixel Fern hasn't added any.`
-- **The page** `/g/<game>/store`: the pass on top with `Pay once. It never renews, and it's yours to keep.`; `More extras` under it; each with its picture, name, what players get, price and one button. The last line is `Extras can't be refunded, so check before you buy.`
+- **The tile** (`GamePageScreen.svelte`, a new `store` snippet): `Extras from Pixel Fern`, the season pass first with its last day, then up to three extras, then `All 5 extras`. A phone held upright shows the pass and `All 5 extras` only. The tile leaves out the extras of a season that is over. **While there is nothing in it for this person, the game page has no store at all** (owner, 2026-12-23): no extra on sale, no season to say is over, and nothing they own. Someone who owns an extra still sees it here, also after it was taken out.
+- **Where the tile stands, and its shape** (`game.html`, `.t-store`): right across the page, under About, Reviews, Good to know and Achievements, and above What's new and Talks. The pass is a strip with its picture beside its words, and the extras stand three across on a tablet, a phone on its side and a computer. Pictures are 2:1. The game page on `main` is two columns, each as long as its own tiles, so a tile across the middle has to end both: while a game has a store, What's new and Talks move to a row under it, and a game without one keeps its two whole columns. One thing differs from the mockup: on a phone held upright the store comes after Good to know and Achievements, not straight after Reviews. The tiles have one order in the page, which the keyboard and a screen reader follow, and on every wider screen those two stand beside About and Reviews, before the store.
+- **The page** `/g/<game>/store`: the pass on top with `Pay once. It never renews, and it's yours to keep.`; `More extras` under it; each with its picture, name, what players get, price and one button. When a game has more than one pass, the one still on sale leads, or else the one that ended last, and the others are with the extras. The pass has its picture above its words, and beside them only on a phone on its side; the extras are one list. Pictures are 16:9. The last line is `Extras can't be refunded, so check before you buy.` Going straight to the page of a game with nothing in its store shows `No extras yet` / `Pixel Fern hasn't added any.`
 - **One button each**: `Buy · $2.99`, or `You have this`. A pass past its last day says `This season is over. Everyone who bought it keeps every level.` and has no button; an owner still sees `You have this`.
+- **Buying is off**, by Ruken's own switch or for this game: `Buying is off for a bit.`, and prices with no button. While this game's store is off, people see only what they own.
 - **Failed**: `The store didn't load`, with Try again. The rest of the game page is not affected.
 
 ### 2.2 What is on sale
 
-One function, `onSale(extra, game, now)` in `src/features/store/shop.ts`, decides it, and both the read and the purchase call it: the game is `live` and out; `offAt` is null; the pass's `lastDay` has not ended in Chicago; the game has no `GameStoreOff` row. A read touches `GameExtra`, which holds only what a person at Ruken accepted. A waiting or refused version lives in `ExtraDraft` and is never read for a player.
+One function, `onSale(extra, game, now)` in `src/features/store/shop.ts`, decides it, and both the read and the purchase call it. The read also shows, after those, what the person owns, even if it was taken out, and a season that is over. On sale means the game is `live` and out, and isn't held by `ruken-custodian` (Ruken's own games, and those of a maker who left); `offAt` is null; the pass's `lastDay` has not ended in Chicago; the game has no `GameStoreOff` row. A read touches `GameExtra`, which holds only what a person at Ruken accepted. A waiting or refused version lives in `ExtraDraft` and is never read for a player.
 
-`storeOf(slug, viewer)` answers `null` while the payments adapter is `off`, before any query. Otherwise it gives rows of `{ code, id, kind, name, says, picture, priceCents, version, lastDay, owned }` and one state for the store: `open`, `paused` (Ruken turned buying off), or `store-off` (this game's store). It uses the game page's own age rule: an 18+ game's extras reach only an age-checked grown-up, and a 13 to 15 year old never sees a 16+ game's.
+`storeOf(slug, viewer, { payments, paused })` answers `null` while the payments adapter is `off`, before any query, and for a game that isn't live, isn't out, is held by `ruken-custodian` or is hidden from this person by its age. A game with nothing in its store gets an answer with no rows, which the game page draws as no store and the store page as `No extras yet`. Otherwise it gives `step`, the answer of `buyStep()`, rows of `{ code, id, kind, name, says, picture, priceCents, version, lastDay, owned, over }` and one state for the store: `open`, `paused` (Ruken turned buying off), or `store-off` (this game's store). It uses the game page's own age rule: an 18+ game's extras reach only a grown-up, whose Buy asks for the age check first if they haven't had it, and a 13 to 15 year old never sees a 16+ game's. A block changes nothing here, as on the game page.
 
 The game page adds one query, in the same `Promise.all` as the reviews and talks slots, and none while the adapter is `off`.
 
@@ -159,7 +161,7 @@ The game page adds one query, in the same `Promise.all` as the reviews and talks
 
 While the adapter is `off`, which is production until paid launch, a player finds no trace of the store (decision 2):
 
-- The game page draws no tile, not even `No extras yet`, and its data holds no extra and no price.
+- The game page draws no tile, and its data holds no extra and no price.
 - `/g/<game>/store` and `GET /api/games/[slug]/extras` answer `404`.
 - The paused card has no `Extras` button, and a game's `ruken:buy` is ignored.
 - Someone who owns an extra still has it: it is in What you own, and the game is still told.
@@ -170,7 +172,7 @@ The maker sees their extras and prices in the Studio, the terminal and the test 
 
 ### 3.1 Who can buy
 
-A person can buy an extra when `mayPlay()` would let them play its game now and it is not their own game. That one rule brings the sign-in, age, release and membership checks with it, and a free game's extras can be bought by anyone signed in. Ruken's own games sell nothing. Once Unit N1 of the public pages lets a person play them with no sign-in, `mayPlay()` no longer says `sign-in` for them, so `buyStep()` itself answers `sign-in` for anyone who isn't signed in, whatever the game.
+A person can buy an extra when `mayPlay()` would let them play its game now and it is not their own game. That one rule brings the sign-in, age, release and membership checks with it, and a free game's extras can be bought by anyone signed in. **One exception:** a playtester who isn't a member may play a members' game while they test it, and is asked to join before buying, so `buyStep()` never counts `isPlaytester`. Ruken's own games sell nothing. Once Unit N1 of the public pages lets a person play them with no sign-in, `mayPlay()` no longer says `sign-in` for them, so `buyStep()` itself answers `sign-in` for anyone who isn't signed in, whatever the game.
 
 One function, `buyStep()` in `shop.ts`, turns that into an answer: `card`, `sign-in`, `join`, `age-check` or `none`. **It is `none` whenever the store's state is not `open`.** The tile, the store page, Extras while playing, a game's ask and the purchase itself all call it. A Buy button is drawn for every answer but `none`, and only `card` opens the buy card.
 
@@ -237,15 +239,15 @@ export interface StorePayments {
    The attempt used in step 5 is the one read here, never one read earlier.
 5. **Pay**, outside any transaction, with the key `<checkout id>:<attempt>`.
    - `paid`: settle.
-   - `refused`: under the `User` lock, put the row back to `open` and add one to `attempt`, only where it is still `paying` on this attempt, so two tabs count one decline once.
+   - `refused`: under the `User` lock, put the row back to `open` and add one to `attempt`, only where it is still `paying` on this attempt, so two tabs count one decline once. If the buyer's account is `deleted` by then, delete the checkout instead: the purge has run and nothing else would (section 9.3).
    - `unsure`, a thrown error or no answer in time: the row stays `paying` and the card is `unsure`.
-6. **Settle** (one function, `settle(event)`). Keep the event in `WebhookInbox` first, on its unique `deliveryId`. Then in one transaction: lock the inbox row, and if `processedAt` is set write nothing and answer what it left, `yours` or the kept reason; find the checkout by `providerSessionId`, never by a user id in the event; lock that buyer's `User` row; **only then** look whether they own the extra, and check the amount; add the `ExtraPurchase`, with the game's maker as it is now in `makerUserId`; mark the checkout `paid` and the event processed.
+6. **Settle** (one function, `settle(event)`). Keep the event in `WebhookInbox` first, on its unique `deliveryId`. Then in one transaction: lock the inbox row, and if `processedAt` is set write nothing and answer what it left, `yours` or the kept reason; find the checkout by `providerSessionId`, never by a user id in the event; lock that buyer's `User` row `FOR NO KEY UPDATE`; **only then** look whether they own the extra, and check the amount; lock the game's row `FOR KEY SHARE` and read its maker from it; add the `ExtraPurchase`, with that maker in `makerUserId`; mark the checkout `paid` and the event processed.
 
 **A `paying` checkout is never closed or replaced, and a `closed` or purged one is never paid.** A checkout is closed only while it is `open`, when nothing is being taken for it, and step 4 looks again under the lock before any money is asked for. Only a definite decline lets a person start again. So a second key is used only after the provider said the first one took nothing, or when the first was never sent, and no order of tabs, retries and price changes pays twice.
 
 **Whose lock.** Steps 2 and 4 lock the `User` row only while its status is `active`, as `complete()` does, so someone who has asked to leave starts no payment. Taking a decline and settling lock it **whatever its status**: with `complete()`'s filter, a leaver's late payment would find nobody and be lost.
 
-The database holds the promise too: `ExtraPurchase` is unique on `(userId, extraId)`, on `checkoutId` and on `providerPaymentId`, and `ExtraCheckout` allows one `open` or `paying` row for each person and extra. Its foreign keys hold a sale to its checkout's buyer, extra and price, and to its extra's game. An event whose person already owns the extra, whose amount is wrong, or whose session nobody knows writes no purchase and keeps its reason in `WebhookInbox.error`, for a person to look at. Because settling takes the `User` lock before it looks, two events for one person and extra wait for each other, and the second keeps its reason instead of failing on the unique key. Every path locks the inbox row before the `User` row and never the other way round. A payment that arrives for a checkout that is `open` or `closed` settles as well: the person paid, so it is theirs.
+The database holds the promise too: `ExtraPurchase` is unique on `(userId, extraId)`, on `checkoutId` and on `providerPaymentId`, and `ExtraCheckout` allows one `open` or `paying` row for each person and extra. Its foreign keys hold a sale to its checkout's buyer, extra and price, and to its extra's game. An event whose person already owns the extra, whose amount is wrong, or whose session nobody knows writes no purchase and keeps its reason in `WebhookInbox.error`, for a person to look at. Because settling takes the `User` lock before it looks, two events for one person and extra wait for each other, and the second keeps its reason instead of failing on the unique key. Every path locks the inbox row before the `User` row and never the other way round. The game's lock comes before the sale because the sale's own foreign keys would take the maker's `User` row first and the game's after it, and a purge of that maker takes them the other way round (section 9.3). The buyer's lock is `FOR NO KEY UPDATE`: it still makes two settlements for one buyer, and a purge of that buyer, take turns, but it lets another sale name them as its maker. With `FOR UPDATE`, two makers buying each other's extras at once would each hold their own row and wait for the other's. A payment that arrives for a checkout that is `open` or `closed` settles as well: the person paid, so it is theirs.
 
 **A wrong amount has an end.** The checkout stays `paying`, so no second payment can start, and every retry gets the same answer: the card says `Something went wrong with this payment. Ask Help.` (proposed words). Sorting it out belongs to paid launch (Gate 3).
 
@@ -357,12 +359,12 @@ The Store room lists what a game sells: name, kind, sold count, price, and `In t
 Five questions, one screen each, saved at every step, `Finish later` on each:
 
 1. **Kind**: `Something to keep`, or a season pass with `Until which day?` (31 January, 31 March, 30 June, another day; at most 365 days ahead).
-2. **Name**, 40 letters. Its code is made from the name, shown to copy, and fixed once sent. A new extra may not take a code that any other extra of the game has, accepted or not, on sale or not: `ExtraDraft` and `GameExtra` are both looked at under the game's row lock. Achievements follow the same rule with their two tables.
+2. **Name**, 40 letters. Its code is made from the name, shown to copy, and fixed once sent. A maker may give one instead, of the same shape: `--code` in the terminal, `code` in the API, and in the AI tools `code` to add and `newCode` to change. A name in another alphabet, with no letter from A to Z and no number, makes none, and the answer says to give one, so Studio (K2) asks for it then. Until the extra is sent, a new name makes a new code, but never in place of one its maker gave. Until there is a name there is no code, so Studio says an extra's id and the API and the terminal, which ask for the name first, its code. A new extra may not take a code that any other extra of the game has, accepted or not, on sale or not: `ExtraDraft` and `GameExtra` are both looked at under the game's row lock. Achievements follow the same rule with their two tables.
 3. **What do players get?**, 300 letters, and a picture. The picture uses the path pictures use today: `pictureInfo`, `storeUpload`, `PICTURE_MAX_BYTES`, a random key. The media route asks `extraPicture(key, viewer)` in `store` when `pictureAccess()` knows no such key, so `games` learns nothing of extras.
-4. **How much?**, picked from twelve prices, each with `You get about`. Nobody types a price. `takeHome(cents)` in `src/features/store/take-home.ts` is worked out, never stored.
+4. **How much?**, picked from twelve prices, each with `You get about`. Nobody types a price here. The terminal sends the one it was given, and the server answers any other with the twelve, so an old version of it never refuses a new price. `takeHome(cents)` in `src/features/store/take-home.ts` is worked out, never stored.
 5. **Check it, then send**: `Send for a check`.
 
-One extra's screen: what is in the store now, its code with Copy, how many sold, `Change` for each part, and `Take it out of the store`, which works at once with an Undo; buyers keep it. `Put it back in the store` needs no check, because what goes back is what was accepted. A change is a new draft beside the accepted row: players keep seeing and buying the accepted one until a person accepts the change. At most 20 extras in a game's store, counted under the game's row lock. An extra can be sent once its game has been sent, so there is a version to play; changing one that is waiting takes it back to `Not finished`, and each send adds one to its `version`.
+One extra's screen: what is in the store now, its code with Copy, how many sold, `Change` for each part, and `Take it out of the store`, which works at once with an Undo; buyers keep it. `Put it back in the store` needs no check, because what goes back is what was accepted. A change is a new draft beside the accepted row: players keep seeing and buying the accepted one until a person accepts the change. At most 20 extras in a game's store, counted under the game's row lock. An extra can be sent once its game has been sent, so there is a version to play; changing one that is waiting or was sent back takes it back to `Not finished`, and each send adds one to its `version`.
 
 **An accepted change always has a higher version than the one it replaces.** A new extra's draft starts at 0. A change starts from the accepted row's `version`. Accepting copies the draft's `version` to the row. The purchase tells an old page from a new one by that number alone (section 3.4), so without this a changed price could go out under the number the old page still sends. An achievement's draft always starts at 0: nothing is bought by its version.
 
@@ -370,7 +372,7 @@ Not shown: `$… to you` totals (Slice 10's), and the buttons `Put things on sal
 
 ### 6.2 An achievement, and the kit page
 
-The Achievements room: `64%` or `New`, name, how to earn it, its code with Copy, and `Live`, `Waiting for a check`, `Not finished` or `Retired`. Three questions: name (with its code), how to earn it (80 letters), and whether it is a secret. One achievement: change its words, or `Retire`. No icons (owner's rule).
+The Achievements room: `64%` or `New`, name, how to earn it, its code with Copy, and `Live`, `Waiting for a check`, `Not finished` or `Retired`. Three questions: name (with its code), how to earn it (80 letters), and whether it is a secret. One achievement: change its words, or `Retire`. No icons (owner's rule). Its code follows the rules of an extra's (section 6.1), and a retired one keeps its code. Its name comes first, because the table keeps no draft without one. Retiring is for good, so the terminal asks for its code first and the AI tool wants the code in `confirm`. It deletes a change beside it, also one that waits, which could not go out any more; a retired one can't be changed. One that is out is never deleted, and a draft is never retired.
 
 `/make/[game]/kit`: the script line with Copy, then a row each for Achievements, The buy card and Events for Numbers, saying how many of each the maker has set up, as the drawn `12 set up` does. It does not say whether the game uses them: nothing records that, so the drawn "Not used yet" is left out. `Guide` opens the one line of code for it in place, with Copy. `Saves on every device` and the engine packages are not shown (section 14.2).
 
@@ -387,7 +389,7 @@ An extra or an achievement goes through the Check machine of `map/studio.md`: dr
 - An extra never holds a game's release, and a release never waits for an extra (`owner-rules.md` line 271).
 - The maker sees the state and the reason on the row and on the extra's screen.
 
-`decideListing()` in `src/features/checks/repository.ts` runs one transaction: lock the game, lock the draft, refuse an old `version`, add the `ListingCheck` row, and call `acceptExtra(tx, …)` or `acceptAchievement(tx, …)`, which write the accepted row, an extra's with the draft's `version`, and delete the draft; then `appendRecord(tx, …)`.
+`decideListing()` in `src/features/checks/repository.ts` runs one transaction: lock the game, lock the draft, refuse one that is no longer `waiting` (its maker or a purge took it back) or an old `version`, add the `ListingCheck` row, and call `acceptExtra(tx, …)` or `acceptAchievement(tx, …)`, which write the accepted row, an extra's with the draft's `version`, and delete the draft; then `appendRecord(tx, …)`.
 
 ### 6.4 The maker's own test
 
@@ -397,7 +399,7 @@ An extra or an achievement goes through the Check machine of `map/studio.md`: dr
 
 As `plan.md` lines 667 and 668 name them, plus what the screens can do:
 
-`ruken achievements`, `achievements add`, `achievements change`, `achievements send`, `achievements retire`; `ruken extras`, `extras add`, `extras change`, `extras picture`, `extras send`, `extras take-off`, `extras put-back`; and `ruken kit`, `kit add` and `kit stop` for stats and events. `extras` prints `You get about $1.82` beside each price. Each has its MCP tool and parity row.
+`ruken achievements`, `achievements add`, `achievements change`, `achievements send`, `achievements retire`, `achievements remove` for a new one or a change; `ruken extras`, `extras add`, `extras change`, `extras picture`, `extras send`, `extras take-off`, `extras put-back`, `extras remove`; and `ruken kit`, `kit add` and `kit stop` for stats and events. `extras` prints `You get about $1.82` beside each price. Each has its MCP tool and parity row.
 
 ## 7. What a person has
 
@@ -528,18 +530,20 @@ Each opens `BEGIN; SET LOCAL lock_timeout = '5s';` and ends `COMMIT;`. Each only
 |---|---|---|
 | `PlayerAchievement` | deleted (as today) | stay |
 | `PlayerStat`, `PlayerEvent` | deleted | stay |
-| `ExtraCheckout` | `open` and `closed` ones deleted; `paying` and `paid` ones stay, because a payment may still land | stay |
+| `ExtraCheckout` | `open` and `closed` ones deleted; `paying` and `paid` ones stay, because a payment may still land. A `paying` one that is refused later is deleted then | stay |
 | `ExtraPurchase` | stays: a money fact against the tombstone's id | stays: buyers keep what they bought |
 | `GameExtra` | — | stays, and `offAt` is set, so nothing new is sold with nobody to pay (decision 17) |
 | `ExtraDraft`, `AchievementDraft` | — | deleted, for live and removed games |
 | `GameSignal` | — | `stopped` is set |
 | `ListingCheck`, `GameStoreOff`, `MembershipCharge`, `MembershipRefundIntent`, `MembershipRefund` | stay | stay |
 
-Pictures: `accountFiles()` learns the keys on `GameExtra` and `ExtraDraft`, so a waiting picture on a handed-over game goes and an accepted one stays. A change that keeps its picture has the accepted extra's key on its draft, so a draft's key goes only when nothing still up uses it, as `orphanedKeys()` there does for games. A removed game's folder goes whole, as today; What you own shows no picture. Objects are deleted before the rows, as now.
+Pictures: `accountFiles()` learns the keys on `GameExtra` and `ExtraDraft`, so a waiting picture on a handed-over game goes and an accepted one stays. A change that keeps its picture has the accepted extra's key on its draft, so a draft's key goes only when nothing still up, no other game and no child-safety case uses it. `heldFiles()` there checks it with the files that wait on a live game itself, its held clips and pictures. A removed game's folder goes whole, as today; What you own shows no picture. These objects are deleted before their rows, so a run that fails is finished by the next one. For that the purge first marks the maker's games under their locks (`leaveGames()`): the `waiting` extras go back to `draft` and nothing waits for staff any more, so staff can't accept one whose picture is about to go. A game off Ruken loses its `livePullId`, so taking back its take-down can't put it up empty. One that staff take down after that stops the run, and the next one deletes its files.
 
 **The purge takes the `User` lock before any checkout**, as buying does: `finishDeletion()` locks the row right after it claims the request, with `FOR NO KEY UPDATE`, and has done since Slice 8. Without it, a purge that deletes a checkout and a press that holds the `User` row could each wait for the other. After the claim, because `cancelDeletion()` takes the request before the `User` row. Not `FOR UPDATE`, because that would also stop every insert that names the person, and an edit to their page makes one while it holds the page's lock, which Slice 8's Unit H has the purge take next.
 
-The purge ships (Unit J) before any unit that lets a live member or maker write a row it must clean: J merges before E1, K1 and N.
+**A game before its maker.** The purge holds the maker's games `FOR UPDATE`, and its last write changes the person's address and number, which are unique, so it waits for every row being added that names them. Staff take a game and then tell its maker, which is the same order. Whatever adds a row that names both, as a sale does, locks the game first.
+
+The purge ships (Unit J) before any unit that lets a live member or maker write a row it must clean: J merges before E1, K1 and N. Going back past J once one of them is out needs the purge job paused first (`rollback.md`).
 
 ### 9.4 The preview seed
 
@@ -567,15 +571,16 @@ src/features/kit/                               new
   reporter.ts      in the browser: send, keep, send again
 src/features/store/                             new
   store.ts, store.browser.ts, ports.ts
-  repository.ts           players: what is on sale, checkouts, purchases
+  repository.ts           players: what is on sale, ownedCodes, checkouts, purchases
   selling-repository.ts   makers and Ruken: drafts, accepted extras, one store off
-  shop.ts          onSale, buyStep, storeOf, ownedCodes, ownedExtras
+  shop.ts          onSale, buyStep, storeOf, ownedExtras
+  rows.ts          what the tile and the page draw, in the person's words: tileOf, pageOf
   buying.ts        open, pay, settle
   payments.ts      storePaymentsOf, and off
   fake-payments.ts
   making.ts        extras: draft, send, take off, put back
   take-home.ts     the twelve prices and what the maker gets
-  StoreTile.svelte, StorePage.svelte, ExtraRow.svelte, BuyFlow.svelte, ExtrasList.svelte
+  StoreTile.svelte, StorePage.svelte, StoreFailed.svelte, ExtraRow.svelte, BuyFlow.svelte, ExtrasList.svelte
 src/features/studio/                            new files
   StoreRoom.svelte, ExtraScreen.svelte, ExtraQuestion.svelte
   AchievementsRoom.svelte, AchievementScreen.svelte, AchievementQuestion.svelte, KitPage.svelte
@@ -585,7 +590,7 @@ src/features/membership/MembershipSettings.svelte, mine.ts         new
 src/lib/words/store/, src/lib/words/selling/                       new: {en,index,shape}.ts each
 ```
 
-**Every name this slice adds.** The files in the tree above, and the test, story and seed files that sections 9, 10 and 13 name; the thirteen tables and six enums of 9.1; and the functions `onSale`, `buyStep`, `storeOf`, `ownedCodes`, `ownedExtras`, `extraPicture`, `storePaymentsOf`, `settle`, `takeHome`, `provenSession`, `keepPaymentEvent`, `takePaymentEvent`, `acceptExtra`, `acceptAchievement`, `decideListing`, `startRefund`, `finishRefund`, `finishRefunds`, `gameBridge().read` and `you.owned`.
+**Every name this slice adds.** The files in the tree above, and the test, story and seed files that sections 9, 10 and 13 name; the thirteen tables and six enums of 9.1; and the functions `onSale`, `buyStep`, `storeOf`, `tileOf`, `pageOf`, `failedStore`, `ownedCodes`, `ownedExtras`, `extraPicture`, `storePaymentsOf`, `settle`, `takeHome`, `provenSession`, `keepPaymentEvent`, `takePaymentEvent`, `acceptExtra`, `acceptAchievement`, `decideListing`, `startRefund`, `finishRefund`, `finishRefunds`, `gameBridge().read` and `you.owned`.
 
 **Every name that is Slice 8's** is on `main` now (see the facts above).
 
@@ -640,7 +645,7 @@ Each rule has a mutation that makes it fail.
 
 | Where | States |
 |---|---|
-| `data-store="tile"`, `"page"` | `ready`, `none`, `paused`, `store-off`, `failed`; nothing is drawn while buying is `off` |
+| `data-store="tile"`, `"page"` | `ready`, `none` (the page only), `paused`, `store-off`, `failed`; nothing is drawn while buying is `off`, and no tile while there is nothing in it |
 | `data-extra` (one row) | `buy`, `owned`, `season-over`, `price-only` (paused, or the maker's own game) |
 | `BuyCard` | the payment machine's states |
 | `data-extras` (while playing) | `loading`, `ready`, `failed` |
@@ -662,7 +667,7 @@ Each rule has a mutation that makes it fail.
 | Page | Today | Limit | How |
 |---|---|---|---|
 | `/feed` first load | about 126,700 B | 128,000 B (`FEED_SCRIPT_LIMIT`, unchanged); no unit of this slice takes it past 127,000 B | Rule 2. The unit prints the number; the expected change is 0 B |
-| `/g/[slug]` first load | 189,889 B | **193,189 B** | The tile and its words only. The store page is its own route; the buy card loads on the tap |
+| `/g/[slug]` first load | 189,889 B | **193,189 B** | The tile only. The server writes its words, so the store's words file isn't loaded. The store page is its own route; the buy card loads on the tap |
 | `/play/[slug]` first load | 160,673 B | **163,373 B** | The bridge and the reporter only. The note loads when the first one arrives, Extras and the buy card on the tap |
 | `/kit.js` | — | **2,048 B** gzip | Unit test |
 | Time to a playable game | — | no request added before the frame's address is known | The owned codes are streamed |
@@ -769,8 +774,8 @@ Sizes are changed lines, estimated. No unit goes over about 1,000: one that woul
 | **B2** | `scripts/seed-store.ts`, its one line in `seed-preview.ts` and its place in the two seed tests | A | 450 | the seed twice gives equal rows; a seeded change has a higher version than its accepted extra; every seeded extra's picture answers a signed-out person; nothing seeded ends before 2099 but the finished season |
 | **C** | `static/kit.js`; `gameBridge().read`; `sound` through `GameFrame.svelte` and the ready lines of `PlayScreen.svelte`; `scan.ts` and the kit's address; the sample game on the kit and `previewFile()`; the tests that change with them, `play.pw.ts` too; `kit.pw.ts`; `store-budget.pw.ts` with `main`'s numbers | — | 750; budget test apart | `kit.js` in a fake window; each refusal of 4.2; ready with `sound` true, false and missing; the script line, and five addresses like it, through `scanFiles`; every play journey still green |
 | **D** | `storeOf`, `onSale`, `buyStep`, `ownedCodes`; the tile and its slot files in `src/routes/g/[slug]/`; the store page with every state of 2.1; nothing at all while `off` | B1, B2 | 800; tile / page | unit test of each clause of `onSale` and each answer of `buyStep`; `.pg.ts` for age, block, take-down and one query; with `off`, the game page's data holds no extra, the store page is `404` and `ownedCodes` still answers; stories at four layouts; axe |
-| **E1** | `buying.ts`; `POST /api/extras/[extra=id]/buy`; the checkouts and purchases in the players' repository | D, J | 750; settle apart | `.pg.ts` with a provider that remembers keys and counts charges: two tabs at once, a price change while an answer is lost, a checkout closed by another tab, or purged, between steps 2 and 4 and never paid, a stop after `paying`, one decline seen by two tabs, an event twice, two events for one person and extra, a wrong amount and its retry, a payment that lands after the buyer has left, an unknown session, an extra taken out mid-purchase; the checkout's price is the one of the extra's version it names; the sale names the maker the game has at settlement, and still does after that maker's game has moved to `ruken-custodian`; no lock held during `open` or `pay`; `off` writes nothing |
-| **E2** | `BuyCard.svelte` and `payment.ts` with their drawing; `BuyFlow.svelte`, with the test mode M3 turns on; the sign-in, join and age turns | E1 | 700; card / turns | the machine against its drawing; an `unsure` card shows the started payment's total; crypto lost, refused and tried again, on this device and by scan; `/join`'s stories unmoved; stories of each state; journeys, keys and pad |
+| **E1** | `buying.ts`; `POST /api/extras/[extra=id]/buy`; the checkouts and purchases in the players' repository | D, J | 750; settle apart | `.pg.ts` with a provider that remembers keys and counts charges: two tabs at once, a price change while an answer is lost, a checkout closed by another tab, or purged, between steps 2 and 4 and never paid, a stop after `paying`, one decline seen by two tabs, an event twice, two events for one person and extra, a wrong amount and its retry, a payment that lands after the buyer has left, one refused after the buyer's account is `deleted`, which deletes that checkout and never puts it back to `open`, an unknown session, an extra taken out mid-purchase; the checkout's price is the one of the extra's version it names; the sale names the maker the game has at settlement, and still does after that maker's game has moved to `ruken-custodian`; settling locks the game's row before it adds the sale (section 3.4), so it and a purge of that maker at once both finish; two makers buying each other's extras at once, both settled and neither stuck; no lock held during `open` or `pay`; `off` writes nothing |
+| **E2** | `BuyCard.svelte` and `payment.ts` with their drawing; `BuyFlow.svelte`, with the test mode M3 turns on; the sign-in, join and age turns, for which `StoreView` in `rows.ts` gains `step`. Until E2 is in, Buy only adds `?buy=<code>` to the address and leads nowhere, on previews alone: production draws no store | E1 | 700; card / turns | the machine against its drawing; an `unsure` card shows the started payment's total; crypto lost, refused and tried again, on this device and by scan; `/join`'s stories unmoved; stories of each state; journeys, keys and pad |
 | **F** | `provenSession`; `kit/reports.ts` and `repository.ts`; `POST /api/play/report` for achievements; `reporter.ts`; `PlayNote.svelte`; retired ones on the game page; the player total counting `member` and `free_game` plays | B1, B2, C | 850; note apart | `.pg.ts`: another's session, an ended one, a code twice, test plays write nothing; the note at 49 and 50 players, with a maker's, a staff and a playtester's play beside them counting for nothing; journey with the sample game |
 | **G** | `GET /api/games/[slug]/extras`; `ExtrasList.svelte`, drawing rows it reads or, for M3, is handed; the `extras` panel; the owned codes, by calling `ownedCodes`; `ruken:owned`, `ruken:buy` and `ruken:buy-card`; the 10-second rule | E2, F | 800; list / the game's ask | a game asks and only the card opens; an ask while `off`, `paused` or by someone who may not buy opens nothing; bought in play, told in play; offline; the play budget; keys and pad |
 | **H** | `ownedExtras`; `you.owned`; `OwnedScreen.svelte` with rows | E1 | 350 | `.pg.ts`: a game gone, a blocked maker, an age raised, buying `off`; stories; journey |
@@ -779,7 +784,7 @@ Sizes are changed lines, estimated. No unit goes over about 1,000: one that woul
 | **J** | The purge of 9.3 and `accountFiles`; its names on rule 3's list | B1 | 350 | `.pg.ts`: a buyer leaves, also with a checkout still `paying`; a purge and a press at once, neither stuck; a purge and an edit to the same person's page at once, neither stuck; a maker leaves with live and removed games, and with a change that kept its picture; nothing left that names either |
 | **K1** | `store/making.ts` and `selling-repository.ts` without `send`; `extraPicture` and its line in the media route; `/api/v1/games/[game]/extras…`; the CLI, MCP and parity rows; `code` in `api.server.ts` | J, D | 850; service / terminal | `.pg.ts`: another's game, 20 extras, a code used by a draft and by an accepted extra, two drafts at once with one code, a change beside the accepted row that starts from its version; a waiting picture private, an accepted one public; the parity and pack tests; no command, route or tool named `send` |
 | **L1** | `kit/making.ts` without `send`; `/api/v1/…/achievements…`; the CLI, MCP and parity rows | K1, F | 650 | `.pg.ts`: change beside the live one; a code in both tables; retire keeps earners; parity |
-| **M1** | `checks/listings.ts`, `decideListing`, `acceptExtra`, `acceptAchievement`; the queue rows; `/staff/store/[listing=id]` with Locked and Unlocked; the press and its manifest file; the reasons | L1, G | 950; decide / case | on the seed's waiting items, `.pg.ts`: an old version refused, accept writes one row and one record line, a failed line rolls back; an accepted price change raises `GameExtra.version`, and a buy with the old one answers `changed`; a job without `to_check` gets `404`; journey |
+| **M1** | `checks/listings.ts`, `decideListing`, `acceptExtra`, `acceptAchievement`; the queue rows; `/staff/store/[listing=id]` with Locked and Unlocked; the press and its manifest file; the reasons | L1, G | 950; decide / case | on the seed's waiting items, `.pg.ts`: an old version refused, and a draft that is no longer `waiting` (section 6.3); accept writes one row and one record line, a failed line rolls back; an accepted price change raises `GameExtra.version`, and a buy with the old one answers `changed`; a job without `to_check` gets `404`; journey |
 | **M2** | `send` for extras and achievements: the two services, their `/api/v1` routes, `extras send`, `achievements send`, the MCP tools and parity rows; a change to a waiting one taking it back | M1 | 500 | `.pg.ts`: a game never sent, an unfinished draft, sent twice, changed while waiting; sent, checked and on sale from the terminal alone; parity and pack tests |
 | **K2** | The Store room, with one store off and the line of 2.3; the five questions, one extra, `/api/make/[game]/extras…` with `send`; the tile on `GameHome.svelte`; consent routes | M2 | 950; room / questions | stories of every state; a season's last day in Chicago; the journey on 360x640 |
 | **L2** | The Achievements room, three questions, one achievement, the kit page, their browser commands with `send` | K2 | 850; rooms / kit page | stories; the code copied is the code the server takes; every guide line runs with no kit loaded; journey |
@@ -794,7 +799,7 @@ Sizes are changed lines, estimated. No unit goes over about 1,000: one that woul
 |---|---|
 | `prisma/`, `tests/scripts/rollback/`, `tests/scripts/slice9-migrations.pg.ts`, `tests/support/migrations.ts` | A |
 | `tests/architecture.test.ts` | B1; then J, K1, L1, M1, M2, K2, L2, M3 (their own names on rule 3's list and nothing else) |
-| The barrels: `src/features/store/store.ts`, `store.browser.ts`, `src/features/kit/kit.ts`, `kit.browser.ts` | B1 |
+| The barrels: `src/features/store/store.ts`, `store.browser.ts`, `src/features/kit/kit.ts`, `kit.browser.ts` | B1; D adds `tileOf`, `pageOf` and `failedStore` to `store.browser.ts`, for the stories |
 | `src/features/store/ports.ts`, `payments.ts`, `fake-payments.ts`, `take-home.ts`; `src/features/games/codes.ts`, `games.ts`, `games.browser.ts` | B1 |
 | `src/lib/words/store/`, `src/lib/words/selling/` | B1; a later unit changes a word only with the review saying so |
 | `scripts/seed-store.ts`, `scripts/seed-preview.ts`, `tests/scripts/seed.pg.ts`, `seed.test.ts` | B2, P |
@@ -810,7 +815,8 @@ Sizes are changed lines, estimated. No unit goes over about 1,000: one that woul
 | `src/features/kit/signals.ts` | N |
 | `src/features/play/PlayCard.svelte`, `src/features/store/ExtrasList.svelte` | G |
 | `src/routes/api/games/[slug]/extras/` | G, O |
-| `src/features/games/GamePageScreen.svelte`; `src/features/store/StoreTile.svelte`, `StorePage.svelte`, `ExtraRow.svelte` | D |
+| `src/features/store/rows.ts` | D, E2 |
+| `src/features/games/GamePageScreen.svelte`; `src/features/store/StoreTile.svelte`, `StorePage.svelte`, `StoreFailed.svelte`, `ExtraRow.svelte` | D |
 | `src/routes/g/[slug]/` | D, E2, O |
 | `src/features/games/repository.ts` (`gamePage`), `page.ts`, `AchievementsList.svelte`, `src/lib/words/gamepage/` | F |
 | `src/features/store/shop.ts` | D, H |
@@ -880,7 +886,7 @@ Every row is in merge order by the graph, so no two of its units are ever open a
 
 Under `## Store (slice 9)`:
 
-- the store: `tests/journeys/store/store.pw.ts` › `a game's extras and season pass show with their prices`, `a season that ended says so`
+- the store: `tests/journeys/store/store.pw.ts` › `a game's extras and season pass show with their prices`, `a season that ended says so`, `a game with nothing to sell has no store on its page`
 - buying: `tests/journeys/store/buy.pw.ts` › `a member buys an extra once`, `a declined card takes nothing and can be tried again`, `a signed-out person signs in and comes back to the store`, `an extra is bought with keys alone`, `an extra is bought with a gamepad`
 - playing: `tests/journeys/store/extras-playing.pw.ts` › `an extra bought while playing unlocks in the game`, `a game opens the buy card and only the person can pay`
 - the kit: `tests/journeys/store/kit.pw.ts` › `a game loads the kit from Ruken's address and its Sound button works`, `a game that never took sound shows no Sound button`, `a game made without the kit still has its Sound button, and is told only what changed`, `a game that says too much at once is heard 20 times`, `a game still plays when the kit can't be loaded`
@@ -936,6 +942,7 @@ From Slice 8's section 14.2: the `buying` switch and one game's store off (Unit 
 | `Saves on every device` on the kit page | Out: planned nowhere, and it needs its own design. A game's saves stay in the browser, as now |
 | Kit packages for Unity, Godot, Unreal, GameMaker and Bevy (`owner-rules.md` lines 133 and 135) | Out: five packages to publish on other companies' stores, each an account and a release. The script line works for any web export. Proposed after this slice |
 | V1's protected file folder for each extra, and a signed note for a game's own server | Out: the games Worker has no database (decision 12) |
+| A sweep for pictures nothing names | Later. An extra's old picture is deleted after its change is saved; when that fails, it is logged, the change stands and the file stays, which no address serves. A job would list each game's `pictures/<id>/` and delete what no row and no child-safety case names, but nothing from the last day, because an upload is stored before its row. A removed game's folder goes whole already |
 | Leaderboards | After public launch (`plan.md` line 680) |
 | Per-player rows under a made-up name | Out until drawn (decision 11) |
 | `New DLC` notices to followers | Slice 11, with the others |

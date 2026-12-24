@@ -67,6 +67,14 @@ import { PUT as pinTalk } from "../../src/routes/api/v1/games/[game]/talks/[talk
 import { PUT as closeTalk } from "../../src/routes/api/v1/games/[game]/talks/[talk]/closed/+server.ts";
 import { PUT as reportTalk } from "../../src/routes/api/v1/games/[game]/talks/[talk]/report/+server.ts";
 
+import * as extras from "../../src/routes/api/v1/games/[game]/extras/+server.ts";
+import * as extra from "../../src/routes/api/v1/games/[game]/extras/[code]/+server.ts";
+import { PUT as extraPicture } from "../../src/routes/api/v1/games/[game]/extras/[code]/picture/+server.ts";
+import { POST as extraState } from "../../src/routes/api/v1/games/[game]/extras/[code]/state/+server.ts";
+import * as achievements from "../../src/routes/api/v1/games/[game]/achievements/+server.ts";
+import * as achievement from "../../src/routes/api/v1/games/[game]/achievements/[code]/+server.ts";
+import { POST as achievementState } from "../../src/routes/api/v1/games/[game]/achievements/[code]/state/+server.ts";
+
 const tasks: (() => Promise<void>)[] = [];
 let db: TestDatabase;
 let userId: string;
@@ -132,6 +140,17 @@ const routes = Object.entries({
   "PUT /api/v1/games/:game/talks/:talk/pin": pinTalk,
   "PUT /api/v1/games/:game/talks/:talk/closed": closeTalk,
   "PUT /api/v1/games/:game/talks/:talk/report": reportTalk,
+  "GET /api/v1/games/:game/extras": extras.GET,
+  "POST /api/v1/games/:game/extras": extras.POST,
+  "PATCH /api/v1/games/:game/extras/:code": extra.PATCH,
+  "DELETE /api/v1/games/:game/extras/:code": extra.DELETE,
+  "PUT /api/v1/games/:game/extras/:code/picture": extraPicture,
+  "POST /api/v1/games/:game/extras/:code/state": extraState,
+  "GET /api/v1/games/:game/achievements": achievements.GET,
+  "POST /api/v1/games/:game/achievements": achievements.POST,
+  "PATCH /api/v1/games/:game/achievements/:code": achievement.PATCH,
+  "DELETE /api/v1/games/:game/achievements/:code": achievement.DELETE,
+  "POST /api/v1/games/:game/achievements/:code/state": achievementState,
   "POST /jobs/review": review,
   "GET /api/v1/games/:game/files": files.GET,
   "GET /api/v1/me": me, "DELETE /api/v1/me/key": signOut,
@@ -841,9 +860,12 @@ it("rejects malformed path segments before key lookup and bounds every raw uploa
     // No key. If the request reaches authentication it would be a 401.
     expect((await dispatch(new Request(apiUrl + path, { method }))).status).toBe(404);
   }
+  for (const [method, path] of [["PATCH", "extras/Frog"], ["DELETE", "extras/" + "a".repeat(41)], ["PUT", "extras/frog%00/picture"], ["POST", "extras/a--b/state"],
+    ["PATCH", "achievements/Frog"], ["DELETE", "achievements/frog%00"], ["POST", "achievements/a--b/state"]] as const)
+    await refusal(new Request(apiUrl + base + path, { method }), 404, "A code has small letters, numbers and dashes, up to 40.");
   for (const [method, path, limit] of [
     ["POST", base + "clips/wide", 30_000_000], ["POST", base + "pictures", 5_000_000],
-    ["PUT", base + "look/banner", 5_000_000], ["PUT", "page/photo", 5_000_000], ["PUT", "page/banner", 5_000_000],
+    ["PUT", base + "look/banner", 5_000_000], ["PUT", base + "extras/frog/picture", 5_000_000], ["POST", base + "extras", 20_000], ["POST", base + "achievements", 20_000], ["PATCH", base + "achievements/frog", 20_000], ["PUT", "page/photo", 5_000_000], ["PUT", "page/banner", 5_000_000],
     ["PATCH", base.slice(0, -1), 20_000], ["POST", "page/links", 20_000],
   ] as const) {
     for (const length of [null, "-2", String(limit + 1)]) {
@@ -860,7 +882,7 @@ it("rejects malformed path segments before key lookup and bounds every raw uploa
   expect((await dispatch(jsonRequest(apiUrl + base.slice(0, -1), "PATCH",
     { content, note: "Hello", about: "Another change" }, authorization))).status).toBe(400);
   const other = await computer(await createUser(db.prisma));
-  for (const route of ["page", base + "pictures", base + "files", base + "numbers", base + "look", base + "playtesters"])
+  for (const route of ["page", base + "pictures", base + "files", base + "numbers", base + "look", base + "playtesters", base + "extras", base + "achievements"])
     expect((await dispatch(new Request(apiUrl + route, { headers: { authorization: other } }))).status).toBe(404);
 });
 
@@ -899,6 +921,114 @@ it("refuses a reserved page address from the API and the CLI, and keeps one the 
     await server.stop(true);
   }
 }, 30000);
+
+it("makes an extra from the terminal, and only for the maker's own game", async () => {
+  const owner = await createUser(db.prisma), authorization = await computer(owner), url = apiUrl + "games/lily-pond/extras";
+  await dispatch(jsonRequest(apiUrl + "games", "POST", { name: "Lily Pond" }, authorization));
+  const dir = mkdtempSync(join(tmpdir(), "ruken-extras-")), file = join(dir, "frog.png");
+  writeFileSync(file, pngFile({ before: [chunk("tEXt", PLACE)] }));
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: dispatch });
+  async function cli(exit: number, ...command: string[]) {
+    const child = Bun.spawn(["node", "packages/ruken/bin.js", "extras", ...command], {
+      env: { PATH: process.env.PATH, RUKEN_URL: "http://localhost:" + server.port, RUKEN_KEY: authorization.slice("Bearer ".length) },
+      stdout: "pipe", stderr: "pipe", timeout: 12000,
+    });
+    const [code, out, err] = await Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()]);
+    expect(code, err).toBe(exit);
+    return exit ? err : out;
+  }
+  const levels = "Frog Island · Something to keep · $2.99 · You get about $1.82", says = "\n  Twelve new levels.";
+  try {
+    expect(await cli(0, "lily-pond")).toBe("Nothing in the store yet.\n");
+    expect(await cli(0, "add", "lily-pond", "Frog Island", "--says", "Twelve new levels.", "--price", "2.99"))
+      .toBe(`frog-island · ${levels} · No picture · Not finished${says}\n`);
+    expect(await cli(1, "add", "lily-pond", "Frog Island")).toContain("Your game already uses that code. Pick another name or code.");
+    expect(await cli(1, "add", "lily-pond", "カエルの島")).toContain("Give it a code yourself, like frog-island.");
+    expect(await cli(1, "add", "lily-pond", "カエルの島", "--code", "Kaeru")).toContain("A code has small letters, numbers and dashes, up to 40.");
+    expect(await cli(0, "add", "lily-pond", "カエルの島", "--code", "kaeru")).toContain("kaeru · カエルの島 · ");
+    expect(await cli(0, "change", "lily-pond", "kaeru", "--code", "kaeru-island")).toContain("kaeru-island · カエルの島 · ");
+    expect(await cli(0, "remove", "lily-pond", "kaeru-island")).toContain("Deleted.");
+    expect(await cli(1, "add", "lily-pond", "Hats", "--price", "3")).toContain("Pick one of these prices: $0.99, $1.99");
+    expect(await cli(0, "picture", "lily-pond", "frog-island", file)).toContain("Has a picture");
+    const { publicId, id: gameId } = await db.prisma.game.findUniqueOrThrow({ where: { slug: "lily-pond" } });
+    expect(await picturesWith(`pictures/${publicId}/`, PLACE)).toEqual([]);
+    expect(await cli(1, "take-off", "lily-pond", "frog-island")).toContain("This isn't here.");
+    // A person at Ruken accepts it, which the check does from a later unit.
+    const { kind, name, says: words, priceCents, pictureKey } = (await db.prisma.extraDraft.findFirstOrThrow({ where: { gameId } }));
+    await db.prisma.extraDraft.deleteMany({ where: { gameId } });
+    await db.prisma.gameExtra.create({ data: { gameId, code: "frog-island", kind, name: name!, says: words!, priceCents: priceCents!, pictureKey,
+      version: 1, position: 0, acceptedAt: new Date() } });
+    expect(await cli(0, "change", "lily-pond", "frog-island", "--price", "4.99")).toBe(`frog-island · ${levels} · Has a picture · In the store${says}\n` +
+      `  Your change: Frog Island · Something to keep · $4.99 · You get about $3.18 · Has a picture · Not finished${says}\n`);
+    expect(await cli(0, "remove", "lily-pond", "frog-island")).toBe("Deleted. What's in the store stays.\n");
+    expect(await cli(1, "remove", "lily-pond", "frog-island")).toContain("There's no change to delete. Use take-off to take this extra out of the store.");
+    expect(await cli(0, "take-off", "lily-pond", "frog-island")).toContain("Out of the store");
+    expect(await cli(0, "put-back", "lily-pond", "frog-island")).toContain("In the store");
+    expect(await cli(1, "send", "lily-pond", "frog-island")).toContain("npx ruken extras");
+  } finally {
+    await server.stop(true);
+    rmSync(dir, { recursive: true, force: true });
+  }
+  const failed = "That didn't work. Try again.";
+  for (const action of ["send", undefined]) await refusal(jsonRequest(url + "/frog-island/state", "POST", { action }, authorization), 400, failed);
+  await refusal(jsonRequest(url, "POST", { kind: "keep" }, authorization), 400, "Give it a name of 1 to 40 letters.");
+  await refusal(jsonRequest(url + "/frog-island", "PATCH", {}, authorization), 400, failed);
+  const other = await computer(await createUser(db.prisma)), bytes = pngFile();
+  for (const request of [
+    new Request(url, { headers: { authorization: other } }), jsonRequest(url, "POST", { name: "Hats" }, other),
+    jsonRequest(url + "/frog-island", "PATCH", { name: "Hats" }, other), jsonRequest(url + "/frog-island", "DELETE", {}, other),
+    jsonRequest(url + "/frog-island/state", "POST", { action: "take-off" }, other),
+    new Request(url + "/frog-island/picture", { method: "PUT", body: bytes as BodyInit, headers: { authorization: other, "content-length": String(bytes.length) } }),
+  ]) await refusal(request, 404, "We can't find that game.");
+  const answer = await dispatch(new Request(url, { headers: { authorization } }));
+  expect((await answer.json()).extras).toMatchObject([{ code: "frog-island", state: "in_store", change: null }]);
+}, 60000);
+
+it("makes an achievement from the terminal, and retires it only when its code is typed", async () => {
+  const owner = await createUser(db.prisma), authorization = await computer(owner), url = apiUrl + "games/coin-cave/achievements";
+  await dispatch(jsonRequest(apiUrl + "games", "POST", { name: "Coin Cave" }, authorization));
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: dispatch });
+  let typed = "";
+  async function cli(exit: number, ...command: string[]) {
+    const child = Bun.spawn(["node", "packages/ruken/bin.js", "achievements", ...command], {
+      env: { PATH: process.env.PATH, RUKEN_URL: "http://localhost:" + server.port, RUKEN_KEY: authorization.slice("Bearer ".length) },
+      stdin: new TextEncoder().encode(typed), stdout: "pipe", stderr: "pipe", timeout: 12000,
+    });
+    const [code, out, err] = await Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()]);
+    expect(code, err).toBe(exit);
+    return exit ? err : out;
+  }
+  const how = "Finish a level with every coin.", { id: gameId } = await db.prisma.game.findUniqueOrThrow({ where: { slug: "coin-cave" } });
+  try {
+    expect(await cli(0, "coin-cave")).toBe("No achievements yet.\n");
+    expect(await cli(0, "add", "coin-cave", "Coin keeper", "--how", how))
+      .toBe(`coin-keeper · Coin keeper · Not a secret · Not finished\n  ${how}\n`);
+    expect(await cli(1, "add", "coin-cave", "カエル")).toContain("Give it a code yourself, like frog-island.");
+    expect(await cli(1, "change", "coin-cave", "coin-keeper", "--secret", "maybe")).toContain("Say yes or no.");
+    expect(await cli(1, "send", "coin-cave", "coin-keeper")).toContain("npx ruken achievements");
+    // A person at Ruken accepts it, which the check does from a later unit.
+    await db.prisma.achievementDraft.deleteMany({ where: { gameId } });
+    await db.prisma.gameAchievement.create({ data: { gameId, code: "coin-keeper", title: "Coin keeper", description: how, position: 0 } });
+    const out = `coin-keeper · Coin keeper · Not a secret · Live\n  ${how}\n  New, so no number yet\n`;
+    expect(await cli(0, "change", "coin-cave", "coin-keeper", "--secret", "yes")).toBe(out + `  Your change: Coin keeper · Secret · Not finished\n  ${how}\n`);
+    expect(await cli(0, "remove", "coin-cave", "coin-keeper")).toBe("Deleted. What players can earn stays.\n");
+    expect(await cli(1, "remove", "coin-cave", "coin-keeper")).toContain("There's no change to delete.");
+    for (typed of ["", "yes\n"]) expect(await cli(1, "retire", "coin-cave", "coin-keeper")).toContain("nothing was changed");
+    expect(await cli(0, "coin-cave")).toBe(out);
+    typed = "coin-keeper\n";
+    expect(await cli(0, "retire", "coin-cave", "coin-keeper")).toBe(out.replace("Live", "Retired"));
+  } finally { await server.stop(true); }
+  for (const action of ["send", "put-back", undefined])
+    await refusal(jsonRequest(url + "/coin-keeper/state", "POST", { action }, authorization), 400, "That didn't work. Try again.");
+  const other = await computer(await createUser(db.prisma));
+  for (const request of [
+    new Request(url, { headers: { authorization: other } }), jsonRequest(url, "POST", { name: "Win" }, other),
+    jsonRequest(url + "/coin-keeper", "PATCH", { name: "Win" }, other), jsonRequest(url + "/coin-keeper", "DELETE", {}, other),
+    jsonRequest(url + "/coin-keeper/state", "POST", { action: "retire" }, other),
+  ]) await refusal(request, 404, "We can't find that game.");
+  const answer = await dispatch(new Request(url, { headers: { authorization } }));
+  expect((await answer.json()).achievements).toMatchObject([{ code: "coin-keeper", state: "retired", change: null }]);
+}, 60000);
 
 async function socialCommands(game: string, key: string, env: NodeJS.ProcessEnv,
   call: (name: string, args: object, error?: boolean) => Promise<string>) {

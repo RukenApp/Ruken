@@ -1,2 +1,95 @@
-// Unit K1 fills this in.
-export {};
+import { prisma } from "../../lib/server/db.ts";
+import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
+import { pickMakerWords } from "../../lib/words/maker/index.ts";
+import type { Viewer } from "../accounts/accounts.ts";
+import { GameError, gamesRepository, type MakerGame } from "../games/games.ts";
+
+const w = pickMakerWords("en").questions;
+
+/** What a maker says about an extra. In a draft, what they haven't said yet is null. */
+export interface ExtraAnswers {
+  code: string;
+  kind: "keep" | "pass";
+  name: string;
+  says: string;
+  priceCents: number;
+  pictureKey: string | null;
+  lastDay: Date | null;
+}
+/** The API and the terminal say an extra's code. Studio says its id, because one without a name has no code yet. */
+export type Which = { code: string } | { id: string };
+const answers = { id: true, code: true, kind: true, name: true, says: true, priceCents: true, pictureKey: true, lastDay: true, version: true } as const;
+const drafted = { ...answers, state: true } as const;
+
+/** Every extra a person at Ruken accepted for a game, each with the change its maker is working on, and the new ones. */
+export async function extrasFor(gameId: string, db: Prisma.TransactionClient = prisma()) {
+  const accepted = await db.gameExtra.findMany({ where: { gameId }, orderBy: [{ position: "asc" }, { id: "asc" }],
+    select: { ...answers, offAt: true, extraDraft: { select: drafted }, _count: { select: { extraPurchases: true } } } });
+  const fresh = await db.extraDraft.findMany({ where: { gameId, extraId: null }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: drafted });
+  return { fresh, accepted: accepted.map(({ extraDraft: change, _count, ...extra }) => ({ ...extra, change, sold: _count.extraPurchases })) };
+}
+
+function extraStore(tx: Prisma.TransactionClient, gameId: string) {
+  return {
+    all: () => extrasFor(gameId, tx),
+    /** The accepted one and what is being worked on: the change beside it, or a new extra. A change always keeps its extra's code. */
+    async extraBy(which: Which) {
+      const extra = await tx.gameExtra.findFirst({ where: { gameId, ...which }, select: { ...answers, offAt: true } });
+      const draft = await tx.extraDraft.findFirst({ where: extra ? { extraId: extra.id } : { gameId, extraId: null, ...which }, select: drafted });
+      return { extra, draft };
+    },
+    /** How many are in the store or may come to it. A change to one that is in it takes no more room. */
+    async inStore() {
+      return await tx.gameExtra.count({ where: { gameId, offAt: null } }) + await tx.extraDraft.count({ where: { gameId, extraId: null } });
+    },
+    async addDraft(data: Partial<ExtraAnswers> & Pick<ExtraAnswers, "kind"> & { extraId?: string; version?: number }) {
+      return (await tx.extraDraft.create({ data: { ...data, gameId }, select: { id: true } })).id;
+    },
+    /** Whatever was changed is not finished until it is sent again, so staff can't accept it meanwhile. */
+    async saveDraft(id: string, data: Partial<ExtraAnswers>) {
+      await tx.extraDraft.update({ where: { id }, data: { ...data, state: "draft" } });
+    },
+    async dropDraft(id: string) {
+      await tx.extraDraft.delete({ where: { id } });
+    },
+    async setOff(id: string, offAt: Date | null) {
+      await tx.gameExtra.update({ where: { id }, data: { offAt } });
+    },
+    /** Whether nothing names a picture any more, so its file can go. A file in a child-safety case is never touched. */
+    async pictureIsFree(key: string) {
+      if (await tx.childSafetyCase.count({ where: { OR: [{ key }, { lockedKey: key }] } })) return false;
+      const media = { some: { key } }, extras = { some: { pictureKey: key } };
+      return !await tx.game.count({ where: { id: gameId, OR: [
+        { bannerKey: key }, { heldBannerKey: key }, { pictures: media }, { heldPictures: media }, { extras }, { extraDrafts: extras },
+        { updates: { some: { OR: [{ pictureKey: key }, { heldPictureKey: key }] } } },
+      ] } });
+    },
+  };
+}
+export type ExtraStore = ReturnType<typeof extraStore>;
+
+/**
+ * Runs one change to a maker's extras with their game's row held, so the codes, the count and the rows it looks at can't move
+ * meanwhile. Only the game's own maker gets here. Ruken's own games sell nothing, so nobody makes an extra for one.
+ */
+export function changingExtras<T>(owner: MakerGame, work: (extras: ExtraStore) => Promise<T>): Promise<T> {
+  if (owner.makerUserId === "ruken-custodian") throw new GameError(w.missing, 404);
+  return gamesRepository().locked(owner.slug, owner.makerUserId, async (_, tx) => {
+    const { id, state } = await tx.game.findUniqueOrThrow({ where: { slug: owner.slug }, select: { id: true, state: true } });
+    if (id !== owner.id) throw new GameError(w.missing, 404);
+    if (state === "taken_down") throw new GameError(w.locked);
+    return work(extraStore(tx, id));
+  });
+}
+
+/**
+ * Who may load an extra's picture. An accepted one is public, also after its maker took it out, because buyers keep it. One that
+ * waits, and any of a game Ruken took down, is for its maker and staff.
+ */
+export async function extraPicture(key: string, viewer: Viewer | null): Promise<"public" | "private" | null> {
+  const game = { publicId: key.split("/")[1] };
+  if (await prisma().gameExtra.count({ where: { pictureKey: key, game: { ...game, state: { not: "taken_down" } } } })) return "public";
+  if (!viewer) return null;
+  const where = { pictureKey: key, game: { ...game, ...(viewer.isStaff ? {} : { makerUserId: viewer.userId }) } };
+  return await prisma().extraDraft.count({ where }) || await prisma().gameExtra.count({ where }) ? "private" : null;
+}

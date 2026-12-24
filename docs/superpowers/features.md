@@ -161,6 +161,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - Settings changes name, `@handle`, phone, password, language, and cookies: `tests/journeys/settings.pw.ts` › `Settings updates name, handle, phone with old-number notice, password, language, and cookies`
 - Sessions and CLI computers: `tests/journeys/devices-and-cli.pw.ts` › `Where you're signed in manages browser sessions and CLI computers approved through /me/link`
 - Delete my account, keeping it, and the purge: `tests/journeys/account-deletion.pw.ts` › `Delete my account starts the 14-day wait, a sign-in keeps the account, and the purge hands live games to Ruken`
+- A deletion whose files can't all be deleted, or that staff's take-down or its undoing meets, leaves no file and no empty game: `tests/features/accounts/purge-leftovers.pg.ts`.
 - `tests/journeys/settings.pw.ts` › `signed-out You in the shared frame restores focus for keys and clears it for taps`
 - `tests/journeys/settings.pw.ts` › `signed-out You in the feed continues to /me after sign-in`
 
@@ -585,6 +586,32 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - Privacy, Cookies and Terms keep their words. Gate 6 still needs the owner's reading of the lines Slices 7 and 8 propose, and of the live lines Slice 8 made untrue, before the dates change. Both lists are in the [Slice 8 spec](specs/2026-12-21-slice-8-staff-design.md#gate-6-hand-back-for-the-owner).
 
 ## Store (slice 9)
+
+### D. The store on the game page
+
+- `tests/journeys/store/store.pw.ts` › `a game's extras and season pass show with their prices`
+- `tests/journeys/store/store.pw.ts` › `a season that ended says so`
+- `tests/journeys/store/store.pw.ts` › `a game with nothing to sell has no store on its page`
+- What is on sale, what Buy does for each person, and what the tile and the page say: `tests/features/store/shop.test.ts`.
+- Age, a block, a game that left, one query, and no trace of a store while buying is off: `tests/features/store/store.pg.ts`.
+- Every state at the four layouts: the stories of `Games/Store`, checked by `tests/stories/store.pw.ts` and the catalogue.
+
+### K1. Making extras in the terminal and the API
+
+- No journey changes: Studio's room comes with K2. A maker lists, adds, changes, takes out, puts back and deletes extras with `npx ruken extras`, its AI tools and the API. Nothing is sent for a check yet: `tests/api/v1-cli.pg.ts` and `tests/packages/ruken-parity.test.ts`.
+- Only for their own game, 20 at most, one code each also when two are added at once, and a change stays beside what players see: `tests/features/store/making.pg.ts`.
+- Every picture is cleaned. One that waits is for its maker and staff only, and an accepted one is for all. The same file.
+
+### L1. Making achievements in the terminal and the API
+
+- No journey changes: Studio's room comes with L2. A maker lists, adds, changes, retires and deletes achievements with `npx ruken achievements`, its AI tools and the API. Retiring asks for its code first, and nothing is sent for a check yet: `tests/api/v1-cli.pg.ts` and `tests/packages/ruken-parity.test.ts`.
+- Only for their own game, one code each among new, live and retired ones, and a change stays beside what players see. Whoever earned a retired one keeps it, and nobody new can earn it: `tests/features/kit/making.pg.ts`.
+
+### J. Leaving
+
+- No journey changes. Of a buyer who leaves, only their sales and what may still be paid are kept, and those name nothing but the emptied account: `tests/features/accounts/store-purge.pg.ts`.
+- A maker who leaves has every extra taken out of the store, and no draft or unaccepted picture is left. Buyers keep what they bought. The same file.
+- A payment, a refusal, a page edit or a yes from staff at the same moment as the deletion waits its turn, and none is lost. The same file.
 
 ### C. The kit
 

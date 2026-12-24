@@ -1,0 +1,77 @@
+[
+  {
+    "id": "extras",
+    "browser": "List what a game sells, and about what its maker gets from each sale",
+    "command": "extras",
+    "mcp": "list_extras",
+    "endpoint": "GET /api/v1/games/<game>/extras",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "extras-add",
+    "browser": "Add an extra. A price is like 2.99. A last day like 2027-03-31 makes it a season pass. Its code, like frog-island, comes from its name unless you give one",
+    "command": "extras add",
+    "mcp": "add_extra",
+    "endpoint": "POST /api/v1/games/<game>/extras",
+    "actions": [
+      "api/make/[game]/extras#POST"
+    ],
+    "built": true
+  },
+  {
+    "id": "extras-change",
+    "browser": "Change an extra. Players keep the one in the store until the change is checked. The last day none makes it something to keep. A new code works until it is first sent for a check",
+    "command": "extras change",
+    "mcp": "change_extra",
+    "endpoint": "PATCH /api/v1/games/<game>/extras/<code>",
+    "actions": [
+      "api/make/[game]/extras/[extra=id]#PATCH"
+    ],
+    "built": true
+  },
+  {
+    "id": "extras-picture",
+    "browser": "Add or change an extra's picture. Set file to remove to take it away",
+    "command": "extras picture",
+    "mcp": "set_extra_picture",
+    "endpoint": "PUT /api/v1/games/<game>/extras/<code>/picture",
+    "actions": [
+      "api/make/[game]/extras/[extra=id]/picture#PUT"
+    ],
+    "built": true
+  },
+  {
+    "id": "extras-take-off",
+    "browser": "Take an extra out of the store at once. Whoever bought it keeps it",
+    "command": "extras take-off",
+    "mcp": "take_extra_off",
+    "endpoint": "POST /api/v1/games/<game>/extras/<code>/state",
+    "actions": [
+      "api/make/[game]/extras/[extra=id]/state#POST"
+    ],
+    "built": true
+  },
+  {
+    "id": "extras-put-back",
+    "browser": "Put an extra back in the store as it was",
+    "command": "extras put-back",
+    "mcp": "put_extra_back",
+    "endpoint": "POST /api/v1/games/<game>/extras/<code>/state",
+    "actions": [
+      "api/make/[game]/extras/[extra=id]/state#POST"
+    ],
+    "built": true
+  },
+  {
+    "id": "extras-remove",
+    "browser": "Delete a new extra, or the change to one in the store",
+    "command": "extras remove",
+    "mcp": "remove_extra",
+    "endpoint": "DELETE /api/v1/games/<game>/extras/<code>",
+    "actions": [
+      "api/make/[game]/extras/[extra=id]#DELETE"
+    ],
+    "built": true
+  }
+]

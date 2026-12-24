@@ -2,7 +2,9 @@ import { openThreadId } from "../../../features/gethelp/gethelp.ts";
 import { pageActions } from "../../../features/actions/actions.ts";
 import { pickSendWords } from "../../../lib/words/sends/index.ts";
 import { reviewsSlot } from "./reviews-slot.server.ts";
+import { storeSlot } from "./store-slot.server.ts";
 import { talksSlot } from "./talks-slot.server.ts";
+import { tileOf } from "../../../features/store/store.ts";
 import { systemClock } from "../../../lib/clock.ts";
 import { playtests } from "../../../features/playtest/playtest.ts";
 import { feedViewer, withBadges } from "../../feed/viewer.server.ts";
@@ -19,14 +21,15 @@ export const load: PageServerLoad = async ({ locals, params, parent, url }) => {
   const first = !editor && game.state === "ready" && !adult ? await feedOf(locals.root).pageForSlug(params.slug, ...await feedViewer(locals)) : null;
   const now = new Date(systemClock.epochMs());
   const soon = game.state === "ready" && !!game.released && game.released > now;
-  const [look, behind, actions, reviews, talks] = await Promise.all([
+  const [look, behind, actions, reviews, talks, store] = await Promise.all([
     game.state === "ready" ? playtests(locals.root).viewOf(params.slug, locals.viewer) : null,
     first && withBadges(first, locals),
     game.state === "ready" && !editor ? pageActions(params.slug, locals.viewer?.userId) : null,
     game.state === "ready" && !editor ? reviewsSlot(params.slug, locals) : null,
     game.state === "ready" && !editor ? talksSlot(params.slug, locals) : null,
+    game.state === "ready" && !editor ? storeSlot(tileOf, params.slug, game.maker, languages, locals) : null,
   ]);
   const unseenLabel = behind?.unseen ? pickSendWords(languages).yourTurn.unseenLabel : undefined;
   const openHelpThreadId = locals.viewer && actions && !actions.own ? await openThreadId(locals.viewer, params.slug) : null;
-  return { openHelpThreadId, editor, first: behind, unseenLabel, result, look, soon, now, actions, reviews, talks, staff: !!locals.viewer?.isStaff };
+  return { openHelpThreadId, editor, first: behind, unseenLabel, result, look, soon, now, actions, reviews, talks, storeTile: store, staff: !!locals.viewer?.isStaff };
 };
