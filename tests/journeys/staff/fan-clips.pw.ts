@@ -7,15 +7,22 @@ import { studio } from "../../support/studio.ts";
 import { inTurn, waitForState } from "../../support/wait.ts";
 import { test } from "../people/member-test.ts";
 
-// The Owner must play the locked original. A shownClip row alone has no file in the local bucket.
+async function look(page: Page, post: string) {
+  const response = await page.request.post("/jobs/look-clip", {
+    headers: { authorization: "Bearer local-journeys-only" }, data: { post, round: 1 },
+  });
+  expect(response.status()).toBe(200);
+}
+
+// The Owner needs a playable locked copy. A shownClip row alone has no file in the local bucket.
 async function upload(page: Page, fixture: Awaited<ReturnType<typeof studio>>) {
   const { db, id, button } = fixture, name = "ai_looks";
-  await inTurn(db, "fan-clip-look", async () => {
+  return inTurn(db, "fan-clip-look", async () => {
     const old = await db.staffSwitch.findUnique({ where: { name } });
     await db.staffSwitch.upsert({ where: { name }, update: { off: false },
       create: { name, off: false, why: "", byId: "seed-staff-owner", at: new Date() } });
     try {
-      await openApp(page, "/studio/creator/post?game=test-orbit-hop");
+      await openApp(page, "/studio/creator/post?game=test-night");
       const file = page.locator("[data-posting=file]");
       await waitForState(file, "empty");
       await file.locator("input[type=file]").setInputFiles("tests/support/maker-clip.mp4");
@@ -23,29 +30,42 @@ async function upload(page: Page, fixture: Awaited<ReturnType<typeof studio>>) {
       await button("Next").click();
       await button("Send for a check").click();
       await waitForState(page.locator("[data-posting=sent]"), "sent");
+      const { id: post } = await db.creatorPost.findFirstOrThrow({ where: { creatorUserId: id, kind: "clip", gameId: "seed-game-night" } });
+      await expect.poll(async () => {
+        await look(page, post);
+        return db.creatorPost.count({ where: { id: post, state: "shown", clip: { encodedAt: { not: null } } } });
+      }).toBe(1);
+      return post;
     } finally {
       if (old) await db.staffSwitch.update({ where: { name }, data: { off: old.off } });
       else await db.staffSwitch.delete({ where: { name } });
     }
   });
-  // As in creators/post, stand in for the initial check. The return below uses the encoder's own result.
-  const { id: postId } = await db.creatorPost.findFirstOrThrow({ where: { creatorUserId: id, state: "making" } });
-  await db.fanClip.update({ where: { postId }, data: { encodedAt: new Date(), width: 720, height: 1280, sizes: [240], durationMs: 16000, tries: 1 } });
-  await db.creatorPost.update({ where: { id: postId }, data: { state: "waiting" } });
-  await db.creatorPost.update({ where: { id: postId }, data: { state: "shown", shownAt: new Date() } });
-  return postId;
 }
 
-test("a clip that may harm a child goes to the owner alone and comes back when it isn't harm", async ({ page, browser }, info) => {
-  const creator = await browser.newPage(info.project.use), owner = await browser.newPage(info.project.use);
-  const author = await studio(creator, info, "907"), checker = await player(page, info, "908");
-  const { db } = author, session = crypto.randomUUID();
+test("a clip that may harm a child goes to the owner alone and comes back when it isn't harm", async ({ page, browser, baseURL }, info) => {
+  let creator: Page | null = null, owner: Page | null = null;
+  let author: Awaited<ReturnType<typeof studio>> | null = null;
+  let checker: Awaited<ReturnType<typeof player>> | null = null;
+  const session = crypto.randomUUID(), outside: string[] = [];
   try {
+    creator = await browser.newPage(info.project.use);
+    owner = await browser.newPage(info.project.use);
+    for (const who of [page, creator, owner]) {
+      await who.context().route(url => /^https?:$/.test(url.protocol) && (url.origin !== baseURL ||
+        url.pathname.includes("/streams/fake/") || url.pathname.includes("/creators/stream/")), route => {
+        outside.push(route.request().url());
+        return route.abort();
+      });
+    }
+    author = await studio(creator, info, "907");
+    checker = await player(page, info, "908");
+    const { db } = author;
     await passAsOwner(db, owner.context(), session);
     await passStaffDoor(db, page.context(), checker.id, { id: checker.sessionId });
     const post = await upload(creator, author), path = "/c/" + post, own = "/studio/creator/clip/" + post;
     await openApp(page, path);
-    await expect(page.locator(`[data-post="${post}"]`)).toContainText("Test Orbit Hop");
+    await expect(page.locator(`[data-post="${post}"]`)).toContainText("Test Night");
     await waitForState(page.locator("[data-current=true] .clip"), "playing");
     const at = new Date();
     await db.creatorReport.create({ data: { userId: await grownUp(db), postId: post, reason: "child", madeAt: at, changedAt: at } });
@@ -61,7 +81,7 @@ test("a clip that may harm a child goes to the owner alone and comes back when i
     const room = "/staff/child-safety", address = room + "/" + id;
     for (const url of [path, room, address]) expect((await page.request.get(url)).status(), url).toBe(404);
     expect((await page.request.post("/api/staff/child-safety/" + id, {
-      headers: { origin: info.project.use.baseURL! }, data: { do: "show" },
+      headers: { origin: baseURL! }, data: { do: "show" },
     })).status()).toBe(404);
     await openApp(creator, own);
     const checking = creator.locator("[data-creator=clip][data-post=checking]");
@@ -87,24 +107,23 @@ test("a clip that may harm a child goes to the owner alone and comes back when i
 
     // The preview encoder writes the files in the background. Deliver its per-upload callback until the sizes are there.
     await expect.poll(async () => {
-      const response = await page.request.post("/jobs/look-clip", {
-        headers: { authorization: "Bearer local-journeys-only" }, data: { post, round: 1 },
-      });
-      expect(response.status()).toBe(200);
+      await look(page, post);
       return (await page.request.get(path)).status();
     }).toBe(200);
     await openApp(page, path);
-    await expect(page.locator(`[data-post="${post}"]`)).toContainText("Test Orbit Hop");
+    await expect(page.locator(`[data-post="${post}"]`)).toContainText("Test Night");
     await waitForState(page.locator("[data-current=true] .clip"), "playing");
     await openApp(creator, own);
     await waitForState(creator.locator("[data-creator=clip][data-post=shown]"), "ready");
   } finally {
-    await db.creatorPost.updateMany({ where: { creatorUserId: author.id, state: { in: ["shown", "draft", "making", "waiting"] } }, data: { state: "deleted" } });
-    await endOwner(db, session);
-    await takeOffStaff(db, checker.id);
-    await checker.finish();
-    await author.finish();
-    await owner.close();
-    await creator.close();
+    if (author) {
+      const { db } = author;
+      await db.creatorReport.updateMany({ where: { post: { creatorUserId: author.id }, closedAt: null }, data: { closedAt: new Date(), closedAs: "gone" } });
+      await db.creatorPost.updateMany({ where: { creatorUserId: author.id, state: { in: ["shown", "draft", "making", "waiting"] } }, data: { state: "deleted" } });
+      await endOwner(db, session);
+      if (checker) await takeOffStaff(db, checker.id);
+    }
+    await Promise.all([checker?.finish(), author?.finish(), owner?.close(), creator?.close()]);
+    expect(outside).toEqual([]);
   }
 });

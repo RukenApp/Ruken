@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { player } from "../../support/feed-actions.ts";
 import { openApp } from "../../support/phone.ts";
 import { shownClip } from "../../support/posts.ts";
@@ -8,18 +8,28 @@ import { waitForState } from "../../support/wait.ts";
 import { test } from "../people/member-test.ts";
 
 test("a member reports a fan clip and staff takes it down", async ({ page, browser, baseURL }, info) => {
-  const creator = await browser.newPage(info.project.use), reviewer = await browser.newPage(info.project.use);
+  let creator: Page | null = null, reviewer: Page | null = null;
   // The post and report keep both accounts. Studio releases their phone numbers and sessions.
-  const author = await studio(creator, info, "904"), reporter = await studio(page, info, "905");
-  const checker = await player(reviewer, info, "906"), { db } = author;
+  type Studio = Awaited<ReturnType<typeof studio>>;
+  let author: Studio | null = null, reporter: Studio | null = null;
+  let checker: Awaited<ReturnType<typeof player>> | null = null;
   const outside: string[] = [];
   try {
-    const post = await shownClip(db, author.id, "seed-game-night"), path = "/c/" + post;
+    creator = await browser.newPage(info.project.use);
+    reviewer = await browser.newPage(info.project.use);
     for (const who of [page, reviewer, creator]) {
-      await who.context().route(url => /^https?:$/.test(url.protocol) && url.origin !== baseURL, route => {
+      await who.context().route(url => /^https?:$/.test(url.protocol) && (url.origin !== baseURL ||
+        url.pathname.includes("/streams/fake/") || url.pathname.includes("/creators/stream/")), route => {
         outside.push(route.request().url());
         return route.abort();
       });
+    }
+    author = await studio(creator, info, "904");
+    reporter = await studio(page, info, "905");
+    checker = await player(reviewer, info, "906");
+    const { db } = author;
+    const post = await shownClip(db, author.id, "seed-game-night"), path = "/c/" + post;
+    for (const who of [page, reviewer, creator]) {
       await who.route(`**/media/fan/${post}/1/*.mp4*`, route => route.fulfill({ path: "tests/support/maker-clip.mp4", contentType: "video/mp4" }));
     }
     await openApp(page, path);
@@ -57,14 +67,14 @@ test("a member reports a fan clip and staff takes it down", async ({ page, brows
     const down = creator.locator('[data-creator="clip"][data-post="taken-down"]');
     await waitForState(down, "ready");
     await expect(down).toContainText("It isn't the game you picked.");
-    expect(outside).toEqual([]);
   } finally {
-    await db.creatorPost.updateMany({ where: { creatorUserId: author.id, state: "shown" }, data: { state: "deleted" } });
-    await takeOffStaff(db, checker.id);
-    await checker.finish();
-    await reviewer.close();
-    await reporter.finish();
-    await author.finish();
-    await creator.close();
+    if (author) {
+      const { db } = author;
+      await db.creatorReport.updateMany({ where: { post: { creatorUserId: author.id }, closedAt: null }, data: { closedAt: new Date(), closedAs: "gone" } });
+      await db.creatorPost.updateMany({ where: { creatorUserId: author.id, state: "shown" }, data: { state: "deleted" } });
+      if (checker) await takeOffStaff(db, checker.id);
+    }
+    await Promise.all([checker?.finish(), reporter?.finish(), author?.finish(), reviewer?.close(), creator?.close()]);
+    expect(outside).toEqual([]);
   }
 });

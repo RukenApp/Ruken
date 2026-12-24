@@ -19,14 +19,24 @@ const test = base.extend({
   },
 });
 
+async function finishPosts(db: Awaited<ReturnType<typeof studio>>["db"], creatorUserId: string) {
+  await db.$transaction(async tx => {
+    await tx.creatorPost.updateMany({ where: { creatorUserId, state: "shown" }, data: { state: "deleted" } });
+    await tx.creatorPost.updateMany({ where: { creatorUserId, state: "live" }, data: { state: "ended" } });
+    await tx.liveStream.updateMany({ where: { post: { creatorUserId } }, data: { endedAt: new Date() } });
+  });
+}
+
 test("a game shows who is live and its clips", async ({ page }, info) => {
   const fixture = await studio(page, info, "901"), { db, slug } = fixture;
+  let creator: string | null = null;
   try {
     const { pull } = await completeGame(page, fixture, false);
     await db.game.update({ where: { slug }, data: {
       state: "live", livePullId: pull.id, ageRating: "age_18", contentMarks: ["gore"], releasedAt: new Date(0), changedAt: null,
     } });
-    const creator = await grownUp(db), clip = await shownClip(db, creator, pull.gameId);
+    creator = await grownUp(db);
+    const clip = await shownClip(db, creator, pull.gameId);
     const stream = await liveStream(db, creator, pull.gameId), fans = page.locator("[data-fans]");
     await page.route(`**/media/fan/${clip}/1/*.mp4*`, route => route.fulfill({ path: "tests/support/maker-clip.mp4", contentType: "video/mp4" }));
     await openApp(page, "/g/" + slug);
@@ -42,7 +52,10 @@ test("a game shows who is live and its clips", async ({ page }, info) => {
     await fans.getByRole("button", { name: /Test Creator.*Fan clip/ }).click();
     await expect(page).toHaveURL("/c/" + clip);
     await expect(page.locator(`[data-post="${clip}"]`)).toContainText("Test Creator");
-  } finally { await fixture.finish(); }
+  } finally {
+    if (creator) await finishPosts(db, creator);
+    await fixture.finish();
+  }
 });
 
 test("a creator's page has clips and streams", async ({ page }, info) => {
@@ -67,12 +80,9 @@ test("a creator's page has clips and streams", async ({ page }, info) => {
     await expect(channel).toHaveAttribute("href", "/c/" + stream);
     await channel.click();
     await expect(page).toHaveURL("/c/" + stream);
+    await expect(page.locator(`[data-post="${stream}"]`)).toContainText("Fern");
   } finally {
-    await db.$transaction(async tx => {
-      await tx.creatorPost.updateMany({ where: { creatorUserId: userId, state: "shown" }, data: { state: "deleted" } });
-      await tx.creatorPost.updateMany({ where: { creatorUserId: userId, state: "live" }, data: { state: "ended" } });
-      await tx.liveStream.updateMany({ where: { post: { creatorUserId: userId } }, data: { endedAt: new Date() } });
-    });
+    await finishPosts(db, userId);
     await finish();
   }
 });
@@ -85,7 +95,8 @@ test("a stranger sees no more of someone under 18", async ({ page }, info) => {
     adultOn.setUTCFullYear(adultOn.getUTCFullYear() + 3);
     await db.user.update({ where: { id: userId }, data: { adultOn } });
     await db.makerPage.create({ data: { userId, handle, name: "Reed", listed: true, oneLine } });
-    const clip = await shownClip(db, userId, "seed-game-orbit");
+    // A live game without game clips serves the post directly but stays out of the feed.
+    const clip = await shownClip(db, userId, "seed-store-frog");
     await page.route(`**/media/fan/${clip}/1/*.mp4*`, route => route.fulfill({ path: "tests/support/maker-clip.mp4", contentType: "video/mp4" }));
     await openApp(page, "/c/" + clip);
     const card = page.locator(`[data-post="${clip}"]`);
@@ -100,12 +111,15 @@ test("a stranger sees no more of someone under 18", async ({ page }, info) => {
     await expect(profile.getByRole("button", { name: "Follow", exact: true })).toBeVisible();
     await expect(profile).toContainText("Only friends can see more.");
     await expect(profile.locator("img, nav, [data-person-tab], [data-channel], [data-stream]")).toHaveCount(0);
-    const response = await page.request.get("/@" + handle);
-    expect(response.status()).toBe(200);
-    const html = await response.text();
-    expect(html).toContain(handle);
-    for (const value of [oneLine, clip, "fanClips", "channels"]) expect(html).not.toContain(value);
+    for (const path of [`/@${handle}`, `/@${handle}/__data.json`]) {
+      const response = await page.request.get(path);
+      expect(response.status(), path).toBe(200);
+      const body = await response.text();
+      expect(body).toContain(handle);
+      for (const value of [oneLine, clip, "fanClips", "channels"]) expect(body, path).not.toContain(value);
+    }
     for (const tab of ["reviews", "reposts"]) expect((await page.request.get(`/api/pages/${handle}/items?tab=${tab}`)).status()).toBe(404);
+    for (const tab of ["followers", "following"]) expect((await page.request.get(`/api/pages/${handle}/follows?tab=${tab}`)).status()).toBe(404);
   } finally {
     await db.creatorPost.updateMany({ where: { creatorUserId: userId, state: "shown" }, data: { state: "deleted" } });
     await finish();
