@@ -42,6 +42,7 @@ export interface PostCard {
   creator: { id: string; name: string; handle: string | null; photoKey: string | null };
   /** When people could first see it. */
   at: Date | null;
+  /** A stream that wasn't seen on the air for a while is over with nobody having ended it. Then `endedAt` is when it was last seen, its `seenAt`. Unit B4. */
   about: { says: string | null; durationMs: number | null; sizes: number[] } |
     { place: Place; channel: string; startedAt: Date; endedAt: Date | null; title: string | null; watching: number | null };
 }
