@@ -3,7 +3,9 @@ import type { AppRoot } from "../../lib/server/root.ts";
 import { moneyOn, takingsOf } from "./adapters.ts";
 import { within } from "./daily.ts";
 import type { ProviderDispute, Takings } from "./ports.ts";
-import { disputesSince, disputeWith, isGivenBack, keepFight, notInBooks } from "./store/disputes.ts";
+import { disputesSince, disputeWith, isGivenBack, keepFight, notInBooks, oddDisputes } from "./store/disputes.ts";
+import { notSettled } from "./store/fixes.ts";
+import { oddPosts, type OddMoney } from "./store/odd.ts";
 
 // What Ruken answers a dispute. Neither answer moves money: only the provider's later word does. Call both outside any transaction.
 
@@ -31,16 +33,24 @@ export async function fightDispute(root: Root, id: string, words: string, clock:
   return "moved";
 }
 
-/**
- * The disputes that wait for their payment's fee. Only the provider's list has them, because they get a row with their payment. A page waits for
- * this, so it isn't long. `sure` is false when it didn't answer, or lists one that can't be read: then there may be more.
- */
+/** The disputes the provider has now. A page waits for this, so it isn't long. `sure` is false when it didn't answer, or lists one that can't be read: then there may be more. */
+async function listedNow(root: Root, now: Date, takings: Takings, ms: number): Promise<{ listed: ProviderDispute[]; sure: boolean }> {
+  if (!moneyOn(root)) return { listed: [], sure: true };
+  const all = await within(takings.disputes(await disputesSince(now)), ms).catch(() => null);
+  if (!Array.isArray(all)) return { listed: [], sure: false };
+  const listed = all.flatMap(row => "unread" in row ? [] : [row]);
+  return { listed, sure: listed.length === all.length };
+}
+/** The disputes that wait for their payment's fee. Only the provider's list has them, because they get a row with their payment. `sure` as in `listedNow()`. */
 export async function disputesWaiting(root: Root, now: Date, takings = takingsOf(root), ms = 5_000): Promise<{ rows: ProviderDispute[]; sure: boolean }> {
+  const { listed, sure } = await listedNow(root, now, takings, ms);
+  return { rows: await notInBooks(listed), sure };
+}
+/** What doesn't fit the books now and nobody settled: what the daily job names. A fix can be about one of these and about nothing else. `sure` as in `listedNow()`. */
+export async function oddMoney(root: Root, now: Date, takings = takingsOf(root), ms = 5_000): Promise<{ rows: OddMoney[]; sure: boolean }> {
   if (!moneyOn(root)) return { rows: [], sure: true };
-  const listed = await within(takings.disputes(await disputesSince(now)), ms).catch(() => null);
-  if (!Array.isArray(listed)) return { rows: [], sure: false };
-  const readable = listed.flatMap(row => "unread" in row ? [] : [row]);
-  return { rows: await notInBooks(readable), sure: readable.length === listed.length };
+  const { listed, sure } = await listedNow(root, now, takings, ms);
+  return { rows: await notSettled([...await oddPosts(), ...await oddDisputes(listed)]), sure };
 }
 
 /** Tells the provider to give the money back, once `agreeToGiveBack()` is kept. If it stops before this, or isn't sure, the daily job asks again. */

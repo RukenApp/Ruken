@@ -56,6 +56,7 @@ export const words = {
       fix: { ask: (who: string, name: string, amount: string) => `${who}: add a fix line of ${amount} for ${name}?`, yes: "Yes, add it", no: "No, don't add it",
         does: (month: string) => `It goes on ${month}'s statement, and they read why.` },
       fix_books: { ask: (who: string, amount: string) => `${who}: fix Ruken's books by ${amount}?`, yes: "Yes, fix them", no: "No, leave them", does: "No maker's money changes." },
+      settle: { ask: (who: string) => `${who}: settle something that doesn't fit the books?`, yes: "Yes, settle it", no: "No, leave it", does: "No money moves." },
       coinflow_said: { ask: (who: string, name: string, amount: string) => `${who}: write down what Coinflow said about ${name}'s ${amount}?`, yes: "Yes, that's what it said", no: "No, that's not right",
         does: "We ask Coinflow once more before this counts." },
       cash_out: { ask: (who: string, amount: string) => `${who}: cash out ${amount} for Ruken?`, yes: "Yes, send it", no: "No, don't send it",
@@ -92,7 +93,7 @@ export const words = {
     odd: {
       title: "Doesn't fit the books", line: "None of this is counted yet.",
       why: {
-        amount: "The refund isn't the same amount as its payment", unknown: "Nobody knows this payment", game: "A sale with no game", clash: "The same thing came in twice, and not the same",
+        amount: "It isn't the same amount as its payment", unknown: "Its payment isn't in our books, and never will be", game: "A sale with no game", clash: "The same thing came in twice, and not the same",
         fee: "Coinflow hasn't said its fee yet", older: "These books hold money from before, so nothing new is counted",
       },
       todo: { amount: findOut, unknown: findOut, game: findOut, clash: findOut, fee: "Wait for it. Don't add a fix line.", older: "Only the owner can settle this, by saying what that money is." },
@@ -174,7 +175,14 @@ export const words = {
     makerLine: "It gives a maker money, or takes some off.", booksLine: "Coinflow's fee wasn't what we wrote down, or something didn't fit.",
     studio: "Whose statement?", studioHint: "Their Ruken address", month: "Which month was wrong?", way: "Which way?", give: "Give them money", take: "Take some off", more: "Coinflow holds more than our books say", less: "Coinflow holds less than our books say",
     amount: "How much, in US dollars?", why: "What happened?", reads: "They read this on their statement.", go: askYes, asked: "Asked. Nothing changes until a second person says yes.", done: (month: string) => `Added to ${month}'s statement. ${recorded}`, booksDone: `The books are fixed. ${recorded}`,
-    wrong: { amount: "Type an amount of money, like 12.40.", studio: "No maker has that address.", month: "Pick a month that's final.", why: "Say what happened first.", gone: "This maker left, so nothing can go on their statement." },
+    settles: "Does it settle one of these?", none: "No, it's about something else", zero: "Type 0 if no money moved. Then it only settles that.", noMonth: "No month is final yet, so there's no statement to fix.", next: "See what it does",
+    // Every sum it moves, from where to where. Both people read these before their yes.
+    toStudio: (amount: string, studio: string, month: string) => `${amount} goes from Ruken's own money to ${studio}'s ${month} statement.`, higher: (amount: string) => `That statement gets ${amount} higher.`,
+    fromStudio: (amount: string, studio: string, month: string) => `${amount} goes from ${studio}'s ${month} statement to Ruken's own money.`, lower: (amount: string) => `That statement gets ${amount} lower.`,
+    found: (amount: string) => `Coinflow holds ${amount} more than our books say. We write it as Ruken's own money.`, missing: (amount: string) => `Coinflow holds ${amount} less than our books say. Ruken's own money pays for it.`,
+    theyRead: (month: string) => `They read why there, as a fix to ${month}:`, settled: (what: string, why: string) => `It settles this. ${what}: ${why}.`, later: (month: string) => `If ${month} closes before the second yes, it goes on the month after.`,
+    wrong: { where: "Pick what needs fixing first.", way: "Pick which way first.", early: "Nobody paid yet, so there's nothing to fix.", owed: "This maker is leaving, and we owe them less than that.",
+      odd: "This fits the books now, or somebody settled it. Look at the list again.", unsure: "Coinflow didn't answer, so we can't check that one. Try again.", amount: "Type an amount of money, like 12.40.", studio: "No maker has that address.", month: "Pick a month that's final.", why: "Say what happened first.", gone: "This maker left, so nothing can go on their statement." },
   },
   // Money we aren't paying yet.
   hold: {

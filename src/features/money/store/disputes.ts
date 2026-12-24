@@ -6,6 +6,7 @@ import type { Down, ProviderDispute } from "../ports.ts";
 import { notSettled } from "./fixes.ts";
 import { countEach, giveBack, isGone, partsBack, takenFrom, type Counted, type MoneyDay } from "./incoming.ts";
 import { inLedger, monthFor, openMonth, postEntry, type LedgerLine, type LedgerTx } from "./ledger.ts";
+import type { OddMoney } from "./odd.ts";
 
 // Payments someone asked their card company to take back. Only the provider's word that one is won or lost moves the money again,
 // and it can turn as often as the card companies like. What Ruken answers is written here, and moves nothing.
@@ -91,6 +92,19 @@ export async function notInBooks(listed: readonly ProviderDispute[]): Promise<Pr
   const paid = await prisma().moneyIn.findMany({ where: { paymentId: { in: listed.map(({ paymentId }) => paymentId) } }, select: { paymentId: true } }), known = new Set(paid.map(({ paymentId }) => paymentId));
   const coming = await Promise.all(listed.map(async ({ paymentId }) => !known.has(paymentId) && await isComing(paymentId)));
   return listed.filter((_, at) => coming[at]);
+}
+
+/** Those of the provider's that `postDispute()` leaves alone, with those a fix settled. It writes nothing. */
+export async function oddDisputes(listed: readonly ProviderDispute[]): Promise<OddMoney[]> {
+  if (!listed.length) return [];
+  const db = prisma(), coming = new Set((await notInBooks(listed)).map(({ id }) => id));
+  const paid = new Map((await db.moneyIn.findMany({ where: { paymentId: { in: listed.map(({ paymentId }) => paymentId) } }, select: { id: true, paymentId: true, cents: true } })).map(one => [one.paymentId, one]));
+  const ours = new Map((await db.moneyDispute.findMany({ where: { providerDisputeId: { in: listed.map(({ id }) => id) } }, select: { providerDisputeId: true, moneyInId: true } })).map(one => [one.providerDisputeId, one.moneyInId]));
+  return listed.flatMap(({ id, paymentId, cents }) => {
+    const payment = paid.get(paymentId);
+    const why: OddMoney["why"] | null = !payment ? coming.has(id) ? null : "payment" : payment.cents !== cents ? "amount" : (ours.get(id) ?? payment.id) !== payment.id ? "clash" : null;
+    return why ? [{ id, what: "dispute", why, cents, number: id }] : [];
+  });
 }
 
 async function postDispute(theirs: ProviderDispute, now: Date) {

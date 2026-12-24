@@ -3,12 +3,21 @@ import { addMonths } from "../../../../src/features/money/calendar.ts";
 import { checkedMonth, closedMonth, twoBack } from "../../../support/closed-month.ts";
 import { codeApps, numbersNow } from "../../../support/code-app.ts";
 import { disputed } from "../../../support/dispute.ts";
+import type { TestDatabase } from "../../accounts/database.ts";
 import type { Drive } from "./drive.ts";
 
 const months = "POST /api/staff/money/months/[month=month]/", room = "money", why = "It agrees with Coinflow.", check = expect.any(String) as string;
 const words = "They bought it and played it.", standing = "api:staff:standing:";
 /** Everyone these presses are made by, with numbers that count. */
 const pressers = ["job-money", "job-read_only"];
+
+/** Books with a payment and no fix that waits, everyone's numbers, and the newest ask for a fix. */
+async function fixable(db: TestDatabase["prisma"]) {
+  await disputed(db);
+  await codeApps(db, ...pressers);
+  await db.staffAsk.updateMany({ where: { kind: "money_fix", answer: null }, data: { answer: "taken_back", answeredAt: new Date(), answeredById: "nobody" } });
+  return (await db.staffAsk.findFirst({ where: { kind: "money_fix" }, orderBy: [{ askedAt: "desc" }, { id: "desc" }] }))?.id ?? null;
+}
 
 /** Close a month. A check is written down before its line, so both presses that make one are `later`. The one that asks has a line for its own check too. */
 export const drives: Drive[] = [
@@ -52,5 +61,16 @@ export const drives: Drive[] = [
     await codeApps(db, ...pressers);
     const { id } = await db.staffAsk.create({ data: { kind: "money_give_back", subjectKind: "dispute", subjectId: dispute.id, why: words, payload: { cents: 499, first: [dispute.buyer, dispute.studio] }, askedById: "job-lead", askedAt: new Date() } });
     return { params: { id }, body: { do: "yes", code: await numbersNow() }, subject: { kind: "dispute", id: dispute.id }, detail: { cents: 499 } };
+  } },
+  // A fix of Ruken's books.
+  { press: "POST /api/staff/money/fixes", action: "ask.make", room, limit: standing, make: async db => {
+    const last = await fixable(db), body = { against: "books", cents: 25, why: words, code: await numbersNow(), alone: false, last };
+    return { params: {}, body, stale: { ...body, last: "another" }, subject: { kind: "money_fix", id: "books" }, why: words, detail: { cents: 25 } };
+  } },
+  { press: "PUT /api/staff/asks/[id=id]", action: "money.fix", room, limit: standing, make: async db => {
+    await fixable(db);
+    const subject = { kind: "money_fix", id: "books" };
+    const { id } = await db.staffAsk.create({ data: { kind: "money_fix", subjectKind: subject.kind, subjectId: subject.id, why: words, payload: { cents: 25, first: [] }, askedById: "job-lead", askedAt: new Date() } });
+    return { params: { id }, body: { do: "yes", code: await numbersNow() }, subject, detail: { cents: 25 } };
   } },
 ];

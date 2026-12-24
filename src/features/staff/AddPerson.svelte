@@ -14,7 +14,7 @@
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
-  import type { Found, PersonFound } from "./rooms/find.browser.ts";
+  import { handleIn, type Found, type PersonFound } from "./rooms/find.browser.ts";
   import { ADDED_JOBS, pressTeam, type TeamView } from "./rooms/people.browser.ts";
   import { monthOf } from "./views.ts";
 
@@ -42,9 +42,6 @@
   const not = $derived(!found ? "" : view.people.some(({ id, left }) => id === found!.id && left) ? w.was
     : { staff: w.already, paused: w.held, gone: w.held, leaving: w.leaving, member: "", maker: "" }[found.state]);
   const since = $derived(found && monthOf(found.since, locale));
-
-  /** The name in an address, however much of it was typed. */
-  const handleIn = (text: string) => text.trim().toLowerCase().replace(/^(?:https?:\/\/)?(?:www\.)?ruken\.io\//, "").replace(/^@/, "").replace(/[/?#].*$/, "");
 
   function type() {
     clearTimeout(timer);

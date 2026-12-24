@@ -41,6 +41,9 @@ export async function askWith(id: string): Promise<Ask | null> {
   return row && askOf(row);
 }
 
+/** The newest ask of a kind, answered or not, or null when there never was one. */
+export const newestAsk = async (kind: string, db: AskTx = prisma()) => (await db.staffAsk.findFirst({ where: { kind }, orderBy: [{ askedAt: "desc" }, { id: "desc" }], select: { id: true } }))?.id ?? null;
+
 /** Each yes that closed one of these accounts for good, the newest first: what was asked, who said yes, and whether they were alone. */
 export const closedWith = (accounts: string[]) => prisma().staffAsk.findMany({
   where: { kind: "ban", answer: "yes", subjectKind: "account", subjectId: { in: accounts } }, orderBy: [{ answeredAt: "desc" }, { id: "desc" }],

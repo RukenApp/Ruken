@@ -5,13 +5,14 @@ import { closable, closeForGood, lockComputers, STRIKE_REASONS, type StrikeReaso
 import { ownOf } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
 import { finishRefund, refundsOf, startRefund } from "../../membership/membership.ts";
-import { agreeToGiveBack, disputeCase, FINAL_ASK, finalStops, GIVE_BACK_ASK, makeFinal, MonthDoesNotAddUp, toMonth } from "../../money/money.ts";
+import { addFix, agreeToGiveBack, disputeCase, FINAL_ASK, finalStops, FIX_ASK, GIVE_BACK_ASK, makeFinal, MonthDoesNotAddUp, toMonth } from "../../money/money.ts";
 import { appendRecord, namesOf, type Detail, type NewLine } from "../../record/record.ts";
 import { may, type Power } from "../jobs.ts";
 import { aloneWith, changeLimit, memberThere, openAsks, turn, type Ask, type AskTx, type Settle, type TypedCode } from "../repository.ts";
-import { SECOND_YES, type AskKind, type AskRow, type AskSeat, type BanAsk, type CodeProblem, type FinalAsk, type GiveBackAsk, type LimitAsk, type RefundAsk, type SwitchAsk, type Waiting } from "./asks.browser.ts";
+import { SECOND_YES, type AskKind, type AskRow, type AskSeat, type BanAsk, type CodeProblem, type FinalAsk, type FixAsk, type GiveBackAsk, type LimitAsk, type RefundAsk, type SwitchAsk, type Waiting } from "./asks.browser.ts";
 import { booksIn, finalSays, seenIn } from "./close.ts";
 import { giveBackOver, losingNow, tellToGiveBack } from "./disputes.ts";
+import { fixOf, fixOver, fixSeen } from "./fixes.ts";
 import { REFUND_REASONS, type RefundReason } from "./refunds.browser.ts";
 import type { Access } from "./shell.ts";
 
@@ -85,6 +86,9 @@ export const KINDS: Record<AskKind, Kind> = {
       await appendRecord(tx, line);
     },
     finish: ({ about }, root) => tellToGiveBack(root, about) },
+  // The entry, the maker's line and the yes are one transaction, so a stop keeps none of them.
+  [FIX_ASK]: { ask: "money_move", yes: "money_move", money: { code: true }, room: "money", did: "money.fix", detail: ({ payload }) => ({ cents: Number(payload.cents) }),
+    run: (tx, { id, payload }, at) => addFix(tx, id, fixOf(payload), at).catch(fixOver) },
 };
 export const kindOf = (kind: string) => Object.hasOwn(KINDS, kind) ? kind as AskKind : null;
 
@@ -154,9 +158,16 @@ export const giveBackAsks = async (who: Who & Pick<Access, "open">, dispute?: st
     return { ...row, kind: GIVE_BACK_ASK, about: { id: "", name: buyer ? name(buyer) : null }, dispute: ask.about, cents: Number(ask.payload.cents), losing: await losingNow(ask.about, new Date(systemClock.epochMs())) };
   }));
 
+/** The fixes that wait. Both people see every sum one moves, and the statement it goes on now. */
+export const fixAsks = async (who: Who & Pick<Access, "open">) => !who.open("money_move") ? [] : Promise.all(
+  (await waiting(who, FIX_ASK, undefined, (row, ask) => ({ row, ask }))).map(async ({ row, ask }): Promise<FixAsk> => {
+    const fix = await fixSeen(ask.payload, new Date(systemClock.epochMs()));
+    return { ...row, kind: FIX_ASK, about: { id: "", name: fix.maker?.name ?? null }, cents: fix.cents, fix };
+  }));
+
 /** Every ask that waits for this person alone: they can answer it, and nobody else at work can. */
 export async function asksOnlyFor(who: Who & Pick<Access, "open">): Promise<AskRow[]> {
-  const rows: AskRow[] = (await Promise.all([limitAsks(who), banAsks(who), refundAsks(who), switchAsks(who), finalAsks(who), giveBackAsks(who)])).flat(), asks = await openAsks(Object.keys(KINDS));
+  const rows: AskRow[] = (await Promise.all([limitAsks(who), banAsks(who), refundAsks(who), switchAsks(who), finalAsks(who), giveBackAsks(who), fixAsks(who)])).flat(), asks = await openAsks(Object.keys(KINDS));
   const only = await Promise.all(rows.map(async ({ id, kind, seat }) => {
     const ask = asks.find(one => one.id === id);
     if (!ask || seat !== "second") return seat === "alone";

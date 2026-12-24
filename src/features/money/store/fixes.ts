@@ -1,7 +1,7 @@
 import { prisma } from "../../../lib/server/db.ts";
 import { monthOf, type Month } from "../calendar.ts";
 import { isGone, takenFrom } from "./incoming.ts";
-import { openMonth, postEntry, type LedgerLine, type LedgerTx } from "./ledger.ts";
+import { monthFor, openMonth, postEntry, type LedgerLine, type LedgerTx } from "./ledger.ts";
 
 // Putting a mistake right, with two people. Nothing written is changed: a fix is one more entry, in the month that is open.
 
@@ -21,7 +21,7 @@ export class FixRefused extends Error {
   constructor(readonly problem: FixProblem) { super(problem); }
 }
 
-/** Why a fix can't be made now, or null. For the one who asks, and again with the yes. Only under the ledger's lock. */
+/** Why a fix can't be made now, or null. For the one who asks, and again with the yes. Only under the ledger's lock, but for a page that only looks. */
 export async function fixProblem(tx: LedgerTx, fix: Fix, now: Date): Promise<FixProblem | null> {
   if (!await tx.moneyIn.findFirst({ select: { id: true } })) return "early";
   if (fix.makerUserId === undefined) return null;
@@ -30,6 +30,11 @@ export async function fixProblem(tx: LedgerTx, fix: Fix, now: Date): Promise<Fix
   if (await isGone(tx, fix.makerUserId)) return "gone";
   return fix.cents < 0 && await takenFrom(tx, fix.makerUserId, -fix.cents, now) < -fix.cents ? "owed" : null;
 }
+
+/** The same for a page, before anybody asks. */
+export const fixLooks = (fix: Fix, now: Date) => fixProblem(prisma(), fix, now);
+/** The month a fix would be written in now, which is the month of the statement it goes on. */
+export const fixMonth = (now: Date, db: LedgerTx = prisma()) => monthFor(db, monthOf(now.getTime()));
 
 /**
  * Posts a fix that two people agreed on. It belongs in the transaction of the second yes, under the ledger's lock, which is taken

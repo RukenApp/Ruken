@@ -75,6 +75,8 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/staff/money/disputes": { jobs: ["owner", "lead", "money", "read_only"], tick: "money" },
   "/staff/money/disputes/[dispute=id]": { params: dispute, jobs: ["owner", "lead", "money", "read_only"], tick: "money" },
   "/api/staff/money/disputes/[dispute=id]": { params: dispute, jobs: ["owner", "lead", "money"], tick: "money", press: { fight: "They played it." } },
+  "/staff/money/fix": { jobs: ["owner", "lead", "money", "read_only"], tick: "money" },
+  "/api/staff/money/fixes": { jobs: ["owner", "lead", "money"], tick: "money", press: { against: "books", cents: 25, why: "A fee was wrong.", look: true } },
   "/staff/owner": owner,
   "/api/staff/owner/away": { ...owner, press: { do: "away", from: "2030-01-01", until: "2030-01-08", cover: "job-lead" } },
   "/staff/set-up": { jobs: ["owner", "lead"], tick: "set_up" },

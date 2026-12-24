@@ -40,3 +40,4 @@ export * from "./store/cash-out.ts";
 export * from "./store/questions.ts";
 export * from "./store/fans.ts";
 export * from "./store/leaving.ts";
+export * from "./store/odd.ts";

@@ -19,6 +19,9 @@ export const PHONE_SIGNS = /^[\d\s+().\p{Pd}−]+$/u;
 export interface Found { by: "words" | "phone"; people: PersonFound[]; games: GameFound[] }
 export interface FindView { now: number; lately: { id: string; name: string; at: string }[] }
 
+/** The name in an address, however much of it was typed. */
+export const handleIn = (text: string) => text.trim().toLowerCase().replace(/^(?:https?:\/\/)?(?:www\.)?ruken\.io\//, "").replace(/^@/, "").replace(/[/?#].*$/, "");
+
 /** Where an account opens. A preview's made-up ids are not of the shape the address takes, so those have none. */
 export const accountAddress = (id: string | null) => id && match(id) ? "/staff/accounts/" + id : undefined;
 

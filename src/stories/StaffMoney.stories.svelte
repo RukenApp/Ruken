@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { Desk, DisputeCase, Disputes, MonthClose, RukenMoney, type AskSeat, type CloseRow, type CloseView, type ClosingMonth, type DisputeRow, type DisputesView, type DisputeView, type GiveBackAsk, type Losing, type MoneySpan, type MoneyView, type MonthSeen } from "../features/staff/staff.browser.ts";
+  import { Desk, DisputeCase, Disputes, FixForm, MonthClose, RukenMoney, type AskSeat, type CloseRow, type CloseView, type ClosingMonth, type DisputeRow, type DisputesView, type DisputeView, type FixAsk, type FixSeen, type FixView, type GiveBackAsk, type Losing, type MoneySpan, type MoneyView, type MonthSeen } from "../features/staff/staff.browser.ts";
   const { Story } = defineMeta({ title: "Staff" });
   const onback = () => {};
   const november: MoneySpan = { month: "2026-11", state: "final", finalOn: "2026-12-10", paidOn: "2026-12-15", percent: 30, in: 3_397_788, memberships: 1_998_000, extras: 1_399_788, sold: 2_812, back: 8_991, turned: 0, disputed: 499, earlier: 0, aside: 0, split: 0, freed: 0,
@@ -35,6 +35,13 @@
     answer: null, answered: null, losing: ofExtra, fee: 0, turned: false, can: true, own: false, alone: false, ask: null, ...more });
   const fought = { state: "answered", answer: "fight", answered: { at: "2026-12-10T17:00:00Z", who: "Ava", words: "The member bought Swamp Pass on 9 December. It unlocked at once and they have played 6 hours with it since." } } as const;
   const giveBack = (seat: AskSeat): GiveBackAsk => ({ kind: "money_give_back", id: "ask", about: { id: "", name: "tomtom" }, by: seat === "own" || seat === "alone" ? "Ava" : "Noor", mine: seat === "own" || seat === "alone", why: "They never opened the game.", at: "2026-12-10T17:50:00Z", seat, code: true, dispute: "one", cents: 499, losing: ofExtra });
+
+  const why = "Two sales of Swamp Pass were missing in November.";
+  const line: FixSeen = { cents: 638, maker: { name: "Marsh Co." }, month: "2026-12", about: "2026-11", says: why, settles: null }, ofBooks: FixSeen = { cents: -1_240, maker: null, month: "2026-12", about: null, says: null, settles: null };
+  const twice = { what: "payment", why: "clash", cents: 999, number: "RK-87112" } as const;
+  const fixes = (more: Partial<FixView> = {}): FixView => ({ now, can: true, early: false, months: ["2026-11", "2026-10"], odd: [], sure: true, last: null, asks: [], ...more });
+  const fixAsk = (seat: AskSeat, fix = line): FixAsk => ({ kind: "money_fix", id: "ask", about: { id: "", name: fix.maker?.name ?? null }, by: seat === "own" || seat === "alone" ? "Ava" : "Noor", mine: seat === "own" || seat === "alone", why: fix.says ?? "Coinflow took a fee twice.", at: "2026-12-10T17:50:00Z", seat, code: true, cents: fix.cents, fix });
+  const typed = { against: "maker", studio: "marsh-co", about: "2026-11", way: "more", amount: "6.38", why };
 </script>
 
 <Story asChild name="RukenMoney last month"><RukenMoney {onback} {view} /></Story>
@@ -87,6 +94,22 @@
 <Story asChild name="DisputeCase lost"><DisputeCase {onback} {onagain} view={dispute({ ...fought, state: "lost", fee: 1_500 })} /></Story>
 <Story asChild name="DisputeCase lost and they left"><DisputeCase {onback} {onagain} view={dispute({ state: "lost", name: null, played: null, losing: { ...ofExtra, maker: { name: null, cents: 319 } } })} /></Story>
 <Story asChild name="Desk a dispute to give back"><Desk view={{ name: "Ava", job: "owner", firstWeek: false, ticked: false, unreported: null, rooms: [] }} desk={{ now, rows: [], asks: [giveBack("second")], rest: null, away: null, watch: null, solo: false }} /></Story>
+
+<Story asChild name="RukenMoney a fix waits for your yes"><RukenMoney {onback} {view} fix={{ ask: "yours" }} /></Story>
+<Story asChild name="FixForm"><FixForm {onback} {onagain} view={fixes()} /></Story>
+<Story asChild name="FixForm a maker's statement"><FixForm {onback} {onagain} view={fixes()} sample={{ form: typed }} /></Story>
+<Story asChild name="FixForm Ruken's books"><FixForm {onback} {onagain} view={fixes({ odd: [{ id: "one", ...twice }, { id: "two", what: "dispute", why: "payment", cents: 499, number: "DP-201" }] })} sample={{ form: { against: "books", odd: "one", amount: "0", why: "One payment came as two." } }} /></Story>
+<Story asChild name="FixForm no such maker"><FixForm {onback} {onagain} view={fixes()} sample={{ form: typed, says: "No maker has that address." }} /></Story>
+<Story asChild name="FixForm no final month"><FixForm {onback} {onagain} view={fixes({ months: [], sure: false })} /></Story>
+<Story asChild name="FixForm nobody paid yet"><FixForm {onback} {onagain} view={fixes({ early: true, months: [] })} /></Story>
+<Story asChild name="FixForm read only"><FixForm {onback} {onagain} view={fixes({ can: false, odd: [{ id: "one", ...twice }] })} /></Story>
+<Story asChild name="FixForm gives money"><FixForm {onback} {onagain} view={fixes()} sample={{ form: typed, look: { fix: line, alone: false } }} /></Story>
+<Story asChild name="FixForm takes money off alone"><FixForm {onback} {onagain} view={fixes()} sample={{ form: { ...typed, way: "less" }, look: { fix: { ...line, cents: -638 }, alone: true }, code: "123456" }} /></Story>
+<Story asChild name="FixForm books wrong numbers"><FixForm {onback} {onagain} view={fixes()} sample={{ form: { against: "books", way: "less", amount: "12.40", why: "Coinflow took a fee twice." }, look: { fix: ofBooks, alone: false }, problem: "wrong" }} /></Story>
+<Story asChild name="FixForm only settles"><FixForm {onback} {onagain} view={fixes({ odd: [{ id: "one", ...twice }] })} sample={{ form: { against: "books", odd: "one", amount: "0", why: "One payment came as two." }, look: { fix: { ...ofBooks, cents: 0, settles: twice }, alone: false } }} /></Story>
+<Story asChild name="FixForm waits for your yes"><FixForm {onback} {onagain} view={fixes({ asks: [fixAsk("second")] })} /></Story>
+<Story asChild name="FixForm waits for someone else"><FixForm {onback} {onagain} view={fixes({ asks: [fixAsk("own", ofBooks)] })} /></Story>
+<Story asChild name="Desk a fix"><Desk view={{ name: "Ava", job: "owner", firstWeek: false, ticked: false, unreported: null, rooms: [] }} desk={{ now, rows: [], asks: [fixAsk("second")], rest: null, away: null, watch: null, solo: false }} /></Story>
 
 <Story asChild name="MonthClose not checked"><MonthClose {onback} {onagain} view={close({})} /></Story>
 <Story asChild name="MonthClose checking"><MonthClose {onback} {onagain} view={close({})} sample={{ saving: "check" }} /></Story>

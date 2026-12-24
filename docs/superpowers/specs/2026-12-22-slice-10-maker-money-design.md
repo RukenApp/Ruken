@@ -351,6 +351,17 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **Played time counts whole days in Chicago**, from the day they paid. So the page says `from that day on`, and that today isn't counted yet.
 - **Not as `#disputes` draws it:** each dispute has its own page. Ruken AI drafts nothing, and there is no play log to open or attach. `Open the payment` comes with I7.
 
+**What Unit I5 adds to sections 1 and 8.4: a fix.**
+
+- **An ask for a fix keeps the fix.** Its kind is `money_fix`. Its payload is `{ makerUserId, cents, about, says, first }` for a maker and `{ cents, first }` for the books, with `settles` when it is about something that doesn't fit. `says` is what the person typed as the why, with personal details blotted out, and it is what the maker reads. `first` is the maker and everyone who shares their studio in the month the fix is written in.
+- **Its subject says what it is about**: `money_odd` with the id the daily job named, or `money_fix` with `books`, or with `fix-` and the maker's id. So one fix waits at a time for each studio, one for the books, and one for each thing that doesn't fit. The maker's own id isn't used, because nobody could then answer about themselves when they are alone.
+- **`{ …, look: true }` says what a fix would do and keeps nothing.** It answers every sum, from where to where, the month of the maker's next statement, what they read there, and whether anybody else can say yes. The card with the numbers shows that, and so does the ask, before each yes. The month isn't kept, because it can close before the yes.
+- **No provider is told of a fix.** The entry, the maker's line, the yes and the record's line are one transaction.
+- **`alone` and `last` are in the body.** `last` is the newest ask for a fix that the page knew of, and an older one is refused. Without it a press whose answer was lost, by someone alone, could be made twice.
+- **A month has to be final** to be put right on a maker's statement.
+- **What doesn't fit is read when the page opens** by `oddMoney()`, with the rules of the daily job, and nothing is written. It asks Coinflow for its disputes for at most 5 seconds. When Coinflow doesn't answer, the page says that there can be more, and a fix can't settle one that isn't listed.
+- **The mockup has no form for a fix**, only the line under a closed month. The way to the form is in the list of money rooms, under a final month, and under a check that found something to put right.
+
 **What Unit E2 has to know from E1.**
 
 - **`sent` has to be true.** When a phone's number may have changed hands, the code goes to the person's email, and waits for help when there is none. Today `sure()` answers `sent` for all three. E2 makes it say which, so the screen never says `The 6 numbers we texted` about an email, or about nothing at all. The answer goes only to someone who is signed in, and forgot-password goes on saying the same for everyone.
@@ -426,7 +437,7 @@ US rules moved after the mockup was drawn: the $600 line on the staff screen is 
 | `POST /api/staff/money/people/[id=id]/confirm` | `{}`: ask them to confirm a new wallet, on every row of it (`markWay()`) | I7 |
 | `POST /api/staff/money/holds`; `PUT …/holds/[hold=id]` | `{ studio, month, game?, people?, why }`; `{ end: "pay" \| "fake", why, code }` | I4 |
 | `PUT /api/staff/money/disputes/[dispute=id]` | `{ fight }`, or `{ giveBack: true, why, code, alone }`, which makes a `StaffAsk` | I5 |
-| `POST /api/staff/money/fixes` | `{ against: "maker" \| "books", studio?, cents, about, why, odd?, code }`; `odd` is the id of a row that doesn't fit, which the yes settles | I5 |
+| `POST /api/staff/money/fixes` | `{ against: "maker" \| "books", studio?, about?, cents, why, odd? }` with `look: true` or `{ code, alone, last }`; `odd` is the id of a row that doesn't fit, which the yes settles | I5 |
 | `PUT /api/staff/money/reserve`, `/way`; `POST /api/staff/money/cash-out` | `{ costsCents, backCents }`; `{ kind, address?, code }`; `{ cents, code }` | I6 |
 | `PUT /api/staff/money/questions/[question=id]` | `{ answer }` | F2 |
 
@@ -1541,7 +1552,7 @@ Thirty-four units, about 27,000 lines.
 | `src/features/staff/jobs.ts`, `store/access.ts` there; `src/lib/words/staff/`; `tests/features/staff/jobs.test.ts`; `RukenMoney.svelte`'s frame, `CodeBox.svelte` | I1 |
 | `RukenMoney.svelte`'s list of rooms, `store/desk.ts`, `src/routes/staff/money/`, `src/routes/staff/money-held/`, `src/routes/api/staff/money/`, `src/routes/api/staff/asks/`, `src/features/staff/store/asks.ts`, `tests/features/staff/presses/money.ts` | I1, I2, I5, I4, I3, I7, I6, F2 |
 | `MonthClose.svelte` | I2 |
-| `Disputes.svelte`, `LossLines.svelte`, `FixForm.svelte` | I5 |
+| `Disputes.svelte`, `LossLines.svelte`, `FixForm.svelte`, `FixLines.svelte`, `store/odd.ts` | I5 |
 | `DisputeCase.svelte` | I5, I7 (its link to the payment) |
 | `holds.ts`, `store/holds.ts`, `HeldMoney.svelte`, `HeldPlays.svelte` | I4 |
 | `Payday.svelte` | I3, I7 |
