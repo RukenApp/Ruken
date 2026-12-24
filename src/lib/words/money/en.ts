@@ -39,7 +39,8 @@ export const words = {
   },
   /** One card on top, and only the person themselves and staff ever see it. The keys are what `payState()` answers. */
   pay: {
-    off: { title: "No money yet", line: nobodyPays },
+    // `page.off` stands above it and says that nobody pays yet.
+    off: { title: "No money yet", line: "From launch, you earn when members buy your extras or play your games." },
     suspended: { title: "Your money waits", line: "We don't pay while your account is paused. Your money is safe." },
     "in-flight": { title: "We're asking Coinflow about your last pay.", line: "We don't know yet if it went through. The rest of your money waits until we do." },
     owes: { title: "Nothing to pay you yet", line: (amount: string) => `${amount} comes off what you earn next. You don't have to send us anything.` },
