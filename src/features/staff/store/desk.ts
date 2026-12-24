@@ -1,8 +1,9 @@
 import { systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import { createRateLimiter, type RateLimitResult } from "../../../lib/server/rate-limit.ts";
+import { whole } from "../../../lib/whole.ts";
 import { WAITING } from "../../profiles/profiles.ts";
-import { appendRecord, recordAiCall, recordLines, type RecordLine } from "../../record/record.ts";
+import { appendRecord, recordAiCall, recordLines, settle, type AiHold, type FreeAiCall, type RecordLine } from "../../record/record.ts";
 import { stillOnStaff, type Presser } from "./access.ts";
 import { hiddenPosts } from "./ai.ts";
 
@@ -44,15 +45,16 @@ export const askLimit = (userId: string): Promise<RateLimitResult> =>
 
 /**
  * Keeps a question and its answer, with its line. Answers false for someone who left staff meanwhile: their words are not
- * kept, but a call that cost money still counts towards the month.
+ * kept, but a call that was made still counts towards the month. `paid` is what was set aside for it and what it cost, or null when nobody was asked.
  */
-export const keepQuestion = (by: Presser, call: { at: Date; adapter: string; question: string; answer?: string; costMicros: number }) => prisma().$transaction(async tx => {
+export const keepQuestion = (by: Presser, call: { at: Date; adapter: string; question: string; answer?: string }, paid: { hold: AiHold; costMicros: number } | null) => prisma().$transaction(async tx => {
   const writer = { port: "writer", purpose: "ask", askedById: by.userId } as const;
+  const keep = (row: FreeAiCall) => paid ? settle(tx, paid.hold, { ...row, costMicros: paid.costMicros }) : recordAiCall(tx, row);
   if (!await stillOnStaff(tx, by)) {
-    if (call.costMicros) await recordAiCall(tx, { ...writer, at: call.at, adapter: call.adapter, costMicros: call.costMicros });
+    if (paid) await keep({ ...writer, at: call.at, adapter: call.adapter });
     return false;
   }
-  const aiCallId = await recordAiCall(tx, { ...writer, ...call });
+  const aiCallId = await keep({ ...writer, ...call });
   await appendRecord(tx, { actor: "person", actorId: by.userId, job: by.job, at: call.at, action: "ai.ask", room: "desk", aiCallId });
   return true;
 });
@@ -77,7 +79,7 @@ const LEAD = { job: "lead", endedAt: null, pausedAt: null } as const;
 export async function ownerAway(now: Date) {
   const db = prisma(), row = await db.staffAway.findFirst({
     where: { until: { gt: now }, user: { staffMember: { is: { job: "owner", endedAt: null } } } }, include: { user: { select: { name: true } } } });
-  if (!row) return null;
+  if (!whole(row, "user")) return null;
   const cover = row.coverId && await db.user.findFirst({ where: { id: row.coverId, staffMember: { is: LEAD } }, select: { id: true, name: true } });
   return { userId: row.userId, name: row.user.name, from: row.fromAt, until: row.until, cover: cover || null };
 }

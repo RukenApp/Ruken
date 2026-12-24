@@ -133,7 +133,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - `tests/journeys/accounts-signup.pw.ts` › `an adult visitor signs up with code, name, handle suggestions, and country then returns to their destination`
 - `tests/journeys/accounts-signup.pw.ts` › `an under-13 birth date shows the age refusal and stores nothing`
 - `tests/journeys/accounts-signup.pw.ts` › `a 13-year-old in Quebec sees the age refusal, which says 14, and nothing is stored or texted`
-- The youngest age is 13, and 14 in Quebec, on the server and at Chicago midnight on the birthday. Canada asks for the province before the text. A 13-year-old's account can't move to Quebec: `tests/features/accounts/accounts.pg.ts` and `tests/features/accounts/age.test.ts`
+- The youngest age is 13, and 14 in Quebec, on the server and at Chicago midnight on the birthday. Canada asks for the province before the text, and a press without one says `Pick your province first.` A 13-year-old's account can't move to Quebec: `tests/features/accounts/accounts.pg.ts` and `tests/features/accounts/age.test.ts`
 - `tests/journeys/accounts-signup.pw.ts` › `a closed country shows Tell me when and records the waitlist request without texting`
 
 - First-visit cookies notice saves choices, switches language, and gates telemetry: `tests/journeys/consent-notice.pw.ts` › `the first-visit cookie notice saves choices, preserves focus across What always stays, and gates telemetry`

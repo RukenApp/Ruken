@@ -286,7 +286,7 @@ it("says how near the limit is, and that the AI rests at it or with no service",
   }
   await spend(0n);
   expect((await room("lead", { decisions: createOffDecisions(), writer: createOffWriter() })).rest).toMatchObject({ state: "fine", answers: resting });
-  expect((await room("lead", { decisions: { ...createFakeDecisions(), name: "vendor" }, writer: createOffWriter() })).rest!.answers).toEqual({ decisions: "working", writer: "resting" });
+  expect((await room("lead", { decisions: { ...createFakeDecisions(), name: "vendor", most: () => 1 }, writer: createOffWriter() })).rest!.answers).toEqual({ decisions: "working", writer: "resting" });
 });
 
 it("never says who wrote or reported what a call was about", async () => {

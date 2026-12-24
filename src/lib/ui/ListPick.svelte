@@ -15,12 +15,15 @@
     value = $bindable(""),
     onopen,
     onpick,
+    describedby,
   }: {
     label: string;
     choices: { value: string; label: string }[];
     value?: string;
     onopen?: () => void;
     onpick?: (value: string) => void;
+    /** The id of the line under it that says what is wrong. */
+    describedby?: string;
   } = $props();
 
   const id = $props.id();
@@ -136,6 +139,7 @@
     aria-haspopup={onopen ? "dialog" : "listbox"}
     aria-expanded={open}
     aria-controls={id}
+    aria-describedby={describedby}
     data-pointer={byPointer ? "" : undefined}
     onpointerdown={() => (byPointer = true)}
     onkeydown={() => (byPointer = false)}

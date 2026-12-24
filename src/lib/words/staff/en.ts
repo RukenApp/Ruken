@@ -8,6 +8,7 @@ const connection = "Check your Wi-Fi or data, then try again.";
 const inRecord = "This goes in the record.";
 const sayWhy = "Say why. " + inRecord;
 const back = "Go back";
+const overCost = "One call cost more than we set aside for it. It starts again when you change the limit in Our AI.";
 
 export const words = {
   help: "Help answers", before: "Earlier messages", player: "Player", maker: "Maker", notes: "Notes",
@@ -145,6 +146,11 @@ export const words = {
     signIns: {
       title: "Staff sign-ins since yesterday", none: "Nobody signed in.", line: (name: string, time: string) => `${name} · ${time}`,
       locked: (name: string, time: string) => `${name} typed too many wrong codes at ${time}. That locks their staff sign-in for 15 minutes.`,
+    },
+    // The AI stopped a kind of its own work, because one call cost more than was set aside for it.
+    stopped: {
+      words: "Ruken AI stopped checking words. " + overCost, pictures: "Ruken AI stopped checking pictures and clips. " + overCost,
+      staff: "Ruken AI stopped helping staff. " + overCost,
     },
     looks: (name: string, n: number) => `${name} looked at personal details ${n} times in the last hour.`,
     week: { title: "Your first week", line: "Practice on past cases first. Nothing you press in practice is real.", go: "Practice now" },
@@ -496,7 +502,7 @@ export const words = {
       locked: (who: string) => `${who} typed too many wrong codes`, lostPhone: (who: string) => `${who} said they lost their phone`,
       setUp: (who: string) => `${who} set up a code app`, ownerReset: "The owner's code app was reset by the reset job",
       aiHid: (who: string, about: string) => `${who} hid ${about} until a person looks`, aiLooked: (who: string, about: string) => `${who} looked at ${about}`,
-      checked: (about: string) => `Ruken checked ${about}`,
+      checked: (about: string) => `Ruken checked ${about}`, aiOver: "Ruken AI cost more than expected, so that work stopped",
     },
   },
   ai: {
