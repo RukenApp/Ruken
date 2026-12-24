@@ -11,12 +11,16 @@ export const LIMITS = {
   /** New clips of everybody, and those of people who never had one shown. */
   everybodyADay: 100,
   newPeopleADay: 50,
+  /** Uploads of one post that start. One that is never sent counts for nothing else. */
+  uploadsADay: 5,
   /** Stream posts of one person at one place, as each change of game makes one. Unlinking takes the channel off its posts, so it isn't counted by that. */
   streamsADay: 20,
 } as const;
 
-/** Uploads into one post that can start in a day, and ever. Whoever gives one its number asks both (unit A3): only what is sent counts above. */
-export const UPLOADS_A_DAY = 5;
+/**
+ * Uploads into one post that can ever start, which `FanClip.uploads` counts. That has no days, so the ones of a day are in `RateLimit`, by post
+ * and by Chicago's day. Whoever gives an upload its number asks both, in that same transaction (unit A3).
+ */
 export const UPLOADS_MOST = 20;
 
 /** A draft with no file for this long gives its place among everybody's back. */
