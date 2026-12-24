@@ -207,6 +207,9 @@ ALTER TABLE "PlayerCounted" ADD CONSTRAINT "PlayerCounted_kind_check"
 ALTER TABLE "PlayerCounted" ADD CONSTRAINT "PlayerCounted_cents_check"
     CHECK ("cents" >= 0);
 
+ALTER TABLE "PlayerCounted" ADD CONSTRAINT "PlayerCounted_rules_check"
+    CHECK ("rules" >= 1);
+
 ALTER TABLE "CreatorLine" ADD CONSTRAINT "CreatorLine_cents_check"
     CHECK ("cents" > 0);
 
