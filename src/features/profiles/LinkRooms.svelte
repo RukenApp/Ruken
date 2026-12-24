@@ -12,7 +12,7 @@
   import TextField from "../../lib/ui/TextField.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickProfileWords } from "../../lib/words/profiles/index.ts";
-  import { loadLookAgain } from "../actions/actions.browser.ts";
+  import { LookAgainRoom } from "../actions/actions.browser.ts";
   import { LINK_TITLE_MAX, LINK_URL_MAX, linkTitleProblem } from "./links.ts";
   import EditorForm from "./EditorForm.svelte";
   import type { EditorPage, EditorProblem } from "./ports.ts";
@@ -60,7 +60,7 @@
             <div class="news"><StatePill kind="waiting" word={c.held} /></div>
           {:else if check}
             <p class="news"><b>{c.link}.</b> {c.linkReasons[check.reason]}</p>
-            <div class="news look">{#await loadLookAgain() then LookAgain}<LookAgain kind="link" id={row.id} />{/await}</div>
+            <div class="news"><LookAgainRoom kind="link" id={row.id} /></div>
           {/if}
           <div class="controls">
             <a href={resolve("/make/page/links/[link]", { link: row.id })}>{w.change}</a>
@@ -99,8 +99,6 @@
   .add { min-height: var(--target); background: var(--pay); border-radius: var(--radius-button); color: var(--chalk); font-size: var(--text-lg); }
   section { padding: var(--space-2); background: var(--felt-raised); border-radius: var(--radius-small); }
   .news { margin: 0; padding: 0 var(--space-2); }
-  /* Room for its button, as in RefusedPicture.svelte. */
-  .look { min-height: var(--target-small); }
   section :global(.row) { border: none; }
   .controls { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; }
   .controls :global(button) { padding: 0 var(--space-2); font-size: var(--text-md); min-width: var(--target-small); min-height: var(--target-small); }

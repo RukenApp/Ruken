@@ -4,7 +4,7 @@
   import Tile from "../../lib/ui/Tile.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickProfileWords } from "../../lib/words/profiles/index.ts";
-  import { loadLookAgain } from "../actions/actions.browser.ts";
+  import { LookAgainRoom } from "../actions/actions.browser.ts";
   import type { RefusalReason } from "./ports.ts";
 
   let { kind, reason, keeps, languages, actions }: {
@@ -20,13 +20,11 @@
 <div data-check="refused">
   <Tile title={w.refused[kind]} {actions}>
     <p>{w.pictureReasons[reason]}{#if keeps}{" " + w.keeps[kind]}{/if}</p>
-    <div class="look">{#await loadLookAgain() then LookAgain}<LookAgain {kind} />{/await}</div>
+    <LookAgainRoom {kind} />
   </Tile>
 </div>
 
 <style>
   div { width: min(100%, var(--card-width-tablet)); }
   p { margin: 0; }
-  /* Its button comes after the page and keeps its room until then, so what is under it never moves as it is pressed. */
-  .look { min-height: var(--target-small); }
 </style>

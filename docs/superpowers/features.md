@@ -502,6 +502,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/staff/look-again.pw.ts` › `a maker asks once about a sent-back game`
 - `tests/journeys/staff/page-down.pw.ts` › `the owner sees why and asks once to be looked at again`
 - An ask or a second look whose answer was lost can be sent again and counts once, and the focus lands on what happened: `tests/stories/look-again.pw.ts`.
+- What is under Ask us to look again stays where it is when the button comes, on a page, a review, an answer, a talk and a reply that we took down: `tests/stories/look-again.pw.ts`.
 
 ### G. Look up and the account page
 

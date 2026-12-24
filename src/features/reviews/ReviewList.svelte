@@ -2,7 +2,7 @@
 <script lang="ts">
   import { SvelteMap } from "svelte/reactivity";
   import { onDestroy } from "svelte";
-  import { loadLookAgain, loadPostReport, type Hidden } from "../actions/actions.browser.ts";
+  import { loadPostReport, LookAgainRoom, type Hidden } from "../actions/actions.browser.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import Button from "../../lib/ui/Button.svelte";
   import ReviewCard from "../../lib/ui/ReviewCard.svelte";
@@ -91,8 +91,8 @@
       maker={w.maker} answer={answer ? { who: answer.name, text: answer.words, when: answer.hidden ? line(answer.hidden) : when(answer) } : undefined}
       onanswer={!data.maker && !answer?.hidden ? () => flag("answer", row.id) : undefined} />
     {#if status[row.id] === "failed"}<p role="alert">{w.failed}</p>{/if}
-    {#if row.hidden === "down" && row.mine}{#await loadLookAgain() then LookAgain}<LookAgain kind="review" id={row.id} />{/await}{/if}
-    {#if answer?.hidden === "down"}{#await loadLookAgain() then LookAgain}<LookAgain kind="answer" id={row.id} />{/await}{/if}
+    {#if row.hidden === "down" && row.mine}<LookAgainRoom kind="review" id={row.id} />{/if}
+    {#if answer?.hidden === "down"}<LookAgainRoom kind="answer" id={row.id} />{/if}
   {/each}
   {#if phase === "loading"}<Spinner />
   {:else if phase === "failed" || phase === "moreFailed"}
