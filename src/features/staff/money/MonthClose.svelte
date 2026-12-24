@@ -41,10 +41,10 @@
   const why = $derived(month?.stop ? stops[month.stop]?.(month.month, month.from) ?? "" : "");
 
   function differs(one: MonthDifference) {
-    if (one.what === "late_payment" || one.what === "late_refund") return w.differ.fee(w.differ[one.what === "late_payment" ? "payment" : "refund"](one.id));
-    if (one.what === "sending") return w.differ.sending;
-    if (one.what === "held") return w.differ.balance(money(Math.abs(one.theirs - one.ours)));
     if (one.what === "more") return w.differ.more(one.count);
+    // These have one sum, and the rest have ours and theirs.
+    if ("cents" in one) return one.what === "sending" ? w.differ.sending : w.differ.fee(w.differ[one.what === "late_payment" ? "payment" : "refund"](one.id));
+    if (one.what === "held") return w.differ.balance(money(Math.abs(one.theirs - one.ours)));
     const { ours, theirs } = one, what = w.differ[one.what](one.id);
     return ours === null ? w.differ.theirs(what, money(theirs ?? 0)) : theirs === null ? w.differ.ours(what, money(ours)) : w.differ.amount(what, money(theirs), money(ours));
   }
