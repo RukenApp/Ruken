@@ -671,7 +671,7 @@ Two areas, so a player's page never loads a maker's words: `src/lib/words/store/
 7. `kit.js` names no address, cookie or storage, and is at most 2,048 B gzip. `scanFiles` finds nothing in it. Unit C holds this one in `tests/features/play/kit.test.ts`, as B1 is built without the file.
 8. `kit` and `store` import only the features in the table above.
 
-Rules 3 to 6 and 8 have a mutation in the test that makes them fail. Rules 1, 2 and 7 don't: they compare the real files with a fixed list, so a break shows only in the real code.
+Each rule has a mutation that makes it fail.
 
 ### Security and privacy invariants
 
@@ -945,7 +945,7 @@ Every row is in merge order by the graph, so no two of its units are ever open a
 | Postgres (`.pg.ts`) | buying, reporting, making, deciding, cancelling, refunding, leaving | invariants 1 to 12 |
 | Postgres, two at once | two purchases from two tabs; a retry against a price change; an opening tab against a price change; a purchase against a purge; two declines; one event twice; two events for one person and extra; a purchase against a take-out; two decisions; two cancels; two refunds; two bests | writes under load |
 | Migration and rollback | `slice9-migrations.pg.ts` | section 9 |
-| Architecture | the eight rules, five with a mutation | section 10 |
+| Architecture | the eight rules, each with its mutation | section 10 |
 | No spend | the production-root test; a `fetch` stub that fails on any host but the app's own | Gate 3 |
 | Parity | `tests/packages/ruken-parity.test.ts`, `ruken-pack.test.ts`, `ruken-v1-golden.test.ts`, `tests/api/v1-cli.pg.ts` | the terminal and MCP |
 | Stories | each new component in each `data-state`, four layouts, two engines | the look, for Opus |
