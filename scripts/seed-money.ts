@@ -200,14 +200,14 @@ const close = async (month: Month) => did(`closing of ${month}`, await closeMont
 
 /**
  * An ask of the Money person's that the Owner agreed to, with the two lines the staff's rooms keep of it. `done` is the action of the
- * second line. No line says an amount.
+ * second line, and `asked` what the first one keeps.
  */
-async function agreedTo(tx: LedgerTx, ask: { id: string; kind: string; why: string; payload: Prisma.InputJsonObject; month?: Month; at: Date }, done: string, detail?: Prisma.InputJsonObject) {
-  const { id, kind, why, payload, month, at } = ask, subject = month && { subjectKind: "month", subjectId: month };
+async function agreedTo(tx: LedgerTx, ask: { id: string; kind: string; why: string; payload: Prisma.InputJsonObject; about?: { kind: string; id: string }; at: Date }, done: string, detail?: Prisma.InputJsonObject, asked?: Prisma.InputJsonObject) {
+  const { id, kind, why, payload, about, at } = ask, subject = about && { subjectKind: about.kind, subjectId: about.id };
   await tx.staffAsk.create({ data: { id, kind, ...subject, why, payload, askedById: MONEY, askedAt: at, answer: "yes", answeredById: OWNER, answeredAt: at } });
   const line = { actor: "person" as const, room: "money", ...subject };
   await tx.staffRecord.createMany({ data: [
-    { ...line, id: `${id.slice(0, 23)}1`, at, actorId: MONEY, job: "money", action: "ask.make", why },
+    { ...line, id: `${id.slice(0, 23)}1`, at, actorId: MONEY, job: "money", action: "ask.make", why, ...(asked && { detail: asked }) },
     // A moment later, so the record has the two in their order.
     { ...line, id: `${id.slice(0, 23)}2`, at: new Date(at.getTime() + 1), actorId: OWNER, job: "owner", action: done, ...(detail && { detail }) },
   ] });
@@ -227,7 +227,7 @@ const finish = (month: Month) => inLedger(async tx => {
     id, agrees: true, differences: [], oursCents: Number(held), theirsCents: Number(held), waitingCents: 0, waitingBackCents: 0, goneCents: 0, backCents: 0,
     waitingPayments: [], waitingRefunds: [], gone: [], back: [],
   };
-  await agreedTo(tx, { id: moneyId("askfinal" + month.replace("-", "")), kind: "money_final", why: "It agrees with Coinflow.", payload: { ...checked, first: [] }, month, at: now }, "month.final", { check: id });
+  await agreedTo(tx, { id: moneyId("askfinal" + month.replace("-", "")), kind: "money_final", why: "It agrees with Coinflow.", payload: { ...checked, first: [] }, about: { kind: "month", id: month }, at: now }, "month.final", { check: id });
   await makeFinal(tx, month, now);
 });
 
@@ -332,7 +332,7 @@ export async function seedMoney(db: PrismaClient, players: readonly { id: string
       did("payments of September", await postPayments(runOn(on(9, 30))), september);
       did("refund", await postRefunds(runOn(on(9, 30))), 1);
       const askId = moneyId("askfix"), fix = { makerUserId: moneyId("acorn"), cents: -1000, about: AUGUST, says: "We paid you for a sale in August that was only a test." }, at = on(9, 20);
-      await agreedTo(tx, { id: askId, kind: FIX_ASK, why: "A test sale was paid.", payload: fix, at }, "money.fix");
+      await agreedTo(tx, { id: askId, kind: FIX_ASK, why: "A test sale was paid.", payload: { ...fix, first: [fix.makerUserId] }, about: { kind: FIX_ASK, id: "fix-" + fix.makerUserId }, at }, "money.fix", { cents: fix.cents }, { cents: fix.cents });
       await inLedger(ledger => addFix(ledger, askId, fix, at));
       await close(SEPTEMBER);
       await finish(SEPTEMBER);

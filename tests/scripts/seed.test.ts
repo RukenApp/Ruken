@@ -134,7 +134,7 @@ describe("what the seed puts in", () => {
       "makerAgreement", "wishlistMail", "journalEntry", "gameReviewPart", "textSent", "decisionDay", "decisionOutcome",
       "staffRecord", "aiCall", "staffNote", "staffLookOver", "moderationNotice", "bannedPhone",
       "extraPurchase", "listingCheck", "membershipCharge", "membershipRefund",
-      "journalLine", "playDay", "playDayRun", "poolRun", "poolShare", "statement", "moneyIn", "moneyBack", "studioLine", "moneyDispute", "monthCheck",
+      "journalLine", "playDay", "playDayRun", "poolRun", "poolShare", "statement", "moneyIn", "moneyBack", "studioLine", "moneyDispute", "disputeFight", "monthCheck",
       "shareAsk", "sharePart", "splitVersion", "splitShare", "payRun", "payout", "payoutCall", "moneyHold", "moneyHoldPart", "moneyHoldAccount",
     ];
     const mutation = new RegExp(String.raw`\b(${delegates.join("|")})\s*\.\s*(update|delete)(Many)?\s*\(`, "g");

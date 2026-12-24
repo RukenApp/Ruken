@@ -139,7 +139,7 @@
             {/if}
             <div class="ask"><b>{w.way}</b><ChoiceList label={w.way} choices={ways} bind:value={() => form.way, value => { form.way = value; says = ""; }} /></div>
             <TextField label={w.amount} hint={!maker && settles ? w.zero : undefined} inputmode="decimal" autocomplete="off" bind:value={form.amount} oninput={() => says = ""} />
-            <TextArea label={w.why} hint={maker ? w.reads : undefined} most={ASK_WHY_LONGEST} bind:value={form.why} oninput={() => says = ""} />
+            <TextArea label={w.why} hint={maker ? `${w.reads} ${desk.hold.noNames}` : desk.hold.noNames} most={ASK_WHY_LONGEST} bind:value={form.why} oninput={() => says = ""} />
           {/if}
         </div>
         {#if says && !look}<FieldError text={says} />{/if}

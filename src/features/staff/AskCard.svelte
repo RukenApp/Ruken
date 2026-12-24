@@ -152,7 +152,7 @@
     {#if answer === "yes"}{@render wrote()}{/if}
     {#if answer === "yes" && ask.kind === "money_fix"}<FixLines fix={ask.fix} waits={false} />{/if}
     {#if answer === "no"}
-      <TextArea label={w.sayWhy} most={ASK_WHY_LONGEST} disabled={saving} bind:value={typed} oninput={() => says = ""} />
+      <TextArea label={w.sayWhy} hint={ask.kind.startsWith("money_") ? desk.hold.noNames : undefined} most={ASK_WHY_LONGEST} disabled={saving} bind:value={typed} oninput={() => says = ""} />
     {/if}
     {#if numbers}<CodeBox bind:value={code} {problem} busy={saving} />{/if}
     {#snippet actions()}

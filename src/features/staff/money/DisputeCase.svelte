@@ -117,7 +117,7 @@
     <p>{w.giveLine(name, amount)}{#if !shown.thing}{" " + w.ends}{/if}</p>
     {#if shown.losing}<LossLines losing={shown.losing} cents={shown.cents} />{/if}
     <p>{shown.alone ? desk.two.alone : desk.two.needs}</p>
-    <TextArea label={w.giveWhy} most={ASK_WHY_LONGEST} disabled={!!saving} bind:value={why} oninput={() => says = ""} />
+    <TextArea label={w.giveWhy} hint={desk.hold.noNames} most={ASK_WHY_LONGEST} disabled={!!saving} bind:value={why} oninput={() => says = ""} />
     <CodeBox bind:value={code} {problem} busy={saving === "give"} />
     {#snippet actions()}
       <p class="hint">{words.shell.inRecord}</p>
