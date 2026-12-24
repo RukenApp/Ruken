@@ -58,7 +58,7 @@ export interface PlacedPost {
 }
 
 export type Place = "twitch" | "kick";
-export type ClipGame = { slug: string; name: string; maker: string; off: boolean };
+export type ClipGame = { slug: string; name: string; maker: string; off: boolean; poster: string | null };
 /**
  * What Ruken asks Twitch or Kick. None of these calls rejects, and each has an answer within `PLACE_WAIT_MS`: what goes wrong is `down`, which
  * changes nothing. `streamsOf()` sees to that for every place. Only where streams are off does each of them throw, at once.

@@ -63,8 +63,10 @@ it("has a word for everything a clip, a stream, a channel and a report can be", 
 
 it("promises no time", () => {
   for (const { at, text } of people) expect(text, at).not.toMatch(/\bsoon\b|\bwithin\b|\bshortly\b|\bin (\d|value|an? |a few )|\bby (tomorrow|tonight)/i);
-  // A new day does give back what a day's limit took. Nobody knows when a break is over.
-  expect(where(/tomorrow/)).toEqual(["post.limit.day", "post.limit.everyone"]);
+  // A retry date never promises that a look will finish or that a break will be over.
+  expect(where(/tomorrow/)).toEqual(["post.rest", "post.limit.day", "post.limit.everyone", "post.file.daily"]);
+  expect(creators.post.rest).toBe("Fan clips are taking a break. Try again tomorrow.");
+  expect(creators.post.file.daily).toBe("You've added 5 videos to this clip today. Try again tomorrow.");
 });
 
 it("never says, or hints, why a post is being checked", () => {

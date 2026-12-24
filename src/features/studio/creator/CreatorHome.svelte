@@ -48,6 +48,11 @@
   <h1 bind:this={heading} tabindex="-1">{w.home.title}</h1>
   {#if problem && !open}<p class="issue" role="alert">{problem}</p>{/if}
   {#if studio.clips}
+    {#if studio.tooYoung}
+      {#if studio.clips.length}<p class="hint">{w.post.young}</p>{/if}
+    {:else}
+      <a class="post" href={resolve("/studio/creator/post")}><Icon name="film" />{w.home.post}</a>
+    {/if}
     <div class="group list">
       <h2>{w.home.clips}</h2>
       {#if studio.clips.length}
@@ -105,6 +110,7 @@
 {#if said}{#key said}<Toast message={said} {stays} ongone={() => { said = ""; }} />{/key}{/if}
 
 <style>
+  .studio a.post { background: var(--pay); color: var(--chalk); justify-content: center; gap: var(--space-2); border-radius: var(--radius-field); min-height: var(--target); text-decoration: none; }
   ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
   .list { gap: var(--space-3); }
   a.clip { display: grid; grid-template-columns: 5.75rem minmax(0, 1fr) auto; gap: var(--space-4); padding: var(--space-3); border-radius: var(--radius-small); background: var(--felt-raised); color: var(--chalk); text-decoration: none; }

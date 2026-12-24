@@ -83,6 +83,9 @@
       {/if}
       {#if failed}<p class="issue" role="alert">{w.notRemoved}</p>{/if}
       <div class="presses">
+        {#if sentBack || clip.state === "failed" || clip.state === "draft"}
+          <a class="again" href={resolve("/studio/creator/post") + "?post=" + clip.id}><Icon name="film" size="small" />{clip.state === "draft" ? w.goOn : w.pickAnother}</a>
+        {/if}
         {#if clip.state === "shown"}
           <a href={resolve("/c/[post=id]", { post: clip.id })}><Icon name="play" size="small" />{w.see}</a>
           <Button variant="quiet" onclick={() => { sharing = true; }}><Icon name="share" size="small" />{w.share}</Button>
@@ -98,6 +101,7 @@
 {/if}
 
 <style>
+  .studio a.again { padding: var(--space-3) var(--space-4); background: var(--pay); color: var(--chalk); border-radius: var(--radius-field); text-decoration: none; gap: var(--space-2); }
   .two { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-items: start; }
   .frame { position: relative; display: grid; place-items: center; justify-self: center; overflow: hidden; width: 44%; aspect-ratio: 9 / 16; border-radius: var(--radius-drop); background: var(--felt-raised); color: var(--sage); }
   .wide .frame { width: 100%; aspect-ratio: 16 / 9; }

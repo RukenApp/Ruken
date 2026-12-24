@@ -1059,3 +1059,7 @@ These have no journey on purpose, because each would change the books that every
 
 - The Studio tile, private clip totals, Delete and Unlink after the gates close are covered by `tests/features/creators/own.pg.ts`.
 - Each clip state, empty lists, long names, keyboard and gamepad are covered by `tests/stories/creator-studio.pw.ts`.
+- `tests/journeys/creators/post.pw.ts` › `keys only: pick a game, write during upload and see the checked clip`
+- `tests/journeys/creators/post.pw.ts` › `pad only: replace a sent-back clip on the same post and keep its words`
+- `tests/journeys/creators/post.pw.ts` › `a break is visible before a game or a file can be picked`
+- `tests/journeys/creators/post.pw.ts` › `reject size and length before upload, stop, then retry after losing the connection`

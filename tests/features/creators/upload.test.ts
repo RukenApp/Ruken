@@ -2,6 +2,7 @@ import { expect, it } from "bun:test";
 import { GET, POST } from "../../../src/routes/api/creators/posts/+server.ts";
 import { PUT as words } from "../../../src/routes/api/creators/posts/[post=id]/+server.ts";
 import { PUT as file } from "../../../src/routes/api/creators/posts/[post=id]/file/+server.ts";
+import { load } from "../../../src/routes/studio/creator/post/+page.server.ts";
 
 const url = new URL("https://ruken.test");
 function event(production: boolean, body: unknown, origin = url.origin) {
@@ -10,6 +11,7 @@ function event(production: boolean, body: unknown, origin = url.origin) {
 }
 
 it("with uploads shut even the game's search and a signed-in creator's own writes are missing", async () => {
+  await expect(Promise.resolve(load(event(true, {})))).rejects.toMatchObject({ status: 404 });
   for (const route of [GET, POST, file, words]) {
     const answer = await route(event(true, { says: "hello", send: true }));
     expect([answer.status, answer.headers.get("cache-control"), await answer.text()]).toEqual([404, "no-store", ""]);

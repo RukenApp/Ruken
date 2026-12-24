@@ -40,3 +40,4 @@ export { default as FansPage } from "./money/FansPage.svelte";
 export { default as FansCard } from "./money/FansCard.svelte";
 export { default as CreatorHome } from "./creator/CreatorHome.svelte";
 export { default as ClipPage } from "./creator/ClipPage.svelte";
+export { default as PostSteps } from "./creator/PostSteps.svelte";
