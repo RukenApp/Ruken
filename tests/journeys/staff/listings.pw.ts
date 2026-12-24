@@ -112,7 +112,7 @@ test("a checker earns an achievement in the game and sends it back with why", as
     await send.click();
     await expect(card.getByRole("alert")).toHaveText("Pick a reason.");
     await card.getByRole("switch", { name: "It doesn't say how to earn it." }).click();
-    await card.getByRole("textbox").fill("Which water?");
+    await card.getByRole("textbox", { name: "Tell the maker more" }).fill("Which water?");
     await send.click();
     await waitForState(staff(page), "decided");
     await expect(staff(page).getByRole("status")).toHaveText("Sent back. We told the maker.");

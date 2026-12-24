@@ -331,7 +331,7 @@ export function checksRepository(clock: Clock, db = prisma()) {
       const { kind, gameId, code, version, sentAt, press } = await answering(tx, by, id, call.version);
       // A person plays everything that gets in.
       if (call.decision === "accepted") {
-        if (!await hasPlayable(tx, gameId)) throw new GameError(pickSellingWords("en").check.noGame, 409);
+        if (!await hasPlayable(tx, gameId)) throw new GameError(pickSellingWords("en").check.noGame);
         if (!await playedBy(tx, by.actorId, sentAt, gameId, id)) throw new GameError(pickMakerWords("en").checks.unplayed);
       }
       const reasons = call.decision === "sent_back" ? call.reasons : [], note = call.decision === "sent_back" && call.note?.trim() || null;

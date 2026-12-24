@@ -350,6 +350,16 @@ for (const [name, why] of [["season over", "This season is already over."], ["no
     await expect(page.getByRole("button", { name: "Play it yourself" })).toHaveCount(name === "no game" ? 0 : 1);
   });
 
+test("an extra whose game lost its last version meanwhile says why it can't go in, and can still be sent back", async ({ page }) => {
+  const says = "There's no version of this game to play, so it can't go in yet. Send it back, or wait for the game's files.";
+  await page.route("**/api/staff/listings/*", route => route.fulfill({ status: 400, json: { says } }));
+  await open(page, "ListingCase extra");
+  await page.getByRole("button", { name: "Let it in" }).click();
+  await expect(page.getByRole("alert")).toHaveText(says);
+  await page.getByRole("button", { name: "Send it back" }).click();
+  await expect(page.getByRole("dialog").getByRole("textbox", { name: "Tell the maker more" })).toBeVisible();
+});
+
 test("a changed extra shows its new price beside the one in the store", async ({ page }) => {
   await open(page, "ListingCase change");
   const tile = (title: string) => page.locator("[data-listing] .tile").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
@@ -387,7 +397,7 @@ test("an extra its maker changed meanwhile says so, and takes no other press", a
   await send.click();
   await expect(card.getByRole("alert")).toHaveText("Say what's wrong in your own words.");
   expect(sent).toEqual([]);
-  await card.getByRole("textbox").fill("The clouds are missing.");
+  await card.getByRole("textbox", { name: "Tell the maker more" }).fill("The clouds are missing.");
   await send.click();
   await expect(card).toHaveCount(0);
   await expect(page.getByRole("status")).toHaveText(says);

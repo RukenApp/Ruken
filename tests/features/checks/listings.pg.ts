@@ -343,7 +343,7 @@ it("never puts a changed price out under a version that is out, or a lower one",
 it("refuses a yes to a season that is over in Chicago, which staff can send back", async () => {
   const season = (day: string) => extra({ kind: "pass", lastDay: new Date(day + "T00:00:00Z") });
   const over = await season("2026-12-19"), before = await kept();
-  await expect(decide(over.id, yes())).rejects.toMatchObject({ status: 409, message: "This season is already over. Send it back so its maker can pick a new last day." });
+  await expect(decide(over.id, yes())).rejects.toMatchObject({ status: 400, message: "This season is already over. Send it back so its maker can pick a new last day." });
   expect(await kept()).toBe(before);
   expect(await decide(over.id, no(["something_else"], "Pick a new last day."))).toEqual({ says: "Sent back. We told the maker." });
 
@@ -358,7 +358,7 @@ it("refuses a yes to a season that is over in Chicago, which staff can send back
 it("lets nothing in that nobody can play, and still sends it back", async () => {
   const where = { id: gameId }, { state, livePullId, pendingPullId, pendingSince, pullProblem } = await db.game.findUniqueOrThrow({ where });
   const waiting = { state: "waiting", livePullId: null, pendingPullId: livePullId, pendingSince: at, pullProblem: null } as const;
-  const refused = { status: 409, message: "There's no version of this game to play, so it can't go in yet. Send it back, or wait for the game's files." };
+  const refused = { status: 400, message: "There's no version of this game to play, so it can't go in yet. Send it back, or wait for the game's files." };
   const drafts = [await extra(), await award()], back = [await extra(), await award()];
   try {
     for (const nothing of [{ pendingPullId: null }, { pendingSince: null }, { pullProblem: "Add your game's files first." }]) {
