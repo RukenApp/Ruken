@@ -454,6 +454,15 @@ export async function playerNumbers(gameId: string, start: Date, end: Date, incl
   return row!;
 }
 
+/**
+ * Whether a person can play a version of a game: the live one, or one that waits for a check and was copied whole. Whoever calls
+ * holds the game. An extra or an achievement is sent, and let in, only while this is so.
+ */
+export async function hasPlayable(tx: Prisma.TransactionClient, id: string) {
+  const waiting = { pendingPullId: { not: null }, pendingSince: { not: null }, pullProblem: null };
+  return !!await tx.game.count({ where: { id, OR: [{ livePullId: { not: null } }, waiting] } });
+}
+
 // The maker's list and single-game read use the same effective review, never a decision held for Friday.
 export function v1MakerGames(makerUserId: string, slug?: string) {
   const first = { where: { position: 0 }, select: { shape: true, bytes: true } };
