@@ -80,7 +80,7 @@ model LockedPostDeleted {
 /// SQL: CHECKs "FanClip_round_check" (never over `uploads`, and 0 only with no file), "FanClip_says_check" (100 letters), "FanClip_failed_check"
 /// (a short word), "FanClip_bytes_check" (95 MB), "FanClip_durationMs_check" (15 to 60.5 seconds) and "FanClip_sizes_check" (the sizes there are,
 /// and some once encoded); triggers "FanClip_of_clip" (never for a stream) and "FanClip_changes" (the file and the words only change in a draft
-/// or once sent back or failed, and the file only with its number).
+/// or once sent back or failed, the file only with its number, and the words only while the clip that is here was never sent).
 model FanClip {
   postId     String    @id
   /// How many uploads of this post have started. Each takes the next number then, and it is in its file's key, so no two write to one place.
@@ -117,6 +117,7 @@ model FanClipSent {
   clip FanClip @relation(fields: [postId], references: [postId], onDelete: Restrict)
 
   @@id([postId, round])
+  @@unique([postId, at])
   @@index([at])
 }
 
