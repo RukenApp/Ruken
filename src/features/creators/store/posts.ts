@@ -32,7 +32,7 @@ type Row = Omit<PostRows, "creator" | "game"> & PostRows["game"] & { creatorId: 
 /** Both showing and starting a post apply the same rule about a reporter's last answer and repeats. */
 export const openHarmOn = (ids: Prisma.Sql) => Prisma.sql`coalesce((SELECT json_agg(json_build_object(
     'last', (SELECT b."closedAs" FROM "CreatorReport" b WHERE b."userId" = r."userId" AND b.reason = 'child' AND b."closedAs" <> 'gone'
-      ORDER BY b."closedAt" DESC LIMIT 1),
+      ORDER BY b."closedAt" DESC, b."id" DESC LIMIT 1),
     'again', EXISTS (SELECT 1 FROM "CreatorReport" b WHERE b."postId" = r."postId" AND b.reason = 'child' AND b."closedAs" <> 'gone')))
   FROM "CreatorReport" r WHERE r.reason = 'child' AND r."closedAt" IS NULL AND r."postId" = ANY(${ids})), '[]')`;
 /**

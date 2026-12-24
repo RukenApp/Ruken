@@ -97,5 +97,7 @@ test("redirects before reading cookies and sends HSTS only on public HTTPS", asy
     expect(answer.headers.get("cache-control")).toBe("private, no-store");
     expect(request.request.url).toBe("http://ruken.io" + encoded);
   }
-  expect((await visit("http://ruken.io/studio/creator/streams")).headers.get("cache-control")).toBe("private, no-store");
+  for (const path of ["/studio/creator", "/studio/creator/", "/studio/creator/streams"])
+    expect((await visit("http://ruken.io" + path)).headers.get("cache-control")).toBe("private, no-store");
+  expect((await visit("http://ruken.io/studio/creators")).headers.has("cache-control")).toBeFalse();
 });

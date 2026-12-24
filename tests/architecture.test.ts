@@ -458,7 +458,23 @@ it("imports UI components directly, never through the folder or index", () => {
 it("checks address shapes before queries and requires a strict Origin check on each browser API mutation", () => {
   // sendBeacon authenticates a beat only with the play token in its body.
   const beat = "src/routes/api/play/beat/+server.ts";
-  expect(readFileSync(beat, "utf8")).not.toMatch(/\b(locals|cookies)\b/);
+  // Only the optional stream follow-up may read the viewer, inside the same-origin branch.
+  function safeBeat(source: string) {
+    const file = parse(beat, source);
+    function unsafe(node: ts.Node): boolean {
+      if (ts.isIfStatement(node) && node.expression.getText(file) === 'request.headers.get("origin") === url.origin')
+        return !!node.elseStatement && unsafe(node.elseStatement);
+      if (ts.isIdentifier(node) || ts.isStringLiteralLike(node)) return node.text === "locals";
+      return !!ts.forEachChild(node, unsafe);
+    }
+    return !/\bcookies\b/.test(source) && !unsafe(file);
+  }
+  expect(safeBeat(readFileSync(beat, "utf8"))).toBe(true);
+  const same = 'if (request.headers.get("origin") === url.origin)';
+  expect(safeBeat(`${same} use(event.locals);`)).toBe(true);
+  for (const bad of [`${same} use(event.cookies);`, `${same} ok(); else use(event.locals);`,
+    `${same} ok(); use(event["locals"]);`, 'if (request.headers.get("origin")) use(event.locals);',
+    `const { locals } = event; ${same} ok();`]) expect(safeBeat(bad), bad).toBe(false);
   const handler = /^(GET|HEAD|OPTIONS|POST|PUT|PATCH|DELETE|fallback)$/;
   const mutation = /^(POST|PUT|PATCH|DELETE|fallback)$/;
   function hasCallAwaitOrNew(node: ts.Node): boolean {

@@ -1,7 +1,7 @@
 import { gate, onAir } from "../../../../features/creators/creators.ts";
 import type { RequestHandler } from "./$types";
 
-const noStore = { "cache-control": "no-store" };
+const noStore = { "cache-control": "private, no-store" };
 export const POST: RequestHandler = async ({ request, url, locals }) => {
   if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
   if (!gate(locals.root, "/api/creators/on-air")) return new Response(null, { status: 404, headers: noStore });

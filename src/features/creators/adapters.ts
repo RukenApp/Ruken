@@ -43,7 +43,11 @@ export const promised = (place: Streams, ms = PLACE_WAIT_MS): Streams => ({
     const found = await orDown(() => place.live(ids), ms);
     return new Map(ids.map((id): [string, Live | "not-live" | "gone" | "down"] => {
       const one = found === "down" ? found : found.get(id) ?? "down";
-      return [id, typeof one === "string" ? one : isName(one.name) ? { ...one, title: titleOf(one.title) } : "down"];
+      if (typeof one === "string") return [id, one];
+      if (!isName(one.name)) return [id, "down"];
+      const { watching } = one;
+      const valid = watching !== null && Number.isInteger(watching) && watching >= 0 && watching <= 2_147_483_647;
+      return [id, { ...one, title: titleOf(one.title), watching: valid ? watching : null }];
     }));
   },
 });

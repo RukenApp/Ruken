@@ -75,6 +75,14 @@ it("never rejects, never waits long, and takes no answer for no", async () => {
   expect([...await some.live(["1", "2", "3"])]).toEqual([["1", live], ["2", "down"], ["3", "not-live"]]);
 });
 
+it("keeps zero viewers and drops counts outside a nonnegative database integer", async () => {
+  for (const watching of [null, -1, 1.5, NaN, Infinity, 2_147_483_648, 0, 42, 2_147_483_647]) {
+    const live: Live = { name: "rosa", startedAt: new Date(0), title: null, watching, grownUps: "no" };
+    const place = promised({ ...twitch, live: async () => new Map([["1", live]]) });
+    expect((await place.live(["1"])).get("1")).toEqual({ ...live, watching: watching === 0 || watching === 42 || watching === 2_147_483_647 ? watching : null });
+  }
+});
+
 it("hands on a title that the database takes, or none", async () => {
   const said = async (title: string | null) => {
     const one = (await promised({ ...twitch, live: async () => new Map<string, Live>([["1", { name: "rosa", startedAt: new Date(0), title, watching: 1, grownUps: "no" }]]) }).live(["1"])).get("1");

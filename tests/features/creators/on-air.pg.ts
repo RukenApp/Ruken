@@ -90,10 +90,20 @@ it("only the linked player gets a same-origin POST after the beat commits, nothi
   };
   const { response, locals, init, url } = await send(p.play);
   expect(response.status).toBe(307);
+  expect(response.headers.get("cache-control")).toBe("private, no-store");
   expect(response.headers.get("location")).toBe("/api/creators/on-air");
   expect(await db.playBeat.count({ where: { sessionId: p.play.session } })).toBe(1);
   const next = new URL(response.headers.get("location")!, url);
-  expect((await POST({ url: next, locals, request: new Request(next, init) } as never)).status).toBe(204);
+  const followed = await POST({ url: next, locals, request: new Request(next, init) } as never);
+  expect(followed.status).toBe(204);
+  expect(followed.headers.get("cache-control")).toBe("private, no-store");
+  const other = await p.start();
+  const foreign = await beatPage({
+    url, request: new Request(url, { ...init, headers: { origin: "https://else.test" }, body: JSON.stringify({ ...other, attentive: true }) }),
+    get locals() { throw new Error("A cross-origin beat read the viewer."); },
+  } as never);
+  expect(foreign.status).toBe(204);
+  expect(await db.playBeat.count({ where: { sessionId: other.session } })).toBe(1);
   expect((await send(p.play)).response.status).toBe(429);
   expect((await send(await p.start(), true)).response.status).toBe(204);
   expect((await send(await p.start(), false, "viewer")).response.status).toBe(204);
