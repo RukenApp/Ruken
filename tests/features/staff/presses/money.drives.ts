@@ -1,5 +1,6 @@
 import { expect } from "bun:test";
 import { addMonths, paydayOf } from "../../../../src/features/money/calendar.ts";
+import { BANK, cashAsked, ownMoney } from "../../../support/cash-out.ts";
 import { checkedMonth, closedMonth, twoBack } from "../../../support/closed-month.ts";
 import { rowKey } from "../../../../src/features/staff/staff.ts";
 import { codeApps, numbersNow, sealKey } from "../../../support/code-app.ts";
@@ -144,5 +145,32 @@ export const drives: Drive[] = [
     await db.payoutWay.deleteMany({ where: { userId: id } });
     await walletOf(db, id);
     return { params: { id }, body: { ask: true }, subject: { kind: "account", id } };
+  } },
+  // Ruken's cash-out, where it goes and what is kept back.
+  { press: "POST /api/staff/money/cash-out", action: "ask.make", room, limit: "api:staff:month:", make: async db => {
+    await ownMoney(db, 50_000);
+    await codeApps(db, ...pressers);
+    const body = { cents: 20_000, way: BANK, code: await numbersNow(), alone: false };
+    return { params: {}, body, stale: { ...body, cents: 50_001 }, subject: { kind: "cash_out", id: "ruken" }, why: "Ruken's own share.", detail: { cents: 20_000 } };
+  } },
+  { press: "PUT /api/staff/asks/[id=id]", action: "cash_out.approve", room, limit: standing, make: async db => {
+    await ownMoney(db, 50_000);
+    await codeApps(db, ...pressers);
+    return { params: { id: await cashAsked(db, "job-lead", 20_000) }, body: { do: "yes", code: await numbersNow() }, subject: { kind: "cash_out", id: "ruken" }, detail: { cents: 20_000 } };
+  } },
+  { press: "PUT /api/staff/money/way", action: "ask.make", room, limit: standing, make: async db => {
+    await ownMoney(db, 50_000);
+    await codeApps(db, "job-owner");
+    return { params: {}, body: { kind: "bank", code: await numbersNow(), alone: false }, subject: { kind: "ruken_way", id: "bank" }, why: "Where Ruken's money goes." };
+  } },
+  { press: "PUT /api/staff/asks/[id=id]", action: "cash_out.way", room, limit: standing, make: async db => {
+    await ownMoney(db, 50_000);
+    const subject = { kind: "ruken_way", id: "bank" };
+    const { id } = await db.staffAsk.create({ data: { kind: "money_way", subjectKind: subject.kind, subjectId: subject.id, why: "Where Ruken's money goes.", payload: { bank: "fake-bank:ruken", last4: "7781", first: [] }, askedById: "job-owner", askedAt: new Date() } });
+    return { params: { id }, body: { do: "yes" }, subject };
+  } },
+  { press: "PUT /api/staff/money/reserve", action: "cash_out.keep", room, limit: standing, same: true, make: async db => {
+    await ownMoney(db, 50_000);
+    return { params: {}, body: { costsCents: 60_000, backCents: 5_000 }, subject: { kind: "ruken_reserve", id: "ruken" }, detail: { costs: 60_000, back: 5_000 } };
   } },
 ];

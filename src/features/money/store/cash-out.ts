@@ -112,6 +112,12 @@ export async function cashOutStops(tx: LedgerTx, { cents, wayId }: { cents: numb
   return readyCents < BigInt(cents) ? new CashOutRefused("less", readyCents) : null;
 }
 
+/** The same of the one that waits for its second yes, by its ask. */
+export async function askStops(askId: string, heardCents: bigint): Promise<CashOutRefused | null> {
+  const db = prisma(), payout = await db.payout.findFirst({ where: { state: "ready", run: { kind: "ruken", askId, state: "asked" } }, select: { cents: true, wayId: true } });
+  return payout && cashOutStops(db, payout, heardCents);
+}
+
 /** One cash-out, in cents. `why` is why it ended with nothing sent, and `reason` why its payout wasn't. */
 export interface CashOut {
   id: string; payoutId: string; askId: string; byId: string; at: Date; cents: number; state: PayRunState; payout: PayoutState; why: string | null; reason: string | null;

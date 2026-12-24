@@ -10,6 +10,7 @@
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickMoneyDeskWords } from "../../../lib/words/moneydesk/index.ts";
   import { pickStaffWords } from "../../../lib/words/staff/index.ts";
+  import type { CashOutRow } from "../rooms/cash-out.browser.ts";
   import type { CloseRow } from "../rooms/close.browser.ts";
   import type { DisputesRow } from "../rooms/disputes.browser.ts";
   import type { FixRow } from "../rooms/fixes.browser.ts";
@@ -20,7 +21,7 @@
   import StaffPage from "../StaffPage.svelte";
   import { dayOf, dollars, monthOf } from "../views.ts";
 
-  let { view, close = null, disputes = null, fix = null, payday = null, held = null, people = null, questions = null, onback, sample }: { view: MoneyView; /** The month to close next, once there is one. */ close?: CloseRow | null; /** Null while nobody ever paid. */ disputes?: DisputesRow | null; /** The same. */ fix?: FixRow | null; /** The same. */ payday?: PaydayRow | null; /** Null for someone who can't open that room, too. */ held?: HoldsRow | null; /** Null while no month is final. */ people?: WhoPaidRow | null; /** How many wait for an answer. Null while nobody ever paid. */ questions?: number | null; onback?: () => void; /** For the catalogue: the span that is open. */ sample?: number } = $props();
+  let { view, close = null, disputes = null, fix = null, payday = null, held = null, people = null, questions = null, cashOut = null, onback, sample }: { view: MoneyView; /** The month to close next, once there is one. */ close?: CloseRow | null; /** Null while nobody ever paid. */ disputes?: DisputesRow | null; /** The same. */ fix?: FixRow | null; /** The same. */ payday?: PaydayRow | null; /** Null for someone who can't open that room, too. */ held?: HoldsRow | null; /** Null while no month is final. */ people?: WhoPaidRow | null; /** How many wait for an answer. Null while nobody ever paid. */ questions?: number | null; /** Null while nobody ever paid. */ cashOut?: CashOutRow | null; onback?: () => void; /** For the catalogue: the span that is open. */ sample?: number } = $props();
   const { locale } = getWords(), desk = pickMoneyDeskWords(locale), w = desk.ruken;
   let picked = $state(untrack(() => String(sample ?? 0)));
   const span = $derived(view.spans[Number(picked)]);
@@ -75,7 +76,7 @@
     <EmptyState icon="coin" title={w.none} line={w.noneLine} />
   {/if}
   <!-- Each money room there is to open adds its row here. -->
-  {#if close || disputes || fix || payday || held || people || questions !== null}
+  {#if close || disputes || fix || payday || held || people || questions !== null || cashOut}
     <Tile title={pickStaffWords(locale).shell.rooms}>
       <div>
         {#if close}<Row icon="bars" title={w.rooms.close(monthOf(close.month + "-15", locale))} line={closeLine(close)} href="/staff/money/close" fresh={close.state === "yours" || close.state === "due"} />{/if}
@@ -85,6 +86,7 @@
         {#if held}<Row icon="lock" title={w.rooms.held} line={heldLine(held)} href="/staff/money-held" fresh={held.ask === "yours"} />{/if}
         {#if people}<Row icon="you" title={w.rooms.people} line={people.n ? w.lines.cant(people.n, money(people.cents)) : desk.who.all} href="/staff/money/people" />{/if}
         {#if questions !== null}<Row icon="help" title={w.rooms.questions} line={questions ? w.lines.questions(questions) : w.lines.none} href="/staff/money/questions" fresh={questions > 0} />{/if}
+        {#if cashOut}<Row icon="bag" title={w.rooms.cashOut} line={cashOut.ask ? w.lines[cashOut.ask] : w.lines.ready(money(cashOut.ready))} href="/staff/money/cash-out" fresh={cashOut.ask === "yours"} />{/if}
       </div>
     </Tile>
   {/if}
