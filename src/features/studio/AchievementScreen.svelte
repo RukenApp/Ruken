@@ -66,10 +66,13 @@
   <a href={resolve(inbox ? "/make/inbox" : room)}><Icon name="back" />{inbox ? news.title : w.title}</a>
   <div class="group">
     <h1 bind:this={heading} tabindex="-1">{isNew && waits ? w.waiting(row.name) : row.name}</h1>
-    <div class="split start">
-      <StatePill kind={LOOKS[row.state][1]} word={row.words} />
-      {#if !isNew}<span class="hint">{share}</span>{/if}
-    </div>
+    <!-- One that waits says so in its heading. -->
+    {#if !(isNew && waits)}
+      <div class="split start">
+        <StatePill kind={LOOKS[row.state][1]} word={row.words} />
+        {#if !isNew && (!retired || row.percent !== null)}<span class="hint">{share}</span>{/if}
+      </div>
+    {/if}
   </div>
   {#if off}<p class="panel" data-closed>{w.gameOff}</p>{/if}
   {#if row.why && !waits}

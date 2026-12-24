@@ -94,7 +94,7 @@
   </div>
   <div class="split foot">
     {#if problem}<FieldError text={problem} />{/if}
-    <Button variant="plain" state={busy ? "disabled" : "rest"} onclick={back}>{onechange ? studio.cancel : all.back}</Button>
+    <Button variant="quiet" state={busy ? "disabled" : "rest"} onclick={back}>{onechange ? studio.cancel : all.back}</Button>
     <Button type="submit" state={busy === "save" ? "busy" : busy ? "disabled" : "rest"} busyWord={sends ? undefined : studio.saving}>{onechange ? studio.save : sends ? all.send : all.next}</Button>
   </div>
   {#if award && !onechange}<DeleteExtra {slug} id={award.id} what="achievements" off={!!busy} ongone={() => visit(room)} />{/if}

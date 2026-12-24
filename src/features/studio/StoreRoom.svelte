@@ -31,18 +31,22 @@
   }
 </script>
 
+{#snippet more()}<Button onclick={add}><Icon name="plus" size="small" />{w.store.add}</Button>{/snippet}
+
 <section class="studio rk-solid" data-store-room data-state={!extras ? "failed" : extras.length ? "ready" : "empty"}>
   <a href={resolve(base)}><Icon name="back" />{name}</a>
   <div class="split">
     <h1>{w.store.title}</h1>
-    {#if extras?.length && adds}<Button onclick={add}>{w.store.add}</Button>{/if}
+    {#if extras?.length && adds}{@render more()}{/if}
   </div>
   {#if closed}<p class="panel" data-closed={closed}>{w.store[closed]}</p>{/if}
   {#if !extras}
     <FailedState title={w.store.failed} line={w.connection} {trying} onretry={retry} />
   {:else if !extras.length}
-    <EmptyState icon="bag" title={w.store.empty} line={w.store.emptyLine} />
-    {#if adds}<div class="split middle"><Button onclick={add}>{w.store.add}</Button></div>{/if}
+    <div class="panel none">
+      <EmptyState icon="bag" title={w.store.empty} line={w.store.emptyLine} />
+      {#if adds}{@render more()}{/if}
+    </div>
   {:else}
     <p class="hint">{w.store.line(name)}</p>
     <div class="panel extras">
@@ -63,8 +67,8 @@
         </div>
       {/each}
     </div>
-    <p class="hint">{w.store.noRefunds}</p>
   {/if}
+  {#if extras}<p class="hint">{w.store.noRefunds}</p>{/if}
 </section>
 
 <style>
@@ -74,11 +78,24 @@
   .extras :global(.value) { color: var(--chalk); font: var(--weight-strong) var(--text-lg) / 1 var(--font-text); }
   .extras :global(:is(.words, .title)) { min-width: 0; }
   img { width: calc(1.6 * var(--target)); height: var(--target); object-fit: cover; border-radius: var(--radius-box); }
-  .middle { justify-content: center; }
   .said { display: block; }
+  .none { display: grid; justify-items: center; }
   .why { padding: 0 var(--space-2) var(--space-3); }
   .pills { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
+  /* As drawn: the state on the right where there is room, and under the words on a phone. */
+  @media (min-width: 37.5625rem) {
+    .extras :global(.row) { grid-template: "pic title value arrow" auto "pic said pills arrow" auto / auto minmax(0, 1fr) auto auto; gap: var(--space-1) var(--space-3); }
+    .extras :global(:is(.words, .line)) { display: contents; }
+    .extras :global(.pic) { grid-area: pic; align-self: center; }
+    .extras :global(.title) { grid-area: title; align-self: end; }
+    .extras :global(.value) { grid-area: value; justify-self: end; align-self: end; }
+    .extras :global(.arrow) { grid-area: arrow; }
+    .said { grid-area: said; align-self: start; color: var(--sage); font-size: var(--text-sm); }
+    .pills { grid-area: pills; justify-content: end; align-self: start; max-width: 13rem; margin: 0; }
+  }
   @media (max-width: 37.5rem) {
+    .split > :global(.button) { flex: 1 0 100%; }
+    .none { justify-items: stretch; }
     .extras :global(.row) { grid-template-columns: auto minmax(0, 1fr) auto; }
     .extras :global(.value) { grid-column: 2; grid-row: 2; }
     .extras :global(.arrow) { grid-column: 3; grid-row: 1; }

@@ -44,7 +44,8 @@ test("the room says who has each one, how it is earned, and where a maker goes o
   await expect(rows.nth(1)).toContainText("Secret: Moon Jump");
   await expect(rows.nth(1).locator(".rare")).toHaveText(/^Fewer than 10\s*have it$/);
   await expect(rows.nth(1)).toContainText("Hidden until a player earns it · moon-jump");
-  await expect(rows.nth(2)).toContainText("New");
+  // Nobody can earn one that waits, so it isn't "New" yet.
+  await expect(rows.nth(2)).not.toContainText("New");
   await expect(rows.nth(3)).toContainText("go on from question 2");
   await expect(rows.nth(4)).toContainText("go on from question 3");
   await expect(rows.nth(5).locator("[data-why]")).toContainText("Say which level it is in.");
@@ -52,6 +53,28 @@ test("the room says who has each one, how it is earned, and where a maker goes o
   await expect(rows.last()).toContainText("Players who have it keep it");
   // A code that can still change, and one nobody new can earn, have nothing to copy.
   expect(await rows.evaluateAll(all => all.map(one => !!one.querySelector("button.copy")))).toEqual([true, true, true, false, false, true, true, false]);
+});
+
+test("an empty room says how a game tells Ruken, as a full one does", async ({ page }) => {
+  for (const room of ["room empty", "room ready"]) {
+    await open(page, room);
+    await expect(page.getByRole("link", { name: "How your game tells Ruken" })).toHaveAttribute("href", "/make/moss-runner/kit?achievements");
+  }
+});
+
+test("one that is live on a new game is New, one that waits says so once, and a question leaves Delete clear of its foot", async ({ page }) => {
+  const screen = page.locator("[data-achievement-screen]");
+  await open(page, "achievement new to players");
+  await expect(screen).toContainText("New");
+  await open(page, "achievement waiting");
+  await expect(screen).not.toContainText("New");
+  await expect(screen.getByText(/waiting for a check/i)).toHaveCount(1);
+  await page.setViewportSize(LAYOUTS.phone.viewport);
+  for (const name of ["question name, going on", "question how", "question secret"]) {
+    await open(page, name);
+    const last = (await page.getByRole("button", { name: "Delete this achievement" }).boundingBox())!, { y } = (await page.locator(".foot").boundingBox())!;
+    expect(last.y + last.height, name).toBeLessThanOrEqual(y);
+  }
 });
 
 test("one that came back says why, and Back goes where they came from", async ({ page }) => {

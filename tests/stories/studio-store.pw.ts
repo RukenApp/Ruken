@@ -114,6 +114,43 @@ test("sends what the page showed, says when that changed, and gives the focus to
   await send.click();
   await expect(heading).toHaveText("Cave Levels is waiting for a check");
   await expect(heading).toBeFocused();
+  // Its heading says it, so nothing else does.
+  await expect(page.locator("[data-extra-screen]").getByText(/waiting for a check/i)).toHaveCount(1);
+});
+
+test("after Send the heading is clear of the top row, wherever the page was scrolled to", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 480 });
+  await open(page, "extra check and send");
+  const send = page.getByRole("button", { name: "Send for a check" }), heading = page.getByRole("heading", { level: 1 });
+  // The app's top row lies over the page's top.
+  const row = parseFloat(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--top-row-height")));
+  await page.route("**/extras/*/state", route => route.fulfill({ json: { ...(route.request().postDataJSON() as { shown: object }).shown, state: "waiting", words: "Waiting for a check" } }));
+  await send.evaluate(one => window.scrollTo(0, one.getBoundingClientRect().bottom));
+  expect((await heading.boundingBox())!.y).toBeLessThan(row);
+  await send.click();
+  await expect(heading).toBeFocused();
+  await expect.poll(async () => (await heading.boundingBox())!.y).toBeGreaterThanOrEqual(row);
+  await expect(heading).toBeInViewport({ ratio: 1 });
+});
+
+test("an answered one says nothing is missing, and an empty room says that nobody gets a refund", async ({ page }) => {
+  await open(page, "extra check and send");
+  await expect(page.locator("[data-extra-screen]")).not.toContainText("Not finished");
+  expect(await page.locator("[data-part]").evaluateAll(all => all.at(-1)!.getAttribute("data-part"))).toBe("code");
+  await expect(page.locator("[data-part=code]")).toContainText(/^\s*Code\s*cave-levels/);
+  for (const room of ["room empty", "room ready"]) {
+    await open(page, room);
+    await expect(page.locator("[data-store-room]")).toContainText("Players can't get refunds on extras, so we check each one before it goes in the store.");
+  }
+});
+
+test("on a phone what a price pays stays in view once it is picked", async ({ page }) => {
+  await page.setViewportSize(LAYOUTS.phone.viewport);
+  await open(page, "question price");
+  for (const price of ["$0.99", "$39.99"]) {
+    await page.getByRole("button", { name: price }).click();
+    await expect(page.getByText(/^You get about .* you keep 70%/)).toBeInViewport({ ratio: 1 });
+  }
 });
 
 test("one that came back says why, and Back goes to the inbox it was opened from", async ({ page }) => {
