@@ -229,8 +229,9 @@ it("makes achievements through the CLI and MCP with the same requests, asks befo
       expect(await cli(server.port!, command, code + "\n")).toBe(text + "\n");
       const reply = await call(name, args);
       expect([reply.isError, reply.content[0].text]).toEqual([false, text]);
-      const expected = { method, path, body };
-      expect(requests.splice(0)).toEqual([expected, expected]);
+      // Retiring reads first whether it is live.
+      const expected = [...(name === "retire_achievement" ? [{ method: "GET", path: base, body: null }] : []), { method, path, body }];
+      expect(requests.splice(0)).toEqual([...expected, ...expected]);
     }
     for (const [name, args] of [["retire_achievement", { code }], ["retire_achievement", { code, confirm: "pond" }], ["add_achievement", {}],
       ["add_achievement", { name: "Feet", secret: "yes" }], ["change_achievement", { code }], ["send_achievement", { code }]] as const)
