@@ -10,7 +10,7 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import pg from "pg";
 import { readdirSync, readFileSync } from "node:fs";
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { verifyPassword } from "better-auth/crypto";
 import {
   CLIPS, HELD_CLIP, FIXTURE_PASSWORD, CODE_APP_SECRET, seed, uploadSamples, PHOTO, GAMES, STUDIO_GAMES, STAFF,
@@ -608,14 +608,14 @@ describe("the preview seed, on Postgres", () => {
   it("has one member who pays, one who cancelled and one who got the money back, and nothing that runs out", async () => {
     expect((await db.query(`SELECT m."userId", m.state::text, r.cents = c.cents AS refunded, m."cancelAt" = m."currentPeriodEnd" AS cancelled
       FROM "MembershipCharge" c JOIN "PremiumMembership" m ON m."userId"=c."userId" AND NOT m."isBetaFree"
-      LEFT JOIN "MembershipRefund" r ON r."chargeId"=c.id AND r."userId"=c."userId" ORDER BY m.state`)).rows).toEqual([
+      LEFT JOIN "MembershipRefund" r ON r."chargeId"=c.id AND r."userId"=c."userId" WHERE m."userId" NOT LIKE 'seed-money-player-%' ORDER BY m.state`)).rows).toEqual([
       { userId: STORE_PEOPLE[1]!.id, state: "active", refunded: null, cancelled: null },
       { userId: STORE_PEOPLE[2]!.id, state: "canceling", refunded: null, cancelled: true },
       { userId: STORE_PEOPLE[3]!.id, state: "ended", refunded: true, cancelled: null },
     ]);
     expect((await db.query(`SELECT code FROM (SELECT code, "lastDay"::timestamptz AS ends FROM "GameExtra"
       UNION ALL SELECT code, "lastDay" FROM "ExtraDraft" UNION ALL SELECT id, "periodEnd" FROM "MembershipCharge" WHERE "userId" NOT LIKE 'seed-money-player-%'
-      UNION ALL SELECT id, "currentPeriodEnd" FROM "PremiumMembership" WHERE NOT "isBetaFree") x WHERE ends < '2099-01-01'`)).rows)
+      UNION ALL SELECT id, "currentPeriodEnd" FROM "PremiumMembership" WHERE NOT "isBetaFree" AND "userId" NOT LIKE 'seed-money-player-%') x WHERE ends < '2099-01-01'`)).rows)
       .toEqual([{ code: "season-1-pass" }]);
   });
 
@@ -637,6 +637,32 @@ describe("the preview seed, on Postgres", () => {
       lantern: 8225, wilhelmina: 5483, kite: 3059, harbor: 2749, acorn: -362, pebble: 0, ansel: 1375, bartholomew: 1375, cleo: 1374, dorian: 1374, esme: 1374,
       florian: 1374, greta: 1100, hugo: 1099, ines: 550,
     });
+  });
+
+  it("has a membership for each player who paid, over with the last days they paid for, or when the money went back", async () => {
+    const rows = (await db.query(`SELECT m."userId", m.state::text, m."currentPeriodEnd" = max(c."periodEnd") AS last, m."cancelAt" = m."currentPeriodEnd" AS cancelled, m."cancelAt" = min(r.at) AS back,
+        m."providerSubscriptionId" = s."providerSubscriptionId" AS same
+      FROM "PremiumMembership" m JOIN "MembershipStart" s ON s."userId"=m."userId" JOIN "MembershipCharge" c ON c."userId"=m."userId" LEFT JOIN "MembershipRefund" r ON r."chargeId"=c.id
+      WHERE m."userId" LIKE 'seed-money-player-%' GROUP BY m.id, s.id ORDER BY 1`)).rows;
+    expect(rows).toEqual([1, 2, 3, 4, 5, 6].map(n => ({ userId: "seed-money-player-" + n, state: "ended", last: true, cancelled: n !== 2, back: n === 2 ? true : null, same: true })));
+  });
+
+  it("asks in the shapes the staff's rooms write: a fix, a payday whose list has the hash of a real one, and two final months with their check", async () => {
+    const asks = (await db.query(`SELECT kind, "subjectKind", "subjectId", payload, "askedById", answer::text, "answeredById", "doneAlone" FROM "StaffAsk" WHERE kind LIKE 'money%' ORDER BY "askedAt", id`)).rows;
+    const both = { askedById: "seed-staff-money", answer: "yes", answeredById: "seed-staff-owner", doneAlone: false }, alone = { ...both, subjectKind: null, subjectId: null };
+    const checks = (await db.query(`SELECT id, period, "oursCents"::int AS cents FROM "MonthCheck" ORDER BY period`)).rows as { id: string; period: string; cents: number }[];
+    const final = ({ id, period, cents }: typeof checks[number]) => ({ ...both, kind: "money_final", subjectKind: "month", subjectId: period, payload: {
+      id, agrees: true, differences: [], oursCents: cents, theirsCents: cents, waitingCents: 0, waitingBackCents: 0, goneCents: 0, backCents: 0, waitingPayments: [], waitingRefunds: [], gone: [], back: [],
+    } });
+    expect(checks.map(({ period }) => period)).toEqual(["2026-08", "2026-09"]);
+    expect(asks).toEqual([final(checks[0]!), { ...alone, kind: "money_payday", payload: {} },
+      { ...alone, kind: "money_fix", payload: { makerUserId: moneyId("acorn"), cents: -1000, about: "2026-08", says: "We paid you for a sale in August that was only a test." } }, final(checks[1]!)]);
+    // The month, and then who, how much and which way: what H2's list is made of.
+    const list = ["2026-08", `["${moneyId("kite")}",4445,"${moneyId("waykite")}"]`].join("\n");
+    expect((await db.query(`SELECT "listHash" FROM "PayRun"`)).rows).toEqual([{ listHash: createHash("sha256").update(list).digest("hex") }]);
+    expect((await db.query(`SELECT "idempotencyKey" AS key, kind::text, period FROM "JournalEntry" WHERE "idempotencyKey" ~ '^(hold|payout):' ORDER BY 1`)).rows).toEqual([
+      { key: `hold:${moneyId("holdcomet")}`, kind: "correction", period: "2026-10" }, { key: `payout:${moneyId("payoutkite")}:start`, kind: "transfer", period: "2026-09" },
+    ]);
   });
 
   it("gives each studio a statement of both final months, with every kind of line the store and the pool make", async () => {

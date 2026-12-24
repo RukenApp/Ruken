@@ -217,7 +217,7 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 
 - **`sent` has to be true.** When a phone's number may have changed hands, the code goes to the person's email, and waits for help when there is none. Today `sure()` answers `sent` for all three. E2 makes it say which, so the screen never says `The 6 numbers we texted` about an email, or about nothing at all. The answer goes only to someone who is signed in, and forgot-password goes on saying the same for everyone.
 - **The email says what the code is for.** It reads `Your code to choose a new password is …` now, and the same code also says it's you before a change to how you're paid. E2 changes the line so it is true for both.
-- **A wallet's own checksum catches most typing slips.** An address with both small and capital letters carries one in its letters (EIP-55), so E2 checks it on the server, before anything is saved, and a wrong one answers `address`. One written all in small letters or all in capitals has none and is taken, so it is still shown again in full. The check needs Keccak-256, which is not the SHA3-256 that Node and Workers have. E2 writes that small hash itself, with no new dependency, and tests it on the published values of both. The addresses in `ways.pg.ts` are made up and don't pass, so they change with it. The two in `scripts/seed-money.ts` don't pass either, and stay: the seed writes them as rows, and a preview that has them keeps them.
+- **A wallet's own checksum catches most typing slips.** An address with both small and capital letters carries one in its letters (EIP-55), so E2 checks it on the server, before anything is saved, and a wrong one answers `address`. One written all in small letters or all in capitals has none and is taken, so it is still shown again in full. The check needs Keccak-256, which is not the SHA3-256 that Node and Workers have. E2 writes that small hash itself, with no new dependency, and tests it on the published values of both. The addresses in `ways.pg.ts` are made up and don't pass, so they change with it. The two in `scripts/seed-money.ts` are written all in small letters, so there is no checksum in them, and E2's form would take them.
 
 **What Unit L adds to sections 9 and 10.**
 
@@ -225,7 +225,14 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **The app's own code makes the books**: it posts, closes, fixes, shares and makes final, one month after the other, each with the date it would have had. Five things are written as rows: the month's check, because a later refund on the preview would make a real one differ; the held part and the payday, whose code doesn't exist yet; the dispute, because `store/disputes.ts` needs Svelte; and the ways to be paid. A test runs the real check on the seeded months, and holds the dispute's rows and entries to what `postDisputes()` writes.
 - **Plain Node loads it**, as the preview runs it, and a test starts it that way. So nothing it imports may reach a Svelte file, and no class it loads has a field in its constructor's parameters. `daysMissing()` moved from `store/play-days.ts` to `store/months.ts` for that. J keeps `stopSelling()` out of `store/` for the same reason.
 - **There is a person for each of the 14 states a row can make**, and they stay so: `off` is the port and no row. Six can sign in, at `(312) 555-0136` to `0141`, as Lantern (60 and 40 with Wilhelmina), Wilhelmina, Kite, Harbor (ten people), Acorn (owes) and Pebble (nothing yet). A way saved after the 10th, someone under 18 and a dispute to answer are dated 2099.
-- **The payday's ask is of the kind `money_payday`.** Whoever writes the real one uses that kind, or changes it here too, before a preview has been seeded.
+- **What the seed writes for code that comes later is what that code writes**, because the shared preview keeps the first version for good. Whoever finds that it has to be another way changes it here too, before a preview has been seeded.
+  - `listHash` of a payday is the SHA-256 of the month and then a line `["<user id>",<cents>,"<way id>"]` for each payout, those lines sorted as text, all joined by line breaks. H2's `sumUp()` makes the same.
+  - `payout:<id>:start` is of the kind `transfer`, in the open month, as H2 posts it.
+  - `hold:<id>` is of the kind `correction`, and so are `hold:<id>:paid` and `hold:<id>:fake`. I4 uses that kind.
+  - The `payload` of a `money_fix` ask is what `addFix()` takes: `makerUserId`, `cents`, `about` and `says` for a maker, and `cents` alone for the books. I5 keeps the same. It has a subject only when it settles something that doesn't fit.
+  - The payday's ask is of the kind `money_payday`, with no subject and an empty payload, because its run names it.
+  - **The ask to make a month final** is of the kind `money_final`. Its subject's kind is `month` and the subject's id is the month, as `2026-08`. Its `payload` is all that `checkMonth()` answered, with the `id` of the `MonthCheck`. I2 writes the same. The seed has one for August and one for September, asked by the Money person and agreed by the Owner.
+- **The six players who paid have a membership that ended**: one when the money went back, and the others with the last days they paid for, in November. So nobody in the seed is a member with no payment.
 - **A month going final asks the database the same number of things for 5 studios as for 500**, and a test counts them.
 
 ### What the provider's public pages say
@@ -379,9 +386,9 @@ What each reading gives, with the fake's fee:
 | The pool is shared | Dr `pool:premium:<month>`; Cr `studios:<month>` | `pool:<month>` |
 | Nobody played, or the pool is below zero | what is left moves to the next month's pool | `carry:<month>` |
 | A studio's month is shared out | Dr `studios:<month>`; Cr each person's `maker:<id>:payable` | `release:<month>:<studio>` |
-| Money is held | Dr each person's payable; Cr `held:<hold>` | `hold:<id>` |
-| It is let go | the opposite | `hold:<id>:paid` |
-| It was fake play | Dr `held:<hold>`; Cr `pool:premium:<open month>` | `hold:<id>:fake` |
+| Money is held | Dr each person's payable; Cr `held:<hold>` | `hold:<id>`, of the kind `correction` |
+| It is let go | the opposite | `hold:<id>:paid`, of the kind `correction` |
+| It was fake play | Dr `held:<hold>`; Cr `pool:premium:<open month>` | `hold:<id>:fake`, of the kind `correction` |
 | A payout starts | Dr payable; Cr `payouts:sending`, for what is sent and not what was listed (7.4) | `payout:<id>:start` |
 | The provider takes it | Dr `payouts:sending`; Cr `coinflow:held` | `payout:<id>:sent` |
 | The provider refuses it | Dr `payouts:sending`; Cr payable | `payout:<id>:refused` |
@@ -1101,7 +1108,7 @@ Three folders, after `20261225100200_slice9_membership_money`: the first two in 
 - **Unit L**: a studio of two people at 60 and 40, with two final months and one closed one; one shared by ten; two of one person each, one of whom owes; a maker with nothing yet; payments, a refund, a fix, an open share ask and a brought fan; an open dispute, a held share, August's payday with one payout still `sending`, and someone for each `payState()` a row can make. The screens of F1, E2 and the staff's rooms need them before M.
 - **Unit M**, once the code that posts them has merged: a payday with `paid`, `failed` and `returned` payouts, and a question waiting. It is September's, because August has its run. It is written once, with a mark of its own, and it leaves Kite's payout as it is.
 - **It doesn't go stale.** Its months are fixed, in the past, and it only inserts. It never makes the current month.
-- **No journey presses Final, a hold, a payday's yes, a fix or a cash-out on the shared preview.** They change the whole preview's books and can't be taken back. They are proved in Postgres tests on their own databases, and drawn in stories.
+- **No journey presses Final, a hold, a payday's yes, a fix or a cash-out on the shared preview, and none answers Kite's open ask about shares or takes it back.** They change the whole preview's books, or end the only open ask there is, and can't be undone. They are proved in Postgres tests on their own databases, and drawn in stories.
 
 ## 10. Feature architecture, layers, words, rules and security invariants
 

@@ -95,6 +95,7 @@ it("makes a month of 500 studios and 50,000 rows of play final in under 20 secon
     // One for each studio would be hundreds of trips to a database that isn't on this machine.
     const kinds = ({ asked }: typeof small) => asked.map(query => query.replace(/\s+/g, " ").slice(0, 60));
     expect(kinds(large)).toEqual(kinds(small));
+    expect(large.asked.length).toBeLessThanOrEqual(60);
   } finally { await logged.$disconnect(); }
 
   const accounts = await booksIn(db).accounts();

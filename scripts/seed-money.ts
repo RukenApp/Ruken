@@ -12,8 +12,8 @@ import { takingsOf } from "../src/features/money/adapters.ts";
 import { addDays, closesOn, finalFrom, paydayOf, startOf, toMonth, type Month } from "../src/features/money/calendar.ts";
 import { addFix, FIX_ASK } from "../src/features/money/store/fixes.ts";
 import { postPayments, postRefunds, type Counted, type MoneyDay } from "../src/features/money/store/incoming.ts";
-import { inLedger, openMonth, postEntry, type LedgerTx } from "../src/features/money/store/ledger.ts";
-import { closeMonths } from "../src/features/money/store/months.ts";
+import { inLedger, lockLedger, openMonth, postEntry, type LedgerTx } from "../src/features/money/store/ledger.ts";
+import { closeMonths, type compareMonth } from "../src/features/money/store/months.ts";
 import { answerShares, askForShares } from "../src/features/money/store/shares.ts";
 import { makeFinal } from "../src/features/money/store/statements.ts";
 import { shareOut } from "../src/features/money/sums.ts";
@@ -80,7 +80,7 @@ const SALES: readonly (readonly [month: number, day: number, extra: typeof OIL, 
 ];
 
 /** The day of the month each member pays on. Lantern brought the first two, and the second got their only payment back. */
-const PAYS_ON = [[1, 3], [2, 20], [3, 4], [4, 5], [5, 6], [6, 7]] as const, FANS: readonly number[] = [1, 2], LEFT = 2;
+const PAYS_ON = [[1, 3], [2, 20], [3, 4], [4, 5], [5, 6], [6, 7]] as const, FANS: readonly number[] = [1, 2], LEFT = 2, LEFT_AT = on(9, 12);
 /** What each member plays on three days of each month, in seconds. Nobody plays Acorn's game or Pebble's. */
 const PLAYS = [
   [1, "lantern", 3600], [1, "kite", 1800], [2, "comet", 3600], [3, "comet", 5400], [3, "harbor", 1800],
@@ -197,14 +197,22 @@ async function addMonth(tx: LedgerTx, month: 8 | 9 | 10, players: readonly { id:
 
 const close = async (month: Month) => did(`closing of ${month}`, await closeMonths(runOn(morningOf(closesOn(month)))), 1);
 
-/** Checks a month and makes it final, on its 10th. What the fake holds is what the books say, so they always agree. */
+/** What a check answers when it could say something. The ask to make its month final keeps it, so both people saw the same. */
+type Checked = Extract<Awaited<ReturnType<typeof compareMonth>>, { agrees: boolean }>;
+/** Checks a month and makes it final, on its 10th, asked by one person and agreed by another. What the fake holds is what the books say, so they always agree. */
 const finish = (month: Month) => inLedger(async tx => {
   const now = morningOf(finalFrom(month)), { _sum } = await tx.journalLine.aggregate({ where: { account: "coinflow:held" }, _sum: { amount: true } });
   const held = _sum.amount ?? 0n, entries = await tx.journalEntry.count({ where: { period: month } });
-  await tx.monthCheck.create({ data: {
+  const { id } = await tx.monthCheck.create({ select: { id: true }, data: {
     period: month, oursCents: held, theirsCents: held, waitingCents: 0n, waitingBackCents: 0n, goneCents: 0n, backCents: 0n,
     entries, differences: [], agrees: true, byId: MONEY, at: now,
   } });
+  const checked: Checked = {
+    id, agrees: true, differences: [], oursCents: Number(held), theirsCents: Number(held), waitingCents: 0, waitingBackCents: 0, goneCents: 0, backCents: 0,
+    waitingPayments: [], waitingRefunds: [], gone: [], back: [],
+  };
+  await tx.staffAsk.create({ data: { id: moneyId("askfinal" + month.replace("-", "")), kind: "money_final", subjectKind: "month", subjectId: month, why: "It agrees with the provider.",
+    payload: checked, askedById: MONEY, askedAt: now, answer: "yes", answeredById: OWNER, answeredAt: now } });
   await makeFinal(tx, month, now);
 });
 
@@ -215,15 +223,15 @@ async function share(maker: string, parts: readonly (readonly [code: string, per
   for (const code of yes) await answerShares(ask.asked, moneyId(code), "yes", clockAt(at));
 }
 
-/** August's payday. The provider said it had seen the key of Kite's payout before, and nobody can find it. */
+/** August's payday, as `buildPayday` in store/payday.ts lists it and the hourly run sets it aside. The provider said it had seen the key of Kite's payout before, and nobody can find it. */
 async function payKite(tx: LedgerTx) {
   const day = paydayOf(AUGUST), userId = moneyId("kite"), wayId = moneyId("waykite"), askId = moneyId("askpayday"), payable = `maker:${userId}:payable` as const;
   const { _sum } = await tx.journalLine.aggregate({ where: { account: payable }, _sum: { amount: true } });
   const cents = -Number(_sum.amount), approvedAt = morningOf(addDays(finalFrom(AUGUST), 1)), sendingAt = morningOf(day);
-  await tx.staffAsk.create({ data: { id: askId, kind: "money_payday", why: "August's pay.", askedById: MONEY, askedAt: approvedAt, answer: "yes", answeredById: OWNER, answeredAt: approvedAt } });
+  await tx.staffAsk.create({ data: { id: askId, kind: "money_payday", why: "August's pay.", payload: {}, askedById: MONEY, askedAt: approvedAt, answer: "yes", answeredById: OWNER, answeredAt: approvedAt } });
   await tx.payRun.create({ data: {
     id: moneyId("runaugust"), kind: "makers", period: AUGUST, state: "approved", askId, count: 1, totalCents: BigInt(cents),
-    listHash: createHash("sha256").update(JSON.stringify([[userId, cents, wayId]])).digest("hex"), startsOn: new Date(day), createdById: MONEY, createdAt: approvedAt, approvedAt,
+    listHash: createHash("sha256").update([AUGUST, JSON.stringify([userId, cents, wayId])].join("\n")).digest("hex"), startsOn: new Date(day), createdById: MONEY, createdAt: approvedAt, approvedAt,
   } });
   const id = moneyId("payoutkite");
   await tx.payout.create({ data: { id, runId: moneyId("runaugust"), userId, wayId, cents, sentCents: cents, state: "sending", sendingAt, createdAt: approvedAt } });
@@ -231,7 +239,7 @@ async function payKite(tx: LedgerTx) {
   await postEntry(tx, { key: `payout:${id}:start`, period: await openMonth(tx, SEPTEMBER), kind: "transfer", lines: [[payable, BigInt(cents)], ["payouts:sending", -BigInt(cents)]] });
 }
 
-/** What one game's plays earned in September waits, from each of the two who share it. */
+/** What one game's plays earned in September waits, from each of the two who share it. I4 posts the same entry, with this key and this kind. */
 async function holdComet(tx: LedgerTx) {
   const gameId = moneyGame("comet"), id = moneyId("holdcomet");
   const { amountCents } = await tx.poolShare.findFirstOrThrow({ where: { period: SEPTEMBER, kind: "play", gameId }, select: { amountCents: true } });
@@ -262,6 +270,8 @@ export async function seedMoney(db: PrismaClient, players: readonly { id: string
   await db.$transaction(async own => {
     // Both clients use the same schema, with different generated runtimes.
     const tx = own as unknown as LedgerTx;
+    // The preview's own job may be posting right now.
+    await lockLedger(tx);
     if (await tx.membershipCharge.count({ where: { id: chargeId(8, 1) } })) return;
     if (await tx.ledgerPeriod.count()) {
       console.log("::warning::This preview's books began without the seed's money, so none was put in.");
@@ -278,6 +288,12 @@ export async function seedMoney(db: PrismaClient, players: readonly { id: string
         return { id: moneyId("start" + player), checkoutIntentId: `seed-checkout-${userId}`, userId, provider: "fake", providerSubscriptionId: `seed-sub-${userId}`, plan: "monthly" as const, startedAt,
           ...(FANS.includes(player) && { broughtByUserId: moneyId("lantern"), arrivalPath: `/join/@${handleOf("lantern")}`, arrivedAt }) };
       }) });
+      // Their payments end in November and nobody renews them, so they all stopped by then. One stopped when the money went back.
+      await tx.premiumMembership.createMany({ data: PAYS_ON.map(([player, day]) => {
+        const { id: userId } = players[player - 1]!, currentPeriodEnd = player === LEFT ? on(9, day) : on(11, day);
+        return { id: moneyId("member" + player), userId, provider: "fake", providerSubscriptionId: `seed-sub-${userId}`, plan: "monthly" as const, state: "ended" as const, currentPeriodEnd,
+          cancelAt: player === LEFT ? LEFT_AT : currentPeriodEnd };
+      }) });
       const checked = on(9, 14);
       await tx.payoutWay.createMany({ data: WAYS.map(({ code, ...way }) => ({ id: moneyId("way" + code), userId: moneyId(code), addedAt: checked, ...way })) });
       await tx.payoutPerson.createMany({ data: WAYS.map(({ code }) => ({
@@ -290,7 +306,7 @@ export async function seedMoney(db: PrismaClient, players: readonly { id: string
       await finish(AUGUST);
 
       const september = await addMonth(tx, 9, players), refunded = chargeId(8, LEFT);
-      await tx.membershipRefund.create({ data: { id: moneyId("refund"), chargeId: refunded, userId: players[LEFT - 1]!.id, cents: 999, at: on(9, 12) } });
+      await tx.membershipRefund.create({ data: { id: moneyId("refund"), chargeId: refunded, userId: players[LEFT - 1]!.id, cents: 999, at: LEFT_AT } });
       await payKite(tx);
       did("payments of September", await postPayments(runOn(on(9, 30))), september);
       did("refund", await postRefunds(runOn(on(9, 30))), 1);
