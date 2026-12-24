@@ -857,6 +857,15 @@ export function dueDeletions(prisma: AccountDatabase, now: Date) {
   });
 }
 
+/**
+ * Starts a due purge, and answers false when the request isn't open any more, as when a sign-in undid it just now. From here on
+ * a sign-in is too late to undo it, even one that began while the wait still ran: the wait then counts as over from its first moment.
+ */
+export async function startPurge(tx: Prisma.TransactionClient, id: string, now: Date) {
+  return await tx.$executeRaw`UPDATE "DeletionRequest" SET "purgeAfter" = "requestedAt" + interval '1 millisecond'
+    WHERE id = ${id} AND "cancelledAt" IS NULL AND "purgedAt" IS NULL AND "purgeAfter" <= ${now}` === 1;
+}
+
 function removedGames(makerUserId: string) {
   return { makerUserId, state: { not: "live" as const } };
 }
@@ -864,7 +873,7 @@ function removedGames(makerUserId: string) {
 /**
  * Marks this person's games as leaving, under their locks and before any file is deleted, and answers the public id of each that is
  * off Ruken. One of those has no live files from now on, so taking back its take-down can't put it up again. And nothing that waits
- * for staff can be let in.
+ * for staff can be let in, so `waiting` answers the folder of each version that only waits on a live game.
  */
 export async function leaveGames(tx: Prisma.TransactionClient, userId: string) {
   // In the order a decision day takes them.
@@ -872,7 +881,14 @@ export async function leaveGames(tx: Prisma.TransactionClient, userId: string) {
   const removed = removedGames(userId);
   await tx.game.updateMany({ where: removed, data: { livePullId: null } });
   await tx.game.updateMany({ where: { makerUserId: userId, pendingSince: { not: null } }, data: { pendingSince: null } });
-  return (await tx.game.findMany({ where: removed, select: { publicId: true } })).map(game => game.publicId);
+  const games = await tx.game.findMany({
+    where: { makerUserId: userId }, select: { state: true, publicId: true, livePullId: true, pendingPullId: true },
+  });
+  return {
+    removed: games.filter(game => game.state !== "live").map(game => game.publicId),
+    waiting: games.filter(game => game.state === "live" && game.pendingPullId && game.pendingPullId !== game.livePullId)
+      .map(game => `files/${game.publicId}/${game.pendingPullId}/`),
+  };
 }
 
 const keyed = { select: { key: true } };
@@ -918,7 +934,7 @@ export async function accountFiles(prisma: AccountDatabase, userId: string) {
   };
 }
 
-/** `cleared` is what `leaveGames` answered, whose files are gone. It throws, and keeps nothing, if another game is off Ruken by now. */
+/** `cleared` is the removed games `leaveGames` answered, whose files are gone. It throws, and keeps nothing, if another game is off Ruken by now. */
 export function finishDeletion(prisma: AccountDatabase, id: string, userId: string, now: Date, secret: string, cleared: readonly string[] = []) {
   const removed = removedGames(userId);
   return prisma.$transaction(async (tx) => {
