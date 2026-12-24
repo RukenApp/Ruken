@@ -128,7 +128,7 @@
     {#if !young}<p class="hint">{ways.line}</p>{/if}
   </div>
   {#if form}
-    <FormFrame url={form} title={add.form} close={add.close} ondone={() => shut(true)} onclose={() => shut(false)} ondown={() => { form = ""; said = { outcome: "down" }; }} />
+    <FormFrame url={form} title={add.form} ondone={() => shut(true)} onclose={() => shut(false)} ondown={() => { form = ""; said = { outcome: "down" }; }} />
   {:else}
     {#if how.set}<p class="note" data-set><Icon name="info" /><span>{ways.set(on(how.set.day), how.set.kind === "bank" ? ways.setBank : ways.setWallet, on(how.set.from))}</span></p>{/if}
     <div class="stack" inert={busy}>

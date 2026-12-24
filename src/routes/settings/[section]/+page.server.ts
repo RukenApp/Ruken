@@ -2,10 +2,11 @@ import { friendsSee } from "../../../features/people/people.ts";
 import { error, redirect } from "@sveltejs/kit";
 import { accountsOf, sections } from "../../../features/accounts/accounts.ts";
 import { membershipOf } from "../../../features/membership/membership.ts";
-import { lastPayOf, moneyOn } from "../../../features/money/money.ts";
+import { fansOpen, lastPayOf, moneyOn } from "../../../features/money/money.ts";
+import { pickProfileWords } from "../../../lib/words/profiles/index.ts";
 import type { PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async ({ locals, params, request, setHeaders }) => {
+export const load: PageServerLoad = async ({ locals, params, parent, request, setHeaders }) => {
   setHeaders({ "cache-control": "private, no-store" });
   const section = sections.find(part => part === params.section);
   if (!section) error(404);
@@ -14,6 +15,7 @@ export const load: PageServerLoad = async ({ locals, params, request, setHeaders
   if (section === "feed" && viewer.ageBand === "adult") redirect(303, "/settings");
   const service = accountsOf(root);
   const settings = await service.settings(viewer.userId, consent, root.placeOf(request).country);
+  if (section === "name" && settings.maker && fansOpen(root)) settings.addressNote = pickProfileWords((await parent()).languages).pageEditor.fanLink;
   if (section === "friends") settings.friends = await friendsSee(viewer.userId);
   if (section === "devices") settings.devices = {
     sessions: await service.sessions(viewer), computers: await service.computersOf(viewer.userId),

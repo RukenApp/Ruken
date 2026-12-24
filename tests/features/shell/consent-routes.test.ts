@@ -79,7 +79,7 @@ it.each([
   expect(consentRoute(id)).toBe("machine");
 });
 
-it.each(["/studio/money/pay", "/studio/money/pay/add", "/studio/money/tax", "/studio/money/shares", "/studio/money/shares/[ask=id]", "/[handle=at]/money"])("shows the consent choice in %s", id => expect(consentRoute(id)).toBe("show"));
+it.each(["/studio/money/pay", "/studio/money/pay/add", "/studio/money/tax", "/studio/money/shares", "/studio/money/shares/[ask=id]", "/studio/money/fans", "/[handle=at]/money", "/join", "/join/done", "/join/[handle=at]"])("shows the consent choice in %s", id => expect(consentRoute(id)).toBe("show"));
 
 it.each(["/settings/people", "/settings/friends", "/settings/video", "/make/page/banner", "/make/page/sections"])(
   "shows the consent choice in %s", id => expect(consentRoute(id)).toBe("show"),
@@ -91,7 +91,7 @@ it.each([
   "/staff/people/[id=id]", "/staff/first-week", "/staff/practice", "/staff/how", "/staff/how/[page]",
 ])("shows the consent choice in %s", id => expect(consentRoute(id)).toBe("show"));
 
-it.each(["/staffing", "/studios", "/newsroom", "/held/other"])("does not know %s, which only starts like a page it knows", id => {
+it.each(["/staffing", "/studios", "/newsroom", "/held/other", "/joined"])("does not know %s, which only starts like a page it knows", id => {
   expect(consentRoute(id)).toBeUndefined();
 });
 

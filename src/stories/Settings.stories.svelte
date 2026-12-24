@@ -7,6 +7,7 @@
   import { VideoQuality } from "../features/you/you.browser.ts";
   import { pickPeopleWords } from "../lib/words/people/index.ts";
   import { pickMakerWords } from "../lib/words/maker/index.ts";
+  import { pickProfileWords } from "../lib/words/profiles/index.ts";
   import { pickStoreWords } from "../lib/words/store/index.ts";
   import { words } from "../lib/words/en.ts";
   import AppShell from "../lib/ui/AppShell.svelte";
@@ -48,6 +49,7 @@
 <Story asChild name="settings deleting, others share"><AppShell><SettingsScreen {visit} settings={{...settings, deleting: true}}>{#snippet lastPay(day: string)}<LastPayLines lastPay={{ cents: null, way: "nothing", sharers: true, late: true }} {day} asked />{/snippet}</SettingsScreen></AppShell></Story>
 <Story asChild name="settings kept"><AppShell><SettingsScreen {visit} {settings} gamesLabel={studio.add} kept /></AppShell></Story>
 <Story asChild name="sname"><AppShell><SettingsScreen {visit} {settings} section="name" /></AppShell></Story>
+<Story asChild name="sname, with a fan link"><AppShell><SettingsScreen {visit} settings={{...settings, addressNote: pickProfileWords().pageEditor.fanLink}} section="name" /></AppShell></Story>
 <Story asChild name="sphone sppw"><AppShell><SettingsScreen {visit} {settings} section="phone" /></AppShell></Story>
 <Story asChild name="sphone"><AppShell><SettingsScreen {visit} {settings} section="phone" sample="phone" /></AppShell></Story>
 <Story asChild name="scode"><AppShell><SettingsScreen {visit} {settings} section="phone" sample="confirm" /></AppShell></Story>

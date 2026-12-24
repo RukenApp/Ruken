@@ -14,6 +14,7 @@ const STATE: Record<string, [state: string, pay: string | null]> = {
   "only an ask, answered": ["nothing", null], "asks, one of them answered": ["coming", "ready"], "sent, and not there after its payday": ["owed", "nothing"], "paid, but for a part that is held": ["owed", "nothing"], "paid, but for a part that went back": ["owed", "nothing"],
   "suspended, nothing yet": ["nothing", "suspended"], "under-18, while payday is paused": ["paused", "under-18"],
   "under-18, nothing yet": ["nothing", "nothing"], "shares asked": ["coming", "ready"], "shares that start next month": ["coming", "ready"], "two studios, long names and ten people": ["coming", "ready"],
+  "nothing yet, with a link for fans": ["nothing", "nothing"], "with fans": ["coming", "ready"], "with fans, and a share in someone else's studio": ["coming", "ready"],
 };
 const PAY = ["suspended", "in-flight", "owes", "under-18", "no-way", "bank-no", "confirm", "checking", "check-no", "tax", "next-time", "small", "pay-no"];
 
@@ -97,6 +98,25 @@ test("an ask that was answered no longer stands first", async ({ page }) => {
   // The studio is before it.
   expect(await page.evaluate(() => [...document.querySelectorAll("[data-asks], [data-studio]")].map(one => one.hasAttribute("data-asks")))).toEqual([true, false, true]);
   await expect(page.locator("[data-asks] a").last()).toHaveAttribute("href", "/studio/money/shares/" + "b".repeat(24));
+});
+
+test("has the link for fans under the maker's own studio, and nowhere without one", async ({ page }) => {
+  const card = page.locator("[data-fans]");
+  await open(page, "with fans");
+  await expect(card).toContainText(/Fans you brought\s*4 · $8\.80 in November 2026/);
+  await expect(card.getByRole("heading", { level: 2, name: "Bring a fan" })).toBeVisible();
+  // As drawn: how they're paid, the link, and then the statements.
+  expect(await page.locator("[data-studio] h2").allTextContents()).toEqual(["Who gets a share", "How you're paid", "Bring a fan", "Statements"]);
+  await open(page, "with fans, and a share in someone else's studio");
+  await expect(card).toHaveCount(1);
+  await expect(page.locator("[data-studio]").first().getByRole("heading", { level: 3, name: "Bring a fan" })).toBeVisible();
+  await open(page, "nothing yet, with a link for fans");
+  await expect(card.getByRole("button", { name: "Your link", exact: true })).toBeVisible();
+  await expect(card).not.toContainText("$");
+  for (const name of ["nothing yet", "coming", "off, with shares and an ask"]) {
+    await open(page, name);
+    await expect(money(page), name).not.toContainText(/\bfans?\b/i);
+  }
 });
 
 test("two studios' statements have links of their own", async ({ page }) => {

@@ -25,6 +25,7 @@
 <Story asChild name="HowWeChoose, later"><main><PublicFrame path="/how-we-choose" signedIn={false}><HowWeChoose {notes} aiFirst /></PublicFrame></main></Story>
 <Story asChild name="ForMakers, today"><main><PublicFrame path="/for-makers" signedIn={false}><ForMakers {notes} aiFirst={false} /></PublicFrame></main></Story>
 <Story asChild name="ForMakers, later"><main><PublicFrame path="/for-makers" signedIn={false}><ForMakers {notes} aiFirst /></PublicFrame></main></Story>
+<Story asChild name="ForMakers, with fans"><main><PublicFrame path="/for-makers" signedIn={false}><ForMakers {notes} fans /></PublicFrame></main></Story>
 <Story asChild name="ForMakers, signed in"><main><PublicFrame path="/for-makers" signedIn><ForMakers {notes} /></PublicFrame></main></Story>
 
 <Story asChild name="HowMakersArePaid"><main><PublicFrame path="/how-makers-are-paid" signedIn={false}><HowMakersArePaid /></PublicFrame></main></Story>

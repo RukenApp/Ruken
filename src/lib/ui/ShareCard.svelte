@@ -24,6 +24,7 @@
     name,
     link,
     friends = [],
+    linkAlone = false,
     signedIn = true,
     picked = $bindable([]),
     view = $bindable("share"),
@@ -45,6 +46,8 @@
     name: string;
     link: string;
     friends?: Friend[];
+    /** It isn't something to send to friends on Ruken, so the card says nothing of them. */
+    linkAlone?: boolean;
     signedIn?: boolean;
     picked?: string[];
     view?: View;
@@ -157,7 +160,7 @@
       {:else if !signedIn}
         <p>{s.linkOnly}</p>
       {:else if friends.length === 0}
-        <p>{s.noFriends}</p>
+        {#if !linkAlone}<p>{s.noFriends}</p>{/if}
         <p>{s.linkOnly}</p>
       {:else}
         <p>{pick}</p>

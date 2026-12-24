@@ -73,6 +73,8 @@ export const words = {
       `Half of every membership goes to makers, shared by how long people play. ${paysToday}`,
     ],
     fees: `${feesFirst} ${ownGames}`,
+    /** The owner's own line (2026-12-12), only where makers have links that bring them fans. */
+    fan: "Bring a fan, and for their first 12 months half of their makers' share is yours, whatever they play.",
     seePaid: "See how makers are paid",
     how: "How to send a game in",
     join: { title: "Join Ruken", detail: "With a US or Canadian phone number. It's free." },

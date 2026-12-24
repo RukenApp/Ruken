@@ -6,5 +6,5 @@
 </script>
 
 {#key data.room}
-  <PageRoom profile={data.profile} room={data.room} themes={data.themes} />
+  <PageRoom profile={data.profile} room={data.room} themes={data.themes} fans={data.fans} />
 {/key}

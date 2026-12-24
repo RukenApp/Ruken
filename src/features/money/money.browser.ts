@@ -10,5 +10,6 @@ export { broughtCents, canTick, heldCents, HOLD_REASONS, tickedCents, type HoldR
 export type { LastPay } from "./last-pay.ts";
 export { default as LastPayLines } from "./LastPayLines.svelte";
 export type * from "./shares.ts";
+export type { Fans } from "./fans.ts";
 export { FRESH_A_DAY, typedHandle } from "./shares.ts";
 export { default as SplitPage } from "./SplitPage.svelte";

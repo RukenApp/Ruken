@@ -223,7 +223,7 @@ export const words = {
     title: "Where should we pay you?", done: "Where we pay you", bank: "A bank", wallet: "A USDC wallet",
     bankLine: "Coinflow does the paying and keeps your bank details. We keep the last 4 numbers and your bank's country.", form: "Coinflow's form for your bank",
     // The bank's numbers are typed on Coinflow's own page, which opens inside ours.
-    formLine: "You type your bank details in Coinflow's form. It checks who you are there too.", open: "Open Coinflow's form", opening: "Opening", close: "Close the form", down: "Coinflow's form didn't load. " + connection,
+    formLine: "You type your bank details in Coinflow's form. It checks who you are there too.", open: "Open Coinflow's form", opening: "Opening", close: "Close the form", noPad: "You can't use a gamepad in this form. Use touch, a mouse or a keyboard.", down: "Coinflow's form didn't load. " + connection,
     checking: "Coinflow is checking", unfinished: "Coinflow's form isn't finished, so no bank was saved. Open it again when you're ready.",
     // The form was finished, and then Coinflow couldn't be asked which bank it was.
     notSaved: "We couldn't reach Coinflow, so your bank isn't saved yet. Try again.",
@@ -265,8 +265,8 @@ export const words = {
     title: "Bring a fan", go: "Your link",
     line: (studio: string) => `When someone joins Ruken from your link, half of what they add to the makers' pool comes to ${studio} for 12 months, whatever they play.`,
     row: "Share your link.", beta: "Fans who join now count from their first payment.",
-    link: "Your link", share: "Share your link", shareName: "your link", address: (handle: string) => `ruken.io/join/@${handle}`,
-    none: "No fans yet", noneLine: "Put your link where your players are: your itch.io page, your videos, your posts.", noGame: "Your link works once a game of yours is out.",
+    link: "Your link", share: "Share your link", shareName: "your link", message: (studio: string) => `Join Ruken from ${studio}'s link`, address: (handle: string) => `ruken.io/join/@${handle}`,
+    none: "No fans yet", noneLine: "Put your link where your players are: your itch.io page, your videos, your posts.", noGame: "Your link works once a game of yours is out and your own page is up.",
     brought: "Fans you brought", count: fans, from: "joined from your link", inMonth: (amount: string, month: string) => `${amount} in ${month}`, months: "Month by month",
     ends: "First fan's 12 months end", ended: (n: number) => n === 1 ? "Still counting · 1 fan's 12 months ended" : `Still counting · ${n.toLocaleString("en-US")} fans' 12 months ended`,
     rule: "It comes from the makers' pool, never from the fan. Someone who was already a member doesn't count.", who: "You see how many joined, never who.",

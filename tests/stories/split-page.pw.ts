@@ -50,3 +50,11 @@ test("says that nobody pays yet, until someone can be paid", async ({ page }) =>
   await open(page, "once people are paid");
   await expect(today).toHaveCount(0);
 });
+
+test("says what a studio that brings someone gets, only where it can", async ({ page }) => {
+  const line = split(page).getByText("A studio that brings someone new to Ruken gets half of what that member adds to the pool, for 12 months.", { exact: true });
+  await open(page, "two people");
+  await expect(line).toHaveCount(0);
+  await open(page, "once makers can bring fans");
+  await expect(line).toBeVisible();
+});

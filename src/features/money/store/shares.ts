@@ -302,7 +302,7 @@ export async function shareAskFor(askId: string, viewerId: string, clock: Clock 
   })) };
 }
 
-const makes = { some: { state: { not: "thrown_away" } } } satisfies Prisma.GameListRelationFilter;
+export const makes = { some: { state: { not: "thrown_away" } } } satisfies Prisma.GameListRelationFilter;
 const partsOf = { orderBy: { userId: "asc" }, select: { userId: true, percent: true, answer: true, user: { select: { status: true } } } } satisfies Prisma.ShareAsk$partsArgs;
 /** How long the maker's card says that their last ask is over. */
 const SAID_FOR = 30 * 24 * 60 * 60_000;
@@ -390,7 +390,7 @@ export async function sharesOnMoney(userId: string, open: boolean, clock: Clock 
 }
 
 /** A maker with a game out, whose page is up. */
-const hasSplitPage = (clock: Clock) => ({ status: "active", makerPage: { listed: true },
+export const hasSplitPage = (clock: Clock) => ({ status: "active", makerPage: { listed: true },
   games: { some: { state: "live", OR: [{ releasedAt: null }, { releasedAt: { lte: new Date(clock.epochMs()) } }] } } }) satisfies Prisma.UserWhereInput;
 
 /**
