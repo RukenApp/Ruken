@@ -314,6 +314,29 @@ it("rounds by person across games and keeps the player anonymous after the tap a
   for (const who of people) expect(JSON.stringify(row)).not.toContain(`"${who}"`);
 });
 
+it("covering a refund from a fake hold never makes another player's paid earnings holdable again", async () => {
+  await earned(2);
+  // The last player and charge belong together. Hold that player and send the other player's entire part.
+  const id = await hold(188, [player], 376);
+  await ledger(async tx => postEntry(tx, { key: "payout:second:start", period: await openMonth(tx, APRIL), kind: "correction",
+    lines: [[`maker:${creator}:payable`, 188n], ["payouts:sending", -188n]] }));
+  await refund();
+  await finish(APRIL);
+  await end(id, "fake");
+  expect(await owed(creator)).toBe(0);
+
+  const other = await books.person(), theirs = await books.game(other);
+  await shared(db, other, MAY, { [other]: 20, [creator]: 80 });
+  await books.sale(theirs, other, at(MAY).toISOString());
+  await asRequest(db, () => postPayments(moneyDay(takingsSaying(), at(addMonths(MAY, 1), 10))));
+  await finish(MAY);
+  expect(await owed(creator)).toBeGreaterThan(0);
+  await ledger(async tx => {
+    expect(await creatorMonth(tx, creator, maker, MARCH)).toMatchObject({ owed: 0 });
+    expect(await holdCreator(tx, { studio: maker, creator, month: MARCH, people: null, says: "plays", owed: 0 }, "staff", at(addMonths(MAY, 1)))).toBe("sent");
+  });
+});
+
 for (const paidOut of [1, 314]) {
   it(`takes no more than is left after ${paidOut} cents went out, ties by lower player id`, async () => {
     await earned(3);

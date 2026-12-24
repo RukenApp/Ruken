@@ -30,9 +30,11 @@ async function owedBy(tx: LedgerTx, people: readonly string[]) {
   const holds = new Map(held.map(({ id, period, studioUserId, creator }) => [id, ofMonth(period, creator?.studioUserId ?? studioUserId, !!creator)]));
   /** A hold comes off the month it is of, and goes back to it. What is of no month is only in the sum. */
   function lineOf(key: string, amount: bigint): OwedLine {
-    const [kind, id = "", studio = ""] = key.split(":"), cents = -amount;
+    const [kind, id = "", part = ""] = key.split(":"), cents = -amount;
     if (kind === "payout") return { payout: id, cents };
-    return { of: kind === "release" || kind === "creators" ? ofMonth(id, studio, kind === "creators") : holds.get(id) ?? "", cents };
+    // Covering a refund from a fake hold clears the balance without reopening the original month.
+    return { of: kind === "release" || kind === "creators" ? ofMonth(id, part, kind === "creators")
+      : kind === "hold" && part === "fake" ? "" : holds.get(id) ?? "", cents };
   }
   const lines = Map.groupBy(rows, ({ account }) => accounts.get(account)!);
   return new Map(people.map(userId => [userId, stillOwed((lines.get(userId) ?? []).map(({ amount, entry }) => lineOf(entry.idempotencyKey, amount)))]));
@@ -208,6 +210,9 @@ async function conflictsFor(tx: LedgerTx, sources: { studioUserId: string; perio
 export async function creatorConflicts(tx: LedgerTx, creator: string, studio: string, period: string, now: Date) {
   return (await conflictsFor(tx, [{ studioUserId: studio, period }], now))(creator, studio, period);
 }
+
+export const creatorConflictsNow = (creator: string, studio: string, month: Month, now: Date) =>
+  creatorConflicts(prisma(), creator, studio, month, now);
 
 export async function creatorHoldConflicts(id: string, now: Date, tx: LedgerTx = prisma()) {
   const row = await tx.moneyHold.findUnique({ where: { id }, select: { studioUserId: true, period: true, creator: creatorSelect } });

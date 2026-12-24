@@ -4,7 +4,7 @@ import { pickMoneyDeskWords } from "../../../lib/words/moneydesk/index.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { empty } from "../../actions/actions.ts";
 import { gate } from "../../creators/creators.ts";
-import { closedMonths, creatorNow, creatorsIn, gameShares, isMonth, playerWith, playsBehind, studioAt, studioNow, typedHandle, type Month } from "../../money/money.ts";
+import { closedMonths, creatorConflictsNow, creatorNow, creatorsIn, gameShares, isMonth, playerWith, playsBehind, studioAt, studioNow, typedHandle, type Month } from "../../money/money.ts";
 import { namesOf } from "../../record/record.ts";
 import { forOthers } from "../jobs.ts";
 import { atWork, nameUnder, takeWhose } from "../repository.ts";
@@ -33,14 +33,14 @@ export async function playsRoom(access: Access, asked: URLSearchParams, root: Ke
   const ids = studio && !picked && gate(root, "pool") ? await creatorsIn(studio, month) : [];
   const creator = asked.get("creator");
   if (creator && studio && ids.includes(creator)) {
-    if (forOthers(can, access.userId, [creator])) return { ...none, month, missing: false, own: true };
+    if (forOthers(can, access.userId, await creatorConflictsNow(creator, studio, month, new Date()))) return { ...none, month, missing: false, own: true };
     const pay = await creatorNow(creator, studio, month);
     if (!pay) return { ...none, month, missing: true };
     const name = await namesOf([creator, studio]), key = rowKey(staff.sealKey, month, `creator:${creator}:${studio}`);
     const players = [...Map.groupBy(pay.free, p => p.playerUserId)].map(([id, rows]) => ({
       id: key(id), made: rows[0]!.made.toISOString(), came: rows.flatMap(p => p.came ? [p.came.toISOString()] : []).sort()[0] ?? null,
       cents: rows.reduce((sum, p) => sum + p.left, 0),
-    }));
+    })).sort((a, b) => b.cents - a.cents);
     return { ...none, month, missing: false, two: true, creator: { id: creator, source: name(studio), players },
       studio: { id: studio, name: name(creator), owed: pay.owed, people: [] } };
   }
