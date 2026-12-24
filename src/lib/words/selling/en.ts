@@ -82,9 +82,16 @@ export const words = {
   },
   kit: {
     title: "Ruken kit", line: "Small pieces your game can use. Add one line, then use what you need.", guide: "Guide",
-    first: "Put it before your game's own script.", setUp: (count: number) => `${count} set up.`,
+    guideTo: (piece: string) => `Guide: ${piece}`, tile: (reports: boolean) => reports ? "Achievements, the buy card" : "The buy card, pause and sound",
+    failed: "What you set up didn't load", first: "Put it before your game's own script.", setUp: (count: number) => `${count} set up.`,
     achievements: "Your game sends one line when a player gets one.", card: "The buy card", cardLine: "Opens your store inside the game.",
     events: "Events for Numbers", eventsLine: "Tell us when a level starts and ends, to see where players stop.",
+    lines: {
+      earn: "Put this where a player earns it.", buy: "Put this on a buy button in your game. Ruken asks the player before they pay.",
+      owns: "This is true once the player has it.", event: "Put this where it happens.", stat: "Send a score or a time as a whole number.",
+      onpause: "Stop your game while paused is true.", onmute: "Turn your sound off while muted is true. Ruken shows a Sound button once your game has this line.",
+    },
+    awardCodes: "Find each achievement's code", extraCodes: "Find each extra's code", pauses: "Pause and sound",
     pause: "If your game doesn't stop when Ruken pauses it, it goes on behind the menu.",
     add: "Add one", stat: "A best score or time", event: "Something that happens", name: "What is it?",
     lower: "Lower is better", higher: "Higher is better", stop: "Stop it", stopped: "Stopped",

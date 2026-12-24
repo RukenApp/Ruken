@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { createGames, gamesRepository, ownGameOr404, type MakerGame } from "../../../src/features/games/games.ts";
-import { ACHIEVEMENTS_MAX, COVERED_SINCE, listedAchievement, makingAchievements } from "../../../src/features/kit/kit.ts";
+import { ACHIEVEMENTS_MAX, COVERED_SINCE, listedAchievement, makingAchievements, makingSignals } from "../../../src/features/kit/kit.ts";
 import { POST as studioState } from "../../../src/routes/api/make/[game]/achievements/[award=id]/state/+server.ts";
 import { load as newPage } from "../../../src/routes/make/[game]/achievements/new/+page.server.ts";
 import { load as stepPage } from "../../../src/routes/make/[game]/achievements/[award=id]/[step=awardstep]/+page.server.ts";
 import { load as onePage } from "../../../src/routes/make/[game]/achievements/[award=id]/+page.server.ts";
+import { load as kitPage } from "../../../src/routes/make/[game]/kit/+page.server.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { sendGame } from "../../support/send-game.ts";
 import { TestClock } from "../../support/test-clock.ts";
@@ -210,6 +211,19 @@ it("has no screen for one in Studio, and sends none from it, while production ke
   await expect(pages[0]!(false)).rejects.toMatchObject({ status: 303, location: `/make/${owner.slug}/achievements` });
   await expect(pages[1]!(false)).rejects.toMatchObject({ status: 303, location: `/make/${owner.slug}/achievements/${id}` });
   expect(await pages[2]!(false)).toMatchObject({ award: { id }, off: true });
+}));
+
+it("counts for the kit page what a game has, and no achievement, stat or event while production keeps none", () => inside(async () => {
+  const { owner, making } = await studio();
+  await accepted(owner, "coin-keeper");
+  await making.add({ name: "Deep dig" });
+  await makingSignals(owner, true).add({ kind: "event", name: "Level 3 done" });
+  const load = (production: boolean) => kitPage({
+    url: new URL(`https://ruken.test/make/${owner.slug}/kit?achievements`), params: { game: owner.slug }, setHeaders() {},
+    locals: { viewer: { userId: owner.makerUserId }, root: { auth: { production }, files: {} } }, request: new Request("https://ruken.test"),
+  } as never);
+  expect(await load(false)).toMatchObject({ awards: true, kit: { reports: { achievements: 1, signals: 1 }, extras: 0, closed: null, codes: { earn: "coin-keeper", event: "level-3-done" } } });
+  if (COVERED_SINCE === null) expect(await load(true)).toMatchObject({ awards: false, kit: { reports: null, extras: 0, closed: "notOpen", codes: { earn: undefined, event: undefined } } });
 }));
 
 it("sends only what Studio's page showed, and nothing while the game is off Ruken", () => inside(async () => {

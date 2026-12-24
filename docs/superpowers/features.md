@@ -696,6 +696,12 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - In production there is no room and nothing is sent until Privacy covers what players earn, only what the page showed is sent, and an answer that is the same changes nothing: `tests/features/kit/making.pg.ts`. Studio's commands ask for the page's own address, a signed-in maker and their own game first: `tests/features/kit/maker-api.test.ts`.
 - The Studio inbox's row opens the achievement: `tests/features/checks/listings.pg.ts` and `tests/stories/studio-inbox.pw.ts`.
 
+### L2b. The kit page and its guide lines
+
+- In `tests/journeys/studio/achievements.pw.ts` › `a maker adds an achievement, sends it for a check, and retires one that is live`, the Achievements room leads to the line for one that is live.
+- Every guide line runs with no kit loaded, and with it says what the page says, with a code the server takes: `tests/features/studio/kit-lines.test.ts`.
+- What is copied, one guide at a time, where Back goes, and no achievement, stat or event where no game may have them: the stories of `Studio/Kit`, checked by `tests/stories/studio-kit.pw.ts` and the catalogue. What the server counts, in production too: `tests/features/kit/making.pg.ts`.
+
 ### G. Buying from inside a game
 
 - `tests/journeys/store/extras-playing.pw.ts` › `an extra bought while playing unlocks in the game`

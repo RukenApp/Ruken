@@ -43,6 +43,7 @@
     {#if !off}<div class="split middle"><Button onclick={add}>{w.achievements.add}</Button></div>{/if}
   {:else}
     <p class="hint">{w.achievements.line}</p>
+    <a href={resolve(base + "/kit?achievements")}>{w.achievements.how}</a>
     <div class="panel awards">
       {#each awards as award (award.id)}
         {@const row = rowOf(award, w)}

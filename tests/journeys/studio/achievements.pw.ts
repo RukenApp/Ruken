@@ -16,7 +16,7 @@ test("a maker adds an achievement, sends it for a check, and retires one that is
   try {
     const { slug } = await db.game.findUniqueOrThrow({ where: { id: gameId } });
     await openApp(page, "/make/" + slug);
-    await page.getByRole("link", { name: /Achievements/ }).click();
+    await page.getByRole("link", { name: /^Achievements/ }).click();
     await waitForState(room, "empty");
     await checkPage(page);
     await button("Add an achievement").click();
@@ -50,6 +50,16 @@ test("a maker adds an achievement, sends it for a check, and retires one that is
 
     await db.gameAchievement.create({ data: { gameId, code: "coin-keeper", title: "Coin Keeper", description: "Grab 100 coins", position: 0 } });
     await page.reload();
+    await waitForState(pageRoot(page), "ready");
+    // The line the kit page gives to copy has the code that players can earn now.
+    await room.getByRole("link", { name: "How your game tells Ruken" }).click();
+    await waitForState(page.locator("[data-kit]"), "ready");
+    await waitForState(pageRoot(page), "ready");
+    await expect(page.locator("[data-guide=achievements]")).toContainText("1 set up.");
+    await expect(page.locator("[data-call=earn] code")).toHaveText('window.ruken?.earn("coin-keeper");');
+    await checkPage(page);
+    await page.getByRole("link", { name: "Achievements", exact: true }).click();
+    await waitForState(room, "ready");
     await waitForState(pageRoot(page), "ready");
     await room.getByRole("link", { name: /Coin Keeper/ }).click();
     await waitForState(one, "ready");

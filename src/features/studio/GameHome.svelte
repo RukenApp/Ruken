@@ -27,15 +27,16 @@
   let put = $state(false);
   const { locale } = getWords();
   const { rooms: r, studio: w, social } = pickMakerWords(locale);
-  const { store: selling, achievements } = pickSellingWords(locale);
+  const { store: selling, achievements, kit } = pickSellingWords(locale);
   const base = $derived("/make/" + game.slug);
   const view = $derived(game.state === "taken_down" ? "down" : game.state === "taken_off" ? "off"
     : game.state === "waiting" ? "waiting" : game.soon ? "soon" : "live");
   const sells = $derived(["bag", selling.title, !store ? selling.failed : store.closed ? selling[store.closed] : selling.tile(store.selling, store.waiting), base + "/store"] as const);
   const earns = $derived(awards === undefined ? [] : [["star", achievements.title, !awards ? achievements.failed : view === "off" ? achievements.gameOff
     : achievements.tile(awards.live, awards.waiting), base + "/achievements"]] as const);
-  /** While a new game waits, and while it is off, only its store and its achievements have something to open. */
-  const rooms = $derived(view === "waiting" || view === "off" ? [sells, ...earns] : [
+  const uses = $derived(["code", kit.title, kit.tile(awards !== undefined), base + "/kit"] as const);
+  /** While a new game waits, and while it is off, only its store, its achievements and the kit have something to open. */
+  const rooms = $derived(view === "waiting" || view === "off" ? [sells, ...earns, uses] : [
     ["edit", r.page, r.pageHint, base + "/page"],
     ["image", r.yours, r.look, "/g/" + game.slug + "?edit=1"],
     ["bars", r.numbers, r.visits, base + "/numbers"],
@@ -45,6 +46,7 @@
     ] as const : [],
     sells,
     ...earns,
+    uses,
     ["pad", r.testers, r.invite, base + "/playtesters"],
   ] as const);
 </script>
