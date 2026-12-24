@@ -46,7 +46,7 @@ test("a game's stats and events go in one report, and events only with the perso
   } finally { await member.cleanup(); }
 });
 
-test("turning Shows what people like off deletes the events games told us, on Cookies and in Settings", async ({ page, baseURL }) => {
+test("turning Shows what people like off deletes the events games told us, on Cookies, in Settings and on the cookie card", async ({ page, baseURL }) => {
   const member = await player(page);
   await catchPostHog(page.context());
   const yes = () => page.context().addCookies([{ name: "rk_consent", value: "v2.9999-12-31.01", url: baseURL! }]);
@@ -83,5 +83,29 @@ test("turning Shows what people like off deletes the events games told us, on Co
     await expect(page).toHaveURL(/\/settings$/);
     expect(await choice()).toMatch(/\.00$/);
     expect(await member.signals()).toEqual({ stats: [40], events: [] });
+
+    // Off already, Save deletes what another browser's yes left. Signed out meanwhile, it asks them to sign in.
+    await member.event();
+    await openApp(page, "/settings/cookies");
+    await page.route("**/api/me/events", route => route.fulfill({ status: 401 }), { times: 1 });
+    await save.click();
+    await expect(page.getByText(words.cookies.signInToDelete)).toBeVisible();
+    await expect(page.getByRole("button", { name: words.common.signIn, exact: true })).toBeFocused();
+    expect(await member.signals()).toEqual({ stats: [40], events: [1] });
+    // They left it there, and the next visit finishes it.
+    const finished = () => page.waitForResponse(response => new URL(response.url()).pathname === "/api/me/events" && response.status() === 204);
+    let done = finished();
+    await openApp(page, "/feed");
+    await done;
+    expect(await member.signals()).toEqual({ stats: [40], events: [] });
+
+    // A no on the card of a new browser deletes them too.
+    await member.event();
+    await openApp(page, "/feed", "unset");
+    done = finished();
+    await page.locator(".notice").getByRole("button", { name: words.cookies.save, exact: true }).click();
+    await done;
+    expect(await member.signals()).toEqual({ stats: [40], events: [] });
+    await expect.poll(() => page.evaluate(() => Object.keys(localStorage))).toEqual([]);
   } finally { await member.cleanup(); }
 });

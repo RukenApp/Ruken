@@ -33,7 +33,7 @@
 {:else}
   {#await settingsScreen() then screen}
     {#key data.settings}
-      <screen.default settings={data.settings} section={data.section} />
+      <screen.default settings={data.settings} eventsOf={data.eventsOf} section={data.section} />
     {/key}
   {/await}
 {/if}

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { prisma } from "../../lib/server/db.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
@@ -54,6 +55,8 @@ export async function countEvents(userId: string, now: number, events: { signalI
   });
 }
 
+/** What a page calls the person whose events a no deletes. A browser may keep it, so it isn't their id. */
+export const eventsMark = (userId: string) => createHash("sha256").update("events:" + userId).digest("hex").slice(0, 32);
 /** Deletes every event of a person, in every game. What they earned and their best values stay. */
 export async function forgetEvents(userId: string, clock: Clock = systemClock) {
   const key = forgottenKey(userId), lastRequest = clock.epochMs();
