@@ -183,7 +183,7 @@ test("many reports are decided at once", async ({ page }, info) => {
     await check(page);
 
     // Taken first, they are under Yours, for this person and nobody else.
-    await room.getByRole("button", { name: "I'll take it" }).click();
+    await room.getByRole("button", { name: /^I'll look at (this|these)$/ }).click();
     await said("3 are yours.");
     await room.getByRole("radio", { name: "Yours" }).click();
     await expect(room.locator("[data-report-row]")).toHaveCount(3);

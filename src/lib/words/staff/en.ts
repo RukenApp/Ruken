@@ -219,7 +219,7 @@ export const words = {
     sorted: "Most serious first. The AI looked at each one; you decide.", some: "Most serious first, as far as our AI has looked. You decide.", plain: "Most reported first, then the ones waiting longest.",
     done: "All done", noReports: "No reports to check.", noGames: "No games need a person.",
     noneYours: "Nothing is yours yet", noneYoursLine: "Look under Everything.", pick: "Pick", picked: (n: number) => `${n} picked`,
-    take: "I'll take it", taken: "It's yours.", allTaken: (n: number) => n === 1 ? "It's yours." : `${n} are yours.`, has: (name: string) => `${name} has this one. You can read it, but they answer.`,
+    take: "I'll look at these", takeOne: "I'll look at this", taken: "It's yours.", allTaken: (n: number) => n === 1 ? "It's yours." : `${n} are yours.`, has: (name: string) => `${name} has this one. You can read it, but they answer.`,
     looking: (name: string) => `${name} is looking`, own: "Someone else decides", gameAlone: "To take a game down, open it and say why.",
     again: "This one changed. Open it to see what's new.", reopen: "Open it again",
     leaveAll: "Leave them all up", downAll: "Take them all down", ownersSee: "A page's owner sees your reason.", eachLine: "Each one gets its own line in the record.",

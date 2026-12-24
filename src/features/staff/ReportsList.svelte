@@ -177,9 +177,11 @@
     </div>
   {:else if chosen.length}
     <div class="bar" bind:offsetHeight={barHeight}>
-      <b role="status">{w.picked(chosen.length)}</b>
-      <Button variant="plain" state={barState()} onclick={clear}>{shell.clear}</Button>
-      <Button variant="quiet" state={barState("take")} busyWord={shell.saving} onclick={event => { press(event); run("take", chosen); }}>{w.take}</Button>
+      <div class="picked">
+        <b role="status">{w.picked(chosen.length)}</b>
+        <Button variant="plain" state={barState()} onclick={clear}>{shell.clear}</Button>
+        <Button variant="quiet" state={barState("take")} busyWord={shell.saving} onclick={event => { press(event); run("take", chosen); }}>{chosen.length === 1 ? w.takeOne : w.take}</Button>
+      </div>
       <Button state={barState("leave")} busyWord={shell.saving} onclick={event => { press(event); ask = "leave"; }}>{leaveWord}</Button>
       {#if games}<small>{w.gameAlone}</small>
       {:else}<Button variant="quiet" state={barState("down")} busyWord={shell.saving} onclick={event => { press(event); ask = "down"; }}>{downWord}</Button>{/if}
@@ -207,6 +209,7 @@
   article b { color: var(--chalk); font-weight: var(--weight-strong); }
   article p { padding: 0 var(--space-2) var(--space-3); }
   .bar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-3) 0; background: var(--felt); }
+  .picked { display: flex; flex: 1 0 auto; align-items: center; gap: var(--space-2); }
   .bar p { flex: 1; min-width: 0; color: var(--wrong); }
   .bar b { flex: 1 0 auto; font-weight: var(--weight-strong); }
   .bar small { flex: 1 1 10rem; }
@@ -220,7 +223,6 @@
   @media (max-width: 37.5rem) {
     .bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .bar :global(button) { padding-inline: var(--space-2); }
-    .bar :global(.plain) { justify-self: end; }
-    .bar p, .bar > :global(:last-child) { grid-column: 1 / -1; }
+    .bar p, .bar small, .picked, .bar:is(:has(> p), :has(> small)) > :global(button) { grid-column: 1 / -1; }
   }
 </style>
