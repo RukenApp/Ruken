@@ -38,23 +38,24 @@ export async function checksOf(userId: string) {
   return row ?? { check: "none" as const, tax: "none" as const, taxWhere: null };
 }
 
-/** One transaction. A database error can hold the values that were being written. So none of it goes on, only which kind it was. */
-const quietly = <T>(work: (tx: Tx) => Promise<T>): Promise<T> => prisma().$transaction(work).catch((error: unknown) => {
-  const code: unknown = Object(error).code;
-  throw new Error("How someone is paid could not be saved: " + (typeof code === "string" && /^P\d{4}$/.test(code) ? code : "unknown"));
-});
-
 /**
  * One change to how someone is paid, with their account held: two presses take turns, and the purge of an account that is
  * leaving waits for this or leaves nothing for it to add. A session that was ended while the provider was asked changes nothing.
+ *
+ * A database error can hold the values that were being written. So none of it goes on, only which kind it was.
  */
-const changing = <T>({ userId, sessionId }: Payer, clock: Clock, work: (tx: Tx, now: Date) => Promise<T>): Promise<T | "gone"> => quietly(async tx => {
-  const held = await tx.$queryRaw<unknown[]>`SELECT id FROM "User" WHERE id = ${userId} AND status = 'active' FOR NO KEY UPDATE`;
-  // After the wait for the lock, so a way is as old as its save and not as its press.
-  const now = new Date(clock.epochMs());
-  if (!held.length || !await tx.session.count({ where: { id: sessionId, userId, expiresAt: { gt: now } } })) return "gone";
-  return work(tx, now);
-});
+function changing<T>({ userId, sessionId }: Payer, clock: Clock, work: (tx: Tx, now: Date) => Promise<T>): Promise<T | "gone"> {
+  return prisma().$transaction(async tx => {
+    const held = await tx.$queryRaw<unknown[]>`SELECT id FROM "User" WHERE id = ${userId} AND status = 'active' FOR NO KEY UPDATE`;
+    // After the wait for the lock, so a way is as old as its save and not as its press.
+    const now = new Date(clock.epochMs());
+    if (!held.length || !await tx.session.count({ where: { id: sessionId, userId, expiresAt: { gt: now } } })) return "gone";
+    return work(tx, now);
+  }).catch((error: unknown) => {
+    const code: unknown = Object(error).code;
+    throw new Error("How someone is paid could not be saved: " + (typeof code === "string" && /^P\d{4}$/.test(code) ? code : "unknown"));
+  });
+}
 
 /**
  * Every way of theirs, the newest first, with each row held. So a mark that is being made on one is seen here, or waits and then
@@ -105,17 +106,6 @@ export async function markWay(tx: Tx, id: string, said: { refusedAt: Date } | { 
 
 const keepCheck = (tx: Tx, userId: string, check: PersonAtProvider["check"], checkAt: Date) =>
   tx.payoutPerson.upsert({ where: { userId }, create: { userId, check, checkAt }, update: { check, checkAt } });
-
-/**
- * What the provider says now about someone's ID check, when Ruken asks by itself, as before a payday's list. There is no session then, and
- * someone who is leaving still has a last pay to come. False for an account that is gone. It holds the account, so it comes before the ledger.
- */
-export const keepCheckOf = (userId: string, check: PersonAtProvider["check"], clock: Clock): Promise<boolean> => quietly(async tx => {
-  const held = await tx.$queryRaw<unknown[]>`SELECT id FROM "User" WHERE id = ${userId} AND status <> 'deleted' FOR NO KEY UPDATE`;
-  if (!held.length) return false;
-  await keepCheck(tx, userId, check, new Date(clock.epochMs()));
-  return true;
-});
 
 /**
  * What came of a bank form: the ID check, and the bank when they gave one. The provider answers with the last bank it has, so a form that is

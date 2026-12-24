@@ -6,7 +6,7 @@ import { readPayouts, readTaxForms } from "../../../src/features/money/answers.t
 import type { Payouts, TaxForms } from "../../../src/features/money/ports.ts";
 import { toMonth } from "../../../src/features/money/calendar.ts";
 import { payState } from "../../../src/features/money/pay-state.ts";
-import { keepCheckOf, markWay, waysOf } from "../../../src/features/money/store/ways.ts";
+import { markWay, waysOf } from "../../../src/features/money/store/ways.ts";
 import { payWays } from "../../../src/features/money/ways.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { createSinkMailer } from "../../../src/lib/server/mail.ts";
@@ -435,21 +435,6 @@ it("counts tax forms on their own, twenty an hour, so looking never uses them up
   expect(await run(ways => ways.look(who))).toEqual({ outcome: "many" });
   for (let i = 0; i < 20; i++) expect(await open()).toMatchObject({ outcome: "form" });
   expect(await open()).toEqual({ outcome: "many" });
-});
-
-it("keeps an ID check that Ruken asked about by itself, also for someone who is leaving, and none for an account that is gone", async () => {
-  const one = await person(), keep = (check: "waiting" | "passed") => request(() => keepCheckOf(one.userId, check, one.clock)), kept = () => db.payoutPerson.findUnique({ where: { userId: one.userId } });
-  await db.session.deleteMany({ where: { userId: one.userId } });
-  expect(await keep("waiting")).toBe(true);
-  await db.payoutPerson.update({ where: { userId: one.userId }, data: { tax: "done" } });
-  await db.user.update({ where: { id: one.userId }, data: { status: "pending_deletion" } });
-  one.clock.advance(MINUTE);
-  expect(await keep("passed")).toBe(true);
-  expect(await kept()).toMatchObject({ check: "passed", checkAt: new Date(one.clock.epochMs()), tax: "done" });
-  await db.payoutPerson.delete({ where: { userId: one.userId } });
-  await db.user.update({ where: { id: one.userId }, data: { status: "deleted" } });
-  expect(await keep("passed")).toBe(false);
-  expect(await kept()).toBeNull();
 });
 
 it("puts no address and no token in an error or a log, even when the database does", async () => {
