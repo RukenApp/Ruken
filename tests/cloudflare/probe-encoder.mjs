@@ -2,9 +2,10 @@
 import assert from "node:assert/strict";
 import { execFileSync, fork } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 // This harness runs on stdin in the image, where the encoder lives in the working directory.
 const ladder = "./ladder.ts";
 /** @type {typeof import("../../cloudflare/encoder/ladder.ts")} */
@@ -137,7 +138,95 @@ async function fixture(port, side, upright, hasAudio, look = false) {
   }
 }
 
-const server = fork("server.ts", [], { execArgv: [], env: { ...process.env, PORT: "0" } });
+// The server finds this in place of ffmpeg. It writes down each run and its number, and hangs while the file `slow` is there.
+const watch = mkdtempSync(join(tmpdir(), "watch-")), bin = join(watch, "bin"), work = join(watch, "work"), runs = join(watch, "runs"), slow = join(watch, "slow");
+for (const dir of [bin, work]) mkdirSync(dir);
+writeFileSync(join(bin, "ffmpeg"), `#!/bin/sh
+echo "$$" >> "${runs}"
+if [ -f "${slow}" ]; then exec sleep 600; fi
+export PATH="${process.env.PATH ?? ""}"
+exec ffmpeg "$@"
+`);
+chmodSync(join(bin, "ffmpeg"), 0o755);
+
+/**
+ * How long a file says it is.
+ * @param {string} path
+ */
+const secondsOf = path => Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path], { encoding: "utf8" }));
+/**
+ * Sends one as a fan clip, and says what came back and how often ffmpeg ran for it. Nothing of it may be left, neither a file nor a program.
+ * @param {number} port
+ * @param {Uint8Array<ArrayBuffer>} clip
+ * @param {number} [limit]
+ */
+async function sendFan(port, clip, limit = 600_000) {
+  rmSync(runs, { force: true });
+  const response = await fetch(`http://127.0.0.1:${port}/encode`, {
+    method: "POST", headers: { connection: "close", "x-look": "1", "x-limit-ms": String(limit) }, body: clip,
+  });
+  const body = Buffer.from(await response.arrayBuffer()), ran = existsSync(runs) ? readFileSync(runs, "utf8").trim().split("\n").map(Number) : [];
+  for (const pid of ran) assert.throws(() => process.kill(pid, 0), { code: "ESRCH" });
+  // It cleans up once its answer has gone.
+  while (readdirSync(work).length) await sleep(20);
+  return { status: response.status, refused: response.headers.get("x-refused"), ran: ran.length, body };
+}
+
+/**
+ * The limits of a fan clip: section 3.3 of the Slice 10a spec.
+ * @param {number} port
+ */
+async function fanClips(port) {
+  const dir = mkdtempSync(join(tmpdir(), "fan-")), source = join(dir, "source.mp4");
+  /**
+   * @param {number} seconds
+   * @param {boolean} [still]
+   */
+  const made = (seconds, still = false) => {
+    ffmpeg("-f", "lavfi", "-i", still ? "color=size=320x180:rate=1" : "testsrc2=size=320x180:rate=8", ...(still ? [] : ["-f", "lavfi", "-i", "sine=sample_rate=48000"]),
+      "-t", String(seconds), "-c:v", "libx264", "-preset", "ultrafast",
+      "-metadata", "title=private-fixture", "-metadata", "location=+12.3400+056.7800/", source);
+    return readFileSync(source);
+  };
+  /**
+   * @param {string} refused
+   * @param {number} ran
+   */
+  const no = (refused, ran) => ({ status: 422, refused, ran, body: Buffer.from(refused) });
+  try {
+    const good = made(20), { status, body, ran } = await sendFan(port, good);
+    assert.deepEqual([status, ran], [200, 2]);
+    execFileSync("tar", ["-xz", "-C", dir], { input: body });
+    const facts = JSON.parse(readFileSync(join(dir, "facts.json"), "utf8")), measured = secondsOf(join(dir, "240.mp4")) * 1000;
+    // The length is that of what plays, not of what came.
+    assert.deepEqual(facts, { width: 320, height: 180, hasAudio: true, durationMs: Math.round(measured), sizes: [240] });
+    assert(Math.abs(measured - 20_000) < 200);
+    assert.equal(readdirSync(join(dir, "look")).length, 21);
+    for (const name of ["240.mp4", "poster.jpg", "look/001.jpg", "look/sound.m4a"]) for (const word of ["private-fixture", "+12.3400"])
+      assert(!readFileSync(join(dir, name)).includes(word));
+
+    assert.deepEqual(await sendFan(port, new TextEncoder().encode("This is no video.")), no("unreadable", 0));
+    assert.deepEqual(await sendFan(port, made(14)), no("too_short", 0));
+    // An hour of one still picture is small, and would keep the encoder busy for long.
+    assert.deepEqual(await sendFan(port, made(3600, true)), no("too_long", 0));
+    // This one says 30 seconds, and holds 5 minutes.
+    const lies = made(300), at = lies.lastIndexOf("mvhd");
+    lies.writeUInt32BE(lies.readUInt32BE(at + 16) * 30, at + 20);
+    writeFileSync(source, lies);
+    assert.equal(secondsOf(source), 30);
+    assert.deepEqual(await sendFan(port, lies), no("too_long", 1));
+
+    writeFileSync(slow, "");
+    assert.deepEqual(await sendFan(port, good, 5000), no("too_slow", 1));
+    rmSync(slow);
+    assert.equal((await sendFan(port, good)).status, 200);
+    console.log("Verified the limits of a fan clip");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const server = fork("server.ts", [], { execArgv: [], env: { ...process.env, PORT: "0", TMPDIR: work, PATH: bin + delimiter + (process.env.PATH ?? "") } });
 const startup = new AbortController();
 try {
   const [{ port }] = await Promise.race([
@@ -155,6 +244,9 @@ try {
   await fixture(port, 720, true, true, true);
   await fixture(port, 720, false, true, true);
   await fixture(port, 360, false, false, true);
+  // What stands in for ffmpeg is a shell script, and Windows runs none.
+  if (process.platform !== "win32") await fanClips(port);
 } finally {
   server.kill();
+  rmSync(watch, { recursive: true, force: true });
 }

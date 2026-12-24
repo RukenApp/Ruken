@@ -1,7 +1,9 @@
 import { expect, it } from "bun:test";
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { ffmpegArgs, lookArgs, versionsFor, VERSIONS } from "../../cloudflare/encoder/ladder.ts";
+import { FAN_CLIP, ffmpegArgs, lookArgs, REFUSALS, versionsFor, VERSIONS } from "../../cloudflare/encoder/ladder.ts";
+import { CLIP_LEAST_MS, CLIP_MOST_MS } from "../../src/features/creators/limits.ts";
+import { CLIP_FAILED } from "../../src/features/creators/states.ts";
 
 it("always makes 240, and caps the rest at the source short side", () => {
   for (const [side, count] of [[199, 1], [359, 1], [360, 2], [480, 3], [719, 3], [720, 4], [1080, 5], [2160, 5]] as const) {
@@ -24,6 +26,22 @@ it("uses V1 rates, buffer limits and mono only on the smallest version", () => {
   expect(values("-ac")).toEqual(["1"]);
   expect(args.indexOf("-ac")).toBeLessThan(args.indexOf("out/240.mp4"));
   expect(argsFor(360, false)).not.toContain("0:a:0");
+});
+
+it("cuts each size of a fan clip a little after the most it may have, and changes nothing else, and nothing of a maker's", () => {
+  const clip = { input: "in", outDir: "out", width: 1080, height: 1920, hasAudio: true }, whole = ffmpegArgs(clip), cut = ffmpegArgs({ ...clip, cutSeconds: FAN_CLIP.cutSeconds });
+  const isCut = (at: number) => cut[at] === "-t" && cut[at + 1] === "61";
+  expect(whole).not.toContain("-t");
+  expect(cut.filter((_, at) => !isCut(at) && !isCut(at - 1))).toEqual(whole);
+  // One for each size, and before its name, as what comes after belongs to the next.
+  const parts = cut.join(" ").split(".mp4");
+  expect(parts.map(part => part.split(" -t 61 ").length - 1)).toEqual([1, 1, 1, 1, 1, 0]);
+});
+
+it("holds a fan clip to the length that its creator reads and its row takes, and has their words for a no", () => {
+  expect(FAN_CLIP).toMatchObject({ leastMs: CLIP_LEAST_MS, mostMs: CLIP_MOST_MS });
+  expect(FAN_CLIP.cutSeconds * 1000).toBeGreaterThan(CLIP_MOST_MS);
+  expect([...REFUSALS, "ours"].sort()).toEqual([...CLIP_FAILED].sort());
 });
 
 it("rounds the long side to even and caps the first-frame poster at an even 720 or smaller", () => {
