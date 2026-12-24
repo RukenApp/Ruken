@@ -1,6 +1,7 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
   import OpeningScreen from "../features/shell/OpeningScreen.svelte";
+  import { loadLastPayLines } from "../features/money/money.browser.ts";
   import HeldPage from "../features/pages/HeldPage.svelte";
   import ParentAnswerPage from "../features/pages/ParentAnswerPage.svelte";
   import ConsentDialog from "../features/shell/ConsentDialog.svelte";
@@ -20,6 +21,8 @@
   import { privacyParts } from "../features/pages/long-read.ts";
   import { words as site } from "../lib/words/site/en.ts";
   import Stage from "./Stage.svelte";
+
+  const LastPayLines = await loadLastPayLines();
 
   // Reference: Game Pass (one message, one action). Words here are sample data a page would pass.
   const { Story } = defineMeta({ title: "Pages/Pages" });
@@ -83,7 +86,7 @@
 
 <Story asChild name="HeldPage, paused"><HeldPage {leaving} until={new Date("2026-12-29T18:00Z")} reason="scam" onhelp={() => {}} /></Story>
 <Story asChild name="HeldPage, delete asking"><HeldPage leaving={{ ...leaving, asking: true }} until={new Date("2026-12-29T18:00Z")} reason="scam" onhelp={() => {}} /></Story>
-<Story asChild name="HeldPage, delete asking, owed money"><HeldPage leaving={{ ...leaving, asking: true, lastPay: { cents: 35304, way: "cant", sharers: false, late: false } }} until={new Date("2026-12-29T18:00Z")} reason="scam" onhelp={() => {}} /></Story>
+<Story asChild name="HeldPage, delete asking, owed money"><HeldPage {LastPayLines} leaving={{ ...leaving, asking: true, lastPay: { cents: 35304, way: "cant", sharers: false, late: false } }} until={new Date("2026-12-29T18:00Z")} reason="scam" onhelp={() => {}} /></Story>
 <Story asChild name="HeldPage, closed"><HeldPage {leaving} until={null} reason="other" onhelp={() => {}} /></Story>
 <Story asChild name="HeldPage, can ask"><HeldPage {leaving} until={new Date("2026-12-29T18:00Z")} reason="scam" look="open" onhelp={() => {}} /></Story>
 <Story asChild name="HeldPage, asked"><HeldPage {leaving} until={new Date("2026-12-29T18:00Z")} reason="scam" look="asked" onhelp={() => {}} /></Story>

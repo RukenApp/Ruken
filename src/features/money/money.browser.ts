@@ -11,6 +11,7 @@ export * from "./questions.ts";
 export type * from "./news.ts";
 export type { LastPay } from "./last-pay.ts";
 export type { Searched } from "./looks.ts";
+export { default as LazyLastPayLines } from "./LazyLastPayLines.svelte";
 export const loadLastPayLines = () => import("./LastPayLines.svelte").then(module => module.default);
 export type * from "./shares.ts";
 export type { Fans } from "./fans.ts";

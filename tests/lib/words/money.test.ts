@@ -24,8 +24,14 @@ it("gives English for a language they lack, and stays out of the words every pag
   for (const key of ["statement", "shares", "payday", "cashOut"]) expect(en).not.toHaveProperty(key);
 });
 
+it("keeps secondary pages out of the money and statement words", () => {
+  const core = pickMoneyWords();
+  for (const group of ["sure", "join", "split", "inbox", "computer", "leaving", "testForm"]) expect(core).not.toHaveProperty(group);
+  expect(core.shares).not.toHaveProperty("edit");
+});
+
 it("leaves no word empty and drops no value it is given", () => {
-  for (const { at, inputs, text } of [...makers, ...staff]) {
+  for (const { at, inputs, text } of [...read(pickMoneyWords(), "money"), ...makers, ...staff]) {
     expect(text.trim(), at).not.toBe("");
     for (const input of inputs) expect(text, at).toContain(input);
   }

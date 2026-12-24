@@ -6,9 +6,20 @@
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickStoreWords } from "../../lib/words/store/index.ts";
   import { settingsScreen } from "../../features/accounts/accounts.browser.ts";
-  import { loadLastPayLines } from "../../features/money/money.browser.ts";
+  import { LazyLastPayLines } from "../../features/money/money.browser.ts";
+  import Button from "../../lib/ui/Button.svelte";
+  import Card from "../../lib/ui/Card.svelte";
+  import Spinner from "../../lib/ui/Spinner.svelte";
+  import { giveLostFocus } from "../../lib/ui/give-focus.ts";
+  import { getWords } from "../../lib/ui/words.ts";
   import type { PageProps } from "./$types";
   let { data }: PageProps = $props();
+  const words = getWords();
+  let screenTries = $state(0);
+  function retryScreen() {
+    screenTries++;
+    void giveLostFocus(() => document.querySelector<HTMLDialogElement>("dialog[open]"));
+  }
   let fromPeople = $state(false);
   afterNavigate(({ from }) => { fromPeople = from?.url.pathname === "/settings/people"; });
   const studio = $derived(pickMakerWords(data.languages).studio);
@@ -27,11 +38,24 @@
   }
 </script>
 
-{#await Promise.all([settingsScreen(), known ? loadLastPayLines() : null]) then [screen, LastPayLines]}
-  {#snippet lastPay(day: string)}{#if known && LastPayLines}<LastPayLines lastPay={known} {day} asked />{/if}{/snippet}
-  {#key data.settings}
-    <screen.default settings={data.settings} games={data.games} gamesLabel={data.games ? studio.mine : studio.add}
-      {visit} {fromPeople} membershipLabel={membership.title} membershipValue={data.free ? membership.now : undefined} peopleLabel={list.title} peopleValue={list.count(data.settings.people ?? 0)}
-      friendsLabel={pickPeopleWords(data.languages).friendsSee.title} videoLabel={video.title} videoValue={video[pickedVideoQuality()]} kept={data.kept} lastPay={known ? lastPay : undefined} />
-  {/key}
-{/await}
+{#key screenTries}
+  {#await settingsScreen()}
+    <Card open look="solid" title={words.feed.settings} onclose={() => visit("/feed")}
+      onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))}>
+      <Spinner />
+    </Card>
+  {:then screen}
+    {#snippet lastPay(day: string)}{#if known}<LazyLastPayLines lastPay={known} {day} asked />{/if}{/snippet}
+    {#key data.settings}
+      <screen.default settings={data.settings} games={data.games} gamesLabel={data.games ? studio.mine : studio.add}
+        {visit} {fromPeople} membershipLabel={membership.title} membershipValue={data.free ? membership.now : undefined} peopleLabel={list.title} peopleValue={list.count(data.settings.people ?? 0)}
+        friendsLabel={pickPeopleWords(data.languages).friendsSee.title} videoLabel={video.title} videoValue={video[pickedVideoQuality()]} kept={data.kept} lastPay={known ? lastPay : undefined} />
+    {/key}
+  {:catch}
+    <Card open look="solid" title={words.feed.settings} onclose={() => visit("/feed")}
+      onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))}>
+      <p role="alert">{words.buy.loadFailedLine}</p>
+      <Button wide onclick={retryScreen}>{words.common.tryAgain}</Button>
+    </Card>
+  {/await}
+{/key}
