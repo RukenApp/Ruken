@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, expect, it, setDefaultTimeout } from "bun:test";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { list } from "../../../src/features/you/you.ts";
+import type { AppRoot } from "../../../src/lib/server/root.ts";
 import { PUT } from "../../../src/routes/api/creators/posts/[post=id]/mark/+server.ts";
 import { POST } from "../../../src/routes/api/creators/watched/+server.ts";
 import { clipIn, creatorWorld } from "../../support/fan-clips.ts";
@@ -15,6 +17,22 @@ beforeAll(async () => {
   post = await clipIn(db, "shown");
 });
 afterAll(async () => { await database?.stop(); });
+
+it("all three collections lose and recover a hidden post without deleting the mark", async () => {
+  const reader = (production = false) => ({ auth: { production, secret: "fixture" } as AppRoot["auth"], cookie: () => null });
+  for (const [kind, tab] of [["save", "saved"], ["like", "liked"], ["repost", "reposts"]] as const) {
+    const read = (closed = false) => inside(() => list(viewer, tab, reader(closed)));
+    await inside(async () => PUT(event({ kind, on: true })));
+    try {
+      expect(await read(true)).toEqual([]);
+      expect(await read()).toMatchObject([{ post, name: "Moss Runner", creator: "creator" }]);
+      await db.fanClipsOff.create({ data: { gameId: "game", at: new Date() } });
+      try { expect(await read()).toEqual([]); }
+      finally { await db.fanClipsOff.delete({ where: { gameId: "game" } }); }
+      expect(await read()).toMatchObject([{ post }]);
+    } finally { await inside(async () => PUT(event({ kind, on: false }))); }
+  }
+});
 
 async function inside<T>(work: () => Promise<T>) {
   let answer: T;
