@@ -112,6 +112,7 @@ test("says why nobody was asked, in words that fit", async ({ page }) => {
     ["the form, someone who can't be added", "You can't add that person. Check the address."], ["the form, one of two who can't be added", "You can't add one of them. Check the addresses."],
     ["the form, someone who said no this week", "Leo said no. You can ask again on January 20."], ["the form, someone who was asked today", "You already asked Leo today. You can ask again tomorrow."], ["the form, too many new people", "You can ask 5 new people a day. Take someone out, or ask tomorrow."],
     ["the form, someone is closing their account", "Someone who shares is closing their account, so the shares can't change yet. Try again in two weeks."],
+    ["the form, the creator pool is being asked about", "You're asking everyone about the creator pool right now. Wait for their answers, or take that back first."],
   ] as const) {
     await open(page, name);
     await expect(page.getByRole("alert"), name).toHaveText(text);

@@ -36,6 +36,7 @@
 <Story asChild name="the form, someone who was asked today"><SharesPage {...page} lines={three(10)} sample={{ outcome: "today", names: ["Leo"] }} /></Story>
 <Story asChild name="the form, too many new people"><SharesPage {...page} lines={three(10)} sample={{ outcome: "fresh" }} /></Story>
 <Story asChild name="the form, someone is closing their account"><SharesPage {...page} lines={three(10)} sample={{ outcome: "leaving" }} /></Story>
+<Story asChild name="the form, the creator pool is being asked about"><SharesPage {...page} lines={three(10)} sample={{ outcome: "pool" }} /></Story>
 <Story asChild name="the form, no game out"><SharesPage {...page} seen={{ out: false, friends: false }} /></Story>
 <Story asChild name="the form, a maker under 18"><SharesPage {...page} seen={{ out: true, friends: true }} /></Story>
 <Story asChild name="the form, nothing changed"><SharesPage {...page} sample={{ outcome: "same" }} /></Story>

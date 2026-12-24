@@ -58,6 +58,9 @@ const BARRELS = [
   "kit", "store", "money", "checks", "childsafety", "profiles", "playtest", "reviews", "talks", "gethelp", "inbox", "you", "studio", "looks", "staff",
 ];
 
+/** What creators earn, and the pool a studio gives them. They are left out of `money.ts`, and whoever may use them imports them by their own path, so a rule can see which routes do. */
+const OWN_PATH = ["creators.ts", "creator-pool.ts", "store/creator-pool.ts"].map(file => "src/features/money/" + file);
+
 /** Prisma's own code, generated or not, and the one file that holds the request's client. */
 const PRISMA = /(^@prisma\/|^prisma$|generated\/prisma|server\/db(\.ts)?$|^pg$)/;
 
@@ -212,11 +215,21 @@ describe("the layer rule", () => {
       if (path.startsWith(dir)) continue;
       for (const from of imports(path)) {
         const to = target(path, from);
-        if (to?.startsWith(dir) && ![dir + name + ".ts", dir + name + ".browser.ts"].includes(to))
+        if (to?.startsWith(dir) && ![dir + name + ".ts", dir + name + ".browser.ts", ...OWN_PATH].includes(to))
           wrong.push(`${path} -> ${to}`);
       }
     }
     expect(wrong).toEqual([]);
+  });
+
+  it("no file of the money passes on what creators earn, or the pool, as its own", () => {
+    const passes = ([path, source]: Source) => [...(source ?? readFileSync(path, "utf8")).matchAll(/^export\b[^;]*?\bfrom\s*["']([^"']+)["']/gm)]
+      .map(([, from]) => target(path, from!)).filter(to => to && OWN_PATH.includes(to)).map(to => `${path} -> ${to}`);
+    const barrel = "src/features/money/money.ts";
+    proves(passes, [[barrel, 'export * from "./creators.ts";'], [barrel, 'export * from "./shares.ts";\nexport { askPool } from "./store/creator-pool.ts";'], ["src/features/money/shares.ts", 'export type {\n  StudioPool,\n} from "./creator-pool.ts";']],
+      [[barrel, 'export * from "./shares.ts";'], ["src/features/money/month.ts", 'import { shareCreators } from "./creators.ts";\nexport const one = 1;']]);
+    expect(OWN_PATH.filter(path => !onDisk.has(path))).toEqual([]);
+    expect(files("src/features/money").flatMap(path => passes([path]))).toEqual([]);
   });
 
   it("only the composition root reads the platform's env or names a binding", () => {

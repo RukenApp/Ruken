@@ -125,11 +125,15 @@ it("writes a studio's address with its @", () => {
 
 it("leaves out what the owner cut, what isn't approved, and any amount or time we'd have to keep", () => {
   for (const { at, text } of [...makers, ...staff]) {
-    expect(text, at).not.toMatch(/Ruken AI|\bcreators?\b|\bRemind\b|Bitcoin|Solana|\bSSN\b|Social Security|digital dollar/i);
+    expect(text, at).not.toMatch(/Ruken AI|\bRemind\b|Bitcoin|Solana|\bSSN\b|Social Security|digital dollar/i);
     expect(text, at).not.toMatch(/\$\d/);
     expect(text, at).not.toMatch(/\b(he|she|him|his|her)\b/i);
     // The Privacy lines ship with the units that keep the facts, on the owner's date.
     expect(text, at).not.toMatch(/without your name|Who brought you|Who shares your studio's money/);
   }
   for (const { at, text } of makers) expect(text, at).not.toMatch(/\b(in|within) (\d|an? )/i);
+});
+
+it("names creators in one line only, which nobody meets before a studio can ask about its creator pool", () => {
+  expect([...makers, ...staff].filter(({ text }) => /\bcreators?\b/i.test(text)).map(({ at }) => at)).toEqual(["money.shares.wrong.pool"]);
 });

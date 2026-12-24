@@ -52,7 +52,7 @@
       case "person": return lines.filter(({ handle, had }) => handle !== null && !had).length > 1 ? wrong.oneOf : wrong.nobody;
       case "twice": return wrong.twice;
       case "too-many": return wrong.full(MOST_PEOPLE);
-      case "same": case "open": case "many": case "leaving": return wrong[outcome];
+      case "same": case "open": case "many": case "leaving": case "pool": return wrong[outcome];
       case "wait": return wrong.wait(names, payday(no.from, locale));
       case "today": return wrong.today(names);
       case "fresh": return wrong.fresh(FRESH_A_DAY);

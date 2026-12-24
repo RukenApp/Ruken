@@ -17,8 +17,8 @@ const FINE = 1_000_000_000n;
 /** The weight of money nobody's play can move. No game's id is empty. */
 const CARRY = "";
 
-const byText = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
-const sum = (amounts: Iterable<bigint>) => { let all = 0n; for (const amount of amounts) all += amount; return all; };
+export const byText = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
+export const sum = (amounts: Iterable<bigint>) => { let all = 0n; for (const amount of amounts) all += amount; return all; };
 const add = (to: Map<string, bigint>, key: string, amount: bigint) => to.set(key, (to.get(key) ?? 0n) + amount);
 
 export interface Hours {
@@ -302,7 +302,8 @@ export interface StatementPage {
   people: { key: string; name: string | null; you: boolean; percent: number; cents: number; way: WayEnd | null; mine: "waits" | "part" | null; waits: Waits }[];
 }
 
-function plain(cents: bigint): number {
+/** Cents as plain JSON has them. */
+export function plain(cents: bigint): number {
   if (!Number.isSafeInteger(Number(cents))) throw new RangeError("An amount is too large to write down exactly");
   return Number(cents);
 }
