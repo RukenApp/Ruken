@@ -947,6 +947,11 @@ it("makes an extra from the terminal, and only for the maker's own game", async 
     expect(await cli(1, "add", "lily-pond", "カエルの島", "--code", "Kaeru")).toContain("A code has small letters, numbers and dashes, up to 40.");
     expect(await cli(0, "add", "lily-pond", "カエルの島", "--code", "kaeru")).toContain("kaeru · カエルの島 · ");
     expect(await cli(0, "change", "lily-pond", "kaeru", "--code", "kaeru-island")).toContain("kaeru-island · カエルの島 · ");
+    // One that isn't what its name makes stays. One that is follows the next name, though it was typed, and the answer says so.
+    expect(await cli(0, "change", "lily-pond", "kaeru-island", "--name", "Frog Hat")).not.toContain("Its code changed");
+    expect(await cli(0, "change", "lily-pond", "kaeru-island", "--code", "frog-hat")).toContain("\nIts code changed from kaeru-island to frog-hat.\n");
+    expect(await cli(0, "change", "lily-pond", "frog-hat", "--name", "Frog Cap")).toContain("\nIts code changed from frog-hat to frog-cap.\n");
+    expect(await cli(0, "change", "lily-pond", "frog-cap", "--code", "kaeru-island")).toContain("kaeru-island · Frog Cap · ");
     expect(await cli(0, "remove", "lily-pond", "kaeru-island")).toContain("Deleted.");
     expect(await cli(1, "add", "lily-pond", "Hats", "--price", "3")).toContain("Pick one of these prices: $0.99, $1.99");
     expect(await cli(0, "picture", "lily-pond", "frog-island", file)).toContain("Has a picture");

@@ -115,6 +115,9 @@ it("takes a code from its maker, which stays when the name changes, until it was
   // Before there is a name, too, as Studio may ask.
   const early = await making.add({ kind: "keep", code: "early" });
   expect(await making.change({ id: early.id }, { name: "Snow Levels" })).toMatchObject({ code: "early", name: "Snow Levels" });
+  // One that is typed as the name makes it follows the next name: nothing marks who gave it.
+  await making.change({ id: early.id }, { code: "snow-levels" });
+  expect(await making.change({ id: early.id }, { name: "Early" })).toMatchObject({ code: "early" });
   // Once sent, or accepted, the game may use it.
   const fixed = { status: 409, message: "Its code can't change after you send it for a check, because your game may use it." };
   await making.change({ id }, { says: "Ten levels.", priceCents: 299 });
