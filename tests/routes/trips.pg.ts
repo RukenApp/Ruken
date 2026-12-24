@@ -1,13 +1,13 @@
 // How many times a page goes to the database and back. Trips add up: a page that asks one thing at a time is slow for
 // everybody and slower the further away the database is. The limits here are what the pages make now.
 import { afterAll, beforeAll, expect, mock, test } from "bun:test";
-import { PrismaPg } from "@prisma/adapter-pg";
 import { makeSignature } from "better-auth/crypto";
 import { seed } from "../../scripts/seed-preview.ts";
 import { accountsOf, cookiePolicy } from "../../src/features/accounts/accounts.ts";
 import { readConsent } from "../../src/features/shell/consent.ts";
 import { staffOf } from "../../src/features/staff/staff.ts";
-import { createSharedClient, databasePerRequest, poolOptions } from "../../src/lib/server/db.ts";
+import { createSharedClient, databasePerRequest } from "../../src/lib/server/db.ts";
+import { connectRequest } from "../../src/lib/server/pool.ts";
 import { load as feed } from "../../src/routes/feed/+page.server.ts";
 import { load as gameFrame } from "../../src/routes/g/[slug]/+layout.server.ts";
 import { load as gamePage } from "../../src/routes/g/[slug]/+page.server.ts";
@@ -32,7 +32,7 @@ beforeAll(async () => {
     id: token, token, userId: "seed-member-one", createdAt: new Date(now), updatedAt: new Date(now), expiresAt: new Date(now + 6e7),
   } });
   far = await farDatabase(database.url);
-  client = createSharedClient(() => new PrismaPg(poolOptions(far.url)).connect(), PrismaClient as never);
+  client = createSharedClient(() => connectRequest(far.url, (why) => { throw why; }), PrismaClient as never);
 }, 60_000);
 afterAll(async () => {
   far?.stop();

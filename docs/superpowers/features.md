@@ -48,6 +48,8 @@ One line per journey: what a person does, and the test that proves it, written `
 ## Trips to the database
 
 - What a page asks side by side goes over a few connections at once: `tests/lib/server/db.pg.ts` › `asks side by side over at most four connections, and closes them all when the request ends`
+- A connection that never opens fails nothing that another one can answer: `tests/lib/server/pool.test.ts`, and `tests/lib/server/db.pg.ts` › `answers everything when one connection opens and is then silent`
+- A request reports the first connection that didn't open, once, though its page was served, and never says where the database is: `tests/lib/server/pool.test.ts`
 - How many trips the feed and a game page make, signed out and signed in: `tests/routes/trips.pg.ts` › `the feed, %s`, `a game page, %s` and `the page of a game with a store, %s`
 
 ## Privacy and Cookies (slice 1)
@@ -502,6 +504,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/staff/look-again.pw.ts` › `a maker asks once about a sent-back game`
 - `tests/journeys/staff/page-down.pw.ts` › `the owner sees why and asks once to be looked at again`
 - An ask or a second look whose answer was lost can be sent again and counts once, and the focus lands on what happened: `tests/stories/look-again.pw.ts`.
+- What is under Ask us to look again stays where it is when the button comes, on a page, a review, an answer, a talk and a reply that we took down: `tests/stories/look-again.pw.ts`.
 
 ### G. Look up and the account page
 
@@ -516,6 +519,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 
 - `tests/journeys/people/checks.pw.ts` › `a new picture says it is being checked, and visitors keep seeing the old one`
 - `tests/journeys/people/checks.pw.ts` › `a picture we couldn't use says why and asks for another`
+- `tests/journeys/people/checks.pw.ts` › `what is under a no stays where it is when Ask us to look again comes`
 - `tests/journeys/people/checks.pw.ts` › `a new link is left off the page until it is checked`
 - Every photo, banner and game picture is cleaned of extra data on the server before it is checked or stored, and looks the same: `tests/lib/files/picture.test.ts`, `tests/stories/pictures.pw.ts`. A colour profile keeps its colours and loses its date, its words and the names in it. An Ultra HDR photo keeps the photo and loses the part that makes some screens brighter.
 - Everything a check held waits in one room, the longest wait first. Each decision writes its line and its notice with the change: `tests/features/staff/held.pg.ts`.
