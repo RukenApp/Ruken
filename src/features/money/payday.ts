@@ -192,20 +192,21 @@ export async function payHour(root: Pick<AppRoot, "auth">, clock: Clock = system
 /**
  * Asks what became of one payout, for `Ask Coinflow again`, and right before each of the two presses that enter its written answer. What
  * the search says is written down, and moves the payout as any look does. So whoever pressed sees where it stands now, and only when that explains
- * nothing goes on to `writtenProblem()` or `coinflowSaid()`. It throws `WrittenRefused` when nobody answers. It never sends anything.
+ * nothing goes on to `writtenProblem()` or `coinflowSaid()`. It throws `WrittenRefused` when nobody answers, and when the answer is about another payout. It never sends anything.
  */
 export async function askAbout(root: Pick<AppRoot, "auth">, id: string, clock: Clock = systemClock, payouts = payoutsOf(root), callMs?: number): Promise<Stands> {
   if (payouts.name === "off") throw new WrittenRefused("off");
   if (!await standsAt(id)) throw new WrittenRefused("state");
-  if (await keepLook(id, await within(payouts.find(id), callMs).catch((): Down => ({ down: true })), clock) === "down") throw new WrittenRefused("down");
+  const looked = await keepLook(id, await within(payouts.find(id), callMs).catch((): Down => ({ down: true })), clock);
+  if (looked === "down" || looked === "odd") throw new WrittenRefused(looked);
   return (await standsAt(id))!;
 }
 
 /** Someone the provider was asked about this long ago isn't asked about again, so a press that ran out of time goes on where it stopped. */
 const ASKED_MS = 10 * 60_000, REFUSED_MS = 45_000;
 /**
- * Asks what became of everyone who was refused on a list of this payday that then stopped. It comes before a second list, right before `askForPayday()`: one the provider has after all is then
- * `sent`, and isn't paid twice. Nobody is left out of it, so it throws `PaydayRefused`: `down` when one gets no answer, and `old` when there wasn't time for all.
+ * Asks what became of everyone whose pay was refused or came back on a list of this payday that then stopped. It comes before a second list, right before `askForPayday()`: one the provider has after all is then
+ * `sent`, and isn't paid twice. Nobody is left out of it, so it throws `PaydayRefused`: `down` when one gets no answer, `odd` when the answer is about another payout, and `old` when there wasn't time for all.
  */
 export async function askAboutRefused(root: Pick<AppRoot, "auth">, clock: Clock = systemClock, payouts = payoutsOf(root), callMs?: number): Promise<void> {
   if (payouts.name === "off") throw new PaydayRefused("off");
@@ -215,7 +216,8 @@ export async function askAboutRefused(root: Pick<AppRoot, "auth">, clock: Clock 
     if (clock.epochMs() - now >= REFUSED_MS) throw new PaydayRefused("old");
     // One that moved meanwhile has its answer.
     await askAbout(root, id, clock, payouts, callMs).catch((error: unknown) => {
-      if (!(error instanceof WrittenRefused) || error.problem !== "state") throw error instanceof WrittenRefused ? new PaydayRefused("down") : error;
+      if (!(error instanceof WrittenRefused)) throw error;
+      if (error.problem !== "state") throw new PaydayRefused(error.problem === "odd" ? "odd" : "down");
     });
   }
 }

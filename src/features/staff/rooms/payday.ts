@@ -22,7 +22,7 @@ import type { Access, PressRun } from "./shell.ts";
 const { shell } = pickStaffWords("en"), { payday: w, two } = pickMoneyDeskWords("en");
 /** Why a press about a payday was refused. */
 const saysOf = ({ problem }: PaydayRefused) => ({
-  off: w.wrong.coinflow, down: w.wrong.coinflow, "no-month": w.wrong.month, already: w.wrong.open, nobody: w.nobody, old: w.wrong.old, short: w.short, over: two.moved, own: w.mine, changed: w.wrong.changed,
+  off: w.wrong.coinflow, down: w.wrong.coinflow, odd: w.wrong.odd, "no-month": w.wrong.month, already: w.wrong.open, nobody: w.nobody, old: w.wrong.old, short: w.short, over: two.moved, own: w.mine, changed: w.wrong.changed,
 })[problem];
 /** Says why a yes to a payday doesn't count any more. */
 export function paydayOver(cause: unknown): never {
@@ -113,13 +113,13 @@ const lineOf = ({ userId, staff }: Access, at: Date, day: string) =>
   ({ actor: "person", actorId: userId, job: staff.job, doneAlone: false, at, room: "money", subjectKind: "payday", subjectId: day }) as const;
 
 /**
- * Starts a payday: `{ code, alone }`, and `list` too from someone alone, which is the one their page showed. It asks for a second yes to everyone who can be paid now. The
- * provider is asked first, outside any transaction, and then the list and its ask are kept together or not at all. Someone alone says yes with the same press, to
- * the list they saw. When what the provider said made it another one, they look again.
+ * Starts a payday: `{ code, alone, list }`. `list` is the one their page showed. It asks for a second yes to everyone who can be paid now. The
+ * provider is asked first, outside any transaction, and then the list and its ask are kept together or not at all. Someone alone says yes with the same press.
+ * When what the provider said made it another list than they saw, nothing is started and their page has the new one.
  */
 export const startPayday: PressRun = async (access, fields, { locals: { root } }) => {
-  const { alone } = fields, code = typedCode(fields.code, root), list = alone === true ? listIn(fields.list) : undefined;
-  if (typeof alone !== "boolean" || !code || list === null || !only(fields, "code", "alone", ...alone ? ["list"] : [])) return empty(400);
+  const { alone } = fields, code = typedCode(fields.code, root), list = listIn(fields.list);
+  if (typeof alone !== "boolean" || !code || !list || !only(fields, "code", "alone", "list")) return empty(400);
   const no = refusal(await takeMonth(access.userId));
   if (no) return no;
   if (!await stillHere(access.staff)) return empty(404);
@@ -131,12 +131,12 @@ export const startPayday: PressRun = async (access, fields, { locals: { root } }
     await askAboutRefused(root);
     const said = heard = await askForPayday(root), why = w.pay(monthOf(final.month + "-15", "en"));
     const made = await askAboutMoney({ staff: access.staff, press: { ...pressOf(access), why } }, { kind: PAYDAY_ASK, subject: { kind: "payday", id: final.day }, why, room: "money" }, async (tx, at, id) => {
-      const { month, closed } = await buildPayday(tx, id, access.userId, said);
+      const { month, closed } = await buildPayday(tx, id, access.userId, said, systemClock, list);
       // Another month went final since, and its payday is another day.
       if (month !== final.month) throw new PaydayRefused("changed");
       for (const before of closed) await appendRecord(tx, { ...lineOf(access, at, paydayOf(toMonth(before))), action: "payday.stop", why: w.replaced(monthOf(month + "-15", "en")) });
       return { first: [] };
-    }, { code, ...list && { alone: ask => yesTo(access, ask, PAYDAY_ASK, root, list) } });
+    }, { code, ...alone && { alone: ask => yesTo(access, ask, PAYDAY_ASK, root, list) } });
     if (made.no !== null) return made.no === "missing" ? empty(404) : isCodeProblem(made.no) ? noCode(made.no) : refusedNow(access, w.wrong.open);
     return Response.json({ view: await paydayRoom(access), done: made.done, notAsked: said.notAsked } satisfies StartAnswer);
   } catch (cause) {

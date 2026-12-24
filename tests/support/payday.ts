@@ -1,6 +1,7 @@
 import { addMonths, monthOf, type Month } from "../../src/features/money/calendar.ts";
 import { inLedger, postEntry } from "../../src/features/money/store/ledger.ts";
 import { buildPayday } from "../../src/features/money/store/payday.ts";
+import { paydayNow } from "../../src/features/money/store/paydays.ts";
 import type { TestDatabase } from "../features/accounts/database.ts";
 import { asRequest, booksIn } from "./books.ts";
 
@@ -33,6 +34,12 @@ export async function owing(db: Db, ...owed: [userId: string, cents: number][]) 
   return { books, month };
 }
 
+/** The list that can be started now, as a page shows it and the press sends it back. */
+export const toStart = (db: Db) => asRequest(db, async () => {
+  const { list: { count, totalCents, hash } } = await paydayNow(lastMonth());
+  return { count, cents: Number(totalCents), hash };
+});
+
 /** The list for it, asked for by someone. `list` is what a page shows of it, and a yes sends back. */
 export async function listed(db: Db, askedById: string) {
   const at = new Date(), askId = "ask" + crypto.randomUUID().replaceAll("-", "").slice(0, 21);
@@ -44,12 +51,12 @@ export async function listed(db: Db, askedById: string) {
   return { askId, runId, day: startsOn, list: { count, cents: Number(totalCents), hash } };
 }
 
-/** Last month's pay of one person went out two days ago, and the provider doesn't find it: nobody can explain it. */
-export async function lostPay(db: Db, userId: string, cents = 50_000) {
+/** Last month's pay of one person went out two days ago, or so many, and the provider doesn't find it: nobody can explain it. */
+export async function lostPay(db: Db, userId: string, cents = 50_000, days = 2) {
   await payee(db, userId, ":seen");
   await db.payoutWay.updateMany({ where: { userId }, data: { refusedAt: null } });
   await owing(db, [userId, cents]);
-  const { askId, runId } = await listed(db, "nobody"), sendingAt = new Date(Date.now() - 2 * 864e5), { id } = await db.payout.findFirstOrThrow({ where: { runId } });
+  const { askId, runId } = await listed(db, "nobody"), sendingAt = new Date(Date.now() - days * 864e5), { id } = await db.payout.findFirstOrThrow({ where: { runId } });
   await db.staffAsk.update({ where: { id: askId }, data: { answer: "yes", answeredById: "someone", answeredAt: sendingAt } });
   await db.payRun.update({ where: { id: runId }, data: { state: "approved", approvedAt: sendingAt } });
   await db.payout.update({ where: { id }, data: { state: "sending", sentCents: cents, sendingAt } });

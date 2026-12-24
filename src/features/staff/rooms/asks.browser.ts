@@ -2,7 +2,7 @@ import { WAIT_BUDGET_MS } from "../../../lib/machines/budget.ts";
 import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import type { StrikeReason } from "../../accounts/accounts.browser.ts";
 import { send } from "../../actions/actions.browser.ts";
-import type { HoldReason } from "../../money/money.browser.ts";
+import type { HoldReason, Searched } from "../../money/money.browser.ts";
 import type { RefundReason } from "./refunds.browser.ts";
 import type { MonthBooks, MonthSeen } from "./close.browser.ts";
 import type { Losing } from "./disputes.browser.ts";
@@ -57,7 +57,7 @@ export interface HeldAccount { made: string; cents: number }
 /** What Coinflow can have written about a payout nobody can explain. */
 export type CoinflowSays = "arrived" | "not_sent" | "came_back";
 /** What Coinflow wrote about a payout, by the payout's id, with Coinflow's own number for it. The name in `about` is whose pay it is. */
-export interface SaidAsk extends Waiting { kind: "money_said"; payout: string; said: CoinflowSays; number: string | null; cents: number }
+export interface SaidAsk extends Waiting, Searched { kind: "money_said"; payout: string; said: CoinflowSays; number: string | null; cents: number }
 export type AskRow = BanAsk | RefundAsk | LimitAsk | SwitchAsk | FinalAsk | GiveBackAsk | FixAsk | PaydayAsk | HoldAsk | SaidAsk;
 
 /** How long an answer about money is waited for. It takes its turn in the books, which can be 10 seconds, and a month that goes final may take 60 after that. */

@@ -62,7 +62,7 @@
     const { alone } = shown, had = run?.id ?? null;
     [saving, says, short, notAsked, toast] = [what, "", undefined, 0, { message: "", bad: false }];
     const list = next && { count: next.count, cents: next.cents, hash: next.hash };
-    const answer = what === "start" ? await pressPayday<StartAnswer>(null, { code, alone, ...alone && { list } }, words) : await pressPayday<PaydayView>(had, { stop: true, why: told }, words);
+    const answer = what === "start" ? await pressPayday<StartAnswer>(null, { code, alone, list }, words) : await pressPayday<PaydayView>(had, { stop: true, why: told }, words);
     if (answer.code) {
       [saving, code, problem] = [undefined, "", answer.code];
       return;

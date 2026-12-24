@@ -4,7 +4,7 @@ import { checkedMonth, closedMonth, twoBack } from "../../../support/closed-mont
 import { codeApps, numbersNow } from "../../../support/code-app.ts";
 import { disputed } from "../../../support/dispute.ts";
 import { finalMonth, heldOf } from "../../../support/final-month.ts";
-import { lastMonth, listed, lostPay, owing } from "../../../support/payday.ts";
+import { lastMonth, listed, lostPay, owing, toStart } from "../../../support/payday.ts";
 import type { TestDatabase } from "../../accounts/database.ts";
 import type { Drive } from "./drive.ts";
 
@@ -84,8 +84,8 @@ export const drives: Drive[] = [
   } },
   // A payday.
   { press: "POST /api/staff/money/payday", action: "ask.make", room, limit: "api:staff:month:", make: async db => {
-    const subject = await payable(db);
-    return { params: {}, body: { code: await numbersNow(), alone: false }, subject, why: expect.stringMatching(/^[A-Z][a-z]+ \d{4}'s pay\.$/) as string };
+    const subject = await payable(db), body = { code: await numbersNow(), alone: false, list: await toStart(db) };
+    return { params: {}, body, stale: { ...body, list: { ...body.list, cents: body.list.cents + 1 } }, subject, why: expect.stringMatching(/^[A-Z][a-z]+ \d{4}'s pay\.$/) as string };
   } },
   { press: "PUT /api/staff/asks/[id=id]", action: "payday.approve", room, limit: standing, make: async db => {
     const subject = await payable(db), { askId, list } = await listed(db, "job-lead"), body = { do: "yes", code: await numbersNow(), list };

@@ -347,9 +347,12 @@ it("stops payouts with one press, and lets them go again only with a second yes"
     ["switch.off", "job-lead", "payouts", "Something is broken", false], ["ask.make", "job-lead", "payouts", "Coinflow answers again.", false], ["switch.on", "job-owner", "payouts", null, false]]);
 });
 
-it("has no switch for payouts where nobody can be paid", async () => {
+it("has no switch for payouts where nobody can be paid, and nobody asks for it there", async () => {
+  await db.staffAsk.create({ data: { kind: "payouts", subjectKind: "switch", subjectId: "payouts", why: "It works.", askedById: "job-owner", askedAt: new Date() } });
+  expect((await room()).asks).toMatchObject([{ kind: "payouts", why: "It works." }]);
   root.auth.production = true;
   try {
+    expect((await room()).asks).toEqual([]);
     expect((await room()).switches.map(({ name }) => name)).not.toContain("payouts");
     for (const body of [{ off: true, reason: "flood" }, { off: false, why: "It works." }]) expect((await press("payouts", body)).status).toBe(404);
     expect(await db.staffSwitch.count()).toBe(0);

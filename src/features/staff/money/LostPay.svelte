@@ -16,7 +16,7 @@
   import LanguagePicker from "../../shell/LanguagePicker.svelte";
   import AskCard from "../AskCard.svelte";
   import { ASK_WHY_LONGEST, type AskRow, type CodeProblem, type CoinflowSays } from "../rooms/asks.browser.ts";
-  import { saidWords, sendPayout, type LostPay } from "../rooms/lost-pay.browser.ts";
+  import { againstSaid, saidWords, sendPayout, type LostPay } from "../rooms/lost-pay.browser.ts";
   import { failedWhy } from "../rooms/payday.browser.ts";
   import { dayOf, dollars } from "../views.ts";
   import CodeBox from "./CodeBox.svelte";
@@ -101,6 +101,7 @@
     <p>{w.one(pay.name ?? words.shell.left, dollars(pay.cents, locale))}</p>
     <p class="hint">{w.since(dayOf(pay.since, locale))}</p>
     <p>{open ? w.line : ended.line}</p>
+    {#if !pay.ask}{#each againstSaid("", pay, desk) as line (line)}<p data-against>{line}</p>{/each}{/if}
     {#if changed}<p><b>{w.changed}</b></p>{/if}
     {#if can && open && pay.can.length}<p class="hint">{w.write}</p>{/if}
     {#if says && !asking}<FieldError text={says} />{/if}
@@ -118,6 +119,7 @@
   <Card open scrolls look="solid" title={w.said} busy={saving === "ask"} holdsWords={!!(why.trim() || number.trim())} onlanguage={() => language = true} onclose={close}>
     <p>{w.one(pay.name ?? words.shell.left, dollars(pay.cents, locale))}</p>
     <div inert={!!saving}><ChoiceList label={w.said} {choices} bind:value={() => said, value => { said = value; says = ""; }} /></div>
+    {#each againstSaid(said, pay, desk) as line (line)}<p data-against><b>{line}</b></p>{/each}
     {#if needsNumber}<TextField label={w.number} autocomplete="off" disabled={!!saving} bind:value={number} oninput={() => says = ""} />{/if}
     <TextArea label={w.why} hint={desk.hold.noNames} most={ASK_WHY_LONGEST} disabled={!!saving} bind:value={why} oninput={() => says = ""} />
     <p>{pay.alone ? desk.two.alone : desk.two.needs}</p>

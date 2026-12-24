@@ -67,6 +67,17 @@ export function notFound(calls: readonly Call[], now: Date): { mayTry: boolean; 
 /** What the search said last, also when that was no answer, or null when nobody looked yet. Another number for the same payout is no answer of its own. */
 export const lastSearch = (calls: readonly Call[]) => calls.filter(({ what, answer }) => what === "find" && !answer.startsWith("number:")).at(-1) ?? null;
 
+const SAYS = ["none", "sent", "paid", "failed", "returned", "stuck"] as const;
+/** An answer that says something about a payout. `none`: the provider doesn't find it. */
+export type SearchSays = (typeof SAYS)[number];
+/** What a written answer has to be held against: the last thing the search said about the payout, and the provider's own number for it, which it gives to one it took. */
+export interface Searched { search: SearchSays | null; held: string | null }
+/** The last thing the search said about this payout. No answer, and another payout's number, say nothing about it. */
+export const lastSaid = (calls: readonly Call[]): SearchSays | null =>
+  calls.flatMap(({ what, answer }) => what === "find" ? SAYS.find(one => one === answer) ?? [] : []).at(-1) ?? null;
+/** The answer is about another payout, so nobody knows any more what became of this one. */
+export const isAnother = (answer: string) => answer.startsWith("another:");
+
 /**
  * Whether a written answer still counts against what the search says now: it does until the search says something else than when that
  * answer was entered, once. What the search said then is the second word of the row.

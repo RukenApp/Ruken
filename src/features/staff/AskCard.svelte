@@ -23,7 +23,7 @@
   import { ASK_WHY_LONGEST, ASK_WORDS, MONEY_WAIT_MS, sendAsk, type AskRow, type CodeProblem } from "./rooms/asks.browser.ts";
   import { accountAddress } from "./rooms/find.browser.ts";
   import { fixWords } from "./rooms/fixes.browser.ts";
-  import { saidWords } from "./rooms/lost-pay.browser.ts";
+  import { againstSaid, saidWords } from "./rooms/lost-pay.browser.ts";
   import type { RefundView } from "./rooms/refunds.browser.ts";
   import { switchWords } from "./rooms/set-up.browser.ts";
   import type { Standing } from "./rooms/safety.browser.ts";
@@ -110,6 +110,7 @@
     {@const says = saidWords(ask.said, desk)}
     <p><b>{says.title}</b> · {says.line}</p>
     {#if ask.number}<p class="hint number">{desk.payday.lost.gave(ask.number)}</p>{/if}
+    {#each againstSaid(ask.said, ask, desk) as line (line)}<p class="number" data-against>{line}</p>{/each}
   {/if}
 {/snippet}
 

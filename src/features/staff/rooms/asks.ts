@@ -5,7 +5,7 @@ import { closable, closeForGood, lockComputers, STRIKE_REASONS, type StrikeReaso
 import { ownOf } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
 import { finishRefund, refundsOf, startRefund } from "../../membership/membership.ts";
-import { addFix, agreeToGiveBack, approvePayday, disputeCase, endHold, FINAL_ASK, finalStops, FIX_ASK, GIVE_BACK_ASK, heldMoney, HOLD_ASKS, makeFinal, MonthDoesNotAddUp, PAYDAY_ASK, paydayRuns, SAID_ASK, toMonth, type AgreedList } from "../../money/money.ts";
+import { addFix, agreeToGiveBack, approvePayday, disputeCase, endHold, FINAL_ASK, finalStops, FIX_ASK, GIVE_BACK_ASK, heldMoney, HOLD_ASKS, makeFinal, MonthDoesNotAddUp, PAYDAY_ASK, paydayRuns, SAID_ASK, searchedOf, toMonth, type AgreedList } from "../../money/money.ts";
 import { appendRecord, namesOf, type Detail, type NewLine } from "../../record/record.ts";
 import { may, type Power } from "../jobs.ts";
 import { aloneWith, changeLimit, memberThere, openAsks, turn, type Ask, type AskTx, type Settle, type TypedCode } from "../repository.ts";
@@ -180,8 +180,9 @@ export const banAsks = (who: Who, about?: string) => waiting(who, "ban", about, 
 export const refundAsks = (who: Who, about?: string) =>
   waiting(who, "refund", about, (row, ask): RefundAsk => ({ ...row, kind: "refund", reason: refundReason(ask), cents: Number(ask.payload.cents) }));
 export const limitAsks = (who: Who) => waiting(who, "ai_limit", undefined, (row, { payload }): LimitAsk => ({ ...row, kind: "ai_limit", cents: Number(payload.cents) }));
-export const switchAsks = async (who: Who) =>
-  (await Promise.all(SECOND_YES.map(kind => waiting(who, kind, undefined, (row): SwitchAsk => ({ ...row, kind }))))).flat();
+/** Payouts can't be turned off where nobody can be paid, so nobody asks for them there. */
+export const switchAsks = async (who: Who & Pick<Access, "open">) =>
+  (await Promise.all(SECOND_YES.filter(kind => kind !== "payouts" || who.open("money_move")).map(kind => waiting(who, kind, undefined, (row): SwitchAsk => ({ ...row, kind }))))).flat();
 /** There are none while there is no provider. Each names the payouts and the money its check took as known, because both people have to see them. */
 export const finalAsks = async (who: Who & Pick<Access, "open">, month?: string) => !who.open("money_move") ? [] : Promise.all(
   (await waiting(who, FINAL_ASK, month, (row, ask) => ({ row, ask }))).map(async ({ row, ask }): Promise<FinalAsk> => ({ ...row, kind: FINAL_ASK, month: ask.about, seen: await seenIn(ask.payload), books: await booksIn(toMonth(ask.about)) })));
@@ -217,11 +218,11 @@ export async function holdAsks(who: Who & Pick<Access, "open">): Promise<HoldAsk
   });
 }
 
-/** What Coinflow wrote about payouts nobody can explain, for all of them. Both people see what it wrote before their yes. */
+/** What Coinflow wrote about payouts nobody can explain, for all of them. Both people see what it wrote before their yes, and what its search says. */
 export const saidAsks = async (who: Who & Pick<Access, "open">): Promise<SaidAsk[]> => {
   if (!who.open("money_move")) return [];
-  const asks = await waiting(who, SAID_ASK, undefined, (row, ask) => ({ row, ask, whose: String([ask.payload.first].flat()[0] ?? "") })), name = await namesOf(asks.map(({ whose }) => whose));
-  return asks.map(({ row, ask, whose }) => ({ ...row, kind: SAID_ASK, about: { id: "", name: name(whose) }, payout: ask.about, ...saidOf(ask), cents: Number(ask.payload.cents) }));
+  const asks = await waiting(who, SAID_ASK, undefined, (row, ask) => ({ row, ask, whose: String([ask.payload.first].flat()[0] ?? "") })), name = await namesOf(asks.map(({ whose }) => whose)), searched = await searchedOf(asks.map(({ ask }) => ask.about));
+  return asks.map(({ row, ask, whose }) => ({ ...row, kind: SAID_ASK, about: { id: "", name: name(whose) }, payout: ask.about, ...saidOf(ask), ...searched(ask.about), cents: Number(ask.payload.cents) }));
 };
 
 /** Every ask that waits for this person alone: they can answer it, and nobody else at work can. */

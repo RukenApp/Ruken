@@ -4,7 +4,7 @@ import { pickMoneyDeskWords } from "../../../lib/words/moneydesk/index.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { empty } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
-import { askAbout, coinflowSaid, lostPayouts, SAID_ASK, standsAt, WrittenRefused, writtenProblem, type LostPayout, type Stands, type WrittenAnswer, type WrittenProblem } from "../../money/money.ts";
+import { askAbout, coinflowSaid, lostPayouts, SAID_ASK, searchedOf, standsAt, WrittenRefused, writtenProblem, type LostPayout, type Stands, type WrittenAnswer, type WrittenProblem } from "../../money/money.ts";
 import { namesOf } from "../../record/record.ts";
 import { may } from "../jobs.ts";
 import { aloneWith, askAboutMoney, keepSaved, openAsks, stillHere, takeStanding, type Ask, type AskTx } from "../repository.ts";
@@ -23,7 +23,7 @@ const SAID: Record<CoinflowSays, WrittenAnswer["said"]> = { arrived: "arrived", 
 const saysOf = (said: unknown) => (Object.keys(SAID) as CoinflowSays[]).filter(one => SAID[one] === said);
 const isSays = (typed: unknown): typed is CoinflowSays => typeof typed === "string" && Object.hasOwn(SAID, typed);
 
-const WHY: Record<WrittenProblem, string> = { off: w.down, down: w.down, state: shell.fresh, early: shell.fresh, number: w.badNumber, old: w.old, changed: w.changed };
+const WHY: Record<WrittenProblem, string> = { off: w.down, down: w.down, odd: w.odd, state: shell.fresh, early: shell.fresh, number: w.badNumber, old: w.old, changed: w.changed };
 function writtenOver(cause: unknown): never {
   throw cause instanceof WrittenRefused ? new GameError(WHY[cause.problem], 409) : cause;
 }
@@ -51,10 +51,10 @@ export async function enterSaid(tx: AskTx, ask: Ask): Promise<void> {
 const STANDS = { sending: "asking-coinflow", sent: "asking-coinflow", paid: "arrived", failed: "not-sent", returned: "came-back" } as const satisfies Record<LostPayout["state"], LostPay["state"]>;
 async function cardsOf(access: Access, rows: readonly LostPayout[]): Promise<LostPay[]> {
   if (!rows.length) return [];
-  const { staff, userId } = access, moves = may(staff.job, staff.ticks, "money_move"), asks = await saidAsks(access), name = await namesOf(rows.map(row => row.userId));
+  const { staff, userId } = access, moves = may(staff.job, staff.ticks, "money_move"), asks = await saidAsks(access), name = await namesOf(rows.map(row => row.userId)), searched = await searchedOf(rows.map(({ id }) => id));
   return Promise.all(rows.map(async (row): Promise<LostPay> => {
     const ask = asks.find(({ payout }) => payout === row.id) ?? null;
-    return { id: row.id, name: name(row.userId), cents: row.cents, since: row.sentAt.toISOString(), reason: row.reason, ask, state: ask ? "asked" : row.lost ? "asking-coinflow" : STANDS[row.state],
+    return { id: row.id, name: name(row.userId), cents: row.cents, since: row.sentAt.toISOString(), reason: row.reason, ...searched(row.id), ask, state: ask ? "asked" : row.lost ? "asking-coinflow" : STANDS[row.state],
       can: moves && !ask ? row.can.flatMap(saysOf) : [], alone: moves && await aloneWith(["money_move"], { writer: "", reporters: [row.userId, userId] }) };
   }));
 }
