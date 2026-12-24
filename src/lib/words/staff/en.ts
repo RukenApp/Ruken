@@ -415,6 +415,19 @@ export const words = {
     late: "Did you report it after all? Type the number while the details are still here. We lock the picture again and keep everything.",
     closeTitle: "The account", closeLine: "If you close it, they read that they broke our rules. Nothing they see says what you reported.",
     closeWhy: "The second person can't open this case, so say enough for them to answer.",
+    byAi: "our AI",
+    // What the same page says of a post, where it isn't a picture. `up`, `down` and `kept` are what became of it.
+    ofPost: {
+      show: "Show the words", hide: "Hide them", picture: "The locked words", wasUp: "Yes, it was posted",
+      already: "This post was already reported. Type the same number here.",
+      sureLate: "If the post is up, we hide it again, whatever it says now.",
+      late: "Did you report it after all? Type the number while the details are still here. If the post is up, we hide it again, and we keep everything.",
+      up: "The post is back up.", down: "Closed. The post stays hidden for another reason.", kept: "Closed. The post was deleted, so our copy stays locked until we delete it.",
+      after: {
+        up: "The post goes back up at once, just as it was.", down: "The post was hidden for another reason too, so it stays hidden.",
+        kept: "The post was deleted, so nothing goes back up. We delete our copy with the details.",
+      },
+    },
   },
   safety: {
     title: "Suspended and gone", now: "Now", ended: "Ended", suspended: "Suspended now", gone: "Gone for good",
@@ -504,8 +517,8 @@ export const words = {
       leftUp: (who: string, about: string) => `${who} kept ${about} up`, tookDown: (who: string, about: string) => `${who} took ${about} down`,
       putBack: (who: string, about: string) => `${who} put ${about} back`, keptHidden: (who: string, about: string) => `${who} kept ${about} hidden`,
       lockedHarm: (who: string, about: string) => `${who} locked ${about}: it could harm a child`,
-      caseOpened: (who: string) => `${who} opened a child safety case`, caseShown: (who: string) => `${who} looked at a locked picture`,
-      caseReported: (who: string) => `${who} reported a child safety case`, caseWrong: (who: string) => `${who} said a locked picture isn't harm`,
+      caseOpened: (who: string) => `${who} opened a child safety case`, caseShown: (who: string) => `${who} looked at what a child safety case holds`,
+      caseReported: (who: string) => `${who} reported a child safety case`, caseWrong: (who: string) => `${who} said a child safety case isn't harm`,
       caseCleared: (who: string) => `${who} cleared the details of a child safety case that wasn't harm`,
       letShow: (who: string, about: string) => `${who} let ${about} show`, keptOut: (who: string, about: string) => `${who} kept ${about} out`,
       strike: (who: string, about: string) => `${who} gave ${about} a strike`,
