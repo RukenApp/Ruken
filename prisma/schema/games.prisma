@@ -204,6 +204,7 @@ model Game {
   extraPurchases    ExtraPurchase[]
   listingChecks     ListingCheck[]
   storeOff          GameStoreOff?
+  pulse             GamePulse?
 
   @@index([makerUserId])
 }

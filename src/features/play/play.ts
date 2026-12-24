@@ -9,6 +9,7 @@ export { deviceOf, mayPlay, playBasis, type PlayBasis, type PlayGame, type PlayV
 export { type PlaySettings, type BeatResult } from "./sessions.ts";
 export { GAME_FRAME_ALLOW, GAME_FRAME_SANDBOX } from "./frame.ts";
 export { playedBy, playedSecondsOf } from "./played.ts";
+export { makersPulse, playingNow, setPlayingNow } from "./playing-now.ts";
 export { playRepository } from "./repository.ts";
 export { countedMs, LONGEST_COUNTED_GAP_MS, PLAY_SESSION_LIFE_MS } from "./time.ts";
 

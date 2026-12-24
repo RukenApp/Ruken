@@ -3,6 +3,7 @@ import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { systemClock } from "../../lib/clock.ts";
 import { ladderFolderOf, visibleAges, testPlayPullId } from "../games/games.ts";
 import type { PlayRepository } from "./ports.ts";
+import { PLAY_SESSION_LIFE_MS } from "./time.ts";
 
 export const playLimiter = () => createRateLimiter(prisma(), systemClock);
 
@@ -92,4 +93,30 @@ export function playedSessions(userId: string, gameId?: string) {
     select: { gameId: true, basis: true, startedAt: true, beats: { select: { receivedAt: true, attentive: true } } },
     orderBy: [{ startedAt: "desc" }, { id: "desc" }],
   });
+}
+
+/**
+ * How many people played each of these games between two times, for the games whose maker shows it; the others have no row. Someone
+ * with two pages open is one person, and one who looked away, staff, the maker and testers aren't counted. Below `least` it says null, so a
+ * small number never leaves the database. The inner two are look-ups for each game and each play, so both go by an index.
+ */
+export function peoplePlaying(gameIds: readonly string[], { from, to }: { from: Date; to: Date }, least: number) {
+  const opened = new Date(from.getTime() - PLAY_SESSION_LIFE_MS);
+  return prisma().$queryRaw<{ gameId: string; people: number | null }[]>`
+    SELECT p."gameId", CASE WHEN n.people >= ${least}::int THEN n.people END AS people
+    FROM "GamePulse" p
+    CROSS JOIN LATERAL (
+      SELECT count(DISTINCT s."userId")::int AS people
+      FROM "PlaySession" s
+      CROSS JOIN LATERAL (SELECT 1 FROM "PlayBeat" b
+        WHERE b."sessionId" = s.id AND b."receivedAt" > ${from} AND b."receivedAt" <= ${to} AND b.attentive LIMIT 1) here
+      WHERE s."gameId" = p."gameId" AND s."startedAt" > ${opened} AND s."startedAt" <= ${to} AND s.basis IN ('member', 'free_game')
+    ) n
+    WHERE p."gameId" = ANY(${[...gameIds]}::text[])`;
+}
+
+/** Shows how many play a game, or stops. The same twice is the same as once. */
+export async function setPulse(gameId: string, on: boolean, at: Date) {
+  if (on) await prisma().gamePulse.createMany({ data: [{ gameId, at }], skipDuplicates: true });
+  else await prisma().gamePulse.deleteMany({ where: { gameId } });
 }
