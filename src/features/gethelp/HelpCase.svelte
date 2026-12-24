@@ -106,10 +106,9 @@
 </div>
 
 <style>
-  .staff { min-height: 100dvh; background: var(--felt); color: var(--chalk); overflow-wrap: anywhere; }
+  .staff { --top-width: calc(var(--game-width) - 2 * var(--edge)); min-height: 100dvh; background: var(--felt); color: var(--chalk); overflow-wrap: anywhere; }
   main, main > div, aside, .help-reasons { display: grid; gap: var(--space-4); min-width: 0; align-items: start; }
   main { max-width: var(--game-width); margin: auto; padding: var(--space-3) var(--edge) var(--space-7); }
-  .staff > div > :global(.top) { padding-inline: max(var(--edge), (100% - var(--game-width)) / 2 + var(--edge)); }
   p, h1 { margin: 0; white-space: pre-wrap; }
   h1 { font: var(--weight-text) var(--title-md)/var(--line-tight) var(--font-display); }
   a { color: var(--pay-light); display: flex; align-items: center; min-height: var(--target); }
