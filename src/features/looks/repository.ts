@@ -4,6 +4,7 @@ import type { FileStore } from "../../lib/files/store.ts";
 import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
+import type { Looker } from "../../lib/server/looker.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { isOldEnough } from "../accounts/accounts.ts";
 import type { Decider } from "../actions/actions.ts";

@@ -345,6 +345,6 @@ it("tells the Owner alone that nothing checks new posts, by the newest answer of
   }
   // With no post to look at for a day, nobody knows any more.
   await looked("look_free", "key", 0.3);
-  const later = (days: number) => databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => Response.json(await shutOut({ name: "fake" }, ago(-days))) }).then(answer => answer.json());
+  const later = async (days: number) => (await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => Response.json(await shutOut({ name: "fake" }, ago(-days))) })).json();
   expect([await later(0.6), await later(0.8)]).toEqual(["key", null]);
 });
