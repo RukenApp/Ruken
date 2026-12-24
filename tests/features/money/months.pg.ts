@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { readTakings } from "../../../src/features/money/answers.ts";
 import { toMonth } from "../../../src/features/money/calendar.ts";
 import { sharePool } from "../../../src/features/money/month.ts";
 import type { Takings } from "../../../src/features/money/ports.ts";
@@ -66,17 +67,19 @@ describe("closing a month", () => {
     expect(await states()).toEqual({ "2027-03": "closed", "2027-04": "closed" });
   });
 
+  /** A provider that doesn't know one payment's fee yet and fails for some others, read as the job reads a real one. */
+  const says = (unsure: string, ...silent: string[]): Takings => {
+    const known = takingsSaying({ ["pay-" + unsure]: { wait: true } });
+    return readTakings({ ...known, costs: paid => silent.some(id => paid.id === "pay-" + id) ? Promise.reject(new Error("down")) : known.costs(paid) });
+  };
+  /** Payments and then closing, as one run of the job has them. */
+  async function job(now: string, takings: Takings, time = true) {
+    const day = moneyDay(takings, new Date(now));
+    await asRequest(db, () => postPayments({ ...day, hasTime: () => time }));
+    return asRequest(db, () => closeMonths(day));
+  }
+
   it("waits until the 10th for a payment the run left or got no answer for, and not for one whose fee isn't known", async () => {
-    const says = (unsure: string, ...silent: string[]): Takings => {
-      const known = takingsSaying({ ["pay-" + unsure]: { wait: true } });
-      return { ...known, costs: paid => silent.some(id => paid.id === "pay-" + id) ? Promise.reject(new Error("down")) : known.costs(paid) };
-    };
-    /** Payments and then closing, as one run of the job has them. */
-    async function job(now: string, takings: Takings, time = true) {
-      const day = moneyDay(takings, new Date(now));
-      await asRequest(db, () => postPayments({ ...day, hasTime: () => time }));
-      return asRequest(db, () => closeMonths(day));
-    }
     await member("2027-03-05");
     const unsure = (await member("2027-03-06")).id, silent = (await member("2027-03-31")).id, next = (await member("2027-04-01")).id;
     await books.addedUp(["2027-03"]);
@@ -93,6 +96,31 @@ describe("closing a month", () => {
     const alone = (await member("2027-03-06")).id;
     await books.addedUp(["2027-03"]);
     expect(await job("2027-04-08T09:17:00Z", says(alone))).toEqual(did({ posted: 1 }));
+  });
+
+  it("names a payment of an earlier month that never gets an answer each time, and isn't held up by it", async () => {
+    await member("2027-03-05");
+    const silent = (await member("2027-03-06")).id, missed = did({ posted: 1, odd: [{ id: silent, why: "missed" }] });
+    await books.addedUp(["2027-03", "2027-04"]);
+    expect(await job("2027-04-08T09:17:00Z", says("", silent))).toEqual(did({ waiting: 1 }));
+    expect(await job("2027-04-10T09:17:00Z", says("", silent))).toEqual(missed);
+    expect(await job("2027-05-08T09:17:00Z", says("", silent))).toEqual(missed);
+    expect(await states()).toEqual({ "2027-03": "closed", "2027-04": "closed" });
+  });
+
+  it("asks about the payments of a month that is due first, and only then", async () => {
+    // By their hashes, both of April are before both of March on either day.
+    const first = async (now: string) => {
+      await books.clear();
+      await member("2027-03-05");
+      await run(postPayments, "2027-04-01T09:17:00Z");
+      for (const [id, day] of [["mar2", "2027-03-06"], ["mar3", "2027-03-07"], ["apr2", "2027-04-01"], ["apr3", "2027-04-02"]] as const) await books.charge(`${day}T18:00:00Z`, { id });
+      const asked: string[] = [], known = takingsSaying(), takings: Takings = { ...known, costs: paid => { asked.push(paid.id); return known.costs(paid); } };
+      await asRequest(db, () => postPayments({ ...moneyDay(takings, new Date(now)), hasTime: () => asked.length < 2 }));
+      return asked;
+    };
+    expect(await first("2027-04-07T09:17:00Z")).toEqual(["pay-apr2", "pay-apr3"]);
+    expect(await first("2027-04-08T09:17:00Z")).toEqual(["pay-mar3", "pay-mar2"]);
   });
 
   it("says when there was no time to close a month that is due", async () => {

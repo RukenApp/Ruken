@@ -1,10 +1,10 @@
 import { CALENDAR_ZONE, chicagoDayOf } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import { Prisma } from "../../../lib/server/generated/prisma/client.ts";
-import { addDays, addMonths, closesOn, finalFrom, startOf, toMonth, type Day, type Month } from "../calendar.ts";
+import { addDays, addMonths, finalFrom, startOf, toMonth, type Day, type Month } from "../calendar.ts";
 import { bringerOf, cameBackOf, type PoolMonth } from "../month.ts";
 import { RULES } from "../rules.ts";
-import { CUSTODIAN, doesNotFit, notOlder, nothingYet, UNPOSTED, type Counted, type MoneyDay } from "./incoming.ts";
+import { CUSTODIAN, doesNotFit, nextToClose, notOlder, nothingYet, UNPOSTED, type Counted, type MoneyDay } from "./incoming.ts";
 import { ENTRY_KEYS, inLedger, type LedgerTx } from "./ledger.ts";
 import { daysMissing } from "./play-days.ts";
 
@@ -30,19 +30,11 @@ export async function closeMonths(day: MoneyDay): Promise<Counted> {
   }
 }
 
-/** The month that closes next, once its 8th has come. Months close in order, also one nothing was posted into. */
-async function nextToClose(tx: LedgerTx, now: Date): Promise<Month | null> {
-  if (!await tx.moneyIn.findFirst({ select: { id: true } })) return null;
-  const last = await tx.ledgerPeriod.findFirst({ where: { state: { not: "open" } }, orderBy: { period: "desc" }, select: { period: true } });
-  const first = last ?? await tx.ledgerPeriod.findFirstOrThrow({ orderBy: { period: "asc" }, select: { period: true } });
-  const period = last ? addMonths(toMonth(last.period), 1) : toMonth(first.period);
-  return chicagoDayOf(now.getTime()) < closesOn(period) ? null : period;
-}
-
 /**
  * A month waits for a day of play that isn't added up, and until the 10th for a payment of its time that this run left or got no
- * answer for. From the 10th on it closes without those and says which they are: they count in the next month. A payment whose fee the
- * provider doesn't know yet holds up nothing.
+ * answer for. From the 10th on it closes without those and says which they are: they count in the next month. One of an earlier month
+ * is named and holds up nothing, or a payment that never gets an answer would hold every month to its 10th. A payment whose fee the
+ * provider doesn't know yet holds up nothing, and neither does a refund: it counts in the month that is open when it is posted.
  */
 async function closeNext(tx: LedgerTx, { now, answered }: MoneyDay): Promise<{ missed: string[] } | "waits" | { stranger: Month } | null> {
   const period = await nextToClose(tx, now);
@@ -52,12 +44,13 @@ async function closeNext(tx: LedgerTx, { now, answered }: MoneyDay): Promise<{ m
   if (stranger) return { stranger: period };
   const ends = `${addMonths(period, 1)}-01`;
   if ((await daysMissing(tx, `${period}-01`, ends)).length) return "waits";
-  const unposted = await tx.$queryRaw<{ id: string }[]>`SELECT due."id" FROM (${UNPOSTED}) due WHERE due."at" < ${startOf(ends)} ORDER BY due."id"`;
-  const missed = unposted.map(({ id }) => id).filter(id => !answered.has(id));
-  if (missed.length && chicagoDayOf(now.getTime()) < finalFrom(period)) return "waits";
+  const unposted = await tx.$queryRaw<{ id: string; own: boolean }[]>`
+    SELECT due."id", due."at" >= ${startOf(`${period}-01`)} AS "own" FROM (${UNPOSTED}) due WHERE due."at" < ${startOf(ends)} ORDER BY due."id"`;
+  const missed = unposted.filter(({ id }) => !answered.has(id));
+  if (missed.some(({ own }) => own) && chicagoDayOf(now.getTime()) < finalFrom(period)) return "waits";
   await tx.ledgerPeriod.createMany({ data: { period }, skipDuplicates: true });
   await tx.ledgerPeriod.update({ where: { period }, data: { state: "closed", closedAt: now } });
-  return { missed };
+  return { missed: missed.map(({ id }) => id) };
 }
 
 /** Whether a payment stood at the end of a month: it was never given back, or that was turned round. Without a month, as it stands now. */

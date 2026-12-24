@@ -1,7 +1,7 @@
 import { chicagoDayOf } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import { Prisma, type MoneyIn, type MoneyInKind } from "../../../lib/server/generated/prisma/client.ts";
-import { addDays, longUntil, monthOf, monthOfDay } from "../calendar.ts";
+import { addDays, addMonths, closesOn, longUntil, monthOf, monthOfDay, startOf, toMonth, type Month } from "../calendar.ts";
 import type { Takings } from "../ports.ts";
 import { rulesFor } from "../rules.ts";
 import { splitExtra, splitMembership } from "../sums.ts";
@@ -44,7 +44,10 @@ export function doesNotFit(all: Counted, id: string, why: Odd) {
   all.odd.push({ id, why });
 }
 
-/** The provider took too long. Nothing is known, so nothing is posted, and it is asked again the next day. */
+/**
+ * The provider took too long, failed, or said something that can't be read. Nothing is known, so nothing is posted, and it is asked again
+ * the next day.
+ */
 export class NoAnswer extends Error {
   override readonly name = "NoAnswer";
 }
@@ -52,7 +55,7 @@ export class NoAnswer extends Error {
 const MOST_UNANSWERED = 3;
 
 /** Another order each day, so that the same three payments the provider never answers about don't hold up all the others for good. */
-const shuffledBy = ({ now }: MoneyDay) => Prisma.sql`ORDER BY md5(due."id" || ${chicagoDayOf(now.getTime())}::text), due."id"`;
+const shuffledBy = ({ now }: MoneyDay, first = Prisma.empty) => Prisma.sql`ORDER BY ${first} md5(due."id" || ${chicagoDayOf(now.getTime())}::text), due."id"`;
 
 async function countEach<Row extends { id: string }>({ hasTime }: MoneyDay, rows: readonly Row[], post: (row: Row) => Promise<"posted" | "already" | "waits" | Odd>): Promise<Counted> {
   const all = nothingYet();
@@ -144,10 +147,23 @@ export const UNPOSTED = Prisma.sql`
   SELECT 'membership', c."id", c."providerPaymentId", c."cents", c."paidAt", NULL, NULL, c."periodStart", c."periodEnd"
   FROM "MembershipCharge" c WHERE NOT EXISTS (SELECT 1 FROM "MoneyIn" m WHERE m."kind" = 'membership' AND m."sourceId" = c."id")`;
 
-/** Posts every sale and every membership payment that isn't in the books yet. One whose fee the provider doesn't know waits: it is never guessed. */
+/** The month that closes next, once its 8th has come. Months close in order, also one nothing was posted into. */
+export async function nextToClose(tx: LedgerTx, now: Date): Promise<Month | null> {
+  if (!await tx.moneyIn.findFirst({ select: { id: true } })) return null;
+  const last = await tx.ledgerPeriod.findFirst({ where: { state: { not: "open" } }, orderBy: { period: "desc" }, select: { period: true } });
+  const first = last ?? await tx.ledgerPeriod.findFirstOrThrow({ orderBy: { period: "asc" }, select: { period: true } });
+  const period = last ? addMonths(toMonth(last.period), 1) : toMonth(first.period);
+  return chicagoDayOf(now.getTime()) < closesOn(period) ? null : period;
+}
+
+/**
+ * Posts every sale and every membership payment that isn't in the books yet. One whose fee the provider doesn't know waits: it is never
+ * guessed. While a month is due to close, the ones from before its end go first, because it waits for them.
+ */
 export async function postPayments(day: MoneyDay): Promise<Counted> {
   await notOlder();
-  const payments = await prisma().$queryRaw<Payment[]>`SELECT * FROM (${UNPOSTED}) due ${shuffledBy(day)}`;
+  const month = await nextToClose(prisma(), day.now), first = month ? Prisma.sql`due."at" >= ${startOf(`${addMonths(month, 1)}-01`)},` : Prisma.empty;
+  const payments = await prisma().$queryRaw<Payment[]>`SELECT * FROM (${UNPOSTED}) due ${shuffledBy(day, first)}`;
   return countEach(day, payments, async payment => {
     const costs = await day.takings.costs({ id: payment.paymentId, cents: payment.cents });
     const did = "wait" in costs ? "waits" : await inLedger(tx => postPayment(tx, payment, costs));
