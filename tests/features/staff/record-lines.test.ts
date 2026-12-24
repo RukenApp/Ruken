@@ -86,6 +86,7 @@ it.each([
   [{ action: "ask.make", about: { kind: "month", name: "2026-11" } }, "Theo asked for a second yes: close November 2026"],
   [{ action: "month.file", about: { kind: "month", name: "2026-11" } }, "Theo saved the books of November 2026 as a file"],
   [{ action: "month.final", about: { kind: "month", name: "2026-11" } }, "Theo said yes to closing November 2026"],
+  [{ action: "question.answer", about: { kind: "account", name: "Fern" } }, "Theo answered a money question of Fern"],
   [{ action: "owner.away", about: null, agreed: true }, "Theo went away"],
   [{ action: "owner.away", about: null, agreed: false }, "Theo came back"],
   [{ action: "ask.make", room: "ai", about: null, cents: 60_000 }, "Theo asked for a second yes: raise the AI limit to $600.00"],

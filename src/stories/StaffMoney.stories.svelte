@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { Desk, MonthClose, RukenMoney, type AskSeat, type CloseRow, type CloseView, type ClosingMonth, type MoneySpan, type MoneyView, type MonthSeen } from "../features/staff/staff.browser.ts";
+  import { Desk, MoneyQuestions, MonthClose, RukenMoney, type AskSeat, type CloseRow, type CloseView, type ClosingMonth, type MoneySpan, type MoneyView, type MonthSeen, type QuestionsView } from "../features/staff/staff.browser.ts";
   const { Story } = defineMeta({ title: "Staff" });
   const onback = () => {};
   const november: MoneySpan = { month: "2026-11", state: "final", finalOn: "2026-12-10", paidOn: "2026-12-15", percent: 30, in: 3_397_788, memberships: 1_998_000, extras: 1_399_788, sold: 2_812, back: 8_991, turned: 0, disputed: 499, earlier: 0, aside: 0, split: 0, freed: 0,
@@ -25,6 +25,13 @@
   const closed = close({ state: "final", stop: null, check: checked(matches), finalOn: "2026-12-10", statements: 212, by: { asked: "Noor", yes: "Ava", alone: false } });
   const ready = close({ stop: null, check: checked(matches) });
   const waits = (seat: AskSeat, seen = matches): Partial<ClosingMonth> => ({ stop: null, check: checked(seen), ask: { kind: "money_final", id: "ask", about: { id: "", name: null }, by: seat === "own" || seat === "alone" ? "Ava" : "Noor", mine: seat === "own" || seat === "alone", why: "It agrees with Coinflow.", at: "2026-12-10T17:50:00Z", seat, month: "2026-11", seen, books: closing.books } });
+
+  const asks: QuestionsView = { now, can: true, most: 1000, n: 2, rows: [
+    { id: "q1", name: "Mia", month: "November 2026", about: "Tax and payment fees", says: "Why is this so much?\nIt was half of that in October.", askedAt: "2026-12-10T17:00:00Z", own: false, statement: { studio: "Pixel Fern", total: { says: "Pixel Fern's money", cents: "$588.40" },
+      lines: [{ says: "Extras sold · 64 sales · Moss Garden", cents: "$640.00" }, { says: "Tax and payment fees · Moss Garden", cents: "−$40.00" }, { says: "Ruken keeps 30% · Moss Garden", more: "This is counted after tax and payment fees.", cents: "−$180.00" }],
+      people: [{ says: "Mia · 60%", cents: "$353.04" }, { says: "Leo · 40%", cents: "$235.36" }] } },
+    { id: "q2", name: null, month: "October 2026", about: "Someone who left · 10%", says: "W".repeat(120), askedAt: "2026-12-10T17:30:00Z", own: false, statement: { studio: "The Wonderfully Long Pixel Fern Workshop", lines: [], total: { says: "The Wonderfully Long Pixel Fern Workshop's money", cents: "$117,680,000.00" }, people: [{ says: "Someone who left · 10%", cents: "$11,768,000.00" }] } },
+  ] };
 </script>
 
 <Story asChild name="RukenMoney last month"><RukenMoney {onback} {view} /></Story>
@@ -74,3 +81,11 @@
 <Story asChild name="MonthClose books not saved"><MonthClose {onback} {onagain} view={closed} sample={{ says: "The file didn't arrive. Try again." }} /></Story>
 <Story asChild name="MonthClose still open"><MonthClose {onback} {onagain} view={close({ state: "open", stop: "open" })} /></Story>
 <Story asChild name="MonthClose no month yet"><MonthClose {onback} {onagain} view={close(null, { past: [] })} /></Story>
+<Story asChild name="RukenMoney questions to answer"><RukenMoney {onback} {view} close={row("final", "2026-12-10")} questions={3} /></Story>
+<Story asChild name="RukenMoney no questions"><RukenMoney {onback} {view} questions={0} /></Story>
+<Story asChild name="MoneyQuestions"><MoneyQuestions {onback} {onagain} view={asks} /></Story>
+<Story asChild name="MoneyQuestions one is your own"><MoneyQuestions {onback} {onagain} view={{ ...asks, n: 1, rows: [{ ...asks.rows[0]!, own: true }] }} /></Story>
+<Story asChild name="MoneyQuestions read only"><MoneyQuestions {onback} {onagain} view={{ ...asks, can: false }} /></Story>
+<Story asChild name="MoneyQuestions sending"><MoneyQuestions {onback} {onagain} view={asks} sample={{ id: "q1", answer: "The tax was higher in two states.", saving: true }} /></Story>
+<Story asChild name="MoneyQuestions no answer typed"><MoneyQuestions {onback} {onagain} view={asks} sample={{ id: "q1", says: "Write an answer first." }} /></Story>
+<Story asChild name="MoneyQuestions none"><MoneyQuestions {onback} {onagain} view={{ ...asks, n: 0, rows: [] }} /></Story>

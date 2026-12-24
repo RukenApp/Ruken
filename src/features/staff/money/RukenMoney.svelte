@@ -15,7 +15,7 @@
   import StaffPage from "../StaffPage.svelte";
   import { dayOf, dollars, monthOf } from "../views.ts";
 
-  let { view, close = null, onback, sample }: { view: MoneyView; /** The month to close next, once there is one. */ close?: CloseRow | null; onback?: () => void; /** For the catalogue: the span that is open. */ sample?: number } = $props();
+  let { view, close = null, questions = null, onback, sample }: { view: MoneyView; /** The month to close next, once there is one. */ close?: CloseRow | null; /** How many wait for an answer. Null while nobody ever paid. */ questions?: number | null; onback?: () => void; /** For the catalogue: the span that is open. */ sample?: number } = $props();
   const { locale } = getWords(), desk = pickMoneyDeskWords(locale), w = desk.ruken;
   let picked = $state(untrack(() => String(sample ?? 0)));
   const span = $derived(view.spans[Number(picked)]);
@@ -66,9 +66,12 @@
     <EmptyState icon="coin" title={w.none} line={w.noneLine} />
   {/if}
   <!-- Each money room there is to open adds its row here. -->
-  {#if close}
+  {#if close || questions !== null}
     <Tile title={pickStaffWords(locale).shell.rooms}>
-      <Row icon="bars" title={w.rooms.close(monthOf(close.month + "-15", locale))} line={closeLine(close)} href="/staff/money/close" fresh={close.state === "yours" || close.state === "due"} />
+      <div>
+        {#if close}<Row icon="bars" title={w.rooms.close(monthOf(close.month + "-15", locale))} line={closeLine(close)} href="/staff/money/close" fresh={close.state === "yours" || close.state === "due"} />{/if}
+        {#if questions !== null}<Row icon="help" title={w.rooms.questions} line={questions ? w.lines.questions(questions) : w.lines.none} href="/staff/money/questions" fresh={questions > 0} />{/if}
+      </div>
     </Tile>
   {/if}
 </StaffPage>

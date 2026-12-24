@@ -4,4 +4,4 @@
   let { data }: PageProps = $props();
 </script>
 
-<RukenMoney view={data.view} close={data.close} />
+<RukenMoney view={data.view} close={data.close} questions={data.questions} />

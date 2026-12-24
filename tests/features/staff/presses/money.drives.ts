@@ -1,6 +1,7 @@
 import { expect } from "bun:test";
 import { addMonths } from "../../../../src/features/money/calendar.ts";
 import { checkedMonth, closedMonth, twoBack } from "../../../support/closed-month.ts";
+import { aStatement } from "../../../support/statement.ts";
 import type { Drive } from "./drive.ts";
 
 const months = "POST /api/staff/money/months/[month=month]/", room = "money", why = "It agrees with Coinflow.", check = expect.any(String) as string;
@@ -31,5 +32,10 @@ export const drives: Drive[] = [
     const { month } = await closedMonth(db), seen = await checkedMonth(db, month);
     const { id } = await db.staffAsk.create({ data: { kind: "money_final", subjectKind: "month", subjectId: month, why, payload: { ...JSON.parse(JSON.stringify(seen)), first: [] }, askedById: "job-lead", askedAt: new Date() } });
     return { params: { id }, body: { do: "yes" }, subject: { kind: "month", id: month }, detail: { check: seen.id } };
+  } },
+  { press: "PUT /api/staff/money/questions/[question=id]", action: "question.answer", room, limit: "api:staff:standing:", make: async db => {
+    const mark = crypto.randomUUID(), { id: maker } = await db.user.create({ data: { name: "Fern", email: mark + "@example.test" } }), statementId = await aStatement(db, { maker, period: "1911-01" });
+    const { id } = await db.statementQuestion.create({ data: { statementId, lineKey: "fans", userId: maker, says: "Why so few?", askedAt: new Date() } });
+    return { params: { question: id }, body: { answer: "Four fans paid that month." }, subject: { kind: "account", id: maker } };
   } },
 ];

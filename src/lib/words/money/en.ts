@@ -133,11 +133,12 @@ export const words = {
   },
   // A question about one line, or about held money.
   ask: {
-    go: "Ask", title: "Ask about this line", held: "Ask about this money", label: "Your question", hint: "Type your question",
+    go: "Ask", title: "Ask about this line", held: "Ask about this money", label: "Your question", hint: "Type your question", about: (line: string) => `Ask about ${line}`, yours: (question: string) => `You asked: ${question}`,
     line: "A person at Ruken answers in your Studio inbox.", send: "Send", sending: "Sending", failed: didntSend,
     sent: "Sent. A person answers in your Studio inbox.", asked: "Asked · waiting for an answer", answered: (when: string) => `Ruken answered · ${when}`,
     empty: "Type your question first.", long: (most: number) => `Keep it to ${most} letters.`,
     many: (most: number) => `You can ask ${most} questions a day. Ask this one tomorrow.`, late: (days: number) => `You can ask for ${days} days after a statement is final. That time is over.`,
+    /** In the terminal, where each line has a number. */ which: (last: number) => `Pick a line from 1 to ${last}.`,
   },
   shares: {
     title: "Who gets a share", row: (name: string, now: string) => `${name} · now ${now}`, fresh: (name: string) => `${name} · new`, you: "You",

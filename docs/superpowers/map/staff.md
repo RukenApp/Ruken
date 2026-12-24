@@ -17,7 +17,7 @@ Slice 8 built these rooms, and Slice 9 added to them. The server asks who may op
 | Owner | `/staff/owner` | the Owner |
 | Child safety | `/staff/child-safety` | the Owner |
 | To check | `/staff/games` | Owner, Lead, Checker |
-| Money, only where there is a payment provider | `/staff/money` | Owner, Lead, Money, Read only |
+| Money, only where there is a payment provider, with what makers ask about a statement | `/staff/money`, `/staff/money/questions` | Owner, Lead, Money, Read only |
 | Reports, with asks to look again | `/staff/reports`, `/staff/reports/look-again` | Owner, Lead, Checker |
 | Held | `/staff/held` | Owner, Lead, Checker |
 | Safety | `/staff/safety` | Owner, Lead, Checker |

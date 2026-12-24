@@ -2,6 +2,7 @@ import { Temporal } from "@js-temporal/polyfill";
 import { chicagoDayOf } from "../../lib/clock.ts";
 import type { Day, Month } from "./calendar.ts";
 import type { PayState } from "./pay-state.ts";
+import type { LineQuestion } from "./questions.ts";
 import { RULES, rulesFor, type Rules } from "./rules.ts";
 import type { SharesOnMoney } from "./shares.ts";
 import type { Share } from "./split.ts";
@@ -280,8 +281,11 @@ export interface StatementPage {
   /** `game` is the game's name, on the lines one made. `percents` is what Ruken kept of that game's sales, on its line. More than one only when the rates changed. */
   lines: (MoneyLine<number> & { game?: string; percents?: number[] })[];
   cents: number;
-  /** `way` and `mine` are only the reader's own. `waits`: something is in the way of their pay. `part`: some of their part is held, or was let go and hasn't gone out. */
-  people: { name: string | null; you: boolean; percent: number; cents: number; way: WayEnd | null; mine: "waits" | "part" | null; waits: Waits }[];
+  /** Whether the reader may still ask about it, and what they asked, the oldest first. */
+  mayAsk: boolean;
+  questions: LineQuestion[];
+  /** `key` is what a question calls this part. `way` and `mine` are only the reader's own. `waits`: something is in the way of their pay. `part`: some of their part is held, or was let go and hasn't gone out. */
+  people: { key: string; name: string | null; you: boolean; percent: number; cents: number; way: WayEnd | null; mine: "waits" | "part" | null; waits: Waits }[];
 }
 
 function plain(cents: bigint): number {

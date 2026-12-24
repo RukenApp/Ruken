@@ -134,8 +134,8 @@ describe("one statement", () => {
     expect(mine.lines.filter(({ sales }) => sales).map(({ sales, cents }) => [sales, cents]).sort()).toEqual([[3, 2997], [3, 5997]]);
     expect(mine.lines.reduce((all, { cents }) => all + cents, 0)).toBe(6684);
     expect(mine.people).toEqual([
-      { name: "Test Lantern Workshop", you: true, percent: 60, cents: 4010, way: { kind: "bank", last4: "6789" }, mine: "part", waits: null },
-      { name: "Test Wilhelmina Vandenberghe-Okonkwo-Lee", you: false, percent: 40, cents: 2674, way: null, mine: null, waits: null },
+      { key: expect.stringMatching(/^person:[01]$/), name: "Test Lantern Workshop", you: true, percent: 60, cents: 4010, way: { kind: "bank", last4: "6789" }, mine: "part", waits: null },
+      { key: expect.stringMatching(/^person:[01]$/), name: "Test Wilhelmina Vandenberghe-Okonkwo-Lee", you: false, percent: 40, cents: 2674, way: null, mine: null, waits: null },
     ]);
     expect(theirs).toEqual({ ...mine, people: mine.people.map((one, i) => ({ ...one, you: i === 1, way: i === 1 ? { kind: "usdc", last4: "a1b2" } : null, mine: i === 1 ? "part" : null })) });
   });

@@ -1,6 +1,6 @@
 import { localeOf, makeFormat } from "../../../lib/words/format.ts";
 import type { MoneyWords } from "../../../lib/words/money/index.ts";
-import type { MoneyPage, SharesOnMoney, StatementPage, StudioMoney, Waits, WayEnd } from "../../money/money.browser.ts";
+import type { AskedLine, MoneyPage, SharesOnMoney, StatementPage, StudioMoney, Waits, WayEnd } from "../../money/money.browser.ts";
 
 /** Amounts, days and months as the money pages write them. A payday is a day already, so no time zone may move it. */
 export function moneyFormat(language: string) {
@@ -109,6 +109,9 @@ export function partGoes({ name, way, mine, waits }: StatementPage["people"][num
   if (waits) return shareWaits(waits, name, words);
   return [way && (way.kind === "bank" ? paid ? w.paidBank : w.toBank : paid ? w.paidWallet : w.toWallet)(way.last4), mine && w[mine]].filter(Boolean).join(" · ");
 }
+
+/** Why a question about a line wasn't kept: how many days there are to ask, and how many questions fit in one. */
+export const askProblem = (why: Exclude<AskedLine, "sent">, { ask }: MoneyWords, days: number, most: number) => why === "asked" ? ask.asked : why === "late" ? ask.late(days) : ask.many(most);
 
 /** Nobody but the maker shares their money. */
 export const isAlone = ({ yours, people }: SharesOnMoney["studios"][number]) => yours && people.length === 1 && people[0]!.you;

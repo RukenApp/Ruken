@@ -6,6 +6,7 @@ export * from "./calendar.ts";
 export * from "./rules.ts";
 export * from "./split.ts";
 export * from "./pay-state.ts";
+export * from "./questions.ts";
 export type { LastPay } from "./last-pay.ts";
 export { default as LastPayLines } from "./LastPayLines.svelte";
 export type * from "./shares.ts";

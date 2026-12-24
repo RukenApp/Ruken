@@ -1,0 +1,26 @@
+export { default as MoneyQuestions } from "../money/MoneyQuestions.svelte";
+
+/** One line of a statement, or one person's part of it, with its amount. */
+export interface StatementRow { says: string; more?: string; cents: string }
+/** A question about someone's money that waits for its answer. */
+export interface QuestionRow {
+  id: string;
+  /** Who asks. Null for someone who left. */
+  name: string | null;
+  /** The month, and the line they ask about, in words. */
+  month: string; about: string;
+  says: string; askedAt: string;
+  statement: { studio: string; lines: StatementRow[]; total: StatementRow; people: StatementRow[] };
+  /** It is about this person's own money, and somebody else can answer. */
+  own: boolean;
+}
+export interface QuestionsView {
+  now: number;
+  /** Whether this person may answer. */
+  can: boolean;
+  /** The most letters in an answer. */
+  most: number;
+  /** How many wait, which can be more than are shown. */
+  n: number;
+  rows: QuestionRow[];
+}

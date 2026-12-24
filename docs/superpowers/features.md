@@ -856,6 +856,14 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - Every state of the page and of a pay at the four layouts, that no day is promised while something is in the way or to someone under 18, and no bank offered before there is a page for it: the stories of `Studio/Money`, checked by `tests/stories/studio-money.pw.ts` and the catalogue.
 - While nobody can be paid, a statement and its file answer `404` to everyone, and so does `/studio/money` until shares or Bring a fan open: `tests/features/money/money-routes.test.ts`.
 
+### F2. Asking about a line
+
+- `tests/journeys/money/questions.pw.ts` › `a maker asks about a line and reads Ruken's answer`
+- Who may ask and about what, 90 days to the day, ten a day, one at a time about a line, two at once, and that everyone sees only their own: `tests/features/money/questions.pg.ts` and `tests/features/money/questions.test.ts`.
+- What staff read of each one, its one answer, a record line without the question or the answer, and that nobody answers about their own money while someone else can: `tests/features/staff/money-questions.pg.ts`.
+- The buttons, what was asked and answered under its line, and the card with each reason a question wasn't kept: the stories of `Studio/Statement` and `Cards/Ask about a line`, checked by `tests/stories/studio-statement.pw.ts` and the catalogue.
+- Asking from the terminal by the line's number: `tests/api/v1-money.pg.ts` and `tests/packages/ruken-parity.test.ts`. Shut while the pages are: `tests/features/money/money-routes.test.ts`.
+
 ### F3. What someone earned, in the Store room and Numbers
 
 - Each person's own part of each extra, for the days Numbers shows and the same time before them, a lost dispute and one turned round, two extras that add up to what the statement gives, a game that never sold anything or was off for a while, someone with no share, and both rooms while nobody can be paid or when it can't be read: `tests/features/money/earned.pg.ts`.
@@ -863,7 +871,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 
 ### K2. Money in the terminal and the API
 
-- No journey changes. Whoever's key it is reads their own money, a statement and who shares, with `npx ruken money`, its AI tools and the API, and never anyone else's: `tests/api/v1-money.pg.ts`. The commands and the tools ask the same, and none of them, nor a route, changes anything: `tests/packages/ruken-parity.test.ts`.
+- No journey changes. Whoever's key it is reads their own money, a statement and who shares, with `npx ruken money`, its AI tools and the API, and never anyone else's: `tests/api/v1-money.pg.ts`. The commands and the tools ask the same, and none of them, nor a route, changes who gets money or where it goes: `tests/packages/ruken-parity.test.ts`.
 - What it says in each state, from the same words as the pages, why someone's share waits, and that it is shut while the pages are: `tests/features/studio/money-told.test.ts` and `tests/features/money/money-routes.test.ts`.
 - A computer that was let in before money opened reads none of it, and the page that lets one in says that it can: `tests/features/money/adapters.test.ts`, `tests/features/accounts/computer-keys.pg.ts` and `tests/stories/looks.pw.ts`.
 - `page set address` says that the Bring a fan link changes with it: `tests/api/v1-cli.pg.ts`.
