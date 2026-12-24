@@ -7,6 +7,7 @@ import { reviews } from "./commands/reviews.js";
 import { media } from "./commands/media.js";
 import { look } from "./commands/look.js";
 import { playtest } from "./commands/playtest.js";
+import { money } from "./commands/money.js";
 import { numbers } from "./commands/numbers.js";
 import { mcp } from "./commands/mcp.js";
 import { account } from "./commands/account.js";
@@ -19,7 +20,7 @@ import { PREFIX } from "./words/prefix.js";
 
 /** Every command: its name, how it is typed, one plain sentence, whether the short help shows it, and what runs it. */
 export /** @type {import("./lib/types.js").Command[]} */
-const COMMANDS = [...account, ...games, ...github, ...page, ...media, ...look, ...playtest, ...numbers, ...inbox, ...talks, ...reviews, ...extras, ...achievements, ...kit, mcp(main)];
+const COMMANDS = [...account, ...games, ...github, ...page, ...media, ...look, ...playtest, ...numbers, ...money, ...inbox, ...talks, ...reviews, ...extras, ...achievements, ...kit, mcp(main)];
 
 /**
  * Runs one command line. `ctx` holds everything that touches the world (the network, the files, the screen), so a test

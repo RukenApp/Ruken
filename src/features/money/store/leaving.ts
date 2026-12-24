@@ -1,6 +1,7 @@
 import { DELETION_WAIT_DAYS } from "../../../lib/account-rules.ts";
 import { chicagoDayOf, systemClock, type Clock } from "../../../lib/clock.ts";
 import { prisma, type PrismaClient } from "../../../lib/server/db.ts";
+import { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { heldAt, isAdultOn, startPurge, stopSelling } from "../../accounts/accounts.ts";
 import { addDays, addMonths, lastPaydayBy, monthOf, monthOfDay, startOf, toMonth, type Day } from "../calendar.ts";
 import { MOST_DAYS, type LastPay } from "../last-pay.ts";
@@ -8,6 +9,7 @@ import { payState, unconfirmed, type PayState } from "../pay-state.ts";
 import { rulesFor } from "../rules.ts";
 import { lockLedger, type LedgerTx } from "./ledger.ts";
 import { dropWaysOfLeaver, endIfLast, lossesOf, refusedTwice } from "./payday.ts";
+import { OF_NOW } from "./months.ts";
 import { splitsOf } from "./shares.ts";
 
 // Leaving. "Money owed is paid out first", so an account whose 14 days are over stays closed, and whole, until its last pay is out.
@@ -70,7 +72,7 @@ async function hasMoreComing(db: LedgerTx, userId: string, now: Date, lastDay: D
   const studios = [...new Set([userId, ...shared.map(({ studioUserId }) => studioUserId)])];
   const final = await lastFinal(db), month = monthOf(+now), { fanMonths } = rulesFor(month);
   // What was sold and isn't in the books yet goes in the month that is open then, also when it was sold after their last day.
-  const paid = await db.$queryRaw<{ studio: string; month: string }[]>`
+  const paid = await db.$queryRaw<{ studio: string; month: string }[]>(Prisma.sql`
     SELECT DISTINCT "studio", "month" FROM (
       SELECT m."makerUserId" AS "studio", m."period" AS "month" FROM "MoneyIn" m WHERE m."kind" = 'extra' AND m."makersCents" > 0
       UNION ALL
@@ -84,9 +86,9 @@ async function hasMoreComing(db: LedgerTx, userId: string, now: Date, lastDay: D
       UNION ALL
       SELECT s."broughtByUserId", to_char(c."paidAt" AT TIME ZONE 'America/Chicago', 'YYYY-MM') FROM "MembershipStart" s
       JOIN "MembershipCharge" c ON c."userId" = s."userId"
-      WHERE c."paidAt" < ${startOf(addDays(lastDay, 1))} AND NOT EXISTS (SELECT 1 FROM "MembershipRefund" r WHERE r."chargeId" = c."id")
+      WHERE ${OF_NOW} AND c."paidAt" < ${startOf(addDays(lastDay, 1))} AND NOT EXISTS (SELECT 1 FROM "MembershipRefund" r WHERE r."chargeId" = c."id")
         AND c."paidAt" < (SELECT min(f."paidAt") FROM "MembershipCharge" f WHERE f."userId" = s."userId") + make_interval(months => ${fanMonths}::int)
-    ) AS "all" WHERE "studio" = ANY(${studios}) AND "month" > ${final?.period ?? ""}`;
+    ) AS "all" WHERE "studio" = ANY(${studios}) AND "month" > ${final?.period ?? ""}`);
   const earned = [...paid, ...await playedIn(db, studios, final?.period ?? "", lastDay)];
   if (!earned.length) return false;
 

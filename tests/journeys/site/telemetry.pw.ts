@@ -79,16 +79,15 @@ test("with Shows what people like on, PostHog starts and Sentry stays off", asyn
   page.on("request", (request) => {
     if (toSentry(request)) sentry.push(request);
   });
-  const reached = page.waitForRequest(/^https:\/\/eu\.i\.posthog\.com\//);
   await openApp(page, `${BASE}/`);
   await expect(pageRoot(page)).toHaveAttribute("data-analytics", "on");
-  await reached;
-  // Only PostHog's EU cloud: its address for what Ruken sends, and its EU address for the project's settings.
-  for (const url of posthog) expect(new URL(url).hostname).toMatch(/^eu(-assets)?\.i\.posthog\.com$/);
+  await expect.poll(async () => (await stored(page)).local.some((name) => name.startsWith("ph_"))).toBe(true);
   await expect(pageRoot(page)).toHaveAttribute("data-errors", "off");
   await breakThePage(page, "journey analytics only");
   await page.waitForLoadState("networkidle");
   expect(sentry).toEqual([]);
+  // It has nothing to say until there is an event, and asks PostHog for nothing: a question would carry the page's address.
+  expect(posthog).toEqual([]);
 });
 
 test("with Finds what breaks on, a broken page reaches Sentry with its environment and release", async ({ page, context }) => {

@@ -10,6 +10,8 @@ export interface Devices {
 export interface Settings {
   name: string;
   handle: string;
+  /** What else a new address changes for them, in words. */
+  addressNote?: string;
   ending: string;
   count: number;
   maker: boolean;
@@ -31,6 +33,8 @@ export interface ComputerAsk {
   from: string;
   seconds: number;
   warning: string | null;
+  /** What it can read that is private, while there is any. */
+  reads: string | null;
 }
 
 export async function change(step: string, values: Record<string, string> = {}, signal?: AbortSignal) {

@@ -102,6 +102,14 @@ sending with `set moon-run address new-address`. For online play choose
 - If we send a game back or take it down and you think we got it wrong, run
   `look-again moon-run "Why you think so"`. We'll look at it again. You can ask once for each decision.
 
+## See your money
+
+- Run `money` to see what you earned, when it's paid and your statements. Read one with `money statement` and the
+  code at the end of its line. `money shares` says who shares your studio's money, and why someone's share waits.
+- A computer you let in before Ruken started paying can't see your money. Ruken tells you, and you run `sign-in` again.
+- You can only read here. To change your shares, how you're paid or your tax form, sign in on
+  ruken.io/studio/money. While that page isn't open yet, Ruken answers `This isn't here.`
+
 ## Edit your page
 
 Use `page`, `page set name "Studio name"`, `page set address my-studio` or
@@ -109,6 +117,7 @@ Use `page`, `page set name "Studio name"`, `page set address my-studio` or
 `page set colours 0` for the original colours. Use `page photo me.jpg` or
 `page photo remove`. The command `page take-down` asks for your address.
 Use `page put-back` to show the page again.
+If your Bring a fan link changes with your address, `page set address` says so. Share the new link.
 A new photo, banner or link says `being checked` until players can see it.
 
 Use `links add "Home" https://example.org` and `links` to find the link ID.
@@ -120,7 +129,7 @@ Use `links hide ID`, `links show ID`, `links up ID`, `links down ID` or `links r
 
 Sign in yourself first. Configure the client to run `npx` with arguments
 `["ruken", "mcp"]` over standard input and output. It uses this computer's key.
-Only connect a client you trust to edit your games and send local media.
+Only connect a client you trust to edit your games, read what you earn and send local media.
 The server exposes the command tools listed in the parity files.
 For `set_answer`, supply the game address in `game`, the answer name in
 `question` and its `value`. Content accepts an object and an optional `note`.

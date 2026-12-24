@@ -18,27 +18,28 @@
   const crowd = { ...ask, asker: long, people: [one(long, 100, 55, "yes", "asker"), one(long, 0, 5, "waiting", "you"), ...others] };
 </script>
 
-<Story asChild name="yours to answer"><ShareAskPage {...page} {ask} /></Story>
-<Story asChild name="yours to answer, once people are paid"><ShareAskPage {...page} {ask} paid /></Story>
-<Story asChild name="yours to answer, under 18"><ShareAskPage {...page} ask={{ ...ask, adult: false }} /></Story>
-<Story asChild name="yours to answer, from someone under 18 with no game out"><ShareAskPage {...page} ask={{ ...ask, seen: { out: false, friends: true } }} /></Story>
+<Story asChild name="yours to answer"><ShareAskPage {...page} open {ask} /></Story>
+<Story asChild name="yours to answer, while shares are shut"><ShareAskPage {...page} {ask} /></Story>
+<Story asChild name="yours to answer, once people are paid"><ShareAskPage {...page} open {ask} paid /></Story>
+<Story asChild name="yours to answer, under 18"><ShareAskPage {...page} open ask={{ ...ask, adult: false }} /></Story>
+<Story asChild name="yours to answer, from someone under 18 with no game out"><ShareAskPage {...page} open ask={{ ...ask, seen: { out: false, friends: true } }} /></Story>
 <Story asChild name="yours to answer, but someone is closing their account"><ShareAskPage {...page} ask={{ ...ask, stuck: true, people: [mia, one("Leo", 40, 40, "waiting", "you"), one(null, 0, 10, "waiting")] }} /></Story>
 <Story asChild name="losing a share"><ShareAskPage {...page} ask={loses} /></Story>
-<Story asChild name="ten people with long names"><ShareAskPage {...page} ask={crowd} /></Story>
+<Story asChild name="ten people with long names"><ShareAskPage {...page} open ask={crowd} /></Story>
 <Story asChild name="you said yes"><ShareAskPage {...page} ask={answered("yes")} /></Story>
 <Story asChild name="you said yes, with ten people"><ShareAskPage {...page} ask={{ ...crowd, people: crowd.people.map(person => person.you ? { ...person, says: "yes" as const } : person) }} /></Story>
 <Story asChild name="you said no"><ShareAskPage {...page} ask={answered("no")} /></Story>
-<Story asChild name="changing an answer"><ShareAskPage {...page} ask={answered("yes")} sample={{ changing: true }} /></Story>
+<Story asChild name="changing an answer"><ShareAskPage {...page} open ask={answered("yes")} sample={{ changing: true }} /></Story>
 <Story asChild name="everyone said yes"><ShareAskPage {...page} ask={agreed} /></Story>
 <Story asChild name="everyone said yes long ago"><ShareAskPage {...page} ask={{ ...agreed, asker: null, people: agreed.people.map(person => person.asker ? { ...person, name: null } : person) }} begun /></Story>
 <Story asChild name="newer shares took their place"><ShareAskPage {...page} ask={{ ...agreed, replaced: true }} /></Story>
 <Story asChild name="two people with one name"><ShareAskPage {...page} ask={{ ...mine("no"), people: [one("Pixel Fern", 60, 50, "yes", "both"), one("Sam · @sam", 40, 40, "no"), one("Sam · @sam-draws", 0, 10, "waiting")] }} /></Story>
 <Story asChild name="an answer that came too late"><ShareAskPage {...page} ask={agreed} sample={{ pressed: "no", outcome: "over" }} /></Story>
 <Story asChild name="taken back"><ShareAskPage {...page} {ask} sample={{ pressed: "yes", outcome: "missing" }} /></Story>
-<Story asChild name="a yes that didn't send"><ShareAskPage {...page} {ask} sample={{ pressed: "yes", outcome: "offline" }} /></Story>
-<Story asChild name="a no that didn't send"><ShareAskPage {...page} {ask} sample={{ pressed: "no", outcome: "offline" }} /></Story>
-<Story asChild name="too many answers"><ShareAskPage {...page} {ask} sample={{ pressed: "no", outcome: "many" }} /></Story>
-<Story asChild name="signed out"><ShareAskPage {...page} {ask} sample={{ pressed: "yes", outcome: "gone" }} /></Story>
+<Story asChild name="a yes that didn't send"><ShareAskPage {...page} open {ask} sample={{ pressed: "yes", outcome: "offline" }} /></Story>
+<Story asChild name="a no that didn't send"><ShareAskPage {...page} open {ask} sample={{ pressed: "no", outcome: "offline" }} /></Story>
+<Story asChild name="too many answers"><ShareAskPage {...page} open {ask} sample={{ pressed: "no", outcome: "many" }} /></Story>
+<Story asChild name="signed out"><ShareAskPage {...page} open {ask} sample={{ pressed: "yes", outcome: "gone" }} /></Story>
 <Story asChild name="you asked"><ShareAskPage {...page} ask={mine("waiting")} /></Story>
 <Story asChild name="you asked, and someone said no"><ShareAskPage {...page} ask={mine("no", "yes")} /></Story>
 <Story asChild name="you asked, someone said no, and you have to wait"><ShareAskPage {...page} ask={{ ...mine("no", "yes"), again: "2027-01-20" }} open /></Story>

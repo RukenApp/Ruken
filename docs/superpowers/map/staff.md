@@ -19,6 +19,7 @@ Slice 8 built these rooms, and Slice 9 added to them. The server asks who may op
 | To check | `/staff/games` | Owner, Lead, Checker |
 | Money, only where there is a payment provider | `/staff/money` | Owner, Lead, Money, Read only |
 | Held payouts, only where there is a payment provider | `/staff/money-held` | Owner, Lead, Checker, Money |
+| The plays behind a share, only where there is a payment provider | `/staff/money-held/plays` | Owner, Lead, Checker, Money |
 | Reports, with asks to look again | `/staff/reports`, `/staff/reports/look-again` | Owner, Lead, Checker |
 | Held | `/staff/held` | Owner, Lead, Checker |
 | Safety | `/staff/safety` | Owner, Lead, Checker |
@@ -76,6 +77,7 @@ Only here:
 | **Disputes** and **DisputeCase** | what a bank asks back: the first to answer first, what we know of each, the answer to the bank by one person, or giving it back with two, and where that money comes from before either yes. Also this month's and last month's membership refunds. Ruken AI's draft and the play log aren't built | `#disputes` (`.dsent`, `.won`, `.lost`), `#giveq` |
 | **FixForm** | add a fix line: a maker's next statement or Ruken's own books, every sum it moves before either yes, and what doesn't fit the books | one line of `#mclose`; it draws no form |
 | **HeldMoney** | money that isn't paid yet: whose it is, who held it, what its maker reads, our own note, and which accounts it came from (**HeldAccounts**: when each was made and what it brought, and no name). Paying it after all, or giving it to the makers' pool, takes two people and the six numbers. A Checker sees it and has no buttons | `#heldpay`, `#letgoq`, `#fakeq` |
+| **HeldPlays** | the plays behind a game's share: a month, a studio and a game, then the accounts, each with when it was made, its hours and what it brought, and no name until someone says why. Tick some and hold what they brought, or hold the whole game's share or month | not drawn; `.holdq` for the card |
 | **CashOut** | cash out Ruken's share: how much, as cash or USDC, asked of a second person | `#rcash` |
 | **SwitchBoard** | the big off switches: fan clip uploads, new sign-ups, buying, payouts, new games, live streams, the AI helper, the AI game check; and one game or one store. Built: one game's store (on the game's case and its reports, not in Set up), new sign-ups, buying, payouts, new games, the AI game checker, the AI's send-backs, the AI's hide | `#switches` |
 | **CountryList** | where Ruken is open, with each country's languages, texts and money | `#countries`, `.onectry` |

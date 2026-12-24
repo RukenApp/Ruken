@@ -265,8 +265,8 @@ export const words = {
     title: "Bring a fan", go: "Your link",
     line: (studio: string) => `When someone joins Ruken from your link, half of what they add to the makers' pool comes to ${studio} for 12 months, whatever they play.`,
     row: "Share your link.", beta: "Fans who join now count from their first payment.",
-    link: "Your link", share: "Share your link", shareName: "your link", address: (handle: string) => `ruken.io/join/@${handle}`,
-    none: "No fans yet", noneLine: "Put your link where your players are: your itch.io page, your videos, your posts.", noGame: "Your link works once a game of yours is out.",
+    link: "Your link", share: "Share your link", shareName: "your link", message: (studio: string) => `Join Ruken from ${studio}'s link`, address: (handle: string) => `ruken.io/join/@${handle}`,
+    none: "No fans yet", noneLine: "Put your link where your players are: your itch.io page, your videos, your posts.", noGame: "Your link works once a game of yours is out and your own page is up.",
     brought: "Fans you brought", count: fans, from: "joined from your link", inMonth: (amount: string, month: string) => `${amount} in ${month}`, months: "Month by month",
     ends: "First fan's 12 months end", ended: (n: number) => n === 1 ? "Still counting · 1 fan's 12 months ended" : `Still counting · ${n.toLocaleString("en-US")} fans' 12 months ended`,
     rule: "It comes from the makers' pool, never from the fan. Someone who was already a member doesn't count.", who: "You see how many joined, never who.",
@@ -302,6 +302,11 @@ export const words = {
     shares: (name: string) => `${name} wants to change shares`, sharesLine: "Everyone has to say yes", look: "Look at it",
     agreed: "Everyone said yes to the new shares", agreedLine: (studio: string, day: string) => `${studio} · from ${day}`,
     answer: "Ruken answered your money question", about: (month: string, line: string) => `${month} statement · ${line}`,
+  },
+  /** A computer someone lets use their Ruken: on the page where they say yes, and what an older one is told. */
+  computer: {
+    reads: "It can see what you earn too.",
+    again: "This computer can't see your money yet. Type npx ruken sign-in and press Yes, so it can.",
   },
   /** On the delete card, for someone who is owed money or has earned some that isn't final. Never while nobody can be paid.
    *  `money` and `cant` promise no pay: for an account on hold, held money, a debt, and a check that failed. */

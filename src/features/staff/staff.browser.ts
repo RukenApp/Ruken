@@ -24,4 +24,5 @@ export * from "./rooms/fixes.browser.ts";
 export * from "./rooms/payday.browser.ts";
 export * from "./rooms/holds.browser.ts";
 export * from "./rooms/lost-pay.browser.ts";
+export * from "./rooms/plays.browser.ts";
 export type * from "./views.ts";

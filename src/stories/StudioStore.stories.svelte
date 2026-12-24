@@ -28,6 +28,8 @@
     priceCents: 3999, youGetCents: 2698, sold: 1204567, why }));
   const rows = [pass, island, hats, caves, own("sent_back", "Gold frog", { why }), own("over", "Autumn Pass", { kind: "pass", lastDay: "2026-10-31", sold: 9 }), own("off", "Rain levels", { sold: 96 }), long,
     own("draft", "", { id: "new", name: null, code: null, says: null, priceCents: null, youGetCents: null, picture: null })];
+  /** One whose sales aren't counted yet has no amount. */
+  const yours = { [pass.id]: 9858, [island.id]: 38_926, [long.id]: 3_249_921_766 };
 </script>
 
 <Story asChild name="home of a new game that waits"><GameHome game={{ ...home, state: "waiting", everLive: false }} waiting="We're looking at it. Come back here to see when it's live." store={{ ...store, selling: 0 }} /></Story>
@@ -35,13 +37,13 @@
 <Story asChild name="home before buying opens"><GameHome game={home} store={{ ...store, closed: "notOpen" }} /></Story>
 <Story asChild name="home turned off"><GameHome game={home} store={{ ...store, closed: "ruken" }} /></Story>
 <Story asChild name="home failed"><GameHome game={home} store={null} /></Story>
-<Story asChild name="room ready"><StoreRoom {visit} {...game} extras={rows} closed={null} /></Story>
+<Story asChild name="room ready"><StoreRoom {visit} {...game} extras={rows} {yours} closed={null} /></Story>
 <Story asChild name="room empty"><StoreRoom {visit} {...game} extras={[]} closed={null} /></Story>
 <Story asChild name="room before buying opens"><StoreRoom {visit} {...game} extras={[pass, island]} closed="notOpen" /></Story>
 <Story asChild name="room turned off"><StoreRoom {visit} {...game} extras={[pass, island]} closed="ruken" /></Story>
 <Story asChild name="room of a game that is off"><StoreRoom {visit} {...game} extras={[pass, caves]} closed="gameOff" /></Story>
 <Story asChild name="room failed"><StoreRoom {visit} {...game} extras={null} closed={null} /></Story>
-<Story asChild name="extra live"><ExtraScreen {visit} slug={game.slug} extra={island} /></Story>
+<Story asChild name="extra live"><ExtraScreen {visit} slug={game.slug} extra={island} yours={38_926} /></Story>
 <Story asChild name="extra season pass"><ExtraScreen {visit} slug={game.slug} extra={pass} /></Story>
 <Story asChild name="extra season over"><ExtraScreen {visit} slug={game.slug} extra={own("over", "Autumn Pass", { kind: "pass", lastDay: "2026-10-31", sold: 9 })} /></Story>
 <Story asChild name="extra taking it out"><ExtraScreen {visit} slug={game.slug} extra={island} ask="take-off" /></Story>
@@ -56,7 +58,7 @@
 <Story asChild name="extra sent back"><ExtraScreen {visit} slug={game.slug} extra={own("sent_back", "Gold frog", { why })} inbox /></Story>
 <Story asChild name="extra with a change"><ExtraScreen {visit} slug={game.slug} extra={beside("draft", island)} /></Story>
 <Story asChild name="extra with a change waiting"><ExtraScreen {visit} slug={game.slug} extra={beside("waiting", island)} /></Story>
-<Story asChild name="extra with a change sent back, long"><ExtraScreen {visit} slug={game.slug} extra={long} /></Story>
+<Story asChild name="extra with a change sent back, long"><ExtraScreen {visit} slug={game.slug} extra={long} yours={3_249_921_766} /></Story>
 <Story asChild name="question kind"><ExtraQuestion {...asked} step="kind" extra={null} /></Story>
 <Story asChild name="question kind, a season pass"><ExtraQuestion {...asked} step="kind" extra={own("draft", "Moss Pass", { kind: "pass", lastDay: "2027-03-31" })} /></Story>
 <Story asChild name="question kind, another day"><ExtraQuestion {...asked} step="kind" extra={own("draft", "Moss Pass", { kind: "pass", lastDay: "2027-02-14" })} /></Story>

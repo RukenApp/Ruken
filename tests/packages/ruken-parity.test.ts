@@ -2,7 +2,7 @@ import { expect, it } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path/posix";
 import { execFileSync } from "node:child_process";
-import { COMMANDS } from "../../packages/ruken/cli.js";
+import { COMMANDS, main } from "../../packages/ruken/cli.js";
 import { achievements } from "../../packages/ruken/words/achievements.js";
 import { slashed } from "../../scripts/paths.ts";
 
@@ -163,6 +163,50 @@ async function tools(port: number, calls: readonly (readonly [name: string, args
     JSON.stringify({ id, method: "tools/call", params: { name, arguments: { game: "pond", ...args } } }) + "\n").join(""));
   return output.trimEnd().split("\n").map(line => JSON.parse(line).result);
 }
+
+it("reads money through the CLI and MCP with the same requests, and nothing there can change it", async () => {
+  const requests: string[] = [], base = "/api/v1/money", id = "a".repeat(24);
+  const answers: Record<string, object> = {
+    [base]: { says: ["Payday is paused. Your money is safe."], yours: "Waiting · $82.25", studios: [
+      { name: "\u001b[31mFern", made: ["October so far · $62.23"], statements: [{ id, says: "September 2026 · final · $66.84" }] }, { name: "Moss", made: [], statements: [] }] },
+    [base + "/shares"]: { asks: ["Moss wants to change shares · You said yes"], studios: [{ name: "Fern", people: ["You · 60%", "Mia · 40%"], says: ["Everyone said yes."] }] },
+    [base + "/statements/" + id]: { title: "September 2026 · Fern", says: "Final on October 10.", made: "What Fern made", total: "Fern's money · −$0.05", shared: "Shared out", below: "It comes off later.",
+      lines: [{ says: "Extras sold · 1 sale · $4.99", why: null }, { says: "A fix to August 2026 · −$5.04", why: "Counted twice" }], people: ["You (Fern) · 100% · −$0.05"], fake: "$1.00 went back." },
+  };
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch(request) {
+    const { pathname } = new URL(request.url);
+    requests.push(request.method + " " + pathname);
+    return answers[pathname] ? Response.json(answers[pathname]) : Response.json({ problem: "This isn't here." }, { status: 404 });
+  } });
+  const change = `\nYou can only read here. To change something, go to http://localhost:${server.port}/studio/money.`;
+  const cases = [
+    ["money", "show_money", {}, base, `Payday is paused. Your money is safe.\nWaiting · $82.25\n\nFern\n  October so far · $62.23\n  Statements\n    September 2026 · final · $66.84 · ${id}\n\nMoss\n  No statements yet\n\n` +
+      "To read one, type npx ruken money statement and the code at the end of its line." + change],
+    ["money shares", "show_shares", {}, base + "/shares", "Moss wants to change shares · You said yes\nFern\n  You · 60%\n  Mia · 40%\n  Everyone said yes.\n" + change],
+    ["money statement " + id, "show_statement", { statement: id }, base + "/statements/" + id, "September 2026 · Fern\nFinal on October 10.\n\nWhat Fern made\n  Extras sold · 1 sale · $4.99\n  A fix to August 2026 · −$5.04\n    Counted twice\n" +
+      "  Fern's money · −$0.05\n\nShared out\nIt comes off later.\n  You (Fern) · 100% · −$0.05\n$1.00 went back."],
+  ] as const, expected = cases.map(([, , , path]) => "GET " + path);
+  const call = async (name: string, args: object) => JSON.parse(await cli(server.port!, "mcp", JSON.stringify({ id: 1, method: "tools/call", params: { name, arguments: args } }) + "\n")).result;
+  try {
+    for (const [command, , , , text] of cases) expect(await cli(server.port!, command)).toBe(text + "\n");
+    expect(requests.splice(0)).toEqual(expected);
+    for (const [, name, args, , text] of cases) expect(await call(name, args)).toEqual({ content: [{ type: "text", text }], isError: false });
+    expect(requests.splice(0)).toEqual(expected);
+    expect(await call("show_statement", { statement: "b".repeat(24) })).toEqual({ content: [{ type: "text", text: "This isn't here." }], isError: true });
+    expect(requests.splice(0)).toHaveLength(1);
+
+    // Words after the command that would change something are no command, and nothing is asked of Ruken.
+    const err: string[] = [], ctx = { env: { RUKEN_URL: "http://localhost:" + server.port, RUKEN_KEY: "test-key" }, fetch, out() {}, err: (line: string) => err.push(line) } as never;
+    for (const wrong of ["money bank", "money tax", "money ask", "money shares fern 100", "money statement", "money statement " + id + " fix"]) expect(await main(wrong.split(" "), ctx), wrong).toBe(1);
+    expect([new Set(err), requests]).toEqual([new Set([COMMANDS.find(({ name }) => name === "money")!.usage]), []]);
+  } finally { server.stop(true); }
+
+  // The routes only read, and no tool or command is about anything that changes.
+  const root = "src/routes/api/v1/money", routes = readdirSync(root, { recursive: true, encoding: "utf8" }).map(path => slashed(path)).filter(path => path.endsWith("+server.ts"));
+  expect(routes).toHaveLength(3);
+  for (const route of routes) expect(Object.keys(await import("../../" + join(root, route))), route).toEqual(["GET"]);
+  expect(rows.filter(({ command }) => command.split(" ")[0] === "money").map(({ mcp, actions }) => [mcp, actions])).toEqual([["show_money", []], ["show_statement", []], ["show_shares", []]]);
+});
 
 it("makes extras and sends them for a check through the CLI and MCP with the same requests", async () => {
   const requests: object[] = [];

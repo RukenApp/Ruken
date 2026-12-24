@@ -16,7 +16,7 @@ it("shows each send-back note word for word, with Your game as the name", async 
   }
   expect(notes.not_good_enough).toBe("Your game works, but it isn't good enough for Ruken yet. Change this first:");
   for (const load of [choose, makers]) {
-    const data = await load({ parent: async () => ({ languages: ["en"] }) } as never) as { notes: SentBackNotes };
+    const data = await load({ parent: async () => ({ languages: ["en"] }), locals: { root: { auth: { production: true } } } } as never) as { notes: SentBackNotes };
     expect(data.notes).toEqual(notes);
   }
 });
@@ -31,7 +31,8 @@ it("says who looks at a game in two ways, and only one names the AI", () => {
 
 // Section 7 of the public pages spec: each of these isn't true today, or nothing backs it.
 it("leaves out what isn't true today", () => {
-  const said = JSON.stringify(words);
+  // The line about bringing a fan is on the page only where makers have links for it: tests/features/money/fans-open.test.ts.
+  const said = JSON.stringify({ ...words, makers: { ...words.makers, fan: "" } });
   for (const untrue of [/plays every game sent/i, /is a copy/i, /look again/i, /big stores/i, /every device/i, /we try each game/i, /bring a fan/i, /Ready in/])
     expect(said).not.toMatch(untrue);
   expect(said).toContain("Extras aren't open yet.");

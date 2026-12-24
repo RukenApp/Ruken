@@ -308,7 +308,7 @@ Until that yes, no game goes on the `out` list.
 | Statements on the 10th, paid on the 15th, from $25 | Owner, 2026-12-12 02:59 | Keep, "from launch" |
 | Ruken's own games take nothing from the pool | Owner, 2026-12-22 | Keep |
 | What counts as play; a member who plays nothing | Slice 10 isn't built, and the second is still a question for the owner there | **Later:** Slice 10 |
-| Bring a fan | Slice 10, Unit G | **Later** |
+| Bring a fan | Slice 10, Unit G: the owner's line of 2026-12-12, on For makers | Ready, and shown from the day `FANS_SINCE` names |
 | Players can't get refunds on extras | The agreement | Keep |
 
 ### About, News and Press kit

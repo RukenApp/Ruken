@@ -286,6 +286,12 @@ interface Reached {
 
 const dayOf = (date: Date): Day => date.toISOString().slice(0, 10);
 
+/**
+ * That a `MembershipStart` as `s` isn't one of V1's, which are all Stripe's and which nothing writes any more. V1 kept who brought
+ * someone too, but its money isn't in these books, so none of its starts counts for a maker. It is still their first one.
+ */
+export const OF_NOW = Prisma.sql`s."provider" <> 'stripe'`;
+
 /** The payments that reached a month's pool and stood as it ended, each with the maker who brought its member. */
 const reachedIn = (tx: LedgerTx, month: Month, only = Prisma.empty) => tx.$queryRaw<Reached[]>(Prisma.sql`
   SELECT m."id", c."userId", m."makersCents" AS "cents", m."rules", m."at", m."laterUntil", ${stood()} AS "stands",
@@ -293,7 +299,7 @@ const reachedIn = (tx: LedgerTx, month: Month, only = Prisma.empty) => tx.$query
     (SELECT min(p."paidAt") FROM "MembershipCharge" p WHERE p."userId" = c."userId") AS "firstPaidAt"
   FROM "MoneyIn" m JOIN "MembershipCharge" c ON c."id" = m."sourceId"
   LEFT JOIN LATERAL (SELECT * FROM "MembershipStart" t WHERE t."userId" = c."userId" ORDER BY t."startedAt", t."id" LIMIT 1) s ON true
-  LEFT JOIN "User" u ON u."id" = s."broughtByUserId" AND u."status" <> 'deleted' AND u."id" <> ${CUSTODIAN}
+  LEFT JOIN "User" u ON u."id" = s."broughtByUserId" AND ${OF_NOW} AND u."status" <> 'deleted' AND u."id" <> ${CUSTODIAN}
   LEFT JOIN "MoneyLeaving" l ON l."userId" = u."id"
   LEFT JOIN "StudioLine" f ON f."kind" = 'fan' AND f."refId" = m."id"
   WHERE m."kind" = 'membership' AND ${REACHED} = ${month} AND ${stood(month)} ${only} ORDER BY m."id"`);

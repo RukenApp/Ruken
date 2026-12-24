@@ -12,18 +12,20 @@
   import { giveFocus } from "../../../lib/ui/give-focus.ts";
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickMoneyWords } from "../../../lib/words/money/index.ts";
-  import type { MoneyPage, StudioMoney } from "../../money/money.browser.ts";
+  import type { Fans, MoneyPage, StudioMoney } from "../../money/money.browser.ts";
+  import FansCard from "./FansCard.svelte";
   import ShareAsks from "./ShareAsks.svelte";
   import SharesCard from "./SharesCard.svelte";
-  import { isEmpty, moneyFormat, moneyState, payCard, wayIn } from "./written.ts";
+  import { moneyFormat, moneyLede, moneyNotes, moneyState, nothingYet, ownPart, payCard, shareWaits, statementSays, wayIn } from "./written.ts";
   import "../studio.css";
 
-  let { page, visit = (path: string) => location.assign(path), pay = "", open = false, trying = false, onretry }: {
+  let { page, visit = (path: string) => location.assign(path), pay = "", open = false, fans = null, trying = false, onretry }: {
     /** Null when it didn't load. */
     page: MoneyPage | null; visit?: (path: string) => void;
     /** Where How you're paid is, once there is such a page. Without it nothing here offers a bank. */
     pay?: string;
     /** A maker may ask for new shares. */ open?: boolean;
+    /** The fans the maker brought. Null while no maker has a link, and for someone who makes no games. */ fans?: Fans | null;
     trying?: boolean; onretry?: () => void;
   } = $props();
   const { locale } = getWords(), w = pickMoneyWords(locale), f = moneyFormat(locale);
@@ -33,22 +35,14 @@
   const older = new SvelteSet<number>();
 
   const own = $derived(page?.pay ?? null), studios = $derived(page?.studios ?? []), many = $derived(studios.length > 1), phase = $derived(moneyState(page));
-  const off = $derived(own?.state === "off"), empty = $derived(!!page && (off || isEmpty(page))), young = $derived(page?.under18 ?? false);
+  const off = $derived(own?.state === "off"), empty = $derived(!!page && nothingYet(page)), young = $derived(page?.under18 ?? false);
   const card = $derived(page && !empty ? payCard(page, w, f) : null), canPay = $derived(pay && !off);
-  /** What is owed, or the last pay when nothing newer is. */
-  const mine = $derived.by(() => {
-    if (!own || empty) return null;
-    const { cents, coming, last, way } = own;
-    if (cents > 0) return { label: coming ? w.page.coming(f.day(coming)) : w.page.waiting, cents, way: coming ? way : null };
-    return last && { label: !last.on ? own.state === "in-flight" ? w.page.waiting : w.page.sent : (last.arrived ? w.page.paid : w.page.coming)(f.day(last.on)), cents: last.cents, way: last.way };
-  });
+  const mine = $derived(page && ownPart(page, w, f));
   const name = (person: string | null) => person ?? w.statement.left;
   /** A line under each name in a studio's shares. */
-  const under = ({ shares, waits }: StudioMoney) => waits.map((why, at) => why && (why === "no-way" ? w.others.noWay : w.others.waits)(name(shares?.people[at]?.name ?? null)));
+  const under = ({ shares, waits }: StudioMoney) => waits.map((why, at) => why && shareWaits(why, shares?.people[at]?.name ?? null, w));
   /** An ask that waits for them stands first. One they answered is the last thing on the page. */
   const asks = $derived((page?.asks ?? []).filter(({ answer }) => answer === null)), answered = $derived((page?.asks ?? []).filter(({ answer }) => answer !== null));
-  const said = ({ month, mine, paidOn }: StudioMoney["statements"][number]) =>
-    mine === "paid" && paidOn ? w.statements.paid(f.monthYear(month), f.day(paidOn)) : w.statements[mine === "paid" ? "final" : mine](f.monthYear(month));
   /** Shows the rest of a studio's statements, and goes on at the first of them. */
   async function showOlder(event: MouseEvent, studio: number) {
     const list = (event.currentTarget as HTMLElement).closest("[data-statements]");
@@ -56,10 +50,6 @@
     await tick();
     giveFocus(list?.querySelectorAll<HTMLElement>("li a")[FIRST]);
   }
-  const lede = $derived.by(() => {
-    if (!page) return "";
-    return off ? w.page.off(f.round(page.leastCents)) : young ? w.page.young : w.page.line(f.round(page.leastCents));
-  });
 </script>
 
 {#snippet myTile()}{#if mine}<StatTile label={mine.label} value={f.price(mine.cents)} line={mine.way ? wayIn(mine.way, w) : undefined} />{/if}{/snippet}
@@ -87,7 +77,7 @@
   </div>
   <div class="group">
     <h1>{w.title}</h1>
-    {#if own}<p class="hint">{lede}</p>{/if}
+    {#if page && own}<p class="hint">{moneyLede(page, w, f)}</p>{/if}
   </div>
   {#if !page}
     <FailedState title={w.failed} line={w.connection} {trying} {onretry} />
@@ -98,9 +88,7 @@
       <EmptyState icon="coin" title={off ? w.pay.off.title : w.page.none} line={off ? w.pay.off.line : add ? `${w.page.noneLine} ${w.page.noneBank}` : w.page.noneLine}
         action={add ? w.pay["no-way"].go : undefined} onaction={() => visit(pay)} />
     {/if}
-    {#if page.paused && !empty && !young}<p class="note"><Icon name="info" /><span>{w.page.paused}</span></p>{/if}
-    {#if page.late}<p class="note" data-statement="late"><Icon name="info" /><span>{w.page.late(f.month(page.late))}</span></p>{/if}
-    {#if own?.coming && !own.coming.endsWith("-15")}<p class="note"><Icon name="info" /><span>{w.page.moved(f.day(own.coming))}</span></p>{/if}
+    {#each moneyNotes(page, w, f) as { says, late } (says)}<p class="note" data-statement={late ? "late" : undefined}><Icon name="info" /><span>{says}</span></p>{/each}
     {#if card}
       <div class="panel group" data-card>
         <h2>{card.title}</h2>
@@ -140,6 +128,7 @@
         {/if}
         {#if studio.shares}<SharesCard {visit} studio={studio.shares} {open} small={many} under={under(studio)} />{/if}
         {#if !many}{@render paidHow()}{/if}
+        {#if studio.yours && fans}<FansCard {visit} {fans} small={many} />{/if}
         {#if !empty}
           <div class="panel group" data-statements>
             <svelte:element this={many ? "h3" : "h2"}>{w.statements.title}</svelte:element>
@@ -147,7 +136,7 @@
               <ul>
                 {#each older.has(at) ? studio.statements : studio.statements.slice(0, FIRST) as statement (statement.id)}
                   <li class="line opens">
-                    <span>{said(statement)}</span><strong>{f.price(statement.cents)}</strong>
+                    <span>{statementSays(statement, w, f)}</span><strong>{f.price(statement.cents)}</strong>
                     <a href={resolve("/studio/money/statements/[statement=id]", { statement: statement.id })} aria-label={many ? w.statements.openOf(f.monthYear(statement.month), name(studio.name)) : w.statements.openOne(f.monthYear(statement.month))}>{w.statements.open}</a>
                   </li>
                 {/each}

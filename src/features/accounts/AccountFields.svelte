@@ -153,6 +153,7 @@
         <TextField label={w.display} bind:value={name} most={40} />
         <AddressField label={a.address} bind:value={handle} taken={reason === "taken"} {suggestions} oninput={checkAddress}
           checked={available === handle && !!handle} />
+        {#if settings.addressNote}<p data-address-note>{settings.addressNote}</p>{/if}
       {:else if step === "current"}
         <p>{w.why}</p>
         <PasswordField label={a.yourPassword} bind:value={password} />

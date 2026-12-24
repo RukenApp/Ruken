@@ -72,6 +72,9 @@ export function holdParts(cents: bigint, people: readonly Sharer[]): bigint[] {
   return people.map(({ owed }, at) => least(parts.get(keyOf(at))!, BigInt(owed)));
 }
 
+/** What a hold comes to: what is left of the share, or what some accounts brought when that is less, as far as it is still owed. */
+export const heldCents = (left: bigint, people: readonly Sharer[], brought = left): number => Number(holdParts(least(left, brought), people).reduce((all, part) => all + part, 0n));
+
 /** One line of what someone is owed, above zero when it is more. It is of one studio's month, or of a payout. */
 export type OwedLine = { cents: bigint } & ({ of: string } | { payout: string });
 

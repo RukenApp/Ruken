@@ -42,6 +42,8 @@ export interface HoldsRow { n: number; cents: number; ask: "asked" | "yours" | n
 
 /** The longest note about a hold. */
 export const HOLD_NOTE_LONGEST = 300;
+/** The most accounts one press can tick. */
+export const MOST_TICKED = 100;
 
 /** Asks to pay held money after all, or to give it to the pool. `done`: this person was alone, so it is done. `late`: no answer came back, and it may have been kept. */
 export async function askToEnd(id: string, body: { end: "pay" | "fake"; why: string; code: string; alone: boolean }, { shell, failed }: StaffWords): Promise<{ done?: boolean; says?: string; code?: CodeProblem; late?: true }> {

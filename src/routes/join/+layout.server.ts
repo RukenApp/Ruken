@@ -1,12 +1,15 @@
-import { redirect } from "@sveltejs/kit";
+import { error, redirect } from "@sveltejs/kit";
 import { safeNext } from "../../features/accounts/accounts.ts";
 import { feedOf } from "../../features/feed/feed.ts";
 import { gameSlugOfNext, isBuying } from "../../features/membership/membership.ts";
+import { fansOpen } from "../../features/money/money.ts";
 import type { LayoutServerLoad } from "./$types";
 
 export const load: LayoutServerLoad = async ({ url, route, locals, setHeaders }) => {
-  setHeaders({ "cache-control": "private, no-store" });
   const { viewer, root } = locals;
+  // Said before the feed is read for a page that isn't there.
+  if (route.id?.startsWith("/join/[") && !fansOpen(root)) error(404);
+  setHeaders({ "cache-control": "private, no-store" });
   const next = safeNext(url.searchParams.get("next"));
   const member = !!viewer?.isMember;
   if ((url.pathname === "/join/done" && !member) || route.id === "/join/pay")

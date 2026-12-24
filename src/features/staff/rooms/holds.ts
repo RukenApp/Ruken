@@ -9,7 +9,7 @@ import { may } from "../jobs.ts";
 import { askAboutMoney, atWork, openAsks, stillOnStaff, takeStanding } from "../repository.ts";
 import { ASK_WHY_LONGEST } from "./asks.browser.ts";
 import { holdAsks, isCodeProblem, noCode, typedCode, yesTo } from "./asks.ts";
-import { HOLD_NOTE_LONGEST, type HoldsRow, type HoldsView } from "./holds.browser.ts";
+import { HOLD_NOTE_LONGEST, MOST_TICKED, type HoldsRow, type HoldsView } from "./holds.browser.ts";
 import { pressOf, refusal } from "./record.ts";
 import { only, typedIn } from "./safety.ts";
 import type { Access, PressRun } from "./shell.ts";
@@ -18,7 +18,7 @@ const { shell, secondYes } = pickStaffWords("en"), { hold: w, plays, two } = pic
 const ROOM = "money_held", KINDS = Object.values(HOLD_ASKS);
 
 /** Whether letting money of these people go always takes two, whoever asks: more than one of those who may isn't one of them. */
-const takesTwo = (movers: readonly string[], people: readonly string[] = []) => movers.filter(one => !people.includes(one)).length > 1;
+export const takesTwo = (movers: readonly string[], people: readonly string[] = []) => movers.filter(one => !people.includes(one)).length > 1;
 
 type Held = Awaited<ReturnType<typeof heldMoney>>[number];
 /** What both the hold and the ask to end it say of the accounts it was for. */
@@ -48,8 +48,6 @@ export async function holdsRow(access: Access): Promise<HoldsRow | null> {
 }
 
 const WHY_NOT: Record<HoldProblem, string> = { "not-final": plays.notFinal, differs: plays.differs, moved: shell.fresh, "on-way": w.onWay, sent: w.sent, held: w.already, empty: w.brought, nothing: w.most("$0.00") };
-/** The most accounts one press can tick. */
-export const MOST_TICKED = 100;
 const isId = (value: unknown): value is string => typeof value === "string" && /^[\w-]{1,64}$/.test(value);
 
 /** Holds money, by one person: `{ studio, month, game?, people?, reason, note, owed }`. They read the `reason`, and only staff the `note`. `owed` is what their page said is still owed of that month. */
