@@ -19,6 +19,9 @@ export const LIMITS = {
 export const EMPTY_DRAFT_MS = 60 * 60_000;
 /** A draft goes this long after it was made, and so does the file of a new clip that was never sent, after it came. It says where it was filmed. */
 export const UNSENT_MS = 24 * 60 * 60_000;
+/** A creator's inbox goes back this far, and holds this many at most. */
+export const NOTICE_KEPT_MS = 90 * 24 * 60 * 60_000;
+export const NOTICES_MOST = 100;
 
 // The database holds these four too. A clip may be half a second over a minute.
 export const CLIP_BYTES = 95_000_000;

@@ -1131,7 +1131,7 @@ describe("the store, the kit, the money and creators", () => {
     /** The functions that find posts for nobody who looks at them, as `path name`, and why. A unit that writes one adds it here. */
     const FOR_NOBODY: Record<string, string> = {
       [posts + " countsOf"]: "how many clips there are, for the limits", [posts + " holdOwn"]: "a creator's own clip, by their id, for what they do with it",
-      [posts + " unsentSince"]: "the sweep of what nobody sent",
+      [posts + " unsentSince"]: "the sweep of what nobody sent", [creators + "store/notices.ts noticesFor"]: "what a creator was told, with the id of their own post",
     };
     const POSTS = ["creatorPost", "fanClip", "liveStream", "post"];
     /** Whether the function round this hands `canSee()` whom it was told of, and uses what that answers. One for staff is told of nobody, and says so. */
