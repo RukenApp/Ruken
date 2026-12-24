@@ -1182,6 +1182,7 @@ describe("the store, the kit, the money and creators", () => {
       "src/features/looks/repository.ts": "look at the submitted round and move only that clip when its look ends",
       "src/features/childsafety/repository.ts": "lock the submitted round when a look finds possible harm",
       [money + "store/creators.ts"]: "the final and earnings page check the post and open harm reports before counting its players",
+      [money + "store/leaving.ts"]: "check a departing creator's uncounted players and delete their taps at purge",
     };
     const outside = (may: Record<string, string>) => (one: Source): string[] => one[0].startsWith(creators + "store/") || Object.hasOwn(may, one[0]) ? []
       : uses(one, TABLES).filter(reaches(TABLES)).map(({ text }) => `${one[0]} asks a table of creators: ${text}`);
@@ -1302,6 +1303,9 @@ describe("the store, the kit, the money and creators", () => {
     const PAY = /\b(?:askCreator|takeCreatorQuestion|askPool|answerPool|poolFor|payCreators|shareCreators|creatorStatementOf|earnedBy|holdCreator|creatorLooks|paidCreators)\b/;
     /** Pages that are there without creators, each with the test that shuts its part while the gate is. A unit that adds a part adds its page. */
     const WITHOUT_THEM: Record<string, string> = {
+      "src/routes/settings/+page.server.ts": "tests/features/money/leaving.pg.ts",
+      "src/routes/settings/[section]/+page.server.ts": "tests/features/money/leaving.pg.ts",
+      "src/routes/held/+page.server.ts": "tests/features/money/leaving.pg.ts",
       "src/routes/studio/+page.server.ts": "tests/features/creators/own.pg.ts",
       "src/routes/make/inbox/+page.server.ts": "tests/features/money/creator-lines.pg.ts",
       "src/routes/api/play/beat/+server.ts": "tests/features/creators/on-air.pg.ts",

@@ -2,6 +2,7 @@ import { friendsSee } from "../../../features/people/people.ts";
 import { error, redirect } from "@sveltejs/kit";
 import { accountsOf, sections } from "../../../features/accounts/accounts.ts";
 import { membershipOf } from "../../../features/membership/membership.ts";
+import { gate } from "../../../features/creators/creators.ts";
 import { fansOpen, lastPayOf, moneyOn } from "../../../features/money/money.ts";
 import { pickProfileWords } from "../../../lib/words/profiles/index.ts";
 import type { PageServerLoad } from "./$types";
@@ -21,6 +22,6 @@ export const load: PageServerLoad = async ({ locals, params, parent, request, se
     sessions: await service.sessions(viewer), computers: await service.computersOf(viewer.userId),
   };
   const membership = section === "membership" ? await membershipOf(root).mine(viewer.userId) : undefined;
-  const lastPay = section === "delete" ? await lastPayOf(moneyOn(root), viewer.userId) : null;
+  const lastPay = section === "delete" ? await lastPayOf(moneyOn(root), viewer.userId, undefined, undefined, gate(locals.root, "pool")) : null;
   return { settings, section, membership, lastPay };
 };

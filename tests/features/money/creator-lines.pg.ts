@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
+import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
 import { payoutsOf } from "../../../src/features/money/adapters.ts";
 import { gate } from "../../../src/features/creators/creators.ts";
 import { addMonths, toMonth, type Month } from "../../../src/features/money/calendar.ts";
@@ -8,6 +9,8 @@ import { postDisputes } from "../../../src/features/money/store/disputes.ts";
 import { creatorMonth, endHold, gameMonth, gameShares, heldMoney, HOLD_ASKS, holdCreator, HoldGone, holdMoney, HoldOver, holdsNamed, holdToEnd, StudioHeld, studioMonth } from "../../../src/features/money/store/holds.ts";
 import { postPayments, postRefunds } from "../../../src/features/money/store/incoming.ts";
 import { inLedger, openMonth, postEntry, type LedgerTx } from "../../../src/features/money/store/ledger.ts";
+import { leavers } from "../../../src/features/money/store/leaving.ts";
+import { everyoneOwed } from "../../../src/features/money/store/who-paid.ts";
 import { heldKey } from "../../../src/features/money/questions.ts";
 import { youngShares } from "../../../src/features/money/store/months.ts";
 import { moneyHome, moneyNews } from "../../../src/features/money/store/news.ts";
@@ -23,6 +26,7 @@ import { asRequest, booksIn, moneyDay, takingsSaying } from "../../support/books
 import { empty } from "../../support/empty.ts";
 import { shared } from "../../support/final-month.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
+import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { shownClip } from "../../support/posts.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
@@ -680,6 +684,44 @@ async function sent() {
   } }));
   return calls;
 }
+
+it("lists the last pay below $25 less the returned payment, then keeps the unpaid books without a name on day 80", async () => {
+  await earned(2);
+  await ready();
+  const { id: statementId } = await db.creatorStatement.findFirstOrThrow({ where: { creatorUserId: creator, period: MARCH } });
+  await db.creatorQuestion.create({ data: { statementId, lineKey: "players", userId: creator, says: "My private question", askedAt: at(APRIL, 10),
+    answer: "A private answer", answeredAt: at(APRIL, 11), answeredById: "staff" } });
+  const clock = new TestClock("2027-03-28T18:00:00Z"), files = new MemoryFileStore();
+  await requestDeletion({ prisma: db, clock }, creator);
+  clock.advance({ days: 15 });
+  const purge = () => purgeDueAccounts({ prisma: db, clock, files, secret: "test-secret-that-is-long-enough", money: leavers(true, clock, db, true) });
+  expect(await purge()).toBe(0);
+  await end(await partial(50), "pay");
+  await refund();
+  expect(await due(clock)).toBe(188n);
+  await finish(APRIL);
+  expect(await lines()).toEqual([[APRIL, "player_back", 188]]);
+  clock.set("2027-06-15T18:00:00Z");
+  const people = await ledger(tx => whoIsPaid(tx, MAY, clock));
+  expect(people.find(row => row.userId === creator)).toMatchObject({ state: "ready", owedCents: 188n });
+  const retained = async () => ({
+    counted: await db.playerCounted.findMany({ orderBy: { playerUserId: "asc" } }), lines: await db.creatorLine.findMany(),
+    statements: await db.creatorStatement.findMany({ orderBy: { period: "asc" } }), versions: await db.poolVersion.findMany(),
+    holds: await db.creatorHold.findMany(), players: await db.creatorHoldPlayer.findMany(),
+  });
+  const before = await retained();
+  for (const rows of Object.values(before)) expect(rows.length).toBeGreaterThan(0);
+  clock.set("2027-06-30T18:00:00Z");
+  expect(await purge()).toBe(0);
+  expect(await db.creatorQuestion.count()).toBe(1);
+  clock.advance({ days: 1 });
+  expect(await purge()).toBe(1);
+  expect(await retained()).toEqual(before);
+  expect([await db.creatorQuestion.count(), await db.playerBrought.count()]).toEqual([0, 0]);
+  expect(await db.user.findUnique({ where: { id: creator } })).toMatchObject({ status: "deleted", name: "Deleted" });
+  const staff = await asRequest(db, () => everyoneOwed(MAY, clock));
+  expect(staff.find(row => row.userId === creator)).toMatchObject({ gone: true, state: "no-way", cents: 188 });
+});
 
 it("fourteen members pay on the 12th, count on the 10th, take it back on the 11th and bring no payday", async () => {
   const ids = await earned(14);

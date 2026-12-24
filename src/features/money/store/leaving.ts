@@ -1,5 +1,5 @@
 import { DELETION_WAIT_DAYS } from "../../../lib/account-rules.ts";
-import { chicagoDayOf, systemClock, type Clock } from "../../../lib/clock.ts";
+import { CALENDAR_ZONE, chicagoDayOf, systemClock, type Clock } from "../../../lib/clock.ts";
 import { prisma, type PrismaClient } from "../../../lib/server/db.ts";
 import { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { heldAt, isAdultOn, startPurge, stopSelling } from "../../accounts/accounts.ts";
@@ -9,7 +9,7 @@ import { payState, unconfirmed, type PayState } from "../pay-state.ts";
 import { rulesFor } from "../rules.ts";
 import { lockLedger, type LedgerTx } from "./ledger.ts";
 import { dropWaysOfLeaver, endIfLast, lossesOf, refusedTwice } from "./payday.ts";
-import { OF_NOW } from "./months.ts";
+import { COVERS, OF_NOW, REACHED, stood } from "./months.ts";
 import { splitsOf } from "./shares.ts";
 
 // Leaving. "Money owed is paid out first", so an account whose 14 days are over stays closed, and whole, until its last pay is out.
@@ -66,13 +66,33 @@ async function monthNeeds(db: LedgerTx, userId: string, lastDay: Day): Promise<b
   return false;
 }
 
-/** Whether a month that isn't final yet will bring someone money, from a studio of theirs or one they share, up to their last day. */
-async function hasMoreComing(db: LedgerTx, userId: string, now: Date, lastDay: Day): Promise<boolean> {
+// Like the final, count each covered day once and use the payment on the day they crossed 15 minutes.
+// A creator earns directly, so a null studio bypasses the split below.
+const creatorMonths = (userId: string, lastDay: Day, final: string, month: string) => Prisma.sql`
+  UNION ALL
+  (SELECT NULL::text, period FROM (
+    SELECT greatest(to_char(d.day, 'YYYY-MM'), paid.reached) AS period, d.seconds,
+      sum(d.seconds) OVER (PARTITION BY b."gameId", b."playerUserId" ORDER BY d.day) AS total
+    FROM "CreatorPost" p JOIN "PlayerBrought" b ON b."postId" = p.id AND b."gameId" = p."gameId"
+    JOIN "PlayDay" d ON d."gameId" = b."gameId" AND d."userId" = b."playerUserId"
+      AND d.day BETWEEN (b.at AT TIME ZONE ${CALENDAR_ZONE})::date AND (b.at AT TIME ZONE ${CALENDAR_ZONE})::date + 29
+    CROSS JOIN LATERAL (
+      SELECT coalesce(${REACHED}, greatest(to_char(m."laterUntil" + 1, 'YYYY-MM'), ${month})) AS reached FROM "MembershipCharge" c
+      LEFT JOIN "MoneyIn" m ON m.kind = 'membership' AND m."sourceId" = c.id
+      WHERE ${COVERS} AND ${stood()} AND NOT EXISTS (SELECT FROM "MembershipRefund" r WHERE r."chargeId" = c.id)
+      ORDER BY c."periodStart", c.id LIMIT 1
+    ) paid
+    WHERE p."creatorUserId" = ${userId} AND d.day <= ${lastDay}::date
+      AND NOT EXISTS (SELECT FROM "PlayerCounted" n WHERE n."gameId" = b."gameId" AND n."playerUserId" = b."playerUserId")
+  ) played WHERE total >= 900 AND total - seconds < 900 AND period > ${final} LIMIT 1)`;
+
+/** Whether a month that isn't final yet will bring someone money up to their last day. */
+async function hasMoreComing(db: LedgerTx, userId: string, now: Date, lastDay: Day, pool: boolean): Promise<boolean> {
   const shared = await db.splitVersion.findMany({ where: { shares: { some: { userId } } }, distinct: ["studioUserId"], select: { studioUserId: true } });
   const studios = [...new Set([userId, ...shared.map(({ studioUserId }) => studioUserId)])];
   const final = await lastFinal(db), month = monthOf(+now), { fanMonths } = rulesFor(month);
   // What was sold and isn't in the books yet goes in the month that is open then, also when it was sold after their last day.
-  const paid = await db.$queryRaw<{ studio: string; month: string }[]>(Prisma.sql`
+  const paid = await db.$queryRaw<{ studio: string | null; month: string }[]>(Prisma.sql`
     SELECT DISTINCT "studio", "month" FROM (
       SELECT m."makerUserId" AS "studio", m."period" AS "month" FROM "MoneyIn" m WHERE m."kind" = 'extra' AND m."makersCents" > 0
       UNION ALL
@@ -88,12 +108,14 @@ async function hasMoreComing(db: LedgerTx, userId: string, now: Date, lastDay: D
       JOIN "MembershipCharge" c ON c."userId" = s."userId"
       WHERE ${OF_NOW} AND c."paidAt" < ${startOf(addDays(lastDay, 1))} AND NOT EXISTS (SELECT 1 FROM "MembershipRefund" r WHERE r."chargeId" = c."id")
         AND c."paidAt" < (SELECT min(f."paidAt") FROM "MembershipCharge" f WHERE f."userId" = s."userId") + make_interval(months => ${fanMonths}::int)
-    ) AS "all" WHERE "studio" = ANY(${studios}) AND "month" > ${final?.period ?? ""}`);
+    ) AS "all" WHERE "studio" = ANY(${studios}) AND "month" > ${final?.period ?? ""}
+    ${pool ? creatorMonths(userId, lastDay, final?.period ?? "", month) : Prisma.empty}`);
+  if (paid.some(row => row.studio === null)) return true;
   const earned = [...paid, ...await playedIn(db, studios, final?.period ?? "", lastDay)];
   if (!earned.length) return false;
 
   const splits = await splitsOf(studios, db, [{ userId, lastDay }]);
-  return earned.some(from => splits(from.studio, toMonth(from.month)).some(share => share.userId === userId));
+  return earned.some(from => from.studio !== null && splits(from.studio, toMonth(from.month)).some(share => share.userId === userId));
 }
 
 /**
@@ -106,12 +128,12 @@ async function isUnderWay(db: LedgerTx, userId: string): Promise<boolean> {
 }
 
 /** What the delete card says about someone's last pay. Null is today's card: money is off, or nothing is owed, on its way or still to come, and no month needs them. */
-export async function lastPayOf(on: boolean, userId: string, clock: Clock = systemClock, db: PrismaClient = prisma()): Promise<LastPay | null> {
+export async function lastPayOf(on: boolean, userId: string, clock: Clock = systemClock, db: PrismaClient = prisma(), pool = false): Promise<LastPay | null> {
   if (!on) return null;
   const now = new Date(clock.epochMs()), { free, held } = await owedTo(db, userId);
   // Once the 14 days are over, payday keeps back what open months already lost. One inside them pays all of it, so then the card names no sum.
   const lost = (await lossesOf(db, [userId])).get(userId) ?? 0n;
-  const coming = free <= lost && await hasMoreComing(db, userId, now, chicagoDayOf(+now));
+  const coming = free <= lost && await hasMoreComing(db, userId, now, chicagoDayOf(+now), pool);
   const request = await db.deletionRequest.findFirst({ where: { userId, cancelledAt: null, purgedAt: null }, select: { purgeAfter: true } });
   const lastDay = request ? chicagoDayOf(+request.purgeAfter) : addDays(chicagoDayOf(+now), DELETION_WAIT_DAYS);
   const stays = await monthNeeds(db, userId, lastDay) || await isUnderWay(db, userId), none = free <= 0n && held <= 0n && !coming;
@@ -139,9 +161,8 @@ export async function lastPayOf(on: boolean, userId: string, clock: Clock = syst
 }
 
 /**
- * Takes back every open ask that is theirs or names them, because it can never get its last yes. Their part goes, and in an ask of their
- * own everyone's. In someone else's the others' answers still count for a while: `forgetAsks()` deletes those. An answer holds the ask's
- * row. So this waits for that row before it reads the state, and an ask that was agreed meanwhile stays. The maker may have no part.
+ * Take back open questions that name them. Their own share ask loses every part. In a pool question only their answer goes.
+ * Other answers still count for a while, until `forgetAsks()` deletes them. An agreement that won the row stays.
  */
 async function endAsks(tx: LedgerTx, userId: string, endedAt: Date) {
   const asks = await tx.$queryRaw<{ id: string }[]>`SELECT a."id" FROM "ShareAsk" a WHERE a."state" = 'open' AND (a."studioUserId" = ${userId}
@@ -149,12 +170,20 @@ async function endAsks(tx: LedgerTx, userId: string, endedAt: Date) {
   const ids = asks.map(({ id }) => id);
   await tx.sharePart.deleteMany({ where: { askId: { in: ids }, OR: [{ userId }, { ask: { studioUserId: userId } }] } });
   await tx.shareAsk.updateMany({ where: { id: { in: ids } }, data: { state: "taken_back", endedAt } });
+
+  // Lock in forgetAsks order. A last yes that won the row keeps its version and all its answers.
+  const pools = await tx.$queryRaw<{ id: string }[]>`SELECT a.id FROM "PoolAsk" a WHERE a.state = 'open' AND (a."studioUserId" = ${userId}
+    OR EXISTS (SELECT FROM "PoolAnswer" p WHERE p."askId" = a.id AND p."userId" = ${userId})) ORDER BY a.id FOR UPDATE OF a`;
+  if (!pools.length) return;
+  const which = { in: pools.map(({ id }) => id) };
+  await tx.poolAsk.updateMany({ where: { id: which }, data: { state: "taken_back", endedAt } });
+  await tx.poolAnswer.deleteMany({ where: { askId: which, userId } });
 }
 
 const dayOf = (date: Date): Day => date.toISOString().slice(0, 10);
 
 /** What the purge asks about someone's money. `on` is `moneyOn(root)`. */
-export function leavers(on: boolean, clock: Clock = systemClock, db: PrismaClient = prisma()) {
+export function leavers(on: boolean, clock: Clock = systemClock, db: PrismaClient = prisma(), pool = false) {
   const now = () => new Date(clock.epochMs());
 
   /** With no provider and nothing that names them, there is nothing to wait for. So it is in production until the owner turns one on. */
@@ -173,7 +202,7 @@ export function leavers(on: boolean, clock: Clock = systemClock, db: PrismaClien
     if (await isUnderWay(tx, userId)) return true;
     if (NEVER.includes(await stateBy(tx, userId, clock, from))) return false;
     const { free, held } = await owedTo(tx, userId);
-    return free + held > 0n || hasMoreComing(tx, userId, now(), left ? from : today);
+    return free + held > 0n || hasMoreComing(tx, userId, now(), left ? from : today, pool);
   }
 
   /**
@@ -199,6 +228,7 @@ export function leavers(on: boolean, clock: Clock = systemClock, db: PrismaClien
     await dropWaysOfLeaver(tx, userId, endedAt);
     await tx.payoutPerson.deleteMany({ where: { userId } });
     await tx.statementQuestion.deleteMany({ where: { userId } });
+    await tx.creatorQuestion.deleteMany({ where: { userId } });
   }
 
   return {
@@ -237,6 +267,8 @@ export function leavers(on: boolean, clock: Clock = systemClock, db: PrismaClien
       if (await waits(tx, userId)) return false;
       await endAsks(tx, userId, now());
       await finish(tx, userId, now());
+      await tx.playerBrought.deleteMany({ where: { playerUserId: userId } });
+      await tx.$executeRaw`DELETE FROM "PlayerBrought" b USING "CreatorPost" p WHERE b."postId" = p.id AND p."creatorUserId" = ${userId}`;
       return true;
     },
   };
