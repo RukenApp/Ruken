@@ -29,6 +29,6 @@ Staff sign-in. If you work at Ruken, we keep a second sign-in on this device whi
 rk_welcome_back
 Says "Welcome back" once, after you undo deleting your account. 5 minutes.
 rk_events_owed
-Deleting we still owe you. If deleting what games told us didn't finish, we remember to try again. Until it's done.
+Deleting we still owe you. If deleting what games told us didn't finish, we remember to try again. Until it's done, or you clear this browser.
 How long they last
 Turning a switch off stops that tool at once and removes what it kept in your browser. Your choices are for this browser. Pick again on another phone or computer. Turning off "Shows what people like" while you're signed in also deletes what games told us happened while you played. What you earned and your best scores stay.
