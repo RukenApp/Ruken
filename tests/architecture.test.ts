@@ -524,6 +524,7 @@ it("stores a picture a person sends only from the two places that clean it", () 
   expect(using(/\bfiles\.put(?:Stream)?\(/)).toEqual([
     "src/features/childsafety/move.ts", "src/features/gamefiles/pull.ts", "src/features/games/fake-encoder.ts",
     "src/features/games/ladders.ts", "src/features/games/media.ts", "src/features/games/undo.ts", "src/features/profiles/editor.ts",
+    "src/features/record/repository.ts",
   ]);
 });
 

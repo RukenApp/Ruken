@@ -3,6 +3,7 @@ import { afterAll, beforeAll, expect, it } from "bun:test";
 import { RESERVED_HANDLES, validHandle } from "../../../src/features/accounts/accounts.ts";
 import { repository } from "../../../src/features/accounts/repository.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { createOffLooker } from "../../../src/lib/server/looker.ts";
 import { POST as signUp } from "../../../src/routes/api/accounts/getting-in/+server.ts";
 import { POST as settings } from "../../../src/routes/api/accounts/settings/+server.ts";
 import { actions } from "../../../src/routes/make/page/[room]/+page.server.ts";
@@ -14,7 +15,7 @@ import { startTestDatabase, type TestDatabase } from "./database.ts";
 const origin = "http://localhost:5173";
 const root = {
   auth: { baseURL: origin, secret: "test-secret-long-enough-for-better-auth", production: false },
-  files: new MemoryFileStore(),
+  files: new MemoryFileStore(), looker: createOffLooker(), runInBackground: () => {},
 } as unknown as App.Locals["root"];
 let database: TestDatabase;
 beforeAll(async () => { database = await startTestDatabase(); });

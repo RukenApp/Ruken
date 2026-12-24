@@ -61,12 +61,43 @@ function checkMp4(path, width, height, hasAudio) {
 }
 
 /**
+ * What our AI looks at: one still for each second begun, and the sound. Neither says when, where or with what it was made.
+ * @param {string} dir
+ * @param {boolean} upright
+ * @param {boolean} hasAudio
+ */
+function checkLook(dir, upright, hasAudio) {
+  const stills = ["001.jpg", "002.jpg", "003.jpg", "004.jpg", "005.jpg"];
+  assert.deepEqual(readdirSync(dir).sort(), [...stills, ...(hasAudio ? ["sound.m4a"] : [])]);
+  const seen = stills.map(name => readFileSync(join(dir, name)));
+  // The clip counts up as it plays, so no two of them are the same.
+  assert.equal(new Set(seen.map(bytes => bytes.toString("base64"))).size, stills.length);
+  for (const name of readdirSync(dir)) {
+    const bytes = readFileSync(join(dir, name));
+    for (const word of ["private-fixture", "+12.3400", "Exif"]) assert(!bytes.includes(word));
+  }
+  for (const name of stills) {
+    const still = probe(join(dir, name)).streams[0];
+    assert.equal(still.codec_name, "mjpeg");
+    // Both kinds are 16 to 9, so the short side is 243, made even.
+    const [short, long] = upright ? [still.width, still.height] : [still.height, still.width];
+    assert.equal(long, 432);
+    assert(Math.abs(short - 243) <= 1);
+  }
+  if (!hasAudio) return;
+  const { streams } = probe(join(dir, "sound.m4a"));
+  assert.equal(streams.length, 1);
+  assert.deepEqual([streams[0].codec_name, streams[0].sample_rate], ["aac", "16000"]);
+}
+
+/**
  * @param {number} port
  * @param {number} side
  * @param {boolean} upright
  * @param {boolean} hasAudio
+ * @param {boolean} [look]
  */
-async function fixture(port, side, upright, hasAudio) {
+async function fixture(port, side, upright, hasAudio, look = false) {
   const dir = mkdtempSync(join(tmpdir(), "probe-"));
   try {
     const plain = join(dir, "source.mp4");
@@ -79,14 +110,15 @@ async function fixture(port, side, upright, hasAudio) {
       "-metadata:s:v", "handler_name=private-fixture", plain);
     if (upright) ffmpeg("-display_rotation", "90", "-i", plain, "-c", "copy", turned);
     const response = await fetch(`http://127.0.0.1:${port}/encode`, {
-      method: "POST", headers: { connection: "close" }, body: readFileSync(upright ? turned : plain),
+      method: "POST", headers: { connection: "close", ...(look && { "x-look": "1" }) }, body: readFileSync(upright ? turned : plain),
     });
     if (!response.ok) throw new Error(await response.text());
     rmSync(plain);
     if (upright) rmSync(turned);
     execFileSync("tar", ["-xz", "-C", dir], { input: Buffer.from(await response.arrayBuffer()) });
     const sizes = versionsFor(side, long).map(v => v.short);
-    assert.deepEqual(readdirSync(dir).sort(), [...sizes.map(s => `${s}.mp4`), "poster.jpg", "facts.json"].sort());
+    assert.deepEqual(readdirSync(dir).sort(), [...sizes.map(s => `${s}.mp4`), "poster.jpg", "facts.json", ...(look ? ["look"] : [])].sort());
+    if (look) checkLook(join(dir, "look"), upright, hasAudio);
     const width = upright ? side : long;
     const height = upright ? long : side;
     const facts = JSON.parse(readFileSync(join(dir, "facts.json"), "utf8"));
@@ -119,6 +151,10 @@ try {
     for (const upright of [false, true]) await fixture(port, side, upright, true);
   }
   await fixture(port, 360, false, false);
+  // A tall one, a wide one and a silent one, as our AI looks at them.
+  await fixture(port, 720, true, true, true);
+  await fixture(port, 720, false, true, true);
+  await fixture(port, 360, false, false, true);
 } finally {
   server.kill();
 }

@@ -3,7 +3,7 @@ import type { FileStore } from "../../lib/files/store.ts";
 import { makeFormat } from "../../lib/words/format.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickSellingWords } from "../../lib/words/selling/index.ts";
-import { codeFrom, GameError, isCode, PICTURE_MAX_BYTES, storePicture, text, uploadBytes, type MakerGame } from "../games/games.ts";
+import { codeFrom, deleteRemoved, GameError, isCode, PICTURE_MAX_BYTES, storePicture, text, uploadBytes, type MakerGame } from "../games/games.ts";
 import { lastSeasonDay } from "./season.ts";
 import { changingExtras, extrasFor, type ExtraAnswers, type ExtraStore, type Which } from "./selling-repository.ts";
 import type { Store } from "./rows.ts";
@@ -137,12 +137,13 @@ export function testStore(extras: ReturnType<typeof view>, clock: Clock = system
 
 /**
  * Deletes a picture nothing names any more, only once that is saved, and outside an upload, so a failure here can't take the new
- * one too. Then the file stays where nobody can load it, and whoever pressed still hears that it was saved.
+ * one too. Then the file stays where nobody can load it, and whoever pressed still hears that it was saved. One that our AI looks at
+ * now, or that could harm a child, stays for the Owner until the hourly job knows (`deleteRemoved`).
  */
-export async function dropPicture(files: FileStore, key: string | null) {
+export async function dropPicture(files: FileStore, key: string | null, clock: Clock) {
   if (!key) return;
   try {
-    await files.delete(key);
+    await deleteRemoved(files, [key], clock);
   } catch (error) {
     console.error(`${key} is unused and could not be deleted: ${error instanceof Error ? error.name : "unknown"}`);
   }
@@ -156,7 +157,7 @@ export function makingExtras(files: FileStore, owner: MakerGame, clock: Clock = 
     return { row: await read(extras, done.id), unused: done.unused };
   });
   async function tidy({ row, unused }: Awaited<ReturnType<typeof save>>) {
-    await dropPicture(files, unused);
+    await dropPicture(files, unused, clock);
     return row;
   }
 
@@ -183,7 +184,7 @@ export function makingExtras(files: FileStore, owner: MakerGame, clock: Clock = 
         if (!draft) throw extra ? new GameError(w.wrong.noChange, 409) : missing();
         await extras.dropDraft(draft.id);
         return draft.pictureKey && await extras.pictureIsFree(draft.pictureKey) ? draft.pictureKey : null;
-      }));
+      }), clock);
     },
     /**
      * Sends a new extra, or the change beside an accepted one, for a check. It has to be whole, and its game sent, so there is a

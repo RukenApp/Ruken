@@ -25,6 +25,8 @@ const thread = "a".repeat(24);
 const question = { topic: "save", words: "Help" };
 const message = { words: "More" };
 const fix = { state: "fixed" };
+/** With no checker, nothing is looked at. */
+const root = { auth: {}, looker: { name: "off" }, runInBackground() {} };
 
 function fixture() {
   const options = { staff: false, hidden: false, fromMaker: true, asker: "one", visible: true, own: false, existing: false, fixed: false, streak: 0, limited: "" };
@@ -83,7 +85,7 @@ function fixture() {
     const request = new Request(url, { method: handler === change ? "PUT" : "POST",
       body: typeof input === "string" ? input : JSON.stringify(input),
       headers: { "content-type": type, origin: from, "Idempotency-Key": key } });
-    const event = { url, request, params: { slug, thread, message: thread }, locals: { root: {}, viewer: signedIn ? { userId: "one", ageBand: "adult" } : null,
+    const event = { url, request, params: { slug, thread, message: thread }, locals: { root, viewer: signedIn ? { userId: "one", ageBand: "adult" } : null,
       staff: signedIn && options.staff ? { userId: "one", job: "checker", ticks: [] } : null } } as never;
     const response = await handle({ event, resolve: async () => handler(event) });
     expect(response.status).toBe(status);
@@ -178,7 +180,7 @@ it("lists, reads and answers alike through the maker and token endpoints", async
         body: index === 2 ? JSON.stringify(input) : undefined, headers: { ...(from && { origin: from }), "content-type": "application/json",
           authorization: "Bearer rk_" + "a".repeat(52), "Idempotency-Key": id } });
       const event = { request, url, params: { game: "pond", thread: index ? target : undefined },
-        locals: { viewer: signedIn ? { userId: "one" } : null, root: { auth: {} } } } as never;
+        locals: { viewer: signedIn ? { userId: "one" } : null, root } } as never;
       const response = await handle({ event, resolve: async () => handlers[index](event) });
       expect(response.status).toBe(status);
       if (handlers === browser || status < 300) expect(response.headers.get("cache-control")).toBe("private, no-store");
@@ -291,7 +293,7 @@ it("takes a maker's report alike through the maker and token endpoints", async (
       const url = new URL("/", origin), request = new Request(url, { method: "POST", body: JSON.stringify(body), headers: {
         ...from && { origin: from }, "content-type": "application/json", authorization: "Bearer rk_" + "a".repeat(52), "Idempotency-Key": id } });
       const event = { request, url, params: { game: "pond", thread, message: thread, ...params },
-        locals: { viewer: signedIn ? { userId: "one" } : null, root: { auth: {} } } } as never;
+        locals: { viewer: signedIn ? { userId: "one" } : null, root } } as never;
       const response = await handle({ event, resolve: async () => handler(event as never) }), said = await response.text();
       expect(response.status).toBe(status);
       if (status === 429) expect(Number(response.headers.get("retry-after"))).toBeGreaterThan(0);

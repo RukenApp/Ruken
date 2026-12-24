@@ -1,3 +1,4 @@
+import { LOOK_SECONDS } from "../../../cloudflare/encoder/ladder.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import { tarEntries } from "../../lib/files/tar.ts";
 
@@ -8,6 +9,7 @@ export const isClipKey = (key: string) =>
 
 export type Encoder = (
   original: ReadableStream<Uint8Array>,
+  look?: boolean,
 ) => Promise<ReadableStream<Uint8Array<ArrayBuffer>>>;
 
 /** A failed clip is tried again an hour after its last try, and given up on after three. */
@@ -28,9 +30,18 @@ export function ladderFolderOf(clipKey: string): string {
 
 export const factsKeyOf = (clipKey: string): string => `${ladderFolderOf(clipKey)}facts.json`;
 export const failedMarkOf = (clipKey: string): string => `${ladderFolderOf(clipKey)}failed`;
+/** What our AI looks at. It goes with the rest of the folder, and no address opens it. */
+export const lookFolderOf = (clipKey: string): string => `${ladderFolderOf(clipKey)}look/`;
+const LOOK_FILE = /^look\/(?:\d{3}\.jpg|sound\.m4a)$/;
 
 export function isLadderKey(key: string): boolean {
   return LADDER_KEY.test(key);
+}
+
+/** The clip that a size or a poster was made from. Its address doesn't say which type of file that was, so this is each it can be. */
+export function clipsBehind(ladderKey: string): string[] {
+  const [clips, game, , name] = ladderKey.split("/");
+  return ["mp4", "webm", "mov"].map((type) => `${clips}/${game}/${name}.${type}`);
 }
 
 /** Removes a clip's ladder: the facts mark first, so nothing is served while the pieces go. */
@@ -59,6 +70,8 @@ export interface LadderDeps {
   files: FileStore;
   encode: Encoder;
   now: () => number;
+  /** Keeps what our AI looks at too, until its look is over. */
+  look?: boolean;
   log?: (line: string) => void;
 }
 
@@ -79,14 +92,14 @@ export async function makeLadder(deps: LadderDeps, clipKey: string): Promise<"ma
     await files.delete(factsKeyOf(clipKey));
     let facts: Uint8Array | undefined;
     const stored = new Set<string>();
-    for await (const entry of tarEntries(await deps.encode(original.body))) {
+    for await (const entry of tarEntries(await deps.encode(original.body, deps.look))) {
       const name = entry.path.replace(/^\.\//, "");
       if (entry.kind !== "file") continue;
       if (name === "facts.json") facts = await entry.bytes(4096);
       else if (isLadderKey(folder + name) && entry.size > 0) {
         await files.putStream(folder + name, entry.stream(), entry.size);
         stored.add(name);
-      }
+      } else if (deps.look && LOOK_FILE.test(name) && entry.size > 0) await files.putStream(folder + name, entry.stream(), entry.size);
     }
     if (!facts) throw new Error("Missing ladder facts.");
     const { sizes } = parseFacts(facts);
@@ -151,9 +164,11 @@ export async function clipsToEncode(
  * `/encode`, through anything that can `fetch` it (the Container's port, or the journeys' stand-in on this machine).
  */
 export function encoderOver(target: { fetch: typeof fetch }, base = "http://encoder"): Encoder {
-  return async (original) => {
+  return async (original, look) => {
     const answer = await target.fetch(`${base}/encode`, {
       method: "POST",
+      // An encoder that doesn't know it yet sends the sizes alone.
+      headers: look ? { "x-look": "1" } : {},
       body: original,
       // A stream sent as a body has to say it goes one way at a time.
       ...({ duplex: "half" } as object),
@@ -188,6 +203,43 @@ function parseFacts(bytes: Uint8Array): LadderFacts {
       sizes.length !== expected.length || sizes.some((size, index) => size !== expected[index]))
     throw new Error("Invalid ladder facts.");
   return facts;
+}
+
+/** What our AI looks at in a clip: its stills in order, one for each second, and its sound, which a silent one has none of. */
+export interface ClipLook {
+  stills: { bytes: Uint8Array; contentType: string }[];
+  sound: { bytes: Uint8Array; ms: number } | null;
+}
+
+async function bytesOf(files: FileStore, key: string): Promise<Uint8Array | null> {
+  const kept = await files.get(key);
+  return kept && new Uint8Array(await new Response(kept.body).arrayBuffer());
+}
+
+/** Null when not all of it is there, or the clip goes on after the last still, so a part of a clip is never taken for the whole. */
+export async function clipLook(files: FileStore, clipKey: string): Promise<ClipLook | null> {
+  const folder = lookFolderOf(clipKey), mark = await bytesOf(files, factsKeyOf(clipKey));
+  const facts = mark && parseFacts(mark);
+  if (!facts || facts.durationMs > LOOK_SECONDS * 1000) return null;
+  const keys = (await files.list(folder)).filter(key => key.endsWith(".jpg")).sort();
+  const [sound, ...found] = await Promise.all([facts.hasAudio ? bytesOf(files, folder + "sound.m4a") : null, ...keys.map(key => bytesOf(files, key))]);
+  const stills = found.flatMap(bytes => bytes ? [{ bytes, contentType: "image/jpeg" }] : []);
+  if (!stills.length || stills.length < keys.length || facts.hasAudio && !sound) return null;
+  return { stills, sound: sound ? { bytes: sound, ms: facts.durationMs } : null };
+}
+
+/** Deletes it. The clip and its sizes stay. */
+export async function dropClipLook(files: FileStore, clipKey: string): Promise<void> {
+  await files.deleteAll(lookFolderOf(clipKey));
+}
+
+/** The clips that have it now. Its folder doesn't say which type of file each was, so all are called mp4 here: the folder and the id are the same. */
+export async function clipsWithLook(files: FileStore): Promise<string[]> {
+  const names = (await files.list("clips/")).flatMap((key) => {
+    const found = /^clips\/([a-z2-7]{10})\/mp4\/((?:upright|wide)-[0-9a-f]{16})\/look\//.exec(key);
+    return found ? [`clips/${found[1]!}/${found[2]!}.mp4`] : [];
+  });
+  return [...new Set(names)];
 }
 
 export interface LadderRepository {

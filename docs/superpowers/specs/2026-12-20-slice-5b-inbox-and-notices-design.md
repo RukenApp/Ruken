@@ -348,7 +348,7 @@ The `Good to know` `<Tile>` in `src/features/games/GamePageScreen.svelte` gains 
 
 `/inbox/help/[id=id]`, `HelpThread.svelte`, from `#helpthread`. Only the member who asked may load it; for anyone else, and for a game no longer in view for that member, the answer is `404`.
 
-- Head: `Your question`, `You and <maker>'s team see this. Ruken staff see it if one of you reports it.`, the game's row, and the topic.
+- Head: `Your question`, `You and <maker>'s team see this. Ruken staff see it if one of you reports it.`, the game's row, and the topic. While our AI checks messages, this line, the card's and the maker's have one more under them: `Our AI checks messages for scams and harm to a child. It can hide one like that, and then Ruken staff see that one.` It leaves out the scams while one wouldn't be hidden (AI moderation spec).
 - Messages in time order. The member's are theirs; the maker's carry the **studio's** name, never the name of the person who typed (the team rule: `Their team sees it`).
 - An answer taken down by staff shows in its place `This answer was taken down.` (proposed, decision 15) and none of its words.
 

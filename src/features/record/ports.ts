@@ -20,7 +20,7 @@ export type Detail = Record<string, string | number | boolean>;
 
 /**
  * `action` is a dotted name, such as `report.page.take_down`. Two groups of names decide a chip in the Record room:
- * `sign_in` and `sign_in.*` are sign-ins, and `account.open`, `account.miss`, `account.details` and `account.whose` are look-ups.
+ * `sign_in` and `sign_in.*` are sign-ins, and `account.open`, `account.miss`, `account.details`, `account.whose` and `report.post.open` are look-ups.
  * `child_safety.look_change` and `child_safety.look_keep` are for the Owner alone: they say that someone asked. So is a
  * `child_safety.lock` that no person made.
  */
@@ -109,3 +109,18 @@ export type AiStop = "day" | "words" | "month" | "over";
 export type Stopped = AiLane | "rest_money" | "rest_key";
 /** Money set aside for one call, until `settle` counts what the call cost. `month` is the one it counts in, by its first day. */
 export type AiHold = { id: string; micros: number; lane: AiLane; month: string };
+
+/**
+ * Somewhere in a game that a clip or a picture was, with all its row had. `up` is one that players had. A banner has no row, and neither has
+ * the picture of news, of an extra in the store, or of what its maker works on for the store (`extra_draft`).
+ */
+export type GamePlace = { up: boolean } & (
+  | { as: "clip"; shape: "upright" | "wide"; position: number; contentType: string; bytes: number }
+  | { as: "picture"; position: number; contentType: string; bytes: number; width: number | null; height: number | null; alt: string }
+  | { as: "banner" }
+  | { as: "update"; id: string }
+  | { as: "extra"; id: string }
+  | { as: "extra_draft"; id: string }
+);
+/** The game a clip or a picture was taken out of, and each place it was in. */
+export type GameFrom = { gameId: string; places: GamePlace[] };

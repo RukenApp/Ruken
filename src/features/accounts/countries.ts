@@ -351,6 +351,12 @@ export function minAgeIn(countryCode: string | null, regionCode: string | null):
   return country?.subdivisions?.find(({ code }) => code === regionCode)?.minAge ?? MIN_AGE;
 }
 
+/** Where someone lives, as in "Ontario, Canada", as far as their account says. */
+export function livesIn(countryCode: string | null, regionCode: string | null): string | null {
+  const country = COUNTRIES.find(({ code }) => code === countryCode);
+  return country ? [country.subdivisions?.find(({ code }) => code === regionCode)?.name, country.name].filter(Boolean).join(", ") : null;
+}
+
 /** As `minAgeIn`, but for someone whose country or region isn't known, it is the highest that it could be. */
 export function strictestAgeIn(countryCode: string | null, regionCode: string | null): number {
   const country = COUNTRIES.find(({ code }) => code === countryCode);

@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { Desk, StaffShell, type AskAiSample, type DeskView, type Shell, PostCase, type ReportedPost, ToCheck, CaseScreen, ListingCase, type Listing, ReportsList, ReportCase, PageCase, type ReportedPage, type ReportQueue, type Queue, type Review, type Reported } from "../features/staff/staff.browser.ts";
+  import { Desk, StaffShell, type AskAiSample, type DeskView, type Shell, PostCase, PostGone, type ReportedPost, ToCheck, CaseScreen, ListingCase, type Listing, ReportsList, ReportCase, PageCase, type ReportedPage, type ReportQueue, type Queue, type Review, type Reported } from "../features/staff/staff.browser.ts";
   import wide from "./clips/wide.mp4";
   import poster from "./clips/ladder/wide/poster.jpg";
   import shot from "../../tests/support/sample-game/0.jpg";
@@ -17,32 +17,41 @@
       { id: "d".repeat(24), kind: "achievement", name: "Dry feet", change: true, version: 2, game: { slug: "frog-hop", name: "Frog Hop" }, maker: "Pixel Fern", since: "2026-12-17T16:00Z" },
     ],
   };
-  const listed = { id: "s".repeat(24), version: 2, game: { slug: "frog-hop", name: "Frog Hop" }, maker: "Pixel Fern", plays: "live", stop: null, own: null, off: false } as const;
+  const listed = { id: "s".repeat(24), version: 2, game: { slug: "frog-hop", name: "Frog Hop" }, maker: "Pixel Fern", plays: "live", stop: null, own: null, off: false, lock: null, locks: true } as const;
   const clouds = { kind: "keep", name: "Sky levels", says: "Ten levels above the clouds.", priceCents: 299, picture: shot, lastDay: null } as const;
-  const extra: Listing = { ...listed, kind: "extra", code: "sky-levels", asked: clouds, out: null };
-  const change: Listing = { ...extra, asked: { ...clouds, priceCents: 499, picture: poster }, out: clouds };
+  const extra: Listing = { ...listed, kind: "extra", code: "sky-levels", asked: clouds, out: null, pictures: [{ key: "sky.jpg", src: shot, held: true }] };
+  const change: Listing = { ...extra, asked: { ...clouds, priceCents: 499, picture: poster }, out: clouds,
+    pictures: [{ key: "new.jpg", src: poster, held: true }, { key: "sky.jpg", src: shot, held: false }] };
+  const besidePictures: Listing = { ...change, lock: "yes", pictures: [{ key: "new.jpg", src: poster, held: true, ai: { say: "owner" } }, { key: "sky.jpg", src: shot, held: false, ai: { say: "fine" } }] };
+  const samePicture: Listing = { ...extra, asked: { ...clouds, priceCents: 499 }, out: clouds, lock: "owner", pictures: [{ key: "sky.jpg", src: shot, held: false, ai: null }] };
   const season: Listing = { ...extra, code: "season-2-pass", stop: "over", asked: { ...clouds, kind: "pass", name: "Season 2 pass", says: "Every level added this season.", lastDay: "2026-12-14" } };
-  const award: Listing = { ...listed, kind: "achievement", code: "dry-feet", asked: { name: "Dry feet", how: "Finish a level and never touch the water.", secret: true }, out: null };
+  const award: Listing = { ...listed, kind: "achievement", code: "dry-feet", asked: { name: "Dry feet", how: "Finish a level and never touch the water.", secret: true }, out: null, pictures: [] };
   const view: Review = {
-    slug: "hop-lab", name: "Hop Lab", maker: "Pixel Fern", kind: "update", admitted: 2, version: "sample", ai: null, asked: null, store: null,
+    slug: "hop-lab", name: "Hop Lab", maker: "Pixel Fern", kind: "update", admitted: 2, version: "sample", ai: null, asked: null, lock: null, locks: true, store: null,
     waiting: true, decision: null, own: null, rest: null, canRemove: true, canPlay: true, parts: ["name", "one_line", "files", "about", "pictures"],
     rows: [
       { title: "One line", value: "Hop from one lily pad to the next.", before: null },
       { title: "About", value: "Bring the last firefly home before sunrise.", before: "Get home before sunrise." },
       { title: "Kind", value: "Jumping, Cozy", before: null }, { title: "Good to know", value: "Gamepad, Touch · Just you", before: null },
     ],
-    changes: ["About", "Pictures"], clips: [{ src: wide, poster, label: "Wide, for computers", held: false }],
-    pictures: [{ src: shot, held: true }], updates: [], sites: "The maker says: uses no other websites", size: "2 files, 1 MB",
+    changes: ["About", "Pictures"], clips: [{ key: "wide.mp4", src: wide, poster, label: "Wide, for computers", held: false }],
+    pictures: [{ key: "one.jpg", src: shot, held: true }], updates: [], sites: "The maker says: uses no other websites", size: "2 files, 1 MB",
     files: [{ path: "index.html", bytes: 256 }, { path: "game.js", bytes: 8192 }],
     findings: ["Says it plays without internet, but its files name play.example.com."],
   };
+  /** Our AI's word under each clip and picture: fine, not sure, breaks a rule, harm to a child, none yet, and one it wasn't asked about. */
+  const besideFiles: Review = { ...view, lock: "yes",
+    clips: [{ ...view.clips[0]!, ai: { say: "fine" } }, { ...view.clips[0]!, key: "two.mp4", src: wide + "#two", held: true, ai: { say: "unsure", reason: "other" } }],
+    pictures: [{ key: "one.jpg", src: shot, held: false, ai: { say: "fine" } }, { key: "two.jpg", src: shot, held: true, ai: { say: "owner" } },
+      { key: "three.jpg", src: shot, held: true, ai: null }, { key: "four.jpg", src: shot, held: false }, { key: "sky.jpg", src: shot, held: false, extra: "Sky levels", ai: { say: "unsure", reason: "sexual" } }],
+    updates: [{ title: "Night pond", body: "A new pond, lit by fireflies.", picture: { key: "news.jpg", src: shot, ai: { say: "bad", reason: "violence" } }, held: true }] };
   const over = { waiting: false, canRemove: false, canPlay: false };
   const storeOff = { by: "Theo", at: "2026-12-17T16:12Z", why: "Six people say the season pass never unlocks." };
   const selling: Review = { ...view, waiting: false, canRemove: true, store: { maker: view.maker, off: null, can: true } };
   const reported: Reported = {
     store: null,
     name: "Bog Bash", slug: "bog-bash", state: "live", maker: "Pixel Fern", oneLine: "Everyone jumps in the bog.", about: "A party game for one pond and up to eight frogs.", href: "#bog-bash",
-    clips: [{ src: wide, poster, label: "Wide, for computers", held: false }], pictures: [{ src: shot, held: false }], version: "sample", ai: null, own: null, rest: null, canRemove: true, reports: [
+    clips: [{ key: "wide.mp4", src: wide, poster, label: "Wide, for computers", held: false }], pictures: [{ key: "one.jpg", src: shot, held: false }], version: "sample", lock: null, locks: true, ai: null, own: null, rest: null, canRemove: true, reports: [
       { reason: "ads", note: "There's an ad between levels.", changedAt: new Date("2026-12-17T10:00Z") },
       { reason: "broken", note: "The second level doesn't start.", changedAt: new Date("2026-12-16T17:33Z") },
     ],
@@ -110,6 +119,9 @@
 <Story asChild name="ListingCase game not out"><ListingCase onback={() => {}} view={{ ...extra, plays: "waiting" }} /></Story>
 <Story asChild name="ListingCase achievement"><ListingCase onback={() => {}} view={award} /></Story>
 <Story asChild name="ListingCase achievement change"><ListingCase onback={() => {}} view={{ ...award, out: { name: "Dry feet", how: "Keep dry.", secret: false } } as Listing} /></Story>
+<Story asChild name="ListingCase our AI beside pictures"><ListingCase onback={() => {}} view={besidePictures} /></Story>
+<Story asChild name="ListingCase same picture"><ListingCase onback={() => {}} view={samePicture} /></Story>
+<Story asChild name="ListingCase no lock yet"><ListingCase onback={() => {}} view={{ ...besidePictures, locks: false }} /></Story>
 <Story asChild name="ListingCase own"><ListingCase onback={() => {}} view={{ ...extra, own: "yours" }} /></Story>
 <Story asChild name="ListingCase send back"><ListingCase onback={() => {}} view={extra} initial="sent_back" /></Story>
 <Story asChild name="ListingCase let in"><ListingCase onback={() => {}} view={extra} initial="accepted" /></Story>
@@ -133,7 +145,9 @@
 <Story asChild name="CaseScreen sent back by Ruken"><CaseScreen onback={() => {}} view={{ ...view, ...over, kind: "game", decision: { did: "gameBack", by: { actor: "system", actorName: null }, at: "2026-12-16T21:40Z", day: null } }} /></Story>
 <Story asChild name="CaseScreen let in, and out"><CaseScreen onback={() => {}} view={{ ...view, ...over, canRemove: true, decision: { did: "gameIn", by: { actor: "person", actorName: "Sam" }, at: "2026-12-16T21:40Z", day: null } }} /></Story>
 <Story asChild name="CaseScreen let in"><CaseScreen onback={() => {}} view={{ ...view, kind: "game", canRemove: false }} initial="accept" /></Story>
-<Story asChild name="CaseScreen picture on news"><CaseScreen onback={() => {}} view={{ ...view, updates: [{ title: "Night pond", body: "A new pond, lit by fireflies.", picture: shot, held: true }] }} /></Story>
+<Story asChild name="CaseScreen picture on news"><CaseScreen onback={() => {}} view={{ ...view, updates: [{ title: "Night pond", body: "A new pond, lit by fireflies.", picture: { key: "news.jpg", src: shot }, held: true }] }} /></Story>
+<Story asChild name="CaseScreen can lock"><CaseScreen onback={() => {}} view={{ ...view, lock: "yes", updates: [{ title: "Night pond", body: "A new pond, lit by fireflies.", picture: { key: "news.jpg", src: shot }, held: true }] }} /></Story>
+<Story asChild name="CaseScreen our AI beside files"><CaseScreen onback={() => {}} view={besideFiles} /></Story>
 <Story asChild name="CaseScreen own"><CaseScreen onback={() => {}} view={{ ...view, own: "yours" }} /></Story>
 <Story asChild name="CaseScreen send back"><CaseScreen onback={() => {}} {view} initial="send-back" /></Story>
 <Story asChild name="CaseScreen reported by them"><CaseScreen onback={() => {}} view={{ ...view, canRemove: false, rest: "down_reported" }} /></Story>
@@ -168,6 +182,10 @@
 <Story asChild name="PageCase no reports"><PageCase onback={() => {}} view={{ ...page, reports: [], photo: null, banner: null, oneLine: "", links: [] }} /></Story>
 <Story asChild name="ReportCase ready"><ReportCase onback={() => {}} view={reported} /></Story>
 <Story asChild name="ReportCase off Ruken"><ReportCase onback={() => {}} view={{ ...reported, state: "taken_off", href: null, clips: [], pictures: [], about: null }} /></Story>
+<Story asChild name="CaseScreen no lock yet"><CaseScreen onback={() => {}} view={{ ...besideFiles, locks: false }} /></Story>
+<Story asChild name="ReportCase no lock yet, owner"><ReportCase onback={() => {}} view={{ ...reported, lock: "owner", locks: false }} /></Story>
+<Story asChild name="ReportCase owner can lock"><ReportCase onback={() => {}} view={{ ...reported, lock: "owner" }} /></Story>
+<Story asChild name="ReportCase our AI beside files"><ReportCase onback={() => {}} view={{ ...reported, lock: "owner", clips: besideFiles.clips, pictures: besideFiles.pictures }} /></Story>
 <Story asChild name="ReportCase own"><ReportCase onback={() => {}} view={{ ...reported, own: "reported" }} /></Story>
 <Story asChild name="ReportCase only leave up"><ReportCase onback={() => {}} view={{ ...reported, canRemove: false, rest: "down_reported" }} /></Story>
 <Story asChild name="ReportCase take down"><ReportCase onback={() => {}} view={reported} initial="take-down" /></Story>
@@ -197,6 +215,14 @@
 <Story asChild name="PostCase no lock yet"><PostCase onback={() => {}} view={{ ...post, locks: false }} /></Story>
 <Story asChild name="PostCase no lock yet, owner"><PostCase onback={() => {}} view={{ ...post, owner: true, locks: false }} /></Story>
 <Story asChild name="PostCase taken down, owner"><PostCase onback={() => {}} view={{ ...post, owner: true, locks: false, down: true, reports: [] }} /></Story>
+<Story asChild name="PostCase taken down, with a lock"><PostCase onback={() => {}} view={{ ...post, down: true, reports: [] }} /></Story>
+<Story asChild name="PostCase taken down, with a lock, owner"><PostCase onback={() => {}} view={{ ...post, owner: true, down: true, reports: [] }} /></Story>
+<Story asChild name="PostCase taken down, own"><PostCase onback={() => {}} view={{ ...post, own: "reported", down: true, reports: [] }} /></Story>
+<Story asChild name="PostCase taken down, only stars"><PostCase onback={() => {}} view={{ ...post, words: null, down: true, reports: [] }} /></Story>
+<Story asChild name="PostGone locked"><PostGone onback={() => {}} view={{ kind: "review", id: "sample", owner: false, gone: "locked" }} /></Story>
+<Story asChild name="PostGone locked, owner"><PostGone onback={() => {}} view={{ kind: "review", id: "sample", owner: true, gone: "locked" }} /></Story>
+<Story asChild name="PostGone deleted"><PostGone onback={() => {}} view={{ kind: "talk", id: "sample", owner: false, gone: "deleted" }} /></Story>
+<Story asChild name="PostGone deleted, owner"><PostGone onback={() => {}} view={{ kind: "talk", id: "sample", owner: true, gone: "deleted" }} /></Story>
 <Story asChild name="PostCase take down, no lock yet"><PostCase onback={() => {}} view={{ ...post, locks: false }} confirmDown /></Story>
 <Story asChild name="PostCase lock"><PostCase onback={() => {}} view={post} confirmLock /></Story>
 {#snippet desk(view: Shell, more: Partial<DeskView> = {}, asked?: AskAiSample)}<StaffShell {view} current="desk"><Desk {view} desk={{ ...calm, ...more }} {asked} /></StaffShell>{/snippet}
@@ -208,6 +234,7 @@
 <Story asChild name="StaffShell read only">{@render desk(shell("read_only", "Lena"))}</Story>
 <Story asChild name="StaffShell no rooms yet">{@render desk({ ...shell("help", "Kai"), rooms: [{ id: "desk", href: "#desk" }] })}</Story>
 <Story asChild name="Desk morning">{@render desk({ ...shell("owner"), unreported: { count: 1, since: "2026-12-17T14:00Z", now: queue.now } }, { rows: morning, solo: true })}</Story>
+<Story asChild name="Desk someone may need help">{@render desk(shell("checker", "Theo"), { rows: [due("care", 1, "2026-12-17T17:20Z"), ...morning.filter(({ id }) => !["asks", "lookOver", "lostPhones"].includes(id))] })}</Story>
 <Story asChild name="Desk owner away">{@render desk(shell("owner"), { rows: [due("owner", 2)], away: { who: "own", owner: "Ava", until: "2026-12-28T06:00Z", cover: "Sam" }, watch: { shut: null, stopped: ["pictures", "refused"],
   signIns: [{ name: "Sam", at: ["2026-12-17T15:02Z", "2026-12-16T21:40Z"] }, { name: null, at: ["2026-12-17T14:00Z"] }], locked: [{ name: "Rae", at: "2026-12-17T16:12Z" }], looks: [{ id: "k", name: "Kai", n: 34 }] } })}</Story>
 <Story asChild name="Desk nothing checks new posts">{@render desk(shell("owner"), { watch: { shut: "key", stopped: [], signIns: [], locked: [], looks: [] } })}</Story>
@@ -223,6 +250,7 @@
 <Story asChild name="Desk ai resting">{@render desk(shell("lead", "Sam"), { rest: "off" })}</Story>
 <Story asChild name="Desk ai limit">{@render desk(shell("lead", "Sam"), { rest: "limit" })}</Story>
 <Story asChild name="Desk ai used up for today">{@render desk(shell("lead", "Sam"), { rest: "day" })}</Story>
+<Story asChild name="Desk ai stopped hiding posts">{@render desk(shell("owner"), { watch: { shut: null, stopped: ["hiding"], signIns: [], locked: [], looks: [] } })}</Story>
 <Story asChild name="Desk ai stopped itself">{@render desk(shell("owner"), { rest: "over", watch: { shut: null, stopped: ["staff", "rest_money"], signIns: [], locked: [], looks: [] } })}</Story>
 <Story asChild name="Desk asking">{@render desk(shell("lead", "Sam"), {}, { question: typed, asking: true })}</Story>
 <Story asChild name="Desk answered">{@render desk(shell("lead", "Sam"), {}, { question: typed, answer: { state: "answered", words: "12 reports are open. The oldest has waited 3 days.", looked: ["reports", "games"] } })}</Story>

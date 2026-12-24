@@ -8,6 +8,7 @@ import { ffmpegArgs } from "../../cloudflare/encoder/ladder.ts";
 import { checkStarts, dockerEncoder, folderStore, r2Store, run } from "../../scripts/reencode-clips.ts";
 import { CLIPS } from "../../scripts/seed-preview.ts";
 import { factsKeyOf, ladderFolderOf, type Encoder, type LadderRepository, recordLadder } from "../../src/features/games/ladders.ts";
+import { databasePerRequest } from "../../src/lib/server/db.ts";
 import { GET } from "../../src/routes/media/[...key]/+server.ts";
 import { MemoryFileStore } from "../support/memory-file-store.ts";
 
@@ -151,7 +152,9 @@ it("plans, encodes both shapes once, probes and serves the ladder, then deletes 
     const request = new Request(url, init);
     const key = url.pathname.slice("/media/".length);
     if (request.headers.get("range") === "bytes=0-1") ranges.push(key);
-    return GET({ request, params: { key }, locals: { root: { files } } } as never);
+    // No clip here was ever locked.
+    return databasePerRequest(() => ({ childSafetyCase: { findMany: async () => [] } }) as never, () => {})({ event: {} as never,
+      resolve: async () => GET({ request, params: { key }, locals: { root: { files } } } as never) });
   }) as unknown as typeof fetch;
   const job = (...steps: string[]) => run([...steps, ...args], local, { connect, encode, http });
   try {

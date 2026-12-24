@@ -182,7 +182,7 @@
               onmake={() => visit("/sign-up" + next)} />
           {:else if controls.card}
             {#await controls.card then { HelpCard }}
-              <HelpCard maker={game.maker} slug={game.slug} onclose={controls.close} onsent={controls.sent}
+              <HelpCard maker={game.maker} slug={game.slug} aiChecks={data.aiChecksHelp} onclose={controls.close} onsent={controls.sent}
                 onthread={id => visit("/inbox/help/" + id)} />
             {:catch}
               <Card open look="solid" title={words.list.didntLoad} onclose={controls.close}>

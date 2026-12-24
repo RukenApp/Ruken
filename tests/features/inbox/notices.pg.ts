@@ -29,6 +29,7 @@ afterAll(async () => { await database?.stop(); });
 beforeEach(async () => {
   await db.moderationNotice.deleteMany();
   await db.inboxState.deleteMany();
+  await db.aiFlag.deleteMany();
 });
 
 const write = (...notices: object[]) => db.$transaction(async tx => {
@@ -72,6 +73,19 @@ it("lights the bell whatever pings are off, until that inbox is opened", () => i
   await markSeen(moss, now, clock);
   expect(await counts()).toEqual([0, 0]);
   expect(await member()).toHaveLength(1);
+}));
+
+it("holds our message about help lines for its one reader, once staff sent it, whatever pings are off", () => inside(async () => {
+  const card = { kind: "care", personId: "moss", reason: "self_harm", wouldHide: false, at: new Date(+now - DAY), decidedAt: now, decidedById: "other" };
+  await db.aiFlag.createMany({ data: [{ ...card, id: "sent", thingId: "reply/one", decision: "wrote" }, { ...card, id: "left", thingId: "reply/two", decision: "left" },
+    { ...card, id: "waits", thingId: "reply/three", decidedAt: null, decidedById: null }, { ...card, id: "scam", kind: "reply", thingId: "four", reason: "scam", decision: "taken_down" }] });
+  await db.inboxState.create({ data: { userId: "moss", changedAt: now, pingAnswers: false, pingPlaytests: false, pingWishlist: false, pingUpdates: false, pingLikes: false } });
+  const row = { key: "care:sent", at: now.toISOString(), kind: "care", name: null, photoKey: null, href: null, game: null, slug: null, targetId: null, n: 1 };
+  expect(await member()).toEqual([{ ...row, extra: { canada: false } } as never]);
+  expect([await counts(), await studio(), await member(other), await counts(other)]).toEqual([[1, 0], [], [], [0, 0]]);
+  await db.user.update({ where: { id: "moss" }, data: { countryCode: "CA", regionCode: "ON" } });
+  try { expect(await member()).toEqual([{ ...row, extra: { canada: true } } as never]); }
+  finally { await db.user.update({ where: { id: "moss" }, data: { countryCode: null, regionCode: null } }); }
 }));
 
 it("counts nothing for an account that isn't active, in either inbox", () => inside(async () => {
