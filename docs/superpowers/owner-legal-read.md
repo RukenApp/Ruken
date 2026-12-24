@@ -71,7 +71,7 @@ A new part, "How we check what you post", says:
 | Names, lines and links | The AI reads them. It doesn't open links. Links of under-18s aren't sent |
 | Pictures, banners, and the pictures in a game or in its store | We send a copy without hidden details. If the person is under 18, we don't send it |
 | Clips | Soon after someone adds a clip to a game, the AI looks at still pictures from it, and turns what is said into words. If the person is under 18, we don't send it |
-| Questions to a maker | Whatever the person's age, for two things only: harm to a child, and scams |
+| Questions to a maker, and what the maker writes back | Whatever the person's age, for two things only: harm to a child, and scams |
 | If something looks wrong | A person looks. We may hide it until then. When we hide something a person wrote, we tell them. We don't always tell them why |
 | What it can't do | Close an account, delete anything or give a warning |
 | What is kept | OpenAI keeps what we send for up to 30 days, or longer if the law asks or to protect someone. We keep what it answered |
