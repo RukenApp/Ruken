@@ -72,6 +72,7 @@ Only here:
 | **PaydayPage** | this payday: look at these first, how they asked to be paid, two people every time, stopped, the ones that didn't go through, all of them | `#payrun` |
 | **RukenMoney** | money in, what Ruken keeps, what makers are owed and where the money went, for last month, this month or the year. Its AI answers aren't built | `#rmoney` |
 | **MonthClose** | close a month: our books beside what Coinflow holds, what is known and fine, then two people. Past months are under it, and a final one saves its books as a file. What Ruken's AI says of it isn't built | `#mclose` |
+| **Disputes** and **DisputeCase** | what a bank asks back: the first to answer first, what we know of each, the answer to the bank by one person, or giving it back with two, and where that money comes from before either yes. Also this month's and last month's membership refunds. Ruken AI's draft and the play log aren't built | `#disputes` (`.dsent`, `.won`, `.lost`), `#giveq` |
 | **CashOut** | cash out Ruken's share: how much, as cash or USDC, asked of a second person | `#rcash` |
 | **SwitchBoard** | the big off switches: fan clip uploads, new sign-ups, buying, payouts, new games, live streams, the AI helper, the AI game check; and one game or one store. Built: one game's store (on the game's case and its reports, not in Set up), new sign-ups, buying, new games, the AI game checker, the AI's send-backs, the AI's hide | `#switches` |
 | **CountryList** | where Ruken is open, with each country's languages, texts and money | `#countries`, `.onectry` |

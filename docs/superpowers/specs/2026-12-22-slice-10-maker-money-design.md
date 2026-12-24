@@ -338,6 +338,20 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **The rows go out as a stream**, 2,000 at a time, so a long month is never all in memory. The line in the Record is written first, with how many rows there are. The rows are read by work in the background, with a database connection of its own, because the request's own one is closed as soon as it answers. When reading stops half way, the answer breaks, and the page says that the file wasn't saved.
 - **`Save as a file` of `#rmoney` is left out.** This file has the same month, line by line.
 
+**What Unit I5 adds to sections 1, 8.1 and 8.4: disputes.**
+
+- **An ask to give a dispute back has one shape, and the seed writes the same.** Its kind is `money_give_back`, its `subjectKind` is `dispute`, its `subjectId` is our own id of it, and its why is what the person typed. Its payload is `{ cents, first }`. `first` is who paid and everyone who shares the studio it was paid to in the month the loss would be written in. For a membership it is the studio that brought the member, once that studio has its part.
+- **Coinflow is told only after both yeses are kept**, each with its own six numbers. When it stops after that, or Coinflow isn't sure, the daily job tells it again. The room never says that money went back before the bank does.
+- **Where the money comes from is said before each yes**: every place with its amount, and the month of the maker's statement. `lossNow()` reads it with the same sums that write a loss, and writes nothing. The ask doesn't keep it, because the month can close before the bank decides. The page and the ask both show it as it is now, and say which month follows. Once it is lost, `lossOf()` reads it back from the loss's own entry.
+- **Fighting one takes one person and no numbers**, because no money leaves. The words are at most 500 characters. They go to Coinflow first. Only its `done` is written down, in one transaction with the line `dispute.fight`, which keeps the words with personal details blotted out. The page reads them back from there. `unsure` leaves the dispute open and asks the person to send it again, since nobody else does.
+- **Someone whose own money it is doesn't fight it while somebody else on staff can.** Alone they may, and the line says `done alone`.
+- **While an ask to give it back waits, nobody can fight it.** An ask whose dispute the bank decided stays until it is taken back or refused, and its yes answers `409`.
+- **`alone` is in the body**, as for a month: it is what their page said, and one press then asks and says yes.
+- **A dispute whose payment waits for its fee has no row here**, so the list reads those from Coinflow, for at most 5 seconds. When Coinflow doesn't answer, the page says that there can be more, and never that there are none.
+- **The list has what ended in the last 90 days**, and the membership refunds of this month and the last, with who made them. A second refund that waits for this person's yes is a row that opens the Desk, because someone in Money can't open an account.
+- **Played time counts whole days in Chicago**, from the day they paid. So the page says `from that day on`, and that today isn't counted yet.
+- **Not as `#disputes` draws it:** each dispute has its own page. Ruken AI drafts nothing, and there is no play log to open or attach. `Open the payment` comes with I7.
+
 **What Unit E2 has to know from E1.**
 
 - **`sent` has to be true.** When a phone's number may have changed hands, the code goes to the person's email, and waits for help when there is none. Today `sure()` answers `sent` for all three. E2 makes it say which, so the screen never says `The 6 numbers we texted` about an email, or about nothing at all. The answer goes only to someone who is signed in, and forgot-password goes on saying the same for everyone.
@@ -541,7 +555,7 @@ US rules moved after the mockup was drawn: the $600 line on the staff screen is 
 | `PUT /api/staff/money/payouts/[payout=id]` | `{ look: true }`, or `{ coinflowSays: "arrived" \| "not_sent" \| "came_back", reference, why, code }`, which makes a `StaffAsk` (section 7.4) | I3 |
 | `POST /api/staff/money/people/[id=id]/confirm` | `{}`: ask them to confirm a new wallet, on every row of it (`markWay()`) | I7 |
 | `POST /api/staff/money/holds`; `PUT …/holds/[hold=id]` | `{ studio, month, game?, people?, why }`; `{ end: "pay" \| "fake", why, code }` | I4 |
-| `PUT /api/staff/money/disputes/[dispute=id]` | `{ fight }`, or `{ giveBack: true, why, code }`, which makes a `StaffAsk` | I5 |
+| `PUT /api/staff/money/disputes/[dispute=id]` | `{ fight }`, or `{ giveBack: true, why, code, alone }`, which makes a `StaffAsk` | I5 |
 | `POST /api/staff/money/fixes` | `{ against: "maker" \| "books", studio?, cents, about, why, odd?, code }`; `odd` is the id of a row that doesn't fit, which the yes settles | I5 |
 | `PUT /api/staff/money/reserve`, `/way`; `POST /api/staff/money/cash-out` | `{ costsCents, backCents }`; `{ kind, address?, code }`; `{ cents, code }` | I6 |
 | `PUT /api/staff/money/questions/[question=id]` | `{ answer }` | F2 |
@@ -1672,7 +1686,7 @@ Thirty-five units, about 28,000 lines.
 | `src/features/staff/jobs.ts`, `store/access.ts` there; `src/lib/words/staff/`; `tests/features/staff/jobs.test.ts`; `RukenMoney.svelte`'s frame, `CodeBox.svelte` | I1 |
 | `RukenMoney.svelte`'s list of rooms, `store/desk.ts`, `src/routes/staff/money/`, `src/routes/staff/money-held/`, `src/routes/api/staff/money/`, `src/routes/api/staff/asks/`, `src/features/staff/store/asks.ts`, `tests/features/staff/presses/money.ts` | I1, I2, I5, I4, I3, I7, I6, F2 |
 | `MonthClose.svelte` | I2 |
-| `Disputes.svelte`, `FixForm.svelte` | I5 |
+| `Disputes.svelte`, `LossLines.svelte`, `FixForm.svelte` | I5 |
 | `DisputeCase.svelte` | I5, I7 (its link to the payment) |
 | `holds.ts`, `store/holds.ts`, `HeldMoney.svelte`, `HeldPlays.svelte` | I4 |
 | `Payday.svelte` | I3, I7 |

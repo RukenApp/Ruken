@@ -63,7 +63,7 @@ it("never tells someone who wasn't checked that a check failed", () => {
 it("says a second person is needed only in lines an owner alone never reads", () => {
   const { alone, needs } = desk.two;
   expect([needs, alone]).toEqual(["A second person must say yes.", "Nobody else on staff can say yes to this, so your yes is enough. The record marks it \"done alone\"."]);
-  const both = { month: desk.close.line, give: desk.disputes.giveLine, givePool: desk.disputes.givePool, held: desk.hold.line, safe: desk.hold.safe, pay: desk.hold.payLine, fake: desk.hold.fakeLine, cashOut: desk.cashOut.line, lost: desk.payday.lost.write };
+  const both = { month: desk.close.line, give: desk.disputes.giveLine, held: desk.hold.line, safe: desk.hold.safe, pay: desk.hold.payLine, fake: desk.hold.fakeLine, cashOut: desk.cashOut.line, lost: desk.payday.lost.write };
   for (const { at, text } of read(both, "alone")) expect(text, at).not.toMatch(/second|two people/i);
 });
 

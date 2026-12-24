@@ -1,9 +1,14 @@
 import { expect } from "bun:test";
 import { addMonths } from "../../../../src/features/money/calendar.ts";
 import { checkedMonth, closedMonth, twoBack } from "../../../support/closed-month.ts";
+import { codeApps, numbersNow } from "../../../support/code-app.ts";
+import { disputed } from "../../../support/dispute.ts";
 import type { Drive } from "./drive.ts";
 
 const months = "POST /api/staff/money/months/[month=month]/", room = "money", why = "It agrees with Coinflow.", check = expect.any(String) as string;
+const words = "They bought it and played it.", standing = "api:staff:standing:";
+/** Everyone these presses are made by, with numbers that count. */
+const pressers = ["job-money", "job-read_only"];
 
 /** Close a month. A check is written down before its line, so both presses that make one are `later`. The one that asks has a line for its own check too. */
 export const drives: Drive[] = [
@@ -31,5 +36,21 @@ export const drives: Drive[] = [
     const { month } = await closedMonth(db), seen = await checkedMonth(db, month);
     const { id } = await db.staffAsk.create({ data: { kind: "money_final", subjectKind: "month", subjectId: month, why, payload: { ...JSON.parse(JSON.stringify(seen)), first: [] }, askedById: "job-lead", askedAt: new Date() } });
     return { params: { id }, body: { do: "yes" }, subject: { kind: "month", id: month }, detail: { check: seen.id } };
+  } },
+  // Disputes. Whatever Coinflow is told comes before the line, and is told again when the line couldn't be kept.
+  { press: "PUT /api/staff/money/disputes/[dispute=id]", action: "dispute.fight", room, limit: standing, make: async db => {
+    const { id } = await disputed(db);
+    return { params: { dispute: id }, body: { fight: words }, subject: { kind: "dispute", id }, why: words, detail: { cents: 499 } };
+  } },
+  { press: "PUT /api/staff/money/disputes/[dispute=id]", action: "ask.make", room, limit: standing, make: async db => {
+    const { id } = await disputed(db);
+    await codeApps(db, ...pressers);
+    return { params: { dispute: id }, body: { giveBack: true, why: words, code: await numbersNow(), alone: false }, subject: { kind: "dispute", id }, why: words, detail: { cents: 499 } };
+  } },
+  { press: "PUT /api/staff/asks/[id=id]", action: "dispute.give_back", room, limit: standing, make: async db => {
+    const dispute = await disputed(db);
+    await codeApps(db, ...pressers);
+    const { id } = await db.staffAsk.create({ data: { kind: "money_give_back", subjectKind: "dispute", subjectId: dispute.id, why: words, payload: { cents: 499, first: [dispute.buyer, dispute.studio] }, askedById: "job-lead", askedAt: new Date() } });
+    return { params: { id }, body: { do: "yes", code: await numbersNow() }, subject: { kind: "dispute", id: dispute.id }, detail: { cents: 499 } };
   } },
 ];

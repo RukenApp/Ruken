@@ -7,6 +7,7 @@ import { codeAt } from "../../../src/features/staff/totp.ts";
 import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { sealKey } from "../../support/code-app.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { atWork } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
@@ -23,7 +24,7 @@ for (const file of readdirSync(folder).filter(name => name.endsWith(".drives.ts"
   drives.push(...(await import(new URL(file, folder).href)).drives);
 
 const origin = "https://example.test", jobs = POWERS.every_job;
-const root = { files, auth: { baseURL: origin, secret: "test", production: false }, bans: { phoneKey: new Uint8Array(32).fill(9) }, play: {
+const root = { files, auth: { baseURL: origin, secret: "test", production: false }, bans: { phoneKey: new Uint8Array(32).fill(9) }, staff: { sealKey }, play: {
   siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
   ai: { decisions: createOffDecisions(), writer: createOffWriter() }, askDatabase: async () => {}, runInBackground: (task: () => Promise<void>) => void task(), pictures: { name: "off" }, links: { name: "local" } };
 

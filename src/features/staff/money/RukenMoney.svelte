@@ -11,11 +11,12 @@
   import { pickMoneyDeskWords } from "../../../lib/words/moneydesk/index.ts";
   import { pickStaffWords } from "../../../lib/words/staff/index.ts";
   import type { CloseRow } from "../rooms/close.browser.ts";
+  import type { DisputesRow } from "../rooms/disputes.browser.ts";
   import type { MoneySpan, MoneyView } from "../rooms/money.browser.ts";
   import StaffPage from "../StaffPage.svelte";
   import { dayOf, dollars, monthOf } from "../views.ts";
 
-  let { view, close = null, onback, sample }: { view: MoneyView; /** The month to close next, once there is one. */ close?: CloseRow | null; onback?: () => void; /** For the catalogue: the span that is open. */ sample?: number } = $props();
+  let { view, close = null, disputes = null, onback, sample }: { view: MoneyView; /** The month to close next, once there is one. */ close?: CloseRow | null; /** Null while nobody ever paid. */ disputes?: DisputesRow | null; onback?: () => void; /** For the catalogue: the span that is open. */ sample?: number } = $props();
   const { locale } = getWords(), desk = pickMoneyDeskWords(locale), w = desk.ruken;
   let picked = $state(untrack(() => String(sample ?? 0)));
   const span = $derived(view.spans[Number(picked)]);
@@ -39,6 +40,7 @@
   const notes = $derived(span ? (["aside", "split", "freed", ..."month" in span ? ["onward", "brought"] as const : []] as const).filter(id => span[id]).map(id => w[id](money(span[id]))) : []);
   const closeLine = ({ state, day }: CloseRow) => state === "yours" ? w.lines.yours : state === "waits" ? w.lines.asked : state === "due" || !day ? w.lines.due
     : state === "early" ? w.lines.early(dayOf(day, locale)) : w.lines.closed(dayOf(day, locale));
+  const disputesLine = ({ n, ask }: DisputesRow) => ask === "yours" ? w.lines.yours : n ? w.lines.disputes(n) : w.lines[ask ?? "none"];
   const percent = $derived(new Intl.NumberFormat(locale, { style: "percent" }).format((span?.percent ?? 0) / 100));
 </script>
 
@@ -66,9 +68,12 @@
     <EmptyState icon="coin" title={w.none} line={w.noneLine} />
   {/if}
   <!-- Each money room there is to open adds its row here. -->
-  {#if close}
+  {#if close || disputes}
     <Tile title={pickStaffWords(locale).shell.rooms}>
-      <Row icon="bars" title={w.rooms.close(monthOf(close.month + "-15", locale))} line={closeLine(close)} href="/staff/money/close" fresh={close.state === "yours" || close.state === "due"} />
+      <div>
+        {#if close}<Row icon="bars" title={w.rooms.close(monthOf(close.month + "-15", locale))} line={closeLine(close)} href="/staff/money/close" fresh={close.state === "yours" || close.state === "due"} />{/if}
+        {#if disputes}<Row icon="flag" title={w.rooms.disputes} line={disputesLine(disputes)} href="/staff/money/disputes" fresh={disputes.ask === "yours" || disputes.n > 0} />{/if}
+      </div>
     </Tile>
   {/if}
 </StaffPage>

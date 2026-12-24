@@ -2,8 +2,8 @@ import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { moneyOn, takingsOf } from "./adapters.ts";
 import { within } from "./daily.ts";
-import type { Takings } from "./ports.ts";
-import { disputeWith, isGivenBack, keepFight } from "./store/disputes.ts";
+import type { ProviderDispute, Takings } from "./ports.ts";
+import { disputesSince, disputeWith, isGivenBack, keepFight, notInBooks } from "./store/disputes.ts";
 
 // What Ruken answers a dispute. Neither answer moves money: only the provider's later word does. Call both outside any transaction.
 
@@ -18,17 +18,29 @@ type Root = Pick<AppRoot, "auth">;
 /** An answer that never comes is no answer. */
 const answer = (takings: Takings, id: string, how: Parameters<Takings["answer"]>[1]) => within(takings.answer(id, how)).catch(() => "unsure" as const);
 
-/** Fights it with these words. The provider is asked first, and only its `done` is written down. The same press again is that press. */
-export async function fightDispute(root: Root, id: string, words: string, clock: Clock = systemClock, takings = takingsOf(root)): Promise<DisputeReply> {
+/** Fights it with these words. The provider is asked first, and only its `done` is written down, with `also`. The same press again is that press. */
+export async function fightDispute(root: Root, id: string, words: string, clock: Clock = systemClock, takings = takingsOf(root), also?: Parameters<typeof keepFight>[2]): Promise<DisputeReply> {
   const dispute = moneyOn(root) ? await disputeWith(id) : null;
   if (!dispute) return "missing";
   if (dispute.state !== "open") return dispute.state === "answered" && dispute.answer === "fight" ? "done" : "over";
   const said = await answer(takings, dispute.providerDisputeId, { fight: words });
-  if (said !== "done" || await keepFight(id, new Date(clock.epochMs()))) return said;
+  if (said !== "done" || await keepFight(id, new Date(clock.epochMs()), also)) return said;
   // The same press twice at one moment is one answer. After anything else a person has to know what the provider was told.
   if ((await disputeWith(id))?.answer === "fight") return "done";
   console.error(`The provider has our answer to dispute ${id}, and it had moved on here`);
   return "moved";
+}
+
+/**
+ * The disputes that wait for their payment's fee. Only the provider's list has them, because they get a row with their payment. A page waits for
+ * this, so it isn't long. `sure` is false when it didn't answer, or lists one that can't be read: then there may be more.
+ */
+export async function disputesWaiting(root: Root, now: Date, takings = takingsOf(root), ms = 5_000): Promise<{ rows: ProviderDispute[]; sure: boolean }> {
+  if (!moneyOn(root)) return { rows: [], sure: true };
+  const listed = await within(takings.disputes(await disputesSince(now)), ms).catch(() => null);
+  if (!Array.isArray(listed)) return { rows: [], sure: false };
+  const readable = listed.flatMap(row => "unread" in row ? [] : [row]);
+  return { rows: await notInBooks(readable), sure: readable.length === listed.length };
 }
 
 /** Tells the provider to give the money back, once `agreeToGiveBack()` is kept. If it stops before this, or isn't sure, the daily job asks again. */
