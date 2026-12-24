@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, it, setDefaultTimeout } from "bun:test";
 import { seed } from "../../../scripts/seed-preview.ts";
 import { ACHIEVEMENT_DRAFT, EXTRA_DRAFTS, EXTRAS, storeId } from "../../../scripts/seed-store.ts";
-import { checksRepository, createChecks, type ListingCall } from "../../../src/features/checks/checks.ts";
+import { checksRepository, createChecks, withReasons, type ListingCall } from "../../../src/features/checks/checks.ts";
 import { createGames, gamesRepository, ownGameOr404 } from "../../../src/features/games/games.ts";
 import { forMaker, studioInboxCount } from "../../../src/features/gethelp/gethelp.ts";
 import { markSeen } from "../../../src/features/inbox/inbox.ts";
@@ -166,9 +166,9 @@ it("tells its maker in their Studio inbox, once for each answer, with why it cam
   const news = async (...names: string[]) => (await forMaker(maker, { clock })).notices.flatMap(one => one.kind === "listing" && names.includes(one.name) ? [one] : []);
   await decide(hats.id, no(["not_as_said", "something_else"], "  The hats are blue. "));
   await decide(cloud.id, no(["not_this_game"]));
-  const told = { id: expect.any(String), at: at.toISOString(), kind: "listing", fresh: true, game: "Test Frog Hop", accepted: false };
+  const told = { id: expect.any(String), at: at.toISOString(), kind: "listing", fresh: true, game: "Test Frog Hop", slug: "test-store-frog", extra: null, accepted: false };
   // Nothing here says who answered.
-  const back = { ...told, name: "Cloud hats", why: "What players get isn't what you wrote. Change the words or your game. The hats are blue." };
+  const back = { ...told, extra: hats.id, name: "Cloud hats", why: "What players get isn't what you wrote. Change the words or your game. The hats are blue." };
   expect(await news("Cloud hats")).toEqual([back] as never);
   expect(await news("High cloud")).toEqual([{ ...told, name: "High cloud", why: "This isn't about Test Frog Hop. Say what it is in your game." }] as never);
 
@@ -200,7 +200,11 @@ it("tells a maker every answer, and never gives a deleted one the name of anothe
   const first = await extra({ name: "Rude pond" });
   for (const [id, version] of [[change.id, 2], [other.id, 1], [first.id, 1]] as const) await decide(id, no(["rude"], undefined, version));
   expect(await names()).toEqual(expect.arrayContaining(["Rude cave", "Rude climb", "Rude pond"]));
+  // A change opens the extra it is to, and a new one opens itself, as long as it is there.
+  const opens = async () => (await forMaker(maker, { clock })).notices.flatMap(one => one.kind === "listing" && ["Rude cave", "Rude climb", "Rude pond", code].includes(one.name) ? [one.extra] : []);
+  expect((await opens()).sort()).toEqual([extraId, first.id, null].sort());
   await db.extraDraft.deleteMany({ where: { id: { in: [change.id, first.id] } } });
+  expect(await opens()).toEqual([null]);
   await db.achievementDraft.delete({ where: { id: other.id } });
   await decide((await extra({ code: first.code, name: "Kind pond" })).id, yes());
   const now = await names();
@@ -215,6 +219,29 @@ it("tells a maker every answer, and never gives a deleted one the name of anothe
     decision: "sent_back" as const, reasons: ["rude"], byId: staff, at })) });
   expect((await forMaker(busy, { clock })).notices).toHaveLength(130);
   expect(await studioInboxCount(busy, clock)).toBe(130);
+}));
+
+it("keeps why one came back beside it while its maker works on it, until it is sent again", () => inside(async () => {
+  const owner = await own(), extras = makingExtras(files, owner, clock), awards = makingAchievements(owner, { open: true, clock });
+  const { id: extraId, code } = await db.gameExtra.create({ data: { gameId, code: `level-${++made}`, kind: "keep", name: "Cave", says: "One more level.", priceCents: 199, position: 60, version: 1, acceptedAt: at } });
+  const change = await extra({ extraId, code, version: 2 }), fresh = await extra(), climb = await award();
+  const whys = async () => {
+    const rows = [...await withReasons(owner, await extras.list()), ...await withReasons(owner, await awards.list())];
+    return [extraId, fresh.id, climb.id].map(id => rows.find(row => row.id === id)!.why);
+  };
+  expect(await whys()).toEqual([null, null, null]);
+  await decide(change.id, no(["something_else"], "Say how big the cave is.", 2));
+  await decide(fresh.id, no(["not_as_said"]));
+  await decide(climb.id, no(["not_this_game"]));
+  const said = ["Say how big the cave is.", "What players get isn't what you wrote. Change the words or your game.", "This isn't about Test Frog Hop. Say what it is in your game."];
+  expect(await whys()).toEqual(said);
+  for (const id of [extraId, fresh.id]) await extras.change({ id }, { says: "A cave of ten rooms." });
+  await awards.change({ id: climb.id }, { how: "Climb the oak." });
+  expect(await whys()).toEqual(said);
+  await extras.send({ id: extraId });
+  await extras.send({ id: fresh.id });
+  await awards.send({ id: climb.id });
+  expect(await whys()).toEqual([null, null, null]);
 }));
 
 it("refuses an old version, one that doesn't wait, a person's own and half an answer, and changes nothing", async () => {

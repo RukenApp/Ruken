@@ -289,6 +289,10 @@ function gameStore(db: Prisma.TransactionClient): GameStore {
 /** Throws, with what the maker reads, when games can't be sent any more. It asks in the transaction that would send this one. */
 export type StillOpen = (tx: Prisma.TransactionClient) => Promise<void>;
 
+/** Whether a maker may change one more thing in Studio this minute. The API and the terminal count their own calls. */
+export const mayChange = async (userId: string, clock: Clock = systemClock) =>
+  (await createRateLimiter(prisma(), clock).hit("api:make:" + userId, { max: 60, windowMs: 60_000 })).allowed;
+
 export function gamesRepository(client = prisma(), transaction?: Prisma.TransactionClient): GamesRepository {
   function run<T>(work: (tx: Prisma.TransactionClient) => Promise<T>) {
     return transaction ? work(transaction) : client.$transaction(work);

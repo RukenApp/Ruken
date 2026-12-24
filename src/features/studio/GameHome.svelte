@@ -6,6 +6,7 @@
   import StatePill from "../../lib/ui/StatePill.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import { pickSellingWords } from "../../lib/words/selling/index.ts";
   import type { AppealState } from "../actions/actions.browser.ts";
   import AskAgain from "./AskAgain.svelte";
   import GameAction from "./GameAction.svelte";
@@ -13,7 +14,8 @@
   import { release, type Game } from "./rooms.ts";
   import "./studio.css";
 
-  let { game, waiting, reason, byAi = false, look, confirm }: {
+  let { game, waiting, reason, byAi = false, look, confirm, store = { selling: 0, waiting: 0 } }: {
+    /** How many extras players can buy, and how many wait for a check. */ store?: { selling: number; waiting: number };
     game: Game; waiting?: string | null; reason?: string | null; /** A machine sent it back last, so no person has looked yet. */ byAi?: boolean; /** Where the ask to look again stands. */ look?: AppealState | null; confirm?: "take-off" | "throw-away";
   } = $props();
   let off = $state(untrack(() => confirm === "take-off"));
@@ -21,6 +23,7 @@
   let put = $state(false);
   const { locale } = getWords();
   const { rooms: r, studio: w, social } = pickMakerWords(locale);
+  const selling = pickSellingWords(locale).store;
   const base = $derived("/make/" + game.slug);
   const view = $derived(game.state === "taken_down" ? "down" : game.state === "taken_off" ? "off"
     : game.state === "waiting" ? "waiting" : game.soon ? "soon" : "live");
@@ -32,6 +35,7 @@
       ["star", social.reviews, social.reviewsHint, base + "/reviews"],
       ["chat", social.talks, social.talksHint, base + "/talks"],
     ] as const : [],
+    ["bag", selling.title, selling.tile(store.selling, store.waiting), base + "/store"],
     ["pad", r.testers, r.invite, base + "/playtesters"],
   ] as const);
 </script>

@@ -76,15 +76,15 @@ sending with `set moon-run address new-address`. For online play choose
   to delete a new one or a change.
   `extras send moon-run crater-pack` sends it for a check. It needs a name, what players get and a price, and you
   have to send your game first. We'll tell you in your Studio inbox when it's checked. If you change it while it
-  waits, send it again.
+  waits, send it again. If we send it back, `extras moon-run` says why until you send it again.
 
 - Run `achievements moon-run` to see what players can earn and how many of them have each one. Add one with
   `achievements add moon-run "Coin keeper" --how "Finish a level with every coin"`. Add `--secret yes` to hide it
   until a player earns it. Its code works as an extra's does. `achievements change moon-run coin-keeper` takes the
   same flags, and players keep the one that is out until we've checked the change. Use `achievements remove` to
   delete a new one or a change. `achievements send moon-run coin-keeper` sends it for a check, as with an extra,
-  once it says how to earn it. If Ruken doesn't take achievements yet, it says so and keeps what you made.
-  `achievements retire` is for a live one, and asks for its code first: players who
+  once it says how to earn it, and `achievements moon-run` says why if we send it back. If Ruken doesn't take
+  achievements yet, it says so and keeps what you made. `achievements retire` is for a live one, and asks for its code first: players who
   have it keep it, nobody new can earn it, and you can't bring it back.
 
 - If we send a game back or take it down and you think we got it wrong, run

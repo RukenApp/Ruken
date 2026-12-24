@@ -22,10 +22,10 @@ function words(value: unknown, most: number, problem: string) {
   return said;
 }
 
-/** A day from tomorrow to a year from now, in Chicago. */
+/** A day from today to a year from now, in Chicago. A pass is sold until its last day ends, so today still counts. */
 function lastDayFrom(value: unknown, clock: Clock) {
   const day = text(value), date = new Date(day), today = chicagoDayOf(clock.epochMs());
-  if (!/^\d{4}-\d\d-\d\d$/.test(day) || Number.isNaN(+date) || dayOf(date) !== day || day <= today ||
+  if (!/^\d{4}-\d\d-\d\d$/.test(day) || Number.isNaN(+date) || dayOf(date) !== day || day < today ||
       day > dayOf(new Date(Date.parse(today) + 365 * 86_400_000))) throw new GameError(w.wrong.lastDay);
   return date;
 }
@@ -172,8 +172,8 @@ export function makingExtras(files: FileStore, owner: MakerGame, clock: Clock = 
       if (!draft) throw extra ? new GameError(w.wrong.nothingToSend, 409) : missing();
       if (draft.state !== "waiting") {
         if (!whole(draft)) throw new GameError(w.wrong.unfinished);
-        // The day was right when they picked it.
-        if (draft.lastDay && dayOf(draft.lastDay) <= chicagoDayOf(clock.epochMs())) throw new GameError(w.wrong.lastDay);
+        // The day was right when they picked it. On the day itself players can still buy it.
+        if (draft.lastDay && dayOf(draft.lastDay) < chicagoDayOf(clock.epochMs())) throw new GameError(w.wrong.lastDay);
         if (!await extras.canPlay()) throw new GameError(w.wrong.notSent, 409);
         await extras.sendDraft(draft.id, new Date(clock.epochMs()));
       }

@@ -5,7 +5,7 @@ import type { Clock } from "../../lib/clock.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickSellingWords } from "../../lib/words/selling/index.ts";
 import { staffRolesOf } from "../accounts/accounts.ts";
-import { applyDecision, createReports, GameError, gamesRepository, hasPlayable, ownGameOr404, reportRepository, sendAsIs, type Decision, type StillOpen } from "../games/games.ts";
+import { applyDecision, createReports, GameError, gamesRepository, hasPlayable, ownGameOr404, reportRepository, sendAsIs, type Decision, type MakerGame, type StillOpen } from "../games/games.ts";
 import { actionLimit, appealLimit, decided, keepAppeal, ownOf, waitingSince, recordOutcomes, type AppealState, type Decider, type Whose } from "../actions/actions.ts";
 import { acceptAchievement } from "../kit/kit.ts";
 import { countedMs, playRepository, reviewLook } from "../play/play.ts";
@@ -13,7 +13,7 @@ import { appendRecord, newestActor, openedSince, sentBackByAi, tell, type NewLin
 import { acceptExtra } from "../store/store.ts";
 import { ACCEPTANCE_DAYS } from "./acceptance.ts";
 import { lapsed } from "./decision-day.ts";
-import { sendBackProblem, type ListingCall, type ListingKind, type WaitingListing } from "./listings.ts";
+import { listingWhy, sendBackProblem, type ListingCall, type ListingKind, type WaitingListing } from "./listings.ts";
 import type { DayStore, ReviewSnapshot } from "./ports.ts";
 import { GAME_STAFF_ROLES } from "./staff.ts";
 import type { Fix } from "./send-back.ts";
@@ -161,6 +161,22 @@ async function waitingListings(db: Tx): Promise<WaitingListing[]> {
     ...awards.map(({ title, achievementId, ...draft }) => ({ ...draft, kind: "achievement" as const, name: title, change: !!achievementId })),
   ].map(({ sentAt, game: { maker, ...game }, ...draft }) => ({ ...draft, game, maker: maker.name, since: sentAt!.toISOString() }))
     .sort((a, b) => a.since.localeCompare(b.since) || a.id.localeCompare(b.id));
+}
+
+/**
+ * A maker's extras or achievements, each with why a person at Ruken sent it back, or null. The reason stands while they work on it,
+ * until they send that one again. It is found by the id its maker sees: the one that is out, or the new one's own.
+ */
+export async function withReasons<T extends { id: string }>(game: Pick<MakerGame, "id" | "name">, rows: T[]): Promise<(T & { why: string | null })[]> {
+  const back = await prisma().$queryRaw<{ id: string; kind: ListingKind; reasons: string[]; note: string | null }[]>`
+    SELECT coalesce(d."extraId", d.id) AS id, c.kind::text, c.reasons, c.note
+    FROM "ListingCheck" c JOIN "ExtraDraft" d ON d.id = c."listingId" AND d.version = c.version
+    WHERE c."gameId" = ${game.id} AND c.decision = 'sent_back'
+    UNION ALL SELECT coalesce(d."achievementId", d.id), c.kind::text, c.reasons, c.note
+    FROM "ListingCheck" c JOIN "AchievementDraft" d ON d.id = c."listingId" AND d.version = c.version
+    WHERE c."gameId" = ${game.id} AND c.decision = 'sent_back'`;
+  const whys = new Map(back.map(({ id, kind, reasons, note }) => [id, listingWhy(kind, reasons, note, game.name)]));
+  return rows.map(row => ({ ...row, why: whys.get(row.id) ?? null }));
 }
 
 export function checksRepository(clock: Clock, db = prisma()) {

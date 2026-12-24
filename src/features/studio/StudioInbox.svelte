@@ -83,7 +83,7 @@
           {#if one.kind === "listing"}
             {@const { why } = one}
             {#snippet below()}{why}{/snippet}
-            <Row title={one.accepted ? w.passed(one.name) : w.sentBack(one.name)} line={w.line(one.game, time)} {fresh}
+            <Row href={one.extra ? resolve(`/make/${one.slug}/store/${one.extra}?inbox`) : undefined} title={one.accepted ? w.passed(one.name) : w.sentBack(one.name)} line={w.line(one.game, time)} {fresh}
               icon={one.accepted ? "check" : "info"} below={why ? below : undefined} />
           {:else}
             <Row title={Object.hasOwn(w.told, one.kind) ? w.told[one.kind] : w.toldOther} line={time} {fresh}
@@ -101,6 +101,7 @@
   .studio a :global(.row) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-2); }
   .told :global(.mark) { width: var(--face-small); height: var(--face-small); }
   .told :global(.row) { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-2); }
+  .told :global(a.row) { grid-template-columns: auto minmax(0, 1fr) auto; }
   .told :global(.below) { overflow-wrap: anywhere; font-size: var(--text-sm); }
   .studio :is(a, .told) :global(.words) { grid-template-columns: minmax(0, 1fr); }
   .studio a :global(.value) { color: var(--pay-light); font-weight: var(--weight-strong); }

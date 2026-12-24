@@ -116,7 +116,7 @@ Only `/feed`, the landing page and the frame have a budget test today.
 | `/g/[slug]/store` | The store page. `?buy=<code>` opens the buy card on that extra. `404` while buying is `off` | D, E2 |
 | `/me/owned` (on `main`, empty) | What you own | H |
 | `/settings/membership` (a new section of `/settings/[section]`) | Membership | I |
-| `/make/[game]/store`, `/make/[game]/store/[extra=id]`, `/make/[game]/store/[extra=id]/[step=extrastep]` | The Store room, one extra, its five questions | K |
+| `/make/[game]/store`, `/make/[game]/store/[extra=id]`, `/make/[game]/store/new`, `/make/[game]/store/[extra=id]/[step=extrastep]` | The Store room, one extra, its five questions. `new` is the first one, whose answer makes the extra. The steps are `kind`, `name`, `says` and `price`, and the fifth question is the extra's own screen. With `?onechange` a step changes one part and goes back to the extra | K |
 | `/make/[game]/achievements`, `/make/[game]/achievements/[award=id]`, `…/[award=id]/[step=awardstep]` | The Achievements room, one achievement, its three questions | L |
 | `/make/[game]/kit` | The Ruken kit | L |
 | `/staff/store/[listing=id]` | One extra or achievement to check. Not under `/staff/games/`, where a game could be called `store` | M1 |
@@ -377,17 +377,19 @@ A maker lists what a game may report: a stat (`Best time`, lower or higher is be
 
 The Store room lists what a game sells: name, kind, sold count, price, and `In the store`, `Waiting for a check`, `Sent back`, `Not finished`, `Season over` or `Out of the store`. Empty: `Nothing in the store yet`. Then `Players can't get refunds on extras, so we check each one before it goes in the store.`
 
-Five questions, one screen each, saved at every step, `Finish later` on each:
+Five questions, one screen each, saved at every step, `Finish later` on each. A new extra opens on its first question without an answer, and its row in the room says which. An answer that didn't change isn't sent, so one that waits for a check goes on waiting:
 
-1. **Kind**: `Something to keep`, or a season pass with `Until which day?` (31 January, 31 March, 30 June, another day; at most 365 days ahead).
-2. **Name**, 40 letters. Its code is made from the name, shown to copy, and fixed once sent. A maker may give one instead, of the same shape: `--code` in the terminal, `code` in the API, and in the AI tools `code` to add and `newCode` to change. A name in another alphabet, with no letter from A to Z and no number, makes none, and the answer says to give one, so Studio (K2) asks for it then. Until the first send, a code equal to the one its name makes follows a new name, typed or not, because nothing marks who gave it. Any other code stays. When a code changes, the terminal and the AI tools say so, from what to what. Until there is a name there is no code, so Studio says an extra's id and the API and the terminal, which ask for the name first, its code. A new extra may not take a code that any other extra of the game has, accepted or not, on sale or not: `ExtraDraft` and `GameExtra` are both looked at under the game's row lock. Achievements follow the same rule with their two tables.
+1. **Kind**: `Something to keep`, or a season pass with `Until which day?` (31 January, 31 March, 30 June, another day; from today to 365 days ahead, in Chicago). Players can buy a pass until its last day ends, so the day itself still counts, when it is picked and when it is sent.
+2. **Name**, 40 letters. Its code is made from the name, shown to copy, and fixed once sent. A maker may give one instead, of the same shape: `--code` in the terminal, `code` in the API, and in the AI tools `code` to add and `newCode` to change. A name in another alphabet, with no letter from A to Z and no number, makes none, and the answer says to give one, so Studio's name question then shows a field for it. Until the first send, a code equal to the one its name makes follows a new name, typed or not, because nothing marks who gave it. Any other code stays. When a code changes, the terminal and the AI tools say so, from what to what. Until there is a name there is no code, so Studio says an extra's id and the API and the terminal, which ask for the name first, its code. A new extra may not take a code that any other extra of the game has, accepted or not, on sale or not: `ExtraDraft` and `GameExtra` are both looked at under the game's row lock. Achievements follow the same rule with their two tables.
 3. **What do players get?**, 300 letters, and a picture. The picture uses the path pictures use today: `pictureInfo`, `storeUpload`, `PICTURE_MAX_BYTES`, a random key. The media route asks `extraPicture(key, viewer)` in `store` when `pictureAccess()` knows no such key, so `games` learns nothing of extras.
 4. **How much?**, picked from twelve prices, each with `You get about`. Nobody types a price here. The terminal sends the one it was given, and the server answers any other with the twelve, so an old version of it never refuses a new price. `takeHome(cents)` in `src/features/store/take-home.ts` is worked out, never stored.
 5. **Check it, then send**: `Send for a check`.
 
-One extra's screen: what is in the store now, its code with Copy, how many sold, `Change` for each part, and `Take it out of the store`, which works at once with an Undo; buyers keep it. `Put it back in the store` needs no check, because what goes back is what was accepted. A change is a new draft beside the accepted row: players keep seeing and buying the accepted one until a person accepts the change. At most 20 extras in a game's store, counted under the game's row lock. An extra can be sent once every question has an answer and its game has a version to play: one that waits for a check and whose files were copied, or the live one. A game that was never sent, or was sent back and is not live, has to be sent first. A pass whose last day has come needs a new day. Changing one that is waiting or was sent back takes it back to `Not finished`, and each send adds one to its `version`. Sending one that waits already changes nothing, so it keeps its place in the queue. An achievement is sent by the same rules; its questions are its name and how to earn it.
+One extra's screen: what is in the store now, its code with Copy, how many sold, `Change` for each part, and `Take it out of the store`, which works at once with an Undo; buyers keep it. `Put it back in the store` needs no check, because what goes back is what was accepted. A change is a new draft beside the accepted row: players keep seeing and buying the accepted one until a person accepts the change. At most 20 extras in a game's store, counted under the game's row lock. An extra can be sent once every question has an answer and its game has a version to play: one that waits for a check and whose files were copied, or the live one. A game that was never sent, or was sent back and is not live, has to be sent first. A pass whose last day is over needs a new day. Changing one that is waiting or was sent back takes it back to `Not finished`, and each send adds one to its `version`. Sending one that waits already changes nothing, so it keeps its place in the queue. An achievement is sent by the same rules; its questions are its name and how to earn it.
 
 **An accepted change always has a higher version than the one it replaces.** A new extra's draft starts at 0. A change starts from the accepted row's `version`. Accepting copies the draft's `version` to the row. The purchase tells an old page from a new one by that number alone (section 3.4), so without this a changed price could go out under the number the old page still sends. An achievement's draft always starts at 0: nothing is bought by its version.
+
+**Why one came back stands beside it** as `Why we sent it back`, on its screen in Studio and in the list of `ruken extras` and `ruken achievements`, while its maker works on it and until they send it again. `withReasons()` in `src/features/checks/repository.ts` reads the answer to the version their draft still has, because `store` and `kit` may not import `checks`. Back on one extra's screen goes to the Store room, or to the Studio inbox when it was opened there (`?inbox`). `Delete this extra` and `Delete this change` ask first.
 
 Not shown: `$… to you` totals (Slice 10's), and the buttons `Put things on sale`, `Make a bundle` and `See each country's price` (section 14.2).
 
@@ -409,7 +411,7 @@ An extra or an achievement goes through the Check machine of `map/studio.md`: dr
 - **Accept** or **Send back** with reasons from a fixed list (`src/features/checks/library/listing-reasons.json`, new) and a note of up to 500 letters. Either works at once; there is no decision day, as for a change to a live game.
 - An extra never holds a game's release, and a release never waits for an extra (`owner-rules.md` line 271).
 - The maker sees the state and the reason on the row and on the extra's screen.
-- **The maker is told in the Studio inbox**, under News: `Frog Island passed our check`, or `We sent Frog Island back` with each reason's own words and staff's line. Nothing is written for it. `listingNews()` in `src/features/gethelp/repository.ts` reads the `ListingCheck` row, which is kept in the decision's own transaction, once for each version and for good, so a message can't be lost or come twice, and none is left out however many there are. One whose maker deleted it since has only its code. It shows for 90 days, counts as new until the maker opens that inbox, and never says who answered. It goes nowhere yet: K2 and L2 make the screens it can open.
+- **The maker is told in the Studio inbox**, under News: `Frog Island passed our check`, or `We sent Frog Island back` with each reason's own words and staff's line. Nothing is written for it. `listingNews()` in `src/features/gethelp/repository.ts` reads the `ListingCheck` row, which is kept in the decision's own transaction, once for each version and for good, so a message can't be lost or come twice, and none is left out however many there are. One whose maker deleted it since has only its code. It shows for 90 days, counts as new until the maker opens that inbox, and never says who answered. An extra's opens that extra in the Store room, as long as it is there and Ruken didn't take its game down. An achievement's goes nowhere until L2 makes its screen.
 
 `decideListing()` in `src/features/checks/repository.ts` runs one transaction: lock the game, lock the draft, refuse one that is no longer `waiting` (its maker or a purge took it back) or an old `version`, add the `ListingCheck` row, and call `acceptExtra(tx, …)` or `acceptAchievement(tx, …)`, which write the accepted row, an extra's with the draft's `version`, and delete the draft; then `appendRecord(tx, …)`.
 
@@ -429,7 +431,7 @@ An extra or an achievement goes through the Check machine of `map/studio.md`: dr
 
 As `plan.md` lines 667 and 668 name them, plus what the screens can do:
 
-`ruken achievements`, `achievements add`, `achievements change`, `achievements send`, `achievements retire`, `achievements remove` for a new one or a change; `ruken extras`, `extras add`, `extras change`, `extras picture`, `extras send`, `extras take-off`, `extras put-back`, `extras remove`; and `ruken kit`, `kit add` and `kit stop` for stats and events. `extras` prints `You get about $1.82` beside each price. After `send` they say `We'll tell you in your Studio inbox when it's checked.` `achievements send` is refused in production until Privacy covers what a game reports (section 4.3). Each has its MCP tool and parity row.
+`ruken achievements`, `achievements add`, `achievements change`, `achievements send`, `achievements retire`, `achievements remove` for a new one or a change; `ruken extras`, `extras add`, `extras change`, `extras picture`, `extras send`, `extras take-off`, `extras put-back`, `extras remove`; and `ruken kit`, `kit add` and `kit stop` for stats and events. `extras` prints `You get about $1.82` beside each price. After `send` they say `We'll tell you in your Studio inbox when it's checked.` `achievements send` is refused in production until Privacy covers what a game reports (section 4.3). The lists say why one was sent back (section 6.1). Each has its MCP tool and parity row.
 
 ## 7. What a person has
 
@@ -613,7 +615,7 @@ src/features/store/                             new
   take-home.ts     the twelve prices and what the maker gets
   StoreTile.svelte, StorePage.svelte, StoreFailed.svelte, ExtraRow.svelte, BuyFlow.svelte, ExtrasList.svelte
 src/features/studio/                            new files
-  StoreRoom.svelte, ExtraScreen.svelte, ExtraQuestion.svelte
+  StoreRoom.svelte, ExtraScreen.svelte, ExtraQuestion.svelte, DeleteExtra.svelte
   AchievementsRoom.svelte, AchievementScreen.svelte, AchievementQuestion.svelte, KitPage.svelte
 src/features/checks/listings.ts, library/listing-reasons.json      new
 src/features/staff/ListingCase.svelte                              new
@@ -669,7 +671,7 @@ Each rule has a mutation that makes it fail.
 12. **A refund never takes an extra**, and an extra is never refunded. A refund of an old payment never ends today's membership.
 13. **Card details stay on the device.** Only the simulated outcome crosses the network, as `fakeCardToken` was written for.
 14. **Events need the person's yes**; a maker never sees a person or a group under 10.
-15. Every command: strict Origin first, limits before the transaction, `private, no-store`. Logs hold no code a person earned, no price and no payment id.
+15. Every command: strict Origin first, limits before the transaction, `private, no-store`, or `no-store` under `/api/make`, as its other commands answer. Logs hold no code a person earned, no price and no payment id.
 16. A maker changes only their own game, through `ownGameOr404`; another's answers `404`.
 
 ### State attributes (`data-state`)
@@ -684,6 +686,8 @@ Each rule has a mutation that makes it fail.
 | `data-buying` (on the play screen, while a card is up) | `resting` (a press does nothing yet), `open` |
 | `data-you="owned"` | `ready`, `empty`, `failed` |
 | `data-membership` | `free`, `paid`, `canceling`, `none`, `asking-cancel`, `asking-refund`, `refunded`, `busy`, `failed` |
+| `data-store-room` | `ready`, `empty`, `failed`; `data-closed` is `ruken` or `notOpen` |
+| `data-extra-screen` | `ready`, `saving`, `failed` |
 | `data-listing` (maker and staff) | `draft`, `waiting`, `sent-back`, `live`, `out`, `season-over`, `retired` |
 
 ### Keys, the pad, layouts and engines
@@ -822,6 +826,7 @@ Sizes are changed lines, estimated. No unit goes over about 1,000: one that woul
 | **M1a, M1b** | M1 in two parts. **M1a**: all of it that needs no screen, which is the reasons, the rows of the queue as `checks.listings`, `checks.decideListing` and the record's sentences. **M1b**: the queue on the page, the case, its press and the manifest file, and the buy with an old version, which needs E1's buying | M1a: L1. M1b: M1a, G, E1 | 700; 400 | M1a: `tests/features/checks/listings.pg.ts`. M1b: the rest of M1's |
 | **M2** | `send` for extras and achievements: the two services, their `/api/v1` routes, `extras send`, `achievements send`, the MCP tools and parity rows; a change to a waiting one taking it back; the Studio inbox's line about each answer; an achievement's `send` refused while `reportsOpen` says no | M1 | 600 | `.pg.ts`: a game never sent, an unfinished draft, sent twice, changed while waiting, another maker's; sent, checked and on sale from the terminal alone; one message for each answer, with why; parity and pack tests; the inbox's story |
 | **K2** | The Store room, with one store off and the line of 2.3; the five questions, one extra, `/api/make/[game]/extras…` with `send`; the tile on `GameHome.svelte`; consent routes | M2 | 950; room / questions | stories of every state; a season's last day in Chicago; the journey on 360x640 |
+| **K2a, K2b** | K2 in two parts. **K2a**: the Store room, one extra, the commands, the reason one was sent back in Studio and the terminal, the inbox row that opens it, and the season's last day. **K2b**: the five questions, `Add an extra`, `Change` on each part and the tile, so nobody is led to a room with no way to add | K2a: M2. K2b: K2a | 900; 600 | K2a: the stories of `Studio/Store` and `a maker takes an extra out and puts it back`. K2b: `a maker adds a season pass and sends it for a check` |
 | **L2** | The Achievements room, three questions, one achievement, the kit page, their browser commands with `send`; while `reportsOpen` says no, neither the room nor the kit page offers an achievement, a stat or an event | K2 | 850; rooms / kit page | stories; the code copied is the code the server takes; every guide line runs with no kit loaded; journey |
 | **M3** | The test context on `/make/[game]/play` | L2 | 350 | no request leaves the page on a test buy; no row after it; it works while buying is `off` |
 | **N1** | `signals.ts`: list, add, stop and `reportedNumbers`; `covered.ts`; the two kinds on `/api/play/report` | F, L1 | 500 | no row in production until Privacy covers it; no row without the yes, or with one from before; 20 a game; 9 people show `Fewer than 10` and 10 a number; the best value under two at once |
@@ -1050,6 +1055,7 @@ Under the overnight directive and the rule of 2026-12-17 05:42 UTC, each default
     - Joining first, over a game: `You have to join Ruken to buy this. Joining closes Moss Runner.` and `Stay in the game`
     - A started payment for an older version: `This extra changed after you started to pay. You pay the price from then.`
     - A check of a season that ended while it waited: `This season is already over. Send it back so its maker can pick a new last day.`
+    - The Store room and one extra: `No name yet`, `No picture`, `Your change`, `Delete this change`, and `Pick a day from today to a year from now.` More than 60 changes a minute: `Wait a minute and try again.`
     - A check with nothing to play: `There's no version of this game to play, so it can't go in yet. Send it back, or wait for the game's files.`
     - Free cancel: `Your membership ends now. Everything you bought stays yours. Join again any time.`
     - A refund, for the member: `Your money couldn't go back, so nothing changed. Try again later, or ask Help.`, `A refund has started, and isn't finished yet.`, `It goes back to how you paid. Another payment covers these days, so you stay a member. Extras and season passes can't be refunded.` and `Another payment covers these days, so you're still a member.`

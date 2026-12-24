@@ -23,7 +23,7 @@ import { createFakePictureChecker } from "../../src/lib/server/picture-check.ts"
 import { holdingPictures } from "../support/holding-pictures.ts";
 import { chunk, PLACE, pngFile } from "../support/picture-files.ts";
 import { finishGitHub, startGitHub } from "../../src/features/gamefiles/gamefiles.ts";
-import { checksRepository, createChecks } from "../../src/features/checks/checks.ts";
+import { checksRepository, createChecks, type ListingCall } from "../../src/features/checks/checks.ts";
 import { systemClock } from "../../src/lib/clock.ts";
 import { undoTakeDown } from "../../src/features/games/games.ts";
 import { POST as review } from "../../src/routes/jobs/review/+server.ts";
@@ -926,12 +926,14 @@ it("refuses a reserved page address from the API and the CLI, and keeps one the 
 }, 30000);
 
 const whole = { oneLine: "Jump.", playsOn: "computer_only", repoFullName: "maker/pond", ageRating: "age_3" };
-/** A person at Ruken accepts what waits, on the version they looked at. */
-async function accept(id: string, version: number) {
+/** A person at Ruken answers what waits, on the version they looked at. */
+async function answerListing(id: string, call: ListingCall) {
   const checker = await createUser(db.prisma);
   await db.prisma.staffAssignment.create({ data: { userId: checker, role: "curator" } });
-  await createChecks(root, systemClock, checksRepository(systemClock, db.prisma)).decideListing(pressBy(checker), id, { version, decision: "accepted" });
+  await createChecks(root, systemClock, checksRepository(systemClock, db.prisma)).decideListing(pressBy(checker), id, call);
 }
+const accept = (id: string, version: number) => answerListing(id, { version, decision: "accepted" });
+const sendBack = (id: string, version: number, note: string) => answerListing(id, { version, decision: "sent_back", reasons: ["something_else"], note });
 const asked = "We'll tell you in your Studio inbox when it's checked.\n";
 
 it("makes an extra from the terminal and sends it until it is on sale, and only for the maker's own game", async () => {
@@ -986,7 +988,12 @@ it("makes an extra from the terminal and sends it until it is on sale, and only 
     // A new price is on sale once it is checked, and not before.
     await cli(0, "change", "lily-pond", "frog-island", "--price", "4.99");
     expect(await cli(0, "send", "lily-pond", "frog-island")).toMatch(/\$2\.99 .* In the store\n[^]*Your change: .*\$4\.99 .* Waiting for a check\n/);
-    await accept(await waits(), 2);
+    // One that came back says why in the list, until it is sent again.
+    await sendBack(await waits(), 2, "Twelve levels aren't worth that much.");
+    expect(await cli(0, "lily-pond")).toMatch(/Your change: .* Sent back\n.*\n  Why we sent it back: Twelve levels aren't worth that much\.\n$/);
+    await cli(0, "send", "lily-pond", "frog-island");
+    expect(await cli(0, "lily-pond")).not.toContain("Why we sent it back");
+    await accept(await waits(), 3);
     expect(await cli(0, "lily-pond")).toBe(`frog-island · Frog Island · Something to keep · $4.99 · You get about $3.18 · Has a picture · In the store${says}\n`);
   } finally {
     await server.stop(true);
@@ -1046,7 +1053,11 @@ it("makes an achievement from the terminal and sends it until it is live, and re
       expect(await drafts()).toEqual(before);
     }
     expect(await cli(0, "send", "coin-cave", "coin-keeper")).toBe(`coin-keeper · Coin keeper · Not a secret · Waiting for a check\n  ${how}\n${asked}`);
-    await accept((await db.prisma.achievementDraft.findFirstOrThrow({ where: { gameId, state: "waiting" } })).id, 1);
+    const { id: waits } = await db.prisma.achievementDraft.findFirstOrThrow({ where: { gameId, state: "waiting" } });
+    await sendBack(waits, 1, "Say which level it is in.");
+    expect(await cli(0, "coin-cave")).toBe(`coin-keeper · Coin keeper · Not a secret · Sent back\n  ${how}\n  Why we sent it back: Say which level it is in.\n`);
+    await cli(0, "send", "coin-cave", "coin-keeper");
+    await accept(waits, 2);
     const out = `coin-keeper · Coin keeper · Not a secret · Live\n  ${how}\n  New, so no number yet\n`;
     expect(await cli(0, "coin-cave")).toBe(out);
     expect(await cli(0, "change", "coin-cave", "coin-keeper", "--secret", "yes")).toBe(out + `  Your change: Coin keeper · Secret · Not finished\n  ${how}\n`);

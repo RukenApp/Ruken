@@ -3,6 +3,8 @@ import { CALENDAR_ZONE, systemClock } from "../../lib/clock.ts";
 import { firstUnanswered, mergedAnswers, type MakerGame, type makerGames } from "../games/games.ts";
 import type { GameRow } from "./answers.ts";
 
+export { tally, unanswered } from "./extras.ts";
+
 export function gameRows(games: Awaited<ReturnType<typeof makerGames>>, clock = systemClock): GameRow[] {
   return games.map(game => {
     const { slug, name, state, releasedAt } = game;
