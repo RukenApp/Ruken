@@ -40,7 +40,9 @@
   });
 
   function write(): boolean {
-    document.cookie = consentCookie(consentValue(shown, new Date()), location.protocol === "https:");
+    // Only the switch that was pressed is answered. A yes to the other one that the cookie card still has to ask about stays that.
+    const before = which === "errors" ? readConsent(undefined, document.cookie) : undefined;
+    document.cookie = consentCookie(consentValue(shown, new Date(), before), location.protocol === "https:");
     const back = readConsent(undefined, document.cookie);
     return back.errors === shown.errors && back.analytics === shown.analytics;
   }

@@ -49,7 +49,7 @@ stateDiagram-v2
 
 ```mermaid
 stateDiagram-v2
-  [*] --> cookies: first visit (#consent)
+  [*] --> cookies: first visit, or once more after an older yes (#consent)
   cookies --> keep: What always stays (#keep)
   keep --> cookies
   cookies --> feed: Save
