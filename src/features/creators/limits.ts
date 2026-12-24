@@ -32,6 +32,8 @@ const DAY_MS = 24 * 60 * 60_000;
 export const CHANNEL_KEPT_MS = 7 * DAY_MS;
 /** A channel that its place hasn't had for this long is unlinked. */
 export const CHANNEL_GONE_MS = 30 * DAY_MS;
+/** What is known of a closed account's stopped streams, and the channel an open stop keeps, go this long after the account did. A locked stream outlives it. */
+export const STOP_KEPT_MS = 365 * DAY_MS;
 /** How long Twitch or Kick gets for one answer. */
 export const PLACE_WAIT_MS = 5_000;
 

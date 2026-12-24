@@ -262,12 +262,18 @@ CREATE TRIGGER "LiveStream_moves_truncate" BEFORE TRUNCATE ON "LiveStream"
 
 -- A stop is about a stream of that person that was taken down or locked. Somebody ends it once, and never while that stream is locked: the
 -- Owner answers first. Both take the post's lock, so a lock in the same moment finds the stop still open, or adds one of its own.
+-- It goes only with a closed account, and not while that stream is locked. How long after the account it goes is the sweep's.
 CREATE FUNCTION "StreamsStopped_moves"() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
     post "CreatorPost"%ROWTYPE;
 BEGIN
     IF TG_OP = 'DELETE' THEN
-        RAISE EXCEPTION 'StreamsStopped rows are never deleted' USING ERRCODE = 'restrict_violation';
+        SELECT * INTO post FROM "CreatorPost" WHERE "id" = OLD."postId" FOR NO KEY UPDATE;
+        IF post."state" = 'locked' OR NOT EXISTS (SELECT FROM "User" WHERE "id" = OLD."userId" AND "status" = 'deleted') THEN
+            RAISE EXCEPTION 'stop of %: it goes only with a closed account, and not while that stream is locked', OLD."postId"
+                USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME;
+        END IF;
+        RETURN OLD;
     END IF;
     IF TG_OP = 'UPDATE' THEN
         IF OLD."endedAt" IS NOT NULL OR to_jsonb(NEW) - '{endedAt,endedById}'::text[] <> to_jsonb(OLD) - '{endedAt,endedById}'::text[] THEN
