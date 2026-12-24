@@ -16,12 +16,14 @@
 <Story asChild name="HelpHome some"><main><PublicFrame path="/help" signedIn={false}><HelpHome initialQuery="wi-fi" /></PublicFrame></main></Story>
 <Story asChild name="HelpHome none"><main><PublicFrame path="/help" signedIn={false}><HelpHome initialQuery="frog hat colour" /></PublicFrame></main></Story>
 <Story asChild name="HelpTopic"><main><PublicFrame path="/help/topic/making" signedIn={false}><HelpTopic topic="making" /></PublicFrame></main></Story>
+<Story asChild name="HelpTopic making, paid"><main><PublicFrame path="/help/topic/making" signedIn><HelpTopic topic="making" pays /></PublicFrame></main></Story>
 <Story asChild name="HelpTopic playing"><main><PublicFrame path="/help/topic/playing" signedIn><HelpTopic topic="playing" /></PublicFrame></main></Story>
 <Story asChild name="HelpAnswer"><main><PublicFrame path="/help/acode" signedIn={false}><HelpAnswer article="acode" /></PublicFrame></main></Story>
 <Story asChild name="HelpAnswer guide"><main><PublicFrame path={guide} signedIn={false}><HelpAnswer article="get-your-game-on-ruken" aiFirst={false} /></PublicFrame></main></Story>
 <Story asChild name="HelpAnswer guide, later"><main><PublicFrame path={guide} signedIn={false}><HelpAnswer article="get-your-game-on-ruken" aiFirst /></PublicFrame></main></Story>
 <Story asChild name="HelpAnswer from the guide"><main><PublicFrame path="/help/github" signedIn={false}><HelpAnswer article="github" from={guide} /></PublicFrame></main></Story>
 <Story asChild name="HelpAnswer feed"><main><PublicFrame path="/help/how-the-feed-works" signedIn={false}><HelpAnswer article="how-the-feed-works" /></PublicFrame></main></Story>
+<Story asChild name="HelpAnswer paid"><main><PublicFrame path="/help/mpaid" signedIn><HelpAnswer article="mpaid" pays /></PublicFrame></main></Story>
 <Story asChild name="Help 404">
   <main><PublicFrame path="/help/acancel" signedIn={false}>
     <MessagePage icon="search" title={w.missing} line={w.moved} action={w.home} onaction={() => {}} />

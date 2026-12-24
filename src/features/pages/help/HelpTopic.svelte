@@ -4,16 +4,16 @@
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickHelpWords } from "../../../lib/words/help/index.ts";
   import AnswerLinks from "./AnswerLinks.svelte";
-  import { byTopic, type Topic } from "./articles.ts";
+  import { byTopic, isOpen, type Topic } from "./articles.ts";
   import "./help.css";
 
-  let { topic }: { topic: Topic } = $props();
+  let { topic, pays = false }: { topic: Topic; pays?: boolean } = $props();
   const w = pickHelpWords(getWords().locale);
 </script>
 
 <div class="help" data-state="ready">
   <a href={resolve("/(public)/help")}><Icon name="back" size="small" />{w.home}</a>
   <h1>{w.topics[topic]}</h1>
-  <AnswerLinks ids={byTopic[topic]} from={topic} />
+  <AnswerLinks ids={byTopic[topic].filter(id => isOpen(id, pays))} from={topic} />
   {#if topic === "making"}<a href={resolve("/(public)/legal/maker-agreement")}>{w.pay}</a>{/if}
 </div>

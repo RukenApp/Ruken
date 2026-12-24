@@ -1,5 +1,9 @@
 import { expect, it, spyOn } from "bun:test";
+import { load as answer } from "../../../src/routes/(public)/help/[article=article]/+page.ts";
+import { load as frame } from "../../../src/routes/(public)/help/+layout.server.ts";
 import { articles, answerLink, byTopic, featured, topics, topicOf } from "../../../src/features/pages/help/articles.ts";
+import { finalFrom, paydayOf, toMonth } from "../../../src/features/money/calendar.ts";
+import { rulesFor } from "../../../src/features/money/rules.ts";
 import { search } from "../../../src/features/pages/help/search.ts";
 import { safeFromPath } from "../../../src/features/shell/back.ts";
 import { words } from "../../../src/lib/words/help/en.ts";
@@ -8,8 +12,9 @@ import { ids as topicIds, match as topic } from "../../../src/params/topic.ts";
 import { params } from "../../../src/params/index.ts";
 
 it("registers exactly the public answers and four topics", async () => {
-  expect([...articleIds].sort()).toEqual([...articles].sort());
-  expect(Object.keys(words.answers).sort()).toEqual([...articles].sort());
+  // `mpaid` is no public answer until somebody can be paid.
+  expect([...articleIds].sort()).toEqual([...articles, "mpaid"].sort());
+  expect(Object.keys(words.answers).sort()).toEqual([...articles, "mpaid"].sort());
   expect(topicIds).toEqual(topics);
   expect(topics).toEqual(["signing-in", "playing", "buying", "making"]);
   expect(featured.length).toBeLessThanOrEqual(5);
@@ -21,7 +26,7 @@ it("registers exactly the public answers and four topics", async () => {
     expect(topic(id)).toBe(true);
     expect(await params.topic["~standard"].validate(id)).toEqual({ value: id });
   }
-  for (const id of ["acancel", "arefund", "anoref", "aextras", "mpaid", "topic", "constructor", "github/", ""]) {
+  for (const id of ["acancel", "arefund", "anoref", "aextras", "topic", "constructor", "github/", ""]) {
     expect(article(id)).toBe(false);
     expect(topic(id)).toBe(false);
   }
@@ -53,6 +58,24 @@ it("links back to the topic or guide on this site", () => {
   }
 });
 
+it("says when a maker is paid only where somebody can be", async () => {
+  expect(articles).not.toContain("mpaid");
+  expect([search("get paid", words), search("get paid", words, true)]).toEqual([[], ["mpaid"]]);
+  type Load = Parameters<typeof answer>[0];
+  const asked = async (production: boolean) => {
+    const pays = await frame({ locals: { root: { auth: { production } } } } as unknown as Parameters<typeof frame>[0]) as { pays: boolean };
+    return answer({ parent: async () => ({ languages: ["en"], ...pays }), params: { article: "mpaid" }, url: new URL("https://ruken.io/help/mpaid") } as unknown as Load);
+  };
+  await expect(asked(true)).rejects.toMatchObject({ status: 404 });
+  expect(await asked(false)).toMatchObject({ article: "mpaid", title: "When do I get paid?" });
+  // The words can't drift from the rules that pay.
+  const said = words.answers.mpaid.lines.join(" "), october = toMonth("2026-10");
+  expect(said).toContain("owed $" + rulesFor(october).leastCents / 100n + ".");
+  expect([paydayOf(toMonth("2026-09")), finalFrom(toMonth("2026-09"))].map(String)).toEqual(["2026-10-15", "2026-10-10"]);
+  for (const day of ["on the 15th", "before the 10th"]) expect(said).toContain(day);
+});
+
 it("keeps private contacts and deferred answers out of public Help", () => {
-  expect(JSON.stringify(words)).not.toMatch(/@|\d{3}[) -]+\d{3}-\d{4}|npx ruken|inbox|ask ruken|text help|did this help|refund|extras|when do i get paid|cancel my membership/i);
+  const { mpaid: _, ...open } = words.answers;
+  expect(JSON.stringify({ ...words, answers: open })).not.toMatch(/@|\d{3}[) -]+\d{3}-\d{4}|npx ruken|inbox|ask ruken|text help|did this help|refund|extras|when do i get paid|cancel my membership/i);
 });

@@ -14,10 +14,10 @@
   const about = getWords().settings.about;
   const w = pickHelpWords(getWords().locale);
   const icons = { "signing-in": "phone", playing: "play", buying: "bag", making: "code" } as const;
-  let { initialQuery = "" }: { initialQuery?: string } = $props();
+  let { initialQuery = "", pays = false }: { initialQuery?: string; pays?: boolean } = $props();
   let query = $state(untrack(() => initialQuery));
   let field: HTMLDivElement;
-  const results = $derived(search(query, w));
+  const results = $derived(search(query, w, pays));
   const resultState = $derived(!query.trim() ? "idle" : results.length ? "some" : "none");
 </script>
 
