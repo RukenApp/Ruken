@@ -220,7 +220,7 @@ export const words = {
         // NOT LIVE YET (store)
         "What happens in a game. If \"Shows what people like\" is on, a game can tell us when something happens, like when you reach a level. We keep the game, what happened, the day and how many times, with your account. The maker sees only numbers for all players together, never your name.",
         // NOT LIVE YET (store, deleting what games told us)
-        "Your choice is for the browser you're using. If you turn \"Shows what people like\" off, we stop there at once. If you're signed in, we also delete everything games told us this way about your account.",
+        "Your choice is for the browser you're using. If you turn \"Shows what people like\" off, we stop there at once. If you're signed in, we also delete everything games told us this way about your account. What you earned and your best scores stay.",
       ],
     },
     feed: {
@@ -393,8 +393,8 @@ export const words = {
     },
     long: {
       title: "How long they last",
-      // NOT LIVE YET (store, deleting what games told us): the last sentence
-      text: "Turning a switch off stops that tool at once and removes what it kept in your browser. Your choices are for this browser. Pick again on another phone or computer. Turning off \"Shows what people like\" while you're signed in also deletes what games told us happened while you played.",
+      // NOT LIVE YET (store, deleting what games told us): the last two sentences
+      text: "Turning a switch off stops that tool at once and removes what it kept in your browser. Your choices are for this browser. Pick again on another phone or computer. Turning off \"Shows what people like\" while you're signed in also deletes what games told us happened while you played. What you earned and your best scores stay.",
     },
     saved: "Saved",
   },

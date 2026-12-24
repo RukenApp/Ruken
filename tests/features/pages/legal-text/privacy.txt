@@ -70,7 +70,7 @@ Games run on their own address, apart from Ruken, and never see your sign-in. A 
 What a game learns. A game can ask which of its own extras you have. It never gets your name or your account.
 Achievements and scores. A game can tell us what you earned, your best scores and your best times. We keep them with your account until you delete it. The maker sees only numbers for all players together, never your name. Your friends can see what you just earned, unless you turn that off in Settings.
 What happens in a game. If "Shows what people like" is on, a game can tell us when something happens, like when you reach a level. We keep the game, what happened, the day and how many times, with your account. The maker sees only numbers for all players together, never your name.
-Your choice is for the browser you're using. If you turn "Shows what people like" off, we stop there at once. If you're signed in, we also delete everything games told us this way about your account.
+Your choice is for the browser you're using. If you turn "Shows what people like" off, we stop there at once. If you're signed in, we also delete everything games told us this way about your account. What you earned and your best scores stay.
 How the feed works
 Your feed
 If you're 18 or older, or a parent said yes, and signed in, you can tell your feed what you want more of and less of: from a game in the feed, from Your feed in your account, or by answering "Good pick?". We keep what you chose, and when.
