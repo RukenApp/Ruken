@@ -22,13 +22,6 @@ export const systemClock: Clock = {
  */
 export const CALENDAR_ZONE = "America/Chicago";
 
-/** The same moment a year earlier, in UTC. */
-export function yearBefore(at: Date): Date {
-  const before = new Date(at);
-  before.setUTCFullYear(before.getUTCFullYear() - 1);
-  return before;
-}
-
 /** The Chicago calendar day (`YYYY-MM-DD`) that an instant falls on. */
 export function chicagoDayOf(epochMs: number): string {
   return Temporal.Instant.fromEpochMilliseconds(epochMs)
