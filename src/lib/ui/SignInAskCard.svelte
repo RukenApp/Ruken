@@ -1,39 +1,19 @@
-<!-- "Sign in first" (components.md section 3): the one card every signed-out tap opens on the feed, game, profile,
-     Join and Studio. Sign in or Make an account; the page remembers where to return, and `line` says what the tap
-     was for when that helps ("Then Frog Island stays with your account"). -->
-<script lang="ts">
-  import Icon from "./Icon.svelte";
-  import Button from "./Button.svelte";
-  import Card from "./Card.svelte";
-  import { getWords } from "./words.ts";
+<!-- "Sign in first" (components.md section 3): SignInAsk.svelte draws it. Its code comes with the press that opens it, or
+     before that where the page asks for it early. If it can't come, the press goes on to signing in. -->
+<script module lang="ts">
+  import { ahead } from "./ahead.ts";
 
-  const words = getWords();
-
-  let {
-    open = $bindable(false),
-    feed=false,
-    line = words.signInAsk.line,
-    onsignin,
-    onmake,
-    onclose,
-  }: { open?: boolean; feed?:boolean; line?: string; onsignin?: () => void; onmake?: () => void; onclose?: () => void } = $props();
+  const load = () => import("./SignInAsk.svelte");
+  /** For a page a signed-out person can press on: brings the card once the page is in, so a press works with no connection too. */
+  export const signInAhead = () => ahead(() => void load().catch(() => {}));
 </script>
 
-<Card bind:open title={words.signInAsk.title} look="card" {onclose}>
-  {#if feed}<div class="marks">{#each ["heart","save","repost","you"] as name (name)}<Icon name={name as "heart"|"save"|"repost"|"you"}/>{/each}</div>{/if}
-  <p data-state="ask">{feed?words.feed.ask:line}</p>
-  {#snippet actions()}
-    <div class="pair">
-      <Button wide onclick={onsignin}>{words.common.signIn}</Button>
-      <Button wide variant="quiet" onclick={onmake}>{words.signInAsk.make}</Button>
-    </div>
-  {/snippet}
-</Card>
+<script lang="ts">
+  import type { ComponentProps } from "svelte";
+  import Later from "./Later.svelte";
+  import type SignInAsk from "./SignInAsk.svelte";
 
-<style>
-  .marks { display: flex; gap: var(--space-4); justify-content: flex-start; color: var(--pay-light); }
-  .pair { display: grid; gap: var(--space-2); }
-  @media (orientation: landscape) and (max-height: 22rem) {
-    .pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-</style>
+  let { open = $bindable(false), ...rest }: ComponentProps<typeof SignInAsk> = $props();
+</script>
+
+<Later bind:open {load} instead={rest.onsignin} {...rest} />

@@ -50,7 +50,7 @@ interface FriendLikes {
 }
 
 export interface FeedServiceDeps extends Pick<FeedRepository, "liveGames" | "memberBeatsByGame" | "makersOf">,
-  Partial<Pick<FeedRepository, "soonGames" | "playDays" | "liveGameBySlug" | "markCounts">> {
+  Partial<Pick<FeedRepository, "soonGames" | "playDays" | "liveGameBySlug" | "liveGamesBySlug" | "unpausedAmong" | "markCounts">> {
   discovery?: (viewerId: string | null, ids: string[]) => Promise<{ allowed: Set<string>; muted: ReadonlySet<string> }>;
   clock: Clock;
   hasUnseen?(viewerId: string, gameIds: string[]): Promise<boolean>;
@@ -127,6 +127,9 @@ export interface FeedClip {
   /** The viewer's friends who liked the game: up to three faces, newest like first, and how many more. */
   friends: { faces: { name: string; photo: string | null }[]; more: number };
 }
+
+/** What `shown` answers. It reads no marks and no friends, so it gives neither. */
+export type ShownGame = Omit<FeedClip, "marks" | "friends">;
 
 /**
  * A page of the feed, and the address of the one after it (null only when no game is live). `caughtUp` is the clip
@@ -635,7 +638,25 @@ export function createFeedService(deps: FeedServiceDeps) {
     return { ...first, clips: [head, ...first.clips.filter((clip) => clip.id !== head.id)] };
   }
 
-  return { page, pageForSlug, followedPage, yourTurnPage, health, clipHint };
+  /**
+   * The games with these names, in the order asked for, as a visitor who isn't signed in may see them. A name whose game
+   * is not out, was taken down, is 18+, has no clip or has a paused maker is left out. It never asks a ranker, and reads
+   * no plays and no marks.
+   */
+  async function shown(slugs: readonly string[]): Promise<ShownGame[]> {
+    if (!slugs.length) return [];
+    const games = ((await deps.liveGamesBySlug?.(slugs)) ?? []).flatMap((game) => offered(game, null));
+    if (!games.length) return [];
+    const makerIds = [...new Set(games.map((game) => game.makerUserId))];
+    const [unpaused, makers] = await Promise.all([deps.unpausedAmong?.(makerIds), deps.makersOf(makerIds)]);
+    return [...new Set(slugs)].flatMap((slug) => {
+      const game = games.find((one) => one.slug === slug);
+      if (!game || !unpaused?.has(game.makerUserId)) return [];
+      return [clipOf(`shown-${game.publicId}`, 0, game, makers.get(game.makerUserId), false, null, new Map(), new Map())];
+    });
+  }
+
+  return { page, pageForSlug, followedPage, yourTurnPage, shown, health, clipHint };
 }
 
 export type FeedService = ReturnType<typeof createFeedService>;

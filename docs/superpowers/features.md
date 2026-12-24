@@ -5,6 +5,7 @@ One line per journey: what a person does, and the test that proves it, written `
 
 ## The frame (slice 1)
 
+- `tests/journeys/frame.pw.ts` › `the frame opens Fresh with the top row, tabs and menu`
 - Back stays inside the app: `tests/journeys/frame.pw.ts` › `Back from an external entry stays in Ruken in any language`
 - The frame fits every layout, including sign-in on a landscape tablet: `tests/journeys/frame.pw.ts` › `nothing spills past the screen and no two controls overlap`
 - Keys reach every control, with the ring only for keys: `tests/journeys/frame.pw.ts` › `Tab reaches every control and the ring shows only for keyboard focus`
@@ -18,7 +19,12 @@ One line per journey: what a person does, and the test that proves it, written `
 - The help card's drawing comes after the page, and the card never waits for it: `tests/journeys/frame.pw.ts` › `the gamepad's help card has its drawing before anyone asks, so it opens whole with no connection`
 - `tests/journeys/frame.pw.ts` › `the gamepad's help card opens at once with its labels while its drawing is still coming`
 - `tests/journeys/frame.pw.ts` › `an open gamepad help card that missed its drawing gets it when the connection returns`
+- Cards few people open come with the press, and the press always gets an answer: `tests/journeys/frame.pw.ts` › `a card whose code is still on its way opens when it arrives, and shutting it gives the focus back`
+- `tests/journeys/frame.pw.ts` › `a card whose code doesn't come still answers the press`
+- `tests/journeys/frame.pw.ts` › `signed out, You goes to the sign-in page when its card can't come`
 - A wrong address says so, keeps its 404 and goes to the feed: `tests/journeys/not-found.pw.ts` › `a wrong address says there is nothing here, keeps its 404, and goes to the feed`
+- `tests/journeys/not-found.pw.ts` › `a wrong address keeps a member in the app, with its menu`
+- `tests/journeys/not-found.pw.ts` › `a form sent to a wrong address gets a 404 too`
 
 ## Words per language (slice 1)
 
@@ -110,6 +116,7 @@ One line per journey: what a person does, and the test that proves it, written `
 - `tests/journeys/feed.pw.ts` › `feed, account cards and search controls have no missing destination`
 - `tests/journeys/site/feed-budget.pw.ts` › `the phone feed stays under 125 KiB and starts within 2.5 seconds on 4G`
 - `tests/journeys/site/feed-budget.pw.ts` › `on a phone, a vertical finger swipe advances one clip and a sideways swipe opens Followed`
+- `tests/journeys/site/first-load-budget.pw.ts` › `the first load's count waits for script fetched ahead, and for its answer when that is held back`
 
 Search coverage is listed above. The supporting checks cover the remaining feed journeys.
 
@@ -269,8 +276,6 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 
 - Studio reviews, talks and playtest invitations: `tests/journeys/studio-social.pw.ts` › `a maker answers and edits, pins and reopens a talk, replies as Maker and invites a friend`
 
-## The landing (slice 6)
-
 ## Terms, Privacy and Cookies (slice 6)
 
 - `tests/journeys/legal.pw.ts` › `terms open for anyone, say they are a draft, and lead to the maker agreement and to privacy`
@@ -296,21 +301,8 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - `tests/journeys/site/address.pw.ts` › `an old address from V1 lands on its new page`
 - `tests/journeys/site/address.pw.ts` › `a maker's old address without the @ opens their page`
 - `tests/journeys/site/address.pw.ts` › `robots and the sitemap answer, and a preview is kept out of search`
+- `tests/journeys/site/address.pw.ts` › `each page to read has its own name, and a link to it shows a card with its picture`
 - `tests/journeys/site/smoke.pw.ts` › `the cutover smoke checks pass on the local build`
-
-## The landing (slice 6)
-
-- `tests/journeys/landing.pw.ts` › `a stranger reads what Ruken is, in order, and goes to the feed`
-- `tests/journeys/landing.pw.ts` › `a signed-in person opening ruken.io lands on the feed, and About shows them the way back`
-- `tests/journeys/landing.pw.ts` › `a maker goes from the landing to the help for makers`
-- `tests/journeys/landing.pw.ts` › `the landing's foot leads to the terms and the privacy pages, with no underline`
-- `tests/journeys/landing.pw.ts` › `the landing links to Ruken's code on GitHub`
-- `tests/journeys/landing.pw.ts` › `the wall shows games a stranger may see, and the page stands with none`
-- `tests/journeys/landing.pw.ts` › `the blue button is on the first screen at every size`
-- `tests/journeys/landing.pw.ts` › `every link on the landing and its foot goes somewhere`
-- `tests/journeys/landing.pw.ts` › `a new visitor is tracked by nothing until they choose`
-- `tests/journeys/site/landing-budget.pw.ts` › `the phone landing stays under 105 KiB and shows its hero within 2.5 seconds on 4G`
-- `tests/journeys/frame.pw.ts` › `the frame opens Fresh with the top row, tabs and menu`
 
 ## Inbox and notices (slice 5b)
 
@@ -584,3 +576,59 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - Each link in Child safety says what it opens: `tests/stories/child-safety.pw.ts`.
 - A preview has a refund that waits for Money, on Test Case Reported: `tests/scripts/seed.pg.ts`.
 - Privacy, Cookies and Terms keep their words. Gate 6 still needs the owner's reading of the lines Slices 7 and 8 propose, and of the live lines Slice 8 made untrue, before the dates change. Both lists are in the [Slice 8 spec](specs/2026-12-21-slice-8-staff-design.md#gate-6-hand-back-for-the-owner).
+
+## Public pages
+
+- The frame round every public page: `src/features/pages/frame/`, drawn by `src/routes/(public)/+layout.svelte`. Its stories: `tests/stories/public.pw.ts`.
+- How we choose, For makers and How makers are paid: `src/features/pages/makerpages/`, with their words in `src/lib/words/makerpages/`. Every public page to read shares `PageTop`, `Idea`, `Steps`, `Ticks`, `PlayNote`, `Questions`, `Ways` and `Close` in `src/features/pages/`.
+- `tests/journeys/maker-pages.pw.ts` › `a stranger reads how a game gets in, and why one is sent back`
+- `tests/journeys/maker-pages.pw.ts` › `a maker goes from For makers to the guide`
+- `tests/journeys/maker-pages.pw.ts` › `a maker reads how pay works, and opens the maker agreement`
+- `tests/journeys/maker-pages.pw.ts` › `keys reach everything on each maker page, and none hides under a bar`
+- `tests/journeys/maker-pages.pw.ts` › `a gamepad's first press lands on the blue button, and Choose opens it`
+- `tests/journeys/maker-pages.pw.ts` › `the blue button of each maker page is on the first screen at every size`
+- `tests/journeys/maker-pages.pw.ts` › `a member reads each maker page and goes back to the feed`
+- `tests/journeys/maker-pages.pw.ts` › `every link on each maker page goes somewhere`
+- `tests/journeys/maker-pages.pw.ts` › `each maker page still fits a phone with words at twice their size`
+- The notes makers get come from the list staff choose from, and nothing untrue today is said: `tests/features/pages/makerpages.test.ts`.
+- The pay examples add up, and none rests on a payment fee: `tests/features/pages/money.test.ts`.
+- How we choose and For makers also stand ready for the day the AI looks first: `tests/stories/maker-pages.pw.ts`.
+- About, News and the Press kit: `src/features/pages/company/`, with their words in `src/lib/words/company/`. A post needs an id in `src/params/story.ts`, its day and links in `posts.ts`, and its words.
+- `tests/journeys/company.pw.ts` › `a stranger reads what Ruken is on About's own page, and goes to see the games`
+- `tests/journeys/company.pw.ts` › `a reader opens a post from News, and goes back to the list`
+- `tests/journeys/company.pw.ts` › `a post says its name and day to search engines, and a post that isn't there is not found`
+- `tests/journeys/company.pw.ts` › `a reporter copies the paragraph about Ruken and downloads each logo`
+- `tests/journeys/company.pw.ts` › `the Press kit's colours are the ones Ruken is drawn in`
+- `tests/journeys/company.pw.ts` › `keys reach everything on About, News, a post and the Press kit, and nothing hides under a bar`
+- `tests/journeys/company.pw.ts` › `a gamepad's first press lands on each blue button, and Choose copies the Press kit's paragraph`
+- `tests/journeys/company.pw.ts` › `the blue button of About, News, a post and the Press kit is on the first screen at every size`
+- `tests/journeys/company.pw.ts` › `a member reads About, News, a post and the Press kit, and goes back to the feed`
+- `tests/journeys/company.pw.ts` › `every link on About, News, its posts and the Press kit goes somewhere`
+- `tests/journeys/company.pw.ts` › `About, News, a post and the Press kit still fit a phone with words at twice their size`
+- Their sentences, the order of the news, and the colours read from `tokens.css`: `tests/features/pages/company.test.ts`.
+- Both ways of saying who looks at a game, and a copy the browser refuses: `tests/stories/company.pw.ts`.
+- `tests/journeys/public-pages.pw.ts` › `Help and the legal pages open in the public frame for a visitor`
+- `tests/journeys/public-pages.pw.ts` › `Help and the legal pages open in the public frame for a member, with the way back to the feed`
+- `tests/journeys/public-pages.pw.ts` › `the legal pages say every word they said before they moved`
+- `tests/journeys/public-pages.pw.ts` › `a wrong address of a machine, the staff or a file says no more than it did`
+- Who looks at a game first, in step 4 of the maker guide: `tests/features/pages/moved.test.ts`
+- Home, ruken.io's front page: `src/features/pages/home/`, on `src/routes/(public)/+page.svelte`. The page before it, `src/features/pages/landing/`, is in the catalogue only and goes in Unit 8.
+- `tests/journeys/home.pw.ts` › `a stranger reads what Ruken is, sees the game picked for today and presses Play`
+- `tests/journeys/home.pw.ts` › `the picked game's clip comes from the site's own files and plays without its sound`
+- `tests/journeys/home.pw.ts` › `a signed-in person opening ruken.io lands on the feed`
+- `tests/journeys/home.pw.ts` › `Home stands with no game when the database is down or never answers`
+- `tests/journeys/home.pw.ts` › `Home's blue button is on the first screen at every size, with a game and with none`
+- `tests/journeys/home.pw.ts` › `keys reach everything on Home, and nothing hides under a bar`
+- `tests/journeys/home.pw.ts` › `a gamepad's first press on Home lands on Play, and Choose asks to sign in`
+- `tests/journeys/home.pw.ts` › `a stranger goes from Home to How we choose, and a maker to For makers`
+- `tests/journeys/home.pw.ts` › `every link on Home, in its menu and in its foot goes somewhere`
+- `tests/journeys/home.pw.ts` › `Home still fits a phone with words at twice their size`
+- `tests/journeys/home.pw.ts` › `a new visitor is tracked by nothing until they choose`
+- `tests/journeys/site/landing-budget.pw.ts` › `Home on a phone stays under 105 KiB of script and 400 KB in all, and shows its headline and poster within 2.5 seconds on 4G`
+- `tests/journeys/site/landing-budget.pw.ts` › `Home on a computer stays under 600 KB with the maker's pictures, and nothing moves as it loads`
+- The game Home shows in the journeys: `tests/support/home-game.ts`.
+- Which game Home picks on which day, and what it does when that game is gone, slow or can't be read: `tests/features/pages/picks.test.ts`.
+- What a visitor may be shown by name, with a paused maker's games left out, and what a game plays with: `tests/features/feed/shown.pg.ts` and `tests/features/feed/service.test.ts`.
+- Ruken's own eight games: `tests/features/games/ruken-games.test.ts`.
+- What the server draws, and that each of the eight games has its two drawings and its line: `tests/features/pages/home.test.ts`.
+- Play on the first screen, the card that asks a visitor to sign in, the clip, keys and a gamepad: `tests/stories/home.pw.ts`.
