@@ -195,12 +195,12 @@ export const words = {
     // The keys are the words of `CreatorReport.reason`.
     reasons: {
       clip: {
-        other_game: "It's not this game", not_for_kids: "It's not OK for kids", hateful: "It's mean or hateful", scam: "It's a scam or asks for passwords",
-        copied: "It's someone else's clip", child: "It could harm a child", other: "Something else",
+        other_game: "It's not this game", child: "It could harm a child", not_for_kids: "It's not OK for kids", hateful: "It's mean or hateful", scam: "It's a scam or asks for passwords",
+        copied: "It's someone else's clip", other: "Something else",
       },
       stream: {
-        other_game: "It's not this game", not_for_kids: "It's not OK for kids", hateful: "It's mean or hateful", scam: "It's a scam or asks for passwords",
-        copied: "It's someone else's stream", child: "It could harm a child", other: "Something else",
+        other_game: "It's not this game", child: "It could harm a child", not_for_kids: "It's not OK for kids", hateful: "It's mean or hateful", scam: "It's a scam or asks for passwords",
+        copied: "It's someone else's stream", other: "Something else",
       },
     },
     // Their first report was answered, and they say a second time that it could harm a child.

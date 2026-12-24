@@ -57,7 +57,7 @@
 </div>
 
 <style>
-  .strip { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 2 * var(--space-3)) / 3); overflow-x: auto; gap: var(--space-3); padding: var(--space-2); margin: calc(-1 * var(--space-2)); scroll-snap-type: x proximity; }
+  .strip { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 2 * var(--space-3)) / 3); overflow-x: auto; gap: var(--space-3); padding: var(--space-2); margin: calc(-1 * var(--space-2)); scroll-snap-type: x proximity; scroll-padding-inline: var(--space-2); }
   .strip :global(.game) { scroll-snap-align: start; min-width: 0; }
   .strip :global(.game[data-state="live"]) { min-height: calc(2 * var(--target-big)); }
   .strip :global(.game .mark.live) { color: var(--pg-bg); background: var(--pg-text); }

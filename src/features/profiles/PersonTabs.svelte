@@ -73,7 +73,7 @@
   });
 </script>
 
-<section class="person" class:with-clips={!!fanClips || !!channels}>
+<section class="person" class:four-tabs={choices.length >= 4}>
   <Tabs manual label={name} bind:value tabs={choices} />
   {#if fanClips && creators}
     <div hidden={value !== "clips"} data-person-tab="clips" data-state="ready">
@@ -123,7 +123,12 @@
 <style>
   .person { width: min(100%, var(--reading-width)); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
   .person :global(.rk-tabs) { justify-self: center; }
-  .with-clips :global(.rk-tab span) { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  :global([data-themed="true"]) .person :global(.rk-tab[data-state="active"]) { background: var(--pg-text); color: var(--pg-bg); }
+  @media (max-width: 37.5rem) and (orientation: portrait) {
+    .four-tabs :global(.rk-tabs) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: auto; }
+    .four-tabs :global(.rk-tab) { padding-inline: 0; font-size: var(--text-xs); }
+    .four-tabs :global(.rk-tab .icon) { display: none; }
+  }
   .items { display: grid; gap: var(--space-3); }
   .games { grid-template-columns: repeat(auto-fit, min(var(--game-tile), (100% - var(--space-3)) / 2)); justify-content: center; }
   a { text-decoration: none; color: inherit; }

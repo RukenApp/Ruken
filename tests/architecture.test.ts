@@ -343,7 +343,10 @@ function inBrowser([changed, text]: Source = [""]) {
 
 it("the money browser barrel and studio money pages keep Temporal out of their first load", () => {
   const barrel = "src/features/money/money.browser.ts";
-  const pages = ["src/routes/studio/money/+page.svelte", "src/routes/studio/money/statements/[statement=id]/+page.svelte"];
+  const pages = [
+    "src/routes/studio/money/+page.svelte", "src/routes/studio/money/statements/[statement=id]/+page.svelte",
+    "src/routes/studio/creator/earned/+page.svelte", "src/routes/studio/creator/earned/[month=month]/+page.svelte",
+  ];
   const cache = new Map<string, string[]>();
   function strays(changed?: Source) {
     const wrong: string[] = [];

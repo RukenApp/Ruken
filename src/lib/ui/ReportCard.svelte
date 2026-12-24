@@ -111,12 +111,23 @@
   .solid .what { overflow-wrap: anywhere; }
   .solid :global(textarea) { scroll-margin-block: var(--space-2); }
   :global(.card:has(.report.solid) .body) { min-height: 0; overflow: auto; padding: var(--space-2); margin: calc(-1 * var(--space-2)); }
+  @media (max-height: 45rem) {
+    :global(.card .body:has(> .report:not(.solid))) {
+      min-height: 0; overflow: auto; padding: var(--space-2) var(--space-2) var(--space-5); margin: calc(-1 * var(--space-2));
+      scroll-padding-bottom: var(--space-5); mask-image: linear-gradient(to top, transparent, var(--chalk) var(--space-5));
+    }
+    .report:not(.solid), .report:not(.solid) :global(.rk-choices) { gap: var(--space-1); }
+    .report:not(.solid) .what { padding: var(--space-2); font-size: var(--text-sm); }
+    .report:not(.solid) .what :global(p) { margin: 0; }
+    .report:not(.solid) :global(.rk-choice) { min-height: var(--target-small); padding: var(--space-1) var(--space-2); font-size: var(--text-sm); }
+  }
   @media (max-height: 34rem) {
     .solid { gap: var(--space-2); }
     .solid .question, .solid .what { display: none; }
     .solid :global(.rk-choice) { min-height: var(--target-small); padding-block: var(--space-2); }
   }
   @media (max-height: 31.25rem) and (orientation: landscape) {
+    .report:not(.solid) :global(.rk-choices) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .done { width: var(--target); height: var(--target); }
     .solid :global(.field) { grid-template-columns: auto 1fr; align-items: center; }
     .solid :global(textarea) { grid-column: 2; grid-row: 1 / 3; min-height: var(--target); padding-block: var(--space-2); }

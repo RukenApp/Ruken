@@ -45,30 +45,30 @@
 <section class="info" data-post={post.id}>
   <div class="who">
     <span class="faceplate"><Face name={creator.name} src={creator.photo ?? undefined} />
-      <span role="img" aria-label={stream ? stream.live ? w.liveNow : words.viewer.wasOn(words.places[stream.place]) : w.fanClip}><Icon name="camera" size="small" /></span>
+      <span role="img" aria-label={stream ? stream.live ? w.liveNow : words.viewer.wasOn(words.places[stream.place]) : w.fanClip}><Icon name={stream ? "live" : "camera"} size="small" /></span>
     </span>
     {#if creator.handle}<a href={resolve("/[handle=at]", { handle: "@" + creator.handle })} aria-label={w.who(creator.name)}>{creator.name}</a>{:else}<strong>{creator.name}</strong>{/if}
     {#if creator.handle && !creator.mine}
       <FollowButton overClip following={!!item.maker?.following} state={pending === "failed" ? "failed" : pending ? "saving" : "rest"} onclick={() => press("follow")} />
     {/if}
   </div>
-  <h1><Button variant="plain" onclick={() => press("game")}><span>{item.name}</span></Button></h1>
-  {#if post.by}
-    {#if post.by.handle}<a href={resolve("/[handle=at]", { handle: "@" + post.by.handle })}>{words.clip.by(post.by.name)}</a>{:else}<span>{words.clip.by(post.by.name)}</span>{/if}
-  {/if}
   {#if stream?.live}
     {@const count = stream.watching === null ? null : short(stream.watching)}
-    <span class="live" role="img" aria-label={count === null ? w.liveNow : w.watchingSaid(count)}>
+    <span class="live rk-glass" role="img" aria-label={count === null ? w.liveNow : w.watchingSaid(count)}>
       <b>{w.live}</b>{#if count !== null} {w.watching(count)}{/if}
     </span>
   {:else if stream}
     <div class="ended">{w.was(creator.name, words.places[stream.place])}{#if stream.endedAgoMs !== undefined} · {w.ended(ago(stream.endedAgoMs))}{/if}</div>
   {/if}
+  <h1><Button variant="plain" onclick={() => press("game")}><span>{item.name}</span></Button></h1>
+  {#if post.by}
+    {#if post.by.handle}<a href={resolve("/[handle=at]", { handle: "@" + post.by.handle })}>{words.clip.by(post.by.name)}</a>{:else}<span>{words.clip.by(post.by.name)}</span>{/if}
+  {/if}
   {#if !failed && post.says}<p>{post.says}</p>{/if}
   <div class:pair={!!stream?.pages}>
     <PlayButton activateFirst overClip kind="play" onclick={() => press("play")} />
     {#if stream?.pages?.frame}
-      <Button variant="quiet" overClip onclick={() => press("watch")}>{w.watch}</Button>
+      <Button variant="quiet" overClip onclick={() => press("watch")}><Icon name="live" size="small" />{w.watch}</Button>
     {:else if stream?.pages}
       <a class="rk-glass" href={stream.pages.channel} rel="external noreferrer" target="_blank">{w.watchOn(words.places[stream.place])}</a>
     {/if}
@@ -83,7 +83,7 @@
   a, strong, h1, h1 span, p, .info > span { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: inherit; margin: 0; }
   a { text-decoration: none; }
   .live, .pair, .pair a { display: flex; align-items: center; gap: var(--space-2); }
-  .live { font-weight: var(--weight-strong); }
+  .live { background: var(--glass-tabs); padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1); border-radius: var(--radius-button); font-weight: var(--weight-strong); }
   .live b { padding: var(--space-1) var(--space-2); background: var(--coral); color: var(--felt); border-radius: var(--radius-field); text-shadow: none; }
   .ended { overflow-wrap: anywhere; }
   .pair { flex-wrap: wrap; max-width: 100%; }
@@ -93,6 +93,7 @@
   h1:has(:focus-visible) { overflow: visible; }
   p { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; }
   @media (max-width: 37.5rem), (max-height: 45rem) {
+    .info .pair :global(.play), .info .pair :global(.button) { margin: 0; padding-inline: var(--space-3); min-height: var(--target-small); font-size: var(--text-md); gap: var(--space-1); }
     .info { gap: var(--space-1); font-size: var(--text-sm); }
     .who :global(.face) { width: var(--face-small); height: var(--face-small); }
     .info :global(.follow) { padding-inline: var(--space-3); font-size: var(--text-sm); }
@@ -109,5 +110,4 @@
     .info :global(.follow) { padding-inline: var(--space-4); font-size: var(--text-md); }
     .info :global(.play) { min-height: var(--target-big); padding-inline: var(--play-pad); margin-top: var(--feed-small); font-size: var(--play-text); }
   }
-  .info .pair :global(.play), .info .pair :global(.button) { margin: 0; padding-inline: var(--space-3); min-height: var(--target-small); font-size: var(--text-md); gap: var(--space-1); }
 </style>

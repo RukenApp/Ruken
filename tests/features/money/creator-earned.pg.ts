@@ -62,7 +62,7 @@ it("counts eligible players in tens before serializing, including zero, and keep
     }
     await asRequest(db, () => postPayments(moneyDay(takingsSaying(), new Date(clock.epochMs()))));
     const page = await asRequest(db, () => earnedBy(creator, true, clock));
-    expect(page).toMatchObject({ players, under18: true, coming: null, latest: [] });
+    expect(page).toMatchObject({ players, under18: true, final: "2027-04-10", coming: null, latest: [] });
     expect(JSON.stringify(page)).not.toMatch(/privateplayer|playerUserId|postId/);
   }
 }, 60_000);
