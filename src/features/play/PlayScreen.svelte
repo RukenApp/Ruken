@@ -2,7 +2,6 @@
 <script lang="ts">
   import { getContext, onMount, tick, untrack } from "svelte";
   import { PAD_MENU } from "../../lib/pad/pad-focus.ts";
-  import GamepadKeyboard from "../../lib/ui/GamepadKeyboard.svelte";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
   import { createAsks } from "./asks.ts";
   import { createBeatReporter } from "./attention.ts";
@@ -294,7 +293,8 @@
         shop={store?.words && { ...store.words, list: extras, onwhole: store.whole }}
         onfull={fullscreen} onmute={mute} onkeep={keep} {onback} onrestart={restart} />
     {/if}
-    <GamepadKeyboard />
+    <!-- Nobody types before the first pause, so it comes then. -->
+    {#await import("../../lib/ui/GamepadKeyboard.svelte") then { default: GamepadKeyboard }}<GamepadKeyboard />{:catch}{/await}
   {:else}
     {#key now}
       <div class="entry" class:moving class:clip={!!from} style:--from={from} onanimationend={event => {
