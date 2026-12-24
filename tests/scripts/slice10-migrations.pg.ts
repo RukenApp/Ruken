@@ -18,15 +18,17 @@ const named = (name: string) => {
   return folder;
 };
 
-const moneyIn = named("money_in"), shares = named("money_shares");
-const units = [moneyIn, shares];
+const moneyIn = named("money_in"), shares = named("money_shares"), moneyOut = named("money_out");
+const units = [moneyIn, shares, moneyOut];
 /** Each table after the ones it points at. */
 const tablesOf: Record<string, string[]> = {
   [moneyIn]: ["MoneyIn", "MoneyBack", "StudioLine", "MoneyDispute", "MonthCheck"],
   [shares]: ["ShareAsk", "SharePart", "SplitVersion", "SplitShare", "StatementQuestion"],
+  [moneyOut]: ["PayoutWay", "PayoutPerson", "PayRun", "Payout", "PayoutCall", "MoneyHold", "MoneyHoldPart", "RukenReserve", "RukenWay", "MoneyLeaving"],
 };
 const tables = units.flatMap(unit => tablesOf[unit]!);
-const appendOnly = ["MoneyIn", "MoneyBack", "StudioLine", "MonthCheck", "SplitVersion", "SplitShare"];
+const appendOnly = ["MoneyIn", "MoneyBack", "StudioLine", "MonthCheck", "SplitVersion", "SplitShare", "PayoutCall", "MoneyHoldPart", "RukenReserve",
+  "RukenWay", "MoneyLeaving"];
 const enums: Record<string, string[]> = {
   MoneyInKind: ["extra", "membership"],
   MoneyBackKind: ["refund", "dispute", "reversed"],
@@ -35,6 +37,15 @@ const enums: Record<string, string[]> = {
   DisputeAnswer: ["fight", "give_back"],
   ShareAskState: ["open", "agreed", "taken_back"],
   ShareAnswer: ["yes", "no"],
+  PayoutWayKind: ["bank", "usdc"],
+  PayoutCheck: ["none", "waiting", "passed", "failed"],
+  TaxPlace: ["us", "other"],
+  TaxState: ["none", "done", "fix"],
+  PayRunKind: ["makers", "ruken"],
+  PayRunState: ["asked", "approved", "done", "stopped"],
+  PayoutState: ["ready", "left_out", "sending", "sent", "paid", "failed", "returned"],
+  PayoutCallKind: ["send", "find", "written"],
+  MoneyHoldState: ["held", "paid", "fake"],
 };
 /** Where a row may go from each state, and what may change with its state. Every other move and every other column is refused. */
 const moves: Record<string, { from: Record<string, string[]>; may: string[] }> = {
@@ -43,11 +54,20 @@ const moves: Record<string, { from: Record<string, string[]>; may: string[] }> =
     may: ["feeCents", "turn", "answer", "answeredAt", "endedAt"],
   },
   ShareAsk: { from: { open: ["agreed", "taken_back"], agreed: [], taken_back: [] }, may: ["endedAt"] },
+  PayRun: { from: { asked: ["approved", "stopped"], approved: ["done", "stopped"], done: [], stopped: [] }, may: ["why", "approvedAt", "endedAt"] },
+  Payout: {
+    from: { sending: ["sent", "failed"], ready: ["left_out", "sending"], left_out: [], sent: ["paid", "failed", "returned"], paid: ["returned"],
+      failed: ["sent"], returned: ["sent"] },
+    may: ["sentCents", "turn", "providerId", "reason", "sendingAt", "sentAt", "paidAt", "endedAt"],
+  },
+  MoneyHold: { from: { held: ["paid", "fake"], paid: [], fake: [] }, may: ["askId", "endedAt"] },
 };
 /** The indexes that aren't unique: one for each read by a person, a month or what waits. */
-const indexes = ["MoneyDispute_state_respondBy_idx", "MoneyIn_makerUserId_period_idx", "MoneyIn_period_idx", "MonthCheck_period_at_idx",
-  "SharePart_userId_idx", "SplitShare_userId_idx", "SplitVersion_studioUserId_fromPeriod_idx", "StatementQuestion_userId_askedAt_idx",
-  "StatementQuestion_waiting_idx", "StudioLine_makerUserId_period_idx"];
+const indexes = ["MoneyDispute_state_respondBy_idx", "MoneyHold_state_idx", "MoneyHold_studioUserId_period_idx",
+  "MoneyIn_makerUserId_period_idx", "MoneyIn_period_idx", "MonthCheck_period_at_idx", "PayoutCall_payoutId_at_idx",
+  "PayoutWay_userId_addedAt_idx", "Payout_state_sendingAt_idx", "SharePart_userId_idx", "SplitShare_userId_idx",
+  "SplitVersion_studioUserId_fromPeriod_idx", "StatementQuestion_userId_askedAt_idx", "StatementQuestion_waiting_idx",
+  "StudioLine_makerUserId_period_idx"];
 
 /** What the Worker of one version back writes for one person: a sale, a payment that is refunded, and a deleted account. */
 const olderWrites = (user: string) => `
@@ -95,10 +115,24 @@ const good: Record<string, Record<string, string>> = {
   SplitVersion: { id: "'v'", studioUserId: "'maker'", fromPeriod: "'2027-04'", askId: "'a'", at: "now()" },
   SplitShare: { versionId: "'v'", userId: "'player'", percent: "100" },
   StatementQuestion: { id: "'q'", statementId: "'statement'", lineKey: "'fans'", userId: "'maker'", says: "'Why?'", askedAt: "now()" },
+  PayoutWay: { id: "'w'", userId: "'maker'", kind: "'bank'", token: "'t'", last4: "'4417'", addedAt: "now()" },
+  PayoutPerson: { userId: "'maker'" },
+  PayRun: { id: "'r'", kind: "'makers'", period: "'2027-04'", state: "'asked'", askId: "'ask'", count: "1", totalCents: "35304", listHash: "'hash'",
+    startsOn: "'2027-04-15'", why: "'Wrong sum'", createdById: "'staff'", createdAt: "now()", approvedAt: "now()", endedAt: "now()" },
+  Payout: { id: "'o'", runId: "'r'", userId: "'maker'", wayId: "'w'", cents: "35304", sentCents: "35304", state: "'sending'", turn: "0", providerId: "'p'",
+    reason: "'bank'", sendingAt: "now()", sentAt: "now()", paidAt: "now()", endedAt: "now()", createdAt: "now()" },
+  PayoutCall: { id: "'l'", payoutId: "'o'", what: "'send'", answer: "'sent'", at: "now()" },
+  MoneyHold: { id: "'h'", studioUserId: "'maker'", period: "'2027-03'", gameId: "'g'", cents: "41200", says: "'We look at some plays.'", state: "'held'",
+    byId: "'staff'", askId: "'ask'", at: "now()", endedAt: "now()" },
+  MoneyHoldPart: { holdId: "'h'", userId: "'maker'", cents: "41200" },
+  RukenReserve: { id: "'k'", costsCents: "0", backCents: "0", byId: "'staff'", at: "now()" },
+  RukenWay: { id: "'y'", kind: "'usdc'", address: "'So1ana'", network: "'solana'", last4: "'1ana'", byId: "'staff'", at: "now()" },
+  MoneyLeaving: { userId: "'maker'", lastDay: "'2027-04-02'", at: "now()" },
 };
 /** The new table a row can't go in without. */
 const needs: Record<string, string> = {
   MoneyBack: "MoneyIn", MoneyDispute: "MoneyIn", SharePart: "ShareAsk", SplitVersion: "ShareAsk", SplitShare: "SplitVersion",
+  Payout: "PayRun", PayoutCall: "Payout", MoneyHoldPart: "MoneyHold",
 };
 type Change = Record<string, string>;
 const row = (table: string, change: Change = {}) => {
@@ -116,7 +150,20 @@ const check = (table: string, name: string, bad: Change, fine: Change = {}): Rul
   [`${table}_${name}_check`, withNeeds(table, bad), withNeeds(table, fine)];
 const twice = (table: string, name: string, same: Change, other: Change): Rule => [`${table}_${name}`, beside(table, same), beside(table, other)];
 /** Every table that keeps a month, and its column. */
-const months = { MoneyIn: "period", MoneyBack: "period", StudioLine: "period", MonthCheck: "period", SplitVersion: "fromPeriod" };
+const months = { MoneyIn: "period", MoneyBack: "period", StudioLine: "period", MonthCheck: "period", SplitVersion: "fromPeriod", PayRun: "period", MoneyHold: "period" };
+/** The columns that say where a row is. A payout has no sum sent until it is `sending`. */
+const inState = (table: string, state: string): Change => ({ state: `'${state}'`,
+  ...(table === "Payout" && { sentCents: ["ready", "left_out"].includes(state) ? "NULL" : "35304" }) });
+const set = (change: Change) => Object.entries(change).map(([column, value]) => `"${column}"=${value}`).join(",");
+
+/** The forms a way to be paid can't have, beside the two it can. */
+const ways = (table: string): Rule[] => {
+  const bank = { kind: "'bank'", token: "'t'", address: "NULL", network: "NULL" }, wallet = { kind: "'usdc'", token: "NULL", address: "'a'", network: "'solana'" };
+  return [
+    ...[{ token: "NULL" }, { address: "'a'" }, { network: "'solana'" }].map(wrong => check(table, "way", { ...bank, ...wrong }, bank)),
+    ...[{ token: "'t'" }, { address: "NULL" }, { network: "NULL" }].map(wrong => check(table, "way", { ...wallet, ...wrong }, wallet)),
+  ];
+};
 
 /** Each rule, with SQL it refuses and SQL beside it that goes in. */
 function rules(): Rule[] {
@@ -126,6 +173,10 @@ function rules(): Rule[] {
   /** A split and its shares, checked as COMMIT does. */
   const split = (...percents: number[]) => withNeeds("SplitVersion") + percents.map((percent, i) =>
     row("SplitShare", { userId: ["'maker'", "'player'", "'older'"][i]!, percent: String(percent) })).join("") + "SET CONSTRAINTS ALL IMMEDIATE;";
+  const cashOut = (id: string, state: string) => row("PayRun", { id, kind: "'ruken'", state: `'${state}'` });
+  /** Someone with a payout still `sending`, and theirs in the next payday's run. */
+  const nextRun = (payout: Change) => withNeeds("Payout") + row("PayRun", { id: "'r2'", period: "'2027-05'" })
+    + row("Payout", { id: "'2'", runId: "'r2'", providerId: "'p-2'", ...payout });
   return [
     ...Object.entries(months).flatMap(([table, column]) =>
       ["'2027-13'", "'2027-00'", "'2027-3'", "'2027-03-01'"].map(bad => check(table, column, { [column]: bad }, { [column]: "'2027-12'" }))),
@@ -171,6 +222,30 @@ function rules(): Rule[] {
     twice("SharePart", "pkey", {}, { userId: "'maker'" }),
     ["SplitVersion_askId_key", beside("SplitVersion", { id: "'2'" }), row("ShareAsk", { id: "'a2'", state: "'agreed'" }) + beside("SplitVersion", { id: "'2'", askId: "'a2'" })],
     twice("SplitShare", "pkey", { percent: "1" }, { userId: "'maker'" }),
+    ...ways("PayoutWay"), ...ways("RukenWay"),
+    check("Payout", "cents", { cents: "0" }),
+    check("Payout", "sentCents", { sentCents: "35305" }, { sentCents: "35303" }),
+    check("Payout", "sentCents", { sentCents: "0" }, { sentCents: "1" }),
+    ...["ready", "left_out"].map(state => check("Payout", "sentCents", { state: `'${state}'` }, inState("Payout", state))),
+    ...["sending", "sent", "paid", "failed", "returned"].map(state => check("Payout", "sentCents", { state: `'${state}'`, sentCents: "NULL" }, { state: `'${state}'` })),
+    ...["sent", "paid", "returned"].map(state => check("Payout", "providerId", { state: `'${state}'`, providerId: "NULL" }, { state: `'${state}'` })),
+    ...["sending", "failed"].map(state => check("Payout", "providerId", { state: "'sent'", providerId: "NULL" }, { state: `'${state}'`, providerId: "NULL" })),
+    ...["MoneyHold", "MoneyHoldPart"].flatMap(table => ["0", "-1"].map(cents => check(table, "cents", { cents }, { cents: "1" }))),
+    ...["costsCents", "backCents"].map(column => check("RukenReserve", "cents", { [column]: "-1" })),
+
+    ...["asked", "approved", "done"].map(state => twice("PayRun", "makers_key", { id: "'2'", state: `'${state}'` }, { id: "'2'", state: "'stopped'" })),
+    twice("PayRun", "makers_key", { id: "'2'" }, { id: "'2'", period: "'2027-05'" }),
+    ...["asked", "approved"].map((state): Rule =>
+      ["PayRun_ruken_key", cashOut("'1'", "asked") + cashOut("'2'", state), cashOut("'1'", "stopped") + cashOut("'2'", state)]),
+    twice("Payout", "runId_userId_key", { id: "'2'", state: "'failed'", providerId: "'p-2'" }, { id: "'2'", userId: "'player'", providerId: "'p-2'" }),
+    ...["ready", "sending"].map((state): Rule => ["Payout_open_key", nextRun(inState("Payout", state)), nextRun({ ...inState("Payout", state), userId: "'player'" })]),
+    ["Payout_open_key", nextRun({}), nextRun({ state: "'sent'" })],
+    ["Payout_ruken_key", beside("Payout", { id: "'2'", userId: "NULL", providerId: "'p-2'" }) + row("Payout", { id: "'3'", userId: "NULL", providerId: "'p-3'" }),
+      beside("Payout", { id: "'2'", userId: "NULL", providerId: "'p-2'" })],
+    twice("Payout", "providerId_key", { id: "'2'", userId: "'player'" }, { id: "'2'", userId: "'player'", providerId: "'p-2'" }),
+    twice("PayoutPerson", "pkey", {}, { userId: "'player'" }),
+    twice("MoneyHoldPart", "pkey", {}, { userId: "'player'" }),
+    twice("MoneyLeaving", "pkey", {}, { userId: "'player'" }),
     // 99, 101, and a split that nobody shares. The first and the last are caught at the split, the first row that was added.
     ["SplitVersion_whole", split(60, 39), split(60, 40)],
     ["SplitVersion_whole", split(60, 41), split(60, 39, 1)],
@@ -185,7 +260,7 @@ it.each(units)("%s only creates, and its rollback locks, checks and then drops",
   expect(/^LOCK TABLE (.+) IN ACCESS EXCLUSIVE MODE$/.exec(lock!)?.[1]?.replaceAll('"', "").split(", ").sort()).toEqual(tablesOf[unit]!.toSorted());
   expect(guard).toStartWith("DO $$");
   // Deleting an account writes to `Game` before `User`. A file that locked them the other way round could deadlock with it.
-  expect(/REFERENCES "(Game|User)"/.exec(sql(unit))?.[1]).toBe(unit === moneyIn ? "Game" : "User");
+  expect(/REFERENCES "(Game|User)"/.exec(sql(unit))?.[1]).toBe(sql(unit).includes('REFERENCES "Game"') ? "Game" : "User");
   for (const drop of drops) expect(drop).toMatch(/^DROP (?:(?:TABLE|TYPE) "\w+"|FUNCTION "\w+"\(\))$/);
   const dropped = drops.map(drop => /^DROP TABLE "(\w+)"$/.exec(drop)?.[1]).filter(table => table !== undefined);
   expect(dropped.sort()).toEqual(tablesOf[unit]!.toSorted());
@@ -244,11 +319,11 @@ it("adds only new objects, refuses to drop rows, restores empty tables exactly a
     for (const [table, { from, may }] of Object.entries(moves)) {
       const columns = await values(full, `SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name=$1`, [table]);
       expect(Object.keys(good[table]!).sort()).toEqual(columns.toSorted());
-      const move = (state: string, set: string) => undone(full, `${withNeeds(table, { state: `'${state}'` })} UPDATE "${table}" SET ${set};`);
+      const move = (state: string, set: string) => undone(full, `${withNeeds(table, inState(table, state))} UPDATE "${table}" SET ${set};`);
       for (const state of Object.keys(from)) for (const to of Object.keys(from)) {
         if (to === state) continue;
-        if (from[state]!.includes(to)) await move(state, `state='${to}'`);
-        else await expect(move(state, `state='${to}'`), `${table} ${state} to ${to}`).rejects.toThrow(`${table}: moving ${state} → ${to} is not allowed`);
+        if (from[state]!.includes(to)) await move(state, set(inState(table, to)));
+        else await expect(move(state, set(inState(table, to))), `${table} ${state} to ${to}`).rejects.toThrow(`${table}: moving ${state} → ${to} is not allowed`);
       }
       const [state, [to]] = Object.entries(from)[0] as [string, string[]], held: string[] = [];
       for (const column of columns.filter(name => name !== "state")) {

@@ -182,6 +182,12 @@ model User {
   splitVersions      SplitVersion[]
   splitShares        SplitShare[]
   statementQuestions StatementQuestion[]
+  payoutWays         PayoutWay[]
+  payoutPerson       PayoutPerson?
+  payouts            Payout[]
+  moneyHolds         MoneyHold[]
+  moneyHoldParts     MoneyHoldPart[]
+  moneyLeaving       MoneyLeaving?
 }
 
 model Session {

@@ -188,11 +188,12 @@ model Game {
   journalEntries JournalEntry[]
   playDays       PlayDay[]
 
-  // The money feature's pool shares, statement lines, sales and studio lines can name a game; they are declared in money.prisma.
+  // The money feature's pool shares, statement lines, sales, studio lines and holds can name a game; they are declared in money.prisma.
   poolShares     PoolShare[]
   statementLines StatementLine[]
   moneyIn        MoneyIn[]
   studioLines    StudioLine[]
+  moneyHolds     MoneyHold[]
   helpThreads    HelpThread[]
 
   // The kit's and the store's tables point at a game; they are declared in kit.prisma and store.prisma.
