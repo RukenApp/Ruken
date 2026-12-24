@@ -114,10 +114,13 @@
     {/if}
     {#if ask.kind === "money_fix"}<FixLines fix={ask.fix} />{/if}
     {#if ask.kind === "money_hold_paid" || ask.kind === "money_hold_fake"}
-      {#if ask.note}<p>{desk.hold.noted(ask.note)}</p>{/if}
-      {#if ask.says}
-        <p class="hint">{desk.hold.reads(reasons[ask.says])}</p>
-        <HeldAccounts accounts={ask.accounts} />
+      {#if ask.held}
+        {@const { studio, month, note, says, accounts, own, stays } = ask.held}
+        <p>{studio ?? words.shell.left} · {monthOf(month + "-15", locale)}</p>
+        {#if note}<p>{desk.hold.noted(note)}</p>{/if}
+        <p class="hint">{desk.hold.reads(reasons[says])}</p>
+        {#if own}<p>{desk.hold.own}</p>{:else}<HeldAccounts {accounts} />{/if}
+        {#if stays && ask.kind === "money_hold_paid"}<p>{desk.hold.stays(dollars(stays, locale))}</p>{/if}
       {/if}
       {#if whole || linked}<div><Row icon="lock" title={desk.hold.title} href="/staff/money-held" /></div>{/if}
     {/if}

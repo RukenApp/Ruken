@@ -22,6 +22,8 @@ export type RoomLine = Pick<RecordLine, "id" | "at" | "actor" | "actorName" | "j
   cents?: number;
   /** How many accounts brought held money, or 0 for a whole share. */
   accounts?: number;
+  /** Which end of a hold was asked for. */
+  end?: "pay" | "fake";
   /** The codes picked as reasons, each with the part of a game it is about when it was sent back. */
   reasons: { code: string; part?: string }[];
 };
@@ -69,13 +71,14 @@ const DISAGREED: Partial<Record<string, keyof StaffWords["record"]["did"]>> = { 
 type Asked = keyof StaffWords["record"]["asks"];
 /**
  * The kind of ask a line in each room is about, as `KINDS` says. An ask in Set up is about a switch, whose name is its kind. A room for money has
- * more than one kind, so what it is about tells which. Held money has two, and `money_hold` says no more than both do.
+ * more than one kind, so what it is about tells which. Held money has two, and the line itself says which. `money_hold` is for one that doesn't.
  */
 export const ASKED_IN: Readonly<Record<string, Asked>> = { safety: "ban", find: "refund", ai: "ai_limit" }, ASKED_ABOUT: Readonly<Record<string, Asked>> = { month: "money_final", dispute: "money_give_back", hold: "money_hold" };
+const HOLD_ENDS = { pay: "money_hold_paid", fake: "money_hold_fake" } as const satisfies Record<string, Asked>;
 const ASKS: readonly string[] = ["ask.make", "ask.refuse", "ask.take_back", "refund.ask"];
 /** What a line about an ask says was asked for, or undefined for any other line. `about` is the person, or the amount of a limit. */
-export function askedFor({ action, room, about: thing }: Pick<RoomLine, "action" | "room"> & Partial<Pick<RoomLine, "about">>, about: string, w: StaffWords) {
-  const kind = ASKS.includes(action) ? own(ASKED_ABOUT, thing?.kind ?? "") ?? own(ASKED_IN, room) ?? SECOND_YES.find(name => thing?.kind === "switch" && thing.name === name) : undefined;
+export function askedFor({ action, room, about: thing, end }: Pick<RoomLine, "action" | "room" | "end"> & Partial<Pick<RoomLine, "about">>, about: string, w: StaffWords) {
+  const kind = ASKS.includes(action) ? (end && HOLD_ENDS[end]) ?? own(ASKED_ABOUT, thing?.kind ?? "") ?? own(ASKED_IN, room) ?? SECOND_YES.find(name => thing?.kind === "switch" && thing.name === name) : undefined;
   const asked = kind && w.record.asks[kind];
   return typeof asked === "function" ? asked(about) : asked;
 }

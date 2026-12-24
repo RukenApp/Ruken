@@ -1,10 +1,10 @@
-<!-- The accounts a hold was for: when each was made and what it brought. It names nobody, so whoever says yes sees what they agree to. Reference: the App Store's
+<!-- The accounts a hold was for: when each was made, how long it played and what it brought. It names nobody, so whoever says yes sees what they agree to. Reference: the App Store's
      Payments and reports, whose lines open. -->
 <script lang="ts">
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickMoneyDeskWords } from "../../../lib/words/moneydesk/index.ts";
   import type { HeldAccount } from "../rooms/asks.browser.ts";
-  import { dayOf, dollars } from "../views.ts";
+  import { dayOf, dollars, hoursOf } from "../views.ts";
 
   let { accounts }: { /** None when it was a whole share. */ accounts: HeldAccount[] } = $props();
   const { locale } = getWords(), { hold: w, plays } = pickMoneyDeskWords(locale);
@@ -13,7 +13,7 @@
 {#if accounts.length}
   <details data-accounts>
     <summary>{w.from(accounts.length)}</summary>
-    <ul>{#each accounts as { made, cents }, at (at)}<li>{plays.made(dayOf(made, locale))} · {plays.brought(dollars(cents, locale))}</li>{/each}</ul>
+    <ul>{#each accounts as { made, seconds, cents }, at (at)}<li>{plays.made(dayOf(made, locale))} · {plays.hours(hoursOf(seconds))} · {plays.brought(dollars(cents, locale))}</li>{/each}</ul>
   </details>
 {:else}<p data-accounts>{w.from(0)}</p>{/if}
 

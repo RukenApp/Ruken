@@ -48,10 +48,21 @@ export interface FinalAsk extends Waiting { kind: "money_final"; month: string; 
 export interface GiveBackAsk extends Waiting { kind: "money_give_back"; dispute: string; cents: number; losing: Losing | null }
 /** A mistake to put right, and all that does. The name in `about` is the maker's. */
 export interface FixAsk extends Waiting { kind: "money_fix"; cents: number; fix: FixSeen }
-/** Held money to pay after all, or to give to the makers' pool, by the hold's id. The name in `about` is its game's, or its studio's when all of a month is held. `says` is the reason they read, and null once it isn't held. `note` is what whoever held it wrote for staff. */
-export interface HoldAsk extends Waiting { kind: "money_hold_paid" | "money_hold_fake"; hold: string; cents: number; says: HoldReason | null; note: string | null; accounts: HeldAccount[] }
-/** An account a hold was for, without its name: when it was made, and what it brought. */
-export interface HeldAccount { made: string; cents: number }
+/** Held money to pay after all, or to give to the makers' pool, by the hold's id. The name in `about` is its game's, or its studio's when all of a month is held. `held` is null once it isn't held any more. */
+export interface HoldAsk extends Waiting { kind: "money_hold_paid" | "money_hold_fake"; hold: string; cents: number; held: { studio: string | null; /** As 2027-03. */ month: string } & HeldBehind | null }
+/** What both the hold and the ask to end it say of the money. */
+export interface HeldBehind {
+  /** What of it is of someone who closed their account. Paying the rest leaves this held. */
+  stays: number;
+  /** The reason that everyone it is taken from reads, and what whoever held it wrote for staff. */
+  says: HoldReason; note: string | null;
+  /** The accounts it was for, the most first. None when it is a whole share. */
+  accounts: HeldAccount[];
+  /** Some of it is the reader's own and somebody else can look, so `note` and `accounts` are left out. */
+  own: boolean;
+}
+/** An account a hold was for, without its name: when it was made, how long it played and what it brought. */
+export interface HeldAccount { made: string; seconds: number; cents: number }
 export type AskRow = BanAsk | RefundAsk | LimitAsk | SwitchAsk | FinalAsk | GiveBackAsk | FixAsk | HoldAsk;
 
 /** How long an answer about money is waited for. It takes its turn in the books, which can be 10 seconds, and a month that goes final may take 60 after that. */
