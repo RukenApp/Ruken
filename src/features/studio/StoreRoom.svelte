@@ -10,16 +10,18 @@
   import StatePill from "../../lib/ui/StatePill.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickSellingWords } from "../../lib/words/selling/index.ts";
-  import { LOOKS, rowOf, type MyExtra } from "./extras.ts";
+  import { LOOKS, rowOf, type Closed, type MyExtra } from "./extras.ts";
   import "./studio.css";
 
   let { visit = (path: string) => location.assign(path), slug, name, extras, closed }: {
     visit?: (path: string) => void;
     slug: string; name: string; /** Null when they didn't load. */ extras: MyExtra[] | null;
-    /** Why no player sees them now: Ruken turned this game's store off, or nobody can buy on Ruken yet. */ closed: "ruken" | "notOpen" | null;
+    closed: Closed;
   } = $props();
   const { locale } = getWords(), w = pickSellingWords(locale);
   const base = $derived("/make/" + slug);
+  /** Nothing is added while the game is off. */
+  const adds = $derived(closed !== "gameOff");
   const add = () => visit(base + "/store/new");
   let trying = $state(false);
   async function retry() {
@@ -33,14 +35,14 @@
   <a href={resolve(base)}><Icon name="back" />{name}</a>
   <div class="split">
     <h1>{w.store.title}</h1>
-    {#if extras?.length}<Button onclick={add}>{w.store.add}</Button>{/if}
+    {#if extras?.length && adds}<Button onclick={add}>{w.store.add}</Button>{/if}
   </div>
   {#if closed}<p class="panel" data-closed={closed}>{w.store[closed]}</p>{/if}
   {#if !extras}
     <FailedState title={w.store.failed} line={w.connection} {trying} onretry={retry} />
   {:else if !extras.length}
     <EmptyState icon="bag" title={w.store.empty} line={w.store.emptyLine} />
-    <div class="split middle"><Button onclick={add}>{w.store.add}</Button></div>
+    {#if adds}<div class="split middle"><Button onclick={add}>{w.store.add}</Button></div>{/if}
   {:else}
     <p class="hint">{w.store.line(name)}</p>
     <div class="panel extras">
@@ -57,6 +59,7 @@
           {/snippet}
           <Row title={row.title} {line} value={row.price} icon="bag" picture={extra.picture ? picture : undefined}
             href={resolve(base + "/store/" + extra.id)} />
+          {#if extra.why}<p class="why" data-why>{extra.why}</p>{/if}
         </div>
       {/each}
     </div>
@@ -73,6 +76,7 @@
   img { width: calc(1.6 * var(--target)); height: var(--target); object-fit: cover; border-radius: var(--radius-box); }
   .middle { justify-content: center; }
   .said { display: block; }
+  .why { padding: 0 var(--space-2) var(--space-3); }
   .pills { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
   @media (max-width: 37.5rem) {
     .extras :global(.row) { grid-template-columns: auto minmax(0, 1fr) auto; }

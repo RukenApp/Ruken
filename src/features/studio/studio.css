@@ -52,3 +52,12 @@
 .studio.social .button.quiet { background: var(--felt); }
 .studio.social .button { white-space: normal; max-width: 100%; }
 .studio.social .split { justify-content: start; }
+/* The last row of an extra's question. On a phone it stays at the foot of the screen, with what is wrong above the buttons. */
+.studio > .foot > [role="alert"] { flex: 1 0 100%; }
+@media (max-width: 37.5rem) and (orientation: portrait), (max-height: 31.25rem) and (orientation: landscape) {
+  .studio:has(> .foot) { display: flex; flex-direction: column; min-height: calc(100dvh - var(--top-row-height)); margin-bottom: calc(-1 * var(--menu-clear, 0rem)); padding-bottom: 0; }
+  .studio > .foot { order: 1; position: sticky; bottom: 0; z-index: var(--layer-top); margin: auto calc(-1 * var(--space-3)) 0; padding: var(--space-3); background: var(--felt); box-shadow: 0 calc(-1 * var(--thin-line)) 0 var(--wash); }
+  :where(html:has(.studio > .foot)) { scroll-padding-bottom: calc(2 * var(--target)); }
+}
+@media (max-width: 37.5rem) and (orientation: portrait) { .studio > .foot > .main { flex: 1; } }
+@media (max-height: 31.25rem) and (orientation: landscape) { .studio > .foot { justify-content: end; } }

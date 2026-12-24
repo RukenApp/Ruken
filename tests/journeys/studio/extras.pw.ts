@@ -106,3 +106,54 @@ test("a maker takes an extra out and puts it back", async ({ page }, info) => {
     await finish();
   }
 });
+
+test("a maker reads why no player sees their store, and only reads it while their game is off Ruken", async ({ page }, info) => {
+  const { db, base: { gameId }, finish } = await question(page, info, undefined, ["908"]);
+  const room = page.locator("[data-store-room]"), one = page.locator("[data-extra-screen]"), at = new Date(Date.now() - 60_000), where = { id: gameId };
+  const row = { gameId, kind: "keep" as const, name: "Moon Island", says: "Ten levels on the far side.", priceCents: 299 };
+  try {
+    const { slug } = await db.game.findUniqueOrThrow({ where });
+    const { id } = await db.gameExtra.create({ data: { ...row, code: "moon-island", version: 1, position: 0, acceptedAt: at } });
+    const draft = await db.extraDraft.create({ data: { ...row, name: "Moon Hats", code: "moon-hats" } });
+    /** From the game's home to the room and one extra, each with the same line. */
+    const reads = async (line: string) => {
+      await openApp(page, "/make/" + slug);
+      await waitForState(pageRoot(page), "ready");
+      const tile = page.getByRole("link", { name: /^Store/ });
+      await expect(tile).toContainText(line);
+      await checkPage(page);
+      await tile.click();
+      await waitForState(room, "ready");
+      await expect(room.locator("[data-closed]")).toHaveText(line);
+      await room.getByRole("link", { name: /Moon Island/ }).click();
+      await waitForState(one, "ready");
+      await expect(one.locator("[data-closed]")).toHaveText(line);
+      await checkPage(page);
+    };
+    await db.gameStoreOff.create({ data: { gameId, why: "test", byId: "seed-staff-lead", at } });
+    await reads("Your store is off while we look at reports.");
+    await expect(one.getByRole("button", { name: "Take it out of the store" })).toBeVisible();
+
+    await db.game.update({ where, data: { state: "taken_off" } });
+    await reads("Your game is off Ruken, so its store is too. Put the game back first.");
+    await expect(one.locator(".button")).toHaveCount(0);
+    // An address someone kept leads back to what can be read, and one that isn't finished opens to be read, too.
+    for (const [path, screen] of [["new", room], [id + "/price", one], [draft.id, one]] as const) {
+      await openApp(page, `/make/${slug}/store/${path}`);
+      await waitForState(screen, "ready");
+      await expect(screen.locator("[data-closed]")).toBeVisible();
+      await expect(screen.locator(".button")).toHaveCount(0);
+    }
+    const answer = await page.evaluate(async path => {
+      const reply = await fetch(path, { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "send", shown: { code: "moon-hats", kind: "keep", name: "Moon Hats", says: "Ten levels on the far side.", priceCents: 299, youGetCents: 182, picture: null, lastDay: null } }) });
+      return { status: reply.status, ...await reply.json() };
+    }, `/api/make/${slug}/extras/${draft.id}/state`);
+    expect(answer).toMatchObject({ status: 409, problem: "Your game is off Ruken, so its store is too. Put the game back first." });
+  } finally {
+    await db.gameStoreOff.deleteMany({ where: { gameId } });
+    await db.extraDraft.deleteMany({ where: { gameId } });
+    await db.gameExtra.deleteMany({ where: { gameId } });
+    await finish();
+  }
+});

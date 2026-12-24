@@ -1,6 +1,8 @@
 import { error, redirect, type RequestEvent } from "@sveltejs/kit";
 import { safeNext } from "../../features/accounts/accounts.ts";
-import { createGames, GameError, ownGameOr404 } from "../../features/games/games.ts";
+import { createGames, GameError, ownGameOr404, type MakerGame } from "../../features/games/games.ts";
+import { storeIsOff, storePaymentsOf } from "../../features/store/store.ts";
+import type { Closed } from "../../features/studio/studio.ts";
 
 // A failed form action runs the page load again on the same request. Kit accepts each header once.
 const marked = new WeakSet<Request>();
@@ -30,4 +32,10 @@ export async function editable(event: RequestEvent) {
   const { game } = await owned(event, event.params.game!);
   if (game.state === "taken_down") error(404);
   return game;
+}
+
+/** Why no player sees what a game sells now: its maker took the game off, Ruken turned its store off, or nobody can buy on Ruken yet. */
+export async function storeClosed({ root }: App.Locals, { id, state }: Pick<MakerGame, "id" | "state">): Promise<Closed> {
+  if (state === "taken_off") return "gameOff";
+  return await storeIsOff(id) ? "ruken" : storePaymentsOf(root).name === "off" ? "notOpen" : null;
 }
