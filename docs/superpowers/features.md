@@ -699,7 +699,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - A season can be picked and sent until its last day ends in Chicago: `tests/features/store/making.pg.ts`.
 - A change put back to what players have is gone, also out of the queue: `tests/features/store/making.pg.ts`, and for an achievement `tests/features/kit/making.pg.ts`.
 - An answer that changes nothing saves nothing, Studio sends only what its page showed, and nothing of a game that is off Ruken is sent: `tests/features/store/making.pg.ts`.
-- Why no player sees the store, in the room and on an extra, a game that is off can only be read, and the focus goes to the heading once the pressed button is gone: `tests/stories/studio-store.pw.ts`. The terminal's list and the API say it too: `tests/api/v1-cli.pg.ts` and `tests/packages/ruken-parity.test.ts`.
+- Why no player sees the store, in the room and on an extra, a game that is off can only be read, and the focus goes to the heading once the pressed button is gone: `tests/stories/studio-store.pw.ts`. The terminal's list and the API say it too, and say nothing of a game Ruken took down: `tests/api/v1-cli.pg.ts` and `tests/packages/ruken-parity.test.ts`.
 - Why one was sent back stands beside it until it is sent again, on its screen, under its row and in the terminal's lists, and the Studio inbox's row opens the extra: `tests/features/checks/listings.pg.ts`, `tests/api/v1-cli.pg.ts` and `tests/stories/studio-inbox.pw.ts`.
 
 ### K2b. Making an extra in five questions

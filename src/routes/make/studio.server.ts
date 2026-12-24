@@ -34,8 +34,10 @@ export async function editable(event: RequestEvent) {
   return game;
 }
 
-/** Why no player sees what a game sells now: its maker took the game off, Ruken turned its store off, or nobody can buy on Ruken yet. */
+/** Why no player sees what a game sells now: its maker took the game off, Ruken turned its store off, or nobody can buy on Ruken yet.
+    Nothing for a game Ruken took down: the game is the reason, and none of these would open its store. */
 export async function storeClosed({ root }: App.Locals, { id, state }: Pick<MakerGame, "id" | "state">): Promise<Closed> {
+  if (state === "taken_down") return null;
   if (state === "taken_off") return "gameOff";
   return await storeIsOff(id) ? "ruken" : storePaymentsOf(root).name === "off" ? "notOpen" : null;
 }

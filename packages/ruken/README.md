@@ -76,8 +76,10 @@ sending with `set moon-run address new-address`. For online play choose
   to delete a new one or a change.
   `extras send moon-run crater-pack` sends it for a check. It needs a name, what players get and a price, and you
   have to send your game first. We'll tell you in your Studio inbox when it's checked. If you change it while it
-  waits, send it again. If we send it back, `extras moon-run` says why until you send it again. It also says when
-  players can't see your store, and why.
+  waits, send it again. If we send it back, `extras moon-run` says why until you send it again. It also says
+  when players can't see your store because we turned it off, you took your game off Ruken or buying isn't open yet.
+  It gives no other reason. Players can't see your store before your game is out either: while it's a draft, waits
+  for its first check or has a later release date.
 
 - Run `achievements moon-run` to see what players can earn and how many of them have each one. Add one with
   `achievements add moon-run "Coin keeper" --how "Finish a level with every coin"`. Add `--secret yes` to hide it
