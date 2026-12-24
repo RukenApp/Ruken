@@ -65,7 +65,7 @@ Only here:
 | **MoneyPage** (Ruken's) | money in, what Ruken keeps and why, where the money went, by month or year | `#rmoney` |
 | **MonthClose** | close a month: checked by Ruken AI, then two people | `#mclose` |
 | **CashOut** | cash out Ruken's share: how much, as cash or USDC, asked of a second person | `#rcash` |
-| **SwitchBoard** | the big off switches: fan clip uploads, new sign-ups, buying, payouts, new games, live streams, the AI helper, the AI game check; and one game or one store. Built: new sign-ups, new games, the AI game checker, the AI's send-backs, the AI's hide | `#switches` |
+| **SwitchBoard** | the big off switches: fan clip uploads, new sign-ups, buying, payouts, new games, live streams, the AI helper, the AI game check; and one game or one store. Built: new sign-ups, buying, new games, the AI game checker, the AI's send-backs, the AI's hide | `#switches` |
 | **CountryList** | where Ruken is open, with each country's languages, texts and money | `#countries`, `.onectry` |
 | **RuleBook** | strikes, what always needs a person, and the words we send (reasons for games, fan clips, reports; Help's saved answers) | `#rulesr` |
 | **AIPage** | what the AI may do alone (quick calls), what it drafts, what it never does; its limit; this week's spot checks | `#ourai` |
@@ -158,7 +158,7 @@ stateDiagram-v2
   done --> [*]
 ```
 
-Used today by: closing an account for good, a refund that needs Money, a higher AI limit, and turning new sign-ups back on. The rest of the drawing waits for its slices: payday (`#payrun`: "Pay $18,931.14 to 471 people?"), letting a held payout go (`#heldpay`), giving money back on a dispute, closing a month, cashing out Ruken's share, closing many accounts for good, turning buying or payouts back on, a notice to everyone, letting a staff member start and say yes to money, publishing the members' numbers.
+Used today by: closing an account for good, a refund that needs Money, a higher AI limit, and turning new sign-ups or buying back on. The rest of the drawing waits for its slices: payday (`#payrun`: "Pay $18,931.14 to 471 people?"), letting a held payout go (`#heldpay`), giving money back on a dispute, closing a month, cashing out Ruken's share, closing many accounts for good, turning payouts back on, a notice to everyone, letting a staff member start and say yes to money, publishing the members' numbers.
 
 ### A payout that looks wrong
 
@@ -182,7 +182,7 @@ stateDiagram-v2
 
 ### A big switch
 
-On, then "Turn <thing> off?" with a why (ReasonCard), busy, off (and every screen in the members' app that depends on it says so), then turning it back on: asked, second yes, on. Only the owner or a Lead can press one (`.locked` for others). A broken outside service can turn one off by itself and says so on Up now (`.broken`); that part is not built. Of the switches built, only new sign-ups needs the second yes to come back on. The others take one more press.
+On, then "Turn <thing> off?" with a why (ReasonCard), busy, off (and every screen in the members' app that depends on it says so), then turning it back on: asked, second yes, on. Only the owner or a Lead can press one (`.locked` for others). A broken outside service can turn one off by itself and says so on Up now (`.broken`); that part is not built. Of the switches built, only new sign-ups and buying need the second yes to come back on. The others take one more press.
 
 ### A staff member
 

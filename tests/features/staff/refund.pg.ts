@@ -1,9 +1,13 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from "bun:test";
 import type { AccountView, DeskView, RefundView } from "../../../src/features/staff/staff.browser.ts";
+import { fakeRefunds } from "../../../src/features/membership/fake-refunds.ts";
+import { finishRefunds, membershipOf } from "../../../src/features/membership/membership.ts";
+import { membershipRepository } from "../../../src/features/membership/repository.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
 import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { twoPayments } from "../../support/charges.ts";
 import { atWork } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
@@ -11,12 +15,16 @@ import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 const origin = "https://example.test", kai = "k".repeat(24), noor = "n".repeat(24), theo = "t".repeat(24);
 type Staff = Awaited<ReturnType<typeof atWork>>;
 let database: TestDatabase, db: TestDatabase["prisma"], made = 0;
+/** What a press reads and writes through, when that is not the plain database. */
+let through: TestDatabase["prisma"] | undefined;
 
 beforeAll(async () => {
   database = await startTestDatabase();
   db = database.prisma;
-  for (const [id, name] of [[kai, "Kai"], [noor, "Noor"], [theo, "Theo"]] as const)
+  for (const [id, name] of [[kai, "Kai"], [noor, "Noor"], [theo, "Theo"]] as const) {
     await db.user.create({ data: { id, name, email: name + "@example.test", staffAssignments: { create: rolesOf("lead").map(role => ({ role })) } } });
+    await db.membershipCharge.createMany({ data: twoPayments(id) });
+  }
 }, 60_000);
 beforeEach(async () => {
   await db.rateLimit.deleteMany();
@@ -28,6 +36,7 @@ afterAll(async () => { await database?.stop(); });
 const member = async (more: object = {}) => {
   const id = "member" + String(++made).padStart(18, "0");
   await db.user.create({ data: { id, name: "Dana", email: id + "@example.test", ...more } });
+  await db.membershipCharge.createMany({ data: twoPayments(id) });
   return id;
 };
 const order = (id: string, over: object = {}) => ({ payment: "pay-2-" + id, reason: "twice", step: "refund", ...over });
@@ -37,7 +46,7 @@ const event = (staff: Staff, id: string, production: boolean, request?: Request)
 async function press(staff: Staff, id: string, body: object, { key = crypto.randomUUID() as string, from = origin, production = false } = {}) {
   const { POST } = await import("../../../src/routes/api/staff/accounts/[id=id]/refund/+server.ts");
   const request = new Request(origin, { method: "POST", body: JSON.stringify(body), headers: { origin: from, "content-type": "application/json", "Idempotency-Key": key } });
-  const response = await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => POST(event(staff, id, production, request)) });
+  const response = await databasePerRequest(() => through ?? db, () => {})({ event: {} as never, resolve: async () => POST(event(staff, id, production, request)) });
   expect(response.headers.get("cache-control")).toBe("private, no-store");
   const raw = await response.text();
   return { status: response.status, raw, said: (raw ? JSON.parse(raw) : null) as RefundView & { says?: string } };
@@ -51,7 +60,7 @@ async function open(staff: Staff, id: string, production = false) {
 async function answer(staff: Staff, id: string, body: object, production = false) {
   const { PUT } = await import("../../../src/routes/api/staff/asks/[id=id]/+server.ts");
   const request = new Request(origin, { method: "PUT", body: JSON.stringify(body), headers: { origin, "content-type": "application/json" } });
-  const response = await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => PUT(event(staff, id, production, request)) });
+  const response = await databasePerRequest(() => through ?? db, () => {})({ event: {} as never, resolve: async () => PUT(event(staff, id, production, request)) });
   const raw = await response.text(), said = (raw ? JSON.parse(raw) : {}) as { refund?: RefundView; standing?: object | null; says?: string };
   return { status: response.status, raw, ...said };
 }
@@ -115,8 +124,11 @@ it("refunds once however often the same press is sent, and never for a second pe
 
   const other = await member(), lead = await atWork(db, theo, "lead");
   const both = await Promise.all([press(help, other, order(other)), press(lead, other, order(other))]);
-  expect(both.map(({ status }) => status).sort()).toEqual([200, 409]);
-  expect([(await kept(id)).lines.length, (await kept(other)).lines.length]).toEqual([1, 1]);
+  // The second finds it done, or finishes the first one's refund. Either way one payment goes back, once.
+  expect(both.filter(({ status }) => status === 200).length).toBeGreaterThan(0);
+  for (const { status } of both) expect([200, 409]).toContain(status);
+  for (const one of [id, other]) expect((await kept(one)).lines.filter(({ action }) => action === "refund.done")).toHaveLength(1);
+  expect(await db.membershipRefund.count({ where: { userId: { in: [id, other] } } })).toBe(2);
 });
 
 it("lets nobody refund their own account, whatever their job", async () => {
@@ -271,9 +283,118 @@ it("takes only what the card sends, for an account that is there", async () => {
   expect([await kept(id), await kept(gone)]).toEqual([nothing, nothing]);
 });
 
-it("gives nothing back when its line cannot be written", async () => {
-  const id = await member(), help = await atWork(db, kai, "help");
-  await db.$executeRaw`ALTER TABLE "StaffRecord" ADD CONSTRAINT no_more CHECK (false) NOT VALID`;
-  try { await expect(press(help, id, order(id))).rejects.toThrow(); } finally { await db.$executeRaw`ALTER TABLE "StaffRecord" DROP CONSTRAINT no_more`; }
-  expect([await kept(id), (await open(help, id)).last?.id]).toEqual([nothing, "pay-2-" + id]);
+/** Runs some work while no line can be kept, which stops a refund after the provider has answered. */
+async function withoutLines(work: () => Promise<unknown>) {
+  await db.$executeRaw`ALTER TABLE "StaffRecord" ADD CONSTRAINT no_more CHECK (action <> 'refund.done') NOT VALID`;
+  try { await expect(work()).rejects.toThrow(); } finally { await db.$executeRaw`ALTER TABLE "StaffRecord" DROP CONSTRAINT no_more`; }
+}
+/** Runs some work while the provider says no to every payment. The fake says no to one it can't find. */
+async function refusing<T>(work: () => Promise<T>) {
+  through = db.$extends({ query: { membershipCharge: {
+    findFirst: ({ args, query }) => args.where?.providerPaymentId ? Promise.resolve(null) : query(args),
+  } } }) as unknown as typeof db;
+  try { return await work(); } finally { through = undefined; }
+}
+const refunds = (userId: string) => db.membershipRefund.findMany({ where: { userId } });
+const started = (chargeId: string) => db.membershipRefundIntent.findUniqueOrThrow({ where: { chargeId } });
+
+it.each(["the same press", "someone else's press", "the hourly run"])("finishes a refund that stopped half way, as the one who pressed: %s", async who => {
+  const id = await member(), help = await atWork(db, kai, "help"), lead = await atWork(db, theo, "lead"), key = crypto.randomUUID();
+  await withoutLines(() => press(help, id, order(id), { key }));
+  const { id: intent } = await started("pay-2-" + id);
+  expect([await kept(id), await refunds(id)]).toEqual([nothing, []]);
+  expect(await open(lead, id)).toMatchObject({ last: { id: "pay-2-" + id }, step: "refund", given: null });
+  // Their other payment is a second one already.
+  expect((await press(lead, id, second(id, { step: "refund" }))).status).toBe(409);
+  if (who === "the same press") expect((await press(help, id, order(id), { key })).status).toBe(200);
+  else if (who === "someone else's press") expect((await press(lead, id, order(id, { reason: "other" }))).status).toBe(200);
+  else await finishRefunds(fakeRefunds(membershipRepository(db)), membershipRepository(db));
+  expect(await refunds(id)).toMatchObject([{ id: intent, chargeId: "pay-2-" + id, cents: 999 }]);
+  const { lines } = await kept(id);
+  expect(lines.filter(({ action }) => action === "refund.done")).toMatchObject([{ actorId: kai, job: "help", why: "Charged twice", doneAlone: false }]);
+  // Whoever finishes someone else's was told their press goes in the record. It is no second refund.
+  expect(lines.filter(({ action }) => action !== "refund.done")).toMatchObject(who === "someone else's press"
+    ? [{ action: "refund.also", actorId: theo, job: "lead", why: "Something else", detail: { cents: 999, why: "other" } }] : []);
+});
+
+it("keeps a refund the provider refused in the record, and a new press is a new try", async () => {
+  const id = await member(), help = await atWork(db, kai, "help"), key = crypto.randomUUID();
+  await atWork(db, noor, "money");
+  for (let i = 0; i < 2; i++) {
+    const no = await refusing(() => press(help, id, order(id), { key }));
+    expect([no.status, no.said.says]).toEqual([409, "The refund didn't go through. Nothing changed. Try again."]);
+  }
+  const refused = { action: "refund.refused", actorId: kai, job: "help", why: "Charged twice", detail: { cents: 999, why: "twice" } };
+  expect((await kept(id)).lines).toMatchObject([refused]);
+  expect([await refunds(id), await db.membershipRefundIntent.count({ where: { charge: { userId: id } } })]).toEqual([[], 0]);
+  // Nothing went back, so it is no refund in the last 12 months.
+  expect(await open(help, id)).toMatchObject({ last: { id: "pay-2-" + id }, step: "refund", given: null, ask: { state: "refused" } });
+  expect((await press(help, id, order(id))).said.ask).toBeNull();
+  expect((await kept(id)).lines).toMatchObject([refused, { action: "refund.done" }]);
+});
+
+it("tells everyone who pressed for a refund that the provider refused it", async () => {
+  const id = await member(), help = await atWork(db, kai, "help"), lead = await atWork(db, theo, "lead");
+  await withoutLines(() => press(help, id, order(id)));
+  expect((await refusing(() => press(lead, id, order(id)))).status).toBe(409);
+  expect((await kept(id)).lines.map(({ action, actorId }) => [action, actorId]).sort()).toEqual([["refund.refused", kai], ["refund.refused", theo]]);
+});
+
+it.each(["the yes", "the hourly run"])("tells Money and the asker when the provider refuses a payment after a yes: %s", async who => {
+  const id = await member(), help = await atWork(db, kai, "help"), money = await atWork(db, noor, "money"), ask = await asking(help, id);
+  const says = "The payment couldn't go back. Ask again.";
+  if (who === "the yes") {
+    const no = await refusing(() => answer(money, ask, { do: "yes" }));
+    expect([no.status, no.says, no.refund?.ask?.state]).toEqual([409, says, "refused"]);
+  } else {
+    await withoutLines(() => answer(money, ask, { do: "yes" }));
+    const rows = membershipRepository(db);
+    await finishRefunds({ ...fakeRefunds(rows), refund: async () => "refused" }, rows);
+  }
+  const { asks, lines } = await kept(id);
+  expect([asks[0]!.answer, await refunds(id)]).toEqual(["yes", []]);
+  expect(lines.map(({ action }) => action)).toEqual(["refund.done", "refund.ask", "refund.refused"]);
+  expect(lines[2]).toMatchObject({ actorId: noor, job: "money", why: "Charged twice", detail: { cents: 999, why: "twice" } });
+  expect(await open(help, id)).toMatchObject({ step: "ask", ask: { state: "refused", by: null, why: null }, waits: null });
+  // The same yes again says the same, and asks nobody for anything.
+  const again = await answer(money, ask, { do: "yes" });
+  expect([again.status, again.says, await refunds(id)]).toEqual([409, says, []]);
+
+  const next = (await press(help, id, order(id, { step: "ask" }))).said;
+  expect(next.ask?.state).toBe("waiting");
+  expect((await answer(money, next.waits!.id, { do: "yes" })).status).toBe(200);
+  expect(await refunds(id)).toHaveLength(1);
+  expect((await open(help, id)).ask).toBeNull();
+});
+
+it("tells a yes that comes after a no only that it was answered", async () => {
+  const id = await member(), help = await atWork(db, kai, "help"), money = await atWork(db, noor, "money"), ask = await asking(help, id);
+  expect((await answer(money, ask, { do: "no", why: "They used it all month." })).status).toBe(200);
+  expect((await answer(money, ask, { do: "yes" })).says).toBe("Someone already answered this.");
+  expect(await refunds(id)).toEqual([]);
+});
+
+it("finishes a yes that stopped half way when it is pressed again", async () => {
+  const id = await member(), help = await atWork(db, kai, "help"), money = await atWork(db, noor, "money"), ask = await asking(help, id);
+  await withoutLines(() => answer(money, ask, { do: "yes" }));
+  expect([(await kept(id)).asks[0]!.answer, await refunds(id)]).toEqual(["yes", []]);
+  const { id: intent } = await started("pay-2-" + id), again = await answer(money, ask, { do: "yes" });
+  expect([again.status, again.says, again.refund?.last?.id]).toEqual([409, "Someone already answered this.", "pay-1-" + id]);
+  expect(await refunds(id)).toMatchObject([{ id: intent }]);
+  expect((await kept(id)).lines.at(-1)).toMatchObject({ action: "refund.done", actorId: noor });
+});
+
+it("counts the refund a member gave themselves, and ends the membership when staff send this month's back", async () => {
+  const pays = async () => {
+    const id = await member();
+    await db.premiumMembership.create({ data: { userId: id, provider: "fake", providerSubscriptionId: id, plan: "monthly", state: "active", currentPeriodEnd: new Date(Date.now() + 864e5) } });
+    return id;
+  };
+  const own = await pays(), theirs = await pays(), help = await atWork(db, kai, "help");
+  await atWork(db, noor, "money");
+  const root = { auth: { baseURL: origin, secret: "test", production: false }, payments: { webhookSecret: "", apiKey: "", merchantId: "", environment: "" } };
+  expect(await membershipOf(root, membershipRepository(db)).refund(own)).toEqual({ result: { state: "refunded", cents: 999 } });
+  expect(await open(help, own)).toMatchObject({ step: "ask", last: { id: "pay-1-" + own }, given: expect.any(String) });
+  expect((await press(help, theirs, order(theirs))).status).toBe(200);
+  expect(await db.premiumMembership.findUnique({ where: { userId: theirs } })).toMatchObject({ state: "ended" });
 });

@@ -1,21 +1,23 @@
 <!-- Xbox Game Pass full-screen player, entered from the Reels clip. -->
 <script lang="ts">
-  import { onMount, tick, untrack } from "svelte";
+  import { getContext, onMount, tick, untrack } from "svelte";
   import { PAD_MENU } from "../../lib/pad/pad-focus.ts";
   import GamepadKeyboard from "../../lib/ui/GamepadKeyboard.svelte";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
+  import { createAsks } from "./asks.ts";
   import { createBeatReporter } from "./attention.ts";
   import { FIRST_PLACE, type TabPlace } from "./menu-tab.ts";
-  import type { GamePreview, PlayFrom } from "./ports.ts";
+  import type { GameNote, GamePreview, MakeReporter, OwnedExtra, PlayFrom, PlayStore } from "./ports.ts";
   import EdgeTab from "./EdgeTab.svelte";
   import GameFrame from "./GameFrame.svelte";
   import GameLoadingCard, { type Loading } from "./GameLoadingCard.svelte";
   import PlayCard, { type Panel } from "./PlayCard.svelte";
 
   type State = Loading | "playing" | "paused";
-  let { game, frameUrl, session, onback, playFrom, sample }: {
+  let { game, frameUrl, session, onback, playFrom, reporter, sample }: {
     game: GamePreview; frameUrl: string; session: { id: string; token: string }; onback: () => void;
-    playFrom?: PlayFrom;
-    sample?: { state: State; place?: TabPlace; dragging?: boolean; panel?: Panel; muted?: boolean;
+    playFrom?: PlayFrom; reporter?: MakeReporter;
+    sample?: { state: State; place?: TabPlace; dragging?: boolean; panel?: Panel; muted?: boolean; note?: GameNote;
       offline?: boolean; full?: boolean; noControls?: boolean; report?: "busy" | "failed" | "picked" };
   } = $props();
 
@@ -32,7 +34,37 @@
   let attempt = $state(0);
   const active = $derived(now === "playing" || now === "paused");
   let look = () => {};
+  // One note at a time, and only over a game being played: the paused card would cover it.
+  let notes = $state.raw<GameNote[]>(untrack(() => sample?.note ? [sample.note] : []));
+  const note = $derived(now === "playing" ? notes[0] : undefined);
+  let PlayNote = $state.raw<typeof import("./PlayNote.svelte").default>();
+  const tell = (...next: GameNote[]) => { notes = [...notes, ...next]; load(); };
+  const reports = untrack(() => reporter?.(session, next => tell(next)));
+  onMount(() => reports?.close);
 
+  const store = getContext<PlayStore | undefined>("play-store");
+  const asks = createAsks();
+  /** What the game is told. Nothing bought is ever taken away, so it only grows. */
+  let owned = untrack(() => store?.owned ?? []);
+  /** Whether that was read. Until it is, the game is told nothing of it, and what turns up then wasn't bought just now. */
+  let known = untrack(() => !!store?.owned);
+  /** The game has the kit, which has said that it is ready. Only the kit is told what this person owns. */
+  let kit = false;
+  let buying = $state.raw<{ code: string; opened: boolean }>();
+  /** While this holds, a press does nothing: it was meant for the game. */
+  let resting = $state(false);
+  let rest: ReturnType<typeof setTimeout> | undefined;
+  /** The finger or button that is down went down while presses rested, so letting it go presses nothing either. */
+  let early = false;
+  const REST_MS = 1000;
+  /** A mouse that only moves counts as steering for this long after the card opens. A hand that rests on it may never lie still. */
+  const MOVES_MS = 3000;
+  let openedAt = 0;
+
+  /** Fetched with the first note, when the connection has just brought it. If it doesn't come, the next note asks again. */
+  function load() {
+    if (!PlayNote) void import("./PlayNote.svelte").then(file => { PlayNote = file.default; }, () => {});
+  }
   function start() {
     if (loaded && !moving && now === "getting-ready") {
       now = "playing";
@@ -47,7 +79,7 @@
   }
   function retry() {
     attempt++;
-    loaded = ready = false;
+    loaded = ready = kit = false;
     now = "getting-ready";
   }
   function restart() {
@@ -55,20 +87,27 @@
     restarting = true;
     retry();
   }
-  function onready() {
-    ready = true;
-    if (muted) frame?.send({ type: "ruken:mute", muted });
+  function onready(sound?: boolean) {
+    // The kit always says whether its game takes sound, and keeps what the game reports until it is answered. A ready
+    // without `sound` comes from a game made without the kit: it takes sound, and hears of it once it isn't as the game began.
+    ready ||= sound ?? true;
+    kit ||= sound !== undefined;
+    if (muted || sound !== undefined) frame?.send({ type: "ruken:mute", muted });
+    if (known && sound !== undefined) frame?.send({ type: "ruken:owned", codes: owned });
     if (now === "paused") frame?.send({ type: "ruken:pause" });
   }
   function mute() {
     muted = !muted;
     frame?.send({ type: "ruken:mute", muted });
   }
-  function open(place: TabPlace) {
-    side = place.side;
+  function pause() {
     now = "paused";
     look();
     frame?.send({ type: "ruken:pause" });
+  }
+  function open(place: TabPlace) {
+    side = place.side;
+    pause();
   }
   async function keep() {
     now = "playing";
@@ -76,8 +115,93 @@
     await tick();
     frame?.takeFocus();
   }
+  // --- Buying (spec slice 9, section 5) ---
+
+  function own(extras: OwnedExtra[], isNew: boolean) {
+    const fresh = extras.filter(({ code }) => !owned.includes(code));
+    // Owning nothing is worth saying once, when it is first known.
+    if (!fresh.length && isNew) return;
+    owned = [...owned, ...fresh.map(({ code }) => code)];
+    if (kit) frame?.send({ type: "ruken:owned", codes: owned });
+    if (isNew) tell(...fresh.map(({ name }) => ({ kind: "owned", name }) as const));
+  }
+  /** Reads what this person owns again. It finds a payment whose answer was lost. */
+  async function recheck() {
+    if (!store?.there) return;
+    const extras = await store.read(), before = known;
+    known = true;
+    own(extras, before);
+  }
+  async function ask(code: string) {
+    const free = () => now === "playing" && !!store?.there && !owned.includes(code);
+    if (!await asks.take(free, async () => { await recheck(); return store!.mayOpen(code); })) return;
+    buying = { code, opened: true };
+    openedAt = performance.now();
+    pause();
+    frame?.send({ type: "ruken:buy-card", open: true });
+    hold();
+  }
+  /** The card has gone: closed, or paid. A card the game opened gives way to the game, and so does one that was paid. */
+  async function endBuy(bought?: OwnedExtra) {
+    const { code, opened } = buying ?? {};
+    buying = undefined;
+    resting = early = false;
+    asks.quiet();
+    if (opened) frame?.send({ type: "ruken:buy-card", open: false });
+    if (bought) own([bought], true);
+    if (opened || bought) await keep();
+    if (bought) return;
+    await recheck().catch(() => {});
+    // A payment whose answer was lost may turn out to be paid, and then it wasn't a no.
+    if (opened && !owned.includes(code!)) asks.closed();
+  }
+  /** A game can put the card where someone is pressing or steering already. So nothing on it can be pressed until a second has
+   * passed in which no finger, key or gamepad did anything. */
+  function hold() {
+    resting = true;
+    clearTimeout(rest);
+    rest = setTimeout(() => { resting = false; }, REST_MS);
+  }
+  // What someone does in that second goes on as ever, and starts it again. A held key or direction repeats, and a gamepad's moves
+  // come as arrow keys. Escape closes the card, so it doesn't count.
+  $effect(() => {
+    if (!resting) return;
+    const events = new AbortController();
+    const steer = (event: Event) => {
+      if (event instanceof KeyboardEvent ? event.key === "Escape" : event instanceof PointerEvent && !event.buttons && performance.now() - openedAt > MOVES_MS) return;
+      hold();
+    };
+    for (const type of ["keydown", "pointerdown", "pointermove", "touchmove"])
+      window.addEventListener(type, steer, { capture: true, passive: true, signal: events.signal });
+    return () => events.abort();
+  });
+  function press(event: MouseEvent) {
+    // A key's click and a gamepad's come with no pointer, and `detail` 0.
+    if (!resting && !(early && event.detail)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    // That finger has pressed. A screen reader's click can come with a `detail` and no finger before it.
+    early = false;
+    if (resting) hold();
+  }
+  /** What had the focus last in a card. */
+  let used: HTMLElement | undefined;
+  /** A paused game is inert, and may still take the focus by itself, and the keys with it. The card on top takes it back, where it was. */
+  function reclaim({ target }: Event) {
+    if (target instanceof HTMLElement && target.closest("dialog[open]")) used = target;
+    const taken = () => now === "paused" && document.activeElement?.matches("iframe");
+    // The browser says who has it only once this event is over.
+    setTimeout(() => {
+      if (!taken()) return;
+      const card = [...document.querySelectorAll<HTMLElement>("dialog[open]")].at(-1);
+      if (used && card?.contains(used)) giveFocus(used, { preventScroll: true });
+      // It may be shut away by now.
+      if (taken()) giveFocus(card, { preventScroll: true });
+    });
+  }
+
   function menu() {
-    if (document.documentElement.dataset.padKeys) return;
+    if (buying || document.documentElement.dataset.padKeys) return;
     if (now === "playing" && tab) open(tab.position());
     else if (now === "paused") void keep();
   }
@@ -92,8 +216,18 @@
   }
 
   onMount(() => {
-    const connection = () => offline = !navigator.onLine;
-    const screen = () => full = !!document.fullscreenElement;
+    if (sample?.note) load();
+    const connection = () => {
+      offline = !navigator.onLine;
+      if (!offline) void recheck().catch(() => {});
+    };
+    const screen = () => {
+      full = !!document.fullscreenElement;
+      // A paused game that fills the screen would lie over the card, and a press on it would go through to the card.
+      if (now !== "paused" || !document.fullscreenElement?.matches("iframe")) return;
+      hold();
+      void document.exitFullscreen().catch(() => {});
+    };
     canFull = sample ? !sample.noControls : !!document.fullscreenEnabled;
     full = sample?.full ?? !!document.fullscreenElement;
     offline = sample?.offline ?? !navigator.onLine;
@@ -109,6 +243,7 @@
     window.addEventListener(PAD_MENU, menu, options);
     document.addEventListener("fullscreenchange", screen, options);
     if (sample) return () => events.abort();
+    if (!known || !store?.words) void recheck().catch(() => {});
 
     let stopped = false;
     const report = createBeatReporter(performance.now(), async attentive => {
@@ -132,20 +267,33 @@
   });
 </script>
 
-<main data-play-screen="" data-pad-menu="" data-state={now} data-moving={moving ? "yes" : "no"}>
+<svelte:window onclickcapture={press} onpointerdowncapture={() => { early = resting; }} onblur={reclaim} onfocusin={reclaim} />
+{#snippet extras()}
+  {@render store?.list({ read: recheck, onbuy: code => { buying = { code, opened: false }; } })}
+{/snippet}
+<main data-play-screen="" data-pad-menu="" data-state={now} data-moving={moving ? "yes" : "no"}
+  data-buying={buying && (resting ? "resting" : "open")}>
   {#if sample && active}
     <video muted autoplay playsinline loop src={game.clips[0]?.src} aria-hidden="true"></video>
   {:else if !sample && (active || now === "getting-ready")}
     {#key attempt}
       <GameFrame bind:this={frame} {frameUrl} title={game.name} paused={now === "paused"}
-        {onready} onloaded={() => { loaded = true; start(); }} onfailed={fail} />
+        {onready} onearn={reports?.earn} onsay={reports?.say} onbuy={ask} onloaded={() => { loaded = true; start(); }} onfailed={fail} />
     {/key}
   {/if}
+  <!-- Here from the start and empty: a screen reader says only what comes into a line it knows. It stands before the tab, which is
+       drawn over the note. -->
+  <div role="status">
+    {#if PlayNote}<PlayNote {note} stays={!!sample?.note} ongone={() => { notes = notes.slice(1); }} />{/if}
+  </div>
   {#if now === "playing"}
     <EdgeTab bind:this={tab} initial={sample?.place} dragging={sample?.dragging} onopen={open} />
   {:else if now === "paused"}
-    <PlayCard {game} {side} {muted} {ready} {offline} {canFull} {full} initial={sample?.panel} sample={sample?.report}
-      onfull={fullscreen} onmute={mute} onkeep={keep} {onback} onrestart={restart} />
+    {#if !buying?.opened}
+      <PlayCard {game} {side} {muted} {ready} {offline} {canFull} {full} initial={sample?.panel} sample={sample?.report}
+        shop={store?.words && { ...store.words, list: extras, onwhole: store.whole }}
+        onfull={fullscreen} onmute={mute} onkeep={keep} {onback} onrestart={restart} />
+    {/if}
     <GamepadKeyboard />
   {:else}
     {#key now}
@@ -156,11 +304,14 @@
       </div>
     {/key}
   {/if}
+  {#if buying && store}{@render store.card({ ...buying, onbought: endBuy, onclose: () => endBuy() })}{/if}
 </main>
 <style>
   main, .entry, video { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
   main { position: fixed; background: var(--felt-deep); }
   video { object-fit: cover; }
+  /* Looks as dead as it is, for the second in which a press does nothing. */
+  main[data-buying="resting"] :global(dialog .button) { opacity: .45; }
   .moving { animation: grow var(--move-card) var(--move-ease); }
   .clip { transform-origin: top left; }
   @keyframes grow { from { transform: var(--from, scale(.85)); border-radius: var(--radius-card); } }

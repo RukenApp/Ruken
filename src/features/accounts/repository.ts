@@ -941,7 +941,8 @@ function removedGames(makerUserId: string) {
 /**
  * Marks this person's games as leaving, under their locks and before any file is deleted, and answers the public id of each that is
  * off Ruken. One of those has no live files from now on, so taking back its take-down can't put it up again. And nothing that waits
- * for staff can be let in, so `waiting` answers the folder of each version that only waits on a live game.
+ * for staff, an extra or an achievement included, can be let in, so `waiting` answers the folder of each version that only waits on
+ * a live game.
  */
 export async function leaveGames(tx: Prisma.TransactionClient, userId: string) {
   // In the order a decision day takes them.
@@ -949,6 +950,9 @@ export async function leaveGames(tx: Prisma.TransactionClient, userId: string) {
   const removed = removedGames(userId);
   await tx.game.updateMany({ where: removed, data: { livePullId: null } });
   await tx.game.updateMany({ where: { makerUserId: userId, pendingSince: { not: null } }, data: { pendingSince: null } });
+  const back = { where: { state: "waiting" as const, game: { makerUserId: userId } }, data: { state: "draft" as const } };
+  await tx.extraDraft.updateMany(back);
+  await tx.achievementDraft.updateMany(back);
   const games = await tx.game.findMany({
     where: { makerUserId: userId }, select: { state: true, publicId: true, livePullId: true, pendingPullId: true },
   });
@@ -962,32 +966,39 @@ export async function leaveGames(tx: Prisma.TransactionClient, userId: string) {
 const keyed = { select: { key: true } };
 const pictured = {
   id: true, bannerKey: true, heldBannerKey: true, clips: keyed, heldClips: keyed, pictures: keyed, heldPictures: keyed,
-  updates: { select: { waiting: true, pictureKey: true, heldPictureKey: true } },
+  updates: { select: { waiting: true, pictureKey: true, heldPictureKey: true } }, extras: { select: { pictureKey: true } },
 } satisfies Prisma.GameSelect;
 type Pictured = Prisma.GameGetPayload<{ select: typeof pictured }>;
 type Keys = (string | null)[];
 /** The files a game shows, and those that only wait on it. */
 const shownOn = (game: Pictured): Keys => [game.bannerKey, ...[...game.clips, ...game.pictures].map(row => row.key),
-  ...game.updates.map(update => update.waiting ? null : update.pictureKey)];
+  ...game.updates.map(update => update.waiting ? null : update.pictureKey), ...game.extras.map(extra => extra.pictureKey)];
 const waitingOn = (game: Pictured): Keys => [game.heldBannerKey, ...[...game.heldClips, ...game.heldPictures].map(row => row.key),
   ...game.updates.flatMap(update => [update.heldPictureKey, update.waiting ? update.pictureKey : null])];
 
-/** The files that only wait on this person's live games: nothing up, no other game and no case of a locked file names one. */
+/**
+ * The files that only wait on this person's live games, and the pictures of those games' extra drafts. None is up, on another game
+ * or in a case of a locked file: a change to an extra that keeps its picture has the accepted one's key.
+ */
 async function heldFiles(prisma: AccountDatabase, makerUserId: string) {
   const live = await prisma.game.findMany({ where: { makerUserId, state: "live" }, select: pictured });
+  const ids = live.map(game => game.id);
+  const drafts = await prisma.extraDraft.findMany({ where: { gameId: { in: ids } }, select: { pictureKey: true } });
   const held = [...new Set(live.flatMap(waitingOn))].filter(key => key !== null);
-  if (!held.length) return [];
-  const named = { in: held }, some = { some: { key: named } };
-  const others = await prisma.game.findMany({ select: pictured, where: { id: { notIn: live.map(game => game.id) }, OR: [
+  const drafted = [...new Set(drafts.map(draft => draft.pictureKey))].filter(key => key !== null);
+  if (!held.length && !drafted.length) return { heldKeys: [], draftKeys: [] };
+  const named = { in: [...held, ...drafted] }, some = { some: { key: named } };
+  const others = await prisma.game.findMany({ select: pictured, where: { id: { notIn: ids }, OR: [
     { bannerKey: named }, { heldBannerKey: named }, { clips: some }, { heldClips: some }, { pictures: some }, { heldPictures: some },
-    { updates: { some: { OR: [{ pictureKey: named }, { heldPictureKey: named }] } } },
+    { updates: { some: { OR: [{ pictureKey: named }, { heldPictureKey: named }] } } }, { extras: { some: { pictureKey: named } } },
   ] } });
+  const otherDrafts = await prisma.extraDraft.findMany({ where: { gameId: { notIn: ids }, pictureKey: named }, select: { pictureKey: true } });
   const cases = await prisma.childSafetyCase.findMany({
     where: { OR: [{ key: named }, { lockedKey: named }] }, select: { key: true, lockedKey: true },
   });
   const used = new Set([...live.flatMap(shownOn), ...others.flatMap(game => [...shownOn(game), ...waitingOn(game)]),
-    ...cases.flatMap(found => [found.key, found.lockedKey])]);
-  return held.filter(key => !used.has(key));
+    ...otherDrafts.map(draft => draft.pictureKey), ...cases.flatMap(found => [found.key, found.lockedKey])]);
+  return { heldKeys: held.filter(key => !used.has(key)), draftKeys: drafted.filter(key => !used.has(key)) };
 }
 
 export async function accountFiles(prisma: AccountDatabase, userId: string) {
@@ -998,7 +1009,7 @@ export async function accountFiles(prisma: AccountDatabase, userId: string) {
   });
   return {
     checkedKeys: checks.map(check => check.key),
-    photoKey: page?.photoKey, bannerKey: page?.extra?.bannerKey, heldKeys: await heldFiles(prisma, userId),
+    photoKey: page?.photoKey, bannerKey: page?.extra?.bannerKey, ...await heldFiles(prisma, userId),
   };
 }
 
@@ -1022,6 +1033,8 @@ export function finishDeletion(prisma: AccountDatabase, id: string, userId: stri
     });
     const posts = await lockPostsOf(tx, userId);
     // Staff decide about a game with its row locked, and then answer its maker's ask and take its held clips. Keep that order here.
+    // The last write below changes the account's unique columns, which waits for every row being added that names the person. So
+    // whoever adds a row that names a game and its maker, as a sale does, locks the game first too.
     await tx.$queryRaw`SELECT id FROM "Game" WHERE "makerUserId" = ${userId} ORDER BY id FOR UPDATE`;
     // Staff can take a live game down after the games were marked, and then its files are still there. The next run deletes them.
     const off = await tx.game.findMany({ where: removed, select: { publicId: true } });
@@ -1071,6 +1084,11 @@ export function finishDeletion(prisma: AccountDatabase, id: string, userId: stri
     await tx.computerSignIn.deleteMany({ where: { userId } });
     await tx.ageCheckAttempt.deleteMany({ where: { userId } });
     await tx.playerAchievement.deleteMany({ where: { userId } });
+    await tx.playerStat.deleteMany({ where: { userId } });
+    await tx.playerEvent.deleteMany({ where: { userId } });
+    // A `paying` one stays, because its payment may still land, and a `paid` one is what its sale points at. Buying moves a
+    // checkout on only while it holds the account, which this has held since the claim.
+    await tx.extraCheckout.deleteMany({ where: { userId, state: { in: ["open", "closed"] } } });
     await tx.gamePicture.deleteMany({ where: { game: removed } });
     await tx.gameClip.deleteMany({ where: { game: removed } });
     await tx.account.deleteMany({ where: { userId } });
@@ -1105,6 +1123,12 @@ export function finishDeletion(prisma: AccountDatabase, id: string, userId: stri
     // days of the wait, and goes only here.
     await tx.pageReport.deleteMany({ where: { OR: [{ userId }, { pageUserId: userId }] } });
     await tx.makerPage.deleteMany({ where: { userId } });
+    // Buyers keep what they bought, and nothing new is sold with nobody to pay. This comes before the games change hands.
+    const theirs = { game: { makerUserId: userId } };
+    await tx.extraDraft.deleteMany({ where: theirs });
+    await tx.achievementDraft.deleteMany({ where: theirs });
+    await tx.gameExtra.updateMany({ where: { ...theirs, offAt: null }, data: { offAt: now } });
+    await tx.gameSignal.updateMany({ where: theirs, data: { stopped: true } });
     await takeGamesOff(tx, userId);
     await forgetCodes(tx, { userId, email, phoneNumber }, secret);
     await tx.user.update({

@@ -1,0 +1,66 @@
+[
+  {
+    "id": "achievements",
+    "browser": "List what players can earn in a game, and how many of them have each one",
+    "command": "achievements",
+    "mcp": "list_achievements",
+    "endpoint": "GET /api/v1/games/<game>/achievements",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "achievements-add",
+    "browser": "Add an achievement. Say how to earn it in up to 80 letters, and if it is a secret until a player earns it. Its code, like coin-keeper, comes from its name unless you give one",
+    "command": "achievements add",
+    "mcp": "add_achievement",
+    "endpoint": "POST /api/v1/games/<game>/achievements",
+    "actions": [
+      "api/make/[game]/achievements#POST"
+    ],
+    "built": true
+  },
+  {
+    "id": "achievements-change",
+    "browser": "Change an achievement. Players keep the one that is out until the change is checked. A new code works until it is first sent for a check",
+    "command": "achievements change",
+    "mcp": "change_achievement",
+    "endpoint": "PATCH /api/v1/games/<game>/achievements/<code>",
+    "actions": [
+      "api/make/[game]/achievements/[award=id]#PATCH"
+    ],
+    "built": true
+  },
+  {
+    "id": "achievements-send",
+    "browser": "Send a new achievement, or the change to one that is out, for a check by a person at Ruken. It needs how to earn it, and its game sent first. Changing it while it waits takes it back. If Ruken doesn't take achievements yet, it says so and nothing changes",
+    "command": "achievements send",
+    "mcp": "send_achievement",
+    "endpoint": "POST /api/v1/games/<game>/achievements/<code>/state",
+    "actions": [
+      "api/make/[game]/achievements/[award=id]/state#POST"
+    ],
+    "built": true
+  },
+  {
+    "id": "achievements-retire",
+    "browser": "Retire an achievement for good. Players who have it keep it, and nobody new can earn it. Set confirm to its code",
+    "command": "achievements retire",
+    "mcp": "retire_achievement",
+    "endpoint": "POST /api/v1/games/<game>/achievements/<code>/state",
+    "actions": [
+      "api/make/[game]/achievements/[award=id]/state#POST"
+    ],
+    "built": true
+  },
+  {
+    "id": "achievements-remove",
+    "browser": "Delete a new achievement, or the change to one that is out",
+    "command": "achievements remove",
+    "mcp": "remove_achievement",
+    "endpoint": "DELETE /api/v1/games/<game>/achievements/<code>",
+    "actions": [
+      "api/make/[game]/achievements/[award=id]#DELETE"
+    ],
+    "built": true
+  }
+]

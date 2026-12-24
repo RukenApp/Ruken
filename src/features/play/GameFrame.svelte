@@ -6,9 +6,9 @@
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
-  let { frameUrl, title, paused, onready, onloaded, onfailed }: {
+  let { frameUrl, title, paused, onready, onearn, onsay, onbuy, onloaded, onfailed }: {
     frameUrl: string; title: string; paused: boolean;
-    onready: () => void; onloaded: () => void; onfailed: () => void;
+    onready: (sound?: boolean) => void; onearn?: (code: string) => void; onsay?: (code: string, stat?: number) => void; onbuy?: (code: string) => void; onloaded: () => void; onfailed: () => void;
   } = $props();
   let frame = $state<HTMLIFrameElement>();
   let mounted = $state(false);
@@ -16,10 +16,8 @@
   let loaded = false;
   const abort = new AbortController();
 
-  function bridge() {
-    return frame?.contentWindow && gameBridge(frameUrl, frame.contentWindow);
-  }
-  export function send(command: GameCommand) { bridge()?.send(command); }
+  const bridge = $derived(frame?.contentWindow ? gameBridge(frameUrl, frame.contentWindow) : undefined);
+  export function send(command: GameCommand) { bridge?.send(command); }
   export function takeFocus() { giveFocus(frame); }
   export function attending() {
     const box = frame?.getBoundingClientRect();
@@ -29,9 +27,14 @@
     };
   }
   function message(event: MessageEvent) {
-    if (!bridge()?.ready(event)) return;
+    const said = bridge?.read(event);
+    if (said?.type === "ruken:achievement") onearn?.(said.code);
+    if (said?.type === "ruken:event") onsay?.(said.code);
+    if (said?.type === "ruken:stat") onsay?.(said.code, said.value);
+    if (said?.type === "ruken:buy") onbuy?.(said.code);
+    if (said?.type !== "ruken:ready") return;
     ready = true;
-    onready();
+    onready(said.sound);
   }
   async function load() {
     if (loaded) return;

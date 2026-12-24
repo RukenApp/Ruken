@@ -9,9 +9,9 @@ it("keeps adult links for adults and hides 16+ from younger teens", () => {
   expect(visibleAges({ ageBand: "adult" })).toEqual([...visibleAges(null), "age_18"]);
 });
 it("withholds hidden words until earned and rarity until the 50th player", () => {
-  const row = { hidden: true, title: "Secret", description: "Find a star." };
-  expect(achievement(row, false, 3, 49)).toEqual({ title: null, description: null, percent: null, earned: false });
-  expect(achievement(row, true, 3, 50)).toEqual({ title: row.title, description: row.description, percent: 6, earned: true });
+  const row = { hidden: true, retired: false, title: "Secret", description: "Find a star." };
+  expect(achievement(row, false, 3, 49)).toEqual({ title: null, description: null, percent: null, earned: false, retired: false });
+  expect(achievement(row, true, 3, 50)).toEqual({ title: row.title, description: row.description, percent: 6, earned: true, retired: false });
 });
 it("labels the entire clip in minutes and seconds", () => {
   expect(duration(61500)).toBe("1:02");

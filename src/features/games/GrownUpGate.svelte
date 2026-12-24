@@ -5,10 +5,12 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
   import type { Gate, Mark } from "./page.ts";
-  let { marks, initial = "start", onclose, onplay }: {
-    marks: Mark[]; initial?: Gate; onclose?: () => void; onplay?: () => void;
-  } = $props();
   const words = getWords(), w = words.ageCheck;
+  let { marks, initial = "start", next, go = words.play.play, onclose, onplay }: {
+    marks: Mark[]; initial?: Gate; onclose?: () => void; onplay?: () => void;
+    /** Where the check comes back to, when that isn't this page, and what its last button then says. */
+    next?: string; go?: string;
+  } = $props();
   let stage = $state<Gate>("start");
   let pending: AbortController | undefined;
   $effect(() => {
@@ -23,7 +25,7 @@
     try {
       const response = await fetch("/api/accounts/age-check/start", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ next: location.pathname + "?checked=1" }),
+        body: JSON.stringify({ next: next ?? location.pathname + "?checked=1" }),
         signal: AbortSignal.any([abort.signal, AbortSignal.timeout(WAIT_BUDGET_MS)]),
       });
       if (!response.ok) throw new Error();
@@ -51,7 +53,7 @@
   {#snippet actions()}
     <div class="choices">
       {#if stage === "passed"}
-        <Button wide data-pad-first="" onclick={onplay}>{words.play.play}</Button>
+        <Button wide data-pad-first="" onclick={onplay}>{go}</Button>
       {:else}
         <Button wide data-pad-first="" state={stage === "waiting" ? "busy" : "rest"} busyWord={words.common.loading} onclick={start}>
           {stage === "start" ? w.start : words.common.tryAgain}

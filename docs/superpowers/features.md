@@ -156,6 +156,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - `tests/journeys/feed.pw.ts` › `Back during route resolution reveals the shared game instead of Fresh`
 - `tests/journeys/feed.pw.ts` › `Back restores the visible clip after swiping through a shared game feed`
 - `tests/journeys/game-page.pw.ts` › `sign-in keeps the interrupted Play or Share destination`
+- `tests/journeys/age-check.pw.ts` › `the age check goes back to the game or the extra it was asked for, and nowhere else`
 - `tests/journeys/age-check.pw.ts` › `the waiting age check keeps keyboard focus across a poll and shows the result in place`
 
 ## Membership at $0 (slice 3)
@@ -547,7 +548,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/staff/set-up.pw.ts` › `the owner sets away mode`
 - The Owner room is the Owner's alone: a Lead's ask for a higher AI limit, lost phones nobody else can reset, who does what, and each outside service as set up or not, never with its key. The Desk tells the Owner about staff sign-ins, lock-outs and anyone at 30 looks at personal details in an hour: `tests/features/staff/owner.pg.ts`. A Lead's ask is held by `tests/features/staff/our-ai.pg.ts`, and giving a room by `tests/stories/owner.pw.ts`.
 - `tests/journeys/staff/set-up.pw.ts` › `a Lead turns the AI game checker off and on again`
-- Set up turns joining, sending games, the AI game checker, the AI's send-backs and its hiding of reported posts off for everyone with a reason, and back on with one more press. Joining comes back only with a second yes, asked for in Set up and answered there or on the Desk: `tests/features/staff/switches.pg.ts` and `tests/stories/set-up.pw.ts`.
+- Set up turns joining, sending games, the AI game checker, the AI's send-backs and its hiding of reported posts off for everyone with a reason, and back on with one more press. Joining, and buying since Slice 9, come back only with a second yes, asked for in Set up and answered there or on the Desk: `tests/features/staff/switches.pg.ts` and `tests/stories/set-up.pw.ts`.
 - With joining off, the sign-up card says so, for someone who has their code too. With new games off, nobody sends a game or a new version from Studio, the API, `npx ruken` or an AI tool, and a send that is still fetching files stops too: `tests/features/staff/switches.pg.ts`, `tests/features/gamefiles/pull.pg.ts` and `tests/api/v1-cli.pg.ts`. An unchanged game can still be put back, and a maker can still ask us to look again.
 - Is everything working says how each part of Ruken is by the kind of service that answers, and never a key: `tests/features/staff/ask-rooms.test.ts`.
 
@@ -579,6 +580,132 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - Each link in Child safety says what it opens: `tests/stories/child-safety.pw.ts`.
 - A preview has a refund that waits for Money, on Test Case Reported: `tests/scripts/seed.pg.ts`.
 - Privacy, Cookies and Terms keep their words. Gate 6 still needs the owner's reading of the lines Slices 7 and 8 propose, and of the live lines Slice 8 made untrue, before the dates change. Both lists are in the [Slice 8 spec](specs/2026-12-21-slice-8-staff-design.md#gate-6-hand-back-for-the-owner).
+
+## Store (slice 9)
+
+### D. The store on the game page
+
+- `tests/journeys/store/store.pw.ts` › `a game's extras and season pass show with their prices`
+- `tests/journeys/store/store.pw.ts` › `a season that ended says so`
+- `tests/journeys/store/store.pw.ts` › `a game with nothing to sell has no store on its page`
+- What is on sale, what Buy does for each person, and what the tile and the page say: `tests/features/store/shop.test.ts`.
+- Age, a block, a game that left, one query, and no trace of a store while buying is off: `tests/features/store/store.pg.ts`.
+- Every state at the four layouts: the stories of `Games/Store`, checked by `tests/stories/store.pw.ts` and the catalogue.
+
+### E1. Buying: the server
+
+- Nobody is charged twice, or charged without the extra, or given it unpaid, whatever the provider answers and in which order, with two tabs, a new price, a leaving buyer or maker, and two makers buying from each other at once: `tests/features/store/buying.pg.ts`.
+- No lock is held while the provider is asked, and nothing at all is written while buying is off. The same file.
+- Whatever ends or changes between opening a checkout and starting its payment stops it, and a payment already started is finished. The same file.
+- Who may ask, from where and in what shape, and that no price is taken: `tests/features/store/buy-route.test.ts`.
+
+### E2. Buying: the card
+
+- `tests/journeys/store/buy.pw.ts` › `a member buys an extra once`
+- `tests/journeys/store/buy.pw.ts` › `a payment whose answer was lost is there after a reload, and is paid once`
+- `tests/journeys/store/buy.pw.ts` › `a payment goes on when Back leaves its page, and the extra is there`
+- `tests/journeys/store/buy.pw.ts` › `a second tab pays while the first one's press is on its way, and it is paid once`
+- `tests/journeys/store/buy.pw.ts` › `a declined card takes nothing and can be tried again`
+- `tests/journeys/store/buy.pw.ts` › `a card stays when the store behind it doesn't load, and pays once it does`
+- `tests/journeys/store/buy.pw.ts` › `a signed-out person signs in and comes back to the store`
+- `tests/journeys/store/buy.pw.ts` › `an extra is bought with keys alone`
+- `tests/journeys/store/buy.pw.ts` › `an extra is bought with a gamepad`
+- Every state at the four layouts, a double press, a lost or refused answer, a new price that is read slowly or not at all, Back, crypto on this device and by scan, the maker's test, and the age check's way back: the stories of `Games/Buy`, checked by `tests/stories/buy.pw.ts` and the catalogue.
+- The machine against its drawing: `tests/lib/machines/arrows.test.ts`. A payment that was started or pressed, as the store reads it, and what an age check that came back said: `tests/features/store/store.pg.ts`. Join's way back: `tests/features/membership/routes.test.ts` and `next.test.ts`.
+
+### H. What you own
+
+- `tests/journeys/you/owned.pw.ts` › `what you own lists each extra, also of a game that left`
+- Everything a person bought, for them alone, also when the game, its maker or the extra is gone, when they blocked the maker and while buying is off. A game above their age waits until they are older, and the list says that something does. Someone who owns nothing sees no trace of it until buying opens: `tests/features/you/owned.pg.ts`.
+- Each state, and the list at the four layouts: the stories of `Accounts/Settings/You`, checked by `tests/stories/you.pw.ts` and the catalogue.
+
+### K1. Making extras in the terminal and the API
+
+- No journey changes: Studio's room comes with K2. A maker lists, adds, changes, takes out, puts back and deletes extras, and sends them for a check, with `npx ruken extras`, its AI tools and the API: `tests/api/v1-cli.pg.ts` and `tests/packages/ruken-parity.test.ts`.
+- Only for their own game, 20 at most, one code each also when two are added at once, and a change stays beside what players see: `tests/features/store/making.pg.ts`.
+- Every picture is cleaned. One that waits is for its maker and staff only, and an accepted one is for all. The same file.
+
+### L1. Making achievements in the terminal and the API
+
+- No journey changes: Studio's room comes with L2. A maker lists, adds, changes, retires and deletes achievements, and sends them for a check, with `npx ruken achievements`, its AI tools and the API. Retiring asks for its code first. In production none is sent until Privacy covers what players earn, and Ruken says so: `tests/api/v1-cli.pg.ts` and `tests/packages/ruken-parity.test.ts`.
+- Only for their own game, 100 at most besides retired ones, one code each among new, live and retired ones, and a change stays beside what players see. An answer that is what is there already saves nothing, so one that waits keeps its place. Whoever earned a retired one keeps it, and nobody new can earn it: `tests/features/kit/making.pg.ts`.
+
+### M1a. The answer about an extra or an achievement
+
+- No journey changes: the case and its press come with M1b. What waits is listed the oldest first, a yes puts it out at once and a no goes back with its reasons, each with one line in the record or not at all: `tests/features/checks/listings.pg.ts`.
+- An old version, one its maker took back, a second person's answer and a person's own are refused, and nothing changes. The same file. The reasons: `tests/features/checks/listings.test.ts`. What the record says: `tests/features/staff/record-lines.test.ts`.
+
+### J. Leaving
+
+- No journey changes. Of a buyer who leaves, only their sales and what may still be paid are kept, and those name nothing but the emptied account: `tests/features/accounts/store-purge.pg.ts`.
+- A maker who leaves has every extra taken out of the store, and no draft or unaccepted picture is left. Buyers keep what they bought. The same file.
+- A payment, a refusal, a page edit or a yes from staff at the same moment as the deletion waits its turn, and none is lost. The same file.
+
+### C. The kit
+
+- A game's one script line gives it Sound, Pause and Restart: `tests/journeys/store/kit.pw.ts` › `a game loads the kit from Ruken's address and its Sound button works`
+- `tests/journeys/store/kit.pw.ts` › `a game that never took sound shows no Sound button`
+- `tests/journeys/store/kit.pw.ts` › `a game made without the kit still has its Sound button, and is told only what changed`
+- `tests/journeys/store/kit.pw.ts` › `a game that says too much at once is heard 20 times`
+- `tests/journeys/store/kit.pw.ts` › `a game still plays when the kit can't be loaded`
+- What a game may say to Ruken, how often, and what is dropped: `tests/features/play/bridge.test.ts`. The kit itself, in Ruken and outside it: `tests/features/play/kit.test.ts`.
+- The file check lets the kit's own address through and no other: `tests/features/gamefiles/scan.test.ts`.
+- `tests/journeys/site/store-budget.pw.ts` › `the game page's script stays within its limit`
+- `tests/journeys/site/store-budget.pw.ts` › `the play page's script stays within its limit`
+
+### F. Achievements a game reports
+
+- A game says one, a lost connection holds it back, and it counts once: `tests/journeys/store/achievements.pw.ts` › `a game reports an achievement and the note shows once`
+- `tests/journeys/store/achievements.pw.ts` › `a retired achievement stays with those who earned it`
+- One that is sent after the game is closed: `tests/journeys/store/achievements.pw.ts` › `an achievement a lost connection held back is sent after the game is closed`
+- The Studio's own play page: `tests/journeys/store/achievements.pw.ts` › `a maker who tries their own game sees the note, and nothing is kept`
+- Whose play it is, what is kept, and the number from the 50th player on: `tests/features/kit/reports.pg.ts`. What the address refuses: `tests/features/kit/reports.test.ts`.
+- What the page sends, keeps and sends again: `tests/features/kit/reporter.test.ts`. Where the note stands, the empty line the first one comes into, two in turn, and one that waits while the game is paused: `tests/stories/play-note.pw.ts`.
+
+### G. Buying from inside a game
+
+- `tests/journeys/store/extras-playing.pw.ts` › `an extra bought while playing unlocks in the game`
+- `tests/journeys/store/extras-playing.pw.ts` › `a game opens the buy card and only the person can pay`
+- `tests/journeys/store/extras-playing.pw.ts` › `a game whose cards were closed twice opens no more, and Extras still sells`
+- `tests/journeys/store/extras-playing.pw.ts` › `a paused game that fills the screen is taken out of it, and a press on the card starts nothing`
+- `tests/journeys/store/extras-playing.pw.ts` › `a card that a game opened can't be pressed while someone still steers`
+- `tests/journeys/store/extras-playing.pw.ts` › `a paused game that takes the focus gives it back to the card on top`
+- `tests/journeys/store/extras-playing.pw.ts` › `someone can tab to Close while a paused game keeps taking the focus`
+- `tests/journeys/store/extras-playing.pw.ts` › `a mouse that only moves keeps a card that a game opened from being pressed for three seconds at most`
+- `tests/journeys/store/extras-playing.pw.ts` › `a screen reader's press is heard after a finger that went down too early`
+- `tests/journeys/store/extras-playing.pw.ts` › `a game isn't told that someone owns nothing when nobody could read it`
+- `tests/journeys/store/extras-playing.pw.ts` › `someone who has to join first is told that the game closes, and can stay`
+- `tests/journeys/store/extras-playing.pw.ts` › `a game that asks for what this person can't buy opens nothing and hears nothing`
+- `tests/journeys/store/extras-playing.pw.ts` › `buying turned off under an open card says so, and the card still closes`
+- `tests/journeys/store/extras-playing.pw.ts` › `a payment whose answer was lost while playing is told in the game`
+- `tests/journeys/store/extras-playing.pw.ts` › `an extra is bought while playing with keys alone, and Extras rests with no connection`
+- `tests/journeys/store/extras-playing.pw.ts` › `an extra is bought while playing with a gamepad`
+- The ten seconds, one ask at a time, and an answer that comes too late: `tests/features/play/asks.test.ts`.
+- What a play is told, also when the store is slow or can't be read, who has Extras, and no trace of a store while buying is off: `tests/features/store/store.pg.ts` and `extras-route.test.ts`.
+- Extras at the four layouts, loading and failed, and one press back to the game: the stories of `Play/PlayScreen`, checked by `tests/stories/play-extras.pw.ts` and the catalogue.
+
+### N1. Stats and events a game reports
+
+- `tests/journeys/store/signals.pw.ts` › `a game's stats and events go in one report, and events only with the person's yes`
+- What the page gathers, holds back and never sends twice, when it is hidden, after a no and when what sends it doesn't come: `tests/features/kit/sender.test.ts`. What a play may send: `tests/features/store/store.pg.ts`. Numbers shows them with N2.
+- What the server takes and what a maker reads of it is in `tests/features/kit/signals.pg.ts`: a person's best value, also of many at once; an event for each person and Chicago day, only with that person's own yes; nothing from a test play, or for one the maker never listed or has stopped; 20 a game; and totals only, with `Fewer than 10` for 9 people and a number for 10.
+- Nothing is kept in production until Privacy covers it, and an older yes to the switch doesn't count: `tests/features/kit/covered.test.ts` and `signals.pg.ts`. Until then no achievement is let in, and none is on a game's page or in `Just earned`: `tests/features/checks/listings.pg.ts`, `tests/features/kit/reports.pg.ts` and `tests/features/people/friends-see.pg.ts`.
+- What the address refuses: `tests/features/kit/reports.test.ts`.
+
+### O1. Buying off for everyone
+
+- No journey: one that turned buying off on the shared preview would stop every purchase beside it. `tests/features/staff/switches.pg.ts` turns it off at its real address, buys nothing, and buys again once a second person said yes, with `404` for whoever hasn't the switch. In production the switch opens nothing.
+- A press that came in before the switch starts no payment after it, and a payment nobody knows about waits and is then taken once. Nothing starts when the switch can't be read, and someone whose payment landed is told it is theirs while buying is off: `tests/features/store/buying.pg.ts`.
+- Set up with two asks at once, and what it says where nothing is sold: `tests/stories/set-up.pw.ts`. A store that is opened while buying is off keeps the card of a started payment: `tests/features/store/shop.test.ts` and `store.pg.ts`.
+
+### I. Membership in Settings
+
+- With keys, after a try that fails: `tests/journeys/store/membership.pw.ts` › `a member cancels and joins again`
+- With a gamepad: `tests/journeys/store/membership.pw.ts` › `a paid member keeps their membership`
+- The money back, after a try whose answer is lost: `tests/journeys/store/membership.pw.ts` › `a membership payment is refunded and extras stay`
+- `tests/features/membership/refund.pg.ts` holds the refund's rules: once in 12 months to the day, one refund from two presses, one key, an answer that was lost, is no or comes late, money that went back after a no, one of two payments for the same days, no day left after the last one paid for, a later payment that keeps them a member, the hourly job's own address, nothing locked meanwhile, and off in production. `tests/features/staff/refund.pg.ts` holds the staff's side of it, with a payment the provider refuses.
+- `tests/features/membership/cancel.pg.ts` holds the rules under them: each press twice and two at once, the last millisecond, no day lost or added, a failed payment remembered, no payment touched, a press waiting for whoever holds the account, and a paid membership past its last day joining again once.
+- A cancel whose answer was lost, a double click that must not reach Keep, too many tries, what each answer to a refund says, a refund that has started, one of two payments, changing your mind, and a last day in Auckland: `tests/stories/membership.pw.ts`.
 
 ## Public pages
 

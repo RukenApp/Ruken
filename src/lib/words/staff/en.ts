@@ -424,8 +424,10 @@ export const words = {
         does: "They're signed out everywhere, and their phone number can't be used to join again." },
       sign_ups: { ask: (who: string) => `${who}: turn new sign-ups back on?`, yes: "Yes, turn it on", no: "No, keep it off",
         does: "People can join Ruken again." },
+      buying: { ask: (who: string) => `${who}: turn buying back on?`, yes: "Yes, turn it on", no: "No, keep it off",
+        does: "Buying isn't turned off any more." },
       refund: { ask: (who: string, amount: string, about: string) => `${who}: refund ${amount} to ${about}?`, yes: "Yes, refund it", no: "No, don't refund it",
-        does: "The payment goes back the way they paid. Their membership ends now." },
+        does: "The payment goes back the way they paid. Their membership ends now, unless another payment covers today or later." },
       ai_limit: { ask: (who: string, amount: string) => `${who}: raise the AI limit to ${amount} a month?`, yes: "Yes, raise it", no: "No, keep the limit",
         does: "The AI can cost up to that much each month, until you change it." },
     },
@@ -443,11 +445,13 @@ export const words = {
     off: "Refunds open with paid membership.", paid: (date: string, amount: string) => `Last paid: ${date} · ${amount}`,
     given: (date: string) => `Last refund: ${date}`,
     question: (amount: string, name: string) => `Refund ${amount} to ${name}?`,
-    line: "The payment goes back the way they paid. Their membership ends now. They can join again any time.",
+    line: "The payment goes back the way they paid. Their membership ends now, unless another payment covers today or later. They can join again any time.",
     reasons: { twice: "Charged twice", asked: "They asked in a help chat", mistake: "Our mistake", other: "Something else" },
     go: (amount: string) => `Refund ${amount}`, no: "Don't", done: (amount: string) => `Refunded ${amount}.`, already: "This payment was already refunded.",
     deleted: "That account was deleted, so there's nothing to refund.",
     failed: "The refund didn't go through. Nothing changed. Try again.",
+    // After a yes: the ask is answered, so trying again is a new one.
+    refused: "The payment couldn't go back. Ask again.",
     askTitle: (name: string) => `Ask Money to refund ${name}?`, askLine: "They had a refund in the last 12 months, so this one goes to a Money person.",
     askHint: "Nothing is refunded until Money says yes. " + inRecord, ask: "Ask Money", asked: "We asked Money. The answer shows here.",
     yours: (name: string) => `${name} asked for this refund. It needs your yes.`, again: "They had a refund in the last 12 months.",
@@ -481,6 +485,8 @@ export const words = {
       reply: (game: string | null) => game === null ? "a reply" : `a reply about ${game}`,
       message: (game: string | null) => game === null ? "a help message" : `a help message about ${game}`,
       photo: (name: string | null) => name ?? "a picture", banner: (name: string | null) => name ?? "a banner", link: (name: string | null) => name ?? "a link",
+      extra: (game: string | null) => game === null ? "an extra" : `an extra of ${game}`,
+      achievement: (game: string | null) => game === null ? "an achievement" : `an achievement of ${game}`,
       how: (page: string | null) => page ?? "a page",
       child_safety: (name: string | null) => name ?? "a child safety case", switch: (name: string | null) => name ?? "a switch",
       other: (name: string | null) => name ?? "something",
@@ -508,6 +514,8 @@ export const words = {
       missed: (who: string) => `${who} looked for a phone number nobody has`,
       looked: (who: string, about: string) => `${who} looked at the details of ${about}`,
       note: (who: string, about: string) => `${who} wrote a note on ${about}`, refund: (who: string, about: string) => `${who} refunded ${about}`,
+      refundToo: (who: string, about: string) => `${who} also pressed refund for ${about}`,
+      refundNo: (who: string, about: string) => `${who} tried to refund ${about}, but the payment couldn't go back`,
       asked: (who: string, about: string) => `${who} asked for a second yes: ${about}`,
       saidNo: (who: string, about: string) => `${who} said no: ${about}`, tookBack: (who: string, about: string) => `${who} took back an ask: ${about}`,
       switchedOff: (who: string, about: string) => `${who} turned off: ${about}`, switchedOn: (who: string, about: string) => `${who} turned on: ${about}`,
@@ -594,18 +602,24 @@ export const words = {
   // Set up. The keys of `switches` are the names the server keeps.
   setUp: {
     title: "Set up", tabs: { switches: "Switches", ai: "Our AI", up: "Is everything working?" },
-    line: "You can turn a switch off at once.", lineTwo: "Turning sign-ups back on needs a second yes.",
+    line: "You can turn a switch off at once.", lineTwo: "Turning sign-ups or buying back on needs a second yes.",
+    buyingRests: "Nobody can buy extras yet, so this does nothing for now.",
     aiRests: "Our AI is resting, so its switches do nothing yet.",
     on: "On", off: "Off", offSince: (time: string, name: string, why: string) => `Off since ${time} · by ${name}: "${why}"`,
     // `off` is what the question card says. `theySee` follows it, with the line members get from the site words.
     theySee: {
-      sign_ups: (says: string) => `People who try to join see: "${says}"`, new_games: (says: string) => `Makers see: "${says}"`,
+      sign_ups: (says: string) => `People who try to join see: "${says}"`, buying: (says: string) => `Players see: "${says}"`, new_games: (says: string) => `Makers see: "${says}"`,
     },
     switches: {
       sign_ups: {
         title: "New sign-ups", line: "People can join Ruken", ask: "Turn new sign-ups off?",
         off: "Nobody new can join. Members keep playing.",
         back: "Turn new sign-ups back on?", on: "People can join Ruken again.",
+      },
+      buying: {
+        title: "Buying", line: "People can buy extras", ask: "Turn buying off?",
+        off: "Nobody can buy extras, and a payment that isn't finished waits. People keep what they own. Joining Ruken stays open.",
+        back: "Turn buying back on?", on: "Buying isn't turned off any more.",
       },
       new_games: {
         title: "New games", line: "Makers can send games", ask: "Turn new games off?",
@@ -737,7 +751,7 @@ export const words = {
         "Harming a child, fraud and threats go straight to gone for good.", "Gone for good needs two people.", "Only a Lead or the owner can lift a suspension.",
       ] },
       set_up: { title: "Set up", steps: [
-        "The owner or a Lead can turn a switch off at once. Say why.", "Turning sign-ups back on needs a second yes. The others need one.",
+        "The owner or a Lead can turn a switch off at once. Say why.", "Turning sign-ups or buying back on needs a second yes. The others need one.",
         "Look at Is everything working before you turn something back on.",
       ] },
     },

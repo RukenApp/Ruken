@@ -114,7 +114,7 @@ async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date):
   const { removed, waiting } = games;
   // Delete these files while the rows still hold their keys and the request is open, so the next run finishes one that fails.
   // A retry can safely delete a missing file.
-  const { checkedKeys, photoKey, bannerKey, heldKeys } = await accountFiles(prisma, userId);
+  const { checkedKeys, photoKey, bannerKey, heldKeys, draftKeys } = await accountFiles(prisma, userId);
   for (const key of checkedKeys) await files.delete(key);
   if (photoKey) await files.delete(photoKey);
   if (bannerKey) await files.delete(bannerKey);
@@ -124,6 +124,7 @@ async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date):
     if (key.startsWith("clips/"))
       for (const made of ["mp4", "hls"]) await files.deleteAll(key.replace(/\/([^/]+)\.\w+$/, `/${made}/$1/`));
   }
+  for (const key of draftKeys) await files.delete(key);
   for (const folder of waiting) await files.deleteAll(folder);
   for (const publicId of removed) {
     await files.deleteAll(`files/${publicId}/`);

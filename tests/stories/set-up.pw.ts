@@ -11,10 +11,10 @@ async function open(page: Page, name: string, width = 360, height = 640) {
   await page.goto(storyPath(story.id));
   await storyHasSettled(page);
 }
-const NAMES = ["sign_ups", "new_games", "ai_game_check", "ai_send_back", "ai_auto_hide"];
+const NAMES = ["sign_ups", "buying", "new_games", "ai_game_check", "ai_send_back", "ai_auto_hide"];
 const off = { at: "2026-12-17T16:10:00Z", by: "Theo", why: "Too much at once" }, own = { id: "ask", kind: "sign_ups", about: { id: "", name: null }, by: "Theo", mine: true, why: "It is quiet again.", at: off.at, seat: "own" };
 const services = { site: "working", database: "working", decisions: "resting", writer: "resting", pictures: "unchecked", links: "rules" };
-const room = (stopped: string[], ask: object | null = null) => ({ up: { checkedAt: Date.parse("2026-12-17T18:00Z"), services }, ask, solo: false, switches: NAMES.map((name) => ({ name, off: stopped.includes(name) ? off : null })) });
+const room = (stopped: string[], ask: object | null = null) => ({ up: { checkedAt: Date.parse("2026-12-17T18:00Z"), services }, asks: ask ? [ask] : [], sells: true, solo: false, switches: NAMES.map((name) => ({ name, off: stopped.includes(name) ? off : null })) });
 
 /** Answers each press in turn, and keeps what was sent. */
 async function answers(page: Page, ...all: { status?: number; json: object }[]) {
@@ -105,6 +105,42 @@ test("a second yes turns new sign-ups on, and gives the switch the focus", async
   await expect(page.locator(".toast")).toContainText("On again: New sign-ups. It's in the record.");
 });
 
+test("buying comes back by its own second yes, and leaves another ask as it is", async ({ page }) => {
+  const answered: string[] = [];
+  await page.route("**/api/staff/asks/*", (route) => {
+    answered.push(new URL(route.request().url()).pathname.split("/").at(-1)!);
+    return route.fulfill({ json: { standing: null } });
+  });
+  await open(page, "SetUp two asks");
+  const row = page.locator('[data-switch="buying"]'), ask = page.locator(`[data-ask="${"b".repeat(24)}"]`), card = page.getByRole("dialog");
+  // The switch leads to its own ask, not to the first one.
+  await row.getByRole("switch").click();
+  await expect(ask.getByRole("button", { name: "Yes, turn it on" })).toBeFocused();
+  await expect(card).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(card).toContainText("Theo asks: turn buying back on?");
+  await card.getByRole("button", { name: "Yes, turn it on" }).click();
+  await expect(row).toHaveAttribute("data-state", "on");
+  await expect(row.getByRole("switch")).toBeFocused();
+  await expect(page.locator(".toast")).toContainText("On again: Buying. It's in the record.");
+  await expect(page.locator('[data-switch="sign_ups"]')).toHaveAttribute("data-state", "on-asked");
+  await expect(page.locator("[data-ask]")).toHaveCount(1);
+  expect(answered).toEqual(["b".repeat(24)]);
+});
+
+test("turning buying off says what players see, and nothing of a store while nothing is sold", async ({ page }) => {
+  await open(page, "SetUp turning off buying");
+  const card = page.getByRole("dialog"), says = 'Players see: "Buying is off for a bit."';
+  await expect(card).toContainText(says);
+  await expect(card).toContainText("Turning it back on needs a second yes.");
+  await open(page, "SetUp nothing sold yet");
+  const row = page.locator('[data-switch="buying"]');
+  await expect(row).toContainText("Nobody can buy extras yet, so this does nothing for now.");
+  await row.getByRole("switch").click();
+  await expect(card).toContainText("Turn buying off?");
+  await expect(card).not.toContainText(says);
+});
+
 for (const [width, height] of [[360, 640], [820, 1180], [844, 390], [1440, 900]] as const)
   test(`every control in Set up can be reached with keys and is seen at ${width}x${height}`, async ({ page }) => {
     await open(page, "SetUp second yes", width, height);
@@ -121,7 +157,7 @@ for (const [width, height] of [[360, 640], [820, 1180], [844, 390], [1440, 900]]
       seen.add(at.name);
       if (at.hidden || at.low) covered.push(at.name);
     }
-    expect([seen.size, covered]).toEqual([8, []]);
+    expect([seen.size, covered]).toEqual([9, []]);
     await page.locator('[data-switch="ai_send_back"]').getByRole("switch").focus();
     await page.keyboard.press("Space");
     await expect(page.getByRole("dialog")).toContainText("Turn AI send-backs off?");

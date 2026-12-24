@@ -20,6 +20,12 @@
   ] };
   const notices = (["message_report_taken_down", "message_report_left_up", "appeal_changed", "appeal_kept"] as const)
     .map((kind, i) => ({ id: kind, kind, at: new Date(+date - (i + 1) * 5_000_000).toISOString(), fresh: i < 2 }));
+  const checked = { kind: "listing" as const, at: notices[0]!.at, fresh: true, game: game.name };
+  const listings = [
+    { ...checked, id: "passed", name: "Moss Pass", accepted: true, why: null },
+    { ...checked, id: "back", name: "Dry feet", accepted: false, fresh: false,
+      why: "Your words don't say how to earn it. Say what a player has to do. Say which level it is in." },
+  ];
   const socialPost = { id: "abc", name: "Sam", madeAt: date, changedAt: date, hidden: false, mine: false };
   const review = { ...socialPost, stars: 4, words: "I love the windy cliffs. Could you add an easy mode?", photo: null,
     yes: 0, no: 0, voted: null, showsPlayed: true, playedSeconds: 900, fromPlaytest: false, tellAFriend: true };
@@ -104,6 +110,7 @@
 <Story asChild name="StudioInbox ready"><StudioInbox {inbox} show="everything" /></Story>
 <Story asChild name="StudioInbox what Ruken decided"><StudioInbox inbox={{ ...inbox, notices }} show="everything" /></Story>
 <Story asChild name="StudioInbox only what Ruken decided"><StudioInbox inbox={{ ...inbox, notices, rows: [] }} show="news" /></Story>
+<Story asChild name="StudioInbox an extra passed and an achievement came back"><StudioInbox inbox={{ ...inbox, notices: [...listings, notices[2]!] }} show="everything" /></Story>
 <Story asChild name="StudioInbox news it has no words for"><StudioInbox inbox={{ ...inbox, notices: [...["new_kind", "constructor"].map(kind => ({ ...notices[0]!, id: kind, kind: kind as "appeal_kept" })), notices[2]!] }} show="everything" /></Story>
 <Story asChild name="StudioInbox empty"><StudioInbox inbox={{ ...inbox, rows: [] }} show="everything" /></Story>
 <Story asChild name="StudioInbox nomatch"><StudioInbox inbox={{ ...inbox, rows: [] }} show="needs" /></Story>

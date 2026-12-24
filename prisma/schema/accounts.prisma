@@ -164,6 +164,15 @@ model User {
   staffPractice     StaffPractice[]
   aiLooks           AiLook[]
   aiFlags           AiFlag[]
+
+  // The kit's, the store's and membership's tables point at a person; they are declared in kit, store and membership.prisma.
+  playerStats       PlayerStat[]
+  playerEvents      PlayerEvent[]
+  extraCheckouts    ExtraCheckout[]
+  extraPurchases    ExtraPurchase[] @relation("ExtraBuyer")
+  extraPurchasesAsMaker ExtraPurchase[] @relation("ExtraMaker")
+  membershipCharges MembershipCharge[]
+  membershipRefunds MembershipRefund[]
 }
 
 model Session {

@@ -10,7 +10,7 @@ import ts from "typescript";
 import { POWERS, ROOMS } from "../src/features/staff/jobs.ts";
 import { roomAt } from "../src/features/staff/room-at.ts";
 import { presses } from "./features/staff/presses.ts";
-import { addressOf, exportsOf, files, imports, parse, target, UNREADABLE } from "./support/source.ts";
+import { addressOf, code, exportsOf, files, imports, parse, target, UNREADABLE } from "./support/source.ts";
 
 /** The layers, lowest first: a file may import only from its own layer or one below it. */
 const LAYERS = [
@@ -31,6 +31,8 @@ const LAYERS = [
   "src/features/sends",
   "src/features/feed",
   "src/features/gamefiles",
+  "src/features/kit",
+  "src/features/store",
   "src/features/checks",
   "src/features/childsafety",
   "src/features/profiles",
@@ -49,7 +51,7 @@ const LAYERS = [
 
 const BARRELS = [
   "record", "accounts", "membership", "people", "games", "play", "actions", "sends", "feed", "gamefiles",
-  "checks", "childsafety", "profiles", "playtest", "reviews", "talks", "gethelp", "inbox", "you", "studio", "looks", "staff",
+  "kit", "store", "checks", "childsafety", "profiles", "playtest", "reviews", "talks", "gethelp", "inbox", "you", "studio", "looks", "staff",
 ];
 
 /** Prisma's own code, generated or not, and the one file that holds the request's client. */
@@ -147,11 +149,11 @@ describe("the layer rule", () => {
     expect(wrong).toEqual([]);
   });
 
-  it("only feature repositories outside shell, pages and you, and staff's store, may reach Prisma or the database client", () => {
+  it("only feature repositories outside shell, pages and you, the store's second one and staff's store, may reach Prisma or the database client", () => {
     const wrong = [...files("src/routes"), ...files("src/features")].flatMap((path) =>
       imports(path)
         .filter((from) => PRISMA.test(from))
-        .filter((from) => !/^src\/features\/(?:(?!shell\/|pages\/|you\/|staff\/)[^/]+\/repository|staff\/store\/[^/]+)\.ts$/.test(path) ||
+        .filter((from) => !/^src\/features\/(?:(?!shell\/|pages\/|you\/|staff\/)[^/]+\/repository|store\/selling-repository|staff\/store\/[^/]+)\.ts$/.test(path) ||
           !/(generated\/prisma|lib\/server\/db(\.ts)?$)/.test(from))
         .map((from) => `${path} -> ${from}`),
     );
@@ -214,7 +216,7 @@ it.each(BARRELS)("the %s browser barrel cannot reach server code, repositories o
     if (name === "feed") expect(path).not.toMatch(outsideFeed);
     if (name === "feed") expect(path).not.toStartWith("src/features/playtest/");
     visited.add(path);
-    if (name === "feed") expect(path).not.toMatch(/^src\/(features\/(profiles|checks|studio|staff|record|pages|inbox|gethelp)|lib\/words\/(maker|staff|site|legal|help|inbox|gethelp|public|makerpages|company))\//);
+    if (name === "feed") expect(path).not.toMatch(/^src\/(features\/(kit|store|profiles|checks|studio|staff|record|pages|inbox|gethelp)|lib\/words\/(store|selling|maker|staff|site|legal|help|inbox|gethelp|public|makerpages|company))\//);
     for (const from of imports(path)) {
       const to = target(path, from);
       expect(PRISMA.test(from) || /(^|\/)repository(\.ts)?$|^src\/lib\/server\//.test(to ?? ""), path + " -> " + from).toBe(false);
@@ -234,7 +236,7 @@ it("keeps tap-only cards and their words out of the feed's first load", () => {
   function visit(path: string) {
     if (visited.has(path)) return;
     visited.add(path);
-    expect(path).not.toMatch(/^src\/(?:features\/(?:sends|reviews|talks|you|pages|inbox|gethelp|staff|record)|lib\/words\/(?:actions|sends|gamepage|reviews|talks|you|site|legal|help|inbox|gethelp|staff|public|makerpages|company))\//);
+    expect(path).not.toMatch(/^src\/(?:features\/(?:kit|store|sends|reviews|talks|you|pages|inbox|gethelp|staff|record)|lib\/words\/(?:store|selling|actions|sends|gamepage|reviews|talks|you|site|legal|help|inbox|gethelp|staff|public|makerpages|company))\//);
     expect(path).not.toMatch(outsideFeed);
     for (const from of staticImports(path)) {
       const to = target(path, from);
@@ -252,6 +254,22 @@ it("keeps tap-only cards and their words out of the feed's first load", () => {
   visit("src/routes/+layout.svelte");
   visit("src/routes/feed/+layout.svelte");
   visit("src/routes/feed/+page.svelte");
+});
+
+it("the legal pages bring no code of a game, its page or its store", () => {
+  const source = new Set(files("src")), visited = new Set<string>();
+  function visit(path: string) {
+    if (visited.has(path)) return;
+    visited.add(path);
+    expect(path).not.toMatch(/^src\/features\/(?:play|games|kit|store|feed)\//);
+    for (const from of staticImports(path)) {
+      const to = target(path, from);
+      const next = to && [to, to + ".ts", to + "/index.ts"].find(file => source.has(file));
+      if (next) visit(next);
+    }
+  }
+  for (const page of ["privacy", "terms", "cookies"]) visit(`src/routes/(public)/${page}/+page.svelte`);
+  expect([...visited]).toContain("src/features/pages/long-read.ts");
 });
 
 it("only repositories, and the team's store for receipted, import receipted or recordOutcomes", () => {
@@ -582,16 +600,20 @@ it("classifies every repository and tracks adoption of the people rule", () => {
     childsafety: "The Owner's cases",
     gamefiles: "Game files only",
     games: "Maker credits remain visible",
+    kit: "A person's own reports; makers' totals",
     membership: "Own membership",
     people: "Owns the rule",
     play: "Own sessions",
     playtest: "Studio view of the maker's own playtesters",
     record: "Staff-only lines",
     staff: "Staff views are unfiltered, as section 2.2 of Slice 7 rules",
+    store: "Own purchases; prices are public",
   };
-  expect(files("src/features", /^repository\.ts$/).sort()).toEqual(
-    [...showing, ...Object.keys(exceptions)].map(name => "src/features/" + name + "/repository.ts").sort(),
-  );
+  expect(files("src/features", /repository\.ts$/).sort()).toEqual([
+    ...[...showing, ...Object.keys(exceptions)].map(name => "src/features/" + name + "/repository.ts"),
+    // The store's second one, for makers and staff.
+    "src/features/store/selling-repository.ts",
+  ].sort());
   for (const name of showing) {
     const path = "src/features/" + name + "/repository.ts";
     const file = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest);
@@ -623,6 +645,148 @@ it("keeps the record directly above the shell, with only library dependencies", 
   // The polyfill is the clock's own date package, and no other package is let in.
   for (const path of files("src/features/record")) for (const from of imports(path)) if (from !== "@js-temporal/polyfill")
     expect(target(path, from) ?? from, path).toMatch(/^src\/(?:lib|features\/record)\//);
+});
+
+describe("the store and the kit", () => {
+  const store = "src/features/store/", players = store + "repository.ts", buying = store + "buying.ts";
+  /** A file, with the text a snippet stands in for. */
+  type Source = readonly [path: string, source?: string];
+  const all = (kinds = /\.ts$/): Source[] => files("src", kinds).map(path => [path]);
+
+  /** Runs one rule over snippets: each it must refuse, and each it must let through. */
+  function proves(rule: (one: Source) => string[], refused: Source[], allowed: Source[]) {
+    for (const one of refused) expect(rule(one), "must be refused: " + one.join(": ")).not.toEqual([]);
+    for (const one of allowed) expect(rule(one), "must be allowed: " + one.join(": ")).toEqual([]);
+  }
+
+  /** The innermost named function a node is written in. */
+  function home(node: ts.Node): string {
+    for (let at: ts.Node | undefined = node.parent; at; at = at.parent) {
+      if ((ts.isFunctionDeclaration(at) || ts.isMethodDeclaration(at)) && at.name) return at.name.getText();
+      if ((ts.isVariableDeclaration(at) || ts.isPropertyAssignment(at)) && at.initializer &&
+        (ts.isArrowFunction(at.initializer) || ts.isFunctionExpression(at.initializer))) return at.name.getText();
+    }
+    return "";
+  }
+
+  /** Each place that names one of these tables, by its Prisma name or in a string, and what it asks of it. */
+  function uses([path, source]: Source, tables: string[]) {
+    // A second relation to one table is the plural and more, as `extraPurchasesAsMaker` is.
+    const own = new RegExp(`^(?:${tables.join("|")})(?:s\\w*)?$`), written = new RegExp(`\\b(?:${tables.join("|")})(?:s\\w*)?\\b`, "i");
+    const found: { asks: string; text: string; home: string }[] = [];
+    // Most files name none of them, and parsing all of src/ is slow.
+    if (written.test(source ?? readFileSync(path, "utf8"))) (function visit(node: ts.Node) {
+      const quoted = ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddleOrTemplateTail(node);
+      if (ts.isIdentifier(node) ? own.test(node.text) : quoted && written.test(node.text)) {
+        // `tx.table.find` and `tx["table"].find` ask it of the whole left side, and `table.find` of the name alone.
+        const { parent } = node, table = ts.isPropertyAccessExpression(parent) && parent.name === node || ts.isElementAccessExpression(parent) ? parent : node;
+        const asks = ts.isPropertyAccessExpression(table.parent) && table.parent.expression === table ? table.parent.name.text : "";
+        found.push({ asks, text: quoted ? node.text : parent.getText(), home: home(node) });
+      }
+      ts.forEachChild(node, visit);
+    })(parse(path, source));
+    return found;
+  }
+
+  it("each imports only the features named for it", () => {
+    const may = { kit: "record|accounts|games|play|actions|kit", store: "record|accounts|membership|games|play|actions|kit|store" };
+    for (const [name, from] of Object.entries(may)) for (const path of files("src/features/" + name)) for (const to of imports(path))
+      expect(target(path, to) ?? "src/lib/", path).toMatch(new RegExp(`^src/(?:lib|features/(?:${from}))/`));
+  });
+
+  /** The functions that may read a draft, as `path name`: all for the maker, staff or the purge. A unit that writes one adds it here. */
+  const DRAFT_READERS = [
+    "src/features/accounts/repository.ts leaveGames", "src/features/accounts/repository.ts heldFiles", "src/features/accounts/repository.ts finishDeletion",
+    ...["extrasIn", "extraBy", "inStore", "addDraft", "saveDraft", "sendDraft", "dropDraft", "pictureIsFree", "extraPicture", "acceptExtra"].map(name => `src/features/store/selling-repository.ts ${name}`),
+    ...["achievementsIn", "achievementBy", "inUse", "addDraft", "saveDraft", "sendDraft", "dropDraft", "acceptAchievement"].map(name => `src/features/kit/repository.ts ${name}`),
+    ...["holdListing", "waitingListings", "decideListing"].map(name => `src/features/checks/repository.ts ${name}`),
+    "src/features/gethelp/repository.ts listingNews",
+  ];
+  const drafts = (readers: string[]) => (one: Source) => uses(one, ["extraDraft", "achievementDraft"])
+    .filter(({ home }) => one[0] === players || !readers.includes(`${one[0]} ${home}`)).map(({ text }) => `${one[0]} reads a draft: ${text}`);
+
+  it("no read for a player names a draft", () => {
+    expect(all().flatMap(drafts(DRAFT_READERS))).toEqual([]);
+    const selling = store + "selling-repository.ts";
+    proves(drafts([selling + " draftOf", players + " onShelf"]), [
+      [players, "export const onShelf = () => prisma().extraDraft.findMany();"],
+      [selling, "export const onShelf = () => prisma().extraDraft.findMany();"],
+      [selling, "export const onShelf = () => prisma().gameExtra.findMany({ include: { extraDraft: true } });"],
+      ["src/features/games/repository.ts", "export const gamePage = () => prisma().game.findFirst({ select: { achievementDrafts: true } });"],
+      [players, 'export const onShelf = () => prisma().$queryRaw`SELECT name FROM "ExtraDraft" WHERE id = ${id}`;'],
+    ], [
+      [selling, "export const draftOf = (id: string) => prisma().extraDraft.findUnique({ where: { id } });"],
+      [selling, "export function draftOf(db: Tx) { return db.gameExtra.findMany({ include: { extraDraft: true } }); }"],
+      [players, "// An ExtraDraft is never read here.\nexport const onShelf = () => prisma().gameExtra.findMany();"],
+    ]);
+  });
+
+  /** A sale, a check, a payment and a refund are added and read. The database refuses the rest too. */
+  const kept = (one: Source) => uses(one, ["extraPurchase", "listingCheck", "membershipCharge", "membershipRefund"])
+    .filter(({ asks, text }) => asks ? !/^(?:create|createMany|find\w+|count|aggregate|groupBy)$/.test(asks)
+      : /\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM|TRUNCATE)\s+(?!SKIP|NOWAIT|OF\b)|\b(?:create|update|upsert|delete|connect|disconnect|set)(?:Many|OrCreate)?\s*:/i.test(text))
+    .map(({ text }) => `${one[0]} changes what is only added: ${text}`);
+
+  it("nothing changes or removes a sale, a check, a payment or a refund", () => {
+    expect(all().flatMap(kept)).toEqual([]);
+    proves(kept, [
+      [players, "tx.extraPurchase.update({})"], [players, 'tx["extraPurchase"].deleteMany({})'], [players, "const { extraPurchase } = tx; extraPurchase.delete({});"], [players, "tx.listingCheck.upsert({})"],
+      [players, "tx.membershipCharge.updateMany({})"], ["src/features/membership/repository.ts", "tx.membershipRefund.delete({})"],
+      [players, "tx.gameExtra.update({ data: { extraPurchases: { deleteMany: {} } } })"],
+      [players, "tx.user.update({ data: { extraPurchasesAsMaker: { deleteMany: {} } } })"],
+      [players, 'tx.$executeRaw`DELETE FROM "ExtraPurchase" WHERE id = ${id}`'],
+    ], [
+      [players, "tx.extraPurchase.create({ data })"], [players, "tx.extraPurchase.findMany({ where: { userId } })"],
+      [players, 'tx.$queryRaw`SELECT id FROM "ExtraPurchase" WHERE id = ${id}`'],
+      [players, "tx.user.findMany({ select: { extraPurchases: { select: { id: true } } } })"],
+    ]);
+  });
+
+  /** One function adds a sale, in the players' repository, and only `settle` calls it. */
+  function sales(all: Source[]): string[] {
+    const adds = all.flatMap(one => uses(one, ["extraPurchase"]).filter(({ asks }) => asks.startsWith("create")).map(({ home }) => ({ path: one[0], home })));
+    const [add] = adds, wrong: string[] = [];
+    if (!add) return wrong;
+    if (adds.length > 1 || add.path !== players || !add.home) return ["a sale is added more than once, or outside a function of " + players];
+    for (const [path, source] of all) if ((source ?? readFileSync(path, "utf8")).includes(add.home)) ts.forEachChild(parse(path, source), function visit(node: ts.Node): void {
+      const { parent } = node, named = "name" in parent && parent.name === node && !ts.isPropertyAccessExpression(parent);
+      if (ts.isIdentifier(node) && node.text === add.home && !named && !(path === buying && home(node) === "settle")) wrong.push(`${path} may not use ${add.home}`);
+      ts.forEachChild(node, visit);
+    });
+    return wrong;
+  }
+
+  it("only settle adds a sale", () => {
+    expect(sales(all())).toEqual([]);
+    const adds: Source = [players, "export const addSale = (tx: Tx) => tx.extraPurchase.create({ data });"];
+    expect(sales([adds, [buying, 'import { addSale } from "./repository.ts"; export async function settle() { await addSale(tx); }']])).toEqual([]);
+    for (const other of [
+      [buying, "export async function pay() { await addSale(tx); }"], [store + "shop.ts", "export const settle = () => addSale(tx);"],
+      [buying, "export const settle = () => tx.extraPurchase.create({ data });"],
+    ] as const) expect(sales([adds, other]), other[1]).not.toEqual([]);
+  });
+
+  /** The fake is reached through `payments.ts` alone, and no service of the store asks anyone outside Ruken for anything. */
+  function outside([path, source]: Source): string[] {
+    const loaded = imports(path, source).map(from => target(path, from) ?? from), wrong: string[] = [];
+    if (path !== store + "payments.ts" && loaded.some(to => to.includes("fake-payments"))) wrong.push(path + " imports the fake");
+    // The Svelte pieces call Ruken's own addresses.
+    if (path.startsWith(store) && path.endsWith(".ts") && (loaded.some(to => /(?:^|\/)coinflow(?:\.ts)?$/.test(to)) || /\bfetch\b/.test(code(path, source))))
+      wrong.push(path + " reaches a provider");
+    return wrong;
+  }
+
+  it("the store reaches no provider, and production never gets the fake", async () => {
+    expect(all(/\.(?:ts|svelte)$/).flatMap(outside)).toEqual([]);
+    proves(outside, [
+      [buying, 'import { fakePayments } from "./fake-payments.ts";'], ["src/routes/buy/+server.ts", 'import { fakePayments } from "../../features/store/fake-payments.ts";'],
+      [buying, 'import { CoinflowAdapter } from "../membership/coinflow.ts";'], [buying, 'await fetch("https://example.test");'], [buying, "const ask = globalThis.fetch;"],
+    ], [[store + "payments.ts", 'import { fakePayments } from "./fake-payments.ts";'], [buying, "// No fetch here.\nconst paid = await payments.pay(id, how, key);"]]);
+    const { storePaymentsOf } = await import("../src/features/store/payments.ts");
+    const auth = { secret: "synthetic", baseURL: "https://example.test" };
+    expect(storePaymentsOf({ auth: { ...auth, production: true } }).name).toBe("off");
+    expect(storePaymentsOf({ auth: { ...auth, production: false } }).name).toBe("fake");
+  });
 });
 
 it("leaves the legal dates and the owner's reading of them as they were before Slice 8", () => {

@@ -1,11 +1,10 @@
 export { createAttention, createBeatReporter, type Look } from "./attention.ts";
-export { gameBridge, type GameCommand } from "./bridge.ts";
+export { gameBridge, type GameCommand, type GameMessage } from "./bridge.ts";
 export { GAME_FRAME_ALLOW, GAME_FRAME_SANDBOX } from "./frame.ts";
 export * from "./menu-tab.ts";
-export { BEAT_EVERY_MS } from "./time.ts";
 export { default as PlayScreen } from "./PlayScreen.svelte";
 export { default as EdgeTab } from "./EdgeTab.svelte";
 export { default as GameFrame } from "./GameFrame.svelte";
 export { default as PlayCard } from "./PlayCard.svelte";
 export { default as GameLoadingCard } from "./GameLoadingCard.svelte";
-export type { GamePreview, PlayFrom } from "./ports.ts";
+export type { GameNote, GamePreview, MakeReporter, PlayFrom, PlayStore } from "./ports.ts";
