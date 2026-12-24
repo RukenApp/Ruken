@@ -68,10 +68,12 @@ test("Play asks a visitor to sign in, says what it costs, and gives the focus ba
   await expect(card(page)).toBeVisible();
   for (const [button, path] of [["Sign in", "/sign-in"], ["Make an account", "/sign-up"]] as const) {
     if (await card(page).isHidden()) await play(page).click();
-    // The catalogue has no such page. That the browser asks for it, with the way back to the game, is what counts.
-    const asked = page.waitForRequest((request) => new URL(request.url()).pathname === path);
+    // The catalogue has no such page, so this answers for it. That the browser lands there, with the way back to the game, is what
+    // counts. Only then can the story open again: WebKit refuses to while the browser is still on its way.
+    await page.route((url) => url.pathname === path, (route) => route.fulfill({ contentType: "text/html", body: button }));
     await card(page).getByRole("button", { name: button, exact: true }).click();
-    expect(new URL((await asked).url()).searchParams.get("next")).toBe("/play/floor-fifty");
+    await page.waitForURL((url) => url.pathname === path);
+    expect(new URL(page.url()).searchParams.get("next")).toBe("/play/floor-fifty");
     await open(page, "picked-today", COMPUTER);
   }
 });
