@@ -62,7 +62,7 @@ describe("what a maker and whoever shares with them see", () => {
     const { studios, pay } = await page("wilhelmina"), [lantern] = (await page("lantern")).studios;
     expect(studios.map(({ id, yours }) => [id, yours])).toEqual([[moneyId("lantern"), false]]);
     expect([studios[0]!.open, studios[0]!.year, studios[0]!.statements]).toEqual([lantern!.open, lantern!.year, lantern!.statements]);
-    expect([pay.cents, pay.way, pay.held.map(({ cents }) => cents)]).toEqual([5483, { kind: "usdc", last4: "a1b2" }, [181]]);
+    expect([pay!.cents, pay!.way, pay!.held.map(({ cents }) => cents)]).toEqual([5483, { kind: "usdc", last4: "a1b2" }, [181]]);
   });
 
   it("answers the same amount and day for the next pay as the page, and none to whoever gets none", async () => {
