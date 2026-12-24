@@ -2,6 +2,7 @@ import { systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { ageBand } from "../../accounts/accounts.ts";
+import { apartSql } from "../../people/people.ts";
 import { LIMITS, LIVE_FOR_MS } from "../limits.ts";
 import type { Place, PostCard, PostKind, PostState } from "../ports.ts";
 import { canSee, factsOf, type Asker, type OpenHarm, type PostRows } from "../states.ts";
@@ -79,8 +80,7 @@ export async function cardsOf(root: Parameters<typeof factsOf>[0], asker: Asker,
       g."id" AS "gameId", g."slug", g."name" AS "gameName", g."makerUserId" AS "makerId", COALESCE(g."ageRating", 'age_18')::text AS "ageRating",
       g."state" = 'live' AND g."livePullId" IS NOT NULL AND (g."releasedAt" IS NULL OR g."releasedAt" <= ${now}::timestamptz) AS "out",
       NOT EXISTS (SELECT FROM "FanClipsOff" x WHERE x."gameId" = g."id") AS "takesPosts",
-      EXISTS (SELECT FROM "PersonLimit" l WHERE l."kind" = 'block' AND (l."userId" = g."makerUserId" AND l."otherId" = p."creatorUserId"
-        OR l."userId" = p."creatorUserId" AND l."otherId" = g."makerUserId")) AS "apart",
+      NOT ${apartSql(Prisma.sql`p."creatorUserId"`, Prisma.sql`g."makerUserId"`)} AS "apart",
       k.*
     FROM wanted JOIN "CreatorPost" p ON p."id" = wanted."id" JOIN "User" u ON u."id" = p."creatorUserId" JOIN "Game" g ON g."id" = p."gameId"
       LEFT JOIN "MakerPage" m ON m."userId" = u."id" LEFT JOIN "FanClip" c ON c."postId" = p."id"

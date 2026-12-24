@@ -36,7 +36,7 @@ const someone = async (change: Partial<Viewer> = {}) => as(await grownUp(db), ch
 
 type Later = (() => Promise<void>)[];
 /** What the play page does for them. What it leaves for afterwards goes into `later`, and hasn't begun. */
-async function page(who: Viewer | null, query: string, later: Later, { slug = game.slug, production = false } = {}) {
+async function page(who: Viewer | null, query: string, later: Later, { slug = game.slug, production = false }: { slug?: string; production?: boolean } = {}) {
   const play = { passSecret: "example", siteOrigin: "https://example.test", gameAddressPattern: "https://{name}.games.test", pathHost: "" };
   return await playLoad({
     url: new URL(`https://example.test/play/${slug}${query}`), params: { slug }, parent: async () => ({ languages: ["en"] }), setHeaders() {},
@@ -47,7 +47,7 @@ async function page(who: Viewer | null, query: string, later: Later, { slug = ga
 /** The game that the page to join, or the one after it, sends them on to. */
 const goesOn = async (who: Viewer, next: string, production = false) => (await joinLoad({
   url: new URL("https://example.test/join/done?next=" + encodeURIComponent(next)), route: { id: "/join/done" }, setHeaders() {},
-  locals: { viewer: who, root: { auth: { production }, privateFeed: () => null } },
+  locals: { viewer: who, root: { auth: { production }, privateFeed: () => null, runInBackground() {} } },
 } as never) as { game: object | null }).game;
 /** Opens the game from this address, to the end of what comes after. */
 async function opens(who: Viewer, query: string, options: Parameters<typeof page>[3] = {}, on = db) {
@@ -119,8 +119,10 @@ it("keeps nobody of the studio, of Ruken, or the creator, and never for one of R
 it("keeps nobody whose play isn't a member's: a playtester, and whoever plays a free game", async () => {
   const tester = await someone({ isMember: false }), member = await someone(), free = [await someone({ isMember: false }), await someone()];
   for (const { userId } of [tester, member]) await db.playtester.create({ data: { gameId, userId, state: "in", via: "link", decidedAt: new Date() } });
-  await opens(tester, from(clip));
-  await opens(member, from(clip));
+  await having({ releasedAt: new Date(Date.now() + 60_000) }, async () => {
+    await opens(tester, from(clip));
+    await opens(member, from(clip));
+  });
   await having({ freeToPlay: true }, async () => { for (const who of free) await opens(who, from(clip)); });
   const basis = async (who: Viewer) => (await db.playSession.findFirstOrThrow({ where: { userId: who.userId } })).basis;
   expect(await Promise.all([tester, member, ...free].map(basis))).toEqual(["playtest", "playtest", "free_game", "free_game"]);

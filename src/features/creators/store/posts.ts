@@ -35,7 +35,7 @@ type Row = Omit<PostRows, "creator" | "game"> & PostRows["game"] & { creatorId: 
  */
 export async function seenPosts(root: Parameters<typeof factsOf>[0], asker: Asker, ids: readonly string[], clock = systemClock): Promise<ReadonlyMap<string, SeenPost>> {
   const now = new Date(clock.epochMs());
-  const rows = await prisma().$queryRaw<Row[]>`
+  const rows = await prisma().$queryRaw<Row[]>(Prisma.sql`
     SELECT p.id, p.kind, p.state, p."creatorUserId" AS "creatorId", u."adultOn", g."makerUserId" AS "makerId", coalesce(g."ageRating", 'age_18') AS "ageRating",
       EXISTS (SELECT 1 FROM "LockedPostDeleted" d WHERE d."postId" = p.id) AS gone,
       CASE WHEN c."cameAt" IS NOT NULL THEN c.round END AS round, c."encodedAt" IS NOT NULL AS encoded, l."seenAt",
@@ -58,7 +58,7 @@ export async function seenPosts(root: Parameters<typeof factsOf>[0], asker: Aske
           THEN ARRAY(SELECT o.id FROM "CreatorPost" o WHERE o."creatorUserId" = p."creatorUserId" AND o.kind = 'stream') ELSE ARRAY[p.id] END)), '[]') AS harm
     FROM "CreatorPost" p JOIN "User" u ON u.id = p."creatorUserId" JOIN "Game" g ON g.id = p."gameId"
       LEFT JOIN "FanClip" c ON c."postId" = p.id LEFT JOIN "LiveStream" l ON l."postId" = p.id
-    WHERE p.id = ANY(${[...ids]}::text[])`;
+    WHERE p.id = ANY(${[...ids]}::text[])`);
   return new Map(rows.flatMap(({ creatorId, adultOn, here, stopped, makerId, ageRating, out, takesPosts, apart, ...post }) => {
     const seen = canSee(asker, factsOf(root, { ...post,
       creator: { id: creatorId, ageBand: ageBand(adultOn, clock), here, stopped }, game: { makerId, ageRating, out, takesPosts, apart } }, clock));
@@ -105,7 +105,8 @@ export async function countsOf(tx: Tx, userId: string, now: Date, sending = ""):
       WHERE p."creatorUserId" = ${userId} AND s."at" >= ${since}::timestamptz
         AND EXISTS (SELECT FROM "FanClipSent" b WHERE b."postId" = s."postId" AND b."round" < s."round")
     ), everybody AS (
-      SELECT p."creatorUserId" AS "who" FROM "FanClipSent" s JOIN "CreatorPost" p ON p."id" = s."postId" WHERE s."at" >= ${today}::timestamptz
+      SELECT (SELECT p."creatorUserId" FROM "CreatorPost" p WHERE p."id" = s."postId") AS "who"
+      FROM "FanClipSent" s WHERE s."at" >= ${today}::timestamptz
       UNION ALL
       SELECT p."creatorUserId" FROM "CreatorPost" p JOIN "FanClip" c ON c."postId" = p."id"
       WHERE p."state" = 'draft' AND p."createdAt" >= ${today}::timestamptz AND p."id" <> ${sending}

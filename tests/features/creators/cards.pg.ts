@@ -246,7 +246,7 @@ it("hides every stream with one switch, all of somebody's once one was wrong, an
 it("gives of each game who is live and then the newest clips, and nobody hidden takes another's place", async () => {
   const [ana, ben, fan] = [await person(), await person(), await person()], game = moss.id;
   const old = await clip(ana, { game, at: before(3000) }), middle = await clip(ana, { game, at: before(2000) }), live = await stream(ben, { game, at: before(4000) });
-  for (const _ of [1, 2]) await clip(ben, { game });
+  for (let i = 0; i < 2; i++) await clip(ben, { game });
   await clip(ana);
   const get = (who: string | null, most: number) => inside(async () => idsOf(await postsOfGame(preview, await asker(who), [game, orbit.id, "no-such-game"], most, clock)));
   expect((await get(null, 1))[0]).toBe(live);

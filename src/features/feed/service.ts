@@ -5,6 +5,7 @@ import { realClock, type Clock as Timer } from "../../lib/machines/budget.ts";
 import { CROWD, FEED_PUBLIC_DEFAULTS, type Asking } from "./feed-public.ts";
 import { openRanker } from "./public-ranker.ts";
 import {
+  FEED_MAX,
   isRankedPageOrBadCursor,
   type FeedFacts,
   type FeedPlays,
@@ -14,7 +15,7 @@ import {
   type Viewer,
 } from "./ranker.ts";
 
-export { FEED_MAX } from "./ranker.ts";
+export { FEED_MAX };
 export { MORE_AT_LEAST } from "./public-ranker.ts";
 
 // What the feed shows, in order. The order comes from a ranker (ranker.ts); this file reads what a ranker may see,

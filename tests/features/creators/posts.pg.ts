@@ -3,7 +3,7 @@ import { GAMES, seed } from "../../../scripts/seed-preview.ts";
 import type { Viewer } from "../../../src/features/accounts/accounts.ts";
 import { CLIP_BYTES } from "../../../src/features/creators/limits.ts";
 import type { PostState, SeenPost } from "../../../src/features/creators/ports.ts";
-import { clearUnsent, countPost, deletePost, sendClip, startClip, takePosts } from "../../../src/features/creators/posts.ts";
+import { clearUnsent, countPost, deletePost, sendClip, startClip, takePosts, type NoClip } from "../../../src/features/creators/posts.ts";
 import { countsOf, type LockPost } from "../../../src/features/creators/store/posts.ts";
 import { restLooks, setAiLimit, startAgain } from "../../../src/features/record/record.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
@@ -123,7 +123,7 @@ async function fill(who: Viewer, count: number) {
 
 it("lets each person post of what they may see, and says no more than one word", async () => {
   const adult = await person(), teen = await person("under18"), child = await person("under16"), unknown = await person("under16", null);
-  const production = { ...root, auth: { production: true } } as AppRoot, night = { game: "test-night" }, no = (problem: string) => ({ problem });
+  const production = { ...root, auth: { production: true } } as AppRoot, night = { game: "test-night" }, no = (problem: NoClip) => ({ problem });
   expect(await start(adult)).toEqual({ id: expect.any(String) });
   expect(await start(adult, night)).toEqual({ id: expect.any(String) });
   // Under 18 while that is shut, and once it is open. Somebody whose age nobody knows answers that first, whatever is open.
@@ -160,18 +160,18 @@ it("has a maker's switch that only that maker presses, and asks it again when a 
   await came(id);
   expect(await turn(who.userId, false)).toBe(false);
   expect(await db.fanClipsOff.count()).toBe(0);
-  for (const _ of [1, 2]) expect(await turn(maker, false)).toBe(true);
+  for (let i = 0; i < 2; i++) expect(await turn(maker, false)).toBe(true);
   expect(await start(who)).toEqual({ problem: "off" });
   expect(await send(who, id, "My best run")).toEqual({ problem: "off" });
   expect([await stateOf(id), (await clipOf(id)).says]).toEqual(["draft", "My best run"]);
-  for (const _ of [1, 2]) expect(await turn(maker, true)).toBe(true);
+  for (let i = 0; i < 2; i++) expect(await turn(maker, true)).toBe(true);
   expect(await send(who, id, "My best run")).toBe("sent");
   // Nobody is told of it.
   expect(await db.creatorNotice.count({ where: { userId: { in: [who.userId, maker] } } })).toBe(0);
 });
 
 it("takes no clip while nobody could look at it, and keeps the words", async () => {
-  const who = await person(), id = await draft(who), taken = { problem: "break" };
+  const who = await person(), id = await draft(who), taken = { problem: "break" } as const;
   await came(id);
   const stopped = async (on = root) => {
     expect(await start(who, {}, on)).toEqual(taken);
@@ -207,7 +207,7 @@ it("counts three an hour and five a day, deleted ones too, and two tabs can't bo
   expect(both.filter(one => "problem" in one)).toEqual([{ problem: "day" }]);
   // Midnight in Chicago ends the day and not the hour.
   clock.set(clock.now().toZonedDateTimeISO("America/Chicago").add({ days: 1 }).with({ hour: 23, minute: 50 }).toInstant());
-  for (const _ of [1, 2, 3]) await draft(who);
+  for (let i = 0; i < 3; i++) await draft(who);
   clock.advance({ minutes: 20 });
   expect(await start(who)).toEqual({ problem: "hour" });
   clock.advance({ minutes: 40 });
@@ -295,9 +295,9 @@ it("keeps half of Ruken's day for people who had a clip shown before", async () 
 
 it("takes the first that was our fault off the five, and no other", async () => {
   const who = await person(), fault = () => db.creatorNotice.create({ data: { userId: who.userId, kind: "failed", why: "ours", at: now() } });
-  for (const _ of [1, 2, 3]) await draft(who);
+  for (let i = 0; i < 3; i++) await draft(who);
   hours(1);
-  for (const _ of [1, 2]) await draft(who);
+  for (let i = 0; i < 2; i++) await draft(who);
   hours(1);
   expect(await start(who)).toEqual({ problem: "day" });
   await db.creatorNotice.create({ data: { userId: who.userId, kind: "failed", why: "too_long", at: now() } });

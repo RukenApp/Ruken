@@ -42,7 +42,7 @@ async function walk(deps: FeedServiceDeps, count = 5) {
   }
   return { asked, pages };
 }
-const bare = (page: FeedPage) => { const { posts: _, postsSeed: __, ...rest } = page; return JSON.stringify(rest); };
+const bare = (page: FeedPage) => JSON.stringify({ ...page, posts: undefined, postsSeed: undefined });
 
 describe("creators' posts in Fresh", () => {
   it("leaves the ranker's pages, its cursor and what it is asked as they are, byte for byte", async () => {
@@ -94,12 +94,12 @@ describe("creators' posts in Fresh", () => {
   });
 
   it("shows a clip's own file and marks beside its game, whole in the shape it was made in", async () => {
-    const file = { wide: true, poster: "/p.jpg", files: [{ size: 360, url: "/360.mp4" }] }, marks = { ...none, likes: 4, liked: true };
+    const own = { poster: "/p.jpg", files: [{ size: 360, url: "/360.mp4" }] }, marks = { ...none, likes: 4, liked: true };
     const show = async (wide: boolean) => {
-      const posts = port({ forPage: async (_, __, clips) => [{ key: "c.a~" + clips[4]!.key, after: clips[4]!.key, view: view("a", "w60-g1", { marks, file: { ...file, wide } }) }] }).posts;
+      const posts = port({ forPage: async (_, __, clips) => [{ key: "c.a~" + clips[4]!.key, after: clips[4]!.key, view: view("a", "w60-g1", { marks, file: { ...own, wide } }) }] }).posts;
       return (await createFeedService({ ...many, posts }).postsPage(DAY, ["a", "b", "id-w60-g1", "c", "d"]))!.posts![0]!;
     };
-    const { wide: _, ...own } = file, post = await show(true);
+    const post = await show(true);
     expect(post).toMatchObject({ id: "post.a", key: "c.a~d", after: "d", slug: "w60-g1", name: "Game w60-g1", maker: { name: "maker-1" }, marks });
     expect([post.wide, post.upright]).toEqual([own, { contained: true, ...own }]);
     const tall = await show(false);
