@@ -29,6 +29,9 @@ it("works on the change beside an accepted extra, or on a new one, and on nothin
 
 it("says the last day as it is, whatever the time zone, and a price with what its maker gets", () => {
   expect(rowOf(pass, w, "en")).toEqual({ title: "Moss Pass", price: "$4.99", line: "A season pass · until March 31, 2027 · 31 sold" });
+  expect(rowOf(pass, w, "en", 9858).line).toBe("A season pass · until March 31, 2027 · 31 sold · $98.58 to you after fees");
+  // Its only sale went back, which is not the same as one whose money isn't counted yet.
+  expect(rowOf({ ...pass, sold: 1 }, w, "en", 0).line).toEndWith("1 sold · $0.00 to you after fees");
   expect(rowOf({ ...pass, name: null, priceCents: null, lastDay: null, state: "draft", sold: 0 }, w, "en")).toEqual({ title: "No name yet", price: undefined, line: "A season pass · go on from question 1" });
   expect(rowOf({ ...pass, state: "draft", sold: 0 }, w, "en").line).toBe("A season pass · until March 31, 2027 · go on from question 5");
   expect(partsOf(pass, w, "en").map(({ part, value }) => [part, value])).toEqual([["kind", "A season pass"], ["lastDay", "March 31, 2027"], ["name", "Moss Pass"],

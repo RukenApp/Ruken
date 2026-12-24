@@ -39,4 +39,5 @@ export * from "./store/desk.ts";
 export * from "./store/cash-out.ts";
 export * from "./store/questions.ts";
 export * from "./store/fans.ts";
+export * from "./store/earned.ts";
 export * from "./store/leaving.ts";

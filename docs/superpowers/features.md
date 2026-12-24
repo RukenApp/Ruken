@@ -828,6 +828,11 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - Every state of the page and of a pay at the four layouts, that no day is promised while something is in the way or to someone under 18, and no bank offered before there is a page for it: the stories of `Studio/Money`, checked by `tests/stories/studio-money.pw.ts` and the catalogue.
 - While nobody can be paid, a statement and its file answer `404` to everyone, and so does `/studio/money` until shares or Bring a fan open: `tests/features/money/money-routes.test.ts`.
 
+### F3. What someone earned, in the Store room and Numbers
+
+- Each person's own part of each extra, for the days Numbers shows and the same time before them, a lost dispute and one turned round, someone with no share, and both rooms while nobody can be paid or when it can't be read: `tests/features/money/earned.pg.ts`.
+- What a row says, also of an extra whose money isn't counted yet: `tests/features/studio/extras.test.ts` and `tests/stories/studio-store.pw.ts`. The card in Numbers at the four layouts: `tests/stories/studio-numbers.pw.ts` and the catalogue.
+
 ### G. Bring a fan
 
 - Shut in production until the owner's date: no maker has a link, a join keeps nothing of who brought anyone, and Privacy, For makers and the split page say nothing of it. The gate is `FANS_SINCE` in `src/features/money/fans.ts`, checked by `tests/features/money/fans-open.test.ts`, with the Privacy line and the owner's line for makers letter for letter.

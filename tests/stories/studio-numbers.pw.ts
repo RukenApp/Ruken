@@ -52,6 +52,22 @@ test("a group under 10 has no number in Numbers, and a game nobody earned anythi
   await expect(card(page, "achievements")).toContainText("Nothing yet");
 });
 
+test("Numbers says what they earned after fees, or that it didn't load, and nothing to who gets none", async ({ page }) => {
+  const earned = page.locator("[data-earned]");
+  for (const [name, said] of [["r-numbers with what they earned", "$205.88 +31% From extras, after fees"], ["r-numbers with more given back than earned", "-$12,345.67 From extras, after fees"],
+    ["r-numbers what they earned didn't load", "That didn't load."]] as const) {
+    await open(page, name);
+    expect((await earned.locator(":scope > *").allTextContents()).join(" ")).toBe("You earned " + said);
+    for (const [layout, { viewport }] of Object.entries(LAYOUTS)) {
+      await page.setViewportSize(viewport);
+      expect(await earned.evaluate(card => card.scrollWidth <= card.clientWidth + 1), layout).toBe(true);
+    }
+    await checkAxe(page);
+  }
+  await open(page, "r-numbers");
+  await expect(earned).toHaveCount(0);
+});
+
 test("the rest of Numbers still shows when what the game reported didn't load", async ({ page }) => {
   await open(page, "r-numbers reports didn't load");
   await expect(card(page, "failed")).toContainText("That didn't load.");

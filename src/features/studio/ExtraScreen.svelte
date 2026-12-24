@@ -12,16 +12,15 @@
   import Toast from "../../lib/ui/Toast.svelte";
   import { giveLostFocus } from "../../lib/ui/give-focus.ts";
   import { getWords } from "../../lib/ui/words.ts";
-  import { makeFormat } from "../../lib/words/format.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickSellingWords } from "../../lib/words/selling/index.ts";
   import { post } from "./answers.ts";
   import DeleteExtra from "./DeleteExtra.svelte";
-  import { LOOKS, partsOf, QUESTIONS, unanswered, workOn, type Closed, type MyExtra } from "./extras.ts";
+  import { LOOKS, partsOf, QUESTIONS, soldLine, unanswered, workOn, type Closed, type MyExtra } from "./extras.ts";
   import "./studio.css";
 
-  let { visit = (path: string) => location.assign(path), slug, extra, closed = null, inbox = false, ask, takenOut = false, sample = "" }: {
-    visit?: (path: string) => void; slug: string; extra: MyExtra; /** A game its maker took off can only be read here. */ closed?: Closed;
+  let { visit = (path: string) => location.assign(path), slug, extra, yours, closed = null, inbox = false, ask, takenOut = false, sample = "" }: {
+    visit?: (path: string) => void; slug: string; extra: MyExtra; /** What it made its maker, in cents. */ yours?: number; /** A game its maker took off can only be read here. */ closed?: Closed;
     /** They came from the Studio inbox, so Back goes there. */ inbox?: boolean;
     /** For the catalogue: a card that is open, the note after taking it out, and what went wrong. */
     ask?: "take-off" | "remove"; takenOut?: boolean; sample?: string;
@@ -36,7 +35,7 @@
   const title = $derived(isNew && waits ? w.extra.waiting(name) : asking ? w.extra.last : name);
   const parts = $derived(partsOf(row, w, locale)), change = $derived(row.change);
   const changed = $derived(change ? partsOf(change, w, locale).filter(({ part }) => change[part] !== row[part]) : []);
-  const sold = $derived(row.sold ? w.store.sold(makeFormat({ language: locale }).number(row.sold)) : w.store.fresh);
+  const sold = $derived(soldLine(row.sold, yours, w, locale));
   const store = $derived("/make/" + slug + "/store"), api = $derived("/api/make/" + slug + "/extras/" + row.id);
 
   let busy = $state(""), problem = $state(untrack(() => sample)), out = $state(untrack(() => takenOut));

@@ -841,7 +841,7 @@ Help chats come with Slice 11, so these questions have their own small room unti
 
 ### 4.5 In the Store room and Numbers
 
-Slice 9's Store room gains `$389.26 to you` beside each extra's count, and Numbers gains `You earned`. Both come from posted sales and say `after fees`. Someone who may only see numbers, and has no share, does not see them.
+Slice 9's Store room gains `$389.26 to you after fees` beside each extra's count, there and on the extra's own page, and Numbers gains `You earned`, with `From extras, after fees` under it and the change over the same time before. Both come from posted sales, less what was given back, and are the reader's own part by each month's shares. Someone with no share in a month sees no amount of it, and Numbers has no `You earned` for someone who has none at all. A sale shows no amount until its money is posted, usually within a day. While nobody can be paid neither shows. When they don't load, Numbers says so and the Store room leaves them out.
 
 ## 5. Shares and fans
 

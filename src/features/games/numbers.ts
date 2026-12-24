@@ -22,17 +22,21 @@ function figures(row: Awaited<ReturnType<typeof playerNumbers>>) {
   };
 }
 
+/** The days a period is about, and when the same time before them starts. All time has nothing before it. */
+export function daysOf(period: NumbersPeriod, releasedAt: Date | null, clock: Clock = systemClock): { start: Date; end: Date; before: Date | null } {
+  const now = clock.now().toZonedDateTimeISO(CALENDAR_ZONE), end = new Date(now.epochMilliseconds);
+  if (period === "all") return { start: releasedAt ?? new Date(0), end, before: null };
+  const span = period === "12m" ? { months: 12 } : { hours: (period === "7d" ? 7 : 28) * 24 }, start = now.subtract(span);
+  return { start: new Date(start.epochMilliseconds), end, before: new Date(start.subtract(span).epochMilliseconds) };
+}
+
 export async function numbers(slug: string, userId: string, period: NumbersPeriod, clock: Clock = systemClock) {
   const game = await ownGameOr404(gamesRepository(), slug, userId);
-  const now = clock.now().toZonedDateTimeISO(CALENDAR_ZONE);
-  const end = new Date(now.epochMilliseconds);
-  const span = period === "12m" ? { months: 12 } : { hours: (period === "7d" ? 7 : 28) * 24 };
-  const start = period === "all" ? game.releasedAt ?? new Date(0) : new Date(now.subtract(span).epochMilliseconds);
+  const { start, end, before } = daysOf(period, game.releasedAt, clock);
   const current = await playerNumbers(game.id, start, end, true);
   const settings = { period, showsPlayerCount: game.showsPlayerCount };
   if (!current.ever) return { ...settings, state: "empty" as const, message: w.empty };
-  const previous = period === "all" ? null
-    : figures(await playerNumbers(game.id, new Date(now.subtract(span).subtract(span).epochMilliseconds), start, false));
+  const previous = before && figures(await playerNumbers(game.id, before, start, false));
   const visible = figures(current);
   function change(key: "peoplePlayed" | "newPlayers" | "cameBack" | "timePerPlayerMs" | "newWishlists") {
     const before = previous?.[key], after = visible[key];

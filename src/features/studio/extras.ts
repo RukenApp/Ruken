@@ -70,13 +70,17 @@ export function partsOf(parts: ExtraParts, w: SellingWords, language: string) {
   ] as const satisfies readonly { part: keyof ExtraParts; step: Step; label: string; value: string | null }[];
 }
 
+/** How many people bought it and, once their money is counted, what that made its maker. */
+export const soldLine = (sold: number, yours: number | undefined, { store }: SellingWords, language: string) => !sold ? store.fresh
+  : store.sold(makeFormat({ language }).number(sold)) + (yours === undefined ? "" : " · " + store.yours(cash(yours, language)));
+
 /** One row of the Store room: what it is, until when, and how many people bought it, or which question comes next. */
-export function rowOf(extra: MyExtra, w: SellingWords, language: string) {
-  const { kind, lastDay, name, priceCents, state, sold } = extra, { store } = w, next = unanswered(extra), count = makeFormat({ language }).number(sold);
+export function rowOf(extra: MyExtra, w: SellingWords, language: string, yours?: number) {
+  const { kind, lastDay, name, priceCents, state, sold } = extra, { store } = w, next = unanswered(extra);
   return {
     title: name ?? store.unnamed, price: priceCents === null ? undefined : cash(priceCents, language),
     line: [w.kinds[kind].name, lastDay && store.until(dayOf(lastDay, language)),
-      state === "draft" ? w.goOn(next ? STEPS.indexOf(next) + 1 : QUESTIONS) : sold ? store.sold(count) : store.fresh].filter(Boolean).join(" · "),
+      state === "draft" ? w.goOn(next ? STEPS.indexOf(next) + 1 : QUESTIONS) : soldLine(sold, yours, w, language)].filter(Boolean).join(" · "),
   };
 }
 

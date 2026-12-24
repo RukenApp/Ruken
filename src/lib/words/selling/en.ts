@@ -24,7 +24,7 @@ export const words = {
     noRefunds: "Players can't get refunds on extras, so we check each one before it goes in the store.",
     notOpen: "Players will see your store when buying opens.", ruken: "Your store is off while we look at reports.",
     gameOff: "Your game is off Ruken, so its store is too. Put the game back first.",
-    failed: "Your store didn't load", sold: (count: string) => `${count} sold`, fresh: "new", unnamed: "No name yet", full: "A game can have 20 extras.",
+    failed: "Your store didn't load", sold: (count: string) => `${count} sold`, yours: (amount: string) => `${amount} to you after fees`, fresh: "new", unnamed: "No name yet", full: "A game can have 20 extras.",
     until: (day: string) => `until ${day}`,
   },
   kinds: {
@@ -102,7 +102,7 @@ export const words = {
   numbers: {
     most: "Most earned", rarest: "Rarest", stats: "Best scores and times", events: "What happens in your game",
     people: (count: string) => `${count} people`, times: (count: string) => `${count} times`, middle: (value: string) => `The middle one is ${value}`,
-    none: "Nothing yet",
+    none: "Nothing yet", earned: "You earned", fees: "From extras, after fees",
   },
   // The check by a person at Ruken, and one game's store turned off.
   check: {
