@@ -105,13 +105,13 @@ export function payWays(root: AppRoot, clock = systemClock, payouts = payoutsOf(
       return await keepTaxPlace(who, where, clock) === "gone" ? { outcome: "gone" as const } : { outcome: "form" as const, url: form.url };
     }),
 
-    /** Asks again how the ID check and the tax form stand. It never saves a bank. */
+    /** Asks again how the ID check and the tax form stand. It never saves a bank. `down` says which of them couldn't be asked about. */
     async look(who: Payer) {
       if (off) return { outcome: "off" as const };
       if (!await may(who, "looks")) return { outcome: "many" as const };
       const [known, form] = await Promise.all([payouts.person(who.userId), taxForms.state(who.userId)]);
       if (await keepChecks(who, "down" in known ? null : known.check, "down" in form ? null : form.state, clock) === "gone") return { outcome: "gone" as const };
-      if ("down" in known || "down" in form) return { outcome: "down" as const };
+      if ("down" in known || "down" in form) return { outcome: "down" as const, check: "down" in known, tax: "down" in form };
       return { outcome: "known" as const, ...await checksOf(who.userId) };
     },
 

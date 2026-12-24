@@ -33,6 +33,7 @@
 <Story asChild name="paid, never checked"><PayPage {...page} how={{ ...toWallet, state: "check-no", check: "none" }} /></Story>
 <Story asChild name="paid, being checked"><PayPage {...page} how={{ ...how, state: "checking", check: "waiting" }} /></Story>
 <Story asChild name="paid, the check failed"><PayPage {...page} how={{ ...how, state: "check-no", check: "failed" }} /></Story>
+<Story asChild name="paid, the check can't be asked about yet"><PayPage {...page} how={{ ...how, state: "check-no", check: "none" }} down sample={{ finished: true }} /></Story>
 <Story asChild name="paid, no tax form yet"><PayPage {...page} how={{ ...how, state: "tax", tax: "none" }} /></Story>
 <Story asChild name="paid, the tax form needs fixing"><PayPage {...page} how={{ ...how, state: "tax", tax: "fix" }} /></Story>
 <Story asChild name="paid, the check's form"><PayPage {...page} how={{ ...how, state: "check-no", check: "none" }} sample={{ form }} /></Story>
