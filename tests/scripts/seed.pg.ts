@@ -23,6 +23,7 @@ import { toMonth } from "../../src/features/money/calendar.ts";
 import { checkMonth } from "../../src/features/money/daily.ts";
 import { fakePayouts } from "../../src/features/money/fake-payouts.ts";
 import { PAY_STATES, payState } from "../../src/features/money/pay-state.ts";
+import { readyNow } from "../../src/features/money/store/cash-out.ts";
 import { postDisputes } from "../../src/features/money/store/disputes.ts";
 import { fakeRows } from "../../src/features/money/store/fake-rows.ts";
 import { readStatement } from "../../src/features/money/store/statements.ts";
@@ -53,7 +54,7 @@ const STORE_TABLES = [
 const MONEY_TABLES = [
   "LedgerPeriod", "JournalEntry", "JournalLine", "PlayDayRun", "PlayDay", "PoolRun", "PoolShare", "Statement", "MoneyIn", "MoneyBack", "StudioLine",
   "MoneyDispute", "MonthCheck", "ShareAsk", "SharePart", "SplitVersion", "SplitShare", "PayoutWay", "PayoutPerson", "PayRun", "Payout", "PayoutCall",
-  "MoneyHold", "MoneyHoldPart", "MoneyHoldCover", "StatementQuestion",
+  "MoneyHold", "MoneyHoldPart", "MoneyHoldCover", "StatementQuestion", "RukenWay", "RukenReserve",
 ] as const;
 // The tables the seed writes, and the test-data mark each row carries.
 const TABLES = [
@@ -634,7 +635,7 @@ describe("the preview seed, on Postgres", () => {
     // October's sales and memberships wait to be shared.
     const accounts = Object.fromEntries((await db.query(`SELECT account, sum(amount)::int AS cents FROM "JournalLine" GROUP BY account HAVING sum(amount) <> 0`)).rows
       .map(({ account, cents }) => [account, cents]));
-    expect(accounts).toMatchObject({ "studios:2026-10": -11_340, "pool:premium:2026-10": -2350, "payouts:sending": -4445, "bank:disputed": 1999, [`held:${moneyId("holdcomet")}`]: -452 });
+    expect(accounts).toMatchObject({ "studios:2026-10": -11_340, "pool:premium:2026-10": -2350, "payouts:sending": -4445, "bank:disputed": 1999, "platform:drawn": 10_000, [`held:${moneyId("holdcomet")}`]: -452 });
     const owed = (code: string) => 0 - (accounts[`maker:${moneyId(code)}:payable`] ?? 0);
     expect(Object.fromEntries(MONEY_PEOPLE.map(({ handle }) => handle.slice("test-money-".length)).map(code => [code, owed(code)]))).toEqual({
       lantern: 8225, wilhelmina: 5483, kite: 3059, harbor: 2749, acorn: -362, pebble: 0, ansel: 1375, bartholomew: 1375, cleo: 1374, dorian: 1374, esme: 1374,
@@ -650,7 +651,7 @@ describe("the preview seed, on Postgres", () => {
     expect(rows).toEqual([1, 2, 3, 4, 5, 6].map(n => ({ userId: "seed-money-player-" + n, state: "ended", last: true, cancelled: n !== 2, back: n === 2 ? true : null, same: true })));
   });
 
-  it("asks in the shapes the staff's rooms write: a fix, two paydays, of which August's list has the hash of a real one, two final months with their check, and money to give back that waits for a yes", async () => {
+  it("asks in the shapes the staff's rooms write: a fix, two paydays, of which August's list has the hash of a real one, two final months with their check, money to give back that waits for a yes, and Ruken's own bank and cash-out", async () => {
     const asks = (await db.query(`SELECT kind, "subjectKind", "subjectId", payload, "askedById", answer::text, "answeredById", "doneAlone" FROM "StaffAsk" WHERE kind LIKE 'money%' ORDER BY "askedAt", id`)).rows;
     const both = { askedById: "seed-staff-money", answer: "yes", answeredById: "seed-staff-owner", doneAlone: false };
     const checks = (await db.query(`SELECT id, period, "oursCents"::int AS cents FROM "MonthCheck" ORDER BY period`)).rows as { id: string; period: string; cents: number }[];
@@ -662,16 +663,21 @@ describe("the preview seed, on Postgres", () => {
     expect(asks).toEqual([final(checks[0]!), { ...both, kind: "money_payday", subjectKind: "payday", subjectId: "2026-09-15", payload: { first: [] } },
       { ...both, kind: "money_fix", subjectKind: "money_fix", subjectId: "fix-" + moneyId("acorn"), payload: { makerUserId: moneyId("acorn"), cents: -1000, about: "2026-08", says: "We paid you for a sale in August that was only a test.", first: [moneyId("acorn")] } }, final(checks[1]!),
       { ...both, kind: "money_payday", subjectKind: "payday", subjectId: "2026-10-15", payload: { first: [] } },
-      { ...both, answer: null, answeredById: null, kind: "money_give_back", subjectKind: "dispute", subjectId: moneyId("dispute"), payload: { cents: 1999, first: [buyer, moneyId("kite")] } }]);
+      { ...both, answer: null, answeredById: null, kind: "money_give_back", subjectKind: "dispute", subjectId: moneyId("dispute"), payload: { cents: 1999, first: [buyer, moneyId("kite")] } },
+      // An answered ask keeps no more of a bank than its last four.
+      { ...both, askedById: "seed-staff-owner", answeredById: "seed-staff-money", kind: "money_way", subjectKind: "ruken_way", subjectId: "bank", payload: { last4: "7781", first: [] } },
+      { ...both, kind: "money_cash_out", subjectKind: "cash_out", subjectId: "ruken", payload: { cents: 10_000, first: [] } }]);
     // Each that was answered has its two lines in the record, the ask before the yes, as the staff's rooms keep them. The one that waits has its first, and September's payday was stopped after its yes.
     const lines = (await db.query(`SELECT "actorId", job::text, action, room, "subjectId", why, detail FROM "StaffRecord" WHERE room = 'money' ORDER BY at, id`)).rows;
     const by = (ask: typeof asks[number], done: string, detail: object | null = null, asked: object | null = null) => [
       { actorId: "seed-staff-money", job: "money", action: "ask.make", room: "money", subjectId: ask.subjectId, why: ask === asks[4] ? "September's pay." : whys[ask.kind], detail: asked },
       { actorId: "seed-staff-owner", job: "owner", action: done, room: "money", subjectId: ask.subjectId, why: null, detail },
     ];
-    const whys: Record<string, string> = { money_final: "It agrees with Coinflow.", money_payday: "August's pay.", money_fix: "A test sale was paid.", money_give_back: "The card's owner never made this payment." };
+    const whys: Record<string, string> = { money_final: "It agrees with Coinflow.", money_payday: "August's pay.", money_fix: "A test sale was paid.", money_give_back: "The card's owner never made this payment.", money_cash_out: "Ruken's own share." };
     expect(lines).toEqual([...by(asks[0], "month.final", { check: checks[0]!.id }), ...by(asks[1], "payday.approve"), ...by(asks[2], "money.fix", { cents: -1000 }, { cents: -1000 }), ...by(asks[3], "month.final", { check: checks[1]!.id }), ...by(asks[4], "payday.approve"),
-      { actorId: "seed-staff-money", job: "money", action: "payday.stop", room: "money", subjectId: "2026-10-15", why: "One bank said no. We look at that first.", detail: { leftOut: 2, sending: 0 } }, by(asks[5], "", null, { cents: 1999 })[0]!]);
+      { actorId: "seed-staff-money", job: "money", action: "payday.stop", room: "money", subjectId: "2026-10-15", why: "One bank said no. We look at that first.", detail: { leftOut: 2, sending: 0 } }, by(asks[5], "", null, { cents: 1999 })[0]!,
+      { actorId: "seed-staff-owner", job: "owner", action: "ask.make", room: "money", subjectId: "bank", why: "Where Ruken's money goes.", detail: null }, { actorId: "seed-staff-money", job: "money", action: "cash_out.way", room: "money", subjectId: "bank", why: null, detail: null },
+      { actorId: "seed-staff-owner", job: "owner", action: "cash_out.keep", room: "money", subjectId: "ruken", why: null, detail: { costs: 3000, back: 2000 } }, ...by(asks[7], "cash_out.approve", { cents: 10_000 }, { cents: 10_000 })]);
     // The month, and then who, how much and which way: what H2's list is made of.
     const list = ["2026-08", `["${moneyId("kite")}",4445,"${moneyId("waykite")}"]`].join("\n");
     expect((await db.query(`SELECT "listHash" FROM "PayRun" WHERE period='2026-08'`)).rows).toEqual([{ listHash: createHash("sha256").update(list).digest("hex") }]);
@@ -746,6 +752,15 @@ describe("the preview seed, on Postgres", () => {
     expect(of("linnea")).toMatchObject({ row: { ...went("linnea", 2648), state: "returned", reason: "bank", marked: true, answers: ["asking", "sent:" + of("linnea").number, "returned"] }, keys: ["cost", "returned:1", "sent", "start"] });
     for (const code of ["lantern", "wilhelmina"]) expect(of(code)).toMatchObject({ row: { sent: null, number: null, state: "left_out", reason: "stopped", marked: false, answers: null }, keys: [] });
     expect((await db.query(`SELECT state::text, count, "startsOn"::text AS day, "createdById" AS by FROM "PayRun" WHERE period='2026-09'`)).rows).toEqual([{ state: "stopped", count: 5, day: "2026-10-15", by: "seed-staff-money" }]);
+  });
+
+  it("cashed out some of Ruken's own share once, to a made-up bank, and it arrived", async () => {
+    expect((await db.query(`SELECT p.state::text, p."userId", p."sentCents" AS sent, p."providerId" = 'fake:payout:' || p.id AS number, r.state::text AS run, r."startsOn"::text AS day, w.kind::text AS kind, w.token, w.last4,
+      (SELECT array_agg(split_part(c.answer, ':', 1) ORDER BY c.at) FROM "PayoutCall" c WHERE c."payoutId"=p.id) AS answers,
+      (SELECT array_agg(substr(e."idempotencyKey", length(p.id) + 9) || ' ' || e.period ORDER BY e."idempotencyKey") FROM "JournalEntry" e WHERE e."idempotencyKey" LIKE 'payout:' || p.id || ':%') AS keys
+      FROM "Payout" p JOIN "PayRun" r ON r.id=p."runId" JOIN "RukenWay" w ON w.id=p."wayId" WHERE r.kind='ruken'`)).rows).toEqual([{
+      state: "paid", userId: null, sent: 10_000, number: true, run: "done", day: "2026-10-23", kind: "bank", token: "fake-bank:ruken", last4: "7781", answers: ["asking", "sent", "paid"], keys: ["cost 2026-10", "sent 2026-10", "start 2026-10"],
+    }]);
   });
 
   it("preserves every row including updatedAt when it runs again", async () => {
@@ -991,6 +1006,12 @@ describe("the preview seed, on Postgres", () => {
     const db = prisma as unknown as AppClient, root = { auth: { production: false } } as Parameters<typeof checkMonth>[0], now = "2026-12-28T18:00:00Z";
     for (const month of ["2026-08", "2026-09", "2026-10"])
       expect(await asRequest(db, () => checkMonth(root, toMonth(month), "seed-staff-money", { clock: at(now) })), month).toMatchObject({ agrees: true, differences: [] });
+
+    // $225.03 from two final months, less what Acorn owes, what was cashed out, what is kept back and 25 cents for each of 17 payouts.
+    const { books, ready } = await asRequest(db, () => readyNow());
+    expect([books.earned - books.spent, books.lost, books.owing, books.drawn, books.fees, ready]).toEqual([22_503n, 0n, 362n, 10_000n, 425n, { readyCents: 6716n, lessCents: 0n, shortCents: 0n }]);
+    const own = await prisma.payout.findFirstOrThrow({ where: { run: { kind: "ruken" } } });
+    expect(await asRequest(db, () => fakePayouts(fakeRows).find(own.id))).toMatchObject({ status: "paid" });
 
     // The fake says of each payout how it stands here already, so a look in a preview changes none.
     for (const [code, says] of [["juniper", { status: "paid" }], ["koa", { none: true }], ["linnea", { status: "returned", reason: "bank" }], ["kite", { none: true }]] as const) {

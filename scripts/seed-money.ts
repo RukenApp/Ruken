@@ -3,7 +3,8 @@
 // runs this. Only made-up money is in here: every payment, bank and wallet is the fake one's.
 //
 // The payday of August has one payout nobody can find. September's was stopped half way: one was paid, one was refused and one came
-// back, and whoever wasn't sent anything yet waits for a new list. Someone asked about a line, and nobody has answered.
+// back, and whoever wasn't sent anything yet waits for a new list. Someone asked about a line, and nobody has answered. Ruken cashed
+// out some of its own share once, and some of the rest is ready.
 //
 // It never goes stale. Its months are August to October 2026, and whatever has to stay ahead of today is in 2099. The books are
 // made by the app's own code, one month after the other as it would have happened, so they add up or the seed fails.
@@ -12,14 +13,16 @@
 import { createHash } from "node:crypto";
 import { Temporal } from "@js-temporal/polyfill";
 import { takingsOf } from "../src/features/money/adapters.ts";
+import { CASH_ASK, RUKEN, WAY_ASK } from "../src/features/money/cash-out.ts";
 import { addDays, closesOn, finalFrom, paydayOf, startOf, toMonth, type Month } from "../src/features/money/calendar.ts";
 import { FRESH_A_DAY } from "../src/features/money/shares.ts";
+import { changePlace, keepBack } from "../src/features/money/store/cash-out.ts";
 import { addFix, FIX_ASK, PAYDAY_ASK } from "../src/features/money/store/fixes.ts";
 import { postPayments, postRefunds, type Counted, type MoneyDay } from "../src/features/money/store/incoming.ts";
 import { inLedger, lockLedger, openMonth, postEntry, type LedgerTx } from "../src/features/money/store/ledger.ts";
 import { closeMonths, type compareMonth } from "../src/features/money/store/months.ts";
 import { answerShares, askForShares } from "../src/features/money/store/shares.ts";
-import { approvePayday, buildPayday, movePayout, noteCall, setAside, settlePayout, stopPayday } from "../src/features/money/store/payday.ts";
+import { approveCashOut, approvePayday, buildCashOut, buildPayday, movePayout, noteCall, setAside, settlePayout, stopPayday } from "../src/features/money/store/payday.ts";
 import { askAboutLine } from "../src/features/money/store/questions.ts";
 import { makeFinal } from "../src/features/money/store/statements.ts";
 import { markWay } from "../src/features/money/store/ways.ts";
@@ -222,18 +225,20 @@ async function heldNow(tx: LedgerTx) {
 
 const close = async (month: Month) => did(`closing of ${month}`, await closeMonths(runOn(morningOf(closesOn(month)))), 1);
 
+const BY_MONEY = { id: MONEY, job: "money" } as const, BY_OWNER = { id: OWNER, job: "owner" } as const;
+type OnStaff = typeof BY_MONEY | typeof BY_OWNER;
 /**
- * An ask of the Money person's that the Owner agreed to, with the two lines the staff's rooms keep of it. `done` is the action of the
- * second line, and `asked` what the first one keeps.
+ * An ask of the Money person's that the Owner agreed to, or the other way round, with the two lines the staff's rooms keep of it. `done` is the
+ * action of the second line, and `asked` what the first one keeps.
  */
-async function agreedTo(tx: LedgerTx, ask: { id: string; kind: string; why: string; payload: Prisma.InputJsonObject; about?: { kind: string; id: string }; at: Date }, done: string, detail?: Prisma.InputJsonObject, asked?: Prisma.InputJsonObject) {
+async function agreedTo(tx: LedgerTx, ask: { id: string; kind: string; why: string; payload: Prisma.InputJsonObject; about?: { kind: string; id: string }; at: Date }, done: string, detail?: Prisma.InputJsonObject, asked?: Prisma.InputJsonObject, [first, second]: readonly [OnStaff, OnStaff] = [BY_MONEY, BY_OWNER]) {
   const { id, kind, why, payload, about, at } = ask, subject = about && { subjectKind: about.kind, subjectId: about.id };
-  await tx.staffAsk.create({ data: { id, kind, ...subject, why, payload, askedById: MONEY, askedAt: at, answer: "yes", answeredById: OWNER, answeredAt: at } });
+  await tx.staffAsk.create({ data: { id, kind, ...subject, why, payload, askedById: first.id, askedAt: at, answer: "yes", answeredById: second.id, answeredAt: at } });
   const line = { actor: "person" as const, room: "money", ...subject };
   await tx.staffRecord.createMany({ data: [
-    { ...line, id: `${id.slice(0, 23)}1`, at, actorId: MONEY, job: "money", action: "ask.make", why, ...(asked && { detail: asked }) },
+    { ...line, id: `${id.slice(0, 23)}1`, at, actorId: first.id, job: first.job, action: "ask.make", why, ...(asked && { detail: asked }) },
     // A moment later, so the record has the two in their order.
-    { ...line, id: `${id.slice(0, 23)}2`, at: new Date(at.getTime() + 1), actorId: OWNER, job: "owner", action: done, ...(detail && { detail }) },
+    { ...line, id: `${id.slice(0, 23)}2`, at: new Date(at.getTime() + 1), actorId: second.id, job: second.job, action: done, ...(detail && { detail }) },
   ] });
 }
 
@@ -277,6 +282,18 @@ async function payKite(tx: LedgerTx) {
   await postEntry(tx, { key: `payout:${id}:start`, period: await openMonth(tx, SEPTEMBER), kind: "transfer", lines: [[payable, BigInt(cents)], ["payouts:sending", -BigInt(cents)]] });
 }
 
+/**
+ * What the provider said of a payout days after it was sent, and what that one cost. The rows are the ones `keepLook` in store/looks.ts writes,
+ * which plain Node can't load.
+ */
+async function hearOf(tx: LedgerTx, id: string, came: "paid" | "returned", now: Date) {
+  await noteCall(tx, id, "find", came, now);
+  await postEntry(tx, { key: `payout:${id}:cost`, period: await openMonth(tx, OCTOBER), kind: "payout_cost", lines: [["platform:costs", 25n], ["coinflow:held", -25n]] });
+  await movePayout(tx, await tx.payout.findUniqueOrThrow({ where: { id } }), [came], { providerId: sentAs(id), reason: "bank", now });
+}
+/** The fake provider's number for a payout. */
+const sentAs = (id: string) => "fake:payout:" + id;
+
 /** Who September's payday reached before it was stopped, in the order they were sent, and what became of each. */
 const REACHED = [["juniper", "paid"], ["koa", "failed"], ["linnea", "returned"]] as const;
 /**
@@ -293,21 +310,43 @@ async function paySeptember(tx: LedgerTx) {
   await approvePayday(tx, askId, list, { userId: OWNER, alone: false }, clockAt(askedAt));
 
   for (const [i, [code, came]] of REACHED.entries()) {
-    const { id, wayId } = payouts.find(({ userId }) => userId === moneyId(code))!, sent = "fake:payout:" + id, after = (seconds: number) => clockAt(new Date(sendsAt.getTime() + (i * 10 + seconds) * 1000));
+    const { id, wayId } = payouts.find(({ userId }) => userId === moneyId(code))!, after = (seconds: number) => clockAt(new Date(sendsAt.getTime() + (i * 10 + seconds) * 1000));
     await setAside(id, after(0));
-    await settlePayout(id, came === "failed" ? { refused: "bank" } : { sent }, after(1));
+    await settlePayout(id, came === "failed" ? { refused: "bank" } : { sent: sentAs(id) }, after(1));
     if (came === "failed") continue;
-    // Days later the provider says what became of it, and what it cost. The rows are the ones `keepLook` in store/looks.ts writes, which plain Node can't load.
     const now = morningOf(addDays(day, 1 + i * 2));
-    await noteCall(tx, id, "find", came, now);
-    await postEntry(tx, { key: `payout:${id}:cost`, period: await openMonth(tx, OCTOBER), kind: "payout_cost", lines: [["platform:costs", 25n], ["coinflow:held", -25n]] });
-    await movePayout(tx, await tx.payout.findUniqueOrThrow({ where: { id } }), [came], { providerId: sent, reason: "bank", now });
+    await hearOf(tx, id, came, now);
     if (came === "returned") await markWay(tx, wayId, { refusedAt: now });
   }
   // As `keepStop` in the staff's store/asks.ts does it, twenty minutes after the first one went.
   const at = new Date(sendsAt.getTime() + 20 * 60_000), why = "One bank said no. We look at that first.";
   const detail = await stopPayday(tx, { id: list.runId }, why, MONEY, clockAt(at));
   await tx.staffRecord.create({ data: { id: moneyId("stopseptember"), actor: "person", actorId: MONEY, job: "money", at, action: "payday.stop", room: "money", subjectKind: subject.kind, subjectId: subject.id, why, detail } });
+}
+
+/** What Ruken cashed out, and what it keeps back, in cents. */
+const CASHED_OUT = 10_000, KEPT = { costsCents: 3000n, backCents: 2000n };
+/**
+ * Ruken's own money, by the app's own code. The owner chose the bank the provider has for Ruken, which Money agreed to, and what to keep back, which takes one person. A
+ * day later Money asked for some of what was ready, and the owner agreed. It went out that day and arrived. It goes before October closes, so it makes no month of its own.
+ */
+async function cashOut(tx: LedgerTx) {
+  const chosenAt = on(10, 22), keptAt = new Date(chosenAt.getTime() + 5 * 60_000), at = morningOf("2026-10-23"), askId = moneyId("askcashout"), end = { last4: "7781" };
+  await agreedTo(tx, { id: moneyId("askrukenway"), kind: WAY_ASK, why: "Where Ruken's money goes.", payload: { ...end, first: [] }, about: { kind: "ruken_way", id: "bank" }, at: chosenAt }, "cash_out.way", undefined, undefined, [BY_OWNER, BY_MONEY]);
+  await changePlace(tx, { bank: "fake-bank:ruken", ...end }, OWNER, chosenAt);
+  await keepBack(tx, KEPT, OWNER, keptAt);
+  await tx.staffRecord.create({ data: { id: moneyId("keepruken"), actor: "person", actorId: OWNER, job: "owner", at: keptAt, action: "cash_out.keep", room: "money", subjectKind: "ruken_reserve", subjectId: RUKEN,
+    detail: { costs: Number(KEPT.costsCents), back: Number(KEPT.backCents) } } });
+
+  await agreedTo(tx, { id: askId, kind: CASH_ASK, why: "Ruken's own share.", payload: { cents: CASHED_OUT, first: [] }, about: { kind: "cash_out", id: RUKEN }, at }, "cash_out.approve", { cents: CASHED_OUT }, { cents: CASHED_OUT });
+  const { id: wayId } = await tx.rukenWay.findFirstOrThrow({ select: { id: true } }), heard = { readyCents: Number(await heldNow(tx)), heardAt: at };
+  await buildCashOut(tx, askId, MONEY, { cents: CASHED_OUT, wayId }, heard, clockAt(at));
+  await approveCashOut(tx, askId, { userId: OWNER, alone: false }, clockAt(at));
+  const { id } = await tx.payout.findFirstOrThrow({ where: { run: { askId } }, select: { id: true } });
+  const went = await setAside(id, clockAt(at), heard);
+  if (typeof went === "string") throw new Error(`The money seed's cash-out: ${went}`);
+  await settlePayout(id, { sent: sentAs(id) }, clockAt(new Date(at.getTime() + 1000)));
+  await hearOf(tx, id, "paid", morningOf("2026-10-26"));
 }
 
 /** Harbor asks about a line of September's statement, and nobody has answered. */
@@ -418,6 +457,7 @@ export async function seedMoney(db: PrismaClient, players: readonly { id: string
       await holdComet(tx);
       await openDispute(tx);
       await askToGiveBack(tx);
+      await cashOut(tx);
       await tx.accountHold.create({ data: { id: moneyId("holdgreta"), userId: moneyId("greta"), kind: "for_good", reason: "fraud", fromAt: on(10, 14), madeById: OWNER } });
       await close(OCTOBER);
 
