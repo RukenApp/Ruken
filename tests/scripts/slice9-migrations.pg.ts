@@ -240,6 +240,12 @@ it("adds only new objects, refuses to drop rows, restores empty tables exactly a
     expect([...new Set(tried.map(([constraint]) => constraint).filter(name => !/_[pf]key$/.test(name))), ...targets].sort())
       .toEqual([...await constraints("contype='c'"), ...uniques].sort());
 
+    // And each read that goes by a game, a person or a day has an index of its own.
+    expect((await values(full, `SELECT indexname FROM pg_indexes WHERE schemaname='public' AND tablename=ANY($1)
+      AND indexdef NOT LIKE 'CREATE UNIQUE%'`, [tables])).toSorted()).toEqual(["ExtraCheckout_userId_idx", "ExtraPurchase_gameId_boughtAt_idx",
+      "GameExtra_gameId_position_idx", "ListingCheck_gameId_at_idx", "MembershipCharge_userId_paidAt_idx", "MembershipRefund_userId_at_idx",
+      "PlayerEvent_userId_idx", "PlayerStat_userId_idx"]);
+
     // What was sold, decided, paid or sent back is never changed or removed.
     for (const table of tables) await full.query(row(table));
     const populated = await whole(full);
