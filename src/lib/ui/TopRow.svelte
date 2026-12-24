@@ -14,7 +14,6 @@
 
   let {
     title,
-    site,
     overClip = false,
     signedOut = false,
     onback,
@@ -25,9 +24,6 @@
     buttons,
   }: {
     title?: string;
-    /** A public page (public.html): the word Ruken is a link, Sign in is one too when it is given, and smaller buttons
-     *  leave a phone room for the Menu button. `menubar` lets the gamepad's back triggers move along the row. */
-    site?: { home: string; signIn?: string; menubar?: boolean };
     overClip?: boolean;
     signedOut?: boolean;
     onback?: () => void;
@@ -39,19 +35,11 @@
   } = $props();
 </script>
 
-<header class="top" class:feed={!!center} class:no-left={!left} class:site class:solid={!overClip} data-pad-menubar={site?.menubar ? "" : undefined} data-state={signedOut ? "signed-out" : "signed-in"}>
+<header class="top" class:feed={!!center} class:no-left={!left} class:solid={!overClip} data-state={signedOut ? "signed-out" : "signed-in"}>
   {#if center}
     <div class="start"><Wordmark overClip/><span>{#if left}{@render left()}{/if}</span></div>
     <div class="center">{@render center()}</div>
     <div class="end"><GamepadHelpButton overClip/>{#if buttons}{@render buttons()}{/if}</div>
-  {:else if site}
-    <!-- eslint-disable svelte/no-navigation-without-resolve -- The caller supplies the full addresses. -->
-    <span class="where"><a href={site.home}><Wordmark /></a></span>
-    <GamepadHelpButton />
-    <LanguageButton onCard onclick={onlanguage} />
-    {#if site.signIn}<a class="signin" href={site.signIn}>{words.common.signIn}</a>{/if}
-    <!-- eslint-enable svelte/no-navigation-without-resolve -->
-    {#if buttons}{@render buttons()}{/if}
   {:else}
   {#if onback}<IconButton icon="back" data-pad-back="" label={words.common.back} {overClip} onclick={onback} />{/if}
   <span class="where">
@@ -71,16 +59,6 @@
   .where { flex: 1 1 0; min-width: 0; overflow: hidden; }
   .title { display: block; font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   @media (max-width: 37.5rem) and (orientation: portrait) { .top { gap: var(--space-2); } }
-  .site { gap: var(--space-2); min-height: var(--site-row); padding-block: 0; border-bottom: var(--thin-line) solid var(--site-line); }
-  .site .where { overflow: visible; }
-  .site a { display: inline-flex; align-items: center; min-height: var(--target-small); border-radius: var(--radius-chip); color: var(--chalk); font: var(--weight-strong) var(--text-md) / 1 var(--font-text); text-decoration: none; }
-  .site :global(.wordmark) { font-size: 1.75rem; }
-  .site .signin { padding: 0 var(--space-3); }
-  .site :global(:is(.lang, .padq, .round)) { width: var(--target-small); min-width: 0; height: var(--target-small); min-height: 0; }
-  .site :global(.icon) { width: var(--icon-small); height: var(--icon-small); }
-  @media (max-width: 37.5rem) and (orientation: portrait) { .site { gap: var(--space-1); } .site :global(.wordmark) { font-size: min(1.625rem, 8vw); } .site .signin { padding-inline: var(--space-2); } }
-  /* Words at twice their size leave a phone no room for Sign in. The menu has it too. */
-  @media (max-width: 15rem) { .site .signin { display: none; } }
   .feed { position: absolute; inset: var(--feed-top) var(--feed-edge) auto; display: grid; grid-template-columns: minmax(var(--feed-menu), 1fr) minmax(0, var(--feed-tabs)) minmax(var(--feed-menu), 1fr); padding: 0; min-height: 0; }
   @media (min-width: 37.5625rem) and (min-height: 31.3125rem) and (max-width: 48rem),
          (orientation: landscape) and (min-height: 31.3125rem) and (max-width: 37.5rem) {

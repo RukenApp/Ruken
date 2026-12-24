@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { newestFirst } from "../../../src/features/pages/company/posts.ts";
 import { articles, topics } from "../../../src/features/pages/help/articles.ts";
 import { openApp } from "../../support/phone.ts";
 import { waitForState } from "../../support/wait.ts";
@@ -12,7 +13,7 @@ test("an old address from V1 lands on its new page", async ({ page }) => {
   }
   await openApp(page, "/goodbye");
   await expect(page).toHaveURL("/");
-  await waitForState(page.locator(".landing"), "ready");
+  await waitForState(page.locator("[data-home]"), "game");
 });
 
 test("a maker's old address without the @ opens their page", async ({ page }) => {
@@ -38,7 +39,8 @@ test("robots and the sitemap answer, and a preview is kept out of search", async
     expect(response.headers()["x-robots-tag"]).toBe("noindex");
   }
   expect(await robots.text()).toBe("User-agent: *\nDisallow: /\n");
-  const paths = ["/", "/terms", "/privacy", "/cookies", "/help", ...topics.map(t => "/help/topic/" + t),
+  const paths = ["/", "/how-we-choose", "/for-makers", "/how-makers-are-paid", "/about", "/press",
+    "/news", ...newestFirst.map(id => "/news/" + id), "/terms", "/privacy", "/cookies", "/help", ...topics.map(t => "/help/topic/" + t),
     ...articles.map(a => "/help/" + a), "/legal/maker-agreement"];
   expect(Array.from((await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g), match => match[1]))
     .toEqual(paths.map(path => "https://ruken.io" + path));
@@ -68,4 +70,43 @@ test("robots and the sitemap answer, and a preview is kept out of search", async
       expect((await asset.body()).subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
     }
   }
+});
+
+test("each page to read has its own name, and a link to it shows a card with its picture", async ({ page }) => {
+  const paths = ["/", "/how-we-choose", "/for-makers", "/how-makers-are-paid", "/about", "/news", "/news/open", "/news/friends", "/press",
+    "/help", "/help/topic/making", "/help/github", "/terms", "/privacy", "/cookies", "/legal/maker-agreement"];
+  const said = (name: string) => page.locator(`meta[name="${name}"], meta[property="${name}"]`);
+  const names = new Set<string>();
+  const pictures: Record<string, string> = {};
+  for (const path of paths) {
+    await openApp(page, path);
+    const name = await page.title();
+    expect(name, path).toMatch(path === "/" ? /^Ruken - The Everyday Console$/ : /^(?!Ruken - ).+ - Ruken$/);
+    names.add(name);
+    await expect(page.locator('link[rel="canonical"]'), path).toHaveAttribute("href", "https://ruken.io" + path);
+    await expect(said("description"), path).toHaveAttribute("content", /\S/);
+    const line = (await said("description").getAttribute("content"))!;
+    for (const card of ["og", "twitter"]) {
+      await expect(said(card + ":title"), path).toHaveAttribute("content", name);
+      await expect(said(card + ":description"), path).toHaveAttribute("content", line);
+    }
+    const picture = (await said("og:image").getAttribute("content"))!;
+    const file = new URL(picture).pathname;
+    pictures[path] = file;
+    await expect(said("twitter:image"), path).toHaveAttribute("content", picture);
+    expect(new URL(picture).origin, path).toBe("https://ruken.io");
+    await expect(said("twitter:card"), path).toHaveAttribute("content", file !== "/icon.png" ? "summary_large_image" : "summary");
+    const answer = await page.request.get(file);
+    expect(answer.status(), path).toBe(200);
+    expect(answer.headers()["content-type"], path).toMatch(/^image\/(jpeg|png)$/);
+  }
+  expect(names.size).toBe(paths.length);
+  // Home shows its game's own picture, and a page with none shows Ruken's icon.
+  expect(pictures["/"]).toMatch(/^\/media\/clips\/.+\/poster\.jpg$/);
+  expect(pictures["/about"]).toMatch(/\.jpg$/);
+  expect(pictures["/terms"]).toBe("/icon.png");
+
+  await openApp(page, "/");
+  const facts = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
+  expect(facts["@graph"].map((one: { "@type": string }) => one["@type"])).toEqual(["Organization", "WebSite"]);
 });

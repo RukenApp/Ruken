@@ -13,11 +13,18 @@ export function publicMenu({ menu: w }: PublicWordsShape): PublicMenu {
     lines: [
       { icon: "compass", label: w.explore, href: "/feed" },
       { icon: "home", label: w.home, href: "/" },
+      { icon: "check", label: w.choose, href: "/how-we-choose" },
+      { icon: "code", label: w.makers, href: "/for-makers" },
     ],
     more: [
       { label: w.help, links: [
         { label: w.help, href: "/help" },
         { label: w.makerHelp, href: "/help/get-your-game-on-ruken" },
+      ] },
+      { label: w.ruken, links: [
+        { label: w.about, href: "/about" },
+        { label: w.news, href: "/news" },
+        { label: w.press, href: "/press" },
       ] },
       { label: w.smallPrint, links: [
         { label: w.terms, href: "/terms" },
