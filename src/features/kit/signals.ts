@@ -56,8 +56,8 @@ const known = (people: number, value: number | null) => people < 10 ? null : val
 
 /**
  * What a game reported, for its own maker: totals only, and never a group under 10. Events are those of the period, today
- * included. A best and an achievement are kept for good, so those are of all time. A percent is the game page's own. Before the
- * 50th player there is none: it says when fewer than 10 people earned one, and is null for more.
+ * included. A best and an achievement are kept for good, so those are of all time. An achievement has its name, and from
+ * the 50th player on the game page's percent. One that fewer than 10 people earned has neither, and only says that.
  */
 export async function reportedNumbers(owner: MakerGame, period: NumbersPeriod, clock: Clock = systemClock) {
   const now = clock.epochMs(), days = DAYS[period];
@@ -68,8 +68,10 @@ export async function reportedNumbers(owner: MakerGame, period: NumbersPeriod, c
   // Nobody new can earn a retired one.
   const open = listed.filter(award => !award.retired).sort((a, b) => b.earned - a.earned);
   // Until somebody earns one, none is the most earned or the rarest.
-  const awards = open[0]?.earned
-    ? open.map(({ title, earned }) => ({ name: title, percent: percentOf(earned, players.total) ?? (earned < 10 ? few : null) })) : [];
+  const awards = !open[0]?.earned ? [] : open.map(({ title, earned }) => {
+    const percent = percentOf(earned, players.total);
+    return earned < 10 || percent === "few" ? few : { name: title, percent };
+  });
   return {
     most: awards[0] ?? null,
     rarest: awards.length > 1 ? awards.at(-1)! : null,

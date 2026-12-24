@@ -16,7 +16,7 @@ Only here:
 | **EdgeTab** | the "R" on the edge. Tap opens the card. Drag it up or down the edge or across to the other side; it lifts and follows the finger | `.tab` (`#closed`, `#closedlow`, `#drag`, `#closedright`) |
 | **PlayCard** | solid felt card beside the tab, three groups: who (Paused, the game's name, maker, Follow), what to do (Sound, Full screen, reviews line, Extras), where to go (Keep playing, Game page, Start over, Report a problem). One main action, no X | `.card` |
 | **ExtrasList** | the game's store over the paused game: each extra with Buy, and what is already yours | `#xp` |
-| **AchievementPop** | a small note that slides in when an achievement is earned; a new game's says "New" instead of a percent | `#ach`, `#ach.anew` |
+| **AchievementPop** | a small note that slides in when an achievement is earned; a new game's says "New" instead of a percent, and one fewer than 10 players have says that | `#ach`, `#ach.anew` |
 | **UnlockedNote** | back in the game after buying: "Unlocked" | `#xgot` |
 
 ## State machines

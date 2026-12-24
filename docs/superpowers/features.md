@@ -666,7 +666,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/store/achievements.pw.ts` › `a retired achievement stays with those who earned it`
 - One that is sent after the game is closed: `tests/journeys/store/achievements.pw.ts` › `an achievement a lost connection held back is sent after the game is closed`
 - The Studio's own play page: `tests/journeys/store/achievements.pw.ts` › `a maker who tries their own game sees the note, and nothing is kept`
-- Whose play it is, what is kept, and the number from the 50th player on: `tests/features/kit/reports.pg.ts`. What the address refuses: `tests/features/kit/reports.test.ts`.
+- Whose play it is, what is kept, and the number from the 50th player on once ten have it: `tests/features/kit/reports.pg.ts` and `tests/features/games/page.test.ts`. What the address refuses: `tests/features/kit/reports.test.ts`.
 - What the page sends, keeps and sends again: `tests/features/kit/reporter.test.ts`. Where the note stands, the empty line the first one comes into, two in turn, and one that waits while the game is paused: `tests/stories/play-note.pw.ts`.
 
 ### G. Buying from inside a game
@@ -694,6 +694,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 ### K2a. The Store room and one extra
 
 - `tests/journeys/studio/extras.pw.ts` › `a maker takes an extra out and puts it back`
+- `tests/journeys/studio/extras.pw.ts` › `a sent-back extra tells its maker why`
 - Every state at the four layouts, with one main button at most: the stories of `Studio/Store`, checked by `tests/stories/studio-store.pw.ts` and the catalogue. What each row says: `tests/features/studio/extras.test.ts`.
 - Studio's commands ask for the page's own address, a signed-in maker and their own game before they read anything, and stop at 60 a minute: `tests/features/store/maker-api.test.ts` and `tests/features/store/making.pg.ts`.
 - A season can be picked and sent until its last day ends in Chicago: `tests/features/store/making.pg.ts`.
@@ -766,7 +767,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 
 - `tests/journeys/studio/signals.pw.ts` › `a maker sees how many people finished a level`
 - For the period Numbers shows, and nothing in production until Privacy covers it: `tests/features/kit/signals.pg.ts`.
-- Each card at the four layouts, a group under 10, a name of 40 letters, a game nobody earned anything in, and Numbers without any of it: `tests/stories/studio-numbers.pw.ts` and the catalogue.
+- Each card at the four layouts, a group under 10, a name of 40 letters, a game nobody earned anything in, Numbers without any of it, and Numbers when it didn't load: `tests/stories/studio-numbers.pw.ts` and the catalogue.
 
 ### N2c. Adding and stopping stats and events
 

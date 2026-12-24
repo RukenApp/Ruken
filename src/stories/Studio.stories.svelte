@@ -101,10 +101,11 @@
   events: [{ id: "done", name: "Level 3 done", stopped: false, people: 512, times: 1890 }, { id: "boat", name: "Took the boat", stopped: true, people: 31, times: 44 }],
 }} /></Story>
 <Story asChild name="r-numbers small groups"><NumbersRoom {game} {figures} reported={{
-  most: { name: "The Keeper of Every Single Coin There Is", percent: null }, rarest: { name: "Moon Jump", percent: few },
+  most: { name: "The Keeper of Every Single Coin There Is", percent: null }, rarest: few,
   stats: [{ id: "time", name: "Thelongestnameastatcanhaveisfortyletters", lowerIsBetter: true, stopped: false, people: few, middle: null }],
   events: [{ id: "done", name: "Level 3 done", stopped: false, people: few, times: null }, { id: "boat", name: "Took the boat", stopped: true, people: few, times: null }],
 }} /></Story>
+<Story asChild name="r-numbers reports didn't load"><NumbersRoom {game} {figures} reported="failed" /></Story>
 <Story asChild name="r-numbers nothing reported yet"><NumbersRoom {game} {figures} reported={{ most: null, rarest: null, stats: [], events: [] }} /></Story>
 <Story asChild name="takeoffp"><GameHome {game} confirm="take-off" /></Story>
 <Story asChild name="throwq"><GameHome game={{ ...game, state: "taken_off" }} confirm="throw-away" /></Story>

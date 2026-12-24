@@ -52,7 +52,7 @@
   async function save(finish = false) {
     if (busy) return;
     if (finish && !changed) return visit(room);
-    const at = document.activeElement as HTMLElement | null;
+    const held = document.activeElement as HTMLElement | null;
     busy = finish ? "later" : "save";
     problem = "";
     try {
@@ -64,7 +64,7 @@
     } catch (e) {
       problem = e instanceof Error ? e.message : all.failed;
       busy = "";
-      await giveLostFocus(() => at?.isConnected && at !== document.body ? at : heading);
+      await giveLostFocus(() => held?.isConnected && held !== document.body ? held : heading);
     }
   }
 </script>

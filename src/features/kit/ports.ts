@@ -7,5 +7,5 @@ export interface Signals { stats: Map<string, readonly [low: number, high: numbe
 /** What a page sends when a game reports something. The game and the person are not in it: the session's row has them. */
 export type Report = { session: string; token: string } & ({ kind: "achievement"; code: string } | { kind: "signals" } & Signals);
 
-/** An achievement somebody just earned. `percent` is null while the game is too new for numbers. */
-export interface Earned { title: string; percent: number | null }
+/** An achievement somebody just earned. `percent` is "few" while fewer than 10 players have it, and null while the game is too new for numbers. */
+export interface Earned { title: string; percent: number | "few" | null }

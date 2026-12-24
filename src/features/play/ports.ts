@@ -11,8 +11,8 @@ export interface GamePreview {
   clips: { shape: string; src: string; poster: string }[];
 }
 
-/** The small line over a game. `percent` is null while the game is too new for numbers. `test` says that its maker is only trying it. */
-export type GameNote = ({ kind: "achievement"; title: string; percent: number | null } | { kind: "owned"; name: string }) & { test?: boolean };
+/** The small line over a game. `percent` is "few" while fewer than 10 players have it, and null while the game is too new for numbers. `test` says that its maker is only trying it. */
+export type GameNote = ({ kind: "achievement"; title: string; percent: number | "few" | null } | { kind: "owned"; name: string }) & { test?: boolean };
 
 /** Takes what a game reports in one play. The kit's is above this feature, so a route hands it to the play screen. `say` is for an
  * event, or for a stat with its value, and `close` for a game that has gone. */

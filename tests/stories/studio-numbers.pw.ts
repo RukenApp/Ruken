@@ -14,7 +14,7 @@ async function open(page: Page, name: string) {
   await storyHasSettled(page);
 }
 
-for (const [name, cards] of [["r-numbers", []], ["r-numbers nothing reported yet", ["achievements"]], ["r-numbers small groups", ["achievements", "stats", "events"]],
+for (const [name, cards] of [["r-numbers", []], ["r-numbers nothing reported yet", ["achievements"]], ["r-numbers reports didn't load", ["failed"]], ["r-numbers small groups", ["achievements", "stats", "events"]],
   ["r-numbers with what the game reported", ["achievements", "stats", "events"]]] as const)
   test(`Numbers / ${name}`, async ({ page }) => {
     await open(page, name);
@@ -42,13 +42,18 @@ test("Numbers says what the game reported, and since when", async ({ page }) => 
 
 test("a group under 10 has no number in Numbers, and a game nobody earned anything in says so", async ({ page }) => {
   await open(page, "r-numbers small groups");
-  await expect(card(page, "achievements")).toContainText("Moon Jump · Fewer than 10");
-  // From 10 people on, and before the 50th player, there is no percent.
-  await expect(card(page, "achievements").locator("b").first()).toHaveText("The Keeper of Every Single Coin There Is");
+  // From 10 people on, and before the 50th player, there is a name and no percent. Under 10 there is no name.
+  await expect(card(page, "achievements").locator("b")).toHaveText(["The Keeper of Every Single Coin There Is", "Fewer than 10"]);
   for (const name of ["stats", "events"]) {
     for (const row of await card(page, name).locator(".split b").all()) await expect(row).toHaveText("Fewer than 10");
     await expect(card(page, name)).not.toContainText(/The middle one|times ·|\d times/);
   }
   await open(page, "r-numbers nothing reported yet");
   await expect(card(page, "achievements")).toContainText("Nothing yet");
+});
+
+test("the rest of Numbers still shows when what the game reported didn't load", async ({ page }) => {
+  await open(page, "r-numbers reports didn't load");
+  await expect(card(page, "failed")).toContainText("That didn't load.");
+  await expect(page.locator(".metrics .panel")).toHaveCount(5);
 });

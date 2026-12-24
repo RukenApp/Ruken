@@ -5,7 +5,7 @@ import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts"
 
 const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as { entries: Record<string, StoryEntry> };
 
-for (const [title, name] of [["Studio/Achievements", "question how"], ["Studio/Adding a game", "q-line"]] as const)
+for (const [title, name] of [["Studio/Achievements", "question how"], ["Studio/Store", "question name"], ["Studio/Adding a game", "q-line"]] as const)
   test(`${title} / ${name}: a refused save gives the focus back`, async ({ page }) => {
     let answers = 0;
     await page.route("**/api/make/**", route => {

@@ -19,7 +19,7 @@
   // The longest name, words and code an achievement may have.
   const long = beside("sent_back", own("live", "Thunderstorm Lighthouse Adventures Boxes", { percent: 100, why,
     how: "Carry the lantern up all thirty stormy stairs of the lighthouse and never drop it".slice(0, 80) }));
-  const rows = [coin, own("live", "Moon Jump", { percent: 2, secret: true, how: "Jump over the moon" }), windy, leaf, own("draft", "Dry Feet", { codeFixed: false }),
+  const rows = [coin, own("live", "Moon Jump", { percent: "few", secret: true, how: "Jump over the moon" }), windy, leaf, own("draft", "Dry Feet", { codeFixed: false }),
     own("sent_back", "Frog Friend", { why }), long, bridge];
 </script>
 
@@ -33,6 +33,7 @@
 <Story asChild name="room of a game that is off"><AchievementsRoom {visit} {...game} awards={[coin, leaf]} off /></Story>
 <Story asChild name="achievement live"><AchievementScreen {...asked} award={coin} /></Story>
 <Story asChild name="achievement new to players"><AchievementScreen {...asked} award={own("live", "Coin Keeper", { secret: true })} /></Story>
+<Story asChild name="achievement few players have"><AchievementScreen {...asked} award={own("live", "Moon Jump", { percent: "few" })} /></Story>
 <Story asChild name="achievement retiring it"><AchievementScreen {...asked} award={coin} ask="retire" /></Story>
 <Story asChild name="achievement retiring one with a change"><AchievementScreen {...asked} award={beside("waiting", coin)} ask="retire" /></Story>
 <Story asChild name="achievement retired"><AchievementScreen {...asked} award={bridge} /></Story>

@@ -22,12 +22,12 @@
     /** They came from the Studio inbox, so Back goes there. */ inbox?: boolean;
     /** For the catalogue: a card that is open, and what went wrong. */ ask?: "retire" | "remove"; sample?: string;
   } = $props();
-  const { locale } = getWords(), all = pickSellingWords(locale), w = all.achievements, { inbox: news, studio } = pickMakerWords(locale);
+  const { locale } = getWords(), all = pickSellingWords(locale), w = all.achievements, { inbox: news, studio, numbers } = pickMakerWords(locale);
   const percent = new Intl.NumberFormat(locale, { style: "percent" });
   let row = $derived(award);
   const work = $derived(workOn(row)), isNew = $derived(work === row), waits = $derived(work?.state === "waiting"), retired = $derived(row.state === "retired");
   const change = $derived(row.change), changed = $derived(STEPS.filter(part => change && change[part] !== row[part]));
-  const share = $derived(row.percent === null ? w.fresh : w.share(percent.format(row.percent / 100)));
+  const share = $derived(row.percent === null ? w.fresh : row.percent === "few" ? numbers.few + " " + w.have : w.share(percent.format(row.percent / 100)));
   const room = $derived("/make/" + slug + "/achievements"), api = $derived("/api/make/" + slug + "/achievements/" + row.id);
   const said = (parts: AwardParts, part: Step) => part === "secret" ? parts.secret ? w.isSecret : w.isShown : parts[part] ?? all.state.draft;
 

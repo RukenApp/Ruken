@@ -42,6 +42,7 @@ test("the room says who has each one, how it is earned, and where a maker goes o
   await expect(rows.first()).toContainText("64%");
   await expect(rows.first()).toContainText("Grab 100 coins · coin-keeper");
   await expect(rows.nth(1)).toContainText("Secret: Moon Jump");
+  await expect(rows.nth(1).locator(".rare")).toHaveText(/^Fewer than 10\s*have it$/);
   await expect(rows.nth(1)).toContainText("Hidden until a player earns it · moon-jump");
   await expect(rows.nth(2)).toContainText("New");
   await expect(rows.nth(3)).toContainText("go on from question 2");
@@ -62,6 +63,10 @@ test("one that came back says why, and Back goes where they came from", async ({
   await expect(page.locator(".studio")).toContainText("64% of players have it.");
   await expect(page.getByRole("link", { name: "Achievements" })).toHaveAttribute("href", "/make/moss-runner/achievements");
   await expect(page.getByRole("link", { name: "Change How to earn it" })).toHaveAttribute("href", /\/how$/);
+  // A percent would tell how few they are.
+  await open(page, "achievement few players have");
+  await expect(page.locator(".studio")).toContainText("Fewer than 10 have it");
+  await expect(page.locator(".studio")).not.toContainText("%");
   // Only what a change changes is beside what players see.
   await open(page, "achievement with a change");
   await expect(page.locator("[data-change-list] [data-part]")).toHaveCount(1);

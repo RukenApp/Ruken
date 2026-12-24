@@ -36,7 +36,7 @@ test("a maker sees how many people finished a level", async ({ page }, info) => 
       ...people.slice(0, 3).map(userId => ({ achievementId: jump.id, userId, earnedAt: now }))] });
 
     await numbers();
-    await expect(card("achievements").locator(".split")).toHaveText(["Most earnedCoin Keeper", "RarestMoon Jump · Fewer than 10"]);
+    await expect(card("achievements").locator(".split")).toHaveText(["Most earnedCoin Keeper", "RarestFewer than 10"]);
     await expect(card("stats").locator(".split")).toHaveText(["Best time12 people"]);
     await expect(card("stats")).toContainText("The middle one is 45 · Lower is better");
     const level = card("events").locator(".group").filter({ hasText: "Level 3 done" });
@@ -61,7 +61,7 @@ test("a maker sees how many people finished a level", async ({ page }, info) => 
 });
 
 test("a maker adds a best time on the kit page, stops it and starts it again", async ({ page }, info) => {
-  const { db, base: { gameId }, finish } = await question(page, info, undefined, ["916"]);
+  const { db, base: { gameId }, finish } = await question(page, info, undefined, ["918"]);
   const button = (name: string) => page.getByRole("button", { name, exact: true }), events = page.locator("[data-guide=events]"), mine = page.locator("[data-signals]");
   const kept = () => db.gameSignal.findMany({ where: { gameId }, select: { kind: true, code: true, name: true, lowerIsBetter: true, stopped: true } });
   try {
