@@ -51,6 +51,11 @@ export const closedWith = (accounts: string[]) => prisma().staffAsk.findMany({
 export const finalWith = (months: string[]) => prisma().staffAsk.findMany({
   where: { kind: FINAL_ASK, answer: "yes", subjectKind: "month", subjectId: { in: months } }, select: { subjectId: true, askedById: true, answeredById: true, doneAlone: true },
 });
+/** What the check said that two people agreed to when they made a month final, with each payout it took as gone or back. */
+export async function agreedCheck(month: string): Promise<{ id: string } & object | null> {
+  const ask = await prisma().staffAsk.findFirst({ where: { kind: FINAL_ASK, answer: "yes", subjectKind: "month", subjectId: month }, select: COLUMNS }), payload = ask && askOf(ask).payload;
+  return payload && typeof payload.id === "string" ? { ...payload, id: payload.id } : null;
+}
 /** Keeps the line that says someone checked a month. Answers false for someone who left staff meanwhile. */
 export const keepMonthCheck = ({ staff, press }: By, month: string, check: { id: string; agrees: boolean; differences: number }) => prisma().$transaction(async tx => {
   if (!await stillOnStaff(tx, staff)) return false;

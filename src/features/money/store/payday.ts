@@ -341,7 +341,7 @@ export async function endIfLast(tx: LedgerTx, id: string, now: Date, ours?: Set<
   if (state === "approved" && await tx.payRun.count({ where: { id, ...OPEN } })) return;
   const { size: mistakes } = ours ?? await weigh(tx, id, now);
   if (state !== "approved") return;
-  const why = mistakes ? "The provider refused too many at once for it to be their banks" : await tx.payout.count({ where: { runId: id, sentAt: { not: null } } }) ? null : "Nothing on it was sent";
+  const why = mistakes ? "Coinflow refused too many at once for it to be their banks" : await tx.payout.count({ where: { runId: id, sentAt: { not: null } } }) ? null : "Nothing on it was sent";
   await tx.payRun.update({ where: { id }, data: { state: why ? "stopped" : "done", why, endedAt: now } });
 }
 
@@ -495,6 +495,14 @@ export const settlePayout = (id: string, said: Said, clock: Clock = systemClock)
 /** The lists an hour has to look at: those these payouts are on, and each one with nothing left on it that a run which stopped half way didn't end. */
 export const listsToEnd = async (sent: readonly string[]): Promise<string[]> => (await prisma().payRun.findMany({
   where: { kind: "makers", OR: [{ payouts: { some: { id: { in: [...sent] } } } }, { state: "approved", NOT: OPEN }] }, orderBy: { createdAt: "asc" }, select: { id: true },
+})).map(({ id }) => id);
+
+/**
+ * The lists that go on and have somebody who was refused. When an hour stops while someone is being asked, what it refused isn't weighed. The next hour
+ * does that, so whoever was refused is told, whatever becomes of the other one.
+ */
+export const listsRefused = async (): Promise<string[]> => (await prisma().payRun.findMany({
+  where: { kind: "makers", state: "approved", AND: [OPEN, { payouts: { some: { state: "failed" } } }] }, orderBy: { createdAt: "asc" }, select: { id: true },
 })).map(({ id }) => id);
 
 /** Weighs what was refused on a list once an hour is over, and ends it if nothing is left on it. It answers the payouts that were refused for what is likelier our mistake. */

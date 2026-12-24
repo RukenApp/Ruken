@@ -16,7 +16,7 @@
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import CodeBox from "./money/CodeBox.svelte";
   import MonthSeen from "./money/MonthSeen.svelte";
-  import { ASK_WHY_LONGEST, ASK_WORDS, sendAsk, type AskRow, type CodeProblem } from "./rooms/asks.browser.ts";
+  import { ASK_WHY_LONGEST, ASK_WORDS, MONEY_WAIT_MS, sendAsk, type AskRow, type CodeProblem } from "./rooms/asks.browser.ts";
   import { accountAddress } from "./rooms/find.browser.ts";
   import type { RefundView } from "./rooms/refunds.browser.ts";
   import type { Standing } from "./rooms/safety.browser.ts";
@@ -25,11 +25,13 @@
 
   type Answer = "yes" | "no" | "take-back";
   export interface Sample { answer: Answer; typed?: string; saving?: boolean; says?: string; code?: string; problem?: CodeProblem }
-  let { ask, now, linked = false, sample, blocked, asking = $bindable(false), onanswered }: {
-    ask: AskRow; now: number; /** Shows the way to the account, where this isn't its page. */ linked?: boolean;
+  let { ask, now, linked = false, whole = false, sample, blocked, asking = $bindable(false), onanswered, onlate }: {
+    ask: AskRow; now: number; /** Shows the way to the account, where this isn't its page. */ linked?: boolean; /** Shows all it is about, where this isn't its page. */ whole?: boolean;
     /** For the catalogue. */ sample?: Sample; blocked: boolean; asking?: boolean;
     /** The ask was answered, or it changed meanwhile. `said` is what to tell the person. */
     onanswered: (after: { ask: AskRow; standing: Standing | null; refund?: RefundView; said: string; done: Answer | null }) => void;
+    /** No answer came to one about money, and it may have been kept: reads the page again, and answers what to say, or null when the ask still waits. */
+    onlate?: (ask: AskRow) => Promise<string | null>;
   } = $props();
   const { locale } = getWords();
   const words = pickStaffWords(locale), w = words.secondYes, desk = pickMoneyDeskWords(locale);
@@ -70,10 +72,17 @@
       says = words.shell.noWhy;
       return;
     }
-    const done = answer, about = ask;
+    const done = answer, about = ask, money = about.kind === "money_final", answered = onanswered;
     saving = true;
-    const { now: standing, refund, code: no, says: why = "" } = await sendAsk(about.id, done === "no" ? { do: done, why: typed.trim() } : numbers ? { do: done, code } : { do: done }, words);
+    const { now: standing, refund, code: no, says: why = "", late } = await sendAsk(about.id, done === "no" ? { do: done, why: typed.trim() } : numbers ? { do: done, code } : { do: done }, words, money ? MONEY_WAIT_MS : undefined);
+    const over = late && money ? await onlate?.(about) : null;
     saving = false;
+    if (over) {
+      answer = undefined;
+      asking = false;
+      answered({ ask: about, standing: null, said: over, done });
+      return;
+    }
     problem = no;
     if (no) code = "";
     says = why;
@@ -92,7 +101,7 @@
   <Tile {title}>
     <p>{ask.kind === "refund" ? words.refund.reasons[ask.reason] + " · " : ask.kind === "ban" ? words.standing.reasons[ask.reason] + " · " : ""}{waited(ask.at, now, locale)}</p>
     <!-- A refund is only ever asked for when they had one lately, and a month only when its check agreed: what that took as known is what both people have to see. -->
-    {#if ask.kind === "money_final"}<MonthSeen seen={ask.seen} />{:else}<p>{ask.kind === "refund" ? words.refund.again : w.reason(ask.why, ask.mine)}</p>{/if}
+    {#if ask.kind === "money_final"}<MonthSeen seen={ask.seen} books={whole ? ask.books : undefined} />{:else}<p>{ask.kind === "refund" ? words.refund.again : w.reason(ask.why, ask.mine)}</p>{/if}
     <p class="hint">{seat}</p>
     {#if linked && ask.about.id}<div><Row icon="you" title={words.safety.open} href={accountAddress(ask.about.id)} /></div>{/if}
     {#if decides}

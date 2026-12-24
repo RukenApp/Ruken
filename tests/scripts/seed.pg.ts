@@ -664,7 +664,7 @@ describe("the preview seed, on Postgres", () => {
       { actorId: "seed-staff-money", job: "money", action: "ask.make", room: "money", subjectId: ask.subjectId, why: whys[ask.kind], detail: null },
       { actorId: "seed-staff-owner", job: "owner", action: done, room: "money", subjectId: ask.subjectId, why: null, detail },
     ];
-    const whys: Record<string, string> = { money_final: "It agrees with the provider.", money_payday: "August's pay.", money_fix: "A test sale was paid." };
+    const whys: Record<string, string> = { money_final: "It agrees with Coinflow.", money_payday: "August's pay.", money_fix: "A test sale was paid." };
     expect(lines).toEqual([...by(asks[0], "month.final", { check: checks[0]!.id }), ...by(asks[1], "payday.approve"), ...by(asks[2], "money.fix"), ...by(asks[3], "month.final", { check: checks[1]!.id })]);
     // The month, and then who, how much and which way: what H2's list is made of.
     const list = ["2026-08", `["${moneyId("kite")}",4445,"${moneyId("waykite")}"]`].join("\n");

@@ -6,7 +6,7 @@ import { bringerOf, cameBackOf, type PoolMonth } from "../month.ts";
 import type { Down, Payouts, Takings } from "../ports.ts";
 import { RULES } from "../rules.ts";
 import { partOf } from "../sums.ts";
-import { settledOf } from "./fixes.ts";
+import { FINAL_ASK, settledOf } from "./fixes.ts";
 import { CUSTODIAN, doesNotFit, nextToClose, notOlder, nothingYet, UNPOSTED, type Counted, type MoneyDay } from "./incoming.ts";
 import { ENTRY_KEYS, inLedger, type LedgerTx } from "./ledger.ts";
 
@@ -183,11 +183,13 @@ export async function countMoves(db: LedgerTx = prisma()): Promise<number> {
  * answer or couldn't be posted would hide a shortage of up to its price, so then nothing can be said, and nothing is written.
  *
  * It answers `moved`, and writes nothing, when money came or went since the run began and isn't in the books, or moved after the provider
- * was asked: the gap that makes is nobody's mistake.
+ * was asked: the gap that makes is nobody's mistake. It answers `asked`, and writes nothing either, while an ask to make the month final waits: a
+ * newer check would leave that ask with an old one, and nobody could say yes to it.
  */
 export const compareMonth = (month: Month, { report, held }: ProviderSays, run: Pick<MoneyDay, "now" | "answered" | "refundFees"> & { moves: number }, by: string, clock: Clock) => inLedger(async tx => {
   // After the wait for the lock, so a check is never older than what it read.
   const now = new Date(clock.epochMs());
+  if (await tx.staffAsk.count({ where: { kind: FINAL_ASK, subjectKind: "month", subjectId: month, answer: null } })) return { problem: "asked" as const };
   const payments = await tx.$queryRaw<Waiting[]>(Prisma.sql`SELECT due."id", due."paymentId", due."cents", due."at" FROM (${UNPOSTED}) due ORDER BY due."at", due."id"`);
   const refunds = await tx.$queryRaw<Waiting[]>(Prisma.sql`
     SELECT r."id", c."providerPaymentId" AS "paymentId", r."cents", r."at" FROM "MembershipRefund" r JOIN "MembershipCharge" c ON c."id" = r."chargeId"

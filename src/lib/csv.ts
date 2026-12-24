@@ -5,5 +5,6 @@ const FORMULA = /(^|[;,\t])([\s"']*)(?=[=+\-@＝＋－＠])/g;
  */
 export const csvCell = (value: string) => '"' + value.replace(/[\p{Cc}\u2028\u2029]+/gu, " ").replace(FORMULA, "$1$2'").replaceAll('"', '""') + '"';
 
-/** Rows of cells as a file. The mark at the start tells Excel the letters are UTF-8. */
-export const csvFile = (rows: readonly (readonly string[])[]) => "\uFEFF" + rows.map(row => row.join(",") + "\r\n").join("");
+export const csvRow = (cells: readonly string[]) => cells.join(",") + "\r\n";
+/** Rows of cells as a file, or the start of one that goes on with `csvRow()`. The mark at the start tells Excel the letters are UTF-8. */
+export const csvFile = (rows: readonly (readonly string[])[]) => "\uFEFF" + rows.map(csvRow).join("");

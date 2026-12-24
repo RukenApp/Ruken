@@ -17,7 +17,8 @@
   import { send } from "../../actions/actions.browser.ts";
   import LanguagePicker from "../../shell/LanguagePicker.svelte";
   import AskCard from "../AskCard.svelte";
-  import { CHECK_WAIT_MS, type Closed, type CloseView, type FinalStop, type MonthDifference } from "../rooms/close.browser.ts";
+  import type { AskRow } from "../rooms/asks.browser.ts";
+  import { CHECK_WAIT_MS, CLOSE_WAIT_MS, onlyWaits, type Closed, type CloseView, type FinalStop, type MonthDifference } from "../rooms/close.browser.ts";
   import { pressTeam } from "../rooms/people.browser.ts";
   import { saveFile } from "../save-file.ts";
   import StaffPage from "../StaffPage.svelte";
@@ -34,17 +35,18 @@
   const month = $derived(shown.month), check = $derived(month?.check);
   const money = (cents: number) => dollars(cents, locale), named = (one: string) => monthOf(one + "-15", locale), day = (one: string | null) => one ? dayOf(one, locale) : "";
   const byLine = ({ asked, yes, alone }: Closed) => alone ? w.byOne(yes ?? words.shell.left) : w.by(asked ?? words.shell.left, yes ?? words.shell.left);
-  /** Why nobody can ask to close it now. What the check itself says is above it already. */
-  const stops: Partial<Record<FinalStop, (month: string, from: string) => string>> = { earlier: () => w.first, early: (month, from) => w.early(named(month), day(from)), moved: () => w.since, unchecked: () => check ? w.old : "" };
+  /** Why nobody can close it now. What the check itself says is above it already. While an ask waits nobody can check again. */
+  const stops: Partial<Record<FinalStop, (month: string, from: string) => string>> = { earlier: () => w.first, early: (month, from) => w.early(named(month), day(from)),
+    moved: () => month?.ask ? w.sinceAsk : w.since, unchecked: () => month?.ask ? w.oldAsk : check ? w.old : "" };
   const why = $derived(month?.stop ? stops[month.stop]?.(month.month, month.from) ?? "" : "");
 
   function differs(one: MonthDifference) {
-    if (one.what === "late_payment" || one.what === "late_refund") return w.differ.fee(one.id);
+    if (one.what === "late_payment" || one.what === "late_refund") return w.differ.fee(w.differ[one.what === "late_payment" ? "payment" : "refund"](one.id));
     if (one.what === "sending") return w.differ.sending;
     if (one.what === "held") return w.differ.balance(money(Math.abs(one.theirs - one.ours)));
     if (one.what === "more") return w.differ.more(one.count);
-    const { id, ours, theirs } = one;
-    return ours === null ? w.differ.theirs(id, money(theirs ?? 0)) : theirs === null ? w.differ.ours(id, money(ours)) : w.differ.amount(id, money(theirs), money(ours));
+    const { ours, theirs } = one, what = w.differ[one.what](one.id);
+    return ours === null ? w.differ.theirs(what, money(theirs ?? 0)) : theirs === null ? w.differ.ours(what, money(ours)) : w.differ.amount(what, money(theirs), money(ours));
   }
 
   /** The file is as long as the month was, so it gets the longer wait too. */
@@ -59,19 +61,33 @@
     } catch { says = words.record.noFile; }
     saving = undefined;
   }
+  /** Whether a month is final. The page may be about the next one by then. */
+  const isFinal = (one: string) => shown.month?.month === one ? shown.month.state === "final" : shown.past.some(({ month }) => month === one);
   async function press(what: "check" | "final", body: object) {
     if (saving || !month) return;
     [saving, says, toast] = [what, "", { message: "", bad: false }];
-    const answer = await pressTeam<CloseView>(`money/months/${month.month}/${what}`, "POST", crypto.randomUUID(), body, words, CHECK_WAIT_MS);
+    const { month: one } = month, had = check?.id;
+    const answer = await pressTeam<CloseView>(`money/months/${one}/${what}`, "POST", crypto.randomUUID(), body, words, what === "final" ? CLOSE_WAIT_MS : CHECK_WAIT_MS);
     if (answer.now) shown = answer.now;
-    // It may have been kept all the same.
-    else await onagain();
+    else {
+      await onagain();
+      await tick();
+    }
+    // With no answer it may have been kept all the same, and then the page shows it.
+    const kept = !answer.now && answer.late && (what === "check" ? !!check && check.id !== had : !!month?.ask || isFinal(one));
     saving = undefined;
     asking = false;
-    says = answer.says ?? "";
-    if (what === "final" && !says && !shown.alone) toast = { message: w.asked, bad: false };
+    says = kept ? "" : answer.says ?? "";
+    if (what === "final" && !says) toast = { message: isFinal(one) ? w.saidYes(named(one)) : w.asked, bad: false };
     await tick();
     giveFocus(top, { preventScroll: true });
+  }
+  /** Looks at the month again when no answer to its ask came. */
+  async function late(ask: AskRow) {
+    const one = ask.kind === "money_final" ? ask.month : "";
+    await onagain();
+    await tick();
+    return shown.month?.ask?.id === ask.id ? null : isFinal(one) ? w.saidYes(named(one)) : desk.two.late;
   }
 </script>
 
@@ -99,11 +115,12 @@
       {#if month.state !== "open"}
         <Tile title={w.theirs}>
           <p>{check ? w.checked(waited(check.at, shown.now, locale)) : w.none}</p>
+          <!-- Always here, and empty while it is checked, so that each answer is read out. -->
+          <p role="status" data-agrees={check && !check.differences.length}><b>{!check || saving === "check" ? "" : !check.differences.length ? w.agrees : onlyWaits(check.differences) ? w.waitsFirst : w.differs}</b></p>
           {#if check}
-            <p data-agrees={!check.differences.length}><b>{check.differences.length ? w.differs : w.agrees}</b></p>
             {#if check.differences.length}<ul>{#each check.differences as one, i (i)}<li>{differs(one)}</li>{/each}</ul>{/if}
             <!-- An ask shows what its own check saw. -->
-            {#if !ask}<MonthSeen seen={check} agrees={!check.differences.length} />{/if}
+            {#if !ask}<MonthSeen seen={check} agrees={!check.differences.length} again={month.state === "closed" && shown.can} />{/if}
           {/if}
           {#if month.state === "closed" && !ask && shown.can}
             <Button wide variant={check && !month.stop ? "quiet" : "main"} state={saving === "check" ? "busy" : "rest"} busyWord={w.checking} onclick={() => press("check", { last: check?.id ?? null })}>{check ? w.again : w.check}</Button>
@@ -111,7 +128,7 @@
         </Tile>
       {/if}
       {#if ask}
-        <AskCard {ask} now={shown.now} blocked={answering || !!saving} bind:asking={answering}
+        <AskCard {ask} now={shown.now} blocked={answering || !!saving} bind:asking={answering} onlate={late}
           onanswered={async ({ said, done }) => { toast = { message: said, bad: !done }; await onagain(); await tick(); giveFocus(top, { preventScroll: true }); }} />
       {/if}
       {#if says}<FieldError text={says} />{:else if month.state === "closed" && why}<p class="hint">{why}</p>{/if}
@@ -134,7 +151,8 @@
     <p>{shown.alone ? desk.two.alone : desk.two.needs}</p>
     {#snippet actions()}
       <p class="hint">{w.once}</p>
-      <Button wide state={saving ? "busy" : "rest"} busyWord={w.checking} onclick={() => press("final", { check: check.id })}>{shown.alone ? w.go(named(month.month)) : desk.two.askYes}</Button>
+      <Button wide state={saving ? "busy" : "rest"} busyWord={w.checking} onclick={() => press("final", { check: check.id, saw: check.payouts?.map(({ id }) => id) ?? [], alone: shown.alone })}>{shown.alone ? w.go(named(month.month)) : desk.two.askYes}</Button>
+      <Button wide variant="quiet" state={saving ? "disabled" : "rest"} onclick={() => asking = false}>{desk.two.back}</Button>
     {/snippet}
   </Card>
 {/if}

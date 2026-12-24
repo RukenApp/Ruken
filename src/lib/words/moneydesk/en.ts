@@ -39,6 +39,8 @@ export const words = {
     started: (name: string, when: string) => `${name} started it ${when}`, yes: (name: string, when: string) => `${name} said yes ${when}`,
     you: (when: string) => `You started it ${when}`, waiting: "Waiting for a second yes. Nothing changes until then.", askYes, takeBack, back,
     moved: "This changed since it was asked. Look again, then ask again.", takenBack: "Taken back. Nothing changed.",
+    /** No answer came in time, and the ask isn't open any more. */
+    late: "This was answered. It took longer than usual.",
     /** What each ask says. Who answers must have the right job, and can't be the one who asked. */
     asks: {
       payday: { ask: (who: string, amount: string, n: number) => `${who}: pay ${amount} to ${people(n)}?`, yes: "Yes, pay everyone", no: "No, don't pay yet",
@@ -108,13 +110,19 @@ export const words = {
   close: {
     room: "Close a month", title: (month: string) => `Close ${month}`, waits: (day: string) => `Statements go final once these agree, from ${day}.`, done: (day: string) => `Closed on ${day}. Statements are final.`,
     early: (month: string, day: string) => `${month} can go final from ${day}.`, first: "An earlier month isn't final yet. Close it first.", days: (month: string) => `We're still adding up ${month}'s play.`,
-    check: "Check it against Coinflow", again: "Check again", checking: "Checking…", checked: (when: string) => `Checked ${when}`, none: "Not checked yet", old: "This check is too old. Check again before you close.", down: "Couldn't reach Coinflow. Try again.",
-    moved: "Money moved while we checked. Try again in a minute.", since: "The books changed since this check. Check again.",
+    check: "Check it against Coinflow", again: "Check again", checking: "Checking…", checked: (when: string) => `Checked ${when}`, none: "Not checked yet", old: "This check is too old. Check again before you close.", oldAsk: "This check is too old now. Take back the ask or say no to it, then check again.", down: "Couldn't reach Coinflow. Try again.",
+    moved: "Money moved while we checked. Try again in a minute.", since: "The books changed since this check. Check again.", sinceAsk: "The books changed since this check. Take back the ask or say no to it, then check again.",
+    /** The check that the Close press makes found more to know than the one that was read. */
+    news: "This check found more that waits, or that we had to guess about. Read it, then close.",
     ours: "Our books", theirs: "Coinflow", holds: (amount: string) => `Coinflow holds ${amount}`, should: (amount: string) => `Our books say it holds ${amount}`,
     agrees: "Everything matches.", differs: "These don't match. Fix them first.",
+    /** Over a list with nothing in it that anyone here can fix. */
+    waitsFirst: "Not everything is settled yet. There's nothing to fix.",
     differ: {
-      theirs: (id: string, amount: string) => `${id}: Coinflow has ${amount}, and our books don't.`, ours: (id: string, amount: string) => `${id}: our books have ${amount}, and Coinflow doesn't.`,
-      amount: (id: string, theirs: string, ours: string) => `${id}: Coinflow says ${theirs}, and our books say ${ours}.`, fee: (id: string) => `${id} has waited over 14 days for its fee. Write to Coinflow. Don't add a fix line.`,
+      /** What it is, by its number. A refund goes by the number of its payment. */
+      payment: (id: string) => `Payment ${id}`, refund: (id: string) => `The refund of payment ${id}`, dispute: (id: string) => `Dispute ${id}`,
+      theirs: (what: string, amount: string) => `${what}: Coinflow has ${amount}, and our books don't.`, ours: (what: string, amount: string) => `${what}: our books have ${amount}, and Coinflow doesn't.`,
+      amount: (what: string, theirs: string, ours: string) => `${what}: Coinflow says ${theirs}, and our books say ${ours}.`, fee: (what: string) => `${what} has waited over 14 days for its fee. Write to Coinflow. Don't add a fix line.`,
       balance: (amount: string) => `${amount} is off, and no payment or payout explains it.`, sending: "A payout is on its way right now. Check again in an hour.",
       more: (n: number) => `And ${n.toLocaleString("en-US")} more.`,
     },
@@ -128,7 +136,7 @@ export const words = {
     },
     go: (month: string) => `Close ${month}`, ask: (month: string) => `Close ${month}?`, line: goesFinal, once: "We ask Coinflow once more first.",
     asked: "Waiting for a second yes. Nothing is final until then.", closed: (month: string, n: number) => `${month} is closed. ${areFinal(n)}.`, saidYes: (month: string) => `${month} is closed. Its statements are final.`, by: (first: string, second: string) => `${first} asked and ${second} said yes`, byOne: (name: string) => `${name} · done alone`,
-    failed: "It didn't add up, so nothing went final. Check again.", later: "Found something later? Add a fix line to the next statement.",
+    failed: "It didn't add up, so nothing went final. Someone has to look at the books.", later: "Found something later? Add a fix line to the next statement.",
     file: "Save the books as a file", fileLine: "It has ids and amounts, and no names.", fileEarly: "You can save a month's books once it's final.", fileName: (month: string) => `ruken-books-${month}.csv`,
     columns: { day: "Day", what: "What", id: "Id", payment: "Payment", paid: "Paid, US dollars", fee: "Card fee, US dollars", account: "Account", moved: "Moved, US dollars" },
     past: "Past months", pastLine: (day: string) => `Closed ${day}`, noPast: "No month is closed yet.",
@@ -217,7 +225,7 @@ export const words = {
     /** Staff read why. The keys are what `payState()` answers. */
     why: {
       off: "Payouts aren't on", suspended: "Suspended", "in-flight": "We're asking Coinflow about their last pay", owes: "Below zero", nothing: "Nothing owed", "under-18": "Under 18", "no-way": "No bank or wallet", "bank-no": "Bank or wallet said no last payday",
-      confirm: "New wallet not confirmed", checking: "Coinflow is checking them", "check-no": "Coinflow couldn't check who they are", tax: "No tax form, or one to fix", "next-time": "Bank or wallet came on or after the 10th", small: "Under the least we pay", "pay-no": "Coinflow said no twice, and not to their bank or wallet", ready: "Ready",
+      confirm: "New wallet not confirmed", checking: "Coinflow is checking them", "check-no": "Coinflow couldn't check who they are", tax: "No tax form, or one to fix", "next-time": "Bank or wallet came on or after the 10th", small: "Under the least we pay", "pay-no": "Coinflow said no twice, so ask it why", ready: "Ready",
     },
     /** For `check-no`, when Coinflow never checked them. */
     notChecked: "Coinflow hasn't checked who they are yet",

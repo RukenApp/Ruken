@@ -4,7 +4,7 @@ import { payoutsOf, taxFormsOf } from "./adapters.ts";
 import { within } from "./daily.ts";
 import type { Down, Payouts } from "./ports.ts";
 import { keepLook, payoutsOut, standsAt, unexplained, WrittenRefused, type Stands } from "./store/looks.ts";
-import { endHour, listsToEnd, MOST_REFUSED, notChecked, PaydayRefused, payoutsDue, refusedTwice, RUN_MS, setAside, settlePayout, tryAgain, type ToSend } from "./store/payday.ts";
+import { endHour, listsRefused, listsToEnd, MOST_REFUSED, notChecked, PaydayRefused, payoutsDue, refusedTwice, RUN_MS, setAside, settlePayout, tryAgain, type ToSend } from "./store/payday.ts";
 import { askAgain } from "./ways.ts";
 
 // What payday asks the provider: before a list, and once an hour to send what two people agreed to and to see what became of it. Call none of it inside a transaction.
@@ -57,18 +57,21 @@ export async function sendNext(root: Pick<AppRoot, "auth">, clock: Clock = syste
   const until = clock.epochMs() + SEND_MS, did = { sent: 0, refused: 0, unsure: 0, leftOut: 0, errors: 0, left: 0 }, failed: string[] = [];
   const asked: string[] = [];
   let inRow = 0, unclear = 0, ours = 0;
-  const endLists = async () => {
-    for (const run of await listsToEnd(asked)) {
-      try {
-        // Before anything was sent, all of them are from a run that stopped half way and told nobody.
-        ours += (await endHour(run, clock)).filter(id => !asked.length || asked.includes(id)).length;
-      } catch (error) {
+  const weighed = async (runs: readonly string[]) => {
+    const mistakes: string[] = [];
+    for (const run of runs) {
+      try { mistakes.push(...await endHour(run, clock)); }
+      catch (error) {
         did.errors++;
         console.error(`What the hour did to list ${run} wasn't kept: ${nameOf(error)}`);
       }
     }
+    return mistakes;
   };
-  await endLists();
+  // Their own hour has said already which of these were likelier our mistake.
+  await weighed(await listsRefused());
+  // All of these are from a run that stopped half way and told nobody.
+  ours += (await weighed(await listsToEnd([]))).length;
   for (const id of await payoutsDue(clock)) {
     // Only those the provider is asked about count, so people who have to wait never take the place of those behind them.
     if (asked.length === MOST) break;
@@ -104,7 +107,7 @@ export async function sendNext(root: Pick<AppRoot, "auth">, clock: Clock = syste
     // Too little for this one is too little for the next, and a provider that isn't there won't be in a second.
     if (failed.length) break;
   }
-  if (asked.length) await endLists();
+  if (asked.length) ours += (await weighed(await listsToEnd(asked))).filter(id => asked.includes(id)).length;
   if (ours) console.error(`Refusals that are likelier our mistake than their banks: ${ours}`);
   if (ours && !failed.includes("refused")) failed.push("refused");
   if (did.unsure) console.error(`Payouts with no answer to go by this hour: ${did.unsure}`);

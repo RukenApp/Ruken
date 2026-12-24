@@ -1,4 +1,4 @@
-import type { FinalAsk } from "./asks.browser.ts";
+import { MONEY_WAIT_MS, type FinalAsk } from "./asks.browser.ts";
 
 export { default as MonthClose } from "../money/MonthClose.svelte";
 
@@ -16,17 +16,20 @@ export type MonthDifference =
   | { what: "late_payment" | "late_refund" | "sending"; id: string; cents: number }
   | { what: "held"; ours: number; theirs: number }
   | { what: "more"; count: number };
+/** Whether waiting is all that anyone here can do about what a check found: a payout on its way, or a fee that Coinflow hasn't said. */
+export const onlyWaits = (differences: readonly { what: MonthDifference["what"] }[]) => differences.every(({ what }) => what === "sending" || what === "late_payment" || what === "late_refund");
 /** Why a month can't go final now. `changed`: somebody checked it again or closed it. `sums`: its statements don't add up. */
 export type FinalStop = "open" | "earlier" | "early" | "unchecked" | "differs" | "moved" | "changed" | "sums";
 export interface Closed { asked: string | null; yes: string | null; alone: boolean }
+/** What our books have of a month, in cents, as Ruken's money has it. */
+export interface MonthBooks { in: number; owed: number; keeps: number; fees: number }
 /** The month the page is about. */
 export interface ClosingMonth {
   /** As 2026-11. */
   month: string;
   /** `open`: it should have closed by now, and waits for a day of play or a payment. */
   state: "open" | "closed" | "final";
-  /** In cents, as Ruken's money has them. */
-  books: { in: number; owed: number; keeps: number; fees: number };
+  books: MonthBooks;
   /** The first day it can go final, and the day it did. */
   from: string; finalOn: string | null;
   statements: number;
@@ -48,5 +51,5 @@ export interface CloseView {
 /** The money room's line about it. `waits`: it waits for a second yes, and `yours` for this person's. */
 export interface CloseRow { month: string; state: "waits" | "yours" | "due" | "early" | "final"; day: string | null }
 
-/** How long the page waits for a check. The provider lists a whole month, so it takes longer than any other press. */
-export const CHECK_WAIT_MS = 150_000;
+/** How long the page waits for a check. Coinflow lists a whole month, so it takes longer than any other press. The Close press checks first, and then may make the month final. */
+export const CHECK_WAIT_MS = 150_000, CLOSE_WAIT_MS = CHECK_WAIT_MS + MONEY_WAIT_MS;
