@@ -31,7 +31,7 @@
   const start = untrack(() => ({ view, sample }));
   /** A case about words, or about a game's clip or picture, says a few things in another way. */
   const ofPost = words.childSafety.ofPost, isLabel = $derived(["name", "line", "handle"].some(kind => kind === view.post?.kind));
-  const isClip = $derived(view.kind === "clip"), ofGame = $derived(isClip || view.kind === "game_picture");
+  const isClip = $derived(view.kind === "clip" || view.kind === "fan_clip"), ofGame = $derived(isClip || view.kind === "game_picture");
   /** Its owner took it away before it was locked. Of a clip that was gone we keep the pictures our AI was sent, and of some we keep no file. */
   const taken = $derived(view.facts?.taken), isStills = $derived(view.type === STILLS), lost = $derived(taken === "lost");
   const w = $derived({ ...words.childSafety, ...ofGame && words.childSafety.ofGame, ...isClip && words.childSafety.ofClip, ...isStills && words.childSafety.ofStills,

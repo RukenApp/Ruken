@@ -4,7 +4,7 @@ import type { GameFrom } from "../record/record.browser.ts";
  * What a locked thing was. `words` is what somebody wrote in a post, kept as a text file. `clip` and `game_picture` are a game's, whose
  * maker put them there. Slice 10a's fan clips add theirs here.
  */
-export type SafetyKind = "photo" | "banner" | "words" | "clip" | "game_picture";
+export type SafetyKind = "photo" | "banner" | "words" | "fan_clip" | "clip" | "game_picture";
 
 /** Where a lock was pressed, for its line. Our AI presses nowhere, so its line is in the Owner's own room. */
 export type LockRoom = "held" | "find" | "reports" | "games" | "child_safety";

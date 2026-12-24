@@ -90,8 +90,8 @@ export async function keepTaken(files: Files, { kind, key, subjectId }: Taken, s
     }
   }
   if (!sent.length) return null;
-  await (kind === "clip" ? files.put(stills, packStills(sent)) : files.put(whole, sent[0]!));
-  return kind === "clip" ? stills : whole;
+  await (kind === "clip" || kind === "fan_clip" ? files.put(stills, packStills(sent)) : files.put(whole, sent[0]!));
+  return kind === "clip" || kind === "fan_clip" ? stills : whole;
 }
 
 /** Makes sure the locked copy is there, whole, and answers whether the file is still at its old key too. */

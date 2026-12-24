@@ -69,7 +69,9 @@ export function blot(text: string | undefined, at: Date) {
 }
 const personal = (text: string, at: Date) => blot(text, at) !== text;
 
-function opaque(id: string | undefined, at: Date) {
+function opaque(id: string | undefined, at: Date, kind?: string) {
+  // The post's cuid2 and the number of the submitted upload, never a file name or a caption.
+  if (kind === "fan_clip" && id && /^[a-z][a-z0-9]{23}\.[1-9]\d{0,8}$/.test(id)) return id;
   if (id !== undefined && !UUID.test(id) && (!/^[\w-]{1,128}$/.test(id) || personal(id, at))) throw new Error("A subject is named by its id only");
   return id;
 }
@@ -89,13 +91,13 @@ function checked(detail: Detail | undefined, at: Date) {
 
 export function lineRow(line: NewLine) {
   const { at, actor, actorId, job, action, room, subjectKind, subjectId, why, doneAlone, aiCallId, detail } = line;
-  return { at, actor, actorId, job, action, room, subjectKind, subjectId: opaque(subjectId, at), why: blot(why, at), doneAlone,
+  return { at, actor, actorId, job, action, room, subjectKind, subjectId: opaque(subjectId, at, subjectKind), why: blot(why, at), doneAlone,
     aiCallId, detail: checked(detail, at) };
 }
 
 export function aiCallRow(call: NewAiCall) {
   const { at, port, adapter, purpose, costMicros, subjectKind, subjectId, answer } = call;
-  const row = { at, port, adapter, purpose, costMicros, subjectKind, subjectId: opaque(subjectId, at), answer: blot(answer, at) };
+  const row = { at, port, adapter, purpose, costMicros, subjectKind, subjectId: opaque(subjectId, at, subjectKind), answer: blot(answer, at) };
   return call.port === "writer"
     ? { ...row, askedById: call.askedById, question: blot(call.question, at) }
     : { ...row, verdict: call.verdict, sure: call.sure };

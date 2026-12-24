@@ -1141,7 +1141,10 @@ describe("the store, the kit, the money and creators", () => {
       : named(tables).test(text) || new RegExp(`\\.(?:${tables.join("|")})$|^(?:${tables.join("|")})s?\\s*:\\s*(?:true\\b|\\{(?!\\s*connect\\b))`).test(text);
 
     /** The files of other features that may ask creators' tables something, and why. Those of the looks, the lock and the money come here, and no other needs one. */
-    const OUTSIDE: Record<string, string> = {};
+    const OUTSIDE: Record<string, string> = {
+      "src/features/looks/repository.ts": "look at the submitted round and move only that clip when its look ends",
+      "src/features/childsafety/repository.ts": "lock the submitted round when a look finds possible harm",
+    };
     const outside = (may: Record<string, string>) => (one: Source): string[] => one[0].startsWith(creators + "store/") || Object.hasOwn(may, one[0]) ? []
       : uses(one, TABLES).filter(reaches(TABLES)).map(({ text }) => `${one[0]} asks a table of creators: ${text}`);
 
