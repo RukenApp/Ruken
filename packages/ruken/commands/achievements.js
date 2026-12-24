@@ -1,7 +1,7 @@
 import { askOrTell } from "../lib/ask.js";
 import { Told } from "../lib/told.js";
 import { achievements as words } from "../words/achievements.js";
-import { general } from "../words/general.js";
+import { making } from "../words/making.js";
 import { segment } from "./media.js";
 import { plain } from "./social.js";
 
@@ -60,7 +60,7 @@ async function run(args, ctx) {
     return;
   } else throw new Told(usage);
   ctx.out(plain(words.row(saved)));
-  if (action === "change" && saved.code !== target) ctx.out(plain(general.newCode(target, saved.code)));
+  if (action === "change" && saved.code !== target) ctx.out(plain(making.newCode(target, saved.code)));
 }
 
 export const achievements = [{ name: "achievements", usage: words.usage, summary: words.summary, common: false, run }];

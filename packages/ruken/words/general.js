@@ -15,8 +15,6 @@ export const general = {
   strangeAnswer: "Ruken answered something we didn't expect. Try again in a moment.",
   /** @param {string} address */
   notSecure: (address) => `${address} isn't a secure address. Ruken only talks over https.`,
-  /** For a code that a new name changed too. @param {string} from @param {string} to */
-  newCode: (from, to) => `Its code changed from ${from} to ${to}.`,
   /** @param {string} rest */
   prefixed: (rest) => `${PREFIX} ${rest}`,
   /** @param {string} usage */
