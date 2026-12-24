@@ -119,7 +119,7 @@ beforeEach(async () => {
   await db.game.update({ where: { id: "moonhop" }, data: { state: "live", livePullId: "firstpull", releasedAt: at } });
   for (const key of [CLIP, WAITS]) for (const name of [key, ...sizesOf(key)]) await files.put(name, plain);
   for (const key of [PICTURE, BANNER, NEWS]) await files.put(key, plain);
-  await clearCases(files);
+  await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => { await clearCases(files); return new Response(); } });
 });
 
 it("takes what was seen out of its game, and serves nobody the file or any size of it", async () => {
