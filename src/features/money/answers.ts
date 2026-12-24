@@ -1,8 +1,10 @@
 import { z } from "zod";
 import type { Down, Payouts, ProviderDispute, Takings, TaxForms } from "./ports.ts";
+import { NoAnswer } from "./store/incoming.ts";
 
 // What a provider answers comes from outside, so its shape is read here before anything believes it. A call that fails, or an
-// answer that can't be read, becomes the port's own word for "not known", and no money moves on that word.
+// answer that can't be read, becomes the port's own word for "not known", and no money moves on that word. `costs` has no such word:
+// its `wait` means that the provider answered and doesn't know yet, so it throws `NoAnswer`.
 
 type Answer<Call extends (...input: never[]) => unknown> = z.ZodType<Awaited<ReturnType<Call>>>;
 
@@ -43,14 +45,16 @@ const found: Answer<Payouts["find"]> = z.union([
 ]);
 const taxState: Answer<TaxForms["state"]> = z.union([z.strictObject({ state: z.enum(["none", "done", "fix"]) }), down]);
 
-/** Asks, and reads the answer. The log says which call it was, and never an id, an amount or what came back. */
-async function read<T>(call: string, shape: z.ZodType<T>, notKnown: NoInfer<T>, ask: () => Promise<unknown>): Promise<T> {
+/** Asks, and reads the answer, or throws. The log says which call it was, and never an id, an amount or what came back. */
+async function readOrThrow<T>(call: string, shape: z.ZodType<T>, ask: () => Promise<unknown>): Promise<T> {
   try { return shape.parse(await ask()); }
   catch (error) {
     console.error(`The provider's answer to ${call} can't be used: ${error instanceof Error ? error.name : "unknown"}`);
-    return notKnown;
+    throw new NoAnswer();
   }
 }
+const read = <T>(call: string, shape: z.ZodType<T>, notKnown: NoInfer<T>, ask: () => Promise<unknown>): Promise<T> =>
+  readOrThrow(call, shape, ask).catch(() => notKnown);
 const DOWN: Down = { down: true };
 
 /** Each dispute is read by itself, so one that can't be read doesn't hide the others and their dates. When none can be, nothing is known. */
@@ -64,7 +68,7 @@ async function readDisputes(ask: () => Promise<unknown>): Promise<ProviderDisput
 
 export const readTakings = (port: Takings): Takings => ({
   name: port.name,
-  costs: payment => read("costs", costs, { wait: true }, () => port.costs(payment)),
+  costs: payment => readOrThrow("costs", costs, () => port.costs(payment)),
   disputes: since => readDisputes(() => port.disputes(since)),
   answer: (dispute, how) => read("answer", answered, "unsure", () => port.answer(dispute, how)),
   report: month => read("report", report, DOWN, () => port.report(month)),

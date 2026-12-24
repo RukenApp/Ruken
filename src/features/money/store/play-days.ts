@@ -42,9 +42,9 @@ export async function rollUpPlay({ now, hasTime }: MoneyDay): Promise<Counted> {
 
 /**
  * One day. An attentive beat counts the time since the beat before it, 45 seconds at most, as `countedMs` does. Each such part is cut
- * to the day. A moment counts once for a member, whatever they have open: it goes to the play that began to count first, and then to
- * the lower game id. So nobody has more hours than the day. A play takes beats for 24 hours, so one that began up to that long before
- * the day can still reach into it. Whoever is on staff plays for Ruken, whatever the play says.
+ * to the day. A moment counts once for a member, whatever they have open: it goes to the part that begins first, then to the earlier
+ * beat, and then to the lower game id. So nobody has more hours than the day. A play takes beats for 24 hours, so one that began up to
+ * that long before the day can still reach into it. Whoever is on staff plays for Ruken, whatever the play says.
  *
  * It is read before the ledger is locked, as nothing about a finished day changes any more. `OFFSET 0` keeps each game's plays, and
  * each play's beats, a look-up of their own, so both go by an index and no table is read through.
