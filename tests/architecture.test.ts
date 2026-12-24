@@ -1170,6 +1170,11 @@ describe("the store, the kit, the money and creators", () => {
     const everything = () => all(/\.(?:ts|svelte)$/);
     const read = ([path, source]: Source) => source ?? readFileSync(path, "utf8");
 
+    it("keeps unfinished stubs out of creators", () => {
+      const stub = /notBuilt|not-built|Not built yet/;
+      expect(everything().filter(one => one[0].startsWith(creators) && (stub.test(one[0]) || stub.test(read(one))))).toEqual([]);
+    });
+
     /** All tables of creators. A unit that adds one adds it here. */
     const TABLES = ["creatorPost", "lockedPostDeleted", "fanClip", "fanClipSent", "fanClipsOff", "creatorMark", "creatorReport", "creatorNotice", "postDay", "creatorChannel", "channelAsk", "liveStream", "streamsStopped"];
     const named = (tables: string[]) => new RegExp(`"(?:${tables.map(table => table[0]!.toUpperCase() + table.slice(1)).join("|")})\\w*"`);

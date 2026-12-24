@@ -1,6 +1,7 @@
 import type { RequestHandler } from "./$types";
 import { empty, fieldsOf, noStore } from "../../../../../features/actions/actions.ts";
-import { deletePost, gate, notBuilt, SAYS_MOST, sendClip } from "../../../../../features/creators/creators.ts";
+import { lockReportedPost } from "../../../../../features/childsafety/childsafety.ts";
+import { deletePost, gate, SAYS_MOST, sendClip } from "../../../../../features/creators/creators.ts";
 
 export const PUT: RequestHandler = async ({ request, url, locals, params }) => {
   if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
@@ -18,12 +19,11 @@ export const PUT: RequestHandler = async ({ request, url, locals, params }) => {
 };
 
 /**
- * Deletes a clip of one's own, whatever its gate says, so nobody's clip is ever kept from them. Whoever has no such clip gets the `404` of an address
- * that isn't there. `notBuilt` stands where unit A7 hands over the lock of `childsafety`: only an open report of harm to a child asks for one,
- * and nobody can report a post before that. If it were asked sooner, nothing is deleted.
+ * A creator can delete their clip even with uploads shut. An open child report makes
+ * `lockReportedPost` keep it for the Owner and record the creator's request to delete it.
  */
 export const DELETE: RequestHandler = async ({ request, url, locals, params }) => {
   if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
   const { root, viewer } = locals;
-  return empty(viewer && await deletePost(root, viewer.userId, params.post, notBuilt) ? 204 : 404);
+  return empty(viewer && await deletePost(root, viewer.userId, params.post, lockReportedPost) ? 204 : 404);
 };

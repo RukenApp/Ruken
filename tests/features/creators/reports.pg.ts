@@ -2,13 +2,14 @@ import { afterAll, beforeAll, beforeEach, expect, it as test, setDefaultTimeout 
 import { lockFanClip, lockFanPost, lockReportedPost, returnFanClip, safetyRows } from "../../../src/features/childsafety/childsafety.ts";
 import { POST as askAgain } from "../../../src/routes/api/appeals/+server.ts";
 import { POST as answerFlag } from "../../../src/routes/api/staff/held/[id=id]/+server.ts";
-import { answerHeldClip, clipIdOf, heldClips, ownClipPage, PERSON_WHY, sweepCreators, answerReport, creatorCase, creatorCases, deletePost, letChannelOn, reportPost, seenPosts, type PostReport } from "../../../src/features/creators/creators.ts";
+import { answerHeldClip, clipIdOf, heldClips, originalOf, ownClipPage, PERSON_WHY, sweepCreators, answerReport, creatorCase, creatorCases, deletePost, letChannelOn, reportPost, seenPosts, type PostReport } from "../../../src/features/creators/creators.ts";
 import { restOfFanLook } from "../../../src/features/looks/looks.ts";
 import { reportsWaiting } from "../../../src/features/staff/store/desk.ts";
 import { waitingCounts } from "../../../src/features/staff/repository.ts";
 import { answerAppeal, appealState, askAbout, openAppeals } from "../../../src/features/staff/store/appeals.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { AppRoot } from "../../../src/lib/server/root.ts";
+import { DELETE } from "../../../src/routes/api/creators/posts/[post=id]/+server.ts";
 import { POST } from "../../../src/routes/api/creators/posts/[post=id]/report/+server.ts";
 import { PUT } from "../../../src/routes/api/staff/creators/posts/[post=id]/+server.ts";
 import { load } from "../../../src/routes/staff/reports/clip/[post=id]/+page.server.ts";
@@ -50,6 +51,21 @@ async function stream(place: "twitch" | "kick") {
     shownAt: at, stream: { create: { place, channelId: channel.id, startedAt: at, seenAt: at } } } });
   return post.id;
 }
+
+it("locks a clip with an open child report when its creator presses Delete with uploads shut", async () => {
+  const id = await clip(), files = new MemoryFileStore(), jobs: Promise<void>[] = [];
+  await files.put(originalOf(id, 1, "video/mp4"), new Uint8Array(1000));
+  expect(await report(id)).toBe("kept");
+  const response = await DELETE({ params: { post: id }, url: new URL(origin),
+    locals: { viewer: { userId: "creator" }, root: { ...root, files, runInBackground: (run: () => Promise<void>) => { jobs.push(run()); } } },
+    request: new Request(origin, { method: "DELETE", headers: { origin } }) } as never);
+  await Promise.all(jobs);
+  expect(response.status).toBe(204);
+  expect(response.headers.get("cache-control")).toBe("private, no-store");
+  expect(await db.creatorPost.findUniqueOrThrow({ where: { id } })).toMatchObject({ state: "locked" });
+  expect(await db.lockedPostDeleted.count({ where: { postId: id } })).toBe(1);
+  expect(await db.childSafetyCase.count({ where: { subjectId: clipIdOf(id, 1) } })).toBe(1);
+});
 
 it("keeps a hundred ordinary reports visible, hides once for harm, and leaves later reports waiting", async () => {
   const id = await clip(), ids = Array.from({ length: 100 }, (_, i) => "person" + i);

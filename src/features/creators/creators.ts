@@ -26,7 +26,6 @@ export { fromLock, postForCase, seenPosts, toLock, type LockPost, type RestOfLoo
 export { watchedOf } from "./store/cards.ts";
 export { sweepCreators } from "./sweep.ts";
 export { creatorStudio, creatorTile, ownClipPage, studioOpen } from "./own.ts";
-export { notBuilt } from "./not-built.ts";
 export { canBeLookedAt } from "./posts.ts";
 export { gamesToPost, mayPost } from "./store/pick.ts";
 export { uploadsStopped } from "./store/settings.ts";
