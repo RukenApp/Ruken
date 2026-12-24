@@ -87,7 +87,7 @@ async function moveDispute(tx: LedgerTx, theirs: ProviderDispute, paid: MoneyIn,
   if (!state) return known ? "already" : "posted";
 
   const entry = { period: await openMonth(tx, monthOf(now.getTime())), kind: "chargeback", gameId: paid.gameId } as const;
-  const key = `dispute:${ours.id}`, cents = BigInt(paid.cents), at = { period: entry.period, now };
+  const key = `dispute:${ours.id}` as const, cents = BigInt(paid.cents), at = { period: entry.period, now };
   // Each move that changes who bears the money is a turn. The first win changes nobody's part.
   const turn = ours.turn + (state === "lost" || ours.state === "lost" ? 1 : 0);
   if (state === "lost") {
@@ -110,7 +110,7 @@ async function moveDispute(tx: LedgerTx, theirs: ProviderDispute, paid: MoneyIn,
 async function openDispute(tx: LedgerTx, { id, cents, feeCents, reason, openedAt, respondBy }: ProviderDispute, paid: MoneyIn) {
   const ours = await tx.moneyDispute.create({ data: { providerDisputeId: id, moneyInId: paid.id, cents, feeCents, reason, openedAt, respondBy } });
   // Never before its payment, whatever the provider says: a month older than the first payment would stop the daily job.
-  const entry = { period: await openMonth(tx, monthOf(Math.max(openedAt.getTime(), paid.at.getTime()))), kind: "chargeback", gameId: paid.gameId } as const, key = `dispute:${ours.id}`;
+  const entry = { period: await openMonth(tx, monthOf(Math.max(openedAt.getTime(), paid.at.getTime()))), kind: "chargeback", gameId: paid.gameId } as const, key = `dispute:${ours.id}` as const;
   await postEntry(tx, { ...entry, key: `${key}:opened`, lines: [["bank:disputed", BigInt(cents)], ["coinflow:held", -BigInt(cents)]] });
   await postFee(tx, { ...entry, key, feeCents });
   return ours;

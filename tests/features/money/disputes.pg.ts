@@ -271,7 +271,7 @@ describe("a maker who left", () => {
       }
       if (owed) await asRequest(db, () => inLedger(async tx => {
         await tx.ledgerPeriod.create({ data: { period: "2027-04" } });
-        await postEntry(tx, { key: "owed", period: toMonth("2027-04"), kind: "correction", lines: [["platform:costs", BigInt(owed)], [`maker:${maker}:payable`, -BigInt(owed)]] });
+        await postEntry(tx, { key: "fix:owed", period: toMonth("2027-04"), kind: "correction", lines: [["platform:costs", BigInt(owed)], [`maker:${maker}:payable`, -BigInt(owed)]] });
       }));
       if (gone) await db.user.update({ where: { id: maker }, data: { status: "deleted" } });
       else await db.moneyLeaving.create({ data: { userId: maker, lastDay: new Date("2027-04-11"), at: NOW } });
