@@ -10,6 +10,7 @@
   import Row from "../../lib/ui/Row.svelte";
   import StatePill from "../../lib/ui/StatePill.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickSellingWords } from "../../lib/words/selling/index.ts";
   import { LOOKS, rowOf, type MyAward } from "./awards.ts";
   import "./studio.css";
@@ -18,7 +19,7 @@
     visit?: (path: string) => void; slug: string; name: string; /** Null when they didn't load. */ awards: MyAward[] | null;
     /** Their game is off Ruken, so they can only be read. */ off?: boolean;
   } = $props();
-  const { locale } = getWords(), w = pickSellingWords(locale), percent = new Intl.NumberFormat(locale, { style: "percent" });
+  const { locale } = getWords(), w = pickSellingWords(locale), { few } = pickMakerWords(locale).numbers, percent = new Intl.NumberFormat(locale, { style: "percent" });
   const base = $derived("/make/" + slug);
   const add = () => visit(base + "/achievements/new");
   let trying = $state(false);
@@ -49,7 +50,7 @@
         {@const row = rowOf(award, w)}
         <div class="award" role="group" aria-label={award.name} data-listing={LOOKS[award.state][0]}>
           {#snippet picture()}
-            <span class="rare">{#if award.percent === null}<b>{w.achievements.fresh}</b>{:else}<b>{percent.format(award.percent / 100)}</b><small>{w.achievements.have}</small>{/if}</span>
+            <span class="rare">{#if award.percent === null}<b>{w.achievements.fresh}</b>{:else}<b class:few={award.percent === "few"}>{award.percent === "few" ? few : percent.format(award.percent / 100)}</b><small>{w.achievements.have}</small>{/if}</span>
           {/snippet}
           {#snippet line()}
             <span class="said">{row.line}{#if award.codeFixed && award.state !== "retired"}{" · "}<code>{award.code}</code>{/if}</span>
@@ -76,6 +77,7 @@
   .awards :global(:is(.words, .title)) { min-width: 0; }
   .rare { display: grid; justify-items: center; color: var(--chalk); }
   .rare b { font-size: var(--text-lg); }
+  .rare .few { font-size: var(--text-sm); text-align: center; }
   .rare small { color: var(--sage); font-size: var(--text-sm); font-weight: var(--weight-text); }
   .middle { justify-content: center; }
   .said { display: block; }

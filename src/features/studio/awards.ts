@@ -12,8 +12,8 @@ export interface MyAward extends AwardParts {
   codeFixed: boolean;
   state: Working | "live" | "retired";
   words: string;
-  /** How many of its players have it, or null while the game is too new for a number. */
-  percent: number | null;
+  /** How many of its players have it: "few" while fewer than 10 do, and null while the game is too new for a number. */
+  percent: number | "few" | null;
   change: (AwardParts & { state: Working; words: string }) | null;
   /** Why a person at Ruken sent it, or the change, back. It stands until it is sent again. */
   why: string | null;
