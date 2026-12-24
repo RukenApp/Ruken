@@ -64,11 +64,12 @@
     try {
       const api = extra ?? await import("./creator-posts.ts");
       extra = api;
+      unavailable = false;
       if (source) {
         const answer = await api.ask(source);
         if (source === fresh) list = { ...list, items: api.insert(list.items, answer, visible[index], true) };
       }
-    } catch { unavailable = true; }
+    } catch { if (!extra) unavailable = true; }
   }
   $effect(() => {
     if (data.first?.posts?.length && !extra) void posts();
@@ -118,18 +119,22 @@
     request?.abort();
     request = undefined;
     fresh = null;
-    if (saved.items.some(c => c.post)) void posts();
     list = { ...append(emptyList<FeedClip>(), { clips: saved.items, next: saved.next }), end: saved.end };
     machine = loader.create("ready");
     index = Math.min(Math.max(0, saved.index), saved.items.length - 1);
-    void tick().then(() => pager?.restore(index));
+    const ready = !extra && saved.items.some(c => c.post) ? posts() : Promise.resolve();
+    void ready.then(async () => {
+      if (unavailable) index -= saved.items.slice(0, index).filter(c => c.post).length;
+      await tick();
+      pager?.restore(index);
+    });
   }
   let pager: FeedPager | undefined = $state();
   const events = feedEvents(frame.capture);
   const actions = clipActions(words.locale, words.common.didntSave, events.followed);
   const target = (c: FeedClip) => c.post ? c.maker?.handle ? "@" + c.maker.handle : c.id : c.slug;
-  const visible = $derived(list.items.filter(c => !hidden.includes(target(c))));
-  const waiting = $derived(data.first?.posts?.length && !extra && !unavailable);
+  const visible = $derived(list.items.filter(c => !(unavailable && c.post) && !hidden.includes(target(c))));
+  const waiting = $derived(!extra && !unavailable && (data.first?.posts?.length || list.items.some(c => c.post)));
   const items = $derived(waiting ? [] : tab === "fresh" ? visible : (received?.items ?? []).filter(c => !hidden.includes(target(c)) && (!turn || !removed.includes(c.slug))));
   const current = $derived(items[finite ? tabIndex : index]);
   const item = $derived(current && actions.view(current));
@@ -350,7 +355,7 @@
     if (focus?.closest("[role=tablist]") && event.isTrusted && key.startsWith("arrow")) return;
     if (key === "arrowright" || key === "arrowleft") {
       if (!event.isTrusted) return;
-      const buttons = [...document.querySelectorAll<HTMLElement>("main button,header button,nav button")].filter(
+      const buttons = [...document.querySelectorAll<HTMLElement>("main button,main a[href],header button,nav button")].filter(
         (b) => b.offsetWidth && !b.closest("[inert], [role=tablist]"),
       );
       const from = buttons.indexOf(focus as HTMLElement);
@@ -368,7 +373,7 @@
       if (!event.repeat) press("repost");
     } else if (item && key === "i") {
       if (!event.repeat) openGame();
-    } else if (item && key === "enter" && !focus?.closest("button")) {
+    } else if (item && key === "enter" && !focus?.closest("button, a")) {
       const button = document.querySelector<HTMLElement>(".info .play");
       button?.focus();
       if (!event.repeat) button?.click();
@@ -399,7 +404,11 @@
       if (!result) throw new Error();
       list = append(list, { ...result, clips: result.clips.filter(clip => !hidden.includes(clip.slug)) });
       if (result.postsSeed) fresh = result;
-      if (extra && result.posts) list = { ...list, items: extra.insert(list.items, result.posts, items[index]) };
+      if (result.posts?.length) {
+        if (!extra) await posts();
+        if (request !== mine) return;
+        if (extra) list = { ...list, items: extra.insert(list.items, result.posts, visible[index]) };
+      }
       machine.send("loaded");
     } catch {
       if (request === mine) machine.send("failed");
@@ -420,6 +429,9 @@
     return data.first;
   }
   function again() {
+    askedPosts = false;
+    unavailable = false;
+    fresh = null;
     index = 0;
     list = emptyList<FeedClip>();
     machine = loader.create();

@@ -27,7 +27,7 @@
       if (report) {
         const reason = choices.find(([, label]) => label === picked)?.[0] ?? "other";
         const response = await send("/api/creators/posts/" + post.id + "/report", {
-          method: "POST", body: { reason, ...(other && { note: other }) },
+          method: "POST", body: { reason, ...(reason === "other" && other && { note: other }) },
         });
         phase = response.ok ? "thanks" : "failed";
       } else {
@@ -38,7 +38,7 @@
   }
 </script>
 
-{#if share}
+{#if share || who.mine}
   <ShareCard open linkAlone name={item.name} {link} {onclose} onway={key => shareVia(key, w.preview[kind], link)} />
 {:else if report}
   <ReportCard open title={r[kind]} reasons={choices.map(([, label]) => label)} bind:picked bind:other now={phase} {onclose} onsend={submit}>
@@ -47,10 +47,8 @@
 {:else}
   <Card open beside title={ui.rail.more} look="glass" {onclose} busy={phase === "sending"}>
     <Button variant="plain" wide onclick={() => { phase = "rest"; report = true; }}>{w.report[kind]}</Button>
-    {#if !who.mine}
-      <Button variant="plain" wide onclick={submit}>{w.notForMe}</Button>
-      {#if who.handle}<Button variant="plain" wide onclick={submit}>{w.stop[kind](who.name)}</Button><p>{w.stopLine}</p>{/if}
-    {/if}
+    <Button variant="plain" wide onclick={submit}>{w.notForMe}</Button>
+    {#if who.handle}<Button variant="plain" wide onclick={submit}>{w.stop[kind](who.name)}</Button><p>{w.stopLine}</p>{/if}
     {#if phase === "failed"}<p role="alert">{ui.common.didntSave}</p>{/if}
   </Card>
 {/if}

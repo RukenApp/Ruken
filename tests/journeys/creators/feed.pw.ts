@@ -25,7 +25,7 @@ async function waiting(page: Page, held?: Promise<void>) {
       oneLine: "", wide: source, upright: source, friends: { faces: [], more: 0 },
       maker: { name: "Pixel", handle: "pixel", listed: true, following: false, mine: false, photo: null },
       marks: { liked: false, saved: false, reposted: false, likes: 0, saves: 0, reposts: 0 },
-      post: { id: post, kind: "clip", says: "No hits", stream: null, creator: { name: "Rosa", handle: "rosa", photo: null, following: false, mine: false } },
+      post: { id: post, kind: "clip", says: "No hits", stream: null, creator: { name: "Rosa", handle: "test-player-one", photo: null, following: false, mine: false } },
     });
     await held;
     const posts = [card(games[4]!, id), card(games[5] ?? games[4]!, id)];
@@ -68,6 +68,21 @@ test("no creator script or question before moving, then one fan clip after five 
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByRole("dialog").locator(".copy").click();
   await expect(page.locator("body")).toHaveAttribute("data-copied", new URL("/c/" + id, page.url()).href);
+});
+
+test("Enter follows the creator link and Back restores the fan clip", async ({ page }) => {
+  await waiting(page);
+  await openApp(page);
+  await waitForState(current(page).locator(".clip"), "playing");
+  await move(page, 1);
+  await expect(rows(page).nth(5)).toHaveAttribute("data-id", "post." + id);
+  for (let i = 2; i <= 5; i++) await move(page, i);
+  const link = page.locator(".info .who a");
+  const address = await link.evaluate((a: HTMLAnchorElement) => a.href);
+  await link.press("Enter");
+  await expect(page).toHaveURL(address);
+  await page.goBack();
+  await expect(page.locator(".info")).toHaveAttribute("data-post", id);
 });
 
 test("a late answer leaves the current game and the next one in place", async ({ page }) => {

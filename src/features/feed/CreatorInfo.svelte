@@ -72,10 +72,17 @@
   @media (max-width: 37.5rem), (max-height: 45rem) {
     .info { gap: var(--space-1); font-size: var(--text-sm); }
     .who :global(.face) { width: var(--face-small); height: var(--face-small); }
+    .info :global(.follow) { padding-inline: var(--space-3); font-size: var(--text-sm); }
     .info :global(.play) { min-height: var(--target); padding-inline: var(--space-7); font-size: var(--text-lg); }
   }
   @media (orientation: landscape) and (max-height: 31.25rem) {
     p { display: none; }
     .info :global(.play) { min-height: var(--target-small); }
+  }
+  @media (min-width: 68.75rem) and (min-height: 37.5rem) {
+    strong, p { font-size: var(--text-lg); }
+    .who :global(.face) { width: var(--face); height: var(--face); }
+    .info :global(.follow) { padding-inline: var(--space-4); font-size: var(--text-md); }
+    .info :global(.play) { min-height: var(--target-big); padding-inline: var(--play-pad); margin-top: var(--feed-small); font-size: var(--play-text); }
   }
 </style>

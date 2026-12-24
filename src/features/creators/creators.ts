@@ -9,6 +9,7 @@ export { clipFileKey, fileAddress, isGoodAddress, takeClipFile, type FileAnswer 
 export { gate, NO_GATE, ROUTES, type Address, type Gate } from "./gates.ts";
 export * from "./limits.ts";
 export { markPost, markedPosts } from "./marks.ts";
+export { markLimit, watchLimit } from "./store/marks.ts";
 export { noticesOf, type CreatorNews } from "./notices.ts";
 export { isLive, onAir } from "./on-air.ts";
 export { countPost, deletePost, fanClipsToEncode, postForAddress, postsOfGame, postsOfPeople, postsOfPerson, sendClip, startClip, takePosts, type NoClip } from "./posts.ts";

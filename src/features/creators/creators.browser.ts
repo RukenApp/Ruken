@@ -1,4 +1,4 @@
-// The feed's module for posts, which it loads when a page has one, and nothing else. Unit B7 puts the card and the calls here.
+// Browser exports for creator pages. The feed loads its own creator-posts module on demand.
 export type { PlacedPost, PostCard } from "./ports.ts";
 export type { ClipGame } from "./ports.ts";
 export type { FanSetting, GameFans } from "./ports.ts";
