@@ -195,11 +195,14 @@ async function keepNotHarm(tx: Tx, id: string, press: Press, at: Date, back: boo
 
 /**
  * Puts the file of a held case where no address serves it, and deletes the sizes made from a clip, which show the same thing. They go
- * last: an encoder that is still at it stops once the clip is gone.
+ * first, as anyone is served those and the clip can take a while to move. They go once more after it, for what an encoder that was
+ * still at it made meanwhile: it stops once the clip is gone.
  */
 async function takeAway(files: FileStore, found: { kind: string; key: string; lockedKey: string }, tx: Tx) {
+  const dropSizes = async () => { if (found.kind === "clip") await deleteLadderOf(files, found.key); };
+  await dropSizes();
   await quarantine(files, found, stillHeld(tx));
-  if (found.kind === "clip") await deleteLadderOf(files, found.key);
+  await dropSizes();
 }
 
 /**
@@ -275,7 +278,8 @@ async function holdMaker(tx: Tx, userId: string) {
 
 /**
  * Locks a clip or a picture of a game that could harm a child, wherever it is in the game and whether or not players had it. In one
- * commit it is out of the game and its case is written, so nobody is served it, and no size of it, before its file has moved. Its maker
+ * commit it is out of the game and its case is written, so nobody is served it before its file has moved. A clip's sizes are the first
+ * thing that `settleCase` deletes, and once staff can lock a game's files the media route refuses them from this commit on. Its maker
  * hears nothing when a person locks it, or when nobody could see it yet. When our AI takes one from players they read what they do of
  * anything it hides. `own` is a game of their own, unless nobody else could, and `gone` a file that isn't in the game any more.
  */

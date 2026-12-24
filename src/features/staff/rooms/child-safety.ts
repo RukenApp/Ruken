@@ -63,7 +63,7 @@ const lockWritten: PressRun = async (access, { kind: said, id, version, room, ..
 
 /**
  * Locks the clip or the picture this person saw in a game, in To check or on a report. One that isn't in the game any more is `409`.
- * A clip can take a while to move, and nobody is served it meanwhile, so that is done after the answer. `404` until staff can lock a post:
+ * A clip can take a while to move, and nobody is served it or a size of it meanwhile, so that is done after the answer. `404` until staff can lock a post:
  * the Privacy page says nothing yet of what this keeps either.
  */
 const lockInGame: PressRun = async (access, { file, room, ...rest }, { locals }) => {

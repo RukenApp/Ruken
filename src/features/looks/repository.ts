@@ -601,7 +601,7 @@ const LOCK_TRIES = 3;
  * or thrown away since, that does nothing. Then the Owner gets a case all the same, with the file when it is still there, else what was
  * `sent` of it, and else only who and when (`lockTaken`). So nobody makes it go unheard by taking it away in time. One that has a case
  * needs no other. Only then does the harm come off the row, so a lock that fails is tried again every hour. A clip can be big, so its file
- * moves last: nobody is served it from the lock on.
+ * moves last: nobody is served it from the lock on, and its sizes go first.
  */
 async function lockSeen({ kind, thingId, personId: ownerId }: About & { kind: PictureKind | FileKind }, { wrote: key, place, kept, was }: Held, files: FileStore, now: Date, sent: Look["pictures"]) {
   const by = { aiCallId: kept?.aiCallId ?? null }, clock = { epochMs: () => now.getTime() }, room = "child_safety";

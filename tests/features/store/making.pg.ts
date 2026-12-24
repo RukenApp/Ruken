@@ -49,7 +49,7 @@ const drafts = (owner: MakerGame) => database.prisma.extraDraft.findMany({ where
 const photo = pngFile({ before: [chunk("tEXt", PLACE)] });
 const upload = (bytes: Uint8Array = photo) => new Request("https://ruken.test", { method: "PUT", body: bytes as BodyInit, headers: { "content-length": String(bytes.length) } });
 const load = (address: string, viewer: { userId: string; isStaff: boolean } | null) =>
-  media({ request: new Request("https://ruken.test" + address), params: { key: address.slice("/media/".length) }, locals: { viewer, root: { files } } } as never);
+  media({ request: new Request("https://ruken.test" + address), params: { key: address.slice("/media/".length) }, locals: { viewer, root: { files, looks: { postLockSince: null } } } } as never);
 const keyOf = (address: string | null) => address!.slice("/media/".length);
 const stored = ({ publicId }: MakerGame) => files.list(`pictures/${publicId}/`);
 
@@ -395,11 +395,11 @@ it("cleans every picture, shows a waiting one to its maker and staff only, and a
   const extra = await accepted(owner, "frog-island", { pictureKey });
   const next = (await making.picture({ id: extra.id }, upload())).change!.picture!;
   const open = async () => [(await load(second, null)).headers.get("cache-control"), (await load(next, null)).status];
-  expect(await open()).toEqual(["public, max-age=3600, stale-while-revalidate=86400", 404]);
+  expect(await open()).toEqual(["public, max-age=31536000, immutable", 404]);
   expect((await load(next, own)).headers.get("cache-control")).toBe("private, no-store");
   // Buyers keep it once it is out of the store.
   await making.setOff({ id: extra.id }, true);
-  expect(await open()).toEqual(["public, max-age=3600, stale-while-revalidate=86400", 404]);
+  expect(await open()).toEqual(["public, max-age=31536000, immutable", 404]);
   // Taking the change's picture away leaves the accepted one's file, also when the change had the same one.
   expect((await making.change({ id: extra.id }, { picture: null })).change!.picture).toBeNull();
   await making.remove({ id: extra.id });
