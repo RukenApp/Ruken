@@ -6,7 +6,7 @@ import { may } from "../../../../../../features/staff/staff.ts";
 import { systemClock } from "../../../../../../lib/clock.ts";
 import { missing, sendFile } from "../../../../../../lib/files/send.ts";
 
-const noStore = { "cache-control": "no-store" };
+const noStore = { "cache-control": "no-store", "x-content-type-options": "nosniff", "x-robots-tag": "noindex" };
 /** For this reader's browser alone, and no longer than this. */
 const keptFor = (ms: number) => ({ "cache-control": `private, max-age=${String(Math.max(0, Math.floor(ms / 1000)))}, must-revalidate`, vary: "Cookie" });
 
@@ -14,8 +14,11 @@ export const GET: RequestHandler = async ({ locals, params, request, url, cookie
   if (!gate(locals.root, "/media/fan/[post=id]/[round]/[file]")) return new Response(null, { status: 404, headers: noStore });
   const { post = "", round = "", file = "" } = params, { root, viewer, staff } = locals, key = clipFileKey(post, round, file);
   if (!key) return missing();
-  if (isGoodAddress(root, url, cookies.get(cookiePolicy(root.auth.baseURL).sessionCookieName) || null))
-    return sendFile(root.files, key, request, keptFor(Number(url.searchParams.get("until")) - systemClock.epochMs()));
+  // Decide access at the hook, even when the address expires between there and here. Only cache time can run out.
+  let until = locals.fanAddressUntil;
+  if (until === undefined) until = isGoodAddress(root, url, cookies.get(cookiePolicy(root.auth.baseURL).sessionCookieName) || null)
+    ? Number(url.searchParams.get("until")) : null;
+  if (until !== null) return sendFile(root.files, key, request, keptFor(until - systemClock.epochMs()));
 
   const as = async (asker: Asker) => (await seenPosts(root, asker, [post])).get(post);
   // What staff opens because of a report is kept nowhere, so that comes first.

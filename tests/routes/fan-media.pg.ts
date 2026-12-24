@@ -1,8 +1,9 @@
-import { afterAll, beforeAll, expect, it as test, mock } from "bun:test";
+import { afterAll, beforeAll, expect, it as test, mock, spyOn } from "bun:test";
 import { createHmac } from "node:crypto";
 import { address } from "../support/worker.ts";
 import { fileAddress, seenPosts, type SignedPost } from "../../src/features/creators/creators.ts";
 import type { StaffJob } from "../../src/features/record/record.ts";
+import { systemClock } from "../../src/lib/clock.ts";
 import { databasePerRequest } from "../../src/lib/server/db.ts";
 import { clipIn, creatorWorld, moveClip } from "../support/fan-clips.ts";
 import { MemoryFileStore } from "../support/memory-file-store.ts";
@@ -53,17 +54,29 @@ async function clip(...state: Parameters<typeof clipIn>[1][]) {
   return post;
 }
 
-type Visit = { url?: string; method?: string; headers?: Record<string, string> };
+type Visit = { url?: string; method?: string; headers?: Record<string, string>; host?: string; beforeRoute?: (locals: App.Locals) => void };
 /** What this address answers to somebody's browser. */
-async function visit(path: string, who: string | null, { url = database.url, method = "GET", headers = {} }: Visit = {}) {
-  const to = new URL(origin + path), cookie = cookieOf(who), [, , , post, round, file] = to.pathname.split("/");
+async function visit(path: string, who: string | null, { url = database.url, method = "GET", headers = {}, host = origin, beforeRoute }: Visit = {}) {
+  const to = new URL(host + path), cookie = cookieOf(who), [, , , post, round, file, ...extra] = to.pathname.split("/");
   const event = {
-    url: to, route: { id }, params: { post, round, file }, isDataRequest: false, locals: {} as App.Locals, setHeaders() {},
+    url: to, route: { id: extra.length ? "/media/[...key]" : id }, params: { post, round, file }, isDataRequest: false, locals: {} as App.Locals, setHeaders() {},
     cookies: { get: (name: string) => name === "rk_session" ? cookie ?? undefined : undefined, set() {}, delete() {}, parse: (line: string) => ({ name: line.split("=")[0] }) },
     request: new Request(to, { method, headers: { ...cookie && { cookie: "rk_session=" + encodeURIComponent(cookie) }, ...headers } }),
   };
   const resolve = async ({ locals }: typeof event) => {
     locals.root = { ...locals.root, files };
+    beforeRoute?.(locals);
+    if (extra.length) {
+      const media = await import("../../src/routes/media/[...key]/+server.ts");
+      return media.GET({ ...event, params: { key: to.pathname.slice("/media/".length) } } as never);
+    }
+    if (method === "POST") {
+      // Ask Kit itself how it handles a method the endpoint doesn't export.
+      const endpoint = await import("../../src/routes/media/fan/[post=id]/[round]/[file]/+server.ts");
+      const kit = new URL("src/runtime/server/endpoint.js", import.meta.resolve("@sveltejs/kit/package.json"));
+      const { render_endpoint } = await import(kit.href);
+      return render_endpoint(event, {}, endpoint) as Promise<Response>;
+    }
     return GET(event as never);
   };
   const tracing = { record_span: ({ fn }: { fn: (span: unknown) => unknown }) => fn({}) };
@@ -81,6 +94,31 @@ const keeps = (response: Response) => [response.status, response.headers.get("ca
 const five = "private, max-age=300, must-revalidate", nothing = "private, no-store", gone = [404, "no-store"];
 const report = (postId: string, userId = "viewer", more: { reason?: string; closedAt?: Date; closedAs?: string } = {}) =>
   db.creatorReport.create({ data: { postId, userId, reason: "child", madeAt: new Date(), changedAt: new Date(), ...more } });
+
+it("honours the hook's decision if the address expires before the handler runs, with no cache time left", async () => {
+  const path = made(await clip(), "viewer"), until = Number(new URL(origin + path).searchParams.get("until"));
+  const time = spyOn(systemClock, "epochMs").mockReturnValue(until - 1);
+  try {
+    const answer = await visit(path, "viewer", { url: nowhere, beforeRoute(locals) {
+      expect(locals.fanAddressUntil).toBe(until);
+      time.mockReturnValue(until);
+    } });
+    expect(keeps(answer)).toEqual([200, "private, max-age=0, must-revalidate"]);
+  } finally { time.mockRestore(); }
+});
+
+it("refuses POST and the storage path, and stays shut without a signing secret", async () => {
+  const post = await clip(), path = made(post, null);
+  files.reads.length = 0;
+  expect((await visit(path, null, { method: "POST", url: nowhere })).status).toBe(405);
+  expect(keeps(await visit(`/media/fan/${post}/1/mp4/original/240.mp4`, null, { url: nowhere }))).toEqual(gone);
+  const response = await visit(path, null, { host: "https://ruken.io", url: nowhere, beforeRoute(locals) {
+    expect(locals.root.auth.secret).toBe("");
+  } });
+  expect(keeps(response)).toEqual(gone);
+  expect([response.headers.get("x-content-type-options"), response.headers.get("x-robots-tag")]).toEqual(["nosniff", "noindex"]);
+  expect(files.reads).toEqual([]);
+});
 
 it("asks the database nothing for a good address, not even who it is, however many pieces it is asked for", async () => {
   const post = await clip();
@@ -114,6 +152,7 @@ it("lets no cache share a file, whatever it answers", async () => {
       const answer = await visit(path, who, { method, headers });
       expect(answer.status).toBe(status);
       expect(answer.headers.get("cache-control")).toStartWith("private, ");
+      expect(answer.headers.get("x-robots-tag")).toBe("noindex");
       expect([answer.headers.get("vary"), answer.headers.get("x-content-type-options"), answer.headers.get("set-cookie")]).toEqual(["Cookie", "nosniff", null]);
       if (method === "HEAD") expect(answer.body).toBeNull();
     }

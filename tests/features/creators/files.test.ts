@@ -52,7 +52,10 @@ describe("the address of a clip's file", () => {
   it("takes a secret, and that of another place is no good", () => {
     const from = (secret: string) => ({ auth: { ...root.auth, secret } });
     expect(good(addressFor(rosa), rosa, made, from("another secret"))).toBeFalse();
-    for (const none of ["", "  "]) expect(() => fileAddress(from(none), seen, "240.mp4", rosa, new TestClock(made))).toThrow("BETTER_AUTH_SECRET");
+    for (const none of ["", "  "]) {
+      expect(good(addressFor(rosa), rosa, made, from(none))).toBeFalse();
+      expect(() => fileAddress(from(none), seen, "240.mp4", rosa, new TestClock(made))).toThrow("BETTER_AUTH_SECRET");
+    }
   });
 
   it("leads to the sizes and the poster, and to nothing else that is kept of a clip", () => {
@@ -60,6 +63,7 @@ describe("the address of a clip's file", () => {
     for (const file of ["original.mp4", "original.mov", "facts.json", "failed", "look", "001.jpg", "look/001.jpg", "sound.m4a", "../original.mp4", "120.mp4", "240.mp4/", "240.MP4", "240.mp4\n", ""])
       expect(clipFileKey(post, "2", file), file).toBeNull();
     for (const round of ["0", "02", "-1", "1.0", "1e0", " 1", "", "../1"]) expect(clipFileKey(post, round, "240.mp4"), round).toBeNull();
+    for (const id of ["", post.slice(1), post + "x", "../" + post, "1".repeat(24), post.toUpperCase()]) expect(clipFileKey(id, "1", "240.mp4"), id).toBeNull();
   });
 });
 
