@@ -30,7 +30,7 @@ async function person() {
   const viewer = { userId, sessionId: userId, name: "Dana", handle: null, ageBand: "adult", ageVerified: false, isMember: false, isStaff: false } as const;
   const { pay } = service.credentials;
   return {
-    clock, phoneNumber, viewer, pay, other: { ...viewer, sessionId: userId + "-other" },
+    clock, phoneNumber, viewer, pay, forgot: service.forgot, other: { ...viewer, sessionId: userId + "-other" },
     step: (step: string, fields: Record<string, string>) => service.credentials(viewer, address, step, key => fields[key] ?? ""),
   };
 }
@@ -86,6 +86,19 @@ it("takes the 6 numbers it texted once, in place of the password", async () => {
   expect(await pay.sure(viewer, address, { code: code === "000000" ? "111111" : "000000" })).toEqual({ outcome: "wrong" });
   expect(await pay.checkProof(viewer, "pay", proofIn(await pay.sure(viewer, address, { code })))).toBe("ok");
   expect(await pay.sure(viewer, address, { code })).not.toHaveProperty("proof");
+});
+
+it("tells nobody at forgot-password that someone here asked for a code", async () => {
+  const { clock, phoneNumber, viewer, pay, step, forgot } = await person(), own = "198.51.100.8", stranger = "198.51.100.7";
+  expect(await pay.sure(viewer, own, { text: true })).toMatchObject({ outcome: "sent" });
+  // A number with an account and one without answer the same, also straight after its owner asked.
+  for (const number of [phoneNumber, "+13125550198"]) expect(await forgot(number, stranger)).toBe("sent");
+  // Their own next one still has to wait, and Settings counts it too.
+  expect(await pay.sure(viewer, own, { text: true })).toMatchObject({ outcome: "many" });
+  expect(await step("forgot", {})).toEqual({ outcome: "many" });
+  clock.advance(MINUTE);
+  expect(await step("forgot", {})).toEqual({ outcome: "sent" });
+  await Promise.all(tasks);
 });
 
 it("forgets a proof when the password changes", async () => {

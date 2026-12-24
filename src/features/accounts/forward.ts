@@ -1,4 +1,4 @@
-import { CLIENT_IP_HEADER, PUBLIC_ROUTE_HEADER } from "./auth.ts";
+import { CLIENT_IP_HEADER, PUBLIC_ROUTE_HEADER, SIGNED_IN_HEADER } from "./auth.ts";
 
 export type AuthHandler = (request: Request) => Promise<Response>;
 
@@ -17,5 +17,6 @@ export function forwardToAuth(
   const headers = new Headers(request.headers);
   headers.set(CLIENT_IP_HEADER, clientAddress);
   headers.set(PUBLIC_ROUTE_HEADER, "1");
+  headers.delete(SIGNED_IN_HEADER);
   return handler(new Request(request, { headers }));
 }

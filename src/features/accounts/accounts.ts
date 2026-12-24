@@ -9,7 +9,7 @@ import { bannedPhoneKey } from "../../lib/server/keys.ts";
 import { isMadeUpNumber } from "../../lib/server/text.ts";
 import { birthdayOf, database, repository, standingRows } from "./repository.ts";
 import { DELETION_WAIT_DAYS, requestDeletion, restoreOnSignIn, purgeDueAccounts } from "./deletion.ts";
-import { createAuth, sessionInfo, CLIENT_IP_HEADER } from "./auth.ts";
+import { createAuth, sessionInfo, CLIENT_IP_HEADER, SIGNED_IN_HEADER } from "./auth.ts";
 import { cookiePolicy } from "./cookies.ts";
 import { createParentAsks, readParentAskLimits } from "./parent-asks.ts";
 import { DiditAgeVerifier } from "./didit.ts";
@@ -61,12 +61,13 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
       cookies: cookiePolicy(baseURL), runInBackground: root.runInBackground,
     });
   }
-  function postPhone(path: "send-otp" | "verify" | "request-password-reset" | "reset-password" | "signin", address: string, body: object) {
+  function postPhone(path: "send-otp" | "verify" | "request-password-reset" | "reset-password" | "signin", address: string, body: object, signedIn = false) {
     return auth().handler(new Request(new URL(path === "signin" ? "/api/auth/sign-in/phone-number" : "/api/auth/phone-number/" + path, baseURL), {
       method: "POST",
       headers: {
         ...(request && { "user-agent": sessionLabel(request, root.placeOf(request)) }),
         "content-type": "application/json", origin: new URL(baseURL).origin, [CLIENT_IP_HEADER]: address,
+        ...(signedIn && { [SIGNED_IN_HEADER]: "1" }),
       },
       body: JSON.stringify(body),
     }));
@@ -90,7 +91,7 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
   return {
     auth,
     clock,
-    credentials: credentials({ db, clock, root, auth, limiter, send: postPhone, codeFailure }),
+    credentials: credentials({ db, clock, root, auth, limiter, send: (path, address, body) => postPhone(path, address, body, true), codeFailure }),
     available: rows.available,
     revoke: rows.revoke,
     setLearning: rows.setLearning,
