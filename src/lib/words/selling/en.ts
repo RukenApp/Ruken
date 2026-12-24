@@ -98,6 +98,7 @@ export const words = {
     accept: "Accept", sendBack: "Send back", why: "Why send it back?", note: "Say more", accepted: "Accepted. It's out now.",
     returned: "Sent back. We told the maker.", reason: "Pick a reason.", old: "The maker changed this. Look at the new one.",
     noGame: "There's no version of this game to play, so it can't go in yet. Send it back, or wait for the game's files.",
+    closed: "Ruken doesn't take achievements yet. This one can wait, or you can send it back.",
     over: "This season is already over. Send it back so its maker can pick a new last day.",
   },
   off: {
