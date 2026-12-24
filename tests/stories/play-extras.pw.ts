@@ -8,7 +8,7 @@ import { waitForState } from "../support/wait.ts";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
 
 const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as { entries: Record<string, StoryEntry> };
-const states: Record<string, string> = { extras: "ready", "extras long": "ready", "extras buying off": "ready", "extras loading": "loading", "extras failed": "failed" };
+const states: Record<string, string> = { extras: "ready", "extras long": "ready", "extras buying off": "ready", "extras in a test": "ready", "extras loading": "loading", "extras failed": "failed" };
 const paused = (page: Page) => page.locator("[data-play-card]"), screen = (page: Page) => page.locator("[data-play-screen]");
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
@@ -23,7 +23,7 @@ for (const name of Object.keys(states))
     await open(page, name);
     for (const [layout, { viewport }] of Object.entries(LAYOUTS)) {
       await page.setViewportSize(viewport);
-      for (const way of ["Back", "Keep playing", "The whole store"]) await expect(button(page, way), layout).toBeInViewport({ ratio: 1 });
+      for (const way of ["Back", "Keep playing", ...name === "extras in a test" ? [] : ["The whole store"]]) await expect(button(page, way), layout).toBeInViewport({ ratio: 1 });
       // Every name and price is whole, also a name of 40 letters.
       expect(await paused(page).locator(".extra :is(b, .act > *)").evaluateAll(all => all.filter(one =>
         one.scrollWidth > one.clientWidth + 1).map(one => one.textContent)), layout).toEqual([]);
@@ -71,4 +71,19 @@ test("what was paid for goes straight back to the game, and says so there", asyn
   await waitForState(screen(page), "playing");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.locator("[data-play-note]")).toContainText("Frog Island is yours");
+});
+
+test("a maker's test says so before, on and after the card, and asks Ruken for nothing", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", request => { if (new URL(request.url()).pathname.startsWith("/api/")) asked.push(request.url()); });
+  await open(page, "extras in a test");
+  await expect(paused(page)).toContainText("This is a test. Nobody pays.");
+  await expect(button(page, "The whole store")).toHaveCount(0);
+  await button(page, "Buy · $2.99").click();
+  await expect(page.getByRole("dialog", { name: "Buy Frog Island" })).toContainText("This is a test. Nobody pays.");
+  await button(page, "Apple Pay").click();
+  await waitForState(screen(page), "playing");
+  await expect(page.locator("[data-play-note]")).toContainText("Frog Island is yours");
+  await expect(page.locator("[data-play-note]")).toContainText("Only a test. Nothing is kept.");
+  expect(asked).toEqual([]);
 });

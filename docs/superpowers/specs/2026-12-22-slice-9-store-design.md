@@ -318,7 +318,7 @@ A code is `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 40 letters (`src/features/games/co
 - A play that ended answers `410`; another person's, an unknown one or a wrong token `404`.
 - **Closed until Privacy covers it.** Privacy, the switch "Shows what people like" and Cookies don't speak of achievements, scores or events yet. `COVERED_SINCE` in `src/features/kit/covered.ts` is the UTC day they first do, no day before the one they go live, and `null` until then. While it is `null`, production answers every report `204` and keeps nothing (`reportsOpen`), no maker can add a stat or an event or send an achievement, nobody at Ruken can let an achievement in (one can still be sent back), no game's page and no `Just earned` shows one, and no page offers one. The terminal and the AI tool say `You can't send achievements for a check yet. What you made is saved.`; making, changing and deleting one work meanwhile. A preview is open. It is a constant in the code and not a setting, changed in the same commit as the legal words, and `tests/features/kit/covered.test.ts` fails when one changes without the other.
 - A code the maker has not listed for that game answers `204`, the same as one kept.
-- Only a `member` or `free_game` play is kept. In an `own_game`, `staff` or `playtest` play an achievement's note still shows and nothing is written, so a maker sees that it works and no count is bent (decision 10). The Studio's own play page (`/make/[game]/play`) reports too, for the same reason.
+- Only a `member` or `free_game` play is kept. In an `own_game`, `staff` or `playtest` play an achievement's note still shows and nothing is written, so a maker sees that it works and no count is bent (decision 10). The Studio's own play page (`/make/[game]/play`) reports nothing: it shows the note by itself (section 6.4).
 
 An achievement is added with `skipDuplicates` on the unique pair. The first time answers `{ title, percent }` for the note; every other time `204`. If the connection drops, the page keeps the unsent codes and sends them when it returns, also after the player has gone back to another of Ruken's pages, until the page itself is closed. It sends each code once in a play, one at a time, and at most 200 different ones, so a game that says one on every frame makes one request. When the answer was lost on the way back, the achievement is kept and its note doesn't show.
 
@@ -434,7 +434,9 @@ An extra or an achievement goes through the Check machine of `map/studio.md`: dr
 
 ### 6.4 The maker's own test
 
-`/make/[game]/play` is where a maker plays before sending. It gets the same `play-store` context with `test: true`: the extras are the maker's drafts as well as the accepted ones, all locked. It works while buying is `off`, in production too. Buying, or the game asking, opens the same card with `This is a test. Nobody pays.` (proposed words); Pay marks it owned in this browser tab only. No request is sent and no row is written.
+`/make/[game]/play` is where a maker plays before sending. It gets the same `play-store` context with `test: true`: the extras are the maker's drafts as well as the accepted ones, all locked (`testStore()` in `making.ts`). Each is as they are working on it now, so a change beside an accepted one is what they try. One with a question left isn't in it, and one they took out is, because whoever bought it still has it. It works while buying is `off`, in production too. Extras says `This is a test. Nobody pays.` (proposed words), and buying, or the game asking, opens the same card, which says it too. Pay marks it owned in the open page only, so opening the page again locks everything. No request is sent and no row is written: the page only goes on saying that someone plays, as for every play. There is no `The whole store` here.
+
+An achievement shows its note, also one that nobody has accepted yet, but not a retired one. The page was given the names (`testAwards()`), so `createTestReporter()` shows the note once and sends nothing. While `reportsOpen` says no, it is given none. Both notes say `Only a test. Nothing is kept.` (proposed words).
 
 ### 6.5 The terminal and MCP
 
@@ -611,6 +613,7 @@ src/features/kit/                               new
   making.ts        achievements: draft, send, retire
   signals.ts       stats and events: list, stop, totals
   reporter.ts      in the browser: send, keep, send again
+  test-reporter.ts in the browser, in a maker's own test: the note, and nothing sent
 src/features/store/                             new
   store.ts, store.browser.ts, ports.ts
   repository.ts           players: what is on sale, ownedCodes, ownedExtras, checkouts, purchases
@@ -632,7 +635,7 @@ src/features/membership/MembershipSettings.svelte, mine.ts         new
 src/lib/words/store/, src/lib/words/selling/                       new: {en,index,shape}.ts each
 ```
 
-**Every name this slice adds.** The files in the tree above, and the test, story and seed files that sections 9, 10 and 13 name; the thirteen tables and six enums of 9.1; and the functions `onSale`, `buyStep`, `storeOf`, `tileOf`, `pageOf`, `failedStore`, `ownedCodes`, `ownedExtras`, `extraPicture`, `storePaymentsOf`, `settle`, `takeHome`, `provenSession`, `keepPaymentEvent`, `takePaymentEvent`, `acceptExtra`, `acceptAchievement`, `decideListing`, `startRefund`, `finishRefund`, `finishRefunds`, `reportedNumbers`, `gameBridge().read` and `you.owned`.
+**Every name this slice adds.** The files in the tree above, and the test, story and seed files that sections 9, 10 and 13 name; the thirteen tables and six enums of 9.1; and the functions `onSale`, `buyStep`, `storeOf`, `tileOf`, `pageOf`, `failedStore`, `ownedCodes`, `ownedExtras`, `extraPicture`, `storePaymentsOf`, `settle`, `takeHome`, `provenSession`, `testStore`, `testAwards`, `createTestReporter`, `keepPaymentEvent`, `takePaymentEvent`, `acceptExtra`, `acceptAchievement`, `decideListing`, `startRefund`, `finishRefund`, `finishRefunds`, `reportedNumbers`, `gameBridge().read` and `you.owned`.
 
 **Every name that is Slice 8's** is on `main` now (see the facts above).
 
@@ -1068,6 +1071,7 @@ Under the overnight directive and the rule of 2026-12-17 05:42 UTC, each default
     - A check of an achievement while none can be earned: `Ruken doesn't take achievements yet. This one can wait, or you can send it back.`
     - A game its maker took off, in the Store room, on an extra and as the answer to `send`: `Your game is off Ruken, so its store is too. Put the game back first.`
     - The Store room and one extra: `No name yet`, `No picture`, `Your change`, `Delete this change`, and `Pick a day from today to a year from now.` More than 60 changes a minute: `Wait a minute and try again.`
+    - The notes in a maker's own test: `Only a test. Nothing is kept.`
     - A check with nothing to play: `There's no version of this game to play, so it can't go in yet. Send it back, or wait for the game's files.`
     - Free cancel: `Your membership ends now. Everything you bought stays yours. Join again any time.`
     - A refund, for the member: `Your money couldn't go back, so nothing changed. Try again later, or ask Help.`, `A refund has started, and isn't finished yet.`, `It goes back to how you paid. Another payment covers these days, so you stay a member. Extras and season passes can't be refunded.` and `Another payment covers these days, so you're still a member.`

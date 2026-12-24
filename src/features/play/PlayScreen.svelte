@@ -123,7 +123,7 @@
     if (!fresh.length && isNew) return;
     owned = [...owned, ...fresh.map(({ code }) => code)];
     if (kit) frame?.send({ type: "ruken:owned", codes: owned });
-    if (isNew) tell(...fresh.map(({ name }) => ({ kind: "owned", name }) as const));
+    if (isNew) tell(...fresh.map(({ name }) => ({ kind: "owned", name, test: store?.test }) as const));
   }
   /** Reads what this person owns again. It finds a payment whose answer was lost. */
   async function recheck() {
