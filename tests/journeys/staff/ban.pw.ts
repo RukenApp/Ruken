@@ -71,7 +71,7 @@ test("gone for good waits for a second person", async ({ page }, info) => {
     await padReachesEverything(second);
     await walkTo(second, theirs.getByRole("button", { name: "Yes, close it" }));
     await pressPad(second, PAD.a);
-    const sure = second.getByRole("dialog", { name: "Sure?" });
+    const sure = second.getByRole("dialog", { name: /^Close .*account for good\?$/ });
     await pageHasSettled(second, "dialog[open]");
     await checkPage(second);
     await walkTo(second, sure.getByRole("button", { name: "Yes, close it" }));

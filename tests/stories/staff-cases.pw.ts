@@ -84,3 +84,15 @@ for (const [layout, { viewport }] of Object.entries(LAYOUTS)) {
     await expect(card.getByRole("button", { name: "Send it back" })).toBeInViewport({ ratio: 1 });
   });
 }
+
+test("closing an account for good shows the way to it first, and the second card says whose and why again", async ({ page }) => {
+  await open(page, "Safety ready");
+  const ask = page.locator("[data-ask]").first(), way = ask.getByRole("link", { name: "Open the account" }), yes = ask.getByRole("button", { name: "Yes, close it" });
+  expect((await way.boundingBox())!.y).toBeLessThan((await yes.boundingBox())!.y);
+  const reason = await ask.getByText("Their reason:").textContent();
+  await yes.click();
+  const card = page.getByRole("dialog", { name: "Close Dana Marsh's account for good?" });
+  await expect(card).toContainText("Theo asks · ");
+  await expect(card).toContainText(reason!.trim());
+  await expect(card).toContainText("They're signed out everywhere");
+});
