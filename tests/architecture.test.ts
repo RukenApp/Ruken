@@ -59,7 +59,7 @@ const BARRELS = [
 ];
 
 /** What creators earn, and the pool a studio gives them. They are left out of `money.ts`, and whoever may use them imports them by their own path, so a rule can see which routes do. */
-const OWN_PATH = ["creators.ts", "creator-pool.ts", "store/creator-pool.ts", "store/creators.ts"].map(file => "src/features/money/" + file);
+const OWN_PATH = ["creators.ts", "creator-pool.ts", "store/creator-pool.ts", "store/creators.ts", "store/creator-lines.ts"].map(file => "src/features/money/" + file);
 /** The money files that use those as more than types. No barrel may be here: what one takes, every route can have. */
 const POOL_USERS = ["creator-pool.ts", "store/creator-pool.ts", "store/creators.ts", "store/statements.ts"].map(file => "src/features/money/" + file);
 

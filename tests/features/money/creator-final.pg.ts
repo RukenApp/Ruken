@@ -298,15 +298,10 @@ it("keeps an ordinary deletion, waits on harm and remembers a take-down through 
   expect((await db.playerCounted.findFirstOrThrow({ where: { period: APRIL } })).postId).toBe(reported);
 });
 
-/** Supply the rows C6 writes at final. Each points at the real refund of that player's payment. */
 async function returnsInApril() {
   const now = new Date("2027-04-12T18:00:00Z");
   await asRequest(db, () => postRefunds(moneyDay(takingsSaying(), now)));
-  const counted = await db.playerCounted.findMany({ where: { period: MARCH } });
-  const refunds = new Map((await db.moneyBack.findMany()).map(row => [row.moneyInId, row.id]));
-  await db.creatorLine.createMany({ data: counted.map(({ playerUserId, gameId, creatorUserId, studioUserId, moneyInId, cents }) => ({
-    playerUserId, gameId, creatorUserId, studioUserId, cents, refId: refunds.get(moneyInId)!, period: APRIL, kind: "player_back" as const, at: now,
-  })) });
+  expect(await db.creatorLine.count()).toBe(0);
 }
 
 it("gives a studio with only creators-back a statement and posts the return once even after the deal ends", async () => {
@@ -336,7 +331,7 @@ it("a $5 month gives 50 cents at 10% even with $20 back, and no more because one
     [{ ...base, lines: [{ key: "pool:" + game, gameId: game, cents: amount }, { key: "fix:one", cents: loss }] }], new Set(), at)));
   await month(MARCH, 20_000n, 0n);
   expect((await db.creatorStatement.findFirstOrThrow()).document).toMatchObject({ cents: 2000, lines: [{ players: 11 }] });
-  await books.close(MARCH);
+  await books.final(MARCH);
   for (const id of charges) await books.refund(id, "2027-04-11T18:00:00Z");
   await returnsInApril();
   const userId = await books.person(), when = "2027-04-01T12:00:00Z";
@@ -344,6 +339,7 @@ it("a $5 month gives 50 cents at 10% even with $20 back, and no more because one
   await brought(userId, clip, game, when);
   await books.played(userId, game, "2027-04-02", 900);
   await post();
+  await books.close(APRIL);
   const [studio] = await month(APRIL, 10_000n, -9500n);
   expect(studio!.lines.slice(-2)).toMatchObject([{ key: "creators", cents: -50n }, { key: "creators-back", cents: 2000n }]);
   expect((await db.creatorStatement.findFirstOrThrow({ where: { period: APRIL } })).document).toMatchObject({

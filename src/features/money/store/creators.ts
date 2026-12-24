@@ -3,6 +3,7 @@ import { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { addMonths, toMonth, type Month } from "../calendar.ts";
 import { CREATOR_RULES, creatorStatementOf, shareCreators, type BroughtPlayer, type CreatorShares, type PoolDeal, type TurnedPlayer } from "../creators.ts";
 import { plain, sum, type StudioMonth } from "../month.ts";
+import { postCreatorLines } from "./creator-lines.ts";
 import { dealsOf } from "./creator-pool.ts";
 import { CUSTODIAN } from "./incoming.ts";
 import { hashOf, postEntries, type LedgerEntry, type LedgerLine, type LedgerTx } from "./ledger.ts";
@@ -101,7 +102,8 @@ export async function payCreators(tx: LedgerTx, month: Month, studios: StudioMon
   if (shared.players.length) await tx.playerCounted.createMany({ data: shared.players.map(player => ({
     ...player, period: month, cents: Number(player.cents), rules: CREATOR_RULES, at,
   })) });
-  // C6 writes the lines of refunds and reversals in this transaction, before this read. A hold already posted its own entry.
+  await postCreatorLines(tx, month, at);
+  // A hold already posted its own entry. Only its studio's statement needs the line.
   const lines = await tx.creatorLine.findMany({ where: { period: month, kind: { not: "fake_pool" } },
     select: { studioUserId: true, creatorUserId: true, playerUserId: true, kind: true, cents: true } });
   if (!shared.players.length && !lines.length) return studios;
