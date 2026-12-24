@@ -266,8 +266,8 @@ it("locks a picture or a banner for everyone who may decide, tells nobody, and c
   expect(await waits()).toEqual([]);
 });
 
-it("locks a picture that is up, checked or not, and takes it off the page in the same moment", async () => {
-  for (const by of [rae, lena, ava]) for (const kind of ["photo", "banner"] as const) for (const checked of [true, false]) {
+for (const by of [rae, lena, ava]) for (const kind of ["photo", "banner"] as const) for (const checked of [true, false])
+  it(`locks a ${checked ? "checked" : "new"} ${kind} that is up for the ${by.job}, and takes it off the page in the same moment`, async () => {
     const { id, key, seen } = await up(kind, checked), room = by === rae ? "reports" : "find";
     expect(await serves(key)).toEqual([200, 206]);
     // Its file hasn't moved yet, so only the transaction itself has shut it.
@@ -294,9 +294,8 @@ it("locks a picture that is up, checked or not, and takes it off the page in the
     expect(await held(rae, row.subjectId, letShow)).toBe(204);
     expect(await serves(key)).toEqual([200, 206]);
     await editor()[kind](null);
-  }
-  expect(await db.moderationNotice.count({ where: { kind: { not: "picture_back" } } })).toBe(0);
-});
+    expect(await db.moderationNotice.count({ where: { kind: { not: "picture_back" } } })).toBe(0);
+  });
 
 it("locks only the picture that was seen, for someone who may decide, and never their own", async () => {
   const { key, seen } = await up(), mine = await up("banner", true, "rae");
@@ -519,17 +518,17 @@ it("beats every other answer about the same file", async () => {
   }
 });
 
-it("beats a page Ruken took down, whichever came first, whatever happens to the page after", async () => {
-  const takeDown = async () => {
-    await db.makerPage.update({ where: { userId: "leo" }, data: { listed: false } });
-    await db.pageTakedown.create({ data: { pageUserId: "leo", reason: "sexual", byId: "lena", at: sent } });
-  };
-  const putBack = async () => {
-    await db.pageTakedown.updateMany({ data: { liftedAt: new Date(), liftedById: "lena" } });
-    expect(await editor().putBack()).toBeNull();
-  };
-  const own = [404, 200, 206];
-  for (const kind of ["photo", "banner"] as const) for (const checked of [true, false]) for (const first of ["down", "lock"] as const) {
+for (const kind of ["photo", "banner"] as const) for (const checked of [true, false]) for (const first of ["down", "lock"] as const)
+  it(`beats a page Ruken took down with a ${checked ? "checked" : "new"} ${kind}, the ${first === "down" ? "page" : "lock"} first, whatever happens to the page after`, async () => {
+    const takeDown = async () => {
+      await db.makerPage.update({ where: { userId: "leo" }, data: { listed: false } });
+      await db.pageTakedown.create({ data: { pageUserId: "leo", reason: "sexual", byId: "lena", at: sent } });
+    };
+    const putBack = async () => {
+      await db.pageTakedown.updateMany({ data: { liftedAt: new Date(), liftedById: "lena" } });
+      expect(await editor().putBack()).toBeNull();
+    };
+    const own = [404, 200, 206];
     const { key, seen } = await up(kind, checked);
     if (first === "down") {
       await takeDown();
@@ -567,8 +566,7 @@ it("beats a page Ruken took down, whichever came first, whatever happens to the 
     await putBack();
     expect([await serves(key), await bytesAt(key), await bytesAt(row.lockedKey)]).toEqual([[200, 206], [...plain], [...plain]]);
     await editor()[kind](null);
-  }
-});
+  });
 
 it("gives a report on their page what is up for those who may lock it, and never who reported it", async () => {
   const photo = await up(), banner = await up("banner", false), at = sent;
@@ -1557,19 +1555,19 @@ it("puts back, each hour, a picture that went back and is gone, while it is up o
   } finally { said.mockRestore(); }
 });
 
+/** One that went back 7 days ago. */
+const wentBack = async (ownerId: string) => {
+  const check = await waiting("photo", { ownerId });
+  expect(await held(rae, check.id, lock)).toBe(204);
+  const row = await db.childSafetyCase.findFirstOrThrow({ where: { key: check.key } });
+  await looked(row.id);
+  expect(await (await press(answer, ava, row.id, notHarm)).json()).toEqual({ result: "back" });
+  await passes(7 * DAY, row.id);
+  expect([await bytesAt(check.key), await bytesAt(row.lockedKey)]).toEqual([[...plain], [...plain]]);
+  return { ...check, row };
+};
 it("looks for the picture that went back before it takes the locked copy", async () => {
   const quiet = spyOn(sentry, "captureException").mockImplementation(() => "");
-  /** One that went back 7 days ago. */
-  const wentBack = async (ownerId: string) => {
-    const check = await waiting("photo", { ownerId });
-    expect(await held(rae, check.id, lock)).toBe(204);
-    const row = await db.childSafetyCase.findFirstOrThrow({ where: { key: check.key } });
-    await looked(row.id);
-    expect(await (await press(answer, ava, row.id, notHarm)).json()).toEqual({ result: "back" });
-    await passes(7 * DAY, row.id);
-    expect([await bytesAt(check.key), await bytesAt(row.lockedKey)]).toEqual([[...plain], [...plain]]);
-    return { ...check, row };
-  };
   try {
     // The delete of a lock that lost its database landed after the return.
     const late = await wentBack("leo");
@@ -1581,13 +1579,6 @@ it("looks for the picture that went back before it takes the locked copy", async
     expect(await held(rae, out.id, keepOut)).toBe(204);
     await hourly();
     expect([await bytesAt(out.key), await bytesAt(out.row.lockedKey)]).toEqual([null, null]);
-    // One whose transaction ran out while the store was asked keeps it for the next run.
-    const timed = await wentBack("leo"), faster = slow("head");
-    await expect((async () => { await clearCase(timed.row.id, files, undefined, brief); })()).rejects.toThrow();
-    faster();
-    expect([await bytesAt(timed.key), await bytesAt(timed.row.lockedKey), (await caseOf(timed.row.id)).facts]).toEqual([[...plain], [...plain], timed.row.facts]);
-    await hourly();
-    expect([await bytesAt(timed.key), await bytesAt(timed.row.lockedKey)]).toEqual([[...plain], null]);
     // One that was locked again, whose own copy can't be made and whose old file is gone, leaves the first copy as the only one.
     const last = await wentBack("mia"), stuck = breaks("put", /^locked/);
     expect(await held(rae, last.id, lock)).toBe(204);
@@ -1595,6 +1586,18 @@ it("looks for the picture that went back before it takes the locked copy", async
     await hourly();
     stuck();
     expect([await bytesAt(last.key), await bytesAt(last.row.lockedKey), (await caseOf(last.row.id)).facts]).toEqual([null, [...plain], last.row.facts]);
+  } finally { quiet.mockRestore(); }
+});
+
+it("keeps the locked copy for the next run when the transaction runs out while the store is asked for the picture", async () => {
+  const quiet = spyOn(sentry, "captureException").mockImplementation(() => "");
+  try {
+    const timed = await wentBack("leo"), faster = slow("head");
+    await expect((async () => { await clearCase(timed.row.id, files, undefined, brief); })()).rejects.toThrow();
+    faster();
+    expect([await bytesAt(timed.key), await bytesAt(timed.row.lockedKey), (await caseOf(timed.row.id)).facts]).toEqual([[...plain], [...plain], timed.row.facts]);
+    await hourly();
+    expect([await bytesAt(timed.key), await bytesAt(timed.row.lockedKey)]).toEqual([[...plain], null]);
   } finally { quiet.mockRestore(); }
 });
 

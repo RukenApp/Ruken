@@ -12,6 +12,7 @@ if (files.length === 0) {
   console.error("test:pg: no *.pg.ts files under tests/");
   process.exit(1);
 }
-const { status, error } = spawnSync(process.execPath, ["test", ...files, ...process.argv.slice(2)], { stdio: "inherit" });
+// Each file has databases of its own, so four processes share the files out. GitHub's machine has four processors.
+const { status, error } = spawnSync(process.execPath, ["test", "--parallel=4", ...files, ...process.argv.slice(2)], { stdio: "inherit" });
 if (error) throw error;
 process.exit(status ?? 1);
