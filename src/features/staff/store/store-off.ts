@@ -12,6 +12,13 @@ export async function storeNow(slug: string) {
   return { maker: game?.maker.name ?? "", extras: game?._count.extras ?? 0, off: row ? { at: row.at.toISOString(), why: row.why, by: (await namesOf([row.byId]))(row.byId) } : null };
 }
 
+/** Every game whose store is off, the newest first. */
+export async function storesOffNow() {
+  const rows = await prisma().gameStoreOff.findMany({ orderBy: [{ at: "desc" }, { gameId: "asc" }], select: { at: true, byId: true, game: { select: { slug: true, name: true } } } });
+  const nameOf = await namesOf(rows.map(({ byId }) => byId));
+  return rows.map(({ at, byId, game }) => ({ ...game, by: nameOf(byId), at: at.toISOString() }));
+}
+
 /** A press on it. `at` is when it was turned off, as the page showed it, so an old page never lifts a newer stop. */
 export type StoreTurn = { off: true; why: string } | { off: false; at: string };
 /** Makes one press, with its line. `missing` is also someone whose own game it is, or who reported it. */

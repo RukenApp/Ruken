@@ -174,6 +174,20 @@ test("the list is nowhere to stay, and a control a person moved to is", async ({
   }
 });
 
+test("the games whose store is off are over the list, also when nothing is reported, and none is there otherwise", async ({ page }) => {
+  for (const name of ["ReportsList stores off", "ReportsList stores off, no reports"]) {
+    await open(page, name);
+    const stores = page.locator("[data-stores-off]").getByRole("link");
+    await expect(stores).toHaveCount(2);
+    await expect(stores.first()).toHaveAttribute("href", "/staff/reports/bog-bash");
+    await expect(stores.first()).toContainText("Store off · by Theo · December 17, 2026");
+    await expect(stores.last()).toContainText("by Someone who left");
+  }
+  await expect(page.getByText("No reports to check.")).toBeVisible();
+  await open(page, "ReportsList ready");
+  await expect(page.locator("[data-stores-off]")).toHaveCount(0);
+});
+
 test("what is taken is under Yours", async ({ page }) => {
   const { answer } = await holdPresses(page);
   await open(page, "ReportsList ready");

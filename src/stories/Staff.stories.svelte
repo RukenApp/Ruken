@@ -63,7 +63,7 @@
   const withPictures: ReportedPage = { ...page, banner: shot,
     pictures: [{ kind: "photo", key: "photos/0000000000000001.jpg" }, { kind: "banner", key: "pages/banners/0000000000000001.jpg" }] };
   const row = { count: 1, version: "sample", own: null, taken: null, since: "2026-12-17T13:00Z" };
-  const reports: ReportQueue = { now: queue.now, rows: [
+  const reports: ReportQueue = { now: queue.now, stores: [], rows: [
     { ...row, kind: "game", id: "bog-bash", title: "Bog Bash", about: null, count: 14, since: "2026-12-15T17:00Z", taken: { you: false, name: "Ava" } },
     { ...row, kind: "page", id: "fastfrog", title: "Fast Frog", about: "@fastfrog", count: 6, since: "2026-12-16T15:00Z", taken: { you: true } },
     { ...row, kind: "review", id: "a", title: "The new level is way too hard.", about: "Moss Runner", count: 3 },
@@ -75,6 +75,8 @@
   const found = (state: "sure" | "fairly" | "unsure", verdict: "fine" | "no" | "unsure", saw = "") => ({ state, verdict, saw }) as const;
   const STATES = ["serious", "look", "lookOver", "fine"] as const;
   const looked = <T extends object>(rows: T[], all = true) => rows.map((row, i) => ({ ...row, seen: all ? STATES[i % 4] : STATES[i] }));
+  const stores: ReportQueue["stores"] = [{ slug: "bog-bash", name: "Bog Bash", by: "Theo", at: "2026-12-17T16:12Z" },
+    { slug: "hop-lab", name: "Hop Lab and the Very Long Way Back to the Old Lily Pond", by: null, at: "2026-12-16T09:30Z" }];
   const noGames: ReportQueue = { ...reports, rows: reports.rows.slice(1) };
   /** Every room there will be, for each job that sees it (staff spec, section 2.4). */
   const own = ["first_week", "practice", "how", "record"] as const, cases = ["games", "reports", "held", "safety"] as const;
@@ -136,7 +138,9 @@
 <Story asChild name="ReportsList take all down"><ReportsList onback={() => {}} view={noGames} sample={{ picked: 1, ask: "down" }} /></Story>
 <Story asChild name="ReportsList some failed"><ReportsList onback={() => {}} view={reports} sample={{ results: ["failed", "gone", "changed", "limited"], said: "3 left up. 4 didn't go through. They're still in the list." }} /></Story>
 <Story asChild name="ReportsList picked again after some failed"><ReportsList onback={() => {}} view={noGames} sample={{ picked: 2, results: ["failed", "limited"], said: "1 taken down. We couldn't confirm 1." }} /></Story>
-<Story asChild name="ReportsList empty"><ReportsList onback={() => {}} view={{ now: queue.now, rows: [] }} /></Story>
+<Story asChild name="ReportsList empty"><ReportsList onback={() => {}} view={{ now: queue.now, rows: [], stores: [] }} /></Story>
+<Story asChild name="ReportsList stores off"><ReportsList onback={() => {}} view={{ ...reports, stores }} again={2} /></Story>
+<Story asChild name="ReportsList stores off, no reports"><ReportsList onback={() => {}} view={{ now: queue.now, rows: [], stores }} /></Story>
 <Story asChild name="PageCase ready"><PageCase onback={() => {}} view={page} /></Story>
 <Story asChild name="PageCase leave up"><PageCase onback={() => {}} view={page} sample={{ ask: "leave-up" }} /></Story>
 <Story asChild name="PageCase take down"><PageCase onback={() => {}} view={page} sample={{ ask: "take-down" }} /></Story>

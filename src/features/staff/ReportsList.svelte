@@ -10,13 +10,14 @@
   import Toast from "../../lib/ui/Toast.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickGetHelpWords } from "../../lib/words/gethelp/index.ts";
+  import { pickSellingWords } from "../../lib/words/selling/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
   import { sortedBy } from "./finding.ts";
   import LookAgainRow from "./LookAgainRow.svelte";
   import ReasonCard from "./ReasonCard.svelte";
   import StaffPage from "./StaffPage.svelte";
-  import { age, choicesOf, pageReasons, visit, type ReportQueue, type ReportRow } from "./views.ts";
+  import { age, choicesOf, dayOf, pageReasons, timeOf, visit, type ReportQueue, type ReportRow } from "./views.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Go = "take" | "leave" | "down";
@@ -28,7 +29,7 @@
   } = $props();
   const uid = $props.id();
   const { locale } = getWords();
-  const staff = pickStaffWords(locale), { queue: w, shell } = staff, help = pickGetHelpWords(locale).report.reasons;
+  const staff = pickStaffWords(locale), { queue: w, shell } = staff, help = pickGetHelpWords(locale).report.reasons, { off } = pickSellingWords(locale);
   const notes = { done: "", gone: staff.held.gone, changed: w.again, limited: shell.limited, failed: staff.failed };
   const isHelp = (kind: ReportRow["kind"]) => kind === "maker" || kind === "player";
   const keyOf = ({ kind, id }: Pick<ReportRow, "kind" | "id">) => kind + "/" + id;
@@ -145,6 +146,13 @@
 
 <StaffPage {onback} title={staff.reports} room="reports" back="/staff/desk" phase={shown.length ? "ready" : "empty"} blocked={!!ask}>
   {#if again}<LookAgainRow n={again} />{/if}
+  {#if view.stores.length}
+    <div class="stores" data-stores-off>
+      {#each view.stores as { slug, name, by, at } (slug)}
+        <Row icon="bag" title={name} line={off.by(by ?? shell.left, `${dayOf(at, locale)}, ${timeOf(at, locale)}`)} href={"/staff/reports/" + slug} />
+      {/each}
+    </div>
+  {/if}
   <Chips label={staff.reports} chips={[{ value: "everything", label: w.everything }, { value: "yours", label: w.yours }]}
     bind:value={() => [show], ([value]) => { if (value) show = value; }} onpick={() => { picked = []; }} />
   {#if shown.length}<p>{w[sortedBy(shown)]}</p>{/if}
@@ -195,6 +203,8 @@
 {#key toast}{#if toast && toast.kind !== "failed"}<Toast message={toast.message} kind={toast.kind} place={chosen.length ? "top" : "bottom"} stays={!!start.sample?.said} />{/if}{/key}
 
 <style>
+  .stores { border-radius: var(--radius-field); background: var(--felt-raised); padding-inline: var(--space-2); }
+  .stores :global(.row:first-child) { border-top: 0; }
   .list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); outline: none; }
   /* A control that takes the focus stays clear of the top row and of the row of buttons under it. */
   .list :global(button) { scroll-margin-block: calc(var(--top-row-height) + var(--space-2)) calc(var(--bar-height, 0rem) + var(--space-2)); }

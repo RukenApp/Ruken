@@ -15,7 +15,7 @@ import type { ReportedPage, ReportedPost, ReportQueue, ReportRow } from "../view
 import { findingFor, seriousFirst } from "./ai.ts";
 import { putUp } from "./child-safety.ts";
 import { accountAddress } from "./find.browser.ts";
-import { storeOf, type StoreRoot } from "./games.ts";
+import { storeOf, storesOff, type StoreRoot } from "./games.ts";
 import { ownFor, pressOf, restOf, TAKES_DOWN, tooMany } from "./record.ts";
 import type { Access, PressRun } from "./shell.ts";
 
@@ -95,10 +95,10 @@ async function takers(rows: Open[]) {
   return (row: Open) => { const take = last.get(nameOf(row)); return take && take.at >= row.since ? take : null; };
 }
 
-export async function reportList(access: Access): Promise<ReportQueue> {
+export async function reportList(access: Access, root: StoreRoot): Promise<ReportQueue> {
   const found = await open(access), since = await judgedSince(found);
   const rows = await seriousFirst(found, row => aboutOf(row, since(row))), taker = await takers(rows);
-  return { now: systemClock.epochMs(), rows: await Promise.all(rows.map(async ({ subject, ...row }) => {
+  return { now: systemClock.epochMs(), stores: await storesOff(access, root), rows: await Promise.all(rows.map(async ({ subject, ...row }) => {
     const open = { subject, ...row }, take = taker(open);
     // Only for a case of their own does it matter who else could decide it.
     return { ...row, own: row.own && await ownFor(access, await whoseOf(access, open)), taken: take && (take.actorId === access.userId ? { you: true } : { you: false, name: take.name }) };

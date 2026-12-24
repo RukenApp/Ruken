@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, expect, it, setDefaultTimeout } from "
 import { GAMES, seed } from "../../../scripts/seed-preview.ts";
 import { storeId } from "../../../scripts/seed-store.ts";
 import { rolesOf, type StaffJob, type Tick } from "../../../src/features/staff/jobs.ts";
-import type { Reported, Review } from "../../../src/features/staff/views.ts";
+import type { Reported, ReportQueue, Review } from "../../../src/features/staff/views.ts";
 import { ownedCodes, storeOf } from "../../../src/features/store/store.ts";
 import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
@@ -38,6 +38,10 @@ const page = async (who = checker, game = slug) => {
 const reportsPage = async (who: Who) => {
   const { load } = await import("../../../src/routes/staff/reports/[slug]/+page.server.ts");
   return (await (await inside(async () => Response.json(await load(eventOf(who, { slug }))))).json() as { view: Reported }).view;
+};
+const listed = async (who: Who) => {
+  const { load } = await import("../../../src/routes/staff/reports/+page.server.ts");
+  return (await (await inside(async () => Response.json(await load(eventOf(who, {}))))).json() as { view: ReportQueue }).view.stores;
 };
 const press = async (body: object, who = checker, game = slug) => {
   const { POST } = await import("../../../src/routes/api/staff/games/[slug]/store/+server.ts");
@@ -145,6 +149,23 @@ it("still opens the reports of a game whose store is off once none is left, so i
   expect((await press({ off: false, at }, safety)).status).toBe(200);
   await expect(reportsPage(safety)).rejects.toMatchObject({ status: 404 });
   expect(await db.staffRecord.count({ where: { subjectId: gameId, id: { notIn: before }, action: { startsWith: "report.game." } } })).toBe(0);
+});
+
+it("lists the games whose store is off, the newest first, only for whoever may turn them on again", async () => {
+  expect(await listed(safety)).toEqual([]);
+  const other = await db.game.findUniqueOrThrow({ where: { id: "seed-store-lap" }, select: { slug: true, name: true } });
+  const { name } = await db.game.findUniqueOrThrow({ where: { id: gameId } }), older = new Date(Date.now() - 3_600_000);
+  await db.gameStoreOff.create({ data: { gameId: "seed-store-lap", why: "Two people say so.", byId: "job-checker", at: older } });
+  const { off: { at } } = await (await press({ off: true, why: "It never unlocks." }, safety)).json();
+  const newer = { slug, name, by: "job-safety", at }, lap = { ...other, by: "job-checker", at: older.toISOString() };
+  expect(await listed(safety)).toEqual([newer, lap]);
+  expect(await listed({ ...safety, production: true })).toEqual([]);
+  // Whoever reported a game can't turn its store, so it isn't in their list.
+  await db.gameReport.create({ data: { userId: safety.id, gameId, reason: "other", madeAt: new Date(), changedAt: new Date() } });
+  expect([await listed(safety), await listed(checker)]).toEqual([[lap], [newer, lap]]);
+  await db.gameReport.deleteMany({ where: { userId: safety.id } });
+  await press({ off: false, at }, safety);
+  expect(await listed(safety)).toEqual([lap]);
 });
 
 it("has nothing to press for a game that never sold anything, or where nobody can buy, as in production", async () => {
