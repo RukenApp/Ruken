@@ -7,6 +7,8 @@ make() { ffmpeg -loglevel error -y -f lavfi -i "testsrc2=size=$1:rate=24:duratio
   -c:v libx264 -preset veryslow -crf 36 -pix_fmt yuv420p -c:a aac -b:a 24k -movflags +faststart -shortest "$3"; }
 [[ -f tall.mp4 ]] || make 360x640 330 tall.mp4
 [[ -f wide.mp4 ]] || make 640x360 440 wide.mp4
+# Stories play only clips whose width divides by 16 (tests/story-clips.test.ts), and the ladder's small wide one is 426.
+[[ -f small.mp4 ]] || make 432x240 440 small.mp4
 # What the studio journeys upload as a maker's clip: really 16 seconds, inside the 15 to 60 the site takes, with its
 # header in milliseconds, where tests/support/studio.ts writes a length.
 maker=../../../tests/support/maker-clip.mp4
