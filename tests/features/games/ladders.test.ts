@@ -3,13 +3,17 @@ import { tarGz } from "../../support/tar.ts";
 import {
   PHOTO_KEY, recordLadder, LADDER_RETRY_MS,
   LADDER_TRIES,
+  clipLook,
   clipsToEncode,
   deleteLadderOf,
+  dropClipLook,
+  encoderOver,
   failedMarkOf,
   isLadderKey,
   factsKeyOf,
   makeLadder,
   ladderFolderOf,
+  lookFolderOf,
   type Encoder,
 } from "../../../src/features/games/ladders.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
@@ -64,7 +68,7 @@ describe("where a clip's ladder is kept", () => {
   test("only the five sizes and poster may be served", () => {
     for (const name of ["240.mp4", "360.mp4", "480.mp4", "720.mp4", "1080.mp4", "poster.jpg"])
       expect(isLadderKey(FOLDER + name)).toBe(true);
-    for (const name of ["facts.json", "failed", "999.mp4", "../240.mp4", "240/0.mp4", "main.m3u8"])
+    for (const name of ["facts.json", "failed", "999.mp4", "../240.mp4", "240/0.mp4", "main.m3u8", "look/001.jpg", "look/sound.m4a"])
       expect(isLadderKey(FOLDER + name)).toBe(false);
     expect(isLadderKey(CLIP)).toBe(false);
     expect(isLadderKey(FOLDER.replace("upright", "sideways") + "240.mp4")).toBe(false);
@@ -247,6 +251,53 @@ test("an incomplete tar cannot publish facts even when they arrive first", async
   const encode = () => tarOf({ ...LADDER, "360.mp4": "" });
   expect(await makeLadder({ files, encode, now: () => NOW, log: () => {} }, CLIP)).toBe("failed");
   expect(await files.list(FOLDER)).toEqual([failedMarkOf(CLIP)]);
+});
+
+describe("what our AI looks at in a clip", () => {
+  const SILENT = { "look/002.jpg": "second", "look/001.jpg": "first" }, LOOK = { ...SILENT, "look/sound.m4a": "words" };
+  const made = async (facts: Partial<typeof FACTS>, look: Record<string, string>, wanted = true) => {
+    const files = await storeWithClip(), encode: Encoder = () => tarOf({ ...LADDER, ...look, "facts.json": JSON.stringify({ ...FACTS, ...facts }) });
+    expect(await makeLadder({ files, encode, now: () => NOW, look: wanted }, CLIP)).toBe("made");
+    return files;
+  };
+  const read = async (files: MemoryFileStore) => {
+    const look = await clipLook(files, CLIP), text = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
+    return look && { stills: look.stills.map(({ bytes, contentType }) => [text(bytes), contentType]), sound: look.sound && [text(look.sound.bytes), look.sound.ms] };
+  };
+  const stills = [["first", "image/jpeg"], ["second", "image/jpeg"]];
+
+  test("is kept in order beside the sizes, and goes alone or with them", async () => {
+    const files = await made({ hasAudio: true }, LOOK);
+    expect(await read(files)).toEqual({ stills, sound: ["words", 5000] });
+    await dropClipLook(files, CLIP);
+    expect(await read(files)).toBeNull();
+    expect(files.keys().sort()).toEqual([CLIP, ...Object.keys(LADDER).map(name => FOLDER + name)].sort());
+    const other = await made({ hasAudio: true }, LOOK);
+    await deleteLadderOf(other, CLIP);
+    expect(other.keys()).toEqual([CLIP]);
+  });
+
+  test("is not kept unless it was asked for", async () => {
+    expect(await (await made({}, LOOK, false)).list(lookFolderOf(CLIP))).toEqual([]);
+    const asked: (string | null)[] = [];
+    const encode = encoderOver({ fetch: (async (_: unknown, init?: RequestInit) => {
+      asked.push(new Headers(init?.headers).get("x-look"));
+      return new Response("x");
+    }) as unknown as typeof fetch });
+    for (const look of [undefined, false, true]) await encode(new Blob(["x"]).stream(), look);
+    expect(asked).toEqual([null, null, "1"]);
+  });
+
+  test("has no sound when the clip has none", async () => {
+    expect(await read(await made({ hasAudio: false }, SILENT))).toEqual({ stills, sound: null });
+  });
+
+  test("is nothing at all when a part is missing or the clip goes on after it", async () => {
+    expect(await read(await made({ hasAudio: true }, SILENT))).toBeNull();
+    expect(await read(await made({ hasAudio: true }, { "look/sound.m4a": "words" }))).toBeNull();
+    expect(await read(await made({ hasAudio: true, durationMs: 61_001 }, LOOK))).toBeNull();
+    expect(await clipLook(await storeWithClip(), CLIP)).toBeNull();
+  });
 });
 
 test("streams the exact lengths and clears a previous failure on success", async () => {

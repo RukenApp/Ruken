@@ -124,7 +124,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - Seeded ladders and a second seed are covered in `tests/scripts/seed.pg.ts` › `matches the encoded rows to the sample files and keeps the two excluded games distinct` and `preserves every row including updatedAt when it runs again`.
 - Safe re-encoding is covered in `tests/scripts/reencode-clips.test.ts` › `plans, encodes both shapes once, probes and serves the ladder, then deletes only verified HLS`.
 - The pinned ranking contract is checked in `tests/v1-copies.test.ts` and replayed in `tests/features/feed/ranker.test.ts` › `the open ranker gives the feed #329 shipped (old against new)`.
-- The encoder and automatic size choice are checked in `tests/cloudflare/encoder-ladder.test.ts` and `tests/features/feed/pick-size.test.ts`.
+- The encoder and automatic size choice are checked in `tests/cloudflare/encoder-ladder.test.ts` and `tests/features/feed/pick-size.test.ts`. The first also checks the stills and the sound that our AI looks at. They are made only when they are asked for, and no address opens them: `tests/features/games/ladders.test.ts`.
 - Migration and rollback are checked in `tests/features/feed/repository.pg.ts` › `migrations match the complete Prisma schema` and `rolls back and reapplies clip_ladders preserving every original clip field`.
 
 ## Accounts and getting in (slice 3)

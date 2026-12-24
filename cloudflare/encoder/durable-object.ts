@@ -16,9 +16,10 @@ const PORT = 8080;
 const START_TRIES = 120;
 
 export class ClipEncoder extends DurableObject<Env> {
-  /** Streams the clip with this key, soon. Asking again while it is waiting or running changes nothing. */
-  async stream(clipKey: string): Promise<void> {
+  /** Streams the clip with this key, soon, and with `look` keeps what our AI looks at. Asking again while it is waiting or running changes nothing. */
+  async stream(clipKey: string, look = false): Promise<void> {
     if ((await this.ctx.storage.get("clip")) !== undefined) return;
+    await this.ctx.storage.put("look", look);
     await this.ctx.storage.put("clip", clipKey);
     await this.ctx.storage.setAlarm(Date.now());
   }
@@ -33,13 +34,17 @@ export class ClipEncoder extends DurableObject<Env> {
       const port = container.getTcpPort(PORT);
       await ready(port);
       const outcome = await makeLadder(
-        { files: r2FileStore(this.env.GAME_FILES), encode: encoderOver(port), now: () => Date.now() },
+        {
+          files: r2FileStore(this.env.GAME_FILES), encode: encoderOver(port), now: () => Date.now(),
+          look: await this.ctx.storage.get<boolean>("look"),
+        },
         clipKey,
       );
       console.log(`${clipKey}: ${outcome}`);
     } finally {
       // The job is done either way: a failure is marked beside the clip, and the hourly job tries it again.
       await this.ctx.storage.delete("clip");
+      await this.ctx.storage.delete("look");
       if (container.running) await container.destroy();
     }
   }
