@@ -126,8 +126,8 @@ describe("what the provider says, against what we wrote", () => {
     for (const now of [after(3), after(5)]) {
       await quietly(async () => { await hour(now); await day(now); });
       const payout = await theOne();
-      // Nothing went out on a list whose only payout never got there, so its month can have another.
-      expect([payout.state, payout.run.state]).toEqual([ends, ends === "sending" ? "approved" : state === "sending" && ends === "failed" ? "stopped" : "done"]);
+      // One the provider has was sent, also when all it says of it is that it failed. So its list is done.
+      expect([payout.state, payout.run.state]).toEqual([ends, ends === "sending" ? "approved" : "done"]);
       expect(payout.providerId).toBe(ends === "sending" ? null : "co:" + payout.id);
       expect(await whereMoneyIs()).toBe(ends === "sending" ? "aside" : ends === "sent" || ends === "paid" ? "gone" : "owed");
       // The month's check reads the last row.
