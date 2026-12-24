@@ -135,14 +135,17 @@ export async function standsAt(id: string, tx: LedgerTx = prisma()): Promise<Sta
   return payout?.userId && isAsked(payout.state) ? { state: payout.state, turn: payout.turn, search: lastSearch(await callsOf(tx, id))?.answer ?? "none" } : null;
 }
 
-/** What the provider wrote: its own number for the payout comes with all but `never-sent`. For a payout that has one, it is that number or another one the search gave for it. */
+/**
+ * What the provider wrote: its own number for the payout comes with all but `never-sent`, and with that too for a payout that has one. Then it is that number or another one the search gave
+ * for it, so nobody enters what was written about something else.
+ */
 export interface WrittenAnswer { payoutId: string; said: Written; number: string | null }
 /** Why it can't be entered now, or null. For the one who asks, and again with the yes. A return can be entered for a `paid` one at any time, because the search may never show it. */
 export async function writtenProblem(tx: LedgerTx, { payoutId, said, number }: WrittenAnswer, clock: Clock = systemClock): Promise<WrittenProblem | null> {
   const payout = await tx.payout.findUnique({ where: { id: payoutId }, select: { state: true, userId: true, providerId: true } });
   if (!payout?.userId || !isAsked(payout.state) || !movesWritten(payout.state, said)) return "state";
   if (!(payout.state === "paid" && said === "came-back") && !(await unexplained(clock, payoutId, tx)).length) return "early";
-  if (said === "never-sent") return null;
+  if (said === "never-sent" && !payout.providerId) return number === null ? null : "number";
   if (!number || !/^\S{1,200}$/.test(number) || await tx.payout.count({ where: { providerId: number, id: { not: payoutId } } })) return "number";
   // An answer about a number we never saw for this payout is about something else.
   return payout.providerId && payout.providerId !== number && !(await callsOf(tx, payoutId)).some(({ answer }) => answer === "number:" + number) ? "number" : null;
@@ -166,7 +169,7 @@ export async function coinflowSaid(tx: LedgerTx, answer: WrittenAnswer, asked: S
   const problem = await writtenProblem(tx, answer, clock), moves = movesWritten(asked.state, said);
   if (problem || !moves) throw new WrittenRefused(problem ?? "state");
 
-  await noteCall(tx, id, "written", [said, asked.search, ...(said === "never-sent" ? [] : [number])].join(" "), now);
+  await noteCall(tx, id, "written", [said, asked.search, ...number === null ? [] : [number]].join(" "), now);
   // One that came back did so because of where it went. A way that is gone was deleted with its account.
   const way = said === "came-back" ? await tx.payoutWay.findUnique({ where: { id: payout.wayId }, select: { kind: true } }) : null;
   await movePayout(tx, payout, moves, { providerId: number, reason: way ? way.kind === "bank" ? "bank" : "wallet" : said === "never-sent" ? "not-sent" : "other", now });

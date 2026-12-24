@@ -46,8 +46,8 @@
   const owed: PaydayView["owed"] = { all: 312_000, least: 2_500, held: 12_000, small: { n: 9, cents: 9_480 }, cant: { n: 2, cents: 6_100 } };
   const payRun = (more: Partial<NonNullable<PaydayView["run"]>> = {}): NonNullable<PaydayView["run"]> => ({ id: "run", by: "Noor", mine: false, at: "2026-12-10T17:00:00Z", went: { n: 0, cents: 0 }, onWay: 0, yes: { by: "Ava", mine: true, at: "2026-12-10T17:40:00Z", alone: false }, ended: null, ...more });
   const payday = (state: PaydayState, more: Partial<PaydayView> = {}): PaydayView => ({ now, can: true, alone: false, state, day: "2026-12-15", month: "2026-11", finalOn: "2026-12-10", waitsFor: null, off: false, owed, look: null, opens: true, holds: true, next: null, run: null, people: toPay, ask: null, lost: [], before: [], ...more });
-  const lostOne = (more: Partial<LostPay> = {}): LostPay => ({ id: "payout", name: "Marsh Co.", cents: 94_120, since: "2026-12-15T17:00:00Z", state: "asking-coinflow", reason: null, can: ["arrived", "not_sent", "came_back"], alone: false, ask: null, search: "none", held: null, ...more });
-  const saidAsk = (seat: AskSeat, more: Partial<SaidAsk> = {}): SaidAsk => ({ kind: "money_said", id: "said", about: { id: "", name: "Marsh Co." }, by: seat === "own" || seat === "alone" ? "Ava" : "Noor", mine: seat === "own" || seat === "alone", why: "It answered our letter on Monday.", at: "2026-12-10T17:00:00Z", seat, code: true, payout: "payout", said: "arrived", number: "co-4417-77", cents: 94_120, search: "none", held: null, ...more });
+  const lostOne = (more: Partial<LostPay> = {}): LostPay => ({ id: "payout", name: "Marsh Co.", cents: 94_120, since: "2026-12-15T17:00:00Z", state: "asking-coinflow", reason: null, can: ["arrived", "not_sent", "came_back"], alone: false, ask: null, search: "none", held: false, ...more });
+  const saidAsk = (seat: AskSeat, more: Partial<SaidAsk> = {}): SaidAsk => ({ kind: "money_said", id: "said", about: { id: "", name: "Marsh Co." }, by: seat === "own" || seat === "alone" ? "Ava" : "Noor", mine: seat === "own" || seat === "alone", why: "It answered our letter on Monday.", at: "2026-12-10T17:00:00Z", seat, code: true, payout: "payout", said: "arrived", number: "co-4417-77", cents: 94_120, search: "none", held: false, ...more });
   const withLost = (more: Partial<LostPay> = {}) => payday("done", { run: payRun({ went: { n: 3, cents: 284_420 } }), waitsFor: "2026-12", people: toPay.map(one => ({ ...one, state: "paid" as const, paid: "payout" })), lost: [lostOne(more)] });
   const typedIt = { asking: true, said: "arrived", number: "co-4417-77", why: "It answered our letter on Monday.", code: "123456" } as const;
   const payAsk = (seat: AskSeat): PaydayAsk => ({ kind: "money_payday", id: "ask", about: { id: "", name: null }, by: seat === "own" || seat === "alone" ? "Ava" : "Noor", mine: seat === "own" || seat === "alone", why: "November 2026's pay.", at: "2026-12-10T17:00:00Z", seat, code: true, day: "2026-12-15", n: 3, cents: 284_420, hash: seenList.hash });
@@ -82,17 +82,19 @@
     { id: "q2", name: null, studio: "The Wonderfully Long Pixel Fern Workshop", month: "October 2026", about: "Someone who left · 10%", says: "W".repeat(120), askedAt: "2026-12-10T17:30:00Z", held: null, own: false, statement: { studio: "The Wonderfully Long Pixel Fern Workshop", lines: [], total: { says: "The Wonderfully Long Pixel Fern Workshop's money", cents: "$117,680,000.00" }, people: [{ says: "Someone who left · 10%", cents: "$11,768,000.00", asked: true }] } },
   ] };
 
-  const looks: PaydayLookRow[] = [{ kind: "young", id: "jump", name: "Cloud Jump", cents: 48_600 }, { kind: "wallet", id: "marsh", name: "Marsh Co.", at: "2026-12-08T18:00:00Z", first: false, ask: true },
-    { kind: "wallet", id: "dana", name: "Dana Marsh", at: "2026-12-02T18:00:00Z", first: true, ask: true }, { kind: "big", id: "fern", name: "Pixel Fern", cents: 186_200 }];
+  const looks: PaydayLookRow[] = [{ kind: "young", id: "jump", name: "Cloud Jump", cents: 48_600 }, { kind: "wallet", id: "marsh", name: "Marsh Co.", at: "2026-12-08T18:00:00Z", first: false, ask: true, not: null, handle: "marsh-co" },
+    { kind: "wallet", id: "dana", name: "Dana Marsh", at: "2026-12-02T18:00:00Z", first: true, ask: true, not: null, handle: null }, { kind: "big", id: "fern", name: "Pixel Fern", cents: 186_200 }];
   const lookFirst: PaydayView = { ...canStart, look: looks };
-  const owedTo = (id: string, name: string | null, cents: number, why: WhoRow["why"], more: Partial<WhoRow> = {}): WhoRow => ({ id, name, cents, why, unchecked: false, ask: false, ...more });
+  const newWallet = (id: string, name: string, not: Extract<PaydayLookRow, { kind: "wallet" }>["not"], handle: string | null = null): PaydayLookRow => ({ kind: "wallet", id, name, at: "2026-12-08T18:00:00Z", first: false, ask: false, not, handle });
+  const cantAsk = [{ kind: "own", id: "own", name: null, n: 1 }, newWallet("reed", "Reed", "newer", "reed-games"), newWallet("tom", "Tom Bell", "leaving"), newWallet("ava", "Ava", "own"), newWallet("ivy", "Ivy", "confirm")] satisfies PaydayLookRow[];
+  const owedTo = (id: string, name: string | null, cents: number, why: WhoRow["why"], more: Partial<WhoRow> = {}): WhoRow => ({ id, name, cents, why, unchecked: false, ask: false, not: null, ...more });
   const cant = [owedTo("reed", "Reed", 4_200, "tax"), owedTo("marsh", "Marsh Co.", 3_900, "confirm"), owedTo("tom", "Tom Bell", 3_100, "no-way"), owedTo("ivy", "Ivy", 2_900, "check-no", { unchecked: true })];
   const canBePaid = [owedTo("fern", "Pixel Fern", 186_200, "ready"), owedTo("dana", "Dana Marsh", 94_120, "ready", { ask: true })];
   const who = (tabs: Partial<WhoView["tabs"]> = {}, more: Partial<WhoView> = {}): WhoView => ({ month: "2026-11", next: "2026-12", least: 2_500, opens: true, holds: true, owes: [], ...more,
     tabs: { cant, small: [owedTo("kit", "Kit", 940, "small")], held: [owedTo("fern", "Pixel Fern", 32_000, "ready")], ready: canBePaid, gone: [owedTo("left", null, 1_250, "no-way")], ...tabs } });
   const crowded = who({ ready: Array.from({ length: 60 }, (_, n) => owedTo("r" + n, "Maker " + (n + 1), 60_000 - n * 100, "ready")) });
-  const payment = (more: Partial<PaymentView> = {}): PaymentView => ({ now, id: "seedpaid0000000000000001", number: "pay_7Hq2mXc90", at: "2026-12-09T18:00:00Z", thing: "Swamp Pass", game: "Bog Bash", cents: 499, tax: 0, fee: 44, ruken: 136, studio: { id: "marsh", name: "Marsh Co.", cents: 319, month: "2026-12" }, pool: null, aside: false,
-    back: null, dispute: null, buyer: { id: "tomtom", name: "tomtom", own: false }, opens: true, law: false, ...more });
+  const payment = (more: Partial<PaymentView> = {}): PaymentView => ({ id: "seedpaid0000000000000001", number: "pay_7Hq2mXc90", at: "2026-12-09T18:00:00Z", thing: "Swamp Pass", game: "Bog Bash", cents: 499, tax: 0, fee: 44, ruken: 136, studio: { id: "marsh", name: "Marsh Co.", cents: 319, month: "2026-12" }, pool: null, aside: false,
+    back: null, dispute: null, buyer: more.dispute ? { id: "tomtom", name: "tomtom" } : { id: null, name: null }, opens: true, law: false, ...more });
   const ofMember = { thing: null, game: null, cents: 999, fee: 59, ruken: 470, pool: 370, studio: { id: "fern", name: "Pixel Fern", cents: 100, month: "2026-12" } };
 </script>
 
@@ -230,10 +232,10 @@
 <Story asChild name="Payday what Coinflow answered"><Payday {onback} {onagain} view={withLost()} sample={{ lost: { asking: true } }} /></Story>
 <Story asChild name="Payday what Coinflow answered without its number"><Payday {onback} {onagain} view={withLost()} sample={{ lost: { ...typedIt, number: "", says: "Type Coinflow's number first." } }} /></Story>
 <Story asChild name="Payday what Coinflow answered alone"><Payday {onback} {onagain} view={withLost({ alone: true })} sample={{ lost: { ...typedIt, said: "not_sent" } }} /></Story>
-<Story asChild name="Payday never sent while Coinflow still says it was"><Payday {onback} {onagain} view={withLost({ search: "sent", held: "co-4417-77" })} sample={{ lost: { ...typedIt, said: "not_sent", number: "" } }} /></Story>
+<Story asChild name="Payday never sent while Coinflow still says it was"><Payday {onback} {onagain} view={withLost({ search: "sent", held: true })} sample={{ lost: { ...typedIt, said: "not_sent", number: "" } }} /></Story>
 <Story asChild name="Payday what Coinflow answered saving"><Payday {onback} {onagain} view={withLost()} sample={{ lost: { ...typedIt, saving: "ask" } }} /></Story>
 <Story asChild name="Payday what Coinflow answered waits for your yes"><Payday {onback} {onagain} view={withLost({ state: "asked", can: [], ask: saidAsk("second") })} /></Story>
-<Story asChild name="Payday never sent waits for your yes while Coinflow still says it was"><Payday {onback} {onagain} view={withLost({ state: "asked", can: [], search: "sent", held: "co-4417-77", ask: saidAsk("second", { said: "not_sent", number: null, search: "sent", held: "co-4417-77" }) })} /></Story>
+<Story asChild name="Payday never sent waits for your yes while Coinflow still says it was"><Payday {onback} {onagain} view={withLost({ state: "asked", can: [], search: "sent", held: true, ask: saidAsk("second", { said: "not_sent", search: "sent", held: true }) })} /></Story>
 <Story asChild name="Payday what Coinflow answered waits for someone else"><Payday {onback} {onagain} view={withLost({ state: "asked", can: [], ask: saidAsk("own", { said: "not_sent", number: null }) })} /></Story>
 <Story asChild name="Payday Coinflow's answer changed"><Payday {onback} {onagain} view={withLost()} sample={{ lost: { changed: true } }} /></Story>
 <Story asChild name="Payday a payout arrived after all"><Payday {onback} {onagain} view={withLost({ state: "arrived", can: ["came_back"] })} /></Story>
@@ -301,6 +303,7 @@
 
 <Story asChild name="Payday look at these first"><Payday {onback} {onagain} view={lookFirst} /></Story>
 <Story asChild name="Payday look at these first read only"><Payday {onback} {onagain} view={{ ...lookFirst, can: false, opens: false, holds: false, look: looks.map(one => one.kind === "wallet" ? { ...one, ask: false } : one) }} /></Story>
+<Story asChild name="Payday look at these first and nobody to ask"><Payday {onback} {onagain} view={{ ...canStart, look: cantAsk }} /></Story>
 <Story asChild name="Payday nothing looks odd"><Payday {onback} {onagain} view={{ ...canStart, look: [] }} /></Story>
 <Story asChild name="Payday asking about a wallet"><Payday {onback} {onagain} view={lookFirst} sample={{ wallet: "marsh" }} /></Story>
 <Story asChild name="Payday look first and wait for your yes"><Payday {onback} {onagain} view={payday("asked", { run: payRun({ yes: null }), ask: payAsk("second"), look: looks.slice(0, 2) })} /></Story>
@@ -311,6 +314,7 @@
 <Story asChild name="WhoCanBePaid ready"><WhoCanBePaid {onback} {onagain} view={who()} tab="ready" /></Story>
 <Story asChild name="WhoCanBePaid asking"><WhoCanBePaid {onback} {onagain} view={who()} tab="ready" sample={{ saving: "dana" }} /></Story>
 <Story asChild name="WhoCanBePaid asked already"><WhoCanBePaid {onback} {onagain} view={who()} tab="ready" sample={{ says: "We asked them already." }} /></Story>
+<Story asChild name="WhoCanBePaid new wallets nobody asks about"><WhoCanBePaid {onback} {onagain} view={who({ ready: [owedTo("fern", "Pixel Fern", 186_200, "ready", { not: "bank" }), owedTo("dana", "Dana Marsh", 94_120, "ready", { not: "usdc" }), owedTo("ava", "Ava", 31_000, "ready", { not: "own" })] })} tab="ready" /></Story>
 <Story asChild name="WhoCanBePaid many"><WhoCanBePaid {onback} {onagain} view={crowded} tab="ready" /></Story>
 <Story asChild name="WhoCanBePaid searching"><WhoCanBePaid {onback} {onagain} view={crowded} tab="ready" sample={{ search: "maker 12" }} /></Story>
 <Story asChild name="WhoCanBePaid finds nobody"><WhoCanBePaid {onback} {onagain} view={crowded} tab="ready" sample={{ search: "Zed" }} /></Story>
@@ -333,5 +337,8 @@
 <Story asChild name="PaymentPage a year put aside"><PaymentPage {onback} view={payment({ ...ofMember, cents: 9_999, fee: 320, ruken: 4_839, pool: 4_840, studio: null, aside: true })} /></Story>
 <Story asChild name="PaymentPage the buyer left"><PaymentPage {onback} view={payment({ buyer: null })} /></Story>
 <Story asChild name="PaymentPage read only"><PaymentPage {onback} view={payment({ opens: false })} /></Story>
-<Story asChild name="PaymentPage asking why"><PaymentPage {onback} view={payment()} sample={{ phase: "asking", why: "money" }} /></Story>
-<Story asChild name="PaymentPage after the why"><PaymentPage {onback} view={payment()} sample={{ phase: "open", why: "money", details: { phone: "+1 ••• ••• 0142", extras: [], places: [] } }} /></Story>
+<Story asChild name="PaymentPage a dispute read only"><PaymentPage {onback} view={payment({ dispute: { id: "one", state: "open", by: "2026-12-20T18:00:00Z" }, buyer: { id: null, name: "tomtom" }, opens: false })} /></Story>
+<Story asChild name="PaymentPage a membership with a dispute"><PaymentPage {onback} view={payment({ ...ofMember, dispute: { id: "one", state: "answered", by: "2026-12-20T18:00:00Z" } })} /></Story>
+<Story asChild name="PaymentPage asking why"><PaymentPage {onback} view={payment()} sample={{ why: "money" }} /></Story>
+<Story asChild name="PaymentPage asking why fails"><PaymentPage {onback} view={payment()} sample={{ why: "money", says: "That didn't work. Nothing changed. Try again." }} /></Story>
+<Story asChild name="PaymentPage after the why"><PaymentPage {onback} view={payment()} sample={{ why: "money", whose: { name: "tomtom", href: "/staff/accounts/" + long("tomtom") } }} /></Story>

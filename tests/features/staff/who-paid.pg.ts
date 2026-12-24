@@ -5,10 +5,11 @@ import type { WhoRow } from "../../../src/features/staff/rooms/who-paid.browser.
 import { paydayRoom, staffLoad, whoRoom, whoRow, type Access } from "../../../src/features/staff/staff.ts";
 import { systemClock } from "../../../src/lib/clock.ts";
 import { asRequest, booksIn } from "../../support/books.ts";
+import type { PaydayLookRow } from "../../../src/features/staff/rooms/payday.browser.ts";
 import { sealKey } from "../../support/code-app.ts";
 import { empty } from "../../support/empty.ts";
 import { finalMonth, heldOf } from "../../support/final-month.ts";
-import { beforeTheTenth, lastMonth, owing, payee, walletOf } from "../../support/payday.ts";
+import { beforeTheTenth, lastMonth, listed, owing, payee, walletOf } from "../../support/payday.ts";
 import { atWork } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
@@ -37,10 +38,10 @@ const event = (who: Who, params: object, body?: object) => ({ params, url: new U
   request: new Request(origin, { method: body ? "POST" : "GET", body: body && JSON.stringify(body), headers: { origin, "content-type": "application/json" } }) }) as never;
 const reads = <T>(who: Who, read: (access: Access) => Promise<T>) => asRequest(db, () => staffLoad(event(who, {}), "money_see", read));
 const page = (who: Who = "noor") => reads(who, access => whoRoom(access)), payday = (who: Who = "noor") => reads(who, access => paydayRoom(access));
-async function ask(who: Who, id: string, body: object = { ask: true }): Promise<{ status: number; says?: string }> {
+async function ask(who: Who, id: string, body: object = { ask: true }): Promise<{ status: number; says?: string; why?: string }> {
   const { POST } = await import("../../../src/routes/api/staff/money/people/[id=id]/confirm/+server.ts");
   const response = await asRequest(db, async () => POST(event(who, { id }, body))), raw = await response.text();
-  return { status: response.status, says: raw ? (JSON.parse(raw) as { says?: string }).says : undefined };
+  return { status: response.status, ...raw ? JSON.parse(raw) as { says?: string; why?: string } : {} };
 }
 const lines = async () => (await db.staffRecord.findMany({ orderBy: { at: "asc" } })).map(({ action, room, actorId, subjectKind, subjectId }) => [action, room, people.find(who => idOf(who) === actorId), subjectKind, subjectId]);
 const short = (rows: WhoRow[]) => rows.map(({ id, cents, why }) => [id, cents, why]);
@@ -85,13 +86,13 @@ describe("the list", () => {
 describe("asking whether a wallet is theirs", () => {
   it("keeps them off the payday until they say yes", async () => {
     await owing(db, ["fern", 90_000], ["moss", 40_000]);
-    const way = await walletOf(db, "fern"), wallet = { kind: "wallet", id: "fern", name: "fern", at: beforeTheTenth(2).toISOString(), first: false };
+    const way = await walletOf(db, "fern"), wallet = { kind: "wallet", id: "fern", name: "fern", handle: null, at: beforeTheTenth(2).toISOString(), first: false, not: null };
     expect([(await payday()).look, (await payday("lena")).look]).toEqual([[{ ...wallet, ask: true }], [{ ...wallet, ask: false }]] as never);
     expect([(await page()).tabs.ready[0], (await page("lena")).tabs.ready[0]]).toMatchObject([{ id: "fern", ask: true }, { id: "fern", ask: false }]);
     // Someone who may only read can't ask, and a wrong body asks nothing.
     expect([(await ask("lena", "fern")).status, (await ask("noor", "fern", { ask: false })).status, await lines()]).toEqual([404, 400, []]);
 
-    expect((await ask("noor", "fern")).status).toBe(200);
+    expect(await ask("noor", "fern")).toEqual({ status: 200, why: "confirm" });
     expect(await lines()).toEqual([["money.confirm", "money", "noor", "account", "fern"]]);
     const asked = await payday();
     expect([short((await page()).tabs.cant), asked.look, asked.next!.count]).toEqual([[["fern", 90_000, "confirm"]], [], 1]);
@@ -131,7 +132,38 @@ describe("asking whether a wallet is theirs", () => {
     expect([await db.payoutWay.findMany({ orderBy: { id: "asc" } }), await lines()]).toEqual([before, []]);
   });
 
-  it("says that nobody is there", async () => expect(await ask("noor", "nobody".padEnd(24, "0"))).toEqual({ status: 404, says: undefined }));
+  it("says that nobody is there", async () => expect(await ask("noor", "nobody".padEnd(24, "0"))).toEqual({ status: 404 }));
+
+  it.each([["bank", "This payday still goes to their bank."], ["usdc", "This payday still goes to the wallet they had before."]] as const)("asks about no wallet that came too late for this payday, which still goes to the %s", async (still, says) => {
+    await owing(db, ["fern", 90_000]);
+    if (still === "usdc") {
+      await db.payoutWay.deleteMany({ where: { userId: "fern" } });
+      await wallet("fern", 20);
+    }
+    await wallet("fern", -1);
+    expect([(await page()).tabs.ready[0], (await payday()).look]).toMatchObject([{ id: "fern", why: "ready", ask: false, not: still }, []]);
+    expect(await ask("noor", "fern")).toEqual({ status: 409, says });
+    expect([await db.payoutWay.count({ where: { confirmAskedAt: { not: null } } }), await lines()]).toEqual([0, []]);
+  });
+
+  it("answers how they stand now, when something else keeps them from being paid too", async () => {
+    await owing(db, ["fern", -500], ["moss", 40_000]);
+    await wallet("fern");
+    expect(await ask("noor", "fern")).toEqual({ status: 200, why: "owes" });
+  });
+
+  it("lets nobody ask about their own wallet, unless nobody else can", async () => {
+    const own = idOf("noor"), row = (who: Who) => page(who).then(({ tabs }) => tabs.ready[0]), look = (who: Who) => payday(who).then(({ look }) => look![0]);
+    await owing(db, [own, 90_000]);
+    await wallet(own);
+    expect([await row("noor"), await look("noor"), await row("ava"), await look("ava")]).toMatchObject([{ ask: false, not: "own" }, { ask: false, not: "own" }, { ask: true, not: null }, { ask: true, not: null }]);
+    expect(await ask("noor", own)).toEqual({ status: 409, says: "It's your own wallet, so someone else on staff asks." });
+    expect([await lines(), await db.payoutWay.count({ where: { confirmAskedAt: { not: null } } })]).toEqual([[], 0]);
+    await db.staffMember.updateMany({ where: { userId: { not: own } }, data: { pausedAt: new Date() } });
+    expect([await row("noor"), await look("noor")]).toMatchObject([{ ask: true, not: null }, { ask: true, not: null }]);
+    expect((await ask("noor", own)).status).toBe(200);
+    expect(await db.staffRecord.findMany({ select: { actorId: true, subjectId: true, doneAlone: true } })).toEqual([{ actorId: own, subjectId: own, doneAlone: true }]);
+  });
 });
 
 describe("what Payday says to look at first", () => {
@@ -143,6 +175,39 @@ describe("what Payday says to look at first", () => {
     await walletOf(db, "reed", 15);
     expect((await payday()).look).toMatchObject([{ kind: "wallet", id: "fern", first: true }, { kind: "wallet", id: "moss", first: false }]);
     expect((await page()).tabs.ready.map(({ id, ask }) => [id, ask])).toEqual([["fern", true], ["moss", true], ["reed", false]]);
+  });
+
+  it("says why nobody can ask about a wallet it names, and whose money to hold instead", async () => {
+    await owing(db, ["maple", 90_000], ["aspen", 40_000]);
+    await db.makerPage.upsert({ where: { userId: "maple" }, create: { userId: "maple", handle: "maple-of-payday", name: "Maple" }, update: {} });
+    await walletOf(db, "maple", 2);
+    await walletOf(db, "aspen", 3);
+    // Maple's own page asks about the bank they saved since, and Aspen has no page to say yes on once they are leaving.
+    await db.payoutWay.create({ data: { userId: "maple", kind: "bank", token: "fake-bank:newer", last4: "1177", addedAt: beforeTheTenth(-1) } });
+    await db.moneyLeaving.create({ data: { userId: "aspen", lastDay: new Date("2099-01-01"), at: new Date() } });
+    expect((await payday()).look).toMatchObject([{ id: "maple", ask: false, not: "newer", handle: "maple-of-payday" }, { id: "aspen", ask: false, not: "leaving", handle: null }]);
+    expect((await page()).tabs.ready.map(({ id, ask }) => [id, ask])).toEqual([["maple", false], ["aspen", false]]);
+  });
+
+  it("goes by the list that waits for its yes, also when somebody was asked about their wallet since", async () => {
+    await owing(db, ["fern", 90_000], ["moss", 40_000]);
+    await walletOf(db, "fern");
+    await listed(db, idOf("ava"));
+    expect((await payday()).look).toMatchObject([{ id: "fern", ask: true, not: null }]);
+    expect((await ask("noor", "fern")).status).toBe(200);
+    expect(await payday()).toMatchObject({ state: "asked", look: [{ id: "fern", ask: false, not: "confirm" }] });
+  });
+
+  it("only counts a game whose money is partly the reader's own, while somebody else can look", async () => {
+    const own = idOf("noor"), month = await finalMonth(db, { friend: own }), games = (look: PaydayLookRow[] | null) => look!.filter(({ kind }) => kind === "young" || kind === "own");
+    await payee(db, "fern");
+    await booksIn(db).final(addMonths(month.month, -1), ["fern", 50_000]);
+    const mine = await payday();
+    expect(games(mine.look)).toMatchObject([{ kind: "own", n: 1 }, { kind: "young", id: month.theirs }]);
+    expect(JSON.stringify(mine)).not.toContain(month.game);
+    expect(games((await payday("ava")).look).map(({ id }) => id).sort()).toEqual([month.game, month.theirs].sort());
+    await db.staffMember.updateMany({ where: { userId: { not: own } }, data: { pausedAt: new Date() } });
+    expect(games((await payday()).look).map(({ id }) => id).sort()).toEqual([month.game, month.theirs].sort());
   });
 
   it("names someone who gets over five times their last pay, and nobody who never got any", async () => {

@@ -86,6 +86,7 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/staff/money/people": { jobs: ["owner", "lead", "money", "read_only"], tick: "money" },
   "/api/staff/money/people/[id=id]/confirm": { params: { id: member }, jobs: ["owner", "lead", "money"], tick: "money", press: { ask: true } },
   "/staff/money/payments/[payment=id]": { params: payment, jobs: ["owner", "lead", "money", "read_only"], tick: "money" },
+  "/api/staff/money/payments/[payment=id]": { params: payment, jobs: ["owner", "lead", "money"], tick: "money", press: { why: "money" } },
   // A Checker holds money and sees none of the rest, and the money tick doesn't open what they hold.
   "/staff/money-held": { jobs: ["owner", "lead", "checker", "money"] },
   "/staff/money-held/plays": { jobs: ["owner", "lead", "checker", "money"] },

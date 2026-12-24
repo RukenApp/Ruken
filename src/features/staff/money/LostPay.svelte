@@ -34,7 +34,7 @@
   $effect.pre(() => { busy = asking || answering || !!saving; });
   const stands = $derived(changed ? "changed" : pay.state), open = $derived(pay.state === "asking-coinflow" || pay.state === "asked");
   const ended = $derived(pay.state === "not-sent" ? { title: pay.reason === "not-sent" ? w.never : failedWhy({ state: "failed", reason: pay.reason }, desk), line: w.neverLine } : saidWords(pay.state === "came-back" ? "came_back" : "arrived", desk));
-  const choices = $derived(pay.can.map(one => ({ value: one, ...saidWords(one, desk) }))), needsNumber = $derived(!!said && said !== "not_sent");
+  const choices = $derived(pay.can.map(one => ({ value: one, ...saidWords(one, desk) }))), needsNumber = $derived(!!said && (said !== "not_sent" || pay.held));
 
   function openCard() {
     [asking, says] = [true, ""];
@@ -62,9 +62,9 @@
       says = needsNumber && !reference ? w.noNumber : words.shell.noWhy;
       return;
     }
-    const { alone, state: was } = pay;
+    const { alone, state: was, search } = pay;
     [saving, says, changed] = ["ask", "", false];
-    const { now: answer, pay: is, says: no = "", code: wrong, late } = await sendPayout(pay.id, { coinflowSays: said, reference: needsNumber ? reference : null, why: wrote, code, alone }, words);
+    const { now: answer, pay: is, says: no = "", code: wrong, late } = await sendPayout(pay.id, { coinflowSays: said, reference: needsNumber ? reference : null, why: wrote, code, alone, search }, words);
     if (wrong) {
       [saving, code, problem] = [undefined, "", wrong];
       return;

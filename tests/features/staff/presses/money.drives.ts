@@ -105,7 +105,7 @@ export const drives: Drive[] = [
   { press: "PUT /api/staff/money/payouts/[payout=id]", action: "ask.make", room, limit: standing, later: true, make: async db => {
     const { id } = await lostPay(db, "press-lost");
     await codeApps(db, ...pressers);
-    return { params: { payout: id }, body: { coinflowSays: "not_sent", reference: null, why: words, code: await numbersNow(), alone: false }, subject: { kind: "payout", id }, why: words, detail: { said: "never-sent" } };
+    return { params: { payout: id }, body: { coinflowSays: "not_sent", reference: null, why: words, code: await numbersNow(), alone: false, search: "none" }, subject: { kind: "payout", id }, why: words, detail: { said: "never-sent" } };
   } },
   { press: "PUT /api/staff/asks/[id=id]", action: "payout.said", room, limit: standing, later: true, make: async db => {
     const payout = await lostPay(db, "press-lost"), payload = { said: "arrived", number: "co-1", stands: { state: "sending", turn: 0, search: "none" }, cents: 50_000, first: ["press-lost"] };
@@ -121,6 +121,11 @@ export const drives: Drive[] = [
   { press: "POST /api/staff/money/plays", action: "account.whose", room: "money_held", limit: "api:staff:whose:", again: true, alone: true, make: async db => {
     const { studio, month, game, one } = await finalMonth(db), body = { studio, month, game, account: rowKey(sealKey, month, game)(one), why: "money" };
     return { params: {}, body, stale: { ...body, account: "another" }, subject: { kind: "account", id: one }, why: "Money", detail: { why: "money" } };
+  } },
+  // Read only sees a payment and opens nobody's account.
+  { press: "POST /api/staff/money/payments/[payment=id]", action: "account.whose", room, limit: "api:staff:whose:", again: true, alone: true, by: "money", make: async db => {
+    const { id, buyer } = await disputed(db), { moneyInId } = await db.moneyDispute.findUniqueOrThrow({ where: { id } });
+    return { params: { payment: moneyInId }, body: { why: "money" }, subject: { kind: "account", id: buyer }, why: "Money", detail: { why: "money" } };
   } },
   { press: "PUT /api/staff/money/holds/[hold=id]", action: "ask.make", room: "money_held", limit: standing, make: async db => {
     const { id } = await heldOf(db, await finalMonth(db));

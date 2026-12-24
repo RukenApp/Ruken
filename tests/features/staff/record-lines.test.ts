@@ -122,6 +122,7 @@ it.each([
   [{ action: "account.open", about: { kind: "account", name: null } }, "Theo opened the account of someone who left"],
   [{ action: "account.details", about: { kind: "account", name: null } }, "Theo looked at the details of someone who left"],
   [{ action: "account.whose", about: { kind: "account", name: "Dana" } }, "Theo asked whose plays they were: Dana"],
+  [{ action: "account.whose", room: "money", about: { kind: "account", name: "Dana" } }, "Theo asked who paid: Dana"],
   [{ action: "account.ban", about: { kind: "account", name: "Dana" } }, "Theo closed the account of Dana for good"],
   [{ action: "staff.add", gave: "read_only", about: { kind: "account", name: "Kai" } }, "Theo added Kai to staff: Read only"],
   [{ action: "staff.untick", gave: "set_up", about: { kind: "account", name: "Kai" } }, "Theo took a tick from Kai: Set up"],
@@ -164,6 +165,7 @@ it("finds the actions and the things that words name, as a code or as a line say
   expect(actions("  Take_DOWN ")).toEqual(down);
   expect(actions("sent back")).toEqual(["game.send_back", "listing.send_back"]);
   expect(actions("signed in")).toEqual(["sign_in"]);
+  expect(actions("asked who paid")).toEqual(["account.whose"]);
   expect([actions("agreed with the AI"), actions("disagreed with the AI")]).toEqual([["ai.spot_check"], ["ai.spot_check"]]);
   expect([kinds("review"), kinds("maker's answer"), kinds("account")]).toEqual([["review"], ["answer"], ["account"]]);
   // A name is no action: a match starts where a word does.

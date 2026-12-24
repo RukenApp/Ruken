@@ -1,4 +1,4 @@
-<!-- Whose account played, behind a why (staff.html .whyq, .whypick, .seen, as WhyGate has them). It says a name and where the account opens, and nothing else about them. It is
+<!-- Whose account played, or who paid, behind a why (staff.html .whyq, .whypick, .seen, as WhyGate has them). It says a name and where the account opens, and nothing else about them. It is
      asked for when a reason is picked, is kept nowhere, and goes when the page is left. Reference: Xbox Game Pass's one card with one main action. -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
@@ -14,16 +14,18 @@
   import { pickStaffWords } from "../../../lib/words/staff/index.ts";
   import LanguagePicker from "../../shell/LanguagePicker.svelte";
   import { WHYS, type Why } from "../rooms/find.browser.ts";
+  import { whoPaidIt } from "../rooms/payments.browser.ts";
   import { whoseIs, type Whose } from "../rooms/plays.browser.ts";
 
   /** For the catalogue. */
   export interface Sample { why?: Why; whose?: Whose; says?: string; busy?: boolean }
-  let { row, law, sample, blocked, asking = $bindable(false) }: {
-    /** Which row of the page it is about. */ row: { studio: string; month: string; game: string; account: string }; law: boolean; sample?: Sample; blocked: boolean; asking?: boolean;
+  let { row, payment, law, sample, blocked, asking = $bindable(false) }: {
+    /** Which row of the page it is about. */ row?: { studio: string; month: string; game: string; account: string }; /** Or which payment. */ payment?: string; law: boolean; sample?: Sample; blocked: boolean; asking?: boolean;
   } = $props();
-  const { locale } = getWords(), words = pickStaffWords(locale), w = pickMoneyDeskWords(locale).plays.whoseIs, d = words.details, first = untrack(() => sample);
+  const { locale } = getWords(), words = pickStaffWords(locale), desk = pickMoneyDeskWords(locale), d = words.details, first = untrack(() => sample);
   let open = $state(!!first && !first.whose), why = $state<string>(first?.why ?? ""), whose = $state.raw(first?.whose), says = $state(first?.says ?? ""), busy = $state(!!first?.busy), language = $state(false);
   let tile: HTMLElement;
+  const w = $derived(payment ? desk.payment.whose : desk.plays.whoseIs);
   $effect.pre(() => { asking = open; });
   /** The card took the focus, and the button it was opened from could not take it back while the card was up. */
   const refocus = () => void tick().then(() => giveFocus(tile?.querySelector("button"), { preventScroll: true }));
@@ -35,7 +37,7 @@
   async function show() {
     if (busy || !why) return;
     [busy, says] = [true, ""];
-    const answer = await whoseIs({ ...row, why: why as Why }, words);
+    const answer = payment ? await whoPaidIt(payment, why as Why, words) : await whoseIs({ ...row!, why: why as Why }, words);
     busy = false;
     if ("says" in answer) {
       says = answer.says;

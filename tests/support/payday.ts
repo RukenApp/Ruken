@@ -59,7 +59,7 @@ export async function listed(db: Db, askedById: string) {
   return { askId, runId, day: startsOn, list: { count, cents: Number(totalCents), hash } };
 }
 
-/** Last month's pay of one person went out two days ago, or so many, and the provider doesn't find it: nobody can explain it. */
+/** Last month's pay of one person went out two days ago, or so many, and the provider didn't find it an hour later: nobody can explain it. */
 export async function lostPay(db: Db, userId: string, cents = 50_000, days = 2) {
   await payee(db, userId, ":seen");
   await db.payoutWay.updateMany({ where: { userId }, data: { refusedAt: null } });
@@ -69,6 +69,7 @@ export async function lostPay(db: Db, userId: string, cents = 50_000, days = 2) 
   await db.payRun.update({ where: { id: runId }, data: { state: "approved", approvedAt: sendingAt } });
   await db.payout.update({ where: { id }, data: { state: "sending", sentCents: cents, sendingAt } });
   await db.payoutCall.createMany({ data: ["asking", "seen"].map((answer, i) => ({ payoutId: id, what: "send" as const, answer, at: new Date(sendingAt.getTime() + i) })) });
+  await db.payoutCall.create({ data: { payoutId: id, what: "find", answer: "none", at: new Date(sendingAt.getTime() + 36e5) } });
   await asRequest(db, () => inLedger(tx => postEntry(tx, { key: `payout:${id}:start`, period: monthOf(Date.now()), kind: "transfer", lines: [[`maker:${userId}:payable`, BigInt(cents)], ["payouts:sending", -BigInt(cents)]] })));
   return { id, runId };
 }

@@ -102,12 +102,14 @@ export const words = {
     },
   },
   payment: {
-    title: "Payment", number: (id: string) => `Payment ${id}`, what: (amount: string, thing: string) => `${amount} · ${thing}`, bought: (name: string, day: string) => `Bought by ${name} on ${day}`, paid: (name: string, day: string) => `Paid by ${name} on ${day}`,
+    title: "Payment", number: (id: string) => `Payment ${id}`, what: (amount: string, thing: string) => `${amount} · ${thing}`, bought: (name: string, day: string) => `Bought by ${name} on ${day}`, paid: (name: string, day: string) => `Paid by ${name} on ${day}`, boughtOn: (day: string) => `Bought on ${day}`, paidOn: (day: string) => `Paid on ${day}`,
     membership: "Membership", split: "Where it went", tax: "Tax", fee: "Payment fee", gets: (studio: string) => `${studio} gets`, pool: "The makers' pool gets", keeps: "Ruken keeps",
     on: (amount: string, month: string) => `${amount} · on the ${month} statement`, waits: (amount: string) => `${amount} · waits on the dispute`, off: (amount: string, month: string) => `Nothing · ${amount} came off the ${month} statement`, nothing: "Nothing",
     theirs: "Coinflow's number", copy: "Copy", refunded: (day: string) => `Given back on ${day}`, noFee: "We don't know the fee yet, so it isn't counted.",
-    dispute: "Dispute", openDispute: "Open the dispute", who: "Who and what", buyer: "Member · paid for it", maker: "Studio · made it", game: "Game",
+    dispute: "Dispute", openDispute: "Open the dispute", who: "Who and what", buyer: "Member · paid for it", hidden: "Their name is hidden", maker: "Studio · made it", game: "Game",
     noRefund: "Extras and season passes are never refunded. Only membership is.", missing: "This payment isn't here.",
+    whose: { title: "Who paid?", line: "Their name stays hidden until you say why.", show: "Show the name", question: "Why do you need to know?",
+      seen: (why: string) => `You said why: ${why}. It's in the record. The name hides again when you leave this page.` },
   },
   close: {
     room: "Close a month", title: (month: string) => `Close ${month}`, waits: (day: string) => `Statements go final once these agree, from ${day}.`, done: (day: string) => `Closed on ${day}. Statements are final.`,
@@ -223,6 +225,9 @@ export const words = {
       young: (game: string, amount: string) => `${game}'s share: ${amount}`, youngLine: "Over half of its paid hours came from accounts under 30 days old.", plays: "See the plays",
       wallet: (name: string) => `${name} changed their wallet`, firstWallet: (name: string) => `${name} added a wallet`, walletLine: (day: string) => `They saved it on ${day}, just before the 10th.`, confirm: "Ask them to confirm", asked: (name: string) => `We asked ${name} to confirm their new wallet.`,
       big: (name: string, amount: string) => `${name}: ${amount}`, bigLine: "That's over 5 times their last pay.",
+      own: (n: number) => n === 1 ? "One of these is about your own money, so someone else on staff looks at it." : `${n.toLocaleString("en-US")} of these are about your own money, so someone else on staff looks at them.`,
+      /** Why nobody is asked about a wallet. The other whys are those of Who can be paid. */
+      not: { newer: "They saved another bank or wallet after this one, so we can't ask them about it.", leaving: "They're closing their account, so we can't ask them about it." },
     },
     how: "How they asked to be paid", bank: "Cash to a bank", wallet: "USDC to a wallet", way: (n: number, amount: string) => `${people(n)} · ${amount}`, all: (n: number) => `See all ${n.toLocaleString("en-US")}`, allTitle: (n: number) => `All ${n.toLocaleString("en-US")}`,
     toBank: (end: string) => `bank ending ${end}`, toWallet: (end: string) => `USDC wallet ending ${end}`, more: "Show more", holdOne: "Hold one person", hold: "Hold",
@@ -234,7 +239,6 @@ export const words = {
     stopped: "Stopped", stoppedBy: (name: string, why: string) => `Stopped by ${name}: "${why}"`, nobodyPaid: "Nobody was paid.", somePaid: (n: number) => `${people(n)} got their pay sent first. The rest is still owed.`,
     short: "Coinflow doesn't hold enough", shortLine: (has: string, needs: string) => `It has ${has} ready, and this payday needs ${needs}. Nobody else is paid until there's enough.`,
     wrong: { month: "No month is final yet.", open: "This payday was already started.", coinflow: noAnswer, changed: "The list changed since you saw it. Look at it again.",
-      odd: "Coinflow refused somebody before, and now it answers about another payout. Nothing was started. Write to Coinflow first.",
       old: "Coinflow took too long, so nothing was started. Press again, and it goes on from there." },
     /** Said before a second list, and after one was made. */
     refused: (n: number) => `${people(n)} had their bank or wallet refused on the last list. If Coinflow refuses it again, they have to add another one.`,
@@ -261,14 +265,15 @@ export const words = {
         none: "Coinflow's search doesn't find it.", sent: "Coinflow's search still says it was sent.", paid: "Coinflow's search still says it was paid.",
         failed: "Coinflow's search says it failed.", returned: "Coinflow's search says it came back.", stuck: "Coinflow's search says it failed, but not that the money is back.",
       },
-      held: (number: string) => `Coinflow gave us a number for this payout, and it gives one when it takes a payout: ${number}`,
+      /** The number itself is never shown: whoever enters an answer reads it in Coinflow's letter. */
+      held: "We have a number from Coinflow for this payout, and it gives one when it takes a payout. The number in its letter has to be that one.",
     },
   },
   who: {
     title: "Who can be paid", line: (n: number, month: string) => n === 1 ? `1 person is owed for ${month}.` : `${n.toLocaleString("en-US")} people are owed for ${month}.`,
     tabs: { cant: "Can't be paid yet", small: (least: string) => `Under ${least}`, held: "Held", ready: "Ready", gone: "Left Ruken" },
     all: "Everyone can be paid", allLine: "Nobody is missing a bank, a wallet or a tax form.", waits: (n: number, amount: string) => n === 1 ? `This person is owed ${amount}. It waits for them.` : `These ${n.toLocaleString("en-US")} are owed ${amount} in all. It waits for them.`,
-    row: (why: string, amount: string) => `${why} · owed ${amount}`, owes: (amount: string) => `Owes ${amount} from later months`,
+    row: (why: string, amount: string) => `${why} · owed ${amount}`, heldRow: (amount: string) => `Held · ${amount}`, owes: (amount: string) => `Owes ${amount} from later months`,
     /** Staff read why. The keys are what `payState()` answers. */
     why: {
       off: "Payouts aren't on", suspended: "Suspended", "in-flight": "We're asking Coinflow about their last pay", owes: "Below zero", nothing: "Nothing owed", "under-18": "Under 18", "no-way": "No bank or wallet", "bank-no": "Bank or wallet said no last payday",
@@ -276,7 +281,9 @@ export const words = {
     },
     /** For `check-no`, when Coinflow never checked them. */
     notChecked: "Coinflow hasn't checked who they are yet",
-    confirm: "Ask them to confirm", confirmed: (name: string) => `We asked ${name} to confirm their new wallet. They aren't paid until they do.`, already: "We asked them already.", search: "Search by name", nobody: "Nobody here.",
+    confirm: "Ask them to confirm", confirmed: (name: string) => `We asked ${name} to confirm their new wallet. They aren't paid until they do.`, asked: (name: string, why: string) => `We asked ${name} to confirm their new wallet. Right now: ${why}.`, already: "We asked them already.",
+    /** Why nobody is asked about a new wallet, when that would change nothing. */
+    not: { bank: "This payday still goes to their bank.", usdc: "This payday still goes to the wallet they had before.", own: "It's your own wallet, so someone else on staff asks." }, search: "Search by name", nobody: "Nobody here.",
     gone: "These people left Ruken and couldn't be paid. We still owe it.", goneOne: "Someone who left", open: "Open", failed: "The list didn't load",
   },
   cashOut: {
