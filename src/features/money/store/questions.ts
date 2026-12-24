@@ -44,7 +44,7 @@ export async function moneyQuestions(reader: string): Promise<WaitingQuestion[]>
     select: { id: true, userId: true, lineKey: true, says: true, askedAt: true, statement: { select: { id: true, document: true, totalsHash: true } } } });
   const others = await oldest({ NOT: own }, MOST), asked = others.length < MOST ? [...others, ...await oldest(own, MOST - others.length)] : others;
   const read = new Map(asked.map(({ statement }) => [statement.id, readStatement(statement)]));
-  const lines = new Map(await Promise.all([...read].map(async ([id, one]) => [id, await linesOf(one)] as const)));
+  const told = await linesOf([...read.values()]), lines = new Map([...read.keys()].map((id, at) => [id, told[at]!]));
   const holds = await prisma().moneyHold.findMany({ where: { id: { in: asked.flatMap(({ lineKey }) => heldId(lineKey) ?? []) } }, select: { id: true, says: true, cents: true } });
   const names = await namesOf([...new Set(asked.flatMap(({ userId, statement }) => whoseIs(userId, read.get(statement.id)!)))]);
   return asked.map(({ id, userId, lineKey: line, says, askedAt, statement }) => {

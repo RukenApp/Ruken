@@ -17,7 +17,7 @@ export const load: PageServerLoad = async event => {
   const page = { title, show: query.show, menu: true, backTo: "/studio" };
   try {
     // Money is on the first page, as the news is.
-    const [inbox, money] = await Promise.all([forMaker(userId, query), query.cursor ? [] : moneyNotices(event.locals, userId, languages)]);
-    return { ...page, inbox, money: shownUnder(query.show, money) };
-  } catch (cause) { captureException(cause); return { ...page, inbox: null, money: [] }; }
+    const [inbox, money] = await Promise.all([forMaker(userId, query), query.cursor ? { notices: [], failed: false } : moneyNotices(event.locals, userId, languages)]);
+    return { ...page, inbox, money: shownUnder(query.show, money.notices), moneyFailed: money.failed };
+  } catch (cause) { captureException(cause); return { ...page, inbox: null, money: [], moneyFailed: false }; }
 };

@@ -13,15 +13,13 @@
   import type { MoneyNotice } from "./money/notices.ts";
   import "./studio.css";
 
-  let { inbox, money = [], show, onfilter, onretry }: {
-    inbox: StudioPage | null; /** What it tells about money, already written. Null when that didn't load. */ money?: MoneyNotice[] | null; show: Show; onfilter?: (show: string) => void; onretry?: () => void;
+  let { inbox, money = [], moneyFailed = false, show, onfilter, onretry }: {
+    inbox: StudioPage | null; /** What it tells about money, already written. */ money?: MoneyNotice[]; /** Some of that didn't load. */ moneyFailed?: boolean; show: Show; onfilter?: (show: string) => void; onretry?: () => void;
   } = $props();
   const { locale } = getWords(), { inbox: w } = pickMakerWords(locale), { ago } = pickTalkWords(locale);
   const chips = Object.entries(w.filters).map(([value, label]) => ({ value, label }));
-  const asks = $derived(money?.filter(({ needs }) => needs !== null) ?? []);
-  const news = $derived([...inbox?.notices ?? [], ...money?.filter(({ needs }) => needs === null) ?? []].sort((a, b) => a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
-  /** The first page is all here. */
-  const whole = $derived(!!inbox && !!money);
+  const asks = $derived(money.filter(({ needs }) => needs !== null));
+  const news = $derived([...inbox?.notices ?? [], ...money.flatMap(one => one.needs === null && one.at !== null ? { ...one, at: one.at } : [])].sort((a, b) => a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
   let rows = $derived(inbox?.rows ?? []), next = $derived(inbox?.next);
   let loading = $state(false), failed = $state(false);
   let request: AbortController | undefined;
@@ -50,21 +48,27 @@
 </script>
 
 <section class="studio social rk-solid" data-studio-inbox
-  data-state={!whole || failed ? "failed" : rows.length || asks.length || news.length ? "ready" : show === "everything" ? "empty" : "nomatch"}>
+  data-state={!inbox || failed || moneyFailed ? "failed" : rows.length || asks.length || news.length ? "ready" : show === "everything" ? "empty" : "nomatch"}>
   <div class="group">
     <h1>{w.title}</h1>
     {#if inbox}<p class="hint">{w.hint(inbox.studio)}</p>{/if}
   </div>
   <Chips {chips} value={[show]} label={w.title} onpick={onfilter} />
   {#if inbox}
+    {#if moneyFailed}
+      <div class="group" data-money-failed>
+        <p class="issue" role="alert">{w.moneyFailed}</p>
+        <Button variant="quiet" onclick={onretry}>{w.retry}</Button>
+      </div>
+    {/if}
     {#if asks.length}
       <div class="panel group" data-needs>
         <h2>{w.filters.needs}</h2>
         {#each asks as { id, at, title, line, needs, href, icon, face } (id)}
-          {@const time = ago(Date.parse(inbox.asOf) - Date.parse(at))}
+          {@const time = at === null ? null : ago(Date.parse(inbox.asOf) - Date.parse(at))}
           {#snippet picture()}<Face name={face!} size="small" />{/snippet}
           <a class="told" href={resolve(href as PathnameWithSearchOrHash)}>
-            <Row {title} line={line ? w.line(line, time) : time} value={needs!} {icon} picture={face === null ? undefined : picture} fresh />
+            <Row {title} line={line && time ? w.line(line, time) : line ?? time ?? undefined} value={needs!} {icon} picture={face === null ? undefined : picture} fresh />
           </a>
         {/each}
       </div>
@@ -82,14 +86,14 @@
           </a>
         {/each}
       </div>
-    {:else if whole && !asks.length && !news.length}
+    {:else if !moneyFailed && !asks.length && !news.length}
       <div class="panel group"><h2>{w.empty}</h2><p class="hint">{show === "everything" ? w.emptyHint : w.nomatch}</p></div>
     {/if}
   {/if}
-  {#if failed || !whole}<p class="issue" role="alert">{w.failed}</p>{/if}
-  {#if !whole || next}
+  {#if failed || !inbox}<p class="issue" role="alert">{w.failed}</p>{/if}
+  {#if !inbox || next}
     <Button variant="quiet" state={loading ? "busy" : "rest"} busyWord={w.loading}
-      onclick={whole ? more : onretry}>{failed || !whole ? w.retry : w.more}</Button>
+      onclick={inbox ? more : onretry}>{failed || !inbox ? w.retry : w.more}</Button>
   {/if}
   {#if inbox && news.length}
     <div class="panel group" data-news>

@@ -6,7 +6,7 @@ import type { GameRow } from "./answers.ts";
 export { tally, unanswered } from "./extras.ts";
 export { awardTally, isFresh, nextStep } from "./awards.ts";
 export { kitSetUp } from "./kit-lines.ts";
-export { moneyNotice, shownUnder, toLookAt, type MoneyNotice } from "./money/notices.ts";
+export { moneyNotice, shownUnder, type MoneyNotice } from "./money/notices.ts";
 export { askProblem, lineTitle, lineWords, moneyFormat } from "./money/written.ts";
 export { moneyTold, sharesTold, statementTold } from "./money/told.ts";
 export { statementFile } from "./money/statement-file.ts";

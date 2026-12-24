@@ -49,9 +49,14 @@ test("money that waits for its reader is on top, and the rest is with the other 
 
 test("says so when money didn't load, and still shows the rest", async ({ page }) => {
   const inbox = await open(page, "StudioInbox money didn't load");
-  await expect(inbox.getByRole("alert")).toHaveText("Your Studio inbox didn't load.");
+  await expect(inbox.getByRole("alert")).toHaveText("Some news about your money didn't load.");
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   await expect(inbox.getByRole("link", { name: /Ava needs help/ })).toBeVisible();
+  // What did load is there, and so is the way to the questions after these.
+  await open(page, "StudioInbox some money didn't load and there is more");
+  await expect(inbox.locator("[data-money-failed]").getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(inbox.getByRole("link", { name: /Your bank said no/ })).toBeVisible();
+  await expect(inbox.getByRole("button", { name: "Show more" })).toBeVisible();
 });
 
 test("news of a kind it doesn't know is a plain row, and the rest of the inbox still shows", async ({ page }) => {

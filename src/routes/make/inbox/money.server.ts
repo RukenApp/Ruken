@@ -1,16 +1,26 @@
 import { captureException } from "@sentry/sveltekit";
-import { moneyNews, moneyOn, sharesOpen } from "../../../features/money/money.ts";
+import { moneyHome, moneyNews, moneyOn, sharesOpen } from "../../../features/money/money.ts";
 import { moneyFormat, moneyNotice, type MoneyNotice } from "../../../features/studio/studio.ts";
 import { pickMoneyWords } from "../../../lib/words/money/index.ts";
 
-/** What the Studio inbox tells someone about money, already written. None while there is no money and nobody can share any, and null when it can't be read: the rest of the inbox still shows. */
-export async function moneyNotices({ root }: App.Locals, userId: string, languages: string[]): Promise<MoneyNotice[] | null> {
+/** What the database says can hold amounts, so only the kind of it is told. */
+const notRead = (cause: unknown) => { captureException(new Error("Money in the Studio inbox didn't load: " + (cause instanceof Error ? cause.name : "unknown"))); };
+
+/** What the Studio inbox tells someone about money, already written. None while there is no money and nobody can share any. `failed` when some of it can't be read: that and the rest of the inbox still show. */
+export async function moneyNotices({ root }: App.Locals, userId: string, languages: string[]): Promise<{ notices: MoneyNotice[]; failed: boolean }> {
   const on = moneyOn(root);
-  if (!on && !sharesOpen(root)) return [];
-  const w = pickMoneyWords(languages), f = moneyFormat(w.locale);
-  try { return (await moneyNews(userId, on)).map(one => moneyNotice(one, w, f)); } catch (cause) {
-    // What the database says can hold amounts, so only the kind of it is told.
-    captureException(new Error("Money in the Studio inbox didn't load: " + (cause instanceof Error ? cause.name : "unknown")));
-    return null;
-  }
+  if (!on && !sharesOpen(root)) return { notices: [], failed: false };
+  const w = pickMoneyWords(languages), f = moneyFormat(w.locale), { news, missed } = await moneyNews(userId, on).catch((cause: unknown) => ({ news: [], missed: [cause] }));
+  missed.forEach(notRead);
+  return { notices: news.map(one => moneyNotice(one, w, f)), failed: missed.length > 0 };
+}
+
+/** The way to Money on the Studio's home, written here so the page loads none of Money's words, and how many of those notices there are to look at. A count that can't be read is none. */
+export async function moneyAtHome({ root }: App.Locals, userId: string, languages: string[]) {
+  const on = moneyOn(root), { row, toLookAt } = moneyHome(userId, on), w = pickMoneyWords(languages), f = moneyFormat(w.locale);
+  const [told, n] = await Promise.all([row, toLookAt.catch((cause: unknown) => { notRead(cause); return 0; })]);
+  return {
+    way: told && { title: w.home.title, line: told.asked ? w.home.asked : told.soFar ? w.home.soFar(f.month(told.soFar.month), f.price(told.soFar.cents)) : w.home.none },
+    toLookAt: on || sharesOpen(root) ? n : 0,
+  };
 }

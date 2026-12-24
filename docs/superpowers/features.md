@@ -880,7 +880,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 ### K1. Money in the Studio inbox
 
 - Asking about a line, above, ends in the Studio inbox: the home counts the answer, and its row opens the statement.
-- A final statement, pay that was sent, a bank that said no, a changed way, a wallet or a tax form to look at, held money and what came of it, an ask for shares, new shares and an answer. Each once and only to whose it is, none to someone with no share, no reason to anyone else, gone once it isn't true, 90 days of news, the filters, the home's count, and nothing in production: `tests/features/money/news.pg.ts`.
+- A final statement, pay that was sent, a bank that said no, a changed way, a wallet or a tax form to look at, held money and what came of it, an ask for shares, new shares and an answer. Each once and only to whose it is, none to someone with no share, no reason to anyone else, gone once it isn't true, 90 days of news, the filters, and nothing in production. What stops a pay is told also with nothing owed and while another is on its way. The home counts the same without opening a statement, and neither asks the database more for ten statements than for one. When one kind can't be read the others still show: `tests/features/money/news.pg.ts`.
 - What each row says and where it leads: `tests/features/studio/money-notices.test.ts`. How they stand beside the rest, and when they don't load: the stories of `Studio/Adding a game`, checked by `tests/stories/studio-inbox.pw.ts` and the catalogue.
 - A saved bank or wallet says that the Studio inbox has it too, only when it does: `tests/features/money/ways.pg.ts` and `tests/stories/studio-money-pay.pw.ts`.
 

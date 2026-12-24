@@ -142,7 +142,8 @@
 <Story asChild name="StudioInbox news it has no words for"><StudioInbox inbox={{ ...inbox, notices: [...["new_kind", "constructor"].map(kind => ({ ...notices[0]!, id: kind, kind: kind as "appeal_kept" })), notices[2]!] }} show="everything" /></Story>
 <Story asChild name="StudioInbox money"><StudioInbox inbox={{ ...inbox, notices: [notices[2]!] }} {money} show="everything" /></Story>
 <Story asChild name="StudioInbox only money that waits"><StudioInbox inbox={{ ...inbox, rows: [] }} money={money.slice(0, 2)} show="needs" /></Story>
-<Story asChild name="StudioInbox money didn't load"><StudioInbox {inbox} money={null} show="everything" /></Story>
+<Story asChild name="StudioInbox money didn't load"><StudioInbox {inbox} moneyFailed show="everything" /></Story>
+<Story asChild name="StudioInbox some money didn't load and there is more"><StudioInbox inbox={{ ...inbox, next: "more" }} money={money.slice(0, 2)} moneyFailed show="everything" /></Story>
 <Story asChild name="StudioInbox empty"><StudioInbox inbox={{ ...inbox, rows: [] }} show="everything" /></Story>
 <Story asChild name="StudioInbox nomatch"><StudioInbox inbox={{ ...inbox, rows: [] }} show="needs" /></Story>
 <Story asChild name="StudioInbox failed"><StudioInbox inbox={null} show="everything" /></Story>

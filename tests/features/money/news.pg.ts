@@ -2,9 +2,10 @@ import { afterAll, beforeAll, expect, it } from "bun:test";
 import { moneyId } from "../../../scripts/seed-money.ts";
 import { seed } from "../../../scripts/seed-preview.ts";
 import { toMonth } from "../../../src/features/money/calendar.ts";
-import { moneyNews } from "../../../src/features/money/store/news.ts";
+import { moneyHome, moneyNews } from "../../../src/features/money/store/news.ts";
 import { askAboutLine, keepAnswer } from "../../../src/features/money/store/questions.ts";
 import { answerShares, askForShares } from "../../../src/features/money/store/shares.ts";
+import { StatementChanged } from "../../../src/features/money/store/statements.ts";
 import { load as home } from "../../../src/routes/studio/+page.server.ts";
 import { load as inbox } from "../../../src/routes/make/inbox/+page.server.ts";
 import { asRequest } from "../../support/books.ts";
@@ -26,9 +27,18 @@ beforeAll(async () => {
 afterAll(async () => { await database?.stop(); });
 
 const EARLY = "2026-11-09T18:00:00Z", [SEPTEMBER, DECEMBER] = [toMonth("2026-09"), toMonth("2026-12")];
-const told = (userId: string, at = EARLY, on = true) => asRequest(db, () => moneyNews(userId, on, new TestClock(at)));
+/** What someone is told, and that the home counts the same of it: what waits for them, and what is new. */
+async function told(userId: string, at = EARLY, on = true) {
+  const { news, missed } = await asRequest(db, () => moneyNews(userId, on, new TestClock(at))), count = await asRequest(db, async () => { const { row, toLookAt } = moneyHome(userId, on, new TestClock(at)); await row; return toLookAt; });
+  expect([missed, count]).toEqual([[], news.filter(({ kind, fresh }) => fresh || ["shares", "no", "confirm", "tax"].includes(kind)).length]);
+  return news;
+}
 const seeded = (code: string, at = EARLY, on = true) => told(moneyId(code), at, on);
 const kinds = async (code: string, at = EARLY) => (await seeded(code, at)).map(({ kind }) => kind);
+const event = (userId: string, path: string, production = false) => {
+  const url = new URL(path, "https://test.ruken.invalid");
+  return { url, request: new Request(url), setHeaders: () => {}, depends: () => {}, parent: async () => ({ languages: ["en"] }), locals: { viewer: { userId, sessionId: "session", name: "Person" }, held: null, root: { auth: { production } } } } as never;
+};
 const someone = async () => { const id = await createUser(db); await db.user.update({ where: { id }, data: { adultOn: new Date("2015-01-01") } }); return id; };
 
 it("tells a maker and whoever shares with them of the same statement, and each of their own money", async () => {
@@ -39,7 +49,7 @@ it("tells a maker and whoever shares with them of the same statement, and each o
   expect([of(mine, "changed"), of(theirs, "changed")]).toMatchObject([[{ now: { kind: "bank", last4: "6789" } }], [{ now: { kind: "usdc", last4: "a1b2" } }]]);
   // Each row once, the newest first.
   expect(new Set(mine.map(({ kind, id }) => kind + id)).size).toBe(mine.length);
-  expect(mine.map(({ at }) => +at)).toEqual(mine.map(({ at }) => +at).sort((a, b) => b - a));
+  expect(mine.map(({ at }) => +at!)).toEqual(mine.map(({ at }) => +at!).sort((a, b) => b - a));
 });
 
 it("says what stops a pay only to whose pay it is, and for as long as it does", async () => {
@@ -47,6 +57,8 @@ it("says what stops a pay only to whose pay it is, and for as long as it does", 
   expect(Object.fromEntries(await Promise.all(["ansel", "bartholomew", "esme", "harbor", "cleo", "dorian", "greta", "hugo", "ines", "lantern"].map(async code => [code, await stops(code)] as const))))
     .toEqual({ ansel: ["no"], bartholomew: ["confirm"], esme: ["tax"], harbor: [], cleo: [], dorian: [], greta: [], hugo: [], ines: [], lantern: [] });
   expect((await seeded("ansel")).find(({ kind }) => kind === "no")).toMatchObject({ way: "bank", at: new Date((await db.payoutWay.findUniqueOrThrow({ where: { id: moneyId("wayansel") } })).refusedAt!) });
+  // Nobody keeps when a form went wrong, only when it was last looked at. So it says no day.
+  expect((await seeded("esme")).find(({ kind }) => kind === "tax")).toMatchObject({ at: null });
   // A year later it still waits, and the news is over.
   expect(await kinds("ansel", "2027-11-09T18:00:00Z")).toEqual(["no"]);
   // Nothing in the maker's inbox names anyone's bank, reason or id.
@@ -84,6 +96,57 @@ it("tells of a pay that went, and no more of one that came back", async () => {
   expect((await told(userId)).filter(({ kind }) => kind === "paid")).toMatchObject([{ at, cents: 880 }]);
   await db.payout.update({ where: { id: "news-payout" }, data: { state: "returned", reason: "bank", endedAt: new Date(EARLY) } });
   expect(await told(userId)).toMatchObject(changed);
+});
+
+it("says what stops a pay also with nothing owed and while another is on its way, and what they are owed only when they are", async () => {
+  const at = new Date("2026-11-05T15:00:00Z"), way = (userId: string, more: object) => db.payoutWay.create({ data: { userId, kind: "bank", token: "bank-" + userId, last4: "3333", country: "US", addedAt: new Date("2026-07-01T12:00:00Z"), ...more } });
+  const [bank, wallet, form] = [await someone(), await someone(), await someone()];
+  const { id: refused } = await way(bank, { refusedAt: at }), { id: asked } = await way(wallet, { kind: "usdc", token: null, address: "0x" + "1".repeat(40), network: "base", country: null, confirmAskedAt: at });
+  await way(form, {});
+  await db.payoutPerson.create({ data: { userId: form, check: "passed", checkAt: at, tax: "fix", taxAt: at } });
+  const stops = async () => [await told(bank), await told(wallet), await told(form)], waits = [[{ kind: "no", id: refused, at, cents: 0 }], [{ kind: "confirm", id: asked, at }], [{ kind: "tax", id: form, at: null }]];
+  expect(await stops()).toMatchObject(waits);
+  for (const [n, userId] of [bank, wallet, form].entries()) await db.payRun.create({ data: { id: "stops-" + n, kind: "makers", period: `1804-0${n + 1}`, state: "approved", askId: "stops-ask-" + n, count: 1, totalCents: 900n, listHash: "hash", startsOn: at, createdById: "staff", createdAt: at, approvedAt: at,
+    payouts: { create: { userId, wayId: "older", cents: 900, sentCents: 900, state: "sending", sendingAt: at, createdAt: at } } } });
+  expect(await stops()).toMatchObject(waits);
+  expect((await stops()).map(({ length }) => length)).toEqual([1, 1, 1]);
+});
+
+it("tells the rest when a statement isn't as it was written, and says what it missed", async () => {
+  // The page asks what time it is now, so this is all of yesterday.
+  const userId = await someone(), now = Date.now(), at = new Date(now - 86_400_000), clock = new TestClock(new Date(now).toISOString()), good = await aStatement(db, { maker: userId, period: "1805-08", finalAt: at });
+  await db.payoutWay.create({ data: { userId, kind: "bank", token: "bank-hidden", last4: "4444", country: "US", addedAt: new Date("2026-07-01T12:00:00Z"), refusedAt: at } });
+  await db.statementQuestion.create({ data: { statementId: good, lineKey: "fans", userId, says: "Why?", askedAt: at, answer: "Because.", answeredById: "staff", answeredAt: at } });
+  await db.ledgerPeriod.create({ data: { period: "1805-09", state: "final", closedAt: at, finalAt: at } });
+  await db.statement.create({ data: { makerUserId: userId, period: "1805-09", document: { people: [{ userId }] }, totalsHash: "another" } });
+  const { news, missed } = await asRequest(db, () => moneyNews(userId, true, clock));
+  expect(news.map(({ kind }) => kind).sort()).toEqual(["answer", "no"]);
+  expect(missed).toEqual([expect.any(StatementChanged)]);
+  // The home opens no statement, so it still counts all four.
+  expect(await asRequest(db, () => { const { row, toLookAt } = moneyHome(userId, true, clock); return row.then(() => toLookAt); })).toBe(4);
+  const page = await asRequest(db, async () => inbox(event(userId, "/make/inbox"))) as { inbox: object | null; money: { title: string }[]; moneyFailed: boolean };
+  expect([!!page.inbox, page.moneyFailed, page.money.map(({ title }) => title).includes("Your bank said no")]).toEqual([true, true, true]);
+});
+
+it("asks the database no more for ten statements than for one, on the home and in the inbox", async () => {
+  const [maker, other] = [await someone(), await someone()], at = new Date("2026-11-08T12:00:00Z");
+  const month = async (period: string) => {
+    const statementId = await aStatement(db, { maker, other, period, finalAt: at });
+    await db.statementQuestion.create({ data: { statementId, lineKey: "fans", userId: other, says: "Why?", askedAt: at, answer: "Because.", answeredById: "staff", answeredAt: at } });
+  };
+  const asked = async (read: () => Promise<unknown>) => {
+    let n = 0;
+    const counted = db.$extends({ query: { $allOperations: ({ args, query }) => { n++; return query(args); } } }) as unknown as typeof db;
+    await asRequest(counted, read);
+    return n;
+  };
+  const clock = new TestClock(EARLY), home = () => asked(() => { const { row, toLookAt } = moneyHome(other, true, clock); return Promise.all([row, toLookAt]); }), all = () => asked(() => moneyNews(other, true, clock));
+  await month("1806-01");
+  const one = [await home(), await all()];
+  for (let n = 2; n <= 10; n++) await month(`1806-${String(n).padStart(2, "0")}`);
+  expect([await home(), await all()]).toEqual(one);
+  // Both see all ten, so the numbers above are of reading them.
+  expect(await told(other)).toHaveLength(20);
 });
 
 it("says what came of held money once, in place of the wait", async () => {
@@ -134,17 +197,21 @@ it("shows an ask until it is answered, and then that everyone agreed", async () 
   if ("problem" in again) throw new Error(again.problem);
   expect(await asRequest(db, () => answerShares(again.asked, other, "yes", later))).toBe("agreed");
   expect(await told(maker, "2026-11-13T18:00:00Z")).toMatchObject([{ kind: "agreed", ask: again.asked }]);
+  // Also for someone the newer ones leave out.
+  const third = await someone(), at = new Date("2026-11-11T18:00:00Z"), yes = { answer: "yes" as const, answeredAt: at };
+  await db.shareAsk.create({ data: { studioUserId: maker, state: "agreed", askedAt: at, endedAt: at, parts: { create: [{ userId: maker, percent: 40, ...yes }, { userId: third, percent: 60, ...yes }] },
+    split: { create: { studioUserId: maker, fromPeriod: DECEMBER, at, shares: { create: [{ userId: maker, percent: 40 }, { userId: third, percent: 60 }] } } } } });
+  expect(await told(third, "2026-11-13T18:00:00Z")).toEqual([]);
 });
 
 it("is on the first page of the inbox and in the home's count, under the filter it belongs to, and nowhere in production", async () => {
   const [maker, other] = [await someone(), await someone()];
   await aStatement(db, { maker, period: "1805-07" });
   await db.shareAsk.create({ data: { studioUserId: other, askedAt: new Date(), parts: { create: [{ userId: other, percent: 50, answer: "yes", answeredAt: new Date() }, { userId: maker, percent: 50 }] } } });
-  const event = (path: string, production = false) => { const url = new URL(path, "https://test.ruken.invalid"); return { url, request: new Request(url), setHeaders: () => {}, depends: () => {}, parent: async () => ({ languages: ["en"] }), locals: { viewer: { userId: maker, sessionId: "session", name: "Person" }, held: null, root: { auth: { production } } } } as never; };
-  const opened = async (query: string, production = false) => (await asRequest(db, async () => inbox(event("/make/inbox" + query, production))) as { money: { title: string }[] }).money.map(({ title }) => title);
+  const opened = async (query: string, production = false) => (await asRequest(db, async () => inbox(event(maker, "/make/inbox" + query, production))) as { money: { title: string }[] }).money.map(({ title }) => title);
   const [asks, final] = ["Person wants to change shares", "Your July statement is final"], cursor = btoa(`2026-11-09T18:00:00.000Z|${"a".repeat(24)}`).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
   expect([(await opened("")).sort(), await opened("?show=needs"), await opened("?show=news"), await opened("?before=" + cursor), await opened("", true)]).toEqual([[asks, final], [asks], [final], [], []]);
-  const count = async (production = false) => (await asRequest(db, async () => home(event("/studio", production))) as { inboxCount: number }).inboxCount;
+  const count = async (production = false) => (await asRequest(db, async () => home(event(maker, "/studio", production))) as { inboxCount: number }).inboxCount;
   expect([await count(), await count(true)]).toEqual([2, 0]);
   // Once they have looked, only what waits is counted.
   await db.inboxState.create({ data: { userId: maker, studioSeenAt: new Date(), changedAt: new Date() } });

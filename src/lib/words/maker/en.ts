@@ -11,7 +11,7 @@ export const words = {
     needs: (player: string, game: string) => `${player} needs help with ${game}`,
     fixed: (player: string) => `${player} said that fixed it`, line: (text: string, time: string) => `${text} · ${time}`,
     answer: "Answer", empty: "Nothing new", emptyHint: "Checks, reports and reviews show up here.",
-    nomatch: "Try Everything to see the rest of your Studio inbox.", failed: "Your Studio inbox didn't load.",
+    nomatch: "Try Everything to see the rest of your Studio inbox.", failed: "Your Studio inbox didn't load.", moneyFailed: "Some news about your money didn't load.",
     more: "Show more", loading: "Loading", retry: "Try again",
     // What Ruken decided. The keys are the database's ModerationNoticeKind.
     told: {

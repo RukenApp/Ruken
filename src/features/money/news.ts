@@ -13,7 +13,7 @@ export type AskedAbout = { line: StatementPage["lines"][number] } | { name: stri
 type Told =
   | { kind: "final"; statement: string; month: Month; studio: string | null; cents: number }
   | { kind: "paid"; cents: number; way: WayEnd | null }
-  /** Their bank or wallet said no, and `cents` is what they are owed. */
+  /** Their bank or wallet said no, and `cents` is what they are owed: 0 for nothing, and below that when they owe it. */
   | { kind: "no"; cents: number; way: WayEnd["kind"] }
   /** Where their money goes. `now` is null for one that another took the place of since. */
   | { kind: "changed"; now: WayEnd | null }
@@ -24,5 +24,10 @@ type Told =
   | { kind: "shares"; ask: string; name: string | null }
   | { kind: "agreed"; ask: string; studio: string | null; from: Month }
   | { kind: "answer"; statement: string; month: Month; about: AskedAbout };
-/** `id` is the row's own, so nothing is told twice. `fresh`: it came since they last opened the Studio inbox. */
-export type MoneyNews = { id: string; at: Date; fresh: boolean } & Told;
+/**
+ * `id` is the row's own, so nothing is told twice. `at` is null for a tax form: only when it was last looked at is known, and that is no news.
+ * `fresh`: it came since they last opened the Studio inbox.
+ */
+export type MoneyNews = { id: string; at: Date | null; fresh: boolean } & Told;
+/** What there is to tell, and why some of it couldn't be read, for whoever keeps the errors. The rest is told all the same. */
+export interface MoneyTold { news: MoneyNews[]; missed: unknown[] }

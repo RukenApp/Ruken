@@ -8,7 +8,8 @@
   let { data }: PageProps = $props();
   const marked = new SvelteSet<string>();
   $effect(() => {
-    const at = data.inbox?.asOf;
+    // What didn't load wasn't seen, so it is still new the next time.
+    const at = data.moneyFailed ? undefined : data.inbox?.asOf;
     if (at && !marked.has(at)) return afterVisiblePaint(() => {
       marked.add(at);
       void markInboxSeen(at, true);
@@ -17,5 +18,5 @@
 </script>
 
 <svelte:head><title>{data.title}</title><meta name="robots" content="noindex" /></svelte:head>
-<StudioInbox inbox={data.inbox} money={data.money} show={data.show} onretry={() => invalidate("studio:inbox")}
+<StudioInbox inbox={data.inbox} money={data.money} moneyFailed={data.moneyFailed} show={data.show} onretry={() => invalidate("studio:inbox")}
   onfilter={show => goto(resolve(`/make/inbox?show=${show}`))} />
