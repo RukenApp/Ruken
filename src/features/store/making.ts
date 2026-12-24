@@ -69,9 +69,12 @@ function dayNeedsPass(said: Partial<ExtraAnswers>, kind: ExtraAnswers["kind"]) {
   if (said.lastDay && (said.kind ?? kind) !== "pass") throw new GameError(w.wrong.kind);
 }
 
+const same = (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other);
+
 /**
  * Changes what the maker is working on, or starts a change beside the accepted extra, from what players see and its version.
- * Players keep the accepted one until a person accepts the change. Answers the extra's id and a picture whose file can go.
+ * Players keep the accepted one until a person accepts the change. One put back to what players have is no change any more, so it
+ * goes. Answers the extra's id and a picture whose file can go.
  */
 async function change(extras: ExtraStore, which: Which, said: Partial<ExtraAnswers>) {
   const { extra, draft } = await extras.extraBy(which), was = draft ?? extra;
@@ -83,14 +86,14 @@ async function change(extras: ExtraStore, which: Which, said: Partial<ExtraAnswe
   const answers = unsent && (said.code || (said.name && (!draft.code || draft.code === codeFrom(draft.name ?? ""))))
     ? { ...said, code: await codeFor(extras, said, draft.id) } : said;
   // Only what differs from what is there. When nothing does, one that waits goes on waiting. Written out, two dates of one day are equal.
-  const next = Object.fromEntries(Object.entries(answers).filter(([part, answer]) =>
-    JSON.stringify(answer) !== JSON.stringify(was[part as keyof ExtraAnswers]))) as Partial<ExtraAnswers>;
+  const next = Object.fromEntries(Object.entries(answers).filter(([part, answer]) => !same(answer, was[part as keyof ExtraAnswers]))) as Partial<ExtraAnswers>;
   if (!Object.keys(next).length) return { id: extra?.id ?? was.id, unused: null };
-  if (draft) await extras.saveDraft(draft.id, next);
-  else if (extra) {
-    const { id: extraId, code, kind, name, says, priceCents, pictureKey, lastDay, version } = extra;
-    await extras.addDraft({ extraId, code, kind, name, says, priceCents, pictureKey, lastDay, version, ...next });
-  }
+  if (extra) {
+    const { id: extraId, code, kind, name, says, priceCents, pictureKey, lastDay, version } = extra, out = { code, kind, name, says, priceCents, pictureKey, lastDay };
+    if (!draft) await extras.addDraft({ extraId, version, ...out, ...next });
+    else if (Object.entries(out).every(([part, answer]) => same(answer, { ...draft, ...next }[part as keyof ExtraAnswers]))) await extras.dropDraft(draft.id);
+    else await extras.saveDraft(draft.id, next);
+  } else await extras.saveDraft(was.id, next);
   const old = said.pictureKey === undefined ? null : was.pictureKey;
   return { id: extra?.id ?? was.id, unused: old && await extras.pictureIsFree(old) ? old : null };
 }

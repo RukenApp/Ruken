@@ -42,7 +42,7 @@ async function codeFor(kept: AchievementStore, { title = "", code = codeFrom(tit
 
 /**
  * Changes what the maker is working on, or starts a change beside the achievement that is out. Players keep that one until a
- * person accepts the change. Answers the achievement's id.
+ * person accepts the change. One put back to what players have is no change any more, so it goes. Answers the achievement's id.
  */
 async function change(kept: AchievementStore, which: WhichAchievement, said: Partial<AchievementAnswers>) {
   const { listed, draft } = await kept.achievementBy(which), was = listed ?? draft;
@@ -56,11 +56,12 @@ async function change(kept: AchievementStore, which: WhichAchievement, said: Par
   // Only what differs from what is there. When nothing does, one that waits goes on waiting.
   const next = Object.fromEntries(Object.entries(answers).filter(([part, answer]) => answer !== now[part as keyof AchievementAnswers])) as Partial<AchievementAnswers>;
   if (!Object.keys(next).length) return was.id;
-  if (draft) await kept.saveDraft(draft.id, next);
-  else if (listed) {
-    const { id: achievementId, code, title, description, hidden } = listed;
-    await kept.addDraft({ achievementId, code, title, description, hidden, ...next });
-  }
+  if (listed) {
+    const { id: achievementId, code, title, description, hidden } = listed, out = { code, title, description, hidden };
+    if (!draft) await kept.addDraft({ achievementId, ...out, ...next });
+    else if (Object.entries(out).every(([part, answer]) => answer === { ...draft, ...next }[part as keyof AchievementAnswers])) await kept.dropDraft(draft.id);
+    else await kept.saveDraft(draft.id, next);
+  } else await kept.saveDraft(was.id, next);
   return was.id;
 }
 

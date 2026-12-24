@@ -176,8 +176,11 @@ test("once a picture is saved or removed there is nothing to cancel, so the butt
   // The button that was pressed is gone.
   await expect(heading).toBeFocused();
   await open(page, "question what players get, changing it");
+  await page.getByRole("button", { name: "Change the picture" }).focus();
   await page.locator("input[type=file]").setInputFiles({ name: "moss.png", mimeType: "image/png", buffer: Buffer.from("moss") });
   await expect(leave).toHaveText("Back");
+  // The button is still there, but it was shut away while the picture was on its way.
+  await expect(heading).toBeFocused();
 });
 
 test("a name that makes no code asks for one, and any other doesn't", async ({ page }) => {
