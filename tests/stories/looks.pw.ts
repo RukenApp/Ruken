@@ -413,6 +413,13 @@ test("the menu bar on a computer shows the short mark R, over a clip and on a so
   for (const name of ["MenuBar, over a clip", "MenuBar, feed lit"]) {
     await open(page, name);
     await expect(page.locator(".mark .wordmark"), name).toHaveText("R");
+    // It leads to the front page, and stands as clear of the bar's edge as any button.
+    const mark = page.getByRole("navigation").getByRole("link", { name: "Ruken", exact: true });
+    await expect(mark, name).toHaveAttribute("href", "/?home");
+    const [link, letter] = [await mark.boundingBox(), await page.locator(".mark .wordmark").boundingBox()];
+    expect(link!.width, name).toBeGreaterThanOrEqual(44);
+    expect(link!.height, name).toBeGreaterThanOrEqual(44);
+    expect(letter!.x - link!.x, name).toBeGreaterThanOrEqual(12);
   }
 });
 
