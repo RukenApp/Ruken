@@ -64,7 +64,7 @@
     return (lists[0] ?? []).filter(({ value, title }) => lists.every(list => list.some(reason => reason.value === value && reason.title === title)));
   }
   const title = ({ title }: ReportRow) => typeof title === "string" ? title : staff.stars(title.stars);
-  function line(row: ReportRow) {
+  function about(row: ReportRow) {
     const { taken } = row;
     return [w.kinds[row.kind], row.about, staff.count(row.count), w.waiting(age(row.since, view.now, locale)), row.own && w.own,
       taken && (taken.you ? w.taken : w.looking(taken.name ?? shell.left))].filter(Boolean).join(" · ");
@@ -162,7 +162,9 @@
           </button>
         {/if}
         <div id={uid + key}>
-          <Row title={title(row)} line={line(row)} value={row.seen && w.states[row.seen]} onclick={() => visit(address(row))} />
+          <Row title={title(row)} onclick={() => visit(address(row))}>
+            {#snippet line()}{#if row.seen}<b>{w.states[row.seen]}</b>{/if}{(row.seen ? " · " : "") + about(row)}{/snippet}
+          </Row>
           {#if result && notes[result]}<p role="alert">{notes[result]}</p>{/if}
         </div>
       </article>
@@ -205,6 +207,7 @@
   article { display: flex; align-items: center; padding: var(--space-1) var(--space-2); border-radius: var(--radius-field); background: var(--felt-raised); }
   article > div { flex: 1; min-width: 0; }
   article :global(.row) { border-top: 0; }
+  article b { color: var(--chalk); font-weight: var(--weight-strong); }
   article p { padding: 0 var(--space-2) var(--space-3); }
   .pick { display: grid; place-items: center; flex: none; width: var(--target); height: var(--target); padding: 0; border: 0; border-radius: var(--radius-field); background: none; color: var(--chalk); cursor: pointer; }
   .pick span { display: grid; place-items: center; width: var(--space-6); height: var(--space-6); border: var(--line) solid var(--sage); border-radius: var(--radius-box); }
