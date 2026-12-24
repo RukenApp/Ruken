@@ -63,7 +63,7 @@
   }
 </script>
 
-{#snippet list(rows: ReturnType<typeof partsOf>)}
+{#snippet list(rows: readonly ReturnType<typeof partsOf>[number][])}
   {#each rows as { part, label, value } (part)}
     <div class="row" data-part={part}>
       <div class="group">
