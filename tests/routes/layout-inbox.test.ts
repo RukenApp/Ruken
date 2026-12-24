@@ -29,7 +29,7 @@ test("a visitor gets no dot without an inbox query", async () => {
 test("the bell counts notices for this viewer at the configured opening", async () => {
   using count = spyOn(inbox, "inboxNew").mockResolvedValue(3);
   expect(await layout(member)).toMatchObject({ inboxNew: 3 });
-  expect(count).toHaveBeenCalledWith(member, { opensAt });
+  expect(count).toHaveBeenCalledWith(member, { opensAt, production: false });
 });
 
 test("a page knows whose events a no deletes without their id, and of none while Ruken keeps none", async () => {
