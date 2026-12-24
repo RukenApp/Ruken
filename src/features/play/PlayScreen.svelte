@@ -153,10 +153,11 @@
         {onready} onearn={reports?.earn} onloaded={() => { loaded = true; start(); }} onfailed={fail} />
     {/key}
   {/if}
-  {#if PlayNote}
-    <!-- It stands before the tab, which is drawn over it. -->
-    <PlayNote {note} stays={!!sample?.note} ongone={() => { notes = notes.slice(1); }} />
-  {/if}
+  <!-- Here from the start and empty: a screen reader says only what comes into a line it knows. It stands before the tab, which is
+       drawn over the note. -->
+  <div role="status">
+    {#if PlayNote}<PlayNote {note} stays={!!sample?.note} ongone={() => { notes = notes.slice(1); }} />{/if}
+  </div>
   {#if now === "playing"}
     <EdgeTab bind:this={tab} initial={sample?.place} dragging={sample?.dragging} onopen={open} />
   {:else if now === "paused"}

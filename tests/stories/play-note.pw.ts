@@ -54,10 +54,23 @@ test("two notes wait their turn", async ({ page }) => {
   await waitForState(note, "hidden");
 });
 
+test("the first note comes into a line that was there before it, empty, while the game is played", async ({ page }) => {
+  const note = await open(page, "ach later"), says = page.locator("[data-play-screen] > [role=status]");
+  await waitForState(page.locator("[data-play-screen]"), "playing");
+  await expect(says).toHaveCount(1);
+  await expect(says).toBeEmpty();
+  await expect(note).toHaveCount(0);
+  await says.evaluate(el => { el.dataset.known = "yes"; });
+  await page.evaluate(() => window.dispatchEvent(new Event("story-earns")));
+  await expect(says).toContainText("Coin keeper");
+  // The same element, and the only one that speaks.
+  await expect(says).toHaveAttribute("data-known", "yes");
+  await expect(says.locator("[role], [aria-live]")).toHaveCount(0);
+});
+
 test("a note that comes while the game is paused waits, and is read out once", async ({ page }) => {
   await page.clock.install();
   const note = await open(page, "ach held");
-  // Its empty line is there first, which is what makes a screen reader say what comes into it.
   await waitForState(note, "hidden");
   await expect(note).toHaveText("");
   await note.evaluate(el => {
