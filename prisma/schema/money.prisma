@@ -468,22 +468,23 @@ model MoneyDispute {
   @@index([state, respondBy])
 }
 
-/// One comparison of a month with the provider: what each says is held, what waits for its fee, and which payouts were taken as gone
+/// One comparison of a month with the provider: what each says is held, the price of the payments and of the refunds that wait for their fee, and which payouts were taken as gone
 /// or as back. `entries` counts the month's entries, so one that comes in later shows. Added, never changed or deleted, as MoneyIn is.
 /// SQL: CHECK "MonthCheck_agrees_check" (one that lists a difference doesn't agree).
 model MonthCheck {
-  id           String   @id @default(cuid(2))
-  period       String
-  oursCents    BigInt
-  theirsCents  BigInt
-  waitingCents BigInt
-  goneCents    BigInt
-  backCents    BigInt
-  entries      Int
-  differences  Json
-  agrees       Boolean
-  byId         String?
-  at           DateTime @db.Timestamptz
+  id               String   @id @default(cuid(2))
+  period           String
+  oursCents        BigInt
+  theirsCents      BigInt
+  waitingCents     BigInt
+  waitingBackCents BigInt
+  goneCents        BigInt
+  backCents        BigInt
+  entries          Int
+  differences      Json
+  agrees           Boolean
+  byId             String?
+  at               DateTime @db.Timestamptz
 
   @@index([period, at])
 }
