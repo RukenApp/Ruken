@@ -13,8 +13,9 @@ import { params } from "../../../src/params/index.ts";
 
 it("registers exactly the public answers and four topics", async () => {
   // `mpaid` is no public answer until somebody can be paid.
-  expect([...articleIds].sort()).toEqual([...articles, "mpaid"].sort());
-  expect(Object.keys(words.answers).sort()).toEqual([...articles, "mpaid"].sort());
+  const all: string[] = [...articles, "mpaid"].sort(), registered: string[] = [...articleIds].sort();
+  expect(registered).toEqual(all);
+  expect(Object.keys(words.answers).sort()).toEqual(all);
   expect(topicIds).toEqual(topics);
   expect(topics).toEqual(["signing-in", "playing", "buying", "making"]);
   expect(featured.length).toBeLessThanOrEqual(5);
