@@ -10,7 +10,7 @@ import { isListed, payState, unconfirmed, wayFor, type Payee, type PayState, typ
 import { isAmount, RUKEN } from "../cash-out.ts";
 import type { Payouts, Way } from "../ports.ts";
 import { shareOut } from "../sums.ts";
-import { anyOdd, CashOutRefused, cashOutStops, readyNow, rukenWay, type HeldReady } from "./cash-out.ts";
+import { CashOutRefused, cashOutStops, oddPayouts, readyNow, rukenWay, type HeldReady } from "./cash-out.ts";
 import { inLedger, openMonth, postEntry, type LedgerLine, type LedgerTx } from "./ledger.ts";
 import { splitsOf } from "./shares.ts";
 import { markWay } from "./ways.ts";
@@ -260,11 +260,12 @@ export async function approveCashOut(tx: LedgerTx, askId: string, by: { userId: 
 
 /**
  * Ends a list that is asked or approved, so a new one can be made at once: Stop, by the list's id, or a No or a take-back, by its ask's.
- * What wasn't sent never is. `sending` is how many were on their way already and can't be called back.
+ * What wasn't sent never is. `sending` is how many were on their way already and can't be called back. A cash-out is one payout, so once that is on its way there is nothing to stop.
  */
 export async function stopPayday(tx: LedgerTx, which: { id: string } | { askId: string }, why: string, byId: string, clock: Clock = systemClock): Promise<{ leftOut: number; sending: number }> {
-  const run = await tx.payRun.findFirst({ where: "id" in which ? { kind: "makers", ...which } : which });
+  const run = await tx.payRun.findFirst({ where: which });
   if (run?.state !== "asked" && run?.state !== "approved") throw new PaydayRefused("over");
+  if (run.kind === "ruken" && !await tx.payout.count({ where: { runId: run.id, state: "ready" } })) throw new PaydayRefused("over");
   return endRun(tx, run, why, byId, new Date(clock.epochMs()));
 }
 
@@ -448,6 +449,7 @@ const placeOf = (way: { token: string | null; address: string | null; network: s
  * they are owed stays theirs. They get what they are still owed and never more than the list said.
  *
  * A cash-out goes whole or not at all. `asks`: the provider has to say first what it holds, and `heard` is its answer. `left_out` is also when less is ready by then, or the owner chose another place.
+ * It `waits` for as long as the provider answers about another payout.
  */
 export const setAside = (id: string, clock: Clock = systemClock, heard?: HeldReady): Promise<ToSend | "waits" | "left_out" | "asks"> => inLedger(async tx => {
   const { userId, wayId, state, cents: listed, run } = await holdPayout(tx, id), now = new Date(clock.epochMs());
@@ -483,7 +485,7 @@ export const setAside = (id: string, clock: Clock = systemClock, heard?: HeldRea
 
 /** Where one goes that may be sent again, or null when it may go there no more. */
 async function placeAgain(tx: LedgerTx, userId: string | null, wayId: string): Promise<Way | null> {
-  if (!userId) return await anyOdd(tx) ? null : rukenWay(tx, wayId);
+  if (!userId) return (await oddPayouts(tx)).length ? null : rukenWay(tx, wayId);
   const way = await tx.payoutWay.findFirst({ where: { id: wayId, userId }, select: { token: true, address: true, network: true, refusedAt: true, confirmAskedAt: true, confirmedAt: true } });
   return way && !way.refusedAt && !unconfirmed(way) ? placeOf(way) : null;
 }

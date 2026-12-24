@@ -1,6 +1,6 @@
 import { prisma } from "../../../lib/server/db.ts";
 import { Prisma, type PayRunState, type PayoutState, type PayoutWayKind } from "../../../lib/server/generated/prisma/client.ts";
-import { rukenReady, type RukenBooks, type RukenReady, type Reserve } from "../cash-out.ts";
+import { FIRST_FEE_CENTS, rukenReady, type RukenBooks, type RukenReady, type Reserve } from "../cash-out.ts";
 import type { Way } from "../ports.ts";
 import type { LedgerTx } from "./ledger.ts";
 import { notSaved } from "./ways.ts";
@@ -12,33 +12,40 @@ import { notSaved } from "./ways.ts";
 const MAKERS = Prisma.sql`("account" LIKE 'studios:%' OR "account" LIKE 'pool:premium:%' OR "account" LIKE 'maker:%' OR "account" LIKE 'held:%')`;
 /**
  * Everything the sum needs, in one statement, so a payment that is posted meanwhile is in all of it or in none. Each account that is someone else's counts by itself and never below zero. A
- * studio that lost money in a month that isn't final hides behind the others in that month's one account, so what it lost is added again: the others are still owed all of theirs.
+ * studio that lost money in a month that isn't final hides behind the others in that month's one account, so what it lost is put back there first: the others are still owed all of theirs.
+ * What it lost, and whoever is below zero, is `owing`. A closed account counts like any other, whether it is owed something or owes.
+ *
+ * `fees` is for this cash-out, for everyone who is owed, on a list or not, and for each payout that was sent and has no fee in the books yet.
  */
 export async function rukenBooks(tx: LedgerTx = prisma()): Promise<RukenBooks> {
   const [row] = await tx.$queryRaw<{ [part in keyof RukenBooks]: bigint }[]>(Prisma.sql`
     WITH line AS (
       SELECT l."account", l."amount", e."period", coalesce(p."state" = 'final', false) AS "final",
-        l."account" LIKE 'platform:revenue:%' AS "revenue", l."account" = 'platform:costs' AS "cost"
+        l."account" LIKE 'platform:revenue:%' AS "revenue", l."account" = 'platform:costs' AS "cost", e."kind" = 'payout_cost' AS "fee"
       FROM "JournalLine" l JOIN "JournalEntry" e ON e."id" = l."entryId" LEFT JOIN "LedgerPeriod" p ON p."period" = e."period"
-    ), owed AS (
-      SELECT "account", greatest(-sum("amount"), 0) AS "cents" FROM line WHERE ${MAKERS} OR "account" IN ('tax:owed', 'membership:later', 'payouts:sending') GROUP BY "account"
     ), open AS (
       SELECT greatest(sum("amount"), 0) AS "cents" FROM line WHERE NOT "final" AND ("revenue" OR "cost") GROUP BY "period"
     ), below AS (
-      SELECT -sum(made."cents") AS "cents" FROM (
+      SELECT 'studios:' || made."month" AS "account", -sum(made."cents") AS "cents" FROM (
         SELECT "makerUserId" AS "studio", "period" AS "month", "makersCents" AS "cents" FROM "MoneyIn"
         UNION ALL SELECT "makerUserId", "period", "cents" FROM "StudioLine"
       ) made WHERE made."studio" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "LedgerPeriod" p WHERE p."period" = made."month" AND p."state" = 'final')
       GROUP BY made."studio", made."month" HAVING sum(made."cents") < 0
+    ), owed AS (
+      SELECT one."account", greatest(sum(one."cents"), 0) AS "cents", greatest(-sum(one."cents"), 0) AS "owing" FROM (SELECT "account", -"amount" AS "cents" FROM line UNION ALL SELECT "account", "cents" FROM below) one
+      WHERE ${MAKERS} OR "account" IN ('tax:owed', 'membership:later', 'payouts:sending') GROUP BY one."account"
     )
     SELECT coalesce((SELECT -sum("amount") FROM line WHERE "final" AND "revenue"), 0)::bigint AS "earned",
       coalesce((SELECT sum("amount") FROM line WHERE "final" AND "cost"), 0)::bigint AS "spent",
       coalesce((SELECT sum("cents") FROM open), 0)::bigint AS "lost",
       coalesce((SELECT sum("amount") FROM line WHERE "account" = 'platform:drawn'), 0)::bigint AS "drawn",
+      (coalesce((SELECT sum("owing") FROM owed WHERE ${MAKERS}), 0) + coalesce((SELECT sum("cents") FROM below), 0))::bigint AS "owing",
       coalesce((SELECT sum("amount") FROM line WHERE "account" = 'coinflow:held'), 0)::bigint AS "held",
-      (coalesce((SELECT sum("cents") FROM owed WHERE ${MAKERS}), 0) + coalesce((SELECT sum("cents") FROM below), 0))::bigint AS "makers",
+      coalesce((SELECT sum("cents") FROM owed WHERE ${MAKERS}), 0)::bigint AS "makers",
       coalesce((SELECT "cents" FROM owed WHERE "account" = 'membership:later'), 0)::bigint AS "later",
-      coalesce((SELECT sum("cents") FROM owed WHERE "account" IN ('tax:owed', 'payouts:sending')), 0)::bigint AS "rest"`);
+      coalesce((SELECT sum("cents") FROM owed WHERE "account" IN ('tax:owed', 'payouts:sending')), 0)::bigint AS "rest",
+      (coalesce((SELECT max("amount") FROM line WHERE "fee" AND "cost"), ${FIRST_FEE_CENTS}::bigint) * (1 + (SELECT count(*) FROM owed WHERE "account" LIKE 'maker:%' AND "cents" > 0)
+        + (SELECT count(*) FROM "Payout" p WHERE p."state" IN ('sending', 'sent') AND NOT EXISTS (SELECT 1 FROM "JournalEntry" e WHERE e."idempotencyKey" = 'payout:' || p."id" || ':cost'))))::bigint AS "fees"`);
   return row!;
 }
 
@@ -97,19 +104,25 @@ export class CashOutRefused extends Error {
 /** What the provider holds ready for Ruken, less what it will still bill, and when it said so. */
 export interface HeldReady { readyCents: number; heardAt: Date }
 
-/** Whether the last search for some payout answered with another payout's number. Until that is explained, nobody knows what the provider sent and to whom. */
-export async function anyOdd(tx: LedgerTx): Promise<boolean> {
-  const [row] = await tx.$queryRaw<{ odd: boolean }[]>`
-    SELECT EXISTS (SELECT 1 FROM "PayoutCall" was WHERE was."what" = 'find' AND was."answer" LIKE 'another:%' AND NOT EXISTS (
-      SELECT 1 FROM "PayoutCall" later WHERE later."payoutId" = was."payoutId" AND later."what" = 'find' AND later."answer" <> 'down' AND later."at" > was."at")) AS "odd"`;
-  return row!.odd;
-}
-/** What stops this much from going there, or null. It is asked before a cash-out is asked for, with the yes, and right before it is sent. */
+/**
+ * Each payout the provider answered about with another payout's number, the oldest first. Until a search explains it, nobody knows what the provider sent and to whom. For one that is `sending` that can be
+ * the answer to a send or to a search, and a search that explains it moves it on, so while it is `sending` it isn't explained. For any other the last search counts. `own` is a cash-out by Ruken.
+ */
+export const oddPayouts = (tx: LedgerTx = prisma()): Promise<{ id: string; own: boolean }[]> => tx.$queryRaw<{ id: string; own: boolean }[]>`
+  SELECT p."id", p."userId" IS NULL AS "own" FROM "Payout" p
+  WHERE EXISTS (SELECT 1 FROM "PayoutCall" was WHERE was."payoutId" = p."id" AND was."what" = 'find' AND was."answer" LIKE 'another:%' AND NOT EXISTS (
+      SELECT 1 FROM "PayoutCall" later WHERE later."payoutId" = p."id" AND later."what" = 'find' AND later."answer" <> 'down' AND later."at" > was."at"))
+    OR p."state" = 'sending' AND EXISTS (SELECT 1 FROM "PayoutCall" said WHERE said."payoutId" = p."id" AND (said."what" = 'send' AND said."answer" LIKE 'sent:%' OR said."what" = 'find' AND said."answer" LIKE 'another:%'))
+  ORDER BY p."createdAt", p."id"`;
+/**
+ * What stops this much from going there, or null. It is asked before a cash-out is asked for, with the yes, and right before it is sent. An odd answer comes last: one that couldn't go
+ * anyway ends at once, and doesn't wait for the provider to explain itself.
+ */
 export async function cashOutStops(tx: LedgerTx, { cents, wayId }: { cents: number; wayId: string }, heardCents: bigint | null): Promise<CashOutRefused | null> {
-  if (await anyOdd(tx)) return new CashOutRefused("odd");
   if (!await rukenWay(tx, wayId)) return new CashOutRefused("way");
   const { ready: { readyCents } } = await readyNow(tx, heardCents);
-  return readyCents < BigInt(cents) ? new CashOutRefused("less", readyCents) : null;
+  if (readyCents < BigInt(cents)) return new CashOutRefused("less", readyCents);
+  return (await oddPayouts(tx)).length ? new CashOutRefused("odd") : null;
 }
 
 /** The same of the one that waits for its second yes, by its ask. */
