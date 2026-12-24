@@ -8,10 +8,20 @@ import { RULES } from "../rules.ts";
 import { settledOf } from "./fixes.ts";
 import { CUSTODIAN, doesNotFit, nextToClose, notOlder, nothingYet, UNPOSTED, type Counted, type MoneyDay } from "./incoming.ts";
 import { ENTRY_KEYS, inLedger, type LedgerTx } from "./ledger.ts";
-import { daysMissing } from "./play-days.ts";
 
 // A month closes, it is compared with the provider, and what its pool is shared by. A closed month is never opened again and nothing
 // is dated into it any more, so what is read here for a closed month stays the same from its check until it is final.
+
+/** The days before `end` that play wasn't added up for, from `start` on, or from the day of the first membership payment when that is later. */
+export async function daysMissing(tx: LedgerTx, start: Day | null, end: Day): Promise<Day[]> {
+  const { _min: { paidAt } } = await tx.membershipCharge.aggregate({ _min: { paidAt: true } });
+  if (!paidAt) return [];
+  const first = chicagoDayOf(paidAt.getTime()), from = start && start > first ? start : first, missing: Day[] = [];
+  const done = await tx.playDayRun.findMany({ where: { day: { gte: new Date(from), lt: new Date(end) } }, select: { day: true } });
+  const had = new Set(done.map(({ day }) => day.toISOString().slice(0, 10)));
+  for (let day = from; day < end; day = addDays(day, 1)) if (!had.has(day)) missing.push(day);
+  return missing;
+}
 
 /** Closes every month whose 8th has come, in order. One that has to wait holds up every month after it. */
 export async function closeMonths(day: MoneyDay): Promise<Counted> {

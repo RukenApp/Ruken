@@ -17,7 +17,9 @@ import { splitsOf } from "./shares.ts";
 export type FinalProblem = "open" | "earlier" | "early" | "unchecked" | "differs" | "moved";
 export class FinalRefused extends Error {
   override readonly name = "FinalRefused";
-  constructor(readonly problem: FinalProblem) { super(problem); }
+  // Written out, as in FixRefused, for the preview's seed.
+  readonly problem: FinalProblem;
+  constructor(problem: FinalProblem) { super(problem); this.problem = problem; }
 }
 /** A month's statements aren't what was shared out, or something is left of it. Nothing of it is kept, and a person has to look. */
 export class MonthDoesNotAddUp extends Error {
