@@ -378,8 +378,8 @@ test("a screen reader's press is heard after a finger that went down too early",
       await stopClock(page);
       await ask("frog-island");
       await expect(screen(page)).toHaveAttribute("data-buying", "resting");
-      const box = (await apple.boundingBox())!;
-      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      // Hovering waits until the card has risen. A finger that comes down where the button was a moment ago lands on another.
+      await apple.hover();
       await page.mouse.down();
       await page.clock.runFor(1500);
       await expect(screen(page)).toHaveAttribute("data-buying", "open");
