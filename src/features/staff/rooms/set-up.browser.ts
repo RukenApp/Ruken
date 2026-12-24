@@ -18,8 +18,10 @@ export type SwitchKey = keyof StaffWords["setUp"]["switches"];
 export interface SwitchRow { name: SwitchKey; /** Who turned it off, when and why, or null while it is on. */ off: { at: string; by: string | null; why: string } | null }
 export interface SetUpView {
   up: UpView; switches: SwitchRow[];
-  /** Somebody asks for new sign-ups to come back, which takes a second yes. */
-  ask: SwitchAsk | null;
+  /** Somebody asks for a switch to come back on, which takes a second yes. */
+  asks: SwitchAsk[];
+  /** Somebody takes payments for extras here. Without that nobody can buy one, whatever the switch says. */
+  sells: boolean;
   /** Nobody else could say yes, so nothing needs a second one. */
   solo: boolean;
 }

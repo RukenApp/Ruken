@@ -5,8 +5,9 @@ import { checkResult, gamePage } from "../../../features/games/games.ts";
 import { countsFor, reportsOpen, saidYesToEvents } from "../../../features/kit/kit.ts";
 import { playtests } from "../../../features/playtest/playtest.ts";
 import { playerFor } from "../../../features/play/play.ts";
-import { ownedCodes, storeOf, storePaymentsOf } from "../../../features/store/store.ts";
+import { ownedCodes, storeOf } from "../../../features/store/store.ts";
 import { pickStoreWords } from "../../../lib/words/store/index.ts";
+import { buyingOf } from "../../api/buying.server.ts";
 import type { PageServerLoad } from "./$types";
 
 /** The longest a game waits for what its player owns and for its store. */
@@ -37,8 +38,7 @@ export const load: PageServerLoad = async ({ locals, params, url, parent, setHea
     const owns = async () => viewer ? ownedCodes(viewer.userId, play.game.id) : [];
     const [had, store] = await Promise.all([
       soon(owns().catch(owns)).catch(missed),
-      // Ruken's own switch for buying comes with Unit O.
-      soon((async () => storeOf(slug, viewer, { payments: storePaymentsOf(root), paused: false }))()).catch(missed),
+      soon((async () => storeOf(slug, viewer, buyingOf(root)))()).catch(missed),
     ]);
     const owned = had ?? store?.rows.filter(row => row.owned).map(row => row.code) ?? null;
     // Null is no store. One that couldn't be read may have something. A season that is over is in the store only to say so.

@@ -553,7 +553,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/staff/set-up.pw.ts` › `the owner sets away mode`
 - The Owner room is the Owner's alone: a Lead's ask for a higher AI limit, lost phones nobody else can reset, who does what, and each outside service as set up or not, never with its key. The Desk tells the Owner about staff sign-ins, lock-outs and anyone at 30 looks at personal details in an hour: `tests/features/staff/owner.pg.ts`. A Lead's ask is held by `tests/features/staff/our-ai.pg.ts`, and giving a room by `tests/stories/owner.pw.ts`.
 - `tests/journeys/staff/set-up.pw.ts` › `a Lead turns the AI game checker off and on again`
-- Set up turns joining, sending games, the AI game checker, the AI's send-backs and its hiding of reported posts off for everyone with a reason, and back on with one more press. Joining comes back only with a second yes, asked for in Set up and answered there or on the Desk: `tests/features/staff/switches.pg.ts` and `tests/stories/set-up.pw.ts`.
+- Set up turns joining, sending games, the AI game checker, the AI's send-backs and its hiding of reported posts off for everyone with a reason, and back on with one more press. Joining, and buying since Slice 9, come back only with a second yes, asked for in Set up and answered there or on the Desk: `tests/features/staff/switches.pg.ts` and `tests/stories/set-up.pw.ts`.
 - With joining off, the sign-up card says so, for someone who has their code too. With new games off, nobody sends a game or a new version from Studio, the API, `npx ruken` or an AI tool, and a send that is still fetching files stops too: `tests/features/staff/switches.pg.ts`, `tests/features/gamefiles/pull.pg.ts` and `tests/api/v1-cli.pg.ts`. An unchanged game can still be put back, and a maker can still ask us to look again.
 - Is everything working says how each part of Ruken is by the kind of service that answers, and never a key: `tests/features/staff/ask-rooms.test.ts`.
 
@@ -686,6 +686,12 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - What the server takes and what a maker reads of it is in `tests/features/kit/signals.pg.ts`: a person's best value, also of many at once; an event for each person and Chicago day, only with that person's own yes; nothing from a test play, or for one the maker never listed or has stopped; 20 a game; and totals only, with `Fewer than 10` for 9 people and a number for 10.
 - Nothing is kept in production until Privacy covers it, and an older yes to the switch doesn't count: `tests/features/kit/covered.test.ts` and `signals.pg.ts`.
 - What the address refuses: `tests/features/kit/reports.test.ts`.
+
+### O1. Buying off for everyone
+
+- No journey: one that turned buying off on the shared preview would stop every purchase beside it. `tests/features/staff/switches.pg.ts` turns it off at its real address, buys nothing, and buys again once a second person said yes, with `404` for whoever hasn't the switch. In production the switch opens nothing.
+- A press that came in before the switch starts no payment after it, and a payment nobody knows about waits and is then taken once: `tests/features/store/buying.pg.ts`.
+- Set up with two asks at once, and what it says where nothing is sold: `tests/stories/set-up.pw.ts`. A store that is opened while buying is off keeps the card of a started payment: `tests/features/store/shop.test.ts` and `store.pg.ts`.
 
 ### I. Membership in Settings
 

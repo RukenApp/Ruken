@@ -3,7 +3,7 @@ import type { Viewer } from "../accounts/accounts.ts";
 import { visibleAges } from "../games/games.ts";
 import { mayPlay } from "../play/play.ts";
 import type { StorePayments } from "./ports.ts";
-import { shelfOf, type Shelf } from "./repository.ts";
+import { shelfOf, type Paused, type Shelf } from "./repository.ts";
 import type { BuyStep, Extra, Store } from "./rows.ts";
 
 export { failedStore, pageOf, tileOf } from "./rows.ts";
@@ -36,14 +36,14 @@ export function buyStep(state: Store["state"], game: Shelf, viewer: Viewer | nul
 
 /**
  * A game's store as one person sees it. Null is no store at all: buying isn't open yet, and then nothing is even read, or
- * this person can't see the game, or the game sells nothing. `paused` is Ruken's own switch for buying.
+ * this person can't see the game, or the game sells nothing. `paused` is Ruken's own switch for buying, read only for a store there is.
  */
-export async function storeOf(slug: string, viewer: Viewer | null, { payments, paused }: { payments: Pick<StorePayments, "name">; paused: boolean },
+export async function storeOf(slug: string, viewer: Viewer | null, { payments, paused }: { payments: Pick<StorePayments, "name">; paused: Paused },
   clock: Clock = systemClock): Promise<Store | null> {
   if (payments.name === "off") return null;
   const game = await shelfOf(slug, viewer?.userId ?? null), now = new Date(clock.epochMs());
   if (!game?.ageRating || !sells(game, now) || !visibleAges(viewer).includes(game.ageRating)) return null;
-  const state = game.storeOff ? "store-off" : paused ? "paused" : "open";
+  const state = game.storeOff ? "store-off" : await paused() ? "paused" : "open";
   // After what is on sale comes what this person owns or has started to pay for, though it was taken out or the store is off, and a
   // season that is over, to say so.
   const sold = game.extras.filter(extra => onSale(extra, game, now));
@@ -53,7 +53,7 @@ export async function storeOf(slug: string, viewer: Viewer | null, { payments, p
     rows: shown.map(extra => ({
       id: extra.id, code: extra.code, kind: extra.kind, name: extra.name, says: extra.says, priceCents: extra.priceCents, version: extra.version,
       picture: extra.pictureKey && "/media/" + extra.pictureKey, lastDay: extra.lastDay, owned: extra.owned, over: isOver(extra, now),
-      paying: paused ? null : extra.paying, pressed: extra.pressed,
+      paying: extra.paying, pressed: extra.pressed,
     })),
   };
 }

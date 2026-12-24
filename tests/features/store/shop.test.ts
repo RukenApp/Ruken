@@ -102,6 +102,9 @@ it("says why nothing can be bought, and draws no Buy", () => {
     expect(page).toMatchObject({ state, heading: "Buying is off for a bit.", once: undefined });
     expect(page.extras.map(one => [one.state, one.action])).toEqual([["price-only", "$2.99"], ["owned", "You have this"]]);
   }
+  // Nobody knows about a payment that was started, so its card can still be opened, at that payment's price.
+  const started = [row("a", { priceCents: 399, version: 2, paying: { version: 1, priceCents: 299 } }), row("b")];
+  expect(pageOf({ state: "paused", step: "none", rows: started }, "Fern", w, "en").extras.map(one => [one.state, one.action])).toEqual([["buy", "Buy · $2.99"], ["price-only", "$2.99"]]);
   const none = { state: "none", heading: "No extras yet", line: "Fern hasn't added any." };
   for (const state of ["open", "paused"] as const)
     expect(pageOf({ state, step: "card", rows: [] }, "Fern", w, "en")).toMatchObject({ ...none, last: undefined });

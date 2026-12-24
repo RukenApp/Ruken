@@ -132,7 +132,7 @@ Only `/feed`, the landing page and the frame have a budget test today.
 | `POST /api/make/[game]/achievements`; `PATCH`, `DELETE …/[award=id]`; `POST …/state` with `retire`, and `send` | the fields of 6.2 | L2; its `/api/v1` twins L1, `send` there M2 |
 | `POST /api/make/[game]/signals`; `DELETE …/[signal=id]` | `{ kind, code, name, lowerIsBetter? }` | N |
 | `POST /api/staff/listings/[listing=id]` | `{ version, decision, reasons?, note? }` | M1 |
-| `POST /api/staff/games/[slug]/store` | `{ off, why? }` | O |
+| `POST /api/staff/games/[slug]/store` | `{ off, why? }` | O2 |
 
 Each `api/make` command has a twin under `/api/v1/games/[game]/`, addressed by the extra's or achievement's code. `[extra=id]`, `[award=id]`, `[signal=id]` and `[listing=id]` use the matcher on `main` (`src/params/id.ts`). `extrastep.ts` and `awardstep.ts` are new matchers. `code` is checked in `src/routes/api/v1/api.server.ts` before a key is read.
 
@@ -153,7 +153,7 @@ Each `api/make` command has a twin under `/api/v1/games/[game]/`, addressed by t
 
 One function, `onSale(extra, game, now)` in `src/features/store/shop.ts`, decides it, and both the read and the purchase call it. The read also shows, after those, what the person owns, even if it was taken out, and a season that is over. On sale means the game is `live` and out, and isn't held by `ruken-custodian` (Ruken's own games, and those of a maker who left); `offAt` is null; the pass's `lastDay` has not ended in Chicago; the game has no `GameStoreOff` row. A read touches `GameExtra`, which holds only what a person at Ruken accepted. A waiting or refused version lives in `ExtraDraft` and is never read for a player.
 
-`storeOf(slug, viewer, { payments, paused })` answers `null` while the payments adapter is `off`, before any query, and for a game that isn't live, isn't out, is held by `ruken-custodian` or is hidden from this person by its age. A game with nothing in its store gets an answer with no rows, which the game page draws as no store and the store page as `No extras yet`. Otherwise it gives `step`, the answer of `buyStep()`, rows of `{ code, id, kind, name, says, picture, priceCents, version, lastDay, owned, over }` and one state for the store: `open`, `paused` (Ruken turned buying off), or `store-off` (this game's store). It uses the game page's own age rule: an 18+ game's extras reach only a grown-up, whose Buy asks for the age check first if they haven't had it, and a 13 to 15 year old never sees a 16+ game's. A block changes nothing here, as on the game page.
+`storeOf(slug, viewer, { payments, paused })`, whose `paused` reads Ruken's switch only for a store there is, answers `null` while the payments adapter is `off`, before any query, and for a game that isn't live, isn't out, is held by `ruken-custodian` or is hidden from this person by its age. A game with nothing in its store gets an answer with no rows, which the game page draws as no store and the store page as `No extras yet`. Otherwise it gives `step`, the answer of `buyStep()`, rows of `{ code, id, kind, name, says, picture, priceCents, version, lastDay, owned, over }` and one state for the store: `open`, `paused` (Ruken turned buying off), or `store-off` (this game's store). It uses the game page's own age rule: an 18+ game's extras reach only a grown-up, whose Buy asks for the age check first if they haven't had it, and a 13 to 15 year old never sees a 16+ game's. A block changes nothing here, as on the game page.
 
 The game page adds one query, in the same `Promise.all` as the reviews and talks slots, and none while the adapter is `off`.
 
@@ -198,7 +198,7 @@ After any of them the person is back at the store with the card open on the same
 - **An extra that changed is shown whole before it can be paid for.** After `changed` the card keeps its old words and price, busy, until the store has been read again, and then shows the new words with the new price. If that read fails or takes longer than any wait, the card says `The store didn't load. Check your Wi-Fi or data, then try again.`, with `Try again` and no way to pay.
 - **A started payment never stands beside words it wasn't started for.** `GameExtra` keeps only today's words, and nothing keeps an older version's. So the card shows the words it already had for that version, or, after a reload, no words but `This extra changed after you started to pay. You pay the price from then.` (proposed words). Its title is the extra's name today. Showing the old words would need a column on `ExtraCheckout`, which Unit A's tables don't have.
 - **Ruken asks for no card details.** Until Coinflow's own form is in, two test cards stand in its place, one that works and one that is turned down, and two buttons stand for the wallet. Only their outcome is sent.
-- **Never say nothing was taken when we don't know.** The drawn line `No connection, so nothing was taken.` shows only when the device was offline before the request left, and no earlier press may have taken the money. The store tells the card of such a press as well: `pressed` is an `open` checkout of today's version, which may be about to start. If the request left and no answer came back, or the answer was a `429`, a `500` or anything else that says nothing of the money, the card is `unsure`. So is one that hears `paused` after such a press, because buying that is off looks at nothing (Unit O keeps this). It says: `We couldn't tell if that went through. Check again to finish it: you won't pay twice.` (proposed words). Its one button is `Check again`; no way to pay is offered beside it. The browser sends no key and has nothing to remember: the server finishes the payment it already started (section 3.4), so the retry says `Frog Island is yours` if the first one landed. The total on an `unsure` card is always the amount that payment was started for.
+- **Never say nothing was taken when we don't know.** The drawn line `No connection, so nothing was taken.` shows only when the device was offline before the request left, and no earlier press may have taken the money. The store tells the card of such a press as well: `pressed` is an `open` checkout of today's version, which may be about to start. If the request left and no answer came back, or the answer was a `429`, a `500` or anything else that says nothing of the money, the card is `unsure`. So is one that hears `paused` after such a press, because buying that is off looks at nothing. It says: `We couldn't tell if that went through. Check again to finish it: you won't pay twice.` (proposed words). Its one button is `Check again`; no way to pay is offered beside it. The browser sends no key and has nothing to remember: the server finishes the payment it already started (section 3.4), so the retry says `Frog Island is yours` if the first one landed. The total on an `unsure` card is always the amount that payment was started for.
 - **Coming back shows the truth of the first payment.** The address keeps `?buy=<code>`, and the store's one query also reads the person's own `paying` checkout, its version and price. So after a reload, or once the card was left, the card opens as `Frog Island is yours` or as `unsure`, never at the ways to pay. A row with such a payment keeps its Buy button, with the started price, though the extra was taken out since.
 
 ### 3.3 The payments port
@@ -229,7 +229,7 @@ export interface StorePayments {
 
 `POST /api/extras/[extra=id]/buy`:
 
-1. **Check.** The strict Origin guard, a signed-in viewer, the shape, and the limit `api:buy:<userId>` (10 a minute). Buying `off` or `paused` ends before the limit is counted, `off` with `404`: no row of any kind is written and no provider is called.
+1. **Check.** The strict Origin guard, a signed-in viewer, the shape, and the limit `api:buy:<userId>` (10 a minute). Buying `off` or `paused` ends before the limit is counted, `off` with `404`: no row of any kind is written and no provider is called. The switch is read again just before a payment starts: a press that came in while buying was on starts nothing once it is off, and hears `paused`, or `unsure` for a payment that had started.
 2. **Open** (one transaction). Lock the buyer's `User` row `FOR UPDATE`, as `complete()` does. Then, in this order:
    - Already owned: answer `yours`.
    - A `paying` checkout for this person and extra: **that one is finished first**, even if the price changed, the extra left the store or the person could no longer start a new purchase. If the request's `version` is not that checkout's, answer `unsure` with its version and price and call nobody, so the card never takes an amount it did not show.
@@ -473,7 +473,7 @@ A Membership row in Settings opens `/settings/membership`.
 
 ## 8. Ruken's side
 
-- **The `buying` switch** joins `/staff/set-up`. Off is one press with a reason; back on needs a second person, through `StaffAsk`, as `#switches` says. The routes read `switches()` and hand the store `paused`; members see `Buying is off for a bit.` It stops every purchase of an extra, a retry of an `unsure` one included; that one waits, and still pays once when buying is back. The card stays `unsure` when a retry hears `paused`; a store that is opened while buying is off reads no started payment, so Unit O decides what it says of one. It does not stop joining the free beta, which buys nothing and has its own switch, `sign_ups`.
+- **The `buying` switch** joins `/staff/set-up`. Off is one press with a reason; back on needs a second person, through `StaffAsk`, as `#switches` says. The routes hand the store `paused`, which reads `switches()` (`src/routes/api/buying.server.ts`); members see `Buying is off for a bit.` It stops every purchase of an extra, a retry of an `unsure` one included; that one waits, and still pays once when buying is back. The card stays `unsure` when a retry hears `paused`; a store that is opened while buying is off still has that payment's button, and its card opens at `unsure`, because nobody may say that nothing was taken. No other extra has a button. Where nobody takes payments, as in production until Gate 3, the switch opens nothing: the adapter stays `off`, no route reads the switch, and Set up says `Nobody can buy extras yet, so this does nothing for now.` It does not stop joining the free beta, which buys nothing and has its own switch, `sign_ups`.
 - **One game's store off**: on the staff's page for a game, `Turn its store off` with a reason, and back on. `GameStoreOff` holds one row while it is off. Players see the extras they own; the maker's Store room says `Your store is off while we look at reports.` Power: `reports`.
 - **The account page** (Slice 8's `AccountPage.svelte`) gains two rows: how many extras the person owns, and the membership's state. The rows come from `ownedExtras()` and `premiumAccess`. The extras' names open with the other personal details, behind its WhyGate. No price or payment is shown; Slice 10's money rooms are for that.
 - Ruken turning buying off by itself when Coinflow stops answering comes with Coinflow (Gate 3).
@@ -668,7 +668,7 @@ Each rule has a mutation that makes it fail.
 | Where | States |
 |---|---|
 | `data-store="tile"`, `"page"` | `ready`, `none` (the page only), `paused`, `store-off`, `failed`; nothing is drawn while buying is `off`, and no tile while there is nothing in it |
-| `data-extra` (one row) | `buy`, `owned`, `season-over`, `price-only` (paused, or the maker's own game) |
+| `data-extra` (one row) | `buy`, `owned`, `season-over`, `price-only` (paused, with no payment started, or the maker's own game) |
 | `BuyCard` | the payment machine's states; `gone` and `paused` stand on a small card of their own |
 | `data-extras` (while playing) | `loading`, `ready`, `failed` |
 | `data-play-note` | `hidden`, `achievement`, `new`, `owned` |
@@ -754,15 +754,17 @@ flowchart TD
   K2 --> L2[L2 An achievement and the kit page: Studio]
   L2 --> M3[M3 The maker's test]
   M3 --> N[N Stats and events]
-  M3 --> O[O Ruken's switches]
-  H --> O
+  G --> O1[O1 Buying off for everyone]
+  M3 --> O2[O2 One game's store off]
+  H --> O2
+  O1 --> O2
   I2 --> P[P Close]
   H --> P
   N --> P
-  O --> P
+  O2 --> P
 ```
 
-**Three lanes.** Lane 1, the player: D → E1 → E2 → G → H. Lane 2, the kit and membership: C → F → I1 → I2, and N once M3 is in. Lane 3, makers and Ruken: J → K1 → L1 → M1 → M2 → K2 → L2 → M3 → O; O also waits for H. A and C come first, then B1 and B2 side by side, and P last. At most three PRs are open at once.
+**Three lanes.** Lane 1, the player: D → E1 → E2 → G → H. Lane 2, the kit and membership: C → F → I1 → I2, and N once M3 is in. Lane 3, makers and Ruken: J → K1 → L1 → M1 → M2 → K2 → L2 → M3 → O2; O2 also waits for H, and O1 needs only G. A and C come first, then B1 and B2 side by side, and P last. At most three PRs are open at once.
 
 **Nothing can be sent before someone can answer it.** `main` deploys by itself, so K1 and L1 ship drafts without `send`. M1 brings the check, proved on the seed's waiting items, and M2 then adds `send` to `/api/v1`, the terminal and MCP. The Studio rooms bring the browser's `send` after that, K2 for extras and L2 for achievements, so their last question works on the day they ship.
 
@@ -783,7 +785,7 @@ The table says whose Slice 8 work each unit stands on, so its builder reads that
 | **K1, L1, M2** | H, E, F | `packages/ruken/`, `src/routes/api/v1/` and the media route |
 | **M1** | C, D, E, I | the shell, the record in `checks`, `CaseScreen.svelte` and `ToCheck.svelte` |
 | **K2, L2, M3, N** | E, F | `src/features/studio/`, `src/routes/make/`, `src/routes/api/make/` |
-| **O** | G, F, L, J | `AccountPage.svelte`; `/staff/set-up` and `switches()` |
+| **O1, O2** | G, F, L, J | `/staff/set-up` and `switches()` for O1; `AccountPage.svelte` for O2 |
 | **P** | M | the seed, `plan.md` and the feature map |
 
 ### The units
@@ -815,7 +817,8 @@ Sizes are changed lines, estimated. No unit goes over about 1,000: one that woul
 | **N1** | `signals.ts`: list, add, stop and `reportedNumbers`; `covered.ts`; the two kinds on `/api/play/report` | F, L1 | 500 | no row in production until Privacy covers it; no row without the yes, or with one from before; 20 a game; 9 people show `Fewer than 10` and 10 a number; the best value under two at once |
 | **N2a** | What a game says as a stat or an event sent from the play page: `sender.ts`, `reporter.ts`, the `signals` kind on `/api/play/report`, and one line each in `GameFrame.svelte` and `PlayScreen.svelte` | N1, G | 500 | the play page's budget; an event whose answer was lost is not sent again; the highest and lowest value kept at the limit; nothing from a test play; journey |
 | **N2** | Adding and stopping them on the kit page and with `ruken kit`; `Most earned`, `Rarest`, stats and events in Numbers; none of it offered while `reportsOpen` says no | N2a, M3 | 600 | parity; journey |
-| **O** | `buying` in `/staff/set-up` with `StaffAsk`, and the routes handing it on; `GameStoreOff` and its press; two rows on the account page | M3, H | 700; switch / one store | off stops a purchase already on the card and a retry; back on needs a second person; `404` without the power |
+| **O1** | `buying` in `/staff/set-up` with `StaffAsk`, and the routes handing it on | G | 400 | off stops a purchase already on the card and a retry; back on needs a second person; `404` without the power; a payment in doubt stays `unsure`; production stays `off` |
+| **O2** | `GameStoreOff` and its press; two rows on the account page | O1, M3, H | 300 | the maker is told; `404` without the power |
 | **P** | The Privacy, switch and Cookies lines of decision 27 with the owner's one legal version, with `COVERED_SINCE` set in the same commit; `features.md` whole; `plan.md` ticks; `map/play.md`, `map/game.md`, `map/studio.md`; the last seed pass; section 13 in full | H, I2, N, O | 500 | every journey on a line; `signed.test.ts` untouched and green; `covered.test.ts` green |
 
 ### File ownership (one owner at a time)
@@ -954,7 +957,7 @@ Turning `buying` off and on is proved in `tests/features/staff/switches.pg.ts` (
 | 479: Studio inbox rows for sales | section 14.2 |
 | 688: Whether extras take real money before public launch | decision 1 |
 
-From Slice 8's section 14.2: the `buying` switch and one game's store off (Unit O); `Refunds` on real tables (Unit I2), with `coinflow` left at Gate 3.
+From Slice 8's section 14.2: the `buying` switch and one game's store off (Units O1 and O2); `Refunds` on real tables (Unit I2), with `coinflow` left at Gate 3.
 
 ### 14.2 Scope rulings: drawn or planned, and not built here
 

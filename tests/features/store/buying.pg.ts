@@ -89,7 +89,7 @@ function bank(hooks: { open?: () => Promise<unknown>; pay?: (event: PaidEvent) =
 type Bank = ReturnType<typeof bank>;
 
 const press = async (who: Viewer, extraId: string, { payments }: Pick<Bank, "payments">, ask: Partial<BuyAsk> = {}, more: Partial<Parameters<typeof buy>[3]> = {}, between?: () => Promise<unknown>) => {
-  const answer = await request(() => buy(who, extraId, { method: "card", token: "yes", version: 1, ...ask }, { payments, paused: false, clock, ...more }), between);
+  const answer = await request(() => buy(who, extraId, { method: "card", token: "yes", version: 1, ...ask }, { payments, paused: async () => false, clock, ...more }), between);
   return typeof answer === "object" && "result" in answer ? answer.result : answer;
 };
 const land = (event: PaidEvent) => request(() => settle(event, "fake", at));
@@ -133,8 +133,26 @@ it("writes nothing and asks nobody while buying is off or paused", async () => {
   const counts = async () => [await db.extraCheckout.count(), await db.extraPurchase.count(), await db.webhookInbox.count(), await db.rateLimit.count()];
   const before = await counts();
   expect(await press(buyer, extra.id, { payments: { ...payments, name: "off" } })).toBe(404);
-  expect(await press(buyer, extra.id, { payments }, {}, { paused: true })).toEqual({ state: "paused" });
+  expect(await press(buyer, extra.id, { payments }, {}, { paused: async () => true })).toEqual({ state: "paused" });
   expect([await counts(), asked]).toEqual([before, []]);
+});
+
+it("starts no payment once buying goes off after the press, and takes one when it is back", async () => {
+  const buyer = await person(), extra = await selling(), { payments, asked, taken } = bank();
+  // It is still on when the press comes in, and off when the payment would start.
+  expect(await press(buyer, extra.id, { payments }, {}, { paused: async tx => !!tx })).toEqual({ state: "paused" });
+  expect([asked, (await checkouts(buyer.userId)).map(({ state }) => state)]).toEqual([[], ["open"]]);
+  expect(await press(buyer, extra.id, { payments })).toEqual({ state: "yours" });
+  expect([taken.length, (await sales(buyer.userId)).length]).toEqual([1, 1]);
+});
+
+it("keeps a payment nobody knows about while buying is off, and finishes that one when it is back", async () => {
+  const buyer = await person(), extra = await selling(), { id } = await asking(buyer, extra.id), { payments, asked, taken } = bank();
+  expect(await press(buyer, extra.id, { payments }, {}, { paused: async () => true })).toEqual({ state: "paused" });
+  expect(await press(buyer, extra.id, { payments }, {}, { paused: async tx => !!tx })).toEqual({ state: "unsure", version: 1, priceCents: 299 });
+  expect([asked, await checkouts(buyer.userId)]).toMatchObject([[], [{ id, state: "paying", attempt: 1 }]]);
+  expect(await press(buyer, extra.id, { payments })).toEqual({ state: "yours" });
+  expect(taken).toEqual([{ key: id + ":1", cents: 299 }]);
 });
 
 it("starts nothing for someone who may not buy, or for what isn't on sale", async () => {

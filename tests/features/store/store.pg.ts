@@ -35,7 +35,7 @@ beforeAll(async () => {
 afterAll(async () => { await logged?.$disconnect(); await database?.stop(); });
 
 const slug = "test-store-frog", id = "seed-store-frog", maker = storeId("maker"), buyer = storeId("buyer");
-const clock = new TestClock("2026-12-20T12:00:00Z"), open = { payments: { name: "fake" as const }, paused: false };
+const clock = new TestClock("2026-12-20T12:00:00Z"), open = { payments: { name: "fake" as const }, paused: async () => false }, paused = async () => true;
 const viewer: Viewer = { userId: buyer, sessionId: "test", name: "Player", handle: null, ageBand: "adult", ageVerified: true, isMember: true, isStaff: false };
 const read = (person: Viewer | null = viewer, options: Parameters<typeof storeOf>[2] = open) => storeOf(slug, person, options, clock);
 const codes = async (person?: Viewer | null) => (await read(person))?.rows.map(row => row.code);
@@ -72,8 +72,8 @@ it("shows a person the payment they started, also once the extra has left the st
   try {
     expect(await paying(viewer)).toEqual({ version: 1, priceCents: 99 });
     expect(await paying(null)).toBeNull();
-    // Nothing can be finished while buying is off for everyone.
-    expect(await paying(viewer, { ...open, paused: true })).toBeNull();
+    // It can't be finished while buying is off for everyone, and is still unknown.
+    expect(await paying(viewer, { ...open, paused })).toEqual({ version: 1, priceCents: 99 });
     await database.prisma.gameExtra.update({ where: hats, data: { offAt: new Date("2026-12-19T12:00:00Z") } });
     expect(await paying(viewer)).toEqual({ version: 1, priceCents: 99 });
     expect(await codes(null)).not.toContain("party-hats");
@@ -156,7 +156,7 @@ it("has no store for a game that left, isn't out yet or is Ruken's own, and what
 }));
 
 it("shows prices and no Buy while buying is paused, and only what you own while this store is off", () => inside(async () => {
-  expect(await read(viewer, { ...open, paused: true })).toMatchObject({ state: "paused", step: "none", rows: [{}, {}, {}, {}] });
+  expect(await read(viewer, { ...open, paused })).toMatchObject({ state: "paused", step: "none", rows: [{}, {}, {}, {}] });
   await database.prisma.gameStoreOff.create({ data: { gameId: id, why: "test", byId: "seed-staff-lead", at: new Date(clock.epochMs()) } });
   try {
     expect(await read()).toMatchObject({ state: "store-off", step: "none", rows: [{ code: "frog-island", owned: true }] });
@@ -200,7 +200,7 @@ it("shows no trace of a store while buying is off, and a game is still told what
     locals: { viewer, consent: { analytics: false }, root: { auth: { production }, privateFeed: () => null } },
   }) as never;
   queries = [];
-  expect(await read(viewer, { payments: { name: "off" }, paused: false })).toBeNull();
+  expect(await read(viewer, { payments: { name: "off" }, paused: async () => { throw new Error("The switch was read"); } })).toBeNull();
   expect(queries).toEqual([]);
 
   const off = await gameLoad(event(true)) as { storeTile: unknown };
@@ -208,8 +208,8 @@ it("shows no trace of a store while buying is off, and a game is still told what
   expect(JSON.stringify(off)).not.toMatch(/priceCents|season-2-pass|Frog Island|\$\d/);
   const refused = await Promise.resolve(storeLoad(event(true))).catch((thrown: unknown) => thrown);
   expect(isHttpError(refused, 404)).toBe(true);
-  // Neither page asked for an extra.
-  expect(queries.filter(query => query.includes('"GameExtra"'))).toEqual([]);
+  // Neither page asked for an extra, or for the switch.
+  expect(queries.filter(query => /"GameExtra"|"StaffSwitch"/.test(query))).toEqual([]);
   expect(await ownedCodes(buyer, id)).toEqual(["frog-island"]);
 
   queries = [];
