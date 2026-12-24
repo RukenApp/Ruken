@@ -1,6 +1,6 @@
 # Terms, Privacy and Cookies: what to read
 
-Written on 2026-12-23. Every change that was waiting for you is here, once. Nothing changes on ruken.io until you say yes. The worst comes first.
+Written on 2026-12-23, last changed on 2026-12-24. Every change that was waiting for you is here, once. Nothing changes on ruken.io until you say yes. The worst comes first.
 
 **"Waits"** means the page would say it before Ruken does it. Each of those lines goes live only with the thing it is about. If that isn't ready, the line comes out.
 
@@ -10,7 +10,7 @@ Written on 2026-12-23. Every change that was waiting for you is here, once. Noth
 
 **When staff took a post down because it may show harm to a child, may its writer still delete it?** Say "keep it" or "let them delete it".
 
-- **We recommend "keep it".** Staff then lock the post instead of only taking it down, and we keep a locked copy for your report and after it. If the writer deletes the post or the account, our copy stays. You said "we lock the file, quarantine, and report" about a picture, and that it is never deleted. This is the same rule for a post.
+- **We recommend "keep it".** Staff then lock the post instead of only taking it down, and they can lock one that is already down. We keep a locked copy for your report and after it. If the writer deletes the post or the account, our copy stays. You said "we lock the file, quarantine, and report" about a picture, and that it is never deleted. This is the same rule for a post.
 - **Until that lock opens, it stays as it is today.** A writer can delete a review, a talk or a reply that staff took down, and then it's gone. So report one as soon as staff tell you.
 - **The lock opens with the line that waits in 5.** That line already says we keep the words when someone deletes them, so "keep it" needs no new words. "Let them delete it" changes that line, and the lock too.
 
@@ -69,7 +69,7 @@ A new part, "How we check what you post", says:
 |---|---|
 | Reviews, answers, talks, replies | We take out phone numbers, emails and birth dates that we find. We send which game it is about, and what the person was answering |
 | Names, lines and links | The AI reads them. It doesn't open links. Links of under-18s aren't sent |
-| Pictures, banners, and the pictures in a game | We send a copy without hidden details. If the person is under 18, we don't send it |
+| Pictures, banners, and the pictures in a game or in its store | We send a copy without hidden details. If the person is under 18, we don't send it |
 | Clips | Soon after someone adds a clip to a game, the AI looks at still pictures from it, and turns what is said into words. If the person is under 18, we don't send it |
 | Questions to a maker | Whatever the person's age, for two things only: harm to a child, and scams |
 | If something looks wrong | A person looks. We may hide it until then. When we hide something a person wrote, we tell them. We don't always tell them why |
@@ -86,7 +86,7 @@ A new part, "How we check what you post", says:
 - **Before:** nothing.
 - **After:** "If a picture or banner could harm a child, we lock it away and may report it to the CyberTipline, as the law asks." Then it lists what we keep: the picture, and the person's name, address on Ruken, phone number, the day they turn 18, country and region, when they joined, the email they pay with, and up to 50 sign-ins. "We keep this after the account is deleted."
 - **After, for a mistake:** "If we locked something by mistake and reported nothing, we clear those details about the person, and our locked copy, 7 days after we find the mistake. We wait longer while something else of theirs, or the same picture, is locked or was reported."
-- **Waits:** the same for a review, an answer, a talk, a reply, a message to a maker, a name, a line about someone, a link, or a clip or picture in a game, when our AI finds it or someone on staff locks it. What our AI finds counts also when it was changed or deleted first. We keep the words or the file, which game it's about, where it was, and what it answered, without the name of whoever wrote that. Until this line is live, staff can't lock these on ruken.io.
+- **Waits:** the same for a review, an answer, a talk, a reply, a message to a maker, a name, a line about someone, a link, or a clip or picture in a game or in its store, when our AI finds it or someone on staff locks it. What our AI finds counts also when it was changed or deleted first. We keep the words or the file, which game it's about, where it was, and what it answered, without the name of whoever wrote that. Until this line is live, staff can't lock these on ruken.io.
 - **Why:** We do this today, and the page doesn't say it. The 7 days are your own answer.
 
 ## 6. What games tell us, and the switch (waits)
@@ -126,6 +126,7 @@ New in the list of what Ruken keeps in the browser, on Cookies and on Privacy: "
 | Before | After | Why |
 |---|---|---|
 | Staff read a question to a maker "only if an answer is reported" | "only if you or the maker report something in it". **Waits:** "or if our AI hides it" | The page was wrong. A maker can report a player's message too, and then staff read it |
+| Nothing on asking about a private message | **Waits:** if someone asks us to look again at a private message we took down, a person at Ruken reads that message again. We keep what they write to us until they delete their account. What we decide stays after that | Nobody can ask about one yet. That opens on the same day as the lock in 5 |
 | Nothing on what we decide | What we did, when and why is kept, also after the account is deleted. Staff can write notes. Our message about it stays 90 days | We do this today |
 | Nothing on closing an account for good | We keep a scrambled copy of its phone number, so it can't join again | We do this today |
 | Nothing on who looks at pictures and links | Pictures show at once, and nobody looks first. We check a link's address against our own rules first | True today. Until the AI is on, it also says we send them to nobody |

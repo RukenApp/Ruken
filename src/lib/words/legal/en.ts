@@ -6,11 +6,13 @@ const pendingMinutes = PENDING_MS / 60000;
 
 // A line under NOT LIVE YET is about code that isn't on main. Before the pages' dates move, that code merges and the mark goes, or the
 // line goes. tests/features/pages/legal-words.test.ts holds the two together. What a mark waits for:
-// - AI checks: Units A to D and H of the AI moderation spec, and its switch. Names and links are Unit F, pictures G, clips J1 and J2,
-//   questions to a maker I, someone in danger M. No line says which posts we hide so far, so a hidden one hints at nothing.
+// - AI checks: Units A to D and H of the AI moderation spec, and its switch. Names and links are Unit F, pictures G, those in a game's
+//   store N, clips J1 and J2, questions to a maker I, someone in danger M. No line says which posts we hide so far, so a hidden one
+//   hints at nothing.
 // - words that could harm a child: Unit H of that spec, the lock button for posts (t3/ai-looks-h6), and the one for messages, names,
-//   lines, links and what is in a game (t3/ai-looks-h17). They wait for no switch: a person can lock these while the AI is off. On
-//   ruken.io that lock stays shut until this line is live.
+//   lines, links and what is in a game (t3/ai-looks-h17) or in its store (t3/ai-looks-h18). They wait for no switch: a person can lock
+//   these while the AI is off. On ruken.io that lock stays shut until this line is live. So does asking us to look again at a private
+//   message, whose own line has the same mark. Both marks go in one commit, which also sets the day in src/lib/server/post-lock.ts.
 // - store: Slice 9's spec, decision 27. COVERED_SINCE is set in the same commit. Deleting what games told us is its Unit N3. From that
 //   day people with an older yes to "Shows what people like" are asked once more (t3/ask-again). An older no stays a no.
 // - deleting an account, leftovers: the purge that also clears a live game's waiting version.
@@ -151,10 +153,12 @@ export const words = {
         "Reports. When you report something, we keep a note of what we decided for 90 days so we can tell you. We never tell anyone who made a report.",
         "When Ruken acts. If we send a game back, take something down, give a warning or pause an account, we keep what we did, when and why. Staff can also write notes about an account. We keep these after an account is deleted. They name the account by a code, and we hide phone numbers, emails and birth dates that staff type.",
         "If we tell you about something we decided, the message stays in your inbox for 90 days. If you ask us to look again, we delete your words with your account.",
+        // NOT LIVE YET (words that could harm a child): nobody can ask about a private message before that
+        "If you ask us to look again at a private message we took down, a person at Ruken reads that message again. We keep what you write to us until you delete your account. What we decide stays after that.",
         "If we close an account for good, we keep a scrambled copy of its phone number, so it can't be used to join again. We keep it after the account is deleted.",
         `Harm to a child. If a picture or banner could harm a child, we lock it away and may report it to the CyberTipline, as the law asks. We keep the picture and who put it up, with their name, address on Ruken, phone number, the day they turn ${ADULT_AGE}, country and region, when they joined, the email they pay with if there is one, and up to 50 sign-ins with the internet address, the kind of device and roughly where. We keep this after the account is deleted.`,
         // NOT LIVE YET (words that could harm a child)
-        "We do the same with other things that could harm a child, even if you change or delete them first: a review, an answer, a talk, a reply, a message to a maker, your name, your line, a link, or a clip or picture in your game. We keep the words or the file, which game it's about, where it was, and what it answered, without the name of whoever wrote that.",
+        "We do the same with other things that could harm a child, even if you change or delete them first: a review, an answer, a talk, a reply, a message to a maker, your name, your line, a link, or a clip or picture in your game or in its store. We keep the words or the file, which game it's about, where it was, and what it answered, without the name of whoever wrote that.",
         "If we locked something by mistake and reported nothing, we clear those details about the person, and our locked copy, 7 days after we find the mistake. We wait longer while something else of theirs, or the same picture, is locked or was reported. After that we keep only a note that it was locked, with a code for the account.",
         // NOT LIVE YET (store)
         "What you buy. We keep what you bought, when, and what it cost. If you delete your account, we keep the sale without your name, so the people who made it can be paid.",
@@ -169,7 +173,7 @@ export const words = {
         // NOT LIVE YET (AI checks, names and links)
         `Your name, your line and your links. The AI reads them too. For a link, it gets the title and the address, and it doesn't open the link. If you're under ${ADULT_AGE}, we don't send your links.`,
         // NOT LIVE YET (AI checks, pictures)
-        `Pictures and banners, and the pictures in your games. We send a copy without hidden details, like where it was taken. If you're under ${ADULT_AGE}, we don't send it.`,
+        `Pictures and banners, and the pictures in your game or in its store. We send a copy without hidden details, like where it was taken. If you're under ${ADULT_AGE}, we don't send it.`,
         // NOT LIVE YET (AI checks, clips)
         `Clips. Soon after you add a clip to a game, the AI looks at still pictures from it, and turns what is said into words. If you're under ${ADULT_AGE}, we don't send it.`,
         // NOT LIVE YET (AI checks, questions to a maker)
