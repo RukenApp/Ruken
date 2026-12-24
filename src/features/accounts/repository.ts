@@ -2,14 +2,14 @@ import { createHmac } from "node:crypto";
 import type { Viewer } from "./ports.ts";
 import { sessionDetails } from "./session-label.ts";
 import { hashNumber } from "./phone.ts";
-import { isSignInPaused, SIGN_IN_FAILURE_LIMIT, SIGN_IN_PAUSE_MS, SIGN_IN_WINDOW_MS } from "./sign-in-guard.ts";
+import { isSignInPaused, SIGN_IN_FAILURE_LIMIT, SIGN_IN_KEPT_MS, SIGN_IN_PAUSE_MS, SIGN_IN_WINDOW_MS } from "./sign-in-guard.ts";
 import type { ComputerDeps, AnswerResult } from "./computer-keys.ts";
 import type { PendingSignUp } from "./pending-sign-up.ts";
 import type { ParentPage, ParentChoice } from "./parent-asks.ts";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { prisma, type PrismaClient } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
-import type { Clock } from "../../lib/clock.ts";
+import { systemClock, type Clock } from "../../lib/clock.ts";
 import { aboutAccount, appendRecord, everNamed, tell, type Press } from "../record/record.ts";
 import { ageBand, hasTurned, isAdultOn } from "./age.ts";
 import type { AgeResult } from "./age-check.ts";
@@ -360,7 +360,7 @@ export async function recordWrongPassword(
       pausedUntil: null,
       failures: { gte: SIGN_IN_FAILURE_LIMIT },
     },
-    data: { pausedUntil: new Date(now + SIGN_IN_PAUSE_MS) },
+    data: { pausedUntil: new Date(now + SIGN_IN_PAUSE_MS), updatedAt: new Date(now) },
   });
   return { pauseStarted: count > 0 };
 }
@@ -385,10 +385,36 @@ export async function releaseSignInAttempt(guards: SignInGuards, number: string)
 
 /** Forgets the guesses for this number and lifts any pause: after a correct password, and after a password reset. */
 export async function clearSignInFailures(
-  guards: Pick<SignInGuards, "db" | "secret">,
+  guards: { db: Pick<AccountDatabase, "signInGuard">; secret: string },
   number: string,
 ): Promise<void> {
   await guards.db.signInGuard.deleteMany({ where: { numberHash: hashNumber(number, guards.secret) } });
+}
+
+/**
+ * Forgets every number whose last guess was a day ago or more. Its window and any pause, an hour each, ended long before, so
+ * the next guess would have started a new count anyway. The delete looks at each row again under its lock, so a guess at the
+ * same moment is never lost.
+ */
+export async function forgetOldSignInTries(db: AccountDatabase = database(), clock: Clock = systemClock): Promise<void> {
+  await db.signInGuard.deleteMany({ where: { updatedAt: { lte: new Date(clock.epochMs() - SIGN_IN_KEPT_MS) } } });
+}
+
+/** A number that waits for one text, when Ruken opens in that country. */
+export interface CountryWaiting { countryCode: string; phoneNumber: string }
+
+/** Takes the one text a number was promised, so nothing else sends it. False when the number isn't waiting for it. */
+export async function claimOpeningText(db: AccountDatabase, waiting: CountryWaiting, now: Date): Promise<boolean> {
+  return (await db.countryWaitlist.updateMany({ where: { ...waiting, notifiedAt: null }, data: { notifiedAt: now } })).count === 1;
+}
+
+/** Puts back a text that surely didn't go. */
+export async function returnOpeningText(db: AccountDatabase, waiting: CountryWaiting): Promise<void> {
+  await db.countryWaitlist.updateMany({ where: waiting, data: { notifiedAt: null } });
+}
+
+export async function forgetWaiting(db: AccountDatabase, waiting: CountryWaiting): Promise<void> {
+  await db.countryWaitlist.deleteMany({ where: waiting });
 }
 
 export function storePending(db: AccountDatabase, numberHash: string, browserHash: string, expiresAt: Date,
@@ -418,6 +444,8 @@ async function forgetCodes(tx: Prisma.TransactionClient, person: { userId: strin
   if (phoneNumber !== null) {
     kept.push({ identifier: phoneNumber }, { identifier: `${phoneNumber}-request-password-reset` });
     await dropPending(tx, hashNumber(phoneNumber, secret));
+    await clearSignInFailures({ db: tx, secret }, phoneNumber);
+    await tx.countryWaitlist.deleteMany({ where: { phoneNumber } });
   }
   await tx.verification.deleteMany({ where: { OR: kept } });
 }
