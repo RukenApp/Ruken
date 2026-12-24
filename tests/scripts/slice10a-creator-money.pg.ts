@@ -23,7 +23,7 @@ const enums: Record<string, string[]> = {
   PoolAskState: ["open", "agreed", "taken_back"],
   PoolReply: ["yes", "no"],
 };
-const functions = ["CreatorHoldPlayer_fits", "CreatorHold_whole", "CreatorLine_fits", "PoolAnswer_open", "PoolVersion_whole"];
+const functions = ["CreatorHoldPlayer_fits", "CreatorHold_whole", "CreatorLine_fits", "PlayerCounted_fits", "PoolAnswer_open", "PoolAsk_whole", "PoolVersion_whole"];
 /** The triggers that name themselves when they refuse. */
 const guards = [...functions, "CreatorHoldPlayer_whole", "PoolAnswer_open_change"];
 const triggers = [...guards, ...books.flatMap(table => [`${table}_append_only`, `${table}_append_only_truncate`]),
@@ -40,9 +40,9 @@ const good: Record<string, Change> = {
   PlayerBrought: { gameId: "'g'", playerUserId: "'player'", postId: "'p'", at: "now()" },
   PoolAsk: { id: "'ask'", studioUserId: "'maker'", percent: "10", clips: "70", askedAt: "now()" },
   PoolAnswer: { askId: "'ask'", userId: "'maker'", answer: "'yes'", answeredAt: "now()" },
-  PoolVersion: { id: "'pool'", studioUserId: "'maker'", fromPeriod: "'2027-04'", percent: "10", clips: "70", askId: "'ask'", at: "now()" },
+  PoolVersion: { id: "'pool'", studioUserId: "'maker'", fromPeriod: "'2027-04'", percent: "10", clips: "70", askId: "'ask'", at: "'2027-03-10T18:00Z'" },
   PlayerCounted: { gameId: "'g'", playerUserId: "'player'", creatorUserId: "'rosa'", studioUserId: "'maker'", postId: "'p'", kind: "'clip'",
-    moneyInId: "'paid'", period: "'2027-03'", cents: "188", at: "now()" },
+    moneyInId: "'paid'", period: "'2027-03'", cents: "188", rules: "1", at: "now()" },
   CreatorLine: { id: "'line'", creatorUserId: "'rosa'", studioUserId: "'maker'", gameId: "'g'", playerUserId: "'player'", period: "'2027-04'",
     kind: "'player_back'", refId: "'turn-1'", cents: "188", at: "now()" },
   CreatorStatement: { id: "'month'", creatorUserId: "'rosa'", period: "'2027-03'", document: "'{}'", totalsHash: "'hash'", at: "now()" },
@@ -83,9 +83,12 @@ function rules(): Rule[] {
   const answered = { answer: "'It was refunded.'", answeredById: "'staff'", answeredAt: "now()" };
   const asked = row("PoolAsk"), counted = row("PlayerCounted"), yes = row("PoolAnswer"), agreed = ends("agreed"), version = row("PoolVersion");
   const pool = asked + yes + version + agreed, silent = { answer: "NULL", answeredAt: "NULL" };
+  const older = { playerUserId: "'older'", moneyInId: "'paid-older'" }, again = { moneyInId: "'paid-2'" };
   const change = 'UPDATE "PoolAnswer" SET answer=\'no\',"answeredAt"=now();', drop = 'DELETE FROM "PoolAnswer";';
   const answer = (bad: string, fine: string): Rule => ["PoolAnswer_open_change", asked + yes + bad, asked + yes + fine];
   const whole = (bad: string): Rule => ["PoolVersion_whole", bad, pool];
+  const ended = (bad: string): Rule => ["PoolAsk_whole", bad, pool];
+  const payment = (bad: Change, fine: Change): Rule => ["PlayerCounted_fits", row("PlayerCounted", bad), row("PlayerCounted", fine)];
   const line = (bad: string, fine: string): Rule => ["CreatorLine_fits", counted + bad, counted + fine];
   const player = (bad: string, fine = holds()): Rule => ["CreatorHoldPlayer_fits", counted + bad, counted + fine];
   const hold = (bad: string): Rule => ["CreatorHold_whole", counted + bad, counted + holds()];
@@ -95,8 +98,11 @@ function rules(): Rule[] {
     ...["0", "5", "10", "15", "20"].flatMap(percent => ["30", "50", "70"].map(clips => check("PoolAsk", "deal", { percent, clips: "100" }, { percent, clips }))),
     check("PoolAsk", "ended", { endedAt: "now()" }), check("PoolAsk", "ended", { state: "'taken_back'" }, { state: "'taken_back'", endedAt: "now()" }),
     check("PoolAnswer", "answered", { answer: "NULL" }, silent), check("PoolAnswer", "answered", { answeredAt: "NULL" }, { answer: "'no'" }),
-    ...months.flatMap(period => [check("PoolVersion", "fromPeriod", { fromPeriod: period }), check("PlayerCounted", "period", { period }), check("CreatorLine", "period", { period })]),
-    ...[{ creatorUserId: "'player'" }, { creatorUserId: "'maker'" }, { playerUserId: "'maker'" }].map(same => check("PlayerCounted", "people", same)),
+    ...months.map(period => check("PoolVersion", "fromPeriod", { fromPeriod: period })),
+    // It starts after the month it was agreed in, by the clock in Chicago: March still has five hours when April has begun in UTC.
+    check("PoolVersion", "fromPeriod", { fromPeriod: "'2027-03'" }), check("PoolVersion", "fromPeriod", { fromPeriod: "'2027-02'" }, { fromPeriod: "'2027-05'" }),
+    check("PoolVersion", "fromPeriod", { at: "'2027-04-01T05:00Z'" }, { at: "'2027-04-01T04:59:59Z'" }),
+    ...[{ creatorUserId: "'player'" }, { creatorUserId: "'maker'" }, { playerUserId: "'maker'", moneyInId: "'paid-maker'" }].map(same => check("PlayerCounted", "people", same)),
     ...["''", "'a'", "'Clip'", "'fan clip'", "'_clip'", "'clip2'", "repeat('a',33)"].map(kind => check("PlayerCounted", "kind", { kind }, { kind: "'stream'" })),
     check("PlayerCounted", "cents", { cents: "-1" }, { cents: "0" }), check("CreatorLine", "cents", { cents: "0" }, { cents: "1" }),
     ["CreatorHoldPlayer_cents_check", withRows("CreatorHoldPlayer", { cents: "-1" }), withRows("CreatorHoldPlayer") + counted.replace("'g'", "'g-2'")
@@ -113,29 +119,39 @@ function rules(): Rule[] {
     ["CreatorLine_kind_refId_gameId_playerUserId_key", counted + lines(["player_back", "turn-1", 90], ["player_back", "turn-1", 90]),
       counted + lines(["player_back", "turn-1", 90], ["player_back", "turn-3", 90])],
     // One player for a game, whoever brings them again and whichever post, payment and month it is.
-    twice("PlayerCounted", "pkey", { creatorUserId: "'older'", postId: "'p-2'", moneyInId: "'in-player'", period: "'2027-04'" }, { gameId: "'g-2'" }),
-    twice("PlayerCounted", "pkey", {}, { playerUserId: "'older'" }), twice("PlayerBrought", "pkey", { postId: "'p-2'" }, { gameId: "'g-2'" }),
+    twice("PlayerCounted", "pkey", { creatorUserId: "'older'", postId: "'p-2'", ...again, period: "'2027-04'" }, { gameId: "'g-2'" }),
+    twice("PlayerCounted", "pkey", {}, older), twice("PlayerBrought", "pkey", { postId: "'p-2'" }, { gameId: "'g-2'" }),
     twice("PoolAnswer", "pkey", {}, { userId: "'player'" }), ["CreatorHoldPlayer_pkey", counted + holds() + row("CreatorHoldPlayer", { cents: "0" }), counted + holds()],
     ["CreatorHold_pkey", counted + holds() + row("CreatorHold", { studioUserId: "'older'" }), counted + holds()],
 
+    // Nobody is counted by somebody else's payment, by an extra they bought, or by one that isn't there.
+    payment({ moneyInId: "'paid-older'" }, {}), payment({ playerUserId: "'older'" }, older), payment({ moneyInId: "'in-player'" }, again), payment({ moneyInId: "'none'" }, {}),
+
     // Nobody is added to a question that is over, and an answer to one stays as it is. Only a question that was taken back lets go of them.
+    // One that is open doesn't, or the next yes would agree without the person who said no.
     ...["agreed", "taken_back"].map((state): Rule => ["PoolAnswer_open", asked + ends(state) + yes, asked + yes]),
-    answer(agreed + change, change), answer(ends("taken_back") + change, change + change), answer(agreed + drop, drop), answer(agreed + drop, ends("taken_back") + drop),
+    answer(agreed + change, change), answer(ends("taken_back") + change, change + change), answer(drop, ends("taken_back") + drop), answer(agreed + drop, ends("taken_back") + drop),
     answer(`UPDATE "PoolAnswer" SET "userId"='player'`, `UPDATE "PoolAnswer" SET answer=NULL,"answeredAt"=NULL`),
     // A pool is what everyone agreed to.
     whole(asked + yes + version), whole(asked + yes + version + ends("taken_back")), whole(asked + version + agreed),
     ...[{ answer: "'no'" }, silent].map(other => whole(asked + yes + row("PoolAnswer", { userId: "'player'", ...other }) + version + agreed)),
     ...[{ percent: "20" }, { clips: "50" }, { studioUserId: "'player'" }].map(other => whole(asked + yes + row("PoolVersion", other) + agreed)),
+    // And one that was agreed to has its pool, whether everyone said yes or not.
+    ended(asked + yes + agreed), ended(asked + row("PoolAnswer", { answer: "'no'" }) + agreed), ended(asked + agreed), ended(row("PoolAsk", { state: "'agreed'", endedAt: "now()" })),
 
     // What was taken is never below zero, and with what was fake never above what the player brought.
     line(row("CreatorLine", { creatorUserId: "'older'" }), row("CreatorLine")), line(row("CreatorLine", { studioUserId: "'older'" }), row("CreatorLine")),
     line(row("CreatorLine", { refId: "'back-player'" }), row("CreatorLine")), line(row("CreatorLine", { refId: "'h'" }), row("CreatorLine")),
+    // A dispute that was turned round takes nobody off, and only that puts them back.
+    line(row("CreatorLine", { refId: "'turn-2'" }), row("CreatorLine")),
+    line(lines(["player_back", "turn-1", 188], ["player_again", "turn-3", 188]), lines(["player_back", "turn-1", 188], ["player_again", "turn-2", 188])),
     line(row("CreatorLine", { cents: "189" }), row("CreatorLine")), line(lines(["player_again", "turn-2", 1]), lines(["player_back", "turn-1", 1], ["player_again", "turn-2", 1])),
     line(lines(["player_back", "turn-1", 188], ["player_again", "turn-2", 188], ["player_back", "turn-3", 189]),
       lines(["player_back", "turn-1", 188], ["player_again", "turn-2", 188], ["player_back", "turn-3", 188])),
     line(lines(["player_back", "turn-1", 188], ["player_back", "turn-3", 1]), lines(["player_back", "turn-1", 187], ["player_back", "turn-3", 1])),
     ...["fake", "fake_pool"].flatMap(kind => [
-      line(lines([kind, "h", 188]), holds() + over("fake") + lines([kind, "h", 188])),
+      // Without a hold, with one that nobody has answered, and with one that was let go.
+      ...["", holds(), holds() + over("paid")].map(bad => line(bad + lines([kind, "h", 188]), holds() + over("fake") + lines([kind, "h", 188]))),
       line(holds("h", 100) + over("fake") + lines([kind, "h", 101]), holds("h", 100) + over("fake") + lines([kind, "h", 100], ["player_back", "turn-1", 88])),
       line(holds() + over("fake") + lines([kind, "h", 188], ["player_back", "turn-1", 1]), holds() + over("fake") + lines([kind, "h", 187], ["player_back", "turn-1", 1])),
     ]),
@@ -181,6 +197,8 @@ const olderWrites = (user: string, month: string) => `
   UPDATE "User" SET name='',email='gone-${user}@test.ruken.invalid',"phoneNumber"=NULL,status='deleted' WHERE id='${user}';
   SET CONSTRAINTS ALL IMMEDIATE;
 `;
+/** Each membership payment: its id, and who paid it. */
+const paid = [["paid", "player"], ["paid-2", "player"], ["paid-older", "older"], ["paid-maker", "maker"]] as const;
 const turn = (at: number, kind: string) => `('turn-${at}','paid',${at},'${kind}','case-${at}','2027-04',999,0,470,0,470,59,now())`;
 const existing = `
   INSERT INTO "User" (id,name,email,"updatedAt") SELECT id,id,id||'@test.ruken.invalid',now() FROM unnest(ARRAY['maker','player','older','rosa']) AS id;
@@ -188,8 +206,10 @@ const existing = `
     VALUES ('g','testorbit2','test-orbit','maker','Orbit',now()),('g-2','testmoss22','test-moss','maker','Moss',now());
   INSERT INTO "GamePull" (id,"gameId","commitSha","fileCount","totalBytes","pulledAt") VALUES ('pull','g',repeat('0',40),1,1,now());
   INSERT INTO "LedgerPeriod" (period) VALUES ('2027-03'),('2027-04');
+  INSERT INTO "MembershipCharge" (id,"userId",provider,"providerPaymentId",cents,"periodStart","periodEnd","paidAt")
+    VALUES ${paid.map(([id, who]) => `('sub-${id}','${who}','fake','pay-${id}',999,'2027-03-01T06:00Z','2027-04-01T05:00Z','2027-03-01T06:00Z')`).join()};
   INSERT INTO "MoneyIn" (id,kind,"sourceId","paymentId",period,cents,"taxCents","feeCents","makersCents","rukenCents",rules,at)
-    VALUES ('paid','membership','sub','pay','2027-03',999,0,59,470,470,1,now());
+    VALUES ${paid.map(([id]) => `('${id}','membership','sub-${id}','pay-${id}','2027-03',999,0,59,470,470,1,now())`).join()};
   INSERT INTO "MoneyBack" (id,"moneyInId",turn,kind,"refId",period,cents,"taxCents","makersCents","fanCents","rukenCents","lostCents",at)
     VALUES ${turn(1, "dispute")},${turn(2, "reversed")},${turn(3, "dispute")};
   ${olderWrites("player", "2026-11")}
@@ -271,6 +291,10 @@ it("adds only new objects, keeps the books as they are, refuses to drop rows, re
     for (const table of ["PlayerCounted", "CreatorLine", "CreatorStatement"])
       await expect(undone(full, withRows(table, { period: "'2026-11'" })), table).rejects.toThrow("period 2026-11 is final and takes no new entries");
 
+    // Nor does a month that isn't there.
+    for (const table of ["PlayerCounted", "CreatorLine", "CreatorStatement"])
+      await expect(undone(full, withRows(table, { period: "'2027-05'" })), table).rejects.toMatchObject({ constraint: `${table}_period_fkey` });
+
     // The post a player came from stays the first one, and the row can go.
     await expect(undone(full, `${row("PlayerBrought")} UPDATE "PlayerBrought" SET "postId"='p-2'`)).rejects.toThrow("PlayerBrought is append-only: UPDATE");
     await undone(full, `${row("PlayerBrought")} DELETE FROM "PlayerBrought"`);
@@ -283,18 +307,44 @@ it("adds only new objects, keeps the books as they are, refuses to drop rows, re
     for (const [column, value] of Object.entries({ id: "'2'", statementId: "'2'", lineKey: "'2'", userId: "'older'", says: "'2'", askedAt: "now() + interval '1 day'" }))
       await expect(undone(full, `${asked} UPDATE "CreatorQuestion" SET "${column}"=${value}`), column).rejects.toThrow("CreatorQuestion is append-only: UPDATE");
 
+    const [pid] = await values(beside, "SELECT pg_backend_pid()");
+    /** Until `beside` waits for a lock of the other's. */
+    const waits = async () => {
+      for (let tries = 0; tries < 200; tries++) {
+        if (await values(admin, "SELECT 1 WHERE cardinality(pg_blocking_pids($1)) > 0", [pid]).then(rows => rows.length)) return;
+        await Bun.sleep(25);
+      }
+      throw new Error("It never waited");
+    };
     // The last yes and a changed answer in the same moment, and two lines for one player: the second sees the first.
     await full.query(row("PlayerBrought") + row("PoolAsk") + row("PoolAnswer") + row("PlayerCounted") + row("CreatorStatement"));
     for (const [first, next, error] of [
-      [row("PoolVersion") + ends("agreed"), `UPDATE "PoolAnswer" SET answer='no'`, "its answers can not change"],
+      [row("PoolVersion") + ends("agreed"), `UPDATE "PoolAnswer" SET answer='no'`, "is agreed, and takes no UPDATE of an answer"],
       [row("CreatorLine"), row("CreatorLine", { id: "'2'", refId: "'turn-3'" }), "the player brought 188"],
     ] as const) {
       await full.query("BEGIN");
       await full.query(first);
       const late = beside.query(next).then(() => "went in", (refused: Error) => refused.message);
+      await waits();
       await full.query("COMMIT");
       expect(await late).toContain(error);
     }
+
+    // The last two people say yes in the same moment, each by one press that agrees when nobody is missing. The second waits, reads the first
+    // one's yes, and makes the pool. Without the wait each would miss the other, and the question would stay open with two yeses.
+    const [ask, silence] = [{ askId: "'both'" }, { answer: "NULL", answeredAt: "NULL" }];
+    await full.query(row("PoolAsk", { id: "'both'", studioUserId: "'player'" }) + ["maker", "player"].map(who => row("PoolAnswer", { ...ask, ...silence, userId: `'${who}'` })).join(""));
+    const yes = (who: string) => `UPDATE "PoolAnswer" SET answer='yes',"answeredAt"=now() WHERE "askId"='both' AND "userId"='${who}';
+      INSERT INTO "PoolVersion" (id,"studioUserId","fromPeriod",percent,clips,"askId",at) SELECT 'both-${who}','player','2027-04',10,70,'both','2027-03-10T18:00Z'
+        WHERE NOT EXISTS (SELECT FROM "PoolAnswer" WHERE "askId"='both' AND answer IS DISTINCT FROM 'yes');
+      UPDATE "PoolAsk" SET state='agreed',"endedAt"=now() WHERE id='both' AND EXISTS (SELECT FROM "PoolVersion" WHERE "askId"='both');`;
+    await full.query("BEGIN");
+    await full.query(yes("maker"));
+    const last = beside.query(`BEGIN; ${yes("player")} COMMIT`).then(() => "went in", (refused: Error) => refused.message);
+    await waits();
+    await full.query("COMMIT");
+    expect(await last).toBe("went in");
+    expect(await values(full, `SELECT v.id FROM "PoolVersion" v JOIN "PoolAsk" a ON a.id=v."askId" WHERE a.id='both' AND a.state='agreed'`)).toEqual(["both-player"]);
 
     // One row in each table: nothing changes or empties the books, the older Worker still writes, and the rollback refuses.
     await full.query("BEGIN");

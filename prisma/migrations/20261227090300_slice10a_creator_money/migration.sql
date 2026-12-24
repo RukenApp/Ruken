@@ -63,6 +63,7 @@ CREATE TABLE "PlayerCounted" (
     "moneyInId" TEXT NOT NULL,
     "period" TEXT NOT NULL,
     "cents" INTEGER NOT NULL,
+    "rules" INTEGER NOT NULL,
     "at" TIMESTAMPTZ NOT NULL,
 
     CONSTRAINT "PlayerCounted_pkey" PRIMARY KEY ("gameId", "playerUserId")
@@ -166,6 +167,8 @@ ALTER TABLE "CreatorLine" ADD CONSTRAINT "CreatorLine_studioUserId_fkey" FOREIGN
 ALTER TABLE "CreatorStatement" ADD CONSTRAINT "CreatorStatement_creatorUserId_fkey" FOREIGN KEY ("creatorUserId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "CreatorHold" ADD CONSTRAINT "CreatorHold_studioUserId_fkey" FOREIGN KEY ("studioUserId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "CreatorQuestion" ADD CONSTRAINT "CreatorQuestion_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "PlayerCounted" ADD CONSTRAINT "PlayerCounted_period_fkey" FOREIGN KEY ("period") REFERENCES "LedgerPeriod"("period") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "CreatorLine" ADD CONSTRAINT "CreatorLine_period_fkey" FOREIGN KEY ("period") REFERENCES "LedgerPeriod"("period") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "CreatorStatement" ADD CONSTRAINT "CreatorStatement_period_fkey" FOREIGN KEY ("period") REFERENCES "LedgerPeriod"("period") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "PlayerCounted" ADD CONSTRAINT "PlayerCounted_moneyInId_fkey" FOREIGN KEY ("moneyInId") REFERENCES "MoneyIn"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "CreatorHold" ADD CONSTRAINT "CreatorHold_holdId_fkey" FOREIGN KEY ("holdId") REFERENCES "MoneyHold"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -189,8 +192,9 @@ ALTER TABLE "PoolAnswer" ADD CONSTRAINT "PoolAnswer_answered_check"
 ALTER TABLE "PoolVersion" ADD CONSTRAINT "PoolVersion_deal_check"
     CHECK ("percent" IN (0, 5, 10, 15, 20) AND "clips" IN (30, 50, 70));
 
+-- A month that has begun, by Ruken's own calendar, never changes.
 ALTER TABLE "PoolVersion" ADD CONSTRAINT "PoolVersion_fromPeriod_check"
-    CHECK ("fromPeriod" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$');
+    CHECK ("fromPeriod" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$' AND "fromPeriod" > to_char("at" AT TIME ZONE 'America/Chicago', 'YYYY-MM'));
 
 -- Nobody is paid for bringing themselves, and no maker for players of their own game.
 ALTER TABLE "PlayerCounted" ADD CONSTRAINT "PlayerCounted_people_check"
@@ -200,14 +204,8 @@ ALTER TABLE "PlayerCounted" ADD CONSTRAINT "PlayerCounted_people_check"
 ALTER TABLE "PlayerCounted" ADD CONSTRAINT "PlayerCounted_kind_check"
     CHECK ("kind" ~ '^[a-z][a-z_]{1,31}$');
 
-ALTER TABLE "PlayerCounted" ADD CONSTRAINT "PlayerCounted_period_check"
-    CHECK ("period" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$');
-
 ALTER TABLE "PlayerCounted" ADD CONSTRAINT "PlayerCounted_cents_check"
     CHECK ("cents" >= 0);
-
-ALTER TABLE "CreatorLine" ADD CONSTRAINT "CreatorLine_period_check"
-    CHECK ("period" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$');
 
 ALTER TABLE "CreatorLine" ADD CONSTRAINT "CreatorLine_cents_check"
     CHECK ("cents" > 0);
@@ -279,8 +277,9 @@ CREATE TRIGGER "PoolAsk_forward_only" BEFORE UPDATE OR DELETE ON "PoolAsk"
 CREATE TRIGGER "PoolAsk_forward_only_truncate" BEFORE TRUNCATE ON "PoolAsk"
     FOR EACH STATEMENT EXECUTE FUNCTION reject_append_only_change('PoolAsk');
 
--- People are asked, answer and change their answer while the question is open. Once all have agreed, the answers are why the pool runs, so
--- they stay. In one that was taken back they can only go. It takes the question's lock, so an answer and its end come one after the other.
+-- People are asked, answer and change their answer while the question is open, and nobody asked can be taken out of it: the others' yeses
+-- would then agree without them. Once all have agreed, the answers are why the pool runs, so they stay. In one that was taken back they can
+-- only go. It takes the question's lock, so an answer and its end come one after the other.
 CREATE FUNCTION "PoolAnswer_open"() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
     ask_id text;
@@ -292,8 +291,8 @@ BEGIN
         ask_id := NEW."askId";
     END IF;
     SELECT "state" INTO now_is FROM "PoolAsk" WHERE "id" = ask_id FOR NO KEY UPDATE;
-    IF now_is = 'agreed' OR (now_is = 'taken_back' AND TG_OP <> 'DELETE') THEN
-        RAISE EXCEPTION 'pool question % is %, and its answers can not change', ask_id, now_is
+    IF now_is <> (CASE TG_OP WHEN 'DELETE' THEN 'taken_back' ELSE 'open' END)::"PoolAskState" THEN
+        RAISE EXCEPTION 'pool question % is %, and takes no % of an answer', ask_id, now_is, TG_OP
             USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME;
     END IF;
     IF TG_OP = 'DELETE' THEN
@@ -343,9 +342,42 @@ CREATE CONSTRAINT TRIGGER "PoolVersion_whole" AFTER INSERT ON "PoolVersion"
     DEFERRABLE INITIALLY DEFERRED
     FOR EACH ROW EXECUTE FUNCTION "PoolVersion_whole"();
 
--- A line is about the creator and the studio its player was counted for, and names what it comes from: a `MoneyBack` of the payment that
--- was counted, or a hold that has the player. What was taken from the creator, with the fake money that went elsewhere, is never below zero
--- and never more than the player brought. It takes the player's lock, so two lines come one after the other and the second counts the first.
+-- The other way round: a question that says it was agreed to has its version, or people would read "agreed" while no pool runs, and their
+-- answers could never change again. With the check above, every answer to it is a yes.
+CREATE FUNCTION "PoolAsk_whole"() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF NOT EXISTS (SELECT FROM "PoolVersion" WHERE "askId" = NEW."id") THEN
+        RAISE EXCEPTION 'pool question % is agreed and has no version', NEW."id"
+            USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME;
+    END IF;
+    RETURN NULL;
+END;
+$$;
+
+CREATE CONSTRAINT TRIGGER "PoolAsk_whole" AFTER INSERT OR UPDATE ON "PoolAsk"
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW WHEN (NEW."state" = 'agreed') EXECUTE FUNCTION "PoolAsk_whole"();
+
+-- A player is counted by a membership payment of their own. By another's, that person's refund would take the creator's pay off, theirs
+-- never would, and the limits on one payment would be used up on the wrong one.
+CREATE FUNCTION "PlayerCounted_fits"() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF NOT EXISTS (SELECT FROM "MoneyIn" paid JOIN "MembershipCharge" charge ON charge."id" = paid."sourceId"
+        WHERE paid."id" = NEW."moneyInId" AND paid."kind" = 'membership' AND charge."userId" = NEW."playerUserId") THEN
+        RAISE EXCEPTION 'payment % is not a membership payment of the player who is counted by it', NEW."moneyInId"
+            USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER "PlayerCounted_fits" BEFORE INSERT ON "PlayerCounted"
+    FOR EACH ROW EXECUTE FUNCTION "PlayerCounted_fits"();
+
+-- A line is about the creator and the studio its player was counted for, and names what it comes from. One that takes the player off names a
+-- refund or a dispute of the payment they were counted by, one that puts them back a dispute that was turned round, and a fake one a hold
+-- that has the player and was found fake. What was taken from the creator, with the fake money that went elsewhere, is never below zero and
+-- never more than the player brought. It takes the player's lock, so two lines come one after the other and the second counts the first.
 CREATE FUNCTION "CreatorLine_fits"() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
     counted "PlayerCounted";
@@ -365,16 +397,17 @@ BEGIN
         INTO taken, elsewhere, of_hold
         FROM "CreatorLine" WHERE "gameId" = NEW."gameId" AND "playerUserId" = NEW."playerUserId";
     IF NEW."kind" IN ('fake', 'fake_pool') THEN
-        SELECT "cents" INTO part FROM "CreatorHoldPlayer"
-            WHERE "holdId" = NEW."refId" AND "gameId" = NEW."gameId" AND "playerUserId" = NEW."playerUserId";
+        SELECT player."cents" INTO part FROM "CreatorHoldPlayer" player JOIN "MoneyHold" held ON held."id" = player."holdId" AND held."state" = 'fake'
+            WHERE player."holdId" = NEW."refId" AND player."gameId" = NEW."gameId" AND player."playerUserId" = NEW."playerUserId";
         IF of_hold + NEW."cents" > coalesce(part, 0) THEN
-            RAISE EXCEPTION 'creator line %: hold % has % of this player', NEW."id", NEW."refId", coalesce(part, 0)
+            RAISE EXCEPTION 'creator line %: hold % found % of this player fake', NEW."id", NEW."refId", coalesce(part, 0)
                 USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME;
         END IF;
         elsewhere := elsewhere + NEW."cents";
     ELSE
-        IF NOT EXISTS (SELECT FROM "MoneyBack" WHERE "id" = NEW."refId" AND "moneyInId" = counted."moneyInId") THEN
-            RAISE EXCEPTION 'creator line %: % is not about the payment this player was counted by', NEW."id", NEW."refId"
+        IF NOT EXISTS (SELECT FROM "MoneyBack" WHERE "id" = NEW."refId" AND "moneyInId" = counted."moneyInId"
+            AND ("kind" = 'reversed') = (NEW."kind" = 'player_again')) THEN
+            RAISE EXCEPTION 'creator line %: % is no % of the payment this player was counted by', NEW."id", NEW."refId", NEW."kind"
                 USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME;
         END IF;
         taken := taken + CASE NEW."kind" WHEN 'player_back' THEN NEW."cents" ELSE -NEW."cents" END;

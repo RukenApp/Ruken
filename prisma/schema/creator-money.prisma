@@ -43,7 +43,7 @@ model PlayerBrought {
 /// clips? 0 is off. Another percent is another question.
 /// SQL: CHECKs "PoolAsk_deal_check" (the percents that are drawn) and "PoolAsk_ended_check" (`endedAt` exactly once it isn't open); unique
 /// index "PoolAsk_open_key" (one open question for a studio); triggers let it change only when `state` leaves `open`, and then `endedAt`
-/// with it, and refuse DELETE and TRUNCATE.
+/// with it, and refuse DELETE and TRUNCATE; "PoolAsk_whole" checks at COMMIT that an agreed one has its version.
 model PoolAsk {
   id           String       @id @default(cuid(2))
   studioUserId String
@@ -62,7 +62,7 @@ model PoolAsk {
 
 /// One person who is asked, and what they said. SQL: CHECK "PoolAnswer_answered_check" (an answer has its time); triggers "PoolAnswer_open"
 /// and "PoolAnswer_open_change" let only the answer and its time change, and only while the question is open. Once it is agreed they stay.
-/// Once it is taken back they can only be deleted.
+/// Only once it is taken back can they be deleted, and that is all.
 model PoolAnswer {
   askId      String
   userId     String
@@ -77,7 +77,8 @@ model PoolAnswer {
 }
 
 /// What a studio gives creators from a month on. Added, never changed or deleted. SQL: CHECKs "PoolVersion_deal_check" and
-/// "PoolVersion_fromPeriod_check"; "PoolVersion_whole" checks at COMMIT that its question was agreed to, by everyone, for exactly this.
+/// "PoolVersion_fromPeriod_check" (a month after the one `at` is in, in Chicago); "PoolVersion_whole" checks at COMMIT that its question was
+/// agreed to, by everyone, for exactly this.
 model PoolVersion {
   id           String   @id @default(cuid(2))
   studioUserId String
@@ -95,8 +96,8 @@ model PoolVersion {
 
 /// A player that a creator was paid for, with their cents, which can be 0. The key makes them count once for a game, ever. Added, never
 /// changed or deleted, and never into a final month.
-/// SQL: CHECKs "PlayerCounted_people_check" (creator, player and maker are three people), "PlayerCounted_kind_check" (a short word),
-/// "PlayerCounted_period_check" and "PlayerCounted_cents_check".
+/// SQL: CHECKs "PlayerCounted_people_check" (creator, player and maker are three people), "PlayerCounted_kind_check" (a short word) and
+/// "PlayerCounted_cents_check"; "PlayerCounted_fits" checks that the payment is a membership payment of this player.
 model PlayerCounted {
   gameId        String
   playerUserId  String
@@ -110,15 +111,18 @@ model PlayerCounted {
   /// The month whose final paid for them.
   period        String
   cents         Int
+  /// The number of the two limits on a payment that they were worked out by: `CREATOR_RULES`.
+  rules         Int
   at            DateTime @db.Timestamptz
 
-  game    Game                @relation(fields: [gameId], references: [id], onDelete: Restrict)
-  player  User                @relation("CountedPlayer", fields: [playerUserId], references: [id], onDelete: Restrict)
-  creator User                @relation("CountedCreator", fields: [creatorUserId], references: [id], onDelete: Restrict)
-  studio  User                @relation("CountedStudio", fields: [studioUserId], references: [id], onDelete: Restrict)
-  moneyIn MoneyIn             @relation(fields: [moneyInId], references: [id], onDelete: Restrict)
-  lines   CreatorLine[]
-  holds   CreatorHoldPlayer[]
+  game         Game                @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  player       User                @relation("CountedPlayer", fields: [playerUserId], references: [id], onDelete: Restrict)
+  creator      User                @relation("CountedCreator", fields: [creatorUserId], references: [id], onDelete: Restrict)
+  studio       User                @relation("CountedStudio", fields: [studioUserId], references: [id], onDelete: Restrict)
+  moneyIn      MoneyIn             @relation(fields: [moneyInId], references: [id], onDelete: Restrict)
+  ledgerPeriod LedgerPeriod        @relation(fields: [period], references: [period], onDelete: Restrict)
+  lines        CreatorLine[]
+  holds        CreatorHoldPlayer[]
 
   @@id([gameId, playerUserId])
   @@index([moneyInId])
@@ -128,8 +132,8 @@ model PlayerCounted {
 
 /// What happened to a counted player's cents later. No page shows a creator the player, or which game it was. Added, never changed or
 /// deleted, and never into a final month. The unique key makes one refund or one hold count once.
-/// SQL: CHECKs "CreatorLine_period_check" and "CreatorLine_cents_check" (above zero, and the kind says which way); "CreatorLine_fits" checks
-/// that the creator, the studio and `refId` are that player's, and that all their lines together are never below zero or above their cents.
+/// SQL: CHECK "CreatorLine_cents_check" (above zero, and the kind says which way); "CreatorLine_fits" checks that the creator, the studio and
+/// `refId` are that player's, and that all their lines together are never below zero or above their cents.
 model CreatorLine {
   id            String          @id @default(cuid(2))
   creatorUserId String
@@ -138,14 +142,16 @@ model CreatorLine {
   playerUserId  String
   period        String
   kind          CreatorLineKind
-  /// A `MoneyBack` for a player who turned, and a `MoneyHold` for what was fake.
+  /// For `player_back` the `MoneyBack` of a refund or a dispute, and for `player_again` of one that was turned round. For what was fake, a
+  /// `MoneyHold` that ended so.
   refId         String
   cents         Int
   at            DateTime        @db.Timestamptz
 
-  creator User          @relation("CreatorLineCreator", fields: [creatorUserId], references: [id], onDelete: Restrict)
-  studio  User          @relation("CreatorLineStudio", fields: [studioUserId], references: [id], onDelete: Restrict)
-  counted PlayerCounted @relation(fields: [gameId, playerUserId], references: [gameId, playerUserId], onDelete: Restrict)
+  creator      User          @relation("CreatorLineCreator", fields: [creatorUserId], references: [id], onDelete: Restrict)
+  studio       User          @relation("CreatorLineStudio", fields: [studioUserId], references: [id], onDelete: Restrict)
+  ledgerPeriod LedgerPeriod  @relation(fields: [period], references: [period], onDelete: Restrict)
+  counted      PlayerCounted @relation(fields: [gameId, playerUserId], references: [gameId, playerUserId], onDelete: Restrict)
 
   @@unique([kind, refId, gameId, playerUserId])
   @@index([gameId, playerUserId])

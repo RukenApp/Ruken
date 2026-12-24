@@ -13,6 +13,11 @@ import { partOf, roundParts } from "./sums.ts";
 export const MOST_BROUGHT_PERCENT = 50;
 /** The same for one creator: $1.88. So a member who opens a second account, and brings themselves with its clips, gets less than a fifth of their $9.99 back. */
 export const MOST_FOR_ONE_PERCENT = 40;
+/**
+ * The number of these two limits, which every `PlayerCounted` keeps. Once somebody was paid by them, another limit is the next number, and the
+ * old ones stay in this file under theirs, so that an old month can be worked out again.
+ */
+export const CREATOR_RULES = 1;
 
 /** A part that is made smaller is kept in billionths of a cent, rounded down, as the pool's are. */
 const FINE = 1_000_000_000n;

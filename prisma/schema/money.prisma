@@ -41,6 +41,8 @@ model LedgerPeriod {
   entries           JournalEntry[]
   poolRun           PoolRun?
   statements        Statement[]
+  playersCounted    PlayerCounted[]
+  creatorLines      CreatorLine[]
   creatorStatements CreatorStatement[]
 }
 

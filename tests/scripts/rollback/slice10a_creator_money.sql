@@ -53,6 +53,8 @@ DROP TABLE "PlayerBrought";
 DROP FUNCTION "CreatorHold_whole"();
 DROP FUNCTION "CreatorHoldPlayer_fits"();
 DROP FUNCTION "CreatorLine_fits"();
+DROP FUNCTION "PlayerCounted_fits"();
+DROP FUNCTION "PoolAsk_whole"();
 DROP FUNCTION "PoolVersion_whole"();
 DROP FUNCTION "PoolAnswer_open"();
 DROP TYPE "CreatorLineKind";

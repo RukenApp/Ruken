@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { toMonth } from "../../../src/features/money/calendar.ts";
-import { creatorStatementOf, MOST_BROUGHT_PERCENT, MOST_FOR_ONE_PERCENT, shareCreators, type BroughtPlayer, type CreatorMonth, type PoolDeal, type TurnedPlayer } from "../../../src/features/money/creators.ts";
+import { CREATOR_RULES, creatorStatementOf, MOST_BROUGHT_PERCENT, MOST_FOR_ONE_PERCENT, shareCreators, type BroughtPlayer, type CreatorMonth, type PoolDeal, type TurnedPlayer } from "../../../src/features/money/creators.ts";
 import { statementOf, type MoneyLine, type StudioMonth } from "../../../src/features/money/month.ts";
 
 // Every expected number was worked out apart from the code. A $9.99 payment puts 470 cents into the makers' pool. It can bring one creator 188 of
@@ -30,8 +30,8 @@ function earned({ players }: ReturnType<typeof shareCreators>) {
 }
 
 it("lets a payment bring one creator 40% of what it put into the makers' pool, and all of them half", () => {
-  // Numbers the owner sets. They are here a second time, so nobody moves them by chance.
-  expect([MOST_FOR_ONE_PERCENT, MOST_BROUGHT_PERCENT]).toEqual([40, 50]);
+  // Numbers the owner sets. They are here a second time, so nobody moves them by chance, or without the next number.
+  expect([CREATOR_RULES, MOST_FOR_ONE_PERCENT, MOST_BROUGHT_PERCENT]).toEqual([1, 40, 50]);
 });
 
 describe("one month, worked to the cent", () => {
