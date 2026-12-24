@@ -110,7 +110,7 @@ test("reads the sum out once the typing stops, and not at each letter", async ({
 test("says why nobody was asked, in words that fit", async ({ page }) => {
   for (const [name, text] of [
     ["the form, someone who can't be added", "You can't add that person. Check the address."], ["the form, one of two who can't be added", "You can't add one of them. Check the addresses."],
-    ["the form, someone who said no this week", "Leo said no. You can ask again on January 20."], ["the form, too many new people", "You can ask 5 new people a day. Take someone out, or ask tomorrow."],
+    ["the form, someone who said no this week", "Leo said no. You can ask again on January 20."], ["the form, someone who was asked today", "You already asked Leo today. You can ask again tomorrow."], ["the form, too many new people", "You can ask 5 new people a day. Take someone out, or ask tomorrow."],
     ["the form, someone is closing their account", "Someone who shares is closing their account, so the shares can't change yet. Try again in two weeks."],
   ] as const) {
     await open(page, name);
@@ -126,9 +126,9 @@ test("says why nobody was asked, in words that fit", async ({ page }) => {
 
 test("says who can see the shares, and only what is so", async ({ page }) => {
   for (const [name, text] of [
-    ["the form", "Anyone can see each person's share on Pixel Fern's money page, but never how much."], ["the form, a maker under 18", "Only Pixel Fern's friends can see each person's share on Pixel Fern's money page, but never how much."],
-    ["the form, no game out", "Pixel Fern gets a money page when a game is out. Anyone can see each person's share there, but never how much."],
-    ["on Money, shared", "Anyone can see how Pixel Fern's money is shared, but never how much."], ["on Money, a maker under 18", "Only Pixel Fern's friends can see how its money is shared, but never how much."],
+    ["the form", "Anyone can see each person's share on Pixel Fern's money page, but never how much."], ["the form, a maker under 18", "For now, only Pixel Fern's friends can see each person's share on Pixel Fern's money page, but never how much."],
+    ["the form, no game out", "Pixel Fern gets a money page once a game is out and its own page is up. Anyone can see each person's share there, but never how much."],
+    ["on Money, shared", "Anyone can see how Pixel Fern's money is shared, but never how much."], ["on Money, a maker under 18", "For now, only Pixel Fern's friends can see how its money is shared, but never how much."],
   ] as const) {
     await open(page, name);
     await expect(studio(page), name).toContainText(text);

@@ -81,7 +81,7 @@ test("says who can see their name and their share, and only what is so", async (
   await expect(studio(page)).toContainText("Anyone can see your share on Pixel Fern's money page, but never how much.");
   await expect(studio(page)).toContainText("You show there as \"A team member\", not by name.");
   await open(page, "yours to answer, from someone under 18 with no game out");
-  await expect(studio(page)).toContainText("Pixel Fern gets a money page when a game is out. Only Pixel Fern's friends can see your name and your share there, but never how much.");
+  await expect(studio(page)).toContainText("Pixel Fern gets a money page once a game is out and its own page is up. For now, only Pixel Fern's friends can see your name and your share there, but never how much.");
 });
 
 test("says that an ask can't finish, and asks for no answer that can't count", async ({ page }) => {

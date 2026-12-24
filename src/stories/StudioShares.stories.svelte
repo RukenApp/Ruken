@@ -33,6 +33,7 @@
 <Story asChild name="the form, someone who can't be added"><SharesPage {...page} lines={three(10)} sample={{ outcome: "person" }} /></Story>
 <Story asChild name="the form, one of two who can't be added"><SharesPage {...page} lines={[...three(5), line("kit", "@kit", 0, 5)]} sample={{ outcome: "person" }} /></Story>
 <Story asChild name="the form, someone who said no this week"><SharesPage {...page} lines={three(10)} sample={{ outcome: "wait", names: ["Leo"], from: "2027-01-20" }} /></Story>
+<Story asChild name="the form, someone who was asked today"><SharesPage {...page} lines={three(10)} sample={{ outcome: "today", names: ["Leo"] }} /></Story>
 <Story asChild name="the form, too many new people"><SharesPage {...page} lines={three(10)} sample={{ outcome: "fresh" }} /></Story>
 <Story asChild name="the form, someone is closing their account"><SharesPage {...page} lines={three(10)} sample={{ outcome: "leaving" }} /></Story>
 <Story asChild name="the form, no game out"><SharesPage {...page} seen={{ out: false, friends: false }} /></Story>

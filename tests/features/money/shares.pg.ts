@@ -324,7 +324,47 @@ describe("answering", () => {
   it("can be asked anew once it was taken back", async () => {
     const studio = await maker(), other = await person(), id = await asked(studio, { [studio]: 60, [other]: 40 });
     expect([await says(id, studio, "take_back"), await says(id, studio, "take_back")]).toEqual(["taken_back", "taken_back"]);
-    expect(await ask(studio, { [studio]: 70, [other]: 30 })).toEqual({ asked: expect.any(String) });
+    // Someone who doesn't answer is asked once a day, however often the ask is taken back.
+    const anew = { [studio]: 70, [other]: 30 }, last = new TestClock("2027-03-11T05:59:59Z"), next = new TestClock("2027-03-11T06:00:00Z");
+    expect(await ask(studio, anew, last)).toEqual({ problem: "today", names: ["Page of " + other] } as never);
+    const second = await asked(studio, anew, next);
+    // A change to the ask that still waits for them is no second ask, and someone who answered can be asked again.
+    const third = await asked(studio, { [studio]: 80, [other]: 20 }, next, second);
+    await db.sharePart.update({ where: { askId_userId: { askId: third, userId: other } }, data: { answer: "yes", answeredAt: at } });
+    await says(third, studio, "take_back", next);
+    expect(await ask(studio, anew, next)).toEqual({ asked: expect.any(String) });
+  });
+
+  it("asks someone who shares already once a day too, when they don't answer", async () => {
+    const studio = await maker(), other = await person();
+    await agreed(studio, { [studio]: 60, [other]: 40 }, new TestClock("2027-02-10T12:00:00Z"));
+    await says(await asked(studio, { [studio]: 70, [other]: 30 }), studio, "take_back");
+    expect(await ask(studio, { [studio]: 80, [other]: 20 })).toMatchObject({ problem: "today" });
+    expect(await ask(studio, { [studio]: 80, [other]: 20 }, new TestClock("2027-03-11T06:00:00Z"))).toEqual({ asked: expect.any(String) });
+  });
+
+  it("ends an ask at `Ask again` once someone new in it couldn't be asked any more, and says no more than after a block", async () => {
+    const hold = (userId: string) => db.accountHold.create({ data: { userId, kind: "for_good", reason: "scam", fromAt: at, madeById: "staff" } });
+    const changes: [string, (who: string, studio: string) => Promise<unknown>][] = [
+      ["their page is down", who => db.makerPage.update({ where: { userId: who }, data: { listed: false } })],
+      ["they are on hold", hold],
+      ["they are under 18 and no friend any more", who => db.makerFollow.deleteMany({ where: { followerId: who } })],
+    ];
+    for (const [what, change] of changes) {
+      const studio = await maker(), who = await person({ adultOn: what.includes("18") ? new Date("2030-01-01") : undefined });
+      await friends(studio, who);
+      const id = await asked(studio, { [studio]: 60, [who]: 40 });
+      expect(await says(id, studio, "again"), what).toBe("open");
+      await change(who, studio);
+      expect([await says(id, studio, "again"), (await db.shareAsk.findUnique({ where: { id } }))?.state], what).toEqual(["over", "taken_back"]);
+    }
+    // Someone who shares already can be asked whatever has changed.
+    const studio = await maker(), who = await person();
+    await agreed(studio, { [studio]: 60, [who]: 40 });
+    const id = await asked(studio, { [studio]: 70, [who]: 30 });
+    await db.makerPage.update({ where: { userId: who }, data: { listed: false } });
+    await hold(who);
+    expect(await says(id, studio, "again")).toBe("open");
   });
 
   it("ends an open ask once either of the two blocks the other, and not when two others in it do", async () => {
@@ -513,6 +553,13 @@ describe("what each person sees", () => {
     await agreed(studio, { [studio]: 100 }, new TestClock("2027-04-10T12:00:00Z"));
     expect(await shared(new TestClock("2027-04-20T12:00:00Z"))).toEqual({ studios: [studio], asks: [] });
     expect(await shared(new TestClock("2027-05-01T12:00:00Z"))).toEqual({ studios: [], asks: [] });
+    // A block hides an ask that nothing has ended yet, and none about money the two share.
+    const blocker = await maker(), tomorrow = new TestClock("2027-03-11T12:00:00Z");
+    await asked(blocker, { [blocker]: 60, [other]: 40 });
+    await agreed(asking, { [asking]: 60, [other]: 40 }, tomorrow);
+    const change = await asked(asking, { [asking]: 70, [other]: 30 }, tomorrow);
+    for (const who of [blocker, asking]) await block(other, who);
+    expect((await shared()).asks.map(one => one.id)).toEqual([change]);
     // Their own studio is no one else's.
     expect(await asRequest(db, () => sharedWith(asking, clock))).toEqual({ studios: [], asks: [] });
   });
@@ -531,6 +578,19 @@ describe("what each person sees", () => {
     await block(adult, reader);
     expect([await see(reader), await see(null)]).toEqual([split(null), split("Page of " + adult)]);
     expect(await see(null, await maker())).toBeNull();
+  });
+
+  it("keeps a name off the page after an 18th birthday, until that person says yes to it", async () => {
+    const studio = await maker({ out: true }), teen = await person({ adultOn: new Date("2027-04-01") }), april = new TestClock("2027-04-10T12:00:00Z"), may = new TestClock("2027-05-10T12:00:00Z");
+    await friends(studio, teen);
+    const first = await agreed(studio, { [studio]: 60, [teen]: 40 });
+    const name = async (clock: TestClock) => (await asRequest(db, () => publicSplit(studio, null, clock)))?.shares[1]?.name;
+    expect([await name(april), (await see(first, teen, april))?.adult]).toEqual([null, false]);
+    const second = await asked(studio, { [studio]: 70, [teen]: 30 }, april);
+    expect((await see(second, teen, april))?.adult).toBe(true);
+    expect(await name(april)).toBeNull();
+    await says(second, teen, "yes", april);
+    expect([await name(may), (await see(second, teen, may))?.adult]).toEqual(["Page of " + teen, true]);
   });
 });
 
