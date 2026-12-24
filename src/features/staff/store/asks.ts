@@ -5,7 +5,7 @@ import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter, type RateLimitResult, type RateLimitRule } from "../../../lib/server/rate-limit.ts";
 import { inLedger } from "../../money/money.ts";
 import { appendRecord, blot, type Detail, type NewLine, type Press } from "../../record/record.ts";
-import { freshCode, stillOnStaff, type Presser, type TypedCode } from "../repository.ts";
+import { freshCode, isRight, stillOnStaff, type Presser, type TypedCode } from "../repository.ts";
 
 /** Strikes, suspensions, lifts, asks and answers together. */
 const STANDING: RateLimitRule = { max: 60, windowMs: 3_600_000 };
@@ -50,17 +50,19 @@ type By = { staff: Presser; press: Press };
 type NewAsk = { kind: string; subject: Subject; why: string; room: string; detail?: Detail };
 /** Locks what the ask is about, says what it has to remember, and throws when it can't be asked. `id` is the ask's own. */
 type Check = (tx: AskTx, at: Date, id: string) => Promise<Prisma.InputJsonObject>;
+/** What an ask about money remembers. `first` is everyone whose money it is, so that nobody says yes to their own while someone else can. It is empty for a whole month, a payday's list and Ruken's own. */
+type MoneyCheck = (tx: AskTx, at: Date, id: string) => Promise<Prisma.InputJsonObject & { first: string[] }>;
 /** An id as the database makes them, for an ask that something else has to name before it is kept. */
 const askId = () => "a" + randomBytes(12).toString("hex").slice(1);
 
 /** `numbers` checks the six numbers a press needs, once it is sure that nobody asked this already. */
-async function askIn<No extends string = never>(tx: AskTx, by: By, ask: NewAsk, check: Check, numbers?: () => Promise<No | null>) {
+async function askIn<No extends string = never>(tx: AskTx, by: By, ask: NewAsk, check: Check, numbers?: (tx: AskTx) => Promise<No | null>) {
   const { kind, subject, why, room, detail } = ask, about = { kind, subjectKind: subject?.kind ?? null, subjectId: subject?.id ?? null };
   const waits = async () => await tx.staffAsk.count({ where: { ...about, answer: null } }) > 0;
   if (!await stillOnStaff(tx, by.staff, accountOf(subject))) return "missing" as const;
   if (numbers) {
     if (await waits()) return "waiting" as const;
-    const no = await numbers();
+    const no = await numbers(tx);
     if (no) return no;
   }
   const at = new Date(systemClock.epochMs()), id = askId();
@@ -77,16 +79,32 @@ export const makeAsk = (by: By, ask: NewAsk, check: Check) => prisma().$transact
 });
 
 /**
+ * Runs a press about money in the ledger's turn. The six numbers are looked at before it waits for that: wrong ones are counted and refused right away, and the steps
+ * then run without the turn, only as far as the numbers. Right ones are used up in the turn, by `numbers`, when `work` gets to them.
+ */
+async function inTurn<T>({ staff }: By, code: TypedCode | undefined, work: (tx: AskTx, numbers?: (tx: AskTx) => ReturnType<typeof freshCode>) => Promise<T>): Promise<T> {
+  if (!code) return inLedger(tx => work(tx));
+  const right = await isRight(staff.userId, code);
+  const numbers = async (tx: AskTx) => {
+    const no = await freshCode(tx, staff, code);
+    // They set up their code app again in between. Nothing may move out of turn, so all of it is taken back.
+    if (!no && !right) throw new Error("Numbers that were wrong before the ledger's turn are right now");
+    return no;
+  };
+  return right ? inLedger(tx => work(tx, numbers)) : prisma().$transaction(tx => work(tx, numbers));
+}
+
+/**
  * Asks for a second yes about money. It takes the ledger's turn before any row, so it is never about an account: a purge holds the
  * account while it waits for the ledger. `code` is for what can let money leave.
  *
  * `alone` is for someone whose page said that nobody else can say yes, and answers what their own yes then does. The six numbers
  * and the `Sure?` they gave count for both halves, and all of it is kept or none. When somebody else can say yes by now, the ask waits for them.
  */
-export const askAboutMoney = (by: By, ask: NewAsk, check: Check, { code, alone }: { code?: TypedCode; alone?: (made: Ask) => Omit<Settle, "code" | "money"> } = {}) => {
+export const askAboutMoney = (by: By, ask: NewAsk, check: MoneyCheck, { code, alone }: { code?: TypedCode; alone?: (made: Ask) => Omit<Settle, "code" | "money"> } = {}) => {
   if (accountOf(ask.subject)) throw new Error("An ask about money is never about an account");
-  return inLedger(async tx => {
-    const made = await askIn(tx, by, ask, check, code && (() => freshCode(tx, by.staff, code)));
+  return inTurn(by, code, async (tx, numbers) => {
+    const made = await askIn(tx, by, ask, check, numbers);
     if (typeof made === "string") return { no: made };
     return { no: null, id: made.id, done: !!alone && !await settleIn(tx, made, by, alone(made)) };
   });
@@ -108,16 +126,16 @@ export type Settle = {
   /** `run` keeps the line itself, for what is only done once somebody outside has answered. */
   lineLater?: boolean;
 };
-async function settleIn(tx: AskTx, ask: Ask, by: By, { answer, action, room, detail, lock, seat, code, run, lineLater }: Settle) {
+async function settleIn(tx: AskTx, ask: Ask, by: By, { answer, action, room, detail, lock, seat, run, lineLater }: Settle, numbers?: (tx: AskTx) => ReturnType<typeof freshCode>) {
   await lock?.(tx, ask.about);
   if (!await stillOnStaff(tx, by.staff, accountOf(ask.subject))) return "missing" as const;
   const may = await seat(tx);
   if (!may) return "missing" as const;
-  if (code) {
+  if (numbers) {
     // One that somebody answered meanwhile uses up no numbers.
     const open = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "StaffAsk" WHERE id = ${ask.id} AND answer IS NULL FOR UPDATE`;
     if (!open.length) return "answered" as const;
-    const no = await freshCode(tx, by.staff, code);
+    const no = await numbers(tx);
     if (no) return no;
   }
   const at = new Date(systemClock.epochMs());
@@ -132,4 +150,4 @@ async function settleIn(tx: AskTx, ask: Ask, by: By, { answer, action, room, det
  * Answers an ask, once. Of two answers at the same moment the second waits for the first, and finds the ask answered. When the numbers were
  * wrong, that they were is all that is kept.
  */
-export const settleAsk = (ask: Ask, by: By, how: Settle) => how.money ? inLedger(tx => settleIn(tx, ask, by, how)) : prisma().$transaction(tx => settleIn(tx, ask, by, how));
+export const settleAsk = (ask: Ask, by: By, how: Settle) => how.money ? inTurn(by, how.code, (tx, numbers) => settleIn(tx, ask, by, how, numbers)) : prisma().$transaction(tx => settleIn(tx, ask, by, how));

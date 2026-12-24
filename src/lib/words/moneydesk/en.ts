@@ -235,7 +235,7 @@ export const words = {
   /** Money rights for one person on staff. */
   tick: {
     line: "Start payday and cash out, say yes to money, and refunds", ask: (name: string) => `Let ${name} start and say yes to money?`,
-    does: (name: string) => `${name} could start payday and cash out, and be the second yes on someone else's. Nobody can say yes to money they started.`, yes: (name: string) => `Yes, let ${name}`,
+    does: (name: string) => `${name} could start payday and cash out, and be the second yes on someone else's. Nobody can say yes to money they started, unless they're the only one who can.`, yes: (name: string) => `Yes, let ${name}`,
   },
   /** One sentence for each money line in the Record, in the shape of `record.did` in ../staff. No line holds an amount or an address. */
   did: {
