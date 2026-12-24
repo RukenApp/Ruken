@@ -45,8 +45,8 @@ async function closeNext(tx: LedgerTx, { now, answered }: MoneyDay): Promise<{ m
   if (stranger) return { stranger: period };
   const ends = `${addMonths(period, 1)}-01`;
   if ((await daysMissing(tx, `${period}-01`, ends)).length) return "waits";
-  const unposted = await tx.$queryRaw<{ id: string; own: boolean }[]>`
-    SELECT due."id", due."at" >= ${startOf(`${period}-01`)} AS "own" FROM (${UNPOSTED}) due WHERE due."at" < ${startOf(ends)} ORDER BY due."id"`;
+  const unposted = await tx.$queryRaw<{ id: string; own: boolean }[]>(Prisma.sql`
+    SELECT due."id", due."at" >= ${startOf(`${period}-01`)} AS "own" FROM (${UNPOSTED}) due WHERE due."at" < ${startOf(ends)} ORDER BY due."id"`);
   const missed = unposted.filter(({ id }) => !answered.has(id));
   if (missed.some(({ own }) => own) && chicagoDayOf(now.getTime()) < finalFrom(period)) return "waits";
   await tx.ledgerPeriod.createMany({ data: { period }, skipDuplicates: true });
@@ -240,7 +240,7 @@ export async function poolOf(tx: LedgerTx, month: Month): Promise<PoolMonth> {
   const carried = await tx.poolRun.findUnique({ where: { period: before }, select: { carryCents: true } });
   const fake = await tx.journalLine.aggregate({ where: { account, entry: { idempotencyKey: { startsWith: "hold:", endsWith: ":fake" } } }, _sum: { amount: true } });
 
-  const reached = await tx.$queryRaw<Reached[]>`
+  const reached = await tx.$queryRaw<Reached[]>(Prisma.sql`
     SELECT m."id", c."userId", m."makersCents" AS "cents", m."rules", m."at", m."laterUntil", ${stood()} AS "stands",
       s."startedAt", u."id" AS "broughtBy", l."lastDay", f."makerUserId" AS "fanOf",
       (SELECT min(p."paidAt") FROM "MembershipCharge" p WHERE p."userId" = c."userId") AS "firstPaidAt"
@@ -249,32 +249,32 @@ export async function poolOf(tx: LedgerTx, month: Month): Promise<PoolMonth> {
     LEFT JOIN "User" u ON u."id" = s."broughtByUserId" AND u."status" <> 'deleted' AND u."id" <> ${CUSTODIAN}
     LEFT JOIN "MoneyLeaving" l ON l."userId" = u."id"
     LEFT JOIN "StudioLine" f ON f."kind" = 'fan' AND f."refId" = m."id"
-    WHERE m."kind" = 'membership' AND ${REACHED} = ${month} AND ${stood(month)} ORDER BY m."id"`;
+    WHERE m."kind" = 'membership' AND ${REACHED} = ${month} AND ${stood(month)} ORDER BY m."id"`);
   // A day two of someone's longer payments touch is the first one's.
-  const longPlay = await tx.$queryRaw<{ id: string; gameId: string; seconds: number }[]>`
+  const longPlay = await tx.$queryRaw<{ id: string; gameId: string; seconds: number }[]>(Prisma.sql`
     SELECT y."id", d."gameId", sum(d."seconds")::int AS "seconds"
     FROM "MoneyIn" y JOIN "JournalEntry" e ON e."idempotencyKey" = 'later:' || y."sourceId" AND e."period" = ${month}
     JOIN "MembershipCharge" o ON o."id" = y."sourceId"
     JOIN "PlayDay" d ON d."userId" = o."userId" AND d."day" BETWEEN (o."periodStart" AT TIME ZONE ${CALENDAR_ZONE})::date AND y."laterUntil"
     WHERE ${earns(month)} AND NOT ${covered(month, Prisma.sql`m."laterUntil" IS NOT NULL AND (c."periodStart", c."id") < (o."periodStart", o."id")`)}
-    GROUP BY y."id", d."gameId" ORDER BY y."id", d."gameId"`;
-  const play = await tx.$queryRaw<{ userId: string; gameId: string; seconds: number }[]>`
+    GROUP BY y."id", d."gameId" ORDER BY y."id", d."gameId"`);
+  const play = await tx.$queryRaw<{ userId: string; gameId: string; seconds: number }[]>(Prisma.sql`
     SELECT d."userId", d."gameId", sum(d."seconds")::int AS "seconds" FROM "PlayDay" d
     WHERE d."day" >= ${begins}::date AND d."day" < ${next}::date AND ${earns(month)}
       AND ${covered(month, Prisma.sql`m."laterUntil" IS NULL`)} AND NOT ${covered(month, Prisma.sql`m."laterUntil" IS NOT NULL`)}
-    GROUP BY d."userId", d."gameId" ORDER BY d."userId", d."gameId"`;
+    GROUP BY d."userId", d."gameId" ORDER BY d."userId", d."gameId"`);
   // `makersCents` of a payment that turned is the pool's part without the fan's, which went back to the maker who brought them.
-  const turned = await tx.$queryRaw<{ cents: number; backAtStart: boolean; backAtEnd: boolean }[]>`
+  const turned = await tx.$queryRaw<{ cents: number; backAtStart: boolean; backAtEnd: boolean }[]>(Prisma.sql`
     SELECT z."makersCents" AS "cents", NOT ${stood(before)} AS "backAtStart", NOT ${stood(month)} AS "backAtEnd"
     FROM "MoneyIn" m JOIN LATERAL (SELECT b."makersCents" FROM "MoneyBack" b WHERE b."moneyInId" = m."id" AND b."period" = ${month} ORDER BY b."turn" DESC LIMIT 1) z ON true
-    WHERE m."kind" = 'membership' AND ${REACHED} < ${month}`;
+    WHERE m."kind" = 'membership' AND ${REACHED} < ${month}`);
   const leftOut = run
-    ? await tx.$queryRaw<{ id: string }[]>`SELECT g."id" FROM "Game" g WHERE NOT EXISTS (SELECT 1 FROM "PoolShare" p WHERE p."period" = ${month} AND p."kind" = 'play' AND p."gameId" = g."id")`
-    : await tx.$queryRaw<{ id: string }[]>`SELECT g."id" FROM "Game" g LEFT JOIN "MoneyLeaving" l ON l."userId" = g."makerUserId"
-        WHERE g."makerUserId" = ${CUSTODIAN} OR l."lastDay" < ${begins}::date`;
+    ? await tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT g."id" FROM "Game" g WHERE NOT EXISTS (SELECT 1 FROM "PoolShare" p WHERE p."period" = ${month} AND p."kind" = 'play' AND p."gameId" = g."id")`)
+    : await tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT g."id" FROM "Game" g LEFT JOIN "MoneyLeaving" l ON l."userId" = g."makerUserId"
+        WHERE g."makerUserId" = ${CUSTODIAN} OR l."lastDay" < ${begins}::date`);
 
   /** The maker a payment counts for. They earned it when they were still here on the day it was paid, or was split. */
-  function broughtBy({ userId, rules, at, laterUntil, stands, startedAt, broughtBy: maker, lastDay, firstPaidAt }: Reached, months: number) {
+  function broughtBy({ userId, at, laterUntil, stands, startedAt, broughtBy: maker, lastDay, firstPaidAt }: Reached, months: number) {
     const earned = laterUntil ? addDays(dayOf(laterUntil), 1) : chicagoDayOf(at.getTime());
     if (!stands || !startedAt || lastDay && dayOf(lastDay) < earned) return null;
     return bringerOf({ userId, starts: [{ startedAt, broughtBy: maker }], firstPaidAt }, at, months);
