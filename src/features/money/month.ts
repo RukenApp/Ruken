@@ -144,8 +144,9 @@ export interface MoneyLine<Cents = bigint> {
   sales?: number;
   seconds?: number;
   fans?: number;
-  /** Why, on a fix. */
+  /** Why, on a fix, and the month it puts right. */
   says?: string;
+  aboutPeriod?: Month;
 }
 
 export interface StudioMonth {
@@ -162,8 +163,12 @@ export interface MonthFacts {
   pool: readonly { makerUserId: string; gameId: string; seconds: number; cents: bigint }[];
   fans: readonly { makerUserId: string; userId: string; cents: bigint; rules: number }[];
   /** The other lines, each already above or below zero. */
-  others: readonly { makerUserId: string; kind: keyof typeof OTHERS; refId: string; cents: bigint; gameId?: string; says?: string }[];
+  others: readonly OtherLine[];
 }
+
+/** Only a fix is about another month, and every fix says which. */
+type OtherLine = { makerUserId: string; refId: string; cents: bigint; gameId?: string; says?: string }
+  & ({ kind: "fix"; aboutPeriod: Month } | { kind: Exclude<keyof typeof OTHERS, "fix">; aboutPeriod?: undefined });
 
 /** The key each other line starts with, in the order a statement has them. */
 const OTHERS = { fan_back: "fan-back", dispute: "dispute", dispute_back: "dispute-back", fix: "fix" } as const;
@@ -185,8 +190,8 @@ export function studioTotals({ sales, pool, fans, others }: MonthFacts): StudioM
       lines.push({ key: `pool:${gameId}`, gameId, cents, seconds });
     if (brought.length) lines.push({ key: "fans", cents: sum(brought.map(({ cents }) => cents)), fans: new Set(brought.map(({ userId }) => userId)).size });
     for (const kind of Object.keys(OTHERS) as (keyof typeof OTHERS)[])
-      for (const { refId, cents, gameId, says } of (lineOf.get(makerUserId) ?? []).filter(line => line.kind === kind).sort((a, b) => byText(a.refId, b.refId)))
-        lines.push({ key: `${OTHERS[kind]}:${refId}`, cents, ...(gameId && { gameId }), ...(says && { says }) });
+      for (const { refId, cents, gameId, says, aboutPeriod } of (lineOf.get(makerUserId) ?? []).filter(line => line.kind === kind).sort((a, b) => byText(a.refId, b.refId)))
+        lines.push({ key: `${OTHERS[kind]}:${refId}`, cents, ...(gameId && { gameId }), ...(says && { says }), ...(aboutPeriod && { aboutPeriod }) });
     return { makerUserId, lines, rules: new Set([...sold, ...brought].map(({ rules }) => rules)) };
   });
 }

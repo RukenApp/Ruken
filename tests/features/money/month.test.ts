@@ -305,7 +305,10 @@ describe("who brought a member", () => {
 
 describe("a statement", () => {
   it("counts a fan who paid twice once, and puts the other lines in order", () => {
-    const others = (["fix", "dispute_back", "dispute", "fan_back"] as const).map((kind, at) => ({ makerUserId: "fern", kind, refId: `r${at}`, cents: 5n, says: kind === "fix" ? "Counted twice" : undefined }));
+    const others: MonthFacts["others"] = [
+      { makerUserId: "fern", kind: "fix", refId: "r0", cents: 5n, says: "Counted twice", aboutPeriod: toMonth("2027-01") },
+      ...(["dispute_back", "dispute", "fan_back"] as const).map((kind, at) => ({ makerUserId: "fern", kind, refId: `r${at + 1}`, cents: 5n })),
+    ];
     const fan = (userId: string, cents: bigint) => ({ makerUserId: "fern", userId, cents, rules: 1 });
     const [studio] = studioTotals({
       sales: [], pool: [{ makerUserId: "leo", gameId: "g1", seconds: 60, cents: 0n }], others,
@@ -313,7 +316,19 @@ describe("a statement", () => {
     });
     expect(studio!.lines.map(({ key }) => key)).toEqual(["fans", "fan-back:r3", "dispute:r2", "dispute-back:r1", "fix:r0"]);
     expect(studio!.lines[0]).toEqual({ key: "fans", cents: 471n, fans: 2 });
-    expect(studio!.lines.at(-1)).toMatchObject({ says: "Counted twice" });
+  });
+
+  it("keeps the month a fix puts right, and says it on no other line", () => {
+    const [studio] = studioTotals({ sales: [], pool: [], fans: [], others: [
+      { makerUserId: "fern", kind: "dispute", refId: "d1", cents: -300n },
+      { makerUserId: "fern", kind: "fix", refId: "f1", cents: 125n, says: "Counted twice", aboutPeriod: toMonth("2027-01") },
+    ] });
+    const kept = JSON.parse(JSON.stringify(statementOf(studio!, toMonth("2027-03"), [{ userId: "fern", percent: 100 }])));
+    expect(kept).toMatchObject({ month: "2027-03", cents: -175 });
+    expect(kept.lines).toEqual([
+      { key: "dispute:d1", cents: -300 },
+      { key: "fix:f1", cents: 125, says: "Counted twice", aboutPeriod: "2027-01" },
+    ]);
   });
 
   it("isn't written for a studio with nothing this month, or whose games' shares are all 0", () => {
