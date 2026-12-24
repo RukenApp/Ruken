@@ -72,6 +72,7 @@ test("the picture shows after a press alone, and goes when it is hidden, answere
 test("a clip counts as seen once it plays, and a browser that can't play it says what to do", async ({ page }) => {
   const at = await answers(page), clip = room(page).locator("video"), wrong = button(page, "This isn't harm");
   const cant = room(page).getByText("This browser can't play this kind of clip. Open this page in Safari to see it.", { exact: true });
+  await plugInPad(page);
   await open(page, "ChildSafety clip");
   await expect(room(page).getByRole("heading", { level: 1 })).toHaveText("A clip of a game");
   await expect(room(page)).toContainText("If you think it isn't harm, show the clip first.");
@@ -89,6 +90,12 @@ test("a clip counts as seen once it plays, and a browser that can't play it says
     await expect(wrong).toBeVisible();
     await expect(clip).toHaveAttribute("src", /^blob:/);
     await expect(clip).toHaveJSProperty("paused", true);
+    // The browser's own buttons on a clip don't hear a gamepad, so its main button plays the clip and stops it.
+    await clip.focus();
+    for (const paused of [false, true]) {
+      await pressPad(page, PAD.a);
+      await expect(clip).toHaveJSProperty("paused", paused);
+    }
     await button(page, "Hide it").click();
     await expect(clip).toHaveCount(0);
     await expect(wrong).toBeVisible();
