@@ -15,5 +15,5 @@ export { answerReport, reportPost, type ReportAnswer } from "./reports.ts";
 export { isSample } from "./samples.ts";
 export * from "./states.ts";
 export { closeCreator } from "./store/leaving.ts";
-export { fromLock } from "./store/posts.ts";
+export { fromLock, type LockPost } from "./store/posts.ts";
 export { sweepCreators } from "./sweep.ts";
