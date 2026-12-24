@@ -13,7 +13,7 @@ import { beginPlay, token } from "./begin-play.ts";
 
 let database: TestDatabase;
 const handle = databasePerRequest(() => database.prisma, () => {});
-const inside = (work: () => Promise<void>) => handle({ event: {} as never, resolve: async () => { await work(); return new Response(); } });
+const inside = async (work: () => Promise<void>) => { await handle({ event: {} as never, resolve: async () => { await work(); return new Response(); } }); };
 beforeAll(async () => {
   database = await startTestDatabase();
   await seed(database.prisma as unknown as PrismaClient);
