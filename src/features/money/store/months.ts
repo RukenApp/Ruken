@@ -1,7 +1,7 @@
 import { CALENDAR_ZONE, chicagoDayOf } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import { Prisma } from "../../../lib/server/generated/prisma/client.ts";
-import { addDays, addMonths, finalFrom, startOf, toMonth, type Day, type Month } from "../calendar.ts";
+import { addDays, addMonths, finalFrom, startOf, type Day, type Month } from "../calendar.ts";
 import { bringerOf, cameBackOf, type PoolMonth } from "../month.ts";
 import type { Down, Payouts, Takings } from "../ports.ts";
 import { RULES } from "../rules.ts";
