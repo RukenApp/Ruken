@@ -779,7 +779,7 @@ describe("the preview seed, on Postgres", () => {
     // Takes them out as if they had never been there. The record refuses a delete, so its trigger is set aside for this.
     await client.query("SET session_replication_role = replica");
     for (const [table, column] of [["StaffRecord", "subjectId"], ["StaffAsk", "subjectId"], ["StaffNote", "subjectId"], ["AccountHold", "userId"], ["AccountStrike", "userId"],
-      ["PageReport", "pageUserId"], ["Account", "userId"], ["MakerPage", "userId"], ["User", "id"]])
+      ["PageReport", "pageUserId"], ["MembershipCharge", "userId"], ["Account", "userId"], ["MakerPage", "userId"], ["User", "id"]])
       await client.query(`DELETE FROM "${table}" WHERE "${column}" = ANY($1)`, [ids]);
     await client.query("SET session_replication_role = DEFAULT");
     const older = await snapshot(client);
