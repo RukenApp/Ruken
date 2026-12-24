@@ -625,6 +625,19 @@ it("keeps the video choice on device and the reverse block private", () => {
   }
 });
 
+/** The queries that take a piece of SQL for a value. Prisma puts pieces together only inside its own `sql`, and sends any other as text. */
+function piecesAsValues(source: string): string[] {
+  const pieces = [...source.matchAll(/\b(?:const|let) (\w+)[^=\n]*= (?:Prisma\.)?sql`|\b(?:const|let) (\w+)[^=\n]*= \{[^;]*?Prisma\.sql`/g)].map(([, one, many]) => one ?? many);
+  return [...source.matchAll(/\$(?:queryRaw|executeRaw)(?:<(?:[^`(])*>)?`([^`]*)`/g)].flatMap(([, query]) =>
+    [...query!.matchAll(/\$\{(\w+)/g)].map(([, name]) => name!).filter(name => pieces.includes(name)));
+}
+it("puts pieces of SQL together only inside Prisma's own sql", () => {
+  for (const path of files("src", /\.ts$/)) expect(piecesAsValues(readFileSync(path, "utf8")), path).toEqual([]);
+  expect(piecesAsValues("const OLD = Prisma.sql`x`; db.$queryRaw<Row[]>`SELECT 1 WHERE ${OLD}`")).toEqual(["OLD"]);
+  expect(piecesAsValues("const TABLE: Of = {\n a: Prisma.sql`x` }; tx.$executeRaw`SELECT 1 FROM ${TABLE[kind]}`")).toEqual(["TABLE"]);
+  expect(piecesAsValues("const OLD = Prisma.sql`x`; db.$queryRaw(Prisma.sql`SELECT 1 WHERE ${OLD} AND id = ${id}`)")).toEqual([]);
+});
+
 it("keeps the record directly above the shell, with only library dependencies", () => {
   expect(BARRELS).toContain("record");
   const index = LAYERS.indexOf("src/features/record");
