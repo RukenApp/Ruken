@@ -1,9 +1,11 @@
-import { chicagoDayOf, systemClock } from "../../lib/clock.ts";
+import { chicagoDayOf, systemClock, type Clock } from "../../lib/clock.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { accountsOf } from "../accounts/accounts.ts";
 import { payoutsOf, taxFormsOf } from "./adapters.ts";
 import { addMonths, monthOf, paydayOf, waysFixedAt, type Day } from "./calendar.ts";
-import { addBank, addWallet, checksOf, confirmWay, keepChecks, keepTaxPlace, keepTestForm, useAgain, wayLimiter, type KeptWay, type Payer } from "./store/ways.ts";
+import { within } from "./daily.ts";
+import type { Down, Payouts, TaxForms } from "./ports.ts";
+import { addBank, addWallet, checksOf, confirmWay, keepChecks, keepChecksFor, keepTaxPlace, keepTestForm, useAgain, wayLimiter, type KeptWay, type Payer } from "./store/ways.ts";
 
 // How a person says where their money goes (section 6.3): is it you, then a bank on the provider's own form or a wallet they
 // type. The provider is asked only between transactions. No answer, log or error here holds an address or a token.
@@ -118,4 +120,18 @@ export function payWays(root: AppRoot, clock = systemClock, payouts = payoutsOf(
       return { outcome: await keepTestForm(who, form, clock) === "gone" ? "gone" as const : "saved" as const };
     },
   };
+}
+
+const AT_ONCE = 5, ASKING_MS = 40_000, down = (): Down => ({ down: true });
+/**
+ * Asks again about people who are owed money and whose ID check or tax form isn't good yet. Either can end hours after its form, and nothing
+ * tells Ruken. Someone who can't be asked about keeps what was said last, so they hold up nobody else's pay. Nobody new is asked
+ * about after 40 seconds, because a person is waiting for this. Call it outside any transaction.
+ */
+export async function askAgain(people: readonly { userId: string; check: boolean; tax: boolean }[], clock: Clock, payouts: Payouts, taxForms: TaxForms): Promise<void> {
+  const until = clock.epochMs() + ASKING_MS;
+  for (let at = 0; at < people.length && clock.epochMs() < until; at += AT_ONCE) await Promise.all(people.slice(at, at + AT_ONCE).map(async ({ userId, check, tax }) => {
+    const [known, form] = await Promise.all([check ? within(payouts.person(userId)).catch(down) : down(), tax ? within(taxForms.state(userId)).catch(down) : down()]);
+    await keepChecksFor(userId, "down" in known ? null : known.check, "down" in form ? null : form.state, clock);
+  }));
 }

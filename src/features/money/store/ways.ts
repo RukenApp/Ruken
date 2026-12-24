@@ -134,15 +134,26 @@ export const confirmWay = (who: Payer, id: string, clock: Clock) => changing(who
 export const keepTaxPlace = (who: Payer, taxWhere: "us" | "other", clock: Clock) => changing(who, clock, tx =>
   tx.payoutPerson.upsert({ where: { userId: who.userId }, create: { userId: who.userId, taxWhere }, update: { taxWhere }, select: { userId: true } }));
 
-/** Keeps what the provider and the tax company answered. One that could not be asked is null, and what it said last stays. */
-export const keepChecks = (who: Payer, check: PersonAtProvider["check"] | null, tax: TaxFormState | null, clock: Clock) => changing(who, clock, async (tx, now) => {
-  const { userId } = who;
+async function keepAnswers(tx: Tx, userId: string, check: PersonAtProvider["check"] | null, tax: TaxFormState | null, now: Date) {
   if (check) await keepCheck(tx, userId, check, now);
   if (!tax) return;
   const old = await tx.payoutPerson.findUnique({ where: { userId }, select: { tax: true } });
   // Pay goes on while a changed form is checked. Once a form is done, only one that has to be fixed stops it.
   if (old?.tax === "done" && tax === "none") return;
   await tx.payoutPerson.upsert({ where: { userId }, create: { userId, tax, taxAt: now }, update: { tax, taxAt: now } });
+}
+/** Keeps what the provider and the tax company answered. One that could not be asked is null, and what it said last stays. */
+export const keepChecks = (who: Payer, check: PersonAtProvider["check"] | null, tax: TaxFormState | null, clock: Clock) =>
+  changing(who, clock, (tx, now) => keepAnswers(tx, who.userId, check, tax, now));
+/**
+ * The same about someone who isn't here, also while their account is closed and waits for its last pay. What became good meanwhile stays,
+ * because this answer can be older. A purged account gets no row again.
+ */
+export const keepChecksFor = (userId: string, check: PersonAtProvider["check"] | null, tax: TaxFormState | null, clock: Clock) => prisma().$transaction(async tx => {
+  const held = await tx.$queryRaw<unknown[]>`SELECT id FROM "User" WHERE id = ${userId} AND status <> 'deleted' FOR NO KEY UPDATE`;
+  if (!held.length) return;
+  const known = await tx.payoutPerson.findUnique({ where: { userId }, select: { check: true, tax: true } });
+  await keepAnswers(tx, userId, known?.check === "passed" ? null : check, known?.tax === "done" ? null : tax, new Date(clock.epochMs()));
 });
 
 /** What someone wrote in the test form, which is all the memory the fakes have. */

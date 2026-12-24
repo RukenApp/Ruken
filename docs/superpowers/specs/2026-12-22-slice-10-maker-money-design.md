@@ -174,6 +174,25 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **What counts.** Ten changes an hour, and a bank is one only once it is saved. Bank forms that are opened (20), forms that are finished (30), and looks with tax forms (60) each have a count of their own.
 - `gone` is the answer to every press of an account that has started to leave. A way's `addedAt` is always later than the one before it.
 
+**What Unit H1 adds to sections 7 and 12.**
+
+- **Asking the provider and making the list are two calls.** `askForPayday()` in `payday.ts` runs before any transaction. `buildPayday()` takes what it heard and runs inside the ask's own transaction. So nobody is asked under a lock, and there is no list while the provider is `off`.
+- **Both the ID check and the tax form are asked about again**, for each person who is owed money, has a way, and wasn't good last time. That goes for someone whose account is closed and waits for its last pay too. Five are asked at once, for 40 seconds at most. **Someone who can't be asked about keeps what was said last**, and holds up nobody. Only an unknown balance refuses the list.
+- **The month is the newest final one.** So a payday that was missed is paid with the next month's.
+- **The hash covers the month, and each person's id, cents and way.** A way's row can't be edited, so its id says where the money goes. The yes adds up the payouts themselves again, and compares them with what was agreed and with the run.
+- **A list says no in one way**, `PaydayRefused`, with the reason: `off`, `down`, `no-month`, `already`, `nobody`, `short` with the cents that are missing, `over`, `own` and `changed`. A second press of `Start payday` gets `already`, and the page shows the first one's list.
+- **What a leaver isn't paid yet** (proposed, decision 49) is their part of every studio's month that isn't final and is below zero, by the shares of that month. A month above zero doesn't make up for one below it, because it can still go down. What was kept back too much is paid once that month is final. `peopleOwed()` works it out for the list, the send and the page alike.
+- **Stop, a No, a take-back and a newer list end a run in one place.** The run is `stopped`, what is `ready` is `left_out`, and an ask that still waits is `taken_back`. A newer list that is refused, as when the money is short, leaves the older one as it was.
+- A deleted account that is still owed something shows `no-way`, not `under-18`: its birthday is gone with it.
+
+**What H2 and I3 have to know from H1.**
+
+- **H2 reads `peopleOwed(tx, clock, userId)`** at each send, puts the listed way in place of `ways`, and asks `payState(…, "send")`. Nobody in the answer means nothing is owed. It sends the smaller of `owedCents` and what was listed.
+- **A run can be `stopped` while a payout of it is still `sending`.** H2 settles that payout and leaves the run as it is. Only an `approved` run becomes `done`.
+- **I3 picks the ask's id first** and gives it to `buildPayday()`, because the run keeps it and can't be changed. `makeAsk()` takes no id today.
+- **The ledger's lock comes before the ask's row and before `stillOnStaff()`**, and an ask about money runs with the times of `inLedger()`. `makeAsk()` has no place for a lock yet, and `settleAsk()` has.
+- H1 writes no line in the staff record. I3 writes one for each press, and one for each month in `closed`, whose list the new one ended. `why` is stored as it is given, so I3 cleans it as it does an ask's.
+
 **What Unit E2 has to know from E1.**
 
 - **`sent` has to be true.** When a phone's number may have changed hands, the code goes to the person's email, and waits for help when there is none. Today `sure()` answers `sent` for all three. E2 makes it say which, so the screen never says `The 6 numbers we texted` about an email, or about nothing at all. The answer goes only to someone who is signed in, and forgot-password goes on saying the same for everyone.
@@ -1085,7 +1104,7 @@ src/features/staff/money/                       new
 src/lib/words/money/, src/lib/words/moneydesk/  new: {en,index,shape}.ts each
 ```
 
-**Every name this slice adds.** The files in the tree, and the test, story and seed files that sections 9, 10 and 13 name; the twenty tables of 9.1 and an enum for each list of words there; the powers `money_see`, `money_hold`, `money_move` and the rooms `money` and `money_held`; and the functions `postEntry`, `lockLedger`, `postPayments`, `postRefunds`, `releaseLater`, `rollUpPlay`, `closeMonths`, `checkMonth`, `makeFinal`, `sharePool`, `studioTotals`, `statementOf`, `sharesFor`, `payState`, `wayFor`, `buildPayday`, `approvePayday`, `stopPayday`, `sendNext`, `settlePayout`, `lookUpPayouts`, `coinflowSaid`, `holdMoney`, `endHold`, `postDisputes`, `fightDispute`, `canGiveBack`, `agreeToGiveBack`, `giveDisputeBack`, `endLostDays`, `fixProblem`, `addFix`, `notSettled`, `mayGo`, `closeMoney`, `stopSelling`, `freshCode`, `poolOf`, `bringerOf`, `rukenReady`, `takeShareChange`, `splitsOf`, `askForShares`, `answerShares`, `shareAskFor`, `studioShares`, `sharedWith`, `publicSplit`, `takingsOf`, `payoutsOf`, `taxFormsOf` and `moneyOn`.
+**Every name this slice adds.** The files in the tree, and the test, story and seed files that sections 9, 10 and 13 name; the twenty tables of 9.1 and an enum for each list of words there; the powers `money_see`, `money_hold`, `money_move` and the rooms `money` and `money_held`; and the functions `postEntry`, `lockLedger`, `postPayments`, `postRefunds`, `releaseLater`, `rollUpPlay`, `closeMonths`, `checkMonth`, `makeFinal`, `sharePool`, `studioTotals`, `statementOf`, `sharesFor`, `payState`, `wayFor`, `askForPayday`, `askAgain`, `buildPayday`, `approvePayday`, `stopPayday`, `peopleOwed`, `whoIsPaid`, `notChecked`, `sendNext`, `settlePayout`, `lookUpPayouts`, `coinflowSaid`, `holdMoney`, `endHold`, `postDisputes`, `fightDispute`, `canGiveBack`, `agreeToGiveBack`, `giveDisputeBack`, `endLostDays`, `fixProblem`, `addFix`, `notSettled`, `mayGo`, `closeMoney`, `stopSelling`, `freshCode`, `poolOf`, `bringerOf`, `rukenReady`, `takeShareChange`, `splitsOf`, `askForShares`, `answerShares`, `shareAskFor`, `studioShares`, `sharedWith`, `publicSplit`, `takingsOf`, `payoutsOf`, `taxFormsOf` and `moneyOn`.
 
 **Every name that is not on `main` yet.** Slice 8's: `AccountPage.svelte`, `WhyGate`, `switches()`, `/staff/set-up`, `/api/staff/asks`, `src/features/staff/refunds.ts`. Slice 9's: `ExtraPurchase`, `MembershipCharge`, `MembershipRefund`, `GameExtra`, `StoreRoom.svelte`, `store.ts`. If one lands under another name, the unit that uses it follows the code.
 
@@ -1343,7 +1362,7 @@ Thirty-four units, about 27,000 lines.
 | `scripts/seed-preview.ts` | J, L |
 | `scripts/seed-money.ts`, `tests/scripts/seed.pg.ts`, `seed.test.ts` | L, M |
 | `disputes.ts`, `store/disputes.ts`, `store/fixes.ts` | C4 |
-| `payday.ts` | H2, H3, I6 (a cash-out's own way and account) |
+| `payday.ts` | H1, H2, H3, I6 (a cash-out's own way and account) |
 | `src/routes/jobs/payouts/` | H2 |
 | `store/payday.ts` | H1, H2, H3, I6 |
 | `src/features/studio/money/MoneyPage.svelte`, `src/routes/studio/` (but `…/statements/`), `src/features/shell/consent-routes.ts` | F1, D2, D3, E2, G, F2 |

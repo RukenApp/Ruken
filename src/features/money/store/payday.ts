@@ -1,2 +1,189 @@
-// Unit H1 fills this in.
-export {};
+import { createHash } from "node:crypto";
+import { systemClock, type Clock } from "../../../lib/clock.ts";
+import { prisma } from "../../../lib/server/db.ts";
+import type { PayRun } from "../../../lib/server/generated/prisma/client.ts";
+import { heldAt, isAdultOn } from "../../accounts/accounts.ts";
+import { paydayOf, toMonth, type Day, type Month } from "../calendar.ts";
+import { payState, wayFor, type Payee, type PayState, type SavedWay } from "../pay-state.ts";
+import { shareOut } from "../sums.ts";
+import type { LedgerTx } from "./ledger.ts";
+import { splitsOf } from "./shares.ts";
+
+// The payday list: who is paid, how much, and on which bank or wallet. One person asks and another says yes. Nothing here sends
+// money. Each of these changes runs inside the transaction of the ask or of its answer, under the ledger's lock, which is taken before the ask's row.
+
+/**
+ * `off`: there is no provider. `down`: it can't say what it holds. `no-month`: no month is final. `already`: this payday has a list.
+ * `nobody`: nobody can be paid. `short`: the list is more than the provider holds ready. `over`: the list isn't waiting for this any more.
+ * `own`: whoever asked can't say yes too. `changed`: the yes was for another list than the one that is kept.
+ */
+export type PaydayProblem = "off" | "down" | "no-month" | "already" | "nobody" | "short" | "over" | "own" | "changed";
+/** Nothing of the press is kept. `missingCents` comes with `short`. */
+export class PaydayRefused extends Error {
+  override readonly name = "PaydayRefused";
+  constructor(readonly problem: PaydayProblem, readonly missingCents = 0n) { super(problem); }
+}
+
+const PAYABLE = { startsWith: "maker:", endsWith: ":payable" } as const;
+
+/**
+ * What months that aren't final yet already take from people who are leaving: their part of each studio's month that is below zero. The
+ * pool's part of such a month isn't known, and a month above zero doesn't make up for another, so this can keep back too much. What is
+ * kept back too much is paid once that month is final.
+ */
+async function lossesOf(tx: LedgerTx, people: readonly string[]): Promise<Map<string, bigint>> {
+  const losses = new Map<string, bigint>();
+  if (!people.length) return losses;
+  const shared = await tx.splitVersion.findMany({ where: { shares: { some: { userId: { in: [...people] } } } }, distinct: ["studioUserId"], select: { studioUserId: true } });
+  const studios = [...new Set([...people, ...shared.map(({ studioUserId }) => studioUserId)])];
+  const months = await tx.$queryRaw<{ studio: string; month: string; cents: bigint }[]>`
+    SELECT made."studio", made."month", sum(made."cents")::bigint AS "cents" FROM (
+      SELECT "makerUserId" AS "studio", "period" AS "month", "makersCents" AS "cents" FROM "MoneyIn" WHERE "makerUserId" = ANY(${studios})
+      UNION ALL SELECT "makerUserId", "period", "cents" FROM "StudioLine" WHERE "makerUserId" = ANY(${studios})
+    ) made WHERE NOT EXISTS (SELECT 1 FROM "LedgerPeriod" p WHERE p."period" = made."month" AND p."state" = 'final')
+    GROUP BY made."studio", made."month" HAVING sum(made."cents") < 0`;
+  const sharesOf = await splitsOf(studios, tx);
+  for (const { studio, month, cents } of months) {
+    const parts = shareOut(cents, new Map(sharesOf(studio, toMonth(month)).map(({ userId, percent }) => [userId, BigInt(percent)])));
+    for (const userId of people) losses.set(userId, (losses.get(userId) ?? 0n) - (parts.get(userId) ?? 0n));
+  }
+  return losses;
+}
+
+/**
+ * What each person can be paid from final months, below zero when they owe it. Money that is held and money that is on its way have
+ * left this account already. Someone who is leaving isn't paid what open months take from them. Nobody at 0 is in it, but for them.
+ */
+async function owedNow(tx: LedgerTx, only?: string): Promise<Map<string, bigint>> {
+  const sums = await tx.journalLine.groupBy({ by: ["account"], where: { account: only === undefined ? PAYABLE : `maker:${only}:payable` }, _sum: { amount: true } });
+  const owed = new Map(sums.map(({ account, _sum }) => [account.slice(PAYABLE.startsWith.length, -PAYABLE.endsWith.length), -(_sum.amount ?? 0n)] as const).filter(([, cents]) => cents));
+  const leaving = await tx.moneyLeaving.findMany({ where: { userId: { in: [...owed].filter(([, cents]) => cents > 0n).map(([userId]) => userId) } }, select: { userId: true } });
+  for (const [userId, lost] of await lossesOf(tx, leaving.map(({ userId }) => userId))) {
+    const left = owed.get(userId)! - lost;
+    owed.set(userId, left > 0n ? left : 0n);
+  }
+  return owed;
+}
+
+/** Someone who is owed money or owes it, with everything `payState()` asks about them. */
+export interface PersonOwed extends Payee {
+  userId: string;
+  ways: (SavedWay & { id: string })[];
+}
+
+/**
+ * Everyone who is owed money or owes it, by their id, or `only` one person. The list and the send both read this, so both leave out the
+ * same money. The send asks again about the one way it was listed with, so it puts that in place of `ways`.
+ */
+export async function peopleOwed(tx: LedgerTx, clock: Clock = systemClock, only?: string): Promise<PersonOwed[]> {
+  const owed = await owedNow(tx, only);
+  const people = await tx.user.findMany({ where: { id: { in: [...owed.keys()] } }, orderBy: { id: "asc" }, select: {
+    id: true, status: true, adultOn: true, moneyLeaving: { select: { userId: true } }, payoutPerson: { select: { check: true, tax: true } },
+    holds: { where: heldAt(new Date(clock.epochMs())), take: 1, select: { id: true } }, payouts: { where: { state: "sending" }, take: 1, select: { id: true } },
+    payoutWays: { select: { id: true, addedAt: true, refusedAt: true, confirmAskedAt: true, confirmedAt: true } },
+  } });
+  return people.map(({ id, status, adultOn, moneyLeaving, payoutPerson, holds, payouts, payoutWays }) => ({
+    userId: id, off: false, onHold: holds.length > 0, inFlight: payouts.length > 0, owedCents: owed.get(id)!,
+    // A deleted account has no birthday any more. What stops its pay is that it has no way.
+    under18: status !== "deleted" && !isAdultOn(adultOn, clock),
+    ways: payoutWays, check: payoutPerson?.check ?? "none", tax: payoutPerson?.tax ?? "none", leaving: !!moneyLeaving,
+  }));
+}
+
+/** Those who are owed money, have a way to get it, and whose ID check or tax form wasn't good when it was last asked about. */
+export async function notChecked(): Promise<{ userId: string; check: boolean; tax: boolean }[]> {
+  const db = prisma(), owed = await owedNow(db);
+  const people = await db.user.findMany({ orderBy: { id: "asc" }, select: { id: true, payoutPerson: { select: { check: true, tax: true } } }, where: {
+    id: { in: [...owed].filter(([, cents]) => cents > 0n).map(([userId]) => userId) }, status: { not: "deleted" }, payoutWays: { some: {} },
+    OR: [{ payoutPerson: { is: null } }, { payoutPerson: { is: { check: { not: "passed" } } } }, { payoutPerson: { is: { tax: { not: "done" } } } }],
+  } });
+  return people.map(({ id, payoutPerson }) => ({ userId: id, check: payoutPerson?.check !== "passed", tax: payoutPerson?.tax !== "done" }));
+}
+
+/** One person on a payday's page: what they are owed, whether they are paid, and if not the reason. */
+export interface PaydayPerson { userId: string; owedCents: bigint; state: PayState; wayId: string | null }
+/** Everyone a month's payday looks at. A page that shows it before there is a list, or again later, reads it as things are then. */
+export const whoIsPaid = async (tx: LedgerTx, month: Month, clock: Clock = systemClock): Promise<PaydayPerson[]> => (await peopleOwed(tx, clock)).map(person => {
+  const state = payState(person, month);
+  return { userId: person.userId, owedCents: person.owedCents, state, wayId: state === "ready" ? wayFor(person.ways, month)!.id : null };
+});
+
+/** What the second person says yes to. */
+export interface AgreedList { count: number; totalCents: bigint; hash: string }
+
+/** The hash covers the month, and for each person who they are, how much they get and which way it goes. A way is never edited: another bank is another row. */
+function sumUp(month: string, payouts: readonly { userId: string | null; cents: number; wayId: string }[]): AgreedList {
+  const lines = payouts.map(({ userId, cents, wayId }) => JSON.stringify([userId, cents, wayId])).sort();
+  return {
+    count: payouts.length, totalCents: payouts.reduce((all, { cents }) => all + BigInt(cents), 0n),
+    hash: createHash("sha256").update([month, ...lines].join("\n")).digest("hex"),
+  };
+}
+const same = (a: AgreedList, b: AgreedList) => a.count === b.count && a.totalCents === b.totalCents && a.hash === b.hash;
+
+export interface PaydayList extends AgreedList {
+  runId: string;
+  month: Month;
+  /** The first day any of it is sent. */
+  startsOn: Day;
+  people: PaydayPerson[];
+  /** Earlier months whose list this one took the place of. */
+  closed: string[];
+}
+
+/**
+ * Makes the list for the newest final month, for `askId`, the ask it goes with. `cash` is what `askForPayday()` heard just before. It throws
+ * `PaydayRefused` when there can't be a list, and then no ask is kept either. An older month's list that wasn't sent yet ends here, as
+ * all of that is still owed and so is in this one.
+ */
+export async function buildPayday(tx: LedgerTx, askId: string, byId: string, cash: { readyCents: number }, clock: Clock = systemClock): Promise<PaydayList> {
+  const last = await tx.ledgerPeriod.findFirst({ where: { state: "final" }, orderBy: { period: "desc" }, select: { period: true } });
+  if (!last) throw new PaydayRefused("no-month");
+  const month = toMonth(last.period), startsOn = paydayOf(month), now = new Date(clock.epochMs());
+  if (await tx.payRun.count({ where: { kind: "makers", period: month, state: { not: "stopped" } } })) throw new PaydayRefused("already");
+
+  const older = await tx.payRun.findMany({ where: { kind: "makers", state: { in: ["asked", "approved"] }, payouts: { some: { state: "ready" } } }, orderBy: { period: "asc" } });
+  for (const run of older) await endRun(tx, run, `The list for ${month} took its place`, byId, now);
+
+  const people = await whoIsPaid(tx, month, clock);
+  const payouts = people.flatMap(({ userId, owedCents, wayId }) => wayId ? [{ userId, wayId, cents: Number(owedCents), createdAt: now }] : []);
+  if (!payouts.length) throw new PaydayRefused("nobody");
+  const { hash, ...sums } = sumUp(month, payouts), missing = sums.totalCents - BigInt(cash.readyCents);
+  if (missing > 0n) throw new PaydayRefused("short", missing);
+  const { id } = await tx.payRun.create({ select: { id: true }, data: {
+    kind: "makers", period: month, askId, ...sums, listHash: hash, startsOn: new Date(startsOn), createdById: byId, createdAt: now, payouts: { createMany: { data: payouts } },
+  } });
+  return { runId: id, month, startsOn, ...sums, hash, people, closed: older.map(({ period }) => period) };
+}
+
+/**
+ * The second yes. It sends nothing: the hourly job does, from the list's first day on. `alone` is whether nobody else at work could say
+ * it, which only staff knows. Then whoever asked may, also with their own pay on the list. In the transaction that answers the ask.
+ */
+export async function approvePayday(tx: LedgerTx, askId: string, agreed: AgreedList, by: { userId: string; alone: boolean }, clock: Clock = systemClock): Promise<void> {
+  const run = await tx.payRun.findFirst({ where: { kind: "makers", askId } });
+  if (run?.state !== "asked") throw new PaydayRefused("over");
+  if (run.createdById === by.userId && !by.alone) throw new PaydayRefused("own");
+  // The payouts themselves are what is sent, so they are added up again.
+  const kept = sumUp(run.period, await tx.payout.findMany({ where: { runId: run.id, state: "ready" }, select: { userId: true, cents: true, wayId: true } }));
+  if (!same(kept, agreed) || !same(kept, { count: run.count, totalCents: run.totalCents, hash: run.listHash })) throw new PaydayRefused("changed");
+  await tx.payRun.update({ where: { id: run.id }, data: { state: "approved", approvedAt: new Date(clock.epochMs()) } });
+}
+
+/**
+ * Ends a list that is asked or approved, so a new one can be made at once: Stop, by the list's id, or a No or a take-back, by its ask's.
+ * What wasn't sent never is. `sending` is how many were on their way already and can't be called back.
+ */
+export async function stopPayday(tx: LedgerTx, which: { id: string } | { askId: string }, why: string, byId: string, clock: Clock = systemClock): Promise<{ leftOut: number; sending: number }> {
+  const run = await tx.payRun.findFirst({ where: { kind: "makers", ...which } });
+  if (run?.state !== "asked" && run?.state !== "approved") throw new PaydayRefused("over");
+  return endRun(tx, run, why, byId, new Date(clock.epochMs()));
+}
+
+async function endRun(tx: LedgerTx, { id, askId }: PayRun, why: string, byId: string, now: Date) {
+  // An ask that still waits is taken back. After a No it has its answer already.
+  await tx.staffAsk.updateMany({ where: { id: askId, answer: null }, data: { answer: "taken_back", answeredById: byId, answeredAt: now } });
+  await tx.payRun.update({ where: { id }, data: { state: "stopped", why, endedAt: now } });
+  const { count } = await tx.payout.updateMany({ where: { runId: id, state: "ready" }, data: { state: "left_out", endedAt: now } });
+  return { leftOut: count, sending: await tx.payout.count({ where: { runId: id, state: "sending" } }) };
+}

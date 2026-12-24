@@ -1,5 +1,7 @@
+import { toMonth } from "../../src/features/money/calendar.ts";
 import type { Takings } from "../../src/features/money/ports.ts";
 import type { MoneyDay } from "../../src/features/money/store/incoming.ts";
+import { inLedger, postEntry } from "../../src/features/money/store/ledger.ts";
 import { databasePerRequest, type PrismaClient } from "../../src/lib/server/db.ts";
 import { empty } from "./empty.ts";
 
@@ -64,6 +66,16 @@ export function booksIn(db: PrismaClient) {
     },
     async close(...months: string[]) {
       for (const period of months) await db.ledgerPeriod.upsert({ where: { period }, create: { period, state: "closed" }, update: { state: "closed" } });
+    },
+    /** A month that is final, with what each studio's share-out gave someone. One person can get more than one. */
+    async final(period: string, ...got: [userId: string, cents: number][]) {
+      await asRequest(db, () => inLedger(async tx => {
+        await tx.ledgerPeriod.createMany({ data: { period }, skipDuplicates: true });
+        for (const [at, [userId, cents]] of got.entries()) await postEntry(tx, { key: `release:${period}:studio${at}`, period: toMonth(period), kind: "release",
+          lines: [[`studios:${period}`, BigInt(cents)], [`maker:${userId}:payable`, -BigInt(cents)]] });
+      }));
+      await this.close(period);
+      await db.ledgerPeriod.update({ where: { period }, data: { state: "final", finalAt: new Date(0) } });
     },
     /** What each account holds, in cents, but for those at 0. Of one entry, or of all. */
     async accounts(key?: string) {
