@@ -172,13 +172,13 @@ it("makes extras and sends them for a check through the CLI and MCP with the sam
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
     const path = new URL(request.url).pathname, { method } = request;
     requests.push({ method, path, body: method === "GET" ? null : await request.json() });
-    return Response.json(method === "GET" ? { extras: [{ ...row, change }] } : row);
+    return Response.json(method === "GET" ? { closed: "\u001b[31mYour store is off.", extras: [{ ...row, change }] } : row);
   } });
   const code = "frog-island", shown = "frog-island · Frog · Something to keep · $2.99 · You get about $1.82 · No picture · In the store\n  Levels\n  3 sold";
   try {
     const cases = [
       ["extras pond", "list_extras", {}, "GET", base, null,
-        shown + "\n  Your change: Big Frog · Season pass until 2027-03-31 · No price yet · No picture · Not finished\n  Levels"],
+        "Your store is off.\n" + shown + "\n  Your change: Big Frog · Season pass until 2027-03-31 · No price yet · No picture · Not finished\n  Levels"],
       ["extras add pond Frog --says Levels --price 2.99", "add_extra", { name: "Frog", says: "Levels", price: "2.99" }, "POST", base,
         { name: "Frog", says: "Levels", priceCents: 299 }, shown],
       // Ruken alone says which prices there are, so both send whatever was typed.
