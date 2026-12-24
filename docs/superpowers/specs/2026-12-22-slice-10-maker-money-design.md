@@ -97,7 +97,7 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 | Buying, joining and refunding hold the `User` row `FOR UPDATE` | Starting to buy and joining do. `settle()` and a refund hold it `FOR NO KEY UPDATE`. The rule stays: none of them takes the ledger | C4 |
 | `MembershipCharge` is written by Slice 9 | The table, its reads and its refunds are there. **Nothing in `src/` writes a charge yet**: paid launch brings that. The seeds and the tests write them | C1, L |
 | `MembershipRefund` | Its id is the id of a `MembershipRefundIntent`, saved before the provider is asked. One that is still an intent hasn't gone back, so only `MembershipRefund` rows are posted | C1 |
-| The hourly line has three paths | Four. `/jobs/staff-ai` is the last | H2 |
+| The hourly line has three paths | Five. `/jobs/staff-ai` and `/jobs/look-posts` wait for an AI, so they come last, after `/jobs/payouts` | H2 |
 | A matcher is a file in `src/params/` | It also needs its line in `src/params/index.ts` | B1 |
 | Staff rooms are files under `src/features/staff/` | Each room also has its server half and its browser barrel in `src/features/staff/rooms/` | I1 to I7, F2 |
 | The landing's words about pay are in `src/lib/words/site/en.ts` | They are, and the makers' pages say the same in `src/lib/words/makerpages/en.ts`: fees first, half of every membership, shared by how long people play | G |
@@ -1009,7 +1009,7 @@ Held money is taken out of what is owed before this rule runs, and shown on its 
 | Path | On | Does |
 |---|---|---|
 | `/jobs/money` **(new)** | `17 9 * * *`, before `/jobs/purge-accounts` | post payments, refunds, disputes; split longer payments whose last day has passed; look at late payouts; add up play; close a month from the 8th |
-| `/jobs/payouts` **(new)** | `0 * * * *`, after the four there now | look up payouts in flight; send the next ones |
+| `/jobs/payouts` **(new)** | `0 * * * *`, before the two that wait for an AI | look up payouts in flight; send the next ones |
 
 Each step runs on its own: one that fails is counted and the next still runs, and the path then answers `500` so Cloudflare shows it. **`/jobs/money` begins nothing new after 8 minutes**, as Cloudflare gives it and the purge after it 15 minutes together. Payments end after 4 of them, refunds after 6 and disputes after 7, so each has time of its own. It gives the provider 20 seconds for each answer and ends a step after 3 in a row without one, says how many it left, and goes on the next day. **The job only stops waiting at 20 seconds, so the real adapter cancels its own call by then**, as a call that hangs keeps a connection the purge needs. In the worker, a job that throws doesn't stop the next one. **With the adapters `off`, both answer `{ idle: true }` before any query.** The job secret guards both, as it does the others. The worker stays at two crons.
 

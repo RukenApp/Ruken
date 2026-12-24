@@ -58,7 +58,7 @@ it("uses the drawn words the spec quotes", () => {
   expect(w.signIn.wrong).toBe("Those numbers didn't work. They change every 30 seconds, so type the new ones.");
   expect([w.signIn.out.title, w.signIn.out.go]).toEqual(["You're not on staff any more", "Go to Ruken"]);
   expect(w.signIn.setUp.cant + " " + w.signIn.setUp.type).toBe("On this phone, or can't scan it? Type a code instead");
-  expect([w.finding.sure, w.finding.fairly, w.finding.unsure, w.finding.wasnt]).toEqual(["Sure", "Fairly sure", "Not sure", "AI wasn't sure"]);
+  expect([w.finding.sure, w.finding.fairly, w.finding.unsure]).toEqual(["Sure", "Fairly sure", "Not sure"]);
   expect([w.held.show, w.held.keep, w.held.blur, w.held.keepHidden, w.held.putBack]).toEqual([
     "Let it show", "Keep it out", "Blur it again", "Keep it hidden", "Put it back",
   ]);
@@ -70,6 +70,11 @@ it("uses the drawn words the spec quotes", () => {
   expect([w.desk.brief.title, w.desk.solo.title, w.owner.only, w.owner.services.plan]).toEqual([
     "Waiting now", "While it's just you", "Only you", "Free plan",
   ]);
+});
+
+it("names the button in Our AI on the Desk as it is there", () => {
+  const { stopped } = w.ai;
+  for (const [lane, name] of Object.entries(stopped.again)) expect(w.desk.stopped[lane as keyof typeof stopped.again], lane).toContain(`press "${name}" in Our AI.`);
 });
 
 it("counts one thing as one", () => {

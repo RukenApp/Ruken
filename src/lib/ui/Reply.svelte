@@ -43,7 +43,7 @@
   <div class="body">
     <p class="who"><b>{name}</b>{#if maker}<span class="maker">{words.talk.maker}</span>{/if}<span class="when">{when}</span></p>
     {#if toLabel}<p class="to"><Icon name="reply" size="small" />{toLabel}</p>{/if}
-    <p class="words">{text}</p>
+    {#if text}<p class="words">{text}</p>{/if}
     {#if hiddenLabel}<b>{hiddenLabel}</b>{/if}
     <div class="foot">
       {#if !hiddenLabel}

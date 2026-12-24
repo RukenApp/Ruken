@@ -9,6 +9,7 @@ import {
 } from "../../../src/features/accounts/sign-in-guard.ts";
 import {
   clearSignInFailures,
+  forgetOldSignInTries,
   isSignInPausedFor,
   recordWrongPassword,
   releaseSignInAttempt,
@@ -200,5 +201,64 @@ describe("clearSignInFailures", () => {
     expect(await isSignInPausedFor(guards, number)).toBe(false);
     expect(await rowFor(number)).toBeNull();
     await expect(clearSignInFailures(guards, number)).resolves.toBeUndefined();
+  });
+});
+
+describe("forgetOldSignInTries", () => {
+  const DAY_MS = 24 * 60 * 60 * 1000;
+
+  it("forgets a number a day after its last wrong guess, and not a moment sooner", async () => {
+    const clock = new TestClock("2026-10-23T12:00:00Z");
+    const guards = guardsAt(clock);
+    const old = nextNumber(), again = nextNumber();
+    await failTimes(guards, old, 3);
+    await failTimes(guards, again, 1);
+
+    clock.advance(DAY_MS - 1);
+    await forgetOldSignInTries(db(), clock);
+    expect(await rowFor(old)).not.toBeNull();
+    await failTimes(guards, again, 1);
+
+    clock.advance(1);
+    await forgetOldSignInTries(db(), clock);
+    expect(await rowFor(old)).toBeNull();
+    expect(await rowFor(again)).not.toBeNull();
+  });
+
+  it("leaves a count and a pause of the last day exactly as they were", async () => {
+    const clock = new TestClock("2026-10-23T12:00:00Z");
+    const guards = guardsAt(clock);
+    const nearly = nextNumber(), paused = nextNumber();
+    await failTimes(guards, nearly, SIGN_IN_FAILURE_LIMIT - 1);
+    await failTimes(guards, paused, SIGN_IN_FAILURE_LIMIT);
+    const before = [await rowFor(nearly), await rowFor(paused)];
+
+    clock.advance(SIGN_IN_WINDOW_MS - 1);
+    await forgetOldSignInTries(db(), clock);
+
+    expect([await rowFor(nearly), await rowFor(paused)]).toEqual(before);
+    expect(await isSignInPausedFor(guards, paused)).toBe(true);
+    expect(await failTimes(guards, nearly, 1)).toEqual({ pauseStarted: true });
+  });
+
+  it("keeps a guess made at the same moment", async () => {
+    const clock = new TestClock("2026-10-23T12:00:00Z");
+    const guards = guardsAt(clock);
+    const number = nextNumber();
+    await failTimes(guards, number, 1);
+    clock.advance(DAY_MS);
+
+    let forgetting: Promise<void>;
+    await db().$transaction(async (tx) => {
+      await reserveSignInAttempt({ ...guards, db: tx as PrismaClient }, number);
+      forgetting = forgetOldSignInTries(db(), clock);
+      for (;;) {
+        const [row] = await db().$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+        if (row!.n > 0) break;
+      }
+    });
+    await forgetting!;
+
+    expect(await rowFor(number)).toMatchObject({ failures: 1, windowStartedAt: new Date(clock.epochMs()) });
   });
 });

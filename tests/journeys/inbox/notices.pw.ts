@@ -22,7 +22,8 @@ test("a member reads what Ruken decided about them", async ({ page, browser, bas
     await db.moderationNotice.createMany({ data: [
       { userId, kind: "strike", reason: "scam", at: changedAt },
       { userId, kind: "page_taken_down", reason: "copied", at: changedAt },
-      { userId, kind: "post_hidden", reason: "private_info", at: changedAt },
+      { userId, kind: "post_hidden", at: changedAt },
+      { userId, kind: "message_taken_down", reason: "private_info", at: changedAt },
       // The Studio inbox has this one.
       { userId, kind: "message_report_left_up", studio: true, at: changedAt },
     ] });
@@ -34,16 +35,18 @@ test("a member reads what Ruken decided about them", async ({ page, browser, bas
     await waitForState(moderator.locator('[data-staff-room="reports"]'), "done");
 
     await openApp(page, "/me");
-    await page.getByRole("button", { name: "Inbox, 4 new", exact: true }).click();
+    await page.getByRole("button", { name: "Inbox, 5 new", exact: true }).click();
     await waitForState(screen, "ready");
     const rows = screen.getByRole("listitem");
-    await expect(rows).toHaveCount(4);
+    await expect(rows).toHaveCount(5);
     const heard = rows.filter({ hasText: "We looked at a page you reported" });
     await expect(heard).toContainText("It doesn't break our rules. Thank you for telling us.");
     // It leads nowhere, and never says which page.
     await expect(heard.locator("a,button")).toHaveCount(0);
     for (const secret of [reported.id, reported.name!, "moss-" + tag]) expect(await page.content()).not.toContain(secret);
-    await expect(rows.filter({ hasText: "We hid something you wrote until a person looks" })).toContainText("Why: someone's private info.");
+    // The reason comes with a person's decision.
+    await expect(rows.filter({ hasText: "We hid something you wrote until a person looks" })).not.toContainText("Why");
+    await expect(rows.filter({ hasText: "We took down something you wrote" })).toContainText("Why: someone's private info.");
     await expect(screen).not.toContainText("message you reported");
     // A strike is asked about right where they read of it.
     const struck = rows.filter({ has: page.locator('[data-look-again="open"]') }), ask = struck.getByRole("button", { name: "Ask us to look again" });

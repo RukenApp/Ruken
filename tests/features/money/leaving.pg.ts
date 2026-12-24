@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { purgeDueAccounts, purgePreviewAccounts, requestDeletion, restoreOnSignIn, type LeaverMoney } from "../../../src/features/accounts/deletion.ts";
+import { finishDeletion } from "../../../src/features/accounts/repository.ts";
 import { toMonth } from "../../../src/features/money/calendar.ts";
 import type { LastPay } from "../../../src/features/money/last-pay.ts";
 import { postPayments } from "../../../src/features/money/store/incoming.ts";
@@ -732,6 +733,32 @@ describe("the delete card", () => {
     expect(await listed()).toBe(paid);
   }, 60_000);
 });
+
+it("someone who waits for money and for a case about harm to a child at once loses nothing to either", async () => {
+  const one = await maker(), { publicId } = await db.game.findUniqueOrThrow({ where: { id: one.game } });
+  await owe(one, 4200);
+  // What our AI found in a post of theirs, before the Owner has a case about it.
+  await db.aiLook.create({ data: { kind: "talk", thingId: "post", personId: one.id, state: "waiting", dueAt: at, at, scores: { harm: ["the words"] } } });
+  await due(one);
+  const waiting = async () => [await db.aiLook.count(), await db.payoutWay.count(), await db.payoutPerson.count(), await db.deletionRequest.count({ where: { purgedAt: null } })];
+  expect([await purge(), await whole(one), await waiting()]).toEqual([0, kept(one), [1, 1, 1, 1]]);
+
+  // The end of a purge meets both, or finds the harm only after their money was closed.
+  const { id } = await db.deletionRequest.findFirstOrThrow(), end = (goes: boolean) => finishDeletion(db, id, one.id, new Date(clock.epochMs()), SECRET, [publicId], async tx => {
+    await tx.payoutWay.deleteMany({ where: { userId: one.id } });
+    await tx.payoutPerson.deleteMany({ where: { userId: one.id } });
+    return goes;
+  });
+  expect([await end(false), await whole(one), await waiting()]).toEqual([false, kept(one), [1, 1, 1, 1]]);
+  expect([await end(true), await whole(one), await waiting()]).toEqual(["waits", kept(one), [1, 1, 1, 1]]);
+
+  // They were paid. The harm still waits, and their name and page with it.
+  await owe(one, -4200);
+  expect([await purge(), (await whole(one)).slice(0, 2), await db.aiLook.count()]).toEqual([0, ["pending_deletion", one.name], 1]);
+  // The Owner has the case.
+  await db.aiLook.deleteMany();
+  expect([await purge(), await whole(one)]).toEqual([1, GONE]);
+}, 60_000);
 
 it("a preview's old accounts wait for their money too", async () => {
   const one = await maker();

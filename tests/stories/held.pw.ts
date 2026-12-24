@@ -153,6 +153,228 @@ test("only the button pressed says Saving, and a press that fails goes back to i
   await expect(saving).toHaveCount(1);
 });
 
+const flagged = (page: Page, id = "flag") => page.locator(`[data-flagged-post="${id}"]`);
+
+test("a post is taken down for the reason a person picks, and the card says so", async ({ page }) => {
+  const sent: { body: unknown; key: string | undefined }[] = [];
+  await page.route("**/api/staff/posts/talk/flag", async (route) => {
+    sent.push({ body: route.request().postDataJSON(), key: route.request().headers()["idempotency-key"] });
+    await (sent.length === 1 ? route.abort() : route.fulfill({ json: { hidden: true } }));
+  });
+  await open(page, "Held AI isn't sure");
+  const post = flagged(page), take = button(post, "Take it down"), why = page.getByRole("dialog");
+  await take.click();
+  // It opens with what our AI saw, and a person may say otherwise.
+  await expect(why.getByRole("radio", { name: "It's a scam or asks for passwords" })).toBeChecked();
+  await button(why, "Close").click();
+  await expect(why).toHaveCount(0);
+  await expect(take).toBeFocused();
+  expect(sent).toEqual([]);
+  const decide = async () => {
+    await take.click();
+    await why.getByRole("radio", { name: "It's mean or hateful" }).click();
+    await button(why, "Take it down").click();
+  };
+  await decide();
+  await expect(post.getByRole("alert")).toHaveText("We couldn’t confirm your decision. Try again.");
+  await expect(take).toBeFocused();
+  await decide();
+  await expect(post).toHaveAttribute("data-state", "down");
+  await expect(post.getByRole("status")).toBeFocused();
+  await expect(post.getByRole("button")).toHaveCount(0);
+  expect(sent.map(({ body }) => body)).toEqual(Array(2).fill({ action: "take-down", reason: "hateful", version: "sample" }));
+  // The same press sent again is one press.
+  expect(sent[0]!.key).toBe(sent[1]!.key);
+});
+
+test("a post somebody else decided says so, and a flood is closed with one press", async ({ page }) => {
+  await page.route("**/api/staff/posts/talk/flag", (route) => route.fulfill({ status: 409 }));
+  await page.route("**/api/staff/held/flood", (route) => route.fulfill({ status: 204 }));
+  await open(page, "Held AI isn't sure");
+  await button(flagged(page), "Leave it up").click();
+  await expect(flagged(page).getByRole("status")).toHaveText("This one isn't waiting any more. Someone decided it, or its owner changed it.");
+  await expect(flagged(page).getByRole("status")).toBeFocused();
+  const flood = page.locator('[data-flood="flood"]');
+  await button(flood, "I've looked").click();
+  await expect(flood.getByRole("status")).toHaveText("Done. It's in the record.");
+  await expect(flood.getByRole("status")).toBeFocused();
+});
+
+test("a card about someone who posted a lot opens their account, or says that it is gone", async ({ page }) => {
+  await open(page, "Held AI isn't sure");
+  const there = page.locator('[data-flood="flood"]'), old = page.locator('[data-flood="flood-old"]'), gone = "This account is gone.";
+  await expect(there.getByRole("link", { name: "Open their account" })).toHaveAttribute("href", /^\/staff\/accounts\//);
+  await expect(there).not.toContainText(gone);
+  await expect(old.getByRole("link")).toHaveCount(0);
+  await expect(old).toContainText(gone);
+  await expect(button(old, "I've looked")).toBeVisible();
+});
+
+test("a press that failed isn't read as part of the red button about harm to a child", async ({ page }) => {
+  for (const story of ["FlaggedPosts failed", "FlaggedPosts limited", "HiddenPosts failed", "PostCase failed"]) {
+    await open(page, story);
+    const wrong = page.getByRole("alert").first(), harm = button(page, "Lock it: it could harm a child").first();
+    await expect(wrong, story).toBeVisible();
+    // Another colour, and a box of its own.
+    const look = (line: Locator) => line.evaluate((el) => { const { color, backgroundColor } = getComputedStyle(el); return { color, backgroundColor }; });
+    const [one, other] = [await look(wrong), await look(harm)];
+    expect(one.color, story).not.toBe(other.color);
+    expect(one.backgroundColor, story).not.toBe(other.backgroundColor);
+  }
+});
+
+test("a post our AI isn't sure about says so once", async ({ page }) => {
+  await open(page, "Held AI isn't sure");
+  expect((await flagged(page, "flag-reply").innerText()).match(/(not|wasn't) sure/gi)).toHaveLength(1);
+});
+
+test("the main button on a post goes the way our AI is sure of, and neither is one when it isn't, or when it said nothing", async ({ page }) => {
+  await open(page, "Held AI isn't sure");
+  await expect(button(flagged(page), "Take it down")).toHaveClass(/main/);
+  await expect(button(flagged(page), "Leave it up")).toHaveClass(/quiet/);
+  for (const name of ["Take it down", "Leave it up"]) await expect(button(flagged(page, "flag-reply"), name)).toHaveClass(/quiet/);
+  // On a reported post, what it said after the report decides.
+  for (const [story, down, leave] of [["PostCase AI both times", /main/, /quiet/], ["PostCase AI not sure", /quiet/, /quiet/], ["PostCase AI sure", /quiet/, /main/], ["PostCase review ready", /quiet/, /quiet/]] as const) {
+    await open(page, story);
+    await expect(button(page, "Take it down"), story).toHaveClass(down);
+    await expect(button(page, "Leave it up"), story).toHaveClass(leave);
+  }
+});
+
+/** The posts that a person can lock, each with the story it is in, what it sends and the button. */
+const LOCKS = [
+  ["Held AI isn't sure", "[data-flagged-post=flag]", { room: "held", kind: "talk", id: "flag", version: "sample" }],
+  ["Held AI isn't sure", "[data-hidden-post=post]", { room: "held", kind: "review", id: "hiddenreview", version: "sample" }],
+  ["PostCase review ready", "[data-staff-room=reports] aside", { room: "reports", kind: "review", id: "sample", version: "sample" }],
+] as const;
+for (const [story, where, body] of LOCKS) test(`a post is locked after one question, and a press that fails goes back to its button: ${story} ${where}`, async ({ page }) => {
+  let status = 500;
+  const sent: unknown[] = [], post = page.locator(where), lock = button(post, "Lock it: it could harm a child"), sure = page.getByRole("dialog", { name: "Could it harm a child?" });
+  await page.route("**/api/staff/child-safety", (route) => { sent.push(route.request().postDataJSON()); return route.fulfill({ status }); });
+  await open(page, story);
+  // It is the first of its buttons, and none of the others.
+  await expect(post.getByRole("button").first()).toHaveText("Lock it: it could harm a child");
+  await lock.click();
+  await expect(sure).toContainText("Written by Pebble");
+  await expect(sure).toContainText("We hide it and keep its words, so nobody but the owner of Ruken can read it. We don't tell the writer why.");
+  await expect(sure).toContainText("The owner reports it.");
+  await expect(sure.getByRole("radio")).toHaveCount(0);
+  await button(sure, "Close").click();
+  await expect(lock).toBeFocused();
+  expect(sent).toEqual([]);
+  for (const [answer, says] of [[500, "We couldn’t confirm your decision. Try again."], [429, "You've done that a lot. Wait a little, then try again."]] as const) {
+    status = answer;
+    await lock.click();
+    await button(sure, "Yes, lock it").click();
+    await expect(post.getByRole("alert")).toHaveText(says);
+    await expect(lock).toBeFocused();
+  }
+  status = 204;
+  await lock.click();
+  await button(sure, "Yes, lock it").click();
+  await expect(post.getByRole("status")).toHaveText("Locked. It's first in the owner's list. Tell them now.");
+  await expect(post.getByRole("status")).toBeFocused();
+  await expect(lock).toHaveCount(0);
+  expect(sent).toEqual(Array(3).fill(body));
+});
+
+test("a post that was changed or decided before it was locked says so", async ({ page }) => {
+  await page.route("**/api/staff/child-safety", (route) => route.fulfill({ status: 409 }));
+  for (const [story, where, says] of [[LOCKS[0][0], LOCKS[0][1], "This one isn't waiting any more. Someone decided it, or its owner changed it."], [LOCKS[2][0], LOCKS[2][1], "Something changed. Open it again to see the latest."]] as const) {
+    await open(page, story);
+    await button(page.locator(where), "Lock it: it could harm a child").click();
+    await button(page.getByRole("dialog"), "Yes, lock it").click();
+    await expect(page.locator(where).getByRole("status")).toHaveText(says);
+    await expect(page.locator(where).getByRole("status")).toBeFocused();
+  }
+});
+
+test("a post that is hidden while our file storage is down says so, and never that the Owner has it", async ({ page }) => {
+  await page.route("**/api/staff/child-safety", (route) => route.fulfill({ status: 202 }));
+  const staff = "It's hidden. The owner gets it as soon as our file storage works. Tell them now.", owner = "It's hidden. You get it in Child safety as soon as our file storage works.";
+  for (const [story, where, says] of [...LOCKS.map(([story, where]) => [story, where, staff] as const),
+    ["Held AI isn't sure owner", LOCKS[0][1], owner], ["Held AI isn't sure owner", LOCKS[1][1], owner], ["PostCase owner", LOCKS[2][1], owner]] as const) {
+    await open(page, story);
+    await button(page.locator(where), "Lock it: it could harm a child").click();
+    await button(page.getByRole("dialog"), "Yes, lock it").click();
+    await expect(page.locator(where).getByRole("status")).toHaveText(says);
+    await expect(page.locator(where).getByRole("status")).toBeFocused();
+    await expect(button(page.locator(where), "Lock it: it could harm a child")).toHaveCount(0);
+  }
+});
+
+test("the Owner reads that they report a locked post themselves", async ({ page }) => {
+  await page.route("**/api/staff/child-safety", (route) => route.fulfill({ status: 204 }));
+  for (const [story, where] of [["Held AI isn't sure owner", LOCKS[0][1]], ["Held AI isn't sure owner", LOCKS[1][1]], ["PostCase owner", LOCKS[2][1]]] as const) {
+    await open(page, story);
+    await button(page.locator(where), "Lock it: it could harm a child").click();
+    await expect(page.getByRole("dialog")).toContainText("You report it from Child safety.");
+    await button(page.getByRole("dialog"), "Yes, lock it").click();
+    await expect(page.locator(where).getByRole("status")).toHaveText("Locked. It's in Child safety, ready to report.");
+  }
+});
+
+test("a post has no lock when it isn't theirs to decide or has no words, and the card that asks why names the lock", async ({ page }) => {
+  await open(page, "Held AI isn't sure");
+  for (const where of ["[data-flagged-post=flag-own]", "[data-hidden-post=own]"]) await expect(page.locator(where)).not.toContainText("harm a child");
+  for (const story of ["PostCase own", "PostCase only stars"]) {
+    await open(page, story);
+    await expect(page.locator("aside"), story).not.toContainText("harm a child");
+  }
+  await button(page, "Take it down").click();
+  await expect(page.getByRole("dialog")).not.toContainText("harm a child");
+  for (const story of ["Held take a post down", "PostCase take down"]) {
+    await open(page, story);
+    await expect(button(page.getByRole("dialog"), "Take it down"), story).toHaveAccessibleDescription("If it could harm a child, go back and press \"Lock it: it could harm a child\" instead.");
+  }
+});
+
+test("while nobody can lock a post there is no lock, and every button says what to do when it could harm a child", async ({ page }) => {
+  const up = "Could it harm a child? Copy its address, take it down, then tell the owner now.", hidden = "Could it harm a child? Don't press these. It stays hidden. Tell the owner now.";
+  const upOwner = "Could it harm a child? Copy its address, take it down, then report it to the national tip line. You can still open that address.", hiddenOwner = "Could it harm a child? Don't press these. It stays hidden. Report it to the national tip line now.";
+  const noLock = () => expect(button(page.locator("[data-flagged-post], [data-hidden-post], aside, [role=dialog]"), "Lock it: it could harm a child")).toHaveCount(0);
+  for (const [story, flagged, hid] of [["Held posts, no lock yet", up, hidden], ["Held posts, no lock yet, owner", upOwner, hiddenOwner]] as const) {
+    await open(page, story);
+    await noLock();
+    for (const [post, says] of [["[data-flagged-post=flag]", flagged], ["[data-hidden-post=post]", hid]] as const) {
+      const all = page.locator(post).getByRole("button");
+      await expect(all).toHaveCount(2);
+      for (const one of await all.all()) await expect(one, story).toHaveAccessibleDescription(says);
+    }
+    // One they can't decide has no button to warn about.
+    for (const where of ["[data-flagged-post=flag-own]", "[data-hidden-post=own]"]) await expect(page.locator(where)).not.toContainText("harm a child");
+  }
+  // A picture keeps its lock.
+  await expect(button(card(page, "photo"), "Lock it: it could harm a child")).toBeVisible();
+  for (const [story, says] of [["PostCase no lock yet", up], ["PostCase no lock yet, owner", upOwner]] as const) {
+    await open(page, story);
+    await noLock();
+    for (const name of ["Take it down", "Leave it up"]) await expect(button(page, name), story).toHaveAccessibleDescription(says);
+  }
+  // Its address is there to copy, as the owner opens it there once it is down.
+  for (const [story, shown] of [["PostCase no lock yet", 1], ["PostCase no lock yet, owner", 1], ["PostCase taken down, owner", 0]] as const) {
+    await open(page, story);
+    await expect(page.locator("aside code, .side code").filter({ hasText: /^\/staff\/reports\/post\/(review|answer|talk|reply)\/\S+$/ }), story).toHaveCount(shown);
+  }
+  for (const [story, says] of [["Held take a post down, no lock yet", up], ["Held take a post down, no lock yet, owner", upOwner], ["PostCase take down, no lock yet", up]] as const) {
+    await open(page, story);
+    await noLock();
+    await expect(button(page.getByRole("dialog"), "Take it down"), story).toHaveAccessibleDescription(says);
+  }
+});
+
+test("a post that staff took down is there for the owner to read and report, with nothing to decide", async ({ page }) => {
+  await open(page, "PostCase taken down, owner");
+  await expect(page.getByText("The new level is way too hard.")).toBeVisible();
+  for (const name of ["Take it down", "Leave it up", "Lock it: it could harm a child"]) await expect(button(page, name)).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Report it to the national tip line" })).toHaveAttribute("href", "https://report.cybertip.org/");
+});
+
+test("a reported post opens with what our AI found after the report", async ({ page }) => {
+  await open(page, "PostCase AI both times");
+  await expect(page.locator("aside h2")).toHaveText(["What our AI found after the report", "What our AI found when it went up", "Your call"]);
+});
+
 /** Holds each decision until it is given its answer. */
 async function holdPresses(page: Page) {
   const waiting: ((status: number) => void)[] = [];

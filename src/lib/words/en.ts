@@ -192,6 +192,8 @@ export const words = {
     share: "Share",
     settings: "Settings",
     signIn: "Sign in",
+    // Where a writer's own words were, while nobody has decided on a post that our AI hid. It is one line for all of them.
+    checking: "We're checking this post",
   },
   search: {
     label: "Search games and makers",

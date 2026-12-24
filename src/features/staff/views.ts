@@ -95,8 +95,15 @@ export const toReport = ({ count, since, now }: { count: number; since: string; 
 export const dayOf = (at: string, locale: string) =>
   new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "America/Chicago" }).format(new Date(/^\d{4}-\d\d-\d\d$/.test(at) ? at + "T18:00:00Z" : at));
 
-/** How a part of Ruken is now. Nobody else does the AI's writing while it rests. */
-export const serviceLine = (name: string, state: ServiceState, up: StaffWords["setUp"]["up"]) => name === "writer" && state === "resting" ? up.rests : up[state];
+/**
+ * How a part of Ruken is now. Nobody else does the AI's writing while it rests, and a post that nothing checks can still be reported.
+ * A report and a new picture are both kept in our own data, so with `noData`, while that doesn't answer, it doesn't say that they work.
+ */
+export function serviceLine(name: string, state: ServiceState, up: StaffWords["setUp"]["up"], noData = false) {
+  if (name === "writer" && state === "resting") return up.rests;
+  if (state === "unchecked") return noData ? up.notOn : name === "looks" ? up.unlooked : up.unchecked;
+  return name === "looks" && state === "down" ? noData ? up.notWorking : up.noLook : up[state];
+}
 /** What the AI costs and what a member paid are in US dollars, wherever staff are. */
 export const dollars = (cents: number, locale: string) => makeFormat({ language: locale }).price(cents, "USD");
 
@@ -136,5 +143,17 @@ export type PostKind = "review" | "answer" | "talk" | "reply";
 export type ReportedPost = {
   kind: PostKind; id: string; words: string | null; stars?: number | null; game: { name: string };
   writer: string; account: Account; version: string; own: Own; ai: AiView | null; title?: string;
+  /** What our AI said when these words went up, before anyone reported them. */
+  went: AiView | null;
+  /** The person looking is the Owner. */
+  owner: boolean;
+  /** Staff can lock a post that could harm a child. */
+  locks: boolean;
+  /** Staff took it down. The Owner alone can still read it, to report it, and there is nothing left to decide. */
+  down?: boolean;
   reports: { reason: "not_for_kids" | "hateful" | "scam" | "private_info" | "other"; note: string | null; at: string }[];
 };
+
+/** What to do about a post that could harm a child while nobody can lock one. The Owner has nobody to tell. */
+export const harmOfPost = (harm: StaffWords["held"]["harm"], { owner, hidden = false }: { owner: boolean; hidden?: boolean }) =>
+  harm[owner ? hidden ? "hiddenOwner" : "postOwner" : hidden ? "hiddenPost" : "openPost"];

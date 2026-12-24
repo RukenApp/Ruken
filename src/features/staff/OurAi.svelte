@@ -14,6 +14,8 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { reasonsFor } from "../checks/checks.browser.ts";
+  import type { Shut } from "../looks/looks.browser.ts";
+  import type { Stopped } from "../record/record.browser.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import AskCard from "./AskCard.svelte";
   import KeepClear from "./KeepClear.svelte";
@@ -23,13 +25,14 @@
   import { dayOf, dollars, pageReasons, serviceLine, visit } from "./views.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
+  type Rest = NonNullable<OurAiView["rest"]>;
   /** `limit`, `ask` for a higher one, or the id of the call somebody disagrees with. */
   interface Sample { asking?: string; typed?: string; saving?: string; says?: string; wrong?: string; said?: string }
   let { view, onback, onagain, sample }: { view: OurAiView; onback?: () => void; /** Reads the room again. */ onagain: () => Promise<void>; /** For the catalogue. */ sample?: Sample } = $props();
   const { locale, moderation } = getWords(), staff = pickStaffWords(locale), { ai: w, shell } = staff, services = staff.setUp.up;
   const start = untrack(() => sample);
   let now = $derived(view), asking = $state(start?.asking), typed = $state(start?.typed ?? ""), amount = $state(""), answering = $state(false), language = $state(false);
-  /** Which press is on its way: `limit`, `ask`, or `yes` or `no` and the call's id. */
+  /** Which press is on its way: `limit`, `ask`, `again` and what stopped, or `yes` or `no` and the call's id. */
   let saving = $state(start?.saving ?? "");
   /** Why the last press changed nothing. It shows in the card, or on the call it was about. */
   let says = $state(start?.says ?? ""), wrong = $state(start?.wrong ?? ""), field = $state(""), toast = $state({ message: start?.said ?? "", bad: false });
@@ -47,6 +50,7 @@
     return Object.hasOwn(known, saw) ? known[saw] : undefined;
   }
   const stateOf = (name: string) => saving === name ? "busy" : saving ? "disabled" : "rest";
+  const count = (n: number) => new Intl.NumberFormat(locale).format(n);
   const inNumbers = (cents: number) => (cents / 100).toFixed(cents % 100 ? 2 : 0);
 
   function open(what: string, words = "") {
@@ -99,6 +103,13 @@
     giveFocus(document.querySelector<HTMLElement>("[data-limit]"));
   };
 
+  async function tryAgain(what: Stopped) {
+    const kept = await press("again " + what, "again", { what }, ({ rest }) => !!rest && !rest.stopped.includes(what), "POST");
+    toast = { message: kept ? w.stopped.started : says, bad: !kept };
+    // The button is gone once it works.
+    if (kept) await toLimit();
+  }
+
   /** A Lead asks the Owner for more. */
   async function askMore() {
     const cents = centsIn(amount), was = rest!.limit, why = typed.trim();
@@ -112,20 +123,46 @@
 </script>
 
 {#snippet facts(rows: { title: string; line: string }[])}<div>{#each rows as { title, line } (title)}<Row {title} {line} />{/each}</div>{/snippet}
+<!-- That nothing checks new posts is the first thing in the first card, and is said there alone. -->
+{#snippet shutLine(why: Shut)}<p data-shut><b>{staff.desk.shut.title}</b><br />{staff.desk.shut[why]}</p>{/snippet}
+{#snippet posts({ looks, stopped, owner }: Rest)}
+  <Tile title={w.looks.title} more={owner ? w.looks.switches : w.looks.see} onmore={() => visit("/staff/set-up")}>
+    {#if looks.on}
+      {#if looks.shut && !stopped.length}{@render shutLine(looks.shut)}{/if}
+      {@render facts([{ title: w.looks.today, line: w.looks.counts(count(looks.paid), count(looks.free)) }, { title: w.looks.missed, line: count(looks.missed) },
+        { title: w.looks.agreed, line: looks.of ? w.looks.agreedLine(count(looks.agreed), count(looks.of)) : w.looks.none }])}
+    {:else}<p>{w.looks.off}</p>{/if}
+  </Tile>
+{/snippet}
 
 <KeepClear />
 <StaffPage {onback} title={w.title} room="ai" back="/staff/desk" phase={asking || answering ? "asking" : saving ? "saving" : "ready"} blocked={!!asking}>
   <div class="tiles">
     {#if rest}
+      {#if rest.stopped.length}
+        <Tile title={w.stopped.title}>
+          {#if rest.looks.shut}{@render shutLine(rest.looks.shut)}{/if}
+          {#each rest.stopped as what (what)}
+            <p id="stopped-{what}" data-stopped={what}>{w.stopped[what]}{#if what === "words" && rest.looks.on && !rest.looks.shut}{w.stopped.goesOn}{/if}{#if what === "rest_money" && rest.owner}{" " + w.stopped.credit}{/if}</p>
+            {#if rest.owner}<Button wide variant="quiet" aria-describedby="stopped-{what}" state={stateOf("again " + what)} busyWord={shell.saving} onclick={() => tryAgain(what)}>{w.stopped.again[what]}</Button>{/if}
+          {/each}
+          {#if !rest.owner}<small>{w.stopped.ownerOnly}</small>{/if}
+        </Tile>
+      {:else if rest.looks.shut}{@render posts(rest)}{/if}
       <Tile title={w.month}>
         <p>{w.spent(dollars(rest.spent, locale), dollars(rest.limit, locale))}</p>
-        {#if rest.limit}<ProgressBar label={w.month} value={rest.spent / rest.limit} />{/if}
+        {#if rest.held}<small>{w.held(dollars(rest.held, locale))}</small>{/if}
+        {#if rest.limit}<ProgressBar label={w.month} value={(rest.spent + rest.held) / rest.limit} />{/if}
         {#if rest.state === "none"}<p>{w.limit.none}</p>
-        {:else if rest.state !== "fine"}<b>{w.limit[rest.state]}</b><p>{rest.state === "reached" ? w.limit.reachedLine : w.limit.closeLine}</p>{/if}
+        {:else if rest.state !== "fine"}<b>{w.limit[rest.state]}</b><p>{rest.state === "reached" ? w.limit.reachedLine : rest.state === "today" ? w.limit.todayLine : w.limit.closeLine}</p>{/if}
+        {#if rest.looks.on && rest.looks.out}<p>{w.looks.out}{#if !rest.looks.shut}{" " + w.looks.outFree}{/if}</p>
+        {:else if (rest.state === "reached" || rest.state === "today") && rest.looks.on && !rest.looks.shut}<p>{w.looks.free}</p>{/if}
         {#if rest.owner}<Button wide variant="quiet" data-limit onclick={() => open("limit", inNumbers(rest.limit))}>{w.limit.raise}</Button>
         {:else}
-          <small>{w.limit.ownerOnly}</small>
-          {#if !rest.asks.length}<Button wide variant="quiet" data-limit onclick={() => { amount = ""; open("ask"); }}>{w.limit.ask}</Button>{/if}
+          <!-- Raising a limit that nobody is near helps nothing. The focus still has somewhere to go after an answer. -->
+          {@const asks = rest.state !== "fine"}
+          <small data-limit={asks || rest.asks.length ? undefined : ""} tabindex="-1">{w.limit.ownerOnly}</small>
+          {#if asks && !rest.asks.length}<Button wide variant="quiet" data-limit onclick={() => { amount = ""; open("ask"); }}>{w.limit.ask}</Button>{/if}
         {/if}
       </Tile>
       {#each rest.asks as ask (ask.id)}
@@ -137,6 +174,7 @@
           void toLimit();
         }} /></div>
       {/each}
+      {#if !rest.looks.shut || rest.stopped.length}{@render posts(rest)}{/if}
     {/if}
     <Tile title={w.spot.title}>
       {#if now.spots.length}
@@ -156,8 +194,11 @@
               <div class="buttons">
                 {#if spot.thing?.href}<Button variant="quiet" aria-describedby="spot-{spot.id}" onclick={() => visit(spot.thing!.href!)}>{shell.open}</Button>{/if}
                 {#if spot.agreed === null && !spot.own}
-                  <Button variant="quiet" data-agree aria-describedby="spot-{spot.id}" state={stateOf("yes " + spot.id)} busyWord={shell.saving} onclick={() => check(spot.id, true)}>{w.spot.agree}</Button>
-                  <Button variant="quiet" aria-describedby="spot-{spot.id}" state={saving ? "disabled" : "rest"} onclick={() => open(spot.id)}>{w.spot.disagree}</Button>
+                  <!-- The two answers stay side by side, whatever else has to move to a line of its own. -->
+                  <div class="answers">
+                    <Button variant="quiet" data-agree aria-describedby="spot-{spot.id}" state={stateOf("yes " + spot.id)} busyWord={shell.saving} onclick={() => check(spot.id, true)}>{w.spot.agree}</Button>
+                    <Button variant="quiet" aria-describedby="spot-{spot.id}" state={saving ? "disabled" : "rest"} onclick={() => open(spot.id)}>{w.spot.disagree}</Button>
+                  </div>
                 {/if}
               </div>
             {/if}
@@ -169,7 +210,7 @@
     {#if rest}
       <Tile title={w.now}>{@render facts((["decisions", "writer"] as const).map(name => ({ title: services[name], line: serviceLine(name, rest.answers[name], services) })))}</Tile>
       <Tile title={w.quick.title}>{@render facts([w.quick.games, w.quick.reports, rest.pictures ? w.quick.media : { ...w.quick.media, title: w.quick.links }])}</Tile>
-      <Tile title={w.alone.title} more={w.switches} onmore={() => visit("/staff/set-up")}><p>{w.alone.line} {rest.pictures ? w.alone.holds.media : w.alone.holds.links} {w.alone.else}</p></Tile>
+      <Tile title={w.alone.title} more={w.switches} onmore={() => visit("/staff/set-up")}><p>{w.alone.line} {rest.pictures ? w.alone.holds.media : w.alone.holds.links} {#if rest.looks.on && !rest.looks.shut}{w.alone.harm + " "}{/if}{w.alone.else}</p></Tile>
       <Tile title={w.writes.title}>{@render facts([w.writes.brief, w.writes.how])}</Tile>
       <Tile title={w.never.title} more={w.see} onmore={() => visit("/staff/record?show=ai")}><p>{w.never.line}</p><p>{w.every}</p></Tile>
     {/if}
@@ -212,5 +253,7 @@
   b { font-weight: var(--weight-strong); }
   .words { white-space: pre-wrap; }
   .buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  .answers { display: flex; gap: var(--space-2); }
+  [data-shut] b { color: var(--coral-light); }
   [role="status"]:focus, [data-limit]:focus { outline: none; }
 </style>

@@ -1,3 +1,5 @@
 export type * from "./ports.ts";
 export { lookAt, type Thing } from "./questions.ts";
-export { judge, judgeFree } from "./levels.ts";
+export { judge, judgeFree, wordWithoutChild } from "./levels.ts";
+export { andLook, lockPost, lookSoon, mayLockPosts, reportWords, sweepLooks } from "./run.ts";
+export { isPost, looksToday, returnWords, shutOut, waitingAmong, waitsForCase, wordsCase } from "./repository.ts";

@@ -5,8 +5,8 @@ import { createFakeLooker, createOffLooker, type Look } from "../../../src/lib/s
 const look = (wrote: string, pictures: Look["pictures"] = []): Look => ({
   rules: "[scam 99]", wrote, around: { game: "[scam 98]" }, pictures, questions: ["child", "scam", "game"].map(name => ({ name, ask: "[scam 97]" })),
 });
-function fake() {
-  const looker = createFakeLooker();
+function fake(shut?: "money" | "key") {
+  const looker = createFakeLooker(shut);
   if (looker.name !== "fake") throw new Error("This isn't the fake");
   return looker;
 }
@@ -23,6 +23,13 @@ it("the fake answers each question from the markers in what was written, and nev
   for (const got of ["refused", "unread", "later", "money", "key", "mistake"] as const) {
     expect(await said(`Hi [checker ${got}] [scam 97]`)).toEqual({ got, costMicros: 0 });
     expect(await fake().glance(look(`[checker ${got}]`))).toEqual({ got });
+  }
+});
+
+it.each(["money", "key"] as const)("the fake whose %s is no good turns both calls away, whatever was written", async shut => {
+  for (const wrote of ["Great game", "[child 90] Meet me"]) {
+    expect(await fake(shut).look(look(wrote))).toEqual({ got: shut, costMicros: 0 });
+    expect(await fake(shut).glance(look(wrote))).toEqual({ got: shut });
   }
 });
 

@@ -223,10 +223,12 @@ it("keeps one that is accepted while its maker reads their list in it, once", ()
     ["ExtraDraft", id, extras.list, tx => acceptExtra(tx, id, at)], ["AchievementDraft", awardId, awards.list, tx => acceptAchievement(tx, awardId)]];
   for (const [table, draft, list, accept] of cases) {
     // The list has read what is out and waits here for the drafts, and the yes is kept before it reads them.
+    // Copied databases give a table the same number in each, so only this database's locks count.
     const reading = await db.$transaction(async tx => {
       await tx.$executeRawUnsafe(`LOCK TABLE "${table}" IN ACCESS EXCLUSIVE MODE`);
       const answer = list();
-      while (!(await tx.$queryRaw<unknown[]>`SELECT 1 FROM pg_locks WHERE NOT granted AND relation = ${`"${table}"`}::text::regclass`).length) await Bun.sleep(5);
+      while (!(await tx.$queryRaw<unknown[]>`SELECT 1 FROM pg_locks WHERE NOT granted AND relation = ${`"${table}"`}::text::regclass
+        AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`).length) await Bun.sleep(5);
       await accept(tx);
       return { answer };
     }, { timeout: 20_000 });
