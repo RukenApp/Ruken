@@ -55,6 +55,23 @@ test("turning something off takes a reason, says what people see, and moves only
   expect(sent).toEqual(Array(2).fill(["new_games", { off: true, reason: "other", why: "A bad file." }]));
 });
 
+test("the live streams switch explains who sees the change and comes back with one confirmation", async ({ page }) => {
+  const streams = (stopped: boolean) => ({ ...room([]), switches: [...room([]).switches, { name: "live_streams", off: stopped ? off : null }] });
+  const sent = await answers(page, { json: streams(true) }, { json: streams(false) });
+  await open(page, "SetUp live streams");
+  const press = page.locator('[data-switch="live_streams"]').getByRole("switch"), card = page.getByRole("dialog");
+  await press.click();
+  await expect(card).toContainText("Your streams don't show on Ruken right now.");
+  await card.getByRole("radio", { name: "Something is broken" }).click();
+  await card.getByRole("button", { name: "Turn it off" }).click();
+  await expect(press).toHaveAttribute("aria-checked", "false");
+  await press.click();
+  await expect(card).toContainText("Turn live streams back on?");
+  await card.getByRole("button", { name: "Turn it on" }).click();
+  await expect(press).toHaveAttribute("aria-checked", "true");
+  expect(sent).toEqual([["live_streams", { off: true, reason: "broken" }], ["live_streams", { off: false }]]);
+});
+
 test("a press that somebody else made first shows how it is now", async ({ page }) => {
   await answers(page, { status: 409, json: { says: "Someone changed this while you had it open.", now: room(["ai_auto_hide"]) } });
   await open(page, "SetUp some off");
