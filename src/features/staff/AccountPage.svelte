@@ -106,7 +106,7 @@
     {#if !view.everyones}<p class="hint">{words.record.own} {words.record.who}</p>{/if}
   </Tile>
   {#snippet side()}
-    <WhyGate id={view.id} own={view.own} law={view.law} now={view.now} sample={why} {blocked} bind:asking={whying} />
+    <WhyGate id={view.id} own={view.own} law={view.law} bought={view.extras !== null} now={view.now} sample={why} {blocked} bind:asking={whying} />
     <PutUpPictures at={{ room: "find", account: view.id }} name={view.name} pictures={view.pictures} owner={view.owner} sample={lock} {blocked} bind:asking={locking} />
     {#if standing.ask}<AskCard ask={standing.ask} now={view.now} sample={answer} {blocked} bind:asking={answering} onanswered={answered} />{/if}
     {#if payments.waits}<AskCard ask={payments.waits} now={view.now} sample={standing.ask ? undefined : answer} {blocked} bind:asking={paying} onanswered={answered} />{/if}
