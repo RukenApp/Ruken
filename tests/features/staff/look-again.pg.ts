@@ -209,6 +209,18 @@ it.each(APPEAL_KINDS.map(kind => ({ kind })))("a call on their $kind that is kep
   expect(await asks()).toHaveLength(1);
 });
 
+it("lets nobody on ruken.io ask about a private message until the Privacy page says so, and about the rest as before", async () => {
+  const auth = root.auth as { production: boolean }, message = await thing("message"), review = await thing("review");
+  auth.production = true;
+  try {
+    expect([await state(message.owner, message.about), await ask(message.owner, message.about), await asks()]).toEqual([[404, ""], [404, ""], []]);
+    expect([await state(review.owner, review.about), await ask(review.owner, review.about)]).toEqual(["open", [200, '{"state":"asked"}']]);
+  } finally {
+    auth.production = false;
+  }
+  expect(await state(message.owner, message.about)).toBe("open");
+});
+
 /**
  * What /held answers someone who is suspended. When it ends, and the day the account would go if they deleted it now, differ
  * by the moment they were made, so only whether they are there is kept.
