@@ -17,10 +17,10 @@ async function open(page: Page, name: string, width = 360, height = 640) {
 const spot = (page: Page) => page.locator(`[data-spot="${B}"]`);
 const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 /** The room with the review answered, with a limit, or with what stopped itself. */
-const room = ({ agreed = null, limit = 40_000, stopped = [] }: { agreed?: boolean | null; limit?: number; stopped?: string[] } = {}) => ({
+const room = ({ agreed = null, limit = 40_000, stopped = [], state = "fine" }: { agreed?: boolean | null; limit?: number; stopped?: string[]; state?: string } = {}) => ({
   spots: [{ id: B, at: "2026-12-16T18:00:00Z", agreed, own: null, would: "does", said: { state: "sure", verdict: "no", saw: "scam" },
     thing: { kind: "review", name: "Frog Inn", words: "Free coins", changed: false, href: null } }],
-  rest: { owner: true, asks: [], now: 0, limit, spent: 12_050, held: 0, state: "fine", stopped, looks: { on: true, paid: 128, free: 6, missed: 2, agreed: 47, of: 50 }, checked: 60, disagreed: 1, answers: { decisions: "practice", writer: "resting" }, pictures: false },
+  rest: { owner: true, asks: [], now: 0, limit, spent: 12_050, held: 0, state, stopped, looks: { on: true, shut: false, paid: 128, free: 6, missed: 2, agreed: 47, of: 50 }, checked: 60, disagreed: 1, answers: { decisions: "practice", writer: "resting" }, pictures: false },
 });
 const hidden = (page: Page) => page.evaluate(() => {
   const at = document.activeElement!;
@@ -121,13 +121,15 @@ test("the owner starts one thing that stopped itself again, and the others wait 
     await route.fulfill(sent.length > 1 ? { json: room({ stopped: left }) } : { status: 500 });
   });
   await open(page, "OurAi stopped itself");
-  const staff = page.locator('[data-stopped="staff"]'), again = page.getByRole("button", { name: "Try again", exact: true });
-  await expect(again).toHaveCount(4);
-  await expect(again.nth(2)).toHaveAccessibleDescription(/stopped helping staff/);
-  await again.nth(2).click();
+  const staff = page.locator('[data-stopped="staff"]'), again = page.getByRole("button", { name: /^Try again/ }), helping = press(page, "Try again: helping staff");
+  // Each says what it starts.
+  await expect(again).toHaveText(["Try again: words", "Try again: pictures and clips", "Try again: helping staff", "Try again: posts"]);
+  await expect(helping).toHaveAccessibleDescription(/stopped helping staff/);
+  await expect(page.locator('[data-stopped="rest_money"]')).toContainText("Add credit first.");
+  await helping.click();
   await expect(page.locator(".toast")).toContainText("We couldn’t confirm your decision. Try again.");
   await expect(staff).toBeVisible();
-  await again.nth(2).click();
+  await helping.click();
   await expect(staff).toHaveCount(0);
   await expect(again).toHaveCount(3);
   await expect(page.locator(".toast")).toContainText("Started again. It's in the record.");
@@ -140,10 +142,28 @@ test("a Lead reads what stopped itself, and that only the owner can start it aga
   await expect(page.locator("[data-stopped]")).toHaveCount(4);
   await expect(page.getByText("Only the owner can start it again.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  await expect(page.getByText("Add credit first.")).toHaveCount(0);
+});
+
+test("a Lead is asked to ask for more only while the limit is what's in the way", async ({ page }) => {
+  await open(page, "OurAi lead");
+  await expect(page.getByText("Only the owner can change the limit.")).toBeVisible();
+  await expect(press(page, "Ask the owner to raise it")).toHaveCount(0);
+  await open(page, "OurAi lead close to the limit");
+  await expect(press(page, "Ask the owner to raise it")).toBeVisible();
+});
+
+test("the room says what happens to new posts only while that is true", async ({ page }) => {
+  const free = page.getByText("The free checker looks at new posts until then."), harm = page.getByText("It hides a new post that could harm a child, and the owner decides."), shut = page.getByText("Nothing is checking new posts", { exact: true });
+  for (const [story, ...shown] of [["OurAi owner", 0, 1, 0], ["OurAi limit reached", 1, 1, 0], ["OurAi used up for today", 1, 1, 0], ["OurAi limit reached, new posts off", 0, 0, 0],
+    ["OurAi not checking new posts", 0, 0, 0], ["OurAi nothing checks new posts", 0, 1, 1]] as const) {
+    await open(page, story);
+    for (const [n, line] of [free, harm, shut].entries()) await expect(line, story).toHaveCount(shown[n]!);
+  }
 });
 
 test("a Lead asks the owner for a higher limit, and can take it back", async ({ page }) => {
-  const sent: unknown[] = [], lead = (asks: object[]) => { const now = room(); return { ...now, rest: { ...now.rest, owner: false, asks } }; };
+  const sent: unknown[] = [], lead = (asks: object[]) => { const now = room({ state: "close" }); return { ...now, rest: { ...now.rest, owner: false, asks } }; };
   const ask = { id: "ask", kind: "ai_limit", about: { id: "", name: null }, by: "Sam", mine: true, why: "It ran out.", at: "1970-01-01T00:00:00Z", seat: "own", cents: 60_000 };
   await page.route("**/api/staff/ai/limit", async (route) => { sent.push([route.request().method(), route.request().postDataJSON()]); await route.fulfill({ json: lead([ask]) }); });
   await page.route("**/api/staff/asks/*", async (route) => { sent.push(route.request().postDataJSON()); await route.fulfill({ json: { standing: null } }); });

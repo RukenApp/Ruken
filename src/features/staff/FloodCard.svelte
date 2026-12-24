@@ -3,6 +3,7 @@
   import { tick, untrack } from "svelte";
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
   import Button from "../../lib/ui/Button.svelte";
+  import FieldError from "../../lib/ui/FieldError.svelte";
   import Row from "../../lib/ui/Row.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
@@ -16,7 +17,7 @@
   let { flood, now, sample }: { flood: Flood; now: number; sample?: Phase } = $props();
   const { locale } = getWords(), staff = pickStaffWords(locale), { held: w, shell } = staff;
   let phase = $state<Phase>(untrack(() => sample ?? "rest")), said = $state<HTMLElement>(), opener: HTMLElement | undefined;
-  const over = $derived({ done: w.flags.done, gone: w.gone }[phase as string]);
+  const over = $derived({ done: w.flags.done, gone: w.flags.seenBy }[phase as string]);
   const title = $derived.by(() => {
     const n = new Intl.NumberFormat(locale).format(flood.n), day = dayOf(flood.since, locale);
     return day === dayOf(new Date(now).toISOString(), locale) ? w.flags.today(flood.name, n) : w.flags.on(flood.name, n, day);
@@ -44,7 +45,7 @@
       {#if flood.account}<div><Row icon="you" title={staff.openAccount} href={flood.account} /></div>{/if}
       {#if flood.own}<p>{staff.own[flood.own]}</p>
       {:else}
-        {#if phase === "failed" || phase === "limited"}<p role="alert">{phase === "limited" ? shell.limited : staff.failed}</p>{/if}
+        {#if phase === "failed" || phase === "limited"}<FieldError text={phase === "limited" ? shell.limited : staff.failed} />{/if}
         <Button wide state={phase === "saving" ? "busy" : "rest"} busyWord={shell.saving} onclick={seen}>{w.flags.seen}</Button>
       {/if}
     {/if}

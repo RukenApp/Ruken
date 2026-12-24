@@ -322,7 +322,7 @@ The owner's rule: "we lock the file, quarantine, and report". Slice 8 built the 
 - **The case says where it was:** the game's name, the post's address on Ruken and the words it answers, next to what we know about the person. The clearing after 7 days takes those too.
 - **Clips:** the original is locked. If Slice 10a has already deleted it, the largest size is locked instead. Slice 10a says today that the AI "never locks one". For possible harm to a child, this replaces that.
 - **The owner sees it first**, at the top of their Desk. They open it, then report it, or say it was a mistake.
-- **A mistake** goes to Held and stays off the page until someone lets it show. Words go back up at once, because the owner has read them. Seven days later our locked copy and our copy of the person's details are cleared, unless another case about them stands. The owner said yes to that on 2026-12-23, and it is on `main`. An AI will make more of these mistakes than people do.
+- **A mistake** goes to Held and stays off the page until someone lets it show. Words go back up at once, because the owner has read them. So nobody can say that words aren't harm before they open them. The page has no button for it until then, and the server refuses it from anyone who hasn't opened the words of that case. A picture needs no such rule, because someone in Held looks at it before it shows. Seven days later our locked copy and our copy of the person's details are cleared, unless another case about them stands. The owner said yes to that on 2026-12-23, and it is on `main`. An AI will make more of these mistakes than people do.
 - **What "back up" means for words.** The post shows again just as it was, whether or not its writer has a page. What else our AI said of it still counts: staff get the card it would have had. If staff took it down too, our AI hid it for another reason, or the owner reported another case about it, it stays down for that. If it was changed before we locked it, it stays as it is. If its writer deleted it, nothing goes back up, and our copy goes with the details after the 7 days. The case says which of the four it will be before the owner presses. If they report it after all within the 7 days, the post is hidden again, whatever it says by then. When it says something new, we lock a copy of that too, as a case of its own. A post that was changed before we locked it isn't hidden by such a report.
 - **The writer sees "We're checking this post"** where their words were, with no reason and nothing that hints at one. The owner chose that on 2026-12-23. They get no "Ask us to look again". Every other post that our AI hid and nobody has decided shows the same line and sends the same notice, so neither says anything. If the owner reports the post, the line stays as it is, because a change would be a hint. That was settled on 2026-12-23. One difference is left: the writer of a reported post never hears a decision. If the owner says it isn't harm, the post comes back, and its writer is told so, as for any other.
 - **The case says that our AI locked it**, and what it is: a review, an answer, a topic or a reply. Its words show after a press, as plain text: nothing in them is drawn, followed or run. They aren't part of "Copy all of it", and they go when the page is left.
@@ -431,7 +431,7 @@ The person who posted never notices. Their post is already up.
 | 429 for going too fast, or 500, 503, 504 | Once more after 2 seconds. Then after 1 hour, 2, 4 and 8, and a last time at 24 hours |
 | Five failures in a row | The paid looks rest for 10 minutes, so timeouts don't eat the money, and the free checker goes on. Five refused or unreadable calls in a row count too, so a change at OpenAI can't lock or list everything. Those count only when they are about more than one person's posts, so nobody can stop the looks alone. The owner's Desk says so for a day. While it goes on, the Desk is told again each day, also when only one person posts |
 | Still nothing after 24 hours | Words close as "not looked at". A picture goes on the staff list |
-| 429 because the credit or a spending limit is used up | The paid looks rest until someone presses `Try again`, and the free checker is asked. It uses the same account. We don't know yet whether it answers one with no credit: we check that once, before the switch goes on. If it is turned away too, nothing checks new posts, and the owner's Desk says so, again each day. It speaks of `Try again` only while the paid looks rest, as there is no such button otherwise |
+| 429 because the credit or a spending limit is used up | The paid looks rest until someone presses `Try again`, and the free checker is asked. It uses the same account. We don't know yet whether it answers one with no credit: we check that once, before the switch goes on. If it is turned away too, nothing checks new posts, and the owner's Desk says so in a red line at the top that leads to Our AI. It goes by the free checker's newest answer, so it is gone once something looks again, once the checks are off, or after a day with no post to look at. It speaks of `Try again` only while the paid looks rest, as there is no such button otherwise |
 | 401 or 403, a bad key | The paid looks rest in the same way. The free checker uses the same key, so it is turned away too, and the Desk says that nothing checks new posts |
 | 404, a model it can't use | The paid looks rest in the same way. The free checker has a model of its own, so it goes on |
 | 400 that names the part of our call that was wrong | Our own mistake. Close it, and count it in Our AI. With a picture or a clip, a name that starts with `input` is where the picture was, so it is the row for no reason we know |
@@ -484,11 +484,13 @@ This is a small unit of its own once a service says yes. The owner applies to al
 
 ## 11. What staff see
 
-- **Held** gets one more part: "Ruken AI isn't sure" (proposed). Each card has the post, what it answers, the reason, how sure, whether it would have hidden it, and `Take it down` or `Leave it up`. "Sure" is one it would have hidden, and those come first. Then the longest wait. A post that is reported, or that our AI hid, waits in that list alone, and one decision ends both. A post that the owner has a child-safety case about isn't in Held at all, and nobody else can decide on it. Someone who posted more than our AI looks at in full has a card of their own, with `I've looked`, and it never falls off the list behind the posts. Pictures get their cards with Unit G, blurred until pressed. Once Unit M is on, someone who may hurt themselves comes before all of them.
+- **Held** gets one more part: "Our AI wants you to look". Each card has the post, what it answers, the reason, how sure, whether it would have hidden it, and `Take it down` or `Leave it up`. "Sure" is one it would have hidden, and those come first. Then the longest wait. A post that is reported, or that our AI hid, waits in that list alone, and one decision ends both. A post that the owner has a child-safety case about isn't in Held at all, and nobody else can decide on it. Someone who posted more than our AI looks at in full has a card of their own, with `I've looked`, and it never falls off the list behind the posts. Pictures get their cards with Unit G, blurred until pressed. Once Unit M is on, someone who may hurt themselves comes before all of them.
+- **Which button stands out on a post:** `Take it down` when our AI is sure that it breaks a rule, `Leave it up` when it is sure that it doesn't, and neither when it isn't sure. With nothing found, or while our AI rests, it is `Leave it up`. `Take it down` always asks why. On a reported post, what our AI said after the report goes before what it said when the post went up.
+- **Every post with a button to press says what to do about harm to a child**, in red over the buttons: press neither, and tell the owner. The owner reads that they should report it.
 - **A report** shows what the AI said when the post went up, from a full look at the words as they are now. The free checker's "fine" isn't shown: it knows too little.
 - **Our AI** gets: spent, set aside and the limit; which stop is on; looks today; how many were not looked at, which counts those that were given up or skipped, and those the checker refused or gave no answer we could read; how often staff agreed. What was put back comes with Unit E.
-- **The Desk** says when checks have stopped, and why.
-- **Set up** gets three switches. All start off, only the Owner can press them, and each press is on the record.
+- **The Desk** says when checks have stopped, and why. When nothing at all checks new posts, that is the red line in section 8, and the Desk doesn't say that nothing is waiting.
+- **Set up** says in "Is everything working?" who checks new posts: nobody, the free checker alone, or both. It also gets three switches. All start off, only the Owner can press them, and each press is on the record.
 
 | Switch | What it does | Can't go on until |
 |---|---|---|
@@ -499,6 +501,25 @@ This is a small unit of its own once a service says yes. The owner applies to al
 What waits for a unit or a Privacy line is one short list in `src/features/record/look-gates.ts`. Each unit takes its own word away. **While a switch waits for anything there, it counts as off, whatever its row says.** So it isn't only the press that is refused: nothing is asked either. The preview's made-up checker sends nothing to anyone, so there the list doesn't count. A switch that can't go on yet is no button: it says what it waits for. Turning `ai_looks` off turns the other two off too, each with its own line in the record, and turning it on again brings neither back. Leads see all three and can't press them.
 
 Slice 8's own switches for games and reports count as on when they have no row. So **the new key goes to a new port and never to the old one.** Otherwise adding it would start sending games back that same minute.
+
+### Words from the design review
+
+The review of the screens on 2026-12-23 asked for these. They are in `src/lib/words/`.
+
+| Where | Words |
+|---|---|
+| The Desk and Our AI, while nothing looks at new posts | "Nothing is checking new posts" |
+| Our AI | "It hides a new post that could harm a child, and the owner decides." · "The free checker looks at new posts until then." · "Add credit first." · "Try again: words", "Try again: pictures and clips", "Try again: helping staff", "Try again: posts" |
+| Set up | "The AI for games and reports is resting, so its three switches do nothing yet." · "Checks of new posts": "Not switched on. People can still report posts", "Only our free checker for now" · "Let our AI hide clearly bad posts?" |
+| Held | "Our AI wants you to look" · "These are still up. The most serious come first." · "Someone else has looked." |
+| Over the buttons of a post | "Could it harm a child? Don't press these. Tell the owner now." For the owner: "Could it harm a child? Don't press these. Report it to the national tip line now." |
+| A report on a post | "What our AI found after the report" |
+| A child safety case about a post | "Our AI hid this. Nobody else can see it now." · "If you think it isn't harm, show the words first." · "Put it back up" |
+| Any child safety case | "Was it up before": "Yes" or "No" · "Close the account for good" |
+| How we do it | "A post our AI wants you to look at is still up. Leave it up unless it breaks a rule." · "Could a post harm a child? Don't press anything on it. Tell the owner now." |
+| A maker's reviews | "Your answer: We're checking this post" |
+
+**Left for later: a lock button for posts.** Staff can lock a picture that could harm a child, but not a post. So for a post they have to tell the owner, and it stays up until somebody acts. A button like the one on pictures would hide the post at once and keep a copy of its words for the owner.
 
 ## 12. What is reused, and what is new
 

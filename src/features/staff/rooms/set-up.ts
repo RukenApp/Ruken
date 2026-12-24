@@ -3,7 +3,8 @@ import type { AppRoot } from "../../../lib/server/root.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { empty } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
-import { LOOK_SWITCHES, namesOf } from "../../record/record.ts";
+import { shutOut } from "../../looks/looks.ts";
+import { aiStops, LOOK_SWITCHES, looksOn, namesOf } from "../../record/record.ts";
 import { healthOf } from "../../shell/health.ts";
 import { may } from "../jobs.ts";
 import { firstPeriod, isOffNow, isSwitch, keepLook, keepSwitch, lookSwitches, makeAsk, stillHere, SWITCHES, switchedOff } from "../repository.ts";
@@ -20,11 +21,18 @@ type Root = Pick<AppRoot, "askDatabase" | "ai" | "pictures" | "links">;
 type Room = Root & Pick<AppRoot, "looker">;
 const STATES = { off: "resting", fake: "practice", local: "rules", vendor: "working" } as const satisfies Record<string, ServiceState>;
 
+/** What looks at new posts. The free checker goes on alone while the full check rests, stopped itself or has no money left. */
+async function checksUp({ looker }: Room, now: Date): Promise<ServiceState> {
+  const { looks, rests } = await looksOn(looker);
+  if (!looks || looker.name === "off") return "unchecked";
+  if (await shutOut(looker, now)) return "down";
+  return rests || (await aiStops(now)).stopOf("words") ? "free" : STATES[looker.name];
+}
 /** How each part of Ruken is now. Only the database is asked. The rest say which kind of service answers, and never a key. */
-export async function upNow({ askDatabase, ai, pictures, links }: Root): Promise<UpView> {
+export async function upNow({ askDatabase, ai, pictures, links }: Root, looks: ServiceState): Promise<UpView> {
   const { body } = await healthOf(askDatabase), of = ({ name }: { name: keyof typeof STATES }) => STATES[name];
   return { checkedAt: systemClock.epochMs(), services: { site: "working", database: body.ok ? "working" : "down",
-    decisions: of(ai.decisions), writer: of(ai.writer), pictures: pictures.name === "off" ? "unchecked" : of(pictures), links: of(links) } };
+    decisions: of(ai.decisions), writer: of(ai.writer), pictures: pictures.name === "off" ? "unchecked" : of(pictures), links: of(links), looks } };
 }
 
 /** The three switches for new posts, what each still waits for, and how the time before hiding goes. */
@@ -36,7 +44,7 @@ async function looksNow({ staff }: Access, { looker }: Room): Promise<LooksView>
 
 export async function setUpRoom(access: Access, root: Room): Promise<SetUpView> {
   const off = await switchedOff(), [ask = null] = await signUpAsks(access);
-  return { up: await upNow(root), ask, solo: access.staff.solo, looks: await looksNow(access, root), switches: SWITCHES.map(name => {
+  return { up: await upNow(root, await checksUp(root, new Date(systemClock.epochMs()))), ask, solo: access.staff.solo, looks: await looksNow(access, root), switches: SWITCHES.map(name => {
     const row = off.find(one => one.name === name);
     return { name, off: row ? { at: row.at, by: row.by, why: row.why } : null };
   }) };

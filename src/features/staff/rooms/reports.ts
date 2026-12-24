@@ -144,15 +144,15 @@ export const decideReportedPage: PressRun = async (access, { do: action, reason:
 };
 
 export async function reportedPost(access: Access, kind: string, id: string): Promise<ReportedPost> {
-  const { userId } = access;
+  const { userId } = access, owner = access.staff.job === "owner";
   if (kind === "review" || kind === "answer") {
     const row = await reviewCase(userId, kind, id), whose = row && await whoseReview(kind, id);
-    if (whose) return { ...row, account: accountOf(access, whose), own: await ownFor(access, whose), ai: await findingFor(access, aboutOf({ kind, subject: id }, new Date(row.version))),
+    if (whose) return { ...row, owner, account: accountOf(access, whose), own: await ownFor(access, whose), ai: await findingFor(access, aboutOf({ kind, subject: id }, new Date(row.version))),
       went: await saidAtFirst(kind, id, new Date(row.version)) };
   } else if (kind === "talk" || kind === "reply") {
     const post = kind === "talk" ? { talkId: id } : { replyId: id }, row = await postCase(userId, post), whose = row && await whosePost(post);
     if (whose) return {
-      kind, id, version: row.version, account: accountOf(access, whose), own: await ownFor(access, whose), ai: await findingFor(access, aboutOf({ kind, subject: id }, row.changedAt)),
+      kind, id, owner, version: row.version, account: accountOf(access, whose), own: await ownFor(access, whose), ai: await findingFor(access, aboutOf({ kind, subject: id }, row.changedAt)),
       went: await saidAtFirst(kind, id, row.changedAt), writer: row.user.name, game: row.game,
       ...("title" in row ? { title: row.title, words: row.body } : { words: row.words }),
       reports: row.reports.map(({ reason, note, changedAt }) => ({ reason, note, at: changedAt.toISOString() })),

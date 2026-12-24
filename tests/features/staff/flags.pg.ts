@@ -28,10 +28,10 @@ async function inside<T>(work: () => Promise<T>): Promise<T> {
   await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => { answer = await work(); return new Response(); } });
   return answer!;
 }
-const event = { params: {}, locals: { root: { files: new MemoryFileStore(), play: {}, ai: { decisions: createOffDecisions(), writer: createOffWriter() } },
-  viewer: { userId: rae }, staff: { userId: rae, job: "checker", ticks: [] } } } as never;
+const eventBy = (job: "checker" | "owner") => ({ params: {}, locals: { root: { files: new MemoryFileStore(), play: {}, ai: { decisions: createOffDecisions(), writer: createOffWriter() } },
+  viewer: { userId: rae }, staff: { userId: rae, job, ticks: [] } } }) as never, event = eventBy("checker");
 const queue = (query = "") => inside(() => staffLoad(event, "reports", access => heldQueue(access, new URL("https://example.test/staff/held" + query))));
-const inReports = ({ kind, id }: Post) => inside(() => staffLoad(event, "reports", access => reportedPost(access, kind, id)));
+const inReports = ({ kind, id }: Post, by = event) => inside(() => staffLoad(by, "reports", access => reportedPost(access, kind, id)));
 
 async function person(name = "Pebble") {
   const id = nextId();
@@ -108,6 +108,8 @@ describe.each(kinds)("a %s our AI isn't sure about", kind => {
     await report(one);
     expect(await listed()).toEqual([]);
     expect((await inReports(one)).went).toEqual({ state: "sure", verdict: "no", saw: "scam" });
+    // Whoever looks is told whom to go to about harm to a child, and the Owner has nobody.
+    expect([(await inReports(one)).owner, (await inReports(one, eventBy("owner"))).owner]).toEqual([false, true]);
     expect(await press(one, "take-down")).toMatchObject({ result: { hidden: true } });
     expect([await decisions(), await db.talkReport.count() + await db.reviewReport.count()]).toEqual([[["taken_down", rae]], 0]);
   });

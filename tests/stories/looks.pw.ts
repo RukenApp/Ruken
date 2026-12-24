@@ -282,6 +282,11 @@ test("the room list opens with keys, puts the focus on the room you are in, and 
   await expect(page.getByRole("button", { name: "Rooms" })).toBeFocused();
 });
 
+test("a maker whose answer is being checked reads that it is the answer, not the review", async ({ page }) => {
+  await open(page, "ReviewsRoom being checked");
+  await expect(page.getByText("Your answer: We're checking this post", { exact: true })).toBeVisible();
+});
+
 for (const [name, quiet] of [["CaseScreen ready", "Send it back"], ["PostCase review ready", "Take it down"], ["HelpCase ready", "Take it down"]] as const)
   test(`a quiet button stands out from its tile: ${name}`, async ({ page }) => {
     await open(page, name);

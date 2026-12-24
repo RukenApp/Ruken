@@ -23,18 +23,20 @@
   /** Where it is once it isn't harm: a picture is back in Held, a post is up again, still down, or as it was changed, and either can be gone but for our copy. */
   type NotHarm = "back" | "up" | "down" | "edited" | "kept";
   let { view, onback, sample }: {
-    view: CaseView; onback?: () => void; /** For the catalogue. */ sample?: { picture?: string; wrote?: string; ask?: Ask; number?: string; failed?: string; close?: CloseSample };
+    view: CaseView; onback?: () => void; /** For the catalogue. */ sample?: { picture?: string; wrote?: string; ask?: Ask; answer?: NotHarm; number?: string; failed?: string; close?: CloseSample };
   } = $props();
   const { locale } = getWords();
   const words = pickStaffWords(locale);
   const start = untrack(() => ({ view, sample }));
   /** A case about words says a few things in another way. */
-  const w = $derived({ ...words.childSafety, ...view.post && words.childSafety.ofPost, ...view.post && !view.wasUp && words.childSafety.ofPost.older });
+  const ofPost = words.childSafety.ofPost, w = $derived({ ...words.childSafety, ...view.post && ofPost, ...view.post && !view.wasUp && ofPost.older });
   const thing = $derived(view.post ? words.queue.kinds[view.post.kind] : w.kinds[view.kind]);
   let picture = $state(start.sample?.picture), wrote = $state(start.sample?.wrote), number = $state(start.sample?.number ?? ""), wrong = $state("");
+  /** The words were on this page since it was opened. Nobody says what words are that they haven't read, and the server refuses it too. */
+  let read = $state(start.sample?.wrote !== undefined);
   let ask = $state(start.sample?.ask), busy = $state<Ask | "show" | undefined>(), problem = $state(start.sample?.failed ?? ""), showProblem = $state("");
   /** What this person answered here, before the page is opened again. */
-  let closing = $state(false), answer = $state<"reported" | NotHarm | undefined>(), opener: HTMLElement | null = null, outcome = $state<HTMLElement>();
+  let closing = $state(false), answer = $state<"reported" | NotHarm | undefined>(start.sample?.answer), opener: HTMLElement | null = null, outcome = $state<HTMLElement>();
   const age = (at: string) => waited(at, view.now, locale);
   const day = new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" });
   // A report needs the second it happened, and in which time zone.
@@ -56,7 +58,9 @@
   const text = $derived(known.map(({ name, value }) => `${name}: ${value}`).join("\n"));
   const reported = $derived(!!view.reportedAt || answer === "reported");
   const closed = $derived(!reported && (!!view.notHarmAt || !!answer));
-  const outcomeOf = (now: NotHarm) => now === "back" ? w.back : now === "kept" ? w.kept : words.childSafety.ofPost[now];
+  const outcomeOf = (now: NotHarm) => now === "back" ? w.back : now === "kept" ? w.kept : ofPost[now];
+  /** Our AI's own hide is all that keeps it from others, so that is still so. */
+  const hidden = $derived(view.byAi && view.post?.back === "up" && !closed);
   /** A wrong call that isn't cleared yet, so a report can still take its place. */
   const clears = $derived(closed && !!facts && (!!answer || !!view.clearsAt));
 
@@ -70,9 +74,11 @@
     ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
   const said = (status: number) => status === 409 ? words.shell.changed : status === 429 ? words.shell.limited : words.failed;
 
-  /** Whether a wrong call was refused because another case about the same picture was reported. Any other refusal says nothing. */
-  const reportedElsewhere = async (response: Response) =>
-    response.status === 409 && (await response.json().catch(() => null) as { result?: string } | null)?.result === "already";
+  /** What a refusal says: another case about the same picture was reported, or the words were never shown. Any other has no words of its own. */
+  async function refusal(response: Response) {
+    const why = response.status === 409 && (await response.json().catch(() => null) as { result?: string } | null)?.result;
+    return why === "already" ? w.already : why === "unseen" ? ofPost.readFirst : said(response.status);
+  }
 
   async function show() {
     if (busy) return;
@@ -82,7 +88,10 @@
       const response = await post({ do: "show" });
       if (!response.ok) showProblem = response.status === 409 || response.status === 429 ? said(response.status) : w.showFailed;
       // Words are only ever text, so nothing in them is drawn, followed or run.
-      else if (view.post) wrote = await response.text();
+      else if (view.post) {
+        wrote = await response.text();
+        read = true;
+      }
       else picture = URL.createObjectURL(await response.blob());
     } catch { showProblem = w.showFailed; }
     busy = undefined;
@@ -109,7 +118,7 @@
     busy = what;
     try {
       const response = await post(what === "report" ? { do: what, number } : { do: what, gone: view.post ? view.post.back === "kept" : view.pageGone });
-      if (!response.ok) problem = await reportedElsewhere(response) ? w.already : said(response.status);
+      if (!response.ok) problem = await refusal(response);
       else if (what === "report") answer = "reported";
       else ({ result: answer } = await response.json() as { result: NotHarm });
       if (answer && answer !== "reported") hide();
@@ -126,10 +135,12 @@
 {#snippet tipNumber()}
   <TextField label={w.number} bind:value={number} autocomplete="off" error={wrong || undefined} oninput={() => wrong = ""} />
   {#if problem}<FieldError text={problem} />{/if}
-  <Button wide state={busy === "report" ? "busy" : busy ? "disabled" : "rest"} busyWord={words.shell.saving} onclick={event => open(event, "report")}>{w.done}</Button>
+  <!-- The tip line is the main thing to press until there is a number. -->
+  <Button wide variant={number.trim() ? "main" : "quiet"} state={busy === "report" ? "busy" : busy ? "disabled" : "rest"} busyWord={words.shell.saving} onclick={event => open(event, "report")}>{w.done}</Button>
 {/snippet}
 <StaffPage title={words.rooms.child_safety} room="child_safety" back="/staff/child-safety" phase={reported ? "reported" : closed ? "closed" : "ready"} {onback} blocked={!!ask || closing}>
   <h1>{thing}</h1>
+  {#if hidden}<p><b>{ofPost.hidden}</b></p>{/if}
   <p class="rule">{w.rule}</p>
   {#if view.moving && !closed}<p role="status">{w.moving}</p>{/if}
   {#if !closed}
@@ -166,7 +177,8 @@
         <a class="go" href={TIP_LINE.address} target="_blank" rel="noopener noreferrer">{w.go}</a>
         <p class="hint">{w.newTab} <a href="tel:+{TIP_LINE.phone.replaceAll("-", "")}">{w.call(TIP_LINE.phone)}</a></p>
         {@render tipNumber()}
-        <Button wide variant="plain" state={busy === "not-harm" ? "busy" : busy ? "disabled" : "rest"} busyWord={words.shell.saving} onclick={event => open(event, "not-harm")}>{w.wrong}</Button>
+        {#if !view.post || read}<Button wide variant="plain" state={busy === "not-harm" ? "busy" : busy ? "disabled" : "rest"} busyWord={words.shell.saving} onclick={event => open(event, "not-harm")}>{w.wrong}</Button>
+        {:else}<p class="hint">{ofPost.readFirst}</p>{/if}
       {/if}
     </Tile></div>
     {#if reported && view.standing && facts}<CloseForGood id={view.id} account={view.uploaderId} name={facts.name} standing={view.standing} sample={start.sample?.close} bind:asking={closing} />{/if}
@@ -174,9 +186,9 @@
 </StaffPage>
 {#if ask}
   {@const what = ask}
-  {@const after = view.post ? words.childSafety.ofPost.after[view.post.back] : view.pageGone ? w.wrongGone : w.wrongLine}
-  <ReasonCard title={what === "report" ? w.sure(number) : w.wrongSure} lines={what === "report" ? [...closed ? [w.sureLate] : [], w.sureLine] : [w.wrongAsk, after, w.wrongClears]}
-    go={what === "report" ? w.done : w.wrong} onclose={close} onpick={() => decide(what)} />
+  {@const after = view.post ? ofPost.after[view.post.back] : view.pageGone ? w.wrongGone : w.wrongLine}
+  <ReasonCard title={what === "report" ? w.sure(number) : w.wrongSure} lead={what === "report" ? undefined : after} lines={what === "report" ? [...closed ? [w.sureLate] : [], w.sureLine] : [w.wrongAsk, w.wrongClears]}
+    go={what === "report" ? w.done : view.post?.back === "up" ? ofPost.putBack : w.wrong} onclose={close} onpick={() => decide(what)} />
 {/if}
 
 <style>
@@ -187,7 +199,7 @@
   .rule { color: var(--coral-light); font-weight: var(--weight-strong); }
   .hint { color: var(--sage); font-size: var(--text-sm); }
   img { display: block; width: 100%; max-height: 70vh; border-radius: var(--radius-field); background: var(--felt); object-fit: contain; }
-  .wrote { white-space: pre-wrap; overflow-wrap: anywhere; user-select: none; }
+  .wrote { font-size: var(--text-xl); white-space: pre-wrap; overflow-wrap: anywhere; user-select: none; }
   dl { display: grid; gap: var(--space-3); margin: 0; }
   dt { color: var(--sage); font-size: var(--text-sm); }
   dd { margin: 0; overflow-wrap: anywhere; user-select: text; }

@@ -5,7 +5,7 @@ import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { empty } from "../../actions/actions.ts";
 import { createChecks } from "../../checks/checks.ts";
 import { GameError } from "../../games/games.ts";
-import { looksToday } from "../../looks/looks.ts";
+import { looksToday, shutOut } from "../../looks/looks.ts";
 import { aiStops, blot, disagreeRate, findingsOf, findingsOn, looksOn, setAside, spotChecks, STOPS, unanswered, type AiAbout, type AiHold, type AiStop, type SpotCheck, type Stopped } from "../../record/record.ts";
 import { askOf, decide } from "../ai/decisions.ts";
 import { bySeen, seenAs, viewOf, type AiView, type Rest, type Said, type Seen } from "../finding.ts";
@@ -143,7 +143,7 @@ export async function spotsLeft(now: Date): Promise<{ n: number; of: number }> {
 /** How the checks of new posts go. */
 async function looksIn({ looker }: Access, now: Date) {
   const { looks: on } = await looksOn(looker), { agreed, of } = await firstPeriod(now);
-  return { on, ...await looksToday(now), agreed, of };
+  return { on, shut: !!await shutOut(looker, now), ...await looksToday(now), agreed, of };
 }
 
 /** The room. A Checker gets the week's calls to check, and nothing about money or who answers. */

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, setDefaultTimeou
 import { seed, STUDIO_GAMES } from "../../../scripts/seed-preview.ts";
 import { sampleRepo } from "../../../src/features/gamefiles/fake-github.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
+import { recordAiCall, restLooks } from "../../../src/features/record/record.ts";
 import type { DeskView } from "../../../src/features/staff/rooms/desk.browser.ts";
 import type { SetUpView, SwitchKey } from "../../../src/features/staff/rooms/set-up.browser.ts";
 import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
@@ -175,6 +176,23 @@ describe("the switches for new posts", () => {
     await decided(["taken_down", "taken_down"]);
     expect([await first(), await hide()]).toEqual([{ days: 28, agreed: 50, of: 50, ready: true }, [200]]);
     expect(await lines()).toEqual([["switch.on", "job-owner", "ai_look_hide", null, false]]);
+  });
+
+  it("say what checks new posts in Is everything working?", async () => {
+    const checks = async () => (await room()).up.services.looks;
+    expect(await checks()).toBe("unchecked");
+    await checkedFor(DAY);
+    // With no money for the full check, only the free checker looks.
+    expect(await checks()).toBe("free");
+    await limit();
+    expect(await checks()).toBe("practice");
+    await db.$transaction(tx => restLooks(tx, "key", new Date()));
+    expect(await checks()).toBe("free");
+    await db.$transaction(tx => recordAiCall(tx, { at: new Date(), port: "decisions", adapter: "fake", purpose: "look_free", answer: "key" }));
+    expect(await checks()).toBe("down");
+    // Off, it is nobody's fault.
+    expect(await statuses(["ai_looks", { off: true, reason: "flood" }])).toEqual([200]);
+    expect(await checks()).toBe("unchecked");
   });
 
   it("are the Owner's alone, and refuse a press that says too little or too much", async () => {

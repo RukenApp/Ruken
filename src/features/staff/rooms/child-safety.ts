@@ -55,7 +55,8 @@ export async function openedCase(access: Access, id: string, files: Parameters<t
 
 /**
  * Shows the picture or the words, keeps the tip line's number, or answers that it isn't harm. That last one says whether their
- * page, or the post, was shown as `gone`, because it decides what happens. A tab from before it was asked for is refused.
+ * page, or the post, was shown as `gone`, because it decides what happens. A tab from before it was asked for is refused, and so is
+ * someone who never opened the words they answer about.
  */
 export const answerCase: PressRun = async (access, { do: action, number, gone, ...rest }, { params, locals }) => {
   const id = params.id ?? "", { files } = locals.root, cases = safetyRows(), by = pressOf(access);
@@ -69,7 +70,7 @@ export const answerCase: PressRun = async (access, { do: action, number, gone, .
   if (action === "report") return empty(STATUS[isWords ? await reportWords(id, number as string, by, locals.root) : await reportLocked(id, number as string, by, files)]);
   if (action === "not-harm") {
     const result = isWords ? await returnWords(id, gone as boolean, by) : await returnLocked(id, gone as boolean, by, files);
-    if (result === "already") return Response.json({ result }, { status: 409 });
+    if (result === "already" || result === "unseen") return Response.json({ result }, { status: 409 });
     return result === "changed" || result === "gone" || result === "off" ? empty(STATUS[result]) : Response.json({ result });
   }
   const places = await cases.show(id, by);

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, it, setDefaultTimeout } from "bun:test";
 import { GAMES, HELP_MESSAGES, MAKERS, REVIEWS, TALKS, seed } from "../../../scripts/seed-preview.ts";
+import { shutOut } from "../../../src/features/looks/looks.ts";
 import { appendRecord, chicagoDay, restLooks } from "../../../src/features/record/record.ts";
 import { rolesOf, type StaffJob, type Tick } from "../../../src/features/staff/jobs.ts";
 import { waitingCounts } from "../../../src/features/staff/repository.ts";
@@ -26,9 +27,9 @@ function writer(answer: Written = { words: "A few are open.", looked: ["reports"
   const asked: Asked[] = [];
   return { asked, port: { name: "vendor", most: () => 2_000, write: async ask => { asked.push(ask); return answer; } } satisfies Writer as Writer };
 }
-async function visit(job: StaffJob, address: string, { port = createOffWriter(), ticks = [], body, method = "POST", userId = "job-" + job, firstWeek = false, client = db }:
-  { client?: typeof db; port?: Writer; ticks?: Tick[]; body?: object; method?: "POST" | "PUT"; userId?: string; firstWeek?: boolean } = {}) {
-  const url = new URL(origin), root = { ai: { decisions: createFakeDecisions(), writer: port }, pictures: { name: "off" }, looker: { name: "off" }, files: new MemoryFileStore(), play: {} };
+async function visit(job: StaffJob, address: string, { port = createOffWriter(), ticks = [], body, method = "POST", userId = "job-" + job, firstWeek = false, client = db, looker = { name: "off" } }:
+  { client?: typeof db; looker?: { name: string }; port?: Writer; ticks?: Tick[]; body?: object; method?: "POST" | "PUT"; userId?: string; firstWeek?: boolean } = {}) {
+  const url = new URL(origin), root = { ai: { decisions: createFakeDecisions(), writer: port }, pictures: { name: "off" }, looker, files: new MemoryFileStore(), play: {} };
   const request = new Request(url, body && { method, body: JSON.stringify(body), headers: { origin, "content-type": "application/json" } });
   const event = { request, url, params: {}, locals: { root, viewer: { userId }, staff: { userId, sessionId: userId + "-staff", job, ticks, firstWeek, solo: false } } };
   const route = await import(`../../../src/routes${address}/+${body ? "server" : "page.server"}.ts`);
@@ -318,18 +319,29 @@ it("tells the Owner alone that the looks rest, and why, until they start them ag
   expect(await told()).toEqual([]);
 });
 
-it("tells the Owner alone, for a day, that the free checker was turned away too, and the newest reason why", async () => {
-  const stopped = (at: Date, why: string) => db.$transaction(tx => appendRecord(tx, { actor: "ai", at, action: "ai.stopped", room: "ai", detail: { why } }));
-  const told = async () => (await desk("owner")).watch!.stopped.filter(one => one !== "refused");
-  await stopped(ago(1.1), "money");
-  expect(await told()).toEqual([]);
-  await stopped(ago(0.5), "money");
-  expect(await told()).toEqual(["money"]);
-  await stopped(new Date(), "key");
-  expect([await told(), (await desk("lead")).watch]).toEqual([["key"], null]);
+it("tells the Owner alone that nothing checks new posts, by the newest answer of the free checker, until something looks again", async () => {
+  const looker = { name: "fake" }, watch = async () => (await desk("owner", { looker })).watch!;
+  const looked = (purpose: "look" | "look_free", answer: string, days: number) =>
+    db.aiCall.create({ data: { at: ago(days), port: "decisions", adapter: "fake", purpose, subjectKind: "review", subjectId: REVIEWS[0].id, answer } });
+  await looked("look_free", "key", 0.9);
+  // While the checks are off, nobody expects one.
+  expect((await watch()).shut).toBeNull();
+  await db.staffSwitch.create({ data: { name: "ai_looks", off: false, why: "", byId: "job-owner", at: ago(2) } });
+  expect([(await watch()).shut, (await desk("lead", { looker })).watch]).toEqual(["key", null]);
+  await looked("look_free", "money", 0.8);
+  expect((await watch()).shut).toBe("money");
   // That says more than that the paid looks rest. Our AI has a Try again only while they do, so only then does it speak of one.
-  await db.$transaction(tx => restLooks(tx, "key", new Date()));
-  expect(await told()).toEqual(["key_again"]);
-  expect((await visit("owner", "/api/staff/ai/again", { body: { what: "rest_key" } })).status).toBe(200);
-  expect(await told()).toEqual(["key"]);
+  await db.$transaction(tx => restLooks(tx, "money", new Date()));
+  expect(await watch()).toMatchObject({ shut: "money_again", stopped: [] });
+  expect((await visit("owner", "/api/staff/ai/again", { body: { what: "rest_money" } })).status).toBe(200);
+  expect((await watch()).shut).toBe("money");
+  // The free checker works, is turned away again, and then a full look works.
+  for (const [purpose, answer, days, shut] of [["look_free", "fine", 0.7, null], ["look_free", "key", 0.6, "key"], ["look", "later", 0.5, "key"], ["look", "fine", 0.4, null]] as const) {
+    await looked(purpose, answer, days);
+    expect((await watch()).shut, purpose + " " + answer).toBe(shut);
+  }
+  // With no post to look at for a day, nobody knows any more.
+  await looked("look_free", "key", 0.3);
+  const later = (days: number) => databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => Response.json(await shutOut({ name: "fake" }, ago(-days))) }).then(answer => answer.json());
+  expect([await later(0.6), await later(0.8)]).toEqual(["key", null]);
 });

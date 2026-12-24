@@ -2,6 +2,7 @@ import { systemClock } from "../../../lib/clock.ts";
 import { mostOf } from "../../../lib/server/ai-cost.ts";
 import type { Written } from "../../../lib/server/ai-writer.ts";
 import { empty } from "../../actions/actions.ts";
+import { shutOut } from "../../looks/looks.ts";
 import { blot, setAside, stoppedNow, type AiHold } from "../../record/record.ts";
 import { askOf, write } from "../ai/writer.ts";
 import { shutRoom } from "../ask-rooms.ts";
@@ -47,18 +48,15 @@ async function awayFor({ userId }: Access, now: Date): Promise<DeskView["away"]>
   return who === "other" && !away.cover ? null : { who, owner: away.name, until: away.until.toISOString(), cover: away.cover?.name ?? null };
 }
 
-async function watchFor({ staff }: Access, now: Date): Promise<DeskView["watch"]> {
+async function watchFor({ staff, looker }: Access, now: Date): Promise<DeskView["watch"]> {
   if (!may(staff.job, staff.ticks, "owner")) return null;
-  const lines = await linesSince(["sign_in", "sign_in.locked", "ai.refused", "ai.stopped"], new Date(now.getTime() - 86_400_000)), people = new Map<string | null, { name: string | null; at: string[] }>();
+  const lines = await linesSince(["sign_in", "sign_in.locked", "ai.refused"], new Date(now.getTime() - 86_400_000)), people = new Map<string | null, { name: string | null; at: string[] }>();
   for (const { action, actorId, actorName, at } of lines)
     if (action === "sign_in") people.set(actorId, { name: actorName, at: [...people.get(actorId)?.at ?? [], at] });
-  // The newest line is the first.
-  const newest = (action: string) => lines.find(line => line.action === action), why = newest("ai.stopped")?.detail?.why;
-  const refused = newest("ai.refused") ? ["refused" as const] : [], all = await stoppedNow(), rests = all.some(what => what.startsWith("rest_"));
-  // With the free checker turned away too, that line says it all. Our AI has a Try again only while the full check rests.
-  const shut = (["key", "money"] as const).filter(what => what === why).map(what => rests ? `${what}_again` as const : what);
-  const stopped = all.filter(what => !shut.length || !what.startsWith("rest_"));
-  return { stopped: [...stopped, ...refused, ...shut], signIns: [...people.values()], locked: lines.filter(({ action }) => action === "sign_in.locked").map(({ actorName, at }) => ({ name: actorName, at })),
+  const all = await stoppedNow(), rests = all.some(what => what.startsWith("rest_")), why = await shutOut(looker, now);
+  // With the free checker turned away too, the red line says it all. Our AI has a Try again only while the full check rests.
+  const stopped = [...all.filter(what => !why || !what.startsWith("rest_")), ...!why && lines.some(({ action }) => action === "ai.refused") ? ["refused" as const] : []];
+  return { shut: why && (rests ? `${why}_again` as const : why), stopped, signIns: [...people.values()], locked: lines.filter(({ action }) => action === "sign_in.locked").map(({ actorName, at }) => ({ name: actorName, at })),
     looks: (await looksLately(now)).filter(({ n }) => n >= MANY_LOOKS) };
 }
 

@@ -1,7 +1,7 @@
 export type * from "./ports.ts";
 export { blot } from "./lines.ts";
 export {
-  aiBudget, answerSpotCheck, appendRecord, disagreeRate, findingsOf, findingsOn, namesOf, newestActor, openedSince, recordAiCall, recordLines, sentBackByAi, setAiLimit, spotChecks, tell, unanswered, wasFine,
+  aiBudget, answerSpotCheck, appendRecord, disagreeRate, findingsOf, findingsOn, namesOf, newestActor, openedSince, recordAiCall, recordLines, sentBackByAi, setAiLimit, spotChecks, tell, unanswered, wasFine, wasShown,
   aiStops, lockAiLimit, setAside, settle, startAgain, STOPS, stoppedNow,
 } from "./repository.ts";
 export { cameTo, chicagoDay, closeFlag, lastCalls, lastDone, linesBy, looksOn, newestCall, otherSince, restLooks, undoFlag, wakeLooks, wantLook } from "./repository.ts";

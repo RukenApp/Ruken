@@ -39,8 +39,8 @@ export interface OurAiView {
     answers: { decisions: Answers; writer: Answers };
     /** New pictures are checked. Without a service they show at once. */
     pictures: boolean;
-    /** The checks of new posts: today's looks in full and by the free checker, the posts nothing looked at, and how often staff agreed with it. */
-    looks: { on: boolean; paid: number; free: number; missed: number; agreed: number; of: number };
+    /** The checks of new posts: today's looks in full and by the free checker, the posts nothing looked at, and how often staff agreed with it. `shut`: the free checker is turned away too. */
+    looks: { on: boolean; shut: boolean; paid: number; free: number; missed: number; agreed: number; of: number };
   } | null;
 }
 

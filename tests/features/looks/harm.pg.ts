@@ -3,7 +3,7 @@ import { GAMES, MEMBERS, seed } from "../../../scripts/seed-preview.ts";
 import { beginDeletion, finishDeletion } from "../../../src/features/accounts/repository.ts";
 import { clearCases, lockWords, wordsLocked, type SafetyFacts } from "../../../src/features/childsafety/childsafety.ts";
 import { reportWords, returnWords, sweepLooks } from "../../../src/features/looks/looks.ts";
-import { setAiLimit, wantLook, type StaffJob } from "../../../src/features/record/record.ts";
+import { appendRecord, setAiLimit, wantLook, type StaffJob } from "../../../src/features/record/record.ts";
 import { answerReview, makerReviews, reviewRepository, reviewsOf } from "../../../src/features/reviews/reviews.ts";
 import type { CaseView } from "../../../src/features/staff/rooms/child-safety.browser.ts";
 import { shellOf } from "../../../src/features/staff/staff.ts";
@@ -118,10 +118,14 @@ function once(work: () => Promise<unknown>) {
   let done = false;
   return async () => { if (!done) { done = true; await work(); } };
 }
-/** Our AI locks this post. Answers its case. */
+/** The Owner opens the words of a case. Nobody can say that words they never read aren't harm. */
+const openWords = async (id: string) => { expect((await press(ava, id, show)).status).toBe(200); };
+/** Our AI locks this post, and the Owner opens its words. Answers its case. */
 async function locked(id: string, meanwhile?: () => Promise<unknown>) {
   await sweep(meanwhile);
-  return db.childSafetyCase.findFirstOrThrow({ where: { subjectId: id, notHarmAt: null, reportedAt: null } });
+  const row = await db.childSafetyCase.findFirstOrThrow({ where: { subjectId: id, notHarmAt: null, reportedAt: null } });
+  await openWords(row.id);
+  return row;
 }
 const caseOf = (id: string) => db.childSafetyCase.findUniqueOrThrow({ where: { id } });
 /** Every case about a post, the first one first. */
@@ -264,6 +268,7 @@ for (const kind of KINDS) it(`hides a ${kind} again when the Owner reports it af
   const [, newer, ...more] = await casesOf(id);
   expect([more, newer, await copyOf(newer!)]).toMatchObject([[], { lockedById: "ava", wasUp: true, aiCallId: null, facts: { post: await placeOf(kind, id) } }, "Something else"]);
   expect(await open(newer!.id)).toMatchObject({ byAi: false, lockedBy: "Name of ava", post: { back: "down" } });
+  await openWords(newer!.id);
   expect(await said(newer!.id, notHarm)).toEqual([200, { result: "down" }]);
   expect([await reads(kind, id, by, "Something else"), await told(by)]).toEqual([["checking", false], [HID, BACK, HID]]);
 });
@@ -327,12 +332,17 @@ it("the Owner's answer about older words changes nothing about what our AI finds
   await sweep(async () => {
     // The first look meets an edit, and the second one, at the new words, meets the Owner's answer about the old.
     if (++looked === 1) await mark("review", id, { changedAt: new Date() }, newer);
-    else presses.push(await said((await casesOf(id))[0]!.id, notHarm));
+    else {
+      const { id: old } = (await casesOf(id))[0]!;
+      await openWords(old);
+      presses.push(await said(old, notHarm));
+    }
   });
   const [old, now, ...more] = await casesOf(id);
   expect([looked, presses, more]).toEqual([2, [[200, { result: "edited" }]], []]);
   expect([old, now]).toMatchObject([{ wasUp: false, notHarmAt: expect.any(Date) }, { wasUp: true, notHarmAt: null }]);
   expect([await copyOf(now!), await reads("review", id, by, newer), await told(by)]).toEqual([newer, ["checking", false], [HID]]);
+  await openWords(now!.id);
   expect(await said(now!.id, notHarm)).toEqual([200, { result: "up" }]);
 });
 
@@ -358,6 +368,20 @@ for (const kind of KINDS) it(`leaves a ${kind} down that somebody on staff took 
   expect(await finishDeletion(db, request.id, sam, new Date(), "test")).toBe(true);
   expect(await open(row.id)).toMatchObject({ post: { kind, back: "down" } });
   expect([await said(row.id, notHarm), await reads(kind, id, by, wrote), await told(by)]).toEqual([[200, { result: "down" }], ["down", true], []]);
+});
+
+it("never takes the word of an Owner who didn't open these words that they aren't harm", async () => {
+  const by = await person(), wrote = words(), id = await post("reply", by, wrote), before = await whole("reply", id);
+  // The same look locks both, and the Owner opens the other one.
+  await locked(await post("talk", by, words()));
+  const [row] = await casesOf(id), unseen = [409, { result: "unseen" }];
+  expect(await said(row!.id, notHarm)).toEqual(unseen);
+  // Somebody else who opened it doesn't count: the Owner before this one, say.
+  await db.$transaction(tx => appendRecord(tx, { actor: "person", actorId: "rae", job: "owner", at: new Date(), action: "child_safety.show", room: "child_safety", subjectKind: "child_safety", subjectId: row!.id }));
+  expect(await said(row!.id, notHarm)).toEqual(unseen);
+  expect([await caseOf(row!.id), await reads("reply", id, by, wrote), await db.staffRecord.count({ where: { action: "child_safety.not_harm" } })]).toEqual([row!, ["checking", false], 0]);
+  await openWords(row!.id);
+  expect([await said(row!.id, notHarm), await whole("reply", id)]).toEqual([[200, { result: "up" }], before]);
 });
 
 it("takes no answer from someone taken off staff after they pressed", async () => {

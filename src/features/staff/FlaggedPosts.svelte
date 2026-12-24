@@ -1,4 +1,4 @@
-<!-- What our AI isn't sure about, over the pictures and links in Held (staff.html #holdp). Reference: Xbox Game Pass tiles. -->
+<!-- What our AI wants a person to look at, over the pictures and links in Held (staff.html #holdp). Reference: Xbox Game Pass tiles. -->
 <script lang="ts">
   import type { ComponentProps } from "svelte";
   import { getWords } from "../../lib/ui/words.ts";
@@ -7,8 +7,8 @@
   import FloodCard from "./FloodCard.svelte";
   import type { Flagged } from "./rooms/held.browser.ts";
 
-  let { flagged, now, sample, onask }: {
-    flagged: Flagged; now: number; onask: ComponentProps<typeof FlagCard>["onask"];
+  let { flagged, now, owner, sample, onask }: {
+    flagged: Flagged; now: number; owner: boolean; onask: ComponentProps<typeof FlagCard>["onask"];
     /** What the first post and the first person show. */
     sample?: ComponentProps<typeof FlagCard>["sample"];
   } = $props();
@@ -19,7 +19,7 @@
   <h2>{w.title}</h2>
   {#if flagged.posts.length}<p>{w.line}</p>{/if}
   <div>
-    {#each flagged.posts as post, i (post.id)}<FlagCard {post} {now} {onask} sample={i ? undefined : sample} />{/each}
+    {#each flagged.posts as post, i (post.id)}<FlagCard {post} {now} {owner} {onask} sample={i ? undefined : sample} />{/each}
     {#each flagged.floods as flood, i (flood.id)}<FloodCard {flood} {now} sample={i || !sample ? undefined : sample === "left" || sample === "down" ? "done" : sample} />{/each}
   </div>
   {#if flagged.more}<p>{w.more}</p>{/if}

@@ -13,7 +13,7 @@ async function open(page: Page, name: string, width = 360, height = 640) {
 }
 const NAMES = ["sign_ups", "new_games", "ai_game_check", "ai_send_back", "ai_auto_hide"];
 const off = { at: "2026-12-17T16:10:00Z", by: "Theo", why: "Too much at once" }, own = { id: "ask", kind: "sign_ups", about: { id: "", name: null }, by: "Theo", mine: true, why: "It is quiet again.", at: off.at, seat: "own" };
-const services = { site: "working", database: "working", decisions: "resting", writer: "resting", pictures: "unchecked", links: "rules" };
+const services = { site: "working", database: "working", decisions: "resting", writer: "resting", pictures: "unchecked", links: "rules", looks: "unchecked" };
 /** The switches for new posts, for the owner, with nothing left to wait for but the first of them. */
 const looks = (on: string[] = []) => ({ owner: true, first: { days: 12, agreed: 20, of: 24, ready: false }, rows: ["ai_looks", "ai_look_messages", "ai_look_hide"].map((name) =>
   ({ name, on: on.includes(name), last: null, waits: name === "ai_looks" || on.includes("ai_looks") ? [] : ["first"] })) });
@@ -120,6 +120,21 @@ test("a switch for new posts that waits can't be pressed, and says what for", as
   await expect(page.locator("[data-look]").getByRole("switch")).toHaveCount(0);
 });
 
+test("a Lead reads the switches for new posts as they are, and has none to press", async ({ page }) => {
+  await open(page, "SetUp new posts on, lead");
+  await expect(page.locator('[data-look="ai_looks"]')).toHaveAttribute("data-state", "on");
+  await expect(page.locator("[data-look]")).toHaveCount(3);
+  await expect(page.getByText("Only the owner can turn these on or off.")).toBeVisible();
+  await expect(page.locator("[data-look]").getByRole("switch")).toHaveCount(0);
+});
+
+for (const [name, says] of [["SetUp up now", "Not switched on. People can still report posts"], ["SetUp new posts on", "Working"], ["SetUp new posts by the free checker", "Only our free checker for now"],
+  ["SetUp nothing checks new posts", "Not answering"]] as const)
+  test(`Is everything working? says who checks new posts: ${name}`, async ({ page }) => {
+    await open(page, name);
+    await expect(page.locator("[data-up] > div", { hasText: "Checks of new posts" })).toContainText(says);
+  });
+
 test("the owner turns the checks of new posts on, then hiding sooner than planned by saying why", async ({ page }) => {
   const sent = await answers(page, { json: room([], null, ["ai_looks"]) }, { status: 500, json: {} }, { json: room([], null, ["ai_looks", "ai_look_hide"]) });
   await open(page, "SetUp new posts can go on");
@@ -133,6 +148,7 @@ test("the owner turns the checks of new posts on, then hiding sooner than planne
   await expect(page.locator(".toast")).toContainText("On: Check new posts. It's in the record.");
   await expect(row("ai_look_hide")).toContainText("Days so far: 12. Staff agreed with 20 of 24 it would have hidden.");
   await row("ai_look_hide").getByRole("switch").click();
+  await expect(page.getByRole("dialog", { name: "Let our AI hide clearly bad posts?" })).toBeVisible();
   await go.click();
   await expect(card.getByText("Say why first.")).toBeVisible();
   expect(sent).toHaveLength(1);

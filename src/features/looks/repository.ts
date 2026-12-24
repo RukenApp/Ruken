@@ -8,7 +8,7 @@ import type { AppRoot } from "../../lib/server/root.ts";
 import { isOldEnough } from "../accounts/accounts.ts";
 import type { Decider } from "../actions/actions.ts";
 import { closeWords, copiesOf, holdPage, keepWords, lockedPost, lockWords, reportCase, reportedToo, type PostFacts } from "../childsafety/childsafety.ts";
-import { appendRecord, blot, cameTo, chicagoDay, lastCalls, lastDone, lockAiLimit, looksOn, newestCall, otherSince, recordAiCall, restLooks, settle, tell, type AiHold, type FreeAiCall } from "../record/record.ts";
+import { appendRecord, blot, cameTo, chicagoDay, lastCalls, lastDone, lockAiLimit, looksOn, newestCall, otherSince, recordAiCall, restLooks, settle, tell, wasShown, type AiHold, type FreeAiCall } from "../record/record.ts";
 import { hideReview, undoHidden } from "../reviews/reviews.ts";
 import { hideTalk, undoHiddenPost } from "../talks/talks.ts";
 import { wordWithoutChild, type Said } from "./levels.ts";
@@ -262,6 +262,16 @@ export async function looksToday(now: Date) {
   return { paid, free, missed };
 }
 
+/**
+ * Why nothing looks at new posts, though the looks are on, or null while something does: the free checker was the last one asked and was
+ * turned away too, for the same key or credit. Once a day goes by with no post to look at, nobody knows, so it answers null.
+ */
+export async function shutOut(looker: Pick<Looker, "name">, now: Date): Promise<"key" | "money" | null> {
+  const db = prisma(), [last] = await lastCalls(db, FREE, 1), why = (["key", "money"] as const).find(one => one === last?.answer);
+  if (!last || !why || last.at <= before(now, DAY) || await otherSince(db, PAID, { gt: last.at }, [...FAILED, ...SHUT])) return null;
+  return (await looksOn(looker)).looks ? why : null;
+}
+
 /** Ends a look that found nothing to act on. */
 export const close = (row: Row, state: "done" | "gave_up" | "skipped", now: Date) =>
   prisma().aiLook.updateMany({ where: still(row), data: { state, doneAt: now, leaseUntil: null } });
@@ -414,15 +424,17 @@ async function holdCase(tx: Tx, caseId: string) {
 /**
  * Keeps the Owner's answer that a post isn't harm. It shows again as it was, with no page needed, unless staff took it down too, and
  * its writer is told. Nothing in it changes. What else our AI said of it then gets the card it would have had. `gone` says whether
- * they were shown that the post is deleted: when that has changed, so does nothing here. The other answers are those of `returnMedia`.
+ * they were shown that the post is deleted: when that has changed, so does nothing here. `unseen`: they never opened the words of this
+ * case, so they can't know. The other answers are those of `returnMedia`.
  */
 export const returnWords = (caseId: string, gone: boolean, by: Decider, clock: Clock = systemClock) =>
-  prisma().$transaction(async (tx): Promise<Back | "changed" | "gone" | "off"> => {
+  prisma().$transaction(async (tx): Promise<Back | "changed" | "gone" | "off" | "unseen"> => {
     const about = await holdCase(tx, caseId), now = new Date(clock.epochMs());
     if (!about) return "gone";
     const { kind, id, post, writerId, aiCallId } = about, back = backOf(post, about.lockedAt, await reportedToo(caseId, about, tx));
     if (!await by.still(tx)) return "off";
     if (gone !== !post) return "changed";
+    if (!await wasShown(tx, caseId, by.actorId)) return "unseen";
     if (!await closeWords(tx, caseId, by, now, back === "up")) return "gone";
     if (!post || back !== "up") return back;
     await (isReview(kind) ? undoHidden(tx, kind, id) : undoHiddenPost(tx, talkOf(kind, id)));

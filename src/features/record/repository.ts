@@ -67,6 +67,10 @@ async function countCall(tx: Tx, call: NewAiCall, month: string): Promise<string
 export const openedSince = async (db: Tx, gameId: string, since: Date) =>
   !!await db.staffRecord.count({ where: { action: "game.look", subjectKind: "game", subjectId: gameId, at: { gte: since } } });
 
+/** Whether this person was shown what this child safety case holds. */
+export const wasShown = async (db: Tx, caseId: string, actorId: string) =>
+  !!await db.staffRecord.count({ where: { action: "child_safety.show", subjectKind: "child_safety", subjectId: caseId, actorId } });
+
 /** Whether the send-back made at this moment was Ruken AI's own. */
 export const sentBackByAi = async (db: Tx, gameId: string, at: Date) =>
   !!await db.staffRecord.count({ where: { action: "game.send_back", subjectKind: "game", subjectId: gameId, at, aiCallId: { not: null } } });

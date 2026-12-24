@@ -64,7 +64,7 @@
     {#if shut}<p role="status" tabindex="-1">{shut}</p>
     {:else}
       <p>{w.closeLine}</p>
-      <Button wide variant="remove" onclick={() => open = true}>{s.ban}</Button>
+      <Button wide variant="remove" onclick={() => open = true}>{w.closeGo}</Button>
     {/if}
     <div><Row icon="you" title={words.safety.open} line={name} href={accountAddress(account)} /></div>
   </Tile>

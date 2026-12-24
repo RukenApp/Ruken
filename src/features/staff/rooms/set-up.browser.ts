@@ -4,12 +4,13 @@ import type { SwitchAsk } from "./asks.browser.ts";
 export { default as SetUp } from "../SetUp.svelte";
 
 /** Each thing Is everything working asks after. */
-export const SERVICES = ["site", "database", "decisions", "writer", "pictures", "links"] as const;
+export const SERVICES = ["site", "database", "decisions", "writer", "pictures", "links", "looks"] as const;
 /**
  * How one is. `rules` works by rules of Ruken's own, with nobody outside asked, `practice` is the preview's made-up answers, and
- * `unchecked` is no service for pictures, so new ones show with nobody asked. `stopped` is one of the AI's that stopped itself.
+ * `unchecked` is no service for pictures or for new posts, so they show with nobody asked. `stopped` is one of the AI's that stopped
+ * itself, and `free` is new posts with only the free checker left to look at them.
  */
-export type ServiceState = "working" | "down" | "resting" | "unchecked" | "rules" | "practice" | "stopped";
+export type ServiceState = "working" | "down" | "resting" | "unchecked" | "rules" | "practice" | "stopped" | "free";
 export interface UpView { checkedAt: number; services: Record<(typeof SERVICES)[number], ServiceState> }
 
 /** Why something is turned off. `other` is typed. */

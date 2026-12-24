@@ -165,8 +165,8 @@
   <Chips label={w.title} chips={shows} bind:value={() => [show], ([value]) => { if (value) show = value; }} onpick={() => load()} />
   <div class="list" tabindex="-1" bind:this={list} onfocusin={clearOfBar} style:--bar-height={cards.length ? `${barHeight / 16}rem` : undefined}>
     {#if phase !== "loading" && phase !== "failed"}
-      {#if top.posts.length}<HiddenPosts posts={top.posts} {now} />{/if}
-      {#if flags}<FlaggedPosts flagged={top.flagged} {now} onask={(first, answer) => { why = first; taking = { answer }; }} />{/if}
+      {#if top.posts.length}<HiddenPosts posts={top.posts} {now} owner={view.owner} />{/if}
+      {#if flags}<FlaggedPosts flagged={top.flagged} {now} owner={view.owner} onask={(first, answer) => { why = first; taking = { answer }; }} />{/if}
     {/if}
     {#if phase === "loading"}<Skeleton />
     {:else if phase === "failed"}<FailedState onretry={() => load()} />
@@ -207,7 +207,7 @@
       .filter(({ value }) => value !== "unsafe" || links)} />
 {/if}
 {#if taking}
-  <ReasonCard title={whyDown} lines={[w.flags.tell]} go={down} reasons={Object.entries(reasons).map(([value, title]) => ({ value, title }))} bind:reason={why} onpick={answerWhy} onclose={() => answerWhy(null)} />
+  <ReasonCard title={whyDown} lines={[w.flags.tell]} warning={view.owner ? w.harm.postOwner : w.harm.post} go={down} reasons={Object.entries(reasons).map(([value, title]) => ({ value, title }))} bind:reason={why} onpick={answerWhy} onclose={() => answerWhy(null)} />
 {/if}
 {#key toast}{#if toast}<Toast message={toast.message} kind={toast.kind} place={cards.length ? "top" : "bottom"} onretry={toast.retry} stays={!!start.sample?.said} />{/if}{/key}
 
