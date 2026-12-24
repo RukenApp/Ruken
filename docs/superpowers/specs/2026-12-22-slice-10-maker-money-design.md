@@ -362,6 +362,18 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **What doesn't fit is read when the page opens** by `oddMoney()`, with the rules of the daily job, and nothing is written. It asks Coinflow for its disputes for at most 5 seconds. When Coinflow doesn't answer, the page says that there can be more, and a fix can't settle one that isn't listed.
 - **The mockup has no form for a fix**, only the line under a closed month. The way to the form is in the list of money rooms, under a final month, and under a check that found something to put right.
 
+**What Unit I3 adds to sections 1, 7.3 and 8.4: payday.**
+
+- **An ask for a payday has one shape.** Its kind is `money_payday`, its `subjectKind` is `payday`, its `subjectId` is the payday's first day, and its payload is `{ first: [] }`. What it comes to is read from its list by `askId`, so an ask with no subject works too.
+- **The yes sends back the list it was shown**: `{ count, cents, hash }`. Another list answers `409`, and no numbers are used up.
+- **Someone alone sends the list their page showed with the start.** The list is made again in the same transaction, after the provider was asked. When it is another one by then, nothing is kept and they look again. So nobody says yes to a sum they didn't see.
+- **Before a second list the provider is asked about everyone who was refused on a list of that payday that stopped.** `askAboutRefused()` does it, outside any transaction, and it comes before `askForPayday()`. One without an answer stops the start, and so does running out of its 45 seconds. Someone asked about in the last 10 minutes isn't asked about again, so the next press goes on from there.
+- **A no and a take-back end the list with its ask**, in one transaction. A stop does the same the other way round. An older month's list that a new one replaces gets its own `payday.stop` line, by whoever started the new one.
+- **Stop takes one person, a why and no numbers**, and works on any list that isn't over. The line keeps how many were left out and how many were on their way.
+- **The page has the newest final month's payday**, and `?list=` with a list's id opens any other. Who stopped a list is read from the record, since the list itself only has a why.
+- **Payouts in Set up is a switch like the others**: one person turns it off, and two turn it on. While it is off a payday can be started and agreed to, and nothing is sent.
+- **Not as `#payrun` draws it:** `Look at these first`, a person's account and who can't be paid come with I7, holding one person with I4, and what Ruken's AI says of it isn't built. A payout nobody can explain comes after this one.
+
 **What Unit E2 has to know from E1.**
 
 - **`sent` has to be true.** When a phone's number may have changed hands, the code goes to the person's email, and waits for help when there is none. Today `sure()` answers `sent` for all three. E2 makes it say which, so the screen never says `The 6 numbers we texted` about an email, or about nothing at all. The answer goes only to someone who is signed in, and forgot-password goes on saying the same for everyone.

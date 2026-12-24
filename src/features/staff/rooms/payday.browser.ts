@@ -1,0 +1,70 @@
+import type { StaffWords } from "../../../lib/words/staff/index.ts";
+import { send } from "../../actions/actions.browser.ts";
+import { MONEY_WAIT_MS, type CodeProblem, type PaydayAsk } from "./asks.browser.ts";
+
+export { default as Payday } from "../money/Payday.svelte";
+
+/** A list as someone saw it, sent back with the yes to it. In cents. */
+export interface SeenList { count: number; cents: number; hash: string }
+/** One person on a list. */
+export interface PayRow {
+  /** Null when they left. */
+  name: string | null; cents: number;
+  state: "ready" | "left_out" | "sending" | "sent" | "paid" | "failed" | "returned";
+  /** Why it failed or was left out, as a code. */
+  reason: string | null;
+  /** Where it goes, by its last four. Null once that is deleted. */
+  way: { kind: "bank" | "usdc"; last4: string } | null;
+  /** Their pay was refused on two lists before and no bank or wallet is to blame, so someone looks first. */
+  twice: boolean;
+}
+export type PaydayState = "not-yet" | "ready" | "asked" | "approved" | "sending" | "short" | "stopped" | "done";
+/** How many people, and how much in cents. */
+export interface Some { n: number; cents: number }
+export interface PaydayView {
+  now: number;
+  /** Whether this person may start and stop one, and whether nobody else can say yes to theirs. */
+  can: boolean; alone: boolean;
+  state: PaydayState;
+  /** The day of it, as 2026-12-15, and the month it pays for, with the day that went final. The day is null while no month is final. */
+  day: string | null; month: string; finalOn: string | null;
+  /** The month that has to be final before the next payday, when there is nothing to start now. */
+  waitsFor: string | null;
+  /** Payouts are turned off in Set up. */
+  off: boolean;
+  /** What makers are owed as things are now. Null for a list of before. */
+  owed: { all: number; least: number; held: number; small: Some; cant: Some } | null;
+  /** The list that can be started now, and how many on it had their bank or wallet refused before. */
+  next: SeenList & { refused: number } | null;
+  /** The list there is. A name is null when they left staff, and `ended` has no name when nobody stopped it. */
+  run: {
+    id: string; by: string | null; mine: boolean; at: string; /** What was sent of it, also when it came back, and how many nobody knows about yet. */ went: Some; onWay: number; yes: { by: string | null; mine: boolean; at: string; alone: boolean } | null;
+    ended: { by: string | null; person: boolean; why: string } | null;
+  } | null;
+  people: PayRow[];
+  ask: PaydayAsk | null;
+  /** The other lists there were, the newest first. */
+  before: PastList[];
+}
+export interface PastList { id: string; day: string; state: "asked" | "approved" | "done" | "stopped"; went: Some }
+/** The money room's line about it. */
+export interface PaydayRow { day: string | null; month: string; state: PaydayState; ask: "asked" | "yours" | null; n: number; all: number }
+
+export type StartAnswer = { view: PaydayView; /** Someone alone said yes with it. */ done: boolean; /** How many people nothing new was heard about. */ notAsked: number };
+/** Why a list wasn't started, for one that Coinflow holds too little for. In cents. */
+export interface Short { has: number; needs: number }
+
+/** Before the list is made the provider is asked about those who were refused, then about ID checks, and then what it holds. */
+export const START_WAIT_MS = 130_000 + MONEY_WAIT_MS;
+
+/** Starts a payday, or stops one. A refusal has the page as it is now too. `late`: no answer came back, and it may have been kept. */
+export async function pressPayday<T>(run: string | null, body: object, { shell, failed }: StaffWords): Promise<{ now?: T; view?: PaydayView; says?: string; short?: Short; code?: CodeProblem; late?: true }> {
+  try {
+    const response = await send("/api/staff/money/payday" + (run ? "/" + run : ""), { method: run ? "PUT" : "POST", body },
+      ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(run ? MONEY_WAIT_MS : START_WAIT_MS) })) as typeof fetch);
+    if (response.ok) return { now: await response.json() as T };
+    if (response.status === 409) return await response.json() as { view?: PaydayView; says?: string; short?: Short; code?: CodeProblem };
+    const { status } = response;
+    return status >= 500 ? { says: failed, late: true } : { says: status === 429 ? shell.limited : status === 404 ? shell.changed : shell.nogo };
+  } catch { return { says: failed, late: true }; }
+}

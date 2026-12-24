@@ -5,6 +5,7 @@ import { within } from "./daily.ts";
 import type { Down, Payouts } from "./ports.ts";
 import { keepLook, payoutsOut, standsAt, unexplained, WrittenRefused, type Stands } from "./store/looks.ts";
 import { endHour, listsRefused, listsToEnd, MOST_REFUSED, notChecked, PaydayRefused, payoutsDue, refusedTwice, RUN_MS, setAside, settlePayout, tryAgain, type ToSend } from "./store/payday.ts";
+import { refusedBefore } from "./store/paydays.ts";
 import { askAgain } from "./ways.ts";
 
 // What payday asks the provider: before a list, and once an hour to send what two people agreed to and to see what became of it. Call none of it inside a transaction.
@@ -198,4 +199,23 @@ export async function askAbout(root: Pick<AppRoot, "auth">, id: string, clock: C
   if (!await standsAt(id)) throw new WrittenRefused("state");
   if (await keepLook(id, await within(payouts.find(id), callMs).catch((): Down => ({ down: true })), clock) === "down") throw new WrittenRefused("down");
   return (await standsAt(id))!;
+}
+
+/** Someone the provider was asked about this long ago isn't asked about again, so a press that ran out of time goes on where it stopped. */
+const ASKED_MS = 10 * 60_000, REFUSED_MS = 45_000;
+/**
+ * Asks what became of everyone who was refused on a list of this payday that then stopped. It comes before a second list, right before `askForPayday()`: one the provider has after all is then
+ * `sent`, and isn't paid twice. Nobody is left out of it, so it throws `PaydayRefused`: `down` when one gets no answer, and `old` when there wasn't time for all.
+ */
+export async function askAboutRefused(root: Pick<AppRoot, "auth">, clock: Clock = systemClock, payouts = payoutsOf(root), callMs?: number): Promise<void> {
+  if (payouts.name === "off") throw new PaydayRefused("off");
+  const now = clock.epochMs();
+  for (const { id, askedAt } of await refusedBefore()) {
+    if (askedAt && now - askedAt.getTime() < ASKED_MS) continue;
+    if (clock.epochMs() - now >= REFUSED_MS) throw new PaydayRefused("old");
+    // One that moved meanwhile has its answer.
+    await askAbout(root, id, clock, payouts, callMs).catch((error: unknown) => {
+      if (!(error instanceof WrittenRefused) || error.problem !== "state") throw error instanceof WrittenRefused ? new PaydayRefused("down") : error;
+    });
+  }
 }

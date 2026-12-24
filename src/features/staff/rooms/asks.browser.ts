@@ -9,7 +9,7 @@ import type { FixSeen } from "./fixes.browser.ts";
 import type { Asked, Standing } from "./safety.browser.ts";
 
 /** The kinds of ask someone can answer. Each has its line in `KINDS` in asks.ts, and its words under the name here: those about money in the words of the money rooms. A fix has three, and `fixWords()` picks. */
-export const ASK_WORDS = { ban: "for_good", refund: "refund", ai_limit: "ai_limit", sign_ups: "sign_ups", buying: "buying", payouts: "payouts", money_final: "month", money_give_back: "give_back", money_fix: "fix_books" } as const;
+export const ASK_WORDS = { ban: "for_good", refund: "refund", ai_limit: "ai_limit", sign_ups: "sign_ups", buying: "buying", payouts: "payouts", money_final: "month", money_give_back: "give_back", money_fix: "fix_books", money_payday: "payday" } as const;
 export type AskKind = keyof typeof ASK_WORDS;
 /** The longest why of an ask, and of a no to one. Both go in the record. */
 export const ASK_WHY_LONGEST = 500;
@@ -47,7 +47,9 @@ export interface FinalAsk extends Waiting { kind: "money_final"; month: string; 
 export interface GiveBackAsk extends Waiting { kind: "money_give_back"; dispute: string; cents: number; losing: Losing | null }
 /** A mistake to put right, and all that does. The name in `about` is the maker's. */
 export interface FixAsk extends Waiting { kind: "money_fix"; cents: number; fix: FixSeen }
-export type AskRow = BanAsk | RefundAsk | LimitAsk | SwitchAsk | FinalAsk | GiveBackAsk | FixAsk;
+/** A payday, by the first day any of it is sent: how many people get how much. The yes sends these back, with the hash of the list. */
+export interface PaydayAsk extends Waiting { kind: "money_payday"; day: string; n: number; cents: number; hash: string }
+export type AskRow = BanAsk | RefundAsk | LimitAsk | SwitchAsk | FinalAsk | GiveBackAsk | FixAsk | PaydayAsk;
 
 /** How long an answer about money is waited for. It takes its turn in the books, which can be 10 seconds, and a month that goes final may take 60 after that. */
 export const MONEY_WAIT_MS = 75_000;

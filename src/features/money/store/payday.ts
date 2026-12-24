@@ -152,6 +152,10 @@ function sumUp(month: string, payouts: readonly { userId: string | null; cents: 
     hash: createHash("sha256").update([month, ...lines].join("\n")).digest("hex"),
   };
 }
+/** Each payout a month's list has for these people. */
+const payoutsFor = (people: readonly PaydayPerson[]) => people.flatMap(({ userId, owedCents, wayId }) => wayId ? [{ userId, wayId, cents: Number(owedCents) }] : []);
+/** What a list for these people comes to, for the page that shows it before anybody starts it. */
+export const listOf = (month: Month, people: readonly PaydayPerson[]): AgreedList => sumUp(month, payoutsFor(people));
 const same = (a: AgreedList, b: AgreedList) => a.count === b.count && a.totalCents === b.totalCents && a.hash === b.hash;
 
 export interface PaydayList extends AgreedList {
@@ -183,7 +187,7 @@ export async function buildPayday(tx: LedgerTx, askId: string, byId: string, cas
   for (const run of older) await endRun(tx, run, `The list for ${month} took its place`, byId, now);
 
   const people = await whoIsPaid(tx, month, clock);
-  const payouts = people.flatMap(({ userId, owedCents, wayId }) => wayId ? [{ userId, wayId, cents: Number(owedCents), createdAt: now }] : []);
+  const payouts = payoutsFor(people).map(payout => ({ ...payout, createdAt: now }));
   if (!payouts.length) throw new PaydayRefused("nobody");
   const { hash, ...sums } = sumUp(month, payouts), missing = sums.totalCents - BigInt(cash.readyCents);
   if (missing > 0n) throw new PaydayRefused("short", missing);
@@ -217,6 +221,8 @@ export async function stopPayday(tx: LedgerTx, which: { id: string } | { askId: 
   return endRun(tx, run, why, byId, new Date(clock.epochMs()));
 }
 
+/** Why a list was stopped by the provider's own answer. The page has words of its own for it. */
+export const HELD_TOO_LITTLE = "The provider holds too little to go on";
 /** Stops a list. What was refused on it so far is weighed here, as no hour comes back to it, and nobody whose account is deleted keeps a bank or a wallet for it. */
 async function endRun(tx: LedgerTx, { id, askId }: PayRun, why: string, byId: string, now: Date) {
   // An ask that still waits is taken back. After a No it has its answer already.
@@ -464,7 +470,7 @@ export const settlePayout = (id: string, said: Said, clock: Clock = systemClock)
   }
   const runs = run.state === "approved";
   await movePayout(tx, payout, ["failed"], { providerId: null, reason: "refused" in said ? said.refused : "short", now, endsLater: runs });
-  if ("short" in said && runs) await endRun(tx, run, "The provider holds too little to go on", run.createdById, now);
+  if ("short" in said && runs) await endRun(tx, run, HELD_TOO_LITTLE, run.createdById, now);
   return "failed";
 });
 

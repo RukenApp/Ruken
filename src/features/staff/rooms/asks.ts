@@ -5,14 +5,15 @@ import { closable, closeForGood, lockComputers, STRIKE_REASONS, type StrikeReaso
 import { ownOf } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
 import { finishRefund, refundsOf, startRefund } from "../../membership/membership.ts";
-import { addFix, agreeToGiveBack, disputeCase, FINAL_ASK, finalStops, FIX_ASK, GIVE_BACK_ASK, makeFinal, MonthDoesNotAddUp, toMonth } from "../../money/money.ts";
+import { addFix, agreeToGiveBack, approvePayday, disputeCase, FINAL_ASK, finalStops, FIX_ASK, GIVE_BACK_ASK, makeFinal, MonthDoesNotAddUp, PAYDAY_ASK, paydayRuns, toMonth, type AgreedList } from "../../money/money.ts";
 import { appendRecord, namesOf, type Detail, type NewLine } from "../../record/record.ts";
 import { may, type Power } from "../jobs.ts";
 import { aloneWith, changeLimit, memberThere, openAsks, turn, type Ask, type AskTx, type Settle, type TypedCode } from "../repository.ts";
-import { SECOND_YES, type AskKind, type AskRow, type AskSeat, type BanAsk, type CodeProblem, type FinalAsk, type FixAsk, type GiveBackAsk, type LimitAsk, type RefundAsk, type SwitchAsk, type Waiting } from "./asks.browser.ts";
+import { SECOND_YES, type AskKind, type AskRow, type AskSeat, type BanAsk, type CodeProblem, type FinalAsk, type FixAsk, type GiveBackAsk, type LimitAsk, type PaydayAsk, type RefundAsk, type SwitchAsk, type Waiting } from "./asks.browser.ts";
 import { booksIn, finalSays, seenIn } from "./close.ts";
 import { giveBackOver, losingNow, tellToGiveBack } from "./disputes.ts";
 import { fixOf, fixOver, fixSeen } from "./fixes.ts";
+import { dropPayday, paydayOver } from "./payday.ts";
 import { REFUND_REASONS, type RefundReason } from "./refunds.browser.ts";
 import type { Access } from "./shell.ts";
 
@@ -26,12 +27,14 @@ interface Kind {
   room: string; did: string; detail?: (ask: Ask) => Detail;
   /** The why of that line, when the ask's own says it. */
   why?: (ask: Ask) => string;
-  /** It is about money: there is no such ask while there is no provider, and `code` says whether a yes takes the six numbers. It is never about an account. */
-  money?: { code: boolean };
+  /** It is about money: there is no such ask while there is no provider, and `code` says whether a yes takes the six numbers. With `list` it also takes the list that the person's page showed. It is never about an account. */
+  money?: { code: boolean; list?: true };
   /** What a yes locks before any account. */
   lock?: (tx: AskTx, about: string) => Promise<void>;
   /** Does what was asked, last in the answer's transaction. `by` said yes. It throws a `GameError` that says why when it can't. */
-  run: (tx: AskTx, ask: Ask, at: Date, root: AppRoot, by: string, line: NewLine) => Promise<void>;
+  run: (tx: AskTx, ask: Ask, at: Date, root: AppRoot, by: string, line: NewLine, saw?: AgreedList) => Promise<void>;
+  /** What a no or a take-back undoes, in its own transaction. `why` comes with a no. */
+  over?: (tx: AskTx, ask: Ask, by: string, why: string | null) => Promise<void>;
   /** The part that waits for somebody outside, after the yes is kept and with nothing locked. Then `run` keeps the line. It says why when it couldn't be done. */
   finish?: (ask: Ask, root: AppRoot) => Promise<string | null>;
 }
@@ -89,6 +92,12 @@ export const KINDS: Record<AskKind, Kind> = {
   // The entry, the maker's line and the yes are one transaction, so a stop keeps none of them.
   [FIX_ASK]: { ask: "money_move", yes: "money_move", money: { code: true }, room: "money", did: "money.fix", detail: ({ payload }) => ({ cents: Number(payload.cents) }),
     run: (tx, { id, payload }, at) => addFix(tx, id, fixOf(payload), at).catch(fixOver) },
+  // Nothing is sent here. The hourly job sends it from its day on, until somebody stops it.
+  [PAYDAY_ASK]: { ask: "money_move", yes: "money_move", money: { code: true, list: true }, room: "money", did: "payday.approve", over: dropPayday,
+    run: async (tx, { id }, _at, _root, by, { doneAlone }, saw) => {
+      if (!saw) throw new Error("A yes to a payday came without its list");
+      await approvePayday(tx, id, saw, { userId: by, alone: !!doneAlone }).catch(paydayOver);
+    } },
 };
 export const kindOf = (kind: string) => Object.hasOwn(KINDS, kind) ? kind as AskKind : null;
 
@@ -120,15 +129,15 @@ export async function seatOf({ userId, job, ticks }: Access["staff"], ask: Pick<
   return await aloneWith([yes], whose, tx) ? "alone" : mine ? "own" : "first";
 }
 
-/** What a yes to an ask does, when this person may give it. */
-export const yesTo = ({ staff, userId }: Who, ask: Ask, name: AskKind, root: AppRoot): Settle => {
+/** What a yes to an ask does, when this person may give it. `saw` is the list their page showed, for a payday. */
+export const yesTo = ({ staff, userId }: Who, ask: Ask, name: AskKind, root: AppRoot, saw?: AgreedList): Settle => {
   const kind = KINDS[name];
   return { answer: "yes", action: kind.did, room: kind.room, detail: kind.detail?.(ask), money: !!kind.money, lock: kind.lock, lineLater: !!kind.finish,
     seat: async tx => {
       const seat = await seatOf(staff, ask, name, tx);
       return seat === "second" || seat === "alone" ? { doneAlone: seat === "alone" } : null;
     },
-    run: (tx, at, line) => kind.run(tx, ask, at, root, userId, line) };
+    run: (tx, at, line) => kind.run(tx, ask, at, root, userId, line, saw) };
 };
 
 /** The asks of one kind that wait, for someone who could ask for it or answer it, or may see the money it is about: all of them, or those about one thing. */
@@ -165,9 +174,14 @@ export const fixAsks = async (who: Who & Pick<Access, "open">) => !who.open("mon
     return { ...row, kind: FIX_ASK, about: { id: "", name: fix.maker?.name ?? null }, cents: fix.cents, fix };
   }));
 
+/** The paydays that wait. What each comes to is what its list has, and the yes sends that back. */
+export const paydayAsks = async (who: Who & Pick<Access, "open">) => !who.open("money_move") ? [] : (await Promise.all(
+  (await waiting(who, PAYDAY_ASK, undefined, row => row)).map(async (row): Promise<PaydayAsk[]> =>
+    (await paydayRuns(row.id)).map(({ day, count, cents, hash }) => ({ ...row, kind: PAYDAY_ASK, day, n: count, cents, hash }))))).flat();
+
 /** Every ask that waits for this person alone: they can answer it, and nobody else at work can. */
 export async function asksOnlyFor(who: Who & Pick<Access, "open">): Promise<AskRow[]> {
-  const rows: AskRow[] = (await Promise.all([limitAsks(who), banAsks(who), refundAsks(who), switchAsks(who), finalAsks(who), giveBackAsks(who), fixAsks(who)])).flat(), asks = await openAsks(Object.keys(KINDS));
+  const rows: AskRow[] = (await Promise.all([limitAsks(who), banAsks(who), refundAsks(who), switchAsks(who), finalAsks(who), giveBackAsks(who), fixAsks(who), paydayAsks(who)])).flat(), asks = await openAsks(Object.keys(KINDS));
   const only = await Promise.all(rows.map(async ({ id, kind, seat }) => {
     const ask = asks.find(one => one.id === id);
     if (!ask || seat !== "second") return seat === "alone";

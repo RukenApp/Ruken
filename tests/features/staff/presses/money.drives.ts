@@ -1,8 +1,9 @@
 import { expect } from "bun:test";
-import { addMonths } from "../../../../src/features/money/calendar.ts";
+import { addMonths, paydayOf } from "../../../../src/features/money/calendar.ts";
 import { checkedMonth, closedMonth, twoBack } from "../../../support/closed-month.ts";
 import { codeApps, numbersNow } from "../../../support/code-app.ts";
 import { disputed } from "../../../support/dispute.ts";
+import { lastMonth, listed, owing } from "../../../support/payday.ts";
 import type { TestDatabase } from "../../accounts/database.ts";
 import type { Drive } from "./drive.ts";
 
@@ -17,6 +18,13 @@ async function fixable(db: TestDatabase["prisma"]) {
   await codeApps(db, ...pressers);
   await db.staffAsk.updateMany({ where: { kind: "money_fix", answer: null }, data: { answer: "taken_back", answeredAt: new Date(), answeredById: "nobody" } });
   return (await db.staffAsk.findFirst({ where: { kind: "money_fix" }, orderBy: [{ askedAt: "desc" }, { id: "desc" }] }))?.id ?? null;
+}
+
+/** Last month is final and owes one person, and everyone's numbers count. */
+async function payable(db: TestDatabase["prisma"]) {
+  await owing(db, ["press-payee", 50_000]);
+  await codeApps(db, ...pressers);
+  return { kind: "payday", id: paydayOf(lastMonth()) };
 }
 
 /** Close a month. A check is written down before its line, so both presses that make one are `later`. The one that asks has a line for its own check too. */
@@ -72,5 +80,18 @@ export const drives: Drive[] = [
     const subject = { kind: "money_fix", id: "books" };
     const { id } = await db.staffAsk.create({ data: { kind: "money_fix", subjectKind: subject.kind, subjectId: subject.id, why: words, payload: { cents: 25, first: [] }, askedById: "job-lead", askedAt: new Date() } });
     return { params: { id }, body: { do: "yes", code: await numbersNow() }, subject, detail: { cents: 25 } };
+  } },
+  // A payday.
+  { press: "POST /api/staff/money/payday", action: "ask.make", room, limit: "api:staff:month:", make: async db => {
+    const subject = await payable(db);
+    return { params: {}, body: { code: await numbersNow(), alone: false }, subject, why: expect.stringMatching(/^[A-Z][a-z]+ \d{4}'s pay\.$/) as string };
+  } },
+  { press: "PUT /api/staff/asks/[id=id]", action: "payday.approve", room, limit: standing, make: async db => {
+    const subject = await payable(db), { askId, list } = await listed(db, "job-lead"), body = { do: "yes", code: await numbersNow(), list };
+    return { params: { id: askId }, body, stale: { ...body, list: { ...list, cents: list.cents + 1 } }, subject };
+  } },
+  { press: "PUT /api/staff/money/payday/[run=id]", action: "payday.stop", room, limit: "api:staff:month:", make: async db => {
+    const subject = await payable(db), { runId } = await listed(db, "job-lead");
+    return { params: { run: runId }, body: { stop: true, why: words }, subject, why: words, detail: { leftOut: 1, sending: 0 } };
   } },
 ];

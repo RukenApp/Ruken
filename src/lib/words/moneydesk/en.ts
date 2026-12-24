@@ -86,7 +86,7 @@ export const words = {
     },
     lines: {
       asked: "Waits for a second yes", yours: "Needs your yes", none: "Nothing waiting", held: (n: number, amount: string) => `${n.toLocaleString("en-US")} held · ${amount}`,
-      disputes: (n: number) => `${some(n, "dispute", "disputes")} to answer`, cant: (n: number, amount: string) => `${people(n)} can't be paid yet · ${amount}`, due: "Ready to check and close", early: (day: string) => `Can close from ${day}`,
+      disputes: (n: number) => `${some(n, "dispute", "disputes")} to answer`, cant: (n: number, amount: string) => `${people(n)} can't be paid yet · ${amount}`, due: "Ready to check and close", start: "Ready to start", early: (day: string) => `Can close from ${day}`,
       ready: (amount: string) => `${amount} ready`, questions: (n: number) => `${some(n, "question", "questions")} to answer`, closed: (day: string) => `Final since ${day}`,
     },
     // What the books couldn't take in, and what to do about each. `why` and `todo` have the same keys.
@@ -204,7 +204,7 @@ export const words = {
     differs: "The shares don't come out the same now, so nothing can be held from here. Hold the whole share, or tell the owner.",
   },
   payday: {
-    title: (day: string) => `Payday, ${day}`, line: (least: string, owed: string) => `This pays everyone owed ${least} or more: ${owed} is owed in all.`, closed: (month: string, day: string) => `${month} closed on ${day}.`,
+    name: "Payday", title: (day: string) => `Payday, ${day}`, line: (least: string, owed: string) => `This pays everyone owed ${least} or more: ${owed} is owed in all.`, closed: (month: string, day: string) => `${month} closed on ${day}.`,
     start: "Start payday", starting: "Asking Coinflow…", again: "Start it again", notYet: (month: string) => `Payday can start once ${month} is final.`, nobody: "Nobody can be paid this time.",
     toPay: "To pay", sent: "Sent", paid: "Paid", people, held: "Held", notIn: "Not in this payday", next: "Waits for next month", under: (n: number, least: string) => `${people(n)} owed under ${least}`, cant: "Can't be paid yet",
     look: {
@@ -222,7 +222,15 @@ export const words = {
     stop: "Stop this payday", stopAsk: "Stop this payday?", stopLine: `Nobody else is paid until someone starts it again. One that's on its way can't be called back. Say why. ${inRecord}`, stopGo: "Stop payday",
     stopped: "Stopped", stoppedBy: (name: string, why: string) => `Stopped by ${name}: "${why}"`, nobodyPaid: "Nobody was paid.", somePaid: (n: number) => `${people(n)} got their pay sent first. The rest is still owed.`,
     short: "Coinflow doesn't hold enough", shortLine: (has: string, needs: string) => `It has ${has} ready, and this payday needs ${needs}. Nobody else is paid until there's enough.`,
-    wrong: { month: "No month is final yet.", open: "This payday was already started.", coinflow: noAnswer, changed: "The list changed since you saw it. Look at it again." },
+    wrong: { month: "No month is final yet.", open: "This payday was already started.", coinflow: noAnswer, changed: "The list changed since you saw it. Look at it again.",
+      old: "Coinflow took too long, so nothing was started. Press again, and it goes on from there." },
+    /** Said before a second list, and after one was made. */
+    refused: (n: number) => `${people(n)} had their bank or wallet refused on the last list. If Coinflow refuses it again, they have to add another one.`,
+    notAsked: (n: number) => `Coinflow said nothing new about ${people(n)}, so the list goes by what it said last.`,
+    onWay: (n: number) => `${some(n, "payout is", "payouts are")} on the way and can't be called back.`, twice: "Coinflow refused them twice, so ask it why first.", missed: "They can't be paid now.",
+    /** Whys that Ruken writes in the record. */
+    pay: (month: string) => `${month}'s pay.`, replaced: (month: string) => `The list for ${month} took its place`, tookBack: "It was taken back",
+    before: "Other lists", states: { asked: "Waits for a second yes", approved: "Not all sent yet", done: "Done", stopped: "Stopped" },
     failed: (n: number, amount: string) => `${n.toLocaleString("en-US")} didn't go through · ${amount}`, failedLine: "Their money stays safe and goes on the next payday once they fix it.", seeCant: "See who can't be paid",
     why: { bank: "The bank said no.", wallet: "It didn't get to the wallet.", person: "Coinflow can't pay this person.", other: "Coinflow said no.", short: "Coinflow didn't hold enough.", returned: "The bank sent it back.", never: "It was never sent." },
     leftOut: { stopped: "Payday stopped", suspended: "Suspended", way: "No good bank or wallet now", confirm: "New wallet not confirmed", check: "Coinflow has to check them again", tax: "Tax form needs fixing", nothing: "Nothing owed any more" },

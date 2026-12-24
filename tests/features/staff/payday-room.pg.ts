@@ -1,0 +1,262 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn, type Mock } from "bun:test";
+import { payoutsOf } from "../../../src/features/money/adapters.ts";
+import { addMonths, paydayOf } from "../../../src/features/money/calendar.ts";
+import { askAboutRefused } from "../../../src/features/money/payday.ts";
+import type { Payouts } from "../../../src/features/money/ports.ts";
+import { paydayRoom, paydayRow, staffLoad, type Access } from "../../../src/features/staff/staff.ts";
+import type { PaydayView, SeenList, StartAnswer } from "../../../src/features/staff/rooms/payday.browser.ts";
+import { monthOf } from "../../../src/features/staff/views.ts";
+import { asRequest, stoppingAt } from "../../support/books.ts";
+import { codeApps, numbersNow, sealKey, wrongNumbers } from "../../support/code-app.ts";
+import { empty } from "../../support/empty.ts";
+import { lastMonth, listed, owing } from "../../support/payday.ts";
+import { atWork } from "../../support/press.ts";
+import { TestClock } from "../../support/test-clock.ts";
+import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
+
+// The staff's payday page: last month is final, and someone starts its payday, someone else says yes, and anyone of them stops it.
+const origin = "http://localhost:5173", crew = { ava: "owner", sam: "lead", noor: "money", lena: "read_only", kai: "help" } as const;
+type Who = keyof typeof crew;
+const people = Object.keys(crew) as Who[], idOf = (who: Who) => ("payday" + who).padEnd(24, "0");
+let database: TestDatabase, db: TestDatabase["prisma"], here: Record<Who, Awaited<ReturnType<typeof atWork>>>;
+const rootOf = (production = false) => ({ auth: { baseURL: origin, secret: "test", production }, staff: { sealKey } }) as unknown as App.Locals["root"];
+let held: Mock<Payouts["held"]>, found: Mock<Payouts["find"]>;
+const holds = (readyCents: number) => held.mockImplementation(async () => ({ readyCents, comingCents: 0, owedCents: 0 }));
+beforeAll(async () => {
+  database = await startTestDatabase();
+  db = database.prisma;
+  for (const who of people) await db.user.create({ data: { id: idOf(who), name: who, email: who + "@example.test" } });
+  held = spyOn(payoutsOf(rootOf()), "held");
+  found = spyOn(payoutsOf(rootOf()), "find");
+}, 60_000);
+afterAll(async () => { held?.mockRestore(); found?.mockRestore(); await database?.stop(); });
+beforeEach(async () => {
+  await db.rateLimit.deleteMany();
+  await empty(db, "StaffRecord");
+  await db.staffSwitch.deleteMany();
+  here = {} as typeof here;
+  for (const who of people) here[who] = await atWork(db, idOf(who), crew[who]);
+  await codeApps(db, ...people.map(idOf));
+  holds(1_000_000);
+  found.mockReset().mockImplementation(async () => ({ none: true }));
+});
+
+const LAST = lastMonth(), DAY = paydayOf(LAST), PAY = monthOf(LAST + "-15", "en") + "'s pay.", WHY = "The bank is closed.", FRESH = "Someone changed this while you had it open. This is how it is now.";
+const event = (who: Who, params: object, method: string, body?: object, { production = false, from = origin } = {}) => ({ params, url: new URL(origin), locals: { root: rootOf(production), viewer: { userId: idOf(who), name: who }, staff: here[who] },
+  request: new Request(origin, { method, body: body && JSON.stringify(body), headers: { origin: from, "content-type": "application/json" } }) }) as never;
+const reads = <T>(who: Who, read: (access: Access) => Promise<T>) => asRequest(db, () => staffLoad(event(who, {}, "GET"), "money_see", read));
+const page = (who: Who = "noor", list: string | null = null): Promise<PaydayView> => reads(who, access => paydayRoom(access, list));
+type Said = { status: number; says?: string; code?: string; short?: object } & Partial<StartAnswer> & Partial<PaydayView>;
+async function said(response: Response): Promise<Said> {
+  const raw = await response.text();
+  return { status: response.status, ...(raw ? JSON.parse(raw) : {}) };
+}
+async function start(who: Who, body: object = {}, { on = db, ...more }: NonNullable<Parameters<typeof event>[4]> & { on?: Parameters<typeof asRequest>[0] } = {}) {
+  const { POST } = await import("../../../src/routes/api/staff/money/payday/+server.ts"), whole = { code: await numbersNow(), alone: false, ...body };
+  return said(await asRequest(on, async () => POST(event(who, {}, "POST", whole, more))));
+}
+async function stop(who: Who, run: string, body: object = { stop: true, why: WHY }) {
+  const { PUT } = await import("../../../src/routes/api/staff/money/payday/[run=id]/+server.ts");
+  return said(await asRequest(db, async () => PUT(event(who, { run }, "PUT", body))));
+}
+async function answer(who: Who, id: string, body: object) {
+  const { PUT } = await import("../../../src/routes/api/staff/asks/[id=id]/+server.ts");
+  return said(await asRequest(db, async () => PUT(event(who, { id }, "PUT", body))));
+}
+const only = (...who: Who[]) => db.staffMember.updateMany({ where: { userId: { notIn: who.map(idOf) } }, data: { pausedAt: new Date() } });
+const seen = ({ count, cents, hash }: SeenList): SeenList => ({ count, cents, hash });
+const yes = async (list: SeenList, steps = 0) => ({ do: "yes", code: await numbersNow(steps), list });
+const lines = async (day = DAY) => (await db.staffRecord.findMany({ where: { subjectKind: "payday", subjectId: day }, orderBy: [{ at: "asc" }, { action: "asc" }] })).map(({ action, actorId, why, doneAlone }) => [action, people.find(who => idOf(who) === actorId), why, doneAlone]);
+const runs = async () => (await db.payRun.findMany({ orderBy: { createdAt: "asc" } })).map(({ state }) => state);
+/** Two people that can be paid. */
+const two = () => owing(db, ["fern", 90_000], ["moss", 40_000]);
+/** One payout's money went, or was refused by the bank. */
+async function goes(userId: string, to: "sending" | "failed") {
+  const { id, cents } = await db.payout.findFirstOrThrow({ where: { userId, state: "ready" } }), at = new Date();
+  await db.payout.update({ where: { id }, data: { state: "sending", sentCents: cents, sendingAt: at } });
+  if (to === "failed") await db.payout.update({ where: { id }, data: { state: "failed", reason: "bank", endedAt: at } });
+  return id;
+}
+
+describe("the page before anybody starts it", () => {
+  it("says who is paid how much, and why the others aren't", async () => {
+    await owing(db, ["fern", 90_000], ["moss", 40_000], ["tiny", 500], ["lost", 3_000]);
+    await db.payoutPerson.update({ where: { userId: "lost" }, data: { tax: "fix" } });
+    const view = await page();
+    expect(view).toMatchObject({ can: true, alone: false, state: "ready", day: DAY, month: LAST, waitsFor: null, off: false, run: null, ask: null, before: [],
+      owed: { all: 133_500, least: 2_500, held: 0, small: { n: 1, cents: 500 }, cant: { n: 1, cents: 3_000 } }, next: { count: 2, cents: 130_000, refused: 0 } });
+    expect(view.people).toEqual([["fern", 90_000], ["moss", 40_000]].map(([name, cents]) => ({ name, cents, state: "ready", reason: null, way: { kind: "bank", last4: "4417" }, twice: false })) as PaydayView["people"]);
+    // Neither a bank's token nor anyone's id is on it.
+    expect(JSON.stringify(view)).not.toMatch(/fake-bank|way-of/);
+  });
+
+  it("waits for a month that is final, and starts nothing before", async () => {
+    const { books } = await two();
+    await books.clear();
+    await books.close(LAST);
+    expect(await page()).toMatchObject({ state: "not-yet", day: null, waitsFor: LAST, next: null, owed: null, people: [] });
+    expect(await start("noor")).toMatchObject({ status: 409, says: "No month is final yet." });
+    expect([await runs(), await reads("noor", paydayRow)]).toEqual([[], null]);
+  });
+
+  it("says that payouts are off in Set up", async () => {
+    await two();
+    await db.staffSwitch.create({ data: { name: "payouts", off: true, why: "", byId: idOf("ava"), at: new Date() } });
+    expect((await page()).off).toBe(true);
+  });
+
+  it("isn't there for someone with no money room, nor while money is off, and read only starts nothing", async () => {
+    await two();
+    await expect(page("kai")).rejects.toMatchObject({ status: 404 });
+    expect((await page("lena")).can).toBe(false);
+    expect([(await start("lena")).status, (await start("noor", {}, { production: true })).status, (await start("noor", {}, { from: "https://other.test" })).status, (await start("noor", { alone: "no" })).status, (await start("noor", { alone: true })).status]).toEqual([404, 404, 403, 400, 400]);
+    expect(await runs()).toEqual([]);
+  });
+});
+
+describe("starting a payday", () => {
+  it("asks for a second yes, and only someone else's to the list they saw counts", async () => {
+    const { books } = await two(), before = await books.accounts();
+    expect(await start("noor", { code: await wrongNumbers() })).toMatchObject({ status: 409, code: "wrong" });
+    expect(await start("noor")).toMatchObject({ status: 200, done: false, notAsked: 0, view: { state: "asked", run: { by: "noor", mine: true, went: { n: 0, cents: 0 }, yes: null, ended: null }, ask: { seat: "own", day: DAY, n: 2, cents: 130_000 } } });
+    expect(await start("sam")).toMatchObject({ status: 409, says: "This payday was already started." });
+    const { ask } = await page("ava"), list = { count: ask!.n, cents: ask!.cents, hash: ask!.hash };
+    expect(ask).toMatchObject({ kind: "money_payday", seat: "second", by: "noor", why: PAY, code: true });
+    expect((await answer("noor", ask!.id, await yes(list, 1))).status).toBe(404);
+    expect((await answer("ava", ask!.id, { do: "yes", code: await numbersNow() })).status).toBe(400);
+    expect(await answer("ava", ask!.id, await yes({ ...list, cents: list.cents - 1 }))).toMatchObject({ status: 409, says: "The list changed since you saw it. Look at it again." });
+    expect(await runs()).toEqual(["asked"]);
+    // The numbers of a yes that didn't count can be used again.
+    expect((await answer("ava", ask!.id, await yes(list))).status).toBe(200);
+    expect(await page("sam")).toMatchObject({ state: "approved", ask: null, next: null, run: { by: "noor", mine: false, yes: { by: "ava", mine: false, alone: false } } });
+    expect(await lines()).toEqual([["ask.make", "noor", PAY, false], ["payday.approve", "ava", null, false]]);
+    // Nothing is sent by a yes.
+    expect([await books.accounts(), await db.payout.count({ where: { state: "ready" } })]).toEqual([before, 2]);
+  });
+
+  it("is one press for someone alone, also with their own pay on it, and only for the list they saw", async () => {
+    await owing(db, [idOf("noor"), 90_000]);
+    await only("noor");
+    const { alone, next } = await page();
+    expect(alone).toBe(true);
+    expect(await start("noor", { alone: true, list: { ...seen(next!), count: 3 } })).toMatchObject({ status: 409, says: "The list changed since you saw it. Look at it again." });
+    expect([await runs(), await db.staffAsk.count({ where: { kind: "money_payday", answer: null } })]).toEqual([[], 0]);
+    expect(await start("noor", { alone: true, list: seen(next!) })).toMatchObject({ status: 200, done: true, view: { state: "approved", run: { yes: { by: "noor", mine: true, alone: true } } } });
+    expect(await lines()).toEqual([["ask.make", "noor", PAY, false], ["payday.approve", "noor", PAY, true]]);
+  });
+
+  it("says how much is missing, and that Coinflow didn't answer", async () => {
+    await two();
+    holds(100_000);
+    expect(await start("noor")).toMatchObject({ status: 409, short: { has: 100_000, needs: 130_000 }, view: { state: "ready" } });
+    held.mockImplementation(async () => ({ down: true }));
+    expect(await start("noor")).toMatchObject({ status: 409, says: "Coinflow didn't answer. Try again." });
+    expect([await runs(), await lines()]).toEqual([[], []]);
+  });
+
+  it("keeps the list and its ask, or neither", async () => {
+    await two();
+    let stops = 0;
+    while (stops < 10 && await start("noor", {}, { on: stoppingAt(db, stops + 1) }).then(({ status }) => status !== 200, () => true)) {
+      stops++;
+      expect([await runs(), await db.staffAsk.count({ where: { kind: "money_payday", answer: null } }), await lines()]).toEqual([[], 0, []]);
+    }
+    // The list, the ask and its line at least.
+    expect(stops).toBeGreaterThan(2);
+    expect(await runs()).toEqual(["asked"]);
+  });
+
+  it("takes the place of an older month's list, and says so in the record", async () => {
+    const { books } = await two(), older = addMonths(LAST, -1);
+    await books.clear();
+    await books.final(older, ["fern", 90_000]);
+    expect((await start("noor")).status).toBe(200);
+    await books.final(LAST, ["moss", 40_000]);
+    expect(await page("sam")).toMatchObject({ state: "ready", day: DAY, next: { count: 2, cents: 130_000 }, before: [{ day: paydayOf(older), state: "asked" }] });
+    expect(await start("sam")).toMatchObject({ status: 200, view: { state: "asked", day: DAY } });
+    expect([await runs(), await db.staffAsk.count({ where: { kind: "money_payday", answer: null } })]).toEqual([["stopped", "asked"], 1]);
+    expect(await lines(paydayOf(older))).toEqual([["ask.make", "noor", monthOf(older + "-15", "en") + "'s pay.", false], ["payday.stop", "sam", `The list for ${monthOf(LAST + "-15", "en")} took its place`, false]]);
+  });
+});
+
+describe("ending a payday", () => {
+  it("ends the list with a no and with a take-back, and a new one can start each time", async () => {
+    await two();
+    const { askId: first, runId } = await listed(db, idOf("noor"));
+    expect((await answer("ava", first, { do: "no", why: "Moss has two accounts." })).status).toBe(200);
+    expect(await page()).toMatchObject({ state: "stopped", next: { count: 2 }, run: { ended: { by: "ava", person: true, why: "Moss has two accounts." } }, before: [{ id: runId, state: "stopped" }] });
+    const { askId: second } = await listed(db, idOf("noor"));
+    expect((await answer("noor", second, { do: "take-back" })).status).toBe(200);
+    expect(await page()).toMatchObject({ state: "stopped", run: { ended: { by: "noor", person: true, why: "It was taken back" } } });
+    expect([await runs(), (await start("noor")).status]).toEqual([["stopped", "stopped"], 200]);
+  });
+
+  it("is one person's press while it waits, and it takes the ask back", async () => {
+    await two();
+    const { askId, runId } = await listed(db, idOf("noor"));
+    expect([(await stop("lena", runId)).status, (await stop("sam", runId, { stop: true, why: " " })).status, (await stop("sam", "x".repeat(24))).status]).toEqual([404, 400, 404]);
+    expect(await stop("sam", runId)).toMatchObject({ status: 200, state: "stopped", run: { went: { n: 0 }, onWay: 0, ended: { by: "sam", person: true, why: WHY } }, next: { count: 2 } });
+    expect((await db.staffAsk.findUniqueOrThrow({ where: { id: askId } })).answer).toBe("taken_back");
+    expect(await stop("ava", runId)).toMatchObject({ status: 409, says: FRESH, view: { state: "stopped" } });
+    expect(await lines()).toEqual([["payday.stop", "sam", WHY, false]]);
+  });
+
+  it("leaves what is on its way, and says how many", async () => {
+    await two();
+    const { askId, runId, list } = await listed(db, idOf("noor"));
+    expect((await answer("ava", askId, await yes(list))).status).toBe(200);
+    await goes("fern", "sending");
+    expect(await page()).toMatchObject({ state: "sending", run: { went: { n: 1, cents: 90_000 }, onWay: 1 } });
+    expect(await stop("noor", runId)).toMatchObject({ status: 200, state: "stopped", run: { went: { n: 1, cents: 90_000 }, onWay: 1 } });
+    expect((await db.staffRecord.findFirstOrThrow({ where: { action: "payday.stop" } })).detail).toEqual({ leftOut: 1, sending: 1 });
+    // Fern's pay is still out, so only Moss is on the next one. The one that stopped can still be read.
+    expect((await page()).people.map(({ name }) => name)).toEqual(["moss"]);
+    expect(await page("lena", runId)).toMatchObject({ state: "stopped", owed: null, next: null, people: [{ name: "fern", state: "sending" }, { name: "moss", state: "left_out", reason: "stopped" }] });
+  });
+});
+
+describe("a second list", () => {
+  const root = { auth: { production: false } } as never;
+  /** A list that was agreed to and stopped after the bank refused these. */
+  async function refused(...who: string[]) {
+    await owing(db, ["fern", 90_000], ["moss", 40_000], ["reed", 30_000]);
+    const { askId, runId, list } = await listed(db, idOf("noor"));
+    expect((await answer("ava", askId, await yes(list))).status).toBe(200);
+    const ids = [];
+    for (const one of who) ids.push(await goes(one, "failed"));
+    expect((await stop("sam", runId)).status).toBe(200);
+    return ids;
+  }
+
+  it("asks what became of everyone who was refused first, and starts nothing without an answer", async () => {
+    const [id] = await refused("fern");
+    expect((await page()).next).toMatchObject({ count: 3, refused: 1 });
+    found.mockImplementation(async () => ({ down: true }));
+    expect(await start("noor")).toMatchObject({ status: 409, says: "Coinflow didn't answer. Try again." });
+    expect(await runs()).toEqual(["stopped"]);
+    found.mockImplementation(async () => ({ none: true }));
+    expect((await start("noor")).status).toBe(200);
+    expect(found.mock.calls).toEqual([[id!], [id!]]);
+    expect(await runs()).toEqual(["stopped", "asked"]);
+  });
+
+  it("doesn't pay one that got there after all a second time", async () => {
+    const [id] = await refused("fern");
+    found.mockImplementation(async key => ({ id: "co:" + key, status: "paid", feeCents: 25 }));
+    expect(await start("noor")).toMatchObject({ status: 200, view: { ask: { n: 2, cents: 70_000 } } });
+    expect((await db.payout.findUniqueOrThrow({ where: { id: id! } })).state).not.toBe("failed");
+  });
+
+  it("goes on where it stopped when Coinflow is slow", async () => {
+    const ids = (await refused("fern", "moss")).toSorted(), clock = new TestClock(new Date().toISOString()), asked: string[] = [];
+    const slow = { ...payoutsOf(root), find: async (key: string) => { asked.push(key); clock.advance(50_000); return { none: true } as const; } };
+    const ask = () => asRequest(db, () => askAboutRefused(root, clock, slow));
+    await expect(ask()).rejects.toMatchObject({ problem: "old" });
+    await ask();
+    expect(asked).toEqual(ids);
+    // Both were asked about just now.
+    await ask();
+    expect(asked).toEqual(ids);
+    await expect(asRequest(db, () => askAboutRefused({ auth: { production: true } } as never))).rejects.toMatchObject({ problem: "off" });
+  });
+});

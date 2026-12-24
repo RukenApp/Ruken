@@ -3,7 +3,7 @@ import { systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter, type RateLimitResult, type RateLimitRule } from "../../../lib/server/rate-limit.ts";
-import { FINAL_ASK, inLedger } from "../../money/money.ts";
+import { FINAL_ASK, inLedger, stopPayday } from "../../money/money.ts";
 import { appendRecord, blot, type Detail, type NewLine, type Press } from "../../record/record.ts";
 import { freshCode, isRight, stillOnStaff, type Presser, type TypedCode } from "../repository.ts";
 
@@ -54,6 +54,8 @@ export const closedWith = (accounts: string[]) => prisma().staffAsk.findMany({
 export const finalWith = (months: string[]) => prisma().staffAsk.findMany({
   where: { kind: FINAL_ASK, answer: "yes", subjectKind: "month", subjectId: { in: months } }, select: { subjectId: true, askedById: true, answeredById: true, doneAlone: true },
 });
+/** Who answered an ask, and how. */
+export const yesOn = (id: string) => prisma().staffAsk.findUnique({ where: { id }, select: { answer: true, answeredById: true, answeredAt: true, doneAlone: true } });
 /** What the check said that two people agreed to when they made a month final, with each payout it took as gone or back. */
 export async function agreedCheck(month: string): Promise<{ id: string } & object | null> {
   const ask = await prisma().staffAsk.findFirst({ where: { kind: FINAL_ASK, answer: "yes", subjectKind: "month", subjectId: month }, select: COLUMNS }), payload = ask && askOf(ask).payload;
@@ -71,6 +73,13 @@ const lineOf = ({ staff, press }: By, at: Date, about: Subject, rest: { action: 
   const said = { actor: "person" as const, ...press, actorId: staff.userId, at, ...rest };
   return about ? { ...said, subjectKind: about.kind, subjectId: about.id } : said;
 };
+/** Stops a payday, by one person, with its line. Answers false for someone who left staff meanwhile, and throws when that list has ended. */
+export const keepStop = ({ staff, press }: By, { id, day, why }: { id: string; day: string; why: string }) => inLedger(async tx => {
+  if (!await stillOnStaff(tx, staff)) return false;
+  const at = new Date(systemClock.epochMs()), said = blot(why, at), { leftOut, sending } = await stopPayday(tx, { id }, said, staff.userId);
+  await appendRecord(tx, lineOf({ staff, press: { ...press, why: said } }, at, { kind: "payday", id: day }, { action: "payday.stop", room: "money", detail: { leftOut, sending } }));
+  return true;
+});
 type By = { staff: Presser; press: Press };
 type NewAsk = { kind: string; subject: Subject; why: string; room: string; detail?: Detail };
 /** Locks what the ask is about, says what it has to remember, and throws when it can't be asked. `id` is the ask's own. */

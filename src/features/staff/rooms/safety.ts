@@ -7,10 +7,11 @@ import { refundsOf, type Refunds } from "../../membership/membership.ts";
 import { blot, namesOf } from "../../record/record.ts";
 import { systemClock } from "../../../lib/clock.ts";
 import { may } from "../jobs.ts";
-import { askWith, closedWith, makeAsk, settleAsk, stillOnStaff, takeStanding } from "../repository.ts";
+import { askWith, closedWith, makeAsk, settleAsk, stillOnStaff, takeStanding, type AskTx } from "../repository.ts";
 import { moneyOn } from "../../money/money.ts";
 import { ASK_WHY_LONGEST, type CodeProblem } from "./asks.browser.ts";
 import { banAsks, checkBan, isCodeProblem, kindOf, KINDS, noCode, seatOf, typedCode, yesTo } from "./asks.ts";
+import { listIn } from "./payday.ts";
 import { LIFT_WHY_LONGEST, STRIKE_NOTE_LONGEST, type Asked, type Decided, type Refused, type SafetyRow, type SafetyView, type Standing } from "./safety.browser.ts";
 import { pressOf } from "./record.ts";
 import { refundRoom } from "./refunds.ts";
@@ -133,16 +134,18 @@ export const answerAsk: PressRun = async (access, fields, { params, locals }) =>
   const kind = KINDS[name], can = (power: typeof kind.ask) => may(staff.job, staff.ticks, power);
   if (!can(kind.ask) && !can(kind.yes) || kind.money && !moneyOn(locals.root)) return empty(404);
   const { do: act } = fields, numbers = act === "yes" && !!kind.money?.code, code = numbers ? typedCode(fields.code, locals.root) : undefined, why = act === "no" ? typedIn(fields.why, ASK_WHY_LONGEST) : undefined;
-  if (act !== "yes" && act !== "no" && act !== "take-back" || !only(fields, "do", ...act === "no" ? ["why"] : [], ...numbers ? ["code"] : []) || act === "no" && !why || code === null) return empty(400);
+  const saw = act === "yes" && kind.money?.list ? listIn(fields.list) : undefined;
+  if (act !== "yes" && act !== "no" && act !== "take-back" || !only(fields, "do", ...act === "no" ? ["why"] : [], ...numbers ? ["code"] : [], ...saw ? ["list"] : []) || act === "no" && !why || code === null || saw === null) return empty(400);
   if (!(await takeStanding(userId)).allowed) throw new GameError(words.limited, 429);
   const { room } = kind, by = { staff, press: { ...pressOf(access), why: why ?? undefined } };
-  const yes = yesTo(access, ask, name, locals.root), { seat, money } = yes;
+  const yes = yesTo(access, ask, name, locals.root, saw), { seat, money } = yes;
   // What a no or a take-back was about is in the line when no account is.
   const detail = ask.subject ? undefined : kind.detail?.(ask);
+  const { over } = kind, run = over && ((tx: AskTx) => over(tx, ask, userId, why ?? null));
   const settle = () => settleAsk(ask, act === "yes" && kind.why ? { staff, press: { ...by.press, why: kind.why(ask) } } : by, act === "yes"
     ? { ...yes, code }
-    : act === "no" ? { answer: "no", action: "ask.refuse", room, detail, money, seat }
-    : { answer: "taken_back", action: "ask.take_back", room, detail, money, seat: async () => ask.askedById === userId && can(kind.ask) ? { doneAlone: false } : null });
+    : act === "no" ? { answer: "no", action: "ask.refuse", room, detail, money, seat, run }
+    : { answer: "taken_back", action: "ask.take_back", room, detail, money, run, seat: async () => ask.askedById === userId && can(kind.ask) ? { doneAlone: false } : null });
   return asked(access, ask.subject?.kind === "account" ? ask.about : null, async () => {
     const no = await settle();
     // A yes that was kept and never finished is finished by the next one, which is then told that it was answered, or that it failed.
