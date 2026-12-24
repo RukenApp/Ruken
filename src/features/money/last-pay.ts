@@ -8,10 +8,10 @@ export interface LastPay {
   /** What can be paid of it now. Null when it is all still to come. */
   cents: number | null;
   /**
-   * Where it would go, or what is in the way. They can still put right `none` (no way to be paid, or a bank that said no), `tax` and
-   * `confirm` (a wallet they haven't said is theirs). `checking` ends by itself.
+   * Where it would go, or what is in the way. They can still put right `none` (no way to be paid, or a bank that said no), `tax`,
+   * `confirm` (a wallet they haven't said is theirs) and `check` (an ID check they never began). `checking` ends by itself.
    */
-  way: "bank" | "usdc" | "none" | "tax" | "confirm" | "checking" | "young" | "cant";
+  way: "bank" | "usdc" | "none" | "tax" | "confirm" | "check" | "checking" | "young" | "cant";
   /** Someone else has a share of their studio's money. */
   sharers: boolean;
 }
@@ -28,7 +28,7 @@ export function lastPayLines({ cents, way, sharers }: LastPay, day: string, goes
     case "checking": return [w.money, w.checking, w.after(day), ...others, wait];
     case "bank": case "usdc": return [first, w.after(day), ...others, way === "bank" ? w.ifNo : w.ifWalletNo, wait];
     default: {
-      const todo = { none: w.noWay, tax: w.taxFirst, confirm: w.yoursFirst }[way];
+      const todo = { none: w.noWay, tax: w.taxFirst, confirm: w.yoursFirst, check: w.checkFirst }[way];
       return [first, asked ? `${todo} ${w.keepFirst}` : todo, goes, ...others];
     }
   }

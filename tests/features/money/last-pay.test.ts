@@ -18,6 +18,7 @@ it.each([
   ["none", "Add a way to be paid first, or we can't pay you."],
   ["tax", "Do your tax form first, or we can't pay you."],
   ["confirm", "Say your wallet is yours first, or we can't pay you."],
+  ["check", "Coinflow has to check who you are first, or we can't pay you."],
 ] as const)("says what to do first when the way is %s, and that only a kept account can do it once they have asked", (way, todo) => {
   expect(lines(way)).toEqual([OWED, todo, GOES]);
   expect(lines(way, { asked: true })).toEqual([OWED, todo + " To do that, keep your account.", GOES]);
@@ -34,7 +35,7 @@ it("promises no pay to someone who can't be paid", () => {
 });
 
 it("tells a maker whose studio's money is shared that the others stop earning too, right after the day", () => {
-  for (const way of ["bank", "usdc", "none", "tax", "confirm", "checking", "cant", "young"] as const) {
+  for (const way of ["bank", "usdc", "none", "tax", "confirm", "check", "checking", "cant", "young"] as const) {
     const all = lines(way, { cents: 100, sharers: true }), at = all.indexOf(w.sharers);
     expect(all[at - 1], way).toContain("January 5");
     expect(lines(way, { cents: 100 })).not.toContain(w.sharers);

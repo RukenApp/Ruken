@@ -14,6 +14,7 @@
   const goes = $derived(`${words.settings.goes(day)} ${words.settings.lost}`);
   const presses: Partial<Record<LastPay["way"], { text: string; path: string }>> = {
     none: { text: w.add, path: "/studio/money/pay" }, tax: { text: w.tax, path: "/studio/money/tax" }, confirm: { text: w.yours, path: "/studio/money/pay" },
+    check: { text: w.check, path: "/studio/money/pay" },
   };
   const press = $derived(asked ? undefined : presses[lastPay.way]);
 </script>

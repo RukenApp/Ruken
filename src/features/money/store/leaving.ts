@@ -110,14 +110,16 @@ export async function lastPayOf(on: boolean, userId: string, clock: Clock = syst
 
   const request = await db.deletionRequest.findFirst({ where: { userId, cancelledAt: null, purgedAt: null }, select: { purgeAfter: true } });
   const state = await stateBy(db, userId, clock, request ? chicagoDayOf(+request.purgeAfter) : addDays(chicagoDayOf(+now), DELETION_WAIT_DAYS));
-  const onHold = await db.accountHold.count({ where: { userId, ...heldAt(now) } }) > 0, taxDone = await db.payoutPerson.count({ where: { userId, tax: "done" } }) > 0;
+  const onHold = await db.accountHold.count({ where: { userId, ...heldAt(now) } }) > 0;
+  const person = await db.payoutPerson.findUnique({ where: { userId }, select: { check: true, tax: true } });
   const split = await db.splitVersion.findFirst({ where: { studioUserId: userId }, orderBy: [{ fromPeriod: "desc" }, { at: "desc" }], select: { shares: { select: { userId: true } } } });
   const ways = await db.payoutWay.findMany({ where: { userId, refusedAt: null }, orderBy: { addedAt: "desc" }, select: { kind: true, addedAt: true, refusedAt: true, confirmAskedAt: true, confirmedAt: true } });
   const saved = ways.find(way => !unconfirmed(way));
   // Money that is held, and money that only pays back what they owe, may never be theirs. So the card promises neither.
   const payable = free > 0n || free === 0n && coming;
   // A check that passes doesn't help someone whose tax form isn't done.
-  const first = state === "no-way" || state === "bank-no" ? "none" : state === "confirm" ? state : state === "tax" || state === "checking" && !taxDone ? "tax" : null;
+  const first = state === "no-way" || state === "bank-no" ? "none" : state === "confirm" ? state : state === "tax" || state === "checking" && person?.tax !== "done" ? "tax"
+    : state === "check-no" && (person?.check ?? "none") === "none" ? "check" : null;
   return {
     cents: free > 0n ? Number(free) : null, sharers: !!split?.shares.some(share => share.userId !== userId),
     // While they are suspended there is nothing they can do first.
