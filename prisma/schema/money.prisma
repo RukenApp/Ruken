@@ -514,8 +514,8 @@ model ShareAsk {
   split  SplitVersion?
 }
 
-/// One person an ask touches, with the share they would have and their answer. 0 percent is someone who loses theirs. Deleted when
-/// the ask is taken back. SQL: CHECKs "SharePart_percent_check" (0 to 100)
+/// One person an ask touches, with the share they would have and their answer. 0 percent is someone who loses theirs. Deleted
+/// 9 days after the ask was taken back, and nobody sees them until then: they hold who said no, and who was asked that day. SQL: CHECKs "SharePart_percent_check" (0 to 100)
 /// and "SharePart_answered_check" (an answer has its time).
 model SharePart {
   askId      String

@@ -7,7 +7,8 @@ import { pickMoneyWords } from "../../../lib/words/money/index.ts";
 
 /** Anyone may see how a studio's money is shared, when they may see whose it is. Every no is the same no, and nothing here is an amount. */
 export const load: PageServerLoad = async ({ locals, params, parent, setHeaders }) => {
-  setHeaders({ "cache-control": "no-store" });
+  // It names people beside their shares, so no search engine keeps it.
+  setHeaders({ "cache-control": "no-store", "x-robots-tag": "noindex" });
   if (!sharesOpen(locals.root)) error(404);
   const handle = params.handle.slice(1), maker = await openPageOf(handle, locals.viewer);
   const split = maker && await publicSplit(maker, locals.viewer?.userId ?? null);

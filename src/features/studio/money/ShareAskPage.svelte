@@ -31,6 +31,11 @@
   const at = $derived(outcome === "missing" || ask.state === "taken_back" ? "taken-back" : ask.state === "agreed" ? "agreed"
     : ask.yours ? "yes" : changing || !own || own.says === "waiting" ? "mine-to-answer" : own.says);
   const failed = $derived(outcome === "offline" || outcome === "failed");
+  /** What anyone can see of theirs on the studio's page. */
+  const seen = $derived.by(() => {
+    const { seen: say } = shares, studio = asker, who = ask.seen.friends ? say.friends(studio) : say.anyone;
+    return (ask.seen.out ? say.now : say.later)(who, ask.adult ? say.named : say.share, studio);
+  });
   const problem = $derived(failed ? answer.failed : outcome === "many" ? w.limited : outcome === "gone" ? w.add.gone : outcome === "changed" ? shares.wrong.changed : outcome === "over" && !ask.yours ? shares.wrong.over : "");
 
   const nameOf = (name: string | null) => name ?? w.statement.left, asker = $derived(nameOf(ask.asker));
@@ -45,13 +50,17 @@
     switch (at) {
       case "taken-back": return answer.gone;
       case "agreed": return ask.replaced ? answer.replaced : begun ? shares.agreed : answer.agreed(day);
-      case "yes": return !ask.yours ? answer.saidYes(waitsFor) : refused ? waiting.refused(refused) : shares.oldStay;
-      case "no": return answer.saidNo(asker);
-      default: return "";
+      case "yes": return ask.stuck ? answer.stuck : !ask.yours ? answer.saidYes(waitsFor) : !refused ? shares.oldStay
+        : ask.again ? waiting.wait(refused, payday(ask.again, locale)) : waiting.refused(refused);
+      case "no": return ask.stuck ? answer.stuck : answer.saidNo(asker);
+      default: return ask.stuck ? answer.stuck : "";
     }
   });
   /** Only the main button turns into "Try again". Any other keeps its words, so nobody sends a no that they take for a yes. */
   const look = (reply: ShareReply, main = false) => busy ? pressed === reply ? "busy" : "disabled" : main && failed && pressed === reply ? "failed" : "rest";
+
+  /** They can ask everyone again by now. */
+  const again = $derived(!!refused && !ask.again && !ask.stuck);
 
   async function press(reply: ShareReply) {
     if (busy) return;
@@ -80,6 +89,7 @@
   <a href={resolve(HOME)}><Icon name="back" />{w.studio}</a>
   <div class="group">
     <h1 bind:this={heading} tabindex="-1">{at === "agreed" ? shares.title : ask.yours ? shares.edit.title : answer.title(asker)}</h1>
+    {#if !ask.yours && ask.handle}<p class="hint">{"@" + ask.handle}</p>{/if}
     {#if at !== "taken-back" && at !== "agreed"}
       <p>{ask.asker === null ? shares.oldStay : answer.line(ask.asker)}</p>
       {#if at === "mine-to-answer" && ask.asker !== null}<p class="hint">{answer.what(ask.asker)}</p>{/if}
@@ -102,27 +112,28 @@
         {/each}
       </ul>
     </div>
-  {:else if at === "mine-to-answer"}
-    <p class="hint">{own?.percent ? answer.public : answer.lose}</p>
+  {:else if at === "mine-to-answer" && !ask.stuck}
+    <p class="hint">{own?.percent ? seen : answer.lose}</p>
+    {#if own?.percent && !ask.adult}<p class="hint">{shares.seen.member}</p>{/if}
   {/if}
   <div class="note" class:none={!line}>
-    {#if !ask.yours && (at === "yes" || at === "no")}<Icon name="check" />{/if}
+    {#if !ask.yours && !ask.stuck && (at === "yes" || at === "no")}<Icon name="check" />{/if}
     <div>
       <p role="status">{line}</p>
-      {#if !ask.yours && (at === "yes" || at === "no")}<Button variant="link" onclick={change}>{answer.change}</Button>{/if}
-      {#if ask.yours && refused}<p class="hint">{waiting.againLine}</p>{/if}
+      {#if !ask.yours && !ask.stuck && (at === "yes" || at === "no")}<Button variant="link" onclick={change}>{answer.change}</Button>{/if}
+      {#if ask.yours && again}<p class="hint">{waiting.againLine}</p>{/if}
     </div>
   </div>
   <div class="group">
     {#if problem}<FieldError text={problem} />{/if}
     {#if outcome === "gone"}
       <Button wide onclick={() => visit(signInTo("/studio/money/shares/" + ask.id))}>{words.common.signIn}</Button>
-    {:else if at === "mine-to-answer"}
+    {:else if at === "mine-to-answer" && !ask.stuck}
       <Button wide state={look("yes", true)} busyWord={answer.sending} onclick={() => press("yes")}>{answer.yes}</Button>
       <Button wide variant="plain" state={look("no")} busyWord={answer.sending} onclick={() => press("no")}>{answer.no}</Button>
     {:else if ask.yours && at === "yes"}
-      {#if refused}<Button wide state={look("again", true)} busyWord={answer.sending} onclick={() => press("again")}>{waiting.again}</Button>{:else}{@render back()}{/if}
-      {#if refused && open}<Button wide variant="plain" state={busy ? "disabled" : "rest"} onclick={() => visit("/studio/money/shares")}>{shares.change}</Button>{/if}
+      {#if again}<Button wide state={look("again", true)} busyWord={answer.sending} onclick={() => press("again")}>{waiting.again}</Button>{:else}{@render back()}{/if}
+      {#if (refused || ask.stuck) && open}<Button wide variant="plain" state={busy ? "disabled" : "rest"} onclick={() => visit("/studio/money/shares")}>{shares.change}</Button>{/if}
       <Button wide variant="plain" state={look("take_back")} busyWord={answer.sending} onclick={() => press("take_back")}>{waiting.back}</Button>
     {:else}
       {@render back()}

@@ -35,6 +35,14 @@ test("says who gets what of an extra, and what each person inside the studio get
   await expect(split(page).getByRole("listitem")).toHaveText(["Pixel Fern70%", "Ruken30%", "Pixel Fern60%", "A team member40%"]);
 });
 
+test("says who can see it, and only friends can while the maker is under 18", async ({ page }) => {
+  const rest = " can see this page at ruken.io/@pixelfern/money. Every studio with a game out has one. It shows shares, never amounts.";
+  for (const [name, who] of [["two people", "Anyone"], ["a maker under 18", "Only Pixel Fern's friends"]] as const) {
+    await open(page, name);
+    await expect(split(page).getByText(who + rest, { exact: true }), name).toBeVisible();
+  }
+});
+
 test("says that nobody pays yet, until someone can be paid", async ({ page }) => {
   const today = split(page).getByText("Nobody pays yet: Ruken is free in the public beta. This is how it works from launch.");
   await open(page, "two people");
