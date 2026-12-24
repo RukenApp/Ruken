@@ -163,7 +163,7 @@ export async function nextToClose(tx: LedgerTx, now: Date): Promise<Month | null
 export async function postPayments(day: MoneyDay): Promise<Counted> {
   await notOlder();
   const month = await nextToClose(prisma(), day.now), first = month ? Prisma.sql`due."at" >= ${startOf(`${addMonths(month, 1)}-01`)},` : Prisma.empty;
-  const payments = await prisma().$queryRaw<Payment[]>`SELECT * FROM (${UNPOSTED}) due ${shuffledBy(day, first)}`;
+  const payments = await prisma().$queryRaw<Payment[]>(Prisma.sql`SELECT * FROM (${UNPOSTED}) due ${shuffledBy(day, first)}`);
   return countEach(day, payments, async payment => {
     const costs = await day.takings.costs({ id: payment.paymentId, cents: payment.cents });
     const did = "wait" in costs ? "waits" : await inLedger(tx => postPayment(tx, payment, costs));
@@ -207,9 +207,9 @@ interface Refund {
 
 /** Posts every membership payment that went back. It waits for its payment, and for what giving it back cost. */
 export async function postRefunds(day: MoneyDay): Promise<Counted> {
-  const refunds = await prisma().$queryRaw<Refund[]>`
+  const refunds = await prisma().$queryRaw<Refund[]>(Prisma.sql`
     SELECT due."id", due."chargeId", due."cents", due."at" FROM "MembershipRefund" due
-    WHERE NOT EXISTS (SELECT 1 FROM "JournalEntry" e WHERE e."idempotencyKey" = 'refund:' || due."id") ${shuffledBy(day)}`;
+    WHERE NOT EXISTS (SELECT 1 FROM "JournalEntry" e WHERE e."idempotencyKey" = 'refund:' || due."id") ${shuffledBy(day)}`);
   return countEach(day, refunds, async refund => {
     const paid = await prisma().moneyIn.findUnique({ where: { kind_sourceId: { kind: "membership", sourceId: refund.chargeId } } });
     if (!paid) return "waits";
@@ -265,14 +265,14 @@ interface Later {
  * The payments for longer than 31 days whose last day has passed and that aren't split yet: not given back, also not by a refund that
  * still waits for its fee, and with no dispute open. One whose fee was its whole price has nothing to split.
  */
-const readyToSplit = (db: LedgerTx, now: Date, id: string | null = null) => db.$queryRaw<Later[]>`
+const readyToSplit = (db: LedgerTx, now: Date, id: string | null = null) => db.$queryRaw<Later[]>(Prisma.sql`
   SELECT m."id", m."sourceId", m."laterUntil", m."makersCents", m."rukenCents" FROM "MoneyIn" m
   WHERE m."laterUntil" < ${chicagoDayOf(now.getTime())}::date AND m."makersCents" + m."rukenCents" <> 0 AND (${id}::text IS NULL OR m."id" = ${id})
     AND NOT EXISTS (SELECT 1 FROM "JournalEntry" e WHERE e."idempotencyKey" = 'later:' || m."sourceId")
     AND NOT EXISTS (SELECT 1 FROM "MembershipRefund" r WHERE r."chargeId" = m."sourceId")
     AND NOT EXISTS (SELECT 1 FROM "MoneyDispute" d WHERE d."moneyInId" = m."id" AND d."state" IN ('open', 'answered'))
     AND coalesce((SELECT b."kind" = 'reversed' FROM "MoneyBack" b WHERE b."moneyInId" = m."id" ORDER BY b."turn" DESC LIMIT 1), true)
-  ORDER BY m."laterUntil", m."id"`;
+  ORDER BY m."laterUntil", m."id"`);
 
 /** Splits each of those as any other payment, by the parts it was given on the day it was paid. It runs after refunds and disputes. */
 export async function releaseLater(day: MoneyDay): Promise<Counted> {
