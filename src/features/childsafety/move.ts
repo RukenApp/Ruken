@@ -71,14 +71,22 @@ export async function keepWords(files: Files, lockedKey: string, words: string) 
 }
 
 /**
- * Keeps a copy of what its owner took away: the file, which can go at any moment, or what our AI was sent of it once that is gone. The copy
- * has one name for each thing, so when a run stopped before its case was written, the next one finds it. Null when nothing is left.
+ * Keeps a copy of what its owner took away: the file, which can go at any moment, or what our AI was sent of it once that is gone. It throws
+ * when the file is there and can't be copied. The copy has one name for each thing, so when a run stopped before its case was written, the
+ * next one finds it. Null when nothing is left.
  */
 export async function keepTaken(files: Files, { kind, key, subjectId }: Taken, sent: readonly Uint8Array[]): Promise<string | null> {
   const name = `locked/taken/${kind}/${subjectId}.`, whole = name + key.split(".").at(-1), stills = name + STILLS;
   for (const copy of [whole, stills]) if (await files.head(copy)) return copy;
-  // It can go while it is copied. A store keeps no half of a file.
-  if (await files.head(key) && await write(files, key, whole).then(() => true, () => false)) return whole;
+  if (await files.head(key)) {
+    try {
+      await write(files, key, whole);
+      return whole;
+    } catch (cause) {
+      // It can go while it is copied. While it is still there, only our store failed, and the next run copies it. A store keeps no half of a file.
+      if (await files.head(key)) throw cause;
+    }
+  }
   if (!sent.length) return null;
   await (kind === "clip" ? files.put(stills, packStills(sent)) : files.put(whole, sent[0]!));
   return kind === "clip" ? stills : whole;

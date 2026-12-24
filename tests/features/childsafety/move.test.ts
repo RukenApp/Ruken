@@ -93,6 +93,18 @@ it("keeps what somebody took away: its file, or what our AI was sent of it once 
     expect([files.keys(), await read(files, copy)]).toEqual([[copy], kept]);
   }
 
+  // Our store fails while the file is still there: nothing stands in for it, whatever our AI was sent, and the next run copies it.
+  for (const sent of [[], [other]]) {
+    const files = new MemoryFileStore(), put = files.put.bind(files);
+    await files.put(clip.key, plain);
+    files.put = () => Promise.reject(new Error("The store is down"));
+    await expect(keepTaken(files, clip, sent)).rejects.toThrow("The store is down");
+    files.put = put;
+    expect(files.keys()).toEqual([clip.key]);
+    expect(await keepTaken(files, clip, sent)).toBe("locked/taken/clip/one.mp4");
+    expect(await read(files, "locked/taken/clip/one.mp4")).toEqual(plain);
+  }
+
   // It goes just as it is copied.
   const going = await store(other, null), get = going.get.bind(going);
   going.get = async (key, range) => { await going.delete(key); return get(key, range); };
