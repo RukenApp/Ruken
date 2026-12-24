@@ -4,7 +4,7 @@ import { toMonth } from "../../../src/features/money/calendar.ts";
 import { sendNext } from "../../../src/features/money/payday.ts";
 import type { Payouts } from "../../../src/features/money/ports.ts";
 import { inLedger, postEntry, type LedgerLine } from "../../../src/features/money/store/ledger.ts";
-import { approvePayday, buildPayday, settlePayout, stopPayday } from "../../../src/features/money/store/payday.ts";
+import { approvePayday, buildPayday, type PaydayRefused, setAside, settlePayout, stopPayday } from "../../../src/features/money/store/payday.ts";
 import type { PayoutState, PayRunState } from "../../../src/lib/server/generated/prisma/client.ts";
 import { asRequest, booksIn, stoppingAt } from "../../support/books.ts";
 import { empty } from "../../support/empty.ts";
@@ -31,7 +31,7 @@ beforeEach(async () => {
   await empty(db, "PayRun", "PayoutWay", "PayoutPerson", "AccountHold", "StaffAsk", "StaffSwitch");
 });
 
-const MARCH = toMonth("2027-03"), EARLY = new Date("2027-03-20T12:00:00Z"), ELEVENTH = new Date("2027-04-11T16:00:00Z"), PAYDAY = new Date("2027-04-15T16:00:00Z");
+const MARCH = toMonth("2027-03"), EARLY = new Date("2027-03-20T12:00:00Z"), ELEVENTH = new Date("2027-04-11T16:00:00Z"), PAYDAY = new Date("2027-04-15T16:00:00Z"), NEXT_HOUR = new Date("2027-04-15T17:00:00Z");
 const at = (now: Date) => new TestClock(now.toISOString());
 const root = { auth: { production: false } } as never;
 let made = 0;
@@ -58,7 +58,7 @@ const list = (askId = "ask" + ++made) => asRequest(db, () => inLedger(async tx =
 const stop = (id: string) => asRequest(db, () => inLedger(tx => stopPayday(tx, { id }, "The bank is closed.", "stopper", at(PAYDAY))));
 const moves = (...lines: LedgerLine[]) => asRequest(db, () => inLedger(async tx => {
   await tx.ledgerPeriod.createMany({ data: { period: "2027-04" }, skipDuplicates: true });
-  await postEntry(tx, { key: "fix:" + ++made, period: toMonth("2027-04"), kind: "correction", lines });
+  await postEntry(tx, { key: `fix:${++made}`, period: toMonth("2027-04"), kind: "correction", lines });
 }));
 const paused = (off: boolean) => db.staffSwitch.upsert({ where: { name: "payouts" }, create: { name: "payouts", off, why: "", byId: "staff", at: PAYDAY }, update: { off } });
 
@@ -212,6 +212,7 @@ describe("what an hour stops at", () => {
     expect(sends).toHaveLength(2);
   });
 
+  const problemOf = (made: Promise<unknown>) => made.then(() => null, (error: PaydayRefused) => error.problem);
   const refusedWays = async () => (await db.payoutWay.findMany({ where: { refusedAt: { not: null } } })).map(({ userId }) => userId).sort();
 
   it("is five refusals in a row, and then no bank is marked, so the next list has them all", async () => {
@@ -219,7 +220,7 @@ describe("what an hour stops at", () => {
     // One with no clear answer says nothing either way, so it doesn't break the row.
     const [did, logged] = await quietly(() => hour(() => sends.length === 3 ? { unsure: true } : { refused: "bank" }));
     expect(did).toEqual({ did: { ...NONE, refused: 5, unsure: 1, left: 2 }, failed: ["refused"] });
-    expect(logged).toEqual(["5 payouts in a row were refused, so none of their banks and wallets was marked", "Payouts with no answer to go by this hour: 1"]);
+    expect(logged).toEqual(["Refusals that are likelier our mistake than their banks: 5", "Payouts with no answer to go by this hour: 1"]);
     expect([await refusedWays(), await runState(runId)]).toEqual([[], "approved"]);
     // Everyone but the one nobody knows about yet, and nobody has to do anything about their bank first.
     await stop(runId);
@@ -233,15 +234,70 @@ describe("what an hour stops at", () => {
     expect(await refusedWays()).toEqual(sends.filter((_, at) => at !== 4).map(({ person }) => person).sort());
   });
 
+  it.each([2, 3, 5])("is everyone on the list, %p people, refused for one reason: no bank is marked, and the month can have a new list", async count => {
+    const { runId } = await some(count);
+    const [did] = await quietly(() => hour(() => ({ refused: "bank" })));
+    expect(did).toEqual({ did: { ...NONE, refused: count }, failed: ["refused"] });
+    expect([await refusedWays(), await runState(runId)]).toEqual([[], "stopped"]);
+    expect(await list()).toMatchObject({ count });
+    expect(await hour()).toEqual({ did: { ...NONE, sent: count }, failed: [] });
+  });
+
+  it("isn't one person, or two with two reasons: a bad bank is marked, and they wait for the next month", async () => {
+    const [one, two] = [await payee(), await payee()], { runId } = await agreed([one, 3000], [two, 3000]);
+    expect(await hour(({ person }) => ({ refused: person === one ? "bank" : "person" }))).toEqual({ did: { ...NONE, refused: 2 }, failed: [] });
+    expect([await refusedWays(), await runState(runId)]).toEqual([[one], "done"]);
+    expect(await problemOf(list())).toBe("already");
+  });
+
+  it("marks a bank that was refused on two lists, also when both were everyone's", async () => {
+    const people = [await payee(), await payee()].sort();
+    await agreed(...people.map((id): [string, number] => [id, 3000]));
+    await quietly(() => hour(() => ({ refused: "bank" })));
+    const { runId } = await list();
+    expect((await quietly(() => hour(() => ({ refused: "bank" }))))[0]).toEqual({ did: { ...NONE, refused: 2 }, failed: ["refused"] });
+    expect([await refusedWays(), await runState(runId)]).toEqual([people, "stopped"]);
+    expect(await problemOf(list())).toBe("nobody");
+  });
+
+  it("stops the list also when the others are sent an hour later, so the five don't wait a month", async () => {
+    const { runId } = await some(7);
+    await quietly(() => hour(() => ({ refused: "bank" })));
+    expect(await hour(undefined, { clock: at(NEXT_HOUR) })).toEqual({ did: { ...NONE, sent: 2 }, failed: [] });
+    expect([await refusedWays(), await runState(runId)]).toEqual([[], "stopped"]);
+    expect(await list()).toMatchObject({ count: 5 });
+  });
+
+  it.each<[count: number, run: PayRunState, failed: string[]]>([[1, "done", []], [2, "stopped", ["refused"]]])("ends a list of %p that a run which stopped half way left with nothing on it", async (count, run, failed) => {
+    const { runId } = await some(count);
+    for (const { id } of await db.payout.findMany({ orderBy: { id: "asc" } })) {
+      await asRequest(db, () => setAside(id, at(PAYDAY)));
+      await settle(id, { refused: "bank" });
+    }
+    expect([await runState(runId), await refusedWays()]).toEqual(["approved", []]);
+    const [did] = await quietly(() => hour(undefined, { clock: at(NEXT_HOUR) }));
+    expect(did).toEqual({ did: NONE, failed });
+    expect([await runState(runId), (await refusedWays()).length, sends]).toEqual([run, count === 1 ? 1 : 0, []]);
+    // It is ended once, and said once.
+    expect(await hour(undefined, { clock: at(NEXT_HOUR) })).toEqual({ did: NONE, failed: [] });
+  });
+
+  it("leaves a bank alone that was saved again since it was refused", async () => {
+    const userId = await payee(), again = { id: "again", userId, kind: "bank" as const, token: "fake-bank:" + userId, last4: "4417", addedAt: new Date(PAYDAY.getTime() + 1000) };
+    await agreed([userId, 3000]);
+    await hour(async () => { await db.payoutWay.create({ data: again }); return { refused: "bank" }; });
+    expect([(await wayOf(userId)).refusedAt, (await db.payoutWay.findUniqueOrThrow({ where: { id: "again" } })).refusedAt]).toEqual([PAYDAY, null]);
+  });
+
   it("isn't two, and then two more", async () => {
     await five();
     expect(await hour(({ key }) => sends.length === 3 ? { sent: "co:" + key } : { unsure: true })).toEqual({ did: { ...NONE, sent: 1, unsure: 4 }, failed: [] });
   });
 
-  it("is eight minutes", async () => {
+  it("is six minutes, as two are for the looks", async () => {
     await five();
     const clock = at(PAYDAY);
-    expect(await hour(({ key }) => { clock.advance({ minutes: 3 }); return { sent: "co:" + key }; }, { clock })).toEqual({ did: { ...NONE, sent: 3, left: 2 }, failed: ["time"] });
+    expect(await hour(({ key }) => { clock.advance({ minutes: 3 }); return { sent: "co:" + key }; }, { clock })).toEqual({ did: { ...NONE, sent: 2, left: 3 }, failed: ["time"] });
   });
 
   it("is a hundred, and that is no failure", async () => {
@@ -275,7 +331,7 @@ describe("what happens meanwhile", () => {
   it.each<[Said, PayoutState]>([[{ sent: "co" }, "sent"], [{ refused: "other" }, "failed"], [{ short: true }, "failed"]])("settles %p after a Stop, and the list stays stopped", async (said, state) => {
     const { runId } = await agreed([await payee(), 3000], [await payee(), 3000]);
     await hour(async () => { await stop(runId); return said; });
-    expect([sends.length, await states()]).toEqual([1, [state, "left_out"].sort()]);
+    expect([sends.length, await states()]).toEqual([1, [state, "left_out" as const].sort()]);
     expect(await db.payRun.findUniqueOrThrow({ where: { id: runId } })).toMatchObject({ state: "stopped", why: "The bank is closed." });
   });
 
@@ -339,6 +395,14 @@ describe("an answer that comes later", () => {
     for (const said of [{ sent: "other" }, { refused: "bank" }, { short: true }] as const) expect(await settle(id, said)).toBe("kept");
     expect(await db.payout.findUniqueOrThrow({ where: { id } })).toMatchObject({ state: "sent", providerId: "co" });
     expect([await calls(id), await books.accounts()]).toEqual([["send asking", "send refused:bank", "send sent:co", "send sent:other", "send short", "send unsure"], accounts]);
+  });
+
+  it.each<[Said, "sent" | "failed"]>([[{ sent: "co" }, "sent"], [{ refused: "bank" }, "failed"], [{ short: true }, "failed"]])("is the same answer when %p comes a second time, and is kept once", async (said, became) => {
+    await agreed([await payee(), 3000]);
+    const { id } = await db.payout.findFirstOrThrow();
+    await asRequest(db, () => setAside(id, at(PAYDAY)));
+    expect([await settle(id, said), await settle(id, said)]).toEqual([became, became]);
+    expect(await calls(id)).toHaveLength(2);
   });
 
   it("isn't taken when it has the number of another payout", async () => {

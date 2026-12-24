@@ -5,7 +5,7 @@ import { monthOf } from "../calendar.ts";
 import { DOUBT_MS, doubtsPaid, lastSearch, movesTo, movesWritten, notFound, stillWritten, type Asked, type Written } from "../looks.ts";
 import type { Found } from "../ports.ts";
 import { inLedger, openMonth, postEntry, type LedgerTx } from "./ledger.ts";
-import { callsOf, holdPayout, movePayout, noteCall } from "./payday.ts";
+import { callsOf, dropWays, holdPayout, movePayout, noteCall } from "./payday.ts";
 import { markWay } from "./ways.ts";
 
 // What the provider says became of a payout after it was sent, and what that changes. It is asked between transactions, in `payday.ts`
@@ -53,29 +53,30 @@ export const keepLook = (id: string, found: Found, clock: Clock = systemClock): 
   const payout = await holdPayout(tx, id), { state, userId, wayId, providerId } = payout, now = new Date(clock.epochMs());
   if (!isAsked(state) || !userId) return "same";
   const note = (answer: string) => noteCall(tx, id, "find", answer, now);
-  /** A bank or a wallet that is to blame isn't used again. A way that is gone was deleted with its account. */
-  const move = async (to: readonly Asked[], number: string | null, reason: string) => {
-    await movePayout(tx, payout, to, { providerId: number, reason, now });
-    if ((to.at(-1) === "failed" || to.at(-1) === "returned") && (reason === "bank" || reason === "wallet")) await markWay(tx, wayId, { refusedAt: now });
+  /** It stays where it is, and that may be all there is to know: then a bank or wallet nobody needs any more goes. */
+  const stays = async (looked: Looked) => {
+    await dropWays(tx, userId, now);
+    return looked;
   };
 
   if ("down" in found) {
     await note("down");
-    return "down";
+    return stays("down");
   }
   const calls = await callsOf(tx, id);
   if ("none" in found) {
     const { lost } = notFound(calls, now);
     await note("none");
     if (state !== "sending") return "same";
-    if (!lost) return "none";
-    await move(["failed"], null, lost);
+    if (!lost) return stays("none");
+    // The reason is the last one heard. It was about a second try, so it marks no bank or wallet.
+    await movePayout(tx, payout, ["failed"], { providerId: null, reason: lost, now });
     return "moved";
   }
   if (await tx.payout.count({ where: { providerId: found.id, id: { not: id } } })) {
     await note("another:" + found.id);
     console.error(`Payout ${id} was found with the number of another one`);
-    return "odd";
+    return stays("odd");
   }
   // Its own number is written once. Another one for the same key is kept here, before the answer, so that the answer is the last row.
   if (providerId && providerId !== found.id && !calls.some(({ answer }) => answer === "number:" + found.id)) await note("number:" + found.id);
@@ -88,7 +89,10 @@ export const keepLook = (id: string, found: Found, clock: Clock = systemClock): 
     await postEntry(tx, { key: cost, period: await openMonth(tx, monthOf(now.getTime())), kind: "payout_cost", lines: [["platform:costs", BigInt(found.feeCents)], ["coinflow:held", -BigInt(found.feeCents)]] });
   }
   const moves = movesTo(state, found.status);
-  await move(moves, found.id, found.reason ?? "other");
+  const reason = found.reason ?? "other", ended = moves.at(-1);
+  await movePayout(tx, payout, moves, { providerId: found.id, reason, now });
+  // A bank or a wallet that is to blame isn't used again. A way that is gone was deleted with its account.
+  if ((ended === "failed" || ended === "returned") && (reason === "bank" || reason === "wallet")) await markWay(tx, wayId, { refusedAt: now });
   return moves.length ? "moved" : "same";
 });
 
@@ -131,15 +135,17 @@ export async function standsAt(id: string, tx: LedgerTx = prisma()): Promise<Sta
   return payout?.userId && isAsked(payout.state) ? { state: payout.state, turn: payout.turn, search: lastSearch(await callsOf(tx, id))?.answer ?? "none" } : null;
 }
 
-/** What the provider wrote: its own number for the payout comes with all but `never-sent`. */
+/** What the provider wrote: its own number for the payout comes with all but `never-sent`. For a payout that has one, it is that number or another one the search gave for it. */
 export interface WrittenAnswer { payoutId: string; said: Written; number: string | null }
 /** Why it can't be entered now, or null. For the one who asks, and again with the yes. A return can be entered for a `paid` one at any time, because the search may never show it. */
 export async function writtenProblem(tx: LedgerTx, { payoutId, said, number }: WrittenAnswer, clock: Clock = systemClock): Promise<WrittenProblem | null> {
-  const payout = await tx.payout.findUnique({ where: { id: payoutId }, select: { state: true, userId: true } });
+  const payout = await tx.payout.findUnique({ where: { id: payoutId }, select: { state: true, userId: true, providerId: true } });
   if (!payout?.userId || !isAsked(payout.state) || !movesWritten(payout.state, said)) return "state";
   if (!(payout.state === "paid" && said === "came-back") && !(await unexplained(clock, payoutId, tx)).length) return "early";
   if (said === "never-sent") return null;
-  return !number || !/^\S{1,200}$/.test(number) || await tx.payout.count({ where: { providerId: number, id: { not: payoutId } } }) ? "number" : null;
+  if (!number || !/^\S{1,200}$/.test(number) || await tx.payout.count({ where: { providerId: number, id: { not: payoutId } } })) return "number";
+  // An answer about a number we never saw for this payout is about something else.
+  return payout.providerId && payout.providerId !== number && !(await callsOf(tx, payoutId)).some(({ answer }) => answer === "number:" + number) ? "number" : null;
 }
 
 /** The search has to be asked right before each press, so this is how old its answer may be. */

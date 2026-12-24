@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { doubtsPaid, notFound, stillWritten, type Call } from "../../../src/features/money/looks.ts";
+import { doubtsPaid, mayGoAgain, notFound, stillWritten, type Call } from "../../../src/features/money/looks.ts";
 
 // A payout the provider doesn't find, by what it was asked and answered before. `15.5` is half past three in the afternoon of the first day.
 
@@ -12,7 +12,8 @@ describe("a payout the provider doesn't find", () => {
     ["waits half an hour before a second try", first(), 0.49, false, null],
     ["may go again after that", first([0, "send", "unsure"]), 0.5, true, null],
     ["waits as long after each try", first([1, "send", "asking"]), 1.4, false, null],
-    ["may go again until a day after the first try", first([1, "send", "asking"]), 23.9, true, null],
+    ["may go again until 23 hours after the first try", first([1, "send", "asking"]), 22.9, true, null],
+    ["may not after that, however short ago the last one was", first([22, "send", "asking"]), 23, false, null],
     ["isn't lost until a day after the last one", first([23, "send", "asking"], [23, "send", "unsure"]), 46.9, false, null],
     ["is lost then", first([23, "send", "asking"], [23, "send", "unsure"]), 47, false, "not-sent"],
     ["is lost after a day in which there was no answer to a look, once there is one", first([1, "find", "down"], [23, "find", "down"]), 24, false, "not-sent"],
@@ -25,6 +26,13 @@ describe("a payout the provider doesn't find", () => {
     ["is left alone when nobody wrote down a try", [], 500, false, null],
   ])("%s", (_, asked, hours, mayTry, lost) => {
     expect(notFound(asked, at(hours))).toEqual({ mayTry, lost });
+  });
+
+  it("may still go again while it only waits for the half hour, and never once anything ended that", () => {
+    expect(mayGoAgain(first(), at(0.1))).toBe(true);
+    for (const [hours, ...more] of [[23], [1, [1, "send", "seen"]], [1, [1, "send", "short"]], [1, [1, "find", "another:co"]]] as [number, ...[number, Call["what"], string][]][])
+      expect(mayGoAgain(first(...more), at(hours))).toBe(false);
+    expect(mayGoAgain([], at(1))).toBe(false);
   });
 });
 
@@ -50,6 +58,7 @@ describe("one that is paid", () => {
     ["is in doubt after that", stuck([3, "find", "down"], [4, "find", "number:co"]), 14 * DAY + 3, true],
     ["is counted from the last other answer", stuck([DAY, "find", "sent"], [2 * DAY, "find", "stuck"]), 15 * DAY, false],
     ["is fine once it was written that it arrived", stuck(arrived), 60 * DAY, false],
+    ["is in doubt when that was written before it was stuck", first([1, "find", "sent"], [15 * DAY, "written", "arrived sent co"], [16 * DAY, "find", "stuck"]), 16 * DAY, true],
     ["stays so while the search goes on as it did", stuck(arrived, [16 * DAY, "find", "stuck"], [17 * DAY, "find", "down"]), 60 * DAY, false],
     ["is in doubt again when the search says something else", stuck(arrived, [16 * DAY, "find", "sent"]), 16 * DAY, true],
     ["and also when that is stuck once more", stuck(arrived, [16 * DAY, "find", "sent"], [17 * DAY, "find", "stuck"]), 17 * DAY, true],

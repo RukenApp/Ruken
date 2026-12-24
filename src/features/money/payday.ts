@@ -3,8 +3,8 @@ import type { AppRoot } from "../../lib/server/root.ts";
 import { payoutsOf, taxFormsOf } from "./adapters.ts";
 import { within } from "./daily.ts";
 import type { Down, Payouts } from "./ports.ts";
-import { keepLook, payoutsOut, standsAt, WrittenRefused, type Stands } from "./store/looks.ts";
-import { markRefused, notChecked, PaydayRefused, payoutsDue, setAside, settlePayout, tryAgain, type ToSend } from "./store/payday.ts";
+import { keepLook, payoutsOut, standsAt, unexplained, WrittenRefused, type Stands } from "./store/looks.ts";
+import { endHour, listsToEnd, MOST_REFUSED, notChecked, PaydayRefused, payoutsDue, RUN_MS, setAside, settlePayout, tryAgain, type ToSend } from "./store/payday.ts";
 import { askAgain } from "./ways.ts";
 
 // What payday asks the provider: before a list, and once an hour to send what two people agreed to and to see what became of it. Call none of it inside a transaction.
@@ -24,13 +24,15 @@ export async function askForPayday(root: Pick<AppRoot, "auth">, clock: Clock = s
   return { readyCents: held.readyCents, heardAt: new Date(clock.epochMs()), notAsked };
 }
 
-/** What one hour sends at most, and after how long it begins nothing more. */
-const MOST = 100, RUN_MS = 8 * 60_000;
+/** What one hour sends at most. */
+const MOST = 100;
+/** The last two minutes of an hour are for the looks, so there are some also when a hundred are due. */
+const SEND_MS = RUN_MS - 2 * 60_000;
 /** After this many in a row with no clear answer the provider isn't there, and asking on would only leave more people waiting. */
 const MOST_UNCLEAR = 3;
-/** After this many refusals with nothing sent in between, what we ask is more likely wrong than all of these people's banks. */
-const MOST_REFUSED = 5;
 
+/** Whether nothing went wrong but with one payout or another. */
+const onlyErrors = (failed: readonly string[]) => failed.every(why => why === "errors");
 const nameOf = (error: unknown) => error instanceof Error ? error.name : "unknown";
 
 /** The one call that sends money. What is sent was written down before it, and its answer is written down after it. */
@@ -46,18 +48,30 @@ async function send(payouts: Payouts, id: string, what: ToSend, clock: Clock, ca
  * This only stops waiting: a real adapter must cancel its own call by then.
  *
  * `failed` says what a person should look at: `errors` of ours, `short` when the provider holds too little, `silent` when it gave no
- * clear answer three times in a row, `refused` when it refused five in a row, `odd` when an answer can't be right, as a key it had before that we never
- * used or another payout's number, and `time` when the hour's run was over first. Each of those but `errors` ends this at once. Only `payHour()` calls it.
+ * clear answer three times in a row, `refused` when it refused five in a row or everyone it was asked about for one reason, `odd` when an answer can't be right, as a key it had before that we never
+ * used or another payout's number, and `time` when its part of the hour was over first. Each of those but `errors` ends this at once. What was refused is only
+ * weighed once the hour is over, and so is whether a list has ended: `endHour()`. Only `payHour()` calls it.
  */
 export async function sendNext(root: Pick<AppRoot, "auth">, clock: Clock = systemClock, payouts = payoutsOf(root), callMs?: number) {
   if (payouts.name === "off") return { idle: true as const };
-  const until = clock.epochMs() + RUN_MS, did = { sent: 0, refused: 0, unsure: 0, leftOut: 0, errors: 0, left: 0 }, failed: string[] = [];
-  // The refusals since the last one that was sent, and those from before it.
-  const inRow: string[] = [], alone: string[] = [];
-  let asked = 0, unclear = 0;
+  const until = clock.epochMs() + SEND_MS, did = { sent: 0, refused: 0, unsure: 0, leftOut: 0, errors: 0, left: 0 }, failed: string[] = [];
+  const asked: string[] = [];
+  let inRow = 0, unclear = 0, ours = 0;
+  const endLists = async () => {
+    for (const run of await listsToEnd(asked)) {
+      try {
+        // Before anything was sent, all of them are from a run that stopped half way and told nobody.
+        ours += (await endHour(run, clock)).filter(id => !asked.length || asked.includes(id)).length;
+      } catch (error) {
+        did.errors++;
+        console.error(`What the hour did to list ${run} wasn't kept: ${nameOf(error)}`);
+      }
+    }
+  };
+  await endLists();
   for (const id of await payoutsDue(clock)) {
     // Only those the provider is asked about count, so people who have to wait never take the place of those behind them.
-    if (asked === MOST) break;
+    if (asked.length === MOST) break;
     if (clock.epochMs() >= until) {
       failed.push("time");
       break;
@@ -69,18 +83,18 @@ export async function sendNext(root: Pick<AppRoot, "auth">, clock: Clock = syste
         did.leftOut++;
         continue;
       }
-      asked++;
+      asked.push(id);
       // An answer that couldn't be written down is no clear answer either.
       unclear++;
       const { said, became } = await send(payouts, id, next, clock, callMs);
       if (became !== "kept") unclear = 0;
       if (became === "sent") {
         did.sent++;
-        alone.push(...inRow.splice(0));
+        inRow = 0;
       } else if (became === "failed") did.refused++;
       else did.unsure++;
       if ("short" in said) failed.push("short");
-      else if (became === "failed" && inRow.push(id) === MOST_REFUSED) failed.push("refused");
+      else if (became === "failed" && ++inRow === MOST_REFUSED) failed.push("refused");
       else if (became === "kept" && !("unsure" in said)) failed.push("odd");
     } catch (error) {
       did.errors++;
@@ -90,14 +104,9 @@ export async function sendNext(root: Pick<AppRoot, "auth">, clock: Clock = syste
     // Too little for this one is too little for the next, and a provider that isn't there won't be in a second.
     if (failed.length) break;
   }
-  if (inRow.length < MOST_REFUSED) alone.push(...inRow);
-  else console.error(`${inRow.length} payouts in a row were refused, so none of their banks and wallets was marked`);
-  for (const id of alone) {
-    await markRefused(id).catch((error: unknown) => {
-      did.errors++;
-      console.error(`What payout ${id} was refused for wasn't marked: ${nameOf(error)}`);
-    });
-  }
+  if (asked.length) await endLists();
+  if (ours) console.error(`Refusals that are likelier our mistake than their banks: ${ours}`);
+  if (ours && !failed.includes("refused")) failed.push("refused");
   if (did.unsure) console.error(`Payouts with no answer to go by this hour: ${did.unsure}`);
   did.left = (await payoutsDue(clock)).length;
   if (did.errors) failed.push("errors");
@@ -106,8 +115,9 @@ export async function sendNext(root: Pick<AppRoot, "auth">, clock: Clock = syste
 
 /**
  * Asks what became of each payout that is `sending` or `sent`, and writes it down. One the provider doesn't find may be sent again, with
- * the same key and so at most once, unless `mayTry` is false. `failed` holds `silent` after three in a row with no answer and `time`, which end it, and
- * `odd`, `short` and `errors` as in `sendNext()`. After any of these nothing is sent again this hour, but the looks go on.
+ * the same key and so at most once, unless `mayTry` is false. `failed` holds `silent` after three looks in a row with no answer and `time`, which end it, and
+ * `odd`, `short` and `errors` as in `sendNext()`, and `silent` too after three second tries in a row with no clear answer. After any of these but `errors` nothing is sent
+ * again this hour, and the looks go on: what goes wrong with one payout holds up no other.
  */
 export async function lookUpPayouts(
   root: Pick<AppRoot, "auth">, clock: Clock = systemClock, payouts = payoutsOf(root),
@@ -133,7 +143,7 @@ export async function lookUpPayouts(
         failed.add("silent");
         break;
       }
-      const again = looked === "none" && mayTry && !failed.size && unclear < MOST_UNCLEAR && await tryAgain(id, clock);
+      const again = looked === "none" && mayTry && onlyErrors([...failed]) && await tryAgain(id, clock);
       if (!again) continue;
       did.tried++;
       unclear++;
@@ -147,6 +157,7 @@ export async function lookUpPayouts(
       failed.add("errors");
       console.error(`Payout ${id} wasn't looked up: ${nameOf(error)}`);
     }
+    if (unclear === MOST_UNCLEAR) failed.add("silent");
   }
   if (did.left) console.error(`Payouts nobody asked about this hour: ${did.left}`);
   return { did, failed: [...failed] };
@@ -154,7 +165,8 @@ export async function lookUpPayouts(
 
 /**
  * One hour of payday, in eight minutes: new payouts first, so one nobody can explain never holds up the rest, and then what became of
- * the others. When sending stopped for anything a person should look at, nothing is sent a second time either. Only `/jobs/payouts` calls this.
+ * the others, for which two of them are kept. When sending stopped for anything a person should look at, nothing is sent a second time either.
+ * `unexplained` is how many wait for the provider's written answer, which is no failure of the hour. Only `/jobs/payouts` calls this.
  */
 export async function payHour(root: Pick<AppRoot, "auth">, clock: Clock = systemClock, payouts = payoutsOf(root), callMs?: number) {
   if (payouts.name === "off") return { idle: true as const };
@@ -164,8 +176,10 @@ export async function payHour(root: Pick<AppRoot, "auth">, clock: Clock = system
     return { did: null, failed: ["errors"] };
   });
   const stopped = sent.failed ?? [];
-  const looks = await lookUpPayouts(root, clock, payouts, { callMs, until, mayTry: !stopped.length });
-  return { did: { sends: sent.did ?? null, looks: looks.did ?? null }, failed: [...stopped, ...(looks.failed ?? []).map(why => "look-" + why)] };
+  const looks = await lookUpPayouts(root, clock, payouts, { callMs, until, mayTry: !!sent.did && onlyErrors(stopped) });
+  const { length: waiting } = await unexplained(clock);
+  if (waiting) console.error(`Payouts nobody can explain: ${waiting}`);
+  return { did: { sends: sent.did ?? null, looks: looks.did ?? null, unexplained: waiting }, failed: [...stopped, ...(looks.failed ?? []).map(why => "look-" + why)] };
 }
 
 /**

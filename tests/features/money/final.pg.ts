@@ -7,7 +7,7 @@ import type { Payouts, Takings } from "../../../src/features/money/ports.ts";
 import { FIX_ASK, ODD_MONEY } from "../../../src/features/money/store/fixes.ts";
 import { postPayments, postRefunds } from "../../../src/features/money/store/incoming.ts";
 import { inLedger, postEntry } from "../../../src/features/money/store/ledger.ts";
-import { closeMonths, poolOf } from "../../../src/features/money/store/months.ts";
+import { closeMonths, poolOf, type Difference } from "../../../src/features/money/store/months.ts";
 import { finalProblem, makeFinal, readStatement } from "../../../src/features/money/store/statements.ts";
 import type { PayoutState } from "../../../src/lib/server/generated/prisma/client.ts";
 import { asRequest, booksIn, moneyDay, stoppingAt, takingsSaying } from "../../support/books.ts";
@@ -39,13 +39,16 @@ interface Says {
   /** What the provider's list is, made from the right one. */
   report?: (right: Report) => Report | { down: true };
   held?: Payouts["held"];
+  /** A payment's fee, when an answer for each id isn't enough. */
+  asks?: Takings["costs"];
+  clock?: TestClock;
 }
 /** Checks a month with a provider that holds so many cents more than our books, once what is new is posted. */
-async function check(more = 0, { now = NOW, month = MARCH, costs, report = right => right, held }: Says = {}) {
+async function check(more = 0, { now = NOW, month = MARCH, costs, report = right => right, held, asks, clock = new TestClock(now) }: Says = {}) {
   const right = takingsOf(root);
   return asRequest(db, () => checkMonth(root, month, "staff", {
-    clock: new TestClock(now),
-    takings: { ...takingsSaying(costs), report: async asked => report(await right.report(asked) as Report) },
+    clock,
+    takings: { ...takingsSaying(costs), ...(asks && { costs: asks }), report: async asked => report(await right.report(asked) as Report) },
     payouts: { held: held ?? (async () => ({ readyCents: await heldNow() + more, comingCents: 0, owedCents: 0 })) },
   }));
 }
@@ -101,6 +104,37 @@ describe("checking a month", () => {
     expect(await db.monthCheck.count()).toBe(0);
   });
 
+  it("says nothing while the provider gave no answer about a payment, or there was no time to ask", async () => {
+    const { userId } = await member();
+    await post();
+    await close();
+    for (let n = 0; n < 200; n++) await books.charge("2027-04-09T18:00:00Z", { userId });
+    // The provider holds $1,880 for these, and $500 is missing. Their price, $1,998, would excuse all of the $1,380 that is left.
+    expect(await check(138_000, { asks: () => Promise.reject(new Error("down")) })).toEqual({ problem: "down" });
+    // The first answer takes longer than a check may.
+    const clock = new TestClock(NOW), right = takingsSaying();
+    expect(await check(0, { clock, asks: async paid => { clock.advance(61_000); return right.costs(paid); } })).toEqual({ problem: "down" });
+    expect([await db.monthCheck.count(), await db.moneyIn.count()]).toEqual([0, 2]);
+    expect(await differs(-50_000)).toEqual([{ what: "held", ours: 188_940, theirs: 138_940 }]);
+  }, 60_000);
+
+  it("is as old as what it read, also when it waited for the ledger", async () => {
+    await member();
+    await post();
+    await close();
+    const clock = new TestClock(NOW), done = Promise.withResolvers<void>();
+    let checking!: Promise<unknown>;
+    await asRequest(db, () => inLedger(async () => {
+      checking = check(0, { clock, held: async () => {
+        setTimeout(() => { clock.advance(60_000); done.resolve(); }, 100);
+        return { readyCents: 940, comingCents: 0, owedCents: 0 };
+      } });
+      await done.promise;
+    }));
+    expect(await checking).toMatchObject({ agrees: true });
+    expect(await db.monthCheck.findFirst()).toMatchObject({ at: new Date("2027-04-10T18:01:00Z") });
+  });
+
   it("finds what is on one list only, twice on one, or of another amount, whichever month it was posted in", async () => {
     const [one, two, three] = [(await member()).id, (await member("2027-03-06")).id, (await member("2027-03-07")).id].map(id => "pay-" + id) as [string, string, string];
     await books.refund(three.slice(4), "2027-03-20T12:00:00Z");
@@ -113,12 +147,12 @@ describe("checking a month", () => {
       ...right.filter(({ id, kind }) => id !== one && id !== late && kind !== "refund").map(row => row.id === two ? { ...row, cents: 998 } : row),
       right.find(({ id, kind }) => id === three && kind === "payment")!, { id: "theirs", kind: "dispute", cents: 499 }, { id: april, kind: "payment", cents: 999 },
     ] });
-    const payment = { what: "payment" };
-    expect(found.toSorted((a, b) => JSON.stringify(a) < JSON.stringify(b) ? -1 : 1)).toEqual([
+    const payment = { what: "payment" as const }, inOrder = (all: Difference[]) => all.toSorted((a, b) => JSON.stringify(a) < JSON.stringify(b) ? -1 : 1);
+    expect(inOrder(found)).toEqual(inOrder([
       { ...payment, id: one, ours: 999, theirs: null }, { ...payment, id: late, ours: 999, theirs: null }, { ...payment, id: two, ours: 999, theirs: 998 },
       { ...payment, id: three, ours: 999, theirs: 1998 }, { ...payment, id: april, ours: null, theirs: 999 },
       { what: "refund", id: three, ours: 999, theirs: null }, { what: "dispute", id: "theirs", ours: null, theirs: 499 },
-    ].toSorted((a, b) => JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
+    ]));
     expect(await db.monthCheck.findFirst({ where: { agrees: false } })).toMatchObject({ differences: found });
   });
 
@@ -141,6 +175,16 @@ describe("checking a month", () => {
     for (const more of [-1, 1000]) expect(await differs(more, soon)).toEqual([{ what: "held", ours: 940, theirs: 940 + more }]);
     expect(await differs(0, says("2027-04-12T18:00:00Z"))).toEqual([{ what: "late_payment", id: waits, cents: 999 }]);
     expect(await db.monthCheck.findFirst({ orderBy: { at: "asc" } })).toMatchObject({ waitingCents: 999n });
+  });
+
+  it("lets one payment that came as two excuse nothing, as only one of them is money", async () => {
+    const maker = await books.person(), sale = await books.sale(await books.game(maker), maker, "2027-03-06T18:00:00Z");
+    await member();
+    await post();
+    await close();
+    await books.charge("2027-03-28T18:00:00Z", { paymentId: "pay-" + sale });
+    expect(await found()).toMatchObject({ agrees: true, waitingPayments: [], waitingCents: 0 });
+    expect(await heldDiffers(1)).toBe(true);
   });
 
   it("knows a payment whose fee was its whole price, which has no entry", async () => {
@@ -174,14 +218,35 @@ describe("checking a month", () => {
     const says: Says = { costs: { ["pay-" + id]: { feeCents: 59, taxCents: 0 } }, report: right => [
       ...right.filter(row => row.id !== "pay-" + sale || row.cents === 499).map(row => row.kind === "refund" ? { ...row, cents: 998 } : row), { id: "dp", kind: "dispute", cents: 499 },
     ] };
-    expect(await found(5, says)).toMatchObject({ waitingPayments: [{ id: "pay-" + sale, cents: 999 }], differences: [
+    expect(await found(5, says)).toMatchObject({ waitingPayments: [], differences: [
       { what: "payment", id: "pay-" + sale, ours: 1498, theirs: 499 }, { what: "refund", id: "pay-" + id, ours: 999, theirs: 998 },
       { what: "dispute", id: "dp", ours: null, theirs: 499 }, { what: "late_refund", id: "pay-" + id, cents: 999 },
+      { what: "held", ours: 1395, theirs: 1400 },
     ] });
-    const at = new Date(NOW), ask = { kind: FIX_ASK, subjectKind: ODD_MONEY, why: "Settled.", askedById: maker, askedAt: at, answer: "yes" as const, answeredById: maker, answeredAt: at };
+    const at = new Date(NOW), ask = { kind: FIX_ASK, subjectKind: ODD_MONEY, why: "Settled.", askedById: maker, askedAt: at, answer: "yes" as const, answeredById: await books.person(), answeredAt: at };
     await db.staffAsk.createMany({ data: [twice, "refund-" + id, "dp"].map(subjectId => ({ ...ask, subjectId })) });
     expect(await found(0, says)).toMatchObject({ agrees: true, waitingPayments: [], waitingRefunds: [] });
     expect(await differs(5, says)).toEqual([{ what: "held", ours: 1395, theirs: 1400 }]);
+    // The sale it came with is in the books, so that one is still looked for, with its own price.
+    const lists = (cents?: number): Says => ({ ...says, report: right => (says.report!(right) as Report).flatMap(row => row.id !== "pay-" + sale ? row : cents ? { ...row, cents } : []) });
+    expect(await differs(0, lists())).toEqual([{ what: "payment", id: "pay-" + sale, ours: 499, theirs: null }]);
+    expect(await differs(0, lists(1498))).toEqual([{ what: "payment", id: "pay-" + sale, ours: 499, theirs: 1498 }]);
+    // Without an answer about what is settled, the month can still be checked.
+    expect(await found(0, { ...says, asks: () => Promise.reject(new Error("down")) })).toMatchObject({ agrees: true });
+  });
+
+  it("counts what giving a payment back cost only once the provider said it", async () => {
+    const { id } = await member();
+    await post();
+    await close();
+    await books.refund(id, "2027-04-09T18:00:00Z");
+    const says = (refundFeeCents?: number): Says => ({ costs: { ["pay-" + id]: { feeCents: 59, taxCents: 0, ...(refundFeeCents && { refundFeeCents }) } } });
+    // The provider took 15 cents for it.
+    expect(await heldDiffers(-1014, says())).toBe(true);
+    // It says so, and the refund still can't be posted: something else has its key.
+    await books.stranger("2027-04", { idempotencyKey: `refund:refund-${id}:fee` });
+    expect(await found(-1014, says(15))).toMatchObject({ agrees: true, waitingBackCents: 1014, waitingRefunds: [{ id: "pay-" + id, cents: 999 }] });
+    expect(await heldDiffers(-999, says(15))).toBe(true);
   });
 
   it("takes off what the provider will still bill, and adds what is on its way in", async () => {
@@ -221,7 +286,7 @@ describe("payouts nobody is sure of, in a check", () => {
   it("lets one sent two days ago explain its whole amount with a fee, and nothing else", async () => {
     await payout("old", 186_200, "sending");
     expect(await found()).toMatchObject({ agrees: true, gone: [] });
-    for (const more of [-186_200, -186_210, -186_225]) expect(await found(more)).toMatchObject({ agrees: true, gone: ["old"] });
+    for (const more of [-186_200, -186_210, -186_225]) expect(await found(more)).toMatchObject({ agrees: true, gone: ["old"], goneCents: -more, backCents: 0 });
     expect(await db.monthCheck.findFirst({ where: { goneCents: { gt: 0 } }, orderBy: { goneCents: "desc" } })).toMatchObject({ goneCents: 186_225n, backCents: 0n, agrees: true });
     // $500 is missing, and then a cent too few, a cent too many, and more than there should be.
     for (const more of [-50_000, -186_199, -186_226, 1]) expect(await differs(more)).toEqual([{ what: "held", ours: 915, theirs: 915 + more }]);
@@ -239,7 +304,7 @@ describe("payouts nobody is sure of, in a check", () => {
     await payout("stuck", 5000, "paid", { said: ["paid", "stuck", "down", "asking"] });
     await cost("stuck", 20n);
     expect(await found()).toMatchObject({ agrees: true, back: [] });
-    for (const more of [5000, 5020]) expect(await found(more)).toMatchObject({ agrees: true, back: ["stuck"] });
+    for (const more of [5000, 5020]) expect(await found(more)).toMatchObject({ agrees: true, back: ["stuck"], backCents: more, goneCents: 0 });
     for (const more of [4999, 5010, 5021, -1]) expect(await heldDiffers(more)).toBe(true);
     expect(await db.monthCheck.findFirst({ where: { backCents: { gt: 0 } }, orderBy: { backCents: "asc" } })).toMatchObject({ backCents: 5000n, goneCents: 0n });
   });
@@ -248,12 +313,12 @@ describe("payouts nobody is sure of, in a check", () => {
     await payout("paid", 5000, "paid", { said: ["stuck", "paid"] });
     await payout("failed", 6000, "failed", { said: ["stuck"] });
     for (const more of [5000, 6000]) expect(await heldDiffers(more)).toBe(true);
-    for (let n = 0; n < 11; n++) {
+    for (let n = 0; n < 4; n++) {
       await payout("old" + n, 7000 + 100 * n, "sending");
-      // The tenth is still few enough.
-      if (n === 9) expect(await found(-7300)).toMatchObject({ agrees: true, gone: ["old3"] });
+      // The third is still few enough.
+      if (n === 2) expect(await found(-7100)).toMatchObject({ agrees: true, gone: ["old1"] });
     }
-    expect([await heldDiffers(-7300), await heldDiffers(0)]).toEqual([true, false]);
+    expect([await heldDiffers(-7100), await heldDiffers(0)]).toEqual([true, false]);
   });
 });
 
@@ -390,8 +455,8 @@ describe("making a month final", () => {
       if (!done) await nothing();
       expect(done ? stops : ++stops).toBeLessThan(12);
     }
-    // The fan's line, the run, its shares, the pool's entry, the statement and what the maker is owed.
-    expect([stops, await stateOf()]).toEqual([6, "final"]);
+    // The fan's line, the run, its shares, the statement, and the pool's entry and what the maker is owed, each with its lines.
+    expect([stops, await stateOf()]).toEqual([8, "final"]);
   });
 
   it("keeps none of it when what comes after it in the same transaction fails", async () => {
