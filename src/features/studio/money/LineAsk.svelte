@@ -36,7 +36,7 @@
 
 <Card open look="solid" title={about.held ? w.held : w.title} {busy} holdsWords={!!says.trim()} {onclose}>
   <p class="about"><span>{about.title}</span>{#if about.amount}<strong>{about.amount}</strong>{/if}</p>
-  <TextArea label={w.label} hint={w.line} placeholder={w.hint} most={QUESTION_LONGEST} disabled={busy} focusNow bind:value={says} oninput={() => outcome = ""} />
+  <TextArea label={w.label} hint={w.line} placeholder={w.hint} most={QUESTION_LONGEST} disabled={busy} bind:value={says} oninput={() => outcome = ""} />
   {#snippet actions()}
     {#if problem}<FieldError text={problem} />{/if}
     {#if outcome === "gone"}<Button wide onclick={() => visit(signInTo(about.held ? HOME : HOME + "/statements/" + about.statement))}>{words.common.signIn}</Button>

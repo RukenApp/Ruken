@@ -106,7 +106,7 @@ test("says who paid only after a why, and at once when there is a dispute", asyn
   await expect(gate).toHaveCount(0);
   await open(page, "PaymentPage a dispute to answer");
   await expect(gate).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "tomtom" })).toHaveAttribute("href", "/staff/accounts/tomtom");
+  await expect(page.getByRole("link", { name: "tomtom" })).toHaveAttribute("href", "/staff/accounts/" + "tomtom".padEnd(24, "0"));
   await expect(page.getByRole("link", { name: "Open the dispute" })).toHaveAttribute("href", "/staff/money/disputes/one");
   await expect(page.locator("[data-part=ruken]")).toContainText("waits on the dispute");
   await open(page, "PaymentPage a dispute read only");

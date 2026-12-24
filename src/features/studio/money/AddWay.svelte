@@ -9,7 +9,7 @@
   import FieldError from "../../../lib/ui/FieldError.svelte";
   import Icon from "../../../lib/ui/Icon.svelte";
   import TextArea from "../../../lib/ui/TextArea.svelte";
-  import { giveLostFocus } from "../../../lib/ui/give-focus.ts";
+  import { giveFocus, giveLostFocus } from "../../../lib/ui/give-focus.ts";
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickMoneyWords } from "../../../lib/words/money/index.ts";
   import { ask, HOME, inTheWay, payday, reasonOf, signInTo, type Said, type Standing } from "./ask.ts";
@@ -49,7 +49,8 @@
   const top = () => step === "twice" ? yours : heading;
   function show(next: Step) {
     step = next;
-    void giveLostFocus(top);
+    // Safari gives a pressed button no focus, so the title has it from the wait before this step.
+    void giveLostFocus(top).then(() => { if (document.activeElement === heading) giveFocus(top()); });
   }
   function pick(id: string) {
     isWallet = id === "wallet";

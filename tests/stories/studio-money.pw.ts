@@ -14,7 +14,7 @@ const STATE: Record<string, [state: string, pay: string | null]> = {
   "only an ask, answered": ["nothing", null], "asks, one of them answered": ["coming", "ready"], "sent, and not there after its payday": ["owed", "nothing"], "paid, but for a part that is held": ["owed", "nothing"], "paid, but for a part that went back": ["owed", "nothing"],
   "suspended, nothing yet": ["nothing", "suspended"], "under-18, while payday is paused": ["paused", "under-18"],
   "under-18, nothing yet": ["nothing", "nothing"], "shares asked": ["coming", "ready"], "shares that start next month": ["coming", "ready"], "two studios, long names and ten people": ["coming", "ready"],
-  "nothing yet, with a link for fans": ["nothing", "nothing"], "with fans": ["coming", "ready"], "with fans, and a share in someone else's studio": ["coming", "ready"],
+  "one statement is missing": ["coming", "ready"], "nothing yet, with a link for fans": ["nothing", "nothing"], "with fans": ["coming", "ready"], "with fans, and a share in someone else's studio": ["coming", "ready"],
 };
 const PAY = ["suspended", "in-flight", "owes", "under-18", "no-way", "bank-no", "confirm", "checking", "check-no", "tax", "next-time", "small", "pay-no"];
 
@@ -109,7 +109,7 @@ test("an ask that was answered no longer stands first", async ({ page }) => {
 test("has the link for fans under the maker's own studio, and nowhere without one", async ({ page }) => {
   const card = page.locator("[data-fans]");
   await open(page, "with fans");
-  await expect(card).toContainText(/Fans you brought\s*4 · $8\.80 in November 2026/);
+  await expect(card).toContainText(/Fans you brought\s*4 · \$8\.80 in November 2026/);
   await expect(card.getByRole("heading", { level: 2, name: "Bring a fan" })).toBeVisible();
   // As drawn: how they're paid, the link, and then the statements.
   expect(await page.locator("[data-studio] h2").allTextContents()).toEqual(["Who gets a share", "How you're paid", "Bring a fan", "Statements"]);
@@ -176,7 +176,8 @@ test("shows the new shares beside the old ones until they start", async ({ page 
 test("asks about held money, but not while a question about it waits or once it is too late", async ({ page }) => {
   const held = page.locator("[data-held]"), ask = page.getByRole("button", { name: "Ask about $412.00", exact: true });
   await open(page, "held, and you can ask");
-  await ask.click();
+  // By key: Safari gives a clicked button no focus, so there it has none to get back.
+  await ask.press("Enter");
   const card = page.getByRole("dialog", { name: "Ask about this money" });
   await expect(card).toContainText("$412.00 waits while we look");
   await page.keyboard.press("Escape");

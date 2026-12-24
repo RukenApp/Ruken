@@ -127,7 +127,8 @@ test("sends a question once it has words, says why one wasn't kept, and gives th
   const card = page.getByRole("dialog", { name: "Ask about this line" }), send = card.getByRole("button", { name: "Send", exact: true });
   await button(page, "Ask about Tax and payment fees").click();
   await expect(card).toContainText(/Tax and payment fees\s*−\$40\.00/);
-  await expect(card.getByRole("textbox", { name: "Your question" })).toBeFocused();
+  // Like every card, it takes the focus itself, so no ring shows and no phone keyboard covers what it is about.
+  await expect(card).toBeFocused();
   await padReachesEverything(page);
   await checkAxe(page);
   await send.click();
@@ -140,7 +141,7 @@ test("sends a question once it has words, says why one wasn't kept, and gives th
   await send.click();
   await expect(card).toHaveCount(0);
   await expect(page.getByRole("status")).toContainText("Sent. A person answers in your Studio inbox.");
-  await expect(page.locator("h1")).toBeFocused();
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
 
   await button(page, "Ask about Bring a fan · 4 fans").click();
   await card.getByRole("textbox").fill("Which four?");
