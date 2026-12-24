@@ -264,7 +264,7 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **`settlePayout()` answers `kept` when nothing moved**, also for a payout that was settled meanwhile. A different number for one that has a number is then only in `PayoutCall`.
 - **H3's look-ups join `/jobs/payouts` after `sendNext()`**, and have what is left of the same 8 minutes. The one `.send(` in `payday.ts` has to serve the second tries too, because a test allows only one.
 - **A run ends when its last payout moves**, and that is written where it moves, in `movePayout()`, but for a first refusal, which waits for the end of the hour. `endIfLast()` says whether it is `done` or `stopped`. J's `finish()` asks it too when it leaves out someone who goes, so what was refused on the list is weighed there as well, and a list on which nothing was sent is `stopped`.
-- **I6's cash-out isn't sent yet.** `payoutsDue()` takes only `makers` runs, and `setAside()` and `settlePayout()` change nothing for a payout with no person.
+- **A payout with no person is Ruken's cash-out**, and the same three functions send it. What is different about it is under Unit I6.
 
 **What Unit H3 adds to sections 7.1, 7.4 and 7.5.**
 
@@ -294,7 +294,7 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **`It arrived` takes one that is `paid` and `stuck` off that list and moves no money.** It takes the same two people, codes, reason and number as `It came back`. It counts only against the `stuck` it was written about. When the search then says anything but `stuck` or `paid`, or `stuck` after that, the payout is back on the list at once, and `It arrived` can be entered again. One it calls `failed` or `returned` moves as the table says.
 - **`turn` is 0 for a payout whose money never came back.** `sentAt` is when it last went, `paidAt` and `endedAt` are empty again once it is on its way after all, and so is `reason`.
 - **Before a second list in the same month, I3 warns** that refusing the same people again marks their bank or wallet, however many they are, and says how many were refused on the first. It asks `find` about each of those people first, with `askAbout()`: one the provider has after all is then `sent`, and isn't on the new list. The list shows everyone with `pay-no` on top, as someone has to ask Coinflow about them.
-- **I6's cash-out isn't looked up**, and an answer to a send changes nothing for a payout with no person. `movePayout()` needs to be told where its money comes from.
+- **A cash-out is looked up like any other payout.** `movePayout()` takes its money from `platform:drawn` and brings it back there.
 
 **What Unit I1 adds to sections 1, 2.5 and 8.4.**
 
@@ -432,6 +432,26 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **`sent` has to be true.** When a phone's number may have changed hands, the code goes to the person's email, and waits for help when there is none. Today `sure()` answers `sent` for all three. E2 makes it say which, so the screen never says `The 6 numbers we texted` about an email, or about nothing at all. The answer goes only to someone who is signed in, and forgot-password goes on saying the same for everyone.
 - **The email says what the code is for.** It reads `Your code to choose a new password is …` now, and the same code also says it's you before a change to how you're paid. E2 changes the line so it is true for both.
 - **A wallet's own checksum catches most typing slips.** An address with both small and capital letters carries one in its letters (EIP-55), so E2 checks it on the server, before anything is saved, and a wrong one answers `address`. One written all in small letters or all in capitals has none and is taken, so it is still shown again in full. The check needs Keccak-256, which is not the SHA3-256 that Node and Workers have. E2 writes that small hash itself, with no new dependency, and tests it on the published values of both. The addresses in `ways.pg.ts` are made up and don't pass, so they change with it. The two in `scripts/seed-money.ts` are written all in small letters, so there is no checksum in them, and E2's form would take them.
+
+**What Unit I6 adds to sections 1, 7 and 8.4: Ruken's cash-out.**
+
+- **`rukenReady()` is the sum, and `rukenBooks()` reads all of it in one statement.** Each maker's account counts by itself and never below zero, so one who owes Ruken makes nobody else's money look free. A studio that lost money in an open month hides behind the others in that month's one account, so what it lost is put back into that account before the account counts.
+- **What others owe Ruken comes off Ruken's own part**: a maker below zero, also on a closed account, where the debt can stay for good, and a studio's loss in an open month. Ruken has put that money in already. Without this, what an open month earned could hide the debt, and that month can still lose it again.
+- **What is ready always leaves enough for Coinflow's fees**: the largest fee it ever took for one payout, once for this cash-out, once for each person who is owed, on a list or not, and once for each payout that was sent and has no fee in the books yet. Before the first fee that is `FIRST_FEE_CENTS` in `cash-out.ts`, a guess of one dollar. The page shows it as a line of the sum.
+- **The sum is worked out four times**: at the ask and before the yes with what Coinflow says it holds, inside the yes, and when the money is set aside. What Coinflow holds is also asked right before the send. With no answer nothing is sent that hour.
+- **Before the ask and before the yes, Coinflow is asked about each cash-out of the last 30 days that failed or came back, and about every payout with an odd answer, however old.** A cash-out it has after all is out of what is ready then, and an old odd answer can explain itself.
+- **An answer about another payout stops every cash-out**, for whichever payout it came, to a send or to a search, until a later search explains it. `oddPayouts()` names them, and the page links to each and says to write to Coinflow. The place and the sum are looked at first, so one that couldn't go anyway ends and doesn't wait for that.
+- **A cash-out goes last in the hour**, after everyone's pay, so it never holds that up. Whatever ends the hour early leaves the cash-out for the next one. When Coinflow doesn't say what it holds, the hour reports `cash-out-silent`, and second tries of makers' pay go on.
+- **When less is ready at the yes, or the owner chose another place, the yes says so and the ask is taken back.** When that comes out only at the send, the payout is `left_out` and the page says why. Between the two the page says that it won't go, and never that it goes out next.
+- **One person can stop it until it is sent**, with a reason and no numbers: whoever may ask or say yes. Turning payouts off is still the brake for everything at once. Once it is sent nobody can call it back.
+- **Another one can be asked for as soon as Coinflow has the one before**, on the page as on the server. While nobody knows whether it went, there is no other.
+- **Coinflow's fee for it is a cost of the month it is sent in.** The page has no estimate of it, because nobody knows the fee before it is sent, but it says that enough stays for it.
+- **Ruken's bank is the one that Coinflow has for Ruken itself**, under the name `ruken`, and no form of ours asks for it. A wallet is typed, and has to pass its own checksum. The two stand beside each other, and a cash-out names one of them. A new one of a kind ends only a cash-out that waits to go to the old one of that kind.
+- **A new place takes the owner's numbers once and a second person's yes.** That person reads the whole address, and so does the owner who asked. Everyone else who may see the money gets its last four. It is in the ask until that is answered and in `RukenWay`, and nowhere else: an answered ask keeps the last four, and no other page, no line of the Record, no log and no error has it.
+- **What is kept back is changed by the owner alone, with one press.** It can only change how much of Ruken's own money is ready. With nothing saved, nothing is kept back.
+- **Where the money goes and what is kept back are on the Cash out page**, and not in the Owner room as `#rcash` says.
+- **A cash-out nobody can explain is on the Cash out page** with the same two presses as one on Payday, and takes the same two people. Its ask says it is Ruken's.
+- **Both of the owner's presses have `money_move` at their address and ask for the owner inside**, because every address about money has a power that begins with `money_`.
 
 **What Unit E2 adds.**
 
@@ -653,7 +673,7 @@ US rules moved after the mockup was drawn: the $600 line on the staff screen is 
 | `PUT /api/staff/money/disputes/[dispute=id]` | `{ fight }`, or `{ giveBack: true, why, code, alone }`, which makes a `StaffAsk` | I5 |
 | `POST /api/staff/money/plays` | `{ studio, month, game, account, why }`; answers `{ name, href }` | I4 |
 | `POST /api/staff/money/fixes` | `{ against: "maker" \| "books", studio?, about?, cents, why, odd? }` with `look: true` or `{ code, alone, last }`; `odd` is the id of a row that doesn't fit, which the yes settles | I5 |
-| `PUT /api/staff/money/reserve`, `/way`; `POST /api/staff/money/cash-out` | `{ costsCents, backCents }`; `{ kind, address?, code }`; `{ cents, code }` | I6 |
+| `PUT /api/staff/money/reserve`, `/way`; `POST /api/staff/money/cash-out`; `PUT /api/staff/money/cash-out/[run=id]` | `{ costsCents, backCents }`; `{ kind, address?, code, alone }`; `{ cents, way, code, alone }`; `{ stop: true, why }` | I6 |
 | `PUT /api/staff/money/questions/[question=id]` | `{ answer }` | F2 |
 
 A second yes is always Slice 8's `PUT /api/staff/asks/[id=id]`, which gains the money kinds and an optional `code`. `month.ts` is one new matcher (`2027-03`). Every other `[…=id]` uses `src/params/id.ts`.

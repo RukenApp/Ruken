@@ -1,15 +1,17 @@
 import { chicagoDayOf } from "../../src/lib/clock.ts";
 import { monthOf, type Month } from "../../src/features/money/calendar.ts";
 import type { Asked } from "../../src/features/money/looks.ts";
+import { readyNow } from "../../src/features/money/store/cash-out.ts";
 import { postDisputes } from "../../src/features/money/store/disputes.ts";
 import { addFix } from "../../src/features/money/store/fixes.ts";
 import { endHold, holdMoney, holdToEnd, studioMonth, type HoldEnd } from "../../src/features/money/store/holds.ts";
 import { postPayments, postRefunds } from "../../src/features/money/store/incoming.ts";
 import { inLedger, type LedgerTx } from "../../src/features/money/store/ledger.ts";
-import { approvePayday, buildPayday, holdPayout, movePayout, PaydayRefused, payoutsDue, setAside } from "../../src/features/money/store/payday.ts";
+import { approveCashOut, approvePayday, buildCashOut, buildPayday, holdPayout, movePayout, PaydayRefused, payoutsDue, setAside } from "../../src/features/money/store/payday.ts";
 import { moneyPage, statementPage } from "../../src/features/money/store/statements.ts";
 import type { TestDatabase } from "../features/accounts/database.ts";
 import { asRequest, booksIn, moneyDay, takingsSaying } from "./books.ts";
+import { empty } from "./empty.ts";
 import { goesFinal, shared } from "./final-month.ts";
 import { TestClock } from "./test-clock.ts";
 
@@ -31,9 +33,11 @@ export function moneyWorld(db: TestDatabase["prisma"]) {
   return {
     books, owedOf, seen, statement,
     now: () => now,
-    /** Empties the books and begins at this moment. */
+    /** Empties the books and begins at this moment. Ruken has a bank and keeps nothing back. */
     async begin(at: string) {
       await books.clear();
+      await empty(db, "RukenWay", "RukenReserve");
+      await db.rukenWay.create({ data: { id: "ruken-bank", kind: "bank", token: "fake-bank:ruken", last4: "7781", byId: "staff", at: new Date(at) } });
       now = new Date(at);
     },
     /** Time goes on to noon of this day in Chicago, or an hour later in summer. */
@@ -109,6 +113,20 @@ export function moneyWorld(db: TestDatabase["prisma"]) {
         if (typeof sent === "object") out[sent.person] = id;
       }
       return out;
+    },
+    /** Two people cash out all that is ready for Ruken, and it is on its way. Answers how much that is: nothing while nothing is ready, or one before it hasn't gone yet. */
+    async cashesOut() {
+      if (await db.payRun.count({ where: { kind: "ruken", state: { in: ["asked", "approved"] } } })) return 0;
+      const cents = Number((await asRequest(db, () => readyNow())).ready.readyCents), askId = "cash" + ++made;
+      if (!cents) return 0;
+      const heard = () => ({ readyCents: 100_000_00, heardAt: now });
+      await inTurn(tx => buildCashOut(tx, askId, "staff", { cents, wayId: "ruken-bank" }, heard(), clock()));
+      await inTurn(tx => approveCashOut(tx, askId, { userId: "second", alone: false }, clock()));
+      const { id } = await db.payout.findFirstOrThrow({ where: { run: { askId } }, select: { id: true } });
+      passes();
+      const sent = await asRequest(db, () => setAside(id, clock(), heard()));
+      if (typeof sent !== "object") throw new Error(`Ruken's cash-out didn't go: ${sent}`);
+      return sent.cents;
     },
     /** The provider says what became of a payout, one step after another. */
     moves: (payout: string, ...to: Asked[]) => inTurn(async tx => movePayout(tx, await holdPayout(tx, payout), to, { providerId: "co:" + payout, reason: "bank", now })),

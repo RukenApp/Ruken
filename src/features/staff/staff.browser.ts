@@ -28,4 +28,5 @@ export * from "./rooms/plays.browser.ts";
 export * from "./rooms/questions.browser.ts";
 export * from "./rooms/who-paid.browser.ts";
 export * from "./rooms/payments.browser.ts";
+export * from "./rooms/cash-out.browser.ts";
 export type * from "./views.ts";

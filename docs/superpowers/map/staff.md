@@ -79,7 +79,7 @@ Only here:
 | **FixForm** | add a fix line: a maker's next statement or Ruken's own books, every sum it moves before either yes, and what doesn't fit the books | one line of `#mclose`; it draws no form |
 | **HeldMoney** | money that isn't paid yet: whose it is, who held it, what its maker reads, our own note, and which accounts it came from (**HeldAccounts**: when each was made, its hours and what it brought, and no name). Paying it after all, or giving it to the makers' pool, takes two people and the six numbers. A Checker sees it and has no buttons | `#heldpay`, `#letgoq`, `#fakeq` |
 | **HeldPlays** | the plays behind a game's share: a month, a studio and a game, then the accounts, each with when it was made, its hours and what it brought, and no name until someone says why (**WhoseIs**). Tick some and hold what they brought, or hold the whole game's share or month. Whoever shares that money isn't let in while somebody else can look | not drawn; `.holdq` for the card |
-| **CashOut** | cash out Ruken's share: how much, as cash or USDC, asked of a second person | `#rcash` |
+| **CashOut** | cash out Ruken's share: what is ready and what it is made of, how much, to Ruken's bank or USDC wallet, two people and the six numbers, one person to stop it before it is sent, and those before it. One that nobody can explain is here as on Payday, and so is a link to each payout that holds it up. For the owner it also has where the money goes, which takes a second person, and what Ruken keeps back | `#rcash` (`.usdc`, `.all2`, `.toomuch`, `.asked`, `.theirs`, `.sent`, `.saidno`, `.cfail`) |
 | **SwitchBoard** | the big off switches: fan clip uploads, new sign-ups, buying, payouts, new games, live streams, the AI helper, the AI game check; and one game or one store. Built: one game's store (on the game's case and its reports, not in Set up), new sign-ups, buying, payouts, new games, the AI game checker, the AI's send-backs, the AI's hide | `#switches` |
 | **CountryList** | where Ruken is open, with each country's languages, texts and money | `#countries`, `.onectry` |
 | **RuleBook** | strikes, what always needs a person, and the words we send (reasons for games, fan clips, reports; Help's saved answers) | `#rulesr` |
@@ -173,7 +173,7 @@ stateDiagram-v2
   done --> [*]
 ```
 
-Used today by: closing an account for good, a refund that needs Money, a higher AI limit, turning new sign-ups, buying or payouts back on, closing a month, giving money back on a dispute, a fix of the books, what Coinflow answered about a payout nobody can explain, and payday (`#payrun`: "Pay $18,931.14 to 471 people?"). The rest of the drawing waits for its slices: letting a held payout go (`#heldpay`), cashing out Ruken's share, closing many accounts for good, a notice to everyone, letting a staff member start and say yes to money, publishing the members' numbers.
+Used today by: closing an account for good, a refund that needs Money, a higher AI limit, turning new sign-ups, buying or payouts back on, closing a month, giving money back on a dispute, a fix of the books, what Coinflow answered about a payout nobody can explain, cashing out Ruken's share (`#rcash`), another place for Ruken's money, and payday (`#payrun`: "Pay $18,931.14 to 471 people?"). The rest of the drawing waits for its slices: letting a held payout go (`#heldpay`), closing many accounts for good, a notice to everyone, letting a staff member start and say yes to money, publishing the members' numbers.
 
 ### A payout that looks wrong
 

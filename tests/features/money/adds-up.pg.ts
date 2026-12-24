@@ -56,8 +56,9 @@ async function addsUp(after: string) {
     if (state === "held") add(`held:${id}`, -cents);
     if (state !== "paid") for (const { userId, cents } of parts) add(`maker:${userId}:payable`, cents);
   }
+  // One that is nobody's pay is Ruken's own cash-out.
   for (const { userId, state, sentCents } of payouts.filter(({ state }) => AWAY.includes(state))) {
-    add(`maker:${userId}:payable`, sentCents!);
+    add(userId ? `maker:${userId}:payable` : "ruken", sentCents!);
     add(state === "sending" ? "payouts:sending" : "coinflow:held", -sentCents!);
   }
 
@@ -72,6 +73,18 @@ async function addsUp(after: string) {
   // The pool has what is left, and no month that is final keeps any of it.
   expect(sum(Object.values(accounts)), after).toBe(0);
   expect(pools.filter(([month]) => final.has(month)), after).toEqual([]);
+}
+
+/** Cashes out all that is ready for Ruken. Whatever is owed to anyone, waits or is on its way is still there after it, and someone who owes Ruken takes nothing off that. */
+let cashedOut = 0;
+async function cashesOut(after: string) {
+  const cents = await world.cashesOut();
+  if (!cents) return "nothing is ready";
+  cashedOut++;
+  const { "coinflow:held": there = 0, ...others } = await world.books.accounts();
+  const owed = -sum(Object.entries(others).filter(([account, cents]) => cents < 0 && !account.startsWith("platform:")).map(([, cents]) => cents));
+  expect(there, `${after}, and Ruken cashed out ${cents}`).toBeGreaterThanOrEqual(owed);
+  return cents;
 }
 
 /** What each of these reads on Money and on every statement, against the books and against each other. */
@@ -169,7 +182,7 @@ it.each([1, 2, 3, 4, 5, 6, 7, 8])("every cent is somewhere, whatever happens to 
       if (!one) return "nothing";
       const to = pick<readonly Asked[]>({ sending: [["sent"], ["sent", "paid"], ["failed"], ["sent", "returned"]], sent: [["paid"], ["paid"], ["failed"], ["returned"]], paid: [["returned"]], failed: [["sent"], ["sent", "paid"]], returned: [["sent", "paid"]] }[one.state as Asked] as Asked[][]);
       await world.moves(one.id, ...to);
-      return `${one.userId} ${one.state} to ${to.at(-1)}`;
+      return `${one.userId ?? "Ruken"} ${one.state} to ${to.at(-1)}`;
     },
     leave: async () => {
       // One of the four at most, so that somebody is left to share with. It can be the maker of a studio.
@@ -205,8 +218,13 @@ it.each([1, 2, 3, 4, 5, 6, 7, 8])("every cent is somewhere, whatever happens to 
       await acts(4);
       world.to(paydayOf(before));
       await does(`the payday of ${before}`, async () => await world.lists(before) && await world.sends());
+      await does("Ruken's cash-out", () => cashesOut(log.join(", ")));
     }
     day("20");
     await acts(6);
   }
 }, 240_000);
+
+it("had money of Ruken's own to cash out somewhere in all that", () => {
+  expect(cashedOut).toBeGreaterThan(0);
+});

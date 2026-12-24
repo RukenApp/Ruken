@@ -1041,13 +1041,13 @@ describe("the store, the kit and the money", () => {
 
   /** A bank's token and a wallet's address are read only where someone is paid or sees their own, and by the fakes. */
   function whereToPay([path, source]: Source): string[] {
-    if (!path.startsWith(money + "store/") || ["ways", "payday", "fake-rows"].some(name => path === `${money}store/${name}.ts`)) return [];
+    if (!path.startsWith(money + "store/") || ["ways", "payday", "cash-out", "fake-rows"].some(name => path === `${money}store/${name}.ts`)) return [];
     // A read that names no columns brings them all.
     return [...code(path, source).matchAll(/\b(?:address|token)\b|\b(?:payoutWay|rukenWay)\s*\.\s*find\w+\((?![^;]*\bselect\b)[^;]*|\bpayoutWays\s*:\s*(?:true\b|\{(?![^;]*\bselect\b)[^;]*)/g)]
       .map(([found]) => `${path} reads where someone is paid: ${found}`);
   }
 
-  it("only the ways and the payday read an address or a token", () => {
+  it("only the ways, the payday and the cash-out read an address or a token", () => {
     expect(all().flatMap(whereToPay)).toEqual([]);
     const desk = money + "store/desk.ts";
     proves(whereToPay, [

@@ -2,10 +2,12 @@ import { chicagoDayOf, systemClock, type Clock } from "../../lib/clock.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { accountsOf } from "../accounts/accounts.ts";
 import { payoutsOf, taxFormsOf } from "./adapters.ts";
+import { RUKEN } from "./cash-out.ts";
 import { addMonths, monthOf, paydayOf, waysFixedAt, type Day } from "./calendar.ts";
 import { within } from "./daily.ts";
 import { newsSince } from "./news.ts";
 import type { Down, Payouts, TaxForms } from "./ports.ts";
+import type { NewPlace } from "./store/cash-out.ts";
 import type { ToAsk } from "./store/payday.ts";
 import { addBank, addWallet, checksOf, confirmWay, isYoung, keepChecks, keepChecksFor, keepTaxPlace, keepTestForm, useAgain, wayLimiter, type KeptWay, type Payer } from "./store/ways.ts";
 import { isWallet } from "./wallet-address.ts";
@@ -125,6 +127,17 @@ export function payWays(root: AppRoot, clock = systemClock, payouts = payoutsOf(
       return { outcome: await keepTestForm(who, form, clock) === "gone" ? "gone" as const : "saved" as const };
     },
   };
+}
+
+/**
+ * Where the owner wants Ruken's money to go: the bank the provider has for Ruken itself, or a wallet they typed. `none`: the provider has no bank for Ruken. `address`: that is no wallet.
+ * It is asked outside any transaction, and nothing is saved here.
+ */
+export async function rukenPlace(root: Pick<AppRoot, "auth">, how: { kind: "bank" } | { kind: "usdc"; address: string }, payouts = payoutsOf(root)): Promise<NewPlace | "off" | "down" | "none" | "address"> {
+  if (payouts.name === "off") return "off";
+  if (how.kind === "usdc") return isWallet(how.address) ? { usdc: how.address, network: WALLET_NETWORK, last4: how.address.slice(-4) } : "address";
+  const known = await within(payouts.person(RUKEN)).catch(down);
+  return "down" in known ? "down" : known.bank && known.check === "passed" ? { bank: known.bank.token, last4: known.bank.last4 } : "none";
 }
 
 const AT_ONCE = 5, ASKING_MS = 40_000, down = (): Down => ({ down: true });
