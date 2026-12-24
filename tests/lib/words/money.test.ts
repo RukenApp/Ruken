@@ -43,7 +43,7 @@ it("counts one thing as one", () => {
 });
 
 it("has a card for the person and a reason for staff in every state a pay can be in", () => {
-  const states = ["off", "suspended", "in-flight", "owes", "nothing", "under-18", "no-way", "bank-no", "confirm", "checking", "check-no", "tax", "next-time", "small", "ready"];
+  const states = ["off", "suspended", "in-flight", "owes", "nothing", "under-18", "no-way", "bank-no", "confirm", "checking", "check-no", "tax", "next-time", "small", "pay-no", "ready"];
   expect(Object.keys(money.pay)).toEqual(states);
   expect(Object.keys(desk.who.why)).toEqual(states);
 });

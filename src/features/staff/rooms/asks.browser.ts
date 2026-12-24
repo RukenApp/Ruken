@@ -13,7 +13,7 @@ export const ASK_WHY_LONGEST = 500;
 
 /**
  * What someone can do with an ask. `second` answers it. `alone` answers it although it is their own ask or their own first
- * call, because nobody else could. The rest say who else has to: it is their `own` ask, they made the `first` call, or their
+ * call, because nobody else could. The rest say who else has to: it is their `own` ask, they made the `first` call or it is their own money, or their
  * `job` can't answer this kind.
  */
 export type AskSeat = "second" | "alone" | "own" | "first" | "job";

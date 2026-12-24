@@ -11,6 +11,7 @@
   import TextArea from "../../lib/ui/TextArea.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickMoneyDeskWords } from "../../lib/words/moneydesk/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import CodeBox from "./money/CodeBox.svelte";
@@ -47,7 +48,8 @@
   /** Whose account a yes closes, and why, said again on the card that does it. */
   const about = $derived(ask.kind === "ban" ? { title: words.standing.banning(ask.about.name ?? words.shell.left),
     lines: [(ask.mine ? w.mine : w.by(ask.by ?? words.shell.left)) + " · " + words.standing.reasons[ask.reason], w.reason(ask.why, ask.mine)] } : { title: words.shell.sure, lines: [title] });
-  const seat = $derived({ second: w.second, alone: w.solo, own: w.own, first: w.first, job: w.notYours }[ask.seat]);
+  // An ask whose yes takes the numbers is about money, and nobody made a first call about that.
+  const seat = $derived({ second: w.second, alone: w.solo, own: w.own, first: ask.code ? pickMoneyDeskWords(locale).two.notAlone : w.first, job: w.notYours }[ask.seat]);
   const card = $derived({
     yes: { title: about.title, line: k.does, go: k.yes }, no: { title: w.whyNo, line: "", go: k.no },
     "take-back": { title: words.shell.sure, line: words.shell.inRecord, go: w.takeBack },
