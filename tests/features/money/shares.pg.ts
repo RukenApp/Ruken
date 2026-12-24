@@ -271,7 +271,7 @@ describe("someone who left", () => {
   it("goes by the day they were purged when nothing was owed, in Chicago", async () => {
     const studio = await maker(), other = await person(), purgedAt = new Date("2027-06-01T04:00:00Z");
     await agreed(studio, { [studio]: 60, [other]: 40 });
-    await db.deletionRequest.create({ data: { userId: other, requestedAt: at, purgeAfter: at, purgedAt } });
+    await db.deletionRequest.create({ data: { userId: other, requestedAt: new Date(+purgedAt - 14 * 864e5), purgeAfter: purgedAt, purgedAt } });
     await db.user.update({ where: { id: other }, data: { status: "deleted" } });
     expect([await shares(studio, "2027-05"), await shares(studio, "2027-06")]).toEqual([{ [studio]: 60, [other]: 40 }, { [studio]: 100 }]);
     // Nobody has to ask them any more.
