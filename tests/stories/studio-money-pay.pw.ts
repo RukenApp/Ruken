@@ -36,7 +36,7 @@ async function answers(page: Page, ...said: (object | "offline")[]) {
   return sent;
 }
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
-const way = (page: Page) => page.locator("[data-way]");
+const way = (page: Page) => page.locator("[data-pay-way]");
 async function itsMe(page: Page) {
   await page.getByLabel("Your password").fill("eight123");
   await page.getByRole("dialog").locator(".button.main").click();
@@ -71,22 +71,22 @@ test("asks for the password before Coinflow's form opens, and goes back to it wh
   const form = { outcome: "form", url: "data:text/html,Coinflow", proof: "hour" };
   const sent = await answers(page, { outcome: "ok", proof: "ten" }, { outcome: "down" }, form);
   await button(page, "Open Coinflow's form").click();
-  await expect(way(page)).toHaveAttribute("data-way", "is-it-you");
+  await expect(way(page)).toHaveAttribute("data-pay-way", "is-it-you");
   expect(sent).toEqual([]);
   await itsMe(page);
-  await expect(way(page)).toHaveAttribute("data-way", "down");
+  await expect(way(page)).toHaveAttribute("data-pay-way", "down");
   await expect(page.getByRole("alert")).toHaveText("Coinflow's form didn't load. Check your Wi-Fi or data, then try again.");
   // The proof still stands, so they aren't asked again.
   await button(page, "Try again").click();
-  await expect(way(page)).toHaveAttribute("data-way", "form");
+  await expect(way(page)).toHaveAttribute("data-pay-way", "form");
   await expect(page.getByTitle("Coinflow's form for your bank")).toHaveAttribute("src", form.url);
   expect(sent.map(({ method, path, body }) => [method, path, body])).toEqual([["POST", "sure", { password: "eight123" }], ["POST", "pay/bank", { proof: "ten" }], ["POST", "pay/bank", { proof: "ten" }]]);
   // Escape never gets out of a frame, so it does nothing outside it either. The button closes the form, and saves nothing.
   await page.getByRole("heading", { level: 1 }).focus();
   await page.keyboard.press("Escape");
-  await expect(way(page)).toHaveAttribute("data-way", "form");
+  await expect(way(page)).toHaveAttribute("data-pay-way", "form");
   await button(page, "Close the form").click();
-  await expect(way(page)).toHaveAttribute("data-way", "pick");
+  await expect(way(page)).toHaveAttribute("data-pay-way", "pick");
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   expect(sent).toHaveLength(3);
 });
@@ -99,7 +99,7 @@ test("says that a bank isn't saved yet when Coinflow can't be asked about a fini
   await itsMe(page);
   await expect(page.getByRole("alert")).toHaveText("We couldn't reach Coinflow, so your bank isn't saved yet. Try again.");
   await button(page, "Try again").click();
-  await expect(way(page)).toHaveAttribute("data-way", "saved");
+  await expect(way(page)).toHaveAttribute("data-pay-way", "saved");
   expect(sent.slice(2)).toEqual(Array(2).fill({ method: "PUT", path: "pay/bank", body: { proof: "hour" } }));
 });
 
@@ -161,7 +161,7 @@ test("uses a bank that said no again only with its own press", async ({ page }) 
   const sent = await answers(page, { outcome: "ok", proof: "ten" }, { outcome: "saved", kind: "bank", last4: "4410", from: "2027-01-15" });
   await button(page, "Try this bank again").click();
   await itsMe(page);
-  await expect(way(page)).toHaveAttribute("data-way", "saved");
+  await expect(way(page)).toHaveAttribute("data-pay-way", "saved");
   await expect(way(page)).toContainText("From January 15 we pay to the bank ending 4410.");
   expect(sent[1]).toEqual({ method: "PUT", path: "pay/again", body: { way: "bank-1", proof: "ten", tryAgain: true } });
 });
@@ -182,17 +182,17 @@ test("shows a wallet a second time, and sends nothing to be saved before the yes
   // A copied address can have a space or a line end in it.
   await field.fill(` ${WALLET.slice(0, 20)} ${WALLET.slice(20)}\n`);
   await button(page, "Save").click();
-  await expect(way(page)).toHaveAttribute("data-way", "twice");
+  await expect(way(page)).toHaveAttribute("data-pay-way", "twice");
   await expect(page.getByRole("heading", { name: "Is this wallet yours?" })).toBeFocused();
   await button(page, "Yes, that's mine").click();
-  await expect(way(page)).toHaveAttribute("data-way", "is-it-you");
+  await expect(way(page)).toHaveAttribute("data-pay-way", "is-it-you");
   await itsMe(page);
   // It took too long, so they are asked once more, and told why.
   await expect(page.getByRole("dialog").getByRole("alert")).toHaveText("That took a while, so we have to check again.");
   await itsMe(page);
-  await expect(way(page)).toHaveAttribute("data-way", "failed");
+  await expect(way(page)).toHaveAttribute("data-pay-way", "failed");
   await button(page, "Try again").click();
-  await expect(way(page)).toHaveAttribute("data-way", "saved");
+  await expect(way(page)).toHaveAttribute("data-pay-way", "saved");
   expect(sent.filter(({ path }) => path !== "sure").map(({ body }) => body)).toEqual([
     { address: WALLET.replace("6053", "6054"), proof: "" }, { address: WALLET, proof: "" }, ...["ten", "new", "new"].map(proof => ({ address: WALLET, proof })),
   ]);

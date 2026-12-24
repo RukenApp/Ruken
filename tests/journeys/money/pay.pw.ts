@@ -8,7 +8,7 @@ import { checkPage } from "../inbox/check-page.ts";
 
 const WALLET = "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed";
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
-const way = (page: Page, step: string) => expect(page.locator("[data-way]")).toHaveAttribute("data-way", step);
+const way = (page: Page, step: string) => expect(page.locator("[data-pay-way]")).toHaveAttribute("data-pay-way", step);
 async function payee(page: Page, info: Parameters<typeof player>[1], area: string) {
   const { db, id, password, finish } = await player(page, info, area);
   return { db, id, password, async finish() {
@@ -42,7 +42,7 @@ test("a maker adds a bank after their password", async ({ page }, info) => {
     await form.getByLabel("The ID check").selectOption("passed");
     await form.getByRole("button", { name: "Save the bank" }).click();
     await way(page, "saved");
-    await expect(page.locator("[data-way]")).toContainText("Your share goes to the bank ending 4410 once the tax form is in.");
+    await expect(page.locator("[data-pay-way]")).toContainText("Your share goes to the bank ending 4410 once the tax form is in.");
     await checkPage(page);
     expect(await db.payoutWay.findMany({ where: { userId: id } })).toMatchObject([{ kind: "bank", token: "fake-bank-4410", last4: "4410", country: "US" }]);
     await button(page, "Done").click();
@@ -84,7 +84,7 @@ test("a maker adds a wallet and sees it twice", async ({ page }, info) => {
     await page.getByLabel("Your password").fill(password);
     await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
     await way(page, "saved");
-    await expect(page.locator("[data-way]")).toContainText("One more thing: Coinflow checks who you are");
+    await expect(page.locator("[data-pay-way]")).toContainText("One more thing: Coinflow checks who you are");
     await checkPage(page);
     expect(page.url()).not.toContain(WALLET);
     expect(await db.payoutWay.findMany({ where: { userId: id } })).toMatchObject([{ kind: "usdc", address: WALLET, network: "Base", last4: "eAed" }]);

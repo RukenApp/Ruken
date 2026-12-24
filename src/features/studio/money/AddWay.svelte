@@ -134,7 +134,7 @@
   }
 </script>
 
-<section class="studio rk-solid" data-way={asks ? "is-it-you" : step} data-state={step === "checking" ? "busy" : problem || wrong ? "failed" : "ready"}>
+<section class="studio rk-solid" data-pay-way={asks ? "is-it-you" : step} data-state={step === "checking" ? "busy" : problem || wrong ? "failed" : "ready"}>
   <a href={resolve(PAY)}><Icon name="back" />{ways.title}</a>
   <div class="group">
     <h1 bind:this={heading} tabindex="-1">{step === "saved" ? add.done : add.title}</h1>
