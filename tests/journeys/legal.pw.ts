@@ -280,9 +280,26 @@ test("Privacy explains inbox activity, maker questions and report decisions", as
   const article = page.getByRole("article");
   for (const line of [
     "Your inbox. We work out your inbox from things already on Ruken: answers to you, likes, follows, and games you follow or wishlisted. We keep when you last looked and which kinds you asked us to flag.",
-    "Questions to a maker. When you ask a maker for help, the maker's team can read your question and what you write after it. Ruken staff read it only if an answer is reported. We delete it when you delete your account.",
+    "Questions to a maker. When you ask a maker for help, the maker's team can read your question and what you write after it. Ruken staff read it only if you or the maker report something in it. We delete it when you delete your account.",
     "Reports. When you report something, we keep a note of what we decided for 90 days so we can tell you. We never tell anyone who made a report.",
   ]) await expect(article).toContainText(line);
+});
+
+test("Privacy and Terms say what Ruken keeps when it acts, and what stays after an account is deleted", async ({ page }) => {
+  await openApp(page, "/privacy");
+  const article = page.getByRole("article");
+  for (const phrase of [
+    "A new picture or banner shows at once. Nobody at Ruken looks at it first.",
+    "We check the address of a new link against our own rules before anyone else sees it.",
+    "we keep what we did, when and why. Staff can also write notes about an account.",
+    "the message stays in your inbox for 90 days",
+    "we keep a scrambled copy of its phone number, so it can't be used to join again",
+    "If we locked it by mistake and reported nothing, we clear those details about the person, and our locked copy of the picture, a week after we find the mistake.",
+    "Two things can stay: a scrambled copy of your phone number",
+    "What we did about your account and why, and staff notes about it, stay too.",
+  ]) await expect(article.getByText(phrase)).toBeVisible();
+  await openApp(page, "/terms");
+  await expect(article.getByText("Sometimes we can't give the full reason, for example when the law or someone's safety is involved.")).toBeVisible();
 });
 
 test("the Cookies page lists every cookie and keeps a changed switch", async ({ page }) => {
