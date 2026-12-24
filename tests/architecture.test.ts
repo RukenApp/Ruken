@@ -1252,6 +1252,7 @@ describe("the store, the kit, the money and creators", () => {
     const PAY = /\b(?:askPool|answerPool|poolFor|payCreators|shareCreators|creatorStatementOf|earnedBy|holdCreator)\b/;
     /** Pages that are there without creators, each with the test that shuts its part while the gate is. A unit that adds a part adds its page. */
     const WITHOUT_THEM: Record<string, string> = {
+      "src/routes/studio/money/shares/[ask=id]/+page.server.ts": "tests/features/money/pool-pages.pg.ts",
       "src/routes/play/[slug]/+page.server.ts": "tests/features/creators/brought.pg.ts", "src/routes/join/+layout.server.ts": "tests/features/creators/brought.pg.ts",
     };
 

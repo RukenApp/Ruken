@@ -83,6 +83,8 @@ const identify: Handle = async ({ event, resolve }) => {
   if (staffAddress) return behindTheDoor(event, resolve, staffAddress, refreshed);
   const response = await resolve(event);
   if (studio) response.headers.set("cache-control", "no-store");
+  // A shut gate answers before the page can set headers. Its 404 must stay private too.
+  if (/^\/(?:api|studio)\/money\/creators(?:\/|$)/.test(url.pathname)) response.headers.set("cache-control", "private, no-store");
   return response;
 };
 

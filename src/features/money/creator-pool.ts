@@ -72,3 +72,11 @@ export interface StudioPool {
   /** For the maker: new shares are being asked about, so this can't be. Not everyone who reads the rest is in that ask. */
   shares: boolean;
 }
+
+export interface PoolAskPage {
+  ask: PoolQuestion;
+  now: PoolDeal | null;
+  next: PoolDeal | null;
+  again: Day | null;
+  shares: { name: string | null; percent: number }[];
+}

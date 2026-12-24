@@ -2,7 +2,7 @@ import { chicagoDayOf, systemClock, type Clock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { monthOf, startOf, toMonth, type Month } from "../calendar.ts";
-import { dealIn, sameDeal, type PoolAskAnswer, type PoolAskNow, type PoolQuestion, type PoolReply, type StudioPool } from "../creator-pool.ts";
+import { dealIn, sameDeal, type PoolAskAnswer, type PoolAskNow, type PoolAskPage, type PoolQuestion, type PoolReply, type StudioPool } from "../creator-pool.ts";
 import type { PoolDeal } from "../creators.ts";
 import { heard } from "../shares.ts";
 import { allAgreed, splitStarts } from "../split.ts";
@@ -138,4 +138,22 @@ export async function poolFor(makerUserId: string, viewerId: string, clock: Cloc
   return { yours, now: deals(makerUserId, month), next: deals(makerUserId, from), from, ask: ask && await questionFor(ask, viewerId, now),
     again: yours ? againFrom(await noesTo(makerUserId, db), [], new Date(now)) : null,
     ended: yours && isJustOver(last, now), shares: yours && await db.shareAsk.count({ where: open }) > 0 };
+}
+
+/** Only an open question needs the shares that will count when the change starts. An old invitation grants no view of today's split. */
+export async function poolAskPage(id: string, viewerId: string, clock: Clock = systemClock): Promise<PoolAskPage | null> {
+  const db = prisma(), row = await db.poolAsk.findFirst({ where: { id, ...isIn(viewerId) }, select: whole });
+  if (!row) return null;
+  const now = clock.epochMs(), ask = await questionFor(row, viewerId, now), maker = row.studioUserId;
+  if (ask.state !== "open") return { ask, now: null, next: null, again: null, shares: [] };
+  const [deals, splits, noes] = await Promise.all([dealsOf([maker]), splitsOf([maker]), ask.yours ? noesTo(maker, db) : []]);
+  const later = splits(maker, ask.from), names = await namesOf(later.map(part => part.userId));
+  return { ask, now: deals(maker, monthOf(now)), next: deals(maker, ask.from), again: againFrom(noes, [], new Date(now)),
+    shares: later.map(({ userId, percent }) => ({ name: names.get(userId) ?? null, percent })) };
+}
+
+/** For a reader already admitted to the shares question. Zero explicitly says a running pool will stop. */
+export async function poolBeforeShares(id: string, from: Month) {
+  const row = await prisma().shareAsk.findFirst({ where: { id, state: "open" }, select: { studioUserId: true } });
+  return row ? (await dealsOf([row.studioUserId]))(row.studioUserId, from)?.percent ?? null : null;
 }
