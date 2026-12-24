@@ -187,6 +187,8 @@ export const words = {
     suspended: (name: string, until: string) => `${name} is still suspended, until ${until}. Most of the time we wait until a suspension ends.`,
     fake: "It was fake", fakeAsk: "It was fake play?", fakeLine: (name: string, amount: string, month: string) => `${name}'s ${amount} goes back to the makers' pool in ${month}, shared by every maker. They read why.`,
     askedPay: "Asked for a second yes to pay it.", askedFake: "Asked for a second yes to send it back to the pool.", notYours: "Only Money people, Leads and the owner can let held money go.",
+    // Unit I4's, for the owner to read. `noNames` belongs at every box for a reason in the money rooms.
+    noNames: "Don't write anyone's name here.",
     paid: `${owedAgain} ${recorded}`, faked: `It's back in the makers' pool. ${recorded}`, pool: "Money that turns out to be from fake play goes back to the makers' pool next month.",
   },
   plays: {

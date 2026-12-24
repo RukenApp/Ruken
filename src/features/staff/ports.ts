@@ -19,3 +19,6 @@ export type * from "./rooms/first-week.ts";
 export type * from "./rooms/how.ts";
 export type * from "./rooms/refunds.ts";
 export type * from "./rooms/money.ts";
+export type * from "./rooms/close.ts";
+export type * from "./rooms/disputes.ts";
+export type * from "./rooms/holds.ts";

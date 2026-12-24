@@ -352,6 +352,20 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **Played time counts whole days in Chicago**, from the day they paid. So the page says `from that day on`, and that today isn't counted yet.
 - **Not as `#disputes` draws it:** each dispute has its own page. Ruken AI drafts nothing, and there is no play log to open or attach. `Open the payment` comes with I7.
 
+**What Unit I4 adds to sections 2.4, 8.1 and 8.4: held money.**
+
+- **What is still owed of a month is found in the lines of what a person is owed.** A payout names no month, so it pays the oldest one first. A month that ended below zero is made up by the next pay. A hold takes only what is left of its own month, never another month's money.
+- **Holding takes `owed` too**: what the page said is still owed of that month. When it is another amount by now, nothing is held, and the page is read again. So the same press sent twice holds once.
+- **A game's holds never add up to more than its share.** Those that were let go don't count. What ticked accounts brought is rounded down, once for all of them together. Each press ticks at most 100 accounts.
+- **What each account brought is worked out again** from the same payments and plays, by the same sums that shared the month. When the shares don't come out as they were written down, nobody can tick accounts any more. All of a game's share, or all of the month, can still be held.
+- **Whoever would have nothing taken isn't named in the hold**, and nobody there reads that something is held.
+- **The reason a maker reads is at most 300 characters.** Personal details are blotted out of it, and the box asks for no names. The line `hold.make` keeps the reason and the amount.
+- **An ask to end a hold is `money_hold_paid` or `money_hold_fake`.** Its `subjectKind` is `hold`, its `subjectId` is the hold's id, and its payload is `{ cents, first }`. `first` is everyone it was taken from. One hold has one open ask, whichever of the two it is.
+- **Asking to end one needs `money_move` as well as answering.** A Checker holds, and then reads that somebody asked and nothing more. The money tick has `money_move` and not `money_hold`: with it someone answers on the Desk, and the room stays shut.
+- **`alone` is in the body**, as for a dispute.
+- **The day the page names is the payday after next when the next one already has its list.** A list pays what it says and no more.
+- **Not as `#heldpay` draws it:** `Open the case` comes with I3, asking for another look with F2, and Ruken AI says nothing here. The plays behind a share are a page of their own, and until it is there only the press can hold.
+
 **What Unit E2 has to know from E1.**
 
 - **`sent` has to be true.** When a phone's number may have changed hands, the code goes to the person's email, and waits for help when there is none. Today `sure()` answers `sent` for all three. E2 makes it say which, so the screen never says `The 6 numbers we texted` about an email, or about nothing at all. The answer goes only to someone who is signed in, and forgot-password goes on saying the same for everyone.
@@ -554,7 +568,7 @@ US rules moved after the mockup was drawn: the $600 line on the staff screen is 
 | `POST /api/staff/money/payday`; `PUT /api/staff/money/payday/[run=id]` | `{ code }`; `{ stop: true, why }` | I3 |
 | `PUT /api/staff/money/payouts/[payout=id]` | `{ look: true }`, or `{ coinflowSays: "arrived" \| "not_sent" \| "came_back", reference, why, code }`, which makes a `StaffAsk` (section 7.4) | I3 |
 | `POST /api/staff/money/people/[id=id]/confirm` | `{}`: ask them to confirm a new wallet, on every row of it (`markWay()`) | I7 |
-| `POST /api/staff/money/holds`; `PUT …/holds/[hold=id]` | `{ studio, month, game?, people?, why }`; `{ end: "pay" \| "fake", why, code }` | I4 |
+| `POST /api/staff/money/holds`; `PUT …/holds/[hold=id]` | `{ studio, month, game?, people?, why, owed }`; `{ end: "pay" \| "fake", why, code, alone }` | I4 |
 | `PUT /api/staff/money/disputes/[dispute=id]` | `{ fight }`, or `{ giveBack: true, why, code, alone }`, which makes a `StaffAsk` | I5 |
 | `POST /api/staff/money/fixes` | `{ against: "maker" \| "books", studio?, cents, about, why, odd?, code }`; `odd` is the id of a row that doesn't fit, which the yes settles | I5 |
 | `PUT /api/staff/money/reserve`, `/way`; `POST /api/staff/money/cash-out` | `{ costsCents, backCents }`; `{ kind, address?, code }`; `{ cents, code }` | I6 |

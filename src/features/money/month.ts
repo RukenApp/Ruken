@@ -69,8 +69,11 @@ export interface PoolShares {
 export const cameBackOf = (earlier: readonly { poolCents: bigint; backAtStart: boolean; backAtEnd: boolean }[]) =>
   sum(earlier.filter(({ backAtStart, backAtEnd }) => backAtStart && !backAtEnd).map(({ poolCents }) => poolCents));
 
-/** Shares one month's pool. The fans', the games' and what carries always add up to the pool. */
-export function sharePool({ poolCents, payments, play, carriedCents, cameBackCents, leftOut }: PoolMonth): PoolShares {
+/**
+ * Shares one month's pool. The fans', the games' and what carries always add up to the pool. `each` is told every amount that goes to a
+ * game, in billionths of a cent, and whose own payments it was: null for the money that goes by everyone's hours.
+ */
+export function sharePool({ poolCents, payments, play, carriedCents, cameBackCents, leftOut }: PoolMonth, each?: (gameId: string, userId: string | null, weight: bigint) => void): PoolShares {
   if (cameBackCents < 0n || payments.some(({ cents }) => cents < 0n)) throw new RangeError("Money that reached the pool can't be below zero");
   if (new Set(payments.map(({ id }) => id)).size < payments.length) throw new RangeError("A payment is in the pool twice");
   if ([...play, ...payments.flatMap(({ longPlay }) => longPlay ?? [])].some(({ seconds }) => !Number.isSafeInteger(seconds) || seconds < 0))
@@ -85,10 +88,14 @@ export function sharePool({ poolCents, payments, play, carriedCents, cameBackCen
 
   const weights = new Map<string, bigint>(), everyone = hoursOf(play), seconds = new Map(everyone);
   for (const gameId of everyone.keys()) weights.set(gameId, 0n);
-  /** Lets an amount follow some hours. False when there are none. */
-  function follow(amount: bigint, hours: ReadonlyMap<string, bigint>) {
+  /** Lets an amount of someone's follow some hours. False when there are none. */
+  function follow(amount: bigint, hours: ReadonlyMap<string, bigint>, whose: string | null) {
     const all = sum(hours.values());
-    for (const [gameId, played] of hours) add(weights, gameId, amount * played / all);
+    for (const [gameId, played] of hours) {
+      const weight = amount * played / all;
+      add(weights, gameId, weight);
+      each?.(gameId, whose, weight);
+    }
     return all > 0n;
   }
 
@@ -100,12 +107,12 @@ export function sharePool({ poolCents, payments, play, carriedCents, cameBackCen
     if (!longPlay) { add(own, userId, rest); continue; }
     const hours = hoursOf(longPlay);
     for (const [gameId, played] of hours) add(seconds, gameId, played);
-    if (!follow(rest, hours)) loose += rest;
+    if (!follow(rest, hours, userId)) loose += rest;
   }
   // One person's payments follow the same hours, so together they are one payment.
   const playOf = Map.groupBy(play, ({ userId }) => userId);
-  for (const [userId, rest] of own) if (!follow(rest, hoursOf(playOf.get(userId) ?? []))) loose += rest;
-  if (!follow(loose, everyone)) weights.set(CARRY, loose);
+  for (const [userId, rest] of own) if (!follow(rest, hoursOf(playOf.get(userId) ?? []), userId)) loose += rest;
+  if (!follow(loose, everyone, null)) weights.set(CARRY, loose);
 
   const pool = poolCents > 0n ? poolCents : 0n, wanted = sum(fanParts.values());
   const fans = wanted > pool ? shareOut(pool, fanParts) : fanParts;

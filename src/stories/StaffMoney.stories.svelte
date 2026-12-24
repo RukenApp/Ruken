@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { Desk, DisputeCase, Disputes, MonthClose, RukenMoney, type AskSeat, type CloseRow, type CloseView, type ClosingMonth, type DisputeRow, type DisputesView, type DisputeView, type GiveBackAsk, type Losing, type MoneySpan, type MoneyView, type MonthSeen } from "../features/staff/staff.browser.ts";
+  import { Desk, DisputeCase, Disputes, HeldMoney, MonthClose, RukenMoney, type AskSeat, type CloseRow, type CloseView, type ClosingMonth, type DisputeRow, type DisputesView, type DisputeView, type GiveBackAsk, type HoldAsk, type HoldRow, type HoldsView, type Losing, type MoneySpan, type MoneyView, type MonthSeen } from "../features/staff/staff.browser.ts";
   const { Story } = defineMeta({ title: "Staff" });
   const onback = () => {};
   const november: MoneySpan = { month: "2026-11", state: "final", finalOn: "2026-12-10", paidOn: "2026-12-15", percent: 30, in: 3_397_788, memberships: 1_998_000, extras: 1_399_788, sold: 2_812, back: 8_991, turned: 0, disputed: 499, earlier: 0, aside: 0, split: 0, freed: 0,
@@ -35,6 +35,11 @@
     answer: null, answered: null, losing: ofExtra, fee: 0, turned: false, can: true, own: false, alone: false, ask: null, ...more });
   const fought = { state: "answered", answer: "fight", answered: { at: "2026-12-10T17:00:00Z", who: "Ava", words: "The member bought Swamp Pass on 9 December. It unlocked at once and they have played 6 hours with it since." } } as const;
   const giveBack = (seat: AskSeat): GiveBackAsk => ({ kind: "money_give_back", id: "ask", about: { id: "", name: "tomtom" }, by: seat === "own" || seat === "alone" ? "Ava" : "Noor", mine: seat === "own" || seat === "alone", why: "They never opened the game.", at: "2026-12-10T17:50:00Z", seat, code: true, dispute: "one", cents: 499, losing: ofExtra });
+
+  const cloud: HoldRow = { id: "one", game: "Cloud Jump", studio: "Pixel Fern", month: "2026-11", cents: 32_000, says: "We're checking some plays of Cloud Jump. Your money is safe.", by: "Ava", at: "2026-12-10T17:00:00Z", until: null, ask: null, asked: false, alone: false };
+  const holds = (rows: HoldRow[] = [cloud], more: Partial<HoldsView> = {}): HoldsView => ({ now, rows, can: true, two: true, payday: "2026-12-15", pool: "2026-12", ...more });
+  const letGo = (seat: AskSeat, kind: HoldAsk["kind"] = "money_hold_paid"): HoldAsk => ({ kind, id: "ask", about: { id: "", name: "Cloud Jump" }, by: seat === "own" || seat === "alone" ? "Ava" : "Noor", mine: seat === "own" || seat === "alone", why: "Those accounts are a school's computer club.", at: "2026-12-10T17:50:00Z", seat, code: true, hold: "one", cents: 32_000, says: cloud.says });
+  const club = "Those accounts are a school's computer club.", alone = holds([{ ...cloud, alone: true }], { two: false });
 </script>
 
 <Story asChild name="RukenMoney last month"><RukenMoney {onback} {view} /></Story>
@@ -118,3 +123,21 @@
 <Story asChild name="MonthClose books not saved"><MonthClose {onback} {onagain} view={closed} sample={{ says: "The file didn't arrive. Try again." }} /></Story>
 <Story asChild name="MonthClose still open"><MonthClose {onback} {onagain} view={close({ state: "open", stop: "open" })} /></Story>
 <Story asChild name="MonthClose no month yet"><MonthClose {onback} {onagain} view={close(null, { past: [] })} /></Story>
+
+<Story asChild name="RukenMoney held payouts"><RukenMoney {onback} {view} disputes={{ n: 0, ask: null }} held={{ n: 2, cents: 41_200, ask: null }} /></Story>
+<Story asChild name="RukenMoney held money waits for your yes"><RukenMoney {onback} {view} held={{ n: 1, cents: 32_000, ask: "yours" }} /></Story>
+<Story asChild name="HeldMoney"><HeldMoney {onback} {onagain} view={holds([cloud, { ...cloud, id: "two", game: null, studio: "Marsh Co.", month: "2026-10", cents: 9_200, says: "We have to look at your account first.\nYour money is safe.", by: null }])} /></Story>
+<Story asChild name="HeldMoney none"><HeldMoney {onback} {onagain} view={holds([])} /></Story>
+<Story asChild name="HeldMoney for a Checker"><HeldMoney {onback} {onagain} view={holds([cloud, { ...cloud, id: "two", asked: true }], { can: false })} /></Story>
+<Story asChild name="HeldMoney paying it"><HeldMoney {onback} {onagain} view={holds()} sample={{ id: "one", end: "pay", why: club }} /></Story>
+<Story asChild name="HeldMoney paying someone suspended"><HeldMoney {onback} {onagain} view={holds([{ ...cloud, until: "2026-12-24T18:00:00Z" }])} sample={{ id: "one", end: "pay" }} /></Story>
+<Story asChild name="HeldMoney it was fake"><HeldMoney {onback} {onagain} view={holds()} sample={{ id: "one", end: "fake", why: "One person made all 14 accounts on one day.", code: "123456" }} /></Story>
+<Story asChild name="HeldMoney alone"><HeldMoney {onback} {onagain} view={alone} sample={{ id: "one", end: "pay", why: club, code: "123456" }} /></Story>
+<Story asChild name="HeldMoney nothing written"><HeldMoney {onback} {onagain} view={holds()} sample={{ id: "one", end: "pay", code: "123456", says: "Say why first." }} /></Story>
+<Story asChild name="HeldMoney wrong numbers"><HeldMoney {onback} {onagain} view={holds()} sample={{ id: "one", end: "pay", why: club, problem: "wrong" }} /></Story>
+<Story asChild name="HeldMoney asking"><HeldMoney {onback} {onagain} view={holds()} sample={{ id: "one", end: "pay", why: club, code: "123456", saving: true }} /></Story>
+<Story asChild name="HeldMoney waits for your yes"><HeldMoney {onback} {onagain} view={holds([{ ...cloud, asked: true, ask: letGo("second") }])} /></Story>
+<Story asChild name="HeldMoney fake play waits for your yes"><HeldMoney {onback} {onagain} view={holds([{ ...cloud, asked: true, ask: letGo("second", "money_hold_fake") }])} /></Story>
+<Story asChild name="HeldMoney waits for someone else"><HeldMoney {onback} {onagain} view={holds([{ ...cloud, asked: true, ask: letGo("own") }])} /></Story>
+<Story asChild name="HeldMoney waits and it's your own money"><HeldMoney {onback} {onagain} view={holds([{ ...cloud, asked: true, ask: letGo("first") }])} /></Story>
+<Story asChild name="Desk held money to let go"><Desk view={{ name: "Ava", job: "owner", firstWeek: false, ticked: false, unreported: null, rooms: [] }} desk={{ now, rows: [], asks: [letGo("second")], rest: null, away: null, watch: null, solo: false }} /></Story>

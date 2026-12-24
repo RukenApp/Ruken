@@ -1,6 +1,6 @@
 <!-- One ask that waits for a second yes (staff.html #heldpay .yes2): who asks for what and why, then yes or no, or taking
      back one's own. It is on the account it is about, in the Safety room for a ban, on the Desk for a refund, in Our AI and the Owner room for the AI limit, and in Set up and
-     on the Desk for new sign-ups and buying, and in Close a month and on the Desk for a month, and on its dispute and on the Desk for money that goes back. A yes that can let money leave takes the six numbers too. Reference: Xbox Game Pass's one card with one
+     on the Desk for new sign-ups and buying, and in Close a month and on the Desk for a month, and on its dispute and on the Desk for money that goes back, and in Held payouts and on the Desk for held money. A yes that can let money leave takes the six numbers too. Reference: Xbox Game Pass's one card with one
      main action. -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
@@ -48,7 +48,7 @@
   const title = $derived.by(() => {
     const by = ask.mine ? w.mine : w.by(ask.by ?? words.shell.left), about = ask.about.name ?? words.shell.left;
     return ask.kind === "refund" ? w.asks.refund.ask(by, amount, about) : ask.kind === "ai_limit" ? w.asks.ai_limit.ask(by, amount) : ask.kind === "ban" ? w.asks.for_good.ask(by, about)
-      : ask.kind === "money_give_back" ? desk.two.asks.give_back.ask(by, about, amount) : ask.kind === "money_final" ? desk.two.asks.month.ask(by, monthOf(ask.month + "-15", locale)) : w.asks[ask.kind].ask(by);
+      : ask.kind === "money_give_back" || ask.kind === "money_hold_paid" || ask.kind === "money_hold_fake" ? desk.two.asks[ASK_WORDS[ask.kind]].ask(by, about, amount) : ask.kind === "money_final" ? desk.two.asks.month.ask(by, monthOf(ask.month + "-15", locale)) : w.asks[ask.kind].ask(by);
   });
   /** Whose account a yes closes, and why, said again on the card that does it. */
   const about = $derived(ask.kind === "ban" ? { title: words.standing.banning(ask.about.name ?? words.shell.left),
@@ -94,7 +94,7 @@
     // The page takes this away with the ask, before the effect above could say the card has gone.
     asking = false;
     onanswered({ ask: about, standing, refund, done: why ? null : done,
-      said: why || { yes: about.kind === "refund" ? words.refund.done(dollars(about.cents, locale)) : about.kind === "ai_limit" ? words.ai.limit.saved : about.kind === "ban" ? words.standing.banned : about.kind === "money_give_back" ? desk.disputes.giving : about.kind === "money_final" ? desk.close.saidYes(monthOf(about.month + "-15", locale)) : words.setUp.isOn(words.setUp.switches[about.kind].title), no: w.refused, "take-back": w.takenBack }[done] });
+      said: why || { yes: about.kind === "refund" ? words.refund.done(dollars(about.cents, locale)) : about.kind === "ai_limit" ? words.ai.limit.saved : about.kind === "ban" ? words.standing.banned : about.kind === "money_give_back" ? desk.disputes.giving : about.kind === "money_hold_paid" ? desk.hold.paid : about.kind === "money_hold_fake" ? desk.hold.faked : about.kind === "money_final" ? desk.close.saidYes(monthOf(about.month + "-15", locale)) : words.setUp.isOn(words.setUp.switches[about.kind].title), no: w.refused, "take-back": w.takenBack }[done] });
   }
 </script>
 
@@ -106,6 +106,10 @@
     {#if ask.kind === "money_give_back"}
       {#if ask.losing}<LossLines losing={ask.losing} cents={ask.cents} />{/if}
       {#if whole || linked}<div><Row icon="flag" title={desk.disputes.open} href="/staff/money/disputes/{ask.dispute}" /></div>{/if}
+    {/if}
+    {#if ask.kind === "money_hold_paid" || ask.kind === "money_hold_fake"}
+      {#if ask.says}<p class="hint">{desk.hold.reads(ask.says)}</p>{/if}
+      {#if whole || linked}<div><Row icon="lock" title={desk.hold.title} href="/staff/money-held" /></div>{/if}
     {/if}
     <p class="hint">{seat}</p>
     {#if linked && ask.about.id}<div><Row icon="you" title={words.safety.open} href={accountAddress(ask.about.id)} /></div>{/if}
