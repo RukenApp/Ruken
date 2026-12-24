@@ -185,11 +185,13 @@ export async function waitingFlags() {
   return flags.filter(({ kind, thingId }) => kind === "person" || waits.get(kind)?.has(thingId));
 }
 
-/** What waits for a person in each room, as plain counts. */
+/** What waits for a person in each room, as plain counts. A report on a post that doesn't show waits for nobody. */
 export async function waitingCounts() {
   const [games, pages, gameReports, reviews, talks, messages, checks, posts, flags] = await Promise.all([
     prisma().game.count({ where: { state: { in: ["waiting", "live"] }, pendingSince: { not: null }, pendingPullId: { not: null }, pullProblem: null } }),
-    prisma().pageReport.count(), prisma().gameReport.count(), prisma().reviewReport.count({ where: active }), prisma().talkReport.count({ where: active }),
+    prisma().pageReport.count(), prisma().gameReport.count(),
+    prisma().reviewReport.count({ where: { ...active, OR: [{ onAnswer: false, review: { ...up, game: live } }, { onAnswer: true, review: { ...up, game: live, answer: { is: up } } }] } }),
+    prisma().talkReport.count({ where: { ...active, OR: [{ talk: up }, { reply: { ...up, ...inTalk } }] } }),
     prisma().helpReport.count({ where: active }), prisma().mediaCheck.count({ where: { state: { in: ["checking", "held"] } } }),
     hiddenIds(1), waitingFlags(),
   ]);

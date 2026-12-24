@@ -391,7 +391,24 @@ it.each(kinds)("leaves a hidden %s to the Owner while they have a case about its
   // Once the Owner says that it isn't harm, it waits for staff like any other.
   await db.childSafetyCase.updateMany({ where: { subjectId: postId, notHarmAt: null }, data: { notHarmAt: new Date(), notHarmById: "owner" } });
   expect((await queue()).posts!.map(post => post.id)).toEqual([id]);
-  expect(await decide(id, false)).toEqual({ writer });
+  expect(await decide(id, false)).toEqual({ writer, reason: "scam" });
+});
+
+it.each(kinds)("counts a report on a %s only while it shows", async kind => {
+  const counted = async () => (await inside(waitingCounts)).reports, before = await counted();
+  await POSTS[kind].report();
+  expect(await counted()).toBe(before + 1);
+  // Nor while what it answers is down.
+  const above = kind === "answer" ? (data: object) => db.playerReview.update({ where: { id: review }, data }) : kind === "reply" ? (data: object) => db.talk.update({ where: { id: "hidetalk" }, data }) : null;
+  if (above) {
+    await above({ hiddenAt: ago(1), hiddenById: rae, hiddenReason: "other" });
+    expect(await counted()).toBe(before);
+    await above({ hiddenAt: null, hiddenById: null, hiddenReason: null });
+  }
+  // One that our AI hid waits in Held, and its report is still there.
+  await POSTS[kind].say(BAD);
+  await look();
+  expect([await counted(), await reports(), (await held()).length]).toEqual([before, 1, 1]);
 });
 
 it("gives two people deciding at once one answer, and puts back nothing a person hid", async () => {
