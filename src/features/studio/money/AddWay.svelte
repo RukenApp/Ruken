@@ -166,6 +166,7 @@
       {:else}
         <EmptyState icon="check" title={add.saved} line={(said?.kind === "usdc" ? add.walletFrom : add.bankFrom)(payday(said?.from ?? "", locale), said?.last4 ?? "")} />
       {/if}
+      {#if said?.told}<p class="hint">{add.told}</p>{/if}
       {#if blocked?.go && stands.state === "tax"}
         <Button onclick={() => visit(TAX)}>{blocked.go}</Button>
         <Button variant="quiet" onclick={() => visit(PAY)}>{add.later}</Button>

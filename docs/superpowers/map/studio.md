@@ -35,7 +35,7 @@ Only here:
 | **LanguageCheck** | look over the words Ruken's AI wrote in another language, line by line | `#langs`, `#langcheck` |
 | **TeamPage** | people, who can do what, invites, Show me on the page, Leave | `#team` |
 | **StudioPage** | the studio's own rooms: Team, Help from Ruken, Verified tick, Money, AI helpers and keys, What we tell you about, History | `#studiohome` |
-| **StudioInbox** | Everything, Needs you, News | `#inbox` |
+| **StudioInbox** | Everything, Needs you, News; money rows for whoever shares a studio's money | `#inbox` |
 | **HistoryList** | every change, by who, with Undo on the ones that can be undone | `#history` |
 | **KeysPage** | AI helpers and keys: make a key, remove one, what an AI helper's ask looks like | `#agent` |
 | **KitPage** | the Ruken kit: get the Godot package, the guide | `#kit` |

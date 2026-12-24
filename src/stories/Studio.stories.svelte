@@ -26,6 +26,15 @@
     { ...checked, id: "back", name: "Dry feet", opens: "achievements/" + "b".repeat(24), accepted: false, fresh: false,
       why: "Your words don't say how to earn it. Say what a player has to do. Say which level it is in." },
   ];
+  const paid = { kind: "money" as const, line: null, needs: null, icon: "coin" as const, face: null, href: "/studio/money", at: "2026-12-17T09:00:00.000Z", fresh: true };
+  const money = [
+    { ...paid, id: "shares", title: "Mia Vandenberghe-Okonkwo-Lee wants to change shares", line: "Everyone has to say yes", needs: "Look at it", face: "Mia" },
+    { ...paid, id: "no", title: "Your bank said no", line: "Your $412.50 is safe with us. Fix it, and it goes on the next payday.", needs: "Fix it", icon: "info" as const },
+    { ...paid, id: "answer", title: "Ruken answered your money question", line: "November statement · Makers' pool · 1,240 hours played" },
+    { ...paid, id: "changed", title: "Where we pay you changed", line: "Now the bank ending 6789. Not you? Change your password now, then check where your money goes.", icon: "info" as const },
+    { ...paid, id: "paid", title: "We sent you $82.25", line: "To your bank, ending 6789. It can take your bank a while to show it.", at: "2026-12-15T12:00:00.000Z", fresh: false },
+    { ...paid, id: "final", title: "Your November statement is final", line: "Pixel Fern · $412.50", at: "2026-12-10T12:00:00.000Z", fresh: false },
+  ];
   const few = "Fewer than 10";
   const figures = {
     state: "ready" as const, period: "7d", showsPlayerCount: true, peoplePlayed: 1240, newPlayers: 812, cameBack: 428,
@@ -131,6 +140,9 @@
 <Story asChild name="StudioInbox only what Ruken decided"><StudioInbox inbox={{ ...inbox, notices, rows: [] }} show="news" /></Story>
 <Story asChild name="StudioInbox an extra passed and an achievement came back"><StudioInbox inbox={{ ...inbox, notices: [...listings, notices[2]!] }} show="everything" /></Story>
 <Story asChild name="StudioInbox news it has no words for"><StudioInbox inbox={{ ...inbox, notices: [...["new_kind", "constructor"].map(kind => ({ ...notices[0]!, id: kind, kind: kind as "appeal_kept" })), notices[2]!] }} show="everything" /></Story>
+<Story asChild name="StudioInbox money"><StudioInbox inbox={{ ...inbox, notices: [notices[2]!] }} {money} show="everything" /></Story>
+<Story asChild name="StudioInbox only money that waits"><StudioInbox inbox={{ ...inbox, rows: [] }} money={money.slice(0, 2)} show="needs" /></Story>
+<Story asChild name="StudioInbox money didn't load"><StudioInbox {inbox} money={null} show="everything" /></Story>
 <Story asChild name="StudioInbox empty"><StudioInbox inbox={{ ...inbox, rows: [] }} show="everything" /></Story>
 <Story asChild name="StudioInbox nomatch"><StudioInbox inbox={{ ...inbox, rows: [] }} show="needs" /></Story>
 <Story asChild name="StudioInbox failed"><StudioInbox inbox={null} show="everything" /></Story>

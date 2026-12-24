@@ -17,5 +17,5 @@
 </script>
 
 <svelte:head><title>{data.title}</title><meta name="robots" content="noindex" /></svelte:head>
-<StudioInbox inbox={data.inbox} show={data.show} onretry={() => invalidate("studio:inbox")}
+<StudioInbox inbox={data.inbox} money={data.money} show={data.show} onretry={() => invalidate("studio:inbox")}
   onfilter={show => goto(resolve(`/make/inbox?show=${show}`))} />

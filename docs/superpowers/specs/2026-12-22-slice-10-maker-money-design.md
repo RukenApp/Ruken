@@ -357,7 +357,7 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **`refused` and `older` name the bank** (`way`, `kind`, `last4`), because `useAgain()` needs to be told which.
 - **`Open the form` for the ID check opens the bank's form on How you're paid.** That page never calls `finishBank()`, only `look()`, so what the form says of a bank there changes nothing.
 - **A code says which way it went**: `sent` with the end of the number, `emailed`, or `unsent` when it waits for help. Forgot-password still says one thing to everyone.
-- **The inbox line waits for K1.** `add.told` (`We told you in your Studio inbox too.`) is written and not shown, because nothing tells them yet. K1 shows it with the notice.
+- **The saved page says the Studio inbox has it too** (Unit K1). `add.told` (`We told you in your Studio inbox too.`) is shown once a way is saved, while the inbox has its row. A bank or wallet saved over 90 days ago and saved again is no change, so it isn't said then.
 - **`Your next pay` is F1's `nextPay()`**: the amount, the day and the way together. When it is null the page names no day, also when nothing is owed, payday is paused or a statement is late, so the two pages never promise different days. A payday counts as already set only when it is the day `nextPay()` names. So nothing is set for someone who isn't on its list, and for nobody while no day is sure.
 - **The pages about how someone is paid go back to the Studio when Money doesn't open for them.** The delete card can send them there, and a link of their own.
 - **The two Privacy lines are written and gated** by `moneyOn()`. The owner has not read them, and no date moves.
@@ -443,7 +443,7 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **Someone whose account went on hold gets `403`**, here and from the commands for how they are paid, and the page takes them to `/held`. They aren't signed out, so nothing tells them that they are.
 - **Two people with one name have their Ruken address after it**, `Sam · @sam`, everywhere a studio's shares are shown. `called()` in `store/shares.ts` does it, for Money and statements too, through `namesOf()`.
 - **The studio and the person who asked have one name here**, the name on the maker's page. The mockup has Mia and Pixel Fern. `shareAskFor()` never gives a person's own name when they have a page.
-- **The page goes back to Money**, or to the Studio for someone Money may not open for: an ask that is over for them, or shares they are no longer in. The mockup goes back to the Studio inbox, where K1 puts the row.
+- **The page goes back to Money**, or to the Studio for someone Money may not open for: an ask that is over for them, or shares they are no longer in. The mockup goes back to the Studio inbox, where the row is (Unit K1).
 - **It doesn't wait for payouts**, and says `Nobody pays yet: Ruken is free in the public beta.` until someone can be paid. It needs no gate of its own: while D3's is shut nobody can have been asked.
 
 **What Unit D3 adds to sections 4 and 5.**
@@ -830,6 +830,8 @@ For any maker, and anyone who shares a studio's money, from the last yes on: "On
 `Ask` beside a line, or beside held money, opens a box of up to 500 letters, for 90 days after the statement went final. It makes a `StatementQuestion`, with the line's key from section 3.6, or `held:<hold id>`. A person at Ruken answers once, at `/staff/money/questions`; the answer shows under the line and in the Studio inbox. No answer time is promised: "never promise how long a check takes … say "We'll tell you soon" instead" (owner's card, 2026-12-05 16:49 UTC). If the maker was right, a fix line follows, with its two people. Ten questions a day for each person. While one about a line waits, that person can't ask about the same line again; once it is answered they can. Everyone sees only their own. A part of the money has the key `person:<its place in the document>`. Staff don't answer about their own money while someone else can. Only someone with a part in held money can ask about it, while it is held and once its month has a statement. After that the question and its answer are at the end of that statement. The terminal shows both and asks only about lines.
 
 Help chats come with Slice 11, so these questions have their own small room until then.
+
+**The Studio inbox** (Unit K1) reads each money row from the thing itself, as it does the answers about extras, so nothing is written for it. What waits for the person is in a panel on top, under `Needs you`: shares to answer, a bank or wallet that said no, a wallet to confirm and a tax form to fix. It stays until it is put right. The rest is with the other news for 90 days: a final statement, pay that was sent, a changed way, held money and what came of it, new shares, and an answer. A row that isn't true any more is gone: a pay that came back, held money that went out with a later pay, shares that others took the place of before they began. Only the newest changed way is named, because the row says `Now`. The rows of players who need help keep their own list and its paging.
 
 ### 4.3 The file
 

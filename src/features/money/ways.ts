@@ -4,6 +4,7 @@ import { accountsOf } from "../accounts/accounts.ts";
 import { payoutsOf, taxFormsOf } from "./adapters.ts";
 import { addMonths, monthOf, paydayOf, waysFixedAt, type Day } from "./calendar.ts";
 import { within } from "./daily.ts";
+import { newsSince } from "./news.ts";
 import type { Down, Payouts, TaxForms } from "./ports.ts";
 import type { ToAsk } from "./store/payday.ts";
 import { addBank, addWallet, checksOf, confirmWay, isYoung, keepChecks, keepChecksFor, keepTaxPlace, keepTestForm, useAgain, wayLimiter, type KeptWay, type Payer } from "./store/ways.ts";
@@ -29,9 +30,9 @@ export function paidFrom(addedAt: Date, now = addedAt): Day {
 }
 
 const said = (value: unknown) => typeof value === "string" ? value.trim() : "";
-/** One that wasn't saved is named, so the person can go back to that one and to no other. */
+/** One that wasn't saved is named, so the person can go back to that one and to no other. `told`: the Studio inbox has it. One they saved long ago and saved again is no change, so it doesn't. */
 const saved = (kept: KeptWay) => typeof kept === "string" ? { outcome: kept } : "not" in kept ? { outcome: kept.not, kind: kept.way.kind, last4: kept.way.last4, way: kept.way.id }
-  : { outcome: "saved" as const, kind: kept.way.kind, last4: kept.way.last4, from: paidFrom(kept.way.addedAt, kept.now) };
+  : { outcome: "saved" as const, kind: kept.way.kind, last4: kept.way.last4, from: paidFrom(kept.way.addedAt, kept.now), told: kept.way.addedAt >= newsSince(kept.now.getTime()) };
 
 /**
  * Everything a person can do about how they are paid. While there is no provider each answers `off`, before any query and before

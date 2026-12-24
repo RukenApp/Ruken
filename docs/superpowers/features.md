@@ -877,6 +877,13 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - A computer that was let in before money opened reads none of it, and the page that lets one in says that it can: `tests/features/money/adapters.test.ts`, `tests/features/accounts/computer-keys.pg.ts` and `tests/stories/looks.pw.ts`.
 - `page set address` says that the Bring a fan link changes with it: `tests/api/v1-cli.pg.ts`.
 
+### K1. Money in the Studio inbox
+
+- Asking about a line, above, ends in the Studio inbox: the home counts the answer, and its row opens the statement.
+- A final statement, pay that was sent, a bank that said no, a changed way, a wallet or a tax form to look at, held money and what came of it, an ask for shares, new shares and an answer. Each once and only to whose it is, none to someone with no share, no reason to anyone else, gone once it isn't true, 90 days of news, the filters, the home's count, and nothing in production: `tests/features/money/news.pg.ts`.
+- What each row says and where it leads: `tests/features/studio/money-notices.test.ts`. How they stand beside the rest, and when they don't load: the stories of `Studio/Adding a game`, checked by `tests/stories/studio-inbox.pw.ts` and the catalogue.
+- A saved bank or wallet says that the Studio inbox has it too, only when it does: `tests/features/money/ways.pg.ts` and `tests/stories/studio-money-pay.pw.ts`.
+
 ### G. Bring a fan
 
 - Shut in production until the owner's date: no maker has a link, a join keeps nothing of who brought anyone, and Privacy, For makers and the split page say nothing of it. The gate is `FANS_SINCE` in `src/features/money/fans.ts`, checked by `tests/features/money/fans-open.test.ts`, with the Privacy line and the owner's line for makers letter for letter.

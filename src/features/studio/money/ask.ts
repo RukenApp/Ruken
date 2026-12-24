@@ -14,6 +14,8 @@ export interface Said {
   kind?: "bank" | "usdc"; last4?: string; way?: string;
   /** That payday, or the day someone can be asked for shares again. */
   from?: string;
+  /** The Studio inbox says it too. */
+  told?: boolean;
   /** Who said no to shares, and can't be asked again yet. */
   names?: (string | null)[];
   /** The ask that was made, or the one to look at first. */
