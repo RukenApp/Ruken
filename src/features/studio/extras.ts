@@ -52,7 +52,8 @@ export function unanswered({ kind, lastDay, name, says, priceCents }: ExtraParts
 export const lastDays = (today: string) => ["01-31", "03-31", "06-30"]
   .map(day => [0, 1].map(on => `${Number(today.slice(0, 4)) + on}-${day}`).find(one => one >= today)!).sort();
 
-export const cash = (cents: number, language: string) => makeFormat({ language, country: "US" }).price(cents, "USD");
+/** With the minus the money pages print. */
+export const cash = (cents: number, language: string) => makeFormat({ language, country: "US" }).price(cents, "USD").replace("-", "−");
 /** A last day is a day already, so no time zone may move it. */
 export const dayOf = (day: string, language: string) => makeFormat({ language, timeZone: "UTC" }).date(new Date(day));
 

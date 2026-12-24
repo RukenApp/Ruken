@@ -48,11 +48,11 @@ export function booksIn(db: PrismaClient) {
       await db.gameExtra.create({ data: { id, gameId: id, code: "hat", kind: "keep", name: "Hat", says: "A hat.", priceCents: PRICE, version: 1, position: 0, acceptedAt: new Date(0) } });
       return id;
     },
-    /** Someone new buys a game's extra. */
-    async sale(gameId: string, makerUserId: string, at: string, id = "sale" + ++made) {
+    /** Someone new buys a game's extra, or another of its extras. */
+    async sale(gameId: string, makerUserId: string, at: string, id = "sale" + ++made, extraId = gameId) {
       const userId = await this.person(), when = new Date(at);
-      const checkout = await db.extraCheckout.create({ data: { userId, extraId: gameId, extraVersion: 1, priceCents: PRICE, provider: "fake", providerSessionId: "s-" + id, state: "paid", openedAt: when, paidAt: when } });
-      await db.extraPurchase.create({ data: { id, userId, extraId: gameId, gameId, makerUserId, checkoutId: checkout.id, provider: "fake", providerPaymentId: "pay-" + id, priceCents: PRICE, boughtAt: when } });
+      const checkout = await db.extraCheckout.create({ data: { userId, extraId, extraVersion: 1, priceCents: PRICE, provider: "fake", providerSessionId: "s-" + id, state: "paid", openedAt: when, paidAt: when } });
+      await db.extraPurchase.create({ data: { id, userId, extraId, gameId, makerUserId, checkoutId: checkout.id, provider: "fake", providerPaymentId: "pay-" + id, priceCents: PRICE, boughtAt: when } });
       return id;
     },
     /** A membership payment, for 30 days unless `until` says otherwise. */

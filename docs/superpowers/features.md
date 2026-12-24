@@ -830,7 +830,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 
 ### F3. What someone earned, in the Store room and Numbers
 
-- Each person's own part of each extra, for the days Numbers shows and the same time before them, a lost dispute and one turned round, someone with no share, and both rooms while nobody can be paid or when it can't be read: `tests/features/money/earned.pg.ts`.
+- Each person's own part of each extra, for the days Numbers shows and the same time before them, a lost dispute and one turned round, two extras that add up to what the statement gives, a game that never sold anything or was off for a while, someone with no share, and both rooms while nobody can be paid or when it can't be read: `tests/features/money/earned.pg.ts`.
 - What a row says, also of an extra whose money isn't counted yet: `tests/features/studio/extras.test.ts` and `tests/stories/studio-store.pw.ts`. The card in Numbers at the four layouts: `tests/stories/studio-numbers.pw.ts` and the catalogue.
 
 ### G. Bring a fan

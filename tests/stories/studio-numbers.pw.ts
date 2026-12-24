@@ -54,7 +54,7 @@ test("a group under 10 has no number in Numbers, and a game nobody earned anythi
 
 test("Numbers says what they earned after fees, or that it didn't load, and nothing to who gets none", async ({ page }) => {
   const earned = page.locator("[data-earned]");
-  for (const [name, said] of [["r-numbers with what they earned", "$205.88 +31% From extras, after fees"], ["r-numbers with more given back than earned", "-$12,345.67 From extras, after fees"],
+  for (const [name, said] of [["r-numbers with what they earned", "$205.88 +31% From extras, after fees"], ["r-numbers with more given back than earned", "−$12,345.67 From extras, after fees"],
     ["r-numbers what they earned didn't load", "That didn't load."]] as const) {
     await open(page, name);
     expect((await earned.locator(":scope > *").allTextContents()).join(" ")).toBe("You earned " + said);

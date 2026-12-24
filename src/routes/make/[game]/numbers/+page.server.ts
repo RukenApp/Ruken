@@ -12,7 +12,8 @@ export const load: PageServerLoad = async event => {
   const period = asked === "28d" || asked === "12m" || asked === "all" ? asked : "7d";
   const [figures, made, reported] = await Promise.all([
     numbers(game.slug, userId, period),
-    earned(event.locals, () => earnedIn(game, userId, daysOf(period, game.releasedAt))),
+    // A game that was off and came back starts its other numbers again. What it earned before still counts.
+    earned(event.locals, () => earnedIn(game, userId, daysOf(period, null))),
     // The other numbers still show when these can't be read.
     reportsOpen(event.locals.root) ? reportedNumbers(game, period).catch(cause => {
       captureException(cause);
