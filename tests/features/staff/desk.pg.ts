@@ -10,6 +10,7 @@ import { lookAtCases } from "../../../src/features/staff/staff.ts";
 import { createFakeDecisions, type Decisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter, SEEDED_QUESTIONS, type Writer, type Written } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import type { Looker } from "../../../src/lib/server/looker.ts";
 import { betweenReads } from "../../support/between-reads.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
@@ -323,7 +324,7 @@ it("tells the Owner alone that the looks rest, and why, until they start them ag
 });
 
 /** Nothing checks new posts, and why, as the Desk says it. The switch is on, there is money, and no look was made. */
-async function shutDesk(name = "fake") {
+async function shutDesk(name: Looker["name"] = "fake") {
   await db.staffSwitch.deleteMany({ where: { name: { startsWith: "ai_" } } });
   await db.staffSwitch.create({ data: { name: "ai_looks", off: false, why: "", byId: "job-owner", at: ago(60) } });
   await db.aiBudget.updateMany({ data: { limitMicros: 1_000_000_000n, spentMicros: 0n } });
