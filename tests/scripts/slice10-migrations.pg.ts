@@ -27,6 +27,10 @@ const tablesOf: Record<string, string[]> = {
 };
 const tables = units.flatMap(unit => tablesOf[unit]!);
 const appendOnly = ["MoneyIn", "MoneyBack", "StudioLine", "MonthCheck", "SplitVersion", "SplitShare"];
+/** What a month's statement is made of, so a final month takes no more of it. */
+const untilFinal = ["MoneyIn", "MoneyBack", "StudioLine"];
+/** The functions these files add, each a guard that names its trigger when it refuses. */
+const guards = ["MoneyBack_turns", "SplitVersion_whole"];
 const enums: Record<string, string[]> = {
   MoneyInKind: ["extra", "membership"],
   MoneyBackKind: ["refund", "dispute", "reversed"],
@@ -129,6 +133,9 @@ function rules(): Rule[] {
   /** A split and its shares, checked as COMMIT does. */
   const split = (...percents: number[]) => withNeeds("SplitVersion") + percents.map((percent, i) =>
     row("SplitShare", { userId: ["'maker'", "'player'", "'older'"][i]!, percent: String(percent) })).join("") + "SET CONSTRAINTS ALL IMMEDIATE;";
+  /** One payment and its turns. */
+  const turns = (...all: [turn: number, kind: string][]) => withNeeds("MoneyIn")
+    + all.map(([turn, kind]) => row("MoneyBack", { id: `'${turn}'`, turn: String(turn), kind: `'${kind}'` })).join("");
   return [
     ...Object.entries(months).flatMap(([table, column]) =>
       ["'2027-13'", "'2027-00'", "'2027-3'", "'2027-03-01'"].map(bad => check(table, column, { [column]: bad }, { [column]: "'2027-12'" }))),
@@ -144,9 +151,14 @@ function rules(): Rule[] {
     check("MoneyIn", "sale", { ...membership, gameId: "'g'" }, membership),
     check("MoneyIn", "sale", { ...membership, makerUserId: "'maker'" }, membership),
     check("MoneyIn", "laterUntil", { laterUntil: "'2028-03-05'" }, { ...membership, laterUntil: "'2028-03-05'" }),
-    check("MoneyBack", "turn", { turn: "2" }, { turn: "3" }),
-    check("MoneyBack", "turn", { kind: "'reversed'" }, { kind: "'reversed'", turn: "2" }),
-    check("MoneyBack", "turn", { kind: "'reversed'", turn: "0" }, { kind: "'refund'" }),
+    ["MoneyBack_turn_check", turns([1, "dispute"], [2, "dispute"]), turns([1, "dispute"], [2, "reversed"], [3, "refund"])],
+    ["MoneyBack_turn_check", turns([1, "reversed"]), turns([1, "refund"])],
+    ["MoneyBack_turn_check", turns([0, "reversed"]), turns([1, "dispute"])],
+    // Given back twice with nothing between, a turn out of nowhere, a refund turned round, and a cent more than was paid.
+    ["MoneyBack_turns", turns([1, "refund"], [3, "dispute"]), turns([1, "dispute"], [2, "reversed"], [3, "dispute"], [4, "reversed"])],
+    ["MoneyBack_turns", turns([2, "reversed"]), turns([1, "dispute"], [2, "reversed"])],
+    ["MoneyBack_turns", turns([1, "refund"], [2, "reversed"]), turns([1, "dispute"], [2, "reversed"])],
+    ["MoneyBack_turns", withNeeds("MoneyBack", { cents: "500", rukenCents: "137" }), withNeeds("MoneyBack", { cents: "499" })],
     check("MoneyBack", "parts", { lostCents: "43" }, { lostCents: "43", rukenCents: "137" }),
     ...["taxCents", "makersCents", "fanCents", "lostCents"].map(part => check("MoneyBack", "parts",
       { taxCents: "0", makersCents: "0", fanCents: "0", lostCents: "0", [part]: "-1", rukenCents: "500" }, { taxCents: "0", makersCents: "0", fanCents: "0", lostCents: "0", [part]: "1", rukenCents: "498" })),
@@ -165,6 +177,8 @@ function rules(): Rule[] {
     check("StatementQuestion", "words", { ...answered, answer: long(1001) }, { ...answered, answer: long(1000) }),
     check("StatementQuestion", "words", { ...answered, answer: "''" }, answered),
     ...Object.keys(answered).map(missing => check("StatementQuestion", "answered", { ...answered, [missing]: "NULL" }, answered)),
+    ...["answer", "answeredAt"].map(missing => check("MoneyDispute", "answered", { [missing]: "NULL" }, { answer: "NULL", answeredAt: "NULL" })),
+    check("MonthCheck", "agrees", { differences: `'[{"id":"pay"}]'` }, { differences: `'[{"id":"pay"}]'`, agrees: "false" }),
 
     twice("MoneyIn", "kind_sourceId_key", { id: "'2'", paymentId: "'pay-2'" }, { ...membership, id: "'2'", paymentId: "'pay-2'" }),
     twice("MoneyIn", "paymentId_key", { id: "'2'", sourceId: "'sale-2'" }, { id: "'2'", sourceId: "'sale-2'", paymentId: "'pay-2'" }),
@@ -225,7 +239,7 @@ it("adds only new objects, refuses to drop rows, restores empty tables exactly a
     expect(now.tables.map(table => table.tablename as string).sort()).toEqual([...before.tables.map(table => table.tablename as string), ...tables].sort());
     expect(now.types.filter(type => !before.types.some(old => old.typname === type.typname)))
       .toEqual(Object.entries(enums).sort().map(([typname, labels]) => ({ typname, labels })));
-    expect(now.functions.filter(made => !before.functions.includes(made)).map(made => /FUNCTION public\."(\w+)"/.exec(made)?.[1])).toEqual(["SplitVersion_whole"]);
+    expect(now.functions.filter(made => !before.functions.includes(made)).map(made => /FUNCTION public\."(\w+)"/.exec(made)?.[1]).sort()).toEqual(guards.toSorted());
     expect(now.functions).toEqual(expect.arrayContaining(before.functions));
     expect(await fingerprint(full, tables)).toEqual(before.tables);
     const constraints = (where: string) => values(full, `SELECT conname FROM pg_constraint
@@ -241,9 +255,17 @@ it("adds only new objects, refuses to drop rows, restores empty tables exactly a
     const uniques = await values(full, `SELECT indexname FROM pg_indexes WHERE schemaname='public' AND tablename=ANY($1)
       AND indexdef LIKE 'CREATE UNIQUE%' AND indexname NOT LIKE '%_pkey'`, [tables]);
     expect([...new Set(tried.map(([constraint]) => constraint).filter(name => !/_(?:pkey|whole)$/.test(name)))].sort())
-      .toEqual([...await constraints("contype='c'"), ...uniques].sort());
+      .toEqual([...await constraints("contype='c'"), ...uniques, ...guards.filter(name => !name.endsWith("_whole"))].sort());
     expect((await values(full, `SELECT indexname FROM pg_indexes WHERE schemaname='public' AND tablename=ANY($1)
       AND indexdef NOT LIKE 'CREATE UNIQUE%'`, [tables])).toSorted()).toEqual(indexes.toSorted());
+
+    // A closed month still takes what its statements are made of, and a final one doesn't.
+    for (const table of untilFinal) {
+      const into = (state: string) => undone(full, `INSERT INTO "LedgerPeriod" (period,state) VALUES ('2027-05','${state}');
+        ${needs[table] ? withNeeds(needs[table]) : ""}${row(table, { period: "'2027-05'" })}`);
+      await into("closed");
+      await expect(into("final"), table).rejects.toThrow("period 2027-05 is final and takes no new entries");
+    }
 
     // A row with a state goes only where it is drawn to go, and takes only what that move brings.
     for (const [table, { from, may }] of Object.entries(moves)) {

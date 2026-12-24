@@ -366,7 +366,8 @@ enum DisputeAnswer {
 /// ExtraPurchase or the MembershipCharge, `paymentId` the provider's own id, and `rules` the number of the rates it was split by.
 /// Added, never changed or deleted.
 /// SQL: CHECKs "MoneyIn_parts_check" (the four parts are the price; only Ruken's can be below zero), "MoneyIn_sale_check" (a game
-/// and a maker exactly for an extra) and "MoneyIn_laterUntil_check"; triggers refuse UPDATE, DELETE and TRUNCATE.
+/// and a maker exactly for an extra) and "MoneyIn_laterUntil_check"; triggers refuse UPDATE, DELETE and TRUNCATE, and a row in a
+/// month that is final.
 model MoneyIn {
   id          String      @id @default(cuid(2))
   kind        MoneyInKind
@@ -397,7 +398,8 @@ model MoneyIn {
 
 /// One time a payment turned. An odd turn gave it back, and an even one is a lost dispute turned round. `refId` is the
 /// MembershipRefund or the MoneyDispute. Added, never changed or deleted.
-/// SQL: CHECKs "MoneyBack_turn_check" and "MoneyBack_parts_check" (the five parts are the price); triggers as on MoneyIn.
+/// SQL: CHECKs "MoneyBack_turn_check" and "MoneyBack_parts_check" (the five parts are `cents`); triggers as on MoneyIn, and
+/// "MoneyBack_turns" refuses a turn with none before it, a refund turned round, and more than was paid.
 model MoneyBack {
   id          String        @id @default(cuid(2))
   moneyInId   String
@@ -443,7 +445,7 @@ model StudioLine {
 }
 
 /// A payment someone asked their card company to take back, written once its payment is posted. `turn` goes up with each move that
-/// changes who bears the money. SQL: triggers let it change only when `state` moves, `won` and `lost` to each other too, and refuse
+/// changes who bears the money. SQL: CHECK "MoneyDispute_answered_check" (`answer` and its time together); triggers let it change only when `state` moves, `won` and `lost` to each other too, and refuse
 /// DELETE and TRUNCATE.
 model MoneyDispute {
   id                String            @id @default(cuid(2))
@@ -468,6 +470,7 @@ model MoneyDispute {
 
 /// One comparison of a month with the provider: what each says is held, what waits for its fee, and which payouts were taken as gone
 /// or as back. `entries` counts the month's entries, so one that comes in later shows. Added, never changed or deleted, as MoneyIn is.
+/// SQL: CHECK "MonthCheck_agrees_check" (one that lists a difference doesn't agree).
 model MonthCheck {
   id           String   @id @default(cuid(2))
   period       String
