@@ -90,7 +90,7 @@ model StreamsStopped {
   at        DateTime  @db.Timestamptz
   userId    String
   endedAt   DateTime? @db.Timestamptz
-  /// Who let them on again.
+  /// Who let them on again. `system`: nobody did, but their account was closed 12 months ago, so the sweep ended it and the channel could go.
   endedById String?
 
   post CreatorPost @relation(fields: [postId], references: [id], onDelete: Restrict)

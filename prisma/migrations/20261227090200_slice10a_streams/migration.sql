@@ -138,14 +138,15 @@ CREATE TRIGGER "ChannelAsk_append_only" BEFORE UPDATE ON "ChannelAsk"
 
 -- Whose channel it is and which one never change. Its name does, and when we asked, and what the place said. How long the place has had no
 -- such channel counts from the first time it said so. Unlinking keeps the row, with no stream of it left open, and nothing in it changes until
--- the same person says yes again. Only one that is unlinked can be deleted, so nobody can stream, unlink and be gone.
+-- the same person says yes again. Only one that is unlinked can be deleted. This table doesn't hold the 7 days that one is kept: the sweep
+-- counts them. What holds it here is a stream that names it, for as long as "LiveStream_moves" says.
 CREATE FUNCTION "CreatorChannel_moves"() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
     may text[];
 BEGIN
     IF TG_OP = 'DELETE' THEN
         IF OLD."unlinkedAt" IS NULL THEN
-            RAISE EXCEPTION 'channel %: it is unlinked first, and kept for a while', OLD."id"
+            RAISE EXCEPTION 'channel %: it is unlinked before it is deleted', OLD."id"
                 USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME;
         END IF;
         RETURN OLD;
@@ -262,6 +263,7 @@ CREATE TRIGGER "LiveStream_moves_truncate" BEFORE TRUNCATE ON "LiveStream"
 
 -- A stop is about a stream of that person that was taken down or locked. Somebody ends it once, and never while that stream is locked: the
 -- Owner answers first. Both take the post's lock, so a lock in the same moment finds the stop still open, or adds one of its own.
+-- The sweep ends one of a closed account in the same way, with `system` for who.
 CREATE FUNCTION "StreamsStopped_moves"() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
     post "CreatorPost"%ROWTYPE;

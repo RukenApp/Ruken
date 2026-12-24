@@ -1,7 +1,7 @@
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { fakeStreams } from "./fake-streams.ts";
-import { PLACE_WAIT_MS, STREAM_TITLE_MOST } from "./limits.ts";
+import { CHANNEL_NAME_MOST, PLACE_WAIT_MS, STREAM_TITLE_MOST } from "./limits.ts";
 import type { Live, Place, Streams } from "./ports.ts";
 
 /** Whoever calls this forgot to ask `gate(root, "streams")` first. */
@@ -23,15 +23,26 @@ async function orDown<T>(ask: () => Promise<T>, ms: number): Promise<T | "down">
 /** A title as the database takes it: one line, cut to its length, or none. */
 const titleOf = (said: string | null) => [...(said ?? "").replace(/[\p{Cc}\s]+/gu, " ").trim()].slice(0, STREAM_TITLE_MOST).join("").trim() || null;
 
-/** A place that may fail, be slow, leave an id out or send a blank title, as the port promises it. */
+/** Whether the database takes it as a channel's name or its id there. Without one we don't know whose channel it is, so that is no answer. */
+const isName = (said: string) => said.trim() !== "" && [...said].length <= CHANNEL_NAME_MOST;
+
+/**
+ * A place that may fail, be slow, leave an id out, or send a blank title or a name that can't be one, as the port promises it. Each call is
+ * named here, so a place can be a class.
+ */
 export const promised = (place: Streams, ms = PLACE_WAIT_MS): Streams => ({
-  ...place,
-  who: (code, verifier) => orDown(() => place.who(code, verifier), ms),
+  name: place.name,
+  signIn: (state, challenge) => place.signIn(state, challenge),
+  pages: (name, host) => place.pages(name, host),
+  async who(code, verifier) {
+    const one = await orDown(() => place.who(code, verifier), ms);
+    return typeof one === "string" || isName(one.id) && isName(one.name) ? one : "down";
+  },
   async live(ids) {
     const found = await orDown(() => place.live(ids), ms);
     return new Map(ids.map((id): [string, Live | "not-live" | "gone" | "down"] => {
       const one = found === "down" ? found : found.get(id) ?? "down";
-      return [id, typeof one === "string" ? one : { ...one, title: titleOf(one.title) }];
+      return [id, typeof one === "string" ? one : isName(one.name) ? { ...one, title: titleOf(one.title) } : "down"];
     }));
   },
 });

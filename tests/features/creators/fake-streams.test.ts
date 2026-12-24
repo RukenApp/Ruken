@@ -86,6 +86,26 @@ it("hands on a title that the database takes, or none", async () => {
   expect(await said("🎮".repeat(STREAM_TITLE_MOST + 1))).toBe("🎮".repeat(STREAM_TITLE_MOST));
 });
 
+it("takes a name that can't be one for no answer, and keeps the calls of a place that is a class", async () => {
+  class Named implements Streams {
+    readonly name = "twitch";
+    #said: string;
+    constructor(said: string) { this.#said = said; }
+    signIn() { return new URL("https://place.test/" + this.#said); }
+    async who() { return { id: "1", name: this.#said }; }
+    async live() { return new Map<string, Live>([["1", { name: this.#said, startedAt: new Date(0), title: null, watching: null, grownUps: "no" }]]); }
+    pages() { return { channel: this.signIn(), frame: null }; }
+  }
+  const longest = "é".repeat(CHANNEL_NAME_MOST);
+  for (const [said, fine] of [["rosa", true], [longest, true], ["", false], [" \t", false], [longest + "é", false]] as const) {
+    const place = promised(new Named(said));
+    expect(await place.who("code", "verifier")).toEqual(fine ? { id: "1", name: said } : "down");
+    expect((await place.live(["1"])).get("1")).toEqual(fine ? { name: said, startedAt: new Date(0), title: null, watching: null, grownUps: "no" } : "down");
+    expect([place.name, place.signIn("state", "challenge").origin, place.pages("rosa", "ruken.test").frame]).toEqual(["twitch", "https://place.test", null]);
+  }
+  expect(await promised({ ...twitch, who: async () => ({ id: " ", name: "rosa" }) }).who("code", "verifier")).toBe("down");
+});
+
 it("has its channel page and player on Ruken, and no player for Kick", () => {
   const { channel, frame } = twitch.pages("rosa", "ruken.test"), theirs = kick.pages("rosa", "ruken.test");
   expect([channel.origin, channel.pathname, channel.search]).toEqual([home, "/studio/creator/streams/fake/channel", "?place=twitch&name=rosa"]);

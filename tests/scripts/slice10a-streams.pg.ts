@@ -56,7 +56,8 @@ const close = (change: Change = {}, id = "p") => update("LiveStream", { endedAt:
 const changed = (change: Change) => update("CreatorChannel", change, "id='c'");
 const unlink = changed({ unlinkedAt: "now()", askedAt: "NULL", goneAt: "NULL", answer: "NULL" }), relink = changed({ unlinkedAt: "NULL", linkedAt: "now()" });
 const letOn = update("StreamsStopped", { endedAt: "now()", endedById: "'staff'" }, `"postId"='p' AND "endedAt" IS NULL`);
-/** What the sweep does with a channel whose time has come. */
+/** What the sweep does with a stop 12 months after the account was closed, and with a channel whose time has come. */
+const sweepEnds = letOn.replace("'staff'", "'system'");
 const forget = update("LiveStream", { channelId: "NULL", startedAt: "NULL" }, `"postId"='p'`), drop = "DELETE FROM \"CreatorChannel\" WHERE id='c';";
 /** What COMMIT asks, asked now. So each state below is one that a commit left. */
 const asked = "SET CONSTRAINTS ALL IMMEDIATE;", commit = asked + "SET CONSTRAINTS ALL DEFERRED;";
@@ -130,6 +131,9 @@ function rules(): Rule[] {
     stops(live + stop()), stops(ended + stop(), inLock), stops(clip + move(locked) + stop()), stops(wrong + stop({ userId: "'older'" })),
     stops(wrong + stop({ endedAt: "now()", endedById: "'staff'" })),
     ["StreamsStopped_moves", inLock + letOn, inLock + notHarm + letOn], ["StreamsStopped_moves", takenDown + move(locked) + letOn, takenDown + move(locked) + stillDown + letOn],
+    // For a closed account the sweep ends it, and then the channel goes. A locked stream outlives that.
+    moves(takenDown + unlink + closed("rosa") + forget, takenDown + unlink + closed("rosa") + sweepEnds + forget + drop),
+    ["StreamsStopped_moves", inLock + unlink + closed("rosa") + sweepEnds, inLock + unlink + closed("rosa") + notHarm + sweepEnds + forget + drop],
 
     // At COMMIT a stream's post has its row, and that is open only while the post is live.
     whole(ready, live), whole(live + move(over), ended), whole(wrong.replace(close(), "") + stop(), takenDown),
