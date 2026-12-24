@@ -128,7 +128,7 @@ export const words = {
     waiting: (n: number) => n === 1 ? "1 waiting" : `${n} waiting`, oldest: (age: string) => `Oldest: ${age}`,
     rows: {
       owner: "Things only you can do", asks: "Needs your yes", games: "Games to check", reports: "Reports",
-      held: "Held pictures, links and posts", appeals: "Asks to look again", lookOver: "Calls to look over", ai: "Check the AI",
+      held: "Held pictures, links and posts", appeals: "Look again", lookOver: "Calls to look over", ai: "Check the AI",
       lostPhones: "Lost phones", suggestions: "Changes to How we do it",
     },
     none: {
@@ -305,7 +305,7 @@ export const words = {
   },
   // Asks to look again. The keys of `kinds` are the subjects an ask can be about.
   lookAgain: {
-    title: "Asks to look again", line: "Someone else looks the second time, unless it's just you.", one: "Ask to look again",
+    title: "Look again", line: "Someone else looks the second time, unless it's just you.", one: "Ask to look again",
     kinds: { game: "A game", page: "A page", photo: "A picture", banner: "A banner", link: "A link", strike: "A strike", hold: "A suspension" }, closed: "A closed account",
     says: "What they say", first: (name: string, date: string) => `First call: ${name}, ${date}`, why: "Why we said no",
     last: (name: string) => `You're a different person from ${name}, so your answer is the last one.`,

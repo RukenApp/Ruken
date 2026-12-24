@@ -375,9 +375,9 @@ test("someone with strikes can still be added to staff, and the card says how ma
   await expect(card.getByRole("button", { name: "Add them" })).toBeEnabled();
 });
 
-test("Asks to look again has a heading with its whole name on a phone", async ({ page }) => {
+test("Look again has a heading with its whole name on a phone", async ({ page }) => {
   await open(page, "Appeals ready", { width: 360, height: 640 });
-  await expect(page.getByRole("heading", { level: 1, name: "Asks to look again" })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("heading", { level: 1, name: "Look again" })).toBeInViewport({ ratio: 1 });
 });
 
 test("the staff list says whose calls wait to be looked over", async ({ page }) => {
