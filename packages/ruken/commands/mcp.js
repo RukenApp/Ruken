@@ -22,9 +22,9 @@ import numbers from "../parity/numbers.json" with { type: "json" };
 /** @type {Record<string, string>} */
 const inputs = {
   extras: "game", "extras add": "game name --code --says --price --until", "extras change": "game code --name --newCode --says --price --until",
-  "extras picture": "game code file", "extras take-off": "game code", "extras put-back": "game code", "extras remove": "game code",
+  "extras picture": "game code file", "extras send": "game code", "extras take-off": "game code", "extras put-back": "game code", "extras remove": "game code",
   achievements: "game", "achievements add": "game name --code --how --secret", "achievements change": "game code --name --newCode --how --secret",
-  "achievements retire": "game code confirm", "achievements remove": "game code",
+  "achievements send": "game code", "achievements retire": "game code confirm", "achievements remove": "game code",
   inbox: "game", "inbox read": "game thread", "inbox answer": "game thread --words", "inbox report": "game thread message --reason --note",
   reviews: "game", "reviews answer": "game review words", "reviews report": "game review reason --note",
   talks: "game", "talks start": "game title --body", "talks pin": "game talk on?",

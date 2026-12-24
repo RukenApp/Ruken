@@ -20,6 +20,8 @@ export const words = {
       appeal_changed: "We looked again and changed our call.", appeal_kept: "We looked again. Our call stands.",
     },
     toldOther: "There's news from Ruken.",
+    // An extra or an achievement.
+    passed: (name: string) => `${name} passed our check`, sentBack: (name: string) => `We sent ${name} back`,
   },
   gameReport: {
     title: "Report this game", signedOut: "Sign in to report a game.", own: "You can't report your own game.",

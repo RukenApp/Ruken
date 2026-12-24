@@ -92,6 +92,9 @@ async function change(extras: ExtraStore, which: Which, said: Partial<ExtraAnswe
 }
 
 type Row = Awaited<ReturnType<typeof extrasFor>>["fresh"][number];
+/** Whether every question has an answer. A picture is the maker's choice, and only a season pass has a last day. */
+const whole = ({ code, name, says, priceCents, kind, lastDay }: Row) =>
+  code !== null && name !== null && says !== null && priceCents !== null && (kind === "pass") === (lastDay !== null);
 const shown = ({ kind, name, says, priceCents, pictureKey, lastDay }: Omit<Row, "state">) => ({
   kind, name, says, priceCents, youGetCents: priceCents === null ? null : takeHome(priceCents),
   picture: pictureKey && "/media/" + pictureKey, lastDay: lastDay && dayOf(lastDay),
@@ -123,7 +126,7 @@ export async function dropPicture(files: FileStore, key: string | null) {
   }
 }
 
-/** Everything a maker does to their game's extras but send one. `owner` is their own game, and every change looks again under its lock. */
+/** Everything a maker does to their game's extras. `owner` is their own game, and every change looks again under its lock. */
 export function makingExtras(files: FileStore, owner: MakerGame, clock: Clock = systemClock, random = randomKey) {
   const read = async (extras: ExtraStore, id: string) => view(await extras.all(), clock).find(row => row.id === id)!;
   const save = (which: Which, said: Partial<ExtraAnswers>) => changingExtras(owner, async extras => {
@@ -160,6 +163,22 @@ export function makingExtras(files: FileStore, owner: MakerGame, clock: Clock = 
         return draft.pictureKey && await extras.pictureIsFree(draft.pictureKey) ? draft.pictureKey : null;
       }));
     },
+    /**
+     * Sends a new extra, or the change beside an accepted one, for a check. It has to be whole, and its game sent, so there is a
+     * version to play. One that waits already stays as it is, with its place in the queue.
+     */
+    send: (which: Which) => changingExtras(owner, async extras => {
+      const { extra, draft } = await extras.extraBy(which);
+      if (!draft) throw extra ? new GameError(w.wrong.nothingToSend, 409) : missing();
+      if (draft.state !== "waiting") {
+        if (!whole(draft)) throw new GameError(w.wrong.unfinished);
+        // The day was right when they picked it.
+        if (draft.lastDay && dayOf(draft.lastDay) <= chicagoDayOf(clock.epochMs())) throw new GameError(w.wrong.lastDay);
+        if (!await extras.canPlay()) throw new GameError(w.wrong.notSent, 409);
+        await extras.sendDraft(draft.id, new Date(clock.epochMs()));
+      }
+      return read(extras, extra?.id ?? draft.id);
+    }),
     /** Takes an accepted extra out of the store at once, or puts it back as it was accepted. Whoever bought it keeps it. */
     setOff: async (which: Which, off: boolean) => changingExtras(owner, async extras => {
       const { extra } = await extras.extraBy(which);

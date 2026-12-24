@@ -3,7 +3,7 @@ import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import type { Clock } from "../../lib/clock.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
-import { GameError, gamesRepository, type MakerGame } from "../games/games.ts";
+import { GameError, gamesRepository, hasPlayable, type MakerGame } from "../games/games.ts";
 
 const w = pickMakerWords("en").questions;
 
@@ -52,12 +52,17 @@ function achievementStore(tx: Prisma.TransactionClient, gameId: string) {
     async inUse() {
       return await tx.gameAchievement.count({ where: { gameId, retired: false } }) + await tx.achievementDraft.count({ where: { gameId, achievementId: null } });
     },
+    canPlay: () => hasPlayable(tx, gameId),
     async addDraft(data: Partial<AchievementAnswers> & Pick<AchievementAnswers, "code" | "title"> & { achievementId?: string }) {
       return (await tx.achievementDraft.create({ data: { ...data, gameId }, select: { id: true } })).id;
     },
     /** Whatever was changed is not finished until it is sent again, so staff can't accept it meanwhile. */
     async saveDraft(id: string, data: Partial<AchievementAnswers>) {
       await tx.achievementDraft.update({ where: { id }, data: { ...data, state: "draft" } });
+    },
+    /** Now it waits for staff, under a number of its own, so an answer is about these very words. */
+    async sendDraft(id: string, sentAt: Date) {
+      await tx.achievementDraft.update({ where: { id }, data: { state: "waiting", version: { increment: 1 }, sentAt } });
     },
     async dropDraft(id: string) {
       await tx.achievementDraft.delete({ where: { id } });
