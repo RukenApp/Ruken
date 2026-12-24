@@ -16,7 +16,7 @@ const rollback = readFileSync("tests/scripts/rollback/slice10a_clips.sql", "utf8
 
 type Kind = "clip" | "stream";
 type Change = Record<string, string>;
-const tables = ["CreatorPost", "PostGone", "FanClip", "CreatorMark", "CreatorReport", "CreatorNotice", "FanClipsOff", "PostDay"];
+const tables = ["CreatorPost", "LockedPostDeleted", "FanClip", "CreatorMark", "CreatorReport", "CreatorNotice", "FanClipsOff", "PostDay"];
 const states = ["draft", "making", "waiting", "failed", "sent_back", "shown", "live", "ended", "taken_down", "locked", "deleted"];
 const enums: Record<string, string[]> = {
   CreatorNoticeKind: ["shown", "sent_back", "failed", "taken_down", "hidden", "back", "streams_stopped", "streams_on"],
@@ -24,58 +24,58 @@ const enums: Record<string, string[]> = {
   CreatorPostState: states,
   FanClipFailure: ["too_short", "too_long", "too_slow", "unreadable", "ours"],
 };
-const guards = ["CreatorPost_forward_only", "FanClip_as_sent", "PostGone_locked"];
-const triggers = [...guards, "CreatorPost_forward_only_truncate", "CreatorReport_answered", "FanClip_as_sent_truncate", "PostGone_append_only",
-  "PostGone_append_only_truncate"];
+/** The functions it adds, each a guard that names its trigger when it refuses. */
+const guards = ["CreatorPost_moves", "LockedPostDeleted_locked"];
+const triggers = [...guards, "CreatorPost_forward_only", "CreatorPost_forward_only_truncate", "CreatorReport_answered", "LockedPostDeleted_append_only",
+  "LockedPostDeleted_append_only_truncate"];
 const indexes = ["CreatorMark_postId_kind_idx", "CreatorMark_userId_kind_at_idx", "CreatorNotice_at_idx", "CreatorNotice_userId_at_idx",
   "CreatorPost_creatorUserId_createdAt_idx", "CreatorPost_gameId_state_shownAt_idx", "CreatorPost_state_sentAt_idx", "CreatorReport_child_idx",
   "CreatorReport_open_idx"];
-/** What a person can say who looks at a clip, and then what our AI and staff say today. */
-const reasons = ["music", "not_this_game", "copied", "not_for_kids", "blurry", "shows_you",
-  "sexual", "violence", "hateful", "scam", "private_info", "unsafe", "unsure", "other"];
-
-/** Where a post may go, and which columns may change with each move. `locked>shown` is one that was shown when it was locked. */
-const lock = "lockedAt lockedFrom";
-const moves: Record<Kind, Record<string, Change>> = {
-  clip: {
-    draft: { making: "sentAt", deleted: "" },
-    making: { waiting: "", failed: "", deleted: "" },
-    waiting: { shown: "shownAt", sent_back: "why", failed: "", locked: lock, deleted: "" },
-    failed: { making: "round sentAt", deleted: "" },
-    sent_back: { making: "round sentAt why", shown: "shownAt why", locked: lock, deleted: "" },
-    shown: { taken_down: "why", locked: lock, deleted: "" },
-    taken_down: { shown: "why", locked: lock, deleted: "" },
-    deleted: {},
-    "locked>waiting": { shown: `${lock} shownAt`, sent_back: `${lock} why`, deleted: lock },
-    "locked>sent_back": { sent_back: lock, deleted: lock },
-    "locked>shown": { shown: lock, deleted: lock },
-    "locked>taken_down": { taken_down: lock, deleted: lock },
-  },
-  stream: {
-    live: { ended: "", taken_down: "why", locked: lock },
-    ended: { taken_down: "why", locked: lock, deleted: "" },
-    taken_down: { ended: "why", locked: lock, deleted: "" },
-    deleted: {},
-    "locked>live": { ended: lock, deleted: lock },
-    "locked>ended": { ended: lock, deleted: lock },
-    "locked>taken_down": { taken_down: lock, deleted: lock },
-  },
+/** The words there are today, by column. The database only looks at their shape. */
+const words = {
+  why: ["sexual", "violence", "hateful", "scam", "private_info", "not_for_kids", "other", "other_game", "unsure", "music", "copied", "blurry", "shows_you"],
+  reason: ["other_game", "not_for_kids", "hateful", "scam", "copied", "other", "child"],
+  closedAs: ["left_up", "taken_down", "locked", "gone"],
 };
+const shapeless = ["''", "'a'", "'Music'", "'not ours'", "'_music'", "'blurry2'", "repeat('a',33)"];
+
+/** Where a post may go from each state it isn't locked in. */
+const moves: Record<Kind, Record<string, string[]>> = {
+  clip: {
+    draft: ["making", "deleted"], making: ["waiting", "failed", "deleted"], waiting: ["shown", "sent_back", "failed", "locked", "deleted"],
+    failed: ["making", "deleted"], sent_back: ["making", "shown", "locked", "deleted"], shown: ["taken_down", "locked", "deleted"],
+    taken_down: ["shown", "locked", "deleted"], deleted: [],
+  },
+  stream: { live: ["ended", "taken_down", "locked"], ended: ["taken_down", "locked"], taken_down: ["ended", "locked"] },
+};
+/** Where a locked one goes, by what it was. */
+const back: Record<Kind, Record<string, string[]>> = {
+  clip: { waiting: ["shown", "sent_back"], sent_back: ["sent_back"], shown: ["shown"], taken_down: ["taken_down"] },
+  stream: { live: ["ended"], ended: ["ended"], taken_down: ["taken_down"] },
+};
+/** Where it goes, whatever it was, when its creator deleted it meanwhile. */
+const givenUp = { clip: ["deleted"], stream: ["ended"] };
+/** The five ways out of a lock, for either kind. */
+const outOfLock = ["shown", "sent_back", "taken_down", "ended", "deleted"];
+/** What may change with a move, by where it goes. Out of a lock `lockedAt` does too, and `shownAt` only changes the first time. */
+const may: Record<string, string[]> = {
+  making: ["sentAt", "why"], waiting: [], failed: [], shown: ["shownAt", "why"], sent_back: ["why"], taken_down: ["why"], locked: ["lockedAt"],
+  ended: ["why"], deleted: ["why"],
+};
+/** The states people can see a post in, or could until it was taken down. */
+const seen = ["shown", "live", "ended", "taken_down"];
 const otherKind = { clip: "stream", stream: "clip" } as const;
-/** What may change in a clip's row while its post is in each state. A new file is tried apart. */
-const written: Change = { draft: "says type bytes", making: "failed width height durationMs sizes tries", waiting: "failed", failed: "", sent_back: "",
-  shown: "", taken_down: "", locked: "", deleted: "" };
 
 const LATER = "now() + interval '1 day'";
 /** A post as it is in a state, with the times and the reason that state has. A locked one was something else before. */
 function post(kind: Kind, state: string, was?: string, time = "now()"): Change {
   const is = was ?? state, when = (has: boolean) => has ? time : "NULL";
-  return { kind: `'${kind}'`, state: `'${state}'`, lockedFrom: was ? `'${was}'` : "NULL", lockedAt: when(!!was), sentAt: when(kind === "clip" && is !== "draft"),
-    shownAt: when(["shown", "live", "ended", "taken_down"].includes(is)), why: ["sent_back", "taken_down"].includes(is) ? "'other'" : "NULL" };
+  return { kind: `'${kind}'`, state: `'${state}'`, lockedAt: when(!!was), sentAt: when(kind === "clip" && is !== "draft"), shownAt: when(seen.includes(is)),
+    why: ["sent_back", "taken_down"].includes(is) ? "'other'" : "NULL" };
 }
 const good: Record<string, Change> = {
-  CreatorPost: { id: "'p'", creatorUserId: "'maker'", gameId: "'g'", round: "1", createdAt: "now()", ...post("clip", "draft") },
-  PostGone: { postId: "'p'", at: "now()" },
+  CreatorPost: { id: "'p'", creatorUserId: "'maker'", gameId: "'g'", createdAt: "now()", ...post("clip", "draft") },
+  LockedPostDeleted: { postId: "'p'", at: "now()" },
   FanClip: { postId: "'p'", says: "'Level 4'", type: "'video/mp4'", bytes: "1" },
   CreatorMark: { userId: "'player'", postId: "'p'", kind: "'like'", at: "now()" },
   CreatorReport: { id: "'r'", userId: "'player'", postId: "'p'", reason: "'child'", madeAt: "now()", changedAt: "now()" },
@@ -83,24 +83,24 @@ const good: Record<string, Change> = {
   FanClipsOff: { gameId: "'g'", at: "now()" },
   PostDay: { postId: "'p'", day: "'2027-03-01'" },
 };
+/** What a clip has once its sizes are made. */
+const made = { sizes: "ARRAY[240,1080]", encodedAt: "now()", durationMs: "60500", width: "1080", height: "1920", tries: "1" };
 const row = (table: string, change: Change = {}) => {
   const columns = { ...good[table], ...change };
   return `INSERT INTO "${table}" (${Object.keys(columns).map(name => `"${name}"`).join(",")}) VALUES (${Object.values(columns).join(",")});`;
 };
 /** The row, behind the post it is about. */
 const withPost = (table: string, change: Change = {}) => {
-  const about = table === "CreatorPost" || table === "FanClipsOff" ? "" : row("CreatorPost", table === "PostGone" ? post("clip", "locked", "shown") : {});
+  const about = table === "CreatorPost" || table === "FanClipsOff" ? "" : row("CreatorPost", table === "LockedPostDeleted" ? post("clip", "locked", "shown") : {});
   return about + row(table, change);
 };
-const set = (change: Change) => Object.entries(change).map(([column, value]) => `"${column}"=${value}`).join(",");
-/** A move, with a new value in each column that comes with it. It ends open, so one more column can follow. */
-const moved = (kind: Kind, from: string, to: string, columns = "") => {
-  const next: Change = { ...post(kind, to, to === "locked" ? from : undefined, LATER), round: "2" };
-  return `UPDATE "CreatorPost" SET ${set({ state: `'${to}'`, ...Object.fromEntries(columns.split(" ").filter(Boolean).map(column => [column, next[column]!])) })}`;
-};
-
 type Rule = [constraint: string, bad: string, fine: string];
 const check = (table: string, name: string, bad: Change, fine: Change = {}): Rule => [`${table}_${name}_check`, withPost(table, bad), withPost(table, fine)];
+/** Every word of today goes in, and what isn't shaped like one doesn't. */
+const shaped = (table: string, name: string, column: keyof typeof words, start: Change = {}): Rule[] => [
+  ...words[column].map(word => check(table, name, { ...start, [column]: `'${word}!'` }, { ...start, [column]: `'${word}'` })),
+  ...shapeless.map(bad => check(table, name, { ...start, [column]: bad }, start)),
+];
 const twice = (table: string, name: string, other: Change): Rule =>
   [`${table}_${name}`, withPost(table) + row(table, table === "CreatorReport" ? { id: "'2'" } : {}), withPost(table) + row(table, other)];
 
@@ -109,54 +109,38 @@ function rules(): Rule[] {
   const long = (length: number) => `repeat('é',${length})`, clip = (state: string, was?: string) => post("clip", state, was);
   const at = (name: string, state: Change, wrong: Change): Rule => check("CreatorPost", name, { ...state, ...wrong }, state);
   const closed = { closedAt: "now()", closedAs: "'left_up'" };
-  const made = { sizes: "ARRAY[240,1080]", encodedAt: "now()", durationMs: "60500", width: "1080", height: "1920", tries: "1" };
-  /** A clip that was made, sent back and then sent again with a new file, and what happens to its row. */
-  const again = (...changes: Change[]) => row("CreatorPost", clip("sent_back")) + row("FanClip", made)
-    + moved("clip", "sent_back", "making", "round sentAt why") + ";" + changes.map(change => `UPDATE "FanClip" SET ${set(change)};`).join("");
-  const file = { round: "2", type: "'video/webm'", bytes: "2", sizes: "'{}'", encodedAt: "NULL", durationMs: "NULL", width: "NULL", height: "NULL", tries: "0" };
   const other = twice("CreatorReport", "userId_postId_key", { id: "'2'", userId: "'older'" });
   return [
     ...(["clip", "stream"] as const).flatMap(kind => states.filter(state => state !== "locked" && !moves[kind][state])
       .map(state => check("CreatorPost", "kind", post(kind, state), post(otherKind[kind], state)))),
-    check("CreatorPost", "kind", post("clip", "locked", "live"), post("stream", "locked", "live")),
-    check("CreatorPost", "kind", post("stream", "locked", "shown"), clip("locked", "shown")),
-    at("locked", clip("shown"), { lockedAt: "now()" }), at("locked", clip("shown"), { lockedFrom: "'shown'" }),
-    at("locked", clip("locked", "shown"), { lockedAt: "NULL" }), at("locked", clip("locked", "shown"), { lockedFrom: "NULL" }),
-    ...["draft", "making", "failed", "locked", "deleted"].map(was => check("CreatorPost", "locked", clip("locked", was), clip("locked", "waiting"))),
-    check("CreatorPost", "round", { round: "0" }, { round: "2" }), at("round", post("stream", "live"), { round: "2" }),
-    at("times", clip("draft"), { sentAt: "now()" }), at("times", clip("making"), { sentAt: "NULL" }), at("times", post("stream", "live"), { sentAt: "now()" }),
-    at("times", clip("waiting"), { shownAt: "now()" }), at("times", clip("locked", "waiting"), { shownAt: "now()" }),
-    ...["shown", "taken_down"].map(state => at("times", clip(state), { shownAt: "NULL" })), at("times", clip("locked", "shown"), { shownAt: "NULL" }),
-    at("why", clip("shown"), { why: "'other'" }), at("why", clip("locked", "shown"), { why: "'other'" }),
-    at("why", clip("sent_back"), { why: "NULL" }), at("why", clip("locked", "taken_down"), { why: "NULL" }), at("why", post("stream", "taken_down"), { why: "NULL" }),
-    ...reasons.map(why => check("CreatorPost", "why", { ...clip("sent_back"), why: `'${why}s'` }, { ...clip("sent_back"), why: `'${why}'` })),
+    at("locked", clip("shown"), { lockedAt: "now()" }), at("locked", clip("locked", "shown"), { lockedAt: "NULL" }),
+    at("times", clip("draft"), { sentAt: "now()" }), at("times", clip("making"), { sentAt: "NULL" }),
+    at("times", post("stream", "live"), { sentAt: "now()" }), at("times", clip("locked", "shown"), { sentAt: "NULL" }),
+    at("times", clip("waiting"), { shownAt: "now()" }), at("times", post("stream", "live"), { shownAt: "NULL" }),
+    ...["shown", "taken_down"].map(state => at("times", clip(state), { shownAt: "NULL" })),
+    ...["shown", "deleted", "failed"].map(state => at("why", clip(state), { why: "'other'" })),
+    at("why", post("stream", "ended"), { why: "'other'" }),
+    at("why", clip("sent_back"), { why: "NULL" }), at("why", post("stream", "taken_down"), { why: "NULL" }),
+    ...shaped("CreatorPost", "why", "why", clip("sent_back")), ...shaped("CreatorReport", "reason", "reason"),
+    ...shaped("CreatorReport", "closed", "closedAs", closed),
 
     check("FanClip", "says", { says: long(101) }, { says: long(100) }), check("FanClip", "says", { says: "''" }, { says: "NULL" }),
     check("FanClip", "bytes", { bytes: "95000001" }, { bytes: "95000000" }), check("FanClip", "bytes", { bytes: "0" }),
-    check("FanClip", "durationMs", { durationMs: "14999" }, { durationMs: "15000" }), check("FanClip", "durationMs", { durationMs: "60501" }, { durationMs: "60500" }),
-    ...[{ sizes: "'{}'" }, { encodedAt: "NULL" }, { sizes: "ARRAY[144]" }].map(wrong => check("FanClip", "sizes", { ...made, ...wrong }, made)),
-    ...["not_this_game", "not_for_kids", "hateful", "scam", "copied", "private_info", "child", "other"].map(reason =>
-      check("CreatorReport", "reason", { reason: `'${reason}s'` }, { reason: `'${reason}'` })),
+    check("FanClip", "durationMs", { durationMs: "14999" }, { durationMs: "15000" }),
+    check("FanClip", "durationMs", { durationMs: "60501" }, { durationMs: "60500" }),
+    check("FanClip", "sizes", { ...made, sizes: "'{}'" }, { ...made, sizes: "'{}'", encodedAt: "NULL" }),
+    check("FanClip", "sizes", { ...made, sizes: "ARRAY[144]" }, { ...made, encodedAt: "NULL" }),
     check("CreatorReport", "note", { note: long(501) }, { note: long(500) }),
     ...[{ closedAt: "NULL" }, { closedAs: "NULL" }].map(wrong => check("CreatorReport", "closed", { ...closed, ...wrong }, closed)),
-    ...["left_up", "taken_down", "locked", "gone"].map(as => check("CreatorReport", "closed", { ...closed, closedAs: `'${as}s'` }, { ...closed, closedAs: `'${as}'` })),
     ...["watched", "played"].map(count => check("PostDay", "counts", { [count]: "-1" }, { [count]: "2" })),
 
     other, twice("CreatorMark", "pkey", { kind: "'save'" }), twice("PostDay", "pkey", { day: "'2027-03-02'" }),
-    ...["FanClipsOff", "FanClip", "PostGone"].map((table): Rule => [`${table}_pkey`, withPost(table) + row(table), withPost(table)]),
-    // Any post that isn't locked is deleted at once, with no row beside it.
-    ...states.filter(state => state !== "locked" && moves.clip[state]).map((state): Rule =>
-      ["PostGone_locked", row("CreatorPost", clip(state)) + row("PostGone"), row("CreatorPost", post("stream", "locked", "live")) + row("PostGone")]),
-
-    // A new file comes in once, only after its post moved, alone, and with nothing found in the old one.
-    ["FanClip_as_sent", row("CreatorPost", clip("sent_back")) + row("FanClip", made) + `UPDATE "FanClip" SET ${set(file)};`, again(file)],
-    ["FanClip_as_sent", again({ ...file, round: "3" }), again(file)],
-    ["FanClip_as_sent", again(file, { type: "'video/mp4'" }), again(file, { tries: "1" })],
-    ["FanClip_as_sent", again({ tries: "2" }), again(file, { tries: "2" })],
-    ["FanClip_as_sent", again({ ...file, says: "'New words'" }), again(file)],
-    ...["sizes", "durationMs", "width", "height", "tries"].map((kept): Rule =>
-      ["FanClip_as_sent", again({ ...file, [kept]: (made as Change)[kept]!, ...(kept === "sizes" && { encodedAt: "now()" }) }), again(file)]),
-    ["FanClip_as_sent", withPost("FanClip") + 'DELETE FROM "FanClip";', withPost("FanClip")],
+    ...["FanClipsOff", "FanClip", "LockedPostDeleted"].map((table): Rule => [`${table}_pkey`, withPost(table) + row(table), withPost(table)]),
+    // A post that isn't locked gets no such row.
+    ...(["clip", "stream"] as const).flatMap(kind => Object.keys(moves[kind]).map((state): Rule => {
+      const beside = (change: Change) => row("CreatorPost", change) + row("LockedPostDeleted");
+      return ["LockedPostDeleted_locked", beside(post(kind, state)), beside(post(kind, "locked", "taken_down"))];
+    })),
   ];
 }
 
@@ -253,54 +237,46 @@ it("adds only new objects, moves a post only as drawn, refuses to drop rows, res
     const listed = (like: string) => values(full, `SELECT indexname FROM pg_indexes WHERE schemaname='public' AND tablename=ANY($1)
       AND indexname NOT LIKE '%_pkey' AND indexdef ${like} 'CREATE UNIQUE%'`, [tables]);
     expect([...new Set(tried.map(([constraint]) => constraint).filter(name => !name.endsWith("_pkey")))].sort())
-      .toEqual([...await constraints("contype='c'"), ...await listed("LIKE"), "FanClip_as_sent", "PostGone_locked"].sort());
+      .toEqual([...await constraints("contype='c'"), ...await listed("LIKE"), "LockedPostDeleted_locked"].sort());
     expect((await listed("NOT LIKE")).sort()).toEqual(indexes);
 
     // Every move that is drawn works and takes only its own columns, and every other one is refused, for a clip and for a stream.
-    const others: Change = { id: "'p-2'", creatorUserId: "'player'", gameId: "'g-2'", lockedFrom: "'shown'", round: "9", why: "'scam'", createdAt: LATER,
-      sentAt: LATER, shownAt: LATER, lockedAt: LATER };
+    const others: Change = { id: "'p-2'", creatorUserId: "'player'", gameId: "'g-2'", why: "'scam'",
+      createdAt: LATER, sentAt: LATER, shownAt: LATER, lockedAt: LATER };
     expect([...Object.keys(others), "kind", "state"].sort()).toEqual(Object.keys(good.CreatorPost!).sort());
-    for (const kind of ["clip", "stream"] as const) for (const [from, ways] of Object.entries(moves[kind])) {
-      const [state = "", was] = from.split(">"), start = row("CreatorPost", post(kind, state, was));
+    for (const kind of ["clip", "stream"] as const) {
+      const starts: { state: string; was?: string; gone?: boolean; ways: string[] }[] = [
+        ...Object.entries(moves[kind]).map(([state, ways]) => ({ state, ways })),
+        ...Object.entries(back[kind]).flatMap(([was, ways]) => [{ state: "locked", was, ways }, { state: "locked", was, gone: true, ways: givenUp[kind] }]),
+      ];
       const another: Change = { ...others, kind: `'${otherKind[kind]}'` };
-      for (const to of states.filter(next => next !== state)) {
-        const columns = ways[to], move = moved(kind, from, to, columns);
-        if (columns === undefined) {
-          await expect(undone(full, start + move), `${kind} ${from} to ${to}`).rejects.toThrow(moves[otherKind[kind]][from]?.[to] === undefined
-            ? `moving ${[...from.split(">"), to].join(" → ")} is not allowed` : 'violates check constraint "CreatorPost_kind_check"');
-          continue;
+      for (const { state, was, gone, ways } of starts) {
+        const start = row("CreatorPost", post(kind, state, was)) + (gone ? row("LockedPostDeleted") : "");
+        const name = [kind, state, was, gone ? "given up" : ""].filter(Boolean).join(" ");
+        const drawn = state === "locked" ? outOfLock : [...moves.clip[state] ?? [], ...moves.stream[state] ?? []];
+        for (const to of states.filter(next => next !== state)) {
+          const next = post(kind, to, to === "locked" ? state : undefined, LATER), bare = `${start} UPDATE "CreatorPost" SET state='${to}'`;
+          if (!ways.includes(to)) {
+            await expect(undone(full, bare), `${name} to ${to}`).rejects.toThrow(!drawn.includes(to) ? `moving ${state} → ${to} is not allowed`
+              : state === "locked" ? "from its lock it goes to" : 'violates check constraint "CreatorPost_kind_check"');
+            continue;
+          }
+          const columns = [...may[to]!, ...state === "locked" ? ["lockedAt"] : []].filter(column => column !== "shownAt" || !seen.includes(was ?? state));
+          const move = bare + columns.map(column => `,"${column}"=${next[column]!}`).join("");
+          await undone(full, move);
+          for (const column of Object.keys(another).filter(one => !columns.includes(one)))
+            await expect(undone(full, `${move},"${column}"=${another[column]!}`), `${name} to ${to}, ${column}`).rejects.toThrow("may only change");
         }
-        // A locked post is `deleted` when its creator deleted it meanwhile, and only then.
-        const gone = row("PostGone"), ready = start + (was && to === "deleted" ? gone : "");
-        await undone(full, ready + move);
-        if (was) await expect(undone(full, start + (to === "deleted" ? "" : gone) + move), `${kind} ${from} to ${to}`).rejects.toThrow("and only then");
-        for (const column of Object.keys(another).filter(name => !columns.split(" ").includes(name)))
-          await expect(undone(full, `${ready}${move},"${column}"=${another[column]!}`), `${kind} ${from} to ${to}, ${column}`).rejects.toThrow("may only change");
+        for (const [column, value] of Object.entries(another))
+          await expect(undone(full, `${start} UPDATE "CreatorPost" SET "${column}"=${value}`), `${name}, ${column}`)
+            .rejects.toThrow("changes only when its state moves");
       }
-      for (const [column, value] of Object.entries(another).filter(([name]) => name !== "lockedFrom" || was !== "shown"))
-        await expect(undone(full, `${start} UPDATE "CreatorPost" SET "${column}"=${value}`), `${kind} ${from}, ${column}`)
-          .rejects.toThrow("changes only when its state moves");
     }
-    const shown = row("CreatorPost", post("clip", "shown"));
-    await expect(undone(full, `${shown} UPDATE "CreatorPost" SET state='locked',"lockedAt"=now(),"lockedFrom"='waiting'`)).rejects.toThrow("says what it was");
-    for (const from of ["sent_back", "failed"]) for (const round of ["1", "3"])
-      await expect(undone(full, `${row("CreatorPost", post("clip", from))} UPDATE "CreatorPost" SET state='making',round=${round},why=NULL`))
-        .rejects.toThrow("one round more");
-    await expect(undone(full, `${shown} DELETE FROM "CreatorPost"`)).rejects.toThrow("CreatorPost rows are never deleted");
+    await expect(undone(full, `${row("CreatorPost")} DELETE FROM "CreatorPost"`)).rejects.toThrow("CreatorPost rows are never deleted");
 
-    // What was sent stays as it was sent, and a deleted clip's words can go.
-    const edits: Record<string, Change> = { postId: { postId: "'p-2'" }, round: { round: "2" }, says: { says: "'New words'" }, failed: { failed: "'ours'" },
-      type: { type: "'video/webm'" }, bytes: { bytes: "2" }, width: { width: "1" }, height: { height: "1" }, durationMs: { durationMs: "30000" },
-      sizes: { sizes: "ARRAY[240]", encodedAt: "now()" }, tries: { tries: "1" } };
-    for (const [state, may] of Object.entries(written)) {
-      const clip = row("CreatorPost", post("clip", state, state === "locked" ? "shown" : undefined)) + row("FanClip");
-      const edit = (change: Change) => undone(full, `${clip} UPDATE "FanClip" SET ${set(change)}`);
-      for (const [column, change] of Object.entries(edits))
-        if (may.split(" ").includes(column)) await edit(change);
-        else await expect(edit(change), `${state}, ${column}`).rejects.toMatchObject({ constraint: "FanClip_as_sent" });
-      if (state === "draft" || state === "deleted") await edit({ says: "NULL" });
-      else await expect(edit({ says: "NULL" }), state).rejects.toMatchObject({ constraint: "FanClip_as_sent" });
-    }
+    // A clip's own row changes while its post stands still: a lock empties `encodedAt`, and the clip is made again.
+    await undone(full, `${row("CreatorPost", post("clip", "locked", "shown"))} ${row("FanClip", made)} UPDATE "FanClip" SET "encodedAt"=NULL;
+      UPDATE "FanClip" SET sizes='{}',tries=2; UPDATE "FanClip" SET sizes=ARRAY[240],"encodedAt"=now();`);
 
     // A report changes until a person has answered it, and can go after that.
     const report = withPost("CreatorReport"), answer = `UPDATE "CreatorReport" SET "closedAt"=now(),"closedAs"='left_up';`;
@@ -309,9 +285,9 @@ it("adds only new objects, moves a post only as drawn, refuses to drop rows, res
       await expect(undone(full, `${report} ${answer} UPDATE "CreatorReport" SET ${change}`), change).rejects.toThrow("CreatorReport is append-only: UPDATE");
 
     // A deletion and the Owner's answer in the same moment: whichever is second sees the first.
-    const back = (which: string) => `UPDATE "CreatorPost" SET state='shown',"lockedAt"=NULL,"lockedFrom"=NULL WHERE id='${which}'`;
-    const gone = (which: string) => row("PostGone", { postId: `'${which}'` });
-    for (const [which, first, next, error] of [["one", gone, back, "and only then"], ["two", back, gone, "is not locked"]] as const) {
+    const cleared = (which: string) => `UPDATE "CreatorPost" SET state='shown',"lockedAt"=NULL WHERE id='${which}'`;
+    const gone = (which: string) => row("LockedPostDeleted", { postId: `'${which}'` });
+    for (const [which, first, next, error] of [["one", gone, cleared, "it goes to deleted"], ["two", cleared, gone, "is not locked"]] as const) {
       await full.query(row("CreatorPost", { ...post("clip", "locked", "shown"), id: `'${which}'` }));
       await full.query("BEGIN");
       await full.query(first(which));
@@ -323,8 +299,8 @@ it("adds only new objects, moves a post only as drawn, refuses to drop rows, res
     // One row in each table: nothing empties the ones that stay, the older Worker still writes, and the rollback refuses.
     await full.query(tables.map(table => row(table, table === "CreatorPost" ? post("clip", "locked", "shown") : {})).join(""));
     const populated = await whole(full);
-    const truncates = ["PostGone", "FanClip", "CreatorPost"].map(table => `TRUNCATE "${table}" CASCADE`);
-    for (const change of ['UPDATE "PostGone" SET at=now()', 'DELETE FROM "PostGone"', ...truncates])
+    const truncates = ["LockedPostDeleted", "CreatorPost"].map(table => `TRUNCATE "${table}" CASCADE`);
+    for (const change of ['UPDATE "LockedPostDeleted" SET at=now()', 'DELETE FROM "LockedPostDeleted"', ...truncates])
       await expect(full.query(change), change).rejects.toThrow("is append-only");
     await undone(full, olderWrites("older", "2026-12"));
     await expect(undone(full, rollback)).rejects.toThrow("slice10a rollback refused");

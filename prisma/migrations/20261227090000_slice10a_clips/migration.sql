@@ -18,8 +18,6 @@ CREATE TABLE "CreatorPost" (
     "creatorUserId" TEXT NOT NULL,
     "gameId" TEXT NOT NULL,
     "state" "CreatorPostState" NOT NULL,
-    "lockedFrom" "CreatorPostState",
-    "round" INTEGER NOT NULL DEFAULT 1,
     "why" TEXT,
     "createdAt" TIMESTAMPTZ NOT NULL,
     "sentAt" TIMESTAMPTZ,
@@ -29,16 +27,15 @@ CREATE TABLE "CreatorPost" (
     CONSTRAINT "CreatorPost_pkey" PRIMARY KEY ("id")
 );
 
-CREATE TABLE "PostGone" (
+CREATE TABLE "LockedPostDeleted" (
     "postId" TEXT NOT NULL,
     "at" TIMESTAMPTZ NOT NULL,
 
-    CONSTRAINT "PostGone_pkey" PRIMARY KEY ("postId")
+    CONSTRAINT "LockedPostDeleted_pkey" PRIMARY KEY ("postId")
 );
 
 CREATE TABLE "FanClip" (
     "postId" TEXT NOT NULL,
-    "round" INTEGER NOT NULL DEFAULT 1,
     "says" TEXT,
     "failed" "FanClipFailure",
     "type" TEXT NOT NULL,
@@ -131,7 +128,7 @@ ALTER TABLE "CreatorPost" ADD CONSTRAINT "CreatorPost_gameId_fkey" FOREIGN KEY (
 
 ALTER TABLE "CreatorPost" ADD CONSTRAINT "CreatorPost_creatorUserId_fkey" FOREIGN KEY ("creatorUserId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
-ALTER TABLE "PostGone" ADD CONSTRAINT "PostGone_postId_fkey" FOREIGN KEY ("postId") REFERENCES "CreatorPost"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "LockedPostDeleted" ADD CONSTRAINT "LockedPostDeleted_postId_fkey" FOREIGN KEY ("postId") REFERENCES "CreatorPost"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 ALTER TABLE "FanClip" ADD CONSTRAINT "FanClip_postId_fkey" FOREIGN KEY ("postId") REFERENCES "CreatorPost"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
@@ -153,30 +150,22 @@ ALTER TABLE "FanClipsOff" ADD CONSTRAINT "FanClipsOff_gameId_fkey" FOREIGN KEY (
 
 ALTER TABLE "PostDay" ADD CONSTRAINT "PostDay_postId_fkey" FOREIGN KEY ("postId") REFERENCES "CreatorPost"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- In the checks below, a locked post counts as what it was when it was locked.
-
--- Only a stream is live or over. Both kinds can be taken down, locked and deleted, and the rest is a clip's.
+-- Only a stream is live or over. Both kinds can be taken down and locked, and the rest is a clip's.
 ALTER TABLE "CreatorPost" ADD CONSTRAINT "CreatorPost_kind_check"
-    CHECK (coalesce("lockedFrom", "state") IN ('taken_down', 'deleted') OR ("kind" = 'stream') = (coalesce("lockedFrom", "state") IN ('live', 'ended')));
+    CHECK ("state" IN ('taken_down', 'locked') OR ("kind" = 'stream') = ("state" IN ('live', 'ended')));
 
--- A locked post says since when and what it was, and no other post does.
 ALTER TABLE "CreatorPost" ADD CONSTRAINT "CreatorPost_locked_check"
-    CHECK (("state" = 'locked') = ("lockedAt" IS NOT NULL) AND ("state" = 'locked') = ("lockedFrom" IS NOT NULL)
-        AND "lockedFrom" IN ('waiting', 'sent_back', 'shown', 'live', 'ended', 'taken_down'));
+    CHECK (("state" = 'locked') = ("lockedAt" IS NOT NULL));
 
-ALTER TABLE "CreatorPost" ADD CONSTRAINT "CreatorPost_round_check"
-    CHECK ("round" >= 1 AND ("kind" = 'clip' OR "round" = 1));
-
--- A clip has a time it was sent from then on, and a post has a time it was shown once people could see it.
+-- A clip has a time it was sent from then on, and a post has a time it was shown once people could see it. A locked or deleted one has
+-- what it had before.
 ALTER TABLE "CreatorPost" ADD CONSTRAINT "CreatorPost_times_check"
-    CHECK ("state" = 'deleted' OR (("sentAt" IS NOT NULL) = ("kind" = 'clip' AND "state" <> 'draft')
-        AND ("shownAt" IS NOT NULL) = (coalesce("lockedFrom", "state") IN ('shown', 'live', 'ended', 'taken_down'))));
+    CHECK (("state" = 'deleted' OR ("sentAt" IS NOT NULL) = ("kind" = 'clip' AND "state" <> 'draft'))
+        AND ("state" IN ('locked', 'deleted') OR ("shownAt" IS NOT NULL) = ("state" IN ('shown', 'live', 'ended', 'taken_down'))));
 
--- One sent back or taken down says why, and only those do. The first six are what a person can say who looks at a clip.
+-- One sent back or taken down says why, as a short word, and only those do. A locked one keeps what it said before.
 ALTER TABLE "CreatorPost" ADD CONSTRAINT "CreatorPost_why_check"
-    CHECK ("why" IN ('music', 'not_this_game', 'copied', 'not_for_kids', 'blurry', 'shows_you',
-            'sexual', 'violence', 'hateful', 'scam', 'private_info', 'unsafe', 'unsure', 'other')
-        AND ("state" = 'deleted' OR ("why" IS NOT NULL) = (coalesce("lockedFrom", "state") IN ('sent_back', 'taken_down'))));
+    CHECK ("why" ~ '^[a-z][a-z_]{1,31}$' AND ("state" = 'locked' OR ("why" IS NOT NULL) = ("state" IN ('sent_back', 'taken_down'))));
 
 ALTER TABLE "FanClip" ADD CONSTRAINT "FanClip_says_check"
     CHECK (char_length("says") BETWEEN 1 AND 100);
@@ -188,112 +177,88 @@ ALTER TABLE "FanClip" ADD CONSTRAINT "FanClip_bytes_check"
 ALTER TABLE "FanClip" ADD CONSTRAINT "FanClip_durationMs_check"
     CHECK ("durationMs" BETWEEN 15000 AND 60500);
 
+-- An encoded clip has its sizes. A lock empties `encodedAt`, and the sizes may stay written until they are made again.
 ALTER TABLE "FanClip" ADD CONSTRAINT "FanClip_sizes_check"
-    CHECK ("sizes" <@ ARRAY[240, 360, 480, 720, 1080] AND (cardinality("sizes") = 0) = ("encodedAt" IS NULL));
+    CHECK ("sizes" <@ ARRAY[240, 360, 480, 720, 1080] AND ("encodedAt" IS NULL OR cardinality("sizes") > 0));
 
 ALTER TABLE "CreatorReport" ADD CONSTRAINT "CreatorReport_reason_check"
-    CHECK ("reason" IN ('not_this_game', 'not_for_kids', 'hateful', 'scam', 'copied', 'private_info', 'child', 'other'));
+    CHECK ("reason" ~ '^[a-z][a-z_]{1,31}$');
 
 ALTER TABLE "CreatorReport" ADD CONSTRAINT "CreatorReport_note_check"
     CHECK (char_length("note") <= 500);
 
 ALTER TABLE "CreatorReport" ADD CONSTRAINT "CreatorReport_closed_check"
-    CHECK (("closedAt" IS NULL) = ("closedAs" IS NULL) AND "closedAs" IN ('left_up', 'taken_down', 'locked', 'gone'));
+    CHECK (("closedAt" IS NULL) = ("closedAs" IS NULL) AND "closedAs" ~ '^[a-z][a-z_]{1,31}$');
 
 ALTER TABLE "PostDay" ADD CONSTRAINT "PostDay_counts_check"
     CHECK ("watched" >= 0 AND "played" >= 0);
 
--- Its trigger lists every move, each with the columns that may change with it. A way out of `locked` has three words, with what the
--- post was in the middle: `locked>shown>shown` was in the feed and is again.
-CREATE FUNCTION "CreatorPost_forward_only"() RETURNS trigger LANGUAGE plpgsql AS $$
+-- Every move, and every column that may change with one. `sent_back>shown` is for a person's look, which isn't built. A new clip in place
+-- of one that was sent back or failed is the same post, and goes to `making` again.
+CREATE TRIGGER "CreatorPost_forward_only" BEFORE UPDATE OR DELETE ON "CreatorPost"
+    FOR EACH ROW EXECUTE FUNCTION guard_forward_only('CreatorPost',
+        'draft>making draft>deleted '
+        'making>waiting making>failed making>deleted '
+        'waiting>shown waiting>sent_back waiting>failed waiting>locked waiting>deleted '
+        'failed>making failed>deleted '
+        'sent_back>making sent_back>shown sent_back>locked sent_back>deleted '
+        'shown>taken_down shown>locked shown>deleted '
+        'live>ended live>taken_down live>locked '
+        'ended>taken_down ended>locked '
+        'taken_down>shown taken_down>ended taken_down>locked taken_down>deleted '
+        'locked>shown locked>sent_back locked>taken_down locked>ended locked>deleted',
+        'why sentAt shownAt lockedAt');
+
+CREATE TRIGGER "CreatorPost_forward_only_truncate" BEFORE TRUNCATE ON "CreatorPost"
+    FOR EACH STATEMENT EXECUTE FUNCTION reject_append_only_change('CreatorPost');
+
+-- Which of those columns may change with which move, and where a locked post goes. Its reason and its time say what it was: with both it
+-- was taken down, with a reason alone it was sent back, and with a time alone people could see it. It goes back there, and a stream that
+-- was live is over. With neither it was waiting, and the rest of its look says. One that its creator deleted meanwhile is gone, whatever
+-- it was: a clip is deleted, and a stream is over.
+CREATE FUNCTION "CreatorPost_moves"() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
-    move text;
     may text[];
+    goes text[];
 BEGIN
-    IF TG_OP = 'DELETE' THEN
-        RAISE EXCEPTION 'CreatorPost rows are never deleted' USING ERRCODE = 'restrict_violation';
-    END IF;
     IF NEW."state" = OLD."state" THEN
-        IF to_jsonb(NEW) IS DISTINCT FROM to_jsonb(OLD) THEN
-            RAISE EXCEPTION 'CreatorPost: a row changes only when its state moves' USING ERRCODE = 'restrict_violation';
-        END IF;
         RETURN NEW;
     END IF;
-    move := concat_ws('>', OLD."state", OLD."lockedFrom", NEW."state");
-    SELECT string_to_array(listed, ' ') INTO may FROM unnest(TG_ARGV) AS listed WHERE split_part(listed, ' ', 1) = move;
-    IF may IS NULL THEN
-        RAISE EXCEPTION 'CreatorPost: moving % is not allowed', replace(move, '>', ' → ') USING ERRCODE = 'restrict_violation';
+    may := ARRAY['state'] || CASE
+        WHEN NEW."state" IN ('waiting', 'failed') THEN ARRAY[]::text[]
+        WHEN NEW."state" = 'locked' THEN ARRAY['lockedAt']
+        WHEN NEW."state" = 'making' THEN ARRAY['sentAt', 'why']
+        WHEN NEW."state" = 'shown' AND OLD."shownAt" IS NULL THEN ARRAY['shownAt', 'why']
+        ELSE ARRAY['why'] END;
+    IF OLD."state" = 'locked' THEN
+        may := may || ARRAY['lockedAt'];
+        goes := CASE
+            WHEN EXISTS (SELECT FROM "LockedPostDeleted" WHERE "postId" = OLD."id")
+                THEN ARRAY[CASE WHEN OLD."kind" = 'clip' THEN 'deleted' ELSE 'ended' END]
+            WHEN OLD."why" IS NOT NULL AND OLD."shownAt" IS NOT NULL THEN ARRAY['taken_down']
+            WHEN OLD."why" IS NOT NULL THEN ARRAY['sent_back']
+            WHEN OLD."kind" = 'stream' THEN ARRAY['ended']
+            WHEN OLD."shownAt" IS NOT NULL THEN ARRAY['shown']
+            ELSE ARRAY['shown', 'sent_back'] END;
+        IF NOT (NEW."state"::text = ANY (goes)) THEN
+            RAISE EXCEPTION 'post %: from its lock it goes to %, not to %', OLD."id", array_to_string(goes, ' or '), NEW."state"
+                USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME;
+        END IF;
     END IF;
-    may := may[2:] || ARRAY['state'];
     IF to_jsonb(NEW) - may IS DISTINCT FROM to_jsonb(OLD) - may THEN
-        RAISE EXCEPTION 'CreatorPost: moving % may only change %', replace(move, '>', ' → '), array_to_string(may, ', ')
-            USING ERRCODE = 'restrict_violation';
-    END IF;
-    IF NEW."state" = 'locked' AND NEW."lockedFrom" IS DISTINCT FROM OLD."state" THEN
-        RAISE EXCEPTION 'CreatorPost: a locked post says what it was' USING ERRCODE = 'restrict_violation';
-    END IF;
-    IF NEW."round" <> OLD."round" + (OLD."state" IN ('sent_back', 'failed') AND NEW."state" = 'making')::integer THEN
-        RAISE EXCEPTION 'CreatorPost: a new clip is one round more' USING ERRCODE = 'restrict_violation';
-    END IF;
-    IF OLD."state" = 'locked' AND (NEW."state" = 'deleted') <> EXISTS (SELECT FROM "PostGone" WHERE "postId" = OLD."id") THEN
-        RAISE EXCEPTION 'CreatorPost: a locked post ends as deleted when its creator deleted it, and only then' USING ERRCODE = 'restrict_violation';
+        RAISE EXCEPTION 'post %: moving % → % may only change %', OLD."id", OLD."state", NEW."state", array_to_string(may, ', ')
+            USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME;
     END IF;
     RETURN NEW;
 END;
 $$;
 
--- `sent_back>shown` is for a person's look, which isn't built. A new clip in place of one that was sent back or failed is the same post.
-CREATE TRIGGER "CreatorPost_forward_only" BEFORE UPDATE OR DELETE ON "CreatorPost"
-    FOR EACH ROW EXECUTE FUNCTION "CreatorPost_forward_only"(
-        'draft>making sentAt',
-        'draft>deleted',
-        'making>waiting',
-        'making>failed',
-        'making>deleted',
-        'waiting>shown shownAt',
-        'waiting>sent_back why',
-        'waiting>failed',
-        'waiting>locked lockedAt lockedFrom',
-        'waiting>deleted',
-        'failed>making round sentAt',
-        'failed>deleted',
-        'sent_back>making round sentAt why',
-        'sent_back>shown shownAt why',
-        'sent_back>locked lockedAt lockedFrom',
-        'sent_back>deleted',
-        'shown>taken_down why',
-        'shown>locked lockedAt lockedFrom',
-        'shown>deleted',
-        'live>ended',
-        'live>taken_down why',
-        'live>locked lockedAt lockedFrom',
-        'ended>taken_down why',
-        'ended>locked lockedAt lockedFrom',
-        'ended>deleted',
-        'taken_down>shown why',
-        'taken_down>ended why',
-        'taken_down>locked lockedAt lockedFrom',
-        'taken_down>deleted',
-        'locked>waiting>shown lockedAt lockedFrom shownAt',
-        'locked>waiting>sent_back lockedAt lockedFrom why',
-        'locked>waiting>deleted lockedAt lockedFrom',
-        'locked>sent_back>sent_back lockedAt lockedFrom',
-        'locked>sent_back>deleted lockedAt lockedFrom',
-        'locked>shown>shown lockedAt lockedFrom',
-        'locked>shown>deleted lockedAt lockedFrom',
-        'locked>live>ended lockedAt lockedFrom',
-        'locked>live>deleted lockedAt lockedFrom',
-        'locked>ended>ended lockedAt lockedFrom',
-        'locked>ended>deleted lockedAt lockedFrom',
-        'locked>taken_down>taken_down lockedAt lockedFrom',
-        'locked>taken_down>deleted lockedAt lockedFrom');
+CREATE TRIGGER "CreatorPost_moves" BEFORE UPDATE ON "CreatorPost"
+    FOR EACH ROW EXECUTE FUNCTION "CreatorPost_moves"();
 
-CREATE TRIGGER "CreatorPost_forward_only_truncate" BEFORE TRUNCATE ON "CreatorPost"
-    FOR EACH STATEMENT EXECUTE FUNCTION reject_append_only_change('CreatorPost');
-
--- Only a locked post has one: any other is deleted at once. It takes the post's lock first, so a deletion and the Owner's answer in the
+-- Only a locked post gets one: any other is deleted at once. It takes the post's lock first, so a deletion and the Owner's answer in the
 -- same moment come one after the other, and the second sees the first.
-CREATE FUNCTION "PostGone_locked"() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION "LockedPostDeleted_locked"() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
     now_is "CreatorPostState";
 BEGIN
@@ -306,55 +271,14 @@ BEGIN
 END;
 $$;
 
-CREATE TRIGGER "PostGone_locked" BEFORE INSERT ON "PostGone"
-    FOR EACH ROW EXECUTE FUNCTION "PostGone_locked"();
+CREATE TRIGGER "LockedPostDeleted_locked" BEFORE INSERT ON "LockedPostDeleted"
+    FOR EACH ROW EXECUTE FUNCTION "LockedPostDeleted_locked"();
 
-CREATE TRIGGER "PostGone_append_only" BEFORE UPDATE OR DELETE ON "PostGone"
-    FOR EACH ROW EXECUTE FUNCTION reject_append_only_change('PostGone');
+CREATE TRIGGER "LockedPostDeleted_append_only" BEFORE UPDATE OR DELETE ON "LockedPostDeleted"
+    FOR EACH ROW EXECUTE FUNCTION reject_append_only_change('LockedPostDeleted');
 
-CREATE TRIGGER "PostGone_append_only_truncate" BEFORE TRUNCATE ON "PostGone"
-    FOR EACH STATEMENT EXECUTE FUNCTION reject_append_only_change('PostGone');
-
--- What our AI looked at is what people see. The words and the file are written in a draft, and what the encoder found while the clip is
--- made. A new file comes in once, after its post moved to `making` with one round more, and nothing found in the old one stays. The
--- words go when the clip is deleted.
-CREATE FUNCTION "FanClip_as_sent"() RETURNS trigger LANGUAGE plpgsql AS $$
-DECLARE
-    post "CreatorPost"%ROWTYPE;
-    facts constant text[] := ARRAY['failed', 'width', 'height', 'durationMs', 'sizes', 'encodedAt', 'tries'];
-    may text[] := ARRAY[]::text[];
-BEGIN
-    IF TG_OP = 'DELETE' THEN
-        RAISE EXCEPTION 'fan clip % is never deleted', OLD."postId"
-            USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME;
-    END IF;
-    SELECT * INTO post FROM "CreatorPost" WHERE "id" = OLD."postId";
-    IF post."state" = 'draft' THEN
-        may := ARRAY['says', 'type', 'bytes'];
-    ELSIF post."state" = 'making' AND NEW."round" = post."round" THEN
-        IF NEW."round" = OLD."round" THEN
-            may := facts;
-        ELSIF num_nonnulls(NEW."failed", NEW."width", NEW."height", NEW."durationMs", NEW."encodedAt") = 0 AND NEW."tries" = 0 THEN
-            may := facts || ARRAY['round', 'type', 'bytes'];
-        END IF;
-    ELSIF post."state" = 'waiting' THEN
-        may := ARRAY['failed'];
-    ELSIF post."state" = 'deleted' AND NEW."says" IS NULL THEN
-        may := ARRAY['says'];
-    END IF;
-    IF to_jsonb(NEW) - may IS DISTINCT FROM to_jsonb(OLD) - may THEN
-        RAISE EXCEPTION 'fan clip %: what was sent stays as it was sent', OLD."postId"
-            USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME;
-    END IF;
-    RETURN NEW;
-END;
-$$;
-
-CREATE TRIGGER "FanClip_as_sent" BEFORE UPDATE OR DELETE ON "FanClip"
-    FOR EACH ROW EXECUTE FUNCTION "FanClip_as_sent"();
-
-CREATE TRIGGER "FanClip_as_sent_truncate" BEFORE TRUNCATE ON "FanClip"
-    FOR EACH STATEMENT EXECUTE FUNCTION reject_append_only_change('FanClip');
+CREATE TRIGGER "LockedPostDeleted_append_only_truncate" BEFORE TRUNCATE ON "LockedPostDeleted"
+    FOR EACH STATEMENT EXECUTE FUNCTION reject_append_only_change('LockedPostDeleted');
 
 -- A report can be changed until a person has answered it. After that it can only go, with the account that made it.
 CREATE TRIGGER "CreatorReport_answered" BEFORE UPDATE ON "CreatorReport"

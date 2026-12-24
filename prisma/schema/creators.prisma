@@ -8,7 +8,7 @@ enum CreatorPostKind {
 }
 
 /// A clip is a `draft`, is `making` (its sizes), is `waiting` for our AI, and is then `shown` or `sent_back`. One that couldn't be made or
-/// looked at `failed`. A stream is `live` and then `ended`. Both can be `taken_down`, `locked` and `deleted`.
+/// looked at `failed`, and any but a locked one can be `deleted`. A stream is `live` and then `ended`. Both can be `taken_down` and `locked`.
 enum CreatorPostState {
   draft
   making
@@ -44,49 +44,45 @@ enum CreatorNoticeKind {
 }
 
 /// A clip or a stream that somebody posted about a game. A row changes only when its state moves, each move names the columns that may
-/// change with it, and no row is ever deleted.
-/// SQL: CHECKs "CreatorPost_kind_check" (a state fits its kind), "CreatorPost_locked_check" (`lockedFrom` and `lockedAt` exactly while
-/// locked), "CreatorPost_round_check", "CreatorPost_times_check" (`sentAt` on a clip that is past its draft, `shownAt` on what people
-/// could see) and "CreatorPost_why_check" (the words, and exactly on one sent back or taken down). A locked post counts as what it was.
-/// Trigger "CreatorPost_forward_only" lists every move.
+/// change with it, and no row is ever deleted. A locked post goes back to what it was, which `why` and `shownAt` say, unless its creator
+/// deleted it meanwhile.
+/// SQL: CHECKs "CreatorPost_kind_check" (a state fits its kind), "CreatorPost_locked_check" (`lockedAt` exactly while locked),
+/// "CreatorPost_times_check" (`sentAt` on a clip that is past its draft, `shownAt` on what people could see) and "CreatorPost_why_check"
+/// (a short word, exactly on one sent back or taken down); triggers "CreatorPost_forward_only" (every move) and "CreatorPost_moves" (what
+/// may change with each, and where a locked post goes).
 model CreatorPost {
-  id            String            @id @default(cuid(2))
+  id            String           @id @default(cuid(2))
   kind          CreatorPostKind
   creatorUserId String
   gameId        String
   state         CreatorPostState
-  /// What it was when it was locked, which is where it goes back to. One that was `waiting` goes where the rest of its look says, and a
-  /// stream that was `live` is `ended` by then.
-  lockedFrom    CreatorPostState?
-  /// Which file of the clip this is: one more for each new clip in place of one that was sent back or failed.
-  round         Int               @default(1)
-  /// Why it was sent back or taken down, as a short word.
+  /// Why it was sent back or taken down. Text, so a later reason needs no change here.
   why           String?
-  createdAt     DateTime          @db.Timestamptz
+  createdAt     DateTime         @db.Timestamptz
   /// When the clip was last sent for a look.
-  sentAt        DateTime?         @db.Timestamptz
+  sentAt        DateTime?        @db.Timestamptz
   /// When people could first see it. Putting it back doesn't change it. When a stream ended is in its own row.
-  shownAt       DateTime?         @db.Timestamptz
-  lockedAt      DateTime?         @db.Timestamptz
+  shownAt       DateTime?        @db.Timestamptz
+  lockedAt      DateTime?        @db.Timestamptz
 
-  creator User            @relation(fields: [creatorUserId], references: [id], onDelete: Restrict)
-  game    Game            @relation(fields: [gameId], references: [id], onDelete: Restrict)
-  gone    PostGone?
-  clip    FanClip?
-  marks   CreatorMark[]
-  reports CreatorReport[]
-  notices CreatorNotice[]
-  days    PostDay[]
+  creator            User               @relation(fields: [creatorUserId], references: [id], onDelete: Restrict)
+  game               Game               @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  deletedWhileLocked LockedPostDeleted?
+  clip               FanClip?
+  marks              CreatorMark[]
+  reports            CreatorReport[]
+  notices            CreatorNotice[]
+  days               PostDay[]
 
   @@index([gameId, state, shownAt])
   @@index([creatorUserId, createdAt])
   @@index([state, sentAt])
 }
 
-/// Its creator deleted this post while it was locked. They see it gone, and it is `deleted` once the Owner says that it isn't harm.
-/// Added and never changed.
-/// SQL: triggers "PostGone_locked" (only for a locked post) and "PostGone_append_only". "CreatorPost_forward_only" reads it.
-model PostGone {
+/// Its creator deleted this post while it was locked, so they see it gone. Once the Owner says that it isn't harm, a clip is `deleted` and a
+/// stream is `ended`, and with this row nobody sees that stream. Added and never changed.
+/// SQL: triggers "LockedPostDeleted_locked" (only for a locked post) and "LockedPostDeleted_append_only". "CreatorPost_moves" reads it.
+model LockedPostDeleted {
   postId String   @id
   at     DateTime @db.Timestamptz
 
@@ -95,12 +91,9 @@ model PostGone {
 
 /// What a clip has and a stream doesn't: its words and its file.
 /// SQL: CHECKs "FanClip_says_check" (100 letters), "FanClip_bytes_check" (95 MB), "FanClip_durationMs_check" (15 to 60.5 seconds) and
-/// "FanClip_sizes_check" (the sizes there are, none exactly until encoded). Trigger "FanClip_as_sent": what was sent for a look stays as
-/// it was sent.
+/// "FanClip_sizes_check" (the sizes there are, and some once encoded).
 model FanClip {
   postId     String          @id
-  /// Its post's `round`, once that file is the one in this row.
-  round      Int             @default(1)
   says       String?
   failed     FanClipFailure?
   type       String
@@ -109,6 +102,7 @@ model FanClip {
   height     Int?
   durationMs Int?
   sizes      Int[]           @default([])
+  /// A lock empties it, as the sizes go then. Until they are made again nobody sees the clip.
   encodedAt  DateTime?       @db.Timestamptz
   tries      Int             @default(0)
 
@@ -131,10 +125,9 @@ model CreatorMark {
 }
 
 /// One person's report of a post. They can change it until a person has answered it, and it can only go after that.
-/// SQL: CHECKs "CreatorReport_reason_check" (the words; `child` is possible harm to a child), "CreatorReport_note_check" (500 letters) and
-/// "CreatorReport_closed_check" (when and as what, or neither: `left_up`, `taken_down`, `locked`, or `gone` when the post went first);
-/// indexes "CreatorReport_open_idx" on those with no answer and "CreatorReport_child_idx" on a person's `child` ones; trigger
-/// "CreatorReport_answered".
+/// SQL: CHECKs "CreatorReport_reason_check" (a short word; `child` is possible harm to a child), "CreatorReport_note_check" (500 letters)
+/// and "CreatorReport_closed_check" (when and as what, a short word, or neither); indexes "CreatorReport_open_idx" on those with no answer
+/// and "CreatorReport_child_idx" on a person's `child` ones; trigger "CreatorReport_answered".
 model CreatorReport {
   id        String    @id @default(cuid(2))
   userId    String
