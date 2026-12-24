@@ -77,7 +77,7 @@ export const words = {
     share: (percent: string) => `${percent} of players have it.`, rows: { name: "Name", how: "How to earn it", secret: "Secret", code: "Code" },
     isSecret: "Yes, until a player earns it", isShown: "No, players see it", checked, asked, waiting: (name: string) => `${name} is waiting for a check`,
     retire: "Retire this achievement", retireAsk: (name: string) => `Retire ${name}?`,
-    retireLine: "Players who have it keep it. Nobody new can earn it. You can't bring it back.", retireYes: "Retire it", retireNo: "Keep it",
+    retireLine: "Players who have it keep it. Nobody new can earn it. You can't bring it back.", retireChange: "Your change to it is deleted too.", retireYes: "Retire it", retireNo: "Keep it",
     toRoom: "Back to Achievements", remove: "Delete this achievement", removeChange: "Delete this change",
   },
   kit: {
@@ -88,9 +88,10 @@ export const words = {
     events: "Events for Numbers", eventsLine: "Tell us when a level starts and ends, to see where players stop.",
     lines: {
       earn: "Put this where a player earns it.", buy: "Put this on a buy button in your game. Ruken asks the player before they pay.",
-      owns: "This is true once the player has it.", event: "Put this where it happens.", stat: "Send a score or a time as a whole number.",
+      owns: "This is true once the player has it. It's false until Ruken answers, so ask each time you need to know.", event: "Put this where it happens.", stat: "Send a score or a time as a whole number.",
       onpause: "Stop your game while paused is true.", onmute: "Turn your sound off while muted is true. Ruken shows a Sound button once your game has this line.",
     },
+    example: (code: string) => `${code} is an example, not a code of yours.`,
     awardCodes: "Find each achievement's code", extraCodes: "Find each extra's code", pauses: "Pause and sound",
     pause: "If your game doesn't stop when Ruken pauses it, it goes on behind the menu.",
     add: "Add one", stat: "A best score or time", event: "Something that happens", name: "What is it?",

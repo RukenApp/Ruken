@@ -36,7 +36,7 @@ test("copies the script line and a guide's line as they stand, and one guide is 
   await page.keyboard.press("Enter");
   await expect(guide).toHaveAttribute("aria-expanded", "true");
   await page.locator("[data-call=earn]").getByRole("button", { name: "Copy" }).click();
-  await expect(copied).toHaveAttribute("data-copied", 'window.ruken?.earn("coin-keeper");');
+  await expect(copied).toHaveAttribute("data-copied", 'window.ruken?.earn("moon-jump");');
   await expect(page.getByRole("link", { name: "Find each achievement's code" })).toHaveAttribute("href", "/make/moss-runner/achievements");
   await page.getByRole("button", { name: "Guide: The buy card" }).click();
   await expect(guide).toHaveAttribute("aria-expanded", "false");
@@ -48,11 +48,15 @@ test("copies the script line and a guide's line as they stand, and one guide is 
 test("counts what is set up, and promises nothing where players can't have it", async ({ page }) => {
   const pieces = () => page.locator("[data-guide]").evaluateAll(all => all.map(one => one.getAttribute("data-guide")));
   await open(page, "ready");
-  expect(await pieces()).toEqual(["achievements", "card", "events", "pause"]);
+  expect(await pieces()).toEqual(["achievements", "card", "pause"]);
   await expect(page.locator("[data-guide=achievements]")).toContainText("12 set up. Your game sends one line when a player gets one.");
   await expect(page.locator("[data-closed]")).toHaveCount(0);
   await open(page, "nothing set up yet");
   await expect(page.locator("[data-kit]")).not.toContainText("set up.");
+  await expect(page.locator("[data-example]")).toHaveText("frog-island is an example, not a code of yours.");
+  await open(page, "guide for events");
+  expect(await pieces()).toEqual(["achievements", "card", "events", "pause"]);
+  await expect(page.locator("[data-example]")).toHaveCount(0);
   await open(page, "in production now");
   expect(await pieces()).toEqual(["card", "pause"]);
   await expect(page.locator("[data-closed]")).toHaveText("Players will see your store when buying opens.");

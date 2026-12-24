@@ -105,7 +105,7 @@
     {/if}
   </div>
 </section>
-<ConfirmCard bind:open={asksRetire} question={w.retireAsk(row.name)} line={w.retireLine} yes={w.retireYes} keep={w.retireNo} danger
+<ConfirmCard bind:open={asksRetire} question={w.retireAsk(row.name)} line={w.retireLine + (change ? " " + w.retireChange : "")} yes={w.retireYes} keep={w.retireNo} danger
   state={busy ? "busy" : "rest"} busyWord={studio.saving} onyes={() => act("retire")} />
 
 <style>
