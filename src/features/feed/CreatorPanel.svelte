@@ -14,9 +14,9 @@
   import type { FeedClip } from "./service.ts";
   import { shareVia } from "./share.ts";
 
-  let { item, share, watching, press, onclose, onhide, notice }: {
+  let { item, share, watching, signedIn, press, onclose, onhide, notice }: {
     notice?: import("svelte").Snippet;
-    item: FeedClip & { pending?: Pending }; share: boolean; watching: boolean;
+    item: FeedClip & { pending?: Pending }; share: boolean; watching: boolean; signedIn: boolean;
     press: (kind: string) => void; onclose: () => void; onhide: () => void;
   } = $props();
   const ui = getWords(), words = pickCreatorsWords(ui.locale), w = words.feed, r = words.report;
@@ -49,7 +49,7 @@
     creator={who.name} photo={who.photo} game={item.name} maker={post.by?.name} {onclose}
     following={!!item.maker?.following} pending={item.pending?.follow}
     onfollow={who.handle && !who.mine ? () => press("follow") : undefined}
-    onplay={() => press("play")} onreport={who.mine ? undefined : () => { if (page.data.signedIn) report = true; else press("more"); }} />
+    onplay={() => press("play")} onreport={who.mine ? undefined : () => { if (signedIn) report = true; else press("more"); }} />
 {:else if share || who.mine}
   <ShareCard open linkAlone name={item.name} {link} {onclose} onway={key => shareVia(key, w.preview[kind], link)} />
 {:else if report}

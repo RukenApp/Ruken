@@ -1,3 +1,5 @@
+import { ago } from "../ago.ts";
+
 export const words = {
   title: "Talk about it", start: "Start a talk", all: (count: number) => count === 1 ? "All 1 talk" : `All ${count} talks`,
   count: (count: number) => count === 1 ? "1 talk" : `${count} talks`,
@@ -21,12 +23,5 @@ export const words = {
   playFirst: (game: string) => `Play ${game} first to start a talk.`,
   write: "Write a reply", changing: "Changing your reply", send: "Post reply", share: "Share",
   actionFailed: "That didn't work. Try again.",
-  ago: (ms: number) => {
-    const minutes = Math.floor(ms / 60000);
-    if (minutes < 1) return "just now";
-    if (minutes < 60) return minutes === 1 ? "1 minute ago" : `${minutes} minutes ago`;
-    const hours = Math.floor(minutes / 60);
-    if (hours < 24) return hours === 1 ? "1 hour ago" : `${hours} hours ago`;
-    return hours < 48 ? "yesterday" : `${Math.floor(hours / 24)} days ago`;
-  },
+  ago,
 };

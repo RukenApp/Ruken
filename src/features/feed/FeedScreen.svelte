@@ -110,8 +110,13 @@
     const clips = items.map(clip => {
       const { marks, maker, wishlisted } = actions.view(clip);
       // How many are playing is only true as the page comes, so Back doesn't bring an old number.
-      const post = clip.post;
-      return { ...clip, marks, maker, wishlisted, playing: undefined, post: post?.stream ? { ...post, says: null } : post };
+      let post = clip.post;
+      if (post?.stream) {
+        const stream = { ...post.stream, watching: null };
+        delete stream.endedAgoMs;
+        post = { ...post, says: null, stream };
+      }
+      return { ...clip, marks, maker, wishlisted, playing: undefined, post };
     });
     return { index: Math.min(index, clips.length - 1), items: clips, next: list.next, end: list.end, signedIn };
   }
@@ -564,7 +569,7 @@
     {/snippet}
     {#if !watching}{@render feedback()}{/if}
     {#if item?.post && extra && (taste || share || watching)}
-      <extra.Panel notice={feedback} {share} {watching} {press} {item} onclose={close} onhide={() => item && hideGame(target(item))} />
+      <extra.Panel {signedIn} notice={feedback} {share} {watching} {press} {item} onclose={close} onhide={() => item && hideGame(target(item))} />
     {:else if taste && item}
       {#await import("./TasteCard.svelte") then card}
         <card.default removeLabel={data.tabWords?.removeLabel} onremove={() => press("remove")} game={item} onclose={close} onhide={hideGame} />

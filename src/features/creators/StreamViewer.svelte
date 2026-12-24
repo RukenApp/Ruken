@@ -34,6 +34,8 @@
   const phase = $derived(status === "ended" || status === "down" ? status : !fits ? "narrow"
     : !agreed ? "ask" : !loaded ? "loading" : "playing");
 
+  const streamState = { playing: "live", ended: "ended", loading: "starting", down: "wont-play", narrow: "too-narrow", ask: "asks-first" };
+
   onMount(() => {
     const sheet = dialog;
     sheet.showModal();
@@ -78,7 +80,7 @@
   }
 </script>
 
-<dialog bind:this={dialog} aria-label={phase === "ended" ? w.over(creator) : w.title(creator)} data-stream-viewer data-state={phase}
+<dialog bind:this={dialog} aria-label={phase === "ended" ? w.over(creator) : w.title(creator)} data-stream-viewer data-state={phase} data-stream={streamState[phase]}
   oncancel={event => { event.preventDefault(); onclose(); }}>
   <div class="layout">
     <header>
@@ -95,7 +97,7 @@
     </header>
     <div class="stage" bind:clientWidth={width} bind:clientHeight={height}>
       {#if show}
-        <iframe title={w.title(creator)} src={frame} allow="autoplay; fullscreen" onload={event => ready(event.currentTarget)}></iframe>
+        <iframe data-no-pad="" title={w.title(creator)} src={frame} allow="autoplay; fullscreen" onload={event => ready(event.currentTarget)}></iframe>
       {:else}
         <div class="message" role="status">
           {#if phase === "ended"}
@@ -127,7 +129,7 @@
 
 <style>
   dialog { position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; padding: 0; border: 0; margin: 0; background: var(--felt); color: var(--chalk); }
-  .layout { min-height: 100%; display: grid; grid-template-rows: auto minmax(var(--stream-height), 1fr) auto; }
+  .layout { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
   header, footer, .person { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
   header, footer { padding: var(--space-3); }
   footer :global(.toast) { position: static; transform: none; margin: auto; }
@@ -140,7 +142,7 @@
   .message { max-width: 100%; max-height: 100%; overflow: auto; text-align: center; padding: var(--space-3); overflow-wrap: anywhere; }
   a { color: var(--pay-light); display: inline-flex; align-items: center; min-height: var(--target-small); }
   @media (orientation: landscape) and (max-height: 31.25rem) and (min-width: 38rem) {
-    .layout { height: 100%; grid-template-columns: minmax(var(--stream-width), 1fr) minmax(0, 30%); grid-template-rows: auto minmax(0, 1fr); }
+    .layout { grid-template-columns: minmax(var(--stream-width), 1fr) minmax(0, 30%); grid-template-rows: auto minmax(0, 1fr); }
     .stage { grid-column: 1; grid-row: 1 / 3; }
     header, footer { padding: var(--space-1); gap: var(--space-1); justify-content: center; }
     footer { overflow: auto; }
@@ -152,5 +154,11 @@
     header, footer { justify-content: center; gap: var(--space-2); }
     .person { flex-basis: 100%; }
     footer div { flex-basis: 100%; text-align: center; }
+  }
+  @media (orientation: landscape) and (max-height: 22.5rem) and (max-width: 37.5rem) {
+    header, footer, .message { padding: var(--space-1); gap: var(--space-1); }
+    .person { flex-basis: auto; }
+    .message p { margin: 0; }
+    footer { max-height: 50dvh; overflow: auto; }
   }
 </style>

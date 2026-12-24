@@ -55,6 +55,7 @@ async function streamCard(page: Page, place: "twitch" | "kick") {
   await expect(rows(page).nth(5)).toHaveAttribute("data-id", "post." + id);
   for (let i = 2; i <= 5; i++) await move(page, i);
   await expect(page.locator(".info")).toContainText("1.2k watching");
+  await expect(page.locator(".info .live")).toHaveAccessibleName("Live now, 1.2k watching");
   await expect(page.locator(".info")).toContainText("Only on the stream card");
   expect(requests).toEqual([]);
   return requests;
@@ -79,6 +80,15 @@ test("Watch here asks first and covers nothing", async ({ page }) => {
   await waitForState(dialog, "playing");
   expect(requests).toEqual(["/api/creators/stream/" + id, "/studio/creator/streams/fake/player"]);
   await expect(dialog.frameLocator("iframe").locator("script")).toHaveCount(0);
+  for (const viewport of [{ width: 568, height: 320 }, { width: 500, height: 280 }]) {
+    await page.setViewportSize(viewport);
+    await waitForState(dialog, "narrow");
+    await expect(dialog).toHaveAttribute("data-stream", "too-narrow");
+    await expect(dialog.locator("iframe")).toHaveCount(0);
+    await expect(dialog.getByRole("link", { name: "Watch on Twitch" })).toBeInViewport();
+    await expect(dialog.getByRole("status")).toBeInViewport();
+    expect(await dialog.evaluate(el => el.scrollHeight - innerHeight)).toBeLessThanOrEqual(1);
+  }
   for (const viewport of [LAYOUTS.phone.viewport, { width: 640, height: 360 }, { width: 400, height: 720 },
     LAYOUTS.tablet.viewport, LAYOUTS.sideways.viewport, LAYOUTS.computer.viewport]) {
     await page.setViewportSize(viewport);
@@ -104,6 +114,8 @@ test("Watch here asks first and covers nothing", async ({ page }) => {
   await expect(watch).toBeFocused();
   await watch.press("Enter");
   await waitForState(dialog, "playing");
+  await dialog.locator("iframe").focus();
+  await expect(dialog.locator("iframe")).toBeFocused();
   await pressPad(page, PAD.b);
   await expect(dialog).toHaveCount(0);
   await expect(current(page)).toHaveAttribute("data-id", "post." + id);
@@ -186,6 +198,19 @@ test("no creator script or question before moving, then one fan clip after five 
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByRole("dialog").locator(".copy").click();
   await expect(page.locator("body")).toHaveAttribute("data-copied", new URL("/c/" + id, page.url()).href);
+});
+
+test("Back restores the stream card without its old title or audience", async ({ page }) => {
+  await streamCard(page, "twitch");
+  const link = page.locator(".info .who a");
+  const address = await link.evaluate((a: HTMLAnchorElement) => a.href);
+  await link.press("Enter");
+  await expect(page).toHaveURL(address);
+  await page.goBack();
+  const info = page.locator(".info");
+  await expect(info).toHaveAttribute("data-post", id);
+  await expect(info).not.toContainText("Only on the stream card");
+  await expect(info).not.toContainText("1.2k watching");
 });
 
 test("Enter follows the creator link and Back restores the fan clip", async ({ page }) => {

@@ -17,7 +17,7 @@ export interface FileReader {
 
 /** Null while neither clips nor streams are open, and then nothing of theirs is asked or said. */
 export function feedPosts(root: { auth: { production: boolean; baseURL?: string } }, reader: FileReader | undefined, clock: Clock): FeedPosts | null {
-  if (!gate(root, "/api/feed/posts")) return null;
+  if (!gate(root, "/api/feed/posts", undefined, undefined, clock)) return null;
   const asker = async (viewer: FeedReader) => viewer && { userId: viewer.userId, ageBand: viewer.ageBand, apart: await apartOf(viewer.userId) };
 
   /** Null for one that others don't see. Its creator does, on its own page in the Studio. */
@@ -38,7 +38,7 @@ export function feedPosts(root: { auth: { production: boolean; baseURL?: string 
         if (service.name !== "off") {
           const urls = service.pages(channel, new URL(baseURL).hostname);
           const address = (url: URL) => service.name === "fake" ? url.pathname + url.search : url.href;
-          pages = { channel: address(urls.channel), frame: live && place === "twitch" && gate(root, "playerHere") && urls.frame ? address(urls.frame) : null };
+          pages = { channel: address(urls.channel), frame: live && place === "twitch" && gate(root, "playerHere", undefined, undefined, clock) && urls.frame ? address(urls.frame) : null };
         }
       }
       return { ...top, file: null, post: { ...post, says: about.title, stream: {

@@ -14,7 +14,7 @@ async function open(page: Page, name: string) {
 }
 
 for (const { viewport } of Object.values(LAYOUTS)) {
-  for (const name of ["fan clips", "fan clips own", "streams linked", "streams own"]) {
+  for (const name of ["fan clips", "fan clips own", "fan clips own Wada", "streams linked", "streams own"]) {
     test(`${name} accessibility and pad at ${viewport.width}x${viewport.height}`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await plugInPad(page);

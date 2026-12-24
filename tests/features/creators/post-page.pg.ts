@@ -6,7 +6,7 @@ import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { AppRoot } from "../../../src/lib/server/root.ts";
 import { load } from "../../../src/routes/c/[post=id]/+page.server.ts";
 import { GET } from "../../../src/routes/api/creators/stream/[post=id]/+server.ts";
-import { hideSignIn, watchLimit } from "../../../src/features/creators/creators.ts";
+import { hideSignIn, LIVE_FOR_MS, watchLimit } from "../../../src/features/creators/creators.ts";
 import { GET as fakePage } from "../../../src/routes/studio/creator/streams/fake/[page]/+server.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
@@ -36,10 +36,10 @@ async function person(name = "Somebody"): Promise<string> {
   await db.user.create({ data: { id, name, email: id + "@example.test", adultOn: new Date("2000-01-01") } });
   return id;
 }
-const stream = (userId: string, gameId: string = orbit.id) => db.$transaction(async tx => {
-  const { id: channelId } = await tx.creatorChannel.create({ data: { userId, place: "twitch", placeUserId: userId, name: userId + "_tv", linkedAt: now } });
-  const { id } = await tx.creatorPost.create({ data: { kind: "stream", state: "live", creatorUserId: userId, gameId, createdAt: now, shownAt: now } });
-  await tx.liveStream.create({ data: { postId: id, channelId, place: "twitch", startedAt: now, seenAt: now, title: "A long evening", watching: 12 } });
+const stream = (userId: string, gameId: string = orbit.id, seenAt = now) => db.$transaction(async tx => {
+  const { id: channelId } = await tx.creatorChannel.create({ data: { userId, place: "twitch", placeUserId: userId, name: userId + "_tv", linkedAt: seenAt } });
+  const { id } = await tx.creatorPost.create({ data: { kind: "stream", state: "live", creatorUserId: userId, gameId, createdAt: seenAt, shownAt: seenAt } });
+  await tx.liveStream.create({ data: { postId: id, channelId, place: "twitch", startedAt: seenAt, seenAt, title: "A long evening", watching: 12 } });
   return id;
 });
 const rootFor = (production: boolean) => ({ auth: { production, secret: "test-signing-only", baseURL: "https://ruken.test" }, files: new MemoryFileStore(), runInBackground: () => {}, feedPublic: "", privateFeed: () => null }) as unknown as AppRoot;
@@ -53,8 +53,8 @@ const open = (post: string, who: string | null = null, ageBand: Band = "adult", 
 const missing = (...asked: Parameters<typeof open>) => open(...asked).then(() => "It opened", (error: unknown) => JSON.stringify(error));
 
 it("keeps the local player and channel outside the app shell and out of production", async () => {
-  const get = async (page: string, place: string, production: boolean) => {
-    const url = new URL(`https://ruken.test/studio/creator/streams/fake/${page}?place=${place}&name=rosa`);
+  const get = async (page: string, place: string, production: boolean, name = "rosa") => {
+    const url = new URL(`https://ruken.test/studio/creator/streams/fake/${page}?place=${place}&name=${name}`);
     const event = { url, request: new Request(url), params: { page }, locals: { root: rootFor(production), viewer: null } };
     hideSignIn(event);
     const result = await fakePage(event as never);
@@ -65,6 +65,12 @@ it("keeps the local player and channel outside the app shell and out of producti
     expect((await get(page, "twitch", true)).status).toBe(404);
     const result = await get(page, "twitch", false);
     expect(result.status).toBe(200);
+    expect(result.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(result.headers.get("content-security-policy")).toContain(page === "player" ? "frame-ancestors 'self'" : "frame-ancestors 'none'");
+    for (const state of ["down", "ended"]) {
+      const response = await get(page, "twitch", false, "rosa_" + state);
+      expect(await response.text()).toContain(`data-state="${state}"`);
+    }
     expect(await result.text()).not.toMatch(/<script|<iframe|https?:/);
   }
   expect((await get("player", "kick", false)).status).toBe(404);
@@ -73,10 +79,10 @@ it("keeps the local player and channel outside the app shell and out of producti
 
 it("returns only a visible stream's status, checks again on every poll and limits before reading", async () => {
   const maker = await person(), fan = await person(), post = await stream(maker);
-  const url = new URL("https://ruken.test/api/creators/stream/" + post);
-  const read = async (who: string | null, production = false, origin?: string) => {
+  const read = async (who: string | null, production = false, origin?: string, id = post) => {
+    const url = new URL("https://ruken.test/api/creators/stream/" + id);
     const response = await inside(async () => GET({
-      url, request: new Request(url, { headers: origin ? { origin } : {} }), params: { post },
+      url, request: new Request(url, { headers: origin ? { origin } : {} }), params: { post: id },
       getClientAddress: () => { if (production) throw new Error("gate missed"); return "192.0.2.1"; },
       locals: { root: rootFor(production), viewer: who && { userId: who, ageBand: "adult" } },
     } as never));
@@ -85,6 +91,8 @@ it("returns only a visible stream's status, checks again on every poll and limit
   };
   expect((await read(null, true)).status).toBe(404);
   expect((await read(null, false, "https://elsewhere.test")).status).toBe(403);
+  const faded = await stream(await person(), orbit.id, new Date(now.getTime() - LIVE_FOR_MS - 1));
+  expect(await (await read(null, false, undefined, faded)).json()).toEqual({ live: false, watching: null });
   const { first, preview } = await open(post);
   const card = first!.posts![0]!.post;
   expect(card.says).toBe("A long evening");
@@ -149,6 +157,12 @@ it("signs only a shown clip's poster and sizes for the reader of its link", asyn
   await db.creatorPost.update({ where: { id }, data: { state: "waiting" } });
   for (const who of [creator, fan, null]) await expect(open(id, who)).rejects.toMatchObject({ status: 404 });
   await db.creatorPost.update({ where: { id }, data: { state: "shown", shownAt: now } });
+  const url = new URL("https://ruken.test/api/creators/stream/" + id);
+  const status = await inside(async () => GET({
+    url, request: new Request(url), params: { post: id }, getClientAddress: () => "192.0.2.1",
+    locals: { root: rootFor(false), viewer: null },
+  } as never));
+  expect(status.status).toBe(404);
   for (const who of [creator, fan, null]) {
     const { first, preview } = await open(id, who), post = first!.posts![0]!;
     expect(preview.picture).not.toContain("/media/fan/");

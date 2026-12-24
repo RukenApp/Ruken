@@ -9,7 +9,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickCreatorsWords } from "../../lib/words/creators/index.ts";
   import { shortCount } from "../../lib/words/short.ts";
-  import { pickTalkWords } from "../../lib/words/talks/index.ts";
+  import { ago } from "../../lib/words/ago.ts";
   import type { FeedClip } from "./service.ts";
   import type { Pending } from "./clip-actions.svelte.ts";
   import { count } from "./post-count.ts";
@@ -19,7 +19,7 @@
   const post = $derived(item.post!), creator = $derived(post.creator);
   const pending = $derived(item.pending?.follow);
   const stream = $derived(post.stream);
-  const short = shortCount(words.locale), { ago } = pickTalkWords(words.locale);
+  const short = shortCount(words.locale);
 
   // Measure playback, not wall time. Ignore seeks, stalls, other videos and time under a covering screen.
   $effect(() => {
@@ -57,7 +57,10 @@
     {#if post.by.handle}<a href={resolve("/[handle=at]", { handle: "@" + post.by.handle })}>{words.clip.by(post.by.name)}</a>{:else}<span>{words.clip.by(post.by.name)}</span>{/if}
   {/if}
   {#if stream?.live}
-    <strong class="live"><b>{w.live}</b>{#if stream.watching !== null} {w.watching(short(stream.watching))}{/if}</strong>
+    {@const count = stream.watching === null ? null : short(stream.watching)}
+    <span class="live" role="img" aria-label={count === null ? w.liveNow : w.watchingSaid(count)}>
+      <b>{w.live}</b>{#if count !== null} {w.watching(count)}{/if}
+    </span>
   {:else if stream}
     <div class="ended">{w.was(creator.name, words.places[stream.place])}{#if stream.endedAgoMs !== undefined} · {w.ended(ago(stream.endedAgoMs))}{/if}</div>
   {/if}
@@ -80,6 +83,7 @@
   a, strong, h1, h1 span, p, .info > span { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: inherit; margin: 0; }
   a { text-decoration: none; }
   .live, .pair, .pair a { display: flex; align-items: center; gap: var(--space-2); }
+  .live { font-weight: var(--weight-strong); }
   .live b { padding: var(--space-1) var(--space-2); background: var(--coral); color: var(--felt); border-radius: var(--radius-field); text-shadow: none; }
   .ended { overflow-wrap: anywhere; }
   .pair { flex-wrap: wrap; max-width: 100%; }
@@ -100,7 +104,7 @@
   }
   @media (min-width: 68.75rem) and (min-height: 37.5rem) {
     .info { gap: var(--feed-gap); font-size: var(--text-md); }
-    strong, p { font-size: var(--text-lg); }
+    strong, .live, p { font-size: var(--text-lg); }
     .who :global(.face) { width: var(--face); height: var(--face); }
     .info :global(.follow) { padding-inline: var(--space-4); font-size: var(--text-md); }
     .info :global(.play) { min-height: var(--target-big); padding-inline: var(--play-pad); margin-top: var(--feed-small); font-size: var(--play-text); }
