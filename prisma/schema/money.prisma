@@ -421,7 +421,7 @@ model MoneyBack {
 
 /// A line of one studio's month that no sale and no pool share makes. `refId` is the MoneyIn of a `fan`, the MoneyBack of the next
 /// three, and the StaffAsk of a `fix`. Above zero is the maker's. Added, never changed or deleted.
-/// SQL: CHECK "StudioLine_cents_check" (each kind's own side of zero); triggers as on MoneyIn.
+/// SQL: CHECKs "StudioLine_cents_check" (each kind's own side of zero) and "StudioLine_aboutPeriod_check"; triggers as on MoneyIn.
 model StudioLine {
   id          String         @id @default(cuid(2))
   makerUserId String
@@ -431,6 +431,8 @@ model StudioLine {
   cents       Int
   gameId      String?
   says        String?
+  /// On a fix, and only there: the month it puts right.
+  aboutPeriod String?
   at          DateTime       @db.Timestamptz
 
   maker User  @relation(fields: [makerUserId], references: [id], onDelete: Restrict)
