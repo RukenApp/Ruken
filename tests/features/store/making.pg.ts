@@ -7,6 +7,10 @@ import { DELETE as remove, PATCH as change } from "../../../src/routes/api/make/
 import { PUT as picture } from "../../../src/routes/api/make/[game]/extras/[extra=id]/picture/+server.ts";
 import { POST as state } from "../../../src/routes/api/make/[game]/extras/[extra=id]/state/+server.ts";
 import { GET as media } from "../../../src/routes/media/[...key]/+server.ts";
+import { load as room } from "../../../src/routes/make/[game]/store/+page.server.ts";
+import { load as newPage } from "../../../src/routes/make/[game]/store/new/+page.server.ts";
+import { load as onePage } from "../../../src/routes/make/[game]/store/[extra=id]/+page.server.ts";
+import { load as stepPage } from "../../../src/routes/make/[game]/store/[extra=id]/[step=extrastep]/+page.server.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { chunk, PLACE, pngFile } from "../../support/picture-files.ts";
 import { sendGame } from "../../support/send-game.ts";
@@ -311,6 +315,40 @@ it("does it all from Studio, by id, at most 60 times a minute", () => inside(asy
   let last = await act("take-off");
   for (let n = 0; n < 130 && last.status === 404; n++) last = await act("take-off");
   expect(last).toEqual({ status: 429, said: { problem: "Wait a minute and try again." } });
+}));
+
+it("opens the Store room, each question and one extra for their maker alone, and says why no player sees them", () => inside(async () => {
+  const { owner, making } = await shop(), other = await shop(), where = { id: owner.id }, at = `/make/${owner.slug}/store`;
+  const { id } = await making.add({ kind: "keep", name: "Frog Island" });
+  const asked = (address: string, { who = owner.makerUserId as string | null, production = false } = {}) => {
+    const url = new URL("https://ruken.test" + address);
+    return { url, request: new Request(url), params: { game: owner.slug, extra: id, step: "says" }, setHeaders() {},
+      locals: { viewer: who && { userId: who }, root: { files, auth: { production } } } } as never;
+  };
+  expect(await room(asked(at))).toMatchObject({ slug: owner.slug, extras: [{ id, name: "Frog Island", state: "draft" }], closed: null });
+  expect(await newPage(asked(at + "/new"))).toMatchObject({ slug: owner.slug });
+  expect(await stepPage(asked(`${at}/${id}/says`))).toMatchObject({ extra: { id }, step: "says", onechange: false, inbox: false });
+  expect(await stepPage(asked(`${at}/${id}/says?onechange&inbox`))).toMatchObject({ onechange: true, inbox: true });
+  // One that isn't finished goes on from its first question without an answer.
+  await expect(onePage(asked(`${at}/${id}`))).rejects.toMatchObject({ status: 303, location: `${at}/${id}/says` });
+  await making.change({ id }, { says: "Twelve new levels.", priceCents: 299 });
+  expect(await onePage(asked(`${at}/${id}`))).toMatchObject({ extra: { id, priceCents: 299 }, closed: null });
+
+  for (const load of [room, newPage, onePage, stepPage] as ((event: never) => unknown)[]) {
+    await expect((async () => load(asked(at, { who: other.owner.makerUserId })))()).rejects.toMatchObject({ status: 404 });
+    await expect((async () => load(asked(at, { who: null })))()).rejects.toMatchObject({ status: 303, location: "/sign-in?next=" + encodeURIComponent(at) });
+  }
+
+  // Nobody can buy on Ruken yet, Ruken turned this store off, and the game is off Ruken, which can only be read.
+  expect(await room(asked(at, { production: true }))).toMatchObject({ closed: "notOpen" });
+  await database.prisma.gameStoreOff.create({ data: { gameId: owner.id, why: "Reports", byId: owner.makerUserId, at: new Date(clock.epochMs()) } });
+  expect(await room(asked(at))).toMatchObject({ closed: "ruken" });
+  expect(await onePage(asked(`${at}/${id}`))).toMatchObject({ closed: "ruken" });
+  await database.prisma.game.update({ where, data: { state: "taken_off" } });
+  expect(await room(asked(at))).toMatchObject({ extras: [{ id }], closed: "gameOff" });
+  expect(await onePage(asked(`${at}/${id}`))).toMatchObject({ closed: "gameOff" });
+  await expect(newPage(asked(at + "/new"))).rejects.toMatchObject({ status: 303, location: at });
+  await expect(stepPage(asked(`${at}/${id}/says`))).rejects.toMatchObject({ status: 303, location: `${at}/${id}` });
 }));
 
 it("answers 404 for another maker's game, and changes nothing of one Ruken took down or holds", () => inside(async () => {

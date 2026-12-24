@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test";
 import pg from "pg";
 import type { Viewer } from "../../../src/features/accounts/accounts.ts";
 import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
@@ -487,16 +487,20 @@ it("takes ten presses a minute", async () => {
   expect(await press(buyer, extra.id, { payments })).toEqual({ limited: expect.any(Number) });
 });
 
-it("answers a real buy at its address, and says when to try again after too many", async () => {
+it("answers a real buy at its address, asks nobody outside, and says when to try again after too many", async () => {
   const buyer = await person(), extra = await selling(), url = new URL(`/api/extras/${extra.id}/buy`, "https://test.ruken.invalid");
   const send = () => request(async () => POST({
     url, params: { extra: extra.id }, locals: { viewer: buyer, root: { auth: { production: false } } },
     request: new Request(url, { method: "POST", headers: { origin: url.origin, "content-type": "application/json" }, body: JSON.stringify({ method: "card", token: "fake-card", version: 1 }) }),
   } as unknown as Parameters<typeof POST>[0]));
-  for (let i = 0; i < 10; i++) {
-    const response = await send();
-    expect([response.status, await response.json()]).toEqual([200, { state: "yours" }]);
-  }
+  const sent = spyOn(globalThis, "fetch").mockImplementation((() => { throw new Error("no request may leave"); }) as never);
+  try {
+    for (let i = 0; i < 10; i++) {
+      const response = await send();
+      expect([response.status, await response.json()]).toEqual([200, { state: "yours" }]);
+    }
+    expect(sent).not.toHaveBeenCalled();
+  } finally { sent.mockRestore(); }
   expect(await sales(buyer.userId)).toHaveLength(1);
   const limited = await send(), wait = Number(limited.headers.get("retry-after"));
   expect([limited.status, limited.headers.get("cache-control")]).toEqual([429, "private, no-store"]);

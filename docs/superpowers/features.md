@@ -124,7 +124,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - Seeded ladders and a second seed are covered in `tests/scripts/seed.pg.ts` › `matches the encoded rows to the sample files and keeps the two excluded games distinct` and `preserves every row including updatedAt when it runs again`.
 - Safe re-encoding is covered in `tests/scripts/reencode-clips.test.ts` › `plans, encodes both shapes once, probes and serves the ladder, then deletes only verified HLS`.
 - The pinned ranking contract is checked in `tests/v1-copies.test.ts` and replayed in `tests/features/feed/ranker.test.ts` › `the open ranker gives the feed #329 shipped (old against new)`.
-- The encoder and automatic size choice are checked in `tests/cloudflare/encoder-ladder.test.ts` and `tests/features/feed/pick-size.test.ts`.
+- The encoder and automatic size choice are checked in `tests/cloudflare/encoder-ladder.test.ts` and `tests/lib/files/pick-size.test.ts`.
 - Migration and rollback are checked in `tests/features/feed/repository.pg.ts` › `migrations match the complete Prisma schema` and `rolls back and reapplies clip_ladders preserving every original clip field`.
 
 ## Accounts and getting in (slice 3)
@@ -706,6 +706,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 ### K2b. Making an extra in five questions
 
 - `tests/journeys/studio/extras.pw.ts` › `a maker adds a season pass and sends it for a check`
+- With no pointer, from the empty room to waiting for a check: `tests/journeys/studio/extras.pw.ts` › `an extra is made and sent with keys alone`
 - `tests/journeys/studio/extras.pw.ts` › `a maker reads why no player sees their store, and only reads it while their game is off Ruken`
 - Each question at the four layouts, the days a season can end, and a code asked for when a name makes none: the stories of `Studio/Store`, checked by `tests/stories/studio-store.pw.ts` and the catalogue. The days and the counts on the game's home: `tests/features/studio/extras.test.ts`. The last day a season may end: `tests/features/store/season.test.ts`.
 - The store's tile on the game's home while a new game waits, while it is off and when its extras didn't load, the last row at the foot of a phone, a season pass kept without its day, and `Back` once a picture is saved: `tests/stories/studio-store.pw.ts`.

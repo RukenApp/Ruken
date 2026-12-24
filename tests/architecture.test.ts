@@ -683,8 +683,14 @@ describe("the store and the kit", () => {
 
   it("each imports only the features named for it", () => {
     const may = { kit: "record|accounts|games|play|actions|kit", store: "record|accounts|membership|games|play|actions|kit|store" };
-    for (const [name, from] of Object.entries(may)) for (const path of files("src/features/" + name)) for (const to of imports(path))
-      expect(target(path, to) ?? "src/lib/", path).toMatch(new RegExp(`^src/(?:lib|features/(?:${from}))/`));
+    const strays = (name: keyof typeof may) => ([path, source]: Source) => imports(path, source).map(to => target(path, to) ?? "src/lib/")
+      .filter(to => !new RegExp(`^src/(?:lib|features/(?:${may[name]}))/`).test(to)).map(to => `${path} -> ${to}`);
+    for (const name of ["kit", "store"] as const) expect(files("src/features/" + name).flatMap(path => strays(name)([path]))).toEqual([]);
+    const kit = "src/features/kit/kit.ts", from = (path: string) => `import { one } from "${path}";`;
+    proves(strays("kit"), [[kit, from("../store/store.ts")], [kit, from("../membership/membership.ts")], [kit, 'const one = await import("../studio/studio.ts");']],
+      [[kit, from("../play/play.ts")], [kit, from("../../lib/clock.ts")]]);
+    proves(strays("store"), [[players, from("../checks/checks.ts")], [players, 'export { one } from "../staff/staff.ts";'], [players, from("../../routes/make/studio.server.ts")]],
+      [[players, from("../kit/kit.ts")], [players, from("../membership/membership.ts")]]);
   });
 
   /** The functions that may read a draft, as `path name`: all for the maker, staff or the purge. A unit that writes one adds it here. */

@@ -1,4 +1,4 @@
-import { expect, it } from "bun:test";
+import { expect, it, spyOn } from "bun:test";
 import { fakeCardToken } from "../../../src/features/membership/payment.ts";
 import { storePaymentsOf } from "../../../src/features/store/payments.ts";
 
@@ -51,4 +51,17 @@ it.each([["fake-card", "fake-declined"], ["fake-declined", "fake-card"]])("keeps
   expect(answer).toHaveProperty(first === "fake-card" ? "paid" : "refused");
   expect(await fake.pay(sessionId, { method: "card", token: second }, key)).toEqual(answer);
   expect(await fake.pay(sessionId, { method: "crypto", token: "cancelled" }, key)).toEqual(answer);
+});
+
+it("asks no address of anyone's, in production and on a preview", async () => {
+  const sent = spyOn(globalThis, "fetch").mockImplementation((() => { throw new Error("no request may leave"); }) as never);
+  try {
+    const off = paymentsOf(true);
+    for (const ask of [() => off.open({ id: "quiet", cents: 299 }), () => off.pay("fake:quiet:299", card, "quiet:1")]) await expect(ask()).rejects.toThrow("Buying is off");
+    const { sessionId } = await fake.open({ id: "quiet", cents: 299 });
+    expect(await fake.pay(sessionId, { method: "card", token: "no" }, "quiet:1")).toEqual({ refused: "declined" });
+    expect(await fake.pay(sessionId, card, "quiet:2")).toMatchObject({ paid: { cents: 299 } });
+    expect(await fake.pay(sessionId, { method: "crypto", token: "approved" }, "quiet:3")).toMatchObject({ paid: { cents: 299 } });
+    expect(sent).not.toHaveBeenCalled();
+  } finally { sent.mockRestore(); }
 });

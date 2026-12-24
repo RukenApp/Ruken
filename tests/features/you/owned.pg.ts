@@ -6,6 +6,7 @@ import { storeId } from "../../../scripts/seed-store.ts";
 import type { Viewer } from "../../../src/features/accounts/accounts.ts";
 import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
 import { home, owned, ownedRow } from "../../../src/features/you/you.ts";
+import { ownedCodes } from "../../../src/features/store/store.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { load as youLoad } from "../../../src/routes/me/+page.server.ts";
 import { load as ownedLoad } from "../../../src/routes/me/owned/+page.server.ts";
@@ -63,6 +64,19 @@ it("keeps what was bought when the game goes", () => inside(async () => {
     await having({ state, livePullId: null }, async () => {
       expect((await owned(buyer, true, now))!.rows[0], state).toMatchObject({ name: "Frog Island", game: { name: "Test Frog Hop", slug: null, poster: null } });
     });
+}));
+
+it("keeps what was bought when it leaves the store, when its season ends, and when the membership does", () => inside(async () => {
+  const where = { id: storeId("island") }, { kind, lastDay, offAt } = await database.prisma.gameExtra.findUniqueOrThrow({ where });
+  for (const data of [{ offAt: now }, { kind: "pass", lastDay: new Date("2026-12-14T00:00:00Z") }] as const) {
+    await database.prisma.gameExtra.update({ where, data });
+    try {
+      expect(await names(), Object.keys(data)[0]).toEqual(both);
+      // The game goes on hearing it too.
+      expect(await ownedCodes(buyer.userId, frog), Object.keys(data)[0]).toEqual(["frog-island"]);
+    } finally { await database.prisma.gameExtra.update({ where, data: { kind, lastDay, offAt } }); }
+  }
+  expect(await names({ ...buyer, isMember: false })).toEqual(both);
 }));
 
 it("shows a blocked or muted maker's extras too, whoever blocked whom", () => inside(async () => {

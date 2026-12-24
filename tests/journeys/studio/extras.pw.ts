@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { player } from "../../support/feed-actions.ts";
-import { openApp, pageRoot } from "../../support/phone.ts";
+import { openApp, pageRoot, tabKey } from "../../support/phone.ts";
 import { passStaffDoor, takeOffStaff } from "../../support/staff.ts";
 import { waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
@@ -61,6 +61,46 @@ test("a maker adds a season pass and sends it for a check", async ({ page }, inf
     await button("Back to Store").click();
     await waitForState(room, "ready");
     await expect(room.locator("[data-listing]")).toHaveAttribute("data-listing", "waiting");
+  } finally {
+    await db.extraDraft.deleteMany({ where: { gameId } });
+    await finish();
+  }
+});
+
+test("an extra is made and sent with keys alone", async ({ page }, info) => {
+  const { db, base: { gameId }, finish } = await question(page, info, undefined, ["919"]);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  /** Tab to it, as somebody without a pointer does, then the key. */
+  const press = async (to: Locator, key = "Enter") => {
+    for (let i = 0; i < 40 && !await to.evaluate(one => one === document.activeElement); i++) await page.keyboard.press(tabKey(page));
+    await expect(to).toBeFocused();
+    if (key) await page.keyboard.press(key);
+  };
+  const answer = async (step: string, work: () => Promise<void>) => {
+    await expect(page.locator(`[data-extra-question="${step}"]`)).toBeVisible();
+    await waitForState(pageRoot(page), "ready");
+    await work();
+    await press(button("Next"));
+  };
+  const type = async (words: string) => {
+    await press(page.getByRole("textbox"), "");
+    await page.keyboard.type(words);
+  };
+  try {
+    const { slug } = await db.game.findUniqueOrThrow({ where: { id: gameId } });
+    await openApp(page, `/make/${slug}/store`);
+    await waitForState(page.locator("[data-store-room]"), "empty");
+    await press(button("Add an extra"));
+    await answer("kind", () => press(page.getByRole("radio", { name: /Something to keep/ }), "Space"));
+    await answer("name", () => type("Frog Island"));
+    await answer("says", () => type("Twelve new levels."));
+    await answer("price", () => press(page.getByRole("button", { name: /^\$2\.99/ })));
+    const one = page.locator("[data-extra-screen]");
+    await waitForState(one, "ready");
+    await waitForState(pageRoot(page), "ready");
+    await press(button("Send for a check"));
+    await expect(one.getByRole("heading", { name: "Frog Island is waiting for a check" })).toBeFocused();
+    expect(await db.extraDraft.findFirstOrThrow({ where: { gameId } })).toMatchObject({ state: "waiting", version: 1, code: "frog-island", kind: "keep", says: "Twelve new levels.", priceCents: 299 });
   } finally {
     await db.extraDraft.deleteMany({ where: { gameId } });
     await finish();
