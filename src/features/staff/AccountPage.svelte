@@ -16,6 +16,7 @@
   import RefundTile, { type Sample as RefundSample } from "./RefundTile.svelte";
   import StaffNote, { type Sample as NoteSample } from "./StaffNote.svelte";
   import StaffPage from "./StaffPage.svelte";
+  import { askedFor } from "./record-lines.ts";
   import { dayOf, monthOf, visit, waited } from "./views.ts";
   import WhyGate, { type Sample as WhySample } from "./WhyGate.svelte";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
@@ -53,8 +54,8 @@
     } catch { /* The press was kept, and the line is here the next time the page opens. */ }
   }
   $effect(() => { if (standing !== view.standing || payments !== view.refund) void untrack(reread); });
-  const happened = $derived(lines.flatMap(({ id, action, by, at }) =>
-    sentences[action] ? [{ id, at, title: sentences[action](by ?? words.shell.left, view.name) }] : []));
+  const happened = $derived(lines.flatMap(({ id, action, room, by, at }) =>
+    sentences[action] ? [{ id, at, title: sentences[action](by ?? words.shell.left, askedFor({ action, room }, view.name, words) ?? view.name) }] : []));
 
   let said = $state("");
   /** The ask goes with its answer, so the focus moves to what can be done here now. */

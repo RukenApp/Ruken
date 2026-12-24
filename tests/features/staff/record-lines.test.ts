@@ -1,7 +1,9 @@
 import { expect, it } from "bun:test";
 import { STRIKE_REASONS } from "../../../src/features/accounts/accounts.browser.ts";
 import { REFUSAL_REASONS } from "../../../src/features/profiles/checks.ts";
-import { codesFor, DID, fileOf, told, type RoomLine } from "../../../src/features/staff/record-lines.ts";
+import type { AskKind } from "../../../src/features/staff/rooms/asks.browser.ts";
+import { KINDS } from "../../../src/features/staff/rooms/asks.ts";
+import { ASKED_IN, codesFor, DID, fileOf, told, type RoomLine } from "../../../src/features/staff/record-lines.ts";
 import { pickStaffWords } from "../../../src/lib/words/staff/index.ts";
 import { pickProfileWords } from "../../../src/lib/words/profiles/index.ts";
 import { presses } from "./presses.ts";
@@ -62,12 +64,15 @@ it.each([
   [{ action: "switch.off", about: { kind: "switch", name: "sign_ups" } }, "Theo turned off: New sign-ups"],
   [{ action: "switch.on", about: { kind: "switch", name: "ai_send_back" } }, "Theo turned on: The AI sends back games with a plain problem"],
   [{ action: "switch.off", about: { kind: "switch", name: "gone_since" } }, "Theo turned off: a switch"],
-  [{ action: "ask.make", about: { kind: "switch", name: "sign_ups" } }, "Theo asked for a second yes: New sign-ups"],
-  [{ action: "ask.refuse", about: { kind: "account", name: "Dana" } }, "Theo said no: Dana"],
+  [{ action: "ask.make", room: "set_up", about: { kind: "switch", name: "sign_ups" } }, "Theo asked for a second yes: turn new sign-ups back on"],
+  [{ action: "ask.make", room: "safety", about: { kind: "account", name: "Dana" } }, "Theo asked for a second yes: close the account of Dana for good"],
+  [{ action: "ask.refuse", room: "safety", about: { kind: "account", name: "Dana" } }, "Theo said no: close the account of Dana for good"],
+  [{ action: "ask.take_back", room: "find", about: { kind: "account", name: null } }, "Theo took back an ask: refund someone who left"],
+  [{ action: "refund.ask", room: "find", about: { kind: "account", name: "Dana" } }, "Theo asked for a second yes: refund Dana"],
   [{ action: "refund.done", about: { kind: "account", name: "Dana" } }, "Theo refunded Dana"],
   [{ action: "owner.away", about: null, agreed: true }, "Theo went away"],
   [{ action: "owner.away", about: null, agreed: false }, "Theo came back"],
-  [{ action: "ask.make", about: null, cents: 60_000 }, "Theo asked for a second yes: an AI limit of $600.00"],
+  [{ action: "ask.make", room: "ai", about: null, cents: 60_000 }, "Theo asked for a second yes: raise the AI limit to $600.00"],
   [{ action: "account.open", about: { kind: "account", name: null } }, "Theo opened the account of someone who left"],
   [{ action: "account.details", about: { kind: "account", name: null } }, "Theo looked at the details of someone who left"],
   [{ action: "account.ban", about: { kind: "account", name: "Dana" } }, "Theo closed the account of Dana for good"],
@@ -77,6 +82,10 @@ it.each([
   [{ action: "constructor", about: { kind: "toString", name: null } }, "Theo · constructor"],
 ] as [Partial<RoomLine>, string][])("says %j", (rest, said) => {
   expect(told(line(rest), w).said).toBe(said);
+});
+
+it("knows the kind of ask by the room its line is under", () => {
+  for (const [kind, { room }] of Object.entries(KINDS)) expect(ASKED_IN[room]).toBe(kind as AskKind);
 });
 
 it("says why, with the words of the reasons that were picked", () => {

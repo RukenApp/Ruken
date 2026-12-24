@@ -486,6 +486,11 @@ export const words = {
       other: (name: string | null) => name ?? "something",
     },
     limitOf: (amount: string) => `an AI limit of ${amount}`,
+    // What a second yes was asked for. The keys are the kinds of ask.
+    asks: {
+      ban: (about: string) => `close the account of ${about} for good`, refund: (about: string) => `refund ${about}`,
+      ai_limit: (amount: string) => `raise the AI limit to ${amount}`, sign_ups: () => "turn new sign-ups back on",
+    },
     // One sentence for each kind of line. `who` is the person, and `about` is the thing or person the line is about. `about` can be
     // "someone who left", so nothing is said to be its own with an 's.
     did: {
@@ -508,8 +513,8 @@ export const words = {
       missed: (who: string) => `${who} looked for a phone number nobody has`,
       looked: (who: string, about: string) => `${who} looked at the details of ${about}`,
       note: (who: string, about: string) => `${who} wrote a note on ${about}`, refund: (who: string, about: string) => `${who} refunded ${about}`,
-      asked: (who: string, about: string) => `${who} asked for a second yes: ${about}`,
-      saidNo: (who: string, about: string) => `${who} said no: ${about}`, tookBack: (who: string, about: string) => `${who} took back an ask: ${about}`,
+      asked: (who: string, ask: string) => `${who} asked for a second yes: ${ask}`,
+      saidNo: (who: string, ask: string) => `${who} said no: ${ask}`, tookBack: (who: string, ask: string) => `${who} took back an ask: ${ask}`,
       switchedOff: (who: string, about: string) => `${who} turned off: ${about}`, switchedOn: (who: string, about: string) => `${who} turned on: ${about}`,
       asksAi: (who: string) => `${who} asked our AI a question`, agreedAi: (who: string) => `${who} agreed with the AI`,
       disagreedAi: (who: string) => `${who} disagreed with the AI`, limit: (who: string, about: string) => `${who} set the AI limit to ${about}`,

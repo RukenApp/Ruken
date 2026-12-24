@@ -86,7 +86,7 @@ export async function accountRoom(access: Access, id: string, refunds: Refunds):
 /** What staff did about an account, newest first. Its page reads it again after a press, which opens nothing, so no look is written down. */
 export async function happenedTo(access: Access, id: string): Promise<AccountView["happened"]> {
   const record = await recordLines({ see: seeing(access), show: "presses", about: { kind: "account", id } });
-  return record!.lines.map(({ id, action, actorName, at }) => ({ id, action, by: actorName, at }));
+  return record!.lines.map(({ id, action, room, actorName, at }) => ({ id, action, room, by: actorName, at }));
 }
 
 /** Shows a member's phone number and where they sign in, once it is written down why. */
