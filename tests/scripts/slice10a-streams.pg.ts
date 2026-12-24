@@ -56,9 +56,9 @@ const close = (change: Change = {}, id = "p") => update("LiveStream", { endedAt:
 const changed = (change: Change) => update("CreatorChannel", change, "id='c'");
 const unlink = changed({ unlinkedAt: "now()", askedAt: "NULL", goneAt: "NULL", answer: "NULL" }), relink = changed({ unlinkedAt: "NULL", linkedAt: "now()" });
 const letOn = update("StreamsStopped", { endedAt: "now()", endedById: "'staff'" }, `"postId"='p' AND "endedAt" IS NULL`);
-/** What the sweep does with a channel whose time has come. */
+/** What the sweep does with a stop 12 months after the account was closed, and with a channel whose time has come. */
+const sweepEnds = letOn.replace("'staff'", "'system'");
 const forget = update("LiveStream", { channelId: "NULL", startedAt: "NULL" }, `"postId"='p'`), drop = "DELETE FROM \"CreatorChannel\" WHERE id='c';";
-const forgetStop = "DELETE FROM \"StreamsStopped\" WHERE \"postId\"='p';";
 /** What COMMIT asks, asked now. So each state below is one that a commit left. */
 const asked = "SET CONSTRAINTS ALL IMMEDIATE;", commit = asked + "SET CONSTRAINTS ALL DEFERRED;";
 const live = channel() + post() + stream() + commit, ended = live + move(over) + close() + commit, kept = ended + unlink;
@@ -131,10 +131,9 @@ function rules(): Rule[] {
     stops(live + stop()), stops(ended + stop(), inLock), stops(clip + move(locked) + stop()), stops(wrong + stop({ userId: "'older'" })),
     stops(wrong + stop({ endedAt: "now()", endedById: "'staff'" })),
     ["StreamsStopped_moves", inLock + letOn, inLock + notHarm + letOn], ["StreamsStopped_moves", takenDown + move(locked) + letOn, takenDown + move(locked) + stillDown + letOn],
-    // It goes only with a closed account, and takes the channel along. A locked stream outlives that.
-    ["StreamsStopped_moves", takenDown + unlink + forgetStop, takenDown + unlink + closed("rosa") + forgetStop + forget + drop],
-    ["StreamsStopped_moves", takenDown + letOn + forgetStop, takenDown + letOn + closed("rosa") + forgetStop],
-    ["StreamsStopped_moves", inLock + unlink + closed("rosa") + forgetStop, inLock + unlink + closed("rosa") + notHarm + forgetStop + forget + drop],
+    // For a closed account the sweep ends it, and then the channel goes. A locked stream outlives that.
+    moves(takenDown + unlink + closed("rosa") + forget, takenDown + unlink + closed("rosa") + sweepEnds + forget + drop),
+    ["StreamsStopped_moves", inLock + unlink + closed("rosa") + sweepEnds, inLock + unlink + closed("rosa") + notHarm + sweepEnds + forget + drop],
 
     // At COMMIT a stream's post has its row, and that is open only while the post is live.
     whole(ready, live), whole(live + move(over), ended), whole(wrong.replace(close(), "") + stop(), takenDown),
@@ -188,7 +187,7 @@ const olderWrites = (user: string) => clip.replaceAll("'p'", `'p-${user}'`).repl
   closed(user);
 const existing = `
   INSERT INTO "User" (id,name,email,"updatedAt") SELECT id,id,id||'@test.ruken.invalid',now()
-    FROM unnest(ARRAY['maker','rosa','older','gone','one','two','three','four','five','six','seven','eight']) AS id;
+    FROM unnest(ARRAY['maker','rosa','older','gone','one','two','three','four','five','six','seven']) AS id;
   INSERT INTO "Game" (id,"publicId",slug,"makerUserId",name,"updatedAt") VALUES ('g','testorbit2','test-orbit','maker','Orbit',now());
   ${olderWrites("gone")}
 `;
@@ -272,9 +271,9 @@ it("adds only new objects, changes a row only as drawn, refuses to drop rows, re
           .rejects.toMatchObject(table === "ChannelAsk" ? { code: "23001" } : { constraint: expect.stringMatching(`^${table}_(?:moves|unlinked_check|channel_check)$`) });
     }
 
-    // A stream's row can't be deleted. A trip out can, and a channel once no stream names it.
-    for (const start of [live, kept + forget])
-      await expect(undone(full, `${start} DELETE FROM "LiveStream"`)).rejects.toThrow("LiveStream rows are never deleted");
+    // What stays can't be deleted. A trip out can, and a channel once no stream names it.
+    for (const [start, table] of [[live, "LiveStream"], [kept + forget, "LiveStream"], [takenDown, "StreamsStopped"], [takenDown + letOn, "StreamsStopped"]] as const)
+      await expect(undone(full, `${start} DELETE FROM "${table}"`)).rejects.toThrow(`${table} rows are never deleted`);
     await expect(undone(full, kept + drop)).rejects.toMatchObject({ constraint: "LiveStream_channelId_fkey" });
     await tries(full, `${row("ChannelAsk")} DELETE FROM "ChannelAsk";`);
 
@@ -293,7 +292,6 @@ it("adds only new objects, changes a row only as drawn, refuses to drop rows, re
       ["five", takenDown, move(locked), letOn, "the Owner answers first"],
       ["six", kept, relink, forget, "its channel is linked"],
       ["seven", takenDown + letOn + unlink, stop({ at: LATER }), forget, waits],
-      ["eight", takenDown + unlink + closed("rosa"), move(locked), forgetStop, "not while that stream is locked"],
     ];
     for (const [who, start, first, then, error] of races) {
       await full.query(of(who, start));

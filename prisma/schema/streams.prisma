@@ -81,17 +81,16 @@ model LiveStream {
 }
 
 /// Somebody's streams don't show, because this one was taken down or locked. They show again once every stop of theirs has ended. It is about
-/// the person and not a channel, so unlinking doesn't end it. A stream that is taken down again gets another. Added, ended once, and
-/// deleted only once the account is closed, 12 months after that.
+/// the person and not a channel, so unlinking doesn't end it. A stream that is taken down again gets another. Added, ended once, never deleted.
 /// SQL: CHECK "StreamsStopped_ended_check" (when and by whom, or neither); unique index "StreamsStopped_open_key" (one open stop for a
 /// stream); index "StreamsStopped_userId_idx" on open ones; triggers "StreamsStopped_starts" (a stream of theirs that was taken down or
-/// locked) and "StreamsStopped_moves" (it ends once, or goes with a closed account, and neither while that stream is locked).
+/// locked) and "StreamsStopped_moves" (it ends once, and not while that stream is locked).
 model StreamsStopped {
   postId    String
   at        DateTime  @db.Timestamptz
   userId    String
   endedAt   DateTime? @db.Timestamptz
-  /// Who let them on again.
+  /// Who let them on again. `system`: nobody did, but their account was closed 12 months ago, so the sweep ended it and the channel could go.
   endedById String?
 
   post CreatorPost @relation(fields: [postId], references: [id], onDelete: Restrict)
