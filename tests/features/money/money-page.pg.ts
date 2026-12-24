@@ -258,7 +258,9 @@ it("says nothing about the pay of someone who left, and nothing of today to some
   await db.user.update({ where: { id: moneyId("greta") }, data: { status: "deleted" } });
   expect((await waits("harbor")).null).toBeNull();
   const [harbor] = (await page("harbor")).studios;
-  expect([harbor!.shares!.people.find(({ name }) => name === null)?.percent, waitsIn(harbor!).null]).toEqual([8, null]);
+  // Their 8% went back to the studio, so the shares of today don't have them.
+  const { people } = harbor!.shares!;
+  expect([people.find(({ you }) => you)?.percent, people.filter(({ name }) => name === null || name === "Test Greta")]).toEqual([28, []]);
 
   const at = new Date("2026-10-20T18:00:00Z"), only = [{ userId: moneyId("harbor"), percent: 100 }];
   const { id } = await db.shareAsk.create({ data: { studioUserId: moneyId("harbor"), state: "agreed", askedAt: at, endedAt: at, parts: { create: only } } });
