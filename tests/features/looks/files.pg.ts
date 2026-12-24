@@ -17,6 +17,7 @@ import { POST as decideExtra } from "../../../src/routes/api/staff/listings/[lis
 import { GET as media } from "../../../src/routes/media/[...key]/+server.ts";
 import { load as inCheck } from "../../../src/routes/staff/games/[slug]/+page.server.ts";
 import { load as extraWaits } from "../../../src/routes/staff/store/[listing=id]/+page.server.ts";
+import { empty } from "../../support/empty.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { markedJpeg, pngFile } from "../../support/picture-files.ts";
 import { atWork, played } from "../../support/press.ts";
@@ -164,10 +165,7 @@ beforeEach(async () => {
   clock = new TestClock("2026-12-23T18:00:00Z");
   files = new MemoryFileStore();
   [asked, glanced, heard, games, during] = [[], [], [], 0, noWait];
-  const kept = ["StaffRecord", "ChildSafetyCase", "AiCall"];
-  for (const table of kept) await db.$executeRawUnsafe(`ALTER TABLE "${table}" DISABLE TRIGGER USER`);
-  await db.$executeRaw`TRUNCATE "User", "Game", "StaffRecord", "ChildSafetyCase", "AiCall", "AiLook", "AiFlag", "AiHold", "AiBudget", "StaffSwitch", "RateLimit" CASCADE`;
-  for (const table of kept) await db.$executeRawUnsafe(`ALTER TABLE "${table}" ENABLE TRIGGER USER`);
+  await empty(db, "User", "Game", "StaffRecord", "ChildSafetyCase", "AiCall", "AiLook", "AiFlag", "AiHold", "AiBudget", "StaffSwitch", "RateLimit");
   for (const { userId, job } of [rae, ava]) {
     await db.user.create({ data: { id: userId, name: userId, email: userId + "@example.test" } });
     await db.staffAssignment.createMany({ data: rolesOf(job).map(role => ({ userId, role })) });
