@@ -1,3 +1,4 @@
+import { DELETION_WAIT_DAYS } from "../../../lib/account-rules.ts";
 import { systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import { createRateLimiter, type RateLimitResult } from "../../../lib/server/rate-limit.ts";
@@ -75,10 +76,10 @@ export async function linesSince(actions: string[], from: Date): Promise<RecordL
   }
 }
 
-/** Whether an account should have been gone for over a day, and waits because something it posted could harm a child and has no case yet. */
+/** Whether an account should have been gone for over a day, and waits because something they wrote could harm a child and has no case yet. */
 export const purgeWaits = async (now: Date) => (await prisma().$queryRaw<unknown[]>`SELECT 1 FROM "DeletionRequest" r
   JOIN "AiLook" l ON l."personId" = r."userId" AND (l."scores" -> 'harm') IS NOT NULL
-  WHERE r."cancelledAt" IS NULL AND r."purgedAt" IS NULL AND r."purgeAfter" < ${new Date(+now - 86_400_000)} LIMIT 1`).length > 0;
+  WHERE r."cancelledAt" IS NULL AND r."purgedAt" IS NULL AND r."purgeAfter" <= ${now} AND r."requestedAt" < ${new Date(+now - (DELETION_WAIT_DAYS + 1) * 86_400_000)} LIMIT 1`).length > 0;
 
 const LEAD = { job: "lead", endedAt: null, pausedAt: null } as const;
 /** The Owner's time away, unless it is over. `cover` is null once that person is no longer a Lead at work. */

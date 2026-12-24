@@ -404,10 +404,11 @@ describe("while the AI looks", () => {
   it("a purge that waits for that over a day is raised at each run, with nothing about whose it is", async () => {
     const by = await person(), id = await post("[child 90] Meet me", { by });
     await withHarmHeld(id, async (mend, raised) => {
-      await beginDeletion(db, by, null, clock.epochMs() - 1, now());
+      const day = 24 * hour;
+      await beginDeletion(db, by, null, clock.epochMs(), new Date(clock.epochMs() + 14 * day));
       const purge = () => purgeDueAccounts({ prisma: db, clock, files, secret: "test" }), before = raised().length, news = () => raised().slice(before);
       const line = "Error: An account can't be deleted: something that could harm a child has had no case for over a day";
-      clock.advance(24 * hour);
+      clock.advance(15 * day);
       expect([await purge(), news()]).toEqual([0, []]);
       clock.advance(1);
       expect([await purge(), news(), await purge(), news()]).toEqual([0, [line], 0, [line, line]]);

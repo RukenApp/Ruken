@@ -854,7 +854,7 @@ export function cancelDeletion(prisma: AccountDatabase, userId: string, now: Dat
 export function dueDeletions(prisma: AccountDatabase, now: Date) {
   return prisma.deletionRequest.findMany({
     where: { cancelledAt: null, purgedAt: null, purgeAfter: { lte: now } },
-    select: { id: true, userId: true, purgeAfter: true },
+    select: { id: true, userId: true, requestedAt: true },
   });
 }
 
