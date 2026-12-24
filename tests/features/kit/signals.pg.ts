@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from "bun:test";
 import { GAMES, MEMBERS, seed, STORE_GAMES } from "../../../scripts/seed-preview.ts";
 import { gamePage, gamesRepository, ownGameOr404 } from "../../../src/features/games/games.ts";
-import { COVERED_SINCE, forgetEvents, FORGET_MS, makingSignals, reportedNumbers, REPORTS_A_MINUTE, SIGNALS_MAX, takeReport, type Report } from "../../../src/features/kit/kit.ts";
+import { COVERED_SINCE, eventsMark, forgetEvents, FORGET_MS, makingSignals, reportedNumbers, REPORTS_A_MINUTE, SIGNALS_MAX, takeReport, type Report } from "../../../src/features/kit/kit.ts";
 import type { PlayBasis } from "../../../src/features/play/play.ts";
 import { readConsent } from "../../../src/features/shell/consent.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
@@ -205,18 +205,20 @@ it("keeps no event of a report that was on its way when the person said no", () 
   expect((await events()).map(({ userId }) => userId).sort()).toEqual([one, two].sort());
 }));
 
-it("deletes at its address only for whoever is signed in, also while the account is held or leaving", () => inside(async () => {
+it("deletes at its address only for whoever is signed in and the page was opened for, also while the account is held or leaving", () => inside(async () => {
   const { id } = await (await making()).add(DONE), url = new URL("https://app.test/api/me/events");
-  const ask = async (locals: object, origin = url.origin) => {
+  const ask = async (locals: object, whose: string | undefined = eventsMark(one), origin = url.origin) => {
     await database.prisma.playerEvent.deleteMany({ where: { signalId: id } });
     await database.prisma.playerEvent.create({ data: { signalId: id, userId: one, day: new Date(EVE), times: 1 } });
     const { status } = await DELETE({ url, locals: { viewer: null, held: null, pendingDeletion: null, ...locals },
-      request: new Request(url, { method: "DELETE", headers: { origin } }) } as never);
+      request: new Request(url, { method: "DELETE", headers: { origin }, body: JSON.stringify({ whose }) }) } as never);
     return [status, (await events()).length];
   };
-  expect(await ask({ viewer: { userId: one } }, "https://evil.test")).toEqual([403, 1]);
+  expect(await ask({ viewer: { userId: one } }, eventsMark(one), "https://evil.test")).toEqual([403, 1]);
   expect(await ask({})).toEqual([401, 1]);
-  expect(await ask({ viewer: { userId: two } })).toEqual([204, 1]);
+  expect(await ask({ viewer: { userId: two } }, eventsMark(two))).toEqual([204, 1]);
+  // Somebody else signed in since the page was opened, or it doesn't say whose.
+  for (const whose of [eventsMark(two), one, ""]) expect(await ask({ viewer: { userId: one } }, whose), whose).toEqual([401, 1]);
   for (const who of ["viewer", "held", "pendingDeletion"]) expect(await ask({ [who]: { userId: one } }), who).toEqual([204, 0]);
 }));
 

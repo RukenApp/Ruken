@@ -25,6 +25,7 @@
   import LanguagePicker from "./LanguagePicker.svelte";
   import { consentRoute } from "./consent-routes.ts";
   import { readConsent, type Choices } from "./consent.ts";
+  import { forgetEvents, forgetOwed } from "./forget-events.ts";
   import { SERVICES } from "./services.ts";
   import { capture, startTelemetry, type ServiceState, type Telemetry } from "./telemetry.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
@@ -131,8 +132,14 @@
     }
   }
 
+  const eventsOf = $derived(page.data.eventsOf as string | null | undefined);
+  // What an earlier visit couldn't delete is asked for again, once for each account that opens a page here.
+  $effect(() => { void forgetOwed(eventsOf); });
+
   async function saved(choices: Choices) {
     needsConsent = false;
+    // They may have said yes in another browser. When it fails, the next visit asks again.
+    if (!choices.analytics) void forgetEvents(eventsOf);
     startTelemetry(choices, page.data.telemetry as Telemetry, (service, state) => (services[service] = state));
     // WebKit can leave focus on Save until the closed dialog leaves the DOM.
     await tick();

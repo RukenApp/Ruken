@@ -15,8 +15,8 @@
   import { change, type Settings, type Section } from "./settings.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
-  let { settings, games = 0, gamesLabel, fromPeople = false, membershipLabel, membershipValue, peopleLabel, peopleValue, friendsLabel, videoLabel, videoValue, section, kept = false, visit = (path: string) => location.assign(path), sample }: {
-    settings: Settings; games?: number; gamesLabel?: string; fromPeople?: boolean; membershipLabel?: string; membershipValue?: string; peopleLabel?: string; peopleValue?: string; friendsLabel?: string; videoLabel?: string; videoValue?: string; visit?: (path: string) => void; section?: Section; kept?: boolean; sample?: "phone" | "confirm" | "ask";
+  let { settings, eventsOf, games = 0, gamesLabel, fromPeople = false, membershipLabel, membershipValue, peopleLabel, peopleValue, friendsLabel, videoLabel, videoValue, section, kept = false, visit = (path: string) => location.assign(path), sample }: {
+    settings: Settings; /** Whose events a no deletes, as the page has it. */ eventsOf?: string | null; games?: number; gamesLabel?: string; fromPeople?: boolean; membershipLabel?: string; membershipValue?: string; peopleLabel?: string; peopleValue?: string; friendsLabel?: string; videoLabel?: string; videoValue?: string; visit?: (path: string) => void; section?: Section; kept?: boolean; sample?: "phone" | "confirm" | "ask";
   } = $props();
   let peopleRow = $state<HTMLDivElement>();
   $effect(() => {
@@ -34,6 +34,8 @@
   let analytics = $state(untrack(() => settings.consent.analytics));
   let busy = $state(false);
   let failure = $state("");
+  /** They were signed out meanwhile, so the button leads there. */
+  let signedOut = $state(false);
   const status = $derived(busy ? "saving" : failure ? "failed" : settings.deleting ? "deleting" : kept ? "saved" : "rest");
 
   async function save() {
@@ -44,8 +46,10 @@
         document.cookie = consentCookie(consentValue({ errors, analytics }, new Date()), location.protocol === "https:");
         const saved = readConsent(undefined, document.cookie);
         if (saved.day && saved.errors === errors && saved.analytics === analytics) {
-          if (analytics || !settings.consent.analytics || await forgetEvents(true)) return onback();
-          failure = words.cookies.notDeleted;
+          const how = analytics ? "gone" : await forgetEvents(eventsOf);
+          if (how === "gone") return onback();
+          signedOut = how === "sign-in";
+          failure = signedOut ? words.cookies.signInToDelete : words.cookies.notDeleted;
           return;
         }
       } else {
@@ -122,7 +126,7 @@
     {#snippet actions()}
       <div class="pair">
         <Button wide variant={section === "delete" ? "danger" : "main"} state={busy ? "busy" : "rest"}
-          busyWord={words.common.saving} onclick={save}>{section === "delete" ? w.delete : words.cookies.save}</Button>
+          busyWord={words.common.saving} onclick={signedOut ? () => visit("/sign-in?next=/settings/cookies") : save}>{section === "delete" ? w.delete : signedOut ? words.common.signIn : words.cookies.save}</Button>
         {#if section === "delete"}<Button wide variant="quiet" onclick={onback}>{w.keep}</Button>{/if}
       </div>
     {/snippet}

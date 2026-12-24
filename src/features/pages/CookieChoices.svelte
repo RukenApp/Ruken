@@ -2,7 +2,7 @@
      stays on, then the owner's two switches. A switch saves at once through the Command machine: it writes the consent
      record, reads it back to be sure, and says Saved; when the browser keeps no cookies it goes back and says it didn't
      save. Turning one on starts its service now; turning one off stops it at once. Turning the second one off also has what
-     games told us about this account deleted, and says so when that didn't finish. -->
+     games told us about this account deleted, and says so when that didn't finish, or when they have to sign in for it. -->
 <script lang="ts">
   import { onDestroy, onMount, tick } from "svelte";
   import { page } from "$app/state";
@@ -31,7 +31,7 @@
   let saved: Choices = { ...start };
   let which = $state<keyof Choices | null>(null);
   let now = $state<CommandState>("idle");
-  let forgetting = $state<"rest" | "busy" | "failed">("rest");
+  let forgetting = $state<"rest" | "busy" | "failed" | "sign-in">("rest");
   let list = $state<HTMLDivElement>();
 
   onMount(() => {
@@ -65,9 +65,9 @@
   async function forget() {
     const again = forgetting === "failed";
     if (again) forgetting = "busy";
-    const gone = await forgetEvents(page.data.signedIn === true);
+    const how = await forgetEvents(page.data.eventsOf as string | null | undefined);
     // A yes said meanwhile has nothing left to tell.
-    forgetting = gone || saved.analytics ? "rest" : "failed";
+    forgetting = how === "gone" || saved.analytics ? "rest" : how;
     await tick();
     // The button that asked again has gone, and the focus with it.
     if (again && document.activeElement === document.body) giveFocus([...list?.querySelectorAll("button") ?? []].at(-1));
@@ -110,8 +110,13 @@
   />
   {#if forgetting !== "rest"}
     <div class="undone">
-      {#if forgetting === "failed"}<FieldError text={app.cookies.notDeleted} />{/if}
-      <Button variant="quiet" state={forgetting === "busy" ? "busy" : "rest"} busyWord={app.common.sending} onclick={forget}>{app.common.tryAgain}</Button>
+      {#if forgetting === "sign-in"}
+        <FieldError text={app.cookies.signInToDelete} />
+        <Button variant="quiet" onclick={() => location.assign("/sign-in?next=/cookies")}>{app.common.signIn}</Button>
+      {:else}
+        {#if forgetting === "failed"}<FieldError text={app.cookies.notDeleted} />{/if}
+        <Button variant="quiet" state={forgetting === "busy" ? "busy" : "rest"} busyWord={app.common.sending} onclick={forget}>{app.common.tryAgain}</Button>
+      {/if}
     </div>
   {/if}
 </div>

@@ -405,6 +405,7 @@ export const words = {
     note: "No ads. We never sell your data.",
     save: "Save",
     notDeleted: "It's off now, but the deleting didn't finish. Try again.",
+    signInToDelete: "It's off now. Sign in again, so we can delete what games told us.",
     keep: "What always stays",
     keeps: [
       { title: "That you're signed in", line: "So you don't sign in every time." },
