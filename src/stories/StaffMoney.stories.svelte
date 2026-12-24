@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { Desk, MonthClose, RukenMoney, type AskSeat, type CloseRow, type CloseView, type ClosingMonth, type MoneySpan, type MoneyView, type MonthSeen } from "../features/staff/staff.browser.ts";
+  import { Desk, DisputeCase, Disputes, MonthClose, RukenMoney, type AskSeat, type CloseRow, type CloseView, type ClosingMonth, type DisputeRow, type DisputesView, type DisputeView, type GiveBackAsk, type Losing, type MoneySpan, type MoneyView, type MonthSeen } from "../features/staff/staff.browser.ts";
   const { Story } = defineMeta({ title: "Staff" });
   const onback = () => {};
   const november: MoneySpan = { month: "2026-11", state: "final", finalOn: "2026-12-10", paidOn: "2026-12-15", percent: 30, in: 3_397_788, memberships: 1_998_000, extras: 1_399_788, sold: 2_812, back: 8_991, turned: 0, disputed: 499, earlier: 0, aside: 0, split: 0, freed: 0,
@@ -25,6 +25,16 @@
   const closed = close({ state: "final", stop: null, check: checked(matches), finalOn: "2026-12-10", statements: 212, by: { asked: "Noor", yes: "Ava", alone: false } });
   const ready = close({ stop: null, check: checked(matches) });
   const waits = (seat: AskSeat, seen = matches): Partial<ClosingMonth> => ({ stop: null, check: checked(seen), ask: { kind: "money_final", id: "ask", about: { id: "", name: null }, by: seat === "own" || seat === "alone" ? "Ava" : "Noor", mine: seat === "own" || seat === "alone", why: "It agrees with Coinflow.", at: "2026-12-10T17:50:00Z", seat, month: "2026-11", seen, books: closing.books } });
+
+  const hat: DisputeRow = { id: "one", name: "tomtom", cents: 499, thing: "Swamp Pass", state: "open", by: "2026-12-20T18:00:00Z", ask: null, giving: false, endedAt: null };
+  const noRefunds: DisputesView["refunds"] = [{ month: "2026-12", n: 0, cents: 0, by: [] }, { month: "2026-11", n: 9, cents: 8_991, by: ["Kai", "Noor"] }];
+  const disputes = (rows: DisputeRow[], more: Partial<DisputesView> = {}): DisputesView => ({ rows, coming: [], sure: true, refunds: noRefunds, asks: [], ...more });
+  const ofExtra: Losing = { month: "2026-12", maker: { name: "Marsh Co.", cents: 319 }, pool: 0, later: 0, tax: 0, ruken: 136, costs: 44, again: false };
+  const ofMembership: Losing = { month: "2026-12", maker: { name: "Pixel Fern", cents: 100 }, pool: 370, later: 0, tax: 0, ruken: 470, costs: 59, again: false };
+  const dispute = (more: Partial<DisputeView> = {}): DisputeView => ({ now, id: "one", name: "tomtom", cents: 499, thing: "Swamp Pass", game: "Bog Bash", state: "open", by: "2026-12-20T18:00:00Z", reason: "I didn't get what I paid for", paidAt: "2026-12-09T18:00:00Z", played: 21_600,
+    answer: null, answered: null, losing: ofExtra, fee: 0, turned: false, can: true, own: false, alone: false, ask: null, ...more });
+  const fought = { state: "answered", answer: "fight", answered: { at: "2026-12-10T17:00:00Z", who: "Ava", words: "The member bought Swamp Pass on 9 December. It unlocked at once and they have played 6 hours with it since." } } as const;
+  const giveBack = (seat: AskSeat): GiveBackAsk => ({ kind: "money_give_back", id: "ask", about: { id: "", name: "tomtom" }, by: seat === "own" || seat === "alone" ? "Ava" : "Noor", mine: seat === "own" || seat === "alone", why: "They never opened the game.", at: "2026-12-10T17:50:00Z", seat, code: true, dispute: "one", cents: 499, losing: ofExtra });
 </script>
 
 <Story asChild name="RukenMoney last month"><RukenMoney {onback} {view} /></Story>
@@ -43,6 +53,40 @@
 <Story asChild name="RukenMoney month waits for a yes"><RukenMoney {onback} {view} close={row("waits")} /></Story>
 <Story asChild name="RukenMoney month too early to close"><RukenMoney {onback} {view} close={row("early", "2026-12-10")} /></Story>
 <Story asChild name="RukenMoney month closed"><RukenMoney {onback} {view} close={row("final", "2026-12-10")} /></Story>
+
+<Story asChild name="RukenMoney disputes to answer"><RukenMoney {onback} {view} close={row("final", "2026-12-10")} disputes={{ n: 2, ask: null }} /></Story>
+<Story asChild name="RukenMoney a dispute waits for your yes"><RukenMoney {onback} {view} disputes={{ n: 0, ask: "yours" }} /></Story>
+<Story asChild name="RukenMoney no disputes"><RukenMoney {onback} {view} disputes={{ n: 0, ask: null }} /></Story>
+
+<Story asChild name="Disputes"><Disputes {onback} view={disputes([hat, { ...hat, id: "two", name: "Dana Marsh", cents: 999, thing: null, ask: "yours" }, { ...hat, id: "three", name: null, state: "answered" }, { ...hat, id: "four", state: "answered", giving: true },
+  { ...hat, id: "five", state: "won", endedAt: "2026-12-02T18:00:00Z" }, { ...hat, id: "six", state: "lost", endedAt: "2026-11-20T18:00:00Z" }])} /></Story>
+<Story asChild name="Disputes none"><Disputes {onback} view={disputes([])} /></Story>
+<Story asChild name="Disputes not in the books yet"><Disputes {onback} view={disputes([], { coming: [{ cents: 499, by: "2026-12-20T18:00:00Z" }] })} /></Story>
+<Story asChild name="Disputes Coinflow didn't say"><Disputes {onback} view={disputes([], { sure: false })} /></Story>
+<Story asChild name="Disputes a second refund waits"><Disputes {onback} view={disputes([hat], { asks: [{ kind: "refund", id: "refund", about: { id: "dana", name: "Dana Marsh" }, by: "Kai", mine: false, why: "Paid twice", at: "2026-12-10T17:00:00Z", seat: "second", reason: "other", cents: 999 }] })} /></Story>
+
+<Story asChild name="DisputeCase to answer"><DisputeCase {onback} {onagain} view={dispute()} /></Story>
+<Story asChild name="DisputeCase writing"><DisputeCase {onback} {onagain} view={dispute()} sample={{ typed: fought.answered.words }} /></Story>
+<Story asChild name="DisputeCase sending"><DisputeCase {onback} {onagain} view={dispute()} sample={{ typed: fought.answered.words, saving: "fight" }} /></Story>
+<Story asChild name="DisputeCase nothing written"><DisputeCase {onback} {onagain} view={dispute()} sample={{ says: "Write an answer first." }} /></Story>
+<Story asChild name="DisputeCase Coinflow didn't say"><DisputeCase {onback} {onagain} view={dispute()} sample={{ typed: fought.answered.words, says: "Coinflow didn't say if it got this. Wait a minute, then send it again." }} /></Story>
+<Story asChild name="DisputeCase your own money"><DisputeCase {onback} {onagain} view={dispute({ own: true })} /></Story>
+<Story asChild name="DisputeCase read only"><DisputeCase {onback} {onagain} view={dispute({ can: false, played: 0 })} /></Story>
+<Story asChild name="DisputeCase giving back"><DisputeCase {onback} {onagain} view={dispute()} sample={{ asking: true, why: "They never opened the game." }} /></Story>
+<Story asChild name="DisputeCase giving a membership back"><DisputeCase {onback} {onagain} view={dispute({ cents: 999, thing: null, game: null, losing: ofMembership })} sample={{ asking: true }} /></Story>
+<Story asChild name="DisputeCase giving back alone"><DisputeCase {onback} {onagain} view={dispute({ alone: true })} sample={{ asking: true, why: "They never opened the game.", code: "123456" }} /></Story>
+<Story asChild name="DisputeCase wrong numbers"><DisputeCase {onback} {onagain} view={dispute()} sample={{ asking: true, why: "They never opened the game.", problem: "wrong" }} /></Story>
+<Story asChild name="DisputeCase only Ruken pays"><DisputeCase {onback} {onagain} view={dispute({ losing: { ...ofExtra, maker: null, ruken: 0, costs: 499, again: true } })} sample={{ asking: true }} /></Story>
+<Story asChild name="DisputeCase waits for your yes"><DisputeCase {onback} {onagain} view={dispute({ ask: giveBack("second") })} /></Story>
+<Story asChild name="DisputeCase waits for someone else"><DisputeCase {onback} {onagain} view={dispute({ ask: giveBack("own") })} /></Story>
+<Story asChild name="DisputeCase waits and it's your own money"><DisputeCase {onback} {onagain} view={dispute({ own: true, ask: giveBack("first") })} /></Story>
+<Story asChild name="DisputeCase sent"><DisputeCase {onback} {onagain} view={dispute(fought)} /></Story>
+<Story asChild name="DisputeCase given back"><DisputeCase {onback} {onagain} view={dispute({ state: "answered", answer: "give_back", answered: { at: "2026-12-10T17:00:00Z", who: "Ava", words: null } })} /></Story>
+<Story asChild name="DisputeCase answered at Coinflow"><DisputeCase {onback} {onagain} view={dispute({ state: "answered" })} /></Story>
+<Story asChild name="DisputeCase won"><DisputeCase {onback} {onagain} view={dispute({ ...fought, state: "won", losing: null, turned: true })} /></Story>
+<Story asChild name="DisputeCase lost"><DisputeCase {onback} {onagain} view={dispute({ ...fought, state: "lost", fee: 1_500 })} /></Story>
+<Story asChild name="DisputeCase lost and they left"><DisputeCase {onback} {onagain} view={dispute({ state: "lost", name: null, played: null, losing: { ...ofExtra, maker: { name: null, cents: 319 } } })} /></Story>
+<Story asChild name="Desk a dispute to give back"><Desk view={{ name: "Ava", job: "owner", firstWeek: false, ticked: false, unreported: null, rooms: [] }} desk={{ now, rows: [], asks: [giveBack("second")], rest: null, away: null, watch: null, solo: false }} /></Story>
 
 <Story asChild name="MonthClose not checked"><MonthClose {onback} {onagain} view={close({})} /></Story>
 <Story asChild name="MonthClose checking"><MonthClose {onback} {onagain} view={close({})} sample={{ saving: "check" }} /></Story>

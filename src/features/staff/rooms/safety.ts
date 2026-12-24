@@ -31,11 +31,12 @@ export async function standingOf(access: Pick<Access, "staff" | "userId">, id: s
 }
 
 /** Words that were typed, or null for anything Postgres can't keep or that is longer than its box. */
-const typedIn = (value: unknown, longest: number) =>
+export const typedIn = (value: unknown, longest: number) =>
   typeof value === "string" && !value.includes("\0") && value.trim().length <= longest ? value.trim() : null;
 /** More than can run at once. */
 const MOST_HOLDS = 20;
-const only = (fields: Record<string, unknown>, ...names: string[]) =>
+/** Whether a body has these fields and no other. */
+export const only = (fields: Record<string, unknown>, ...names: string[]) =>
   Object.keys(fields).length === names.length && names.every(name => Object.hasOwn(fields, name));
 
 /** What was pressed, or null when it is not one of the three. Only a strike and a suspension have a reason from the list. */

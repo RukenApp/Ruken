@@ -5,12 +5,13 @@ import { closable, closeForGood, lockComputers, STRIKE_REASONS, type StrikeReaso
 import { ownOf } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
 import { finishRefund, refundsOf, startRefund } from "../../membership/membership.ts";
-import { FINAL_ASK, finalStops, makeFinal, MonthDoesNotAddUp, toMonth } from "../../money/money.ts";
-import { namesOf, type Detail, type NewLine } from "../../record/record.ts";
+import { agreeToGiveBack, disputeCase, FINAL_ASK, finalStops, GIVE_BACK_ASK, makeFinal, MonthDoesNotAddUp, toMonth } from "../../money/money.ts";
+import { appendRecord, namesOf, type Detail, type NewLine } from "../../record/record.ts";
 import { may, type Power } from "../jobs.ts";
 import { aloneWith, changeLimit, memberThere, openAsks, turn, type Ask, type AskTx, type Settle, type TypedCode } from "../repository.ts";
-import { SECOND_YES, type AskKind, type AskRow, type AskSeat, type BanAsk, type CodeProblem, type FinalAsk, type LimitAsk, type RefundAsk, type SwitchAsk, type Waiting } from "./asks.browser.ts";
+import { SECOND_YES, type AskKind, type AskRow, type AskSeat, type BanAsk, type CodeProblem, type FinalAsk, type GiveBackAsk, type LimitAsk, type RefundAsk, type SwitchAsk, type Waiting } from "./asks.browser.ts";
 import { booksIn, finalSays, seenIn } from "./close.ts";
+import { giveBackOver, losingNow, tellToGiveBack } from "./disputes.ts";
 import { REFUND_REASONS, type RefundReason } from "./refunds.browser.ts";
 import type { Access } from "./shell.ts";
 
@@ -77,6 +78,13 @@ export const KINDS: Record<AskKind, Kind> = {
         throw new GameError(finalSays(month, "sums"), 409);
       }
     } },
+  // Coinflow is only told once both yeses are kept. If that stops half way, the daily job tells it.
+  [GIVE_BACK_ASK]: { ask: "money_move", yes: "money_move", money: { code: true }, room: "money", did: "dispute.give_back", detail: ({ payload }) => ({ cents: Number(payload.cents) }),
+    run: async (tx, { about }, at, _root, _by, line) => {
+      await agreeToGiveBack(tx, about, at).catch(giveBackOver);
+      await appendRecord(tx, line);
+    },
+    finish: ({ about }, root) => tellToGiveBack(root, about) },
 };
 export const kindOf = (kind: string) => Object.hasOwn(KINDS, kind) ? kind as AskKind : null;
 
@@ -139,9 +147,16 @@ export const switchAsks = async (who: Who) =>
 export const finalAsks = async (who: Who & Pick<Access, "open">, month?: string) => !who.open("money_move") ? [] : Promise.all(
   (await waiting(who, FINAL_ASK, month, (row, ask) => ({ row, ask }))).map(async ({ row, ask }): Promise<FinalAsk> => ({ ...row, kind: FINAL_ASK, month: ask.about, seen: await seenIn(ask.payload), books: await booksIn(toMonth(ask.about)) })));
 
+/** The disputes to give back. Both people see where the money comes from, as the books have it now. */
+export const giveBackAsks = async (who: Who & Pick<Access, "open">, dispute?: string) => !who.open("money_move") ? [] : Promise.all(
+  (await waiting(who, GIVE_BACK_ASK, dispute, (row, ask) => ({ row, ask }))).map(async ({ row, ask }): Promise<GiveBackAsk> => {
+    const buyer = (await disputeCase(ask.about))?.buyerId, name = await namesOf(buyer ? [buyer] : []);
+    return { ...row, kind: GIVE_BACK_ASK, about: { id: "", name: buyer ? name(buyer) : null }, dispute: ask.about, cents: Number(ask.payload.cents), losing: await losingNow(ask.about, new Date(systemClock.epochMs())) };
+  }));
+
 /** Every ask that waits for this person alone: they can answer it, and nobody else at work can. */
 export async function asksOnlyFor(who: Who & Pick<Access, "open">): Promise<AskRow[]> {
-  const rows: AskRow[] = (await Promise.all([limitAsks(who), banAsks(who), refundAsks(who), switchAsks(who), finalAsks(who)])).flat(), asks = await openAsks(Object.keys(KINDS));
+  const rows: AskRow[] = (await Promise.all([limitAsks(who), banAsks(who), refundAsks(who), switchAsks(who), finalAsks(who), giveBackAsks(who)])).flat(), asks = await openAsks(Object.keys(KINDS));
   const only = await Promise.all(rows.map(async ({ id, kind, seat }) => {
     const ask = asks.find(one => one.id === id);
     if (!ask || seat !== "second") return seat === "alone";

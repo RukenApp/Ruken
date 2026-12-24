@@ -54,6 +54,8 @@ export const FIX_ASK = "money_fix";
 /** The ask to make a month final. It is about that month, and keeps all that `checkMonth()` answered. */
 export const FINAL_ASK = "money_final";
 export const ODD_MONEY = "money_odd";
+/** The ask to give the money of a dispute back. It is about that dispute. */
+export const GIVE_BACK_ASK = "money_give_back";
 
 /** Which of these rows a fix settled, by the ids the daily job names them by. The yes to a fix about one is what settles it, so nothing else is written. */
 export async function settledOf(rows: readonly { id: string }[], db: LedgerTx = prisma()): Promise<Set<string>> {

@@ -1,11 +1,11 @@
 import { prisma } from "../../../lib/server/db.ts";
 import type { MoneyDispute, MoneyDisputeState, MoneyIn } from "../../../lib/server/generated/prisma/client.ts";
 import { endLostDays } from "../../membership/membership.ts";
-import { monthOf, type Month } from "../calendar.ts";
+import { monthOf, toMonth, type Month } from "../calendar.ts";
 import type { Down, ProviderDispute } from "../ports.ts";
 import { notSettled } from "./fixes.ts";
-import { countEach, giveBack, isGone, takenFrom, type Counted, type MoneyDay } from "./incoming.ts";
-import { inLedger, openMonth, postEntry, type LedgerLine, type LedgerTx } from "./ledger.ts";
+import { countEach, giveBack, isGone, partsBack, takenFrom, type Counted, type MoneyDay } from "./incoming.ts";
+import { inLedger, monthFor, openMonth, postEntry, type LedgerLine, type LedgerTx } from "./ledger.ts";
 
 // Payments someone asked their card company to take back. Only the provider's word that one is won or lost moves the money again,
 // and it can turn as often as the card companies like. What Ruken answers is written here, and moves nothing.
@@ -29,7 +29,7 @@ export const isGivenBack = ({ state, answer }: Pick<MoneyDispute, "state" | "ans
 
 const LOOK_BACK_MS = 90 * 864e5;
 /** From when to ask: 90 days, and further back while an older one isn't decided. */
-async function sinceWhen(now: Date) {
+export async function disputesSince(now: Date) {
   const first = await prisma().moneyDispute.findFirst({ where: { state: { in: ["open", "answered"] } }, orderBy: { openedAt: "asc" }, select: { openedAt: true } });
   return new Date(Math.min(now.getTime() - LOOK_BACK_MS, first?.openedAt.getTime() ?? Infinity));
 }
@@ -41,7 +41,7 @@ export class NoDisputes extends Error {
 
 /** Posts every dispute that is new or was decided, ends the memberships that were paid for with a lost one, and asks again about one to give back. */
 export async function postDisputes(day: MoneyDay): Promise<Counted> {
-  const listed = await day.takings.disputes(await sinceWhen(day.now)).catch((): Down => ({ down: true }));
+  const listed = await day.takings.disputes(await disputesSince(day.now)).catch((): Down => ({ down: true }));
   const known = Array.isArray(listed), rows = known ? listed : [];
   const readable = rows.flatMap(row => "unread" in row ? [] : [row]), unread = rows.length - readable.length;
   const posted = await countEach(day, readable, dispute => postDispute(dispute, day.now));
@@ -83,6 +83,14 @@ async function isComing(providerPaymentId: string) {
   const one = { where: { providerPaymentId }, select: { id: true } } as const, db = prisma();
   const source = await db.extraPurchase.findUnique(one) ?? await db.membershipCharge.findUnique(one);
   return !!source && (await notSettled([source])).length > 0;
+}
+
+/** Those of the provider's whose payment isn't in the books yet, and will be. They have no row until then, so nobody can answer them here. */
+export async function notInBooks(listed: readonly ProviderDispute[]): Promise<ProviderDispute[]> {
+  if (!listed.length) return [];
+  const paid = await prisma().moneyIn.findMany({ where: { paymentId: { in: listed.map(({ paymentId }) => paymentId) } }, select: { paymentId: true } }), known = new Set(paid.map(({ paymentId }) => paymentId));
+  const coming = await Promise.all(listed.map(async ({ paymentId }) => !known.has(paymentId) && await isComing(paymentId)));
+  return listed.filter((_, at) => coming[at]);
 }
 
 async function postDispute(theirs: ProviderDispute, now: Date) {
@@ -138,25 +146,53 @@ const postFee = (tx: LedgerTx, { key, feeCents, ...entry }: Omit<Parameters<type
   postEntry(tx, { ...entry, key: `${key}:fee`, lines: [["platform:costs", BigInt(feeCents)], ["coinflow:held", -BigInt(feeCents)]] });
 
 type When = { period: Month; now: Date };
-const lastBack = (tx: LedgerTx, paid: MoneyIn) => tx.moneyBack.findFirst({ where: { moneyInId: paid.id }, orderBy: { turn: "desc" } });
+const lastBack = (tx: LedgerTx, paid: Pick<MoneyIn, "id">) => tx.moneyBack.findFirst({ where: { moneyInId: paid.id }, orderBy: { turn: "desc" } });
 
+const rukenAlone = (paid: Pick<MoneyIn, "cents">): LedgerLine[] => [["platform:costs", BigInt(paid.cents)]];
 /** Where the price of a lost payment comes from. Everyone gives their part back once, so a payment that was given back already is Ruken's alone. */
 async function takeParts(tx: LedgerTx, paid: MoneyIn, { id }: MoneyDispute, { period, now }: When): Promise<LedgerLine[]> {
   const last = await lastBack(tx, paid);
-  if (last && last.kind !== "reversed") return [["platform:costs", BigInt(paid.cents)]];
+  if (last && last.kind !== "reversed") return rukenAlone(paid);
   const loss = { kind: "dispute", id, at: now, period, turn: (last?.turn ?? 0) + 1, now } as const;
   return paid.kind === "extra" ? takeSale(tx, paid, loss) : giveBack(tx, paid, loss);
 }
 
-/** The same for an extra. Only a dispute gives one back, so there is no refund like it. */
-async function takeSale(tx: LedgerTx, paid: MoneyIn, { kind, id, at, period, turn, now }: Parameters<typeof giveBack>[2] & { kind: "dispute" }): Promise<LedgerLine[]> {
-  const { taxCents, rukenCents, makerUserId, gameId } = paid, makersCents = makerUserId ? await takenFrom(tx, makerUserId, paid.makersCents, now) : 0;
+/** The same as `partsBack()` for an extra. Only a dispute gives one back, so there is no refund like it. */
+async function saleParts(tx: LedgerTx, paid: MoneyIn, period: string, now: Date) {
+  const { taxCents, rukenCents, makerUserId } = paid, makersCents = makerUserId ? await takenFrom(tx, makerUserId, paid.makersCents, now) : 0;
   const lostCents = paid.cents - taxCents - rukenCents - makersCents;
-  const back = await tx.moneyBack.create({ data: {
-    moneyInId: paid.id, turn, kind, refId: id, period, cents: paid.cents, taxCents, makersCents, fanCents: 0, rukenCents, lostCents, at,
-  }, select: { id: true } });
-  if (makerUserId && makersCents) await tx.studioLine.create({ data: { makerUserId, period, kind, refId: back.id, cents: -makersCents, gameId, at } });
-  return [["tax:owed", BigInt(taxCents)], [`studios:${period}`, BigInt(makersCents)], ["platform:revenue:extras", BigInt(rukenCents)], ["platform:costs", BigInt(lostCents)]];
+  const lines: LedgerLine[] = [["tax:owed", BigInt(taxCents)], [`studios:${period}`, BigInt(makersCents)], ["platform:revenue:extras", BigInt(rukenCents)], ["platform:costs", BigInt(lostCents)]];
+  return { makerUserId, parts: { taxCents, makersCents, fanCents: 0, rukenCents, lostCents }, lines };
+}
+/** The same as `giveBack()` for an extra. */
+async function takeSale(tx: LedgerTx, paid: MoneyIn, { kind, id, at, period, turn, now }: Parameters<typeof giveBack>[2] & { kind: "dispute" }): Promise<LedgerLine[]> {
+  const { makerUserId, parts, lines } = await saleParts(tx, paid, period, now);
+  const back = await tx.moneyBack.create({ data: { moneyInId: paid.id, turn, kind, refId: id, period, cents: paid.cents, ...parts, at }, select: { id: true } });
+  if (makerUserId && parts.makersCents) await tx.studioLine.create({ data: { makerUserId, period, kind, refId: back.id, cents: -parts.makersCents, gameId: paid.gameId, at } });
+  return lines;
+}
+
+/** Where the price of a dispute comes from: each place it is taken from, the month that is written in, and whose studio's line it is on. `again`: the payment was given back before, so Ruken alone pays. */
+export interface Loss { month: Month; lines: LedgerLine[]; makerUserId: string | null; again: boolean }
+/** What losing it now would take, by the same sums as a loss. It writes nothing, so a page can say it before anybody agrees. The month can be another one by the day the bank decides. */
+export async function lossNow(id: string, now: Date, db: LedgerTx = prisma()): Promise<Loss | null> {
+  const paid = (await db.moneyDispute.findUnique({ where: { id }, select: { moneyIn: true } }))?.moneyIn;
+  if (!paid) return null;
+  const month = await monthFor(db, monthOf(now.getTime())), last = await lastBack(db, paid);
+  if (last && last.kind !== "reversed") return { month, lines: rukenAlone(paid), makerUserId: null, again: true };
+  const { lines, makerUserId } = await (paid.kind === "extra" ? saleParts : partsBack)(db, paid, month, now);
+  return { month, lines, makerUserId, again: false };
+}
+/** What losing it did take, read back from its own entry, or null for one that isn't lost. */
+export async function lossOf(id: string, db: LedgerTx = prisma()): Promise<Loss | null> {
+  const dispute = await db.moneyDispute.findUnique({ where: { id }, select: { state: true, turn: true, moneyInId: true } });
+  if (dispute?.state !== "lost") return null;
+  const entry = await db.journalEntry.findUnique({ where: { idempotencyKey: `dispute:${id}:lost:${dispute.turn}` }, select: { period: true, lines: { where: { account: { notIn: ["bank:disputed", "coinflow:held"] } }, select: { account: true, amount: true } } } });
+  // The payment's own list goes on after a loss, so this loss is the last of its own there.
+  const back = await db.moneyBack.findFirst({ where: { moneyInId: dispute.moneyInId, kind: "dispute", refId: id }, orderBy: { turn: "desc" }, select: { id: true, turn: true } });
+  const taken = !!back && !await db.moneyBack.count({ where: { moneyInId: dispute.moneyInId, kind: "reversed", refId: id, turn: { gt: back.turn } } });
+  const line = taken ? await db.studioLine.findFirst({ where: { kind: { in: ["dispute", "fan_back"] }, refId: back.id }, select: { makerUserId: true } }) : null;
+  return entry && { month: toMonth(entry.period), lines: entry.lines.map(({ account, amount }) => [account as LedgerLine[0], amount]), makerUserId: line?.makerUserId ?? null, again: !taken };
 }
 
 /**
@@ -191,9 +227,12 @@ async function isRefunded(tx: LedgerTx, { kind, sourceId }: MoneyIn) {
 /** A dispute as an answer needs it. */
 export const disputeWith = (id: string) => prisma().moneyDispute.findUnique({ where: { id }, select: { providerDisputeId: true, state: true, answer: true } });
 
-/** Writes down that Ruken fights it, once the provider has said that it has the answer. False for one that moved on meanwhile, which stays as it is. */
-export const keepFight = async (id: string, at: Date) =>
-  (await prisma().moneyDispute.updateMany({ where: { id, state: "open" }, data: { state: "answered", answer: "fight", answeredAt: at } })).count > 0;
+/** Writes down that Ruken fights it, once the provider has said that it has the answer. False for one that moved on meanwhile, which stays as it is. `also` is kept with it, or neither is. */
+export const keepFight = (id: string, at: Date, also?: (tx: LedgerTx) => Promise<void>) => prisma().$transaction(async tx => {
+  const { count } = await tx.moneyDispute.updateMany({ where: { id, state: "open" }, data: { state: "answered", answer: "fight", answeredAt: at } });
+  if (count) await also?.(tx);
+  return count > 0;
+});
 
 /** It was answered, or it has ended, so nobody can agree to give it back any more. */
 export class DisputeOver extends Error {

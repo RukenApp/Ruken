@@ -35,6 +35,7 @@ export {
 } from "./store/looks.ts";
 export * from "./store/holds.ts";
 export * from "./store/desk.ts";
+export * from "./store/cases.ts";
 export * from "./store/cash-out.ts";
 export * from "./store/questions.ts";
 export * from "./store/fans.ts";

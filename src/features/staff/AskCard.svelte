@@ -1,6 +1,6 @@
 <!-- One ask that waits for a second yes (staff.html #heldpay .yes2): who asks for what and why, then yes or no, or taking
      back one's own. It is on the account it is about, in the Safety room for a ban, on the Desk for a refund, in Our AI and the Owner room for the AI limit, and in Set up and
-     on the Desk for new sign-ups and buying, and in Close a month and on the Desk for a month. A yes that can let money leave takes the six numbers too. Reference: Xbox Game Pass's one card with one
+     on the Desk for new sign-ups and buying, and in Close a month and on the Desk for a month, and on its dispute and on the Desk for money that goes back. A yes that can let money leave takes the six numbers too. Reference: Xbox Game Pass's one card with one
      main action. -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
@@ -15,6 +15,7 @@
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import CodeBox from "./money/CodeBox.svelte";
+  import LossLines from "./money/LossLines.svelte";
   import MonthSeen from "./money/MonthSeen.svelte";
   import { ASK_WHY_LONGEST, ASK_WORDS, MONEY_WAIT_MS, sendAsk, type AskRow, type CodeProblem } from "./rooms/asks.browser.ts";
   import { accountAddress } from "./rooms/find.browser.ts";
@@ -47,7 +48,7 @@
   const title = $derived.by(() => {
     const by = ask.mine ? w.mine : w.by(ask.by ?? words.shell.left), about = ask.about.name ?? words.shell.left;
     return ask.kind === "refund" ? w.asks.refund.ask(by, amount, about) : ask.kind === "ai_limit" ? w.asks.ai_limit.ask(by, amount) : ask.kind === "ban" ? w.asks.for_good.ask(by, about)
-      : ask.kind === "money_final" ? desk.two.asks.month.ask(by, monthOf(ask.month + "-15", locale)) : w.asks[ask.kind].ask(by);
+      : ask.kind === "money_give_back" ? desk.two.asks.give_back.ask(by, about, amount) : ask.kind === "money_final" ? desk.two.asks.month.ask(by, monthOf(ask.month + "-15", locale)) : w.asks[ask.kind].ask(by);
   });
   /** Whose account a yes closes, and why, said again on the card that does it. */
   const about = $derived(ask.kind === "ban" ? { title: words.standing.banning(ask.about.name ?? words.shell.left),
@@ -72,7 +73,7 @@
       says = words.shell.noWhy;
       return;
     }
-    const done = answer, about = ask, money = about.kind === "money_final", answered = onanswered;
+    const done = answer, about = ask, money = about.kind.startsWith("money_"), answered = onanswered;
     saving = true;
     const { now: standing, refund, code: no, says: why = "", late } = await sendAsk(about.id, done === "no" ? { do: done, why: typed.trim() } : numbers ? { do: done, code } : { do: done }, words, money ? MONEY_WAIT_MS : undefined);
     const over = late && money ? await onlate?.(about) : null;
@@ -93,7 +94,7 @@
     // The page takes this away with the ask, before the effect above could say the card has gone.
     asking = false;
     onanswered({ ask: about, standing, refund, done: why ? null : done,
-      said: why || { yes: about.kind === "refund" ? words.refund.done(dollars(about.cents, locale)) : about.kind === "ai_limit" ? words.ai.limit.saved : about.kind === "ban" ? words.standing.banned : about.kind === "money_final" ? desk.close.saidYes(monthOf(about.month + "-15", locale)) : words.setUp.isOn(words.setUp.switches[about.kind].title), no: w.refused, "take-back": w.takenBack }[done] });
+      said: why || { yes: about.kind === "refund" ? words.refund.done(dollars(about.cents, locale)) : about.kind === "ai_limit" ? words.ai.limit.saved : about.kind === "ban" ? words.standing.banned : about.kind === "money_give_back" ? desk.disputes.giving : about.kind === "money_final" ? desk.close.saidYes(monthOf(about.month + "-15", locale)) : words.setUp.isOn(words.setUp.switches[about.kind].title), no: w.refused, "take-back": w.takenBack }[done] });
   }
 </script>
 
@@ -102,6 +103,10 @@
     <p>{ask.kind === "refund" ? words.refund.reasons[ask.reason] + " · " : ask.kind === "ban" ? words.standing.reasons[ask.reason] + " · " : ""}{waited(ask.at, now, locale)}</p>
     <!-- A refund is only ever asked for when they had one lately, and a month only when its check agreed: what that took as known is what both people have to see. -->
     {#if ask.kind === "money_final"}<MonthSeen seen={ask.seen} books={whole ? ask.books : undefined} />{:else}<p>{ask.kind === "refund" ? words.refund.again : w.reason(ask.why, ask.mine)}</p>{/if}
+    {#if ask.kind === "money_give_back"}
+      {#if ask.losing}<LossLines losing={ask.losing} cents={ask.cents} />{/if}
+      {#if whole || linked}<div><Row icon="flag" title={desk.disputes.open} href="/staff/money/disputes/{ask.dispute}" /></div>{/if}
+    {/if}
     <p class="hint">{seat}</p>
     {#if linked && ask.about.id}<div><Row icon="you" title={words.safety.open} href={accountAddress(ask.about.id)} /></div>{/if}
     {#if decides}
@@ -115,6 +120,7 @@
   <Card open scrolls beside look="solid" title={card[answer].title} busy={saving} holdsWords={!!typed.trim()} onlanguage={() => language = true} onclose={close}>
     {#each answer === "yes" ? about.lines : [title] as line (line)}<p>{line}</p>{/each}
     {#if card[answer].line}<p>{card[answer].line}</p>{/if}
+    {#if answer === "yes" && ask.kind === "money_give_back" && ask.losing}<LossLines losing={ask.losing} cents={ask.cents} />{/if}
     {#if answer === "no"}
       <TextArea label={w.sayWhy} most={ASK_WHY_LONGEST} disabled={saving} bind:value={typed} oninput={() => says = ""} />
     {/if}
