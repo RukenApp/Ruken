@@ -12,10 +12,12 @@
 </script>
 
 <div data-page-down={reason}>
-  <Tile title={w.title}><p>{why}</p><p>{w.line}</p>{#await loadLookAgain() then LookAgain}<LookAgain kind="page" />{/await}</Tile>
+  <Tile title={w.title}><p>{why}</p><p>{w.line}</p><div class="look">{#await loadLookAgain() then LookAgain}<LookAgain kind="page" />{/await}</div></Tile>
 </div>
 
 <style>
   div { width: min(100%, var(--card-width-tablet)); }
   p { margin: 0; }
+  /* Room for its button, as in RefusedPicture.svelte. */
+  .look { min-height: var(--target-small); }
 </style>

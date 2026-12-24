@@ -20,11 +20,13 @@
 <div data-check="refused">
   <Tile title={w.refused[kind]} {actions}>
     <p>{w.pictureReasons[reason]}{#if keeps}{" " + w.keeps[kind]}{/if}</p>
-    {#await loadLookAgain() then LookAgain}<LookAgain {kind} />{/await}
+    <div class="look">{#await loadLookAgain() then LookAgain}<LookAgain {kind} />{/await}</div>
   </Tile>
 </div>
 
 <style>
   div { width: min(100%, var(--card-width-tablet)); }
   p { margin: 0; }
+  /* Its button comes after the page and keeps its room until then, so what is under it never moves as it is pressed. */
+  .look { min-height: var(--target-small); }
 </style>

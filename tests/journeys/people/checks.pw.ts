@@ -1,7 +1,7 @@
 // A new picture or link is checked before anyone else sees it (staff spec, section 5.1). The preview's checker holds the
 // seeded pictures of tests/support/pictures by their exact bytes, so they are sent as they are, not through the crop.
 import { readFileSync } from "node:fs";
-import { expect, type Page, type TestInfo } from "@playwright/test";
+import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { test } from "./member-test.ts";
 import { player } from "../../support/feed-actions.ts";
 import { layoutProblems } from "../../support/layout.ts";
@@ -108,6 +108,40 @@ test("a picture we couldn't use says why and asks for another", async ({ page },
     await expect(screen.locator('.identity img[src^="/media/photos/"]')).toBeVisible();
     await expect(screen.locator("[data-check]")).toHaveCount(0);
   } finally { await finish(); }
+});
+
+test("what is under a no stays where it is when Ask us to look again comes", async ({ page }, info) => {
+  const { db, id, finish, path, screen, editor, photo } = await member(page, info, "780");
+  let answer = () => {};
+  const looksReady = page.locator("[data-look-again]");
+  /** Where these are before the button comes and once it is there. The button's own question waits until then. */
+  const stays = async (address: string, ready: () => Promise<void>, under: () => Locator[]) => {
+    const asked = new Promise<void>(resolve => { answer = resolve; });
+    await page.route("**/api/appeals?*", async route => { await asked; await route.continue(); });
+    await openApp(page, address);
+    await ready();
+    const places = () => Promise.all(under().map(async one => (await one.boundingBox())!.y));
+    const before = await places();
+    await expect(looksReady).toHaveCount(0);
+    answer();
+    await expect(looksReady).toBeVisible();
+    expect(await places()).toEqual(before);
+    await page.unroute("**/api/appeals?*");
+  };
+  try {
+    await photo(seeded("refused"));
+    const { id: pageId } = await db.makerPage.findFirstOrThrow({ where: { userId: id } });
+    const { id: link } = await db.pageLink.create({ data: { pageId, kind: "link", title: "My shop", url: "https://shop.example/", position: 0 } });
+    await db.mediaCheck.create({ data: { ownerId: id, kind: "link", key: link, state: "held", why: "The check said no.", at: new Date() } });
+    await db.mediaCheck.updateMany({ where: { ownerId: id }, data: { state: "refused", why: "copied", decidedById: "staff", decidedAt: new Date() } });
+    await stays(path, () => waitForState(screen, "ready"),
+      () => [screen.getByRole("link", { name: "Pick another picture" }), screen.getByRole("heading", { level: 1 })]);
+    const shop = editor.getByRole("region", { name: "My shop" });
+    await stays("/make/page/links", () => waitForState(editor, "rest"), () => [shop.getByRole("link"), shop.getByRole("button", { name: "Hide" })]);
+  } finally {
+    answer();
+    await finish();
+  }
 });
 
 test("a new link is left off the page until it is checked", async ({ page, browser }, info) => {
