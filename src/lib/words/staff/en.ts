@@ -246,6 +246,14 @@ export const words = {
   gameCase: {
     play: "Open its page and play it", playLine: "As players see it. Come back here to decide.",
     off: "It isn't on Ruken right now, so there's no page to open.",
+    unlisted: "It talks to a website the maker didn't list",
+    decided: "What was decided", goesOut: (day: string) => `It goes out on ${day}. The maker hears then.`,
+    // What "Let it in" does, by what waits. Nobody can take it back in To check.
+    letIn: {
+      game: (name: string) => `Let ${name} in? It takes a seat on the next list, and you can't change that after.`,
+      back: (name: string) => `Let ${name} in? Players see the new version right away.`,
+      update: (name: string) => `Let the changes to ${name} in? Players see them right away.`,
+    },
   },
   messageCase: {
     player: "A player's message", maker: "A maker's answer", playerBy: (name: string) => `${name} wrote this to the maker`,

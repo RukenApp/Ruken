@@ -2,6 +2,7 @@ import { makeFormat } from "../../lib/words/format.ts";
 import { pickProfileWords } from "../../lib/words/profiles/index.ts";
 import { pickStaffWords } from "../../lib/words/staff/index.ts";
 import type { StaffWords } from "../../lib/words/staff/shape.ts";
+import type { RecordLine } from "../record/record.browser.ts";
 import type { Own, Waiting } from "../actions/actions.browser.ts";
 import type { Part } from "../games/games.browser.ts";
 import type { AiView, Seen } from "./finding.ts";
@@ -22,7 +23,9 @@ export interface Queue {
 export interface Media { clips: { label: string; src: string; poster: string; held: boolean }[]; pictures: { src: string; held: boolean }[] }
 export interface Review extends Media {
   slug: string; name: string; maker: string; kind: Kind; admitted: number; version: string; own: Own; rest: Rest;
-  canPlay: boolean; waiting: boolean; canRemove: boolean; decided: string | null; parts: Part[];
+  canPlay: boolean; waiting: boolean; canRemove: boolean; parts: Part[];
+  /** The last call on it, while nothing about it waits. `day` is when that goes out, for one that is still to come. */
+  decision: { did: "gameIn" | "gameBack" | "tookDown"; by: Pick<RecordLine, "actor" | "actorName">; at: string; day: string | null } | null;
   /** Why the maker says the last decision was wrong, when a person has to look again, and whether that decision was our AI's. */
   asked: { words: string; byAi: boolean } | null;
   rows: { title: string; value: string | null; before: string | null }[];

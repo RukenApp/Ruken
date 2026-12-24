@@ -13,7 +13,7 @@
   let { onback, view, initial }: { onback?: () => void; view: Reported; initial?: "take-down" | "leave-up" } = $props();
   const words = getWords(), { staff: w, checks } = pickMakerWords(words.locale), staff = pickStaffWords(words.locale);
   // svelte-ignore state_referenced_locally
-  let action = $state<"send-back" | "take-down" | "leave-up" | undefined>(initial);
+  let action = $state<"accept" | "send-back" | "take-down" | "leave-up" | undefined>(initial);
   let phase = $state("ready");
 </script>
 

@@ -1,10 +1,12 @@
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
+import { pickStaffWords } from "../../lib/words/staff/index.ts";
 import { pickWords } from "../../lib/words/index.ts";
 import { GAME_PARTS, heldParts, standing, type Case, type ReviewSnapshot } from "../checks/checks.ts";
 import { ladderFolderOf, languages, mergedAnswers, serverAreas, type HeldAnswers, type Part } from "../games/games.ts";
 import type { Media } from "./views.ts";
 
 const { questions, checks, studio, content, staff, gameFiles } = pickMakerWords("en");
+const { gameCase } = pickStaffWords("en");
 const page = pickWords("en").gamePage;
 const label = (labels: Record<string, string>, key: string) => Object.hasOwn(labels, key) ? labels[key]! : key;
 const list = (labels: Record<string, string>, codes: string[]) => codes.map(key => label(labels, key)).join(", ");
@@ -48,7 +50,7 @@ export const shownOf = (game: Case) => ({
 });
 
 export function caseView(game: Case, files: { path: string; bytes: number }[]) {
-  const { kind, decided } = standing(game);
+  const { kind, day } = standing(game);
   const held = new Set(heldParts(game));
   const next = { ...game, ...mergedAnswers({ ...game, heldAnswers: game.heldAnswers as HeldAnswers | null }) };
   const current = answers(game);
@@ -56,11 +58,11 @@ export function caseView(game: Case, files: { path: string; bytes: number }[]) {
     title: checks.parts[key as Part][0], value, before: held.has(key as Part) ? current[key as keyof typeof current] : null,
   }));
   const pull = game.pendingPull?.gameId === game.id ? game.pendingPull : null;
-  const open = !!(pull && game.pendingSince && !decided);
+  const open = !!(pull && game.pendingSince && !day);
   const scan = pull?.scan;
   const findings = scan?.flags.map(flag => {
     if (flag === "offline_mismatch") return gameFiles.mismatch(scan.outsideHosts.join(", "));
-    if (flag === "unlisted_host") return gameFiles.unlisted + " · " + scan.unlistedHosts.join(", ");
+    if (flag === "unlisted_host") return gameCase.unlisted + " · " + scan.unlistedHosts.join(", ");
     if (flag === "service_worker") return staff.worker;
     return staff.incomplete;
   });
@@ -73,12 +75,12 @@ export function caseView(game: Case, files: { path: string; bytes: number }[]) {
     return { title: u.heldTitle ?? u.title, body: u.heldBody ?? u.body, picture: key && media(key) };
   });
   return {
-    slug: game.slug, name: next.name, maker: game.maker.name, admitted: game.maker._count.games, kind, decided,
+    slug: game.slug, name: next.name, maker: game.maker.name, admitted: game.maker._count.games, kind, day,
     version: revision(game), rows, clips, pictures, updates, changes, findings, files,
     size: pull && checks.files(pull.fileCount, Math.ceil(Number(pull.totalBytes) / 1_000_000)),
     sites: pull && checks.sites(pull.connectHosts), outside: scan?.outsideHosts, canPlay: !!(pull && game.pendingSince),
     waiting: open && !game.pullProblem, notCopied: open && !!game.pullProblem,
-    canRemove: !decided && (kind !== "game" || game.state === "taken_off"),
+    canRemove: !day && (kind !== "game" || game.state === "taken_off"),
     parts: GAME_PARTS.filter(p => game.state !== "live" || ["name", "one_line", "files"].includes(p) || held.has(p)),
   };
 }

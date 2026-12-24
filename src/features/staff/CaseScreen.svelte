@@ -13,12 +13,12 @@
   import YourCall from "./YourCall.svelte";
   import type { Review } from "./views.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
-  let { onback, view, initial }: { onback?: () => void; view: Review; initial?: "send-back" | "take-down" } = $props();
+  let { onback, view, initial }: { onback?: () => void; view: Review; initial?: "accept" | "send-back" | "take-down" } = $props();
   const words = getWords();
   const { staff: w, gameFiles } = pickMakerWords(words.locale);
   const reasons = Object.fromEntries(reasonsFor("files").map(({ code, staff }) => [code, staff]));
   // svelte-ignore state_referenced_locally
-  let action = $state<"send-back" | "take-down" | "leave-up" | undefined>(initial);
+  let action = $state<"accept" | "send-back" | "take-down" | "leave-up" | undefined>(initial);
   let phase = $state("ready"), expanded = $state(false);
   let frameUrl = $state(""), playState = $state("rest");
   /** The game covers the whole screen, so what is behind it, the room list too, is shut away while it plays. */
