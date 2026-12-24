@@ -1164,6 +1164,7 @@ describe("the store, the kit, the money and creators", () => {
 
     /** The functions that find posts for nobody who looks at them, as `path name`, and why. A unit that writes one adds it here. */
     const FOR_NOBODY: Record<string, string> = {
+      [creators + "store/leaving.ts closeCreator"]: "hold a departing creator's posts and preserve those with a case",
       [posts + " postForCase"]: "hold the post before its case and keep only the facts needed for the lock",
       [creators + "store/encoding.ts toMake"]: "sent rounds that still need sizes, for the hourly job",
       [creators + "store/encoding.ts recordEncoding"]: "hold the post to record its sizes or tell its creator of a failure",

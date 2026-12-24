@@ -41,7 +41,7 @@ it("refuses direct phone verification, invalid job credentials and all productio
 it("fails closed before purging when the auth secret is missing", async () => {
   const root = { auth: { production: true, secret: "" }, jobs: { secret: "expected" } };
   const accounts = accountsOf(root as never);
-  expect(() => accounts.purge({} as never)).toThrow("Authentication unavailable");
+  expect(() => accounts.purge({} as never, async () => [])).toThrow("Authentication unavailable");
   for (const run of [purgeDueAccounts, purgePreviewAccounts]) {
     await expect(run({ secret: "" } as never)).rejects.toThrow("Authentication unavailable");
   }

@@ -79,6 +79,7 @@ export type Address = keyof typeof ROUTES;
  */
 export const NO_GATE = {
   "/jobs/creators": ["POST"],
+  "/jobs/purge-accounts": ["POST"],
   "/studio/creator": ["load"],
   "/api/creators/posts/[post=id]": ["DELETE"],
   "/api/creators/streams/[place=place]": ["DELETE"],

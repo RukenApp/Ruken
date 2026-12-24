@@ -7,7 +7,7 @@ import { visibleAges } from "../../games/games.ts";
 import { apartSql, notApart } from "../../people/people.ts";
 import { chicagoDay } from "../../record/record.ts";
 import type { ClipType } from "../files.ts";
-import { EMPTY_DRAFT_MS, LIMITS, UPLOADS_A_DAY, UPLOADS_MOST } from "../limits.ts";
+import { EMPTY_DRAFT_MS, LIMITS, STOP_ENDED_BY, UPLOADS_A_DAY, UPLOADS_MOST } from "../limits.ts";
 import type { PostState, SeenPost } from "../ports.ts";
 import type { NoClip } from "../posts.ts";
 import { afterLock, canSee, factsOf, type Asker, type PostRows, type Why } from "../states.ts";
@@ -280,6 +280,10 @@ export async function fromLock(tx: Tx, post: HeldPost, rest: RestOfLook, now: Da
     ...state === "sent_back" && !post.why && rest.to === "sent_back" && { why: rest.why },
   } });
   if (post.clip) await tx.fanClip.update({ where: { postId }, data: state === "deleted" ? { says: null } : { failed: null, tries: 0 } });
+  if (post.deletedWhileLocked) {
+    if (state === "ended") await tx.streamsStopped.updateMany({ where: { postId, endedAt: null }, data: { endedAt: now, endedById: STOP_ENDED_BY } });
+    await tx.postDay.deleteMany({ where: { postId } });
+  }
   await tx.creatorReport.updateMany({ where: { postId, closedAs: "locked", closedAt: post.lockedAt }, data: { closedAs: "left_up" } });
   return state;
 }

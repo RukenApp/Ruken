@@ -809,6 +809,8 @@ export async function wantFiles(looker: Pick<Looker, "name">, clock: Clock): Pro
 export async function cleanFan(files: FileStore, thingId: string, now: Date) {
   const db = prisma(), row = await db.aiLook.findUnique({ where: { kind_thingId: { kind: "fan_clip", thingId } }, select: { state: true, doneAt: true } });
   if (!row || row.state === "waiting") return;
+  if (await db.childSafetyCase.count({ where: { kind: "fan_clip", subjectId: thingId, notHarmAt: null,
+    OR: [{ reportedAt: null }, { settledAt: null }] } })) return;
   const [id, number] = thingId.split(".") as [string, string], round = Number(number);
   const post = await db.creatorPost.findUnique({ where: { id }, select: { state: true, clip: { select: { round: true, type: true, encodedAt: true } } } });
   if (post?.clip?.round === round && (post.state === "locked" || !post.clip.encodedAt)) return;
