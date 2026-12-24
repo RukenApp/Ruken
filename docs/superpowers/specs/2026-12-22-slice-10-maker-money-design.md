@@ -233,6 +233,8 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
   - The `payload` of a `money_fix` ask is what `addFix()` takes: `makerUserId`, `cents`, `about` and `says` for a maker, and `cents` alone for the books. I5 keeps the same. It has a subject only when it settles something that doesn't fit.
   - The payday's ask is of the kind `money_payday`, with no subject and an empty payload, because its run names it.
   - **The ask to make a month final** is of the kind `money_final`. Its subject's kind is `month` and the subject's id is the month, as `2026-08`. Its `payload` is all that `checkMonth()` answered, with the `id` of the `MonthCheck`. I2 writes the same. The seed has one for August and one for September, asked by the Money person and agreed by the Owner.
+  - **Each of these asks has its two lines in the staff record**, in the room `money`: `ask.make` with the reason, by who asked, and then what was done, by who agreed. That is `month.final` with the check's id in its `detail`, as I2 writes it, `payday.approve` for the payday and `money.fix` for the fix. I3 and I5 use those two names, or change them here before a preview is seeded.
+- **Someone who has a membership already keeps it**, because a tester can join as one of the seed's people before the money is put in.
 - **The six players who paid have a membership that ended**: one when the money went back, and the others with the last days they paid for, in November. So nobody in the seed is a member with no payment.
 - **A month going final asks the database the same number of things for 5 studios as for 500**, and a test counts them.
 

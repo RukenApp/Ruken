@@ -19,7 +19,7 @@ import { makeFinal } from "../src/features/money/store/statements.ts";
 import { shareOut } from "../src/features/money/sums.ts";
 import type { Clock } from "../src/lib/clock.ts";
 import { databasePerRequest, type PrismaClient as AppClient } from "../src/lib/server/db.ts";
-import type { PrismaClient } from "../tests/support/generated/prisma/client.ts";
+import type { Prisma, PrismaClient } from "../tests/support/generated/prisma/client.ts";
 
 /** An address takes only an id of a real row's shape: 24 small letters and digits. */
 export const moneyId = (name: string) => ("seedmoney" + name).padEnd(24, "x");
@@ -197,6 +197,21 @@ async function addMonth(tx: LedgerTx, month: 8 | 9 | 10, players: readonly { id:
 
 const close = async (month: Month) => did(`closing of ${month}`, await closeMonths(runOn(morningOf(closesOn(month)))), 1);
 
+/**
+ * An ask of the Money person's that the Owner agreed to, with the two lines the staff's rooms keep of it. `done` is the action of the
+ * second line. No line says an amount.
+ */
+async function agreedTo(tx: LedgerTx, ask: { id: string; kind: string; why: string; payload: Prisma.InputJsonObject; month?: Month; at: Date }, done: string, detail?: Prisma.InputJsonObject) {
+  const { id, kind, why, payload, month, at } = ask, subject = month && { subjectKind: "month", subjectId: month };
+  await tx.staffAsk.create({ data: { id, kind, ...subject, why, payload, askedById: MONEY, askedAt: at, answer: "yes", answeredById: OWNER, answeredAt: at } });
+  const line = { actor: "person" as const, room: "money", ...subject };
+  await tx.staffRecord.createMany({ data: [
+    { ...line, id: `${id.slice(0, 23)}1`, at, actorId: MONEY, job: "money", action: "ask.make", why },
+    // A moment later, so the record has the two in their order.
+    { ...line, id: `${id.slice(0, 23)}2`, at: new Date(at.getTime() + 1), actorId: OWNER, job: "owner", action: done, ...(detail && { detail }) },
+  ] });
+}
+
 /** What a check answers when it could say something. The ask to make its month final keeps it, so both people saw the same. */
 type Checked = Extract<Awaited<ReturnType<typeof compareMonth>>, { agrees: boolean }>;
 /** Checks a month and makes it final, on its 10th, asked by one person and agreed by another. What the fake holds is what the books say, so they always agree. */
@@ -211,8 +226,7 @@ const finish = (month: Month) => inLedger(async tx => {
     id, agrees: true, differences: [], oursCents: Number(held), theirsCents: Number(held), waitingCents: 0, waitingBackCents: 0, goneCents: 0, backCents: 0,
     waitingPayments: [], waitingRefunds: [], gone: [], back: [],
   };
-  await tx.staffAsk.create({ data: { id: moneyId("askfinal" + month.replace("-", "")), kind: "money_final", subjectKind: "month", subjectId: month, why: "It agrees with the provider.",
-    payload: checked, askedById: MONEY, askedAt: now, answer: "yes", answeredById: OWNER, answeredAt: now } });
+  await agreedTo(tx, { id: moneyId("askfinal" + month.replace("-", "")), kind: "money_final", why: "It agrees with the provider.", payload: checked, month, at: now }, "month.final", { check: id });
   await makeFinal(tx, month, now);
 });
 
@@ -228,7 +242,7 @@ async function payKite(tx: LedgerTx) {
   const day = paydayOf(AUGUST), userId = moneyId("kite"), wayId = moneyId("waykite"), askId = moneyId("askpayday"), payable = `maker:${userId}:payable` as const;
   const { _sum } = await tx.journalLine.aggregate({ where: { account: payable }, _sum: { amount: true } });
   const cents = -Number(_sum.amount), approvedAt = morningOf(addDays(finalFrom(AUGUST), 1)), sendingAt = morningOf(day);
-  await tx.staffAsk.create({ data: { id: askId, kind: "money_payday", why: "August's pay.", payload: {}, askedById: MONEY, askedAt: approvedAt, answer: "yes", answeredById: OWNER, answeredAt: approvedAt } });
+  await agreedTo(tx, { id: askId, kind: "money_payday", why: "August's pay.", payload: {}, at: approvedAt }, "payday.approve");
   await tx.payRun.create({ data: {
     id: moneyId("runaugust"), kind: "makers", period: AUGUST, state: "approved", askId, count: 1, totalCents: BigInt(cents),
     listHash: createHash("sha256").update([AUGUST, JSON.stringify([userId, cents, wayId])].join("\n")).digest("hex"), startsOn: new Date(day), createdById: MONEY, createdAt: approvedAt, approvedAt,
@@ -289,7 +303,8 @@ export async function seedMoney(db: PrismaClient, players: readonly { id: string
           ...(FANS.includes(player) && { broughtByUserId: moneyId("lantern"), arrivalPath: `/join/@${handleOf("lantern")}`, arrivedAt }) };
       }) });
       // Their payments end in November and nobody renews them, so they all stopped by then. One stopped when the money went back.
-      await tx.premiumMembership.createMany({ data: PAYS_ON.map(([player, day]) => {
+      // Whoever has a membership already, because a tester joined as them, keeps that one.
+      await tx.premiumMembership.createMany({ skipDuplicates: true, data: PAYS_ON.map(([player, day]) => {
         const { id: userId } = players[player - 1]!, currentPeriodEnd = player === LEFT ? on(9, day) : on(11, day);
         return { id: moneyId("member" + player), userId, provider: "fake", providerSubscriptionId: `seed-sub-${userId}`, plan: "monthly" as const, state: "ended" as const, currentPeriodEnd,
           cancelAt: player === LEFT ? LEFT_AT : currentPeriodEnd };
@@ -311,7 +326,7 @@ export async function seedMoney(db: PrismaClient, players: readonly { id: string
       did("payments of September", await postPayments(runOn(on(9, 30))), september);
       did("refund", await postRefunds(runOn(on(9, 30))), 1);
       const askId = moneyId("askfix"), fix = { makerUserId: moneyId("acorn"), cents: -1000, about: AUGUST, says: "We paid you for a sale in August that was only a test." }, at = on(9, 20);
-      await tx.staffAsk.create({ data: { id: askId, kind: FIX_ASK, why: "A test sale was paid.", payload: fix, askedById: MONEY, askedAt: at, answer: "yes", answeredById: OWNER, answeredAt: at } });
+      await agreedTo(tx, { id: askId, kind: FIX_ASK, why: "A test sale was paid.", payload: fix, at }, "money.fix");
       await inLedger(ledger => addFix(ledger, askId, fix, at));
       await close(SEPTEMBER);
       await finish(SEPTEMBER);
