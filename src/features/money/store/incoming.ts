@@ -32,7 +32,7 @@ export interface Counted {
   left: number;
 }
 
-async function countEach<Row extends { id: string }>({ hasTime }: MoneyDay, rows: readonly Row[], post: (row: Row) => Promise<"posted" | "already" | "waits" | Odd>): Promise<Counted> {
+export async function countEach<Row extends { id: string }>({ hasTime }: MoneyDay, rows: readonly Row[], post: (row: Row) => Promise<"posted" | "already" | "waits" | Odd>): Promise<Counted> {
   const all: Counted = { posted: 0, waiting: 0, odd: [], failed: 0, left: 0 };
   for (const [at, row] of rows.entries()) {
     if (!hasTime()) {
@@ -58,7 +58,7 @@ async function countEach<Row extends { id: string }>({ hasTime }: MoneyDay, rows
 /** Ruken's own account, which holds the games of makers who left. */
 const CUSTODIAN = "ruken-custodian";
 /** Whether a maker's account is gone, so that nobody is left to pay or to charge. */
-const isGone = async (tx: LedgerTx, userId: string) =>
+export const isGone = async (tx: LedgerTx, userId: string) =>
   userId === CUSTODIAN || await tx.user.count({ where: { id: userId, status: "deleted" } }) > 0;
 
 /** What a maker is owed, with what their studio made in months that aren't final yet. The pool's part of those isn't known, so it isn't in it. */
@@ -183,14 +183,14 @@ async function postRefund(tx: LedgerTx, { id, at }: Refund, paid: MoneyIn, refun
   const last = await tx.moneyBack.findFirst({ where: { moneyInId: paid.id }, orderBy: { turn: "desc" }, select: { turn: true, kind: true } });
   // A lost dispute already took everyone's part back, so giving it back once more costs Ruken alone.
   const from: LedgerLine[] = last && last.kind !== "reversed" ? [["platform:costs", BigInt(paid.cents)]]
-    : await giveBack(tx, paid, { id, at, period, turn: (last?.turn ?? 0) + 1, now });
+    : await giveBack(tx, paid, { kind: "refund", id, at, period, turn: (last?.turn ?? 0) + 1, now });
   await postEntry(tx, { key, period, kind: "refund", lines: [...from, ["coinflow:held", -BigInt(paid.cents)]] });
   await postEntry(tx, { key: `${key}:fee`, period, kind: "refund", lines: [["platform:costs", refundFeeCents], ["coinflow:held", -refundFeeCents]] });
   return "posted";
 }
 
 /** Writes down that a membership payment was given back, and answers where each part of it is taken from. */
-async function giveBack(tx: LedgerTx, paid: MoneyIn, { id, at, period, turn, now }: { id: string; at: Date; period: string; turn: number; now: Date }): Promise<LedgerLine[]> {
+export async function giveBack(tx: LedgerTx, paid: MoneyIn, { kind, id, at, period, turn, now }: { kind: "refund" | "dispute"; id: string; at: Date; period: string; turn: number; now: Date }): Promise<LedgerLine[]> {
   // A fan's line is written as its month goes final. Until then the fan's part is still in the pool with the rest.
   const fan = await tx.studioLine.findUnique({ where: { kind_refId: { kind: "fan", refId: paid.id } }, select: { makerUserId: true, cents: true } });
   const fanCents = fan ? await takenFrom(tx, fan.makerUserId, fan.cents, now) : 0;
@@ -198,7 +198,7 @@ async function giveBack(tx: LedgerTx, paid: MoneyIn, { id, at, period, turn, now
   // Nobody gives the card fee back, and a maker who left may not be owed enough. Ruken bears both.
   const lostCents = paid.cents - taxCents - rukenCents - makersCents - fanCents;
   const back = await tx.moneyBack.create({ data: {
-    moneyInId: paid.id, turn, kind: "refund", refId: id, period, cents: paid.cents, taxCents, makersCents, fanCents, rukenCents, lostCents, at,
+    moneyInId: paid.id, turn, kind, refId: id, period, cents: paid.cents, taxCents, makersCents, fanCents, rukenCents, lostCents, at,
   }, select: { id: true } });
   if (fan && fanCents) await tx.studioLine.create({ data: { makerUserId: fan.makerUserId, period, kind: "fan_back", refId: back.id, cents: -fanCents, at } });
 

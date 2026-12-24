@@ -263,7 +263,7 @@ describe("the daily job", () => {
   it("posts a payment and its refund in one run", async () => {
     await books.refund(await books.charge("2027-03-05T12:00:00Z"), "2027-03-05T18:00:00Z");
     const answer = await job();
-    expect([answer.status, answer.headers.get("cache-control"), await answer.json()]).toEqual([200, "no-store", { did: { payments: did({ posted: 1 }), refunds: did({ posted: 1 }) }, failed: [] }]);
+    expect([answer.status, answer.headers.get("cache-control"), await answer.json()]).toEqual([200, "no-store", { did: { payments: did({ posted: 1 }), refunds: did({ posted: 1 }), disputes: did({}) }, failed: [] }]);
     expect(await books.accounts()).toEqual({ "coinflow:held": -59, "platform:costs": 59 });
   });
 
@@ -271,7 +271,7 @@ describe("the daily job", () => {
     await books.close("2026-11");
     await books.charge("2027-03-05T12:00:00Z");
     const answer = await job();
-    expect([answer.status, await answer.json()]).toEqual([500, { did: { refunds: did({}) }, failed: ["payments"] }]);
+    expect([answer.status, await answer.json()]).toEqual([500, { did: { refunds: did({}), disputes: did({}) }, failed: ["payments"] }]);
     expect(await books.entries()).toEqual({});
   });
 
@@ -290,7 +290,7 @@ describe("the daily job", () => {
 
   it("still answers when the provider never does, and posts the payment the next day", async () => {
     await books.charge("2027-03-05T12:00:00Z");
-    expect(await run(takingsSaying({}, () => new Promise(() => {})))).toEqual({ did: { payments: did({ failed: 1 }), refunds: did({}) }, failed: ["payments"] });
+    expect(await run(takingsSaying({}, () => new Promise(() => {})))).toEqual({ did: { payments: did({ failed: 1 }), refunds: did({}), disputes: did({}) }, failed: ["payments"] });
     expect(await books.entries()).toEqual({});
     expect(await run(takingsSaying())).toMatchObject({ did: { payments: did({ posted: 1 }) }, failed: [] });
   });
@@ -302,8 +302,8 @@ describe("the daily job", () => {
     await books.refund(first, "2027-03-09T12:00:00Z");
     for (const day of ["10", "11", "12"]) await books.charge(`2027-03-${day}T12:00:00Z`);
     const clock = new TestClock("2027-04-12T09:17:00Z"), slow = takingsSaying({}, async () => clock.advance({ minutes: 4 }));
-    expect(await run(slow, clock)).toEqual({ did: { payments: did({ posted: 2, left: 1 }), refunds: did({ left: 1 }) }, failed: [] });
-    expect(await run(takingsSaying())).toEqual({ did: { payments: did({ posted: 1 }), refunds: did({ posted: 1 }) }, failed: [] });
+    expect(await run(slow, clock)).toEqual({ did: { payments: did({ posted: 2, left: 1 }), refunds: did({ left: 1 }), disputes: did({}) }, failed: [] });
+    expect(await run(takingsSaying())).toEqual({ did: { payments: did({ posted: 1 }), refunds: did({ posted: 1 }), disputes: did({}) }, failed: [] });
   });
 
   it("names the step that found something that doesn't fit, and logs its id and why", async () => {

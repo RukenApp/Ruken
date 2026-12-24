@@ -53,13 +53,13 @@ async function read<T>(call: string, shape: z.ZodType<T>, notKnown: NoInfer<T>, 
 }
 const DOWN: Down = { down: true };
 
-/** Each dispute is read by itself, so one that can't be read doesn't hide the others and their dates. When none can be, nothing is known. */
-async function readDisputes(ask: () => Promise<unknown>): Promise<ProviderDispute[] | Down> {
+/** Each dispute is read by itself, so one that can't be read doesn't hide the others and their dates. It is passed on as `unread`. When none can be read, nothing is known. */
+async function readDisputes(ask: () => Promise<unknown>): Promise<(ProviderDispute | { unread: true })[] | Down> {
   const rows = await read("disputes", disputeRows, DOWN, ask);
   if (!Array.isArray(rows)) return rows;
-  const readable = rows.map(row => oneDispute.safeParse(row)).flatMap(row => row.success ? [row.data] : []);
-  if (readable.length < rows.length) console.error(`Disputes the provider sent that can't be read: ${rows.length - readable.length} of ${rows.length}`);
-  return rows.length && !readable.length ? DOWN : readable;
+  const each = rows.map(row => oneDispute.safeParse(row).data ?? { unread: true as const }), unread = each.filter(row => "unread" in row).length;
+  if (unread) console.error(`Disputes the provider sent that can't be read: ${unread} of ${rows.length}`);
+  return unread && unread === rows.length ? DOWN : each;
 }
 
 export const readTakings = (port: Takings): Takings => ({

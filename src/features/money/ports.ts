@@ -26,8 +26,8 @@ export interface Takings {
    * `wait`: the provider doesn't know yet.
    */
   costs(payment: { id: string; cents: number }): Promise<{ feeCents: number; taxCents: number; refundFeeCents?: number } | { wait: true }>;
-  /** Every dispute opened, decided or turned round since then. */
-  disputes(since: Date): Promise<ProviderDispute[] | Down>;
+  /** Every dispute opened, decided or turned round since then. `unread`: there is one here that can't be read, and it has a date too. */
+  disputes(since: Date): Promise<(ProviderDispute | { unread: true })[] | Down>;
   /** Fight it with these words, or give the money back. The same answer twice is one answer. */
   answer(disputeId: string, how: { fight: string } | { giveBack: true }): Promise<"done" | "too-late" | "unsure">;
   /** All of one month's payments, refunds and disputes, to compare with ours. A refund has the id of the payment it gave back. */
