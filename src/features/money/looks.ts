@@ -19,6 +19,16 @@ const MOVES: Record<Asked, Record<Says, readonly Asked[]>> = {
 /** Each move from where we have a payout to what the provider says of it, in order. */
 export const movesTo = (state: Asked, says: Says) => MOVES[state][says];
 
+/** What the provider answered in writing about a payout nobody can explain. */
+export type Written = "arrived" | "never-sent" | "came-back";
+const WRITTEN: Record<Written, Partial<Record<Asked, readonly Asked[]>>> = {
+  arrived: { sending: ["sent", "paid"], sent: ["paid"] },
+  "never-sent": { sending: ["failed"], sent: ["failed"] },
+  "came-back": { sending: ["sent", "returned"], sent: ["returned"], paid: ["returned"] },
+};
+/** Each move a written answer makes, or null when it can't be entered for a payout that stands there. */
+export const movesWritten = (state: Asked, said: Written) => WRITTEN[said][state] ?? null;
+
 /** One row of what was asked and answered about a payout. */
 export interface Call { what: "send" | "find" | "written"; answer: string; at: Date }
 const HOUR_MS = 3_600_000;
@@ -39,4 +49,18 @@ export function notFound(calls: readonly Call[], now: Date): { mayTry: boolean; 
     mayTry: !no && since >= TRY_MS && now.getTime() - Math.min(...tries) < TRIES_MS,
     lost: since < LOST_MS ? null : no ? no.answer.replace("refused:", "") : "not-sent",
   };
+}
+
+/** What the search said last, also when that was no answer, or null when nobody looked yet. Another number for the same payout is no answer of its own. */
+export const lastSearch = (calls: readonly Call[]) => calls.filter(({ what, answer }) => what === "find" && !answer.startsWith("number:")).at(-1) ?? null;
+
+/**
+ * Whether a written answer still counts against what the search says now: it does until the search says something else than when that
+ * answer was entered, once. What the search said then is the second word of the row.
+ */
+export function stillWritten(calls: readonly Call[], says: string): boolean {
+  const entered = calls.filter(({ what }) => what === "written").at(-1);
+  if (!entered) return false;
+  const search = entered.answer.split(" ")[1];
+  return says === search && calls.slice(calls.indexOf(entered) + 1).every(({ what, answer }) => what !== "find" || answer === search || answer === "down" || answer.startsWith("number:"));
 }

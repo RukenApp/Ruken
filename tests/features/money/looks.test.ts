@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { notFound, type Call } from "../../../src/features/money/looks.ts";
+import { notFound, stillWritten, type Call } from "../../../src/features/money/looks.ts";
 
 // A payout the provider doesn't find, by what it was asked and answered before. `15.5` is half past three in the afternoon of the first day.
 
@@ -25,5 +25,19 @@ describe("a payout the provider doesn't find", () => {
     ["is left alone when nobody wrote down a try", [], 500, false, null],
   ])("%s", (_, asked, hours, mayTry, lost) => {
     expect(notFound(asked, at(hours))).toEqual({ mayTry, lost });
+  });
+});
+
+describe("a written answer", () => {
+  const written = (...more: [number, Call["what"], string][]) => first([1, "find", "paid"], [2, "find", "sent"], [2, "written", "never-sent sent"], ...more);
+  it.each<[name: string, calls: Call[], says: string, stands: boolean]>([
+    ["isn't there", first([2, "find", "sent"]), "sent", false],
+    ["counts while the search says the same", written([3, "find", "sent"]), "sent", true],
+    ["ends when the search says something else", written([3, "find", "sent"]), "paid", false],
+    ["doesn't begin again when the search goes back to that", written([3, "find", "stuck"]), "sent", false],
+    ["isn't ended by a look with no answer, or another number", written([3, "find", "down"], [4, "find", "number:co"]), "sent", true],
+    ["is the last one", written([3, "find", "stuck"], [3, "written", "came-back stuck co"]), "stuck", true],
+  ])("%s", (_, calls, says, stands) => {
+    expect(stillWritten(calls, says)).toBe(stands);
   });
 });

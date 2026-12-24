@@ -29,6 +29,9 @@ export { checksOf, markWay, waysOf, type KeptWay, type Payer, type ShownWay } fr
 export {
   approvePayday, buildPayday, PaydayRefused, peopleOwed, stopPayday, whoIsPaid, type AgreedList, type PaydayList, type PaydayPerson, type PaydayProblem, type PersonOwed,
 } from "./store/payday.ts";
+export {
+  coinflowSaid, unexplained, WrittenRefused, writtenProblem, type Stands, type Unexplained, type WrittenAnswer, type WrittenProblem,
+} from "./store/looks.ts";
 export * from "./store/holds.ts";
 export * from "./store/desk.ts";
 export * from "./store/cash-out.ts";

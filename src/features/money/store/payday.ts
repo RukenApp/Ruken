@@ -238,7 +238,7 @@ const endIfLast = (tx: LedgerTx, id: string, now: Date) =>
   tx.payRun.updateMany({ where: { id, state: "approved", payouts: { none: { state: { in: ["ready", "sending"] } } } }, data: { state: "done", endedAt: now } });
 
 /** Writes down a question about a payout, or its answer. Each is later than the one before it, so the last one is the last also when two servers' clocks differ. */
-export async function noteCall(tx: LedgerTx, payoutId: string, what: "send" | "find", answer: string, now: Date) {
+export async function noteCall(tx: LedgerTx, payoutId: string, what: "send" | "find" | "written", answer: string, now: Date) {
   const last = await tx.payoutCall.findFirst({ where: { payoutId }, orderBy: { at: "desc" }, select: { at: true } });
   await tx.payoutCall.create({ data: { payoutId, what, answer, at: new Date(Math.max(now.getTime(), last ? last.at.getTime() + 1 : 0)) } });
 }

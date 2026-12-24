@@ -3,7 +3,7 @@ import type { AppRoot } from "../../lib/server/root.ts";
 import { payoutsOf, taxFormsOf } from "./adapters.ts";
 import { within } from "./daily.ts";
 import type { Down, Payouts } from "./ports.ts";
-import { keepLook, payoutsOut } from "./store/looks.ts";
+import { keepLook, payoutsOut, standsAt, WrittenRefused, type Stands } from "./store/looks.ts";
 import { markRefused, notChecked, PaydayRefused, payoutsDue, setAside, settlePayout, tryAgain, type ToSend } from "./store/payday.ts";
 import { askAgain } from "./ways.ts";
 
@@ -166,4 +166,16 @@ export async function payHour(root: Pick<AppRoot, "auth">, clock: Clock = system
   const stopped = sent.failed ?? [];
   const looks = await lookUpPayouts(root, clock, payouts, { callMs, until, mayTry: !stopped.length });
   return { did: { sends: sent.did ?? null, looks: looks.did ?? null }, failed: [...stopped, ...(looks.failed ?? []).map(why => "look-" + why)] };
+}
+
+/**
+ * Asks what became of one payout, for `Ask Coinflow again`, and right before each of the two presses that enter its written answer. What
+ * the search says is written down, and moves the payout as any look does. So whoever pressed sees where it stands now, and only when that explains
+ * nothing goes on to `writtenProblem()` or `coinflowSaid()`. It throws `WrittenRefused` when nobody answers. It never sends anything.
+ */
+export async function askAbout(root: Pick<AppRoot, "auth">, id: string, clock: Clock = systemClock, payouts = payoutsOf(root), callMs?: number): Promise<Stands> {
+  if (payouts.name === "off") throw new WrittenRefused("off");
+  if (!await standsAt(id)) throw new WrittenRefused("state");
+  if (await keepLook(id, await within(payouts.find(id), callMs).catch((): Down => ({ down: true })), clock) === "down") throw new WrittenRefused("down");
+  return (await standsAt(id))!;
 }
