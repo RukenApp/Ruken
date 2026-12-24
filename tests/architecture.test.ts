@@ -368,9 +368,9 @@ it("only actions and accounts write User.feedPersonal and User.feedResetAt", () 
   }
 });
 
-it("keeps the id, post and limit matchers independent of feature imports during server routing", async () => {
+it("keeps the id, post, limit and place matchers independent of feature imports during server routing", async () => {
   const { params } = await import("../src/params/index.ts");
-  for (const name of ["id", "post", "limit"] as const) expect(imports(`src/params/${name}.ts`)).toEqual([]);
+  for (const name of ["id", "post", "limit", "place"] as const) expect(imports(`src/params/${name}.ts`)).toEqual([]);
   const id = "a" + "1".repeat(23);
   expect(params.id["~standard"].validate(id)).toEqual({ value: id });
   for (const bad of [id.slice(1), id + "0", id.toUpperCase(), "1" + id.slice(1), "seed-game-orbit"])
@@ -1154,7 +1154,7 @@ describe("the store, the kit, the money and creators", () => {
         [creators + "adapters.ts", 'import { fakeStreams } from "./fake-streams.ts";'], [creators + "on-air.ts", "// No fetch here.\nconst live = await streams.live([id]);"],
         ["src/features/profiles/social.ts", 'const twitch = ["twitch.tv"];'],
       ]);
-      for (const place of ["twitch", "kick"] as const) expect(streamsOf({ auth: { production: true } }, place).name).toBe("off");
+      for (const place of ["twitch", "kick"] as const) expect(streamsOf({ auth: { production: true, baseURL: "https://ruken.test" } }, place).name).toBe("off");
     });
 
     /** Addresses that belong to creators, whatever their files load. */

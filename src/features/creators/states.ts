@@ -1,7 +1,7 @@
 import type { Viewer } from "../accounts/accounts.ts";
 import { visibleAges } from "../games/games.ts";
 import type { Apart } from "../people/people.ts";
-import type { Hidden, PostKind, PostState, SeenPost } from "./ports.ts";
+import type { Hidden, Place, PostKind, PostState, SeenPost } from "./ports.ts";
 
 // The states of a post and who may see it: section 3.2 of the Slice 10a spec. Nothing here reads anything. `store/` hands it the facts.
 
@@ -57,6 +57,8 @@ export const CLIP_FAILED = ["too_short", "too_long", "too_slow", "unreadable", "
 export type ClipFailed = (typeof CLIP_FAILED)[number];
 export const NOTICE_KINDS = ["shown", "sent_back", "failed", "taken_down", "hidden", "back", "streams_stopped", "streams_on"] as const;
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
+/** Where somebody can link a channel. `src/params/place.ts` has the same two for an address. */
+export const PLACES = ["twitch", "kick"] as const satisfies readonly Place[];
 
 /** A report with no answer yet that says a post could harm a child. */
 export interface OpenHarm {

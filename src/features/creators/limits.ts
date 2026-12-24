@@ -11,7 +11,7 @@ export const LIMITS = {
   /** New clips of everybody, and those of people who never had one shown. */
   everybodyADay: 100,
   newPeopleADay: 50,
-  /** Stream posts of one channel, as each change of game makes one. */
+  /** Stream posts of one person at one place, as each change of game makes one. Unlinking takes the channel off its posts, so it isn't counted by that. */
   streamsADay: 20,
 } as const;
 
@@ -23,6 +23,9 @@ export const CLIP_BYTES = 95_000_000;
 export const CLIP_LEAST_MS = 15_000;
 export const CLIP_MOST_MS = 60_500;
 export const SAYS_MOST = 100;
+// And these two of what a place says. A title is cut to it. A longer name is no name of theirs.
+export const STREAM_TITLE_MOST = 300;
+export const CHANNEL_NAME_MOST = 100;
 
 /** Posts that one call can say were watched. */
 export const WATCHED_AT_ONCE = 10;

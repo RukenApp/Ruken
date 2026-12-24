@@ -36,7 +36,8 @@ export interface PostCard {
   /** When people could first see it. */
   at: Date | null;
   about: { says: string | null; round: number; durationMs: number | null; sizes: number[] } |
-    { place: Place; channel: string; startedAt: Date; endedAt: Date | null; title: string | null; watching: number | null };
+    // Its channel's name, until its creator unlinks that.
+    { place: Place; channel: string | null; startedAt: Date; endedAt: Date | null; title: string | null; watching: number | null };
 }
 /** A post in the feed. `after` is the clip it follows, and is in its key, so no other item can have the same one. */
 export interface PlacedPost {

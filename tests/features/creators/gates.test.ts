@@ -3,7 +3,8 @@ import { streamsOf } from "../../../src/features/creators/adapters.ts";
 import { gate, ROUTES, SINCE, type Address, type Gate } from "../../../src/features/creators/gates.ts";
 import { TestClock } from "../../support/test-clock.ts";
 
-const production = { auth: { production: true } }, preview = { auth: { production: false } };
+const baseURL = "https://ruken.test";
+const production = { auth: { production: true, baseURL } }, preview = { auth: { production: false, baseURL } };
 const gates = Object.keys(SINCE) as Gate[], addresses = Object.keys(ROUTES) as Address[];
 const day = "2027-06-01", shut = Object.fromEntries(gates.map(one => [one, null])) as Record<Gate, null>;
 const last = new TestClock("2027-05-31T23:59:59Z"), first = new TestClock("2027-06-01T00:00:00Z");
@@ -44,7 +45,9 @@ it("never has the fake's pages in production, whatever is open", () => {
   for (const place of ["twitch", "kick"] as const) {
     expect(streamsOf(production, place).name).toBe("off");
     expect(streamsOf(preview, place).name).toBe("fake");
-    expect(() => streamsOf(production, place).signIn("state", "challenge")).toThrow("Streams are off");
+    const off = streamsOf(production, place);
+    for (const ask of [() => off.signIn("state", "challenge"), () => off.who("code", "verifier"), () => off.live(["1"]), () => off.pages("rosa", "ruken.test")])
+      expect(ask).toThrow("Streams are off");
   }
 });
 
