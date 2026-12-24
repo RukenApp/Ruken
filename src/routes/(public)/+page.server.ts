@@ -5,8 +5,9 @@ import { homePick } from "../../features/pages/home/picks.ts";
 import { systemClock } from "../../lib/clock.ts";
 import type { PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async ({ locals, parent }) => {
-  if (locals.viewer) redirect(307, "/feed");
+export const load: PageServerLoad = async ({ locals, parent, url }) => {
+  // A member opening ruken.io wants the feed. Pressing Ruken's own name (`/?home`) asks for this page.
+  if (locals.viewer && !url.searchParams.has("home")) redirect(307, "/feed");
   const [pick, { languages }] = await Promise.all([
     homePick({ shown: (slugs) => feedOf(locals.root).shown(slugs), glanceOf, clock: systemClock }),
     parent(),

@@ -9,11 +9,11 @@
   import PickClip from "./PickClip.svelte";
   import type { HomePick } from "./picks.ts";
 
-  let { pick, why }: { pick: HomePick; why?: string } = $props();
+  let { pick, signedIn = false, why }: { pick: HomePick; signedIn?: boolean; why?: string } = $props();
   const words = getWords(), w = pickPublicWords(words.locale).home;
   let ask = $state(false);
-  // Home is for signed-out visitors, so Play's card comes once the page is in.
-  $effect(signInAhead);
+  // For a visitor, Play's card comes once the page is in.
+  $effect(() => { if (!signedIn) return signInAhead(); });
 
   const play = $derived(resolve("/play/[slug]", { slug: pick.slug }));
   const back = $derived("next=" + encodeURIComponent(play));
@@ -24,9 +24,9 @@
     ...(pick.controls.includes("keyboard_mouse") ? [words.gamePage.keyboard] : []),
   ]));
 
-  // The link works by itself: the server sends a visitor to sign in. A plain press asks here first.
+  // The link works by itself: a member plays, and the server sends a visitor to sign in. A visitor's plain press asks here first.
   function press(event: MouseEvent & { currentTarget: HTMLElement }) {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (signedIn || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     // WebKit gives a pressed link no focus, and the card gives the focus back to what had it.
     event.currentTarget.focus({ preventScroll: true });
@@ -44,7 +44,7 @@
       {#if pick.maker}<p class="by">{w.by(pick.maker)}</p>{/if}
       <LinkButton look="main" href={play} data-pad-first="" onclick={press}><Icon name="play" filled />{w.play}</LinkButton>
       <p class="quiet">{words.gamePage.controls}: {plays}</p>
-      <p class="quiet">{w.terms}</p>
+      {#if !signedIn}<p class="quiet">{w.terms}</p>{/if}
     </div>
     {#if why}
       <div class="why"><b>{w.whyTitle}</b><p>{why}</p><span>{w.whyBy}</span></div>
@@ -54,8 +54,8 @@
     {/if}
   </div>
 </section>
-<SignInAskCard bind:open={ask} line={w.terms}
-  onsignin={() => location.assign(`/sign-in?${back}`)} onmake={() => location.assign(`/sign-up?${back}`)} />
+{#if !signedIn}<SignInAskCard bind:open={ask} line={w.terms}
+  onsignin={() => location.assign(`/sign-in?${back}`)} onmake={() => location.assign(`/sign-up?${back}`)} />{/if}
 
 <style>
   h2, h3 { margin: 0; font: var(--weight-text) 2rem / 1.12 var(--font-display); text-wrap: balance; }
