@@ -639,6 +639,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - An achievement's note shows when the game sends its code, and one that isn't right goes back with a reason: `tests/journeys/staff/listings.pw.ts` › `a checker earns an achievement in the game and sends it back with why`
 - What waits is beside what players have now, and one that can't go in says why: `tests/features/checks/listings.pg.ts` and `tests/stories/looks.pw.ts`. A buy at the old price after a yes is told the new one: `tests/features/store/buying.pg.ts`.
 - The Desk, To check and the staff AI count the same, and someone taken off staff meanwhile gets a missing page: `tests/features/staff/desk.pg.ts`.
+- Whoever looks over a first-week call about one sees its name, its words and what its maker was told: `tests/features/staff/first-week.pg.ts`.
 
 ### J. Leaving
 
