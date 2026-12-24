@@ -10,8 +10,8 @@ const place = (way: ShownWay | undefined): PlaceToPay | null => way ? { way: way
 export function paidHow(ways: readonly ShownWay[], { under18, check, tax }: Pick<Payee, "under18" | "check" | "tax">, now: Date, pay: Awaited<ReturnType<typeof nextPay>>): Omit<PayPage, "ask"> {
   const month = monthOf(now.getTime()), due = addMonths(month, -1), today = chicagoDayOf(now.getTime()), latest = ways[0], one = { ways, under18, check, tax };
   const fixed = now >= waysFixedAt(due) && today <= paydayOf(due) && wayState(one, due, "list") === "ready" ? wayFor(ways, due) : null;
-  // Whoever isn't on the list of this payday is paid on the next one, so nothing of theirs is set.
-  const set = fixed && (!pay || pay.on === paydayOf(due)) ? { day: paydayOf(due), kind: fixed.kind, last4: fixed.last4, from: paydayOf(month) } : null;
+  // Only for whoever that payday pays. Someone who isn't on its list is paid on the next one, and with no day that is sure nothing is set.
+  const set = fixed && pay?.on === paydayOf(due) ? { day: paydayOf(due), kind: fixed.kind, last4: fixed.last4, from: paydayOf(month) } : null;
   return {
     state: wayState(one, month), check, tax,
     bank: place(ways.find(way => way.kind === "bank")), wallet: place(ways.find(way => way.kind === "usdc")), now: latest?.kind ?? null,

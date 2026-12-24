@@ -101,6 +101,32 @@ it("leaves ordinary words, small numbers and ids with digits alone", () => {
     expect(lineRow({ ...line, subjectKind: "any", subjectId }).subjectId).toBe(subjectId);
 });
 
+/** A line and an AI call name their subject, and a line's detail can hold an id. */
+const named = (value: string) => [
+  lineRow({ ...line, subjectId: value }).subjectId,
+  aiCallRow({ at, port: "links", adapter: "local", purpose: "link", costMicros: 0, verdict: "no", sure: 90, subjectKind: "link", subjectId: value }).subjectId,
+  lineRow({ ...line, detail: { value } }).detail!.value,
+];
+
+it("takes a UUID as an id, whatever its digits look like", () => {
+  // 940831098 is grouped like a phone number, and 20100505 like a date.
+  for (const value of ["8bee5067-d9cf-4c59-8587-940831098e3e", "20100505-d9cf-4c59-8587-a4083109be3e", ...Array.from({ length: 5000 }, () => crypto.randomUUID())])
+    expect(named(value)).toEqual([value, value, value]);
+});
+
+it.each([
+  ["a phone number with dashes", "312-555-0101"], ["a phone number in a UUID's groups", "00000000-0000-0312-5550-101000000000"],
+  ["a phone number after a UUID", "8bee5067-d9cf-4c59-8587-a4083109be3e-3125550101"], ["a phone number before a UUID", "3125550101-8bee5067-d9cf-4c59-8587-a4083109be3e"],
+  ["a UUID on a line of its own", "8bee5067-d9cf-4c59-8587-940831098e3e\n3125550101"], ["a UUID with a letter that isn't hex", "8bee5067-d9cf-4c59-8587-940831098xyz"],
+  ["a UUID with no such version", "8bee5067-d9cf-0c59-8587-940831098e3e"], ["a UUID with no such variant", "8bee5067-d9cf-4c59-0587-940831098e3e"],
+  ["a birth date with dashes", "2010-05-05"], ["a birth date after a UUID", "8bee5067-d9cf-4c59-8587-a4083109be3e-2010-05-05"],
+  ["an email named by a UUID", "8bee5067-d9cf-4c59-8587-a4083109be3e@example.test"],
+])("still refuses %s", (_what, value) => {
+  expect(() => lineRow({ ...line, subjectId: value })).toThrow("id only");
+  expect(() => aiCallRow({ at, port: "links", adapter: "local", purpose: "link", costMicros: 0, verdict: "no", sure: 90, subjectKind: "link", subjectId: value })).toThrow("id only");
+  expect(() => lineRow({ ...line, detail: { value } })).toThrow("only codes");
+});
+
 it("keeps a checker's verdict and never what it was shown", () => {
   const shownTo = { at, port: "decisions", adapter: "fake", purpose: "post", costMicros: 0, verdict: "no", sure: 97,
     answer: "Looks like a scam", question: "the words of a post", text: "the words of a post" } as const;

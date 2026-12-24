@@ -18,8 +18,8 @@
   import "../studio.css";
 
   type Step = "pick" | "address" | "form" | "twice" | "checking" | "saved" | "down" | "failed";
-  let { visit = (path: string) => location.assign(path), reload = invalidateAll, wallet = false, network, stands, sample }: {
-    visit?: (path: string) => void; /** Asks the page for how they stand now. */ reload?: () => Promise<void>;
+  let { visit = (path: string) => location.assign(path), reload = invalidateAll, home = HOME, wallet = false, network, stands, sample }: {
+    visit?: (path: string) => void; /** Asks the page for how they stand now. */ reload?: () => Promise<void>; /** Where it goes back to. Money doesn't open for everyone who can be paid. */ home?: typeof HOME | "/studio";
     /** It opens on a wallet, not on a bank. */ wallet?: boolean;
     /** The network a wallet has to be on. */ network: string;
     stands: Standing;
@@ -141,7 +141,7 @@
     {#if step !== "saved"}<p class="hint">{isWallet ? add.walletLine : add.bankLine}</p>{/if}
   </div>
   {#if step === "form"}
-    <FormFrame {url} title={add.form} close={add.close} ondone={finish} onclose={() => show(first)} ondown={() => show("down")} />
+    <FormFrame {url} title={add.form} ondone={finish} onclose={() => show(first)} ondown={() => show("down")} />
   {:else if step === "twice"}
     <div class="panel group">
       <h2 bind:this={yours} tabindex="-1">{add.yours}</h2>
@@ -170,7 +170,7 @@
         <Button onclick={() => visit(TAX)}>{blocked.go}</Button>
         <Button variant="quiet" onclick={() => visit(PAY)}>{add.later}</Button>
       {:else}
-        <Button onclick={() => visit(blocked ? PAY : HOME)}>{add.finish}</Button>
+        <Button onclick={() => visit(blocked ? PAY : home)}>{add.finish}</Button>
       {/if}
     </div>
   {:else}

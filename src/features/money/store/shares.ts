@@ -81,7 +81,7 @@ async function askable(tx: Reads, makerUserId: string, which: Prisma.MakerPageWh
 /** Whether a block stands between the maker and someone in their ask who doesn't share the studio's money yet. Such an ask is over. */
 async function apart(tx: Reads, makerUserId: string, parts: readonly { userId: string }[], now: Date): Promise<boolean> {
   const fresh = await freshIn(tx, makerUserId, parts, now);
-  return !!await tx.personLimit.count({ where: { kind: "block", OR: [{ userId: makerUserId, otherId: { in: fresh } }, { userId: { in: fresh }, otherId: makerUserId }] } });
+  return !!await tx.user.count({ where: { id: { in: fresh }, NOT: notApart(makerUserId) } });
 }
 
 /** Someone's last day in a split, once they are leaving or gone. */

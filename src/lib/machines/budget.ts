@@ -2,6 +2,21 @@
 // again. Screens and tests read it from here only.
 export const WAIT_BUDGET_MS = 10_000;
 
+/**
+ * The signal for a request that has the wait budget and can also be left: it aborts when `leaving` does, or when the budget
+ * is over. `AbortSignal.any` does the same, but the oldest browsers Ruken is built for don't have it (Safari 16.4,
+ * Chrome 111, Firefox 114).
+ */
+export function waitOrLeave(leaving: AbortSignal): AbortSignal {
+  const either = new AbortController();
+  for (const signal of [leaving, AbortSignal.timeout(WAIT_BUDGET_MS)]) {
+    const stop = () => { either.abort(signal.reason); };
+    if (signal.aborted) stop();
+    else signal.addEventListener("abort", stop, { once: true });
+  }
+  return either.signal;
+}
+
 /** The two clock calls the machines use, so tests can move time by hand. */
 export interface Clock {
   setTimeout(run: () => void, ms: number): unknown;

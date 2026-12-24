@@ -15,10 +15,11 @@
 // touch, a click or a key takes it off.
 // A screen's own keys come first: each direction is offered to the screen as its arrow key, and moves the focus only
 // when nothing took it. So the feed keeps up and down for its clips. While a game's frame has the focus the game reads
-// the pad itself, and only the menu press counts here.
+// the pad itself, and only the menu press counts here. A frame marked `data-no-pad` holds another company's page, which
+// takes no pad: no move goes into it, the page says so beside it, and B brings out someone who got in by touch or a key.
 
 import { pressesAt, type PadMemory, type PadPress, type PadReading } from "./gamepad.ts";
-import { inRow, nextBox, type Box, type Way } from "./pad-moves.ts";
+import { inLine, inRow, nextBox, type Box, type Way } from "./pad-moves.ts";
 
 /** Sent on the window when the gamepad asks for Ruken's menu over a game. */
 export const PAD_MENU = "rk-pad-menu";
@@ -46,6 +47,9 @@ export const CONTROLS =
 
 /** A screen's main control, where a first press lands: one marked itself, or the main button inside a marked part. */
 const FIRST = "[data-pad-first], [data-pad-first] .button";
+
+/** A frame that no pad can use. */
+const NO_PAD = "[data-no-pad]";
 
 const ARROWS: Record<Way, string> = {
   up: "ArrowUp",
@@ -406,6 +410,17 @@ export function startPad(options: PadOptions): () => void {
       way,
     );
     const target = shown[index];
+    // One on screen that stands off to the side, while the next one straight on is below the fold and nearer: the page scrolls to
+    // that one, or the focus would go to and fro between two columns and never reach the foot of its own.
+    if (target !== undefined && (way === "up" || way === "down") && !inLine(box, place(target)) && !leaves(from, target, way)) {
+      const next = others.filter((control) => pinnedIn(control) === layer && scrollerOf(control) === scrollerOf(from) &&
+        inLine(box, place(control)) && !onScreen(control) && !covered(control));
+      const nearest = [target, ...next][nextBox(box, [target, ...next].map(place), way)]!;
+      if (nearest !== target) {
+        focusOn(nearest);
+        return;
+      }
+    }
     // A move stays in its part of the screen while that part has more that way, even scrolled out of sight: down goes
     // on through a long page before it drops to the pinned bar, and up through a list of results before the search box.
     // From one pinned part to the next one that way (the bar up to the cookie card just above it), the move goes there:
@@ -444,7 +459,8 @@ export function startPad(options: PadOptions): () => void {
     // Nothing that way on screen: the box the focus scrolls in may hold more below or above. Only that box: a result
     // scrolled up out of its list is not above the search page's Back, which scrolls in no box of its own.
     const sameBox = scrollerOf(from);
-    const inBox = others.filter((control) => scrollerOf(control) === sameBox && !pinned(control));
+    // A pinned column taller than the window (a staff page's side) holds more of its own below, which a scroll shows.
+    const inBox = others.filter((control) => scrollerOf(control) === sameBox && (!pinned(control) || pinnedIn(control) === layer));
     index = nextBox(
       box,
       inBox.map(place),
@@ -499,7 +515,7 @@ export function startPad(options: PadOptions): () => void {
   }
 
   function back(): void {
-    const where = scope();
+    const where = scope(), focused = document.activeElement;
     if (where instanceof HTMLDialogElement) {
       // As Escape does: the sheet hears it is asked to close, and may slide away first.
       const ask = new Event("cancel", { cancelable: true });
@@ -513,10 +529,10 @@ export function startPad(options: PadOptions): () => void {
       else offerKey("Escape");
       return;
     }
-    const own = controlsIn(document).find(
-      (control) => control.hasAttribute("data-pad-back") && onScreen(control),
-    );
-    if (own !== undefined) own.click();
+    const ways = controlsIn(document).filter((control) => control.hasAttribute("data-pad-back")), own = ways.find(onScreen);
+    // The first B only leaves the frame, so nobody loses what they typed there by one press.
+    if (focused?.matches(NO_PAD) && ways[0] !== undefined) focusOn(ways[0]);
+    else if (own !== undefined) own.click();
     else if (options.canGoBack()) history.back();
   }
 
@@ -630,7 +646,7 @@ export function startPad(options: PadOptions): () => void {
     const read = pressesAt(connected, memory, viewSince, now);
     memory = read.memory;
     viewSince = read.viewSince;
-    const inGame = document.activeElement?.tagName === "IFRAME";
+    const inGame = document.activeElement?.matches(`iframe:not(${NO_PAD})`) ?? false;
     for (const what of read.presses) act(what, inGame);
     settleFocus(now);
     frame = requestAnimationFrame(look);

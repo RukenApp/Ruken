@@ -5,6 +5,7 @@ import { fakeRows } from "../../../src/features/money/store/fake-rows.ts";
 import { postPayments, postRefunds } from "../../../src/features/money/store/incoming.ts";
 import { inLedger, postEntry } from "../../../src/features/money/store/ledger.ts";
 import { wentOf } from "../../../src/features/money/went.ts";
+import { rolesOf } from "../../../src/features/staff/jobs.ts";
 import { closeRoom, closeRow, deskRoom, rukenMoney, staffLoad } from "../../../src/features/staff/staff.ts";
 import type { CloseView } from "../../../src/features/staff/rooms/close.browser.ts";
 import type { Access } from "../../../src/features/staff/rooms/shell.ts";
@@ -24,11 +25,13 @@ let database: TestDatabase, db: TestDatabase["prisma"], books: ReturnType<typeof
 beforeAll(async () => {
   database = await startTestDatabase();
   db = database.prisma;
-  for (const who of people) await db.user.create({ data: { id: idOf(who), name: who, email: who + "@example.test" } });
+  for (const who of people) await db.user.create({ data: { id: idOf(who), name: who, email: who + "@example.test", staffAssignments: { create: rolesOf(crew[who]).map(role => ({ role })) } } });
 }, 60_000);
 afterAll(async () => { await database?.stop(); });
 beforeEach(async () => {
   await db.rateLimit.deleteMany();
+  // It is the same month each time, and a month is closed only once.
+  await db.staffAsk.deleteMany();
   ({ books, month } = await closedMonth(db));
   here = {} as typeof here;
   for (const who of people) here[who] = await atWork(db, idOf(who), crew[who]);
@@ -44,11 +47,12 @@ const reads = <T>(who: Who, read: (access: Access) => Promise<T>) => inside(() =
 const room = (who: Who = "noor", more: Parameters<typeof closeRoom>[1] = {}) => reads(who, access => closeRoom(access, more));
 const row = (who: Who, at?: TestClock) => reads(who, access => closeRow(access, at));
 
-type Said = { says?: string; now?: CloseView } & Partial<CloseView>;
+/** A press that was done answers with the page, and one that was refused with why and the page as it is now. */
+type Said = { says?: string; now?: CloseView } & Partial<Omit<CloseView, "now">>;
 async function press(who: Who, what: "check" | "final", body: object, more: { month?: string; production?: boolean; from?: string } = {}) {
   const { POST } = await import(`../../../src/routes/api/staff/money/months/[month=month]/${what}/+server.ts`) as { POST: (event: never) => Promise<Response> };
   const response = await inside(() => POST(event(who, { month: more.month ?? month }, { ...more, body }))), raw = await response.text(), said = (raw ? JSON.parse(raw) : {}) as Said & { month?: CloseView["month"] };
-  return { status: response.status, says: said.says, month: (said.now ?? said).month ?? null };
+  return { status: response.status, says: said.says, month: (response.ok ? said : said.now)?.month ?? null };
 }
 async function answer(who: Who, id: string, body: object, production = false) {
   const { PUT } = await import("../../../src/routes/api/staff/asks/[id=id]/+server.ts");

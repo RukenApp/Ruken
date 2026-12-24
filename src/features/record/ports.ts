@@ -21,7 +21,8 @@ export type Detail = Record<string, string | number | boolean>;
 /**
  * `action` is a dotted name, such as `report.page.take_down`. Two groups of names decide a chip in the Record room:
  * `sign_in` and `sign_in.*` are sign-ins, and `account.open`, `account.miss` and `account.details` are look-ups.
- * `child_safety.look_change` and `child_safety.look_keep` are for the Owner alone: they say that someone asked.
+ * `child_safety.look_change` and `child_safety.look_keep` are for the Owner alone: they say that someone asked. So is a
+ * `child_safety.lock` that no person made.
  */
 export type NewLine = Actor & Subject & {
   at: Date; action: string; room: string; why?: string; doneAlone?: boolean; aiCallId?: string; detail?: Detail;
@@ -92,7 +93,7 @@ export type AiAbout = Pick<AiFinding, "kind" | "id" | "purpose">;
 
 /** `agreed` is null until someone has checked the call. */
 export type SpotCheck = AiCallLine & { agreed: boolean | null };
-export type AiBudget = { limitMicros: number; spentMicros: number; reached: boolean };
+export type AiBudget = { limitMicros: number; spentMicros: number };
 
 /** What a call is for. `words` and `pictures` look at what people put on Ruken, and `staff` is the staff AI's own work. */
 export type AiLane = "words" | "pictures" | "staff";
@@ -101,5 +102,10 @@ export type AiLane = "words" | "pictures" | "staff";
  * that stopped itself, because a call of its kind cost more than was set aside for it.
  */
 export type AiStop = "day" | "words" | "month" | "over";
+/**
+ * What stopped itself, and waits until the Owner starts it again: a lane, or the paid looks at what people post, which rest when
+ * the company's credit is used up or it turns our key away.
+ */
+export type Stopped = AiLane | "rest_money" | "rest_key";
 /** Money set aside for one call, until `settle` counts what the call cost. `month` is the one it counts in, by its first day. */
 export type AiHold = { id: string; micros: number; lane: AiLane; month: string };

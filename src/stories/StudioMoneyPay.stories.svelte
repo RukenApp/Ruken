@@ -20,6 +20,7 @@
 <Story asChild name="paid to a bank"><PayPage {...page} {how} /></Story>
 <Story asChild name="paid to a bank, a large amount"><PayPage {...page} how={{ ...how, next: { ...how.next, cents: 10_000_000 } }} /></Story>
 <Story asChild name="paid to a bank, with no day that is sure"><PayPage {...page} how={{ ...how, next: null }} /></Story>
+<Story asChild name="paid to a bank, where Money doesn't open"><PayPage {...page} {how} home="/studio" /></Story>
 <Story asChild name="paid to a wallet, with a payday that is set"><PayPage {...page} how={{ ...toWallet, next: { ...how.next, day: "2026-12-15" }, set: { day: "2026-12-15", kind: "bank", last4: "4410", from: "2027-01-15" } }} /></Story>
 <Story asChild name="paid, picking the other one"><PayPage {...page} how={toWallet} sample={{ picked: "bank" }} /></Story>
 <Story asChild name="paid, picking a wallet with none added"><PayPage {...page} {how} sample={{ picked: "usdc" }} /></Story>

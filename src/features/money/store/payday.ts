@@ -43,7 +43,7 @@ const PAYABLE = { startsWith: "maker:", endsWith: ":payable" } as const;
  * pool's part of such a month isn't known, and a month above zero doesn't make up for another, so this can keep back too much. What is
  * kept back too much is paid once that month is final.
  */
-async function lossesOf(tx: LedgerTx, people: readonly string[]): Promise<Map<string, bigint>> {
+export async function lossesOf(tx: LedgerTx, people: readonly string[]): Promise<Map<string, bigint>> {
   const losses = new Map<string, bigint>();
   if (!people.length) return losses;
   const shared = await tx.splitVersion.findMany({ where: { shares: { some: { userId: { in: [...people] } } } }, distinct: ["studioUserId"], select: { studioUserId: true } });

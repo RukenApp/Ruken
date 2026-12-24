@@ -33,4 +33,9 @@ export const drives: Drive[] = [hidden("held.keep_hidden", "keep-hidden", "scam"
     const { limitMicros } = await db.aiBudget.findFirstOrThrow({ orderBy: { month: "desc" } }), was = Number(limitMicros) / 10_000, cents = was + 100;
     return { params: {}, body: { cents, was }, stale: { cents, was: was + 1 }, detail: { cents, was } };
   } },
+  { press: "POST /api/staff/ai/again", action: "ai.again", room: "ai", make: async db => {
+    const row = { off: true, why: "It cost more", byId: "system", at: new Date() };
+    await db.staffSwitch.upsert({ where: { name: "ai_over_staff" }, create: { name: "ai_over_staff", ...row }, update: row });
+    return { params: {}, body: { what: "staff" }, stale: { what: "words" }, detail: { what: "staff" } };
+  } },
 ];

@@ -2,13 +2,15 @@ import { systemClock } from "../../../lib/clock.ts";
 import { pickMakerWords } from "../../../lib/words/maker/index.ts";
 import { empty, respond } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
+import { mayLockPosts } from "../../looks/looks.ts";
 import { lockHeld, REFUSAL_REASONS, refuseHeld, showHeld } from "../../profiles/profiles.ts";
 import { findingsOf } from "../../record/record.ts";
 import { viewOf } from "../finding.ts";
-import { decideHidden, heldRows, type HeldKind } from "../repository.ts";
-import type { HeldQueue, HeldSaid, HeldShow } from "./held.browser.ts";
+import { decideHidden, flagged, heldRows, keepSeen, type HeldKind } from "../repository.ts";
+import type { Flagged, HeldQueue, HeldSaid, HeldShow } from "./held.browser.ts";
 import { hiddenQueue } from "./ai.ts";
 import { ownFor, pressOf } from "./record.ts";
+import { accountOf } from "./reports.ts";
 import type { Access, PressRun } from "./shell.ts";
 
 const KINDS: Record<HeldShow, readonly HeldKind[]> = {
@@ -28,19 +30,28 @@ function placeOf(cursor: string | null) {
   return { at, id };
 }
 
+/** What our AI asks a person, the most serious first. */
+async function flaggedQueue(access: Access): Promise<Flagged> {
+  const { posts, floods, more } = await flagged();
+  return { more,
+    posts: await Promise.all(posts.map(async ({ at, changedAt, whose, ...post }) => ({ ...post, since: at.toISOString(), version: changedAt.toISOString(), own: await ownFor(access, whose) }))),
+    floods: await Promise.all(floods.map(async ({ at, userId: writer, ...card }) =>
+      ({ ...card, since: at.toISOString(), account: accountOf(access, { writer }), own: await ownFor(access, { writer, reporters: [] }) }))) };
+}
+
 /** A page of what waits, the longest first. `show` and `after` come from the address. */
 export async function heldQueue(access: Access, { searchParams }: URL): Promise<HeldQueue> {
   const { userId, staff } = access, asked = searchParams.get("show"), after = searchParams.get("after");
   const show = asked === "pictures" || asked === "links" || asked === "posts" ? asked : "everything";
-  const held = heldRows();
+  const held = heldRows(), withPosts = after === null && (show === "everything" || show === "posts");
   const { rows, more } = await held.waiting(KINDS[show], placeOf(after));
   const own = rows.some(({ ownerId }) => ownerId === userId) && (await ownFor(access, { writer: userId, reporters: [] }) ? "other" : "alone");
   const last = rows.at(-1);
   // Every row here still waits, so none is a picture somebody locked.
   const found = new Map((await findingsOf(rows.flatMap(({ kind, aiCallId }) => kind !== "link" && aiCallId ? aiCallId : []))).map(said => [said.callId, viewOf(said)]));
   return {
-    posts: after === null && (show === "everything" || show === "posts") ? await hiddenQueue(access) : [],
-    owner: staff.job === "owner", now: systemClock.epochMs(), show, next: more && last ? last.at.toISOString() + "_" + last.id : null,
+    posts: withPosts ? await hiddenQueue(access) : [], flagged: withPosts ? await flaggedQueue(access) : { posts: [], floods: [], more: false },
+    owner: staff.job === "owner", locks: mayLockPosts(access.looks), now: systemClock.epochMs(), show, next: more && last ? last.at.toISOString() + "_" + last.id : null,
     rows: rows.map(({ id, kind, key, state, why, aiCallId, at, ownerId, owner, link }) => ({
       id, kind, name: owner.name, handle: owner.makerPage?.handle ?? null, since: at.toISOString(),
       picture: kind === "link" ? null : "/media/" + key, link: link && { title: link.title, url: link.url },
@@ -67,9 +78,10 @@ export const decideHeld: PressRun = async (access, { do: action, reason: said },
   const { userId } = access, id = params.id ?? "", { files } = locals.root;
   if (action === "keep-hidden" || action === "put-back") return decidePost(access, id, action === "keep-hidden");
   const reason = action === "keep-out" ? REFUSAL_REASONS.find(known => known === said) : null;
-  if (reason === undefined || action !== "show" && action !== "keep-out" && action !== "lock") return empty(400);
+  if (reason === undefined || action !== "show" && action !== "keep-out" && action !== "lock" && action !== "seen") return empty(400);
   const limit = await heldRows().limit(userId);
   if (!limit.allowed) return respond({ limited: limit.retryAfterSeconds });
   const press = pressOf(access);
+  if (action === "seen") return empty(STATUS[await keepSeen(id, press, new Date(systemClock.epochMs()))]);
   return empty(STATUS[await (action === "lock" ? lockHeld(id, press, files) : reason ? refuseHeld(id, reason, press, files) : showHeld(id, press, files))]);
 };

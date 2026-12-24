@@ -6,9 +6,11 @@ import { whole } from "../../../lib/whole.ts";
 import { heldAt, undoHold, undoStrike } from "../../accounts/accounts.ts";
 import { keepAppeal, LOOK_KINDS, ownOf, type AppealKind, type AppealState, type LookKind, type Whose } from "../../actions/actions.ts";
 import { calledByNobody } from "../../checks/checks.ts";
+import { wordsLocked } from "../../childsafety/childsafety.ts";
 import { gamesRepository, undoTakeDown } from "../../games/games.ts";
+import { waitsForCase } from "../../looks/looks.ts";
 import { undoRefusal, undoTakedown, WAITING } from "../../profiles/profiles.ts";
-import { appendRecord, blot, tell, type Press } from "../../record/record.ts";
+import { appendRecord, blot, tell, undoFlag, type Press } from "../../record/record.ts";
 import { undoHidden } from "../../reviews/reviews.ts";
 import { undoHiddenPost } from "../../talks/talks.ts";
 import { may, type Power } from "../jobs.ts";
@@ -177,10 +179,17 @@ const MOST = 50;
 type Reader = { id: string; owner: boolean };
 /** `postDecision` for a post `p`: it was hidden at the moment the ask names, and not again since. */
 const hiddenThen = Prisma.sql`floor(extract(epoch FROM p."hiddenAt") * 1000)::bigint::text = split_part(a."subjectId", '.', 2)`;
-/** The asks of these kinds that wait and whose decision still stands. Asks about oneself are for the others. */
+/**
+ * The asks of these kinds that wait and whose decision still stands. Asks about oneself are for the others. One about a post whose
+ * words the Owner has a case about, or is to get one about, waits unseen until they say it isn't harm, as the card shows the words. Whoever asked reads
+ * what they always do.
+ */
 const waitingSql = (kinds: readonly LookKind[], { id: viewer, owner }: Reader, at: Date) => Prisma.sql`
   FROM "Appeal" a JOIN "User" u ON u.id = a."userId" AND u.status = 'active'
-  WHERE a."decidedAt" IS NULL AND a."userId" <> ${viewer} AND a."subjectKind" = ANY(${[...kinds]}::text[]) AND CASE
+  WHERE a."decidedAt" IS NULL AND a."userId" <> ${viewer} AND a."subjectKind" = ANY(${[...kinds]}::text[])
+    AND NOT EXISTS (SELECT 1 FROM "ChildSafetyCase" c WHERE c."notHarmAt" IS NULL AND c.key = 'words/' || a."subjectKind" || '/' || split_part(a."subjectId", '.', 1) || '.txt')
+    AND NOT EXISTS (SELECT 1 FROM "AiLook" l WHERE l.kind = a."subjectKind" AND l."thingId" = split_part(a."subjectId", '.', 1) AND (l.scores -> 'harm') IS NOT NULL)
+    AND CASE
     WHEN a."subjectKind" = 'hold' THEN EXISTS (SELECT 1 FROM "AccountHold" h WHERE h.id = a."subjectId" AND h."liftedAt" IS NULL
       AND (h.until IS NULL OR h.until > ${at}) AND (${owner}::boolean OR h.reason <> 'child_safety'))
     WHEN a."subjectKind" = 'strike' THEN EXISTS (SELECT 1 FROM "AccountStrike" s WHERE s.id = a."subjectId" AND s."liftedAt" IS NULL AND s."fadesAt" > ${at}
@@ -269,9 +278,11 @@ async function undo(tx: Tx, kind: LookKind, subjectId: string, decision: Decisio
   else if (kind === "strike") await undoStrike(tx, id, { by, at });
   else if (kind === "page") await undoTakedown(tx, id, by, at);
   else if (kind === "game") await undoTakeDown(decision.subject.subjectId, !decision.wasOff, gamesRepository(prisma(), tx));
-  else if (kind === "review" || kind === "answer") await undoHidden(tx, kind, id);
-  else if (kind === "talk" || kind === "reply") await undoHiddenPost(tx, kind === "talk" ? { talkId: id } : { replyId: id });
-  else await undoRefusal(tx, id, by, at);
+  else if (isPost(kind)) {
+    if (kind === "review" || kind === "answer") await undoHidden(tx, kind, id);
+    else await undoHiddenPost(tx, kind === "talk" ? { talkId: id } : { replyId: id });
+    await undoFlag(tx, { kind, thingId: id }, decision.at, by, at);
+  } else await undoRefusal(tx, id, by, at);
 }
 
 /**
@@ -285,7 +296,9 @@ export const answerAppeal = (id: string, { staff, press }: { staff: Presser; pre
     // Deleting an account takes the account first and then what is on it, asks included. Both take turns there.
     if (!await stillOnStaff(tx, staff, ask.userId)) return "missing";
     await lock(tx, kind, ask.userId, ask.subjectId);
-    const at = now(), decision = await decisionOf(tx, kind, ask.subjectId, at);
+    const at = now(), post = postIn(ask.subjectId);
+    const locked = isPost(kind) && (await wordsLocked({ kind, id: post }, tx) || await waitsForCase({ kind, thingId: post }, tx));
+    const decision = locked ? null : await decisionOf(tx, kind, ask.subjectId, at);
     // Someone who could never have answered it learns nothing from one that is over.
     if (!decision) return may(staff.job, staff.ticks, await powerOver(tx, kind, ask.subjectId)) ? "changed" : "missing";
     const seat = await lookSeat(staff, decision, tx);

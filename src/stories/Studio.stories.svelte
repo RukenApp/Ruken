@@ -33,7 +33,7 @@
     change: { peoplePlayed: 18, newPlayers: 22, cameBack: null, timePerPlayerMs: 120000, newWishlists: 4 },
     daily: [110, 140, 165, 145, 180, 251, 195].map((people, i) => ({ day: "2027-02-0" + (i + 1), people })),
   };
-  const socialPost = { id: "abc", name: "Sam", madeAt: date, changedAt: date, hidden: false, mine: false };
+  const socialPost = { id: "abc", name: "Sam", madeAt: date, changedAt: date, hidden: false as const, mine: false };
   const review = { ...socialPost, stars: 4, words: "I love the windy cliffs. Could you add an easy mode?", photo: null,
     yes: 0, no: 0, voted: null, showsPlayed: true, playedSeconds: 900, fromPlaytest: false, tellAFriend: true };
   const answer = { ...socialPost, name: maker.name, words: "Thanks Sam! An easy mode is coming soon." };
@@ -117,7 +117,8 @@
 <Story asChild name="ReviewsRoom answering"><ReviewsRoom {...room} reviews={[fresh]} initial={fresh} /></Story>
 <Story asChild name="ReviewsRoom changing"><ReviewsRoom {...room} reviews={[answered]} initial={answered} /></Story>
 <Story asChild name="ReviewsRoom failed"><ReviewsRoom {...room} reviews={[fresh]} initial={fresh} failed /></Story>
-<Story asChild name="ReviewsRoom taken down"><ReviewsRoom {...room} reviews={[{ ...review, answer: { ...answer, hidden: true } }]} /></Story>
+<Story asChild name="ReviewsRoom taken down"><ReviewsRoom {...room} reviews={[{ ...review, answer: { ...answer, hidden: "down" } }]} /></Story>
+<Story asChild name="ReviewsRoom being checked"><ReviewsRoom {...room} reviews={[{ ...review, answer: { ...answer, hidden: "checking", words: "" } }]} /></Story>
 <Story asChild name="TalksRoom ready"><TalksRoom {...room} talks={[talk]} /></Story>
 <Story asChild name="TalksRoom empty"><TalksRoom {...room} talks={[]} /></Story>
 <Story asChild name="TalksRoom pinned"><TalksRoom {...room} talks={[{ ...talk, pinnedAt: date }]} /></Story>

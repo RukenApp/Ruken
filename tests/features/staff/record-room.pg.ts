@@ -191,6 +191,26 @@ it("saves nothing when the lines are no longer those on the screen", async () =>
   expect((await call(owner, { method: "POST", body: { ...save, count: 3 } })).status).toBe(200);
 });
 
+it("shows what our AI locked for harm to a child to the Owner alone, on the screen, in a search and in a file, and what a person locked to all who read the record", async () => {
+  const review = { room: "child_safety", action: "child_safety.lock", subjectKind: "review", subjectId: "lockedreview" }, photo = { ...review, subjectKind: "photo", subjectId: "lockedphoto" };
+  const line = (id: string, n: number, more: object) => ({ id, at: new Date(start + 10_800_000 + n * 1000), ...more });
+  await db.staffRecord.createMany({ data: [line("lock-ai", 0, { actor: "ai", aiCallId: "a-call", ...review }), line("lock-late", 1, { actor: "system", ...review }),
+    line("lock-person", 2, { actor: "person", actorId: "is-checker", job: "checker", ...photo })] as never });
+  const locks = (lines: { id: string }[]) => ids(lines as never).filter(id => id.startsWith("lock-"));
+  const all = ["lock-person", "lock-late", "lock-ai"], search = "it could harm a child";
+  for (const asked of [undefined, search]) expect(locks(await reach(owner, asked))).toEqual(all);
+  for (const person of [{ job: "lead" }, { job: "read_only" }, { job: "checker", ticks: ["record"], id: "ticked" }] as Person[]) {
+    const who = idOf(person);
+    for (const asked of [undefined, search]) expect(locks(await reach(person, asked)), who).toEqual(["lock-person"]);
+    for (const show of ["ai", "presses"]) expect(locks((await opened(person, "show=" + show)).lines), who + " " + show).toEqual(show === "ai" ? [] : ["lock-person"]);
+    // Nor in a file that starts or ends at one of them.
+    expect((await call(person, { method: "POST", body: { first: "lock-ai", last: "lock-ai", count: 1 } })).status, who).toBe(409);
+  }
+  expect((await call(owner, { method: "POST", body: { first: "lock-person", last: "lock-ai", count: 3 } })).status).toBe(200);
+  // The line itself is always written.
+  expect(await db.staffRecord.count({ where: { id: { in: all } } })).toBe(3);
+});
+
 it("shows that someone asked about harm to a child to the Owner alone, in the room, in more, in a search and in a file", async () => {
   const account = { subjectKind: "account", subjectId: "asker" }, hidden = ["child_safety.look_change", "child_safety.look_keep"], when = (n: number) => new Date(start + 7200_000 + n * 1000);
   await db.user.create({ data: { id: "asker", name: "Dana", email: "asker@example.test", makerPage: { create: { handle: "dana", name: "Dana" } } } });

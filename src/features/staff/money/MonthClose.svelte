@@ -31,7 +31,7 @@
   let { view, onback, onagain, sample }: { view: CloseView; onback?: () => void; /** Reads the page again. */ onagain: () => Promise<void>; sample?: Sample } = $props();
   const { locale } = getWords(), words = pickStaffWords(locale), desk = pickMoneyDeskWords(locale), w = desk.close, start = untrack(() => sample);
   let shown = $derived(view), asking = $state(!!start?.asking), saving = $state(start?.saving), says = $state(start?.says ?? ""), answering = $state(false), language = $state(false);
-  let toast = $state({ message: "", bad: false }), top: HTMLElement;
+  let toast = $state({ message: "", bad: false }), top = $state<HTMLElement>();
   const month = $derived(shown.month), check = $derived(month?.check);
   const money = (cents: number) => dollars(cents, locale), named = (one: string) => monthOf(one + "-15", locale), day = (one: string | null) => one ? dayOf(one, locale) : "";
   const byLine = ({ asked, yes, alone }: Closed) => alone ? w.byOne(yes ?? words.shell.left) : w.by(asked ?? words.shell.left, yes ?? words.shell.left);
@@ -41,10 +41,10 @@
   const why = $derived(month?.stop ? stops[month.stop]?.(month.month, month.from) ?? "" : "");
 
   function differs(one: MonthDifference) {
-    if (one.what === "late_payment" || one.what === "late_refund") return w.differ.fee(w.differ[one.what === "late_payment" ? "payment" : "refund"](one.id));
-    if (one.what === "sending") return w.differ.sending;
-    if (one.what === "held") return w.differ.balance(money(Math.abs(one.theirs - one.ours)));
     if (one.what === "more") return w.differ.more(one.count);
+    // These have one sum, and the rest have ours and theirs.
+    if ("cents" in one) return one.what === "sending" ? w.differ.sending : w.differ.fee(w.differ[one.what === "late_payment" ? "payment" : "refund"](one.id));
+    if (one.what === "held") return w.differ.balance(money(Math.abs(one.theirs - one.ours)));
     const { ours, theirs } = one, what = w.differ[one.what](one.id);
     return ours === null ? w.differ.theirs(what, money(theirs ?? 0)) : theirs === null ? w.differ.ours(what, money(ours)) : w.differ.amount(what, money(theirs), money(ours));
   }

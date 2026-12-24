@@ -384,6 +384,10 @@ it("the accounts country table is the only country list", () => {
   })).toEqual([]);
 });
 
+it("never uses AbortSignal.any, which the oldest browsers Ruken is built for don't have: waitOrLeave does the same", () => {
+  expect(sourceFiles.filter(path => /AbortSignal\s*\.\s*any\s*\(/.test(readFileSync(path, "utf8")))).toEqual([]);
+});
+
 it("imports UI components directly, never through the folder or index", () => {
   const wrong: string[] = [];
   for (const path of sourceFiles) {
@@ -495,6 +499,15 @@ it("stores a picture a person sends only from the two places that clean it", () 
     "src/features/childsafety/move.ts", "src/features/gamefiles/pull.ts", "src/features/games/fake-encoder.ts",
     "src/features/games/ladders.ts", "src/features/games/media.ts", "src/features/games/undo.ts", "src/features/profiles/editor.ts",
   ]);
+});
+
+it("every route that saves what people post writes down its look, and has it looked at", () => {
+  // Taking a review away saves no words.
+  const saves = files("src/routes").flatMap(path => [...readFileSync(path, "utf8")
+    .matchAll(/^.*\b(?:saveReview|answerReview|startTalk|editTalk|reply|editReply)\((?:review|talk)Repository\(.*$/gm)]
+    .filter(([line]) => !line.includes("params.slug, null)")).map(([line]) => [path, line.trim()] as const));
+  expect(saves).toHaveLength(8);
+  for (const [path, line] of saves) expect(line, path).toMatch(/\bandLook\(.*Repository\((?:undefined, ){1,2}(?:event\.locals\.|locals\.)?root\.looker\)/);
 });
 
 it("keeps SvelteKit's origin protection for form actions", () => {
@@ -648,6 +661,7 @@ it("classifies every repository and tracks adoption of the people rule", () => {
     gamefiles: "Game files only",
     games: "Maker credits remain visible",
     kit: "A person's own reports; makers' totals",
+    looks: "What the AI reads of a post, whoever limited whom",
     membership: "Own membership",
     money: "Own money by who shares it; staff by power; the split page has shares and no amounts",
     people: "Owns the rule",
@@ -692,6 +706,72 @@ it("keeps the video choice on device and the reverse block private", () => {
     if (path.startsWith("src/routes/") || path.endsWith(".svelte"))
       expect(source.includes("blockedMe"), path).toBe(false);
   }
+});
+
+/** Whether this gives a piece of SQL: Prisma's own `sql`, `join`, `raw` or `empty`, either side of a choice, one of several, what a function answers, or a name in `pieces`. */
+function isPiece(node: ts.Node | undefined, pieces: ReadonlySet<string>): boolean {
+  const is = (one: ts.Node | undefined) => isPiece(one, pieces);
+  if (!node) return false;
+  if (ts.isIdentifier(node)) return pieces.has(node.text);
+  if (ts.isTaggedTemplateExpression(node)) return /^(?:Prisma\.)?sql$/.test(node.tag.getText());
+  if (ts.isCallExpression(node)) return /^Prisma\.(?:sql|join|raw)$/.test(node.expression.getText()) || is(node.expression);
+  if (ts.isPropertyAccessExpression(node)) return node.getText() === "Prisma.empty" || is(node.expression);
+  if (ts.isElementAccessExpression(node) || ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isNonNullExpression(node)) return is(node.expression);
+  if (ts.isConditionalExpression(node)) return is(node.whenTrue) || is(node.whenFalse);
+  if (ts.isBinaryExpression(node)) return is(node.left) || is(node.right);
+  if (ts.isObjectLiteralExpression(node)) return node.properties.some(one => ts.isPropertyAssignment(one) && is(one.initializer));
+  if (ts.isArrowFunction(node) && !ts.isBlock(node.body)) return is(node.body);
+  if (!ts.isArrowFunction(node) && !ts.isFunctionExpression(node) && !ts.isFunctionDeclaration(node)) return false;
+  let gives = false;
+  (function visit(at: ts.Node) {
+    if (ts.isReturnStatement(at)) gives ||= is(at.expression);
+    else if (!ts.isFunctionLike(at)) ts.forEachChild(at, visit);
+  })(node.body!);
+  return gives;
+}
+/** The names a file gives to pieces of SQL. `known` holds those that other files give out, and one it loads counts too. */
+function piecesIn(file: ts.SourceFile, known: ReadonlySet<string> = new Set()): Set<string> {
+  const names = new Set<string>();
+  for (let before = -1; before < names.size;) {
+    before = names.size;
+    (function visit(node: ts.Node) {
+      if (ts.isImportSpecifier(node) && known.has((node.propertyName ?? node.name).text)) names.add(node.name.text);
+      if ((ts.isVariableDeclaration(node) || ts.isParameter(node)) && ts.isIdentifier(node.name) &&
+        (/^Prisma\.Sql$/.test(node.type?.getText() ?? "") || isPiece(node.initializer, names))) names.add(node.name.text);
+      if (ts.isFunctionDeclaration(node) && node.name && node.body && isPiece(node, names)) names.add(node.name.text);
+      ts.forEachChild(node, visit);
+    })(file);
+  }
+  return names;
+}
+/** The queries that take a piece of SQL for a value. Prisma puts pieces together only inside its own `sql`, and sends any other as text. */
+function piecesAsValues(file: ts.SourceFile, known?: ReadonlySet<string>): string[] {
+  const pieces = piecesIn(file, known), found: string[] = [];
+  (function visit(node: ts.Node) {
+    if (ts.isTaggedTemplateExpression(node) && /\.\$(?:queryRaw|executeRaw)$/.test(node.tag.getText()) && ts.isTemplateExpression(node.template))
+      for (const { expression } of node.template.templateSpans) if (isPiece(expression, pieces)) found.push(expression.getText());
+    ts.forEachChild(node, visit);
+  })(file);
+  return found;
+}
+it("puts pieces of SQL together only inside Prisma's own sql", () => {
+  // Only a file that names Prisma can make one, and only a file that asks in SQL can use one wrongly.
+  const sources = files("src", /\.ts$/).map(path => ({ path, source: readFileSync(path, "utf8") }));
+  const known = new Set(sources.filter(({ source }) => source.includes("Prisma.")).flatMap(({ path, source }) => {
+    const file = parse(path, source), names = piecesIn(file);
+    return file.statements.flatMap(one => !ts.canHaveModifiers(one) || !ts.getModifiers(one)?.some(({ kind }) => kind === ts.SyntaxKind.ExportKeyword) ? []
+      : ts.isVariableStatement(one) ? one.declarationList.declarations.map(({ name }) => name.getText()) : ts.isFunctionDeclaration(one) && one.name ? [one.name.text] : []).filter(name => names.has(name));
+  }));
+  expect(known.has("OF_NOW")).toBe(true);
+  for (const { path, source } of sources) if (/\$(?:queryRaw|executeRaw)/.test(source)) expect(piecesAsValues(parse(path, source), known), path).toEqual([]);
+
+  const wrong = (source: string, given: string[] = []) => piecesAsValues(parse("src/features/money/store/one.ts", source), new Set(given));
+  expect(wrong("const OLD = Prisma.sql`x`; db.$queryRaw<Row[]>`SELECT 1 WHERE ${OLD}`")).toEqual(["OLD"]);
+  expect(wrong("const TABLE: Of = {\n a: Prisma.sql`x` }; tx.$executeRaw`SELECT 1 FROM ${TABLE[kind]}`")).toEqual(["TABLE[kind]"]);
+  expect(wrong('import { OF_NOW as now } from "./months.ts"; db.$queryRaw`SELECT 1 WHERE ${now} AND id = ${id}`', ["OF_NOW"])).toEqual(["now"]);
+  expect(wrong("const at = (month: Month) => Prisma.sql`x`; db.$queryRaw`SELECT 1 WHERE ${at(month)} AND ${Prisma.join(ids)} AND ${on ? Prisma.sql`y` : Prisma.empty}`")).toHaveLength(3);
+  expect(wrong("function at(column: Prisma.Sql) { return Prisma.sql`x`; } db.$queryRaw`SELECT 1 WHERE ${at(b)}`")).toEqual(["at(b)"]);
+  expect(wrong("const OLD = Prisma.sql`x`; db.$queryRaw(Prisma.sql`SELECT 1 WHERE ${OLD} AND id = ${id}`); db.$queryRaw`SELECT ${`${id}`}, ${ids.join()}`")).toEqual([]);
 });
 
 it("keeps the record directly above the shell, with only library dependencies", () => {
@@ -739,6 +819,7 @@ describe("the store, the kit and the money", () => {
   }
 
   it("each imports only the features named for it", () => {
+    // Money asks the people rule whom a maker may ask to share, and who can open the page that shows the shares.
     const may = { kit: "shell|record|accounts|games|play|actions|kit", store: "record|accounts|membership|games|play|actions|kit|store", money: "record|accounts|membership|people|games|play|store|money" };
     const strays = (name: keyof typeof may) => ([path, source]: Source) => imports(path, source).map(to => target(path, to) ?? "src/lib/")
       .filter(to => !new RegExp(`^src/(?:lib|features/(?:${may[name]}))/`).test(to)).map(to => `${path} -> ${to}`);
@@ -748,7 +829,7 @@ describe("the store, the kit and the money", () => {
       [[kit, from("../play/play.ts")], [kit, from("../shell/consent.ts")], [kit, from("../../lib/clock.ts")]]);
     proves(strays("store"), [[players, from("../checks/checks.ts")], [players, 'export { one } from "../staff/staff.ts";'], [players, from("../../routes/make/studio.server.ts")]],
       [[players, from("../kit/kit.ts")], [players, from("../membership/membership.ts")]]);
-    proves(strays("money"), [[payday, from("../staff/staff.ts")], [payday, from("../kit/kit.ts")]], [[payday, from("../store/store.ts")], [payday, 'import { z } from "zod";']]);
+    proves(strays("money"), [[payday, from("../staff/staff.ts")], [payday, from("../kit/kit.ts")]], [[payday, from("../store/store.ts")], [payday, from("../people/people.ts")], [payday, 'import { z } from "zod";']]);
   });
 
   /** The functions that may read a draft, as `path name`: all for the maker, staff or the purge. A unit that writes one adds it here. */

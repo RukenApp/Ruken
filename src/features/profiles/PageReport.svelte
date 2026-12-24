@@ -4,7 +4,7 @@
   import { changeLimit } from "../people/people.browser.ts";
   import { afterReport } from "./report-send.ts";
   import { onDestroy, onMount } from "svelte";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { waitOrLeave } from "../../lib/machines/budget.ts";
   import Button from "../../lib/ui/Button.svelte";
   import Card from "../../lib/ui/Card.svelte";
   import ReportCard from "../../lib/ui/ReportCard.svelte";
@@ -46,7 +46,7 @@
     const reason = codes.find(code => labels[code] === picked);
     try {
       const response = await fetch(`/api/pages/${profile.handle}/report`, {
-        method, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(WAIT_BUDGET_MS)]),
+        method, signal: waitOrLeave(controller.signal),
         ...(method === "POST" && { headers: { "content-type": "application/json" },
           body: JSON.stringify({ reason, note: reason === "other" ? other : null }) }),
       });
