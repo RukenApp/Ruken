@@ -1,6 +1,7 @@
 import { systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
+import { whole } from "../../../lib/whole.ts";
 import { heldAt } from "../../accounts/accounts.ts";
 import { asksForNote, type Fix } from "../../checks/checks.ts";
 import { lockedAmong } from "../../childsafety/childsafety.ts";
@@ -117,12 +118,12 @@ async function writtenIn(lines: RecordLine[]): Promise<Map<string, Written>> {
     if (kind === "review" && review?.words) return [[id, { about: { kind, game: review.game.name, stars: review.stars, words: review.words }, post: review, over: [], makerId: review.game.makerUserId }]];
     if (kind === "answer" && review?.answer) return [[id, { about: { kind, game: review.game.name, words: review.answer.words }, post: review.answer, over: [review], makerId: review.game.makerUserId }]];
     if (kind === "talk" && talk) return [[id, { about: { kind, game: talk.game.name, title: talk.title, words: talk.body ?? "" }, post: talk, over: [], makerId: talk.game.makerUserId }]];
-    if (kind === "reply" && reply) return [[id, { about: { kind, game: reply.talk.game.name, words: reply.words }, post: reply, over: [reply.talk, ...reply.parent ? [reply.parent] : []], makerId: reply.talk.game.makerUserId }]];
+    if (kind === "reply" && whole(reply, "talk")) return [[id, { about: { kind, game: reply.talk.game.name, words: reply.words }, post: reply, over: [reply.talk, ...reply.parent ? [reply.parent] : []], makerId: reply.talk.game.makerUserId }]];
     return [];
   }));
 }
 /** It says what it said when the call was made, and everyone who wrote it or what it is under is still here. */
-const asItWas = ({ post, over }: Written, { at }: RecordLine) => post.changedAt.toISOString() <= at && [post, ...over].every(({ user }) => user.status === "active");
+const asItWas = ({ post, over }: Written, { at }: RecordLine) => post.changedAt.toISOString() <= at && [post, ...over].every(row => whole(row, "user") && row.user.status === "active");
 
 /**
  * What each of these calls was about, when there is no case to open: the words, or the page a picture is still on. Nothing
@@ -144,9 +145,9 @@ export async function thingsOf(lines: RecordLine[]): Promise<Map<string, { post:
     const { id, subjectId } = line, post = written.get(id), message = messages.find(one => one.id === subjectId), check = checks.find(one => one.id === subjectId);
     if (locked.has(subjectId!) || check && locked.has(check.key)) return [];
     if (post) return asItWas(post, line) ? [[id, { post: post.about }]] : [];
-    if (message) return [[id, { post: { kind: "message", game: message.thread.game.name, words: message.words } }]];
+    if (whole(message, "thread")) return [[id, { post: { kind: "message", game: message.thread.game.name, words: message.words } }]];
     // Checked again since: the call was about something else.
-    if (check?.decidedAt?.toISOString() !== line.at) return [];
+    if (!whole(check, "owner") || check.decidedAt?.toISOString() !== line.at) return [];
     const link = links.find(one => check.kind === "link" && one.id === check.key), page = check.owner.makerPage;
     if (link) return [[id, { post: { kind: "link", title: link.title, words: link.url } }]];
     return check.state === "shown" && page?.listed && [page.photoKey, page.extra?.bannerKey].includes(check.key) ? [[id, { page: "/@" + page.handle }]] : [];

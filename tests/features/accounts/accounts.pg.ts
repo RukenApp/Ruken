@@ -76,7 +76,7 @@ it("refuses the same when a request skips the page, and gives that browser no co
     return response.json();
   };
   expect(await join({ region: "QC" })).toEqual({ outcome: "too-young" });
-  expect(await join({})).toEqual({ outcome: "failed" });
+  expect(await join({})).toEqual({ outcome: "noprovince" });
   await nothingKept();
 });
 

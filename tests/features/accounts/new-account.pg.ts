@@ -196,24 +196,25 @@ describe("an account that isn't new", () => {
   });
 
   it("is looked for in every column that holds an id the database doesn't check, so one added later is thought about here", async () => {
-    // An id an outside service made, or the id of an AI call, names no account, so those columns are left out.
+    // An id an outside service made, or the id of an AI call, names no account, so those columns are left out. `hid` and `said` only end like an id.
     const loose = await db.$queryRaw<{ name: string }[]>`
       SELECT c.table_name || '.' || c.column_name AS name FROM information_schema.columns c
       WHERE c.table_schema = current_schema() AND c.column_name ~ '([iI]ds?|[bB]y)$' AND c.column_name !~* 'provider|stripe|transaction|aiCall|delivery'
-        AND NOT (c.column_name = 'id') AND NOT EXISTS (SELECT 1 FROM pg_constraint k JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = ANY (k.conkey)
+        AND c.column_name NOT IN ('id', 'hid', 'said') AND NOT EXISTS (SELECT 1 FROM pg_constraint k JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = ANY (k.conkey)
           WHERE k.contype = 'f' AND k.conrelid = format('%I', c.table_name)::regclass AND a.attname = c.column_name)`;
     // These can name someone who only joined, and `removeNewAccount` asks for each. A credential's own id goes with its account.
     const asked = ["Account.accountId", "AiCall.subjectId", "ChildSafetyCase.uploaderId", "StaffAsk.subjectId", "StaffNote.subjectId", "StaffRecord.subjectId"];
     // These name staff, who pressed something. A staff account has a row that keeps it.
     const staff = [
-      "AccountHold.liftedById", "AccountHold.madeById", "AccountStrike.givenById", "AccountStrike.liftedById", "AiBudget.changedById", "AiCall.askedById",
+      "AccountHold.liftedById", "AccountHold.madeById", "AccountStrike.givenById", "AccountStrike.liftedById", "AiBudget.changedById", "AiCall.askedById", "AiFlag.decidedById",
       "AiSpotCheck.checkedById", "Appeal.decidedById", "Appeal.firstCallById", "ChildSafetyCase.lockedById", "ChildSafetyCase.notHarmById",
       "ChildSafetyCase.reportedById", "HeldPost.decidedById", "MediaCheck.decidedById", "PageTakedown.byId", "PageTakedown.liftedById", "StaffAsk.answeredById",
       "StaffAsk.askedById", "StaffAway.coverId", "StaffHowTo.changedById", "StaffHowToSuggestion.decidedById", "StaffLookOver.byId", "StaffMember.addedById",
       "StaffNote.byId", "StaffRecord.actorId", "StaffSwitch.byId", "StaffTick.givenById",
     ];
     // These name something else: a game, a theme, a post, a checkout, a session, or what someone's appeal is about, which names them by a key.
-    const others = ["Appeal.subjectId", "ChildSafetyCase.subjectId", "Game.publicId", "GitHubInstallation.installationId", "HeldPost.postId",
+    // What the AI looked at can be an account's own name or photo. That row also says whose it is, which the database checks.
+    const others = ["AiFlag.thingId", "AiLook.thingId", "Appeal.subjectId", "ChildSafetyCase.subjectId", "Game.publicId", "GitHubInstallation.installationId", "HeldPost.postId",
       "MakerPage.themeId", "MembershipStart.checkoutIntentId", "StaffLookOver.recordId", "StaffSession.memberSessionId", "StripeFeeRow.incurredBy"];
     expect(loose.map(({ name }) => name).sort()).toEqual([...asked, ...staff, ...others].sort());
   });

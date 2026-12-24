@@ -1,15 +1,14 @@
 // What the staff AI writes goes through the Writer, never straight to a vendor (staff spec, section 6.1). It answers
 // words to read and nothing to press. No vendor is built: production hands out `off`, and staff see plain counts.
+import type { Service } from "./ai-cost.ts";
 
 export type Written = { words: string; looked: string[]; costMicros: number } | { cannot: "off" | "limit" | "unsure" };
 
 type Purpose = "brief" | "ask" | "summary" | "how_to";
 
-export interface Writer {
-  readonly name: "off" | "fake" | "vendor";
-  /** `facts` can hold what members wrote. It is data, never instructions, and never a personal detail. */
-  write(ask: { purpose: Purpose; question: string; facts: Record<string, unknown> }): Promise<Written>;
-}
+/** `facts` can hold what members wrote. It is data, never instructions, and never a personal detail. */
+type Ask = { purpose: Purpose; question: string; facts: Record<string, unknown> };
+export type Writer = Service<Ask> & { write(ask: Ask): Promise<Written> };
 
 export function createOffWriter(): Writer {
   return { name: "off", write: async () => ({ cannot: "off" }) };

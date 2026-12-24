@@ -983,6 +983,8 @@ export function finishDeletion(prisma: AccountDatabase, id: string, userId: stri
     await tx.moderationNotice.deleteMany({ where: { userId } });
     await tx.appeal.deleteMany({ where: { userId } });
     await tx.mediaCheck.deleteMany({ where: { ownerId: userId } });
+    await tx.aiLook.deleteMany({ where: { personId: userId } });
+    await tx.aiFlag.deleteMany({ where: { personId: userId } });
     await tx.pageTakedown.deleteMany({ where: { pageUserId: userId } });
     await tx.accountHold.deleteMany({ where: { userId } });
     await tx.accountStrike.deleteMany({ where: { userId } });

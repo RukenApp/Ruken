@@ -87,7 +87,7 @@ it("tells only the Owner about the last day's sign-ins and lock-outs", async () 
   const now = Date.now(), at = (ago: number) => new Date(now - ago).toISOString();
   await db.staffRecord.createMany({ data: [line("lead", "sign_in", now - HOUR), line("lead", "sign_in", now - 5 * HOUR), line("help", "sign_in", now - 25 * HOUR),
     line("checker", "sign_in.wrong_code", now - HOUR), line("checker", "sign_in.locked", now - 2 * HOUR)] });
-  expect((await desk()).watch).toEqual({ signIns: [{ name: "lead", at: [at(HOUR), at(5 * HOUR)] }], locked: [{ name: "checker", at: at(2 * HOUR) }], looks: [] });
+  expect((await desk()).watch).toEqual({ stopped: [], signIns: [{ name: "lead", at: [at(HOUR), at(5 * HOUR)] }], locked: [{ name: "checker", at: at(2 * HOUR) }], looks: [] });
   for (const job of ["lead", "checker", "help"] as const) expect((await desk(job)).watch, job).toBeNull();
 });
 

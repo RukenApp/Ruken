@@ -27,8 +27,7 @@ const viewOf = (bytes: Uint8Array) => new DataView(bytes.buffer, bytes.byteOffse
 const nameAt = (bytes: Uint8Array, at: number, length = 4) => String.fromCharCode(...bytes.subarray(at, at + length));
 
 /** Which way up a picture goes, 2 to 8, from its Exif data. 0 when it is the right way up or the data doesn't say. */
-function turnOf(data: Uint8Array): number {
-  const tiff = nameAt(data, 0, 5) === "Exif\0" ? data.subarray(6) : data;
+function turnOf(tiff: Uint8Array): number {
   if (tiff.length < 8) return 0;
   const view = viewOf(tiff), order = view.getUint16(0), little = order === 0x4949;
   if (!little && order !== 0x4d4d || view.getUint16(2, little) !== 42) return 0;
@@ -57,6 +56,9 @@ function pixelsEnd(bytes: Uint8Array, from: number): number {
   }
   return bytes.length;
 }
+
+/** The most pieces a JPEG's colour profile can have: its count is one byte. Any after these are blank, so none are gathered. */
+const MOST_PIECES = 255;
 
 /** A piece of a JPEG's colour profile: its place in the row, how many pieces the row has, and where it lies in the copy. */
 type Piece = { place: number; count: number; at: number; end: number };
@@ -115,9 +117,11 @@ function cleanJpeg(bytes: Uint8Array, copy: Copy): boolean {
       else if (code === 0xee && name.startsWith("Adobe") && data.length >= 12) add(copy, [0xff, code, 0, 14, ...data.subarray(0, 12)]);
       else if (code === 0xe2 && name === "ICC_PROFILE\0" && data.length >= 14) {
         add(copy, bytes.subarray(at, end));
-        colours.push({ place: view.getUint8(at + 16), count: view.getUint8(at + 17), at: copy.size - data.length + 14, end: copy.size });
+        const piece = { place: view.getUint8(at + 16), count: view.getUint8(at + 17), at: copy.size - data.length + 14, end: copy.size };
+        if (colours.length < MOST_PIECES) colours.push(piece);
+        else copy.out.fill(0, piece.at, piece.end);
       } else if (code === 0xe1 && name.startsWith("Exif\0") && !turned) {
-        const turn = turnOf(data);
+        const turn = turnOf(data.subarray(6));
         if (turn) add(copy, [0xff, code, 0, 34, 0x45, 0x78, 0x69, 0x66, 0, 0, ...turnData(turn)]);
         turned = true;
       }
@@ -171,18 +175,19 @@ function pngColours(data: Uint8Array): Uint8Array | null {
   return clean;
 }
 
+/**
+ * A file that stops early, but not inside its pixels, gets the end it lacks: screens show it whole. One that stops inside
+ * them is refused, because screens draw what is left of it another way once it has an end.
+ */
 function cleanPng(bytes: Uint8Array, copy: Copy): boolean {
   const view = viewOf(bytes);
   let drawn = false, turned = false, coloured = false;
   add(copy, bytes.subarray(0, 8));
-  for (let at = 8; at + 12 <= bytes.length;) {
+  for (let at = 8; at + 8 <= bytes.length;) {
     const length = view.getUint32(at), name = nameAt(bytes, at + 4), end = at + 12 + length;
-    if (end > bytes.length || (at === 8) !== (name === "IHDR") || at === 8 && length !== 13) return false;
-    if (name === "IEND") {
-      if (length) return false;
-      add(copy, bytes.subarray(at, end));
-      return drawn;
-    }
+    if ((at === 8) !== (name === "IHDR") || at === 8 && length !== 13 || name === "IEND" && length) return false;
+    if (end > bytes.length && name === "IDAT") return false;
+    if (end > bytes.length || name === "IEND") break;
     if (PNG_PARTS.has(name)) add(copy, bytes.subarray(at, end));
     else if (name === "iCCP") {
       const colours = coloured ? null : pngColours(bytes.subarray(at + 8, end - 4));
@@ -199,14 +204,15 @@ function cleanPng(bytes: Uint8Array, copy: Copy): boolean {
     if (name === "IDAT") drawn = true;
     at = end;
   }
-  return false;
+  if (drawn) addPng(copy, "IEND", new Uint8Array());
+  return drawn;
 }
 
 /** Copies a WebP's parts, or those of one of its moving frames, and answers whether there was a picture among them. */
 function webpParts(bytes: Uint8Array, copy: Copy, from: number, end: number, inFrame = false): boolean {
   const view = viewOf(bytes);
   // Where the copy says what kinds of part it has. Only the longer kind of WebP does.
-  let flags = 0, drawn = false, turned = false;
+  let flags = 0, drawn = false, turns = false;
   for (let at = from; at < end;) {
     if (at + 8 > end) return false;
     const name = nameAt(bytes, at), length = view.getUint32(at + 4, true), next = at + 8 + length, start = copy.size;
@@ -220,6 +226,8 @@ function webpParts(bytes: Uint8Array, copy: Copy, from: number, end: number, inF
       if (at !== from || length !== 10) return false;
       add(copy, bytes.subarray(at, next));
       flags = start + 8;
+      // Without this mark no screen reads the turn, so adding it would turn the picture.
+      turns = !!(copy.out[flags]! & 0x08);
       copy.out[flags]! &= ~0x0c;
     } else if (!inFrame && name === "ANMF") {
       if (length < 16) return false;
@@ -227,13 +235,13 @@ function webpParts(bytes: Uint8Array, copy: Copy, from: number, end: number, inF
       if (!webpParts(bytes, copy, at + 24, next, true)) return false;
       viewOf(copy.out).setUint32(start + 4, copy.size - start - 8, true);
       drawn = true;
-    } else if (!inFrame && name === "EXIF" && flags && !turned) {
-      const turn = turnOf(bytes.subarray(at + 8, next));
+    } else if (!inFrame && name === "EXIF" && turns) {
+      const data = bytes.subarray(at + 8, next), turn = turnOf(nameAt(data, 0, 5) === "Exif\0" ? data.subarray(6) : data);
       if (turn) {
         add(copy, [0x45, 0x58, 0x49, 0x46, 26, 0, 0, 0, ...turnData(turn)]);
         copy.out[flags]! |= 0x08;
       }
-      turned = true;
+      turns = false;
     }
     if (copy.size % 2) add(copy, [0]);
     at = next + length % 2;
@@ -251,8 +259,8 @@ function cleanWebp(bytes: Uint8Array, copy: Copy): boolean {
 }
 
 /**
- * The picture with nothing in it but the picture, or null when it isn't a JPEG with pixels, or a whole PNG or WebP, that can
- * be read part by part. The file handed in is never changed, and cleaning a clean picture gives the same bytes.
+ * The picture with nothing in it but the picture, or null when it isn't a JPEG or a PNG with pixels, or a whole WebP, that
+ * can be read part by part. The file handed in is never changed, and cleaning a clean picture gives the same bytes.
  */
 export function cleanPicture(bytes: Uint8Array): Uint8Array | null {
   const start = nameAt(bytes, 0, 12);
