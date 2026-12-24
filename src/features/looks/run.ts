@@ -42,7 +42,7 @@ async function lookAtRow({ looker, looks, files, clock, wait, until }: Run, row:
   const printOf = printWith(looks), now = () => new Date(clock.epochMs()), held = heldOn(row);
   // Possible harm to a child that we know of goes to the Owner, whatever became of the switch, the key or the post. No other row is taken while the looks are off.
   if (held) return handOn(row, held, files, now());
-  if (!how) return;
+  if (!how || looker.name === "off") return;
   const post = await read(row, clock);
   if (!post) return close(row, "skipped", now());
   const look = lookAt(post.thing, now()), print = printOf(JSON.stringify(look)), words = printOf(post.wrote);
