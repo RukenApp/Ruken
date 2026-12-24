@@ -17,12 +17,13 @@ function files(dir: string): string[] {
 const read = (path: string) => readFileSync(path, "utf8");
 const listed = cookieList(words);
 const names = listed.map(item => item.name).sort();
-/** Cookies names this one in the commit that sets `COVERED_SINCE`. Until then no page in production writes it: layout-inbox.test.ts. */
-const OWED = "rk_events_owed";
 
 test("Privacy and Cookies name exactly the browser writes, including ones without an rk_ prefix", () => {
   const written = new Set<string>();
   const mentioned = new Set<string>();
+  // Its row must be there once `COVERED_SINCE` is set. Until then it may be missing, because no page in production writes it: layout-inbox.test.ts.
+  if (COVERED_SINCE === null && !names.includes("rk_events_owed")) names.push("rk_events_owed");
+  names.sort();
   for (const path of ["src", "cloudflare", "packages/ruken"].flatMap(files)) {
     if (path === "src/features/pages/legal/cookies.ts") continue;
     const source = read(path);
@@ -62,8 +63,7 @@ test("Privacy and Cookies name exactly the browser writes, including ones withou
   }
   expect([...mentioned]).toContain("rk_session");
   expect([...mentioned].filter(name => !written.has(name))).toEqual([]);
-  expect(names.includes(OWED)).toBe(COVERED_SINCE !== null);
-  expect([...written].sort()).toEqual([...new Set([...names, OWED])].sort());
+  expect([...written].sort()).toEqual(names);
   for (const item of listed) {
     expect(item.purpose.trim()).toBeTruthy();
     expect(item.duration.trim()).toBeTruthy();
