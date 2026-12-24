@@ -44,6 +44,11 @@ One line per journey: what a person does, and the test that proves it, written `
 - The health check, database silent: `tests/journeys/site/health.pw.ts` › `/health says failed with 503 within the budget when the database never answers`
 - The app opens with the database down: `tests/journeys/site/health.pw.ts` › `the app still opens while the database is down`
 
+## Trips to the database
+
+- What a page asks side by side goes over a few connections at once: `tests/lib/server/db.pg.ts` › `asks side by side over at most four connections, and closes them all when the request ends`
+- How many trips the feed and a game page make, signed out and signed in: `tests/routes/trips.pg.ts` › `the feed, %s` and `a game page, %s`
+
 ## Privacy and Cookies (slice 1)
 
 - Reading the Privacy page: `tests/journeys/legal.pw.ts` › `the Privacy page opens with its short version and names Sentry and PostHog`

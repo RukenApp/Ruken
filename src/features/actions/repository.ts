@@ -333,24 +333,25 @@ export async function markCounts(gameIds: readonly string[]) {
 
 export async function marksOf(viewerId: string | null, games: readonly { id: string }[]) {
   const gameIds = games.map(game => game.id);
-  const mine = viewerId ? await prisma().gameMark.findMany({
+  const [counts, mine] = await Promise.all([markCounts(gameIds), viewerId ? prisma().gameMark.findMany({
     where: { userId: viewerId, gameId: { in: gameIds } }, select: { gameId: true, kind: true },
-  }) : [];
-  return clipMarks(games, await markCounts(gameIds), mine);
+  }) : []]);
+  return clipMarks(games, counts, mine);
 }
 
 export async function friendLikesOf(viewerId: string | null, gameIds: readonly string[], clock = systemClock) {
   const likes = new Map<string, { faces: { name: string; photoKey: string | null }[]; more: number }>();
   if (!viewerId || !gameIds.length) return likes;
-  const rows = await prisma().gameMark.findMany({
+  const [{ muted }, rows] = await Promise.all([apartOf(viewerId), prisma().gameMark.findMany({
     where: { kind: "like", gameId: { in: [...gameIds] }, user: {
-      status: "active", ...notApart(viewerId), id: { notIn: [...(await apartOf(viewerId)).muted] },
+      status: "active", ...notApart(viewerId),
       makerPage: { listed: true }, followers: { some: { followerId: viewerId } }, follows: { some: { makerId: viewerId } },
     } },
-    select: { gameId: true, user: { select: { adultOn: true, makerPage: { select: { name: true, photoKey: true } } } } },
+    select: { gameId: true, userId: true, user: { select: { adultOn: true, makerPage: { select: { name: true, photoKey: true } } } } },
     orderBy: [{ madeAt: "desc" }, { id: "desc" }],
-  });
-  for (const { gameId, user } of rows) {
+  })]);
+  for (const { gameId, userId, user } of rows) {
+    if (muted.has(userId)) continue;
     const entry = likes.get(gameId) ?? { faces: [], more: 0 };
     const page = user.makerPage!;
     if (entry.faces.length === 3) entry.more++;
