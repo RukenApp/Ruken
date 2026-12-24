@@ -53,7 +53,7 @@ export async function storeOf(slug: string, viewer: Viewer | null, { payments, p
     rows: shown.map(extra => ({
       id: extra.id, code: extra.code, kind: extra.kind, name: extra.name, says: extra.says, priceCents: extra.priceCents, version: extra.version,
       picture: extra.pictureKey && "/media/" + extra.pictureKey, lastDay: extra.lastDay, owned: extra.owned, over: isOver(extra, now),
-      paying: paused ? null : extra.paying,
+      paying: paused ? null : extra.paying, pressed: extra.pressed,
     })),
   };
 }

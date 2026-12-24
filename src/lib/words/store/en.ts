@@ -26,6 +26,7 @@ export const words = {
     unsure: "We couldn't tell if that went through. Check again to finish it: you won't pay twice.", check: "Check again", checking: "Checking",
     askHelp: "Something went wrong with this payment. Ask Help.",
     changed: "This extra changed since you opened it. Check it before you pay.", gone: "This isn't in the store any more.",
+    older: "This extra changed after you started to pay. You pay the price from then.",
     test: "This is a test. Nobody pays.",
     signIn: (name: string) => `Then ${name} stays with your account. After you sign in, you go straight back to buying it.`,
     // Until real payments are in, a test card and a test wallet stand where Coinflow's own form will be.

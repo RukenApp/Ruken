@@ -17,16 +17,18 @@ import { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
-let database: TestDatabase, logged: PrismaClient, queries: string[] = [];
+/** Says each query it sends. */
+const logging = (connectionString: string) => new PrismaClient({ adapter: new PrismaPg({ connectionString }), log: [{ emit: "event", level: "query" }] });
+let database: TestDatabase, logged: ReturnType<typeof logging>, queries: string[] = [];
 const handle = databasePerRequest(() => logged as unknown as TestDatabase["prisma"], () => {});
-const inside = (work: () => Promise<void>) => handle({
+const inside = async (work: () => Promise<void>) => { await handle({
   event: {} as never,
   resolve: async () => { await work(); return new Response(); },
-});
+}); };
 beforeAll(async () => {
   database = await startTestDatabase();
   await seed(database.prisma as unknown as PrismaClient);
-  logged = new PrismaClient({ adapter: new PrismaPg({ connectionString: database.url }), log: [{ emit: "event", level: "query" }] });
+  logged = logging(database.url);
   logged.$on("query", ({ query }) => { queries.push(query); });
 }, 60000);
 afterAll(async () => { await logged?.$disconnect(); await database?.stop(); });
@@ -53,7 +55,7 @@ it("reads what a person can buy and has in one query, and nothing its maker took
   ]);
   expect(store.rows[0]).toEqual({
     id: storeId("seasontwo"), code: "season-2-pass", kind: "pass", name: "Season 2 pass", says: "Every level added this season, and a gold lily pad.",
-    priceCents: 499, version: 1, picture: "/media/pictures/teststore7/5eed000000000000.jpg", lastDay: "2099-12-31", owned: false, over: false, paying: null,
+    priceCents: 499, version: 1, picture: "/media/pictures/teststore7/5eed000000000000.jpg", lastDay: "2099-12-31", owned: false, over: false, paying: null, pressed: false,
   });
   const stranger = (await read(null))!;
   expect(stranger.step).toBe("sign-in");
@@ -78,6 +80,43 @@ it("shows a person the payment they started, also once the extra has left the st
     await database.prisma.gameExtra.update({ where: hats, data: { offAt: null } });
     await database.prisma.extraCheckout.delete({ where: { id: checkout } });
   }
+}));
+
+it("says when a press of Pay hasn't ended, to that person and for the version it was for", () => inside(async () => {
+  const hats = { gameId_code: { gameId: id, code: "party-hats" } }, { id: extraId } = await database.prisma.gameExtra.findUniqueOrThrow({ where: hats });
+  const { id: checkout } = await database.prisma.extraCheckout.create({ data: { userId: buyer, extraId, extraVersion: 1, priceCents: 199, provider: "fake",
+    state: "open", openedAt: new Date(clock.epochMs()) } });
+  const row = async (person: Viewer | null) => (await read(person))?.rows.find(row => row.code === "party-hats");
+  try {
+    expect(await row(viewer)).toMatchObject({ pressed: true, paying: null });
+    expect(await row(null)).toMatchObject({ pressed: false });
+    // A checkout for an older version never starts, so it can take nothing.
+    await database.prisma.gameExtra.update({ where: hats, data: { version: 2 } });
+    expect(await row(viewer)).toMatchObject({ pressed: false });
+  } finally {
+    await database.prisma.gameExtra.update({ where: hats, data: { version: 1 } });
+    await database.prisma.extraCheckout.delete({ where: { id: checkout } });
+  }
+}));
+
+it("tells the store what an age check that comes back to an extra said", () => inside(async () => {
+  await having({ ageRating: "age_18", contentMarks: ["gore"] }, async () => {
+    const unsure: Viewer = { ...viewer, ageVerified: false }, game = await gamePage(slug, unsure);
+    const back = async (person: Viewer, query = "?buy=frog-island&checked=1") => await storeLoad({
+      url: new URL("https://ruken.test/g/" + slug + "/store" + query), params: { slug }, parent: async () => ({ game, languages: ["en"] }),
+      locals: { viewer: person, root: { auth: { production: false } } },
+    } as never) as { store: { step: string }; result?: string };
+    const { id: attempt } = await database.prisma.ageCheckAttempt.create({ data: { userId: buyer, provider: "fake", providerSessionId: "back", tier: "face" } });
+    try {
+      expect(await back(unsure)).toMatchObject({ store: { step: "age-check" }, result: "waiting" });
+      await database.prisma.ageCheckAttempt.update({ where: { id: attempt }, data: { status: "failed" } });
+      expect(await back(unsure)).toMatchObject({ store: { step: "age-check" }, result: "failed" });
+      expect((await back(unsure, "?buy=frog-island")).result).toBeUndefined();
+      // Once it has passed there is nothing to say, and the extra can be bought.
+      const passed = await back(viewer);
+      expect([passed.store.step, passed.result]).toEqual(["card", undefined]);
+    } finally { await database.prisma.ageCheckAttempt.delete({ where: { id: attempt } }); }
+  });
 }));
 
 it("follows the game page's own age rule", () => inside(async () => {

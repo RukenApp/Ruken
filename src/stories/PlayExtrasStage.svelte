@@ -13,7 +13,7 @@
     panel?: "open" | "extras"; reads?: "loading" | "ready" | "failed"; rows?: Partial<Row>[]; offline?: boolean; state?: Store["state"];
   } = $props();
   const row = (one: Partial<Row>): Row => ({ id: one.name!, code: "frog-island", kind: "keep", name: "", says: "8 new levels", priceCents: 299, version: 1,
-    picture: shot, lastDay: null, owned: false, over: false, paying: null, ...one });
+    picture: shot, lastDay: null, owned: false, over: false, paying: null, pressed: false, ...one });
   const state = untrack(() => more.state ?? "open");
   const view = untrack(() => pageOf({ state, step: state === "open" ? "card" : "none", rows: rows.map(row) }, "Pixel Fern", w, "en"));
   const all = [view.pass, ...view.extras].filter(one => !!one);

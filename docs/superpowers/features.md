@@ -147,6 +147,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - `tests/journeys/feed.pw.ts` › `Back during route resolution reveals the shared game instead of Fresh`
 - `tests/journeys/feed.pw.ts` › `Back restores the visible clip after swiping through a shared game feed`
 - `tests/journeys/game-page.pw.ts` › `sign-in keeps the interrupted Play or Share destination`
+- `tests/journeys/age-check.pw.ts` › `the age check goes back to the game or the extra it was asked for, and nowhere else`
 - `tests/journeys/age-check.pw.ts` › `the waiting age check keeps keyboard focus across a poll and shows the result in place`
 
 ## Membership at $0 (slice 3)
@@ -607,12 +608,14 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 
 - `tests/journeys/store/buy.pw.ts` › `a member buys an extra once`
 - `tests/journeys/store/buy.pw.ts` › `a payment whose answer was lost is there after a reload, and is paid once`
+- `tests/journeys/store/buy.pw.ts` › `a payment goes on when Back leaves its page, and the extra is there`
+- `tests/journeys/store/buy.pw.ts` › `a second tab pays while the first one's press is on its way, and it is paid once`
 - `tests/journeys/store/buy.pw.ts` › `a declined card takes nothing and can be tried again`
 - `tests/journeys/store/buy.pw.ts` › `a signed-out person signs in and comes back to the store`
 - `tests/journeys/store/buy.pw.ts` › `an extra is bought with keys alone`
 - `tests/journeys/store/buy.pw.ts` › `an extra is bought with a gamepad`
-- Every state at the four layouts, a double press, a lost or refused answer, a new price, crypto on this device and by scan, the maker's test, and the age check's way back: the stories of `Games/Buy`, checked by `tests/stories/buy.pw.ts` and the catalogue.
-- The machine against its drawing: `tests/lib/machines/arrows.test.ts`. A payment that was started, as the store reads it: `tests/features/store/store.pg.ts`. Join's way back: `tests/features/membership/routes.test.ts`.
+- Every state at the four layouts, a double press, a lost or refused answer, a new price that is read slowly or not at all, Back, crypto on this device and by scan, the maker's test, and the age check's way back: the stories of `Games/Buy`, checked by `tests/stories/buy.pw.ts` and the catalogue.
+- The machine against its drawing: `tests/lib/machines/arrows.test.ts`. A payment that was started or pressed, as the store reads it, and what an age check that came back said: `tests/features/store/store.pg.ts`. Join's way back: `tests/features/membership/routes.test.ts` and `next.test.ts`.
 
 ### J. Leaving
 
