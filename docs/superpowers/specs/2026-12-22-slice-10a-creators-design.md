@@ -474,7 +474,7 @@ To go past 100, the owner raises the first two together. Past about 250, it also
 - **What nobody sent goes after 24 hours**, by the hourly sweep (`clearUnsent`): a draft whole, counted from when it was made, and of a new clip in the place of one sent back or failed only the new file, counted from when it was here. That post keeps its state and its words.
 - **A clip that is being looked at can be deleted too.** Its stills are kept until that look is over, as `keepTaken()` does for a maker's file, so harm in it still reaches the owner. The post stays `deleted` whatever the look says.
 - **A locked one can be deleted by its creator too**: it is gone for them, and the row of 3.2 keeps that they did.
-- **A clip under an open report can be deleted**, and the case closes by itself, except one whose report says it could harm a child. That one is locked, the creator sees it gone, and the owner answers. **Closing the account does the same**: the purge first locks every clip and stream with such a report that nobody has answered, and only then deletes (section 8.2).
+- **A clip under an open report can be deleted**, and the case closes by itself, except one whose report says it could harm a child. That one is locked in the same commit, by the lock that whoever calls `deletePost` hands it, the creator sees it gone, and the owner answers. **Closing the account does the same**: the purge first locks every clip and stream with such a report that nobody has answered, and only then deletes (section 8.2).
 - **Taking a clip down** needs one person with `reports`. It can be put back.
 
 ### 3.10 Reports

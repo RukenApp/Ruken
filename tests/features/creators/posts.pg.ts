@@ -4,6 +4,7 @@ import type { Viewer } from "../../../src/features/accounts/accounts.ts";
 import { CLIP_BYTES } from "../../../src/features/creators/limits.ts";
 import type { PostState, SeenPost } from "../../../src/features/creators/ports.ts";
 import { clearUnsent, countPost, deletePost, sendClip, startClip, takePosts } from "../../../src/features/creators/posts.ts";
+import type { LockPost } from "../../../src/features/creators/store/posts.ts";
 import { restLooks, setAiLimit, startAgain } from "../../../src/features/record/record.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { createFakeLooker, createOffLooker } from "../../../src/lib/server/looker.ts";
@@ -52,7 +53,9 @@ async function person(ageBand: Viewer["ageBand"] = "adult", adultOn: Date | null
 const start = (who: Viewer, change: Partial<{ game: string; bytes: number; type: string }> = {}, on = root) => inside(() => startClip(on, who, { game: slug, ...file, ...change }, clock));
 const send = (who: Viewer, id: string, says: string | null = null, on = root) => inside(() => sendClip(on, who, id, { says, send: true }, clock));
 const keep = (who: Viewer, id: string, says: string | null) => inside(() => sendClip(root, who, id, { says, send: false }, clock));
-const drop = (who: Viewer, id: string, on: Pick<AppRoot, "files"> = root) => inside(() => deletePost(on, who.userId, id, clock));
+/** Stands for what `childsafety` does to it (unit A7). */
+const lock: LockPost = async (tx, id, at) => { await tx.creatorPost.update({ where: { id }, data: { state: "locked", lockedAt: at } }); };
+const drop = (who: Viewer, id: string, on: Pick<AppRoot, "files"> = root, by = lock) => inside(() => deletePost(on, who.userId, id, by, clock));
 async function draft(who: Viewer): Promise<string> {
   const made = await start(who);
   if ("problem" in made) throw new Error("No draft: " + made.problem);
@@ -318,7 +321,7 @@ it("deletes a clip at once in every state, its words and its files, and what our
   }
 });
 
-it("leaves a locked one for its case, and one that may harm a child until it is locked", async () => {
+it("leaves a locked one for its case, and locks one that may harm a child before it goes", async () => {
   const who = await person(), locked = await sent(who, "waiting", "locked");
   expect(await drop(who, locked)).toBe(true);
   expect([await stateOf(locked), await db.lockedPostDeleted.count({ where: { postId: locked } }), files.keys()]).toEqual(["locked", 1, [`fan/${locked}/1/original.mp4`]]);
@@ -328,11 +331,20 @@ it("leaves a locked one for its case, and one that may harm a child until it is 
 
   const reported = await sent(who, "waiting", "shown"), before = files.keys();
   const { id } = await db.creatorReport.create({ data: { userId: (await person()).userId, postId: reported, reason: "child", madeAt: now(), changedAt: now() } });
-  expect(await drop(who, reported)).toBe(false);
-  expect([await stateOf(reported), files.keys()]).toEqual(["shown", before]);
-  await db.creatorReport.update({ where: { id }, data: { closedAt: now(), closedAs: "left_up" } });
+  // A lock that fails, or doesn't lock it, leaves it as it was.
+  for (const broken of [() => Promise.reject(new Error("No lock")), () => Promise.resolve()]) await expect(drop(who, reported, root, broken)).rejects.toThrow();
+  expect([await stateOf(reported), await db.lockedPostDeleted.count({ where: { postId: reported } }), files.keys()]).toEqual(["shown", 0, before]);
   expect(await drop(who, reported)).toBe(true);
-  expect(await db.creatorReport.findUnique({ where: { id } })).toMatchObject({ closedAs: "left_up" });
+  expect([await stateOf(reported), await db.lockedPostDeleted.count({ where: { postId: reported } }), files.keys()]).toEqual(["locked", 1, before]);
+  // The report waits for the Owner, and for its creator there is no such clip.
+  expect(await db.creatorReport.findUnique({ where: { id } })).toMatchObject({ closedAt: null });
+  expect(await drop(who, reported)).toBe(false);
+
+  // One that has its answer is no reason to lock.
+  const answered = await sent(who, "waiting", "shown"), reporter = await person();
+  await db.creatorReport.create({ data: { userId: reporter.userId, postId: answered, reason: "child", madeAt: now(), changedAt: now(), closedAt: now(), closedAs: "left_up" } });
+  expect(await drop(who, answered)).toBe(true);
+  expect(await stateOf(answered)).toBe("deleted");
 });
 
 it("is deleted for everybody when its files can't go yet, and comes after what holds the post", async () => {

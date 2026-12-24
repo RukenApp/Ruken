@@ -11,6 +11,8 @@ import type { NoClip } from "../posts.ts";
 import type { Why } from "../states.ts";
 
 type Tx = Prisma.TransactionClient;
+/** Locks a post as possible harm to a child, in the transaction it is given, which holds the post. Only `childsafety` has one, and it is above `creators`. */
+export type LockPost = (tx: Tx, postId: string, now: Date) => Promise<void>;
 /** Who posts, and whether somebody under 18 may. */
 type Poster = Pick<Viewer, "userId" | "ageBand"> & { young: boolean };
 
@@ -132,18 +134,18 @@ export const saveClip = (poster: Poster, postId: string, { says, send }: { says:
 
 /**
  * Deletes a clip of theirs, and says which of its files go: all, all but what our AI may still be looking at, or none, as its case needs them.
- * Null when there is nothing to delete, and also while somebody's report that it could harm a child has no answer: such a clip has to be
- * locked first, which `creators` can't do.
+ * Null when there is nothing to delete. One that somebody reported as possible harm to a child, with no answer yet, is locked first, and all
+ * of it or nothing is saved: the database refuses the row below for a clip that `lock` left unlocked.
  */
-export const dropOwn = (userId: string, postId: string, now: Date) => prisma().$transaction(async (tx): Promise<"all" | "but_look" | "none" | null> => {
+export const dropOwn = (userId: string, postId: string, lock: LockPost, now: Date) => prisma().$transaction(async (tx): Promise<"all" | "but_look" | "none" | null> => {
   const own = await holdOwn(tx, userId, postId);
   if (!own) return null;
-  if (own.state === "locked") {
+  const open = { postId, closedAt: null }, harm = own.state !== "locked" && await tx.creatorReport.count({ where: { ...open, reason: "child" } }) > 0;
+  if (harm) await lock(tx, postId, now);
+  if (harm || own.state === "locked") {
     await tx.lockedPostDeleted.create({ data: { postId, at: now } });
     return "none";
   }
-  const open = { postId, closedAt: null };
-  if (await tx.creatorReport.count({ where: { ...open, reason: "child" } })) return null;
   await tx.creatorPost.update({ where: { id: postId }, data: { state: "deleted" } });
   await tx.fanClip.update({ where: { postId }, data: { says: null } });
   await tx.creatorReport.updateMany({ where: open, data: { closedAt: now, closedAs: "gone" } });

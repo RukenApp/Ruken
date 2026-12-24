@@ -8,7 +8,7 @@ import { CLIP_BYTES, UNSENT_MS } from "./limits.ts";
 import { notBuilt } from "./not-built.ts";
 import type { PostCard, SeenPost } from "./ports.ts";
 import type { Asker } from "./states.ts";
-import { addDraft, addToDay, dropOwn, dropUnsent, saveClip, unsentSince } from "./store/posts.ts";
+import { addDraft, addToDay, dropOwn, dropUnsent, saveClip, unsentSince, type LockPost } from "./store/posts.ts";
 import { saveTaking, uploadsStopped } from "./store/settings.ts";
 
 // Posting a fan clip, and reading posts for a page. Unit A5, and B4 the reads.
@@ -60,10 +60,10 @@ async function dropFiles(files: FileStore, postId: string, keepLook: boolean) {
 /**
  * Deletes a clip of theirs at once: the row first, then its files. A locked one is gone for them and stays for its case. False when there is no
  * such clip of theirs. It asks no gate, so it works also once that is shut again. One that somebody reported as possible harm to a child, with
- * no answer yet, stays whole and answers false until whoever calls this can lock it first.
+ * no answer yet, is locked first by `lock`, in the same commit. Its creator hears the same true, and nothing of that.
  */
-export async function deletePost({ files }: Pick<AppRoot, "files">, userId: string, postId: string, clock: Clock = systemClock): Promise<boolean> {
-  const goes = await dropOwn(userId, postId, new Date(clock.epochMs()));
+export async function deletePost({ files }: Pick<AppRoot, "files">, userId: string, postId: string, lock: LockPost, clock: Clock = systemClock): Promise<boolean> {
+  const goes = await dropOwn(userId, postId, lock, new Date(clock.epochMs()));
   if (goes === "all" || goes === "but_look") try {
     await dropFiles(files, postId, goes === "but_look");
   } catch (error) {
