@@ -1,5 +1,5 @@
 <!-- What our AI found on one case, and what it would do (staff.html, the card with class ai on #review1 and #report1). It is
-     advice, so it holds no button. Reference: Xbox Game Pass tiles. -->
+     advice, so it holds no button. With nothing found it is one quiet line under the call, which is then a person's alone. Reference: Xbox Game Pass tiles. -->
 <script lang="ts">
   import Tile from "../../lib/ui/Tile.svelte";
   import { getWords } from "../../lib/ui/words.ts";
@@ -23,8 +23,6 @@
     const known: Record<string, string> = { ...staff.reasons, ...reasons };
     return "saw" in view && Object.hasOwn(known, view.saw) ? known[view.saw] : undefined;
   });
-  /** With nothing found, the card says that at once. */
-  const title = $derived("verdict" in view ? named ?? w.title : w.off);
 </script>
 
 {#snippet found()}
@@ -34,12 +32,15 @@
     {#if saw}<p><b>{w.saw}</b><br />{saw}</p>{/if}
     <p><b>{w.would}</b><br />{w[would][view.state === "unsure" ? "unsure" : view.verdict]}</p>
     <small>{w.advice}{#if would !== "looks"}{" " + w.from}{/if}</small>
-  {:else if view.state !== "none"}<p>{w.rests[view.state]}</p>{/if}
+  {/if}
 {/snippet}
 
-<div class="finding" class:flat data-ai={"verdict" in view || view.state === "none" ? view.state : "off"}>
-  {#if flat}<b>{title}</b>{@render found()}{:else}<Tile {title}>{@render found()}</Tile>{/if}
-</div>
+{#if "verdict" in view}
+  {@const title = named ?? w.title}
+  <div class="finding" class:flat data-ai={view.state}>
+    {#if flat}<b>{title}</b>{@render found()}{:else}<Tile {title}>{@render found()}</Tile>{/if}
+  </div>
+{:else}<p class="none" data-ai={view.state === "none" ? "none" : "off"}>{view.state === "none" ? w.off : w.rests[view.state]}</p>{/if}
 
 <style>
   .finding { display: grid; gap: var(--space-2); min-width: 0; }
@@ -47,6 +48,8 @@
   .flat { padding: var(--space-3); border-radius: var(--radius-box); background: var(--felt); }
   .sure { justify-self: start; padding: var(--space-2) var(--space-3); border-radius: var(--radius-chip); background: var(--felt-deep); color: var(--pay-light); font: var(--weight-strong) var(--text-sm) / 1 var(--font-text); }
   p { margin: 0; }
+  /* Last in the column, whatever stands there. */
+  .none { order: 1; color: var(--sage); font-size: var(--text-sm); line-height: var(--line-text); }
   b { font-weight: var(--weight-strong); }
   small { font-size: var(--text-sm); color: var(--sage); }
 </style>

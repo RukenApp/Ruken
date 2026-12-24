@@ -60,13 +60,13 @@ test("a different person looks again", async ({ page }, info) => {
     await expect(one).toContainText("so your answer is the last one.");
     await pageHasSettled(page);
     await checkPage(page);
-    const opener = one.getByRole("button", { name: "Change the call" }), card = page.getByRole("dialog", { name: "Change the first call?" });
+    const opener = one.getByRole("button", { name: "Lift the suspension" }), card = page.getByRole("dialog", { name: "Change the first call?" });
     await opener.focus();
     await expect(opener).toBeInViewport({ ratio: 1 });
     await page.keyboard.press("Enter");
     await pageHasSettled(page, "dialog[open]");
     await checkPage(page);
-    const change = card.getByRole("button", { name: "Change the call" });
+    const change = card.getByRole("button", { name: "Lift the suspension" });
     await change.focus();
     await page.keyboard.press("Enter");
     await expect(card.getByRole("alert")).toHaveText("Say why first.");

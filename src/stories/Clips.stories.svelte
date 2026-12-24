@@ -8,7 +8,7 @@
   import SongChip from "../lib/ui/SongChip.svelte";
   import Scene from "./Scene.svelte";
   import Stage from "./Stage.svelte";
-  import tall from "./clips/tall.mp4";
+  import tall from "./clips/ladder/tall/240.mp4";
   import wide from "./clips/wide.mp4";
   import widePoster from "./clips/ladder/wide/poster.jpg";
   import tallPoster from "./clips/ladder/tall/poster.jpg";

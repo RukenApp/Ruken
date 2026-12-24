@@ -1,5 +1,5 @@
 <!-- Asks to look again (staff.html #review1.appeal, "What the maker says" and "First no"): what the person says, what was
-     decided and by whom, then Change the call or Keep the call. Reference: Xbox Game Pass's one card with one main action. -->
+     decided and by whom, the way to the thing it is about, then a button for each answer that names what it does. Reference: Xbox Game Pass's one card with one main action. -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
@@ -46,6 +46,9 @@
   const shown = ({ kind, shown }: LookRow) => kind === "photo" || kind === "banner" ? w.noPicture
     : kind === "hold" ? shown ? w.until(dayOf(shown, locale)) : w.forGood
     : kind === "strike" ? shown ? w.wasUntil(dayOf(shown, locale)) : w.warning : shown;
+  /** The names of the two answers: what each does to this one. One its owner had taken off themselves only stops being kept down. */
+  const go = ({ kind, shown, wasOff }: LookRow) => wasOff ? w.go.off : kind === "hold" && !shown ? w.go.closed
+    : kind === "photo" || kind === "banner" ? w.go.picture : kind === "page" || kind === "game" || kind === "link" || kind === "strike" || kind === "hold" ? w.go[kind] : w.go.post;
   /** What a changed call does that its button doesn't say. */
   const does = ({ kind, shown, wasOff, strike }: LookRow) => wasOff ? w.stillOff : kind === "game" ? w.gameToo : kind === "strike" ? w.strikeGone
     : kind !== "hold" ? "" : (shown ? w.opens : w.numberToo) + (strike ? " " + w.strikeToo : "");
@@ -86,7 +89,8 @@
 </script>
 
 <KeepClear />
-<StaffPage title={w.title} room="reports" back="/staff/reports" phase={rows.length ? "ready" : "empty"} {onback} blocked={!!open}>
+<StaffPage title={words.reports} room="reports" back="/staff/reports" phase={rows.length ? "ready" : "empty"} {onback} blocked={!!open}>
+  <h1>{w.title}</h1>
   <p>{w.line}</p>
   {#if said}<p role="status" tabindex="-1" bind:this={news}>{said}</p>{/if}
   <div class="list" bind:this={list}>
@@ -104,30 +108,32 @@
           {#if row.seat === "first"}<p class="hint">{w.yours}</p>
           {:else}
             {#if row.first.names.length}<p class="hint">{row.seat === "alone" ? w.solo : w.last(firsts(row))}</p>{/if}
-            <Button wide data-go="change" onclick={() => open = { row, go: "change" }}>{w.change}</Button>
-            <Button wide variant="quiet" data-go="keep" onclick={() => open = { row, go: "keep" }}>{w.keep}</Button>
           {/if}
           <div>
-            {#if row.handle}<Row icon="you" title={words.pageCase.visitor} line={shell.address(row.handle)} href={"/staff/reports/page/" + row.handle} />{/if}
+            {#if row.handle}<Row icon="you" title={words.pageCase.page} line={shell.address(row.handle)} href={"/staff/reports/page/" + row.handle} />{/if}
             {#if accountAddress(row.who.id)}<Row icon="you" title={words.safety.open} href={accountAddress(row.who.id)} />{/if}
           </div>
+          {#if row.seat !== "first"}
+            <Button wide data-go="change" onclick={() => open = { row, go: "change" }}>{go(row).change}</Button>
+            <Button wide variant="quiet" data-go="keep" onclick={() => open = { row, go: "keep" }}>{go(row).keep}</Button>
+          {/if}
         </Tile>
       </article>
     {:else}<EmptyState icon="check" title={w.none} />{/each}
   </div>
 </StaffPage>
 {#if open}
-  {@const { row, go } = open}
-  <Card open scrolls beside look="solid" title={row.seat === "alone" ? shell.sure : go === "change" ? w.changing : w.keeping} busy={saving} holdsWords={!!typed.trim()}
+  {@const { row, go: answer } = open}
+  <Card open scrolls beside look="solid" title={row.seat === "alone" ? shell.sure : answer === "change" ? w.changing : w.keeping} busy={saving} holdsWords={!!typed.trim()}
     onlanguage={() => language = true} onclose={close}>
     <p>{kind(row)} · {who(row.who.name)}</p>
-    {#if go === "change" && does(row)}<p>{does(row)}</p>{/if}
-    {#if go === "change" && row.kind === "game"}<p>{w.gameLost}</p>{/if}
+    {#if answer === "change" && does(row)}<p>{does(row)}</p>{/if}
+    {#if answer === "change" && row.kind === "game"}<p>{w.gameLost}</p>{/if}
     <TextArea label={w.say} most={LOOK_WHY_LONGEST} disabled={saving} bind:value={typed} oninput={() => says = ""} />
     {#snippet actions()}
       <p class="hint">{row.seat === "alone" ? w.solo + " " + w.hint : w.hint}</p>
       {#if says}<FieldError text={says} />{/if}
-      <Button wide state={saving ? "busy" : "rest"} busyWord={shell.saving} onclick={press}>{go === "change" ? w.change : w.keep}</Button>
+      <Button wide state={saving ? "busy" : "rest"} busyWord={shell.saving} onclick={press}>{go(row)[answer]}</Button>
     {/snippet}
   </Card>
 {/if}

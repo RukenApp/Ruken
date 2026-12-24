@@ -52,6 +52,7 @@ test("a stranger reads what Ruken is on About's own page, and goes to see the ga
   await expect(body(page).locator("h2")).toHaveText([
     w.about.anyone, w.about.picky, w.about.who, w.about.never, w.about.open, w.about.close,
   ]);
+  await expect(body(page).getByText(w.about.ages, { exact: true })).toBeVisible();
   await expect(body(page).getByText(w.looks.person)).toHaveCount(1);
   await expect(body(page).locator("ul li")).toHaveText([...w.about.nevers]);
   await expect(link(page, w.about.seeCode)).toHaveAttribute("href", w.about.github);

@@ -13,7 +13,7 @@
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import AIFinding from "./AIFinding.svelte";
   import StaffPage from "./StaffPage.svelte";
-  import { visit, type ReportedPost } from "./views.ts";
+  import { momentOf, visit, type ReportedPost } from "./views.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Phase = "ready" | "deciding" | "decided" | "conflict" | "failed";
@@ -21,7 +21,6 @@
   let { view, initial = "ready", confirmDown = false, onback }: { view: ReportedPost; initial?: Phase; confirmDown?: boolean; onback?: () => void } = $props();
   const { locale } = getWords();
   const w = pickStaffWords(locale);
-  const time = new Intl.DateTimeFormat(locale, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short", timeZone: "UTC" });
   const choices = Object.entries(w.reasons).map(([value, title]) => ({ value, title }));
   // svelte-ignore state_referenced_locally
   let phase = $state<Phase>(initial);
@@ -75,15 +74,17 @@
     {#if view.words}<p>{view.words}</p>{/if}
     {#if view.account}<div><Row icon="you" title={w.openAccount} href={view.account} /></div>{/if}
   </Tile>
-  <Tile title={w.count(view.reports.length)}>
-    {#each view.reports as report, i (i)}
-      <article>
-        <b>{w.reasons[report.reason]}</b>
-        {#if report.note}<p>{report.note}</p>{/if}
-        <small><time datetime={report.at}>{time.format(new Date(report.at))}</time></small>
-      </article>
-    {/each}
-  </Tile>
+  {#if view.reports.length}
+    <Tile title={w.count(view.reports.length)}>
+      {#each view.reports as report, i (i)}
+        <article>
+          <b>{w.reasons[report.reason]}</b>
+          {#if report.note}<p>{report.note}</p>{/if}
+          <small><time datetime={report.at}>{momentOf(report.at, locale)}</time></small>
+        </article>
+      {/each}
+    </Tile>
+  {/if}
   {#snippet side()}
     <div class="side" inert={taking}>
       {#if view.went}<AIFinding view={view.went} would="looks" title={w.finding.went} />{/if}

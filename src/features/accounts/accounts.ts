@@ -103,7 +103,7 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
     sessions: rows.sessions,
     learnerOf: rows.learnerOf,
     saveName: rows.saveName,
-    savePlace: rows.savePlace,
+    savePlace: (id: string, country: string, region: string | null) => rows.savePlace(id, country, region, secret),
     async session(headers: Headers) {
       if (!secret) return null;
       const info = await sessionInfo(auth(), headers);

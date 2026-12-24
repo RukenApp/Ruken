@@ -432,3 +432,14 @@ describe("the press manifest", () => {
     expect(found.sort()).toEqual(named.sort());
   });
 });
+
+describe("the time on a staff page", () => {
+  /** Staff read one clock, Chicago's. A page with another names an hour, and sometimes a day, that no other page does. */
+  const zones = (source: string) => (source.match(/timeZone: "[^"]+"/g) ?? []).filter(zone => zone !== 'timeZone: "America/Chicago"');
+
+  it("is Chicago's in every room", () => {
+    const wrong = files("src/features/staff", /\.(?:svelte|ts)$/).flatMap(path => zones(readFileSync(path, "utf8")).map(zone => path + " has " + zone));
+    // The day somebody turned 18 is a day and no moment.
+    expect(wrong).toEqual([staff + 'ChildSafetyCase.svelte has timeZone: "UTC"']);
+  });
+});

@@ -59,13 +59,29 @@ test("time away that starts later says when, and can be cancelled", async ({ pag
   await page.getByRole("button", { name: "Cancel my time away" }).click();
   await expect(page.locator(".toast")).toHaveText("Your time away is cancelled.");
   await open(page, "Owner going away");
-  await page.getByRole("dialog").getByRole("button", { name: "Turn away on" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Start my time away" }).click();
   await expect(page.locator(".toast")).toHaveText("Away starts on December 18, 2026. It shows on the Desk then.");
   expect(sent).toEqual([{ do: "back" }, { do: "away", from: "2026-12-18", until: "2026-12-28", cover: "s".repeat(24) }]);
   // Away that has begun says so, as before.
   await open(page, "Owner away");
   await expect(page.locator('[data-away="on"]')).toHaveText("On until December 28, 2026 · Sam covers");
 });
+
+for (const [width, height] of [[360, 640], [820, 1180], [844, 390], [1440, 900]] as const)
+  test(`time away can start once both days are picked, with who covers beside the button, at ${width}x${height}`, async ({ page }) => {
+    await open(page, "Owner quiet", width, height);
+    await page.getByRole("button", { name: "I'm away", exact: true }).click();
+    const card = page.getByRole("dialog"), go = card.getByRole("button", { name: "Start my time away" }), days = card.getByRole("group", { name: "I'm away" }).locator("button:enabled");
+    await expect(go).toBeDisabled();
+    // The line and the button, not their row: WebKit rounds half a pixel off the empty space under them.
+    await expect(card.locator(".actions").getByText("Sam covers")).toBeInViewport({ ratio: 1 });
+    await expect(go).toBeInViewport({ ratio: 1 });
+    await days.first().click();
+    await expect(go).toBeDisabled();
+    await expect(card.getByRole("status")).toContainText("Pick a day after the first one.");
+    await days.nth(3).click();
+    await expect(go).toBeEnabled();
+  });
 
 for (const [width, height] of [[360, 640], [820, 1180], [844, 390], [1440, 900]] as const)
   test(`every control in the Owner room can be reached with keys and is seen at ${width}x${height}`, async ({ page }) => {

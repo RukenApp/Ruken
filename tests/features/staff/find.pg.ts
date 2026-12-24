@@ -82,6 +82,23 @@ it("says what each one is, and whether a report is open", async () => {
   for (const hidden of [number, "3125550142", "@example.test", "looker", "a secret note"]) expect(raw).not.toContain(hidden);
 });
 
+it("says how many strikes count against someone to who may put them on staff, and to nobody else", async () => {
+  const strike = (fadesAt: number, more = {}) => ({ userId: "dana", reason: "scam" as const, givenById: "looker", givenAt: at, fadesAt: new Date(at.getTime() + fadesAt), ...more });
+  await db.accountStrike.createMany({ data: [strike(864e5), strike(2 * 864e5), strike(-1000), strike(864e5, { liftedAt: at, liftedById: "looker" })] });
+  const found = async () => (await search("@danamarsh")).found.people[0];
+  expect(await found()).not.toHaveProperty("strikeCount");
+  locals.staff.job = "lead";
+  await db.staffMember.update({ where: { userId: "looker" }, data: { job: "lead" } });
+  try {
+    expect(await found()).toMatchObject({ name: "Dana Marsh", strikeCount: 2 });
+    expect((await search("percent")).found.people).toEqual([]);
+    expect((await search("100%")).found.people[0]).toMatchObject({ strikeCount: 0 });
+  } finally {
+    locals.staff.job = "help";
+    await db.staffMember.update({ where: { userId: "looker" }, data: { job: "help" } });
+  }
+});
+
 it("finds a game by name or address, and says who makes it", async () => {
   expect((await search("marsh")).found.games).toEqual([
     { id: "old-marsh-game", name: "Marsh Before", maker: "Ruken", makerId: null }, { id: "marsh-run", name: "Marsh Run", maker: "Dana Marsh", makerId: "dana" },

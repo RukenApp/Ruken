@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { contrast, MIN_CONTRAST } from "../../src/features/profiles/themes.ts";
 import { PAD, plugInPad, pressPad } from "../support/pad.ts";
+import { LAYOUTS } from "../support/phone.ts";
 import { storyHasSettled, storyPath, tabKey, type StoryEntry } from "./support/story.ts";
 
 const entries = Object.values(
@@ -22,6 +23,15 @@ async function open(page: Page, name: string, size: { width: number; height: num
 }
 const card = (page: Page, id: string) => page.locator(`[data-held="${id}"]`);
 const button = (where: Page | Locator, name: string) => where.getByRole("button", { name, exact: true });
+
+/** Opens every picture once, as a person has to before they can let one show. */
+async function openPictures(page: Page) {
+  const blurred = page.locator("[data-held] [data-blur=on]");
+  for (let left = await blurred.count(); left; left--) {
+    await blurred.first().click();
+    await expect(blurred).toHaveCount(left - 1);
+  }
+}
 
 /** The focused control of a card, and how far it reaches under the top row or the row of buttons. */
 const hidden = (page: Page) => page.evaluate(() => {
@@ -94,6 +104,7 @@ test("the gamepad shows its ring on the next reason after a tap", async ({ page 
 
 test("closing the question goes back to the button that asked it", async ({ page }) => {
   await open(page, "Held picked");
+  await openPictures(page);
   for (const asked of [button(card(page, "link"), "Keep it out"), button(page, "Let them all show"), button(page, "Keep them all out")]) {
     await asked.click();
     await button(page.getByRole("dialog"), "Close").click();
@@ -135,6 +146,7 @@ test("only the button pressed says Saving, and a press that fails goes back to i
   await expect(button(link, "Keep it out")).toBeFocused();
 
   // For many, the one pressed is under the list, and no card says it.
+  await openPictures(page);
   await button(page, "Let them all show").click();
   await button(page.getByRole("dialog"), "Let them all show").click();
   await expect(page.locator(".bar button", { hasText: "Saving…" })).toHaveCount(1);
@@ -207,6 +219,7 @@ test("a list that didn't load never turns into All done when a press lands", asy
   await open(page, "Held picked");
   const room = page.locator('[data-staff-room="held"]');
   await button(card(page, "link"), "Pick").click();
+  await openPictures(page);
   await button(page, "Let them all show").click();
   await button(page.getByRole("dialog"), "Let them all show").click();
   await expect(page.locator(".bar button", { hasText: "Saving…" })).toHaveCount(1);
@@ -234,12 +247,24 @@ for (const status of [204, 500])
 
     // Left on the card that was sent, it goes on from there.
     const photo = card(page, "photo");
+    await photo.locator("[data-blur=on]").click();
     await button(photo, "Let it show").click();
     await expect(photo).toHaveAttribute("data-state", "busy");
     await photo.getByRole("link").focus();
     await answer(status);
     if (status === 500) await expect(button(photo, "Let it show")).toBeFocused();
     else await expect(card(page, "long").locator("button, a").first()).toBeFocused();
+  });
+
+for (const [width, height] of [[360, 640], [820, 1180], [844, 390], [1440, 900]] as const)
+  test(`an opened picture is all there, whatever its shape, at ${width}x${height}`, async ({ page }) => {
+    // This one is square, and its frame is wide: what is cut off could be the reason to keep it out.
+    await open(page, "Held ready", { width, height });
+    await openPictures(page);
+    const frame = card(page, "photo").locator(".shot"), [all, seen] = [(await frame.locator("img").boundingBox())!, (await frame.boundingBox())!];
+    expect(all.height).toBeLessThanOrEqual(seen.height + 1);
+    expect(all.y).toBeGreaterThanOrEqual(seen.y - 1);
+    expect(await frame.locator("img").evaluate((image) => getComputedStyle(image).objectFit)).toBe("contain");
   });
 
 for (const status of [204, 500])
@@ -257,8 +282,8 @@ for (const status of [204, 500])
     await expect(status === 500 ? button(link, "Let it show") : card(page, next!).locator("button, a").first()).toBeFocused();
   });
 
-/** Marks the buttons of the cards, and gives their marks in order. */
-const mark = (page: Page) => page.locator("[data-held] button").evaluateAll((all) =>
+/** Marks the buttons of the cards that can be pressed, and gives their marks in order. */
+const mark = (page: Page) => page.locator("[data-held] button:enabled").evaluateAll((all) =>
   all.map((el, i) => { el.setAttribute("data-n", String(i)); return String(i); }));
 const marked = (page: Page) => page.evaluate(() => document.activeElement?.getAttribute("data-n") ?? null);
 
@@ -280,6 +305,7 @@ for (const [height, from] of [[900, 0], [760, 120], [760, 200]] as const)
   test(`the gamepad skips no button under a message on a computer, ${height} high and scrolled ${from}`, async ({ page }) => {
     await plugInPad(page);
     await open(page, "Held kept", { width: 1440, height });
+    await openPictures(page);
     // One row of cards, so the page ends where the message is.
     await card(page, "long").evaluate((el: HTMLElement) => { el.style.display = "none"; });
     for (const id of ["banner", "photo", "link"]) {
@@ -290,7 +316,7 @@ for (const [height, from] of [[900, 0], [760, 120], [760, 200]] as const)
         await pressPad(page, PAD.down);
         seen.push(await card(page, id).evaluate((el) => el.contains(document.activeElement) ? document.activeElement!.textContent!.trim() : "outside"));
       }
-      expect(seen.slice(-3), id).toEqual(["Pick", "Let it show", "Keep it out"]);
+      expect(seen.slice(id === "link" ? -2 : -3), id).toEqual([...id === "link" ? [] : ["Lock it: it could harm a child"], "Let it show", "Keep it out"]);
     }
   });
 
@@ -396,9 +422,45 @@ test("locking asks once, tells nobody else, and a press that fails goes back to 
   await expect(page.getByText("Locked. It's first in the owner's list. Tell them now.", { exact: true })).toBeVisible();
 });
 
+test("nobody can say a picture is fine before they have opened it, and it can be locked or kept out at once", async ({ page }) => {
+  await open(page, "Held ready");
+  const photo = card(page, "photo"), show = button(photo, "Let it show"), look = photo.locator(".look");
+  await expect(show).toBeDisabled();
+  for (const name of ["Lock it: it could harm a child", "Keep it out"]) await expect(button(photo, name)).toBeEnabled();
+  // A link has no picture to open.
+  await expect(button(card(page, "link"), "Let it show")).toBeEnabled();
+  // The row of buttons under the list keeps to the same rule.
+  await button(photo, "Pick").click();
+  await expect(button(page, "Let them all show")).toBeDisabled();
+  await expect(button(page, "Keep them all out")).toBeEnabled();
+  await look.click();
+  await expect(show).toBeEnabled();
+  await expect(button(page, "Let them all show")).toBeEnabled();
+  await look.click();
+  await expect(look).toHaveAttribute("data-blur", "on");
+  await expect(show).toBeEnabled();
+  await expect(button(card(page, "banner"), "Let it show")).toBeDisabled();
+});
+
+for (const [layout, { viewport }] of Object.entries(LAYOUTS))
+  test(`the lock is a red outlined button right under the warning that names it on a ${layout}`, async ({ page }) => {
+    await open(page, "Held ready", viewport);
+    const photo = card(page, "photo"), warning = photo.locator(".stop"), lock = button(photo, "Lock it: it could harm a child");
+    const [above, box, pick, tile] = await Promise.all([warning, lock, button(photo, "Pick"), photo.locator(".tile")].map(async (one) => (await one.boundingBox())!));
+    expect(box!.y - (above!.y + above!.height)).toBeGreaterThanOrEqual(0);
+    expect(box!.y - (above!.y + above!.height)).toBeLessThan(24);
+    expect(await lock.evaluate((el) => getComputedStyle(el).boxShadow)).toMatch(/inset/);
+    // The tick box is in the card's top right corner, on none of its title.
+    expect(tile!.x + tile!.width - (pick!.x + pick!.width)).toBeLessThan(16);
+    expect(pick!.y - tile!.y).toBeLessThan(16);
+    const title = await photo.locator("h2").evaluate((el) => { const range = document.createRange(); range.selectNodeContents(el); const { right } = range.getBoundingClientRect(); return right; });
+    expect(title).toBeLessThanOrEqual(pick!.x + 1);
+  });
+
 test("a picture that didn't load offers another try, and never to show it", async ({ page }) => {
   await open(page, "Held picture failed");
   const photo = card(page, "photo"), look = photo.locator(".look");
+  await expect(button(photo, "Let it show")).toBeDisabled();
   await expect(look).toContainText("This didn't load");
   await expect(look).toContainText("Try again");
   await expect(look).not.toContainText("Show the picture");

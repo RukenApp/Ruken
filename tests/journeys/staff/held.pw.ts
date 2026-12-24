@@ -35,7 +35,10 @@ test("a new picture is checked before anyone else sees it", async ({ page, brows
     await open();
     await expect(card(held)).toContainText(fern.name + "'s picture");
     await check(page);
-    await card(held).getByRole("button", { name: "Let it show" }).click();
+    const show = card(held).getByRole("button", { name: "Let it show" });
+    await expect(show).toBeDisabled();
+    await card(held).locator("[data-blur=on]").click();
+    await show.click();
     await said("It's showing. We told them.");
     await expect(card(held)).toHaveCount(0);
     await expect(room).not.toHaveAttribute("data-state", "failed");
