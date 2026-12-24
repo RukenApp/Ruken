@@ -3,7 +3,6 @@
 // as Leave it up and Take it down, is in ../staff and isn't here again. It starts from what staff.html draws.
 // Names, days, counts of plays and `ago` come in already written. `place` is Twitch or Kick.
 const inRecord = "It's in the record.";
-const again = "The next time they go live, it shows.";
 const accounts = (n: number) => n === 1 ? "1 account" : `${n} accounts`;
 
 export const words = {
@@ -45,10 +44,12 @@ export const words = {
     deleted: "Its creator deleted it, so there is nothing to decide.", changed: "This changed since you opened it. Look at it again.",
     there: (place: string) => `Report it on ${place}`, thereLine: (place: string) => `We can only stop showing it. Only ${place} can end it.`,
   },
-  // After one of a creator's streams was taken down or locked, none of theirs shows until one person presses this.
+  // After one of a creator's streams was taken down or locked, none of theirs shows until one person presses this. The press answers for that
+  // stream alone: `others` is while another one still stops them, and `locked` while the Owner has to answer first.
   streams: {
     off: (name: string) => `None of ${name}'s streams show`, since: (ago: string, name: string) => `Since ${ago}, by ${name}`, on: "Let streams show again", ask: (name: string) => `Let ${name}'s streams show again?`,
-    line: `${again} The one that was taken down stays down.`, stay: "Keep them off", done: `Their streams show again. We told them. ${inRecord}`,
+    line: "The next time they go live, it shows, unless another stream of theirs still stops them. The one that was taken down stays down.", stay: "Keep them off", done: `Their streams show again. We told them. ${inRecord}`,
+    others: `This stream doesn't stop them any more. Another one of theirs still does, so none of their streams show yet. ${inRecord}`, locked: "This stream is locked, so the owner answers first.",
   },
   // In Look again, beside the kinds in ../staff.
   lookAgain: { kind: "A fan clip", change: "Put it back up", keep: "Keep it down", gone: "Its creator deleted it meanwhile, so it can't go back up." },

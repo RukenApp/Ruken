@@ -1,6 +1,6 @@
 // The words about fan clips and streams are complete before any of their pages is built (spec 2026-12-22 slice 10a), so each unit finds its own here.
 import { expect, it } from "bun:test";
-import { CLIP_FAILED, LOOK_WHY, NOTICE_KINDS, PERSON_WHY, POST_REPORTS } from "../../../src/features/creators/states.ts";
+import { CHANNEL_ANSWERS, CLIP_FAILED, LOOK_WHY, NOTICE_KINDS, PERSON_WHY, POST_REPORTS } from "../../../src/features/creators/states.ts";
 import { words as en } from "../../../src/lib/words/en.ts";
 import { pickCreatorsWords } from "../../../src/lib/words/creators/index.ts";
 import { pickCreatorDeskWords } from "../../../src/lib/words/creatordesk/index.ts";
@@ -55,6 +55,9 @@ it("has a word for everything a clip, a stream, a channel and a report can be", 
   expect([keys(creators.report.reasons.clip), keys(creators.report.reasons.stream), keys(desk.report.reasons)]).toEqual([picked, picked, picked]);
   expect(keys(creators.notice)).toEqual(all(NOTICE_KINDS, ["of"]));
   expect([keys(creators.channel.is), keys(creators.places)]).toEqual([["linked", "none", "not-here", "on-air", "stopped"], ["kick", "twitch"]]);
+  // Live there and not here: by the game, or by what the place says of the stream. The other answers need no reason.
+  const plain: readonly string[] = ["live", "not_live", "gone", "down"];
+  expect(keys(creators.home.notHereWhy)).toEqual(all(["game"], CHANNEL_ANSWERS.filter(answer => !plain.includes(answer))));
   expect([keys(desk.switches), keys(desk.childSafety.goes), keys(desk.childSafety.went)]).toEqual([["fan_clips", "live_streams"], ["deleted", "ended", "sent_back", "shown", "taken_down"], ["deleted", "ended", "sent_back", "shown", "taken_down"]]);
 });
 
@@ -69,10 +72,12 @@ it("never says, or hints, why a post is being checked", () => {
   expect(creators.why).not.toHaveProperty("child");
   expect(creators.clip).not.toHaveProperty("checking");
   // Only whoever reports a post reads such a word.
-  expect(where(/\block(ed|s)?\b|\bharm|\bchild|\billegal|\bpolice|\bcrime/i)).toEqual(["report.reasons.clip.child", "report.reasons.stream.child"]);
+  expect(where(/\block(ed|s)?\b|\bharm|\bchild|\billegal|\bpolice|\bcrime/i)).toEqual(["report.reasons.clip.child", "report.reasons.stream.child", "report.told"]);
   // And someone who is blocked, or too young, reads the same.
   expect(where(/\bblock|\btoo young/i)).toEqual([]);
   expect(creators.post.game.no).toBe("You can't post a clip of this game");
+  // Nor does a clip that its game doesn't show say which of the four it is.
+  expect([Object.keys(creators.clip.hidden), creators.clip.hidden.game("Moss Runner")]).toEqual([["game", "ready", "else"], "Moss Runner doesn't show your clip right now, so nobody else sees it. If that changes, it's back by itself."]);
 });
 
 it("says that our AI looks at every clip, and of a person only after a report", () => {
@@ -99,14 +104,15 @@ it("uses the words the spec proposed", () => {
   const { post, channel, clip, viewer, notice } = creators;
   expect([
     post.game.isOff("Moss Runner"), post.say.yours, creators.broke.too_slow, creators.broke.ours, creators.why.unsure.what, clip.hidden.ready, post.limit.day(5), post.limit.everyone, post.file.sample, creators.maker.music, post.say.money,
-    post.file.tooBigLine("95 MB"), channel.line, channel.young, channel.unlink.keeps, channel.reported, creators.home.how, viewer.first("Twitch"), viewer.narrow,
+    post.file.tooBigLine("95 MB"), channel.line, channel.young, channel.unlink.keeps, channel.wrong.kept("Twitch"), creators.report.told, channel.reported, creators.home.how, viewer.first("Twitch"), viewer.narrow,
     notice.shown, notice.sent_back, notice.taken_down, notice.hidden("Moss Runner"), notice.back("Moss Runner"),
   ]).toEqual([
     "Moss Runner isn't taking fan clips", "Post only what you made and can share.", "This clip took too long to get ready. Try another one.", "We couldn't get this clip ready. Try again.", "We couldn't be sure about this one.",
     "Getting your clip ready again. Nobody else can see it right now.", "You've posted 5 clips today. Try again tomorrow.", "Lots of clips came in today. Try again tomorrow.", "Only Ruken's sample clips can be sent here.",
     "Turn this off if your game's music can't be shared.", "If this clip earns money, we can't pay you before you're 18.",
     "Fan clips can be up to 95 MB. Make it shorter or smaller, then try again.",
-    "We show your live stream on Ruken, beside the game you're playing, with your name and how many are watching.", "You can link a stream when you're 18.", "We keep its name until a person has looked at a report.",
+    "We show your live stream on Ruken, beside the game you're playing, with your name and how many are watching.", "You can link a stream when you're 18.", "We hide it now and delete it after 7 days. If a person still has to look at a stream of yours, we keep it until they have.",
+    "You can't link that Twitch right now.", "You already told us this could harm a child. We're looking at it.",
     "Someone reported your stream, so a person looks at it first.", "Play the game on Ruken while you stream, and your stream shows up here.", "Twitch plays this, and may keep cookies on your device.", "Turn your phone sideways to watch here.",
     "Your fan clip is in the feed.", "We couldn't put your fan clip in the feed.", "Your fan clip came down.", "Moss Runner turned fan clips off, so yours are hidden.", "Your fan clips of Moss Runner are back.",
   ]);

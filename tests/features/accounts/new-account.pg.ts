@@ -233,12 +233,13 @@ describe("an account that isn't new", () => {
       "ChildSafetyCase.reportedById", "GameStoreOff.byId", "HeldPost.decidedById", "ListingCheck.byId", "MediaCheck.decidedById", "MonthCheck.byId", "PageTakedown.byId", "PageTakedown.liftedById", "StaffAsk.answeredById",
       "StaffAsk.askedById", "StaffAway.coverId", "StaffHowTo.changedById", "StaffHowToSuggestion.decidedById", "StaffLookOver.byId", "StaffMember.addedById",
       "StaffNote.byId", "StaffRecord.actorId", "StaffSwitch.byId", "StaffTick.givenById", "StatementQuestion.answeredById",
-      "MoneyHold.byId", "PayRun.createdById", "RukenReserve.byId", "RukenWay.byId",
+      "MoneyHold.byId", "PayRun.createdById", "RukenReserve.byId", "RukenWay.byId", "CreatorPost.downById", "StreamsStopped.endedById", "CreatorQuestion.answeredById",
     ];
-    // These name something else: a game, a theme, a post, a maker's extra or achievement, a checkout, a payment, a session, a staff ask, a way to be paid, or what someone's appeal is about, which names them by a key.
+    // These name something else: a game, a theme, a post, a maker's extra or achievement, a checkout, a payment, a session, a staff ask, a way to be paid, somebody's number at Twitch or Kick, or what someone's appeal is about, which names them by a key.
     const others = ["AiFlag.thingId", "AiLook.thingId", "Appeal.subjectId", "ChildSafetyCase.subjectId", "Game.publicId", "GitHubInstallation.installationId", "HeldPost.postId",
       "ListingCheck.listingId", "MakerPage.themeId", "MembershipStart.checkoutIntentId", "MoneyBack.refId", "MoneyIn.paymentId", "MoneyIn.sourceId", "StaffLookOver.recordId",
-      "StaffSession.memberSessionId", "StripeFeeRow.incurredBy", "StudioLine.refId", "MoneyHold.askId", "PayRun.askId", "Payout.wayId"];
+      "StaffSession.memberSessionId", "StripeFeeRow.incurredBy", "StudioLine.refId", "MoneyHold.askId", "PayRun.askId", "Payout.wayId",
+      "PlayerBrought.postId", "PlayerCounted.postId", "CreatorLine.refId", "ChannelAsk.sessionId", "CreatorChannel.placeUserId"];
     expect(loose.map(({ name }) => name).sort()).toEqual([...asked, ...staff, ...others].sort());
   });
 });

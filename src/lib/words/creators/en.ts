@@ -1,8 +1,8 @@
 // Every word people read about fan clips and live streams (spec 2026-12-22 slice 10a): the Creator studio, the three steps of a post,
 // linking Twitch or Kick, a post in the feed and on its own address, a game's page, a profile, a maker's switch and the inbox.
 // The staff's are in ../creatordesk, what creators earn is in ../money, and how many play now is in ../en.ts. Each starts from what the mockups draw.
-// Three rules, which tests/lib/words/creators.test.ts holds: nothing says when something will happen, nothing says or hints why a post is
-// being checked, and nothing says that a person looks at every clip, because our AI does.
+// Three rules, which tests/lib/words/creators.test.ts holds: nothing says when something will happen, but for how long
+// we keep an unlinked channel, nothing says or hints why a post is being checked, and nothing says that a person looks at every clip, because our AI does.
 // Names, days, counts and `ago` come in already written for the person's language. `place` is one of `places`.
 const connection = "Check your Wi-Fi or data, then try again.";
 const didntSend = "It didn't send. " + connection;
@@ -36,11 +36,12 @@ export const words = {
     none: "No fan clips yet", noneLine: "Post a clip of a game you love. It shows in the feed with your name on it.",
     streamsLine: "Go live on Twitch or Kick while you play a Ruken game, and people see your stream in the feed.",
     live: (place: string) => `You're live on ${place}`, liveLine: (game: string) => `Playing ${game}. People see your stream in the feed and on the game's page.`, see: "See it",
-    // Live there, and not here. The reasons are what they can change, and nothing else.
+    // Live there, and not here. The reasons are what they can change, and nothing else. All but `game` are words of `CreatorChannel.answer`.
     notHere: (place: string) => `Live on ${place}, but not on Ruken`,
     notHereWhy: {
       game: "You're not playing a Ruken game that allows streams, so it doesn't show on Ruken.",
       grown_ups: "Your stream is marked as not for everyone, so it doesn't show on Ruken.",
+      unsure: "We can't tell if your stream is for everyone, so it doesn't show on Ruken.",
     },
     how: "Play the game on Ruken while you stream, and your stream shows up here.",
   },
@@ -78,10 +79,10 @@ export const words = {
     sent: (ago: string) => `Sent ${ago}`, tell, looks,
     draft: "Pick up where you stopped.", goOn: "Go on",
     sentBack: "Why we sent it back", takenDown: "Why we took it down", pickAnother: "Pick another video",
-    // Under Hidden. `else` is for every reason that isn't theirs to know.
+    // Under Hidden. `game` is one sentence for a game that is off, a maker who takes no clips, a game for older players and a block, so nobody
+    // can tell from it that they were blocked. `else` is for every other reason that isn't theirs to know.
     hidden: {
-      maker: (maker: string, game: string) => `${maker} turned fan clips off for ${game}, so nobody sees it now. If they turn them on again, it's back in the feed.`,
-      game: (game: string) => `${game} isn't on Ruken right now, so nobody sees this. If it comes back, so does your clip.`,
+      game: (game: string) => `${game} doesn't show your clip right now, so nobody else sees it. If that changes, it's back by itself.`,
       ready: "Getting your clip ready again. " + nobodyElse, else: nobodyElse,
     },
     // How often, and never who.
@@ -155,7 +156,7 @@ export const words = {
     reported: "Someone reported your stream, so a person looks at it first.", off: "Your streams don't show on Ruken right now.", offLine: tell,
     unlink: {
       go: "Unlink", ask: (place: string) => `Unlink ${place}?`, line: "Your streams stop showing on Ruken. You can link it again any time.",
-      keeps: "We keep its name until a person has looked at a report.", stay: "Keep it linked", failed: (place: string) => `${place} didn't unlink. ${connection}`,
+      keeps: "We hide it now and delete it after 7 days. If a person still has to look at a stream of yours, we keep it until they have.", stay: "Keep it linked", failed: (place: string) => `${place} didn't unlink. ${connection}`,
     },
   },
 
@@ -198,6 +199,8 @@ export const words = {
         copied: "It's someone else's stream", child: "It could harm a child", other: "Something else",
       },
     },
+    // Their first report was answered, and they say a second time that it could harm a child.
+    told: "You already told us this could harm a child. We're looking at it.",
     secret: "We never tell them it was you.", there: (place: string) => `Report it on ${place} too`, thereLine: (place: string) => `Only ${place} can end a stream.`,
   },
 
