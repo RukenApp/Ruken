@@ -4,6 +4,7 @@ import { mostOf } from "../../lib/server/ai-cost.ts";
 import type { Looker } from "../../lib/server/looker.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import type { Answer, Decider } from "../actions/actions.ts";
+import { finishRemovals } from "../games/games.ts";
 import { dropTaken, lookAtGrown } from "../profiles/profiles.ts";
 import { looksOn, setAside } from "../record/record.ts";
 import { wordOf, wordWithoutChild, type Said } from "./levels.ts";
@@ -193,7 +194,7 @@ export async function lockPost(seen: SeenPost, by: Decider, room: "held" | "repo
 
 /**
  * The hourly job: hides what came back, closes what waited too long, has what someone put up before they turned 18 and what is new in a
- * game wait, looks at what waits for a minute, deletes the pictures that were taken away during a look which never ended, and tidies up.
+ * game wait, looks at what waits for a minute, deletes what was taken away during a look that is over or never ended, and tidies up.
  * Answers how many it took.
  */
 export async function sweepLooks({ looker, looks, files }: LookRoot, clock = systemClock, wait = pause): Promise<number> {
@@ -208,6 +209,7 @@ export async function sweepLooks({ looker, looks, files }: LookRoot, clock = sys
   } catch { captureException(new Error("What is new in a game doesn't wait for a look yet")); }
   const taken = await lookAtRows(run, Infinity);
   await dropTaken(files, now());
+  await finishRemovals(files, clock);
   await tidy(files, now());
   return taken;
 }

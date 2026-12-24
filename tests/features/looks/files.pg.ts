@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
 import { STILLS, unpackStills } from "../../../src/features/childsafety/childsafety.browser.ts";
-import { clipsOf, createGames, factsKeyOf, fileIdOf, gamesRepository, ladderFolderOf, lookFolderOf, ownGameOr404, picturesOf, undoRemoval } from "../../../src/features/games/games.ts";
+import { clipsOf, createGames, encodeClips, factsKeyOf, fileIdOf, gamesRepository, ladderFolderOf, lookFolderOf, ownGameOr404, picturesOf, undoRemoval } from "../../../src/features/games/games.ts";
 import { lookSoon, saidOfFiles, sweepLooks } from "../../../src/features/looks/looks.ts";
 import { setAiLimit, type StaffJob } from "../../../src/features/record/record.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
@@ -124,6 +124,8 @@ async function said(...of: { key: string }[]) {
   const words = await inside(() => saidOfFiles(of.map(({ key }) => key)));
   return of.map(({ key }) => words.get(key));
 }
+/** What our store has of one, but for a locked copy: the file itself, its sizes, and any note that says it still has to go. */
+const left = (key: string) => files.keys().filter(name => name === key || key.startsWith("clips/") && name.startsWith(ladderFolderOf(key)) || name.startsWith("undo/"));
 /** The stills and the sounds that are kept now, of any clip. */
 const looks = () => files.keys().filter(key => key.includes("/look/"));
 const fine = { say: "fine" }, unsure = (reason: string) => ({ say: "unsure", reason }), bad = (reason: string) => ({ say: "bad", reason });
@@ -323,10 +325,73 @@ it.each(["clip", "game_picture"] as const)("gives the Owner a %s that could harm
   expect([await db.gameClip.count({ where: { key } }), await db.gamePicture.count({ where: { key } })]).toEqual([0, 0]);
 });
 
-it.each(["clip", "game_picture"] as const)("keeps for the Owner what it was sent of a %s that could harm a child when its game is thrown away meanwhile", async kind => {
+it.each(["clip", "game_picture"] as const)("keeps a %s that could harm a child whole for the Owner when its game is thrown away meanwhile", async kind => {
+  // Its maker's press goes by the real time.
+  clock.set(new Date().toISOString());
+  const from = await game(), { key, id } = await put(from, kind, "[child 90]", { says: null }), before = await bytesOf(key);
+  await db.game.update({ where: { id: from.id }, data: { state: "taken_off" } });
+  let meanwhile: string[] = [];
+  during = async () => {
+    await throwAway(from);
+    meanwhile = left(key);
+  };
+  await sweep();
+  const [found, ...more] = await casesOf(id);
+  expect([more, found]).toMatchObject([[], { kind, key, lockedKey: `locked/taken/${kind}/${id}.${key.split(".").at(-1)}`, uploaderId: from.maker, wasUp: false,
+    settledAt: expect.any(Date), facts: { taken: "kept" } }]);
+  // The sizes of a clip go at once, as anyone is served those.
+  expect(meanwhile).toEqual([key, expect.stringMatching(/^undo\/later\//)]);
+  expect([await bytesOf(found!.lockedKey), files.keys()]).toEqual([before, [found!.lockedKey]]);
+  expect(await press(answerCase, ava, { id: found!.id }, { do: "show" })).toBe(200);
+});
+
+it.each<[Kind, "takes it out" | "throws its game away"]>([
+  ["clip", "takes it out"], ["clip", "throws its game away"], ["game_picture", "takes it out"], ["game_picture", "throws its game away"],
+])("never deletes a %s that could harm a child and has no case yet when its maker %s", async (kind, how) => {
+  const from = await full(), { key, id } = await put(from, kind, "[child 90]", { says: null }), before = await bytesOf(key);
+  // The run stops once the answer is written down, before the case is.
+  await db.$executeRaw`ALTER TABLE "ChildSafetyCase" ADD CONSTRAINT stopped CHECK (false) NOT VALID`;
+  try {
+    await sweep();
+  } finally {
+    await db.$executeRaw`ALTER TABLE "ChildSafetyCase" DROP CONSTRAINT stopped`;
+  }
+  expect([await casesOf(id), files.keys().includes(key)]).toEqual([[], true]);
+  if (how === "takes it out") await inside(async () => (await takeOut(from, kind, key)).timeUp());
+  else {
+    await db.game.update({ where: { id: from.id }, data: { state: "taken_off" } });
+    await inside(() => throwAway(from));
+  }
+  expect(left(key)).toEqual([key, expect.stringMatching(/^undo\/later\//)]);
+  // Nor does it get new sizes, which anyone would be served.
+  const sized: string[] = [], encoder = { stream: async (one: string) => { sized.push(one); } };
+  await inside(() => encodeClips({ files, encoder, auth: { production: true }, runInBackground: () => {} } as never, clock));
+  expect(sized).toEqual([]);
+  clock.advance(HOUR);
+  await sweep();
+  const [found, ...more] = await casesOf(id);
+  expect([more, found]).toMatchObject([[], { kind, key, lockedKey: `locked/taken/${kind}/${id}.${key.split(".").at(-1)}`, uploaderId: from.maker, settledAt: expect.any(Date), facts: { taken: "kept" } }]);
+  expect([await bytesOf(found!.lockedKey), left(key)]).toEqual([before, []]);
+});
+
+it.each(["clip", "game_picture"] as const)("deletes a %s that was taken out while our AI looked, once it finds nothing", async kind => {
+  const from = await full(), { key, id } = await put(from, kind, "", { says: null });
+  let meanwhile: string[] = [];
+  during = async () => {
+    await (await takeOut(from, kind, key)).timeUp();
+    meanwhile = left(key);
+  };
+  await sweep();
+  expect([meanwhile, left(key), await casesOf(id)]).toEqual([[key, expect.stringMatching(/^undo\/later\//)], [], []]);
+});
+
+it.each(["clip", "game_picture"] as const)("keeps for the Owner what it was sent of a %s that could harm a child, once the file itself is gone", async kind => {
   const from = await game(), { key, id } = await put(from, kind, "[child 90]", { says: null });
   await db.game.update({ where: { id: from.id }, data: { state: "taken_off" } });
-  during = () => throwAway(from);
+  during = async () => {
+    await throwAway(from);
+    await files.delete(key);
+  };
   await sweep();
   const [found, ...more] = await casesOf(id);
   expect([more, found]).toMatchObject([[], { kind, key, lockedKey: `locked/taken/${kind}/${id}.${kind === "clip" ? STILLS : "jpg"}`, uploaderId: from.maker, wasUp: false,
@@ -343,6 +408,7 @@ it("still tells the Owner who and when once nothing is left of a clip that could
   // Our store is down when it answers, so what it was sent is gone with that run.
   during = async () => {
     await throwAway(from);
+    await files.delete(key);
     files.put = () => Promise.reject(new Error("The store is down"));
   };
   await sweep();

@@ -996,12 +996,12 @@ const shownOn = (game: Pictured): Keys => [game.bannerKey, ...[...game.clips, ..
 const waitingOn = (game: Pictured): Keys => [game.heldBannerKey, ...[...game.heldClips, ...game.heldPictures].map(row => row.key),
   ...game.updates.flatMap(update => [update.heldPictureKey, update.waiting ? update.pictureKey : null])];
 
-/** The files that only wait on this person's live games: nothing up, no other game and no case of a locked file names one. */
-async function heldFiles(prisma: AccountDatabase, makerUserId: string) {
+/** The files that only wait on this person's live games, each with its game: nothing up, no other game and no case of a locked file names one. */
+async function heldFiles(prisma: AccountDatabase, makerUserId: string): Promise<{ key: string; gameId: string }[]> {
   const live = await prisma.game.findMany({ where: { makerUserId, state: "live" }, select: pictured });
-  const held = [...new Set(live.flatMap(waitingOn))].filter(key => key !== null);
-  if (!held.length) return [];
-  const named = { in: held }, some = { some: { key: named } };
+  const held = new Map(live.flatMap(game => waitingOn(game).flatMap(key => key === null ? [] : [[key, game.id] as const])));
+  if (!held.size) return [];
+  const named = { in: [...held.keys()] }, some = { some: { key: named } };
   const others = await prisma.game.findMany({ select: pictured, where: { id: { notIn: live.map(game => game.id) }, OR: [
     { bannerKey: named }, { heldBannerKey: named }, { clips: some }, { heldClips: some }, { pictures: some }, { heldPictures: some },
     { updates: { some: { OR: [{ pictureKey: named }, { heldPictureKey: named }] } } },
@@ -1011,8 +1011,16 @@ async function heldFiles(prisma: AccountDatabase, makerUserId: string) {
   });
   const used = new Set([...live.flatMap(shownOn), ...others.flatMap(game => [...shownOn(game), ...waitingOn(game)]),
     ...cases.flatMap(found => [found.key, found.lockedKey])]);
-  return held.filter(key => !used.has(key));
+  return [...held].flatMap(([key, gameId]) => used.has(key) ? [] : [{ key, gameId }]);
 }
+/**
+ * Deletes a file that `heldFiles` found, unless it was locked since. Its game is held as a lock holds it, so none lands between the
+ * question and the end of `remove`.
+ */
+export const unlessLocked = (prisma: AccountDatabase, { key, gameId }: { key: string; gameId: string }, remove: () => Promise<void>) => prisma.$transaction(async tx => {
+  await tx.$queryRaw`SELECT id FROM "Game" WHERE id = ${gameId} FOR UPDATE`;
+  if (!await tx.childSafetyCase.count({ where: { key } })) await remove();
+}, { maxWait: 10_000, timeout: 30_000 });
 
 export async function accountFiles(prisma: AccountDatabase, userId: string) {
   const page = await prisma.makerPage.findUnique({ where: { userId }, select: { photoKey: true, extra: { select: { bannerKey: true } } } });
@@ -1022,7 +1030,7 @@ export async function accountFiles(prisma: AccountDatabase, userId: string) {
   });
   return {
     checkedKeys: checks.map(check => check.key),
-    photoKey: page?.photoKey, bannerKey: page?.extra?.bannerKey, heldKeys: await heldFiles(prisma, userId),
+    photoKey: page?.photoKey, bannerKey: page?.extra?.bannerKey, held: await heldFiles(prisma, userId),
   };
 }
 

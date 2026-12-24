@@ -11,7 +11,10 @@ import { prisma } from "../../lib/server/db.ts";
 import { CALENDAR_ZONE, systemClock, type Clock } from "../../lib/clock.ts";
 import { isAdultOn, type Viewer } from "../accounts/accounts.ts";
 import { ladderFolderOf, type LadderRepository } from "./ladders.ts";
-import { CLIPS_MOST, fileIdOf, PICTURES_MOST } from "./media.ts";
+import { CLIPS_MOST, PICTURES_MOST } from "./media.ts";
+import { fileIdOf } from "../../lib/files/file-id.ts";
+import type { FileStore } from "../../lib/files/store.ts";
+import { mustStay } from "../record/record.ts";
 import { achievement, duration, visibleAges, type GameGlance, type GameScreen, type Gate, type Media } from "./page.ts";
 
 const words = pickMakerWords("en");
@@ -441,6 +444,16 @@ export async function holdGameOf(tx: Prisma.TransactionClient, key: string) {
   await tx.$queryRaw`SELECT id FROM "Game" WHERE "publicId" = ${publicIdOf(key)} FOR UPDATE`;
   return gameOfFile(key, tx);
 }
+/**
+ * Deletes a clip or a picture that left its game, unless it must stay (`mustStay`), and answers whether it does. Its game is held, so one
+ * that was locked by mistake and is back in it isn't deleted.
+ */
+export const dropRemoved = (key: string, files: FileStore, now: Date) => prisma().$transaction(async tx => {
+  if (await holdGameOf(tx, key)) return false;
+  if ((await mustStay(files, [key], now, tx)).size) return true;
+  await files.delete(key);
+  return false;
+});
 
 /**
  * Takes a clip or a picture out of its held game, from every place it is in, and answers what is needed to put it back. The file

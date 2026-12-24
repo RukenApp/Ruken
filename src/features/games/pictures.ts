@@ -1,4 +1,4 @@
-import { keepForUndo } from "./undo.ts";
+import { deleteRemoved, keepForUndo } from "./undo.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { cleanPicture } from "../../lib/files/picture.ts";
 import type { FileStore } from "../../lib/files/store.ts";
@@ -89,7 +89,7 @@ export function picturesOf(files: FileStore, owner: MakerGame, clock: Clock = sy
         return { game, item, held, unused };
       });
       if (undo) return keepForUndo(undo, game, item, held, clock);
-      if (unused) await files.delete(key);
+      if (unused) await deleteRemoved(files, [key], clock);
     },
   };
 }

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from "bun:test";
 import { purgeDueAccounts, requestDeletion, restoreOnSignIn } from "../../../src/features/accounts/deletion.ts";
 import { checksRepository, createChecks } from "../../../src/features/checks/checks.ts";
-import { settleCase } from "../../../src/features/childsafety/repository.ts";
+import { lockGameFile, settleCase } from "../../../src/features/childsafety/repository.ts";
 import { fileIdOf } from "../../../src/features/games/games.ts";
 import { gamesRepository } from "../../../src/features/games/repository.ts";
 import { applyDecision, undoTakeDown } from "../../../src/features/games/service.ts";
@@ -271,6 +271,24 @@ it("never deletes a locked clip that hasn't moved yet, and empties the rest of i
   expect(files.keys()).toEqual([lockedKey]);
 });
 
+it("never deletes what waited on a live game and was locked in the middle of the purge", async () => {
+  const maker = await person(), live = await game(maker, "live"), held = await holdAll(live), photoKey = await store(`photos/${String(++made).padStart(16, "0")}.jpg`);
+  await db.makerPage.create({ data: { userId: maker, name: "Leaving", handle: maker, photoKey } });
+  await due(maker);
+  // By then the purge has read which files wait, and the photo goes before them.
+  let locked: Awaited<ReturnType<typeof lockGameFile>> | undefined;
+  const between = during(photoKey, async () => { locked = await lockGameFile(held.clip, { aiCallId: null }, "child_safety", clock, db); });
+  expect(await purge()).toBe(1);
+  expect([between(), locked?.result, await statusOf(maker)]).toEqual([true, "done", "deleted"]);
+  expect(files.keys()).toContain(held.clip);
+  // What wasn't locked is gone.
+  for (const key of [photoKey, held.banner, held.picture, held.post, held.waiting]) expect(files.keys()).not.toContain(key);
+  const { id, lockedKey } = await db.childSafetyCase.findFirstOrThrow({ where: { key: held.clip } });
+  await settleCase(id, files, clock, db);
+  expect(files.keys()).toContain(lockedKey);
+  expect(files.keys()).not.toContain(held.clip);
+});
+
 it("deletes nothing while our AI looks at something of theirs, or found possible harm to a child in it and the Owner hasn't it yet", async () => {
   for (const goesOn of ["look", "harm"]) {
     const maker = await person(), off = await game(maker, "taken_off"), { key } = await db.gamePicture.findFirstOrThrow({ where: { gameId: off.id } });
@@ -279,7 +297,8 @@ it("deletes nothing while our AI looks at something of theirs, or found possible
     await db.aiLook.create({ data: { ...one, personId: maker, state: "waiting", dueAt: at, at,
       ...goesOn === "look" ? { leaseUntil: new Date(clock.epochMs() + 120_000) } : { scores: { harm: [{}] } } } });
     expect([await purge(), await statusOf(maker), files.keys()], goesOn).toEqual([0, "pending_deletion", kept]);
-    await db.aiLook.update({ where: { kind_thingId: one }, data: { state: "done" } });
+    // The Owner has it by then, or our AI found nothing.
+    await db.aiLook.update({ where: { kind_thingId: one }, data: { state: "done", leaseUntil: null, scores: {} } });
     expect([await purge(), await statusOf(maker), files.keys()], goesOn).toEqual([1, "deleted", []]);
   }
 });

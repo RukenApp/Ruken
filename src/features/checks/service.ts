@@ -1,7 +1,7 @@
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
-import { GameError, type Decision, type StillOpen } from "../games/games.ts";
+import { deleteRemoved, GameError, type Decision, type StillOpen } from "../games/games.ts";
 import type { AppealState, Decider } from "../actions/actions.ts";
 import { blot, type NewLine, type Press } from "../record/record.ts";
 import { acceptanceWords } from "./acceptance.ts";
@@ -198,10 +198,7 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
         : words.live(game.name, kind === "update");
       return { says, removed };
     }, ai?.tx);
-    for (const key of removed) {
-      if (key.endsWith("/")) await root.files.deleteAll(key);
-      else await root.files.delete(key);
-    }
+    await deleteRemoved(root.files, removed, clock);
     return { says };
   }
 

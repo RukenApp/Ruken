@@ -2,6 +2,7 @@ import { Temporal } from "@js-temporal/polyfill";
 import { CALENDAR_ZONE, chicagoDayOf } from "../../lib/clock.ts";
 import { seededNumber } from "../../lib/random.ts";
 import { prisma } from "../../lib/server/db.ts";
+import { fileIdOf } from "../../lib/files/file-id.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import type { Looker } from "../../lib/server/looker.ts";
@@ -466,17 +467,28 @@ export async function lookGoesOn(tx: Tx, personId: string, now: Date): Promise<b
     AND (("scores" -> 'harm') IS NOT NULL OR "leaseUntil" > ${now}::timestamptz)`;
   return row!.n > 0;
 }
-/** The locked files whose name starts so and whose move isn't over. Each can be the only copy that its case has. */
-export const notMoved = async (start: string, db: Tx = prisma()) => (await db.childSafetyCase.findMany({
-  where: { key: { startsWith: start }, settledAt: null, notHarmAt: null }, select: { key: true } })).map(({ key }) => key);
+/** A clip or a picture of a game, or the folder that all of either are in. A clip's sizes are deeper. */
+const GAME_FILES = /^(?:clips|pictures)\/[^/]+\/[^/]*$/;
 /**
- * Empties a folder of a game that is gone, but for a locked file whose move isn't over: that move takes it away itself, now or in the
- * hourly job. Call it once nothing in the game can be locked any more, so none is locked after this asks.
+ * Which clips and pictures among these files and folders must stay, though they left their game: one that our AI looks at now, one that
+ * holds possible harm to a child with no case yet, and a locked one whose move isn't over. Each can be the only copy the Owner will get.
+ * Call it once they are out of their game, as no look or lock begins then. A case is written before its harm comes off the look, so the
+ * looks are read first.
  */
-export async function emptyFolder(files: Pick<FileStore, "delete" | "deleteAll" | "list">, folder: string, db: Tx = prisma()): Promise<void> {
-  const keep = await notMoved(folder, db);
-  if (!keep.length) await files.deleteAll(folder);
-  else for (const key of await files.list(folder)) if (!keep.includes(key)) await files.delete(key);
+export async function mustStay(files: Pick<FileStore, "list">, names: readonly string[], now: Date, db: Tx = prisma()): Promise<Set<string>> {
+  const keys: string[] = [];
+  for (const name of names) if (GAME_FILES.test(name)) keys.push(...name.endsWith("/") ? (await files.list(name)).filter(key => GAME_FILES.test(key)) : [name]);
+  if (!keys.length) return new Set();
+  const looks = await db.$queryRaw<{ thingId: string }[]>`
+    SELECT "thingId" FROM "AiLook" WHERE "kind" IN ('clip', 'game_picture') AND "thingId" = ANY(${keys.map(fileIdOf)}::text[]) AND "state" = 'waiting'
+      AND (("scores" -> 'harm') IS NOT NULL OR "leaseUntil" > ${now}::timestamptz)`;
+  const moves = await db.childSafetyCase.findMany({ where: { key: { in: keys }, settledAt: null, notHarmAt: null }, select: { key: true } });
+  return new Set(keys.filter(key => looks.some(({ thingId }) => thingId === fileIdOf(key)) || moves.some(move => move.key === key)));
+}
+/** Deletes a file, or all that is in a folder, but for what stays. */
+export async function deleteBut(files: Pick<FileStore, "delete" | "deleteAll" | "list">, name: string, stays: ReadonlySet<string>): Promise<void> {
+  if (name.endsWith("/") && ![...stays].some(key => key.startsWith(name))) await files.deleteAll(name);
+  else for (const key of name.endsWith("/") ? await files.list(name) : [name]) if (!stays.has(key)) await files.delete(key);
 }
 
 /** How long the posts our AI hid by itself count, and how many a person must have decided before they say anything. */

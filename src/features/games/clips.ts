@@ -1,4 +1,4 @@
-import { keepForUndo } from "./undo.ts";
+import { deleteRemoved, keepForUndo, waitsToGo } from "./undo.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { looksOn } from "../record/record.ts";
@@ -6,7 +6,7 @@ import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { clipLength } from "./clip-length.ts";
 import { fakeEncoder } from "./fake-encoder.ts";
 import { GameError } from "./fields.ts";
-import { clipsToEncode, deleteLadderOf, failureOf, LADDER_TRIES, recordLadder } from "./ladders.ts";
+import { clipsToEncode, failureOf, LADDER_TRIES, recordLadder } from "./ladders.ts";
 import { CLIPS_MOST, isHeld, nextPosition, randomKey, storeUpload, uploadBytes } from "./media.ts";
 import type { MakerGame } from "./ports.ts";
 import { partOf } from "./questions.ts";
@@ -38,7 +38,8 @@ export async function encodeClips(root: Root, clock: Clock = systemClock) {
   const repo = ladderRepository(clock);
   await recordClips(root.files, undefined, repo);
   const encoder = encoderOf(root, repo);
-  const keys = await clipsToEncode(root.files, clock.epochMs()), look = await toLookAt(root, keys, repo);
+  const gone = await waitsToGo(root.files), keys = (await clipsToEncode(root.files, clock.epochMs())).filter(key => !gone.has(key));
+  const look = await toLookAt(root, keys, repo);
   for (const key of keys) await encoder.stream(key, look.has(key));
   return keys.length;
 }
@@ -98,10 +99,7 @@ export function clipsOf(root: Root, owner: MakerGame, shape: Shape, clock: Clock
         return store.addClip(held, { key, shape, contentType, bytes: bytes.length, position });
       }));
       root.runInBackground(async () => encoder.stream(key, (await toLookAt(root, [key], ladders)).has(key)));
-      if (replaced) {
-        await files.delete(replaced);
-        await deleteLadderOf(files, replaced);
-      }
+      if (replaced) await deleteRemoved(files, [replaced], clock);
       return clip;
     },
     async remove(key: string, undo = false) {
@@ -117,8 +115,7 @@ export function clipsOf(root: Root, owner: MakerGame, shape: Shape, clock: Clock
         return { game, item, held };
       });
       if (undo) return keepForUndo(root, game, item, held, clock);
-      await files.delete(key);
-      await deleteLadderOf(files, key);
+      await deleteRemoved(files, [key], clock);
     },
   };
 }

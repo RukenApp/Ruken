@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, it as test } from "bun:test";
 import { clearCases, lockGameFile, settleCases } from "../../../src/features/childsafety/childsafety.ts";
-import { clipsOf, createGames, fileIdOf, ladderFolderOf, ownGameOr404, undoRemoval } from "../../../src/features/games/games.ts";
+import { clipsOf, createGames, fileIdOf, finishRemovals, ladderFolderOf, ownGameOr404, undoRemoval } from "../../../src/features/games/games.ts";
 import type { StaffJob } from "../../../src/features/record/record.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
 import type { CaseView } from "../../../src/features/staff/rooms/child-safety.browser.ts";
@@ -140,8 +140,11 @@ for (const [how, throwAway] of Object.entries(throwsAway)) it(`never deletes a l
   await db.game.update({ where: { id: "moonhop" }, data: { state: "taken_off" } });
   expect((await lockGameFile(CLIP, { aiCallId: null }, "child_safety")).result).toBe("done");
   await throwAway();
-  expect(files.keys()).toEqual([CLIP]);
+  expect(files.keys()).toEqual([CLIP, expect.stringMatching(/^undo\/later\//)]);
+  await finishRemovals(files);
+  expect(files.keys()).toContain(CLIP);
   await settleCases(files);
+  await finishRemovals(files);
   const { lockedKey, settledAt } = await caseOf(CLIP);
   expect([files.keys(), settledAt]).toEqual([[lockedKey], expect.any(Date)]);
 });
@@ -156,6 +159,11 @@ it("never deletes a clip that was put back and then locked, once the time to und
   expect(files.keys()).toContain(WAITS);
   await settleCases(files);
   expect([stored(WAITS), files.keys().includes((await caseOf(WAITS)).lockedKey)]).toEqual([[], true]);
+  // After a wrong call it is back in its game, and what still had to go doesn't take it from there.
+  await looked(WAITS);
+  expect(await (await notHarm(WAITS)).json()).toEqual({ result: "back" });
+  await finishRemovals(files);
+  expect([stored(WAITS), files.keys().filter(name => name.startsWith("undo/")), (await game()).heldClips.length]).toEqual([[WAITS], [], 1]);
 });
 
 it("has no lock on ruken.io for what is in a game or what somebody wrote until the Privacy page says so, and has the one for their photo", async () => {
