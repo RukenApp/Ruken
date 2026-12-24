@@ -863,8 +863,69 @@ export function dueDeletions(prisma: AccountDatabase, now: Date) {
   });
 }
 
+/**
+ * Starts a due purge, and answers false when the request isn't open any more, as when a sign-in undid it just now. From here on
+ * a sign-in is too late to undo it, even one that began while the wait still ran: the wait then counts as over from its first moment.
+ */
+export async function startPurge(tx: Prisma.TransactionClient, id: string, now: Date) {
+  return await tx.$executeRaw`UPDATE "DeletionRequest" SET "purgeAfter" = "requestedAt" + interval '1 millisecond'
+    WHERE id = ${id} AND "cancelledAt" IS NULL AND "purgedAt" IS NULL AND "purgeAfter" <= ${now}` === 1;
+}
+
 function removedGames(makerUserId: string) {
   return { makerUserId, state: { not: "live" as const } };
+}
+
+/**
+ * Marks this person's games as leaving, under their locks and before any file is deleted, and answers the public id of each that is
+ * off Ruken. One of those has no live files from now on, so taking back its take-down can't put it up again. And nothing that waits
+ * for staff can be let in, so `waiting` answers the folder of each version that only waits on a live game.
+ */
+export async function leaveGames(tx: Prisma.TransactionClient, userId: string) {
+  // In the order a decision day takes them.
+  await tx.$queryRaw`SELECT id FROM "Game" WHERE "makerUserId" = ${userId} ORDER BY id FOR UPDATE`;
+  const removed = removedGames(userId);
+  await tx.game.updateMany({ where: removed, data: { livePullId: null } });
+  await tx.game.updateMany({ where: { makerUserId: userId, pendingSince: { not: null } }, data: { pendingSince: null } });
+  const games = await tx.game.findMany({
+    where: { makerUserId: userId }, select: { state: true, publicId: true, livePullId: true, pendingPullId: true },
+  });
+  return {
+    removed: games.filter(game => game.state !== "live").map(game => game.publicId),
+    waiting: games.filter(game => game.state === "live" && game.pendingPullId && game.pendingPullId !== game.livePullId)
+      .map(game => `files/${game.publicId}/${game.pendingPullId}/`),
+  };
+}
+
+const keyed = { select: { key: true } };
+const pictured = {
+  id: true, bannerKey: true, heldBannerKey: true, clips: keyed, heldClips: keyed, pictures: keyed, heldPictures: keyed,
+  updates: { select: { waiting: true, pictureKey: true, heldPictureKey: true } },
+} satisfies Prisma.GameSelect;
+type Pictured = Prisma.GameGetPayload<{ select: typeof pictured }>;
+type Keys = (string | null)[];
+/** The files a game shows, and those that only wait on it. */
+const shownOn = (game: Pictured): Keys => [game.bannerKey, ...[...game.clips, ...game.pictures].map(row => row.key),
+  ...game.updates.map(update => update.waiting ? null : update.pictureKey)];
+const waitingOn = (game: Pictured): Keys => [game.heldBannerKey, ...[...game.heldClips, ...game.heldPictures].map(row => row.key),
+  ...game.updates.flatMap(update => [update.heldPictureKey, update.waiting ? update.pictureKey : null])];
+
+/** The files that only wait on this person's live games: nothing up, no other game and no case of a locked file names one. */
+async function heldFiles(prisma: AccountDatabase, makerUserId: string) {
+  const live = await prisma.game.findMany({ where: { makerUserId, state: "live" }, select: pictured });
+  const held = [...new Set(live.flatMap(waitingOn))].filter(key => key !== null);
+  if (!held.length) return [];
+  const named = { in: held }, some = { some: { key: named } };
+  const others = await prisma.game.findMany({ select: pictured, where: { id: { notIn: live.map(game => game.id) }, OR: [
+    { bannerKey: named }, { heldBannerKey: named }, { clips: some }, { heldClips: some }, { pictures: some }, { heldPictures: some },
+    { updates: { some: { OR: [{ pictureKey: named }, { heldPictureKey: named }] } } },
+  ] } });
+  const cases = await prisma.childSafetyCase.findMany({
+    where: { OR: [{ key: named }, { lockedKey: named }] }, select: { key: true, lockedKey: true },
+  });
+  const used = new Set([...live.flatMap(shownOn), ...others.flatMap(game => [...shownOn(game), ...waitingOn(game)]),
+    ...cases.flatMap(found => [found.key, found.lockedKey])]);
+  return held.filter(key => !used.has(key));
 }
 
 export async function accountFiles(prisma: AccountDatabase, userId: string) {
@@ -873,35 +934,14 @@ export async function accountFiles(prisma: AccountDatabase, userId: string) {
   const checks = await prisma.mediaCheck.findMany({
     where: { ownerId: userId, kind: { in: ["photo", "banner"] } }, select: { key: true },
   });
-  const games = await prisma.game.findMany({ where: removedGames(userId), select: { publicId: true } });
-  const live = await prisma.game.findMany({
-    where: { makerUserId: userId, state: "live" },
-    select: { id: true, heldBannerKey: true, heldClips: { select: { key: true } }, heldPictures: { select: { key: true } },
-      updates: { select: { waiting: true, pictureKey: true, heldPictureKey: true } } },
-  });
-  const held = live.flatMap(game => [
-    game.heldBannerKey, ...game.heldClips.map(c => c.key), ...game.heldPictures.map(p => p.key),
-    ...game.updates.flatMap(u => [u.heldPictureKey, u.waiting ? u.pictureKey : null]),
-  ]).filter((key): key is string => !!key);
-  // Approval may win the row lock after this read. Keep anything it made public before handoff.
-  async function orphanedKeys() {
-    if (!held.length) return [];
-    const kept = await prisma.game.findMany({
-      where: { id: { in: live.map(g => g.id) } },
-      select: { bannerKey: true, clips: { select: { key: true } }, pictures: { select: { key: true } },
-        updates: { select: { pictureKey: true } } },
-    });
-    const used = new Set(kept.flatMap(g => [g.bannerKey, ...g.clips.map(c => c.key),
-      ...g.pictures.map(p => p.key), ...g.updates.map(u => u.pictureKey)]));
-    return held.filter(key => !used.has(key));
-  }
   return {
     checkedKeys: checks.map(check => check.key),
-    photoKey: page?.photoKey, bannerKey: page?.extra?.bannerKey, games, orphanedKeys,
+    photoKey: page?.photoKey, bannerKey: page?.extra?.bannerKey, heldKeys: await heldFiles(prisma, userId),
   };
 }
 
-export function finishDeletion(prisma: AccountDatabase, id: string, userId: string, now: Date, secret: string) {
+/** `cleared` is the removed games `leaveGames` answered, whose files are gone. It throws, and keeps nothing, if another game is off Ruken by now. */
+export function finishDeletion(prisma: AccountDatabase, id: string, userId: string, now: Date, secret: string, cleared: readonly string[] = []) {
   const removed = removedGames(userId);
   return prisma.$transaction(async (tx) => {
     const claimed = await tx.deletionRequest.updateMany({
@@ -921,6 +961,9 @@ export function finishDeletion(prisma: AccountDatabase, id: string, userId: stri
     const posts = await lockPostsOf(tx, userId);
     // Staff decide about a game with its row locked, and then answer its maker's ask and take its held clips. Keep that order here.
     await tx.$queryRaw`SELECT id FROM "Game" WHERE "makerUserId" = ${userId} ORDER BY id FOR UPDATE`;
+    // Staff can take a live game down after the games were marked, and then its files are still there. The next run deletes them.
+    const off = await tx.game.findMany({ where: removed, select: { publicId: true } });
+    if (off.some(({ publicId }) => !cleared.includes(publicId))) throw new Error("A game came off Ruken during its maker's purge");
     // What staff decided about the person, and their own time on staff. A hold names its strike, so it goes first.
     // BannedPhone, StaffRecord, AiCall, StaffNote, StaffAsk and StaffLookOver stay: they hold opaque ids at most, and
     // the ban and the record must outlive the account.
