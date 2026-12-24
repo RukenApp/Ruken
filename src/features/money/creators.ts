@@ -31,7 +31,10 @@ export interface BroughtPlayer {
   studioUserId: string;
   postId: string;
   kind: "clip" | "stream";
-  /** The payment that covers the day they had played long enough. */
+  /**
+   * The payment that covers the day they had played long enough. When two cover it, that is the one whose days start first, and of two
+   * that start together the lower id, as `store/months.ts` has it. So a player never comes here twice.
+   */
   moneyInId: string;
 }
 export type CountedPlayer = BroughtPlayer & { cents: bigint };
@@ -42,7 +45,10 @@ export interface CreatorMonth {
   /** The studios that give creators something this month, by the maker's id. */
   deals: ReadonlyMap<string, PoolDeal>;
   players: readonly BroughtPlayer[];
-  /** What each player's payment put into the makers' pool, and what it has brought each creator already, by their id, in every month. */
+  /**
+   * What each player's payment put into the makers' pool, and what it has brought each creator already, by their id, in every month. One
+   * for longer than a month counts by one month's part of what it put in.
+   */
   payments: ReadonlyMap<string, { poolCents: bigint; broughtCents: ReadonlyMap<string, bigint> }>;
 }
 
@@ -79,11 +85,14 @@ function madeBy(lines: StudioMonth["lines"]): Map<string, bigint> {
   return made;
 }
 
-/** The percent of what each game made. When the studio's whole month is less than these together, each is smaller, so no studio gives what it doesn't have. */
+/**
+ * The percent of what each game made. Together they are never more than the same percent of the studio's whole month, which also has what
+ * other games and fixes lost: past that each is smaller by the same proportion. So a studio that gives 10% never gives more of its month.
+ */
 function partsOf(made: ReadonlyMap<string, bigint>, percent: number, month: bigint): Map<string, bigint> {
   const parts = [...made].map(([gameId, cents]) => [gameId, cents > 0n ? partOf(cents, percent) : 0n] as const);
-  const wanted = sum(parts.map(([, cents]) => cents)), has = month > 0n ? month : 0n;
-  return new Map(wanted > has ? parts.map(([gameId, cents]) => [gameId, cents * has / wanted]) : parts);
+  const wanted = sum(parts.map(([, cents]) => cents)), most = month > 0n ? partOf(month, percent) : 0n;
+  return new Map(wanted > most ? parts.map(([gameId, cents]) => [gameId, cents * most / wanted]) : parts);
 }
 
 /** A side that brought nobody leaves its part to the other. */
@@ -169,35 +178,42 @@ export function shareCreators({ studios, deals, players, payments }: CreatorMont
 
 /** A player of an earlier month whose payment was given back since, or came back after that. `cents` is above zero, and the kind says which way it goes. */
 export interface TurnedPlayer {
-  id: string;
   kind: "player_back" | "player_again";
-  studioUserId: string;
-  gameId: string;
+  creatorUserId: string;
+  playerUserId: string;
   cents: bigint;
 }
 
-/** What is kept of one creator's month, for good. It is plain JSON, and it says how many players they brought and never which. */
+/** How many players, as Numbers and the pulse say it: "few" is fewer than 10, because a small count can tell on one person. */
+type PlayerCount = number | "few";
+const told = (count: number): PlayerCount => count < 10 ? "few" : count;
+
+/** What is kept of one creator's month, for good. It is plain JSON, so what it must not tell, such as which players they brought, isn't in it. */
 export interface CreatorStatementDocument {
   month: Month;
   creatorUserId: string;
-  /** `players` is only on what clips or streams brought. */
-  lines: { key: string; studioUserId: string; gameId: string; cents: number; players?: number }[];
+  /** Players who turned are one line for each way. It names no game, because with a small count that would say whose money went back. */
+  lines: { key: string; studioUserId?: string; gameId?: string; cents: number; players: PlayerCount }[];
   cents: number;
 }
 
 const SIDES = [["clip", "clips"], ["stream", "streams"]] as const;
+const TURNS = [["player_back", "players-back", -1n], ["player_again", "players-again", 1n]] as const;
 
 /** One creator's month: the players it counted, by game, and then those that turned. Below zero, it comes off what they earn later. */
 export function creatorStatementOf(creatorUserId: string, month: Month, players: readonly CountedPlayer[], turned: readonly TurnedPlayer[] = []): CreatorStatementDocument {
-  if (players.some(player => player.creatorUserId !== creatorUserId)) throw new RangeError("A player on this statement was brought by someone else");
+  if ([...players, ...turned].some(player => player.creatorUserId !== creatorUserId)) throw new RangeError("A player on this statement was brought by someone else");
+  if (turned.some(({ cents }) => cents <= 0n)) throw new RangeError("A player who turned has no cents above zero");
   const games = [...Map.groupBy(players, ({ studioUserId, gameId }) => `${studioUserId}:${gameId}`)].sort(([, [a]], [, [b]]) => byText(a!.gameId, b!.gameId) || byText(a!.studioUserId, b!.studioUserId));
   const lines = [
     ...games.flatMap(([key, rows]) => SIDES.flatMap(([kind, side]) => {
       const brought = rows.filter(player => player.kind === kind), { studioUserId, gameId } = rows[0]!;
-      return brought.length ? [{ key: `${side}:${key}`, studioUserId, gameId, cents: sum(brought.map(({ cents }) => cents)), players: brought.length }] : [];
+      return brought.length ? [{ key: `${side}:${key}`, studioUserId, gameId, cents: sum(brought.map(({ cents }) => cents)), players: told(brought.length) }] : [];
     })),
-    ...turned.toSorted((a, b) => byText(a.id, b.id)).map(({ id, kind, studioUserId, gameId, cents }) =>
-      kind === "player_back" ? { key: `player-back:${id}`, studioUserId, gameId, cents: -cents } : { key: `player-again:${id}`, studioUserId, gameId, cents }),
+    ...TURNS.flatMap(([kind, key, sign]) => {
+      const rows = turned.filter(player => player.kind === kind);
+      return rows.length ? [{ key, cents: sign * sum(rows.map(({ cents }) => cents)), players: told(new Set(rows.map(({ playerUserId }) => playerUserId)).size) }] : [];
+    }),
   ];
   return { month, creatorUserId, lines: lines.map(line => ({ ...line, cents: plain(line.cents) })), cents: plain(sum(lines.map(({ cents }) => cents))) };
 }

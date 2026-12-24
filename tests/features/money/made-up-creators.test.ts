@@ -4,7 +4,8 @@ import { creatorStatementOf, shareCreators, type BroughtPlayer, type PoolDeal } 
 import type { MoneyLine, StudioMonth } from "../../../src/features/money/month.ts";
 
 // 10,000 made-up months of creator pay, in four runs. Payments cover play in two months and in several games, games lose money, and
-// studios have less than their games made. What each player should bring is worked out here a second time, in plain fractions.
+// studios have less than their games made. What each player should bring, and each creator get, is worked out here a second time, in
+// plain fractions.
 
 const STUDIOS = ["ada", "fern", "leo"], CREATORS = ["c1", "c2", "c3", "c4"], MEMBERS = Array.from({ length: 9 }, (_, at) => `m${at}`), GAMES = ["1", "2", "3"];
 /** What a payment can bring all creators, and one of them, of what it put in. The numbers are kept in creators.test.ts too. */
@@ -46,9 +47,9 @@ function keepMonths(seed: number, months: number) {
     const shared = shareCreators({ studios, deals, players, payments });
     expect(shareCreators({ studios: shuffled(studios).map(studio => ({ ...studio, lines: shuffled(studio.lines) })), deals: new Map(shuffled([...deals])), players: shuffled(players), payments })).toEqual(shared);
 
-    // Everyone brought is counted, once.
-    const keyOf = ({ gameId, playerUserId }: { gameId: string; playerUserId: string }) => `${gameId} ${playerUserId}`;
-    expect(shared.players.map(keyOf)).toEqual(players.map(keyOf).sort());
+    // Everyone brought is counted, once, and nothing about them changed but their cents.
+    const keyOf = ({ gameId, playerUserId }: BroughtPlayer) => `${gameId} ${playerUserId}`, centsOf = new Map(shared.players.map(player => [keyOf(player), player.cents]));
+    expect(shared.players).toEqual(players.toSorted((a, b) => keyOf(a) < keyOf(b) ? -1 : 1).map(player => ({ ...player, cents: centsOf.get(keyOf(player))! })));
     expect(shared.players.filter(({ cents }) => cents < 0n)).toEqual([]);
 
     // What each side has, by the rule and not by the code.
@@ -60,25 +61,26 @@ function keepMonths(seed: number, months: number) {
         if (cents < 0n) seen.gameBelowZero++;
         return { gameId, cents: cents > 0n ? cents * BigInt(percent) / 100n : 0n };
       });
-      const wanted = total(parts), short = wanted > 0n && all < wanted;
+      // Together the parts are never more than the deal's percent of the whole month.
+      const wanted = total(parts), most = all > 0n ? all * BigInt(percent) / 100n : 0n, short = wanted > most;
       if (short) seen[all > 0n ? "shortStudio" : "emptyStudio"]++;
       for (const { gameId, cents } of parts) {
-        const part = !short ? cents : all > 0n ? cents * all / wanted : 0n, hasClips = bySide.has(`${gameId} clip`), hasStreams = bySide.has(`${gameId} stream`);
+        const part = short ? cents * most / wanted : cents, hasClips = bySide.has(`${gameId} clip`), hasStreams = bySide.has(`${gameId} stream`);
         const forClips = hasClips && hasStreams ? part * BigInt(clips) / 100n : hasClips ? part : 0n;
         if (hasClips) has.set(`${gameId} clip`, forClips);
         if (hasStreams) has.set(`${gameId} stream`, part - forClips);
         if (part && !hasClips && !hasStreams) seen.nobody++;
       }
-      // No studio gives more than its month came to, and its games add up to what it gave.
+      // No studio gives more than that, and its games add up to what it gave.
       const given = shared.studios.find(studio => studio.makerUserId === makerUserId)!;
-      expect(given.cents <= (all > 0n ? all : 0n)).toBe(true);
+      expect(given.cents <= most).toBe(true);
       expect(total(given.games)).toBe(given.cents);
       expect(total(shared.players.filter(({ studioUserId }) => studioUserId === makerUserId))).toBe(given.cents);
     }
     expect(total(shared.studios)).toBe(total(shared.players));
 
     // No payment brings more than it may, over all games and all its months, and each player has their part, rounded down or up.
-    const cut = new Set<string>();
+    const cut = new Set<string>(), exact = new Map<string, number>();
     for (const payment of paid.values()) {
       const rows = shared.players.filter(({ moneyInId }) => moneyInId === payment.id), most = mostOf(payment.poolCents) - payment.usedCents;
       const whole = rows.map(row => Number(has.get(sideOf(row))!) / bySide.get(sideOf(row))!.length), add = (all: number, part: number) => all + part;
@@ -97,7 +99,10 @@ function keepMonths(seed: number, months: number) {
         if (payment.usedCents) seen[most ? "usedBefore" : "usedUp"]++;
         if (new Set(rows.map(({ studioUserId }) => studioUserId)).size > 1) seen.twoStudios++;
       }
-      rows.forEach(({ cents }, at) => expect(Math.abs(Number(cents) - parts[at]! * smaller)).toBeLessThanOrEqual(1 + 1e-6));
+      rows.forEach((row, at) => {
+        exact.set(keyOf(row), parts[at]! * smaller);
+        expect(Math.abs(Number(row.cents) - parts[at]! * smaller)).toBeLessThanOrEqual(1 + 1e-6);
+      });
       payment.usedCents += total(rows);
       expect(payment.usedCents <= mostOf(payment.poolCents)).toBe(true);
       for (const { creatorUserId, cents } of rows) payment.by.set(creatorUserId, (payment.by.get(creatorUserId) ?? 0n) + cents);
@@ -110,16 +115,25 @@ function keepMonths(seed: number, months: number) {
     for (const [side, rows] of bySide) {
       const gave = total(rows), all = has.get(side)!;
       expect(gave <= all).toBe(true);
+      // Each creator gets what their players' parts come to, within a cent. Only a payment at its limit can leave out a cent more, and only one.
+      for (const [creatorUserId, theirs] of Map.groupBy(rows, row => row.creatorUserId)) {
+        const off = Number(total(theirs)) - theirs.reduce((sum, row) => sum + exact.get(keyOf(row))!, 0);
+        expect(off, `${side} ${creatorUserId}`).toBeLessThanOrEqual(1 + 1e-6);
+        expect(off, `${side} ${creatorUserId}`).toBeGreaterThanOrEqual(-1 - 1e-6 - theirs.filter(isFull).length);
+      }
       if (cut.has(side)) continue;
       if (all % BigInt(rows.length)) seen.oddCents++;
-      if (gave < all) expect(rows.some(isFull), side).toBe(true);
+      expect(all - gave <= BigInt(rows.filter(isFull).length), side).toBe(true);
     }
 
     // The creators' statements add up to what the studios gave.
     const statements = [...Map.groupBy(shared.players, ({ creatorUserId }) => creatorUserId)].map(([creatorUserId, rows]) => creatorStatementOf(creatorUserId, month, rows));
     for (const { cents, lines } of statements) expect(lines.reduce((all, line) => all + line.cents, 0)).toBe(cents);
     expect(statements.reduce((all, { cents }) => all + cents, 0)).toBe(Number(total(shared.studios)));
-    expect(statements.flatMap(({ lines }) => lines).reduce((all, { players: count = 0 }) => all + count, 0)).toBe(players.length);
+    // One line for each side of a game a creator brought someone to. With nine members, no line may say how many.
+    const lines = statements.flatMap(statement => statement.lines);
+    expect(lines.length).toBe(new Set(players.map(player => `${sideOf(player)} ${player.creatorUserId}`)).size);
+    expect(lines.filter(({ players: count }) => count !== "few")).toEqual([]);
   }
   return seen;
 }

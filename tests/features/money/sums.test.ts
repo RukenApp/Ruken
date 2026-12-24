@@ -64,6 +64,8 @@ describe("rounding parts", () => {
   it("comes to the total it is given", () => {
     expect(roundParts(thirds, 3n, 4n)).toEqual(weights({ a: 1n, b: 2n, c: 1n }));
     expect(roundParts(thirds, 3n, 2n)).toEqual(weights({ a: 1n, b: 1n, c: 0n }));
+    // Rounded down they are 2, so they can't come to 1.
+    expect(() => roundParts(thirds, 3n, 1n)).toThrow(RangeError);
   });
 
   it("passes over one that a cent more doesn't fit, and gives nobody a second", () => {

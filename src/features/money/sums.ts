@@ -35,7 +35,8 @@ export const splitMembership = (paid: Paid, percent: number) => split(paid, left
 /**
  * Rounds parts to whole cents. Each part is so many `whole`ths of a cent. Each is rounded down, then the cents left over go one each
  * to the largest remainders, and a tie goes to the lower key, until they come to `total`: the parts together, rounded down, when
- * nothing else is said. One that doesn't fit another cent is passed over, and a cent that finds nobody is in no part.
+ * nothing else is said. One that doesn't fit another cent is passed over, and a cent that finds nobody is in no part. A `total` below
+ * the parts rounded down is refused, because they would come to more than it.
  */
 export function roundParts(parts: ReadonlyMap<string, bigint>, whole: bigint, total?: bigint, fits: (key: string) => boolean = () => true): Map<string, bigint> {
   let left = total ?? [...parts.values()].reduce((all, part) => all + part, 0n) / whole;
@@ -44,6 +45,7 @@ export function roundParts(parts: ReadonlyMap<string, bigint>, whole: bigint, to
     left -= cents;
     return { key, cents, remainder: part % whole };
   });
+  if (left < 0n) throw new RangeError("The total is less than its parts, rounded down");
   cut.sort((a, b) => a.remainder === b.remainder ? (a.key < b.key ? -1 : 1) : a.remainder > b.remainder ? -1 : 1);
   return new Map(cut.map(({ key, cents }) => {
     if (left <= 0n || !fits(key)) return [key, cents];
