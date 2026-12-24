@@ -1,5 +1,8 @@
 import { afterAll, beforeAll, expect, it as test, spyOn } from "bun:test";
 import { createHash } from "node:crypto";
+import * as sentry from "@sentry/sveltekit";
+import { hideSignIn, signInQuery } from "../../../src/features/creators/creators.ts";
+import { GET } from "../../../src/routes/studio/creator/streams/back/[place=place]/+server.ts";
 import { finishLink, linkChannel, myChannels, streamsOf, unlinkChannel, type Place } from "../../../src/features/creators/creators.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { creatorWorld } from "../../support/fan-clips.ts";
@@ -68,6 +71,7 @@ it("consumes even a wrong session, wrong person, wrong place, no session, no, or
 
 it("never passes out a provider error, even one carrying everything it was given", async () => {
   const fake = streamsOf(root, "twitch", clock);
+  const reported = spyOn(sentry, "captureException").mockImplementation(() => "");
   const logs = (["log", "error", "warn", "info", "debug"] as const).map(key => spyOn(console, key).mockImplementation(() => {}));
   try {
     expect(await linkChannel(root, rosa, "twitch", clock, { ...fake, signIn(state, proof) { throw new Error(state + proof); } })).toEqual({ problem: "down" });
@@ -82,9 +86,31 @@ it("never passes out a provider error, even one carrying everything it was given
     expect(await back(ask)).toBe("stale");
     expect(await back({ ...await trip(), code: "down" })).toBe("down");
     for (const log of logs) expect(log).not.toHaveBeenCalled();
+    expect(reported).not.toHaveBeenCalled();
   } finally {
+    reported.mockRestore();
     for (const log of logs) log.mockRestore();
   }
+});
+
+it("strips the request and referrer before reporting, and redirects without any provider data on failure", async () => {
+  const viewer = adult("viewer"), { state } = await trip(viewer);
+  const url = new URL("/studio/creator/streams/back/twitch", root.auth.baseURL);
+  url.search = new URLSearchParams({ state, code: "down", proof: "secret" }).toString();
+  const event = { url, locals: { viewer, root }, params: { place: "twitch" }, request: new Request(url, { headers: { referer: url.href } }) };
+  hideSignIn(event);
+  expect(event.url.search).toBe("");
+  expect(event.request.url).toBe(url.origin + url.pathname);
+  expect(event.request.headers.has("referer")).toBe(false);
+  expect(JSON.stringify(event)).not.toContain(state);
+  const response = await GET(event as never);
+  expect(response.status).toBe(303);
+  expect(response.headers.get("location")).toBe("/studio/creator/streams?place=twitch&result=down");
+  expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  expect(await response.text()).toBe("");
+  expect(signInQuery(event.locals).size).toBe(0);
+  expect(await db.channelAsk.count()).toBe(0);
 });
 
 it("two returns race over one trip, and two people over one channel", async () => {

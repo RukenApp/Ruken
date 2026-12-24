@@ -13,6 +13,7 @@ export { isLive, onAir } from "./on-air.ts";
 export { countPost, deletePost, fanClipsToEncode, postForAddress, postsOfGame, postsOfPeople, postsOfPerson, sendClip, startClip, takePosts, type NoClip } from "./posts.ts";
 export { answerReport, reportPost, type ReportAnswer } from "./reports.ts";
 export { isSample } from "./samples.ts";
+export { hideSignIn, signInPath, signInQuery } from "./sign-in.ts";
 export * from "./states.ts";
 export { closeCreator } from "./store/leaving.ts";
 export { myChannels } from "./store/channels.ts";
