@@ -109,6 +109,8 @@ export const words = {
     extra: "Extra", achievement: "Achievement", locked: "Locked", unlocked: "Unlocked", now: "In the store now", waiting: "Waiting",
     play: "Play it with the extra locked, then unlocked.", earn: "Earn it in the game. A note shows when the game sends the code.",
     plays: { live: "This is the version players have now.", waiting: "This is the version that waits for a check. The game isn't out yet." },
+    // True of one that players can't see yet, too: its game may not be out, or its maker took it out of the store.
+    letIn: { new: (name: string) => `Let ${name} in? Your yes counts right away.`, change: (name: string) => `Let the changes to ${name} in? Your yes counts right away.` },
     noKit: "This game doesn't use the Ruken kit.", why: "Why send it back?", note: "Tell the maker more", accepted: "Accepted. It's out now.",
     returned: "Sent back. We told the maker.", reason: "Pick a reason.", old: "The maker changed this. Look at the new one.",
     noGame: "There's no version of this game to play, so it can't go in yet. Send it back, or wait for the game's files.",

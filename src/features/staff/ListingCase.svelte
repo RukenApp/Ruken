@@ -19,10 +19,10 @@
   import PlayItYourself from "./PlayItYourself.svelte";
   import StaffPage from "./StaffPage.svelte";
   import { dayOf, dollars, visit, type Listing } from "./views.ts";
-  let { onback, view, initial = false }: { onback?: () => void; view: Listing; /** The card that sends it back is open. */ initial?: boolean } = $props();
-  const { locale } = getWords(), { staff: w } = pickMakerWords(locale), { own, notCall } = pickStaffWords(locale), s = pickSellingWords(locale);
+  let { onback, view, initial }: { onback?: () => void; view: Listing; /** The answer whose card is open. */ initial?: ListingCall["decision"] } = $props();
+  const { locale } = getWords(), { staff: w } = pickMakerWords(locale), { own, notCall, shell } = pickStaffWords(locale), s = pickSellingWords(locale);
   // svelte-ignore state_referenced_locally
-  let sending = $state(initial);
+  let asking = $state(initial);
   let phase = $state("ready"), message = $state(""), note = $state(""), language = $state(false), picked = $state<Record<string, boolean>>({});
   const address = $derived("/api/staff/listings/" + view.id), busy = $derived(phase === "deciding"), answered = $derived(phase === "decided" || phase === "conflict");
   const reasons = $derived(listingReasons(view.kind));
@@ -48,7 +48,7 @@
 
   const opened = () => { if (phase === "failed") phase = "ready"; };
   function close() {
-    sending = false;
+    asking = undefined;
     opened();
   }
   async function decide(decision: ListingCall["decision"]) {
@@ -62,7 +62,7 @@
         body: JSON.stringify({ version: view.version, decision, ...decision === "sent_back" && { reasons: chosen, note } }) });
       message = (await response.json()).says;
       phase = response.ok ? "decided" : response.status === 409 ? "conflict" : "failed";
-      if (phase !== "failed") sending = false;
+      if (phase !== "failed") asking = undefined;
     } catch { phase = "failed"; message = w.failed; }
     await tick();
     giveFocus(said);
@@ -75,7 +75,7 @@
   {#each lines as { title, value } (title)}<div><small>{title}</small><p>{value}</p></div>{/each}
 {/snippet}
 
-<StaffPage {onback} blocked={sending} title={w.queue} room="games" back="/staff/games" {phase}>
+<StaffPage {onback} blocked={!!asking} title={w.queue} room="games" back="/staff/games" {phase}>
   <h1>{view.asked.name}</h1>
   <div class="listing" data-listing="waiting">
     <Tile title={s.check.waiting}>
@@ -91,25 +91,33 @@
         {#if changes.length}<b>{w.changes}</b><p>{changes.join(" · ")}</p>{/if}
       </Tile>
       {#if view.plays && !view.own && !answered}
-        <PlayItYourself title={view.asked.name} {address} version={view.version} blocked={sending} onopened={opened} {how}
+        <PlayItYourself title={view.asked.name} {address} version={view.version} blocked={!!asking} onopened={opened} {how}
           extra={view.kind === "extra" ? view.code : undefined} award={view.kind === "achievement" ? { code: view.code, name: view.asked.name } : undefined} />
       {/if}
-      <div inert={sending}><Tile title={view.own ? notCall : w.call}>
+      <div inert={!!asking}><Tile title={view.own ? notCall : w.call}>
         {#if answered}
           <p role="status" tabindex="-1" bind:this={said}>{message}</p>
           <Button wide onclick={() => visit("/staff/games")}>{w.queue}</Button>
         {:else if view.own}<p>{own[view.own]}</p>
         {:else}
-          {#if phase === "failed" && !sending}<p role="alert">{message}</p>{/if}
+          {#if phase === "failed" && !asking}<p role="alert">{message}</p>{/if}
           {#if view.stop}<p>{view.stop === "over" ? s.check.over : s.check.noGame}</p>
-          {:else}<Button wide state={busy ? "busy" : "rest"} onclick={() => decide("accepted")}>{w.accept}</Button>{/if}
-          <Button wide variant={view.stop ? "main" : "quiet"} state={busy ? "disabled" : "rest"} onclick={() => sending = true}>{w.send}</Button>
+          {:else}<Button wide state={busy ? "disabled" : "rest"} onclick={() => asking = "accepted"}>{w.accept}</Button>{/if}
+          <Button wide variant={view.stop ? "main" : "quiet"} state={busy ? "disabled" : "rest"} onclick={() => asking = "sent_back"}>{w.send}</Button>
         {/if}
       </Tile></div>
     </div>
   {/snippet}
 </StaffPage>
-{#if sending}
+{#if asking === "accepted"}
+  <Card open scrolls look="solid" title={shell.sure} onclose={close} onlanguage={() => language = true}>
+    <p>{s.check.letIn[out ? "change" : "new"](view.asked.name)}</p>
+    {#snippet actions()}
+      {#if phase === "failed"}<p role="alert">{message}</p>{/if}
+      <Button wide state={busy ? "busy" : "rest"} onclick={() => decide("accepted")}>{w.accept}</Button>
+    {/snippet}
+  </Card>
+{:else if asking}
   <Card open scrolls look="solid" title={w.send} onclose={close} onlanguage={() => language = true}>
     <div class="reasons">
       <p>{s.check.why}</p>

@@ -111,7 +111,9 @@
 <Story asChild name="ListingCase achievement"><ListingCase onback={() => {}} view={award} /></Story>
 <Story asChild name="ListingCase achievement change"><ListingCase onback={() => {}} view={{ ...award, out: { name: "Dry feet", how: "Keep dry.", secret: false } } as Listing} /></Story>
 <Story asChild name="ListingCase own"><ListingCase onback={() => {}} view={{ ...extra, own: "yours" }} /></Story>
-<Story asChild name="ListingCase send back"><ListingCase onback={() => {}} view={extra} initial /></Story>
+<Story asChild name="ListingCase send back"><ListingCase onback={() => {}} view={extra} initial="sent_back" /></Story>
+<Story asChild name="ListingCase let in"><ListingCase onback={() => {}} view={extra} initial="accepted" /></Story>
+<Story asChild name="ListingCase let a change in"><ListingCase onback={() => {}} view={change} initial="accepted" /></Story>
 <Story asChild name="ToCheck sorted"><ToCheck onback={() => {}} view={{ ...queue, waiting: looked(queue.waiting) }} /></Story>
 <Story asChild name="CaseScreen AI sure"><CaseScreen onback={() => {}} view={{ ...view, ai: found("sure", "no", "wont_start") }} /></Story>
 <Story asChild name="CaseScreen asked again"><CaseScreen onback={() => {}} view={{ ...view, ai: found("sure", "no", "ads"), asked: { byAi: true, words: "It has no ads. That sign in level 2 is part of the story." } }} /></Story>

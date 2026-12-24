@@ -410,6 +410,27 @@ test("Let it in asks once, and sends nothing until then", async ({ page }) => {
   expect(sent).toBe(1);
 });
 
+for (const [name, asks] of [["ListingCase extra", "Let Sky levels in? Your yes counts right away."], ["ListingCase change", "Let the changes to Sky levels in? Your yes counts right away."],
+  ["ListingCase achievement", "Let Dry feet in? Your yes counts right away."]] as const)
+  test(`letting in what a maker adds asks once too, and sends nothing until then: ${name}`, async ({ page }) => {
+    const sent: unknown[] = [];
+    await page.route("**/api/staff/listings/*", route => { sent.push(route.request().postDataJSON()); return route.fulfill({ json: { says: "Accepted. It's out now." } }); });
+    await open(page, name);
+    const call = page.locator(".tile", { hasText: "Your call" }), card = page.getByRole("dialog");
+    await call.getByRole("button", { name: "Let it in" }).click();
+    await expect(card).toContainText("Sure?");
+    await expect(card).toContainText(asks);
+    await card.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(card).toHaveCount(0);
+    expect(sent).toEqual([]);
+    await call.getByRole("button", { name: "Let it in" }).click();
+    await card.getByRole("button", { name: "Let it in" }).click();
+    await expect(card).toHaveCount(0);
+    await expect(page.getByRole("status")).toHaveText("Accepted. It's out now.");
+    await expect(page.getByRole("status")).toBeFocused();
+    expect(sent).toEqual([{ version: 2, decision: "accepted" }]);
+  });
+
 for (const [name, said, buttons] of [["CaseScreen decided", /Sam let .+ in/, 0], ["CaseScreen sent back by Ruken", /Ruken sent .+ back/, 0], ["CaseScreen let in, and out", /Sam let .+ in/, 1]] as const)
   test(`a decided game says what was decided, by whom and when: ${name}`, async ({ page }) => {
     await open(page, name);
@@ -439,9 +460,12 @@ for (const [name, why] of [["season over", "This season is already over."], ["no
 test("an extra whose game lost its last version meanwhile says why it can't go in, and can still be sent back", async ({ page }) => {
   const says = "There's no version of this game to play, so it can't go in yet. Send it back, or wait for the game's files.";
   await page.route("**/api/staff/listings/*", route => route.fulfill({ status: 400, json: { says } }));
-  await open(page, "ListingCase extra");
-  await page.getByRole("button", { name: "Let it in" }).click();
-  await expect(page.getByRole("alert")).toHaveText(says);
+  await open(page, "ListingCase let in");
+  const card = page.getByRole("dialog");
+  await card.getByRole("button", { name: "Let it in" }).click();
+  await expect(card.getByRole("alert")).toHaveText(says);
+  await card.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
   await page.getByRole("button", { name: "Send it back" }).click();
   await expect(page.getByRole("dialog").getByRole("textbox", { name: "Tell the maker more" })).toBeVisible();
 });

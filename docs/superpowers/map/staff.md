@@ -31,7 +31,7 @@ A tick adds one room's powers to a job: To check, Reports and safety, Help, Mone
 
 **What Slice 9 added:**
 
-- To check also lists extras and achievements. Each opens at `/staff/store/<id>`: what is asked beside what players have now, and Play it yourself, with the extra locked and then unlocked, or the achievement's note. A yes needs a person who played it since it was sent. A no needs a reason, and staff can tell the maker more.
+- To check also lists extras and achievements. Each opens at `/staff/store/<id>`: what is asked beside what players have now, and Play it yourself, with the extra locked and then unlocked, or the achievement's note. A yes asks once, and needs a person who played it since it was sent. A no needs a reason, and staff can tell the maker more.
 - Set up turns buying off for everyone, with a why. Turning it back on needs a second yes.
 - One game's store can be turned off with a why and on again, on the game's case in To check and on its reports. The games whose store is off are over the list of reports, for whoever may turn one on again. What people bought stays theirs.
 - An account shows whether someone is a member and how many extras they bought. Which ones comes after a why.

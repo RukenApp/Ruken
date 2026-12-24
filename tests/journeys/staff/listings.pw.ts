@@ -39,6 +39,15 @@ async function fixture(page: Page, info: TestInfo, body = GAME) {
 }
 const staff = (page: Page) => page.locator(".staff"), session = (page: Page) => page.locator(".session");
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+/** Presses "Let it in" and says yes on the card that asks once. */
+async function letIn(page: Page) {
+  const card = page.getByRole("dialog");
+  await button(page, "Let it in").click();
+  await expect(card).toContainText("Sure?");
+  await checkPage(page);
+  await card.getByRole("button", { name: "Let it in", exact: true }).click();
+  return card;
+}
 /** From the queue to one that waits, and into the game. */
 async function openAndPlay(page: Page, name: string, id: string) {
   await openApp(page, "/staff/games");
@@ -48,11 +57,13 @@ async function openAndPlay(page: Page, name: string, id: string) {
   await pageHasSettled(page);
   await checkPage(page);
   // Nobody lets in what they haven't played.
-  await button(page, "Let it in").click();
-  await expect(staff(page).getByRole("alert")).toHaveText("Play it yourself first. A person plays everything that gets in.");
+  const card = await letIn(page);
+  await expect(card.getByRole("alert")).toHaveText("Play it yourself first. A person plays everything that gets in.");
+  await card.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(card).toHaveCount(0);
+  await expect(button(page, "Let it in")).toBeFocused();
   await button(page, "Play it yourself").click();
   await waitForState(session(page), "ready");
-  await expect(staff(page).getByRole("alert")).toHaveCount(0);
   await checkPage(page);
   return session(page).locator("iframe").contentFrame().locator("body");
 }
@@ -79,7 +90,7 @@ test("a checker sees an extra unlock and accepts it", async ({ page }, info) => 
     await stopPlaying(page);
     await expect(staff(page)).toContainText("Ten levels above the clouds.");
     await expect(staff(page)).toContainText("$2.99");
-    await button(page, "Let it in").click();
+    await letIn(page);
     await waitForState(staff(page), "decided");
     await expect(staff(page).getByRole("status")).toHaveText("Accepted. It's out now.");
     await expect(staff(page).getByRole("status")).toBeFocused();
