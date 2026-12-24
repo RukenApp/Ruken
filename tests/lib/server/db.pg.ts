@@ -2,10 +2,11 @@
 // open while it runs and closed once it ends, failed or not, so no request leaves a connection behind (spec slice 1,
 // edge case "leaving mid-request"). Run with `pnpm test:pg`.
 import { afterAll, describe, expect, it } from "bun:test";
-import { PrismaPg } from "@prisma/adapter-pg";
+import { createServer, connect, type AddressInfo } from "node:net";
 import pg from "pg";
 import { WAIT_BUDGET_MS } from "../../../src/lib/machines/budget.ts";
-import { createSharedClient, databasePerRequest, poolOptions, prisma } from "../../../src/lib/server/db.ts";
+import { createSharedClient, databasePerRequest, prisma } from "../../../src/lib/server/db.ts";
+import { connectRequest } from "../../../src/lib/server/pool.ts";
 import { PrismaClient } from "../../support/generated/prisma/client.ts";
 
 const DATABASE = process.env.TEST_DATABASE_URL;
@@ -31,7 +32,8 @@ const openConnections = async (expected = 0) => {
   return count;
 };
 
-const client = createSharedClient(() => new PrismaPg(poolOptions(marked)).connect(), PrismaClient as never);
+let address = marked;
+const client = createSharedClient(() => connectRequest(address), PrismaClient as never);
 // What the Worker finishes after the answer has gone (its waitUntil): the closes, awaited before each count.
 let after: Promise<unknown>[] = [];
 const closing = async () => {
@@ -102,5 +104,56 @@ describe("the request's database, on Postgres", () => {
     expect(Date.now() - asked).toBeLessThan(1_000);
     await closing();
     expect(await openConnections()).toBe(0);
+  }, WAIT_BUDGET_MS * 3);
+
+  it("keeps a transaction and its settings on one connection, beside other queries", async () => {
+    const zone = async (db: Pick<PrismaClient, "$queryRaw">) =>
+      (await db.$queryRaw<{ zone: string }[]>`SELECT current_setting('TimeZone') AS zone, pg_sleep(0.05)::text`)[0]!.zone;
+    const answer = await request(async () => {
+      const before = await zone(prisma());
+      const inside = prisma().$transaction(async (tx) => {
+        await tx.$executeRaw`SET LOCAL TIME ZONE 'Asia/Tokyo'`;
+        return [await zone(tx), await zone(tx)];
+      });
+      const beside = await Promise.all(Array.from({ length: 6 }, () => zone(prisma())));
+      const settled = await inside;
+      const after = await Promise.all(Array.from({ length: 6 }, () => zone(prisma())));
+      return { inside: settled, outside: [...new Set([before, ...beside, ...after])].length, tokyo: [before, ...beside, ...after].includes("Asia/Tokyo") };
+    });
+    expect(await answer.json()).toEqual({ inside: ["Asia/Tokyo", "Asia/Tokyo"], outside: 1, tokyo: false });
+    await closing();
+    expect(await openConnections()).toBe(0);
+  }, WAIT_BUDGET_MS * 3);
+
+  it("answers everything when one connection opens and is then silent", async () => {
+    const near = new URL(marked);
+    let opened = 0;
+    // The third connection reaches nobody.
+    const road = createServer((app) => {
+      if (++opened === 3) return void app.on("error", () => {}).resume();
+      const database = connect(Number(near.port || 5432), near.hostname);
+      for (const socket of [app, database]) socket.on("error", () => { app.destroy(); database.destroy(); });
+      app.pipe(database).pipe(app);
+    });
+    await new Promise<void>((resolve) => road.listen(0, "127.0.0.1", resolve));
+    const far = new URL(marked);
+    far.hostname = "127.0.0.1";
+    far.port = String((road.address() as AddressInfo).port);
+    address = far.href;
+    try {
+      const asked = Date.now();
+      const answer = await request(async () => {
+        await prisma().$queryRaw`SELECT 1`;
+        return Promise.all([1, 2, 3].map(async (n) => (await prisma().$queryRawUnsafe<{ n: number }[]>(`SELECT ${n} AS n`))[0]!.n));
+      });
+      expect(await answer.json()).toEqual([1, 2, 3]);
+      expect(Date.now() - asked).toBeLessThan(WAIT_BUDGET_MS);
+      expect(opened).toBe(3);
+      await closing();
+      expect(await openConnections()).toBe(0);
+    } finally {
+      address = marked;
+      road.close();
+    }
   }, WAIT_BUDGET_MS * 3);
 });
