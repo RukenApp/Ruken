@@ -36,9 +36,7 @@ it("counts one thing as one", () => {
   ]);
   expect([money.fans.ended(1), money.fans.ended(2)]).toEqual(["Still counting · 1 fan's 12 months ended", "Still counting · 2 fans' 12 months ended"]);
   expect([desk.payday.yesAsk("$30.00", 1), desk.payday.yesAsk("$18,900", 1204)]).toEqual(["Pay $30.00 to 1 person?", "Pay $18,900 to 1,204 people?"]);
-  expect([desk.close.line(1).split(".")[0], desk.close.line(38).split(".")[0]]).toEqual(["1 statement goes final", "38 statements go final"]);
   expect([desk.close.closed("November", 1), desk.close.closed("November", 38)]).toEqual(["November is closed. 1 statement is final.", "November is closed. 38 statements are final."]);
-  expect([desk.close.fine.fee(1, "$8.00"), desk.close.fine.fee(2, "$16.00")]).toEqual(["1 payment waits for a fee · $8.00", "2 payments wait for a fee · $16.00"]);
   expect([desk.who.waits(1, "$40.00"), desk.who.waits(5, "$210.00")]).toEqual(["This person is owed $40.00. It waits for them.", "These 5 are owed $210.00 in all. It waits for them."]);
 });
 

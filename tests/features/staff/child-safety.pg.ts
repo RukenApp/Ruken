@@ -1527,7 +1527,7 @@ it("looks for the picture that went back before it takes the locked copy", async
 
 it("puts an unreported case first in the Owner's rooms, and in nobody else's", async () => {
   const pages = ["/staff/desk", "/staff/find", "/staff/child-safety", "/staff/held"];
-  const shell = (staff: Staff) => shellOf(pages)({ staff, viewer: { name: staff.userId } } as never);
+  const shell = (staff: Staff) => shellOf(pages)({ staff, viewer: { name: staff.userId }, open: () => true } as never);
   expect(await shell(ava)).toMatchObject({ unreported: null, rooms: [{ id: "desk" }, { id: "find" }, { id: "child_safety" }, { id: "held" }] });
   const { row } = await locked(), second = await locked("banner");
   expect(await shell(ava)).toMatchObject({ unreported: { count: 2, since: row.lockedAt.toISOString() }, rooms: [{ id: "child_safety" }, { id: "desk" }, { id: "find" }, { id: "held" }] });

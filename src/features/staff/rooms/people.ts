@@ -39,7 +39,7 @@ export async function personRoom(access: Access, id: string): Promise<PersonView
   const { job, addedAt, pausedAt, endedAt, endedWhy, version } = found, { ticks, lastHere, offBy } = await teamDetails(id);
   const own = id === userId, open = may(staff.job, staff.ticks, "staff_room", { own, job });
   return {
-    ...rowOf(access, found), version, now: systemClock.epochMs(), makesLeads: makesLeads(access),
+    ...rowOf(access, found), version, now: systemClock.epochMs(), makesLeads: makesLeads(access), ...access.open("money_move") && { pays: true },
     shut: open ? null : own ? "own" : job === "owner" ? "owner" : "lead",
     since: addedAt?.toISOString() ?? null, pausedAt: pausedAt?.toISOString() ?? null, lastHere: lastHere?.toISOString() ?? null,
     off: endedAt && { by: offBy, why: endedWhy },
