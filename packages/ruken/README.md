@@ -83,7 +83,9 @@ sending with `set moon-run address new-address`. For online play choose
   until a player earns it. Its code works as an extra's does. `achievements change moon-run coin-keeper` takes the
   same flags, and players keep the one that is out until we've checked the change. Use `achievements remove` to
   delete a new one or a change. `achievements send moon-run coin-keeper` sends it for a check, as with an extra,
-  once it says how to earn it, and `achievements moon-run` says why if we send it back. `achievements retire` is for a live one, and asks for its code first: players who
+  once it says how to earn it, and `achievements moon-run` says why if we send it back. If Ruken doesn't take
+  achievements yet, it says so and keeps what you made.
+  `achievements retire` is for a live one, and asks for its code first: players who
   have it keep it, nobody new can earn it, and you can't bring it back.
 
 - If we send a game back or take it down and you think we got it wrong, run

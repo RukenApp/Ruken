@@ -64,6 +64,7 @@ export const words = {
   achievements: {
     title: "Achievements", add: "Add an achievement", line: "Your game tells Ruken when a player earns one. Copy its code into your game.",
     empty: "No achievements yet", emptyLine: "Give players something to aim for, like \"Grab 100 coins\". Your game tells Ruken when they get it.",
+    closed: "You can't send achievements for a check yet. What you made is saved.",
     full: "A game can have 100 achievements. Retired ones don't count.", failed: "Your achievements didn't load", have: "have it", fresh: "New", secret: (name: string) => `Secret: ${name}`,
     secretLine: "Hidden until a player earns it", kept: "Players who have it keep it", how: "How your game tells Ruken",
     made: "New achievement", name: "What's it called?", code: "Its code:", codeLine: "Your game sends this when a player earns it.",

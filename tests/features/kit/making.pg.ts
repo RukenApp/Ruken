@@ -26,7 +26,7 @@ async function studio() {
   // What the table asks of a game that was sent once, so one test can take it down.
   await database.prisma.game.update({ where: { slug }, data: { oneLine: "Dig.", playsOn: "computer_only", repoFullName: "maker/cave", ageRating: "age_3" } });
   const owner = await ownGameOr404(service, slug, userId);
-  return { owner, making: makingAchievements(owner, clock) };
+  return { owner, making: makingAchievements(owner, { open: true, clock }) };
 }
 const PLAYERS_SEE = { title: "Coin keeper", description: "Finish a level with every coin.", hidden: false };
 const SHOWN = { name: PLAYERS_SEE.title, how: PLAYERS_SEE.description, secret: false };
@@ -138,7 +138,7 @@ it("changes one that is out beside it, and nothing players see", () => inside(as
 }));
 
 it("sends a whole one once its game was sent, one time however often it is asked, and takes it back when it changes", () => inside(async () => {
-  const { owner } = await studio(), today = new TestClock("2026-12-20T12:00:00Z"), making = makingAchievements(owner, today);
+  const { owner } = await studio(), today = new TestClock("2026-12-20T12:00:00Z"), making = makingAchievements(owner, { open: true, clock: today });
   const { id } = await making.add({ name: "Coin keeper" }), send = () => making.send({ code: "coin-keeper" });
   await expect(send()).rejects.toMatchObject({ status: 400, message: "Answer every question first." });
   await making.change({ id }, { how: SHOWN.how });
@@ -164,6 +164,18 @@ it("sends a whole one once its game was sent, one time however often it is asked
   await database.prisma.achievementDraft.update({ where: { id }, data: { state: "sent_back" } });
   expect(await send()).toMatchObject({ state: "waiting" });
   expect(await drafts(owner)).toMatchObject([{ version: 3 }]);
+}));
+
+it("sends none until Ruken keeps what players earn, and leaves what its maker made as it is", () => inside(async () => {
+  const { owner, making } = await studio(), closed = makingAchievements(owner, { clock });
+  await making.add({ name: "Coin keeper", how: PLAYERS_SEE.description });
+  await sendGame(database.prisma, owner.id, at);
+  const before = await drafts(owner);
+  await expect(closed.send({ code: "coin-keeper" })).rejects.toMatchObject({ status: 409, message: "You can't send achievements for a check yet. What you made is saved." });
+  expect(await drafts(owner)).toEqual(before);
+  // The rest works meanwhile.
+  await closed.change({ code: "coin-keeper" }, { secret: true });
+  expect(await making.send({ code: "coin-keeper" })).toMatchObject({ secret: true, state: "waiting" });
 }));
 
 it("sends the change beside one that is out, and nothing when there is none", () => inside(async () => {
@@ -233,12 +245,12 @@ it("answers 404 for another maker's game, and changes nothing of one Ruken took 
   ];
   // Someone else's own game doesn't have this one. The game itself, asked for by someone else, isn't there.
   for (const work of tries(other.making).slice(1)) await expect(work()).rejects.toMatchObject({ status: 404 });
-  for (const work of tries(makingAchievements({ ...owner, makerUserId: other.owner.makerUserId }, clock))) await expect(work()).rejects.toMatchObject({ status: 404 });
+  for (const work of tries(makingAchievements({ ...owner, makerUserId: other.owner.makerUserId }, { open: true, clock }))) await expect(work()).rejects.toMatchObject({ status: 404 });
   const where = { id: owner.id };
   await database.prisma.game.update({ where, data: { state: "taken_down" } });
   for (const work of tries(making)) await expect(work()).rejects.toMatchObject({ message: "That can't be changed right now." });
   await database.prisma.game.update({ where, data: { state: "draft", makerUserId: "ruken-custodian" } });
-  for (const work of [...tries(making), ...tries(makingAchievements({ ...owner, makerUserId: "ruken-custodian" }, clock))])
+  for (const work of [...tries(making), ...tries(makingAchievements({ ...owner, makerUserId: "ruken-custodian" }, { open: true, clock }))])
     await expect(work()).rejects.toMatchObject({ status: 404 });
   expect(await drafts(owner)).toEqual([]);
   expect(await database.prisma.gameAchievement.findUnique({ where: { id } })).toEqual(before);
