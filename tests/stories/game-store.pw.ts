@@ -59,7 +59,35 @@ test("a store somebody else turned on first shows as on, and one that couldn't b
   await expect(tile).toHaveAttribute("data-game-store", "on");
   await expect(tile.getByRole("alert")).toHaveCount(0);
   await expect(tile.getByRole("button", { name: "Turn its store off" })).toBeFocused();
-  expect(sent).toEqual([{ off: false }, { off: false }]);
+  expect(sent).toEqual(Array(2).fill({ off: false, at: "2026-12-17T16:12Z" }));
+});
+
+test("a store that was turned off again since the page opened stays off, and shows the newer stop", async ({ page }) => {
+  const newer = { by: "Ava", at: "2026-12-17T17:30Z", why: "New reports came in." };
+  const sent = await answers(page, { status: 409, json: { says: "Someone changed this while you had it open.", now: { off: newer } } }, { json: { off: null } });
+  await open(page, "CaseScreen store off");
+  const tile = tileOf(page), on = tile.getByRole("button", { name: "Turn its store on" });
+  await on.click();
+  await expect(tile.getByRole("alert")).toContainText("Someone changed this");
+  await expect(tile).toHaveAttribute("data-game-store", "off");
+  await expect(tile.getByRole("status")).toContainText(newer.why);
+  await on.click();
+  await expect(tile).toHaveAttribute("data-game-store", "on");
+  expect(sent).toEqual([{ off: false, at: "2026-12-17T16:12Z" }, { off: false, at: newer.at }]);
+});
+
+test("someone who decides reports turns the store off from the reports of the game", async ({ page }) => {
+  const sent = await answers(page, { json: { off } });
+  await open(page, "ReportCase store on");
+  const tile = tileOf(page), card = page.getByRole("dialog");
+  await tile.getByRole("button", { name: "Turn its store off" }).click();
+  await expect(card).toContainText("A payment that has started can still finish.");
+  await card.getByRole("textbox").fill(off.why);
+  await card.getByRole("button", { name: "Turn its store off" }).click();
+  await expect(card).toHaveCount(0);
+  await expect(tile).toHaveAttribute("data-game-store", "off");
+  await expect(page.getByRole("button", { name: "Leave it up" })).toBeEnabled();
+  expect(sent).toEqual([{ off: true, why: off.why }]);
 });
 
 test("someone who only checks games reads that a store is off, and has no button for it", async ({ page }) => {

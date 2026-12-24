@@ -105,7 +105,8 @@ export const words = {
   },
   off: {
     title: "Store", go: "Turn its store off", ask: (game: string) => `Turn ${game}'s store off?`,
-    line: (game: string, maker: string) => `Nobody can buy ${game}'s extras until it's on again. Players keep what they bought, and the game stays up. ` +
+    line: (game: string, maker: string) => `Nobody can start buying ${game}'s extras until it's on again. A payment that has started can still finish. ` +
+      `Players keep what they bought, and the game stays up. ` +
       `${maker} sees: "Your store is off while we look at reports."`,
     why: "Why?", by: (who: string, when: string) => `Store off · by ${who} · ${when}. Players keep what they bought.`, on: "Turn its store on",
   },

@@ -15,6 +15,7 @@ import type { ReportedPage, ReportedPost, ReportQueue, ReportRow } from "../view
 import { findingFor, seriousFirst } from "./ai.ts";
 import { putUp } from "./child-safety.ts";
 import { accountAddress } from "./find.browser.ts";
+import { storeOf, type StoreRoot } from "./games.ts";
 import { ownFor, pressOf, restOf, TAKES_DOWN, tooMany } from "./record.ts";
 import type { Access, PressRun } from "./shell.ts";
 
@@ -159,11 +160,12 @@ export async function reportedPost(access: Access, kind: string, id: string): Pr
   throw new GameError(words.missing, 404);
 }
 
-export async function report(access: Access) {
+export async function report(access: Access, root: StoreRoot) {
   const { checks, userId, slug } = access, { id, ...found } = await checks.reported(userId, slug), { down: whose } = await checks.whoseGame(userId, slug);
   const own = await ownFor(access, whose), down = await ownFor(access, whose, TAKES_DOWN), up = found.state !== "taken_down";
   return { ...found, reports: found.reports.map(({ reason, note, changedAt }) => ({ reason, note, changedAt })), own,
-    ai: await foundOn(access, { kind: "game", subject: id }, found.reports), rest: up && !own ? restOf(down) : null, canRemove: up && !down };
+    ai: await foundOn(access, { kind: "game", subject: id }, found.reports), rest: up && !own ? restOf(down) : null, canRemove: up && !down,
+    store: await storeOf(access, root, whose) };
 }
 
 export async function reportedAnswer(access: Access, id: string) {

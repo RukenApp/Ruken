@@ -37,8 +37,9 @@
     findings: ["Says it plays without internet, but its files name play.example.com."],
   };
   const storeOff = { by: "Theo", at: "2026-12-17T16:12Z", why: "Six people say the season pass never unlocks." };
-  const selling: Review = { ...view, waiting: false, canRemove: true, store: { off: null, can: true } };
+  const selling: Review = { ...view, waiting: false, canRemove: true, store: { maker: view.maker, off: null, can: true } };
   const reported: Reported = {
+    store: null,
     name: "Bog Bash", slug: "bog-bash", state: "live", version: "sample", ai: null, own: null, rest: null, canRemove: true, reports: [
       { reason: "ads", note: "There's an ad between levels.", changedAt: new Date("2026-12-17T10:00Z") },
       { reason: "broken", note: "The second level doesn't start.", changedAt: new Date("2026-12-16T17:33Z") },
@@ -155,6 +156,7 @@
 <Story asChild name="ReportCase only leave up"><ReportCase onback={() => {}} view={{ ...reported, canRemove: false, rest: "down_reported" }} /></Story>
 <Story asChild name="ReportCase take down"><ReportCase onback={() => {}} view={reported} initial="take-down" /></Story>
 <Story asChild name="ReportCase leave up"><ReportCase onback={() => {}} view={reported} initial="leave-up" /></Story>
+<Story asChild name="ReportCase store on"><ReportCase onback={() => {}} view={{ ...reported, store: selling.store }} /></Story>
 <Story asChild name="PostCase review ready"><PostCase onback={() => {}} view={review} /></Story>
 <Story asChild name="PostCase answer ready"><PostCase onback={() => {}} view={answer} /></Story>
 <Story asChild name="PostCase talk ready"><PostCase onback={() => {}} view={talk} /></Story>
@@ -196,12 +198,12 @@
 <Story asChild name="Desk refund yes"><StaffShell view={shell("money", "Noor")} current="desk"><Desk view={shell("money", "Noor")} desk={refunds} sample={{ answer: "yes" }} /></StaffShell></Story>
 <Story asChild name="StaffShell queue"><StaffShell view={shell("checker", "Theo")} current="games"><ToCheck onback={() => {}} view={queue} /></StaffShell></Story>
 <Story asChild name="CaseScreen store on"><CaseScreen onback={() => {}} view={selling} /></Story>
-<Story asChild name="CaseScreen store off"><CaseScreen onback={() => {}} view={{ ...selling, store: { off: storeOff, can: true } }} /></Story>
-<Story asChild name="CaseScreen store off, not theirs"><CaseScreen onback={() => {}} view={{ ...selling, store: { off: { ...storeOff, by: null }, can: false } }} /></Story>
+<Story asChild name="CaseScreen store off"><CaseScreen onback={() => {}} view={{ ...selling, store: { maker: view.maker, off: storeOff, can: true } }} /></Story>
+<Story asChild name="CaseScreen store off, not theirs"><CaseScreen onback={() => {}} view={{ ...selling, store: { maker: view.maker, off: { ...storeOff, by: null }, can: false } }} /></Story>
 <Story asChild name="CaseScreen store asking"><CaseScreen onback={() => {}} view={selling} store={{ asking: true }} /></Story>
 <Story asChild name="CaseScreen store no why"><CaseScreen onback={() => {}} view={selling} store={{ asking: true, says: "Say why first." }} /></Story>
 <Story asChild name="CaseScreen store saving"><CaseScreen onback={() => {}} view={selling} store={{ asking: true, typed: storeOff.why, saving: true }} /></Story>
-<Story asChild name="CaseScreen store failed"><CaseScreen onback={() => {}} view={{ ...selling, store: { off: storeOff, can: true } }} store={{ says: "We couldn’t confirm your decision. Try again." }} /></Story>
+<Story asChild name="CaseScreen store failed"><CaseScreen onback={() => {}} view={{ ...selling, store: { maker: view.maker, off: storeOff, can: true } }} store={{ says: "We couldn’t confirm your decision. Try again." }} /></Story>
 <Story asChild name="StaffShell case"><StaffShell view={shell("checker", "Theo")} current="games"><CaseScreen onback={() => {}} {view} /></StaffShell></Story>
 <Story asChild name="StaffShell open owner"><StaffShell view={shell("owner")} current="games" sample={{ open: true }}><ToCheck onback={() => {}} view={queue} /></StaffShell></Story>
 <Story asChild name="StaffShell open long name"><StaffShell view={shell("checker", "Bartholomew Featherstonehaugh-Cholmondeley", true)} current="first_week" sample={{ open: true }}><Desk view={shell("checker")} desk={calm} /></StaffShell></Story>

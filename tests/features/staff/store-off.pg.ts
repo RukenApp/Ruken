@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, expect, it, setDefaultTimeout } from "
 import { GAMES, seed } from "../../../scripts/seed-preview.ts";
 import { storeId } from "../../../scripts/seed-store.ts";
 import { rolesOf, type StaffJob, type Tick } from "../../../src/features/staff/jobs.ts";
-import type { Review } from "../../../src/features/staff/views.ts";
+import type { Reported, Review } from "../../../src/features/staff/views.ts";
 import { ownedCodes, storeOf } from "../../../src/features/store/store.ts";
 import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
@@ -21,6 +21,8 @@ const rootIn = (production: boolean) => ({ ai: { decisions: createOffDecisions()
   auth: { baseURL: origin, secret: "test-secret-long-enough-for-better-auth", production } });
 type Who = { id: string; job?: StaffJob; ticks?: Tick[]; production?: boolean };
 const checker: Who = { id: "job-checker", job: "checker" }, helper: Who = { id: "job-help", job: "help", ticks: ["to_check"] };
+/** Decides reports, and checks no game. */
+const safety: Who = { id: "job-safety", job: "help", ticks: ["safety"] };
 
 const inside = (work: () => Promise<Response>) => databasePerRequest(() => db, () => {})({ event: {} as never, resolve: work });
 function eventOf({ id: userId, job, ticks = [], production = false }: Who, params: object, body?: object) {
@@ -32,6 +34,10 @@ function eventOf({ id: userId, job, ticks = [], production = false }: Who, param
 const page = async (who = checker, game = slug) => {
   const { load } = await import("../../../src/routes/staff/games/[slug]/+page.server.ts");
   return (await (await inside(async () => Response.json(await load(eventOf(who, { slug: game }))))).json() as { view: Review }).view;
+};
+const reportsPage = async (who: Who) => {
+  const { load } = await import("../../../src/routes/staff/reports/[slug]/+page.server.ts");
+  return (await (await inside(async () => Response.json(await load(eventOf(who, { slug }))))).json() as { view: Reported }).view;
 };
 const press = async (body: object, who = checker, game = slug) => {
   const { POST } = await import("../../../src/routes/api/staff/games/[slug]/store/+server.ts");
@@ -50,7 +56,7 @@ beforeAll(async () => {
   database = await startTestDatabase();
   db = database.prisma;
   await seed(db as unknown as PrismaClient);
-  for (const { id, job, ticks } of [checker, helper]) {
+  for (const { id, job, ticks } of [checker, helper, safety]) {
     await db.user.create({ data: { id, name: id, email: id + "@example.test", staffAssignments: { create: rolesOf(job!, ticks).map(role => ({ role })) } } });
     await atWork(db, id, job!, ticks);
   }
@@ -62,18 +68,19 @@ beforeEach(async () => {
 afterAll(async () => { await database?.stop(); });
 
 it("sells nothing of one game while its store is off, leaves what was bought, and sells again once it is on", async () => {
-  expect((await page()).store).toEqual({ off: null, can: true });
+  expect((await page()).store).toEqual({ maker: expect.any(String), off: null, can: true });
   const off = await press({ off: true, why: " Reports say it never unlocks. " });
   const now = { off: { by: "job-checker", at: expect.any(String), why: "Reports say it never unlocks." } };
-  expect([off.status, await off.json()]).toEqual([200, now]);
-  expect((await page()).store).toEqual({ ...now, can: true });
+  const said = await off.json();
+  expect([off.status, said]).toEqual([200, now]);
+  expect((await page()).store).toEqual({ maker: expect.any(String), ...now, can: true });
 
   expect(await buy("hats")).toEqual({ state: "gone" });
   const seen = () => inside(async () => Response.json({ owned: await ownedCodes(buyer, gameId),
     store: await storeOf(slug, { userId: buyer, ageBand: "adult", isMember: true } as never, { payments: { name: "fake" }, paused: async () => false }) }));
   expect(await (await seen()).json()).toMatchObject({ owned: ["frog-island"], store: { state: "store-off", step: "none", rows: [{ code: "frog-island", owned: true }] } });
 
-  const on = await press({ off: false });
+  const on = await press({ off: false, at: said.off.at });
   expect([on.status, await on.json()]).toEqual([200, { off: null }]);
   expect(await (await seen()).json()).toMatchObject({ store: { state: "open" } });
   expect(await buy("hats")).toEqual({ state: "yours" });
@@ -90,8 +97,19 @@ it("takes one press of two at once, and says how the store is to whoever was lat
   expect(await lines()).toHaveLength(1);
 });
 
-it("wants a why to turn it off and none to turn it on, and keeps nothing without one", async () => {
-  for (const body of [{}, { off: true }, { off: true, why: "  " }, { off: true, why: 1 }, { off: "yes", why: "Because." }, { off: false, why: "Because." }, { off: true, why: "Because.", more: 1 }])
+it("doesn't lift a newer stop from a page that showed an older one, and says what there is now", async () => {
+  const { off: { at } } = await (await press({ off: true, why: "First" })).json();
+  const newer = new Date(Date.parse(at) + 60_000);
+  await db.gameStoreOff.update({ where: { gameId }, data: { why: "New reports", at: newer } });
+  const late = await press({ off: false, at });
+  expect([late.status, await late.json()]).toEqual([409, { says: expect.stringContaining("Someone changed this"), now: { off: { by: "job-checker", at: newer.toISOString(), why: "New reports" } } }]);
+  expect([(await isOff())!.why, await lines()]).toMatchObject(["New reports", [{ action: "game.store_off" }]]);
+  expect((await press({ off: false, at: newer.toISOString() })).status).toBe(200);
+});
+
+it("wants a why to turn it off, and when it was turned off to turn it on, and keeps nothing without one", async () => {
+  const at = new Date().toISOString();
+  for (const body of [{}, { off: false }, { off: false, at: 1 }, { off: false, at, why: "Because." }, { off: true, why: "Because.", at }, { off: true }, { off: true, why: "  " }, { off: true, why: 1 }, { off: "yes", why: "Because." }, { off: false, why: "Because." }, { off: true, why: "Because.", more: 1 }])
     expect((await press(body)).status, JSON.stringify(body)).toBe(400);
   expect((await press({ off: true, why: "Because." }, checker, "no-such-game")).status).toBe(404);
   expect([await isOff(), await lines()]).toEqual([null, []]);
@@ -102,6 +120,17 @@ it("shows someone who only checks games that a store is off, with no press", asy
   expect((await press({ off: true, why: "Because." }, helper)).status).toBe(404);
   await press({ off: true, why: "Because." });
   expect((await page(helper)).store).toMatchObject({ off: { why: "Because." }, can: false });
+});
+
+it("gives the press to someone who only decides reports, on the reports of the game", async () => {
+  await db.gameReport.createMany({ data: [{ userId: buyer, gameId, reason: "other", madeAt: new Date(), changedAt: new Date() }], skipDuplicates: true });
+  await expect(page(safety)).rejects.toMatchObject({ status: 404 });
+  expect((await reportsPage(safety)).store).toEqual({ maker: expect.any(String), off: null, can: true });
+  const said = await press({ off: true, why: "It never unlocks." }, safety);
+  expect(said.status).toBe(200);
+  expect((await reportsPage(safety)).store).toMatchObject({ off: { by: "job-safety", why: "It never unlocks." }, can: true });
+  expect((await reportsPage({ ...safety, production: true })).store).toBeNull();
+  expect((await press({ off: false, at: (await said.json()).off.at }, safety)).status).toBe(200);
 });
 
 it("has nothing to press for a game that never sold anything, or where nobody can buy, as in production", async () => {

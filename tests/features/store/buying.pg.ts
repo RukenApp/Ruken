@@ -235,6 +235,16 @@ it("goes on after a stop between starting and paying, with the same key", async 
   expect([shared.taken.length, new Set(shared.asked).size]).toEqual([1, 1]);
 });
 
+it("finishes a payment that had started when its game's store was turned off, and starts no other", async () => {
+  const buyer = await person(), extra = await selling(), shared = bank({ pay: lost });
+  expect(await press(buyer, extra.id, shared)).toMatchObject({ state: "unsure" });
+  await db.gameStoreOff.create({ data: { gameId: extra.gameId, why: "Reports", byId: extra.makerUserId, at } });
+  shared.hooks.pay = undefined;
+  expect(await press(await person(), extra.id, shared)).toEqual({ state: "gone" });
+  expect(await press(buyer, extra.id, shared)).toEqual({ state: "yours" });
+  expect([shared.taken.length, new Set(shared.asked).size, (await sales(buyer.userId)).length]).toEqual([1, 1, 1]);
+});
+
 it("is unsure when the provider says so, or says nothing in time", async () => {
   const buyer = await person(), extra = await selling(), unsure = { state: "unsure", version: 1, priceCents: 299 };
   expect(await press(buyer, extra.id, bank({ answer: () => ({ unsure: true }) }))).toEqual(unsure);

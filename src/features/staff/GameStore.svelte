@@ -11,11 +11,11 @@
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import ReasonCard from "./ReasonCard.svelte";
   import { pressTeam, WHY_LONGEST } from "./rooms/people.browser.ts";
-  import { dayOf, timeOf, type GameStore, type Review } from "./views.ts";
+  import { dayOf, timeOf, type GameStore } from "./views.ts";
 
   export interface Sample { asking?: boolean; typed?: string; saving?: boolean; says?: string }
   let { view, store, sample, blocked, asking = $bindable(false) }: {
-    view: Pick<Review, "slug" | "name" | "maker">; store: GameStore; /** For the catalogue. */ sample?: Sample; blocked: boolean; asking?: boolean;
+    view: { slug: string; name: string }; store: GameStore; /** For the catalogue. */ sample?: Sample; blocked: boolean; asking?: boolean;
   } = $props();
   const { locale } = getWords(), staff = pickStaffWords(locale), { shell } = staff, w = pickSellingWords(locale).off;
   const start = untrack(() => sample);
@@ -39,7 +39,7 @@
     }
     says = "";
     saving = true;
-    const answer = await pressTeam<Pick<GameStore, "off">>(`games/${view.slug}/store`, "POST", crypto.randomUUID(), { off: turnsOff, ...turnsOff && { why } }, staff);
+    const answer = await pressTeam<Pick<GameStore, "off">>(`games/${view.slug}/store`, "POST", crypto.randomUUID(), turnsOff ? { off: true, why } : { off: false, at: off?.at }, staff);
     saving = false;
     if (!answer.now) return void (says = answer.says);
     off = answer.now.off;
@@ -64,7 +64,7 @@
   </Tile>
 </div>
 {#if open}
-  <ReasonCard title={w.ask(view.name)} lines={[w.line(view.name, view.maker)]} go={w.go} busyWord={saving ? shell.saving : undefined} problem={says}
+  <ReasonCard title={w.ask(view.name)} lines={[w.line(view.name, store.maker)]} go={w.go} busyWord={saving ? shell.saving : undefined} problem={says}
     holdsWords={!!typed.trim()} onpick={() => press(true)} onclose={close}>
     {#snippet more()}
       <TextArea label={w.why} hint={shell.inRecord} rows={3} most={WHY_LONGEST} disabled={saving} bind:value={typed} oninput={() => says = ""} />

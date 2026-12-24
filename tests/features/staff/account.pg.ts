@@ -70,14 +70,14 @@ async function press(path: "details" | "notes", body: object, { id = dana, job =
 }
 const lines = (action?: string) => db.staffRecord.findMany({ where: { action }, orderBy: [{ at: "asc" }] });
 /**
- * Refuses to give a phone number, or anything of a session, to a transaction that has not written its why. The two tables
- * are read through views while `work` runs, and only a column that is asked for runs its check.
+ * Refuses to give a phone number, or anything of a session or of what was bought, to a transaction that has not written its
+ * why. The tables are read through views while `work` runs, and only a column that is asked for runs its check.
  */
 async function withDetailsGuarded(work: () => unknown) {
   await db.$executeRaw`CREATE FUNCTION after_why(value text) RETURNS text STABLE LANGUAGE plpgsql AS $$ BEGIN
     IF NOT EXISTS (SELECT FROM "StaffRecord" WHERE action = 'account.details' AND xmin = pg_current_xact_id()::xid) THEN RAISE 'read before the why'; END IF;
     RETURN value; END $$`;
-  const guarded = { User: "phoneNumber", Session: "userAgent" };
+  const guarded = { User: "phoneNumber", Session: "userAgent", ExtraPurchase: "extraId" };
   for (const [table, column] of Object.entries(guarded)) {
     const names = await db.$queryRaw<{ name: string }[]>`SELECT column_name AS name FROM information_schema.columns WHERE table_name = ${table} AND table_schema = 'public'`;
     await db.$executeRawUnsafe(`ALTER TABLE "${table}" RENAME TO "${table}Kept"`);
@@ -166,7 +166,8 @@ it("reads no detail before the why is written, and writes no why when the read f
     // Read on its own, each one is refused.
     await expect((async () => await db.user.findUnique({ where: { id: dana }, select: { phoneNumber: true } }))()).rejects.toThrow("read before the why");
     await expect((async () => await db.session.findFirst({ where: { userId: dana }, select: { userAgent: true } }))()).rejects.toThrow("read before the why");
-    expect((await press("details", { why: "help" })).said).toMatchObject({ phone: "+1 312 555 0142", places: [{ place: "AUSTIN, TX" }] });
+    await expect((async () => await db.extraPurchase.findFirst({ where: { userId: dana }, select: { extraId: true } }))()).rejects.toThrow("read before the why");
+    expect((await press("details", { why: "help" })).said).toMatchObject({ phone: "+1 312 555 0142", extras: ["Frog Island", "Red hat"], places: [{ place: "AUSTIN, TX" }] });
   });
   const before = await lines("account.details");
   await withNoRecord(() => expect(press("details", { why: "help" })).rejects.toThrow());

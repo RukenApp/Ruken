@@ -9,7 +9,7 @@ import { GameError } from "../../games/games.ts";
 import { storePaymentsOf } from "../../store/store.ts";
 import { caseView, revision } from "../case.ts";
 import { may } from "../jobs.ts";
-import { sentAt, storeNow, turnStore } from "../repository.ts";
+import { sentAt, storeNow, turnStore, type StoreTurn } from "../repository.ts";
 import type { GameStore } from "../views.ts";
 import { findingFor, seriousFirst } from "./ai.ts";
 import { whyIn } from "./people.ts";
@@ -25,18 +25,19 @@ export async function queue({ checks, userId }: Access) {
     listings: await checks.listings(userId), week, now: systemClock.epochMs() };
 }
 
-type Root = Partial<Pick<AppRoot, "auth">>;
+export type StoreRoot = Partial<Pick<AppRoot, "auth">>;
 /** Whether anybody can buy an extra here. Where nobody can, no store is there to turn off. */
-const sells = ({ auth }: Root) => !!auth && storePaymentsOf({ auth }).name !== "off";
+const sells = ({ auth }: StoreRoot) => !!auth && storePaymentsOf({ auth }).name !== "off";
 
-/** A game's store on its page, for whoever may turn it, and for the others while it is off. */
-async function storeOf({ staff, slug }: Access, whose: Whose): Promise<GameStore | null> {
-  const { extras, off } = await storeNow(slug);
+/** A game's store on its page, or on its reports, for whoever may turn it, and for the others while it is off. `whose` is who made and reported it. */
+export async function storeOf({ staff, slug }: Access, root: StoreRoot, whose: Whose): Promise<GameStore | null> {
+  if (!sells(root)) return null;
+  const { maker, extras, off } = await storeNow(slug);
   const can = !!(extras || off) && may(staff.job, staff.ticks, "reports") && !await ownFor({ staff, power: "reports" }, whose);
-  return off || can ? { off, can } : null;
+  return off || can ? { maker, off, can } : null;
 }
 
-export async function review(access: Access, root: Root) {
+export async function review(access: Access, root: StoreRoot) {
   const { checks, userId, slug } = access;
   const game = await checks.gameForReview(userId, slug);
   if (!["live", "waiting", "taken_off", "sent_back"].includes(game.state)) throw new GameError(words.missing, 404);
@@ -50,7 +51,7 @@ export async function review(access: Access, root: Root) {
   // A game somebody asked about waits again as it was, so what the AI found before still holds.
   const ai = waits ? await findingFor(access, { purpose: "game", kind: "game", id, since: asked ? new Date(0) : sentAt({ pendingSince, changedAt }) }) : null;
   return { ...view, ...can, rest, ai, asked, own: can.waiting || can.canRemove || notCopied ? null : letIn ?? down,
-    store: sells(root) ? await storeOf(access, whose.down) : null };
+    store: await storeOf(access, root, whose.down) };
 }
 
 function fixes(parts: unknown) {
@@ -111,14 +112,22 @@ export const decideListing: PressRun = async (access, body, { params }) => {
   return Response.json(await checks.decideListing(press, id, { version, decision, reasons, note }));
 };
 
+/** What a press on a store sent, or null for any other shape. */
+function turnIn({ off, why: typed, at, ...rest }: Record<string, unknown>): StoreTurn | null {
+  if (Object.keys(rest).length) return null;
+  const why = whyIn(typed);
+  if (off === true && why && at === undefined) return { off, why };
+  return off === false && typed === undefined && typeof at === "string" ? { off, at } : null;
+}
+
 /** Turns one game's store off, with a why, or back on. Players keep what they bought. The answer is the store as it is now. */
-export const pressStore: PressRun = async (access, { off, why: typed, ...rest }, { locals }) => {
-  const why = whyIn(typed) ?? undefined;
-  if (typeof off !== "boolean" || (off ? !why : typed !== undefined) || Object.keys(rest).length) return empty(400);
+export const pressStore: PressRun = async (access, body, { locals }) => {
+  const turn = turnIn(body);
+  if (!turn) return empty(400);
   if (!sells(locals.root)) return empty(404);
   const limited = await tooMany(access);
   if (limited) return limited;
-  const no = await turnStore(pressOf(access), access.slug, off, why);
+  const no = await turnStore(pressOf(access), access.slug, turn);
   if (no === "missing") return empty(404);
   const now = { off: (await storeNow(access.slug)).off };
   return no ? Response.json({ says: pickStaffWords("en").shell.fresh, now }, { status: 409 }) : Response.json(now);

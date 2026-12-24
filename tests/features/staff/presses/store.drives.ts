@@ -35,12 +35,14 @@ async function selling(db: Db, off: boolean, makerUserId: string = MAKERS[0].id,
   await db.gameExtra.create({ data: { gameId, code: "red-hat", kind: "keep", name: "Red hat", says: "A hat.", priceCents: 299, version: 1, position: 0, acceptedAt: at } });
   if (off) await db.gameStoreOff.create({ data: { gameId, why: "Too many reports", byId: MEMBERS[0].id, at } });
   if (reporter) await db.gameReport.create({ data: { userId: reporter, gameId, reason: "other", madeAt: at, changedAt: at } });
-  return { slug, gameId };
+  return { slug, gameId, at };
 }
-const turn = (action: string, body: { off: boolean; why?: string }, says: Pick<Made, "why"> = {}): Drive => ({
+const drive = (action: string, off: boolean, why?: string, says: Pick<Made, "why"> = {}): Drive => ({
   press: "POST /api/staff/games/[slug]/store", action, own: ["writer", "reporter"], make: async (db, { writer, reporter }) => {
-    const { slug, gameId } = await selling(db, !body.off, writer, reporter);
-    return { params: { slug }, body, subject: { kind: "game", id: gameId }, ...says };
+    const { slug, gameId, at } = await selling(db, !off, writer, reporter);
+    // An old page shows an earlier stop than the one there is now.
+    const sent = off ? { body: { off, why } } : { body: { off, at: at.toISOString() }, stale: { off, at: new Date(at.getTime() - 1000).toISOString() } };
+    return { params: { slug }, ...sent, subject: { kind: "game", id: gameId }, ...says };
   },
 });
 
@@ -50,6 +52,6 @@ export const drives: Drive[] = [...(["extra", "achievement"] as const).flatMap(k
   answer("listing.accept", kind, { decision: "accepted" }),
   answer("listing.send_back", kind, { decision: "sent_back", reasons: ["rude", "something_else"], note: "Ask sam@example.test" }, { rude: true, something_else: true }),
 ]),
-  turn("game.store_off", { off: true, why: " It never unlocks. Call 312-555-0101. " }, { why: "It never unlocks. Call •••." }),
-  turn("game.store_on", { off: false }),
+  drive("game.store_off", true, " It never unlocks. Call 312-555-0101. ", { why: "It never unlocks. Call •••." }),
+  drive("game.store_on", false),
 ];
