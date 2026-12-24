@@ -13,8 +13,7 @@ const LOOK_GATES: Readonly<Record<LookSwitch, readonly LookGate[]>> = {
   ai_looks: ["privacy"],
   // Unit I, and a line of its own.
   ai_look_messages: ["built", "privacy"],
-  // Unit E.
-  ai_look_hide: ["built"],
+  ai_look_hide: [],
 };
 /**
  * What a switch still waits for, with this checker. While that is anything it counts as off, whatever its row says. The preview's

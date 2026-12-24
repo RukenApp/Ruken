@@ -6,11 +6,11 @@ import { empty } from "../../actions/actions.ts";
 import { createChecks } from "../../checks/checks.ts";
 import { GameError } from "../../games/games.ts";
 import { looksToday, shutOut } from "../../looks/looks.ts";
-import { aiStops, blot, disagreeRate, findingsOf, findingsOn, looksOn, setAside, spotChecks, STOPS, unanswered, type AiAbout, type AiHold, type AiStop, type SpotCheck, type Stopped } from "../../record/record.ts";
+import { aiStops, blot, disagreeRate, findingsOf, findingsOn, hidLately, looksOn, setAside, spotChecks, STOPS, unanswered, type AiAbout, type AiHold, type AiStop, type SpotCheck, type Stopped } from "../../record/record.ts";
 import { askOf, decide } from "../ai/decisions.ts";
 import { bySeen, seenAs, viewOf, type AiView, type Rest, type Said, type Seen } from "../finding.ts";
 import { may } from "../jobs.ts";
-import { firstPeriod, hiddenPosts, inTurn, isOn, judgedThings, keepAgain, keepCheck, keepFinding, keepLimit, keepNoAnswer, lastChanges, limitIs, makeAsk, MICROS_IN_A_CENT, NOBODYS, openCases, stillHere, whoseJudged, type Thing } from "../repository.ts";
+import { firstPeriod, hiddenPosts, inTurn, isOn, judgedThings, keepAgain, keepCheck, keepFinding, keepLimit, keepNoAnswer, lastChanges, limitIs, makeAsk, MICROS_IN_A_CENT, NOBODYS, openCases, sawHidden, stillHere, whoseJudged, type Thing } from "../repository.ts";
 import { MOST_CENTS, type Answers, type OurAiView, type Spot } from "./ai.browser.ts";
 import { KINDS, limitAsks } from "./asks.ts";
 import type { HiddenPost } from "./held.browser.ts";
@@ -58,9 +58,9 @@ export async function seriousFirst<T extends object>(rows: T[], aboutOf: (row: T
 
 /** What the AI hid until a person looks. */
 export async function hiddenQueue(access: Pick<Access, "staff" | "power">): Promise<HiddenPost[]> {
-  const rows = await hiddenPosts(), found = new Map((await findingsOf(rows.map(({ aiCallId }) => aiCallId))).map(said => [said.callId, viewOf(said)]));
+  const rows = await hiddenPosts(), found = new Map((await findingsOf(rows.map(({ aiCallId }) => aiCallId))).map(said => [said.callId, viewOf(said)])), saw = await sawHidden(rows);
   return Promise.all(rows.map(async ({ aiCallId, whose, hiddenAt, changedAt, ...row }) =>
-    ({ ...row, since: hiddenAt.toISOString(), version: changedAt.toISOString(), ai: found.get(aiCallId), own: await ownFor(access, whose) })));
+    ({ ...row, since: hiddenAt.toISOString(), version: changedAt.toISOString(), ai: found.get(aiCallId) ?? saw.get(row.kind + " " + row.postId), reported: !!whose.reporters.length, own: await ownFor(access, whose) })));
 }
 
 const AN_HOUR = 50, AT_ONCE = 5;
@@ -142,8 +142,8 @@ export async function spotsLeft(now: Date): Promise<{ n: number; of: number }> {
 
 /** How the checks of new posts go. */
 async function looksIn({ looker }: Access, now: Date) {
-  const { looks: on } = await looksOn(looker), { agreed, of } = await firstPeriod(now);
-  return { on, shut: await shutOut(looker, now), ...await looksToday(now), agreed, of };
+  const { looks: on, hide } = await looksOn(looker), { agreed, of } = await firstPeriod(now), { hid, back, stoppedAt } = await hidLately(now);
+  return { on, shut: await shutOut(looker, now), ...await looksToday(now), agreed, of, hides: hide ? "on" as const : stoppedAt ? "stopped" as const : "off" as const, hid, back };
 }
 
 /** The room. A Checker gets the week's calls to check, and nothing about money or who answers. */

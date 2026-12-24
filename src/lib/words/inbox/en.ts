@@ -43,7 +43,7 @@ export const words = {
     page_taken_down: "Ruken took your page down", page_back: "Your page is back up",
     picture_refused: "We couldn't use your new picture", picture_back: "Your new picture is up",
     link_refused: "We couldn't use one of your links", link_back: "Your link is up",
-    post_hidden: "We hid something you wrote until a person looks", post_back: "What you wrote is back",
+    post_hidden: "We hid something of yours until a person looks", post_back: "It's back up",
     message_taken_down: "We took down something you wrote",
     strike: "You got a warning", hold: "Your account was paused", hold_lifted: "Your account is back",
     appeal_changed: "We looked again and changed our call", appeal_kept: "We looked again",

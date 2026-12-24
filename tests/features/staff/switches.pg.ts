@@ -127,7 +127,7 @@ describe("the switches for new posts", () => {
     expect((await room("owner")).looks).toEqual({ owner: true, first: { days: 0, agreed: 0, of: 0, ready: false }, rows: [
       { name: "ai_looks", on: false, last: null, waits: ["checker", "limit", "privacy"] },
       { name: "ai_look_messages", on: false, last: null, waits: ["first", "built", "privacy"] },
-      { name: "ai_look_hide", on: false, last: null, waits: ["first", "built"] }] });
+      { name: "ai_look_hide", on: false, last: null, waits: ["first"] }] });
     const every = all.map((name): [string, object] => [name, { off: false, ...name === "ai_look_hide" && { why: "I read them all." } }]);
     expect(await statuses(...every)).toEqual([409, 409, 409]);
     // With a key and a limit, it still waits for the Privacy page.
@@ -137,7 +137,7 @@ describe("the switches for new posts", () => {
     expect(await statuses(...every)).toEqual([409, 409, 409]);
     // A row that says on changes nothing while that isn't there.
     await checkedFor(30 * DAY);
-    expect(await waits()).toEqual({ ai_looks: ["privacy"], ai_look_messages: ["first", "built", "privacy"], ai_look_hide: ["first", "built"] });
+    expect(await waits()).toEqual({ ai_looks: ["privacy"], ai_look_messages: ["first", "built", "privacy"], ai_look_hide: ["first"] });
     expect(await statuses(...every)).toEqual([409, 409, 409]);
     expect([await on(), await lines()]).toEqual([[], []]);
   });
@@ -176,6 +176,16 @@ describe("the switches for new posts", () => {
     await decided(["taken_down", "taken_down"]);
     expect([await first(), await hide()]).toEqual([{ days: 28, agreed: 50, of: 50, ready: true }, [200]]);
     expect(await lines()).toEqual([["switch.on", "job-owner", "ai_look_hide", null, false]]);
+  });
+
+  it("say when hiding stopped itself, and why, and let the Owner turn it on again", async () => {
+    await limit();
+    await checkedFor(DAY);
+    await db.staffSwitch.create({ data: { name: "ai_look_hide", off: true, why: "Staff put back more than 1 in 10 of what our AI hid", byId: "system", at: new Date() } });
+    const hiding = async () => (await room("owner")).looks.rows.find(({ name }) => name === "ai_look_hide");
+    expect(await hiding()).toMatchObject({ on: false, last: { by: "itself", why: "Staff put back more than 1 in 10 of what our AI hid" }, waits: [] });
+    expect(await statuses(["ai_look_hide", { off: false, why: "It learned." }])).toEqual([200]);
+    expect(await hiding()).toMatchObject({ on: true, last: { by: "owner" } });
   });
 
   it("say what checks new posts in Is everything working?", async () => {

@@ -194,6 +194,12 @@ test("the owner turns the checks of new posts on, then hiding sooner than planne
   expect(sent).toEqual([["ai_looks", { off: false }], ...Array(2).fill(["ai_look_hide", { off: false, why: "I read every card." }])]);
 });
 
+test("Set up says that hiding stopped itself, and why", async ({ page }) => {
+  await open(page, "SetUp hiding stopped itself");
+  await expect(page.locator('[data-look="ai_look_hide"] [data-off]')).toContainText('by itself: "Staff put back more than 1 in 10 of what our AI hid"');
+  await expect(page.locator('[data-look="ai_looks"] [data-off]')).toHaveCount(0);
+});
+
 test("closing the card of a switch for new posts changes nothing, and gives it the focus back", async ({ page }) => {
   const sent = await answers(page);
   await open(page, "SetUp new posts on");

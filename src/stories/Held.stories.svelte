@@ -14,7 +14,7 @@
   const long: HeldRow = { ...rows[2]!, id: "long", name: "Bartholomew Featherstonehaugh-Cholmondeley", handle: "bartholomew-featherstonehaugh",
     said: "letters", link: { title: "Every game I have ever made, all in one place", url: "https://xn--rken-1ra.example/" + "all-of-my-games/".repeat(12) } };
   const post: HiddenPost = { id: "post", postId: "hiddenreview", version: "sample", kind: "review", name: "Pebble", game: "Moss Runner", title: null, words: "Send me your password for free coins.", since: "2026-12-17T17:00Z",
-    ai: { state: "sure", verdict: "no", saw: "scam" }, own: null };
+    ai: { state: "sure", verdict: "no", saw: "scam" }, reported: true, own: null };
   const posts: HiddenPost[] = [post, { ...post, id: "talk", kind: "talk", title: "Free coins here", words: null }, { ...post, id: "own", kind: "answer", own: "on_your_game" }];
   const flag: FlaggedPost = { id: "flag", kind: "talk", name: "Pebble", game: "Moss Runner", title: "Free coins here", words: "Send me your password.", to: null,
     since: "2026-12-17T15:00Z", version: "sample", ai: { state: "sure", verdict: "no", saw: "scam" }, own: null };
@@ -35,6 +35,7 @@
 <Story asChild name="HiddenPosts saving">{@render hidden("saving")}</Story>
 <Story asChild name="HiddenPosts failed">{@render hidden("failed")}</Story>
 <Story asChild name="HiddenPosts kept">{@render hidden("kept")}</Story>
+<Story asChild name="HiddenPosts kept, nobody reported it"><StaffPage title="Held" room="held" back="/staff/desk" phase="ready" {onback}><HiddenPosts posts={[{ ...post, reported: false }]} now={view.now} owner={false} sample="kept" onask={() => {}} /></StaffPage></Story>
 <Story asChild name="HiddenPosts back">{@render hidden("back")}</Story>
 <Story asChild name="HiddenPosts locked">{@render hidden("locked")}</Story>
 <Story asChild name="HiddenPosts gone">{@render hidden("gone")}</Story>

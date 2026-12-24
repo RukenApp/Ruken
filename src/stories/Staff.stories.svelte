@@ -186,6 +186,7 @@
 <Story asChild name="Desk ai resting">{@render desk(shell("lead", "Sam"), { rest: "off" })}</Story>
 <Story asChild name="Desk ai limit">{@render desk(shell("lead", "Sam"), { rest: "limit" })}</Story>
 <Story asChild name="Desk ai used up for today">{@render desk(shell("lead", "Sam"), { rest: "day" })}</Story>
+<Story asChild name="Desk ai stopped hiding posts">{@render desk(shell("owner"), { watch: { shut: null, stopped: ["hiding"], signIns: [], locked: [], looks: [] } })}</Story>
 <Story asChild name="Desk ai stopped itself">{@render desk(shell("owner"), { rest: "over", watch: { shut: null, stopped: ["staff", "rest_money"], signIns: [], locked: [], looks: [] } })}</Story>
 <Story asChild name="Desk asking">{@render desk(shell("lead", "Sam"), {}, { question: typed, asking: true })}</Story>
 <Story asChild name="Desk answered">{@render desk(shell("lead", "Sam"), {}, { question: typed, answer: { state: "answered", words: "12 reports are open. The oldest has waited 3 days.", looked: ["reports", "games"] } })}</Story>

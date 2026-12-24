@@ -37,6 +37,15 @@ export async function maker(browser: Browser, info: TestInfo, area: string) {
       await db.aiFlag.create({ data: { kind: "talk", thingId: talkId, personId: id, reason: "scam", wouldHide: true, at } });
       return talkId;
     },
+    /** A review of theirs that our AI hid by itself, as it does once the Owner lets it. It has waited longer than any other. */
+    async hiddenReview(words: string) {
+      const at = new Date("2001-02-03T04:05:06Z");
+      const { id: postId } = await db.playerReview.create({ data: { gameId: "seed-game-tide", userId: id, stars: 3, words, playedSeconds: 900, madeAt: at, changedAt: at, hiddenAt: at, hiddenReason: "scam" } });
+      await db.heldPost.create({ data: { kind: "review", postId, aiCallId: "none", hiddenAt: at } });
+      await db.aiFlag.create({ data: { kind: "review", thingId: postId, personId: id, reason: "scam", wouldHide: true, hid: true, at } });
+      await db.moderationNotice.create({ data: { userId: id, kind: "post_hidden", at: new Date() } });
+      return postId;
+    },
     flag: (thingId: string) => db.aiFlag.findFirstOrThrow({ where: { thingId }, select: { decision: true, decidedById: true } }),
     notices: () => db.moderationNotice.findMany({ where: { userId: id }, select: { kind: true, reason: true } }),
     async finish() {
@@ -44,6 +53,10 @@ export async function maker(browser: Browser, info: TestInfo, area: string) {
       await db.aiFlag.deleteMany({ where: { personId: id } });
       await db.aiLook.deleteMany({ where: { personId: id } });
       await db.talk.deleteMany({ where: { userId: id } });
+      const reviews = await db.playerReview.findMany({ where: { userId: id }, select: { id: true } });
+      await db.heldPost.deleteMany({ where: { kind: "review", postId: { in: reviews.map(review => review.id) } } });
+      await db.playerReview.deleteMany({ where: { userId: id } });
+      await db.inboxState.deleteMany({ where: { userId: id } });
       await account.finish();
       await context.close();
     },

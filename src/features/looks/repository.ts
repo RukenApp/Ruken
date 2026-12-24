@@ -11,9 +11,9 @@ import { decided, type Decider } from "../actions/actions.ts";
 import { closeWords, copiesOf, holdPage, keepWords, lockedPost, lockWords, newId, postsNotHeld, reportCase, reportedToo, wordsLocked, type PostFacts } from "../childsafety/childsafety.ts";
 import { aiStops, appendRecord, blot, cameTo, chicagoDay, lastCalls, lastDone, lockAiLimit, looksOn, newestCall, otherSince, recordAiCall, restLooks, settle, tell, wasShown, type AiHold, type FreeAiCall } from "../record/record.ts";
 import { hideReview, undoHidden, whoseReviews } from "../reviews/reviews.ts";
-import { hideTalk, undoHiddenPost, whosePosts } from "../talks/talks.ts";
+import { hideTalk, undoHiddenPost, whosePosts, type Reason as PostReason } from "../talks/talks.ts";
 import { wordWithoutChild, type Said } from "./levels.ts";
-import type { Back, Shut, Word } from "./ports.ts";
+import type { Back, Reason, Shut, Word } from "./ports.ts";
 import type { Thing } from "./questions.ts";
 
 // The rows that wait for a look, what may be sent of a post, and what an answer does to it (AI moderation spec, sections 2 to 5).
@@ -136,15 +136,22 @@ async function postOf(db: Tx, kind: PostKind, id: string): Promise<Post | null> 
 }
 
 /** Takes the writer's account before their post. One on its way out is left alone, as in `holdTold`: its purge takes the post first. */
-const holdWriter = (tx: Tx, id: string) => tx.$queryRaw`SELECT id FROM "User" WHERE id = ${id} AND status = 'active' FOR KEY SHARE`;
+const holdWriter = (tx: Tx, id: string) => tx.$queryRaw<{ id: string }[]>`SELECT id FROM "User" WHERE id = ${id} AND status = 'active' FOR KEY SHARE`;
 
-/** Whether a person on staff left these same words up, or put them back. */
-async function wasLeftUp(db: Tx, { kind, thingId: id }: About, changedAt: Date) {
-  for (const action of ["report.post.leave_up", "held.put_back"]) {
+/** How a person on staff lets a post stay, the second look at one that was taken down too. */
+const LET_STAY = ["report.post.leave_up", "held.put_back", "appeal.change"];
+/**
+ * Whether a person on staff let this post stay: `now` when nobody saved it since, `before` when somebody did, and null when none did.
+ * One saved since can say the same again, and nothing here can tell.
+ */
+async function letStay(db: Tx, { kind, thingId: id }: About, changedAt: Date): Promise<"now" | "before" | null> {
+  let said: "before" | null = null;
+  for (const action of LET_STAY) {
     const at = await lastDone(db, action, { kind, id });
-    if (at && at >= changedAt) return true;
+    if (at && at >= changedAt) return "now";
+    if (at) said = "before";
   }
-  return false;
+  return said;
 }
 
 /**
@@ -155,7 +162,7 @@ async function wasLeftUp(db: Tx, { kind, thingId: id }: About, changedAt: Date) 
 export async function read(row: Row, clock: Clock): Promise<{ thing: Thing; wrote: string; changedAt: Date; place: PostFacts } | null> {
   const db = prisma(), post = await postOf(db, row.kind, row.thingId);
   const mayGo = ({ hiddenAt, user }: Written) => !hiddenAt && user.status === "active" && isOldEnough(user, clock);
-  if (!post || !post.wrote.trim() || !mayGo(post) || await wasLeftUp(db, row, post.changedAt)) return null;
+  if (!post || !post.wrote.trim() || !mayGo(post) || await letStay(db, row, post.changedAt) === "now") return null;
   const { wrote, changedAt, place, talk, under, game: { name, ageRating, genres, maker } } = post, around = talk && mayGo(talk) ? talk : null;
   return { changedAt, wrote, place, thing: {
     kind: row.kind, wrote, game: { name: isOldEnough(maker, clock) ? name : "", ages: ageRating ? ageRating.replace("age_", "") + " and up" : "", kinds: genres.map(genre => genre.replaceAll("_", " ")) },
@@ -367,10 +374,19 @@ async function holdPost(tx: Tx, kind: PostKind, id: string) {
   await tx.$queryRaw(Prisma.sql`SELECT id FROM ${TABLE[kind]} WHERE id = ${id} FOR UPDATE`);
   return postOf(tx, kind, id);
 }
-/** Hides a held post as possible harm to a child, unless it is hidden already. Its writer reads what they do of any post our AI hides. */
+/** Hides a held post that nobody has to have reported, unless it is hidden already. Answers who wrote it, or null when it hid nothing. */
+const hidePost = (tx: Tx, kind: PostKind, id: string, changedAt: Date, reason: PostReason, at: Date) =>
+  isReview(kind) ? hideReview(tx, kind, id, changedAt, reason, at, true) : hideTalk(tx, talkOf(kind, id), changedAt, reason, at, true);
+/** The same for possible harm to a child. Its writer reads what they do of any post our AI hides. */
 async function hideAsHarm(tx: Tx, kind: PostKind, id: string, { changedAt }: Post, at: Date) {
-  const userId = isReview(kind) ? await hideReview(tx, kind, id, changedAt, "other", at, true) : await hideTalk(tx, talkOf(kind, id), changedAt, "other", at, true);
+  const userId = await hidePost(tx, kind, id, changedAt, "other", at);
   if (userId) await tell(tx, { userId, kind: "post_hidden", at });
+}
+/** What goes with a post our AI hid until staff look: its row in Held, its line, and what its writer reads. The reason comes once a person has decided. */
+export async function holdHidden(tx: Tx, { kind, thingId, personId }: About, reason: PostReason, aiCallId: string, at: Date) {
+  await tx.heldPost.create({ data: { kind, postId: thingId, aiCallId, hiddenAt: at } });
+  await appendRecord(tx, { actor: "system", at, action: "post.hide", room: "held", subjectKind: kind, subjectId: thingId, aiCallId, detail: { reason } });
+  await tell(tx, { userId: personId, kind: "post_hidden", at });
 }
 /** What the row of a post still has to hand to the Owner. It is held until the transaction ends, and the post before it. */
 async function holdHeld(tx: Tx, { kind, thingId }: { kind: string; thingId: string }) {
@@ -419,26 +435,40 @@ export async function handOn({ kind, thingId, personId }: About, held: Held, fil
 
 /** Undoes all that its transaction did. The row still waits then, and is read again. */
 class Undone extends Error {}
-/** Asks staff about a post that isn't fine, unless one of them left these words up. */
-async function askStaff(tx: Tx, { kind, thingId, personId }: About, changedAt: Date, word: Word, { said, aiCallId }: Pick<Kept, "said" | "aiCallId">, now: Date) {
-  if (!("reason" in word) || await wasLeftUp(tx, { kind, thingId, personId }, changedAt)) return;
-  await tx.aiFlag.createMany({ skipDuplicates: true, data: { kind, thingId, personId, aiCallId, reason: word.reason, wouldHide: word.say === "bad", said, at: now } });
+/** The reason a post is hidden for. The others are a picture's. */
+const forPost = (reason: Reason): PostReason => reason === "sexual" || reason === "violence" || reason === "unsafe" ? "other" : reason;
+/**
+ * Asks staff about a held post that isn't fine, unless one of them let it stay as it is. With `mayHide` one that is clearly bad is hidden
+ * until they say. One they let stay before it was saved again only gets the card, as it can be the same words.
+ */
+async function askStaff(tx: Tx, about: About, changedAt: Date, word: Word, { said, aiCallId }: Pick<Kept, "said" | "aiCallId">, now: Date, mayHide = false) {
+  const { kind, thingId } = about, stayed = "reason" in word ? await letStay(tx, about, changedAt) : null;
+  if (!("reason" in word) || stayed === "now") return;
+  const card = { aiCallId, reason: word.reason, wouldHide: word.say === "bad", said, at: now };
+  await tx.aiFlag.createMany({ skipDuplicates: true, data: { ...about, ...card } });
+  if (!mayHide || !card.wouldHide || stayed || !aiCallId) return;
+  const reason = forPost(word.reason);
+  if (!await hidePost(tx, kind, thingId, changedAt, reason, now)) return;
+  // One that was open already is about this now.
+  await tx.aiFlag.updateMany({ where: { kind, thingId, decidedAt: null }, data: { ...card, hid: true } });
+  await holdHidden(tx, about, reason, aiCallId, now);
 }
 /**
- * Does what an answer asks for. Possible harm to a child goes to the Owner. What isn't fine gets a card for staff and stays up, once
- * every lock is held, and only when the post is as it was read: new words, a deletion or a person who left it up always win. The
- * switch stops new questions and new cards, and never what goes to the Owner.
+ * Does what an answer asks for. Possible harm to a child goes to the Owner. What isn't fine gets a card for staff and stays up. What is
+ * clearly bad is hidden until they look, while the switch for that is on and its writer isn't leaving. It does so once every lock is
+ * held, and only when the post is as it was read: new words, a deletion or a person who let it stay always win. The first switch stops
+ * new questions, new cards and that hide, and never what goes to the Owner.
  */
 export async function finish(row: Row, { files, looker }: Pick<AppRoot, "files" | "looker">, answer: Answered, now: Date): Promise<void> {
   const { kind, thingId, personId } = row, { changedAt, print, word, kept } = answer;
   if (word.say === "owner") return handOn(row, heldOf(answer), files, now);
   try {
     await prisma().$transaction(async tx => {
-      await holdWriter(tx, personId);
-      const post = await holdPost(tx, kind, thingId);
+      const stays = (await holdWriter(tx, personId)).length > 0, post = await holdPost(tx, kind, thingId);
       const { count } = await tx.aiLook.updateMany({ where: still(row), data: { ...kept, state: "done", doneAt: now, leaseUntil: null } });
-      if (!count || !(await looksOn(looker, tx)).looks) throw new Undone();
-      if (post && !post.hiddenAt && post.changedAt.getTime() === changedAt.getTime()) await askStaff(tx, row, changedAt, word, { ...kept, said: print }, now);
+      const { looks, hide } = await looksOn(looker, tx);
+      if (!count || !looks) throw new Undone();
+      if (post && !post.hiddenAt && post.changedAt.getTime() === changedAt.getTime()) await askStaff(tx, { kind, thingId, personId }, changedAt, word, { ...kept, said: print }, now, hide && stays);
     });
   } catch (problem) {
     if (!(problem instanceof Undone)) throw problem;

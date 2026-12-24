@@ -15,6 +15,9 @@ const stopped = {
   staff: "Our AI stopped helping staff. " + overCost, rest_money: "The credit for our AI is used up, so it stopped its full check of posts.",
   rest_key: "The key for our AI was turned away, so it stopped its full check of posts.",
 };
+/** Our AI may hide a clearly bad new post by itself, until staff put back too many. */
+const putBack = "Staff put back more than 1 in 10 of what our AI hid";
+const hidesStopped = "Our AI stopped hiding new posts. " + putBack + ". It still lists them in Held.", hidesAgain = "You can turn hiding on again in Set up.";
 // Only while it does.
 const goesOn = " Our free checker goes on.";
 /** The button that starts each of them again, in Our AI. The Desk names the same button. */
@@ -168,6 +171,7 @@ export const words = {
       rest_money: stopped.rest_money + thenAgain("rest_money"), rest_key: stopped.rest_key + thenAgain("rest_key"),
       purge: "An account that should be deleted by now is still here. Something they wrote could harm a child, and we have no locked copy of it yet. We try every hour. If this stays, our file storage may be down.",
       refused: "Our AI gave no answer we could use 5 times in a row. While that goes on, it takes breaks of 10 minutes and our free checker looks at new posts.",
+      hiding: hidesStopped + " " + hidesAgain,
     },
     // The red line at the top. It goes once a look gives an answer again, and at once after Try again. While the full check doesn't wait for
     // that, it goes after a day in which nobody was asked too.
@@ -399,7 +403,7 @@ export const words = {
     showAll: "Let them all show", keepAll: "Keep them all out",
     allShown: (n: number) => n === 1 ? "1 is showing. We told its owner." : `${n} are showing. We told their owners.`,
     allKept: (n: number) => n === 1 ? "1 kept out. We told its owner why." : `${n} kept out. We told their owners why.`,
-    keepHidden: "Keep it hidden", putBack: "Put it back", hidden: "It stays hidden. We told the people who reported it.", putBackDone: "It's back up. We told the person who wrote it.",
+    keepHidden: "Keep it hidden", putBack: "Put it back", hidden: "It stays hidden. We told the people who reported it.", hiddenAlone: "It stays hidden. We told the writer why.", putBackDone: "It's back up. We told the person who wrote it.",
     hiddenBy: "Hidden by our AI until a person looks",
     // These stay up. Our AI looked when they went up.
     flags: {
@@ -632,10 +636,11 @@ export const words = {
       agreed: "Staff agreed", agreedLine: (n: string, of: string) => `With ${n} of the last ${of} it would have hidden`, none: "Nobody has decided one yet",
       free: "The free checker looks at new posts until then.", out: "The full check of new posts has used up its share of the month's limit.",
       outFree: "The free checker looks at them until the owner raises it or a new month starts.",
+      hid: "Hidden in the last 30 days", hidLine: (n: string, back: string) => `${n}. Staff put back ${back}`, hidesStopped, hidesAgain,
     },
     alone: { title: "Alone", line: "It may hide a clearly bad reported post until a person looks. It may send a game back for a plain reason, like ads, and its maker can ask a person. ",
       holds: { media: "It shows pictures and links it finds fine, and holds the rest for a person.", links: "It shows links it finds fine, and holds the rest for a person." },
-      harm: "It hides a new post that could harm a child, and the owner decides.", else: "It does nothing else by itself." },
+      harm: "It hides a new post that could harm a child, and the owner decides.", bad: "It may hide a clearly bad new post until a person looks.", else: "It does nothing else by itself." },
     writes: {
       title: "Writing", brief: { title: "Desk", line: "The Ask box" },
       how: { title: "How we do it", line: "Suggests changes. The owner says yes or no." },
@@ -723,6 +728,8 @@ export const words = {
       soFar: (days: string, agreed: string, of: string) => `For now it only lists posts. Days so far: ${days}. Staff agreed with ${agreed} of ${of} it would have hidden. It's ready after 28 days, when staff agreed with 48 of the last 50.`,
       ready: (agreed: string, of: string) => `It's ready. The 28 days are over, and staff agreed with ${agreed} of the last ${of} it would have hidden.`,
       sooner: "You can turn it on sooner. Say why.",
+      // Who turned hiding off, and why, when it did that itself. The why is in the record too.
+      itself: "itself", putBack,
       switches: {
         ai_looks: {
           title: "Check new posts", line: "Our AI reads each review, answer, talk and reply, and lists what it isn't sure about in Held", ask: "Turn checking new posts off?",

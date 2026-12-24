@@ -12,6 +12,12 @@ import { waitingFlags } from "./reads.ts";
 const flagView = ({ wouldHide, reason: saw }: { wouldHide: boolean; reason: string }): AiView =>
   wouldHide ? { state: "sure", verdict: "no", saw } : { state: "unsure", verdict: "unsure", saw };
 
+/** What a look saw in each of these posts that it hid by itself, by kind and id. One hidden after a report has what our AI found then. */
+export async function sawHidden(posts: { kind: PostKind; postId: string }[]): Promise<Map<string, AiView>> {
+  const cards = await prisma().aiFlag.findMany({ where: { hid: true, decidedAt: null, thingId: { in: posts.map(({ postId }) => postId) } }, select: { kind: true, thingId: true, wouldHide: true, reason: true } });
+  return new Map(cards.map(({ kind, thingId, ...card }) => [kind + " " + thingId, flagView(card)]));
+}
+
 /**
  * The cards that wait, the most serious first, and whether there are more than fit. The few about people never fall off behind the
  * posts, as each is about a lot of posts at once. One whose post or person is gone by now is left out.

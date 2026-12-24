@@ -223,6 +223,13 @@ test("a press that failed isn't read as part of the red button about harm to a c
   }
 });
 
+test("a post that stays hidden says that we told the people who reported it only when somebody did", async ({ page }) => {
+  for (const [story, says] of [["HiddenPosts kept", "It stays hidden. We told the people who reported it."], ["HiddenPosts kept, nobody reported it", "It stays hidden. We told the writer why."]] as const) {
+    await open(page, story);
+    await expect(page.locator("[data-hidden-post]").first().getByRole("status"), story).toHaveText(says);
+  }
+});
+
 test("a post our AI isn't sure about says so once", async ({ page }) => {
   await open(page, "Held AI isn't sure");
   expect((await flagged(page, "flag-reply").innerText()).match(/(not|wasn't) sure/gi)).toHaveLength(1);

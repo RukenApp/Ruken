@@ -20,7 +20,7 @@ const press = (page: Page, name: string) => page.getByRole("button", { name, exa
 const room = ({ agreed = null, limit = 40_000, stopped = [], state = "fine" }: { agreed?: boolean | null; limit?: number; stopped?: string[]; state?: string } = {}) => ({
   spots: [{ id: B, at: "2026-12-16T18:00:00Z", agreed, own: null, would: "does", said: { state: "sure", verdict: "no", saw: "scam" },
     thing: { kind: "review", name: "Frog Inn", words: "Free coins", changed: false, href: null } }],
-  rest: { owner: true, asks: [], now: 0, limit, spent: 12_050, held: 0, state, stopped, looks: { on: true, shut: null, out: false, paid: 128, free: 6, missed: 2, agreed: 47, of: 50 }, checked: 60, disagreed: 1, answers: { decisions: "practice", writer: "resting" }, pictures: false },
+  rest: { owner: true, asks: [], now: 0, limit, spent: 12_050, held: 0, state, stopped, looks: { on: true, shut: null, out: false, paid: 128, free: 6, missed: 2, agreed: 47, of: 50, hides: "off", hid: 0, back: 0 }, checked: 60, disagreed: 1, answers: { decisions: "practice", writer: "resting" }, pictures: false },
 });
 const hidden = (page: Page) => page.evaluate(() => {
   const at = document.activeElement!;
@@ -161,6 +161,24 @@ test("the room says what happens to new posts only while that is true", async ({
     ["OurAi full check used up, nothing checks new posts", 0, 0, 1, 1, 0, 0], ["OurAi stopped itself", 0, 1, 0, 0, 0, 1]] as const) {
     await open(page, story);
     for (const [n, line] of [free, harm, shut, out, until, goesOn].entries()) await expect(line, story).toHaveCount(shown[n]!);
+  }
+});
+
+test("the room says that our AI may hide a clearly bad post only while it does, and that it stopped that itself", async ({ page }) => {
+  const may = page.getByText("It may hide a clearly bad new post until a person looks."), lately = page.getByText("Hidden in the last 30 days"), stopped = page.locator('[data-hides="stopped"]'), again = page.getByText("You can turn hiding on again in Set up.");
+  for (const [story, ...shown] of [["OurAi owner", 0, 0, 0, 0], ["OurAi hides new posts", 1, 1, 0, 0], ["OurAi hiding stopped itself", 0, 1, 1, 1], ["OurAi hiding stopped itself, lead", 0, 1, 1, 0], ["OurAi not checking new posts", 0, 0, 0, 0]] as const) {
+    await open(page, story);
+    for (const [n, line] of [may, lately, stopped, again].entries()) await expect(line, story).toHaveCount(shown[n]!);
+  }
+  await open(page, "OurAi hiding stopped itself");
+  await expect(page.getByText("31. Staff put back 4")).toBeVisible();
+  await expect(stopped).toHaveText("Our AI stopped hiding new posts. Staff put back more than 1 in 10 of what our AI hid. It still lists them in Held. You can turn hiding on again in Set up.");
+});
+
+test("that it does nothing else comes after all that our AI does alone", async ({ page }) => {
+  for (const story of ["OurAi owner", "OurAi hides new posts"]) {
+    await open(page, story);
+    await expect(page.locator(".tile", { hasText: "It does nothing else by itself." }).locator("p").first(), story).toHaveText(/It does nothing else by itself\.$/);
   }
 });
 

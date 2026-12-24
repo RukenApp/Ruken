@@ -8,7 +8,7 @@ import { decided, type Decider, type HiddenResult, type Whose } from "../../acti
 import { DECISION_MS, whoseGame, type createChecks } from "../../checks/checks.ts";
 import { lockedAmong } from "../../childsafety/childsafety.ts";
 import { whoseAnswer } from "../../gethelp/gethelp.ts";
-import { waitsForCase } from "../../looks/looks.ts";
+import { holdHidden, waitsForCase } from "../../looks/looks.ts";
 import { whosePage } from "../../profiles/profiles.ts";
 import { aiBudget, answerSpotCheck, appendRecord, lockAiLimit, setAiLimit, settle, startAgain, tell, type AiHold, type SpotCheck, type Stopped } from "../../record/record.ts";
 import { decideHiddenReview, hideReview, whoseReview, whoseReviews } from "../../reviews/reviews.ts";
@@ -68,12 +68,8 @@ export async function keepFinding({ purpose, kind, id, since }: Pick<OpenCase, "
   return !!reason && await prisma().$transaction(async tx => {
     if (!await isOn("ai_auto_hide", tx)) return false;
     const userId = isReview(post) ? await hideReview(tx, post, id, since, reason, at) : await hideTalk(tx, talkOf(post, id), since, reason, at);
-    if (!userId) return false;
-    await tx.heldPost.create({ data: { kind: post, postId: id, aiCallId, hiddenAt: at } });
-    await appendRecord(tx, { actor: "system", at, action: "post.hide", room: "held", ...about, aiCallId, detail: { reason } });
-    // It says the same of every post our AI hides. The reason comes once a person has decided.
-    await tell(tx, { userId, kind: "post_hidden", at });
-    return true;
+    if (userId) await holdHidden(tx, { kind: post, thingId: id, personId: userId }, reason, aiCallId, at);
+    return !!userId;
   });
 }
 

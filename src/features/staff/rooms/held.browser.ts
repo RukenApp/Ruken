@@ -24,11 +24,11 @@ export interface HeldRow {
 }
 /**
  * A post the AI hid until a person looks. `own` is why this person can't be that one, `postId` is the post, as `id` is its row in Held,
- * and `version` is when its words last changed.
+ * and `version` is when its words last changed. `reported` is whether anybody is told that it stays hidden, beside its writer.
  */
 export interface HiddenPost {
   id: string; postId: string; version: string; kind: PostKind; name: string; game: string; title: string | null; words: string | null; since: string;
-  ai?: AiView; own: Own;
+  ai?: AiView; reported: boolean; own: Own;
 }
 /** A post that is still up, and that our AI wants a person to look at. `to` is what it answers, and `version` the words it is about. */
 export interface FlaggedPost {

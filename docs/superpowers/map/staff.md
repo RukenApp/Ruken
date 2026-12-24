@@ -210,5 +210,5 @@ This list is the mockup's, and its names group the work by job. In the code, `re
 
 - The staff portal's pages draw a person's address as `ruken.io/fastfrog` with no @. The owner picked the @ shape (card, 2026-12-12 06:59 UTC), so these are to be redrawn as `ruken.io/@fastfrog`.
 - Settled by Slice 8: the member's own sign-in, then a separate staff session with a short life.
-- Settled by Slice 8: "Sure" is 90 or more out of 100, "Fairly sure" 60 to 89, "Not sure" less. The AI acts alone only from 95. No data is behind these numbers yet; the weekly checks in Our AI are what should move them.
+- Settled by Slice 8: "Sure" is 90 or more out of 100, "Fairly sure" 60 to 89, "Not sure" less. The AI acts alone only from 95. Once the Owner lets it, that goes for new posts too, and it stops itself when staff put back more than 1 in 10. No data is behind these numbers yet; the weekly checks in Our AI are what should move them.
 - Settled by Slice 8, where the mockup says one thing in two ways: staff read "Our AI" and never "Ruken AI"; the list of asks to look again is "Look again"; what waits for a second person is "Needs a second yes"; and a day is "December 25, 2026", or "Friday, December 25" for the day decisions go out.

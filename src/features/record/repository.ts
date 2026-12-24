@@ -4,6 +4,7 @@ import { seededNumber } from "../../lib/random.ts";
 import { prisma } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import type { Looker } from "../../lib/server/looker.ts";
+import { pickStaffWords } from "../../lib/words/staff/index.ts";
 import { aiCallRow, lineRow, noticeRow } from "./lines.ts";
 import { gatesOf, LOOK_SWITCHES, type LookSwitch } from "./look-gates.ts";
 import type { AiAbout, AiBudget, AiCallLine, AiFinding, AiHold, AiLane, AiStop, Detail, FreeAiCall, LineAsk, NewAiCall, NewLine, NewNotice, RecordLine, RecordShow, See, Sought, SpotCheck, Stopped } from "./ports.ts";
@@ -401,23 +402,56 @@ export async function wantLook(tx: Tx, looker: Pick<Looker, "name">, post: { kin
   if (queued) await tx.aiFlag.updateMany({ where: { kind, thingId, decidedAt: null }, data: { decision: "changed", decidedAt: at } });
 }
 
+/** How long the posts our AI hid by itself count, and how many a person must have decided before they say anything. */
+const HID_MS = 30 * 86_400_000, HID_LEAST = 20;
+/** The posts our AI hid by itself since then, how many of those a person decided, and how many they put back. */
+async function hidSince(db: Tx, from: Date) {
+  const rows = await db.aiFlag.groupBy({ by: ["decision"], where: { hid: true, at: { gte: from } }, _count: true });
+  const n = (...decisions: (string | null)[]) => rows.reduce((sum, row) => decisions.includes(row.decision) ? sum + row._count : sum, 0);
+  return { hid: rows.reduce((sum, row) => sum + row._count, 0), decided: n("kept_hidden", "put_back"), back: n("put_back") };
+}
+/** What our AI hid by itself in the last 30 days, and since when hiding is off because it stopped itself, or null when it didn't. */
+export async function hidLately(now: Date, db: Tx = prisma()): Promise<{ hid: number; back: number; stoppedAt: Date | null }> {
+  const { hid, back } = await hidSince(db, new Date(now.getTime() - HID_MS));
+  const row = await db.staffSwitch.findUnique({ where: { name: LOOK_HIDE }, select: { off: true, byId: true, at: true } });
+  return { hid, back, stoppedAt: row?.off && row.byId === "system" ? row.at : null };
+}
+/**
+ * Turns hiding off by itself, with its line, once staff put back more than 1 in 10 of what our AI hid in the last 30 days and decided on
+ * at least 20. Only what it hid since the switch last went on counts, so the Owner can turn it on again. Two decisions at once take
+ * turns at the switch, so the second counts the first. Every other lock is taken before that one.
+ */
+async function checkHides(tx: Tx, at: Date) {
+  const [on] = await tx.$queryRaw<{ at: Date }[]>`SELECT "at" FROM "StaffSwitch" WHERE "name" = ${LOOK_HIDE} AND NOT "off" FOR UPDATE`;
+  if (!on) return;
+  const { decided, back } = await hidSince(tx, new Date(Math.max(on.at.getTime(), at.getTime() - HID_MS)));
+  if (decided < HID_LEAST || back * 10 <= decided) return;
+  const why = pickStaffWords("en").setUp.looks.putBack;
+  await turnOff(tx, LOOK_HIDE, why, at);
+  await appendRecord(tx, { actor: "system", at, action: "switch.off", room: "set_up", subjectKind: "switch", subjectId: LOOK_HIDE, why });
+}
+
 /**
  * Closes what our AI asked staff about a post, in the transaction of their decision on it, so one decision ends its reports and this.
  * A card from before the post's `changedAt` was about other words, which nobody decided on, so it only closes as `changed`. Answers
- * whether anything was asked. The post is locked before this, and never after.
+ * whether anything was asked. The post is locked before this, and never after. What they say of a hidden one can end the hiding.
  */
 export async function closeFlag(tx: Tx, { changedAt, ...about }: { kind: string; thingId: string; changedAt: Date }, decision: "taken_down" | "left_up" | "kept_hidden" | "put_back", decidedById: string, at: Date) {
   const open = { ...about, decidedAt: null };
   const old = await tx.aiFlag.updateMany({ where: { ...open, at: { lt: changedAt } }, data: { decision: "changed", decidedAt: at } });
   const now = await tx.aiFlag.updateMany({ where: open, data: { decision, decidedAt: at, decidedById } });
+  if (now.count && (decision === "kept_hidden" || decision === "put_back")) await checkHides(tx, at);
   return old.count + now.count > 0;
 }
 /**
  * Turns round what staff said on the card of a post that was hidden at `hiddenAt`, in the transaction of the second look that shows
  * it again. So it counts as one where staff didn't agree with our AI, and the same words are left alone. The post is locked before this.
  */
-export const undoFlag = (tx: Tx, about: { kind: string; thingId: string }, hiddenAt: Date, decidedById: string, at: Date) => tx.aiFlag.updateMany({
-  where: { ...about, decision: { in: ["taken_down", "kept_hidden"] }, decidedAt: { gte: hiddenAt } }, data: { decision: "put_back", decidedAt: at, decidedById } });
+export async function undoFlag(tx: Tx, about: { kind: string; thingId: string }, hiddenAt: Date, decidedById: string, at: Date): Promise<void> {
+  const { count } = await tx.aiFlag.updateMany({
+    where: { ...about, decision: { in: ["taken_down", "kept_hidden"] }, decidedAt: { gte: hiddenAt } }, data: { decision: "put_back", decidedAt: at, decidedById } });
+  if (count) await checkHides(tx, at);
+}
 
 /**
  * Someone who was leaving stays, so what was skipped meanwhile waits for a look again. One being skipped right now is read again.

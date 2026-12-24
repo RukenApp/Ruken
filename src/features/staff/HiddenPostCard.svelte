@@ -23,7 +23,7 @@
   let phase = $state<Phase>(untrack(() => sample ?? "rest")), going = $state<"keep-hidden" | "put-back" | "lock">("keep-hidden");
   /** What was decided. The buttons that held the focus are gone, so it takes it. */
   let said = $state<HTMLElement>(), opener: HTMLElement | undefined;
-  const over = $derived({ kept: w.hidden, back: w.putBackDone, locked: owner ? w.lockedOwner : w.locked, gone: w.gone }[phase as string]);
+  const over = $derived({ kept: post.reported ? w.hidden : w.hiddenAlone, back: w.putBackDone, locked: owner ? w.lockedOwner : w.locked, gone: w.gone }[phase as string]);
   const stateOf = (go: typeof going) => phase !== "saving" ? "rest" : going === go ? "busy" : "disabled";
 
   async function decide(go: "keep-hidden" | "put-back") {

@@ -20,8 +20,8 @@ export interface DeskView {
   rest: Rest | null;
   /** The Owner is away, as the person looking has to know it: it is them, they cover, or they ask who does. */
   away: { who: "own" | "cover" | "other"; owner: string; until: string; cover: string | null } | null;
-  /** What only the Owner is told: every staff sign-in of the last day, who got locked out, who looks at a lot of personal details, and which AI work stopped itself. `refused` is breaks of 10 minutes. `shut` is why nothing looks at new posts, or null while something does. `purge` is an account that couldn't be deleted for over a day. */
-  watch: { shut: Shut | null; stopped: (Stopped | "refused" | "purge")[]; signIns: { name: string | null; at: string[] }[]; locked: { name: string | null; at: string }[]; looks: Looks[] } | null;
+  /** What only the Owner is told: every staff sign-in of the last day, who got locked out, who looks at a lot of personal details, and which AI work stopped itself. `refused` is breaks of 10 minutes, and `hiding` that it hides no new post any more. `shut` is why nothing looks at new posts, or null while something does. `purge` is an account that couldn't be deleted for over a day. */
+  watch: { shut: Shut | null; stopped: (Stopped | "refused" | "hiding" | "purge")[]; signIns: { name: string | null; at: string[] }[]; locked: { name: string | null; at: string }[]; looks: Looks[] } | null;
   /** Nobody else on staff is an Owner or a Lead. */
   solo: boolean;
 }

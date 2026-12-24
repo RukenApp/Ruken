@@ -382,6 +382,23 @@ it("goes on telling the Owner that nothing checks new posts for as long as the f
   expect([await watch(), (await desk("lead", { port: writer().port })).rest]).toMatchObject([{ shut: "key", stopped: [] }, null]);
 });
 
+it("tells the Owner alone, for a week, that hiding new posts stopped itself", async () => {
+  const { looker, watch, turn } = await shutDesk(), told = async () => (await watch()).stopped.filter(one => one === "hiding");
+  const off = (byId: string, days: number) => { const row = { off: true, why: "", byId, at: ago(days) }; return db.staffSwitch.upsert({ where: { name: "ai_look_hide" }, create: { name: "ai_look_hide", ...row }, update: row }); };
+  expect(await told()).toEqual([]);
+  await off("system", 6.9);
+  expect([await told(), (await desk("lead", { looker })).watch]).toEqual([["hiding"], null]);
+  // While new posts aren't checked at all, it says nothing.
+  await turn(true);
+  expect(await told()).toEqual([]);
+  await turn(false);
+  await off("system", 7.1);
+  expect(await told()).toEqual([]);
+  // Somebody who turned it off knows.
+  await off("job-owner", 1);
+  expect(await told()).toEqual([]);
+});
+
 it("tells the Owner alone that nothing checks new posts when the checks are on and there is no key", async () => {
   const { looker, watch, turn } = await shutDesk("off");
   expect([await watch(), (await desk("lead", { looker })).watch]).toMatchObject([{ shut: "none", stopped: [] }, null]);

@@ -153,17 +153,18 @@ async function mark(tx: Tx, post: Post, talkId: string, data: { hiddenAt?: Date 
 /**
  * Hides a reported topic or reply until a person looks, and answers who wrote it. It hides nothing, and answers null, once it is
  * hidden already, its words have changed since `changedAt`, or no report on it from before `at`, when the AI read it, is open. A
- * person who left it up closed those, so a newer one is for a person. Only possible harm to a child is hidden with no report
- * (`harm`), and wherever its game or its writer stands by now. Then the caller has held the accounts it needs.
+ * person who left it up closed those, so a newer one is for a person. What a look at a new post found needs no report (`found`),
+ * and is hidden wherever its game or its writer stands by now. Then the caller has held the accounts it needs, and knows what
+ * staff said of the post.
  */
-export async function hideTalk(tx: Tx, post: Post, changedAt: Date, reason: Reason, at: Date, harm = false): Promise<string | null> {
-  const talkId = await lockPost(tx, post, !harm), select = { userId: true, changedAt: true } as const, reports = { some: { user: active, madeAt: { lte: at } } };
+export async function hideTalk(tx: Tx, post: Post, changedAt: Date, reason: Reason, at: Date, found = false): Promise<string | null> {
+  const talkId = await lockPost(tx, post, !found), select = { userId: true, changedAt: true } as const, reports = { some: { user: active, madeAt: { lte: at } } };
   if (!talkId) return null;
-  const found = "talkId" in post ? await tx.talk.findFirst({ where: { id: talkId, ...harm ? { hiddenAt: null } : { ...visible, reports } }, select })
-    : await tx.talkReply.findFirst({ where: { id: post.replyId, ...harm ? { hiddenAt: null } : { ...replyInView, talk: visible, reports } }, select });
-  if (!found || +found.changedAt !== +changedAt) return null;
+  const shown = "talkId" in post ? await tx.talk.findFirst({ where: { id: talkId, ...found ? { hiddenAt: null } : { ...visible, reports } }, select })
+    : await tx.talkReply.findFirst({ where: { id: post.replyId, ...found ? { hiddenAt: null } : { ...replyInView, talk: visible, reports } }, select });
+  if (!shown || +shown.changedAt !== +changedAt) return null;
   await mark(tx, post, talkId, { hiddenAt: at, hiddenById: null, hiddenReason: reason });
-  return found.userId;
+  return shown.userId;
 }
 
 /**
