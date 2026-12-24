@@ -263,7 +263,7 @@
   {:else if !sample && (active || now === "getting-ready")}
     {#key attempt}
       <GameFrame bind:this={frame} {frameUrl} title={game.name} paused={now === "paused"}
-        {onready} onearn={reports?.earn} onbuy={ask} onloaded={() => { loaded = true; start(); }} onfailed={fail} />
+        {onready} onearn={reports?.earn} onsay={reports?.say} onbuy={ask} onloaded={() => { loaded = true; start(); }} onfailed={fail} />
     {/key}
   {/if}
   <!-- Here from the start and empty: a screen reader says only what comes into a line it knows. It stands before the tab, which is

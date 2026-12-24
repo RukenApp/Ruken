@@ -5,6 +5,7 @@ import { seed } from "../../../scripts/seed-preview.ts";
 import { storeId } from "../../../scripts/seed-store.ts";
 import type { Viewer } from "../../../src/features/accounts/accounts.ts";
 import { gamePage } from "../../../src/features/games/games.ts";
+import { COVERED_SINCE } from "../../../src/features/kit/kit.ts";
 import { setLimit } from "../../../src/features/people/people.ts";
 import { ownedCodes, storeOf, tileOf } from "../../../src/features/store/store.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
@@ -228,11 +229,12 @@ it("says the store didn't load, and the rest of the game page is as it was", () 
 }));
 
 /** A play of a game, as its page asks for it. */
-const playing = (person: Viewer, production = false, of = slug) => {
+const playing = (person: Viewer, production = false, of = slug, consent: { analytics: boolean; day: string | null } = { analytics: false, day: null }) => {
   const play = { passSecret: "example", siteOrigin: "https://example.test", gameAddressPattern: "https://{name}.games.test", pathHost: "" };
   return {
     url: new URL("https://example.test/play/" + of), params: { slug: of }, parent: async () => ({ languages: ["en"] }), setHeaders() {}, getClientAddress: () => "test",
-    request: new Request("https://example.test/"), cookies: { get: () => undefined }, locals: { viewer: person, root: { auth: { production }, play } },
+    request: new Request("https://example.test/"), cookies: { get: () => undefined },
+    locals: { viewer: person, consent, root: { auth: { production }, play } },
   } as never;
 };
 type Told = { play: object; owned: string[] | null; extras?: { title: string; unread: boolean } };
@@ -267,6 +269,16 @@ it("starts a game whose store can't be read, or is slow, and says that it doesn'
   const off = await without({ owned: fails, store: fails }, true);
   expect([off.owned, off.extras]).toEqual([null, undefined]);
 }, 20_000);
+
+it("has a play send stats and events that count: none in a test play or while Privacy doesn't cover them, and events only after a yes", () => inside(async () => {
+  const yes = { analytics: true, day: new Date().toISOString().slice(0, 10) };
+  const sends = async (person: Viewer, production = false, consent?: typeof yes) => (await playLoad(playing(person, production, slug, consent)) as { reports?: object }).reports;
+  expect(await sends(viewer)).toEqual({ stats: true, events: false });
+  expect(await sends(viewer, false, yes)).toEqual({ stats: true, events: true });
+  // In a test play the page still sends an achievement, so its maker sees the note.
+  expect(await sends({ ...viewer, userId: maker }, false, yes)).toEqual({ stats: false, events: false });
+  expect(await sends(viewer, true, yes)).toEqual(COVERED_SINCE === null ? undefined : { stats: true, events: true });
+}));
 
 it("tells a play what its player owns, whether or not anyone can buy, and gives Extras to a game that has some for them", () => inside(async () => {
   const event = playing, other: Viewer = { ...viewer, userId: storeId("leaver") }, title = "Extras";

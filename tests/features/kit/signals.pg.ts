@@ -42,13 +42,15 @@ const DONE = { kind: "event", code: "level-3-done", name: "Level 3 done" };
 
 const play = (userId: string, basis: PlayBasis = "member") =>
   beginPlay(database.prisma, { userId, gameId: game.id, pullId: game.pullId }, basis, new Date(clock.epochMs()));
-type Said = { kind: "stat"; code: string; value: number } | { kind: "event"; code: string };
+/** What a page sends of it: a stat as its lowest and highest value, and an event as how many times. */
+interface Said { stats?: Record<string, [number, number]>; events?: Record<string, number> }
+const report = (session: string, { stats = {}, events = {} }: Said, said = token): Report =>
+  ({ session, token: said, kind: "signals", stats: new Map(Object.entries(stats)), events: new Map(Object.entries(events)) });
 /** What a game says in a play, by someone who said yes to events. */
-const say = (userId: string, session: string, said: Said) =>
-  takeReport({ userId, events: true }, { session, token, ...said } as Report, clock);
-const time = (value: number): Said => ({ kind: "stat", code: TIME.code, value });
-const score = (value: number): Said => ({ kind: "stat", code: SCORE.code, value });
-const done: Said = { kind: "event", code: DONE.code };
+const say = (userId: string, session: string, said: Said) => takeReport({ userId, events: true }, report(session, said), clock);
+const time = (low: number, high = low): Said => ({ stats: { [TIME.code]: [low, high] } });
+const score = (low: number, high = low): Said => ({ stats: { [SCORE.code]: [low, high] } });
+const done: Said = { events: { [DONE.code]: 1 } };
 
 const bests = async () => (await database.prisma.playerStat.findMany({ where: { signal: { gameId: ours } }, include: { signal: true } }))
   .map(({ userId, best, at, signal }) => ({ userId, code: signal.code, best, at: at.toISOString() }));
@@ -72,12 +74,14 @@ it("keeps each person's best value, whichever way is better, and when it was", (
     expect(await say(one, session, score(value))).toBe(204);
     clock.advance(1000);
   }
-  await say(two, await play(two), score(-7));
+  // Only the server knows which end of a range is better.
+  await say(two, await play(two), { stats: { [TIME.code]: [39, 60], [SCORE.code]: [-9, -7] } });
   const sorted = (rows: Awaited<ReturnType<typeof bests>>) => rows.sort((a, b) => (a.userId + a.code).localeCompare(b.userId + b.code));
   expect(sorted(await bests())).toEqual(sorted([
     { userId: one, code: SCORE.code, best: 50, at: "2030-01-01T00:00:00.000Z" },
     { userId: one, code: TIME.code, best: 40, at: "2030-01-01T00:00:01.000Z" },
     { userId: two, code: SCORE.code, best: -7, at: "2030-01-01T00:00:04.000Z" },
+    { userId: two, code: TIME.code, best: 39, at: "2030-01-01T00:00:04.000Z" },
   ]));
 }));
 
@@ -93,13 +97,13 @@ it("keeps the best of many values sent at once, and counts every event sent at o
 it("counts an event by person and Chicago day", () => inside(async () => {
   await (await making()).add(DONE);
   const session = await play(one);
-  await say(one, session, done);
+  await say(one, session, { events: { [DONE.code]: 2 } });
   await say(one, session, done);
   await say(two, await play(two), done);
   clock.advance({ hours: 6 });
   await say(one, session, done);
   expect(await events()).toEqual([
-    { userId: one, day: EVE, times: 2 }, { userId: one, day: NEW_YEAR, times: 1 }, { userId: two, day: EVE, times: 1 },
+    { userId: one, day: EVE, times: 3 }, { userId: one, day: NEW_YEAR, times: 1 }, { userId: two, day: EVE, times: 1 },
   ]);
 }));
 
@@ -129,7 +133,7 @@ async function address(production: boolean) {
   return async (cookie: string | undefined, said: object) => (await POST({ url,
     locals: { viewer: { userId: one }, consent: readConsent(cookie), root: { auth: { production } } },
     request: new Request(url, { method: "POST", headers: { origin: url.origin, "content-type": "application/json" },
-      body: JSON.stringify({ session, token, ...said }) }) } as never)).status;
+      body: JSON.stringify({ session, token, kind: "signals", stats: {}, events: {}, ...said }) }) } as never)).status;
 }
 
 it("keeps an event only with the person's own yes, which the server reads from their cookie", () => inside(async () => {
@@ -153,7 +157,7 @@ it("keeps nothing in production, and lets no maker add one, until Privacy covers
   const { id } = await signals.add(TIME);
   await signals.add(DONE);
   const post = await address(true), open = COVERED_SINCE !== null;
-  const award = { kind: "achievement", code: "first" }, yes = `v2.${new Date().toISOString().slice(0, 10)}.11`;
+  const award = { kind: "achievement", code: "first", stats: undefined, events: undefined }, yes = `v2.${new Date().toISOString().slice(0, 10)}.11`;
   // An achievement answers like a code nobody listed, so the page shows no note.
   expect(await post(yes, award)).toBe(open ? 200 : 204);
   for (const said of [time(12), done]) expect(await post(yes, said)).toBe(204);
@@ -179,7 +183,7 @@ it("writes nothing for a test play, another person's play, a wrong token or a pl
   const session = await play(one);
   for (const said of [time(9), done]) {
     expect(await say(two, session, said)).toBe(404);
-    expect(await takeReport({ userId: one, events: true }, { session, token: "wrong", ...said } as Report, clock)).toBe(404);
+    expect(await takeReport({ userId: one, events: true }, report(session, said, "wrong"), clock)).toBe(404);
   }
   clock.advance({ hours: 25 });
   for (const said of [time(9), done]) expect(await say(one, session, said)).toBe(410);
@@ -192,15 +196,14 @@ it("writes nothing for a test play, another person's play, a wrong token or a pl
   expect(await events()).toHaveLength(1);
 }));
 
-it("takes 60 stats and 60 events a minute from one play, each counted apart", () => inside(async () => {
+it("takes 60 reports of stats and events a minute from one play", () => inside(async () => {
   const signals = await making(), session = await play(one);
   await signals.add(TIME);
   await signals.add(DONE);
-  for (let i = 0; i < REPORTS_A_MINUTE.max; i++) expect(await say(one, session, time(100 - i))).toBe(204);
-  expect(await say(one, session, time(1))).toEqual({ limited: 60 });
+  for (let i = 0; i < REPORTS_A_MINUTE.max; i++) expect(await say(one, session, { ...time(100 - i), ...done })).toBe(204);
+  // One that is refused keeps nothing, so a page may send all of it again.
+  expect(await say(one, session, { ...time(1), ...done })).toEqual({ limited: 60 });
   expect(await bests()).toMatchObject([{ best: 41 }]);
-  for (let i = 0; i < REPORTS_A_MINUTE.max; i++) expect(await say(one, session, done)).toBe(204);
-  expect(await say(one, session, done)).toEqual({ limited: 60 });
   expect(await events()).toMatchObject([{ times: 60 }]);
 }));
 

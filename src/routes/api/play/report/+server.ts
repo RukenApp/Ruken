@@ -3,7 +3,8 @@ import { fieldsOf } from "../../../../features/actions/actions.ts";
 import { readPlayReport, reportsOpen, saidYesToEvents, takeReport } from "../../../../features/kit/kit.ts";
 
 const noStore = { "cache-control": "private, no-store" };
-const MOST_BYTES = 1000;
+/** Room for 20 stats and 20 events, each with the longest code there is. */
+const MOST_BYTES = 3000;
 
 /** What a game reports while someone plays. It needs no Idempotency-Key: an achievement and a best value are kept once, whatever is
  * sent twice. An event counts each time it comes, so a page doesn't send one again when it never heard the answer. */
