@@ -29,7 +29,7 @@ type RequestScopedAdapter = Pick<
  * How a request's `pg` pool is set up. A connection answers one query at a time, so what a page asks side by side goes
  * over up to four. They are cheap: Hyperdrive pools the real ones in front of Neon. A Worker opens at most six at the
  * same moment, so this leaves two for files, texts and the AI. Opening one gives up at the wait budget, since `pg` on its
- * own waits for ever on a database that takes the connection and is silent.
+ * own waits for ever on a database that takes the connection and is silent. `pool.ts` says who gets which.
  */
 export function poolOptions(connectionString: string) {
   return { connectionString, max: 4, connectionTimeoutMillis: WAIT_BUDGET_MS };
