@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { accountsOf } from "../../../src/features/accounts/accounts.ts";
+import { countWrongCode } from "../../../src/features/accounts/auth-limits-plugin.ts";
 import { createSinkMailer } from "../../../src/lib/server/mail.ts";
+import { createRateLimiter } from "../../../src/lib/server/rate-limit.ts";
 import { createFakeTexter } from "../../../src/lib/server/text.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "./database.ts";
@@ -43,22 +45,22 @@ it("answers the right password with a proof that lasts ten minutes, and a wrong 
   expect(await pay.sure(viewer, address, { password: "" })).toEqual({ outcome: "wrongpw" });
   const proof = proofIn(await pay.sure(viewer, address, { password }));
   clock.advance(10 * MINUTE - 1);
-  expect(await pay.proved(viewer, "pay", proof)).toBe(true);
+  expect(await pay.checkProof(viewer, "pay", proof)).toBe("ok");
   clock.advance(1);
-  expect(await pay.proved(viewer, "pay", proof)).toBe(false);
+  expect(await pay.checkProof(viewer, "pay", proof)).toBe("expired");
 });
 
 it("takes a proof only from the session, the person and the purpose it was made for", async () => {
   const one = await person(), two = await person();
   const proof = proofIn(await one.pay.sure(one.viewer, address, { password })), [until = "", signature = ""] = proof.split(".");
-  expect(await one.pay.proved(one.viewer, "pay", proof)).toBe(true);
-  expect(await one.pay.proved(one.other, "pay", proof)).toBe(false);
-  expect(await two.pay.proved(two.viewer, "pay", proof)).toBe(false);
-  expect(await one.pay.proved(one.viewer, "bank", proof)).toBe(false);
-  for (const bad of ["", ".", "no", signature, until + ".", `${Number(until) + 1}.${signature}`, `${until}.${"0".repeat(64)}`]) expect(await one.pay.proved(one.viewer, "pay", bad), bad).toBe(false);
+  expect(await one.pay.checkProof(one.viewer, "pay", proof)).toBe("ok");
+  expect(await one.pay.checkProof(one.other, "pay", proof)).toBe("expired");
+  expect(await two.pay.checkProof(two.viewer, "pay", proof)).toBe("expired");
+  expect(await one.pay.checkProof(one.viewer, "bank", proof)).toBe("expired");
+  for (const bad of ["", ".", "no", signature, until + ".", `${Number(until) + 1}.${signature}`, `${until}.${"0".repeat(64)}`]) expect(await one.pay.checkProof(one.viewer, "pay", bad), bad).toBe("expired");
   // Nor does the proof for a new phone, a new password or one bank form pass for this one, or this one for those.
   const phone = proofIn(await one.step("current", { password }));
-  expect(await one.pay.proved(one.viewer, "pay", phone)).toBe(false);
+  expect(await one.pay.checkProof(one.viewer, "pay", phone)).toBe("expired");
   expect(await one.step("phone", { proof, country: "US", phone: "+13125550190" })).toEqual({ outcome: "expired" });
   expect(await one.step("reset", { proof, fresh: "newpass1" })).toEqual({ outcome: "expired" });
 });
@@ -68,11 +70,11 @@ it("gives the proof for a bank form only for a proof of its own, and it lasts an
   const proof = proofIn(await pay.sure(viewer, address, { password })), form = await pay.forBank(viewer, proof);
   if (!form) throw new Error("No proof for the form");
   expect([await pay.forBank(other, proof), await pay.forBank(viewer, form), await pay.forBank(viewer, "")]).toEqual([null, null, null]);
-  expect([await pay.proved(viewer, "bank", form), await pay.proved(viewer, "pay", form), await pay.proved(other, "bank", form)]).toEqual([true, false, false]);
+  expect([await pay.checkProof(viewer, "bank", form), await pay.checkProof(viewer, "pay", form), await pay.checkProof(other, "bank", form)]).toEqual(["ok", "expired", "expired"]);
   clock.advance(60 * MINUTE - 1);
-  expect(await pay.proved(viewer, "bank", form)).toBe(true);
+  expect(await pay.checkProof(viewer, "bank", form)).toBe("ok");
   clock.advance(1);
-  expect(await pay.proved(viewer, "bank", form)).toBe(false);
+  expect(await pay.checkProof(viewer, "bank", form)).toBe("expired");
 });
 
 it("takes the 6 numbers it texted once, in place of the password", async () => {
@@ -82,7 +84,7 @@ it("takes the 6 numbers it texted once, in place of the password", async () => {
   const code = texter.last(phoneNumber)?.code;
   if (!code) throw new Error("No code");
   expect(await pay.sure(viewer, address, { code: code === "000000" ? "111111" : "000000" })).toEqual({ outcome: "wrong" });
-  expect(await pay.proved(viewer, "pay", proofIn(await pay.sure(viewer, address, { code })))).toBe(true);
+  expect(await pay.checkProof(viewer, "pay", proofIn(await pay.sure(viewer, address, { code })))).toBe("ok");
   expect(await pay.sure(viewer, address, { code })).not.toHaveProperty("proof");
 });
 
@@ -90,12 +92,46 @@ it("forgets a proof when the password changes", async () => {
   const { viewer, pay, step } = await person();
   const proof = proofIn(await pay.sure(viewer, address, { password }));
   expect(await step("password", { password, fresh: "newpass1" })).toEqual({ outcome: "saved" });
-  expect(await pay.proved(viewer, "pay", proof)).toBe(false);
+  expect(await pay.checkProof(viewer, "pay", proof)).toBe("expired");
 });
 
 it("can't be reached by a step the settings address is sent", async () => {
   const { phoneNumber, step } = await person();
-  for (const name of ["pay", "sure", "proved", "forBank", "bank"]) expect(await step(name, { password, text: "true", code: "123456" }), name).toEqual({ outcome: "expired" });
+  for (const name of ["pay", "sure", "checkProof", "forBank", "bank"]) expect(await step(name, { password, text: "true", code: "123456" }), name).toEqual({ outcome: "expired" });
+  await Promise.all(tasks);
+  expect(texter.last(phoneNumber)).toBeNull();
+});
+
+it("takes five passwords a minute, and not even the right one after that", async () => {
+  const { clock, viewer, pay, step } = await person();
+  for (let i = 0; i < 5; i++) expect(await pay.sure(viewer, address, { password: "wrong" })).toEqual({ outcome: "wrongpw" });
+  expect(await pay.sure(viewer, address, { password })).toEqual({ outcome: "many" });
+  // Settings asks for the same password, so it has the same five.
+  expect(await step("current", { password })).toEqual({ outcome: "many" });
+  clock.advance(MINUTE);
+  expect(await pay.sure(viewer, address, { password })).toHaveProperty("proof");
+});
+
+it("counts its wrong codes with those of a new password, and pauses both after ten", async () => {
+  const { clock, phoneNumber, viewer, pay, step } = await person();
+  expect(await pay.sure(viewer, address, { text: true })).toEqual({ outcome: "sent" });
+  await Promise.all(tasks);
+  const code = texter.last(phoneNumber)?.code;
+  if (!code) throw new Error("No code");
+  // Nine at the forgot-password page.
+  for (let i = 0; i < 9; i++) await countWrongCode({ limiter: createRateLimiter(database.prisma, clock), secret: root.auth.secret }, phoneNumber);
+  expect(await pay.sure(viewer, address, { code: code === "000000" ? "111111" : "000000" })).toEqual({ outcome: "wrong" });
+  expect(await pay.sure(viewer, address, { code })).toEqual({ outcome: "many" });
+  expect(await step("check", { code })).toEqual({ outcome: "many" });
+  clock.advance(MINUTE);
+  expect(await pay.sure(viewer, address, { text: true })).toEqual({ outcome: "many" });
+});
+
+it("says an account that is leaving is gone, and texts it nothing", async () => {
+  const { phoneNumber, viewer, pay } = await person(), proof = proofIn(await pay.sure(viewer, address, { password }));
+  await database.prisma.user.update({ where: { id: viewer.userId }, data: { status: "pending_deletion" } });
+  expect([await pay.sure(viewer, address, { password }), await pay.sure(viewer, address, { text: true }), await pay.sure(viewer, address, { code: "123456" })]).toEqual([{ outcome: "gone" }, { outcome: "gone" }, { outcome: "gone" }]);
+  expect([await pay.checkProof(viewer, "pay", proof), await pay.forBank(viewer, proof)]).toEqual(["gone", null]);
   await Promise.all(tasks);
   expect(texter.last(phoneNumber)).toBeNull();
 });

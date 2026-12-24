@@ -1,6 +1,7 @@
 import { expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import { paidFrom, payWays } from "../../../src/features/money/ways.ts";
+import { files, imports, target } from "../../support/source.ts";
 
 const who = { userId: "maker", sessionId: "session" }, address = "0x8b41D2c7aE90F35b6C1d7E24a9B05f6Ce1d83fA9";
 
@@ -30,15 +31,26 @@ it("refuses everything in production, with no query, no text and no word to a pr
   const answers = await Promise.all([
     ways.sure(who, "192.0.2.1", { password: "eight123" }), ways.sure(who, "192.0.2.1", { text: true }), ways.sure(who, "192.0.2.1", { code: "123456" }),
     ways.saveWallet(who, { address, proof: "" }), ways.saveWallet(who, { address: "no", proof: "" }), ways.openBank(who, { back: "/studio/money", proof: "" }), ways.finishBank(who, { proof: "" }),
-    ways.useAgain(who, { way: "way", proof: "" }), ways.confirm(who, { way: "way", proof: "" }), ways.openTax(who, "us", "/studio/money"), ways.look(who),
+    ways.useAgain(who, { way: "way", proof: "" }), ways.confirm(who, { way: "way", proof: "" }), ways.openTax(who, { where: "us", back: "/studio/money", proof: "" }), ways.look(who),
     ways.fillTestForm(who, { check: "passed", tax: "done" }),
   ]);
   expect(answers).toEqual(answers.map(() => ({ outcome: "off" })));
 });
 
 it("changes how someone is paid only through the file that asks for a proof first", () => {
-  const writes = /\b(?:addWallet|addBank|confirmWay|keepTestForm)\b/;
-  const users = [...new Bun.Glob("src/**/*.{ts,svelte}").scanSync()].map(path => path.replaceAll("\\", "/"))
-    .filter(path => writes.test(readFileSync(path, "utf8"))).sort();
-  expect(users).toEqual(["src/features/money/store/ways.ts", "src/features/money/ways.ts"]);
+  const store = "src/features/money/store/ways.ts", safe = ["checksOf", "markWay", "waysOf", "KeptWay", "Payer", "ShownWay"];
+  /** What else a file takes from the store. Anything but a list of names could take all of it. */
+  function strays(path: string, source = readFileSync(path, "utf8")): string[] {
+    const loads = imports(path, source).filter(from => target(path, from) === store).length;
+    if (!loads || path === "src/features/money/ways.ts") return [];
+    const lists = [...source.matchAll(/\b(?:import|export)\s+(?:type\s+)?\{([^}]*)\}\s*from\s*["']([^"']+)["']/g)].filter(([, , from]) => target(path, from!) === store);
+    const names = lists.flatMap(([, list]) => list!.split(",").map(name => name.trim().replace(/^type\s+/, "").split(/\s+as\s+/)[0]!).filter(Boolean));
+    return [...(lists.length < loads ? ["all of it"] : []), ...names.filter(name => !safe.includes(name))].map(name => `${path} takes ${name}`);
+  }
+  expect(files("src").flatMap(path => strays(path))).toEqual([]);
+  const barrel = "src/features/money/money.ts", route = "src/routes/api/money/pay/bank/+server.ts", from = `from "../../../../../features/money/store/ways.ts";`;
+  for (const source of [`export * from "./store/ways.ts";`, `export { waysOf, useAgain } from "./store/ways.ts";`, `export { addBank as waysOf } from "./store/ways.ts";`, `const ways = await import("./store/ways.ts");`])
+    expect(strays(barrel, source), source).not.toEqual([]);
+  for (const source of [`import { useAgain } ${from}`, `import * as ways ${from}`]) expect(strays(route, source), source).not.toEqual([]);
+  expect(strays(route, `import { waysOf, type ShownWay } ${from}`)).toEqual([]);
 });

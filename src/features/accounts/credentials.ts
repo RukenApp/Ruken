@@ -59,9 +59,10 @@ export function credentials({ db, clock, root, auth, limiter, send, codeFailure 
     return reason;
   }
 
-  /** Someone's phone and password, and the proofs made with them. Null for an account that has no phone or no password. */
+  /** Someone's phone and password, and the proofs made with them. Null for an account that has no phone or no password, and `gone` for one that is leaving. */
   async function proofsOf({ userId, sessionId }: Who) {
     const user = await rows.credentials(userId);
+    if (!user) return "gone" as const;
     const number = user.phoneNumber;
     const hash = user.accounts[0]?.password;
     if (!secret || !number || !hash) return null;
@@ -108,22 +109,26 @@ export function credentials({ db, clock, root, auth, limiter, send, codeFailure 
   const pay = {
     async sure(who: Who, address: string, said: { password: string } | { text: true } | { code: string }): Promise<Answer> {
       const proofs = await proofsOf(who);
-      if (!proofs) return { outcome: "failed" };
+      if (!proofs || proofs === "gone") return { outcome: proofs ?? "failed" };
       if ("text" in said) return textCode(proofs.number, address);
       const wrong = "code" in said ? await consume(proofs.number, said.code, true) : await wrongPassword(proofs, said.password, address);
       return wrong && wrong !== "ok" ? { outcome: wrong } : proofs.grant("pay");
     },
-    proved: async (who: Who, purpose: "pay" | "bank", proof: string) => !!(await proofsOf(who))?.proved(purpose, proof),
+    /** Whether a proof still stands. `expired` is one to ask for again, and `gone` an account that has started to leave. */
+    async checkProof(who: Who, purpose: "pay" | "bank", proof: string): Promise<"ok" | "expired" | "gone"> {
+      const proofs = await proofsOf(who);
+      return proofs === "gone" ? proofs : proofs?.proved(purpose, proof) ? "ok" : "expired";
+    },
     /** The proof that saves the bank from a form this one opens, because the form can take longer than ten minutes. It does nothing else. */
     async forBank(who: Who, proof: string) {
       const proofs = await proofsOf(who);
-      return proofs?.proved("pay", proof) ? proofs.grant("bank", BANK_FORM).proof : null;
+      return proofs && proofs !== "gone" && proofs.proved("pay", proof) ? proofs.grant("bank", BANK_FORM).proof : null;
     },
   };
 
   async function change(viewer: Viewer, address: string, step: string, field: (key: string) => string): Promise<Answer> {
     const proofs = await proofsOf(viewer);
-    if (!proofs) return { outcome: "failed" };
+    if (!proofs || proofs === "gone") return { outcome: "failed" };
     const { number, hash, grant } = proofs;
     const proved = (purpose: Purpose) => proofs.proved(purpose, field("proof"));
     if (step === "current" || step === "password") {

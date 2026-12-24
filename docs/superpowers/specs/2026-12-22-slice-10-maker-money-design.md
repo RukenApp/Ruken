@@ -121,7 +121,18 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **The bank form's end asks for a proof too.** `PUT /api/money/pay/bank` takes the proof that `openBank()` answered. It lasts an hour, because a form takes longer than the 10 minutes of any other proof. Without it, someone with only a stolen session could make the provider's newest bank the one that is paid.
 - **A yes about a wallet names the wallet.** `PUT /api/money/pay/confirm` takes the way's id. If another wallet was saved in between, the yes is not for that one.
 - **H1 asks the ID check again before it makes a list.** The check can end hours after the form does, and nothing tells Ruken. So `buildPayday()` first asks the provider about each person who is owed and whose check isn't `passed`, before it takes any lock. E2 asks too, with `look()`, when the page opens.
-- **Four functions the row doesn't name**, because E2 has only screens and addresses. `useAgain()` goes back to a way saved before, as a new row, so the 10th counts for it too. `openTax()` opens the tax form and keeps which one. `look()` asks the check and the form again. `fillTestForm()` is behind the test form of the fakes, and is refused with a real provider.
+- **Four functions the row doesn't name**, because E2 has only screens and addresses. `useAgain()` goes back to a way saved before, as a new row, so the 10th counts for it too. `openTax()` opens the tax form and keeps which one. It takes a `pay` proof too, so a stolen session can't open a tax form in someone's name. `look()` asks the check and the form again. `fillTestForm()` is behind the test form of the fakes, and is refused with a real provider.
+- **A bank form is no choice between ways they already have.** The provider answers with the last bank it knows, so a form that is finished late, or left unfinished, can name an old one. If that bank isn't refused and another way was saved after it, nothing is saved and the answer is `older`. Going back to it is `useAgain()`.
+- **One place can have more than one row, and a payday may use any of them.** So `markWay(tx, wayId, …)` writes a refusal, or a question from staff, on every row of that bank or wallet that exists at that moment. **H2, H3 and I7 use it and never write `refusedAt` or `confirmAskedAt` themselves.** It locks the ways, so it comes after the ledger, the run and the payout. A yes about a wallet also goes on every row of it, and a wallet that is saved again keeps its open question.
+- **Only `ways.ts` may take what writes from `store/ways.ts`**, because those functions ask for no proof. `money.ts` passes on `waysOf()`, `checksOf()` and `markWay()`, and a test refuses any other name.
+- **What counts.** Ten changes an hour, and a bank is one only once it is saved. Bank forms that are opened (20), forms that are finished (30), and looks with tax forms (60) each have a count of their own.
+- `gone` is the answer to every press of an account that has started to leave. A way's `addedAt` is always later than the one before it.
+
+**What Unit E2 has to know from E1.**
+
+- **`sent` has to be true.** When a phone's number may have changed hands, the code goes to the person's email, and waits for help when there is none. Today `sure()` answers `sent` for all three. E2 makes it say which, so the screen never says `The 6 numbers we texted` about an email, or about nothing at all. The answer goes only to someone who is signed in, and forgot-password goes on saying the same for everyone.
+- **The email says what the code is for.** It reads `Your code to choose a new password is …` now, and the same code also says it's you before a change to how you're paid. E2 changes the line so it is true for both.
+- **A wallet's own checksum catches most typing slips.** An address with both small and capital letters carries one in its letters (EIP-55), so E2 checks it on the server, before anything is saved, and a wrong one answers `address`. One written all in small letters or all in capitals has none and is taken, so it is still shown again in full. The check needs Keccak-256, which is not the SHA3-256 that Node and Workers have. E2 writes that small hash itself, with no new dependency, and tests it on the published values of both. The addresses in `ways.pg.ts` are made up and don't pass, so they change with it.
 
 ### What the provider's public pages say
 
@@ -182,13 +193,13 @@ US rules moved after the mockup was drawn: the $600 line on the staff screen is 
 | `POST /api/money/sure` | `{ password }`, or `{ text: true }`, or `{ code }`; answers a ten-minute proof | E2 |
 | `POST /api/money/pay/bank`; `PUT /api/money/pay/bank` | `{ proof }`, answers the form's address and an hour-long proof; `{ proof }` with that one, when the form is done | E2 |
 | `PUT /api/money/pay/wallet`; `PUT /api/money/pay/confirm` | `{ address, proof }`; `{ way, proof }` | E2 |
-| `POST /api/money/tax` | `{ where: "us" \| "other" }`, answers the form's address | E2 |
+| `POST /api/money/tax` | `{ where: "us" \| "other", proof }`, answers the form's address | E2 |
 | `POST /api/money/questions` | `{ statement, line, says }` | F2 |
 | `POST /api/membership/checkout` (on `main`) | gains `from?`, a maker's address | G |
 | `POST /api/staff/money/months/[month=month]/check`, `…/final` | `{}`; final makes a `StaffAsk` | I2 |
 | `POST /api/staff/money/payday`; `PUT /api/staff/money/payday/[run=id]` | `{ code }`; `{ stop: true, why }` | I3 |
 | `PUT /api/staff/money/payouts/[payout=id]` | `{ look: true }`, or `{ coinflowSays: "arrived" \| "not_sent" \| "came_back", reference, why, code }`, which makes a `StaffAsk` (section 7.4) | I3 |
-| `POST /api/staff/money/people/[id=id]/confirm` | `{}`: ask them to confirm a new wallet | I7 |
+| `POST /api/staff/money/people/[id=id]/confirm` | `{}`: ask them to confirm a new wallet, on every row of it (`markWay()`) | I7 |
 | `POST /api/staff/money/holds`; `PUT …/holds/[hold=id]` | `{ studio, month, game?, people?, why }`; `{ end: "pay" \| "fake", why, code }` | I4 |
 | `PUT /api/staff/money/disputes/[dispute=id]` | `{ fight }`, or `{ giveBack: true, why, code }`, which makes a `StaffAsk` | I5 |
 | `POST /api/staff/money/fixes` | `{ against: "maker" \| "books", studio?, cents, about, why, code }` | I5 |
@@ -709,7 +720,7 @@ A person with `money_move` presses `Start payday`:
 2. **Send**, outside any transaction, with **the payout's own id as the key** and 20 seconds to answer.
 3. **Write down the answer** (one transaction, the same locks, only if it is still `sending`):
    - `sent`: post `payout:<id>:sent`, keep the provider's id.
-   - `refused`: post `payout:<id>:refused`, `failed`. The money is owed again. If it was the bank or the wallet, that way is marked as refused.
+   - `refused`: post `payout:<id>:refused`, `failed`. The money is owed again. If it was the bank or the wallet, that way is marked as refused, on every row of the same place (`markWay()`).
    - `short`: the same, and the run stops. It isn't the person's fault, and their way stays good.
    - `seen`: this key got there before. Keep that, and go on to step 4.
    - `unsure`, an error, or no answer: it stays `sending`.
@@ -1233,7 +1244,7 @@ Sizes are changed lines, estimated, tests and stories included. **No unit goes o
 | **J** | `store/leaving.ts` with `mayGo` and `closeMoney`; the purge of 9.3; both callers of `purgeOne()`; the line on the delete card | C1, W | 860; card apart | `.pg.ts`: owed and payable, owed with no way, a way the bank refused, a share in someone else's studio, a payout at each state of 7.2, a checkout still `paying`, day 80; **no file deleted while the answer is no**; a purge against the daily job, a payout and a share's last yes, with no deadlock; nothing personal left; with `off` and no row, today's purge and today's delete card unchanged; the card for someone owed, someone who earned this month, and someone with neither; with `off` and a share or an open ask, those cleaned |
 | **D1** | `shares.ts`, `store/shares.ts` | J, B3 | 700 | `.pg.ts`: the last two yeses at once, a yes against a take-back, midnight at a month's end, a changed answer, someone who left or blocked, 99 and 101 |
 | **C3** | `checkMonth`, `makeFinal`, `store/statements.ts` | C2, D1 | 950; check apart | `.pg.ts`: each refusal of 3.5; a payout `sending` for an hour, and for two days; $1,862 `sending` and $500 missing is a difference, and $1,862 with its fee isn't; two `sending`, one gone; one `stuck` that is back, and one that isn't; a payment with no fee for 13 days, and for 15; a cent more than its price; a bill still owed; a stop after each step leaves nothing; two presses; a late refund against final; the ledger equals the statements |
-| **E1** | `ways.ts`, `store/ways.ts`; the `pay` proof in `credentials.ts` | D1 | 800; proof apart | `.pg.ts`: no proof, an old one, another session's, another purpose's; the 10th at midnight; a refused way; the provider down; a bank form finished twice |
+| **E1** | `ways.ts`, `store/ways.ts`; the `pay` proof in `credentials.ts` | D1 | 800; proof apart | `.pg.ts`: no proof, an old one, another session's, another purpose's; the 10th at midnight; a refused way; the provider down; a bank form finished twice, and late; a bank with three rows that is refused |
 | **L** | `scripts/seed-money.ts`, its line and its two seed tests: Unit L's part of 9.4; the time budget of section 10, in a `.pg.ts` of its own | C3, E1 | 640 | a final month inside its budget; the seed twice gives equal rows; the ledger adds up; no seeded month is the current one |
 | **C4** | `disputes.ts`, `store/disputes.ts`, `store/fixes.ts` | L | 930; fixes apart | `.pg.ts`: every box of the table in 8.1; opened, won, lost, given back; **a wrong second code, and a stop after the yes, each before the provider is asked**; lost then reversed gives $3.19 back on a $4.99 sale; won, lost, won, lost; lost after a refund, and refunded after a loss, each then reversed, with no `MoneyBack` row for the second; lost and reversed while the payment waits in `membership:later`; a dispute for a payment not posted yet writes no row; a membership ended in its own transaction, and again after a stop; a fix each way and for nobody; an `unsure` answer changes nothing |
 | **F1** | `/studio/money` and the statement; the Studio home's row, for everyone 4.1 lets in; consent routes | L | 860; statement apart | stories of each `data-money` and `data-pay`; another's statement is `404`; someone only an open ask names gets in, sees no amount, and is out again when it is taken back; someone else's state reaches a sharer as one of two words, read from the page's data; `off` shows no way to add a bank; journey |

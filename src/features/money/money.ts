@@ -23,7 +23,8 @@ export * from "./store/statements.ts";
 export * from "./store/disputes.ts";
 export * from "./store/fixes.ts";
 export * from "./store/shares.ts";
-export * from "./store/ways.ts";
+// What saves or changes a way asks for no proof, so only ways.ts may have it.
+export { checksOf, markWay, waysOf, type KeptWay, type Payer, type ShownWay } from "./store/ways.ts";
 export * from "./store/payday.ts";
 export * from "./store/holds.ts";
 export * from "./store/desk.ts";
