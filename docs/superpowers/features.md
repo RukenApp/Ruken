@@ -511,6 +511,8 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/staff/held.pw.ts` › `a held picture is blurred until tapped`
 - `tests/journeys/staff/held.pw.ts` › `a refused picture tells its owner`
 - `tests/journeys/staff/held.pw.ts` › `a held link is let in`
+- Posts our AI isn't sure about stay up and wait in the same room, those it would have hidden first. One decision ends the card and any reports on the post, and a reported post waits in Reports alone: `tests/features/staff/flags.pg.ts`. A press sent again after a lost answer is one press: `tests/stories/held.pw.ts`.
+- `tests/journeys/staff/held.pw.ts` › `a Checker answers a post the AI wasn't sure about`
 - `tests/journeys/staff/held.pw.ts` › `many held things are decided at once, with keys and a gamepad`
 - `tests/journeys/staff/held.pw.ts` › `Held says so when someone else got there first, or a press never lands`
 - `tests/journeys/staff/held.pw.ts` › `a lost answer is never called a decision that didn't go through`
