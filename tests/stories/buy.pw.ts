@@ -183,15 +183,15 @@ test("nothing can be paid for while the changed extra is being read", async ({ p
 
 test("a changed extra that can't be read again can't be paid for", async ({ page }) => {
   const sent = await answers(page, { state: "changed", version: 2, priceCents: 399 }, yours);
-  // No answer, then one that is as old as the card, then the new one.
-  const reads = [null, { version: 1 }, newer];
+  // No answer, then a store that didn't load, then an answer as old as the card, then the new one.
+  const reads = [null, { failed: true }, { version: 1 }, newer];
   await page.route(REREAD, route => {
     const read = reads.shift();
     return read ? route.fulfill({ json: read }) : route.fulfill({ status: 500 });
   });
   await open(page, "choosing in a store that changes");
   await button(page, "Google Pay").click();
-  for (const left of [2, 1]) {
+  for (const left of [3, 2, 1]) {
     await expect.poll(() => reads.length).toBe(left);
     await expect(card(page).getByRole("alert")).toHaveText("The store didn't load. Check your Wi-Fi or data, then try again.");
     await expect(card(page).locator(".actions button")).toHaveText(["Try again"]);
@@ -201,6 +201,7 @@ test("a changed extra that can't be read again can't be paid for", async ({ page
   }
   await state(page, "choosing");
   await expect(card(page).locator(".total")).toHaveText("Total$3.99");
+  await expect(card(page)).toContainText("This extra changed since you opened it. Check it before you pay.");
   expect(sent).toHaveLength(1);
 });
 

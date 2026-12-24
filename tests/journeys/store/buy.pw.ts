@@ -122,6 +122,38 @@ test("a declined card takes nothing and can be tried again", async ({ page }) =>
   } finally { await who.cleanup(); }
 });
 
+test("a card stays when the store behind it doesn't load, and pays once it does", async ({ page }) => {
+  const who = await player(page);
+  try {
+    await openApp(page, store);
+    await extra(page).getByRole("button").click();
+    await drawn(page, "choosing");
+    // Ruken says that the extra changed, so the card reads the store again. That read comes back as a store that didn't load.
+    await page.route("**/api/extras/*/buy", route => route.fulfill({ json: { state: "changed", version: 1, priceCents: 299 } }), { times: 1 });
+    await page.route("**/g/test-store-frog/store/__data.json*", async route => {
+      const [first, ...rest] = (await (await route.fetch()).text()).split("\n"), answer = JSON.parse(first!);
+      for (const node of answer.nodes) {
+        const values = node?.data, shown = values?.[values[0]?.store];
+        if (!shown) continue;
+        const put = (value: unknown) => values.push(value) - 1;
+        Object.assign(shown, { state: put("failed"), step: put("none"), heading: put("The store didn't load"), line: put("Check your Wi-Fi or data, then try again."), extras: put([]) });
+        delete shown.pass;
+      }
+      await route.fulfill({ contentType: "application/json", body: [JSON.stringify(answer), ...rest].join("\n") });
+    }, { times: 1 });
+    await button(page, "Apple Pay").click();
+    await drawn(page, "unread");
+    await expect(page.locator('[data-store="page"]')).toHaveAttribute("data-state", "failed");
+    await expect(button(page, "Apple Pay")).toHaveCount(0);
+    await checkPage(page);
+    await button(page, "Try again").click();
+    await drawn(page, "choosing");
+    await button(page, "Apple Pay").click();
+    await drawn(page, "paid");
+    expect(await mine(who)).toEqual([["frog-island", 299]]);
+  } finally { await who.cleanup(); }
+});
+
 test("a signed-out person signs in and comes back to the store", async ({ page }, info) => {
   const { db, phone, state, cleanup } = accountFixture(page, info, "704");
   const id = crypto.randomUUID(), password = "eight123";
