@@ -31,6 +31,17 @@
     "built": true
   },
   {
+    "id": "achievements-send",
+    "browser": "Send a new achievement, or the change to one that is out, for a check by a person at Ruken. It needs how to earn it, and its game sent first. Changing it while it waits takes it back",
+    "command": "achievements send",
+    "mcp": "send_achievement",
+    "endpoint": "POST /api/v1/games/<game>/achievements/<code>/state",
+    "actions": [
+      "api/make/[game]/achievements/[award=id]/state#POST"
+    ],
+    "built": true
+  },
+  {
     "id": "achievements-retire",
     "browser": "Retire an achievement for good. Players who have it keep it, and nobody new can earn it. Set confirm to its code",
     "command": "achievements retire",

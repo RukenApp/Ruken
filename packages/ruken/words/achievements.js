@@ -8,8 +8,8 @@ const said = award => [award.name, award.secret ? "Secret" : "Not a secret", awa
 export const achievements = {
   usage: `${PREFIX} achievements <game> | achievements add <game> "<name>" [--code <code>] [--how "<how to earn it>"] [--secret yes|no] | ` +
     `achievements change <game> <code> [--name "<name>"] [--code <new code>] [--how "<how to earn it>"] [--secret yes|no] | ` +
-    "achievements retire|remove <game> <code>",
-  summary: "List, add or change what players can earn in your game.",
+    "achievements send|retire|remove <game> <code>",
+  summary: "List, add, change or send for a check what players can earn in your game.",
   empty: "No achievements yet.",
   removed: "Deleted. What players can earn stays.",
   /** @param {string} code */

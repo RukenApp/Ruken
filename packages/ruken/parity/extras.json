@@ -42,6 +42,17 @@
     "built": true
   },
   {
+    "id": "extras-send",
+    "browser": "Send a new extra, or the change to one in the store, for a check by a person at Ruken. It needs a name, what players get and a price, and its game sent first. Changing it while it waits takes it back",
+    "command": "extras send",
+    "mcp": "send_extra",
+    "endpoint": "POST /api/v1/games/<game>/extras/<code>/state",
+    "actions": [
+      "api/make/[game]/extras/[extra=id]/state#POST"
+    ],
+    "built": true
+  },
+  {
     "id": "extras-take-off",
     "browser": "Take an extra out of the store at once. Whoever bought it keeps it",
     "command": "extras take-off",

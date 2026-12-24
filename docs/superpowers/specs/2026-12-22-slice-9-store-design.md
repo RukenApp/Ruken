@@ -364,7 +364,7 @@ Five questions, one screen each, saved at every step, `Finish later` on each:
 4. **How much?**, picked from twelve prices, each with `You get about`. Nobody types a price here. The terminal sends the one it was given, and the server answers any other with the twelve, so an old version of it never refuses a new price. `takeHome(cents)` in `src/features/store/take-home.ts` is worked out, never stored.
 5. **Check it, then send**: `Send for a check`.
 
-One extra's screen: what is in the store now, its code with Copy, how many sold, `Change` for each part, and `Take it out of the store`, which works at once with an Undo; buyers keep it. `Put it back in the store` needs no check, because what goes back is what was accepted. A change is a new draft beside the accepted row: players keep seeing and buying the accepted one until a person accepts the change. At most 20 extras in a game's store, counted under the game's row lock. An extra can be sent once its game has been sent, so there is a version to play; changing one that is waiting or was sent back takes it back to `Not finished`, and each send adds one to its `version`.
+One extra's screen: what is in the store now, its code with Copy, how many sold, `Change` for each part, and `Take it out of the store`, which works at once with an Undo; buyers keep it. `Put it back in the store` needs no check, because what goes back is what was accepted. A change is a new draft beside the accepted row: players keep seeing and buying the accepted one until a person accepts the change. At most 20 extras in a game's store, counted under the game's row lock. An extra can be sent once every question has an answer and its game has a version to play: one that waits for a check, or the live one. A game that was never sent, or was sent back and is not live, has to be sent first. A pass whose last day has come needs a new day. Changing one that is waiting or was sent back takes it back to `Not finished`, and each send adds one to its `version`. Sending one that waits already changes nothing, so it keeps its place in the queue. An achievement is sent by the same rules; its questions are its name and how to earn it.
 
 **An accepted change always has a higher version than the one it replaces.** A new extra's draft starts at 0. A change starts from the accepted row's `version`. Accepting copies the draft's `version` to the row. The purchase tells an old page from a new one by that number alone (section 3.4), so without this a changed price could go out under the number the old page still sends. An achievement's draft always starts at 0: nothing is bought by its version.
 
@@ -388,6 +388,7 @@ An extra or an achievement goes through the Check machine of `map/studio.md`: dr
 - **Accept** or **Send back** with reasons from a fixed list (`src/features/checks/library/listing-reasons.json`, new) and a note of up to 500 letters. Either works at once; there is no decision day, as for a change to a live game.
 - An extra never holds a game's release, and a release never waits for an extra (`owner-rules.md` line 271).
 - The maker sees the state and the reason on the row and on the extra's screen.
+- **The maker is told in the Studio inbox**, under News: `Frog Island passed our check`, or `We sent Frog Island back` with each reason's own words and staff's line. Nothing is written for it. `listingNews()` in `src/features/gethelp/repository.ts` reads the `ListingCheck` row, which is kept in the decision's own transaction, once for each version and for good, so a message can't be lost or come twice. It shows for 90 days, counts as new until the maker opens that inbox, and never says who answered. It goes nowhere yet: K2 and L2 make the screens it can open.
 
 `decideListing()` in `src/features/checks/repository.ts` runs one transaction: lock the game, lock the draft, refuse one that is no longer `waiting` (its maker or a purge took it back) or an old `version`, add the `ListingCheck` row, and call `acceptExtra(tx, …)` or `acceptAchievement(tx, …)`, which write the accepted row, an extra's with the draft's `version`, and delete the draft; then `appendRecord(tx, …)`.
 
@@ -405,7 +406,7 @@ An extra or an achievement goes through the Check machine of `map/studio.md`: dr
 
 As `plan.md` lines 667 and 668 name them, plus what the screens can do:
 
-`ruken achievements`, `achievements add`, `achievements change`, `achievements send`, `achievements retire`, `achievements remove` for a new one or a change; `ruken extras`, `extras add`, `extras change`, `extras picture`, `extras send`, `extras take-off`, `extras put-back`, `extras remove`; and `ruken kit`, `kit add` and `kit stop` for stats and events. `extras` prints `You get about $1.82` beside each price. Each has its MCP tool and parity row.
+`ruken achievements`, `achievements add`, `achievements change`, `achievements send`, `achievements retire`, `achievements remove` for a new one or a change; `ruken extras`, `extras add`, `extras change`, `extras picture`, `extras send`, `extras take-off`, `extras put-back`, `extras remove`; and `ruken kit`, `kit add` and `kit stop` for stats and events. `extras` prints `You get about $1.82` beside each price. After `send` they say `We'll tell you in your Studio inbox when it's checked.` Each has its MCP tool and parity row.
 
 ## 7. What a person has
 
@@ -785,7 +786,7 @@ Sizes are changed lines, estimated. No unit goes over about 1,000: one that woul
 | **L1** | `kit/making.ts` without `send`; `/api/v1/…/achievements…`; the CLI, MCP and parity rows | K1, F | 650 | `.pg.ts`: change beside the live one; a code in both tables; retire keeps earners; parity |
 | **M1** | `checks/listings.ts`, `decideListing`, `acceptExtra`, `acceptAchievement`; the queue rows; `/staff/store/[listing=id]` with Locked and Unlocked; the press and its manifest file; the reasons | L1, G | 950; decide / case | on the seed's waiting items, `.pg.ts`: an old version refused, and a draft that is no longer `waiting` (section 6.3); accept writes one row and one record line, a failed line rolls back; an accepted price change raises `GameExtra.version`, and a buy with the old one answers `changed`; a job without `to_check` gets `404`; journey |
 | **M1a, M1b** | M1 in two parts. **M1a**: all of it that needs no screen, which is the reasons, the rows of the queue as `checks.listings`, `checks.decideListing` and the record's sentences. **M1b**: the queue on the page, the case, its press and the manifest file, and the buy with an old version, which needs E1's buying | M1a: L1. M1b: M1a, G, E1 | 700; 400 | M1a: `tests/features/checks/listings.pg.ts`. M1b: the rest of M1's |
-| **M2** | `send` for extras and achievements: the two services, their `/api/v1` routes, `extras send`, `achievements send`, the MCP tools and parity rows; a change to a waiting one taking it back | M1 | 500 | `.pg.ts`: a game never sent, an unfinished draft, sent twice, changed while waiting; sent, checked and on sale from the terminal alone; parity and pack tests |
+| **M2** | `send` for extras and achievements: the two services, their `/api/v1` routes, `extras send`, `achievements send`, the MCP tools and parity rows; a change to a waiting one taking it back; the Studio inbox's line about each answer | M1 | 600 | `.pg.ts`: a game never sent, an unfinished draft, sent twice, changed while waiting, another maker's; sent, checked and on sale from the terminal alone; one message for each answer, with why; parity and pack tests; the inbox's story |
 | **K2** | The Store room, with one store off and the line of 2.3; the five questions, one extra, `/api/make/[game]/extras…` with `send`; the tile on `GameHome.svelte`; consent routes | M2 | 950; room / questions | stories of every state; a season's last day in Chicago; the journey on 360x640 |
 | **L2** | The Achievements room, three questions, one achievement, the kit page, their browser commands with `send` | K2 | 850; rooms / kit page | stories; the code copied is the code the server takes; every guide line runs with no kit loaded; journey |
 | **M3** | The test context on `/make/[game]/play` | L2 | 350 | no request leaves the page on a test buy; no row after it; it works while buying is `off` |
@@ -832,7 +833,8 @@ Sizes are changed lines, estimated. No unit goes over about 1,000: one that woul
 | `src/routes/media/[...key]/` | K1 |
 | `packages/ruken/`, `src/routes/api/v1/`, `tests/packages/ruken-parity.test.ts` and its lists, `tests/api/v1-cli.pg.ts` | K1, L1, M2, N |
 | `src/features/studio/`, `src/routes/make/`, `src/routes/api/make/`, `src/features/shell/consent-routes.ts`, `src/params/` | K2, L2, M3 (`[game]/play`), N |
-| `src/features/checks/` | M1 |
+| `src/features/checks/` | M1; M2 adds `listingWhy` to `listings.ts` |
+| `src/features/gethelp/repository.ts` and `rules.ts`, `src/features/studio/StudioInbox.svelte` and its story, `inbox` in `src/lib/words/maker/` | M2 |
 | `src/features/staff/refunds.ts`, `store/refunds.ts` and `rooms/refunds.ts`, `src/routes/api/staff/accounts/[id=id]/refund/` | I2 |
 | The rest of `src/features/staff/`, `src/routes/staff/` and `src/routes/api/staff/`; `tests/features/staff/presses.ts` and `presses/store.ts` | M1, O |
 | `docs/superpowers/features.md` | each unit, under its own sub-heading |
@@ -1000,6 +1002,7 @@ Under the overnight directive and the rule of 2026-12-17 05:42 UTC, each default
 26. **Limits**: 10 purchases a minute for each person; 60 achievements, stats and events a minute each for a play; 20 kit messages a second; 60 maker changes a minute; 10 membership changes an hour.
 27. **Proposed words** (Gate 6):
     - The Store room, while buying is `off`: `Players will see your store when buying opens.`
+    - Studio inbox: `Frog Island passed our check` (the mockup's words for a game) and `We sent Frog Island back`. `send` with nothing to send: `There's no change to send. Change it first.`
     - A lost answer: `We couldn't tell if that went through. Try again: you won't pay twice.`
     - A wrong amount: `Something went wrong with this payment. Ask Help.`
     - Test: `This is a test. Nobody pays.`

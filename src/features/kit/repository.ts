@@ -52,12 +52,20 @@ function achievementStore(tx: Prisma.TransactionClient, gameId: string) {
     async inUse() {
       return await tx.gameAchievement.count({ where: { gameId, retired: false } }) + await tx.achievementDraft.count({ where: { gameId, achievementId: null } });
     },
+    /** Whether there is a version of the game to play: one that waits for a check, or the live one. */
+    async canPlay() {
+      return !!await tx.game.count({ where: { id: gameId, OR: [{ pendingSince: { not: null } }, { livePullId: { not: null } }] } });
+    },
     async addDraft(data: Partial<AchievementAnswers> & Pick<AchievementAnswers, "code" | "title"> & { achievementId?: string }) {
       return (await tx.achievementDraft.create({ data: { ...data, gameId }, select: { id: true } })).id;
     },
     /** Whatever was changed is not finished until it is sent again, so staff can't accept it meanwhile. */
     async saveDraft(id: string, data: Partial<AchievementAnswers>) {
       await tx.achievementDraft.update({ where: { id }, data: { ...data, state: "draft" } });
+    },
+    /** Now it waits for staff, under a number of its own, so an answer is about these very words. */
+    async sendDraft(id: string, sentAt: Date) {
+      await tx.achievementDraft.update({ where: { id }, data: { state: "waiting", version: { increment: 1 }, sentAt } });
     },
     async dropDraft(id: string) {
       await tx.achievementDraft.delete({ where: { id } });

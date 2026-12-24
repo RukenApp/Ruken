@@ -27,6 +27,12 @@ export function listingReasons(kind: ListingKind): Omit<SendBackReason, "part">[
     { code: SOMETHING_ELSE, staff: pickMakerWords("en").checks.other, maker: "", asks: true }];
 }
 
+/** What its maker reads about one that was sent back: each reason's own words, with the game's name in them, then staff's line. */
+export function listingWhy(kind: ListingKind, reasons: readonly string[], note: string | null, gameName: string) {
+  const own = listingReasons(kind).filter(({ code }) => reasons.includes(code)).map(({ maker }) => maker.replaceAll("{name}", () => gameName));
+  return [...own, note].filter(Boolean).join(" ");
+}
+
 /** Why it can't be sent back like this. Something else needs staff's own line, and any other reason can have one. */
 export function sendBackProblem(kind: ListingKind, picked: readonly string[], note?: string | null) {
   const chosen = listingReasons(kind).filter(({ code }) => picked.includes(code));

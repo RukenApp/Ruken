@@ -45,12 +45,20 @@ function extraStore(tx: Prisma.TransactionClient, gameId: string) {
     async inStore() {
       return await tx.gameExtra.count({ where: { gameId, offAt: null } }) + await tx.extraDraft.count({ where: { gameId, extraId: null } });
     },
+    /** Whether there is a version of the game to play: one that waits for a check, or the live one. */
+    async canPlay() {
+      return !!await tx.game.count({ where: { id: gameId, OR: [{ pendingSince: { not: null } }, { livePullId: { not: null } }] } });
+    },
     async addDraft(data: Partial<ExtraAnswers> & Pick<ExtraAnswers, "kind"> & { extraId?: string; version?: number }) {
       return (await tx.extraDraft.create({ data: { ...data, gameId }, select: { id: true } })).id;
     },
     /** Whatever was changed is not finished until it is sent again, so staff can't accept it meanwhile. */
     async saveDraft(id: string, data: Partial<ExtraAnswers>) {
       await tx.extraDraft.update({ where: { id }, data: { ...data, state: "draft" } });
+    },
+    /** Now it waits for staff, under a number of its own, so an answer is about these very words. */
+    async sendDraft(id: string, sentAt: Date) {
+      await tx.extraDraft.update({ where: { id }, data: { state: "waiting", version: { increment: 1 }, sentAt } });
     },
     async dropDraft(id: string) {
       await tx.extraDraft.delete({ where: { id } });

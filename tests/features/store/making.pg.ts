@@ -34,6 +34,8 @@ const PLAYERS_SEE = { kind: "keep", name: "Frog Island", says: "Twelve new level
 /** An extra a person at Ruken accepted. */
 const accepted = ({ id: gameId }: MakerGame, code: string, data: { version?: number; offAt?: Date; pictureKey?: string; kind?: "pass"; lastDay?: Date } = {}) =>
   database.prisma.gameExtra.create({ data: { ...PLAYERS_SEE, gameId, code, version: 1, position: 0, acceptedAt: new Date(clock.epochMs()), ...data } });
+/** Its game waits for a check, so there is a version to play. */
+const sendGame = ({ id }: MakerGame) => database.prisma.game.update({ where: { id }, data: { state: "waiting", pendingSince: new Date(clock.epochMs()) } });
 const refusals = (both: PromiseSettledResult<unknown>[]) => both.flatMap(one => one.status === "rejected" ? [(one.reason as Error).message] : []);
 const drafts = (owner: MakerGame) => database.prisma.extraDraft.findMany({ where: { gameId: owner.id } });
 
@@ -144,6 +146,52 @@ it("changes an accepted extra beside it, from its version, and nothing players s
   await expect(making.remove({ code: "nothing" })).rejects.toMatchObject({ status: 404 });
 }));
 
+it("sends a whole extra once its game was sent, one time however often it is asked, and takes it back when it changes", () => inside(async () => {
+  const { owner } = await shop(), today = new TestClock("2026-12-20T12:00:00Z"), making = makingExtras(files, owner, today);
+  const { id } = await making.add({ kind: "pass", name: "Frog Season" }), send = () => making.send({ code: "frog-season" });
+  for (const answer of [{ says: "Every level." }, { priceCents: 299 }, { lastDay: "2026-12-22" }]) {
+    await expect(send(), JSON.stringify(answer)).rejects.toMatchObject({ status: 400, message: "Answer every question first." });
+    await making.change({ id }, answer);
+  }
+  // Never sent, and sent back: neither has a version to play.
+  const notSent = { status: 409, message: "Send your game for a check first." };
+  await expect(send()).rejects.toMatchObject(notSent);
+  await database.prisma.game.update({ where: { id: owner.id }, data: { state: "sent_back" } });
+  await expect(send()).rejects.toMatchObject(notSent);
+  expect(await drafts(owner)).toMatchObject([{ state: "draft", version: 0, sentAt: null }]);
+
+  await sendGame(owner);
+  const now = () => new Date(today.epochMs()), first = now();
+  expect(await Promise.all([send(), send()])).toMatchObject([1, 2].map(() => ({ id, state: "waiting", words: "Waiting for a check" })));
+  today.advance({ minutes: 5 });
+  await send();
+  expect(await drafts(owner)).toMatchObject([{ state: "waiting", version: 1, sentAt: first }]);
+  for (const [version, change] of [[2, () => making.change({ id }, { name: "Lily Season" })], [3, () => making.picture({ id }, upload())]] as const) {
+    expect(await change()).toMatchObject({ code: "frog-season", state: "draft", words: "Not finished" });
+    await send();
+    expect(await drafts(owner)).toMatchObject([{ state: "waiting", version, sentAt: now() }]);
+  }
+  // Sent back, it can go again as it is, unless its day has come meanwhile.
+  const back = () => database.prisma.extraDraft.update({ where: { id }, data: { state: "sent_back" } });
+  await back();
+  expect(await send()).toMatchObject({ state: "waiting" });
+  await back();
+  today.advance({ days: 2 });
+  await expect(send()).rejects.toMatchObject({ status: 400, message: "Pick a day from tomorrow to a year from now." });
+  expect(await drafts(owner)).toMatchObject([{ state: "sent_back", version: 4 }]);
+}));
+
+it("sends the change beside an accepted extra, above its version, and nothing when there is none", () => inside(async () => {
+  const { owner, making } = await shop(), before = await accepted(owner, "frog-island", { version: 4 }), send = () => making.send({ code: "frog-island" });
+  await sendGame(owner);
+  await expect(send()).rejects.toMatchObject({ status: 409, message: "There's no change to send. Change it first." });
+  await expect(making.send({ code: "nothing" })).rejects.toMatchObject({ status: 404 });
+  await making.change({ id: before.id }, { priceCents: 499 });
+  expect(await send()).toMatchObject({ id: before.id, state: "in_store", priceCents: 299, change: { priceCents: 499, state: "waiting", words: "Waiting for a check" } });
+  expect(await drafts(owner)).toMatchObject([{ extraId: before.id, version: 5 }]);
+  expect(await database.prisma.gameExtra.findUnique({ where: { id: before.id } })).toEqual(before);
+}));
+
 it("says when a season is over, and how many people bought each one", () => inside(async () => {
   const { owner, making } = await shop(), at = new Date(clock.epochMs());
   const { id: extraId } = await accepted(owner, "autumn-pass", { kind: "pass", lastDay: new Date("2026-12-19") });
@@ -184,7 +232,7 @@ it("answers 404 for another maker's game, and changes nothing of one Ruken took 
   const { owner, making } = await shop(), other = await shop(), { id } = await accepted(owner, "frog-island");
   const tries = (one: typeof making) => [
     () => one.add({ name: "Hats" }), () => one.change({ id }, { name: "Hats" }), () => one.picture({ id }, upload()),
-    () => one.remove({ id }), () => one.setOff({ id }, true),
+    () => one.remove({ id }), () => one.setOff({ id }, true), () => one.send({ id }),
   ];
   // Someone else's own game doesn't have this extra. The game itself, asked for by someone else, isn't there.
   for (const work of tries(other.making).slice(1)) await expect(work()).rejects.toMatchObject({ status: 404 });
