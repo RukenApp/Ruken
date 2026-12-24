@@ -26,7 +26,7 @@ const TYPES = ["video/mp4", "video/quicktime", "video/webm"];
 
 const mayYoung = (root: AppRoot, clock: Clock) => gate(root, "young", undefined, SINCE, clock);
 /** Whether a clip that is sent now would be looked at: nobody sees one that wasn't. Clips may use the part of the month's money that words may not. */
-async function canBeLookedAt({ looker }: Pick<AppRoot, "looker">, now: Date): Promise<boolean> {
+export async function canBeLookedAt({ looker }: Pick<AppRoot, "looker">, now: Date): Promise<boolean> {
   if (looker.name === "off" || await uploadsStopped()) return false;
   const { looks, rests } = await looksOn(looker);
   return looks && !rests && !(await aiStops(now)).stopOf("pictures");
