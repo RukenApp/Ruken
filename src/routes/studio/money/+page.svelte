@@ -15,5 +15,4 @@
 </script>
 
 <svelte:head><title>{pickMoneyWords(getWords().locale).title}</title></svelte:head>
-<!-- E2 gives it `pay`, once How you're paid is there. -->
-<MoneyPage page={data.page} {trying} onretry={retry} />
+<MoneyPage page={data.page} pay={data.on ? "/studio/money/pay" : ""} open={data.open} {trying} onretry={retry} />

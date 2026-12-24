@@ -9,7 +9,7 @@ const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8
 const stories = Object.values(entries).filter(entry => entry.title === "Studio/Money"), money = (page: Page) => page.locator('[data-money="page"]');
 /** Each story that isn't in a state of its own name, and what its page says it is. */
 const STATE: Record<string, [state: string, pay: string | null]> = {
-  "nothing yet": ["nothing", "nothing"], "nothing yet, with a way to add a bank": ["nothing", "nothing"], off: ["nothing", "off"], failed: ["failed", null], "only an ask": ["nothing", null],
+  "nothing yet": ["nothing", "nothing"], "nothing yet, with a way to add a bank": ["nothing", "nothing"], off: ["nothing", "off"], "off, with shares and an ask": ["nothing", "off"], failed: ["failed", null], "only an ask": ["nothing", null],
   coming: ["coming", "ready"], "coming on another day than the 15th": ["coming", "ready"], paid: ["owed", "nothing"], paused: ["paused", "ready"], late: ["owed", "ready"], held: ["coming", "ready"],
   "only an ask, answered": ["nothing", null], "asks, one of them answered": ["coming", "ready"], "sent, and not there after its payday": ["owed", "nothing"], "paid, but for a part that is held": ["owed", "nothing"],
   "suspended, nothing yet": ["nothing", "suspended"], "under-18, while payday is paused": ["paused", "under-18"],
@@ -49,7 +49,7 @@ test("says when the money comes, from where, and what a month made so far", asyn
   await expect(page.locator(".stat")).toHaveText([/Coming on December 15\s*\$353\.04\s*Cash to your bank, ending 4410/, /December so far\s*\$214\.60\s*Final on January 10/, /Pixel Fern this year\s*\$2,568\.55\s*Up to November/]);
   await expect(money(page)).toContainText("We pay on the 15th, once you're owed $25.");
   // An ask of someone else is the first thing under the title.
-  await expect(page.locator("[data-asks]")).toHaveText(/Kite Loft wants to change shares\s*Everyone has to say yes/);
+  await expect(page.locator("[data-asks]")).toHaveText(/Kite Loft wants to change shares\s*Everyone has to say yes\s*Look at it/);
   await expect(page.locator("[data-statements] li")).toHaveText([/November 2026 · final\s*\$588\.40/, /October 2026 · paid November 16\s*\$488\.95/]);
   await page.getByRole("button", { name: "Older months" }).click();
   await expect(page.locator("[data-statements] li")).toHaveCount(4);
@@ -89,9 +89,10 @@ test("says why money waits, and one thing about it at a time", async ({ page }) 
 
 test("an ask that was answered no longer stands first", async ({ page }) => {
   await open(page, "asks, one of them answered");
-  await expect(page.locator("[data-asks]")).toHaveText([/Kite Loft wants to change shares\s*Everyone has to say yes/, /Moss Works wants to change shares\s*Until everyone says yes, the old shares stay\./]);
+  await expect(page.locator("[data-asks]")).toHaveText([/Kite Loft wants to change shares\s*Everyone has to say yes\s*Look at it/, /Moss Works wants to change shares\s*You said yes/]);
   // The studio is before it.
-  expect(await page.evaluate(() => document.querySelector("[data-asks=answered]")!.compareDocumentPosition(document.querySelector("[data-studio]")!))).toBe(2);
+  expect(await page.evaluate(() => [...document.querySelectorAll("[data-asks], [data-studio]")].map(one => one.hasAttribute("data-asks")))).toEqual([true, false, true]);
+  await expect(page.locator("[data-asks] a").last()).toHaveAttribute("href", "/studio/money/shares/" + "b".repeat(24));
 });
 
 test("two studios' statements have links of their own", async ({ page }) => {
@@ -105,8 +106,13 @@ test("offers a bank only when there is a page for it, and never while nobody can
     await open(page, name);
     await expect(page.getByRole("button", { name: /bank|wallet|fix/i }), name).toHaveCount(0);
   }
-  await open(page, "off");
-  await expect(money(page)).not.toContainText(/\bbank|wallet|Coinflow|USDC/);
+  for (const name of ["off", "off, with shares and an ask"]) {
+    await open(page, name);
+    await expect(money(page), name).not.toContainText(/\bbank|wallet|Coinflow|USDC/);
+  }
+  // Shares can be asked for before anyone can be paid.
+  await expect(page.locator("[data-asks] a")).toHaveCount(1);
+  await expect(page.getByRole("button")).toHaveText(["Change shares"]);
   for (const [name, go] of [["nothing yet, with a way to add a bank", "Add a bank"], ["no-way", "Add a bank"], ["bank-no", "Fix it"], ["confirm", "Look at it"], ["check-no", "Try again"], ["check-no, never checked", "Open the form"], ["tax", "Fill it in"]] as const) {
     await open(page, name);
     await expect(page.getByRole("button", { name: go, exact: true }), name).toHaveCount(1);

@@ -1,6 +1,6 @@
 import { studioInboxCount } from "../../features/gethelp/gethelp.ts";
 import { makerGameCount } from "../../features/games/games.ts";
-import { moneyOn, moneyRow } from "../../features/money/money.ts";
+import { moneyOn, moneyRow, sharesOpen } from "../../features/money/money.ts";
 import { moneyFormat } from "../../features/studio/studio.ts";
 import { pickMoneyWords } from "../../lib/words/money/index.ts";
 import type { PageServerLoad } from "./$types";
@@ -16,6 +16,6 @@ export const load: PageServerLoad = async event => {
   const { viewer, root } = event.locals;
   if (!viewer) return { count: null, inboxCount: 0, money: null };
   const [count, inboxCount, money] = await Promise.all([makerGameCount(viewer.userId), studioInboxCount(viewer.userId),
-    moneyOn(root) ? wayToMoney(viewer.userId, (await event.parent()).languages) : null]);
+    moneyOn(root) || sharesOpen(root) ? wayToMoney(viewer.userId, (await event.parent()).languages) : null]);
   return { count, inboxCount, name: viewer.name, money };
 };

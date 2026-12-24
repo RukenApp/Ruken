@@ -1693,7 +1693,7 @@ Every row but `features.md` is in merge order by the graph, so no two of its uni
 
 Under `## Maker money (slice 10)`:
 
-- money: `tests/journeys/money/money.pw.ts` › `a maker sees what they earned and when it's paid`, `a maker with nothing yet sees no money and nothing to fill in`, `a statement adds up and saves as a file`
+- money: `tests/journeys/money/money.pw.ts` › `a maker sees what they earned and when it's paid`, `a maker with nothing yet sees no money, and can add a bank or share already`, `a statement adds up and saves as a file`
 - shares: `tests/journeys/money/shares.pw.ts` › `two people agree new shares and they start next month`, `one no keeps the old shares`
 - being paid: `tests/journeys/money/pay.pw.ts` › `a maker adds a bank after their password`, `a maker adds a wallet and sees it twice`, `a maker sends the tax form`
 - fans: `tests/journeys/money/fans.pw.ts` › `a fan joins from a maker's link and the maker sees one more`, `someone who was a member already doesn't count`

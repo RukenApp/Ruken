@@ -1,4 +1,4 @@
-<!-- Linktree, studio.html#money: "Who gets a share", for one studio. Money places it (Unit F1). -->
+<!-- Linktree, studio.html#money: "Who gets a share", for one studio. Money places it. -->
 <script lang="ts">
   import { resolve } from "$app/paths";
   import type { PathnameWithSearchOrHash } from "$app/types";

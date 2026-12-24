@@ -137,8 +137,6 @@ type Named = Prisma.UserGetPayload<{ select: typeof named }>;
 const nameOf = (person?: Named) => person?.status !== "active" ? null : person.makerPage?.name || person.name;
 const peopleOf = async (ids: readonly string[]) =>
   new Map((await prisma().user.findMany({ where: { id: { in: [...ids] } }, select: named })).map(person => [person.id, person]));
-/** What others in a split call each of these people. */
-export const namesOf = async (ids: readonly string[]) => new Map([...await peopleOf(ids)].map(([id, person]) => [id, nameOf(person)]));
 /** What a screen that shows all of these people calls each of them. Two with one name are told apart by their Ruken address. */
 function called(people: Iterable<Named>): Map<string, string | null> {
   const all = [...new Map([...people].map(person => [person.id, person])).values()], plain = (person: Named) => nameOf(person)?.trim().toLowerCase();
@@ -148,6 +146,8 @@ function called(people: Iterable<Named>): Map<string, string | null> {
     return [person.id, name && handle && count.get(plain(person))!.length > 1 ? `${name} · @${handle}` : name];
   }));
 }
+/** The same of these people, by their ids. */
+export const namesOf = async (ids: readonly string[]) => called((await peopleOf(ids)).values());
 
 /** Whether there is such an ask at all. It tells nothing else, so it can be asked for someone who is signed out. */
 export const isShareAsk = async (askId: string) => !!await prisma().shareAsk.count({ where: { id: askId } });
@@ -176,7 +176,9 @@ const partsOf = { orderBy: { userId: "asc" }, select: { userId: true, percent: t
 const SAID_FOR = 30 * 24 * 60 * 60_000;
 
 /** Who shares a studio's money now and from next month on, and who its open ask waits for. Only for its maker and for those with a share now or then. */
-export async function studioShares(makerUserId: string, viewerId: string, clock: Clock = systemClock): Promise<StudioShares | null> {
+export const studioShares = async (makerUserId: string, viewerId: string, clock: Clock = systemClock): Promise<StudioShares | null> => (await sharersOf(makerUserId, viewerId, clock))?.shares ?? null;
+/** The same, and whose each line is. */
+async function sharersOf(makerUserId: string, viewerId: string, clock: Clock): Promise<{ ids: string[]; shares: StudioShares } | null> {
   const db = prisma(), next = splitStarts(clock.epochMs()), yours = viewerId === makerUserId, splits = await splitsOf([makerUserId]);
   const [now, later] = [monthOf(clock.epochMs()), next].map(month => new Map(splits(makerUserId, month).map(({ userId, percent }) => [userId, percent]))) as [Map<string, number>, Map<string, number>];
   const ids = [...new Set([...now.keys(), ...later.keys()])], changes = ids.some(id => now.get(id) !== later.get(id));
@@ -185,14 +187,12 @@ export async function studioShares(makerUserId: string, viewerId: string, clock:
   const last = await db.shareAsk.findFirst({ where: yours ? { studioUserId: makerUserId } : { studioUserId: makerUserId, state: "open", parts: { some: { userId: viewerId } } },
     orderBy: [{ askedAt: "desc" }, { state: "asc" }], select: { id: true, state: true, endedAt: true, parts: partsOf } });
   const ask = last?.state === "open" ? last : null, waits = ask?.parts.filter(({ answer }) => answer !== "yes").map(({ userId }) => userId) ?? [];
-  const names = called((await peopleOf([...ids, ...waits])).values());
-  return {
-    people: ids.map(userId => ({ userId, percent: (changes ? later : now).get(userId) ?? 0 })).sort(bySize).map(({ userId }) => ({
-      name: names.get(userId) ?? null, you: userId === viewerId, percent: now.get(userId) ?? 0, next: later.get(userId) ?? 0,
-    })),
+  const names = called((await peopleOf([...ids, ...waits])).values()), lines = ids.map(userId => ({ userId, percent: (changes ? later : now).get(userId) ?? 0 })).sort(bySize).map(({ userId }) => userId);
+  return { ids: lines, shares: {
+    people: lines.map(userId => ({ name: names.get(userId) ?? null, you: userId === viewerId, percent: now.get(userId) ?? 0, next: later.get(userId) ?? 0 })),
     from: changes ? next : null, ask: ask && { id: ask.id, waitsFor: waits.map(userId => names.get(userId) ?? null) },
     ended: last?.state === "taken_back" && !!last.endedAt && clock.epochMs() - last.endedAt.getTime() < SAID_FOR,
-  };
+  } };
 }
 
 /** What the maker's form for new shares starts from: their open ask, or else the shares from next month on. Null for someone who makes no games. */
@@ -225,17 +225,21 @@ export async function sharedWith(userId: string, clock: Clock = systemClock) {
   };
 }
 
-/** All that Money says about shares to one person. `open` is the gate: while it is shut no studio has a public page. */
-export async function sharesOnMoney(userId: string, open: boolean, clock: Clock = systemClock): Promise<SharesOnMoney> {
+/**
+ * All that Money says about shares to one person. `open` is the gate: while it is shut no studio has a public page. `idsOf` says whose
+ * each line of a studio is, by the studio's id. It is for the server, so no page is given it.
+ */
+export async function sharesOnMoney(userId: string, open: boolean, clock: Clock = systemClock): Promise<SharesOnMoney & { idsOf: Map<string, string[]> }> {
   const db = prisma(), { studios: shared, asks } = await sharedWith(userId, clock);
   const makers = await db.user.findMany({ where: { OR: [{ id: userId, games: makes }, { id: { in: shared } }] }, select: named });
   const out = open ? await db.user.findMany({ where: { ...hasSplitPage(clock), id: { in: makers.map(({ id }) => id) } }, select: { id: true } }) : [];
-  const names = called(makers), first = (id: string) => id === userId ? 0 : 1;
+  const names = called(makers), first = (id: string) => id === userId ? 0 : 1, idsOf = new Map<string, string[]>();
   const studios = await Promise.all(makers.toSorted((a, b) => first(a.id) - first(b.id) || (a.id < b.id ? -1 : 1)).map(async ({ id, makerPage }) => {
-    const shares = await studioShares(id, userId, clock);
-    return shares && { id, name: names.get(id) ?? null, yours: id === userId, page: makerPage && out.some(maker => maker.id === id) ? `/@${makerPage.handle}/money` : null, ...shares };
+    const seen = await sharersOf(id, userId, clock);
+    if (seen) idsOf.set(id, seen.ids);
+    return seen && { id, name: names.get(id) ?? null, yours: id === userId, page: makerPage && out.some(maker => maker.id === id) ? `/@${makerPage.handle}/money` : null, ...seen.shares };
   }));
-  return { asks: asks.toSorted((a, b) => Number(!!a.answer) - Number(!!b.answer)), studios: studios.filter(studio => studio !== null) };
+  return { asks: asks.toSorted((a, b) => Number(!!a.answer) - Number(!!b.answer)), studios: studios.filter(studio => studio !== null), idsOf };
 }
 
 /** A maker with a game out, whose page is up. */

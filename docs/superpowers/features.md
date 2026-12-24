@@ -820,7 +820,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/money/money.pw.ts` › `a maker sees what they earned and when it's paid`
 - `tests/journeys/money/money.pw.ts` › `someone who shares a studio's money sees the studio's and only their own pay`
 - `tests/journeys/money/money.pw.ts` › `a statement adds up and saves as a file`
-- `tests/journeys/money/money.pw.ts` › `a maker with nothing yet sees no money and nothing to fill in`
+- `tests/journeys/money/money.pw.ts` › `a maker with nothing yet sees no money, and can add a bank or share already`
 - `tests/journeys/site/money-budget.pw.ts` › `Money's script stays within its limit over the Studio's home`
 - Who gets in, what each of them reads to the cent, the two words that are all anyone is told of someone else's pay, someone only an ask names, a late statement, a paused payday and the last pay: `tests/features/money/money-page.pg.ts`. The same file has who may read one statement, and what of the others in it.
 - A statement's lines when they are opened, a fix, a month below zero, two games, and a file that didn't save, at the four layouts: the stories of `Studio/Statement`, checked by `tests/stories/studio-statement.pw.ts` and the catalogue.

@@ -3,6 +3,7 @@ import { chicagoDayOf } from "../../lib/clock.ts";
 import type { Day, Month } from "./calendar.ts";
 import type { PayState } from "./pay-state.ts";
 import { RULES, rulesFor, type Rules } from "./rules.ts";
+import type { SharesOnMoney } from "./shares.ts";
 import type { Share } from "./split.ts";
 import { partOf, shareOut } from "./sums.ts";
 
@@ -209,16 +210,8 @@ export interface StatementDocument {
 
 /** A bank or a wallet, by its end. */
 export interface WayEnd { kind: "bank" | "usdc"; last4: string }
-/** Someone in a split, as the others see them. `waits` is all these are told of what is in the way of that person's pay. */
-export interface PaidPerson {
-  /** None for someone who left. */
-  name: string | null;
-  you: boolean;
-  /** Their share this month and next month. 0 for someone who has none then. */
-  percent: number;
-  next: number;
-  waits: "no-way" | "waits" | null;
-}
+/** All that the others in a split are told of what is in the way of someone's pay. */
+export type Waits = "no-way" | "waits" | null;
 
 /** What someone is paid, as only they see it. */
 export interface OwnPay {
@@ -253,19 +246,15 @@ export interface StudioMoney {
   year: { cents: number; upTo: Month } | null;
   statements: { id: string; month: Month; cents: number; /** `part`: some of it is held, or was let go and hasn't gone out. */ mine: "paid" | "waits" | "part" | "final"; paidOn: Day | null }[];
   /** None for someone who shares it no more. */
-  shares: {
-    people: PaidPerson[];
-    /** The month other shares start, when everyone agreed to some. */
-    from: Month | null;
-    /** The others an open ask waits for. */
-    asked: (string | null)[] | null;
-  } | null;
+  shares: SharesOnMoney["studios"][number] | null;
+  /** One for each of the people in `shares`, in their order. */
+  waits: Waits[];
 }
 
 /** What Money shows one person. */
 export interface MoneyPage {
   /** Asks of others that name them. For someone with nothing else here, this is the whole page. */
-  asks: { id: string; name: string | null; answered: boolean }[];
+  asks: SharesOnMoney["asks"];
   studios: StudioMoney[];
   /** None for someone only an ask names. */
   pay: OwnPay | null;
@@ -290,7 +279,7 @@ export interface StatementPage {
   lines: (MoneyLine<number> & { game?: string; percents?: number[] })[];
   cents: number;
   /** `way` and `mine` are only the reader's own. `waits`: something is in the way of their pay. `part`: some of their part is held, or was let go and hasn't gone out. */
-  people: { name: string | null; you: boolean; percent: number; cents: number; way: WayEnd | null; mine: "waits" | "part" | null; waits: PaidPerson["waits"] }[];
+  people: { name: string | null; you: boolean; percent: number; cents: number; way: WayEnd | null; mine: "waits" | "part" | null; waits: Waits }[];
 }
 
 function plain(cents: bigint): number {

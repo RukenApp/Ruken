@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, expect, it } from "bun:test";
+import { leavers } from "../../../src/features/money/store/leaving.ts";
 import { answerShares, sharesOnMoney } from "../../../src/features/money/store/shares.ts";
 import { POST } from "../../../src/routes/api/money/shares/+server.ts";
 import { load } from "../../../src/routes/studio/money/shares/+page.server.ts";
+import { load as loadAsk } from "../../../src/routes/studio/money/shares/[ask=id]/+page.server.ts";
 import { asRequest } from "../../support/books.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
@@ -47,8 +49,16 @@ async function asked(...how: Parameters<typeof ask>) {
 const open = (userId: string | null) => asRequest<unknown>(db, () => Promise.resolve()
   .then(() => load({ url: new URL("/studio/money/shares", origin), request: new Request(origin), setHeaders: () => {}, locals: locals(userId) } as never))
   .catch((thrown: { status?: number; location?: string }) => thrown.location ?? thrown.status));
+/** The page of one ask, or the status they get instead. */
+const askPage = (ask: string, userId: string) => asRequest<unknown>(db, () => Promise.resolve()
+  .then(() => loadAsk({ url: new URL("/studio/money/shares/" + ask, origin), request: new Request(origin), params: { ask }, setHeaders: () => {}, locals: locals(userId) } as never))
+  .catch((thrown: { status?: number }) => thrown.status));
 const says = (id: string, who: string, reply: "yes" | "no" | "take_back", clock?: TestClock) => asRequest(db, () => answerShares(id, who, reply, clock));
-const money = (who: string, gate = true, clock?: TestClock) => asRequest(db, () => sharesOnMoney(who, gate, clock));
+/** What a page is given of it. */
+async function money(who: string, gate = true, clock?: TestClock) {
+  const { asks, studios } = await asRequest(db, () => sharesOnMoney(who, gate, clock));
+  return { asks, studios };
+}
 
 it("has a form for whoever makes games, and for nobody else", async () => {
   const studio = await maker(), other = await person();
@@ -120,14 +130,18 @@ it("shows each studio someone shares, their own first, and its public page only 
   expect(studios[1]!.from).toMatch(/^\d{4}-\d\d$/);
 });
 
-it("tells the maker, and nobody else, that their last ask is over, until they ask again or a month has gone", async () => {
-  const studio = await maker(), other = await person(), clock = new TestClock(new Date().toISOString());
+it("ends an ask when someone in it closes their account, and tells the maker and nobody else, until they ask again or a month has gone", async () => {
+  const studio = await maker(), other = await person(), third = await person(), none = { asks: [], studios: [] }, clock = new TestClock(new Date().toISOString());
   const ended = async (at?: TestClock) => (await money(studio, true, at)).studios.map(one => one.ended);
-  const first = await asked(studio, [[null, 60], [other, 40]]);
+  const first = await asked(studio, [[null, 50], [other, 40], [third, 10]]);
+  await says(first, third, "yes");
   expect(await ended()).toEqual([false]);
-  // What a closed account does to every open ask it is in: its parts go and it ends. Unit J's own code is asked for this after the join.
-  await db.$transaction([db.sharePart.deleteMany({ where: { askId: first } }), db.shareAsk.update({ where: { id: first }, data: { state: "taken_back", endedAt: new Date() } })]);
-  expect([await ended(), await money(other)]).toEqual([[true], { asks: [], studios: [] }]);
+  const { closeMoney } = leavers(true, undefined, db);
+  expect(await db.$transaction(tx => closeMoney(tx, other))).toBe(true);
+  expect(await db.shareAsk.findUnique({ where: { id: first }, include: { parts: true } })).toMatchObject({ state: "taken_back", parts: [] });
+  expect([await ended(), await money(other), await money(third)]).toEqual([[true], none, none]);
+  expect([await askPage(first, other), await askPage(first, third)]).toEqual([404, 404]);
+  expect(await askPage(first, studio)).toMatchObject({ ask: { state: "taken_back", people: [] } });
   clock.advance({ hours: 31 * 24 });
   expect(await ended(clock)).toEqual([false]);
   await asked(studio, [[null, 70], [other, 30]]);

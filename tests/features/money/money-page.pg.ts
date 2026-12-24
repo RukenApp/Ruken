@@ -24,7 +24,8 @@ afterAll(async () => { await database?.stop(); });
 
 /** Before October's statements are due, and its payday is still ahead. The 15th of November 2026 is a Sunday. */
 const EARLY = "2026-11-09T18:00:00Z";
-const see = (code: string, at = EARLY) => asRequest(db, () => moneyPage(moneyId(code), new TestClock(at)));
+const GATES = { on: true, open: true };
+const see = (code: string, at = EARLY, gates = GATES) => asRequest(db, () => moneyPage(moneyId(code), gates, new TestClock(at)));
 async function page(code: string, at = EARLY): Promise<MoneyPage> {
   const seen = await see(code, at);
   if (!seen) throw new Error("Money doesn't open for " + code);
@@ -33,6 +34,8 @@ async function page(code: string, at = EARLY): Promise<MoneyPage> {
 const pay = async (code: string, at = EARLY) => (await page(code, at)).pay!;
 const row = (code: string, at = EARLY) => asRequest(db, () => moneyRow(moneyId(code), new TestClock(at)));
 const next = (code: string) => asRequest(db, () => nextPay(moneyId(code), new TestClock(EARLY)));
+/** What a studio's page says of the pay of each who shares it, by their name. */
+const waitsIn = ({ shares, waits }: MoneyPage["studios"][number]) => Object.fromEntries(shares!.people.map(({ name }, at) => [name, waits[at]]));
 /** One studio's statement, as someone else may read it too. */
 async function statement(maker: string, period: string, code = maker, at = EARLY) {
   const { id } = await db.statement.findFirstOrThrow({ where: { makerUserId: moneyId(maker), period }, select: { id: true } });
@@ -54,7 +57,7 @@ describe("what a maker and whoever shares with them see", () => {
       id: moneyId("lantern"), name: "Test Lantern Workshop", yours: true, year: { cents: 14_160, upTo: SEPTEMBER },
       open: [{ month: NOVEMBER, cents: 0, final: "2026-12-10" }, { month: OCTOBER, cents: 6223, final: "2026-11-10" }],
       statements: [{ month: SEPTEMBER, cents: 6684, mine: "part", paidOn: null }, { month: "2026-08", cents: 7476, mine: "final", paidOn: null }],
-      shares: { people: [{ name: "Test Lantern Workshop", you: true, percent: 60, next: 60, waits: null }, { name: "Test Wilhelmina Vandenberghe-Okonkwo-Lee", you: false, percent: 40, next: 40, waits: null }], from: null, asked: null },
+      shares: { yours: true, people: [{ name: "Test Lantern Workshop", you: true, percent: 60, next: 60 }, { name: "Test Wilhelmina Vandenberghe-Okonkwo-Lee", you: false, percent: 40, next: 40 }], from: null, ask: null, ended: false }, waits: [null, null],
     });
   });
 
@@ -65,9 +68,9 @@ describe("what a maker and whoever shares with them see", () => {
     expect([pay!.cents, pay!.way, pay!.held.map(({ cents }) => cents)]).toEqual([5483, { kind: "usdc", last4: "a1b2" }, [181]]);
   });
 
-  it("answers the same amount and day for the next pay as the page, and none to whoever gets none", async () => {
+  it("answers the same amount, day and way for the next pay as the page, and none to whoever gets none", async () => {
     expect([await next("lantern"), await next("wilhelmina"), await next("harbor"), await next("ines"), await next("acorn"), await next("pebble")])
-      .toEqual([{ cents: 8225, on: "2026-11-16" }, { cents: 5483, on: "2026-11-16" }, null, null, null, null]);
+      .toEqual([{ cents: 8225, on: "2026-11-16", way: { kind: "bank", last4: "6789" } }, { cents: 5483, on: "2026-11-16", way: { kind: "usdc", last4: "a1b2" } }, null, null, null, null]);
   });
 
   it("says what stands in the way of each of them, and names a day only to who is paid on it", async () => {
@@ -84,14 +87,15 @@ describe("what a maker and whoever shares with them see", () => {
   });
 
   it("tells the others in a split one of two words, and never the reason or an amount", async () => {
-    const { studios: [harbor] } = await page("harbor"), waits = Object.fromEntries(harbor!.shares!.people.map(({ name, waits }) => [name, waits]));
-    expect(waits).toEqual({
+    const { studios: [harbor] } = await page("harbor");
+    expect(waitsIn(harbor!)).toEqual({
       "Test Harbor Collective": null, "Test Ansel": "waits", "Test Bartholomew Featherstonehaugh-Quinn": "waits", "Test Cleo": "waits", "Test Dorian": "waits", "Test Esme": "waits",
       "Test Florian": null, "Test Greta": "waits", "Test Hugo": "waits", "Test Ines": null,
     });
     const { pay, ...seen } = await page("ines");
     expect(pay!.state).toBe("small");
-    expect(seen.studios[0]!.shares!.people.find(({ name }) => name === "Test Harbor Collective")).toEqual({ name: "Test Harbor Collective", you: false, percent: 20, next: 20, waits: "no-way" });
+    expect(seen.studios[0]!.shares!.people.find(({ name }) => name === "Test Harbor Collective")).toEqual({ name: "Test Harbor Collective", you: false, percent: 20, next: 20 });
+    expect(waitsIn(seen.studios[0]!)["Test Harbor Collective"]).toBe("no-way");
     // What is in the page is all a sharer can find out: no state, no id of anyone but the studio's, and nothing of where anyone is paid.
     const all = JSON.stringify(seen);
     for (const word of ["suspended", "under-18", "bank-no", "confirm", "check", "tax", "refused", "last4", "adultOn"]) expect(all).not.toContain(word);
@@ -158,28 +162,35 @@ it("promises no day once a statement is late, or while payday is paused", async 
   await db.staffSwitch.delete({ where: { name: "payouts" } });
 });
 
+it("opens for its shares while nobody can be paid, and then says nothing of a pay, a day or a pause", async () => {
+  const off = (code: string, open = true) => asRequest(db, () => moneyPage(moneyId(code), { on: false, open }, new TestClock("2026-11-12T18:00:00Z")));
+  expect(await off("lantern")).toMatchObject({ late: null, paused: false, pay: { state: "off", coming: null }, studios: [{ yours: true, shares: { people: [{ percent: 60 }, { percent: 40 }] } }] });
+  expect(await off("wilhelmina")).toMatchObject({ pay: { state: "off" }, studios: [{ yours: false }] });
+  // Its public page is there only once the gate for shares is open.
+  expect((await off("lantern", false))!.studios[0]!.shares!.page).toBeNull();
+});
+
 it("gives the Studio's home one line, and none to someone Money doesn't open for", async () => {
   expect([await row("lantern", "2026-10-20T18:00:00Z"), await row("lantern"), await row("pebble")])
     .toEqual([{ asked: false, soFar: { month: OCTOBER, cents: 6223 } }, { asked: false, soFar: { month: NOVEMBER, cents: 0 } }, { asked: true, soFar: null }]);
   await db.user.create({ data: { id: "money-nobody", name: "Nobody", email: "nobody@test.ruken.invalid" } });
-  const nobody = () => asRequest(db, () => Promise.all([moneyRow("money-nobody", new TestClock(EARLY)), moneyPage("money-nobody", new TestClock(EARLY))]));
+  const nobody = () => asRequest(db, () => Promise.all([moneyRow("money-nobody", new TestClock(EARLY)), moneyPage("money-nobody", GATES, new TestClock(EARLY))]));
   expect(await nobody()).toEqual([null, null]);
 });
 
 it("lets in someone only an ask names, with no amount, until it is taken back", async () => {
-  const id = "money-asked", clock = new TestClock(EARLY), mine = () => asRequest(db, () => moneyPage(id, clock)), line = () => asRequest(db, () => moneyRow(id, clock));
+  const id = "money-asked", clock = new TestClock(EARLY), mine = () => asRequest(db, () => moneyPage(id, GATES, clock)), line = () => asRequest(db, () => moneyRow(id, clock));
   await db.user.create({ data: { id, name: "Private name", email: id + "@test.ruken.invalid", adultOn: new Date("2015-01-01"), makerPage: { create: { handle: id, name: "Asked", listed: true } } } });
   expect([await mine(), await line()]).toEqual([null, null]);
   const ask = await asRequest(db, () => askForShares(moneyId("lantern"), [{ handle: null, percent: 50 }, { handle: "test-money-wilhelmina", percent: 40 }, { handle: id, percent: 10 }], clock));
   if ("problem" in ask) throw new Error(ask.problem);
-  expect(await mine()).toEqual({ asks: [{ id: ask.asked, name: "Test Lantern Workshop", answered: false }], studios: [], pay: null, under18: false, leastCents: 2500, paused: false, late: null });
+  expect(await mine()).toEqual({ asks: [{ id: ask.asked, asker: "Test Lantern Workshop", answer: null }], studios: [], pay: null, under18: false, leastCents: 2500, paused: false, late: null });
   expect(await line()).toEqual({ asked: true, soFar: null });
   // What they said doesn't wait for them any more, and still lets them in.
   expect(await asRequest(db, () => answerShares(ask.asked, id, "yes", clock))).toBe("open");
-  expect([(await mine())!.asks, await line()]).toEqual([[{ id: ask.asked, name: "Test Lantern Workshop", answered: true }], { asked: false, soFar: null }]);
+  expect([(await mine())!.asks, await line()]).toEqual([[{ id: ask.asked, asker: "Test Lantern Workshop", answer: "yes" }], { asked: false, soFar: null }]);
   // The two who share it now see who it waits for.
-  expect((await page("lantern")).studios[0]!.shares!.asked).toEqual(["Test Wilhelmina Vandenberghe-Okonkwo-Lee"]);
-  expect((await page("wilhelmina")).studios[0]!.shares!.asked).toEqual([]);
+  for (const code of ["lantern", "wilhelmina"]) expect((await page(code)).studios[0]!.shares!.ask).toEqual({ id: ask.asked, waitsFor: ["Test Wilhelmina Vandenberghe-Okonkwo-Lee"] });
   expect(await asRequest(db, () => answerShares(ask.asked, moneyId("lantern"), "take_back", clock))).toBe("taken_back");
   expect([await mine(), await line()]).toEqual([null, null]);
 });
@@ -188,7 +199,7 @@ it("opens a studio to someone new from the last yes on, and shows nothing it mad
   const { id } = await db.shareAsk.findFirstOrThrow({ where: { studioUserId: moneyId("kite"), state: "open" } }), kite = async (at: string) => (await page("pebble", at)).studios.find(one => one.id === moneyId("kite"));
   expect(await kite(EARLY)).toBeUndefined();
   expect(await asRequest(db, () => answerShares(id, moneyId("pebble"), "yes", new TestClock(EARLY)))).toBe("agreed");
-  expect(await kite(EARLY)).toMatchObject({ yours: false, open: [], year: null, statements: [], shares: { from: addMonths(NOVEMBER, 1), asked: null, people: [{ percent: 100, next: 70, waits: "waits" }, { you: true, percent: 0, next: 30 }] } });
+  expect(await kite(EARLY)).toMatchObject({ yours: false, open: [], year: null, statements: [], shares: { from: addMonths(NOVEMBER, 1), ask: null, people: [{ percent: 100, next: 70 }, { you: true, percent: 0, next: 30 }] }, waits: ["waits", null] });
   expect(await kite("2026-12-05T18:00:00Z")).toMatchObject({ open: [{ month: addMonths(NOVEMBER, 1), cents: 0 }], year: null, statements: [], shares: { from: null, people: [{ percent: 70 }, { percent: 30 }] } });
 });
 
@@ -196,7 +207,7 @@ it("promises a payday only to who is on its list, once it has one", async () => 
   const at = new Date("2026-11-08T15:00:00Z"), refused = { sentCents: 1375, sendingAt: at, endedAt: at, state: "failed" as const, reason: "person" };
   await db.payRun.create({ data: { id: "money-page-list", kind: "makers", period: OCTOBER, state: "asked", askId: "money-page-list-ask", count: 1, totalCents: 5483n, listHash: "hash", startsOn: new Date("2026-11-16"), createdById: "seed-staff-money", createdAt: at,
     payouts: { create: [{ userId: moneyId("wilhelmina"), wayId: moneyId("waywilhelmina"), cents: 5483, state: "ready", createdAt: at }, { userId: moneyId("ansel"), wayId: moneyId("wayansel"), cents: 1375, createdAt: at, ...refused }] } } });
-  expect([(await pay("wilhelmina")).coming, (await pay("lantern")).coming, await next("lantern")]).toEqual(["2026-11-16", "2026-12-15", { cents: 8225, on: "2026-12-15" }]);
+  expect([(await pay("wilhelmina")).coming, (await pay("lantern")).coming, await next("lantern")]).toMatchObject(["2026-11-16", "2026-12-15", { cents: 8225, on: "2026-12-15" }]);
   expect((await statement("lantern", SEPTEMBER))!.coming).toBe("2026-12-15");
   // The bank didn't refuse that one, so it isn't the day the bank said no.
   expect((await pay("ansel")).refusedOn).toBe("2026-09-25");
@@ -207,7 +218,8 @@ it("says nothing about the pay of someone who left, and nothing of today to some
   expect(await waits("hugo")).toMatchObject({ "Test Hugo": "waits", "Test Harbor Collective": "no-way", "Test Greta": "waits" });
   await db.user.update({ where: { id: moneyId("greta") }, data: { status: "deleted" } });
   expect((await waits("harbor")).null).toBeNull();
-  expect((await page("harbor")).studios[0]!.shares!.people.find(({ name }) => name === null)).toMatchObject({ percent: 8, waits: null });
+  const [harbor] = (await page("harbor")).studios;
+  expect([harbor!.shares!.people.find(({ name }) => name === null)?.percent, waitsIn(harbor!).null]).toEqual([8, null]);
 
   const at = new Date("2026-10-20T18:00:00Z"), only = [{ userId: moneyId("harbor"), percent: 100 }];
   const { id } = await db.shareAsk.create({ data: { studioUserId: moneyId("harbor"), state: "agreed", askedAt: at, endedAt: at, parts: { create: only } } });
@@ -215,6 +227,14 @@ it("says nothing about the pay of someone who left, and nothing of today to some
   expect(new Set(Object.entries(await waits("hugo")).map(([name, word]) => [name === "Test Hugo", word].join()))).toEqual(new Set(["true,waits", "false,"]));
   // The maker still reads it.
   expect(await waits("harbor")).toMatchObject({ "Test Hugo": "waits" });
+});
+
+it("tells two people with one name apart by their Ruken address, on Money and in a statement", async () => {
+  const names = async () => [(await page("lantern")).studios[0]!.shares!.people, (await statement("lantern", SEPTEMBER))!.people].map(people => people.map(({ name }) => name));
+  const { userId, name } = await db.makerPage.findFirstOrThrow({ where: { userId: moneyId("wilhelmina") } }), apart = ["Test Lantern Workshop · @test-money-lantern", "test lantern workshop · @test-money-wilhelmina"];
+  await db.makerPage.update({ where: { userId }, data: { name: "test lantern workshop" } });
+  expect(await names()).toEqual([apart, apart]);
+  await db.makerPage.update({ where: { userId }, data: { name } });
 });
 
 it("shows the last pay while nothing newer is owed, and which statements it paid", async () => {

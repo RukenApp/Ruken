@@ -1,4 +1,4 @@
-<!-- Linktree, studio.html#money: the asks for shares that name the reader. The first rows on Money, which places them (Unit F1). -->
+<!-- Linktree, studio.html#money: the asks for shares that name the reader. Money puts the ones that wait for an answer first, and the others last. -->
 <script lang="ts">
   import Row from "../../../lib/ui/Row.svelte";
   import { getWords } from "../../../lib/ui/words.ts";

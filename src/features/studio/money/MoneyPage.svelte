@@ -7,20 +7,22 @@
   import EmptyState from "../../../lib/ui/EmptyState.svelte";
   import FailedState from "../../../lib/ui/FailedState.svelte";
   import Icon from "../../../lib/ui/Icon.svelte";
-  import Row from "../../../lib/ui/Row.svelte";
   import StatTile from "../../../lib/ui/StatTile.svelte";
   import { giveFocus } from "../../../lib/ui/give-focus.ts";
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickMoneyWords } from "../../../lib/words/money/index.ts";
-  import type { MoneyPage, PaidPerson, StudioMoney } from "../../money/money.browser.ts";
+  import type { MoneyPage, StudioMoney } from "../../money/money.browser.ts";
+  import ShareAsks from "./ShareAsks.svelte";
+  import SharesCard from "./SharesCard.svelte";
   import { isEmpty, moneyFormat, moneyState, payCard, wayIn } from "./written.ts";
   import "../studio.css";
 
-  let { page, visit = (path: string) => location.assign(path), pay = "", trying = false, onretry }: {
+  let { page, visit = (path: string) => location.assign(path), pay = "", open = false, trying = false, onretry }: {
     /** Null when it didn't load. */
     page: MoneyPage | null; visit?: (path: string) => void;
     /** Where How you're paid is, once there is such a page. Without it nothing here offers a bank. */
     pay?: string;
+    /** A maker may ask for new shares. */ open?: boolean;
     trying?: boolean; onretry?: () => void;
   } = $props();
   const { locale } = getWords(), w = pickMoneyWords(locale), f = moneyFormat(locale);
@@ -39,7 +41,10 @@
     return last && { label: !last.on ? own.state === "in-flight" ? w.page.waiting : w.page.sent : (last.arrived ? w.page.paid : w.page.coming)(f.day(last.on)), cents: last.cents, way: last.way };
   });
   const name = (person: string | null) => person ?? w.statement.left;
-  const under = ({ name: who, waits }: PaidPerson) => waits && (waits === "no-way" ? w.others.noWay : w.others.waits)(name(who));
+  /** A line under each name in a studio's shares. */
+  const under = ({ shares, waits }: StudioMoney) => waits.map((why, at) => why && (why === "no-way" ? w.others.noWay : w.others.waits)(name(shares?.people[at]?.name ?? null)));
+  /** An ask that waits for them stands first. One they answered is the last thing on the page. */
+  const asks = $derived((page?.asks ?? []).filter(({ answer }) => answer === null)), answered = $derived((page?.asks ?? []).filter(({ answer }) => answer !== null));
   const said = ({ month, mine, paidOn }: StudioMoney["statements"][number]) =>
     mine === "paid" && paidOn ? w.statements.paid(f.monthYear(month), f.day(paidOn)) : w.statements[mine === "paid" ? "final" : mine](f.monthYear(month));
   /** Shows the rest of a studio's statements, and goes on at the first of them. */
@@ -54,15 +59,6 @@
     return off ? w.page.off(f.round(page.leastCents)) : young ? w.page.young : w.page.line(f.round(page.leastCents));
   });
 </script>
-
-{#snippet asksOf(answered: boolean)}
-  {@const asks = page?.asks.filter(ask => ask.answered === answered) ?? []}
-  {#if asks.length}
-    <div class="panel" data-asks={answered ? "answered" : "open"}>
-      {#each asks as ask (ask.id)}<Row title={w.shares.wants(name(ask.name))} line={answered ? w.shares.oldStay : w.shares.wantsLine} />{/each}
-    </div>
-  {/if}
-{/snippet}
 
 {#snippet myTile()}{#if mine}<StatTile label={mine.label} value={f.price(mine.cents)} line={mine.way ? wayIn(mine.way, w) : undefined} />{/if}{/snippet}
 
@@ -81,30 +77,6 @@
   {/if}
 {/snippet}
 
-{#snippet sharesOf({ people, from, asked }: NonNullable<StudioMoney["shares"]>, yours: boolean)}
-  {@const alone = yours && people.length === 1}
-  <div class="panel group" data-shares={asked ? "asked" : alone ? "alone" : "shared"}>
-    <svelte:element this={many ? "h3" : "h2"}>{w.shares.title}</svelte:element>
-    <ul>
-      {#each people as person, at (at)}
-        {@const who = person.you ? w.shares.you : name(person.name)}
-        <li class="line">
-          <div>
-            <span>{!from ? who : person.percent ? w.shares.row(who, f.percent(person.percent)) : w.shares.fresh(who)}</span>
-            {#if under(person)}<p class="hint">{under(person)}</p>{/if}
-          </div>
-          <strong>{f.percent(from ? person.next : person.percent)}</strong>
-        </li>
-      {/each}
-    </ul>
-    {#if from}<p class="hint">{w.shares.soon(f.day(`${from}-01`))}</p>{:else if alone}<p class="hint">{w.shares.alone}</p>{:else if !asked}<p class="hint">{w.shares.agreed}</p>{/if}
-    {#if asked}
-      {#if asked.length}<p>{w.shares.asked(f.list(asked.map(name)))}</p>{/if}
-      <p class="hint">{w.shares.oldStay}</p>
-    {/if}
-  </div>
-{/snippet}
-
 <section class="studio rk-solid" data-money="page" data-state={phase} data-pay={own?.state}>
   <div class="split">
     <a href={resolve("/studio")}><Icon name="back" />{w.studio}</a>
@@ -117,7 +89,7 @@
   {#if !page}
     <FailedState title={w.failed} line={w.connection} {trying} {onretry} />
   {:else}
-    {@render asksOf(false)}
+    <ShareAsks {asks} />
     {#if empty}
       {@const add = canPay && !young && !own?.way}
       <EmptyState icon="coin" title={off ? w.pay.off.title : w.page.none} line={off ? w.pay.off.line : add ? `${w.page.noneLine} ${w.page.noneBank}` : w.page.noneLine}
@@ -157,7 +129,7 @@
             {#if studio.open.length}<p class="hint">{studio.open.some(({ final }) => !final) ? w.page.poolLate : w.page.poolLater}</p>{/if}
           </div>
         {/if}
-        {#if studio.shares}{@render sharesOf(studio.shares, studio.yours)}{/if}
+        {#if studio.shares}<SharesCard {visit} studio={studio.shares} {open} small={many} under={under(studio)} />{/if}
         {#if !many}{@render paidHow()}{/if}
         {#if !empty}
           <div class="panel group" data-statements>
@@ -177,7 +149,7 @@
         {/if}
       </div>
     {/each}
-    {@render asksOf(true)}
+    <ShareAsks asks={answered} />
   {/if}
 </section>
 

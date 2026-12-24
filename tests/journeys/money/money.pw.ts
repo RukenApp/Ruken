@@ -70,7 +70,7 @@ test("a statement adds up and saves as a file", async ({ page }) => {
   } finally { await kite.out(); }
 });
 
-test("a maker with nothing yet sees no money and nothing to fill in", async ({ page }, info) => {
+test("a maker with nothing yet sees no money, and can add a bank or share already", async ({ page }, info) => {
   const { db, id, finish } = await player(page, info, "825"), publicId = Array.from({ length: 10 }, () => "abcdefghij"[Math.floor(Math.random() * 10)]).join("");
   try {
     // Before they make a game there is nothing here for them, and no way to it.
@@ -85,7 +85,8 @@ test("a maker with nothing yet sees no money and nothing to fill in", async ({ p
     await waitForState(pageRoot(page), "ready");
     await expect(money(page)).toContainText("When members buy your extras or play your games, the money shows up here.");
     await expect(page.locator("[data-shares]")).toHaveAttribute("data-shares", "alone");
-    await expect(money(page).locator("button, input, form")).toHaveCount(0);
+    await expect(money(page).locator("button")).toHaveText(["Add a bank", "Share the money"]);
+    await expect(money(page).locator("input, form")).toHaveCount(0);
     await checkPage(page);
   } finally {
     await db.game.deleteMany({ where: { makerUserId: id } });
