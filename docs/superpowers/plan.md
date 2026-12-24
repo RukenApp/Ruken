@@ -209,17 +209,21 @@ A tick here means built, and shut. **No money moves anywhere: nothing of Slice 1
 - **The Slice 10 end:** the fresh walk, the design round and the owner's own walk.
 
 **Slice 10a: Creators** (owner, 2026-12-06 20:50 to 21:09 UTC; drawn too early in commit `fb90f54` and taken out again; drawn again on 2026-12-11 except creator pay, see topic 14)
-- [ ] Names used everywhere: game makers are **makers**, players are **members**, people who post fan clips or stream Ruken games live are **creators** (owner, 20:50 UTC)
-- [ ] The + button in the menu bar opens Studio, which holds both the Maker studio (games) and the Creator studio (fan clips, linked streams, what you earned) (owner, 2026-12-06 21:24 UTC)
-- [ ] Fan clips: any member can post a clip of any game (owner's card, 20:52 UTC). Uploads only: the creator uploads a clip they edited, and Ruken makes it small and fast to load; no in-game "save the last 30 seconds" (owner, 20:54 UTC)
-- [ ] Each fan clip is checked before anyone else sees it (owner's card, 20:52 UTC); the creator hears in their inbox when it passes or is sent back; reports on fan clips go to the reports queue (slice 8)
-- [ ] A maker can turn fan clips off for their game (owner's card, 20:52 UTC); a member posting a clip of that game is told plainly and can't post it
-- [ ] Fan clips in the feed: the creator leads, the game's maker shows under it, and Play still opens the game
-- [ ] Live streams from Twitch and Kick in the feed for people streaming a Ruken game: plays muted, Watch here, Open on Twitch or Kick, and Play (owner, 20:48 UTC); a creator links their Twitch or Kick on their profile
-- [ ] The creator's profile: their fan clips, their linked streams, and a "live now" mark while they stream
-- [ ] The game page shows fan clips and live streams of the game
-- [ ] Creators are paid from the maker's cut, only when the maker allows it: the maker sets how much of their money goes to creators (an engagement pool) and how it splits between clip makers and streamers (owner, 20:54 UTC); the maker's studio room for it, with its numbers; the creator's "what you earned"; payouts on slice 10's rails
-- [ ] The "playing now" pulse: a small pulse icon and how many people are playing now, beside the game's name in the feed; the maker decides if it shows (owner, 20:54 UTC)
+
+The ticks cover code on the joined branch. All production gates remain shut. Payments and payouts are off. [The feature map](features.md#creators-slice-10a) lists the journeys.
+
+- [x] Names used everywhere: game makers are **makers**, players are **members**, people who post fan clips or stream Ruken games live are **creators** (owner, 20:50 UTC)
+- [x] The + button in the menu bar opens Studio, which holds both the Maker studio (games) and the Creator studio (fan clips, linked streams, what you earned) (owner, 2026-12-06 21:24 UTC)
+- [x] Fan clips: any member can post a clip of any game (owner's card, 20:52 UTC). Uploads only: the creator uploads a clip they edited, and Ruken makes it small and fast to load; no in-game "save the last 30 seconds" (owner, 20:54 UTC)
+- [x] Each fan clip is checked before anyone else sees it (owner's card, 20:52 UTC); the creator hears in their inbox when it passes or is sent back; reports on fan clips go to the reports queue (slice 8)
+- [x] A maker can turn fan clips off for their game (owner's card, 20:52 UTC); a member posting a clip of that game is told plainly and can't post it
+- [x] Fan clips in the feed: the creator leads, the game's maker shows under it, and Play still opens the game
+- [x] Linked Twitch and Kick channels in Creator studio and the feed. Watch here asks first for Twitch. Kick opens on its own site. Play opens the game (owner, 20:48 UTC)
+- [x] The creator's profile: their fan clips, their linked streams, and a "live now" mark while they stream
+- [x] The game page shows fan clips and live streams of the game
+- [x] Creator pay is calculated from the maker's cut, only when the maker allows it: the maker sets how much of their money goes to creators (an engagement pool) and how it splits between clip makers and streamers (owner, 20:54 UTC); the maker's studio room for it, with its numbers; the creator's "what you earned"; payouts on slice 10's rails
+- [x] The "playing now" pulse: a small pulse icon and how many people are playing now, beside the game's name in the feed; the maker decides if it shows (owner, 20:54 UTC)
+- [ ] Finish Wave 4 on the Mac, review the joined changes and merge after Slice 10.
 
 **Slice 11: Texts, help and apps** (V1 texts not email, help chat, apps spec)
 - [ ] First step of the slice: register our texting number with the US carriers (A2P 10DLC, through Twilio), so the approval wait is off the launch path. Sign-in codes go through Twilio Verify and need no carrier approval; only the notices we send ourselves do. The fee is asked on a card then (section 7) (owner, 2026-12-06 21:35 UTC)
@@ -266,7 +270,7 @@ The work list, in roadmap order. The coordinator reads it on every wake and star
 | Slice 9 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 9 merged | waiting |
 | Slice 10: Maker money (splits, ledger, pool, statements, bank, payouts) | 3 | slice 9 merged; Maker money mockups approved | waiting |
 | Slice 10 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 10 merged | waiting |
-| Slice 10a: Creators (fan clips, live streams, creator pay, the playing-now pulse) | 3 | slice 10 merged; Creators mockups approved | waiting |
+| Slice 10a: Creators (fan clips, live streams, creator pay, the playing-now pulse) | 3 | slice 10 merged; Creators mockups approved | code joined behind shut gates, Mac verification and merge pending |
 | Slice 10a end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 10a merged | waiting |
 | Slice 11: Texts, help and apps (notices by text, help chat, phone and computer apps, store purchases, push) | 3 | slice 10 merged; Texts and Apps mockups approved | waiting |
 | Slice 11 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 11 merged | waiting |

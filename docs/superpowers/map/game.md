@@ -42,6 +42,10 @@ Only here:
 
 **Drawn, not built:** saved cards, `.apay`, the phone apps' prices and `site.html#storebuy` (Slice 11 or the paid-launch card), and bundles and sales.
 
+## What Slice 10a built
+
+On `/g/<slug>`, the page asks `/api/games/<slug>/fan-clips` for who is live and up to twelve clips. **FanTile** opens a post at `/c/<post>`. Post a fan clip takes the game along to `/studio/creator/post`. Change goes to `/make/<game>#in-feed`. With both gates shut in production, the page skips the request and the row.
+
 ## State machines
 
 ### The page itself

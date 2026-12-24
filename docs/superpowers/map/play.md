@@ -31,6 +31,10 @@ Only here:
 
 **Drawn, not built:** a saved card, the wallets and Coinflow's form (they need the paid-launch card), and the phone apps' prices (Slice 11). On a preview the payment is a made-up one. In production nobody can buy.
 
+## What Slice 10a built
+
+Play on a clip or stream carries its post to `/play/<slug>?from=<post>`. Once the game opens, the server checks who brought the player in the background. A failed check leaves the game running. For a linked player, `/api/play/beat` also helps tell when their channel is live. Production leaves both gates shut.
+
 ## State machines
 
 ### The play session

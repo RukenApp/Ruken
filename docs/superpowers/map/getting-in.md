@@ -114,6 +114,8 @@ A teen joins exactly like everyone else; the parent's yes only turns on the lear
 - In: the first visit (cookies), any signed-out tap anywhere (Sign in first → Sign in or Make an account), the landing page's Sign in, Join when signed out, the parent's texted link.
 - Out: back to where the person was. Terms and Privacy open ruken.io's pages. "Read the whole Cookies page" opens ruken.io's Cookies page.
 
+- Slice 10a keeps the post with a signed-out Play press while Sign in is open. On return, Play opens the same game. A reload forgets the press. Counting the player stays shut in production.
+
 ## What it needs from the server
 
 `accounts`: start sign-up (phone, birthday, password, and the province in Canada) and text a code; check a code; save a name and address, with free suggestions; save country and state; sign in; text a reset code and set a new password; ask a parent, and record the parent's answer from the token; "tell me when" for a country. `shell`: save the cookie choice; the list of languages; the list of open countries.

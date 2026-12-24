@@ -19,6 +19,10 @@ Only here:
 | **WriteBox** | the write-back box that opens at the foot of a thread | `.wbox` |
 | **HelperThinking** | three dots while the helper looks | `.think` |
 
+## What Slice 10a built
+
+In Everything, a clip shown, sent back or taken down opens `/studio/creator/clip/<post>`. A stop on streams or permission to stream again opens `/studio/creator/streams`. Turning a game's fan clips off or back on sends no notice. The Studio inbox at `/make/inbox` carries the pool question. Each line waits for its gate, all shut in production.
+
 ## State machines
 
 ### The list
@@ -94,5 +98,5 @@ The `.gen` hashes are the same thread opened from Help with no game attached. A 
 ## Not drawn or not settled
 
 - A new follower's row opens "that member's page"; the row is drawn, the hand-off is not.
-- The creator's notices (a fan clip passed, was sent back, was hidden, is back in the feed) and the maker's release-day line are listed in plan section 3a as not drawn.
+- The maker's release-day line is listed in plan section 3a as not drawn.
 - A friend sharing a talk "lands in their inbox" (owner card, 2026-12-11 00:39 UTC); that row is not drawn in the list.

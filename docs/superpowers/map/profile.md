@@ -18,9 +18,13 @@ Under 18, only friends see beyond the name, address, counts and Follow. Even fri
 
 The **apart rule** applies a block in either direction. The blocker sees the top and Unblock. The other account gets the missing-page response, including on outgoing links and reports. Public adult pages remain visible signed out. Blocking removes both follows and shared games and talks. Unblocking restores none of them. Muting hides posts while leaving the page available. Restricting hides friend activity from that person and limits their replies to the writer, staff and the game's maker in Studio. Nobody gets a notice.
 
+## What Slice 10a built
+
+On `/@<name>`, **PersonTabs** adds Fan clips and Streams where visible. **ClipGrid** opens a shown clip at `/c/<post>` and a private state for its creator at `/studio/creator/clip/<post>`. **Channels** opens a live post in the feed and a channel on its own site. The creator can change links in `/studio/creator/streams`. Both tabs stay out of production while the gates are shut.
+
 ## Deferred work
 
-- Slice 8 covers automatic picture, banner and link checks. Slice 9 covers membership and purchases. Slice 10a covers creator views, fan clips, streams and the live badge.
+- Slice 8 covers automatic picture, banner and link checks. Slice 9 covers membership and purchases.
 - The profile merge would move private library and account features from `/me` onto the shared page. Maker layouts, contact, work and page numbers await maker work. Studio team pages and People grids await team work.
 - Verified ticks, video banners and the Spotify song remain deferred. The QR share card is outside Slice 7.
 

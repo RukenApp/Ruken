@@ -86,7 +86,20 @@ Built, shut: production answers `404` for every address here until Ruken can pay
 
 What someone earned also stands in the Store room and in Numbers. The terminal, its AI tools and the API read the same money and change none of it.
 
-**Drawn, not built:** **CreatorPool**, **CreatorEarnings** and **CreatorStatement** (Slice 10a), and `Remind` with its text (Slice 11). [Section 14.2 of the Slice 10 spec](../specs/2026-12-22-slice-10-maker-money-design.md#142-scope-rulings-drawn-or-planned-and-not-built-here) says where each goes.
+**Drawn, not built:** `Remind` with its text (Slice 11). [Section 14.2 of the Slice 10 spec](../specs/2026-12-22-slice-10-maker-money-design.md#142-scope-rulings-drawn-or-planned-and-not-built-here) says where each goes.
+
+## What Slice 10a built
+
+Production keeps the gates shut. On a preview, + opens `/studio`. A creator with something left can still Delete or Unlink after a gate shuts.
+
+| Where | What opens |
+|---|---|
+| `/studio/creator` | **CreatorHome** with your clips, streams and earnings |
+| `/studio/creator/post`, `/studio/creator/clip/<post>` | **PostSteps** picks a game, uploads and sends. **ClipPage** shows the check, the reason if sent back, and the way to replace or delete the clip. |
+| `/studio/creator/streams` | **StreamsPage** links Twitch or Kick and asks before Unlink. The provider returns to `/studio/creator/streams/back/<place>`. Only previews have a stand-in provider. |
+| `/make/<game>#in-feed` | **InFeed** holds **GameCard** for Fan clips (on at first) and the Playing now switch (off at first). The first switch also controls streams of the game. |
+| `/studio/money/creators`, then `/<ask>` | **CreatorPool** sets the share and the split. **PoolAskPage** takes each answer. Everyone must agree before it starts next month. |
+| `/studio/creator/earned`, then `/<month>` | **EarnedPage** and **EarnedMonth** are the drawings CreatorEarnings and CreatorStatement. Open a month, download its file or ask about a line. Payouts are off. |
 
 ## State machines
 
