@@ -169,7 +169,7 @@ it("puts a new extra in the store with its draft's id, so its picture and its ad
   const key = pictureKey(), { id, code } = await extra({ pictureKey: key, kind: "pass", lastDay: new Date("2027-03-31T00:00:00Z"), version: 3 });
   const last = await db.gameExtra.findFirstOrThrow({ where: { gameId }, orderBy: { position: "desc" } });
   expect(await extraPicture(key, null)).toBeNull();
-  expect(await decide(id, yes(3))).toEqual({ says: "Accepted. It's out now." });
+  expect(await decide(id, yes(3))).toEqual({ says: "Accepted." });
   expect(await db.gameExtra.findUnique({ where: { id } })).toMatchObject({ gameId, code, kind: "pass", name: "Level", says: "One more level.", priceCents: 299, pictureKey: key,
     lastDay: new Date("2027-03-31T00:00:00Z"), version: 3, position: last.position + 1, offAt: null, acceptedAt: at });
   expect(await db.extraDraft.count({ where: { id } })).toBe(0);
@@ -413,7 +413,7 @@ it("lets no achievement in while production takes none, and still sends it back 
     expect(await kept()).toBe(before);
   }
   expect(await answer(one.id, no(["rude"]))).toEqual({ says: "Sent back. We told the maker." });
-  expect(await answer(hat.id, yes())).toEqual({ says: "Accepted. It's out now." });
+  expect(await answer(hat.id, yes())).toEqual({ says: "Accepted." });
 });
 
 it("keeps nothing of an answer whose line can't be kept", async () => {

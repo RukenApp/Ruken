@@ -414,7 +414,7 @@ for (const [name, asks] of [["ListingCase extra", "Let Sky levels in? Your yes c
   ["ListingCase achievement", "Let Dry feet in? Your yes counts right away."]] as const)
   test(`letting in what a maker adds asks once too, and sends nothing until then: ${name}`, async ({ page }) => {
     const sent: unknown[] = [];
-    await page.route("**/api/staff/listings/*", route => { sent.push(route.request().postDataJSON()); return route.fulfill({ json: { says: "Accepted. It's out now." } }); });
+    await page.route("**/api/staff/listings/*", route => { sent.push(route.request().postDataJSON()); return route.fulfill({ json: { says: "Accepted." } }); });
     await open(page, name);
     const call = page.locator(".tile", { hasText: "Your call" }), card = page.getByRole("dialog");
     await call.getByRole("button", { name: "Let it in" }).click();
@@ -426,7 +426,7 @@ for (const [name, asks] of [["ListingCase extra", "Let Sky levels in? Your yes c
     await call.getByRole("button", { name: "Let it in" }).click();
     await card.getByRole("button", { name: "Let it in" }).click();
     await expect(card).toHaveCount(0);
-    await expect(page.getByRole("status")).toHaveText("Accepted. It's out now.");
+    await expect(page.getByRole("status")).toHaveText("Accepted.");
     await expect(page.getByRole("status")).toBeFocused();
     expect(sent).toEqual([{ version: 2, decision: "accepted" }]);
   });

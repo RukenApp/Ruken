@@ -92,7 +92,7 @@ test("a checker sees an extra unlock and accepts it", async ({ page }, info) => 
     await expect(staff(page)).toContainText("$2.99");
     await letIn(page);
     await waitForState(staff(page), "decided");
-    await expect(staff(page).getByRole("status")).toHaveText("Accepted. It's out now.");
+    await expect(staff(page).getByRole("status")).toHaveText("Accepted.");
     await expect(staff(page).getByRole("status")).toBeFocused();
     expect(await db.gameExtra.findUnique({ where: { id } })).toMatchObject({ code: "sky-levels", priceCents: 299, version: 1 });
     // Playing it bought nothing and counted for nothing.
