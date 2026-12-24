@@ -1,5 +1,6 @@
 // The words about fan clips and streams are complete before any of their pages is built (spec 2026-12-22 slice 10a), so each unit finds its own here.
 import { expect, it } from "bun:test";
+import { CLIP_FAILED, LOOK_WHY, NOTICE_KINDS, PERSON_WHY, POST_REPORTS } from "../../../src/features/creators/states.ts";
 import { words as en } from "../../../src/lib/words/en.ts";
 import { pickCreatorsWords } from "../../../src/lib/words/creators/index.ts";
 import { pickCreatorDeskWords } from "../../../src/lib/words/creatordesk/index.ts";
@@ -44,14 +45,15 @@ it("counts one thing as one", () => {
 });
 
 it("has a word for everything a clip, a stream, a channel and a report can be", () => {
-  const picked = ["child", "copied", "hateful", "not_for_kids", "other", "other_game", "scam"], keys = (of: object) => Object.keys(of).sort();
+  const keys = (of: object) => Object.keys(of).sort(), all = (...lists: (readonly string[])[]) => [...new Set(lists.flat())].sort(), picked = all(POST_REPORTS);
   expect(Object.keys(creators.state)).toEqual(["draft", "making", "failed", "waiting", "shown", "sent-back", "asked-again", "taken-down", "hidden", "checking"]);
   // What our AI says, and what a person can pick.
-  expect(keys(creators.why)).toEqual(["blurry", "copied", "hateful", "music", "not_for_kids", "other", "other_game", "private_info", "scam", "sexual", "shows_you", "unsure", "violence"]);
-  for (const why of keys(desk.report.why)) expect(creators.why).toHaveProperty(why);
-  expect(keys(creators.broke)).toEqual(["ours", "too_long", "too_short", "too_slow", "unreadable"]);
+  expect(keys(creators.why)).toEqual(all(LOOK_WHY, PERSON_WHY));
+  // After a report a person can also say that it is something else.
+  expect(keys(desk.report.why)).toEqual(all(PERSON_WHY, ["other"]));
+  expect(keys(creators.broke)).toEqual(all(CLIP_FAILED));
   expect([keys(creators.report.reasons.clip), keys(creators.report.reasons.stream), keys(desk.report.reasons)]).toEqual([picked, picked, picked]);
-  expect(keys(creators.notice)).toEqual(["back", "failed", "hidden", "of", "sent_back", "shown", "streams_on", "streams_stopped", "taken_down"]);
+  expect(keys(creators.notice)).toEqual(all(NOTICE_KINDS, ["of"]));
   expect([keys(creators.channel.is), keys(creators.places)]).toEqual([["linked", "none", "not-here", "on-air", "stopped"], ["kick", "twitch"]]);
   expect([keys(desk.switches), keys(desk.childSafety.goes), keys(desk.childSafety.went)]).toEqual([["fan_clips", "live_streams"], ["deleted", "ended", "sent_back", "shown", "taken_down"], ["deleted", "ended", "sent_back", "shown", "taken_down"]]);
 });

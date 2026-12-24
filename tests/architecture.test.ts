@@ -1188,11 +1188,15 @@ describe("the store, the kit, the money and creators", () => {
 
     /** Addresses that belong to creators, whatever their files load. */
     const OURS = /^\/(?:c|studio\/(?:creator|money\/creators)|media\/fan|staff\/reports\/clip|api\/(?:creators|staff\/creators|money\/creators|v1\/(?:fan-clips|streams|money\/creators)))(?:\/|$)/;
-    const PARTS = /^src\/(?:features\/creators\/|features\/money\/(?:store\/)?creators?(?:-\w+)?\.ts$|lib\/words\/(?:creators|creatordesk)\/)/;
+    /** Files of creators, with the `.ts` or without it. */
+    const PARTS = /^src\/(?:features\/creators\/|features\/money\/(?:store\/)?creators?(?:-\w+)?(?:\.ts)?$|lib\/words\/(?:creators|creatordesk)\/)/;
     /** What the money barrel has of creator pay. */
     const PAY = /\b(?:askPool|answerPool|poolFor|payCreators|shareCreators|creatorStatementOf|earnedBy|holdCreator)\b/;
     /** Pages that are there without creators, each with the test that shuts its part while the gate is. A unit that adds a part adds its page. */
     const WITHOUT_THEM: Record<string, string> = {};
+
+    /** Whether a file is of creators, or lies in a folder of the table: what that one passes on is behind its gate too. */
+    const theirPart = (path = "") => PARTS.test(path) || path.startsWith("src/routes/") && Object.hasOwn(ROUTES, addressOf(path));
 
     /** Each file of a route that shows or takes something of creators and isn't in the table of `gates.ts`, and each handler there that doesn't ask its own gate first. */
     function ungated(routes: Source[], without = WITHOUT_THEM): string[] {
@@ -1200,7 +1204,7 @@ describe("the store, the kit, the money and creators", () => {
       return routes.flatMap(([path, source]) => {
         const at = addressOf(path), file = path.slice(path.lastIndexOf("/") + 1);
         if (!Object.hasOwn(ROUTES, at)) return Object.hasOwn(without, path) || !OURS.test(at) && !PAY.test(read([path, source])) &&
-          !imports(path, source).some(from => PARTS.test(target(path, from) ?? "")) ? [] : [path + " isn't in the table of gates.ts"];
+          !imports(path, source).some(from => theirPart(target(path, from))) ? [] : [path + " isn't in the table of gates.ts"];
         if (/^\+page(?:@[^.]*)?\.svelte$/.test(file)) {
           const load = path.slice(0, -file.length) + "+page.server.ts";
           return of.has(load) && exportsOf(load, of.get(load)).some(({ name }) => name === "load") ? [] : [path + " needs a load that asks its gate"];
@@ -1237,6 +1241,8 @@ describe("the store, the kit, the money and creators", () => {
         ["api/v1/games/[game]/fans/+server.ts", from("api/v1/games/[game]/fans/+server.ts", "postsOfGame") + "export const GET = () => read();"],
         ["staff/desk/+page.server.ts", from("staff/desk/+page.server.ts", "postForAddress") + "export const load = () => read();"],
         ["studio/money/pool/+page.server.ts", from("studio/money/pool/+page.server.ts", "poolFor", "money") + "export const load = () => read();"],
+        ["studio/money/pool/+page.server.ts", `import { dealsOf } from "${up("studio/money/pool/+page.server.ts")}features/money/store/creator-pool";\nexport const load = () => read();`],
+        ["studio/money/pool/+page.server.ts", 'import { ask } from "../creators/ask.server.ts";\nexport const load = () => ask();'], ["studio/money/ask.server.ts", 'export { ask } from "./creators/ask.server";'],
         ["feed/+page.svelte", `<script>import { pick } from "${up("feed/+page.svelte")}lib/words/creators/index.ts";</script>`], ["(rooms)/studio/creator/more/+page.svelte", "<h1>More</h1>"],
         ["api/v1/streams/[place=place]/+server.ts", "export const DELETE = () => read();"], ["staff/reports/clip/+page.server.ts", "export const load = () => read();"],
         ["studio/money/creators/old/+page.server.ts", "export const load = () => read();"],
@@ -1254,6 +1260,8 @@ describe("the store, the kit, the money and creators", () => {
         [media, `${from(media, "gate")}export const GET: RequestHandler = async ({ locals }) => { ${shut("/media/fan/[post=id]/[round]/[file]", "locals", gone)} return read(); };\nexport const HEAD = GET;`],
         ["g/[slug]/+page.server.ts", from("g/[slug]/+page.server.ts", "postsOfGame") + "export const load = () => read();"],
         ["studio/money/+page.server.ts", from("studio/money/+page.server.ts", "shareForm", "money") + "export const load = () => read();"],
+        ["studio/money/shares/+page.server.ts", 'import { shares } from "../reader.server.ts";\nexport const load = () => shares();'],
+        ["studio/money/creators/ask.server.ts", from("studio/money/creators/ask.server.ts", "inLedger", "money") + "export const ask = () => inLedger();"],
       ] as const).map(route));
       // A page is shut by its load, and not only by one beside it that has none.
       const page = route([clip.replace(".server.ts", ".svelte"), "<h1>A clip</h1>"]);
