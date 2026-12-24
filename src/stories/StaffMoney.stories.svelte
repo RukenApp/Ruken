@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { Desk, DisputeCase, Disputes, FixForm, HeldMoney, MonthClose, Payday, RukenMoney, type AskSeat, type CloseRow, type CloseView, type ClosingMonth, type DisputeRow, type DisputesView, type DisputeView, type FixAsk, type FixSeen, type FixView, type GiveBackAsk, type Losing, type MoneySpan, type MoneyView, type MonthSeen, type PaydayAsk, type PaydayRow, type PaydayState, type PaydayView, type PayRow, type HoldAsk, type HoldRow, type HoldsView, type LostPay, type SaidAsk } from "../features/staff/staff.browser.ts";
+  import { Desk, DisputeCase, Disputes, FixForm, HeldMoney, MonthClose, Payday, RukenMoney, type AskSeat, type CloseRow, type CloseView, type ClosingMonth, type DisputeRow, type DisputesView, type DisputeView, type FixAsk, type FixSeen, type FixView, type GiveBackAsk, type Losing, type MoneySpan, type MoneyView, type MonthSeen, type PaydayAsk, type PaydayRow, type PaydayState, type PaydayView, type PayRow, type HoldAsk, type HeldMoneyRow, type HoldsView, type LostPay, type SaidAsk } from "../features/staff/staff.browser.ts";
   const { Story } = defineMeta({ title: "Staff" });
   const onback = () => {};
   const november: MoneySpan = { month: "2026-11", state: "final", finalOn: "2026-12-10", paidOn: "2026-12-15", percent: 30, in: 3_397_788, memberships: 1_998_000, extras: 1_399_788, sold: 2_812, back: 8_991, turned: 0, disputed: 499, earlier: 0, aside: 0, split: 0, freed: 0,
@@ -58,8 +58,8 @@
   const paydayRowOf = (more: Partial<PaydayRow>): PaydayRow => ({ day: "2026-12-15", month: "2026-11", state: "ready", ask: null, n: 0, all: 0, ...more });
   const typed = { against: "maker", studio: "marsh-co", about: "2026-11", way: "more", amount: "6.38", why };
 
-  const cloud: HoldRow = { id: "one", game: "Cloud Jump", studio: "Pixel Fern", month: "2026-11", cents: 32_000, says: "We're checking some plays of Cloud Jump. Your money is safe.", by: "Ava", at: "2026-12-10T17:00:00Z", until: null, ask: null, asked: false, alone: false };
-  const holds = (rows: HoldRow[] = [cloud], more: Partial<HoldsView> = {}): HoldsView => ({ now, rows, can: true, two: true, payday: "2026-12-15", pool: "2026-12", ...more });
+  const cloud: HeldMoneyRow = { id: "one", game: "Cloud Jump", studio: "Pixel Fern", month: "2026-11", cents: 32_000, says: "We're checking some plays of Cloud Jump. Your money is safe.", by: "Ava", at: "2026-12-10T17:00:00Z", until: null, ask: null, asked: false, alone: false };
+  const holds = (rows: HeldMoneyRow[] = [cloud], more: Partial<HoldsView> = {}): HoldsView => ({ now, rows, can: true, two: true, payday: "2026-12-15", pool: "2026-12", ...more });
   const letGo = (seat: AskSeat, kind: HoldAsk["kind"] = "money_hold_paid"): HoldAsk => ({ kind, id: "ask", about: { id: "", name: "Cloud Jump" }, by: seat === "own" || seat === "alone" ? "Ava" : "Noor", mine: seat === "own" || seat === "alone", why: "Those accounts are a school's computer club.", at: "2026-12-10T17:50:00Z", seat, code: true, hold: "one", cents: 32_000, says: cloud.says });
   const club = "Those accounts are a school's computer club.", alone = holds([{ ...cloud, alone: true }], { two: false });
 </script>

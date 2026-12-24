@@ -63,6 +63,7 @@ test("a clearly bad reported post is hidden until a person looks", async ({ page
     await expect(said.getByRole("status")).toBeFocused();
     expect(await hidden()).toBe(true);
     expect(await told("reporter")).toEqual([{ outcome: "taken_down" }]);
+    expect(await told("writer")).toEqual([{ kind: "post_hidden" }, { kind: "message_taken_down" }]);
   } finally { await finish(); }
 });
 

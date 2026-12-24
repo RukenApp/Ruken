@@ -50,7 +50,7 @@ async function call(handler: typeof PUT | typeof helpful | typeof GET | typeof r
   if (body) headers.set("content-type", "application/json");
   const request = new Request(url, { method: handler === GET ? "GET" : body ? "PUT" : "DELETE", headers,
     body: body ? JSON.stringify(body) : handler === GET ? undefined : "unread" });
-  const response = await handler({ url, request, params: { slug, review }, locals: { viewer: userId && viewer(userId) } } as never);
+  const response = await handler({ url, request, params: { slug, review }, locals: { viewer: userId && viewer(userId), root: { looker: { name: "off" }, runInBackground: () => {} } } } as never);
   expect(response.status).toBe(status);
   expect(response.headers.get("cache-control")).toBe("no-store");
   if (status === 429) expect(Number(response.headers.get("retry-after"))).toBeGreaterThan(0);
@@ -133,7 +133,7 @@ it("counts beats at 900, remembers the original playtest, protects faces and cas
   }, pressBy(STAFF.id))).toEqual({ result: { hidden: true } });
   expect((await page("playtest"))?.reviews[0]?.answer).toBeNull();
   const makerPage = await makerReviews(viewer(maker), slug);
-  expect(makerPage?.reviews.find(row => row.id === result.id)?.answer).toMatchObject({ words: "Hi", hidden: true });
+  expect(makerPage?.reviews.find(row => row.id === result.id)?.answer).toMatchObject({ words: "Hi", hidden: "down" });
   const writerPage = await reviewsOf(viewer(writer), slug, { sort: "playtest", cursor: null });
   expect(writerPage?.mine?.answer).toBeNull();
   expect(await reviewCase(STAFF.id, "review", result.id)).toBeTruthy();
@@ -202,7 +202,7 @@ it("keeps reports anonymous, limits maker permissions and rejects stale moderati
   expect(publicPage?.score).toMatchObject({ count: 2, mean: null });
   expect(publicPage?.reviews.map(row => row.id)).not.toContain(reviewId);
   const own = await reviewsOf(viewer(one), slug, { sort: "helpful", cursor: null });
-  expect(own?.mine).toMatchObject({ id: reviewId, hidden: true, words: "Updated" });
+  expect(own?.mine).toMatchObject({ id: reviewId, hidden: "down", words: "Updated" });
   expect(own?.score).toEqual(publicPage!.score);
   expect(own?.score.bars.reduce((sum, bar) => sum + bar.count, 0)).toBe(2);
   expect(own?.reviews.map(row => row.id)).not.toContain(reviewId);

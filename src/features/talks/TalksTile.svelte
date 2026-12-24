@@ -26,8 +26,8 @@
     {:else}
       {#each list.talks as item (item.id)}
         {@const when = (item.lastReplyAt ? w.last : w.started)(w.ago(now - new Date(item.lastReplyAt ?? item.madeAt).getTime()))}
-        <TalkRow title={item.title} who={item.writer.name} maker={item.writer.maker} replies={item.replyCount}
-          pinned={!!item.pinnedAt} closed={item.hidden || !!item.closedAt} closedLabel={item.hidden ? w.hidden : w.closed} {when} onclick={() => onopen(item.id)} />
+        <TalkRow title={item.hidden === "checking" ? words.common.checking : item.title} who={item.writer.name} maker={item.writer.maker} replies={item.replyCount}
+          pinned={!!item.pinnedAt} closed={item.hidden === "down" || !!item.closedAt} closedLabel={item.hidden === "down" ? w.hidden : w.closed} {when} onclick={() => onopen(item.id)} />
       {/each}
     {/if}
     {#snippet actions()}<Button onclick={onstart}>{w.start}</Button>{/snippet}

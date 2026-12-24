@@ -31,7 +31,7 @@
   let { view, onback, onagain, sample }: { view: CloseView; onback?: () => void; /** Reads the page again. */ onagain: () => Promise<void>; sample?: Sample } = $props();
   const { locale } = getWords(), words = pickStaffWords(locale), desk = pickMoneyDeskWords(locale), w = desk.close, start = untrack(() => sample);
   let shown = $derived(view), asking = $state(!!start?.asking), saving = $state(start?.saving), says = $state(start?.says ?? ""), answering = $state(false), language = $state(false);
-  let toast = $state({ message: "", bad: false }), top: HTMLElement;
+  let toast = $state({ message: "", bad: false }), top = $state<HTMLElement>();
   const month = $derived(shown.month), check = $derived(month?.check);
   const money = (cents: number) => dollars(cents, locale), named = (one: string) => monthOf(one + "-15", locale), day = (one: string | null) => one ? dayOf(one, locale) : "";
   const byLine = ({ asked, yes, alone }: Closed) => alone ? w.byOne(yes ?? words.shell.left) : w.by(asked ?? words.shell.left, yes ?? words.shell.left);

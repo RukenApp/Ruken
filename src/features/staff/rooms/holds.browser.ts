@@ -5,7 +5,7 @@ import { MONEY_WAIT_MS, type CodeProblem, type HoldAsk } from "./asks.browser.ts
 export { default as HeldMoney } from "../money/HeldMoney.svelte";
 
 /** Money that is held: one game's share of a studio's month, or all of that month. */
-export interface HoldRow {
+export interface HeldMoneyRow {
   id: string;
   /** Null when it is the whole month. */
   game: string | null;
@@ -26,7 +26,7 @@ export interface HoldRow {
 }
 export interface HoldsView {
   now: number;
-  rows: HoldRow[];
+  rows: HeldMoneyRow[];
   /** Whether this person may end one. A Checker only holds. `two`: each of them takes two people whoever asks, so the page may say so. */
   can: boolean; two: boolean;
   /** The day money goes out that is let go now, and the month whose pool gets money from fake plays, as 2027-04. */

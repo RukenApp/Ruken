@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test"
 import { addMonths, monthOf } from "../../../src/features/money/calendar.ts";
 import { moneyPage } from "../../../src/features/money/money.ts";
 import { deskRoom, holdsRoom, holdsRow, staffLoad, type Access } from "../../../src/features/staff/staff.ts";
-import type { HoldRow } from "../../../src/features/staff/rooms/holds.browser.ts";
+import type { HeldMoneyRow } from "../../../src/features/staff/rooms/holds.browser.ts";
 import { createFakeDecisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { asRequest } from "../../support/books.ts";
@@ -36,7 +36,7 @@ const event = (who: Who, method: "GET" | "POST" | "PUT", params: object, body?: 
   request: new Request(origin, { method, body: body && JSON.stringify(body), headers: { origin: from, "content-type": "application/json" } }) }) as never;
 const reads = <T>(who: Who, power: "money_see" | "money_hold" | "every_job", read: (access: Access) => Promise<T>, production = false) => asRequest(db, () => staffLoad(event(who, "GET", {}, undefined, { production }), power, read));
 const room = (who: Who = "noor") => reads(who, "money_hold", access => holdsRoom(access));
-const row = async (who: Who = "noor"): Promise<HoldRow> => (await room(who)).rows[0]!;
+const row = async (who: Who = "noor"): Promise<HeldMoneyRow> => (await room(who)).rows[0]!;
 const line = (who: Who) => reads(who, "money_see", holdsRow);
 async function answered(run: () => Promise<Response> | Response) {
   const response = await asRequest(db, async () => run()), raw = await response.text(), said = (raw ? JSON.parse(raw) : {}) as { says?: string; code?: string; cents?: number; done?: boolean };

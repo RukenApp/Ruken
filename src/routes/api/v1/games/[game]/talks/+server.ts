@@ -1,3 +1,4 @@
+import { andLook } from "../../../../../../features/looks/looks.ts";
 import { readSort, readTopic, startTalk, talkRepository, makerTalks } from "../../../../../../features/talks/talks.ts";
 import { problem } from "../../../api.server.ts";
 import { onGame } from "../../game-call.server.ts";
@@ -14,4 +15,5 @@ export const GET = onGame(async call => {
 });
 
 export const POST = changePost(fields => readTopic({ body: null, ...fields }),
-  ({ game }, viewer, id, input) => startTalk(talkRepository(), viewer, id, game.slug, input));
+  ({ game, event: { locals: { root } } }, viewer, id, input) =>
+    andLook(root, viewer.userId, startTalk(talkRepository(undefined, undefined, root.looker), viewer, id, game.slug, input)));

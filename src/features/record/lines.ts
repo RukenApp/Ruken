@@ -50,6 +50,8 @@ function isNear(full: string | undefined, short: string | undefined, at: Date) {
 }
 
 const PERSONAL_NAME = /phone|mail|birth|adult|address|reporter/i;
+/** An id by its whole shape, with its version and variant in place. Its digits can look like a phone number or a date by chance. */
+const UUID = /^[\da-f]{8}-[\da-f]{4}-[1-8][\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/;
 const CODE = /^[a-z][a-z0-9_-]{0,63}$/;
 const REASON = /^[a-z][a-z_]{1,31}$/;
 
@@ -68,13 +70,13 @@ export function blot(text: string | undefined, at: Date) {
 const personal = (text: string, at: Date) => blot(text, at) !== text;
 
 function opaque(id: string | undefined, at: Date) {
-  if (id !== undefined && (!/^[\w-]{1,128}$/.test(id) || personal(id, at))) throw new Error("A subject is named by its id only");
+  if (id !== undefined && !UUID.test(id) && (!/^[\w-]{1,128}$/.test(id) || personal(id, at))) throw new Error("A subject is named by its id only");
   return id;
 }
 
 function checked(detail: Detail | undefined, at: Date) {
   for (const [name, value] of Object.entries(detail ?? {})) {
-    const fits = typeof value === "string" ? CODE.test(value) && !personal(value, at)
+    const fits = typeof value === "string" ? UUID.test(value) || CODE.test(value) && !personal(value, at)
       // Ten digits or more could be a phone number. Money is in cents, so an amount never needs them.
       : typeof value === "number" ? Number.isFinite(value) && Math.abs(value) < 1e9
       : typeof value === "boolean";

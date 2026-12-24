@@ -182,8 +182,8 @@ describe("adding months", () => {
 
 describe("a day in words", () => {
   it("says the weekday, the day and the month", () => {
-    expect(dayWords("2026-11-27")).toBe("Friday 27 November");
-    expect(dayWords("2027-03-05")).toBe("Friday 5 March");
+    expect(dayWords("2026-11-27")).toBe("Friday, November 27");
+    expect(dayWords("2027-03-05")).toBe("Friday, March 5");
   });
 });
 

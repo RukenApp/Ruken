@@ -56,7 +56,7 @@ export interface AccountView extends PersonFound {
   pictures: PutUp[];
   /** The Owner looks, who reports a locked one themselves. */
   owner: boolean;
-  happened: { id: string; action: string; by: string | null; at: string }[];
+  happened: { id: string; action: string; room: string; by: string | null; at: string }[];
   /** False when `happened` holds this person's own lines alone. */
   everyones: boolean;
   notes: Note[];

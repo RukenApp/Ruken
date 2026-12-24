@@ -77,7 +77,7 @@ test("the Ask box answers with where it looked", async ({ page }, info) => {
       { adapter: "fake", question: "How many members are left-handed?", answer: null },
     ]);
     await openApp(page, "/staff/record");
-    await expect(page.locator('[data-staff-room="record"]')).toContainText("asked Ruken AI a question");
+    await expect(page.locator('[data-staff-room="record"]')).toContainText("asked our AI a question");
   } finally { await finish(); }
 });
 
@@ -98,7 +98,7 @@ test("the Ask box says when the AI is resting", async ({ page }, info) => {
     await input.fill("How is everything?");
     await box(page).getByRole("button", { name: "Ask", exact: true }).click();
     await waitForState(box(page), "off");
-    await expect(box(page).getByRole("heading", { name: "Ruken AI is resting" })).toBeVisible();
+    await expect(box(page).getByRole("heading", { name: "Our AI is resting" })).toBeVisible();
     await expect(box(page).getByRole("status")).toBeFocused();
     await expect(input).toHaveCount(0);
     await checkPage(page);

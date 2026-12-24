@@ -2,7 +2,7 @@
 <script lang="ts">
   import { SvelteMap } from "svelte/reactivity";
   import { onDestroy } from "svelte";
-  import { loadLookAgain, loadPostReport } from "../actions/actions.browser.ts";
+  import { loadLookAgain, loadPostReport, type Hidden } from "../actions/actions.browser.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import Button from "../../lib/ui/Button.svelte";
   import ReviewCard from "../../lib/ui/ReviewCard.svelte";
@@ -70,7 +70,8 @@
     if (!data.signedIn) return onsignin?.();
     report = { kind, id, load: loadPostReport() };
   }
-  function when(post: { madeAt: Date; changedAt: Date; hidden: boolean }) {
+  const line = (hidden: Hidden) => hidden === "checking" ? words.common.checking : w.takenDown;
+  function when(post: { madeAt: Date; changedAt: Date }) {
     return [date.format(new Date(post.madeAt)), +new Date(post.changedAt) > +new Date(post.madeAt) && w.changed].filter(Boolean).join(" · ");
   }
 </script>
@@ -83,15 +84,15 @@
     {@const answer = row.answer}
     <ReviewCard name={row.name} face={row.photo ? "/media/" + row.photo : undefined} stars={row.stars}
       when={[row.showsPlayed && row.playedSeconds && w.played(w.time(row.playedSeconds)), row.fromPlaytest && w.fromPlaytest, when(row)].filter(Boolean).join(" · ")}
-      text={row.words ?? ""} own={row.mine} {compact} hidden={row.hidden ? w.takenDown : undefined}
+      text={row.words ?? ""} own={row.mine} {compact} hidden={row.hidden ? line(row.hidden) : undefined}
       yes={vote.yes} no={vote.no} voted={vote.voted === "yes" || vote.voted === "no" ? vote.voted : undefined}
       helpfulState={status[row.id] || vote.voted || "none"} onhelpful={value => act(row, value)}
       onchange={onwrite} ondelete={() => act(row)} onreport={() => flag("review", row.id)}
-      maker={w.maker} answer={answer ? { who: answer.name, text: answer.words, when: answer.hidden ? w.takenDown : when(answer) } : undefined}
+      maker={w.maker} answer={answer ? { who: answer.name, text: answer.words, when: answer.hidden ? line(answer.hidden) : when(answer) } : undefined}
       onanswer={!data.maker && !answer?.hidden ? () => flag("answer", row.id) : undefined} />
     {#if status[row.id] === "failed"}<p role="alert">{w.failed}</p>{/if}
-    {#if row.hidden && row.mine}{#await loadLookAgain() then LookAgain}<LookAgain kind="review" id={row.id} />{/await}{/if}
-    {#if answer?.hidden}{#await loadLookAgain() then LookAgain}<LookAgain kind="answer" id={row.id} />{/await}{/if}
+    {#if row.hidden === "down" && row.mine}{#await loadLookAgain() then LookAgain}<LookAgain kind="review" id={row.id} />{/await}{/if}
+    {#if answer?.hidden === "down"}{#await loadLookAgain() then LookAgain}<LookAgain kind="answer" id={row.id} />{/await}{/if}
   {/each}
   {#if phase === "loading"}<Spinner />
   {:else if phase === "failed" || phase === "moreFailed"}

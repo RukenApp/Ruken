@@ -17,7 +17,7 @@
   import LanguagePicker from "../../shell/LanguagePicker.svelte";
   import AskCard from "../AskCard.svelte";
   import { ASK_WHY_LONGEST, type AskRow, type CodeProblem } from "../rooms/asks.browser.ts";
-  import { askToEnd, type HoldRow, type HoldsView } from "../rooms/holds.browser.ts";
+  import { askToEnd, type HeldMoneyRow, type HoldsView } from "../rooms/holds.browser.ts";
   import StaffPage from "../StaffPage.svelte";
   import { dayOf, dollars, monthOf } from "../views.ts";
   import CodeBox from "./CodeBox.svelte";
@@ -31,8 +31,8 @@
   let saving = $state(!!start?.saving), answering = $state(""), language = $state(false), toast = $state({ message: "", bad: false }), top: HTMLElement;
   /** The hold on the card. Null when it ended meanwhile, and then the card is gone too. */
   const open = $derived(view.rows.find(({ id }) => id === picked?.id) ?? null);
-  const named = (month: string) => monthOf(month + "-15", locale), studioOf = ({ studio }: HoldRow) => studio ?? words.shell.left;
-  const thing = (one: HoldRow) => one.game ?? studioOf(one), amount = ({ cents }: HoldRow) => dollars(cents, locale);
+  const named = (month: string) => monthOf(month + "-15", locale), studioOf = ({ studio }: HeldMoneyRow) => studio ?? words.shell.left;
+  const thing = (one: HeldMoneyRow) => one.game ?? studioOf(one), amount = ({ cents }: HeldMoneyRow) => dollars(cents, locale);
 
   function close() {
     const was = picked;
