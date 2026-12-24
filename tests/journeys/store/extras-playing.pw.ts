@@ -271,8 +271,8 @@ test("a paused game that takes the focus gives it back to the card on top", asyn
         window.focus();
         box.focus();
       });
-      // The page hears of it a moment later, in a frame of another address.
-      await page.evaluate(() => new Promise(done => requestAnimationFrame(() => setTimeout(done, 100))));
+      // The page hears of it a moment later, in a frame of another address, and takes it back.
+      await expect.poll(() => game.evaluate(() => document.hasFocus())).toBe(false);
     };
     await button(page, words.playCard.menu).click();
     await waitForState(page.locator("[data-play-card]"), "open");
