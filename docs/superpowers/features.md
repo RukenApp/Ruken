@@ -746,6 +746,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/staff/store-off.pw.ts` › `one game's store is turned off and on`
 - While it is off nothing of that game is sold and what was bought stays. Two presses at once, an old page that can't lift a newer stop, no press without a why, the same tile on the reports of a game, also once none is left, and nothing to press where nobody can buy, as in production: `tests/features/staff/store-off.pg.ts`. A payment that had started is still finished: `tests/features/store/buying.pg.ts`.
 - A try that fails, somebody else who was first, someone who may only read it, the tile on a game's reports, and a gamepad: `tests/stories/game-store.pw.ts`.
+- The games whose store is off are over the list of reports, the newest first, only for whoever may turn one on again, and never where nobody can buy: `tests/features/staff/store-off.pg.ts` and `tests/stories/reports.pw.ts`.
 - The account page says whether someone is a member now and how many extras they bought. Which ones comes after a why: `tests/features/staff/account.pg.ts`.
 
 ### I. Membership in Settings

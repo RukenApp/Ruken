@@ -9,8 +9,8 @@ import { GameError } from "../../games/games.ts";
 import { storePaymentsOf } from "../../store/store.ts";
 import { caseView, revision } from "../case.ts";
 import { may } from "../jobs.ts";
-import { sentAt, storeNow, turnStore, type StoreTurn } from "../repository.ts";
-import type { GameStore } from "../views.ts";
+import { sentAt, storeNow, storesOffNow, turnStore, type StoreTurn } from "../repository.ts";
+import type { GameStore, ReportQueue } from "../views.ts";
 import { findingFor, seriousFirst } from "./ai.ts";
 import { whyIn } from "./people.ts";
 import { ownFor, pressOf, restOf, TAKES_DOWN, tooMany } from "./record.ts";
@@ -35,6 +35,14 @@ export async function storeOf({ staff, slug }: Access, root: StoreRoot, whose: W
   const { maker, extras, off } = await storeNow(slug);
   const can = !!(extras || off) && may(staff.job, staff.ticks, "reports") && !await ownFor({ staff, power: "reports" }, whose);
   return off || can ? { maker, off, can } : null;
+}
+
+/** The games whose store is off, for the list of reports, each only for someone who may turn it on again. */
+export async function storesOff(access: Access, root: StoreRoot): Promise<ReportQueue["stores"]> {
+  if (!sells(root)) return [];
+  const all = await Promise.all((await storesOffNow()).map(async store =>
+    await ownFor(access, (await access.checks.whoseGame(access.userId, store.slug)).down) ? [] : [store]));
+  return all.flat();
 }
 
 export async function review(access: Access, root: StoreRoot) {
