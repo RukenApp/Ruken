@@ -2,10 +2,10 @@
 // open while it runs and closed once it ends, failed or not, so no request leaves a connection behind (spec slice 1,
 // edge case "leaving mid-request"). Run with `pnpm test:pg`.
 import { afterAll, describe, expect, it } from "bun:test";
+import { PrismaPg } from "@prisma/adapter-pg";
 import pg from "pg";
 import { WAIT_BUDGET_MS } from "../../../src/lib/machines/budget.ts";
-import { createSharedClient, databasePerRequest, prisma } from "../../../src/lib/server/db.ts";
-import { openConnection } from "../../../src/lib/server/pool.ts";
+import { createSharedClient, databasePerRequest, poolOptions, prisma } from "../../../src/lib/server/db.ts";
 import { PrismaClient } from "../../support/generated/prisma/client.ts";
 
 const DATABASE = process.env.TEST_DATABASE_URL;
@@ -31,7 +31,7 @@ const openConnections = async (expected = 0) => {
   return count;
 };
 
-const client = createSharedClient(() => openConnection(marked), PrismaClient as never);
+const client = createSharedClient(() => new PrismaPg(poolOptions(marked)).connect(), PrismaClient as never);
 // What the Worker finishes after the answer has gone (its waitUntil): the closes, awaited before each count.
 let after: Promise<unknown>[] = [];
 const closing = async () => {
@@ -74,6 +74,19 @@ describe("the request's database, on Postgres", () => {
       [1, 2, 3].map((n) => request(async () => (await prisma().$queryRawUnsafe<{ n: number }[]>(`SELECT ${n} AS n`))[0]?.n)),
     );
     expect(await Promise.all(answers.map((answer) => answer.json()))).toEqual([1, 2, 3]);
+    await closing();
+    expect(await openConnections()).toBe(0);
+  }, WAIT_BUDGET_MS * 3);
+
+  it("asks side by side over at most five connections, and closes them all when the request ends", async () => {
+    let openWhileRunning = -1;
+    await request(async () => {
+      const asked = Promise.all(Array.from({ length: 8 }, () => prisma().$queryRaw`SELECT 1 FROM pg_sleep(0.5)`.then(() => {})));
+      openWhileRunning = await openConnections(5);
+      await asked;
+      return "ok";
+    });
+    expect(openWhileRunning).toBe(5);
     await closing();
     expect(await openConnections()).toBe(0);
   }, WAIT_BUDGET_MS * 3);

@@ -1,66 +1,81 @@
 // A road to the test database on which trips can be counted. Everything the app asks before it goes quiet travels
-// together, and every answer comes back together. So a question that waits for an answer is always a trip of its own,
+// together, over however many connections, and every answer comes back together. So a question that waits for an answer is always a trip of its own,
 // however busy the computer is. The app runs in this same process, so it has gone quiet once the process has gone round
 // this many times with nothing more from it: no clock is read.
-import { createServer, connect, type AddressInfo } from "node:net";
+import { createServer, connect, type AddressInfo, type Socket } from "node:net";
 
 const QUIET_ROUNDS = 2000;
 
-/** Counts the messages of these kinds in a stream of Postgres messages: a letter, a length, and the rest. */
-function counter(kinds: string) {
-  let rest = Buffer.alloc(0);
-  return (chunk: Buffer) => {
-    rest = Buffer.concat([rest, chunk]);
-    let count = 0;
-    while (rest.length >= 5 && rest.length > rest.readUInt32BE(1)) {
-      if (kinds.includes(String.fromCharCode(rest[0]!))) count++;
-      rest = rest.subarray(1 + rest.readUInt32BE(1));
-    }
-    return count;
-  };
+/** Where the last whole Postgres message in these bytes ends. A message is a letter, a length and the rest. */
+function wholeMessages(bytes: Buffer) {
+  let end = 0;
+  while (bytes.length >= end + 5 && bytes.length > end + bytes.readUInt32BE(end + 1)) end += 1 + bytes.readUInt32BE(end + 1);
+  return end;
+}
+
+/** How many of these whole messages are of these kinds. */
+function counted(messages: Buffer, kinds: string) {
+  let count = 0;
+  for (let at = 0; at < messages.length; at += 1 + messages.readUInt32BE(at + 1)) if (kinds.includes(String.fromCharCode(messages[at]!))) count++;
+  return count;
+}
+
+interface Link {
+  readonly app: Socket;
+  readonly database: Socket;
+  readonly sent: Buffer[];
+  readonly answers: Buffer[];
+  signedIn: boolean;
+  /** How many answers are still to come. */
+  waiting: number;
 }
 
 export async function farDatabase(url: string) {
   const near = new URL(url);
-  let trips = 0;
+  const links = new Set<Link>();
+  let trips = 0, asks = 0;
+  function leave() {
+    const all = [...links];
+    if (all.some((link) => !link.signedIn || link.waiting > 0)) return;
+    const asking = all.filter(({ sent }) => sent.length > 0).map((link) => ({ link, message: Buffer.concat(link.sent.splice(0)) }));
+    // Sync and Query ask Postgres to finish; ReadyForQuery says it has.
+    for (const { link, message } of asking) link.waiting = counted(message, "SQ");
+    if (asking.some(({ link }) => link.waiting > 0)) trips++;
+    for (const { link, message } of asking) link.database.write(message);
+  }
+  function whenQuiet(ask = ++asks, rounds = QUIET_ROUNDS) {
+    if (ask !== asks) return;
+    if (rounds === 0) leave();
+    else setImmediate(whenQuiet, ask, rounds - 1);
+  }
   const server = createServer((app) => {
     const database = connect(Number(near.port || 5432), near.hostname);
-    // Sync and Query ask Postgres to finish; ReadyForQuery says it has. Signing in comes first and is passed on as it is.
-    const asked = counter("SQ"), finished = counter("Z");
-    const sent: Buffer[] = [], answers: Buffer[] = [];
-    let signedIn = false, waiting = 0;
-    let asks = 0;
-    function leave() {
-      if (waiting > 0 || sent.length === 0) return;
-      const all = Buffer.concat(sent.splice(0));
-      waiting = asked(all);
-      if (waiting > 0) trips++;
-      database.write(all);
-    }
-    function whenQuiet(ask: number, rounds = QUIET_ROUNDS) {
-      if (ask !== asks) return;
-      if (rounds === 0) leave();
-      else setImmediate(whenQuiet, ask, rounds - 1);
-    }
+    const link: Link = { app, database, sent: [], answers: [], signedIn: false, waiting: 0 };
+    links.add(link);
+    let rest = Buffer.alloc(0);
     for (const socket of [app, database]) socket.setNoDelay().on("error", () => { app.destroy(); database.destroy(); });
+    // Signing in comes first and is passed on as it is.
     app.on("data", (chunk: Buffer) => {
-      if (!signedIn) return void database.write(chunk);
-      sent.push(chunk);
-      whenQuiet(++asks);
+      if (!link.signedIn) return void database.write(chunk);
+      link.sent.push(chunk);
+      whenQuiet();
     });
     database.on("data", (chunk: Buffer) => {
-      const done = finished(chunk);
-      if (!signedIn) {
-        signedIn = done > 0;
-        return void app.write(chunk);
+      rest = Buffer.concat([rest, chunk]);
+      const whole = wholeMessages(rest), done = counted(rest.subarray(0, whole), "Z");
+      rest = rest.subarray(whole);
+      if (!link.signedIn) {
+        link.signedIn = done > 0;
+        app.write(chunk);
+        return whenQuiet();
       }
-      answers.push(chunk);
-      waiting -= done;
-      if (waiting > 0) return;
-      if (app.writable) app.write(Buffer.concat(answers.splice(0)));
-      leave();
+      link.answers.push(chunk);
+      link.waiting -= done;
+      if ([...links].some(({ waiting }) => waiting > 0)) return;
+      for (const { app, answers } of links) if (answers.length > 0 && app.writable) app.write(Buffer.concat(answers.splice(0)));
+      whenQuiet();
     });
-    app.on("close", () => { asks++; database.end(Buffer.concat(sent.splice(0))); });
+    app.on("close", () => { links.delete(link); database.end(Buffer.concat(link.sent.splice(0))); whenQuiet(); });
     database.on("close", () => app.destroy());
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));

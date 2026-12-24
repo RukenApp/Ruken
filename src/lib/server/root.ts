@@ -3,9 +3,9 @@
 // build its own. SvelteKit 3 hands a Worker's bindings to no hook (there is no `platform.env`): they belong to the
 // running request and are read from Cloudflare's own module.
 import { env as platformEnv, waitUntil } from "cloudflare:workers";
+import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "./generated/prisma/client.ts";
-import { createSharedClient, prisma } from "./db.ts";
-import { openConnection } from "./pool.ts";
+import { createSharedClient, poolOptions, prisma } from "./db.ts";
 
 import { r2FileStore, type R2Bucket } from "../files/r2-store.ts";
 import { RATE_LIMIT_ROWS_KEPT_MS, type RateLimitRule } from "./rate-limit.ts";
@@ -161,7 +161,7 @@ let workerClient: PrismaClient | undefined;
 
 function sharedClient(): PrismaClient {
   workerClient ??= createSharedClient(
-    () => openConnection((platformEnv as Env).HYPERDRIVE.connectionString),
+    () => new PrismaPg(poolOptions((platformEnv as Env).HYPERDRIVE.connectionString)).connect(),
     PrismaClient,
   );
   return workerClient;

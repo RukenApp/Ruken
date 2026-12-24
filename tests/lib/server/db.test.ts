@@ -138,10 +138,10 @@ describe("the request's database", () => {
     expect(await closing()).toEqual([undefined]);
   });
 
-  it("gives up opening a connection at the wait budget, one connection per request", () => {
+  it("gives up opening a connection at the wait budget, at most five connections per request", () => {
     expect(poolOptions("postgres://db")).toEqual({
       connectionString: "postgres://db",
-      max: 1,
+      max: 5,
       connectionTimeoutMillis: WAIT_BUDGET_MS,
     });
   });

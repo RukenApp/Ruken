@@ -38,7 +38,7 @@ export const decideRefund: PressRun = async (access, { payment, reason, step, ..
   if (refunds.name === "off") throw new GameError(w.off, 409);
   const answer = await keyed(request, async id => {
     const receipt = { userId, id, kind, fingerprint: await fingerprint(kind, { about, payment, reason: code, step: read }) };
-    // Read before the transaction, which holds the request's one connection.
+    // Read before the transaction, which holds a connection of its own.
     const paid = (await refunds.payments(about)).find(one => one.id === payment);
     return refundPayment(receipt, staff, { about, step: read, paid, code, why: w.reasons[code] }, refunds, refuse);
   });

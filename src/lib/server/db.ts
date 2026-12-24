@@ -1,9 +1,9 @@
 // The request's database, ported from V1 (fc1b05c, src/lib/server/db.ts). One Prisma client serves the whole Worker,
-// and each request gets a connection of its own, opened by its first query and closed when the request ends.
+// and each request gets a few connections of its own, opened as its queries need them and closed when the request ends.
 //
 // Why one client and not one per request: every Prisma client that starts leaves 1.4 to 2.8 MB behind in a Worker
 // (`$disconnect()` does not give it back), which filled V1's Worker and made workerd abort after about 1,000 requests.
-// Why a connection per request: a Worker does not let one request use a connection another request opened. Why it is
+// Why each request has its own: a Worker does not let one request use a connection another request opened. Why they are
 // closed once the request ends: a request that ends, fails or whose person has gone leaves no connection open behind it.
 // The close runs after the answer has gone (the Worker's waitUntil), so a database that hangs never holds the answer.
 //
@@ -16,7 +16,7 @@ import { WAIT_BUDGET_MS } from "../machines/budget.ts";
 
 export type { PrismaClient };
 
-/** What one request holds: its own connection, which Prisma's `pg` adapter hands out. */
+/** What one request holds: its own small pool of connections, which Prisma's `pg` adapter hands out as one. */
 export type RequestConnection = Awaited<ReturnType<PrismaPg["connect"]>>;
 
 /** The calls Prisma's client makes of an adapter, answered by whichever connection the running request opened. */
@@ -26,11 +26,13 @@ type RequestScopedAdapter = Pick<
 >;
 
 /**
- * How a request's `pg` pool is set up: one connection (Hyperdrive pools the real ones in front of Neon), and opening it
- * gives up at the wait budget, since `pg` on its own waits for ever on a database that takes the connection and is silent.
+ * How a request's `pg` pool is set up. A connection answers one query at a time, so what a page asks side by side goes
+ * over up to five, the number Cloudflare's Hyperdrive examples use. They are cheap: Hyperdrive pools the real ones in
+ * front of Neon. Opening one gives up at the wait budget, since `pg` on its own waits for ever on a database that takes
+ * the connection and is silent.
  */
 export function poolOptions(connectionString: string) {
-  return { connectionString, max: 1, connectionTimeoutMillis: WAIT_BUDGET_MS };
+  return { connectionString, max: 5, connectionTimeoutMillis: WAIT_BUDGET_MS };
 }
 
 const OUTSIDE_A_REQUEST = "The database is only reachable inside a request.";

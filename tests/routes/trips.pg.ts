@@ -1,13 +1,13 @@
 // How many times a page goes to the database and back. Trips add up: a page that asks one thing at a time is slow for
 // everybody and slower the further away the database is. The limits here are what the pages make now.
 import { afterAll, beforeAll, expect, mock, test } from "bun:test";
+import { PrismaPg } from "@prisma/adapter-pg";
 import { makeSignature } from "better-auth/crypto";
 import { seed } from "../../scripts/seed-preview.ts";
 import { accountsOf, cookiePolicy } from "../../src/features/accounts/accounts.ts";
 import { readConsent } from "../../src/features/shell/consent.ts";
 import { staffOf } from "../../src/features/staff/staff.ts";
-import { createSharedClient, databasePerRequest } from "../../src/lib/server/db.ts";
-import { openConnection } from "../../src/lib/server/pool.ts";
+import { createSharedClient, databasePerRequest, poolOptions } from "../../src/lib/server/db.ts";
 import { load as feed } from "../../src/routes/feed/+page.server.ts";
 import { load as gameFrame } from "../../src/routes/g/[slug]/+layout.server.ts";
 import { load as gamePage } from "../../src/routes/g/[slug]/+page.server.ts";
@@ -32,7 +32,7 @@ beforeAll(async () => {
     id: token, token, userId: "seed-member-one", createdAt: new Date(now), updatedAt: new Date(now), expiresAt: new Date(now + 6e7),
   } });
   far = await farDatabase(database.url);
-  client = createSharedClient(() => openConnection(far.url), PrismaClient as never);
+  client = createSharedClient(() => new PrismaPg(poolOptions(far.url)).connect(), PrismaClient as never);
 }, 60_000);
 afterAll(async () => {
   far?.stop();
@@ -84,7 +84,7 @@ test.each([["signed out", false, 4], ["signed in", true, 14]] as const)("the fee
   expect(trips).toBe(most);
 });
 
-test.each([["signed out", false, 19], ["signed in", true, 25]] as const)("a game page, %s", async (_, signedIn, most) => {
+test.each([["signed out", false, 18], ["signed in", true, 26]] as const)("a game page, %s", async (_, signedIn, most) => {
   const { trips, answer } = await openGame(signedIn);
   expect(answer).toMatchObject({ signedIn, game: { state: "ready", slug: "test-bloom" }, reviews: { slug: "test-bloom" }, talks: { slug: "test-bloom" } });
   expect(trips).toBe(most);
