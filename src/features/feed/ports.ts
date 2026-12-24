@@ -68,7 +68,11 @@ export interface PostInfo {
   /** `handle` is null when their page isn't there for others, so the name is words and no link. */
   creator: { name: string; handle: string | null; photo: string | null; following: boolean; mine: boolean };
   /** Null for a clip. `channel` is its name at the place, or null once that was unlinked. `endedAt` is null while it is live. */
-  stream: { place: "twitch" | "kick"; channel: string | null; live: boolean; watching: number | null; endedAt: string | null } | null;
+  stream: {
+    place: "twitch" | "kick"; channel: string | null; live: boolean; watching: number | null; endedAt: string | null;
+    endedAgoMs?: number;
+    pages?: { channel: string; frame: string | null };
+  } | null;
 }
 /** A post that this person can see, before it has its game's clip beside it. `file` is null for a stream, which shows that clip. */
 export interface PostView {

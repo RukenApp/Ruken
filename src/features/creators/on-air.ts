@@ -2,8 +2,7 @@ import { systemClock, type Clock } from "../../lib/clock.ts";
 import { provenSession } from "../play/play.ts";
 import { streamsOf } from "./adapters.ts";
 import { gate } from "./gates.ts";
-import { notBuilt } from "./not-built.ts";
-import type { Live, Place, SeenPost, Streams } from "./ports.ts";
+import type { Live, Place, PostCard, Streams } from "./ports.ts";
 import type { ChannelAnswer } from "./states.ts";
 import { askNow, applyAnswer } from "./store/on-air.ts";
 
@@ -30,5 +29,8 @@ export async function onAir(root: Parameters<typeof streamsOf>[0], userId: strin
   for (const result of answers) if (await applyAnswer(playing, result, clock)) showing = true;
   return showing ? "live" : "not-live";
 }
-/** Whether a stream that somebody can see is still live, and how many watch it. Unit B10. */
-export const isLive: (seen: SeenPost, clock?: Clock) => Promise<{ live: boolean; watching: number | null }> = notBuilt;
+/** Use the same visibility decision and clock as the card, without a second read or a call to the place. */
+export function isLive({ seen, about }: PostCard) {
+  if (seen.hidden || !("place" in about) || (seen.state !== "live" && seen.state !== "ended")) return null;
+  return { live: seen.state === "live", watching: seen.state === "live" ? about.watching : null };
+}

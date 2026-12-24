@@ -1,4 +1,4 @@
-<!-- Xbox Game Pass, game.html#ruken.fans. Live streams will go before these clips. -->
+<!-- Xbox Game Pass, game.html#ruken.fans. -->
 <script lang="ts">
   import { resolve } from "$app/paths";
   import Tile from "../../lib/ui/Tile.svelte";
@@ -6,18 +6,31 @@
   import Icon from "../../lib/ui/Icon.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickCreatorsWords } from "../../lib/words/creators/index.ts";
+  import { shortCount } from "../../lib/words/short.ts";
   import type { GameFans } from "./ports.ts";
 
-  let { fans, visit }: { fans: GameFans; visit: (path: string) => void } = $props();
-  const { game: w, feed } = pickCreatorsWords(getWords().locale);
-  const state = $derived(!fans.on ? "off-maker" : fans.clips.length ? "some" : "empty");
+  let { fans, visit, languages, poster }: {
+    fans: GameFans; visit: (path: string) => void; languages?: readonly string[]; poster?: string;
+  } = $props();
+  const words = getWords();
+  const creators = $derived(pickCreatorsWords(languages ?? words.locale));
+  const { game: w, feed } = $derived(creators);
+  const counts = $derived(shortCount(creators.locale));
+  const state = $derived(!fans.on ? "off-maker" : fans.live?.length ? "live" : fans.clips.length ? "some" : "empty");
 </script>
 
 <div data-fans={state} data-state={state}>
   <Tile title={w.title[fans.kind]}>
     {#if fans.on}
-      {#if fans.clips.length}
+      {#if fans.live?.length || fans.clips.length}
         <div class="strip">
+          {#each fans.live ?? [] as stream (stream.post)}
+            {@const line = stream.watching === null ? creators.places[stream.place] : feed.watching(counts(stream.watching))}
+            <GameTile name={stream.name} maker={line} mark={{ kind: "live", word: feed.live }}
+              onclick={() => visit(resolve("/c/[post=id]", { post: stream.post }))}>
+              {#snippet picture()}{#if poster}<img loading="lazy" src={poster} alt="" />{/if}{/snippet}
+            </GameTile>
+          {/each}
           {#each fans.clips as clip (clip.post)}
             <GameTile name={clip.name} maker={feed.fanClip} onclick={() => visit(resolve("/c/[post=id]", { post: clip.post }))}>
               {#snippet picture()}<img loading="lazy" src={clip.poster} alt="" />{/snippet}
@@ -25,7 +38,7 @@
           {/each}
         </div>
       {:else}
-        <div class="empty"><b>{w.none}</b>{#if !fans.mine}<span>{w.first}</span>{/if}</div>
+        <div class="empty"><b>{fans.kind === "streams" ? w.noStreams : w.none}</b>{#if !fans.mine && fans.kind !== "streams"}<span>{w.first}</span>{/if}</div>
       {/if}
     {/if}
     {#snippet actions()}
@@ -46,6 +59,10 @@
 <style>
   .strip { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 2 * var(--space-3)) / 3); overflow-x: auto; gap: var(--space-3); padding: var(--space-2); margin: calc(-1 * var(--space-2)); scroll-snap-type: x proximity; }
   .strip :global(.game) { scroll-snap-align: start; min-width: 0; }
+  .strip :global(.game[data-state="live"]) { min-height: calc(2 * var(--target-big)); }
+  .strip :global(.game .mark.live) { color: var(--pg-bg); background: var(--pg-text); }
+  .strip :global(.game .words) { background: var(--pg-bg); color: var(--pg-text); padding: var(--space-1) var(--space-2); border-radius: var(--radius-chip); text-shadow: none; }
+  .strip :global(.game .words span) { color: inherit; }
   .strip :global(.words > *) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .empty { display: grid; gap: var(--space-1); justify-items: center; padding: var(--space-5); }
   .maker, a { display: flex; gap: var(--space-2); align-items: center; justify-content: space-between; }

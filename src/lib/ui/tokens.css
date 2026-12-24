@@ -10,6 +10,8 @@
 @font-face { font-family: "Schibsted Grotesk"; font-weight: 600; font-display: swap; src: url("./fonts/schibsted-grotesk-latin-600-normal.woff2") format("woff2"); }
 
 :root {
+  --stream-width: 400px;
+  --stream-height: 300px;
   color-scheme: dark;
 
   /* Colour: Deep Slate Green, Dusky Green, Black, White, Glaucous Green, Blue, Pale King's Blue, Scarlet, Lilac. */

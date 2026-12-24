@@ -9,7 +9,7 @@ import type { PageServerLoad } from "./$types";
 export const load: PageServerLoad = async ({ locals, params, url, parent, setHeaders, cookies }) => {
   setHeaders({ "cache-control": "private, no-store" });
   const { languages } = await parent();
-  const reader = gate(locals.root, "uploads") ? fileReader(locals, cookies) : undefined;
+  const reader = (gate(locals.root, "uploads") || gate(locals.root, "streams")) ? fileReader(locals, cookies) : undefined;
   const profile = await makerPage(params.handle.slice(1), locals.viewer, undefined, undefined, languages, reportsOpen(locals.root), reader);
   if (!profile) error(404);
   if (profile.noindex) setHeaders({ "x-robots-tag": "noindex" });

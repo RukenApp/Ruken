@@ -24,6 +24,7 @@
   import FollowsCard from "./FollowsCard.svelte";
   import RefusedPicture from "./RefusedPicture.svelte";
   import TakenDown from "./TakenDown.svelte";
+  import Channels from "./Channels.svelte";
   import PersonTabs from "./PersonTabs.svelte";
   import { pickPeopleWords } from "../../lib/words/people/index.ts";
   import { pickProfileWords } from "../../lib/words/profiles/index.ts";
@@ -120,6 +121,8 @@
     {@const muted = profile.relation === "muted"}
     {@const firstTabs = profile.sections.findIndex(section => section === "reposts" || section === "reviews")}
     {@const fanClips = profile.privacy !== "friends" ? profile.fanClips : undefined}
+    {@const channels = !blocked && !muted && profile.privacy !== "friends" ? profile.channels : undefined}
+    {@const creatorTabs = (fanClips ? "clips" : "") + (channels ? "streams" : "")}
     <main class="maker rk-solid" data-themed={!!profile.look} inert={!!sheet || !!list}>
       <header>
         <IconButton icon="back" label={words.common.back} onclick={() => frame?.back()} />
@@ -156,11 +159,12 @@
           {#if details.checks?.banner?.state === "held"}<div class="held" data-check="held">{@render held()}</div>{/if}
         </div>
       {/if}
-      <div class="identity">
+      <div class="identity" data-stream={channels?.[0]?.live ? "live" : undefined}>
         {#if details}<Face size="big" src={details.photo ?? undefined} name={profile.name} />{/if}
         {#if details?.checks?.photo?.state === "held"}<div data-check="held">{@render held()}</div>{/if}
         <h1>{profile.name}</h1>
         <span>@{profile.handle}</span>
+        {#if channels}<Channels {channels} {languages} summary />{/if}
         <div class="counts" bind:this={counts}>
           {#each ["followers", "following"] as const as kind (kind)}
             {#if blocked || profile.privacy === "friends"}
@@ -232,16 +236,19 @@
             {@const previous = profile.sections[index - 1]}
             {@const next = profile.sections[index + 1]}
             {#if previous !== "reposts" && previous !== "reviews"}
-              {#key index === firstTabs && !!fanClips}
+              {#key index === firstTabs && creatorTabs}
                 <PersonTabs {languages} {handle} name={profile.name} copy={people.page} initial={tab} {read}
+                  channels={index === firstTabs ? channels : undefined} own={profile.own}
                   fanClips={index === firstTabs ? fanClips : undefined}
                   tabs={next === "reposts" || next === "reviews" ? [section, next] : [section]} />
               {/key}
             {/if}
           {/if}
         {/each}
-        {#if firstTabs === -1 && fanClips}
-          <PersonTabs {languages} {handle} name={profile.name} copy={people.page} {fanClips} tabs={[]} />
+        {#if firstTabs === -1 && (fanClips || channels)}
+          {#key creatorTabs}
+            <PersonTabs {languages} {handle} name={profile.name} copy={people.page} {fanClips} {channels} own={profile.own} tabs={[]} />
+          {/key}
         {/if}
       {/if}
       {#if !profile.own}
@@ -298,6 +305,10 @@
   .banner { position: relative; width: min(100%, var(--reading-width)); aspect-ratio: 3; }
   .banner img { width: 100%; height: 100%; object-fit: cover; border-radius: var(--radius-box); }
   .held { position: absolute; top: var(--space-3); right: var(--space-3); }
+  .identity[data-stream="live"] :global(.face) {
+    box-shadow: 0 0 0 var(--space-1) var(--pg-bg), 0 0 0 var(--space-2) var(--pg-text), 0 0 0 var(--space-3) var(--pg-bg);
+    margin: var(--space-2);
+  }
   .banner + .identity { margin-top: calc(-1 * var(--face) - var(--space-5)); position: relative; }
   .identity { display: grid; justify-items: center; text-align: center; gap: var(--space-2); max-width: var(--card-width-tablet); }
   h1 { margin: 0; font: var(--pg-title-weight) var(--title-lg) / var(--line-tight) var(--pg-font); }

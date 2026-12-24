@@ -211,7 +211,7 @@
         {#if fans}
           {@const tile = fans}
           {#await import("../../../features/creators/creators.browser.ts") then cards}
-            <div class="fans"><cards.FanTile fans={tile} {visit} /></div>
+            <div class="fans"><cards.FanTile fans={tile} {visit} languages={data.languages} poster={data.game.state === "ready" ? data.game.media[0]?.poster : undefined} /></div>
           {:catch}<!-- The rest of the page stays usable. -->{/await}
         {/if}
       {/snippet}

@@ -15,11 +15,14 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickCreatorsWords } from "../../lib/words/creators/index.ts";
   import type { PeopleWordsShape } from "../../lib/words/people/index.ts";
-  import type { FanClips, PersonItem, PersonTab, PersonList } from "./ports.ts";
+  import type { FanClips, ProfileChannel, PersonItem, PersonTab, PersonList } from "./ports.ts";
+  import Channels from "./Channels.svelte";
   import ClipGrid from "./ClipGrid.svelte";
 
-  let { handle, name, copy, tabs, initial, fanClips, languages, read = request }: {
+  let { handle, name, copy, tabs, initial, fanClips, channels, own = false, languages, read = request }: {
     fanClips?: FanClips;
+    channels?: ProfileChannel[];
+    own?: boolean;
     languages?: readonly string[];
     tabs: PersonTab[]; handle: string; name: string; copy: PeopleWordsShape["page"]; initial?: PersonTab;
     read?: (tab: PersonTab, offset: number) => Promise<PersonList>;
@@ -56,9 +59,11 @@
 
   const lists = { reposts: list("reposts"), reviews: list("reviews") };
   const words = getWords();
-  const creators = $derived(fanClips && pickCreatorsWords(languages ?? words.locale));
+  const creators = $derived((fanClips || channels) && pickCreatorsWords(languages ?? words.locale));
   const choices = $derived([
-    ...creators ? [{ value: "clips", label: creators.profile.clips }] : [],
+    ...fanClips && creators ? [{ value: "clips", label: creators.profile.clips }] : [],
+    ...channels && creators ? [{ value: "streams", label: creators.profile.streams,
+      ...channels[0]?.live ? { unseen: true, ariaLabel: creators.profile.streams + ", " + creators.feed.liveNow } : {} }] : [],
     ...tabs.map(value => ({ value, label: copy[value] })),
   ]);
   // svelte-ignore state_referenced_locally
@@ -68,11 +73,16 @@
   });
 </script>
 
-<section class="person" class:with-clips={!!fanClips}>
+<section class="person" class:with-clips={!!fanClips || !!channels}>
   <Tabs manual label={name} bind:value tabs={choices} />
   {#if fanClips && creators}
     <div hidden={value !== "clips"} data-person-tab="clips" data-state="ready">
       {#if value === "clips"}<ClipGrid {fanClips} {languages} />{/if}
+    </div>
+  {/if}
+  {#if channels}
+    <div hidden={value !== "streams"} data-person-tab="streams" data-state="ready">
+      {#if value === "streams"}<Channels {channels} {languages} {own} />{/if}
     </div>
   {/if}
   {#each tabs as tab (tab)}

@@ -14,11 +14,32 @@ async function open(page: Page, name: string) {
 }
 
 for (const { viewport } of Object.values(LAYOUTS)) {
-  for (const name of ["fan clips", "fan clips own"]) {
+  for (const name of ["fan clips", "fan clips own", "fan clips own Wada", "streams linked", "streams own"]) {
     test(`${name} accessibility and pad at ${viewport.width}x${viewport.height}`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await plugInPad(page);
       await open(page, name);
+      await checkAxe(page);
+      await padReachesEverything(page);
+    });
+  }
+
+  for (const story of ["streams live", "streams live Wada"]) {
+    test(`${story} at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await plugInPad(page);
+      await open(page, story);
+      await expect(page.locator('.identity[data-stream="live"] .face')).toBeVisible();
+      await expect(page.locator('[data-channel="linked"]')).toHaveCount(2);
+      await page.getByRole("tab", { name: "Fan clips" }).focus();
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("tab", { name: /Streams.*Live now/ })).toHaveAttribute("aria-selected", "true");
+      const panel = page.locator('[data-person-tab="streams"]');
+      await expect(panel).toBeVisible();
+      await expect(panel.getByRole("link").first()).toHaveAttribute("href", /^\/c\/live/);
+      await expect(panel.getByRole("link").first()).toContainText("Playing Moss Runner");
+      await expect(panel.getByRole("link").last()).toHaveAttribute("href", /twitch\/rosaplays/);
       await checkAxe(page);
       await padReachesEverything(page);
     });
@@ -51,6 +72,8 @@ for (const { viewport } of Object.values(LAYOUTS)) {
     }
     await open(page, "teen visitor");
     await expect(tab).toHaveCount(0);
+    await expect(page.getByRole("tab", { name: /Streams/ })).toHaveCount(0);
+    await expect(page.locator("[data-stream], [data-channel]")).toHaveCount(0);
     await expect(panel).toHaveCount(0);
     await expect(page.locator('a[href^="/c/"]')).toHaveCount(0);
   });

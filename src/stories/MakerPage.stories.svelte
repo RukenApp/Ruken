@@ -38,6 +38,13 @@
     id: ("clip" + i).padEnd(24, "x"), name, poster: i % 2 ? poster : shot, state: null, watched: [2310, 840, 1100, 310][i]!,
   }));
   const creator: MakerPage = { ...member, fanClips: { own: false, canPost: false, clips } };
+  const linked: NonNullable<MakerPage["channels"]> = [
+    { place: "kick", name: "rosaplays", href: "https://example.test/kick/rosaplays", live: null },
+    { place: "twitch", name: "rosaplays", href: "https://example.test/twitch/rosaplays", live: null },
+  ];
+  const streaming: MakerPage = { ...creator, channels: [
+    { ...linked[0]!, live: { post: "live".padEnd(24, "x"), game: "Moss Runner" } }, linked[1]!,
+  ] };
   const mine: MakerPage = { ...member, own: true, relation: "self", fanClips: { own: true, canPost: true, clips: [
     { ...clips[0]!, state: "shown" }, { ...clips[1]!, state: "waiting", poster: null },
     { ...clips[2]!, state: "checking", poster: null }, { ...clips[3]!, state: "hidden" },
@@ -124,6 +131,10 @@
 <Story asChild name="player friend long"><MakerPageScreen profile={friend(true)} following read={ready} /></Story>
 <Story asChild name="fan clips"><MakerPageScreen profile={creator} read={ready} /></Story>
 <Story asChild name="fan clips own"><MakerPageScreen profile={mine} read={ready} /></Story>
+<Story asChild name="streams live"><MakerPageScreen profile={streaming} read={ready} /></Story>
+<Story asChild name="streams live Wada"><PageColours {look}><MakerPageScreen profile={{ ...streaming, look }} read={ready} /></PageColours></Story>
+<Story asChild name="streams linked"><MakerPageScreen profile={{ ...member, channels: linked }} read={ready} /></Story>
+<Story asChild name="streams own"><MakerPageScreen profile={{ ...mine, fanClips: undefined, channels: linked }} read={ready} /></Story>
 <Story asChild name="fan clips own Wada"><PageColours {look}><MakerPageScreen profile={{ ...mine, look }} read={ready} /></PageColours></Story>
 <Story asChild name="fan clips friend"><MakerPageScreen profile={{ ...creator, relation: "friend", details: null }} following read={ready} /></Story>
 <Story asChild name="fan clips only"><MakerPageScreen profile={{ ...creator, sections: [] }} /></Story>

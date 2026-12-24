@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { countScript, FEED_SCRIPT_LIMIT } from "../../support/first-load.ts";
 import { PAD, plugInPad, pressPad } from "../../support/pad.ts";
-import { openApp } from "../../support/phone.ts";
+import { LAYOUTS, openApp } from "../../support/phone.ts";
+import { checkAxe } from "../inbox/check-page.ts";
 import { pageHasSettled, waitForState } from "../../support/wait.ts";
 
 const id = "c00000000000000000000001";
@@ -14,7 +15,7 @@ async function move(page: Page, to: number) {
 }
 
 // Keep this synthetic post out of other journeys' feeds. Use the same playable media as the current game.
-async function waiting(page: Page, held?: Promise<void>) {
+async function waiting(page: Page, held?: Promise<void>, place?: "twitch" | "kick") {
   let questions = 0;
   await page.route("**/api/feed/posts?*", async route => {
     questions++;
@@ -25,7 +26,11 @@ async function waiting(page: Page, held?: Promise<void>) {
       oneLine: "", wide: source, upright: source, friends: { faces: [], more: 0 },
       maker: { name: "Pixel", handle: "pixel", listed: true, following: false, mine: false, photo: null },
       marks: { liked: false, saved: false, reposted: false, likes: 0, saves: 0, reposts: 0 },
-      post: { id: post, kind: "clip", says: "No hits", stream: null, creator: { name: "Rosa", handle: "test-player-one", photo: null, following: false, mine: false } },
+      post: { id: post, kind: place ? "stream" : "clip", says: place ? "Only on the stream card" : "No hits",
+        stream: place ? { place, channel: "rosa", live: true, watching: 1234, endedAt: null,
+          pages: { channel: "/studio/creator/streams/fake/channel?place=" + place + "&name=rosa",
+            frame: place === "twitch" ? "/studio/creator/streams/fake/player?place=twitch&name=rosa" : null } } : null,
+        creator: { name: "Rosa", handle: "test-player-one", photo: null, following: false, mine: false } },
     });
     await held;
     const posts = [card(games[4]!, id), card(games[5] ?? games[4]!, id)];
@@ -33,6 +38,129 @@ async function waiting(page: Page, held?: Promise<void>) {
   });
   return () => questions;
 }
+
+async function streamCard(page: Page, place: "twitch" | "kick") {
+  const requests: string[] = [], questions = await waiting(page, undefined, place);
+  let origin: string | undefined;
+  page.on("request", request => {
+    const url = new URL(request.url());
+    if (request.isNavigationRequest()) origin ??= url.origin;
+    if (/^https?:$/.test(url.protocol) && (url.origin !== origin ||
+      url.pathname.includes("/streams/fake/") || url.pathname.includes("/creators/stream/"))) requests.push(url.pathname);
+  });
+  await openApp(page);
+  await waitForState(current(page).locator(".clip"), "playing");
+  expect(questions()).toBe(0);
+  await move(page, 1);
+  await expect(rows(page).nth(5)).toHaveAttribute("data-id", "post." + id);
+  for (let i = 2; i <= 5; i++) await move(page, i);
+  await expect(page.locator(".info")).toContainText("1.2k watching");
+  await expect(page.locator(".info .live")).toHaveAccessibleName("Live now, 1.2k watching");
+  await expect(page.locator(".info")).toContainText("Only on the stream card");
+  expect(requests).toEqual([]);
+  return requests;
+}
+
+test("Watch here asks first and covers nothing", async ({ page }) => {
+  await plugInPad(page);
+  const requests = await streamCard(page, "twitch");
+  await page.route("**/api/creators/stream/" + id, route => route.fulfill({ json: { live: true, watching: 43 } }));
+  const watch = page.getByRole("button", { name: "Watch here" }), dialog = page.locator("[data-stream-viewer]");
+  await watch.press("Enter");
+  if (page.viewportSize()!.width < 400) {
+    await waitForState(dialog, "narrow");
+    await expect(dialog.getByRole("link", { name: "Watch on Twitch" })).toBeVisible();
+    await page.setViewportSize(LAYOUTS.sideways.viewport);
+  }
+  await waitForState(dialog, "ask");
+  await expect(dialog).toContainText("may keep cookies");
+  await expect(dialog).not.toContainText("Only on the stream card");
+  expect(requests).toEqual([]);
+  await dialog.getByRole("button", { name: "Watch here" }).press("Enter");
+  await waitForState(dialog, "playing");
+  expect(requests).toEqual(["/api/creators/stream/" + id, "/studio/creator/streams/fake/player"]);
+  await expect(dialog.frameLocator("iframe").locator("script")).toHaveCount(0);
+  for (const viewport of [{ width: 568, height: 320 }, { width: 500, height: 280 }]) {
+    await page.setViewportSize(viewport);
+    await waitForState(dialog, "narrow");
+    await expect(dialog).toHaveAttribute("data-stream", "too-narrow");
+    await expect(dialog.locator("iframe")).toHaveCount(0);
+    await expect(dialog.getByRole("link", { name: "Watch on Twitch" })).toBeInViewport();
+    await expect(dialog.getByRole("status")).toBeInViewport();
+    expect(await dialog.evaluate(el => el.scrollHeight - innerHeight)).toBeLessThanOrEqual(1);
+  }
+  for (const viewport of [LAYOUTS.phone.viewport, { width: 640, height: 360 }, { width: 400, height: 720 },
+    LAYOUTS.tablet.viewport, LAYOUTS.sideways.viewport, LAYOUTS.computer.viewport]) {
+    await page.setViewportSize(viewport);
+    if (viewport.width < 400) {
+      await waitForState(dialog, "narrow");
+      await expect(dialog.locator("iframe")).toHaveCount(0);
+      continue;
+    }
+    await waitForState(dialog, "playing");
+    await pageHasSettled(page);
+    expect(await dialog.locator("iframe").evaluate(frame => {
+      const box = frame.getBoundingClientRect();
+      if (box.width < 400 || box.height < 300 || box.left < 0 || box.right > innerWidth || box.top < 0 || box.bottom > innerHeight) return false;
+      for (const x of [box.left + 1, box.x + box.width / 2, box.right - 1])
+        for (const y of [box.top + 1, box.y + box.height / 2, box.bottom - 1])
+          if (document.elementFromPoint(x, y) !== frame) return false;
+      return true;
+    })).toBe(true);
+    await checkAxe(page);
+  }
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(watch).toBeFocused();
+  await watch.press("Enter");
+  await waitForState(dialog, "playing");
+  await dialog.locator("iframe").focus();
+  await expect(dialog.locator("iframe")).toBeFocused();
+  await pressPad(page, PAD.b);
+  await expect(dialog).toHaveCount(0);
+  await expect(current(page)).toHaveAttribute("data-id", "post." + id);
+});
+
+test("a stream that ends says so, and a failed check can be retried", async ({ page }) => {
+  await page.clock.install();
+  await streamCard(page, "twitch");
+  await page.setViewportSize(LAYOUTS.tablet.viewport);
+  let checks = 0;
+  await page.route("**/api/creators/stream/" + id, route => {
+    checks++;
+    if (checks === 1) return route.fulfill({ status: 503 });
+    if (checks === 2) return route.fulfill({ json: { live: true, watching: 8 } });
+    return route.fulfill({ json: { live: false, watching: null } });
+  });
+  await page.getByRole("button", { name: "Watch here" }).click();
+  const dialog = page.locator("[data-stream-viewer]");
+  await waitForState(dialog, "ask");
+  await dialog.getByRole("button", { name: "Watch here" }).click();
+  await waitForState(dialog, "down");
+  await dialog.getByRole("button", { name: "Try again" }).click();
+  await waitForState(dialog, "playing");
+  await expect(dialog).toContainText("8 watching");
+  await page.clock.fastForward(60_000);
+  await waitForState(dialog, "ended");
+  expect(checks).toBe(3);
+  await expect(dialog).toContainText("Rosa's stream ended");
+  await expect(dialog.getByRole("button", { name: "Play", exact: true })).toBeVisible();
+  await expect(dialog.locator("iframe")).toHaveCount(0);
+});
+
+test("Kick opens only its local channel, never a player", async ({ page }) => {
+  await streamCard(page, "kick");
+  const link = page.getByRole("link", { name: "Watch on Kick" });
+  await expect(link).toHaveAttribute("rel", /noreferrer/);
+  const popup = page.waitForEvent("popup");
+  await link.click();
+  const channel = await popup;
+  await waitForState(channel.locator("html"), "live");
+  await expect(channel.locator("script, iframe")).toHaveCount(0);
+  await expect(channel.locator("main")).toContainText("Kick");
+  await channel.close();
+  await expect(page.locator("[data-stream-viewer]")).toHaveCount(0);
+});
 
 test("no creator script or question before moving, then one fan clip after five games", async ({ page }) => {
   await plugInPad(page);
@@ -70,6 +198,19 @@ test("no creator script or question before moving, then one fan clip after five 
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByRole("dialog").locator(".copy").click();
   await expect(page.locator("body")).toHaveAttribute("data-copied", new URL("/c/" + id, page.url()).href);
+});
+
+test("Back restores the stream card without its old title or audience", async ({ page }) => {
+  await streamCard(page, "twitch");
+  const link = page.locator(".info .who a");
+  const address = await link.evaluate((a: HTMLAnchorElement) => a.href);
+  await link.press("Enter");
+  await expect(page).toHaveURL(address);
+  await page.goBack();
+  const info = page.locator(".info");
+  await expect(info).toHaveAttribute("data-post", id);
+  await expect(info).not.toContainText("Only on the stream card");
+  await expect(info).not.toContainText("1.2k watching");
 });
 
 test("Enter follows the creator link and Back restores the fan clip", async ({ page }) => {
