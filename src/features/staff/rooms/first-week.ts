@@ -27,8 +27,8 @@ async function practiceOf({ id, job, ticks }: Pick<Standing, "id" | "job" | "tic
 export async function weekRoom(access: Access, id: string): Promise<WeekView> {
   const person = await personRoom(access, id), found = (await teamMember(id))!;
   const { answers, score } = await practiceOf(found), calls = person.firstWeek ? await callsOf(id) : [];
-  const lines = await roomLines(calls.map(({ line }) => line)), cases = await casesOf(calls.map(({ line }) => line), !person.own && may(access.staff.job, access.staff.ticks, "look_up"));
-  const past = person.own ? [] : await linesCalled(answers.map(({ caseRef }) => caseRef)), abouts = await roomLines(past);
+  const lines = await roomLines(calls.map(({ line }) => line), access), cases = await casesOf(calls.map(({ line }) => line), !person.own && may(access.staff.job, access.staff.ticks, "look_up"));
+  const past = person.own ? [] : await linesCalled(answers.map(({ caseRef }) => caseRef)), abouts = await roomLines(past, access);
   // Whoever looks over a call sees what it was about. The person's own page never repeats it, and nor does one already looked over.
   const { staff } = access, looks = person.firstWeek && !person.shut && may(staff.job, staff.ticks, "reports");
   const things = await thingsOf(looks ? calls.flatMap(({ line, look }) => look ? [] : [line]) : []);
@@ -89,7 +89,7 @@ export const decidePractice: PressRun = async (access, { case: id, call: asked, 
   if (kept === 404 || !past && !await stillHere(staff)) return empty(404);
   const mine = past && kept ? { call, teamCall: past.team } : (past ? await answersOf(userId) : answers).find(({ caseRef }) => caseRef === id);
   if (!mine) throw new GameError(pickStaffWords("en").shell.changed, 409);
-  const [line] = await roomLines(past ? [past.line] : await linesCalled([id]));
+  const [line] = await roomLines(past ? [past.line] : await linesCalled([id]), access);
   const answer: PracticeAnswer = { call: mine.call, team: mine.teamCall as PracticeAnswer["team"], line: line!, next: await practiceRoom(access) };
   return Response.json(answer, { status: kept ? 200 : 409 });
 };

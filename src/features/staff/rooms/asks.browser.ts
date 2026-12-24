@@ -51,7 +51,7 @@ export interface FixAsk extends Waiting { kind: "money_fix"; cents: number; fix:
 /** A payday, by the first day any of it is sent: how many people get how much. The yes sends these back, with the hash of the list. */
 export interface PaydayAsk extends Waiting { kind: "money_payday"; day: string; n: number; cents: number; hash: string }
 /** Held money to pay after all, or to give to the makers' pool, by the hold's id. The name in `about` is its game's, or its studio's when all of a month is held. `held` is null once it isn't held any more. */
-export interface HoldAsk extends Waiting { kind: "money_hold_paid" | "money_hold_fake"; hold: string; cents: number; held: { studio: string | null; /** As 2027-03. */ month: string; /** Where the plays behind it are, for someone who may open those. */ plays: string | null } & HeldBehind | null }
+export interface HoldAsk extends Waiting { kind: "money_hold_paid" | "money_hold_fake"; hold: string; cents: number; held: { studio: string | null; /** As 2027-03. */ month: string; /** Where the plays behind it are, for someone who may open those. */ plays: string | null; /** Someone closed their account since the ask, so paying it moves less than was asked for, and it can only be asked again. */ moved: boolean } & HeldBehind | null }
 /** What both the hold and the ask to end it say of the money. */
 export interface HeldBehind {
   /** What of it is of someone who closed their account. Paying the rest leaves this held. */

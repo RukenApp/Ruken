@@ -62,7 +62,7 @@
   const cloud: HeldMoneyRow = { id: "one", game: "Cloud Jump", studio: "Pixel Fern", month: "2026-11", cents: 32_000, says: "plays", note: "Fourteen new accounts that only play at night.", accounts: [], stays: 0, own: false, by: "Ava", at: "2026-12-10T17:00:00Z", until: null, ask: null, asked: false, alone: false };
   const holds = (rows: HeldMoneyRow[] = [cloud], more: Partial<HoldsView> = {}): HoldsView => ({ now, rows, can: true, two: true, pool: "2026-12", ...more });
   const letGo = (seat: AskSeat, kind: HoldAsk["kind"] = "money_hold_paid", more: Partial<HoldAsk["held"]> = {}): HoldAsk => ({ kind, id: "ask", about: { id: "", name: "Cloud Jump" }, by: seat === "own" || seat === "alone" ? "Ava" : "Noor", mine: seat === "own" || seat === "alone", why: "Those accounts are a school's computer club.", at: "2026-12-10T17:50:00Z", seat, code: true, hold: "one", cents: 32_000,
-    held: { studio: cloud.studio, month: cloud.month, plays: "/staff/money-held/plays?month=2026-11&game=jump", stays: 0, says: cloud.says, note: cloud.note, accounts: ticked, own: false, ...more } });
+    held: { studio: cloud.studio, month: cloud.month, plays: "/staff/money-held/plays?month=2026-11&game=jump", moved: false, stays: 0, says: cloud.says, note: cloud.note, accounts: ticked, own: false, ...more } });
   const club = "Those accounts are a school's computer club.", alone = holds([{ ...cloud, alone: true }], { two: false });
 
   const onvisit = async () => {};
@@ -259,6 +259,7 @@
 <Story asChild name="HeldMoney wrong numbers"><HeldMoney {onback} {onagain} view={holds()} sample={{ id: "one", end: "pay", why: club, problem: "wrong" }} /></Story>
 <Story asChild name="HeldMoney asking"><HeldMoney {onback} {onagain} view={holds()} sample={{ id: "one", end: "pay", why: club, code: "123456", saving: true }} /></Story>
 <Story asChild name="HeldMoney waits for your yes"><HeldMoney {onback} {onagain} view={holds([{ ...cloud, asked: true, ask: letGo("second") }])} /></Story>
+<Story asChild name="HeldMoney has to be asked again"><HeldMoney {onback} {onagain} view={holds([{ ...cloud, stays: 12_800, asked: true, ask: letGo("second", "money_hold_paid", { stays: 12_800, moved: true }) }])} /></Story>
 <Story asChild name="HeldMoney fake play waits for your yes"><HeldMoney {onback} {onagain} view={holds([{ ...cloud, asked: true, ask: letGo("second", "money_hold_fake") }])} /></Story>
 <Story asChild name="HeldMoney waits for someone else"><HeldMoney {onback} {onagain} view={holds([{ ...cloud, asked: true, ask: letGo("own") }])} /></Story>
 <Story asChild name="HeldMoney waits and it's your own money"><HeldMoney {onback} {onagain} view={holds([{ ...cloud, asked: true, ask: letGo("first", "money_hold_paid", { note: null, accounts: [], own: true }), note: null, own: true }])} /></Story>

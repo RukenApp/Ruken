@@ -84,6 +84,15 @@ export function may(job: StaffJob, ticks: readonly Tick[], power: Power, on?: Su
   return power !== "staff_room" || on?.job !== "owner" && (on?.job !== "lead" || job === "owner");
 }
 
+/** The powers of whoever may look at held money. */
+const LOOKS: readonly Power[] = ["money_hold", "money_move"];
+/**
+ * Whether some of this money is their own while someone else at work could look at it. Then they read nothing of who is behind it, and hold none of it. `can` is what
+ * `atWork()` answered. Someone truly alone does both, and the record says that their hold was done alone.
+ */
+export const forOthers = (can: (power: Power) => string[], userId: string, people: readonly string[]) =>
+  people.includes(userId) && LOOKS.some(power => can(power).some(one => !people.includes(one)));
+
 /** The roles the features below staff read, as rows of `StaffAssignment`. A tick adds the one its room needs there. */
 export function rolesOf(job: StaffJob, ticks: readonly Tick[] = []) {
   const roles = {

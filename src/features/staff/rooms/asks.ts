@@ -216,7 +216,7 @@ export async function holdAsks(who: Who & Pick<Access, "open">): Promise<HoldAsk
   return asks.map(({ row, ask, kind }) => {
     const hold = held.find(({ id }) => id === ask.about), studio = hold ? name(hold.studioUserId) : null, seen = hold && behind(hold);
     const plays = hold && !seen!.own && looks && (hold.gameId || hold.handle) ? "/staff/money-held/plays?" + playsQuery({ month: hold.period, ...hold.gameId ? { game: hold.gameId } : { at: hold.handle! } }) : null;
-    return { ...row, kind, about: { id: "", name: hold?.game ?? studio }, hold: ask.about, cents: Number(ask.payload.cents), held: hold ? { studio, month: hold.period, plays, stays: hold.stays, says: hold.says, ...seen! } : null };
+    return { ...row, kind, about: { id: "", name: hold?.game ?? studio }, hold: ask.about, cents: Number(ask.payload.cents), held: hold ? { studio, month: hold.period, plays, moved: kind === HOLD_ASKS.pay && Number(ask.payload.cents) !== hold.cents - hold.stays, stays: hold.stays, says: hold.says, ...seen! } : null };
   });
 }
 

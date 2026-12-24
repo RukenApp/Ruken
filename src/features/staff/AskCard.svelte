@@ -129,12 +129,12 @@
     {#if ask.kind === "money_payday" && (whole || linked)}<div><Row icon="coin" title={desk.payday.title(dayOf(ask.day, locale))} href="/staff/money/payday" /></div>{/if}
     {#if ask.kind === "money_hold_paid" || ask.kind === "money_hold_fake"}
       {#if ask.held}
-        {@const { studio, month, note, says, accounts, own, stays, plays } = ask.held}
+        {@const { studio, month, note, says, accounts, own, stays, plays, moved } = ask.held}
         <p>{studio ?? words.shell.left} · {monthOf(month + "-15", locale)}</p>
         {#if note}<p>{desk.hold.noted(note)}</p>{/if}
         <p class="hint">{desk.hold.reads(reasons[says])}</p>
         {#if own}<p>{desk.hold.own}</p>{:else}<HeldAccounts {accounts} />{/if}
-        {#if stays && ask.kind === "money_hold_paid"}<p>{desk.hold.stays(dollars(stays, locale))}</p>{/if}
+        {#if moved}<p>{desk.two.moved}</p>{:else if stays && ask.kind === "money_hold_paid"}<p>{desk.hold.stays(dollars(stays, locale))}</p>{/if}
         {#if plays}<div><Row icon="search" title={desk.plays.open} href={plays} /></div>{/if}
       {/if}
       {#if whole || linked}<div><Row icon="lock" title={desk.hold.title} href="/staff/money-held" /></div>{/if}
@@ -142,7 +142,8 @@
     <p class="hint">{seat}</p>
     {#if linked && ask.about.id}<div><Row icon="you" title={words.safety.open} href={accountAddress(ask.about.id)} /></div>{/if}
     {#if decides}
-      <Button wide variant={strong} data-answer="yes" onclick={() => answer = "yes"}>{k.yes}</Button>
+      <!-- Nobody can say yes to a hold that moved since: it has to be asked again. -->
+      {#if !("held" in ask && ask.held?.moved)}<Button wide variant={strong} data-answer="yes" onclick={() => answer = "yes"}>{k.yes}</Button>{/if}
       {#if !ask.mine}<Button wide variant="quiet" data-answer="no" onclick={() => answer = "no"}>{k.no}</Button>{/if}
     {/if}
     {#if ask.mine}<Button wide variant="quiet" data-answer="take-back" onclick={() => answer = "take-back"}>{w.takeBack}</Button>{/if}

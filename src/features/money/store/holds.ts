@@ -6,7 +6,7 @@ import { broughtTo, holdParts, reasonHeld, stillOwed, tickedCents, type HoldReas
 import { CUSTODIAN, goneOf } from "./incoming.ts";
 import { monthFor, openMonth, postEntry, type LedgerLine, type LedgerTx } from "./ledger.ts";
 import { poolOf } from "./months.ts";
-import { readStatement } from "./statements.ts";
+import { namedIn, readStatement } from "./statements.ts";
 
 // Money that isn't paid while a person looks. Holding takes it out of what each maker is owed into an account of its own. It goes back to
 // them, or to the pool of the month that is open, and only once. A payout reads nothing of this: what is held isn't owed.
@@ -118,6 +118,18 @@ export async function holdMoney(tx: LedgerTx, { studio, month, game, people, key
 
 const centsOf = (parts: readonly { cents: number }[]) => parts.reduce((all, { cents }) => all + cents, 0);
 
+type HoldOf = { studioUserId: string; period: string; parts: readonly { userId: string }[] };
+/**
+ * Whose money these holds are: the studio's, and everyone's on that month's statement. A hold takes only from those who are still owed, so someone who was paid already
+ * has no part in it, and nor has anyone else in the rest that stays held for an account that is gone. It is their own money all the same.
+ */
+async function whoseHolds(tx: LedgerTx, holds: readonly HoldOf[]) {
+  const months = [...new Map(holds.map(({ studioUserId: makerUserId, period }) => [ofMonth(period, makerUserId), { makerUserId, period }])).values()];
+  const rows = months.length ? await tx.statement.findMany({ where: { OR: months }, select: { makerUserId: true, period: true, document: true } }) : [];
+  const named = new Map(rows.map(({ makerUserId, period, document }) => [ofMonth(period, makerUserId), namedIn(document)]));
+  return ({ studioUserId, period, parts }: HoldOf) => [...new Set([studioUserId, ...named.get(ofMonth(period, studioUserId)) ?? [], ...parts.map(({ userId }) => userId)])];
+}
+
 /** A hold that isn't over, with what ending it moves now. Paying it moves what is of everyone who is still there, and what is of an account that is gone `stays`. The pool takes all of it. */
 async function endOf(tx: LedgerTx, id: string, end: HoldEnd) {
   const hold = await tx.moneyHold.findUnique({ where: { id }, include: { parts: { select: { userId: true, cents: true } }, cover: { select: { cents: true } }, accounts: { select: { userId: true, cents: true, seconds: true } } } });
@@ -135,7 +147,7 @@ export async function holdToEnd(tx: LedgerTx, id: string, end: HoldEnd): Promise
   const ends = await endOf(tx, id, end);
   if (!ends) return "over";
   if (await tx.staffAsk.count({ where: { kind: { in: Object.values(HOLD_ASKS) }, subjectKind: "hold", subjectId: id, answer: null } })) return "asked";
-  return ends.goes.length ? { cents: ends.cents, people: ends.hold.parts.map(({ userId }) => userId) } : "gone";
+  return ends.goes.length ? { cents: ends.cents, people: (await whoseHolds(tx, [ends.hold]))(ends.hold) } : "gone";
 }
 
 /** It ended already, or it would move another amount than two people agreed to, because someone closed their account since. Nothing of the press is kept. */
@@ -168,22 +180,26 @@ export async function endHold(tx: LedgerTx, id: string, end: HoldEnd, agreed: { 
 /** The month whose pool money from fake plays goes to. */
 export const holdsGo = (now: Date): Promise<Month> => monthFor(prisma(), monthOf(now.getTime()));
 
-/** What the record says of these holds, ended or not: whose studio it was, how much, and how many accounts brought it. */
-export const holdsNamed = async (ids: string[]) => !ids.length ? [] : (await prisma().moneyHold.findMany({ where: { id: { in: ids } }, select: { id: true, studioUserId: true, cents: true, _count: { select: { accounts: true } } } }))
-  .map(({ _count, ...row }) => ({ ...row, accounts: _count.accounts }));
+/** What the record says of these holds, ended or not: whose studio it was, how much, and how many accounts brought it. `people` is everyone whose money it was. */
+export async function holdsNamed(ids: string[]) {
+  const rows = ids.length ? await prisma().moneyHold.findMany({ where: { id: { in: ids } }, select: { id: true, studioUserId: true, period: true, cents: true, parts: { select: { userId: true } }, _count: { select: { accounts: true } } } }) : [];
+  const whose = await whoseHolds(prisma(), rows);
+  return rows.map(row => ({ id: row.id, studioUserId: row.studioUserId, cents: row.cents, accounts: row._count.accounts, people: whose(row) }));
+}
 
 /**
  * What is held now, the oldest first. `until` is when the suspension of its maker ends, while one runs that does end. `stays` is what of it is of accounts that are gone, so
- * paying it leaves that held. `accounts` says when each account that was ticked was made, its hours and what it brought, the most first. It says no name or id. `heldAs` is the hold that
+ * paying it leaves that held. `people` is everyone whose money it is, also who has no part in the hold. `accounts` says when each account that was ticked was made, its hours and what it brought, the most first. It says no name or id. `heldAs` is the hold that
  * staff wrote a note for: its own id, or that of the hold it is the rest of.
  */
 export async function heldMoney(now: Date) {
   const rows = await prisma().moneyHold.findMany({ where: { state: "held" }, orderBy: [{ at: "asc" }, { id: "asc" }],
     select: { id: true, studioUserId: true, period: true, gameId: true, cents: true, says: true, byId: true, at: true, game: { select: { name: true } }, parts: { select: { userId: true, cents: true, user: { select: { status: true } } } },
       accounts: { orderBy: [{ cents: "desc" }, { userId: "asc" }], select: { cents: true, seconds: true, user: { select: { createdAt: true } } } }, cover: { select: { restOfId: true } }, studio: { select: { makerPage: { select: { handle: true } }, holds: { where: heldAt(now), select: { until: true } } } } } });
+  const whose = await whoseHolds(prisma(), rows);
   return rows.map(({ game, parts, accounts, cover, says, studio: { makerPage, holds }, ...row }) => {
     const ends = holds.map(({ until }) => until?.getTime() ?? Infinity), last = Math.max(...ends);
-    return { ...row, says: reasonHeld(says), game: game?.name ?? null, handle: makerPage?.handle ?? null, people: parts.map(({ userId }) => userId), stays: centsOf(parts.filter(({ userId, user }) => userId === CUSTODIAN || user.status === "deleted")),
+    return { ...row, says: reasonHeld(says), game: game?.name ?? null, handle: makerPage?.handle ?? null, people: whose({ ...row, parts }), stays: centsOf(parts.filter(({ userId, user }) => userId === CUSTODIAN || user.status === "deleted")),
       heldAs: cover?.restOfId ?? row.id, accounts: accounts.map(({ cents, seconds, user }) => ({ made: user.createdAt, seconds, cents })), until: ends.length && last < Infinity ? new Date(last) : null };
   });
 }

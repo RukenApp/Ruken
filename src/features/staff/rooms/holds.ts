@@ -6,7 +6,7 @@ import { empty } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
 import { anyPaid, heldMoney, HOLD_ASKS, HoldGone, holdMoney, HoldOver, holdsGo, holdToEnd, inLedger, isHoldReason, isMonth, studioMonth, type HoldProblem } from "../../money/money.ts";
 import { appendRecord, namesOf, whysOf } from "../../record/record.ts";
-import { may, type Power } from "../jobs.ts";
+import { forOthers, may } from "../jobs.ts";
 import { askAboutMoney, atWork, openAsks, stillOnStaff, takeStanding } from "../repository.ts";
 import { ASK_WHY_LONGEST } from "./asks.browser.ts";
 import { holdAsks, isCodeProblem, noCode, typedCode, yesTo } from "./asks.ts";
@@ -22,14 +22,6 @@ const ROOM = "money_held", KINDS = Object.values(HOLD_ASKS);
 export const takesTwo = (movers: readonly string[], people: readonly string[] = []) => movers.filter(one => !people.includes(one)).length > 1;
 
 type Held = Awaited<ReturnType<typeof heldMoney>>[number];
-const LOOKS: readonly Power[] = ["money_hold", "money_move"];
-/**
- * Whether some of this money is their own while someone else at work could look at it. Then they read nothing of who is behind it, and hold none of it. `can` is what
- * `atWork()` answered. Someone truly alone does both, and the record says that their hold was done alone.
- */
-export const forOthers = (can: (power: Power) => string[], userId: string, people: readonly string[]) =>
-  people.includes(userId) && LOOKS.some(power => can(power).some(one => !people.includes(one)));
-
 /** What someone reads of who is behind held money: whoever held it wrote the note for staff, and it is the why of that line in the record and kept nowhere else. */
 export async function behindHolds(userId: string, holds: readonly Held[]) {
   const notes = await whysOf("hold.make", "hold", holds.map(({ heldAs }) => heldAs)), can = await atWork();
@@ -74,7 +66,7 @@ export const holdPay: PressRun = async (access, fields, { locals: { root } }) =>
   if (no) return no;
   const held = await inLedger(async tx => {
     if (!await stillOnStaff(tx, staff)) return "missing" as const;
-    const at = new Date(systemClock.epochMs()), sharers = (await studioMonth(tx, studio, month))?.sharers.map(({ userId }) => userId) ?? [];
+    const at = new Date(systemClock.epochMs()), sharers = [studio, ...(await studioMonth(tx, studio, month))?.sharers.map(({ userId }) => userId) ?? []];
     if (forOthers(await atWork(tx), userId, sharers)) return "own" as const;
     const made = await holdMoney(tx, { studio, month, game: game ?? null, people: ticked, ...game !== undefined && { keyOf: rowKey(root.staff.sealKey, month, game) }, says: reason, owed }, userId, at);
     if (typeof made !== "string") await appendRecord(tx, { actor: "person", actorId: userId, job: staff.job, doneAlone: sharers.includes(userId), why: note, at, action: "hold.make", room: ROOM, subjectKind: "hold", subjectId: made.id, detail: { cents: made.cents, reason } });
