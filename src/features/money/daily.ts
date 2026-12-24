@@ -15,6 +15,9 @@ const STEPS: readonly (readonly [name: string, step: (day: MoneyDay) => Promise<
   ["payments", postPayments, 4], ["refunds", postRefunds, 6], ["disputes", postDisputes, 8],
 ];
 
+/** The steps where two people can settle what doesn't fit with a fix. */
+const SETTLED = ["payments", "refunds", "disputes"];
+
 /** How long the provider gets for one answer. This only stops waiting: a real adapter must cancel its own call by then, or the call keeps its connection. */
 const CALL_MS = 20_000;
 export async function within<T>(answer: Promise<T>, ms = CALL_MS): Promise<T> {
@@ -42,7 +45,7 @@ export async function runMoneyDay(root: Pick<AppRoot, "auth">, clock: Clock = sy
   for (const [name, step, until] of STEPS) {
     try {
       const counted = did[name] = await step({ takings: asked, now, hasTime: () => clock.epochMs() - began < until * 60_000 });
-      counted.odd = await notSettled(counted.odd);
+      if (SETTLED.includes(name)) counted.odd = await notSettled(counted.odd);
       if (counted.left) console.error(`The money job's ${name} left ${counted.left} for the next day`);
       if (counted.failed || counted.odd.length || counted.left) failed.push(name);
     } catch (error) {

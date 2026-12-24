@@ -9,9 +9,10 @@ import { disputeWith, isGivenBack, keepFight } from "./store/disputes.ts";
 
 /**
  * `done`: the provider has the answer. `too-late` and `unsure` are the provider's, and change nothing. `over`: it was answered another
- * way, it has ended, or its second yes was never kept, so nobody was asked. `missing`: there is no such dispute, or money is off.
+ * way, it has ended, or its second yes was never kept, so nobody was asked. `moved`: the provider has our words, and meanwhile the dispute
+ * was answered another way here, or ended, so they aren't written down. `missing`: there is no such dispute, or money is off.
  */
-export type DisputeReply = "done" | "too-late" | "unsure" | "over" | "missing";
+export type DisputeReply = "done" | "too-late" | "unsure" | "over" | "moved" | "missing";
 
 type Root = Pick<AppRoot, "auth">;
 /** An answer that never comes is no answer. */
@@ -23,8 +24,11 @@ export async function fightDispute(root: Root, id: string, words: string, clock:
   if (!dispute) return "missing";
   if (dispute.state !== "open") return dispute.state === "answered" && dispute.answer === "fight" ? "done" : "over";
   const said = await answer(takings, dispute.providerDisputeId, { fight: words });
-  if (said === "done") await keepFight(id, new Date(clock.epochMs()));
-  return said;
+  if (said !== "done" || await keepFight(id, new Date(clock.epochMs()))) return said;
+  // The same press twice at one moment is one answer. After anything else a person has to know what the provider was told.
+  if ((await disputeWith(id))?.answer === "fight") return "done";
+  console.error(`The provider has our answer to dispute ${id}, and it had moved on here`);
+  return "moved";
 }
 
 /** Tells the provider to give the money back, once `agreeToGiveBack()` is kept. If it stops before this, or isn't sure, the daily job asks again. */

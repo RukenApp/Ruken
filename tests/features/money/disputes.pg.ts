@@ -1,10 +1,11 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import pg from "pg";
 import { toMonth } from "../../../src/features/money/calendar.ts";
 import { runMoneyDay } from "../../../src/features/money/daily.ts";
 import { fightDispute, giveDisputeBack } from "../../../src/features/money/disputes.ts";
 import type { ProviderDispute, Takings } from "../../../src/features/money/ports.ts";
 import { agreeToGiveBack, canGiveBack, DisputeOver, NoDisputes, postDisputes } from "../../../src/features/money/store/disputes.ts";
+import { FIX_ASK, ODD_MONEY } from "../../../src/features/money/store/fixes.ts";
 import { postPayments, postRefunds } from "../../../src/features/money/store/incoming.ts";
 import { inLedger, postEntry } from "../../../src/features/money/store/ledger.ts";
 import { asRequest, booksIn, moneyDay, stoppingAt, takingsSaying } from "../../support/books.ts";
@@ -37,7 +38,7 @@ const dispute = (payment: string, state: State = "open", more: Partial<ProviderD
   id: "dp-" + payment, paymentId: "pay-" + payment, cents: 499, feeCents: 0, reason: "fraudulent", openedAt: new Date("2027-03-20T12:00:00Z"), respondBy: new Date("2027-04-20T12:00:00Z"), state, ...more });
 const says = (listed: Awaited<ReturnType<Takings["disputes"]>>, answer: Said = "done"): Takings => ({ ...takingsSaying(), disputes: async () => listed,
   answer: async (id, how) => { asked.push([id, how]); return answer; } });
-const payments = () => asRequest(db, () => postPayments(moneyDay(takingsSaying(), NOW)));
+const payments = (now = NOW) => asRequest(db, () => postPayments(moneyDay(takingsSaying(), now)));
 const refunds = () => asRequest(db, () => postRefunds(moneyDay(takingsSaying(), NOW)));
 const run = (listed: Awaited<ReturnType<Takings["disputes"]>>, { now = NOW, on = db, answer = "done" as Said } = {}) =>
   asRequest(on, () => postDisputes(moneyDay(says(listed, answer), now)));
@@ -100,6 +101,22 @@ describe("what the provider says", () => {
     await run([dispute(sale, "lost", { feeCents: 1500 })]);
     await run([dispute(sale, "won", { feeCents: 2000 })]);
     expect([await moved(sale, "fee"), (await ours(sale)).feeCents]).toEqual([{ "coinflow:held": -1500, "platform:costs": 1500 }, 1500]);
+  });
+
+  it("posts a fee that is named after the last move, once", async () => {
+    const { sale } = await sold();
+    await run([dispute(sale, "won")]);
+    expect(await run([dispute(sale, "won", { feeCents: 1500 })])).toEqual(did({ posted: 1 }));
+    for (const feeCents of [1500, 2000]) expect(await run([dispute(sale, "won", { feeCents })])).toEqual(did({}));
+    await run([dispute(sale, "lost", { feeCents: 2000 })]);
+    expect([await moved(sale, "fee"), (await ours(sale)).feeCents]).toEqual([{ "coinflow:held": -1500, "platform:costs": 1500 }, 1500]);
+  });
+
+  it("opens no month that hasn't begun, whatever the provider's clock says", async () => {
+    const { sale } = await sold();
+    await run([dispute(sale, "open", { openedAt: new Date("2027-05-01T12:00:00Z") })]);
+    expect((await ours(sale)).openedAt).toEqual(NOW);
+    expect(Object.values(await books.entries()).sort()).toEqual(["2027-03", "2027-04"]);
   });
 
   it("gives a maker their $3.19 back when a lost one is turned round, in the month that is open then", async () => {
@@ -172,6 +189,14 @@ describe("what doesn't fit", () => {
     expect(await run([dispute(sale)])).toEqual(did({ posted: 1 }));
   });
 
+  it("shows one whose payment nobody has, or a fix settled, as those never come", async () => {
+    const maker = await books.person(), sale = await books.sale(await books.game(maker), maker, "2027-03-06T12:00:00Z");
+    expect(await run([dispute("nobody"), dispute(sale)])).toEqual(did({ waiting: 1, odd: [{ id: "dp-nobody", why: "payment" }] }));
+    await db.staffAsk.create({ data: { kind: FIX_ASK, subjectKind: ODD_MONEY, subjectId: sale, why: "One payment came as two.", askedById: maker, askedAt: NOW, answer: "yes", answeredById: await books.person(), answeredAt: NOW } });
+    expect(await run([dispute(sale)])).toEqual(did({ odd: [{ id: "dp-" + sale, why: "payment" }] }));
+    expect([await db.moneyDispute.count(), await books.entries()]).toEqual([0, {}]);
+  });
+
   it("leaves one of another amount alone, and one that names another payment than before", async () => {
     const { sale } = await sold(), other = await sold();
     expect(await run([dispute(sale, "lost", { cents: 498 })])).toEqual(did({ odd: [{ id: "dp-" + sale, why: "amount" }] }));
@@ -231,6 +256,30 @@ describe("a payment is given back once", () => {
     await run([dispute(sale, "won"), second("won")]);
     expect((await backs()).map(({ kind }) => kind)).toEqual(["dispute", "reversed"]);
     expect(await books.accounts()).toEqual(BOOKS.won);
+  });
+
+  it("goes back to the maker when the first of two is turned round, while the second stays lost", async () => {
+    const { sale } = await sold(), second = (state: State) => dispute(sale, state, { id: "dp-second" });
+    await run([dispute(sale, "lost"), second("lost")]);
+    await run([dispute(sale, "won"), second("lost")]);
+    expect((await backs()).map(({ kind }) => kind)).toEqual(["dispute", "reversed"]);
+    // The second loss is all Ruken's.
+    expect(await books.accounts()).toEqual({ "coinflow:held": -44, "studios:2027-03": -319, "platform:revenue:extras": -136, "platform:costs": 499 });
+    await run([dispute(sale, "won"), second("won")]);
+    expect(await books.accounts()).toEqual(BOOKS.won);
+  });
+
+  it("comes from the open month's pool, and goes back there, once a long payment was split", async () => {
+    const { id } = await paid({ until: "2027-04-08T12:00:00Z" });
+    expect(await books.accounts()).toEqual({ "coinflow:held": 940, "membership:later": -940 });
+    await asRequest(db, () => inLedger(async tx => {
+      await tx.ledgerPeriod.create({ data: { period: "2027-04" } });
+      await postEntry(tx, { key: `later:${id}`, period: toMonth("2027-04"), kind: "payment", lines: [["membership:later", 940n], ["pool:premium:2027-04", -470n], ["platform:revenue:premium", -470n]] });
+    }));
+    await run([dispute(id, "lost", nine)]);
+    expect(await moved(id, "lost:1")).toEqual({ "bank:disputed": -999, "pool:premium:2027-04": 470, "platform:revenue:premium": 470, "platform:costs": 59 });
+    await run([dispute(id, "won", nine)]);
+    expect(await books.accounts()).toEqual({ "coinflow:held": 940, "pool:premium:2027-04": -470, "platform:revenue:premium": -470 });
   });
 
   it("comes from what waits, and goes back there, while a long payment isn't split", async () => {
@@ -297,9 +346,9 @@ describe("a maker who left", () => {
 });
 
 describe("the days a lost payment was for", () => {
-  /** A member whose payment of 5 April is for 30 days, and is in the books. */
-  async function member() {
-    const userId = await books.person(), id = await books.charge("2027-04-05T12:00:00Z", { userId }), currentPeriodEnd = new Date("2027-05-05T12:00:00Z");
+  /** A member whose payment of 5 April is for 30 days, or until then, and is in the books. */
+  async function member(until = "2027-05-05T12:00:00Z") {
+    const userId = await books.person(), id = await books.charge("2027-04-05T12:00:00Z", { userId, until }), currentPeriodEnd = new Date(until);
     await db.premiumMembership.create({ data: { userId, provider: "fake", providerSubscriptionId: "sub:" + userId, plan: "monthly", state: "active", currentPeriodEnd } });
     await payments();
     return { userId, id, lost: dispute(id, "lost", { cents: 999, openedAt: new Date("2027-04-10T12:00:00Z") }) };
@@ -328,6 +377,32 @@ describe("the days a lost payment was for", () => {
     const again = await membership(userId);
     await run([lost], { now: new Date("2027-04-14T09:17:00Z") });
     expect(await membership(userId)).toEqual(again);
+  });
+
+  it("leave someone who joined again after a lost year the 7 days of a renewal that fails", async () => {
+    const { userId, lost } = await member("2028-04-05T12:00:00Z"), ends = new Date("2027-05-13T12:00:00Z"), late = new Date("2027-05-14T09:17:00Z");
+    await run([lost]);
+    expect((await membership(userId)).state).toBe("ended");
+    const month = await books.charge("2027-04-13T12:00:00Z", { userId, until: ends.toISOString() });
+    // Nothing they paid covers today any more, and the lost year still would.
+    await db.premiumMembership.update({ where: { userId }, data: { state: "past_due", pastDueSince: ends, cancelAt: null, currentPeriodEnd: new Date("2027-06-13T12:00:00Z") } });
+    const waits = await membership(userId);
+    await run([lost], { now: late });
+    expect(await membership(userId)).toEqual(waits);
+    // With that month given back, nothing they have was paid for but the lost year.
+    await books.refund(month, "2027-05-14T08:00:00Z");
+    await run([lost], { now: late });
+    expect((await membership(userId)).state).toBe("ended");
+  });
+
+  it("end when what they paid for after a loss is lost too", async () => {
+    const { userId, lost } = await member("2028-04-05T12:00:00Z");
+    await run([lost]);
+    const next = await books.charge("2027-04-13T12:00:00Z", { userId }), now = new Date("2027-04-20T09:17:00Z");
+    await db.premiumMembership.update({ where: { userId }, data: { state: "active", cancelAt: null, currentPeriodEnd: new Date("2027-05-13T12:00:00Z") } });
+    await payments(new Date("2027-04-14T09:17:00Z"));
+    await run([lost, dispute(next, "lost", { cents: 999, openedAt: new Date("2027-04-19T12:00:00Z") })], { now });
+    expect((await membership(userId)).state).toBe("ended");
   });
 
   it("wait for the person's row without holding the ledger", async () => {
@@ -377,6 +452,28 @@ describe("an answer", () => {
     expect(await fight(id)).toBe("done");
     await run([dispute(sale)]);
     expect([asked.length, await books.accounts()]).toEqual([3, BOOKS.open]);
+  });
+
+  it("to fight that the provider took, after the dispute moved on here, says so and is logged", async () => {
+    // Meanwhile the daily job wrote that it was answered, or won, or two people agreed to give it back.
+    const meanwhile: ((opened: { sale: string; id: string }) => Promise<unknown>)[] = [({ sale }) => run([dispute(sale, "answered")]), ({ sale }) => run([dispute(sale, "won")]), ({ id }) => yes(id)];
+    for (const then of meanwhile) {
+      const one = await opened(), log = spyOn(console, "error").mockImplementation(() => {});
+      let after: unknown;
+      const slow: Takings = { ...says([]), answer: async () => { await then(one); after = await ours(one.sale); return "done"; } };
+      try {
+        expect(await asRequest(db, () => fightDispute(root, one.id, "They played it.", clock, slow))).toBe("moved");
+        expect(log.mock.calls.flat().join()).toContain(one.id);
+      } finally { log.mockRestore(); }
+      expect(await ours(one.sale)).toEqual(after as Awaited<ReturnType<typeof ours>>);
+    }
+  });
+
+  it("to fight pressed twice at one moment is one answer", async () => {
+    const { sale, id } = await opened();
+    const slow: Takings = { ...says([]), answer: async () => { await fight(id); return "done"; } };
+    expect(await asRequest(db, () => fightDispute(root, id, "They played it.", clock, slow))).toBe("done");
+    expect(await ours(sale)).toMatchObject({ state: "answered", answer: "fight" });
   });
 
   it("to give back asks nobody when the second code is wrong", async () => {

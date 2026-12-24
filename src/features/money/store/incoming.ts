@@ -19,8 +19,8 @@ export interface MoneyDay {
   hasTime: () => boolean;
 }
 
-/** Why something doesn't fit the books: a refund of another amount than its payment, or one key for two different things. */
-type Odd = "amount" | "clash";
+/** Why something doesn't fit the books: another amount than its payment, one key for two different things, or a dispute whose payment never comes into them. */
+type Odd = "amount" | "clash" | "payment";
 export interface Counted {
   posted: number;
   /** Not known yet. It is asked about again the next day. */

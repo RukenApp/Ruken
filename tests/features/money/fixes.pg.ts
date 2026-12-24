@@ -66,7 +66,8 @@ it("is refused when it can't be right, and keeps nothing", async () => {
     .toEqual(["nothing", "month", "gone", "owed"]);
   expect(await db.studioLine.count()).toBe(0);
   expect(await books.entries()).not.toHaveProperty("fix:no");
-  await fix("yes", forMaker(leaving, -319));
+  // The same yes twice is one fix, though the first took all they were owed.
+  for (let i = 0; i < 2; i++) await fix("yes", forMaker(leaving, -319));
   await fix("also", forMaker(here, -320));
   expect(await db.studioLine.count()).toBe(2);
 });
