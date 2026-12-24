@@ -477,7 +477,7 @@ describe("the looks", () => {
     finds = [];
     // The hour asks about it once more, and nobody answers.
     expect(await hour(after(25))).toMatchObject({ did: { sends: { sent: 0, leftOut: 0, left: 1 } }, failed: [] });
-    expect([sends, finds]).toEqual([[], [first]]);
+    expect([sends, finds]).toEqual([[], [first!]]);
     finding(says);
     expect(await hour(after(26))).toMatchObject({ did: { sends: { sent: went, leftOut: 1 - went, left: 0 } }, failed: [] });
     // Either way they have their thirty dollars once.

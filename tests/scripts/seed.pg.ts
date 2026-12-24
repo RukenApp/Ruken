@@ -878,12 +878,12 @@ describe("the preview seed, on Postgres", () => {
     await changed(`UPDATE "MediaCheck" SET state='shown' WHERE kind='photo' AND state='held'`);
     await changed(`DELETE FROM "PageLink" WHERE id=(SELECT key FROM "MediaCheck" WHERE kind='link' AND state='held')`);
     await changed(`UPDATE "MediaCheck" SET state='refused' WHERE kind='link' AND state='held'`);
-    // Standing: everyone let back in, an ask answered, an appeal decided, and the notices swept.
+    // Standing: everyone let back in, the asks that waited answered, an appeal decided, and the notices swept.
     await changed(`UPDATE "AccountHold" SET "liftedAt"=now(), "liftedById"='seed-staff-owner'`);
     await changed(`UPDATE "AccountStrike" SET "liftedAt"=now(), "liftedById"='seed-staff-owner'`);
     await changed(`DELETE FROM "BannedPhone"`);
     await changed(`DELETE FROM "ModerationNotice"`);
-    await changed(`UPDATE "StaffAsk" SET answer='no', "answeredById"='seed-staff-owner', "answeredAt"=now()`);
+    await changed(`UPDATE "StaffAsk" SET answer='no', "answeredById"='seed-staff-owner', "answeredAt"=now() WHERE answer IS NULL`);
     await changed(`UPDATE "Appeal" SET decision='changed', "decidedById"='seed-staff-owner', "decidedAt"=now() WHERE decision IS NULL`);
     // The desk: a switch off, a new limit, a suggestion taken and its page rewritten.
     await changed(`UPDATE "StaffSwitch" SET off=true, why='It broke.'`);

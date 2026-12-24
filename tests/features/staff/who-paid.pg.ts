@@ -53,6 +53,8 @@ describe("the list", () => {
     await db.payoutPerson.update({ where: { userId: "never" }, data: { check: "none" } });
     await db.payoutWay.deleteMany({ where: { userId: "left" } });
     await db.user.update({ where: { id: "left" }, data: { status: "deleted" } });
+    // The money page has no such row while nobody ever paid.
+    await db.moneyIn.create({ data: { kind: "membership", sourceId: "who-paid", paymentId: "who-paid", period: addMonths(LAST, 1), cents: 999, taxCents: 0, feeCents: 59, makersCents: 470, rukenCents: 470, rules: 1, at: new Date() } });
     const { tabs, owes, ...view } = await page();
     expect(view).toEqual({ month: LAST, next: addMonths(LAST, 1), least: 2_500, opens: true, holds: true });
     expect(Object.fromEntries(Object.entries(tabs).map(([tab, rows]) => [tab, short(rows)]))).toEqual({
