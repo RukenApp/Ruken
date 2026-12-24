@@ -1,10 +1,13 @@
 import { afterAll, beforeAll, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
+import { payoutsOf } from "../../../src/features/money/adapters.ts";
 import { addMonths, toMonth, type Month } from "../../../src/features/money/calendar.ts";
+import { sendNext } from "../../../src/features/money/payday.ts";
 import { askPool } from "../../../src/features/money/store/creator-pool.ts";
 import { postDisputes } from "../../../src/features/money/store/disputes.ts";
 import { postPayments, postRefunds } from "../../../src/features/money/store/incoming.ts";
 import { inLedger, openMonth, postEntry, type LedgerLine, type LedgerTx } from "../../../src/features/money/store/ledger.ts";
-import { makeFinal } from "../../../src/features/money/store/statements.ts";
+import { approvePayday, buildPayday, listOf, payeesOf, whoIsPaid } from "../../../src/features/money/store/payday.ts";
+import { makeFinal, moneyPage, nextPay } from "../../../src/features/money/store/statements.ts";
 import { asRequest, booksIn, moneyDay, takingsSaying } from "../../support/books.ts";
 import { empty } from "../../support/empty.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
@@ -26,7 +29,7 @@ beforeAll(async () => {
 afterAll(async () => { await database?.stop(); });
 beforeEach(async () => {
   await books.clear();
-  await empty(db, "PoolAsk", "PlayerBrought");
+  await empty(db, "PoolAsk", "PlayerBrought", "StaffAsk", "PayoutPerson", "PayoutWay");
   creator = await books.person();
   maker = await books.person();
   game = await books.game(maker);
@@ -270,4 +273,125 @@ it("a reversal restores only genuine play across two partial fake holds, one bef
   await finish(addMonths(MAY, 1));
   expect(await owed(creator)).toBe(0);
   expect(await owed(maker)).toBe(1108);
+});
+
+const clockAt = (day: number) => new TestClock(at(APRIL, day).toISOString());
+async function ready(cents = 0, userId = creator) {
+  const early = new Date("2027-03-20T18:00:00Z");
+  await books.game(userId);
+  await db.user.update({ where: { id: userId }, data: { adultOn: new Date("2015-01-01") } });
+  await db.payoutPerson.create({ data: { userId, check: "passed", checkAt: early, tax: "done", taxAt: early } });
+  await db.payoutWay.create({ data: { userId, kind: "bank", token: "fake-bank:" + userId, last4: "4417", addedAt: early } });
+  if (cents) await ledger(async tx => {
+    await postEntry(tx, { key: `fix:other:${userId}`, period: await openMonth(tx, APRIL), kind: "correction",
+      lines: [["platform:costs", BigInt(cents)], [`maker:${userId}:payable`, -BigInt(cents)]] });
+  });
+}
+
+const due = async (clock = clockAt(12)) => (await ledger(tx => payeesOf([creator], clock, tx))).get(creator)!.owedCents;
+const page = (clock: TestClock, id = creator) => asRequest(db, () => moneyPage(id, { on: true, open: true }, clock));
+const preview = (clock: TestClock) => ledger(tx => whoIsPaid(tx, MARCH, clock));
+const list = (clock: TestClock) => ledger(async tx => {
+  const now = new Date(clock.epochMs());
+  const built = await buildPayday(tx, "ask", "staff", { readyCents: 100_000, heardAt: now }, clock);
+  await tx.staffAsk.create({ data: { id: "ask", kind: "payday", why: "March is final.", askedById: "staff", askedAt: now,
+    answer: "yes", answeredById: "second", answeredAt: now } });
+  await approvePayday(tx, "ask", built, { userId: "second", alone: false }, clock);
+  return built;
+});
+
+async function sent() {
+  const root = { auth: { production: false } } as never, calls: [string, number][] = [];
+  await asRequest(db, () => sendNext(root, clockAt(15), { ...payoutsOf(root), send: async ({ person, cents, key }) => {
+    calls.push([person, cents]);
+    return { sent: "fake:" + key };
+  } }));
+  return calls;
+}
+
+it("fourteen members pay on the 12th, count on the 10th, take it back on the 11th and bring no payday", async () => {
+  const ids = await earned(14);
+  await ready();
+  expect(await owed(creator)).toBe(2632);
+  expect(await due(clockAt(10))).toBe(0n);
+  expect(listOf(MARCH, await preview(clockAt(10))).count).toBe(0);
+  for (const id of ids) await books.refund(id, back);
+  expect(await due()).toBe(0n);
+  await postBack();
+  expect(await due()).toBe(0n);
+  await expect(list(clockAt(12))).rejects.toMatchObject({ problem: "nobody" });
+  expect(await sent()).toEqual([]);
+  await finish(APRIL);
+  expect(await owed(creator)).toBe(0);
+  expect((await db.creatorStatement.findFirstOrThrow({ where: { period: APRIL } })).document).toMatchObject({
+    lines: [{ key: "players-back", players: 14, cents: -2632 }],
+  });
+});
+
+it("one last-second refund waits once, from the request to the books, the page, the list and the send", async () => {
+  await earned();
+  await ready(3000);
+  expect(await owed(creator)).toBe(3188);
+  expect(await due(new TestClock(back))).toBe(3000n);
+  await db.membershipRefundIntent.create({ data: { chargeId: charge, askedAt: new Date(back), line: {} } });
+  expect(await due()).toBe(3000n);
+  await books.refund(charge, back);
+  await db.membershipRefundIntent.delete({ where: { chargeId: charge } });
+  expect(await due()).toBe(3000n);
+  await postBack();
+  const clock = clockAt(12);
+  expect((await page(clock))?.pay).toMatchObject({ state: "ready", cents: 3000 });
+  expect(await asRequest(db, () => nextPay(creator, clock))).toMatchObject({ cents: 3000 });
+  expect(await list(clock)).toMatchObject({ count: 1, totalCents: 3000n });
+  expect(await sent()).toEqual([[creator, 3000]]);
+  expect(await owed(creator)).toBe(188);
+  expect(await due(clockAt(15))).toBe(0n);
+  await finish(APRIL);
+  expect(await owed(creator)).toBe(0);
+});
+
+it("checks the $25 after waiting, releases at the instant the days end and checks a later loss again at send", async () => {
+  await earned();
+  await ready(2400);
+  expect((await preview(new TestClock(back))).find(row => row.userId === creator)).toMatchObject({ state: "small", owedCents: 2400n });
+  expect(await list(clockAt(11))).toMatchObject({ count: 1, totalCents: 2588n });
+  await turn("lost");
+  expect(await sent()).toEqual([[creator, 2400]]);
+});
+
+it("keeps back only what an open hold left, and takes a partial fake finding off the future refund", async () => {
+  await earned();
+  await ready(3000);
+  const id = await hold(50);
+  expect(await due(clockAt(10))).toBe(3000n);
+  await end(id, "fake");
+  expect(await due(clockAt(10))).toBe(3000n);
+  expect(await due()).toBe(3138n);
+  await refund();
+  expect(await due()).toBe(3000n);
+  await finish(APRIL);
+  expect(await due(new TestClock(at(MAY).toISOString()))).toBe(3000n);
+});
+
+it("reserves no refund that can never be taken after a maker is gone", async () => {
+  await earned();
+  await leaving(maker, "2027-03-31");
+  await refund();
+  expect(await due()).toBe(188n);
+});
+
+it("leaves a person without a counted player byte-equal through somebody else's refund", async () => {
+  await earned();
+  const other = await books.person(), clock = clockAt(12);
+  await ready(3000, other);
+  const bytes = async () => {
+    const row = (await preview(clock)).find(one => one.userId === other)!;
+    expect(row).toMatchObject({ owedCents: 3000n, state: "ready" });
+    return JSON.stringify([await page(clock, other), row, listOf(MARCH, [row])], (_, value) => typeof value === "bigint" ? String(value) : value);
+  };
+  const before = await bytes();
+  await refund();
+  expect(await bytes()).toBe(before);
+  await list(clock);
+  expect(await sent()).toEqual([[other, 3000]]);
 });
