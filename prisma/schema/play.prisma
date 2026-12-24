@@ -75,11 +75,3 @@ model PlayBeat {
 
   @@index([sessionId, receivedAt])
 }
-
-/// A row while a game's maker shows how many are playing it now. No row means off, as every game starts.
-model GamePulse {
-  gameId String   @id
-  at     DateTime @db.Timestamptz
-
-  game Game @relation(fields: [gameId], references: [id], onDelete: Restrict)
-}
