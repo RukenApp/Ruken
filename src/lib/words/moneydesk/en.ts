@@ -243,7 +243,7 @@ export const words = {
     /** Whys that Ruken writes in the record. */
     pay: (month: string) => `${month}'s pay.`, replaced: (month: string) => `The list for ${month} took its place`, tookBack: "It was taken back",
     before: "Other lists", states: { asked: "Waits for a second yes", approved: "Not all sent yet", done: "Done", stopped: "Stopped" },
-    failed: (n: number, amount: string) => `${n.toLocaleString("en-US")} didn't go through · ${amount}`, failedLine: "Their money stays safe and goes on the next payday once they fix it.", seeCant: "See who can't be paid",
+    failed: (n: number, amount: string) => `${n.toLocaleString("en-US")} didn't go through · ${amount}`, failedLine: "Their money stays safe. Once they fix it, it goes on the next payday they can be paid on.", seeCant: "See who can't be paid",
     why: { bank: "The bank said no.", wallet: "It didn't get to the wallet.", person: "Coinflow can't pay this person.", other: "Coinflow said no.", short: "Coinflow didn't hold enough.", returned: "The bank sent it back.", never: "It was never sent." },
     leftOut: { stopped: "Payday stopped", suspended: "Suspended", way: "No good bank or wallet now", confirm: "New wallet not confirmed", check: "Coinflow has to check them again", tax: "Tax form needs fixing", nothing: "Nothing owed any more" },
     // One payout nobody can explain. It holds up only that person.
