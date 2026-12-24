@@ -76,6 +76,8 @@ import { PUT as extraPicture } from "../../src/routes/api/v1/games/[game]/extras
 import { POST as extraState } from "../../src/routes/api/v1/games/[game]/extras/[code]/state/+server.ts";
 import * as achievements from "../../src/routes/api/v1/games/[game]/achievements/+server.ts";
 import * as achievement from "../../src/routes/api/v1/games/[game]/achievements/[code]/+server.ts";
+import * as signals from "../../src/routes/api/v1/games/[game]/signals/+server.ts";
+import { DELETE as stopSignal } from "../../src/routes/api/v1/games/[game]/signals/[kind]/[code]/+server.ts";
 import { POST as achievementState } from "../../src/routes/api/v1/games/[game]/achievements/[code]/state/+server.ts";
 
 const tasks: (() => Promise<void>)[] = [];
@@ -154,6 +156,9 @@ const routes = Object.entries({
   "PATCH /api/v1/games/:game/achievements/:code": achievement.PATCH,
   "DELETE /api/v1/games/:game/achievements/:code": achievement.DELETE,
   "POST /api/v1/games/:game/achievements/:code/state": achievementState,
+  "GET /api/v1/games/:game/signals": signals.GET,
+  "POST /api/v1/games/:game/signals": signals.POST,
+  "DELETE /api/v1/games/:game/signals/:kind/:code": stopSignal,
   "POST /jobs/review": review,
   "GET /api/v1/games/:game/files": files.GET,
   "GET /api/v1/me": me, "DELETE /api/v1/me/key": signOut,
@@ -864,11 +869,11 @@ it("rejects malformed path segments before key lookup and bounds every raw uploa
     expect((await dispatch(new Request(apiUrl + path, { method }))).status).toBe(404);
   }
   for (const [method, path] of [["PATCH", "extras/Frog"], ["DELETE", "extras/" + "a".repeat(41)], ["PUT", "extras/frog%00/picture"], ["POST", "extras/a--b/state"],
-    ["PATCH", "achievements/Frog"], ["DELETE", "achievements/frog%00"], ["POST", "achievements/a--b/state"]] as const)
+    ["PATCH", "achievements/Frog"], ["DELETE", "achievements/frog%00"], ["POST", "achievements/a--b/state"], ["DELETE", "signals/stat/Frog"]] as const)
     await refusal(new Request(apiUrl + base + path, { method }), 404, "A code has small letters, numbers and dashes, up to 40.");
   for (const [method, path, limit] of [
     ["POST", base + "clips/wide", 30_000_000], ["POST", base + "pictures", 5_000_000],
-    ["PUT", base + "look/banner", 5_000_000], ["PUT", base + "extras/frog/picture", 5_000_000], ["POST", base + "extras", 20_000], ["POST", base + "achievements", 20_000], ["PATCH", base + "achievements/frog", 20_000], ["PUT", "page/photo", 5_000_000], ["PUT", "page/banner", 5_000_000],
+    ["PUT", base + "look/banner", 5_000_000], ["PUT", base + "extras/frog/picture", 5_000_000], ["POST", base + "extras", 20_000], ["POST", base + "achievements", 20_000], ["PATCH", base + "achievements/frog", 20_000], ["POST", base + "signals", 20_000], ["PUT", "page/photo", 5_000_000], ["PUT", "page/banner", 5_000_000],
     ["PATCH", base.slice(0, -1), 20_000], ["POST", "page/links", 20_000],
   ] as const) {
     for (const length of [null, "-2", String(limit + 1)]) {
@@ -885,7 +890,7 @@ it("rejects malformed path segments before key lookup and bounds every raw uploa
   expect((await dispatch(jsonRequest(apiUrl + base.slice(0, -1), "PATCH",
     { content, note: "Hello", about: "Another change" }, authorization))).status).toBe(400);
   const other = await computer(await createUser(db.prisma));
-  for (const route of ["page", base + "pictures", base + "files", base + "numbers", base + "look", base + "playtesters", base + "extras", base + "achievements"])
+  for (const route of ["page", base + "pictures", base + "files", base + "numbers", base + "look", base + "playtesters", base + "extras", base + "achievements", base + "signals"])
     expect((await dispatch(new Request(apiUrl + route, { headers: { authorization: other } }))).status).toBe(404);
 });
 
@@ -1029,6 +1034,55 @@ it("makes an extra from the terminal and sends it until it is on sale, and only 
   ]) await refusal(request, 404, "We can't find that game.");
   const answer = await dispatch(new Request(url, { headers: { authorization } }));
   expect((await answer.json()).extras).toMatchObject([{ code: "frog-island", state: "in_store", change: null }]);
+}, 60000);
+
+it("adds a stat and an event from the terminal, and stops one only when its code is typed", async () => {
+  const authorization = await computer(await createUser(db.prisma)), url = apiUrl + "games/lap-land/signals";
+  await dispatch(jsonRequest(apiUrl + "games", "POST", { name: "Lap Land" }, authorization));
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: dispatch });
+  let typed = "";
+  async function cli(exit: number, ...command: string[]) {
+    const child = Bun.spawn(["node", "packages/ruken/bin.js", "kit", ...command], {
+      env: { PATH: process.env.PATH, RUKEN_URL: "http://localhost:" + server.port, RUKEN_KEY: authorization.slice("Bearer ".length) },
+      stdin: new TextEncoder().encode(typed), stdout: "pipe", stderr: "pipe", timeout: 12000,
+    });
+    const [code, out, err] = await Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()]);
+    expect(code, err).toBe(exit);
+    return exit ? err : out;
+  }
+  const { id: gameId } = await db.prisma.game.findUniqueOrThrow({ where: { slug: "lap-land" } });
+  const best = "best-time · Best time · A best score or time · Lower is better", lap = "best-time · Best time · Something that happens";
+  try {
+    // Production keeps none until Privacy covers them, so it adds none.
+    if (COVERED_SINCE === null) {
+      Object.assign(root.auth, { production: true });
+      try { expect(await cli(1, "add", "lap-land", "event", "Lap done")).toBe("You can't add stats and events yet.\n"); }
+      finally { Object.assign(root.auth, { production: false }); }
+    }
+    expect(await cli(0, "lap-land")).toBe("No stats or events yet.\n");
+    expect(await cli(0, "add", "lap-land", "stat", "Best time", "--better", "lower")).toBe(best + "\n");
+    expect(await cli(0, "add", "lap-land", "event", "Best time")).toBe(lap + "\n");
+    expect(await cli(1, "add", "lap-land", "event", "Best time")).toBe("Your game already uses that code. Pick another name or code.\n");
+    expect(await cli(1, "add", "lap-land", "event", "カエル")).toContain("Give it a code yourself, like frog-island.");
+    expect(await cli(1, "add", "lap-land", "stat", "Laps", "--better", "faster")).toBe("That didn't work. Try again.\n");
+    for (const wrong of [["score", "Laps"], ["event", "Laps", "--better", "lower"], ["stat"]]) expect(await cli(1, "add", "lap-land", ...wrong)).toContain("kit add <game>");
+    for (typed of ["", "yes\n"]) expect(await cli(1, "stop", "lap-land", "stat", "best-time")).toContain("That wasn't its code, so nothing was changed.");
+    typed = "best-time\n";
+    expect(await cli(1, "stop", "lap-land", "stat", "best-tim")).toBe("Your game has no stat or event of that kind with that code, so nothing was changed.\n");
+    expect(await cli(0, "lap-land")).toBe(best + "\n" + lap + "\n");
+    expect(await cli(0, "stop", "lap-land", "stat", "best-time")).toBe(best + " · Stopped\n");
+    // Once more asks nothing. The event with the same code goes on.
+    typed = "";
+    expect(await cli(0, "stop", "lap-land", "stat", "best-time")).toBe(best + " · Stopped\n");
+    expect(await cli(0, "lap-land")).toBe(best + " · Stopped\n" + lap + "\n");
+    expect(await cli(0, "add", "lap-land", "stat", "Best time", "--better", "lower")).toBe(best + "\n");
+  } finally { await server.stop(true); }
+  await refusal(jsonRequest(url + "/score/best-time", "DELETE", {}, authorization), 404, "This isn't here.");
+  await refusal(jsonRequest(url + "/stat/nothing", "DELETE", {}, authorization), 404, "This isn't here.");
+  const other = await computer(await createUser(db.prisma));
+  for (const request of [new Request(url, { headers: { authorization: other } }), jsonRequest(url, "POST", { kind: "event", name: "Win" }, other),
+    jsonRequest(url + "/stat/best-time", "DELETE", {}, other)]) await refusal(request, 404, "We can't find that game.");
+  expect(await db.prisma.gameSignal.count({ where: { gameId, stopped: false } })).toBe(2);
 }, 60000);
 
 it("makes an achievement from the terminal and sends it until it is live, and retires it only when its code is typed", async () => {

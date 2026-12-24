@@ -3,7 +3,7 @@ import { expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import { isCode } from "../../../src/features/games/games.ts";
 import { gameBridge } from "../../../src/features/play/play.browser.ts";
-import { examplesIn, guideLines, KIT_LINE, kitSetUp, type KitSetUp } from "../../../src/features/studio/kit-lines.ts";
+import { examplesIn, guideLines, KIT_LINE, kitSetUp, type KitSetUp, type MySignal } from "../../../src/features/studio/kit-lines.ts";
 import { words as w } from "../../../src/lib/words/selling/en.ts";
 
 const code = readFileSync("static/kit.js", "utf8"), mine = { earn: "moon-jump", buy: "moss-pass", event: "boss-beaten", stat: "most-coins" };
@@ -46,9 +46,9 @@ it("gives the script line that Ruken's own sample game has", () => {
 it("counts what players can use now, and takes a code of theirs before anything unfinished", () => {
   const awards = [{ state: "retired", code: "old-bridge", codeFixed: true }, { state: "waiting", code: "dry-feet", codeFixed: true }, { state: "live", code: "moon-jump", codeFixed: true }] as const;
   const extras = [{ state: "draft", code: "cave-levels", codeFixed: false }, { state: "waiting", code: "hat-pack", codeFixed: true }] as const;
-  const signals = [{ kind: "event", code: "level-1-done", stopped: true }, { kind: "event", code: "boss-beaten", stopped: false }] as const;
-  expect(kitSetUp({ awards: [...awards], extras: [...extras], signals: [...signals], closed: "notOpen" })).toEqual({
-    achievements: 1, signals: 1, extras: 0, closed: "notOpen", codes: { earn: "moon-jump", buy: "hat-pack", event: "boss-beaten", stat: undefined },
+  const one = { id: "one", name: "Boss beaten", lowerIsBetter: false }, signals: MySignal[] = [{ ...one, kind: "event", code: "level-1-done", stopped: true }, { ...one, kind: "event", code: "boss-beaten", stopped: false }];
+  expect(kitSetUp({ awards: [...awards], extras: [...extras], signals, closed: "notOpen" })).toEqual({
+    achievements: 1, signals, extras: 0, closed: "notOpen", codes: { earn: "moon-jump", buy: "hat-pack", event: "boss-beaten", stat: undefined },
   });
   // Nobody new can earn a retired one, so its code is no example. Where no game may have any, none is counted.
   expect(kitSetUp({ awards: [awards[0]], extras: [], signals: [], closed: null }).codes.earn).toBeUndefined();
@@ -57,7 +57,7 @@ it("counts what players can use now, and takes a code of theirs before anything 
 
 it("shows no code that can still change, and says which codes are examples", () => {
   const draft = { state: "draft", code: "cave-levels", codeFixed: false } as const;
-  const { codes } = kitSetUp({ awards: [draft], extras: [draft], signals: [{ kind: "stat", code: "most-coins", stopped: false }], closed: null });
+  const { codes } = kitSetUp({ awards: [draft], extras: [draft], signals: [{ id: "one", kind: "stat", code: "most-coins", name: "Most coins", lowerIsBetter: false, stopped: false }], closed: null });
   expect(codes).toEqual({ earn: undefined, buy: undefined, event: undefined, stat: "most-coins" });
   expect(linesOf(codes).map(([, line]) => line).join()).not.toContain("cave-levels");
   expect((["achievements", "card", "events", "pause"] as const).map(guide => examplesIn(guide, codes))).toEqual([["coin-keeper"], ["frog-island"], ["level-3-done"], []]);

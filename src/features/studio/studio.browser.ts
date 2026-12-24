@@ -22,5 +22,5 @@ export { default as AchievementScreen } from "./AchievementScreen.svelte";
 export { default as AchievementQuestion } from "./AchievementQuestion.svelte";
 export type { MyAward } from "./awards.ts";
 export { default as KitPage } from "./KitPage.svelte";
-export type { KitSetUp } from "./kit-lines.ts";
+export type { KitSetUp, MySignal } from "./kit-lines.ts";
 export { default as StudioInbox } from "./StudioInbox.svelte";

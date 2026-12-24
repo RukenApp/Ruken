@@ -91,6 +91,13 @@ sending with `set moon-run address new-address`. For online play choose
   `achievements retire` is for a live one, and asks for its code first: players who
   have it keep it, nobody new can earn it, and you can't bring it back.
 
+- Run `kit moon-run` to see the stats and events your game reports for `numbers moon-run`. A stat is a player's best
+  score or time: `kit add moon-run stat "Best time" --better lower`. Without `--better lower`, higher is better. An
+  event is something that happens: `kit add moon-run event "Level 3 done"`. Its code works as an extra's does, but it
+  never changes. A game can have 20 of them, with the ones you stopped. `kit stop moon-run stat best-time` asks for its
+  code first: nothing more is kept for it, and its numbers stay. Add its code again to start it again. If Ruken doesn't
+  keep stats and events yet, `kit add` says so.
+
 - If we send a game back or take it down and you think we got it wrong, run
   `look-again moon-run "Why you think so"`. We'll look at it again. You can ask once for each decision.
 
@@ -120,4 +127,4 @@ For `set_answer`, supply the game address in `game`, the answer name in
 You must run `npx ruken agree <game>`, `npx ruken throw-away <game>` and
 `npx ruken page take-down` yourself. The tools `take_off` and
 `delete_left_files` require `confirm` to match `game` exactly, and
-`retire_achievement` requires it to match `code`.
+`retire_achievement` and `stop_signal` require it to match `code`.

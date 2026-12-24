@@ -96,7 +96,9 @@ export const words = {
     pause: "If your game doesn't stop when Ruken pauses it, it goes on behind the menu.",
     add: "Add one", stat: "A best score or time", event: "Something that happens", name: "What is it?",
     lower: "Lower is better", higher: "Higher is better", stop: "Stop it", stopped: "Stopped",
-    full: "A game can have 20 stats and events, with the ones you stopped.",
+    full: "A game can have 20 stats and events, with the ones you stopped.", closed: "You can't add stats and events yet.",
+    yours: "Your stats and events", better: "Which is better?", toOne: (does: string, name: string) => `${does}: ${name}`, stopAsk: (name: string) => `Stop ${name}?`,
+    stopLine: "Nothing more is kept for it. Its numbers stay in Numbers, and you can start it again.", keep: "Keep it going", again: "Start it again",
   },
   numbers: {
     most: "Most earned", rarest: "Rarest", stats: "Best scores and times", events: "What happens in your game",

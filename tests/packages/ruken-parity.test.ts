@@ -244,3 +244,40 @@ it("makes achievements and sends them for a check through the CLI and MCP with t
     expect(requests).toEqual(expected);
   } finally { server.stop(true); }
 });
+
+it("lists, adds and stops stats and events through the CLI and MCP with the same requests, and asks before it stops one", async () => {
+  const requests: object[] = [];
+  const base = "/api/v1/games/pond/signals", code = "best-time";
+  const time = { id: "one", kind: "stat", code, name: "\u001b[31mBest time", lowerIsBetter: true, stopped: false };
+  const splash = { id: "two", kind: "event", code, name: "Splash", lowerIsBetter: false, stopped: false }, old = { ...splash, code: "old", stopped: true };
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
+    const path = new URL(request.url).pathname, { method } = request;
+    requests.push({ method, path, body: method === "GET" ? null : await request.json() });
+    return Response.json(method === "GET" ? { signals: [time, splash, old] } : method === "DELETE" ? { ...splash, stopped: true } : time);
+  } });
+  const shown = "best-time · Best time · A best score or time · Lower is better", list = { method: "GET", path: base, body: null };
+  const post = (body: object) => ({ method: "POST", path: base, body });
+  try {
+    const cases = [
+      ["kit pond", "list_signals", {}, [list], shown + "\nbest-time · Splash · Something that happens\nold · Splash · Something that happens · Stopped"],
+      ["kit add pond stat Time --better lower --code best-time", "add_signal", { kind: "stat", name: "Time", better: "lower", code },
+        [post({ kind: "stat", name: "Time", lowerIsBetter: true, code })], shown],
+      ["kit add pond stat Time --better higher", "add_signal", { kind: "stat", name: "Time", better: "higher" }, [post({ kind: "stat", name: "Time", lowerIsBetter: false })], shown],
+      ["kit add pond event Splash", "add_signal", { kind: "event", name: "Splash" }, [post({ kind: "event", name: "Splash" })], shown],
+      // A stat has the same code, so the address says that it is the event.
+      ["kit stop pond event best-time", "stop_signal", { kind: "event", code, confirm: code }, [list, { method: "DELETE", path: base + "/event/best-time", body: {} }],
+        "best-time · Splash · Something that happens · Stopped"],
+      // One that is stopped already stays as it is.
+      ["kit stop pond event old", "stop_signal", { kind: "event", code: "old", confirm: "old" }, [list], "old · Splash · Something that happens · Stopped"],
+    ] as const;
+    const expected = cases.flatMap(([, , , asked]) => [...asked]);
+    for (const [command, , , , text] of cases) expect(await cli(server.port!, command, code + "\n")).toBe(text + "\n");
+    expect(requests.splice(0)).toEqual(expected);
+    const wrong = [["stop_signal", { kind: "event", code }], ["stop_signal", { kind: "event", code, confirm: "pond" }], ["stop_signal", { code, confirm: code }],
+      ["add_signal", { name: "Splash" }], ["add_signal", { kind: "score", name: "Splash" }], ["add_signal", { kind: "event", name: "Splash", better: "lower" }]] as const;
+    const replies = await tools(server.port!, [...cases.map(([, name, args]) => [name, args] as const), ...wrong]);
+    expect(replies.splice(0, cases.length).map(reply => [reply.isError, reply.content[0].text])).toEqual(cases.map(one => [false, one[4]]));
+    expect(replies.map(reply => reply.isError)).toEqual(wrong.map(() => true));
+    expect(requests).toEqual(expected);
+  } finally { server.stop(true); }
+});

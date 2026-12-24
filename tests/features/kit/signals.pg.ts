@@ -236,10 +236,10 @@ it("keeps nothing in production, and lets no maker add one, until Privacy covers
   expect(await events()).toHaveLength(open ? 1 : 0);
   expect(await database.prisma.playerAchievement.count({ where: { userId: one, achievement: { gameId: game.id } } })).toBe(open ? 1 : 0);
 
-  const closed = await making(game, false);
-  await expect(closed.add(SCORE)).rejects.toMatchObject({ status: 404 });
+  const closed = await making(game, false), notYet = { status: 409, message: "You can't add stats and events yet." };
+  await expect(closed.add(SCORE)).rejects.toMatchObject(notYet);
   await closed.stop({ id });
-  await expect(closed.add(TIME)).rejects.toMatchObject({ status: 404 });
+  await expect(closed.add(TIME)).rejects.toMatchObject(notYet);
   expect((await closed.list()).map(({ code, stopped }) => [code, stopped])).toEqual([[TIME.code, true], [DONE.code, false]]);
 }));
 

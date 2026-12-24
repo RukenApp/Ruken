@@ -1,6 +1,6 @@
-// What a game reported, as its maker reads it in Numbers (spec slice 9, section 4.4).
+// The stats and events a maker lists, and what a game reported of them, in Numbers (spec slice 9, section 4.4).
 import { expect, test } from "@playwright/test";
-import { openApp } from "../../support/phone.ts";
+import { openApp, pageRoot } from "../../support/phone.ts";
 import { waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
 import { question } from "./help.ts";
@@ -56,6 +56,50 @@ test("a maker sees how many people finished a level", async ({ page }, info) => 
     await db.gameSignal.deleteMany({ where: { gameId } });
     await db.playerAchievement.deleteMany({ where: { achievement: { gameId } } });
     await db.gameAchievement.deleteMany({ where: { gameId } });
+    await finish();
+  }
+});
+
+test("a maker adds a best time on the kit page, stops it and starts it again", async ({ page }, info) => {
+  const { db, base: { gameId }, finish } = await question(page, info, undefined, ["916"]);
+  const button = (name: string) => page.getByRole("button", { name, exact: true }), events = page.locator("[data-guide=events]"), mine = page.locator("[data-signals]");
+  const kept = () => db.gameSignal.findMany({ where: { gameId }, select: { kind: true, code: true, name: true, lowerIsBetter: true, stopped: true } });
+  try {
+    const { slug } = await db.game.findUniqueOrThrow({ where: { id: gameId } });
+    await openApp(page, `/make/${slug}/kit`);
+    await waitForState(page.locator("[data-kit]"), "ready");
+    await waitForState(pageRoot(page), "ready");
+    await button("Guide: Events for Numbers").click();
+    await waitForState(mine, "empty");
+    await expect(events.locator("[data-example]")).toHaveCount(2);
+    await button("Add one").click();
+    await page.getByRole("radio", { name: "A best score or time" }).click();
+    await page.getByRole("radio", { name: "Lower is better" }).click();
+    await page.getByRole("textbox", { name: "What is it?" }).fill("Fastest lap");
+    await expect(page.locator("[data-code]")).toContainText("fastest-lap");
+    await checkPage(page);
+    await button("Save").click();
+    await waitForState(mine, "ready");
+    const lap = { kind: "stat", code: "fastest-lap", name: "Fastest lap", lowerIsBetter: true };
+    expect(await kept()).toEqual([{ ...lap, stopped: false }]);
+    // The line to copy has their own code now.
+    await expect(events.locator("[data-call=stat] code")).toHaveText('window.ruken?.stat("fastest-lap", 4213);');
+    await expect(events).toContainText("1 set up.");
+    await checkPage(page);
+
+    await button("Stop it: Fastest lap").click();
+    await expect(page.getByRole("dialog")).toContainText("Its numbers stay in Numbers");
+    await page.getByRole("dialog").getByRole("button", { name: "Stop it", exact: true }).click();
+    await expect(mine.locator("[data-signal=fastest-lap]")).toContainText("Stopped");
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(page.getByRole("heading", { name: "Your stats and events" })).toBeFocused();
+    expect(await kept()).toEqual([{ ...lap, stopped: true }]);
+    await checkPage(page);
+    await button("Start it again: Fastest lap").click();
+    await expect(button("Stop it: Fastest lap")).toBeVisible();
+    expect(await kept()).toEqual([{ ...lap, stopped: false }]);
+  } finally {
+    await db.gameSignal.deleteMany({ where: { gameId } });
     await finish();
   }
 });
