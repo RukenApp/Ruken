@@ -48,7 +48,7 @@ async function run(args, ctx) {
   else if (action === "change" && rest.length) saved = await askOrTell(ctx, "PATCH", one, { json: answers(rest) });
   else if (action === "picture" && rest.length === 1) saved = first === "remove"
     ? await askOrTell(ctx, "PATCH", one, { json: { picture: null } }) : await upload(ctx, "PUT", one + "/picture", first);
-  else if ((action === "take-off" || action === "put-back") && !rest.length)
+  else if (["send", "take-off", "put-back"].includes(action) && !rest.length)
     saved = await askOrTell(ctx, "POST", one + "/state", { json: { action } });
   else if (action === "remove" && !rest.length) {
     await askOrTell(ctx, "DELETE", one);
@@ -56,6 +56,7 @@ async function run(args, ctx) {
     return;
   } else throw new Told(usage);
   ctx.out(plain(words.row(saved)));
+  if (action === "send") ctx.out(making.asked);
   if (action === "change" && saved.code !== target) ctx.out(plain(making.newCode(target, saved.code)));
 }
 

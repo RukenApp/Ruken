@@ -48,6 +48,8 @@ it.each([
   [{ action: "held.keep_hidden", about: { kind: "reply", name: null } }, "Theo kept a reply hidden"],
   [{ action: "held.put_back", about: { kind: "review", name: "Bog Bash" } }, "Theo put a review of Bog Bash back"],
   [{ actor: "system", actorName: null, job: null, action: "post.hide", about: { kind: "review", name: "Bog Bash" } }, "Ruken hid a review of Bog Bash until a person looks"],
+  [{ action: "listing.accept", about: { kind: "extra", name: "Rain Cats" } }, "Theo let an extra of Rain Cats in"],
+  [{ action: "listing.send_back", about: { kind: "achievement", name: null } }, "Theo sent an achievement back"],
   [{ action: "account.miss", about: null }, "Theo looked for a phone number nobody has"],
   [{ actorName: null, action: "sign_in", about: null }, "Someone who left signed in"],
   [{ actor: "system", actorName: null, job: null, action: "game.let_in" }, "Ruken let Rain Cats in"],
@@ -96,6 +98,8 @@ it("says why, with the words of the reasons that were picked", () => {
   expect(why({ about: { kind: "account", name: "Dana" }, why: "Asked for a password.", reasons: [{ code: "scam" }] })).toBe("Asked for a password, A scam or stealing info");
   for (const code of STRIKE_REASONS) expect(why({ about: { kind: "account", name: "Dana" }, reasons: [{ code }] })).toBe(w.standing.reasons[code]);
   expect(why({ reasons: [{ code: "toString" }] })).toBe("toString");
+  expect(why({ about: { kind: "extra", name: "Rain Cats" }, reasons: [{ code: "rude" }, { code: "stays_locked" }, { code: "something_else" }] })).toBe("It's rude, It doesn't unlock, Something else");
+  expect(why({ about: { kind: "achievement", name: "Rain Cats" }, reasons: [{ code: "never_comes" }] })).toBe("The game doesn't send it");
   for (const code of REFUSAL_REASONS) expect(why({ reasons: [{ code }] })).toBe(w.held.reasons[code]);
 });
 
@@ -104,7 +108,7 @@ it("finds the actions and the things that words name, as a code or as a line say
   const down = ["game.take_down", "report.game.take_down", "report.post.take_down", "report.message.take_down", "report.page.take_down"];
   expect(actions("took down")).toEqual(down);
   expect(actions("  Take_DOWN ")).toEqual(down);
-  expect(actions("sent back")).toEqual(["game.send_back"]);
+  expect(actions("sent back")).toEqual(["game.send_back", "listing.send_back"]);
   expect(actions("signed in")).toEqual(["sign_in"]);
   expect([actions("agreed with the AI"), actions("disagreed with the AI")]).toEqual([["ai.spot_check"], ["ai.spot_check"]]);
   expect([kinds("review"), kinds("maker's answer"), kinds("account")]).toEqual([["review"], ["answer"], ["account"]]);

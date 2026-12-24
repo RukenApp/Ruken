@@ -3,7 +3,7 @@ import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import type { Clock } from "../../lib/clock.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
-import { GameError, gamesRepository, type MakerGame } from "../games/games.ts";
+import { GameError, gamesRepository, hasPlayable, type MakerGame } from "../games/games.ts";
 import type { SignalKind } from "./ports.ts";
 
 const w = pickMakerWords("en").questions;
@@ -64,16 +64,19 @@ const answers = { id: true, code: true, title: true, description: true, hidden: 
 const drafted = { ...answers, state: true, version: true } as const;
 
 /** Every achievement a person at Ruken accepted for a game, retired ones too, each with the change its maker is working on, and the new ones. */
-export async function achievementsFor(gameId: string, db: Prisma.TransactionClient = prisma()) {
-  const listed = await db.gameAchievement.findMany({ where: { gameId }, orderBy: [{ position: "asc" }, { id: "asc" }],
+async function achievementsIn(tx: Prisma.TransactionClient, gameId: string) {
+  const listed = await tx.gameAchievement.findMany({ where: { gameId }, orderBy: [{ position: "asc" }, { id: "asc" }],
     select: { ...answers, retired: true, achievementDraft: { select: drafted }, _count: { select: { players: true } } } });
-  const fresh = await db.achievementDraft.findMany({ where: { gameId, achievementId: null }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: drafted });
+  const fresh = await tx.achievementDraft.findMany({ where: { gameId, achievementId: null }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: drafted });
   return { fresh, listed: listed.map(({ achievementDraft: change, _count, ...award }) => ({ ...award, change, earned: _count.players })) };
 }
 
+/** The same, all as it was at one moment, so one that is accepted meanwhile is in it once. */
+export const achievementsFor = (gameId: string) => prisma().$transaction(tx => achievementsIn(tx, gameId), { isolationLevel: "RepeatableRead" });
+
 function achievementStore(tx: Prisma.TransactionClient, gameId: string) {
   return {
-    all: () => achievementsFor(gameId, tx),
+    all: () => achievementsIn(tx, gameId),
     /** The one that is out and what is being worked on: the change beside it, or a new one. A change always keeps its code. */
     async achievementBy(which: WhichAchievement) {
       const listed = await tx.gameAchievement.findFirst({ where: { gameId, ...which }, select: { ...answers, retired: true } });
@@ -84,12 +87,17 @@ function achievementStore(tx: Prisma.TransactionClient, gameId: string) {
     async inUse() {
       return await tx.gameAchievement.count({ where: { gameId, retired: false } }) + await tx.achievementDraft.count({ where: { gameId, achievementId: null } });
     },
+    canPlay: () => hasPlayable(tx, gameId),
     async addDraft(data: Partial<AchievementAnswers> & Pick<AchievementAnswers, "code" | "title"> & { achievementId?: string }) {
       return (await tx.achievementDraft.create({ data: { ...data, gameId }, select: { id: true } })).id;
     },
     /** Whatever was changed is not finished until it is sent again, so staff can't accept it meanwhile. */
     async saveDraft(id: string, data: Partial<AchievementAnswers>) {
       await tx.achievementDraft.update({ where: { id }, data: { ...data, state: "draft" } });
+    },
+    /** Now it waits for staff, under a number of its own, so an answer is about these very words. */
+    async sendDraft(id: string, sentAt: Date) {
+      await tx.achievementDraft.update({ where: { id }, data: { state: "waiting", version: { increment: 1 }, sentAt } });
     },
     async dropDraft(id: string) {
       await tx.achievementDraft.delete({ where: { id } });
@@ -137,3 +145,19 @@ export const changingAchievements = <T>(owner: MakerGame, work: (kept: Achieveme
   changing(owner, (tx, gameId) => work(achievementStore(tx, gameId)));
 export const changingSignals = <T>(owner: MakerGame, work: (kept: ReturnType<typeof signalStore>) => Promise<T>) =>
   changing(owner, (tx, gameId) => work(signalStore(tx, gameId)));
+
+/**
+ * Puts out a draft that a person at Ruken accepted, and deletes it. Whoever calls holds its game and has checked it. A new
+ * achievement keeps the draft's id, so its address stays. A changed one keeps its place, and whoever earned it keeps it.
+ */
+export async function acceptAchievement(tx: Prisma.TransactionClient, id: string) {
+  const { gameId, achievementId, code, title, description, hidden } = await tx.achievementDraft.findUniqueOrThrow({ where: { id } });
+  if (description === null) throw new Error("An achievement that was sent is whole");
+  await tx.achievementDraft.delete({ where: { id } });
+  if (achievementId) {
+    await tx.gameAchievement.update({ where: { id: achievementId }, data: { title, description, hidden } });
+    return;
+  }
+  const { _max: { position } } = await tx.gameAchievement.aggregate({ where: { gameId }, _max: { position: true } });
+  await tx.gameAchievement.create({ data: { id, gameId, code, title, description, hidden, position: (position ?? -1) + 1 } });
+}

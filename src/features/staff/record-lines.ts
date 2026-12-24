@@ -1,4 +1,4 @@
-import { reasonsFor, type Fix } from "../checks/checks.browser.ts";
+import { listingReasons, reasonsFor, type Fix } from "../checks/checks.browser.ts";
 import type { StaffWords } from "../../lib/words/staff/index.ts";
 import { pickGetHelpWords } from "../../lib/words/gethelp/index.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
@@ -40,6 +40,7 @@ export const LONGEST_SEARCH = 80;
  */
 export const DID = {
   "game.look": "played", "game.let_in": "gameIn", "game.send_back": "gameBack", "game.take_down": "tookDown",
+  "listing.accept": "gameIn", "listing.send_back": "gameBack",
   "report.game.leave_up": "leftUp", "report.game.take_down": "tookDown", "report.post.leave_up": "leftUp", "report.post.take_down": "tookDown",
   "report.message.leave_up": "leftUp", "report.message.take_down": "tookDown", "report.page.leave_up": "leftUp", "report.page.take_down": "tookDown",
   "report.take": "took", "record.save": "file",
@@ -70,6 +71,7 @@ function reasonOf({ code, part }: RoomLine["reasons"][number], w: StaffWords, ki
     const said = reasonsFor(part as Fix["part"]).find(reason => reason.code === code)?.staff, named = own(pickMakerWords(w.locale).checks.parts, part)?.[0];
     return said && named && r.onPart(bare(said), named);
   }
+  if (kind === "extra" || kind === "achievement") return listingReasons(kind).find(reason => reason.code === code)?.staff;
   // A page has the reasons members pick from, and a strike a list of its own. The same code can say something else about another thing.
   const first = kind === "page" ? pageReasons(w.locale) : kind === "account" ? w.standing.reasons : {};
   return own<string>(first, code) ?? own(w.reasons, code) ?? own(w.held.reasons, code) ?? own(pickGetHelpWords(w.locale).report.reasons, code);

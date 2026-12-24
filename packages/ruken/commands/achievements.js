@@ -44,6 +44,7 @@ async function run(args, ctx) {
   let saved;
   if (action === "add") saved = await askOrTell(ctx, "POST", path, { json: { ...answers(rest), name: target } });
   else if (action === "change" && rest.length) saved = await askOrTell(ctx, "PATCH", one, { json: answers(rest) });
+  else if (action === "send" && !rest.length) saved = await askOrTell(ctx, "POST", one + "/state", { json: { action } });
   else if (action === "retire" && !rest.length) {
     // Only one that is live is worth asking about. One that is retired already stays as it is.
     const { achievements } = await askOrTell(ctx, "GET", path);
@@ -60,6 +61,7 @@ async function run(args, ctx) {
     return;
   } else throw new Told(usage);
   ctx.out(plain(words.row(saved)));
+  if (action === "send") ctx.out(making.asked);
   if (action === "change" && saved.code !== target) ctx.out(plain(making.newCode(target, saved.code)));
 }
 

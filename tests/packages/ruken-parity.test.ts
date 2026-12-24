@@ -11,6 +11,8 @@ const rows: Row[] = readdirSync(directory).filter(name => name.endsWith(".json")
   .flatMap(name => JSON.parse(readFileSync(join(directory, name), "utf8")));
 const exceptions: { action: string; why: string }[] = JSON.parse(readFileSync(join(directory, "not-carried.json"), "utf8"));
 
+const asked = "\nWe'll tell you in your Studio inbox when it's checked.";
+
 it("covers every maker endpoint, form action and game state action", async () => {
   const covered = new Set(rows.flatMap(row => row.actions));
   for (const { action, why } of exceptions) {
@@ -154,7 +156,7 @@ it("lists, reads, answers and reports private questions through the CLI and MCP"
   } finally { server.stop(true); }
 });
 
-it("makes extras through the CLI and MCP with the same requests, and sends none for a check yet", async () => {
+it("makes extras and sends them for a check through the CLI and MCP with the same requests", async () => {
   const requests: object[] = [];
   const base = "/api/v1/games/pond/extras", one = base + "/frog-island";
   const row = { code: "frog-island", name: "\u001b[31mFrog", kind: "keep", says: "Levels", priceCents: 299, youGetCents: 182, picture: null,
@@ -184,6 +186,7 @@ it("makes extras through the CLI and MCP with the same requests, and sends none 
       ["extras change pond frog-island --code pond-frog", "change_extra", { code, newCode: "pond-frog" }, "PATCH", one, { code: "pond-frog" }, shown],
       ["extras change pond frog-island --until none", "change_extra", { code, until: "none" }, "PATCH", one, { kind: "keep" }, shown],
       ["extras picture pond frog-island remove", "set_extra_picture", { code, file: "remove" }, "PATCH", one, { picture: null }, shown],
+      ["extras send pond frog-island", "send_extra", { code }, "POST", one + "/state", { action: "send" }, shown + asked],
       ["extras take-off pond frog-island", "take_extra_off", { code }, "POST", one + "/state", { action: "take-off" }, shown],
       ["extras put-back pond frog-island", "put_extra_back", { code }, "POST", one + "/state", { action: "put-back" }, shown],
       ["extras remove pond frog-island", "remove_extra", { code }, "DELETE", one, {}, "Deleted. What's in the store stays."],
@@ -194,14 +197,13 @@ it("makes extras through the CLI and MCP with the same requests, and sends none 
       const expected = { method, path, body };
       expect(requests.splice(0)).toEqual([expected, expected]);
     }
-    for (const [name, args] of [["add_extra", {}], ["change_extra", { code }], ["send_extra", { code }]] as const)
+    for (const [name, args] of [["add_extra", {}], ["change_extra", { code }], ["send_extra", {}]] as const)
       expect((await call(name, args)).isError, name).toBe(true);
     expect(requests).toEqual([]);
   } finally { server.stop(true); }
-  expect(rows.filter(({ command }) => command.startsWith("extras")).some(({ command, mcp }) => /send/.test(command + mcp))).toBe(false);
 });
 
-it("makes achievements through the CLI and MCP with the same requests, asks before it retires one, and sends none for a check yet", async () => {
+it("makes achievements and sends them for a check through the CLI and MCP with the same requests, and asks before it retires one", async () => {
   const requests: object[] = [];
   const base = "/api/v1/games/pond/achievements", one = base + "/dry-feet", code = "dry-feet";
   const row = { code, name: "\u001b[31mDry feet", how: "Touch no water", secret: false, state: "live", words: "Live", percent: 64, change: null };
@@ -223,6 +225,7 @@ it("makes achievements through the CLI and MCP with the same requests, asks befo
       ["achievements add pond Feet --code dry-feet", "add_achievement", { name: "Feet", code }, "POST", base, { name: "Feet", code }, shown],
       ["achievements change pond dry-feet --name Feet --code feet --secret no", "change_achievement", { code, name: "Feet", newCode: "feet", secret: false }, "PATCH", one,
         { name: "Feet", code: "feet", secret: false }, shown],
+      ["achievements send pond dry-feet", "send_achievement", { code }, "POST", one + "/state", { action: "send" }, shown + asked],
       ["achievements retire pond dry-feet", "retire_achievement", { code, confirm: code }, "POST", one + "/state", { action: "retire" }, shown],
       ["achievements remove pond dry-feet", "remove_achievement", { code }, "DELETE", one, {}, "Deleted. What players can earn stays."],
     ] as const) {
@@ -234,9 +237,8 @@ it("makes achievements through the CLI and MCP with the same requests, asks befo
       expect(requests.splice(0)).toEqual([...expected, ...expected]);
     }
     for (const [name, args] of [["retire_achievement", { code }], ["retire_achievement", { code, confirm: "pond" }], ["add_achievement", {}],
-      ["add_achievement", { name: "Feet", secret: "yes" }], ["change_achievement", { code }], ["send_achievement", { code }]] as const)
+      ["add_achievement", { name: "Feet", secret: "yes" }], ["change_achievement", { code }], ["send_achievement", {}]] as const)
       expect((await call(name, args)).isError, name).toBe(true);
     expect(requests).toEqual([]);
   } finally { server.stop(true); }
-  expect(rows.filter(({ command }) => command.startsWith("achievements")).some(({ command, mcp }) => /send/.test(command + mcp))).toBe(false);
 });

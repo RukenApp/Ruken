@@ -634,6 +634,11 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - No journey changes: Studio's room comes with L2. A maker lists, adds, changes, retires and deletes achievements with `npx ruken achievements`, its AI tools and the API. Retiring asks for its code first, and nothing is sent for a check yet: `tests/api/v1-cli.pg.ts` and `tests/packages/ruken-parity.test.ts`.
 - Only for their own game, 100 at most besides retired ones, one code each among new, live and retired ones, and a change stays beside what players see. Whoever earned a retired one keeps it, and nobody new can earn it: `tests/features/kit/making.pg.ts`.
 
+### M1a. The answer about an extra or an achievement
+
+- No journey changes: the case and its press come with M1b. What waits is listed the oldest first, a yes puts it out at once and a no goes back with its reasons, each with one line in the record or not at all: `tests/features/checks/listings.pg.ts`.
+- An old version, one its maker took back, a second person's answer and a person's own are refused, and nothing changes. The same file. The reasons: `tests/features/checks/listings.test.ts`. What the record says: `tests/features/staff/record-lines.test.ts`.
+
 ### J. Leaving
 
 - No journey changes. Of a buyer who leaves, only their sales and what may still be paid are kept, and those name nothing but the emptied account: `tests/features/accounts/store-purge.pg.ts`.

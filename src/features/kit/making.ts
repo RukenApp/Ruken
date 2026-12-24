@@ -78,7 +78,7 @@ function view({ listed, fresh }: All, players: number) {
   ];
 }
 
-/** Everything a maker does to their game's achievements but send one. `owner` is their own game, and every change looks again under its lock. */
+/** Everything a maker does to their game's achievements. `owner` is their own game, and every change looks again under its lock. */
 export function makingAchievements(owner: MakerGame, clock: Clock = systemClock) {
   const players = async () => (await playersOf(owner.id, new Date(clock.epochMs()))).total;
   /** Players are counted first, so nothing that can fail comes after what is saved. */
@@ -110,6 +110,20 @@ export function makingAchievements(owner: MakerGame, clock: Clock = systemClock)
       const { listed, draft } = await kept.achievementBy(which);
       if (!draft) throw listed ? new GameError(w.wrong.onlyRetire, 409) : missing();
       await kept.dropDraft(draft.id);
+    }),
+    /**
+     * Sends a new achievement, or the change beside one that is out, for a check. It has to say how to earn it, and its game has to
+     * be sent, so there is a version to play. One that waits already stays as it is, with its place in the queue.
+     */
+    send: (which: WhichAchievement) => save(async kept => {
+      const { listed, draft } = await kept.achievementBy(which);
+      if (!draft) throw listed ? new GameError(listed.retired ? w.wrong.retired : w.wrong.nothingToSend, 409) : missing();
+      if (draft.state !== "waiting") {
+        if (draft.description === null) throw new GameError(w.wrong.unfinished);
+        if (!await kept.canPlay()) throw new GameError(w.wrong.notSent, 409);
+        await kept.sendDraft(draft.id, new Date(clock.epochMs()));
+      }
+      return listed?.id ?? draft.id;
     }),
     /** Nobody new can earn it, for good, and whoever has it keeps it. A change beside it can't go out any more, so it goes. */
     retire: (which: WhichAchievement) => save(async kept => {

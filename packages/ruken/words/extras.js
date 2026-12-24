@@ -15,8 +15,8 @@ const said = extra => [extra.name ?? "No name yet",
 export const extras = {
   usage: `${PREFIX} extras <game> | extras add <game> "<name>" [--code <code>] [--says "<text>"] [--price <dollars>] [--until <YYYY-MM-DD>] | ` +
     `extras change <game> <code> [--name "<name>"] [--code <new code>] [--says "<text>"] [--price <dollars>] [--until <YYYY-MM-DD|none>] | ` +
-    "extras picture <game> <code> <file|remove> | extras take-off|put-back|remove <game> <code>",
-  summary: "List, add or change what players can buy in your game.",
+    "extras picture <game> <code> <file|remove> | extras send|take-off|put-back|remove <game> <code>",
+  summary: "List, add, change or send for a check what players can buy in your game.",
   empty: "Nothing in the store yet.",
   removed: "Deleted. What's in the store stays.",
   /** @param {Said & { code: string | null, sold: number, change: Said | null }} extra */
