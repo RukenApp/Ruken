@@ -11,7 +11,7 @@
   import HintRow from "../../lib/ui/HintRow.svelte";
   import ProgressBar from "../../lib/ui/ProgressBar.svelte";
   import { getWords } from "../../lib/ui/words.ts";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { WAIT_BUDGET_MS, waitOrLeave } from "../../lib/machines/budget.ts";
   import type { GamePreview } from "./ports.ts";
 
   let { game, now, onback, onretry, ontold }: {
@@ -37,7 +37,7 @@
     sending = "busy";
     const response = await fetch("/api/play/load-failed", {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ gameId: game.id }),
-      signal: AbortSignal.any([cancel.signal, AbortSignal.timeout(WAIT_BUDGET_MS)]),
+      signal: waitOrLeave(cancel.signal),
     }).catch(() => null);
     if (cancel.signal.aborted) return;
     if (response?.ok) ontold();
