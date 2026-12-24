@@ -4,4 +4,4 @@ export {
   aiBudget, answerSpotCheck, appendRecord, disagreeRate, findingsOf, findingsOn, namesOf, newestActor, openedSince, recordAiCall, recordLines, sentBackByAi, setAiLimit, spotChecks, tell, unanswered,
   aiStops, lockAiLimit, setAside, settle, startAgain, STOPS, stoppedNow,
 } from "./repository.ts";
-export { chicagoDay, lastDone, linesBy, looksOn, restLooks, wakeLooks, wantLook } from "./repository.ts";
+export { chicagoDay, lastCalls, lastDone, linesBy, looksOn, newestCall, otherSince, restLooks, wakeLooks, wantLook } from "./repository.ts";

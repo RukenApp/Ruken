@@ -16,6 +16,7 @@
   import StaffPage from "./StaffPage.svelte";
   import TeamAsk, { type Ask, type Picked } from "./TeamAsk.svelte";
   import { dayOf, visit, waited } from "./views.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   export interface Sample { ask?: Ask; picked?: Picked; saving?: string; says?: string; said?: string }
   type Change = { do: string; tick?: string; on?: boolean; job?: string };
@@ -55,7 +56,7 @@
     const page = document.querySelector('[data-staff-room="people"] main')!;
     const at = page.querySelector(`[data-do="${name}"]`) ?? page.querySelector("[data-stop]");
     const control = at?.closest("button") ?? at?.querySelector("button") ?? page.querySelector("button");
-    control?.focus({ preventScroll: true });
+    giveFocus(control, { preventScroll: true });
     // The page can be longer than it was, as it is for someone put back.
     control?.scrollIntoView({ block: "nearest" });
   }

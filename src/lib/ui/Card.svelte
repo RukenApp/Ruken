@@ -4,12 +4,6 @@
      never on top of each other; one that holds typed words asks Leave without saving? before it closes. Its state is
      the Card machine's (src/lib/machines/card.ts). A native modal dialog, so the gamepad layer keeps the ring inside it
      and its Back closes it, as Escape does. Reference: Game Pass (one card, one main action). -->
-<script module lang="ts">
-  // WebKit gives a pressed button no focus, so what opened a card is what was pressed last there.
-  let pressed: Element | null = null;
-  if (typeof document !== "undefined") addEventListener("click", ({ target }) => (pressed = (target as Element).closest("button")), true);
-</script>
-
 <script lang="ts">
   import { tick, type Snippet } from "svelte";
   import Button from "./Button.svelte";
@@ -20,7 +14,9 @@
   import LanguageButton from "./LanguageButton.svelte";
   import { card, type CardState } from "../machines/card.ts";
   import { CONTROLS, PAD_KEYS, type PadKeys } from "../pad/pad-focus.ts";
+  import { last } from "./pressed.ts";
   import { getWords } from "./words.ts";
+  import { giveFocus } from "./give-focus.ts";
 
   const words = getWords();
 
@@ -97,7 +93,7 @@
   let now = $state<CardState>(machine.state);
   machine.subscribe((next) => (now = next));
   let dialog: HTMLDialogElement | undefined = $state();
-  let opener: Element | null;
+  let opener: Element | null, holder: Element | null;
 
   /** Takes an arrow only where the drawing has one, so a late or doubled press never throws on a screen. */
   const go = (event: CardEvent) => {
@@ -110,21 +106,25 @@
     const away = opener?.closest("[inert]");
     go("close");
     go("leave");
-    if (dialog?.open) dialog.close();
+    if (dialog?.open) {
+      dialog.close();
+      // WebKit can refuse to give it back, for the reason in give-focus.ts.
+      if (document.activeElement !== holder) giveFocus(holder as HTMLElement | null, { preventScroll: true });
+    }
     go("gone");
     open = false;
     onclose?.();
     if (away) void tick().then(() => {
       // Where the browser found nothing to give it to, it can still be on what was pressed in here, which is hidden now.
-      const holder = document.activeElement;
-      if (holder === document.body || dialog?.contains(holder)) (opener as HTMLElement).focus({ preventScroll: true });
+      const left = document.activeElement;
+      if (left === document.body || dialog?.contains(left)) giveFocus(opener as HTMLElement, { preventScroll: true });
     });
   }
 
   /** What had the focus goes with the question, so the card takes it. */
   function stay(): void {
     go("stay");
-    void tick().then(() => dialog?.focus());
+    void tick().then(() => giveFocus(dialog));
   }
 
   function askToClose(): void {
@@ -137,8 +137,8 @@
   $effect(() => {
     if (dialog === undefined) return;
     if (open && !dialog.open) {
-      const holder = document.activeElement;
-      opener = holder?.contains(pressed) ? pressed : holder;
+      holder = document.activeElement;
+      opener = holder?.contains(last.button) ? last.button : holder;
       dialog.showModal();
       // The card itself takes the focus as it opens, so no ring shows until a key or the pad moves it.
       dialog.focus();

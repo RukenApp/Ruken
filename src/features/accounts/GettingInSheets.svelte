@@ -151,6 +151,7 @@
     if ((sheet === "signin" || sheet === "forgot") && !selected.open) { reason = "nophone"; return; }
     if (sheet === "signup" && !selected.open) return turn("nocountry");
     if (sheet === "signup" && !(day && year && month)) { reason = "nobday"; return; }
+    if (sheet === "signup" && asksRegion && !subdivision) { reason = "noprovince"; return; }
     if (!resend && fresh && (password.length < 8 || password.length > 128)) { reason = "short"; return; }
     if (sheet === "name" && (!validHandle(handle) || handle.includes("-"))) { reason = "badaddr"; return; }
     const step = resend ? (sheet === "newpw" ? "forgot" : sheet === "code" ? "signup" : "parent") : sheet;
@@ -240,14 +241,16 @@
     young: w.clips, nocountry: reason === "told" ? w.clips : w.tell,
   }[sheet]);
   const disabled = $derived(sheet === "signin" ? !phone || (!password && reason !== "locked") :
-    sheet === "signup" ? !phone || (!password && selected.open) || (asksRegion && !subdivision) :
+    sheet === "signup" ? !phone || (!password && selected.open) :
     sheet === "forgot" || sheet === "parent" ? !phone :
     checking ? digits.length !== 6 || (sheet === "newpw" && !password) || codeState === "tooMany" :
     sheet === "name" ? !name.trim() || !handle : asksRegion && !subdivision);
 </script>
 
 {#snippet regionPick()}
-  <div class="region" class:field={sheet === "signup"}>{labels.region}<ListPick label={labels.region} choices={regions} value={subdivision} onopen={() => list("region", regions)} /></div>
+  {@const missing = reason === "noprovince"}
+  <div class="region" class:field={sheet === "signup"}>{labels.region}<ListPick label={labels.region} choices={regions} value={subdivision} onopen={() => list("region", regions)}
+    describedby={missing ? `${formId}-region` : undefined} />{#if missing}<FieldError id="{formId}-region" text={w.noprovince} />{/if}</div>
 {/snippet}
 
 {#if picker}
@@ -314,10 +317,10 @@
             <Button variant="link" onclick={() => turn("signup")}>{w.make}</Button>
             {#if reason !== "locked"}
               <Button variant="link" onclick={() => turn("forgot")}>{w.title.forgot}</Button>
-              <a class="about" href={resolve("/about")}>{words.settings.about}</a>
+              <a class="about" href={resolve("/(public)/about")}>{words.settings.about}</a>
             {/if}
           {:else if sheet === "signup"}
-            <p>{w.terms} <a href={resolve("/terms")} target="_blank" rel="noopener">{w.termsLink}</a> {w.and} <a href={resolve("/privacy")} target="_blank" rel="noopener">{w.privacy}</a>.</p>
+            <p>{w.terms} <a href={resolve("/(public)/terms")} target="_blank" rel="noopener">{w.termsLink}</a> {w.and} <a href={resolve("/(public)/privacy")} target="_blank" rel="noopener">{w.privacy}</a>.</p>
             {#if reason !== "taken"}<Button variant="link" onclick={() => turn("signin")}>{w.swap}</Button>{/if}
           {:else if sheet === "forgot"}<Button variant="link" onclick={() => turn("signin")}>{w.back}</Button>
           {:else if sheet === "parent"}<Button variant="quiet" onclick={ondone}>{w.skip}</Button>

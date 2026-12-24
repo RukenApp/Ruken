@@ -1,9 +1,9 @@
-// The two library lint rules, each with one bad and one good file (spec criteria 1 and 9).
+// The library lint rules, each with bad and good files (spec criteria 1 and 9, and giving the focus).
 import { describe, expect, it } from "bun:test";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { checksWords, rawValues, readsEnglishDirectly, typedWords } from "../../scripts/library-lint.ts";
+import { bareFocus, checksWords, rawValues, readsEnglishDirectly, typedWords } from "../../scripts/library-lint.ts";
 
 describe("rawValues (criterion 1)", () => {
   it("finds every raw colour, size, radius and glass value outside the tokens file", () => {
@@ -46,7 +46,7 @@ describe("typedWords (criterion 9)", () => {
 
 describe("checksWords (slice 1 criterion 5: the words rule covers routes, features and the shell)", () => {
   it("checks the library's blocks, every route and every feature's Svelte files", () => {
-    for (const file of ["src/lib/ui/Button.svelte", "src/routes/+layout.svelte", "src/routes/privacy/+page.svelte",
+    for (const file of ["src/lib/ui/Button.svelte", "src/routes/+layout.svelte", "src/routes/(public)/privacy/+page.svelte",
       "src/features/shell/NoConnection.svelte", "src/features/pages/LongRead.svelte"])
       expect(checksWords(file)).toBe(true);
   });
@@ -153,4 +153,12 @@ it("refuses direct imports of a feature's English words", () => {
   expect(readsEnglishDirectly(route, 'import { words } from "$lib/words/profiles/en.ts"')).toBe(true);
   expect(readsEnglishDirectly(route, "import('../words/maker/en')")).toBe(true);
   expect(readsEnglishDirectly(route, 'import { pickProfileWords } from "$lib/words/profiles/index.ts"')).toBe(false);
+});
+
+it("names a bare focus only after a wait for the page to be drawn, in the same function", () => {
+  const component = (body: string) => `<script lang="ts">\n${body}\n</script>`;
+  expect(bareFocus(component("  async function close() {\n    await tick();\n    opener?.focus();\n  }"))).toEqual(["opener?.focus();"]);
+  expect(bareFocus(component("  const back = () => void tick().then(() => tile.focus());"))).toEqual(["tick().then(() => tile.focus());"]);
+  expect(bareFocus(component("  async function close() {\n    await tick();\n    giveFocus(opener);\n  }"))).toEqual([]);
+  expect(bareFocus(component("  async function draw() {\n    await tick();\n  }\n  function press() {\n    next.focus();\n  }"))).toEqual([]);
 });

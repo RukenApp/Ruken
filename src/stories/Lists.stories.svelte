@@ -56,7 +56,7 @@
   <Stage><GameTile name="Frog Pond" maker="Pixel Fern" mark={{ kind: "playtest", word: "Playtest" }} onclick={() => {}}>{#snippet picture()}<Scene tone="coral" />{/snippet}</GameTile></Stage>
 </Story>
 <Story asChild name="GameTile, coming soon" tags={["display"]}>
-  <Stage column><GameTile name="Dust Bunny" line="A tiny vacuum, 30 seconds and a very dusty house." kinds="Cute, Cozy" mark={{ kind: "soon", word: "Coming soon" }}>{#snippet picture()}<Scene />{/snippet}</GameTile></Stage>
+  <Stage column><GameTile name="Frog Pond" line="Hop from leaf to leaf before the rain comes." kinds="Cute, Cozy" mark={{ kind: "soon", word: "Coming soon" }}>{#snippet picture()}<Scene />{/snippet}</GameTile></Stage>
 </Story>
 <Story asChild name="GameRow, not finished">
   <Stage column><GameRow name="Moss Runner" line="Version 1.4" now="draft" onclick={() => {}}>{#snippet picture()}<Scene />{/snippet}</GameRow></Stage>

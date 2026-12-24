@@ -110,6 +110,7 @@ describe("a look", () => {
     ["a 400 that doesn't say", 400, {}, "unread", "all"],
     ["too much at once", 413, {}, "unread", "all"],
     ["our own mistake", 400, { code: "unknown_parameter", param: "questions[0].ask" }, "mistake", "all"],
+    ["our own mistake in the words", 400, { param: "input[1].content[0]" }, "mistake", "all"],
   ] as const)("%s", async (_, status, error, got, owed) => {
     const { looker, sent } = openAi(() => failed(status, error));
     expect(await looker.look(words)).toEqual({ got, costMicros: owed === "all" ? looker.most(words) : 0 });
@@ -121,8 +122,13 @@ describe("a look", () => {
     ["no reason", 400, {}, "refused"],
     ["only that it was the picture", 400, { param: "input[1].content[1].image_url" }, "refused"],
     ["a reason we don't know", 400, { code: "image_not_allowed" }, "refused"],
+    ["only that it was in what we sent", 400, { param: "input" }, "refused"],
+    ["only the place it was in", 400, { param: "input[1].content[1]" }, "refused"],
     ["that it can't open it", 400, { code: "image_parse_error" }, "unread"],
     ["that it isn't a picture", 400, { code: "invalid_image_format" }, "unread"],
+    ["that it came broken", 400, { code: "invalid_base64_image", param: "input" }, "unread"],
+    ["that its file is too large", 400, { code: "image_file_too_large" }, "unread"],
+    ["that its file isn't there", 400, { code: "image_file_not_found" }, "unread"],
     ["that it is too big a call", 413, {}, "unread"],
     ["that our question is wrong", 400, { param: "questions[0].ask" }, "mistake"],
   ] as const)("reads a picture turned down with %s", async (_, status, error, got) => {

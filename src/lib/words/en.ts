@@ -143,7 +143,7 @@ export const words = {
     taken: "This number already has an account.", nophone: "No account uses this number yet. Check it, or make an account.",
     wrongpw: "That password doesn't match. Try again, or use Forgot your password.",
     locked: "Too many wrong tries. Choose “Text me the code” to reset your password.",
-    short: "Your password needs 8 to 128 characters.", nobday: "Pick your birthday first.",
+    short: "Your password needs 8 to 128 characters.", nobday: "Pick your birthday first.", noprovince: "Pick your province first.",
     noconn: "No connection. Check your Wi-Fi or data, then try again.", failed: "We couldn't save that. Try again.",
     many: "Too many tries. Wait a little, then try again.", forgot: "We'll text a code to your phone, then you pick a new password.",
     display: "Your name", address: "Your member address", badaddr: "Use 3 to 30 lowercase letters, numbers and dots.",

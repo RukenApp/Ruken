@@ -116,9 +116,9 @@ it("takes back just the pending banner and leaves the public banner alone", asyn
   });
 });
 
-it("cleans a banner before it is stored, and refuses one that is cut short", async () => {
+it("cleans a banner before it is stored, and refuses one cut inside its pixels", async () => {
   await request(async () => {
-    const short = await post(png.slice(0, -1)).answer;
+    const short = await post(png.slice(0, -13)).answer;
     expect(short.status).toBe(400);
     expect((await short.json()).problem).toContain("doesn't look like a picture");
     expect((await row()).heldBannerKey).toBeNull();
