@@ -59,6 +59,19 @@ for (const story of stories)
     }
   });
 
+test("on a phone every way to pay up to crypto shows without scrolling, also on a card a game opened", async ({ page }) => {
+  await page.setViewportSize(LAYOUTS.phone.viewport);
+  for (const name of ["choosing", "choosing opened by the game"]) {
+    await open(page, name);
+    const { y: foot } = (await card(page).locator(".actions").boundingBox())!;
+    for (const way of ["Apple Pay", "Google Pay", "Pay with crypto"]) {
+      await expect(button(page, way), way).toBeInViewport({ ratio: 1 });
+      const { y, height } = (await button(page, way).boundingBox())!;
+      expect(y + height, `${way} on ${name}`).toBeLessThanOrEqual(foot);
+    }
+  }
+});
+
 test("a payment nobody has an answer to shows the price it was started for, and no way to pay again", async ({ page }) => {
   await open(page, "unsure");
   await expect(card(page).locator(".total")).toHaveText("Total$2.99");
@@ -93,7 +106,7 @@ test("a double press pays once, and the card stays until the answer is in", asyn
   await expect.poll(() => asked).toBe(1);
   answer();
   await state(page, "paid");
-  await expect(card(page)).toHaveAccessibleName("Frog Island is yours");
+  await expect(card(page)).toHaveAccessibleName("You got Frog Island");
   await expect(card(page).locator(".actions button")).toHaveText(["Play it now", "Back to the store"]);
   expect(asked).toBe(1);
 });
@@ -339,7 +352,7 @@ test("over a game, joining is asked first, with a way to stay", async ({ page })
 
 test("the button that only closes the card says where that leads", async ({ page }) => {
   for (const [story, buttons] of [
-    ["gone", ["Back to the store"]], ["gone over a game", ["Back to Extras"]], ["gone after the game opened it", ["Keep playing"]],
+    ["choosing", ["Pay $2.99"]], ["choosing opened by the game", ["Pay $2.99", "Keep playing"]], ["gone", ["Back to the store"]], ["gone over a game", ["Back to Extras"]], ["gone after the game opened it", ["Keep playing"]],
     ["paused after the game opened it", ["Keep playing"]], ["unsure while buying is off", ["Check again", "Close"]],
     ["paid over a game", ["Play it now", "Back to Extras"]],
   ] as const) {

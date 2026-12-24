@@ -13,7 +13,7 @@
     panel?: "open" | "extras"; reads?: "loading" | "ready" | "failed"; rows?: Partial<Row>[]; offline?: boolean; state?: Store["state"];
     /** As /make/[game]/play wires it: the maker's own test. */ test?: boolean;
   } = $props();
-  const row = (one: Partial<Row>): Row => ({ id: one.name!, code: "frog-island", kind: "keep", name: "", says: "8 new levels", priceCents: 299, version: 1,
+  const row = (one: Partial<Row>): Row => ({ id: one.name!.replaceAll(" ", "-"), code: "frog-island", kind: "keep", name: "", says: "8 new levels", priceCents: 299, version: 1,
     picture: shot, lastDay: null, owned: false, over: false, paying: null, pressed: false, ...one });
   const state = untrack(() => more.state ?? "open");
   const view = untrack(() => ({ ...test && { heading: w.card.test }, ...pageOf({ state, step: state === "open" ? "card" : "none", rows: rows.map(row) }, "Pixel Fern", w, "en") }));

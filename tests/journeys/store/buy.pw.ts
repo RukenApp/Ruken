@@ -25,11 +25,12 @@ test("a member buys an extra once", async ({ page }) => {
     await expect(page).toHaveURL(store + "?buy=frog-island");
     await expect(card(page)).toContainText("This can't be refunded.");
     await checkPage(page);
-    await button(page, "Pay $2.99").click();
+    await expect(button(page, "Pay $2.99")).toBeDisabled();
+    await button(page, "Add a card").click();
     await works(page).click();
     await button(page, "Pay $2.99").dblclick();
     await drawn(page, "paid");
-    await expect(card(page)).toHaveAccessibleName("Frog Island is yours");
+    await expect(card(page)).toHaveAccessibleName("You got Frog Island");
     await checkPage(page);
     expect(await mine(who)).toEqual([["frog-island", 299]]);
     // A reload shows what is true, and pays nothing.

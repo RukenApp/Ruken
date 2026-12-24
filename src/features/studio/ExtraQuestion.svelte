@@ -133,12 +133,13 @@
         </div>
       </div>
     {:else}
-      <PriceList label={title} {prices} bind:picked hint={price && w.extra.cut(price.youGet, price.price)} />
+      <PriceList label={title} {prices} bind:picked />
     {/if}
   </div>
   <div class="split foot">
+    {#if step === "price" && price}<p class="hint">{w.extra.cut(price.youGet, price.price)}</p>{/if}
     {#if problem}<FieldError text={problem} />{/if}
-    <Button variant="plain" state={busy ? "disabled" : "rest"} onclick={back}>{onechange && !saved ? studio.cancel : w.back}</Button>
+    <Button variant="quiet" state={busy ? "disabled" : "rest"} onclick={back}>{onechange && !saved ? studio.cancel : w.back}</Button>
     <Button type="submit" state={busy === "save" ? "busy" : busy ? "disabled" : "rest"} busyWord={studio.saving}>{onechange ? studio.save : w.next}</Button>
   </div>
   {#if extra && !onechange}<DeleteExtra {slug} id={extra.id} off={!!busy} ongone={() => visit(store)} />{/if}
@@ -147,4 +148,8 @@
 <style>
   .start { justify-content: start; }
   .cover { max-width: 20rem; aspect-ratio: 16/10; }
+  @media (max-width: 37.5rem) and (orientation: portrait) {
+    .stack :global(.prices) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .stack :global(.price) { text-align: center; }
+  }
 </style>

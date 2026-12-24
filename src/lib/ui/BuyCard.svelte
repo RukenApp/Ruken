@@ -31,6 +31,8 @@
     noRefund?: string;
     /** The other way out once it is paid. None over a game that opened the card: Play it now goes back to it. */
     back?: string;
+    /** On a card a game opened: the way back to it that pays nothing. */
+    stay?: string;
     unsure: string;
     check: string;
     checking: string;
@@ -118,13 +120,13 @@
       {/if}
       <p class="total"><span>{b.total}</span><b>{price}</b></p>
       {#if now === "choosing" && !inApps}
-        <h3>{b.how}</h3>
+        <h3 class:roomy={lines?.stay}>{b.how}</h3>
         {#if saved}<p class="saved"><Icon name="card" size="small" /><span>{b.payWith} {saved}</span></p>{/if}
-        <div class="ways">
+        <div class="ways first">
           <Button variant="quiet" onclick={() => send("payNow", "apple")}><Icon name="apple" size="small" />{words.cardForm.applePay}</Button>
           <Button variant="quiet" onclick={() => send("payNow", "google")}><Icon name="gpay" size="small" />{words.cardForm.googlePay}</Button>
-          <Button variant="quiet" onclick={() => send("card")}><Icon name="card" size="small" />{saved ? b.otherCard : b.addCard}</Button>
           <Button variant="quiet" onclick={() => send("crypto")}><Icon name="coin" size="small" />{b.crypto}</Button>
+          <Button variant="quiet" onclick={() => send("card")}><Icon name="card" size="small" />{saved ? b.otherCard : b.addCard}</Button>
         </div>
       {:else if form}
         {#if ownForm}{@render ownForm()}{:else}<CardForm now={form} wallets={false} onretry={() => send("retry")} />{/if}
@@ -158,7 +160,9 @@
     </div>
     {#snippet actions()}
       {#if now === "choosing"}
-        <Button wide onclick={() => (inApps ? send("store") : saved ? send("payNow", "saved") : send("card"))}>{b.pay(price)}</Button>
+        <!-- With nothing to pay with yet, the ways above are what to press. -->
+        <Button wide state={inApps || saved ? "rest" : "disabled"} onclick={() => (inApps ? send("store") : send("payNow", "saved"))}>{b.pay(price)}</Button>
+        {#if lines?.stay}<Button wide variant="quiet" onclick={shut}>{lines.stay}</Button>{/if}
       {:else if form}
         <Button wide state={now === "ready" ? "rest" : "disabled"} onclick={() => send("pay")}>{b.pay(price)}</Button>
       {:else if now === "paying"}
@@ -189,6 +193,14 @@
   .buy .note { color: var(--chalk); }
   .saved { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
   .ways { display: grid; gap: var(--space-2); }
+  .first { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .first :global(.button) { gap: var(--space-2); padding-inline: var(--space-1); }
+  .first :global(.button:nth-child(n + 3)) { grid-column: 1 / -1; }
+  /* On a phone the ways to pay show without scrolling, also where Keep playing stands under them. */
+  @media (max-width: 37.5rem) and (orientation: portrait) {
+    .buy:has(.first) { gap: var(--space-2); }
+    .roomy { display: none; }
+  }
   .wait { display: flex; align-items: center; gap: var(--space-2); }
   .qr { display: grid; place-items: center; }
   .safe { margin: 0; color: var(--sage); font-size: var(--text-sm); }

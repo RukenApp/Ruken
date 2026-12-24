@@ -17,7 +17,7 @@
     read?: () => Promise<unknown>;
     onbuy: (code: string) => void;
   } = $props();
-  const words = getWords(), w = pickStoreWords(words.locale).playing;
+  const words = getWords(), all = pickStoreWords(words.locale), w = all.playing;
   let reading = $state<LoaderState>("loading");
   const now = $derived(!read ? store ? "ready" : "loading" : reading === "ready" && !store ? "failed" : reading);
   let box = $state<HTMLElement>();
@@ -42,7 +42,8 @@
     <Button variant="quiet" onclick={() => loader?.retry()}>{w.retry}</Button>
   {:else if now === "ready" && store}
     {#if store.heading}<p>{store.heading}</p>{/if}
-    {#if store.pass}<ExtraRow row={store.pass} page {onbuy}>{#if store.once}<p>{store.once}</p>{/if}</ExtraRow>{/if}
+    <!-- The pass has its name beside its button here, so the button says only the price. -->
+    {#if store.pass}<ExtraRow row={{ ...store.pass, action: store.pass.state === "buy" ? all.buy(store.pass.price) : store.pass.action }} page {onbuy}>{#if store.once}<p>{store.once}</p>{/if}</ExtraRow>{/if}
     {#each store.extras as row (row.id)}<ExtraRow {row} page {onbuy} />{/each}
   {:else}
     <span class="wait" role="status" aria-label={words.common.loading}></span><span class="wait"></span><span class="wait"></span>

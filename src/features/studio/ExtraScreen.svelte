@@ -91,23 +91,26 @@
   {/if}
   <div class="group">
     <h1 bind:this={heading} tabindex="-1">{title}</h1>
-    <div class="split start">
-      <StatePill kind={LOOKS[row.state][1]} word={row.words} />
-      {#if !isNew}<span class="hint">{sold}</span>{/if}
-    </div>
+    <!-- With every question answered, all that is left is the button. One that waits says so in its heading. -->
+    {#if !(asking && ready) && !(isNew && waits)}
+      <div class="split start">
+        <StatePill kind={LOOKS[row.state][1]} word={row.words} />
+        {#if !isNew}<span class="hint">{sold}</span>{/if}
+      </div>
+    {/if}
   </div>
   {#if closed}<p class="panel" data-closed={closed}>{w.store[closed]}</p>{/if}
   {#if row.why && !waits}
     <div class="panel group" data-why><h2>{w.extra.sentBack}</h2><p>{row.why}</p></div>
   {/if}
   <div class="panel sheet">
+    {@render list(parts)}
     {#if row.code}
       <div class="row" data-part="code">
-        <div class="group"><b>{w.extra.code}</b><span class="hint">{row.code}</span></div>
+        <div class="group"><b>{w.achievements.rows.code}</b><span class="hint">{row.code}</span></div>
         <CopyButton label={w.copy} text={row.code} />
       </div>
     {/if}
-    {@render list(parts)}
   </div>
   {#if change}
     <div class="panel sheet" data-change-list>
@@ -121,7 +124,7 @@
   {#if ready}
     <div class="split" class:foot={asking}>
       {#if problem && asking}<FieldError text={problem} />{/if}
-      {#if asking}<Button variant="plain" state={busy ? "disabled" : "rest"} onclick={() => visit(store + "/" + row.id + "/price")}>{w.back}</Button>{/if}
+      {#if asking}<Button variant="quiet" state={busy ? "disabled" : "rest"} onclick={() => visit(store + "/" + row.id + "/price")}>{w.back}</Button>{/if}
       <Button state={busy === "send" ? "busy" : busy ? "disabled" : "rest"} onclick={() => act("send")}>{w.send}</Button>
     </div>
   {:else if isNew && waits}

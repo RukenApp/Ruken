@@ -63,7 +63,7 @@
               {#if note}<p class="hint" data-closed>{note}</p>{/if}
             </div>
           </div>
-          <Button variant="plain" aria-label={w.guideTo(title)} aria-expanded={open === guide} onclick={() => open = open === guide ? null : guide}>{w.guide}</Button>
+          <Button variant="quiet" aria-label={w.guideTo(title)} aria-expanded={open === guide} onclick={() => open = open === guide ? null : guide}>{w.guide}</Button>
           {#if open === guide}
             <div class="lines">
               {#each lines[guide] as [call, text] (call)}
@@ -85,9 +85,13 @@
   .lines { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); grid-column: 1 / -1; }
   .line { padding: var(--space-3); background: var(--felt); border-radius: var(--radius-box); }
   .line code { flex: 1 1 14rem; min-width: 0; }
+  .studio .line > :global(button.copy:not([data-state="copied"])) { background: var(--felt-raised); }
+  .row > :global(.button) { background: var(--felt); }
   /* Beside Guide, a phone has no room for the word Achievements. */
   @media (max-width: 30rem) {
+    /* While one is added, its Save stays near what is typed. */
+    .lines:has(:global([data-signals] form)) [data-example] { display: none; }
     .studio .row { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
-    .row > :global(.button) { justify-self: start; }
+    .row > :global(.button) { justify-self: start; margin-inline-start: calc(var(--icon) + var(--space-3)); }
   }
 </style>
