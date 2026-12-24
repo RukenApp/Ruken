@@ -78,15 +78,15 @@ describe("the request's database, on Postgres", () => {
     expect(await openConnections()).toBe(0);
   }, WAIT_BUDGET_MS * 3);
 
-  it("asks side by side over at most five connections, and closes them all when the request ends", async () => {
+  it("asks side by side over at most four connections, and closes them all when the request ends", async () => {
     let openWhileRunning = -1;
     await request(async () => {
       const asked = Promise.all(Array.from({ length: 8 }, () => prisma().$queryRaw`SELECT 1 FROM pg_sleep(0.5)`.then(() => {})));
-      openWhileRunning = await openConnections(5);
+      openWhileRunning = await openConnections(4);
       await asked;
       return "ok";
     });
-    expect(openWhileRunning).toBe(5);
+    expect(openWhileRunning).toBe(4);
     await closing();
     expect(await openConnections()).toBe(0);
   }, WAIT_BUDGET_MS * 3);

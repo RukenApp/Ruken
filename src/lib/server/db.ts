@@ -27,12 +27,12 @@ type RequestScopedAdapter = Pick<
 
 /**
  * How a request's `pg` pool is set up. A connection answers one query at a time, so what a page asks side by side goes
- * over up to five, the number Cloudflare's Hyperdrive examples use. They are cheap: Hyperdrive pools the real ones in
- * front of Neon. Opening one gives up at the wait budget, since `pg` on its own waits for ever on a database that takes
- * the connection and is silent.
+ * over up to four. They are cheap: Hyperdrive pools the real ones in front of Neon. A Worker opens at most six at the
+ * same moment, so this leaves two for files, texts and the AI. Opening one gives up at the wait budget, since `pg` on its
+ * own waits for ever on a database that takes the connection and is silent.
  */
 export function poolOptions(connectionString: string) {
-  return { connectionString, max: 5, connectionTimeoutMillis: WAIT_BUDGET_MS };
+  return { connectionString, max: 4, connectionTimeoutMillis: WAIT_BUDGET_MS };
 }
 
 const OUTSIDE_A_REQUEST = "The database is only reachable inside a request.";

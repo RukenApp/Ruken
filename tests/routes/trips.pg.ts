@@ -78,13 +78,13 @@ const openFeed = (signedIn: boolean) => open("/feed", signedIn, [everyPage as Lo
 const openGame = (signedIn: boolean) =>
   open("/g/test-bloom", signedIn, [everyPage as Load, gameFrame as Load], gamePage as Load, { slug: "test-bloom" });
 
-test.each([["signed out", false, 4], ["signed in", true, 14]] as const)("the feed, %s", async (_, signedIn, most) => {
+test.each([["signed out", false, 4], ["signed in", true, 16]] as const)("the feed, %s", async (_, signedIn, most) => {
   const { trips, answer } = await openFeed(signedIn);
   expect(answer).toMatchObject({ signedIn, first: { clips: expect.arrayContaining([expect.objectContaining({ slug: "test-mossy-maze" })]) } });
   expect(trips).toBe(most);
 });
 
-test.each([["signed out", false, 18], ["signed in", true, 26]] as const)("a game page, %s", async (_, signedIn, most) => {
+test.each([["signed out", false, 18], ["signed in", true, 27]] as const)("a game page, %s", async (_, signedIn, most) => {
   const { trips, answer } = await openGame(signedIn);
   expect(answer).toMatchObject({ signedIn, game: { state: "ready", slug: "test-bloom" }, reviews: { slug: "test-bloom" }, talks: { slug: "test-bloom" } });
   expect(trips).toBe(most);
