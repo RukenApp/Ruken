@@ -1,10 +1,15 @@
 import { expect, test } from "@playwright/test";
+import { COVERED_SINCE } from "../../src/features/shell/consent.ts";
 import { words as legal } from "../../src/lib/words/legal/en.ts";
 import { words } from "../../src/lib/words/en.ts";
 import { PAD, plugInPad, pressPad } from "../support/pad.ts";
 import { openApp, pageRoot } from "../support/phone.ts";
 import { catchPostHog } from "../support/stand-ins.ts";
 import { waitForState } from "../support/wait.ts";
+
+// An answer says which words the person read: `v3` once "Shows what people like" speaks of games.
+const NOW = COVERED_SINCE === null ? "v2" : "v3";
+const saved = (choices: string) => new RegExp(`^${NOW}\\.\\d{4}-\\d{2}-\\d{2}\\.${choices}$`);
 
 test("the first-visit cookie notice saves choices, preserves focus across What always stays, and gates telemetry", async ({ page, context }) => {
   const sent = await catchPostHog(context);
@@ -40,7 +45,7 @@ test("the first-visit cookie notice saves choices, preserves focus across What a
   await page.keyboard.press("Enter");
   await expect(root).toHaveAttribute("data-consent-notice", "closed");
   await expect(page.locator("[data-page] .content :focus")).toHaveCount(1);
-  expect((await context.cookies()).find((cookie) => cookie.name === "rk_consent")?.value).toMatch(/^v2\.\d{4}-\d{2}-\d{2}\.01$/);
+  expect((await context.cookies()).find((cookie) => cookie.name === "rk_consent")?.value).toMatch(saved("01"));
   await expect(root).toHaveAttribute("data-analytics", "on");
   await expect(root).toHaveAttribute("data-errors", "off");
   await page.reload();
@@ -69,7 +74,7 @@ test("Save replaces V1 HttpOnly consent and keeps both services on across reload
   await notice.getByRole("button", { name: words.cookies.save, exact: true }).click();
   await expect(root).toHaveAttribute("data-consent-notice", "closed");
   expect((await context.cookies()).find((cookie) => cookie.name === "rk_consent")).toMatchObject({
-    value: expect.stringMatching(/^v2\.\d{4}-\d{2}-\d{2}\.11$/),
+    value: expect.stringMatching(saved("11")),
     httpOnly: false,
   });
   await expect(root).toHaveAttribute("data-analytics", "on");
@@ -87,9 +92,51 @@ test("a direct Cookies visit can replace V1 HttpOnly consent", async ({ page, co
   await waitForState(page.getByRole("group", { name: legal.cookiePage.choices.title }), "done");
   await expect(page.getByRole("status").getByText(legal.cookiePage.saved)).toBeVisible();
   expect((await context.cookies()).find((cookie) => cookie.name === "rk_consent")).toMatchObject({
-    value: expect.stringMatching(/^v2\.\d{4}-\d{2}-\d{2}\.10$/),
+    value: expect.stringMatching(saved("10")),
     httpOnly: false,
   });
+});
+
+test("an older yes to Shows what people like is asked about once more when that switch speaks of games", async ({ page, context, baseURL }) => {
+  await catchPostHog(context);
+  const record = async () => (await context.cookies()).find((cookie) => cookie.name === "rk_consent")?.value;
+  await context.addCookies([{ name: "rk_consent", value: "v2.2026-12-12.01", url: baseURL! }]);
+  // On Cookies nothing covers the page, and a change to the other switch isn't an answer to this one.
+  await openApp(page, "/cookies", "preserve");
+  const root = pageRoot(page);
+  await page.getByRole("switch", { name: new RegExp(legal.cookiePage.breaks.title) }).click();
+  await waitForState(page.getByRole("group", { name: legal.cookiePage.choices.title }), "done");
+  await expect(root).toHaveAttribute("data-consent-notice", "closed");
+
+  await openApp(page, "/feed", "preserve");
+  await expect(root).toHaveAttribute("data-analytics", "on");
+  if (COVERED_SINCE === null) {
+    // Until the words are live, nobody is asked.
+    expect(await record()).toMatch(saved("11"));
+    await expect(root).toHaveAttribute("data-consent-notice", "closed");
+    return;
+  }
+  expect(await record()).toBe("v2.2026-12-12.11");
+  await expect(root).toHaveAttribute("data-consent-notice", "open");
+  const notice = page.locator(".notice");
+  await waitForState(notice, "choices");
+  // The answer to the first switch stands. The second starts off, as on a first visit.
+  await expect(notice.getByRole("switch").first()).toBeChecked();
+  await expect(notice.getByRole("switch").last()).not.toBeChecked();
+  await notice.getByRole("button", { name: words.cookies.save, exact: true }).click();
+  await expect(root).toHaveAttribute("data-consent-notice", "closed");
+  expect(await record()).toMatch(saved("10"));
+  await expect(root).toHaveAttribute("data-analytics", "off");
+  await page.reload();
+  await waitForState(root, "ready");
+  await expect(root).toHaveAttribute("data-consent-notice", "closed");
+});
+
+test("an older no to Shows what people like is never asked about again", async ({ page, context, baseURL }) => {
+  await context.addCookies([{ name: "rk_consent", value: "v2.2026-12-12.10", url: baseURL! }]);
+  await openApp(page, "/feed", "preserve");
+  await expect(pageRoot(page)).toHaveAttribute("data-errors", "on");
+  await expect(pageRoot(page)).toHaveAttribute("data-consent-notice", "closed");
 });
 
 test("only page visits with stale consent expire the cookie", async ({ request }) => {

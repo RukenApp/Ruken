@@ -2,14 +2,14 @@ import { createHmac } from "node:crypto";
 import type { Viewer } from "./ports.ts";
 import { sessionDetails } from "./session-label.ts";
 import { hashNumber } from "./phone.ts";
-import { isSignInPaused, SIGN_IN_FAILURE_LIMIT, SIGN_IN_PAUSE_MS, SIGN_IN_WINDOW_MS } from "./sign-in-guard.ts";
+import { isSignInPaused, SIGN_IN_FAILURE_LIMIT, SIGN_IN_KEPT_MS, SIGN_IN_PAUSE_MS, SIGN_IN_WINDOW_MS } from "./sign-in-guard.ts";
 import type { ComputerDeps, AnswerResult } from "./computer-keys.ts";
 import type { PendingSignUp } from "./pending-sign-up.ts";
 import type { ParentPage, ParentChoice } from "./parent-asks.ts";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { prisma, type PrismaClient } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
-import type { Clock } from "../../lib/clock.ts";
+import { systemClock, type Clock } from "../../lib/clock.ts";
 import { aboutAccount, appendRecord, everNamed, tell, wakeLooks, type Press } from "../record/record.ts";
 import { ageBand, hasTurned, isAdultOn } from "./age.ts";
 import type { AgeResult } from "./age-check.ts";
@@ -91,12 +91,14 @@ export function repository(db: AccountDatabase, clock: Clock) {
         return await db.$transaction(async tx => {
           // A ban holds this row until it has kept the number that is on it and ended the session asked for below.
           await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${viewer.userId} FOR UPDATE`;
-          return !!(await tx.user.updateMany({
+          const { count } = await tx.user.updateMany({
             where: { id: viewer.userId, phoneNumber: old, status: "active",
               accounts: { some: { providerId: "credential", password: hash } },
               sessions: { some: { id: viewer.sessionId, expiresAt: { gt: now } } } },
             data: { phoneNumber, phoneNumberVerified: true, phoneConfirmedAt: now },
-          })).count;
+          });
+          if (count) await tx.countryWaitlist.deleteMany({ where: { phoneNumber: old } });
+          return count > 0;
         });
       } catch (error) {
         if (isUniqueViolation(error)) return false;
@@ -360,7 +362,7 @@ export async function recordWrongPassword(
       pausedUntil: null,
       failures: { gte: SIGN_IN_FAILURE_LIMIT },
     },
-    data: { pausedUntil: new Date(now + SIGN_IN_PAUSE_MS) },
+    data: { pausedUntil: new Date(now + SIGN_IN_PAUSE_MS), updatedAt: new Date(now) },
   });
   return { pauseStarted: count > 0 };
 }
@@ -385,10 +387,36 @@ export async function releaseSignInAttempt(guards: SignInGuards, number: string)
 
 /** Forgets the guesses for this number and lifts any pause: after a correct password, and after a password reset. */
 export async function clearSignInFailures(
-  guards: Pick<SignInGuards, "db" | "secret">,
+  guards: { db: Pick<AccountDatabase, "signInGuard">; secret: string },
   number: string,
 ): Promise<void> {
   await guards.db.signInGuard.deleteMany({ where: { numberHash: hashNumber(number, guards.secret) } });
+}
+
+/**
+ * Forgets every number whose last guess was a day ago or more. Its window and any pause, an hour each, ended long before, so
+ * the next guess would have started a new count anyway. The delete looks at each row again under its lock, so a guess at the
+ * same moment is never lost.
+ */
+export async function forgetOldSignInTries(db: AccountDatabase = database(), clock: Clock = systemClock): Promise<void> {
+  await db.signInGuard.deleteMany({ where: { updatedAt: { lte: new Date(clock.epochMs() - SIGN_IN_KEPT_MS) } } });
+}
+
+/** A number that waits for one text, when Ruken opens in that country. */
+export interface CountryWaiting { countryCode: string; phoneNumber: string }
+
+/** Takes the one text a number was promised, so nothing else sends it. False when the number isn't waiting for it. */
+export async function claimOpeningText(db: AccountDatabase, waiting: CountryWaiting, now: Date): Promise<boolean> {
+  return (await db.countryWaitlist.updateMany({ where: { ...waiting, notifiedAt: null }, data: { notifiedAt: now } })).count === 1;
+}
+
+/** Puts back a text that surely didn't go. */
+export async function returnOpeningText(db: AccountDatabase, waiting: CountryWaiting): Promise<void> {
+  await db.countryWaitlist.updateMany({ where: waiting, data: { notifiedAt: null } });
+}
+
+export async function forgetWaiting(db: AccountDatabase, waiting: CountryWaiting): Promise<void> {
+  await db.countryWaitlist.deleteMany({ where: waiting });
 }
 
 export function storePending(db: AccountDatabase, numberHash: string, browserHash: string, expiresAt: Date,
@@ -418,6 +446,8 @@ async function forgetCodes(tx: Prisma.TransactionClient, person: { userId: strin
   if (phoneNumber !== null) {
     kept.push({ identifier: phoneNumber }, { identifier: `${phoneNumber}-request-password-reset` });
     await dropPending(tx, hashNumber(phoneNumber, secret));
+    await clearSignInFailures({ db: tx, secret }, phoneNumber);
+    await tx.countryWaitlist.deleteMany({ where: { phoneNumber } });
   }
   await tx.verification.deleteMany({ where: { OR: kept } });
 }
@@ -942,7 +972,8 @@ function removedGames(makerUserId: string) {
 /**
  * Marks this person's games as leaving, under their locks and before any file is deleted, and answers the public id of each that is
  * off Ruken. One of those has no live files from now on, so taking back its take-down can't put it up again. And nothing that waits
- * for staff can be let in, so `waiting` answers the folder of each version that only waits on a live game.
+ * for staff, an extra or an achievement included, can be let in, so `waiting` answers the folder of each version that only waits on
+ * a live game.
  */
 export async function leaveGames(tx: Prisma.TransactionClient, userId: string) {
   // In the order a decision day takes them.
@@ -950,6 +981,9 @@ export async function leaveGames(tx: Prisma.TransactionClient, userId: string) {
   const removed = removedGames(userId);
   await tx.game.updateMany({ where: removed, data: { livePullId: null } });
   await tx.game.updateMany({ where: { makerUserId: userId, pendingSince: { not: null } }, data: { pendingSince: null } });
+  const back = { where: { state: "waiting" as const, game: { makerUserId: userId } }, data: { state: "draft" as const } };
+  await tx.extraDraft.updateMany(back);
+  await tx.achievementDraft.updateMany(back);
   const games = await tx.game.findMany({
     where: { makerUserId: userId }, select: { state: true, publicId: true, livePullId: true, pendingPullId: true },
   });
@@ -963,32 +997,39 @@ export async function leaveGames(tx: Prisma.TransactionClient, userId: string) {
 const keyed = { select: { key: true } };
 const pictured = {
   id: true, bannerKey: true, heldBannerKey: true, clips: keyed, heldClips: keyed, pictures: keyed, heldPictures: keyed,
-  updates: { select: { waiting: true, pictureKey: true, heldPictureKey: true } },
+  updates: { select: { waiting: true, pictureKey: true, heldPictureKey: true } }, extras: { select: { pictureKey: true } },
 } satisfies Prisma.GameSelect;
 type Pictured = Prisma.GameGetPayload<{ select: typeof pictured }>;
 type Keys = (string | null)[];
 /** The files a game shows, and those that only wait on it. */
 const shownOn = (game: Pictured): Keys => [game.bannerKey, ...[...game.clips, ...game.pictures].map(row => row.key),
-  ...game.updates.map(update => update.waiting ? null : update.pictureKey)];
+  ...game.updates.map(update => update.waiting ? null : update.pictureKey), ...game.extras.map(extra => extra.pictureKey)];
 const waitingOn = (game: Pictured): Keys => [game.heldBannerKey, ...[...game.heldClips, ...game.heldPictures].map(row => row.key),
   ...game.updates.flatMap(update => [update.heldPictureKey, update.waiting ? update.pictureKey : null])];
 
-/** The files that only wait on this person's live games: nothing up, no other game and no case of a locked file names one. */
+/**
+ * The files that only wait on this person's live games, and the pictures of those games' extra drafts. None is up, on another game
+ * or in a case of a locked file: a change to an extra that keeps its picture has the accepted one's key.
+ */
 async function heldFiles(prisma: AccountDatabase, makerUserId: string) {
   const live = await prisma.game.findMany({ where: { makerUserId, state: "live" }, select: pictured });
+  const ids = live.map(game => game.id);
+  const drafts = await prisma.extraDraft.findMany({ where: { gameId: { in: ids } }, select: { pictureKey: true } });
   const held = [...new Set(live.flatMap(waitingOn))].filter(key => key !== null);
-  if (!held.length) return [];
-  const named = { in: held }, some = { some: { key: named } };
-  const others = await prisma.game.findMany({ select: pictured, where: { id: { notIn: live.map(game => game.id) }, OR: [
+  const drafted = [...new Set(drafts.map(draft => draft.pictureKey))].filter(key => key !== null);
+  if (!held.length && !drafted.length) return { heldKeys: [], draftKeys: [] };
+  const named = { in: [...held, ...drafted] }, some = { some: { key: named } };
+  const others = await prisma.game.findMany({ select: pictured, where: { id: { notIn: ids }, OR: [
     { bannerKey: named }, { heldBannerKey: named }, { clips: some }, { heldClips: some }, { pictures: some }, { heldPictures: some },
-    { updates: { some: { OR: [{ pictureKey: named }, { heldPictureKey: named }] } } },
+    { updates: { some: { OR: [{ pictureKey: named }, { heldPictureKey: named }] } } }, { extras: { some: { pictureKey: named } } },
   ] } });
+  const otherDrafts = await prisma.extraDraft.findMany({ where: { gameId: { notIn: ids }, pictureKey: named }, select: { pictureKey: true } });
   const cases = await prisma.childSafetyCase.findMany({
     where: { OR: [{ key: named }, { lockedKey: named }] }, select: { key: true, lockedKey: true },
   });
   const used = new Set([...live.flatMap(shownOn), ...others.flatMap(game => [...shownOn(game), ...waitingOn(game)]),
-    ...cases.flatMap(found => [found.key, found.lockedKey])]);
-  return held.filter(key => !used.has(key));
+    ...otherDrafts.map(draft => draft.pictureKey), ...cases.flatMap(found => [found.key, found.lockedKey])]);
+  return { heldKeys: held.filter(key => !used.has(key)), draftKeys: drafted.filter(key => !used.has(key)) };
 }
 
 export async function accountFiles(prisma: AccountDatabase, userId: string) {
@@ -999,7 +1040,7 @@ export async function accountFiles(prisma: AccountDatabase, userId: string) {
   });
   return {
     checkedKeys: checks.map(check => check.key),
-    photoKey: page?.photoKey, bannerKey: page?.extra?.bannerKey, heldKeys: await heldFiles(prisma, userId),
+    photoKey: page?.photoKey, bannerKey: page?.extra?.bannerKey, ...await heldFiles(prisma, userId),
   };
 }
 
@@ -1028,6 +1069,8 @@ export function finishDeletion(prisma: AccountDatabase, id: string, userId: stri
     });
     const posts = await lockPostsOf(tx, userId);
     // Staff decide about a game with its row locked, and then answer its maker's ask and take its held clips. Keep that order here.
+    // The last write below changes the account's unique columns, which waits for every row being added that names the person. So
+    // whoever adds a row that names a game and its maker, as a sale does, locks the game first too.
     await tx.$queryRaw`SELECT id FROM "Game" WHERE "makerUserId" = ${userId} ORDER BY id FOR UPDATE`;
     // Staff can take a live game down after the games were marked, and then its files are still there. The next run deletes them.
     const off = await tx.game.findMany({ where: removed, select: { publicId: true } });
@@ -1078,6 +1121,11 @@ export function finishDeletion(prisma: AccountDatabase, id: string, userId: stri
     await tx.computerSignIn.deleteMany({ where: { userId } });
     await tx.ageCheckAttempt.deleteMany({ where: { userId } });
     await tx.playerAchievement.deleteMany({ where: { userId } });
+    await tx.playerStat.deleteMany({ where: { userId } });
+    await tx.playerEvent.deleteMany({ where: { userId } });
+    // A `paying` one stays, because its payment may still land, and a `paid` one is what its sale points at. Buying moves a
+    // checkout on only while it holds the account, which this has held since the claim.
+    await tx.extraCheckout.deleteMany({ where: { userId, state: { in: ["open", "closed"] } } });
     await tx.gamePicture.deleteMany({ where: { game: removed } });
     await tx.gameClip.deleteMany({ where: { game: removed } });
     await tx.account.deleteMany({ where: { userId } });
@@ -1112,6 +1160,12 @@ export function finishDeletion(prisma: AccountDatabase, id: string, userId: stri
     // days of the wait, and goes only here.
     await tx.pageReport.deleteMany({ where: { OR: [{ userId }, { pageUserId: userId }] } });
     await tx.makerPage.deleteMany({ where: { userId } });
+    // Buyers keep what they bought, and nothing new is sold with nobody to pay. This comes before the games change hands.
+    const theirs = { game: { makerUserId: userId } };
+    await tx.extraDraft.deleteMany({ where: theirs });
+    await tx.achievementDraft.deleteMany({ where: theirs });
+    await tx.gameExtra.updateMany({ where: { ...theirs, offAt: null }, data: { offAt: now } });
+    await tx.gameSignal.updateMany({ where: theirs, data: { stopped: true } });
     await takeGamesOff(tx, userId);
     await forgetCodes(tx, { userId, email, phoneNumber }, secret);
     await tx.user.update({

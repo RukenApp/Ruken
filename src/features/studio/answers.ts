@@ -63,9 +63,9 @@ export function chips(words: Record<string, string>) {
 }
 
 export async function post<T>(path: string, input: unknown, fallback: string, signal?: AbortSignal, method = "POST"): Promise<T> {
-  const response = await fetch(path, {
-    method, body: JSON.stringify(input), headers: { "content-type": "application/json" }, signal,
-  }).catch(() => null);
+  // A picture goes as it is, and the browser says its type and its length.
+  const sent = input instanceof Blob ? { body: input } : { body: JSON.stringify(input), headers: { "content-type": "application/json" } };
+  const response = await fetch(path, { method, ...sent, signal }).catch(() => null);
   if (!response) throw new Error(fallback);
   if (response.status === 204) return undefined as T;
   const result = await response.json().catch(() => null);

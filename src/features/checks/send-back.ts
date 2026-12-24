@@ -66,7 +66,8 @@ export interface Fix { part: GamePart; reason: string; note?: string | null }
 export const NOTE_LETTERS = 500;
 
 export function noteProblem(note: string) {
-  if (!note.trim() || note.includes("\0")) return words.missingNote;
+  // It runs in the browser too, where an older one has no `isWellFormed()`.
+  if (!note.trim() || note.includes("\0") || /\p{Surrogate}/u.test(note)) return words.missingNote;
   if ([...note.trim()].length > NOTE_LETTERS) return words.long;
 }
 

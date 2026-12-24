@@ -2,6 +2,7 @@ import { peopleCount } from "../../features/people/people.ts";
 import { makerGameCount } from "../../features/games/games.ts";
 import { redirect } from "@sveltejs/kit";
 import { accountsOf } from "../../features/accounts/accounts.ts";
+import { membershipOf } from "../../features/membership/membership.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
 const signIn = "/sign-in?next=/settings";
@@ -12,7 +13,8 @@ export const load: PageServerLoad = async ({ locals, request, url, setHeaders })
   if (!id) redirect(303, signIn);
   const settings = await accountsOf(root).settings(id, consent, root.placeOf(request).country, viewer ? undefined : pendingDeletion?.purgeAfter);
   settings.people = viewer ? await peopleCount(id) : 0;
-  return { settings, games: viewer ? await makerGameCount(id) : 0, kept: !!viewer && url.searchParams.has("kept") };
+  const free = !!viewer && (await membershipOf(root).mine(id)).state === "free";
+  return { settings, free, games: viewer ? await makerGameCount(id) : 0, kept: !!viewer && url.searchParams.has("kept") };
 };
 
 export const actions: Actions = {

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { words } from "../../src/lib/words/en.ts";
 import { openApp } from "../support/phone.ts";
-import { PAD, plugInPad, pressPad } from "../support/pad.ts";
+import { PAD, plugInPad, pressPad, walkTo } from "../support/pad.ts";
 import { player, playing, screen } from "../support/playing.ts";
 import { waitForState } from "../support/wait.ts";
 
@@ -10,7 +10,10 @@ test("a game loads in a cross-origin sandboxed iframe with draggable R tab, Play
   await page.addInitScript(() => {
     if (parent === window) return;
     addEventListener("message", event => {
-      if (event.source !== parent || event.data?.ruken !== 1) return;
+      // What the person owns is told whenever the game says it is ready, before or after what is waited on here.
+      if (event.source !== parent || event.data?.ruken !== 1 || event.data.type === "ruken:owned") return;
+      // Ruken answers the kit with the sound as it is. Only turning it off counts here.
+      if (event.data.type === "ruken:mute" && !event.data.muted) return;
       // A reload may restore mute before or after restart, depending on when the kit announces itself.
       const target = event.data.type === "ruken:mute" ? document.body : document.documentElement;
       target.dataset.state = event.data.type;
@@ -93,5 +96,28 @@ test("a game loads in a cross-origin sandboxed iframe with draggable R tab, Play
     await button(w.back).click();
     await expect(page).toHaveURL("/g/test-orbit-hop");
     await waitForState(page.locator("[data-game-page]"), "ready");
+  } finally { await member.cleanup(); }
+});
+
+test("someone with a gamepad pauses a game and types what is wrong with it", async ({ page }) => {
+  await plugInPad(page);
+  const member = await player(page), field = page.getByRole("textbox"), keys = page.getByRole("group", { name: "Keyboard" });
+  try {
+    await openApp(page, "/play/test-orbit-hop");
+    await playing(page);
+    await pressPad(page, PAD.menu);
+    await waitForState(page.locator("[data-play-card]"), "open");
+    const problem = page.getByRole("button", { name: words.playCard.problem, exact: true });
+    await walkTo(page, problem);
+    await pressPad(page, PAD.a);
+    await walkTo(page, field);
+    await pressPad(page, PAD.a);
+    await expect(keys.getByRole("button", { name: "e", exact: true })).toBeFocused();
+    await pressPad(page, PAD.a);
+    await expect(field).toHaveValue("e");
+    // Menu puts the keyboard away and leaves the game paused.
+    await pressPad(page, PAD.menu);
+    await expect(keys).toHaveCount(0);
+    await waitForState(screen(page), "paused");
   } finally { await member.cleanup(); }
 });

@@ -50,7 +50,7 @@ export function playRepository(db = prisma()): PlayRepository {
       await db.playSession.create({ data });
     },
     session(id) {
-      return db.playSession.findUnique({ where: { id }, select: { tokenHash: true, startedAt: true } });
+      return db.playSession.findUnique({ where: { id }, select: { tokenHash: true, startedAt: true, gameId: true, userId: true, basis: true } });
     },
     appendBeat(data, minimumGapMs) {
       return db.$transaction(async (tx) => {

@@ -13,15 +13,17 @@
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import AIFinding from "./AIFinding.svelte";
   import { leadOf } from "./finding.ts";
+  import HarmLine from "./HarmLine.svelte";
   import { lockPost } from "./lock.ts";
   import LockButton from "./LockButton.svelte";
   import PressError from "./PressError.svelte";
   import ReasonCard from "./ReasonCard.svelte";
+  import { TIP_LINE } from "./rooms/child-safety.browser.ts";
   import StaffPage from "./StaffPage.svelte";
-  import { momentOf, visit, type ReportedPost } from "./views.ts";
+  import { harmOfPost, momentOf, visit, type ReportedPost } from "./views.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
-  type Phase = "ready" | "deciding" | "decided" | "locked" | "conflict" | "failed" | "limited";
+  type Phase = "ready" | "deciding" | "decided" | "locked" | "waits" | "conflict" | "failed" | "limited";
   type Action = "take-down" | "leave-up";
   let { view, initial = "ready", confirmDown = false, confirmLock = false, onback }: {
     view: ReportedPost; initial?: Phase; confirmDown?: boolean; confirmLock?: boolean; onback?: () => void;
@@ -38,8 +40,8 @@
   /** What was decided. The buttons that held the focus are gone, so it takes it. */
   let said = $state<HTMLElement>(), opener: HTMLElement | undefined;
   const busy = $derived(phase === "deciding"), lead = $derived(leadOf(view.ai, view.went));
-  /** A review can be only stars, and those have no words to lock. */
-  const locks = $derived(!!(view.words || view.title));
+  /** A review can be only stars, and those have no words that could harm a child. */
+  const says = $derived(!!(view.words || view.title)), warned = $derived(says && !view.locks ? stop : undefined);
   let pending: { body: string; key: string } | undefined;
 
   /** What went wrong is over once another card opens or closes. */
@@ -126,16 +128,22 @@
       <!-- With an answer from when it went up, a tile that says it hasn't looked would be wrong. -->
       {#if view.ai && (!view.went || "verdict" in view.ai)}<AIFinding view={view.ai} would="does" title={w.finding.after} />{/if}
       {#if view.went}<AIFinding view={view.went} would="looks" title={w.finding.went} />{/if}
-      <Tile title={view.own ? w.notCall : w.call}>
-        {#if phase === "decided" || phase === "locked" || phase === "conflict"}
-          <p role="status" tabindex="-1" bind:this={said}>{phase === "conflict" ? w.conflict : phase === "locked" ? view.owner ? w.held.lockedOwner : w.held.locked : hidden ? w.removed : w.left}</p>
+      <Tile title={view.down ? w.held.harm.downTitle : view.own ? w.notCall : w.call}>
+        {#if phase === "decided" || phase === "locked" || phase === "waits" || phase === "conflict"}
+          <p role="status" tabindex="-1" bind:this={said}>{phase === "conflict" ? w.conflict : phase === "locked" ? view.owner ? w.held.lockedOwner : w.held.locked : phase === "waits" ? view.owner ? w.held.lockWaitsOwner : w.held.lockWaits : hidden ? w.removed : w.left}</p>
           <Button wide onclick={() => visit("/staff/reports")}>{w.reports}</Button>
+        {:else if view.down}
+          <p>{w.held.harm.down}</p>
+          <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- The tip line's own site. -->
+          <a href={TIP_LINE.address} target="_blank" rel="noopener noreferrer">{w.childSafety.go}</a>
+          <small>{w.childSafety.newTab}</small>
         {:else if view.own}<p>{w.own[view.own]}</p>
         {:else}
+          {#if warned}<HarmLine id={warned} owner={view.owner} post={view} />{/if}
           {#if !taking && phase === "failed" || phase === "limited"}<PressError text={phase === "limited" ? w.shell.limited : w.failed} />{/if}
-          {#if locks}<LockButton state={!busy ? "rest" : active === "lock" ? "busy" : "disabled"} onclick={openLock} />{/if}
-          <Button wide variant={lead === "leave" ? "main" : "quiet"} state={!busy ? "rest" : active === "take-down" || active === "lock" ? "disabled" : "busy"} onclick={() => decide("leave-up")}>{w.leave}</Button>
-          <Button wide variant={lead === "down" ? "main" : "quiet"} state={busy ? "disabled" : "rest"} onclick={openTakeDown}>{w.down}</Button>
+          {#if says && view.locks}<LockButton state={!busy ? "rest" : active === "lock" ? "busy" : "disabled"} onclick={openLock} />{/if}
+          <Button wide aria-describedby={warned} variant={lead === "leave" ? "main" : "quiet"} state={!busy ? "rest" : active === "take-down" || active === "lock" ? "disabled" : "busy"} onclick={() => decide("leave-up")}>{w.leave}</Button>
+          <Button wide aria-describedby={warned} variant={lead === "down" ? "main" : "quiet"} state={busy ? "disabled" : "rest"} onclick={openTakeDown}>{w.down}</Button>
         {/if}
       </Tile>
     </div>
@@ -146,9 +154,9 @@
           <ChoiceList label={w.reason} {choices} bind:value={reason} />
         </div>
         {#snippet actions()}
-          {#if locks}<p class="harm" id={stop}>{w.held.harm.post}</p>{/if}
+          {#if says}<p class="harm" id="{stop}-why">{view.locks ? w.held.harm.post : harmOfPost(w.held.harm, view)}</p>{/if}
           {#if phase === "failed"}<PressError text={w.failed} />{/if}
-          <Button wide aria-describedby={locks ? stop : undefined} variant="danger" state={busy && active === "take-down" ? "busy" : !reason || busy ? "disabled" : "rest"}
+          <Button wide aria-describedby={says ? stop + "-why" : undefined} variant="danger" state={busy && active === "take-down" ? "busy" : !reason || busy ? "disabled" : "rest"}
             onclick={() => decide("take-down")}>{w.down}</Button>
         {/snippet}
       </Card>
@@ -163,6 +171,7 @@
 <style>
   article { display: grid; gap: var(--space-2); padding: var(--space-4); background: var(--felt); border-radius: var(--radius-field); }
   .words { font-size: var(--text-xl); }
+  a { display: grid; align-items: center; min-height: var(--target); color: var(--pay-light); }
   .side { display: grid; gap: var(--space-4); min-width: 0; }
   .post-reasons { display: grid; gap: var(--space-2); }
   .harm { margin: 0; color: var(--coral-light); font-weight: var(--weight-strong); line-height: var(--line-tight); }
