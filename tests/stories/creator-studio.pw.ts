@@ -16,6 +16,7 @@ for (const story of stories) test(`Creator studio / ${story.name}`, async ({ pag
   await open(page, story.name);
   for (const { viewport } of Object.values(LAYOUTS)) {
     await page.setViewportSize(viewport);
+    await storyHasSettled(page);
     await expect(page.locator(".studio")).toBeVisible();
     expect(await page.locator(".studio").evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     await checkAxe(page);

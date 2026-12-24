@@ -12,7 +12,7 @@
       { key: "streams:marsh:coin", game: "Coin Hill", studio: "Marsh Co.", source: "streams", players: "few", cents: 410 },
     ],
   };
-  const home: Page = { month: toMonth("2026-12"), players: 10, under18: false, shared: false, paid: 0, payments: 0, waits: 0,
+  const home: Page = { month: toMonth("2026-12"), final: "2027-01-10", players: 10, under18: false, shared: false, paid: 0, payments: 0, waits: 0,
     coming: { cents: 3007, on: "2026-12-15" }, latest: statement.lines, held: [],
     months: [{ month: november, cents: 2317, paid: null }, { month: october, cents: 690, paid: null }] };
 </script>

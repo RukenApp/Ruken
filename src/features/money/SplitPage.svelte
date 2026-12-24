@@ -1,7 +1,7 @@
 <!-- Linktree, studio.html#splitview: how a studio's money is shared, for anyone, and never how much. -->
 <script lang="ts">
   import { getWords } from "../../lib/ui/words.ts";
-  import { pickMoneyWords } from "../../lib/words/money/index.ts";
+  import { pickMoneyPageWords } from "../../lib/words/moneypages/index.ts";
   import type { PublicSplit } from "./shares.ts";
 
   let { handle, split, extraPercent, paid = false, fans = false, pool }: {
@@ -12,7 +12,7 @@
     /** Someone can be paid by now. */ paid?: boolean;
     /** Makers can bring members, and get a part of what those add. */ fans?: boolean;
   } = $props();
-  const { locale } = getWords(), w = pickMoneyWords(locale).split, percents = new Intl.NumberFormat(locale, { style: "percent" });
+  const { locale } = getWords(), w = pickMoneyPageWords(locale).split, percents = new Intl.NumberFormat(locale, { style: "percent" });
   const shareOf = (value: number) => percents.format(value / 100);
   const sale = $derived([{ name: split.studio, percent: extraPercent }, { name: w.ruken, percent: 100 - extraPercent }]);
 </script>

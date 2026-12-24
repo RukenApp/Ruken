@@ -20,7 +20,7 @@ import { makeFinal, moneyPage, nextPay, statementPage } from "../../../src/featu
 import { paydayRoom, staffLoad, whoRoom } from "../../../src/features/staff/staff.ts";
 import { load as studioInbox } from "../../../src/routes/make/inbox/+page.server.ts";
 import { moneyFormat, moneyNotice } from "../../../src/features/studio/studio.ts";
-import { pickMoneyWords } from "../../../src/lib/words/money/index.ts";
+import { pickMoneyPageWords } from "../../../src/lib/words/moneypages/index.ts";
 import { atWork } from "../../support/press.ts";
 import { asRequest, booksIn, moneyDay, takingsSaying } from "../../support/books.ts";
 import { empty } from "../../support/empty.ts";
@@ -647,7 +647,7 @@ it("shows each pool ask and final creator month once, even with payouts off, and
   await shared(db, studio, APRIL, { [studio]: 60, [creator]: 40 });
   const ask = await asRequest(db, () => askPool(studio, { percent: 20, clips: 70 }, clockAt(12)));
   if (!("asked" in ask)) throw new Error("Expected a pool question");
-  const words = pickMoneyWords("en"), format = moneyFormat(words.locale);
+  const words = pickMoneyPageWords("en"), format = moneyFormat(words.locale);
   await asRequest(db, async () => {
     const { news, missed } = await moneyNews(creator, false, clock, true);
     expect(missed).toEqual([]);

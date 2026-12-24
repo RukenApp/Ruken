@@ -2,7 +2,8 @@
 // PostHog after "Shows what people like", each from the consent record and nothing else. Both come in by a dynamic
 // import, so neither is in the first load and a person who never says yes never downloads either. Turning a choice
 // off stops that service at once and removes what PostHog kept in the browser when analytics is off.
-import { forgetAnalytics, startAnalytics, recordEvent, type AnalyticsEvent } from "./analytics.ts";
+import type { AnalyticsEvent } from "./analytics.ts";
+import { forgetAnalytics } from "./analytics-storage.ts";
 import type { Choices } from "./consent.ts";
 import { environmentOf, sentryOptions, type ErrorReports } from "./errors.ts";
 
@@ -20,7 +21,9 @@ type Sentry = Pick<typeof import("@sentry/sveltekit"), "init" | "close" | "captu
 let errorsStarted: Promise<void> | null = null;
 let active: Sentry | undefined;
 let closing = Promise.resolve();
-let analyticsStarted: Promise<void> | null = null;
+type Analytics = typeof import("./analytics.ts");
+type AnalyticsStart = Promise<Analytics["recordEvent"] | undefined>;
+let analyticsStarted: AnalyticsStart | null = null;
 let generation = 0;
 
 /** A service's start, followed: `starting` now, then `on` or `failed`. */
@@ -42,7 +45,7 @@ export function startTelemetry(
   telemetry: Telemetry,
   tell: (service: "errors" | "analytics", state: ServiceState) => void = () => {},
   loadErrors: () => Promise<Sentry> = () => import("@sentry/sveltekit"),
-  loadAnalytics?: Parameters<typeof startAnalytics>[1],
+  loadAnalytics?: Parameters<Analytics["startAnalytics"]>[1],
 ): void {
   const mine = ++generation;
   if (!choices.errors) {
@@ -66,11 +69,15 @@ export function startTelemetry(
       if (errorsStarted === start) errorsStarted = null;
     });
   }
-  if (!choices.analytics) {
+  if (!choices.analytics || !telemetry.analyticsKey) {
     forgetAnalytics();
     analyticsStarted = null;
-  } else if (telemetry.analyticsKey && !analyticsStarted) {
-    const start = startAnalytics(telemetry.analyticsKey, loadAnalytics);
+  } else if (!analyticsStarted) {
+    const start: AnalyticsStart = import("./analytics.ts").then(async ({ startAnalytics, recordEvent }) => {
+      if (analyticsStarted !== start) return;
+      await startAnalytics(telemetry.analyticsKey, loadAnalytics);
+      return recordEvent;
+    });
     analyticsStarted = start;
     start.catch(() => {
       if (analyticsStarted === start) analyticsStarted = null;
@@ -111,8 +118,8 @@ export function capture(event: AnalyticsEvent, id: string) {
   const start = analyticsStarted;
   if (start)
     void start.then(
-      () => {
-        if (start === analyticsStarted) recordEvent(event, id);
+      recordEvent => {
+        if (start === analyticsStarted) recordEvent?.(event, id);
       },
       () => {},
     );

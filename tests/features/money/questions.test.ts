@@ -1,5 +1,6 @@
 import { expect, it } from "bun:test";
-import { askable, asksUntil, heldId, heldKey, QUESTION_LONGEST, questionIn } from "../../../src/features/money/questions.ts";
+import { asksUntil } from "../../../src/features/money/calendar.ts";
+import { askable, heldId, heldKey, QUESTION_LONGEST, questionIn } from "../../../src/features/money/questions.ts";
 
 it("keeps what was typed without the space round it, and nothing that is empty, too long or can't be kept", () => {
   expect(questionIn("  Why so few?\nIt was 9.  ")).toBe("Why so few?\nIt was 9.");

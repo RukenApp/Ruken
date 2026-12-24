@@ -1,10 +1,10 @@
 import type { RequestEvent } from "@sveltejs/kit";
 import { keyReadsMoney } from "../../../../features/money/money.ts";
 import { moneyFormat } from "../../../../features/studio/studio.ts";
-import { pickMoneyWords } from "../../../../lib/words/money/index.ts";
+import { pickMoneyPageWords } from "../../../../lib/words/moneypages/index.ts";
 import { api, maker, problem } from "../api.server.ts";
 
-export const words = pickMoneyWords("en"), format = moneyFormat("en");
+export const words = pickMoneyPageWords("en"), format = moneyFormat("en");
 
 /**
  * Answers for the caller's own money in the terminal. They can read it and ask about a line. Nothing under this address changes who gets money

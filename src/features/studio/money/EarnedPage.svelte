@@ -6,7 +6,7 @@
   import Row from "../../../lib/ui/Row.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickMoneyWords } from "../../../lib/words/money/index.ts";
-  import { finalFrom, type EarnedPage } from "../../money/money.browser.ts";
+  import type { EarnedPage } from "../../money/money.browser.ts";
   import { earnedTitle, moneyFormat } from "./written.ts";
   import "../studio.css";
 
@@ -30,7 +30,7 @@
       {#if page.waits}<p>{e.waits(f.price(page.waits))}</p>{/if}
       <h2>{w.page.soFar(f.month(page.month))}</h2>
       <strong>{page.players === "few" ? w.pool.few : e.atLeast(page.players)}</strong>
-      <p class="hint">{w.page.final(f.day(finalFrom(page.month)))}</p>
+      <p class="hint">{w.page.final(f.day(page.final))}</p>
       {#if on}
         <h2>{e.year}</h2>
         <div class="split"><strong>{f.price(page.paid)}</strong><span>{e.payments(page.payments)}</span></div>

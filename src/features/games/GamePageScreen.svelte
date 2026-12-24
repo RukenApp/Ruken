@@ -14,7 +14,7 @@
   import Spinner from "../../lib/ui/Spinner.svelte";
   import SignInAskCard from "../../lib/ui/SignInAskCard.svelte";
   import GameTop, { type GameControls } from "./GameTop.svelte";
-  import GrownUpGate from "./GrownUpGate.svelte";
+  import LazyGrownUpGate from "./LazyGrownUpGate.svelte";
   import AchievementsList from "./AchievementsList.svelte";
   import UpdatesList from "./UpdatesList.svelte";
   import GameReport, { type ReportPreview } from "./GameReport.svelte";
@@ -175,7 +175,7 @@
           onsignin={() => visit?.("/sign-in?next=" + encodeURIComponent(ask))}
           onmake={() => visit?.("/sign-up?next=" + encodeURIComponent(ask))} />
       {/if}
-      {#if gate}<GrownUpGate marks={game.marks} initial={gate} onclose={close} onplay={() => play(true)} />{/if}
+      {#if gate}<LazyGrownUpGate marks={game.marks} initial={gate} onclose={close} onplay={() => play(true)} />{/if}
     {/if}
   {:else}<div class="center"><Spinner /></div>{/if}
 </div>

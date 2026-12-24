@@ -2,9 +2,10 @@
 import { expect, it } from "bun:test";
 import { words as en } from "../../../src/lib/words/en.ts";
 import { pickMoneyWords } from "../../../src/lib/words/money/index.ts";
+import { pickMoneyPageWords } from "../../../src/lib/words/moneypages/index.ts";
 import { pickMoneyDeskWords } from "../../../src/lib/words/moneydesk/index.ts";
 
-const money = pickMoneyWords(), desk = pickMoneyDeskWords();
+const money = pickMoneyPageWords(), desk = pickMoneyDeskWords();
 
 type Leaf = { at: string; value: string | ((...inputs: unknown[]) => string) };
 const leaves = (value: unknown, at: string): Leaf[] => typeof value !== "object" || value === null ? [{ at, value: value as Leaf["value"] }]
@@ -17,7 +18,8 @@ const read = (value: unknown, at: string) => leaves(value, at).map((leaf) => {
 const makers = read(money, "money"), staff = read(desk, "moneydesk");
 
 it("gives English for a language they lack, and stays out of the words every page loads", () => {
-  expect(pickMoneyWords("zz")).toBe(money);
+  expect(pickMoneyWords("zz")).toBe(pickMoneyWords());
+  expect(pickMoneyPageWords("zz")).toBe(money);
   expect(pickMoneyDeskWords("zz")).toBe(desk);
   for (const key of ["statement", "shares", "payday", "cashOut"]) expect(en).not.toHaveProperty(key);
 });

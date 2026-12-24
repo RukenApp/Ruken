@@ -4,11 +4,11 @@ import { HOLD_REASONS } from "../../../src/features/money/holds.ts";
 import type { MoneyPage, OwnPay, SharesWaiting, StatementPage } from "../../../src/features/money/month.ts";
 import { moneyTold, sharesTold, statementTold } from "../../../src/features/studio/money/told.ts";
 import { moneyFormat } from "../../../src/features/studio/money/written.ts";
-import { pickMoneyWords } from "../../../src/lib/words/money/index.ts";
+import { pickMoneyPageWords } from "../../../src/lib/words/moneypages/index.ts";
 
 // What the terminal says about money, in the pages' own words.
 
-const w = pickMoneyWords(), f = moneyFormat("en"), [SEPTEMBER, OCTOBER] = [toMonth("2026-09"), toMonth("2026-10")];
+const w = pickMoneyPageWords(), f = moneyFormat("en"), [SEPTEMBER, OCTOBER] = [toMonth("2026-09"), toMonth("2026-10")];
 const pay: OwnPay = {
   state: "ready", cents: 8225, way: { kind: "bank", last4: "6789" }, coming: "2026-11-16", overdue: false, days: { next: "2026-11-16", after: "2026-12-15" }, last: null, refusedOn: null,
   onlyWay: true, unchecked: false, fixTax: false, taxDone: true, held: [], fake: [],

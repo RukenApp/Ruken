@@ -9,7 +9,7 @@
   import Row from "../../../lib/ui/Row.svelte";
   import { giveLostFocus } from "../../../lib/ui/give-focus.ts";
   import { getWords } from "../../../lib/ui/words.ts";
-  import { pickMoneyWords } from "../../../lib/words/money/index.ts";
+  import { pickMoneyPageWords } from "../../../lib/words/moneypages/index.ts";
   import type { PoolPage } from "../../money/creator-pool.ts";
   import type { PoolDeal } from "../../money/creators.ts";
   import { ask, HOME, reasonOf, signInTo, type Said } from "./ask.ts";
@@ -19,7 +19,7 @@
   let { page, percents, splits, paid = false, visit = (path: string) => location.assign(path) }: {
     page: PoolPage; percents: readonly number[]; splits: readonly number[]; paid?: boolean; visit?: (path: string) => void;
   } = $props();
-  const words = getWords(), { locale } = words, w = pickMoneyWords(locale), p = w.pool, f = moneyFormat(locale), path = HOME + "/creators";
+  const words = getWords(), { locale } = words, w = pickMoneyPageWords(locale), p = w.pool, f = moneyFormat(locale), path = HOME + "/creators";
   const parts = (clips: number) => p.parts(f.percent(clips), f.percent(100 - clips));
   const describe = (deal: PoolDeal | null) => deal?.percent ? p.part(f.percent(deal.percent)) + " · " + parts(deal.clips) : p.off;
   const count = (n: number | "few") => n === "few" || n < 10 ? p.few : p.players(n);

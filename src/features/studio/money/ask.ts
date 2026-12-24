@@ -1,4 +1,4 @@
-import type { MoneyWords } from "../../../lib/words/money/index.ts";
+import type { MoneyPageWords } from "../../../lib/words/moneypages/index.ts";
 import { localeOf } from "../../../lib/words/format.ts";
 import type { PayPage, ShareAskView } from "../../money/money.browser.ts";
 
@@ -50,7 +50,7 @@ export async function ask(method: "POST" | "PUT", path: string, body: object): P
 }
 
 /** Why something wasn't saved, in words. */
-export const reasonOf = ({ outcome }: Said, w: MoneyWords) =>
+export const reasonOf = ({ outcome }: Said, w: MoneyPageWords) =>
   outcome === "many" ? w.limited : outcome === "gone" ? w.add.gone : outcome === "missing" ? w.missing : w.ways.failed;
 
 /** A payday is a day already, so no time zone may move it: "January 15". */
@@ -59,7 +59,7 @@ export const payday = (day: string, language: string) =>
 
 export type Standing = Pick<PayPage, "state" | "check" | "tax">;
 /** What still stands in the way of a pay, once there is a bank or a wallet for it. */
-export function inTheWay({ state, check, tax }: Standing, { pay }: MoneyWords, first = false): { title: string; line: string; go?: string } | null {
+export function inTheWay({ state, check, tax }: Standing, { pay }: MoneyPageWords, first = false): { title: string; line: string; go?: string } | null {
   const { confirm, checking, "check-no": no } = pay;
   switch (state) {
     case "under-18": return pay["under-18"];

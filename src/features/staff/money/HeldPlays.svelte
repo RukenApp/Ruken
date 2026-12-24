@@ -158,6 +158,7 @@
         </div>
         {#if game.more && game.accounts.length < MOST_ACCOUNTS}<div inert={asking}><LoadMore now={more ? "loadingMore" : "ready"} onmore={showMore} /></div>{/if}
       {/if}
+      <div inert={asking}><Row icon="lock" title={w.back} href="/staff/money-held" /></div>
       <div class="bar" inert={asking}>
         {#if picked.length}
           <p role="status">{w.ticked(picked.length, money(Number(brought)))}</p>
@@ -169,7 +170,6 @@
         {/if}
         <Button wide variant="quiet" data-hold="game" state={comes.game ? "rest" : "disabled"} onclick={() => open("game")}>{w.wholeGame}</Button>
       </div>
-      <div inert={asking}><Row icon="lock" title={w.back} href="/staff/money-held" /></div>
     {:else}
       <p>{w.pick}</p>
       <Chips label={w.month} chips={view.months.map(one => ({ value: one, label: named(one) }))} value={[month]} onpick={one => { if (one !== month) void onvisit(playsQuery({ month: one, at: view.at })); }} />
@@ -225,7 +225,7 @@
   .plays:focus { outline: none; }
   .list { gap: var(--space-2); }
   /* What takes the focus stays clear of the row of buttons at the foot. */
-  .list :global(:is(button, a)) { scroll-margin-block: calc(var(--top-row-height) + var(--space-2)) calc(4 * var(--target)); }
+  .plays :global(:is(button, a):not(.bar *)) { scroll-margin-block: calc(var(--top-row-height) + var(--space-2)) calc(4 * var(--target)); }
   article { display: flex; align-items: center; padding: var(--space-1) var(--space-2); border-radius: var(--radius-field); background: var(--felt-raised); }
   article > div { flex: 1; min-width: 0; }
   article :global(.row) { border-top: 0; }

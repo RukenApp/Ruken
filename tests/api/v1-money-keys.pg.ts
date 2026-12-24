@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, it, mock } from "bun:test";
 import { sha256 } from "../../src/features/accounts/computer-keys.ts";
 import * as adapters from "../../src/features/money/adapters.ts";
-import { words } from "../../src/lib/words/money/en.ts";
+import { words } from "../../src/lib/words/moneypages/en.ts";
 import { createUser } from "../features/accounts/create-user.ts";
 import { startTestDatabase, type TestDatabase } from "../features/accounts/database.ts";
 import { asRequest } from "../support/books.ts";

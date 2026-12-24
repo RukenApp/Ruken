@@ -5,7 +5,7 @@ import { checkAxe } from "../journeys/inbox/check-page.ts";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
 
 const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as { entries: Record<string, StoryEntry> };
-const stories = Object.values(entries).filter(entry => entry.title === "Studio/Creator pool" || entry.name === "Public split");
+const stories = Object.values(entries).filter(entry => entry.title === "Studio/Creator pool" || (entry.title === "Pages/How a studio's money is shared" && entry.name === "Public split"));
 const states = ["off", "on", "asked", "to-answer", "changing", "shares-asked"];
 
 test("studio.html#cpool covers every pool state", () => {

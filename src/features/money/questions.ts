@@ -1,6 +1,5 @@
-import { addDays, type Month, type Day } from "./calendar.ts";
 import type { HoldReason } from "./holds.ts";
-import type { StatementDocument, StatementPage } from "./month.ts";
+import type { Day, Month, StatementDocument, StatementPage } from "./month.ts";
 
 // Questions about a statement. Someone who may read one asks about one of its lines, and a person at Ruken answers once.
 
@@ -13,8 +12,6 @@ export function questionIn(typed: unknown): string | null {
   const says = typeof typed === "string" && !/[\0\p{Surrogate}]/u.test(typed) ? typed.trim() : "";
   return says && says.length <= QUESTION_LONGEST ? says : null;
 }
-/** The last day to ask about a statement. */
-export const asksUntil = (finalOn: Day): Day => addDays(finalOn, QUESTION_DAYS);
 
 /** What someone's own part of a statement is called in a question. The lines have a key of their own, and this is the person's place in what was written, which never changes. */
 export const personKey = (at: number) => `person:${at}`;
@@ -56,7 +53,7 @@ export interface EarnedMonth extends EarnedSummary {
   id: string; finalOn: Day; lines: EarnedLine[]; holds: EarnedHold[]; questions: LineQuestion[]; mayAsk: boolean;
 }
 export interface EarnedPage {
-  month: Month; players: number | "few"; under18: boolean; paid: number; payments: number; shared: boolean;
+  month: Month; final: Day; players: number | "few"; under18: boolean; paid: number; payments: number; shared: boolean;
   coming: { cents: number; on: Day } | null; waits: number;
   months: EarnedSummary[]; latest: EarnedLine[]; held: (EarnedHold & { month: Month })[];
 }

@@ -1,7 +1,7 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
   import { FanTile, type GameFans } from "../features/creators/creators.browser.ts";
-  import { previewLook, type EditorState, loadThemeEditor, GamePageScreen, GrownUpGate, type GamePage } from "../features/games/games.browser.ts";
+  import { previewLook, type EditorState, loadThemeEditor, GamePageScreen, loadGrownUpGate, type Gate, type GamePage } from "../features/games/games.browser.ts";
   import { PlaytestNotes } from "../features/playtest/playtest.browser.ts";
   import { loadPostReport } from "../features/actions/actions.browser.ts";
   import Button from "../lib/ui/Button.svelte";
@@ -77,11 +77,16 @@
 <Story asChild name="GamePageScreen gone"><GamePageScreen onback={() => {}} game={{ state: "gone", name: game.name, maker: game.maker, removed: false }} /></Story>
 <Story asChild name="GamePageScreen missing"><GamePageScreen onback={() => {}} game={{ state: "missing" }} /></Story>
 <Story asChild name="GamePageScreen offline"><GamePageScreen onback={() => {}} game={{ state: "offline" }} /></Story>
-<Story asChild name="GrownUpGate start"><GrownUpGate marks={["gore", "drugs"]} /></Story>
-<Story asChild name="GrownUpGate waiting"><GrownUpGate initial="waiting" marks={["gore"]} /></Story>
-<Story asChild name="GrownUpGate passed"><GrownUpGate initial="passed" marks={["gore"]} /></Story>
-<Story asChild name="GrownUpGate failed"><GrownUpGate initial="failed" marks={["gore"]} /></Story>
-<Story asChild name="GrownUpGate didn't load"><GrownUpGate initial="unavailable" marks={["gore"]} /></Story>
+{#snippet gate(initial: Gate)}
+  {#await loadGrownUpGate() then GrownUpGate}
+    <GrownUpGate {initial} marks={initial === "start" ? ["gore", "drugs"] : ["gore"]} />
+  {/await}
+{/snippet}
+<Story asChild name="GrownUpGate start">{@render gate("start")}</Story>
+<Story asChild name="GrownUpGate waiting">{@render gate("waiting")}</Story>
+<Story asChild name="GrownUpGate passed">{@render gate("passed")}</Story>
+<Story asChild name="GrownUpGate failed">{@render gate("failed")}</Story>
+<Story asChild name="GrownUpGate didn't load">{@render gate("unavailable")}</Story>
 
 <Story asChild name="GamePageScreen custom"><GamePageScreen game={custom} onback={() => {}} /></Story>
 {#snippet edit(initial: EditorState, rejected = false)}

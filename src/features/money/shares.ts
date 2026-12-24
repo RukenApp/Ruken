@@ -21,8 +21,7 @@ export type AskProblem = SplitProblem | "person" | "open" | "missing" | "leaving
 export type AskAnswer = { asked: string } | { problem: Exclude<AskProblem, "wait" | "today" | "open"> } | { problem: "open"; id: string | null }
   | { problem: "wait"; names: (string | null)[]; from: Day } | { problem: "today"; names: (string | null)[] };
 
-/** How many people who don't share yet one maker can ask in a day. */
-export const FRESH_A_DAY = 5;
+export { FRESH_A_DAY, typedHandle } from "./share-form.ts";
 
 /** The asker can ask everyone again, or take the ask back. Everyone else says yes or no. */
 const REPLIES = ["yes", "no", "again", "take_back"] as const;
@@ -50,9 +49,6 @@ export const sharesOpen = (root: { auth: { production: boolean } }, since: strin
 
 /** A press for new shares or an answer, for one person. */
 export const SHARE_CHANGES = { max: 20, windowMs: 60 * 60_000 };
-
-/** A Ruken address as someone types it or copies it, as it is kept: `leo`, `@leo` or `ruken.io/@leo`. */
-export const typedHandle = (typed: string) => typed.trim().toLowerCase().replace(/^(?:https?:\/\/)?ruken\.io\//, "").replace(/^@/, "").replace(/\/$/, "");
 
 /** Someone in a split, as the others in it see them. No name: they left, or closed their account. Two with one name have their Ruken address after it. */
 export interface Sharer {

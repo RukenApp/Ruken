@@ -67,7 +67,7 @@ it("only analytics, the video setting and a delete still owed touch device stora
   expect(sources.sort().filter((file) => /\b(localStorage|sessionStorage|indexedDB|caches)\b/.test(readFileSync("src/" + file, "utf8"))))
     // Video quality is an explicit device preference, like language, independent of analytics consent.
     // A delete that didn't finish is remembered only until it has.
-    .toEqual(["features/shell/analytics.ts", "features/shell/forget-events.ts", "lib/files/video-quality.ts"]);
+    .toEqual(["features/shell/analytics-storage.ts", "features/shell/forget-events.ts", "lib/files/video-quality.ts"]);
 });
 
 it.each([

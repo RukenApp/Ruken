@@ -6,7 +6,7 @@
   import Icon from "../../../lib/ui/Icon.svelte";
   import { giveLostFocus } from "../../../lib/ui/give-focus.ts";
   import { getWords } from "../../../lib/ui/words.ts";
-  import { pickMoneyWords } from "../../../lib/words/money/index.ts";
+  import { pickMoneyPageWords } from "../../../lib/words/moneypages/index.ts";
   import type { PoolAskPage, PoolReply } from "../../money/creator-pool.ts";
   import type { PoolDeal } from "../../money/creators.ts";
   import { ask as send, HOME, reasonOf, signInTo } from "./ask.ts";
@@ -16,7 +16,7 @@
   let { page, opens = true, paid = false, visit = (path: string) => location.assign(path) }: {
     page: PoolAskPage; opens?: boolean; paid?: boolean; visit?: (path: string) => void;
   } = $props();
-  const words = getWords(), w = pickMoneyWords(words.locale), { pool, answer } = w, f = moneyFormat(words.locale);
+  const words = getWords(), w = pickMoneyPageWords(words.locale), { pool, answer } = w, f = moneyFormat(words.locale);
   const ask = $derived(page.ask), path = $derived(HOME + "/creators/" + ask.id);
   const nameOf = (name: string | null) => name ?? w.statement.left;
   const describe = (deal: PoolDeal | null) => deal?.percent

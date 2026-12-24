@@ -1,5 +1,5 @@
 import type { IconName } from "../../../lib/ui/icons.ts";
-import type { MoneyWords } from "../../../lib/words/money/index.ts";
+import type { MoneyPageWords } from "../../../lib/words/moneypages/index.ts";
 import type { Show } from "../../gethelp/gethelp.browser.ts";
 import type { MoneyNews } from "../../money/money.browser.ts";
 import { lineTitle, type MoneyFormat } from "./written.ts";
@@ -12,12 +12,12 @@ type Row = Pick<MoneyNotice, "title" | "href"> & Partial<Pick<MoneyNotice, "line
 
 const MONEY = "/studio/money", PAY = MONEY + "/pay", statement = (id: string) => `${MONEY}/statements/${id}`, shares = (id: string) => `${MONEY}/shares/${id}`;
 
-function aboutOf(about: Extract<MoneyNews, { kind: "answer" }>["about"], w: MoneyWords, f: MoneyFormat) {
+function aboutOf(about: Extract<MoneyNews, { kind: "answer" }>["about"], w: MoneyPageWords, f: MoneyFormat) {
   if (about === "held") return w.ask.heldMoney;
   return "line" in about ? lineTitle(about.line, w, f) : w.statement.person(about.name ?? w.statement.left, f.percent(about.percent));
 }
 
-function rowOf(one: MoneyNews, words: MoneyWords, f: MoneyFormat): Row {
+function rowOf(one: MoneyNews, words: MoneyPageWords, f: MoneyFormat): Row {
   const { inbox: w, statement: { left } } = words;
   switch (one.kind) {
     case "pool": return { title: w.pool(one.name ?? left), line: w.sharesLine, needs: w.look, href: MONEY + "/creators/" + one.id, face: one.name ?? left };
@@ -38,7 +38,7 @@ function rowOf(one: MoneyNews, words: MoneyWords, f: MoneyFormat): Row {
   }
 }
 
-export const moneyNotice = (one: MoneyNews, w: MoneyWords, f: MoneyFormat): MoneyNotice =>
+export const moneyNotice = (one: MoneyNews, w: MoneyPageWords, f: MoneyFormat): MoneyNotice =>
   ({ line: null, needs: null, icon: "coin", face: null, ...rowOf(one, w, f), id: `${one.kind}:${one.id}`, kind: "money", at: one.at && one.at.toISOString(), fresh: one.fresh });
 
 /** Those that belong under one of the inbox's three filters. */

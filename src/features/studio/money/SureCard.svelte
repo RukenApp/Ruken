@@ -8,7 +8,7 @@
   import PasswordField from "../../../lib/ui/PasswordField.svelte";
   import { giveFocus } from "../../../lib/ui/give-focus.ts";
   import { getWords } from "../../../lib/ui/words.ts";
-  import { pickMoneyWords } from "../../../lib/words/money/index.ts";
+  import { pickMoneyPageWords } from "../../../lib/words/moneypages/index.ts";
   import { ask, type Said } from "./ask.ts";
 
   let { go, line, old = false, sample, onproof, onsignin, onclose }: {
@@ -18,7 +18,7 @@
     /** For the catalogue: what a press was answered. */ sample?: Said;
     onproof: (proof: string) => void; /** They are signed out by now. */ onsignin: () => void; onclose: () => void;
   } = $props();
-  const words = getWords(), w = pickMoneyWords(words.locale), { sure } = w, id = $props.id();
+  const words = getWords(), w = pickMoneyPageWords(words.locale), { sure } = w, id = $props.id();
   let password = $state(""), code = $state(""), busy = $state<"" | "check" | "text">("");
   /** What the boxes ask for, once a code went somewhere. */
   let sent = $state(""), problem = $state(untrack(() => old ? sure.old : ""));

@@ -1,7 +1,7 @@
 import { redirect } from "@sveltejs/kit";
 import { accountsOf, placeWarning, placeWords } from "../../../features/accounts/accounts.ts";
 import { moneyOn } from "../../../features/money/money.ts";
-import { pickMoneyWords } from "../../../lib/words/money/index.ts";
+import { pickMoneyPageWords } from "../../../lib/words/moneypages/index.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
 function signIn(url: URL): never {
@@ -17,7 +17,7 @@ export const load: PageServerLoad = async ({ locals, parent, request, url, getCl
   const { code: clean, name, startedFrom, secondsAgo } = result.asked;
   return { ask: { code: clean, name, seconds: secondsAgo, from: placeWords(startedFrom),
     warning: placeWarning(startedFrom, locals.root.placeOf(request)),
-    reads: moneyOn(locals.root) ? pickMoneyWords((await parent()).languages).computer.reads : null }, problem: null };
+    reads: moneyOn(locals.root) ? pickMoneyPageWords((await parent()).languages).computer.reads : null }, problem: null };
 };
 
 export const actions = {

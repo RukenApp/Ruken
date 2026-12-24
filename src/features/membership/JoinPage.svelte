@@ -113,6 +113,7 @@
   .legal { text-align: center; }
   .legal :global(.link), a { font-size: inherit; font-weight: var(--weight-strong); padding-inline: 0; }
   a { display: inline-flex; align-items: center; min-height: var(--target-small); }
+  main { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
   @media (orientation: landscape) {
     main { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
     main[data-state="member"] { align-items: center; min-height: calc(100dvh - var(--top-row-height)); }

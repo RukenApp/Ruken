@@ -9,7 +9,7 @@
   import Icon from "../../../lib/ui/Icon.svelte";
   import { giveLostFocus } from "../../../lib/ui/give-focus.ts";
   import { getWords } from "../../../lib/ui/words.ts";
-  import { pickMoneyWords } from "../../../lib/words/money/index.ts";
+  import { pickMoneyPageWords } from "../../../lib/words/moneypages/index.ts";
   import type { PayPage } from "../../money/money.browser.ts";
   import { ask, HOME, inTheWay, payday, reasonOf, signInTo, type Said } from "./ask.ts";
   import FormFrame from "./FormFrame.svelte";
@@ -23,7 +23,7 @@
     how: PayPage; /** Coinflow couldn't be asked about their check just now, so `how` has what it said last. */ down?: boolean;
     /** For the catalogue: what they picked, and what the last press was answered, the form that is open, and that they finished it. */ sample?: { picked?: Kind; said?: Said; form?: string; finished?: boolean };
   } = $props();
-  const words = getWords(), { locale } = words, w = pickMoneyWords(locale), { add, ways } = w, PAY = "/studio/money/pay", ADD = "/studio/money/pay/add", TAX = "/studio/money/tax", { price } = moneyFormat(locale);
+  const words = getWords(), { locale } = words, w = pickMoneyPageWords(locale), { add, ways } = w, PAY = "/studio/money/pay", ADD = "/studio/money/pay/add", TAX = "/studio/money/tax", { price } = moneyFormat(locale);
 
   let picked = $state<string>(untrack(() => sample?.picked ?? how.now ?? "bank")), said = $state<Said | null>(untrack(() => sample?.said ?? null));
   let busy = $state(false), form = $state(untrack(() => sample?.form ?? "")), heading = $state<HTMLElement>();

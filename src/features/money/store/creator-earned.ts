@@ -2,7 +2,7 @@ import { chicagoDayOf, systemClock, type Clock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { isAdultOn } from "../../accounts/accounts.ts";
-import { monthOf, toMonth, type Month } from "../calendar.ts";
+import { finalFrom, monthOf, toMonth, type Month } from "../calendar.ts";
 import type { CreatorStatementDocument } from "../creators.ts";
 import { reasonHeld } from "../holds.ts";
 import { heldKey, type EarnedLine, type EarnedMonth, type EarnedPage } from "../questions.ts";
@@ -72,7 +72,7 @@ export async function earnedBy(userId: string, on: boolean, clock: Clock = syste
   const arrived = payouts.filter(p => p.state === "paid" && p.paidAt && +p.paidAt <= now && chicagoDayOf(+p.paidAt).slice(0, 4) === month.slice(0, 4));
   const docs = rows.map(readCreator), shared = !!user.games.length || !!await db.splitShare.count({ where: { userId } });
   return {
-    month, players, under18: !isAdultOn(user.adultOn, clock), shared, held: stillHeld(held), waits: [...timing.waits.values()].reduce((all, cents) => all + Number(cents), 0),
+    month, final: finalFrom(month), players, under18: !isAdultOn(user.adultOn, clock), shared, held: stillHeld(held), waits: [...timing.waits.values()].reduce((all, cents) => all + Number(cents), 0),
     paid: arrived.reduce((n, p) => n + (p.sentCents ?? p.cents), 0), payments: arrived.length,
     coming: coming && { on: coming.on, cents: coming.cents },
     latest: docs[0] ? (await earnedLines([docs[0]]))(docs[0]) : [],

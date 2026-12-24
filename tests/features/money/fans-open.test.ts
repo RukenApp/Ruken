@@ -1,6 +1,6 @@
 import { afterEach, expect, it, setSystemTime } from "bun:test";
 import { FANS_SINCE, fanEnds, fansOpen } from "../../../src/features/money/fans.ts";
-import { bringerOf } from "../../../src/features/money/month.ts";
+import { bringerOf } from "../../../src/features/money/calendar.ts";
 import { PRIVACY_CHANGED } from "../../../src/features/pages/changed.ts";
 import { privacyParts } from "../../../src/features/pages/long-read.ts";
 import { pickLegalWords } from "../../../src/lib/words/legal/index.ts";

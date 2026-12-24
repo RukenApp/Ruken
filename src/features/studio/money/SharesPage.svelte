@@ -9,7 +9,7 @@
   import TextField from "../../../lib/ui/TextField.svelte";
   import { giveFocus, giveLostFocus } from "../../../lib/ui/give-focus.ts";
   import { getWords } from "../../../lib/ui/words.ts";
-  import { pickMoneyWords } from "../../../lib/words/money/index.ts";
+  import { pickMoneyPageWords } from "../../../lib/words/moneypages/index.ts";
   import { FRESH_A_DAY, MOST_PEOPLE, typedHandle, type FormShare, type ShareForm } from "../../money/money.browser.ts";
   import { ask, HOME, payday, signInTo } from "./ask.ts";
   import "../studio.css";
@@ -19,7 +19,7 @@
     /** Someone can be paid by now. */ paid?: boolean;
     /** For the catalogue: what they typed, and what the last press was answered. */ sample?: { address?: string; twice?: boolean; outcome?: string; busy?: boolean; names?: string[]; from?: string };
   } = $props();
-  const words = getWords(), { locale } = words, w = pickMoneyWords(locale), { shares } = w, { edit, wrong } = shares, PAGE = "/studio/money/shares";
+  const words = getWords(), { locale } = words, w = pickMoneyPageWords(locale), { shares } = w, { edit, wrong } = shares, PAGE = "/studio/money/shares";
   const percents = new Intl.NumberFormat(locale, { style: "percent" }), list = new Intl.ListFormat(locale);
   /** How long someone stops typing before a screen reader hears what the shares add up to. */
   const PAUSE_MS = 1000;

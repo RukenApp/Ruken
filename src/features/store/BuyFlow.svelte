@@ -15,11 +15,11 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { makeFormat } from "../../lib/words/format.ts";
   import { pickStoreWords } from "../../lib/words/store/index.ts";
-  import { GrownUpGate } from "../games/games.browser.ts";
+  import { LazyGrownUpGate } from "../games/games.browser.ts";
   import type { Bought, Pay } from "./ports.ts";
   import type { BuyStep, ShownRow } from "./rows.ts";
 
-  type Gate = ComponentProps<typeof GrownUpGate>;
+  type Gate = ComponentProps<typeof LazyGrownUpGate>;
   let { extra, failed = false, step, game, test = false, playing = false, opened, result, from, refresh, onplay, onbought, onclose }: {
     /** The extra as its store shows it, or nothing when it isn't in there. */
     extra?: ShownRow;
@@ -256,5 +256,5 @@
 {:else if turn === "sign-in" && extra}
   <SignInAskCard open line={w.signIn(extra.name)} {onclose} onsignin={() => account("/sign-in")} onmake={() => account("/sign-up")} />
 {:else if turn === "age-check" && extra}
-  <GrownUpGate marks={game.marks} initial={result} next={back + "&checked=1"} go={words.buy.title(extra.name)} {onclose} onplay={checked} />
+  <LazyGrownUpGate marks={game.marks} initial={result} next={back + "&checked=1"} go={words.buy.title(extra.name)} {onclose} onplay={checked} />
 {/if}

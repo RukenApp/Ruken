@@ -1,6 +1,8 @@
 <script lang="ts">
   import { setContext } from "svelte";
-  import { ReviewsGlance, type Summary } from "../../../features/reviews/reviews.browser.ts";
+  import { loadGrownUpGate } from "../../../features/games/games.browser.ts";
+  import { loadReviewsGlance, type Summary } from "../../../features/reviews/reviews.browser.ts";
+  import { giveLostFocus } from "../../../lib/ui/give-focus.ts";
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickReviewWords } from "../../../lib/words/reviews/index.ts";
   import { goto, invalidateAll, preloadData } from "$app/navigation";
@@ -9,7 +11,6 @@
   import { PlayScreen, type MakeReporter, type PlayStore } from "../../../features/play/play.browser.ts";
   import { createReporter, saidYesToEvents } from "../../../features/kit/kit.browser.ts";
   import { readConsent } from "../../../features/shell/consent.ts";
-  import { GrownUpGate } from "../../../features/games/games.browser.ts";
   import type { pageOf } from "../../../features/store/store.browser.ts";
   import { WAIT_BUDGET_MS } from "../../../lib/machines/budget.ts";
   import Button from "../../../lib/ui/Button.svelte";
@@ -31,9 +32,17 @@
   setContext("play-reviews", { body: glance, line: () => score?.count
     ? [score.mean?.toFixed(1), w.count(score.count)].filter(Boolean).join(" · ") : w.none });
 
+  let glanceTries = $state(0);
+  let gateTries = $state(0);
+  function retryGlance() {
+    glanceTries++;
+    void giveLostFocus(() => document.querySelector<HTMLDialogElement>("dialog[data-play-card][open]"));
+  }
+
   // The store's pieces and its words come on the tap that needs them, so none of it is in the page a game starts from.
   const pieces = () => import("../../../features/store/store.browser.ts");
-  let tries = $state(0);
+  let extrasTries = $state(0);
+  let buyTries = $state(0);
   let view = $state.raw<ReturnType<typeof pageOf>>();
   const rows = $derived(view ? [view.pass, ...view.extras].filter(row => !!row) : []);
   // What the server couldn't read shows once it has been read here, and only if there is something in it.
@@ -67,32 +76,51 @@
 </script>
 
 {#snippet glance(onback: () => void, onkeep: () => void)}
-  <ReviewsGlance {refresh} {onback} {onkeep}
-    onall={() => goto(resolve("/g/[slug]/reviews", { slug: data.slug! }), { state: { fromPlay: true } })} />
+  {#key glanceTries}
+    {#await loadReviewsGlance()}<Spinner />
+    {:then ReviewsGlance}
+      <ReviewsGlance {refresh} {onback} {onkeep}
+        onall={() => goto(resolve("/g/[slug]/reviews", { slug: data.slug! }), { state: { fromPlay: true } })} />
+    {:catch}
+      {@render again(retryGlance)}
+      <Button wide variant="quiet" onclick={onback}>{words.common.back}</Button>
+      <Button wide data-pad-first="" onclick={onkeep}>{w.keepPlaying}</Button>
+    {/await}
+  {/key}
 {/snippet}
-{#snippet again()}
+{#snippet again(retry: () => void)}
   <p role="alert">{words.buy.loadFailedLine}</p>
-  <Button wide variant="quiet" onclick={() => tries++}>{words.common.tryAgain}</Button>
+  <Button wide variant="quiet" onclick={retry}>{words.common.tryAgain}</Button>
 {/snippet}
 {#snippet extrasList({ read, onbuy }: Parameters<PlayStore["list"]>[0])}
-  {#key tries}
+  {#key extrasTries}
     {#await pieces().then(({ loadExtrasList }) => loadExtrasList())}<Spinner />
     {:then ExtrasList}<ExtrasList store={view} {read} {onbuy} />
-    {:catch}{@render again()}{/await}
+    {:catch}{@render again(() => extrasTries++)}{/await}
   {/key}
 {/snippet}
 {#snippet buyCard({ code, opened, onbought, onclose }: Parameters<PlayStore["card"]>[0])}
-  {#key tries}
+  {#key buyTries}
     {#await pieces().then(({ loadBuyFlow }) => loadBuyFlow()) then BuyFlow}
       {@const extra = rows.find(row => row.code === code)}
       <!-- Whoever plays an 18+ game has been checked, so the card has no marks to name. -->
       <BuyFlow {extra} step={view?.step ?? "none"} game={{ name: data.play!.game.name, slug: data.slug!, marks: [] }} playing {opened} refresh={read}
         onplay={() => onbought({ code, name: extra!.name })} onbought={() => onbought({ code, name: extra!.name })} {onclose} />
-    {:catch}<Card open title={words.buy.loadFailed} {onclose}>{@render again()}</Card>{/await}
+    {:catch}<Card open title={words.buy.loadFailed} {onclose}>{@render again(() => buyTries++)}</Card>{/await}
   {/key}
 {/snippet}
 {#if data.gate}
-  <GrownUpGate {...data.gate} onclose={back} onplay={() => invalidateAll()} />
+  {#key gateTries}
+    {#await loadGrownUpGate()}
+      <div class="loading" data-state="loading"><Spinner /></div>
+    {:then GrownUpGate}
+      <GrownUpGate {...data.gate} onclose={back} onplay={() => invalidateAll()} />
+    {:catch}<Card open title={words.ageCheck.title} onclose={back}>{@render again(() => gateTries++)}</Card>{/await}
+  {/key}
 {:else if data.play}
   {#key data.play.session.id}<PlayScreen {...data.play} {reporter} playFrom={page.state.playFrom} onback={back} />{/key}
 {/if}
+
+<style>
+  .loading { display: grid; place-items: center; min-height: 100dvh; }
+</style>

@@ -7,7 +7,7 @@
   import Icon from "../../../lib/ui/Icon.svelte";
   import { giveLostFocus } from "../../../lib/ui/give-focus.ts";
   import { getWords } from "../../../lib/ui/words.ts";
-  import { pickMoneyWords } from "../../../lib/words/money/index.ts";
+  import { pickMoneyPageWords } from "../../../lib/words/moneypages/index.ts";
   import type { AskedSharer, ShareAskView, ShareReply } from "../../money/money.browser.ts";
   import { ask as send, HOME, payday, signInTo } from "./ask.ts";
   import "../studio.css";
@@ -18,7 +18,7 @@
     ask: ShareAskView; /** The month its shares start in has come. */ begun?: boolean; /** Someone can be paid by now. */ paid?: boolean; /** Shares are open: there is a public page, and whoever asked may change what they ask for. */ open?: boolean;
     /** For the catalogue: what they pressed last, and what it was answered. */ sample?: { pressed?: ShareReply; outcome?: string; changing?: boolean };
   } = $props();
-  const words = getWords(), { locale } = words, w = pickMoneyWords(locale), { answer, shares } = w, { waiting } = shares;
+  const words = getWords(), { locale } = words, w = pickMoneyPageWords(locale), { answer, shares } = w, { waiting } = shares;
   const percents = new Intl.NumberFormat(locale, { style: "percent" }), list = new Intl.ListFormat(locale);
 
   /** The ask as the page got it, and after a press as the answer brings it: what the others said meanwhile is in there too. */

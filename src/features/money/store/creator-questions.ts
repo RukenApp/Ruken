@@ -1,7 +1,8 @@
 import { chicagoDayOf, systemClock, type Clock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
-import { asksUntil, heldId, type AskedLine } from "../questions.ts";
+import { asksUntil } from "../calendar.ts";
+import { heldId, type AskedLine } from "../questions.ts";
 import { creatorFields, readCreator } from "./creator-earned.ts";
 import { usedToday } from "./questions.ts";
 

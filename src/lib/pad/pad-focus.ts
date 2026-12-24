@@ -141,7 +141,7 @@ function leaves(from: Element, to: Element, way: Way): boolean {
  * Whether a person can see the element: in the window, and inside the part of each scrolled box that shows. A control
  * scrolled under a step's pinned Back and Save is in the window but hidden at the foot of its view, so it is not.
  */
-function onScreen(element: Element): boolean {
+export function onScreen(element: Element): boolean {
   const box = element.getBoundingClientRect();
   let [top, right, bottom, left] = [0, innerWidth, innerHeight, 0];
   for (
@@ -167,19 +167,25 @@ function onScreen(element: Element): boolean {
   const x = (Math.max(box.left, left) + Math.min(box.right, right)) / 2;
   const y = (Math.max(box.top, top) + Math.min(box.bottom, bottom)) / 2;
   const hit = document.elementFromPoint(x, y);
-  return hit === null || element.contains(hit) || !pinned(hit);
+  const over = hit === null ? null : pinnedIn(hit);
+  return hit === null || element.contains(hit) || over === null || over.contains(element);
 }
 
 /**
  * How far the box the element scrolls in must scroll to bring it out from under the pinned part drawn over it (a step's
  * Back and Save, the cookie card): down is more than 0, up less, and 0 when nothing pinned is over it.
  */
-function clearing(element: Element): number {
+export function clearing(element: Element): number {
   if (pinned(element) || onScreen(element)) return 0;
   const box = element.getBoundingClientRect();
+  const container = scrollerOf(element, true);
+  if (container) {
+    const top = container.getBoundingClientRect().top;
+    if (box.top < top || box.bottom > top + container.clientHeight) return 0;
+  }
   const hit = document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2);
   const over = hit === null ? null : pinnedIn(hit);
-  if (over === null) return 0;
+  if (over === null || over.contains(element)) return 0;
   const part = over.getBoundingClientRect();
   return part.top > innerHeight / 2 ? box.bottom - part.top + CLEAR : box.top - part.bottom - CLEAR;
 }
@@ -209,12 +215,17 @@ function canScroll(box: Element, by: -1 | 1): boolean {
  * cookie card over the foot of a page that ends there). One a scroll can bring out (Throw this game away under a step's
  * Back and Save, the page not scrolled to its end) is not: the move scrolls it out (`focusOn`).
  */
-function covered(element: Element): boolean {
+export function covered(element: Element): boolean {
   const box = element.getBoundingClientRect();
   if (box.top < 0 || box.bottom > innerHeight) return false;
+  const container = scrollerOf(element, true);
+  if (container) {
+    const top = container.getBoundingClientRect().top;
+    if (box.top < top || box.bottom > top + container.clientHeight) return false;
+  }
   const by = clearing(element);
   if (by === 0) return !onScreen(element);
-  const scroller = scrolling(element);
+  const scroller = container ?? page();
   const room =
     by > 0 ? scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop : scroller.scrollTop;
   // Covered only when even the control's own box cannot come out from under it: the extra room is a nicety.
@@ -256,6 +267,7 @@ function focusedControl(where: Element | Document): HTMLElement | null {
   // A roving group (radios, tabs, a listbox) gives its other items tabindex -1; the one holding the focus still counts.
   const roving =
     focused.matches("[role=radio], [role=tab], [role=option]") &&
+    (focused.getAttribute("tabindex") === "0" || focused.getAttribute("tabindex") === "-1") &&
     focused.closest("[inert], [aria-hidden='true']") === null &&
     isShown(focused, { visibility: true });
   return (isControl(focused) || roving) && onScreen(focused) ? focused : null;
