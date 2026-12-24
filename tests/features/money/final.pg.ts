@@ -7,7 +7,7 @@ import type { Payouts, Takings } from "../../../src/features/money/ports.ts";
 import { FIX_ASK, ODD_MONEY } from "../../../src/features/money/store/fixes.ts";
 import { postPayments, postRefunds } from "../../../src/features/money/store/incoming.ts";
 import { inLedger, postEntry } from "../../../src/features/money/store/ledger.ts";
-import { closeMonths, poolOf } from "../../../src/features/money/store/months.ts";
+import { closeMonths, poolOf, type Difference } from "../../../src/features/money/store/months.ts";
 import { finalProblem, makeFinal, readStatement } from "../../../src/features/money/store/statements.ts";
 import type { PayoutState } from "../../../src/lib/server/generated/prisma/client.ts";
 import { asRequest, booksIn, moneyDay, stoppingAt, takingsSaying } from "../../support/books.ts";
@@ -147,12 +147,12 @@ describe("checking a month", () => {
       ...right.filter(({ id, kind }) => id !== one && id !== late && kind !== "refund").map(row => row.id === two ? { ...row, cents: 998 } : row),
       right.find(({ id, kind }) => id === three && kind === "payment")!, { id: "theirs", kind: "dispute", cents: 499 }, { id: april, kind: "payment", cents: 999 },
     ] });
-    const payment = { what: "payment" };
-    expect(found.toSorted((a, b) => JSON.stringify(a) < JSON.stringify(b) ? -1 : 1)).toEqual([
+    const payment = { what: "payment" as const }, inOrder = (all: Difference[]) => all.toSorted((a, b) => JSON.stringify(a) < JSON.stringify(b) ? -1 : 1);
+    expect(inOrder(found)).toEqual(inOrder([
       { ...payment, id: one, ours: 999, theirs: null }, { ...payment, id: late, ours: 999, theirs: null }, { ...payment, id: two, ours: 999, theirs: 998 },
       { ...payment, id: three, ours: 999, theirs: 1998 }, { ...payment, id: april, ours: null, theirs: 999 },
       { what: "refund", id: three, ours: 999, theirs: null }, { what: "dispute", id: "theirs", ours: null, theirs: 499 },
-    ].toSorted((a, b) => JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
+    ]));
     expect(await db.monthCheck.findFirst({ where: { agrees: false } })).toMatchObject({ differences: found });
   });
 
