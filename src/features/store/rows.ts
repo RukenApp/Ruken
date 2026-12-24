@@ -16,11 +16,15 @@ export interface Extra {
   lastDay: string | null;
   offAt: string | null;
   owned: boolean;
+  /** This person started a payment for it that nobody has an answer to yet, for this version at this price. */
+  paying: { version: number; priceCents: number } | null;
+  /** When this person last pressed Pay for this version, if they haven't got it and nothing is being taken. */
+  pressedAt: string | null;
 }
 
 export type BuyStep = "card" | "sign-in" | "join" | "age-check" | "none";
-/** `over` is a season that has ended. */
-type StoreRow = Omit<Extra, "pictureKey" | "offAt"> & { picture: string | null; over: boolean };
+/** `over` is a season that has ended. `pressed` is a press of Pay so fresh that its payment may still be about to start. */
+type StoreRow = Omit<Extra, "pictureKey" | "offAt" | "pressedAt"> & { picture: string | null; over: boolean; pressed: boolean };
 export interface Store {
   /** `paused` is buying off everywhere, and `store-off` is this game's store. */
   state: "open" | "paused" | "store-off";
@@ -38,8 +42,9 @@ export interface ShownRow extends StoreRow {
 
 function shownRow(row: StoreRow, step: BuyStep, w: StoreWords, language: string): ShownRow {
   // The last day is a day already, so no time zone may move it.
-  const format = makeFormat({ language, timeZone: "UTC" }), price = format.price(row.priceCents, "USD");
-  const state = row.owned ? "owned" : row.over ? "season-over" : step === "none" ? "price-only" : "buy";
+  const format = makeFormat({ language, timeZone: "UTC" }), price = format.price((row.paying ?? row).priceCents, "USD");
+  // A payment that was started can be finished, whatever has changed since.
+  const state = row.owned ? "owned" : row.paying ? "buy" : row.over ? "season-over" : step === "none" ? "price-only" : "buy";
   const actions = { owned: w.owned, "season-over": undefined, "price-only": price, buy: row.kind === "pass" ? w.buyPass(row.name, price) : w.buy(price) };
   return {
     ...row, state, action: actions[state],
@@ -51,6 +56,8 @@ function shownRow(row: StoreRow, step: BuyStep, w: StoreWords, language: string)
 /** What the tile and the store page draw: the season pass that leads, everything else, and the words around them. */
 export interface StoreView {
   state: "ready" | "none" | "paused" | "store-off" | "failed";
+  /** What Buy does for this person. */
+  step: BuyStep;
   title: string;
   heading?: string;
   line?: string;
@@ -67,7 +74,7 @@ function view({ state, step, rows }: Store, maker: string, w: StoreWords, langua
   const shown = rows.map(row => shownRow(row, step, w, language)), passes = shown.filter(row => row.kind === "pass");
   // A season still on sale goes before one that is over, and of those the last to end.
   const pass = passes.find(row => !row.over) ?? passes.sort((a, b) => (b.lastDay ?? "").localeCompare(a.lastDay ?? ""))[0];
-  const place = { title: w.title, pass, extras: shown.filter(row => row !== pass) };
+  const place = { title: w.title, step, pass, extras: shown.filter(row => row !== pass) };
   if (!rows.length && state !== "store-off") return { ...place, state: "none" as const, heading: w.tile.none, line: w.tile.noneLine(maker) };
   return state === "open" ? { ...place, state: "ready" as const } : { ...place, state, heading: w.paused };
 }
@@ -89,4 +96,4 @@ export function pageOf(store: Store, maker: string, w: StoreWords, language: str
   };
 }
 
-export const failedStore = ({ title, page }: StoreWords): StoreView => ({ state: "failed", title, heading: page.failed, line: page.failedLine, extras: [] });
+export const failedStore = ({ title, page }: StoreWords): StoreView => ({ state: "failed", step: "none", title, heading: page.failed, line: page.failedLine, extras: [] });

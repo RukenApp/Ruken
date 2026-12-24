@@ -6,5 +6,6 @@ export { default as PlayScreen } from "./PlayScreen.svelte";
 export { default as EdgeTab } from "./EdgeTab.svelte";
 export { default as GameFrame } from "./GameFrame.svelte";
 export { default as PlayCard } from "./PlayCard.svelte";
+export { default as PlayNote } from "./PlayNote.svelte";
 export { default as GameLoadingCard } from "./GameLoadingCard.svelte";
-export type { GameNote, GamePreview, MakeReporter, PlayFrom } from "./ports.ts";
+export type { GameNote, GamePreview, MakeReporter, PlayFrom, PlayStore } from "./ports.ts";

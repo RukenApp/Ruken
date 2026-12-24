@@ -35,11 +35,20 @@ it("makes one payment for a key and another for a second key", async () => {
 
 it("declines and refuses by the rules joining uses", async () => {
   const { sessionId } = await fake.open({ id: "one", cents: 299 });
-  const pay = (method: "card" | "apple_pay" | "google_pay" | "crypto", token?: string) => fake.pay(sessionId, { method, token }, "one:1");
+  let tries = 0;
+  const pay = (method: "card" | "apple_pay" | "google_pay" | "crypto", token?: string) => fake.pay(sessionId, { method, token }, "rules:" + ++tries);
   expect(await pay("card", fakeCardToken("4242 4242 4242 4242")!)).toHaveProperty("paid");
   expect(await pay("card", fakeCardToken("4000000000000002")!)).toEqual({ refused: "declined" });
   expect(await pay("card")).toEqual({ refused: "declined" });
   expect(await pay("crypto", "approved")).toHaveProperty("paid");
   expect(await pay("crypto", "cancelled")).toEqual({ refused: "wallet_no" });
   for (const wallet of ["apple_pay", "google_pay"] as const) expect(await pay(wallet)).toHaveProperty("paid");
+});
+
+it.each([["fake-card", "fake-declined"], ["fake-declined", "fake-card"]])("keeps a key's first answer when it is asked with %s and then %s", async (first, second) => {
+  const { sessionId } = await fake.open({ id: "kept", cents: 299 }), key = "kept:" + first;
+  const answer = await fake.pay(sessionId, { method: "card", token: first }, key);
+  expect(answer).toHaveProperty(first === "fake-card" ? "paid" : "refused");
+  expect(await fake.pay(sessionId, { method: "card", token: second }, key)).toEqual(answer);
+  expect(await fake.pay(sessionId, { method: "crypto", token: "cancelled" }, key)).toEqual(answer);
 });

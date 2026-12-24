@@ -1,3 +1,4 @@
+import type { Snippet } from "svelte";
 import type { PlayViewer, PlayBasis, PlayGame } from "./may-play.ts";
 
 export type PlayFrom = "grown" | { left: number; top: number; width: number; height: number };
@@ -15,6 +16,29 @@ export type GameNote = { kind: "achievement"; title: string; percent: number | n
 
 /** Takes what a game reports in one play. The kit's is above this feature, so a route hands it to the play screen. */
 export type MakeReporter = (session: { id: string; token: string }, tell: (note: GameNote) => void) => { earn(code: string): void };
+
+/** An extra this person owns. A game is told its code and nothing else. */
+export interface OwnedExtra { code: string; name: string }
+
+/** A game's store while it is played. The store is above this feature, so a route hands it over as the context `play-store`. */
+export interface PlayStore {
+  /** What this person owned as the play began, or null when that couldn't be read. */
+  readonly owned: string[] | null;
+  /** Whether there may be a store to read. It is true when nobody could say yet. */
+  readonly there: boolean;
+  /** What the paused card calls it, or nothing while no reading has found anything in it for this person. */
+  readonly words?: { title: string; whole: string };
+  /** Reads the store again, and gives what this person owns in it. */
+  read(): Promise<OwnedExtra[]>;
+  /** Whether a game may open the card on this extra, by what was read last. The card is loaded by then. */
+  mayOpen(code: string): Promise<boolean>;
+  /** The extras, on the paused card. */
+  list: Snippet<[{ read: () => Promise<void>; onbuy: (code: string) => void }]>;
+  /** The buy card, over everything. `opened` is a game's ask. */
+  card: Snippet<[{ code: string; opened: boolean; onbought: (extra: OwnedExtra) => void; onclose: () => void }]>;
+  /** Leaves the game for the store's own page. */
+  whole(): void;
+}
 
 export interface PassOwner {
   userId: string;

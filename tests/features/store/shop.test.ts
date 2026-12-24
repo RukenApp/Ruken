@@ -57,7 +57,7 @@ it("gives every answer to what Buy does", () => {
 });
 
 const row = (code: string, change: Partial<Store["rows"][number]> = {}): Store["rows"][number] => ({
-  id: code, code, kind: "keep", name: code, says: "", priceCents: 299, version: 1, picture: null, lastDay: null, owned: false, over: false, ...change,
+  id: code, code, kind: "keep", name: code, says: "", priceCents: 299, version: 1, picture: null, lastDay: null, owned: false, over: false, paying: null, pressed: false, ...change,
 });
 const pass = (code: string, lastDay: string, over = false) => row(code, { kind: "pass", lastDay, over });
 const codes = (rows: { code: string }[]) => rows.map(({ code }) => code);
@@ -71,6 +71,13 @@ it("puts a season still on sale first, and up to three extras that can be bought
   expect(page).toMatchObject({ pass: { code: "new" }, once: w.page.once, more: "More extras", last: w.page.noRefunds });
   expect(codes(page.extras)).toEqual(["old", "a", "b", "c", "d"]);
   expect(page.extras[0]).toMatchObject({ state: "season-over", note: w.over, action: undefined });
+});
+
+it("opens a payment that was started at its own price, whatever Buy does now", () => {
+  const paying = { version: 1, priceCents: 299 }, rows = [row("a", { priceCents: 399, version: 2, paying }), row("b", { owned: true, paying }), row("c")];
+  const page = pageOf({ state: "store-off", step: "none", rows }, "Fern", w, "en");
+  expect(page.step).toBe("none");
+  expect(page.extras.map(one => [one.state, one.action])).toEqual([["buy", "Buy · $2.99"], ["owned", "You have this"], ["price-only", "$2.99"]]);
 });
 
 it("leads with the season that ended last when none is on sale, and an owner still has it", () => {

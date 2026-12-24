@@ -15,7 +15,8 @@ async function play(page: Page, part: string, other: string) {
   await page.addInitScript(() => {
     if (parent === window) return;
     addEventListener("message", ({ source, data }) => {
-      if (source !== parent || data?.ruken !== 1) return;
+      // Every ready is answered with what the person owns too. extras-playing.pw.ts reads that.
+      if (source !== parent || data?.ruken !== 1 || data.type === "ruken:owned") return;
       const { dataset } = document.body;
       dataset.heard = [dataset.heard, data.type].join(" ").trim();
       if (data.type === "ruken:mute") dataset.state = data.muted ? "muted" : "answered";

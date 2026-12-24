@@ -925,11 +925,13 @@ it("refuses a reserved page address from the API and the CLI, and keeps one the 
 }, 30000);
 
 const whole = { oneLine: "Jump.", playsOn: "computer_only", repoFullName: "maker/pond", ageRating: "age_3" };
-/** A person at Ruken answers what waits, on the version they looked at. */
+/** A person at Ruken plays what waits and answers it, on the version they looked at. */
 async function answerListing(id: string, call: ListingCall) {
   const checker = await createUser(db.prisma);
   await db.prisma.staffAssignment.create({ data: { userId: checker, role: "curator" } });
-  await createChecks(root, systemClock, checksRepository(systemClock, db.prisma)).decideListing(pressBy(checker), id, call);
+  const checks = createChecks(root, systemClock, checksRepository(systemClock, db.prisma));
+  await checks.lookListing(pressBy(checker), id, call.version);
+  await checks.decideListing(pressBy(checker), id, call);
 }
 const accept = (id: string, version: number) => answerListing(id, { version, decision: "accepted" });
 const sendBack = (id: string, version: number, note: string) => answerListing(id, { version, decision: "sent_back", reasons: ["something_else"], note });

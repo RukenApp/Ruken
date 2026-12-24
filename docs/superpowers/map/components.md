@@ -240,18 +240,38 @@ stateDiagram-v2
   formLoading --> filling
   filling --> ready: every field right
   ready --> paying
+  filling --> choosing: Back
+  ready --> choosing: Back
   choosing --> paying: saved card / Apple Pay / Google Pay
   choosing --> walletPick: Pay with crypto
   walletPick --> walletWaiting: this device
   walletPick --> walletScan: another phone (QR)
+  walletPick --> choosing: Back
+  walletWaiting --> choosing: Back
+  walletScan --> choosing: Back
   walletWaiting --> paid
   walletWaiting --> walletNo
   walletScan --> paid
+  walletScan --> walletNo
+  walletNo --> walletPick: Try again
+  walletNo --> formLoading: Use another card
   paying --> paid
   paying --> declined
+  paying --> walletNo: the wallet was asked again
   paying --> offline
+  paying --> unsure
+  paying --> askHelp
+  walletWaiting --> offline
+  walletWaiting --> unsure
+  walletWaiting --> askHelp
+  walletScan --> offline
+  walletScan --> unsure
+  walletScan --> askHelp
   declined --> paying: Try again
   declined --> filling: Use another card
+  offline --> paying: Try again
+  offline --> filling: Use another card
+  unsure --> paying: Check again
   choosing --> storeSheet: in the phone apps
   storeSheet --> storeWaiting
   storeWaiting --> paid
@@ -259,7 +279,7 @@ stateDiagram-v2
   storeWaiting --> storeFailed
 ```
 
-One machine for Join, the game page store, Extras while playing and buying in the apps. Paying out (Studio "Where should we pay you?") reuses the CardForm's loading and failed states with Coinflow's bank or wallet form.
+One machine for Join, the game page store, Extras while playing and buying in the apps. `offline` is only for a payment that never left the device, so nothing was taken. `unsure` is one that may have been: Check again finishes that payment and never starts a second. `askHelp` is a payment that went wrong, with nothing left to press. Back goes to the ways to pay, and is there only while nothing has been sent: a payment on its way, a wallet's too, is answered first. Paying out (Studio "Where should we pay you?") reuses the CardForm's loading and failed states with Coinflow's bank or wallet form.
 
 ### Second yes: a thing two people must agree
 

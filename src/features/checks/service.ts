@@ -158,6 +158,22 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
     return rows.waitingListings();
   }
 
+  /** One of them, for whoever answers about it, and who made it. */
+  async function listing(userId: string, id: string) {
+    await requireStaff(userId);
+    const found = await rows.waitingListing(id);
+    if (!found) throw new GameError(words.missing, 404);
+    return found;
+  }
+
+  /** Where its checker plays the game with it. */
+  async function lookListing(by: Decider, id: string, version: number) {
+    await requireStaff(by.actorId);
+    const look = await rows.lookListing(by, id, version, root.play);
+    if (!look) throw new GameError(words.unavailable, 503);
+    return { look };
+  }
+
   /** Accepts an extra or an achievement, which is out at once, or sends it back. */
   async function decideListing(by: Decider, id: string, call: ListingCall) {
     await requireStaff(by.actorId);
@@ -196,6 +212,8 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
       const decision = decisionFor(game, call);
       const { kind, day } = standing(game);
       if (day) throw new GameError(words.decided(game.name, dayWords(day)), 409);
+      // A person plays everything that gets in, as it was sent in or last changed. The review job has no person.
+      if (by && call.do === "accept" && !await tx.playedBy(by.actorId, game.id, new Date(Math.max(Number(game.pendingSince), Number(game.changedAt))))) throw new GameError(words.unplayed);
       let next = kind === "game" && call.do !== "take-down" ? nextDecisionDay(decidedAt) : null;
       while (next && await tx.alreadySent(new Date(next.day))) next = nextDecisionDay(next.at);
       const goesOutOn = next && new Date(next.day);
@@ -295,7 +313,7 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
   }
 
   return {
-    requireStaff, list, files, reports, reportQueue, reported, resolveReports, gameForReview, whoseGame, look, decide, listings, decideListing, review, sendOutDecisionDays, makerState, turnDown, askAgain,
+    requireStaff, list, files, reports, reportQueue, reported, resolveReports, gameForReview, whoseGame, look, decide, listings, listing, lookListing, decideListing, review, sendOutDecisionDays, makerState, turnDown, askAgain,
     markAcceptedSeen: rows.markAcceptedSeen, limit: rows.limit, asked: rows.asked,
     acceptance: async () => acceptanceWords(await rows.acceptance()),
     grantFirstOwner: (phone: string) => rows.grantFirstOwner(ownerPhone(phone)),

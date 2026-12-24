@@ -65,6 +65,7 @@ export async function plugInPad(page: Page): Promise<void> {
           pad.axes[3] = y;
           pad.timestamp = performance.now();
         },
+        set,
         tap(index: number) {
           set(index, true);
           tapping = index;
@@ -87,6 +88,7 @@ export async function plugInPad(page: Page): Promise<void> {
 }
 
 interface StandIn {
+  set(index: number, down: boolean): void;
   tap(index: number): void;
   up(index: number): boolean;
   frames(count: number): Promise<void>;
@@ -110,6 +112,10 @@ export async function pressPad(page: Page, button: number, from?: string): Promi
     await pad.frames(2);
   }, { button, from });
 }
+
+/** Holds a button down, or lets it go. */
+export const holdPad = (page: Page, button: number, down: boolean) =>
+  page.evaluate(({ button, down }) => { (window as unknown as { standInPad: StandIn }).standInPad.set(button, down); }, { button, down });
 
 /** Walks the pad's focus to a control the way a person would, towards where it is on the screen. */
 export async function walkTo(page: Page, control: Locator) {

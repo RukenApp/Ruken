@@ -1,11 +1,22 @@
+import { captureException } from "@sentry/sveltekit";
 import { reviewsOf } from "../../../features/reviews/reviews.ts";
 import { error, redirect } from "@sveltejs/kit";
 import { checkResult, gamePage } from "../../../features/games/games.ts";
 import { playtests } from "../../../features/playtest/playtest.ts";
 import { playerFor } from "../../../features/play/play.ts";
+import { ownedCodes, storeOf, storePaymentsOf } from "../../../features/store/store.ts";
+import { pickStoreWords } from "../../../lib/words/store/index.ts";
 import type { PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async ({ locals, params, url, setHeaders, getClientAddress }) => {
+/** The longest a game waits for what its player owns and for its store. */
+const READ_MS = 1000;
+async function soon<T>(read: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, fail) => { timer = setTimeout(() => fail(new Error("The store took too long for a game")), READ_MS); });
+  try { return await Promise.race([read, late]); } finally { clearTimeout(timer); }
+}
+
+export const load: PageServerLoad = async ({ locals, params, url, parent, setHeaders, getClientAddress }) => {
   setHeaders({ "cache-control": "private, no-store" });
   const { viewer, root } = locals;
   const { slug } = params;
@@ -15,8 +26,24 @@ export const load: PageServerLoad = async ({ locals, params, url, setHeaders, ge
     slug, viewer: viewer && { ...viewer, isPlaytester }, clientAddress: getClientAddress(),
   });
   if (!("refused" in play)) {
-    const result = await reviewsOf(viewer, slug, { sort: "helpful", cursor: null }).catch(() => null);
-    return { ...screen, play, score: result?.score };
+    const [{ languages }, result] = await Promise.all([
+      parent(),
+      reviewsOf(viewer, slug, { sort: "helpful", cursor: null }).catch(() => null),
+    ]);
+    // Nothing here may keep someone from their game. What can't be read in time is read again while they play. These two come last,
+    // because a request has one connection, and a slow read would hold the others.
+    const missed = (cause: unknown) => { captureException(cause); return undefined; };
+    const owns = async () => viewer ? ownedCodes(viewer.userId, play.game.id) : [];
+    const [had, store] = await Promise.all([
+      soon(owns().catch(owns)).catch(missed),
+      // Ruken's own switch for buying comes with Unit O.
+      soon((async () => storeOf(slug, viewer, { payments: storePaymentsOf(root), paused: false }))()).catch(missed),
+    ]);
+    const owned = had ?? store?.rows.filter(row => row.owned).map(row => row.code) ?? null;
+    // Null is no store. One that couldn't be read may have something. A season that is over is in the store only to say so.
+    const unread = store === undefined, some = unread || store?.rows.some(row => row.owned || row.paying || !row.over);
+    const { extras, whole } = pickStoreWords(languages).playing;
+    return { ...screen, play, score: result?.score, owned, extras: some ? { title: extras, whole, unread } : undefined };
   }
   switch (play.refused) {
     case "sign-in":

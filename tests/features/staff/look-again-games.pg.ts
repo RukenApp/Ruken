@@ -13,7 +13,7 @@ import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
-import { atWork } from "../../support/press.ts";
+import { atWork, played } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
@@ -71,7 +71,9 @@ const event = (who: Who, params: object, request?: Request) => ({ request, url: 
 const json = (method: string, body: object) => new Request(origin, { method, body: JSON.stringify(body), headers: { origin, "content-type": "application/json", "Idempotency-Key": crypto.randomUUID() } });
 /** A call on a game in To check. */
 async function decide(who: Who, slug: string, order: object) {
-  const { POST } = await import("../../../src/routes/api/staff/games/[slug]/+server.ts"), version = revision(await checks(c => c.gameForReview(who, slug)));
+  const { POST } = await import("../../../src/routes/api/staff/games/[slug]/+server.ts"), game = await checks(c => c.gameForReview(who, slug)), version = revision(game);
+  // Whoever lets one in has played it as it is now.
+  if ("do" in order && order.do === "accept") await played(db, { kind: "game", id: game.id }, [who], new Date(Math.max(Date.now(), Number(game.pendingSince), Number(game.changedAt))));
   return (await inside(() => POST(event(who, { slug }, json("POST", { ...order, version }))))).status;
 }
 const sendBack = (who: Who, part = "files", reason = "ads") => decide(who, live.slug, { do: "send-back", parts: [{ part, reason }] });

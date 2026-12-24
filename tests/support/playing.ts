@@ -40,6 +40,7 @@ export async function player(page: Page) {
   return {
     earns: (achievementId: string) => db.playerAchievement.create({ data: { userId: id, achievementId } }),
     reports: () => db.gameReport.findMany({ where: { userId: id }, select: { reason: true, note: true } }),
+    bought: () => db.extraPurchase.findMany({ where: { userId: id }, select: { priceCents: true, extra: { select: { code: true } } } }),
     async cleanup() {
       try {
         await db.playerAchievement.deleteMany({ where: { userId: id } });

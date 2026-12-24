@@ -14,27 +14,24 @@
   } = $props();
   const { locale } = getWords(), w = pickStoreWords(locale).note;
   const percent = new Intl.NumberFormat(locale, { style: "percent" });
-  // Filled in after the empty line is on the page: a screen reader says only what changes in one it knows.
-  let shown = $state.raw<GameNote>();
-  const kind = $derived(!shown ? "hidden" : shown.kind === "owned" ? "owned" : shown.percent === null ? "new" : "achievement");
+  const kind = $derived(!note ? "hidden" : note.kind === "owned" ? "owned" : note.percent === null ? "new" : "achievement");
   $effect(() => {
-    shown = note;
     if (!note || stays) return;
     const timer = setTimeout(ongone, STAYS_MS);
     return () => clearTimeout(timer);
   });
 </script>
 
-<div class="note" role="status" data-play-note="" data-state={kind}>
-  {#if shown}
-    {#key shown}
+<div class="note" data-play-note="" data-state={kind}>
+  {#if note}
+    {#key note}
       <div class="line">
-        {#if shown.kind === "owned"}
-          <span class="big"><Icon name="check" /></span><strong>{w.bought(shown.name)}</strong>
+        {#if note.kind === "owned"}
+          <span class="big"><Icon name="check" /></span><strong>{w.bought(note.name)}</strong>
         {:else}
-          {@const have = shown.percent === null ? null : percent.format(shown.percent / 100)}
+          {@const have = note.percent === null ? null : percent.format(note.percent / 100)}
           <span class="big" aria-hidden="true">{have ?? w.fresh}</span>
-          <span class="text"><small class="what">{w.achievement}</small><strong>{shown.title}</strong><small>{have ? w.have(have) : w.freshLine}</small></span>
+          <span class="text"><small class="what">{w.achievement}</small><strong>{note.title}</strong><small>{have ? w.have(have) : w.freshLine}</small></span>
         {/if}
       </div>
     {/key}
