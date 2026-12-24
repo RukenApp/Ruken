@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { checkAxe } from "../journeys/inbox/check-page.ts";
+import { padReachesEverything, plugInPad } from "../support/pad.ts";
 import { LAYOUTS } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
@@ -62,6 +63,13 @@ test("Escape goes back one step at a time, and Keep playing is one press from th
   await button(page, "Extras").click();
   await button(page, "Keep playing").click();
   await waitForState(screen(page), "playing");
+});
+
+test("the gamepad gets into the list on a sideways phone, where none of its buttons show at first", async ({ page }) => {
+  await plugInPad(page);
+  await page.setViewportSize(LAYOUTS.sideways.viewport);
+  await open(page, "extras");
+  await padReachesEverything(page);
 });
 
 test("what was paid for goes straight back to the game, and says so there", async ({ page }) => {
