@@ -3,6 +3,7 @@
 // build its own. SvelteKit 3 hands a Worker's bindings to no hook (there is no `platform.env`): they belong to the
 // running request and are read from Cloudflare's own module.
 import { env as platformEnv, waitUntil } from "cloudflare:workers";
+import { captureException } from "@sentry/sveltekit";
 import { PrismaClient } from "./generated/prisma/client.ts";
 import { createSharedClient, prisma } from "./db.ts";
 import { connectRequest } from "./pool.ts";
@@ -167,7 +168,11 @@ let workerClient: PrismaClient | undefined;
 
 function sharedClient(): PrismaClient {
   workerClient ??= createSharedClient(
-    () => connectRequest((platformEnv as Env).HYPERDRIVE.connectionString),
+    () => connectRequest(
+      (platformEnv as Env).HYPERDRIVE.connectionString,
+      // The page may have been served by the other connections, so nothing else would say it.
+      (cause) => captureException(new Error("A database connection didn't open", { cause })),
+    ),
     PrismaClient,
   );
   return workerClient;

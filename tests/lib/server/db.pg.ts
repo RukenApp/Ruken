@@ -33,7 +33,8 @@ const openConnections = async (expected = 0) => {
 };
 
 let address = marked;
-const client = createSharedClient(() => connectRequest(address), PrismaClient as never);
+const reports: string[] = [];
+const client = createSharedClient(() => connectRequest(address, (why) => reports.push(why.message)), PrismaClient as never);
 // What the Worker finishes after the answer has gone (its waitUntil): the closes, awaited before each count.
 let after: Promise<unknown>[] = [];
 const closing = async () => {
@@ -149,7 +150,10 @@ describe("the request's database, on Postgres", () => {
       expect(await answer.json()).toEqual([1, 2, 3]);
       expect(Date.now() - asked).toBeLessThan(WAIT_BUDGET_MS);
       expect(opened).toBe(3);
+      expect(reports).toEqual([]);
       await closing();
+      // Said once, though the page was served.
+      expect(reports).toEqual([`It was still opening after ${WAIT_BUDGET_MS / 1000} seconds.`]);
       expect(await openConnections()).toBe(0);
     } finally {
       address = marked;

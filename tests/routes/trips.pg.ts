@@ -32,7 +32,7 @@ beforeAll(async () => {
     id: token, token, userId: "seed-member-one", createdAt: new Date(now), updatedAt: new Date(now), expiresAt: new Date(now + 6e7),
   } });
   far = await farDatabase(database.url);
-  client = createSharedClient(() => connectRequest(far.url), PrismaClient as never);
+  client = createSharedClient(() => connectRequest(far.url, (why) => { throw why; }), PrismaClient as never);
 }, 60_000);
 afterAll(async () => {
   far?.stop();

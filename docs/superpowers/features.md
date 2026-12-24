@@ -49,6 +49,7 @@ One line per journey: what a person does, and the test that proves it, written `
 
 - What a page asks side by side goes over a few connections at once: `tests/lib/server/db.pg.ts` › `asks side by side over at most four connections, and closes them all when the request ends`
 - A connection that never opens fails nothing that another one can answer: `tests/lib/server/pool.test.ts`, and `tests/lib/server/db.pg.ts` › `answers everything when one connection opens and is then silent`
+- A request reports the first connection that didn't open, once, though its page was served, and never says where the database is: `tests/lib/server/pool.test.ts`
 - How many trips the feed and a game page make, signed out and signed in: `tests/routes/trips.pg.ts` › `the feed, %s`, `a game page, %s` and `the page of a game with a store, %s`
 
 ## Privacy and Cookies (slice 1)
