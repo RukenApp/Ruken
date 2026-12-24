@@ -289,6 +289,118 @@ test("a paused game that takes the focus gives it back to the card on top", asyn
   } finally { await who.cleanup(); }
 });
 
+test("someone can tab to Close while a paused game keeps taking the focus", async ({ page }) => {
+  const who = await player(page);
+  try {
+    const { game, ask } = await play(page);
+    await ask("frog-island");
+    await expect(card(page)).toBeVisible();
+    await game.evaluate(body => {
+      const box = document.createElement("input");
+      body.append(box);
+      body.dataset.taken = "0";
+      addEventListener("focus", () => { body.dataset.taken = String(Number(body.dataset.taken) + 1); });
+      setInterval(() => {
+        box.blur();
+        window.focus();
+        box.focus();
+      }, 100);
+    });
+    const close = button(page, "Close"), taken = () => game.evaluate(body => Number(body.dataset.taken));
+    /** Whether Close has the focus, once the game has taken it since and the card has it back. */
+    const onClose = async () => {
+      const before = await taken();
+      await expect.poll(taken).toBeGreaterThan(before + 1);
+      let has: boolean | null = null;
+      await expect.poll(async () => (has = await close.evaluate(one => document.activeElement?.matches("iframe") ? null : one === document.activeElement))).not.toBeNull();
+      return has;
+    };
+    let there = await onClose();
+    for (let i = 0; i < 20 && !there; i++) {
+      await page.keyboard.press(tabKey(page));
+      there = await onClose();
+    }
+    expect(there).toBe(true);
+    // The keys were steering. After a second without any, Enter presses, unless the game had the focus just then.
+    await expect(screen(page)).toHaveAttribute("data-buying", "open");
+    await expect(async () => {
+      await page.keyboard.press("Enter");
+      await expect(card(page)).toHaveCount(0, { timeout: 500 });
+    }).toPass();
+    await waitForState(screen(page), "playing");
+    expect(await mine(who)).toEqual([]);
+  } finally { await who.cleanup(); }
+});
+
+test("a mouse that only moves keeps a card that a game opened from being pressed for three seconds at most", async ({ page }) => {
+  const who = await player(page);
+  try {
+    await page.clock.install();
+    const { ask } = await play(page);
+    // Time stands still but for what this test lets pass.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    await ask("frog-island");
+    await expect(card(page)).toBeVisible();
+    let x = 20;
+    const move = async () => {
+      await page.clock.runFor(400);
+      await page.mouse.move(x += 5, 20);
+    };
+    // After 2.8 seconds, and 0.8 after the last move that counts.
+    for (let i = 0; i < 9; i++) {
+      await move();
+      await expect(screen(page)).toHaveAttribute("data-buying", "resting");
+    }
+    for (let i = 0; i < 2; i++) await move();
+    await expect(screen(page)).toHaveAttribute("data-buying", "open");
+    expect(await mine(who)).toEqual([]);
+  } finally { await who.cleanup(); }
+});
+
+test("a screen reader's press is heard after a finger that went down too early", async ({ page }) => {
+  const who = await player(page);
+  try {
+    await page.clock.install();
+    const { ask } = await play(page);
+    const apple = button(page, "Apple Pay");
+    // It comes with no finger before it, and can look like a finger's.
+    const say = (to: ReturnType<typeof button>) => to.evaluate(one => one.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 })));
+    const tooEarly = async () => {
+      // The second in which a press does nothing lasts until this test lets it pass.
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+      await ask("frog-island");
+      await expect(screen(page)).toHaveAttribute("data-buying", "resting");
+      const box = (await apple.boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.clock.runFor(1500);
+      await expect(screen(page)).toHaveAttribute("data-buying", "open");
+      await page.clock.resume();
+    };
+    // The card goes while the finger is still down.
+    await tooEarly();
+    const read = page.waitForResponse(STORE);
+    await page.keyboard.press("Escape");
+    await waitForState(screen(page), "playing");
+    await (await read).finished();
+    await page.mouse.up();
+    await say(button(page, words.playCard.menu));
+    await waitForState(page.locator("[data-play-card]"), "open");
+    await button(page, "Keep playing").click();
+    await waitForState(screen(page), "playing");
+    await page.clock.fastForward(10_000);
+
+    // The finger is lifted, and presses nothing.
+    await tooEarly();
+    await page.mouse.up();
+    await expect(card(page).locator('.body [data-state="choosing"]')).toBeAttached();
+    expect(await mine(who)).toEqual([]);
+    await say(apple);
+    await playing(page);
+    expect(await mine(who)).toEqual([["frog-island", 299]]);
+  } finally { await who.cleanup(); }
+});
+
 test("a game isn't told that someone owns nothing when nobody could read it", async ({ page }) => {
   const who = await player(page);
   try {
