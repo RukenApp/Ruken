@@ -6,7 +6,7 @@ import { openApp } from "../../support/phone.ts";
 import { player, playing, screen } from "../../support/playing.ts";
 import { waitForState } from "../../support/wait.ts";
 
-test("a game without the kit that fills the screen again and again gets no press onto the buy card", async ({ page }) => {
+test("a game without the kit that fills the screen again and again gets no press onto the buy card", async ({ page, browserName }) => {
   const who = await player(page), kit = `<script>${readFileSync("static/kit.js", "utf8")}</script>`;
   const card = page.getByRole("dialog", { name: "Buy Frog Island" }), pay = page.getByRole("button", { name: "Apple Pay", exact: true });
   try {
@@ -19,6 +19,8 @@ test("a game without the kit that fills the screen again and again gets no press
     await page.clock.install();
     await openApp(page, "/play/test-store-frog");
     const game = (await playing(page)).contentFrame().locator("body");
+    // As in Safari on an iPhone, no page can take the whole screen in a WebKit that stands in for a phone.
+    test.skip(browserName === "webkit" && !await game.evaluate(body => "requestFullscreen" in body), "This WebKit has no full screen");
     expect(await game.evaluate(() => "ruken" in window)).toBe(false);
     await page.evaluate(() => document.addEventListener("fullscreenchange", () => {
       const { dataset } = document.body;

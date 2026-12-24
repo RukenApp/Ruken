@@ -167,11 +167,13 @@ test("a game whose cards were closed twice opens no more, and Extras still sells
   } finally { await who.cleanup(); }
 });
 
-test("a paused game that fills the screen is taken out of it, and a press on the card starts nothing", async ({ page }) => {
+test("a paused game that fills the screen is taken out of it, and a press on the card starts nothing", async ({ page, browserName }) => {
   const who = await player(page);
   try {
     await page.clock.install();
     const { game, ask } = await play(page);
+    // As in Safari on an iPhone, no page can take the whole screen in a WebKit that stands in for a phone.
+    test.skip(browserName === "webkit" && !await game.evaluate(body => "requestFullscreen" in body), "This WebKit has no full screen");
     const fill = () => game.evaluate(body => { void body.requestFullscreen().catch((error: unknown) => { body.dataset.refused = String(error); }); });
     await page.evaluate(() => document.addEventListener("fullscreenchange", () => {
       const { dataset } = document.body;
@@ -537,7 +539,11 @@ test("buying turned off under an open card says so, and the card still closes", 
     await button(page, "Keep playing").click();
     await waitForState(screen(page), "playing");
     expect(await mine(who)).toEqual([]);
-  } finally { await who.cleanup(); }
+  } finally {
+    // The page reads the store once more by itself, and that answer must not come after the test's end.
+    await page.unrouteAll({ behavior: "wait" });
+    await who.cleanup();
+  }
 });
 
 test("a payment whose answer was lost while playing is told in the game", async ({ page }) => {

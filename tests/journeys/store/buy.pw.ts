@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { hashPassword } from "better-auth/crypto";
 import { checkPage } from "../inbox/check-page.ts";
+import { words } from "../../../src/lib/words/en.ts";
 import { accountFixture } from "../../support/accounts.ts";
 import { PAD, plugInPad, pressPad, walkTo } from "../../support/pad.ts";
 import { openApp, tabKey } from "../../support/phone.ts";
@@ -169,7 +170,7 @@ test("a signed-out person signs in and comes back to the store", async ({ page }
     await state("signin", "blank");
     await page.getByLabel("Phone number", { exact: true }).fill(phone);
     await page.getByLabel("Password").and(page.locator("input")).fill(password);
-    await button(page, "Sign in").click();
+    await button(page, words.gettingIn.signIn).click();
     // They aren't a member yet, so joining comes first. Then the same extra is open again, with nothing started.
     const join = page.locator("[data-join]");
     await waitForState(join, "pick");
@@ -179,7 +180,11 @@ test("a signed-out person signs in and comes back to the store", async ({ page }
     expect(await db.extraCheckout.count({ where: { userId: id } })).toBe(0);
     await button(page, "Close").click();
     await expect(page).toHaveURL(store);
-  } finally { await cleanup(); }
+  } finally {
+    // The database keeps for good that somebody joined, so they stay and only give the number back.
+    await db.user.updateMany({ where: { id }, data: { phoneNumber: null, phoneNumberVerified: false } });
+    await cleanup();
+  }
 });
 
 test("an extra is bought with keys alone", async ({ page }) => {

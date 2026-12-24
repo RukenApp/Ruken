@@ -92,7 +92,8 @@ test("turning Shows what people like off deletes the events games told us, on Co
     await member.event();
     await openApp(page, "/settings/cookies");
     await page.route("**/api/me/events", route => route.fulfill({ status: 401 }), { times: 1 });
-    await save.click();
+    // By key: Safari on a Mac gives a clicked button no focus, so there is none to keep.
+    await save.press("Enter");
     await expect(page.getByText(words.cookies.signInToDelete)).toBeVisible();
     await expect(page.getByRole("button", { name: words.common.signIn, exact: true })).toBeFocused();
     expect(await member.signals()).toEqual({ stats: [40], events: [1] });
