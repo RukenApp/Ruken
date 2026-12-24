@@ -992,7 +992,7 @@ it("makes an extra from the terminal and sends it until it is on sale, and only 
     expect(await cli(0, "send", "lily-pond", "frog-island")).toMatch(/\$2\.99 .* In the store\n[^]*Your change: .*\$4\.99 .* Waiting for a check\n/);
     // One that came back says why in the list, until it is sent again.
     await sendBack(await waits(), 2, "Twelve levels aren't worth that much.");
-    expect(await cli(0, "lily-pond")).toMatch(/Your change: .* Sent back\n.*\n  Why we sent it back: Twelve levels aren't worth that much\.\n$/);
+    expect(await cli(0, "lily-pond")).toMatch(/Your change: .* Sent back\n.*\n {2}Why we sent it back: Twelve levels aren't worth that much\.\n$/);
     await cli(0, "send", "lily-pond", "frog-island");
     expect(await cli(0, "lily-pond")).not.toContain("Why we sent it back");
     await accept(await waits(), 3);

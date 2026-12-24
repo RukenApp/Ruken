@@ -365,13 +365,13 @@ it("shows the extra or achievement a call was about, and what its maker was told
   const extra = async (more: object = {}) => (await db.extraDraft.create({ data: { ...sent, id: ref(), code: ref(), kind: "keep", name: "Rain boots", says: "Boots for your frog.", priceCents: 199, ...more } })).id;
   const award = async () => (await db.achievementDraft.create({ data: { ...sent, id: ref(), code: ref(), title: "Dry boots", description: "Keep your boots dry." } })).id;
   /** Answers one as a checker does, and gives the line of that call. */
-  const decide = async (listing: string, body: { decision: string }) => {
+  const decide = async (listing: string, body: { version: number; decision: string; reasons?: string[]; note?: string }) => {
     if (body.decision === "accepted") await played(db, { kind: "extra", id: listing }, [kai.id]);
     expect((await inside(async () => POST(event(kai, "POST", { listing }, body)))).status).toBe(200);
     return (await db.staffRecord.findFirstOrThrow({ where: { subjectId: listing, actorId: kai.id, action: { in: ["listing.accept", "listing.send_back"] } }, orderBy: { at: "desc" } })).id;
   };
   const shown = async (call: string) => (await weekOf(leader, kai.id)).calls.find(({ id }) => id === call)!.post;
-  const boots = { kind: "extra", game, title: "Rain boots", words: "Boots for your frog." }, dry = { kind: "achievement", game, title: "Dry boots", words: "Keep your boots dry." };
+  const boots = { kind: "extra" as const, game, title: "Rain boots", words: "Boots for your frog." }, dry = { kind: "achievement" as const, game, title: "Dry boots", words: "Keep your boots dry." };
 
   // A yes deletes what the line names, and a no leaves it with its maker.
   const kept = await extra(), back = await extra(), note = "Say what the boots do.";

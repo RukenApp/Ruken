@@ -53,7 +53,8 @@
             <span class="rare">{#if award.percent === null}<b>{w.achievements.fresh}</b>{:else}<b class:few={award.percent === "few"}>{award.percent === "few" ? few : percent.format(award.percent / 100)}</b><small>{w.achievements.have}</small>{/if}</span>
           {/snippet}
           {#snippet line()}
-            <span class="said">{row.line}{#if award.codeFixed && award.state !== "retired"}{" · "}<code>{award.code}</code>{/if}</span>
+            {@const copies = award.codeFixed && award.state !== "retired"}
+            <span class="said">{row.line + (copies ? " · " : "")}{#if copies}<code>{award.code}</code>{/if}</span>
             <span class="pills">
               <StatePill kind={LOOKS[award.state][1]} word={award.words} />
               {#if award.change}<StatePill kind={LOOKS[award.change.state][1]} word={w.extra.change + ": " + award.change.words} />{/if}
