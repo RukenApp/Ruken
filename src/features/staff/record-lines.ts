@@ -1,6 +1,7 @@
 import { listingReasons, reasonsFor, type Fix } from "../checks/checks.browser.ts";
 import type { StaffWords } from "../../lib/words/staff/index.ts";
 import { pickGetHelpWords } from "../../lib/words/gethelp/index.ts";
+import { pickMoneyDeskWords } from "../../lib/words/moneydesk/index.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { dollars, monthOf, pageReasons } from "./views.ts";
 import type { RecordLine, RecordShow } from "../record/record.browser.ts";
@@ -83,7 +84,7 @@ export function told(line: RoomLine, w: StaffWords) {
   const r = w.record, { about } = line;
   const who = line.actor === "person" ? line.actorName ?? w.shell.left : w.shell[line.actor];
   // A switch is named by its key, and a month by its number.
-  const name = about?.kind === "switch" ? own<{ title: string }>(w.setUp.switches, about.name ?? "")?.title ?? null
+  const name = about?.kind === "switch" ? own<{ title: string }>({ ...w.setUp.switches, payouts: pickMoneyDeskWords(w.locale).payouts }, about.name ?? "")?.title ?? null
     : about?.kind === "month" && about.name ? monthOf(about.name + "-15", w.locale) : about?.name ?? null;
   const subject = line.cents !== undefined ? line.action === "ai.limit" ? dollars(line.cents, w.locale) : r.limitOf(dollars(line.cents, w.locale)) : !about ? line.room === "money" ? r.about.money(null) : "" : (own(r.about, about.kind) ?? r.about.other)(name);
   const did = line.agreed === false && DISAGREED[line.action] || own(DID, line.action), sentence = did && r.did[did];

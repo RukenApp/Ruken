@@ -66,7 +66,7 @@ export const KINDS: Record<AskKind, Kind> = {
     run: async (tx, { payload }, at, _root, by) => {
       if (!await changeLimit(tx, by, { cents: Number(payload.cents), was: Number(payload.was), at })) throw new GameError(ai.limit.moved, 409);
     } },
-  sign_ups: backOn("sign_ups"), buying: backOn("buying"),
+  sign_ups: backOn("sign_ups"), buying: backOn("buying"), payouts: backOn("payouts"),
   [FINAL_ASK]: { ask: "money_move", yes: "money_move", money: { code: false }, room: "money", did: "month.final", detail: ({ payload }) => ({ check: String(payload.id) }),
     run: async (tx, { about, payload }, at) => {
       const month = toMonth(about), stops = await finalStops(tx, month, String(payload.id), at);

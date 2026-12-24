@@ -66,6 +66,7 @@ it.each([
   [{ action: "ai.limit", about: null, cents: 40_050 }, "Theo set the AI limit to $400.50"],
   [{ action: "switch.off", about: { kind: "switch", name: "sign_ups" } }, "Theo turned off: New sign-ups"],
   [{ action: "switch.on", about: { kind: "switch", name: "ai_send_back" } }, "Theo turned on: The AI sends back games with a plain problem"],
+  [{ action: "switch.off", about: { kind: "switch", name: "payouts" } }, "Theo turned off: Payouts"],
   [{ action: "switch.off", about: { kind: "switch", name: "gone_since" } }, "Theo turned off: a switch"],
   [{ action: "ask.make", about: { kind: "switch", name: "sign_ups" } }, "Theo asked for a second yes: New sign-ups"],
   [{ action: "ask.refuse", about: { kind: "account", name: "Dana" } }, "Theo said no: Dana"],

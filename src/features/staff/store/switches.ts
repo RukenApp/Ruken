@@ -8,7 +8,7 @@ import { stillOnStaff, type Presser } from "./access.ts";
 
 type Tx = Prisma.TransactionClient;
 /** Every switch, in the order Set up shows them. */
-export const SWITCHES = ["sign_ups", "buying", "new_games", "ai_game_check", "ai_send_back", "ai_auto_hide"] as const;
+export const SWITCHES = ["sign_ups", "buying", "payouts", "new_games", "ai_game_check", "ai_send_back", "ai_auto_hide"] as const;
 export type SwitchName = (typeof SWITCHES)[number];
 export const isSwitch = (name: string): name is SwitchName => (SWITCHES as readonly string[]).includes(name);
 

@@ -9,7 +9,7 @@ import type { FixSeen } from "./fixes.browser.ts";
 import type { Asked, Standing } from "./safety.browser.ts";
 
 /** The kinds of ask someone can answer. Each has its line in `KINDS` in asks.ts, and its words under the name here: those about money in the words of the money rooms. A fix has three, and `fixWords()` picks. */
-export const ASK_WORDS = { ban: "for_good", refund: "refund", ai_limit: "ai_limit", sign_ups: "sign_ups", buying: "buying", money_final: "month", money_give_back: "give_back", money_fix: "fix_books" } as const;
+export const ASK_WORDS = { ban: "for_good", refund: "refund", ai_limit: "ai_limit", sign_ups: "sign_ups", buying: "buying", payouts: "payouts", money_final: "month", money_give_back: "give_back", money_fix: "fix_books" } as const;
 export type AskKind = keyof typeof ASK_WORDS;
 /** The longest why of an ask, and of a no to one. Both go in the record. */
 export const ASK_WHY_LONGEST = 500;
@@ -37,7 +37,7 @@ export interface RefundAsk extends Waiting { kind: "refund"; reason: RefundReaso
 /** A higher AI limit, about nobody. */
 export interface LimitAsk extends Waiting { kind: "ai_limit"; cents: number }
 /** The switches that come back on only with a second yes. Each is a kind of ask by its own name. */
-export const SECOND_YES = ["sign_ups", "buying"] as const;
+export const SECOND_YES = ["sign_ups", "buying", "payouts"] as const;
 export const needsTwo = (name: string) => (SECOND_YES as readonly string[]).includes(name);
 /** One of those switches, back on. */
 export interface SwitchAsk extends Waiting { kind: (typeof SECOND_YES)[number] }

@@ -9,22 +9,23 @@
   import Tile from "../../lib/ui/Tile.svelte";
   import Toast from "../../lib/ui/Toast.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickMoneyDeskWords } from "../../lib/words/moneydesk/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import AskCard from "./AskCard.svelte";
   import KeepClear from "./KeepClear.svelte";
   import ReasonCard from "./ReasonCard.svelte";
   import { needsTwo } from "./rooms/asks.browser.ts";
   import { pressTeam, WHY_LONGEST } from "./rooms/people.browser.ts";
-  import { OFF_CODES, SERVICES, type SetUpView, type SwitchKey, type SwitchRow } from "./rooms/set-up.browser.ts";
+  import { OFF_CODES, SERVICES, switchWords, type SetUpView, type SwitchKey, type SwitchRow } from "./rooms/set-up.browser.ts";
   import StaffPage from "./StaffPage.svelte";
   import { dayOf, serviceLine, timeOf, visit } from "./views.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   interface Sample { checking?: boolean; asking?: SwitchKey; reason?: string; typed?: string; saving?: boolean; says?: string; said?: string }
   let { view, closed, onback, onagain, sample }: {
-    view: SetUpView; /** What people read while joining, buying, or sending a game, is off. */ closed: { signUps: string; buying: string; newGames: string }; onback?: () => void; /** Reads the room again. */ onagain: () => Promise<void>; /** For the catalogue. */ sample?: Sample;
+    view: SetUpView; /** What people read while joining, buying, payouts, or sending a game, is off. */ closed: { signUps: string; buying: string; payouts: string; newGames: string }; onback?: () => void; /** Reads the room again. */ onagain: () => Promise<void>; /** For the catalogue. */ sample?: Sample;
   } = $props();
-  const { locale } = getWords(), staff = pickStaffWords(locale), { setUp: w, shell, secondYes } = staff, { up } = w;
+  const { locale } = getWords(), staff = pickStaffWords(locale), { setUp: w, shell, secondYes } = staff, { up } = w, desk = pickMoneyDeskWords(locale), named = switchWords(staff, desk);
   const start = untrack(() => sample);
   let now = $derived(view), checking = $state(!!start?.checking);
   /** The ask whose card is open. */
@@ -36,14 +37,16 @@
   /** This one comes back with a second yes, so the press asks. */
   const asks = $derived(!!about?.off && needsTwo(about.name));
   const askFor = (name: SwitchKey) => now.asks.find(({ kind }) => kind === name);
+  /** Payouts are here only where somebody can be paid. */
+  const two = $derived(now.switches.some(({ name }) => name === "payouts") ? desk.payouts.two : w.lineTwo);
   /** What doesn't answer comes first. */
   const parts = $derived([...SERVICES].sort((a, b) => Number(now.up.services[b] === "down") - Number(now.up.services[a] === "down")));
   const SEES: Partial<Record<SwitchKey, string>> = $derived({ sign_ups: w.theySee.sign_ups(closed.signUps),
     // Where nobody takes payments, nobody sees a store.
-    ...now.sells && { buying: w.theySee.buying(closed.buying) }, new_games: w.theySee.new_games(closed.newGames) });
+    ...now.sells && { buying: w.theySee.buying(closed.buying) }, payouts: desk.payouts.theySee(closed.payouts), new_games: w.theySee.new_games(closed.newGames) });
 
   const lineOf = ({ name, off }: SwitchRow) =>
-    off ? w.offSince(`${dayOf(off.at, locale)}, ${timeOf(off.at, locale)}`, off.by ?? shell.left, off.why) : name === "buying" && !now.sells ? w.buyingRests : w.switches[name].line;
+    off ? w.offSince(`${dayOf(off.at, locale)}, ${timeOf(off.at, locale)}`, off.by ?? shell.left, off.why) : name === "buying" && !now.sells ? w.buyingRests : named[name].line;
   const stateOf = ({ name, off }: SwitchRow) =>
     asking === name ? saving ? "busy" : off ? "on-asking" : "off-asking" : !off ? "on" : askFor(name) ? "on-asked" : "off";
 
@@ -76,7 +79,7 @@
     now = answer.now;
     asking = undefined;
     // A press whose answer was lost was kept all the same, so the room says whether it is done.
-    const { title } = w.switches[name], ask = asked ? askFor(name) : undefined, done = asked ? !!ask?.mine : now.switches.some(one => one.name === name && !!one.off === off);
+    const { title } = named[name], ask = asked ? askFor(name) : undefined, done = asked ? !!ask?.mine : now.switches.some(one => one.name === name && !!one.off === off);
     toast = { message: !done ? answer.says ?? "" : !asked ? (off ? w.isOff : w.isOn)(title) : ask!.seat === "alone" ? "" : w.askedOn, bad: !done };
     await focus(ask ? `[data-ask="${ask.id}"] button` : `[data-switch="${name}"] button`);
   }
@@ -100,12 +103,12 @@
     {/each}
   {/if}
   <Tile title={w.tabs.switches}>
-    <p>{w.line}{now.solo ? "" : " " + w.lineTwo}</p>
+    <p>{w.line}{now.solo ? "" : " " + two}</p>
     {#if now.up.services.decisions === "resting"}<p>{w.aiRests}</p>{/if}
     {#each now.switches as row (row.name)}
       <div data-switch={row.name} data-state={stateOf(row)} class:off={!!row.off}>
         <!-- It moves when the server says so, and not under the finger. -->
-        <Switch title={w.switches[row.name].title} line={lineOf(row)} bind:checked={() => !row.off, () => open(row.name)} />
+        <Switch title={named[row.name].title} line={lineOf(row)} bind:checked={() => !row.off, () => open(row.name)} />
       </div>
     {/each}
   </Tile>
@@ -116,7 +119,7 @@
   </Tile>
 </StaffPage>
 {#if about}
-  {@const { name, off } = about}{@const k = w.switches[name]}
+  {@const { name, off } = about}{@const k = named[name]}
   <ReasonCard title={off ? k.back : k.ask} bind:reason problem={says} holdsWords={!!typed.trim()} onpick={press} onclose={() => { asking = undefined; }}
     lines={off ? [k.on, !asks ? w.onlyYours : now.solo ? secondYes.solo : w.two] : [k.off, SEES[name] ?? "", needsTwo(name) && !now.solo ? w.two : w.one].filter(Boolean)}
     reasons={off ? undefined : OFF_CODES.map(value => ({ value, title: w.reasons[value] }))}
