@@ -59,6 +59,18 @@ it("only its creator gets the clip, its totals across days and the reason it isn
   expect(await db.lockedPostDeleted.count({ where: { postId: id } })).toBe(1);
 });
 
+it("a closed studio's 404 stays private for guests and people with nothing left", async () => {
+  for (const person of [null, viewer("other")]) {
+    const headers: unknown[] = [];
+    const request = {
+      locals: { viewer: person, root: root(true) }, request: new Request(origin), cookies: { get: () => undefined },
+      setHeaders: (value: unknown) => headers.push(value),
+    };
+    await expect(inside(async () => home(request as never))).rejects.toMatchObject({ status: 404 });
+    expect(headers).toEqual([{ "cache-control": "private, no-store" }]);
+  }
+});
+
 it("with every gate shut the tile and home stay only for Delete and Unlink", async () => {
   const id = await clip("left"), userId = "left";
   const stream = await db.$transaction(async tx => {
@@ -75,7 +87,9 @@ it("with every gate shut the tile and home stay only for Delete and Unlink", asy
   } });
   for (const press of [drop, unlink]) {
     expect((await inside(async () => press(event("other", id)))).status).toBe(404);
-    expect((await inside(async () => press(event(userId, id, true, "https://elsewhere.test")))).status).toBe(403);
+    const refused = await inside(async () => press(event(userId, id, true, "https://elsewhere.test")));
+    expect(refused.status).toBe(403);
+    expect(refused.headers.get("cache-control")).toBe("no-store");
     expect((await inside(async () => press(event(userId, id)))).status).toBe(204);
     expect((await inside(async () => press(event(userId, id)))).status).toBe(404);
   }

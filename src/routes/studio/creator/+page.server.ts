@@ -4,12 +4,15 @@ import { fileReader } from "../../feed/viewer.server.ts";
 import { maker } from "../../make/studio.server.ts";
 import type { PageServerLoad } from "./$types";
 
-/** It asks no gate itself: `creators` does, and leaves this page to whoever still has a clip or a channel here once the gates are shut again. */
+/** Even with the gates shut, someone with a clip or channel can still remove it. */
 export const load: PageServerLoad = async event => {
-  const { locals, cookies } = event, { root, viewer } = locals;
-  const studio = viewer && await creatorStudio(root, viewer, fileReader(locals, cookies).cookie());
-  if (viewer ? !studio : !studioOpen(root)) error(404);
-  // Whoever isn't signed in goes to do that.
-  maker(event, "private, no-store");
+  const { locals, cookies } = event, { root } = locals;
+  if (!locals.viewer && !studioOpen(root)) {
+    event.setHeaders({ "cache-control": "private, no-store" });
+    error(404);
+  }
+  const viewer = maker(event, "private, no-store");
+  const studio = await creatorStudio(root, viewer, fileReader(locals, cookies).cookie());
+  if (!studio) error(404);
   return { menu: false, studio };
 };

@@ -49,7 +49,7 @@
   <div class="two" class:wide={clip.wide}>
     <div class="frame" bind:this={frame}>
       {#if playing && clip.video}
-        <ClipPlayer contained controls fixedWide wide={clip.video} poster={clip.poster ?? undefined} label={title} />
+        <ClipPlayer active={!sharing} contained controls fixedWide wide={clip.video} poster={clip.poster ?? undefined} label={title} />
       {:else if clip.poster}
         <img src={clip.poster} alt="" />
         {#if clip.video}<span class="press"><IconButton overClip icon="play" label={w.play} onclick={play} /></span>{/if}

@@ -105,7 +105,7 @@
   {@const { unlink: u } = w.channel}
   <!-- Nobody can link one while the gate is shut, so it doesn't say that they can do it again. -->
   <ConfirmCard bind:open question={u.ask(w.places[asking.place])} line={u.keeps} yes={u.go} keep={u.stay} danger error={problem || undefined} state={busy ? "busy" : "rest"} busyWord={u.go}
-    onyes={() => asking && unlink(asking)} />
+    onclose={() => { problem = ""; }} onyes={() => asking && unlink(asking)} />
 {/if}
 {#if said}{#key said}<Toast message={said} {stays} ongone={() => { said = ""; }} />{/key}{/if}
 
