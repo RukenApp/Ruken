@@ -152,7 +152,7 @@ type Post = Written & {
   lockedAt?: Date;
   /** For a picture or a game's file. */
   was?: Was;
-  fan?: { caption: string; key: string; durationMs: number };
+  fan?: { gameId: string; caption: string; key: string; durationMs: number };
   /** For a reply: its talk, and the reply that it is under. */
   talk?: Written & { title: string; body: string | null };
   under?: Written & { words: string } | null;
@@ -205,12 +205,12 @@ async function fileOf(db: Tx, id: string): Promise<Post | null> {
 /** A fan clip is immutable once sent. The next upload of the same post has a different id. */
 async function fanOf(db: Tx, id: string): Promise<Post | null> {
   const postId = id.split(".")[0]!;
-  const row = await db.creatorPost.findUnique({ where: { id: postId }, select: { state: true, sentAt: true, creator: person, game, clip: true } });
+  const row = await db.creatorPost.findUnique({ where: { id: postId }, select: { state: true, sentAt: true, gameId: true, creator: person, game, clip: true } });
   const clip = row?.clip;
   if (!row?.sentAt || row.state !== "waiting" || !clip || clipIdOf(postId, clip.round) !== id) return null;
   const key = originalOf(postId, clip.round, clip.type as ClipType);
   return { user: row.creator, game: row.game, changedAt: row.sentAt, hiddenAt: null, hiddenById: null, wrote: key,
-    ...clip.encodedAt && clip.durationMs && { fan: { key, caption: clip.says ?? "", durationMs: clip.durationMs } },
+    ...clip.encodedAt && clip.durationMs && { fan: { key, gameId: row.gameId, caption: clip.says ?? "", durationMs: clip.durationMs } },
     place: { game: row.game.name, address: "/c/" + postId, answers: null }, was: { sentAt: row.sentAt.toISOString(), isUp: false } };
 }
 
@@ -734,13 +734,13 @@ export async function finish(row: Row, { files, looker, peopleLook }: Pick<AppRo
         const where = { id: postId, state: "waiting" as const, clip: { round: Number(round) } };
         if (word.say === "fine") {
           await tx.creatorPost.update({ where, data: { state: "shown", shownAt: now } });
-          await tellCreator(tx, personId, { kind: "shown", postId }, now);
+          await tellCreator(tx, personId, { kind: "shown", postId, gameId: post.fan.gameId }, now);
         } else if (word.say === "unsure" && peopleLook) {
           await tx.aiFlag.create({ data: { kind, thingId, personId, at: now, aiCallId: kept.aiCallId, reason: "unsure", wouldHide: false } });
         } else {
           const why = word.say === "bad" ? word.reason : "unsure";
           await tx.creatorPost.update({ where, data: { state: "sent_back", why } });
-          await tellCreator(tx, personId, { kind: "sent_back", postId, why }, now);
+          await tellCreator(tx, personId, { kind: "sent_back", postId, gameId: post.fan.gameId, why }, now);
         }
         return;
       }
@@ -765,11 +765,11 @@ async function failFan(row: Pick<Row, "thingId" | "round"> & Partial<Pick<Row, "
     const { count } = await tx.aiLook.updateMany({ where: { kind: "fan_clip", thingId, round, state: "waiting", ...row.tries !== undefined && { tries: row.tries } },
       data: { state: "gave_up", doneAt: now, leaseUntil: null } });
     if (!count) return;
-    const post = await tx.creatorPost.findFirst({ where: { id, state: "waiting", clip: { round: Number(upload) } }, select: { creatorUserId: true } });
+    const post = await tx.creatorPost.findFirst({ where: { id, state: "waiting", clip: { round: Number(upload) } }, select: { creatorUserId: true, gameId: true } });
     if (!post) return;
     await tx.fanClip.update({ where: { postId: id }, data: { failed: "ours" } });
     await tx.creatorPost.update({ where: { id }, data: { state: "failed" } });
-    await tellCreator(tx, post.creatorUserId, { kind: "failed", postId: id, why: "ours" }, now);
+    await tellCreator(tx, post.creatorUserId, { kind: "failed", postId: id, gameId: post.gameId, why: "ours" }, now);
   });
 }
 

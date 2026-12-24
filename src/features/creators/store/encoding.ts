@@ -27,8 +27,8 @@ type Sizes = { width: number; height: number; durationMs: number; sizes: number[
  * A restored post keeps its state, even on failure. It stays hidden until it has its sizes. */
 export const recordEncoding = ({ postId, round, state }: Pending, tries: number, result: Sizes | ClipFailed | null, now: Date) =>
   prisma().$transaction(async tx => {
-    const [post] = await tx.$queryRaw<{ creatorUserId: string }[]>`
-      SELECT "creatorUserId" FROM "CreatorPost" WHERE id = ${postId} AND state = ${state}::"CreatorPostState" FOR NO KEY UPDATE`;
+    const [post] = await tx.$queryRaw<{ creatorUserId: string; gameId: string }[]>`
+      SELECT "creatorUserId", "gameId" FROM "CreatorPost" WHERE id = ${postId} AND state = ${state}::"CreatorPostState" FOR NO KEY UPDATE`;
     if (!post) return false;
     const where = { postId, round, encodedAt: null, failed: null };
     if (result === null) {
@@ -40,7 +40,7 @@ export const recordEncoding = ({ postId, round, state }: Pending, tries: number,
       const { count } = await tx.fanClip.updateMany({ where, data: { tries, failed: result } });
       if (count) {
         await tx.creatorPost.update({ where: { id: postId }, data: { state: "failed" } });
-        await tellCreator(tx, post.creatorUserId, { kind: "failed", postId, why: result }, now);
+        await tellCreator(tx, post.creatorUserId, { kind: "failed", postId, gameId: post.gameId, why: result }, now);
       }
       return count === 1;
     }

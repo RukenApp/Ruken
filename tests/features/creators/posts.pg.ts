@@ -147,7 +147,7 @@ it("sends the exact key once and records a final failure only once, including th
   expect(await stateOf(id)).toBe("failed");
   expect(await files.head(key)).toBeNull();
   expect(await clipOf(id)).toMatchObject({ tries: 3, failed: "ours" });
-  expect(await db.creatorNotice.findMany({ where: { postId: id }, select: { kind: true, why: true } })).toEqual([{ kind: "failed", why: "ours" }]);
+  expect(await db.creatorNotice.findMany({ where: { postId: id }, select: { kind: true, why: true, gameId: true } })).toEqual([{ kind: "failed", why: "ours", gameId }]);
   expect((await countsOf(db, who.userId, now())).ours).toBe(true);
   expect(await recover()).not.toContain(key);
 });
