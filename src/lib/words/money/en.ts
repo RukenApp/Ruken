@@ -213,8 +213,8 @@ export const words = {
   tax: {
     title: "Tax form", line: "The law says we need this before we pay you.", short: taxFirst, where: "Where do you pay tax?", us: "The United States", other: "Somewhere else",
     open: "Open the form", form: "The tax form", safe: "Ruken never sees your tax number.", said: "Where you said you pay tax",
-    // The form came back, and nobody has said yet that it is done.
-    notDone: "The form isn't done yet. If you sent it, come back a little later. If you didn't, open it again.", down: "The form didn't load. " + connection,
+    // The form came back, and nobody has said yet that it is done. Also when the company couldn't be asked.
+    notDone: "We haven't heard that the form is done. If you sent it, come back a little later. If you didn't, open it again.", down: "The form didn't load. " + connection,
     done: "Tax form done", doneOn: (day: string) => `Done on ${day}.`, doneLine: "If anything changed, change it here.", change: "Change", keep: "Keep it as it is",
     // A form that was opened to change a done one, and then closed or sent. Nobody tells Ruken which.
     kept: "If you didn't send the new form, the old one stays.",

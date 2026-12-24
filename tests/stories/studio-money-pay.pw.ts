@@ -263,7 +263,7 @@ test("asks who they are before the tax form, sends where they pay tax, and keeps
   // Escape closes the form, and what they picked is still picked.
   await button(page, "Close the form").click();
   await expect(tax).toHaveAttribute("data-tax", "none");
-  await expect(page.getByRole("alert")).toHaveText("The form isn't done yet. If you sent it, come back a little later. If you didn't, open it again.");
+  await expect(page.getByRole("alert")).toHaveText("We haven't heard that the form is done. If you sent it, come back a little later. If you didn't, open it again.");
   await expect(page.getByRole("radio", { name: "Somewhere else" })).toHaveAttribute("data-state", "on");
 });
 

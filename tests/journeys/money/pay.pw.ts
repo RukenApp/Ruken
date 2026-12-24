@@ -126,7 +126,7 @@ test("a maker sends the tax form", async ({ page }, info) => {
     // A form that is left sends nothing.
     await form.getByRole("button", { name: "Leave the form" }).click();
     await isIt("none");
-    await expect(page.getByRole("alert")).toHaveText("The form isn't done yet. If you sent it, come back a little later. If you didn't, open it again.");
+    await expect(page.getByRole("alert")).toHaveText("We haven't heard that the form is done. If you sent it, come back a little later. If you didn't, open it again.");
     // The proof still stands, so the form opens at once.
     await button(page, "Open the form").click();
     await form.getByLabel("What happens to the form").selectOption("fix");
