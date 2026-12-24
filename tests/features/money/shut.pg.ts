@@ -8,6 +8,7 @@ import { shellOf, staffLoad } from "../../../src/features/staff/staff.ts";
 import { asRequest, booksIn } from "../../support/books.ts";
 import { listed, owing, payee } from "../../support/payday.ts";
 import { atWork } from "../../support/press.ts";
+import { aStatement } from "../../support/statement.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
@@ -38,7 +39,7 @@ const FILES = readdirSync("src/routes", { recursive: true, encoding: "utf8" }).m
   .filter(path => /(?:^|\/)(?:money(?:-held)?|payouts)\/(?:.*\/)?\+(?:page\.server|server)\.ts$/.test(path)).sort();
 /** These stay shut for as long as nobody can be paid. The others open on one of the owner's two dates, for shares or for Bring a fan. */
 const NEEDS_PAY = /^(?:staff|api\/staff)\/|^studio\/money\/(?:statements|pay|tax)\/|^api\/money\/(?:sure|pay|tax)\/|^api\/v1\/money\/(?:statements|questions)\//;
-const PARAMS: Record<string, string> = { handle: "@pixelfern", month: "2026-11", statement: "a".repeat(24), ask: "a".repeat(24), dispute: "a".repeat(24), hold: "a".repeat(24),
+const PARAMS: Record<string, string> = { handle: "@pixelfern", month: "2026-11", ask: "a".repeat(24), dispute: "a".repeat(24), hold: "a".repeat(24),
   run: "a".repeat(24), payout: "a".repeat(24), payment: "a".repeat(24), question: "a".repeat(24), id: owner };
 
 const eventAt = (path: string, method: string, production: boolean) => {
@@ -51,10 +52,10 @@ const eventAt = (path: string, method: string, production: boolean) => {
     locals: { root: rootOf(production), viewer: { userId: owner, name: owner, sessionId: owner + "-member", ageBand: "adult" }, held: null, staff } } as never;
 };
 /** What an address answers. Kit turns what a load throws into the answer, and this reads it the same way. */
-async function visit(path: string, method: string, handler: (event: never) => unknown) {
+async function visit(path: string, method: string, handler: (event: never) => unknown, production = true) {
   return asRequest(db, async () => {
     try {
-      const said = await handler(eventAt(path, method, true));
+      const said = await handler(eventAt(path, method, production));
       return said instanceof Response ? { status: said.status, body: await said.text() } : { status: 200, body: JSON.stringify(said) };
     } catch (cause) {
       const { status } = cause as { status?: number };
@@ -73,6 +74,8 @@ it("has no money in production: every page and command answers 404, both jobs ar
   await books.sale(await books.game(owner), owner, "2026-11-06T12:00:00Z");
   await books.charge("2026-11-07T12:00:00Z");
   await listed(db, "nobody");
+  // A real one of the reader's own, so what answers 404 is that money is shut, and not that there is no such statement.
+  PARAMS.statement = await aStatement(db, { maker: owner, period: "2026-01" });
   const before = await rows();
   const open: boolean = SHARES_SINCE !== null || FANS_SINCE !== null;
   let asked = 0;
@@ -85,6 +88,13 @@ it("has no money in production: every page and command answers 404, both jobs ar
       else if (!open || NEEDS_PAY.test(path)) expect(said.status, `${method} ${path}`).toBe(404);
       asked++;
     }
+  }
+  // The same id opens the page and the file in a preview.
+  const written = FILES.filter(path => path.startsWith("studio/") && path.includes("[statement"));
+  expect(written).toHaveLength(2);
+  for (const path of written) {
+    const route = await import(`../../../src/routes/${path}`) as Record<string, (event: never) => unknown>, method = route.load ? "load" : "GET", said = await visit(path, method, route[method]!, false);
+    expect([said.status, said.body.includes("Counted twice")], path).toEqual([200, true]);
   }
   // Someone who moves the folders finds this test looking at nothing.
   expect(asked).toBeGreaterThan(40);

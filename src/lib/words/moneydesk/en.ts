@@ -40,6 +40,8 @@ export const words = {
     started: (name: string, when: string) => `${name} started it ${when}`, yes: (name: string, when: string) => `${name} said yes ${when}`,
     you: (when: string) => `You started it ${when}`, waiting: "Waiting for a second yes. Nothing changes until then.", askYes, takeBack, back,
     moved: "This changed since it was asked. Look again, then ask again.", takenBack: "Taken back. Nothing changed.",
+    /** Whoever asked was ended or paused, or has another job now. The ask is taken back. */
+    left: "Whoever asked for this can't ask for it any more, so it doesn't count. Ask again if it's still right.",
     /** No answer came in time, and the ask isn't open any more. */
     late: "This was answered. It took longer than usual.",
     /** What each ask says. Who answers must have the right job, and can't be the one who asked. */
@@ -71,7 +73,7 @@ export const words = {
   ruken: {
     state: { open: (month: string) => `${month} · not closed yet`, closed: (month: string) => `${month} · waits to go final`, final: (month: string, day: string) => `${month} · final since ${day}` },
     year: "This year", none: "No money yet", noneLine: "It shows here once someone pays.", save: "Save as a file", failed: "The numbers didn't load",
-    in: "Money in", keeps: "Ruken keeps", keepsLine: "After tax, payment and payout fees, refunds, disputes and fixes", keepsWhy: (percent: string) => `Half of what memberships leave, and ${percent} of what extras leave.`,
+    in: "Money in", keeps: "Ruken keeps", keepsLine: "After tax, payment and payout fees, refunds, disputes and fixes",
     owed: "Owed to makers", paidOn: (day: string) => `Paid on ${day}`, soFar: (paid: string, owed: string) => `Paid so far ${paid} · still owed ${owed}`,
     went: "Where the money went", makers: "Makers", own: "Ruken", fees: "Tax and payment fees", costs: "Lost fees and payout fees", again: "Given back a second time", fixed: "Fixes to Ruken's books",
     memberships: "Memberships", half: "half of what's left goes to the makers' pool", extras: (n: number) => `Extras sold · ${n.toLocaleString("en-US")}`, share: (percent: string) => `Ruken keeps ${percent} of what's left`,
@@ -107,7 +109,7 @@ export const words = {
     title: "Payment", number: (id: string) => `Payment ${id}`, what: (amount: string, thing: string) => `${amount} · ${thing}`, bought: (name: string, day: string) => `Bought by ${name} on ${day}`, paid: (name: string, day: string) => `Paid by ${name} on ${day}`, boughtOn: (day: string) => `Bought on ${day}`, paidOn: (day: string) => `Paid on ${day}`,
     membership: "Membership", split: "Where it went", tax: "Tax", fee: "Payment fee", gets: (studio: string) => `${studio} gets`, pool: "The makers' pool gets", keeps: "Ruken keeps",
     on: (amount: string, month: string) => `${amount} · on the ${month} statement`, waits: (amount: string) => `${amount} · waits on the dispute`, off: (amount: string, month: string) => `Nothing · ${amount} came off the ${month} statement`, nothing: "Nothing",
-    theirs: "Coinflow's number", copy: "Copy", refunded: (day: string) => `Given back on ${day}`, noFee: "We don't know the fee yet, so it isn't counted.",
+    theirs: "Coinflow's number", copy: "Copy", refunded: (day: string) => `Given back on ${day}`,
     dispute: "Dispute", openDispute: "Open the dispute", who: "Who and what", buyer: "Member · paid for it", hidden: "Their name is hidden", maker: "Studio · made it", game: "Game",
     noRefund: "Extras and season passes are never refunded. Only membership is.", missing: "This payment isn't here.",
     whose: { title: "Who paid?", line: "Their name stays hidden until you say why.", show: "Show the name", question: "Why do you need to know?",
@@ -129,7 +131,7 @@ export const words = {
       payment: (id: string) => `Payment ${id}`, refund: (id: string) => `The refund of payment ${id}`, dispute: (id: string) => `Dispute ${id}`,
       theirs: (what: string, amount: string) => `${what}: Coinflow has ${amount}, and our books don't.`, ours: (what: string, amount: string) => `${what}: our books have ${amount}, and Coinflow doesn't.`,
       amount: (what: string, theirs: string, ours: string) => `${what}: Coinflow says ${theirs}, and our books say ${ours}.`, fee: (what: string) => `${what} has waited over 14 days for its fee. Write to Coinflow. Don't add a fix line.`,
-      balance: (amount: string) => `${amount} is off, and no payment or payout explains it.`, sending: "A payout is on its way right now. Check again in an hour.",
+      balance: (amount: string) => `${amount} is off, and no payment or payout explains it.`, sending: "A payout is on its way right now. Check again later. It can take a day.",
       more: (n: number) => `And ${n.toLocaleString("en-US")} more.`,
     },
     // Named, and none of them stops a month. Both people read these before the second yes.
@@ -261,11 +263,11 @@ export const words = {
       number: "Coinflow's number for this payout", noNumber: "Type Coinflow's number first.", why: "What did it write?", go: askYes, asked: "Asked for a second yes.", down: `${noAnswer} Nothing was written down.`,
       changed: "Coinflow's answer changed since this was asked, so it doesn't count. Look at it again.", done: `Written down. ${recorded}`,
       old: "That took too long. Press again.", badNumber: "That isn't a number Coinflow gave for this payout. Check it.", gave: (number: string) => `Coinflow's number: ${number}`, open: "Open the payout",
-      odd: "Coinflow answered about another payout, so nothing was written down. Write to Coinflow about it.",
       /** What Coinflow's search said last. Both people read it, because what they write down can say something else. */
       search: {
         none: "Coinflow's search doesn't find it.", sent: "Coinflow's search still says it was sent.", paid: "Coinflow's search still says it was paid.",
         failed: "Coinflow's search says it failed.", returned: "Coinflow's search says it came back.", stuck: "Coinflow's search says it failed, but not that the money is back.",
+        another: "Coinflow's search answers about another payout.",
       },
       /** The number itself is never shown: whoever enters an answer reads it in Coinflow's letter. */
       held: "We have a number from Coinflow for this payout, and it gives one when it takes a payout. The number in its letter has to be that one.",
@@ -297,7 +299,7 @@ export const words = {
     owing: "Makers still owe this back", fees: "Set aside for Coinflow's fees",
     odd: "Coinflow answers about another payout, so nothing can be cashed out yet. Write to Coinflow first.", oddCashOut: "Open that cash-out", oddPayout: "Open that payout", pick: "Pick where it goes first.",
     much: "How much?", all: (amount: string) => `All of it (${amount})`, only: (amount: string) => `Only ${amount} is ready.`, wrong: "Type an amount of money, like 500.", as: "As", cash: "Cash", usdc: "USDC", bank: (end: string) => `To Ruken's bank, ending ${end}`, wallet: (end: string) => `To Ruken's USDC wallet, ending ${end}`,
-    fee: "Enough always stays for Coinflow's fees. This one's fee shows here once it's sent.", feeWas: (amount: string) => `Coinflow's fee: ${amount}`, go: askYes, asked: (amount: string) => `You asked for ${amount}. Nothing moves until a second person says yes.`, takeBack,
+    fee: "Enough always stays for Coinflow's fees. This one's fee shows here once it's sent.", feeWas: (amount: string) => `Coinflow's fee: ${amount}`, go: askYes, asked: (amount: string) => `You asked for ${amount}. Nothing moves until a second person says yes.`,
     sent: (amount: string) => `Yes. ${amount} goes out next. ${recorded}`, gone: (amount: string) => `${amount} is on its way.`, no: (name: string, why: string) => `${name} said no: "${why}"`, failed: `Coinflow couldn't send it. ${nothingMoved} Try again.`, now: (amount: string) => `Only ${amount} is ready now, so ${nothingMoved.toLowerCase()} Ask again for less.`, open: "A cash-out is already waiting.",
     before: "Before", one: (amount: string, way: string, day: string) => `${amount} · ${way} · ${day}`, by: (first: string, second: string) => `${first} started · ${second} said yes`, byOne: (name: string) => `${name} · done alone`, none: "Nothing cashed out yet", states: { next: "Goes out next", gone: "On its way", paid: "Paid", failed: "Didn't go", returned: "Came back", less: "Didn't go", way: "Didn't go", stopped: "Stopped" }, waiting: "Waits", wont: "Won't go",
     holds: { less: "Less is ready now, so this one won't go.", way: "The owner changed where Ruken's money goes, so this one won't go.", odd: "This one waits until Coinflow explains another payout." },
@@ -325,16 +327,5 @@ export const words = {
   tick: {
     line: "Start payday and cash out, say yes to money, and refunds", ask: (name: string) => `Let ${name} start and say yes to money?`,
     does: (name: string) => `${name} could start payday and cash out, and be the second yes on someone else's. Nobody can say yes to money they started, unless they're the only one who can.`, yes: (name: string) => `Yes, let ${name}`,
-  },
-  /** One sentence for each money line in the Record, in the shape of `record.did` in ../staff. No line holds an amount or an address. */
-  did: {
-    started: (who: string, day: string) => `${who} started payday for ${day}`, approved: (who: string, day: string) => `${who} said yes to payday for ${day}`, stopped: (who: string, day: string) => `${who} stopped payday for ${day}`,
-    looked: (who: string, about: string) => `${who} asked Coinflow about the pay of ${about}`, askedSaid: (who: string, about: string) => `${who} put in what Coinflow said about the pay of ${about}`, said: (who: string, about: string) => `${who} said yes to what Coinflow said about the pay of ${about}`,
-    confirm: (who: string, about: string) => `${who} asked ${about} to confirm a new wallet`, held: (who: string, about: string) => `${who} held money of ${about}`, askedPay: (who: string, about: string) => `${who} asked to pay the held money of ${about}`, askedFake: (who: string, about: string) => `${who} asked to send the held money of ${about} back to the pool`,
-    letGo: (who: string, about: string) => `${who} let the held money of ${about} go`, fake: (who: string, about: string) => `${who} sent the held money of ${about} back to the pool`,
-    fought: (who: string, about: string) => `${who} answered a dispute of ${about}`, askedGive: (who: string, about: string) => `${who} asked to give back the disputed money of ${about}`, gave: (who: string, about: string) => `${who} gave back the disputed money of ${about}`,
-    askedFix: (who: string, about: string) => `${who} asked for a fix line for ${about}`, fixed: (who: string, about: string) => `${who} said yes to a fix line for ${about}`, askedBooks: (who: string) => `${who} asked to fix Ruken's books`, booksFixed: (who: string) => `${who} said yes to a fix of Ruken's books`,
-    askedCash: (who: string) => `${who} asked to cash out Ruken's share`, cashed: (who: string) => `${who} said yes to a cash-out`, kept: (who: string) => `${who} changed what Ruken keeps back`, way: (who: string) => `${who} changed where Ruken's money goes`,
-    payment: (who: string) => `${who} opened a payment`,
   },
 };

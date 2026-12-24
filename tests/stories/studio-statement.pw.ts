@@ -32,7 +32,7 @@ for (const story of stories)
 test("says what a month made, line by line, and how it was shared out", async ({ page }) => {
   await open(page, "coming");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("November 2026");
-  await expect(statement(page)).toContainText("Final on December 10. Coming on December 15.");
+  await expect(statement(page)).toContainText("Final on December 10. Coming from December 15.");
   await expect(lines(page)).toHaveText([
     /Extras sold · 64 sales\s*\$640\.00/, /Tax and payment fees\s*−\$40\.00/, /Ruken keeps 30%\s*−\$180\.00/, /Makers' pool · from members who played 1,240 hours\s*\$159\.60/, /Bring a fan · 4 fans\s*\$8\.80/,
   ]);
@@ -51,9 +51,12 @@ test("says when it was paid and to which, and promises no day while the reader's
   await expect(people(page).first()).toContainText("paid to your bank, ending 4410");
   await open(page, "paid to a wallet");
   await expect(people(page).first()).toContainText("paid to your wallet, ending 3fA9");
+  await open(page, "payday is late");
+  await expect(statement(page)).toContainText("Final on December 10. Payday is late. Your money is safe, and we'll tell you when it's sent.");
+  await expect(statement(page)).not.toContainText(/Coming from|Paid on|ending/);
   await open(page, "your share waits");
   await expect(people(page)).toContainText(["your share waits", "Leo's share waits"]);
-  await expect(statement(page)).not.toContainText(/Coming on|Paid on|ending/);
+  await expect(statement(page)).not.toContainText(/Coming from|Paid on|ending/);
   await open(page, "part of your share waits");
   await expect(people(page).first()).toContainText("paid to your bank, ending 4410 · part of your share waits");
   await expect(page.locator("[data-fake]")).toHaveCount(0);
@@ -62,7 +65,7 @@ test("says when it was paid and to which, and promises no day while the reader's
   await expect(page.locator("[data-fake]")).toHaveText("We looked, and the plays weren't real. $100.00 went back to the makers' pool.");
   await open(page, "all of your share went back");
   await expect(page.locator("[data-fake]")).toContainText("$353.04 went back");
-  await expect(statement(page)).not.toContainText(/Coming on|Paid on|ending/);
+  await expect(statement(page)).not.toContainText(/Coming from|Paid on|ending/);
 });
 
 test("says staff's reason under a fix, and that nobody has to send money", async ({ page }) => {
@@ -124,7 +127,8 @@ test("sends a question once it has words, says why one wasn't kept, and gives th
   const card = page.getByRole("dialog", { name: "Ask about this line" }), send = card.getByRole("button", { name: "Send", exact: true });
   await button(page, "Ask about Tax and payment fees").click();
   await expect(card).toContainText(/Tax and payment fees\s*−\$40\.00/);
-  await expect(card.getByRole("textbox", { name: "Your question" })).toBeFocused();
+  // Like every card, it takes the focus itself, so no ring shows and no phone keyboard covers what it is about.
+  await expect(card).toBeFocused();
   await padReachesEverything(page);
   await checkAxe(page);
   await send.click();
@@ -137,7 +141,7 @@ test("sends a question once it has words, says why one wasn't kept, and gives th
   await send.click();
   await expect(card).toHaveCount(0);
   await expect(page.getByRole("status")).toContainText("Sent. A person answers in your Studio inbox.");
-  await expect(page.locator("h1")).toBeFocused();
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
 
   await button(page, "Ask about Bring a fan · 4 fans").click();
   await card.getByRole("textbox").fill("Which four?");

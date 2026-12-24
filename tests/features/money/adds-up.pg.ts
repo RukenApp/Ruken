@@ -211,6 +211,10 @@ it.each([1, 2, 3, 4, 5, 6, 7, 8])("every cent is somewhere, whatever happens to 
   for (let n = 0; n < MONTHS; n++, month = addMonths(month, 1)) {
     const before = addMonths(month, -1), day = (of: string) => world.to(`${month}-${of}`);
     day("05");
+    // A few small payments never make up for what the fixes and the disputes cost Ruken. Half of the seeds have a month that does, so there is something to cash out.
+    if (seed % 2 === 0) await does("a big payment", async () => {
+      payments.push({ id: await world.member(open()[0]!.game, undefined, 99_900), is: "membership" });
+    });
     await acts(6);
     if (n) {
       day("10");

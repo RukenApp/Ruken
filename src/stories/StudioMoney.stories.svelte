@@ -16,7 +16,7 @@
       { id: "sep", month: month("2026-09"), cents: 41230, mine: "paid", paidOn: "2026-10-15" }, { id: "aug", month: month("2026-08"), cents: -500, mine: "final", paidOn: null },
     ], shares, waits: [null, null],
   };
-  const ready: OwnPay = { state: "ready", cents: 35304, way: bank, coming: "2026-12-15", days: { next: "2026-12-15", after: "2027-01-15" }, last: null, refusedOn: null, onlyWay: true, unchecked: false, fixTax: false, taxDone: true, held: [], fake: [] };
+  const ready: OwnPay = { state: "ready", cents: 35304, way: bank, coming: "2026-12-15", overdue: false, days: { next: "2026-12-15", after: "2027-01-15" }, last: null, refusedOn: null, onlyWay: true, unchecked: false, fixTax: false, taxDone: true, held: [], fake: [] };
   const base: Page = { asks: [], studios: [fern], pay: ready, under18: false, leastCents: 2500, paused: false, late: null, missing: [] };
   const waits = (state: OwnPay["state"], more: Partial<OwnPay> = {}): Page => ({ ...base, pay: { ...ready, state, coming: null, ...more } });
   const alone: StudioMoney = { ...fern, year: null, statements: [], open: [{ month: month("2026-12"), cents: 0, final: "2027-01-10" }], shares: { ...shares, people: [{ ...you, percent: 100, next: 100 }] }, waits: [null] };
@@ -44,6 +44,8 @@
 <Story asChild name="paid, but for a part that is held"><MoneyPage {visit} {pay} page={{ ...waits("nothing", { cents: 0, held, last: { cents: 35304, on: "2026-12-15", arrived: true, way: bank } }), studios: [{ ...fern, statements: fern.statements.map((one, i) => i ? one : { ...one, mine: "part" as const }) }] }} /></Story>
 <Story asChild name="paused"><MoneyPage {visit} {pay} page={{ ...waits("ready"), paused: true }} /></Story>
 <Story asChild name="late"><MoneyPage {visit} {pay} page={{ ...waits("ready"), late: month("2026-11"), studios: [{ ...fern, open: [...fern.open, { month: month("2026-11"), cents: 58840, final: null }] }] }} /></Story>
+<Story asChild name="payday is late"><MoneyPage {visit} {pay} page={waits("ready", { overdue: true, days: { next: "2027-01-15", after: "2027-02-16" } })} /></Story>
+<Story asChild name="payday was stopped"><MoneyPage {visit} {pay} page={{ ...base, pay: { ...ready, overdue: true, coming: "2027-01-15", days: { next: "2027-01-15", after: "2027-02-16" } } }} /></Story>
 <Story asChild name="paid, but for a part that went back"><MoneyPage {visit} {pay} page={{ ...waits("nothing", { cents: 0, fake, last: { cents: 35304, on: "2026-12-15", arrived: true, way: bank } }), studios: [{ ...fern, statements: fern.statements.map((one, i) => i ? one : { ...one, mine: "fake" as const }) }] }} /></Story>
 <Story asChild name="one statement is missing"><MoneyPage {visit} {pay} page={{ ...base, missing: ["dec"], studios: [{ ...fern, year: null }] }} /></Story>
 <Story asChild name="held"><MoneyPage {visit} {pay} page={{ ...base, pay: { ...ready, held } }} /></Story>

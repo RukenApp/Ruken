@@ -7,7 +7,8 @@ import type { FixLook, FixView } from "../../../src/features/staff/rooms/fixes.b
 import { asRequest, stoppingAt } from "../../support/books.ts";
 import { codeApps, numbersNow, sealKey, wrongNumbers } from "../../support/code-app.ts";
 import { bankSays, disputed, hears, sharesWith } from "../../support/dispute.ts";
-import { atWork } from "../../support/press.ts";
+import { empty } from "../../support/empty.ts";
+import { atWork, leaves, LEFT } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
 // The staff's form to put a mistake right. The books have one sale of $4.99, and last month is final.
@@ -25,8 +26,8 @@ beforeAll(async () => {
 afterAll(async () => { listed?.mockRestore(); await database?.stop(); });
 beforeEach(async () => {
   await db.rateLimit.deleteMany();
-  await db.staffAsk.updateMany({ where: { answer: null }, data: { answer: "taken_back", answeredAt: new Date(), answeredById: idOf("ava") } });
-  // The books' people have the same ids in every test, and some of them leave.
+  // The books' people and payments have the same ids in every test, so what was said or settled about one before isn't about this one. Some of the people leave.
+  await empty(db, "StaffRecord", "StaffAsk");
   await db.user.updateMany({ where: { status: "deleted" }, data: { status: "active" } });
   here = {} as typeof here;
   for (const who of people) here[who] = await atWork(db, idOf(who), crew[who]);
@@ -158,6 +159,24 @@ describe("a fix with two people", () => {
     expect((await answer("noor", id, { do: "take-back" })).status).toBe(200);
     const next = await asked(books(25), "sam");
     expect((await answer("ava", next, await yes())).status).toBe(200);
+  });
+
+  it.each(leaves)("moves nothing once whoever asked for it %s, and the ask is taken back", async (_, tick, goes) => {
+    if (tick) here.noor = await atWork(db, idOf("noor"), "help", ["money"]);
+    const { line, studio, moved } = await sold(), id = await asked(line(500)), code = await numbersNow();
+    await goes(db, idOf("noor"));
+    expect(await answer("ava", id, await yes(code))).toMatchObject({ status: 409, says: LEFT });
+    expect([await moved(), (await db.staffAsk.findUniqueOrThrow({ where: { id } })).answer]).toEqual([{}, "taken_back"]);
+    expect(await lines("money_fix", "fix-" + studio)).toEqual([["ask.make", "noor", WHY, false], ["ask.take_back", "ava", LEFT, false]]);
+    // Someone at work can ask for it at once, and the numbers of that yes still count.
+    expect((await answer("ava", await asked(line(500), "sam"), await yes(code))).status).toBe(200);
+    expect(await moved()).toEqual({ "platform:costs": 500, ["studios:" + NOW]: -500 });
+  });
+
+  it("is still done when whoever asked for it has another job that can ask for it too", async () => {
+    const { line } = await sold(), id = await asked(line(500));
+    await atWork(db, idOf("noor"), "lead");
+    expect((await answer("ava", id, await yes())).status).toBe(200);
   });
 
   it("never takes the yes of the maker while someone else can give it", async () => {

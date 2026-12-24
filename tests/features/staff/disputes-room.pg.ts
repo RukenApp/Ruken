@@ -40,11 +40,12 @@ const reads = <T>(who: Who, read: (access: Access) => Promise<T>) => inside(() =
 const page = (who: Who, id: string) => reads(who, access => disputeRoom(access, id));
 const list = (who: Who = "noor") => reads(who, access => disputesRoom(access, rootOf()));
 const row = (who: Who = "noor") => reads(who, disputesRow);
-type Said = { says?: string; code?: string; now?: DisputeView } & Partial<DisputeView>;
+/** A yes answers the page itself, whose `now` is the time, and a no has the page in its own `now`. */
+type Said = { says?: string; code?: string; now?: DisputeView | number } & Partial<Omit<DisputeView, "now">>;
 async function press(who: Who, id: string, body: object, more?: Parameters<typeof event>[3]) {
   const { PUT } = await import("../../../src/routes/api/staff/money/disputes/[dispute=id]/+server.ts");
   const response = await inside(async () => PUT(event(who, { dispute: id }, body, more))), raw = await response.text(), said = (raw ? JSON.parse(raw) : {}) as Said;
-  return { status: response.status, says: said.says, code: said.code, now: (said.now ?? (said.id ? said : null)) as DisputeView | null };
+  return { status: response.status, says: said.says, code: said.code, now: (typeof said.now === "object" ? said.now : said.id ? said : null) as DisputeView | null };
 }
 async function answer(who: Who, id: string, body: object) {
   const { PUT } = await import("../../../src/routes/api/staff/asks/[id=id]/+server.ts");
@@ -207,7 +208,7 @@ describe("fighting one", () => {
     const { id, payment } = await disputed(db), log = spyOn(console, "error").mockImplementation(() => {});
     told.mockImplementation(async () => { await hears(db, bankSays(payment, "lost")); return "done"; });
     try {
-      expect(await press("noor", id, { fight: FIGHT })).toMatchObject({ status: 409, says: "Coinflow has your answer, but this dispute changed meanwhile. Read it again.", now: { state: "lost", answer: null } });
+      expect(await press("noor", id, { fight: FIGHT })).toMatchObject({ status: 409, says: "Coinflow has your answer, but this dispute changed meanwhile. Read it again.", now: { state: "lost", answer: "fight", answered: { who: "noor", words: FIGHT } } });
     } finally { log.mockRestore(); }
     expect(await lines(id)).toEqual([["dispute.fight", "noor", FIGHT, false]]);
   });

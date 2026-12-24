@@ -90,7 +90,7 @@ export function ownPart(page: MoneyPage, { page: w }: MoneyWords, { day }: Money
 export function moneyNotes(page: MoneyPage, { page: w }: MoneyWords, { day, month }: MoneyFormat): { says: string; late?: boolean }[] {
   const { paused, under18, late, missing, pay } = page, coming = pay?.coming;
   return [
-    ...paused && !under18 && !nothingYet(page) ? [{ says: w.paused }] : [], ...late ? [{ says: w.late(month(late)), late: true }] : [], ...missing.length ? [{ says: w.missing(missing.length) }] : [],
+    ...paused && !under18 && !nothingYet(page) ? [{ says: w.paused }] : [], ...late ? [{ says: w.late(month(late)), late: true }] : [], ...pay?.overdue ? [{ says: w.overdue }] : [], ...missing.length ? [{ says: w.missing(missing.length) }] : [],
     ...coming && !coming.endsWith("-15") ? [{ says: w.moved(day(coming)) }] : [],
   ];
 }
@@ -100,8 +100,8 @@ export const statementSays = ({ month, mine, paidOn }: StudioMoney["statements"]
   mine === "paid" && paidOn ? w.paid(monthYear(month), day(paidOn)) : w[mine === "paid" ? "final" : mine](monthYear(month));
 
 /** When a statement was final, and when the reader's part of it came or comes. */
-export const statementLede = ({ finalOn, paid, coming }: StatementPage, { statement: w }: MoneyWords, { day }: MoneyFormat) =>
-  [finalOn && w.final(day(finalOn)), paid ? w.paid(day(paid)) : coming && w.coming(day(coming))].filter(Boolean).join(" ");
+export const statementLede = ({ finalOn, paid, coming, overdue }: StatementPage, { statement: w }: MoneyWords, { day }: MoneyFormat) =>
+  [finalOn && w.final(day(finalOn)), paid ? w.paid(day(paid)) : coming && w.coming(day(coming)), overdue && w.overdue].filter(Boolean).join(" ");
 
 /** Why the share of someone else waits. */
 export const shareWaits = (why: NonNullable<Waits>, name: string | null, { others, statement: { left } }: MoneyWords) => (why === "no-way" ? others.noWay : others.waits)(name ?? left);

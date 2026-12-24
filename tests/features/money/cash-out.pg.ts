@@ -60,10 +60,23 @@ async function payday(now = NOW) {
   await ledger(async tx => approvePayday(tx, "payday", await buildPayday(tx, "payday", "owner", heard(now), at(now)), { userId: "money", alone: false }, at(now)));
 }
 /** A payout of the maker's from long ago, that the provider has by this number or never took. */
-async function old(number: string | null) {
+async function old(number: string | null, state: "sent" | "failed" = number ? "sent" : "failed", cents = 1) {
   const askId = "old" + ++made, day = new Date("2026-02-01");
-  const run = await db.payRun.create({ data: { kind: "makers", period: 1900 + made + "-01", state: "done", askId, count: 1, totalCents: 1, listHash: "h", startsOn: day, createdById: "owner", createdAt: day } });
-  const { id } = await db.payout.create({ data: { runId: run.id, userId: "maker", wayId: "gone", cents: 1, sentCents: 1, providerId: number, sendingAt: day, createdAt: day, ...number ? { state: "sent", sentAt: later(5) } : { state: "failed", reason: "bank", endedAt: day } } });
+  const run = await db.payRun.create({ data: { kind: "makers", period: 1900 + made + "-01", state: "done", askId, count: 1, totalCents: cents, listHash: "h", startsOn: day, createdById: "owner", createdAt: day } });
+  const { id } = await db.payout.create({ data: { runId: run.id, userId: "maker", wayId: "gone", cents, sentCents: cents, providerId: number, sendingAt: day, createdAt: day, ...state === "sent" ? { state, sentAt: later(5) } : { state, reason: "bank", endedAt: day } } });
+  return id;
+}
+/** What two people entered about it in February 2027: it never went, while the search answered about another payout. */
+const wrote = (payoutId: string, number: string) => db.payoutCall.createMany({ data: [
+  { payoutId, what: "find", answer: "another:" + number, at: new Date("2027-02-02T00:00:00Z") }, { payoutId, what: "written", answer: "never-sent another:" + number, at: new Date("2027-02-02T01:00:00Z") },
+] });
+/** A cash-out of $10.00 that failed 78 days ago, on 1 February 2027, and has such an answer. The other payout has this number. */
+async function written(number = "co:else") {
+  const askId = "old" + ++made, day = new Date("2027-02-01");
+  await old(number, "failed");
+  const run = await db.payRun.create({ data: { kind: "ruken", period: "2027-02", state: "done", askId, count: 1, totalCents: 1000, listHash: "h", startsOn: day, createdById: "owner", createdAt: day } });
+  const { id } = await db.payout.create({ data: { runId: run.id, wayId: "bank", cents: 1000, sentCents: 1000, sendingAt: day, createdAt: day, state: "failed", reason: "not-sent", endedAt: day } });
+  await wrote(id, number);
   return id;
 }
 
@@ -76,7 +89,7 @@ const ask = (cents: number, { wayId = "bank", now = NOW, held = heard(now) }: { 
 });
 const yes = (askId: string, by = { userId: "money", alone: false }, now = NOW) => ledger(async tx => {
   await approveCashOut(tx, askId, by, at(now));
-  await tx.staffAsk.update({ where: { id: askId }, data: { answer: "yes", answeredById: by.userId, answeredAt: now } });
+  await tx.staffAsk.update({ where: { id: askId }, data: { answer: "yes", answeredById: by.userId, answeredAt: now, doneAlone: by.alone } });
 });
 const agreed = async (cents: number, how?: Parameters<typeof ask>[1]) => {
   const askId = await ask(cents, how);
@@ -293,6 +306,31 @@ describe("the send", () => {
     expect(sends.map(({ person }) => person)).toEqual(["maker", "maker"]);
   });
 
+  it.each<[string, Said, string[], number]>([
+    ["holds up nobody's second try when it is refused", { refused: "bank" }, [], 1],
+    // The provider may have mixed up keys, and too little for this one is too little for the next.
+    ["stops second tries for the hour when its answer has another payout's number", { sent: "co:else" }, ["odd"], 0], ["stops them when its key was there before", { seen: true }, ["odd"], 0], ["stops them when the provider holds too little", { short: true }, ["short"], 0],
+  ])("%s", async (_, said, failed, tried) => {
+    await old("co:else");
+    await payday();
+    [onSend, onFind] = [({ person }) => person === "ruken" ? said : { unsure: true }, () => ({ none: true })];
+    await quietly(hour);
+    await agreed(1000, { now: later(1) });
+    expect(await quietly(() => hour(later(1)))).toMatchObject({ did: { looks: { none: 1, tried } }, failed });
+    expect(sends.map(({ person }) => person)).toEqual(["maker", "ruken", ...Array<string>(tried).fill("maker")]);
+  });
+
+  it("holds up nobody's second try when the search answers about another payout for it", async () => {
+    await old("co:else");
+    await agreed(1000);
+    await payday();
+    const { id } = await theOne();
+    [onSend, onFind] = [() => ({ unsure: true }), key => key === id ? { id: "co:else", status: "paid" } : { none: true }];
+    await quietly(hour);
+    expect(await quietly(() => hour(later(1)))).toMatchObject({ did: { looks: { none: 1, odd: 1, tried: 1 } }, failed: ["look-cash-out-odd"] });
+    expect(sends.map(({ person }) => person)).toEqual(["maker", "ruken", "maker"]);
+  });
+
   it("goes nowhere once the owner chose another place", async () => {
     await agreed(5000);
     await ledger(tx => changePlace(tx, { usdc: "0x52908400098527886E0F7030069857D2E4169EE7", network: "Base", last4: "9EE7" }, "owner", NOW));
@@ -310,7 +348,7 @@ describe("the send", () => {
     onFind = () => ({ id: "co:someone-else", status: "paid" });
     // The other number is a payout of a maker's.
     await old("co:someone-else");
-    expect(await quietly(() => hour(later(1)))).toMatchObject({ did: { looks: { odd: 1 } }, failed: ["look-odd"] });
+    expect(await quietly(() => hour(later(1)))).toMatchObject({ did: { looks: { odd: 1 } }, failed: ["look-cash-out-odd"] });
     expect([askId, await why(ask(100))]).toEqual([first.run.askId, "odd"]);
     // Once the search explains itself, they go on.
     onFind = key => ({ id: "co:" + key, status: "paid" });
@@ -332,10 +370,9 @@ describe("the send", () => {
     onFind = key => key === pay.id ? { none: true } : { id: "co:" + key, status: "paid", feeCents: 25 };
     await hour(later(1.1));
     expect([sends.length, (await theOne()).state]).toEqual([2, "ready"]);
+    // The hour asks about it again before the cash-out, so that goes at once.
     onFind = key => ({ id: "co:" + key, status: "paid", feeCents: 25 });
     await hour(later(2.1));
-    expect(sends.length).toBe(2);
-    await hour(later(3.1));
     expect([sends.length, sends.at(-1)!.person, (await theOne()).state]).toEqual([3, "ruken", "sent"]);
   });
 
@@ -353,10 +390,42 @@ describe("the send", () => {
     expect([await asRequest(db, () => oddPayouts()), await why(ask(100))]).toEqual([[], "kept"]);
   });
 
+  it("is sent once an old answer about another payout explains itself, and the hour asks for that", async () => {
+    await agreed(100);
+    // No daily look asks about one that ended this long ago.
+    const id = await old(null);
+    await db.payoutCall.create({ data: { payoutId: id, what: "find", answer: "another:co:gone", at: new Date("2026-02-02") } });
+    onFind = () => ({ down: true });
+    expect(await quietly(hour)).toMatchObject({ did: { sends: { sent: 0, left: 1 } }, failed: [] });
+    onFind = key => ({ id: "co:" + key, status: "failed" });
+    expect(await hour(later(1))).toMatchObject({ did: { sends: { sent: 1, left: 0 } }, failed: [] });
+    expect([await asRequest(db, () => oddPayouts()), sends.map(({ person }) => person)]).toEqual([[], ["ruken"]]);
+  });
+
+  it("can go once two people entered what the provider wrote about that answer, for as long as it says the same", async () => {
+    const id = await old(null), asks = () => quietly(() => asRequest(db, () => askAbout(root, id, at(NOW), port())));
+    await old("co:else");
+    await old("co:more");
+    onFind = () => ({ id: "co:else", status: "paid" });
+    const asked = await asks();
+    expect([asked.search, await why(ask(100)), await asRequest(db, () => unexplained(at(NOW), id))]).toMatchObject(["another:co:else", "odd", [{ id, state: "failed", odd: true }]]);
+    // It was never sent, so there is no number of ours to hold the letter against.
+    expect(await ledger(tx => coinflowSaid(tx, { payoutId: id, said: "never-sent", number: null }, asked, at(NOW)))).toBe("failed");
+    await asks();
+    expect([await asRequest(db, () => oddPayouts()), await asRequest(db, () => unexplained(at(NOW), id)), await agreed(100).then(() => "kept")]).toEqual([[], [], "kept"]);
+    // It says something else, so nobody knows again.
+    onFind = () => ({ id: "co:more", status: "paid" });
+    await asks();
+    expect(await asRequest(db, () => oddPayouts())).toEqual([{ id, own: false }]);
+    expect(await quietly(hour)).toMatchObject({ did: { sends: { sent: 0, left: 1 } }, failed: [] });
+  });
+
   it("ends while an odd answer holds it up, when the owner chooses another place", async () => {
     await agreed(100);
     await db.payoutCall.create({ data: { payoutId: await old(null), what: "find", answer: "another:co:gone", at: new Date("2026-02-02") } });
-    await hour();
+    await old("co:gone");
+    onFind = () => ({ id: "co:gone", status: "paid" });
+    await quietly(hour);
     expect(await stands()).toEqual(["ready", null, "approved"]);
     await ledger(tx => changePlace(tx, { bank: "fake-bank:other", last4: "0002" }, "owner", NOW));
     await hour(later(1));
@@ -364,7 +433,7 @@ describe("the send", () => {
   });
 
   it("puts the money back when it is refused or comes back, and it can be asked for again", async () => {
-    onSend = () => ({ refused: "bank" });
+    [onSend, onFind] = [() => ({ refused: "bank" }), () => ({ none: true })];
     await agreed(5000);
     expect(await quietly(hour)).toMatchObject({ did: { sends: { refused: 1 } }, failed: [] });
     expect([await stands(), await drawn(), await ready()]).toEqual([["failed", "bank", "stopped"], 0, 5000]);
@@ -409,6 +478,79 @@ describe("the send", () => {
     await asRequest(db, () => askForCashOut(root, at(later(1)), port()));
     expect([(await theOne()).state, await drawn(), await ready()]).toEqual(["paid", 5000, 125]);
     expect(await why(ask(5000, { now: later(1) }))).toBe("less");
+  });
+
+  it("asks about one with a written answer before the next is asked for, however long ago it ended, and there is none without an answer", async () => {
+    const id = await written(), asks = (found: Found) => { onFind = () => found; return quietly(() => why(asRequest(db, () => askForCashOut(root, at(NOW), port())))); };
+    // It isn't one that nobody can explain again: only for now nobody knows.
+    expect([await asks({ down: true }), await why(ask(5000)), await asRequest(db, () => oddPayouts())]).toEqual(["down", "down", []]);
+    // The search says what it said when that was entered, so it still counts.
+    expect([await asks({ id: "co:else", status: "paid" }), await ready()]).toEqual(["kept", 5000]);
+    // It went after all, so those ten dollars aren't Ruken's to take a second time.
+    expect([await asks({ id: "co:" + id, status: "paid", feeCents: 25 }), await drawn(), await ready(), await why(ask(5000))]).toEqual(["kept", 1000, 4125, "less"]);
+  });
+
+  it("asks about that one again right before it sends the next, which waits when nobody answers", async () => {
+    const id = await written();
+    await agreed(5000);
+    onFind = () => ({ down: true });
+    expect(await quietly(hour)).toMatchObject({ did: { sends: { sent: 0, leftOut: 0, left: 1 } }, failed: [] });
+    onFind = key => ({ id: "co:" + key, status: "paid", feeCents: 25 });
+    expect(await hour(later(1))).toMatchObject({ did: { sends: { sent: 0, leftOut: 1 } }, failed: [] });
+    expect([sends, await stands(), await drawn(), (await db.payout.findUniqueOrThrow({ where: { id } })).state]).toEqual([[], ["left_out", "less", "stopped"], 1000, "paid"]);
+  });
+
+  it.each([40, 85])("asks right before it sends the next about one that was refused %p days ago too, so none of that is taken twice", async days => {
+    onSend = () => ({ refused: "other" });
+    await agreed(5000);
+    await quietly(hour);
+    const { id } = await theOne(), then = later(days * 24);
+    await agreed(5000, { now: then });
+    await hour(then);
+    expect([sends.length, await stands(), (await db.payout.findUniqueOrThrow({ where: { id } })).state, await drawn()]).toEqual([1, ["left_out", "less", "stopped"], "paid", 5000]);
+  });
+
+  it("waits for the next hour when there is no time to ask about each of them", async () => {
+    await written("co:else");
+    await written("co:more");
+    await agreed(5000);
+    const clock = at(NOW), slow: Payouts = { ...port(), find: async () => { clock.advance(7 * 60_000); return { none: true }; } };
+    expect(await quietly(() => asRequest(db, () => payHour(root, clock, slow, 20)))).toMatchObject({ did: { sends: { sent: 0, left: 1 } }, failed: ["cash-out-silent"] });
+    onFind = () => ({ none: true });
+    expect(await hour(later(1))).toMatchObject({ did: { sends: { sent: 1, left: 0 } }, failed: [] });
+  });
+
+  it("isn't held up by silence about a maker's payout with a written answer", async () => {
+    const id = await old(null);
+    await wrote(id, "co:else");
+    await db.payoutCall.create({ data: { payoutId: id, what: "find", answer: "down", at: new Date("2027-03-01") } });
+    onFind = () => ({ down: true });
+    expect(await asRequest(db, () => askForCashOut(root, at(NOW), port()))).toMatchObject({ readyCents: 1_000_000 });
+    await agreed(5000);
+    expect(await hour()).toMatchObject({ did: { sends: { sent: 1 } }, failed: [] });
+  });
+
+  it("keeps back what a maker was paid a second time while nobody answers about the first, as much as they would owe", async () => {
+    // $30.00 failed, and they are still owed them. Nobody answers, but as long as they aren't paid again there is nothing to owe.
+    const id = await old(null, "failed", 3000), looks = (found: Found) => { onFind = () => found; return asRequest(db, () => askAbout(root, id, at(NOW), port())).catch(() => null); };
+    // The provider holds $30.00 less than the books say, because the first did go.
+    const now = (heldCents?: bigint) => asRequest(db, () => readyNow(undefined, heldCents));
+    await looks({ down: true });
+    expect(await now()).toMatchObject({ books: { owing: 0n }, ready: { readyCents: 5000n } });
+    // They get all of it, with those $30.00 once more, and April has $40.00 for Ruken that could hide it.
+    await post(APRIL, ["maker:maker:payable", 30_000n], ["coinflow:held", -30_000n]);
+    await post(APRIL, ["coinflow:held", 4000n], ["platform:revenue:extras", -4000n]);
+    expect(await now(8500n)).toMatchObject({ books: { owing: 3000n, held: 11_500n, makers: 0n, fees: 100n }, ready: { readyCents: 2100n } });
+    expect(await why(ask(2101))).toBe("less");
+    // What they earned since is theirs, and covers that much of it.
+    await post(APRIL, ["coinflow:held", 1000n], ["maker:maker:payable", -1000n]);
+    expect((await now(9500n)).books).toMatchObject({ owing: 2000n, makers: 1000n });
+    await post(APRIL, ["coinflow:held", -1000n], ["maker:maker:payable", 1000n]);
+    // It never went, so nobody owes anything. Or it did, and then as much is ready as there was without an answer.
+    await looks({ none: true });
+    expect(await now(11_500n)).toMatchObject({ books: { owing: 0n }, ready: { readyCents: 5100n } });
+    await looks({ id: "co:" + id, status: "paid" });
+    expect(await now(8500n)).toMatchObject({ books: { owing: 3000n, held: 8500n }, ready: { readyCents: 2100n } });
   });
 
   it("asks for what the provider holds, less what it still bills, and stops when it says nothing", async () => {

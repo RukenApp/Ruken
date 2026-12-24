@@ -3,6 +3,7 @@
 export type * from "./ports.ts";
 export * from "./adapters.ts";
 export * from "./sums.ts";
+export { isAnother, searchWord } from "./looks.ts";
 export * from "./calendar.ts";
 export * from "./rules.ts";
 export * from "./month.ts";

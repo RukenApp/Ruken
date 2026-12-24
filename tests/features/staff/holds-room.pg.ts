@@ -3,6 +3,7 @@ import { addMonths, monthOf } from "../../../src/features/money/calendar.ts";
 import { moneyPage } from "../../../src/features/money/money.ts";
 import { inLedger, openMonth, postEntry } from "../../../src/features/money/store/ledger.ts";
 import { deskRoom, holdsRoom, holdsRow, recordRoom, rowKey, staffLoad, type Access } from "../../../src/features/staff/staff.ts";
+import { rolesOf } from "../../../src/features/staff/jobs.ts";
 import type { HeldMoneyRow } from "../../../src/features/staff/rooms/holds.browser.ts";
 import { createFakeDecisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
@@ -18,11 +19,11 @@ const origin = "http://localhost:5173", crew = { ava: "owner", sam: "lead", noor
 type Who = keyof typeof crew;
 const people = Object.keys(crew) as Who[], idOf = (who: Who) => ("hold" + who).padEnd(24, "0");
 let database: TestDatabase, db: TestDatabase["prisma"], here: Record<Who, Awaited<ReturnType<typeof atWork>>>;
-const rootOf = (production = false) => ({ auth: { baseURL: origin, secret: "test", production }, staff: { sealKey }, ai: { decisions: createFakeDecisions(), writer: createOffWriter() }, pictures: { name: "off" }, files: new MemoryFileStore(), play: {} }) as unknown as App.Locals["root"];
+const rootOf = (production = false) => ({ auth: { baseURL: origin, secret: "test", production }, staff: { sealKey }, ai: { decisions: createFakeDecisions(), writer: createOffWriter() }, pictures: { name: "off" }, looker: { name: "off" }, looks: { postLockSince: null }, files: new MemoryFileStore(), play: {} }) as unknown as App.Locals["root"];
 beforeAll(async () => {
   database = await startTestDatabase();
   db = database.prisma;
-  for (const who of people) await db.user.create({ data: { id: idOf(who), name: who, email: who + "@example.test" } });
+  for (const who of people) await db.user.create({ data: { id: idOf(who), name: who, email: who + "@example.test", staffAssignments: { create: rolesOf(crew[who]).map(role => ({ role })) } } });
 }, 60_000);
 afterAll(async () => { await database?.stop(); });
 beforeEach(async () => {
@@ -42,7 +43,7 @@ const room = (who: Who = "noor") => reads(who, "money_hold", access => holdsRoom
 const row = async (who: Who = "noor"): Promise<HeldMoneyRow> => (await room(who)).rows[0]!;
 const line = (who: Who) => reads(who, "money_see", holdsRow);
 async function answered(run: () => Promise<Response> | Response) {
-  const response = await asRequest(db, async () => run()), raw = await response.text(), said = (raw ? JSON.parse(raw) : {}) as { says?: string; code?: string; cents?: number; done?: boolean };
+  const response = await asRequest(db, async () => run()), raw = await response.text(), said = (raw ? JSON.parse(raw) : {}) as { says?: string; code?: string; cents?: number; done?: boolean; standing?: null };
   return { status: response.status, ...said };
 }
 async function hold(who: Who, body: object, more?: Sent) {
@@ -228,7 +229,8 @@ describe("money that is partly a staff person's own", () => {
       const made = (await reads(who, "every_job", access => recordRoom(access, null))).lines.find(({ action }) => action === "hold.make")!;
       const more = await asRequest(db, async () => (await GET(event(who, "GET", {}))).json()) as { lines: typeof made[] };
       const file = await asRequest(db, async () => (await POST(event(who, "POST", {}, { first: made.id, last: made.id, count: 1 }))).text());
-      return { made, whys: [made.why, more.lines.find(({ id }) => id === made.id)!.why], inFile: file.includes(NOTE), said: file.trimEnd().split("\r\n").length };
+      // A file has no full stop after a why.
+      return { made, whys: [made.why, more.lines.find(({ id }) => id === made.id)!.why], inFile: file.includes(NOTE.slice(0, -1)), said: file.trimEnd().split("\r\n").length };
     };
     expect(await read("sam")).toMatchObject({ whys: [NOTE, NOTE], inFile: true, said: 2 });
     // The line itself is there, with what it says of the money.
@@ -314,7 +316,7 @@ describe("ending one", () => {
     await db.user.update({ where: { id: final[who === "maker" ? "studio" : "sharer"] }, data: { status: "deleted" } });
     // Both agreed to pay all of it, and it would be less by now. The card says so, and that it has to be asked again.
     expect((await row("ava")).ask).toMatchObject({ cents: 1175, held: { stays, moved: true } });
-    expect(await answer("ava", ask, await yes())).toEqual({ status: 409, says: MOVED });
+    expect(await answer("ava", ask, await yes())).toEqual({ status: 409, says: MOVED, standing: null });
     expect([await state(id), (await row()).stays, (await waiting()).length]).toEqual(["held", stays, 1]);
     expect((await answer("noor", ask, { do: "take-back" })).status).toBe(200);
     expect((await end("sam", id, await ends("pay"))).status).toBe(200);

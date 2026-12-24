@@ -25,6 +25,8 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(async () => { await database?.stop(); });
 beforeEach(async () => {
+  // The books' people have the same ids in every test, and some of them leave.
+  await db.user.updateMany({ where: { status: "deleted" }, data: { status: "active" } });
   made = await finalMonth(db);
   await db.makerPage.deleteMany({ where: { handle: "pixel-fern" } });
   await db.makerPage.create({ data: { userId: made.studio, handle: "pixel-fern", name: "Pixel Fern" } });

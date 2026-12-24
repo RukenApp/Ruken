@@ -48,6 +48,8 @@ One line per journey: what a person does, and the test that proves it, written `
 ## Trips to the database
 
 - What a page asks side by side goes over a few connections at once: `tests/lib/server/db.pg.ts` › `asks side by side over at most four connections, and closes them all when the request ends`
+- A connection that never opens fails nothing that another one can answer: `tests/lib/server/pool.test.ts`, and `tests/lib/server/db.pg.ts` › `answers everything when one connection opens and is then silent`
+- A request reports the first connection that didn't open, once, though its page was served, and never says where the database is: `tests/lib/server/pool.test.ts`
 - How many trips the feed and a game page make, signed out and signed in: `tests/routes/trips.pg.ts` › `the feed, %s`, `a game page, %s` and `the page of a game with a store, %s`
 
 ## Privacy and Cookies (slice 1)
@@ -489,6 +491,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/staff/standing.pw.ts` › `a paused member deletes their account, and keeping it leaves the pause as it was`
 - `tests/journeys/staff/standing.pw.ts` › `a page open since before the pause goes to the paused page when it is saved`
 - `tests/journeys/staff/standing.pw.ts` › `a card left open shows what someone else did, and the next press is about that`
+- `tests/journeys/staff/standing.pw.ts` › `a press holds while the line about the last one arrives`
 - `tests/journeys/staff/standing.pw.ts` › `a hold is lifted`
 - `tests/features/staff/bans.pg.ts` holds gone for good: who may ask and who may answer, that it signs the person out everywhere, that the number is kept only as a keyed hash, that a banned number is told what one with an account is told, that everyone whose suspension runs is kept from the second yes, and that a deletion doesn't undo it or lock against it.
 - `tests/journeys/staff/ban.pw.ts` › `gone for good waits for a second person`
@@ -503,6 +506,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/staff/look-again.pw.ts` › `a maker asks once about a sent-back game`
 - `tests/journeys/staff/page-down.pw.ts` › `the owner sees why and asks once to be looked at again`
 - An ask or a second look whose answer was lost can be sent again and counts once, and the focus lands on what happened: `tests/stories/look-again.pw.ts`.
+- What is under Ask us to look again stays where it is when the button comes, on a page, a review, an answer, a talk and a reply that we took down: `tests/stories/look-again.pw.ts`.
 
 ### G. Look up and the account page
 
@@ -517,6 +521,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 
 - `tests/journeys/people/checks.pw.ts` › `a new picture says it is being checked, and visitors keep seeing the old one`
 - `tests/journeys/people/checks.pw.ts` › `a picture we couldn't use says why and asks for another`
+- `tests/journeys/people/checks.pw.ts` › `what is under a no stays where it is when Ask us to look again comes`
 - `tests/journeys/people/checks.pw.ts` › `a new link is left off the page until it is checked`
 - Every photo, banner and game picture is cleaned of extra data on the server before it is checked or stored, and looks the same: `tests/lib/files/picture.test.ts`, `tests/stories/pictures.pw.ts`. A colour profile keeps its colours and loses its date, its words and the names in it. An Ultra HDR photo keeps the photo and loses the part that makes some screens brighter.
 - Everything a check held waits in one room, the longest wait first. Each decision writes its line and its notice with the change: `tests/features/staff/held.pg.ts`.
@@ -833,7 +838,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 
 ## Maker money (slice 10)
 
-All of it is built and shut. In production the three outside services are `off` in the code, so every page and command below answers `404` there, both jobs do nothing, and no row about money is written: `tests/features/money/shut.pg.ts` walks them all with production's own settings. Sharing and Bring a fan have a gate of their own each, below. Previews run on made-up money, from `scripts/seed-money.ts`.
+All of it is built and shut. In production the three outside services are `off` in the code, so every page and command that is only about money answers `404` there, both jobs do nothing, and no row about money is written. Settings, Numbers, the Store room, the Studio's home and inbox, the delete card and Privacy are live, and only their lines about pay are hidden there: `tests/features/money/shut.pg.ts` walks them all with production's own settings. Sharing and Bring a fan have a gate of their own each, below. Previews run on made-up money, from `scripts/seed-money.ts`.
 
 These have no journey on purpose, because each would change the books that every other journey reads: closing a month, holding money, a payday, a fix, answering a bank, Ruken's cash-out and the `payouts` switch. The tests in `tests/features/staff` press each of them on a database of their own.
 
@@ -845,7 +850,7 @@ These have no journey on purpose, because each would change the books that every
 
 ### B1 to B3. The rules of the money
 
-- Who may send money and who may settle it, that nothing else posts in the books, and that no outside service is reached from anywhere but its own file, each with a change that breaks it: `tests/architecture.test.ts`. Which services run where: `tests/features/money/adapters.test.ts` and `tests/lib/server/root.test.ts`.
+- Who may send money and who may settle it, that nothing else posts in the books, and that no outside service is reached from anywhere but its own file, each with a change that breaks it: `tests/architecture.test.ts`. That all three are `off` in production and throw when asked: `tests/features/money/adapters.test.ts`.
 - How a payment is split to the cent, months and days in Chicago with both clock changes, the promised percents and when they can change: `tests/features/money/sums.test.ts`, `calendar.test.ts` and `rules.test.ts` beside it.
 - How the members' pool goes by each member's own play, what fans, refunds and longer payments do to it, and a statement: `tests/features/money/month.test.ts`. Ten thousand made-up months lose no cent: `tests/features/money/made-up-months.test.ts`.
 - Whether someone can be paid, or the first reason why not: `tests/features/money/pay-state.test.ts`. Whose share counts from when: `tests/features/money/split.test.ts`.
@@ -862,7 +867,7 @@ These have no journey on purpose, because each would change the books that every
 ### H1 to H3. Paying people
 
 - The list, the second yes and Stop: `tests/features/money/payday.pg.ts`. Sending each person's once, also when two runs meet or one stops half way, and stopping by itself when something looks wrong: `tests/features/money/sending.pg.ts`.
-- What became of a payout, asked again until it is known, and the answer that two people enter when nobody can explain it: `tests/features/money/looks.pg.ts` and `looks.test.ts` beside it. A thousand random orders of crash, retry, late answer, stop, pause and hold pay nobody twice and lose nobody's money: the same file.
+- What became of a payout, asked again until it is known, and the answer that two people enter when nobody can explain it: `tests/features/money/looks.pg.ts` and `looks.test.ts` beside it. A thousand random orders of crash, retry, late answer, stop, pause and hold, and then the next month's list for the same people, lose nobody's money and send one payout only once: the same file. One that counted as lost, was paid again and arrived after all comes off what that person earns next, and is asked about for 30 days.
 
 ### J. Closing an account with money
 

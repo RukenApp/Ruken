@@ -72,7 +72,7 @@
   const long = (id: string) => id.padEnd(24, "0");
   /** An account that brought this many cents. */
   const account = (id: string, cents: number, hours: number, held: number | null = null): PlaysAccount => ({ id: long(id), gone: false, held, made: "2026-11-02T18:00:00Z", seconds: hours * 3600, weight: cents + "0".repeat(9) });
-  const crowd = Array.from({ length: 101 }, (_, n) => account("p" + n, 470, 20));
+  const crowd = Array.from({ length: 101 }, (_, n) => account("p" + String(n).padStart(3, "0"), 470, 20));
   const jump = (more: Partial<PlaysGame> = {}): PlaysView => ({ ...fern, game: { id: "jump", name: "Cloud Jump", cents: 48_600, weight: 48_600 + "0".repeat(9), left: 48_600, more: false,
     accounts: [account("a", 18_000, 412.5), account("b", 14_000, 390), account("c", 470, 1), account("d", 95, 0.2)], ...more } });
   const asks: QuestionsView = { now, can: true, most: 1000, n: 2, missing: 0, rows: [
@@ -93,9 +93,9 @@
   const who = (tabs: Partial<WhoView["tabs"]> = {}, more: Partial<WhoView> = {}): WhoView => ({ month: "2026-11", next: "2026-12", least: 2_500, opens: true, holds: true, owes: [], ...more,
     tabs: { cant, small: [owedTo("kit", "Kit", 940, "small")], held: [owedTo("fern", "Pixel Fern", 32_000, "ready")], ready: canBePaid, gone: [owedTo("left", null, 1_250, "no-way")], ...tabs } });
   const crowded = who({ ready: Array.from({ length: 60 }, (_, n) => owedTo("r" + n, "Maker " + (n + 1), 60_000 - n * 100, "ready")) });
-  const payment = (more: Partial<PaymentView> = {}): PaymentView => ({ id: "seedpaid0000000000000001", number: "pay_7Hq2mXc90", at: "2026-12-09T18:00:00Z", thing: "Swamp Pass", game: "Bog Bash", cents: 499, tax: 0, fee: 44, ruken: 136, studio: { id: "marsh", name: "Marsh Co.", cents: 319, month: "2026-12" }, pool: null, aside: false,
-    back: null, dispute: null, buyer: more.dispute ? { id: "tomtom", name: "tomtom" } : { id: null, name: null }, opens: true, law: false, ...more });
-  const ofMember = { thing: null, game: null, cents: 999, fee: 59, ruken: 470, pool: 370, studio: { id: "fern", name: "Pixel Fern", cents: 100, month: "2026-12" } };
+  const payment = (more: Partial<PaymentView> = {}): PaymentView => ({ id: "seedpaid0000000000000001", number: "pay_7Hq2mXc90", at: "2026-12-09T18:00:00Z", thing: "Swamp Pass", game: "Bog Bash", cents: 499, tax: 0, fee: 44, ruken: 136, studio: { id: long("marsh"), name: "Marsh Co.", cents: 319, month: "2026-12" }, pool: null, aside: false,
+    back: null, dispute: null, buyer: more.dispute ? { id: long("tomtom"), name: "tomtom" } : { id: null, name: null }, opens: true, law: false, ...more });
+  const ofMember = { thing: null, game: null, cents: 999, fee: 59, ruken: 470, pool: 370, studio: { id: long("fern"), name: "Pixel Fern", cents: 100, month: "2026-12" } };
 </script>
 
 <Story asChild name="RukenMoney last month"><RukenMoney {onback} {view} /></Story>
@@ -233,6 +233,7 @@
 <Story asChild name="Payday what Coinflow answered without its number"><Payday {onback} {onagain} view={withLost()} sample={{ lost: { ...typedIt, number: "", says: "Type Coinflow's number first." } }} /></Story>
 <Story asChild name="Payday what Coinflow answered alone"><Payday {onback} {onagain} view={withLost({ alone: true })} sample={{ lost: { ...typedIt, said: "not_sent" } }} /></Story>
 <Story asChild name="Payday never sent while Coinflow still says it was"><Payday {onback} {onagain} view={withLost({ search: "sent", held: true })} sample={{ lost: { ...typedIt, said: "not_sent", number: "" } }} /></Story>
+<Story asChild name="Payday Coinflow answers about another payout"><Payday {onback} {onagain} view={withLost({ search: "another", held: true })} sample={{ lost: { ...typedIt, said: "not_sent", number: "" } }} /></Story>
 <Story asChild name="Payday what Coinflow answered saving"><Payday {onback} {onagain} view={withLost()} sample={{ lost: { ...typedIt, saving: "ask" } }} /></Story>
 <Story asChild name="Payday what Coinflow answered waits for your yes"><Payday {onback} {onagain} view={withLost({ state: "asked", can: [], ask: saidAsk("second") })} /></Story>
 <Story asChild name="Payday never sent waits for your yes while Coinflow still says it was"><Payday {onback} {onagain} view={withLost({ state: "asked", can: [], search: "sent", held: true, ask: saidAsk("second", { said: "not_sent", search: "sent", held: true }) })} /></Story>
@@ -327,7 +328,7 @@
 <Story asChild name="WhoCanBePaid no month is final"><WhoCanBePaid {onback} {onagain} view={who({ cant: [], small: [], held: [], ready: [], gone: [] }, { month: null, next: "2026-11" })} /></Story>
 
 <Story asChild name="PaymentPage an extra"><PaymentPage {onback} view={payment()} /></Story>
-<Story asChild name="PaymentPage an extra with tax"><PaymentPage {onback} view={payment({ tax: 41, ruken: 124, studio: { id: "marsh", name: "Marsh Co.", cents: 290, month: "2026-12" } })} /></Story>
+<Story asChild name="PaymentPage an extra with tax"><PaymentPage {onback} view={payment({ tax: 41, ruken: 124, studio: { id: long("marsh"), name: "Marsh Co.", cents: 290, month: "2026-12" } })} /></Story>
 <Story asChild name="PaymentPage a dispute to answer"><PaymentPage {onback} view={payment({ dispute: { id: "one", state: "open", by: "2026-12-20T18:00:00Z" } })} /></Story>
 <Story asChild name="PaymentPage a dispute that was won"><PaymentPage {onback} view={payment({ dispute: { id: "one", state: "won", by: "2026-12-20T18:00:00Z" } })} /></Story>
 <Story asChild name="PaymentPage a dispute that was lost"><PaymentPage {onback} view={payment({ dispute: { id: "one", state: "lost", by: "2026-12-20T18:00:00Z" }, back: { kind: "dispute", at: "2026-12-10T17:00:00Z", month: "2026-12", studio: 319 } })} /></Story>

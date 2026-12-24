@@ -106,12 +106,21 @@ test("says who paid only after a why, and at once when there is a dispute", asyn
   await expect(gate).toHaveCount(0);
   await open(page, "PaymentPage a dispute to answer");
   await expect(gate).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "tomtom" })).toHaveAttribute("href", "/staff/accounts/tomtom");
+  await expect(page.getByRole("link", { name: "tomtom" })).toHaveAttribute("href", "/staff/accounts/" + "tomtom".padEnd(24, "0"));
   await expect(page.getByRole("link", { name: "Open the dispute" })).toHaveAttribute("href", "/staff/money/disputes/one");
   await expect(page.locator("[data-part=ruken]")).toContainText("waits on the dispute");
   await open(page, "PaymentPage a dispute read only");
   await expect(page.getByText("tomtom").first()).toBeVisible();
   await expect(page.getByRole("link", { name: "tomtom" })).toHaveCount(0);
+});
+
+test("says that Coinflow's search answers about another payout, and takes the letter all the same", async ({ page }) => {
+  const odd = Object.values(entries).find(({ name }) => name === "Payday Coinflow answers about another payout")!;
+  await page.goto(storyPath(odd.id));
+  await storyHasSettled(page);
+  const card = page.getByRole("dialog", { name: "What did Coinflow answer?" });
+  await expect(card).toContainText("Coinflow's search answers about another payout.");
+  await expect(card.getByRole("textbox", { name: "Coinflow's number for this payout" })).toBeVisible();
 });
 
 test("asks for the number in Coinflow's letter before never sent, when we have one, and never shows ours", async ({ page }) => {

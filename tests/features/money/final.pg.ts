@@ -13,6 +13,7 @@ import { closeMonths, poolOf, type Difference } from "../../../src/features/mone
 import { finalProblem, makeFinal, readStatement } from "../../../src/features/money/store/statements.ts";
 import type { PayoutState } from "../../../src/lib/server/generated/prisma/client.ts";
 import { asRequest, booksIn, moneyDay, stoppingAt, takingsSaying } from "../../support/books.ts";
+import { empty } from "../../support/empty.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
@@ -26,7 +27,11 @@ beforeAll(async () => {
   books = booksIn(db);
 }, 60_000);
 afterAll(async () => { await database?.stop(); });
-beforeEach(async () => { await books.clear(); });
+beforeEach(async () => {
+  await books.clear();
+  // A fix of an earlier test would settle this one's dispute.
+  await empty(db, "StaffAsk");
+});
 
 const root = { auth: { production: false } } as Parameters<typeof checkMonth>[0];
 const MARCH = toMonth("2027-03"), NOW = "2027-04-10T18:00:00Z", HOUR = 3600;

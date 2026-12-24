@@ -9,7 +9,7 @@ import { finishRefund, refundsOf, startRefund } from "../../membership/membershi
 import { addFix, agreeToGiveBack, approveCashOut, approvePayday, CASH_ASK, cashOuts, changePlace, disputeCase, endHold, FINAL_ASK, finalStops, FIX_ASK, GIVE_BACK_ASK, heldMoney, HOLD_ASKS, makeFinal, MonthDoesNotAddUp, PAYDAY_ASK, paydayRuns, SAID_ASK, searchedOf, toMonth, WAY_ASK, type AgreedList } from "../../money/money.ts";
 import { appendRecord, namesOf, type Detail, type NewLine } from "../../record/record.ts";
 import { may, type Power } from "../jobs.ts";
-import { aloneWith, changeLimit, memberThere, openAsks, turn, type Ask, type AskTx, type Settle, type TypedCode } from "../repository.ts";
+import { aloneWith, atWork, changeLimit, memberThere, openAsks, turn, type Ask, type AskTx, type Settle, type TypedCode } from "../repository.ts";
 import { SECOND_YES, type AskKind, type AskRow, type AskSeat, type BanAsk, type CashOutAsk, type CodeProblem, type FinalAsk, type FixAsk, type GiveBackAsk, type HoldAsk, type LimitAsk, type PaydayAsk, type RefundAsk, type SaidAsk, type SwitchAsk, type Waiting, type WayAsk } from "./asks.browser.ts";
 import { cashOutEnds, cashOutOver, placeIn, placeSeen } from "./cash-out.ts";
 import { booksIn, finalSays, seenIn } from "./close.ts";
@@ -22,7 +22,7 @@ import { playsQuery } from "./plays.browser.ts";
 import { REFUND_REASONS, type RefundReason } from "./refunds.browser.ts";
 import type { Access } from "./shell.ts";
 
-const { account, standing: w, secondYes, refund, ai, shell } = pickStaffWords("en"), { close: { fine: { ruken } } } = pickMoneyDeskWords("en");
+const { account, standing: w, secondYes, refund, ai, shell } = pickStaffWords("en"), { two, close: { fine: { ruken } } } = pickMoneyDeskWords("en");
 
 /** What a press that needs two people is. */
 interface Kind {
@@ -34,6 +34,8 @@ interface Kind {
   why?: (ask: Ask) => string;
   /** It is about money: there is no such ask while there is no provider, and `code` says whether a yes takes the six numbers. With `list` it also takes the list that the person's page showed. It is never about an account. */
   money?: { code: boolean; list?: true };
+  /** It ends with whoever asked, as each one with `money` does. For the two others that let money leave: a refund is about an account and payouts are a switch, so neither can go by the other rules of `money`. */
+  withAsker?: boolean;
   /** Whose money it is now, for one that isn't a whole month or Ruken's own. Someone can have got a share since it was asked. */
   whose?: (ask: Pick<Ask, "about" | "payload">, now: Date, tx?: AskTx) => Promise<string[]>;
   /** Throws a `GameError` that says why when it can't be done any more, before a yes uses up any numbers. A no needs none of it. */
@@ -58,7 +60,7 @@ function stop(refusal: keyof typeof STOPS | null) {
 }
 
 /** A switch that comes back on with a second yes. */
-const backOn = (name: SwitchAsk["kind"]): Kind => ({ ask: "set_up", yes: "set_up", room: "set_up", did: "switch.on",
+const backOn = (name: SwitchAsk["kind"]): Kind => ({ ask: "set_up", yes: "set_up", withAsker: name === "payouts", room: "set_up", did: "switch.on",
   run: async (tx, { why }, at, _root, by) => {
     if (!await turn(tx, name, by, { off: false, why, at })) throw new GameError(shell.fresh, 409);
   } });
@@ -71,7 +73,7 @@ const holdEnds = (end: keyof typeof HOLD_ASKS): Kind => ({ ask: "money_move", ye
 export const KINDS: Record<AskKind, Kind> = {
   ban: { ask: "ban_ask", yes: "ban_yes", room: "safety", did: "account.ban", detail: ask => ({ reason: strikeReason(ask) }), lock: lockComputers,
     run: async (tx, ask, at, root) => stop(await closeForGood(tx, ask.about, { reason: strikeReason(ask), calledById: ask.askedById, at, phoneKey: root.bans.phoneKey })) },
-  refund: { ask: "refund", yes: "refund_yes", room: "find", did: "refund.done", detail: ask => ({ cents: Number(ask.payload.cents), why: refundReason(ask) }), why: ask => ask.why,
+  refund: { ask: "refund", yes: "refund_yes", withAsker: true, room: "find", did: "refund.done", detail: ask => ({ cents: Number(ask.payload.cents), why: refundReason(ask) }), why: ask => ask.why,
     run: async (tx, ask, _at, root, _by, line) => {
       if (refundsOf(root).name === "off") throw new GameError(refund.off, 409);
       // The answer has their account locked, so it can't go between this and the refund.
@@ -162,6 +164,13 @@ export async function seatOf({ userId, job, ticks }: Access["staff"], ask: Pick<
   return await aloneWith([yes], whose, tx) ? "alone" : mine ? "own" : "first";
 }
 
+/** Whether an ask of this kind counts only while whoever made it could still make it. What they wrote down is worth no more than they are, and a yes can send money. Any other ask outlives them. */
+export const endsWithAsker = (name: AskKind) => !!KINDS[name].money || !!KINDS[name].withAsker;
+/** Why no yes to such an ask counts any more, or null: whoever asked was ended or paused, or has another job that can't ask for it. Someone at work can ask for it again. */
+export async function askerGone({ askedById }: Pick<Ask, "askedById">, name: AskKind, tx?: AskTx): Promise<string | null> {
+  return !endsWithAsker(name) || (await atWork(tx))(KINDS[name].ask).includes(askedById) ? null : two.left;
+}
+
 /** What a yes to an ask does, when this person may give it. `saw` is the list their page showed, for a payday. */
 export const yesTo = ({ staff, userId }: Who, ask: Ask, name: AskKind, root: AppRoot, saw?: AgreedList): Settle => {
   const kind = KINDS[name];
@@ -170,7 +179,12 @@ export const yesTo = ({ staff, userId }: Who, ask: Ask, name: AskKind, root: App
       const seat = await seatOf(staff, ask, name, tx);
       return seat === "second" || seat === "alone" ? { doneAlone: seat === "alone" } : null;
     },
-    still: async tx => { await kind.still?.(tx, ask); },
+    still: async tx => {
+      // `answerAsk` looked already, and took the ask back. This is for whoever stopped working here since.
+      const gone = ask.answer === null && await askerGone(ask, name, tx);
+      if (gone) throw new GameError(gone, 409);
+      await kind.still?.(tx, ask);
+    },
     run: (tx, at, line) => kind.run(tx, ask, at, root, userId, line, saw) };
 };
 

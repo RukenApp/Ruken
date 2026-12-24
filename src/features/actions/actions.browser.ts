@@ -23,5 +23,6 @@ export const deleteChip = (chip: string, id: string) => send(`/api/me/feed/chips
 export const undo = (id: string) => send(`/api/commands/${id}/undo`, { method: "POST" });
 
 export { APPEAL_KINDS, type AppealKind, type AppealState, type LookKind } from "./appeals.ts";
+export { default as LookAgainRoom } from "./LookAgainRoom.svelte";
 export const loadLookAgain = () => import("./LookAgain.svelte").then(module => module.default);
 export const loadPostReport = () => import("./PostReport.svelte").then(module => module.default);

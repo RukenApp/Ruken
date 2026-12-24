@@ -123,7 +123,7 @@ describe("what the seed puts in", () => {
   it("gives every route-addressed fixture a fixed id the router accepts", () => {
     const rows = [...TASTES, ...REVIEWS, ...TALKS, ...REPLIES, ...HELP_THREADS, ...HELP_MESSAGES, ...MOD_ADDRESSED, ...CASE_PEOPLE, WEEK_PERSON,
       ...STORE_PEOPLE, ...EXTRAS, ...EXTRA_DRAFTS, RETIRED, ACHIEVEMENT_DRAFT, RACE_EXTRA, ...RACE_AWARDS, ...MONEY_PEOPLE, ...MONEY_EXTRAS];
-    expect(new Set(rows.map(row => row.id)).size).toBe(119);
+    expect(new Set(rows.map(row => row.id)).size).toBe(123);
     for (const { id } of rows) expect(match(id), id).toBe(true);
   });
 

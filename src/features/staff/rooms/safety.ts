@@ -10,7 +10,7 @@ import { may } from "../jobs.ts";
 import { askWith, closedWith, makeAsk, settleAsk, stillHere, stillOnStaff, takeStanding, type AskTx } from "../repository.ts";
 import { moneyOn } from "../../money/money.ts";
 import { ASK_WHY_LONGEST, type CodeProblem } from "./asks.browser.ts";
-import { banAsks, checkBan, isCodeProblem, kindOf, KINDS, noCode, seatOf, typedCode, yesTo } from "./asks.ts";
+import { askerGone, banAsks, checkBan, endsWithAsker, isCodeProblem, kindOf, KINDS, noCode, seatOf, typedCode, yesTo } from "./asks.ts";
 import { listIn } from "./payday.ts";
 import { LIFT_WHY_LONGEST, STRIKE_NOTE_LONGEST, type Asked, type Decided, type Refused, type SafetyRow, type SafetyView, type Standing } from "./safety.browser.ts";
 import { pressOf } from "./record.ts";
@@ -148,10 +148,16 @@ export const answerAsk: PressRun = async (access, fields, { params, locals }) =>
     : { answer: "taken_back", action: "ask.take_back", room, detail, money, run, seat: async () => ask.askedById === userId && can(kind.ask) ? { doneAlone: false } : null });
   return asked(access, ask.subject?.kind === "account" ? ask.about : null, async () => {
     // Only for someone whose yes would count. Anybody else is refused below, as ever.
-    const asks = act === "yes" && ask.answer === null && kind.before && ["second", "alone"].includes(await seatOf(staff, ask, name)) && await stillHere(staff), gone = asks ? await kind.before!(ask, locals.root) : null;
-    if (gone) {
-      await settleAsk(ask, { staff, press: { ...by.press, why: gone } }, { answer: "taken_back", action: "ask.take_back", room, detail, money, run, seat: async () => ({ doneAlone: false }) });
-      throw new GameError(gone, 409);
+    const asks = act === "yes" && ask.answer === null && endsWithAsker(name) && ["second", "alone"].includes(await seatOf(staff, ask, name)) && await stillHere(staff);
+    const takeBack = (why: string, still: (tx: AskTx) => Promise<boolean>) => settleAsk(ask, { staff, press: { ...by.press, why } }, { answer: "taken_back", action: "ask.take_back", room, detail, money, run,
+      seat: async tx => await still(tx) ? { doneAlone: false } : null });
+    const gone = asks ? await askerGone(ask, name) : null;
+    // Somebody can have put whoever asked back to work since, or answered it. Then this yes goes on as any other.
+    if (gone && !await takeBack(gone, async tx => !!await askerGone(ask, name, tx))) throw new GameError(gone, 409);
+    const ends = asks ? await kind.before?.(ask, locals.root) : null;
+    if (ends) {
+      await takeBack(ends, async () => true);
+      throw new GameError(ends, 409);
     }
     const no = await settle();
     // A yes that was kept and never finished is finished by the next one, which is then told that it was answered, or that it failed.

@@ -9,7 +9,7 @@ import { asRequest, stoppingAt } from "../../support/books.ts";
 import { BANK, cashAsked, loses, ownMoney } from "../../support/cash-out.ts";
 import { codeApps, numbersNow, sealKey, wrongNumbers } from "../../support/code-app.ts";
 import { empty } from "../../support/empty.ts";
-import { atWork } from "../../support/press.ts";
+import { atWork, leaves, LEFT } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
 // The staff's page for Ruken's own money: what is ready, a cash-out that two people agree to, where it goes and what is kept back.
@@ -217,6 +217,37 @@ describe("a cash-out", () => {
     expect(await runs()).toEqual(["stopped"]);
   });
 
+  it.each(leaves)("isn't agreed to once whoever asked for it %s: it ends, and somebody else asks", async (_, tick, goes) => {
+    if (tick) here.noor = await atWork(db, idOf("noor"), "help", ["money"]);
+    const id = await cashAsked(db, idOf("noor"), 20_000);
+    await goes(db, idOf("noor"));
+    expect(await yes("ava", id)).toMatchObject({ status: 409, says: LEFT });
+    expect([await runs(), await open(), await lines()]).toEqual([["stopped"], 0, [["ask.take_back", "ava", LEFT, false]]]);
+    expect(await ask("sam")).toMatchObject({ status: 200, view: { ask: { seat: "own" } } });
+    expect((await yes("ava", (await page("ava")).ask!.id)).status).toBe(200);
+  });
+
+  it.each(leaves)("isn't agreed to when whoever asked for it %s while Coinflow is asked, right before the yes itself", async (_, tick, goes) => {
+    if (tick) here.noor = await atWork(db, idOf("noor"), "help", ["money"]);
+    const id = await cashAsked(db, idOf("noor"), 20_000);
+    held.mockImplementationOnce(async () => {
+      await goes(db, idOf("noor"));
+      return { readyCents: 1_000_000, comingCents: 0, owedCents: 0 };
+    });
+    expect(await yes("ava", id)).toMatchObject({ status: 409, says: LEFT });
+    expect([held.mock.calls.length, await runs(), await open(), await lines()]).toEqual([1, ["asked"], 1, []]);
+    // The next yes finds them gone at once, and takes the ask back.
+    expect(await yes("ava", id)).toMatchObject({ status: 409, says: LEFT });
+    expect([held.mock.calls.length, await runs(), await open()]).toEqual([1, ["stopped"], 0]);
+  });
+
+  it("is agreed to when whoever asked for it has another job that can ask for it too", async () => {
+    const id = await cashAsked(db, idOf("noor"), 20_000);
+    await atWork(db, idOf("noor"), "lead");
+    expect((await yes("ava", id)).status).toBe(200);
+    expect(await runs()).toEqual(["approved"]);
+  });
+
   it("can be taken back, and then nobody said no to it", async () => {
     const id = await cashAsked(db, idOf("noor"), 20_000);
     expect((await answer("noor", id, { do: "take-back" })).status).toBe(200);
@@ -282,6 +313,14 @@ describe("where it goes", () => {
       expect(failed + JSON.stringify(log.mock.calls)).not.toContain(WALLET);
     } finally { log.mockRestore(); }
     expect([await open(), await lines()]).toEqual([0, []]);
+  });
+
+  it("isn't changed by a yes once whoever asked isn't the owner any more", async () => {
+    await move("ava", { kind: "usdc", address: WALLET });
+    const [waits] = (await page("noor")).ways;
+    await atWork(db, idOf("ava"), "lead");
+    expect(await answer("noor", waits!.id, { do: "yes" })).toMatchObject({ status: 409, says: LEFT });
+    expect([await open(), await db.rukenWay.count({ where: { kind: "usdc" } })]).toEqual([0, 0]);
   });
 
   it("ends a cash-out to the place before it", async () => {

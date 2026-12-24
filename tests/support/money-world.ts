@@ -59,12 +59,12 @@ export function moneyWorld(db: TestDatabase["prisma"]) {
       await post();
       return id;
     },
-    /** Someone new pays $9.99, 470 of it for the pool, and plays this game for an hour. Half of the 470 is for the maker who brought them, if one did. */
-    async member(game: string, broughtBy?: string) {
+    /** Someone new pays $9.99, or `cents`, 470 of the $9.99 for the pool, and plays this game for an hour. Half of the 470 is for the maker who brought them, if one did. */
+    async member(game: string, broughtBy?: string, cents = 999) {
       passes();
       const userId = await books.person();
       if (broughtBy) await books.brought(userId, broughtBy, now.toISOString());
-      const id = await books.charge(now.toISOString(), { userId });
+      const id = await books.charge(now.toISOString(), { userId, cents });
       await books.played(userId, game, chicagoDayOf(now.getTime()), 3600);
       await post();
       return id;

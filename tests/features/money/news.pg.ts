@@ -151,7 +151,7 @@ it("asks the database no more for ten statements than for one, on the home and i
   };
   const asked = async (read: () => Promise<unknown>) => {
     let n = 0;
-    const counted = db.$extends({ query: { $allOperations: ({ args, query }) => { n++; return query(args); } } }) as unknown as typeof db;
+    const counted = db.$extends({ query: { $allModels: { $allOperations: ({ args, query }) => { n++; return query(args); } } }, client: { $queryRaw: (...asked: Parameters<typeof db.$queryRaw>) => { n++; return db.$queryRaw(...asked); } } }) as unknown as typeof db;
     await asRequest(counted, read);
     return n;
   };

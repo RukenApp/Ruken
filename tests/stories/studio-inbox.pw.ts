@@ -40,7 +40,7 @@ test("money that waits for its reader is on top, and the rest is with the other 
   await expect(waits.getByRole("link", { name: /wants to change shares/ })).toContainText("Look at it");
   await expect(waits.getByRole("link", { name: /Your bank said no/ })).toContainText("Fix it");
   await expect(news).toHaveCount(5);
-  await expect(news).toContainText([/We looked again and changed our call/, /Ruken answered your money question/, /Where we pay you changed/, /We sent you \$82\.25/, /Your November statement is final/]);
+  await expect(news).toContainText([/Ruken answered your money question/, /Where we pay you changed/, /We looked again and changed our call/, /We sent you \$82\.25/, /Your November statement is final/]);
   // The questions players ask are as they were.
   await expect(inbox.getByRole("link", { name: /Ava needs help/ })).toBeVisible();
   await expect(await open(page, "StudioInbox only money that waits")).toHaveAttribute("data-state", "ready");

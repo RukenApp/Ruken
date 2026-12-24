@@ -101,6 +101,8 @@ it("settles a dispute as it was, so one whose sale comes in late is shown again 
 
 it("settles what doesn't fit with its yes, so the daily job stops failing for it", async () => {
   const id = await books.person(), sale = await books.sale(await books.game(id), id, "2027-03-06T12:00:00Z");
+  // The sale is in the books first, whatever order the job takes the two in.
+  await asRequest(db, () => postPayments(moneyDay(takingsSaying(), NOW)));
   const twice = await books.charge("2027-03-07T12:00:00Z", { paymentId: "pay-" + sale }), log = spyOn(console, "error").mockImplementation(() => {});
   const day = async () => (await asRequest(db, () => runMoneyDay({ auth: { production: false } } as never, new TestClock(NOW.toISOString()), takingsSaying()))) as { failed: string[] };
   try {

@@ -12,7 +12,7 @@ import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { pngFile } from "../../support/picture-files.ts";
-import { atWork } from "../../support/press.ts";
+import { atWork, LEFT } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
 // Set up's switches, and what each closes for members (staff spec, section 7.4). The API and the CLI are in tests/api/v1-cli.pg.ts.
@@ -357,6 +357,22 @@ it("stops payouts with one press, and lets them go again only with a second yes"
   expect(await payoutsOff()).toBe(false);
   expect(await lines()).toEqual([
     ["switch.off", "job-lead", "payouts", "Something is broken", false], ["ask.make", "job-lead", "payouts", "Coinflow answers again.", false], ["switch.on", "job-owner", "payouts", null, false]]);
+});
+
+it("keeps payouts off when whoever asked for them was paused since, and joining opens all the same", async () => {
+  const off = async () => (await room("owner")).switches.flatMap(({ name, off }) => off ? [name] : []);
+  const asks = async (name: SwitchKey) => (await (await press(name, { off: false, why: "It works again." })).json() as SetUpView).asks.find(({ kind }) => kind === name)!.id;
+  for (const name of ["sign_ups", "payouts"] as const) await press(name, { off: true, reason: "broken" });
+  const [joining, paying] = [await asks("sign_ups"), await asks("payouts")];
+  await db.staffMember.update({ where: { userId: "job-lead" }, data: { pausedAt: new Date() } });
+  // Turning payouts on lets money leave. Letting people join doesn't, so that ask outlives whoever made it.
+  const no = await answer(paying, { do: "yes" }, "owner");
+  expect([no.status, (await no.json() as { says?: string }).says, (await answer(joining, { do: "yes" }, "owner")).status, await off()]).toEqual([409, LEFT, 200, ["payouts"]]);
+  expect((await db.staffAsk.findUniqueOrThrow({ where: { id: paying } })).answer).toBe("taken_back");
+  // It is over, also once they are back.
+  await db.staffMember.update({ where: { userId: "job-lead" }, data: { pausedAt: null } });
+  expect((await answer(paying, { do: "yes" }, "owner")).status).toBe(409);
+  expect([(await answer(await asks("payouts"), { do: "yes" }, "owner")).status, await off()]).toEqual([200, []]);
 });
 
 it("has no switch for payouts where nobody can be paid, and nobody asks for it there", async () => {

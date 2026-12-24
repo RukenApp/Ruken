@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from "bun:test";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, setDefaultTimeout } from "bun:test";
 import { readdirSync } from "node:fs";
 import { seed } from "../../../scripts/seed-preview.ts";
 import { may, POWERS, rolesOf, type Power, type StaffJob, type Tick } from "../../../src/features/staff/jobs.ts";
@@ -7,7 +7,7 @@ import { codeAt } from "../../../src/features/staff/totp.ts";
 import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
-import { sealKey } from "../../support/code-app.ts";
+import { codeApps, sealKey } from "../../support/code-app.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { atWork } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
@@ -72,6 +72,9 @@ describe("a staff press", () => {
   });
   afterAll(async () => { await database?.stop(); });
 
+  // One person of each job makes every press here, which is more than anyone may in 10 minutes.
+  beforeEach(async () => { await db.rateLimit.deleteMany({ where: { key: { contains: "job-" } } }); });
+
   async function send({ press }: Drive, params: object, job: string | null, body: object, key = crypto.randomUUID(), from = origin, ticks: Tick[] = []) {
     const [method, id] = press.split(" ") as [string, string];
     const route = await import(`../../../src/routes${id}/+server.ts`);
@@ -102,7 +105,7 @@ describe("a staff press", () => {
     // Look up and the account page say to wait in words only.
     if (!limit) expect(Number(limited.headers.get("retry-after"))).toBeGreaterThan(0);
     await db.rateLimit.delete({ where: { key } });
-    if (!later) await withoutLines(db, async () => { await expect(send(drive, params, who, body)).rejects.toThrow("no line today"); });
+    if (!later) await withoutLines(db, async () => { await expect(send(drive, params, who, body)).rejects.toThrow(drive.hides ?? "no line today"); });
     expect(await everything(db)).toEqual(before);
 
     const seen = (await db.staffRecord.findMany({ select: { id: true } })).map(({ id }) => id), start = Date.now(), once = crypto.randomUUID();
@@ -164,6 +167,8 @@ describe("a staff press", () => {
       }
       // A tick more takes nothing away.
       const [job, ticks] = byTick ?? byJob;
+      // Their app was reset above when nobody has it by a tick.
+      if ("code" in body) await codeApps(db, "job-" + job);
       expect((await halves(job, ticks, userId => atWork(db, userId, job, [...new Set<Tick>([...ticks, "money"])]))).status).toBe(status);
     } finally {
       for (const [job] of [byJob, byTick ?? byJob]) {
@@ -177,8 +182,6 @@ describe("a staff press", () => {
 
   const cases = drives.flatMap(drive => (drive.own ?? []).map(whose => ({ drive, whose })));
   it.each(cases.map(({ drive, whose }, n) => ({ n, name: drive.action + " on their own as its " + whose, drive, whose })))("$n nobody does $name unless nobody else can", async ({ drive, whose }) => {
-    // One person makes every press here, which is more than anyone may in 10 minutes.
-    await db.rateLimit.deleteMany({ where: { key: { contains: "job-checker" } } });
     const { params, body, subject } = await drive.make(db, { [whose]: "job-checker" }), before = await everything(db);
     const refused = await send(drive, params, "checker", body);
     expect([refused.status, await refused.text()]).toEqual([404, ""]);

@@ -254,14 +254,23 @@ describe("the month as it stood when it went final", () => {
     expect((await held(all.fern, { game: all.moss, people: [all.members[1]!] }, "2027-04-21T18:00:00Z")).cents).toBe(404);
   });
 
-  // The first is the fan, whose payment gave half of its part to who brought them.
-  it.each([[0, 203], [1, 404]])("comes out the same after payment %i was given back on the 9th, before it went final", async (at, cents) => {
-    const all = await march(charges => refund(charges[at]!, "2027-04-09T18:00:00Z"));
+  it("comes out the same after a member's payment was given back on the 9th, before it went final", async () => {
+    const all = await march(charges => refund(charges[1]!, "2027-04-09T18:00:00Z"));
     // March had closed, so the refund is April's and the pool of March still has that payment.
     expect(await shares(all)).toEqual(ALL as never);
-    expect((await held(all.fern, { game: all.moss, people: [all.members[at]!] })).cents).toBe(cents);
-    // The studio's month still has all 235 of that fan.
+    expect((await held(all.fern, { game: all.moss, people: [all.members[1]!] })).cents).toBe(404);
     expect((await inTurn(tx => studioMonth(tx, all.fern, MARCH)))!.cents).toBe(3235);
+  });
+
+  it("shares all of a fan's payment by their hours when it was given back on the 9th, as it makes no fan's part", async () => {
+    const all = await march(charges => refund(charges[0]!, "2027-04-09T18:00:00Z"));
+    expect(await db.studioLine.count({ where: { kind: "fan" } })).toBe(0);
+    // All 4,700 go by hours: the fan's 470 are 352.5 for the one game and 117.5 for the other, which is twice what they were.
+    expect(await shares(all)).toEqual([[1717, true], [881, true], [2102, true]] as never);
+    // 352.5, and 27.4 of the 470 that go by everyone's hours.
+    expect((await held(all.fern, { game: all.moss, people: [all.members[0]!] })).cents).toBe(379);
+    // Those two games and 638 of sales.
+    expect((await inTurn(tx => studioMonth(tx, all.fern, MARCH)))!.cents).toBe(3236);
   });
 
   it("comes out the same when the maker of a game left, and can't be told when a member's plays are gone", async () => {
