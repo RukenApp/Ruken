@@ -3,4 +3,4 @@ export { blot } from "./lines.ts";
 export {
   aiBudget, answerSpotCheck, appendRecord, disagreeRate, findingsOf, findingsOn, namesOf, newestActor, openedSince, recordAiCall, recordLines, sentBackByAi, setAiLimit, spotChecks, tell, unanswered,
 } from "./repository.ts";
-export { lastDone, linesBy } from "./repository.ts";
+export { everNamed, lastDone, linesBy } from "./repository.ts";

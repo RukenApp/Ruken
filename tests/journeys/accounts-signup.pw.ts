@@ -113,6 +113,40 @@ test("a 13-year-old in Quebec sees the age refusal, which says 14, and nothing i
   } finally { await cleanup(); }
 });
 
+test("a 13-year-old who picks Quebec only after signing up has the new account removed", async ({ page }, info) => {
+  const { db, phone, readCode, button, state, cleanup } = accountFixture(page, info, "707");
+  await page.setExtraHTTPHeaders({ "cf-connecting-ip": "198.51.100." + phone.slice(-2) });
+  try {
+    await signup(page, phone);
+    await page.getByLabel(w.pickPassword).and(page.locator("input")).fill("eight123");
+    await pick(page, words.field.countryCode("+1"), "United States");
+    await pick(page, words.field.month, "January");
+    await pick(page, words.field.day, "1");
+    await pick(page, words.field.year, String(new Date().getFullYear() - 13));
+    await button(w.text).click();
+    await state("code", "waiting");
+    await page.getByLabel(words.code.label, { exact: true }).fill(await readCode());
+    await state("name", "blank");
+    await page.getByLabel(w.display).and(page.locator("input")).fill("River");
+    await page.getByLabel(w.address).fill("river" + phone.slice(-2));
+    await button(w.next).click();
+    await state("about", "blank");
+    expect(await db.user.count({ where: { phoneNumber: phone } })).toBe(1);
+    await pick(page, /^Country, /, "Canada");
+    await pick(page, /^Province/, "Quebec");
+    await button(w.next).click();
+    await state("young", "too-young");
+    await expect(page.getByRole("dialog").getByRole("heading")).toHaveText(w.title.young(14));
+    expect(await db.user.count({ where: { phoneNumber: phone } })).toBe(0);
+    expect(await db.makerPage.count({ where: { handle: "river" + phone.slice(-2) } })).toBe(0);
+    expect((await page.context().cookies()).map(({ name }) => name).filter(name => name.endsWith("rk_session"))).toEqual([]);
+    await button(w.clips).click();
+    await expect(page).toHaveURL(/\/feed$/);
+    await page.goto("/sign-up?step=about");
+    await state("signup", "blank");
+  } finally { await cleanup(); }
+});
+
 test("a closed country shows Tell me when and records the waitlist request without texting", async ({ page }, info) => {
   const { db, phone, numberHash, button, state, text, cleanup } = accountFixture(page, info, "404");
   try {

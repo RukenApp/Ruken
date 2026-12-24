@@ -199,7 +199,7 @@
       switch (outcome) {
         case "signed-in": ondone?.(); break;
         case "country-closed": turn("nocountry"); break;
-        case "too-young": if (step === "about") reason = outcome; else turn("young"); break;
+        case "too-young": if (step === "about" && !result.removed) reason = outcome; else turn("young"); break;
         case "sent":
           if (resend) {
             digits = "";

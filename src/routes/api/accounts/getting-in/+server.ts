@@ -25,6 +25,11 @@ export const POST: RequestHandler = async ({ locals, request, cookies, url, getC
       return reply(result.status === "invalid" ? "badaddr" : result.status, { suggestions: result.suggestions });
     }
     const saved = await accounts.savePlace(viewer.userId, country, region);
+    if (saved === "removed") {
+      const { secure, sessionCookieName } = cookiePolicy(root.auth.baseURL);
+      cookies.delete(sessionCookieName, { path: "/", httpOnly: true, sameSite: "lax", secure });
+      return reply("too-young", { removed: true });
+    }
     return reply(saved, { adult: viewer.ageBand === "adult" });
   }
   const phone = field("phone");
