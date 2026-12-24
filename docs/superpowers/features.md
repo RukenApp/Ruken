@@ -44,6 +44,11 @@ One line per journey: what a person does, and the test that proves it, written `
 - The health check, database silent: `tests/journeys/site/health.pw.ts` › `/health says failed with 503 within the budget when the database never answers`
 - The app opens with the database down: `tests/journeys/site/health.pw.ts` › `the app still opens while the database is down`
 
+## Trips to the database
+
+- What a page asks side by side goes over a few connections at once: `tests/lib/server/db.pg.ts` › `asks side by side over at most four connections, and closes them all when the request ends`
+- How many trips the feed and a game page make, signed out and signed in: `tests/routes/trips.pg.ts` › `the feed, %s`, `a game page, %s` and `the page of a game with a store, %s`
+
 ## Privacy and Cookies (slice 1)
 
 - Reading the Privacy page: `tests/journeys/legal.pw.ts` › `the Privacy page opens with its short version and names Sentry and PostHog`
@@ -130,6 +135,9 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 ## Accounts and getting in (slice 3)
 
 - `tests/journeys/accounts-signin.pw.ts` › `sign in works for existing accounts, pauses after ten wrong tries, and password reset by text signs back in`
+- `tests/journeys/accounts-signin.pw.ts` › `signing in gives up when no answer comes, keeps what was typed and tries again, on the oldest browsers too`
+- `tests/journeys/accounts-signup.pw.ts` › `a parent's text whose answer was lost is not called a failure on the next try`
+- A checked code always ends with a whole account, even when the sheet was closed: `tests/features/accounts/accounts.pg.ts` › `checks the code and saves the password in work that outlives a closed sheet`
 - `tests/journeys/accounts-signup.pw.ts` › `an adult visitor signs up with code, name, handle suggestions, and country then returns to their destination`
 - `tests/journeys/accounts-signup.pw.ts` › `an under-13 birth date shows the age refusal and stores nothing`
 - `tests/journeys/accounts-signup.pw.ts` › `a 13-year-old in Quebec sees the age refusal, which says 14, and nothing is stored or texted`
@@ -175,6 +183,10 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - Sessions and CLI computers: `tests/journeys/devices-and-cli.pw.ts` › `Where you're signed in manages browser sessions and CLI computers approved through /me/link`
 - Delete my account, keeping it, and the purge: `tests/journeys/account-deletion.pw.ts` › `Delete my account starts the 14-day wait, a sign-in keeps the account, and the purge hands live games to Ruken`
 - A deletion whose files can't all be deleted, or that staff's take-down or its undoing meets, leaves no file and no empty game: `tests/features/accounts/purge-leftovers.pg.ts`.
+- Deleting an account also deletes its number from "Tell me when" and its wrong password tries: `tests/features/accounts/purge.pg.ts`.
+- Changing your number deletes the old one from "Tell me when": `tests/features/accounts/accounts.pg.ts`.
+- Wrong password tries are forgotten a day after the last one, by the hourly sweep: `tests/features/accounts/sign-in-guards.pg.ts` › `forgets a number a day after its last wrong guess, and not a moment sooner`
+- The "Tell me when" text goes once and then the number is deleted (nothing sends it yet): `tests/features/accounts/opening-text.pg.ts`.
 - `tests/journeys/settings.pw.ts` › `signed-out You in the shared frame restores focus for keys and clears it for taps`
 - `tests/journeys/settings.pw.ts` › `signed-out You in the feed continues to /me after sign-in`
 
@@ -511,6 +523,11 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/staff/held.pw.ts` › `a held picture is blurred until tapped`
 - `tests/journeys/staff/held.pw.ts` › `a refused picture tells its owner`
 - `tests/journeys/staff/held.pw.ts` › `a held link is let in`
+- Posts our AI wants a person to look at stay up and wait in the same room, those it would have hidden first. One decision ends the card and any reports on the post, and a reported post waits in Reports alone: `tests/features/staff/flags.pg.ts`. A post the Owner has a child safety case about is theirs alone, so it isn't there: `tests/features/staff/hide.pg.ts`. A press sent again after a lost answer is one press, and the main button goes the way our AI is sure of: `tests/stories/held.pw.ts`.
+- Nobody can lock a post until the live Privacy page says what that keeps, in production or on a preview: there is no button, the server refuses it, and every button on a post says to hide it and tell the owner: `tests/lib/server/root.test.ts`, `tests/features/looks/harm.pg.ts` and `tests/stories/held.pw.ts`. A picture's lock is open.
+- A post that staff took down still opens at its staff address for the Owner, to read and report it, and for nobody else on staff: `tests/features/staff/reports-queue.pg.ts`. It is gone if its writer deletes it.
+- Once it does, anyone who may decide on a post can lock it when it could harm a child, in Held or on a report, with one press and one question. It is hidden at once, the Owner gets a case with its words, and every check may be off. It locks only the words that were read. While our file store is down it is hidden all the same, nobody can put it back, not even at that same moment, the page says that the owner gets it once the store works, and the hourly job opens the case. Whoever locked it reads the same again after a lost answer. Its reports stay open for after a wrong call: `tests/features/looks/harm.pg.ts` and `tests/stories/held.pw.ts`.
+- `tests/journeys/staff/held.pw.ts` › `a Checker answers a post the AI wasn't sure about`
 - `tests/journeys/staff/held.pw.ts` › `many held things are decided at once, with keys and a gamepad`
 - `tests/journeys/staff/held.pw.ts` › `Held says so when someone else got there first, or a press never lands`
 - `tests/journeys/staff/held.pw.ts` › `a lost answer is never called a decision that didn't go through`
@@ -518,27 +535,36 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/staff/child-safety.pw.ts` › `a picture that could harm a child is locked, reported and kept`
 - `tests/journeys/staff/child-safety.pw.ts` › `a picture on someone's page is locked from their account`
 - `tests/journeys/staff/child-safety.pw.ts` › `a picture on a reported page is locked from its report`
+- `tests/journeys/staff/child-safety.pw.ts` › `a post that could harm a child is locked, and the owner reads its words`
+- `tests/journeys/staff/child-safety.pw.ts` › `while nobody can lock a post, staff hide one that could harm a child, and nothing more is kept of it`
 - `tests/journeys/staff/child-safety.pw.ts` › `a wrong call goes back to Held`
 - `tests/journeys/staff/child-safety.pw.ts` › `a wrong call about a picture with no check goes back to Held`
 - A locked picture is never served or deleted, whatever else is pressed and whenever its account goes, unless the Owner says it isn't harm: `tests/features/staff/child-safety.pg.ts`. A lock beats every other rule about who may see the file. A picture locked twice keeps when it was sent and that it was up.
 - A move that stops anywhere, in either direction, leaves a whole copy, and the hourly job finishes it without taking the only one: `tests/features/staff/child-safety.pg.ts` and `tests/features/childsafety/move.test.ts`.
 - 7 days after a wrong call, the hourly job clears what the case copied about the person and deletes the locked copy of the picture, with one line in the Record. The picture is deleted only once the rest is saved, so a case that can still be reported always has it. It waits while another case of theirs, or of the same picture, is open or reported, and one that fails or waits holds up nobody else. When the job was away for over 2 hours, as after a rollback, each gets that time back. Until it is cleared, the Owner can still type a report's number, which locks the picture again for good. Wrong calls from before this are left as they are: `tests/features/staff/child-safety.pg.ts` and `tests/stories/child-safety.pw.ts`. The database refuses the rest by itself: `tests/scripts/slice8-migrations.pg.ts`.
+- `This isn't harm` is there only once the picture or the words were opened, and the server refuses it from anyone who never opened that case: `tests/features/staff/child-safety.pg.ts`, `tests/features/looks/harm.pg.ts` and `tests/stories/child-safety.pw.ts`.
 - `This isn't harm` is taken only once the locked copy is there. Each hour, a picture that went back and lost its file gets it again. One that another case reported can't go back, and says to type the same number: `tests/features/staff/child-safety.pg.ts` and `tests/stories/child-safety.pw.ts`.
 - `This isn't harm` says which page the Owner was shown, there or gone, and an older tab, or one where that has changed, changes nothing: `tests/features/staff/child-safety.pg.ts`.
 - One case works by keys and gamepad on every size, and drops its picture when the page is left: `tests/stories/child-safety.pw.ts`. So does the lock on the account page and on a reported page, and while its card is up nothing else there takes a press.
 - A lock beats a page Ruken took down, whichever came first, and a lock from a report has the page opened again before anyone decides on it: `tests/features/staff/child-safety.pg.ts` and `tests/stories/child-safety.pw.ts`.
 - The account page and a reported page give what is up only to someone who may lock it, and nobody taken off staff meanwhile locks, opens or answers anything: `tests/features/staff/child-safety.pg.ts`.
+- A post that our AI locks is the Owner's alone. When they say it isn't harm it shows again as it was, for a writer with a page and for one without. Staff then get a card for whatever else our AI said of it. One that was hidden for another reason too stays down, one that was deleted stays gone, and one that is reported after all is hidden again, with a copy of what it says by then: `tests/features/looks/harm.pg.ts`. Its words show after a press, as nothing but text, and the case says which game it was in, where, and what it answers: `tests/stories/child-safety.pw.ts`. Nobody can say that words aren't harm before they opened them: the page has no button for it, and the server refuses it too.
+- One that was changed or deleted before our AI could hide it still gives the Owner a case with the copy. If it says those words again while that case is open or reported, it is hidden with nobody asked, also while the checks are off. The post is hidden before its words are copied, so a store that is down leaves nothing up. No edit, deletion, stopped Worker or store that is down loses those words, and an account goes for good only once the case is there: `tests/features/looks/run.pg.ts`, `tests/features/looks/posts.pg.ts` and `tests/features/looks/harm.pg.ts`.
+- Its writer reads "We're checking this post" and gets one notice with no reason, the same as for every post our AI hid that nobody has decided, and a report changes nothing they see: `tests/features/looks/harm.pg.ts` and `tests/journeys/reviews.pw.ts`. Second looks and the check of our AI leave such a post out, also while its case isn't there yet, until the Owner has said it isn't harm: `tests/features/staff/look-again.pg.ts` and `tests/features/staff/our-ai.pg.ts`.
+- Our AI can lock a picture the way a person does, and the case says that it did. Nothing presses that yet: `tests/features/staff/child-safety.pg.ts`.
+- The Record has a line for each lock. Only the Owner sees those that our AI made, in the room, in a search and in a saved file: `tests/features/staff/record-room.pg.ts`.
 - Once a case is reported, the Owner can ask from it for the account to be closed for good. The server takes that ask for a reported case about that account alone: `tests/features/staff/child-safety.pg.ts` and `tests/stories/child-safety.pw.ts`.
 
 ### I. The staff AI
 
 - Once an hour the AI looks at what is reported and at games sent in, and writes what it found. It is asked a rule and the words, with phone numbers, emails and birth dates taken out: `tests/features/staff/ai.pg.ts` and `tests/features/staff/ai.test.ts`. With no AI service it does nothing, which is so in production today.
 - Each case in To check, Reports and Held shows what it found, how sure it is and what it would do. A person presses every button. To check and Reports put the most serious first once it has looked.
-- It hides a reported review, answer, topic or reply that it is sure is bad, and tells whoever wrote it: `tests/journeys/staff/ai.pw.ts` › `a clearly bad reported post is hidden until a person looks`. Each thing that must hold is in `tests/features/staff/hide.pg.ts`.
+- It hides a reported review, answer, topic or reply that it is sure is bad, and tells whoever wrote it, without a reason. They read the reason once a person keeps it hidden: `tests/journeys/staff/ai.pw.ts` › `a clearly bad reported post is hidden until a person looks`. Each thing that must hold is in `tests/features/staff/hide.pg.ts`.
 - Only a person can put one back: `tests/journeys/staff/ai.pw.ts` › `a person puts a hidden post back`
 - It sends a game back when it is sure of one of six plain reasons, such as ads or a game that doesn't start. It never lets one in. Its maker reads that a machine looked and can ask a person to: `tests/journeys/staff/ai.pw.ts` › `a maker asks a person to look again at new files the AI sent back`. Each thing that must hold is in `tests/features/staff/send-back.pg.ts`.
 - Staff check five of its calls from the last full week. The five stay the same all week, and a no says what the person would have said: `tests/journeys/staff/ai.pw.ts` › `five calls are checked this week`. Nobody checks a call about their own post, page or game while somebody else on staff can: `tests/features/staff/our-ai.pg.ts`.
-- Our AI says what it may cost this month, how often people disagreed, who answers now, and what it does and never does. Only the Owner changes the limit, and a Checker sees only the five calls: `tests/features/staff/our-ai.pg.ts`. What a press leaves behind is in `tests/stories/our-ai.pw.ts`.
+- Our AI says what it may cost this month, how often people disagreed, who answers now, and what it does and never does. Only the Owner changes the limit, and a Checker sees only the five calls: `tests/features/staff/our-ai.pg.ts`. What a press leaves behind is in `tests/stories/our-ai.pw.ts`. It also says how many new posts were looked at today, how many weren't, how often staff agreed, and when only the full check of new posts has used up its share.
+- When nothing checks new posts, the Owner reads it at the top of the Desk, with why: the key, the credit, or no key at all. It leads to Our AI, where the same words come first, in red. What else our AI stopped has a card of its own on the Desk, which names the button in Our AI: `tests/stories/desk.pw.ts` and `tests/stories/our-ai.pw.ts`. On the Desk, in Our AI and in Set up the red line goes once something looks again, and at once after `Try again`. A day with no posts doesn't end it while the full check rests: `tests/features/staff/desk.pg.ts`, `tests/features/staff/switches.pg.ts` and `tests/stories/desk.pw.ts`.
 
 ### J. The Desk, the Owner room and Set up
 
@@ -549,9 +575,11 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/staff/desk.pw.ts` › `the Ask box says when the AI is resting`
 - A question about a room somebody can't open is told so before anything is sent, and what the AI is told is kept to the asker's rooms: `tests/features/staff/desk.pg.ts` and `tests/features/staff/ask-rooms.test.ts`. A lost or refused question can be asked again: `tests/stories/desk.pw.ts`.
 - `tests/journeys/staff/set-up.pw.ts` › `the owner sets away mode`
-- The Owner room is the Owner's alone: a Lead's ask for a higher AI limit, lost phones nobody else can reset, who does what, and each outside service as set up or not, never with its key. The Desk tells the Owner about staff sign-ins, lock-outs and anyone at 30 looks at personal details in an hour: `tests/features/staff/owner.pg.ts`. A Lead's ask is held by `tests/features/staff/our-ai.pg.ts`, and giving a room by `tests/stories/owner.pw.ts`.
+- The Owner room is the Owner's alone: a Lead's ask for a higher AI limit, lost phones nobody else can reset, who does what, and each outside service as set up or not, never with its key. The Desk tells the Owner about staff sign-ins, lock-outs, anyone at 30 looks at personal details in an hour, and an account that waits over a day to be deleted because of what could harm a child: `tests/features/staff/owner.pg.ts`. A Lead's ask is held by `tests/features/staff/our-ai.pg.ts`, and giving a room by `tests/stories/owner.pw.ts`.
 - `tests/journeys/staff/set-up.pw.ts` › `a Lead turns the AI game checker off and on again`
+- While our own data doesn't answer, Set up doesn't say that a report or a new picture still gets through: `tests/stories/set-up.pw.ts`.
 - Set up turns joining, sending games, the AI game checker, the AI's send-backs and its hiding of reported posts off for everyone with a reason, and back on with one more press. Joining, and buying since Slice 9, come back only with a second yes, asked for in Set up and answered there or on the Desk: `tests/features/staff/switches.pg.ts` and `tests/stories/set-up.pw.ts`.
+- The three switches for new posts start off and are the Owner's alone. Each says what it still waits for, and refuses until that is there. Hiding before 28 days are over, or before staff agreed with 48 of the last 50, takes a reason, and turning off the checks turns off the other two: `tests/features/staff/switches.pg.ts` and `tests/stories/set-up.pw.ts`.
 - With joining off, the sign-up card says so, for someone who has their code too. With new games off, nobody sends a game or a new version from Studio, the API, `npx ruken` or an AI tool, and a send that is still fetching files stops too: `tests/features/staff/switches.pg.ts`, `tests/features/gamefiles/pull.pg.ts` and `tests/api/v1-cli.pg.ts`. An unchanged game can still be put back, and a maker can still ask us to look again.
 - Is everything working says how each part of Ruken is by the kind of service that answers, and never a key: `tests/features/staff/ask-rooms.test.ts`.
 

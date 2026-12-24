@@ -1,4 +1,4 @@
-import { send } from "../actions/actions.browser.ts";
+import { send, type Hidden } from "../actions/actions.browser.ts";
 import { startCommand } from "../../lib/machines/command.ts";
 import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
 import type { readReview } from "./rules.ts";
@@ -12,7 +12,7 @@ export { default as ReviewList } from "./ReviewList.svelte";
 export type { ReviewInput };
 export { minimumSeconds } from "./rules.ts";
 
-type Post = { name: string; madeAt: Date; changedAt: Date; hidden: boolean };
+type Post = { name: string; madeAt: Date; changedAt: Date; hidden: Hidden | false };
 export type Review = Post & ReviewInput & {
   id: string; photo: string | null; mine: boolean; fromPlaytest: boolean; playedSeconds: number | null;
   yes: number; no: number; voted: string | null; answer: Post & { words: string } | null;

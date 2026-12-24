@@ -7,4 +7,4 @@
   let { data }: PageProps = $props();
 </script>
 <svelte:head><title>{pickMoneyWords(getWords().locale).tax.title}</title></svelte:head>
-<TaxPage form={data.form} />
+<TaxPage form={data.form} home={data.home} />

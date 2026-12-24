@@ -87,7 +87,7 @@ const state = async (id: string) => {
   const { answer, answeredById, doneAlone } = await db.staffAsk.findUniqueOrThrow({ where: { id } });
   return { answer, answeredById, doneAlone, posted: await db.journalEntry.count({ where: { idempotencyKey: "fix:" + id } }) };
 };
-const done = (who: Who, doneAlone = false) => ({ answer: "yes", answeredById: idOf(who), doneAlone, posted: 1 });
+const done = (who: Who, doneAlone = false) => ({ answer: "yes" as const, answeredById: idOf(who), doneAlone, posted: 1 });
 const waits = { answer: null, answeredById: null, doneAlone: false, posted: 0 };
 const wrongs = async (who: Who) => (await db.rateLimit.findUnique({ where: { key: "staff:code:" + idOf(who) } }))?.count ?? 0;
 const lines = async (who: Who) => (await db.staffRecord.findMany({ where: { actorId: idOf(who), action: { startsWith: "sign_in." }, at: { gte: new Date(started) } } })).map(({ action }) => action).sort();

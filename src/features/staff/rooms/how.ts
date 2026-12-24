@@ -1,13 +1,14 @@
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { empty, fingerprint, keyed } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
+import { mayLockPosts } from "../../looks/looks.ts";
 import { may, ROOMS, type StaffJob, type Tick } from "../jobs.ts";
 import { changedPages, changeHow, pressOnce, stillHere, type HowChange } from "../repository.ts";
 import { HOW_LONGEST, stepsOf, type HowView } from "./how.browser.ts";
 import { refuse, staying } from "./people.ts";
 import type { Access, PressRun } from "./shell.ts";
 
-const { shell: words, how: { first } } = pickStaffWords("en");
+const { shell: words, how: { first, harm } } = pickStaffWords("en");
 /** Each page's address and the room it is about. */
 const PAGES = { "to-check": "games", reports: "reports", held: "held", safety: "safety", "set-up": "set_up" } as const;
 type Slug = keyof typeof PAGES;
@@ -20,13 +21,13 @@ export const pagesFor = ({ job, ticks }: { job: StaffJob; ticks: readonly Tick[]
   SLUGS.filter(slug => may(job, ticks, ROOMS[PAGES[slug]])).map(slug => ({ slug, title: first[PAGES[slug]].title }));
 
 /** Every page, opened at the one that was asked for, or at the first about a room of this person's. */
-export async function howRoom({ staff }: Access, asked?: string): Promise<HowView> {
+export async function howRoom({ staff, looks }: Access, asked?: string): Promise<HowView> {
   if (asked !== undefined && !isPage(asked)) throw new GameError("", 404);
   const rows = await changedPages(), mayChange = may(staff.job, staff.ticks, "handbook");
   return {
     open: asked ?? pagesFor(staff)[0]?.slug ?? SLUGS[0]!, mayChange, mayDecide: may(staff.job, staff.ticks, "owner"),
     pages: SLUGS.map(slug => {
-      const { title, steps } = first[PAGES[slug]], row = rows.find(one => one.slug === slug);
+      const { title, steps: always } = first[PAGES[slug]], steps = slug === "held" ? [...always, ...harm[mayLockPosts(looks) ? "open" : "closed"]] : always, row = rows.find(one => one.slug === slug);
       return { slug, title, body: row?.body ?? steps.join("\n"), changed: row ? { at: row.changedAt.toISOString(), by: row.by } : null,
         suggestion: mayChange && row?.suggestion || null };
     }),

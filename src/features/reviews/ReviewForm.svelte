@@ -38,7 +38,8 @@
       text = draft.words ?? "";
     }
     return () => {
-      if (key && !saved) drafts.set(key, { stars, tellAFriend, showsPlayed, words: text });
+      // Its words aren't here while it is hidden, so there is nothing to keep, and they are there again once it shows.
+      if (key && !saved && !mine?.hidden) drafts.set(key, { stars, tellAFriend, showsPlayed, words: text });
     };
   });
   function submit(remove = false) {
@@ -58,7 +59,8 @@
   {#if !embedded}<h2>{mine ? w.change : w.write}</h2>{/if}
   {#if data.maker || wait > 0}<p>{data.maker ? w.makerNote : w.wait(wait)}</p>
   {:else}
-    {#if mine?.hidden}<p>{w.takenDown}</p>{#await loadLookAgain() then LookAgain}<LookAgain kind="review" id={mine.id} />{/await}
+    {#if mine?.hidden === "checking"}<p>{words.common.checking}</p>
+    {:else if mine?.hidden}<p>{w.takenDown}</p>{#await loadLookAgain() then LookAgain}<LookAgain kind="review" id={mine.id} />{/await}
     {:else}
       <div inert={busy}>
         <b>{w.how}</b>

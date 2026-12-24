@@ -12,11 +12,13 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
+  import FlaggedPosts from "./FlaggedPosts.svelte";
   import HeldCard from "./HeldCard.svelte";
   import HiddenPosts from "./HiddenPosts.svelte";
   import ReasonCard from "./ReasonCard.svelte";
-  import type { HeldQueue, HeldRow, HeldShow } from "./rooms/held.browser.ts";
+  import type { HeldQueue, HeldRow, HeldShow, OnPostAsk, PostAsk } from "./rooms/held.browser.ts";
   import StaffPage from "./StaffPage.svelte";
+  import { harmOfPost } from "./views.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Phase = "loading" | "ready" | "empty" | "failed" | "more" | "more-failed";
@@ -26,9 +28,9 @@
   type Ask = { go: Go; rows: HeldRow[]; bar: boolean };
   let { view, onback, sample }: {
     view: HeldQueue; onback?: () => void;
-    sample?: { phase?: Phase; ask?: Go; picked?: number; clear?: boolean; results?: Result[]; said?: string };
+    sample?: { phase?: Phase; ask?: Go; picked?: number; clear?: boolean; results?: Result[]; said?: string; post?: PostAsk };
   } = $props();
-  const { held: w, queue, shell, secondYes, failed: unsure } = pickStaffWords(getWords().locale);
+  const { held: w, queue, shell, secondYes, failed: unsure, down, reason: whyDown, reasons } = pickStaffWords(getWords().locale);
   const shows = [
     { value: "everything", label: w.filters.everything }, { value: "pictures", label: w.filters.pictures }, { value: "links", label: w.filters.links },
     { value: "posts", label: w.filters.posts },
@@ -37,7 +39,21 @@
 
   const harmOf = ({ kind }: HeldRow) => kind !== "link" ? w.harm.card : view.owner ? w.harm.linkOwner : w.harm.link;
   const start = untrack(() => ({ view, sample }));
-  let posts = $state.raw(start.view.posts);
+  /** The posts that wait, over the pictures and links. */
+  let top = $state.raw<Pick<HeldQueue, "posts" | "flagged">>(start.view);
+  const flags = $derived(top.flagged.posts.length + top.flagged.floods.length), onTop = $derived(top.posts.length + flags > 0);
+  /** A post that is taken down or locked asks first, on a card over the whole page, and is answered here. */
+  let postAsk = $state.raw<{ about: PostAsk; answer: (reason: string | null) => void } | undefined>(start.sample?.post && { about: start.sample.post, answer: () => {} });
+  let why = $state(start.sample?.post && "why" in start.sample.post ? start.sample.post.why : "");
+  const onask: OnPostAsk = (about, answer) => {
+    if ("why" in about) why = about.why;
+    postAsk = { about, answer };
+  };
+  function answerPost(reason: string | null) {
+    const answer = postAsk?.answer;
+    postAsk = undefined;
+    answer?.(reason);
+  }
   let { rows, next, now } = $state(start.view), show = $state<string>(start.view.show);
   let phase = $state<Phase>(start.sample?.phase ?? (start.view.rows.length ? "ready" : "empty"));
   let picked = $state(start.view.rows.slice(0, start.sample?.picked ?? 0).map(({ id }) => id));
@@ -81,7 +97,7 @@
       // One decided since this was read, or while it was on its way, isn't waiting any more.
       const waits = page.rows.filter(({ id }) => results[id] !== "done" && !(more && rows.some(row => row.id === id)));
       rows = more ? [...rows, ...waits] : waits;
-      if (!more) posts = page.posts;
+      if (!more) top = page;
       ({ next, now } = page);
       if (!rows.length && next) return await load(true);
       phase = rows.length ? "ready" : "empty";
@@ -152,13 +168,16 @@
   }
 </script>
 
-<StaffPage title={w.title} room="held" back="/staff/desk" phase={phase === "empty" && posts.length ? "ready" : phase} {onback} blocked={!!ask}>
+<StaffPage title={w.title} room="held" back="/staff/desk" phase={phase === "empty" && onTop ? "ready" : phase} {onback} blocked={!!ask || !!postAsk}>
   <Chips label={w.title} chips={shows} bind:value={() => [show], ([value]) => { if (value) show = value; }} onpick={() => load()} />
   <div class="list" tabindex="-1" bind:this={list} onfocusin={clearOfBar} style:--bar-height={cards.length ? `${barHeight / 16}rem` : undefined}>
-    {#if posts.length && phase !== "loading" && phase !== "failed"}<HiddenPosts {posts} {now} />{/if}
+    {#if phase !== "loading" && phase !== "failed"}
+      {#if top.posts.length}<HiddenPosts posts={top.posts} {now} owner={view.owner} locks={view.locks} {onask} />{/if}
+      {#if flags}<FlaggedPosts flagged={top.flagged} {now} owner={view.owner} locks={view.locks} {onask} />{/if}
+    {/if}
     {#if phase === "loading"}<Skeleton />
     {:else if phase === "failed"}<FailedState onretry={() => load()} />
-    {:else if phase === "empty" && posts.length}<!-- The posts above are what waits. -->
+    {:else if phase === "empty" && onTop}<!-- The posts above are what waits. -->
     {:else if phase === "empty"}<EmptyState icon="check" title={queue.done} line={show === "everything" || show === "posts" ? w.none : undefined} />
     {:else}
       <p class="line">{w.line}</p>
@@ -193,6 +212,13 @@
     go={go === "lock" ? w.lockYes : go === "show" ? many ? w.showAll : w.show : many ? w.keepAll : w.keep}
     reasons={go !== "keep-out" ? undefined : Object.entries(w.reasons).map(([value, title]) => ({ value, title }))
       .filter(({ value }) => value !== "unsafe" || links)} />
+{/if}
+{#if postAsk}
+  {#if "lock" in postAsk.about}
+    <ReasonCard title={w.locking} lines={[postAsk.about.lock, w.lockPost, view.owner ? w.lockNextOwner : w.lockNext]} go={w.lockYes} onpick={answerPost} onclose={() => answerPost(null)} />
+  {:else}
+    <ReasonCard title={whyDown} lines={[w.flags.tell]} warning={view.locks ? w.harm.post : harmOfPost(w.harm, view)} go={down} reasons={Object.entries(reasons).map(([value, title]) => ({ value, title }))} bind:reason={why} onpick={answerPost} onclose={() => answerPost(null)} />
+  {/if}
 {/if}
 {#key toast}{#if toast}<Toast message={toast.message} kind={toast.kind} place={cards.length ? "top" : "bottom"} onretry={toast.retry} stays={!!start.sample?.said} />{/if}{/key}
 

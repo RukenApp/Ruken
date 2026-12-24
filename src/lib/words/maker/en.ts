@@ -270,7 +270,7 @@ export const words = {
   social: {
     reviews: "Reviews", reviewsHint: "Answer your players", noReviews: "No reviews yet.",
     talks: "Talks", talksHint: "Join the conversation", noTalks: "No talks yet.",
-    answer: "Answer", change: "Change my answer", label: "Your answer", send: "Post answer", save: "Save changes",
+    answer: "Answer", change: "Change my answer", label: "Your answer", mine: (said: string) => `Your answer: ${said}`, send: "Post answer", save: "Save changes",
     cancel: "Cancel", report: "Report", takenDown: "Ruken took this down.", maker: "Maker",
     pin: "Pin it", unpin: "Unpin", close: "Close it", reopen: "Open it again", more: "Show more",
   },

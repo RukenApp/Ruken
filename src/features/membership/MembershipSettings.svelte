@@ -90,7 +90,14 @@
     await tick();
     giveFocus(said);
   }
+
+  /** The answer can come between the two clicks of a double one. The second must not take the focus from the words. */
+  function keepSaid(event: MouseEvent) {
+    if (event.detail > 1 && said && document.activeElement === said) event.preventDefault();
+  }
 </script>
+
+<svelte:window onmousedown={keepSaid} />
 
 <!-- Once the money was asked for, this button can't promise to keep anything. It only goes back. -->
 {#snippet keep(variant: "main" | "quiet")}

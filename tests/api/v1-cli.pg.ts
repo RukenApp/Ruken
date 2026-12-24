@@ -19,6 +19,7 @@ import { COVERED_SINCE } from "../../src/features/kit/kit.ts";
 import { MemoryFileStore } from "../support/memory-file-store.ts";
 import { TestClock } from "../support/test-clock.ts";
 import { createFakeLinkChecker } from "../../src/lib/server/link-check.ts";
+import { createOffLooker } from "../../src/lib/server/looker.ts";
 import { createFakePictureChecker } from "../../src/lib/server/picture-check.ts";
 import { holdingPictures } from "../support/holding-pictures.ts";
 import { chunk, PLACE, pngFile } from "../support/picture-files.ts";
@@ -87,7 +88,7 @@ const root = {
   opensAt: null,
   auth: { production: false, secret: "test-secret", baseURL: "http://localhost" },
   files: new MemoryFileStore(), jobs: { secret: "example" },
-  pictures: createFakePictureChecker(), links: createFakeLinkChecker(),
+  pictures: createFakePictureChecker(), links: createFakeLinkChecker(), looker: createOffLooker(),
   play: { siteOrigin: "https://example.test", gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
   runInBackground: (task: () => Promise<void>) => tasks.push(task),
   placeOf: () => ({ city: null, country: null }),

@@ -16,8 +16,8 @@
   import SureCard from "./SureCard.svelte";
   import "../studio.css";
 
-  let { visit = (path: string) => location.assign(path), reload = invalidateAll, form, sample }: {
-    visit?: (path: string) => void; reload?: () => Promise<void>;
+  let { visit = (path: string) => location.assign(path), reload = invalidateAll, home = HOME, form, sample }: {
+    visit?: (path: string) => void; reload?: () => Promise<void>; /** Where it goes back to. Money doesn't open for everyone who can be paid. */ home?: typeof HOME | "/studio";
     form: TaxForm;
     /** For the catalogue: a done form that they change, the form that is open, what the last press was answered, and that a change of it may not have been sent. */ sample?: { change?: boolean; url?: string; said?: Said; kept?: boolean };
   } = $props();
@@ -90,13 +90,13 @@
 </script>
 
 <section class="studio rk-solid" data-tax={step} data-state={busy ? "busy" : problem ? "failed" : "ready"}>
-  <a href={resolve(HOME)}><Icon name="back" />{w.back}</a>
+  <a href={resolve(home)}><Icon name="back" />{home === HOME ? w.back : w.studio}</a>
   <div class="group">
     <h1 bind:this={heading} tabindex="-1">{step === "done" ? tax.done : tax.title}</h1>
     {#if step !== "young"}<p class="hint">{step === "done" ? tax.doneLine : tax.line}</p>{/if}
   </div>
   {#if step === "form"}
-    <FormFrame {url} title={tax.form} close={w.add.close} ondone={shut} onclose={shut} ondown={() => { url = ""; said = { outcome: "down" }; }} />
+    <FormFrame {url} title={tax.form} ondone={shut} onclose={shut} ondown={() => { url = ""; said = { outcome: "down" }; }} />
   {:else if step === "young"}
     <div class="panel group">
       <h2>{w.pay["under-18"].title}</h2>

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from "bu
 import { GAMES, MEMBERS, seed, STAFF_PEOPLE } from "../../../scripts/seed-preview.ts";
 import { caseForStaff, reported } from "../../../src/features/gethelp/repository.ts";
 import type { RecordLine } from "../../../src/features/record/record.ts";
-import { gamesOf, hiddenPosts, judgedThings, openAppeals, thingsOf } from "../../../src/features/staff/repository.ts";
+import { flagged, gamesOf, hiddenPosts, judgedThings, openAppeals, thingsOf } from "../../../src/features/staff/repository.ts";
 import { postCase, reportedTalks, whosePosts } from "../../../src/features/talks/repository.ts";
 import { databasePerRequest, type PrismaClient } from "../../../src/lib/server/db.ts";
 import { betweenReads } from "../../support/between-reads.ts";
@@ -33,12 +33,12 @@ const about = (subjectKind: Kind, id: string) => ({ subjectKind, subjectId: id }
 const line = (kind: Kind, id: string) => ({ ...about(kind, id), id, at: new Date().toISOString() }) as RecordLine;
 const looks = (kind: "reply" | "answer") => () => openAppeals([kind], { id: lead, owner: false });
 
-/** Something a member wrote, open to staff in the way each read looks for it: reported, hidden by the AI, or hidden by a person and asked about. */
-type State = "reported" | "by the AI" | "by a person";
+/** Something a member wrote, open to staff in the way each read looks for it: reported, still up while the AI isn't sure, hidden by the AI, or hidden by a person and asked about. */
+type State = "reported" | "not sure" | "by the AI" | "by a person";
 async function written(kind: Kind, state: State) {
   const id = "gone" + number++, words = "Words of " + id, hiddenById = state === "by a person" ? "seed-staff-one" : null;
-  const hidden = state === "reported" ? {} : { hiddenAt: at, hiddenReason: "other" as const, hiddenById };
-  const reports = { create: { userId: reporter.id, reason: "other" as const, ...dates } };
+  const hidden = state === "reported" || state === "not sure" ? {} : { hiddenAt: at, hiddenReason: "other" as const, hiddenById };
+  const reports = { create: state === "not sure" ? [] : [{ userId: reporter.id, reason: "other" as const, ...dates }] };
   const post = { id, userId: writer.id, words, madeAt: at, ...hidden, reports };
   let remove: () => Promise<unknown>;
   if (kind === "reply") {
@@ -55,12 +55,14 @@ async function written(kind: Kind, state: State) {
     remove = () => db.playerReview.delete({ where: { id } });
   }
   if (state === "by the AI") await db.heldPost.create({ data: { kind: kind as "reply", postId: id, aiCallId: "call-" + id, hiddenAt: at } });
+  if (state === "not sure") await db.aiFlag.create({ data: { kind, thingId: id, personId: writer.id, reason: "other", wouldHide: false, at } });
   if (state === "by a person") await db.appeal.create({ data: { userId: writer.id, subjectKind: kind, subjectId: id + "." + at.getTime(), words: "Please look.", askedAt: at, firstCallById: hiddenById } });
   return { id, remove };
 }
 
 const READS: { page: string; kind: Kind; state?: State; read: (id: string) => Promise<unknown> }[] = [
   { page: "Held's hidden posts", kind: "reply", state: "by the AI", read: hiddenPosts },
+  { page: "Held's posts the AI isn't sure about", kind: "reply", state: "not sure", read: flagged },
   { page: "who a post is about", kind: "reply", read: id => whosePosts([{ kind: "reply", id }]) },
   { page: "Reports' list of talk posts", kind: "reply", read: () => reportedTalks(lead) },
   { page: "a reported reply", kind: "reply", read: replyId => postCase(lead, { replyId }) },

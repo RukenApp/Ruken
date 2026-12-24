@@ -101,7 +101,7 @@ it("serializes likes and replies, flattens grandchildren and recounts through a 
   expect(await moderatePost(repo, staff, key(), { replyId }, { ...decision, version }, press)).toEqual({ result: { hidden: true } });
   expect(await reportedTalks(staff.userId)).toEqual([]);
   expect(await db().talkReport.count()).toBe(0);
-  expect((await repliesOf(two, talkId))?.replies).toMatchObject([{ hidden: true, children: [] }]);
+  expect((await repliesOf(two, talkId))?.replies).toMatchObject([{ hidden: "down", children: [] }]);
   expect((await repliesOf(one, talkId))?.replies).toEqual([]);
   expect(await editReply(repo, one, key(), child, "Changed")).toBe(404);
   expect(await reportPost(repo, maker, key(), { replyId: child }, report)).toBe(404);
@@ -169,14 +169,14 @@ it("withdraws reports, leaves a talk up, then removes the whole thread and its c
   expect(await moderatePost(repo, staff, key(), post, { action: "take-down", reason: "other", version }, press))
     .toEqual({ result: { hidden: true } });
   expect(await thread(null, id)).toBeNull();
-  expect(await thread(one, id)).toMatchObject({ hidden: true, replyCount: 0 });
+  expect(await thread(one, id)).toMatchObject({ hidden: "down", replyCount: 0 });
   // Its writer finds it in the list, to ask us to look again. Nobody else does, and the maker's own list never has it.
   const listed = async (read: typeof talksOf, viewer: Parameters<typeof talksOf>[0], sort: Parameters<typeof talksOf>[2] = "newest") => {
     const { total, talks } = (await read(viewer, game.slug, sort))!;
     return { total, found: talks.find(talk => talk.id === id) };
   };
   const mine = await listed(talksOf, one), others = await listed(talksOf, null);
-  expect(mine.found).toMatchObject({ hidden: true, mine: true, replyCount: 0, lastReplyAt: null });
+  expect(mine.found).toMatchObject({ hidden: "down", mine: true, replyCount: 0, lastReplyAt: null });
   for (const { found } of [others, await listed(talksOf, two), await listed(talksOf, maker), await listed(makerTalks, maker)]) expect(found).toBeUndefined();
   expect(await repliesOf(maker, id)).toBeNull();
   expect(await db().talkReport.count({ where: { OR: [post, { replyId: branch }] } })).toBe(0);

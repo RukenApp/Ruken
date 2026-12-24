@@ -2,15 +2,15 @@ import { createHmac } from "node:crypto";
 import type { Viewer } from "./ports.ts";
 import { sessionDetails } from "./session-label.ts";
 import { hashNumber } from "./phone.ts";
-import { isSignInPaused, SIGN_IN_FAILURE_LIMIT, SIGN_IN_PAUSE_MS, SIGN_IN_WINDOW_MS } from "./sign-in-guard.ts";
+import { isSignInPaused, SIGN_IN_FAILURE_LIMIT, SIGN_IN_KEPT_MS, SIGN_IN_PAUSE_MS, SIGN_IN_WINDOW_MS } from "./sign-in-guard.ts";
 import type { ComputerDeps, AnswerResult } from "./computer-keys.ts";
 import type { PendingSignUp } from "./pending-sign-up.ts";
 import type { ParentPage, ParentChoice } from "./parent-asks.ts";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { prisma, type PrismaClient } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
-import type { Clock } from "../../lib/clock.ts";
-import { aboutAccount, appendRecord, everNamed, tell, type Press } from "../record/record.ts";
+import { systemClock, type Clock } from "../../lib/clock.ts";
+import { aboutAccount, appendRecord, everNamed, tell, wakeLooks, type Press } from "../record/record.ts";
 import { ageBand, hasTurned, isAdultOn } from "./age.ts";
 import type { AgeResult } from "./age-check.ts";
 import { countryOf, minAgeIn } from "./countries.ts";
@@ -101,12 +101,14 @@ export function repository(db: AccountDatabase, clock: Clock) {
         return await db.$transaction(async tx => {
           // A ban holds this row until it has kept the number that is on it and ended the session asked for below.
           await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${viewer.userId} FOR UPDATE`;
-          return !!(await tx.user.updateMany({
+          const { count } = await tx.user.updateMany({
             where: { id: viewer.userId, phoneNumber: old, status: "active",
               accounts: { some: { providerId: "credential", password: hash } },
               sessions: { some: { id: viewer.sessionId, expiresAt: { gt: now } } } },
             data: { phoneNumber, phoneNumberVerified: true, phoneConfirmedAt: now },
-          })).count;
+          });
+          if (count) await tx.countryWaitlist.deleteMany({ where: { phoneNumber: old } });
+          return count > 0;
         });
       } catch (error) {
         if (isUniqueViolation(error)) return false;
@@ -370,7 +372,7 @@ export async function recordWrongPassword(
       pausedUntil: null,
       failures: { gte: SIGN_IN_FAILURE_LIMIT },
     },
-    data: { pausedUntil: new Date(now + SIGN_IN_PAUSE_MS) },
+    data: { pausedUntil: new Date(now + SIGN_IN_PAUSE_MS), updatedAt: new Date(now) },
   });
   return { pauseStarted: count > 0 };
 }
@@ -395,10 +397,36 @@ export async function releaseSignInAttempt(guards: SignInGuards, number: string)
 
 /** Forgets the guesses for this number and lifts any pause: after a correct password, and after a password reset. */
 export async function clearSignInFailures(
-  guards: Pick<SignInGuards, "db" | "secret">,
+  guards: { db: Pick<AccountDatabase, "signInGuard">; secret: string },
   number: string,
 ): Promise<void> {
   await guards.db.signInGuard.deleteMany({ where: { numberHash: hashNumber(number, guards.secret) } });
+}
+
+/**
+ * Forgets every number whose last guess was a day ago or more. Its window and any pause, an hour each, ended long before, so
+ * the next guess would have started a new count anyway. The delete looks at each row again under its lock, so a guess at the
+ * same moment is never lost.
+ */
+export async function forgetOldSignInTries(db: AccountDatabase = database(), clock: Clock = systemClock): Promise<void> {
+  await db.signInGuard.deleteMany({ where: { updatedAt: { lte: new Date(clock.epochMs() - SIGN_IN_KEPT_MS) } } });
+}
+
+/** A number that waits for one text, when Ruken opens in that country. */
+export interface CountryWaiting { countryCode: string; phoneNumber: string }
+
+/** Takes the one text a number was promised, so nothing else sends it. False when the number isn't waiting for it. */
+export async function claimOpeningText(db: AccountDatabase, waiting: CountryWaiting, now: Date): Promise<boolean> {
+  return (await db.countryWaitlist.updateMany({ where: { ...waiting, notifiedAt: null }, data: { notifiedAt: now } })).count === 1;
+}
+
+/** Puts back a text that surely didn't go. */
+export async function returnOpeningText(db: AccountDatabase, waiting: CountryWaiting): Promise<void> {
+  await db.countryWaitlist.updateMany({ where: waiting, data: { notifiedAt: null } });
+}
+
+export async function forgetWaiting(db: AccountDatabase, waiting: CountryWaiting): Promise<void> {
+  await db.countryWaitlist.deleteMany({ where: waiting });
 }
 
 export function storePending(db: AccountDatabase, numberHash: string, browserHash: string, expiresAt: Date,
@@ -428,6 +456,8 @@ async function forgetCodes(tx: Prisma.TransactionClient, person: { userId: strin
   if (phoneNumber !== null) {
     kept.push({ identifier: phoneNumber }, { identifier: `${phoneNumber}-request-password-reset` });
     await dropPending(tx, hashNumber(phoneNumber, secret));
+    await clearSignInFailures({ db: tx, secret }, phoneNumber);
+    await tx.countryWaitlist.deleteMany({ where: { phoneNumber } });
   }
   await tx.verification.deleteMany({ where: { OR: kept } });
 }
@@ -924,6 +954,7 @@ export function cancelDeletion(prisma: AccountDatabase, userId: string, now: Dat
     if (cancelled.count === 0) return false;
     await tx.user.update({ where: { id: userId }, data: { status: "active" } });
     await recountPostsOf(tx, await lockPostsOf(tx, userId));
+    await wakeLooks(tx, userId, now);
     return true;
   });
 }
@@ -931,7 +962,7 @@ export function cancelDeletion(prisma: AccountDatabase, userId: string, now: Dat
 export function dueDeletions(prisma: AccountDatabase, now: Date) {
   return prisma.deletionRequest.findMany({
     where: { cancelledAt: null, purgedAt: null, purgeAfter: { lte: now } },
-    select: { id: true, userId: true },
+    select: { id: true, userId: true, requestedAt: true },
   });
 }
 
@@ -1036,15 +1067,18 @@ export async function accountFiles(prisma: AccountDatabase, userId: string) {
 
 /** Someone's money moved after the purge first asked about it. */
 class MoneyMoved extends Error {}
+/** Undoes a purge: something they wrote could be harm to a child, and the Owner has no case about it yet. */
+class HarmWaits extends Error {}
 
 /**
+ * Finishes one deletion. Answers false when another run claimed it first, or if `closeMoney` says they have to wait for money after all, and "waits" on
+ * `HarmWaits`: the hourly job opens that case, and the next run goes on. Neither keeps anything. Someone who waits for both answers false.
  * `cleared` is the removed games `leaveGames` answered, whose files are gone. It throws, and keeps nothing, if another game is off Ruken by now.
- * It answers false, and keeps nothing either, if `closeMoney` says they have to wait for money after all.
  */
 export function finishDeletion(
   prisma: AccountDatabase, id: string, userId: string, now: Date, secret: string, cleared: readonly string[],
   closeMoney: (tx: AccountTx, userId: string) => Promise<boolean>,
-) {
+): Promise<boolean | "waits"> {
   const removed = removedGames(userId);
   return prisma.$transaction(async (tx) => {
     const claimed = await tx.deletionRequest.updateMany({
@@ -1080,7 +1114,8 @@ export function finishDeletion(
     await tx.moderationNotice.deleteMany({ where: { userId } });
     await tx.appeal.deleteMany({ where: { userId } });
     await tx.mediaCheck.deleteMany({ where: { ownerId: userId } });
-    await tx.aiLook.deleteMany({ where: { personId: userId } });
+    await tx.$executeRaw`DELETE FROM "AiLook" WHERE "personId" = ${userId} AND ("scores" -> 'harm') IS NULL`;
+    if (await tx.aiLook.count({ where: { personId: userId } })) throw new HarmWaits();
     await tx.aiFlag.deleteMany({ where: { personId: userId } });
     await tx.pageTakedown.deleteMany({ where: { pageUserId: userId } });
     await tx.accountHold.deleteMany({ where: { userId } });
@@ -1189,6 +1224,7 @@ export function finishDeletion(
     // A month that goes final holds the ledger for a while.
   }, { maxWait: 10_000, timeout: 60_000 }).catch((error: unknown) => {
     if (error instanceof MoneyMoved) return false;
+    if (error instanceof HarmWaits) return "waits" as const;
     throw error;
   });
 }

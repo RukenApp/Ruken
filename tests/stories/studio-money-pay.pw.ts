@@ -1,6 +1,7 @@
 // How someone is paid, where the catalogue test cannot see: one main action a screen, a whole wallet at every size, and what each answer leads to.
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { PAD, plugInPad, pressPad } from "../support/pad.ts";
 import { LAYOUTS } from "../support/phone.ts";
 import { checkAxe } from "../journeys/inbox/check-page.ts";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
@@ -10,7 +11,7 @@ const stories = Object.values(entries).filter(entry => entry.title === "Studio/H
 const WALLET = "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed";
 /** The main button of each story. One where only a form is open has none, nor has one where someone under 18 can only wait, nor a tax form that is done. */
 const MAIN: Record<string, string> = {
-  "paid to a bank": "Save", "paid to a bank, a large amount": "Save", "paid to a bank, with no day that is sure": "Save", "paid to a wallet, with a payday that is set": "Save", "paid, picking the other one": "Save", "paid, picking a wallet with none added": "Add a wallet",
+  "paid to a bank": "Save", "paid to a bank, a large amount": "Save", "paid to a bank, with no day that is sure": "Save", "paid to a bank, where Money doesn't open": "Save", "paid to a wallet, with a payday that is set": "Save", "paid, picking the other one": "Save", "paid, picking a wallet with none added": "Add a wallet",
   "paid, nothing added yet": "Add a bank", "paid, the bank said no": "Try this bank again", "paid, the wallet said no": "Try this wallet again", "paid, is this wallet yours": "Yes, that's mine", "paid, is their first wallet theirs": "Yes, that's mine",
   "paid, picking the bank while a wallet is asked about": "Save", "paid, under 18 with a wallet": "Save", "paid, signed out": "Sign in",
   "paid, never checked": "Open the form", "paid, being checked": "Save", "paid, the check failed": "Try again", "paid, the check can't be asked about yet": "Try again", "paid, no tax form yet": "Fill it in", "paid, the tax form needs fixing": "Fix it", "paid, it didn't save": "Try again", "paid, saved": "Save",
@@ -59,6 +60,11 @@ for (const story of stories)
 test("names the next pay's day only with its amount, as Money does", async ({ page }) => {
   await open(page, "paid to a bank");
   await expect(page.locator(".studio")).toContainText(/Your next pay\s*January 15\s*\$353\.04 in your bank/);
+  // Someone who shares nobody's money any more still has a bank to add, and no page called Money.
+  for (const [story, back, path] of [["paid to a bank", "Back to Money", "/studio/money"], ["paid to a bank, where Money doesn't open", "Back to Studio", "/studio"]] as const) {
+    await open(page, story);
+    await expect(page.getByRole("link", { name: back, exact: true })).toHaveAttribute("href", path);
+  }
   await open(page, "paid to a bank, with no day that is sure");
   await expect(page.locator(".studio")).toContainText("Cash to your bank, ending 4410");
   await expect(page.locator(".studio")).not.toContainText(/Your next pay|January/);
@@ -99,6 +105,21 @@ test("asks for the password before Coinflow's form opens, and goes back to it wh
   await expect(way(page)).toHaveAttribute("data-pay-way", "pick");
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   expect(sent).toHaveLength(3);
+});
+
+test("says that a gamepad can't be used in Coinflow's form, and brings whoever is in it out with B before B closes it", async ({ page }) => {
+  await plugInPad(page);
+  await page.setViewportSize(LAYOUTS.sideways.viewport);
+  await open(page, "add, the form");
+  const line = page.getByText("You can't use a gamepad in this form. Use touch, a mouse or a keyboard.");
+  await expect(line).toBeHidden();
+  await page.getByTitle("Coinflow's form for your bank").focus();
+  await pressPad(page, PAD.b);
+  await expect(button(page, "Close the form")).toBeFocused();
+  await expect(line).toBeVisible();
+  await expect(way(page)).toHaveAttribute("data-pay-way", "form");
+  await pressPad(page, PAD.b);
+  await expect(way(page)).toHaveAttribute("data-pay-way", "pick");
 });
 
 test("says that a bank isn't saved yet when Coinflow can't be asked about a finished form, and asks again", async ({ page }) => {

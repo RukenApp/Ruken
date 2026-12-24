@@ -3,7 +3,7 @@
   import { onDestroy, onMount, untrack } from "svelte";
   import { send, taste, type Direction, type TasteKind } from "../actions/actions.browser.ts";
   import { startCommand } from "../../lib/machines/command.ts";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { waitOrLeave } from "../../lib/machines/budget.ts";
   import { pickActionWords } from "../../lib/words/actions/index.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import Card from "../../lib/ui/Card.svelte";
@@ -38,7 +38,7 @@
     phase = "loading";
     try {
       const response = await fetch("/api/games/" + game.slug + "/taste", {
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(WAIT_BUDGET_MS)]),
+        signal: waitOrLeave(controller.signal),
       });
       if (!response.ok) throw new Error();
       rows = (await response.json()).rows;

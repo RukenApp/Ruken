@@ -4,7 +4,7 @@ import { purgeDueAccounts, requestDeletion } from "../../../src/features/account
 import { leavers } from "../../../src/features/money/store/leaving.ts";
 import { clearCases, settleCases } from "../../../src/features/childsafety/childsafety.ts";
 import { clearCase, settleCase } from "../../../src/features/childsafety/repository.ts";
-import { decidePage, pageEditor, returnLocked } from "../../../src/features/profiles/profiles.ts";
+import { decidePage, lockPicture, pageEditor, returnLocked } from "../../../src/features/profiles/profiles.ts";
 import { editorRepository, forgetPictures, lockMedia, mediaAccess as accessByCheck } from "../../../src/features/profiles/repository.ts";
 import type { StaffJob } from "../../../src/features/record/record.ts";
 import type { CaseList, CaseView, PutUp } from "../../../src/features/staff/rooms/child-safety.browser.ts";
@@ -59,7 +59,7 @@ async function inside(work: () => Promise<void>) {
   if (failed) throw failed;
 }
 const locals = (staff: Staff | null, userId: string | null = staff?.userId ?? "leo") => ({
-  root: { files, play: {}, auth: {}, ai: { decisions: createOffDecisions(), writer: createOffWriter() }, jobs: { secret: "a-secret-for-the-jobs" } }, viewer: userId && { userId, name: "Name of " + userId, ageBand: "adult", isStaff: !!staff },
+  root: { files, looks: { postLockSince: null }, play: {}, auth: {}, ai: { decisions: createOffDecisions(), writer: createOffWriter() }, jobs: { secret: "a-secret-for-the-jobs" } }, viewer: userId && { userId, name: "Name of " + userId, ageBand: "adult", isStaff: !!staff },
   staff: staff && { ...staff, firstWeek: false, solo: false, sessionId: staff.userId + "-staff" } });
 function thrown(cause: { status?: number }) {
   if (!cause.status) throw cause;
@@ -87,6 +87,8 @@ const hourly = async () => {
   expect(said.status).toBe(200);
 };
 const caseOf = (id: string) => db.childSafetyCase.findUniqueOrThrow({ where: { id } });
+/** The Owner opens the picture, as they have to before they can say that it isn't harm. */
+const looked = async (id: string) => expect((await press(answer, ava, id, { do: "show" })).status).toBe(200);
 const wrongCall = async (id: string, body: object = notHarm) => (await press(answer, ava, id, body)).status;
 const report = async (id: string, number = "123456789") => (await press(answer, ava, id, { do: "report", number })).status;
 /**
@@ -158,10 +160,13 @@ async function waiting(kind: "photo" | "banner" = "photo", more: { state?: "chec
   await db.mediaCheck.create({ data: { id, ownerId, kind, key, state, at, why: "slow", aiCallId } });
   return { id, key };
 }
+/** A picture that was locked in Held, and that the Owner has opened. */
 async function locked(kind: "photo" | "banner" = "photo", by = rae) {
   const check = await waiting(kind);
   expect(await held(by, check.id, lock)).toBe(204);
-  return { ...check, row: await db.childSafetyCase.findFirstOrThrow({ where: { subjectId: check.id, notHarmAt: null } }) };
+  const row = await db.childSafetyCase.findFirstOrThrow({ where: { subjectId: check.id, notHarmAt: null } });
+  await looked(row.id);
+  return { ...check, row };
 }
 const bytesAt = async (key: string) => { const found = await files.get(key); return found && [...new Uint8Array(await new Response(found.body).arrayBuffer())]; };
 const lines = async (action: string) => (await db.staffRecord.findMany({ where: { action }, orderBy: { at: "asc" }, omit: { id: true, at: true } }));
@@ -262,8 +267,8 @@ it("locks a picture or a banner for everyone who may decide, tells nobody, and c
   expect(await waits()).toEqual([]);
 });
 
-it("locks a picture that is up, checked or not, and takes it off the page in the same moment", async () => {
-  for (const by of [rae, lena, ava]) for (const kind of ["photo", "banner"] as const) for (const checked of [true, false]) {
+for (const by of [rae, lena, ava]) for (const kind of ["photo", "banner"] as const) for (const checked of [true, false])
+  it(`locks a ${checked ? "checked" : "new"} ${kind} that is up for the ${by.job}, and takes it off the page in the same moment`, async () => {
     const { id, key, seen } = await up(kind, checked), room = by === rae ? "reports" : "find";
     expect(await serves(key)).toEqual([200, 206]);
     // Its file hasn't moved yet, so only the transaction itself has shut it.
@@ -284,14 +289,14 @@ it("locks a picture that is up, checked or not, and takes it off the page in the
     expect(await bytesAt(row.lockedKey)).toEqual([...plain]);
     // A second press finds it gone, and a wrong call goes back to Held, not to the page.
     expect(await lockSeen(by, seen)).toBe(409);
+    await looked(row.id);
     expect(await (await press(answer, ava, row.id, notHarm)).json()).toEqual({ result: "back" });
     expect([await waits(), (await page()).photoKey]).toEqual([[row.subjectId], null]);
     expect(await held(rae, row.subjectId, letShow)).toBe(204);
     expect(await serves(key)).toEqual([200, 206]);
     await editor()[kind](null);
-  }
-  expect(await db.moderationNotice.count({ where: { kind: { not: "picture_back" } } })).toBe(0);
-});
+    expect(await db.moderationNotice.count({ where: { kind: { not: "picture_back" } } })).toBe(0);
+  });
 
 it("locks only the picture that was seen, for someone who may decide, and never their own", async () => {
   const { key, seen } = await up(), mine = await up("banner", true, "rae");
@@ -422,7 +427,7 @@ it("changes nothing when it can't be locked", async () => {
 
 it("serves nobody the old key, the new key or the case, and only the Owner the picture", async () => {
   for (const kind of ["photo", "banner"] as const) {
-    const { key, row } = await locked(kind);
+    const { key, row } = await locked(kind), before = (await lines("child_safety.show")).length;
     // Even a file that comes back to the old key is served to nobody.
     await files.put(key, plain);
     for (const at of [key, row.lockedKey]) expect(await serves(at), at).toEqual([404]);
@@ -435,7 +440,7 @@ it("serves nobody the old key, the new key or the case, and only the Owner the p
       }
     }
     expect((await press(answer, ava, row.id, { do: "show" }, { origin: "https://elsewhere.test" })).status).toBe(403);
-    expect(await lines("child_safety.show")).toHaveLength(kind === "photo" ? 0 : 1);
+    expect(await lines("child_safety.show")).toHaveLength(before);
     const shown = await press(answer, ava, row.id, { do: "show" });
     expect([shown.status, shown.headers.get("cache-control"), shown.headers.get("content-type"), shown.headers.get("x-content-type-options"), shown.headers.get("content-disposition")])
       .toEqual([200, "private, no-store", "image/jpeg", "nosniff", null]);
@@ -514,17 +519,17 @@ it("beats every other answer about the same file", async () => {
   }
 });
 
-it("beats a page Ruken took down, whichever came first, whatever happens to the page after", async () => {
-  const takeDown = async () => {
-    await db.makerPage.update({ where: { userId: "leo" }, data: { listed: false } });
-    await db.pageTakedown.create({ data: { pageUserId: "leo", reason: "sexual", byId: "lena", at: sent } });
-  };
-  const putBack = async () => {
-    await db.pageTakedown.updateMany({ data: { liftedAt: new Date(), liftedById: "lena" } });
-    expect(await editor().putBack()).toBeNull();
-  };
-  const own = [404, 200, 206];
-  for (const kind of ["photo", "banner"] as const) for (const checked of [true, false]) for (const first of ["down", "lock"] as const) {
+for (const kind of ["photo", "banner"] as const) for (const checked of [true, false]) for (const first of ["down", "lock"] as const)
+  it(`beats a page Ruken took down with a ${checked ? "checked" : "new"} ${kind}, the ${first === "down" ? "page" : "lock"} first, whatever happens to the page after`, async () => {
+    const takeDown = async () => {
+      await db.makerPage.update({ where: { userId: "leo" }, data: { listed: false } });
+      await db.pageTakedown.create({ data: { pageUserId: "leo", reason: "sexual", byId: "lena", at: sent } });
+    };
+    const putBack = async () => {
+      await db.pageTakedown.updateMany({ data: { liftedAt: new Date(), liftedById: "lena" } });
+      expect(await editor().putBack()).toBeNull();
+    };
+    const own = [404, 200, 206];
     const { key, seen } = await up(kind, checked);
     if (first === "down") {
       await takeDown();
@@ -554,6 +559,7 @@ it("beats a page Ruken took down, whichever came first, whatever happens to the 
       expect([await bytesAt(row.lockedKey), await bytesAt(key), await serves(key)]).toEqual([[...plain], null, [404]]);
     }
     // A wrong call is a held picture again, and one let in on a page that is still down waits with the page.
+    await looked(row.id);
     expect(await (await press(answer, ava, row.id, notHarm)).json()).toEqual({ result: "back" });
     expect([await waits(), await serves(key)]).toEqual([[row.subjectId], own]);
     expect(await held(rae, row.subjectId, letShow)).toBe(204);
@@ -561,8 +567,7 @@ it("beats a page Ruken took down, whichever came first, whatever happens to the 
     await putBack();
     expect([await serves(key), await bytesAt(key), await bytesAt(row.lockedKey)]).toEqual([[200, 206], [...plain], [...plain]]);
     await editor()[kind](null);
-  }
-});
+  });
 
 it("gives a report on their page what is up for those who may lock it, and never who reported it", async () => {
   const photo = await up(), banner = await up("banner", false), at = sent;
@@ -700,6 +705,7 @@ it("finishes a wrong call once the person's other case is one too, and never hol
   const first = await locked(), other = await locked("banner"), mia = await waiting("photo", { ownerId: "mia" });
   expect(await held(rae, mia.id, lock)).toBe(204);
   const { id: theirs } = await db.childSafetyCase.findFirstOrThrow({ where: { uploaderId: "mia" } });
+  await looked(theirs);
   for (const id of [first.row.id, theirs]) expect(await wrongCall(id)).toBe(200);
   await passes(7 * DAY, first.row.id, theirs);
   await hourly();
@@ -810,7 +816,11 @@ it("takes a report's number for a wrong call until it is cleared, and then nothi
     // Who said it wasn't harm is still in the record.
     expect((await lines("child_safety.not_harm")).at(-1)).toMatchObject({ actorId: "ava", subjectId: row.id });
     // The same picture can't go back by its other lock.
-    if (since === "locked again") expect(await wrongCall((await db.childSafetyCase.findFirstOrThrow({ where: { key, reportedAt: null } })).id)).toBe(409);
+    if (since === "locked again") {
+      const { id: other } = await db.childSafetyCase.findFirstOrThrow({ where: { key, reportedAt: null } });
+      await looked(other);
+      expect(await (await press(answer, ava, other, notHarm)).json()).toEqual({ result: "already" });
+    }
     const reported = await caseOf(row.id);
     await hourly();
     expect([await report(row.id, "987654321"), await wrongCall(row.id), (await press(answer, ava, row.id, { do: "show" })).status], since).toEqual([409, 409, 200]);
@@ -824,7 +834,9 @@ it("says so when another case about the picture was reported, and takes the same
   expect(await wrongCall(row.id)).toBe(200);
   expect(await held(rae, id, lock)).toBe(204);
   expect(await report(row.id)).toBe(204);
-  const second = await db.childSafetyCase.findFirstOrThrow({ where: { key, reportedAt: null } }), said = await press(answer, ava, second.id, notHarm);
+  const second = await db.childSafetyCase.findFirstOrThrow({ where: { key, reportedAt: null } });
+  await looked(second.id);
+  const said = await press(answer, ava, second.id, notHarm);
   expect([said.status, await said.json()]).toEqual([409, { result: "already" }]);
   expect([(await caseOf(second.id)).notHarmAt, await bytesAt(key), await serves(key)]).toEqual([null, null, [404]]);
   expect(await report(second.id)).toBe(204);
@@ -839,7 +851,8 @@ it("takes a wrong call only once the locked copy is there, so a late report alwa
     const { id, key } = await waiting(), mend = breaks("put", /^locked/);
     expect(await held(rae, id, lock)).toBe(204);
     const row = await db.childSafetyCase.findFirstOrThrow({ where: { subjectId: id } });
-    // The only copy is at the old key.
+    // The only copy is at the old key, and opens from there.
+    await looked(row.id);
     await expect(press(answer, ava, row.id, notHarm)).rejects.toThrow();
     expect([(await caseOf(row.id)).notHarmAt, await bytesAt(key), await bytesAt(row.lockedKey), await serves(key), await waits()]).toEqual([null, [...plain], null, [404], []]);
     mend();
@@ -1089,6 +1102,7 @@ it("clears the others when many fail each time, or wait for another case", async
     const check = await waiting("photo", { ownerId });
     expect(await held(rae, check.id, lock)).toBe(204);
     const { id } = await db.childSafetyCase.findFirstOrThrow({ where: { key: check.key } });
+    await looked(id);
     expect(await wrongCall(id)).toBe(200);
     await passes(7 * DAY, id);
     return caseOf(id);
@@ -1251,6 +1265,7 @@ it("two moves of one file at once leave one whole copy", async () => {
   mend();
   quiet.mockRestore();
   const row = await db.childSafetyCase.findFirstOrThrow({ where: { subjectId: id } });
+  await looked(row.id);
   await Promise.all([openCase(row.id), openCase(row.id), press(answer, ava, row.id, notHarm)]);
   const after = await db.childSafetyCase.findUniqueOrThrow({ where: { id: row.id } });
   expect([after.notHarmById, !!after.settledAt]).toEqual(["ava", true]);
@@ -1291,6 +1306,7 @@ it("puts a wrong call back in Held with its file, for a decision like any other"
     const check = await waiting(kind), before = await db.mediaCheck.findUniqueOrThrow({ where: { id: check.id } });
     expect(await held(rae, check.id, lock)).toBe(204);
     const row = await db.childSafetyCase.findFirstOrThrow({ where: { subjectId: check.id } });
+    await looked(row.id);
     const back = await press(answer, ava, row.id, notHarm);
     expect([back.status, await back.json()]).toEqual([200, { result: "back" }]);
     expect(await db.mediaCheck.findUniqueOrThrow({ where: { id: check.id } })).toEqual({ ...before, state: "held" });
@@ -1306,6 +1322,59 @@ it("puts a wrong call back in Held with its file, for a decision like any other"
     else expect([await bytesAt(check.key), await serves(check.key)]).toEqual([null, [404]]);
   }
   expect((await cases()).filter(({ notHarmAt }) => notHarmAt)).toHaveLength(3);
+});
+
+it("takes no wrong call about a picture from someone who never opened it", async () => {
+  const { id, key } = await waiting(), { id: other } = await waiting("banner");
+  for (const one of [id, other]) expect(await held(rae, one, lock)).toBe(204);
+  const row = await db.childSafetyCase.findFirstOrThrow({ where: { subjectId: id } }), { id: banner } = await db.childSafetyCase.findFirstOrThrow({ where: { subjectId: other } });
+  const refused = async (what: string) => {
+    const said = await press(answer, ava, row.id, notHarm);
+    expect([said.status, await said.json()], what).toEqual([409, { result: "unseen" }]);
+    // Nothing moved, and nothing says that it is about to.
+    expect([await caseOf(row.id), await db.mediaCheck.count({ where: { id } }), await bytesAt(key), await bytesAt(row.lockedKey), await lines("child_safety.not_harm")], what)
+      .toEqual([row, 0, null, [...plain], []]);
+  };
+  await refused("the case was never read");
+  await openCase(row.id);
+  await refused("only the case was read");
+  await looked(banner);
+  await refused("another picture was opened");
+  // Somebody else's look tells this person nothing.
+  await db.staffRecord.create({ data: { at: sent, actor: "person", actorId: "lena", job: "owner", action: "child_safety.show", room: "child_safety", subjectKind: "child_safety", subjectId: row.id } });
+  await refused("someone else opened it");
+  const mend = breaks("get", /^locked/);
+  await press(answer, ava, row.id, { do: "show" }).catch(() => {});
+  mend();
+  await refused("it wouldn't open");
+  await looked(row.id);
+  expect(await (await press(answer, ava, row.id, notHarm)).json()).toEqual({ result: "back" });
+});
+
+it("locks a picture for our AI as a person does, says that it did, and puts a wrong one in Held", async () => {
+  const wrong: string[] = [];
+  for (const kind of ["photo", "banner"] as const) {
+    const { id, key } = await up(kind), { id: aiCallId } = await db.aiCall.create({ data: { at: sent, port: "pictures", adapter: "fake", purpose: kind } });
+    expect(await lockPicture({ ownerId: "leo", kind, key }, { aiCallId }, "child_safety", files)).toBe("done");
+    const row = await db.childSafetyCase.findFirstOrThrow({ where: { key } });
+    expect(row).toMatchObject({ kind, subjectId: id, wasUp: true, uploaderId: "leo", lockedById: "ai", aiCallId, reportedAt: null });
+    expect((await lines("child_safety.lock")).at(-1)).toMatchObject({ actor: "ai", actorId: null, job: null, room: "child_safety", subjectKind: kind, subjectId: id, aiCallId, detail: { case: row.id } });
+    expect(await openCase(row.id)).toMatchObject({ byAi: true, lockedBy: null, moving: false, post: null });
+    // Its owner isn't told. The one notice there can be is about the picture that was let in before.
+    expect([await serves(key), await waits(), await db.moderationNotice.count()]).toEqual([[404], [], wrong.length]);
+    await looked(row.id);
+    expect(await (await press(answer, ava, row.id, notHarm)).json()).toEqual({ result: "back" });
+    expect([await waits(), await bytesAt(key), await bytesAt(row.lockedKey)]).toEqual([[id], [...plain], [...plain]]);
+    expect(await held(rae, id, letShow)).toBe(204);
+    expect(await serves(key)).toEqual([200, 206]);
+    wrong.push(row.id);
+  }
+  await passes(7 * DAY, ...wrong);
+  await hourly();
+  for (const id of wrong) {
+    const { facts, lockedKey, key } = await caseOf(id);
+    expect([facts, await bytesAt(lockedKey), await bytesAt(key)]).toEqual([{}, null, [...plain]]);
+  }
 });
 
 it("leaves a wrong call locked when its file can't be put back, and takes the locked copy only when it clears", async () => {
@@ -1336,6 +1405,7 @@ it("leaves a wrong call locked when its file can't be put back, and takes the lo
 async function lockedTwice(seen: object, key: string) {
   expect(await lockSeen(rae, seen)).toBe(204);
   const first = await db.childSafetyCase.findFirstOrThrow({ where: { key } });
+  await looked(first.id);
   expect(await (await press(answer, ava, first.id, notHarm)).json()).toEqual({ result: "back" });
   expect(await held(rae, first.subjectId, lock)).toBe(204);
   return { first, second: await db.childSafetyCase.findFirstOrThrow({ where: { key, id: { not: first.id } } }) };
@@ -1428,6 +1498,7 @@ it("gives a picture with no check an id its address and the record both take", a
   expect(await serves(key)).toEqual([404]);
   const row = await db.childSafetyCase.findFirstOrThrow({ where: { key } });
   expect([row.subjectId, match(row.subjectId)]).toEqual([expect.not.stringMatching(/\d/), true]);
+  await looked(row.id);
   expect(await (await press(answer, ava, row.id, notHarm)).json()).toEqual({ result: "back" });
   expect(await waits()).toEqual([row.subjectId]);
   expect(await held(rae, row.subjectId, letShow)).toBe(204);
@@ -1485,18 +1556,19 @@ it("puts back, each hour, a picture that went back and is gone, while it is up o
   } finally { said.mockRestore(); }
 });
 
+/** One that went back 7 days ago. */
+const wentBack = async (ownerId: string) => {
+  const check = await waiting("photo", { ownerId });
+  expect(await held(rae, check.id, lock)).toBe(204);
+  const row = await db.childSafetyCase.findFirstOrThrow({ where: { key: check.key } });
+  await looked(row.id);
+  expect(await (await press(answer, ava, row.id, notHarm)).json()).toEqual({ result: "back" });
+  await passes(7 * DAY, row.id);
+  expect([await bytesAt(check.key), await bytesAt(row.lockedKey)]).toEqual([[...plain], [...plain]]);
+  return { ...check, row };
+};
 it("looks for the picture that went back before it takes the locked copy", async () => {
   const quiet = spyOn(sentry, "captureException").mockImplementation(() => "");
-  /** One that went back 7 days ago. */
-  const wentBack = async (ownerId: string) => {
-    const check = await waiting("photo", { ownerId });
-    expect(await held(rae, check.id, lock)).toBe(204);
-    const row = await db.childSafetyCase.findFirstOrThrow({ where: { key: check.key } });
-    expect(await (await press(answer, ava, row.id, notHarm)).json()).toEqual({ result: "back" });
-    await passes(7 * DAY, row.id);
-    expect([await bytesAt(check.key), await bytesAt(row.lockedKey)]).toEqual([[...plain], [...plain]]);
-    return { ...check, row };
-  };
   try {
     // The delete of a lock that lost its database landed after the return.
     const late = await wentBack("leo");
@@ -1508,13 +1580,6 @@ it("looks for the picture that went back before it takes the locked copy", async
     expect(await held(rae, out.id, keepOut)).toBe(204);
     await hourly();
     expect([await bytesAt(out.key), await bytesAt(out.row.lockedKey)]).toEqual([null, null]);
-    // One whose transaction ran out while the store was asked keeps it for the next run.
-    const timed = await wentBack("leo"), faster = slow("head");
-    await expect((async () => { await clearCase(timed.row.id, files, undefined, brief); })()).rejects.toThrow();
-    faster();
-    expect([await bytesAt(timed.key), await bytesAt(timed.row.lockedKey), (await caseOf(timed.row.id)).facts]).toEqual([[...plain], [...plain], timed.row.facts]);
-    await hourly();
-    expect([await bytesAt(timed.key), await bytesAt(timed.row.lockedKey)]).toEqual([[...plain], null]);
     // One that was locked again, whose own copy can't be made and whose old file is gone, leaves the first copy as the only one.
     const last = await wentBack("mia"), stuck = breaks("put", /^locked/);
     expect(await held(rae, last.id, lock)).toBe(204);
@@ -1522,6 +1587,18 @@ it("looks for the picture that went back before it takes the locked copy", async
     await hourly();
     stuck();
     expect([await bytesAt(last.key), await bytesAt(last.row.lockedKey), (await caseOf(last.row.id)).facts]).toEqual([null, [...plain], last.row.facts]);
+  } finally { quiet.mockRestore(); }
+});
+
+it("keeps the locked copy for the next run when the transaction runs out while the store is asked for the picture", async () => {
+  const quiet = spyOn(sentry, "captureException").mockImplementation(() => "");
+  try {
+    const timed = await wentBack("leo"), faster = slow("head");
+    await expect((async () => { await clearCase(timed.row.id, files, undefined, brief); })()).rejects.toThrow();
+    faster();
+    expect([await bytesAt(timed.key), await bytesAt(timed.row.lockedKey), (await caseOf(timed.row.id)).facts]).toEqual([[...plain], [...plain], timed.row.facts]);
+    await hourly();
+    expect([await bytesAt(timed.key), await bytesAt(timed.row.lockedKey)]).toEqual([[...plain], null]);
   } finally { quiet.mockRestore(); }
 });
 

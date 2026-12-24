@@ -8,8 +8,10 @@ type Verdict = "fine" | "no" | "unsure";
 export type Said = { verdict: Verdict; sure: number; saw: string };
 export type Sureness = "sure" | "fairly" | "unsure";
 
-/** What a case shows. `none`: the AI hasn't looked yet. `off` and `limit`: it is resting, so it won't. */
-export type AiView = { state: "none" | "off" | "limit" } | { state: Sureness; verdict: Verdict; saw: string };
+/** Why the staff AI answers nothing: no service, this month's limit, today's share of it, or a call that cost too much. */
+export type Rest = "off" | "limit" | "day" | "over";
+/** What a case shows. `none`: the AI hasn't looked yet. While it rests, it won't. */
+export type AiView = { state: "none" | Rest } | { state: Sureness; verdict: Verdict; saw: string };
 
 /** Where a case stands in a list. The keys are the words' own. One the AI hasn't looked at has none. */
 export type Seen = "serious" | "look" | "lookOver" | "fine";
@@ -23,6 +25,16 @@ export function seenAs(said: Said): Seen {
   const sureness = surenessOf(said);
   if (sureness === "unsure") return "lookOver";
   return said.verdict === "fine" ? "fine" : sureness === "sure" ? "serious" : "look";
+}
+
+/**
+ * Which button a person's call on a post opens with, or null when they are alike. What it said after a report goes before what it said when
+ * the post went up. One it is sure about decides, and `Leave it up` never stands out over a no it was sure of. With no answer neither does.
+ */
+export function leadOf(ai: AiView | null, went: AiView | null = null): "down" | "leave" | null {
+  const last = ai && "verdict" in ai ? ai : went, no = (view: AiView | null) => !!view && "verdict" in view && view.state === "sure" && view.verdict === "no";
+  if (!last || !("verdict" in last)) return null;
+  return no(last) ? "down" : last.state !== "sure" || no(went) ? null : "leave";
 }
 
 /** How sure the AI has to be before it does anything alone (staff spec, section 6.3). */

@@ -492,12 +492,12 @@ model ChildSafetyCase {
   lockedKey    String    @unique
   /// Null for one put up before anything was checked.
   sentAt       DateTime? @db.Timestamptz
-  /// It was on the page when it was locked, and not only waiting.
+  /// It was on the page when it was locked, and not only waiting. For words: the post still said them when it was hidden.
   wasUp        Boolean
   why          String?
   aiCallId     String?
   uploaderId   String
-  /// What was copied about the person. `{}` once a wrong call was cleared.
+  /// What was copied about the person, and for words about the post. `{}` once a wrong call was cleared.
   facts        Json
   lockedAt     DateTime  @db.Timestamptz
   lockedById   String
@@ -517,7 +517,8 @@ model ChildSafetyCase {
 
 // Migration 20261225090000_ai_looks. It is AI moderation's, and staff work with what it finds.
 
-/// A thing the AI is to look at, and what it said of it: one row for each thing, and never the words themselves.
+/// A thing the AI is to look at, and what it said of it: one row for each thing. It never has the words themselves, but for possible
+/// harm to a child until the Owner's case has them.
 /// SQL: CHECKs "AiLook_kind_check" (a short word) and "AiLook_state_check" (`waiting`, or `done`, `gave_up` or `skipped` with
 /// its `doneAt`).
 model AiLook {
@@ -534,6 +535,7 @@ model AiLook {
   leaseUntil DateTime? @db.Timestamptz
   /// A fingerprint of what was sent. It can't be turned back into words.
   said       String?
+  /// What the AI answered. Or `harm` alone: possible harm to a child with no case yet, each with the words and where they were.
   scores     Json?
   aiCallId   String?
   at         DateTime  @db.Timestamptz

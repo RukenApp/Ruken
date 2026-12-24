@@ -221,7 +221,7 @@ export const words = {
     title: "Where should we pay you?", done: "Where we pay you", bank: "A bank", wallet: "A USDC wallet",
     bankLine: "Coinflow does the paying and keeps your bank details. We keep the last 4 numbers and your bank's country.", form: "Coinflow's form for your bank",
     // The bank's numbers are typed on Coinflow's own page, which opens inside ours.
-    formLine: "You type your bank details in Coinflow's form. It checks who you are there too.", open: "Open Coinflow's form", opening: "Opening", close: "Close the form", down: "Coinflow's form didn't load. " + connection,
+    formLine: "You type your bank details in Coinflow's form. It checks who you are there too.", open: "Open Coinflow's form", opening: "Opening", close: "Close the form", noPad: "You can't use a gamepad in this form. Use touch, a mouse or a keyboard.", down: "Coinflow's form didn't load. " + connection,
     checking: "Coinflow is checking", unfinished: "Coinflow's form isn't finished, so no bank was saved. Open it again when you're ready.",
     // The form was finished, and then Coinflow couldn't be asked which bank it was.
     notSaved: "We couldn't reach Coinflow, so your bank isn't saved yet. Try again.",

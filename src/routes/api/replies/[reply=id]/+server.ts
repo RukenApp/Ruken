@@ -1,6 +1,7 @@
 import type { RequestHandler } from "./$types";
 import { match } from "../../../../params/id.ts";
 import { empty, noStore, command, keyed } from "../../../../features/actions/actions.ts";
+import { andLook } from "../../../../features/looks/looks.ts";
 import { talkRepository, readEdit, editReply, deletePost } from "../../../../features/talks/talks.ts";
 
 export const PUT: RequestHandler = async ({ request, url, locals, params }) => {
@@ -9,7 +10,7 @@ export const PUT: RequestHandler = async ({ request, url, locals, params }) => {
   if (!viewer) return empty(401);
   if (!match(params.reply)) return empty(404);
   return command(request, readEdit, (id, input) =>
-    editReply(talkRepository(), viewer, id, params.reply, input));
+    andLook(locals.root, viewer.userId, editReply(talkRepository(undefined, undefined, locals.root.looker), viewer, id, params.reply, input)));
 };
 
 export const DELETE: RequestHandler = async ({ request, url, locals, params }) => {

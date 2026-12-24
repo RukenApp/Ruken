@@ -1,7 +1,7 @@
 import { onDestroy } from "svelte";
 import { startCommand } from "../../lib/machines/command.ts";
 import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
-import { send } from "../actions/actions.browser.ts";
+import { send, type Hidden } from "../actions/actions.browser.ts";
 
 export { default as TalkShell } from "./TalkShell.svelte";
 export { default as TalksTile } from "./TalksTile.svelte";
@@ -11,7 +11,7 @@ export { default as TalkForm } from "./TalkForm.svelte";
 export { default as ReplyBox } from "./ReplyBox.svelte";
 type Post = {
   id: string; madeAt: Date | string; changedAt: Date | string; likeCount: number;
-  hidden: boolean; liked: boolean; mine: boolean; writer: { name: string; maker: boolean };
+  hidden: Hidden | false; liked: boolean; mine: boolean; writer: { name: string; maker: boolean };
 };
 type Topic = Post & {
   title: string; body: string | null; pinnedAt: Date | string | null; closedAt: Date | string | null;
