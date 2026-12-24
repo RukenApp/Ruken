@@ -334,6 +334,16 @@ test("over a game, joining is asked first, with a way to stay", async ({ page })
   await expect(card(page).locator(".actions button")).toHaveText(["Join Ruken", "Stay in the game"]);
 });
 
+test("the button that only closes the card says where that leads", async ({ page }) => {
+  for (const [story, buttons] of [
+    ["gone", ["Back to the store"]], ["gone over a game", ["Back to Extras"]], ["gone after the game opened it", ["Keep playing"]],
+    ["paid over a game", ["Play it now", "Back to Extras"]],
+  ] as const) {
+    await open(page, story);
+    await expect(card(page).locator(".actions button")).toHaveText([...buttons]);
+  }
+});
+
 test("someone who passed the age check in another tab gets the ways to pay back", async ({ page }) => {
   const sent = await answers(page, { state: "age-check" }, yours);
   await page.route("**/api/accounts/age-check/start", route => route.fulfill({ json: { passed: true } }));

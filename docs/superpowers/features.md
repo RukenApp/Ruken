@@ -665,6 +665,8 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 
 - `tests/journeys/store/extras-playing.pw.ts` › `an extra bought while playing unlocks in the game`
 - `tests/journeys/store/extras-playing.pw.ts` › `a game opens the buy card and only the person can pay`
+- `tests/journeys/store/extras-playing.pw.ts` › `a game whose cards were closed twice opens no more, and Extras still sells`
+- `tests/journeys/store/extras-playing.pw.ts` › `a paused game that fills the screen is taken out of it, and a press on the card starts nothing`
 - `tests/journeys/store/extras-playing.pw.ts` › `a card that a game opened can't be pressed while someone still steers`
 - `tests/journeys/store/extras-playing.pw.ts` › `a paused game that takes the focus gives it back to the card on top`
 - `tests/journeys/store/extras-playing.pw.ts` › `a game isn't told that someone owns nothing when nobody could read it`
