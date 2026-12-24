@@ -25,7 +25,7 @@ for (const file of readdirSync(folder).filter(name => name.endsWith(".drives.ts"
 const origin = "https://example.test", jobs = POWERS.every_job;
 const root = { files, auth: { baseURL: origin, secret: "test", production: false }, bans: { phoneKey: new Uint8Array(32).fill(9) }, play: {
   siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
-  ai: { decisions: createOffDecisions(), writer: createOffWriter() }, askDatabase: async () => {}, pictures: { name: "off" }, links: { name: "local" }, looker: { name: "fake" }, looks: { saidKey: new Uint8Array(32) } };
+  ai: { decisions: createOffDecisions(), writer: createOffWriter() }, askDatabase: async () => {}, pictures: { name: "off" }, links: { name: "local" }, looker: { name: "fake" }, looks: { saidKey: new Uint8Array(32), postLockSince: "2027-01-31" } };
 
 /** Every row of every table, but the counters a limit keeps, which count a refused press too. */
 async function everything(db: TestDatabase["prisma"]) {

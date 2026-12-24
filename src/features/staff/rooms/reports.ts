@@ -8,6 +8,7 @@ import { caseForStaff, decide, readDecision as readHelpDecision, reported, whose
 import { bannerUrl, decidePage, photoUrl, readPageReport, reportedPage, reportedPages, whosePage } from "../../profiles/profiles.ts";
 import { recordLines } from "../../record/record.ts";
 import { moderateReview, readDecision, reportedReviews, reviewCase, reviewRepository, whoseReview } from "../../reviews/reviews.ts";
+import { mayLockPosts } from "../../looks/looks.ts";
 import { moderatePost, postCase, reportedTalks, talkRepository, whosePost } from "../../talks/talks.ts";
 import { shownOf } from "../case.ts";
 import { may } from "../jobs.ts";
@@ -146,15 +147,15 @@ export const decideReportedPage: PressRun = async (access, { do: action, reason:
 };
 
 export async function reportedPost(access: Access, kind: string, id: string): Promise<ReportedPost> {
-  const { userId } = access, owner = access.staff.job === "owner";
+  const { userId } = access, owner = access.staff.job === "owner", locks = mayLockPosts(access.looks);
   if (kind === "review" || kind === "answer") {
     const row = await reviewCase(userId, kind, id), whose = row && await whoseReview(kind, id);
-    if (whose) return { ...row, owner, account: accountOf(access, whose), own: await ownFor(access, whose), ai: await findingFor(access, aboutOf({ kind, subject: id }, new Date(row.version))),
+    if (whose) return { ...row, owner, locks, account: accountOf(access, whose), own: await ownFor(access, whose), ai: await findingFor(access, aboutOf({ kind, subject: id }, new Date(row.version))),
       went: await saidAtFirst(kind, id, new Date(row.version)) };
   } else if (kind === "talk" || kind === "reply") {
     const post = kind === "talk" ? { talkId: id } : { replyId: id }, row = await postCase(userId, post), whose = row && await whosePost(post);
     if (whose) return {
-      kind, id, owner, version: row.version, account: accountOf(access, whose), own: await ownFor(access, whose), ai: await findingFor(access, aboutOf({ kind, subject: id }, row.changedAt)),
+      kind, id, owner, locks, version: row.version, account: accountOf(access, whose), own: await ownFor(access, whose), ai: await findingFor(access, aboutOf({ kind, subject: id }, row.changedAt)),
       went: await saidAtFirst(kind, id, row.changedAt), writer: row.user.name, game: row.game,
       ...("title" in row ? { title: row.title, words: row.body } : { words: row.words }),
       reports: row.reports.map(({ reason, note, changedAt }) => ({ reason, note, at: changedAt.toISOString() })),

@@ -42,7 +42,7 @@ const lockPutUp: PressRun = async (access, { account, page, kind, key, room, ...
 
 /**
  * Locks the post this person read, in Held or on a report. One whose words have changed since, that was deleted, or that the Owner has
- * already is `409`. `202` is one that is hidden, and that the Owner gets once our store can keep its words.
+ * already is `409`. `202` is one that is hidden, and that the Owner gets once our store can keep its words. `404`: nobody can lock a post yet.
  */
 const lockWritten: PressRun = async (access, { kind, id, version, room, ...rest }, { locals }) => {
   if (Object.keys(rest).length || !isPost(kind) || typeof id !== "string" || !/^[a-z0-9]{1,64}$/.test(id) || typeof version !== "string" || room !== "held" && room !== "reports") return empty(400);

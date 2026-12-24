@@ -21,7 +21,7 @@ const jobs = ["owner", "lead", "checker", "help", "money", "read_only"] as const
 type Job = (typeof jobs)[number];
 type Person = { id: string; job: Job; ticks: Tick[] };
 const origin = "https://example.test", reason = "other" as const;
-const root = { files: new MemoryFileStore(), auth: { production: false }, bans: { phoneKey: new Uint8Array(32).fill(9) }, play: {
+const root = { files: new MemoryFileStore(), looks: { postLockSince: null }, auth: { production: false }, bans: { phoneKey: new Uint8Array(32).fill(9) }, play: {
   siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
   ai: { decisions: createOffDecisions(), writer: createOffWriter() }, askDatabase: async () => {}, pictures: { name: "off" }, links: { name: "local" }, looker: { name: "off" }, uses: {} };
 const member = "seed-member-one";

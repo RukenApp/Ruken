@@ -8,6 +8,7 @@
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
   import AIFinding from "./AIFinding.svelte";
+  import HarmLine from "./HarmLine.svelte";
   import { lockPost } from "./lock.ts";
   import LockButton from "./LockButton.svelte";
   import PressError from "./PressError.svelte";
@@ -16,14 +17,17 @@
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Phase = "rest" | "saving" | "failed" | "limited" | "kept" | "back" | "locked" | "waits" | "gone";
-  let { post, now, owner, sample, onask }: {
-    post: HiddenPost; now: number; /** The Owner looks, who reports it themselves. */ owner: boolean; sample?: Phase; onask: OnPostAsk;
+  let { post, now, owner, locks, sample, onask }: {
+    post: HiddenPost; now: number; /** The Owner looks, who reports it themselves. */ owner: boolean; /** Staff can lock a post. */ locks: boolean; sample?: Phase; onask: OnPostAsk;
   } = $props();
+  const stop = $props.id();
   const { locale } = getWords(), staff = pickStaffWords(locale), { held: w, shell } = staff;
   let phase = $state<Phase>(untrack(() => sample ?? "rest")), going = $state<"keep-hidden" | "put-back" | "lock">("keep-hidden");
   /** What was decided. The buttons that held the focus are gone, so it takes it. */
   let said = $state<HTMLElement>(), opener: HTMLElement | undefined;
   const over = $derived({ kept: w.hidden, back: w.putBackDone, locked: owner ? w.lockedOwner : w.locked, waits: owner ? w.lockWaitsOwner : w.lockWaits, gone: w.gone }[phase as string]);
+  /** With no words there is nothing that could harm a child. */
+  const says = $derived(!!(post.words || post.title)), warned = $derived(says && !locks ? stop : undefined);
   const stateOf = (go: typeof going) => phase !== "saving" ? "rest" : going === go ? "busy" : "disabled";
 
   async function decide(go: "keep-hidden" | "put-back") {
@@ -68,10 +72,11 @@
       {#if post.ai}<AIFinding view={post.ai} would="does" flat />{/if}
       {#if post.own}<p>{staff.own[post.own]}</p>
       {:else}
+        {#if warned}<HarmLine id={warned} {owner} />{/if}
         {#if phase === "failed" || phase === "limited"}<PressError text={phase === "limited" ? shell.limited : staff.failed} />{/if}
-        {#if post.words || post.title}<LockButton state={stateOf("lock")} onclick={askLock} />{/if}
-        <Button wide variant="quiet" state={stateOf("put-back")} busyWord={shell.saving} onclick={() => decide("put-back")}>{w.putBack}</Button>
-        <Button wide state={stateOf("keep-hidden")} busyWord={shell.saving} onclick={() => decide("keep-hidden")}>{w.keepHidden}</Button>
+        {#if says && locks}<LockButton state={stateOf("lock")} onclick={askLock} />{/if}
+        <Button wide aria-describedby={warned} variant="quiet" state={stateOf("put-back")} busyWord={shell.saving} onclick={() => decide("put-back")}>{w.putBack}</Button>
+        <Button wide aria-describedby={warned} state={stateOf("keep-hidden")} busyWord={shell.saving} onclick={() => decide("keep-hidden")}>{w.keepHidden}</Button>
       {/if}
     {/if}
   </Tile>

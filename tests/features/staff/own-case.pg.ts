@@ -23,7 +23,7 @@ import type { Whose } from "./presses/drive.ts";
 // Who else could decide a case of someone's own, and when that is asked (staff spec, section 2.4).
 setDefaultTimeout(60_000);
 const me = "mine", other = "other", third = "third", player = "seed-member-one", origin = "https://example.test";
-const root = { files: new MemoryFileStore(), play: { siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
+const root = { files: new MemoryFileStore(), looks: { postLockSince: null }, play: { siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
   ai: { decisions: createOffDecisions(), writer: createOffWriter() } };
 let database: TestDatabase, db: TestDatabase["prisma"];
 async function inside<T>(work: () => T | Promise<T>): Promise<T> {

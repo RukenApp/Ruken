@@ -5,15 +5,15 @@
   import HiddenPostCard from "./HiddenPostCard.svelte";
   import type { HiddenPost, OnPostAsk } from "./rooms/held.browser.ts";
 
-  let { posts, now, owner, sample, onask }: {
-    posts: HiddenPost[]; now: number; owner: boolean; onask: OnPostAsk; /** What the first one shows. */ sample?: "saving" | "failed" | "kept" | "back" | "locked" | "waits" | "gone";
+  let { posts, now, owner, locks, sample, onask }: {
+    posts: HiddenPost[]; now: number; owner: boolean; locks: boolean; onask: OnPostAsk; /** What the first one shows. */ sample?: "saving" | "failed" | "kept" | "back" | "locked" | "waits" | "gone";
   } = $props();
   const { held: w } = pickStaffWords(getWords().locale);
 </script>
 
 <section aria-label={w.filters.posts}>
   <p>{w.postsLine}</p>
-  <div>{#each posts as post, i (post.id)}<HiddenPostCard {post} {now} {owner} {onask} sample={i ? undefined : sample} />{/each}</div>
+  <div>{#each posts as post, i (post.id)}<HiddenPostCard {post} {now} {owner} {locks} {onask} sample={i ? undefined : sample} />{/each}</div>
 </section>
 
 <style>

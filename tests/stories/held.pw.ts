@@ -329,6 +329,40 @@ test("a post has no lock when it isn't theirs to decide or has no words, and the
   }
 });
 
+test("while nobody can lock a post there is no lock, and every button says what to do when it could harm a child", async ({ page }) => {
+  const up = "Could it harm a child? Copy its address, take it down, then tell the owner now.", hidden = "Could it harm a child? Don't press these. It stays hidden. Tell the owner now.";
+  const upOwner = "Could it harm a child? Copy the words and who wrote them, take it down, then report it to the national tip line.", hiddenOwner = upOwner.replace("take it down", "keep it hidden");
+  const noLock = () => expect(button(page.locator("[data-flagged-post], [data-hidden-post], aside, [role=dialog]"), "Lock it: it could harm a child")).toHaveCount(0);
+  for (const [story, flagged, hid] of [["Held posts, no lock yet", up, hidden], ["Held posts, no lock yet, owner", upOwner, hiddenOwner]] as const) {
+    await open(page, story);
+    await noLock();
+    for (const [post, says] of [["[data-flagged-post=flag]", flagged], ["[data-hidden-post=post]", hid]] as const) {
+      const all = page.locator(post).getByRole("button");
+      await expect(all).toHaveCount(2);
+      for (const one of await all.all()) await expect(one, story).toHaveAccessibleDescription(says);
+    }
+    // One they can't decide has no button to warn about.
+    for (const where of ["[data-flagged-post=flag-own]", "[data-hidden-post=own]"]) await expect(page.locator(where)).not.toContainText("harm a child");
+  }
+  // A picture keeps its lock.
+  await expect(button(card(page, "photo"), "Lock it: it could harm a child")).toBeVisible();
+  for (const [story, says] of [["PostCase no lock yet", up], ["PostCase no lock yet, owner", upOwner]] as const) {
+    await open(page, story);
+    await noLock();
+    for (const name of ["Take it down", "Leave it up"]) await expect(button(page, name), story).toHaveAccessibleDescription(says);
+  }
+  // Staff can copy the address, as nothing opens the post once it is down. The owner copies the words.
+  for (const [story, shown] of [["PostCase no lock yet", 1], ["PostCase no lock yet, owner", 0]] as const) {
+    await open(page, story);
+    await expect(page.locator("aside code, .side code").filter({ hasText: /^\/staff\/reports\/post\/(review|answer|talk|reply)\/\S+$/ }), story).toHaveCount(shown);
+  }
+  for (const [story, says] of [["Held take a post down, no lock yet", up], ["Held take a post down, no lock yet, owner", upOwner], ["PostCase take down, no lock yet", up]] as const) {
+    await open(page, story);
+    await noLock();
+    await expect(button(page.getByRole("dialog"), "Take it down"), story).toHaveAccessibleDescription(says);
+  }
+});
+
 test("a reported post opens with what our AI found after the report", async ({ page }) => {
   await open(page, "PostCase AI both times");
   await expect(page.locator("aside h2")).toHaveText(["What our AI found after the report", "What our AI found when it went up", "Your call"]);

@@ -147,5 +147,11 @@ export type ReportedPost = {
   went: AiView | null;
   /** The person looking is the Owner. */
   owner: boolean;
+  /** Staff can lock a post that could harm a child. */
+  locks: boolean;
   reports: { reason: "not_for_kids" | "hateful" | "scam" | "private_info" | "other"; note: string | null; at: string }[];
 };
+
+/** What to do about a post that could harm a child while nobody can lock one. The Owner has nobody to tell. */
+export const harmOfPost = (harm: StaffWords["held"]["harm"], { owner, hidden = false }: { owner: boolean; hidden?: boolean }) =>
+  harm[owner ? hidden ? "hiddenOwner" : "postOwner" : hidden ? "hiddenPost" : "openPost"];

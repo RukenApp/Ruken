@@ -49,6 +49,8 @@ export interface Flagged { posts: FlaggedPost[]; floods: Flood[]; more: boolean 
 export interface HeldQueue {
   /** The person looking is the Owner, who is told what to do rather than whom to tell. */
   owner: boolean;
+  /** Staff can lock a post that could harm a child. */
+  locks: boolean;
   flagged: Flagged;
   /** Shown whole, before the first page of the rest. */
   posts: HiddenPost[];

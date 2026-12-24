@@ -32,7 +32,7 @@ function writer(answer: Written = { words: "A few are open.", looked: ["reports"
 }
 async function visit(job: StaffJob, address: string, { port = createOffWriter(), ticks = [], body, method = "POST", userId = "job-" + job, firstWeek = false, client = db, looker = { name: "off" }, params = {} }:
   { params?: object; client?: typeof db; looker?: { name: string }; port?: Writer; ticks?: Tick[]; body?: object; method?: "POST" | "PUT"; userId?: string; firstWeek?: boolean } = {}) {
-  const url = new URL(origin), root = { ai: { decisions: createFakeDecisions(), writer: port }, pictures: { name: "off" }, looker, files: new MemoryFileStore(), play: {} };
+  const url = new URL(origin), root = { ai: { decisions: createFakeDecisions(), writer: port }, pictures: { name: "off" }, looker, looks: { postLockSince: null }, files: new MemoryFileStore(), play: {} };
   const request = new Request(url, body && { method, body: JSON.stringify(body), headers: { origin, "content-type": "application/json" } });
   const event = { request, url, params, locals: { root, viewer: { userId }, staff: { userId, sessionId: userId + "-staff", job, ticks, firstWeek, solo: false } } };
   const route = await import(`../../../src/routes${address}/+${body ? "server" : "page.server"}.ts`);

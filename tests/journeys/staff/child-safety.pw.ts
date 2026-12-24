@@ -1,6 +1,7 @@
 // Child safety (staff spec, section 5.5): what could harm a child is locked and kept, and the Owner reports it or says it
 // isn't harm. The picture is always the plain one of tests/support/pictures.
 import { expect, type Browser, type Locator, type Page, type TestInfo } from "@playwright/test";
+import { POST_LOCK_SINCE } from "../../../src/lib/server/post-lock.ts";
 import { test } from "../people/member-test.ts";
 import { PAD, plugInPad, pressPad } from "../../support/pad.ts";
 import { openApp, tabKey } from "../../support/phone.ts";
@@ -116,7 +117,37 @@ test("a picture that could harm a child is locked, reported and kept", async ({ 
   }
 });
 
-test("a post that could harm a child is locked, and the owner reads its words", async ({ page, browser }, info) => {
+// Only one of these two can be true at a time. The live Privacy page decides which.
+if (POST_LOCK_SINCE === null) test("while nobody can lock a post, staff hide one that could harm a child, and nothing more is kept of it", async ({ page, browser }, info) => {
+  const fern = await maker(browser, info, "229"), checker = await staff(page, info, "230"), { db } = checker, stranger = await browser.newContext(info.project.use);
+  try {
+    const talk = await fern.talk("Meet me after school"), path = "/g/test-orbit-hop/talks/" + talk, post = checker.room.locator(`[data-flagged-post="${talk}"]`);
+    await checker.open();
+    await expect(press(post, "Take it down")).toHaveAccessibleDescription("Could it harm a child? Copy its address, take it down, then tell the owner now.");
+    await expect(post.locator("code")).toHaveText("/staff/reports/post/talk/" + talk);
+    await expect(press(post, "Lock it: it could harm a child")).toHaveCount(0);
+    await check(page);
+    const { changedAt } = await db.talk.findUniqueOrThrow({ where: { id: talk } }), headers = { origin: info.project.use.baseURL! };
+    for (const room of ["held", "reports"]) expect((await page.request.post("/api/staff/child-safety", { headers, data: { room, kind: "talk", id: talk, version: changedAt.toISOString() } })).status()).toBe(404);
+    expect((await stranger.request.get(path)).status()).toBe(200);
+    await press(post, "Take it down").click();
+    const why = page.getByRole("dialog"), go = press(why, "Take it down");
+    await expect(go).toHaveAccessibleDescription("Could it harm a child? Copy its address, take it down, then tell the owner now.");
+    await why.getByRole("radio").last().click();
+    await go.click();
+    await waitForState(post, "down");
+    expect((await stranger.request.get(path)).status()).toBe(404);
+    // The owner can find it by its address: the words are still there.
+    expect(await db.talk.count({ where: { id: talk, title: "Meet me after school" } })).toBe(1);
+    expect(await db.childSafetyCase.count({ where: { subjectId: talk } })).toBe(0);
+    expect(await db.staffRecord.count({ where: { subjectId: talk, action: "child_safety.lock" } })).toBe(0);
+  } finally {
+    await stranger.close();
+    await fern.finish();
+    await checker.finish();
+  }
+});
+else test("a post that could harm a child is locked, and the owner reads its words", async ({ page, browser }, info) => {
   const fern = await maker(browser, info, "229"), checker = await staff(page, info, "230"), { db } = checker, owner = await ownerOf(browser, info, db);
   try {
     const talk = await fern.talk("Meet me after school"), path = "/g/test-orbit-hop/talks/" + talk, post = checker.room.locator(`[data-flagged-post="${talk}"]`);

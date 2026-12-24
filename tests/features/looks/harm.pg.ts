@@ -35,7 +35,8 @@ const ava: Staff = { userId: "ava", job: "owner" }, lena: Staff = { userId: "len
 const show = { do: "show" }, report = { do: "report", number: "123456789" };
 /** That it isn't harm, by someone who was shown that the post is still there, or that it is gone. */
 const notHarm = { do: "not-harm", gone: false }, notHarmGone = { do: "not-harm", gone: true };
-const looks = { saidKey: new Uint8Array(32) };
+/** As it is once the Privacy page covers a lock of a post. */
+const looks = { saidKey: new Uint8Array(32), postLockSince: "2027-01-31" as string | null };
 let database: TestDatabase, db: TestDatabase["prisma"], files: MemoryFileStore, made = 0;
 
 const it = (title: string, body: () => Promise<void>) => test(title, () => inside(body), 60_000);
@@ -562,6 +563,21 @@ for (const kind of KINDS) it(`hides a ${kind} that somebody on staff locks, and 
   expect([await whole(kind, id), await reads(kind, id, by, wrote), await told(by)]).toEqual([before, [false, true], [HID, BACK]]);
 });
 
+it("locks no post while the Privacy page doesn't say what that keeps, and changes nothing about it", async () => {
+  const day = looks.postLockSince, all = async () => JSON.stringify([await db.childSafetyCase.findMany(), await db.aiLook.findMany(), await db.staffRecord.findMany(), await db.moderationNotice.findMany(), await files.list("locked/")]);
+  try {
+    for (const kind of KINDS) {
+      const id = await post(kind, await person(), words()), before = await all(), was = JSON.stringify(await whole(kind, id));
+      looks.postLockSince = null;
+      for (const staff of [rae, lena, ava]) for (const room of ["held", "reports"]) expect(await lock(staff, kind, id, { room }), kind).toBe(404);
+      expect(await all(), kind).toBe(before);
+      expect(JSON.stringify(await whole(kind, id)), kind).toBe(was);
+      // The same press works from the day it does.
+      looks.postLockSince = day;
+      expect(await lock(rae, kind, id), kind).toBe(204);
+    }
+  } finally { looks.postLockSince = day; }
+});
 it("locks a post that is hidden already, tells its writer nothing new, and leaves it hidden after a wrong call", async () => {
   // A person took it down, or our AI hid it for something else.
   for (const hiddenById of ["lena", null]) {

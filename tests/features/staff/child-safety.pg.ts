@@ -58,7 +58,7 @@ async function inside(work: () => Promise<void>) {
   if (failed) throw failed;
 }
 const locals = (staff: Staff | null, userId: string | null = staff?.userId ?? "leo") => ({
-  root: { files, play: {}, auth: {}, ai: { decisions: createOffDecisions(), writer: createOffWriter() }, jobs: { secret: "a-secret-for-the-jobs" } }, viewer: userId && { userId, name: "Name of " + userId, ageBand: "adult", isStaff: !!staff },
+  root: { files, looks: { postLockSince: null }, play: {}, auth: {}, ai: { decisions: createOffDecisions(), writer: createOffWriter() }, jobs: { secret: "a-secret-for-the-jobs" } }, viewer: userId && { userId, name: "Name of " + userId, ageBand: "adult", isStaff: !!staff },
   staff: staff && { ...staff, firstWeek: false, solo: false, sessionId: staff.userId + "-staff" } });
 function thrown(cause: { status?: number }) {
   if (!cause.status) throw cause;

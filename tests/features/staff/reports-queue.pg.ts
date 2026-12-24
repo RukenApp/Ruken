@@ -13,7 +13,7 @@ import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 // The reports queue: its order, whose each case is, who took it, and many decided at once (staff spec, section 4.1).
 setDefaultTimeout(60_000);
 const origin = "https://example.test", ana = "ana", rae = "rae", [reporter, second] = [MEMBERS[0].id, MEMBERS[1].id];
-const root = { files: new MemoryFileStore(), play: { siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
+const root = { files: new MemoryFileStore(), looks: { postLockSince: null }, play: { siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
   ai: { decisions: createOffDecisions(), writer: createOffWriter() } };
 const review = REVIEWS[0].id, answer = HELP_MESSAGES.find(({ fromMaker }) => fromMaker)!.id, question = HELP_MESSAGES.find(({ fromMaker }) => !fromMaker)!.id, { id: gameId, slug } = GAMES[0], { id: pageUserId, handle } = MAKERS[0];
 const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000);

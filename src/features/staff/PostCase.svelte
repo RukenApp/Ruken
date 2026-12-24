@@ -13,12 +13,13 @@
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import AIFinding from "./AIFinding.svelte";
   import { leadOf } from "./finding.ts";
+  import HarmLine from "./HarmLine.svelte";
   import { lockPost } from "./lock.ts";
   import LockButton from "./LockButton.svelte";
   import PressError from "./PressError.svelte";
   import ReasonCard from "./ReasonCard.svelte";
   import StaffPage from "./StaffPage.svelte";
-  import { momentOf, visit, type ReportedPost } from "./views.ts";
+  import { harmOfPost, momentOf, visit, type ReportedPost } from "./views.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Phase = "ready" | "deciding" | "decided" | "locked" | "waits" | "conflict" | "failed" | "limited";
@@ -38,8 +39,8 @@
   /** What was decided. The buttons that held the focus are gone, so it takes it. */
   let said = $state<HTMLElement>(), opener: HTMLElement | undefined;
   const busy = $derived(phase === "deciding"), lead = $derived(leadOf(view.ai, view.went));
-  /** A review can be only stars, and those have no words to lock. */
-  const locks = $derived(!!(view.words || view.title));
+  /** A review can be only stars, and those have no words that could harm a child. */
+  const says = $derived(!!(view.words || view.title)), warned = $derived(says && !view.locks ? stop : undefined);
   let pending: { body: string; key: string } | undefined;
 
   /** What went wrong is over once another card opens or closes. */
@@ -132,10 +133,11 @@
           <Button wide onclick={() => visit("/staff/reports")}>{w.reports}</Button>
         {:else if view.own}<p>{w.own[view.own]}</p>
         {:else}
+          {#if warned}<HarmLine id={warned} owner={view.owner} post={view} />{/if}
           {#if !taking && phase === "failed" || phase === "limited"}<PressError text={phase === "limited" ? w.shell.limited : w.failed} />{/if}
-          {#if locks}<LockButton state={!busy ? "rest" : active === "lock" ? "busy" : "disabled"} onclick={openLock} />{/if}
-          <Button wide variant={lead === "leave" ? "main" : "quiet"} state={!busy ? "rest" : active === "take-down" || active === "lock" ? "disabled" : "busy"} onclick={() => decide("leave-up")}>{w.leave}</Button>
-          <Button wide variant={lead === "down" ? "main" : "quiet"} state={busy ? "disabled" : "rest"} onclick={openTakeDown}>{w.down}</Button>
+          {#if says && view.locks}<LockButton state={!busy ? "rest" : active === "lock" ? "busy" : "disabled"} onclick={openLock} />{/if}
+          <Button wide aria-describedby={warned} variant={lead === "leave" ? "main" : "quiet"} state={!busy ? "rest" : active === "take-down" || active === "lock" ? "disabled" : "busy"} onclick={() => decide("leave-up")}>{w.leave}</Button>
+          <Button wide aria-describedby={warned} variant={lead === "down" ? "main" : "quiet"} state={busy ? "disabled" : "rest"} onclick={openTakeDown}>{w.down}</Button>
         {/if}
       </Tile>
     </div>
@@ -146,9 +148,9 @@
           <ChoiceList label={w.reason} {choices} bind:value={reason} />
         </div>
         {#snippet actions()}
-          {#if locks}<p class="harm" id={stop}>{w.held.harm.post}</p>{/if}
+          {#if says}<p class="harm" id="{stop}-why">{view.locks ? w.held.harm.post : harmOfPost(w.held.harm, view)}</p>{/if}
           {#if phase === "failed"}<PressError text={w.failed} />{/if}
-          <Button wide aria-describedby={locks ? stop : undefined} variant="danger" state={busy && active === "take-down" ? "busy" : !reason || busy ? "disabled" : "rest"}
+          <Button wide aria-describedby={says ? stop + "-why" : undefined} variant="danger" state={busy && active === "take-down" ? "busy" : !reason || busy ? "disabled" : "rest"}
             onclick={() => decide("take-down")}>{w.down}</Button>
         {/snippet}
       </Card>

@@ -52,6 +52,8 @@ Next time you sign in to Ruken with your password, then type the 6 numbers. A st
 
 Only you can open these. Nothing is sent to you when one is locked, so the person who locked it tells you, and **Child safety** goes first on your Desk. Ruken doesn't report it for you.
 
+Until the Privacy page says what locking a post keeps, staff can lock only a picture. They take a harmful post down and send you its address, or leave it in Held if it is hidden already. Such a post has no case. Open it in Held or from its report, copy its words and who wrote them, and report it at `https://report.cybertip.org/` or 1-800-843-5678. One that staff took down no longer opens. Its words stay in the database, under the id at the end of its address, unless its writer deletes them.
+
 1. Open the case in **Child safety**. Don't save the picture or the words, send them to anyone or tell the account.
 2. Press **Copy all of it** to copy what we know.
 3. Press **Report it to the national tip line**. The CyberTipline's own form opens in a new tab. Paste in what we know and say what you saw. The case has its phone number too.

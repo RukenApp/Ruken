@@ -3,9 +3,9 @@
   import { How, type HowView } from "../features/staff/staff.browser.ts";
   import { pickStaffWords } from "../lib/words/staff/index.ts";
   const { Story } = defineMeta({ title: "Staff" });
-  const { how: { first } } = pickStaffWords("en");
+  const { how: { first, harm } } = pickStaffWords("en"), steps = [...first.held.steps, ...harm.closed];
   const page = (slug: string, { title, steps }: { title: string; steps: readonly string[] }) => ({ slug, title, body: steps.join("\n"), changed: null, suggestion: null });
-  const held = page("held", first.held), next = [...first.held.steps.slice(1), "Not sure? Ask a Lead before you press anything."].join("\n");
+  const held = page("held", { ...first.held, steps }), next = [...steps.slice(1), "Not sure? Ask a Lead before you press anything."].join("\n");
   const pages = [page("to-check", first.games), { ...page("reports", first.reports), changed: { at: "2026-12-21T15:00Z", by: null } },
     { ...held, changed: { at: "2026-12-20T15:00Z", by: "Ava" }, suggestion: { id: "s", body: next } }, page("safety", first.safety), page("set-up", first.set_up)];
   const view: HowView = { pages, open: "held", mayChange: true, mayDecide: true }, lead = { ...view, mayDecide: false };
@@ -18,7 +18,7 @@
 <Story asChild name="How to read"><How onback={() => {}} view={reads} /></Story>
 <Story asChild name="How for a Lead"><How onback={() => {}} view={lead} /></Story>
 <Story asChild name="How with a step to add"><How onback={() => {}} view={with_(held.body + "\nNot sure? Ask a Lead.")} /></Story>
-<Story asChild name="How with the steps moved"><How onback={() => {}} view={with_(first.held.steps.toReversed().join("\n"))} /></Story>
+<Story asChild name="How with the steps moved"><How onback={() => {}} view={with_(steps.toReversed().join("\n"))} /></Story>
 <Story asChild name="How with a long word"><How onback={() => {}} view={{ ...reads, pages: reads.pages.map(one => ({ ...one, body: long, changed: { at: "2026-12-20T15:00Z", by: "Bartholomew Featherstonehaugh-Cholmondeley" } })) }} /></Story>
 <Story asChild name="How taking"><How onback={() => {}} {view} sample={{ saving: "take" }} /></Story>
 <Story asChild name="How failed"><How onback={() => {}} {view} sample={{ says: "We couldn’t confirm your decision. Try again." }} /></Story>

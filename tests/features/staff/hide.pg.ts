@@ -61,7 +61,7 @@ async function hide(kind: Kind) {
 }
 const thinking = (meanwhile: () => Promise<unknown>): Decisions => ({ name: "fake", decide: async ask => { await meanwhile(); return createFakeDecisions().decide(ask); } });
 /** What waits in Held, as Rae sees it. */
-const queue = (query = "", client?: unknown) => inside(() => staffLoad({ params: {}, locals: { root: { files: new MemoryFileStore(), play: {} }, viewer: { userId: rae }, staff: { userId: rae, job: "checker", ticks: [] } } } as never, "reports",
+const queue = (query = "", client?: unknown) => inside(() => staffLoad({ params: {}, locals: { root: { files: new MemoryFileStore(), looks: { postLockSince: null }, play: {} }, viewer: { userId: rae }, staff: { userId: rae, job: "checker", ticks: [] } } } as never, "reports",
   access => heldQueue(access, new URL("https://example.test/staff/held" + query))), client) as Promise<HeldQueue>;
 /** Waits until this many wait for a row that something else holds. */
 async function waiting(count: number) {

@@ -39,7 +39,7 @@ const now = () => new Date(clock.epochMs());
 const watched = (meanwhile: () => Promise<unknown> = () => Promise.resolve(), from = fake): Looker => ({ ...from,
   look: async look => { asked.push(look); await meanwhile(); return from.look(look); },
   glance: look => { glanced.push(look); return from.glance(look); } });
-const rootWith = (looker: Looker, store = files) => ({ looker, files: store, looks: { saidKey: new Uint8Array(32) },
+const rootWith = (looker: Looker, store = files) => ({ looker, files: store, looks: { saidKey: new Uint8Array(32), postLockSince: null },
   runInBackground: (task: () => Promise<void>) => { tasks.push(task); } });
 const wait = (ms: number) => { waits.push(ms); return Promise.resolve(); };
 const sweep = (looker = watched(), store = files) => inside(() => sweepLooks(rootWith(looker, store), clock, wait));

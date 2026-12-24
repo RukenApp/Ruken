@@ -49,7 +49,7 @@
   };
   const post: ReportedPost = {
     id: "sample", kind: "review", game: { name: "Hop Lab" }, writer: "Pebble", account: "/staff/accounts/ck12345678901234567890ab", stars: 2,
-    words: "The new level is way too hard.", version: "sample", ai: null, went: null, own: null, owner: false,
+    words: "The new level is way too hard.", version: "sample", ai: null, went: null, own: null, owner: false, locks: true,
     reports: [{ reason: "hateful", note: "Please check this.", at: "2026-12-17T10:00Z" }],
   };
   const review = { ...post };
@@ -194,6 +194,9 @@
 <Story asChild name="PostCase on their game"><PostCase onback={() => {}} view={{ ...post, own: "on_your_game" }} /></Story>
 <Story asChild name="PostCase part of it theirs"><PostCase onback={() => {}} view={{ ...post, own: "part_yours" }} /></Story>
 <Story asChild name="PostCase take down"><PostCase onback={() => {}} view={post} confirmDown /></Story>
+<Story asChild name="PostCase no lock yet"><PostCase onback={() => {}} view={{ ...post, locks: false }} /></Story>
+<Story asChild name="PostCase no lock yet, owner"><PostCase onback={() => {}} view={{ ...post, owner: true, locks: false }} /></Story>
+<Story asChild name="PostCase take down, no lock yet"><PostCase onback={() => {}} view={{ ...post, locks: false }} confirmDown /></Story>
 <Story asChild name="PostCase lock"><PostCase onback={() => {}} view={post} confirmLock /></Story>
 {#snippet desk(view: Shell, more: Partial<DeskView> = {}, asked?: AskAiSample)}<StaffShell {view} current="desk"><Desk {view} desk={{ ...calm, ...more }} {asked} /></StaffShell>{/snippet}
 <Story asChild name="StaffShell owner">{@render desk(shell("owner"))}</Story>
