@@ -14,10 +14,10 @@ import { splitsOf } from "./shares.ts";
 
 /**
  * `off`: there is no provider. `down`: it can't say what it holds. `no-month`: no month is final. `already`: this payday has a list.
- * `nobody`: nobody can be paid. `short`: the list is more than the provider holds ready. `over`: the list isn't waiting for this any more.
+ * `nobody`: nobody can be paid. `old`: what the provider holds was heard too long ago. `short`: the list is more than it holds ready. `over`: the list isn't waiting for this any more.
  * `own`: whoever asked can't say yes too. `changed`: the yes was for another list than the one that is kept.
  */
-export type PaydayProblem = "off" | "down" | "no-month" | "already" | "nobody" | "short" | "over" | "own" | "changed";
+export type PaydayProblem = "off" | "down" | "no-month" | "already" | "nobody" | "old" | "short" | "over" | "own" | "changed";
 /** Nothing of the press is kept. `missingCents` comes with `short`. */
 export class PaydayRefused extends Error {
   override readonly name = "PaydayRefused";
@@ -90,14 +90,31 @@ export async function peopleOwed(tx: LedgerTx, clock: Clock = systemClock, only?
   }));
 }
 
-/** Those who are owed money, have a way to get it, and whose ID check or tax form wasn't good when it was last asked about. */
-export async function notChecked(): Promise<{ userId: string; check: boolean; tax: boolean }[]> {
-  const db = prisma(), owed = await owedNow(db);
-  const people = await db.user.findMany({ orderBy: { id: "asc" }, select: { id: true, payoutPerson: { select: { check: true, tax: true } } }, where: {
-    id: { in: [...owed].filter(([, cents]) => cents > 0n).map(([userId]) => userId) }, status: { not: "deleted" }, payoutWays: { some: {} },
-    OR: [{ payoutPerson: { is: null } }, { payoutPerson: { is: { check: { not: "passed" } } } }, { payoutPerson: { is: { tax: { not: "done" } } } }],
-  } });
-  return people.map(({ id, payoutPerson }) => ({ userId: id, check: payoutPerson?.check !== "passed", tax: payoutPerson?.tax !== "done" }));
+/** The newest final month, which is the one that is paid next. */
+async function newestFinal(tx: LedgerTx): Promise<Month | null> {
+  const last = await tx.ledgerPeriod.findFirst({ where: { state: "final" }, orderBy: { period: "desc" }, select: { period: true } });
+  return last && toMonth(last.period);
+}
+
+/** Someone to ask about before a list: their ID check, their tax form, or both. */
+export interface ToAsk { userId: string; check: boolean; tax: boolean }
+/** After this long a good answer is asked for again. */
+const GOOD_MS = 30 * 86_400_000;
+/**
+ * Everyone the next list would pay if their ID check and tax form are good, and for whom either isn't, or was last said to be over 30 days
+ * ago. Those with one that isn't good are first, because the old ones are paid also when there is no time to ask. Each press has an order
+ * of its own, so nobody is behind the same silent people twice.
+ */
+export async function notChecked(clock: Clock = systemClock): Promise<ToAsk[]> {
+  const db = prisma(), month = await newestFinal(db), now = clock.epochMs();
+  if (!month) return [];
+  const due = (await peopleOwed(db, clock)).filter(person => payState({ ...person, check: "passed", tax: "done" }, month) === "ready");
+  const said = new Map((await db.payoutPerson.findMany({ where: { userId: { in: due.map(({ userId }) => userId) } }, select: { userId: true, checkAt: true, taxAt: true } })).map(row => [row.userId, row]));
+  const isOld = (at?: Date | null) => !at || now - at.getTime() > GOOD_MS;
+  return due.map(({ userId, check, tax }) => ({
+    userId, check: check !== "passed" || isOld(said.get(userId)?.checkAt), tax: tax !== "done" || isOld(said.get(userId)?.taxAt),
+    turn: (check === "passed" && tax === "done" ? "1" : "0") + createHash("sha256").update(userId + " " + now).digest("hex"),
+  })).filter(({ check, tax }) => check || tax).sort((a, b) => a.turn < b.turn ? -1 : 1).map(({ userId, check, tax }) => ({ userId, check, tax }));
 }
 
 /** One person on a payday's page: what they are owed, whether they are paid, and if not the reason. */
@@ -131,18 +148,22 @@ export interface PaydayList extends AgreedList {
   closed: string[];
 }
 
+/** What the provider holds can change, so a list is made with what it said this long ago at most. */
+const HEARD_MS = 2 * 60_000;
 /**
  * Makes the list for the newest final month, for `askId`, the ask it goes with. `cash` is what `askForPayday()` heard just before. It throws
  * `PaydayRefused` when there can't be a list, and then no ask is kept either. An older month's list that wasn't sent yet ends here, as
  * all of that is still owed and so is in this one.
  */
-export async function buildPayday(tx: LedgerTx, askId: string, byId: string, cash: { readyCents: number }, clock: Clock = systemClock): Promise<PaydayList> {
-  const last = await tx.ledgerPeriod.findFirst({ where: { state: "final" }, orderBy: { period: "desc" }, select: { period: true } });
-  if (!last) throw new PaydayRefused("no-month");
-  const month = toMonth(last.period), startsOn = paydayOf(month), now = new Date(clock.epochMs());
+export async function buildPayday(tx: LedgerTx, askId: string, byId: string, cash: { readyCents: number; heardAt: Date }, clock: Clock = systemClock): Promise<PaydayList> {
+  const month = await newestFinal(tx);
+  if (!month) throw new PaydayRefused("no-month");
+  const startsOn = paydayOf(month), now = new Date(clock.epochMs());
   if (await tx.payRun.count({ where: { kind: "makers", period: month, state: { not: "stopped" } } })) throw new PaydayRefused("already");
+  if (now.getTime() - cash.heardAt.getTime() > HEARD_MS) throw new PaydayRefused("old");
 
-  const older = await tx.payRun.findMany({ where: { kind: "makers", state: { in: ["asked", "approved"] }, payouts: { some: { state: "ready" } } }, orderBy: { period: "asc" } });
+  // One that was only asked for ends also when nobody is left on it, so its ask doesn't wait for good.
+  const older = await tx.payRun.findMany({ where: { kind: "makers", OR: [{ state: "asked" }, { state: "approved", payouts: { some: { state: "ready" } } }] }, orderBy: { period: "asc" } });
   for (const run of older) await endRun(tx, run, `The list for ${month} took its place`, byId, now);
 
   const people = await whoIsPaid(tx, month, clock);
@@ -184,6 +205,6 @@ async function endRun(tx: LedgerTx, { id, askId }: PayRun, why: string, byId: st
   // An ask that still waits is taken back. After a No it has its answer already.
   await tx.staffAsk.updateMany({ where: { id: askId, answer: null }, data: { answer: "taken_back", answeredById: byId, answeredAt: now } });
   await tx.payRun.update({ where: { id }, data: { state: "stopped", why, endedAt: now } });
-  const { count } = await tx.payout.updateMany({ where: { runId: id, state: "ready" }, data: { state: "left_out", endedAt: now } });
+  const { count } = await tx.payout.updateMany({ where: { runId: id, state: "ready" }, data: { state: "left_out", reason: "stopped", endedAt: now } });
   return { leftOut: count, sending: await tx.payout.count({ where: { runId: id, state: "sending" } }) };
 }

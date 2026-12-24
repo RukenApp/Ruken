@@ -5,6 +5,7 @@ import { payoutsOf, taxFormsOf } from "./adapters.ts";
 import { addMonths, monthOf, paydayOf, waysFixedAt, type Day } from "./calendar.ts";
 import { within } from "./daily.ts";
 import type { Down, Payouts, TaxForms } from "./ports.ts";
+import type { ToAsk } from "./store/payday.ts";
 import { addBank, addWallet, checksOf, confirmWay, keepChecks, keepChecksFor, keepTaxPlace, keepTestForm, useAgain, wayLimiter, type KeptWay, type Payer } from "./store/ways.ts";
 
 // How a person says where their money goes (section 6.3): is it you, then a bank on the provider's own form or a wallet they
@@ -125,14 +126,21 @@ export function payWays(root: AppRoot, clock = systemClock, payouts = payoutsOf(
 
 const AT_ONCE = 5, ASKING_MS = 40_000, down = (): Down => ({ down: true });
 /**
- * Asks again about people who are owed money and whose ID check or tax form isn't good yet. Either can end hours after its form, and nothing
- * tells Ruken. Someone who can't be asked about keeps what was said last, so they hold up nobody else's pay. Nobody new is asked
- * about after 40 seconds, because a person is waiting for this. Call it outside any transaction.
+ * Asks again how people's ID checks and tax forms stand, and answers how many it didn't get to. Either can change hours after its form, and
+ * nothing tells Ruken. Someone who can't be asked about, or whose answer can't be kept, keeps what was said last, so they hold up nobody
+ * else's pay. Nobody new is asked about after 40 seconds, because a person is waiting for this.
  */
-export async function askAgain(people: readonly { userId: string; check: boolean; tax: boolean }[], clock: Clock, payouts: Payouts, taxForms: TaxForms): Promise<void> {
-  const until = clock.epochMs() + ASKING_MS;
-  for (let at = 0; at < people.length && clock.epochMs() < until; at += AT_ONCE) await Promise.all(people.slice(at, at + AT_ONCE).map(async ({ userId, check, tax }) => {
+export async function askAgain(people: readonly ToAsk[], clock: Clock, payouts: Payouts, taxForms: TaxForms): Promise<number> {
+  const until = clock.epochMs() + ASKING_MS, waiting = [...people];
+  async function ask({ userId, check, tax }: ToAsk) {
+    const askedAt = new Date(clock.epochMs());
     const [known, form] = await Promise.all([check ? within(payouts.person(userId)).catch(down) : down(), tax ? within(taxForms.state(userId)).catch(down) : down()]);
-    await keepChecksFor(userId, "down" in known ? null : known.check, "down" in form ? null : form.state, clock);
+    await keepChecksFor(userId, { check: "down" in known ? null : known.check, tax: "down" in form ? null : form.state, askedAt }, clock)
+      .catch(() => console.error(`What was said about ${userId} before a payday was not kept`));
+  }
+  // Each of the five takes the next one, so someone nobody answers about keeps only one of them waiting.
+  await Promise.all(Array.from({ length: AT_ONCE }, async () => {
+    while (waiting.length && clock.epochMs() < until) await ask(waiting.shift()!);
   }));
+  return waiting.length;
 }

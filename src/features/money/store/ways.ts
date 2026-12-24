@@ -7,7 +7,8 @@ import type { Payouts, TaxForms, Way } from "../ports.ts";
 
 // How a person is paid: every bank and wallet they saved, and what the provider and the tax company last said about them. A
 // change is a new row, so the way a payday was made with is never lost. No answer from here holds an address or a token. Nothing
-// here asks "is it you?", so only `payWays` calls what writes.
+// here asks "is it you?", so only `ways.ts` calls what writes: `payWays` after a proof, and `askAgain`,
+// which keeps only what those two answer and can't change where money goes.
 
 type Tx = Prisma.TransactionClient;
 /** Someone in one session of theirs. */
@@ -38,11 +39,15 @@ export async function checksOf(userId: string) {
   return row ?? { check: "none" as const, tax: "none" as const, taxWhere: null };
 }
 
+/** A database error can hold the values that were being written. So none of it goes on, only which kind it was. */
+function notSaved(error: unknown): never {
+  const code: unknown = Object(error).code;
+  throw new Error("How someone is paid could not be saved: " + (typeof code === "string" && /^P\d{4}$/.test(code) ? code : "unknown"));
+}
+
 /**
  * One change to how someone is paid, with their account held: two presses take turns, and the purge of an account that is
  * leaving waits for this or leaves nothing for it to add. A session that was ended while the provider was asked changes nothing.
- *
- * A database error can hold the values that were being written. So none of it goes on, only which kind it was.
  */
 function changing<T>({ userId, sessionId }: Payer, clock: Clock, work: (tx: Tx, now: Date) => Promise<T>): Promise<T | "gone"> {
   return prisma().$transaction(async tx => {
@@ -51,10 +56,7 @@ function changing<T>({ userId, sessionId }: Payer, clock: Clock, work: (tx: Tx, 
     const now = new Date(clock.epochMs());
     if (!held.length || !await tx.session.count({ where: { id: sessionId, userId, expiresAt: { gt: now } } })) return "gone";
     return work(tx, now);
-  }).catch((error: unknown) => {
-    const code: unknown = Object(error).code;
-    throw new Error("How someone is paid could not be saved: " + (typeof code === "string" && /^P\d{4}$/.test(code) ? code : "unknown"));
-  });
+  }).catch(notSaved);
 }
 
 /**
@@ -148,15 +150,15 @@ async function keepAnswers(tx: Tx, userId: string, check: PersonAtProvider["chec
 export const keepChecks = (who: Payer, check: PersonAtProvider["check"] | null, tax: TaxFormState | null, clock: Clock) =>
   changing(who, clock, (tx, now) => keepAnswers(tx, who.userId, check, tax, now));
 /**
- * The same about someone who isn't here, also while their account is closed and waits for its last pay. What became good meanwhile stays,
- * because this answer can be older. A purged account gets no row again.
+ * The same when Ruken asks by itself, before a payday's list. There is no session then, and someone whose account is closed can still wait
+ * for their last pay. An answer is as old as its question, so what was written since `askedAt` stays. A purged account gets no row again.
  */
-export const keepChecksFor = (userId: string, check: PersonAtProvider["check"] | null, tax: TaxFormState | null, clock: Clock) => prisma().$transaction(async tx => {
+export const keepChecksFor = (userId: string, { check, tax, askedAt }: { check: PersonAtProvider["check"] | null; tax: TaxFormState | null; askedAt: Date }, clock: Clock) => prisma().$transaction(async tx => {
   const held = await tx.$queryRaw<unknown[]>`SELECT id FROM "User" WHERE id = ${userId} AND status <> 'deleted' FOR NO KEY UPDATE`;
   if (!held.length) return;
-  const known = await tx.payoutPerson.findUnique({ where: { userId }, select: { check: true, tax: true } });
-  await keepAnswers(tx, userId, known?.check === "passed" ? null : check, known?.tax === "done" ? null : tax, new Date(clock.epochMs()));
-});
+  const known = await tx.payoutPerson.findUnique({ where: { userId }, select: { checkAt: true, taxAt: true } }), since = (at?: Date | null) => !!at && at > askedAt;
+  await keepAnswers(tx, userId, since(known?.checkAt) ? null : check, since(known?.taxAt) ? null : tax, new Date(clock.epochMs()));
+}).catch(notSaved);
 
 /** What someone wrote in the test form, which is all the memory the fakes have. */
 export const keepTestForm = (who: Payer, { check, bank, tax }: { check?: PersonAtProvider["check"]; bank?: NonNullable<PersonAtProvider["bank"]>; tax?: TaxFormState }, clock: Clock) =>

@@ -178,20 +178,26 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 **What Unit H1 adds to sections 7 and 12.**
 
 - **Asking the provider and making the list are two calls.** `askForPayday()` in `payday.ts` runs before any transaction. `buildPayday()` takes what it heard and runs inside the ask's own transaction. So nobody is asked under a lock, and there is no list while the provider is `off`.
-- **Both the ID check and the tax form are asked about again**, for each person who is owed money, has a way, and wasn't good last time. That goes for someone whose account is closed and waits for its last pay too. Five are asked at once, for 40 seconds at most. **Someone who can't be asked about keeps what was said last**, and holds up nobody. Only an unknown balance refuses the list.
+- **Both the ID check and the tax form are asked about again**, for each person whose answer can matter: with a good check and a good form, the list would pay them. That goes for someone whose account is closed and waits for its last pay too. One that wasn't good last time is asked about first, and then **a good one that was last said over 30 days ago**.
+- **Five are asked at once, for 40 seconds at most, in another order at each press.** So nobody is left out for good by a few who get no answer. `askForPayday()` says how many it didn't get to, as `notAsked`. **Someone who can't be asked about, or whose answer can't be kept, keeps what was said last**, and holds up nobody. An answer older than what was written meanwhile is dropped. Only an unknown balance refuses the list.
+- **The balance has a time.** `askForPayday()` answers `heardAt` with it, and `buildPayday()` refuses one that is over two minutes old.
 - **The month is the newest final one.** So a payday that was missed is paid with the next month's.
 - **The hash covers the month, and each person's id, cents and way.** A way's row can't be edited, so its id says where the money goes. The yes adds up the payouts themselves again, and compares them with what was agreed and with the run.
-- **A list says no in one way**, `PaydayRefused`, with the reason: `off`, `down`, `no-month`, `already`, `nobody`, `short` with the cents that are missing, `over`, `own` and `changed`. A second press of `Start payday` gets `already`, and the page shows the first one's list.
+- **A list says no in one way**, `PaydayRefused`, with the reason: `off`, `down`, `no-month`, `already`, `nobody`, `old`, `short` with the cents that are missing, `over`, `own` and `changed`. A second press of `Start payday` gets `already`, and the page shows the first one's list.
 - **What a leaver isn't paid yet** (proposed, decision 49) is their part of every studio's month that isn't final and is below zero, by the shares of that month. A month above zero doesn't make up for one below it, because it can still go down. What was kept back too much is paid once that month is final. `peopleOwed()` works it out for the list, the send and the page alike.
-- **Stop, a No, a take-back and a newer list end a run in one place.** The run is `stopped`, what is `ready` is `left_out`, and an ask that still waits is `taken_back`. A newer list that is refused, as when the money is short, leaves the older one as it was.
+- **Stop, a No, a take-back and a newer list end a run in one place.** The run is `stopped`, what is `ready` is `left_out` with the reason `stopped`, and an ask that still waits is `taken_back`. A newer list also ends one that was only asked for and has nobody left on it, as after a purge. A newer list that is refused, as when the money is short, leaves the older one as it was.
 - A deleted account that is still owed something shows `no-way`, not `under-18`: its birthday is gone with it.
 
 **What H2 and I3 have to know from H1.**
 
 - **H2 reads `peopleOwed(tx, clock, userId)`** at each send, puts the listed way in place of `ways`, and asks `payState(…, "send")`. Nobody in the answer means nothing is owed. It sends the smaller of `owedCents` and what was listed.
 - **A run can be `stopped` while a payout of it is still `sending`.** H2 settles that payout and leaves the run as it is. Only an `approved` run becomes `done`.
+- **A list stays as it was made.** Another way, a refusal, a question about a wallet, a hold on some of the money or a suspension changes nothing on it. H2 looks at each person again when it sends.
+- **I3 lets `PaydayRefused` leave the transaction**, and turns it into an answer outside. Nothing may return early after `buildPayday()`, because the list would then be kept without its ask.
+- **`agreed` is what the second person's page showed them**, sent back with their yes, and never read again from the run. `changed` tells them to say No and make a new list.
+- **I3 shows `notAsked`** when it isn't 0. The same press again reaches others. `old` means: press again.
 - **I3 picks the ask's id first** and gives it to `buildPayday()`, because the run keeps it and can't be changed. `makeAsk()` takes no id today.
-- **The ledger's lock comes before the ask's row and before `stillOnStaff()`**, and an ask about money runs with the times of `inLedger()`. `makeAsk()` has no place for a lock yet, and `settleAsk()` has.
+- **The ledger's lock comes before the ask's row and before `stillOnStaff()`**, and an ask about money runs with the times of `inLedger()`. That is only for an ask with no account as its subject, as payday's is. For one with an account, `stillOnStaff()` locks `User` rows, and those come before the ledger. `makeAsk()` has no place for a lock yet, and `settleAsk()` has.
 - H1 writes no line in the staff record. I3 writes one for each press, and one for each month in `closed`, whose list the new one ended. `why` is stored as it is given, so I3 cleans it as it does an ask's.
 
 **What Unit E2 has to know from E1.**
@@ -1603,6 +1609,7 @@ One owner card, "real payouts", after Slice 9's "paid launch" card. Until all of
 | **Makers under 18** | Whether they can be paid, with a parent or alone. The rule of 2026-12-12 04:14 UTC says "creators under 18 can earn and are paid like anyone; teens can have their own bank accounts" and doesn't name makers | lawyer, and Coinflow |
 | **Money nobody can be paid** | What to do with it after a year or more; most US states have a law | lawyer |
 | **A banned maker's money** | Paid, or kept after fraud, and how long it waits | lawyer |
+| **Someone in their 14 days of leaving** | If a payday falls in those days, they are paid all they are owed from final months, as anyone is. Nothing is kept back for the open months until their last day is set (proposed: yes) | — |
 | **How long deleting an account may wait** | The 80 days for a last pay, against privacy laws that ask for a month or 45 days | lawyer |
 | **The owner's words** | The maker agreement (fees on memberships, that each member's part goes to the games they played, the $25, shares, holds, disputes, Bring a fan, what happens on leaving), the Terms, the Privacy lines of decision 44 about Coinflow, tax and payouts, and their dates. The live Privacy line "14 days later, your details are gone" stops being true once a last pay can hold up a deletion, and the agreement needs a line about fees if decision 2 stands | the owner |
 | **Ruken's bank or wallet** | Where Ruken's own money goes, and how much to keep back | **SIGN-IN** |
