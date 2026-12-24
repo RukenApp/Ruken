@@ -11,8 +11,8 @@
   import { topics, readWords, type OfferedTopic } from "./rules.ts";
   import { destination, send } from "./request.ts";
 
-  let { maker, slug, initial = {}, onclose, onsent, onthread }: {
-    maker: string; slug: string;
+  let { maker, slug, aiChecks = false, initial = {}, onclose, onsent, onthread }: {
+    maker: string; slug: string; aiChecks?: boolean;
     initial?: { topic?: OfferedTopic; words?: string; phase?: "sending" | "failed" | "sent" };
     onclose?: () => void; onsent?: (id: string) => void; onthread?: (id: string) => void;
   } = $props();
@@ -56,6 +56,7 @@
       {#if thread}<Button variant="link" onclick={() => onthread?.(thread)}>{w.thread.title}</Button>{/if}
     {:else}
       <p>{w.hint}</p>
+      {#if aiChecks}<p>{w.checks}</p>{/if}
       <div inert={shown === "sending"}><Chips {chips} bind:value={selected} label={w.pick} onpick={edit} /></div>
       <TextArea label={w.happened} bind:value={draft} oninput={edit} disabled={shown === "sending"}
         error={draft.trim() && !words ? copy.field.count([...draft.trim()].length, 1000) : undefined} />

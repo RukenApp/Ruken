@@ -17,8 +17,8 @@
   import { giveFocus } from "../../lib/ui/give-focus.ts";
   import { loadLookAgain } from "../actions/actions.browser.ts";
 
-  let { thread, now, initial, draft = $bindable(""), onback, onthread, onrefresh }: {
-    thread: Thread | null; now: number; initial?: "loading" | "failed" | "writing" | "sending" | "report" | "reported" | "report-failed"; draft?: string;
+  let { thread, now, aiChecks = false, initial, draft = $bindable(""), onback, onthread, onrefresh }: {
+    thread: Thread | null; now: number; aiChecks?: boolean; initial?: "loading" | "failed" | "writing" | "sending" | "report" | "reported" | "report-failed"; draft?: string;
     onback?: () => void; onthread?: (id: string) => void; onrefresh?: () => Promise<void>;
   } = $props();
   const copy = getWords(), w = pickGetHelpWords(copy.locale), t = w.thread;
@@ -90,7 +90,7 @@
     <h1>{t.title}</h1>
   </header>
   <div class="body" inert={!!target}>
-    {#if thread}<p>{t.hint(maker)}</p>{/if}
+    {#if thread}<p>{t.hint(maker)}</p>{#if aiChecks}<p>{w.checks}</p>{/if}{/if}
     {#if shown === "loading"}<Skeleton />
     {:else if shown === "failed"}
       <h2>{t.loadFailed}</h2><Button onclick={retry}>{w.retry}</Button>

@@ -36,4 +36,6 @@ export const words = {
     sent: "Someone at Ruken will look at it. Your question stays open.",
     sentMaker: "Someone at Ruken will look at it. We'll tell you in your Studio inbox.",
   },
+  /** Under the line that says who sees the chat, only while our AI checks messages. */
+  checks: "Our AI checks every message for scams and harm to a child. It can hide one like that, and Ruken staff see it.",
 } as const;

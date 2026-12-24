@@ -20,12 +20,12 @@
   }
 </script>
 
-{#snippet card(initial: import("svelte").ComponentProps<typeof HelpCard>["initial"])}
-  <AppShell><HelpCard {maker} {slug} {initial} /></AppShell>
+{#snippet card(initial: import("svelte").ComponentProps<typeof HelpCard>["initial"], aiChecks = false)}
+  <AppShell><HelpCard {maker} {slug} {initial} {aiChecks} /></AppShell>
 {/snippet}
-{#snippet thread(data: Thread, initial?: import("svelte").ComponentProps<typeof HelpThread>["initial"])}
+{#snippet thread(data: Thread, initial?: import("svelte").ComponentProps<typeof HelpThread>["initial"], aiChecks = false)}
   <AppShell>
-    <main><HelpThread now={Date.parse("2026-12-18T13:00Z")} thread={data} {initial} draft={initial ? draft : ""} /></main>
+    <main><HelpThread now={Date.parse("2026-12-18T13:00Z")} thread={data} {aiChecks} {initial} draft={initial ? draft : ""} /></main>
     <!-- The native modal makes the surrounding menu inert in the app. -->
     <div inert={initial?.startsWith("report")}><MenuBar current="inbox" /></div>
   </AppShell>
@@ -36,6 +36,7 @@
 <Story asChild name="HelpCard ready">{@render card({ topic: "save", words: draft })}</Story>
 <Story asChild name="HelpCard sending">{@render card({ topic: "save", words: draft, phase: "sending" })}</Story>
 <Story asChild name="HelpCard failed">{@render card({ topic: "save", words: draft, phase: "failed" })}</Story>
+<Story asChild name="HelpCard our AI checks">{@render card({}, true)}</Story>
 <Story asChild name="HelpCard sent">{@render card({ phase: "sent" })}</Story>
 <Story asChild name="HelpThread loading">{@render thread(example("sent"), "loading")}</Story>
 <Story asChild name="HelpThread failed">{@render thread(example("sent"), "failed")}</Story>
@@ -44,6 +45,7 @@
 <Story asChild name="HelpThread answered">{@render thread(example("answered"))}</Story>
 <Story asChild name="HelpThread writing">{@render thread(example("answered"), "writing")}</Story>
 <Story asChild name="HelpThread sending">{@render thread(example("answered"), "sending")}</Story>
+<Story asChild name="HelpThread our AI checks">{@render thread(example("sent"), undefined, true)}</Story>
 <Story asChild name="HelpThread fixed">{@render thread(example("fixed"))}</Story>
 <Story asChild name="HelpThread taken down">{@render thread(example("answered", true))}</Story>
 
@@ -56,9 +58,9 @@
   @media (min-width: 68.75rem) and (min-height: 37.5rem) { main { --menu-clear: var(--space-1); padding-left: calc(var(--rail-width) + 2 * var(--space-5) + var(--edge)); } }
 </style>
 
-{#snippet reply(initial: "ready" | "sending" | "failed" | "sent" | "closed", reporting?: import("svelte").ComponentProps<typeof HelpAnswer>["reporting"], hidden = false, checking?: true)}
+{#snippet reply(initial: "ready" | "sending" | "failed" | "sent" | "closed", reporting?: import("svelte").ComponentProps<typeof HelpAnswer>["reporting"], hidden = false, checking?: true, aiChecks = false)}
   <AppShell><main class="reply">
-    <HelpAnswer {reporting} thread={{ ...example(initial === "closed" ? "fixed" : "sent"), ...hidden && { messages: [question, { ...question, id: "3", hidden, checking, words: null }] }, player: "Ava", studio: maker,
+    <HelpAnswer {reporting} {aiChecks} thread={{ ...example(initial === "closed" ? "fixed" : "sent"), ...hidden && { messages: [question, { ...question, id: "3", hidden, checking, words: null }] }, player: "Ava", studio: maker,
       madeAt: question.madeAt, state: initial === "closed" ? "fixed" : "open" }}
       now={Date.parse("2026-12-18T13:00Z")} {initial} draft={initial === "ready" ? "" : "Try starting the game again."} />
   </main><MenuBar current="studio" /></AppShell>
@@ -67,6 +69,7 @@
 <Story asChild name="HelpAnswer sending">{@render reply("sending")}</Story>
 <Story asChild name="HelpAnswer failed">{@render reply("failed")}</Story>
 <Story asChild name="HelpAnswer sent">{@render reply("sent")}</Story>
+<Story asChild name="HelpAnswer our AI checks">{@render reply("ready", undefined, false, undefined, true)}</Story>
 <Story asChild name="HelpAnswer closed">{@render reply("closed")}</Story>
 <Story asChild name="HelpAnswer report">{@render reply("ready", "report")}</Story>
 <Story asChild name="HelpAnswer report failed">{@render reply("ready", "report-failed")}</Story>

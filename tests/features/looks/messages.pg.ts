@@ -5,10 +5,12 @@ import { sweepLooks } from "../../../src/features/looks/looks.ts";
 import { setAiLimit } from "../../../src/features/record/record.ts";
 import { heldQueue, staffLoad } from "../../../src/features/staff/staff.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
-import { createFakeLooker, type Look, type Looker } from "../../../src/lib/server/looker.ts";
+import { createFakeLooker, createOffLooker, type Look, type Looker } from "../../../src/lib/server/looker.ts";
 import { POST as lockIt } from "../../../src/routes/api/staff/child-safety/+server.ts";
 import { POST as answerCase } from "../../../src/routes/api/staff/child-safety/[id=id]/+server.ts";
 import { POST as decide } from "../../../src/routes/api/staff/held/[id=id]/+server.ts";
+import { load as askerSees } from "../../../src/routes/inbox/help/[id=id]/+page.server.ts";
+import { load as makerSees } from "../../../src/routes/make/inbox/help/[id=id]/+page.server.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { atWork } from "../../support/press.ts";
@@ -120,6 +122,22 @@ it("sends nothing and writes nothing down about a message unless both switches a
   await turn("ai_look_messages", false);
   await sweep();
   expect([sent.length, await reads(thread, id)]).toEqual([1, [[CHECKING, SCAM], [CHECKING, null]]]);
+});
+
+it("says in the chat that our AI checks each message only while it does", async () => {
+  const { writer, thread } = await asks("My save is gone since the update");
+  const says = (looker: Looker = fake) => inside(() => Promise.all(([[askerSees, writer], [makerSees, maker]] as const).map(async ([load, who]) =>
+    (await load({ params: { id: thread }, url: new URL(origin), request: new Request(origin), parent: () => Promise.resolve({ languages: ["en"] }), setHeaders: () => {},
+      locals: { viewer: player(who), root: { looker } } } as never) as { aiChecks: boolean }).aiChecks)));
+  expect([await says(), await says(createOffLooker())]).toEqual([[true, true], [false, false]]);
+  for (const off of ["ai_looks", "ai_look_messages"]) {
+    await turn(off, true);
+    expect(await says(), off).toEqual([false, false]);
+    await turn(off, false);
+  }
+  // With no saved row a switch is off.
+  await db.staffSwitch.deleteMany();
+  expect(await says()).toEqual([false, false]);
 });
 
 it("asks about harm to a child and scams alone, one message at a time, and never says who wrote it", async () => {

@@ -183,6 +183,17 @@ test("a private message that staff took down can be asked about by whoever wrote
   expect(asked).toHaveLength(1);
 });
 
+test("the help chat says that our AI checks each message only while it does, to whoever asks and to the maker", async ({ page }) => {
+  const line = page.getByText("Our AI checks every message for scams and harm to a child. It can hide one like that, and Ruken staff see it.");
+  for (const [without, checks] of [["HelpCard topic", "HelpCard our AI checks"], ["HelpThread sent", "HelpThread our AI checks"], ["HelpAnswer ready", "HelpAnswer our AI checks"]] as const) {
+    await open(page, "GetHelp", without);
+    await expect(page.getByRole("button", { name: /Pick what it's about|Add more|Send to Ava/ }), without).toBeVisible();
+    await expect(line, without).toHaveCount(0);
+    await open(page, "GetHelp", checks);
+    await expect(line, checks).toBeVisible();
+  }
+});
+
 test("each answer says what it does to that one, and the way to look at it is above", async ({ page }) => {
   await open(page, "Staff", "Appeals ready");
   const asks = page.locator("[data-look]"), said = (one: number) => asks.nth(one).locator("[data-go]").allTextContents();
