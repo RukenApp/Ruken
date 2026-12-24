@@ -693,6 +693,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/store/extras-playing.pw.ts` › `a payment whose answer was lost while playing is told in the game`
 - `tests/journeys/store/extras-playing.pw.ts` › `an extra is bought while playing with keys alone, and Extras rests with no connection`
 - `tests/journeys/store/extras-playing.pw.ts` › `an extra is bought while playing with a gamepad`
+- `tests/journeys/store/hostile-game.pw.ts` › `a game without the kit that fills the screen again and again gets no press onto the buy card`
 - The ten seconds, one ask at a time, and an answer that comes too late: `tests/features/play/asks.test.ts`.
 - What a play is told, also when the store is slow or can't be read, who has Extras, and no trace of a store while buying is off: `tests/features/store/store.pg.ts` and `extras-route.test.ts`.
 - Extras at the four layouts, loading and failed, and one press back to the game: the stories of `Play/PlayScreen`, checked by `tests/stories/play-extras.pw.ts` and the catalogue.
