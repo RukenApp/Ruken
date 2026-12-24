@@ -25,7 +25,7 @@ function serve(files: MemoryFileStore, key: string, headers: Record<string, stri
     (method === "HEAD" ? HEAD : GET)({ request, params: { key }, locals: { viewer, root: { files } } } as never) });
 }
 
-it("serves only public media with key-derived types, and has a browser ask for each again after an hour, as any can be locked", async () => {
+it("serves only public media with key-derived types, and has a browser ask for each again after an hour, while it shows its own copy, as any can be locked", async () => {
   for (const [key, type] of [
     [picture + ".jpg", "image/jpeg"], [picture + ".png", "image/png"], [picture + ".webp", "image/webp"],
     [video, "video/mp4"], [folder + "poster.jpg", "image/jpeg"],
@@ -36,7 +36,7 @@ it("serves only public media with key-derived types, and has a browser ask for e
     const answer = await serve(files, key);
     expect(answer.status).toBe(200);
     expect(Object.fromEntries(answer.headers)).toEqual({
-      "cache-control": "public, max-age=3600",
+      "cache-control": "public, max-age=3600, stale-while-revalidate=86400",
       "content-type": type,
       "content-length": "10",
       "accept-ranges": "bytes",

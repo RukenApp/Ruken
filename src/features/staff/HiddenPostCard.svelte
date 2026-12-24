@@ -69,7 +69,7 @@
       {#if post.own}<p>{staff.own[post.own]}</p>
       {:else}
         {#if phase === "failed" || phase === "limited"}<PressError text={phase === "limited" ? shell.limited : staff.failed} />{/if}
-        {#if post.words || post.title}<LockButton state={stateOf("lock")} onclick={askLock} />{/if}
+        {#if post.words || post.title}<LockButton beside="hidden" state={stateOf("lock")} onclick={askLock} />{/if}
         <Button wide variant="quiet" state={stateOf("put-back")} busyWord={shell.saving} onclick={() => decide("put-back")}>{w.putBack}</Button>
         <Button wide state={stateOf("keep-hidden")} busyWord={shell.saving} onclick={() => decide("keep-hidden")}>{w.keepHidden}</Button>
       {/if}

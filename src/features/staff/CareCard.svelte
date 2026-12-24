@@ -13,6 +13,7 @@
   import BlurredPicture from "./BlurredPicture.svelte";
   import { lockPicture, lockPost } from "./lock.ts";
   import LockButton from "./LockButton.svelte";
+  import { caseAddress } from "./locks.ts";
   import PressError from "./PressError.svelte";
   import type { CareAction, CareCard, CareDetails, OnPostAsk, PostAsk } from "./rooms/held.browser.ts";
   import { waited } from "./views.ts";
@@ -114,7 +115,8 @@
         <Button wide variant="quiet" state={stateOf("care-leave")} busyWord={shell.saving} onclick={event => { opener = event.currentTarget as HTMLElement; answer("care-leave"); }}>{post?.up && !after ? staff.leave : w.close}</Button>
         {#if post && !after}
           {#if isPost && post.up}<Button wide variant="quiet" state={stateOf("take-down")} busyWord={shell.saving} onclick={event => ask(event, { why: "" }, take)}>{staff.down}</Button>{/if}
-          {#if kind !== "handle" && (post.picture ? post.up : post.words)}<LockButton picture={!!post.picture} state={stateOf("lock")} onclick={event => ask(event, { lock: what, picture: !!post.picture }, lock)} />{/if}
+          {#if kind !== "handle" && (post.picture ? post.up : post.words)}<LockButton picture={!!post.picture} beside={isPost && post.up ? "up" : "other"} address={isPost ? caseAddress(kind, card.thingId) : card.account} state={stateOf("lock")}
+            onclick={event => ask(event, { lock: what, picture: !!post.picture }, lock)} />{/if}
         {/if}
       {/if}
     {/if}

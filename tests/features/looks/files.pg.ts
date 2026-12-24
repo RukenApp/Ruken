@@ -374,6 +374,28 @@ it.each<[Kind, "takes it out" | "throws its game away"]>([
   expect([await bytesOf(found!.lockedKey), left(key)]).toEqual([before, []]);
 });
 
+it.each(["clip", "game_picture"] as const)("clears a copy of a taken %s that has no case, but never while its harm hasn't reached the Owner", async kind => {
+  const from = await full(), { key, id } = await put(from, kind, "[child 90]", { says: null }), before = await bytesOf(key);
+  const copy = `locked/taken/${kind}/${id}.${key.split(".").at(-1)}`, copies = () => files.keys().filter(name => name.startsWith("locked/"));
+  await files.put(`locked/taken/${kind}/${fileIdOf(`clips/${from.publicId}/wide-00000000000000ff.mp4`)}.jpg`, plain);
+  during = async () => { await (await takeOut(from, kind, key)).timeUp(); };
+  // Each run stops once the copy is made, before the case is.
+  await db.$executeRaw`ALTER TABLE "ChildSafetyCase" ADD CONSTRAINT stopped CHECK (false) NOT VALID`;
+  try {
+    for (let runs = 0; runs < 2; runs++) {
+      await sweep();
+      expect([copies(), await casesOf(id)]).toEqual([[copy], []]);
+      clock.advance(HOUR);
+    }
+  } finally {
+    await db.$executeRaw`ALTER TABLE "ChildSafetyCase" DROP CONSTRAINT stopped`;
+  }
+  await sweep();
+  const [found, ...more] = await casesOf(id);
+  expect([more, found]).toMatchObject([[], { kind, key, lockedKey: copy, uploaderId: from.maker, facts: { taken: "kept" } }]);
+  expect([await bytesOf(copy), copies(), left(key)]).toEqual([before, [copy], []]);
+});
+
 it.each(["clip", "game_picture"] as const)("deletes a %s that was taken out while our AI looked, once it finds nothing", async kind => {
   const from = await full(), { key, id } = await put(from, kind, "", { says: null });
   let meanwhile: string[] = [];

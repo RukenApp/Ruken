@@ -12,6 +12,7 @@
   import { leadOf } from "./finding.ts";
   import { lockPost } from "./lock.ts";
   import LockButton from "./LockButton.svelte";
+  import { caseAddress } from "./locks.ts";
   import PressError from "./PressError.svelte";
   import type { FlaggedPost, OnPostAsk, PostAsk } from "./rooms/held.browser.ts";
   import { waited } from "./views.ts";
@@ -81,7 +82,7 @@
       {#if post.own}<p>{staff.own[post.own]}</p>
       {:else}
         {#if phase === "failed" || phase === "limited"}<PressError text={phase === "limited" ? shell.limited : staff.failed} />{/if}
-        {#if post.words || post.title}<LockButton state={stateOf("lock")} onclick={event => ask(event, { lock: w.post(post.name) }, lock)} />{/if}
+        {#if post.words || post.title}<LockButton address={caseAddress(post.kind, post.id)} state={stateOf("lock")} onclick={event => ask(event, { lock: w.post(post.name) }, lock)} />{/if}
         <Button wide variant={lead === "leave" ? "main" : "quiet"} state={stateOf("leave-up")} busyWord={shell.saving} onclick={event => { opener = event.currentTarget as HTMLElement; decide("leave-up", null); }}>{staff.leave}</Button>
         <Button wide variant={lead === "down" ? "main" : "quiet"} state={stateOf("take-down")} busyWord={shell.saving} onclick={take}>{staff.down}</Button>
       {/if}

@@ -11,7 +11,7 @@ import type { Look, Looker, Sound } from "../../lib/server/looker.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { isAdultOn, isOldEnough } from "../accounts/accounts.ts";
 import { decided, type Decider, type Whose } from "../actions/actions.ts";
-import { closeWords, copiesOf, everLocked, holdPage, keepWords, lockedPost, lockGameFile, lockTaken, lockWords, newId, postsNotHeld, reportCase, reportedToo, settleCases, wordsLocked, type PostFacts } from "../childsafety/childsafety.ts";
+import { closeWords, copiesOf, everLocked, holdPage, keepWords, lockedPost, lockGameFile, lockTaken, lockWords, newId, postsNotHeld, reportCase, reportedToo, settleCases, TAKEN, wordsLocked, type PostFacts } from "../childsafety/childsafety.ts";
 import { clipLook, clipsWithLook, dropClipLook, fileById, fileIdOf, isClipKey, newFiles } from "../games/games.ts";
 import { hideMessage, undoHiddenMessage, whoseMessage } from "../gethelp/gethelp.ts";
 import { clearLabel, lockPicture, recheckLink, setLabel, takeDownPicture } from "../profiles/profiles.ts";
@@ -469,14 +469,15 @@ const COPIES = "locked/words/";
  */
 const copyOf = ({ kind, thingId }: { kind: string; thingId: string }, { changedAt, words, caseId }: Held) => `${COPIES}${kind}/${thingId}/${caseId ?? Date.parse(changedAt)}${endOf(words)}`;
 /**
- * Takes away the copies that no case points to and no row still has to hand on. A case is written in the commit that takes its
- * words off the row, so after that none can still come: that is why the row is read first and the cases after it.
+ * Takes away the copies that no case points to and no row still has to hand on, of words and of files that were taken away. A case is
+ * written before its harm comes off the row, so after that none can still come: that is why the row is read first and the cases after
+ * it. The run that hands harm on finds the copy of a file by its name, whenever it was made.
  */
 async function dropCopies(files: FileStore, keys: string[]) {
   for (const key of keys) {
-    const [kind = "", thingId = ""] = key.slice(COPIES.length).split("/"), about = { kind, thingId };
+    const [, , kind = "", thingId = ""] = key.split(/[/.]/), about = { kind, thingId };
     const row = await prisma().aiLook.findUnique({ where: { kind_thingId: about }, select: { scores: true } });
-    if (harmOf(row?.scores as unknown as Scores | null).some(held => copyOf(about, held) === key)) continue;
+    if (harmOf(row?.scores as unknown as Scores | null).some(held => key.startsWith(TAKEN) || copyOf(about, held) === key)) continue;
     if (!await prisma().childSafetyCase.count({ where: { lockedKey: key } })) await files.delete(key);
   }
 }
@@ -907,7 +908,7 @@ export async function tidy(files: FileStore, now: Date) {
       OR "kind" = 'talk' AND NOT EXISTS (SELECT 1 FROM "Talk" post WHERE post."id" = flag."thingId")
       OR "kind" = 'reply' AND NOT EXISTS (SELECT 1 FROM "TalkReply" post WHERE post."id" = flag."thingId")
       OR "kind" = 'message' AND NOT EXISTS (SELECT 1 FROM "HelpMessage" post WHERE post."id" = flag."thingId"))`;
-  const copies = await files.list(COPIES);
+  const copies = [...await files.list(COPIES), ...await files.list(TAKEN)];
   const cased = new Set((await prisma().childSafetyCase.findMany({ where: { lockedKey: { in: copies } }, select: { lockedKey: true } })).map(({ lockedKey }) => lockedKey));
   await dropCopies(files, copies.filter(key => !cased.has(key)));
   await dropClips(files, now);

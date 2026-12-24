@@ -28,7 +28,8 @@ export const GET: RequestHandler = async ({ locals, params, request }) => {
   const headers = new Headers({
     "accept-ranges": "bytes",
     // None of these ever changes, but each can be hidden or locked after it was up, a clip's sizes too. So a browser asks for it again after an hour.
-    "cache-control": access === "private" ? "private, no-store" : "public, max-age=3600",
+    // For a day more it shows its own copy at once and asks behind it. One that is gone by then can so be seen once more by who had it.
+    "cache-control": access === "private" ? "private, no-store" : "public, max-age=3600, stale-while-revalidate=86400",
     "content-type": servedTypeFor(key).contentType,
     "x-content-type-options": "nosniff",
     etag,

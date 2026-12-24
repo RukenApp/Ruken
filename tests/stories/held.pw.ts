@@ -480,34 +480,43 @@ test("the Owner reads that they report a locked post themselves", async ({ page 
   }
 });
 
-test("where the lock is shut, each place says who to tell in its stead, and somebody's own picture can still be locked", async ({ page }) => {
+test("where the lock is shut, each place says what to do in its stead, and somebody's own picture can still be locked", async ({ page }) => {
   const lock = (where: Page | Locator) => button(where, "Lock it: it could harm a child"), label = (id: string) => page.locator(`[data-flagged-label="${id}"]`);
-  const tell = "Could it harm a child? Don't press anything on it. Tell the owner now.", report = "Copy the words and who wrote them.";
-  for (const story of ["PostCase lock shut", "HelpCase lock shut"]) {
+  const up = "Could it harm a child? Copy its address, take it down, then tell the owner now.", upOwner = "Could it harm a child? Copy the words and who wrote them, take it down, then report it to the national tip line.";
+  const hidden = "Could it harm a child? Don't press these. It stays hidden. Tell the owner now.", hiddenOwner = upOwner.replace("take it down", "keep it hidden");
+  // The address is there to copy, as nothing opens the post once it is down.
+  for (const [story, address] of [["PostCase lock shut", /^\/staff\/reports\/post\/(review|answer|talk|reply)\/\S+$/], ["HelpCase lock shut", "/staff/reports/help/example"]] as const) {
     await openLock(page, story);
-    await expect(page.locator("main aside")).toContainText(tell);
+    await expect(page.locator("main aside")).toContainText(up);
+    await expect(page.locator("main aside code"), story).toHaveText(address);
     await expect(lock(page)).toHaveCount(0);
     await button(page, "Take it down").click();
-    await expect(button(page.getByRole("dialog"), "Take it down"), story).toHaveAccessibleDescription(tell);
+    await expect(button(page.getByRole("dialog"), "Take it down"), story).toHaveAccessibleDescription(up);
   }
   await open(page, "PostCase lock shut owner");
-  await expect(page.locator("main aside")).toContainText(report);
-  await expect(page.locator("main aside")).not.toContainText("Tell the owner");
+  await expect(page.locator("main aside")).toContainText(upOwner);
+  await expect(page.locator("main aside code")).toHaveCount(0);
   await expect(lock(page)).toHaveCount(0);
 
+  const flag = page.locator("[data-flagged-post=flag]"), post = page.locator("[data-hidden-post=post]"), account = "/staff/accounts/ck12345678901234567890ab";
   await open(page, "Held lock shut");
-  for (const where of [page.locator("[data-flagged-post=flag]"), label("name"), label("link")]) {
-    await expect(where).toContainText(tell);
+  for (const [where, says, address] of [[flag, up, "/staff/reports/post/talk/flag"], [label("name"), up, account], [label("link"), up, null], [post, hidden, null], [label("name-hidden"), hidden, null],
+    [needs(page), up, "/staff/reports/post/reply/carereply"], [needs(page, "care-line"), "Could it harm a child? Copy its address, then tell the owner now.", account]] as const) {
+    await expect(where).toContainText(says);
+    await expect(where.locator("code")).toHaveText(address === null ? [] : [address]);
     await expect(lock(where)).toHaveCount(0);
   }
-  await expect(label("link")).toContainText("Don't open it if it could harm a child. Send its address to the owner.");
+  await expect(label("link")).toContainText("Don't open it if it could harm a child.");
   for (const picture of [label("photo-up"), card(page, "photo")]) await expect(lock(picture)).toBeVisible();
-  await button(page.locator("[data-flagged-post=flag]"), "Take it down").click();
-  await expect(page.getByRole("dialog")).toContainText(tell);
+  await button(flag, "Take it down").click();
+  await expect(page.getByRole("dialog")).toContainText(up);
   await open(page, "Held lock shut owner");
-  await expect(page.locator("[data-flagged-post=flag]")).toContainText(report);
+  for (const [where, says] of [[flag, upOwner], [post, hiddenOwner], [needs(page, "care-line"), "Could it harm a child? Copy the words and who wrote them, then report it to the national tip line."]] as const) {
+    await expect(where).toContainText(says);
+    await expect(where.locator("code")).toHaveCount(0);
+  }
 
-  for (const [story, says] of [["CaseScreen lock shut", "Don't press anything here. Tell the owner now."], ["ReportCase lock shut owner", "Write down whose game it is and take the game down"]] as const) {
+  for (const [story, says] of [["CaseScreen lock shut", "Don't press anything here. Tell the owner now."], ["ReportCase lock shut owner", "Write down whose game it is. Take the game down, or send it back if it isn't out yet."]] as const) {
     await open(page, story);
     await expect(page.locator("main").first()).toContainText("Could a clip or a picture harm a child?");
     await expect(page.locator("main").first()).toContainText(says);

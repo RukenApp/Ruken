@@ -8,7 +8,7 @@
   import AIFinding from "./AIFinding.svelte";
   import { lockPost } from "./lock.ts";
   import LockButton from "./LockButton.svelte";
-  import { locksHere, tellLine } from "./locks.ts";
+  import { caseAddress, locksHere, tellLine } from "./locks.ts";
   import ReasonCard from "./ReasonCard.svelte";
   import RoomsButton from "./RoomsButton.svelte";
   import type { AiView } from "./views.ts";
@@ -19,7 +19,7 @@
   const press = () => lockPost({ kind: "message", id: view.id, version: new Date(view.message.madeAt).toISOString() }, "reports");
 </script>
 
-{#snippet button(state: "rest" | "busy" | "disabled", onclick: (event: MouseEvent) => void)}<LockButton {state} {onclick} />{/snippet}
+{#snippet button(state: "rest" | "busy" | "disabled", onclick: (event: MouseEvent) => void)}<LockButton address={caseAddress("message", view.id)} {state} {onclick} />{/snippet}
 {#snippet card(yes: () => void, no: () => void)}
   <ReasonCard title={w.locking} lines={[w.post(view.by), w.lockPost, view.owner ? w.lockNextOwner : w.lockNext]} go={w.lockYes} onpick={yes} onclose={no} />
 {/snippet}

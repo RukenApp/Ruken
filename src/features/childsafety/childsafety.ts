@@ -7,7 +7,7 @@ import type { AiLock, Taken } from "./ports.ts";
 import { clearCase, isCopy, mendReturn, openTaken, reportFromGame, returnToGame, safetyRows, settleCase, startReturn } from "./repository.ts";
 
 export type * from "./ports.ts";
-export { keepWords } from "./move.ts";
+export { keepWords, TAKEN } from "./move.ts";
 export { closeCase, closeWords, copiesOf, everLocked, holdPage, isAi, isGameFile, isLocked, lastLock, lockedAmong, lockedPost, lockEnds, lockGameFile, lockWords, MOVING, newId, openCase, postsNotHeld, reportCase, reportedToo, safetyRows, uploaderOf, wasTaken, wordsLocked } from "./repository.ts";
 
 /**

@@ -14,7 +14,7 @@
   import { leadOf } from "./finding.ts";
   import { lockPicture, lockPost } from "./lock.ts";
   import LockButton from "./LockButton.svelte";
-  import { locksHere } from "./locks.ts";
+  import { caseAddress, locksHere } from "./locks.ts";
   import PressError from "./PressError.svelte";
   import type { FlaggedLabel, OnPostAsk, PostAsk } from "./rooms/held.browser.ts";
   import { age, waited } from "./views.ts";
@@ -97,7 +97,9 @@
         {#if phase === "failed" || phase === "limited"}<PressError text={phase === "limited" ? shell.limited : staff.failed} />{/if}
         {#if label.kind === "handle"}{@render press("seen", w.flags.seen, true, at("seen"))}
         {:else}
-          <LockButton picture={!!label.picture} state={phase !== "saving" ? "rest" : going === "lock" ? "busy" : "disabled"} onclick={event => ask(event, { lock: title, picture: !!label.picture }, lock)} />
+          <!-- A link's address is on its card. A name or a line has that of its account. -->
+          <LockButton picture={!!label.picture} beside={label.hidden ? "hidden" : "up"} address={label.kind === "message" ? caseAddress(label.kind, label.thingId) : label.kind === "link" ? null : label.account}
+            state={phase !== "saving" ? "rest" : going === "lock" ? "busy" : "disabled"} onclick={event => ask(event, { lock: title, picture: !!label.picture }, lock)} />
           {#if label.hidden}
             {@render press("put-back", w.putBack, false, at("put-back"))}
             {@render press("keep-hidden", w.keepHidden, true, at("keep-hidden"))}

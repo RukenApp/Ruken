@@ -391,11 +391,16 @@ export const words = {
       linkOwner: "If this link could harm a child, don't open it. Copy its address, keep it out, then report it to the national tip line.",
       // On the card that asks why a post comes down.
       post: "If it could harm a child, go back and press \"Lock it: it could harm a child\" instead.",
-      // Where staff can't lock words, or what is in a game, yet. The Owner has nobody to tell, so they read the other one.
-      tell: "Could it harm a child? Don't press anything on it. Tell the owner now.",
-      tellOwner: "Could it harm a child? Copy the words and who wrote them. Take it down or keep it hidden, then report it to the national tip line.",
+      // Over the buttons of a post while staff can't lock one, and on the card that asks why it comes down.
+      openPost: "Could it harm a child? Copy its address, take it down, then tell the owner now.", hiddenPost: "Could it harm a child? Don't press these. It stays hidden. Tell the owner now.",
+      // The Owner has nobody to tell.
+      postOwner: "Could it harm a child? Copy the words and who wrote them, take it down, then report it to the national tip line.",
+      hiddenOwner: "Could it harm a child? Copy the words and who wrote them, keep it hidden, then report it to the national tip line.",
+      // On a card that can't take it down.
+      onlyTell: "Could it harm a child? Copy its address, then tell the owner now.", onlyReport: "Could it harm a child? Copy the words and who wrote them, then report it to the national tip line.",
+      // While staff can't lock what is in a game. One that isn't out yet can't be taken down.
       file: "Could a clip or a picture harm a child? Don't press anything here. Tell the owner now.",
-      fileOwner: "Could a clip or a picture harm a child? Don't save it. Write down whose game it is and take the game down, then report it to the national tip line.",
+      fileOwner: "Could a clip or a picture harm a child? Don't save it. Write down whose game it is. Take the game down, or send it back if it isn't out yet. Then report it to the national tip line.",
     },
     locking: "Could it harm a child?", lockLine: "We lock it, so nobody but the owner of Ruken can see it. It isn't deleted, and we don't tell the account.",
     lockPost: "We hide it and keep its words, so nobody but the owner of Ruken can read it. We don't tell the writer why.",
@@ -426,7 +431,7 @@ export const words = {
       floodLine: "That's more than our AI looks at in full. The free checker looks at the rest, and it can miss things.",
       // On a name, a line or an address. Our AI never hides an address.
       address: "We don't hide an address. If it breaks a rule, act on the account.", link: "Don't open it if it could harm a child. Lock it instead.",
-      linkTell: "Don't open it if it could harm a child. Send its address to the owner.",
+      linkTell: "Don't open it if it could harm a child.",
       message: "It's from a private chat between a player and a maker. You see only this message.", backUp: "It's back up. We told them.", kept: "It stays hidden. We told them why.",
       noAccount: "This account is gone.", seen: "I've looked", done: "Done. It's in the record.", seenBy: "Someone else has looked.",
       // On a picture our AI didn't get to. The free checker can't see harm to a child in one, so a person has to.
@@ -934,7 +939,7 @@ export const words = {
       held: { title: "Held", steps: [
         "Nobody but its owner can see a held thing. Start with the oldest.", "Tap a picture to see it.", "Fine? Let it show. Not fine? Keep it out and pick a reason.",
         "For a hidden post, put it back unless it breaks a rule.", "A post or a picture our AI wants you to look at is still up. Leave it up unless it breaks a rule.", "A hidden name shows as Player and four digits until someone decides, or they pick a new one.", "Could something here harm a child? Press \"Lock it: it could harm a child\" on its card. It's locked, not deleted, and it's first in the owner's list, so tell them now. Don't save it or send it to anyone, and don't tell the account.",
-        "Never open a link that could harm a child. If its card has no such button, send its address to the owner, then keep it out. Anything else with no such button: press nothing, and tell the owner now.",
+        "Never open a link that could harm a child. If its card has no such button, send its address to the owner, then keep it out. Anything else with no such button: if it's still up, copy its address, never its words, take it down, then tell the owner now. If it's hidden already, press nothing, and tell the owner now.",
       ] },
       // Section 20 of the AI moderation spec. It shows here once the owner has said yes to it.
       care: { title: "Someone in danger", steps: [
@@ -946,7 +951,7 @@ export const words = {
         "Nobody has to call? Send them our message. Never answer under the post.",
         "\"I died again\" about a game is game talk. Leave it up. If you can't tell, treat it as real, even when it sounds like a joke.",
         "Signs that it's serious: a plan, looking for ways, no hope, feeling trapped, saying goodbye, giving things away.",
-        "Does it say that somebody is hurting them? Tell the owner now, and give them the post's address. If they may be a child, lock it too. Send the message all the same.",
+        "Does it say that somebody is hurting them? Tell the owner now, and give them the post's address. If they may be a child, say that too, and lock it if its card has that button. Send the message all the same.",
         "Leave the post up. Take it down only if it tells others how to do it, or urges them to.",
         "Look again the next day. Don't ask how, argue, promise to keep a secret, give advice of your own or give a strike for it.",
         "You can call 988 too. They help people who worry about someone else.",

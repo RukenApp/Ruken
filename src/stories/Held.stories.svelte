@@ -44,7 +44,8 @@
   const own = (kind: "other" | "alone"): HeldQueue => ({ ...view, rows: [{ ...rows[1]!, own: kind }, rows[2]!] });
   /** On ruken.io, until the Privacy page says what a lock keeps. */
   const shut: Shell = { name: "Theo", job: "checker", firstWeek: false, ticked: false, locksShut: true, unreported: null, rooms: [{ id: "held", href: "#held" }] };
-  const shutView: HeldQueue = { ...view, rows: rows.slice(1, 2), flagged: { posts: flagged.posts.slice(0, 1), labels: [label, labels[5]!, pictures[0]!], floods: [], more: false }, care: careOf(said) };
+  const shutView: HeldQueue = { ...view, rows: rows.slice(1, 2), posts: [post], flagged: { posts: flagged.posts.slice(0, 1), labels: [labels[0]!, label, labels[5]!, pictures[0]!], floods: [], more: false },
+    care: careOf(said, { ...said, id: "care-line", kind: "line", post: { ...said.post!, game: "", to: null, address: "/@pebble" } }) };
   const onback = () => {};
 </script>
 

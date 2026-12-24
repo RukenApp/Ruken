@@ -15,7 +15,7 @@
   import { leadOf } from "./finding.ts";
   import { lockPost } from "./lock.ts";
   import LockButton from "./LockButton.svelte";
-  import { locksHere, tellLine } from "./locks.ts";
+  import { caseAddress, locksHere, tellLine } from "./locks.ts";
   import PressError from "./PressError.svelte";
   import ReasonCard from "./ReasonCard.svelte";
   import StaffPage from "./StaffPage.svelte";
@@ -134,7 +134,7 @@
         {:else if view.own}<p>{w.own[view.own]}</p>
         {:else}
           {#if !taking && phase === "failed" || phase === "limited"}<PressError text={phase === "limited" ? w.shell.limited : w.failed} />{/if}
-          {#if locks}<LockButton state={!busy ? "rest" : active === "lock" ? "busy" : "disabled"} onclick={openLock} />{/if}
+          {#if locks}<LockButton address={caseAddress(view.kind, view.id)} state={!busy ? "rest" : active === "lock" ? "busy" : "disabled"} onclick={openLock} />{/if}
           <Button wide variant={lead === "leave" ? "main" : "quiet"} state={!busy ? "rest" : active === "take-down" || active === "lock" ? "disabled" : "busy"} onclick={() => decide("leave-up")}>{w.leave}</Button>
           <Button wide variant={lead === "down" ? "main" : "quiet"} state={busy ? "disabled" : "rest"} onclick={openTakeDown}>{w.down}</Button>
         {/if}

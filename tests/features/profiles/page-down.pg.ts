@@ -168,7 +168,7 @@ it("keeps the pictures of a page Ruken took down from everyone but its owner and
       root: { files }, viewer: viewer && { userId: viewer }, staff: job && { userId: staff, job, ticks: [] } } } as never);
     return status + " " + headers.get("cache-control");
   })));
-  const all = (answer: string) => [answer, answer], open = all("200 public, max-age=3600");
+  const all = (answer: string) => [answer, answer], open = all("200 public, max-age=3600, stale-while-revalidate=86400");
   const faces = async () => inside(async () => [(await feedRepository(clock).makersOf([owner])).get(owner)?.photoKey,
     (await playtestRepository().people("tested")).playing.map(({ photo }) => photo)]);
   try {
