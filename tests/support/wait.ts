@@ -12,6 +12,14 @@ export async function waitForState(locator: Locator, state: string): Promise<voi
 }
 
 /**
+ * Waits until the page has asked for everything it fetches ahead of a press. That waits its own turn for up to one
+ * budget (src/lib/ui/ahead.ts), so on a slow machine it can come a little after one.
+ */
+export async function nothingAhead(page: Page): Promise<void> {
+  await expect(page.locator("html[data-ahead]")).toHaveCount(0, { timeout: WAIT_BUDGET_MS * 2 });
+}
+
+/**
  * Waits until the page has drawn its first state, its fonts are in and anything that moves once (a card rising) has
  * stopped, so a picture, a measure or a key press sees the page at rest.
  */

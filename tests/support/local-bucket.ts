@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { getPlatformProxy } from "wrangler";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "./generated/prisma/client.ts";
+import { seedHomeGame, uploadHomeGame } from "./seed-home-game.ts";
 import { checkTarget, seed, uploadSamples } from "../../scripts/seed-preview.ts";
 
 interface Bindings {
@@ -24,6 +25,7 @@ if (!(target.ok && target.local) && !container) throw new Error("Journeys need a
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
 try {
   await seed(db);
+  await seedHomeGame(db);
 } finally {
   await db.$disconnect();
 }
@@ -33,9 +35,11 @@ const proxy = await getPlatformProxy<Bindings>({
   remoteBindings: false,
 });
 try {
-  await uploadSamples(async (_, key, file, contentType) => {
-    await proxy.env.GAME_FILES.put(key, readFileSync(file), { httpMetadata: { contentType } });
-  });
+  const put = async (key: string, bytes: Uint8Array, contentType: string) => {
+    await proxy.env.GAME_FILES.put(key, bytes, { httpMetadata: { contentType } });
+  };
+  await uploadSamples((_, key, file, contentType) => put(key, readFileSync(file), contentType));
+  await uploadHomeGame(put);
 } finally {
   await proxy.dispose();
 }

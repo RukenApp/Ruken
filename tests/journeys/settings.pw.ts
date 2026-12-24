@@ -81,7 +81,8 @@ test("Settings updates name, handle, phone with old-number notice, password, lan
 });
 
 test("signed-out You in the shared frame restores focus for keys and clears it for taps", async ({ page, hasTouch }) => {
-  await openApp(page, "/missing");
+  // A staff address that isn't there keeps the app's own menu for a visitor.
+  await openApp(page, "/staff/missing");
   const you = page.getByRole("button", { name: words.menu.you, exact: true });
   const ask = page.getByRole("dialog", { name: words.signInAsk.title });
   await you.click();

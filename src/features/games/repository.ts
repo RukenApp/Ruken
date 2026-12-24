@@ -11,7 +11,7 @@ import { prisma } from "../../lib/server/db.ts";
 import { CALENDAR_ZONE, systemClock, type Clock } from "../../lib/clock.ts";
 import type { Viewer } from "../accounts/accounts.ts";
 import { ladderFolderOf, type LadderRepository } from "./ladders.ts";
-import { achievement, duration, visibleAges, type GameScreen, type Gate, type Media } from "./page.ts";
+import { achievement, duration, visibleAges, type GameGlance, type GameScreen, type Gate, type Media } from "./page.ts";
 
 const words = pickMakerWords("en");
 
@@ -54,6 +54,15 @@ export async function pictureAccess(key: string, viewer: Viewer | null): Promise
     select: { id: true },
   });
   return preview ? "private" : null;
+}
+
+/** What the feed's answer about a live game lacks: what it plays with, and up to three of its maker's own pictures. */
+export async function glanceOf(slug: string): Promise<GameGlance | null> {
+  const game = await prisma().game.findFirst({
+    where: { slug, state: "live" },
+    select: { controls: true, pictures: { orderBy: { position: "asc" }, take: 3, select: { key: true, alt: true } } },
+  });
+  return game && { controls: game.controls, pictures: game.pictures.map(({ key, alt }) => ({ src: "/media/" + key, alt })) };
 }
 
 export async function gamePage(slug: string, viewer: Viewer | null, clock: Clock = systemClock): Promise<GameScreen> {
