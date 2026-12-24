@@ -1,2 +1,198 @@
-// Unit H2 fills this in.
-export {};
+import { systemClock, type Clock } from "../../lib/clock.ts";
+import type { AppRoot } from "../../lib/server/root.ts";
+import { payoutsOf, taxFormsOf } from "./adapters.ts";
+import { within } from "./daily.ts";
+import type { Down, Payouts } from "./ports.ts";
+import { keepLook, payoutsOut, standsAt, unexplained, WrittenRefused, type Stands } from "./store/looks.ts";
+import { endHour, listsToEnd, MOST_REFUSED, notChecked, PaydayRefused, payoutsDue, refusedTwice, RUN_MS, setAside, settlePayout, tryAgain, type ToSend } from "./store/payday.ts";
+import { askAgain } from "./ways.ts";
+
+// What payday asks the provider: before a list, and once an hour to send what two people agreed to and to see what became of it. Call none of it inside a transaction.
+
+/** What was heard right before a list: what the provider holds ready, when it said so, and how many people nothing new is known about: there was no time to ask, no answer came, or it couldn't be kept. */
+export interface Heard { readyCents: number; heardAt: Date; notAsked: number }
+
+/**
+ * Asks what only the provider can say before a list is made: how the ID checks and tax forms stand that weren't good or are old, and what
+ * it holds ready. The answer is for `buildPayday()`, right after it. While money is off nobody is asked and there is no list.
+ */
+export async function askForPayday(root: Pick<AppRoot, "auth">, clock: Clock = systemClock, payouts = payoutsOf(root), taxForms = taxFormsOf(root)): Promise<Heard> {
+  if (payouts.name === "off") throw new PaydayRefused("off");
+  const notAsked = await askAgain(await notChecked(clock), clock, payouts, taxForms);
+  const held = await within(payouts.held()).catch((): Down => ({ down: true }));
+  if ("down" in held) throw new PaydayRefused("down");
+  return { readyCents: held.readyCents, heardAt: new Date(clock.epochMs()), notAsked };
+}
+
+/** What one hour sends at most. */
+const MOST = 100;
+/** The last two minutes of an hour are for the looks, so there are some also when a hundred are due. */
+const SEND_MS = RUN_MS - 2 * 60_000;
+/** After this many in a row with no clear answer the provider isn't there, and asking on would only leave more people waiting. */
+const MOST_UNCLEAR = 3;
+
+/** Whether nothing went wrong but with one payout or another. */
+const onlyErrors = (failed: readonly string[]) => failed.every(why => why === "errors");
+const nameOf = (error: unknown) => error instanceof Error ? error.name : "unknown";
+
+/** The one call that sends money. What is sent was written down before it, and its answer is written down after it. */
+async function send(payouts: Payouts, id: string, what: ToSend, clock: Clock, callMs?: number) {
+  const said = await within(payouts.send({ key: id, ...what }), callMs).catch(() => ({ unsure: true }) as const);
+  // The answer is heard only once, so what goes wrong while it is written down gets a second try.
+  return { said, became: await settlePayout(id, said, clock).catch(() => settlePayout(id, said, clock)) };
+}
+
+/**
+ * Sends what is due, one payout at a time: the money is set aside, then the provider is asked with the payout's own id as the key, then
+ * its answer is written down. Whatever stops in between leaves that payout `sending`, which is for `lookUpPayouts()`. A call gets 20 seconds.
+ * This only stops waiting: a real adapter must cancel its own call by then.
+ *
+ * `failed` says what a person should look at: `errors` of ours, `short` when the provider holds too little, `silent` when it gave no
+ * clear answer three times in a row, `refused` when it refused five in a row or everyone it was asked about for one reason, `odd` when an answer can't be right, as a key it had before that we never
+ * used or another payout's number, and `time` when its part of the hour was over first. Each of those but `errors` ends this at once. What was refused is only
+ * weighed once the hour is over, and so is whether a list has ended: `endHour()`. Only `payHour()` calls it.
+ */
+export async function sendNext(root: Pick<AppRoot, "auth">, clock: Clock = systemClock, payouts = payoutsOf(root), callMs?: number) {
+  if (payouts.name === "off") return { idle: true as const };
+  const until = clock.epochMs() + SEND_MS, did = { sent: 0, refused: 0, unsure: 0, leftOut: 0, errors: 0, left: 0 }, failed: string[] = [];
+  const asked: string[] = [];
+  let inRow = 0, unclear = 0, ours = 0;
+  const endLists = async () => {
+    for (const run of await listsToEnd(asked)) {
+      try {
+        // Before anything was sent, all of them are from a run that stopped half way and told nobody.
+        ours += (await endHour(run, clock)).filter(id => !asked.length || asked.includes(id)).length;
+      } catch (error) {
+        did.errors++;
+        console.error(`What the hour did to list ${run} wasn't kept: ${nameOf(error)}`);
+      }
+    }
+  };
+  await endLists();
+  for (const id of await payoutsDue(clock)) {
+    // Only those the provider is asked about count, so people who have to wait never take the place of those behind them.
+    if (asked.length === MOST) break;
+    if (clock.epochMs() >= until) {
+      failed.push("time");
+      break;
+    }
+    try {
+      const next = await setAside(id, clock);
+      if (next === "waits") continue;
+      if (next === "left_out") {
+        did.leftOut++;
+        continue;
+      }
+      asked.push(id);
+      // An answer that couldn't be written down is no clear answer either.
+      unclear++;
+      const { said, became } = await send(payouts, id, next, clock, callMs);
+      if (became !== "kept") unclear = 0;
+      if (became === "sent") {
+        did.sent++;
+        inRow = 0;
+      } else if (became === "failed") did.refused++;
+      else did.unsure++;
+      if ("short" in said) failed.push("short");
+      else if (became === "failed" && ++inRow === MOST_REFUSED) failed.push("refused");
+      else if (became === "kept" && !("unsure" in said)) failed.push("odd");
+    } catch (error) {
+      did.errors++;
+      console.error(`Payout ${id} stopped: ${nameOf(error)}`);
+    }
+    if (unclear === MOST_UNCLEAR) failed.push("silent");
+    // Too little for this one is too little for the next, and a provider that isn't there won't be in a second.
+    if (failed.length) break;
+  }
+  if (asked.length) await endLists();
+  if (ours) console.error(`Refusals that are likelier our mistake than their banks: ${ours}`);
+  if (ours && !failed.includes("refused")) failed.push("refused");
+  if (did.unsure) console.error(`Payouts with no answer to go by this hour: ${did.unsure}`);
+  did.left = (await payoutsDue(clock)).length;
+  if (did.errors) failed.push("errors");
+  return { did, failed };
+}
+
+/**
+ * Asks what became of each payout that is `sending` or `sent`, and writes it down. One the provider doesn't find may be sent again, with
+ * the same key and so at most once, unless `mayTry` is false. `failed` holds `silent` after three looks in a row with no answer and `time`, which end it, and
+ * `odd`, `short` and `errors` as in `sendNext()`, and `silent` too after three second tries in a row with no clear answer. After any of these but `errors` nothing is sent
+ * again this hour, and the looks go on: what goes wrong with one payout holds up no other.
+ */
+export async function lookUpPayouts(
+  root: Pick<AppRoot, "auth">, clock: Clock = systemClock, payouts = payoutsOf(root),
+  { callMs, until = clock.epochMs() + RUN_MS, mayTry = true }: { callMs?: number; until?: number; mayTry?: boolean } = {},
+) {
+  if (payouts.name === "off") return { idle: true as const };
+  const did = { moved: 0, same: 0, none: 0, down: 0, odd: 0, tried: 0, errors: 0, left: 0 }, failed = new Set<string>();
+  const out = await payoutsOut(clock);
+  let silent = 0, unclear = 0;
+  for (const [at, { id }] of out.entries()) {
+    if (clock.epochMs() >= until) {
+      did.left = out.length - at;
+      failed.add("time");
+      break;
+    }
+    try {
+      const looked = await keepLook(id, await within(payouts.find(id), callMs).catch((): Down => ({ down: true })), clock);
+      did[looked]++;
+      silent = looked === "down" ? silent + 1 : 0;
+      if (looked === "odd") failed.add("odd");
+      if (silent === MOST_UNCLEAR) {
+        did.left = out.length - at - 1;
+        failed.add("silent");
+        break;
+      }
+      const again = looked === "none" && mayTry && onlyErrors([...failed]) && await tryAgain(id, clock);
+      if (!again) continue;
+      did.tried++;
+      unclear++;
+      const { said, became } = await send(payouts, id, again, clock, callMs);
+      if (!("unsure" in said)) unclear = 0;
+      // That a second try is refused, or that its key was there before, says nothing is wrong. Too little for one is too little for the next.
+      if ("short" in said) failed.add("short");
+      if ("sent" in said && became === "kept") failed.add("odd");
+    } catch (error) {
+      did.errors++;
+      failed.add("errors");
+      console.error(`Payout ${id} wasn't looked up: ${nameOf(error)}`);
+    }
+    if (unclear === MOST_UNCLEAR) failed.add("silent");
+  }
+  if (did.left) console.error(`Payouts nobody asked about this hour: ${did.left}`);
+  return { did, failed: [...failed] };
+}
+
+/**
+ * One hour of payday, in eight minutes: new payouts first, so one nobody can explain never holds up the rest, and then what became of
+ * the others, for which two of them are kept. When sending stopped for anything a person should look at, nothing is sent a second time either.
+ * `unexplained` is how many wait for the provider's written answer, and `refusedTwice` how many people were refused on two lists with no bank or wallet to blame. Neither
+ * is a failure of the hour, and a person has to look at both. Only `/jobs/payouts` calls this.
+ */
+export async function payHour(root: Pick<AppRoot, "auth">, clock: Clock = systemClock, payouts = payoutsOf(root), callMs?: number) {
+  if (payouts.name === "off") return { idle: true as const };
+  const until = clock.epochMs() + RUN_MS;
+  const sent = await sendNext(root, clock, payouts, callMs).catch((error: unknown) => {
+    console.error(`The hour's payouts stopped: ${nameOf(error)}`);
+    return { did: null, failed: ["errors"] };
+  });
+  const stopped = sent.failed ?? [];
+  const looks = await lookUpPayouts(root, clock, payouts, { callMs, until, mayTry: !!sent.did && onlyErrors(stopped) });
+  const { length: waiting } = await unexplained(clock);
+  if (waiting) console.error(`Payouts nobody can explain: ${waiting}`);
+  const { size: twice } = await refusedTwice();
+  if (twice) console.error(`People whose pay was refused on two lists: ${twice}`);
+  return { did: { sends: sent.did ?? null, looks: looks.did ?? null, unexplained: waiting, refusedTwice: twice }, failed: [...stopped, ...(looks.failed ?? []).map(why => "look-" + why)] };
+}
+
+/**
+ * Asks what became of one payout, for `Ask Coinflow again`, and right before each of the two presses that enter its written answer. What
+ * the search says is written down, and moves the payout as any look does. So whoever pressed sees where it stands now, and only when that explains
+ * nothing goes on to `writtenProblem()` or `coinflowSaid()`. It throws `WrittenRefused` when nobody answers. It never sends anything.
+ */
+export async function askAbout(root: Pick<AppRoot, "auth">, id: string, clock: Clock = systemClock, payouts = payoutsOf(root), callMs?: number): Promise<Stands> {
+  if (payouts.name === "off") throw new WrittenRefused("off");
+  if (!await standsAt(id)) throw new WrittenRefused("state");
+  if (await keepLook(id, await within(payouts.find(id), callMs).catch((): Down => ({ down: true })), clock) === "down") throw new WrittenRefused("down");
+  return (await standsAt(id))!;
+}

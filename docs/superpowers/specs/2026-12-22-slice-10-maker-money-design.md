@@ -176,6 +176,7 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - The split page's names follow this: the maker always; anyone else only as an adult, with a listed page, not on hold, and with no block either way with the reader.
 - 20 presses an hour count asks and answers together. The routes of D2 and D3 ask `takeShareChange()` first.
 - The asker can't answer no to their own ask. They take it back.
+- **What J must do about shares.** In `closeMoney()`, under the ledger's lock, it finds every open `ShareAsk` where the person is the studio's maker **or** has a part. The maker may have no part, so both are asked. It locks those rows `FOR UPDATE`, in the order of their ids, and reads their state after the wait. For each one still open it deletes **all** its parts and sets `taken_back` and `endedAt`. An answer holds the same row, so this meets it in one order only. J does the same when it writes `MoneyLeaving`: an ask that names someone who is leaving can never get its last yes. Old splits, their shares and the parts of agreed asks stay. `splitsOf()` gives a leaver's part to the maker by `MoneyLeaving.lastDay`, or by `DeletionRequest.purgedAt` where there is no such row, so J keeps both.
 
 **What Unit C4 adds to sections 2, 8 and 12.**
 
@@ -195,7 +196,6 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **A fix is refused** before the first payment, for a maker whose account is gone, about a month that hasn't begun, and when it takes more from someone who left than they are still owed. `fixProblem()` says which, before the ask and again with the yes.
 - **What doesn't fit is settled by the yes to a fix about it.** The ask's kind is `money_fix`, its subject's kind is `money_odd` and the subject's id is the one the daily job named. No new table and no new column: `notSettled()` reads the answered ask. A `books` fix of 0 cents moves nothing and only settles, for a row with no money of its own. A row that is settled is still logged each day, and no longer makes the run fail. The month's check doesn't look for it by its id any more, and it excuses no gap, but the sum still counts its money. When a payment came as two, the one that is in the books is still looked for, with its own amount. So a row whose money did move needs a fix of that amount, and if it moves again later the check names it. Only payments, refunds and disputes are settled this way. What the job says about a month never is.
 - **What I5 has to do.** Its routes ask `moneyOn()` first and answer `404` without it. An ask about money, and its answer, run with the times of `inLedger()` and not the 5 seconds of any other transaction, because a month going final is waited for. A fix is refused when it is 0 with nothing that doesn't fit as its subject, when its maker doesn't exist, and when its subject's id isn't one the daily job names. After `too-late` on a give-back the page never says that the money went back: only a dispute that is `lost` says so.
-- **What J must do about shares.** In `closeMoney()`, under the ledger's lock, it finds every open `ShareAsk` where the person is the studio's maker **or** has a part. The maker may have no part, so both are asked. It locks those rows `FOR UPDATE`, in the order of their ids, and reads their state after the wait. For each one still open it deletes **all** its parts and sets `taken_back` and `endedAt`. An answer holds the same row, so this meets it in one order only. J does the same when it writes `MoneyLeaving`: an ask that names someone who is leaving can never get its last yes. Old splits, their shares and the parts of agreed asks stay. `splitsOf()` gives a leaver's part to the maker by `MoneyLeaving.lastDay`, or by `DeletionRequest.purgedAt` where there is no such row, so J keeps both.
 
 **What Unit E1 adds to sections 4, 6 and 7.**
 
@@ -210,8 +210,88 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **What counts.** Ten changes an hour, and a bank is one only once it is saved. Bank forms that are opened (20), forms that are finished (30), tax forms that are opened (20) and looks (60) each have a count of their own.
 - **A code someone asks for while signed in counts apart from forgot-password's.** Both have the same limits: 1 in 30 seconds, 3 in 15 minutes and 10 an hour. Counted together, forgot-password would refuse a stranger just after the number's owner asked for a code, and only someone with an account can do that. Ten wrong codes still pause both, because it is the same code, and anyone can type wrong ones for any number, with or without an account.
 - `gone` is the answer to every press of an account that has started to leave. A way's `addedAt` is always later than the one before it.
-
 - **`hasMoney()` counts the new books.** Anything earned, owed, held, listed, sent or paid, a saved way to be paid, or a share in someone else's studio keeps a texted code from opening an account whose number may have a new owner. The code then goes to the email they pay with, or waits for help. The rows are read in `accounts/repository.ts`, because the money feature is above accounts and loads it. They are one query, so an account with none of them costs no more than before, with payments off too.
+
+**What Unit H1 adds to sections 7 and 12.**
+
+- **Asking the provider and making the list are two calls.** `askForPayday()` in `payday.ts` runs before any transaction. `buildPayday()` takes what it heard and runs inside the ask's own transaction. So nobody is asked under a lock, and there is no list while the provider is `off`.
+- **Both the ID check and the tax form are asked about again**, for each person whose answer can matter: with a good check and a good form, the list would pay them. That goes for someone whose account is closed and waits for its last pay too. One that wasn't good last time is asked about first, and then **a good one that was last said over 30 days ago**.
+- **Five are asked at once, for 40 seconds at most, in another order at each press.** So nobody is left out for good by a few who get no answer. What the five hear is written one after another, as a request has one connection. `askForPayday()` says about how many nothing new is known, as `notAsked`: there was no time to ask, no answer came, or it couldn't be kept. **Someone who can't be asked about, or whose answer can't be kept, keeps what was said last**, and holds up nobody. An answer older than what was written meanwhile is dropped. Only an unknown balance refuses the list.
+- **The balance has a time.** `askForPayday()` answers `heardAt` with it, and `buildPayday()` refuses one that is over two minutes old.
+- **The month is the newest final one.** So a payday that was missed is paid with the next month's.
+- **The hash covers the month, and each person's id, cents and way.** A way's row can't be edited, so its id says where the money goes. The yes adds up the payouts themselves again, and compares them with what was agreed and with the run.
+- **A list says no in one way**, `PaydayRefused`, with the reason: `off`, `down`, `no-month`, `already`, `nobody`, `old`, `short` with the cents that are missing, `over`, `own` and `changed`. A second press of `Start payday` gets `already`, and the page shows the first one's list.
+- **What a leaver isn't paid yet** (proposed, decision 49) is their part of every studio's month that isn't final and is below zero, by the shares of that month. A month above zero doesn't make up for one below it, because it can still go down. What was kept back too much is paid once that month is final. `peopleOwed()` works it out for the list, the send and the page alike.
+- **Stop, a No, a take-back and a newer list end a run in one place.** The run is `stopped`, what is `ready` is `left_out` with the reason `stopped`, and an ask that still waits is `taken_back`. A newer list also ends one that was only asked for and has nobody left on it, as after a purge. A newer list that is refused, as when the money is short, leaves the older one as it was.
+- A deleted account that is still owed something shows `no-way`, not `under-18`: its birthday is gone with it.
+
+**What H2 and I3 have to know from H1.**
+
+- **H2 reads `peopleOwed(tx, clock, userId)`** at each send, puts the listed way in place of `ways`, and asks `payState(…, "send")`. Nobody in the answer means nothing is owed. It sends the smaller of `owedCents` and what was listed.
+- **A run can be `stopped` while a payout of it is still `sending`.** H2 settles that payout and leaves the run as it is. Only an `approved` run becomes `done`.
+- **A list stays as it was made.** Another way, a refusal, a question about a wallet, a hold on some of the money or a suspension changes nothing on it. H2 looks at each person again when it sends.
+- **I3 lets `PaydayRefused` leave the transaction**, and turns it into an answer outside. Nothing may return early after `buildPayday()`, because the list would then be kept without its ask.
+- **`agreed` is what the second person's page showed them**, sent back with their yes, and never read again from the run. `changed` tells them to say No and make a new list.
+- **I3 shows `notAsked`** when it isn't 0. The same press again reaches others. `old` means: press again.
+- **I3 picks the ask's id first** and gives it to `buildPayday()`, because the run keeps it and can't be changed. `makeAsk()` takes no id today.
+- **The ledger's lock comes before the ask's row and before `stillOnStaff()`**, and an ask about money runs with the times of `inLedger()`. That is only for an ask with no account as its subject, as payday's is. For one with an account, `stillOnStaff()` locks `User` rows, and those come before the ledger. `makeAsk()` has no place for a lock yet, and `settleAsk()` has.
+- H1 writes no line in the staff record. I3 writes one for each press, and one for each month in `closed`, whose list the new one ended. `why` is stored as it is given, so I3 cleans it as it does an ask's.
+
+**What Unit H2 adds to section 7.4.**
+
+- **Three steps, two transactions.** `setAside()` takes one payout and answers what to send. `sendNext()` sends it with no lock held. `settlePayout()` writes down the answer. Only a `ready` payout can be set aside, so of two runs at one moment one gets it, and one that is `sending` is never sent again here.
+- **Nobody with a `ready` payout has another one `sending`.** The index `Payout_open_key` allows one of the two for a person, so `in-flight` can't come up at a send. `setAside()` still leaves such a payout `ready`, as a guard.
+- **`left_out` keeps the word of `payState()`** as its reason, `failed` keeps whose fault it was or `short`, and what a stopped run leaves out keeps `stopped`.
+- **An hour answers `500`** for an error of ours, for `short`, for three in a row with no clear answer, for **five refusals in a row**, for **an hour in which everyone it asked about was refused for one reason, two people or more**, for **an answer that can't be right** (`odd`: `seen` on a first call, or another payout's number), and when the 8 minutes are over. All but the first and the all-refused hour end the hour at once. One refusal, refusals beside one that was sent, or more than a hundred that are due, are no failure. The answer and the logs hold counts and a payout's id, and nothing about a person.
+- **What an answer is called in `PayoutCall`**: `asking` before the call, in the transaction that sets the money aside, and then `sent:<number>`, `refused:<fault>`, `short`, `seen` or `unsure`. All have `what: send`.
+- **The number of another payout is not believed.** The answer is written down and logged, and the payout stays `sending`.
+- **After five refusals in a row the rest stay `ready` and the run `approved`**, because it is then more likely what we ask than five people's banks. "In a row" means with nothing sent in between: an unclear answer doesn't break it. Those five are `failed` and owed again, and **none of their banks or wallets is marked**, so nothing has to be undone: a list made after a Stop pays them on the same way.
+- **The same goes for an hour of two or more in which every clear answer was a refusal for one reason.** Four people or fewer never reach five in a row. A bank and a wallet are one reason here: when both are refused at once, it is as likely how we send to either.
+- **A refusal doesn't end the list by itself.** Once the hour is over, `endHour()` weighs what was refused, marks the banks, and ends a list with nothing left on it. It is `done`, or **`stopped` when any of its refusals were likelier our mistake**, also from an earlier hour, **or when nothing on it was ever sent**, also when all of it was refused, left out or lost to silence. So the month can have a new list, and those people don't wait for the next one. An hour begins with the same for a list that a run which stopped half way left with nothing on it.
+- **A bank or wallet that was refused on two lists is marked, whatever the others were told**, or two people with bad banks would be refused for ever and never know.
+- **So a refused bank or wallet is marked at the end of the hour's run**, and not with the refusal, and only on rows that were there when it was refused.
+- **One function weighs refusals, `weigh()`, and it is asked wherever a list ends**: at the end of an hour, at a Stop, a No, a take-back or a newer month's list, when the money runs short, and when the last payout is left out or is explained by a look or a written answer. So a run that stopped half way leaves no refusal that nobody weighs. While the provider is being asked about someone else on the list it only waits, because that answer can change what the others say. That payout's answer then asks it again.
+- **Refused on two lists for `person` or `other`** marks nothing, as no bank or wallet is to blame. `refusedTwice()` finds these people: two lists or more, with nothing sent to them since. The hour's answer counts them as `refusedTwice` and logs the number, which is no failure of the hour. `payState()` calls them `pay-no` and never `ready`, so their own page doesn't promise a day. **They stay on the list**, with that state, because only another try finds out that it was put right. The first payout that is sent ends it.
+- **An answer is written down at a second try** when the first one fails. After that the payout stays `sending` for the looks.
+- **No real provider is turned on before H3 is in.** Until then nothing looks at a payout that stays `sending`.
+
+**What H3 and I6 have to know from H2.**
+
+- **A second try writes its own `asking` row before the call.** `settlePayout()` counts those rows: with more than one, it writes down `refused` or `short` and moves nothing. H3 also has to look for `seen` among the rows before it tries again or believes `none`.
+- **`settlePayout()` answers `kept` when nothing moved**, also for a payout that was settled meanwhile. A different number for one that has a number is then only in `PayoutCall`.
+- **H3's look-ups join `/jobs/payouts` after `sendNext()`**, and have what is left of the same 8 minutes. The one `.send(` in `payday.ts` has to serve the second tries too, because a test allows only one.
+- **A run ends when its last payout moves**, and that is written where it moves, in `movePayout()`, but for a first refusal, which waits for the end of the hour. `endIfLast()` says whether it is `done` or `stopped`. J's purge ends an approved run itself when it leaves out the last one. **After the join its `finish()` calls `endIfLast()` for that**, so what was refused on the list is weighed there too, and a list on which nothing was sent is `stopped`.
+- **I6's cash-out isn't sent yet.** `payoutsDue()` takes only `makers` runs, and `setAside()` and `settlePayout()` change nothing for a payout with no person.
+
+**What Unit H3 adds to sections 7.1, 7.4 and 7.5.**
+
+- **`payHour()` is one hour of `/jobs/payouts`**: `sendNext()`, then `lookUpPayouts()`, in the same 8 minutes, of which the last 2 are for the looks. It answers `{ did: { sends, looks, unexplained, refusedTwice }, failed }`, and what the looks failed at begins with `look-`. `unexplained` is how many payouts nobody can explain, the same as on the Payday page. It is logged too, and is no failure of the hour. An hour that stopped sending, for whatever a person should look at, sends nothing a second time either. The looks go on. Only an error with one payout stops nothing but that payout. **Three second tries in a row with no clear answer** end the tries of that hour, and it says `look-silent`.
+- **A look asks about `sending` first and then about `sent`**, each in another order every hour, and leaves alone what was sent in the last 2 minutes. Three in a row with no answer end it. An error, an answer that can't be read and 20 seconds of silence are all `down`.
+- **One place moves a payout after its money was set aside**, `movePayout()`: the first call's answer, a second try and a look all go through it. It takes one drawn move after another, each with its entry, in one transaction. `movesTo()` is the table of 7.5 and `notFound()` is step 4, and neither reads anything.
+- **A look is written down once, with its answer**, and not before it is asked. It moves no money, so one that stopped half way only has to be asked again. A send still has both rows. The answers are `sent`, `paid`, `failed`, `stuck`, `returned`, `none` and `down`, with nothing behind them, so C3 finds `stuck` as it is.
+- **Each row of a payout is at least a thousandth of a second later than the one before**, so the last answer is the last also when two servers' clocks differ.
+- **A second number for the same key** is a row of its own, `number:<number>`, written once and before the answer. **The number of another payout** is `another:<number>`: nothing moves, the job answers `500`, and no silence settles that payout any more.
+- **After a second try was told `refused` or `short`, that is the reason kept when a day of silence settles it.** With no such word the reason is `not-sent`. No bank or wallet is marked then, because the answer was about a second try.
+- **A second try isn't sent to a bank or a wallet that was refused since, or that staff asked about**, as `setAside()` doesn't either. Tries stop 23 hours after the first, because a key is only sure to be remembered for 24.
+- **A payout the provider first calls failed, and then pays after a new list was made, can still pay someone twice.** The daily looks make that rare, because they find a change within a day. The books show it: the person then owes the second payment back, and it comes out of their next months.
+- **The provider's fee is posted once, at the first look that names one.** Another fee later changes nothing, and a fix puts it right.
+- **A failure found by a look marks the bank or the wallet at once.** The rule of five in a row is for the first calls only.
+- **The daily looks are the last step of `/jobs/money`**, named `payouts`, until its 8th minute. They ask about each payout that ended in the last 30 days. `posted` counts those that moved.
+- **A deleted person's bank or wallet goes as soon as nothing can be sent to it any more**, by `dropWays()`: when their payout leaves `sending`, whoever finds the answer, and also while nobody knows what became of it, once its key can't go again. A payout of theirs that is left out at the send, by a Stop or by a newer list asks it too. **J's `finish()` must use the same function after the join**, after it has left out what is `ready`, in place of its own delete. `dropWays()` does nothing until the account is `deleted`, which it isn't yet when `mayGo()` says yes, so J then tells it that this person is going.
+- **A second try waits half an hour after the one before it**, so two jobs at once never both try.
+- **The row of a written answer says what the search said then**, as in `never-sent sent` or `came-back stuck <number>`. So `stillWritten()` reads from the rows alone whether it still counts. It ends the first time the search says something else, and doesn't begin again when the search goes back.
+- **What `It came back` marks** is the bank or the wallet the payout went to, and that is its reason too.
+
+**What I3 and I6 have to know from H3.**
+
+- **`askAbout()` is `Ask Coinflow again`**, and also what both presses of a written answer do first, outside any transaction. It writes down what the search says, and moves the payout when the table says so. It answers where the payout stands then: `state`, `turn` and `search`.
+- **At the first press** I3 calls `askAbout()`, then `writtenProblem()` inside the ask's transaction, and keeps the payout's id, the answer, the number and what `askAbout()` answered with the ask. **At the second** it calls `askAbout()` again, and then `coinflowSaid()` in the transaction of the yes, with what was kept.
+- **Both throw or answer a `WrittenProblem`**: `off`, `down`, `state`, `early`, `number`, `old` and `changed`. `changed` is the `409`, and I3 takes the ask back then. `old` means the search was asked over two minutes ago: press again. `number` also comes when the payout has a number and the answer names another one that the search never gave for it. After `askAbout()` I3 shows where the payout stands, so someone whose press moved it sees that.
+- **`unexplained()` is the list for the Payday page**: `sending` for over a day, `sent` for over 14, and `paid` with `stuck` as its only answer for over 14 days in a row.
+- **`It arrived` takes one that is `paid` and `stuck` off that list and moves no money.** It takes the same two people, codes, reason and number as `It came back`. It counts only against the `stuck` it was written about. When the search then says anything but `stuck` or `paid`, or `stuck` after that, the payout is back on the list at once, and `It arrived` can be entered again. One it calls `failed` or `returned` moves as the table says.
+- **`turn` is 0 for a payout whose money never came back.** `sentAt` is when it last went, `paidAt` and `endedAt` are empty again once it is on its way after all, and so is `reason`.
+- **Before a second list in the same month, I3 warns** that refusing the same people again marks their bank or wallet, however many they are, and says how many were refused on the first. It asks `find` about each of those people first, with `askAbout()`: one the provider has after all is then `sent`, and isn't on the new list. The list shows everyone with `pay-no` on top, as someone has to ask Coinflow about them.
+- **I6's cash-out isn't looked up**, and an answer to a send changes nothing for a payout with no person. `movePayout()` needs to be told where its money comes from.
 
 **What Unit E2 has to know from E1.**
 
@@ -781,6 +861,7 @@ One pure rule, `payState()`, first match wins. The Studio, the payday list, the 
 | `tax` | no tax form, or one to fix | `One more thing: the tax form` |
 | `next-time` | the way came on or after the 10th | `15 December is already set`, and `A change now starts on 15 January.` |
 | `small` | under $25 | `Paid once you're owed $25` |
+| `pay-no` | refused on two lists, and not for the bank or the wallet, with nothing sent since. The list has them all the same | `Coinflow said no to your pay twice` (proposed) |
 | `ready` | none of these | `Paid on 15 December` |
 
 Held money is taken out of what is owed before this rule runs, and shown on its own line with its reason. A leaving person's last pay has no $25 rule.
@@ -796,7 +877,7 @@ Held money is taken out of what is owed before this rule runs, and shown on its 
 | Path | On | Does |
 |---|---|---|
 | `/jobs/money` **(new)** | `17 9 * * *`, before `/jobs/purge-accounts` | post payments, refunds, disputes; split longer payments whose last day has passed; look at late payouts; add up play; close a month from the 8th |
-| `/jobs/payouts` **(new)** | `0 * * * *`, after the three there now | look up payouts in flight; send the next ones |
+| `/jobs/payouts` **(new)** | `0 * * * *`, after the four there now | look up payouts in flight; send the next ones |
 
 Each step runs on its own: one that fails is counted and the next still runs, and the path then answers `500` so Cloudflare shows it. **`/jobs/money` begins nothing new after 8 minutes**, as Cloudflare gives it and the purge after it 15 minutes together. Payments end after 4 of them, refunds after 6 and disputes after 7, so each has time of its own. It gives the provider 20 seconds for each answer and ends a step after 3 in a row without one, says how many it left, and goes on the next day. **The job only stops waiting at 20 seconds, so the real adapter cancels its own call by then**, as a call that hangs keeps a connection the purge needs. In the worker, a job that throws doesn't stop the next one. **With the adapters `off`, both answer `{ idle: true }` before any query.** The job secret guards both, as it does the others. The worker stays at two crons.
 
@@ -828,7 +909,7 @@ stateDiagram-v2
 
 - A No or a take-back moves the run to `stopped` and its payouts to `left_out`, in the same transaction, so a new list can be made at once.
 - Stop takes back an ask that is still open.
-- A run is `done` when none of its payouts is `ready` or `sending`, in the transaction that ends the last of them.
+- A run ends when none of its payouts is `ready` or `sending`, in the transaction that ends the last of them, or at the end of the hour when that was a refusal. It is `done`, or `stopped` when nothing on it was sent or people were refused for what is likelier our mistake, so the month can have a new list.
 - **A new list closes an older one.** If an earlier payday's run still has a payout `ready`, making the new list stops that run first. What it would have paid is still owed, so it is in the new list. One still `sending` stays with its own run.
 
 ### 7.3 Making the list
@@ -848,7 +929,7 @@ A person with `money_move` presses `Start payday`:
 
 ### 7.4 One payout, whatever happens
 
-`/jobs/payouts` is the only thing that sends money. It takes up to 100 payouts an hour, and stops for that hour after 8 minutes, or when 3 new ones in a row get no clear answer. New ones go before second tries, so one payout nobody can explain never holds up the rest. For each one:
+`/jobs/payouts` is the only thing that sends money. It takes up to 100 payouts an hour, and stops for that hour after 6 of its 8 minutes, when 3 new ones in a row get no clear answer, when 5 in a row are refused, or at an answer that can't be right. New ones go before second tries, so one payout nobody can explain never holds up the rest. For each one:
 
 1. **Set it aside** (one transaction). Lock the ledger, the run, then the payout.
    - If the run isn't `approved`, its day hasn't come, or the `payouts` switch is off, **change nothing: the payout stays `ready`**.
@@ -859,13 +940,13 @@ A person with `money_move` presses `Start payday`:
 2. **Send**, outside any transaction, with **the payout's own id as the key** and 20 seconds to answer.
 3. **Write down the answer** (one transaction, the same locks, only if it is still `sending`):
    - `sent`: post `payout:<id>:sent`, keep the provider's id.
-   - `refused`: post `payout:<id>:refused`, `failed`. The money is owed again. If it was the bank or the wallet, that way is marked as refused, on every row of the same place (`markWay()`).
+   - `refused`: post `payout:<id>:refused`, `failed`. The money is owed again. If it was the bank or the wallet, that way is marked as refused at the end of the hour's run, on every row of the same place (`markWay()`), unless five in a row were refused, or everyone in that hour for one reason, for which a bank and a wallet count as one. One refused on two lists is marked all the same.
    - `short`: the same, and the run stops. It isn't the person's fault, and their way stays good.
    - `seen`: this key got there before. Keep that, and go on to step 4.
    - `unsure`, an error, or no answer: it stays `sending`.
 4. **Look before trying again.** Each hour, for every payout `sending` for over 2 minutes, ask `find(key)`:
    - found: write down what it says, walking each move.
-   - `none`, and `sending` for over 30 minutes: send again **with the same key**. Only in the first 24 hours, while the run is approved, the switch is on and the person has no hold, and never once the key was `seen`.
+   - `none`, and `sending` for over 30 minutes: send again **with the same key**. Only in the first 23 hours, while the run is approved, the switch is on, the person has no hold and their bank or wallet is still good, and never once the key was `seen`.
    - `none`, at least 24 hours after the last try, with no other answer since, and the key was never `seen`: the provider never had it. A look that got `down` is no answer. Post `payout:<id>:refused`, `failed`, with the last reason heard.
    - `down`: leave it.
 5. **Keep looking.** `sent` ones are asked about each hour. `paid`, `failed` and `returned` ones are asked about daily for 30 days, because a bank can send money back days later and a failure can turn out to have gone out. The second table of 7.5 says what each answer does. **Once a payout is `paid`, a `failed` from the provider counts as `returned`**: the money is back either way. When one fails or comes back because of the bank or the wallet, that way is marked as refused, whenever it happens. After 30 days a late return shows as a difference in the next month's check, and `Ask Coinflow again` on that payout looks once more.
@@ -876,17 +957,17 @@ A person with `money_move` presses `Start payday`:
 - **`none` never settles a payout whose key was ever answered `seen`.** It stays `sending` and is shown.
 - **A second key is used only after a sure no.** A payout that failed stays failed for good. The person is on the next payday's list with a new payout, a new id and so a new key, and only because the money went back to what they are owed.
 
-Each call writes a `PayoutCall` before it is made and another with its answer, so a Worker that stops in between leaves a try that can be seen.
+Each send writes a `PayoutCall` before it is made and another with its answer, so a Worker that stops in between leaves a try that can be seen. A look writes only its answer.
 
 **A payout nobody can explain** is `sending` for over a day, `sent` for over 14, or `paid` with nothing but `stuck` as its answer for over 14. It is not paid twice and not lost, because it sits in the ledger, and it holds up only that person: other people's months and paydays go on (3.4). The Payday page shows it (proposed: `We're asking Coinflow about this one`). A person at Ruken writes to Coinflow, and **two people then enter what Coinflow answered**, each with a fresh code. They give a reason, and for the first and the third answer Coinflow's own number for that payout:
 
-| Written answer | From `sending` | From `sent` |
-|---|---|---|
-| `It arrived` | `sent`, then `paid` | `paid` |
-| `It was never sent` | `failed` | `failed` |
-| `It came back` | `sent`, then `returned` | `returned` |
+| Written answer | From `sending` | From `sent` | From `paid` |
+|---|---|---|---|
+| `It arrived` | `sent`, then `paid` | `paid` | stays `paid`, and is off the list |
+| `It was never sent` | `failed` | `failed` | can't be entered |
+| `It came back` | `sent`, then `returned` | `returned` | `returned` |
 
-- **The server takes this only for a payout like that.** For one that is `paid` it takes only `It came back`, and takes that at any time, for a return Coinflow's search never shows.
+- **The server takes this only for a payout like that.** The one other thing it takes is `It came back` for any that is `paid`, at any time, for a return Coinflow's search never shows.
 - **It asks `find` before each of the two presses**, outside the transaction, and keeps the answer. If `find` now says something the second table of 7.5 acts on, that is written down instead. If the payout has moved since the ask, or `find` says something else than it did then, the yes gets `409` and the ask is taken back. If `find` is `down`, the press says so and nothing is entered.
 - **A written answer stays until Coinflow's search changes.** After one, a look moves the payout only when `find` no longer answers what it did when that answer was entered. So a search that goes on saying `sent` about a payout that never went doesn't undo it the next day, and one that changes is believed. The written answer and each `find` are `PayoutCall` rows, so this is read from what is stored.
 
@@ -941,7 +1022,7 @@ Decision 30.
 | A yes on the 11th | `approved`; nothing is sent before the 15th | — | — | — |
 | A No, or a take-back | `stopped`, all `left_out`; a new list at once | too late, `409`; Stop does it | — | — |
 | Stop | `stopped`, all `left_out` | the same for what is still `ready` | no second try; looks go on | nothing |
-| The `payouts` switch goes off | a yes still counts; nothing is sent | stays `ready`; the first hour after it is on again goes on | no second try; looks go on, and tries too if it is on again inside the 24 hours | looks go on |
+| The `payouts` switch goes off | a yes still counts; nothing is sent | stays `ready`; the first hour after it is on again goes on | no second try; looks go on, and tries too if it is on again inside the 23 hours | looks go on |
 | The `buying` switch goes off | nothing | nothing | nothing | nothing: payday pays what is already final |
 | Some of their money is held | the list stands | the rest is sent, or `left_out` if none is left | what is set aside can't be held | only money that came back can be |
 | The person is suspended or banned | the list stands | `left_out` | no second try; `none` for a day ends it | nothing |
@@ -1180,7 +1261,7 @@ src/features/staff/money/                       new
 src/lib/words/money/, src/lib/words/moneydesk/  new: {en,index,shape}.ts each
 ```
 
-**Every name this slice adds.** The files in the tree, and the test, story and seed files that sections 9, 10 and 13 name; the twenty tables of 9.1 and an enum for each list of words there; the powers `money_see`, `money_hold`, `money_move` and the rooms `money` and `money_held`; and the functions `postEntry`, `lockLedger`, `postPayments`, `postRefunds`, `takenFrom`, `releaseLater`, `rollUpPlay`, `closeMonths`, `checkMonth`, `makeFinal`, `sharePool`, `studioTotals`, `statementOf`, `sharesFor`, `payState`, `wayFor`, `buildPayday`, `approvePayday`, `stopPayday`, `sendNext`, `settlePayout`, `lookUpPayouts`, `coinflowSaid`, `holdMoney`, `endHold`, `postDisputes`, `fightDispute`, `canGiveBack`, `agreeToGiveBack`, `giveDisputeBack`, `endLostDays`, `fixProblem`, `addFix`, `notSettled`, `settledOf`, `mayGo`, `closeMoney`, `stopSelling`, `freshCode`, `poolOf`, `bringerOf`, `rukenReady`, `takeShareChange`, `splitsOf`, `askForShares`, `answerShares`, `shareAskFor`, `studioShares`, `sharedWith`, `publicSplit`, `takingsOf`, `payoutsOf`, `taxFormsOf` and `moneyOn`.
+**Every name this slice adds.** The files in the tree, and the test, story and seed files that sections 9, 10 and 13 name; the twenty tables of 9.1 and an enum for each list of words there; the powers `money_see`, `money_hold`, `money_move` and the rooms `money` and `money_held`; and the functions `postEntry`, `lockLedger`, `postPayments`, `postRefunds`, `takenFrom`, `releaseLater`, `rollUpPlay`, `closeMonths`, `checkMonth`, `makeFinal`, `sharePool`, `studioTotals`, `statementOf`, `sharesFor`, `payState`, `wayFor`, `askForPayday`, `askAgain`, `buildPayday`, `approvePayday`, `stopPayday`, `peopleOwed`, `whoIsPaid`, `notChecked`, `sendNext`, `payoutsDue`, `setAside`, `settlePayout`, `endHour`, `tryAgain`, `dropWays`, `movePayout`, `payHour`, `lookUpPayouts`, `keepLook`, `payoutsOut`, `payoutsEnded`, `movesTo`, `notFound`, `askAbout`, `standsAt`, `writtenProblem`, `movesWritten`, `lastSearch`, `stillWritten`, `doubtsPaid`, `unexplained`, `coinflowSaid`, `holdMoney`, `endHold`, `postDisputes`, `fightDispute`, `canGiveBack`, `agreeToGiveBack`, `giveDisputeBack`, `endLostDays`, `fixProblem`, `addFix`, `notSettled`, `settledOf`, `mayGo`, `closeMoney`, `stopSelling`, `freshCode`, `poolOf`, `bringerOf`, `rukenReady`, `takeShareChange`, `splitsOf`, `askForShares`, `answerShares`, `shareAskFor`, `studioShares`, `sharedWith`, `publicSplit`, `takingsOf`, `payoutsOf`, `taxFormsOf` and `moneyOn`.
 
 **Every name that is not on `main` yet.** Slice 8's: `AccountPage.svelte`, `WhyGate`, `switches()`, `/staff/set-up`, `/api/staff/asks`, `src/features/staff/refunds.ts`. Slice 9's: `ExtraPurchase`, `MembershipCharge`, `MembershipRefund`, `GameExtra`, `StoreRoom.svelte`, `store.ts`. If one lands under another name, the unit that uses it follows the code.
 
@@ -1441,9 +1522,10 @@ Thirty-five units, about 28,000 lines.
 | `scripts/seed-preview.ts` | J, L |
 | `scripts/seed-money.ts`, `tests/scripts/seed.pg.ts`, `seed.test.ts` | L, M |
 | `disputes.ts`, `store/disputes.ts`, `store/fixes.ts` | C4 |
-| `payday.ts` | H2, H3, I6 (a cash-out's own way and account) |
+| `payday.ts` | H1, H2, H3, I6 (a cash-out's own way and account) |
 | `src/routes/jobs/payouts/` | H2 |
 | `store/payday.ts` | H1, H2, H3, I6 |
+| `looks.ts`, `store/looks.ts` | H3 |
 | `src/features/studio/money/MoneyPage.svelte`, `src/routes/studio/` (but `…/statements/`), `src/features/shell/consent-routes.ts` | F1, D2, D3, E2, G, F2 |
 | `StatementPage.svelte` and its route's `…/statements/` | F1, F3 (the file), F2 |
 | `src/features/studio/StudioHome.svelte` | F1, K1 |
@@ -1675,13 +1757,14 @@ One owner card, "real payouts", after Slice 9's "paid launch" card. Until all of
 | **Coinflow, the account** | A payouts contract on the merchant account; checkout money settling to the Coinflow Balance; live keys and the message secret in Cloudflare | **MONEY, SIGN-IN** (Coinflow, Cloudflare) |
 | **Coinflow, the price** | The rate for each kind of payout, ID check, refund and dispute, and `merchant` as the one who pays the payout fee | **MONEY** |
 | **Coinflow, the answers** | **Keys:** does an idempotency key ever expire, and what does the search show for a refused one? How do we tell the two meanings of `409` apart? **Coming back:** how long can a payout come back, does it show on the payout, and does `failed` with no return field mean the money is back? Can `completed` turn into `failed`, or a return be taken back? **The balance:** what is "coming"? Are there reserves? Which fees are invoiced? Is money taken when a payout is asked for? **Disputes:** when does a dispute take the money, how is a won one shown, and a reversed one? What does an accepted dispute show once it is over, and does accepting twice do anything? **People:** is Canada paid? Is there a least age? **Wallets:** which network? **A payout it can't explain:** who answers, in writing, and how fast? **Leaving:** how do we ask for someone's record to be deleted there, what must be kept, and for how long? This is settled before real money, because our own purge can't reach it | an email or a call |
-| **The real adapters** | One unit after the card: three adapters, a live test with a few dollars, Coinflow's messages on `/webhooks/coinflow` | **MONEY** |
+| **The real adapters** | One unit after the card, and never before H3 is in: three adapters, a live test with a few dollars, Coinflow's messages on `/webhooks/coinflow` | **MONEY** |
 | **A tax company** | Who takes W-9s and W-8s, which year-end form makers get, and who files it. Coinflow's pages don't mention any of it | **MONEY, SIGN-IN**, and a tax adviser |
 | **Sales tax** | Whether Coinflow, or someone else, works it out and pays it | **MONEY** |
 | **Holding makers' money** | **May makers' money wait at Coinflow from the sale to the 15th under Coinflow's licence, or does Ruken need its own?** Now: nothing is held, as payouts are `off`. Once on, it waits in Ruken's Coinflow Balance until payday. Recommended: ask Coinflow in writing before signing, and keep payouts `off` until it says that its licence covers this, in every place where we pay makers | **MONEY**; proposed, for the owner |
 | **Makers under 18** | **May makers under 18 be paid, alone or with a parent's yes?** The rule of 2026-12-12 04:14 UTC says "creators under 18 can earn and are paid like anyone; teens can have their own bank accounts" and doesn't name makers. Now: they sell and earn like anyone, and their pay waits until they are 18. If they delete their account and are still under 18 when its wait ends, it is never paid. Recommended: pay them like anyone, to a bank of their own, once Coinflow says in writing from what age and whether a parent has to agree. Until then their pay waits | proposed, for the owner, after Coinflow's answer |
 | **Money nobody can be paid** | **What happens to it after a year?** Most US states have a law about money like this. Now: it stays owed for good, and nothing takes it. When the account is deleted, the name, phone number and bank go too, so we can't find the person later. Recommended: Ruken never keeps or spends it, and the owner looks at the list once a year. Before any of it moves, the owner reads the rule of the state it falls under | proposed, for the owner |
 | **A banned maker's money** | **Is a maker who is banned for good still paid what they earned, and when?** Now: it stays theirs and waits with no end, as no payday pays an account on hold. If they delete their account, it is never paid. Recommended: what two people call fake play goes back to the pool, as the owner's rule says. The rest is paid once, on the first payday 120 days after the ban, so that late card disputes come off first. That is a change to `payState()` and to leaving, and no unit has it yet | proposed, for the owner |
+| **Someone in their 14 days of leaving** | If a payday falls in those days, they are paid all they are owed from final months, as anyone is. Nothing is kept back for the open months until their last day is set (proposed: yes) | — |
 | **How long deleting an account may wait** | The 80 days for a last pay, against privacy laws that ask for a month or 45 days. **The answer is J2**: at the first no most of an account goes at once, and only what is needed to pay stays until it is paid | proposed, for the owner |
 | **The owner's words** | The maker agreement (fees on memberships, that each member's part goes to the games they played, the $25, shares, holds, disputes, Bring a fan, what happens on leaving), the Terms, the Privacy lines of decision 44 about Coinflow, tax and payouts, and their dates. The live Privacy line "14 days later, your details are gone" stops being true once a last pay can hold up a deletion, and the agreement needs a line about fees if decision 2 stands | the owner |
 | **Ruken's bank or wallet** | Where Ruken's own money goes, and how much to keep back | **SIGN-IN** |
@@ -1755,7 +1838,7 @@ One owner card, "real payouts", after Slice 9's "paid launch" card. Until all of
 28. **Three plain queries point at odd play**, with numbers of ours: half the hours from accounts under 30 days old, a wallet saved in the 14 days before the 10th, five times the last pay.
 29. **We ask Coinflow; it doesn't tell us.** An hour's wait is nothing on a payday, and no address has to be opened.
 30. **A payout we don't understand is settled only by what Coinflow answers in writing**: it arrived, it was never sent, or it came back. Two people enter it with a fresh code each, the search is asked before each press, and the answer stays until the search changes. With no way at all to settle one, that person could never be paid again.
-31. **100 payouts an hour, 20 seconds for each call, a stop after 3 unclear answers, a look after 2 minutes, a second try after 30, tries for a day, then a `none` a day later before it counts as never sent.** Limits for people: 20 share changes, 10 changes of how you're paid an hour; 10 questions a day.
+31. **100 payouts an hour, 20 seconds for each call, a stop after 3 unclear answers or 5 refusals in a row, a look after 2 minutes, a second try after 30, tries for 23 hours, then a `none` a day later before it counts as never sent.** Limits for people: 20 share changes, 10 changes of how you're paid an hour; 10 questions a day.
 32. **Ruken keeps a wallet address**, deleted at the purge.
 33. **One network for wallets**, named on the screen.
 34. **Tax forms are a company's, and Ruken keeps no tax number.** The drawn form's SSN box isn't built, and no $600 line.

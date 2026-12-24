@@ -5,7 +5,7 @@ import { rulesFor } from "./rules.ts";
 
 /** In the order they are asked: the first that fits is the answer. */
 export const PAY_STATES = [
-  "off", "suspended", "in-flight", "owes", "nothing", "under-18", "no-way", "bank-no", "confirm", "checking", "check-no", "tax", "next-time", "small", "ready",
+  "off", "suspended", "in-flight", "owes", "nothing", "under-18", "no-way", "bank-no", "confirm", "checking", "check-no", "tax", "next-time", "small", "pay-no", "ready",
 ] as const;
 export type PayState = (typeof PAY_STATES)[number];
 
@@ -22,7 +22,7 @@ const newest = <T extends SavedWay>(ways: readonly T[]) => ways.toSorted((a, b) 
 /** The way a month's payday uses: the newest one saved before the 10th began. */
 export const wayFor = <T extends SavedWay>(ways: readonly T[], month: Month): T | null => newest(ways.filter(({ addedAt }) => addedAt < waysFixedAt(month)));
 
-/** Ruken asked whether this wallet is theirs, and there is no yes since. An older yes doesn't count. */
+/** Staff asked whether it is theirs, and they haven't said yes since. */
 export const unconfirmed = ({ confirmAskedAt, confirmedAt }: SavedWay) => !!confirmAskedAt && !(confirmedAt && confirmedAt >= confirmAskedAt);
 
 export interface Payee {
@@ -41,11 +41,13 @@ export interface Payee {
   tax: "none" | "done" | "fix";
   /** They are deleting their account, so there is no least amount. */
   leaving: boolean;
+  /** The provider refused their pay on two lists for another reason than their bank or wallet, and nothing went to them since: `refusedTwice()`. */
+  refusedTwice: boolean;
 }
 
 /**
- * Whether someone can be paid on a month's payday, or the first reason why not. At `send` the list was already made, so the 10th
- * and the least amount are not asked again.
+ * Whether someone can be paid on a month's payday, or the first reason why not. At `send` the list was already made, so the 10th,
+ * the least amount and what was refused before are not asked again.
  */
 export function payState(payee: Payee, month: Month, at: "list" | "send" = "list"): PayState {
   const { owedCents, ways, check, tax } = payee;
@@ -67,6 +69,10 @@ export function payState(payee: Payee, month: Month, at: "list" | "send" = "list
   if (check !== "passed") return "check-no";
   if (tax !== "done") return "tax";
   if (way !== due) return "next-time";
-  if (at === "list" && !payee.leaving && owedCents < rulesFor(month).leastCents) return "small";
-  return "ready";
+  if (at === "send") return "ready";
+  if (!payee.leaving && owedCents < rulesFor(month).leastCents) return "small";
+  return payee.refusedTwice ? "pay-no" : "ready";
 }
+
+/** Whether a list has them. Someone who was refused twice is on it too: nothing else would ever find out that it was put right. */
+export const isListed = (state: PayState) => state === "ready" || state === "pay-no";

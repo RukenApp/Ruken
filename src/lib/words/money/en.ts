@@ -78,6 +78,7 @@ export const words = {
       line: (day: string) => `Your bank or wallet came too late for ${day}. Your money is safe.`,
     },
     small: { title: (least: string) => `Paid once you're owed ${least}`, line: (amount: string) => `You're owed ${amount} so far. It waits here until then.` },
+    "pay-no": { title: "Coinflow said no to your pay twice", line: "Your money is safe with us. We ask Coinflow why, and we try again on the next payday." },
     ready: { title: (day: string) => `Coming on ${day}`, line: "You don't have to do anything." },
   },
   /** All that others in a split are told about someone. Why, when it isn't a missing bank or wallet, is nobody else's to know. */

@@ -867,13 +867,32 @@ describe("the store, the kit and the money", () => {
     ] as const) expect(posts([[path, source]]), source).not.toEqual([]);
   });
 
-  /** One call sends money, in `payday.ts`, and only the payday job uses the function around it. `answers.ts` hands the call on. */
+  /** What sets a payout's money aside and what settles it move money in the books, so only `payday.ts` may take either, and `money.ts` passes on neither. */
+  function settles([path, source]: Source): string[] {
+    const store = money + "store/payday.ts", loads = imports(path, source).filter(from => target(path, from) === store).length;
+    // What a look finds moves a payout too, and that is all `store/looks.ts` is for.
+    if (!loads || path === payday || path === money + "store/looks.ts") return [];
+    const lists = [...(source ?? readFileSync(path, "utf8")).matchAll(/\b(?:import|export)\s+([^;"']*?)\s*from\s*["']([^"']+)["']/g)].filter(([, , from]) => target(path, from!) === store).map(([, list]) => list!);
+    const wrong = lists.filter(list => list.includes("*") || /\b(?:setAside|tryAgain|settlePayout|movePayout|endHour)\b/.test(list));
+    return [...(lists.length < loads ? ["all of it"] : []), ...wrong].map(list => `${path} can settle a payout: ${list}`);
+  }
+
+  it("only payday.ts sets a payout's money aside or settles one", () => {
+    proves(settles, [
+      [money + "money.ts", 'export * from "./store/payday.ts";'], [money + "money.ts", 'export { buildPayday, settlePayout } from "./store/payday.ts";'],
+      ["src/features/staff/refunds.ts", 'import { setAside } from "../money/store/payday.ts";'],
+    ], [[payday, 'import { setAside } from "./store/payday.ts";'], [money + "money.ts", 'export * from "./payday.ts";\nexport { buildPayday, type AgreedList } from "./store/payday.ts";']]);
+    expect(all().flatMap(settles)).toEqual([]);
+  });
+
+  /** One call sends money, in `payday.ts`, and only the payday job uses the functions around it. `answers.ts` hands the call on. */
   function sends(all: Source[]): string[] {
     const wrong: string[] = [];
     let calls = 0;
     for (const [path, source] of all) {
       const text = source ?? readFileSync(path, "utf8");
-      if (/\bsendNext\b/.test(text) && path !== payday && !path.startsWith("src/routes/jobs/payouts/") && /\bsendNext\b/.test(code(path, source))) wrong.push(path + " uses sendNext");
+      const sender = /\b(?:sendNext|lookUpPayouts|payHour)\b/;
+      if (sender.test(text) && path !== payday && !path.startsWith("src/routes/jobs/payouts/") && sender.test(code(path, source))) wrong.push(path + " runs the hour that sends money");
       if (path === money + "answers.ts" || !/\bsend\b/.test(text) || !path.startsWith(money) && !/payouts/i.test(text)) continue;
       (function visit(node: ts.Node) {
         const from = ts.isPropertyAccessExpression(node) && node.name.text === "send" || ts.isElementAccessExpression(node) && /^["'`]send["'`]$/.test(node.argumentExpression.getText())
@@ -891,7 +910,7 @@ describe("the store, the kit and the money", () => {
     expect(sends([[payday, send], [job, "await sendNext(root);"], ["src/features/accounts/auth.ts", "// Payouts are not here.\nmailer.send(one);"]])).toEqual([]);
     for (const [path, source] of [
       [payday, "port.send(one);"], [job, "payoutsOf(root).send(one);"], [money + "cash-out.ts", "port.send(one);"], [money + "cash-out.ts", "const { send } = port;"],
-      ["src/routes/api/staff/money/payday/+server.ts", "await sendNext(root);"], ["src/features/staff/refunds.ts", 'payouts["send"](one);'],
+      ["src/routes/api/staff/money/payday/+server.ts", "await sendNext(root);"], ["src/routes/api/staff/money/payday/+server.ts", "await payHour(root);"], [money + "daily.ts", "await lookUpPayouts(root);"], ["src/features/staff/refunds.ts", 'payouts["send"](one);'],
     ] as const) expect(sends([[payday, send], [path, source]]), source).not.toEqual([]);
   });
 
