@@ -41,7 +41,7 @@ it("covers every maker endpoint, form action and game state action", async () =>
     expect(why.length).toBeGreaterThan(0);
     covered.add(action);
   }
-  const actions = [];
+  const actions: string[] = [];
   for (const folder of ["make", "api/make"]) {
     const root = join("src/routes", folder);
     for (const file of readdirSync(root, { recursive: true, encoding: "utf8" }).map(path => slashed(path))) {

@@ -2,7 +2,7 @@
 import { expect, test, type Browser, type Page, type TestInfo } from "@playwright/test";
 import { openApp } from "../../support/phone.ts";
 import { completeGame, studio } from "../../support/studio.ts";
-import { WAIT_BUDGET_MS, waitForState } from "../../support/wait.ts";
+import { lookAgain, waitForState } from "../../support/wait.ts";
 
 const card = (page: Page) => page.locator("[data-pulse]");
 const mark = (page: Page) => page.locator(".info [data-pulse]");
@@ -65,11 +65,11 @@ async function played(page: Page, browser: Browser, info: TestInfo, area: string
         // The first count is outside, so what is wrong with it shows at once.
         await counted();
         let again = false;
-        await expect(async () => {
+        await lookAgain(async () => {
           if (again) await counted();
           again = true;
           await look();
-        }).toPass({ timeout: WAIT_BUDGET_MS * 3 });
+        });
       },
       forVisitor: () => db.$transaction([
         db.user.update({ where: { id }, data: { status: "pending_deletion" } }),
