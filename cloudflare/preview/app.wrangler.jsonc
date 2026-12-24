@@ -13,8 +13,8 @@
   "observability": { "enabled": false },
   // Static files (the app's and the catalogue's) are answered before the Worker runs.
   "assets": { "binding": "ASSETS", "directory": "./site" },
-  // Beside the database, as in production.
-  "placement": { "region": "aws:us-east-2" },
+  // For one measurement: as far from the database as it gets.
+  "placement": { "region": "aws:ap-southeast-2" },
   // The Hyperdrive in front of the Neon `preview` branch (no real data). Not a credential: it names a setting in the
   // owner's account.
   "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "263c7772ae634c6ba022b4950d0cd689" }],
