@@ -88,7 +88,8 @@ test.describe(() => {
 
 test("the gamepad's middle button and Gamepad help open the help card, and B or Close shuts it", async ({ page }) => {
   await plugInPad(page);
-  await openApp(page, "/missing");
+  // A staff address that isn't there keeps the app's own frame for a visitor, with one button in it.
+  await openApp(page, "/staff/missing");
   // The pad is read by the page's script, so a press before it has started is not seen.
   await pageHasSettled(page);
   const card = page.getByRole("dialog", { name: words.pad.helpTitle });
@@ -129,6 +130,45 @@ test("the gamepad's middle button and Gamepad help open the help card, and B or 
   if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await close.tap();
   else await close.click();
   await expect(card).toBeHidden();
+});
+
+test("a card whose code is still on its way opens when it arrives, and shutting it gives the focus back", async ({ page }) => {
+  let arrive = () => {};
+  const held = new Promise<void>((done) => (arrive = done));
+  await openApp(page, "/staff/missing");
+  await pageHasSettled(page);
+  await page.route(/\/_app\/immutable\/.+\.js$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  const language = page.getByRole("button", { name: words.language.button });
+  // With a key: Safari on a Mac gives a button pressed with the mouse no focus, so there would be none to give back.
+  await language.press("Enter");
+  const card = page.getByRole("dialog", { name: words.language.button });
+  await expect(card).toHaveCount(0);
+  arrive();
+  await expect(card).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(card).toBeHidden();
+  await expect(language).toBeFocused();
+});
+
+test("a card whose code doesn't come still answers the press", async ({ page }) => {
+  await openApp(page, "/staff/missing");
+  const code = /\/_app\/immutable\/.+\.js$/;
+  await page.route(code, (route) => route.abort());
+  await page.getByRole("button", { name: words.language.button }).click();
+  await expect(page.getByText(words.list.didntLoad)).toBeVisible();
+  await page.unroute(code);
+  await page.getByRole("button", { name: words.common.tryAgain }).click();
+  await expect(page.getByRole("dialog", { name: words.language.button })).toBeVisible();
+});
+
+test("signed out, You goes to the sign-in page when its card can't come", async ({ page }) => {
+  await openApp(page, "/staff/missing");
+  await page.route(/\/_app\/immutable\/.+\.js$/, (route) => route.abort());
+  await page.getByRole("button", { name: words.menu.you, exact: true }).click();
+  await expect(page).toHaveURL(/\/sign-in\?next=(\/|%2F)me$/);
 });
 
 test("a page closed while it loads opens ready next time", async ({ context }) => {
@@ -218,8 +258,8 @@ test("an open gamepad help card that missed its drawing gets it when the connect
 test("Back from an external entry stays in Ruken in any language", async ({ page }) => {
   await plugInPad(page);
   await page.goto("data:text/html,Outside");
-  await openApp(page, "/privacy");
+  await openApp(page, "/search");
   await page.locator("[data-pad-back]").evaluate((el) => el.setAttribute("aria-label", "Volver"));
   await pressPad(page, PAD.b);
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/feed$/);
 });

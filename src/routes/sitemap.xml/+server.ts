@@ -1,9 +1,12 @@
+import { newestFirst } from "../../features/pages/company/posts.ts";
 import { articles, answerLink, topics } from "../../features/pages/help/articles.ts";
 import { PUBLIC_ORIGIN } from "../../features/shell/host.ts";
 import type { RequestHandler } from "./$types";
 
 const paths = [
-  "/", "/terms", "/privacy", "/cookies", "/help",
+  "/", "/how-we-choose", "/for-makers", "/how-makers-are-paid", "/about", "/press",
+  "/news", ...newestFirst.map(post => "/news/" + post),
+  "/terms", "/privacy", "/cookies", "/help",
   ...topics.map(topic => "/help/topic/" + topic),
   ...articles.map(article => answerLink(article)),
   "/legal/maker-agreement",

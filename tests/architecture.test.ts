@@ -486,12 +486,12 @@ it("keeps every matcher free of dependencies on the feed's first load", () => {
   }
 });
 
-it("allows only static public GitHub links in site and help words", () => {
+it("allows only static public GitHub links in site, help and company words", () => {
   for (const path of sourceFiles) {
     if (path.endsWith("-LICENSE.txt") || path === "src/features/profiles/social.ts" ||
       /^src\/features\/gamefiles\/github[^/]*\.ts$/.test(path)) continue;
     let source = readFileSync(path, "utf8");
-    if (/^src\/lib\/words\/(site|help)\//.test(path)) {
+    if (/^src\/lib\/words\/(site|help|company)\//.test(path)) {
       expect(source, path).not.toMatch(/api\.github\.com|\bfetch\b/i);
       source = source.replace(/(["'])https:\/\/github\.com\/[\w./#?-]*\1/g, "");
     }
