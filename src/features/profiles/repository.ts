@@ -7,7 +7,7 @@ import { prisma } from "../../lib/server/db.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { visibleAges, ladderFolderOf } from "../games/games.ts";
-import { closeCase, everLocked, lastLock, MOVING, openCase, reportCase, uploaderOf } from "../childsafety/childsafety.ts";
+import { closeCase, everLocked, lastLock, MOVING, newId, openCase, reportCase, uploaderOf } from "../childsafety/childsafety.ts";
 import { appendRecord, blot, hiddenLabels, recordAiCall, tell, wantLabelLook } from "../record/record.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import type { Looker } from "../../lib/server/looker.ts";
