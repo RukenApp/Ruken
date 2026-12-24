@@ -60,6 +60,8 @@ const BARRELS = [
 
 /** What creators earn, and the pool a studio gives them. They are left out of `money.ts`, and whoever may use them imports them by their own path, so a rule can see which routes do. */
 const OWN_PATH = ["creators.ts", "creator-pool.ts", "store/creator-pool.ts"].map(file => "src/features/money/" + file);
+/** The money files that use those as more than types. No barrel may be here: what one takes, every route can have. */
+const POOL_USERS = ["creator-pool.ts", "store/creator-pool.ts"].map(file => "src/features/money/" + file);
 
 /** Prisma's own code, generated or not, and the one file that holds the request's client. */
 const PRISMA = /(^@prisma\/|^prisma$|generated\/prisma|server\/db(\.ts)?$|^pg$)/;
@@ -222,14 +224,28 @@ describe("the layer rule", () => {
     expect(wrong).toEqual([]);
   });
 
-  it("no file of the money passes on what creators earn, or the pool, as its own", () => {
-    const passes = ([path, source]: Source) => [...(source ?? readFileSync(path, "utf8")).matchAll(/^export\b[^;]*?\bfrom\s*["']([^"']+)["']/gm)]
-      .map(([, from]) => target(path, from!)).filter(to => to && OWN_PATH.includes(to)).map(to => `${path} -> ${to}`);
-    const barrel = "src/features/money/money.ts";
-    proves(passes, [[barrel, 'export * from "./creators.ts";'], [barrel, 'export * from "./shares.ts";\nexport { askPool } from "./store/creator-pool.ts";'], ["src/features/money/shares.ts", 'export type {\n  StudioPool,\n} from "./creator-pool.ts";']],
-      [[barrel, 'export * from "./shares.ts";'], ["src/features/money/month.ts", 'import { shareCreators } from "./creators.ts";\nexport const one = 1;']]);
-    expect(OWN_PATH.filter(path => !onDisk.has(path))).toEqual([]);
-    expect(files("src/features/money").flatMap(path => passes([path]))).toEqual([]);
+  it("only routes, and the money files named here, use what creators earn or the pool, and any other file knows their types alone", () => {
+    /** The text without what it only imports as types, which hands nobody a function. */
+    const untyped = (path: string, source: string): string => path.endsWith(".svelte")
+      ? source.replace(/(<script[^>]*>)([\s\S]*?)(<\/script>)/g, (_, open: string, script: string, close: string) => open + untyped("script.ts", script) + close)
+      : parse(path, source).statements.filter(one => ts.isImportDeclaration(one) && one.importClause?.isTypeOnly)
+        .reduceRight((rest, one) => rest.slice(0, one.getStart()) + rest.slice(one.end), source);
+    const users = ([path, source = readFileSync(path, "utf8")]: Source) => path.startsWith("src/routes/") || POOL_USERS.includes(path) ? []
+      : imports(path, untyped(path, source)).map(from => target(path, from)).filter(to => to && [to, to + ".ts"].some(file => OWN_PATH.includes(file))).map(to => `${path} -> ${to}`);
+    const barrel = "src/features/money/money.ts", month = "src/features/money/month.ts", page = "src/features/studio/money/CreatorPool.svelte";
+    proves(users, [
+      [barrel, 'export * from "./creators.ts";'], [barrel, 'import { askPool } from "./store/creator-pool.ts";\nexport { askPool };'],
+      ["src/features/money/pool-page.ts", 'import { askPool } from "./store/creator-pool.ts";\nexport const ask = () => askPool("one", deal);'],
+      ["src/features/studio/studio.ts", 'export { askPool } from "../money/store/creator-pool.ts";'], ["src/features/studio/studio.ts", 'export const ask = () => import("../money/store/creator-pool.ts");'],
+      [month, 'import { type PoolDeal, shareCreators } from "./creators";'], [month, '// import type\nimport { shareCreators } from "./creators.ts";'],
+      [page, '<script lang="ts">\n  import { isPoolDeal } from "../../money/creator-pool.ts";\n</script>'],
+    ], [
+      ["src/routes/api/money/creators/+server.ts", 'import { askPool } from "../../../../features/money/store/creator-pool.ts";'],
+      ["src/features/money/store/creator-pool.ts", 'import { dealIn } from "../creator-pool.ts";'], [month, 'import type { PoolDeal } from "./creators.ts";'],
+      [page, '<script lang="ts">\n  import type { StudioPool } from "../../money/creator-pool.ts";\n</script>'],
+    ]);
+    expect([...OWN_PATH, ...POOL_USERS].filter(path => !onDisk.has(path))).toEqual([]);
+    expect(files("src").flatMap(path => users([path]))).toEqual([]);
   });
 
   it("only the composition root reads the platform's env or names a binding", () => {
