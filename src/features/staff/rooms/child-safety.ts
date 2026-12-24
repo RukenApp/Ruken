@@ -9,6 +9,7 @@ import { lockPicture, picturesUp, reportedPage, reportLocked, returnLocked } fro
 import { namesOf } from "../../record/record.ts";
 import { may } from "../jobs.ts";
 import { REPORT_NUMBER, type CaseList, type CaseView, type MayLock, type PutUp } from "./child-safety.browser.ts";
+import { locksShut } from "./locks.ts";
 import { ownFor, pressOf } from "./record.ts";
 import { standingOf } from "./safety.ts";
 import type { Access, PressRun } from "./shell.ts";
@@ -73,8 +74,14 @@ const lockInGame: PressRun = async (access, { file, room, ...rest }, { locals })
   return empty(STATUS[locked.result]);
 };
 
-/** Locks what could harm a child where this person saw it: what somebody has up, what they wrote, or what is in their game. */
-export const lockSeen: PressRun = (access, fields, event) => ("file" in fields ? lockInGame : isWritten(fields.kind) ? lockWritten : lockPutUp)(access, fields, event);
+/**
+ * Locks what could harm a child where this person saw it: what somebody has up, what they wrote, or what is in their game. While the
+ * last two are shut (`locks.ts`), there is no such address for them.
+ */
+export const lockSeen: PressRun = async (access, fields, event) => {
+  const lock = "file" in fields ? lockInGame : isWritten(fields.kind) ? lockWritten : lockPutUp;
+  return lock !== lockPutUp && locksShut(event.locals.root) ? empty(404) : lock(access, fields, event);
+};
 
 export async function caseList(): Promise<CaseList> {
   return { now: systemClock.epochMs(), rows: await safetyRows().all() };

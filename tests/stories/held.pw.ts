@@ -423,12 +423,14 @@ const LOCKS = [
   ["Held names and lines", "[data-flagged-label=name]", { room: "held", kind: "name", id: "sample", version: "sample" }, "A name"],
   ["Held names and lines", "[data-flagged-label=link]", { room: "held", kind: "link", id: "samplelink", version: "sample" }, "A link"],
   ["Held names and lines", "[data-flagged-label=message]", { room: "held", kind: "message", id: "samplemessage", version: "sample" }, "A private message"],
+  ["HelpCase ready", "[data-help-case] aside", { room: "reports", kind: "message", id: "example", version: "2026-12-18T12:00:00.000Z" }, "Written by Pixel Fern"],
 ] as const;
+const openLock = (page: Page, story: string) => open(page, story, PHONE, story.startsWith("HelpCase") ? "GetHelp" : "Staff");
 for (const [story, where, body, about] of LOCKS) test(`a post is locked after one question, and a press that fails goes back to its button: ${story} ${where}`, async ({ page }) => {
   let status = 500;
   const sent: unknown[] = [], post = page.locator(where), lock = button(post, "Lock it: it could harm a child"), sure = page.getByRole("dialog", { name: "Could it harm a child?" });
   await page.route("**/api/staff/child-safety", (route) => { sent.push(route.request().postDataJSON()); return route.fulfill({ status }); });
-  await open(page, story);
+  await openLock(page, story);
   // It is the first of its buttons, and none of the others.
   await expect(post.getByRole("button").first()).toHaveText("Lock it: it could harm a child");
   await lock.click();
@@ -457,8 +459,9 @@ for (const [story, where, body, about] of LOCKS) test(`a post is locked after on
 
 test("a post that was changed or decided before it was locked says so", async ({ page }) => {
   await page.route("**/api/staff/child-safety", (route) => route.fulfill({ status: 409 }));
-  for (const [story, where, says] of [[LOCKS[0][0], LOCKS[0][1], "This one isn't waiting any more. Someone decided it, or its owner changed it."], [LOCKS[2][0], LOCKS[2][1], "Something changed. Open it again to see the latest."]] as const) {
-    await open(page, story);
+  for (const [story, where, says] of [[LOCKS[0][0], LOCKS[0][1], "This one isn't waiting any more. Someone decided it, or its owner changed it."], [LOCKS[2][0], LOCKS[2][1], "Something changed. Open it again to see the latest."],
+    [LOCKS[6][0], LOCKS[6][1], "Something changed. Open it again to see the latest."]] as const) {
+    await openLock(page, story);
     await button(page.locator(where), "Lock it: it could harm a child").click();
     await button(page.getByRole("dialog"), "Yes, lock it").click();
     await expect(page.locator(where).getByRole("status")).toHaveText(says);
@@ -474,6 +477,41 @@ test("the Owner reads that they report a locked post themselves", async ({ page 
     await expect(page.getByRole("dialog")).toContainText("You report it from Child safety.");
     await button(page.getByRole("dialog"), "Yes, lock it").click();
     await expect(page.locator(where).getByRole("status")).toHaveText("Locked. It's in Child safety, ready to report.");
+  }
+});
+
+test("where the lock is shut, each place says who to tell in its stead, and somebody's own picture can still be locked", async ({ page }) => {
+  const lock = (where: Page | Locator) => button(where, "Lock it: it could harm a child"), label = (id: string) => page.locator(`[data-flagged-label="${id}"]`);
+  const tell = "Could it harm a child? Don't press anything on it. Tell the owner now.", report = "Copy the words and who wrote them.";
+  for (const story of ["PostCase lock shut", "HelpCase lock shut"]) {
+    await openLock(page, story);
+    await expect(page.locator("main aside")).toContainText(tell);
+    await expect(lock(page)).toHaveCount(0);
+    await button(page, "Take it down").click();
+    await expect(button(page.getByRole("dialog"), "Take it down"), story).toHaveAccessibleDescription(tell);
+  }
+  await open(page, "PostCase lock shut owner");
+  await expect(page.locator("main aside")).toContainText(report);
+  await expect(page.locator("main aside")).not.toContainText("Tell the owner");
+  await expect(lock(page)).toHaveCount(0);
+
+  await open(page, "Held lock shut");
+  for (const where of [page.locator("[data-flagged-post=flag]"), label("name"), label("link")]) {
+    await expect(where).toContainText(tell);
+    await expect(lock(where)).toHaveCount(0);
+  }
+  await expect(label("link")).toContainText("Don't open it if it could harm a child. Send its address to the owner.");
+  for (const picture of [label("photo-up"), card(page, "photo")]) await expect(lock(picture)).toBeVisible();
+  await button(page.locator("[data-flagged-post=flag]"), "Take it down").click();
+  await expect(page.getByRole("dialog")).toContainText(tell);
+  await open(page, "Held lock shut owner");
+  await expect(page.locator("[data-flagged-post=flag]")).toContainText(report);
+
+  for (const [story, says] of [["CaseScreen lock shut", "Don't press anything here. Tell the owner now."], ["ReportCase lock shut owner", "Write down whose game it is and take the game down"]] as const) {
+    await open(page, story);
+    await expect(page.locator("main").first()).toContainText("Could a clip or a picture harm a child?");
+    await expect(page.locator("main").first()).toContainText(says);
+    await expect(lock(page)).toHaveCount(0);
   }
 });
 

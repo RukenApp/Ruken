@@ -12,6 +12,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
+  import { STILLS, unpackStills } from "../childsafety/childsafety.browser.ts";
   import CloseForGood, { type Sample as CloseSample } from "./CloseForGood.svelte";
   import ReasonCard from "./ReasonCard.svelte";
   import { REPORT_NUMBER, TIP_LINE, type CaseView } from "./rooms/child-safety.browser.ts";
@@ -23,7 +24,7 @@
   /** Where it is once it isn't harm: a picture is back in Held, or in its game, a post is up again, still down, as it was changed, or up with the same words, and either can be gone but for our copy. */
   type NotHarm = "back" | "up" | "down" | "edited" | "stays" | "kept";
   let { view, onback, sample }: {
-    view: CaseView; onback?: () => void; /** For the catalogue. */ sample?: { picture?: string; wrote?: string; ask?: Ask; answer?: NotHarm; number?: string; failed?: string; close?: CloseSample };
+    view: CaseView; onback?: () => void; /** For the catalogue. */ sample?: { picture?: string | string[]; wrote?: string; ask?: Ask; answer?: NotHarm; number?: string; failed?: string; close?: CloseSample };
   } = $props();
   const { locale } = getWords();
   const words = pickStaffWords(locale);
@@ -31,9 +32,12 @@
   /** A case about words, or about a game's clip or picture, says a few things in another way. */
   const ofPost = words.childSafety.ofPost, isLabel = $derived(["name", "line", "handle"].some(kind => kind === view.post?.kind));
   const isClip = $derived(view.kind === "clip"), ofGame = $derived(isClip || view.kind === "game_picture");
-  const w = $derived({ ...words.childSafety, ...ofGame && words.childSafety.ofGame, ...isClip && words.childSafety.ofClip, ...view.post && ofPost, ...view.post && !view.wasUp && ofPost.older, ...isLabel && ofPost.label, ...view.post?.kind === "handle" && ofPost.handle });
+  /** Its owner took it away before it was locked. Of a clip that was gone we keep the pictures our AI was sent, and of some we keep no file. */
+  const taken = $derived(view.facts?.taken), isStills = $derived(view.type === STILLS), lost = $derived(taken === "lost");
+  const w = $derived({ ...words.childSafety, ...ofGame && words.childSafety.ofGame, ...isClip && words.childSafety.ofClip, ...isStills && words.childSafety.ofStills,
+    ...taken && words.childSafety.ofTaken, ...lost && words.childSafety.ofTaken.lost, ...view.post && ofPost, ...view.post && !view.wasUp && ofPost.older, ...isLabel && ofPost.label, ...view.post?.kind === "handle" && ofPost.handle });
   const thing = $derived(view.post ? words.queue.kinds[view.post.kind] : w.kinds[view.kind]);
-  let picture = $state(start.sample?.picture), wrote = $state(start.sample?.wrote), number = $state(start.sample?.number ?? ""), wrong = $state("");
+  let pictures = $state<string[]>([start.sample?.picture ?? []].flat()), wrote = $state(start.sample?.wrote), number = $state(start.sample?.number ?? ""), wrong = $state("");
   /** The picture or the words were on this page since it was opened. Nobody says what a thing is that they haven't seen, and the server refuses it too. */
   let seen = $state(start.sample?.picture !== undefined || start.sample?.wrote !== undefined);
   let ask = $state(start.sample?.ask), busy = $state<Ask | "show" | undefined>(), problem = $state(start.sample?.failed ?? ""), showProblem = $state("");
@@ -48,7 +52,7 @@
 
   const { facts } = $derived(view);
   const known = $derived([
-    [w.fact.what, thing], ...view.post ? [] : [[w.fact.file, view.type]], [w.fact.sent, view.sentAt && at(view.sentAt)], [w.fact.seen, view.wasUp ? w.wasUp : w.wasHeld],
+    [w.fact.what, thing], ...view.post || lost ? [] : [[w.fact.file, isStills ? words.childSafety.ofStills.type : view.type]], [w.fact.sent, view.sentAt && at(view.sentAt)], [w.fact.seen, view.wasUp ? w.wasUp : w.wasHeld],
     ...facts?.post ? [...facts.post.game ? [[w.fact.game, facts.post.game]] : [], [w.fact.post, w.postAt(facts.post.address)], ...facts.post.answers ? [[w.fact.answers, facts.post.answers]] : []] : [],
     [w.fact.locked, w.lockedBy(at(view.lockedAt), view.byAi ? w.byAi : view.lockedBy ?? words.shell.left)], [w.fact.account, view.uploaderId],
     ...facts ? [
@@ -68,8 +72,9 @@
   const clears = $derived(closed && !!facts && (!!answer || !!view.clearsAt));
 
   function hide() {
-    if (picture) URL.revokeObjectURL(picture);
-    picture = wrote = undefined;
+    for (const src of pictures) URL.revokeObjectURL(src);
+    pictures = [];
+    wrote = undefined;
   }
   $effect(() => hide);
 
@@ -94,9 +99,9 @@
       // Words are only ever text, so nothing in them is drawn, followed or run.
       else {
         if (view.post) wrote = await response.text();
-        else picture = URL.createObjectURL(await response.blob());
+        else pictures = (isStills ? unpackStills(await response.arrayBuffer()).map(still => new Blob([still], { type: "image/jpeg" })) : [await response.blob()]).map(file => URL.createObjectURL(file));
         // A clip counts once it plays: not every browser can play every kind.
-        if (!isClip) seen = true;
+        if (!isClip || isStills) seen = true;
       }
     } catch { showProblem = w.showFailed; }
     busy = undefined;
@@ -147,15 +152,18 @@
   <h1>{thing}</h1>
   {#if hidden}<p><b>{view.byAi ? ofPost.hidden : ofPost.byStaff}</b></p>{/if}
   {#if view.post?.kind === "handle" && !closed}<p><b>{ofPost.address}</b></p>{/if}
+  {#if taken && !closed}<p><b>{w.takenLine}</b></p>{/if}
   <p class="rule">{w.rule}</p>
   {#if view.moving && !closed}<p role="status">{w.moving}</p>{/if}
-  {#if !closed}
+  {#if !closed && !lost}
     <Tile title={w.picture}>
-      {#if picture || wrote !== undefined}
-        {#if picture && isClip}
+      {#if isStills}<p>{words.childSafety.ofStills.line}</p>{/if}
+      {#if pictures.length || wrote !== undefined}
+        {#if pictures.length && isClip && !isStills}
           <!-- svelte-ignore a11y_media_has_caption -->
-          <video src={picture} aria-label={w.picture} controls playsinline onloadeddata={() => seen = true} onerror={() => { hide(); showProblem = words.childSafety.ofClip.cantPlay; }}></video>
-        {:else if picture}<img src={picture} alt={w.picture} draggable="false" />{:else}<p class="wrote" dir="auto">{wrote}</p>{/if}
+          <video src={pictures[0]} aria-label={w.picture} controls playsinline onloadeddata={() => seen = true} onerror={() => { hide(); showProblem = words.childSafety.ofClip.cantPlay; }}></video>
+        {:else}{#each pictures as src, i (i)}<img {src} alt={isStills ? words.childSafety.ofStills.still(i + 1) : w.picture} draggable="false" />{/each}{/if}
+        {#if wrote !== undefined}<p class="wrote" dir="auto">{wrote}</p>{/if}
         <Button wide variant="quiet" onclick={hide}>{w.hide}</Button>
       {:else}
         <p class="hint">{w.showLine}</p>
@@ -181,7 +189,7 @@
         <a class="go" href={TIP_LINE.address} target="_blank" rel="noopener noreferrer">{w.go}</a>
         <p class="hint">{w.newTab} <a href="tel:+{TIP_LINE.phone.replaceAll("-", "")}"><span>{w.call} <span class="phone">{TIP_LINE.phone}</span></span></a></p>
         {@render tipNumber()}
-        {#if seen}<Button wide variant="plain" state={busy === "not-harm" ? "busy" : busy ? "disabled" : "rest"} busyWord={words.shell.saving} onclick={event => open(event, "not-harm")}>{w.wrong}</Button>
+        {#if seen || lost}<Button wide variant="plain" state={busy === "not-harm" ? "busy" : busy ? "disabled" : "rest"} busyWord={words.shell.saving} onclick={event => open(event, "not-harm")}>{w.wrong}</Button>
         {:else}<p class="hint">{w.readFirst}</p>{/if}
       {/if}
     </Tile></div>

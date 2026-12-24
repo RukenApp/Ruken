@@ -6,6 +6,7 @@
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { lockFile } from "./lock.ts";
   import LockButton from "./LockButton.svelte";
+  import { locksHere } from "./locks.ts";
   import PressError from "./PressError.svelte";
   import type { MayLock } from "./rooms/child-safety.browser.ts";
   import type { LockAsk } from "./views.ts";
@@ -17,7 +18,7 @@
     file: string; /** What it is, for the card. */ about: string; /** What our AI says of it. */ ai?: Word | null; lock: MayLock; room: "games" | "reports";
     onlock: (ask: LockAsk) => void; /** For the catalogue. */ sample?: Phase; children: Snippet;
   } = $props();
-  const words = pickStaffWords(getWords().locale), { held: w, finding } = words;
+  const words = pickStaffWords(getWords().locale), { held: w, finding } = words, { open } = locksHere();
   const why: Record<Reason, string> = { ...words.reasons, ...w.reasons };
   const says = $derived.by(() => {
     if (!ai) return finding.off;
@@ -51,7 +52,7 @@
   {:else}
     {@render children()}
     {#if ai !== undefined}<small data-file-ai={ai?.say ?? "none"}>{says}</small>{/if}
-    {#if lock}
+    {#if lock && open}
       {#if phase === "failed" || phase === "limited"}<PressError text={phase === "limited" ? words.shell.limited : words.failed} />{/if}
       <LockButton state={phase === "saving" ? "busy" : "rest"} onclick={ask} />
     {/if}

@@ -32,6 +32,8 @@
   const older: CaseView = { ...post, wasUp: false, post: { kind: "review", back: "edited" }, facts: { ...facts, post: { ...place, address: "/g/moon-hop/reviews", answers: null } } };
   // A game's clip, which goes back in its game and never to Held.
   const ofGame: CaseView = { ...view, kind: "clip", type: "mp4", facts: { ...facts, post: { game: "Moon Hop", address: "/g/moon-hop", answers: null } } };
+  // Its owner took it away while our AI looked at it, so it never goes back. Of the clip that was gone, the pictures our AI was sent are left.
+  const away = (of: CaseView, taken: "kept" | "lost", type = of.type): CaseView => ({ ...of, type, byAi: true, lockedBy: null, pageGone: true, facts: { ...of.facts!, taken } });
   const wrote = "I found the last coin.\nIt is behind the waterfall, on the left.";
   const ask: BanAsk = { id: "k".repeat(24), kind: "ban", about: { id: view.uploaderId, name: row.name }, by: "Ava", mine: true, reason: "child_safety",
     why: "I reported it today.", at: "2026-12-22T17:30:00Z", seat: "own" };
@@ -67,6 +69,12 @@
 <Story asChild name="ChildSafety clip not harm"><ChildSafetyCase {onback} view={ofGame} sample={{ picture: clip, ask: "not-harm" }} /></Story>
 <Story asChild name="ChildSafety game picture not harm, no place"><ChildSafetyCase {onback} view={{ ...ofGame, kind: "game_picture", type: "jpg", pageGone: true }} sample={{ picture, ask: "not-harm" }} /></Story>
 <Story asChild name="ChildSafety clip reported late"><ChildSafetyCase {onback} view={{ ...ofGame, notHarmAt: wrong.notHarmAt, clearsAt: wrong.clearsAt }} sample={{ ask: "report", number: "123456789" }} /></Story>
+<Story asChild name="ChildSafety taken away"><ChildSafetyCase {onback} view={away(view, "kept")} /></Story>
+<Story asChild name="ChildSafety taken away not harm"><ChildSafetyCase {onback} view={away(view, "kept")} sample={{ picture, ask: "not-harm" }} /></Story>
+<Story asChild name="ChildSafety stills"><ChildSafetyCase {onback} view={away(ofGame, "kept", "stills")} /></Story>
+<Story asChild name="ChildSafety stills shown"><ChildSafetyCase {onback} view={away(ofGame, "kept", "stills")} sample={{ picture: [picture, picture, picture] }} /></Story>
+<Story asChild name="ChildSafety nothing left"><ChildSafetyCase {onback} view={away(ofGame, "lost")} /></Story>
+<Story asChild name="ChildSafety nothing left not harm"><ChildSafetyCase {onback} view={away(ofGame, "lost")} sample={{ ask: "not-harm" }} /></Story>
 <Story asChild name="ChildSafety post"><ChildSafetyCase {onback} view={post} /></Story>
 <Story asChild name="ChildSafety post a person locked"><ChildSafetyCase {onback} view={{ ...post, byAi: false, lockedBy: "Rae" }} /></Story>
 <Story asChild name="ChildSafety post shown"><ChildSafetyCase {onback} view={post} sample={{ wrote }} /></Story>

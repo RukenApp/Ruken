@@ -174,7 +174,8 @@ export async function reportedAnswer(access: Access, id: string) {
   const found = await caseForStaff(access.userId, id);
   if (!found) throw new GameError(words.missing, 404);
   const whose = await whoseAnswer(id);
-  return { ...found, account: accountOf(access, whose), own: await ownFor(access, whose), ai: await findingFor(access, aboutOf({ kind: found.from, subject: id }, new Date(0))) };
+  return { ...found, account: accountOf(access, whose), own: await ownFor(access, whose), owner: access.staff.job === "owner",
+    ai: await findingFor(access, aboutOf({ kind: found.from, subject: id }, new Date(0))) };
 }
 
 export const decideGameReports: PressRun = async (access, { version, ...body }) => {

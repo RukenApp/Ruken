@@ -2,6 +2,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { packStills } from "../../src/features/childsafety/stills.ts";
 import { contrast, MIN_CONTRAST } from "../../src/features/profiles/themes.ts";
 import { PAD, plugInPad, pressPad } from "../support/pad.ts";
 import { LAYOUTS } from "../support/phone.ts";
@@ -117,6 +118,56 @@ test("a clip or a picture of a game that isn't harm goes back in its game, and n
   // Where it was is the game itself.
   await open(page, "ChildSafety clip");
   for (const said of ["Moon Hop", "ruken.io/g/moon-hop"]) await expect(room(page).locator("dl")).toContainText(said);
+});
+
+test("something its owner took away says so, and never goes back", async ({ page }) => {
+  const at = await answers(page), sure = page.getByRole("dialog", { name: "Not harm?" });
+  await open(page, "ChildSafety taken away");
+  await expect(room(page)).toContainText("They took this away while our AI looked at it. We kept it.");
+  await expect(button(page, "This isn't harm")).toHaveCount(0);
+  await button(page, "Show the picture").click();
+  await expect(room(page).getByRole("img", { name: "The locked picture" })).toBeVisible();
+  await button(page, "This isn't harm").click();
+  await expect(sure).toContainText("They took it away, so it doesn't go back. It stays locked, and we delete it with the details.");
+  await expect(sure).not.toContainText("Held");
+  at.result = "kept";
+  await sure.getByRole("button", { name: "This isn't harm", exact: true }).click();
+  await expect(room(page).locator("p:focus")).toHaveText("Closed. They took it away, so it stays locked until we delete it.");
+  expect(at.sent.at(-1)).toEqual({ do: "not-harm", gone: true });
+});
+
+test("a clip that was gone shows the pictures our AI looked at, and none of them stay once they are hidden", async ({ page }) => {
+  const still = readFileSync(join(process.cwd(), "tests/support/sample-game/0.jpg"));
+  await page.route("**/api/staff/child-safety/*", (route) => route.fulfill({ body: Buffer.from(packStills([still, still, still])), contentType: "application/octet-stream" }));
+  await open(page, "ChildSafety stills");
+  const shown = room(page).getByRole("img", { name: /^Picture \d from the locked clip$/ });
+  await expect(room(page)).toContainText("The clip itself was gone. These are the pictures our AI looked at, one for each second of it.");
+  await expect(button(page, "This isn't harm")).toHaveCount(0);
+  await button(page, "Show the pictures").click();
+  await expect(shown).toHaveCount(3);
+  for (const n of [0, 1, 2]) await expect.poll(() => shown.nth(n).evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
+  await expect(room(page).locator("video")).toHaveCount(0);
+  await expect(button(page, "This isn't harm")).toBeVisible();
+  const left = await shown.evaluateAll((all) => all.map((el) => (el as HTMLImageElement).src));
+  await button(page, "Hide them").click();
+  await expect(shown).toHaveCount(0);
+  for (const src of left) expect(await page.evaluate((url) => fetch(url).then(() => "there", () => "gone"), src)).toBe("gone");
+});
+
+test("a case whose file was gone says that there is nothing to show, and can still be reported or closed", async ({ page }) => {
+  const at = await answers(page), sure = page.getByRole("dialog", { name: "Not harm?" });
+  await open(page, "ChildSafety nothing left");
+  await expect(room(page)).toContainText("There's nothing to show. You can still report who it was, and when.");
+  await expect(room(page).getByRole("button", { name: /^Show the/ })).toHaveCount(0);
+  await expect(room(page).locator("dl")).toContainText("Sample Person");
+  await expect(number(page)).toBeVisible();
+  // There is nothing to see first, so it can be closed at once.
+  await button(page, "This isn't harm").click();
+  await expect(sure).toContainText("They took it away, and we have no file of it. We delete the details.");
+  at.result = "kept";
+  await sure.getByRole("button", { name: "This isn't harm", exact: true }).click();
+  await expect(room(page).locator("p:focus")).toHaveText("Closed. We have no file of it.");
+  expect(at.sent).toEqual([{ do: "not-harm", gone: true }]);
 });
 
 test("a clip or a picture is locked from its game's case by the file that was seen, and nothing else takes a press meanwhile", async ({ page }) => {

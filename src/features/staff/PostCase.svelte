@@ -15,6 +15,7 @@
   import { leadOf } from "./finding.ts";
   import { lockPost } from "./lock.ts";
   import LockButton from "./LockButton.svelte";
+  import { locksHere, tellLine } from "./locks.ts";
   import PressError from "./PressError.svelte";
   import ReasonCard from "./ReasonCard.svelte";
   import StaffPage from "./StaffPage.svelte";
@@ -28,7 +29,7 @@
   } = $props();
   const stop = $props.id();
   const { locale } = getWords();
-  const w = pickStaffWords(locale);
+  const w = pickStaffWords(locale), here = locksHere();
   const choices = Object.entries(w.reasons).map(([value, title]) => ({ value, title }));
   // svelte-ignore state_referenced_locally
   let phase = $state<Phase>(initial);
@@ -146,7 +147,7 @@
           <ChoiceList label={w.reason} {choices} bind:value={reason} />
         </div>
         {#snippet actions()}
-          {#if locks}<p class="harm" id={stop}>{w.held.harm.post}</p>{/if}
+          {#if locks}<p class="harm" id={stop}>{here.open ? w.held.harm.post : tellLine(w.held, here)}</p>{/if}
           {#if phase === "failed"}<PressError text={w.failed} />{/if}
           <Button wide aria-describedby={locks ? stop : undefined} variant="danger" state={busy && active === "take-down" ? "busy" : !reason || busy ? "disabled" : "rest"}
             onclick={() => decide("take-down")}>{w.down}</Button>

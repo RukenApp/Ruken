@@ -16,6 +16,7 @@
   import FlaggedPosts from "./FlaggedPosts.svelte";
   import HeldCard from "./HeldCard.svelte";
   import HiddenPosts from "./HiddenPosts.svelte";
+  import { locksHere, tellLine } from "./locks.ts";
   import ReasonCard from "./ReasonCard.svelte";
   import type { HeldQueue, HeldRow, HeldShow, OnPostAsk, PostAsk } from "./rooms/held.browser.ts";
   import StaffPage from "./StaffPage.svelte";
@@ -35,6 +36,7 @@
     { value: "everything", label: w.filters.everything }, { value: "pictures", label: w.filters.pictures }, { value: "links", label: w.filters.links },
     { value: "posts", label: w.filters.posts },
   ] satisfies { value: HeldShow; label: string }[];
+  const locks = locksHere();
   const notes = { done: "", gone: w.gone, own: w.own, no_file: w.noFile, limited: shell.limited, failed: unsure };
 
   const harmOf = ({ kind }: HeldRow) => kind !== "link" ? w.harm.card : view.owner ? w.harm.linkOwner : w.harm.link;
@@ -221,7 +223,7 @@
     <ReasonCard title={w.care.sending} lead={w.care.private} lines={postAsk.about.message} go={w.care.send} onpick={answerPost} onclose={() => answerPost(null)} />
   {:else}
     {@const { of } = postAsk.about}
-    <ReasonCard title={whyDown} lines={[w.flags.tell]} warning={of === "picture" ? w.harm.one : w.harm.post} go={down}
+    <ReasonCard title={whyDown} lines={[w.flags.tell]} warning={of === "picture" ? w.harm.one : locks.open ? w.harm.post : tellLine(w, locks)} go={down}
       reasons={Object.entries(of ? w.reasons : reasons).map(([value, title]) => ({ value, title })).filter(({ value }) => value !== "unsafe" || of !== "picture")} bind:reason={why} onpick={answerPost} onclose={() => answerPost(null)} />
   {/if}
 {/if}

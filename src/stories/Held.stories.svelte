@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { CareCards, FlaggedPosts, Held, HiddenPosts, LabelCard, StaffPage, type CareCard, type CareQueue, type Flagged, type FlaggedLabel, type FlaggedPost, type Flood, type HeldQueue, type HeldRow, type HiddenPost } from "../features/staff/staff.browser.ts";
+  import { CareCards, FlaggedPosts, Held, HiddenPosts, LabelCard, StaffPage, StaffShell, type CareCard, type CareQueue, type Flagged, type FlaggedLabel, type FlaggedPost, type Flood, type HeldQueue, type HeldRow, type HiddenPost, type Shell } from "../features/staff/staff.browser.ts";
   import { careLines, pickInboxWords } from "../lib/words/inbox/index.ts";
   import { pickStaffWords } from "../lib/words/staff/index.ts";
   import photo from "./clips/ladder/maker-photo.jpg";
@@ -42,6 +42,9 @@
   const needy: CareQueue = { ...careOf(said, { ...said, id: "care-picture", kind: "photo", name: "Fast Frog", since: "2026-12-17T15:00Z", wroteAt: "2026-12-14T15:00Z", post: { ...said.post!, words: null, picture: photo, to: null, address: "/@fastfrog", changed: true } },
     { ...said, id: "care-gone", kind: "talk", post: null, account: null }, { ...said, id: "care-hidden", post: { ...said.post!, to: null, up: false } }, { ...said, id: "care-own", own: "yours" }), more: true };
   const own = (kind: "other" | "alone"): HeldQueue => ({ ...view, rows: [{ ...rows[1]!, own: kind }, rows[2]!] });
+  /** On ruken.io, until the Privacy page says what a lock keeps. */
+  const shut: Shell = { name: "Theo", job: "checker", firstWeek: false, ticked: false, locksShut: true, unreported: null, rooms: [{ id: "held", href: "#held" }] };
+  const shutView: HeldQueue = { ...view, rows: rows.slice(1, 2), flagged: { posts: flagged.posts.slice(0, 1), labels: [label, labels[5]!, pictures[0]!], floods: [], more: false }, care: careOf(said) };
   const onback = () => {};
 </script>
 
@@ -95,6 +98,8 @@
 <Story asChild name="Held take a post down"><Held {onback} view={{ ...view, rows: [], flagged }} sample={{ post: { why: "scam" } }} /></Story>
 <Story asChild name="Held lock a post"><Held {onback} view={{ ...view, rows: [], flagged }} sample={{ post: { lock: "Written by Pebble" } }} /></Story>
 <Story asChild name="Held lock a post owner"><Held {onback} view={{ ...view, owner: true, rows: [], flagged }} sample={{ post: { lock: "Written by Pebble" } }} /></Story>
+<Story asChild name="Held lock shut"><StaffShell view={shut} current="held"><Held {onback} view={shutView} /></StaffShell></Story>
+<Story asChild name="Held lock shut owner"><StaffShell view={{ ...shut, name: "Ava", job: "owner" }} current="held"><Held {onback} view={{ ...shutView, owner: true }} /></StaffShell></Story>
 <Story asChild name="FlaggedPosts saving">{@render asked("saving")}</Story>
 <Story asChild name="FlaggedPosts failed">{@render asked("failed")}</Story>
 <Story asChild name="FlaggedPosts limited">{@render asked("limited")}</Story>

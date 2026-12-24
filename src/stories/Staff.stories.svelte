@@ -172,6 +172,10 @@
 <Story asChild name="PostCase part of it theirs"><PostCase onback={() => {}} view={{ ...post, own: "part_yours" }} /></Story>
 <Story asChild name="PostCase take down"><PostCase onback={() => {}} view={post} confirmDown /></Story>
 <Story asChild name="PostCase lock"><PostCase onback={() => {}} view={post} confirmLock /></Story>
+<Story asChild name="PostCase lock shut"><StaffShell view={{ ...shell("checker", "Theo"), locksShut: true }} current="reports"><PostCase onback={() => {}} view={post} /></StaffShell></Story>
+<Story asChild name="PostCase lock shut owner"><StaffShell view={{ ...shell("owner"), locksShut: true }} current="reports"><PostCase onback={() => {}} view={{ ...post, owner: true }} /></StaffShell></Story>
+<Story asChild name="CaseScreen lock shut"><StaffShell view={{ ...shell("checker", "Theo"), locksShut: true }} current="games"><CaseScreen onback={() => {}} view={besideFiles} /></StaffShell></Story>
+<Story asChild name="ReportCase lock shut owner"><StaffShell view={{ ...shell("owner"), locksShut: true }} current="reports"><ReportCase onback={() => {}} view={{ ...reported, lock: "owner" }} /></StaffShell></Story>
 {#snippet desk(view: Shell, more: Partial<DeskView> = {}, asked?: AskAiSample)}<StaffShell {view} current="desk"><Desk {view} desk={{ ...calm, ...more }} {asked} /></StaffShell>{/snippet}
 <Story asChild name="StaffShell owner">{@render desk(shell("owner"))}</Story>
 <Story asChild name="StaffShell lead">{@render desk(shell("lead", "Sam"))}</Story>

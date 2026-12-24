@@ -13,6 +13,8 @@ export interface Shell {
   firstWeek: boolean;
   /** Something is ticked for them, so their job's own line doesn't say all they can do. */
   ticked: boolean;
+  /** Staff can't lock words, or what is in a game, here yet. */
+  locksShut?: boolean;
   rooms: { id: Room; href: string }[];
   /** The Owner's child safety cases with no report yet, and since when the oldest has waited. Its room is then the first. */
   unreported: { count: number; since: string; now: number } | null;

@@ -14,6 +14,7 @@
   import { leadOf } from "./finding.ts";
   import { lockPicture, lockPost } from "./lock.ts";
   import LockButton from "./LockButton.svelte";
+  import { locksHere } from "./locks.ts";
   import PressError from "./PressError.svelte";
   import type { FlaggedLabel, OnPostAsk, PostAsk } from "./rooms/held.browser.ts";
   import { age, waited } from "./views.ts";
@@ -25,6 +26,7 @@
     label: FlaggedLabel; now: number; /** The Owner looks, who reports it themselves. */ owner: boolean; sample?: Phase; onask: OnPostAsk;
   } = $props();
   const { locale } = getWords(), staff = pickStaffWords(locale), { held: w, shell } = staff;
+  const locks = locksHere();
   let phase = $state<Phase>(untrack(() => sample ?? "rest")), going = $state<Action | "lock">("leave-up");
   /** The picture was opened, so a person can say that it is fine. */
   let seen = $state(false);
@@ -88,14 +90,14 @@
         <p>{w.flags.notLooked}</p>
         <small><time datetime={label.since}>{staff.queue.waiting(age(label.since, now, locale))}</time></small>
       {/if}
-      {#if label.kind === "handle"}<p>{w.flags.address}</p>{:else if label.kind === "link" || label.kind === "message"}<p>{w.flags[label.kind]}</p>{/if}
+      {#if label.kind === "handle"}<p>{w.flags.address}</p>{:else if label.kind === "message"}<p>{w.flags.message}</p>{:else if label.kind === "link"}<p>{locks.open ? w.flags.link : w.flags.linkTell}</p>{/if}
       {#if label.account}<div><Row icon="you" title={staff.openAccount} href={label.account} /></div>{/if}
       {#if label.own}<p>{staff.own[label.own]}</p>
       {:else}
         {#if phase === "failed" || phase === "limited"}<PressError text={phase === "limited" ? shell.limited : staff.failed} />{/if}
         {#if label.kind === "handle"}{@render press("seen", w.flags.seen, true, at("seen"))}
         {:else}
-          <LockButton state={phase !== "saving" ? "rest" : going === "lock" ? "busy" : "disabled"} onclick={event => ask(event, { lock: title, picture: !!label.picture }, lock)} />
+          <LockButton picture={!!label.picture} state={phase !== "saving" ? "rest" : going === "lock" ? "busy" : "disabled"} onclick={event => ask(event, { lock: title, picture: !!label.picture }, lock)} />
           {#if label.hidden}
             {@render press("put-back", w.putBack, false, at("put-back"))}
             {@render press("keep-hidden", w.keepHidden, true, at("keep-hidden"))}

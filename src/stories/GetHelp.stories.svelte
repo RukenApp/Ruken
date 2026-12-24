@@ -1,13 +1,15 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { HelpCase, HelpAnswer, HelpCard, HelpThread, type Thread } from "../features/gethelp/gethelp.browser.ts";
-  import { AIFinding } from "../features/staff/staff.browser.ts";
+  import { HelpAnswer, HelpCard, HelpThread, type Thread } from "../features/gethelp/gethelp.browser.ts";
+  import { MessageCase, StaffShell, type Shell } from "../features/staff/staff.browser.ts";
   import picture from "../../tests/support/sample-game/0.jpg";
   import AppShell from "../lib/ui/AppShell.svelte";
   import MenuBar from "../lib/ui/MenuBar.svelte";
   const { Story } = defineMeta({ title: "GetHelp" });
   const maker = "Pixel Fern", slug = "moss-runner";
   const draft = "It worked on my phone but not on my computer.";
+  /** On ruken.io, until the Privacy page says what a lock keeps. */
+  const shut: Shell = { name: "Theo", job: "checker", firstWeek: false, ticked: false, locksShut: true, unreported: null, rooms: [{ id: "reports", href: "#reports" }] };
   const question = { id: "1", madeAt: new Date("2026-12-18T12:00Z"), fromMaker: false,
     words: "My save is missing after the update.", hidden: false };
   function example(state: Thread["state"], hidden = false): Thread {
@@ -78,24 +80,28 @@
 <Story asChild name="HelpThread report failed">{@render thread(example("answered"), "report-failed")}</Story>
 <Story asChild name="HelpThread reported">{@render thread(example("answered"), "reported")}</Story>
 
-{#snippet staff(initial: "ready" | "confirming" | "decided" | "conflict" | "failed", own: "reported" | null = null, from: "maker" | "player" = "maker", before: Thread["messages"] = [question], looked = false)}
-  <AppShell><HelpCase {initial} onback={() => {}} view={{
-    id: "example", game: { name: "Moss Runner", slug }, own, from, account: "/staff/accounts/ck12345678901234567890ab", by: from === "player" ? "Ava" : maker,
+{#snippet staff(initial: "ready" | "confirming" | "decided" | "conflict" | "failed" | "asking" | "locking" | "locked" | "limited", own: "reported" | null = null, from: "maker" | "player" = "maker", before: Thread["messages"] = [question], looked = false, owner = false)}
+  <MessageCase {initial} onback={() => {}} view={{
+    id: "example", owner, ai: looked ? { state: "sure", verdict: "no", saw: "scam" } : null, game: { name: "Moss Runner", slug }, own, from, account: "/staff/accounts/ck12345678901234567890ab", by: from === "player" ? "Ava" : maker,
     message: { words: from === "player" ? "You're useless. Give up." : "Send me your password.", madeAt: question.madeAt }, before,
     reasons: { scam: from === "player" ? 0 : 1, hateful: from === "player" ? 1 : 0, spam: 0, other: 0 }, notes: [from === "player" ? "They keep doing this." : "They asked for my password."],
-  }}>
-    {#snippet finding()}{#if looked}<AIFinding view={{ state: "sure", verdict: "no", saw: "scam" }} would="does" />{/if}{/snippet}
-  </HelpCase></AppShell>
+  }} />
 {/snippet}
-<Story asChild name="HelpCase ready">{@render staff("ready")}</Story>
-<Story asChild name="HelpCase confirming">{@render staff("confirming")}</Story>
-<Story asChild name="HelpCase decided">{@render staff("decided")}</Story>
-<Story asChild name="HelpCase conflict">{@render staff("conflict")}</Story>
-<Story asChild name="HelpCase failed">{@render staff("failed")}</Story>
-<Story asChild name="HelpCase AI sure">{@render staff("ready", null, "maker", [question], true)}</Story>
-<Story asChild name="HelpCase own">{@render staff("ready", "reported")}</Story>
-<Story asChild name="HelpCase player message">{@render staff("ready", null, "player")}</Story>
-<Story asChild name="HelpCase earlier message checking">{@render staff("ready", null, "player", [{ ...question, hidden: true, checking: true, words: null }])}</Story>
-<Story asChild name="HelpCase first message">{@render staff("ready", null, "player", [])}</Story>
-<Story asChild name="HelpCase player message confirming">{@render staff("confirming", null, "player")}</Story>
-<Story asChild name="HelpCase player message decided">{@render staff("decided", null, "player")}</Story>
+<Story asChild name="HelpCase ready"><AppShell>{@render staff("ready")}</AppShell></Story>
+<Story asChild name="HelpCase confirming"><AppShell>{@render staff("confirming")}</AppShell></Story>
+<Story asChild name="HelpCase decided"><AppShell>{@render staff("decided")}</AppShell></Story>
+<Story asChild name="HelpCase conflict"><AppShell>{@render staff("conflict")}</AppShell></Story>
+<Story asChild name="HelpCase failed"><AppShell>{@render staff("failed")}</AppShell></Story>
+<Story asChild name="HelpCase AI sure"><AppShell>{@render staff("ready", null, "maker", [question], true)}</AppShell></Story>
+<Story asChild name="HelpCase own"><AppShell>{@render staff("ready", "reported")}</AppShell></Story>
+<Story asChild name="HelpCase player message"><AppShell>{@render staff("ready", null, "player")}</AppShell></Story>
+<Story asChild name="HelpCase earlier message checking"><AppShell>{@render staff("ready", null, "player", [{ ...question, hidden: true, checking: true, words: null }])}</AppShell></Story>
+<Story asChild name="HelpCase first message"><AppShell>{@render staff("ready", null, "player", [])}</AppShell></Story>
+<Story asChild name="HelpCase player message confirming"><AppShell>{@render staff("confirming", null, "player")}</AppShell></Story>
+<Story asChild name="HelpCase player message decided"><AppShell>{@render staff("decided", null, "player")}</AppShell></Story>
+<Story asChild name="HelpCase lock"><AppShell>{@render staff("asking")}</AppShell></Story>
+<Story asChild name="HelpCase lock owner"><AppShell>{@render staff("asking", null, "maker", [question], false, true)}</AppShell></Story>
+<Story asChild name="HelpCase locking"><AppShell>{@render staff("locking")}</AppShell></Story>
+<Story asChild name="HelpCase locked"><AppShell>{@render staff("locked")}</AppShell></Story>
+<Story asChild name="HelpCase limited"><AppShell>{@render staff("limited")}</AppShell></Story>
+<Story asChild name="HelpCase lock shut"><StaffShell view={shut} current="reports">{@render staff("ready")}</StaffShell></Story>

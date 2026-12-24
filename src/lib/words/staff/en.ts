@@ -391,6 +391,11 @@ export const words = {
       linkOwner: "If this link could harm a child, don't open it. Copy its address, keep it out, then report it to the national tip line.",
       // On the card that asks why a post comes down.
       post: "If it could harm a child, go back and press \"Lock it: it could harm a child\" instead.",
+      // Where staff can't lock words, or what is in a game, yet. The Owner has nobody to tell, so they read the other one.
+      tell: "Could it harm a child? Don't press anything on it. Tell the owner now.",
+      tellOwner: "Could it harm a child? Copy the words and who wrote them. Take it down or keep it hidden, then report it to the national tip line.",
+      file: "Could a clip or a picture harm a child? Don't press anything here. Tell the owner now.",
+      fileOwner: "Could a clip or a picture harm a child? Don't save it. Write down whose game it is and take the game down, then report it to the national tip line.",
     },
     locking: "Could it harm a child?", lockLine: "We lock it, so nobody but the owner of Ruken can see it. It isn't deleted, and we don't tell the account.",
     lockPost: "We hide it and keep its words, so nobody but the owner of Ruken can read it. We don't tell the writer why.",
@@ -421,6 +426,7 @@ export const words = {
       floodLine: "That's more than our AI looks at in full. The free checker looks at the rest, and it can miss things.",
       // On a name, a line or an address. Our AI never hides an address.
       address: "We don't hide an address. If it breaks a rule, act on the account.", link: "Don't open it if it could harm a child. Lock it instead.",
+      linkTell: "Don't open it if it could harm a child. Send its address to the owner.",
       message: "It's from a private chat between a player and a maker. You see only this message.", backUp: "It's back up. We told them.", kept: "It stays hidden. We told them why.",
       noAccount: "This account is gone.", seen: "I've looked", done: "Done. It's in the record.", seenBy: "Someone else has looked.",
       // On a picture our AI didn't get to. The free checker can't see harm to a child in one, so a person has to.
@@ -493,6 +499,24 @@ export const words = {
     ofClip: {
       show: "Show the clip", picture: "The locked clip", readFirst: "If you think it isn't harm, show the clip first.",
       cantPlay: "This browser can't play this kind of clip. Open this page in Safari to see it.",
+    },
+    // A clip that was gone before we could lock it. We kept what our AI was sent of it.
+    ofStills: {
+      show: "Show the pictures", hide: "Hide them", picture: "Pictures from the locked clip", readFirst: "If you think it isn't harm, show the pictures first.",
+      line: "The clip itself was gone. These are the pictures our AI looked at, one for each second of it.",
+      type: "Pictures from the clip (jpg)", still: (n: number) => `Picture ${n} from the locked clip`,
+    },
+    // They took it out, or put another in its place, while our AI looked at it.
+    ofTaken: {
+      takenLine: "They took this away while our AI looked at it. We kept it.",
+      wrongGone: "They took it away, so it doesn't go back. It stays locked, and we delete it with the details.",
+      kept: "Closed. They took it away, so it stays locked until we delete it.", sureLate: "It's still locked, and it stays that way.",
+      late: "Did you report it after all? Type the number while the details are still here. It's still locked, and we keep everything.",
+      lost: {
+        takenLine: "They took this away while our AI looked at it, and its file was gone before we could keep it. There's nothing to show. You can still report who it was, and when.",
+        wrongGone: "They took it away, and we have no file of it. We delete the details.", kept: "Closed. We have no file of it.",
+        sureLate: "We have no file of it.", late: "Did you report it after all? Type the number while the details are still here, and we keep them.",
+      },
     },
     // What the same page says of a post, where it isn't a picture. `up`, `down`, `edited`, `stays` and `kept` are what became of it.
     ofPost: {
@@ -788,7 +812,7 @@ export const words = {
         ai_look_messages: {
           title: "Check help messages", line: "It reads the private messages between players and makers too, only for harm to a child and scams", ask: "Turn checking help messages off?",
           off: "Nothing checks help messages. People can still report them.",
-          back: "Turn checking help messages on?", on: "Our AI reads each new help message too, for two things only: harm to a child, and scams. Staff see one only when our AI hides it or someone reports it.",
+          back: "Turn checking help messages on?", on: "Our AI reads each new help message too, for two things only: harm to a child, and scams. When it hides one, staff see that message. When someone reports one, staff see it and what came before it in that chat.",
         },
         ai_look_hide: {
           title: "Hide clearly bad posts", line: "It may hide a new post, name, line, link, picture or help message until a person looks", ask: "Turn hiding new posts off?",
@@ -901,7 +925,7 @@ export const words = {
       games: { title: "To check", steps: [
         "Start with asks to look again. Someone else said no to those, unless it's just you.", "Play the game yourself for 5 minutes.",
         "Check the age answers match what you saw.", "Check it works with a gamepad and on a phone.", "Saying no? Pick a reason. The maker sees how to fix it.",
-        "Could a clip or a picture harm a child? Press \"Lock it: it could harm a child\" under it, and tell the owner now.",
+        "Could a clip or a picture harm a child? Press \"Lock it: it could harm a child\" under it. Then, or if it has no such button, tell the owner now.",
       ] },
       reports: { title: "Reports", steps: [
         "Start with the most serious one.", "Read what people said, then look at the thing itself.", "Leave it up or take it down, and say why.",
@@ -909,8 +933,8 @@ export const words = {
       ] },
       held: { title: "Held", steps: [
         "Nobody but its owner can see a held thing. Start with the oldest.", "Tap a picture to see it.", "Fine? Let it show. Not fine? Keep it out and pick a reason.",
-        "For a hidden post, put it back unless it breaks a rule.", "A post or a picture our AI wants you to look at is still up. Leave it up unless it breaks a rule.", "A hidden name shows as Player and four digits until someone decides, or they pick a new one.", "Could a picture or a post harm a child? Press \"Lock it: it could harm a child\". It's locked, not deleted, and it's first in the owner's list, so tell them now. Don't save it or send it to anyone, and don't tell the account.",
-        "Could a link harm a child? Don't open it. Send its address to the owner, then keep it out.",
+        "For a hidden post, put it back unless it breaks a rule.", "A post or a picture our AI wants you to look at is still up. Leave it up unless it breaks a rule.", "A hidden name shows as Player and four digits until someone decides, or they pick a new one.", "Could something here harm a child? Press \"Lock it: it could harm a child\" on its card. It's locked, not deleted, and it's first in the owner's list, so tell them now. Don't save it or send it to anyone, and don't tell the account.",
+        "Never open a link that could harm a child. If its card has no such button, send its address to the owner, then keep it out. Anything else with no such button: press nothing, and tell the owner now.",
       ] },
       // Section 20 of the AI moderation spec. It shows here once the owner has said yes to it.
       care: { title: "Someone in danger", steps: [

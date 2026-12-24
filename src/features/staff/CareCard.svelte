@@ -114,7 +114,7 @@
         <Button wide variant="quiet" state={stateOf("care-leave")} busyWord={shell.saving} onclick={event => { opener = event.currentTarget as HTMLElement; answer("care-leave"); }}>{post?.up && !after ? staff.leave : w.close}</Button>
         {#if post && !after}
           {#if isPost && post.up}<Button wide variant="quiet" state={stateOf("take-down")} busyWord={shell.saving} onclick={event => ask(event, { why: "" }, take)}>{staff.down}</Button>{/if}
-          {#if kind !== "handle" && (post.picture ? post.up : post.words)}<LockButton state={stateOf("lock")} onclick={event => ask(event, { lock: what, picture: !!post.picture }, lock)} />{/if}
+          {#if kind !== "handle" && (post.picture ? post.up : post.words)}<LockButton picture={!!post.picture} state={stateOf("lock")} onclick={event => ask(event, { lock: what, picture: !!post.picture }, lock)} />{/if}
         {/if}
       {/if}
     {/if}

@@ -1,21 +1,25 @@
 import { afterAll, beforeAll, beforeEach, expect, it as test } from "bun:test";
-import { clearCases, lockGameFile } from "../../../src/features/childsafety/childsafety.ts";
-import { fileIdOf, ladderFolderOf } from "../../../src/features/games/games.ts";
+import { clearCases, lockGameFile, settleCases } from "../../../src/features/childsafety/childsafety.ts";
+import { clipsOf, createGames, fileIdOf, ladderFolderOf, ownGameOr404, undoRemoval } from "../../../src/features/games/games.ts";
 import type { StaffJob } from "../../../src/features/record/record.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
 import type { CaseView } from "../../../src/features/staff/rooms/child-safety.browser.ts";
+import { shellOf, staffLoad } from "../../../src/features/staff/staff.ts";
 import type { Reported, Review } from "../../../src/features/staff/views.ts";
 import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { POST as changeState } from "../../../src/routes/api/make/[game]/state/+server.ts";
 import { POST as lockUp } from "../../../src/routes/api/staff/child-safety/+server.ts";
 import { POST as answer } from "../../../src/routes/api/staff/child-safety/[id=id]/+server.ts";
+import { cleanUp } from "../../../src/routes/api/v1/games/game-call.server.ts";
 import { GET as media } from "../../../src/routes/media/[...key]/+server.ts";
 import { load as opened } from "../../../src/routes/staff/child-safety/[id=id]/+page.server.ts";
 import { load as inCheck } from "../../../src/routes/staff/games/[slug]/+page.server.ts";
 import { load as onReport } from "../../../src/routes/staff/reports/[slug]/+page.server.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { atWork } from "../../support/press.ts";
+import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
 // Child safety for what a maker puts in a game (staff spec, section 5.5), pressed through its own addresses. Every file here is a few plain bytes.
@@ -24,7 +28,7 @@ type Staff = { userId: string; job: StaffJob };
 const rae: Staff = { userId: "rae", job: "checker" }, ava: Staff = { userId: "ava", job: "owner" }, helper: Staff = { userId: "help", job: "help" };
 const CLIP = `clips/${publicId}/wide-00000000000000a1.mp4`, WAITS = `clips/${publicId}/upright-00000000000000a2.mov`;
 const PICTURE = `pictures/${publicId}/00000000000000b1.jpg`, BANNER = `pictures/${publicId}/00000000000000b2.jpg`, NEWS = `pictures/${publicId}/00000000000000b3.jpg`;
-let database: TestDatabase, db: TestDatabase["prisma"], files: MemoryFileStore;
+let database: TestDatabase, db: TestDatabase["prisma"], files: MemoryFileStore, /** Whether this is ruken.io itself. */ production = false;
 const later: Promise<void>[] = [];
 
 const it = (title: string, body: () => Promise<void>) => test(title, async () => {
@@ -36,7 +40,7 @@ const it = (title: string, body: () => Promise<void>) => test(title, async () =>
   if (failed) throw failed;
 }, 60_000);
 const locals = (staff: Staff | null, userId: string | null = staff?.userId ?? null) => ({
-  root: { files, runInBackground: (task: () => Promise<void>) => { later.push(task()); }, play: {}, auth: {}, ai: { decisions: createOffDecisions(), writer: createOffWriter() } },
+  root: { files, runInBackground: (task: () => Promise<void>) => { later.push(task()); }, play: {}, auth: { production }, ai: { decisions: createOffDecisions(), writer: createOffWriter() } },
   viewer: userId && { userId, name: userId, ageBand: "adult", isStaff: !!staff },
   staff: staff && { ...staff, ticks: [], firstWeek: false, solo: false, sessionId: staff.userId + "-staff" } });
 async function press(route: typeof lockUp | typeof answer, staff: Staff, body: object, id = "") {
@@ -76,6 +80,7 @@ beforeEach(async () => {
   await db.$executeRaw`TRUNCATE "User", "Game", "StaffRecord", "ChildSafetyCase", "AiCall", "RateLimit" CASCADE`;
   for (const table of ["StaffRecord", "ChildSafetyCase", "AiCall"]) await db.$executeRawUnsafe(`ALTER TABLE "${table}" ENABLE TRIGGER USER`);
   files = new MemoryFileStore();
+  production = false;
   for (const id of ["leo", "rae", "ava", "help"]) await db.user.create({ data: { id, name: "Name of " + id, email: id + "@example.test" } });
   for (const { userId, job } of [rae, ava, helper]) {
     await db.staffAssignment.createMany({ data: rolesOf(job).map(role => ({ userId, role })) });
@@ -121,6 +126,50 @@ it("serves no size of a clip from the moment it is locked, while the file is sti
   for (const one of [CLIP, ...sizesOf(CLIP)]) expect(await serves(one), one).toEqual([404]);
   // The other clip of the game plays on.
   for (const one of sizesOf(WAITS)) expect(await serves(one), one).toEqual([200]);
+});
+
+/** The maker throws the game away, on Ruken or with a tool of their own. */
+const throwsAway = {
+  "on Ruken": async () => {
+    const url = new URL(origin), request = new Request(url, { method: "POST", body: JSON.stringify({ action: "throw-away" }), headers: { origin, "content-type": "application/json" } });
+    expect((await changeState({ request, url, params: { game: slug }, locals: locals(null, "leo") } as never)).status).toBe(204);
+  },
+  "through the API": async () => cleanUp(files, await createGames().throwAway(slug, "leo")),
+};
+for (const [how, throwAway] of Object.entries(throwsAway)) it(`never deletes a locked clip that hasn't moved yet when its game is thrown away ${how}, and empties the rest`, async () => {
+  await db.game.update({ where: { id: "moonhop" }, data: { state: "taken_off" } });
+  expect((await lockGameFile(CLIP, { aiCallId: null }, "child_safety")).result).toBe("done");
+  await throwAway();
+  expect(files.keys()).toEqual([CLIP]);
+  await settleCases(files);
+  const { lockedKey, settledAt } = await caseOf(CLIP);
+  expect([files.keys(), settledAt]).toEqual([[lockedKey], expect.any(Date)]);
+});
+
+it("never deletes a clip that was put back and then locked, once the time to undo is over", async () => {
+  const clock = new TestClock("2026-12-20T11:00:00Z"), owner = await ownGameOr404(createGames(), slug, "leo"), tasks: (() => Promise<void>)[] = [];
+  const store = { files, runInBackground: (task: () => Promise<void>) => { tasks.push(task); } } as never;
+  const taken = await clipsOf(store, owner, "upright", clock).remove(WAITS, true);
+  await undoRemoval(store, owner, taken!.token, clock);
+  expect((await lockGameFile(WAITS, { aiCallId: null }, "child_safety")).result).toBe("done");
+  for (const task of tasks) await task();
+  expect(files.keys()).toContain(WAITS);
+  await settleCases(files);
+  expect([stored(WAITS), files.keys().includes((await caseOf(WAITS)).lockedKey)]).toEqual([[], true]);
+});
+
+it("has no lock on ruken.io for what is in a game or what somebody wrote until the Privacy page says so, and has the one for their photo", async () => {
+  const at = new Date("2026-12-20T10:00:00Z"), photo = "photos/00000000000000c1.jpg", shut = async () => (await staffLoad({ params: {}, locals: locals(rae) } as never, "reports", shellOf([]))).locksShut;
+  await db.makerPage.create({ data: { userId: "leo", name: "Leo", handle: "leo", photoKey: photo } });
+  await files.put(photo, plain);
+  const { id } = await db.talk.create({ data: { gameId: "moonhop", userId: "leo", title: "Any tips?", madeAt: at, changedAt: at } });
+  expect(await shut()).toBe(false);
+  production = true;
+  expect(await shut()).toBe(true);
+  expect([await lock(CLIP), await lock(CLIP, ava, "reports"), (await press(lockUp, rae, { room: "reports", kind: "talk", id, version: at.toISOString() })).status]).toEqual([404, 404, 404]);
+  expect([await db.childSafetyCase.count(), (await game()).clips.length, (await db.talk.findUniqueOrThrow({ where: { id } })).hiddenAt]).toEqual([0, 1, null]);
+  expect((await press(lockUp, rae, { room: "find", account: "leo", kind: "photo", key: photo })).status).toBe(204);
+  expect(await caseOf(photo)).toMatchObject({ kind: "photo", uploaderId: "leo", lockedById: "rae" });
 });
 
 it("gives the lock to those who may decide, on a game or its report, and never on their own game", async () => {
