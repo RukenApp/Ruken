@@ -99,7 +99,8 @@ async function inQueue(id: string, who: Who) {
   const { view } = await inside(() => load({ params: {}, url: new URL(origin), locals: signedIn(who) } as never)) as { view: ReportQueue };
   return view.rows.filter(row => row.id === id).map(({ own }) => own);
 }
-const linesOn = (id: string) => db.staffRecord.findMany({ where: { subjectId: id }, orderBy: [{ at: "asc" }, { id: "asc" }], select: { action: true, actorId: true, doneAlone: true } });
+/** The lines about it, but not that somebody played it. */
+const linesOn = (id: string) => db.staffRecord.findMany({ where: { subjectId: id, action: { not: "game.look" } }, orderBy: [{ at: "asc" }, { id: "asc" }], select: { action: true, actorId: true, doneAlone: true } });
 
 it("does not let an Owner with an active Checker let in their own game", async () => {
   const { make, press } = drive("/games/", "game.let_in"), { params, body, subject } = await make(db, { writer: me });
@@ -107,7 +108,7 @@ it("does not let an Owner with an active Checker let in their own game", async (
   expect((await asOwner(press, params, body)).status).toBe(404);
   await hire("help");
   expect((await asOwner(press, params, body)).status).toBe(200);
-  expect(await db.staffRecord.findMany({ where: { subjectId: subject!.id }, select: { action: true, doneAlone: true } }))
+  expect(await db.staffRecord.findMany({ where: { subjectId: subject!.id, action: { not: "game.look" } }, select: { action: true, doneAlone: true } }))
     .toEqual([{ action: "game.let_in", doneAlone: true }]);
 });
 

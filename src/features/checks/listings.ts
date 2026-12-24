@@ -21,6 +21,19 @@ export interface WaitingListing {
   since: string;
 }
 
+/** What players read of an extra. `lastDay` is a day in Chicago, such as 2027-03-31. */
+export interface ListedExtra { kind: "keep" | "pass"; name: string; says: string; priceCents: number; picture: string | null; lastDay: string | null }
+/** What players read of an achievement. */
+export interface ListedAchievement { name: string; how: string; secret: boolean }
+/**
+ * One that waits, with what its checker needs to answer. `out` is the one players have now, when this is a change to it, and `off`
+ * says its maker took that one out of the store. `plays` is the version of the game its checker plays, and `stop` why it can't be
+ * accepted, only sent back.
+ */
+export type ListingToCheck = {
+  id: string; code: string; version: number; game: { slug: string; name: string }; maker: string; plays: "live" | "waiting" | null; stop: "over" | "no_game" | null;
+} & ({ kind: "extra"; asked: ListedExtra; out: ListedExtra | null; off: boolean } | { kind: "achievement"; asked: ListedAchievement; out: ListedAchievement | null; off: false });
+
 /** The reasons to send one back, in the order staff see them, always ending with Something else, as a game's do. */
 export function listingReasons(kind: ListingKind): Omit<SendBackReason, "part">[] {
   return [...reasons.filter(({ kinds }) => kinds.includes(kind)).map(({ code, staff, maker }) => ({ code, staff, maker, asks: false })),

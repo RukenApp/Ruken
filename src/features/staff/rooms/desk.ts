@@ -23,8 +23,10 @@ const COUNTS: { id: DeskRow["id"]; power: Power; href: string; count: (access: A
   { id: "owner", power: "owner", href: "/staff/owner", count: async access =>
     ({ n: (await limitAsks(access)).length + lostToOwner(await team()).length, since: null }) },
   { id: "asks", power: "ban_yes", href: "/staff/safety", count: async access => countOf(answers(await banAsks(access)).map(({ at }) => at)) },
-  { id: "games", power: "to_check", href: "/staff/games", count: async ({ checks, userId }): Promise<Count> =>
-    countOf((await checks.list(userId)).waiting.filter(({ decided }) => !decided).map(({ since }) => since)) },
+  { id: "games", power: "to_check", href: "/staff/games", count: async ({ checks, userId }): Promise<Count> => {
+    const games = (await checks.list(userId)).waiting.filter(({ decided }) => !decided);
+    return countOf([...games, ...await checks.listings(userId)].map(({ since }) => since));
+  } },
   { id: "reports", power: "reports", href: "/staff/reports", count: reportsWaiting },
   { id: "held", power: "reports", href: "/staff/held", count: heldWaiting },
   { id: "appeals", power: "reports", href: "/staff/reports/look-again", count: async access => ({ n: await looksToAnswer(access), since: null }) },

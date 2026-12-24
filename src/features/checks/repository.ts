@@ -1,7 +1,7 @@
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { prisma, type PrismaClient } from "../../lib/server/db.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
-import type { Clock } from "../../lib/clock.ts";
+import { chicagoDayOf, type Clock } from "../../lib/clock.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickSellingWords } from "../../lib/words/selling/index.ts";
 import { staffRolesOf } from "../accounts/accounts.ts";
@@ -9,11 +9,11 @@ import { applyDecision, createReports, GameError, gamesRepository, hasPlayable, 
 import { actionLimit, appealLimit, decided, keepAppeal, ownOf, waitingSince, recordOutcomes, type AppealState, type Decider, type Whose } from "../actions/actions.ts";
 import { acceptAchievement } from "../kit/kit.ts";
 import { countedMs, playRepository, reviewLook } from "../play/play.ts";
-import { appendRecord, newestActor, openedSince, sentBackByAi, tell, type NewLine, type Press } from "../record/record.ts";
+import { appendRecord, newestActor, openedSince, playedBy, sentBackByAi, tell, type NewLine, type Press } from "../record/record.ts";
 import { acceptExtra } from "../store/store.ts";
 import { ACCEPTANCE_DAYS } from "./acceptance.ts";
 import { lapsed } from "./decision-day.ts";
-import { sendBackProblem, type ListingCall, type ListingKind, type WaitingListing } from "./listings.ts";
+import { sendBackProblem, type ListingCall, type ListingToCheck, type ListingKind, type WaitingListing } from "./listings.ts";
 import type { DayStore, ReviewSnapshot } from "./ports.ts";
 import { GAME_STAFF_ROLES } from "./staff.ts";
 import type { Fix } from "./send-back.ts";
@@ -138,24 +138,67 @@ async function firstGameStaff(db: Prisma.TransactionClient) {
 
 /** Games whose extras and achievements nobody checks: their makers can't change them either. */
 const OFF_RUKEN = ["taken_down", "thrown_away"] as const;
-type HeldListing = { code: string; state: string; version: number };
+const unchecked = { state: "waiting" as const, game: { state: { notIn: [...OFF_RUKEN] } } };
+type HeldListing = { code: string; state: string; version: number; sentAt: Date };
 /** What a maker is working on, with its game held and then itself, or null when it is gone. A maker's change holds the game first too. */
 async function holdListing(tx: Tx, id: string) {
   const find = { where: { id }, select: { gameId: true } } as const, extra = await tx.extraDraft.findUnique(find);
   const kind: ListingKind = extra ? "extra" : "achievement", gameId = (extra ?? await tx.achievementDraft.findUnique(find))?.gameId;
   if (!gameId) return null;
   const [game] = await tx.$queryRaw<{ state: string; makerUserId: string }[]>`SELECT state::text, "makerUserId" FROM "Game" WHERE id = ${gameId} FOR UPDATE`;
-  const [draft] = extra ? await tx.$queryRaw<HeldListing[]>`SELECT code, state::text, version FROM "ExtraDraft" WHERE id = ${id} FOR UPDATE`
-    : await tx.$queryRaw<HeldListing[]>`SELECT code, state::text, version FROM "AchievementDraft" WHERE id = ${id} FOR UPDATE`;
+  const [draft] = extra ? await tx.$queryRaw<HeldListing[]>`SELECT code, state::text, version, "sentAt" FROM "ExtraDraft" WHERE id = ${id} FOR UPDATE`
+    : await tx.$queryRaw<HeldListing[]>`SELECT code, state::text, version, "sentAt" FROM "AchievementDraft" WHERE id = ${id} FOR UPDATE`;
   return game && draft ? { ...draft, kind, gameId, writer: game.makerUserId, waits: draft.state === "waiting" && !OFF_RUKEN.some(state => state === game.state) } : null;
+}
+
+/** The same, once it is known that this person may answer about it and that it is the one they looked at. */
+async function answering(tx: Tx, by: Decider, id: string, seen: number) {
+  const { checks } = pickMakerWords("en"), held = await holdListing(tx, id);
+  if (!held) throw new GameError(checks.changed, 409);
+  const press = await decided(tx, by, { writer: held.writer, reporters: [] });
+  // Their own answers as a missing one does.
+  if (!press) throw new GameError(checks.missing, 404);
+  // Its maker took it back, or someone else answered first.
+  if (!held.waits) throw new GameError(checks.changed, 409);
+  if (seen !== held.version) throw new GameError(pickSellingWords("en").check.old, 409);
+  return { ...held, press };
+}
+
+const pullToPlay = { select: { id: true, connectHosts: true } } as const;
+const playable = { publicId: true, pendingSince: true, pullProblem: true, pendingPull: pullToPlay, livePull: pullToPlay } as const satisfies Prisma.GameSelect;
+/**
+ * The version a checker plays an extra or an achievement in: the live one, where a yes puts it out at once, or the one that waits
+ * for a check while there is none. `hasPlayable` asks the same.
+ */
+const versionToPlay = ({ pendingSince, pullProblem, pendingPull, livePull }: Prisma.GameGetPayload<{ select: typeof playable }>) =>
+  livePull ?? (pendingSince && !pullProblem ? pendingPull : null);
+
+const sold = { kind: true, name: true, says: true, priceCents: true, pictureKey: true, lastDay: true } as const;
+const listed = ({ kind, name, says, priceCents, pictureKey, lastDay }: Prisma.ExtraDraftGetPayload<{ select: typeof sold }>) =>
+  ({ kind, name: name!, says: says!, priceCents: priceCents!, picture: pictureKey && "/media/" + pictureKey, lastDay: lastDay && lastDay.toISOString().slice(0, 10) });
+/** One that waits for a check, and who made it. Null once it doesn't. */
+async function waitingListing(db: Tx, id: string, today: string): Promise<{ view: ListingToCheck; writer: string } | null> {
+  const where = { id, ...unchecked }, said = { title: true, description: true, hidden: true } as const;
+  const drafted = { code: true, version: true, game: { select: { ...playable, slug: true, name: true, makerUserId: true, maker: { select: { name: true } } } } } as const;
+  const extra = await db.extraDraft.findFirst({ where, select: { ...drafted, ...sold, extra: { select: { ...sold, offAt: true } } } });
+  const award = extra ? null : await db.achievementDraft.findFirst({ where, select: { ...drafted, ...said, achievement: { select: said } } });
+  const draft = extra ?? award;
+  if (!draft) return null;
+  const { slug, name, makerUserId: writer, maker, livePull } = draft.game, stop = versionToPlay(draft.game) ? null : "no_game" as const;
+  const about = { id, code: draft.code!, version: draft.version, game: { slug, name }, maker: maker.name, plays: stop ? null : livePull ? "live" as const : "waiting" as const };
+  if (extra) {
+    const asked = listed(extra), over = !!asked.lastDay && asked.lastDay < today;
+    return { writer, view: { ...about, kind: "extra", asked, out: extra.extra && listed(extra.extra), off: !!extra.extra?.offAt, stop: over ? "over" : stop } };
+  }
+  const read = ({ title, description, hidden }: { title: string; description: string | null; hidden: boolean }) => ({ name: title, how: description!, secret: hidden });
+  return { writer, view: { ...about, kind: "achievement", asked: read(award!), out: award!.achievement && read(award!.achievement), off: false, stop } };
 }
 
 /** Every extra and achievement that waits for a check, the oldest first. One that was sent is whole. */
 async function waitingListings(db: Tx): Promise<WaitingListing[]> {
-  const where = { state: "waiting" as const, game: { state: { notIn: [...OFF_RUKEN] } } };
   const drafted = { id: true, version: true, sentAt: true, game: { select: { slug: true, name: true, maker: { select: { name: true } } } } } as const;
-  const extras = await db.extraDraft.findMany({ where, select: { ...drafted, name: true, extraId: true } });
-  const awards = await db.achievementDraft.findMany({ where, select: { ...drafted, title: true, achievementId: true } });
+  const extras = await db.extraDraft.findMany({ where: unchecked, select: { ...drafted, name: true, extraId: true } });
+  const awards = await db.achievementDraft.findMany({ where: unchecked, select: { ...drafted, title: true, achievementId: true } });
   return [
     ...extras.map(({ name, extraId, ...draft }) => ({ ...draft, kind: "extra" as const, name: name!, change: !!extraId })),
     ...awards.map(({ title, achievementId, ...draft }) => ({ ...draft, kind: "achievement" as const, name: title, change: !!achievementId })),
@@ -206,6 +249,7 @@ export function checksRepository(clock: Clock, db = prisma()) {
         if (result === "applied") await answerAsk(tx, review, now());
       },
       record: (line: NewLine) => appendRecord(tx, line),
+      playedBy: (userId: string, gameId: string, since: Date) => playedBy(tx, userId, since, gameId),
       pressOn: (by: Decider, id: string, on: "check" | "down") => pressOn(tx, by, id, on),
       async recordDay(day: Date, seats: number) {
         await tx.decisionDay.create({ data: { day, seats, wentOutAt: now() } });
@@ -265,23 +309,32 @@ export function checksRepository(clock: Clock, db = prisma()) {
       await sendAsIs(store, game, clock);
     })),
     waitingListings: () => waitingListings(db),
+    waitingListing: (id: string) => waitingListing(db, id, chicagoDayOf(clock.epochMs())),
+    /**
+     * A pass to play the game with what waits in it, made with its line, on the version its checker looks at. The line is about
+     * what waits. It is about the game when its own waiting version is played, so the AI's call on that sees a person opened it.
+     */
+    lookListing: (by: Decider, id: string, version: number, play: Parameters<typeof reviewLook>[0]) => db.$transaction(async tx => {
+      const { kind, gameId, press } = await answering(tx, by, id, version), at = now();
+      const game = await tx.game.findUniqueOrThrow({ where: { id: gameId }, select: playable }), pull = versionToPlay(game);
+      if (!pull) throw new GameError(pickSellingWords("en").check.noGame, 409);
+      const url = await reviewLook(play, by.actorId, { id: gameId, publicId: game.publicId }, pull, +at, playRepository(tx as PrismaClient));
+      if (url) await appendRecord(tx, { actor: "person", ...press, at, room: "games", ...game.livePull ? { action: "listing.look", subjectKind: kind, subjectId: id }
+        : { action: "game.look", subjectKind: "game", subjectId: gameId, detail: { listing: id } } });
+      return url;
+    }),
     /**
      * One answer about an extra or an achievement, on the version its checker looked at. The answer, what it changes and its line
      * are kept together or not at all. Answers a picture whose file can go. `earns` is whether an achievement can be earned here.
      */
     decideListing: (by: Decider, id: string, call: ListingCall, earns: boolean) => db.$transaction(async tx => {
-      const { checks } = pickMakerWords("en"), held = await holdListing(tx, id);
-      if (!held) throw new GameError(checks.changed, 409);
-      const { kind, gameId, code, version, writer } = held;
-      const press = await decided(tx, by, { writer, reporters: [] });
-      // Their own answers as a missing one does.
-      if (!press) throw new GameError(checks.missing, 404);
-      // Its maker took it back, or someone else answered first.
-      if (!held.waits) throw new GameError(checks.changed, 409);
-      if (call.version !== version) throw new GameError(pickSellingWords("en").check.old, 409);
-      if (call.decision === "accepted" && kind === "achievement" && !earns) throw new GameError(pickSellingWords("en").check.closed, 409);
+      const { kind, gameId, code, version, sentAt, press } = await answering(tx, by, id, call.version);
       // A person plays everything that gets in.
-      if (call.decision === "accepted" && !await hasPlayable(tx, gameId)) throw new GameError(pickSellingWords("en").check.noGame, 409);
+      if (call.decision === "accepted") {
+        if (kind === "achievement" && !earns) throw new GameError(pickSellingWords("en").check.closed);
+        if (!await hasPlayable(tx, gameId)) throw new GameError(pickSellingWords("en").check.noGame);
+        if (!await playedBy(tx, by.actorId, sentAt, gameId, id)) throw new GameError(pickMakerWords("en").checks.unplayed);
+      }
       const reasons = call.decision === "sent_back" ? call.reasons : [], note = call.decision === "sent_back" && call.note?.trim() || null;
       const problem = call.decision === "sent_back" && sendBackProblem(kind, reasons, note);
       if (problem) throw new GameError(problem);

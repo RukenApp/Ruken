@@ -48,6 +48,7 @@ it.each([
   [{ action: "held.keep_hidden", about: { kind: "reply", name: null } }, "Theo kept a reply hidden"],
   [{ action: "held.put_back", about: { kind: "review", name: "Bog Bash" } }, "Theo put a review of Bog Bash back"],
   [{ actor: "system", actorName: null, job: null, action: "post.hide", about: { kind: "review", name: "Bog Bash" } }, "Ruken hid a review of Bog Bash until a person looks"],
+  [{ action: "listing.look", about: { kind: "extra", name: "Rain Cats" } }, "Theo opened an extra of Rain Cats to play it"],
   [{ action: "listing.accept", about: { kind: "extra", name: "Rain Cats" } }, "Theo let an extra of Rain Cats in"],
   [{ action: "listing.send_back", about: { kind: "achievement", name: null } }, "Theo sent an achievement back"],
   [{ action: "account.miss", about: null }, "Theo looked for a phone number nobody has"],

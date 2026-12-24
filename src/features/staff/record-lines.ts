@@ -40,7 +40,7 @@ export const LONGEST_SEARCH = 80;
  */
 export const DID = {
   "game.look": "played", "game.let_in": "gameIn", "game.send_back": "gameBack", "game.take_down": "tookDown",
-  "listing.accept": "gameIn", "listing.send_back": "gameBack",
+  "listing.look": "played", "listing.accept": "gameIn", "listing.send_back": "gameBack",
   "report.game.leave_up": "leftUp", "report.game.take_down": "tookDown", "report.post.leave_up": "leftUp", "report.post.take_down": "tookDown",
   "report.message.leave_up": "leftUp", "report.message.take_down": "tookDown", "report.page.leave_up": "leftUp", "report.page.take_down": "tookDown",
   "report.take": "took", "record.save": "file",
