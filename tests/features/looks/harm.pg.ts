@@ -712,7 +712,7 @@ for (const kind of KINDS) it(`opens a ${kind} that staff took down for whoever m
   // It was hidden already, so nothing about it changes, and its writer hears nothing.
   expect([more, await copyOf(row!), await whole(kind, id), await told(by)]).toEqual([[], wrote, before, []]);
   expect(await locks()).toMatchObject([{ actor: "person", actorId: "rae", job: "checker", room: "reports", subjectKind: kind, subjectId: id, detail: { case: row!.id } }]);
-  const pages = () => Promise.all([rae, lena, ava].map(staff => pageOf(staff, kind, id))), says = [rae, lena, ava].map(staff => ({ kind, id, owner: staff === ava, gone: "locked" }));
+  const pages = () => Promise.all([rae, lena, ava].map(staff => pageOf(staff, kind, id))), says = [rae, lena, ava].map(staff => ({ kind, id, owner: staff === ava, gone: "locked" as const }));
   expect(await pages()).toEqual(says);
   // A wrong call leaves it down, as staff had taken it down, and it can be locked again.
   await openWords(row!.id);

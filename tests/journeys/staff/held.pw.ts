@@ -235,10 +235,13 @@ test("a clearly bad review is hidden, its writer is told, and staff put it back"
     const words = "Free coins from " + fern.name, review = await fern.hiddenReview(words), mine = fern.page.locator(".review[data-state=own]");
     const reads = async () => { await openApp(fern.page, "/g/test-tide-racer/reviews"); await expect(mine).toBeVisible(); };
     const hears = async (what: string) => {
+      const seen = fern.page.waitForResponse("**/api/inbox/seen");
       await openApp(fern.page, "/inbox");
       const row = fern.page.locator("[data-inbox]").getByRole("listitem").filter({ hasText: what });
       await expect(row).toHaveCount(1);
       await expect(row).not.toContainText("Why");
+      // The page writes down that they saw it a moment later, and their account can't go before that.
+      await seen;
     };
     await reads();
     await expect(mine).toContainText("We're checking this post");

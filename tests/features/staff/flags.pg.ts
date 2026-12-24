@@ -31,7 +31,11 @@ async function inside<T>(work: () => Promise<T>): Promise<T> {
 const eventBy = (job: "checker" | "owner") => ({ params: {}, locals: { root: { files: new MemoryFileStore(), looks: { postLockSince: null }, play: {}, ai: { decisions: createOffDecisions(), writer: createOffWriter() } },
   viewer: { userId: rae }, staff: { userId: rae, job, ticks: [] } } }) as never, event = eventBy("checker");
 const queue = (query = "") => inside(() => staffLoad(event, "reports", access => heldQueue(access, new URL("https://example.test/staff/held" + query))));
-const inReports = ({ kind, id }: Post, by = event) => inside(() => staffLoad(by, "reports", access => reportedPost(access, kind, id)));
+const inReports = async ({ kind, id }: Post, by = event) => {
+  const view = await inside(() => staffLoad(by, "reports", access => reportedPost(access, kind, id)));
+  if ("gone" in view) throw new Error("The post is gone");
+  return view;
+};
 
 async function person(name = "Pebble") {
   const id = nextId();
