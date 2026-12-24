@@ -115,10 +115,10 @@ const COST = Prisma.sql`FROM "JournalEntry" e JOIN "JournalLine" l ON l."entryId
  * The payouts we count as gone though the last thing the provider said of them is that they failed, with no word about the money, and
  * what each of them cost. A question with no answer yet, or that got none, says nothing.
  */
-const stuckPayouts = (tx: LedgerTx) => tx.$queryRaw<{ id: string; cents: number; feeCents: number }[]>`
+const stuckPayouts = (tx: LedgerTx) => tx.$queryRaw<{ id: string; cents: number; feeCents: number }[]>(Prisma.sql`
   SELECT p."id", p."sentCents" AS "cents", coalesce((SELECT sum(l."amount") ${COST} WHERE e."idempotencyKey" = 'payout:' || p."id" || ':cost'), 0)::int AS "feeCents"
   FROM "Payout" p WHERE p."state" IN ('sent', 'paid') AND (SELECT c."answer" FROM "PayoutCall" c
-    WHERE c."payoutId" = p."id" AND c."answer" NOT IN ('asking', 'down') ORDER BY c."at" DESC, c."id" DESC LIMIT 1) = 'stuck' ORDER BY p."id"`;
+    WHERE c."payoutId" = p."id" AND c."answer" NOT IN ('asking', 'down') ORDER BY c."at" DESC, c."id" DESC LIMIT 1) = 'stuck' ORDER BY p."id"`);
 
 interface Unsure {
   /** Sent over a day ago, and nobody knows whether they left. */
@@ -151,10 +151,10 @@ function explain(gap: number, { sending, stuck, mostFeeCents, waitingCents }: Un
  * sum for what the provider holds now. What only waits is named beside it, because a check that lists anything doesn't agree.
  */
 export const compareMonth = (month: Month, { report, held }: ProviderSays, now: Date, by: string) => inLedger(async tx => {
-  const payments = await tx.$queryRaw<Waiting[]>`SELECT due."paymentId" AS "id", due."cents", due."at" FROM (${UNPOSTED}) due ORDER BY due."at", due."id"`;
-  const refunds = await tx.$queryRaw<Waiting[]>`
+  const payments = await tx.$queryRaw<Waiting[]>(Prisma.sql`SELECT due."paymentId" AS "id", due."cents", due."at" FROM (${UNPOSTED}) due ORDER BY due."at", due."id"`);
+  const refunds = await tx.$queryRaw<Waiting[]>(Prisma.sql`
     SELECT c."providerPaymentId" AS "id", r."cents", r."at" FROM "MembershipRefund" r JOIN "MembershipCharge" c ON c."id" = r."chargeId"
-    WHERE NOT EXISTS (SELECT 1 FROM "JournalEntry" e WHERE e."idempotencyKey" = 'refund:' || r."id") ORDER BY r."at", r."id"`;
+    WHERE NOT EXISTS (SELECT 1 FROM "JournalEntry" e WHERE e."idempotencyKey" = 'refund:' || r."id") ORDER BY r."at", r."id"`);
   const isLate = ({ at }: Waiting) => now.getTime() - at.getTime() > MOST_WAIT_MS;
   const waitingPayments = payments.filter(row => !isLate(row)), waitingRefunds = refunds.filter(row => !isLate(row));
   const sum = (rows: readonly { cents: number }[]) => rows.reduce((all, { cents }) => all + cents, 0);
@@ -170,7 +170,7 @@ export const compareMonth = (month: Month, { report, held }: ProviderSays, now: 
   const unsure = (await tx.payout.findMany({ where: { state: "sending" }, orderBy: { id: "asc" }, select: { id: true, sentCents: true, sendingAt: true } }))
     .map(({ id, sentCents, sendingAt }) => ({ id, cents: sentCents ?? 0, isOld: !!sendingAt && now.getTime() - sendingAt.getTime() > DAY_MS }));
   for (const { id, cents, isOld } of unsure) if (!isOld) differences.push({ what: "sending", id, cents });
-  const [most] = await tx.$queryRaw<{ cents: number }[]>`SELECT coalesce(max(l."amount"), 0)::int AS "cents" ${COST} WHERE e."idempotencyKey" LIKE 'payout:%:cost'`;
+  const [most] = await tx.$queryRaw<{ cents: number }[]>(Prisma.sql`SELECT coalesce(max(l."amount"), 0)::int AS "cents" ${COST} WHERE e."idempotencyKey" LIKE 'payout:%:cost'`);
 
   const account = await tx.journalLine.aggregate({ where: { account: "coinflow:held" }, _sum: { amount: true } });
   const oursCents = Number(account._sum.amount ?? 0n), theirsCents = held.readyCents + held.comingCents - held.owedCents;
