@@ -4,6 +4,7 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writ
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import pg from "pg";
+import { audit, fingerprint, functionsOf, oneByOne, statementsOf, undone, values, whole } from "../support/migrations.ts";
 
 const database = process.env.TEST_DATABASE_URL;
 if (!database) throw new Error("TEST_DATABASE_URL is required");
@@ -77,96 +78,6 @@ const people: Record<string, string> = {
 };
 
 // Step 8's reader -----------------------------------------------------------------------------------------------------
-
-/**
- * Cuts SQL into statements in one walk. A semicolon cuts only outside a string, a quoted name, a dollar-quoted body and
- * a comment. Comments are left out, so a statement always starts with its own first word. Given a comma instead, it
- * cuts one statement into its actions, at the commas outside parentheses too.
- */
-function statementsOf(source: string, separator: ";" | "," = ";"): string[] {
-  const statements: string[] = [];
-  let current = "";
-  let at = 0;
-  let depth = 0;
-  const cut = () => {
-    if (current.trim()) statements.push(current.trim());
-    current = "";
-  };
-  const end = (index: number, length: number) => {
-    if (index < 0) throw new Error("The SQL ends inside a quote or a comment");
-    return index + length;
-  };
-  while (at < source.length) {
-    const from = at;
-    const char = source[at]!;
-    const tag = char === "$" && !/[\w$]/.test(source[at - 1] ?? "") ? /^\$(?:[A-Za-z_]\w*)?\$/.exec(source.slice(at, at + 66))?.[0] : undefined;
-    if (source.startsWith("--", at)) {
-      // Postgres ends one at either character.
-      const line = source.slice(at).search(/[\n\r]/);
-      at = line < 0 ? source.length : at + line;
-      current += " ";
-    } else if (source.startsWith("/*", at)) {
-      // Postgres nests these.
-      let nested = 0;
-      do {
-        const next = /\/\*|\*\//g;
-        next.lastIndex = at;
-        const mark = next.exec(source);
-        at = end(mark?.index ?? -1, 2);
-        nested += mark![0] === "/*" ? 1 : -1;
-      } while (nested);
-      current += " ";
-    } else if (char === "'" || char === '"') {
-      // A doubled quote reads as two quoted runs side by side. Only E'' strings take a backslash.
-      const escapes = char === "'" && /(?:^|[^\w$])E$/i.test(source.slice(Math.max(0, at - 2), at));
-      at++;
-      while (at < source.length && source[at] !== char) at += escapes && source[at] === "\\" ? 2 : 1;
-      at = end(at < source.length ? at : -1, 1);
-      current += source.slice(from, at);
-    } else if (tag) {
-      at = end(source.indexOf(tag, at + tag.length), tag.length);
-      current += source.slice(from, at);
-    } else {
-      at++;
-      if (char === "(") depth++;
-      if (char === ")") depth--;
-      if (char === separator && (separator === ";" || depth === 0)) cut();
-      else current += char;
-    }
-  }
-  cut();
-  return statements;
-}
-
-/**
- * Throws on anything but one transaction that holds the lock timeout and then the six kinds of 9.1, each on a table this
- * same file creates. `prisma migrate deploy` sends each statement on its own, so the file has to open the transaction:
- * without one SET LOCAL does nothing, and a migration that fails halfway leaves its first half behind.
- */
-function audit(source: string) {
-  const [begin, timeout, ...statements] = statementsOf(source);
-  if (begin !== "BEGIN") throw new Error(`The file must open with BEGIN: ${begin}`);
-  if (timeout !== "SET LOCAL lock_timeout = '5s'") throw new Error(`BEGIN must be followed by the lock timeout: ${timeout}`);
-  if (statements.pop() !== "COMMIT") throw new Error("The file must end with COMMIT");
-  const created = new Set<string>();
-  for (const statement of statements) {
-    const forbidden = /^(UPDATE|DELETE|INSERT|DROP|TRUNCATE|DO|ALTER\s+TYPE)\b/i.exec(statement);
-    if (forbidden) throw new Error(`${forbidden[1]!.toUpperCase()} is not allowed: ${statement}`);
-    if (/^CREATE TYPE "\w+" AS ENUM\s*\(/.test(statement)) continue;
-    if (/^CREATE FUNCTION "\w+"\(\) RETURNS trigger\s/.test(statement)) continue;
-    const table = /^CREATE TABLE "(\w+)"\s*\(/.exec(statement);
-    if (table) {
-      created.add(table[1]!);
-      continue;
-    }
-    const target = /^ALTER TABLE "(\w+)" ADD CONSTRAINT "\w+"\s+(?:CHECK|FOREIGN KEY)\s*\(/.exec(statement)
-      ?? /^CREATE (?:UNIQUE )?INDEX "\w+" ON "(\w+)"\s*\(/.exec(statement)
-      ?? /^CREATE TRIGGER "\w+" BEFORE (?:UPDATE OR DELETE|TRUNCATE) ON "(\w+)"\s/.exec(statement);
-    if (!target) throw new Error(`Not one of the six kinds: ${statement}`);
-    if (statement.startsWith("ALTER") && statementsOf(statement, ",").length > 1) throw new Error(`More than one action: ${statement}`);
-    if (!created.has(target[1]!)) throw new Error(`"${target[1]!}" is not made by this file: ${statement}`);
-  }
-}
 
 /** A row on each of the two tables that `wasUp` adds a column to. */
 const takenDown = `
@@ -343,50 +254,6 @@ const rows: Record<string, (user: string) => string> = {
 };
 /** What a row's foreign key needs first, where that is not a person. */
 const needs: Record<string, string> = { AiSpotCheck: "AiCall", StaffHowToSuggestion: "StaffHowTo" };
-
-const values = async (db: pg.Client, query: string, params: unknown[] = []) =>
-  (await db.query({ text: query, values: params, rowMode: "array" })).rows.map(row => row[0] as string);
-
-/** Every table's columns (without the database's own name), constraints, indexes, triggers and rows. */
-async function fingerprint(db: pg.Client, exclude: string[] = []) {
-  const found = (await db.query(`
-    SELECT t.tablename,
-      (SELECT json_agg(to_jsonb(c) - '{table_catalog,udt_catalog}'::text[] ORDER BY ordinal_position) FROM information_schema.columns c
-       WHERE table_schema='public' AND table_name=t.tablename) AS columns,
-      (SELECT json_agg(ARRAY[conname::text,pg_get_constraintdef(oid)] ORDER BY conname)
-       FROM pg_constraint WHERE conrelid=quote_ident(t.tablename)::regclass) AS constraints,
-      (SELECT json_agg(indexdef ORDER BY indexname) FROM pg_indexes i
-       WHERE i.schemaname='public' AND i.tablename=t.tablename) AS indexes,
-      (SELECT json_agg(pg_get_triggerdef(oid) ORDER BY tgname) FROM pg_trigger
-       WHERE tgrelid=quote_ident(t.tablename)::regclass AND NOT tgisinternal) AS triggers
-    FROM pg_tables t WHERE schemaname='public' AND NOT (tablename=ANY($1)) ORDER BY tablename`, [exclude])).rows;
-  for (const table of found)
-    table.data = await values(db, `SELECT md5(row_to_json(t)::text) AS hash FROM "${table.tablename}" t ORDER BY hash`);
-  return found;
-}
-const typesOf = async (db: pg.Client) => (await db.query(`SELECT typname, json_agg(enumlabel ORDER BY enumsortorder) AS labels
-  FROM pg_type JOIN pg_enum ON enumtypid=pg_type.oid WHERE typnamespace='public'::regnamespace GROUP BY typname ORDER BY typname`)).rows;
-const functionsOf = (db: pg.Client) => values(db, `SELECT pg_get_functiondef(oid) FROM pg_proc
-  WHERE pronamespace='public'::regnamespace ORDER BY proname`);
-const whole = async (db: pg.Client, exclude: string[] = []) => ({ tables: await fingerprint(db, exclude), types: await typesOf(db), functions: await functionsOf(db) });
-
-/** Runs a query and puts everything back, whether it worked or not. */
-async function undone(db: pg.Client, query: string) {
-  await db.query("BEGIN");
-  try {
-    await db.query(query);
-  } finally {
-    await db.query("ROLLBACK");
-  }
-}
-
-/** Sends a file as `psql -f` does: each statement on its own, going on after an error. Answers what went wrong. */
-async function oneByOne(db: pg.Client, source: string) {
-  const errors: string[] = [];
-  for (const statement of statementsOf(source))
-    await db.query(statement).catch((error: Error) => errors.push(error.message));
-  return errors;
-}
 
 /** Step 3: everything new is there, by name. */
 async function everythingIsThere(db: pg.Client, before: Awaited<ReturnType<typeof whole>>, exclude: string[] = []) {

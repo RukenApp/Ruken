@@ -46,3 +46,14 @@ test("Games/Game page / the wide trailer leaves Play in view and one more game k
     }
   }
 });
+
+test("Games/Game page / an earned achievement carries a tick, and is never New", async ({ page }) => {
+  await page.goto(storyPath("games-game-page--game-page-screen-achievements"));
+  await storyHasSettled(page);
+  const award = (name: string) => page.locator(".award", { hasText: name });
+  await expect(award("Early bird")).toContainText("Got it");
+  await expect(award("Early bird").locator(".got svg")).toBeVisible();
+  await expect(award("Early bird")).not.toContainText("New");
+  await expect(award("Night owl")).toContainText("New");
+  await expect(award("Night owl").locator(".got")).toHaveCount(0);
+});

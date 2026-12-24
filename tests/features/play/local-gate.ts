@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getPlatformProxy } from "wrangler";
 import { GAMES, uploadSamples } from "../../../scripts/seed-preview.ts";
+import { previewFile, sampleRepo } from "../../../src/features/gamefiles/fake-github.ts";
 import { makePass, newPassId } from "../../../src/features/play/pass.ts";
 import type { R2Bucket } from "../../../src/lib/files/r2-store.ts";
 import { APP_ORIGIN, LOCAL_PASS_SECRET, startGamesGate } from "../../support/games-gate.ts";
@@ -41,7 +42,7 @@ try {
     const response = await fetch(url, { headers: { cookie: "irrelevant=yes" } });
     assert.equal(response.status, 200);
     const html = await response.text();
-    assert.equal(html, readFileSync("tests/support/sample-game/index.html", "utf8"));
+    assert.equal(html, new TextDecoder().decode(previewFile(sampleRepo).bytes));
     const headers = response.headers;
     assert.equal(headers.get("content-security-policy"),
       `frame-ancestors ${APP_ORIGIN}; connect-src 'self' blob: data: https://scores.example.org wss://scores.example.org`);

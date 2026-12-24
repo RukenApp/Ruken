@@ -248,7 +248,8 @@
   onclick={(event) => {
     // The dim is the dialog's backdrop, so a press on it reaches the dialog itself; so does one on the card's own
     // padding. Only a press outside the card's box closes it.
-    if (event.target !== dialog || dialog === undefined) return;
+    // The second click of a double one began on what opened the card, and lands on the dim while the card still rises.
+    if (event.target !== dialog || dialog === undefined || event.detail > 1) return;
     const box = dialog.getBoundingClientRect();
     const inside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
     if (!inside) askToClose();

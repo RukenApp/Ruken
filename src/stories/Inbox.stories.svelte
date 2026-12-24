@@ -27,6 +27,7 @@
   const flat = { name: null, game: null, slug: null, targetId: null };
   const outcomes = [
     row("report_outcome", 5, { ...flat, extra: { kind: "talk", outcome: "taken_down" } }),
+    row("refund", 10, { ...flat, extra: { cents: 999 } }),
     row("report_outcome", 1500, { ...flat, extra: { kind: "review", outcome: "left_up" } }),
   ];
   const told = ([

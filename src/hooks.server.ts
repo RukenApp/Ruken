@@ -51,10 +51,12 @@ const identify: Handle = async ({ event, resolve }) => {
   locals.staff = null;
   locals.pendingDeletion = null;
   locals.held = null;
+  locals.choiceOf = null;
   let refreshed: string[] = [];
   if (!url.pathname.startsWith("/api/v1/") && cookies.get(cookiePolicy(locals.root.auth.baseURL).sessionCookieName)) {
     const session = await accountsOf(locals.root).session(request.headers);
     if (session?.identity) {
+      locals.choiceOf = session.identity.userId;
       if (session.identity.purgeAfter) locals.pendingDeletion = session.identity;
       else if (session.identity.held) locals.held = session.identity;
       else {

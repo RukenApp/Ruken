@@ -29,6 +29,7 @@ import { pickStaffWords } from "../src/lib/words/staff/index.ts";
 import { purgePreviewAccounts } from "../src/features/accounts/accounts.ts";
 import { r2FileStore, type R2Bucket } from "../src/lib/files/r2-store.ts";
 import { servedTypeFor } from "../src/lib/files/content-types.ts";
+import { seedRace, seedStore, storeId } from "./seed-store.ts";
 
 export const TEST_EMAIL_DOMAIN = "test.ruken.invalid";
 export const PREVIEW_BUCKET = "ruken-preview-games";
@@ -126,6 +127,11 @@ export const CASE_PEOPLE = ["case-reported", "case-struck", "case-held"].map((co
 export const MOD_PEOPLE = [...OLDER_IDS, ...CASE_PEOPLE];
 /** A Checker in their first week whose page opens, which seed-staff-new's can't: its id isn't of a real account's shape. */
 export const WEEK_PERSON = { ...newPerson("staff-week", 131), id: "seedstaffweek".padEnd(24, "x"), job: "checker", roles: ["curator"] } as const;
+
+/** Slice 9's own people: who makes the store's games, who buys, who cancelled a membership and who got their money back. */
+export const STORE_PEOPLE = ["maker", "buyer", "leaver", "refunded"].map((name, i) => ({ ...newPerson("store-" + name, 132 + i), id: storeId(name) }));
+/** Twelve who only play. They have no login. */
+export const STORE_PLAYERS = Array.from({ length: 12 }, (_, i) => ({ ...newPerson(`store-player-${i + 1}`, 0), phoneNumber: null }));
 
 /** Staff may act on these, so the seed writes their account and page once and leaves them as they are after. */
 const WRITTEN_ONCE = new Set<string>([...STAFF_PEOPLE, ...MOD_PEOPLE, WEEK_PERSON].map(person => person.id));
@@ -225,7 +231,16 @@ export const STUDIO_GAMES = ([
   ...game, id: `seed-game-${code}`, slug: `test-${code}`, makerUserId: MAKERS[0].id,
   oneLine: "Catch the falling stars.", pullId: `seed-pull-${code}`, commitSha: `a${i}`.padStart(40, "0"),
 }));
-const games = [...GAMES.map(game => ({ ...game, state: "live" as const })), ...STUDIO_GAMES];
+// None has a clip, so the live ones stay out of the feed and search, as the mod game does.
+export const STORE_GAMES = ([
+  { code: "frog", publicId: "teststore7", state: "live", name: "Test Frog Hop", oneLine: "Hop across the pond." },
+  { code: "lap", publicId: "testlapss3", state: "taken_off", name: "Test Night Lap", oneLine: "Race in the dark." },
+  { code: "race", publicId: "testraces4", state: "live", name: "Test Pond Race", oneLine: "Race a frog across the pond." },
+] as const).map(({ code, ...game }, i) => ({
+  ...game, id: `seed-store-${code}`, slug: `test-store-${code}`, makerUserId: STORE_PEOPLE[0]!.id,
+  pullId: `seed-pull-store-${code}`, commitSha: `b${i}`.padStart(40, "0"),
+}));
+const games = [...GAMES.map(game => ({ ...game, state: "live" as const })), ...STUDIO_GAMES, ...STORE_GAMES];
 const BANNER = `pictures/${GAMES[0].publicId}/5eed00000000face.png`;
 
 // Key: clips/<publicId>/<shape>-<16 hex>.mp4, as every clip's (GameClip.key).
@@ -361,7 +376,7 @@ async function seedMembership(db: PrismaClient, userId: string) {
 
 /** A preview's visitor may have signed up with a number the seed needs. They keep the account and lose the number. */
 async function freeNumbers(db: PrismaClient) {
-  const numbers = [...MEMBERS, ...MAKERS, STAFF, ...STAFF_PEOPLE, ...MOD_PEOPLE, WEEK_PERSON].map(person => person.phoneNumber);
+  const numbers = [...MEMBERS, ...MAKERS, STAFF, ...STAFF_PEOPLE, ...MOD_PEOPLE, WEEK_PERSON, ...STORE_PEOPLE].map(person => person.phoneNumber);
   await db.user.updateMany({
     where: { phoneNumber: { in: numbers }, email: { endsWith: VISITORS } },
     data: { phoneNumber: null, phoneNumberVerified: false, phoneConfirmedAt: null },
@@ -370,7 +385,7 @@ async function freeNumbers(db: PrismaClient) {
 
 async function seedAccounts(db: PrismaClient) {
   const { hashPassword } = await import("better-auth/crypto");
-  for (const person of [...MEMBERS, ...MAKERS, STAFF, ...STAFF_PEOPLE, ...MOD_PEOPLE, WEEK_PERSON, CUSTODIAN]) {
+  for (const person of [...MEMBERS, ...MAKERS, STAFF, ...STAFF_PEOPLE, ...MOD_PEOPLE, WEEK_PERSON, ...STORE_PEOPLE, ...STORE_PLAYERS, CUSTODIAN]) {
     const { id, name, email, handle, listed, photoKey } = person;
     const login = person.phoneNumber !== null;
     const verified = id === "seed-member-one";
@@ -1155,11 +1170,19 @@ async function seedRefundAsk(db: Prisma.TransactionClient, now: number) {
     { ...line, id: modId("record", 15), at: ago(5), action: "refund.done", why: "Charged twice", detail: { cents, why: "twice" } },
     { ...line, id: modId("record", 16), at: ago(1), action: "refund.ask", why: "They asked in a help chat", detail: { cents, why: "asked" } },
   ] });
-  // The payment is the newest that fakeRefunds makes up for every account.
   await db.staffAsk.createMany({ skipDuplicates: true, data: [
     { id: modId("ask", 1), kind: "refund", subjectKind: "account", subjectId, why: "They asked in a help chat",
-      payload: { payment: `pay-2-${subjectId}`, cents, reason: "asked" }, askedById: helper, askedAt: ago(1) },
+      payload: { payment: ASKED_FOR, cents, reason: "asked" }, askedById: helper, askedAt: ago(1) },
   ] });
+}
+const ASKED_FOR = modId("charge");
+/** The payment that ask is about. A preview from before payments were kept has the ask, about one that was never there. */
+async function seedAskedPayment(db: Prisma.TransactionClient, now: number) {
+  const userId = CASE_PEOPLE[0]!.id, paidAt = new Date(now - 8 * DAY);
+  await db.membershipCharge.createMany({ skipDuplicates: true, data: [{ id: ASKED_FOR, userId, provider: "fake", providerPaymentId: "seed-payment-" + userId,
+    cents: 999, periodStart: paidAt, periodEnd: new Date("2099-12-31T00:00:00Z"), paidAt }] });
+  await db.staffAsk.updateMany({ where: { id: modId("ask", 1), answer: null, payload: { path: ["payment"], equals: "pay-2-" + userId } },
+    data: { payload: { payment: ASKED_FOR, cents: 999, reason: "asked" } } });
 }
 
 /** The pages as they are first written, as if the Owner had saved each one. */
@@ -1280,6 +1303,7 @@ async function seedCases(db: PrismaClient, now: number) {
     if (!await tx.staffRecord.count({ where: { id: modId("record", 8) } })) await seedCasePeople(tx, now);
     if (!await tx.staffRecord.count({ where: { id: modId("record", 10) } })) await seedFirstWeek(tx, now);
     if (!await tx.staffRecord.count({ where: { id: modId("record", 15) } })) await seedRefundAsk(tx, now);
+    await seedAskedPayment(tx, now);
     await seedCalls(tx, now);
     await renewHold(tx, now);
   }, { timeout: 60_000, maxWait: 10_000 });
@@ -1317,6 +1341,8 @@ export async function seed(db: PrismaClient, remote = false, clock: Clock = syst
   await seedPeople(db, now);
   await seedStaff(db);
   await seedCases(db, now);
+  await seedStore(db, STORE_PLAYERS);
+  await seedRace(db, STORE_PLAYERS);
   const { gameId, shape, id, key, file, metadata } = HELD_CLIP;
   await db.gameHeldClip.upsert({
     where: { id }, update: {},
@@ -1373,7 +1399,7 @@ async function main() {
   } else if (!target.local) {
     console.log(`::warning::No CLOUDFLARE_API_TOKEN: the sample rows are written, but no file was put in ${PREVIEW_BUCKET}.`);
   }
-  console.log(`Seeded ${games.length} games, ${CLIPS.length} clips, ${MAKERS.length} makers, ${MEMBERS.length} members, ${STAFF_PEOPLE.length + 2} staff and ${MOD_PEOPLE.length} moderation accounts.`);
+  console.log(`Seeded ${games.length} games, ${CLIPS.length} clips, ${MAKERS.length} makers, ${MEMBERS.length} members, ${STAFF_PEOPLE.length + 2} staff, ${MOD_PEOPLE.length} moderation and ${STORE_PEOPLE.length + STORE_PLAYERS.length} store accounts.`);
 }
 
 if (process.argv[1] !== undefined && fileURLToPath(import.meta.url) === process.argv[1]) await main();
