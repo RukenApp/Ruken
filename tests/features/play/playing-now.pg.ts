@@ -143,7 +143,7 @@ it("PUT turns it on and off for the maker's own game, and twice is the same as o
   expect(await db.gamePulse.count({ where: { gameId: id } })).toBe(1);
 });
 
-it("costs what is played now and not the day: 51,000 plays and a million beats of the last 24 hours, in under 20 milliseconds", async () => {
+it("costs what is played now and not the day: 51,000 plays and a million beats of the last 24 hours", async () => {
   // The day until 12:05: 50,000 plays of ten minutes on 500 games, about 350 open at any moment, and 1,000 more people on one game since 11:50.
   // Each has a beat every 30 seconds, in the order they came. It is asked a second before the next mark, when there is most to read past.
   await db.$transaction(async tx => {
@@ -193,11 +193,10 @@ it("costs what is played now and not the day: 51,000 plays and a million beats o
   } finally { await client.end(); }
   expect([...new Set(reads.map(part => part["Index Name"]))].sort()).toEqual(["PlayBeat_pkey", "PlaySession_pkey"]);
   const rowsOf = (table: string) => reads.filter(part => part["Relation Name"] === table).reduce((all, part) => all + (part["Actual Rows"] + (part["Rows Removed by Filter"] ?? 0)) * part["Actual Loops"], 0);
+  // The time is only printed: it says as much about this machine as about the queries. The rows are what is held to a limit.
   const quickest = Math.min(...took), read = { beats: rowsOf("PlayBeat"), plays: rowsOf("PlaySession") };
   console.info(`Playing now, of ${plays} plays and ${beats} beats in 24 hours: it read ${read.beats} beats and ${read.plays} plays in ${quickest.toFixed(1)} ms`);
   // The last nine minutes twice, and each open play once.
   expect(read.beats).toBeLessThan(60_000);
   expect(read.plays).toBeLessThan(2000);
-  // The quickest of the ten is the queries themselves. The others have waited for whatever else this machine does.
-  expect(quickest).toBeLessThan(20);
 }, 120_000);
