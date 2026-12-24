@@ -9,7 +9,10 @@ import type { Live, Place, Streams } from "./ports.ts";
 //   rosa_grownups   is live, and marked for grown-ups
 //   rosa_unsure     is live, and the place doesn't say whom it is for
 //   rosa_renamed    is live, and now has the name `rosa`
-//   rosa_down       is live on a place that doesn't answer, for any channel asked about with it
+//   rosa_untitled   is live, with only spaces for a title
+//   rosa_missing    is left out of the answer
+//   rosa_down       makes the place fail, for every channel asked about with it
+// It is a place as it comes, so `streamsOf()` hands it out with what the port promises.
 
 const DAY_MS = 24 * 60 * 60_000, ID = "fake-";
 const isName = (name: string) => /^[a-z0-9_]{1,25}$/.test(name);
@@ -32,7 +35,7 @@ export function fakeStreams(place: Place, baseURL: string, clock: Clock): Stream
       name: does === "renamed" ? name.slice(0, -"_renamed".length) || name : name,
       // The same all day, so asking again finds the same stream.
       startedAt: new Date(Math.floor(clock.epochMs() / DAY_MS) * DAY_MS),
-      title: `${name} plays <b>one more level</b> & "talks"`,
+      title: does === "untitled" ? "  " : `${name} plays <b>one more level</b> & "talks"`,
       watching: 1234,
       grownUps: does === "grownups" ? "yes" : does === "unsure" ? "unknown" : "no",
     };
@@ -47,7 +50,10 @@ export function fakeStreams(place: Place, baseURL: string, clock: Clock): Stream
       const proof = Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))).toString("base64url");
       return isName(name) && challenge === proof ? { id: ID + name, name } : "stale";
     },
-    live: async ids => ids.some(id => lastWord(id) === "down") ? "down" : new Map(ids.map(id => [id, one(id)])),
+    async live(ids) {
+      if (ids.some(id => lastWord(id) === "down")) throw new Error("The fake is down");
+      return new Map(ids.filter(id => lastWord(id) !== "missing").map(id => [id, one(id)]));
+    },
     // Kick's player isn't used, so its fake has none either.
     pages: (name, host) => ({ channel: page("channel", { name }), frame: place === "twitch" ? page("player", { name, parent: host }) : null }),
   };

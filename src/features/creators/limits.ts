@@ -27,5 +27,13 @@ export const SAYS_MOST = 100;
 export const STREAM_TITLE_MOST = 300;
 export const CHANNEL_NAME_MOST = 100;
 
+const DAY_MS = 24 * 60 * 60_000;
+/** An unlinked channel is kept for this long, hidden, so nobody can stream something harmful, unlink and be gone. */
+export const CHANNEL_KEPT_MS = 7 * DAY_MS;
+/** A channel that its place hasn't had for this long is unlinked. */
+export const CHANNEL_GONE_MS = 30 * DAY_MS;
+/** How long Twitch or Kick gets for one answer. */
+export const PLACE_WAIT_MS = 5_000;
+
 /** Posts that one call can say were watched. */
 export const WATCHED_AT_ONCE = 10;

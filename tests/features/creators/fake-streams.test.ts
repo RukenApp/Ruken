@@ -1,12 +1,15 @@
 import { expect, it } from "bun:test";
-import { fakeCode, fakeStreams } from "../../../src/features/creators/fake-streams.ts";
+import { promised, streamsOf } from "../../../src/features/creators/adapters.ts";
+import { fakeCode } from "../../../src/features/creators/fake-streams.ts";
 import { CHANNEL_NAME_MOST, STREAM_TITLE_MOST } from "../../../src/features/creators/limits.ts";
+import type { Live, Streams } from "../../../src/features/creators/ports.ts";
 import { PLACES } from "../../../src/features/creators/states.ts";
 import { params } from "../../../src/params/index.ts";
 import { TestClock } from "../../support/test-clock.ts";
 
 const clock = new TestClock("2027-06-01T15:20:00Z"), home = "https://ruken.test";
-const twitch = fakeStreams("twitch", home, clock), kick = fakeStreams("kick", home, clock);
+const preview = { auth: { production: false, baseURL: home } };
+const twitch = streamsOf(preview, "twitch", clock), kick = streamsOf(preview, "kick", clock);
 // The pair that RFC 7636 prints in its appendix B.
 const verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk", challenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
 
@@ -32,31 +35,55 @@ it("says who they are only for a code of that same trip", async () => {
 });
 
 it("has a channel do what its name says, with one answer for each id asked", async () => {
-  const ids = ["rosa", "rosa_ended", "rosa_gone", "rosa_grownups", "rosa_unsure", "rosa_renamed"].map(name => "fake-" + name);
+  const ids = ["rosa", "rosa_ended", "rosa_gone", "rosa_grownups", "rosa_unsure", "rosa_renamed", "rosa_missing"].map(name => "fake-" + name);
   const answers = await twitch.live([...ids, "123"]);
-  if (answers === "down") throw new Error("it is down");
   expect([...answers.keys()]).toEqual([...ids, "123"]);
   const said = [...answers.values()].map(answer => typeof answer === "string" ? answer : [answer.name, answer.grownUps]);
-  expect(said).toEqual([["rosa", "no"], "not-live", "gone", ["rosa_grownups", "yes"], ["rosa_unsure", "unknown"], ["rosa", "no"], "gone"]);
-  expect(await twitch.live(["fake-rosa", "fake-rosa_down"])).toBe("down");
+  expect(said).toEqual([["rosa", "no"], "not-live", "gone", ["rosa_grownups", "yes"], ["rosa_unsure", "unknown"], ["rosa", "no"], "down", "gone"]);
+  expect([...await twitch.live(["fake-rosa", "fake-rosa_down"])]).toEqual([["fake-rosa", "down"], ["fake-rosa_down", "down"]]);
+  expect((await twitch.live(["fake-rosa_untitled"])).get("fake-rosa_untitled")).toMatchObject({ name: "rosa_untitled", title: null });
   expect(await twitch.live([])).toEqual(new Map());
 });
 
 it("keeps one stream all day, and what it says fits the database", async () => {
-  const at = new TestClock("2027-06-01T00:00:00Z"), streams = fakeStreams("kick", home, at);
+  const at = new TestClock("2027-06-01T00:00:00Z"), streams = streamsOf(preview, "kick", at);
   const ask = async () => {
-    const answers = await streams.live(["fake-rosa"]), live = answers === "down" ? answers : answers.get("fake-rosa");
+    const live = (await streams.live(["fake-rosa"])).get("fake-rosa");
     if (!live || typeof live === "string") throw new Error("rosa isn't live");
     return live;
   };
   const first = await ask();
   expect(first.startedAt).toEqual(new Date("2027-06-01T00:00:00Z"));
-  expect(first.title.length).toBeLessThanOrEqual(STREAM_TITLE_MOST);
+  expect(first.title).toBe('rosa plays <b>one more level</b> & "talks"');
   expect(first.name.length).toBeLessThanOrEqual(CHANNEL_NAME_MOST);
   at.advance({ hours: 23, minutes: 59 });
   expect(await ask()).toEqual(first);
   at.advance({ minutes: 1 });
   expect((await ask()).startedAt).toEqual(new Date("2027-06-02T00:00:00Z"));
+});
+
+it("never rejects, never waits long, and takes no answer for no", async () => {
+  const live: Live = { name: "rosa", startedAt: new Date(0), title: "Level 4", watching: null, grownUps: "no" };
+  const place = (change: Partial<Streams>, ms?: number) => promised({ ...twitch, ...change }, ms);
+  const fails = () => Promise.reject(new Error("the code was 123")), never = () => new Promise<never>(() => {});
+  for (const broken of [place({ who: fails, live: fails }), place({ who: never, live: never }, 5), place({ who: () => { throw new Error("at once"); }, live: () => { throw new Error("at once"); } })]) {
+    expect(await broken.who("code", "verifier")).toBe("down");
+    expect([...await broken.live(["1", "2"])]).toEqual([["1", "down"], ["2", "down"]]);
+  }
+  // One that is left out is down, one that nobody asked for is nobody's, and the others keep their answer.
+  const some = place({ live: async () => new Map<string, Live | "not-live">([["1", live], ["3", "not-live"], ["9", "not-live"]]) });
+  expect([...await some.live(["1", "2", "3"])]).toEqual([["1", live], ["2", "down"], ["3", "not-live"]]);
+});
+
+it("hands on a title that the database takes, or none", async () => {
+  const said = async (title: string | null) => {
+    const one = (await promised({ ...twitch, live: async () => new Map<string, Live>([["1", { name: "rosa", startedAt: new Date(0), title, watching: 1, grownUps: "no" }]]) }).live(["1"])).get("1");
+    return typeof one === "object" ? one.title : one;
+  };
+  for (const none of [null, "", "  ", "\n\t \u0000"]) expect(await said(none)).toBeNull();
+  expect(await said(" Level\u0000 4\r\n now ")).toBe("Level 4 now");
+  // By letters as Postgres counts them, so no picture is cut in half.
+  expect(await said("🎮".repeat(STREAM_TITLE_MOST + 1))).toBe("🎮".repeat(STREAM_TITLE_MOST));
 });
 
 it("has its channel page and player on Ruken, and no player for Kick", () => {

@@ -59,6 +59,9 @@ export const NOTICE_KINDS = ["shown", "sent_back", "failed", "taken_down", "hidd
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
 /** Where somebody can link a channel. `src/params/place.ts` has the same two for an address. */
 export const PLACES = ["twitch", "kick"] as const satisfies readonly Place[];
+/** What came of asking a place about a channel. `unsure`: it is live, and the place doesn't say whether it is for grown-ups. */
+export const CHANNEL_ANSWERS = ["live", "not_live", "grown_ups", "unsure", "gone", "down"] as const;
+export type ChannelAnswer = (typeof CHANNEL_ANSWERS)[number];
 
 /** A report with no answer yet that says a post could harm a child. */
 export interface OpenHarm {
