@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { prisma } from "../../../lib/server/db.ts";
 import type { JournalEntryKind, Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { addMonths, toMonth, type Month } from "../calendar.ts";
@@ -54,22 +54,32 @@ export async function openMonth(tx: LedgerTx, month: Month): Promise<Month> {
 }
 
 /**
- * Adds one entry. The same key with the same lines again changes nothing, and with others it throws. Lines of one account are added
- * together, and one of 0 is left out, so an entry that moves nothing isn't written. Only under the ledger's lock.
+ * Adds entries, and answers how many were new. The same key with the same lines again changes nothing, and with others it throws. Lines
+ * of one account are added together, and one of 0 is left out, so an entry that moves nothing isn't written. Only under the ledger's lock.
+ *
+ * All of them are one write, and their lines another, however many there are: a month that goes final has one for every studio, and
+ * everyone else waits for the ledger meanwhile.
  */
-export async function postEntry(tx: LedgerTx, { key, period, kind, gameId, lines }: LedgerEntry): Promise<"posted" | "already"> {
-  const sums = new Map<Account, bigint>();
-  for (const [account, cents] of lines) sums.set(account, (sums.get(account) ?? 0n) + cents);
-  const moved = [...sums].filter(([, cents]) => cents).sort(([a], [b]) => a < b ? -1 : 1);
-  if (moved.reduce((all, [, cents]) => all + cents, 0n)) throw new RangeError(`The lines of ${key} don't add up to zero`);
-  const linesHash = createHash("sha256").update(moved.map(line => line.join(" ")).join("\n")).digest("hex");
+export async function postEntries(tx: LedgerTx, entries: readonly LedgerEntry[]): Promise<number> {
+  const asked = entries.map(({ lines, ...entry }) => {
+    const sums = new Map<Account, bigint>();
+    for (const [account, cents] of lines) sums.set(account, (sums.get(account) ?? 0n) + cents);
+    const moved = [...sums].filter(([, cents]) => cents).sort(([a], [b]) => a < b ? -1 : 1);
+    if (moved.reduce((all, [, cents]) => all + cents, 0n)) throw new RangeError(`The lines of ${entry.key} don't add up to zero`);
+    return { ...entry, moved, linesHash: createHash("sha256").update(moved.map(line => line.join(" ")).join("\n")).digest("hex") };
+  });
 
-  const kept = await tx.journalEntry.findUnique({ where: { idempotencyKey: key }, select: { linesHash: true } });
-  if (kept && kept.linesHash !== linesHash) throw new LedgerClash(`${key} was posted with other lines`);
-  if (kept || !moved.length) return "already";
-  await tx.journalEntry.create({ data: {
-    idempotencyKey: key, period, kind, gameId, linesHash,
-    lines: { create: moved.map(([account, amount]) => ({ account, amount, makerUserId: /^maker:(.+):payable$/.exec(account)?.[1] })) },
-  } });
-  return "posted";
+  const rows = await tx.journalEntry.findMany({ where: { idempotencyKey: { in: asked.map(({ key }) => key) } }, select: { idempotencyKey: true, linesHash: true } });
+  const kept = new Map(rows.map(({ idempotencyKey, linesHash }) => [idempotencyKey, linesHash]));
+  for (const { key, linesHash } of asked) if (kept.has(key) && kept.get(key) !== linesHash) throw new LedgerClash(`${key} was posted with other lines`);
+  // The ids are made here, so the lines can name their entries.
+  const fresh = asked.filter(({ key, moved }) => !kept.has(key) && moved.length).map(entry => ({ ...entry, id: randomUUID() }));
+  if (!fresh.length) return 0;
+  await tx.journalEntry.createMany({ data: fresh.map(({ id, key, period, kind, gameId, linesHash }) => ({ id, idempotencyKey: key, period, kind, gameId, linesHash })) });
+  await tx.journalLine.createMany({ data: fresh.flatMap(({ id, moved }) => moved.map(([account, amount]) =>
+    ({ entryId: id, account, amount, makerUserId: /^maker:(.+):payable$/.exec(account)?.[1] }))) });
+  return fresh.length;
 }
+
+/** Adds one entry, as `postEntries` does. */
+export const postEntry = async (tx: LedgerTx, entry: LedgerEntry): Promise<"posted" | "already"> => await postEntries(tx, [entry]) ? "posted" : "already";

@@ -1,7 +1,7 @@
 import { chicagoDayOf } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import { Prisma, type MoneyIn, type MoneyInKind } from "../../../lib/server/generated/prisma/client.ts";
-import { addDays, addMonths, closesOn, longUntil, monthOf, monthOfDay, startOf, toMonth, type Month } from "../calendar.ts";
+import { addDays, addMonths, closesOn, finalFrom, longUntil, monthOf, monthOfDay, startOf, toMonth, type Month } from "../calendar.ts";
 import type { Takings } from "../ports.ts";
 import { rulesFor } from "../rules.ts";
 import { splitExtra, splitMembership } from "../sums.ts";
@@ -17,8 +17,13 @@ export interface MoneyDay {
   now: Date;
   /** Whether the run still has time to begin one more thing. */
   hasTime: () => boolean;
-  /** The payments the provider answered for in this run. One that is in neither these nor the books was left, or got no answer. */
-  answered: Set<string>;
+  /**
+   * The payments the provider answered for in this run, each with whether its fee is known yet. One that is in neither these nor the
+   * books was left, or got no answer.
+   */
+  answered: Map<string, "waits" | "known">;
+  /** What giving a payment back cost, by the refund, as the provider said in this run. */
+  refundFees: Map<string, number>;
 }
 
 /**
@@ -158,16 +163,18 @@ export async function nextToClose(tx: LedgerTx, now: Date): Promise<Month | null
 
 /**
  * Posts every sale and every membership payment that isn't in the books yet. One whose fee the provider doesn't know waits: it is never
- * guessed. While a month is due to close, the ones from before its end go first, because it waits for them.
+ * guessed. While a month is due to close, the ones from before its end go first, because it waits for them. That ends on its 10th, when
+ * it closes without them: one that never gets an answer would be asked about before all others every day.
  */
 export async function postPayments(day: MoneyDay): Promise<Counted> {
   await notOlder();
-  const month = await nextToClose(prisma(), day.now), first = month ? Prisma.sql`due."at" >= ${startOf(`${addMonths(month, 1)}-01`)},` : Prisma.empty;
+  const month = await nextToClose(prisma(), day.now), today = chicagoDayOf(day.now.getTime());
+  const first = month && today < finalFrom(month) ? Prisma.sql`due."at" >= ${startOf(`${addMonths(month, 1)}-01`)},` : Prisma.empty;
   const payments = await prisma().$queryRaw<Payment[]>(Prisma.sql`SELECT * FROM (${UNPOSTED}) due ${shuffledBy(day, first)}`);
   return countEach(day, payments, async payment => {
     const costs = await day.takings.costs({ id: payment.paymentId, cents: payment.cents });
     const did = "wait" in costs ? "waits" : await inLedger(tx => postPayment(tx, payment, costs));
-    day.answered.add(payment.id);
+    day.answered.set(payment.id, did === "waits" ? "waits" : "known");
     return did;
   });
 }
@@ -217,6 +224,7 @@ export async function postRefunds(day: MoneyDay): Promise<Counted> {
     const costs = await day.takings.costs({ id: paid.paymentId, cents: paid.cents });
     if ("wait" in costs || costs.refundFeeCents === undefined) return "waits";
     const { refundFeeCents } = costs;
+    day.refundFees.set(refund.id, refundFeeCents);
     return inLedger(tx => postRefund(tx, refund, paid, BigInt(refundFeeCents), day.now));
   });
 }
