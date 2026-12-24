@@ -17,7 +17,7 @@ interface Kit {
   onrestart(call: () => void): void;
 }
 
-function open({ inRuken = true, readyState = "loading" } = {}) {
+function open({ inRuken = true, readyState = "loading", ...document }: { inRuken?: boolean; readyState?: string; exitPointerLock?: () => void } = {}) {
   const posted: unknown[] = [];
   const listeners: Record<string, (event?: unknown) => void> = {};
   const post = (data: unknown, target: string) => { expect(target).toBe("*"); posted.push(data); };
@@ -26,7 +26,7 @@ function open({ inRuken = true, readyState = "loading" } = {}) {
   };
   const ruken = { postMessage: post };
   window.parent = inRuken ? ruken : window;
-  new Function("window", "document", code)(window, { readyState });
+  new Function("window", "document", code)(window, { readyState, ...document });
   return {
     kit: window.ruken as Kit, posted, listeners,
     load: () => listeners.DOMContentLoaded?.(),
@@ -56,6 +56,19 @@ it("says it is ready once the page is read, and says it takes sound only when it
   loud.load();
   expect(loud.posted).toEqual([{ ruken: 1, type: "ruken:ready", sound: true }]);
   expect(open({ readyState: "complete" }).posted).toEqual([{ ruken: 1, type: "ruken:ready", sound: false }]);
+});
+
+it("lets go of the mouse each time Ruken pauses the game, and only then", () => {
+  let freed = 0;
+  const { load, tell } = open({ exitPointerLock: () => { freed++; } });
+  load();
+  for (const type of ["ruken:owned", "ruken:mute", "ruken:resume", "ruken:restart"]) tell({ type, codes: [], muted: false });
+  expect(freed).toBe(0);
+  // A game can take the mouse again behind the card, so a second pause frees it again.
+  for (let i = 1; i <= 2; i++) {
+    tell({ type: "ruken:pause" });
+    expect(freed).toBe(i);
+  }
 });
 
 it("keeps what the game says until Ruken answers, then sends it in order", () => {

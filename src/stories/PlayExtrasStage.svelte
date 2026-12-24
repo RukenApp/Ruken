@@ -13,7 +13,7 @@
     panel?: "open" | "extras"; reads?: "loading" | "ready" | "failed"; rows?: Partial<Row>[]; offline?: boolean; state?: Store["state"];
   } = $props();
   const row = (one: Partial<Row>): Row => ({ id: one.name!, code: "frog-island", kind: "keep", name: "", says: "8 new levels", priceCents: 299, version: 1,
-    picture: shot, lastDay: null, owned: false, over: false, paying: null, ...one });
+    picture: shot, lastDay: null, owned: false, over: false, paying: null, pressed: false, ...one });
   const state = untrack(() => more.state ?? "open");
   const view = untrack(() => pageOf({ state, step: state === "open" ? "card" : "none", rows: rows.map(row) }, "Pixel Fern", w, "en"));
   const all = [view.pass, ...view.extras].filter(one => !!one);
@@ -21,6 +21,7 @@
 
   setContext("play-store", {
     owned: all.filter(one => one.owned).map(one => one.code),
+    there: true,
     words: { title: w.playing.extras, whole: w.playing.whole },
     async read() {
       if (reads === "failed") throw new Error("no answer");
@@ -38,7 +39,7 @@
 {#snippet card({ code, opened, onbought, onclose }: Parameters<PlayStore["card"]>[0])}
   {@const extra = all.find(one => one.code === code)}
   {#await loadBuyFlow() then BuyFlow}
-    <BuyFlow {extra} step={view.step} game={{ ...game, marks: [] }} {opened} onbought={() => onbought({ code, name: extra!.name })} {onclose} />
+    <BuyFlow {extra} step={view.step} game={{ ...game, marks: [] }} playing {opened} onbought={() => onbought({ code, name: extra!.name })} {onclose} />
   {/await}
 {/snippet}
 <PlayScreen {game} frameUrl="" session={{ id: "", token: "" }} onback={() => {}} sample={{ state: "paused", panel, offline: more.offline }} />

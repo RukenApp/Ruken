@@ -35,6 +35,8 @@
   let tries = $state(0);
   let view = $state.raw<ReturnType<typeof pageOf>>();
   const rows = $derived(view ? [view.pass, ...view.extras].filter(row => !!row) : []);
+  // What the server couldn't read shows once it has been read here, and only if there is something in it.
+  const shown = $derived(!!data.extras && (!data.extras.unread || rows.some(row => row.owned || row.paying || !row.over)));
   async function read() {
     const response = await fetch(`/api/games/${data.slug}/extras`, { signal: AbortSignal.timeout(WAIT_BUDGET_MS) });
     if (!response.ok) throw new Error(`The extras answered ${response.status}`);
@@ -43,7 +45,8 @@
   }
   setContext("play-store", {
     get owned() { return data.owned ?? null; },
-    get words() { return data.extras; },
+    get there() { return !!data.extras; },
+    get words() { return shown ? data.extras : undefined; },
     read, list: extrasList, card: buyCard,
     async mayOpen(code) {
       if (view?.step !== "card" || !rows.some(row => row.code === code && row.state === "buy" && !row.over)) return false;
@@ -80,7 +83,7 @@
     {#await pieces().then(({ loadBuyFlow }) => loadBuyFlow()) then BuyFlow}
       {@const extra = rows.find(row => row.code === code)}
       <!-- Whoever plays an 18+ game has been checked, so the card has no marks to name. -->
-      <BuyFlow {extra} step={view?.step ?? "none"} game={{ name: data.play!.game.name, slug: data.slug!, marks: [] }} {opened} refresh={read}
+      <BuyFlow {extra} step={view?.step ?? "none"} game={{ name: data.play!.game.name, slug: data.slug!, marks: [] }} playing {opened} refresh={read}
         onplay={onclose} onbought={() => onbought({ code, name: extra!.name })} {onclose} />
     {:catch}<Card open title={words.buy.loadFailed} {onclose}>{@render again()}</Card>{/await}
   {/key}

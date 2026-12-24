@@ -46,6 +46,12 @@ it("looks up one ask at a time, and one that was refused or failed keeps the gam
 it("drops an answer that comes too late, when the game was paused, or after a card the person opened has gone", async () => {
   const late = asks();
   expect(await late.ask(async () => { late.pass(STALE_MS + 1); return true; })).toBe(false);
+  // On a slow connection a game could otherwise have the store read without an end.
+  late.pass(QUIET_MS - 1);
+  expect(await late.ask()).toBe(false);
+  expect(late.looked()).toBe(1);
+  late.pass(1);
+  expect(await late.ask()).toBe(true);
   let playing = true;
   expect(await asks().ask(async () => { playing = false; return true; }, () => playing)).toBe(false);
   const closed = asks();

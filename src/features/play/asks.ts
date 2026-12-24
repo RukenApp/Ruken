@@ -1,7 +1,7 @@
 // When a game may open the buy card (spec slice 9, section 5). Its code is a stranger's: it can only ask, and an ask that opens
 // nothing says nothing back.
 
-/** Once a card has gone, or an ask was refused, a game waits this long before it can open one. */
+/** Once a card has gone, or an ask was refused or dropped, a game waits this long before it can open one. */
 export const QUIET_MS = 10_000;
 /** An ask that took longer than this to look up is dropped. By then the person is in the middle of something else. */
 export const STALE_MS = 3000;
@@ -19,8 +19,8 @@ export function createAsks(clock = () => performance.now()) {
       looking = true;
       const yes = await allowed().catch(() => false);
       looking = false;
-      if (!yes) quiet();
-      return clock() >= quietUntil && clock() - asked <= STALE_MS && free();
+      if (!yes || clock() - asked > STALE_MS) quiet();
+      return clock() >= quietUntil && free();
     },
   };
 }

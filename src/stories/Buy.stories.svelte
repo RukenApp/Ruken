@@ -4,6 +4,7 @@
   import { loadBuyFlow, pageOf } from "../features/store/store.browser.ts";
   import { words as w } from "../lib/words/store/en.ts";
   import shot from "../../tests/support/sample-game/0.jpg";
+  import BuyStage from "./BuyStage.svelte";
 
   const { Story } = defineMeta({ title: "Games/Buy" });
   type Flow = ComponentProps<Awaited<ReturnType<typeof loadBuyFlow>>>;
@@ -11,7 +12,7 @@
   /** The extra as the store page hands it over, written by the server's own function. */
   const row = (more: Partial<Row> = {}) => pageOf({ state: "open", step: "card", rows: [{
     id: "frog-island", code: "frog-island", kind: "keep", name: "Frog Island", says: "Twelve new levels on an island with its own music.", priceCents: 299,
-    version: 1, picture: shot, lastDay: null, owned: false, over: false, paying: null, ...more,
+    version: 1, picture: shot, lastDay: null, owned: false, over: false, paying: null, pressed: false, ...more,
   }] }, "Pixel Fern", w, "en").extras[0]!;
   // The longest name and words an extra may have.
   const long = row({ name: "Thunderstorm Lighthouse Adventures Boxes", priceCents: 3999, picture: null,
@@ -28,6 +29,8 @@
 <Story asChild name="choosing long">{@render flow({ extra: long })}</Story>
 <Story asChild name="choosing opened by the game">{@render flow({ opened: true })}</Story>
 <Story asChild name="choosing in a test">{@render flow({ test: true, step: "none" })}</Story>
+<Story asChild name="choosing after a press">{@render flow({ extra: row({ pressed: true }) })}</Story>
+<Story asChild name="choosing in a store that changes"><BuyStage first={row()} {game} /></Story>
 <Story asChild name="filling">{@render flow({ from: "filling" })}</Story>
 <Story asChild name="paying">{@render flow({ from: "paying" })}</Story>
 <Story asChild name="declined">{@render flow({ from: "declined" })}</Story>
@@ -41,5 +44,6 @@
 <Story asChild name="paid">{@render flow({ extra: row({ owned: true }) })}</Story>
 <Story asChild name="gone">{@render flow({ extra: undefined })}</Story>
 <Story asChild name="ask to sign in">{@render flow({ step: "sign-in" })}</Story>
+<Story asChild name="ask to join over a game">{@render flow({ step: "join", playing: true })}</Story>
 <Story asChild name="start the age check">{@render flow({ step: "age-check" })}</Story>
 <Story asChild name="waiting for the age check">{@render flow({ step: "age-check", result: "waiting" })}</Story>

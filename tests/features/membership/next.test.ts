@@ -1,8 +1,11 @@
 import { expect, it } from "bun:test";
 import { backFromPaywall, gameSlugOfNext, isBuying } from "../../../src/features/membership/next.ts";
 
-it("returns to the game page from either game address", () => {
-  for (const next of ["/g/orbit-hop", "/play/orbit-hop?from=feed", "/g/orbit-hop/#more", "/g/orbit-hop/store?buy=red-hat"]) {
+it("returns to the game page from either game address, and to the store from an extra in it", () => {
+  expect(gameSlugOfNext("/g/orbit-hop/store?buy=red-hat")).toBe("orbit-hop");
+  // The extra's own address would send them to join again.
+  expect(backFromPaywall("/g/orbit-hop/store?buy=red-hat")).toBe("/g/orbit-hop/store");
+  for (const next of ["/g/orbit-hop", "/play/orbit-hop?from=feed", "/g/orbit-hop/#more"]) {
     expect(gameSlugOfNext(next)).toBe("orbit-hop");
     expect(backFromPaywall(next)).toBe("/g/orbit-hop");
   }

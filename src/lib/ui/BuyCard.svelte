@@ -22,8 +22,8 @@
   /** How `payNow` pays: the saved card, Apple Pay or Google Pay. */
   type PayNow = "saved" | "apple" | "google";
   interface Lines {
-    /** What players get, in its maker's words, and its picture. */
-    says: string;
+    /** What players get, in its maker's words, and its picture. None for a payment whose version's words are gone. */
+    says?: string;
     picture?: string | null;
     /** Said over the ways to pay: who opened the card, what changed, that it is a test. */
     notes?: string[];
@@ -100,17 +100,18 @@
 {#if now === "paid"}
   <Card bind:open title={b.bought(name)} look="done" {onclose}>
     <span data-state={now}></span>
-    {#if lines}<p>{lines.says}</p>{/if}
+    {#if lines?.says}<p>{lines.says}</p>{/if}
     {#snippet actions()}
       <Button wide onclick={onplay}>{b.playNow}</Button>
       {#if lines}<Button wide variant="quiet" onclick={shut}>{lines.back}</Button>{/if}
     {/snippet}
   </Card>
 {:else}
-  <Card bind:open title={b.title(name)} busy={busy || now === "paying"} {onclose}>
+  <!-- Back leaves only what hasn't been sent. A payment on its way, a wallet's too, is answered first. -->
+  <Card bind:open title={b.title(name)} busy={busy || now === "paying"} onback={!busy && payment.table[now].back ? () => send("back") : undefined} {onclose}>
     <div class="buy" data-state={now} bind:this={box}>
       {#if lines}
-        <div class="what">{#if lines.picture}<img src={lines.picture} alt="" />{/if}<p>{lines.says}</p></div>
+        {#if lines.says}<div class="what">{#if lines.picture}<img src={lines.picture} alt="" />{/if}<p>{lines.says}</p></div>{/if}
         {#each lines.notes ?? [] as note (note)}<p class="note" role="status">{note}</p>{/each}
       {/if}
       <p class="total"><span>{b.total}</span><b>{price}</b></p>

@@ -17,16 +17,18 @@ import { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
-let database: TestDatabase, logged: PrismaClient, queries: string[] = [];
+/** Says each query it sends. */
+const logging = (connectionString: string) => new PrismaClient({ adapter: new PrismaPg({ connectionString }), log: [{ emit: "event", level: "query" }] });
+let database: TestDatabase, logged: ReturnType<typeof logging>, queries: string[] = [];
 const handle = databasePerRequest(() => logged as unknown as TestDatabase["prisma"], () => {});
-const inside = (work: () => Promise<void>) => handle({
+const inside = async (work: () => Promise<void>) => { await handle({
   event: {} as never,
   resolve: async () => { await work(); return new Response(); },
-});
+}); };
 beforeAll(async () => {
   database = await startTestDatabase();
   await seed(database.prisma as unknown as PrismaClient);
-  logged = new PrismaClient({ adapter: new PrismaPg({ connectionString: database.url }), log: [{ emit: "event", level: "query" }] });
+  logged = logging(database.url);
   logged.$on("query", ({ query }) => { queries.push(query); });
 }, 60000);
 afterAll(async () => { await logged?.$disconnect(); await database?.stop(); });
@@ -53,7 +55,7 @@ it("reads what a person can buy and has in one query, and nothing its maker took
   ]);
   expect(store.rows[0]).toEqual({
     id: storeId("seasontwo"), code: "season-2-pass", kind: "pass", name: "Season 2 pass", says: "Every level added this season, and a gold lily pad.",
-    priceCents: 499, version: 1, picture: "/media/pictures/teststore7/5eed000000000000.jpg", lastDay: "2099-12-31", owned: false, over: false, paying: null,
+    priceCents: 499, version: 1, picture: "/media/pictures/teststore7/5eed000000000000.jpg", lastDay: "2099-12-31", owned: false, over: false, paying: null, pressed: false,
   });
   const stranger = (await read(null))!;
   expect(stranger.step).toBe("sign-in");
@@ -78,6 +80,43 @@ it("shows a person the payment they started, also once the extra has left the st
     await database.prisma.gameExtra.update({ where: hats, data: { offAt: null } });
     await database.prisma.extraCheckout.delete({ where: { id: checkout } });
   }
+}));
+
+it("says when a press of Pay hasn't ended, to that person and for the version it was for", () => inside(async () => {
+  const hats = { gameId_code: { gameId: id, code: "party-hats" } }, { id: extraId } = await database.prisma.gameExtra.findUniqueOrThrow({ where: hats });
+  const { id: checkout } = await database.prisma.extraCheckout.create({ data: { userId: buyer, extraId, extraVersion: 1, priceCents: 199, provider: "fake",
+    state: "open", openedAt: new Date(clock.epochMs()) } });
+  const row = async (person: Viewer | null) => (await read(person))?.rows.find(row => row.code === "party-hats");
+  try {
+    expect(await row(viewer)).toMatchObject({ pressed: true, paying: null });
+    expect(await row(null)).toMatchObject({ pressed: false });
+    // A checkout for an older version never starts, so it can take nothing.
+    await database.prisma.gameExtra.update({ where: hats, data: { version: 2 } });
+    expect(await row(viewer)).toMatchObject({ pressed: false });
+  } finally {
+    await database.prisma.gameExtra.update({ where: hats, data: { version: 1 } });
+    await database.prisma.extraCheckout.delete({ where: { id: checkout } });
+  }
+}));
+
+it("tells the store what an age check that comes back to an extra said", () => inside(async () => {
+  await having({ ageRating: "age_18", contentMarks: ["gore"] }, async () => {
+    const unsure: Viewer = { ...viewer, ageVerified: false }, game = await gamePage(slug, unsure);
+    const back = async (person: Viewer, query = "?buy=frog-island&checked=1") => await storeLoad({
+      url: new URL("https://ruken.test/g/" + slug + "/store" + query), params: { slug }, parent: async () => ({ game, languages: ["en"] }),
+      locals: { viewer: person, root: { auth: { production: false } } },
+    } as never) as { store: { step: string }; result?: string };
+    const { id: attempt } = await database.prisma.ageCheckAttempt.create({ data: { userId: buyer, provider: "fake", providerSessionId: "back", tier: "face" } });
+    try {
+      expect(await back(unsure)).toMatchObject({ store: { step: "age-check" }, result: "waiting" });
+      await database.prisma.ageCheckAttempt.update({ where: { id: attempt }, data: { status: "failed" } });
+      expect(await back(unsure)).toMatchObject({ store: { step: "age-check" }, result: "failed" });
+      expect((await back(unsure, "?buy=frog-island")).result).toBeUndefined();
+      // Once it has passed there is nothing to say, and the extra can be bought.
+      const passed = await back(viewer);
+      expect([passed.store.step, passed.result]).toEqual(["card", undefined]);
+    } finally { await database.prisma.ageCheckAttempt.delete({ where: { id: attempt } }); }
+  });
 }));
 
 it("follows the game page's own age rule", () => inside(async () => {
@@ -188,13 +227,49 @@ it("says the store didn't load, and the rest of the game page is as it was", () 
   expect(await storeLoad(event)).toMatchObject({ store: { state: "failed" } });
 }));
 
-it("tells a play what its player owns, whether or not anyone can buy, and gives Extras to a game that has some for them", () => inside(async () => {
+/** A play of a game, as its page asks for it. */
+const playing = (person: Viewer, production = false, of = slug) => {
   const play = { passSecret: "example", siteOrigin: "https://example.test", gameAddressPattern: "https://{name}.games.test", pathHost: "" };
-  const event = (person: Viewer, production = false, of = slug) => ({
+  return {
     url: new URL("https://example.test/play/" + of), params: { slug: of }, parent: async () => ({ languages: ["en"] }), setHeaders() {}, getClientAddress: () => "test",
     request: new Request("https://example.test/"), cookies: { get: () => undefined }, locals: { viewer: person, root: { auth: { production }, play } },
-  }) as never;
-  const other: Viewer = { ...viewer, userId: storeId("leaver") }, title = "Extras";
+  } as never;
+};
+type Told = { play: object; owned: string[] | null; extras?: { title: string; unread: boolean } };
+
+/** Starts a play while these reads of extras fail, or never end. */
+async function without({ owned, store }: { owned?: () => Promise<never>; store?: () => Promise<never> }, production = false) {
+  const client = new Proxy({} as typeof logged, { get(_, name) {
+    if (name === "gameExtra" && owned) return { findMany: owned };
+    const value: unknown = Reflect.get(logged, name);
+    if (name === "$queryRaw" && store) return (query: { sql?: string }, ...rest: unknown[]) =>
+      query.sql?.includes('"GameExtra"') ? store() : (value as (...all: unknown[]) => unknown).call(logged, query, ...rest);
+    return typeof value === "function" ? value.bind(logged) : value;
+  } });
+  let told!: Told;
+  await databasePerRequest(() => client as unknown as TestDatabase["prisma"], () => {})({
+    event: {} as never, resolve: async () => { told = await playLoad(playing(viewer, production)) as Told; return new Response(); },
+  });
+  return told;
+}
+
+it("starts a game whose store can't be read, or is slow, and says that it doesn't know", async () => {
+  const fails = async () => { throw new Error("no answer"); }, hangs = () => new Promise<never>(() => {});
+  for (const read of [fails, hangs]) {
+    const began = Date.now(), told = await without({ owned: read, store: read });
+    expect(Date.now() - began).toBeLessThan(3000);
+    expect(told).toMatchObject({ play: { game: { slug } }, owned: null, extras: { title: "Extras", unread: true } });
+    // The store says what they own as well.
+    expect(await without({ owned: read })).toMatchObject({ owned: ["frog-island"], extras: { unread: false } });
+    expect(await without({ store: read })).toMatchObject({ owned: ["frog-island"], extras: { unread: true } });
+  }
+  // While buying isn't open there is no store, which is known without reading one.
+  const off = await without({ owned: fails, store: fails }, true);
+  expect([off.owned, off.extras]).toEqual([null, undefined]);
+}, 20_000);
+
+it("tells a play what its player owns, whether or not anyone can buy, and gives Extras to a game that has some for them", () => inside(async () => {
+  const event = playing, other: Viewer = { ...viewer, userId: storeId("leaver") }, title = "Extras";
   queries = [];
   expect(await playLoad(event(viewer))).toMatchObject({ play: { game: { slug } }, owned: ["frog-island"], extras: { title, whole: "The whole store" } });
   // One read of the store and one of what they own.

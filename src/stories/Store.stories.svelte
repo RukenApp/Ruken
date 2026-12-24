@@ -11,7 +11,7 @@
   type Store = Parameters<typeof pageOf>[0];
   type Row = Store["rows"][number];
   const row = (name: string, says: string, priceCents = 299, more: Partial<Row> = {}): Row => ({
-    id: name.replaceAll(" ", "-"), code: "sample", kind: "keep", name, says, priceCents, version: 1, picture: shot, lastDay: null, owned: false, over: false, paying: null, ...more,
+    id: name.replaceAll(" ", "-"), code: "sample", kind: "keep", name, says, priceCents, version: 1, picture: shot, lastDay: null, owned: false, over: false, paying: null, pressed: false, ...more,
   });
   // The longest name and words an extra may have.
   const longName = "Thunderstorm Lighthouse Adventures Boxes";
