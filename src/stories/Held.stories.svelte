@@ -72,7 +72,7 @@
 <Story asChild name="HiddenPosts saving">{@render hidden("saving")}</Story>
 <Story asChild name="HiddenPosts failed">{@render hidden("failed")}</Story>
 <Story asChild name="HiddenPosts kept">{@render hidden("kept")}</Story>
-<Story asChild name="HiddenPosts kept, nobody reported it"><StaffPage title="Held" room="held" back="/staff/desk" phase="ready" {onback}><HiddenPosts posts={[{ ...post, reported: false }]} now={view.now} owner={false} sample="kept" onask={() => {}} /></StaffPage></Story>
+<Story asChild name="HiddenPosts kept, nobody reported it"><StaffPage title="Held" room="held" back="/staff/desk" phase="ready" {onback}><HiddenPosts posts={[{ ...post, reported: false }]} now={view.now} owner={false} locks sample="kept" onask={() => {}} /></StaffPage></Story>
 <Story asChild name="HiddenPosts back">{@render hidden("back")}</Story>
 <Story asChild name="HiddenPosts locked">{@render hidden("locked")}</Story>
 <Story asChild name="HiddenPosts locked, storage down">{@render hidden("waits")}</Story>

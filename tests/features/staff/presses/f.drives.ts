@@ -13,7 +13,7 @@ const answering = { press: "PUT /api/staff/asks/[id=id]", room: "safety", limit:
 const asked = async (db: Db) => {
   const { subject } = await member(db);
   const { id } = await db.staffAsk.create({ data: { kind: "ban", subjectKind: "account", subjectId: subject.id, why: "They keep doing it.",
-    payload: { reason: "threats", first: null }, askedById: "job-checker", askedAt: new Date() } });
+    payload: { reason: "threats", first: null }, askedById: "jobchecker", askedAt: new Date() } });
   return { params: { id }, subject };
 };
 
@@ -22,16 +22,16 @@ const looking = { press: "PUT /api/staff/appeals/[id=id]", room: "reports", limi
 const lookAgain = async (db: Db) => {
   const { params } = await member(db), at = new Date(), userId = params.id;
   await db.makerPage.create({ data: { userId, name: "Pebble", handle: "pebble-" + made, listed: false } });
-  const { id: subjectId } = await db.pageTakedown.create({ data: { pageUserId: userId, reason: "copied", byId: "job-owner", at } });
-  const { id } = await db.appeal.create({ data: { userId, subjectKind: "page", subjectId, words: "I drew it.", askedAt: at, firstCallById: "job-owner" } });
+  const { id: subjectId } = await db.pageTakedown.create({ data: { pageUserId: userId, reason: "copied", byId: "jobowner", at } });
+  const { id } = await db.appeal.create({ data: { userId, subjectKind: "page", subjectId, words: "I drew it.", askedAt: at, firstCallById: "jobowner" } });
   return { params: { id }, subject: { kind: "page", id: userId } };
 };
 
 /** Someone who asks about their suspension for harming a child. */
 const aboutHarm = async (db: Db) => {
   const { params, subject } = await member(db), at = new Date(), userId = params.id;
-  const { id: subjectId } = await db.accountHold.create({ data: { userId, kind: "days", reason: "child_safety", fromAt: at, until: new Date(at.getTime() + 864e5), madeById: "job-lead" } });
-  const { id } = await db.appeal.create({ data: { userId, subjectKind: "hold", subjectId, words: "It wasn't me.", askedAt: at, firstCallById: "job-lead" } });
+  const { id: subjectId } = await db.accountHold.create({ data: { userId, kind: "days", reason: "child_safety", fromAt: at, until: new Date(at.getTime() + 864e5), madeById: "joblead" } });
+  const { id } = await db.appeal.create({ data: { userId, subjectKind: "hold", subjectId, words: "It wasn't me.", askedAt: at, firstCallById: "joblead" } });
   return { params: { id }, subject };
 };
 
@@ -45,7 +45,7 @@ export const drives: Drive[] = [
     ({ ...await member(db), body: { do: "hold", reason: "fraud", note: "", days: 7 }, detail: { reason: "fraud", days: 7 } }) },
   { ...standing, same: true, action: "account.lift", make: async db => {
     const about = await member(db), fromAt = new Date(), until = new Date(fromAt.getTime() + 864e5);
-    const { id } = await db.accountHold.create({ data: { userId: about.params.id, kind: "days", reason: "other", fromAt, until, madeById: "job-owner" } });
+    const { id } = await db.accountHold.create({ data: { userId: about.params.id, kind: "days", reason: "other", fromAt, until, madeById: "jobowner" } });
     const body = { do: "lift", holds: [id], why: "It was a mix-up." };
     return { ...about, body, stale: { ...body, holds: ["another"] }, why: body.why };
   } },
@@ -56,14 +56,14 @@ export const drives: Drive[] = [
   { ...answering, action: "account.ban", make: async db => ({ ...await asked(db), body: { do: "yes" }, detail: { reason: "threats" } }) },
   { press: answering.press, limit: answering.limit, room: "ai", action: "ai.limit", make: async db => {
     const { limitMicros } = await db.aiBudget.findFirstOrThrow({ orderBy: { month: "desc" } }), was = Number(limitMicros) / 10_000, payload = { cents: was + 100, was };
-    const { id } = await db.staffAsk.create({ data: { kind: "ai_limit", why: "It ran out.", payload, askedById: "job-lead", askedAt: new Date() } });
+    const { id } = await db.staffAsk.create({ data: { kind: "ai_limit", why: "It ran out.", payload, askedById: "joblead", askedAt: new Date() } });
     return { params: { id }, body: { do: "yes" }, detail: payload };
   } },
   { ...answering, room: "set_up", action: "switch.on", make: async db => {
-    const off = { off: true, why: "Too much at once", byId: "job-owner", at: new Date() }, name = "sign_ups", subject = { kind: "switch", id: name };
+    const off = { off: true, why: "Too much at once", byId: "jobowner", at: new Date() }, name = "sign_ups", subject = { kind: "switch", id: name };
     await db.staffAsk.deleteMany({ where: { kind: name } });
     await db.staffSwitch.upsert({ where: { name }, create: { name, ...off }, update: off });
-    const { id } = await db.staffAsk.create({ data: { kind: name, subjectKind: "switch", subjectId: name, why: "It is quiet again.", payload: {}, askedById: "job-owner", askedAt: new Date() } });
+    const { id } = await db.staffAsk.create({ data: { kind: name, subjectKind: "switch", subjectId: name, why: "It is quiet again.", payload: {}, askedById: "jobowner", askedAt: new Date() } });
     return { params: { id }, subject, body: { do: "yes" } };
   } },
   { ...answering, action: "ask.refuse", make: async db => ({ ...await asked(db), body: { do: "no", why: "A strike is enough." }, why: "A strike is enough." }) },

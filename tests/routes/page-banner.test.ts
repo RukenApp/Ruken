@@ -16,9 +16,10 @@ function fixture() {
   const tx = {
     $queryRaw: (sql: TemplateStringsArray) => sql[0]?.includes("MakerPage") ? [{ id: "page" }] : [{ bannerKey, sections: null }],
     mediaCheck: {
-      findMany: async () => [], findFirst: async () => null, create: async () => ({ id: "check" }), findUniqueOrThrow: async () => ({ key: files.keys()[0] }),
+      findMany: async () => [], findFirst: async () => null, findUnique: async () => ({ id: "check" }), create: async () => ({ id: "check" }), findUniqueOrThrow: async () => ({ key: files.keys()[0] }),
       updateMany: async () => ({ count: 1 }), deleteMany: async () => ({ count: 0 }),
     },
+    user: { findUnique: async () => ({ adultOn: new Date("2000-01-01") }) },
     aiCall: { create: async () => ({ id: "call" }) },
     pageTakedown: { findFirst: async () => null },
     $executeRaw(_sql: TemplateStringsArray, _page: string, key: string | null) { bannerKey = key; },

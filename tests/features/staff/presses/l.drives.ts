@@ -16,7 +16,7 @@ const made = (id: string, step: string, stale: string) => {
 /** A yes to an ask for this member's last payment. */
 const yes = async (db: Parameters<Drive["make"]>[0], about: string) => {
   const { id } = await db.staffAsk.create({ data: { kind: "refund", subjectKind: "account", subjectId: about, why: "Charged twice",
-    payload: { payment: "pay-2-" + about, cents: 999, reason: "twice" }, askedById: "job-help", askedAt: new Date() } });
+    payload: { payment: "pay-2-" + about, cents: 999, reason: "twice" }, askedById: "jobhelp", askedAt: new Date() } });
   return { params: { id }, body: { do: "yes" }, subject: { kind: "account", id: about }, why: "Charged twice", detail: { cents: 999, why: "twice" } };
 };
 const answers = { press: "PUT /api/staff/asks/[id=id]", room, limit: "api:staff:standing:", later: true } as const;
@@ -25,7 +25,7 @@ export const drives: Drive[] = [
   { press, action: "refund.done", room, later: true, make: async db => made(await member(db), "refund", "ask") },
   { press, action: "refund.ask", room, make: async db => {
     const id = await member(db);
-    await db.staffRecord.create({ data: { at: new Date(), actor: "person", actorId: "job-help", job: "help", action: "refund.done", room, subjectKind: "account", subjectId: id } });
+    await db.staffRecord.create({ data: { at: new Date(), actor: "person", actorId: "jobhelp", job: "help", action: "refund.done", room, subjectKind: "account", subjectId: id } });
     return made(id, "ask", "refund");
   } },
   { ...answers, action: "refund.done", make: async db => yes(db, await member(db)) },

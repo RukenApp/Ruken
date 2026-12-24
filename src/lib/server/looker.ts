@@ -37,7 +37,8 @@ export type Looked =
 /** What is said in a clip. No words is a clip where nobody speaks, and `unread` is one where nobody knows. */
 export type Heard =
   | { readonly got: "words"; readonly words: string; readonly costMicros: number }
-  | { readonly got: "refused" | "unread" | Stopped; readonly costMicros: number };
+  | { readonly got: "refused" | "unread"; readonly costMicros: number }
+  | { readonly got: Stopped; readonly costMicros: number };
 
 /** What a free checker knows, by the names of our questions. */
 export const FLAGS = ["child", "sexual", "attack", "gore", "self_harm"] as const;

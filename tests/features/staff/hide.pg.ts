@@ -18,6 +18,7 @@ import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { createFakeLooker } from "../../../src/lib/server/looker.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { oldFiles } from "../../support/old-files.ts";
 import { atWork, pressBy } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
@@ -110,6 +111,7 @@ beforeAll(async () => {
   database = await startTestDatabase();
   db = database.prisma;
   await seed(db as unknown as PrismaClient);
+  await oldFiles(db);
   await db.user.create({ data: { id: rae, name: "Rae", email: "rae@example.test", staffAssignments: { create: rolesOf("checker").map(role => ({ role })) } } });
   await atWork(db, rae, "checker");
   const dates = { madeAt: ago(9), changedAt: ago(9) };
@@ -203,9 +205,9 @@ describe.each(kinds)("a clearly bad new %s that nobody reported", kind => {
     expect(await notices()).toEqual([{ kind: "post_hidden", reason: null }, { kind: "post_back", reason: null }]);
     expect([await db.reportOutcome.count(), await cards()]).toEqual([0, [[true, "put_back", rae]]]);
     if (kind === "reply") expect(await replies()).toBe(1);
-    // The same words saved again only wait for a person.
+    // The same words saved again are left alone, with no new card.
     await write(kind, new Date());
-    expect([await lookNew(), (await post.read()).hiddenAt, await held(), await cards()]).toEqual([1, null, [], [[true, "put_back", rae], [false, null, null]]]);
+    expect([await lookNew(), (await post.read()).hiddenAt, await held(), await cards()]).toEqual([1, null, [], [[true, "put_back", rae]]]);
   });
 
   it("stays hidden when a person keeps it so, and then its writer reads why", async () => {

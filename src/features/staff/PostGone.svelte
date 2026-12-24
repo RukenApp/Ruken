@@ -17,6 +17,6 @@
   <h1>{w.kind[view.kind]}</h1>
   <Tile title={says.title}>
     <p>{view.owner ? says.owner : says.staff}</p>
-    <Button wide onclick={() => visit(theirs ? "/staff/child-safety" : "/staff/reports")}>{theirs ? w.shell.rooms.child_safety : w.reports}</Button>
+    <Button wide onclick={() => visit(theirs ? "/staff/child-safety" : "/staff/reports")}>{theirs ? w.rooms.child_safety : w.reports}</Button>
   </Tile>
 </StaffPage>

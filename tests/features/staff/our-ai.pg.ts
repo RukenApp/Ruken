@@ -359,7 +359,7 @@ it("shows what stopped itself, and lets the Owner alone start each again", async
 });
 
 it("counts today's looks at new posts, what nothing looked at, and how often staff agreed", async () => {
-  const none = { on: false, shut: null, out: false, paid: 0, free: 0, missed: 0, agreed: 0, of: 0, hides: "off", hid: 0, back: 0 }, now = new Date(), personId = MEMBERS[1].id;
+  const none = { on: false, shut: null, out: false, paid: 0, free: 0, missed: 0, agreed: 0, of: 0, hides: "off" as const, hid: 0, back: 0 }, now = new Date(), personId = MEMBERS[1].id;
   expect((await room()).rest!.looks).toEqual(none);
   const look = (purpose: "look" | "look_free", said: string, at = now) => call({ at, purpose, answer: said, verdict: null, sure: null });
   for (const said of ["fine", "scam"]) await look("look", said);

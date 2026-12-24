@@ -24,7 +24,7 @@ setDefaultTimeout(120_000);
 const live = GAMES[0], maker = live.makerUserId, waiting = STUDIO_GAMES.find(({ state }) => state === "waiting")!, off = STUDIO_GAMES.find(({ state }) => state === "taken_off")!;
 const origin = "http://localhost:5173", NEW_FILES = "seed-pull-new-files", DAY = 864e5, people = ["theo", "rae"] as const;
 type Who = (typeof people)[number];
-const root = { ai: { decisions: createOffDecisions(), writer: createOffWriter() }, files: new MemoryFileStore(), bans: { phoneKey: new Uint8Array(32) },
+const root = { ai: { decisions: createOffDecisions(), writer: createOffWriter() }, files: new MemoryFileStore(), looks: { postLockSince: null }, bans: { phoneKey: new Uint8Array(32) },
   play: { siteOrigin: "https://example.test", gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" } } as unknown as App.Locals["root"];
 let seeded: TestDatabase, database: TestDatabase, db: TestDatabase["prisma"], here: Record<Who, Awaited<ReturnType<typeof atWork>>>;
 

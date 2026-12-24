@@ -1,8 +1,9 @@
 import { prisma } from "../../../lib/server/db.ts";
 import { decided, type Decider } from "../../actions/actions.ts";
 import { wordsLocked } from "../../childsafety/childsafety.ts";
-import { isPicture, isPost, postOf, waitsForCase, type Looked } from "../../looks/looks.ts";
+import { isPicture, isPost, postOf, waitsForCase } from "../../looks/looks.ts";
 import { appendRecord } from "../../record/record.ts";
+import type { LabelKind, PictureKind, PostKind } from "../views.ts";
 import type { Presser } from "./access.ts";
 import { MOST_POSTS } from "./ai.ts";
 import { underWhy } from "./notes.ts";
@@ -11,9 +12,9 @@ import { waitingCare } from "./reads.ts";
 // People who may want to hurt themselves (AI moderation spec, section 20). A card is about the person, so it waits until somebody on
 // staff wrote to them or saw that nobody has to, whatever became of the post. Nothing here changes a post.
 
-/** A card names its post as kind and id. */
+/** A card names its post as kind and id. Nobody is asked about a private message or what is in a game (`mayAskCare`), so it is never one of those. */
 const thingOf = (thingId: string) => {
-  const [kind, id] = thingId.split("/") as [Looked, string];
+  const [kind, id] = thingId.split("/") as [PostKind | LabelKind | PictureKind, string];
   return { kind, id };
 };
 

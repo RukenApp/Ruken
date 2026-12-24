@@ -36,10 +36,10 @@ beforeAll(async () => {
   db = database.prisma;
   await seed(db as unknown as PrismaClient);
   await db.staffMember.updateMany({ data: { endedAt: new Date() } });
-  // The drives read a reported game as `job-checker`, who is not on staff here.
-  for (const id of [me, other, third, "job-checker"]) await db.user.create({ data: { id, name: id, email: id + "@example.test" } });
+  // The drives read a reported game as `jobchecker`, who is not on staff here.
+  for (const id of [me, other, third, "jobchecker"]) await db.user.create({ data: { id, name: id, email: id + "@example.test" } });
   await atWork(db, me, "owner");
-  for (const [userId, job] of [[me, "owner"], [other, "checker"], ["job-checker", "checker"]] as const)
+  for (const [userId, job] of [[me, "owner"], [other, "checker"], ["jobchecker", "checker"]] as const)
     await db.staffAssignment.createMany({ data: rolesOf(job).map(role => ({ userId, role: role as never })) });
 });
 afterAll(async () => { await database?.stop(); });

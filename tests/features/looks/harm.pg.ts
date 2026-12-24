@@ -9,11 +9,12 @@ import { pageEditor } from "../../../src/features/profiles/profiles.ts";
 import { editorRepository } from "../../../src/features/profiles/repository.ts";
 import { appendRecord, setAiLimit, wantLook, type StaffJob } from "../../../src/features/record/record.ts";
 import { answerReview, makerReviews, reviewRepository, reviewsOf } from "../../../src/features/reviews/reviews.ts";
+import { rolesOf } from "../../../src/features/staff/jobs.ts";
 import type { CaseView } from "../../../src/features/staff/rooms/child-safety.browser.ts";
 import { heldRows, judgedThings } from "../../../src/features/staff/repository.ts";
 import type { GonePost, ReportedPost } from "../../../src/features/staff/views.ts";
 import { shellOf } from "../../../src/features/staff/staff.ts";
-import { repliesOf, thread } from "../../../src/features/talks/talks.ts";
+import { moderatePost, repliesOf, talkRepository, thread } from "../../../src/features/talks/talks.ts";
 import { systemClock } from "../../../src/lib/clock.ts";
 import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
@@ -28,6 +29,7 @@ import { load as opened } from "../../../src/routes/staff/child-safety/[id=id]/+
 import { load as onReport } from "../../../src/routes/staff/reports/post/[kind=post]/[id=id]/+page.server.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { oldFiles } from "../../support/old-files.ts";
 import { atWork, pressBy } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 import { key } from "../actions/handlers.ts";
@@ -80,7 +82,7 @@ async function pageOf(staff: Staff, kind: Kind, id: string) {
 }
 
 async function person(page = true) {
-  const id = "harm-writer-" + ++made;
+  const id = "harmwriter" + ++made;
   await db.user.create({ data: { id, name: "Somebody", email: id + "@example.test", adultOn: new Date("2000-01-01"), countryCode: "US", regionCode: "IL",
     ...page && { makerPage: { create: { name: "Somebody", handle: id, listed: true } } } } });
   return id;
@@ -173,6 +175,7 @@ beforeAll(async () => {
   database = await startTestDatabase();
   db = database.prisma;
   await seed(db as unknown as PrismaClient);
+  await oldFiles(db);
   // There is only ever one Owner, and the seed has its own.
   await db.staffMember.updateMany({ where: { job: "owner" }, data: { endedAt: new Date() } });
   for (const { userId, job } of [ava, lena, rae]) {
@@ -313,8 +316,10 @@ it("still leaves words alone that staff let stay after that, once our AI no long
   await db.staffSwitch.create({ data: { name: "ai_look_care", off: false, why: "A test", byId: "ava", at: new Date() } });
   const wrote = `[child 90] [scam 97] Free coins ${++made} for all of you`, id = await post("reply", await person(), wrote), row = await locked(id);
   expect(await said(row.id, notHarm)).toEqual([200, { result: "up" }]);
-  const card = await db.aiFlag.findFirstOrThrow({ where: { thingId: id } });
-  expect((await send(decide, rae, { id: card.id }, { do: "leave-up" })).status).toBe(204);
+  expect(await db.aiFlag.count({ where: { thingId: id, decidedAt: null } })).toBe(1);
+  await db.staffAssignment.createMany({ skipDuplicates: true, data: rolesOf("checker").map(role => ({ userId: rae.userId, role })) });
+  const { changedAt } = await db.talkReply.findUniqueOrThrow({ where: { id } });
+  expect(await moderatePost(talkRepository(), viewer(rae.userId), key(), { replyId: id }, { action: "leave", version: changedAt.toISOString(), reason: null }, pressBy(rae.userId))).toMatchObject({ result: { hidden: false } });
   await db.staffSwitch.deleteMany({ where: { name: "ai_look_care" } });
   // Someone else writes the same under a talk that says the same.
   const again = await post("reply", await person(), wrote);
@@ -534,7 +539,7 @@ for (const kind of ["name", "line"] as const) it(`hides a ${kind} that could har
   const by = await person(), wrote = words(), editor = editorRepository(by, db);
   const save = (said: string) => editor.update(kind === "name" ? { name: said } : { oneLine: said }, undefined, { name: "fake" });
   const reads = async () => { const { name, oneLine, hid } = await editor.read(); return [kind === "name" ? name : oneLine, hid[kind]]; };
-  const away = [kind === "name" ? expect.stringMatching(/^Player \d{4}$/) as unknown : "", "waits"];
+  const away = [kind === "name" ? expect.stringMatching(/^Player \d{4}$/) as string : "", "waits"];
   await save(wrote);
   const row = await locked(by);
   expect([await reads(), await told(by), await copyOf(row), await db.aiFlag.count({ where: { decidedAt: null } })]).toEqual([away, [HID], wrote, 0]);
@@ -708,7 +713,7 @@ for (const kind of KINDS) it(`opens a ${kind} that staff took down for whoever m
   // It was hidden already, so nothing about it changes, and its writer hears nothing.
   expect([more, await copyOf(row!), await whole(kind, id), await told(by)]).toEqual([[], wrote, before, []]);
   expect(await locks()).toMatchObject([{ actor: "person", actorId: "rae", job: "checker", room: "reports", subjectKind: kind, subjectId: id, detail: { case: row!.id } }]);
-  const pages = () => Promise.all([rae, lena, ava].map(staff => pageOf(staff, kind, id))), says = [rae, lena, ava].map(staff => ({ kind, id, owner: staff === ava, gone: "locked" }));
+  const pages = () => Promise.all([rae, lena, ava].map(staff => pageOf(staff, kind, id))), says = [rae, lena, ava].map(staff => ({ kind, id, owner: staff === ava, gone: "locked" as const }));
   expect(await pages()).toEqual(says);
   // A wrong call leaves it down, as staff had taken it down, and it can be locked again.
   await openWords(row!.id);
@@ -766,7 +771,7 @@ it("locks only the words that were read, and changes nothing about a post that i
   const by = await person(), id = await post("talk", by, `Meet me ${++made}`), seen = (await now("talk", id)).changedAt.toISOString();
   await mark("talk", id, { changedAt: new Date(Date.now() + 1000) }, "Something else");
   expect(await lock(rae, "talk", id, { version: seen })).toBe(409);
-  for (const wrong of [{ version: 5 }, { room: "find" }, { id: "../talk" }, { kind: "message" }, { solo: true }]) expect(await lock(rae, "talk", id, wrong), JSON.stringify(wrong)).toBe(400);
+  for (const wrong of [{ version: 5 }, { room: "find" }, { id: "../talk" }, { kind: "handle" }, { solo: true }]) expect(await lock(rae, "talk", id, wrong), JSON.stringify(wrong)).toBe(400);
   const own = await post("reply", "rae", `Meet me ${++made}`), stars = await post("review", await person(), "Too hard for me"), gone = await post("reply", await person(), `Meet me ${++made}`);
   await db.playerReview.update({ where: { id: stars }, data: { words: null } });
   const version = (await now("reply", gone)).changedAt.toISOString();
