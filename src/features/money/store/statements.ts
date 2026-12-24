@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { chicagoDayOf, systemClock, type Clock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
@@ -11,8 +10,9 @@ import { payState, wayFor, type PayState } from "../pay-state.ts";
 import { asksUntil, heldKey, personKey, type HeldAsk, type LineQuestion } from "../questions.ts";
 import { rulesFor } from "../rules.ts";
 import { bySize, type SharesOnMoney } from "../shares.ts";
+import { payCreators } from "./creators.ts";
 import { CUSTODIAN } from "./incoming.ts";
-import { postEntries, postEntry, type LedgerEntry, type LedgerLine, type LedgerTx } from "./ledger.ts";
+import { hashOf, postEntries, postEntry, type LedgerEntry, type LedgerLine, type LedgerTx } from "./ledger.ts";
 import { fansSoFar, poolOf } from "./months.ts";
 import { isPaused, payeesOf, type PersonOwed } from "./payday.ts";
 import { namesOf, sharedWith, sharesOnMoney, splitsOf } from "./shares.ts";
@@ -57,12 +57,6 @@ export async function finalProblem(tx: LedgerTx, month: Month, now: Date): Promi
   return await tx.journalEntry.count({ where: { period: month } }) === check.entries ? null : "moved";
 }
 
-/** The same facts give the same hash, whatever order their keys come in: the database keeps those of a document in an order of its own. */
-const hashOf = (facts: unknown) => createHash("sha256").update(JSON.stringify(facts, (_, part: unknown) => typeof part === "bigint" ? part.toString()
-  : part instanceof Set ? [...part].sort()
-  : part && typeof part === "object" && !Array.isArray(part) ? Object.fromEntries(Object.entries(part).sort(([a], [b]) => a < b ? -1 : 1))
-  : part)).digest("hex");
-
 /** A statement as it was written. It throws `StatementChanged` when it isn't that any more. */
 export function readStatement({ id, document, totalsHash }: { id?: string; document: Prisma.JsonValue; totalsHash: string }): StatementDocument {
   if (hashOf(document) !== totalsHash) throw new StatementChanged(id);
@@ -100,20 +94,33 @@ export async function makeFinal(tx: LedgerTx, month: Month, now: Date): Promise<
   const problem = await finalProblem(tx, month, now);
   if (problem) throw new FinalRefused(problem);
 
-  await shareOutStudios(tx, month, studioTotals(await factsOf(tx, month, await shareMonth(tx, month, now))));
+  const { leftOut, ...shared } = await shareMonth(tx, month, now);
+  const studios = studioTotals(await factsOf(tx, month, shared));
+  await shareOutStudios(tx, month, await payCreators(tx, month, studios, leftOut, now));
 
   const accounts = [`studios:${month}`, `pool:premium:${month}`];
   const left = await tx.journalLine.groupBy({ by: ["account"], where: { account: { in: accounts } }, _sum: { amount: true } });
   const out = await tx.journalLine.aggregate({ where: { account: accounts[0]!, entry: { idempotencyKey: { startsWith: `release:${month}:` } } }, _sum: { amount: true } });
+  // Check each creator separately. One person's missing credit must not cancel another person's missing debit.
+  const mismatch = await tx.$queryRaw<unknown[]>`
+    WITH posted AS (
+      SELECT l."makerUserId" AS who, -sum(l.amount) AS cents FROM "JournalEntry" e JOIN "JournalLine" l ON l."entryId" = e.id
+      WHERE e.period = ${month} AND e."idempotencyKey" LIKE ${`creators:${month}:%`} AND l."makerUserId" IS NOT NULL
+      GROUP BY l."makerUserId"
+    ), written AS (
+      SELECT "creatorUserId" AS who, (document->>'cents')::bigint AS cents FROM "CreatorStatement" WHERE period = ${month}
+    )
+    SELECT 1 FROM posted FULL JOIN written USING (who)
+    WHERE coalesce(posted.cents, 0) <> coalesce(written.cents, 0) LIMIT 1`;
   const all = await sharedOut(tx, month);
-  if (left.some(({ _sum }) => _sum.amount) || Number(out._sum.amount ?? 0n) !== all.cents) throw new MonthDoesNotAddUp(month);
+  if (mismatch.length || left.some(({ _sum }) => _sum.amount) || Number(out._sum.amount ?? 0n) !== all.cents) throw new MonthDoesNotAddUp(month);
   // The last thing, because the database takes no more entries for it from here on.
   await tx.ledgerPeriod.update({ where: { period: month }, data: { state: "final", finalAt: now } });
   return all;
 }
 
 /** Shares the pool, and writes down who got what: the fans' parts, each game with its maker as they are now, and what the next month's pool gets. */
-async function shareMonth(tx: LedgerTx, month: Month, now: Date): Promise<Pick<MonthFacts, "pool" | "fans">> {
+async function shareMonth(tx: LedgerTx, month: Month, now: Date) {
   const pool = await poolOf(tx, month), { fans, games, carryCents } = sharePool(pool);
   const rows = await tx.game.findMany({ where: { id: { in: games.map(({ gameId }) => gameId) } }, select: { id: true, makerUserId: true } });
   const makerOf = new Map(rows.map(({ id, makerUserId }) => [id, makerUserId])), made = games.map(game => ({ ...game, makerUserId: makerOf.get(game.gameId)! }));
@@ -126,7 +133,7 @@ async function shareMonth(tx: LedgerTx, month: Month, now: Date): Promise<Pick<M
   const account = `pool:premium:${month}` as const, shared = pool.poolCents - carryCents;
   await postEntry(tx, { key: `pool:${month}`, period: month, kind: "pool_share", lines: [[account, shared], [`studios:${month}`, -shared]] });
   await postEntry(tx, { key: `carry:${month}`, period: month, kind: "pool_carry", lines: [[account, carryCents], [`pool:premium:${addMonths(month, 1)}`, -carryCents]] });
-  return { pool: made, fans };
+  return { pool: made, fans, leftOut: pool.leftOut };
 }
 
 /** A month's sales and its other lines, by the month they were posted in. */

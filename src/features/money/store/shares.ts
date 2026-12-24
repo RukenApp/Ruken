@@ -123,7 +123,8 @@ export async function splitsOf(makers: readonly string[], db: Reads = prisma(), 
     const lastDay = lastDayOf(user);
     return lastDay ? [{ userId, lastDay }] : [];
   })];
-  return (makerUserId, month, before) => sharesFor(makerUserId, month, versions.filter(({ studioUserId, at }) => studioUserId === makerUserId && (!before || at < before))
+  const byStudio = Map.groupBy(versions, version => version.studioUserId);
+  return (makerUserId, month, before) => sharesFor(makerUserId, month, (byStudio.get(makerUserId) ?? []).filter(({ at }) => !before || at < before)
     .map(({ id, fromPeriod, at, shares }) => ({ id, from: toMonth(fromPeriod), at, shares })), left);
 }
 

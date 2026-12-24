@@ -252,17 +252,17 @@ export const compareMonth = (month: Month, { report, held }: ProviderSays, run: 
 });
 
 /** Whether a payment stood at the end of a month: it was never given back, or that was turned round. Without a month, as it stands now. */
-const stood = (month?: Month) => Prisma.sql`coalesce((SELECT b."kind" = 'reversed' FROM "MoneyBack" b
+export const stood = (month?: Month) => Prisma.sql`coalesce((SELECT b."kind" = 'reversed' FROM "MoneyBack" b
   WHERE b."moneyInId" = m."id" ${month ? Prisma.sql`AND b."period" <= ${month}` : Prisma.empty} ORDER BY b."turn" DESC LIMIT 1), true)`;
 /** The month whose pool a payment reached. One for longer than 31 days reaches none before it is split. */
-const REACHED = Prisma.sql`(CASE WHEN m."laterUntil" IS NULL THEN m."period" ELSE (SELECT e."period" FROM "JournalEntry" e WHERE e."idempotencyKey" = 'later:' || m."sourceId") END)`;
+export const REACHED = Prisma.sql`(CASE WHEN m."laterUntil" IS NULL THEN m."period" ELSE (SELECT e."period" FROM "JournalEntry" e WHERE e."idempotencyKey" = 'later:' || m."sourceId") END)`;
 /** A day of play that a payment covers, from the day it starts to the day it ends. */
-const COVERS = Prisma.sql`c."userId" = d."userId" AND d."day" BETWEEN (c."periodStart" AT TIME ZONE ${CALENDAR_ZONE})::date AND (c."periodEnd" AT TIME ZONE ${CALENDAR_ZONE})::date`;
+export const COVERS = Prisma.sql`c."userId" = d."userId" AND d."day" BETWEEN (c."periodStart" AT TIME ZONE ${CALENDAR_ZONE})::date AND (c."periodEnd" AT TIME ZONE ${CALENDAR_ZONE})::date`;
 /**
  * Not on a game whose maker had left by that day. Of a month that was shared, that is the maker its share names, because Ruken holds
  * the game once they are gone.
  */
-const earns = (month: Month) => Prisma.sql`NOT EXISTS (SELECT 1 FROM "Game" g
+export const earns = (month: Month) => Prisma.sql`NOT EXISTS (SELECT 1 FROM "Game" g
   LEFT JOIN "PoolShare" h ON h."period" = ${month} AND h."kind" = 'play' AND h."gameId" = g."id"
   JOIN "MoneyLeaving" l ON l."userId" = coalesce(h."makerUserId", g."makerUserId") WHERE g."id" = d."gameId" AND l."lastDay" < d."day")`;
 /** A payment in the books by the end of the month that covers a day and stood. */

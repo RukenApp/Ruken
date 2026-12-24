@@ -1,0 +1,162 @@
+import { CALENDAR_ZONE } from "../../../lib/clock.ts";
+import { Prisma } from "../../../lib/server/generated/prisma/client.ts";
+import { addMonths, toMonth, type Month } from "../calendar.ts";
+import { CREATOR_RULES, MOST_POOL_CENTS, creatorStatementOf, shareCreators, type BroughtPlayer, type CreatorShares, type PoolDeal, type TurnedPlayer } from "../creators.ts";
+import { plain, sum, type StudioMonth } from "../month.ts";
+import { postCreatorLines } from "./creator-lines.ts";
+import { dealsOf } from "./creator-pool.ts";
+import { CUSTODIAN } from "./incoming.ts";
+import { hashOf, postEntries, type LedgerEntry, type LedgerLine, type LedgerTx } from "./ledger.ts";
+import { COVERS, earns, REACHED, stood } from "./months.ts";
+import { splitsOf } from "./shares.ts";
+
+const SECONDS = 15 * 60, DAYS = 30;
+
+interface Reached extends BroughtPlayer {
+  period: string;
+  poolCents: number;
+}
+
+/**
+ * Pick one charge per day before adding seconds. Even a charge still waiting for its fee can win. Only after finding the day
+ * that crossed 15 minutes do we ask whether its charge reached the pool. Otherwise a different day or payment could win.
+ * PlayDay has Chicago days, so day one is the day of the tap.
+ */
+function reachedBy(tx: LedgerTx, month: Month, makers: string[]) {
+  return tx.$queryRaw<Reached[]>(Prisma.sql`
+    -- As in seenPosts and harmHides. Decide once per report, even if thousands played through the post.
+    WITH hidden AS MATERIALIZED (
+      SELECT o.id, o.kind, o."creatorUserId" FROM "CreatorReport" r JOIN "CreatorPost" o ON o.id = r."postId"
+      WHERE r.reason = 'child' AND r."closedAt" IS NULL
+        AND NOT EXISTS (SELECT FROM "CreatorReport" b WHERE b."postId" = r."postId" AND b.reason = 'child' AND b."closedAs" <> 'gone')
+        AND (SELECT b."closedAs" FROM "CreatorReport" b WHERE b."userId" = r."userId" AND b.reason = 'child' AND b."closedAs" <> 'gone'
+          ORDER BY b."closedAt" DESC LIMIT 1) IS DISTINCT FROM 'left_up'
+    ), played AS (
+      SELECT b."gameId", b."playerUserId", b."postId", g."makerUserId" AS "studioUserId", p."creatorUserId", p."kind"::text,
+        d."day", d."seconds", paid.*, sum(d."seconds") OVER (PARTITION BY b."gameId", b."playerUserId" ORDER BY d."day") AS total
+      FROM "PlayerBrought" b
+      JOIN "Game" g ON g."id" = b."gameId" AND g."makerUserId" = ANY(${makers})
+      JOIN "CreatorPost" p ON p."id" = b."postId" AND p."gameId" = b."gameId"
+      JOIN "PlayDay" d ON d."userId" = b."playerUserId" AND d."gameId" = b."gameId"
+        AND d."day" >= (SELECT min("at") AT TIME ZONE ${CALENDAR_ZONE} FROM "PlayerBrought")::date
+        AND d."day" >= (b."at" AT TIME ZONE ${CALENDAR_ZONE})::date
+        AND d."day" < (b."at" AT TIME ZONE ${CALENDAR_ZONE})::date + ${DAYS}::int
+        AND d."day" < ${addMonths(month, 1) + "-01"}::date
+      JOIN LATERAL (
+        SELECT m."id" AS "moneyInId", ${REACHED} AS reached,
+          m."makersCents" / CASE WHEN m."laterUntil" IS NULL THEN 1
+            ELSE (m."laterUntil" - (c."periodStart" AT TIME ZONE ${CALENDAR_ZONE})::date + 30) / 31 END AS "poolCents"
+        FROM "MembershipCharge" c LEFT JOIN "MoneyIn" m ON m."kind" = 'membership' AND m."sourceId" = c."id"
+        WHERE ${COVERS} AND ${stood()} AND ${stood(month)}
+          AND NOT EXISTS (SELECT FROM "MembershipRefund" r WHERE r."chargeId" = c."id")
+        ORDER BY c."periodStart", c."id" LIMIT 1
+      ) paid ON true
+      WHERE p."shownAt" IS NOT NULL AND p."why" IS NULL AND p."state" IN ('shown', 'deleted', 'live', 'ended')
+        AND g."makerUserId" NOT IN (p."creatorUserId", b."playerUserId") AND p."creatorUserId" <> b."playerUserId"
+        AND NOT EXISTS (SELECT FROM "PlayerCounted" n WHERE n."gameId" = b."gameId" AND n."playerUserId" = b."playerUserId")
+        AND p.id NOT IN (SELECT id FROM hidden)
+        AND (p.kind <> 'stream' OR p."creatorUserId" NOT IN (SELECT "creatorUserId" FROM hidden WHERE kind = 'stream'))
+        AND NOT EXISTS (SELECT FROM "MoneyLeaving" l WHERE l."userId" = p."creatorUserId" AND l."lastDay" < d."day")
+        AND ${earns(month)}
+    )
+    SELECT "gameId", "playerUserId", "postId", "studioUserId", "creatorUserId", "kind", "moneyInId", "poolCents",
+      greatest(to_char("day", 'YYYY-MM'), reached) AS period
+    FROM played WHERE total >= ${SECONDS} AND total - "seconds" < ${SECONDS} AND reached <= ${month}`);
+}
+
+/** Both limits follow the original payment across games and months, even if a later refund took some cents back. */
+async function paymentsOf(tx: LedgerTx, rows: Reached[]) {
+  const payments = new Map<string, { poolCents: bigint; broughtCents: Map<string, bigint> }>();
+  for (const { moneyInId, poolCents } of rows) payments.set(moneyInId, { poolCents: BigInt(Math.min(poolCents, MOST_POOL_CENTS)), broughtCents: new Map() });
+  if (!payments.size) return payments;
+  const previous = await tx.$queryRaw<{ moneyInId: string; creatorUserId: string; cents: bigint }[]>`
+    SELECT "moneyInId", "creatorUserId", sum("cents") AS cents FROM "PlayerCounted"
+    WHERE "moneyInId" = ANY(${[...payments.keys()]}) GROUP BY "moneyInId", "creatorUserId"`;
+  for (const { moneyInId, creatorUserId, cents } of previous) payments.get(moneyInId)!.broughtCents.set(creatorUserId, cents);
+  return payments;
+}
+
+/** Under the final's ledger lock. A player who had to wait still needs a deal in their own month, and no share in it. */
+async function countPlayers(tx: LedgerTx, month: Month, studios: StudioMonth[], leftOut: ReadonlySet<string>): Promise<CreatorShares> {
+  const versions = await tx.poolVersion.findMany({ where: { fromPeriod: { lte: month }, percent: { gt: 0 }, studioUserId: { not: CUSTODIAN } },
+    select: { studioUserId: true }, distinct: ["studioUserId"] });
+  if (!versions.length) return { players: [], studios: [] };
+  const deal = await dealsOf(versions.map(row => row.studioUserId), tx), deals = new Map<string, PoolDeal>();
+  for (const { studioUserId } of versions) {
+    const current = deal(studioUserId, month);
+    if (current?.percent) deals.set(studioUserId, current);
+  }
+  if (!deals.size) return { players: [], studios: [] };
+  const makers = [...deals.keys()], splits = await splitsOf(makers, tx), shares = new Map<string, Set<string> | null>();
+  const rows = (await reachedBy(tx, month, makers)).filter(({ gameId, studioUserId, period, creatorUserId, playerUserId }) => {
+    if (leftOut.has(gameId)) return false;
+    const key = studioUserId + ":" + period;
+    if (!shares.has(key)) {
+      const own = toMonth(period);
+      shares.set(key, own !== month && !deal(studioUserId, own)?.percent ? null : new Set(splits(studioUserId, own).map(({ userId }) => userId)));
+    }
+    const people = shares.get(key);
+    return people && !people.has(creatorUserId) && !people.has(playerUserId);
+  });
+  const players = rows.map(({ gameId, playerUserId, creatorUserId, studioUserId, postId, kind, moneyInId }) =>
+    ({ gameId, playerUserId, creatorUserId, studioUserId, postId, kind, moneyInId }));
+  return shareCreators({ studios, deals, players, payments: await paymentsOf(tx, rows) });
+}
+
+/** One studio can get money back even in a month when it made nothing, or after its deal ended. */
+export async function payCreators(tx: LedgerTx, month: Month, studios: StudioMonth[], leftOut: ReadonlySet<string>, at: Date): Promise<StudioMonth[]> {
+  const shared = await countPlayers(tx, month, studios, leftOut);
+  // Eleven parameters however many players count. A bind for every field of 50,000 players would exceed the limit.
+  const players = shared.players, countedAt = at.toISOString();
+  if (players.length) await tx.$executeRaw`
+    INSERT INTO "PlayerCounted" ("gameId", "playerUserId", "creatorUserId", "studioUserId", "postId", kind, "moneyInId", period, cents, rules, at)
+    SELECT * FROM unnest(
+      ${players.map(p => p.gameId)}::text[], ${players.map(p => p.playerUserId)}::text[], ${players.map(p => p.creatorUserId)}::text[],
+      ${players.map(p => p.studioUserId)}::text[], ${players.map(p => p.postId)}::text[], ${players.map(p => p.kind)}::text[],
+      ${players.map(p => p.moneyInId)}::text[], ${players.map(() => month)}::text[], ${players.map(p => Number(p.cents))}::int[],
+      ${players.map(() => CREATOR_RULES)}::int[], ${players.map(() => countedAt)}::timestamptz[])`;
+  await postCreatorLines(tx, month, at);
+  // A hold already posted its own entry. Only its studio's statement needs the line.
+  const lines = await tx.creatorLine.findMany({ where: { period: month, kind: { not: "fake_pool" } },
+    select: { studioUserId: true, creatorUserId: true, playerUserId: true, kind: true, cents: true } });
+  if (!shared.players.length && !lines.length) return studios;
+
+  const turns: TurnedPlayer[] = [], moves: { studioUserId: string; creatorUserId: string; cents: bigint }[] = [...shared.players];
+  const back = new Map<string, bigint>();
+  for (const { studioUserId, creatorUserId, playerUserId, kind, cents } of lines) {
+    const amount = kind === "player_again" ? -BigInt(cents) : BigInt(cents);
+    back.set(studioUserId, (back.get(studioUserId) ?? 0n) + amount);
+    if (kind === "player_back" || kind === "player_again") {
+      turns.push({ kind, creatorUserId, playerUserId, cents: BigInt(cents) });
+      moves.push({ studioUserId, creatorUserId, cents: -amount });
+    }
+  }
+  const entries = [...Map.groupBy(moves, row => row.studioUserId)].map(([studio, rows]): LedgerEntry => ({
+    key: `creators:${month}:${studio}`, period: month, kind: "release", lines: [
+      [`studios:${month}`, sum(rows.map(row => row.cents))],
+      ...rows.map(({ creatorUserId, cents }): LedgerLine => [`maker:${creatorUserId}:payable`, -cents]),
+    ],
+  }));
+  if (entries.length) await postEntries(tx, entries);
+
+  const brought = Map.groupBy(shared.players, row => row.creatorUserId), turned = Map.groupBy(turns, row => row.creatorUserId);
+  const people = new Set([...brought.keys(), ...turned.keys()]);
+  if (people.size) await tx.creatorStatement.createMany({ data: [...people].map(creatorUserId => {
+    const document = creatorStatementOf(creatorUserId, month, brought.get(creatorUserId) ?? [], turned.get(creatorUserId));
+    return { creatorUserId, period: month, at, document: document as unknown as Prisma.InputJsonObject, totalsHash: hashOf(document) };
+  }) });
+
+  const months = new Map(studios.map(studio => [studio.makerUserId, studio]));
+  for (const { makerUserId, percent, games, cents } of shared.studios) {
+    if (!cents) continue;
+    const studio = months.get(makerUserId)!;
+    const creators = { percent, games: games.map(game => ({ gameId: game.gameId, madeCents: plain(game.madeCents), cents: plain(game.cents) })) };
+    months.set(makerUserId, { ...studio, lines: [...studio.lines, { key: "creators", cents: -cents, creators }] });
+  }
+  for (const [makerUserId, cents] of back) {
+    if (!cents) continue;
+    const studio = months.get(makerUserId) ?? { makerUserId, lines: [], rules: new Set<number>() };
+    months.set(makerUserId, { ...studio, lines: [...studio.lines, { key: "creators-back", cents }] });
+  }
+  return [...months.values()];
+}

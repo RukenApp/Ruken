@@ -155,6 +155,8 @@ export interface MoneyLine<Cents = bigint> {
   sales?: number;
   seconds?: number;
   fans?: number;
+  /** The creator pool comes off before shares. These are the game's final amounts, even if the deal changes later. */
+  creators?: { percent: number; games: { gameId: string; madeCents: number; cents: number }[] };
   /** Why, on a fix, and the month it puts right. */
   says?: string;
   aboutPeriod?: Month;

@@ -11,6 +11,7 @@ import { isAmount, RUKEN } from "../cash-out.ts";
 import type { Payouts, Way } from "../ports.ts";
 import { shareOut } from "../sums.ts";
 import { CashOutRefused, cashOutStops, cashOutWaits, oddOnes, readyNow, rukenWay, silentOnes, type HeldReady } from "./cash-out.ts";
+import { payWaits } from "./creator-lines.ts";
 import { inLedger, openMonth, postEntry, type LedgerLine, type LedgerTx } from "./ledger.ts";
 import { splitsOf } from "./shares.ts";
 import { markWay } from "./ways.ts";
@@ -66,14 +67,18 @@ export async function lossesOf(tx: LedgerTx, people: readonly string[]): Promise
 
 /**
  * What each person can be paid from final months, below zero when they owe it. Money that is held and money that is on its way have
- * left this account already. Someone who is leaving isn't paid what open months take from them. Nobody at 0 is in it, but for them.
+ * left this account already. A creator waits for players' paid days to end. Someone leaving waits for open months' losses.
+ * Both may be here at zero, and neither wait turns a positive balance into a debt.
  */
-async function owedNow(tx: LedgerTx, only?: readonly string[]): Promise<Map<string, bigint>> {
+async function owedNow(tx: LedgerTx, clock: Clock, only?: readonly string[]): Promise<Map<string, bigint>> {
   const sums = await tx.journalLine.groupBy({ by: ["account"], where: { account: only ? { in: only.map(id => `maker:${id}:payable`) } : PAYABLE }, _sum: { amount: true } });
   const owed = new Map(sums.map(({ account, _sum }) => [account.slice(PAYABLE.startsWith.length, -PAYABLE.endsWith.length), -(_sum.amount ?? 0n)] as const).filter(([, cents]) => cents));
-  const leaving = await tx.moneyLeaving.findMany({ where: { userId: { in: [...owed].filter(([, cents]) => cents > 0n).map(([userId]) => userId) } }, select: { userId: true } });
-  for (const [userId, lost] of await lossesOf(tx, leaving.map(({ userId }) => userId))) {
-    const left = owed.get(userId)! - lost;
+  const people = [...owed].filter(([, cents]) => cents > 0n).map(([userId]) => userId);
+  const leaving = await tx.moneyLeaving.findMany({ where: { userId: { in: people } }, select: { userId: true } });
+  const losses = await lossesOf(tx, leaving.map(({ userId }) => userId));
+  const waits = await payWaits(tx, people, new Date(clock.epochMs()));
+  for (const userId of people) {
+    const left = owed.get(userId)! - (losses.get(userId) ?? 0n) - (waits.get(userId) ?? 0n);
     owed.set(userId, left > 0n ? left : 0n);
   }
   return owed;
@@ -134,11 +139,11 @@ async function peopleWith(tx: LedgerTx, owed: ReadonlyMap<string, bigint>, clock
  */
 export async function peopleOwed(tx: LedgerTx, clock: Clock = systemClock, only?: string): Promise<PersonOwed[]> {
   const ids = only === undefined ? only : [only];
-  return peopleWith(tx, await owedNow(tx, ids), clock, ids);
+  return peopleWith(tx, await owedNow(tx, clock, ids), clock, ids);
 }
 /** The same of each of these people, also of those who are owed nothing. Money and a statement read it, so nobody is told another amount than payday pays. */
 export async function payeesOf(ids: readonly string[], clock: Clock = systemClock, tx: LedgerTx = prisma()): Promise<Map<string, PersonOwed>> {
-  const owed = await owedNow(tx, ids);
+  const owed = await owedNow(tx, clock, ids);
   return new Map((await peopleWith(tx, new Map(ids.map(id => [id, owed.get(id) ?? 0n])), clock, ids)).map(person => [person.userId, person]));
 }
 
