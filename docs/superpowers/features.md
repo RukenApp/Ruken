@@ -691,7 +691,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 
 ### L2b. The kit page and its guide lines
 
-- In `tests/journeys/studio/achievements.pw.ts` › `a maker adds an achievement, sends it for a check, and retires one that is live`, the Achievements room leads to the line for one that is live.
+- L2a's journey goes from the Achievements room to the kit page, and reads the line for an achievement that is live.
 - Every guide line runs with no kit loaded, and with it says what the page says, with a code the server takes: `tests/features/studio/kit-lines.test.ts`.
 - What is copied, one guide at a time, where Back goes, and no achievement, stat or event where no game may have them: the stories of `Studio/Kit`, checked by `tests/stories/studio-kit.pw.ts` and the catalogue. What the server counts, in production too: `tests/features/kit/making.pg.ts`.
 
