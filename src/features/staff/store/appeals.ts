@@ -131,7 +131,10 @@ async function decisionOf(db: Tx, kind: LookKind, id: string, at: Date): Promise
   if (kind === "fan_clip") {
     const thing = postIn(id), row = await postForCase(db, thing, false);
     if (row?.state === "sent_back" && row.sentAt && row.clip?.encodedAt && row.clip.sizes[0] && clipIdOf(thing, row.clip.round) === id) {
-      return { owner: row.creatorUserId, first: [], at: row.sentAt, reason: row.why ?? "", note: null, power: "reports", room: "reports",
+      const flag = await db.aiFlag.findFirst({ where: { kind, thingId: id, decision: "sent_back", decidedById: { not: null } },
+        select: { decidedById: true, decidedAt: true } });
+      return { owner: row.creatorUserId, first: flag?.decidedById ? [flag.decidedById] : [], at: flag?.decidedAt ?? row.sentAt,
+        reason: row.why ?? "", note: null, power: "reports", room: "reports",
         subject: { subjectKind: kind, subjectId: thing }, shown: row.game.name,
         sentBack: { video: `/media/fan/${thing}/${row.clip.round}/${row.clip.sizes[0]}.mp4`, caption: row.clip.says } };
     }
@@ -205,7 +208,7 @@ export async function askAbout(userId: string, kind: AppealKind, thing: string |
     await postForCase(tx, postIn(found.id));
     const current = await decisionOf(tx, kind, found.id, askedAt);
     if (!current?.sentBack || current.owner !== userId) return "missing";
-    return await keepAppeal(tx, { userId, subjectKind: kind, subjectId: found.id, words, firstCallById: null, askedAt }) ? null : "asked";
+    return await keepAppeal(tx, { userId, subjectKind: kind, subjectId: found.id, words, firstCallById: current.first[0] ?? null, askedAt }) ? null : "asked";
   });
   return await keepAppeal(prisma(), { userId, subjectKind: kind, subjectId: found.id, words, firstCallById: found.decision.first[0] ?? null, askedAt }) ? null : "asked";
 }

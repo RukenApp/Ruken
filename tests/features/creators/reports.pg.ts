@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, beforeEach, expect, it as test, setDefaultTimeout } from "bun:test";
-import { lockFanPost, lockReportedPost, returnFanClip, safetyRows } from "../../../src/features/childsafety/childsafety.ts";
+import { lockFanClip, lockFanPost, lockReportedPost, returnFanClip, safetyRows } from "../../../src/features/childsafety/childsafety.ts";
 import { POST as askAgain } from "../../../src/routes/api/appeals/+server.ts";
 import { POST as answerFlag } from "../../../src/routes/api/staff/held/[id=id]/+server.ts";
 import { answerHeldClip, clipIdOf, heldClips, ownClipPage, PERSON_WHY, sweepCreators, answerReport, creatorCase, creatorCases, deletePost, letChannelOn, reportPost, seenPosts, type PostReport } from "../../../src/features/creators/creators.ts";
 import { restOfFanLook } from "../../../src/features/looks/looks.ts";
 import { reportsWaiting } from "../../../src/features/staff/store/desk.ts";
+import { waitingCounts } from "../../../src/features/staff/repository.ts";
 import { answerAppeal, appealState, askAbout, openAppeals } from "../../../src/features/staff/store/appeals.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { AppRoot } from "../../../src/lib/server/root.ts";
@@ -98,8 +99,10 @@ it("reconsiders all pending harm reports on each answer, independently for each 
   expect(await see(d)).toBeDefined();
   clock.advance(100);
   await down(b);
+  expect(await db.creatorNotice.findFirst({ where: { postId: b, kind: "taken_down" } })).toMatchObject({ gameId: "game" });
   expect(await see(d)).toBeUndefined();
   await back(b);
+  expect(await db.creatorNotice.findFirst({ where: { postId: b, kind: "shown" } })).toMatchObject({ gameId: "game" });
   expect(await see(d)).toBeDefined();
   expect(await see(c)).toBeUndefined();
 });
@@ -116,19 +119,30 @@ it("answers only a waiting upload in Held, never one's own, with one winner and 
   expect(await see(post)).toBeUndefined();
   expect((await seenPosts(preview, "reports", [post])).get(post)?.files).toBe("asked");
   const own = await atWork(db, "creator", "owner"), a = await atWork(db, "checker", "checker"), b = await atWork(db, "second", "checker");
-  const send = (staff: typeof a, state = "waiting", reason?: string) => answerFlag({ params: { id }, url: new URL(origin),
+  const send = (staff: typeof a, fields: Record<string, unknown> = {}) => answerFlag({ params: { id }, url: new URL(origin),
     locals: { staff, root, viewer: { userId: staff.userId, ageBand: "adult" } },
     request: new Request(origin, { method: "POST", headers: { origin, "content-type": "application/json" },
-      body: JSON.stringify({ do: reason ? "send-back" : "show-clip", state, reason }) }) } as never);
+      body: JSON.stringify({ do: "show-clip", state: "waiting", ...fields }) }) } as never);
   expect((await send(own)).status).toBe(404);
-  expect((await send(a, "shown")).status).toBe(400);
-  expect((await send(a, "waiting", "other")).status).toBe(400);
-  const answers = await Promise.all([send(a), send(b, "waiting", "music")]);
+  expect((await send(a, { state: "shown" })).status).toBe(400);
+  expect((await send(a, { do: "send-back", reason: "other" })).status).toBe(400);
+  expect((await send(a, { reason: "music" })).status).toBe(400);
+  expect((await send(a, { unknown: true })).status).toBe(400);
+  expect((await send(a, { do: "send-back", reason: "music", unknown: true })).status).toBe(400);
+  const answers = await Promise.all([send(a), send(b, { do: "send-back", reason: "music" })]);
   expect(answers.map(r => r.status).sort()).toEqual([204, 409]);
   for (const r of answers) expect(r.headers.get("cache-control")).toBe("private, no-store");
   expect(await heldClips()).toEqual([]);
   expect(await db.creatorNotice.count({ where: { postId: post } })).toBe(1);
   expect(await db.creatorPost.findUniqueOrThrow({ where: { id: post } })).toMatchObject(answers[0]!.ok ? { state: "shown" } : { state: "sent_back", why: "music" });
+});
+
+it("removes a locked upload from Held and its desk count", async () => {
+  const { post, id } = await heldClip(), before = (await waitingCounts()).held;
+  expect(await lockFanClip(clipIdOf(post, 1), "creator", { aiCallId: null }, now())).toMatchObject({ result: "done" });
+  expect(await db.aiFlag.findUniqueOrThrow({ where: { id } })).toMatchObject({ decision: "locked", decidedAt: now() });
+  expect(await heldClips()).toEqual([]);
+  expect((await waitingCounts()).held).toBe(before - 1);
 });
 
 it("publishes the held round once and ignores deleted clips", async () => {
@@ -150,6 +164,20 @@ it("accepts each drawn reason and closes staff access until an appeal", async ()
   }
 });
 
+it("requires another checker to answer an appeal about a clip sent back in Held", async () => {
+  const { post, id } = await heldClip(), subjectId = clipIdOf(post, 1);
+  const staff = await atWork(db, "checker", "checker"), other = await atWork(db, "second", "checker");
+  expect(await answerHeldClip(id, { by: checker, why: "music" }, now())).toBe("done");
+  expect(await askAbout("creator", "fan_clip", subjectId, "My song")).toBeNull();
+  const ask = await db.appeal.findFirstOrThrow({ where: { subjectId } });
+  expect(ask.firstCallById).toBe("checker");
+  const [row] = await openAppeals(["fan_clip"], { id: "second", owner: false });
+  expect(row?.decision).toMatchObject({ first: ["checker"], at: now() });
+  const change = { change: true, why: "Original song", phoneKey: new Uint8Array(32) };
+  expect(await answerAppeal(ask.id, { staff, press: checker }, change)).toBe("missing");
+  expect(await answerAppeal(ask.id, { staff: other, press: pressBy("second") }, change)).toBeNull();
+});
+
 it("sends back after exactly three days even with gates shut and refuses a late yes", async () => {
   const { post, id } = await heldClip();
   clock.advance(3 * 86_400_000 - 1);
@@ -161,6 +189,10 @@ it("sends back after exactly three days even with gates shut and refuses a late 
   await sweepCreators(root, clock);
   expect(await db.creatorPost.findUniqueOrThrow({ where: { id: post } })).toMatchObject({ state: "sent_back", why: "unsure" });
   expect(await db.creatorNotice.findMany({ where: { postId: post } })).toMatchObject([{ kind: "sent_back", why: "unsure" }]);
+  const subjectId = clipIdOf(post, 1);
+  expect(await askAbout("creator", "fan_clip", subjectId, "My clip")).toBeNull();
+  expect((await db.appeal.findFirstOrThrow({ where: { subjectId } })).firstCallById).toBeNull();
+  expect(await openAppeals(["fan_clip"], { id: "checker", owner: false })).toMatchObject([{ decision: { first: [] } }]);
 });
 
 it("lets a non-author grant a sent-back appeal, then accepts a separate takedown appeal", async () => {

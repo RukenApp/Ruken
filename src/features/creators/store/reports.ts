@@ -70,7 +70,7 @@ export async function putBack(tx: Tx, postId: string, downAt: Date, now: Date) {
     state: post.kind === "clip" ? "shown" : "ended", why: null, downAt: null, downById: null,
   } });
   await tx.creatorReport.updateMany({ where: { postId, closedAt: downAt, closedAs: "taken_down" }, data: { closedAs: "left_up" } });
-  if (post.kind === "clip") await tellCreator(tx, post.creatorUserId, { kind: "shown", postId }, now);
+  if (post.kind === "clip") await tellCreator(tx, post.creatorUserId, { kind: "shown", postId, gameId: post.gameId }, now);
   return true;
 }
 
@@ -94,7 +94,7 @@ export function answerReport(by: Decider, postId: string, answer: ReportAnswer, 
     } else {
       if (why) {
         await tx.creatorPost.update({ where: { id: postId }, data: { state: "taken_down", why, downById: by.actorId, downAt: at } });
-        await tellCreator(tx, userId, { kind: "taken_down", why, postId }, at);
+        await tellCreator(tx, userId, { kind: "taken_down", why, postId, gameId: post.gameId }, at);
         if (post.kind === "stream") {
           await tx.liveStream.updateMany({ where: { postId, endedAt: null }, data: { endedAt: at } });
           if (!await stopped(tx, postId)) {

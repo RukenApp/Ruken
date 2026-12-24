@@ -14,16 +14,29 @@
   import ReviewClip from "./ReviewClip.svelte";
   import type { HeldClip } from "./rooms/held.browser.ts";
 
-  let { clip, sample }: { clip: HeldClip; sample?: "back" } = $props();
+  let { clip, pickingClip = $bindable() }: { clip: HeldClip; pickingClip: string | undefined } = $props();
   const { locale } = getWords(), { heldClip: w, report } = pickCreatorDeskWords(locale), staff = pickStaffWords(locale);
   const title = $derived(report.title.clip(clip.game));
-  let clear = $state(untrack(() => !!sample)), picking = $state(untrack(() => !!sample));
+  const picking = $derived(pickingClip === clip.id);
+  let clear = $state(untrack(() => picking));
+  let opener: HTMLElement | null = null;
   let busy = $state(false), done = $state(false), line = $state(""), news = $state<HTMLElement>();
+
+  function pick(event: MouseEvent) {
+    opener = event.currentTarget as HTMLElement;
+    pickingClip = clip.id;
+  }
+
+  async function close() {
+    pickingClip = undefined;
+    await tick();
+    giveFocus(opener);
+  }
 
   async function answer(reason?: string) {
     if (busy || done) return;
     busy = true;
-    picking = false;
+    pickingClip = undefined;
     try {
       const body = { state: "waiting", do: reason ? "send-back" : "show-clip", reason };
       const { status } = await send("/api/staff/held/" + clip.id, { method: "POST", body },
@@ -42,19 +55,19 @@
     {#if line}<p role="status" tabindex="-1" bind:this={news}>{line}</p>{/if}
     {#if !done}
       <div class="pair">
-        <div><ReviewClip {title} video={clip.video} caption={clip.caption} poster={clip.poster} bind:clear /></div>
+        <div><ReviewClip {title} video={clip.video} caption={clip.caption} poster={clip.poster} active={!picking} bind:clear /></div>
         <div>
           <p>{w.by(clip.name)}</p>
           <p>{report.unsure}</p>
           <Button wide state={busy || !clear ? "disabled" : "rest"} onclick={() => answer()}>{w.show}</Button>
-          <Button wide variant="plain" state={busy || !clear ? "disabled" : "rest"} onclick={() => picking = true}>{w.back}</Button>
+          <Button wide variant="plain" state={busy || !clear ? "disabled" : "rest"} onclick={pick}>{w.back}</Button>
         </div>
       </div>
     {/if}
   </Tile>
 </article>
 {#if picking}
-  <Card open look="solid" scrolls title={w.back} onclose={() => picking = false}>
+  <Card open look="solid" scrolls title={w.back} onclose={close}>
     {#each Object.entries(w.why) as [key, label] (key)}
       <Row title={label} line={report.why[key as keyof typeof w.why].hint} onclick={() => answer(key)} />
     {/each}

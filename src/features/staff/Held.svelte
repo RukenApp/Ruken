@@ -43,6 +43,7 @@
   const start = untrack(() => ({ view, sample }));
   /** The posts that wait, over the pictures and links. */
   let top = $state.raw<Pick<HeldQueue, "care" | "posts" | "flagged" | "clips">>(start.view);
+  let pickingClip = $state(start.sample?.clip ? start.view.clips?.[0]?.id : undefined);
   const flags = $derived(top.flagged.posts.length + top.flagged.labels.length + top.flagged.floods.length), onTop = $derived((top.clips?.length ?? 0) + top.care.cards.length + top.posts.length + flags > 0);
   /** A post that is taken down or locked asks first, on a card over the whole page, and is answered here. */
   let postAsk = $state.raw<{ about: PostAsk; answer: (reason: string | null) => void } | undefined>(start.sample?.post && { about: start.sample.post, answer: () => {} });
@@ -170,13 +171,13 @@
   }
 </script>
 
-<StaffPage title={w.title} room="held" back="/staff/desk" phase={phase === "empty" && onTop ? "ready" : phase} {onback} blocked={!!ask || !!postAsk}>
+<StaffPage title={w.title} room="held" back="/staff/desk" phase={phase === "empty" && onTop ? "ready" : phase} {onback} blocked={!!ask || !!postAsk || !!pickingClip}>
   <Chips label={w.title} chips={shows} bind:value={() => [show], ([value]) => { if (value) show = value; }} onpick={() => load()} />
   <div class="list" tabindex="-1" bind:this={list} onfocusin={clearOfBar} style:--bar-height={cards.length ? `${barHeight / 16}rem` : undefined}>
     {#if phase !== "loading" && phase !== "failed"}
       {#if top.care.cards.length}<CareCards care={top.care} {now} owner={view.owner} locks={view.locks} {onask} />{/if}
       {#if top.posts.length}<HiddenPosts posts={top.posts} {now} owner={view.owner} locks={view.locks} {onask} />{/if}
-      {#each top.clips ?? [] as clip (clip.id)}<HeldClip {clip} sample={start.sample?.clip} />{/each}
+      {#each top.clips ?? [] as clip (clip.id)}<HeldClip {clip} bind:pickingClip />{/each}
       {#if flags}<FlaggedPosts flagged={top.flagged} {now} owner={view.owner} locks={view.locks} {onask} />{/if}
     {/if}
     {#if phase === "loading"}<Skeleton />

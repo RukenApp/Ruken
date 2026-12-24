@@ -110,7 +110,7 @@
             {#if row.note}<dt>{w.noted}</dt><dd>{row.note}</dd>{/if}
             {#if about}<dt>{w.was}</dt><dd>{about}</dd>{/if}
           </dl>
-          <p class="hint">{#if !row.sentBack}{w.first(firsts(row), dayOf(row.first.at, locale))} · {/if}{waited(row.at, view.now, locale)}</p>
+          <p class="hint">{#if row.first.names.length}{w.first(firsts(row), dayOf(row.first.at, locale))} · {/if}{waited(row.at, view.now, locale)}</p>
           {#if row.seat === "first"}<p class="hint">{w.yours}</p>
           {:else}
             {#if row.first.names.length}<p class="hint">{row.seat === "alone" ? w.solo : w.last(firsts(row))}</p>{/if}

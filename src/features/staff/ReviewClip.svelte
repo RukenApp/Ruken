@@ -5,15 +5,15 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickCreatorDeskWords } from "../../lib/words/creatordesk/index.ts";
 
-  let { video, caption, title, poster, clear = $bindable(false) }: {
-    video: string; caption: string | null; title: string; poster?: string; clear?: boolean;
+  let { video, caption, title, poster, active = true, clear = $bindable(false) }: {
+    video: string; caption: string | null; title: string; poster?: string; active?: boolean; clear?: boolean;
   } = $props();
   const { report: w } = pickCreatorDeskWords(getWords().locale);
 </script>
 
 <div class="media" data-state={clear ? "playing" : "blurred"}>
   {#if clear}
-    <ClipPlayer active contained controls fixedWide solidSound wide={video} label={title} />
+    <ClipPlayer {active} contained controls fixedWide solidSound wide={video} label={title} />
   {:else}<img src={poster ?? video.replace(/\d+\.mp4$/, "poster.jpg")} alt="" />{/if}
 </div>
 {#if clear}<p>{caption ?? ""}</p>{:else}<p>{w.blurred}</p>{/if}

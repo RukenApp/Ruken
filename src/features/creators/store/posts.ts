@@ -269,6 +269,8 @@ export async function toLock(tx: Tx, post: HeldPost, now: Date) {
   await tx.creatorPost.update({ where: { id: postId }, data: { state: "locked", lockedAt: now } });
   if (post.kind === "clip") {
     await tx.fanClip.update({ where: { postId }, data: { encodedAt: null } });
+    if (post.clip) await tx.aiFlag.updateMany({ where: { kind: "fan_clip", thingId: clipIdOf(postId, post.clip.round), decidedAt: null },
+      data: { decision: "locked", decidedAt: now } });
   } else {
     await tx.liveStream.updateMany({ where: { postId, endedAt: null }, data: { endedAt: now } });
     if (!await tx.streamsStopped.count({ where: { postId, endedAt: null } }))

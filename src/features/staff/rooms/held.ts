@@ -93,9 +93,10 @@ async function decidePost(access: Access, id: string, call: LabelCall, files: Fi
 }
 
 /** One decision on one thing, or its lock. The owning feature commits the change, its record and its notice together. */
-export const decideHeld: PressRun = async (access, { do: action, reason: said, state }, { params, locals }) => {
+export const decideHeld: PressRun = async (access, { do: action, reason: said, state, ...extra }, { params, locals }) => {
   const { userId } = access, id = params.id ?? "", { files } = locals.root;
   if (action === "show-clip" || action === "send-back") {
+    if (Object.keys(extra).length || action === "show-clip" && said !== undefined && said !== "") return empty(400);
     const why = action === "send-back" ? PERSON_WHY.find(one => one === said) : null;
     if (state !== "waiting" || why === undefined) return empty(400);
     const limit = await heldRows().limit(userId);
