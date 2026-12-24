@@ -43,6 +43,8 @@
   let picked = $state(start.view.rows.slice(0, start.sample?.picked ?? 0).map(({ id }) => id));
   let ask = $state.raw<Ask | undefined>(start.sample?.ask && { go: start.sample.ask, rows: start.view.rows.slice(0, start.sample.picked || 1), bar: !!start.sample.picked });
   let results = $state<Record<string, Result>>(Object.fromEntries((start.sample?.results ?? []).map((result, i) => [start.view.rows[i]!.id, result])));
+  /** The pictures that were opened here. Nobody can say that one they never saw is fine. */
+  let seen = $state<string[]>([]);
   let sending = $state<string[]>([]), going = $state.raw<Omit<Ask, "rows"> | undefined>();
   let toast = $state.raw<{ message: string; kind: "plain" | "note" | "failed"; retry?: () => void } | undefined>(start.sample?.said ? { message: start.sample.said, kind: "plain" } : undefined);
   let list: HTMLElement | undefined = $state(), barHeight = $state(0);
@@ -162,9 +164,9 @@
       <p class="line">{w.line}</p>
       <div class="cards">
         {#each rows as row, i (row.id)}
-          <HeldCard {row} {now} picked={picked.includes(row.id)} clear={start.sample?.clear && !i} gone={results[row.id] === "gone"} harm={harmOf(row)} note={notes[results[row.id] ?? "done"]}
+          <HeldCard {row} {now} picked={picked.includes(row.id)} seen={seen.includes(row.id)} clear={start.sample?.clear && !i} gone={results[row.id] === "gone"} harm={harmOf(row)} note={notes[results[row.id] ?? "done"]}
             press={sending.includes(row.id) ? "busy" : sending.length ? "disabled" : "rest"} going={going?.bar ? undefined : going?.go}
-            onpick={() => picked = picked.includes(row.id) ? picked.filter(id => id !== row.id) : [...picked, row.id]}
+            onseen={() => { if (!seen.includes(row.id)) seen.push(row.id); }} onpick={() => picked = picked.includes(row.id) ? picked.filter(id => id !== row.id) : [...picked, row.id]}
             onshow={event => { if (row.own) return open(event, "show", [row]); press(event); decide("show", [row]); }} onkeep={event => open(event, "keep-out", [row])} onlock={event => open(event, "lock", [row])} />
         {/each}
       </div>
@@ -175,7 +177,7 @@
     <div class="bar" bind:offsetHeight={barHeight}>
       <b role="status">{queue.picked(cards.length)}</b>
       <Button variant="plain" state={barState()} onclick={() => picked = []}>{shell.clear}</Button>
-      <Button variant="quiet" state={barState("show")} busyWord={shell.saving} onclick={event => open(event, "show", cards, true)}>{w.showAll}</Button>
+      <Button variant="quiet" state={cards.some(({ id, picture }) => picture && !seen.includes(id)) ? "disabled" : barState("show")} busyWord={shell.saving} onclick={event => open(event, "show", cards, true)}>{w.showAll}</Button>
       <Button state={barState("keep-out")} busyWord={shell.saving} onclick={event => open(event, "keep-out", cards, true)}>{w.keepAll}</Button>
     </div>
   {/if}

@@ -227,6 +227,18 @@ it("shows everyone's lines to those who may see the record, and only their own t
   expect((await open(dana, "owner")).view!.happened.map(({ action }) => action)).not.toContain("account.open");
 });
 
+it("reads what happened again after a press, with the new line first, and writes no look for it", async () => {
+  const { GET } = await import("../../../src/routes/api/staff/accounts/[id=id]/happened/+server.ts");
+  const read = async (job: Job) => (await inside(() => GET(event(job, dana)))).json() as Promise<AccountView["happened"]>;
+  expect((await press("notes", { account: dana, words: "Asked about a refund." })).status).toBe(200);
+  const looks = (await lines("account.open")).length, happened = await read("help");
+  expect(happened[0]).toMatchObject({ action: "account.note", by: "Kai" });
+  expect(await lines("account.open")).toHaveLength(looks);
+  expect((await open()).view!.happened).toEqual(happened);
+  // Only their own lines for someone who can't see the record.
+  expect([(await read("help")).some(({ action }) => action === "account.strike"), (await read("lead")).some(({ action }) => action === "account.strike")]).toEqual([false, true]);
+});
+
 it("says when it is your own account, and sends a Checker to the games and reports they decide", async () => {
   expect((await open(staffer)).view).toMatchObject({ own: true, solo: false, page: null, games: [] });
   await db.game.update({ where: { id: "game" }, data: { state: "thrown_away" } });

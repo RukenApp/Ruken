@@ -9,7 +9,7 @@
   import SignInAskCard from "../lib/ui/SignInAskCard.svelte";
   import Stage from "./Stage.svelte";
   import wide from "./clips/wide.mp4";
-  import tall from "./clips/tall.mp4";
+  import tall from "./clips/ladder/tall/240.mp4";
 
   let { tab = "fresh", end = false, failed = false, cue = false, card }: {
     tab?: "fresh" | "followed" | "your-turn";

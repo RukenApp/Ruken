@@ -1,6 +1,7 @@
 import { WAIT_BUDGET_MS } from "../../../lib/machines/budget.ts";
 import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import { send } from "../../actions/actions.browser.ts";
+import type { AiLane } from "../../record/record.browser.ts";
 import type { Room } from "../jobs.ts";
 import type { RefundAsk, SwitchAsk } from "./asks.browser.ts";
 import type { Looks } from "./owner.browser.ts";
@@ -17,8 +18,8 @@ export interface DeskView {
   rest: "off" | "limit" | null;
   /** The Owner is away, as the person looking has to know it: it is them, they cover, or they ask who does. */
   away: { who: "own" | "cover" | "other"; owner: string; until: string; cover: string | null } | null;
-  /** What only the Owner is told: every staff sign-in of the last day, who got locked out, and who looks at a lot of personal details. */
-  watch: { signIns: { name: string | null; at: string[] }[]; locked: { name: string | null; at: string }[]; looks: Looks[] } | null;
+  /** What only the Owner is told: every staff sign-in of the last day, who got locked out, who looks at a lot of personal details, and which AI work stopped itself. */
+  watch: { stopped: AiLane[]; signIns: { name: string | null; at: string[] }[]; locked: { name: string | null; at: string }[]; looks: Looks[] } | null;
   /** Nobody else on staff is an Owner or a Lead. */
   solo: boolean;
 }

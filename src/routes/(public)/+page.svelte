@@ -12,4 +12,4 @@
 </script>
 
 <PageHead title={w.title} description={w.description} path="/" image={data.pick?.clip.poster} facts={homeFacts} />
-<Home pick={data.pick} games={data.games} choose={resolve("/(public)/how-we-choose")} makers={resolve("/(public)/for-makers")} />
+<Home signedIn={data.signedIn === true} pick={data.pick} games={data.games} choose={resolve("/(public)/how-we-choose")} makers={resolve("/(public)/for-makers")} />

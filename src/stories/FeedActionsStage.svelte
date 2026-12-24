@@ -7,7 +7,7 @@
   import { pickSendWords } from "../lib/words/sends/index.ts";
   import { pickActionWords } from "../lib/words/actions/index.ts";
   import wide from "./clips/wide.mp4";
-  import tall from "./clips/tall.mp4";
+  import tall from "./clips/ladder/tall/240.mp4";
 
   let { view }: { view: "inbox" | "turn" | "turn-empty" | "turn-out" | "turn-taste" | "turn-removed" | "turn-removing" | "turn-failed" | "dot" | "followed" | "empty" | "end" | "out" | "unfollowed" | "soon" | "wished" | "tapped" |
     "nosave" | "taste" | "less" | "report" | "thanks" } = $props();

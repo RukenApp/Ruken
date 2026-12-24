@@ -1,6 +1,7 @@
 import { systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
+import { whole } from "../../../lib/whole.ts";
 import { appendRecord, type NewLine } from "../../record/record.ts";
 import { stillOnStaff, type Presser } from "./access.ts";
 
@@ -26,8 +27,8 @@ export async function gamesOf(lines: Subject[]): Promise<Map<string, string>> {
   return new Map([
     ...games.map(({ id, name }) => [id, name] as const),
     ...[...reviews, ...talks].map(({ id, game }) => [id, game.name] as const),
-    ...replies.map(({ id, talk }) => [id, talk.game.name] as const),
-    ...messages.map(({ id, thread }) => [id, thread.game.name] as const),
+    ...replies.filter(row => whole(row, "talk")).map(({ id, talk }) => [id, talk.game.name] as const),
+    ...messages.filter(row => whole(row, "thread")).map(({ id, thread }) => [id, thread.game.name] as const),
     ...listings.map(({ listingId, game }) => [listingId, game.name] as const),
   ]);
 }

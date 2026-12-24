@@ -1,4 +1,5 @@
 import { expect, it } from "bun:test";
+import { readFileSync } from "node:fs";
 import pg from "pg";
 import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
 import type { PrismaClient } from "../../../src/lib/server/db.ts";
@@ -9,7 +10,7 @@ import { startTestDatabase } from "./database.ts";
 const at = new Date("2026-12-01T12:00:00Z");
 const later = new Date("2027-12-01T12:00:00Z");
 const personal = ["StaffMember", "StaffTick", "StaffCodeApp", "StaffSession", "AccountStrike", "AccountHold", "PageTakedown",
-  "MediaCheck", "Appeal", "ModerationNotice", "StaffAway", "StaffPractice"];
+  "MediaCheck", "Appeal", "ModerationNotice", "StaffAway", "StaffPractice", "AiLook", "AiFlag"];
 const kept = ["BannedPhone", "StaffRecord", "AiCall", "StaffNote", "StaffAsk", "StaffLookOver"];
 const objectKeys = (id: string) => [`photos/${id}-held.jpg`, `pages/banners/${id}-checking.jpg`, `photos/${id}-refused.jpg`];
 
@@ -37,6 +38,9 @@ async function personalRows(prisma: PrismaClient, userId: string) {
   await prisma.moderationNotice.create({ data: { userId, kind: "strike", reason: "scam", at } });
   await prisma.staffAway.create({ data: { userId, fromAt: at, until: later, coverId: userId === "member" ? "other" : "member" } });
   await prisma.staffPractice.create({ data: { userId, caseRef: "one", call: "let_in", teamCall: "let_in", at } });
+  const look = { kind: "name", thingId: userId, personId: userId, said: "f".repeat(64), at };
+  await prisma.aiLook.create({ data: { ...look, state: "done", dueAt: at, doneAt: at, scores: { hateful: 96 } } });
+  await prisma.aiFlag.create({ data: { ...look, reason: "hateful", wouldHide: true, hid: true, kept: "The name we hid" } });
 }
 
 /** The rows that name the person by id only, as the one who acted and as the one it was about. */
@@ -86,7 +90,7 @@ it("purges a person's staff and moderation rows, and keeps the ban, the record a
       for (const table of tables) found[table] = (await all(table)).filter(mine);
       return found;
     };
-    const others = () => rowsOf(personal, row => [row.userId, row.ownerId, row.pageUserId].includes("other"));
+    const others = () => rowsOf(personal, row => [row.userId, row.ownerId, row.pageUserId, row.personId].includes("other"));
     const lasting = () => rowsOf(kept, () => true);
     const othersBefore = await others();
     const lastingBefore = await lasting();
@@ -144,11 +148,12 @@ async function dueMember() {
     await prisma.pageTakedown.count({ where: { pageUserId: id } }), await prisma.mediaCheck.count({ where: { ownerId: id } }),
     await prisma.appeal.count({ where: { userId: id } }), await prisma.moderationNotice.count({ where: { userId: id } }),
     await prisma.staffAway.count({ where: { userId: id } }), await prisma.staffPractice.count({ where: { userId: id } }),
+    await prisma.aiLook.count({ where: { personId: id } }), await prisma.aiFlag.count({ where: { personId: id } }),
   ];
   const left = async (id: string) => (await Promise.all(objectKeys(id).map(key => files.head(key)))).filter(Boolean).length;
   return { prisma, files, deps, counts, left, stop };
 }
-const everyRow = [1, 1, 1, 1, 1, 1, 1, 4, 1, 1, 1, 1];
+const everyRow = [1, 1, 1, 1, 1, 1, 1, 4, 1, 1, 1, 1, 1, 1];
 
 it("keeps every row when a file delete fails, and the next run finishes", async () => {
   const { prisma, files, deps, counts, left, stop } = await dueMember();
@@ -198,4 +203,21 @@ it("lets one of two runs at once finish the account", async () => {
   } finally {
     await stop();
   }
+}, 60_000);
+
+it("clears what an older version left of accounts it deleted, by the step in rollback.md, and nothing of anyone else", async () => {
+  const { prisma, stop } = await dueMember();
+  try {
+    const step = readFileSync("docs/superpowers/rollback.md", "utf8").match(/#### Accounts deleted while an older version ran[^#]*?```sql\n([^`]+)```/)![1]!;
+    const left = async () => [(await prisma.aiFlag.findMany()).map(({ personId }) => personId).sort(), (await prisma.aiLook.findMany()).map(({ personId }) => personId).sort()];
+    const everyone = await left();
+    expect(everyone[0]).toContain("member");
+    const run = async () => { for (const statement of step.split(";").filter(text => text.trim())) await prisma.$executeRawUnsafe(statement); };
+    await run();
+    expect(await left()).toEqual(everyone);
+    await prisma.user.update({ where: { id: "member" }, data: { status: "deleted" } });
+    await run();
+    await run();
+    expect(await left()).toEqual(everyone.map(ids => ids.filter(id => id !== "member")));
+  } finally { await stop(); }
 }, 60_000);

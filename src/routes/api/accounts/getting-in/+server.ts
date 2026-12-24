@@ -25,6 +25,11 @@ export const POST: RequestHandler = async ({ locals, request, cookies, url, getC
       return reply(result.status === "invalid" ? "badaddr" : result.status, { suggestions: result.suggestions });
     }
     const saved = await accounts.savePlace(viewer.userId, country, region);
+    if (saved === "removed") {
+      const { secure, sessionCookieName } = cookiePolicy(root.auth.baseURL);
+      cookies.delete(sessionCookieName, { path: "/", httpOnly: true, sameSite: "lax", secure });
+      return reply("too-young", { removed: true });
+    }
     return reply(saved, { adult: viewer.ageBand === "adult" });
   }
   const phone = field("phone");
@@ -40,7 +45,7 @@ export const POST: RequestHandler = async ({ locals, request, cookies, url, getC
     if (result === "sent") cookies.set(browserKey, browser, {
       path: "/", httpOnly: true, sameSite: "lax", secure: cookiePolicy(url.origin).secure, maxAge: PENDING_MS / 1000,
     });
-    const states = { closed: "country-closed", "no-region": "failed", "too-young": "too-young", invalid: "nobday", "bad-phone": "badphone",
+    const states = { closed: "country-closed", "no-region": "noprovince", "too-young": "too-young", invalid: "nobday", "bad-phone": "badphone",
       "too-many": "many", "not-sent": "failed", sent: "sent", taken: "taken" };
     return reply(states[result]);
   }

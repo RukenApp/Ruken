@@ -22,14 +22,14 @@ test("the owner sets away mode", async ({ page }, info) => {
         await pageHasSettled(page);
         await checkPage(page);
         await room.getByRole("button", { name: "I'm away", exact: true }).click();
-        await card.getByRole("button", { name: "Turn away on" }).click();
-        await expect(card.getByRole("alert")).toHaveText("Tap the first day, then the day you're back.");
+        await expect(card.getByRole("button", { name: "Start my time away" })).toBeDisabled();
+        await expect(card.getByRole("status")).toHaveText("Tap the first day, then the day you're back.");
         await card.getByRole("group", { name: "I'm away" }).locator("button:enabled").first().click();
         await card.getByRole("button", { name: "Month after" }).click();
         await card.getByRole("group", { name: "I'm away" }).locator("button:enabled").first().click();
         await card.getByRole("radio", { name }).first().click();
         await checkPage(page);
-        await card.getByRole("button", { name: "Turn away on" }).click();
+        await card.getByRole("button", { name: "Start my time away" }).click();
         await expect(card).toHaveCount(0);
         await expect(page.locator(".toast")).toContainText("Away is on. It shows on the Desk.");
         await expect(room.locator('[data-away="on"]')).toContainText(`${name} covers`);

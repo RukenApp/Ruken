@@ -66,6 +66,7 @@ stateDiagram-v2
   signUp --> code: Text me the code (#code)
   code --> name: right code (#name)
   name --> about: Next (#about)
+  about --> tooYoung: a new account, too young for its first place (#young)
   about --> back: 18 or older, Done
   about --> parent: under 18, Next (#parent)
   parent --> parentSent: Text my parent (#parentsent)
@@ -81,10 +82,10 @@ Each card is a Form machine. Its drawn reasons:
 | Card | Hash | Reasons it can say no |
 |---|---|---|
 | Sign in | `#signin` (.blank .typing .sending) | phone too short (`.badphone`), no account with this number (`.nophone`), wrong password (`.wrongpw`), too many wrong tries (`.locked`, offers a texted code), no connection (`.noconn`) |
-| Make an account | `#signup` (.blank .ccpick .yrpick .sending) | no birthday (`.nobday`), phone too short, number already has an account (`.taken`, offers Sign in instead), password too short (`.short`), no connection. Canada also asks for the province here, because the youngest age depends on it |
+| Make an account | `#signup` (.blank .ccpick .yrpick .sending) | no birthday (`.nobday`), no province in Canada (`.noprovince`), phone too short, number already has an account (`.taken`, offers Sign in instead), password too short (`.short`), no connection. Canada also asks for the province here, because the youngest age depends on it |
 | The code | `#code` | the Code machine: `.checking .wrong .old .many .resent .noconn` |
 | Your name | `#name` (.blank .picked .saving) | address taken (`.taken`, three free ones offered), letters numbers and dots only (`.badaddr`), couldn't save (`.failed`) |
-| About you | `#about` (.adult .ca .sg .pickc .pick .saving) | couldn't save; too young for the place picked (`.too-young`, the old place stays); the second field follows the country (State, Province, or none) |
+| About you | `#about` (.adult .ca .sg .pickc .pick .saving) | couldn't save; too young for the place picked (`.too-young`, the old place stays; a brand-new account goes instead, and `#young` shows); the second field follows the country (State, Province, or none) |
 | Ask a parent | `#parent` (.blank .sending) | phone too short, typed their own number (`.own`), couldn't text that number (`.failed`) |
 | Forgot your password | `#forgot`, `#newpw` | no account, asked for too many codes (`.many`); wrong code, code too old, password too short |
 

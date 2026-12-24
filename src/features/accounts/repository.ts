@@ -10,7 +10,7 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { prisma, type PrismaClient } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import type { Clock } from "../../lib/clock.ts";
-import { appendRecord, tell, type Press } from "../record/record.ts";
+import { aboutAccount, appendRecord, everNamed, tell, type Press } from "../record/record.ts";
 import { ageBand, hasTurned, isAdultOn } from "./age.ts";
 import type { AgeResult } from "./age-check.ts";
 import { countryOf, minAgeIn } from "./countries.ts";
@@ -172,11 +172,12 @@ export function repository(db: AccountDatabase, clock: Clock) {
       const reserved = RESERVED_HANDLES.has(handle);
       try {
         await db.$transaction([
-          db.user.update({ where: { id: userId, status: "active" }, data: { name } }),
+          // The page before the account, the order `removeNewAccount` locks them in.
           // A reserved address is never written: only the page that already has it matches, and just its name changes.
           reserved
             ? db.makerPage.update({ where: { userId, handle }, data: { name } })
             : db.makerPage.upsert({ where: { userId }, update: { handle, name }, create: { userId, name, handle, listed: true } }),
+          db.user.update({ where: { id: userId, status: "active" }, data: { name } }),
         ]);
         return { status: "saved" } as const;
       } catch (error) {
@@ -186,13 +187,17 @@ export function repository(db: AccountDatabase, clock: Clock) {
       }
     },
 
-    async savePlace(id: string, countryCode: string, regionCode: string | null) {
+    async savePlace(id: string, countryCode: string, regionCode: string | null, secret: string) {
       const country = countryOf(countryCode);
       if (!country || (country.subdivisionKind ? !country.subdivisions?.some(r => r.code === regionCode) : regionCode !== null)) return "failed";
-      // Someone too young for the new place keeps their account and the place they had. An unknown age is not refused:
-      // nobody can say that person is too young.
-      const adultOn = (await birthdayOf(db, id))?.adultOn;
-      if (adultOn && !hasTurned(minAgeIn(countryCode, regionCode), adultOn, clock)) return "too-young";
+      // Someone too young for the new place keeps their account and the place they had, unless the account is so new that this
+      // is its first place: that one goes, as it would never have been made. An unknown age is not refused: nobody can say
+      // that person is too young.
+      const person = await birthdayOf(db, id);
+      // Removed by a press whose answer may never have come.
+      if (!person) return "removed";
+      const { adultOn } = person;
+      if (adultOn && !hasTurned(minAgeIn(countryCode, regionCode), adultOn, clock)) return await removeNewAccount(db, id, secret) ? "removed" : "too-young";
       const { count } = await db.user.updateMany({ where: { id, status: "active" }, data: { countryCode, regionCode } });
       return count ? "saved" : "failed";
     },
@@ -403,6 +408,20 @@ export function dropPending(db: Pick<AccountDatabase, "pendingSignUp">, numberHa
   return db.pendingSignUp.deleteMany({ where: { numberHash, browserHash } });
 }
 
+/**
+ * A code is kept by the number (and, for a password reset, by the number and a suffix), a mail link by address or by the person's
+ * id, so every way is cleared. A sign-up kept for the number goes too.
+ */
+async function forgetCodes(tx: Prisma.TransactionClient, person: { userId: string; email: string; phoneNumber: string | null }, secret: string) {
+  const { userId, email, phoneNumber } = person;
+  const kept = [{ identifier: email }, { value: email }, { value: userId }];
+  if (phoneNumber !== null) {
+    kept.push({ identifier: phoneNumber }, { identifier: `${phoneNumber}-request-password-reset` });
+    await dropPending(tx, hashNumber(phoneNumber, secret));
+  }
+  await tx.verification.deleteMany({ where: { OR: kept } });
+}
+
 export async function saveCredential(db: AccountDatabase, input: PendingSignUp & { userId: string }, numberHash: string, now: Date) {
   const { userId, passwordHash, adultOn } = input;
   await db.$transaction(async tx => {
@@ -418,6 +437,49 @@ export async function saveCredential(db: AccountDatabase, input: PendingSignUp &
 export async function removeHalfMadeAccount(db: AccountDatabase, userId: string) {
   // A concurrent verification may have finished the same account. Never remove its credentials.
   await db.user.deleteMany({ where: { id: userId, accounts: { none: {} }, adultOn: null } });
+}
+
+/**
+ * Removes an account that nobody has used yet: it was made in the last 24 hours, it never had a place saved, and it has nothing
+ * but what sign-up made, which is its password, its age, its sessions and a page with a name and an address. What is kept by its
+ * number goes too. Answers whether it is gone, by this or by a press at the same moment. Any other account is left whole.
+ *
+ * Almost every table that names a person refuses to let the account go while it holds a row, so the database answers for those,
+ * and for one that is added later. The few that would go with the account, or don't say whose they are, are asked here. All of
+ * it is under the locks of the page and the account: a write at the same moment is either seen, or finds no account.
+ */
+export async function removeNewAccount(db: AccountDatabase, userId: string, secret: string): Promise<boolean> {
+  const none = { none: {} }, about = { where: aboutAccount(userId) };
+  try {
+    const removed = await db.$transaction(async tx => {
+      // The page first, as locking one of its pictures does.
+      await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
+      const [user] = await tx.$queryRaw<{ email: string; phoneNumber: string | null; isNew: boolean }[]>`
+        SELECT email, "phoneNumber", "createdAt" > now() - interval '24 hours' AS "isNew" FROM "User" WHERE id = ${userId} FOR UPDATE`;
+      if (!user) return "before";
+      const unused = user.isNew && await tx.user.count({ where: {
+        id: userId, status: "active", countryCode: null, paperEmail: null, image: null,
+        OR: [{ makerPage: null }, { makerPage: { oneLine: "", themeId: 0, photoKey: null, extra: null, links: none } }],
+        accounts: { every: { providerId: "credential" } },
+        ageCheckAttempts: none, computerKeys: none, computerSignIns: none, parentAsks: none, playerAchievements: none, gameMarks: none,
+        feedTastes: none, feedTastesOfMe: none, goodPicksAsked: none,
+        hiddenPlayerReviews: none, hiddenReviewAnswers: none, hiddenTalks: none, hiddenTalkReplies: none, hiddenHelpMessages: none,
+      } });
+      if (!unused || await tx.childSafetyCase.count({ where: { uploaderId: userId } }) || await tx.staffNote.count(about)
+        || await tx.staffAsk.count(about) || await everNamed(tx, userId)) return false;
+      await forgetCodes(tx, { userId, ...user }, secret);
+      await tx.makerPage.deleteMany({ where: { userId } });
+      await tx.user.delete({ where: { id: userId } });
+      return "now";
+    });
+    // A count and nothing about whose it was.
+    if (removed === "now") console.info("New accounts removed: 1");
+    return !!removed;
+  } catch (error) {
+    // Prisma's error for a row that another still names.
+    if (error instanceof Error && "code" in error && error.code === "P2003") return false;
+    throw error;
+  }
 }
 
 export async function deleteOldestExpired(deps: ComputerDeps, count: number): Promise<void> {
@@ -662,6 +724,12 @@ export function standingRows(db: AccountDatabase, clock: Clock) {
         /** Who made each one that runs. */
         heldBy: holds.filter((_, n) => states[n]!.state === "now").map(({ madeById }) => madeById),
       };
+    },
+
+    /** How many strikes count against each of these accounts now. One with none isn't here. */
+    async counting(ids: string[]): Promise<Map<string, number>> {
+      const rows = await db.accountStrike.groupBy({ by: ["userId"], where: { userId: { in: ids }, liftedAt: null, fadesAt: { gt: now() } }, _count: true });
+      return new Map(rows.map(({ userId, _count }) => [userId, _count]));
     },
 
     /** Everyone's suspensions, newest first: every one that runs, up to 200, and the last 50 that ended or were lifted. */
@@ -977,6 +1045,8 @@ export function finishDeletion(prisma: AccountDatabase, id: string, userId: stri
     await tx.moderationNotice.deleteMany({ where: { userId } });
     await tx.appeal.deleteMany({ where: { userId } });
     await tx.mediaCheck.deleteMany({ where: { ownerId: userId } });
+    await tx.aiLook.deleteMany({ where: { personId: userId } });
+    await tx.aiFlag.deleteMany({ where: { personId: userId } });
     await tx.pageTakedown.deleteMany({ where: { pageUserId: userId } });
     await tx.accountHold.deleteMany({ where: { userId } });
     await tx.accountStrike.deleteMany({ where: { userId } });
@@ -1060,14 +1130,7 @@ export function finishDeletion(prisma: AccountDatabase, id: string, userId: stri
     await tx.gameExtra.updateMany({ where: { ...theirs, offAt: null }, data: { offAt: now } });
     await tx.gameSignal.updateMany({ where: theirs, data: { stopped: true } });
     await takeGamesOff(tx, userId);
-    // A code is kept by the number (and, for a password reset, by the number and a suffix), a mail link by address
-    // or by the person's id, so every way is cleared. A sign-up kept for the number goes too.
-    const kept = [{ identifier: email }, { value: email }, { value: userId }];
-    if (phoneNumber !== null) {
-      kept.push({ identifier: phoneNumber }, { identifier: `${phoneNumber}-request-password-reset` });
-      await dropPending(tx, hashNumber(phoneNumber, secret));
-    }
-    await tx.verification.deleteMany({ where: { OR: kept } });
+    await forgetCodes(tx, { userId, email, phoneNumber }, secret);
     await tx.user.update({
       where: { id: userId },
       data: {

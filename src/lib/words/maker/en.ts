@@ -188,7 +188,7 @@ export const words = {
     down: (name: string) => `${name} was taken down.`,
     marks: { sex_or_nudity: "Sex or nudity", gore: "Gore", drugs: "Drugs" },
     sites: (hosts: string[]) => hosts.length ? `Uses ${hosts.join(", ")}` : "Uses no other websites",
-    files: (count: number, mb: number) => `${count} files, ${mb.toLocaleString("en-US")} MB`,
+    files: (count: number, mb: number) => `${count === 1 ? "1 file" : `${count} files`}, ${mb.toLocaleString("en-US")} MB`,
   },
   look: {
     title: "Make it yours", colors: "Colors", colours: "More colors", swap: "Swap colors", font: "Title font",

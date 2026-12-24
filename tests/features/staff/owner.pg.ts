@@ -67,6 +67,22 @@ it("shows the Owner what waits for them alone, and counts the same on the Desk",
   expect([await count("owner"), await count("lostPhones")]).toEqual([3, 0]);
 });
 
+it("shows the Owner an ask nobody else can answer, and leaves one a Lead could answer to Safety", async () => {
+  const ask = (askedById: string, first?: string[]) => db.staffAsk.create({ data: { kind: "ban", subjectKind: "account", subjectId: "member", why: "Scams.", payload: { reason: "scam", ...first && { first } }, askedById, askedAt: new Date() } });
+  await db.user.upsert({ where: { id: "member" }, create: { id: "member", name: "Mossy", email: "member@example.test" }, update: {} });
+  // The Lead can say yes to the Checker's ask, so it isn't the Owner's alone.
+  await ask("job-checker");
+  expect((await room()).asks).toEqual([]);
+  expect((await desk()).rows).toMatchObject([{ id: "asks", n: 1 }]);
+  await db.staffAsk.deleteMany();
+  await ask("job-lead");
+  expect((await room()).asks).toMatchObject([{ kind: "ban", by: "lead", about: { id: "member", name: "Mossy" }, seat: "second" }]);
+  // The Lead made the first call here, so once more nobody else can.
+  await db.staffAsk.deleteMany();
+  await ask("job-checker", ["job-lead"]);
+  expect((await room()).asks).toMatchObject([{ kind: "ban", by: "checker" }]);
+});
+
 it("lists who works here, and each service as set up or not, with no key", async () => {
   const view = await room(), use = Object.fromEntries(view.services.map(({ name, use }) => [name, use]));
   expect(view.people.map(({ name, job }) => [name, job])).toEqual([["checker", "checker"], ["help", "help"], ["lead", "lead"]]);
@@ -87,7 +103,7 @@ it("tells only the Owner about the last day's sign-ins and lock-outs", async () 
   const now = Date.now(), at = (ago: number) => new Date(now - ago).toISOString();
   await db.staffRecord.createMany({ data: [line("lead", "sign_in", now - HOUR), line("lead", "sign_in", now - 5 * HOUR), line("help", "sign_in", now - 25 * HOUR),
     line("checker", "sign_in.wrong_code", now - HOUR), line("checker", "sign_in.locked", now - 2 * HOUR)] });
-  expect((await desk()).watch).toEqual({ signIns: [{ name: "lead", at: [at(HOUR), at(5 * HOUR)] }], locked: [{ name: "checker", at: at(2 * HOUR) }], looks: [] });
+  expect((await desk()).watch).toEqual({ stopped: [], signIns: [{ name: "lead", at: [at(HOUR), at(5 * HOUR)] }], locked: [{ name: "checker", at: at(2 * HOUR) }], looks: [] });
   for (const job of ["lead", "checker", "help"] as const) expect((await desk(job)).watch, job).toBeNull();
 });
 

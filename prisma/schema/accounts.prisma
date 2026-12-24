@@ -162,6 +162,8 @@ model User {
   moderationNotices ModerationNotice[]
   staffAway         StaffAway?
   staffPractice     StaffPractice[]
+  aiLooks           AiLook[]
+  aiFlags           AiFlag[]
 
   // The kit's, the store's and membership's tables point at a person; they are declared in kit, store and membership.prisma.
   playerStats       PlayerStat[]
@@ -232,7 +234,7 @@ model StaffAssignment {
 }
 
 /// Fixed-window request counters, in better-auth's `rateLimit` shape. `lastRequest` is epoch milliseconds. Better-auth deletes
-/// rows whose `lastRequest` is over an hour ago. `job:child-safety` counts nothing: it says when that job last ran, 100 years ahead.
+/// rows whose `lastRequest` is over a day ago. `job:child-safety` counts nothing: it says when that job last ran, 100 years ahead.
 model RateLimit {
   id          String @id @default(cuid(2))
   key         String @unique

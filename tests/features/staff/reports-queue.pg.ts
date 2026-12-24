@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, it, setDefaultTimeout } from "bun:test";
 import { GAMES, HELP_MESSAGES, MAKERS, MEMBERS, REVIEWS, seed } from "../../../scripts/seed-preview.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
-import type { ReportQueue, ReportRow } from "../../../src/features/staff/views.ts";
+import type { Reported, ReportQueue, ReportRow } from "../../../src/features/staff/views.ts";
 import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
@@ -57,6 +57,21 @@ beforeAll(async () => {
   await report();
 });
 afterAll(async () => { await database?.stop(); });
+
+it("shows a reported game as players see it, with the way to its page while it has one", async () => {
+  const open = async () => (await (await call(ana, "staff/reports/[slug]/+page.server", { slug })).json() as { view: Reported }).view;
+  const game = await db.game.findUniqueOrThrow({ where: { id: gameId }, select: { oneLine: true, about: true, state: true, maker: { select: { name: true } }, pictures: { select: { key: true } } } });
+  await db.gameHeldPicture.create({ data: { gameId, position: 1, key: "pictures/notyetnoty/0123456789abcdef.jpg", contentType: "image/jpeg", bytes: 1, alt: "" } });
+  const view = await open();
+  expect(view).toMatchObject({ maker: game.maker.name, oneLine: game.oneLine, about: game.about, href: "/g/" + slug });
+  expect(view.clips.length + view.pictures.length).toBeGreaterThan(0);
+  expect(view.pictures.length).toBeGreaterThanOrEqual(game.pictures.length);
+  // What waits for a check isn't what was reported.
+  expect(JSON.stringify(view)).not.toContain("notyetnoty");
+  await db.game.update({ where: { id: gameId }, data: { state: "taken_off" } });
+  expect((await open()).href).toBeNull();
+  await db.game.update({ where: { id: gameId }, data: { state: game.state } });
+});
 
 it("puts the most reported first, then what waits longest, and names no reporter and no owner", async () => {
   const rows = await queue(ana);

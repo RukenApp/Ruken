@@ -86,7 +86,7 @@ async function room(who: Who) {
 const toAnswer = (who: Who) => inside(() => looksToAnswer({ userId: staffer(who), staff: here[who] } as never));
 async function counted(who: Who) {
   const { load } = await import("../../../src/routes/staff/reports/+page.server.ts");
-  return (await inside(async () => await load(event(who, {})) as { again: number })).again;
+  return (await inside(async () => await load(event(who, {})) as { again: { n: number } })).again.n;
 }
 const asks = () => db.appeal.findMany({ orderBy: { askedAt: "asc" } });
 const lastAsk = async () => (await asks()).at(-1)!;

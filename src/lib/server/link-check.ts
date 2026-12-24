@@ -1,10 +1,10 @@
 // Every new or changed link is looked at through the LinkChecker before anyone else sees it (staff spec, section
 // 5.2). `local` is real and is what production uses: rules about the address alone, with nothing sent anywhere.
-// An unsafe-sites list is a vendor, and none is built.
+// Nothing here can cost money: a service that does goes through the Looker, which sets it aside first.
 import type { Finding } from "./picture-check.ts";
 
 export interface LinkChecker {
-  readonly name: "local" | "fake" | "vendor";
+  readonly name: "local" | "fake";
   /** The caller treats a throw, or no answer in 5 seconds, as `unsure`. */
   check(link: { url: string }): Promise<Finding>;
 }
@@ -64,8 +64,8 @@ export function createLocalLinkChecker(): LinkChecker {
     name: "local",
     async check({ url }) {
       const saw = problemOf(url);
-      if (saw === "short_link") return { verdict: "unsure", sure: 0, saw, costMicros: 0 };
-      return { verdict: saw ? "no" : "fine", sure: 100, saw: saw ?? "", costMicros: 0 };
+      if (saw === "short_link") return { verdict: "unsure", sure: 0, saw };
+      return { verdict: saw ? "no" : "fine", sure: 100, saw: saw ?? "" };
     },
   };
 }
@@ -81,7 +81,7 @@ export function createFakeLinkChecker(): LinkChecker {
     async check(link) {
       const found = await local.check(link);
       if (found.verdict !== "fine" || !isOn(new URL(link.url).hostname.replace(/\.+$/, ""), UNSAFE_TEST_HOST)) return found;
-      return { verdict: "no", sure: 100, saw: "unsafe_site", costMicros: 0 };
+      return { verdict: "no", sure: 100, saw: "unsafe_site" };
     },
   };
 }

@@ -77,7 +77,7 @@
   /* Pictures can make this column taller than any window. Stuck in place, its last button could not be scrolled to. */
   :global(.staff aside:has([data-put-up])) { position: static; }
   div :global(button) { scroll-margin-block: calc(var(--top-row-height) + var(--space-2)) var(--space-2); }
-  div :global(.remove) { color: var(--coral-light); line-height: var(--line-tight); }
+  div :global(.remove) { box-shadow: inset 0 0 0 var(--line) var(--coral-light); color: var(--coral-light); line-height: var(--line-tight); }
   b { font-weight: var(--weight-strong); }
   p:focus { outline: none; }
 </style>
