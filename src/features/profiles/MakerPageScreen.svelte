@@ -233,7 +233,7 @@
             {@const next = profile.sections[index + 1]}
             {#if previous !== "reposts" && previous !== "reviews"}
               {#key index === firstTabs && !!fanClips}
-                <PersonTabs {handle} name={profile.name} copy={people.page} initial={tab} {read}
+                <PersonTabs {languages} {handle} name={profile.name} copy={people.page} initial={tab} {read}
                   fanClips={index === firstTabs ? fanClips : undefined}
                   tabs={next === "reposts" || next === "reviews" ? [section, next] : [section]} />
               {/key}
@@ -241,7 +241,7 @@
           {/if}
         {/each}
         {#if firstTabs === -1 && fanClips}
-          <PersonTabs {handle} name={profile.name} copy={people.page} {fanClips} tabs={[]} />
+          <PersonTabs {languages} {handle} name={profile.name} copy={people.page} {fanClips} tabs={[]} />
         {/if}
       {/if}
       {#if !profile.own}

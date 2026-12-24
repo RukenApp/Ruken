@@ -74,8 +74,12 @@ it("keeps the tab out for a block in either direction, a mute and a block of the
   const { userId, handle } = await creator("apart-clips"), fan = await grownUp(db);
   await shownClip(db, userId, game.id);
   expect((await read(handle, fan)).fanClips?.clips).toHaveLength(1);
-  for (const [otherId, kind] of [[userId, "block"], [userId, "mute"], [game.makerUserId, "block"]] as const) {
-    const limit = { userId: fan, otherId, kind };
+  for (const limit of [
+    { userId: fan, otherId: userId, kind: "block" },
+    { userId: fan, otherId: userId, kind: "mute" },
+    { userId: fan, otherId: game.makerUserId, kind: "block" },
+    { userId: game.makerUserId, otherId: fan, kind: "block" },
+  ] as const) {
     await db.personLimit.create({ data: { ...limit, madeAt: now } });
     expect(await read(handle, fan)).not.toHaveProperty("fanClips");
     await db.personLimit.deleteMany({ where: limit });
