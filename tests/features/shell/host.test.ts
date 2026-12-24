@@ -83,4 +83,10 @@ test("redirects before reading cookies and sends HSTS only on public HTTPS", asy
   expect((await visit(worker + "/followed")).headers.get("x-robots-tag")).toBe("noindex");
   // Every answer under /c/, and not only the page.
   expect((await visit("http://ruken.io/c/abc")).headers.get("x-robots-tag")).toBe("noindex");
+  const path = "/studio/creator/streams/back/twitch";
+  const url = new URL("http://ruken.io" + path + "?state=private&code=private");
+  const event = { url, locals: {}, request: new Request(url) };
+  const moved = await handle({ event } as never);
+  expect(moved.headers.get("location")).toBe(site + path);
+  expect(event.request.url).toBe("http://ruken.io" + path);
 });

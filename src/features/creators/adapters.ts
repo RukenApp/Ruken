@@ -3,6 +3,7 @@ import type { AppRoot } from "../../lib/server/root.ts";
 import { fakeStreams } from "./fake-streams.ts";
 import { CHANNEL_NAME_MOST, PLACE_WAIT_MS, STREAM_TITLE_MOST } from "./limits.ts";
 import type { Live, Place, Streams } from "./ports.ts";
+export { fakeCode } from "./fake-streams.ts";
 
 /** Whoever calls this forgot to ask `gate(root, "streams")` first. */
 const no = (): never => { throw new Error("Streams are off"); };

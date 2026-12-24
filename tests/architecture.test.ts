@@ -1171,9 +1171,9 @@ describe("the store, the kit, the money and creators", () => {
     const FOR_NOBODY: Record<string, string> = {
       [creators + "store/own.ts ownFacts"]: "details of own clips after canSee, restricted again by creator id",
       [creators + "store/own.ts clipsLeft"]: "only game and day to delete an own clip with uploads shut",
-      [creators + "store/unlink.ts unlink"]: "lock the channel owner's streams to end or hide them on unlink",
       [creators + "store/encoding.ts toMake"]: "sent rounds that still need sizes, for the hourly job",
       [creators + "store/encoding.ts recordEncoding"]: "hold the post to record its sizes or tell its creator of a failure",
+      [creators + "store/channels.ts unlink"]: "end the creator's own live stream and remember an unlink beside a lock, without returning a post",
       [posts + " countsOf"]: "how many clips there are, for the limits", [posts + " addDraft"]: "a creator's own empty draft, given back instead of a second", [posts + " holdOwn"]: "a creator's own clip, by their id, for what they do with it",
       [posts + " takesFile"]: "an upload, of the person's own post, which answers a number and nothing of the post",
       [posts + " unsentSince"]: "the sweep of what nobody sent", [creators + "store/notices.ts noticesFor"]: "what a creator was told, with the id of their own post",

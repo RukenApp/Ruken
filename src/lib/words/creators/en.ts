@@ -140,6 +140,7 @@ export const words = {
 
   // Linking Twitch or Kick. What they read before they go there is what they say yes to.
   channel: {
+    preview: { title: (place: string) => `Try linking ${place}`, line: "Choose a pretend channel. This stays on Ruken.", no: "Say no", down: "Try an outage" },
     title: "Link where you stream", line: "We show your live stream on Ruken, beside the game you're playing, with your name and how many are watching.",
     sees: "We only see your name there, whether you're live, your stream's title and how many are watching. We can't post or change anything.",
     link: (place: string) => `Link ${place}`, opens: (place: string) => `Opens ${place} so you can say yes`, young: "You can link a stream when you're 18.",

@@ -8,7 +8,7 @@ import { sequence } from "@sveltejs/kit/hooks";
 import type { RequestEvent } from "@sveltejs/kit";
 import { version } from "$app/env";
 import { accountsOf, cookiePolicy, copyAuthCookies } from "./features/accounts/accounts.ts";
-import { gate, isGoodAddress } from "./features/creators/creators.ts";
+import { gate, hideSignIn, isGoodAddress, signInPath } from "./features/creators/creators.ts";
 import { isStaffAccount, STAFF_HEADERS, STAFF_SIGN_IN, staffOf, staffRoute } from "./features/staff/staff.ts";
 import { premiumAccess } from "./features/membership/membership.ts";
 import { systemClock } from "./lib/clock.ts";
@@ -123,6 +123,7 @@ async function behindTheDoor(
 }
 
 export const handle: Handle = async ({ event, resolve }) => {
+  if (signInPath(event.route?.id ?? null, event.url.pathname)) hideSignIn(event);
   const location = httpsAddress(event.url) ?? oldAddress(event.url, event.request.method);
   const response = location ? moved(location) : await serve({ event, resolve });
   if (unlisted(event.url) || event.url.pathname.startsWith("/media/fan/")) response.headers.set("x-robots-tag", "noindex");
@@ -150,9 +151,16 @@ const serve: Handle = ({ event, resolve }) => {
     } });
   });
   const app = sequence(scope, identify);
+  // Don't instrument a provider call, its arguments or the return, even when a provider throws.
+  if (privateTrip(event)) return app({ event, resolve });
   const { errors } = telemetryOf(root.services, event.url.hostname, version);
   if (errors.dsn === "") return app({ event, resolve });
   return sequence(startSentry(errors), watchRequest, app)({ event, resolve });
 };
 
-export const handleError = handleErrorWithSentry();
+const privateTrip = (event: RequestEvent) => event.route.id === "/api/creators/streams" || signInPath(event.route.id, event.url.pathname);
+const report = handleErrorWithSentry();
+export const handleError: typeof report = async input => {
+  if (privateTrip(input.event)) return;
+  return report(input);
+};
