@@ -28,6 +28,12 @@ export const newestActor = async (db: Tx, subject: { subjectKind: string; subjec
 /** Writes one AI call that cost nothing, and answers its id. One that can cost money starts at `setAside` and ends in `settle`. */
 export const recordAiCall = (tx: Tx, call: FreeAiCall): Promise<string> => countCall(tx, { ...call, costMicros: 0 }, monthDay(call.at));
 
+/** What an account's id can be the `subjectId` of. A page has no id of its own there. Each index starts with the kind, so name them. */
+export const aboutAccount = (subjectId: string) => ({ subjectKind: { in: ["account", "page"] }, subjectId });
+/** Whether any line or AI call was ever about this account. It reads in the caller's own transaction. */
+export const everNamed = async (tx: Tx, userId: string) =>
+  await tx.staffRecord.count({ where: aboutAccount(userId) }) > 0 || await tx.aiCall.count({ where: aboutAccount(userId) }) > 0;
+
 /** Writes one AI call, counts its cost against the month, and answers its id. */
 async function countCall(tx: Tx, call: NewAiCall, month: string): Promise<string> {
   const { id } = await tx.aiCall.create({ data: aiCallRow(call), select: { id: true } });
