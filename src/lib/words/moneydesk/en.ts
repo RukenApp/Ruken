@@ -71,6 +71,7 @@ export const words = {
     memberships: "Memberships", half: "half of what's left goes to the makers' pool", extras: (n: number) => `Extras sold · ${n.toLocaleString("en-US")}`, share: (percent: string) => `Ruken keeps ${percent} of what's left`,
     given: "Refunds and disputes", back: (amount: string) => `${amount} back to members`, disputed: (amount: string) => `${amount} in dispute`,
     later: (amount: string) => `${amount} from longer payments waits until their last day`,
+    counted: (amount: string) => `${amount} from longer payments is counted now that their last day has passed`,
     rooms: {
       payday: (day: string) => `Payday, ${day}`, held: "Held payouts", disputes: "Refunds and disputes", people: "Who can be paid", close: (month: string) => `Close ${month}`,
       cashOut: "Cash out Ruken's share", questions: "Money questions", fix: "Add a fix line",

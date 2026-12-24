@@ -1,0 +1,22 @@
+<script module lang="ts">
+  import { defineMeta } from "@storybook/sveltekit";
+  import { RukenMoney, type MoneySpan, type MoneyView } from "../features/staff/staff.browser.ts";
+  const { Story } = defineMeta({ title: "Staff" });
+  const onback = () => {};
+  const november: MoneySpan = { month: "2026-11", state: "final", finalOn: "2026-12-10", paidOn: "2026-12-15", percent: 30, in: 3_397_788, memberships: 1_998_000, extras: 1_399_788, sold: 2_812, back: 8_991, disputed: 499, later: 0,
+    makers: 1_809_000, owed: 1_809_000, ruken: 1_329_177, fees: 245_620, costs: 5_000, paid: 0 };
+  const december: MoneySpan = { ...november, month: "2026-12", state: "open", finalOn: null, paidOn: "2027-01-15", in: 120_000, memberships: 100_000, extras: 20_000, sold: 40, back: 0, disputed: 0, makers: 60_000, owed: 60_000, ruken: 50_000, fees: 10_000, costs: 0 };
+  const year: MoneySpan = { from: "2026-01", to: "2026-12", percent: 30, in: 21_460_000, memberships: 12_160_000, extras: 9_300_000, sold: 18_600, back: 60_000, disputed: 499, later: 0, makers: 11_500_000, owed: 11_500_000, ruken: 8_300_000, fees: 1_580_000, costs: 20_000,
+    paid: 9_631_000, still: 1_869_000 };
+  const view: MoneyView = { spans: [november, december, year] };
+  const only = (span: MoneySpan): MoneyView => ({ spans: [span] });
+</script>
+
+<Story asChild name="RukenMoney last month"><RukenMoney {onback} {view} /></Story>
+<Story asChild name="RukenMoney this month"><RukenMoney {onback} {view} sample={1} /></Story>
+<Story asChild name="RukenMoney year"><RukenMoney {onback} {view} sample={2} /></Story>
+<Story asChild name="RukenMoney waits to go final"><RukenMoney {onback} view={only({ ...november, state: "closed", finalOn: null, paidOn: null })} /></Story>
+<Story asChild name="RukenMoney money for later"><RukenMoney {onback} view={only({ ...november, later: 10_445, ruken: 1_318_732 })} /></Story>
+<Story asChild name="RukenMoney money from before"><RukenMoney {onback} view={only({ ...november, later: -10_445, ruken: 1_339_622 })} /></Story>
+<Story asChild name="RukenMoney a month that lost money"><RukenMoney {onback} view={only({ ...december, in: 0, memberships: 0, extras: 0, sold: 0, back: 999, makers: -470, owed: -470, ruken: -529, fees: -59, costs: 59 })} /></Story>
+<Story asChild name="RukenMoney nothing yet"><RukenMoney {onback} view={{ spans: [] }} /></Story>

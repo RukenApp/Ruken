@@ -1,5 +1,6 @@
 export type * from "./ports.ts";
 export type * from "./month.ts";
+export type * from "./went.ts";
 export * from "./sums.ts";
 export * from "./calendar.ts";
 export * from "./rules.ts";
