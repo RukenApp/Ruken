@@ -990,6 +990,14 @@ These have no journey on purpose, because each would change the books that every
 - Who counts as new, two posts at once, and that the game opens before it is kept and when it can't be: `tests/features/creators/brought.pg.ts`.
 - The age check goes back to a play address as it goes back to a game's page, and nowhere else: `tests/journeys/age-check.pw.ts` › `the age check goes back to the game or the extra it was asked for, and nowhere else`
 
+### B4. Posts in the feed: server
+
+- Shut in production with the gates `uploads` and `streams`: a page says nothing of posts, and `GET /api/feed/posts` answers `404`. No screen shows them before B7.
+- Which post goes after which clip, over 1,000 seeds: `tests/features/creators/feed-posts.test.ts`.
+- The ranker's page and cursor stay as they are, a first page brings no post itself, and Followed: `tests/features/feed/posts.test.ts`.
+- Who sees a post, what its card says, what a list of one's own can ask, and what the reading costs: `tests/features/creators/cards.pg.ts`.
+- `/c/<post>` opens the feed with that post first, is one missing page for every post somebody can't see, and names no creator in a link's preview: `tests/features/creators/post-page.pg.ts`. No answer under it is for search engines: `tests/features/shell/host.test.ts`.
+
 ## Public pages
 
 - The frame round every public page: `src/features/pages/frame/`, drawn by `src/routes/(public)/+layout.svelte`. Its stories: `tests/stories/public.pw.ts`.

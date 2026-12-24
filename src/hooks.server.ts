@@ -15,7 +15,7 @@ import { systemClock } from "./lib/clock.ts";
 import { machineRoute } from "./features/shell/machine-routes.ts";
 import { CONSENT_COOKIE, readConsent } from "./features/shell/consent.ts";
 import { environmentOf, cacheHandles, sentryOptions } from "./features/shell/errors.ts";
-import { httpsAddress, isPublicHost, publicAddress } from "./features/shell/host.ts";
+import { httpsAddress, isPublicHost, publicAddress, unlisted } from "./features/shell/host.ts";
 import { oldAddress } from "./features/shell/old-addresses.ts";
 import { telemetryOf } from "./features/shell/telemetry.ts";
 import { databasePerRequest } from "./lib/server/db.ts";
@@ -119,12 +119,10 @@ async function behindTheDoor(
 }
 
 export const handle: Handle = async ({ event, resolve }) => {
-  const encrypted = httpsAddress(event.url);
-  if (encrypted) return moved(encrypted);
-  const location = oldAddress(event.url, event.request.method);
+  const location = httpsAddress(event.url) ?? oldAddress(event.url, event.request.method);
   const response = location ? moved(location) : await serve({ event, resolve });
-  if (!isPublicHost(event.url.hostname)) response.headers.set("x-robots-tag", "noindex");
-  else if (event.url.protocol === "https:") response.headers.set("strict-transport-security", "max-age=31536000");
+  if (unlisted(event.url)) response.headers.set("x-robots-tag", "noindex");
+  if (isPublicHost(event.url.hostname) && event.url.protocol === "https:") response.headers.set("strict-transport-security", "max-age=31536000");
   return response;
 };
 

@@ -8,6 +8,12 @@ export function isPublicHost(hostname: string) {
   return hostname === PUBLIC_HOST;
 }
 
+/** Whether search engines must leave out what this address answers: all of a preview, and what one creator posted, also when it isn't there. */
+export function unlisted(url: URL) {
+  // Kit reads an escaped letter as the letter.
+  return !isPublicHost(url.hostname) || /^\/(?:c|%63)\//i.test(url.pathname);
+}
+
 export function httpsAddress(url: URL): string | undefined {
   if (!isPublicHost(url.hostname) || url.protocol !== "http:" || url.port) return;
   const copy = new URL(url);

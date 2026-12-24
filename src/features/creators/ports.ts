@@ -39,12 +39,15 @@ export type SignedPost = Extract<SeenPost, { files: "signed" }>;
 export interface PostCard {
   seen: SeenPost;
   game: { id: string; slug: string; name: string };
-  creator: { id: string; name: string; handle: string | null; photoKey: string | null };
+  /** `handle` is null when their page isn't there for others. `following`: whoever asks follows them. */
+  creator: { id: string; name: string; handle: string | null; photoKey: string | null; following: boolean };
+  /** The post's own, never its game's, and which of them are of whoever asks. */
+  marks: { likes: number; saves: number; reposts: number; liked: boolean; saved: boolean; reposted: boolean };
   /** When people could first see it. */
   at: Date | null;
-  /** A stream that wasn't seen on the air for a while is over with nobody having ended it. Then `endedAt` is when it was last seen, its `seenAt`. Unit B4. */
-  about: { says: string | null; durationMs: number | null; sizes: number[] } |
-    // Its channel's name, and when it began there. Both are null once its creator unlinks that.
+  about: { says: string | null; durationMs: number | null; sizes: number[]; wide: boolean } |
+    // Its channel's name, and when it began there. Both are null once its creator unlinks that. `endedAt` is null while it is live, and `title`
+    // and `watching` are there only then.
     { place: Place; channel: string | null; startedAt: Date | null; endedAt: Date | null; title: string | null; watching: number | null };
 }
 /** A post in the feed. `after` is the clip it follows, and is in its key, so no other item can have the same one. */

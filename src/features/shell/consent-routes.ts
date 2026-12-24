@@ -9,7 +9,7 @@ const show = new Set([
   "/make/[game]/store", "/make/[game]/store/new", "/make/[game]/store/[extra=id]", "/make/[game]/store/[extra=id]/[step=extrastep]",
   "/make/[game]/achievements", "/make/[game]/achievements/new", "/make/[game]/achievements/[award=id]", "/make/[game]/achievements/[award=id]/[step=awardstep]", "/make/[game]/kit",
   "/legal/maker-agreement", "/", "/[handle=at]", "/[handle=at]/money",
-  "/feed", "/feed/followed", "/feed/your-turn", "/g/[slug]",
+  "/feed", "/feed/followed", "/feed/your-turn", "/g/[slug]", "/c/[post=id]",
   "/me", "/search", "/sign-in",
   "/sign-up", "/forgot-password", "/sign-out",
 ]);
