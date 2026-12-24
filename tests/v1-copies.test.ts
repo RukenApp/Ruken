@@ -77,6 +77,17 @@ const FROM_V1: [string, string][] = [
   ["src/features/feed/public-ranker.ts", "a8d24b15f2f5a7e5d36864bb04e43737980e04b1be3b60aa70053768b0c02500"],
 ];
 
+/** Slice 9's migrations. They ran on the live database when it merged, so they never change again. */
+const RAN: [string, string][] = [
+  ["prisma/migrations/20261225100000_slice9_kit/migration.sql", "29c49faa23db33570e1bef28f6b9aeab3235787a1cffbe5c26c7ce2dcbcc015b"],
+  ["prisma/migrations/20261225100100_slice9_store/migration.sql", "50423dccef554649fd476b02435e9478f79c92062600b17aad5c49521905bfe1"],
+  ["prisma/migrations/20261225100200_slice9_membership_money/migration.sql", "d78411014c8b84c13fab72368175f70f664068d922ee4c9a4d1badba91f0b28b"],
+];
+
+it.each(RAN)("%s is as it ran", (path, sha256) => {
+  expect(createHash("sha256").update(readFileSync(path)).digest("hex")).toBe(sha256);
+});
+
 describe("files copied from V1", () => {
   it.each(FROM_V1)("%s matches V1 byte for byte", (path, sha256) => {
     expect(createHash("sha256").update(readFileSync(path)).digest("hex")).toBe(sha256);

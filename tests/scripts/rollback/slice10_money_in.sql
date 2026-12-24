@@ -29,6 +29,7 @@ DROP TABLE "MoneyDispute";
 DROP TABLE "StudioLine";
 DROP TABLE "MoneyBack";
 DROP TABLE "MoneyIn";
+DROP FUNCTION "MoneyBack_turns"();
 DROP TYPE "DisputeAnswer";
 DROP TYPE "MoneyDisputeState";
 DROP TYPE "StudioLineKind";
