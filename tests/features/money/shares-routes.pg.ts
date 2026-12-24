@@ -159,8 +159,8 @@ it("tells the maker, and nobody else, that their last ask is over, until they as
   const ended = async (at?: TestClock) => (await money(studio, true, at)).studios.map(one => one.ended);
   const first = await asked(studio, [[null, 60], [other, 40]]);
   expect(await ended()).toEqual([false]);
-  // What a closed account does to every open ask it is in: its parts go and it ends. Unit J's own code is asked for this after the join.
-  await db.$transaction([db.sharePart.deleteMany({ where: { askId: first } }), db.shareAsk.update({ where: { id: first }, data: { state: "taken_back", endedAt: new Date() } })]);
+  // What a closed account does to every open ask it is in: its own part goes and the ask ends. Unit J's own code is asked for this after the join.
+  await db.$transaction([db.sharePart.deleteMany({ where: { askId: first, userId: other } }), db.shareAsk.update({ where: { id: first }, data: { state: "taken_back", endedAt: new Date() } })]);
   expect([await ended(), await money(other)]).toEqual([[true], { asks: [], studios: [] }]);
   clock.advance({ hours: 31 * 24 });
   expect(await ended(clock)).toEqual([false]);

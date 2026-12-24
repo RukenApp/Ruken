@@ -24,7 +24,7 @@
   const day = $derived(from && payday(from + "-01", locale));
 </script>
 
-<div class="panel group" data-shares={ask ? "asked" : alone ? "alone" : "shared"}>
+<div class="panel group" data-shares={ask ? "asked" : alone ? "alone" : "shared"} data-state="ready">
   <svelte:element this={small ? "h3" : "h2"}>{shares.title}</svelte:element>
   <ul>
     {#each people as { name, you, percent: now, next, asked }, at (at)}

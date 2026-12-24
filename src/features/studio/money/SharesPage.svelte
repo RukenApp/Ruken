@@ -29,7 +29,7 @@
   let lines = $state(untrack(() => start.map(person => lineOf(person))));
   let address = $state(untrack(() => sample?.address ?? "")), refused = $state(untrack(() => sample?.twice ? wrong.twice : ""));
   let busy = $state(untrack(() => !!sample?.busy)), outcome = $state(untrack(() => sample?.outcome ?? "")), waiting = $state("");
-  /** Who said no, and the day they can be asked again. */
+  /** Who can't be asked again yet, and after a no the day they can. */
   let no = $state(untrack(() => ({ names: sample?.names ?? [] as (string | null)[], from: sample?.from ?? "" })));
   let heading = $state<HTMLElement>(), rows = $state<HTMLElement>();
 
@@ -44,6 +44,7 @@
     return () => clearTimeout(timer);
   });
   const failed = $derived(outcome === "offline" || outcome === "failed");
+  const names = $derived(list.format(no.names.map(name => name ?? w.statement.left)));
   const problem = $derived.by(() => {
     switch (outcome) {
       case "": return "";
@@ -52,7 +53,8 @@
       case "twice": return wrong.twice;
       case "too-many": return wrong.full(MOST_PEOPLE);
       case "same": case "open": case "many": case "leaving": return wrong[outcome];
-      case "wait": return wrong.wait(list.format(no.names.map(name => name ?? w.statement.left)), payday(no.from, locale));
+      case "wait": return wrong.wait(names, payday(no.from, locale));
+      case "today": return wrong.today(names);
       case "fresh": return wrong.fresh(FRESH_A_DAY);
       case "percent": return wrong.whole;
       case "sum": case "nobody": return wrong.sum;
