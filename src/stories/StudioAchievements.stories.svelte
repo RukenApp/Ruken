@@ -34,6 +34,7 @@
 <Story asChild name="achievement live"><AchievementScreen {...asked} award={coin} /></Story>
 <Story asChild name="achievement new to players"><AchievementScreen {...asked} award={own("live", "Coin Keeper", { secret: true })} /></Story>
 <Story asChild name="achievement retiring it"><AchievementScreen {...asked} award={coin} ask="retire" /></Story>
+<Story asChild name="achievement retiring one with a change"><AchievementScreen {...asked} award={beside("waiting", coin)} ask="retire" /></Story>
 <Story asChild name="achievement retired"><AchievementScreen {...asked} award={bridge} /></Story>
 <Story asChild name="achievement waiting"><AchievementScreen {...asked} award={windy} /></Story>
 <Story asChild name="achievement sent back"><AchievementScreen {...asked} award={own("sent_back", "Frog Friend", { why })} inbox /></Story>

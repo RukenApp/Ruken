@@ -685,6 +685,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 
 - `tests/journeys/studio/achievements.pw.ts` › `a maker adds an achievement, sends it for a check, and retires one that is live`
 - Every state at the four layouts, with one main button at most, what each row says, and what the last question sends: the stories of `Studio/Achievements`, checked by `tests/stories/studio-achievements.pw.ts` and the catalogue. The rows and the counts on the game's home: `tests/features/studio/awards.test.ts`.
+- A refused save gives the focus back, here and in the questions about a new game: `tests/stories/studio-questions.pw.ts`.
 - The achievements' tile on the game's home, also when they didn't load, no tile where no game may have them, and only reading while the game is off Ruken: `tests/stories/studio-achievements.pw.ts`.
 - In production there is no room and nothing is sent until Privacy covers what players earn, only what the page showed is sent, and an answer that is the same changes nothing: `tests/features/kit/making.pg.ts`. Studio's commands ask for the page's own address, a signed-in maker and their own game first: `tests/features/kit/maker-api.test.ts`.
 - The Studio inbox's row opens the achievement: `tests/features/checks/listings.pg.ts` and `tests/stories/studio-inbox.pw.ts`.

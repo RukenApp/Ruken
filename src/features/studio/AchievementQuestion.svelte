@@ -7,6 +7,7 @@
   import IconButton from "../../lib/ui/IconButton.svelte";
   import ProgressBar from "../../lib/ui/ProgressBar.svelte";
   import TextField from "../../lib/ui/TextField.svelte";
+  import { giveLostFocus } from "../../lib/ui/give-focus.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickSellingWords } from "../../lib/words/selling/index.ts";
@@ -37,7 +38,7 @@
   /** The last question about a new one sends it. */
   const sends = $derived(step === "secret" && !onechange);
   const title = $derived(step === "name" ? w.name : step === "how" ? w.earn(said?.name ?? "") : w.hide(said?.name ?? ""));
-  let busy = $state<"" | "later" | "save">(""), problem = $state("");
+  let busy = $state<"" | "later" | "save">(""), problem = $state(""), heading = $state<HTMLElement>();
   $effect(() => {
     void answer;
     problem = "";
@@ -46,10 +47,12 @@
   const home = (id: string) => room + "/" + id + (inbox ? "?inbox" : "");
   const back = () => visit(!award ? room : onechange ? home(award.id) : at ? room + "/" + award.id + "/" + STEPS[at - 1] : room);
 
-  /** Saves this answer and goes on. One that didn't change is not sent, so an achievement that waits for a check goes on waiting. */
+  /** Saves this answer and goes on. One that didn't change is not sent, so an achievement that waits for a check goes on waiting.
+   *  What had the focus is shut away meanwhile, so a refusal gives it back. */
   async function save(finish = false) {
     if (busy) return;
     if (finish && !changed) return visit(room);
+    const at = document.activeElement as HTMLElement | null;
     busy = finish ? "later" : "save";
     problem = "";
     try {
@@ -61,6 +64,7 @@
     } catch (e) {
       problem = e instanceof Error ? e.message : all.failed;
       busy = "";
+      await giveLostFocus(() => at?.isConnected && at !== document.body ? at : heading);
     }
   }
 </script>
@@ -76,7 +80,7 @@
     </div>
     <ProgressBar value={(at + 1) / STEPS.length} label={all.step(at + 1, STEPS.length)} />
   {/if}
-  <h1>{title}</h1>
+  <h1 bind:this={heading} tabindex="-1">{title}</h1>
   <div class="stack" inert={!!busy}>
     {#if step === "name"}
       <TextField label={w.rows.name} bind:value={name} hint={all.letters([...name].length, 40)} />

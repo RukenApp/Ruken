@@ -77,7 +77,7 @@ export const words = {
     share: (percent: string) => `${percent} of players have it.`, rows: { name: "Name", how: "How to earn it", secret: "Secret", code: "Code" },
     isSecret: "Yes, until a player earns it", isShown: "No, players see it", checked, asked, waiting: (name: string) => `${name} is waiting for a check`,
     retire: "Retire this achievement", retireAsk: (name: string) => `Retire ${name}?`,
-    retireLine: "Players who have it keep it. Nobody new can earn it. You can't bring it back.", retireYes: "Retire it", retireNo: "Keep it",
+    retireLine: "Players who have it keep it. Nobody new can earn it. You can't bring it back.", retireChange: "Your change to it is deleted too.", retireYes: "Retire it", retireNo: "Keep it",
     toRoom: "Back to Achievements", remove: "Delete this achievement", removeChange: "Delete this change",
   },
   kit: {
