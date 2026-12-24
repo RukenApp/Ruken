@@ -6,8 +6,9 @@ import {
   partsProblem,
   partTitle,
   reasonsFor,
+  typedReasons,
 } from "../../../src/features/checks/send-back.ts";
-import { lineRow } from "../../../src/features/record/lines.ts";
+import { blot, lineRow } from "../../../src/features/record/lines.ts";
 import type { Part as GamePart } from "../../../src/features/games/questions.ts";
 
 // Staff send a game back part by part, each with a reason from a short list (spec 11.2). The words the maker reads
@@ -207,4 +208,25 @@ it("every part and its reasons fit in a record line, which takes only codes", ()
     const line = { actor: "system", at: new Date(), action: "game.send_back", room: "games" } as const;
     expect(lineRow({ ...line, detail: { [part]: code } }).detail).toEqual({ [part]: code });
   }
+});
+
+describe("what staff typed, as the record keeps it", () => {
+  const at = new Date("2026-12-23T18:00:00Z"), kept = (parts: Parameters<typeof typedReasons>[0]) => typedReasons(parts, note => blot(note, at));
+  const typed = (part: GamePart, note: string | null) => ({ part, reason: "something_else", note });
+
+  it("names the part of each, and leaves out a note the maker never reads", () => {
+    expect(kept([{ part: "name", reason: "rude" }])).toBeUndefined();
+    expect(kept([{ part: "name", reason: "rude", note: "Only for staff." }, typed("about", " Show more. ")])).toBe("About: Show more.");
+    expect(kept([typed("name", "Too close to Hop Lab."), typed("about", "Show more.")])).toBe("Name: Too close to Hop Lab. About: Show more.");
+  });
+
+  it("blots out what is personal before it cuts, and never outgrows a line", () => {
+    expect(kept([typed("about", "Ask sam@example.test or 312-555-0101.")])).toBe("About: Ask ••• or •••.");
+    const long = "🎮".repeat(500), one = kept([typed("about", long)])!, all = kept(ALL_PARTS.map(part => typed(part, long)))!;
+    expect([[...one].length, one.endsWith("…")]).toEqual([500, true]);
+    expect([...all].length).toBeLessThanOrEqual(500);
+    for (const part of ALL_PARTS) expect(all).toContain(partTitle(part, "x").replace("Name: x", "Name") + ": 🎮");
+    // The cut would fall inside the number.
+    for (let before = 470; before < 500; before++) expect(kept([typed("about", "a".repeat(before - 7) + " 312-555-0101")])).not.toMatch(/\d/);
+  });
 });

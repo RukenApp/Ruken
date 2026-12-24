@@ -23,7 +23,7 @@ type Person = { id: string; job: Job; ticks: Tick[] };
 const origin = "https://example.test", reason = "other" as const;
 const root = { files: new MemoryFileStore(), auth: { production: false }, bans: { phoneKey: new Uint8Array(32).fill(9) }, play: {
   siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
-  ai: { decisions: createOffDecisions(), writer: createOffWriter() }, askDatabase: async () => {}, pictures: { name: "off" }, links: { name: "local" }, uses: {} };
+  ai: { decisions: createOffDecisions(), writer: createOffWriter() }, askDatabase: async () => {}, pictures: { name: "off" }, links: { name: "local" }, looker: { name: "off" }, uses: {} };
 const member = "seed-member-one";
 const { slug } = GAMES[0], waiting = STUDIO_GAMES.find(({ slug }) => slug === "test-waiting")!.slug;
 const HELD = "heldpicture0000000000000", CASE = "childsafetycase000000000", ASK = "asktoclose00000000000000", LOOK = "asktolookagain0000000000";
@@ -63,6 +63,8 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/staff/ai": { jobs: checkers },
   "/api/staff/ai/spot/[id=id]": { params: { id: "seedmodcall0xxxxxxxxxxxx" }, jobs: checkers, press: { agreed: true } },
   "/api/staff/ai/limit": { ...leads, tick: "set_up", press: { cents: 100_000, was: 500, why: "It ran out." } },
+  "/api/staff/ai/again": { ...owner, press: { what: "staff" } },
+  "/api/staff/ai/switches/[name]": { params: { name: "ai_looks" }, ...owner, press: { off: false } },
   "/api/staff/ai/ask": { jobs, press: { question: "How many reports are open?" } },
   "/staff/owner": owner,
   "/api/staff/owner/away": { ...owner, press: { do: "away", from: "2030-01-01", until: "2030-01-08", cover: "job-lead" } },

@@ -6,9 +6,10 @@ import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
 import { whole } from "../../../lib/whole.ts";
 import { decided, type Decider, type HiddenResult, type Whose } from "../../actions/actions.ts";
 import { DECISION_MS, whoseGame, type createChecks } from "../../checks/checks.ts";
+import { lockedAmong } from "../../childsafety/childsafety.ts";
 import { whoseAnswer } from "../../gethelp/gethelp.ts";
 import { whosePage } from "../../profiles/profiles.ts";
-import { aiBudget, answerSpotCheck, appendRecord, lockAiLimit, setAiLimit, settle, tell, type AiHold, type SpotCheck } from "../../record/record.ts";
+import { aiBudget, answerSpotCheck, appendRecord, lockAiLimit, setAiLimit, settle, startAgain, tell, type AiHold, type SpotCheck, type Stopped } from "../../record/record.ts";
 import { decideHiddenReview, hideReview, whoseReview, whoseReviews } from "../../reviews/reviews.ts";
 import { decideHiddenTalk, hideTalk, whosePost, whosePosts } from "../../talks/talks.ts";
 import { hidesFor, turnsDownFor } from "../finding.ts";
@@ -69,39 +70,52 @@ export async function keepFinding({ purpose, kind, id, since }: Pick<OpenCase, "
     if (!userId) return false;
     await tx.heldPost.create({ data: { kind: post, postId: id, aiCallId, hiddenAt: at } });
     await appendRecord(tx, { actor: "system", at, action: "post.hide", room: "held", ...about, aiCallId, detail: { reason } });
-    await tell(tx, { userId, kind: "post_hidden", reason, at });
+    // It says the same of every post our AI hides. The reason comes once a person has decided.
+    await tell(tx, { userId, kind: "post_hidden", at });
     return true;
   });
 }
 
-/** The most hidden posts one look at Held shows. */
-const MOST_HIDDEN = 100;
-const hidden = { hiddenAt: true, hiddenById: true, user: { select: { name: true } } } as const, written = { ...hidden, words: true } as const;
+/** The most posts of one kind that one look at Held shows. */
+export const MOST_POSTS = 100;
+const mark = { hiddenAt: true, hiddenById: true, changedAt: true, user: { select: { name: true } } } as const, written = { ...mark, words: true } as const;
 const on = { select: { name: true } } as const;
 
-/** The posts the AI hid and nobody has decided, the longest wait first, each with everyone it is about. One its writer has deleted since is left out. */
-export async function hiddenPosts() {
-  const rows = await prisma().heldPost.findMany({ where: { id: { in: (await hiddenIds(MOST_HIDDEN)).map(({ id }) => id) } }, orderBy: [{ hiddenAt: "asc" }, { id: "asc" }],
-    select: { id: true, kind: true, postId: true, aiCallId: true, hiddenAt: true } });
-  const ids = (...kinds: PostKind[]) => ({ id: { in: rows.filter(({ kind }) => kinds.includes(kind)).map(({ postId }) => postId) } });
+/** These posts as they are now, by kind and id, each with everyone it is about and what it answers. One that is gone isn't here. */
+export async function postsNow(posts: { kind: PostKind; id: string }[]) {
+  const ids = (...kinds: PostKind[]) => ({ id: { in: posts.flatMap(({ kind, id }) => kinds.includes(kind) ? [id] : []) } });
   const reviews = await prisma().playerReview.findMany({ where: ids("review", "answer"), select: { id: true, ...written, game: on, answer: { select: written } } });
-  const talks = await prisma().talk.findMany({ where: ids("talk"), select: { id: true, ...hidden, title: true, body: true, game: on } });
-  const replies = (await prisma().talkReply.findMany({ where: ids("reply"), select: { id: true, ...written, talk: { select: { game: on } } } })).filter(row => whole(row, "talk"));
-  const posts = rows.map(({ kind, postId: id }) => ({ kind, id }));
+  const talks = await prisma().talk.findMany({ where: ids("talk"), select: { id: true, ...mark, title: true, body: true, game: on } });
+  const replies = (await prisma().talkReply.findMany({ where: ids("reply"), select: { id: true, ...written, parent: { select: { words: true } }, talk: { select: { title: true, game: on } } } })).filter(row => whole(row, "talk"));
   const whose = new Map([...await whoseReviews(posts.flatMap(({ kind, id }) => isReview(kind) ? [{ kind, id }] : [])),
     ...await whosePosts(posts.flatMap(({ kind, id }) => isReview(kind) ? [] : [{ kind, id }]))]);
-  return rows.flatMap(({ kind, postId, ...row }) => {
+  return new Map(posts.flatMap(({ kind, id: postId }) => {
     const review = reviews.find(({ id }) => id === postId), talk = talks.find(({ id }) => id === postId), reply = replies.find(({ id }) => id === postId);
     const post = kind === "review" ? review : kind === "answer" ? review?.answer && { ...review.answer, game: review.game }
       : kind === "talk" ? talk && { ...talk, words: talk.body } : reply && { ...reply, game: reply.talk.game };
-    const people = whose.get(kind + " " + postId);
-    // Each is read on its own, so one deleted or decided in between is left out here.
-    return people && whole(post, "user") && post.hiddenAt && !post.hiddenById
-      ? [{ ...row, kind, whose: people, name: post.user.name, game: post.game.name, title: kind === "talk" ? talk!.title : null, words: post.words }] : [];
+    const key = kind + " " + postId, people = whose.get(key);
+    // Each is read on its own, so one deleted in between is left out here.
+    return people && whole(post, "user") ? [[key, { whose: people, name: post.user.name, game: post.game.name, title: kind === "talk" ? talk!.title : null, words: post.words,
+      to: kind === "answer" ? review!.words : kind === "reply" ? reply!.parent?.words ?? reply!.talk.title : null,
+      changedAt: post.changedAt, hiddenAt: post.hiddenAt, hiddenById: post.hiddenById }] as const] : [];
+  }));
+}
+
+/** The posts the AI hid and nobody has decided, the longest wait first, each with everyone it is about. One its writer has deleted since is left out. */
+export async function hiddenPosts() {
+  const rows = await prisma().heldPost.findMany({ where: { id: { in: (await hiddenIds(MOST_POSTS)).map(({ id }) => id) } }, orderBy: [{ hiddenAt: "asc" }, { id: "asc" }],
+    select: { id: true, kind: true, postId: true, aiCallId: true, hiddenAt: true } });
+  const posts = await postsNow(rows.map(({ kind, postId: id }) => ({ kind, id })));
+  return rows.flatMap(({ kind, postId, ...row }) => {
+    const post = posts.get(kind + " " + postId);
+    // One decided since the rows were read is left out too.
+    if (!post?.hiddenAt || post.hiddenById) return [];
+    const { whose, name, game, title, words } = post;
+    return [{ ...row, kind, whose, name, game, title, words }];
   });
 }
 
-/** A person's decision on a post the AI hid. It is the only way to put one back, and only while its row here is open. */
+/** A person's decision on a post the AI hid, which its writer is told, with the reason when it stays hidden. It is the only way to put one back, and only while its row here is open. */
 export const decideHidden = (id: string, by: Decider, keep: boolean, at: Date) => prisma().$transaction(async (tx): Promise<HiddenResult> => {
   await tx.$queryRaw`SELECT id FROM "HeldPost" WHERE id = ${id} FOR UPDATE`;
   const row = await tx.heldPost.findUnique({ where: { id }, select: { kind: true, postId: true, decidedAt: true } });
@@ -110,7 +124,7 @@ export const decideHidden = (id: string, by: Decider, keep: boolean, at: Date) =
   const result = isReview(kind) ? await decideHiddenReview(tx, by, kind, postId, keep, at) : await decideHiddenTalk(tx, by, talkOf(kind, postId), keep, at);
   if (typeof result === "string") return result;
   await tx.heldPost.update({ where: { id }, data: { decision: keep ? "kept_hidden" : "put_back", decidedAt: at, decidedById: by.actorId } });
-  if (!keep) await tell(tx, { userId: result.writer, kind: "post_back", at });
+  await tell(tx, { userId: result.writer, at, ...keep ? { kind: "message_taken_down", reason: result.reason } : { kind: "post_back" } });
   return result;
 });
 
@@ -118,10 +132,12 @@ type Judged = Pick<SpotCheck, "purpose" | "subjectKind" | "subjectId">;
 /** What the AI judged, as it is now. When a game or page changed is `lastChanges`' to say. `reported` is whether a report on a game is still open. */
 export type Thing = { kind: "game" | "page" | "maker" | "player" | PostKind; name: string; words: string; changedAt?: Date; slug?: string; state?: string; reported?: boolean; handle?: string };
 const lines = (...said: (string | null)[]) => said.filter(Boolean).join("\n");
-/** The things these calls were about, by kind and id. One that was deleted has none. */
+/** The things these calls were about, by kind and id. One that was deleted has none, and nor does a post that the Owner has a case about. */
 export async function judgedThings(calls: Judged[], db: Tx = prisma()): Promise<Map<string, Thing>> {
   const post = { words: true, changedAt: true } as const;
-  const ids = (...kinds: string[]) => ({ in: [...new Set(calls.flatMap(({ subjectKind, subjectId }) => subjectId && kinds.includes(subjectKind ?? "") ? [subjectId] : []))] });
+  const idsOf = (...kinds: string[]) => calls.flatMap(({ subjectKind, subjectId }) => subjectId && kinds.includes(subjectKind ?? "") ? [subjectId] : []);
+  const locked = await lockedAmong(idsOf("review", "answer", "talk", "reply"), db);
+  const ids = (...kinds: string[]) => ({ in: [...new Set(idsOf(...kinds))].filter(id => !locked.has(id)) });
   const games = await db.game.findMany({ where: { id: ids("game") }, select: { id: true, name: true, slug: true, state: true, oneLine: true, about: true,
     reports: { select: { userId: true }, take: 1 } } });
   const pages = await db.makerPage.findMany({ where: { userId: ids("page") }, select: { userId: true, name: true, handle: true, oneLine: true, links: { select: { title: true, url: true } } } });
@@ -186,6 +202,13 @@ export async function changeLimit(tx: Tx, changedById: string, { cents, was, at 
   await setAiLimit(tx, { limitMicros: cents * MICROS_IN_A_CENT, changedById, now: at });
   return true;
 }
+/** Starts again what stopped itself. 409 when it has started already, or stopped for something else since. */
+export const keepAgain = (by: Presser, what: Stopped, at: Date) => prisma().$transaction(async tx => {
+  if (!await stillOnStaff(tx, by)) return 404;
+  if (!await startAgain(tx, what)) return 409;
+  await appendRecord(tx, { ...byline(by), at, action: "ai.again", room: "ai", detail: { what } });
+  return 200;
+});
 /** Sets what the AI may cost in a month. 409 when the limit is no longer the one the person saw. */
 export const keepLimit = (by: Presser, { cents, was, at }: { cents: number; was: number; at: Date }) => prisma().$transaction(async tx => {
   if (!await stillOnStaff(tx, by)) return 404;

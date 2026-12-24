@@ -3,7 +3,7 @@ import * as sentry from "@sentry/sveltekit";
 import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
 import { clearCases, settleCases } from "../../../src/features/childsafety/childsafety.ts";
 import { clearCase, settleCase } from "../../../src/features/childsafety/repository.ts";
-import { decidePage, pageEditor, returnLocked } from "../../../src/features/profiles/profiles.ts";
+import { decidePage, lockPicture, pageEditor, returnLocked } from "../../../src/features/profiles/profiles.ts";
 import { editorRepository, forgetPictures, lockMedia, mediaAccess as accessByCheck } from "../../../src/features/profiles/repository.ts";
 import type { StaffJob } from "../../../src/features/record/record.ts";
 import type { CaseList, CaseView, PutUp } from "../../../src/features/staff/rooms/child-safety.browser.ts";
@@ -1305,6 +1305,31 @@ it("puts a wrong call back in Held with its file, for a decision like any other"
     else expect([await bytesAt(check.key), await serves(check.key)]).toEqual([null, [404]]);
   }
   expect((await cases()).filter(({ notHarmAt }) => notHarmAt)).toHaveLength(3);
+});
+
+it("locks a picture for our AI as a person does, says that it did, and puts a wrong one in Held", async () => {
+  const wrong: string[] = [];
+  for (const kind of ["photo", "banner"] as const) {
+    const { id, key } = await up(kind), { id: aiCallId } = await db.aiCall.create({ data: { at: sent, port: "pictures", adapter: "fake", purpose: kind } });
+    expect(await lockPicture({ ownerId: "leo", kind, key }, { aiCallId }, "child_safety", files)).toBe("done");
+    const row = await db.childSafetyCase.findFirstOrThrow({ where: { key } });
+    expect(row).toMatchObject({ kind, subjectId: id, wasUp: true, uploaderId: "leo", lockedById: "ai", aiCallId, reportedAt: null });
+    expect((await lines("child_safety.lock")).at(-1)).toMatchObject({ actor: "ai", actorId: null, job: null, room: "child_safety", subjectKind: kind, subjectId: id, aiCallId, detail: { case: row.id } });
+    expect(await openCase(row.id)).toMatchObject({ byAi: true, lockedBy: null, moving: false, post: null });
+    // Its owner isn't told. The one notice there can be is about the picture that was let in before.
+    expect([await serves(key), await waits(), await db.moderationNotice.count()]).toEqual([[404], [], wrong.length]);
+    expect(await (await press(answer, ava, row.id, notHarm)).json()).toEqual({ result: "back" });
+    expect([await waits(), await bytesAt(key), await bytesAt(row.lockedKey)]).toEqual([[id], [...plain], [...plain]]);
+    expect(await held(rae, id, letShow)).toBe(204);
+    expect(await serves(key)).toEqual([200, 206]);
+    wrong.push(row.id);
+  }
+  await passes(7 * DAY, ...wrong);
+  await hourly();
+  for (const id of wrong) {
+    const { facts, lockedKey, key } = await caseOf(id);
+    expect([facts, await bytesAt(lockedKey), await bytesAt(key)]).toEqual([{}, null, [...plain]]);
+  }
 });
 
 it("leaves a wrong call locked when its file can't be put back, and takes the locked copy only when it clears", async () => {

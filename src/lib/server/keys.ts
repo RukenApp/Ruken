@@ -16,3 +16,6 @@ export const staffSealKey = (secret: string) => keyFrom(secret, "ruken-staff-cod
 
 /** The key banned phone numbers are hashed under. */
 export const bannedPhoneKey = (secret: string) => keyFrom(secret, "ruken-banned-phone");
+
+/** The key for the fingerprints of what the checker was sent, so nobody can try words until one fits. */
+export const lookKey = (secret: string) => keyFrom(secret, "ruken-look-fingerprint");

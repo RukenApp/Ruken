@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, expect, it, setDefaultTimeout } from "bun:test";
 import { GAMES, HELP_MESSAGES, MAKERS, REVIEWS, TALKS, seed } from "../../../scripts/seed-preview.ts";
+import { shutOut } from "../../../src/features/looks/looks.ts";
+import { appendRecord, chicagoDay, restLooks } from "../../../src/features/record/record.ts";
 import { ACHIEVEMENT_DRAFT, EXTRA_DRAFTS } from "../../../scripts/seed-store.ts";
 import { rolesOf, type StaffJob, type Tick } from "../../../src/features/staff/jobs.ts";
 import { waitingCounts } from "../../../src/features/staff/repository.ts";
@@ -9,6 +11,7 @@ import { lookAtCases } from "../../../src/features/staff/staff.ts";
 import { createFakeDecisions, type Decisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter, SEEDED_QUESTIONS, type Writer, type Written } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import type { Looker } from "../../../src/lib/server/looker.ts";
 import { betweenReads } from "../../support/between-reads.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
@@ -27,9 +30,9 @@ function writer(answer: Written = { words: "A few are open.", looked: ["reports"
   const asked: Asked[] = [];
   return { asked, port: { name: "vendor", most: () => 2_000, write: async ask => { asked.push(ask); return answer; } } satisfies Writer as Writer };
 }
-async function visit(job: StaffJob, address: string, { port = createOffWriter(), ticks = [], body, method = "POST", userId = "job-" + job, firstWeek = false, client = db, params = {} }:
-  { params?: object; client?: typeof db; port?: Writer; ticks?: Tick[]; body?: object; method?: "POST" | "PUT"; userId?: string; firstWeek?: boolean } = {}) {
-  const url = new URL(origin), root = { ai: { decisions: createFakeDecisions(), writer: port }, pictures: { name: "off" }, files: new MemoryFileStore(), play: {} };
+async function visit(job: StaffJob, address: string, { port = createOffWriter(), ticks = [], body, method = "POST", userId = "job-" + job, firstWeek = false, client = db, looker = { name: "off" }, params = {} }:
+  { params?: object; client?: typeof db; looker?: { name: string }; port?: Writer; ticks?: Tick[]; body?: object; method?: "POST" | "PUT"; userId?: string; firstWeek?: boolean } = {}) {
+  const url = new URL(origin), root = { ai: { decisions: createFakeDecisions(), writer: port }, pictures: { name: "off" }, looker, files: new MemoryFileStore(), play: {} };
   const request = new Request(url, body && { method, body: JSON.stringify(body), headers: { origin, "content-type": "application/json" } });
   const event = { request, url, params, locals: { root, viewer: { userId }, staff: { userId, sessionId: userId + "-staff", job, ticks, firstWeek, solo: false } } };
   const route = await import(`../../../src/routes${address}/+${body ? "server" : "page.server"}.ts`);
@@ -329,12 +332,113 @@ it("never passes the $25 of a month, however many questions and looks at cases s
   await db.aiBudget.update({ where: { month }, data: { limitMicros: budget.limitMicros, spentMicros: budget.spentMicros } });
 });
 
-it("stops itself when a question costs more than was set aside, and tells the Owner alone until they set the limit again", async () => {
-  const state = async () => (await (await ask("lead", "Any news?", { port: { ...writer().port, most: () => 1_199 } as Writer })).json() as { state: string }).state;
+it("stops itself when a question costs more than was set aside, says so, and tells the Owner alone until they start it again", async () => {
+  // The answer costs 1,200.
+  const state = async (most = 1_199) => (await (await ask("lead", "Any news?", { port: { ...writer().port, most: () => most } as Writer })).json() as { state: string }).state;
   const { limitMicros } = await db.aiBudget.findFirstOrThrow({ orderBy: { month: "desc" } }), was = Number(limitMicros) / 10_000;
   expect((await desk("owner")).watch!.stopped).toEqual([]);
-  expect([await state(), await state()]).toEqual(["answered", "limit"]);
-  expect([(await desk("owner")).watch!.stopped, (await desk("lead")).watch]).toEqual([["staff"], null]);
+  expect([await state(), await state()]).toEqual(["answered", "over"]);
+  const lead = await desk("lead", { port: writer().port });
+  expect([(await desk("owner")).watch!.stopped, lead.watch, lead.rest]).toEqual([["staff"], null, "over"]);
+  // More money doesn't make a wrong price right.
   expect((await visit("owner", "/api/staff/ai/limit", { method: "PUT", body: { cents: was + 1, was } })).status).toBe(200);
-  expect([(await desk("owner")).watch!.stopped, await state()]).toEqual([[], "answered"]);
+  expect([(await desk("owner")).watch!.stopped, await state(1_200)]).toEqual([["staff"], "over"]);
+  const again = (job: StaffJob) => visit(job, "/api/staff/ai/again", { body: { what: "staff" } });
+  expect([(await again("lead")).status, (await again("owner")).status, (await again("owner")).status]).toEqual([404, 200, 409]);
+  expect([(await desk("owner")).watch!.stopped, await state(1_200)]).toEqual([[], "answered"]);
+});
+
+it("says that today's share is used up, and doesn't offer a question there is no money left for", async () => {
+  const { asked, port } = writer(), budget = await db.aiBudget.findFirstOrThrow({ orderBy: { month: "desc" } }), { month } = budget;
+  const today = Number((await db.aiCall.aggregate({ where: { at: { gte: chicagoDay(new Date()).from } }, _sum: { costMicros: true } }))._sum.costMicros ?? 0);
+  // A day may use a tenth, and the shortest question sets 2,000 aside.
+  const left = async (micros: number) => {
+    await db.aiBudget.update({ where: { month }, data: { limitMicros: (today + micros) * 10, spentMicros: 0 } });
+    return (await desk("lead", { port })).rest;
+  };
+  expect([await left(2_000), await left(1_999)]).toEqual([null, "day"]);
+  expect([await (await ask("lead", "Any news?", { port })).json(), asked]).toEqual([{ state: "day" }, []]);
+  await db.aiBudget.update({ where: { month }, data: { limitMicros: budget.limitMicros, spentMicros: budget.spentMicros } });
+});
+
+it("tells the Owner alone, for a day, that the looks took a break after answers we couldn't use", async () => {
+  const refused = (at: Date) => db.$transaction(tx => appendRecord(tx, { actor: "ai", at, action: "ai.refused", room: "ai" }));
+  await refused(ago(1.1));
+  expect((await desk("owner")).watch!.stopped).toEqual([]);
+  await refused(new Date());
+  expect([(await desk("owner")).watch!.stopped, (await desk("lead")).watch]).toEqual([["refused"], null]);
+});
+
+it("tells the Owner alone that the looks rest, and why, until they start them again", async () => {
+  const told = async () => (await desk("owner")).watch!.stopped.filter(one => one !== "refused");
+  await db.$transaction(tx => restLooks(tx, "money", ago(3)));
+  expect([await told(), (await desk("lead")).watch]).toEqual([["rest_money"], null]);
+  expect((await visit("owner", "/api/staff/ai/again", { body: { what: "rest_money" } })).status).toBe(200);
+  expect(await told()).toEqual([]);
+});
+
+/** Nothing checks new posts, and why, as the Desk says it. The switch is on, there is money, and no look was made. */
+async function shutDesk(name: Looker["name"] = "fake") {
+  await db.staffSwitch.deleteMany({ where: { name: { startsWith: "ai_" } } });
+  await db.staffSwitch.create({ data: { name: "ai_looks", off: false, why: "", byId: "job-owner", at: ago(60) } });
+  await db.aiBudget.updateMany({ data: { limitMicros: 1_000_000_000n, spentMicros: 0n } });
+  await db.$executeRaw`ALTER TABLE "AiCall" DISABLE TRIGGER USER`;
+  await db.aiCall.deleteMany({ where: { purpose: { in: ["look", "look_free"] } } });
+  await db.$executeRaw`ALTER TABLE "AiCall" ENABLE TRIGGER USER`;
+  const looker = { name }, watch = async () => (await desk("owner", { looker })).watch!;
+  return {
+    looker, watch, turn: (off: boolean) => db.staffSwitch.update({ where: { name: "ai_looks" }, data: { off } }),
+    looked: (purpose: "look" | "look_free", answer: string, days: number) =>
+      db.aiCall.create({ data: { at: ago(days), port: "decisions", adapter: "fake", purpose, subjectKind: "review", subjectId: REVIEWS[0].id, answer } }),
+    /** The same once this many days have gone by with nothing new. */
+    later: async (days: number) => (await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => Response.json(await shutOut(looker, ago(-days))) })).json(),
+  };
+}
+
+it("tells the Owner alone that nothing checks new posts, while the full check can't run and the free checker was turned away", async () => {
+  const { looker, watch, turn, looked } = await shutDesk(), rests = (why: "key" | "money") => db.$transaction(tx => restLooks(tx, why, new Date()));
+  await looked("look_free", "key", 0.9);
+  // The full check can run, so the next post has a look.
+  expect((await watch()).shut).toBeNull();
+  await rests("key");
+  // That says more than that the full check rests.
+  expect([await watch(), (await desk("lead", { looker })).watch]).toMatchObject([{ shut: "key_again", stopped: [] }, null]);
+  // While the checks are off, nobody expects one.
+  await turn(true);
+  expect((await watch()).shut).toBeNull();
+  await turn(false);
+  await rests("money");
+  await looked("look_free", "money", 0.8);
+  expect((await watch()).shut).toBe("money_again");
+  // It goes at once when they start it again, before anything was looked at.
+  expect((await visit("owner", "/api/staff/ai/again", { body: { what: "rest_money" } })).status).toBe(200);
+  const { shut: now, stopped } = await watch();
+  expect([now, stopped.filter(one => one !== "refused")]).toEqual([null, []]);
+  await rests("key");
+  // The free checker works, and is turned away again. One that is slow, or a call we made wrong, says nothing of the key. A full look that worked does.
+  for (const [purpose, answer, days, shut] of [["look_free", "fine", 0.7, null], ["look_free", "key", 0.6, "key_again"], ["look_free", "later", 0.5, "key_again"], ["look_free", "mistake", 0.45, "key_again"],
+    ["look", "later", 0.42, "key_again"], ["look", "fine", 0.4, null]] as const) {
+    await looked(purpose, answer, days);
+    expect((await watch()).shut, purpose + " " + answer).toBe(shut);
+  }
+});
+
+it("goes on telling the Owner that nothing checks new posts for as long as the full check rests, with no post to look at too", async () => {
+  const { looked, later, watch } = await shutDesk();
+  await looked("look_free", "key", 0.3);
+  await db.$transaction(tx => restLooks(tx, "key", ago(0.3)));
+  expect([await later(0.6), await later(0.8), await later(20)]).toEqual(["key", "key", "key"]);
+  // Stopped for its cost, it would try the free checker with the next post. After a day of silence nobody knows any more what that says.
+  await db.staffSwitch.deleteMany({ where: { name: "ai_looks_rest" } });
+  await db.staffSwitch.create({ data: { name: "ai_over_words", off: true, why: "It cost more", byId: "system", at: new Date() } });
+  expect([await later(0.6), await later(0.8)]).toEqual(["key", null]);
+  // The staff AI goes on meanwhile, and the red line says all there is to say of the posts.
+  expect([await watch(), (await desk("lead", { port: writer().port })).rest]).toMatchObject([{ shut: "key_again", stopped: [] }, null]);
+});
+
+it("tells the Owner alone that nothing checks new posts when the checks are on and there is no key", async () => {
+  const { looker, watch, turn } = await shutDesk("off");
+  expect([await watch(), (await desk("lead", { looker })).watch]).toMatchObject([{ shut: "none", stopped: [] }, null]);
+  await turn(true);
+  expect((await watch()).shut).toBeNull();
 });

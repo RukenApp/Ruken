@@ -13,13 +13,16 @@ async function open(page: Page, name: string, width = 360, height = 640) {
 }
 const NAMES = ["sign_ups", "buying", "new_games", "ai_game_check", "ai_send_back", "ai_auto_hide"];
 const off = { at: "2026-12-17T16:10:00Z", by: "Theo", why: "Too much at once" }, own = { id: "ask", kind: "sign_ups", about: { id: "", name: null }, by: "Theo", mine: true, why: "It is quiet again.", at: off.at, seat: "own" };
-const services = { site: "working", database: "working", decisions: "resting", writer: "resting", pictures: "unchecked", links: "rules" };
-const room = (stopped: string[], ask: object | null = null) => ({ up: { checkedAt: Date.parse("2026-12-17T18:00Z"), services }, asks: ask ? [ask] : [], sells: true, solo: false, switches: NAMES.map((name) => ({ name, off: stopped.includes(name) ? off : null })) });
+const services = { site: "working", database: "working", decisions: "resting", writer: "resting", pictures: "unchecked", links: "rules", looks: "unchecked" };
+/** The switches for new posts, for the owner, with nothing left to wait for but the first of them. */
+const looks = (on: string[] = []) => ({ owner: true, first: { days: 12, agreed: 20, of: 24, ready: false }, rows: ["ai_looks", "ai_look_messages", "ai_look_hide"].map((name) =>
+  ({ name, on: on.includes(name), last: null, waits: name === "ai_looks" || on.includes("ai_looks") ? [] : ["first"] })) });
+const room = (stopped: string[], ask: object | null = null, on: string[] = []) => ({ looks: looks(on), up: { checkedAt: Date.parse("2026-12-17T18:00Z"), services }, asks: ask ? [ask] : [], sells: true, solo: false, switches: NAMES.map((name) => ({ name, off: stopped.includes(name) ? off : null })) });
 
 /** Answers each press in turn, and keeps what was sent. */
 async function answers(page: Page, ...all: { status?: number; json: object }[]) {
   const sent: unknown[] = [];
-  await page.route("**/api/staff/switches/*", async (route) => {
+  await page.route(/\/api\/staff\/(?:ai\/)?switches\/[^/]+$/, async (route) => {
     const answer = all[sent.length]!;
     sent.push([new URL(route.request().url()).pathname.split("/").at(-1), route.request().postDataJSON()]);
     await route.fulfill(answer);
@@ -139,6 +142,74 @@ test("turning buying off says what players see, and nothing of a store while not
   await row.getByRole("switch").click();
   await expect(card).toContainText("Turn buying off?");
   await expect(card).not.toContainText(says);
+});
+
+test("a switch for new posts that waits can't be pressed, and says what for", async ({ page }) => {
+  await open(page, "SetUp new posts wait");
+  const row = page.locator('[data-look="ai_looks"]');
+  await expect(row).toHaveAttribute("data-state", "waits");
+  await expect(row).toContainText("Not yet. There's no key for the AI that checks posts. Our AI has no monthly limit. Set one in Our AI. The Privacy page doesn't tell people yet.");
+  await expect(page.locator("[data-look]").getByRole("switch")).toHaveCount(0);
+  // Nor by anyone but the owner, whatever it waits for.
+  await open(page, "SetUp up now");
+  await expect(page.getByText("Only the owner can turn these on or off.")).toBeVisible();
+  await expect(page.locator("[data-look]").getByRole("switch")).toHaveCount(0);
+});
+
+test("a Lead reads the switches for new posts as they are, and has none to press", async ({ page }) => {
+  await open(page, "SetUp new posts on, lead");
+  await expect(page.locator('[data-look="ai_looks"]')).toHaveAttribute("data-state", "on");
+  await expect(page.locator("[data-look]")).toHaveCount(3);
+  await expect(page.getByText("Only the owner can turn these on or off.")).toBeVisible();
+  await expect(page.locator("[data-look]").getByRole("switch")).toHaveCount(0);
+});
+
+for (const [name, says] of [["SetUp up now", "Not switched on. People can still report posts"], ["SetUp new posts on", "Working"], ["SetUp new posts by the free checker", "Only our free checker for now"],
+  ["SetUp nothing checks new posts", "Not working. People can still report posts"]] as const)
+  test(`Is everything working? says who checks new posts: ${name}`, async ({ page }) => {
+    await open(page, name);
+    await expect(page.locator("[data-up] > div", { hasText: "Checks of new posts" })).toContainText(says);
+  });
+
+test("the owner turns the checks of new posts on, then hiding sooner than planned by saying why", async ({ page }) => {
+  const sent = await answers(page, { json: room([], null, ["ai_looks"]) }, { status: 500, json: {} }, { json: room([], null, ["ai_looks", "ai_look_hide"]) });
+  await open(page, "SetUp new posts can go on");
+  const row = (name: string) => page.locator(`[data-look="${name}"]`), card = page.getByRole("dialog"), go = card.getByRole("button", { name: "Turn it on" });
+  await row("ai_looks").getByRole("switch").click();
+  await expect(card).toContainText("It hides one only when it could harm a child, and that goes to you first.");
+  await go.click();
+  await expect(card).toHaveCount(0);
+  await expect(row("ai_looks")).toHaveAttribute("data-state", "on");
+  await expect(row("ai_looks").getByRole("switch")).toBeFocused();
+  await expect(page.locator(".toast")).toContainText("On: Check new posts. It's in the record.");
+  await expect(row("ai_look_hide")).toContainText("Days so far: 12. Staff agreed with 20 of 24 it would have hidden.");
+  await row("ai_look_hide").getByRole("switch").click();
+  await expect(page.getByRole("dialog", { name: "Let our AI hide clearly bad posts?" })).toBeVisible();
+  await go.click();
+  await expect(card.getByText("Say why first.")).toBeVisible();
+  expect(sent).toHaveLength(1);
+  await card.getByRole("textbox").fill("I read every card.");
+  await go.click();
+  await expect(card.getByRole("alert")).toBeVisible();
+  await expect(card.getByRole("textbox")).toHaveValue("I read every card.");
+  await go.click();
+  await expect(card).toHaveCount(0);
+  await expect(row("ai_look_hide")).toHaveAttribute("data-state", "on");
+  expect(sent).toEqual([["ai_looks", { off: false }], ...Array(2).fill(["ai_look_hide", { off: false, why: "I read every card." }])]);
+});
+
+test("closing the card of a switch for new posts changes nothing, and gives it the focus back", async ({ page }) => {
+  const sent = await answers(page);
+  await open(page, "SetUp new posts on");
+  const press = page.locator('[data-look="ai_looks"]').getByRole("switch"), card = page.getByRole("dialog");
+  await press.click();
+  await expect(card).toContainText("The other two go off too.");
+  await expect(card.getByRole("button", { name: "Turn it off" })).toBeDisabled();
+  await card.getByRole("button", { name: "Close" }).click();
+  await expect(card).toHaveCount(0);
+  await expect(press).toBeFocused();
+  await expect(press).toHaveAttribute("aria-checked", "true");
+  expect(sent).toEqual([]);
 });
 
 for (const [width, height] of [[360, 640], [820, 1180], [844, 390], [1440, 900]] as const)

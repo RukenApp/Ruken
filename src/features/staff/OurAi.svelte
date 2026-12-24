@@ -14,6 +14,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { reasonsFor } from "../checks/checks.browser.ts";
+  import type { Stopped } from "../record/record.browser.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import AskCard from "./AskCard.svelte";
   import KeepClear from "./KeepClear.svelte";
@@ -29,7 +30,7 @@
   const { locale, moderation } = getWords(), staff = pickStaffWords(locale), { ai: w, shell } = staff, services = staff.setUp.up;
   const start = untrack(() => sample);
   let now = $derived(view), asking = $state(start?.asking), typed = $state(start?.typed ?? ""), amount = $state(""), answering = $state(false), language = $state(false);
-  /** Which press is on its way: `limit`, `ask`, or `yes` or `no` and the call's id. */
+  /** Which press is on its way: `limit`, `ask`, `again` and what stopped, or `yes` or `no` and the call's id. */
   let saving = $state(start?.saving ?? "");
   /** Why the last press changed nothing. It shows in the card, or on the call it was about. */
   let says = $state(start?.says ?? ""), wrong = $state(start?.wrong ?? ""), field = $state(""), toast = $state({ message: start?.said ?? "", bad: false });
@@ -47,6 +48,7 @@
     return Object.hasOwn(known, saw) ? known[saw] : undefined;
   }
   const stateOf = (name: string) => saving === name ? "busy" : saving ? "disabled" : "rest";
+  const count = (n: number) => new Intl.NumberFormat(locale).format(n);
   const inNumbers = (cents: number) => (cents / 100).toFixed(cents % 100 ? 2 : 0);
 
   function open(what: string, words = "") {
@@ -99,6 +101,13 @@
     giveFocus(document.querySelector<HTMLElement>("[data-limit]"));
   };
 
+  async function tryAgain(what: Stopped) {
+    const kept = await press("again " + what, "again", { what }, ({ rest }) => !!rest && !rest.stopped.includes(what), "POST");
+    toast = { message: kept ? w.stopped.started : says, bad: !kept };
+    // The button is gone once it works.
+    if (kept) await toLimit();
+  }
+
   /** A Lead asks the Owner for more. */
   async function askMore() {
     const cents = centsIn(amount), was = rest!.limit, why = typed.trim();
@@ -117,15 +126,29 @@
 <StaffPage {onback} title={w.title} room="ai" back="/staff/desk" phase={asking || answering ? "asking" : saving ? "saving" : "ready"} blocked={!!asking}>
   <div class="tiles">
     {#if rest}
+      {#if rest.stopped.length}
+        <Tile title={w.stopped.title}>
+          {#each rest.stopped as what (what)}
+            <p id="stopped-{what}" data-stopped={what}>{w.stopped[what]}{#if what === "words" && rest.looks.on && !rest.looks.shut}{w.stopped.goesOn}{/if}{#if what === "rest_money" && rest.owner}{" " + w.stopped.credit}{/if}</p>
+            {#if rest.owner}<Button wide variant="quiet" aria-describedby="stopped-{what}" state={stateOf("again " + what)} busyWord={shell.saving} onclick={() => tryAgain(what)}>{w.stopped.again[what]}</Button>{/if}
+          {/each}
+          {#if !rest.owner}<small>{w.stopped.ownerOnly}</small>{/if}
+        </Tile>
+      {/if}
       <Tile title={w.month}>
         <p>{w.spent(dollars(rest.spent, locale), dollars(rest.limit, locale))}</p>
-        {#if rest.limit}<ProgressBar label={w.month} value={rest.spent / rest.limit} />{/if}
+        {#if rest.held}<small>{w.held(dollars(rest.held, locale))}</small>{/if}
+        {#if rest.limit}<ProgressBar label={w.month} value={(rest.spent + rest.held) / rest.limit} />{/if}
         {#if rest.state === "none"}<p>{w.limit.none}</p>
-        {:else if rest.state !== "fine"}<b>{w.limit[rest.state]}</b><p>{rest.state === "reached" ? w.limit.reachedLine : w.limit.closeLine}</p>{/if}
+        {:else if rest.state !== "fine"}<b>{w.limit[rest.state]}</b><p>{rest.state === "reached" ? w.limit.reachedLine : rest.state === "today" ? w.limit.todayLine : w.limit.closeLine}</p>{/if}
+        {#if rest.looks.on && rest.looks.out}<p>{w.looks.out}{#if !rest.looks.shut}{" " + w.looks.outFree}{/if}</p>
+        {:else if (rest.state === "reached" || rest.state === "today") && rest.looks.on && !rest.looks.shut}<p>{w.looks.free}</p>{/if}
         {#if rest.owner}<Button wide variant="quiet" data-limit onclick={() => open("limit", inNumbers(rest.limit))}>{w.limit.raise}</Button>
         {:else}
-          <small>{w.limit.ownerOnly}</small>
-          {#if !rest.asks.length}<Button wide variant="quiet" data-limit onclick={() => { amount = ""; open("ask"); }}>{w.limit.ask}</Button>{/if}
+          <!-- Raising a limit that nobody is near helps nothing. The focus still has somewhere to go after an answer. -->
+          {@const asks = rest.state !== "fine"}
+          <small data-limit={asks || rest.asks.length ? undefined : ""} tabindex="-1">{w.limit.ownerOnly}</small>
+          {#if asks && !rest.asks.length}<Button wide variant="quiet" data-limit onclick={() => { amount = ""; open("ask"); }}>{w.limit.ask}</Button>{/if}
         {/if}
       </Tile>
       {#each rest.asks as ask (ask.id)}
@@ -168,8 +191,16 @@
     </Tile>
     {#if rest}
       <Tile title={w.now}>{@render facts((["decisions", "writer"] as const).map(name => ({ title: services[name], line: serviceLine(name, rest.answers[name], services) })))}</Tile>
+      <Tile title={w.looks.title} more={w.looks.switches} onmore={() => visit("/staff/set-up")}>
+        {#if rest.looks.on}
+          {@const { shut, paid, free, missed, agreed, of } = rest.looks}
+          {#if shut}<p><b>{staff.desk.shut.title}</b><br />{staff.desk.shut[shut]}</p>{/if}
+          {@render facts([{ title: w.looks.today, line: w.looks.counts(count(paid), count(free)) }, { title: w.looks.missed, line: count(missed) },
+            { title: w.looks.agreed, line: of ? w.looks.agreedLine(count(agreed), count(of)) : w.looks.none }])}
+        {:else}<p>{w.looks.off}</p>{/if}
+      </Tile>
       <Tile title={w.quick.title}>{@render facts([w.quick.games, w.quick.reports, rest.pictures ? w.quick.media : { ...w.quick.media, title: w.quick.links }])}</Tile>
-      <Tile title={w.alone.title} more={w.switches} onmore={() => visit("/staff/set-up")}><p>{w.alone.line} {rest.pictures ? w.alone.holds.media : w.alone.holds.links} {w.alone.else}</p></Tile>
+      <Tile title={w.alone.title} more={w.switches} onmore={() => visit("/staff/set-up")}><p>{w.alone.line} {rest.pictures ? w.alone.holds.media : w.alone.holds.links} {#if rest.looks.on}{w.alone.harm + " "}{/if}{w.alone.else}</p></Tile>
       <Tile title={w.writes.title}>{@render facts([w.writes.brief, w.writes.how])}</Tile>
       <Tile title={w.never.title} more={w.see} onmore={() => visit("/staff/record?show=ai")}><p>{w.never.line}</p><p>{w.every}</p></Tile>
     {/if}

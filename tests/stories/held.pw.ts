@@ -153,6 +153,95 @@ test("only the button pressed says Saving, and a press that fails goes back to i
   await expect(saving).toHaveCount(1);
 });
 
+const flagged = (page: Page, id = "flag") => page.locator(`[data-flagged-post="${id}"]`);
+
+test("a post is taken down for the reason a person picks, and the card says so", async ({ page }) => {
+  const sent: { body: unknown; key: string | undefined }[] = [];
+  await page.route("**/api/staff/posts/talk/flag", async (route) => {
+    sent.push({ body: route.request().postDataJSON(), key: route.request().headers()["idempotency-key"] });
+    await (sent.length === 1 ? route.abort() : route.fulfill({ json: { hidden: true } }));
+  });
+  await open(page, "Held AI isn't sure");
+  const post = flagged(page), take = button(post, "Take it down"), why = page.getByRole("dialog");
+  await take.click();
+  // It opens with what our AI saw, and a person may say otherwise.
+  await expect(why.getByRole("radio", { name: "It's a scam or asks for passwords" })).toBeChecked();
+  await button(why, "Close").click();
+  await expect(why).toHaveCount(0);
+  await expect(take).toBeFocused();
+  expect(sent).toEqual([]);
+  const decide = async () => {
+    await take.click();
+    await why.getByRole("radio", { name: "It's mean or hateful" }).click();
+    await button(why, "Take it down").click();
+  };
+  await decide();
+  await expect(post.getByRole("alert")).toHaveText("We couldn’t confirm your decision. Try again.");
+  await expect(take).toBeFocused();
+  await decide();
+  await expect(post).toHaveAttribute("data-state", "down");
+  await expect(post.getByRole("status")).toBeFocused();
+  await expect(post.getByRole("button")).toHaveCount(0);
+  expect(sent.map(({ body }) => body)).toEqual(Array(2).fill({ action: "take-down", reason: "hateful", version: "sample" }));
+  // The same press sent again is one press.
+  expect(sent[0]!.key).toBe(sent[1]!.key);
+});
+
+test("a post somebody else decided says so, and a flood is closed with one press", async ({ page }) => {
+  await page.route("**/api/staff/posts/talk/flag", (route) => route.fulfill({ status: 409 }));
+  await page.route("**/api/staff/held/flood", (route) => route.fulfill({ status: 204 }));
+  await open(page, "Held AI isn't sure");
+  await button(flagged(page), "Leave it up").click();
+  await expect(flagged(page).getByRole("status")).toHaveText("This one isn't waiting any more. Someone decided it, or its owner changed it.");
+  await expect(flagged(page).getByRole("status")).toBeFocused();
+  const flood = page.locator('[data-flood="flood"]');
+  await button(flood, "I've looked").click();
+  await expect(flood.getByRole("status")).toHaveText("Done. It's in the record.");
+  await expect(flood.getByRole("status")).toBeFocused();
+});
+
+test("the main button on a post goes the way our AI is sure of, and neither is one when it isn't, or when it said nothing", async ({ page }) => {
+  await open(page, "Held AI isn't sure");
+  await expect(button(flagged(page), "Take it down")).toHaveClass(/main/);
+  await expect(button(flagged(page), "Leave it up")).toHaveClass(/quiet/);
+  for (const name of ["Take it down", "Leave it up"]) await expect(button(flagged(page, "flag-reply"), name)).toHaveClass(/quiet/);
+  // On a reported post, what it said after the report decides.
+  for (const [story, down, leave] of [["PostCase AI both times", /main/, /quiet/], ["PostCase AI not sure", /quiet/, /quiet/], ["PostCase AI sure", /quiet/, /main/], ["PostCase review ready", /quiet/, /quiet/]] as const) {
+    await open(page, story);
+    await expect(button(page, "Take it down"), story).toHaveClass(down);
+    await expect(button(page, "Leave it up"), story).toHaveClass(leave);
+  }
+});
+
+test("every button on a post says what to do when it could harm a child, for staff and for the Owner", async ({ page }) => {
+  const tell = "Could it harm a child? Don't press these. Tell the owner now.", report = "Could it harm a child? Copy the words and who wrote them, take it down, then report it to the national tip line.";
+  // One that is hidden already stays so.
+  for (const [story, up, hidden] of [["Held AI isn't sure", tell, tell], ["Held AI isn't sure owner", report, report.replace("take it down", "keep it hidden")]] as const) {
+    await open(page, story);
+    for (const [post, says] of [[flagged(page), up], [page.locator("[data-hidden-post]").first(), hidden]] as const) {
+      const all = post.getByRole("button");
+      await expect(all).toHaveCount(2);
+      for (const one of await all.all()) await expect(one, story).toHaveAccessibleDescription(says);
+    }
+    // One they can't decide has no button to warn about.
+    await expect(flagged(page, "flag-own")).not.toContainText("harm a child");
+  }
+  for (const [story, says] of [["PostCase review ready", tell], ["PostCase owner", report]] as const) {
+    await open(page, story);
+    for (const name of ["Take it down", "Leave it up"]) await expect(button(page, name), story).toHaveAccessibleDescription(says);
+  }
+  // And on the card that asks why.
+  for (const [story, says] of [["Held take a post down", tell], ["Held take a post down owner", report], ["PostCase take down", tell]] as const) {
+    await open(page, story);
+    await expect(button(page.getByRole("dialog"), "Take it down"), story).toHaveAccessibleDescription(says);
+  }
+});
+
+test("a reported post opens with what our AI found after the report", async ({ page }) => {
+  await open(page, "PostCase AI both times");
+  await expect(page.locator("aside h2")).toHaveText(["What our AI found after the report", "What our AI found when it went up", "Your call"]);
+});
+
 /** Holds each decision until it is given its answer. */
 async function holdPresses(page: Page) {
   const waiting: ((status: number) => void)[] = [];

@@ -74,6 +74,28 @@ test("the Ask box comes after what waits, and isn't the main button then", async
   await expect(go).toHaveClass(/main/);
 });
 
+for (const [name, more] of [["Desk nothing checks new posts", "Try again"], ["Desk nothing checks new posts and nothing to press", ""], ["Desk nothing checks new posts, no key", ""], ["Desk nothing checks new posts, and work waits", "Try again"]] as const)
+  test(`the Owner reads first that nothing checks new posts, and goes to Our AI from there: ${name}`, async ({ page }) => {
+    await open(page, name);
+    const red = page.getByRole("link", { name: /^Nothing is checking new posts/ }), watch = page.locator("[data-watch]");
+    await expect(red).toHaveAttribute("href", "/staff/ai");
+    if (more) await expect(red).toContainText(more);
+    else await expect(red).not.toContainText("Try again");
+    await expect(red).toBeInViewport({ ratio: 1 });
+    // Before every tile, and not said twice.
+    expect(await red.evaluate((el) => [...document.querySelectorAll("main .tile")].every((tile) => !!(el.compareDocumentPosition(tile) & Node.DOCUMENT_POSITION_FOLLOWING)))).toBe(true);
+    await expect(watch).toBeVisible();
+    await expect(watch).not.toContainText("new posts");
+    await expect(page.getByText("Nothing is waiting for you right now.")).toHaveCount(0);
+  });
+
+test("a Desk whose posts are still checked has no red line, whatever else stopped", async ({ page }) => {
+  await open(page, "Desk ai stopped itself");
+  await expect(page.getByRole("link", { name: /Nothing is checking new posts/ })).toHaveCount(0);
+  await expect(page.locator("[data-watch]")).toContainText("it stopped its full check of posts");
+  await expect(page.getByText("Nothing is waiting for you right now.")).toBeVisible();
+});
+
 for (const [width, height] of [[360, 640], [844, 390], [667, 330]] as const)
   test(`the message after a refund covers no control that takes the focus at ${width}x${height}`, async ({ page }) => {
     await page.route("**/api/staff/asks/*", (route) => route.fulfill({ json: { standing: null, refund: { open: true, may: true, last: null, step: null, given: null, ask: null, waits: null } } }));

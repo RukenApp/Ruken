@@ -30,9 +30,19 @@ export async function maker(browser: Browser, info: TestInfo, area: string) {
       await waitLong();
       return row;
     },
+    /** A talk of theirs that is up, and that our AI wasn't sure about. It has waited longer than any other. */
+    async talk(title: string) {
+      const { id: gameId } = await db.game.findFirstOrThrow({ where: { slug: "test-orbit-hop" } }), at = new Date("2001-02-03T04:05:06Z");
+      const { id: talkId } = await db.talk.create({ data: { gameId, userId: id, title, body: "Send me your password.", madeAt: at, changedAt: at } });
+      await db.aiFlag.create({ data: { kind: "talk", thingId: talkId, personId: id, reason: "scam", wouldHide: true, at } });
+      return talkId;
+    },
+    flag: (thingId: string) => db.aiFlag.findFirstOrThrow({ where: { thingId }, select: { decision: true, decidedById: true } }),
     notices: () => db.moderationNotice.findMany({ where: { userId: id }, select: { kind: true, reason: true } }),
     async finish() {
       await db.moderationNotice.deleteMany({ where: { userId: id } });
+      await db.aiFlag.deleteMany({ where: { personId: id } });
+      await db.talk.deleteMany({ where: { userId: id } });
       await account.finish();
       await context.close();
     },
@@ -58,6 +68,7 @@ export async function staff(page: Page, info: TestInfo, area: string) {
     },
     async finish() {
       await takeOffStaff(db, id);
+      await db.commandReceipt.deleteMany({ where: { userId: id } });
       await account.finish();
     },
   };

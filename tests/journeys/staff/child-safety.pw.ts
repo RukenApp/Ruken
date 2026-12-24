@@ -230,7 +230,7 @@ async function wrongCall(page: Page, browser: Browser, info: TestInfo, checked: 
     await openApp(owner.page, "/staff/child-safety/" + id);
     const shown = owner.page.locator('[data-staff-room="child_safety"]'), wrong = press(shown, "This isn't harm");
     await waitForState(shown, "ready");
-    await expect(shown).toContainText("Yes, it was on their page");
+    await expect(shown.locator("dl div", { hasText: "Was it up before" }).locator("dd")).toHaveText("Yes");
     // The card opens and closes by the pad, and gives its button the focus back.
     await wrong.focus();
     await pressPad(owner.page, PAD.a);

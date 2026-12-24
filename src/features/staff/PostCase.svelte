@@ -4,6 +4,7 @@
   import Button from "../../lib/ui/Button.svelte";
   import Card from "../../lib/ui/Card.svelte";
   import ChoiceList from "../../lib/ui/ChoiceList.svelte";
+  import FieldError from "../../lib/ui/FieldError.svelte";
   import Row from "../../lib/ui/Row.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
@@ -12,6 +13,8 @@
   import { send } from "../actions/actions.browser.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import AIFinding from "./AIFinding.svelte";
+  import { leadOf } from "./finding.ts";
+  import HarmLine from "./HarmLine.svelte";
   import StaffPage from "./StaffPage.svelte";
   import { momentOf, visit, type ReportedPost } from "./views.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
@@ -19,6 +22,7 @@
   type Phase = "ready" | "deciding" | "decided" | "conflict" | "failed";
   type Action = "take-down" | "leave-up";
   let { view, initial = "ready", confirmDown = false, onback }: { view: ReportedPost; initial?: Phase; confirmDown?: boolean; onback?: () => void } = $props();
+  const stop = $props.id();
   const { locale } = getWords();
   const w = pickStaffWords(locale);
   const choices = Object.entries(w.reasons).map(([value, title]) => ({ value, title }));
@@ -29,7 +33,7 @@
   let active = $state<Action | undefined>();
   /** What was decided. The buttons that held the focus are gone, so it takes it. */
   let said = $state<HTMLElement>();
-  const busy = $derived(phase === "deciding");
+  const busy = $derived(phase === "deciding"), lead = $derived(leadOf(view.ai, view.went));
   let pending: { body: string; key: string } | undefined;
 
   function openTakeDown() {
@@ -71,7 +75,7 @@
   <Tile title={w.by(view.writer)}>
     {#if view.stars}<b>{w.stars(view.stars)}</b>{/if}
     {#if view.title}<b>{view.title}</b>{/if}
-    {#if view.words}<p>{view.words}</p>{/if}
+    {#if view.words}<p class="words">{view.words}</p>{/if}
     {#if view.account}<div><Row icon="you" title={w.openAccount} href={view.account} /></div>{/if}
   </Tile>
   {#if view.reports.length}
@@ -87,16 +91,19 @@
   {/if}
   {#snippet side()}
     <div class="side" inert={taking}>
-      {#if view.ai}<AIFinding view={view.ai} would="does" />{/if}
+      <!-- With an answer from when it went up, a tile that says it hasn't looked would be wrong. -->
+      {#if view.ai && (!view.went || "verdict" in view.ai)}<AIFinding view={view.ai} would="does" title={w.finding.after} />{/if}
+      {#if view.went}<AIFinding view={view.went} would="looks" title={w.finding.went} />{/if}
       <Tile title={view.own ? w.notCall : w.call}>
         {#if phase === "decided" || phase === "conflict"}
           <p role="status" tabindex="-1" bind:this={said}>{phase === "conflict" ? w.conflict : hidden ? w.removed : w.left}</p>
           <Button wide onclick={() => visit("/staff/reports")}>{w.reports}</Button>
         {:else if view.own}<p>{w.own[view.own]}</p>
         {:else}
-          {#if !taking && phase === "failed"}<p role="alert">{w.failed}</p>{/if}
-          <Button wide state={busy && active !== "take-down" ? "busy" : busy ? "disabled" : "rest"} onclick={() => decide("leave-up")}>{w.leave}</Button>
-          <Button wide variant="quiet" state={busy ? "disabled" : "rest"} onclick={openTakeDown}>{w.down}</Button>
+          <HarmLine id={stop} owner={view.owner} />
+          {#if !taking && phase === "failed"}<FieldError text={w.failed} />{/if}
+          <Button wide aria-describedby={stop} variant={lead === "leave" ? "main" : "quiet"} state={busy && active !== "take-down" ? "busy" : busy ? "disabled" : "rest"} onclick={() => decide("leave-up")}>{w.leave}</Button>
+          <Button wide aria-describedby={stop} variant={lead === "down" ? "main" : "quiet"} state={busy ? "disabled" : "rest"} onclick={openTakeDown}>{w.down}</Button>
         {/if}
       </Tile>
     </div>
@@ -107,8 +114,9 @@
           <ChoiceList label={w.reason} {choices} bind:value={reason} />
         </div>
         {#snippet actions()}
-          {#if phase === "failed"}<p role="alert">{w.failed}</p>{/if}
-          <Button wide variant="danger" state={busy && active === "take-down" ? "busy" : !reason || busy ? "disabled" : "rest"}
+          <HarmLine id="{stop}-why" owner={view.owner} />
+          {#if phase === "failed"}<FieldError text={w.failed} />{/if}
+          <Button wide aria-describedby="{stop}-why" variant="danger" state={busy && active === "take-down" ? "busy" : !reason || busy ? "disabled" : "rest"}
             onclick={() => decide("take-down")}>{w.down}</Button>
         {/snippet}
       </Card>
@@ -119,6 +127,7 @@
 
 <style>
   article { display: grid; gap: var(--space-2); padding: var(--space-4); background: var(--felt); border-radius: var(--radius-field); }
+  .words { font-size: var(--text-xl); }
   .side { display: grid; gap: var(--space-4); min-width: 0; }
   .post-reasons { display: grid; gap: var(--space-2); }
 </style>

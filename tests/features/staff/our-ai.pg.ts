@@ -1,6 +1,7 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { afterAll, beforeAll, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
 import { GAMES, MAKERS, MEMBERS, REVIEWS, seed } from "../../../scripts/seed-preview.ts";
+import { lockWords } from "../../../src/features/childsafety/childsafety.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
 import type { OurAiView } from "../../../src/features/staff/rooms/ai.browser.ts";
 import { createFakeDecisions, createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
@@ -23,7 +24,7 @@ const fake = () => ({ decisions: createFakeDecisions(), writer: createFakeWriter
 
 /** Each visit has one connection, as a request on the Worker has: a read outside its open transaction would wait for itself. */
 async function visit(job: Job, address: string, { ai = fake(), params = {}, body, method = "PUT" }: { ai?: object; params?: object; body?: object; method?: "PUT" | "POST" } = {}) {
-  const userId = "job-" + job, url = new URL(origin), root = { ai, files: new MemoryFileStore(), pictures: createOffPictureChecker(), play: {} };
+  const userId = "job-" + job, url = new URL(origin), root = { ai, files: new MemoryFileStore(), pictures: createOffPictureChecker(), looker: { name: "fake" }, play: {} };
   const request = new Request(url, body && { method, body: JSON.stringify(body), headers: { origin, "content-type": "application/json" } });
   const event = { request, url, params, locals: { root, viewer: { userId }, staff: { userId, sessionId: userId + "-staff", job, ticks: [], firstWeek: false, solo: false } } };
   const route = await import(`../../../src/routes${address}/+${body ? "server" : "page.server"}.ts`);
@@ -36,6 +37,7 @@ const room = async (job: Job = "lead", ai?: object) => await (await visit(job, "
 const check = (id: string, body: object, job: Job = "checker") => visit(job, "/api/staff/ai/spot/[id=id]", { params: { id }, body });
 const limit = (body: object, job: Job = "owner") => visit(job, "/api/staff/ai/limit", { body });
 const askMore = (body: object, job: Job = "lead") => visit(job, "/api/staff/ai/limit", { body, method: "POST" });
+const again = (body: object, job: Job = "owner") => visit(job, "/api/staff/ai/again", { body, method: "POST" });
 const answer = (id: string, body: object, job: Job = "owner") => visit(job, "/api/staff/asks/[id=id]", { params: { id }, body });
 /** One quick call, a week ago unless it says otherwise. */
 const call = async (more: object = {}) => (await db.aiCall.create({ data: { at: new Date(Date.now() - WEEK), port: "decisions", adapter: "fake", purpose: "post",
@@ -56,7 +58,8 @@ afterAll(async () => { await database?.stop(); });
 /** Nobody can take a line or a call away, so the tables are emptied with their triggers off. */
 async function empty() {
   for (const table of ["StaffRecord", "AiCall"]) await db.$executeRawUnsafe(`ALTER TABLE "${table}" DISABLE TRIGGER USER`);
-  await db.$executeRaw`TRUNCATE "StaffRecord", "AiCall", "AiBudget", "StaffAsk", "RateLimit" CASCADE`;
+  await db.$executeRaw`TRUNCATE "StaffRecord", "AiCall", "AiBudget", "AiHold", "StaffAsk", "RateLimit" CASCADE`;
+  await db.staffSwitch.deleteMany({ where: { name: { startsWith: "ai_" } } });
   for (const table of ["StaffRecord", "AiCall"]) await db.$executeRawUnsafe(`ALTER TABLE "${table}" ENABLE TRIGGER USER`);
 }
 beforeEach(empty);
@@ -114,6 +117,16 @@ it("shows what each call was about as it is now, what the AI said, and where to 
   expect((await spot(about.sent)).thing).toMatchObject({ words: "Win a prize.\nWin coins.", changed: true });
   await db.makerPage.update({ where: { userId: pageUserId }, data: { oneLine: "Hello." } });
   expect((await spot(about.page)).thing).toMatchObject({ changed: true });
+});
+
+it("shows nothing of a post that the Owner has a case about, until they say it isn't harm", async () => {
+  const id = await call(), thing = async () => (await room()).spots.find(spot => spot.id === id)!.thing;
+  const { userId: writerId, changedAt: sentAt } = await db.playerReview.findUniqueOrThrow({ where: { id: review } });
+  expect(await thing()).toMatchObject({ kind: "review" });
+  await db.$transaction(tx => lockWords(tx, { kind: "review", id: review, lockedKey: `locked/words/review/${review}/1.txt`, sentAt, writerId, aiCallId: null }, new Date()));
+  expect(await thing()).toBeNull();
+  await db.childSafetyCase.updateMany({ where: { subjectId: review }, data: { notHarmAt: new Date(), notHarmById: "job-owner" } });
+  expect(await thing()).toMatchObject({ kind: "review" });
 });
 
 it("keeps one answer for each call, with its line, and counts how often people disagreed", async () => {
@@ -287,6 +300,94 @@ it("says how near the limit is, and that the AI rests at it or with no service",
   await spend(0n);
   expect((await room("lead", { decisions: createOffDecisions(), writer: createOffWriter() })).rest).toMatchObject({ state: "fine", answers: resting });
   expect((await room("lead", { decisions: { ...createFakeDecisions(), name: "vendor", most: () => 1 }, writer: createOffWriter() })).rest!.answers).toEqual({ decisions: "working", writer: "resting" });
+});
+
+it("says when only the full check of new posts has used up its share, or stopped itself, while the staff AI goes on", async () => {
+  await limit({ cents: 40_000, was: 0 });
+  await db.staffSwitch.create({ data: { name: "ai_looks", off: false, why: "", byId: "job-owner", at: new Date() } });
+  const spend = (spentMicros: bigint) => db.aiBudget.updateMany({ data: { spentMicros } }), answers = { decisions: "practice", writer: "practice" };
+  for (const [spent, state, out] of [[319_990_000n, "fine", false], [320_000_000n, "close", true], [400_000_000n, "reached", false]] as const) {
+    await spend(spent);
+    expect((await room()).rest, state).toMatchObject({ state, looks: { on: true, shut: null, out }, ...state !== "reached" && { answers } });
+  }
+  await spend(320_000_000n);
+  // With the free checker turned away too, nothing looks at them, though there is money left for the rest.
+  await call({ at: new Date(), purpose: "look_free", answer: "money", verdict: null, sure: null });
+  expect((await room()).rest).toMatchObject({ state: "close", answers, looks: { on: true, shut: "money", out: true } });
+  await spend(0n);
+  expect((await room()).rest!.looks).toMatchObject({ shut: null, out: false });
+  await db.staffSwitch.create({ data: { name: "ai_over_words", off: true, why: "It cost more", byId: "system", at: new Date() } });
+  expect((await room()).rest).toMatchObject({ state: "fine", stopped: ["words"], answers, looks: { on: true, shut: "money", out: false } });
+});
+
+it("counts what is set aside, and says when today's share is used up", async () => {
+  await limit({ cents: 40_000, was: 0 });
+  const { month } = await db.aiBudget.findFirstOrThrow();
+  await db.aiBudget.updateMany({ data: { spentMicros: 310_000_000n } });
+  const hold = (micros: bigint, at: Date) => db.aiHold.create({ data: { month, micros, lane: "words", at } });
+  // Set aside three days ago, so it isn't today's.
+  await hold(9_995_000n, new Date(Date.now() - 3 * 86_400_000));
+  expect((await room()).rest).toMatchObject({ state: "fine", spent: 31_000, held: 1_000 });
+  await hold(5_000n, new Date());
+  expect((await room()).rest).toMatchObject({ state: "close", spent: 31_000, held: 1_000, answers: { decisions: "practice" } });
+  await db.aiBudget.updateMany({ data: { spentMicros: 0n } });
+  await hold(40_000_000n, new Date());
+  expect((await room()).rest).toMatchObject({ state: "today", spent: 0, held: 5_000, answers: { decisions: "resting", writer: "resting" } });
+});
+
+it("shows what stopped itself, and lets the Owner alone start each again", async () => {
+  await limit({ cents: 40_000, was: 0 });
+  const stop = (name: string, why: string) => db.staffSwitch.create({ data: { name, off: true, why, byId: "system", at: new Date() } });
+  await stop("ai_over_staff", "It cost more");
+  await stop("ai_looks_rest", "key");
+  const stopped = async (job: Job = "owner") => (await room(job)).rest?.stopped;
+  expect([await stopped(), await stopped("lead"), await stopped("checker")]).toEqual([["staff", "rest_key"], ["staff", "rest_key"], undefined]);
+  expect((await room()).rest).toMatchObject({ state: "fine", answers: { decisions: "stopped", writer: "stopped" } });
+  for (const job of ["lead", "checker"] as const) expect((await again({ what: "staff" }, job)).status, job).toBe(404);
+  for (const body of [{}, { what: "ai_looks" }, { what: ["staff"] }, { what: "staff", why: "Now." }]) expect((await again(body)).status, JSON.stringify(body)).toBe(400);
+  // It rests for the key, so somebody who read that the credit was used up reads it again.
+  const other = await again({ what: "rest_money" });
+  expect([other.status, ((await other.json()) as { now: OurAiView }).now.rest!.stopped]).toEqual([409, ["staff", "rest_key"]]);
+  expect([await stopped(), (await lines()).length]).toEqual([["staff", "rest_key"], 1]);
+  // Two presses at once start it once.
+  const both = await Promise.all([again({ what: "staff" }), again({ what: "staff" })]);
+  expect(both.map(({ status }) => status).sort()).toEqual([200, 409]);
+  expect((await room()).rest).toMatchObject({ stopped: ["rest_key"], answers: { decisions: "practice", writer: "practice" } });
+  expect((await again({ what: "rest_key" })).status).toBe(200);
+  expect(await stopped()).toEqual([]);
+  expect((await lines()).slice(1)).toMatchObject(["staff", "rest_key"].map(what => ({ actorId: "job-owner", action: "ai.again", room: "ai", detail: { what } })));
+});
+
+it("counts today's looks at new posts, what nothing looked at, and how often staff agreed", async () => {
+  const none = { on: false, shut: null, out: false, paid: 0, free: 0, missed: 0, agreed: 0, of: 0 }, now = new Date(), personId = MEMBERS[1].id;
+  expect((await room()).rest!.looks).toEqual(none);
+  const look = (purpose: "look" | "look_free", said: string, at = now) => call({ at, purpose, answer: said, verdict: null, sure: null });
+  for (const said of ["fine", "scam"]) await look("look", said);
+  await look("look_free", "fine");
+  // Two that came to nothing, one that got no answer, and yesterday's.
+  const [refused, unread] = [await look("look", "refused"), await look("look_free", "unread", new Date(now.getTime() + 1))];
+  await look("look", "later");
+  await look("look_free", "key");
+  await look("look", "fine", new Date(now.getTime() - 2 * 86_400_000));
+  const row = { kind: "talk", personId, dueAt: now, at: now }, card = { kind: "talk", personId, reason: "scam", at: now, decidedAt: now };
+  try {
+    await db.aiLook.createMany({ data: [{ ...row, thingId: "missed", state: "gave_up", doneAt: now }, { ...row, thingId: "done", state: "done", doneAt: now },
+      { ...row, thingId: "left", state: "skipped", doneAt: now }, { ...row, thingId: "refused", state: "done", doneAt: now, aiCallId: refused }, { ...row, thingId: "unread", state: "done", doneAt: now, aiCallId: unread },
+      { ...row, thingId: "before", state: "gave_up", doneAt: new Date(now.getTime() - 2 * 86_400_000) }] });
+    await db.aiFlag.createMany({ data: [{ ...card, thingId: "a", wouldHide: true, decision: "taken_down" }, { ...card, thingId: "b", wouldHide: true, decision: "left_up" }, { ...card, thingId: "c", wouldHide: false, decision: "left_up" }] });
+    await db.staffSwitch.create({ data: { name: "ai_looks", off: false, why: "", byId: "job-owner", at: now } });
+    expect((await room()).rest!.looks).toEqual({ on: true, shut: null, out: false, paid: 2, free: 1, missed: 4, agreed: 1, of: 2 });
+    // The free checker is turned away now, and nothing has looked since. There is no limit, so the full check can't.
+    await look("look_free", "key", new Date(now.getTime() + 2));
+    expect((await room()).rest!.looks).toMatchObject({ on: true, shut: "key", paid: 2, free: 1 });
+    expect((await room("checker")).rest).toBeNull();
+    // They say no more than their own word, so none is ever one of the week's five.
+    await look("look", "fine", new Date(now.getTime() - WEEK));
+    expect((await room()).spots).toEqual([]);
+  } finally {
+    await db.aiLook.deleteMany({ where: { personId } });
+    await db.aiFlag.deleteMany({ where: { personId } });
+  }
 });
 
 it("never says who wrote or reported what a call was about", async () => {

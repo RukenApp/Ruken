@@ -95,8 +95,9 @@ export const toReport = ({ count, since, now }: { count: number; since: string; 
 export const dayOf = (at: string, locale: string) =>
   new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "America/Chicago" }).format(new Date(/^\d{4}-\d\d-\d\d$/.test(at) ? at + "T18:00:00Z" : at));
 
-/** How a part of Ruken is now. Nobody else does the AI's writing while it rests. */
-export const serviceLine = (name: string, state: ServiceState, up: StaffWords["setUp"]["up"]) => name === "writer" && state === "resting" ? up.rests : up[state];
+/** How a part of Ruken is now. Nobody else does the AI's writing while it rests, and a post that nothing checks can still be reported. */
+export const serviceLine = (name: string, state: ServiceState, up: StaffWords["setUp"]["up"]) =>
+  name === "writer" && state === "resting" ? up.rests : name !== "looks" ? up[state] : state === "unchecked" ? up.unlooked : state === "down" ? up.noLook : up[state];
 /** What the AI costs and what a member paid are in US dollars, wherever staff are. */
 export const dollars = (cents: number, locale: string) => makeFormat({ language: locale }).price(cents, "USD");
 
@@ -136,5 +137,9 @@ export type PostKind = "review" | "answer" | "talk" | "reply";
 export type ReportedPost = {
   kind: PostKind; id: string; words: string | null; stars?: number | null; game: { name: string };
   writer: string; account: Account; version: string; own: Own; ai: AiView | null; title?: string;
+  /** What our AI said when these words went up, before anyone reported them. */
+  went: AiView | null;
+  /** The person looking is the Owner. */
+  owner: boolean;
   reports: { reason: "not_for_kids" | "hateful" | "scam" | "private_info" | "other"; note: string | null; at: string }[];
 };

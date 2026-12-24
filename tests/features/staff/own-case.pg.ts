@@ -218,8 +218,8 @@ it("counts in the transaction it is given", async () => {
 
 it("treats a talk with the person's own reported reply under it as their own", async () => {
   await hire("checker");
-  // One drive for each kind of post: a review, an answer, a talk and a reply.
-  const { make, press } = drives.filter(one => one.action === "report.post.take_down")[2]!, dates = { madeAt: at(), changedAt: at() };
+  // One drive for each kind of reported post: a review, an answer, a talk and a reply. The ones only our AI asked about have a room.
+  const { make, press } = drives.filter(one => one.action === "report.post.take_down" && !one.room)[2]!, dates = { madeAt: at(), changedAt: at() };
   const { params, body } = await make(db, {});
   expect(params.kind).toBe("talk");
   const { id: replyId } = await db.talkReply.create({ data: { ...dates, talkId: params.id!, userId: me, words: "Mine" } });
@@ -264,9 +264,9 @@ it("asks inside the decision's transaction, and only about a case of the person'
       expect(typeof answer, action).toBe("object");
       made++;
     }
-    expect(made).toBe(7);
+    expect(made).toBe(11);
     return asked;
   };
-  expect(await run({})).toEqual(Array(7).fill("still inside"));
-  expect(await run({ writer: me })).toEqual(Array(7).fill(["still inside", "alone inside"]).flat());
+  expect(await run({})).toEqual(Array(11).fill("still inside"));
+  expect(await run({ writer: me })).toEqual(Array(11).fill(["still inside", "alone inside"]).flat());
 });

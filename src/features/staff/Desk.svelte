@@ -1,9 +1,11 @@
 <!-- The Desk (staff.html #desk): what needs a person this morning, a question to the staff AI, and the rooms this person may
      open. Reference: Xbox Game Pass tiles. -->
 <script lang="ts">
+  import { resolve } from "$app/paths";
   import { tick, type ComponentProps } from "svelte";
   import Button from "../../lib/ui/Button.svelte";
   import EmptyState from "../../lib/ui/EmptyState.svelte";
+  import Icon from "../../lib/ui/Icon.svelte";
   import Row from "../../lib/ui/Row.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import Toast from "../../lib/ui/Toast.svelte";
@@ -32,6 +34,8 @@
   const hello = $derived(w.desk[partOfDay(desk.now)](view.name));
   /** Everything that waits, the Owner's child safety cases with no report first. */
   const waits = $derived(desk.rows.reduce((sum, { n }) => sum + n, asks.length + (view.unreported?.count ?? 0)));
+  /** Why nothing looks at new posts, for the Owner alone. While that is so, nobody reads that nothing waits. */
+  const shut = $derived(desk.watch?.shut);
   const lineOf = ({ n, of, since }: DeskRow) =>
     of !== undefined ? w.desk.checkLeft(n, of) : [w.desk.waiting(n), ...since ? [w.desk.oldest(age(since, desk.now, locale))] : []].join(" · ");
 
@@ -64,8 +68,9 @@
 <KeepClear />
 <StaffPage title={w.rooms.desk} room="desk" phase={rooms.length || asks.length ? "ready" : "empty"} side={rooms.length ? side : undefined}>
   <h2>{hello}</h2>
-  <p>{waits ? w.desk.waits(waits) : view.firstWeek ? w.desk.firstDays : w.desk.calm}</p>
+  {#if waits || !shut}<p>{waits ? w.desk.waits(waits) : view.firstWeek ? w.desk.firstDays : w.desk.calm}</p>{/if}
   <small>{rooms.length && !(view.ticked && view.job === "read_only") ? `${job} · ${w.jobs[view.job].line}` : job}</small>
+  {#if shut}<a data-shut href={resolve("/staff/ai")}><Icon name="info" /><span><b>{w.desk.shut.title}</b> · {w.desk.shut[shut]}</span><Icon name="next" /></a>{/if}
   <div class="list" tabindex="-1" bind:this={list}>
     {#if !rooms.length && !asks.length}<EmptyState icon="clock" title={w.desk.noRooms.title} line={w.desk.noRooms.line} />{/if}
     {#if away}<Tile title={desk.away!.who === "own" ? w.owner.away.title : w.desk.away.title(desk.away!.owner)}><p data-away={desk.away!.who}>{away}</p></Tile>{/if}
@@ -88,7 +93,7 @@
     {#if view.firstWeek}
       <Tile title={w.desk.week.title}><p>{w.desk.week.line}</p><Button wide onclick={() => visit("/staff/practice")}>{w.desk.week.go}</Button></Tile>
     {/if}
-    <AskAi rest={desk.rest} quiet={!!waits || view.firstWeek} sample={asked} />
+    <AskAi rest={desk.rest} quiet={!!waits || !!shut || view.firstWeek} sample={asked} />
     {#if desk.watch}
       <Tile title={w.desk.signIns.title} more={w.shell.open} onmore={() => visit("/staff/record?show=sign_ins")}>
         <div data-watch>
@@ -113,6 +118,8 @@
   :global([data-staff-room="desk"] main aside) { position: static; }
   /* The list on the left has them from here. */
   @media (min-width: 62.5rem) { .rooms { display: none; } }
+  [data-shut] { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); min-height: var(--target-big); padding: var(--space-3) var(--space-4); border-radius: var(--radius-field); background: color-mix(in srgb, var(--coral) 22%, transparent); box-shadow: inset 0 0 0 var(--line) var(--coral); color: var(--chalk); text-decoration: none; }
+  [data-shut] :global(.icon) { color: var(--coral-light); }
   [data-watch] { display: grid; gap: var(--space-2); }
   b { font-weight: var(--weight-strong); }
   h2 { margin: 0; font: var(--weight-text) var(--title-md)/var(--line-tight) var(--font-display); }

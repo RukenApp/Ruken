@@ -56,8 +56,8 @@ Only here:
 | **RoomList** | the mockup draws Desk, Look up, Owner, To check, Help, Games, Money, Safety, Law, Tell people, Numbers, Set up, Staff, Record; the rooms that exist are in [What is built](#what-is-built); a room shows only to a job that may use it | `.kside` |
 | **MeCard** | "You": your job, sign out | `.meq` |
 | **Desk** | the greeting, "Waiting now" (what needs you, by room; drawn as "This morning"), your first week, and "While it's just you" for a solo founder | `#desk` |
-| **AskAI** | a box on the Desk and on Numbers: ask Ruken AI a question about Ruken; it answers with where it looked, says when it can't, and rests when it is close to its limit | `.askai`, `.asking`, `.asknone`, `.asknorole`, `.aioff` |
-| **AIFinding** | "What our AI found": what it saw, how sure it is, what it would do; one line under "Your call" when it found nothing | blocks titled "What our AI found", "Ruken AI" |
+| **AskAI** | a box on the Desk and on Numbers: ask our AI a question about Ruken; it answers with where it looked, says when it can't, and rests when it is close to its limit | `.askai`, `.asking`, `.asknone`, `.asknorole`, `.aioff` |
+| **AIFinding** | "What our AI found": what it saw, how sure it is, what it would do; one line under "Your call" when it found nothing | blocks titled "What our AI found", "Ruken AI" (staff read "Our AI") |
 | **Queue** | a list of things to decide, with Yours, Everything, and a count; rows can be picked many at once | `#toreview`, `#reports`, `#holdp`, `#fanclips`, `#ticks`, `#helpq`, `#odd` |
 | **CaseScreen** | one thing to decide: the facts, the AI's finding, the person's side, then "Your call" with two or three buttons | `#review1`, `#report1`, `#tick1`, `#odd1`, `#age1` |
 | **SideBySide** | two pages or games next to each other, for a copy or an impersonator | "Side by side" |
@@ -199,7 +199,7 @@ Added (invite sent, `.unsent` if the text failed), first week, working alone, jo
 
 Each ask is its own small case: a copy of someone's data (the AI gathers it, a person looks, then it is sent), delete an account, a copyright notice (take down or keep, the other side told), a police ask (answered by the owner only), keep someone's things safe for a while and stop keeping them, and a child safety report (always a person, reported where the law says).
 
-Only the last one is built, as a room of its own, Child safety. The file is locked away, the Owner reports it to the CyberTipline by hand and types the report's number, and the case is kept with no end. When the lock was a mistake and nothing was reported, who they are is cleared from it 7 days later. The other asks reach the Owner through Help on the site and are done by hand until the law desk has its own unit.
+Only the last one is built, as a room of its own, Child safety. The file is locked away, the Owner reports it to the CyberTipline by hand and types the report's number, and the case is kept with no end. Words that our AI locks go to the same room. When it isn't harm, a picture goes back to Held and a post goes back up. When the lock was a mistake and nothing was reported, who they are is cleared from it 7 days later. The other asks reach the Owner through Help on the site and are done by hand until the law desk has its own unit.
 
 ## Page flow
 
@@ -218,3 +218,4 @@ This list is the mockup's, and its names group the work by job. In the code, `re
 - The staff portal's pages draw a person's address as `ruken.io/fastfrog` with no @. The owner picked the @ shape (card, 2026-12-12 06:59 UTC), so these are to be redrawn as `ruken.io/@fastfrog`.
 - Settled by Slice 8: the member's own sign-in, then a separate staff session with a short life.
 - Settled by Slice 8: "Sure" is 90 or more out of 100, "Fairly sure" 60 to 89, "Not sure" less. The AI acts alone only from 95. No data is behind these numbers yet; the weekly checks in Our AI are what should move them.
+- Settled by Slice 8, where the mockup says one thing in two ways: staff read "Our AI" and never "Ruken AI"; the list of asks to look again is "Look again"; what waits for a second person is "Needs a second yes"; and a day is "December 25, 2026", or "Friday, December 25" for the day decisions go out.

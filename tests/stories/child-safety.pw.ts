@@ -25,13 +25,14 @@ async function open(page: Page, name: string, size = PHONE) {
 }
 /** Answers the case's address, and keeps what was sent to it. */
 async function answers(page: Page) {
-  const at = { status: 200, refused: undefined as object | undefined, sent: [] as unknown[] };
+  const at = { status: 200, refused: undefined as object | undefined, wrote: undefined as string | undefined, result: "back", sent: [] as unknown[] };
   await page.route("**/api/staff/child-safety/*", (route) => {
     const body = route.request().postDataJSON() as { do: string };
     at.sent.push(body);
     if (at.status !== 200) return route.fulfill({ status: at.status, ...at.refused && { json: at.refused } });
+    if (body.do === "show" && at.wrote !== undefined) return route.fulfill({ body: at.wrote, contentType: "text/plain; charset=utf-8" });
     if (body.do === "show") return route.fulfill({ path: "tests/support/sample-game/0.jpg", contentType: "image/jpeg" });
-    return body.do === "report" ? route.fulfill({ status: 204 }) : route.fulfill({ json: { result: "back" } });
+    return body.do === "report" ? route.fulfill({ status: 204 }) : route.fulfill({ json: { result: at.result } });
   });
   return at;
 }
@@ -60,13 +61,118 @@ test("the picture shows after a press alone, and goes when it is hidden, answere
   await expect(room(page)).toContainText("We couldn't open it. Try again.");
 });
 
+test("the words of a post show after a press alone, as nothing but text, and go as a picture does", async ({ page }) => {
+  const at = await answers(page), tile = room(page).locator(".wrote");
+  at.wrote = "First line\n<img src=x onerror=\"document.title = 'ran'\"> <a href=\"https://example.test\">here</a>";
+  await open(page, "ChildSafety post");
+  await expect(room(page).getByRole("heading", { level: 1 })).toHaveText("A reply");
+  await expect(room(page)).toContainText("by our AI");
+  await expect(room(page)).not.toContainText("Type of file");
+  await expect(tile).toHaveCount(0);
+  expect(at.sent).toEqual([]);
+  // Nobody says what words are that they haven't read.
+  await expect(button(page, "This isn't harm")).toHaveCount(0);
+  await expect(room(page)).toContainText("If you think it isn't harm, show the words first.");
+  await button(page, "Show the words").click();
+  await expect(tile).toHaveText(at.wrote);
+  await expect(room(page)).not.toContainText("If you think it isn't harm, show the words first.");
+  await expect(tile.locator("*")).toHaveCount(0);
+  expect(await page.title()).not.toBe("ran");
+  // What is copied for the report is what we know, and never the words.
+  await expect(room(page).getByRole("button", { name: /copy/i })).toHaveCount(1);
+  await expect(room(page).locator("dl")).not.toContainText("First line");
+  await button(page, "Hide them").click();
+  await expect(tile).toHaveCount(0);
+  // They were read, so the answer stays.
+  await expect(button(page, "This isn't harm")).toBeVisible();
+  await button(page, "Show the words").click();
+  await expect(tile).toBeVisible();
+  await page.evaluate(() => dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })));
+  await expect(tile).toHaveCount(0);
+  await button(page, "Show the words").click();
+  await button(page, "This isn't harm").click();
+  at.result = "up";
+  await page.getByRole("dialog", { name: "Not harm?" }).getByRole("button", { name: "Put it back up", exact: true }).click();
+  await expect(room(page).locator("p:focus")).toContainText("The post is back up.");
+  await expect(tile).toHaveCount(0);
+});
+
+test("words that wouldn't open leave no way to say they aren't harm, and a refusal for that says what to do", async ({ page }) => {
+  const at = await answers(page), sure = page.getByRole("dialog", { name: "Not harm?" });
+  await open(page, "ChildSafety post");
+  at.status = 500;
+  await button(page, "Show the words").click();
+  await expect(room(page)).toContainText("We couldn't open it. Try again.");
+  await expect(button(page, "This isn't harm")).toHaveCount(0);
+  await open(page, "ChildSafety post shown");
+  [at.status, at.refused] = [409, { result: "unseen" }];
+  await button(page, "This isn't harm").click();
+  await sure.getByRole("button", { name: "Put it back up", exact: true }).click();
+  await expect(room(page).getByRole("alert")).toHaveText("If you think it isn't harm, show the words first.");
+  await expect(button(page, "This isn't harm")).toBeFocused();
+});
+
+test("a case says that our AI hid the post only while that alone keeps it from others", async ({ page }) => {
+  const line = room(page).getByText("Our AI hid this. Nobody else can see it now.", { exact: true });
+  for (const [story, shows] of [["ChildSafety post", 1], ["ChildSafety post shown", 1], ["ChildSafety post reported", 1], ["ChildSafety post put back up", 0], ["ChildSafety post not harm, hidden for more", 0],
+    ["ChildSafety post not harm, changed", 0], ["ChildSafety post not harm, says it again", 0], ["ChildSafety post not harm, deleted", 0], ["ChildSafety post reported late", 0], ["ChildSafety case", 0]] as const) {
+    await open(page, story);
+    await expect(line, story).toHaveCount(shows);
+  }
+});
+
+test("a post that isn't harm says what becomes of it before and after, and sends what the page showed", async ({ page }) => {
+  const at = await answers(page), sure = page.getByRole("dialog", { name: "Not harm?" });
+  for (const [story, result, before, after] of [
+    ["ChildSafety post not harm", "up", "The post goes back up at once, just as it was.", "The post is back up."],
+    ["ChildSafety post not harm, hidden for more", "down", "The post was hidden for another reason too, so it stays hidden.", "Closed. The post stays hidden for another reason."],
+    ["ChildSafety post not harm, changed", "edited", "The post says something else now, so it stays as it is. We delete our copy with the details.", "Closed. The post says something else now, so it stays as it is."],
+    ["ChildSafety post not harm, says it again", "stays", "The post says these words again, and it stays up. We delete our copy with the details.", "Closed. The post says these words again, and it stays up."],
+    ["ChildSafety post not harm, deleted", "kept", "The post was deleted, so nothing goes back up. We delete our copy with the details.", "Closed. The post was deleted, so our copy stays locked until we delete it."],
+  ] as const) {
+    await open(page, story);
+    // What becomes of the post comes first, in bold.
+    await expect(sure.locator(".body p").first().locator("b")).toHaveText(before);
+    await expect(sure).not.toContainText("Held");
+    at.result = result;
+    await sure.getByRole("button", { name: result === "up" ? "Put it back up" : "This isn't harm", exact: true }).click();
+    await expect(room(page)).toHaveAttribute("data-state", "closed");
+    await expect(room(page).locator("p:focus")).toHaveText(after);
+    expect(at.sent.at(-1)).toEqual({ do: "not-harm", gone: result === "kept" });
+    // A report can still take its place, and says what that does to a post.
+    await expect(room(page)).toContainText(result === "edited" || result === "stays" ? "The post was changed or deleted before we locked this. We hide it only if it says these words again." : "If the post is up, we hide it again, and we keep everything.");
+  }
+  const late = page.getByRole("dialog", { name: "Is 123456789 right?" });
+  await open(page, "ChildSafety post reported late");
+  await expect(late).toContainText("If the post is up, we hide it again, whatever it says now. If it says something new, we lock a copy of that too, as a case of its own.");
+  await open(page, "ChildSafety post reported late, changed");
+  await expect(late).toContainText("The post was changed or deleted before we locked this. We hide it only if it says these words again.");
+});
+
+test("a case about a post says where it was, what it answers, and whether others could see it", async ({ page }) => {
+  await answers(page);
+  const known = room(page).locator("dl");
+  await open(page, "ChildSafety post");
+  for (const said of ["Moon Hop", "ruken.io/g/moon-hop/talks/sampletalk", "Where is the last coin?"]) await expect(known).toContainText(said);
+  await expect(known.locator("div", { hasText: "Was it up before" }).locator("dd")).toHaveText("Yes");
+  // A review answers nothing, and this one was changed before our AI could hide it.
+  await open(page, "ChildSafety post not harm, changed");
+  await expect(known).toContainText("ruken.io/g/moon-hop/reviews");
+  await expect(known).toContainText("Yes, until it was changed or deleted");
+  await expect(known).not.toContainText("What it answers");
+});
+
 test("a report needs its number, asks once, and one that fails keeps the number", async ({ page }) => {
   const at = await answers(page), sure = page.getByRole("dialog", { name: "Is 123456789 right?" });
   await open(page, "ChildSafety case");
+  // The tip line is the main thing to press, and Reported waits, until there is a number.
   for (const none of ["", "  "]) {
     await number(page).fill(none);
     await expect(button(page, "Reported")).toBeDisabled();
+    await expect(button(page, "Reported")).toHaveClass(/quiet/);
   }
+  await number(page).fill("1");
+  await expect(button(page, "Reported")).toHaveClass(/main/);
   for (const wrong of ["none", "12 34 56"]) {
     await number(page).fill(wrong);
     await button(page, "Reported").click();
@@ -123,7 +229,7 @@ test("a reported case asks for its account to be closed for good, and says who a
   await open(page, "ChildSafety case");
   await expect(tile).toHaveCount(0);
   await open(page, "ChildSafety case reported");
-  await tile.getByRole("button", { name: "Gone for good" }).click();
+  await tile.getByRole("button", { name: "Close the account for good" }).click();
   await expect(card).toContainText("Nothing they see says what you reported.");
   const go = card.getByRole("button", { name: "Ask for a second yes" }), why = card.getByRole("textbox", { name: "Say what happened" });
   await go.click();
@@ -389,7 +495,7 @@ test("a lock on a reported page takes the picture off what is shown, and asks to
 
 test("what the case says is easy to read", async ({ page }) => {
   const low: string[] = [];
-  for (const name of ["ChildSafety case", "ChildSafety case failed", "ChildSafety case reported", "ChildSafety case closing", "ChildSafety case asked", "ChildSafety put up locked", "ChildSafety to report", "AccountPage pictures long", "PageCase pictures"]) {
+  for (const name of ["ChildSafety case", "ChildSafety case failed", "ChildSafety post shown", "ChildSafety case reported", "ChildSafety case closing", "ChildSafety case asked", "ChildSafety put up locked", "ChildSafety to report", "AccountPage pictures long", "PageCase pictures"]) {
     await open(page, name, { width: 1440, height: 900 });
     const seen = await page.locator(".staff :is(p, a, dt, dd, h1, h2, label, button):visible").evaluateAll((nodes) => nodes.map((node) => {
       const hex = (rgb: string) => "#" + rgb.match(/\d+/g)!.slice(0, 3).map((n) => Number(n).toString(16).padStart(2, "0")).join("");

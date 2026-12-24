@@ -174,7 +174,7 @@ PRs #203 to #276 and Unit M close Slice 8. No vendor is switched on. The AI, pic
 - [ ] Before anything is sent: the owner's own steps, with ready words, on [their page](owner-ai-moderation.md): OpenAI's written answer, a mail address on `ruken.io`, the applications to match known child-abuse pictures, and the key (Gate 3). Then the Privacy lines (Gate 6). The owner said yes to OpenAI on 2026-12-23, as Google's terms bar sites that under-18s are likely to use
 - [ ] Units A to C and K: the hard $25 stop, the checker behind one port, a look in the background after each post, and the made-up examples
 - [ ] Units D to F and I: what staff see and the three switches; hiding clearly bad posts; names, lines and links; help messages, for harm to a child and scams only
-- [ ] Units H, G, J1 and J2: possible harm to a child first, once `t3/wrong-lock-clears` is merged; pictures and banners; a clip's stills and speech; games' clips and pictures. Fan clips' part is Slice 10a's
+- [ ] Units H, G, J1 and J2: possible harm to a child first; pictures and banners; a clip's stills and speech; games' clips and pictures. Fan clips' part is Slice 10a's
 - [ ] Unit L, and on: a first period of at least 28 days where the AI only lists, apart from possible harm to a child. Then the owner may let it hide
 
 **Slice 9: Store** (V1 makers' sales; owner, 2026-12-05 07:47 UTC: "we have dlc and subscriptions")

@@ -49,7 +49,7 @@
   };
   const post: ReportedPost = {
     id: "sample", kind: "review", game: { name: "Hop Lab" }, writer: "Pebble", account: "/staff/accounts/ck12345678901234567890ab", stars: 2,
-    words: "The new level is way too hard.", version: "sample", ai: null, own: null,
+    words: "The new level is way too hard.", version: "sample", ai: null, went: null, own: null, owner: false,
     reports: [{ reason: "hateful", note: "Please check this.", at: "2026-12-17T10:00Z" }],
   };
   const review = { ...post };
@@ -119,6 +119,8 @@
 <Story asChild name="CaseScreen asked again"><CaseScreen onback={() => {}} view={{ ...view, ai: found("sure", "no", "ads"), asked: { byAi: true, words: "It has no ads. That sign in level 2 is part of the story." } }} /></Story>
 <Story asChild name="CaseScreen AI resting"><CaseScreen onback={() => {}} view={{ ...view, ai: { state: "off" } }} /></Story>
 <Story asChild name="CaseScreen AI at its limit"><CaseScreen onback={() => {}} view={{ ...view, ai: { state: "limit" } }} /></Story>
+<Story asChild name="CaseScreen AI resting until tomorrow"><CaseScreen onback={() => {}} view={{ ...view, ai: { state: "day" } }} /></Story>
+<Story asChild name="CaseScreen AI stopped itself"><CaseScreen onback={() => {}} view={{ ...view, ai: { state: "over" } }} /></Story>
 <Story asChild name="ReportsList sorted"><ReportsList onback={() => {}} view={{ ...reports, rows: looked(reports.rows) }} /></Story>
 <Story asChild name="ReportsList some looked at"><ReportsList onback={() => {}} view={{ ...reports, rows: looked(reports.rows, false) }} /></Story>
 <Story asChild name="PostCase AI sure"><PostCase onback={() => {}} view={{ ...post, ai: found("sure", "fine") }} /></Story>
@@ -172,6 +174,10 @@
 <Story asChild name="ReportCase leave up"><ReportCase onback={() => {}} view={reported} initial="leave-up" /></Story>
 <Story asChild name="ReportCase store off, no reports"><ReportCase onback={() => {}} view={{ ...reported, reports: [], store: { maker: view.maker, off: storeOff, can: true } }} /></Story>
 <Story asChild name="ReportCase store on"><ReportCase onback={() => {}} view={{ ...reported, store: selling.store }} /></Story>
+<Story asChild name="PostCase AI when it went up"><PostCase onback={() => {}} view={{ ...post, ai: { state: "none" }, went: found("fairly", "fine") }} /></Story>
+<Story asChild name="PostCase AI both times"><PostCase onback={() => {}} view={{ ...post, ai: found("sure", "no", "hateful"), went: found("unsure", "unsure", "hateful") }} /></Story>
+<Story asChild name="PostCase AI not sure"><PostCase onback={() => {}} view={{ ...post, ai: found("unsure", "unsure", "hateful") }} /></Story>
+<Story asChild name="PostCase owner"><PostCase onback={() => {}} view={{ ...post, owner: true }} /></Story>
 <Story asChild name="PostCase review ready"><PostCase onback={() => {}} view={review} /></Story>
 <Story asChild name="PostCase answer ready"><PostCase onback={() => {}} view={answer} /></Story>
 <Story asChild name="PostCase talk ready"><PostCase onback={() => {}} view={talk} /></Story>
@@ -193,15 +199,22 @@
 <Story asChild name="StaffShell read only">{@render desk(shell("read_only", "Lena"))}</Story>
 <Story asChild name="StaffShell no rooms yet">{@render desk({ ...shell("help", "Kai"), rooms: [{ id: "desk", href: "#desk" }] })}</Story>
 <Story asChild name="Desk morning">{@render desk({ ...shell("owner"), unreported: { count: 1, since: "2026-12-17T14:00Z", now: queue.now } }, { rows: morning, solo: true })}</Story>
-<Story asChild name="Desk owner away">{@render desk(shell("owner"), { rows: [due("owner", 2)], away: { who: "own", owner: "Ava", until: "2026-12-28T06:00Z", cover: "Sam" }, watch: { stopped: ["pictures"],
+<Story asChild name="Desk owner away">{@render desk(shell("owner"), { rows: [due("owner", 2)], away: { who: "own", owner: "Ava", until: "2026-12-28T06:00Z", cover: "Sam" }, watch: { shut: null, stopped: ["pictures", "refused"],
   signIns: [{ name: "Sam", at: ["2026-12-17T15:02Z", "2026-12-16T21:40Z"] }, { name: null, at: ["2026-12-17T14:00Z"] }], locked: [{ name: "Rae", at: "2026-12-17T16:12Z" }], looks: [{ id: "k", name: "Kai", n: 34 }] } })}</Story>
-<Story asChild name="Desk nobody signed in">{@render desk(shell("owner"), { watch: { stopped: [], signIns: [], locked: [], looks: [] } })}</Story>
+<Story asChild name="Desk nothing checks new posts">{@render desk(shell("owner"), { watch: { shut: "key_again", stopped: [], signIns: [], locked: [], looks: [] } })}</Story>
+<Story asChild name="Desk nothing checks new posts, and work waits">{@render desk(shell("owner"), { rows: morning, watch: { shut: "key_again", stopped: ["staff"], signIns: [], locked: [], looks: [] } })}</Story>
+<Story asChild name="Desk nothing checks new posts and nothing to press">{@render desk(shell("owner"), { watch: { shut: "money", stopped: [], signIns: [], locked: [], looks: [] } })}</Story>
+<Story asChild name="Desk nothing checks new posts, no key">{@render desk(shell("owner"), { watch: { shut: "none", stopped: [], signIns: [], locked: [], looks: [] } })}</Story>
+<Story asChild name="Desk an account can't be deleted">{@render desk(shell("owner"), { watch: { shut: null, stopped: ["purge"], signIns: [], locked: [], looks: [] } })}</Story>
+<Story asChild name="Desk nobody signed in">{@render desk(shell("owner"), { watch: { shut: null, stopped: [], signIns: [], locked: [], looks: [] } })}</Story>
 <Story asChild name="Desk cover">{@render desk(shell("lead", "Sam"), { away: { who: "cover", owner: "Ava", until: "2026-12-28T06:00Z", cover: "Sam" } })}</Story>
 <Story asChild name="Desk ask the cover">{@render desk(shell("help", "Kai"), { away: { who: "other", owner: "Ava", until: "2026-12-28T06:00Z", cover: "Sam" } })}</Story>
 <Story asChild name="Desk morning checker">{@render desk(shell("checker", "Theo"), { rows: morning.filter(({ id }) => !["asks", "lookOver", "lostPhones"].includes(id)) })}</Story>
 <Story asChild name="Desk first week">{@render desk(shell("checker", "Rae", true), { now: queue.now + 8 * 3600_000 })}</Story>
 <Story asChild name="Desk ai resting">{@render desk(shell("lead", "Sam"), { rest: "off" })}</Story>
 <Story asChild name="Desk ai limit">{@render desk(shell("lead", "Sam"), { rest: "limit" })}</Story>
+<Story asChild name="Desk ai used up for today">{@render desk(shell("lead", "Sam"), { rest: "day" })}</Story>
+<Story asChild name="Desk ai stopped itself">{@render desk(shell("owner"), { rest: "over", watch: { shut: null, stopped: ["staff", "rest_money"], signIns: [], locked: [], looks: [] } })}</Story>
 <Story asChild name="Desk asking">{@render desk(shell("lead", "Sam"), {}, { question: typed, asking: true })}</Story>
 <Story asChild name="Desk answered">{@render desk(shell("lead", "Sam"), {}, { question: typed, answer: { state: "answered", words: "12 reports are open. The oldest has waited 3 days.", looked: ["reports", "games"] } })}</Story>
 <Story asChild name="Desk no answer">{@render desk(shell("lead", "Sam"), {}, { question: "How many members are left-handed?", answer: { state: "none" } })}</Story>

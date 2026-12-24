@@ -10,7 +10,7 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { prisma, type PrismaClient } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import type { Clock } from "../../lib/clock.ts";
-import { aboutAccount, appendRecord, everNamed, tell, type Press } from "../record/record.ts";
+import { aboutAccount, appendRecord, everNamed, tell, wakeLooks, type Press } from "../record/record.ts";
 import { ageBand, hasTurned, isAdultOn } from "./age.ts";
 import type { AgeResult } from "./age-check.ts";
 import { countryOf, minAgeIn } from "./countries.ts";
@@ -914,6 +914,7 @@ export function cancelDeletion(prisma: AccountDatabase, userId: string, now: Dat
     if (cancelled.count === 0) return false;
     await tx.user.update({ where: { id: userId }, data: { status: "active" } });
     await recountPostsOf(tx, await lockPostsOf(tx, userId));
+    await wakeLooks(tx, userId, now);
     return true;
   });
 }
@@ -921,7 +922,7 @@ export function cancelDeletion(prisma: AccountDatabase, userId: string, now: Dat
 export function dueDeletions(prisma: AccountDatabase, now: Date) {
   return prisma.deletionRequest.findMany({
     where: { cancelledAt: null, purgedAt: null, purgeAfter: { lte: now } },
-    select: { id: true, userId: true },
+    select: { id: true, userId: true, requestedAt: true },
   });
 }
 
@@ -1013,8 +1014,13 @@ export async function accountFiles(prisma: AccountDatabase, userId: string) {
   };
 }
 
-/** `cleared` is the removed games `leaveGames` answered, whose files are gone. It throws, and keeps nothing, if another game is off Ruken by now. */
-export function finishDeletion(prisma: AccountDatabase, id: string, userId: string, now: Date, secret: string, cleared: readonly string[] = []) {
+/** Undoes a purge: something they wrote could be harm to a child, and the Owner has no case about it yet. */
+class HarmWaits extends Error {}
+/**
+ * Finishes one deletion. Answers false when another run claimed it first, and "waits" on `HarmWaits`: the hourly job opens that case, and the next run goes on.
+ * `cleared` is the removed games `leaveGames` answered, whose files are gone. It throws, and keeps nothing, if another game is off Ruken by now.
+ */
+export function finishDeletion(prisma: AccountDatabase, id: string, userId: string, now: Date, secret: string, cleared: readonly string[] = []): Promise<boolean | "waits"> {
   const removed = removedGames(userId);
   return prisma.$transaction(async (tx) => {
     const claimed = await tx.deletionRequest.updateMany({
@@ -1045,7 +1051,8 @@ export function finishDeletion(prisma: AccountDatabase, id: string, userId: stri
     await tx.moderationNotice.deleteMany({ where: { userId } });
     await tx.appeal.deleteMany({ where: { userId } });
     await tx.mediaCheck.deleteMany({ where: { ownerId: userId } });
-    await tx.aiLook.deleteMany({ where: { personId: userId } });
+    await tx.$executeRaw`DELETE FROM "AiLook" WHERE "personId" = ${userId} AND ("scores" -> 'harm') IS NULL`;
+    if (await tx.aiLook.count({ where: { personId: userId } })) throw new HarmWaits();
     await tx.aiFlag.deleteMany({ where: { personId: userId } });
     await tx.pageTakedown.deleteMany({ where: { pageUserId: userId } });
     await tx.accountHold.deleteMany({ where: { userId } });
@@ -1151,6 +1158,9 @@ export function finishDeletion(prisma: AccountDatabase, id: string, userId: stri
       },
     });
     return true;
+  }).catch((problem: unknown) => {
+    if (problem instanceof HarmWaits) return "waits" as const;
+    throw problem;
   });
 }
 

@@ -4,7 +4,7 @@ import type { PressRow } from "./row.ts";
 export const presses: PressRow[] = [
   { press: "POST /api/staff/held/[id=id]", lines: {
     "held.show": "reports", "held.keep_out": "reports", "child_safety.lock": "reports",
-    "held.keep_hidden": "reports", "held.put_back": "reports",
+    "held.keep_hidden": "reports", "held.put_back": "reports", "held.seen": "reports",
   } },
   { press: "POST /api/staff/child-safety", lines: { "child_safety.lock": "reports" } },
   { press: "POST /api/staff/child-safety/[id=id]", lines: {
