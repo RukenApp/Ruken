@@ -123,7 +123,7 @@
         {#each game.creators as creator (creator)}
           <div class="split" data-creator>
             <span>{creator.name ?? w.statement.left}</span>
-            <span>{count(creator.players)}{#if showDetails && creator.cents !== undefined} · <strong>{f.price(creator.cents)}</strong>{/if}</span>
+            <span>{count(creator.players)}{#if showDetails && creator.cents !== undefined}{" · "}<strong>{f.price(creator.cents)}</strong>{/if}</span>
           </div>
         {/each}
       </div>

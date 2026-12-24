@@ -55,7 +55,7 @@
     {#if studio.tooYoung}
       {#if studio.clips.length}<p class="hint">{w.post.young}</p>{/if}
     {:else}
-      <a class="post" href={resolve("/studio/creator/post")}><Icon name="film" />{w.home.post}</a>
+      <a class="post" href={resolve("/studio/creator/post")}><Icon name="camera" />{w.home.post}</a>
     {/if}
     <div class="group list">
       <h2>{w.home.clips}</h2>

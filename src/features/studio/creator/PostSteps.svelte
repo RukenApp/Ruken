@@ -208,7 +208,7 @@
         {/if}
       {/if}
     {/if}
-    <div class="split">
+    <div class="split foot">
       {#if step === "say"}
         <Button variant="plain" state={sending ? "disabled" : "rest"} onclick={() => show("file")}>{w.back}</Button>
       {:else if step === "file" && !direct}
