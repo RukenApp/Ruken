@@ -4,6 +4,7 @@ import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import type { Decided } from "../../../lib/server/ai-decisions.ts";
 import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
 import { whole } from "../../../lib/whole.ts";
+import { isAdultOn } from "../../accounts/accounts.ts";
 import { decided, type Decider, type HiddenResult, type Whose } from "../../actions/actions.ts";
 import { DECISION_MS, whoseGame, type createChecks } from "../../checks/checks.ts";
 import { lockedAmong } from "../../childsafety/childsafety.ts";
@@ -16,13 +17,17 @@ import { decideHiddenTalk, hideTalk, whosePost, whosePosts } from "../../talks/t
 import { hidesFor, turnsDownFor } from "../finding.ts";
 import type { PostKind } from "../views.ts";
 import { stillOnStaff, type Presser } from "./access.ts";
-import { hiddenIds, type OpenCase } from "./reads.ts";
+import { hiddenIds, type AdultsAmong, type OpenCase } from "./reads.ts";
 
 type Tx = Prisma.TransactionClient;
 
 /** Whether something staff can turn off is on. No row means nobody ever turned it off. */
 export const isOn = async (name: "ai_game_check" | "ai_auto_hide" | "ai_send_back", db: Tx = prisma()) =>
   !(await db.staffSwitch.findUnique({ where: { name }, select: { off: true } }))?.off;
+
+/** Says who is an adult to what the staff AI reads through, which may see no birthday. */
+export const adultsBy = (clock: Clock): AdultsAmong => async userIds =>
+  new Set((await prisma().user.findMany({ where: { id: { in: userIds } }, select: { id: true, adultOn: true } })).filter(({ adultOn }) => isAdultOn(adultOn, clock)).map(({ id }) => id));
 
 const isReview = (kind: PostKind): kind is "review" | "answer" => kind === "review" || kind === "answer";
 const talkOf = (kind: PostKind, id: string) => kind === "talk" ? { talkId: id } : { replyId: id };

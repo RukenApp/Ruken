@@ -17,6 +17,9 @@ export interface OpenCase {
   words: Record<string, string | null | undefined>;
 }
 
+/** Which of these people are adults now. Someone whose age nobody knows isn't one. */
+export type AdultsAmong = (userIds: string[]) => Promise<ReadonlySet<string>>;
+
 const active = { user: { status: "active" as const } };
 const up = { hiddenAt: null, ...active }, live = { state: "live" as const, livePullId: { not: null } };
 /** What shows under a talk: the talk is up, and so is the reply it answers. */
@@ -85,15 +88,16 @@ export async function lastChanges(things: { kind: string; id: string }[]): Promi
   return changes;
 }
 
-async function pages(): Promise<OpenCase[]> {
+/** A link goes only while its owner is an adult, as with every other look at one. No birthday is read here, so whoever asks says who is. */
+async function pages(adultsAmong: AdultsAmong): Promise<OpenCase[]> {
   const rows = await prisma().makerPage.findMany({ where: { user: { pageReportsReceived: { some: {} } } },
     select: { userId: true, name: true, oneLine: true, links: { select: { title: true, url: true } },
       user: { select: { pageReportsReceived: { select: { madeAt: true } } } } } });
-  const changes = await lastChanges(rows.map(({ userId }) => ({ kind: "page", id: userId })));
+  const changes = await lastChanges(rows.map(({ userId }) => ({ kind: "page", id: userId }))), adults = await adultsAmong(rows.map(({ userId }) => userId));
   return rows.filter(row => whole(row, "user") && row.user.pageReportsReceived.length).map(({ userId, name, oneLine, links, user }): OpenCase => {
     const waitingSince = oldest(user.pageReportsReceived);
     return { purpose: "report", kind: "page", id: userId, since: latest(waitingSince, changes.get("page " + userId)), waitingSince,
-      words: { name, "one line": oneLine, links: links.map(({ title, url }) => title + " " + url).join("\n") } };
+      words: { name, "one line": oneLine, links: (adults.has(userId) ? links : []).map(({ title, url }) => title + " " + url).join("\n") } };
   });
 }
 
@@ -140,8 +144,8 @@ async function waitingGames(): Promise<OpenCase[]> {
 }
 
 /** Everything the AI can be asked about, the longest wait first. `games` is whether it checks games sent in. */
-export async function openCases({ games }: { games: boolean }): Promise<OpenCase[]> {
-  const found = await Promise.all([reviews(), talks(), replies(), messages(), pages(), reportedGames(), games ? waitingGames() : []]);
+export async function openCases({ games, adultsAmong }: { games: boolean; adultsAmong: AdultsAmong }): Promise<OpenCase[]> {
+  const found = await Promise.all([reviews(), talks(), replies(), messages(), pages(adultsAmong), reportedGames(), games ? waitingGames() : []]);
   return found.flat().sort((a, b) => a.waitingSince.getTime() - b.waitingSince.getTime() || (a.id < b.id ? -1 : 1));
 }
 
