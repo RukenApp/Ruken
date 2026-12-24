@@ -2,8 +2,8 @@
   import { defineMeta } from "@storybook/sveltekit";
   import { JoinPage, PayPage, DonePage } from "../features/membership/membership.browser.ts";
   import wide from "./clips/wide.mp4";
-  import tall from "./clips/tall.mp4";
-  import small from "./clips/ladder/wide/240.mp4";
+  import tall from "./clips/ladder/tall/240.mp4";
+  import small from "./clips/small.mp4";
   const { Story } = defineMeta({ title: "Membership/Join" });
   const clips = [wide, tall, small].map(src => ({ src, label: "Orbit Hop" }));
   const game = { slug: "test-orbit-hop", name: "Orbit Hop" };

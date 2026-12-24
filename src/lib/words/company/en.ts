@@ -1,5 +1,7 @@
 // About, News and the Press kit (docs/mockups/player/public.html). Each sentence is true today: section 7 of the public
 // pages spec says what each waits for.
+import { MIN_AGE, MIN_AGE_QUEBEC } from "../../account-rules.ts";
+
 const plays = "A person plays every game before it goes out.";
 const floorFifty = "Floor Fifty: racers bouncing up platforms over a city at dusk";
 
@@ -15,6 +17,7 @@ export const words = {
     headline: "What is Ruken?",
     intro: `Ruken is a place to find quick, fun games and play them right in your browser. ${plays}`,
     anyone: "You don't have to be a gamer.",
+    ages: `Ruken is for people ${MIN_AGE} and up, or ${MIN_AGE_QUEBEC} and up in Quebec.`,
     short: "Short, good games for the bus, the couch or your break. Watch a few seconds first. Play the ones you like. Five minutes or an hour, and stop any time.",
     /** The sentence from `looks` comes before `getsIn`. */
     picky: "Why we're picky", getsIn: "Only the good ones go out. Getting in means something.",

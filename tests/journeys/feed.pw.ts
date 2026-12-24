@@ -313,7 +313,8 @@ test("keyboard and gamepad reach feed controls with rings while pointer clicks a
   await ready(page);
   await page.keyboard.press(tabKey(page));
   await ring(page, true);
-  const stops = page.locator("[data-feed] button:visible:not([tabindex='-1'])");
+  // A computer's menu starts with Ruken, a link to Home.
+  const stops = page.locator("[data-feed] :is(button, nav.menu a):visible:not([tabindex='-1'])");
   const total = await stops.count();
   for (let i = 0; i < total; i++) {
     if (i) await page.keyboard.press(tabKey(page));

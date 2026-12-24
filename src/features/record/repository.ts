@@ -20,13 +20,19 @@ export async function lastDone(tx: Tx, action: string, { kind, id }: { kind: str
 }
 /** Which lines about these actions these people have, and when: enough to count them without reading what they say. */
 export const linesBy = (people: string[], actions: readonly string[]) =>
-  prisma().staffRecord.findMany({ where: { actor: "person", actorId: { in: people }, action: { in: [...actions] } }, select: { id: true, at: true } });
+  prisma().staffRecord.findMany({ where: { actor: "person", actorId: { in: people }, action: { in: [...actions] } }, select: { id: true, at: true, actorId: true } });
 /** Who wrote the newest of these lines about a thing, or null when there is none. */
 export const newestActor = async (db: Tx, subject: { subjectKind: string; subjectId: string }, actions: string[]) =>
   (await db.staffRecord.findFirst({ where: { ...subject, action: { in: actions } }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { actor: true } }))?.actor ?? null;
 
 /** Writes one AI call that cost nothing, and answers its id. One that can cost money starts at `setAside` and ends in `settle`. */
 export const recordAiCall = (tx: Tx, call: FreeAiCall): Promise<string> => countCall(tx, { ...call, costMicros: 0 }, monthDay(call.at));
+
+/** What an account's id can be the `subjectId` of. A page has no id of its own there. Each index starts with the kind, so name them. */
+export const aboutAccount = (subjectId: string) => ({ subjectKind: { in: ["account", "page"] }, subjectId });
+/** Whether any line or AI call was ever about this account. It reads in the caller's own transaction. */
+export const everNamed = async (tx: Tx, userId: string) =>
+  await tx.staffRecord.count({ where: aboutAccount(userId) }) > 0 || await tx.aiCall.count({ where: aboutAccount(userId) }) > 0;
 
 /** Writes one AI call, counts its cost against the month, and answers its id. */
 async function countCall(tx: Tx, call: NewAiCall, month: string): Promise<string> {

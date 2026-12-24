@@ -73,7 +73,7 @@ test("a maker reports a player's message", async ({ page, browser }, info) => {
     await picker.getByRole("button", { name: "Take it down", exact: true }).click();
     await waitForState(staffCase, "decided");
     await expect(staffCase.getByRole("status")).toBeFocused();
-    await expect(staffCase.getByRole("status")).toHaveText("Taken down. We told the player why and the maker who reported it.");
+    await expect(staffCase.getByRole("status")).toHaveText("Taken down. We told the player why, and the maker, who reported it.");
 
     // The maker can't read it any more. Its writer can, and hears why.
     await openApp(page, "/make/inbox/help/" + thread.id);
@@ -106,7 +106,7 @@ test("the maker hears in the Studio inbox", async ({ page, browser }, info) => {
     await waitForState(staffCase, "ready");
     await staffCase.getByRole("button", { name: "Leave it up", exact: true }).click();
     await waitForState(staffCase, "decided");
-    await expect(staffCase.getByRole("status")).toHaveText("Left up. We told the maker who reported it.");
+    await expect(staffCase.getByRole("status")).toHaveText("Left up. We told the maker, who reported it.");
 
     const mark = page.waitForResponse(response => response.url().endsWith("/api/inbox/seen"));
     await openApp(page, "/make/inbox");

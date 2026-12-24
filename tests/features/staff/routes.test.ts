@@ -6,7 +6,7 @@ import { POST as onPage } from "../../../src/routes/api/staff/reports/page/[hand
 import { DELETE, GET } from "../../../src/routes/api/games/[slug]/report/+server.ts";
 import { GAME_PARTS, NOTE_LETTERS, SOMETHING_ELSE } from "../../../src/features/checks/checks.browser.ts";
 import { DECIDE_GAME_BYTES } from "../../../src/features/staff/staff.ts";
-import { age, waited } from "../../../src/features/staff/views.ts";
+import { age, goBack, momentOf, monthOf, waited } from "../../../src/features/staff/views.ts";
 
 const url = new URL("https://example.test");
 it("checks the exact origin before the session for staff decisions and withdrawals", async () => {
@@ -87,7 +87,37 @@ it("shows the wait relative to the queue snapshot", () => {
   const since = "2026-12-10T10:00Z";
   expect(waited(since, Date.parse("2026-12-12T10:00Z"), "en")).toBe("2 days ago");
   expect(waited(since, Date.parse("2026-12-10T11:59Z"), "en")).toBe("1 hour ago");
+  // Days are Chicago's, so the evening before last is not yesterday, however few hours ago it was.
+  const ago = (at: string, now: string) => waited(at, Date.parse(now), "en");
+  expect([ago("2026-12-22T03:00Z", "2026-12-23T23:00Z"), ago("2026-12-22T07:00Z", "2026-12-23T23:00Z"), ago("2026-12-23T04:00Z", "2026-12-23T23:00Z")])
+    .toEqual(["2 days ago", "yesterday", "19 hours ago"]);
+  // The day the clocks go back has 25 hours.
+  expect(ago("2026-11-01T05:00Z", "2026-11-02T05:30Z")).toBe("24 hours ago");
   const wait = (at: string) => age(since, Date.parse(at), "en");
   expect([wait("2026-12-12T09:59Z"), wait("2026-12-10T12:00Z"), wait("2026-12-10T10:05Z"), wait(since), wait("2026-12-10T09:00Z")])
     .toEqual(["1 day", "2 hours", "5 minutes", "1 minute", "1 minute"]);
+});
+
+it("says a moment and a month as they were in Chicago", () => {
+  expect(momentOf("2026-12-24T05:15:00Z", "en").replaceAll("\u202f", " ")).toBe("December 23, 2026 at 11:15 PM CST");
+  expect(monthOf("2027-01-01T05:00:00Z", "en")).toBe("December 2026");
+});
+
+it("goes back to the staff page before this one, and to the room when there is none", () => {
+  const world = globalThis as Record<string, unknown>, was = ["navigation", "history", "location"].map(name => [name, Object.getOwnPropertyDescriptor(world, name)] as const);
+  const from = (...before: string[]) => {
+    let went = "";
+    const entries = [...before, "/staff/reports/look-again"].map(path => ({ url: "https://example.test" + path }));
+    for (const [name, value] of Object.entries({ navigation: before[0] === "?" ? undefined : { currentEntry: { index: before.length }, entries: () => entries },
+      history: { back: () => { went = "back"; } }, location: { assign: (path: string) => { went = path; } } })) Object.defineProperty(world, name, { value, configurable: true, writable: true });
+    goBack("/staff/reports");
+    return went;
+  };
+  try {
+    expect([from("/staff/safety"), from("/g/tide", "/staff/ai?show=calls")]).toEqual(["back", "back"]);
+    // Nothing before it, the sign-in, a page for members, one that only looks like staff's, and a browser that can't say.
+    for (const before of [[], ["/staff/safety", "/staff/sign-in"], ["/staff/safety", "/g/tide"], ["/staffing/x"], ["?"]]) expect(from(...before), before.join()).toBe("/staff/reports");
+  } finally {
+    for (const [name, property] of was) if (property) Object.defineProperty(world, name, property); else delete world[name];
+  }
 });
