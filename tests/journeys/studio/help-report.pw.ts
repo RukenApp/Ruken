@@ -73,7 +73,7 @@ test("a maker reports a player's message", async ({ page, browser }, info) => {
     await picker.getByRole("button", { name: "Take it down", exact: true }).click();
     await waitForState(staffCase, "decided");
     await expect(staffCase.getByRole("status")).toBeFocused();
-    await expect(staffCase.getByRole("status")).toHaveText("Taken down. We told the player why and the maker who reported it.");
+    await expect(staffCase.getByRole("status")).toHaveText("Taken down. We told the player why, and the maker, who reported it.");
 
     // The maker can't read it any more. Its writer can, and hears why.
     await openApp(page, "/make/inbox/help/" + thread.id);
