@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { GAMES, seed } from "../../../scripts/seed-preview.ts";
+import { SINCE } from "../../../src/features/creators/gates.ts";
+import { noticesOf } from "../../../src/features/creators/creators.ts";
 import { decodeCursor, inboxNew, inboxPage, markSeen } from "../../../src/features/inbox/inbox.ts";
 import { notice } from "../../../src/features/inbox/rows.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
@@ -46,11 +48,25 @@ it("keeps each decision and its original reason through hiding, showing again an
   expect(await inboxNew(viewer, shut)).toBe(0);
   expect((await inboxPage(viewer, shut)).rows).toEqual([]);
   for (const filter of ["answers", "games"] as const) expect((await inboxPage(viewer, open, filter)).rows).toEqual([]);
+  for (const door of ["uploads", "streams"] as const) {
+    const options = { ...shut, since: { ...SINCE, [door]: "2026-12-24" } };
+    const expected = first.filter(row => row.extra.event!.startsWith("streams_") === (door === "streams"));
+    expect((await inboxPage(viewer, options)).rows).toEqual(expected);
+    expect(await inboxNew(viewer, options)).toBe(expected.length);
+  }
   await db.fanClipsOff.create({ data: { gameId, at } });
   expect(await read()).toEqual(first);
   await db.fanClipsOff.delete({ where: { gameId } });
   expect(await read()).toEqual(first);
-  await db.creatorPost.update({ where: { id: postId }, data: { state: "deleted" } });
+  await db.creatorPost.update({ where: { id: postId }, data: { state: "taken_down", why: "other", downAt: at, downById: "staff" } });
+  expect(await read()).toEqual(first);
+  await db.creatorPost.update({ where: { id: postId }, data: { state: "locked", lockedAt: at } });
+  await db.lockedPostDeleted.create({ data: { postId, at } });
+  const locked = (await noticesOf(userId, clock)).filter(one => one.game);
+  expect(locked).toHaveLength(4);
+  expect(locked.every(one => one.post === null)).toBe(true);
+  expect(await read()).toEqual(first.map(row => ({ ...row, targetId: null })));
+  await db.creatorPost.update({ where: { id: postId }, data: { state: "deleted", lockedAt: null } });
   const deleted = await read();
   expect(deleted).toEqual(first.map(row => ({ ...row, targetId: null })));
   for (const row of deleted) {

@@ -27,6 +27,21 @@ function view(row: Partial<InboxRow>) {
   return notice({ ...sample, ...row }, "2026-12-20T12:00:00.000Z", pickInboxWords(), pickProfileWords(), pickTalkWords().ago);
 }
 
+it("keeps creator cursors and uses safe words for missing games, unknown reasons and events", () => {
+  const cursor = { at: sample.at, key: "creator:decision-1" };
+  expect(decodeCursor(encodeCursor(cursor))).toEqual(cursor);
+  const row = { kind: "creator", game: null, targetId: "clip-1" } as const;
+  for (const reason of ["new_reason", "constructor"]) {
+    const item = view({ ...row, extra: { event: "taken_down", reason } });
+    expect(item).toMatchObject({ title: "Your fan clip came down.", quote: "It breaks our rules.", href: "/studio/creator/clip/clip-1" });
+    expect(item.line).toBeUndefined();
+  }
+  for (const event of [undefined, "constructor", "of", "new_event"]) {
+    expect(view({ ...row, extra: { event } as InboxRow["extra"] })).toMatchObject({ title: pickInboxWords().toldOther, href: null });
+  }
+  expect(view({ ...row, targetId: null, extra: { event: "shown" } }).href).toBeNull();
+});
+
 it("uses the server's follower destination and the read time", () => {
   expect(view({})).toMatchObject({ href: null, title: "Leo started following you", time: "5 minutes ago" });
   expect(view({}).line).toBeUndefined();

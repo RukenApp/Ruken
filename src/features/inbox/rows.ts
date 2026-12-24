@@ -129,7 +129,9 @@ export function notice(row: InboxRow, asOf: string, w: InboxWordsShape, own: Pro
     }
     case "creator": {
       const { notice, broke, why } = pickCreatorsWords(w.locale);
-      const event = extra.event!, reason = extra.reason;
+      const event = extra.event, reason = extra.reason;
+      if (!event || !Object.hasOwn(notice, event)) return item(w.toldOther, undefined, null, "info");
+      if (typeof notice[event] !== "string") return item(w.toldOther, undefined, null, "info");
       if (event === "streams_on" || event === "streams_stopped")
         return item(notice[event], undefined, "/studio/creator/streams", event === "streams_on" ? "check" : "info");
       let line: string | undefined;

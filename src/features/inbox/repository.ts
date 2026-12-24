@@ -9,7 +9,7 @@ import { visibleAges } from "../games/games.ts";
 import { gate, noticesOf } from "../creators/creators.ts";
 import { encodeCursor, type Cursor, type InboxFilter, type InboxRow } from "./rows.ts";
 
-type Options = { opensAt: Date | null; clock?: Clock; production?: boolean };
+type Options = { opensAt: Date | null; clock?: Clock; production?: boolean; since?: Parameters<typeof gate>[3] };
 const { sql } = Prisma;
 
 export function inboxLimit(userId: string, action: "read" | "seen" | "alerts", clock = systemClock) {
@@ -17,9 +17,9 @@ export function inboxLimit(userId: string, action: "read" | "seen" | "alerts", c
     { max: action === "read" ? 120 : 30, windowMs: 60_000 });
 }
 
-async function creatorRows(userId: string, root: { auth: { production: boolean } }, clock: Clock, now: Date) {
-  const clips = gate(root, "/studio/creator/clip/[post=id]", undefined, undefined, clock);
-  const streams = gate(root, "/studio/creator/streams", undefined, undefined, clock);
+async function creatorRows(userId: string, root: { auth: { production: boolean } }, clock: Clock, now: Date, since: Options["since"]) {
+  const clips = gate(root, "/studio/creator/clip/[post=id]", undefined, since, clock);
+  const streams = gate(root, "/studio/creator/streams", undefined, since, clock);
   if (!clips && !streams) return Prisma.empty;
   const news = (await noticesOf(userId, clock)).filter(({ kind }) =>
     kind === "streams_on" || kind === "streams_stopped" ? streams : clips);
@@ -33,12 +33,14 @@ async function creatorRows(userId: string, root: { auth: { production: boolean }
     WHERE c.at <= ${now}`;
 }
 
-async function noticeRows(viewer: Player, { opensAt, clock = systemClock, production = true }: Options, filter: InboxFilter = "everything") {
+async function noticeRows(viewer: Player, { opensAt, clock = systemClock, production = true, since: gates }: Options, filter: InboxFilter = "everything") {
   const now = new Date(clock.epochMs());
   const since = new Date(now.getTime() - 90 * 86_400_000);
   const me = viewer.userId;
-  const creators = filter === "everything" ? await creatorRows(me, { auth: { production } }, clock, now) : Prisma.empty;
-  const { muted } = await apartOf(me);
+  const [creators, { muted }] = await Promise.all([
+    filter === "everything" ? creatorRows(me, { auth: { production } }, clock, now, gates) : Prisma.empty,
+    apartOf(me),
+  ]);
   const allowed = (id: Prisma.Sql) => sql`${apartSql(me, id)} AND ${id} <> ALL(${[...muted]}::text[])`;
   // Keep candidate ids viewer-scoped. UNION deduplicates replies reaching us by both paths.
   const body = sql`
