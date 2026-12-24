@@ -548,13 +548,15 @@ it("stores a picture a person sends only from the two places that clean it", () 
   const using = (call: RegExp) => files("src").filter(path => call.test(readFileSync(path, "utf8"))).sort();
   expect(using(/\bcleanPicture\(/)).toEqual(["src/features/games/pictures.ts", "src/features/profiles/editor.ts", "src/lib/files/picture.ts"]);
   expect(using(/\bstoreUpload\(/)).toEqual(["src/features/games/clips.ts", "src/features/games/pictures.ts"]);
-  // The rest store a game's own files, a clip's versions, a short-lived note, or an exact copy of a locked file. A new
+  // The rest store a game's own files, a fan clip, a clip's versions, a short-lived note, or an exact copy of a locked file. A new
   // place that stores what a person sends as a picture cleans it first.
   expect(using(/\bfiles\.put(?:Stream)?\(/)).toEqual([
-    "src/features/childsafety/move.ts", "src/features/gamefiles/pull.ts", "src/features/games/fake-encoder.ts",
+    "src/features/childsafety/move.ts", "src/features/creators/files.ts", "src/features/gamefiles/pull.ts", "src/features/games/fake-encoder.ts",
     "src/features/games/ladders.ts", "src/features/games/media.ts", "src/features/games/undo.ts", "src/features/profiles/editor.ts",
     "src/features/record/repository.ts",
   ]);
+  expect(readFileSync("src/features/creators/files.ts", "utf8").match(/\bfiles\.put(?:Stream)?\([^;]+/g))
+    .toEqual(["files.putStream(key, passing, bytes)"]);
 });
 
 it("every route that saves what people post writes down its look, and has it looked at", () => {
@@ -1163,6 +1165,8 @@ describe("the store, the kit, the money and creators", () => {
 
     /** The functions that find posts for nobody who looks at them, as `path name`, and why. A unit that writes one adds it here. */
     const FOR_NOBODY: Record<string, string> = {
+      [creators + "store/encoding.ts toMake"]: "sent rounds that still need sizes, for the hourly job",
+      [creators + "store/encoding.ts recordEncoding"]: "hold the post to record its sizes or tell its creator of a failure",
       [posts + " countsOf"]: "how many clips there are, for the limits", [posts + " addDraft"]: "a creator's own empty draft, given back instead of a second", [posts + " holdOwn"]: "a creator's own clip, by their id, for what they do with it",
       [posts + " takesFile"]: "an upload, of the person's own post, which answers a number and nothing of the post",
       [posts + " unsentSince"]: "the sweep of what nobody sent", [creators + "store/notices.ts noticesFor"]: "what a creator was told, with the id of their own post",
