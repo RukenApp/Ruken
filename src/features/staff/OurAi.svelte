@@ -129,7 +129,7 @@
       {#if rest.stopped.length}
         <Tile title={w.stopped.title}>
           {#each rest.stopped as what (what)}
-            <p id="stopped-{what}" data-stopped={what}>{w.stopped[what]}{#if what === "rest_money" && rest.owner}{" " + w.stopped.credit}{/if}</p>
+            <p id="stopped-{what}" data-stopped={what}>{w.stopped[what]}{#if what === "words" && rest.looks.on && !rest.looks.shut}{w.stopped.goesOn}{/if}{#if what === "rest_money" && rest.owner}{" " + w.stopped.credit}{/if}</p>
             {#if rest.owner}<Button wide variant="quiet" aria-describedby="stopped-{what}" state={stateOf("again " + what)} busyWord={shell.saving} onclick={() => tryAgain(what)}>{w.stopped.again[what]}</Button>{/if}
           {/each}
           {#if !rest.owner}<small>{w.stopped.ownerOnly}</small>{/if}
@@ -141,7 +141,8 @@
         {#if rest.limit}<ProgressBar label={w.month} value={(rest.spent + rest.held) / rest.limit} />{/if}
         {#if rest.state === "none"}<p>{w.limit.none}</p>
         {:else if rest.state !== "fine"}<b>{w.limit[rest.state]}</b><p>{rest.state === "reached" ? w.limit.reachedLine : rest.state === "today" ? w.limit.todayLine : w.limit.closeLine}</p>{/if}
-        {#if (rest.state === "reached" || rest.state === "today") && rest.looks.on && !rest.looks.shut}<p>{w.looks.free}</p>{/if}
+        {#if rest.looks.on && rest.looks.out}<p>{w.looks.out}{#if !rest.looks.shut}{" " + w.looks.outFree}{/if}</p>
+        {:else if (rest.state === "reached" || rest.state === "today") && rest.looks.on && !rest.looks.shut}<p>{w.looks.free}</p>{/if}
         {#if rest.owner}<Button wide variant="quiet" data-limit onclick={() => open("limit", inNumbers(rest.limit))}>{w.limit.raise}</Button>
         {:else}
           <!-- Raising a limit that nobody is near helps nothing. The focus still has somewhere to go after an answer. -->
@@ -193,7 +194,7 @@
       <Tile title={w.looks.title} more={w.looks.switches} onmore={() => visit("/staff/set-up")}>
         {#if rest.looks.on}
           {@const { shut, paid, free, missed, agreed, of } = rest.looks}
-          {#if shut}<p><b>{staff.desk.shut.title}</b></p>{/if}
+          {#if shut}<p><b>{staff.desk.shut.title}</b><br />{staff.desk.shut[shut]}</p>{/if}
           {@render facts([{ title: w.looks.today, line: w.looks.counts(count(paid), count(free)) }, { title: w.looks.missed, line: count(missed) },
             { title: w.looks.agreed, line: of ? w.looks.agreedLine(count(agreed), count(of)) : w.looks.none }])}
         {:else}<p>{w.looks.off}</p>{/if}

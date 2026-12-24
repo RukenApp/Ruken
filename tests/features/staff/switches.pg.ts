@@ -190,6 +190,12 @@ describe("the switches for new posts", () => {
     expect(await checks()).toBe("free");
     await db.$transaction(tx => recordAiCall(tx, { at: new Date(), port: "decisions", adapter: "fake", purpose: "look_free", answer: "key" }));
     expect(await checks()).toBe("down");
+    // Started again, the full check has the next post. With no key at all, nothing does.
+    await db.staffSwitch.deleteMany({ where: { name: "ai_looks_rest" } });
+    expect(await checks()).toBe("practice");
+    root.looker.name = "off";
+    expect(await checks()).toBe("down");
+    root.looker.name = "fake";
     // Off, it is nobody's fault.
     expect(await statuses(["ai_looks", { off: true, reason: "flood" }])).toEqual([200]);
     expect(await checks()).toBe("unchecked");

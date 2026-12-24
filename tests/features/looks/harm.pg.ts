@@ -429,6 +429,20 @@ it("never takes the word of an Owner who didn't open these words that they aren'
   expect([await said(row!.id, notHarm), await whole("reply", id)]).toEqual([[200, { result: "up" }], before]);
 });
 
+it("never counts words as read that didn't open, so a \"not harm\" right after that changes nothing", async () => {
+  const by = await person(), wrote = words(), id = await post("talk", by, wrote);
+  await sweep();
+  const [row] = await casesOf(id), get = files.get.bind(files), shown = () => db.staffRecord.count({ where: { action: "child_safety.show" } });
+  files.get = async () => null;
+  expect((await press(ava, row!.id, show)).status).toBe(422);
+  files.get = () => Promise.reject(new Error("The store is down"));
+  await expect(press(ava, row!.id, show)).rejects.toThrow();
+  expect([await shown(), await said(row!.id, notHarm), await reads("talk", id, by, wrote), await told(by)]).toEqual([0, [409, { result: "unseen" }], ["checking", false], [HID]]);
+  files.get = get;
+  await openWords(row!.id);
+  expect([await shown(), await said(row!.id, notHarm), await reads("talk", id, by, wrote)]).toEqual([1, [200, { result: "up" }], [false, true]]);
+});
+
 it("takes no answer from someone taken off staff after they pressed", async () => {
   const by = await person(), wrote = words(), row = await locked(await post("review", by, wrote)), gone = { ...pressBy("ava"), still: async () => false };
   expect([await returnWords(row.id, false, gone, { looks }), await reportWords(row.id, report.number, gone, { files, looks })]).toEqual(["off", "off"]);

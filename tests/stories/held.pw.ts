@@ -200,13 +200,13 @@ test("a post somebody else decided says so, and a flood is closed with one press
   await expect(flood.getByRole("status")).toBeFocused();
 });
 
-test("the main button on a post goes the way our AI is sure of, and neither is one when it isn't", async ({ page }) => {
+test("the main button on a post goes the way our AI is sure of, and neither is one when it isn't, or when it said nothing", async ({ page }) => {
   await open(page, "Held AI isn't sure");
   await expect(button(flagged(page), "Take it down")).toHaveClass(/main/);
   await expect(button(flagged(page), "Leave it up")).toHaveClass(/quiet/);
   for (const name of ["Take it down", "Leave it up"]) await expect(button(flagged(page, "flag-reply"), name)).toHaveClass(/quiet/);
   // On a reported post, what it said after the report decides.
-  for (const [story, down, leave] of [["PostCase AI both times", /main/, /quiet/], ["PostCase AI not sure", /quiet/, /quiet/], ["PostCase AI sure", /quiet/, /main/], ["PostCase review ready", /quiet/, /main/]] as const) {
+  for (const [story, down, leave] of [["PostCase AI both times", /main/, /quiet/], ["PostCase AI not sure", /quiet/, /quiet/], ["PostCase AI sure", /quiet/, /main/], ["PostCase review ready", /quiet/, /quiet/]] as const) {
     await open(page, story);
     await expect(button(page, "Take it down"), story).toHaveClass(down);
     await expect(button(page, "Leave it up"), story).toHaveClass(leave);
@@ -214,10 +214,11 @@ test("the main button on a post goes the way our AI is sure of, and neither is o
 });
 
 test("every button on a post says what to do when it could harm a child, for staff and for the Owner", async ({ page }) => {
-  const tell = "Could it harm a child? Don't press these. Tell the owner now.", report = "Could it harm a child? Don't press these. Report it to the national tip line now.";
-  for (const [story, says] of [["Held AI isn't sure", tell], ["Held AI isn't sure owner", report]] as const) {
+  const tell = "Could it harm a child? Don't press these. Tell the owner now.", report = "Could it harm a child? Copy the words and who wrote them, take it down, then report it to the national tip line.";
+  // One that is hidden already stays so.
+  for (const [story, up, hidden] of [["Held AI isn't sure", tell, tell], ["Held AI isn't sure owner", report, report.replace("take it down", "keep it hidden")]] as const) {
     await open(page, story);
-    for (const post of [flagged(page), page.locator("[data-hidden-post]").first()]) {
+    for (const [post, says] of [[flagged(page), up], [page.locator("[data-hidden-post]").first(), hidden]] as const) {
       const all = post.getByRole("button");
       await expect(all).toHaveCount(2);
       for (const one of await all.all()) await expect(one, story).toHaveAccessibleDescription(says);

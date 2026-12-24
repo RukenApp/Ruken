@@ -10,5 +10,8 @@ export type Reason = "not_for_kids" | "sexual" | "violence" | "hateful" | "scam"
  */
 export type Back = "up" | "down" | "edited" | "stays" | "kept";
 
+/** Why nothing looks at new posts though the looks are on: our key or our credit was turned away, or there is no checker at all. */
+export type Shut = "key" | "money" | "none";
+
 /** What a look comes to. `owner` is possible harm to a child: the owner looks before anyone else. */
 export type Word = { say: "owner" | "fine" } | { say: "bad" | "unsure"; reason: Reason };

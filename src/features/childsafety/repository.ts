@@ -354,14 +354,19 @@ export function safetyRows(clock: Clock = systemClock, db = prisma()) {
         type: found.key.split(".").at(-1)!, moving: !found.settledAt, reportNumber: found.reportNumber,
         byAi: found.lockedById === "ai", lockedBy: nameOf(found.lockedById), reportedBy: nameOf(found.reportedById) };
     },
-    /** Writes down that the picture is about to be shown, and answers where it could be. `gone` once the case is a wrong call. */
-    show: (id: string, by: Decider) => db.$transaction(async (tx): Promise<string[] | "gone" | "off"> => {
-      if (!await by.still(tx)) return "off";
-      const found = await tx.childSafetyCase.findUnique({ where: { id }, select: { key: true, lockedKey: true, settledAt: true, notHarmAt: true } });
-      if (!found || found.notHarmAt) return "gone";
-      await appendRecord(tx, line(by, at(), "child_safety.show", id));
+    /** Where what this case holds could be, or null once the case is a wrong call. */
+    places: async (id: string): Promise<string[] | null> => {
+      const found = await db.childSafetyCase.findUnique({ where: { id }, select: { key: true, lockedKey: true, settledAt: true, notHarmAt: true } });
+      if (!found || found.notHarmAt) return null;
       // The locked copy first: after a return that failed, the one at the old key can be a bad copy of it.
       return found.settledAt ? [found.lockedKey] : [found.lockedKey, found.key];
+    },
+    /** Writes down that it is shown, once its file has opened and before anyone sees it. `gone` once the case is a wrong call. */
+    show: (id: string, by: Decider) => db.$transaction(async (tx): Promise<"done" | "gone" | "off"> => {
+      if (!await by.still(tx)) return "off";
+      if (!await tx.childSafetyCase.count({ where: { id, notHarmAt: null } })) return "gone";
+      await appendRecord(tx, line(by, at(), "child_safety.show", id));
+      return "done";
     }),
     /** Whether this case is about something this account sent, and was reported. A report is never taken back. */
     reported: async (id: string, uploaderId: string) => await db.childSafetyCase.count({ where: { id, uploaderId, reportedAt: { not: null } } }) > 0,

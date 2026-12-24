@@ -11,10 +11,12 @@ const back = "Go back";
 // What the AI stopped by itself, on the Desk and in Our AI. The keys are the names the server keeps.
 const overCost = "One call cost more than we set aside for it.";
 const stopped = {
-  words: "Our AI stopped its full check of words. " + overCost + " Our free checker goes on.", pictures: "Our AI stopped checking pictures and clips. " + overCost,
+  words: "Our AI stopped its full check of words. " + overCost, pictures: "Our AI stopped checking pictures and clips. " + overCost,
   staff: "Our AI stopped helping staff. " + overCost, rest_money: "The credit for our AI is used up, so it stopped its full check of posts.",
   rest_key: "The key for our AI was turned away, so it stopped its full check of posts.",
 };
+// Only while it does.
+const goesOn = " Our free checker goes on.";
 const thenAgain = " When that's sorted out, press Try again in Our AI.";
 const stillReport = " People can still report posts.";
 const noKey = "The key for our AI was turned away, and our free checker uses the same one." + stillReport;
@@ -159,13 +161,14 @@ export const words = {
     },
     // `refused` shows for a day after it last happened, so it says what goes on "while" it does, and never that it is over.
     stopped: {
-      words: stopped.words + thenAgain, pictures: stopped.pictures + thenAgain, staff: stopped.staff + thenAgain,
+      words: stopped.words + goesOn + thenAgain, pictures: stopped.pictures + thenAgain, staff: stopped.staff + thenAgain,
       rest_money: stopped.rest_money + thenAgain, rest_key: stopped.rest_key + thenAgain,
       purge: "An account that should be deleted by now is still here. Something they wrote could harm a child, and we have no locked copy of it yet. We try every hour. If this stays, our file storage may be down.",
       refused: "Our AI gave no answer we could use 5 times in a row. While that goes on, it takes breaks of 10 minutes and our free checker looks at new posts.",
     },
-    // The red line at the top. It goes once a look gives an answer again, or after a day in which nobody was asked.
-    shut: { title: "Nothing is checking new posts", key: noKey, money: noMoney, key_again: noKey + thenAgain, money_again: noMoney + thenAgain },
+    // The red line at the top. It goes once a look gives an answer again, and at once after Try again. While the full check doesn't wait for
+    // that, it goes after a day in which nobody was asked too.
+    shut: { title: "Nothing is checking new posts", none: "The checks are on, but our AI has no key." + stillReport, key: noKey, money: noMoney, key_again: noKey + thenAgain, money_again: noMoney + thenAgain },
     looks: (name: string, n: number) => `${name} looked at personal details ${n} times in the last hour.`,
     week: { title: "Your first week", line: "Practice on past cases first. Nothing you press in practice is real.", go: "Practice now" },
     solo: {
@@ -374,7 +377,10 @@ export const words = {
       link: "If this link could harm a child, don't open it. Send its address to the owner, then keep it out.",
       linkOwner: "If this link could harm a child, don't open it. Copy its address, keep it out, then report it to the national tip line.",
       // Over the buttons of a post. A person can't lock one yet.
-      post: "Could it harm a child? Don't press these. Tell the owner now.", postOwner: "Could it harm a child? Don't press these. Report it to the national tip line now.",
+      post: "Could it harm a child? Don't press these. Tell the owner now.",
+      // The Owner has nobody to tell, and a post like that never stays up.
+      postOwner: "Could it harm a child? Copy the words and who wrote them, take it down, then report it to the national tip line.",
+      hiddenOwner: "Could it harm a child? Copy the words and who wrote them, keep it hidden, then report it to the national tip line.",
     },
     locking: "Could it harm a child?", lockLine: "We lock it, so nobody but the owner of Ruken can see it. It isn't deleted, and we don't tell the account.",
     lockNext: "The owner reports it.", lockNextOwner: "You report it from Child safety.", lockYes: "Yes, lock it",
@@ -598,7 +604,7 @@ export const words = {
   ai: {
     title: "Our AI", now: "Who answers now", month: "Spent this month", spent: (spent: string, limit: string) => `${spent} of a ${limit} limit`,
     held: (amount: string) => `${amount} more is set aside for calls that aren't over.`,
-    stopped: { title: "It stopped itself", ...stopped, credit: "Add credit first.", ownerOnly: "Only the owner can start it again.", started: "Started again. It's in the record.",
+    stopped: { title: "It stopped itself", ...stopped, goesOn, credit: "Add credit first.", ownerOnly: "Only the owner can start it again.", started: "Started again. It's in the record.",
       // The Desk calls each of them "Try again".
       again: { words: retry + ": words", pictures: retry + ": pictures and clips", staff: retry + ": helping staff", rest_money: retry + ": posts", rest_key: retry + ": posts" } },
     disagreed: (n: number, of: number) => `People disagreed with ${n} of ${of}`, noChecks: "Nobody has checked a call yet.",
@@ -625,7 +631,8 @@ export const words = {
       title: "New posts", off: "Our AI isn't checking new posts.", switches: "Turn it on or off", today: "Looked at today",
       counts: (full: string, free: string) => `${full} in full, ${free} by the free checker`, missed: "Not looked at today",
       agreed: "Staff agreed", agreedLine: (n: string, of: string) => `With ${n} of the last ${of} it would have hidden`, none: "Nobody has decided one yet",
-      free: "The free checker looks at new posts until then.",
+      free: "The free checker looks at new posts until then.", out: "The full check of new posts has used up its share of the month's limit.",
+      outFree: "The free checker looks at them until the owner raises it or a new month starts.",
     },
     alone: { title: "Alone", line: "It may hide a clearly bad reported post until a person looks. It may send a game back for a plain reason, like ads, and its maker can ask a person. ",
       holds: { media: "It shows pictures and links it finds fine, and holds the rest for a person.", links: "It shows links it finds fine, and holds the rest for a person." },
@@ -742,7 +749,7 @@ export const words = {
     isOff: (name: string) => `Off: ${name}. It's in the record.`, isOn: (name: string) => `On again: ${name}. It's in the record.`,
     up: {
       title: "Is everything working?", working: "Working", down: "Not answering", resting: "Resting. People do its work", rests: "Resting", unchecked: "Not switched on. New pictures show at once", rules: "Working, with our own rules", practice: "Practice answers", stopped: "It stopped itself",
-      free: "Only our free checker for now", unlooked: "Not switched on. People can still report posts",
+      free: "Only our free checker for now", unlooked: "Not switched on. People can still report posts", noLook: "Not working. People can still report posts",
       database: "Our data", site: "Ruken itself", decisions: "Quick AI calls", writer: "AI writing", pictures: "Picture checks", links: "Link checks", looks: "Checks of new posts",
       checked: (time: string) => `Checked ${time}`, again: "Check again", checking: "Checking…",
     },

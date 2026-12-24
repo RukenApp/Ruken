@@ -12,7 +12,7 @@
     spot("d", { said: { state: "unsure", verdict: "unsure", saw: "" }, thing: { kind: "talk", name: "Rain Cats", words: "Tips?\nHow do I get past the well?", changed: true, href: null } }),
     spot("e", { thing: null }),
   ];
-  const rest: NonNullable<OurAiView["rest"]> = { owner: true, asks: [], now: Date.parse("2026-12-22T15:00:00Z"), limit: 40_000, spent: 12_050, held: 0, state: "fine", stopped: [], looks: { on: true, shut: false, paid: 1_128, free: 6, missed: 2, agreed: 47, of: 50 }, checked: 60, disagreed: 1, answers: { decisions: "practice", writer: "resting" }, pictures: false };
+  const rest: NonNullable<OurAiView["rest"]> = { owner: true, asks: [], now: Date.parse("2026-12-22T15:00:00Z"), limit: 40_000, spent: 12_050, held: 0, state: "fine", stopped: [], looks: { on: true, shut: null, out: false, paid: 1_128, free: 6, missed: 2, agreed: 47, of: 50 }, checked: 60, disagreed: 1, answers: { decisions: "practice", writer: "resting" }, pictures: false };
   const view: OurAiView = { spots, rest };
   const long = "Bartholomew Featherstonehaugh-Cholmondeley’s Extraordinarily Long Adventure";
   const with_ = (more: Partial<typeof rest>): OurAiView => ({ spots, rest: { ...rest, ...more } });
@@ -22,15 +22,18 @@
 <Story asChild name="OurAi owner"><OurAi {onback} {onagain} {view} /></Story>
 <Story asChild name="OurAi lead close to the limit"><OurAi {onback} {onagain} view={with_({ owner: false, spent: 35_000, state: "close" })} /></Story>
 <Story asChild name="OurAi limit reached"><OurAi {onback} {onagain} view={with_({ spent: 40_000, state: "reached", answers: { decisions: "resting", writer: "resting" } })} /></Story>
+<Story asChild name="OurAi full check used up"><OurAi {onback} {onagain} view={with_({ spent: 32_000, state: "close", looks: { ...rest.looks, out: true } })} /></Story>
+<Story asChild name="OurAi full check used up, nothing checks new posts"><OurAi {onback} {onagain} view={with_({ spent: 32_000, state: "close", looks: { ...rest.looks, out: true, shut: "money" } })} /></Story>
+<Story asChild name="OurAi no key for new posts"><OurAi {onback} {onagain} view={with_({ looks: { on: true, shut: "none", out: false, paid: 0, free: 0, missed: 31, agreed: 47, of: 50 } })} /></Story>
 <Story asChild name="OurAi used up for today"><OurAi {onback} {onagain} view={with_({ held: 1_250, state: "today", answers: { decisions: "resting", writer: "resting" } })} /></Story>
 <Story asChild name="OurAi stopped itself"><OurAi {onback} {onagain} view={stopped} /></Story>
 <Story asChild name="OurAi stopped itself, lead"><OurAi {onback} {onagain} view={with_({ ...stopped.rest, owner: false })} /></Story>
 <Story asChild name="OurAi starting again"><OurAi {onback} {onagain} view={stopped} sample={{ saving: "again staff" }} /></Story>
 <Story asChild name="OurAi no limit"><OurAi {onback} {onagain} view={{ spots: [], rest: { ...rest, limit: 0, spent: 0, state: "none", checked: 0, disagreed: 0, answers: { decisions: "resting", writer: "resting" } } }} /></Story>
-<Story asChild name="OurAi not checking new posts"><OurAi {onback} {onagain} view={with_({ looks: { on: false, shut: false, paid: 0, free: 0, missed: 0, agreed: 0, of: 0 } })} /></Story>
-<Story asChild name="OurAi first day of new posts"><OurAi {onback} {onagain} view={with_({ looks: { on: true, shut: false, paid: 3, free: 0, missed: 0, agreed: 0, of: 0 } })} /></Story>
-<Story asChild name="OurAi nothing checks new posts"><OurAi {onback} {onagain} view={with_({ stopped: ["rest_key"], looks: { on: true, shut: true, paid: 0, free: 0, missed: 31, agreed: 47, of: 50 } })} /></Story>
-<Story asChild name="OurAi limit reached, new posts off"><OurAi {onback} {onagain} view={with_({ spent: 40_000, state: "reached", answers: { decisions: "resting", writer: "resting" }, looks: { on: false, shut: false, paid: 0, free: 0, missed: 0, agreed: 0, of: 0 } })} /></Story>
+<Story asChild name="OurAi not checking new posts"><OurAi {onback} {onagain} view={with_({ looks: { on: false, shut: null, out: false, paid: 0, free: 0, missed: 0, agreed: 0, of: 0 } })} /></Story>
+<Story asChild name="OurAi first day of new posts"><OurAi {onback} {onagain} view={with_({ looks: { on: true, shut: null, out: false, paid: 3, free: 0, missed: 0, agreed: 0, of: 0 } })} /></Story>
+<Story asChild name="OurAi nothing checks new posts"><OurAi {onback} {onagain} view={with_({ stopped: ["rest_key"], looks: { on: true, shut: "key", out: false, paid: 0, free: 0, missed: 31, agreed: 47, of: 50 } })} /></Story>
+<Story asChild name="OurAi limit reached, new posts off"><OurAi {onback} {onagain} view={with_({ spent: 40_000, state: "reached", answers: { decisions: "resting", writer: "resting" }, looks: { on: false, shut: null, out: false, paid: 0, free: 0, missed: 0, agreed: 0, of: 0 } })} /></Story>
 <Story asChild name="OurAi lead"><OurAi {onback} {onagain} view={with_({ owner: false })} /></Story>
 <Story asChild name="OurAi checker"><OurAi {onback} {onagain} view={{ spots, rest: null }} /></Story>
 <Story asChild name="OurAi own"><OurAi {onback} {onagain} view={{ spots: spots.map((one, n) => ({ ...one, own: (["yours", "on_your_game", "reported"] as const)[n - 1] ?? null })), rest: null }} /></Story>

@@ -322,29 +322,68 @@ it("tells the Owner alone that the looks rest, and why, until they start them ag
   expect(await told()).toEqual([]);
 });
 
-it("tells the Owner alone that nothing checks new posts, by the newest answer of the free checker, until something looks again", async () => {
-  const looker = { name: "fake" }, watch = async () => (await desk("owner", { looker })).watch!;
-  const looked = (purpose: "look" | "look_free", answer: string, days: number) =>
-    db.aiCall.create({ data: { at: ago(days), port: "decisions", adapter: "fake", purpose, subjectKind: "review", subjectId: REVIEWS[0].id, answer } });
+/** Nothing checks new posts, and why, as the Desk says it. The switch is on, there is money, and no look was made. */
+async function shutDesk(name = "fake") {
+  await db.staffSwitch.deleteMany({ where: { name: { startsWith: "ai_" } } });
+  await db.staffSwitch.create({ data: { name: "ai_looks", off: false, why: "", byId: "job-owner", at: ago(60) } });
+  await db.aiBudget.updateMany({ data: { limitMicros: 1_000_000_000n, spentMicros: 0n } });
+  await db.$executeRaw`ALTER TABLE "AiCall" DISABLE TRIGGER USER`;
+  await db.aiCall.deleteMany({ where: { purpose: { in: ["look", "look_free"] } } });
+  await db.$executeRaw`ALTER TABLE "AiCall" ENABLE TRIGGER USER`;
+  const looker = { name }, watch = async () => (await desk("owner", { looker })).watch!;
+  return {
+    looker, watch, turn: (off: boolean) => db.staffSwitch.update({ where: { name: "ai_looks" }, data: { off } }),
+    looked: (purpose: "look" | "look_free", answer: string, days: number) =>
+      db.aiCall.create({ data: { at: ago(days), port: "decisions", adapter: "fake", purpose, subjectKind: "review", subjectId: REVIEWS[0].id, answer } }),
+    /** The same once this many days have gone by with nothing new. */
+    later: async (days: number) => (await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => Response.json(await shutOut(looker, ago(-days))) })).json(),
+  };
+}
+
+it("tells the Owner alone that nothing checks new posts, while the full check can't run and the free checker was turned away", async () => {
+  const { looker, watch, turn, looked } = await shutDesk(), rests = (why: "key" | "money") => db.$transaction(tx => restLooks(tx, why, new Date()));
   await looked("look_free", "key", 0.9);
-  // While the checks are off, nobody expects one.
+  // The full check can run, so the next post has a look.
   expect((await watch()).shut).toBeNull();
-  await db.staffSwitch.create({ data: { name: "ai_looks", off: false, why: "", byId: "job-owner", at: ago(2) } });
-  expect([(await watch()).shut, (await desk("lead", { looker })).watch]).toEqual(["key", null]);
+  await rests("key");
+  // That says more than that the full check rests.
+  expect([await watch(), (await desk("lead", { looker })).watch]).toMatchObject([{ shut: "key_again", stopped: [] }, null]);
+  // While the checks are off, nobody expects one.
+  await turn(true);
+  expect((await watch()).shut).toBeNull();
+  await turn(false);
+  await rests("money");
   await looked("look_free", "money", 0.8);
-  expect((await watch()).shut).toBe("money");
-  // That says more than that the paid looks rest. Our AI has a Try again only while they do, so only then does it speak of one.
-  await db.$transaction(tx => restLooks(tx, "money", new Date()));
-  expect(await watch()).toMatchObject({ shut: "money_again", stopped: [] });
+  expect((await watch()).shut).toBe("money_again");
+  // It goes at once when they start it again, before anything was looked at.
   expect((await visit("owner", "/api/staff/ai/again", { body: { what: "rest_money" } })).status).toBe(200);
-  expect((await watch()).shut).toBe("money");
-  // The free checker works, is turned away again, and then a full look works.
-  for (const [purpose, answer, days, shut] of [["look_free", "fine", 0.7, null], ["look_free", "key", 0.6, "key"], ["look", "later", 0.5, "key"], ["look", "fine", 0.4, null]] as const) {
+  const { shut: now, stopped } = await watch();
+  expect([now, stopped.filter(one => one !== "refused")]).toEqual([null, []]);
+  await rests("key");
+  // The free checker works, and is turned away again. One that is slow, or a call we made wrong, says nothing of the key. A full look that worked does.
+  for (const [purpose, answer, days, shut] of [["look_free", "fine", 0.7, null], ["look_free", "key", 0.6, "key_again"], ["look_free", "later", 0.5, "key_again"], ["look_free", "mistake", 0.45, "key_again"],
+    ["look", "later", 0.42, "key_again"], ["look", "fine", 0.4, null]] as const) {
     await looked(purpose, answer, days);
     expect((await watch()).shut, purpose + " " + answer).toBe(shut);
   }
-  // With no post to look at for a day, nobody knows any more.
+});
+
+it("goes on telling the Owner that nothing checks new posts for as long as the full check rests, with no post to look at too", async () => {
+  const { looked, later, watch } = await shutDesk();
   await looked("look_free", "key", 0.3);
-  const later = async (days: number) => (await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => Response.json(await shutOut({ name: "fake" }, ago(-days))) })).json();
+  await db.$transaction(tx => restLooks(tx, "key", ago(0.3)));
+  expect([await later(0.6), await later(0.8), await later(20)]).toEqual(["key", "key", "key"]);
+  // Stopped for its cost, it would try the free checker with the next post. After a day of silence nobody knows any more what that says.
+  await db.staffSwitch.deleteMany({ where: { name: "ai_looks_rest" } });
+  await db.staffSwitch.create({ data: { name: "ai_over_words", off: true, why: "It cost more", byId: "system", at: new Date() } });
   expect([await later(0.6), await later(0.8)]).toEqual(["key", null]);
+  // The staff AI goes on meanwhile, and the red line says all there is to say of the posts.
+  expect([await watch(), (await desk("lead", { port: writer().port })).rest]).toMatchObject([{ shut: "key_again", stopped: [] }, null]);
+});
+
+it("tells the Owner alone that nothing checks new posts when the checks are on and there is no key", async () => {
+  const { looker, watch, turn } = await shutDesk("off");
+  expect([await watch(), (await desk("lead", { looker })).watch]).toMatchObject([{ shut: "none", stopped: [] }, null]);
+  await turn(true);
+  expect((await watch()).shut).toBeNull();
 });

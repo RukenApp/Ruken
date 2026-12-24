@@ -1,5 +1,6 @@
 import type { Own } from "../../actions/actions.browser.ts";
 import type { StaffWords } from "../../../lib/words/staff/index.ts";
+import type { Shut } from "../../looks/looks.browser.ts";
 import type { Stopped } from "../../record/record.browser.ts";
 import type { AiView } from "../finding.ts";
 import type { LimitAsk } from "./asks.browser.ts";
@@ -39,8 +40,11 @@ export interface OurAiView {
     answers: { decisions: Answers; writer: Answers };
     /** New pictures are checked. Without a service they show at once. */
     pictures: boolean;
-    /** The checks of new posts: today's looks in full and by the free checker, the posts nothing looked at, and how often staff agreed with it. `shut`: the free checker is turned away too. */
-    looks: { on: boolean; shut: boolean; paid: number; free: number; missed: number; agreed: number; of: number };
+    /**
+     * The checks of new posts: today's looks in full and by the free checker, the posts nothing looked at, and how often staff agreed with
+     * it. `shut` is why nothing looks at any, or null. `out`: the full check has used up its share of the month, and the rest hasn't.
+     */
+    looks: { on: boolean; shut: Shut | null; out: boolean; paid: number; free: number; missed: number; agreed: number; of: number };
   } | null;
 }
 

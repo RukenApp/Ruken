@@ -73,9 +73,12 @@ export const answerCase: PressRun = async (access, { do: action, number, gone, .
     if (result === "already" || result === "unseen") return Response.json({ result }, { status: 409 });
     return result === "changed" || result === "gone" || result === "off" ? empty(STATUS[result]) : Response.json({ result });
   }
-  const places = await cases.show(id, by);
-  if (typeof places === "string") return empty(STATUS[places]);
+  const places = await cases.places(id);
+  if (!places) return empty(STATUS.gone);
+  // Only what opens is written down as shown: nobody may say "not harm" about words they couldn't read.
   const file = await lockedFile(files, places);
+  if (!file) return empty(STATUS.no_file);
+  const shown = await cases.show(id, by);
   // `staffPress` makes every answer `private, no-store`.
-  return file ? new Response(file.body, { headers: { "content-type": servedTypeFor(file.key).contentType, "x-content-type-options": "nosniff" } }) : empty(422);
+  return shown === "done" ? new Response(file.body, { headers: { "content-type": servedTypeFor(file.key).contentType, "x-content-type-options": "nosniff" } }) : empty(STATUS[shown]);
 };

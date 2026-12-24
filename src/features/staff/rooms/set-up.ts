@@ -21,10 +21,10 @@ type Root = Pick<AppRoot, "askDatabase" | "ai" | "pictures" | "links">;
 type Room = Root & Pick<AppRoot, "looker">;
 const STATES = { off: "resting", fake: "practice", local: "rules", vendor: "working" } as const satisfies Record<string, ServiceState>;
 
-/** What looks at new posts. The free checker goes on alone while the full check rests, stopped itself or has no money left. */
+/** What looks at new posts. The free checker goes on alone while the full check rests, stopped itself or has no money left. `down`: the switch is on, and nothing does. */
 async function checksUp({ looker }: Room, now: Date): Promise<ServiceState> {
   const { looks, rests } = await looksOn(looker);
-  if (!looks || looker.name === "off") return "unchecked";
+  if (!looks) return "unchecked";
   if (await shutOut(looker, now)) return "down";
   return rests || (await aiStops(now)).stopOf("words") ? "free" : STATES[looker.name];
 }

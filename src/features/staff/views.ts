@@ -87,7 +87,7 @@ export const dayOf = (at: string, locale: string) =>
 
 /** How a part of Ruken is now. Nobody else does the AI's writing while it rests, and a post that nothing checks can still be reported. */
 export const serviceLine = (name: string, state: ServiceState, up: StaffWords["setUp"]["up"]) =>
-  name === "writer" && state === "resting" ? up.rests : name === "looks" && state === "unchecked" ? up.unlooked : up[state];
+  name === "writer" && state === "resting" ? up.rests : name !== "looks" ? up[state] : state === "unchecked" ? up.unlooked : state === "down" ? up.noLook : up[state];
 /** What the AI costs and what a member paid are in US dollars, wherever staff are. */
 export const dollars = (cents: number, locale: string) => makeFormat({ language: locale }).price(cents, "USD");
 

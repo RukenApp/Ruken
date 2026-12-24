@@ -49,7 +49,7 @@
       {#if post.ai}<AIFinding view={post.ai} would="does" flat />{/if}
       {#if post.own}<p>{staff.own[post.own]}</p>
       {:else}
-        <HarmLine id={stop} {owner} />
+        <HarmLine id={stop} {owner} hidden />
         {#if phase === "failed" || phase === "limited"}<FieldError text={phase === "limited" ? shell.limited : staff.failed} />{/if}
         <Button wide aria-describedby={stop} variant="quiet" state={stateOf("put-back")} busyWord={shell.saving} onclick={() => decide("put-back")}>{w.putBack}</Button>
         <Button wide aria-describedby={stop} state={stateOf("keep-hidden")} busyWord={shell.saving} onclick={() => decide("keep-hidden")}>{w.keepHidden}</Button>

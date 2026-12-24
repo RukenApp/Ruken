@@ -20,7 +20,7 @@ const press = (page: Page, name: string) => page.getByRole("button", { name, exa
 const room = ({ agreed = null, limit = 40_000, stopped = [], state = "fine" }: { agreed?: boolean | null; limit?: number; stopped?: string[]; state?: string } = {}) => ({
   spots: [{ id: B, at: "2026-12-16T18:00:00Z", agreed, own: null, would: "does", said: { state: "sure", verdict: "no", saw: "scam" },
     thing: { kind: "review", name: "Frog Inn", words: "Free coins", changed: false, href: null } }],
-  rest: { owner: true, asks: [], now: 0, limit, spent: 12_050, held: 0, state, stopped, looks: { on: true, shut: false, paid: 128, free: 6, missed: 2, agreed: 47, of: 50 }, checked: 60, disagreed: 1, answers: { decisions: "practice", writer: "resting" }, pictures: false },
+  rest: { owner: true, asks: [], now: 0, limit, spent: 12_050, held: 0, state, stopped, looks: { on: true, shut: null, out: false, paid: 128, free: 6, missed: 2, agreed: 47, of: 50 }, checked: 60, disagreed: 1, answers: { decisions: "practice", writer: "resting" }, pictures: false },
 });
 const hidden = (page: Page) => page.evaluate(() => {
   const at = document.activeElement!;
@@ -154,11 +154,21 @@ test("a Lead is asked to ask for more only while the limit is what's in the way"
 });
 
 test("the room says what happens to new posts only while that is true", async ({ page }) => {
-  const free = page.getByText("The free checker looks at new posts until then."), harm = page.getByText("It hides a new post that could harm a child, and the owner decides."), shut = page.getByText("Nothing is checking new posts", { exact: true });
-  for (const [story, ...shown] of [["OurAi owner", 0, 1, 0], ["OurAi limit reached", 1, 1, 0], ["OurAi used up for today", 1, 1, 0], ["OurAi limit reached, new posts off", 0, 0, 0],
-    ["OurAi not checking new posts", 0, 0, 0], ["OurAi nothing checks new posts", 0, 1, 1]] as const) {
+  const free = page.getByText("The free checker looks at new posts until then."), harm = page.getByText("It hides a new post that could harm a child, and the owner decides."), shut = page.getByText("Nothing is checking new posts");
+  const out = page.getByText("The full check of new posts has used up its share"), until = page.getByText("The free checker looks at them until the owner raises it or a new month starts."), goesOn = page.getByText("Our free checker goes on.");
+  for (const [story, ...shown] of [["OurAi owner", 0, 1, 0, 0, 0, 0], ["OurAi limit reached", 1, 1, 0, 0, 0, 0], ["OurAi used up for today", 1, 1, 0, 0, 0, 0], ["OurAi limit reached, new posts off", 0, 0, 0, 0, 0, 0],
+    ["OurAi not checking new posts", 0, 0, 0, 0, 0, 0], ["OurAi nothing checks new posts", 0, 1, 1, 0, 0, 0], ["OurAi no key for new posts", 0, 1, 1, 0, 0, 0], ["OurAi full check used up", 0, 1, 0, 1, 1, 0],
+    ["OurAi full check used up, nothing checks new posts", 0, 1, 1, 1, 0, 0], ["OurAi stopped itself", 0, 1, 0, 0, 0, 1]] as const) {
     await open(page, story);
-    for (const [n, line] of [free, harm, shut].entries()) await expect(line, story).toHaveCount(shown[n]!);
+    for (const [n, line] of [free, harm, shut, out, until, goesOn].entries()) await expect(line, story).toHaveCount(shown[n]!);
+  }
+});
+
+test("the room says why nothing checks new posts", async ({ page }) => {
+  for (const [story, why] of [["OurAi nothing checks new posts", "our free checker uses the same one"], ["OurAi no key for new posts", "The checks are on, but our AI has no key."]] as const) {
+    await open(page, story);
+    await expect(page.getByText("Nothing is checking new posts"), story).toBeVisible();
+    await expect(page.getByText(why), story).toBeVisible();
   }
 });
 

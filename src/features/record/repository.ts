@@ -28,9 +28,9 @@ export const linesBy = (people: string[], actions: readonly string[]) =>
 export const newestActor = async (db: Tx, subject: { subjectKind: string; subjectId: string }, actions: string[]) =>
   (await db.staffRecord.findFirst({ where: { ...subject, action: { in: actions } }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { actor: true } }))?.actor ?? null;
 
-/** The newest calls made for this, the newest first: when each was, what it came to, and what it was about. */
-export const lastCalls = (db: Tx, purpose: string, take: number) =>
-  db.aiCall.findMany({ where: { purpose }, orderBy: [{ at: "desc" }, { id: "desc" }], take, select: { at: true, answer: true, subjectKind: true, subjectId: true } });
+/** The newest calls made for this, the newest first: when each was, what it came to, and what it was about. `but` leaves out those that came to one of these. */
+export const lastCalls = (db: Tx, purpose: string, take: number, but?: string[]) =>
+  db.aiCall.findMany({ where: { purpose, ...but && { answer: { notIn: but } } }, orderBy: [{ at: "desc" }, { id: "desc" }], take, select: { at: true, answer: true, subjectKind: true, subjectId: true } });
 /** The newest of these calls that came after `since`, or null. */
 export const newestCall = async (ids: string[], since: Date): Promise<string | null> =>
   (await prisma().aiCall.findFirst({ where: { id: { in: ids }, at: { gt: since } }, orderBy: { at: "desc" }, select: { id: true } }))?.id ?? null;
@@ -372,11 +372,12 @@ export async function settle(tx: Tx, hold: AiHold, call: NewAiCall): Promise<str
 const [LOOKS, LOOK_MESSAGES, LOOK_HIDE] = LOOK_SWITCHES, LOOKS_REST = "ai_looks_rest";
 /**
  * What the AI may do with what people post. All of it starts off: no row means off here, and Slice 8's switches are on with none.
- * One that still waits for something (`gatesOf`) is off too. `rests` stops what costs money until a person ends it.
+ * One that still waits for something (`gatesOf`) is off too. With no checker nothing can be sent, so there only the switch counts: one
+ * that is on then does nothing, and the Owner has to read that. `rests` stops what costs money until a person ends it.
  */
 export async function looksOn(looker: Pick<Looker, "name">, db: Tx = prisma()) {
   const rows = await db.staffSwitch.findMany({ where: { name: { in: [...LOOK_SWITCHES, LOOKS_REST] } }, select: { name: true, off: true } });
-  const on = (name: LookSwitch) => !gatesOf(name, looker.name).length && rows.some(row => row.name === name && !row.off), looks = on(LOOKS);
+  const on = (name: LookSwitch) => (looker.name === "off" || !gatesOf(name, looker.name).length) && rows.some(row => row.name === name && !row.off), looks = on(LOOKS);
   return { looks, messages: looks && on(LOOK_MESSAGES), hide: looks && on(LOOK_HIDE), rests: rows.some(row => row.name === LOOKS_REST && row.off) };
 }
 /** Stops the paid looks: the company's credit is used up, or it turns our key away. Only `startAgain` ends it. */

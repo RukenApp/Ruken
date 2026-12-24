@@ -74,7 +74,7 @@ test("the Ask box comes after what waits, and isn't the main button then", async
   await expect(go).toHaveClass(/main/);
 });
 
-for (const [name, more] of [["Desk nothing checks new posts", "Try again"], ["Desk nothing checks new posts and nothing to press", ""], ["Desk nothing checks new posts, and work waits", "Try again"]] as const)
+for (const [name, more] of [["Desk nothing checks new posts", "Try again"], ["Desk nothing checks new posts and nothing to press", ""], ["Desk nothing checks new posts, no key", ""], ["Desk nothing checks new posts, and work waits", "Try again"]] as const)
   test(`the Owner reads first that nothing checks new posts, and goes to Our AI from there: ${name}`, async ({ page }) => {
     await open(page, name);
     const red = page.getByRole("link", { name: /^Nothing is checking new posts/ }), watch = page.locator("[data-watch]");

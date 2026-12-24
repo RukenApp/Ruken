@@ -129,7 +129,7 @@ test("a Lead reads the switches for new posts as they are, and has none to press
 });
 
 for (const [name, says] of [["SetUp up now", "Not switched on. People can still report posts"], ["SetUp new posts on", "Working"], ["SetUp new posts by the free checker", "Only our free checker for now"],
-  ["SetUp nothing checks new posts", "Not answering"]] as const)
+  ["SetUp nothing checks new posts", "Not working. People can still report posts"]] as const)
   test(`Is everything working? says who checks new posts: ${name}`, async ({ page }) => {
     await open(page, name);
     await expect(page.locator("[data-up] > div", { hasText: "Checks of new posts" })).toContainText(says);

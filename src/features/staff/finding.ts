@@ -29,11 +29,11 @@ export function seenAs(said: Said): Seen {
 
 /**
  * Which button a person's call on a post opens with, or null when they are alike. What it said after a report goes before what it said when
- * the post went up. One it is sure about decides, and `Leave it up` never stands out over a no it was sure of. With nothing found it does.
+ * the post went up. One it is sure about decides, and `Leave it up` never stands out over a no it was sure of. With no answer neither does.
  */
 export function leadOf(ai: AiView | null, went: AiView | null = null): "down" | "leave" | null {
   const last = ai && "verdict" in ai ? ai : went, no = (view: AiView | null) => !!view && "verdict" in view && view.state === "sure" && view.verdict === "no";
-  if (!last || !("verdict" in last)) return "leave";
+  if (!last || !("verdict" in last)) return null;
   return no(last) ? "down" : last.state !== "sure" || no(went) ? null : "leave";
 }
 

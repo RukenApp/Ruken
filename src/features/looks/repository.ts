@@ -9,11 +9,11 @@ import type { AppRoot } from "../../lib/server/root.ts";
 import { isOldEnough } from "../accounts/accounts.ts";
 import type { Decider } from "../actions/actions.ts";
 import { closeWords, copiesOf, holdPage, keepWords, lockedPost, lockWords, postsNotHeld, reportCase, reportedToo, type PostFacts } from "../childsafety/childsafety.ts";
-import { appendRecord, blot, cameTo, chicagoDay, lastCalls, lastDone, lockAiLimit, looksOn, newestCall, otherSince, recordAiCall, restLooks, settle, tell, wasShown, type AiHold, type FreeAiCall } from "../record/record.ts";
+import { aiStops, appendRecord, blot, cameTo, chicagoDay, lastCalls, lastDone, lockAiLimit, looksOn, newestCall, otherSince, recordAiCall, restLooks, settle, tell, wasShown, type AiHold, type FreeAiCall } from "../record/record.ts";
 import { hideReview, undoHidden } from "../reviews/reviews.ts";
 import { hideTalk, undoHiddenPost } from "../talks/talks.ts";
 import { wordWithoutChild, type Said } from "./levels.ts";
-import type { Back, Word } from "./ports.ts";
+import type { Back, Shut, Word } from "./ports.ts";
 import type { Thing } from "./questions.ts";
 
 // The rows that wait for a look, what may be sent of a post, and what an answer does to it (AI moderation spec, sections 2 to 5).
@@ -70,7 +70,8 @@ const A_DAY = { max: 200, windowMs: DAY };
 const HAND_ON_MS = 2 * 60_000;
 /** What a paid look and a free one are called in the AI's calls. */
 export const PAID = "look", FREE = "look_free";
-/** The answers of a checker that is broken, or that changed, and of one that turns us away. */
+/** The answers of a checker that is broken, or that changed, and of one that turns us away. `SILENT` say nothing about our key or our credit. */
+const SILENT = ["later", "mistake"];
 const FAILED = ["later", "refused", "unread", "mistake"], SHUT = ["key", "money"], IN_A_ROW = 5, REST_MS = 10 * 60_000;
 const after = (now: Date, ms: number) => new Date(now.getTime() + ms), before = (now: Date, ms: number) => after(now, -ms);
 /** The row as it was taken: not changed since, and not closed by another run. */
@@ -287,13 +288,17 @@ export async function looksToday(now: Date) {
 }
 
 /**
- * Why nothing looks at new posts, though the looks are on, or null while something does: the free checker was the last one asked and was
- * turned away too, for the same key or credit. Once a day goes by with no post to look at, nobody knows, so it answers null.
+ * Why nothing looks at new posts, though the looks are on, or null while something does. There is no checker. Or the full check can't
+ * run, and the free one was turned away for the same key or credit when it last said anything of those. Once a day goes by with no post
+ * to look at, nobody knows, so it answers null. While the full check rests until a person ends that, it stays so.
  */
-export async function shutOut(looker: Pick<Looker, "name">, now: Date): Promise<"key" | "money" | null> {
-  const db = prisma(), [last] = await lastCalls(db, FREE, 1), why = (["key", "money"] as const).find(one => one === last?.answer);
-  if (!last || !why || last.at <= before(now, DAY) || await otherSince(db, PAID, { gt: last.at }, [...FAILED, ...SHUT])) return null;
-  return (await looksOn(looker)).looks ? why : null;
+export async function shutOut(looker: Pick<Looker, "name">, now: Date): Promise<Shut | null> {
+  const db = prisma(), { looks, rests } = await looksOn(looker);
+  if (!looks) return null;
+  if (looker.name === "off") return "none";
+  const [last] = await lastCalls(db, FREE, 1, SILENT), why = (["key", "money"] as const).find(one => one === last?.answer);
+  if (!last || !why || !rests && last.at <= before(now, DAY) || await otherSince(db, PAID, { gt: last.at }, [...FAILED, ...SHUT])) return null;
+  return rests || (await aiStops(now)).stopOf("words") || await isResting(now) ? why : null;
 }
 
 /** Ends a look that found nothing to act on. */

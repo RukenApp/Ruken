@@ -101,8 +101,8 @@ describe("what a finding says", () => {
 
   const sureNo: AiView = { state: "sure", verdict: "no", saw: "scam" }, fairNo: AiView = { ...sureNo, state: "fairly" }, sureFine: AiView = { ...sureNo, verdict: "fine" }, unsure: AiView = { state: "unsure", verdict: "unsure", saw: "" };
   it.each([
-    ["a sure no", sureNo, null, "down"], ["a fairly sure no", fairNo, null, null], ["not sure", unsure, null, null], ["a sure yes", sureFine, null, "leave"], ["nothing", null, null, "leave"],
-    ["nothing while it rests", { state: "off" }, null, "leave"], ["a sure no when it went up, and nothing since", { state: "none" }, sureNo, "down"], ["not sure when it went up", null, unsure, null],
+    ["a sure no", sureNo, null, "down"], ["a fairly sure no", fairNo, null, null], ["not sure", unsure, null, null], ["a sure yes", sureFine, null, "leave"], ["no answer", null, null, null],
+    ["no answer while it rests", { state: "off" }, null, null], ["no answer yet", { state: "none" }, null, null], ["a sure no when it went up, and nothing since", { state: "none" }, sureNo, "down"], ["not sure when it went up", null, unsure, null],
     ["a sure no after the report", sureNo, sureFine, "down"], ["a sure yes after the report, over one it wasn't sure of", sureFine, unsure, "leave"], ["a sure yes after a sure no", sureFine, sureNo, null], ["not sure after a sure no", unsure, sureNo, null],
   ] as const)("on a post opens a person's call by what it said: %s", (_, ai, went, lead) => { expect(leadOf(ai, went)).toBe(lead); });
 

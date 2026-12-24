@@ -302,6 +302,24 @@ it("says how near the limit is, and that the AI rests at it or with no service",
   expect((await room("lead", { decisions: { ...createFakeDecisions(), name: "vendor", most: () => 1 }, writer: createOffWriter() })).rest!.answers).toEqual({ decisions: "working", writer: "resting" });
 });
 
+it("says when only the full check of new posts has used up its share, or stopped itself, while the staff AI goes on", async () => {
+  await limit({ cents: 40_000, was: 0 });
+  await db.staffSwitch.create({ data: { name: "ai_looks", off: false, why: "", byId: "job-owner", at: new Date() } });
+  const spend = (spentMicros: bigint) => db.aiBudget.updateMany({ data: { spentMicros } }), answers = { decisions: "practice", writer: "practice" };
+  for (const [spent, state, out] of [[319_990_000n, "fine", false], [320_000_000n, "close", true], [400_000_000n, "reached", false]] as const) {
+    await spend(spent);
+    expect((await room()).rest, state).toMatchObject({ state, looks: { on: true, shut: null, out }, ...state !== "reached" && { answers } });
+  }
+  await spend(320_000_000n);
+  // With the free checker turned away too, nothing looks at them, though there is money left for the rest.
+  await call({ at: new Date(), purpose: "look_free", answer: "money", verdict: null, sure: null });
+  expect((await room()).rest).toMatchObject({ state: "close", answers, looks: { on: true, shut: "money", out: true } });
+  await spend(0n);
+  expect((await room()).rest!.looks).toMatchObject({ shut: null, out: false });
+  await db.staffSwitch.create({ data: { name: "ai_over_words", off: true, why: "It cost more", byId: "system", at: new Date() } });
+  expect((await room()).rest).toMatchObject({ state: "fine", stopped: ["words"], answers, looks: { on: true, shut: "money", out: false } });
+});
+
 it("counts what is set aside, and says when today's share is used up", async () => {
   await limit({ cents: 40_000, was: 0 });
   const { month } = await db.aiBudget.findFirstOrThrow();
@@ -341,7 +359,7 @@ it("shows what stopped itself, and lets the Owner alone start each again", async
 });
 
 it("counts today's looks at new posts, what nothing looked at, and how often staff agreed", async () => {
-  const none = { on: false, shut: false, paid: 0, free: 0, missed: 0, agreed: 0, of: 0 }, now = new Date(), personId = MEMBERS[1].id;
+  const none = { on: false, shut: null, out: false, paid: 0, free: 0, missed: 0, agreed: 0, of: 0 }, now = new Date(), personId = MEMBERS[1].id;
   expect((await room()).rest!.looks).toEqual(none);
   const look = (purpose: "look" | "look_free", said: string, at = now) => call({ at, purpose, answer: said, verdict: null, sure: null });
   for (const said of ["fine", "scam"]) await look("look", said);
@@ -358,10 +376,10 @@ it("counts today's looks at new posts, what nothing looked at, and how often sta
       { ...row, thingId: "before", state: "gave_up", doneAt: new Date(now.getTime() - 2 * 86_400_000) }] });
     await db.aiFlag.createMany({ data: [{ ...card, thingId: "a", wouldHide: true, decision: "taken_down" }, { ...card, thingId: "b", wouldHide: true, decision: "left_up" }, { ...card, thingId: "c", wouldHide: false, decision: "left_up" }] });
     await db.staffSwitch.create({ data: { name: "ai_looks", off: false, why: "", byId: "job-owner", at: now } });
-    expect((await room()).rest!.looks).toEqual({ on: true, shut: false, paid: 2, free: 1, missed: 4, agreed: 1, of: 2 });
-    // The free checker is turned away now, and nothing has looked since.
+    expect((await room()).rest!.looks).toEqual({ on: true, shut: null, out: false, paid: 2, free: 1, missed: 4, agreed: 1, of: 2 });
+    // The free checker is turned away now, and nothing has looked since. There is no limit, so the full check can't.
     await look("look_free", "key", new Date(now.getTime() + 2));
-    expect((await room()).rest!.looks).toMatchObject({ on: true, shut: true, paid: 2, free: 1 });
+    expect((await room()).rest!.looks).toMatchObject({ on: true, shut: "key", paid: 2, free: 1 });
     expect((await room("checker")).rest).toBeNull();
     // They say no more than their own word, so none is ever one of the week's five.
     await look("look", "fine", new Date(now.getTime() - WEEK));
