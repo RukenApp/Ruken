@@ -17,7 +17,7 @@ Your name. The name you give when you join. People who follow you, your friends 
 Your address. We make one from your name, so friends can find you and send you games.
 Your age. We ask for your date of birth to check you're 13 or older, or 14 or older in Quebec. We keep only the day you turn 18, so we know if you're under 18. If you're too young to join, we keep nothing you typed.
 Where you live. We keep your country, and your state or province. It tells us how old you must be to join.
-If Ruken isn't open in your country yet. You can ask us to tell you when it opens. Then we keep your phone number and your country, to send you one text.
+If Ruken isn't open in your country yet. You can ask us to tell you when it opens. Then we keep your phone number and your country, to send you one text. We delete the number after that text, or when you delete an account that uses it.
 While you sign up. Until you type the code we texted, we keep your number, your scrambled password and the day you turn 18, for up to 10 minutes.
 Where you're signed in. For each phone or computer you sign in on, we keep its internet address and the name of its browser. A sign-in lasts 30 days after you last used Ruken, or until you sign out.
 Your computers. If you let a computer use your Ruken (npx ruken sign-in), we keep its name, a scrambled copy of its key, and when it was let in and last used. A key stops working after 90 days unused, or when you remove it. Changing or resetting your password removes every computer.
@@ -51,7 +51,7 @@ What is kept. OpenAI keeps what we send for up to 30 days, to stop misuse. It ca
 If you may be in danger. If something you post sounds like you may hurt yourself, a person at Ruken may write to you. If we think your life is in danger, we may tell emergency services what we know.
 Keeping your account safe
 We count tries from each internet address for a short time, to slow down people who guess passwords.
-If someone types the wrong password for a number too many times, we pause sign-in for that number for an hour. We keep the number scrambled for this.
+If someone types the wrong password for a number too many times, we pause sign-in for that number for an hour. We keep the number scrambled for this, and clear it a day after the last wrong try.
 When you reset your password, we ask Twilio, the company that sends our texts, if your number has changed owners since you last proved it was yours.
 Age checks
 Before your first 18+ game, Didit checks your age with your face, and asks for an ID only if it can't tell. We keep the answer and the day you turn 18, never the picture or ID. For a younger player's feed, Twilio texts a parent to ask for their yes.
@@ -163,7 +163,7 @@ What stays about what we decided: what we did about your account and why, and wh
 What our AI answered about your posts stays too, with a code for each post.
 If you made games: each game's name, what you wrote about it, the GitHub repository it came from, and staff notes about it. A repository's name often holds your GitHub name.
 If we closed your account for good, we also keep a scrambled copy of your phone number.
-If you asked us to tell you when Ruken opens in your country, the phone number you left stays on that list. The list has the number and the country, but not whose account it is.
+If you asked us to tell you when Ruken opens in your country, we delete the phone number you left if it's your account's. Another number stays on the list until we send it the text. The list has the number and the country, but not whose account it is.
 If something you put up could harm a child, we also keep what this page lists under "Harm to a child". That has your name and phone number on it.
 If someone answers you with words that could harm a child, we keep what you wrote with theirs, without your name.
 Twilio keeps its own records under its own rules.

@@ -8,9 +8,10 @@ const pendingMinutes = PENDING_MS / 60000;
 // line goes. tests/features/pages/legal-words.test.ts holds the two together. What a mark waits for:
 // - AI checks: Units A to D and H of the AI moderation spec, and its switch. Names and links are Unit F, pictures G, clips J1 and J2,
 //   questions to a maker I, hiding posts E, someone in danger M.
-// - store: Slice 9's spec, decision 27. COVERED_SINCE is set in the same commit. Deleting what games told us is its Unit N3. If the
-//   owner agrees, that commit also asks people with an older yes to "Shows what people like" once more. An older no stays a no.
+// - store: Slice 9's spec, decision 27. COVERED_SINCE is set in the same commit. Deleting what games told us is its Unit N3. From that
+//   day people with an older yes to "Shows what people like" are asked once more (t3/ask-again). An older no stays a no.
 // - deleting an account, leftovers: the purge that also clears a live game's waiting version.
+// - old numbers: t3/clear-old-numbers. Ruken can't send the text about a country opening yet. What sends it also deletes each number.
 export const words = {
   locale: "en",
   terms: {
@@ -129,7 +130,8 @@ export const words = {
         "Your address. We make one from your name, so friends can find you and send you games.",
         `Your age. We ask for your date of birth to check you're ${MIN_AGE} or older, or ${QUEBEC_MIN_AGE} or older in Quebec. We keep only the day you turn ${ADULT_AGE}, so we know if you're under ${ADULT_AGE}. If you're too young to join, we keep nothing you typed.`,
         "Where you live. We keep your country, and your state or province. It tells us how old you must be to join.",
-        "If Ruken isn't open in your country yet. You can ask us to tell you when it opens. Then we keep your phone number and your country, to send you one text.",
+        // NOT LIVE YET (old numbers, t3/clear-old-numbers): until then without the last sentence
+        "If Ruken isn't open in your country yet. You can ask us to tell you when it opens. Then we keep your phone number and your country, to send you one text. We delete the number after that text, or when you delete an account that uses it.",
         `While you sign up. Until you type the code we texted, we keep your number, your scrambled password and the day you turn ${ADULT_AGE}, for up to ${pendingMinutes} minutes.`,
         `Where you're signed in. For each phone or computer you sign in on, we keep its internet address and the name of its browser. A sign-in lasts ${sessionDays} days after you last used Ruken, or until you sign out.`,
         `Your computers. If you let a computer use your Ruken (npx ruken sign-in), we keep its name, a scrambled copy of its key, and when it was let in and last used. A key stops working after ${KEY_UNUSED_DAYS} days unused, or when you remove it. Changing or resetting your password removes every computer.`,
@@ -183,7 +185,8 @@ export const words = {
       title: "Keeping your account safe",
       bullets: [
         "We count tries from each internet address for a short time, to slow down people who guess passwords.",
-        "If someone types the wrong password for a number too many times, we pause sign-in for that number for an hour. We keep the number scrambled for this.",
+        // NOT LIVE YET (old numbers, t3/clear-old-numbers): until then it ends "We keep the number scrambled for this."
+        "If someone types the wrong password for a number too many times, we pause sign-in for that number for an hour. We keep the number scrambled for this, and clear it a day after the last wrong try.",
         "When you reset your password, we ask Twilio, the company that sends our texts, if your number has changed owners since you last proved it was yours.",
       ],
     },
@@ -348,7 +351,8 @@ export const words = {
         "What our AI answered about your posts stays too, with a code for each post.",
         "If you made games: each game's name, what you wrote about it, the GitHub repository it came from, and staff notes about it. A repository's name often holds your GitHub name.",
         "If we closed your account for good, we also keep a scrambled copy of your phone number.",
-        "If you asked us to tell you when Ruken opens in your country, the phone number you left stays on that list. The list has the number and the country, but not whose account it is.",
+        // NOT LIVE YET (old numbers, t3/clear-old-numbers): until then "the phone number you left stays on that list. The list has the number"
+        "If you asked us to tell you when Ruken opens in your country, we delete the phone number you left if it's your account's. Another number stays on the list until we send it the text. The list has the number and the country, but not whose account it is.",
         "If something you put up could harm a child, we also keep what this page lists under \"Harm to a child\". That has your name and phone number on it.",
         // NOT LIVE YET (AI checks)
         "If someone answers you with words that could harm a child, we keep what you wrote with theirs, without your name.",

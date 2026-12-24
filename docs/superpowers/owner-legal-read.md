@@ -6,12 +6,15 @@ Written on 2026-12-23. Every change that was waiting for you is here, once. Noth
 
 ## To decide
 
-| | Question | My advice |
-|---|---|---|
-| 1 | Are the words below right? | Say yes, or which number to change |
-| 2 | Some people already said yes to "Shows what people like". That yes was about screens, not games. Ask them once more when these words change? | Yes. The cookie card opens for them one more time. Someone who said no isn't asked: a no stays a no. If we don't ask, the switch looks on for people with an older yes, but we keep nothing from their games |
-| 3 | Where Ruken isn't open yet, people can leave a phone number, so we can text them when it opens. Nothing deletes that number today, not even deleting an account. Delete it with the account, and after that one text? | Yes to both. The list doesn't say whose number it is, so deleting an account can only clear the same number as the account's. The rest go after the text, which isn't built yet |
-| 4 | After a wrong password we keep a scrambled copy of that phone number. The right password clears it. Nothing else does, not even deleting the account. Clear it after a day? | Yes |
+**Are the words below right?** Say yes, or say which number to change.
+
+## Already decided
+
+You said yes to these three. Each one is being built. The words about them wait for that.
+
+- **People who already said yes to "Shows what people like"** see the cookie card once more when these words change. Until they answer, that yes counts for screens and not for games. A no stays a no.
+- **A phone number left where Ruken isn't open yet** is deleted after its one text, or with the account that uses it. The list doesn't say whose number it is, so deleting an account can't find a different number. That one goes after the text, which isn't built yet.
+- **The scrambled phone number we keep after a wrong password** is cleared a day after the last wrong try.
 
 ## 1. Deleting your account: the games
 
@@ -38,7 +41,7 @@ The page now lists them all:
 - What we decided about the account and why, and what staff wrote about it
 - For makers: each game's name, what they wrote about it, where its files came from, and staff notes
 - A scrambled phone number, if we closed the account for good
-- The phone number they left on the "tell me when Ruken opens" list, not scrambled. This line changes if you say yes to question 3
+- A phone number on the "tell me when Ruken opens" list, not scrambled. **Waits:** only when it isn't the account's own number, and only until we send the text
 - The harm to a child records in 5, with name and phone number
 - **Waits:** what our AI answered about their posts
 - **Waits:** words of theirs that someone answered with words that could harm a child, without their name
@@ -95,7 +98,7 @@ New on Cookies: "Turning off "Shows what people like" while you're signed in als
 
 **Only when signed in.** What games tell us this way is kept with an account. Someone who is signed out and turns the switch off stops it in that browser, and nothing is deleted.
 
-**Who is asked again:** people with an older yes, once, if you say yes to question 2. An older no stays a no.
+**Who is asked again:** people with an older yes, once. Until they answer, we keep nothing that happens in their games. An older no stays a no.
 
 **Why:** What happens in a game is kept with the account, so "never who you are" would stop being true.
 
@@ -120,7 +123,8 @@ New on Cookies: "Turning off "Shows what people like" while you're signed in als
 | New line | Why |
 |---|---|
 | "Where you live. We keep your country, and your state or province. It tells us how old you must be to join." | We keep it, and the page didn't say so |
-| "If Ruken isn't open in your country yet. You can ask us to tell you when it opens. Then we keep your phone number and your country, to send you one text." | The same. See question 3 |
+| "If Ruken isn't open in your country yet. You can ask us to tell you when it opens. Then we keep your phone number and your country, to send you one text." **Waits:** "We delete the number after that text, or when you delete an account that uses it." | The same. The deleting is your answer |
+| On too many wrong passwords, after "We keep the number scrambled for this": **Waits:** "and clear it a day after the last wrong try." | Your answer |
 | **Waits:** "What you buy. We keep what you bought, when, and what it cost. If you delete your account, we keep the sale without your name, so the people who made it can be paid." | It comes with the store. The day real payments start, the page must also name the payment company |
 
 ## 10. On the page already, and not read by you yet
