@@ -10,7 +10,8 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { prisma, type PrismaClient } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import type { Clock } from "../../lib/clock.ts";
-import { aboutAccount, appendRecord, everNamed, tell, wakeLooks, type Press } from "../record/record.ts";
+import type { Looker } from "../../lib/server/looker.ts";
+import { aboutAccount, appendRecord, everNamed, tell, wakeLooks, wantLabelLook, type Press } from "../record/record.ts";
 import { ageBand, hasTurned, isAdultOn } from "./age.ts";
 import type { AgeResult } from "./age-check.ts";
 import { countryOf, minAgeIn } from "./countries.ts";
@@ -166,19 +167,24 @@ export function repository(db: AccountDatabase, clock: Clock) {
       return { handle: user.makerPage?.handle ?? null, phoneEnding: user.phoneNumber?.slice(-4) ?? null };
     },
 
-    async saveName(userId: string, typed: string, handle: string) {
+    /** With a `looker`, a new name and a new address each wait for a look. The same ones again don't, so a name that is hidden stays so. */
+    async saveName(userId: string, typed: string, handle: string, looker?: Pick<Looker, "name">) {
       const name = typed.trim();
       if (!name || [...name].length > 40 || !validHandle(handle)) return { status: "invalid" } as const;
       const reserved = RESERVED_HANDLES.has(handle);
       try {
-        await db.$transaction([
+        await db.$transaction(async tx => {
           // The page before the account, the order `removeNewAccount` locks them in.
+          const [before] = await tx.$queryRaw<{ name: string; handle: string }[]>`SELECT name, handle FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
           // A reserved address is never written: only the page that already has it matches, and just its name changes.
-          reserved
-            ? db.makerPage.update({ where: { userId, handle }, data: { name } })
-            : db.makerPage.upsert({ where: { userId }, update: { handle, name }, create: { userId, name, handle, listed: true } }),
-          db.user.update({ where: { id: userId, status: "active" }, data: { name } }),
-        ]);
+          await (reserved
+            ? tx.makerPage.update({ where: { userId, handle }, data: { name } })
+            : tx.makerPage.upsert({ where: { userId }, update: { handle, name }, create: { userId, name, handle, listed: true } }));
+          await tx.user.update({ where: { id: userId, status: "active" }, data: { name } });
+          const saved = { personId: userId, at: new Date(clock.epochMs()) };
+          if (before?.name !== name) await wantLabelLook(tx, looker, { kind: "name", ...saved });
+          if (before?.handle !== handle) await wantLabelLook(tx, looker, { kind: "handle", ...saved });
+        });
         return { status: "saved" } as const;
       } catch (error) {
         if (!(error instanceof Error && "code" in error && error.code === (reserved ? "P2025" : "P2002"))) throw error;
@@ -198,7 +204,12 @@ export function repository(db: AccountDatabase, clock: Clock) {
       if (!person) return "removed";
       const { adultOn } = person;
       if (adultOn && !hasTurned(minAgeIn(countryCode, regionCode), adultOn, clock)) return await removeNewAccount(db, id, secret) ? "removed" : "too-young";
-      const { count } = await db.user.updateMany({ where: { id, status: "active" }, data: { countryCode, regionCode } });
+      const { count } = await db.$transaction(async tx => {
+        const saved = await tx.user.updateMany({ where: { id, status: "active" }, data: { countryCode, regionCode } });
+        // Nobody could say until now that they are old enough, so the look at their new name may have been skipped.
+        if (saved.count && !person.countryCode) await wakeLooks(tx, id, new Date(clock.epochMs()));
+        return saved;
+      });
       return count ? "saved" : "failed";
     },
 
@@ -469,6 +480,8 @@ export async function removeNewAccount(db: AccountDatabase, userId: string, secr
         || await tx.staffAsk.count(about) || await everNamed(tx, userId)) return false;
       await forgetCodes(tx, { userId, ...user }, secret);
       await tx.makerPage.deleteMany({ where: { userId } });
+      // The look that their name waits for goes with them. One that found possible harm to a child keeps the account, and so does a card.
+      await tx.$executeRaw`DELETE FROM "AiLook" WHERE "personId" = ${userId} AND ("scores" -> 'harm') IS NULL`;
       await tx.user.delete({ where: { id: userId } });
       return "now";
     });

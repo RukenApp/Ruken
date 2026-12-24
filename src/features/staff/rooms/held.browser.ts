@@ -1,11 +1,12 @@
 import type { Own } from "../../actions/actions.browser.ts";
 import type { AiView } from "../finding.ts";
-import type { PostKind } from "../views.ts";
+import type { LabelKind, PostKind } from "../views.ts";
 import type { StaffWords } from "../../../lib/words/staff/shape.ts";
 
 export { default as Held } from "../Held.svelte";
 export { default as HiddenPosts } from "../HiddenPosts.svelte";
 export { default as FlaggedPosts } from "../FlaggedPosts.svelte";
+export { default as LabelCard } from "../LabelCard.svelte";
 
 export type HeldShow = "everything" | "pictures" | "links" | "posts";
 /** What a check answered, as far as there are words for it. */
@@ -35,6 +36,14 @@ export interface FlaggedPost {
   id: string; kind: PostKind; name: string; game: string; title: string | null; words: string | null; to: string | null;
   since: string; version: string; ai: AiView; own: Own;
 }
+/**
+ * A name, a line or an address that our AI wants a person to look at. `id` is its card, `userId` is whose it is, and `hidden` is one that
+ * our AI hid until then. An address is never hidden.
+ */
+export interface FlaggedLabel {
+  id: string; kind: LabelKind; userId: string; words: string; hidden: boolean; account: string | null;
+  since: string; version: string; ai: AiView; own: Own;
+}
 /** What a post's card asks over the whole page: why it comes down, with the reason it opens with, or whether to lock it, with whose it is. */
 export type PostAsk = { why: string } | { lock: string };
 /** Asks that. The answer is null when it was closed. */
@@ -45,7 +54,7 @@ export type OnPostAsk = (about: PostAsk, answer: (reason: string | null) => void
  */
 export interface Flood { id: string; name: string; account: string | null; n: number; since: string; own: Own }
 /** What our AI asks a person, shown before the first page of the rest too. `more`: there are more than fit. */
-export interface Flagged { posts: FlaggedPost[]; floods: Flood[]; more: boolean }
+export interface Flagged { posts: FlaggedPost[]; labels: FlaggedLabel[]; floods: Flood[]; more: boolean }
 export interface HeldQueue {
   /** The person looking is the Owner, who is told what to do rather than whom to tell. */
   owner: boolean;

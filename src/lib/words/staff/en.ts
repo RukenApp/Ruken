@@ -270,6 +270,7 @@ export const words = {
     kinds: {
       page: "A page", game: "A game", review: "A review", talk: "A talk", reply: "A reply", answer: "A maker's answer to a review",
       maker: "A maker's answer to a player", player: "A player's message",
+      name: "A name", line: "A line about themselves", handle: "A page's address",
     },
   },
   pageCase: {
@@ -407,12 +408,14 @@ export const words = {
     hiddenBy: "Hidden by our AI until a person looks",
     // These stay up. Our AI looked when they went up.
     flags: {
-      title: "Our AI wants you to look", line: "These are still up. The most serious come first.",
+      title: "Our AI wants you to look", line: "These are still up, unless a card says that it's hidden. The most serious come first.",
       to: (words: string) => `Answers: ${words}`, looked: (age: string) => `Our AI looked ${age}`,
       left: "Left up.", down: "Taken down. We told them why.", tell: "We tell them why. They can ask us once to look again.",
       more: "There are more. When these are done, open Held again.",
       today: (name: string, n: string) => `${name} posted ${n} things today`, on: (name: string, n: string, day: string) => `${name} posted ${n} things on ${day}`,
       floodLine: "That's more than our AI looks at in full. The free checker looks at the rest, and it can miss things.",
+      // On a name, a line or an address. Our AI never hides an address.
+      address: "We don't hide an address. If it breaks a rule, act on the account.", backUp: "It's back up. We told them.", kept: "It stays hidden. We told them why.",
       noAccount: "This account is gone.", seen: "I've looked", done: "Done. It's in the record.", seenBy: "Someone else has looked.",
     },
   },
@@ -459,21 +462,27 @@ export const words = {
     // What the same page says of a post, where it isn't a picture. `up`, `down`, `edited`, `stays` and `kept` are what became of it.
     ofPost: {
       show: "Show the words", hide: "Hide them", picture: "The locked words",
+      // A name or a line is hidden only while it says what was locked, and an address never is.
+      label: {
+        sureLate: "If it still says this, we hide it again.", late: "Did you report it after all? Type the number while the details are still here. If it still says this, we hide it again, and we keep everything.",
+      },
+      address: "We can't hide an address, so everyone can still see it.",
+      handle: { sureLate: "We can't hide an address, so everyone can still see it.", late: "Did you report it after all? Type the number while the details are still here. We keep everything." },
       hidden: "Our AI hid this. Nobody else can see it now.", byStaff: "This is hidden. Nobody else can see it now.", readFirst: "If you think it isn't harm, show the words first.", putBack: "Put it back up",
       sureLate: "If the post is up, we hide it again, whatever it says now. If it says something new, we lock a copy of that too, as a case of its own.",
       late: "Did you report it after all? Type the number while the details are still here. If the post is up, we hide it again, and we keep everything.",
-      up: "The post is back up.", down: "Closed. The post stays hidden for another reason.", kept: "Closed. The post was deleted, so our copy stays locked until we delete it.",
-      edited: "Closed. The post says something else now, so it stays as it is.", stays: "Closed. The post says these words again, and it stays up.",
+      up: "It's back up.", down: "Closed. It stays hidden for another reason.", kept: "Closed. It was deleted, so our copy stays locked until we delete it.",
+      edited: "Closed. It says something else now, so it stays as it is.", stays: "Closed. It says these words now, and it stays up.",
       after: {
-        up: "The post goes back up at once, just as it was.", down: "The post was hidden for another reason too, so it stays hidden.",
-        kept: "The post was deleted, so nothing goes back up. We delete our copy with the details.",
-        edited: "The post says something else now, so it stays as it is. We delete our copy with the details.",
-        stays: "The post says these words again, and it stays up. We delete our copy with the details.",
+        up: "It goes back up at once, just as it was.", down: "It was hidden for another reason too, so it stays hidden.",
+        kept: "It was deleted, so nothing goes back up. We delete our copy with the details.",
+        edited: "It says something else now, so it stays as it is. We delete our copy with the details.",
+        stays: "It says these words now, and it stays up. We delete our copy with the details.",
       },
       // A post that was changed or deleted before our AI could hide it. We have the copy, and hide the post only if it says that again.
       older: {
-        wasHeld: "Yes, until it was changed or deleted", sureLate: "The post was changed or deleted before we locked this. We hide it only if it says these words again.",
-        late: "Did you report it after all? Type the number while the details are still here. We keep everything. The post was changed or deleted before we locked this. We hide it only if it says these words again.",
+        wasHeld: "Yes, until it was changed or deleted", sureLate: "It was changed or deleted before we locked this. We hide it only if it says these words again.",
+        late: "Did you report it after all? Type the number while the details are still here. We keep everything. It was changed or deleted before we locked this. We hide it only if it says these words again.",
       },
     },
   },
@@ -551,6 +560,8 @@ export const words = {
       reply: (game: string | null) => game === null ? "a reply" : `a reply about ${game}`,
       message: (game: string | null) => game === null ? "a help message" : `a help message about ${game}`,
       photo: (name: string | null) => name ?? "a picture", banner: (name: string | null) => name ?? "a banner", link: (name: string | null) => name ?? "a link",
+      name: (name: string | null) => name === null ? "a name" : `the name of ${name}`, line: (name: string | null) => name === null ? "a line about someone" : `the line about ${name}`,
+      handle: (name: string | null) => name === null ? "a page's address" : `the page address of ${name}`,
       how: (page: string | null) => page ?? "a page",
       child_safety: (name: string | null) => name ?? "a child safety case", switch: (name: string | null) => name ?? "a switch",
       other: (name: string | null) => name ?? "something",
@@ -732,9 +743,9 @@ export const words = {
       itself: "itself", putBack,
       switches: {
         ai_looks: {
-          title: "Check new posts", line: "Our AI reads each review, answer, talk and reply, and lists what it isn't sure about in Held", ask: "Turn checking new posts off?",
+          title: "Check new posts", line: "Our AI reads each review, answer, talk, reply, name, line and page address, and lists what it isn't sure about in Held", ask: "Turn checking new posts off?",
           off: "Nothing checks new posts. People can still report them. The other two go off too.",
-          back: "Turn checking new posts on?", on: "Our AI reads each new post, and lists what it isn't sure about in Held. It hides one only when it could harm a child, and that goes to you first.",
+          back: "Turn checking new posts on?", on: "Our AI reads each new post, name, line and page address, and lists what it isn't sure about in Held. It hides one only when it could harm a child, and that goes to you first. It can't hide an address.",
         },
         ai_look_messages: {
           title: "Check help messages", line: "It reads the private messages between players and makers too", ask: "Turn checking help messages off?",
@@ -742,9 +753,9 @@ export const words = {
           back: "Turn checking help messages on?", on: "Our AI reads each new help message too.",
         },
         ai_look_hide: {
-          title: "Hide clearly bad posts", line: "It may hide a new post until a person looks", ask: "Turn hiding new posts off?",
+          title: "Hide clearly bad posts", line: "It may hide a new post, name or line until a person looks", ask: "Turn hiding new posts off?",
           off: "New posts stay up until a person looks. What's hidden now stays hidden until someone decides.",
-          back: "Let our AI hide clearly bad posts?", on: "Our AI may hide a clearly bad new post until a person looks. We tell the person who wrote it.",
+          back: "Let our AI hide clearly bad posts?", on: "Our AI may hide a clearly bad new post, name or line until a person looks. We tell the person who wrote it.",
         },
       },
     },
@@ -854,7 +865,7 @@ export const words = {
       ] },
       held: { title: "Held", steps: [
         "Nobody but the owner of a held thing can see it yet. Start with the oldest.", "Tap a picture to see it.", "Fine? Let it show. Not fine? Keep it out and pick a reason.",
-        "For a hidden post, put it back unless it breaks a rule.", "A post our AI wants you to look at is still up. Leave it up unless it breaks a rule.", "Could a picture or a post harm a child? Press \"Lock it: it could harm a child\". It's locked, not deleted, and it's first in the owner's list, so tell them now. Don't save it or send it to anyone, and don't tell the account.",
+        "For a hidden post, put it back unless it breaks a rule.", "A post our AI wants you to look at is still up. Leave it up unless it breaks a rule.", "A hidden name shows as Player and four digits until someone decides, or they pick a new one.", "Could a picture or a post harm a child? Press \"Lock it: it could harm a child\". It's locked, not deleted, and it's first in the owner's list, so tell them now. Don't save it or send it to anyone, and don't tell the account.",
         "Could a link harm a child? Don't open it. Send its address to the owner, then keep it out.",
       ] },
       safety: { title: "Safety", steps: [

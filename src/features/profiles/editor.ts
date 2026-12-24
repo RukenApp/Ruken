@@ -18,6 +18,8 @@ export function pageEditor(userId: string, files: FileStore, checkers: Checkers,
   languages: readonly string[] = []) {
   const { makerPage: words, takenDown } = pickProfileWords(languages);
   const missing = { problem: words.missing };
+  /** Saves words of theirs, which wait for a look once they are new. */
+  const write = (data: { handle: string } | { name: string } | { oneLine: string }, handle?: string) => rows.update(data, handle, checkers.looker);
   async function picture(kind: "photo" | "banner", upload: { bytes: Uint8Array; contentType: string } | null,
     random = () => crypto.randomUUID().replaceAll("-", "").slice(-16)): Promise<Result> {
     if (!upload) {
@@ -84,19 +86,19 @@ export function pageEditor(userId: string, files: FileStore, checkers: Checkers,
     async handle(handle: string): Promise<Result> {
       if (!validHandle(handle)) return { problem: words.address };
       // A reserved address saves only on the page that already has it.
-      if (await rows.update({ handle }, RESERVED_HANDLES.has(handle) ? handle : undefined)) return null;
+      if (await write({ handle }, RESERVED_HANDLES.has(handle) ? handle : undefined)) return null;
       return { problem: words.taken, suggestions: await suggestHandles(handle, rows.free) };
     },
     async name(raw: string): Promise<Result> {
       const name = raw.replace(/[\u200B-\u200D\u2060\uFEFF]/g, "").trim();
       if (!name || name.includes("\0") || [...name].length > 40) return { problem: words.name };
-      await rows.update({ name });
+      await write({ name });
       return null;
     },
     async oneLine(raw: string): Promise<Result> {
       const oneLine = raw.trim();
       if (oneLine.includes("\0") || [...oneLine].length > 100) return { problem: words.line };
-      await rows.update({ oneLine });
+      await write({ oneLine });
       return null;
     },
     async theme(themeId: number): Promise<Result> {

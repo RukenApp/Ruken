@@ -99,7 +99,7 @@ test("the words of a post show after a press alone, as nothing but text, and go 
   await button(page, "This isn't harm").click();
   at.result = "up";
   await page.getByRole("dialog", { name: "Not harm?" }).getByRole("button", { name: "Put it back up", exact: true }).click();
-  await expect(room(page).locator("p:focus")).toContainText("The post is back up.");
+  await expect(room(page).locator("p:focus")).toContainText("It's back up.");
   await expect(tile).toHaveCount(0);
 });
 
@@ -135,11 +135,11 @@ test("a case says that our AI hid the post only while that alone keeps it from o
 test("a post that isn't harm says what becomes of it before and after, and sends what the page showed", async ({ page }) => {
   const at = await answers(page), sure = page.getByRole("dialog", { name: "Not harm?" });
   for (const [story, result, before, after] of [
-    ["ChildSafety post not harm", "up", "The post goes back up at once, just as it was.", "The post is back up."],
-    ["ChildSafety post not harm, hidden for more", "down", "The post was hidden for another reason too, so it stays hidden.", "Closed. The post stays hidden for another reason."],
-    ["ChildSafety post not harm, changed", "edited", "The post says something else now, so it stays as it is. We delete our copy with the details.", "Closed. The post says something else now, so it stays as it is."],
-    ["ChildSafety post not harm, says it again", "stays", "The post says these words again, and it stays up. We delete our copy with the details.", "Closed. The post says these words again, and it stays up."],
-    ["ChildSafety post not harm, deleted", "kept", "The post was deleted, so nothing goes back up. We delete our copy with the details.", "Closed. The post was deleted, so our copy stays locked until we delete it."],
+    ["ChildSafety post not harm", "up", "It goes back up at once, just as it was.", "It's back up."],
+    ["ChildSafety post not harm, hidden for more", "down", "It was hidden for another reason too, so it stays hidden.", "Closed. It stays hidden for another reason."],
+    ["ChildSafety post not harm, changed", "edited", "It says something else now, so it stays as it is. We delete our copy with the details.", "Closed. It says something else now, so it stays as it is."],
+    ["ChildSafety post not harm, says it again", "stays", "It says these words now, and it stays up. We delete our copy with the details.", "Closed. It says these words now, and it stays up."],
+    ["ChildSafety post not harm, deleted", "kept", "It was deleted, so nothing goes back up. We delete our copy with the details.", "Closed. It was deleted, so our copy stays locked until we delete it."],
   ] as const) {
     await open(page, story);
     // What becomes of the post comes first, in bold.
@@ -151,13 +151,13 @@ test("a post that isn't harm says what becomes of it before and after, and sends
     await expect(room(page).locator("p:focus")).toHaveText(after);
     expect(at.sent.at(-1)).toEqual({ do: "not-harm", gone: result === "kept" });
     // A report can still take its place, and says what that does to a post.
-    await expect(room(page)).toContainText(result === "edited" || result === "stays" ? "The post was changed or deleted before we locked this. We hide it only if it says these words again." : "If the post is up, we hide it again, and we keep everything.");
+    await expect(room(page)).toContainText(result === "edited" || result === "stays" ? "It was changed or deleted before we locked this. We hide it only if it says these words again." : "If the post is up, we hide it again, and we keep everything.");
   }
   const late = page.getByRole("dialog", { name: "Is 123456789 right?" });
   await open(page, "ChildSafety post reported late");
   await expect(late).toContainText("If the post is up, we hide it again, whatever it says now. If it says something new, we lock a copy of that too, as a case of its own.");
   await open(page, "ChildSafety post reported late, changed");
-  await expect(late).toContainText("The post was changed or deleted before we locked this. We hide it only if it says these words again.");
+  await expect(late).toContainText("It was changed or deleted before we locked this. We hide it only if it says these words again.");
 });
 
 test("a case about a post says where it was, what it answers, and whether others could see it", async ({ page }) => {
@@ -171,6 +171,21 @@ test("a case about a post says where it was, what it answers, and whether others
   await expect(known).toContainText("ruken.io/g/moon-hop/reviews");
   await expect(known).toContainText("Yes, until it was changed or deleted");
   await expect(known).not.toContainText("What it answers");
+  // A name is on no game, and says whose page it is on.
+  await open(page, "ChildSafety name");
+  await expect(known).toContainText("ruken.io/@pebble");
+  await expect(known).not.toContainText("Moon Hop");
+});
+
+test("a case about a page's address says that everyone can still see it, and one about a name says that it's hidden", async ({ page }) => {
+  await answers(page);
+  const shown = room(page).getByText("We can't hide an address, so everyone can still see it.", { exact: true }), hid = room(page).getByText("Our AI hid this. Nobody else can see it now.", { exact: true });
+  await open(page, "ChildSafety address");
+  await expect(shown).toBeVisible();
+  await expect(hid).toHaveCount(0);
+  await open(page, "ChildSafety name");
+  await expect(hid).toBeVisible();
+  await expect(shown).toHaveCount(0);
 });
 
 test("a report needs its number, asks once, and one that fails keeps the number", async ({ page }) => {

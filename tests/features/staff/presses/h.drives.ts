@@ -1,6 +1,6 @@
 import { expect } from "bun:test";
 import { kinds, post } from "./d.drives.ts";
-import { files, type Drive, type Made } from "./drive.ts";
+import { files, type Drive, type Made, type Whose } from "./drive.ts";
 
 let made = 0;
 /** A link that waits, on a page of its owner's. A link has no file, so there is nothing to put away. */
@@ -73,7 +73,32 @@ const flood: Drive = { press: "POST /api/staff/held/[id=id]", action: "held.seen
   return { params: { id }, body: { do: "seen" }, subject: { kind: "account", id: personId } };
 } };
 
+/** A name our AI asks about, up or hidden until a person looks. */
+async function named(db: Parameters<Drive["make"]>[0], { writer }: Whose, hidden = false) {
+  const n = ++made, at = new Date(), name = hidden ? "Player 4821" : "Free Coins", look = { state: "done", dueAt: at, at, doneAt: at };
+  const userId = writer ?? (await db.user.create({ data: { name, email: `named${n}@example.test` } })).id, about = { kind: "name", thingId: userId, personId: userId };
+  await db.makerPage.upsert({ where: { userId }, update: { name }, create: { userId, handle: "named" + n, name } });
+  await db.aiFlag.deleteMany({ where: about });
+  await db.aiLook.upsert({ where: { kind_thingId: { kind: "name", thingId: userId } }, update: look, create: { ...about, ...look } });
+  const { id } = await db.aiFlag.create({ data: { ...about, reason: "scam", wouldHide: hidden, hid: hidden, kept: hidden ? "Free Coins" : null, at } });
+  return { id, at, subject: { kind: "name", id: userId } };
+}
+const onName = (action: string, body: object, hidden: boolean, detail?: object): Drive => ({
+  press: "POST /api/staff/held/[id=id]", action, own: ["writer"], room: "held", limit: "api:staff:held:", status: 204, make: async (db, whose) => {
+    const { id, subject } = await named(db, whose, hidden);
+    return { params: { id }, body, subject, detail };
+  },
+});
+const names: Drive[] = [
+  onName("report.post.leave_up", { do: "leave-up" }, false), onName("report.post.take_down", { do: "take-down", reason: "scam" }, false, { reason: "scam" }),
+  onName("held.put_back", { do: "put-back" }, true), onName("held.keep_hidden", { do: "keep-hidden" }, true, { reason: "scam" }),
+  { press: "POST /api/staff/child-safety", action: "child_safety.lock", own: ["writer"], room: "held", limit: "api:staff:child-safety:", status: 204, make: async (db, whose) => {
+    const { at, subject } = await named(db, whose), body = { room: "held", ...subject, version: at.toISOString() };
+    return { params: {}, body, stale: { ...body, version: new Date(+at - 1).toISOString() }, subject, detail: itsCase };
+  } },
+];
+
 /** Unit H's presses. */
-export const drives: Drive[] = [...locks, ...kinds.flatMap(kind => [onWords(kind, "held"), onWords(kind, "reports")]), flood, answer("child_safety.show", { do: "show" }, { again: true, alone: true }),
+export const drives: Drive[] = [...locks, ...names, ...kinds.flatMap(kind => [onWords(kind, "held"), onWords(kind, "reports")]), flood, answer("child_safety.show", { do: "show" }, { again: true, alone: true }),
   answer("child_safety.report", { do: "report", number: "12345" }, { status: 204 }), answer("child_safety.not_harm", { do: "not-harm", gone: false }, {}, { detail: { back: true } }, true),
   held("held.show", { do: "show" }), held("held.keep_out", { do: "keep-out", reason: "scam" }, "scam")];

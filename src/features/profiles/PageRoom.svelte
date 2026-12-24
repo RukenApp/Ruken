@@ -26,7 +26,7 @@
     shown?: "busy" | "saved";
     profile: EditorPage; room: EditorRoom; themes?: { id: number; look: PageLook | null }[]; initial?: EditorProblem;
   } = $props();
-  const { pageEditor: w, makerPage: errors, checks: c } = pickProfileWords(getWords().locale);
+  const { pageEditor: w, makerPage: errors, checks: c, hid } = pickProfileWords(getWords().locale);
   let issue = $state(untrack(() => initial));
   let address = $state(untrack(() => profile.handle));
   let theme = $state(untrack(() => profile.themeId));
@@ -39,6 +39,8 @@
   const photo = $derived(preview ?? (room === "banner" ? profile.banner : profile.photo));
   // It is about the picture that was sent, so it goes once another is picked.
   const check = $derived(!preview && (room === "photo" || room === "banner") ? profile.checks[room] : null);
+  /** What became of their name or their line, while others don't see it. */
+  const label = $derived(room === "name" ? "name" : room === "about" ? "line" : null), hidden = $derived(label && profile.hid[label]);
   let size = $state(1), x = $state(0), y = $state(0);
   let picking = $state(false);
   let refused = $state(false);
@@ -128,6 +130,7 @@
     {:else if check}
       <RefusedPicture kind={room === "banner" ? "banner" : "photo"} reason={check.reason} keeps={!!photo} />
     {/if}
+    {#if label && hidden}<div data-check={hidden}><StatePill kind={hidden === "waits" ? "waiting" : "held"} word={hid[hidden].row} /><Note>{hid[hidden][label]}</Note></div>{/if}
     {#if room === "sections"}
       <input type="submit" hidden bind:this={trigger} />
       {#each order as id, index (id)}

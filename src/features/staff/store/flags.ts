@@ -1,8 +1,11 @@
 import { prisma } from "../../../lib/server/db.ts";
 import { decided, type Decider } from "../../actions/actions.ts";
-import { appendRecord, chicagoDay, wasFine } from "../../record/record.ts";
-import type { AiView } from "../finding.ts";
-import type { PostKind } from "../views.ts";
+import { holdPage } from "../../childsafety/childsafety.ts";
+import { isLabel, labelOf, waitsForCase } from "../../looks/looks.ts";
+import { clearLabel, setLabel } from "../../profiles/profiles.ts";
+import { appendRecord, chicagoDay, closeFlag, tell, wasFine } from "../../record/record.ts";
+import { REPORT_REASONS, type AiView } from "../finding.ts";
+import type { LabelKind, PostKind } from "../views.ts";
 import { MOST_POSTS, postsNow } from "./ai.ts";
 import { waitingFlags } from "./reads.ts";
 
@@ -20,11 +23,16 @@ export async function sawHidden(posts: { kind: PostKind; postId: string }[]): Pr
 
 /**
  * The cards that wait, the most serious first, and whether there are more than fit. The few about people never fall off behind the
- * posts, as each is about a lot of posts at once. One whose post or person is gone by now is left out.
+ * others, as each is about a lot of posts at once. One whose post or person is gone by now is left out.
  */
 export async function flagged() {
   const all = await waitingFlags(), people = all.filter(({ kind }) => kind === "person").slice(0, MOST_POSTS);
-  const first = all.filter(({ kind }) => kind !== "person").slice(0, MOST_POSTS - people.length), about = first.map(({ kind, thingId, ...flag }) => ({ ...flag, kind: kind as PostKind, id: thingId }));
+  const first = all.filter(({ kind }) => kind !== "person").slice(0, MOST_POSTS - people.length);
+  const about = first.flatMap(({ kind, thingId, ...flag }) => isLabel(kind) ? [] : [{ ...flag, kind: kind as PostKind, id: thingId }]), labels = [];
+  for (const { id, kind, thingId: userId, at, ...flag } of first) {
+    const label = isLabel(kind) && await labelOf(prisma(), kind, userId);
+    if (label) labels.push({ id, kind: kind as LabelKind, userId, words: label.wrote, hidden: !!label.hiddenAt, changedAt: label.changedAt, at, ai: flagView(flag) });
+  }
   const posts = await postsNow(about);
   const names = await prisma().user.findMany({ where: { id: { in: people.map(({ thingId }) => thingId) } }, select: { id: true, name: true } });
   const floods = [];
@@ -32,7 +40,7 @@ export async function flagged() {
     const { from, to } = chicagoDay(at), name = names.find(person => person.id === userId)?.name;
     if (name !== undefined) floods.push({ id, userId, name, at, n: await prisma().aiLook.count({ where: { personId: userId, at: { gte: from, lt: to } } }) });
   }
-  return { more: all.length > people.length + first.length, floods, posts: about.flatMap(({ kind, id, at, ...flag }) => {
+  return { more: all.length > people.length + first.length, floods, labels, posts: about.flatMap(({ kind, id, at, ...flag }) => {
     const post = posts.get(kind + " " + id);
     if (!post || post.hiddenAt) return [];
     const { whose, name, game, title, words, to, changedAt } = post;
@@ -40,15 +48,48 @@ export async function flagged() {
   }) };
 }
 
-/** Closes the card about someone who posted that much, once a person has looked. It changes nothing for them. */
+export type LabelCall = { do: "leave-up" | "put-back" | "keep-hidden" } | { do: "take-down"; reason: (typeof REPORT_REASONS)[number] };
+const CALLS = {
+  "leave-up": { decision: "left_up", action: "report.post.leave_up" }, "take-down": { decision: "taken_down", action: "report.post.take_down" },
+  "put-back": { decision: "put_back", action: "held.put_back" }, "keep-hidden": { decision: "kept_hidden", action: "held.keep_hidden" },
+} as const;
+/**
+ * A person's decision on a name or a line that our AI asked about, up or hidden. One that stays down leaves its words on the card, so it
+ * can still be put back, until its writer picks a new one. They are told, unless it only stays up. `gone` is one that changed since, or
+ * that the Owner has. Null when this is no such card.
+ */
+export const decideLabel = (id: string, by: Decider, call: LabelCall, at: Date) => prisma().$transaction(async (tx): Promise<"done" | "own" | "gone" | null> => {
+  const about = await tx.aiFlag.findUnique({ where: { id }, select: { kind: true, thingId: true } });
+  if (!about || about.kind !== "name" && about.kind !== "line") return null;
+  const kind = about.kind, userId = about.thingId, onHidden = call.do === "put-back" || call.do === "keep-hidden";
+  // The page first, as in every change of what it says. A new name closes the card there.
+  await holdPage(tx, userId);
+  const label = await labelOf(tx, kind, userId), card = await tx.aiFlag.findFirst({ where: { id, decidedAt: null }, select: { reason: true } });
+  if (!label || !card || label.lockedAt || !!label.hiddenAt !== onHidden || await waitsForCase(about, tx)) return "gone";
+  const press = await decided(tx, by, { writer: userId, reporters: [] });
+  if (!press) return "own";
+  const { decision, action } = CALLS[call.do];
+  const reason = call.do === "take-down" ? call.reason : call.do === "keep-hidden" ? REPORT_REASONS.find(one => one === card.reason) ?? "other" : null;
+  if (call.do === "take-down") await clearLabel(tx, userId, kind);
+  if (call.do === "put-back") await setLabel(tx, userId, kind, label.wrote);
+  await tx.aiFlag.update({ where: { id }, data: { kept: reason ? label.wrote : null } });
+  await appendRecord(tx, { actor: "person", ...press, at, action, room: "held", subjectKind: kind, subjectId: userId, ...reason && { detail: { reason } } });
+  if (reason) await tell(tx, { userId, at, kind: "message_taken_down", reason });
+  else if (onHidden) await tell(tx, { userId, at, kind: "post_back" });
+  // It is never about older words, as new ones have closed it.
+  await closeFlag(tx, { ...about, changedAt: new Date(0) }, decision, press.actorId, at);
+  return "done";
+});
+
+/** Closes the card about someone who posted that much, or about an address, once a person has looked. It changes nothing for them. */
 export const keepSeen = (id: string, by: Decider, at: Date) => prisma().$transaction(async (tx): Promise<"done" | "own" | "gone"> => {
   await tx.$queryRaw`SELECT id FROM "AiFlag" WHERE id = ${id} FOR UPDATE`;
   const card = await tx.aiFlag.findUnique({ where: { id }, select: { kind: true, thingId: true, decidedAt: true } });
-  if (card?.kind !== "person" || card.decidedAt) return "gone";
+  if (!card || card.kind !== "person" && card.kind !== "handle" || card.decidedAt) return "gone";
   const press = await decided(tx, by, { writer: card.thingId, reporters: [] });
   if (!press) return "own";
   await tx.aiFlag.update({ where: { id }, data: { decision: "seen", decidedAt: at, decidedById: press.actorId } });
-  await appendRecord(tx, { actor: "person", ...press, at, action: "held.seen", room: "held", subjectKind: "account", subjectId: card.thingId });
+  await appendRecord(tx, { actor: "person", ...press, at, action: "held.seen", room: "held", subjectKind: card.kind === "handle" ? "handle" : "account", subjectId: card.thingId });
   return "done";
 });
 

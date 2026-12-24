@@ -40,19 +40,22 @@ const lockPutUp: PressRun = async (access, { account, page, kind, key, room, ...
   return empty(STATUS[ownerId === undefined ? "gone" : await lockPicture({ ownerId, kind, key }, pressOf(access), room, locals.root.files)]);
 };
 
+/** What a person can lock by its words. An address can't be hidden, so it has no such press. */
+const isWritten = (kind: unknown) => isPost(kind) || kind === "name" || kind === "line" ? kind : null;
 /**
- * Locks the post this person read, in Held or on a report. One whose words have changed since, that was deleted, or that the Owner has
+ * Locks the post, the name or the line this person read, in Held or on a report. One whose words have changed since, that was deleted, or that the Owner has
  * already is `409`.
  */
-const lockWritten: PressRun = async (access, { kind, id, version, room, ...rest }, { locals }) => {
-  if (Object.keys(rest).length || !isPost(kind) || typeof id !== "string" || !/^[a-z0-9]{1,64}$/.test(id) || typeof version !== "string" || room !== "held" && room !== "reports") return empty(400);
+const lockWritten: PressRun = async (access, { kind: said, id, version, room, ...rest }, { locals }) => {
+  const kind = isWritten(said);
+  if (Object.keys(rest).length || !kind || typeof id !== "string" || !/^[a-z0-9]{1,64}$/.test(id) || typeof version !== "string" || room !== "held" && room !== "reports") return empty(400);
   const limit = await safetyRows().limit(access.userId);
   if (!limit.allowed) return respond({ limited: limit.retryAfterSeconds });
   return empty(STATUS[await lockPost({ kind, thingId: id, version }, pressOf(access), room, locals.root)]);
 };
 
 /** Locks what could harm a child where this person saw it: what somebody has up, or what they wrote. */
-export const lockSeen: PressRun = (access, fields, event) => (isPost(fields.kind) ? lockWritten : lockPutUp)(access, fields, event);
+export const lockSeen: PressRun = (access, fields, event) => (isWritten(fields.kind) ? lockWritten : lockPutUp)(access, fields, event);
 
 export async function caseList(): Promise<CaseList> {
   return { now: systemClock.epochMs(), rows: await safetyRows().all() };

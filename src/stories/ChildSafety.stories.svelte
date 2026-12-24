@@ -25,6 +25,8 @@
   // Our AI locked what somebody wrote. Plain words stand in for it.
   const place = { game: "Moon Hop", address: "/g/moon-hop/talks/sampletalk", answers: "Where is the last coin?" };
   const post: CaseView = { ...view, kind: "words", type: "txt", byAi: true, lockedBy: null, facts: { ...facts, post: place }, post: { kind: "reply", back: "up" } };
+  // What somebody called themselves. Our AI hides a name, and never a page's address.
+  const label = (kind: "name" | "handle"): CaseView => ({ ...post, post: { kind, back: kind === "name" ? "up" : "stays" }, facts: { ...facts, post: { game: "", address: "/@pebble", answers: null } } });
   // It was changed before our AI could hide it.
   const older: CaseView = { ...post, wasUp: false, post: { kind: "review", back: "edited" }, facts: { ...facts, post: { ...place, address: "/g/moon-hop/reviews", answers: null } } };
   const wrote = "I found the last coin.\nIt is behind the waterfall, on the left.";
@@ -66,6 +68,8 @@
 <Story asChild name="ChildSafety post not harm, changed"><ChildSafetyCase {onback} view={older} sample={{ wrote, ask: "not-harm" }} /></Story>
 <Story asChild name="ChildSafety post not harm, says it again"><ChildSafetyCase {onback} view={{ ...older, post: { kind: "review", back: "stays" } }} sample={{ wrote, ask: "not-harm" }} /></Story>
 <Story asChild name="ChildSafety post not harm, deleted"><ChildSafetyCase {onback} view={{ ...post, post: { kind: "answer", back: "kept" } }} sample={{ wrote, ask: "not-harm" }} /></Story>
+<Story asChild name="ChildSafety name"><ChildSafetyCase {onback} view={label("name")} sample={{ wrote }} /></Story>
+<Story asChild name="ChildSafety address"><ChildSafetyCase {onback} view={label("handle")} sample={{ wrote: "meet-me" }} /></Story>
 <Story asChild name="ChildSafety post reported"><ChildSafetyCase {onback} view={{ ...post, reportedAt: told.reportedAt, reportedBy: told.reportedBy, reportNumber: told.reportNumber }} /></Story>
 <Story asChild name="ChildSafety post reported late"><ChildSafetyCase {onback} view={{ ...post, notHarmAt: wrong.notHarmAt, clearsAt: wrong.clearsAt }} sample={{ ask: "report", number: "123456789" }} /></Story>
 <Story asChild name="ChildSafety post reported late, changed"><ChildSafetyCase {onback} view={{ ...older, notHarmAt: wrong.notHarmAt, clearsAt: wrong.clearsAt }} sample={{ ask: "report", number: "123456789" }} /></Story>

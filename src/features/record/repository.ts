@@ -402,6 +402,27 @@ export async function wantLook(tx: Tx, looker: Pick<Looker, "name">, post: { kin
   if (queued) await tx.aiFlag.updateMany({ where: { kind, thingId, decidedAt: null }, data: { decision: "changed", decidedAt: at } });
 }
 
+/**
+ * The same for the short words on somebody's page: their name, their line, its address. Those are one each, so the person's own id says
+ * whose. Call it only when they really changed, with the page held. The words of a hidden one are kept on its card, as others stand in
+ * for them. New ones end that, and every card about the old ones, while the looks are off too.
+ */
+export async function wantLabelLook(tx: Tx, looker: Pick<Looker, "name"> | undefined, { kind, personId, at }: { kind: "name" | "line" | "handle"; personId: string; at: Date }): Promise<void> {
+  const about = { kind, thingId: personId };
+  if (looker) await wantLook(tx, looker, { ...about, personId, at });
+  await tx.aiFlag.updateMany({ where: { ...about, decidedAt: null }, data: { decision: "changed", decidedAt: at } });
+  await tx.aiFlag.updateMany({ where: { ...about, kept: { not: null } }, data: { kept: null } });
+  await endLock(tx, about);
+}
+/**
+ * What hides a person's name or line now, the newest first, each with the words it keeps. `locked` is one that the Owner has a case about.
+ * With none of a kind, that one is up.
+ */
+export const hiddenLabels = (personId: string, db: Tx = prisma()) => db.aiFlag.findMany({ where: { personId, kept: { not: null } }, orderBy: [{ at: "desc" }, { id: "desc" }],
+  select: { kind: true, kept: true, at: true, decision: true, decidedById: true } });
+/** Ends what a lock left on a name or a line: the mark that only the Owner decides on it, and the words it kept. */
+export const endLock = (tx: Tx, about: { kind: string; thingId: string }) => tx.aiFlag.updateMany({ where: { ...about, decision: "locked" }, data: { decision: "changed", kept: null } });
+
 /** How long the posts our AI hid by itself count, and how many a person must have decided before they say anything. */
 const HID_MS = 30 * 86_400_000, HID_LEAST = 20;
 /** The posts our AI hid by itself since then, how many of those a person decided, and how many they put back. */

@@ -102,7 +102,7 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
     },
     sessions: rows.sessions,
     learnerOf: rows.learnerOf,
-    saveName: rows.saveName,
+    saveName: (userId: string, typed: string, handle: string) => rows.saveName(userId, typed, handle, root.looker),
     savePlace: (id: string, country: string, region: string | null) => rows.savePlace(id, country, region, secret),
     async session(headers: Headers) {
       if (!secret) return null;

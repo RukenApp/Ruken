@@ -1,5 +1,6 @@
 import type { RequestHandler } from "@sveltejs/kit";
 import { accountsOf, cookiePolicy, copyAuthCookies, newBrowserValue, PENDING_MS, typedNumber } from "../../../../features/accounts/accounts.ts";
+import { lookSoon } from "../../../../features/looks/looks.ts";
 import { switches } from "../../../../features/staff/staff.ts";
 import { pickSiteWords } from "../../../../lib/words/site/index.ts";
 
@@ -30,6 +31,8 @@ export const POST: RequestHandler = async ({ locals, request, cookies, url, getC
       cookies.delete(sessionCookieName, { path: "/", httpOnly: true, sameSite: "lax", secure });
       return reply("too-young", { removed: true });
     }
+    // The name they picked is looked at from here on, once it is clear that the account stays.
+    if (saved === "saved") lookSoon(root, viewer.userId);
     return reply(saved, { adult: viewer.ageBand === "adult" });
   }
   const phone = field("phone");

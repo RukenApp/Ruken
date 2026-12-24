@@ -1,6 +1,7 @@
 import { error, fail, redirect } from "@sveltejs/kit";
 import { createChecks } from "../../features/checks/checks.ts";
 import { createGames, makerGames } from "../../features/games/games.ts";
+import { lookSoon } from "../../features/looks/looks.ts";
 import { pageEditor } from "../../features/profiles/profiles.ts";
 import { gameRows } from "../../features/studio/studio.ts";
 import { maker } from "./studio.server.ts";
@@ -26,6 +27,7 @@ export const actions: Actions = {
     const form = await event.request.formData();
     const issue = await pageEditor(userId, event.locals.root.files, event.locals.root).name(String(form.get("name") ?? ""));
     if (issue) return fail(400, issue);
+    lookSoon(event.locals.root, userId);
     redirect(303, "/make/new");
   },
 };

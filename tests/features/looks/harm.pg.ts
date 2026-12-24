@@ -4,6 +4,7 @@ import { GAMES, MEMBERS, seed } from "../../../scripts/seed-preview.ts";
 import { beginDeletion, finishDeletion } from "../../../src/features/accounts/repository.ts";
 import { clearCases, lockWords, wordsLocked, type SafetyFacts } from "../../../src/features/childsafety/childsafety.ts";
 import { reportWords, returnWords, sweepLooks } from "../../../src/features/looks/looks.ts";
+import { editorRepository } from "../../../src/features/profiles/repository.ts";
 import { appendRecord, setAiLimit, wantLook, type StaffJob } from "../../../src/features/record/record.ts";
 import { answerReview, makerReviews, reviewRepository, reviewsOf } from "../../../src/features/reviews/reviews.ts";
 import type { CaseView } from "../../../src/features/staff/rooms/child-safety.browser.ts";
@@ -501,6 +502,27 @@ it("clears nothing about someone without a page while another lock of theirs isn
   }, { timeout: 30_000 });
   await clearing;
   expect([seen.over, (await caseOf(row.id)).facts, await copyOf(row)]).toEqual([true, row.facts, wrote]);
+});
+
+for (const kind of ["name", "line"] as const) it(`hides a ${kind} that could harm a child, brings it back after a wrong call, and hides it each time it is picked again after a report`, async () => {
+  const by = await person(), wrote = words(), editor = editorRepository(by, db);
+  const save = (said: string) => editor.update(kind === "name" ? { name: said } : { oneLine: said }, undefined, { name: "fake" });
+  const reads = async () => { const { name, oneLine, hid } = await editor.read(); return [kind === "name" ? name : oneLine, hid[kind]]; };
+  const away = [kind === "name" ? expect.stringMatching(/^Player \d{4}$/) as unknown : "", "waits"];
+  await save(wrote);
+  const row = await locked(by);
+  expect([await reads(), await told(by), await copyOf(row), await db.aiFlag.count({ where: { decidedAt: null } })]).toEqual([away, [HID], wrote, 0]);
+  expect(await open(row.id)).toMatchObject({ kind: "words", uploaderId: by, wasUp: true, post: { kind, back: "up" }, facts: { post: { game: "", address: "/@" + by, answers: null } } });
+  expect(await said(row.id, notHarm)).toEqual([200, { result: "up" }]);
+  expect([await reads(), await told(by)]).toEqual([[wrote, null], [HID, BACK]]);
+  // It still says the words, so a report after all hides it again. A new one shows at once, and the old one doesn't come back that way.
+  expect(await said(row.id, report)).toEqual([204, null]);
+  expect(await reads()).toEqual(away);
+  await save("Moss");
+  expect(await reads()).toEqual(["Moss", null]);
+  await save(wrote);
+  await sweep();
+  expect([await reads(), (await casesOf(by)).length]).toEqual([away, 2]);
 });
 
 /** What the record says of locks, the first of them first. */

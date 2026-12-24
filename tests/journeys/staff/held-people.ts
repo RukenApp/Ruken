@@ -46,6 +46,14 @@ export async function maker(browser: Browser, info: TestInfo, area: string) {
       await db.moderationNotice.create({ data: { userId: id, kind: "post_hidden", at: new Date() } });
       return postId;
     },
+    /** A name of theirs that our AI hid by itself, with its words on its card. It has waited longer than any other. Answers the card's id. */
+    async hiddenName(kept: string) {
+      const stands = { name: "Player 4821" };
+      await db.makerPage.update({ where: { userId: id }, data: stands });
+      await db.user.update({ where: { id }, data: stands });
+      const card = await db.aiFlag.create({ data: { kind: "name", thingId: id, personId: id, reason: "scam", wouldHide: true, hid: true, kept, at: new Date("2001-02-03T04:05:06Z") } });
+      return card.id;
+    },
     flag: (thingId: string) => db.aiFlag.findFirstOrThrow({ where: { thingId }, select: { decision: true, decidedById: true } }),
     notices: () => db.moderationNotice.findMany({ where: { userId: id }, select: { kind: true, reason: true } }),
     async finish() {

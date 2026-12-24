@@ -4,8 +4,8 @@ import { empty, respond } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
 import { lockHeld, REFUSAL_REASONS, refuseHeld, showHeld } from "../../profiles/profiles.ts";
 import { findingsOf } from "../../record/record.ts";
-import { viewOf } from "../finding.ts";
-import { decideHidden, flagged, heldRows, keepSeen, type HeldKind } from "../repository.ts";
+import { REPORT_REASONS, viewOf } from "../finding.ts";
+import { decideHidden, decideLabel, flagged, heldRows, keepSeen, type HeldKind, type LabelCall } from "../repository.ts";
 import type { Flagged, HeldQueue, HeldSaid, HeldShow } from "./held.browser.ts";
 import { hiddenQueue } from "./ai.ts";
 import { ownFor, pressOf } from "./record.ts";
@@ -31,9 +31,11 @@ function placeOf(cursor: string | null) {
 
 /** What our AI asks a person, the most serious first. */
 async function flaggedQueue(access: Access): Promise<Flagged> {
-  const { posts, floods, more } = await flagged();
+  const { posts, labels, floods, more } = await flagged();
   return { more,
     posts: await Promise.all(posts.map(async ({ at, changedAt, whose, ...post }) => ({ ...post, since: at.toISOString(), version: changedAt.toISOString(), own: await ownFor(access, whose) }))),
+    labels: await Promise.all(labels.map(async ({ at, changedAt, ...card }) => ({ ...card, since: at.toISOString(), version: changedAt.toISOString(),
+      account: accountOf(access, { writer: card.userId }), own: await ownFor(access, { writer: card.userId, reporters: [] }) }))),
     floods: await Promise.all(floods.map(async ({ at, userId: writer, ...card }) =>
       ({ ...card, since: at.toISOString(), account: accountOf(access, { writer }), own: await ownFor(access, { writer, reporters: [] }) }))) };
 }
@@ -49,7 +51,7 @@ export async function heldQueue(access: Access, { searchParams }: URL): Promise<
   // Every row here still waits, so none is a picture somebody locked.
   const found = new Map((await findingsOf(rows.flatMap(({ kind, aiCallId }) => kind !== "link" && aiCallId ? aiCallId : []))).map(said => [said.callId, viewOf(said)]));
   return {
-    posts: withPosts ? await hiddenQueue(access) : [], flagged: withPosts ? await flaggedQueue(access) : { posts: [], floods: [], more: false },
+    posts: withPosts ? await hiddenQueue(access) : [], flagged: withPosts ? await flaggedQueue(access) : { posts: [], labels: [], floods: [], more: false },
     owner: staff.job === "owner", now: systemClock.epochMs(), show, next: more && last ? last.at.toISOString() + "_" + last.id : null,
     rows: rows.map(({ id, kind, key, state, why, aiCallId, at, ownerId, owner, link }) => ({
       id, kind, name: owner.name, handle: owner.makerPage?.handle ?? null, since: at.toISOString(),
@@ -64,18 +66,23 @@ export async function heldQueue(access: Access, { searchParams }: URL): Promise<
 /** `gone` is no longer what they saw, and `own` reads as a missing address does (staff spec, section 2.4). */
 const STATUS = { done: 204, gone: 409, own: 404, no_file: 422 } as const;
 
-/** One decision on a post the AI hid. */
-async function decidePost(access: Access, id: string, keep: boolean) {
+/** One decision on a post the AI hid, or on a name or a line, up or hidden. The id says which: each has a row of its own. */
+async function decidePost(access: Access, id: string, call: LabelCall) {
   const limit = await heldRows().limit(access.userId);
   if (!limit.allowed) return respond({ limited: limit.retryAfterSeconds });
-  const result = await decideHidden(id, pressOf(access), keep, new Date(systemClock.epochMs()));
+  const by = pressOf(access), now = new Date(systemClock.epochMs()), onHidden = call.do === "keep-hidden" || call.do === "put-back";
+  const result = await decideLabel(id, by, call, now) ?? (onHidden ? await decideHidden(id, by, call.do === "keep-hidden", now) : "gone");
   return empty(typeof result === "string" ? STATUS[result] : STATUS.done);
 }
 
 /** One decision on one thing, or its lock. The change, its line and its notice are one transaction, in `profiles`. */
 export const decideHeld: PressRun = async (access, { do: action, reason: said }, { params, locals }) => {
   const { userId } = access, id = params.id ?? "", { files } = locals.root;
-  if (action === "keep-hidden" || action === "put-back") return decidePost(access, id, action === "keep-hidden");
+  if (action === "keep-hidden" || action === "put-back" || action === "leave-up") return decidePost(access, id, { do: action });
+  if (action === "take-down") {
+    const why = REPORT_REASONS.find(known => known === said);
+    return why ? decidePost(access, id, { do: action, reason: why }) : empty(400);
+  }
   const reason = action === "keep-out" ? REFUSAL_REASONS.find(known => known === said) : null;
   if (reason === undefined || action !== "show" && action !== "keep-out" && action !== "lock" && action !== "seen") return empty(400);
   const limit = await heldRows().limit(userId);

@@ -164,25 +164,29 @@ export async function hiddenIds(most: number) {
   ORDER BY h."hiddenAt", h.id LIMIT ${most}`;
 }
 
+/** The short words on somebody's page. A card about one goes by that person's id. */
+const isLabel = (kind: string) => kind === "name" || kind === "line" || kind === "handle";
 /** The most cards one look reads. Staff who are further behind than that see the worst first all the same. */
 const MOST_FLAGS = 1000;
 /**
- * What our AI wants a person to look at: posts that are still up, and people who posted more than it looks at in full. Those it
- * would have hidden come first, then the longest wait. A post that is reported or hidden too waits in that list alone, and one
- * decision there ends both.
+ * What our AI wants a person to look at: posts that are still up, names, lines and addresses, up or hidden by it, and people who posted
+ * more than it looks at in full. Those it would have hidden come first, then the longest wait. A post that is reported or hidden too
+ * waits in that list alone, and one decision there ends both. A name or a line that was locked is the Owner's alone.
  */
 export async function waitingFlags() {
   const flags = await prisma().aiFlag.findMany({ where: { decidedAt: null, person: { status: "active" } },
     orderBy: [{ wouldHide: "desc" }, { at: "asc" }, { id: "asc" }], take: MOST_FLAGS, select: { id: true, kind: true, thingId: true, reason: true, wouldHide: true, at: true } });
   const ids = (kind: string) => ({ in: flags.flatMap(flag => flag.kind === kind ? [flag.thingId] : []) }), quiet = { none: active };
-  const [reviews, answers, talks, replies] = await Promise.all([
+  const [reviews, answers, talks, replies, locked] = await Promise.all([
     prisma().playerReview.findMany({ where: { ...up, id: ids("review"), game: live, reports: { none: { onAnswer: false, ...active } } }, select: { id: true } }),
     prisma().playerReview.findMany({ where: { ...up, id: ids("answer"), game: live, answer: { is: up }, reports: { none: { onAnswer: true, ...active } } }, select: { id: true } }),
     prisma().talk.findMany({ where: { ...up, id: ids("talk"), reports: quiet }, select: { id: true } }),
     prisma().talkReply.findMany({ where: { ...up, ...inTalk, id: ids("reply"), reports: quiet }, select: { id: true } }),
+    prisma().aiFlag.findMany({ where: { decision: "locked", personId: { in: flags.flatMap(({ kind, thingId }) => isLabel(kind) ? [thingId] : []) } }, select: { kind: true, thingId: true } }),
   ]);
   const waits = new Map(Object.entries({ review: reviews, answer: answers, talk: talks, reply: replies }).map(([kind, rows]) => [kind, new Set(rows.map(({ id }) => id))]));
-  return flags.filter(({ kind, thingId }) => kind === "person" || waits.get(kind)?.has(thingId));
+  return flags.filter(({ kind, thingId }) => kind === "person" || waits.get(kind)?.has(thingId)
+    || isLabel(kind) && !locked.some(one => one.kind === kind && one.thingId === thingId));
 }
 
 /** What waits for a person in each room, as plain counts. A report on a post that doesn't show waits for nobody. */

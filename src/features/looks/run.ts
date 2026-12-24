@@ -8,7 +8,7 @@ import { looksOn, setAside } from "../record/record.ts";
 import { wordOf, wordWithoutChild, type Said } from "./levels.ts";
 import type { Word } from "./ports.ts";
 import { lookAt } from "./questions.ts";
-import { claim, close, closeOld, count, finish, FREE, handOn, heldOn, holdReturned, isOld, isResting, keep, keepLock, keepReport, later, mayPayFor, mayReturn, PAID, printWith, read, rest, saidBefore, tellOfFlood, tidy, type Kept, type Row, type SeenPost } from "./repository.ts";
+import { claim, close, closeOld, count, finish, FREE, handOn, heldOn, holdReturned, isOld, isPost, isResting, keep, keepLock, keepReport, later, mayPayFor, mayReturn, PAID, printWith, read, rest, saidBefore, tellOfFlood, tidy, type Kept, type Row, type SeenPost } from "./repository.ts";
 
 // Looks at what people post, once they have their answer (AI moderation spec, sections 2, 7 and 8). A post waits in its own row
 // until its look is over, so a run may stop anywhere and lose nothing.
@@ -58,8 +58,9 @@ async function lookAtRow({ looker, looks, files, clock, wait, until }: Run, row:
   }
   if (isOld(row, now())) return close(row, "gave_up", now());
   // Someone who posts more than that in a day gets the free checker for the rest, at once, so harm to a child is always looked for.
+  // Staff hear of a lot of posts, and never of a lot of new names: only the last one shows.
   const mayPay = await mayPayFor(row, clock);
-  if (!mayPay) await tellOfFlood(row, now());
+  if (!mayPay && isPost(row.kind)) await tellOfFlood(row, now());
 
   for (let again = false; ; again = true) {
     const at = now(), aside = mayPay && how === "paid" ? await setAside({ lane: "words", micros: mostOf(looker, look), at }) : "free";

@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { FlaggedPosts, Held, HiddenPosts, StaffPage, type Flagged, type FlaggedPost, type Flood, type HeldQueue, type HeldRow, type HiddenPost } from "../features/staff/staff.browser.ts";
+  import { FlaggedPosts, Held, HiddenPosts, LabelCard, StaffPage, type Flagged, type FlaggedLabel, type FlaggedPost, type Flood, type HeldQueue, type HeldRow, type HiddenPost } from "../features/staff/staff.browser.ts";
   import photo from "./clips/ladder/maker-photo.jpg";
   import wide from "./clips/ladder/wide/poster.jpg";
   const { Story } = defineMeta({ title: "Staff" });
@@ -10,7 +10,7 @@
     { ...row, id: "photo", kind: "photo", name: "Pixel Fern", handle: "pixelfern", since: "2026-12-17T08:00Z", picture: photo, said: "slow" },
     { ...row, id: "link", kind: "link", since: "2026-12-17T16:00Z", said: "short", link: { title: "My shop", url: "https://bit.ly/fastfrog" } },
   ];
-  const view: HeldQueue = { owner: false, now: Date.parse("2026-12-17T18:00Z"), show: "everything", rows, next: null, posts: [], flagged: { posts: [], floods: [], more: false } };
+  const view: HeldQueue = { owner: false, now: Date.parse("2026-12-17T18:00Z"), show: "everything", rows, next: null, posts: [], flagged: { posts: [], labels: [], floods: [], more: false } };
   const long: HeldRow = { ...rows[2]!, id: "long", name: "Bartholomew Featherstonehaugh-Cholmondeley", handle: "bartholomew-featherstonehaugh",
     said: "letters", link: { title: "Every game I have ever made, all in one place", url: "https://xn--rken-1ra.example/" + "all-of-my-games/".repeat(12) } };
   const post: HiddenPost = { id: "post", postId: "hiddenreview", version: "sample", kind: "review", name: "Pebble", game: "Moss Runner", title: null, words: "Send me your password for free coins.", since: "2026-12-17T17:00Z",
@@ -19,7 +19,12 @@
   const flag: FlaggedPost = { id: "flag", kind: "talk", name: "Pebble", game: "Moss Runner", title: "Free coins here", words: "Send me your password.", to: null,
     since: "2026-12-17T15:00Z", version: "sample", ai: { state: "sure", verdict: "no", saw: "scam" }, own: null };
   const flood: Flood = { id: "flood", name: "Fast Frog", account: "/staff/accounts/ck12345678901234567890ab", n: 214, since: "2026-12-17T14:00Z", own: null };
-  const flagged: Flagged = { more: true, posts: [flag,
+  const label: FlaggedLabel = { id: "name", kind: "name", userId: "sample", words: "Free Coins Here", hidden: false, account: flood.account, since: "2026-12-17T13:00Z", version: "sample",
+    ai: { state: "unsure", verdict: "unsure", saw: "scam" }, own: null };
+  const labels: FlaggedLabel[] = [{ ...label, id: "name-hidden", words: "Send Me Your Password", hidden: true, ai: { state: "sure", verdict: "no", saw: "scam" } }, label,
+    { ...label, id: "line", kind: "line", words: "Ask me for free coins. I only need your password, and I give it back to you the next day.", account: null },
+    { ...label, id: "handle", kind: "handle", words: "free-coins-here" }, { ...label, id: "line-own", kind: "line", words: "I beat everyone.", own: "yours" }];
+  const flagged: Flagged = { more: true, labels: [], posts: [flag,
     { ...flag, id: "flag-reply", kind: "reply", title: null, words: "You're the worst player ever.", to: "I keep falling on the second level.", ai: { state: "unsure", verdict: "unsure", saw: "hateful" } },
     { ...flag, id: "flag-own", kind: "review", title: null, words: "Too hard for me.", ai: { state: "unsure", verdict: "unsure", saw: "other" }, own: "on_your_game" }],
     floods: [flood, { ...flood, id: "flood-old", name: "Bartholomew Featherstonehaugh-Cholmondeley", account: null, n: 1214, since: "2026-12-15T14:00Z" }] };
@@ -43,7 +48,18 @@
 <Story asChild name="Held AI isn't sure"><Held {onback} view={{ ...view, posts, flagged }} /></Story>
 <Story asChild name="Held AI isn't sure owner"><Held {onback} view={{ ...view, owner: true, posts, flagged }} /></Story>
 <Story asChild name="Held only what AI isn't sure about"><Held {onback} view={{ ...view, show: "posts", rows: [], flagged: { ...flagged, more: false } }} /></Story>
-<Story asChild name="Held only a flood"><Held {onback} view={{ ...view, show: "posts", rows: [], flagged: { posts: [], floods: [flood], more: false } }} /></Story>
+<Story asChild name="Held only a flood"><Held {onback} view={{ ...view, show: "posts", rows: [], flagged: { posts: [], labels: [], floods: [flood], more: false } }} /></Story>
+<Story asChild name="Held names and lines"><Held {onback} view={{ ...view, show: "posts", rows: [], flagged: { posts: [], labels, floods: [], more: false } }} /></Story>
+{#snippet named(sample: "saving" | "failed" | "left" | "down" | "kept" | "back" | "locked" | "gone" | "done", label: FlaggedLabel)}<StaffPage title="Held" room="held" back="/staff/desk" phase="ready" {onback}><LabelCard {label} now={view.now} owner={false} {sample} onask={() => {}} /></StaffPage>{/snippet}
+<Story asChild name="LabelCard saving">{@render named("saving", label)}</Story>
+<Story asChild name="LabelCard failed">{@render named("failed", labels[0]!)}</Story>
+<Story asChild name="LabelCard left up">{@render named("left", label)}</Story>
+<Story asChild name="LabelCard taken down">{@render named("down", label)}</Story>
+<Story asChild name="LabelCard kept hidden">{@render named("kept", labels[0]!)}</Story>
+<Story asChild name="LabelCard back">{@render named("back", labels[0]!)}</Story>
+<Story asChild name="LabelCard locked">{@render named("locked", label)}</Story>
+<Story asChild name="LabelCard gone">{@render named("gone", label)}</Story>
+<Story asChild name="LabelCard address looked at">{@render named("done", labels[3]!)}</Story>
 <Story asChild name="Held take a post down"><Held {onback} view={{ ...view, rows: [], flagged }} sample={{ post: { why: "scam" } }} /></Story>
 <Story asChild name="Held lock a post"><Held {onback} view={{ ...view, rows: [], flagged }} sample={{ post: { lock: "Written by Pebble" } }} /></Story>
 <Story asChild name="Held lock a post owner"><Held {onback} view={{ ...view, owner: true, rows: [], flagged }} sample={{ post: { lock: "Written by Pebble" } }} /></Story>

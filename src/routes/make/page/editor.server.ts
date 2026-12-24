@@ -1,4 +1,5 @@
 import { error, fail, redirect, type RequestEvent } from "@sveltejs/kit";
+import { lookSoon } from "../../../features/looks/looks.ts";
 import { pageEditor, type EditorProblem } from "../../../features/profiles/profiles.ts";
 import { wantedLanguages } from "../../../features/shell/languages.ts";
 import { pickProfileWords } from "../../../lib/words/profiles/index.ts";
@@ -28,4 +29,10 @@ export async function submission(event: RequestEvent) {
 export function finish(problem: EditorProblem | null, path = "/make/page") {
   if (problem) return fail(400, problem);
   redirect(303, path);
+}
+
+/** The same for words of theirs. Once those are saved, they are looked at. */
+export function finishWords({ locals: { root, viewer } }: RequestEvent, problem: EditorProblem | null) {
+  if (!problem && viewer) lookSoon(root, viewer.userId);
+  return finish(problem);
 }

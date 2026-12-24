@@ -1,4 +1,6 @@
 export const words = {
+  /** Stands in for a name that is hidden. Everybody has one. */
+  standIn: (n: number) => `Player ${n}`,
   makerPage: {
     edit: "Edit page", more: "More", links: "Links", games: "Games", elsewhere: "Elsewhere",
     gone: "This page isn't here", moved: "It moved, or it was taken down.", back: "Back to the feed",
@@ -37,6 +39,11 @@ export const words = {
     kinds: { link: "A link", game_elsewhere: "A game somewhere else", social: "A small icon, for YouTube, Discord and the like" },
     takeDown: "Take down", putBack: "Put it back", unlisted: "Your page is down.",
     confirm: (handle: string) => `Your games stay up. Type @${handle} to take your page down.`,
+  },
+  // A name or a line of theirs that we hid. They can pick a new one at once.
+  hid: {
+    waits: { row: "Hidden until a person looks", name: "We hid your name until a person looks. You can pick a new one now.", line: "We hid your line until a person looks. You can write a new one now." },
+    down: { row: "Taken down", name: "We took your name down. You can pick a new one now.", line: "We took your line down. You can write a new one now." },
   },
   checks: {
     held: "Being checked", note: "We check new pictures before players see them.",

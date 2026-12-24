@@ -1,10 +1,12 @@
 // The rule for a new picture, banner or link before anyone but its owner sees it (staff spec, section 5.1): only a check
 // that says `fine` shows it. Anything else holds it for a person. The rows are in repository.ts.
 import type { LinkChecker } from "../../lib/server/link-check.ts";
+import type { Looker } from "../../lib/server/looker.ts";
 import type { PictureChecker } from "../../lib/server/picture-check.ts";
 import type { HeldBack, PictureChecks, RefusalReason } from "./ports.ts";
 
-export type Checkers = { pictures: PictureChecker; links: LinkChecker };
+/** `looker` is asked nothing here. It only says whether anything looks at what people write. */
+export type Checkers = { pictures: PictureChecker; links: LinkChecker; looker?: Pick<Looker, "name"> };
 export type CheckState = "checking" | "shown" | "held" | "refused";
 
 /** The two states a person can still decide. A request that died leaves `checking`, which reads as held. */

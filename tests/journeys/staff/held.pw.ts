@@ -223,6 +223,43 @@ test("a clearly bad review is hidden, its writer is told, and staff put it back"
   }
 });
 
+test("a hidden name shows a stand-in until staff put it back, or its owner picks a new one", async ({ page, browser }, info) => {
+  const fern = await maker(browser, info, "947"), { id, room, open, finish } = await staff(page, info, "948");
+  try {
+    // tests/features/looks/labels.pg.ts has our AI hide one.
+    const says = fern.page.locator('[data-check="waits"]'), heading = (name: string) => fern.page.getByRole("heading", { name, exact: true });
+    const first = room.locator(`[data-flagged-label="${await fern.hiddenName("Free Coins Here")}"]`);
+    await openApp(fern.page, fern.path);
+    await expect(heading("Player 4821")).toBeVisible();
+    await openApp(fern.page, "/make/page/name");
+    await expect(says).toContainText("We hid your name until a person looks. You can pick a new one now.");
+    await check(fern.page);
+    await open();
+    await expect(first).toContainText("Free Coins Here");
+    await expect(first).toContainText("Hidden by our AI until a person looks");
+    await check(page);
+    await first.getByRole("button", { name: "Put it back" }).click();
+    await waitForState(first, "back");
+    await expect(first.getByRole("status")).toBeFocused();
+    expect([await fern.flag(fern.id), await fern.notices()]).toEqual([{ decision: "put_back", decidedById: id }, [{ kind: "post_back", reason: null }]]);
+    await openApp(fern.page, fern.path);
+    await expect(heading("Free Coins Here")).toBeVisible();
+
+    const second = room.locator(`[data-flagged-label="${await fern.hiddenName("More Free Coins")}"]`);
+    await openApp(fern.page, "/make/page/name");
+    await fern.page.getByRole("textbox", { name: "Name" }).fill("Moss");
+    await fern.page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(fern.page.getByRole("link", { name: "Name", exact: true })).toContainText("Moss");
+    await expect(says).toHaveCount(0);
+    await openApp(page, "/staff/held");
+    await expect(room).toHaveAttribute("data-state", /^(ready|empty)$/);
+    await expect(second).toHaveCount(0);
+  } finally {
+    await fern.finish();
+    await finish();
+  }
+});
+
 test("many held things are decided at once, with keys and a gamepad", async ({ page, browser }, info) => {
   const fern = await maker(browser, info, "878"), { open, card, room, said, line, finish } = await staff(page, info, "879");
   try {

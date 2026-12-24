@@ -29,7 +29,8 @@
   const words = pickStaffWords(locale);
   const start = untrack(() => ({ view, sample }));
   /** A case about words says a few things in another way. */
-  const ofPost = words.childSafety.ofPost, w = $derived({ ...words.childSafety, ...view.post && ofPost, ...view.post && !view.wasUp && ofPost.older });
+  const ofPost = words.childSafety.ofPost, isLabel = $derived(["name", "line", "handle"].some(kind => kind === view.post?.kind));
+  const w = $derived({ ...words.childSafety, ...view.post && ofPost, ...view.post && !view.wasUp && ofPost.older, ...isLabel && ofPost.label, ...view.post?.kind === "handle" && ofPost.handle });
   const thing = $derived(view.post ? words.queue.kinds[view.post.kind] : w.kinds[view.kind]);
   let picture = $state(start.sample?.picture), wrote = $state(start.sample?.wrote), number = $state(start.sample?.number ?? ""), wrong = $state("");
   /** The picture or the words were on this page since it was opened. Nobody says what a thing is that they haven't seen, and the server refuses it too. */
@@ -47,7 +48,7 @@
   const { facts } = $derived(view);
   const known = $derived([
     [w.fact.what, thing], ...view.post ? [] : [[w.fact.file, view.type]], [w.fact.sent, view.sentAt && at(view.sentAt)], [w.fact.seen, view.wasUp ? w.wasUp : w.wasHeld],
-    ...facts?.post ? [[w.fact.game, facts.post.game], [w.fact.post, w.postAt(facts.post.address)], ...facts.post.answers ? [[w.fact.answers, facts.post.answers]] : []] : [],
+    ...facts?.post ? [...isLabel ? [] : [[w.fact.game, facts.post.game]], [w.fact.post, w.postAt(facts.post.address)], ...facts.post.answers ? [[w.fact.answers, facts.post.answers]] : []] : [],
     [w.fact.locked, w.lockedBy(at(view.lockedAt), view.byAi ? w.byAi : view.lockedBy ?? words.shell.left)], [w.fact.account, view.uploaderId],
     ...facts ? [
       [w.fact.name, facts.name], [w.fact.address, facts.handle && words.shell.address(facts.handle)], [w.fact.phone, facts.phone], [w.fact.paidWith, facts.paidWith],
@@ -142,6 +143,7 @@
 <StaffPage title={words.rooms.child_safety} room="child_safety" back="/staff/child-safety" phase={reported ? "reported" : closed ? "closed" : "ready"} {onback} blocked={!!ask || closing}>
   <h1>{thing}</h1>
   {#if hidden}<p><b>{view.byAi ? ofPost.hidden : ofPost.byStaff}</b></p>{/if}
+  {#if view.post?.kind === "handle" && !closed}<p><b>{ofPost.address}</b></p>{/if}
   <p class="rule">{w.rule}</p>
   {#if view.moving && !closed}<p role="status">{w.moving}</p>{/if}
   {#if !closed}

@@ -40,7 +40,7 @@
   const start = untrack(() => ({ view, sample }));
   /** The posts that wait, over the pictures and links. */
   let top = $state.raw<Pick<HeldQueue, "posts" | "flagged">>(start.view);
-  const flags = $derived(top.flagged.posts.length + top.flagged.floods.length), onTop = $derived(top.posts.length + flags > 0);
+  const flags = $derived(top.flagged.posts.length + top.flagged.labels.length + top.flagged.floods.length), onTop = $derived(top.posts.length + flags > 0);
   /** A post that is taken down or locked asks first, on a card over the whole page, and is answered here. */
   let postAsk = $state.raw<{ about: PostAsk; answer: (reason: string | null) => void } | undefined>(start.sample?.post && { about: start.sample.post, answer: () => {} });
   let why = $state(start.sample?.post && "why" in start.sample.post ? start.sample.post.why : "");

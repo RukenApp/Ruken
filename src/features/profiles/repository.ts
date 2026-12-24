@@ -8,13 +8,15 @@ import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { visibleAges, ladderFolderOf } from "../games/games.ts";
 import { closeCase, everLocked, lastLock, MOVING, openCase, reportCase, uploaderOf } from "../childsafety/childsafety.ts";
-import { appendRecord, blot, recordAiCall, tell } from "../record/record.ts";
+import { appendRecord, blot, hiddenLabels, recordAiCall, tell, wantLabelLook } from "../record/record.ts";
 import type { FileStore } from "../../lib/files/store.ts";
+import type { Looker } from "../../lib/server/looker.ts";
 import type { Finding } from "../../lib/server/picture-check.ts";
+import { pickProfileWords } from "../../lib/words/profiles/index.ts";
 import { heldBack, WAITING, type CheckState } from "./checks.ts";
 import { MAX_LINKS, moveLink, type LinkInput } from "./links.ts";
 import { isPhotoKey } from "./photo.ts";
-import type { ActivityLine, FollowCursor, FollowTab, PageCall, PageReport, PageResult, PersonTab, RefusalReason, Visitor } from "./ports.ts";
+import type { ActivityLine, FollowCursor, FollowTab, HidWords, PageCall, PageReport, PageResult, PersonTab, RefusalReason, Visitor } from "./ports.ts";
 import type { Section } from "./sections.ts";
 
 // Prisma list fields collapse SQL NULL into []. Keep the standing order distinct from hiding everything.
@@ -537,6 +539,25 @@ export async function undoRefusal(tx: Prisma.TransactionClient, id: string, by: 
   return (await tx.mediaCheck.updateMany({ where: no, data: { ...retired, decidedAt: null } })).count > 0;
 }
 
+/** Puts these words where a person's name or their line is, with their page held. */
+export async function setLabel(tx: Prisma.TransactionClient, userId: string, kind: "name" | "line", words: string): Promise<void> {
+  await tx.makerPage.update({ where: { userId }, data: kind === "name" ? { name: words } : { oneLine: words } });
+  if (kind === "name") await tx.user.update({ where: { id: userId }, data: { name: words } });
+}
+/** Takes a name or a line off everywhere. A line is empty then, and a name is `Player` and four digits, as everyone has one. */
+export const clearLabel = (tx: Prisma.TransactionClient, userId: string, kind: "name" | "line") =>
+  setLabel(tx, userId, kind, kind === "line" ? "" : pickProfileWords("en").standIn(1000 + crypto.getRandomValues(new Uint32Array(1))[0]! % 9000));
+/** Whether a person's name and their line are hidden, as they read it. One that the Owner has a case about reads as one that waits. */
+async function labelsHid(userId: string, db: Prisma.TransactionClient): Promise<{ name: HidWords; line: HidWords }> {
+  const hidden = await hiddenLabels(userId, db);
+  const of = (kind: string) => {
+    const mine = hidden.filter(label => label.kind === kind);
+    return !mine.length ? null : mine.some(({ decision }) => decision === null || decision === "locked") ? "waits" : "down";
+  };
+  return { name: of("name"), line: of("line") };
+}
+const LABELS = [["name", "name"], ["line", "oneLine"], ["handle", "handle"]] as const;
+
 export function editorRepository(userId: string, db = prisma(), clock = systemClock) {
   return {
     async read() {
@@ -545,7 +566,7 @@ export function editorRepository(userId: string, db = prisma(), clock = systemCl
       } });
       const held = await heldLinks(db, page.links.map(link => link.id));
       return { ...page, links: page.links.map(link => ({ ...link, check: held.get(link.id) ?? null })),
-        maker: user._count.games > 0, ...await extras(db, page.id), fresh: await newPictures(db, userId), takenDown: await openTakedown(db, userId) };
+        maker: user._count.games > 0, ...await extras(db, page.id), fresh: await newPictures(db, userId), hid: await labelsHid(userId, db), takenDown: await openTakedown(db, userId) };
     },
     /** Puts the page back up, unless Ruken took it down. The lock keeps this from undoing a decision made at the same time. */
     putBack: () => db.$transaction(async tx => {
@@ -611,13 +632,18 @@ export function editorRepository(userId: string, db = prisma(), clock = systemCl
       SELECT id, ${sections}::"PageSectionKind"[], NOW() FROM "MakerPage" WHERE "userId" = ${userId}
       ON CONFLICT ("pageId") DO UPDATE SET sections = EXCLUDED.sections, "changedAt" = NOW()`,
     free: async (handle: string) => !await db.makerPage.count({ where: { handle, userId: { not: userId } } }),
-    async update(data: { name?: string; handle?: string; themeId?: number; oneLine?: string; listed?: boolean }, handle?: string) {
+    /** With a `looker`, a new name, line or address waits for a look. The same one again doesn't. */
+    async update(data: { name?: string; handle?: string; themeId?: number; oneLine?: string; listed?: boolean }, handle?: string, looker?: Pick<Looker, "name">) {
       try {
         return await db.$transaction(async tx => {
+          await lockAnyPage(tx, userId);
+          const before = await tx.makerPage.findUnique({ where: { userId }, select: { name: true, oneLine: true, handle: true } });
           const result = await tx.makerPage.updateMany({ where: { userId, handle }, data });
           // Taken off by its owner while Ruken has it down, it stays off when that is lifted.
           if (result.count && data.listed === false) await tx.pageTakedown.updateMany({ where: { pageUserId: userId, liftedAt: null }, data: { wasUp: false } });
           if (result.count && data.name) await tx.user.update({ where: { id: userId }, data: { name: data.name } });
+          for (const [kind, field] of result.count ? LABELS : [])
+            if (data[field] !== undefined && data[field] !== before?.[field]) await wantLabelLook(tx, looker, { kind, personId: userId, at: new Date(clock.epochMs()) });
           return result.count === 1;
         });
       } catch (error) {
