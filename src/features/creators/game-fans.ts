@@ -32,8 +32,9 @@ export async function gameFans(root: Root, viewer: Viewer | null, slug: string, 
   const cards = on ? await postsOfGame(root, viewer && await person(viewer), [game.id], MOST) : [];
   const live = cards.flatMap(({ seen, creator, about }) => seen.state === "live" && "place" in about && about.channel
     ? [{ post: seen.post, name: creator.name, place: about.place, watching: about.watching }] : []);
-  const clips = cards.filter(({ seen }) => seen.kind === "clip").slice(0, MOST - live.length)
+  const clips = cards.filter(({ seen }) => seen.kind === "clip")
     .flatMap(({ seen, creator }) => seen.files === "signed"
-      ? [{ post: seen.post, name: creator.name, poster: fileAddress(root, seen, "poster.jpg", cookie()) }] : []);
+      ? [{ post: seen.post, name: creator.name, poster: fileAddress(root, seen, "poster.jpg", cookie()) }] : [])
+    .slice(0, MOST - live.length);
   return { slug, mine, on, kind: shown(root), clips, ...live.length ? { live } : {} };
 }

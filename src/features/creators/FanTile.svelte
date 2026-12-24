@@ -20,7 +20,19 @@
 </script>
 
 <div data-fans={state} data-state={state}>
-  <Tile title={w.title[fans.kind]}>
+  {#snippet actions()}
+    {#if fans.mine}
+      <div class="maker">
+        <span>{fans.on ? w.mine[fans.kind] : w.mineOff[fans.kind]}</span>
+        <a href={resolve("/make/[game]#in-feed", { game: fans.slug })}>{w.change}<Icon name="next" size="small" /></a>
+      </div>
+    {:else if fans.kind !== "streams"}
+      <a class="post" href={resolve(`/studio/creator/post?game=${encodeURIComponent(fans.slug)}`)}>
+        <Icon name="camera" /><span>{w.post}</span><Icon name="next" size="small" />
+      </a>
+    {/if}
+  {/snippet}
+  <Tile title={w.title[fans.kind]} actions={fans.mine || fans.kind !== "streams" ? actions : undefined}>
     {#if fans.on}
       {#if fans.live?.length || fans.clips.length}
         <div class="strip">
@@ -41,18 +53,6 @@
         <div class="empty"><b>{fans.kind === "streams" ? w.noStreams : w.none}</b>{#if !fans.mine && fans.kind !== "streams"}<span>{w.first}</span>{/if}</div>
       {/if}
     {/if}
-    {#snippet actions()}
-      {#if fans.mine}
-        <div class="maker">
-          <span>{fans.on ? w.mine[fans.kind] : w.mineOff[fans.kind]}</span>
-          <a href={resolve("/make/[game]#in-feed", { game: fans.slug })}>{w.change}<Icon name="next" size="small" /></a>
-        </div>
-      {:else if fans.kind !== "streams"}
-        <a class="post" href={resolve(`/studio/creator/post?game=${encodeURIComponent(fans.slug)}`)}>
-          <Icon name="camera" /><span>{w.post}</span><Icon name="next" size="small" />
-        </a>
-      {/if}
-    {/snippet}
   </Tile>
 </div>
 

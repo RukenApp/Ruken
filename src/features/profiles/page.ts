@@ -121,7 +121,7 @@ export async function makerPage(handle: string, viewer: Visitor, clock: Clock = 
   }
   const result = { ...top, sections, details, games, ...activity.length ? { activity } : {}, ...takenDown ? { takenDown } : {} };
   if (!reader || privacy === "friends" || muted) return result;
-  const streams = adult && gate(reader, "streams"), uploads = gate(reader, "uploads");
+  const streams = adult && gate(reader, "streams", undefined, undefined, clock), uploads = gate(reader, "uploads", undefined, undefined, clock);
   const asker = viewer && { ...viewer, apart: await apartOf(viewer.userId) };
   const cards = streams || (uploads && !own) ? await postsOfPerson(reader, asker, page.userId, clock) : [];
   const [fanClips, channels] = await Promise.all([

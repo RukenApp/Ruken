@@ -19,7 +19,7 @@
     {@const place = w.places[channel.place]}
     {#if summary}
       <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- The stream provider supplies the complete channel URL. -->
-      <a href={channel.href} target="_blank" rel="noopener noreferrer" data-channel="linked">
+      <a href={channel.href} target="_blank" rel="external noopener noreferrer" data-channel="linked">
         <b>{place}</b>{channel.name}
       </a>
     {:else if channel.live}
@@ -28,7 +28,7 @@
           href={resolve("/c/[post=id]", { post: channel.live.post })} />
       </div>
     {:else}
-      <Row title={place + " · " + channel.name} line={w.profile.opens(place)} href={channel.href} />
+      <Row title={place + " · " + channel.name} line={w.profile.opens(place)} href={channel.href} external />
     {/if}
   {/each}
   {#if summary && first}

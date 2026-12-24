@@ -107,12 +107,20 @@ it("filters live cards for the reader, a staff shutdown, an unlink and a stop", 
   const post = await liveStream(db, host, id);
   const shows = async () => (await tile(fan))?.live?.some(card => card.post === post) ?? false;
   expect(await shows()).toBe(true);
-  for (const kind of ["mute", "block"] as const) {
-    const limit = { userId: fan, otherId: host, kind };
+  for (const [userId, otherId, kind] of [[fan, host, "mute"], [fan, host, "block"], [host, fan, "block"]] as const) {
+    const limit = { userId, otherId, kind };
     await db.personLimit.create({ data: { ...limit, madeAt: new Date() } });
     expect(await shows()).toBe(false);
     await db.personLimit.deleteMany({ where: limit });
   }
+  const ended = await liveStream(db, await grownUp(db), id);
+  expect((await tile(fan))?.live?.map(card => card.post)).toContain(ended);
+  await db.$transaction(async tx => {
+    await tx.creatorPost.update({ where: { id: ended }, data: { state: "ended" } });
+    await tx.liveStream.update({ where: { postId: ended }, data: { endedAt: new Date() } });
+  });
+  expect((await tile(fan))?.live?.map(card => card.post)).toEqual(expect.arrayContaining([post]));
+  expect((await tile(fan))?.live?.map(card => card.post)).not.toContain(ended);
   const name = "live_streams";
   await db.staffSwitch.create({ data: { name, off: true, at: new Date(), byId: "seed-staff-owner", why: "" } });
   try {
