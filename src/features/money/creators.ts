@@ -40,7 +40,7 @@ export interface BroughtPlayer {
 export type CountedPlayer = BroughtPlayer & { cents: bigint };
 
 export interface CreatorMonth {
-  /** Each studio's month, before creators. */
+  /** Each studio's month, before creators: without its `creators` line, and without `creators-back`, or what came back would be shared again. */
   studios: readonly StudioMonth[];
   /** The studios that give creators something this month, by the maker's id. */
   deals: ReadonlyMap<string, PoolDeal>;
