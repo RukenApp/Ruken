@@ -15,7 +15,7 @@ const GAME = `<!doctype html><html lang="en"><title>Clouds</title><script>${read
   <script>ruken.onowned(codes => { document.body.dataset.sky = codes.includes("sky-levels") ? "open" : "shut"; });</script></html>`;
 
 /** A checker, and a live game of somebody else's to put what waits in. The rows of an answer stay, so the game is thrown away and not deleted. */
-async function fixture(page: Page, info: TestInfo) {
+async function fixture(page: Page, info: TestInfo, body = GAME) {
   const { db } = accountFixture(page, info, "504"), token = crypto.randomUUID(), userId = crypto.randomUUID(), at = new Date();
   const publicId = Array.from(crypto.getRandomValues(new Uint8Array(10)), n => "abcdefghijklmnopqrstuvwxyz234567"[n % 32]).join(""), slug = "listing-" + publicId;
   await db.user.create({ data: { id: userId, email: userId + "@test.ruken.invalid", name: "Reviewer", adultOn: new Date("1990-01-01"),
@@ -27,7 +27,7 @@ async function fixture(page: Page, info: TestInfo) {
   await db.gamePull.create({ data: { id: slug, gameId, pulledAt: at, commitSha: "a".repeat(40), fileCount: 1, totalBytes: 288, connectHosts: [] } });
   await db.game.update({ where: { id: gameId }, data: { state: "live", livePullId: slug, releasedAt: new Date("2099-01-01") } });
   await page.route(`http://localhost:${GAMES_PORT}/g-${publicId}/**`, route =>
-    route.fulfill({ contentType: "text/html", headers: { "access-control-allow-origin": "*" }, body: GAME }));
+    route.fulfill({ contentType: "text/html", headers: { "access-control-allow-origin": "*" }, body }));
   return { db, userId, gameId, name: (thing: string) => thing + " " + publicId, sent: { gameId, state: "waiting", version: 1, sentAt: at } as const, async close() {
     await db.extraDraft.deleteMany({ where: { gameId } });
     await db.achievementDraft.deleteMany({ where: { gameId } });
@@ -47,8 +47,12 @@ async function openAndPlay(page: Page, name: string, id: string) {
   await waitForState(staff(page), "ready");
   await pageHasSettled(page);
   await checkPage(page);
+  // Nobody lets in what they haven't played.
+  await button(page, "Let it in").click();
+  await expect(staff(page).getByRole("alert")).toHaveText("Play it yourself first. A person plays everything that gets in.");
   await button(page, "Play it yourself").click();
   await waitForState(session(page), "ready");
+  await expect(staff(page).getByRole("alert")).toHaveCount(0);
   await checkPage(page);
   return session(page).locator("iframe").contentFrame().locator("body");
 }
@@ -64,6 +68,8 @@ test("a checker sees an extra unlock and accepts it", async ({ page }, info) => 
     const { id } = await db.extraDraft.create({ data: { ...sent, code: "sky-levels", kind: "keep", name: title, says: "Ten levels above the clouds.", priceCents: 299 } });
     const game = await openAndPlay(page, title, id), tab = (named: string) => session(page).getByRole("tab", { name: named, exact: true });
     await expect(game).toHaveAttribute("data-sky", "shut");
+    await expect(session(page)).toContainText("Play it with the extra locked, then unlocked.");
+    await expect(session(page)).not.toContainText("This game doesn't use the Ruken kit.");
     await tab("Unlocked").click();
     await expect(game).toHaveAttribute("data-sky", "open");
     // And back by keys alone.
@@ -73,7 +79,7 @@ test("a checker sees an extra unlock and accepts it", async ({ page }, info) => 
     await stopPlaying(page);
     await expect(staff(page)).toContainText("Ten levels above the clouds.");
     await expect(staff(page)).toContainText("$2.99");
-    await button(page, "Accept").click();
+    await button(page, "Let it in").click();
     await waitForState(staff(page), "decided");
     await expect(staff(page).getByRole("status")).toHaveText("Accepted. It's out now.");
     await expect(staff(page).getByRole("status")).toBeFocused();
@@ -93,13 +99,15 @@ test("a checker earns an achievement in the game and sends it back with why", as
     const { id } = await db.achievementDraft.create({ data: { ...sent, code: "dry-feet", title, description: "Never touch the water." } });
     const game = await openAndPlay(page, title, id), note = session(page).locator("[data-play-note]");
     await expect(note).toHaveAttribute("data-state", "hidden");
+    // How to earn it stays in sight while they try.
+    await expect(session(page)).toContainText("Never touch the water.");
     await game.getByRole("button", { name: "Finish" }).click();
     await expect(note).toContainText(title);
     await stopPlaying(page);
     expect(await db.playerAchievement.count({ where: { userId } })).toBe(0);
-    await cardGivesFocusBack(page, "Send back");
-    await button(page, "Send back").click();
-    const card = page.getByRole("dialog"), send = card.getByRole("button", { name: "Send back", exact: true });
+    await cardGivesFocusBack(page, "Send it back");
+    await button(page, "Send it back").click();
+    const card = page.getByRole("dialog"), send = card.getByRole("button", { name: "Send it back", exact: true });
     await checkPage(page);
     await send.click();
     await expect(card.getByRole("alert")).toHaveText("Pick a reason.");
@@ -113,5 +121,15 @@ test("a checker earns an achievement in the game and sends it back with why", as
     expect(await db.listingCheck.findMany({ where: { listingId: id } })).toMatchObject([{ decision: "sent_back", reasons: ["not_how"], note: "Which water?", byId: userId }]);
     // The page it was answered on is gone for the next person.
     expect((await page.request.get("/staff/store/" + id)).status()).toBe(404);
+  } finally { await close(); }
+});
+
+test("a checker is told that a game doesn't use the kit", async ({ page }, info) => {
+  const { db, sent, name, close } = await fixture(page, info, `<!doctype html><html lang="en"><title>Clouds</title><p>Hop.</p></html>`), title = name("Dry feet");
+  try {
+    const { id } = await db.achievementDraft.create({ data: { ...sent, code: "dry-feet", title, description: "Never touch the water." } });
+    await openAndPlay(page, title, id);
+    await expect(session(page).getByRole("status").filter({ hasText: "This game doesn't use the Ruken kit." })).toBeVisible();
+    await stopPlaying(page);
   } finally { await close(); }
 });

@@ -27,10 +27,11 @@ export interface ListedExtra { kind: "keep" | "pass"; name: string; says: string
 export interface ListedAchievement { name: string; how: string; secret: boolean }
 /**
  * One that waits, with what its checker needs to answer. `out` is the one players have now, when this is a change to it, and `off`
- * says its maker took that one out of the store. `stop` is why it can't be accepted, only sent back.
+ * says its maker took that one out of the store. `plays` is the version of the game its checker plays, and `stop` why it can't be
+ * accepted, only sent back.
  */
 export type ListingToCheck = {
-  id: string; code: string; version: number; game: { slug: string; name: string }; maker: string; canPlay: boolean; stop: "over" | "no_game" | null;
+  id: string; code: string; version: number; game: { slug: string; name: string }; maker: string; plays: "live" | "waiting" | null; stop: "over" | "no_game" | null;
 } & ({ kind: "extra"; asked: ListedExtra; out: ListedExtra | null; off: boolean } | { kind: "achievement"; asked: ListedAchievement; out: ListedAchievement | null; off: false });
 
 /** The reasons to send one back, in the order staff see them, always ending with Something else, as a game's do. */

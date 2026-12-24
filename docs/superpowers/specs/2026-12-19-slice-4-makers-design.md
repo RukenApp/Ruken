@@ -286,7 +286,7 @@ Slice 4's subset of `staff.html`, built from library blocks (Gate 5 for the subs
 
 ### 4.3 Decisions
 
-- **Let it in.** A new game's yes is held for the next decision day and takes a seat; with the seats taken it is refused with `This week's seats are taken. It can get in next week.` A game that was live before, and every change to a live game, takes effect at once. The staff member must have opened the newest change (`seen`).
+- **Let it in.** A new game's yes is held for the next decision day and takes a seat; with the seats taken it is refused with `This week's seats are taken. It can get in next week.` A game that was live before, and every change to a live game, takes effect at once. The staff member must have opened the newest change (`seen`), and since Slice 9 must have pressed `Play it yourself` since it was sent in or last changed.
 - **Send it back** writes `GameReview` with `sent_back` and one `GameReviewPart` per part. For a new game it is held to decision day, as V1.
 - **Take it down** sets `taken_down` and `stateReason` (1 to 500 characters, shown to the maker and, as the drawn `We took it down because it broke our rules.`, to players). It writes one `GameReview` row with the new decision `taken_down`, so every staff decision on a game is in the add-only record. `GameReview.pullId` is required, so the row names `livePullId`, else `pendingPullId`, else the game's newest `GamePull`: a `taken_off` game may have no live pull, and a game that was ever live has at least one, since pulls are add-only.
 - **Concurrency.** Decisions run under V1's advisory lock; a decision on a game that changed state answers 409 and changes nothing.

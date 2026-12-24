@@ -393,15 +393,18 @@ An extra or an achievement goes through the Check machine of `map/studio.md`: dr
 - Rows join the queue in `/staff/games`, after games, the oldest first. `/staff/store/[listing=id]` shows the name, picture, words, price and kind, beside the version that is out when it is a change. They are counted with the games, on the Desk and for the staff AI. Someone taken off staff meanwhile gets a 404 page.
 - **The checker plays it.** The game runs in the frame the game case uses (`GameFrame.svelte`, with an address from `reviewLook`), with a control for `Locked` and `Unlocked`. Ruken sends the game `ruken:owned` without and then with the code, so the checker sees it unlock and lock. For an achievement, the note shows when the game reports the code. Nothing is bought and nothing is kept.
 - `PlayItYourself.svelte` is the button and the full screen of both cases. On a game's own case the game is told it has none of its extras. A game that asks for a buy card gets none.
-- Opening it writes the `game.look` line that a game's case writes, about the game. It is refused for an old version and for their own, as an answer is.
-- The version played is the newest one waiting for a check, or the live one.
-- **Accept** or **Send back** with reasons from a fixed list (`src/features/checks/library/listing-reasons.json`, new) and a note of up to 500 letters. Either works at once; there is no decision day, as for a change to a live game.
+- **The version played is the live one**, because a yes puts the item on sale there at once. Only a game that isn't out is played in the version that waits for a check. The page says which: `This is the version players have now.` or `This is the version that waits for a check. The game isn't out yet.` (proposed words).
+- Opening it writes a `listing.look` line about the extra or achievement, so the staff AI still counts the game's waiting version as opened by nobody. A game that isn't out gets the `game.look` line its own case writes, with `detail.listing`, because its waiting version is what the person opened. Either is refused for an old version and for their own, as an answer is.
+- The bar over the game keeps what to try and how the achievement is earned, and says `This game doesn't use the Ruken kit.` when the game never answers as one. When the game can't be opened, the page shows what the server said.
+- On a change, the page names what is new, the picture included, under `What changed`.
+- **Let it in** or **Send it back**, the words of a game's case, with reasons from a fixed list (`src/features/checks/library/listing-reasons.json`, new) and a note of up to 500 letters. Either works at once; there is no decision day, as for a change to a live game.
 - An extra never holds a game's release, and a release never waits for an extra (`owner-rules.md` line 271).
 - The maker sees the state and the reason on the row and on the extra's screen.
 
 `decideListing()` in `src/features/checks/repository.ts` runs one transaction: lock the game, lock the draft, refuse one that is no longer `waiting` (its maker or a purge took it back) or an old `version`, add the `ListingCheck` row, and call `acceptExtra(tx, …)` or `acceptAchievement(tx, …)`, which write the accepted row, an extra's with the draft's `version`, and delete the draft; then `appendRecord(tx, …)`.
 
 - **A new one keeps its draft's id**, so its address in Studio still works. A change keeps the accepted row, with its place, its code and whether its maker took it out of the store. A picture that nothing shows any more is deleted once the answer is saved.
+- **A yes needs someone who played it**: the person must have opened the game from this item since it was sent, by the two lines above. `Play it yourself first. A person plays everything that gets in.` (proposed words, `400`, so the page stays open to play). A game's own `Let it in` asks the same since it was sent in or last changed. Sending back never does, and the review job, which is no person, isn't asked.
 - **A yes is refused while there is nothing to play**: `hasPlayable()` in `src/features/games/repository.ts` wants the live version, or one that waits for a check and whose files were copied. Sending asks the same. `There's no version of this game to play, so it can't go in yet. Send it back, or wait for the game's files.` (proposed words). Sending back always works.
 - **A yes is refused** for a change whose version isn't higher than the one that is out, and for a season whose last day is before today in Chicago: `This season is already over. Send it back so its maker can pick a new last day.` (proposed words). Nothing is kept of it, and staff can still send it back.
 - A maker's list is read as it was at one moment (repeatable read), so one that is accepted meanwhile is in it once.
@@ -468,7 +471,7 @@ A Membership row in Settings opens `/settings/membership`.
 - **The account page** (Slice 8's `AccountPage.svelte`) gains two rows: how many extras the person owns, and the membership's state. The rows come from `ownedExtras()` and `premiumAccess`. The extras' names open with the other personal details, behind its WhyGate. No price or payment is shown; Slice 10's money rooms are for that.
 - Ruken turning buying off by itself when Coinflow stops answering comes with Coinflow (Gate 3).
 
-New record actions: `listing.accept`, `listing.send_back` (their sentences are Unit M1a's and their press M1b's), `game.store_off`, `game.store_on`, and the switch's own two. Their rows go in `tests/features/staff/presses/store.ts` (new), joined by one line in `presses.ts`.
+New record actions: `listing.look`, `listing.accept`, `listing.send_back` (their sentences are Unit M1a's and their press M1b's), `game.store_off`, `game.store_on`, and the switch's own two. Their rows go in `tests/features/staff/presses/store.ts` (new), joined by one line in `presses.ts`.
 
 ## 9. Database migrations, rollback, purge and the preview seed
 

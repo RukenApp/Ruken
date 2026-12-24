@@ -346,7 +346,7 @@ for (const [name, why] of [["season over", "This season is already over."], ["no
     await open(page, "ListingCase " + name);
     const card = page.locator(".tile", { hasText: "Your call" });
     await expect(card).toContainText(why);
-    await expect(card.getByRole("button")).toHaveText(["Send back"]);
+    await expect(card.getByRole("button")).toHaveText(["Send it back"]);
     await expect(page.getByRole("button", { name: "Play it yourself" })).toHaveCount(name === "no game" ? 0 : 1);
   });
 
@@ -355,13 +355,32 @@ test("a changed extra shows its new price beside the one in the store", async ({
   const tile = (title: string) => page.locator("[data-listing] .tile").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
   await expect(tile("Waiting")).toContainText("$4.99");
   await expect(tile("In the store now")).toContainText("$2.99");
+  await expect(page.locator(".tile", { hasText: "What changed" })).toContainText("Picture · Price");
+});
+
+for (const [name, version] of [["extra", "This is the version players have now."], ["game not out", "The game isn't out yet."]] as const)
+  test(`the check says which version of the game is played: ${name}`, async ({ page }) => {
+    await open(page, "ListingCase " + name);
+    await expect(page.locator(".staff")).toContainText(version);
+  });
+
+test("a game that can't be opened says what the server said, or that it didn't work", async ({ page }) => {
+  let answer: object | undefined = { says: "It changed since you looked. Look again." };
+  await page.route("**/api/staff/listings/*", route => route.fulfill(answer ? { status: 409, json: answer } : { status: 404 }));
+  await open(page, "ListingCase extra");
+  const play = page.getByRole("button", { name: "Play it yourself" });
+  await play.click();
+  await expect(page.getByRole("alert")).toHaveText("It changed since you looked. Look again.");
+  answer = undefined;
+  await play.click();
+  await expect(page.getByRole("alert")).toHaveText("That didn't work. Try again.");
 });
 
 test("an extra its maker changed meanwhile says so, and takes no other press", async ({ page }) => {
   const sent: unknown[] = [], says = "The maker changed this. Look at the new one.";
   await page.route("**/api/staff/listings/*", route => { sent.push(route.request().postDataJSON()); return route.fulfill({ status: 409, json: { says } }); });
   await open(page, "ListingCase send back");
-  const card = page.getByRole("dialog"), send = card.getByRole("button", { name: "Send back" });
+  const card = page.getByRole("dialog"), send = card.getByRole("button", { name: "Send it back" });
   await send.click();
   await expect(card.getByRole("alert")).toHaveText("Pick a reason.");
   await card.getByRole("switch", { name: "Something else" }).click();

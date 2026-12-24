@@ -9,7 +9,7 @@ import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
-import { atWork, pressBy } from "../../support/press.ts";
+import { atWork, played, pressBy } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
@@ -235,6 +235,7 @@ it("answers the ask on the day a person's yes goes out", async () => {
   await ask(waiting.slug);
   await look();
   const game = await checks(c => c.gameForReview(rae, waiting.slug));
+  await played(db, { kind: "game", id: waiting.id }, [rae], now());
   await checks(c => c.decide(pressBy(rae), game, { do: "accept", seen: game.changedAt?.toISOString() }));
   expect([await notices(), await db.appeal.count({ where: { subjectKind: "game", decidedAt: null } })]).toEqual([[], 1]);
   clock.advance(8 * DAY);

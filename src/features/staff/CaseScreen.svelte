@@ -18,6 +18,7 @@
   // svelte-ignore state_referenced_locally
   let action = $state<"send-back" | "take-down" | "leave-up" | undefined>(initial);
   let phase = $state("ready"), expanded = $state(false), viewing = $state(-1);
+  const opened = () => { if (phase === "failed") phase = "ready"; };
 </script>
 
 <StaffPage {onback} blocked={!!action} title={w.queue} room="games" back="/staff/games" {phase}>
@@ -79,7 +80,7 @@
       {#if view.changes.length}<b>{w.changes}</b><p>{view.changes.join(" · ")}</p>{/if}
     </Tile>
     {#if view.canPlay && !view.own}
-      <PlayItYourself title={view.name} address={"/api/staff/games/" + view.slug} version={view.version} blocked={!!action} />
+      <PlayItYourself title={view.name} address={"/api/staff/games/" + view.slug} version={view.version} blocked={!!action} onopened={opened} />
     {/if}
     <YourCall {view} bind:action bind:phase />
     </div>

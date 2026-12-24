@@ -212,6 +212,8 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
       const decision = decisionFor(game, call);
       const { kind, day } = standing(game);
       if (day) throw new GameError(words.decided(game.name, dayWords(day)), 409);
+      // A person plays everything that gets in, as it was sent in or last changed. The review job has no person.
+      if (by && call.do === "accept" && !await tx.playedBy(by.actorId, game.id, new Date(Math.max(Number(game.pendingSince), Number(game.changedAt))))) throw new GameError(words.unplayed);
       let next = kind === "game" && call.do !== "take-down" ? nextDecisionDay(decidedAt) : null;
       while (next && await tx.alreadySent(new Date(next.day))) next = nextDecisionDay(next.at);
       const goesOutOn = next && new Date(next.day);

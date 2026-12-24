@@ -7,7 +7,7 @@ import type { PracticeAnswer, PracticeView, WeekView } from "../../../src/featur
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
-import { atWork } from "../../support/press.ts";
+import { atWork, played } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 import { callBy, onStaff, versionOf } from "./presses/k.drives.ts";
 import { presses } from "./presses.ts";
@@ -89,7 +89,7 @@ async function everything(...but: string[]) {
 it("knows for every line a press writes whether it is a call to look over", () => {
   // Work on the team, the door, the record, the queue and the settings. Nobody looks those over. An ask waits for a second
   // person's answer, and that answer is the call. Only the Owner sees what is locked, so nobody looks over a lock.
-  const others = [/^sign_in/, /^staff\./, /^how\./, /^switch\./, /^ai\./, /^ask\.(?:make|take_back)$/, /^account\.(?:open|miss|details|note)$/, /^record\.save$/, /^practice\.call$/, /^game\.look$/, /^report\.take$/, /^child_safety\./, /^refund\.ask$/, /^owner\./];
+  const others = [/^sign_in/, /^staff\./, /^how\./, /^switch\./, /^ai\./, /^ask\.(?:make|take_back)$/, /^account\.(?:open|miss|details|note)$/, /^record\.save$/, /^practice\.call$/, /^(?:game|listing)\.look$/, /^report\.take$/, /^child_safety\./, /^refund\.ask$/, /^owner\./];
   const actions = [...new Set(presses.flatMap(({ lines }) => Object.keys(lines)))];
   expect(actions.filter(action => CALLS.includes(action) === others.some(other => other.test(action)))).toEqual([]);
 });
@@ -365,9 +365,10 @@ it("shows the extra or achievement a call was about, and what its maker was told
   const extra = async (more: object = {}) => (await db.extraDraft.create({ data: { ...sent, id: ref(), code: ref(), kind: "keep", name: "Rain boots", says: "Boots for your frog.", priceCents: 199, ...more } })).id;
   const award = async () => (await db.achievementDraft.create({ data: { ...sent, id: ref(), code: ref(), title: "Dry boots", description: "Keep your boots dry." } })).id;
   /** Answers one as a checker does, and gives the line of that call. */
-  const decide = async (listing: string, body: object) => {
+  const decide = async (listing: string, body: { decision: string }) => {
+    if (body.decision === "accepted") await played(db, { kind: "extra", id: listing }, [kai.id]);
     expect((await inside(async () => POST(event(kai, "POST", { listing }, body)))).status).toBe(200);
-    return (await db.staffRecord.findFirstOrThrow({ where: { subjectId: listing, actorId: kai.id }, orderBy: { at: "desc" } })).id;
+    return (await db.staffRecord.findFirstOrThrow({ where: { subjectId: listing, actorId: kai.id, action: { in: ["listing.accept", "listing.send_back"] } }, orderBy: { at: "desc" } })).id;
   };
   const shown = async (call: string) => (await weekOf(leader, kai.id)).calls.find(({ id }) => id === call)!.post;
   const boots = { kind: "extra", game, title: "Rain boots", words: "Boots for your frog." }, dry = { kind: "achievement", game, title: "Dry boots", words: "Keep your boots dry." };

@@ -17,10 +17,10 @@
       { id: "d".repeat(24), kind: "achievement", name: "Dry feet", change: true, version: 2, game: { slug: "frog-hop", name: "Frog Hop" }, maker: "Pixel Fern", since: "2026-12-17T16:00Z" },
     ],
   };
-  const listed = { id: "s".repeat(24), version: 2, game: { slug: "frog-hop", name: "Frog Hop" }, maker: "Pixel Fern", canPlay: true, stop: null, own: null, off: false } as const;
+  const listed = { id: "s".repeat(24), version: 2, game: { slug: "frog-hop", name: "Frog Hop" }, maker: "Pixel Fern", plays: "live", stop: null, own: null, off: false } as const;
   const sky = { kind: "keep", name: "Sky levels", says: "Ten levels above the clouds.", priceCents: 299, picture: shot, lastDay: null } as const;
   const extra: Listing = { ...listed, kind: "extra", code: "sky-levels", asked: sky, out: null };
-  const change: Listing = { ...extra, asked: { ...sky, priceCents: 499 }, out: sky };
+  const change: Listing = { ...extra, asked: { ...sky, priceCents: 499, picture: poster }, out: sky };
   const season: Listing = { ...extra, code: "season-2-pass", stop: "over", asked: { ...sky, kind: "pass", name: "Season 2 pass", says: "Every level added this season.", lastDay: "2026-12-14" } };
   const award: Listing = { ...listed, kind: "achievement", code: "dry-feet", asked: { name: "Dry feet", how: "Finish a level and never touch the water.", secret: true }, out: null };
   const view: Review = {
@@ -99,7 +99,8 @@
 <Story asChild name="ListingCase change"><ListingCase onback={() => {}} view={change} /></Story>
 <Story asChild name="ListingCase change out of the store"><ListingCase onback={() => {}} view={{ ...change, off: true } as Listing} /></Story>
 <Story asChild name="ListingCase season over"><ListingCase onback={() => {}} view={season} /></Story>
-<Story asChild name="ListingCase no game"><ListingCase onback={() => {}} view={{ ...extra, canPlay: false, stop: "no_game" }} /></Story>
+<Story asChild name="ListingCase no game"><ListingCase onback={() => {}} view={{ ...extra, plays: null, stop: "no_game" }} /></Story>
+<Story asChild name="ListingCase game not out"><ListingCase onback={() => {}} view={{ ...extra, plays: "waiting" }} /></Story>
 <Story asChild name="ListingCase achievement"><ListingCase onback={() => {}} view={award} /></Story>
 <Story asChild name="ListingCase achievement change"><ListingCase onback={() => {}} view={{ ...award, out: { name: "Dry feet", how: "Keep dry.", secret: false } } as Listing} /></Story>
 <Story asChild name="ListingCase own"><ListingCase onback={() => {}} view={{ ...extra, own: "yours" }} /></Story>

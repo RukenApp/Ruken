@@ -41,9 +41,17 @@
   const asked = $derived(view.kind === "extra" ? extra(view.asked) : award(view.asked));
   const out = $derived(view.kind === "extra" ? view.out && extra(view.out) : view.out && award(view.out));
 
+  const valueOf = ({ lines }: Shown, title: string) => lines.find(line => line.title === title)?.value;
+  /** What is new in a change, by the names its rows have. */
+  const changes = $derived(!out ? [] : [...asked.name === out.name ? [] : [s.extra.rows.name], ...asked.picture === out.picture ? [] : [s.extra.rows.picture],
+    ...[...new Set([...asked.lines, ...out.lines].map(({ title }) => title))].filter(title => valueOf(asked, title) !== valueOf(out, title))]);
+  /** What to try in the game, and in which version of it. */
+  const how = $derived([...view.kind === "extra" ? [s.check.play] : [view.asked.how, s.check.earn], ...view.plays ? [s.check.plays[view.plays]] : []]);
+
+  const opened = () => { if (phase === "failed") phase = "ready"; };
   function close() {
     sending = false;
-    if (phase === "failed") phase = "ready";
+    opened();
   }
   async function decide(decision: ListingCall["decision"]) {
     if (busy) return;
@@ -82,10 +90,10 @@
     <div class="side">
       <Tile title={s.check[view.kind]}>
         <b>{view.game.name}</b><p>{view.maker}</p>
-        {#if view.out}<small>{s.change}</small>{/if}
+        {#if changes.length}<b>{w.changes}</b><p>{changes.join(" · ")}</p>{/if}
       </Tile>
-      {#if view.canPlay && !view.own && !answered}
-        <PlayItYourself title={view.asked.name} {address} version={view.version} blocked={sending}
+      {#if view.plays && !view.own && !answered}
+        <PlayItYourself title={view.asked.name} {address} version={view.version} blocked={sending} onopened={opened} {how}
           extra={view.kind === "extra" ? view.code : undefined} award={view.kind === "achievement" ? { code: view.code, name: view.asked.name } : undefined} />
       {/if}
       <div inert={sending}><Tile title={view.own ? notCall : w.call}>
@@ -96,15 +104,15 @@
         {:else}
           {#if phase === "failed" && !sending}<p role="alert">{message}</p>{/if}
           {#if view.stop}<p>{view.stop === "over" ? s.check.over : s.check.noGame}</p>
-          {:else}<Button wide state={busy ? "busy" : "rest"} onclick={() => decide("accepted")}>{s.check.accept}</Button>{/if}
-          <Button wide variant={view.stop ? "main" : "quiet"} state={busy ? "disabled" : "rest"} onclick={() => sending = true}>{s.check.sendBack}</Button>
+          {:else}<Button wide state={busy ? "busy" : "rest"} onclick={() => decide("accepted")}>{w.accept}</Button>{/if}
+          <Button wide variant={view.stop ? "main" : "quiet"} state={busy ? "disabled" : "rest"} onclick={() => sending = true}>{w.send}</Button>
         {/if}
       </Tile></div>
     </div>
   {/snippet}
 </StaffPage>
 {#if sending}
-  <Card open scrolls look="solid" title={s.check.sendBack} onclose={close} onlanguage={() => language = true}>
+  <Card open scrolls look="solid" title={w.send} onclose={close} onlanguage={() => language = true}>
     <div class="reasons">
       <p>{s.check.why}</p>
       {#each reasons as { code, staff } (code)}<Switch title={staff} bind:checked={() => !!picked[code], on => picked[code] = on} />{/each}
@@ -112,7 +120,7 @@
     </div>
     {#snippet actions()}
       {#if phase === "failed"}<p role="alert">{message}</p>{/if}
-      <Button wide state={busy ? "busy" : "rest"} onclick={() => decide("sent_back")}>{s.check.sendBack}</Button>
+      <Button wide state={busy ? "busy" : "rest"} onclick={() => decide("sent_back")}>{w.send}</Button>
     {/snippet}
   </Card>
 {/if}

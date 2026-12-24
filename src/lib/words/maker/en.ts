@@ -160,6 +160,7 @@ export const words = {
     full: "This week's seats are taken. It can get in next week.",
     decided: (name: string, day: string) => `There's already a decision on ${name}. It goes out on ${day}.`,
     changed: "It changed since you looked. Look again.",
+    unplayed: "Play it yourself first. A person plays everything that gets in.",
     sent: (day: string, yes: number, back: number) => `${day} went out: ${yes} got in, ${back} went back.`,
     nothing: "Nothing to send out.",
     phone: "Send the phone number of the account.",

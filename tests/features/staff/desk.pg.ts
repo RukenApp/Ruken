@@ -86,6 +86,25 @@ it("counts no game whose newest files didn't copy, on the Desk, in To check or f
   } finally { await db.game.update({ where: { slug }, data: { pullProblem: null } }); }
 });
 
+it("counts no game that is decided and waits for its day, on the Desk, in To check or for the staff AI", async () => {
+  const facts = async () => (await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => Response.json(await waitingCounts()) })).json();
+  const queue = async () => ((await (await visit("owner", "/staff/games")).json()) as { view: { waiting: unknown[]; listings: unknown[] } }).view;
+  const counts = async () => { const { waiting, listings } = await queue(); return [(await row("games"))!.n, waiting.length + listings.length, (await facts()).games]; };
+  const [n] = await counts(), slug = "desk-decided", sent = ago(2);
+  const { id: gameId } = await db.game.create({ data: { name: "Waves", oneLine: "Catch a wave.", publicId: "deskdecide", slug, makerUserId: MAKERS[0].id, playsOn: "computer_only", repoFullName: "example/waves", ageRating: "age_7" } });
+  await db.gamePull.create({ data: { id: slug, gameId, commitSha: "a".repeat(40), fileCount: 1, totalBytes: 3, connectHosts: [], pulledAt: sent } });
+  const where = { id: gameId };
+  await db.game.update({ where, data: { state: "waiting", pendingPullId: slug, pendingSince: sent, changedAt: sent } });
+  try {
+    expect(await counts()).toEqual([n! + 1, n! + 1, n! + 1]);
+    await db.gameReview.create({ data: { gameId, pullId: slug, staffUserId: "job-checker", decision: "accepted", decidedAt: ago(1), goesOutOn: new Date("2099-01-02T00:00:00Z") } });
+    expect(await counts()).toEqual([n, n, n]);
+    // Its maker changed it after the call, so it waits for a new one.
+    await db.game.update({ where, data: { changedAt: new Date() } });
+    expect(await counts()).toEqual([n! + 1, n! + 1, n! + 1]);
+  } finally { await db.game.update({ where, data: { state: "thrown_away", pendingPullId: null, pendingSince: null } }); }
+});
+
 it("counts an extra and an achievement until they are answered, on the Desk, in To check and for the staff AI", async () => {
   const facts = async () => (await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => Response.json(await waitingCounts()) })).json();
   const queue = async () => ((await (await visit("owner", "/staff/games")).json()) as { view: { waiting: unknown[]; listings: { id: string }[] } }).view;

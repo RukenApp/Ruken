@@ -8,7 +8,7 @@ import { buy, settle } from "../../../src/features/store/buying.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { POST } from "../../../src/routes/api/extras/[extra=id]/buy/+server.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
-import { pressBy } from "../../support/press.ts";
+import { played, pressBy } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
@@ -213,6 +213,7 @@ it("sells nothing at the old price once a checker accepted a new one", async () 
   const { id } = await db.extraDraft.create({ data: { gameId, extraId, code: "red-hat", kind: "keep", name: "Red hat", says: "A hat.", priceCents: 399,
     state: "waiting", version: 2, sentAt: at } });
   const checks = createChecks({ play: {} as never, files: new MemoryFileStore() }, clock, checksRepository(clock, db));
+  await played(db, { kind: "extra", id }, [userId], at);
   await checks.decideListing(pressBy(userId), id, { version: 2, decision: "accepted" });
   expect(await db.gameExtra.findUnique({ where: { id: extraId } })).toMatchObject({ version: 2, priceCents: 399 });
   expect(await press(buyer, extraId, one)).toEqual({ state: "changed", version: 2, priceCents: 399 });
