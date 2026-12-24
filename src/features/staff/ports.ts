@@ -22,6 +22,8 @@ export type * from "./rooms/money.ts";
 export type * from "./rooms/close.ts";
 export type * from "./rooms/disputes.ts";
 export type * from "./rooms/fixes.ts";
+export type * from "./rooms/payday.ts";
+export type * from "./rooms/lost-pay.ts";
 export type * from "./rooms/holds.ts";
 export type * from "./rooms/plays.ts";
 export type * from "./rooms/questions.ts";
