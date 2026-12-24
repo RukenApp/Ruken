@@ -632,7 +632,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - One that is sent after the game is closed: `tests/journeys/store/achievements.pw.ts` › `an achievement a lost connection held back is sent after the game is closed`
 - The Studio's own play page: `tests/journeys/store/achievements.pw.ts` › `a maker who tries their own game sees the note, and nothing is kept`
 - Whose play it is, what is kept, and the number from the 50th player on: `tests/features/kit/reports.pg.ts`. What the address refuses: `tests/features/kit/reports.test.ts`.
-- What the page sends, keeps and sends again: `tests/features/kit/reporter.test.ts`. Where the note stands, two in turn, and one that waits while the game is paused: `tests/stories/play-note.pw.ts`.
+- What the page sends, keeps and sends again: `tests/features/kit/reporter.test.ts`. Where the note stands, the empty line the first one comes into, two in turn, and one that waits while the game is paused: `tests/stories/play-note.pw.ts`.
 
 ### N1. Stats and events a game reports
 
@@ -644,6 +644,6 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - With keys, after a try that fails: `tests/journeys/store/membership.pw.ts` › `a member cancels and joins again`
 - With a gamepad: `tests/journeys/store/membership.pw.ts` › `a paid member keeps their membership`
 - The money back, after a try whose answer is lost: `tests/journeys/store/membership.pw.ts` › `a membership payment is refunded and extras stay`
-- `tests/features/membership/refund.pg.ts` holds the refund's rules: once in 12 months to the day, one refund from two presses, one key, an answer that was lost, is no or comes late, money that went back after a no, one of two payments for the same days, no day left that nobody paid for, the hourly job's own address, nothing locked meanwhile, and off in production. `tests/features/staff/refund.pg.ts` holds the staff's side of it, with a payment the provider refuses.
+- `tests/features/membership/refund.pg.ts` holds the refund's rules: once in 12 months to the day, one refund from two presses, one key, an answer that was lost, is no or comes late, money that went back after a no, one of two payments for the same days, no day left after the last one paid for, a later payment that keeps them a member, the hourly job's own address, nothing locked meanwhile, and off in production. `tests/features/staff/refund.pg.ts` holds the staff's side of it, with a payment the provider refuses.
 - `tests/features/membership/cancel.pg.ts` holds the rules under them: each press twice and two at once, the last millisecond, no day lost or added, a failed payment remembered, no payment touched, a press waiting for whoever holds the account, and a paid membership past its last day joining again once.
 - A cancel whose answer was lost, a double click that must not reach Keep, too many tries, what each answer to a refund says, a refund that has started, one of two payments, changing your mind, and a last day in Auckland: `tests/stories/membership.pw.ts`.

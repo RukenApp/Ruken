@@ -12,6 +12,11 @@
     for (const title of titles) tell({ kind: "achievement", title, percent: 12 } satisfies GameNote);
     return { earn() {} };
   };
+  /** A game that has earned nothing yet, and earns one when a test says so. */
+  const later: MakeReporter = (_session, tell) => {
+    window.addEventListener("story-earns", () => tell({ kind: "achievement", title: "Coin keeper", percent: 12 }), { once: true });
+    return { earn() {} };
+  };
 </script>
 
 <Story asChild name="closed"><PlayScreen {...props} sample={{ state: "playing" }} /></Story>
@@ -22,6 +27,7 @@
 <Story asChild name="ach.anew"><PlayScreen {...props} sample={{ state: "playing", note: { kind: "achievement", title: "Coin keeper", percent: null } }} /></Story>
 <Story asChild name="ach long"><PlayScreen {...props} sample={{ state: "playing", place: { side: "right", height: 0 }, note: { kind: "achievement", title: "Keeper of every last coin in the old pond", percent: 100 } }} /></Story>
 <Story asChild name="ach two"><PlayScreen {...props} reporter={earned("Coin keeper", "Pond hopper")} sample={{ state: "playing" }} /></Story>
+<Story asChild name="ach later"><PlayScreen {...props} reporter={later} sample={{ state: "playing" }} /></Story>
 <Story asChild name="ach held"><PlayScreen {...props} reporter={earned("Coin keeper")} sample={{ state: "paused" }} /></Story>
 <Story asChild name="xgot"><PlayScreen {...props} sample={{ state: "playing", note: { kind: "owned", name: "Frog Island" } }} /></Story>
 <Story asChild name="open"><PlayScreen {...props} sample={{ state: "paused" }} /></Story>

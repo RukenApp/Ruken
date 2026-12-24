@@ -7,7 +7,7 @@ export type Mine =
   /**
    * `cents` is what they last paid, or 0 when no payment is kept. A payment that failed leaves nothing to renew on `until`.
    * `back` is what they can have back by themselves now, or 0. `stays` says they are still a member after it, as another payment
-   * covers these days. `started` says a refund of these days has no answer yet, so neither the days nor a next payment is sure.
+   * covers these days or later ones. `started` says a refund of these days has no answer yet, so neither the days nor a next payment is sure.
    */
   | { state: "paid"; cents: number; until: string; renews: boolean; back: number; started?: true; stays?: true }
   | { state: "canceling"; until: string; started?: true }
@@ -27,7 +27,7 @@ export interface Own extends AccessFields {
 }
 
 /** Whether a payment was for the days someone is in at that moment. */
-export const covers = (charge: { periodStart: Date; periodEnd: Date }, now: Date) => charge.periodStart <= now && now < charge.periodEnd;
+const covers = (charge: { periodStart: Date; periodEnd: Date }, now: Date) => charge.periodStart <= now && now < charge.periodEnd;
 
 const endOf = (row: AccessFields) => row.state === "past_due" ? pastDuePausesAt(row) : row.currentPeriodEnd;
 
@@ -56,7 +56,7 @@ export function mineOf(row: Own | null, now: number, refunds: boolean): Mine {
   const started = charges.some(charge => charge.refundIntent && covers(charge, at)) && { started: true as const };
   if (row.state === "canceling") return { state: "canceling", until, ...started };
   const back = refunds ? refundable(row, at) : null;
-  const stays = !!back && charges.some(charge => charge !== back && !charge.membershipRefunds.length && covers(charge, at)) && { stays: true as const };
+  const stays = !!back && charges.some(charge => charge !== back && !charge.membershipRefunds.length && charge.periodEnd > at) && { stays: true as const };
   return { state: "paid", cents: charges[0]?.cents ?? 0, until, renews: row.state === "active", back: back?.cents ?? 0, ...started, ...stays };
 }
 

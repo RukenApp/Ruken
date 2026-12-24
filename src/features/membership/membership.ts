@@ -58,7 +58,7 @@ export function membershipOf(root: Pick<AppRoot, "auth" | "payments">, rows = me
       return left === 404 || "limited" in left ? left : { result: mineOf(left.row, +now, canRefund) };
     },
     /**
-     * Gives back the payment for the days they are in, and ends the membership unless another payment covers them. The server finds
+     * Gives back the payment for the days they are in, and ends the membership unless another payment covers them or later ones. The server finds
      * the payment. 409 when the provider says no, and nothing changed. Any other press that has nothing to give back answers with what is there.
      */
     async refund(userId: string) {

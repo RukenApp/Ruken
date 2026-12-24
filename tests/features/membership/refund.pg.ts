@@ -191,6 +191,15 @@ it.each([["a renewal paid early", until], ["a payment that ran longer", new Date
   }
 });
 
+it.each(["active", "canceling"] as const)("a later payment keeps a member whose payment for today goes back, until it goes back too: %s", async state => {
+  const set = setUp(), userId = "paid-ahead-" + state, later = new Date(+until + 30 * DAY), cancelAt = state === "canceling" ? later : null;
+  await member(userId, { state, currentPeriodEnd: later, cancelAt });
+  await charge(userId, "next-" + userId, until, later);
+  expect(await sendBack(set, userId, "charge-" + userId)).toMatchObject({ state, currentPeriodEnd: later, cancelAt });
+  expect(await set.service.mine(userId)).toMatchObject({ state: state === "active" ? "paid" : state, until: later.toISOString() });
+  expect(await sendBack(set, userId, "next-" + userId)).toMatchObject({ state: "ended", cancelAt: now });
+});
+
 it("a refund gives nobody more days than they had", async () => {
   const set = setUp(), userId = "shorter", soon = new Date(+now + DAY);
   // A cancel after a failed payment can end sooner than the days that were paid for.
@@ -292,12 +301,12 @@ it("offers nothing in production, to an account that is leaving, or after ten pr
   await member("live");
   expect(await off.mine("live")).toEqual({ ...paid, back: 0 });
   expect(await off.refund("live")).toEqual({ result: { ...paid, back: 0 } });
-  await member("leaving");
-  await db.user.update({ where: { id: "leaving" }, data: { status: "pending_deletion" } });
-  expect(await service.refund("leaving")).toBe(404);
+  await member("leaver");
+  await db.user.update({ where: { id: "leaver" }, data: { status: "pending_deletion" } });
+  expect(await service.refund("leaver")).toBe(404);
   for (let i = 0; i < 10; i++) await service.press("live", "keep");
   expect(await service.refund("live")).toEqual({ limited: expect.any(Number) });
-  expect([(await kept("live")).started, (await kept("leaving")).started, keys]).toEqual([[], [], []]);
+  expect([(await kept("live")).started, (await kept("leaver")).started, keys]).toEqual([[], [], []]);
 });
 
 it("leaves every extra with the member who had their money back", async () => {
