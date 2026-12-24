@@ -18,18 +18,19 @@ export const load: PageServerLoad = async ({ locals, params, parent, url }) => {
   const result = adult && locals.viewer && url.searchParams.has("checked") ? await checkResult(locals.viewer) : undefined;
   const editor = game.state === "ready" && locals.viewer && url.searchParams.get("edit") === "1"
     ? await themeEditor(params.slug, locals.viewer.userId) : null;
-  const first = !editor && game.state === "ready" && !adult ? await feedOf(locals.root).pageForSlug(params.slug, ...await feedViewer(locals)) : null;
+  const first = async () => withBadges(await feedOf(locals.root).pageForSlug(params.slug, ...await feedViewer(locals)), locals);
   const now = new Date(systemClock.epochMs());
   const soon = game.state === "ready" && !!game.released && game.released > now;
-  const [look, behind, actions, reviews, talks, store] = await Promise.all([
+  const [look, behind, actions, reviews, talks, thread, store] = await Promise.all([
     game.state === "ready" ? playtests(locals.root).viewOf(params.slug, locals.viewer) : null,
-    first && withBadges(first, locals),
+    game.state === "ready" && !editor && !adult ? first() : null,
     game.state === "ready" && !editor ? pageActions(params.slug, locals.viewer?.userId) : null,
     game.state === "ready" && !editor ? reviewsSlot(params.slug, locals) : null,
     game.state === "ready" && !editor ? talksSlot(params.slug, locals) : null,
+    game.state === "ready" && !editor && locals.viewer ? openThreadId(locals.viewer, params.slug) : null,
     game.state === "ready" && !editor ? storeSlot(tileOf, params.slug, game.maker, languages, locals) : null,
   ]);
   const unseenLabel = behind?.unseen ? pickSendWords(languages).yourTurn.unseenLabel : undefined;
-  const openHelpThreadId = locals.viewer && actions && !actions.own ? await openThreadId(locals.viewer, params.slug) : null;
+  const openHelpThreadId = actions && !actions.own ? thread : null;
   return { openHelpThreadId, editor, first: behind, unseenLabel, result, look, soon, now, actions, reviews, talks, storeTile: store, staff: !!locals.viewer?.isStaff };
 };

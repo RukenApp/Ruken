@@ -44,6 +44,11 @@ One line per journey: what a person does, and the test that proves it, written `
 - The health check, database silent: `tests/journeys/site/health.pw.ts` › `/health says failed with 503 within the budget when the database never answers`
 - The app opens with the database down: `tests/journeys/site/health.pw.ts` › `the app still opens while the database is down`
 
+## Trips to the database
+
+- What a page asks side by side goes over a few connections at once: `tests/lib/server/db.pg.ts` › `asks side by side over at most four connections, and closes them all when the request ends`
+- How many trips the feed and a game page make, signed out and signed in: `tests/routes/trips.pg.ts` › `the feed, %s`, `a game page, %s` and `the page of a game with a store, %s`
+
 ## Privacy and Cookies (slice 1)
 
 - Reading the Privacy page: `tests/journeys/legal.pw.ts` › `the Privacy page opens with its short version and names Sentry and PostHog`
@@ -130,6 +135,9 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 ## Accounts and getting in (slice 3)
 
 - `tests/journeys/accounts-signin.pw.ts` › `sign in works for existing accounts, pauses after ten wrong tries, and password reset by text signs back in`
+- `tests/journeys/accounts-signin.pw.ts` › `signing in gives up when no answer comes, keeps what was typed and tries again, on the oldest browsers too`
+- `tests/journeys/accounts-signup.pw.ts` › `a parent's text whose answer was lost is not called a failure on the next try`
+- A checked code always ends with a whole account, even when the sheet was closed: `tests/features/accounts/accounts.pg.ts` › `checks the code and saves the password in work that outlives a closed sheet`
 - `tests/journeys/accounts-signup.pw.ts` › `an adult visitor signs up with code, name, handle suggestions, and country then returns to their destination`
 - `tests/journeys/accounts-signup.pw.ts` › `an under-13 birth date shows the age refusal and stores nothing`
 - `tests/journeys/accounts-signup.pw.ts` › `a 13-year-old in Quebec sees the age refusal, which says 14, and nothing is stored or texted`
@@ -175,6 +183,10 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - Sessions and CLI computers: `tests/journeys/devices-and-cli.pw.ts` › `Where you're signed in manages browser sessions and CLI computers approved through /me/link`
 - Delete my account, keeping it, and the purge: `tests/journeys/account-deletion.pw.ts` › `Delete my account starts the 14-day wait, a sign-in keeps the account, and the purge hands live games to Ruken`
 - A deletion whose files can't all be deleted, or that staff's take-down or its undoing meets, leaves no file and no empty game: `tests/features/accounts/purge-leftovers.pg.ts`.
+- Deleting an account also deletes its number from "Tell me when" and its wrong password tries: `tests/features/accounts/purge.pg.ts`.
+- Changing your number deletes the old one from "Tell me when": `tests/features/accounts/accounts.pg.ts`.
+- Wrong password tries are forgotten a day after the last one, by the hourly sweep: `tests/features/accounts/sign-in-guards.pg.ts` › `forgets a number a day after its last wrong guess, and not a moment sooner`
+- The "Tell me when" text goes once and then the number is deleted (nothing sends it yet): `tests/features/accounts/opening-text.pg.ts`.
 - `tests/journeys/settings.pw.ts` › `signed-out You in the shared frame restores focus for keys and clears it for taps`
 - `tests/journeys/settings.pw.ts` › `signed-out You in the feed continues to /me after sign-in`
 

@@ -246,8 +246,8 @@ model RateLimit {
 /// that number for an hour. The key is a keyed hash of the number, not the user id: the
 /// table also holds numbers with no account, so a pause looks the same for every number and no
 /// stranger's number is stored in the clear. Rows expire by their own times (`windowStartedAt` + 1 h,
-/// `pausedUntil`), so no job is needed for the rules to be right; a row that is long expired is
-/// overwritten by the next failure and can be deleted at any time.
+/// `pausedUntil`), so no job is needed for the rules to be right. The hourly sweep deletes a row a day after
+/// its last guess (`updatedAt`), and deleting the account deletes it too.
 /// SQL: CHECK "SignInGuard_numberHash_check" requires 64 lower-case hex characters;
 /// CHECK "SignInGuard_failures_check" requires at least 1.
 model SignInGuard {
@@ -345,7 +345,8 @@ model ComputerSignIn {
   @@index([expiresAt])
 }
 
-/// SQL checks the two-letter country code and E.164 number.
+/// SQL checks the two-letter country code and E.164 number. A row goes once its one text has been sent, and when the
+/// person changes their number or deletes their account. `notifiedAt` is set just before the text is sent, so it is never sent twice.
 model CountryWaitlist {
   id          String    @id @default(cuid(2))
   countryCode String

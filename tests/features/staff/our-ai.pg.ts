@@ -22,13 +22,13 @@ const WEEK = 7 * 86_400_000;
 let database: TestDatabase, db: TestDatabase["prisma"];
 const fake = () => ({ decisions: createFakeDecisions(), writer: createFakeWriter() });
 
-/** Each visit has one connection, as a request on the Worker has: a read outside its open transaction would wait for itself. */
+/** Each visit has one connection, fewer than a request on the Worker has, so a read outside its open transaction would wait for itself. */
 async function visit(job: Job, address: string, { ai = fake(), params = {}, body, method = "PUT" }: { ai?: object; params?: object; body?: object; method?: "PUT" | "POST" } = {}) {
   const userId = "job-" + job, url = new URL(origin), root = { ai, files: new MemoryFileStore(), pictures: createOffPictureChecker(), looker: { name: "fake" }, play: {} };
   const request = new Request(url, body && { method, body: JSON.stringify(body), headers: { origin, "content-type": "application/json" } });
   const event = { request, url, params, locals: { root, viewer: { userId }, staff: { userId, sessionId: userId + "-staff", job, ticks: [], firstWeek: false, solo: false } } };
   const route = await import(`../../../src/routes${address}/+${body ? "server" : "page.server"}.ts`);
-  const one = new PrismaClient({ adapter: new PrismaPg(poolOptions(database.url)) });
+  const one = new PrismaClient({ adapter: new PrismaPg({ ...poolOptions(database.url), max: 1 }) });
   try {
     return await databasePerRequest(() => one as never, () => {})({ event: {} as never, resolve: async () => body ? route[method](event) : Response.json((await route.load(event)).view) });
   } finally { await one.$disconnect(); }

@@ -38,7 +38,7 @@ export function reviewRepository(clock = systemClock, looker: Pick<Looker, "name
       const limiter = createRateLimiter(prisma(), clock);
       const limit = kind === "report-review" ? () => reportLimit(limiter, userId)
         : kind === "review" ? () => limiter.hit(`api:review:${userId}`, { max: 10, windowMs: 3_600_000 }) : undefined;
-      // The Worker's request owns one connection. Read beats before opening the receipt transaction.
+      // Read beats before opening the receipt transaction, which holds a connection of its own.
       const played = change.kind === "review" && change.input ? await playedSecondsOf(userId, change.gameId) : null;
       const muted = kind === "review" || kind === "moderate-review" ? [] : [...(await apartOf(userId)).muted];
       let canReport = true;

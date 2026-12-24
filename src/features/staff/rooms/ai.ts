@@ -87,7 +87,7 @@ async function look(root: Root, clock: typeof systemClock): Promise<number> {
   while (asked < fresh.length && !stopped) {
     if (!await isOn("ai_game_check")) fresh.push(...fresh.splice(asked).filter(({ purpose }) => purpose !== "game"));
     const few: { open: (typeof fresh)[number]; about: Parameters<typeof askOf>[0]; hold: AiHold }[] = [];
-    // One at a time, here and below: a request has one connection to the database.
+    // One at a time, here and below: a request has few connections to the database.
     for (const open of fresh.slice(asked, asked + AT_ONCE)) {
       // A phone number, an email or a birth date a member wrote never leaves Ruken.
       const words = Object.fromEntries(Object.entries(open.words).map(([name, text]) => [name, text && blot(text, read)]));
