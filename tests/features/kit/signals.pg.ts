@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from "bun:test";
 import { GAMES, MEMBERS, seed, STORE_GAMES } from "../../../scripts/seed-preview.ts";
 import { gamePage, gamesRepository, ownGameOr404 } from "../../../src/features/games/games.ts";
-import { COVERED_SINCE, makingSignals, reportedNumbers, REPORTS_A_MINUTE, SIGNALS_MAX, takeReport, type Report } from "../../../src/features/kit/kit.ts";
+import { COVERED_SINCE, forgetEvents, FORGET_MS, makingSignals, reportedNumbers, REPORTS_A_MINUTE, SIGNALS_MAX, takeReport, type Report } from "../../../src/features/kit/kit.ts";
 import type { PlayBasis } from "../../../src/features/play/play.ts";
 import { readConsent } from "../../../src/features/shell/consent.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { DELETE } from "../../../src/routes/api/me/events/+server.ts";
 import { POST } from "../../../src/routes/api/play/report/+server.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { TestClock } from "../../support/test-clock.ts";
@@ -31,6 +32,7 @@ beforeEach(async () => {
   await database.prisma.playerStat.deleteMany({ where: { signal: { gameId: ours } } });
   await database.prisma.playerEvent.deleteMany({ where: { signal: { gameId: ours } } });
   await database.prisma.gameSignal.deleteMany({ where: { gameId: ours } });
+  await database.prisma.rateLimit.deleteMany({ where: { key: { startsWith: "api:events-forgotten:" } } });
   await database.prisma.playerAchievement.deleteMany({ where: { achievement: { gameId: game.id } } });
 });
 
@@ -161,6 +163,61 @@ it("keeps an event only with the person's own yes, which the server reads from t
   expect(await bests()).toMatchObject([{ userId: one, best: 12 }]);
   expect(await post("v2.9999-12-31.01", done)).toBe(204);
   expect(await events()).toMatchObject([{ userId: one, times: 1 }]);
+}));
+
+it("deletes a person's events in every game on a no, and nothing else", () => inside(async () => {
+  const signals = await making(), { id: theirs } = await (await making(other)).add(DONE);
+  await signals.add(SCORE);
+  await signals.add(DONE);
+  const session = await play(one);
+  for (const said of [score(12), done]) await say(one, session, said);
+  await say(two, await play(two), done);
+  await database.prisma.playerEvent.create({ data: { signalId: theirs, userId: one, day: new Date(EVE), times: 4 } });
+  const award = await database.prisma.gameAchievement.findFirstOrThrow({ where: { gameId: game.id } });
+  await database.prisma.playerAchievement.create({ data: { achievementId: award.id, userId: one } });
+
+  clock.advance(1000);
+  // Pressed twice, and once more later.
+  await Promise.all([forgetEvents(one, clock), forgetEvents(one, clock)]);
+  await forgetEvents(one, clock);
+  expect(await events()).toEqual([{ userId: two, day: EVE, times: 1 }]);
+  expect(await bests()).toMatchObject([{ userId: one, best: 12 }]);
+  expect(await database.prisma.playerAchievement.count({ where: { userId: one, achievementId: award.id } })).toBe(1);
+}));
+
+it("keeps no event of a report that was on its way when the person said no", () => inside(async () => {
+  const signals = await making();
+  await signals.add(SCORE);
+  await signals.add(DONE);
+  const session = await play(one), before = new TestClock(START), late = report(session, { ...score(5), ...done });
+  await Promise.all([...Array.from({ length: 6 }, () => say(one, session, done)), forgetEvents(one, clock), ...Array.from({ length: 6 }, () => say(one, session, done))]);
+  expect(await events()).toEqual([]);
+  // One that began before the no and is only now written, and one that comes a little after it. Its best value counts.
+  clock.advance(FORGET_MS - 1);
+  await forgetEvents(one, clock);
+  for (const at of [before, clock]) expect(await takeReport({ userId: one, events: true }, late, at)).toBe(204);
+  expect(await events()).toEqual([]);
+  expect(await bests()).toMatchObject([{ userId: one, best: 5 }]);
+  // Another person's are kept meanwhile, and this person's again after a new yes.
+  await say(two, await play(two), done);
+  clock.advance(FORGET_MS);
+  await say(one, session, done);
+  expect((await events()).map(({ userId }) => userId).sort()).toEqual([one, two].sort());
+}));
+
+it("deletes at its address only for whoever is signed in, also while the account is held or leaving", () => inside(async () => {
+  const { id } = await (await making()).add(DONE), url = new URL("https://app.test/api/me/events");
+  const ask = async (locals: object, origin = url.origin) => {
+    await database.prisma.playerEvent.deleteMany({ where: { signalId: id } });
+    await database.prisma.playerEvent.create({ data: { signalId: id, userId: one, day: new Date(EVE), times: 1 } });
+    const { status } = await DELETE({ url, locals: { viewer: null, held: null, pendingDeletion: null, ...locals },
+      request: new Request(url, { method: "DELETE", headers: { origin } }) } as never);
+    return [status, (await events()).length];
+  };
+  expect(await ask({ viewer: { userId: one } }, "https://evil.test")).toEqual([403, 1]);
+  expect(await ask({})).toEqual([401, 1]);
+  expect(await ask({ viewer: { userId: two } })).toEqual([204, 1]);
+  for (const who of ["viewer", "held", "pendingDeletion"]) expect(await ask({ [who]: { userId: one } }), who).toEqual([204, 0]);
 }));
 
 it("keeps nothing in production, and lets no maker add one, until Privacy covers it", () => inside(async () => {
