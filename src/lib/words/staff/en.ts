@@ -58,7 +58,8 @@ export const words = {
   },
   // One name per room: the room list, the page's title and the Record's Room column all use it.
   rooms: {
-    desk: "Desk", find: "Look up", owner: "Owner", child_safety: "Child safety", games: "To check", reports: "Reports", held: "Held", safety: "Safety",
+    desk: "Desk", find: "Look up", owner: "Owner", child_safety: "Child safety", games: "To check", money: "Money", money_held: "Held payouts",
+    reports: "Reports", held: "Held", safety: "Safety",
     set_up: "Set up", ai: "Our AI", people: "Staff", first_week: "My first week", practice: "Practice", how: "How we do it",
     record: "Record", sign_in: "Staff sign-in",
   },
@@ -490,6 +491,7 @@ export const words = {
       extra: (game: string | null) => game === null ? "an extra" : `an extra of ${game}`,
       achievement: (game: string | null) => game === null ? "an achievement" : `an achievement of ${game}`,
       how: (page: string | null) => page ?? "a page",
+      month: (month: string | null) => month ?? "a month",
       child_safety: (name: string | null) => name ?? "a child safety case", switch: (name: string | null) => name ?? "a switch",
       other: (name: string | null) => name ?? "something",
     },
@@ -519,6 +521,7 @@ export const words = {
       refundToo: (who: string, about: string) => `${who} also pressed refund for ${about}`,
       refundNo: (who: string, about: string) => `${who} tried to refund ${about}, but the payment couldn't go back`,
       asked: (who: string, about: string) => `${who} asked for a second yes: ${about}`,
+      monthChecked: (who: string, about: string) => `${who} checked ${about} against Coinflow`, monthClosed: (who: string, about: string) => `${who} said yes to closing ${about}`, savedBooks: (who: string, about: string) => `${who} saved the books of ${about} as a file`,
       saidNo: (who: string, about: string) => `${who} said no: ${about}`, tookBack: (who: string, about: string) => `${who} took back an ask: ${about}`,
       storeOff: (who: string, about: string) => `${who} turned off the store of ${about}`, storeOn: (who: string, about: string) => `${who} turned on the store of ${about}`,
       switchedOff: (who: string, about: string) => `${who} turned off: ${about}`, switchedOn: (who: string, about: string) => `${who} turned on: ${about}`,

@@ -8,7 +8,8 @@ import type { Payouts, TaxForms, Way } from "../ports.ts";
 
 // How a person is paid: every bank and wallet they saved, and what the provider and the tax company last said about them. A
 // change is a new row, so the way a payday was made with is never lost. No answer from here holds an address or a token. Nothing
-// here asks "is it you?", so only `payWays` calls what writes.
+// here asks "is it you?", so only `ways.ts` calls what writes: `payWays` after a proof, and `askAgain`,
+// which keeps only what those two answer and can't change where money goes.
 
 type Tx = Prisma.TransactionClient;
 /** Someone in one session of theirs. */
@@ -50,11 +51,15 @@ export async function checksOf(userId: string) {
   return row ?? { check: "none" as const, tax: "none" as const, taxWhere: null };
 }
 
+/** A database error can hold the values that were being written. So none of it goes on, only which kind it was. */
+function notSaved(error: unknown): never {
+  const code: unknown = Object(error).code;
+  throw new Error("How someone is paid could not be saved: " + (typeof code === "string" && /^P\d{4}$/.test(code) ? code : "unknown"));
+}
+
 /**
  * One change to how someone is paid, with their account held: two presses take turns, and the purge of an account that is
  * leaving waits for this or leaves nothing for it to add. A session that was ended while the provider was asked changes nothing.
- *
- * A database error can hold the values that were being written. So none of it goes on, only which kind it was.
  */
 function changing<T>({ userId, sessionId }: Payer, clock: Clock, work: (tx: Tx, now: Date) => Promise<T>): Promise<T | "gone"> {
   return prisma().$transaction(async tx => {
@@ -63,10 +68,7 @@ function changing<T>({ userId, sessionId }: Payer, clock: Clock, work: (tx: Tx, 
     const now = new Date(clock.epochMs());
     if (!held.length || !await tx.session.count({ where: { id: sessionId, userId, expiresAt: { gt: now } } })) return "gone";
     return work(tx, now);
-  }).catch((error: unknown) => {
-    const code: unknown = Object(error).code;
-    throw new Error("How someone is paid could not be saved: " + (typeof code === "string" && /^P\d{4}$/.test(code) ? code : "unknown"));
-  });
+  }).catch(notSaved);
 }
 
 /**
@@ -99,21 +101,22 @@ export const addWallet = (who: Payer, wallet: { usdc: string; network: string },
   add(tx, who.userId, await allOf(tx, who.userId), wallet, { last4: wallet.usdc.slice(-4) }, now));
 
 /** Writes one thing on every row there is of the same bank or wallet as this one. False when there was nothing to write it on. */
-async function mark(tx: Tx, userId: string, id: string, said: { refusedAt: Date } | { confirmAskedAt: Date } | { confirmedAt: Date }): Promise<boolean> {
+async function mark(tx: Tx, userId: string, id: string, said: { refusedAt: Date } | { confirmAskedAt: Date } | { confirmedAt: Date }, addedBefore?: Date): Promise<boolean> {
   const ways = await allOf(tx, userId), one = ways.find(way => way.id === id), to = one && placeOf(one);
   if (!to) return false;
-  const only = "refusedAt" in said ? { refusedAt: null } : "confirmedAt" in said ? { confirmAskedAt: { not: null } } : {};
+  const only = "refusedAt" in said ? { refusedAt: null, addedAt: { lt: addedBefore } } : "confirmedAt" in said ? { confirmAskedAt: { not: null } } : {};
   return (await tx.payoutWay.updateMany({ where: { id: { in: ways.filter(way => samePlace(way, to)).map(way => way.id) }, ...only }, data: said })).count > 0;
 }
 
 /**
  * Says that a payout to a way was refused or came back, or that staff ask whether a wallet is theirs. One bank or wallet can have more than
  * one row, and a payday may use any of them, so all that exist now are marked. A refused one that is saved again starts afresh, and a question goes with it. Nothing else
- * writes either. It holds the ways, so it comes after the ledger, the run and the payout.
+ * writes either. It holds the ways, so it comes after the ledger, the run and the payout. A refusal that is written down later than it was
+ * heard says nothing about a row that was added since, so `addedBefore` leaves those out.
  */
-export async function markWay(tx: Tx, id: string, said: { refusedAt: Date } | { confirmAskedAt: Date }): Promise<boolean> {
+export async function markWay(tx: Tx, id: string, said: { refusedAt: Date } | { confirmAskedAt: Date }, addedBefore?: Date): Promise<boolean> {
   const way = await tx.payoutWay.findUnique({ where: { id }, select: { userId: true } });
-  return !!way && mark(tx, way.userId, id, said);
+  return !!way && mark(tx, way.userId, id, said, addedBefore);
 }
 
 const keepCheck = (tx: Tx, userId: string, check: PersonAtProvider["check"], checkAt: Date) =>
@@ -148,16 +151,27 @@ export const confirmWay = (who: Payer, id: string, clock: Clock) => changing(who
 export const keepTaxPlace = (who: Payer, taxWhere: "us" | "other", clock: Clock) => changing(who, clock, tx =>
   tx.payoutPerson.upsert({ where: { userId: who.userId }, create: { userId: who.userId, taxWhere }, update: { taxWhere }, select: { userId: true } }));
 
-/** Keeps what the provider and the tax company answered. One that could not be asked is null, and what it said last stays. */
-export const keepChecks = (who: Payer, check: PersonAtProvider["check"] | null, tax: TaxFormState | null, clock: Clock) => changing(who, clock, async (tx, now) => {
-  const { userId } = who;
+async function keepAnswers(tx: Tx, userId: string, check: PersonAtProvider["check"] | null, tax: TaxFormState | null, now: Date) {
   if (check) await keepCheck(tx, userId, check, now);
   if (!tax) return;
   const old = await tx.payoutPerson.findUnique({ where: { userId }, select: { tax: true } });
   // Pay goes on while a changed form is checked. Once a form is done, only one that has to be fixed stops it.
   if (old?.tax === "done" && tax === "none") return;
   await tx.payoutPerson.upsert({ where: { userId }, create: { userId, tax, taxAt: now }, update: { tax, taxAt: now } });
-});
+}
+/** Keeps what the provider and the tax company answered. One that could not be asked is null, and what it said last stays. */
+export const keepChecks = (who: Payer, check: PersonAtProvider["check"] | null, tax: TaxFormState | null, clock: Clock) =>
+  changing(who, clock, (tx, now) => keepAnswers(tx, who.userId, check, tax, now));
+/**
+ * The same when Ruken asks by itself, before a payday's list. There is no session then, and someone whose account is closed can still wait
+ * for their last pay. An answer is as old as its question, so what was written since `askedAt` stays. A purged account gets no row again.
+ */
+export const keepChecksFor = (userId: string, { check, tax, askedAt }: { check: PersonAtProvider["check"] | null; tax: TaxFormState | null; askedAt: Date }, clock: Clock) => prisma().$transaction(async tx => {
+  const held = await tx.$queryRaw<unknown[]>`SELECT id FROM "User" WHERE id = ${userId} AND status <> 'deleted' FOR NO KEY UPDATE`;
+  if (!held.length) return;
+  const known = await tx.payoutPerson.findUnique({ where: { userId }, select: { checkAt: true, taxAt: true } }), since = (at?: Date | null) => !!at && at > askedAt;
+  await keepAnswers(tx, userId, since(known?.checkAt) ? null : check, since(known?.taxAt) ? null : tax, new Date(clock.epochMs()));
+}).catch(notSaved);
 
 /** What someone wrote in the test form, which is all the memory the fakes have. */
 export const keepTestForm = (who: Payer, { check, bank, tax }: { check?: PersonAtProvider["check"]; bank?: NonNullable<PersonAtProvider["bank"]>; tax?: TaxFormState }, clock: Clock) =>

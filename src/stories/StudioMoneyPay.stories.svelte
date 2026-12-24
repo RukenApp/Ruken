@@ -8,8 +8,8 @@
   const address = "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed", form = "data:text/html,Coinflow";
   const bank = { way: "bank-1", kind: "bank" as const, last4: "4410", refused: false }, wallet = { way: "wallet-1", kind: "usdc" as const, last4: "eAed", refused: false };
   const ready = { state: "ready" as const, check: "passed" as const, tax: "done" as const };
-  const how = { ...ready, bank, wallet: null, now: "bank" as const, next: { day: "2027-01-15", kind: "bank" as const, last4: "4410" }, set: null, ask: null };
-  const toWallet = { ...how, wallet, now: "usdc" as const, next: { day: "2027-01-15", kind: "usdc" as const, last4: "eAed" } };
+  const how = { ...ready, bank, wallet: null, now: "bank" as const, next: { day: "2027-01-15", kind: "bank" as const, last4: "4410", cents: 35304 }, set: null, ask: null };
+  const toWallet = { ...how, wallet, now: "usdc" as const, next: { day: "2027-01-15", kind: "usdc" as const, last4: "eAed", cents: 35304 } };
   const none = { ...how, state: "no-way" as const, check: "none" as const, tax: "none" as const, bank: null, now: null, next: null };
   const young = { ...none, state: "under-18" as const };
   const page = { visit, reload }, add = { ...page, network: "Base", stands: ready };
@@ -18,7 +18,8 @@
 </script>
 
 <Story asChild name="paid to a bank"><PayPage {...page} {how} /></Story>
-<Story asChild name="paid to a bank, with the amount"><PayPage {...page} {how} owed="$100,000.00" /></Story>
+<Story asChild name="paid to a bank, a large amount"><PayPage {...page} how={{ ...how, next: { ...how.next, cents: 10_000_000 } }} /></Story>
+<Story asChild name="paid to a bank, with no day that is sure"><PayPage {...page} how={{ ...how, next: null }} /></Story>
 <Story asChild name="paid to a wallet, with a payday that is set"><PayPage {...page} how={{ ...toWallet, next: { ...how.next, day: "2026-12-15" }, set: { day: "2026-12-15", kind: "bank", last4: "4410", from: "2027-01-15" } }} /></Story>
 <Story asChild name="paid, picking the other one"><PayPage {...page} how={toWallet} sample={{ picked: "bank" }} /></Story>
 <Story asChild name="paid, picking a wallet with none added"><PayPage {...page} {how} sample={{ picked: "usdc" }} /></Story>

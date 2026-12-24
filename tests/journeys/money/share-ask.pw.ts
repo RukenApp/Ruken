@@ -11,11 +11,14 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 const isAt = (page: Page, at: string) => expect(page.locator("[data-ask]")).toHaveAttribute("data-ask", at);
 const newId = () => "s" + crypto.randomUUID().replaceAll("-", "").slice(0, 23);
 
-/** A maker who asked Leo to share, 60 and 40. An ask is never deleted, so its people stay, with ids of this run and signed out. */
+/** A maker with a game, who asked Leo to share, 60 and 40. An ask is never deleted, so its people stay, with ids of this run and signed out. */
 async function anAsk(browser: Browser, page: Page, info: TestInfo, area: string) {
   const { db, cleanup } = accountFixture(page, info, area), base = info.project.use.baseURL!, askedAt = new Date();
   const [maker, leo, id] = [newId(), newId(), newId()], contexts: Awaited<ReturnType<Browser["newContext"]>>[] = [];
   for (const [userId, name] of [[maker, "Pixel Fern"], [leo, "Leo"]] as const) await db.user.create({ data: { id: userId, name, email: userId + "@test.ruken.invalid", adultOn: new Date("2020-01-01") } });
+  // A game's own address has only these letters.
+  const publicId = Array.from({ length: 10 }, () => "abcdefghij"[Math.floor(Math.random() * 10)]).join("");
+  await db.game.create({ data: { publicId, slug: publicId, makerUserId: maker, name: "Lantern Frog" } });
   await db.shareAsk.create({ data: { id, studioUserId: maker, askedAt, parts: { create: [{ userId: maker, percent: 60, answer: "yes", answeredAt: askedAt }, { userId: leo, percent: 40 }] } } });
   return { db, id, maker, leo, path: "/studio/money/shares/" + id,
     /** One more device of theirs. */
@@ -28,6 +31,7 @@ async function anAsk(browser: Browser, page: Page, info: TestInfo, area: string)
     },
     async finish() {
       for (const context of contexts) await context.close();
+      await db.game.deleteMany({ where: { makerUserId: maker } });
       await db.session.deleteMany({ where: { userId: { in: [maker, leo] } } });
       await cleanup();
     },
@@ -94,10 +98,13 @@ test("an ask that is taken back is gone for the person who was asked", async ({ 
     await isAt(asked, "taken-back");
     await expect(asked.getByRole("status")).toHaveText("This ask is over. It changed nothing.");
     await checkPage(asked);
+    // Nothing of theirs is on Money any more, so they go to Studio.
+    await button(asked, "Back to Studio").click();
+    await expect(asked).toHaveURL("/studio");
     expect((await asked.goto(path))?.status()).toBe(404);
     expect(await db.shareAsk.findUnique({ where: { id }, include: { split: true } })).toMatchObject({ state: "taken_back", split: null });
-    await button(asker, "Back to Studio").click();
-    await expect(asker).toHaveURL("/studio");
+    await button(asker, "Back to Money").click();
+    await expect(asker).toHaveURL("/studio/money");
     await waitForState(pageRoot(asker), "ready");
   } finally { await finish(); }
 });

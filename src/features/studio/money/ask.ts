@@ -22,8 +22,8 @@ export interface Said {
   ask?: ShareAskView;
 }
 
-/** Where these pages go back to: Studio, until F1 has made Money. */
-export const HOME = "/studio";
+/** Where these pages go back to: Money. */
+export const HOME = "/studio/money";
 /** Where someone signs in again, to come back to this page of theirs. */
 export const signInTo = (path: string) => "/sign-in?next=" + encodeURIComponent(path);
 

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, expect, it, setDefaultTimeout } from "
 import { createHmac } from "node:crypto";
 import { seed } from "../../../scripts/seed-preview.ts";
 import { purgeDueAccounts } from "../../../src/features/accounts/deletion.ts";
+import { leavers } from "../../../src/features/money/store/leaving.ts";
 import { repository } from "../../../src/features/accounts/repository.ts";
 import { STRIKE_REASONS, type StrikeReason } from "../../../src/features/accounts/standing.ts";
 import { APPEAL_KINDS, type AppealKind } from "../../../src/features/actions/appeals.ts";
@@ -553,7 +554,7 @@ it("takes turns with the deletion of the account that asked", async () => {
       await tx.$queryRaw`SELECT job::text FROM "StaffMember" WHERE "userId" = ${staffer("sam")} FOR UPDATE`;
       answered = answer("sam", id);
       await waitingForLocks(1);
-      purged = purgeDueAccounts({ prisma: db, clock: systemClock, files: new MemoryFileStore(), secret: "test" });
+      purged = purgeDueAccounts({ prisma: db, clock: systemClock, files: new MemoryFileStore(), secret: "test", money: leavers(false, systemClock, db) });
       await waitingForLocks(2);
     }, { timeout: 20_000 });
     expect(await Promise.all([answered, purged]), kind).toEqual([200, 1]);

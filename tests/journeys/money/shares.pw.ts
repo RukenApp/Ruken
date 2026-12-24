@@ -35,9 +35,13 @@ async function twoPeople(browser: Browser, page: Page, info: TestInfo, area: str
     },
   };
 }
-/** The maker asks Leo for 60 and 40, with the keyboard alone, and is on the ask's own page. */
+/** The maker asks Leo for 60 and 40, with the keyboard alone from the form on, and is on the ask's own page. */
 async function asks(page: Page, leo: string) {
-  await openApp(page, "/studio/money/shares");
+  await openApp(page, "/studio/money");
+  await waitForState(pageRoot(page), "ready");
+  await button(page, "Share the money").click();
+  await expect(page).toHaveURL("/studio/money/shares");
+  await waitForState(pageRoot(page), "ready");
   await checkPage(page);
   await page.getByLabel("Pixel Fern's share, in percent").fill("60");
   const address = page.getByLabel("Their Ruken address");
@@ -62,7 +66,16 @@ test("two people agree new shares and they start next month", async ({ page, bro
     await expect(asker.locator("[data-waiting] li")).toHaveText(["You (Pixel Fern)Yes", "LeoWaiting"]);
     // Leo makes no games, so there is no form for them.
     expect((await asked.goto("/studio/money/shares"))?.status()).toBe(404);
-    await openApp(asked, path);
+    // They never made a game, and the Studio's home still has the way to it.
+    await openApp(asked, "/studio");
+    await expect(asked.locator('[data-money="row"]')).toContainText("Shares wait for your answer");
+    await asked.locator('[data-money="row"]').click();
+    await waitForState(asked.locator('[data-money="page"]'), "nothing");
+    await waitForState(pageRoot(asked), "ready");
+    await checkPage(asked);
+    await asked.locator("[data-asks] a").click();
+    await expect(asked).toHaveURL(path);
+    await waitForState(pageRoot(asked), "ready");
     await expect(asked.locator("[data-people] li")).toHaveText(["Pixel Fern100% → 60%now 100%, then 60%", "You (Leo)0% → 40%now 0%, then 40%"]);
     await button(asked, "Yes, that's fine").click();
     await isAt(asked, "agreed");

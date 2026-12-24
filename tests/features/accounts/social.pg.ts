@@ -1,5 +1,6 @@
 import { expect, it } from "bun:test";
 import { beginDeletion, cancelDeletion, dueDeletions, finishDeletion } from "../../../src/features/accounts/repository.ts";
+import { leavers } from "../../../src/features/money/store/leaving.ts";
 import { startTestDatabase } from "./database.ts";
 import { countsInView } from "./counts-in-view.pg.ts";
 
@@ -59,7 +60,7 @@ it("removes activity from view during the wait, restores it on return and purges
     await beginDeletion(db, userId, null, now, due);
     expect(await countsInView(db)).toEqual(waiting);
     const [request] = await dueDeletions(db, due);
-    expect(await finishDeletion(db, request!.id, userId, due, "test", ["testorbit2"])).toBe(true);
+    expect(await finishDeletion(db, request!.id, userId, due, "test", ["testorbit2"], leavers(false, undefined, db).closeMoney)).toBe(true);
     const purged = await countsInView(db);
     expect(purged.reviews.map(r => r.id)).toEqual(["first", "second"]);
     expect(purged.talks.map(t => t.id)).toEqual([talkId]);

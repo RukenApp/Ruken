@@ -42,6 +42,8 @@
 <Story asChild name="TeamPerson owner"><TeamPerson onback={() => {}} view={{ ...sam, name: "Ava", job: "owner", shut: "owner" }} /></Story>
 <Story asChild name="TeamPerson own"><TeamPerson onback={() => {}} view={{ ...sam, name: "Ava", job: "owner", own: true, shut: "own" }} /></Story>
 <Story asChild name="TeamPerson saving a tick"><TeamPerson onback={() => {}} view={kai} sample={{ saving: "tick-money" }} /></Story>
+<Story asChild name="TeamPerson with money on"><TeamPerson onback={() => {}} view={{ ...kai, pays: true }} /></Story>
+<Story asChild name="TeamAsk money tick"><TeamPerson onback={() => {}} view={{ ...kai, pays: true, ticks: kai.ticks.map(one => one.room === "money" ? { room: "money", state: "off", by: null, at: null } : one) }} sample={{ ask: { do: "tick", tick: "money" } }} /></Story>
 <Story asChild name="TeamPerson letting back in"><TeamPerson onback={() => {}} view={{ ...kai, paused: true, pausedAt: "2026-12-20T18:00Z" }} sample={{ saving: "let-back" }} /></Story>
 <Story asChild name="TeamPerson done"><TeamPerson onback={() => {}} view={kai} sample={{ said: "Saved. It's in the record." }} /></Story>
 <Story asChild name="TeamAsk tick"><TeamPerson onback={() => {}} view={kai} sample={{ ask: { do: "tick", tick: "safety" } }} /></Story>

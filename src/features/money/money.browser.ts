@@ -1,10 +1,13 @@
 export type * from "./ports.ts";
 export type * from "./month.ts";
+export type * from "./went.ts";
 export * from "./sums.ts";
 export * from "./calendar.ts";
 export * from "./rules.ts";
 export * from "./split.ts";
 export * from "./pay-state.ts";
+export type { LastPay } from "./last-pay.ts";
+export { default as LastPayLines } from "./LastPayLines.svelte";
 export type * from "./shares.ts";
 export type { Fans } from "./fans.ts";
 export { FRESH_A_DAY, typedHandle } from "./shares.ts";

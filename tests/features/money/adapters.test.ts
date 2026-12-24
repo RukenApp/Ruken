@@ -5,6 +5,7 @@ import { toMonth } from "../../../src/features/money/calendar.ts";
 import { fakePayouts } from "../../../src/features/money/fake-payouts.ts";
 import { fakeTakings } from "../../../src/features/money/fake-takings.ts";
 import { fakeTaxForms } from "../../../src/features/money/fake-tax.ts";
+import { NoAnswer } from "../../../src/features/money/store/incoming.ts";
 import type { Payouts, Takings, TaxForms, Way } from "../../../src/features/money/ports.ts";
 import type { FakeRows } from "../../../src/features/money/store/fake-rows.ts";
 
@@ -120,12 +121,15 @@ describe("an answer from outside", () => {
     };
   };
   const down = { down: true }, NOT_KNOWN: Record<keyof ReturnType<typeof asks>, unknown> = {
-    costs: { wait: true }, disputes: down, answer: "unsure", report: down, bankForm: down, person: down, held: down, send: { unsure: true }, find: down, form: down, state: down,
+    costs: NoAnswer, disputes: down, answer: "unsure", report: down, bankForm: down, person: down, held: down, send: { unsure: true }, find: down, form: down, state: down,
   };
+
+  /** What a call answers, or what kind of error it throws. */
+  const answerOf = (ask: () => Promise<unknown>) => ask().catch((error: Error) => error.constructor);
 
   it.each([["an error", new Error("secret-token")], ["nothing", undefined], ["a page of HTML", "<html>"], ["an empty object", {}], ["a word no port has", { status: "completed", id: "one" }]])(
     "is not known when it is %s", async (_, value) => {
-      for (const [call, ask] of Object.entries(asks(value))) expect(await ask(), call).toEqual(NOT_KNOWN[call as keyof typeof NOT_KNOWN] as never);
+      for (const [call, ask] of Object.entries(asks(value))) expect(await answerOf(ask), call).toEqual(NOT_KNOWN[call as keyof typeof NOT_KNOWN] as never);
       expect(logged).toHaveBeenCalledTimes(Object.keys(NOT_KNOWN).length);
       expect(JSON.stringify(logged.mock.calls)).not.toMatch(/secret|35304/);
     });
@@ -139,13 +143,13 @@ describe("an answer from outside", () => {
     ["bankForm", { url: "http://example.test" }], ["bankForm", { url: "/studio/money/pay/test-form" }], ["bankForm", { url: "javascript:alert(1)" }], ["bankForm", { url: "" }],
     ["form", { url: "http://example.test" }], ["form", { url: "//example.test" }], ["form", { url: "/\\example.test" }], ["form", { url: "/\t/example.test" }],
   ] as const)("is not known when %s gets %j", async (call, value) => {
-    expect(await asks(value)[call]()).toEqual(NOT_KNOWN[call] as never);
+    expect(await answerOf(asks(value)[call])).toEqual(NOT_KNOWN[call] as never);
   });
 
-  it("passes on the disputes it can read, and says how many it can't", async () => {
+  it("passes on the disputes it can read, and says where one can't be", async () => {
     const one = { id: "secret-one", paymentId: "p", cents: 499, feeCents: 1500, reason: "fraud", openedAt: new Date(0), respondBy: new Date(1), state: "open" };
     const two = { ...one, id: "secret-two" }, strange = { ...one, state: "escalated" };
-    expect(await asks([one, strange, two, null]).disputes()).toEqual([one, two] as never);
+    expect(await asks([one, strange, two, null]).disputes()).toEqual([one, { unread: true }, two, { unread: true }] as never);
     expect(logged.mock.calls).toEqual([["Disputes the provider sent that can't be read: 2 of 4"]]);
     expect(await asks([strange]).disputes()).toEqual(down as never);
   });

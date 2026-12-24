@@ -19,7 +19,7 @@
   } = $props();
   const w = pickStaffWords(getWords().locale);
   const icons: Record<Room, IconName> = {
-    desk: "home", find: "search", owner: "star", child_safety: "lock", games: "check", reports: "flag", held: "image", safety: "lock", set_up: "taste",
+    desk: "home", find: "search", owner: "star", child_safety: "lock", games: "check", money: "coin", money_held: "lock", reports: "flag", held: "image", safety: "lock", set_up: "taste",
     ai: "bars", people: "you", first_week: "star", practice: "play", how: "info", record: "clock",
   };
   const rooms = $derived(view.rooms.map(({ id, href }) => ({ id, href, label: w.rooms[id], icon: icons[id],

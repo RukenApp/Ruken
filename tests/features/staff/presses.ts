@@ -12,6 +12,7 @@ import { presses as j } from "./presses/j.ts";
 import { presses as k } from "./presses/k.ts";
 import { presses as l } from "./presses/l.ts";
 import { presses as m } from "./presses/m.ts";
+import { presses as money } from "./presses/money.ts";
 import { presses as store } from "./presses/store.ts";
 
-export const presses = [...b, ...c, ...d, ...e, ...f, ...g, ...h, ...i, ...j, ...k, ...l, ...m, ...store];
+export const presses = [...b, ...c, ...d, ...e, ...f, ...g, ...h, ...i, ...j, ...k, ...l, ...m, ...money, ...store];

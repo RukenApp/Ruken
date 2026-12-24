@@ -88,6 +88,30 @@ export async function startRefund(tx: Prisma.TransactionClient, { userId, charge
 export const refundsStarted = async (db: Prisma.TransactionClient, userId: string) =>
   (await db.membershipRefundIntent.findMany({ where: { charge: { userId } }, select: { chargeId: true } })).map(({ chargeId }) => chargeId);
 
+/** Ends the days that no payment covers any more: each one was given back, or is in `lost`. Only while the person's money is held. */
+async function endUnpaidDays(tx: Prisma.TransactionClient, userId: string, at: Date, lost: readonly string[] = []) {
+  const membership = { userId, isBetaFree: false, state: { not: "ended" } } as const;
+  const last = await tx.membershipCharge.findFirst({ where: { userId, id: { notIn: [...lost] }, membershipRefunds: { none: {} }, periodEnd: { gt: at } }, orderBy: { periodEnd: "desc" }, select: { periodEnd: true } });
+  if (!last) {
+    await tx.premiumMembership.updateMany({ where: membership, data: { state: "ended", cancelAt: at } });
+    return;
+  }
+  // Another payment is for today or for days to come, so they stay a member to the last day still paid for, and never for longer
+  // than they had. The days before it starts are theirs too: ending now would lose what they paid for.
+  const until = last.periodEnd;
+  await tx.premiumMembership.updateMany({ where: { ...membership, currentPeriodEnd: { gt: until } }, data: { currentPeriodEnd: until } });
+  await tx.premiumMembership.updateMany({ where: { ...membership, cancelAt: { gt: until } }, data: { cancelAt: until } });
+}
+
+/**
+ * Ends the days that were paid for with `lost`: all of a person's payments that their card company took back. A second time changes
+ * nothing, also once they joined again. It locks the person's `User` row, so never call it under the ledger's lock.
+ */
+export const endLostDays = (userId: string, lost: readonly string[], at: Date) => prisma().$transaction(async tx => {
+  await holdMoney(tx, userId);
+  await endUnpaidDays(tx, userId, at, lost);
+});
+
 export function membershipRepository(db = prisma()) {
   return {
     async complete(input: Completed, now: Date) {
@@ -171,17 +195,7 @@ export function membershipRepository(db = prisma()) {
       for (const one of [{ ...first!, at }, ...staff(others, "refund.also")]) await appendRecord(tx, one);
       // A payment whose days are over leaves today's membership alone, and none touches one they joined again free.
       if (charge.periodEnd <= at) return;
-      const membership = { userId, isBetaFree: false, state: { not: "ended" } } as const;
-      const last = await tx.membershipCharge.findFirst({ where: { userId, membershipRefunds: { none: {} }, periodEnd: { gt: at } }, orderBy: { periodEnd: "desc" }, select: { periodEnd: true } });
-      if (!last) {
-        await tx.premiumMembership.updateMany({ where: membership, data: { state: "ended", cancelAt: at } });
-        return;
-      }
-      // Another payment is for today or for days to come, so they stay a member to the last day still paid for, and never for longer
-      // than they had. The days before it starts are theirs too: ending now would lose what they paid for.
-      const until = last.periodEnd;
-      await tx.premiumMembership.updateMany({ where: { ...membership, currentPeriodEnd: { gt: until } }, data: { currentPeriodEnd: until } });
-      await tx.premiumMembership.updateMany({ where: { ...membership, cancelAt: { gt: until } }, data: { cancelAt: until } });
+      await endUnpaidDays(tx, userId, at);
     }),
 
     /** What the fake provider knows: its payments that have not gone back, the newest first, and one of them by its own id. */

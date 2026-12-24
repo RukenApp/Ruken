@@ -45,6 +45,8 @@
   const day = $derived(payday(ask.from + "-01", locale));
   /** The shares from before aren't the ones that count now. */
   const past = $derived(begun || ask.replaced);
+  /** Money opens for whoever asked, and for whoever this ask names or gives a share. For anyone else it isn't there, so the way back is Studio. */
+  const onMoney = $derived(ask.yours || at !== "taken-back" && !ask.replaced && (!begun || !!own?.percent));
   /** What came of it, in one line that is always on the page, so a screen reader hears it change. */
   const line = $derived.by(() => {
     switch (at) {
@@ -83,10 +85,10 @@
   }
 </script>
 
-{#snippet back()}<Button wide onclick={() => visit(HOME)}>{w.studio}</Button>{/snippet}
+{#snippet back()}<Button wide onclick={() => visit(onMoney ? HOME : "/studio")}>{onMoney ? w.back : w.studio}</Button>{/snippet}
 
 <section class="studio rk-solid" data-ask={at} data-state={busy ? "busy" : problem ? "failed" : "ready"}>
-  <a href={resolve(HOME)}><Icon name="back" />{w.studio}</a>
+  <a href={resolve(onMoney ? HOME : "/studio")}><Icon name="back" />{onMoney ? w.back : w.studio}</a>
   <div class="group">
     <h1 bind:this={heading} tabindex="-1">{at === "agreed" ? shares.title : ask.yours ? shares.edit.title : answer.title(asker)}</h1>
     {#if !ask.yours && ask.handle}<p class="hint">{"@" + ask.handle}</p>{/if}

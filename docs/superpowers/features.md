@@ -812,8 +812,21 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/money/shares.pw.ts` › `one no keeps the old shares`
 - `tests/journeys/money/split.pw.ts` › `anyone sees shares and no amounts`
 - The public split page, `/@…/money`, at the four layouts, with ten people with long names and with someone whose name isn't shown: the stories of `Pages/How a studio's money is shared`, checked by `tests/stories/split-page.pw.ts` and the catalogue. Who may open it, and the whole of what its data holds: `tests/features/money/split-page.pg.ts`. Whose names it shows: `tests/features/money/shares.pg.ts`.
-- The form in every state at the four layouts with one main button, and the two parts that Money places, `ShareAsks` and `SharesCard`: the stories of `Studio/Who gets a share`, checked by `tests/stories/studio-shares.pw.ts` and the catalogue. No page places the two parts until F1's Money page is joined.
+- The form in every state at the four layouts with one main button, and the two parts that Money places, `ShareAsks` and `SharesCard`: the stories of `Studio/Who gets a share`, checked by `tests/stories/studio-shares.pw.ts` and the catalogue. Where Money places the two parts: `tests/stories/studio-money.pw.ts`.
 - Who may ask, what is wrong with an ask, a changed ask that takes the old one's place, an ask that ends when someone in it closes their account, and what each person sees of it: `tests/features/money/shares.pg.ts` and `tests/features/money/shares-routes.pg.ts`. The first also holds that someone new isn't asked again for 7 days after a no and someone who shares not before the next day, that someone who doesn't answer is asked once a day, that a maker asks at most 5 new people a day, that only a friend or a sharer asks someone under 18, that a block ends an ask, that `Ask again` keeps to the rules of a new ask, and that a name stays off the page after an 18th birthday until that person says yes to it. That blocking someone does so from their page, and that the block stands when the ask can't be ended: `tests/features/people/limits.pg.ts`. The origin, the sign-in and the shape of a press: `tests/features/money/shares-routes.test.ts`.
+
+### F1. Money
+
+- `tests/journeys/money/money.pw.ts` › `a maker sees what they earned and when it's paid`
+- `tests/journeys/money/money.pw.ts` › `someone who shares a studio's money sees the studio's and only their own pay`
+- `tests/journeys/money/money.pw.ts` › `a statement adds up and saves as a file`
+- `tests/journeys/money/money.pw.ts` › `a maker with nothing yet sees no money, and can add a bank or share already`
+- `tests/journeys/site/money-budget.pw.ts` › `Money's script stays within its limit over the Studio's home`
+- Who gets in, what each of them reads to the cent, the two words that are all anyone is told of someone else's pay, someone only an ask names, a late statement, a paused payday and the last pay: `tests/features/money/money-page.pg.ts`. The same file has who may read one statement, and what of the others in it.
+- A statement's lines when they are opened, a fix, a month below zero, two games, and a file that didn't save, at the four layouts: the stories of `Studio/Statement`, checked by `tests/stories/studio-statement.pw.ts` and the catalogue.
+- What is in the file, to the cent, and no cell that a spreadsheet would run: `tests/features/studio/statement-file.test.ts`.
+- Every state of the page and of a pay at the four layouts, that no day is promised while something is in the way or to someone under 18, and no bank offered before there is a page for it: the stories of `Studio/Money`, checked by `tests/stories/studio-money.pw.ts` and the catalogue.
+- While nobody can be paid, `/studio/money`, a statement and its file answer `404` to everyone: `tests/features/money/money-routes.test.ts`.
 
 ### G. Bring a fan
 

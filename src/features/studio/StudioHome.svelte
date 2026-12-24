@@ -2,11 +2,16 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
   import Button from "../../lib/ui/Button.svelte";
+  import Icon from "../../lib/ui/Icon.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import "./studio.css";
 
-  let { visit = (path: string) => location.assign(path), count, name, inboxCount = 0 }: { inboxCount?: number; visit?: (path: string) => void; count: number | null; name?: string } = $props();
+  let { visit = (path: string) => location.assign(path), count, name, inboxCount = 0, money }: {
+    inboxCount?: number; visit?: (path: string) => void; count: number | null; name?: string;
+    /** The way to Money and what is under it, already written. None for someone it doesn't open for. */
+    money?: { title: string; line: string } | null;
+  } = $props();
   const { studio: w, inbox } = pickMakerWords(getWords().locale);
 </script>
 
@@ -24,4 +29,9 @@
       <a href={resolve("/make")}>{w.games}</a>
     </div>
   </div>
+  {#if money}
+    <a class="panel tile" href={resolve("/studio/money")} data-money="row">
+      <Icon name="coin" /><span class="group"><b>{money.title}</b><span class="hint">{money.line}</span></span><Icon name="next" size="small" />
+    </a>
+  {/if}
 </section>

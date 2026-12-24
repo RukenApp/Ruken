@@ -21,20 +21,26 @@ const fans = (n: number) => some(n, "fan", "fans");
 
 export const words = {
   locale: "en",
+  /** What every amount is in, as Intl calls it. The same in every language. */
+  currency: "USD",
   title: "Money", back: "Back to Money", studio: "Back to Studio", connection, retry, failed: "Your money didn't load", loading: "Loading",
   limited: "You've done that a lot. Wait a little, then try again.", missing: "This isn't here.",
   page: {
-    line: (least: string) => `Statements are final on the 10th. We pay on the 15th, once you're owed ${least}. Only you and people with a share see this.`,
+    line: (least: string) => `Statements are final on the 10th. We pay on the 15th, once you're owed ${least}. Only you, people with a share and Ruken's money staff see this.`,
+    // For someone under 18, whom nobody pays yet, so it promises no payday.
+    young: "Statements are final on the 10th. Only you, people with a share and Ruken's money staff see this.",
     // While nobody can pay or be paid. Nothing here speaks of a bank, a wallet or a tax form, because none can be added.
-    off: (least: string) => `${nobodyPays} From launch, statements are final on the 10th, and we pay on the 15th, once you're owed ${least}. Only you and people with a share see this.`,
+    off: (least: string) => `${nobodyPays} From launch, statements are final on the 10th, and we pay on the 15th, once you're owed ${least}. Only you, people with a share and Ruken's money staff see this.`,
     // While payouts are off, `pay.off` says it instead.
     none: "No money yet", noneLine: showsHere, noneBank: "Add a bank now, so it's ready.",
     paused: "Payday is paused. Your money is safe.",
     late: (month: string) => `${month}'s statement is late. Your money is safe, and we'll tell you when it's final.`,
     moved: (day: string) => `Banks are closed on the 15th, so we pay on ${day}.`,
     // The three tiles.
-    coming: (day: string) => `Coming on ${day}`, paid: (day: string) => `Paid on ${day}`, waiting: "Waiting",
+    coming: (day: string) => `Coming on ${day}`, paid: (day: string) => `Paid on ${day}`, waiting: "Waiting", sent: "On its way",
     soFar: (month: string) => `${month} so far`, final: (day: string) => `Final on ${day}`, poolLater: "The makers' pool is added on the 10th.",
+    // Once a 10th has passed and its month still isn't final.
+    poolLate: "The makers' pool is added when a month's statement is final.",
     year: (studio: string) => `${studio} this year`, upTo: (month: string) => `Up to ${month}`,
     open: (studio: string) => `Anyone can see how ${studio}'s money is shared, but never how much.`, openGo: "See that page",
     // While the maker is under 18.
@@ -76,9 +82,12 @@ export const words = {
     // Nothing worked before the 10th, so this payday pays them nothing. `small` is the title for someone owed less than we pay out.
     "next-time": {
       title: (next: string) => `You're paid on ${next}`, small: (next: string) => `Your next payday is ${next}`,
+      // While payday is paused or a statement is late, so no day is sure.
+      unsure: "Your money waits",
       line: (day: string) => `Your bank or wallet came too late for ${day}. Your money is safe.`,
     },
     small: { title: (least: string) => `Paid once you're owed ${least}`, line: (amount: string) => `You're owed ${amount} so far. It waits here until then.` },
+    "pay-no": { title: "Coinflow said no to your pay twice", line: "Your money is safe with us. We ask Coinflow why, and we try again on the next payday." },
     ready: { title: (day: string) => `Coming on ${day}`, line: "You don't have to do anything." },
   },
   /** All that others in a split are told about someone. Why, when it isn't a missing bank or wallet, is nobody else's to know. */
@@ -91,10 +100,12 @@ export const words = {
     fake: (amount: string) => `We looked, and the plays weren't real. ${amount} went back to the makers' pool.`,
   },
   statements: {
-    title: "Statements", none: "No statements yet", older: "Older months", open: "Open", openOne: (month: string) => `Open ${month}`,
-    final: (month: string) => `${month} · final`, paid: (month: string, day: string) => `${month} · paid ${day}`, waits: (month: string) => `${month} · your share waits`,
+    title: "Statements", none: "No statements yet", older: "Older months", open: "Open", openOne: (month: string) => `Open ${month}`, openOf: (month: string, studio: string) => `Open ${month} of ${studio}`,
+    final: (month: string) => `${month} · final`, paid: (month: string, day: string) => `${month} · paid ${day}`, waits: (month: string) => `${month} · your share waits`, part: (month: string) => `${month} · part of your share waits`,
   },
   statement: {
+    /** The browser's title for one. */
+    tab: (month: string, studio: string) => `${month} · ${studio}`,
     final: (day: string) => `Final on ${day}.`, coming: (day: string) => `Coming on ${day}.`, paid: (day: string) => `Paid on ${day}.`,
     made: (studio: string) => `What ${studio} made`, total: (studio: string) => `${studio}'s money`, shared: "Shared out",
     /** The keys are the first part of a line's key. */
@@ -112,12 +123,12 @@ export const words = {
       "fan-back": "Your part of that payment goes back too.", dispute: "The person who paid asked their bank for the money back, and got it. Your part goes back too.",
       "dispute-back": "The bank changed its answer, so your part is yours again.",
     },
-    person: (name: string, percent: string) => `${name} · ${percent}`, you: (name: string) => `You (${name})`, left: "Someone who left",
+    person: (name: string, percent: string) => `${name} · ${percent}`, you: (name: string) => `You (${name})`, left: "Someone who left", waits: "your share waits", part: "part of your share waits",
     toBank: (end: string) => `cash to your bank, ending ${end}`, toWallet: (end: string) => `USDC to your wallet, ending ${end}`,
     paidBank: (end: string) => `paid to your bank, ending ${end}`, paidWallet: (end: string) => `paid to your wallet, ending ${end}`,
     below: "This month is below zero, so it comes off what comes in later. Nobody has to send us money.",
     failed: "This statement didn't load",
-    save: "Save as a file", saved: "Saved to your files.", saveFailed: didntSave,
+    save: "Save as a file", saving: "Saving", saveFailed: didntSave,
     file: { name: (month: string) => `ruken-money-${month}.csv`, columns: { line: "Line", game: "Game", amount: "US dollars", why: "Why" } },
   },
   // A question about one line, or about held money.
@@ -290,12 +301,22 @@ export const words = {
     agreed: "Everyone said yes to the new shares", agreedLine: (studio: string, day: string) => `${studio} · from ${day}`,
     answer: "Ruken answered your money question", about: (month: string, line: string) => `${month} statement · ${line}`,
   },
-  /** On the delete card, for someone who is owed money or earned some this month. Never while nobody can be paid. `cant` stands alone, in
-   *  place of every line that promises a pay: for an account on hold, a check that failed or never happened, or a tax form that isn't done. */
+  /** On the delete card, for someone who is owed money or has earned some that isn't final. Never while nobody can be paid.
+   *  `money` and `cant` promise no pay: for an account on hold, held money, a debt, and a check that failed. */
   leaving: {
-    owed: (amount: string) => `We owe you ${amount}. We pay it first, then delete your account.`, earned: "You earned money this month. We pay it first, then delete your account.",
-    after: "Your account goes away after your last pay.", noWay: "Add a way to be paid first, or we can't pay you.", add: "Add a way to be paid",
+    owed: (amount: string) => `We owe you ${amount}. We pay it first, then delete your account.`, earned: "You earned money we haven't paid yet. We pay it first, then delete your account.",
+    after: (day: string) => `You can change your mind before ${day}. After that, your saves, reviews and anything you bought are gone for good.`, noWay: "Add a way to be paid first, or we can't pay you.", add: "Add a way to be paid",
     ifNo: "If your bank says no after that, we can't pay you.", ifWalletNo: "If your wallet's address is wrong, we can't pay you.",
+    taxFirst: "Do your tax form first, or we can't pay you.", tax: "Open the tax form",
+    yoursFirst: "Say your wallet is yours first, or we can't pay you.", yours: "Look at your wallet",
+    checkFirst: "Coinflow has to check who you are first, or we can't pay you.", check: "Open Coinflow's form",
+    // Once they have asked, only an account they keep can do any of the four.
+    keepFirst: "To do that, keep your account.",
+    checking: "Coinflow is checking who you are. If the check passes, we pay you first, then delete your account.",
+    wait: (days: number) => `Paying you can take up to ${days} more days.`,
+    // For someone who is promised no pay, whose account still stays a while: for the people who share, for money we look at, or for a last pay that is on its way.
+    late: (days: number) => `Deleting your account can take up to ${days} more days.`,
+    money: "There's money here that we haven't paid you.",
     cant: "We can't pay you right now. If you delete your account, you may not get this money.",
     young: "We can't pay you before you're 18. If you delete your account, we can't pay you later.",
     sharers: "People who share your studio's money stop earning from it then too.",

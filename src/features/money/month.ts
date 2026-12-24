@@ -1,7 +1,9 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { chicagoDayOf } from "../../lib/clock.ts";
-import type { Month } from "./calendar.ts";
+import type { Day, Month } from "./calendar.ts";
+import type { PayState } from "./pay-state.ts";
 import { RULES, rulesFor, type Rules } from "./rules.ts";
+import type { SharesOnMoney } from "./shares.ts";
 import type { Share } from "./split.ts";
 import { partOf, shareOut } from "./sums.ts";
 
@@ -204,6 +206,80 @@ export interface StatementDocument {
   cents: number;
   people: (Share & { cents: number })[];
   rates: Pick<Rules, "number" | "extraPercent" | "poolPercent" | "fanPercent">[];
+}
+
+/** A bank or a wallet, by its end. */
+export interface WayEnd { kind: "bank" | "usdc"; last4: string }
+/** All that the others in a split are told of what is in the way of someone's pay. */
+export type Waits = "no-way" | "waits" | null;
+
+/** What someone is paid, as only they see it. */
+export interface OwnPay {
+  state: PayState;
+  /** From final months. Below zero when they owe it back. */
+  cents: number;
+  way: WayEnd | null;
+  /** The day it comes. Null while something is in the way of that. */
+  coming: Day | null;
+  /** The payday that comes next, and the one after it, or null while none can be promised. Nobody under 18 is given either. */
+  days: { next: Day; after: Day | null } | null;
+  /** The last pay that left, while nothing newer is owed. `on` is the day it arrived, or the payday it is on its way for, while that isn't over. None while nobody knows whether it went. */
+  last: { cents: number; on: Day | null; arrived: boolean; way: WayEnd | null } | null;
+  /** The payday their bank or wallet said no to, or else the day that we were told. */
+  refusedOn: Day | null;
+  /** The only way they ever saved, that they were never checked, and that a tax form was sent and has to be put right, or is done. */
+  onlyWay: boolean;
+  unchecked: boolean;
+  fixTax: boolean;
+  taxDone: boolean;
+  /** Theirs of what is held while a person looks. */
+  held: { id: string; cents: number; says: string }[];
+}
+
+/** One studio's money, for its maker and whoever shares it. It holds nobody's id. */
+export interface StudioMoney {
+  name: string | null;
+  yours: boolean;
+  /** Months that aren't final, the newest first: extras and fans, without the pool. `final` is the day its statement is due, once that has passed null. */
+  open: { month: Month; cents: number; final: Day | null }[];
+  /** All of this year's statements together, when the reader may see every one of them. */
+  year: { cents: number; upTo: Month } | null;
+  statements: { id: string; month: Month; cents: number; /** `part`: some of it is held, or was let go and hasn't gone out. */ mine: "paid" | "waits" | "part" | "final"; paidOn: Day | null }[];
+  /** None for someone who shares it no more. */
+  shares: SharesOnMoney["studios"][number] | null;
+  /** One for each of the people in `shares`, in their order. Null too for someone an open ask would add. */
+  waits: Waits[];
+}
+
+/** What Money shows one person. */
+export interface MoneyPage {
+  /** Asks of others that name them. For someone with nothing else here, this is the whole page. */
+  asks: SharesOnMoney["asks"];
+  studios: StudioMoney[];
+  /** None for someone only an ask names. */
+  pay: OwnPay | null;
+  under18: boolean;
+  leastCents: number;
+  /** Staff paused payday. */
+  paused: boolean;
+  /** The oldest month whose statement should have been final by now: of these studios, or else any that their pay waits for. */
+  late: Month | null;
+}
+
+/** One studio's month as one of those who share it reads it. */
+export interface StatementPage {
+  id: string;
+  month: Month;
+  studio: string | null;
+  finalOn: Day | null;
+  /** The reader's own part: the day it came, or comes. None while something is in the way, or there is nothing to pay. */
+  paid: Day | null;
+  coming: Day | null;
+  /** `game` is the game's name, on the lines one made. `percents` is what Ruken kept of that game's sales, on its line. More than one only when the rates changed. */
+  lines: (MoneyLine<number> & { game?: string; percents?: number[] })[];
+  cents: number;
+  /** `way` and `mine` are only the reader's own. `waits`: something is in the way of their pay. `part`: some of their part is held, or was let go and hasn't gone out. */
+  people: { name: string | null; you: boolean; percent: number; cents: number; way: WayEnd | null; mine: "waits" | "part" | null; waits: Waits }[];
 }
 
 function plain(cents: bigint): number {

@@ -1,9 +1,12 @@
-import { chicagoDayOf, systemClock } from "../../lib/clock.ts";
+import { chicagoDayOf, systemClock, type Clock } from "../../lib/clock.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { accountsOf } from "../accounts/accounts.ts";
 import { payoutsOf, taxFormsOf } from "./adapters.ts";
 import { addMonths, monthOf, paydayOf, waysFixedAt, type Day } from "./calendar.ts";
-import { addBank, addWallet, checksOf, confirmWay, isYoung, keepChecks, keepTaxPlace, keepTestForm, useAgain, wayLimiter, type KeptWay, type Payer } from "./store/ways.ts";
+import { within } from "./daily.ts";
+import type { Down, Payouts, TaxForms } from "./ports.ts";
+import type { ToAsk } from "./store/payday.ts";
+import { addBank, addWallet, checksOf, confirmWay, isYoung, keepChecks, keepChecksFor, keepTaxPlace, keepTestForm, useAgain, wayLimiter, type KeptWay, type Payer } from "./store/ways.ts";
 import { isWallet } from "./wallet-address.ts";
 
 // How a person says where their money goes (section 6.3): is it you, then a bank on the provider's own form or a wallet they
@@ -121,4 +124,31 @@ export function payWays(root: AppRoot, clock = systemClock, payouts = payoutsOf(
       return { outcome: await keepTestForm(who, form, clock) === "gone" ? "gone" as const : "saved" as const };
     },
   };
+}
+
+const AT_ONCE = 5, ASKING_MS = 40_000, down = (): Down => ({ down: true });
+/**
+ * Asks again how people's ID checks and tax forms stand, and answers about how many nothing new is known. Either can change hours after its form, and
+ * nothing tells Ruken. Someone who can't be asked about, or whose answer can't be kept, keeps what was said last, so they hold up nobody
+ * else's pay. Nobody new is asked about after 40 seconds, because a person is waiting for this.
+ */
+export async function askAgain(people: readonly ToAsk[], clock: Clock, payouts: Payouts, taxForms: TaxForms): Promise<number> {
+  const until = clock.epochMs() + ASKING_MS, waiting = [...people];
+  let missed = 0, written = Promise.resolve(true);
+  async function ask({ userId, check, tax }: ToAsk) {
+    const askedAt = new Date(clock.epochMs());
+    const [known, form] = await Promise.all([check ? within(payouts.person(userId)).catch(down) : down(), tax ? within(taxForms.state(userId)).catch(down) : down()]);
+    const heard = !(check && "down" in known || tax && "down" in form);
+    // A request has one connection, so what the five hear is written one after another.
+    written = written.then(() => keepChecksFor(userId, { check: "down" in known ? null : known.check, tax: "down" in form ? null : form.state, askedAt }, clock)).then(() => heard, () => {
+      console.error("What was said about someone before a payday was not kept");
+      return false;
+    });
+    if (!await written) missed++;
+  }
+  // Each of the five takes the next one, so someone nobody answers about keeps only one of them waiting.
+  await Promise.all(Array.from({ length: AT_ONCE }, async () => {
+    while (waiting.length && clock.epochMs() < until) await ask(waiting.shift()!);
+  }));
+  return waiting.length + missed;
 }

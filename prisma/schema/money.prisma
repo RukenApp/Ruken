@@ -727,8 +727,8 @@ model Payout {
   @@index([state, sendingAt])
 }
 
-/// One question to the provider about a payout, written before it is asked and again with its answer, or an answer two people
-/// entered. Added, never changed or deleted.
+/// One question to the provider about a payout, or an answer two people entered. A send is written before it is asked and again with its
+/// answer, and a look only with its answer. Each row of a payout is later than the one before it. Added, never changed or deleted.
 model PayoutCall {
   id       String         @id @default(cuid(2))
   payoutId String

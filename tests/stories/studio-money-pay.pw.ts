@@ -10,7 +10,7 @@ const stories = Object.values(entries).filter(entry => entry.title === "Studio/H
 const WALLET = "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed";
 /** The main button of each story. One where only a form is open has none, nor has one where someone under 18 can only wait, nor a tax form that is done. */
 const MAIN: Record<string, string> = {
-  "paid to a bank": "Save", "paid to a bank, with the amount": "Save", "paid to a wallet, with a payday that is set": "Save", "paid, picking the other one": "Save", "paid, picking a wallet with none added": "Add a wallet",
+  "paid to a bank": "Save", "paid to a bank, a large amount": "Save", "paid to a bank, with no day that is sure": "Save", "paid to a wallet, with a payday that is set": "Save", "paid, picking the other one": "Save", "paid, picking a wallet with none added": "Add a wallet",
   "paid, nothing added yet": "Add a bank", "paid, the bank said no": "Try this bank again", "paid, the wallet said no": "Try this wallet again", "paid, is this wallet yours": "Yes, that's mine", "paid, is their first wallet theirs": "Yes, that's mine",
   "paid, picking the bank while a wallet is asked about": "Save", "paid, under 18 with a wallet": "Save", "paid, signed out": "Sign in",
   "paid, never checked": "Open the form", "paid, being checked": "Save", "paid, the check failed": "Try again", "paid, the check can't be asked about yet": "Try again", "paid, no tax form yet": "Fill it in", "paid, the tax form needs fixing": "Fix it", "paid, it didn't save": "Try again", "paid, saved": "Save",
@@ -55,6 +55,15 @@ for (const story of stories)
       await checkAxe(page);
     }
   });
+
+test("names the next pay's day only with its amount, as Money does", async ({ page }) => {
+  await open(page, "paid to a bank");
+  await expect(page.locator(".studio")).toContainText(/Your next pay\s*January 15\s*\$353\.04 in your bank/);
+  await open(page, "paid to a bank, with no day that is sure");
+  await expect(page.locator(".studio")).toContainText("Cash to your bank, ending 4410");
+  await expect(page.locator(".studio")).not.toContainText(/Your next pay|January/);
+  await expect(button(page, "Change the bank")).toBeVisible();
+});
 
 test("shows a wallet whole at every size, before it is saved and when staff ask about it", async ({ page }) => {
   for (const name of ["add, the wallet a second time", "paid, is this wallet yours"]) for (const { viewport } of Object.values(LAYOUTS)) {

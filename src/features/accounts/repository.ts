@@ -18,6 +18,7 @@ import { RESERVED_HANDLES, validHandle, suggestHandles } from "./handle.ts";
 import { DAYS_OFF, daysAfter, fadesAfter, nextStep, saidReason, strikeState, type Step, type StrikeReason } from "./standing.ts";
 
 export type AccountDatabase = PrismaClient;
+export type AccountTx = Prisma.TransactionClient;
 export const database = prisma;
 export const authAdapter = (db: AccountDatabase) => prismaAdapter(db, { provider: "postgresql" });
 
@@ -972,6 +973,17 @@ export async function leaveGames(tx: Prisma.TransactionClient, userId: string) {
   };
 }
 
+/**
+ * Takes every extra of a maker who is leaving out of the store. One that waits for staff goes back to a draft, so nobody can let it in
+ * afterwards. Buyers keep what they bought, and a payment that has begun may still land.
+ */
+export async function stopSelling(tx: Prisma.TransactionClient, makerUserId: string, offAt: Date) {
+  await tx.$queryRaw`SELECT id FROM "Game" WHERE "makerUserId" = ${makerUserId} ORDER BY id FOR UPDATE`;
+  const theirs = { game: { makerUserId } };
+  await tx.extraDraft.updateMany({ where: { ...theirs, state: "waiting" }, data: { state: "draft" } });
+  await tx.gameExtra.updateMany({ where: { ...theirs, offAt: null }, data: { offAt } });
+}
+
 const keyed = { select: { key: true } };
 const pictured = {
   id: true, bannerKey: true, heldBannerKey: true, clips: keyed, heldClips: keyed, pictures: keyed, heldPictures: keyed,
@@ -1022,8 +1034,17 @@ export async function accountFiles(prisma: AccountDatabase, userId: string) {
   };
 }
 
-/** `cleared` is the removed games `leaveGames` answered, whose files are gone. It throws, and keeps nothing, if another game is off Ruken by now. */
-export function finishDeletion(prisma: AccountDatabase, id: string, userId: string, now: Date, secret: string, cleared: readonly string[] = []) {
+/** Someone's money moved after the purge first asked about it. */
+class MoneyMoved extends Error {}
+
+/**
+ * `cleared` is the removed games `leaveGames` answered, whose files are gone. It throws, and keeps nothing, if another game is off Ruken by now.
+ * It answers false, and keeps nothing either, if `closeMoney` says they have to wait for money after all.
+ */
+export function finishDeletion(
+  prisma: AccountDatabase, id: string, userId: string, now: Date, secret: string, cleared: readonly string[],
+  closeMoney: (tx: AccountTx, userId: string) => Promise<boolean>,
+) {
   const removed = removedGames(userId);
   return prisma.$transaction(async (tx) => {
     const claimed = await tx.deletionRequest.updateMany({
@@ -1032,7 +1053,12 @@ export function finishDeletion(prisma: AccountDatabase, id: string, userId: stri
     });
     if (claimed.count === 0) return false;
     // A ban locks the account and then ends its sessions, which this ends too. So the account comes first here as well.
+    // It has to stay FOR NO KEY UPDATE. An ask for shares holds the ledger, and a last yes holds the ask, while each adds a row that names
+    // this person. FOR UPDATE would make that row wait for this purge, while the purge waits for the ledger or the ask: a deadlock.
     await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;
+    // Whoever posts money holds the ledger and then names people and games. So its lock comes before every other here but the account's.
+    // This also has to come before the account's email and phone change. They are unique, so changing them locks the row as FOR UPDATE does.
+    if (!await closeMoney(tx, userId)) throw new MoneyMoved();
     // Every change to a page's pictures and links locks the page before its checks. Keep that order here.
     await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
 
@@ -1136,7 +1162,7 @@ export function finishDeletion(prisma: AccountDatabase, id: string, userId: stri
     const theirs = { game: { makerUserId: userId } };
     await tx.extraDraft.deleteMany({ where: theirs });
     await tx.achievementDraft.deleteMany({ where: theirs });
-    await tx.gameExtra.updateMany({ where: { ...theirs, offAt: null }, data: { offAt: now } });
+    await stopSelling(tx, userId, now);
     await tx.gameSignal.updateMany({ where: theirs, data: { stopped: true } });
     await takeGamesOff(tx, userId);
     await forgetCodes(tx, { userId, email, phoneNumber }, secret);
@@ -1160,6 +1186,10 @@ export function finishDeletion(prisma: AccountDatabase, id: string, userId: stri
       },
     });
     return true;
+    // A month that goes final holds the ledger for a while.
+  }, { maxWait: 10_000, timeout: 60_000 }).catch((error: unknown) => {
+    if (error instanceof MoneyMoved) return false;
+    throw error;
   });
 }
 

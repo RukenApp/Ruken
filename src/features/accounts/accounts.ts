@@ -8,7 +8,7 @@ import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { bannedPhoneKey } from "../../lib/server/keys.ts";
 import { isMadeUpNumber } from "../../lib/server/text.ts";
 import { birthdayOf, database, repository, standingRows } from "./repository.ts";
-import { DELETION_WAIT_DAYS, requestDeletion, restoreOnSignIn, purgeDueAccounts } from "./deletion.ts";
+import { DELETION_WAIT_DAYS, requestDeletion, restoreOnSignIn, purgeDueAccounts, type LeaverMoney } from "./deletion.ts";
 import { createAuth, sessionInfo, CLIENT_IP_HEADER, SIGNED_IN_HEADER } from "./auth.ts";
 import type { CodeWent } from "./changed-hands.ts";
 import { cookiePolicy } from "./cookies.ts";
@@ -23,7 +23,7 @@ import { makeAccount, removeHalfMadeAccount } from "./sign-up-account.ts";
 import * as computers from "./computer-keys.ts";
 
 export * from "./accounts.browser.ts";
-export { closable, closeForGood, heldAt, lockComputers, staffRolesOf, undoHold, undoStrike, type StandingRefusal } from "./repository.ts";
+export { closable, closeForGood, heldAt, lockComputers, staffRolesOf, startPurge, stopSelling, undoHold, undoStrike, type StandingRefusal } from "./repository.ts";
 export * from "./cookies.ts";
 export * from "./forward.ts";
 export { PUBLIC_AUTH_PATHS, CLIENT_IP_HEADER, PUBLIC_ROUTE_HEADER } from "./auth.ts";
@@ -177,9 +177,9 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
       !production && rows.complete(result, userId),
     requestDeletion: (userId: string, keepSessionId: string | null) => requestDeletion(deps, userId, keepSessionId),
     restoreOnSignIn: (userId: string) => restoreOnSignIn(db, clock, userId),
-    purge() {
+    purge(money: LeaverMoney) {
       if (!secret) throw new Error("Authentication unavailable");
-      return purgeDueAccounts({ ...deps, secret, files: root.files });
+      return purgeDueAccounts({ ...deps, secret, files: root.files, money });
     },
     startSignIn: (input: Parameters<typeof computers.startSignIn>[1]) => computers.startSignIn(deps, input),
     lookAtSignIn: (code: string, address: string) => computers.lookAtSignIn(deps, code, address),

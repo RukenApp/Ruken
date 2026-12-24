@@ -30,7 +30,7 @@ async function split(studioUserId: string, shares: Record<string, number>) {
 }
 
 it.each<[string, () => Promise<unknown>]>([
-  ["a payment of theirs", () => db.billingCustomer.create({ data: { userId: "one", provider: "fake" } })],
+  ["a payment of theirs", () => db.billingCustomer.create({ data: { userId: "one", provider: "fake", providerCustomerId: "fake-one" } })],
   ["what they are owed in the books", () => db.journalEntry.create({ data: { idempotencyKey: "owed", period, kind: "release", linesHash: "h", lines: { create: [
     { account: "maker:one:payable", makerUserId: "one", amount: -4200n }, { account: "platform:costs", amount: 4200n }] } } })],
   ["a sale that isn't on a statement yet", async () => db.moneyIn.create({ data: { kind: "extra", sourceId: "sale", paymentId: "pay", gameId: await books.game("one"), makerUserId: "one", period,
