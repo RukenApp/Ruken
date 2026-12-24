@@ -1130,7 +1130,9 @@ describe("the store, the kit, the money and creators", () => {
     });
 
     /** The functions that find posts for nobody who looks at them, as `path name`, and why. A unit that writes one adds it here. */
-    const FOR_NOBODY: Record<string, string> = {};
+    const FOR_NOBODY: Record<string, string> = {
+      "src/features/creators/store/posts.ts takesFile": "an upload, of the person's own post, which answers a number and nothing of the post",
+    };
     const POSTS = ["creatorPost", "fanClip", "liveStream", "post"];
     /** Whether the function round this hands `canSee()` whom it was told of, and uses what that answers. One for staff is told of nobody, and says so. */
     function asksWho(node: ts.Node): boolean {
