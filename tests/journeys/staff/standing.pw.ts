@@ -277,6 +277,36 @@ test("a card left open shows what someone else did, and the next press is about 
   } finally { await finish(); }
 });
 
+test("a press holds while the line about the last one arrives", async ({ page }, info) => {
+  const { member, finish } = await decider(page, info, "868", "lead");
+  const suspending = page.getByRole("dialog", { name: "Suspend Robin?" }), lift = call(page).getByRole("button", { name: "Lift it" });
+  // Its tile, because a button shrinks a little while it is held.
+  const inPage = () => call(page).evaluate(tile => Math.round(tile.getBoundingClientRect().top + scrollY));
+  let arrive = () => {};
+  const pressed = new Promise<void>(done => { arrive = done; });
+  try {
+    await page.route("**/happened", async route => { await pressed; await route.continue(); });
+    await openApp(page, "/staff/accounts/" + member);
+    await call(page).getByRole("button", { name: "Suspend" }).click();
+    await suspending.getByRole("radio", { name: "Mean or hateful" }).click();
+    await suspending.getByRole("button", { name: "Suspend" }).click();
+    await waitForState(call(page), "done");
+    await lift.scrollIntoViewIfNeeded();
+    const before = await inPage(), at = (await lift.boundingBox())!;
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+    await page.mouse.down();
+    arrive();
+    await expect(page.locator(".tile", { hasText: "What happened" })).toContainText("suspended Robin");
+    // Some browsers scroll a moved button back, a moment too late for a finger that is just coming up.
+    expect(await inPage()).toBe(before);
+    await page.mouse.up();
+    await expect(page.getByRole("dialog", { name: "Lift this suspension?" })).toBeVisible();
+  } finally {
+    arrive();
+    await finish();
+  }
+});
+
 test("a hold is lifted", async ({ page }, info) => {
   const { db, member, theirs, finish } = await decider(page, info, "860", "lead");
   try {

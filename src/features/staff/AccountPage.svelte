@@ -110,12 +110,6 @@
       </div>
     {/if}
   </Tile>
-  <Tile title={w.happened}>
-    {#if happened.length}
-      <div>{#each happened as { id, title, at } (id)}<Row {title} line={waited(at, view.now, locale)} />{/each}</div>
-    {:else}<p>{view.everyones ? w.nothing : w.ownNothing}</p>{/if}
-    {#if !view.everyones}<p class="hint">{words.record.own} {words.record.who}</p>{/if}
-  </Tile>
   {#snippet side()}
     <WhyGate id={view.id} own={view.own} law={view.law} bought={view.extras !== null} now={view.now} sample={why} {blocked} bind:asking={whying} />
     <PutUpPictures at={{ room: "find", account: view.id }} name={view.name} pictures={view.pictures} owner={view.owner} sample={lock} {blocked} bind:asking={locking} />
@@ -123,6 +117,15 @@
     {#if payments.waits}<AskCard ask={payments.waits} now={view.now} sample={standing.ask ? undefined : answer} {blocked} bind:asking={paying} onanswered={answered} />{/if}
     <StaffNote id={view.id} own={view.own} notes={view.notes} older={view.olderNotes} now={view.now} sample={note} {blocked} bind:asking={noting} onadded={reread} />
     <AccountCall {view} bind:standing sample={call} {blocked} bind:asking={calling} />
+  {/snippet}
+  <!-- A line about a press comes a moment after it. Under the buttons on a phone, it moves none of them under a finger. -->
+  {#snippet after()}
+    <Tile title={w.happened}>
+      {#if happened.length}
+        <div>{#each happened as { id, title, at } (id)}<Row {title} line={waited(at, view.now, locale)} />{/each}</div>
+      {:else}<p>{view.everyones ? w.nothing : w.ownNothing}</p>{/if}
+      {#if !view.everyones}<p class="hint">{words.record.own} {words.record.who}</p>{/if}
+    </Tile>
   {/snippet}
 </StaffPage>
 {#if said}<Toast message={said} ongone={() => said = ""} />{/if}
