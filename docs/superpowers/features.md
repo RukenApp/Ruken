@@ -968,6 +968,13 @@ These have no journey on purpose, because each would change the books that every
 - Who counts, one answer for each five-minute mark, and what the count costs: `tests/features/play/playing-now.pg.ts`. Which clips have a number: `tests/features/feed/service.test.ts` and `tests/features/feed/repository.pg.ts`.
 - The mark beside a long name, in thousands and with the playtest mark, and the maker's switch in each state, at the four layouts: the stories `Playing now` and `live playing now`, checked by `tests/stories/playing-now.pw.ts` and the catalogue.
 
+### B4. Posts in the feed: server
+
+- Shut in production with the gates `uploads` and `streams`: a page says nothing of posts, and `GET /api/feed/posts` answers `404`. No screen shows them before B7.
+- Which post goes after which clip, over 1,000 seeds: `tests/features/creators/feed-posts.test.ts`.
+- The ranker's page and cursor stay as they are, a first page brings no post itself, and Followed: `tests/features/feed/posts.test.ts`.
+- Who sees a post, what its card says, what a list of one's own can ask, and what the reading costs: `tests/features/creators/cards.pg.ts`.
+
 ## Public pages
 
 - The frame round every public page: `src/features/pages/frame/`, drawn by `src/routes/(public)/+layout.svelte`. Its stories: `tests/stories/public.pw.ts`.

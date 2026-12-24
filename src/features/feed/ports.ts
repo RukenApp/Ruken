@@ -1,3 +1,4 @@
+import type { ListAge } from "./list-age.ts";
 export type { Ranker } from "./ranker.ts";
 
 export interface EncodedClip {
@@ -52,6 +53,37 @@ export interface FeedRepository {
   memberBeatsByGame(since: Date, now: Date): Promise<Map<string, number>>;
   playDays(since: Date, now: Date, gameIds: readonly string[]): Promise<PlayDayRow[]>;
   markCounts(gameIds: readonly string[]): Promise<Map<string, Counts>>;
+}
+
+/** Who a page is for. Null when nobody is signed in. */
+export type FeedReader = { userId: string; ageBand: NonNullable<ListAge> } | null;
+
+/** What a card in the feed says of a creator's post, beside its game. */
+export interface PostInfo {
+  id: string;
+  kind: "clip" | "stream";
+  /** The creator's own words, or the title of a stream while it is live. */
+  says: string | null;
+  /** `handle` is null when their page isn't there for others, so the name is words and no link. */
+  creator: { name: string; handle: string | null; photo: string | null; following: boolean; mine: boolean };
+  /** Null for a clip. `channel` is its name at the place, or null once that was unlinked. `endedAt` is null while it is live. */
+  stream: { place: "twitch" | "kick"; channel: string | null; live: boolean; watching: number | null; endedAt: string | null } | null;
+}
+/** A post that this person can see, before it has its game's clip beside it. `file` is null for a stream, which shows that clip. */
+export interface PostView {
+  gameId: string;
+  slug: string;
+  post: PostInfo;
+  marks: Counts & { liked: boolean; saved: boolean; reposted: boolean };
+  file: { wide: boolean; poster: string; files: { size: number; url: string }[] } | null;
+}
+/** What the feed asks of creators' posts. Nothing in an answer is of a post that this person can't see. */
+export interface FeedPosts {
+  /** The posts for one page, each after one of its clips. `gameId` is null for a clip whose game this person isn't shown. */
+  forPage(viewer: FeedReader, seed: string, clips: readonly { key: string; gameId: string | null }[]): Promise<{ key: string; after: string; view: PostView }[]>;
+  /** What these people posted lately, the newest first. */
+  ofPeople(viewer: NonNullable<FeedReader>, creatorIds: readonly string[]): Promise<PostView[]>;
+  one(viewer: FeedReader, postId: string): Promise<PostView | null>;
 }
 
 export const media = (key: string) => `/media/${key}`;

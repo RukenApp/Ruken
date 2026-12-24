@@ -47,5 +47,9 @@ export const PLACE_WAIT_MS = 5_000;
 /** A stream is live while it was seen on the air within this long. */
 export const LIVE_FOR_MS = 5 * 60_000;
 
+/** Followed shows posts of the people somebody follows, this far back and this many at most. */
+export const FOLLOWED_BACK_MS = 30 * DAY_MS;
+export const FOLLOWED_MOST = 20;
+
 /** Posts that one call can say were watched. */
 export const WATCHED_AT_ONCE = 10;

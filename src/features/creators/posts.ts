@@ -4,10 +4,11 @@ import type { AppRoot } from "../../lib/server/root.ts";
 import type { Viewer } from "../accounts/accounts.ts";
 import { aiStops, looksOn } from "../record/record.ts";
 import { gate, SINCE } from "./gates.ts";
-import { CLIP_BYTES, UNSENT_MS } from "./limits.ts";
+import { CLIP_BYTES, FOLLOWED_BACK_MS, FOLLOWED_MOST, UNSENT_MS } from "./limits.ts";
 import { notBuilt } from "./not-built.ts";
 import type { PostCard, SeenPost } from "./ports.ts";
-import type { Asker } from "./states.ts";
+import type { Asker, Person } from "./states.ts";
+import { cardsOf } from "./store/cards.ts";
 import { addDraft, addToDay, dropOwn, dropUnsent, saveClip, unsentSince } from "./store/posts.ts";
 import { saveTaking, uploadsStopped } from "./store/settings.ts";
 
@@ -96,9 +97,24 @@ export async function countPost(seen: SeenPost, what: "watched" | "played", cloc
 /** The clips whose sizes aren't made, as the hourly job puts them on their line. */
 export const fanClipsToEncode: (files: FileStore, clock?: Clock) => Promise<string[]> = notBuilt;
 
+type Doors = Parameters<typeof gate>[0];
+/** Up for others now, and not from somebody they muted: what a list of other people's posts has. Its creator finds a hidden one in the Studio. */
+const inLists = ({ seen }: PostCard) => !seen.muted && !seen.hidden && (seen.state === "shown" || seen.state === "live");
+
 /** One post, for its own address. Null when they can't see it, whatever the reason. */
-export const postForAddress: (root: AppRoot, asker: Asker, postId: string, clock?: Clock) => Promise<PostCard | null> = notBuilt;
-/** What they can see of some games, without whom they muted: who is live, then the newest clips. The feed picks from it, and a game's page shows it. */
-export const postsOfGame: (root: AppRoot, asker: Asker, gameIds: readonly string[], most: number, clock?: Clock) => Promise<PostCard[]> = notBuilt;
-/** What they can see of one creator, and nothing when they muted them. Their own come with their states. */
-export const postsOfPerson: (root: AppRoot, asker: Asker, creatorId: string, clock?: Clock) => Promise<PostCard[]> = notBuilt;
+export const postForAddress = async (root: Doors, asker: Asker, postId: string, clock: Clock = systemClock): Promise<PostCard | null> =>
+  (await cardsOf(root, asker, { posts: [postId] }, clock))[0] ?? null;
+/**
+ * What they can see of some games, without whom they muted: who is live, then the newest clips, `most` of either for each game. The feed picks
+ * from it, and a game's page shows it.
+ */
+export async function postsOfGame(root: Doors, asker: Asker, gameIds: readonly string[], most: number, clock: Clock = systemClock): Promise<PostCard[]> {
+  const cards = (await cardsOf(root, asker, { games: gameIds, most }, clock)).filter(inLists);
+  return [...cards.filter(({ seen }) => seen.state === "live"), ...cards.filter(({ seen }) => seen.state !== "live")];
+}
+/** What these people show, the newest first, for Followed. More are read than it has, as some can be of a game that this person doesn't see. */
+export const postsOfPeople = async (root: Doors, asker: Person, creatorIds: readonly string[], clock: Clock = systemClock): Promise<PostCard[]> =>
+  (await cardsOf(root, asker, { people: creatorIds, since: new Date(clock.epochMs() - FOLLOWED_BACK_MS), most: FOLLOWED_MOST * 3 }, clock)).filter(inLists).slice(0, FOLLOWED_MOST);
+/** What they can see of one creator, the newest first, and nothing when they muted them. Their own come with their states. */
+export const postsOfPerson = async (root: Doors, asker: Asker, creatorId: string, clock: Clock = systemClock): Promise<PostCard[]> =>
+  (await cardsOf(root, asker, { person: creatorId }, clock)).filter(({ seen }) => !seen.muted);

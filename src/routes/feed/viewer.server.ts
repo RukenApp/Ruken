@@ -1,4 +1,5 @@
-import { accountsOf } from "../../features/accounts/accounts.ts";
+import type { Cookies } from "@sveltejs/kit";
+import { accountsOf, cookiePolicy } from "../../features/accounts/accounts.ts";
 import { playtests } from "../../features/playtest/playtest.ts";
 import { type FeedPage, earlyButtons, askingOf, readFeedPublic } from "../../features/feed/feed.ts";
 
@@ -13,14 +14,20 @@ export async function feedViewer({ root, viewer, consent }: App.Locals) {
   return [asking, userId, viewer?.ageBand ?? null] as const;
 }
 
+/** Whose browser a page's files are for. The cookie is read only when a file's address is made. */
+export const fileReader = ({ root }: App.Locals, cookies: Cookies) => ({
+  auth: root.auth, cookie: () => cookies.get(cookiePolicy(root.auth.baseURL).sessionCookieName) || null,
+});
+
 export async function withBadges(page: FeedPage | null, { root, viewer }: App.Locals) {
   if (!page) return null;
-  const ids = page.clips.flatMap(clip => clip.gameId ? [clip.gameId] : []);
-  const soon = page.clips.flatMap(clip => clip.soon && clip.gameId ? [clip.gameId] : []);
+  const clips = [...page.clips, ...page.posts ?? []];
+  const ids = clips.flatMap(clip => clip.gameId ? [clip.gameId] : []);
+  const soon = clips.flatMap(clip => clip.soon && clip.gameId ? [clip.gameId] : []);
   const [badges, buttons] = await Promise.all([
     playtests(root).playtestBadgesForViewer(ids, viewer), viewer && soon.length ? earlyButtons(soon, viewer.userId) : null,
   ]);
-  for (const clip of page.clips) {
+  for (const clip of clips) {
     clip.playtestBadge = !!clip.gameId && badges.has(clip.gameId);
     if (!clip.soon || !clip.gameId) continue;
     const button = buttons?.get(clip.gameId);

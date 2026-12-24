@@ -5,6 +5,8 @@ import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 
 /** The staff switch that stops new fan clips and leaves what is up. No row means on. Unit A9 puts it on Set up. */
 export const UPLOADS_SWITCH = "fan_clips";
+/** The one that turns every stream off. Unit A12 puts it there. */
+export const STREAMS_SWITCH = "live_streams";
 export const uploadsStopped = async () => !!(await prisma().staffSwitch.findUnique({ where: { name: UPLOADS_SWITCH }, select: { off: true } }))?.off;
 
 /** Holds a game of this maker's, so two presses come one after the other. False when it isn't theirs. */
