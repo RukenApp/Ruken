@@ -27,15 +27,16 @@ export async function payoutsOut(clock: Clock = systemClock): Promise<{ id: stri
   return [...inTurn(sending, now), ...inTurn(sent, now)].map(({ id, userId }) => ({ id, own: userId === null }));
 }
 
-/** Every payout that ended, for as many days as `LOOK_DAYS` says. One that is back is asked about after that too while nobody answers, because its person or the next cash-out waits for that. */
+/** Every payout that ended, for as many days as `LOOK_DAYS` says. One that is back is asked about after that too while nobody answers, because its person or the next cash-out waits for that. Those that are back come first: there are few, and a day without a look at one can hold up its person's pay. */
 export async function payoutsEnded(clock: Clock = systemClock): Promise<{ id: string }[]> {
   const since = (days: number) => ({ gte: new Date(clock.epochMs() - days * DAY_MS) }), silent = [...await silentOnes("makers"), ...await silentOnes("ruken")];
-  return inTurn(await prisma().payout.findMany({
+  const ended = await prisma().payout.findMany({
     where: { OR: [
       { state: "paid", paidAt: since(LOOK_DAYS.paid) }, { state: { in: ["failed", "returned"] }, endedAt: since(LOOK_DAYS.back) },
       { state: { in: ["paid", "failed", "returned"] }, calls: { some: { what: "written", at: since(LOOK_DAYS.back) } } }, { id: { in: silent.map(({ id }) => id) } },
-    ] }, select: { id: true },
-  }), clock.epochMs());
+    ] }, select: { id: true, state: true },
+  }), turns = (paid: boolean) => inTurn(ended.filter(({ state }) => (state === "paid") === paid), clock.epochMs());
+  return [...turns(false), ...turns(true)];
 }
 
 const ASKED: readonly string[] = ["sending", "sent", "paid", "failed", "returned"] satisfies Asked[];

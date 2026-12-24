@@ -60,10 +60,10 @@ async function payday(now = NOW) {
   await ledger(async tx => approvePayday(tx, "payday", await buildPayday(tx, "payday", "owner", heard(now), at(now)), { userId: "money", alone: false }, at(now)));
 }
 /** A payout of the maker's from long ago, that the provider has by this number or never took. */
-async function old(number: string | null, state: "sent" | "failed" = number ? "sent" : "failed") {
+async function old(number: string | null, state: "sent" | "failed" = number ? "sent" : "failed", cents = 1) {
   const askId = "old" + ++made, day = new Date("2026-02-01");
-  const run = await db.payRun.create({ data: { kind: "makers", period: 1900 + made + "-01", state: "done", askId, count: 1, totalCents: 1, listHash: "h", startsOn: day, createdById: "owner", createdAt: day } });
-  const { id } = await db.payout.create({ data: { runId: run.id, userId: "maker", wayId: "gone", cents: 1, sentCents: 1, providerId: number, sendingAt: day, createdAt: day, ...state === "sent" ? { state, sentAt: later(5) } : { state, reason: "bank", endedAt: day } } });
+  const run = await db.payRun.create({ data: { kind: "makers", period: 1900 + made + "-01", state: "done", askId, count: 1, totalCents: cents, listHash: "h", startsOn: day, createdById: "owner", createdAt: day } });
+  const { id } = await db.payout.create({ data: { runId: run.id, userId: "maker", wayId: "gone", cents, sentCents: cents, providerId: number, sendingAt: day, createdAt: day, ...state === "sent" ? { state, sentAt: later(5) } : { state, reason: "bank", endedAt: day } } });
   return id;
 }
 /** What two people entered about it in February 2027: it never went, while the search answered about another payout. */
@@ -500,13 +500,13 @@ describe("the send", () => {
     expect([sends, await stands(), await drawn(), (await db.payout.findUniqueOrThrow({ where: { id } })).state]).toEqual([[], ["left_out", "less", "stopped"], 1000, "paid"]);
   });
 
-  it("asks right before it sends the next about one that was refused weeks ago too, so none of that is taken twice", async () => {
+  it.each([40, 85])("asks right before it sends the next about one that was refused %p days ago too, so none of that is taken twice", async days => {
     onSend = () => ({ refused: "other" });
     await agreed(5000);
     await quietly(hour);
-    const { id } = await theOne(), weeks = later(40 * 24);
-    await agreed(5000, { now: weeks });
-    await hour(weeks);
+    const { id } = await theOne(), then = later(days * 24);
+    await agreed(5000, { now: then });
+    await hour(then);
     expect([sends.length, await stands(), (await db.payout.findUniqueOrThrow({ where: { id } })).state, await drawn()]).toEqual([1, ["left_out", "less", "stopped"], "paid", 5000]);
   });
 
@@ -528,6 +528,29 @@ describe("the send", () => {
     expect(await asRequest(db, () => askForCashOut(root, at(NOW), port()))).toMatchObject({ readyCents: 1_000_000 });
     await agreed(5000);
     expect(await hour()).toMatchObject({ did: { sends: { sent: 1 } }, failed: [] });
+  });
+
+  it("keeps back what a maker was paid a second time while nobody answers about the first, as much as they would owe", async () => {
+    // $30.00 failed, and they are still owed them. Nobody answers, but as long as they aren't paid again there is nothing to owe.
+    const id = await old(null, "failed", 3000), looks = (found: Found) => { onFind = () => found; return asRequest(db, () => askAbout(root, id, at(NOW), port())).catch(() => null); };
+    // The provider holds $30.00 less than the books say, because the first did go.
+    const now = (heldCents?: bigint) => asRequest(db, () => readyNow(undefined, heldCents));
+    await looks({ down: true });
+    expect(await now()).toMatchObject({ books: { owing: 0n }, ready: { readyCents: 5000n } });
+    // They get all of it, with those $30.00 once more, and April has $40.00 for Ruken that could hide it.
+    await post(APRIL, ["maker:maker:payable", 30_000n], ["coinflow:held", -30_000n]);
+    await post(APRIL, ["coinflow:held", 4000n], ["platform:revenue:extras", -4000n]);
+    expect(await now(8500n)).toMatchObject({ books: { owing: 3000n, held: 11_500n, makers: 0n, fees: 100n }, ready: { readyCents: 2100n } });
+    expect(await why(ask(2101))).toBe("less");
+    // What they earned since is theirs, and covers that much of it.
+    await post(APRIL, ["coinflow:held", 1000n], ["maker:maker:payable", -1000n]);
+    expect((await now(9500n)).books).toMatchObject({ owing: 2000n, makers: 1000n });
+    await post(APRIL, ["coinflow:held", -1000n], ["maker:maker:payable", 1000n]);
+    // It never went, so nobody owes anything. Or it did, and then as much is ready as there was without an answer.
+    await looks({ none: true });
+    expect(await now(11_500n)).toMatchObject({ books: { owing: 0n }, ready: { readyCents: 5100n } });
+    await looks({ id: "co:" + id, status: "paid" });
+    expect(await now(8500n)).toMatchObject({ books: { owing: 3000n, held: 8500n }, ready: { readyCents: 2100n } });
   });
 
   it("asks for what the provider holds, less what it still bills, and stops when it says nothing", async () => {

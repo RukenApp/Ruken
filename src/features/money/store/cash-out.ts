@@ -12,10 +12,15 @@ import { notSaved } from "./ways.ts";
 
 /** What makers are owed, whether or not it is shared out yet. */
 const MAKERS = Prisma.sql`("account" LIKE 'studios:%' OR "account" LIKE 'pool:premium:%' OR "account" LIKE 'maker:%' OR "account" LIKE 'held:%')`;
+/** A payout `p` that failed or came back, and about which nobody answered the last time. */
+const SILENT = Prisma.sql`p."state" IN ('failed', 'returned') AND (SELECT c."answer" FROM "PayoutCall" c WHERE c."payoutId" = p."id" AND c."what" = 'find' ORDER BY c."at" DESC LIMIT 1) = 'down'`;
 /**
  * Everything the sum needs, in one statement, so a payment that is posted meanwhile is in all of it or in none. Each account that is someone else's counts by itself and never below zero. A
  * studio that lost money in a month that isn't final hides behind the others in that month's one account, so what it lost is put back there first: the others are still owed all of theirs.
  * What it lost, and whoever is below zero, is `owing`. A closed account counts like any other, whether it is owed something or owes.
+ *
+ * While nobody answers about a maker's payout that failed or came back, it can have gone after all. What its maker would owe then is `owing` too: all of it that they aren't owed any more, as once they were
+ * paid again. What they are still owed stays theirs meanwhile. So but for the fee, no answer ever makes less ready than there is without one.
  *
  * `fees` is for this cash-out, for everyone who is owed, on a list or not, and for each payout that was sent and has no fee in the books yet.
  */
@@ -36,12 +41,15 @@ export async function rukenBooks(tx: LedgerTx = prisma()): Promise<RukenBooks> {
     ), owed AS (
       SELECT one."account", greatest(sum(one."cents"), 0) AS "cents", greatest(-sum(one."cents"), 0) AS "owing" FROM (SELECT "account", -"amount" AS "cents" FROM line UNION ALL SELECT "account", "cents" FROM below) one
       WHERE ${MAKERS} OR "account" IN ('tax:owed', 'membership:later', 'payouts:sending') GROUP BY one."account"
+    ), silent AS (
+      SELECT 'maker:' || p."userId" || ':payable' AS "account", sum(p."sentCents") AS "cents" FROM "Payout" p WHERE p."userId" IS NOT NULL AND ${SILENT} GROUP BY p."userId"
     )
     SELECT coalesce((SELECT -sum("amount") FROM line WHERE "final" AND "revenue"), 0)::bigint AS "earned",
       coalesce((SELECT sum("amount") FROM line WHERE "final" AND "cost"), 0)::bigint AS "spent",
       coalesce((SELECT sum("cents") FROM open), 0)::bigint AS "lost",
       coalesce((SELECT sum("amount") FROM line WHERE "account" = 'platform:drawn'), 0)::bigint AS "drawn",
-      (coalesce((SELECT sum("owing") FROM owed WHERE ${MAKERS}), 0) + coalesce((SELECT sum("cents") FROM below), 0))::bigint AS "owing",
+      (coalesce((SELECT sum("owing") FROM owed WHERE ${MAKERS}), 0) + coalesce((SELECT sum("cents") FROM below), 0)
+        + coalesce((SELECT sum(greatest(silent."cents" - coalesce(owed."cents", 0), 0)) FROM silent LEFT JOIN owed ON owed."account" = silent."account"), 0))::bigint AS "owing",
       coalesce((SELECT sum("amount") FROM line WHERE "account" = 'coinflow:held'), 0)::bigint AS "held",
       coalesce((SELECT sum("cents") FROM owed WHERE ${MAKERS}), 0)::bigint AS "makers",
       coalesce((SELECT "cents" FROM owed WHERE "account" = 'membership:later'), 0)::bigint AS "later",
@@ -138,28 +146,30 @@ export const oddPayouts = async (tx?: LedgerTx): Promise<{ id: string; own: bool
 type Whose = "ruken" | "makers" | readonly string[];
 /**
  * Each payout that failed or came back and about which nobody answered the last time, the oldest first. For now nobody knows whether its money is really back, so its person, or the next cash-out, waits until somebody
- * says. Not one that was refused on a list of the newest final month that then stopped, unless something was written about it: no new list starts before there is an answer about that.
+ * says. Not one that was refused on a list of the newest final month that then stopped, unless something was written about it: no new list of that month starts before there is an answer about that. Once
+ * there is a new one it counts like any other, so nothing is sent to its person while nobody answers.
  */
 export const silentOnes = (whose: Whose, tx: LedgerTx = prisma()) => tx.$queryRaw<{ id: string; userId: string | null }[]>(Prisma.sql`
   SELECT p."id", p."userId" FROM "Payout" p JOIN "PayRun" r ON r."id" = p."runId"
-  WHERE ${whose === "ruken" ? Prisma.sql`p."userId" IS NULL` : whose === "makers" ? Prisma.sql`p."userId" IS NOT NULL` : Prisma.sql`p."userId" = ANY(${[...whose]})`} AND p."state" IN ('failed', 'returned')
-    AND (SELECT c."answer" FROM "PayoutCall" c WHERE c."payoutId" = p."id" AND c."what" = 'find' ORDER BY c."at" DESC LIMIT 1) = 'down'
+  WHERE ${whose === "ruken" ? Prisma.sql`p."userId" IS NULL` : whose === "makers" ? Prisma.sql`p."userId" IS NOT NULL` : Prisma.sql`p."userId" = ANY(${[...whose]})`} AND ${SILENT}
     AND (r."kind" <> 'makers' OR r."state" <> 'stopped' OR r."period" IS DISTINCT FROM (SELECT max(m."period") FROM "LedgerPeriod" m WHERE m."state" = 'final')
+      OR EXISTS (SELECT 1 FROM "PayRun" since WHERE since."kind" = 'makers' AND since."period" = r."period" AND since."state" <> 'stopped')
       OR EXISTS (SELECT 1 FROM "PayoutCall" wrote WHERE wrote."payoutId" = p."id" AND wrote."what" = 'written'))
   ORDER BY p."createdAt", p."id"`);
 /**
  * Each payout that never arrived and that the provider can still find, the oldest first: it is asked about once more right before its person's next list, and one of Ruken's own before the next cash-out. That is one that
- * ended in the last `LOOK_DAYS.back` days, one with a written answer, however old, and one that nobody answered about.
+ * ended in the last `LOOK_DAYS.back` days, and, however old, one with a written answer, one that nobody answered about, and one whose person was sent nothing since: its money goes out again only now.
  */
 export async function notArrived(whose: "ruken" | "makers", clock: Clock = systemClock): Promise<string[]> {
-  const silent = await silentOnes(whose), since = new Date(clock.epochMs() - LOOK_DAYS.back * 86_400_000);
-  const rows = await prisma().payout.findMany({
-    where: { userId: whose === "ruken" ? null : { not: null }, state: { in: ["failed", "returned"] }, OR: [{ endedAt: { gte: since } }, { calls: { some: { what: "written" } } }, { id: { in: silent.map(({ id }) => id) } }] },
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true },
-  });
+  const silent = await silentOnes(whose), since = new Date(clock.epochMs() - LOOK_DAYS.back * 86_400_000), own = whose === "ruken";
+  const rows = await prisma().$queryRaw<{ id: string }[]>(Prisma.sql`
+    SELECT p."id" FROM "Payout" p WHERE p."userId" ${own ? Prisma.sql`IS NULL` : Prisma.sql`IS NOT NULL`} AND p."state" IN ('failed', 'returned') AND (
+      p."endedAt" >= ${since} OR p."id" = ANY(${silent.map(({ id }) => id)}) OR EXISTS (SELECT 1 FROM "PayoutCall" wrote WHERE wrote."payoutId" = p."id" AND wrote."what" = 'written')
+      OR NOT EXISTS (SELECT 1 FROM "Payout" went WHERE went."userId" ${own ? Prisma.sql`IS NULL` : Prisma.sql`= p."userId"`} AND went."state" IN ('sent', 'paid') AND went."sendingAt" > p."endedAt"))
+    ORDER BY p."createdAt", p."id"`);
   return rows.map(({ id }) => id);
 }
-/** Why every cash-out has to wait for the provider, or null: an odd answer, or none about one of Ruken's own that never arrived. What goes to a maker only makes less ready, so silence about that stops none. */
+/** Why every cash-out has to wait for the provider, or null: an odd answer, or none about one of Ruken's own that never arrived. Silence about a maker's stops none, because `rukenBooks()` keeps back what that maker could owe. */
 export async function cashOutWaits(tx: LedgerTx): Promise<"odd" | "down" | null> {
   if ((await oddPayouts(tx)).length) return "odd";
   return (await silentOnes("ruken", tx)).length ? "down" : null;
