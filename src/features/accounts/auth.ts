@@ -10,7 +10,7 @@ import { mailFailureCode, type Mailer } from "../../lib/server/mail.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { isMadeUpNumber, TextError, textFailureCode, type Texter } from "../../lib/server/text.ts";
 import { authLimitsPlugin } from "./auth-limits-plugin.ts";
-import { resetChannel, resetCodeMessage } from "./changed-hands.ts";
+import { resetChannel, resetCodeMessage, type CodeWent } from "./changed-hands.ts";
 import { removeAllComputers } from "./computer-keys.ts";
 import { WELCOME_BACK_COOKIE, WELCOME_BACK_MAX_AGE_SECONDS, type CookiePolicy } from "./cookies.ts";
 import { restoreOnSignIn } from "./deletion.ts";
@@ -68,6 +68,8 @@ export interface AuthOptions {
   clock?: Clock;
   /** Where a text or mail that could not be sent is reported. Gets no number or address. Defaults to one console line. */
   log?: (message: string) => void;
+  /** Told which way each reset code goes, before it has gone. Only someone who is signed in may hear it (credentials.ts). */
+  resetGoes?: (way: Promise<CodeWent>) => void;
   /** Where texts and mail sent after the answer run. Root supplies the Worker lifetime. */
   runInBackground?: RunInBackground;
 }
@@ -124,22 +126,19 @@ export function createAuth(options: AuthOptions) {
     }
   }
 
-  /** A reset code: by text, to the email the member pays with, or held for help (changed-hands.ts). */
-  async function sendResetCode(number: string, code: string): Promise<void> {
+  /** A reset code: by text, to the email the member pays with, or held for help (changed-hands.ts). Answers which. */
+  async function sendResetCode(number: string, code: string): Promise<CodeWent> {
     const account = await accountByPhone(prisma, number);
-    if (account?.phoneNumber == null) return;
+    if (account?.phoneNumber == null) return "failed";
     const channel = await resetChannel(
       { db: prisma, texter, hasMoney: options.hasMoney ?? ((id) => hasMoney(prisma, id)) },
       { id: account.id, phoneNumber: account.phoneNumber, paperEmail: account.paperEmail },
     );
-    if (channel === "text") {
-      await texter.sendCode(number, code);
-    } else if (channel === "email" && account.paperEmail !== null) {
-      await mailer.send(resetCodeMessage(account.paperEmail, code));
-    } else {
-      // The number may have changed hands and there is no email to send to. No number in the line.
-      log("reset held for help");
-    }
+    if (channel === "text") return (await texter.sendCode(number, code)).sent ? "text" : "failed";
+    if (channel === "email" && account.paperEmail !== null) return await mailer.send(resetCodeMessage(account.paperEmail, code)) ? "email" : "failed";
+    // The number may have changed hands and there is no email to send to. No number in the line.
+    log("reset held for help");
+    return "help";
   }
 
   return betterAuth({
@@ -276,9 +275,18 @@ export function createAuth(options: AuthOptions) {
           return Promise.resolve();
         },
         sendPasswordResetOTP: ({ phoneNumber: number, code }) => {
+          const { promise, resolve } = Promise.withResolvers<CodeWent>();
+          options.resetGoes?.(promise);
           sendLater(
             "reset code",
-            () => sendResetCode(number, code),
+            async () => {
+              try {
+                resolve(await sendResetCode(number, code));
+              } catch (error) {
+                resolve("failed");
+                throw error;
+              }
+            },
             // A text's failure is logged by its Twilio code, a mail's by its own; neither holds the number or address.
             (error) => (error instanceof TextError ? textFailureCode(error) : mailFailureCode(error)),
           );

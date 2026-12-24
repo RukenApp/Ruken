@@ -111,6 +111,11 @@ it("uses the words the spec proposed", () => {
   expect(money.split.playLine).toEndWith("Each member's part goes to the games they played, by how long they played each one.");
 });
 
+it("says the same of an ask that is over to everyone in it, and names nobody", () => {
+  // It also ends when someone in it closes their account. Then nobody took it back, and their share can change.
+  expect(money.answer.gone).toBe("This ask is over. It changed nothing.");
+});
+
 it("sends money a bank refused on the next payday, never at once", () => {
   for (const text of [money.pay["bank-no"].bankLine("$12.00"), money.pay["bank-no"].walletLine("$12.00"), money.inbox.noLine("$12.00"), desk.payday.failedLine]) expect(text).toContain("on the next payday");
 });

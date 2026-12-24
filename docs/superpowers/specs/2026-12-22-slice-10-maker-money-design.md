@@ -4,7 +4,7 @@ Roadmap "Slice 10: Maker money" in `docs/superpowers/plan.md` (lines 172–180; 
 
 The slice has five parts. **The books**: every payment, refund and dispute becomes a balanced entry in one ledger, to the cent. **The month**: play time shares the pool, a month closes, a person at Ruken checks it against the provider, and statements become final. **The studio's side**: Money, a statement, shares, a way to be paid, Bring a fan. **Payday**: one list, two people, one payout for each person. **Ruken's side**: what came in, what is owed, held money, disputes, and Ruken's own cash-out.
 
-**No money moves anywhere in this slice.** Coinflow, the bank, the ID check, the tax form and USDC sit behind three ports. In production each adapter is `off`; in local, CI and previews each is a fake. In production a maker sees `No money yet`. No one can add a bank, and no money row is written. **Shares, the public split page and Bring a fan are open there from the day they merge**, each with the Privacy line the owner approved on 2026-12-22 (decision 43). They say who gets what, and nobody earns anything until a provider is on.
+**No money moves anywhere in this slice.** Coinflow, the bank, the ID check, the tax form and USDC sit behind three ports. In production each adapter is `off`; in local, CI and previews each is a fake. In production a maker sees `No money yet`. No one can add a bank, and no money row is written. **Shares and the public split page are shut there until the owner's date for their Privacy line, and Bring a fan opens there with its own.** The owner approved the words of both lines on 2026-12-22 (decision 43). One gate holds asking, the split page and the shares line together (section 5). They say who gets what, and nobody earns anything until a provider is on.
 
 Picture of record: `docs/mockups/player/studio.html` (`#money`, `#statement`, `#cashout`, `#addpay`, `#pwp`, `#tax`, `#bringfan`, `#splitview`, `#shares`, `#sharesyes`) and `staff.html` (`#rmoney`, `#payrun`, `#heldpay`, `#disputes`, `#canpay`, `#mclose`, `#rcash`, `#pay1`). States: `docs/superpowers/map/studio.md` (the Money machine) and `map/staff.md` (`SecondYes`, `PaydayPage`, `MonthClose`, `CashOut`). References, as `AGENTS.md` asks: a statement follows Xbox's order history, the money rooms follow the staff rooms of Slice 8.
 
@@ -55,7 +55,7 @@ Standing directives, newest first:
 | **Gate 3: vendor accounts, secrets, spend. MONEY** | **Not called, not configured:** Coinflow payouts and their contract, its bank form and ID check, its messages, a tax-form company, any wallet or bank of Ruken's, any real payout, dispute answer or tax filing | One owner card, "real payouts", listed in section 15. The way to build without it is the fakes |
 | **Gate 4: production data** | Three create-only migrations reach the live database by the existing deploy. No backfill, no change to an existing table. The V1 money tables this slice reuses may hold old rows; counting them on the live database is a read that needs the owner's word | The migrations are covered by the automatic deploy rule and the overnight directive. The count, and a rollback file run against tables that hold rows, are the owner's |
 | **Gate 5: screens no approved mockup draws** | The box for the 6-digit code on presses that send money; the staff room for statement questions; the plays behind a held share; the provider's bank and tax forms inside our page; a maker under 18; the join page that names a maker; the lines for a late month and for beta fans; the card for a payout nobody can explain | Built from library blocks against the nearest approved picture. Each merges on Opus's design review. Listed in section 15 |
-| **Gate 6: the owner's words** | **Approved 2026-12-22:** the Privacy lines `Who shares your studio's money` and `Who brought you`. The landing's line about Bring a fan is the owner's own (2026-12-12). **Not approved:** every Privacy line about Coinflow, tax or payouts, the other words marked "proposed" in decision 44, and any change to the maker agreement or the Terms. **The dates on the legal pages are the owner's.** Units D3 and G each need one from them, named in section 15. No other unit moves one: `COOKIES_CHANGED` and `TERMS_CHANGED` stay as they are | D3 and G wait for their date. The provider's lines ship with E2 and show only where a provider is on. The rest is owed to the owner before Slice 12, with the lines of Slices 7 to 9 |
+| **Gate 6: the owner's words** | **Approved 2026-12-22:** the Privacy lines `Who shares your studio's money` and `Who brought you`. The landing's line about Bring a fan is the owner's own (2026-12-12). **Not approved:** every Privacy line about Coinflow, tax or payouts, the other words marked "proposed" in decision 44, and any change to the maker agreement or the Terms. **The dates on the legal pages are the owner's.** Units D3 and G each need one from them, named in section 15. No other unit moves one: `COOKIES_CHANGED` and `TERMS_CHANGED` stay as they are | D3 merges shut and waits for its date behind one gate (section 5). G waits for its own. The provider's lines ship with E2 and show only where a provider is on. The rest is owed to the owner before Slice 12, with the lines of Slices 7 to 9 |
 | **Unchanged** | Every existing migration byte-equal; no column, index or trigger on a table an earlier migration made; `/feed`'s first load under 153,600 B; every field and word an existing `/api/v1` call answers today; `/webhooks/coinflow` answers `404`; `ExtraPurchase`, `MembershipCharge` and `MembershipRefund` keep their only writers | Tested (sections 9 and 10) |
 
 This spec PR changes two files: this one, and `owner-rules.md`, which gains the owner's answer of 2026-12-22. It does not edit `plan.md`, `cutover.md` or `rollback.md`.
@@ -300,6 +300,30 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **The email says what the code is for.** It reads `Your code to choose a new password is …` now, and the same code also says it's you before a change to how you're paid. E2 changes the line so it is true for both.
 - **A wallet's own checksum catches most typing slips.** An address with both small and capital letters carries one in its letters (EIP-55), so E2 checks it on the server, before anything is saved, and a wrong one answers `address`. One written all in small letters or all in capitals has none and is taken, so it is still shown again in full. The check needs Keccak-256, which is not the SHA3-256 that Node and Workers have. E2 writes that small hash itself, with no new dependency, and tests it on the published values of both. The addresses in `ways.pg.ts` are made up and don't pass, so they change with it. The two in `scripts/seed-money.ts` are written all in small letters, so there is no checksum in them, and E2's form would take them.
 
+**What Unit E2 adds.**
+
+- **A bank is asked "Is it you?" before Coinflow's form, and a wallet after it was shown again.** `#addpay` draws the bank's fields on our page and the password on Save. The fields are Coinflow's, in a frame, so there is no Save of ours to ask on, and nobody should give a bank to a form that then can't be saved. `openBank()` needs the proof for the same reason.
+- **A form that is done comes back to `/studio/money/pay/done`** in its frame. The page around it reads the frame's address, which it can only do for a page of ours, and then asks the server. The frame can't take the page around it away. A frame that shows nothing for 20 seconds counts as down.
+- **A frame that shows the browser's own error page looks like one that loaded.** It says `load` as a good one does, and our page may not read it. So the person sees the browser's error, and `Close the form` takes them back. The real adapter should use whatever message Coinflow's form sends once it is ready, if it sends one.
+- **`No banks in your country yet` isn't built.** Only Coinflow knows which countries it pays to, and the fake has none. It is part of the real Coinflow adapter: an answer of its own to a form that can't take their bank, with words of its own that point to a wallet.
+- **Nobody under 18 is sent to a form that asks who they are.** `openBank()` and `openTax()` answer `young`, also for someone who never said when they were born, and the pages say `We can't pay people under 18 yet.` where a day would be. A wallet asks nobody who they are, so it can be saved. This holds until the owner and Coinflow say how they are paid (decision 18).
+- **For the join with F1:** these pages go back to `/studio`, because `/studio/money` is F1's and isn't there yet. The unit that joins the two changes `HOME` in `src/features/studio/money/ask.ts` to `/studio/money` and the name of the link from `w.studio` to `w.title`.
+- **The server alone knows that `…/pay/done` and `…/pay/test-form` are pages inside a page** (`src/features/shell/machine-routes.ts`). `consent-routes.ts` is in the feed's first load.
+- **`saveWallet()` with no proof is the check of an address.** It answers `address` for a slip and `expired` for one that can be right, and saves nothing. So the server's checksum is the only one, and the browser has no copy.
+- **`refused` and `older` name the bank** (`way`, `kind`, `last4`), because `useAgain()` needs to be told which.
+- **`Open the form` for the ID check opens the bank's form on How you're paid.** That page never calls `finishBank()`, only `look()`, so what the form says of a bank there changes nothing.
+- **A code says which way it went**: `sent` with the end of the number, `emailed`, or `unsent` when it waits for help. Forgot-password still says one thing to everyone.
+- **The inbox line waits for K1.** `add.told` (`We told you in your Studio inbox too.`) is written and not shown, because nothing tells them yet. K1 shows it with the notice.
+- **F1 gives `PayPage` the amount** as `owed`. Without it the page names the bank and the day.
+- **The two Privacy lines are written and gated** by `moneyOn()`. The owner has not read them, and no date moves.
+- **The tax form's page asks one thing: where they pay tax.** `#s-tax` draws a name, a tax number and an address on our page. They are typed in the tax company's form, so our button is `Open the form` and a done form shows no rows of them. It is a branch of its own, `t3/slice10-e2-tax`.
+- **The place is kept when the form is opened**, before it is sent. So a done form says `Where you said you pay tax`, which is true also when a change was left half way.
+- **Closing the form says so too.** Ruken isn't told whether a form was sent, left half way or closed. So a first form says `The form isn't done yet` with what to do, and a change of a done one says `If you didn't send the new form, the old one stays.` After `Change`, `Keep it as it is` goes back.
+- **No page says the day the tax form was done.** `#s-tax` draws `Done on 3 November.` Ruken keeps only `taxAt`, which moves with every answer, and the payday list needs it to: an older answer must not write over a newer one (H1). The day needs a column of its own, and so does the same day on the Money page (F1).
+- **A form that came back and isn't done** says so in words that fit both reasons, because the port can't tell a form that is being read from one that was left.
+
+**What Unit C1 adds to sections 2 and 7.**
+
 **What Unit F1 adds to sections 1, 4 and 12.**
 
 - **While payouts are `off`, `/studio/money` is `404` to everyone and the Studio's home shows no row**, as the pay addresses do. Section 4.1 and criterion 22 say that production shows `No money yet`; the coordinator of this slice chose the `404`. The page still has its `off` state, with its story, so a change of that is one line in the route.
@@ -361,6 +385,34 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **Once they have asked**, Settings says the same lines in its banner in place of today's, with no button, because only an account they keep can do anything first.
 - **Who shares a studio is read in one place**, D1's `splitsOf()`, by leaving too. It knows the last day of everyone who left, so the part of a sharer who is gone keeps nobody waiting, and counts for the maker it went to. `leaves` tells it the last day of someone whose own isn't written down yet, for the delete card and for the first ask.
 
+**What Unit D2 adds to sections 5 and 10.**
+
+- **One page for everyone in an ask.** Whoever asked opens the same address and sees what `#shares.asked` draws: `Waiting for everyone`, with each answer, `Ask again` after a no, and `Take it back` at any time. `data-ask` is `yes` for them while the ask is open. D3's page of all shares can link here and needs no waiting card of its own.
+- **Someone who is signed out gets `404` too while there is no such ask.** With one, they are sent to sign in and come back. So the address tells them only whether an ask with that id exists. The command answers them `401` either way, before it looks.
+- **The command needs a viewer, and that is how it refuses a closed or held account**: `locals.viewer` is null for both.
+- **An ask that was taken back is gone for the others**, because their parts are. So the page says `This ask is over. It changed nothing.` to them only when they had it open and press. Opened again, it is `404`. Whoever asked reads the same line. `#sharesyes.gone` draws `Mia took this ask back`, and `#shares` has `Ask taken back. Old shares stay.` Neither fits, because an ask also ends when someone in it closes their account (what J must do), and then their share can change.
+- **A yes that waited for a take-back** gets `404` and not `over`: by then the ask isn't theirs to see.
+- **The answer to a press brings the ask as it is after it**, so the page never loads again. An ask that ended in that moment is `404` to the press, and the page says that it is over in place of the site's error page.
+- **`Ask again` sends what the asker saw everyone say.** It wipes every answer, so when one has changed since then it does nothing and answers `changed`. The page says first that everyone else has to answer again.
+- **An ask whose shares newer ones replaced says so**: `Newer shares took the place of these.` That holds from the month the newer ones start in. Until then the older ones count, and their line stays.
+- **Someone whose account went on hold gets `403`**, here and from the commands for how they are paid, and the page takes them to `/held`. They aren't signed out, so nothing tells them that they are.
+- **Two people with one name have their Ruken address after it**, `Sam · @sam`, everywhere a studio's shares are shown. `called()` in `store/shares.ts` does it. F1's `namesOf()` must use it after the join.
+- **The studio and the person who asked have one name here**, the name on the maker's page. The mockup has Mia and Pixel Fern. `shareAskFor()` never gives a person's own name when they have a page.
+- **For the join with F1:** the page goes back to `HOME` in `src/features/studio/money/ask.ts`, as E2's pages do. The mockup goes back to the Studio inbox, where K1 puts the row.
+- **It doesn't wait for payouts**, and says `Nobody pays yet: Ruken is free in the public beta.` until someone can be paid. It needs no gate of its own: while D3's is shut nobody can have been asked.
+
+**What Unit D3 adds to sections 4 and 5.**
+
+- **One gate, shut in production by default**: `SHARES_SINCE` in `src/features/money/shares.ts` (section 5).
+- **`/studio/money/shares` is only the form.** It starts from the shares of next month, or from the open ask when there is one. The waiting card is D2's page of that ask.
+- **A maker can change an ask, after a no or at any time.** `POST /api/money/shares` takes `instead`, the ask they change. That ask is taken back and the new one made in one transaction, and only when nothing is wrong with the new one. When the open ask isn't the one the page knew of, the answer is `open` with its id, and nothing changes.
+- **`studioShares()` gives each person once**, with what they have now and from next month on. Addresses are only in `shareForm()`, which is the maker's alone.
+- **The maker is told when an ask ended without them.** Nothing kept says whether they took it back or someone in it closed their account, and keeping that would name a fact no Privacy line names. So one line fits both. It stands on `Who gets a share` for 30 days, or until they ask again: `Your last ask is over. It changed nothing. An ask ends when you take it back, or when someone in it closes their account.`
+- **The split page asks the profile's own rules first**, through `openPageOf()` in `profiles`, and then for the shares. A wrong address, a page that is down, a block, a maker under 18 whose friend the reader isn't, and a studio with no game out all get the same `404`. Someone who closed their account is `A team member` there like anyone without an open page, so it doesn't say that they left.
+- **The split page leaves two drawn sentences out**: the creator pool's 10%, which isn't built, and the one about bringing someone, which comes with Unit G. It says `Every studio with a game out has one`, and that nobody pays yet.
+- **For the join with F1.** Money's rows are two components that F1's page places: `ShareAsks`, first on the page, and `SharesCard`, once for each studio. `sharesOnMoney(userId, sharesOpen(root))` gives both what they show. `SharesCard` takes the place of F1's own card and takes its `waits` lines through `under`. `HOME` in `ask.ts` becomes `/studio/money`. The journey's step "finds the ask from the Studio's home" comes with the join, because the way there is F1's. F1's page is `404` in production while nobody can be paid. These rows have to be reachable there once the gate opens, so before that day its `404` must also let in whoever shares, or is asked.
+- **For the join with J.** `hasMoney()` conflicts: keep E1's, which counts any share in someone else's studio. `accounts.ts` conflicts too, on E1 and D2, and keeps both sides. Then a test in `shares-routes.pg.ts` calls the real `closeMoney()` for someone in an open ask, and expects `ended` for its maker, the parts gone, and `404` for the others.
+
 ### What the provider's public pages say
 
 Read on 2026-12-22, with no account and nothing about Ruken sent. They shape the ports. Everything here is confirmed with Coinflow before real money (section 15).
@@ -401,6 +453,7 @@ US rules moved after the mockup was drawn: the $600 line on the staff screen is 
 | `/studio/money/shares/[ask=id]`; `/studio/money/shares` | One ask, with Yes and No; who shares it, and asking for new shares | D2; D3 |
 | `/studio/money/pay`, `/studio/money/pay/add`, `/studio/money/tax` | How you're paid; add a bank or a wallet; the tax form. `404` while the provider is `off` | E2 |
 | `/studio/money/pay/test-form` | The fakes' bank and tax form. `404` in production | E2 |
+| `/studio/money/pay/done` | What a form comes back to, inside its frame. `404` while the provider is `off` | E2 |
 | `/studio/money/fans` | Bring a fan | G |
 | `/join/[handle=at]` | The join page, from one maker's link. `/join/pixelfern` with no @ answers `308` to it | G |
 | `/[handle=at]/money` | The public split page | D3 |
@@ -416,10 +469,11 @@ US rules moved after the mockup was drawn: the $600 line on the staff screen is 
 
 | Command | Body | Unit |
 |---|---|---|
-| `PUT /api/money/shares/[ask=id]`; `POST /api/money/shares` | `{ answer: "yes" \| "no" \| "again" \| "take_back" }`; `{ people: [{ handle, percent }] }` | D2; D3 |
+| `PUT /api/money/shares/[ask=id]`; `POST /api/money/shares` | `{ answer: "yes" \| "no" \| "again" \| "take_back" }`; `{ people: [{ handle, percent }], instead }` | D2; D3 |
 | `POST /api/money/sure` | `{ password }`, or `{ text: true }`, or `{ code }`; answers a ten-minute proof | E2 |
 | `POST /api/money/pay/bank`; `PUT /api/money/pay/bank` | `{ proof }`, answers the form's address and an hour-long proof; `{ proof }` with that one, when the form is done | E2 |
 | `PUT /api/money/pay/wallet`; `PUT /api/money/pay/confirm` | `{ address, proof }`; `{ way, proof }` | E2 |
+| `PUT /api/money/pay/again` | `{ way, proof, tryAgain }`, for one they saved before | E2 |
 | `POST /api/money/tax` | `{ where: "us" \| "other", proof }`, answers the form's address | E2 |
 | `POST /api/money/questions` | `{ statement, line, says }` | F2 |
 | `POST /api/membership/checkout` (on `main`) | gains `from?`, a maker's address | G |
@@ -715,7 +769,16 @@ Slice 9's Store room gains `$389.26 to you` beside each extra's count, and Numbe
 
 ## 5. Shares and fans
 
-Shares and Bring a fan are open in production from the day they merge, during the free beta too. The owner approved both Privacy lines on 2026-12-22; Unit D3 brings the first and Unit G the second, each in the PR that first stores what it describes (decisions 43 and 44).
+Shares and Bring a fan don't wait for payouts: they open in production during the free beta. The owner approved both Privacy lines on 2026-12-22; Unit D3 brings the first and Unit G the second, each in the PR that first stores what it describes (decisions 43 and 44).
+
+**The gate for shares.** `SHARES_SINCE` in `src/features/money/shares.ts` is the UTC day the live Privacy page first says `Who shares your studio's money`. It is `null` until the owner gives that day. `sharesOpen(root)` reads it, and nothing else does. In production, while it is `null`:
+
+- `POST /api/money/shares` and `/studio/money/shares` answer `404` to everyone, so nobody can ask;
+- `/@…/money` answers `404`, and nothing links to it;
+- the Privacy page doesn't have the line;
+- `Who gets a share` offers no `Share the money` and no `Change shares`.
+
+Local, CI and previews are always open, because nobody real is there. **Opening it is one commit, with the owner's yes of that day**: `SHARES_SINCE` and `PRIVACY_CHANGED` to that day and `OWNER_READ` to the time of the yes (section 15). `tests/features/money/shares-open.test.ts` fails when `SHARES_SINCE` is set and the Privacy date hasn't moved to it, and `signed.test.ts` when that date moves without the yes. Answering an ask that exists isn't gated, so shutting the gate again strands nobody.
 
 ### 5.1 Who shares it
 
@@ -1314,7 +1377,7 @@ Each rule has a mutation that makes it fail.
 6. **Two people for money that leaves**, by `StaffAsk`: the server refuses the asker's own answer while anyone else on staff could give it (8.4). Only an owner who is truly alone answers their own, and the line says `done alone`. Once there are two, nobody's press alone pays themselves.
 7. **A fresh code for the same presses**, used once. Wrong ones count with the staff door's, and five lock both.
 8. **A list can't change between the ask and the yes**: a hash of who, how much and where.
-9. **Production sends nothing, posts nothing and shows no way to add a bank.** `off` answers before a query. The pay pages, their commands and every command under `/api/staff/money/` answer `404` there. Shares, the split page and Bring a fan are open there, and hold no money and no amount.
+9. **Production sends nothing, posts nothing and shows no way to add a bank.** `off` answers before a query. The pay pages, their commands and every command under `/api/staff/money/` answer `404` there. Shares, the split page and Bring a fan each open there on the owner's date, and hold no money and no amount.
 10. **A person sees only money they share**, by a query on their own id. A studio's statement goes to its maker and to those with a share in that month. Everyone else gets `404`. Why someone's pay waits is told to them and to staff, never to the others in a split.
 11. **The split page never holds an amount**, or the name of anyone else under 18. (Its own maker's name is in the address, and their profile's rules decide who can open it.)
 12. **A wallet address** is shown whole only to its owner. No log, record line, error or address bar holds it, nor a bank token.
@@ -1334,7 +1397,7 @@ Each rule has a mutation that makes it fail.
 | `data-statement` | `ready`, `late`, `failed` |
 | `data-line` | `plain`, `asking`, `asked`, `answered` |
 | `data-shares`, `data-ask` | `alone`, `shared`, `asked`; `mine-to-answer`, `yes`, `no`, `agreed`, `taken-back` |
-| `data-way` | `is-it-you`, `form`, `address`, `twice`, `checking`, `saved`, `down`, `failed` |
+| `data-way` | `pick` (a bank, and its form isn't open yet), `is-it-you`, `form`, `address`, `twice`, `checking`, `saved`, `down`, `failed` |
 | `data-fans` | `none`, `some` |
 | `data-month` (staff) | `open`, `closed`, `differs`, `agrees`, `asked`, `final` |
 | `data-payday`, `data-payout` | `not-yet`, `ready`, `asked`, `approved`, `sending`, `short`, `stopped`, `done`; `asking-coinflow`, `asked`, `arrived`, `not-sent`, `came-back`, `changed` for one nobody can explain |
@@ -1344,7 +1407,7 @@ Each rule has a mutation that makes it fail.
 
 - Four layouts in design order: 820x1180, 360x640, 844x390, 1440x900, in Chromium and macOS WebKit. A statement is one column of lines at 360, with the cents always in view and no sideways scroll.
 - Amounts line up on the right. A minus is a minus sign and never only a colour.
-- Keys and pad work every page, with the library's own fields. The provider's frame is theirs; Tab goes in and out of it, and Escape closes our page around it.
+- Keys and pad work every page, with the library's own fields. The provider's frame is theirs; Tab goes in and out of it. `Close the form` is the way out, by keys, pad or touch. Escape isn't: pressed inside the frame it never reaches our page, so it does nothing outside it either.
 - A 40-letter studio name, `$100,000.00`, and ten people in a split fit at 360.
 
 ### Budgets
@@ -1380,7 +1443,7 @@ Each rule has a mutation that makes it fail.
 19. A maker under 18 sees all of it and is not paid, and the others in their split are told only that their share waits.
 20. Ruken's cash-out can't be more than its own part, whatever the open month did before the ask, the yes or the send.
 21. The public split page holds no amount in its page or data, and no name of anyone else under 18.
-22. In production's `root`, both jobs answer `idle` with no query, and no path writes a money row. The Money page says `No money yet`; `/studio/money/pay…`, `/studio/money/tax`, `/api/money/{sure,pay,tax}` and every command under `/api/staff/money/` answer `404`, no text is sent, and the staff pages have no press. The delete card is today's for anyone. The shares pages, `/@…/money`, `/join/@…` and `/studio/money/fans` work there. The Privacy page has `Who shares your studio's money` from the PR that opens shares and `Who brought you` from the one that opens Bring a fan, word for word as approved, and no line about Coinflow, tax or payouts.
+22. In production's `root`, both jobs answer `idle` with no query, and no path writes a money row. The Money page says `No money yet`; `/studio/money/pay…`, `/studio/money/tax`, `/api/money/{sure,pay,tax}` and every command under `/api/staff/money/` answer `404`, no text is sent, and the staff pages have no press. The delete card is today's for anyone. While `SHARES_SINCE` is `null`, asking for shares and `/@…/money` answer `404` there, and nothing links to them. `/join/@…` and `/studio/money/fans` work there. The Privacy page has `Who shares your studio's money` from the day `SHARES_SINCE` names and `Who brought you` from the one that opens Bring a fan, word for word as approved, and no line about Coinflow, tax or payouts.
 23. Each migration runs on a copy with rows and rolls back empty; each rollback refuses with rows.
 24. Every new page passes axe, keys only and pad only, at four layouts in both engines, and every budget holds.
 
@@ -1445,7 +1508,7 @@ flowchart TD
 - **Nothing can be paid before it can be stopped.** H1, H2 and H3 have no press. The hourly job finds no approved run until I3 ships start, yes and stop in one PR, with the `payouts` switch. H2 alone would leave a lost answer unlooked at, and nothing can be sent until H3 has merged.
 - J comes before every row it cleans.
 - **A Privacy line and what it describes are one PR.** D3 brings everything that line names at once: asking, the percents, who said yes, and the public page. D2 before it brings only the page where someone answers, and nobody can have been asked, so its address answers `404` for everyone. G does the same for Bring a fan. How you're paid shows only while the payouts port is not `off`. So no page describes something that isn't there, and nothing is stored that no page describes.
-- **D3 and G wait for the owner's date** (section 15). The owner is told when their review starts and says yes on the day they merge, so the lane behind them doesn't stand still.
+- **D3's gate and G wait for the owner's date** (section 15). D3 merges shut, so the lane behind it doesn't stand still. The owner is told when G's review starts and says yes on the day it merges.
 - F1 draws held money and a paused payday from the first day, though nobody can hold or pause until I4 and I3.
 
 ### What each unit builds on in Slices 8 and 9
@@ -1488,7 +1551,7 @@ Sizes are changed lines, estimated, tests and stories included. **No unit goes o
 | **C4** | `disputes.ts`, `store/disputes.ts`, `store/fixes.ts` | L | 930; fixes apart | `.pg.ts`: every box of the table in 8.1; opened, won, lost, given back; **a wrong second code, and a stop after the yes, each before the provider is asked**; lost then reversed gives $3.19 back on a $4.99 sale; won, lost, won, lost; lost after a refund, and refunded after a loss, each then reversed, with no `MoneyBack` row for the second; lost and reversed while the payment waits in `membership:later`; a dispute for a payment not posted yet writes no row; a membership ended in its own transaction, and again after a stop; a fix each way and for nobody; a sale of a maker past their last day, lost while more, less and nothing is still owed, and lost once they are gone (proposed, decision 49); an `unsure` answer changes nothing |
 | **F1** | `/studio/money` and the statement; the Studio home's row, for everyone 4.1 lets in; consent routes | L | 860; statement apart | stories of each `data-money` and `data-pay`; another's statement is `404`; someone only an open ask names gets in, sees no amount, and is out again when it is taken back; someone else's state reaches a sharer as one of two words, read from the page's data; `off` shows no way to add a bank; journey |
 | **D2** | The page where one ask is answered, with old and new side by side, and its command, which refuses a closed or held account itself, because `answerShares()` doesn't look. **It locks the people the ask names, `FOR SHARE` and in id order, before the ledger, and checks that each is active** | F1 | 480 | a last yes against one of them asking to leave, either first; stories for asker, sharer and someone losing a share; `404` for a stranger, and for everyone while nobody has asked; two devices |
-| **D3** | Who shares it, and asking; the rows on Money, with an ask that waits for you first; the asker told when someone in an open ask closes their account; the public split page and its consent route; **the Privacy line `Who shares your studio's money`, word for word, with the owner's date** (section 15); `signed.test.ts`' first test on dates of its own | D2 | 820; split page apart | journey with two people, one of whom never made a game and finds the ask from the Studio's home, and one no; no amount in the split page or its data; under 18, blocked, no page; the approved line compared letter by letter; `signed.test.ts` green with the new date |
+| **D3** | Who shares it, and asking; the rows on Money, with an ask that waits for you first; the asker told when someone in an open ask closes their account; the public split page and its consent route; **the Privacy line `Who shares your studio's money`, word for word**; one gate for all of it, shut in production until the owner's date (section 5); `signed.test.ts`' first test on dates of its own | D2 | 820; split page apart | journey with two people, one of whom never made a game, and one no (they find the ask from the Studio's home once F1 is joined); the gate shut by default; no amount in the split page or its data; under 18, blocked, no page; the approved line compared letter by letter |
 | **H1** | `buildPayday`, `approvePayday`, `stopPayday` in `store/payday.ts` | C4 | 900; stop apart | `.pg.ts`: every `payState()` on one list; two presses; a list changed before the yes; the asker's own yes refused unless `alone`, and then with their own payout on the list; a No, a take-back and a Stop each free the month; a new list closes last month's; money short; one person in three studios; a leaver's list keeps back what open months already take from them (proposed, decision 49); **an account deleted while the provider answers about its ID check: the save looks in its own transaction whether the account is deleted, and then writes nothing** |
 | **H2** | `payday.ts`, `sendNext`, `settlePayout`; `/jobs/payouts` and its line in `worker.ts` | H1 | 800; settling apart | `.pg.ts` with a provider that counts sends: **a yes on the 11th, and the switch off then on, send everyone once**; $412 held out of $1,862 sends $1,450; a refused way, a suspension and a wallet to confirm between list and send; each first answer; a leaver whose fan is refunded between the list and the send, who is sent that much less (proposed, decision 49); a stop and the switch against a send; no lock held during a call |
 | **H3** | `lookUpPayouts`, second tries, walking the moves, `coinflowSaid`; a different Coinflow number for a payout that already has one goes in `PayoutCall` | H2 | 950; `coinflowSaid` apart | **a payout that turns out to have been sent is written down for someone who is leaving or gone too, as the money really left, and a way that is gone is no error**; every box of the four tables of 7.5, and every row of 7.6; **the bank token of someone who was deleted while their payout was `sending` is gone once it ends, however it ends**; **a payout the first call refused, whose row then reads `failed` with no return field, stays `failed`**, and one whose row reads `pending` is `sent` and not `paid`; `paid` then `failed`; `returned` then `paid`, twice over; **a written "never sent" while the search goes on saying `sent` for 30 days, and one where it changes between the two presses**; `came back` marks the way; a day of `down` is no answer; `seen` then 48 hours of `none` stays `sending`; a second call told `short` after a first that went through; a return before `paid`; a `failed` one that arrives, then comes back; a thousand random orders of crash, retry and late answer, after which every payout has ended or waits for Coinflow's written answer |
@@ -1731,7 +1794,7 @@ The words are approved (2026-12-22 19:26 UTC). The day the page changed is still
 
 | PR | What it needs from the owner | What it changes |
 |---|---|---|
-| **D3**, shares and the split page | "The Privacy page changed on <the day it merges>": a yes given that same day, UTC, after reading the page as it then stands | `PRIVACY_CHANGED` in `src/features/pages/changed.ts`, to that day at 12:00 UTC; `OWNER_READ` in `src/features/pages/legal/signed.ts`, to the time of the yes |
+| **D3**'s gate, for shares and the split page. D3 itself merges without it | "The Privacy page changed on <the day it opens>": a yes given that same day, UTC, after reading the page as it then stands | `SHARES_SINCE` in `src/features/money/shares.ts`, to that day; `PRIVACY_CHANGED` in `src/features/pages/changed.ts`, to that day at 12:00 UTC; `OWNER_READ` in `src/features/pages/legal/signed.ts`, to the time of the yes |
 | **G**, Bring a fan | the same, for the day G merges | the same two values |
 
 `COOKIES_CHANGED` and `TERMS_CHANGED` stay: there is no new cookie, and no term changes. The landing has no date. **That yes covers the whole Privacy page**, so the owner also reads any line of Slices 7 to 9 that is on it by then without a yes. E2's lines need nothing until a provider is on, as nobody sees them.
@@ -1860,7 +1923,7 @@ One owner card, "real payouts", after Slice 9's "paid launch" card. Until all of
 40. **`December so far` leaves the pool out**, and says so.
 41. **Ruken cashes out only from final months**, less what the owner keeps back.
 42. **A fix goes on the next statement** and names the month it is for.
-43. **Shares, the split page and Bring a fan open in production as they merge**, the first two in D3 and the last in G, each with its Privacy line in the same PR and never without it. Not a default: the owner approved both lines on 2026-12-22 19:26 UTC ("they're approved"), and the landing line on 2026-12-12. During the free beta nobody earns anything by them; they say who will.
+43. **Shares and the split page open in production on the owner's date, by D3's gate, and Bring a fan as G merges**, each with its Privacy line and never without it. Not a default: the owner approved both lines on 2026-12-22 19:26 UTC ("they're approved"), and the landing line on 2026-12-12. During the free beta nobody earns anything by them; they say who will.
 44. **Approved words**, to be used letter for letter:
     - Privacy, with D3: `Who shares your studio's money. We keep who shares it, each person's percent, and who said yes. Anyone can see your share on the studio's money page. We keep it after you delete your account, without your name.`
     - Privacy, with G: `Who brought you. If you join from a maker's link, we keep which maker it was, so we can pay them. They see how many people joined, never who.`

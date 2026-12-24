@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path/posix";
 import { slashed } from "../../../scripts/paths.ts";
 import { consentRoute } from "../../../src/features/shell/consent-routes.ts";
+import { machineRoute } from "../../../src/features/shell/machine-routes.ts";
 
 it("classifies every page and endpoint, including server-only routes", () => {
   const files = readdirSync("src/routes", { recursive: true, encoding: "utf8" }).map(path => slashed(path));
@@ -26,8 +27,9 @@ it("classifies every page and endpoint, including server-only routes", () => {
   expect(routes.has("/feed")).toBe(true);
   for (const id of routes) {
     const expected = /^\/(privacy$|cookies$|parent\/|play\/)/.test(id) ? "defer"
-      : /^\/(api\/|p\/|out\/|jobs\/|webhooks\/|health|make\/github(?:\/callback)?$|media\/|errors-check$|robots\.txt$|sitemap\.xml$)/.test(id) ? "machine" : "show";
-    expect(consentRoute(id), id).toBe(expected);
+      : /^\/(api\/|p\/|out\/|jobs\/|webhooks\/|health|make\/github(?:\/callback)?$|studio\/money\/pay\/(?:done|test-form)$|media\/|errors-check$|robots\.txt$|sitemap\.xml$)/.test(id) ? "machine" : "show";
+    // Frame never shows on a machine's address, so only the server's list has to know them all.
+    expect(machineRoute(id) ? "machine" : consentRoute(id), id).toBe(expected);
   }
 });
 
@@ -76,6 +78,8 @@ it.each([
 ])("treats %s as a machine request", id => {
   expect(consentRoute(id)).toBe("machine");
 });
+
+it.each(["/studio/money/pay", "/studio/money/pay/add", "/studio/money/tax", "/studio/money/shares", "/studio/money/shares/[ask=id]", "/[handle=at]/money"])("shows the consent choice in %s", id => expect(consentRoute(id)).toBe("show"));
 
 it.each(["/settings/people", "/settings/friends", "/settings/video", "/make/page/banner", "/make/page/sections"])(
   "shows the consent choice in %s", id => expect(consentRoute(id)).toBe("show"),

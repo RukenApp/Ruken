@@ -130,6 +130,13 @@ export const words = {
         "Reports. When you report something, we keep a note of what we decided for 90 days so we can tell you. We never tell anyone who made a report.",
       ],
     },
+    // The owner's own yes, word for word (2026-12-22). The page has it from the day of `SHARES_SINCE`, which is theirs to set.
+    shares: "Who shares your studio's money. We keep who shares it, each person's percent, and who said yes. Anyone can see your share on the studio's money page. We keep it after you delete your account, without your name.",
+    // Not read by the owner yet. The page has these only where someone can be paid, which is nowhere real.
+    paid: [
+      "How you're paid. Coinflow keeps your bank details and checks who you are. We keep the last 4 numbers and your bank's country, or your wallet address, until you delete your account.",
+      "If you can be paid. We keep whether your ID check passed, whether you pay tax in the US or somewhere else, and whether your tax form is done. We never see your ID or your tax number. We delete this when you delete your account.",
+    ],
     safe: {
       title: "Keeping your account safe",
       bullets: [

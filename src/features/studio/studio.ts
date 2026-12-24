@@ -55,3 +55,5 @@ export function updateForMaker(post: { id: string; title: string; body: string; 
     pictureKey: post.heldTitle ? post.heldPictureKey : post.pictureKey, waiting: post.waiting || !!post.heldTitle };
 }
 export type { Closed } from "./extras.ts";
+export { FORM_DONE } from "./money/form.ts";
+export { readTestForm, testFormPage } from "./money/test-form.ts";

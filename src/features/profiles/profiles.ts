@@ -1,4 +1,4 @@
-export { followsPage, followCursor, makerPage, personItems, outgoing } from "./page.ts";
+export { followsPage, followCursor, makerPage, openPageOf, personItems, outgoing } from "./page.ts";
 export { pageEditor } from "./editor.ts";
 export { mediaAccess, showHeld, refuseHeld, lockHeld, lockPicture, reportLocked, returnLocked } from "./held.ts";
 export { REFUSAL_REASONS, WAITING } from "./checks.ts";

@@ -19,11 +19,11 @@ beforeAll(async () => { database = await startTestDatabase(); }, 60_000);
 afterAll(async () => { await database?.stop(); });
 
 /** Someone with a password, a phone and two sessions, and what they can do at their own time. */
-async function person() {
-  const clock = new TestClock(new Date().toISOString()), service = accountsOf(root, database.prisma, clock);
+async function person(ports: Partial<typeof root> = {}, paperEmail: string | null = null) {
+  const clock = new TestClock(new Date().toISOString()), service = accountsOf({ ...root, ...ports }, database.prisma, clock);
   const userId = "payee" + ++made, phoneNumber = "+131255501" + String(made).padStart(2, "0"), expiresAt = new Date(clock.epochMs() + 86_400_000);
   await database.prisma.user.create({ data: {
-    id: userId, name: "Dana", email: userId + "@test.ruken.invalid", phoneNumber, phoneNumberVerified: true,
+    id: userId, name: "Dana", email: userId + "@test.ruken.invalid", paperEmail, phoneNumber, phoneNumberVerified: true,
     accounts: { create: { providerId: "credential", accountId: userId, password: await (await service.auth().$context).password.hash(password) } },
     sessions: { create: [userId, userId + "-other"].map(id => ({ id, token: id, expiresAt })) },
   } });
@@ -79,13 +79,42 @@ it("gives the proof for a bank form only for a proof of its own, and it lasts an
 
 it("takes the 6 numbers it texted once, in place of the password", async () => {
   const { phoneNumber, viewer, pay } = await person();
-  expect(await pay.sure(viewer, address, { text: true })).toEqual({ outcome: "sent" });
+  expect(await pay.sure(viewer, address, { text: true })).toEqual({ outcome: "sent", end: phoneNumber.slice(-4) });
   await Promise.all(tasks);
   const code = texter.last(phoneNumber)?.code;
   if (!code) throw new Error("No code");
   expect(await pay.sure(viewer, address, { code: code === "000000" ? "111111" : "000000" })).toEqual({ outcome: "wrong" });
   expect(await pay.checkProof(viewer, "pay", proofIn(await pay.sure(viewer, address, { code })))).toBe("ok");
   expect(await pay.sure(viewer, address, { code })).not.toHaveProperty("proof");
+});
+
+it("says which way a code went, only to the one who is signed in", async () => {
+  const mailed: { to: string; text: string }[] = [], mailer = { send: async (mail: { to: string; text: string }) => { mailed.push(mail); return true; } };
+  // The number has a new owner, so nothing is texted to it.
+  const moved = { texter: { ...texter, changedHands: async () => "yes" as const }, mailer };
+  const paid = await person(moved, "pay@example.test"), unpaid = await person(moved);
+  expect(await paid.pay.sure(paid.viewer, "198.51.100.9", { text: true })).toEqual({ outcome: "emailed" });
+  expect(await unpaid.pay.sure(unpaid.viewer, "198.51.100.9", { text: true })).toEqual({ outcome: "unsent" });
+  expect([texter.last(paid.phoneNumber), texter.last(unpaid.phoneNumber)]).toEqual([null, null]);
+  const code = /\b\d{6}\b/.exec(mailed[0]?.text ?? "")?.[0] ?? "";
+  expect(mailed).toEqual([{ to: "pay@example.test", subject: "Your Ruken code", text: `Your Ruken code is ${code}. It shows us it's you, and it works for 10 minutes. Don't give it to anyone. If you didn't ask for it, you don't have to do anything.` }] as never);
+  expect(await paid.pay.sure(paid.viewer, address, { code })).toHaveProperty("proof");
+  // Picking a new password says the same for everyone, as it always did, signed out or in Settings.
+  for (const { clock, phoneNumber, forgot, step } of [paid, unpaid]) {
+    expect(await forgot(phoneNumber, "198.51.100.7")).toBe("sent");
+    clock.advance(MINUTE);
+    expect(await step("forgot", {})).toEqual({ outcome: "sent" });
+  }
+  await Promise.all(tasks);
+});
+
+it("says so when no code could be sent", async () => {
+  const mute = { texter: { ...texter, sendCode: async () => { throw new Error("The text service is down"); } } }, refusing = { texter: { ...texter, sendCode: async () => ({ sent: false as const, why: "allowlist" as const }) } };
+  for (const ports of [mute, refusing]) {
+    const { viewer, pay } = await person(ports);
+    expect(await pay.sure(viewer, address, { text: true })).toEqual({ outcome: "failed" });
+  }
+  await Promise.all(tasks);
 });
 
 it("tells nobody at forgot-password that someone here asked for a code", async () => {
@@ -127,7 +156,7 @@ it("takes five passwords a minute, and not even the right one after that", async
 
 it("counts its wrong codes with those of a new password, and pauses both after ten", async () => {
   const { clock, phoneNumber, viewer, pay, step } = await person();
-  expect(await pay.sure(viewer, address, { text: true })).toEqual({ outcome: "sent" });
+  expect(await pay.sure(viewer, address, { text: true })).toEqual({ outcome: "sent", end: phoneNumber.slice(-4) });
   await Promise.all(tasks);
   const code = texter.last(phoneNumber)?.code;
   if (!code) throw new Error("No code");

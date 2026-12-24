@@ -22,13 +22,18 @@ function access(page: Audience, viewer: Visitor, clock: Clock) {
   return { own, adult, relation, privacy } as const;
 }
 
-export async function personItems(handle: string, viewer: Visitor, tab: PersonTab, offset: number,
-  clock: Clock = systemClock, rows = profileRepository(clock)) {
+/** Whose page this is, when this visitor may see what is on it. It counts no visit. */
+export async function openPageOf(handle: string, viewer: Visitor, clock: Clock = systemClock, rows = profileRepository(clock)): Promise<string | null> {
   const page = await rows.audience(handle, viewer);
   if (!page || access(page, viewer, clock).privacy === "friends") return null;
   const limits = await rows.relationTo(viewer?.userId ?? null, page.userId);
-  if (limits.blocked || limits.blockedMe) return null;
-  return rows.items(page.userId, viewer, tab, offset);
+  return limits.blocked || limits.blockedMe ? null : page.userId;
+}
+
+export async function personItems(handle: string, viewer: Visitor, tab: PersonTab, offset: number,
+  clock: Clock = systemClock, rows = profileRepository(clock)) {
+  const userId = await openPageOf(handle, viewer, clock, rows);
+  return userId === null ? null : rows.items(userId, viewer, tab, offset);
 }
 
 /** `earns` is whether an achievement can be earned here. Without it "Just earned" says nothing, even to the person themselves. */

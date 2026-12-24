@@ -69,6 +69,8 @@ export const words = {
       title: "Coinflow couldn't check who you are", line: "Open Coinflow's form and try again. Your money waits, and it's safe.", go: retry,
       // Never checked yet.
       first: "One more thing: Coinflow checks who you are", firstLine: "It has to do that before your first pay. Your money waits, and it's safe.", firstGo: "Open the form",
+      // The form was finished, and then Coinflow couldn't be asked what came of it.
+      unasked: { title: "We couldn't reach Coinflow yet", line: "So we don't know yet how your check went. Your money waits, and it's safe.", go: retry },
     },
     tax: {
       title: "One more thing: the tax form", line: taxFirst, go: "Fill it in",
@@ -141,37 +143,44 @@ export const words = {
     alone: "Just you for now.", aloneGo: "Share the money", change: "Change shares", see: "See the ask",
     asked: (names: string) => `Asked · waiting for ${names}`, oldStay,
     // An ask that waits for the reader. It's the first row on Money.
-    wants: (name: string) => `${name} wants to change shares`, wantsLine: "Everyone has to say yes", look: "Look at it",
-    tookBack: "Ask taken back. Old shares stay.",
+    wants: (name: string) => `${name} wants to change shares`, wantsLine: "Everyone has to say yes", look: "Look at it", saidYes: "You said yes", saidNo: "You said no",
+    // For whoever asked. Nobody can tell them which of the two it was.
+    ended: "Your last ask is over. It changed nothing. An ask ends when you take it back, or when someone in it closes their account.",
     edit: {
       title: "Change shares", line: (studio: string) => `Who gets what from ${studio}'s money. ${starts}`,
       now: (percent: string) => `now ${percent}`, share: (name: string) => `${name}'s share, in percent`,
       add: "Add a person", address: "Their Ruken address", addGo: "Add them", remove: (name: string) => `Take ${name} out`,
       right: "Adds up to 100%", over: (total: number, off: number) => `That's ${total}%. Take ${off} off.`, under: (total: number, more: number) => `That's ${total}%. Add ${more} more.`,
       public: (studio: string) => `Anyone can see each person's share on ${studio}'s money page, but never how much.`,
+      instead: "You already asked. If you ask again, the new ask takes its place, and everyone else has to answer again.",
       go: "Ask everyone", sending: "Asking", failed: didntSend,
     },
     waiting: {
       title: "Waiting for everyone", yes: "Yes", none: "Waiting", no: "Said no",
-      refused: (name: string) => `${name} said no, so the old shares stay. Talk to ${name}, then ask again.`, back: "Take it back", again: "Ask again",
+      refused: (name: string) => `${name} said no, so the old shares stay. Talk to ${name}, then ask again.`, back: "Take it back", again: "Ask again", againLine: "If you ask again, everyone else has to answer again.",
     },
     wrong: {
       whole: "Use whole numbers from 1 to 100.", nobody: "You can't add that person. Check the address.", twice: "They're already on the list.",
       full: (most: number) => `Up to ${most} people can share a studio's money.`, same: "These are the shares now. Change one first.",
-      open: "An ask is already waiting. Take it back first.", many: "You've changed shares a lot this hour. Wait a little, then try again.",
-      over: "This ask is over, so your answer can't change.",
+      open: "Something changed with your last ask. Look at it first.", many: "You've changed shares a lot this hour. Wait a little, then try again.",
+      over: "This ask is over, so your answer can't change.", changed: "Someone just changed their answer. Look again before you ask again.",
     },
   },
   // One ask, as each person in it reads it. Some have never made a game. `today` shows while nobody can be paid.
   answer: {
-    title: (name: string) => `${name} wants to change shares`, line: (studio: string) => `${studio}'s money. ${starts} Until then, nothing changes.`,
+    title: (name: string) => `${name} wants to change shares`, line: (studio: string) => `This changes who gets a share of ${studio}'s money. The new shares start the month after everyone says yes. Until then, nothing changes.`,
     what: (studio: string) => `${studio} makes games on Ruken. A share is your part of the money those games make.`,
+    // The names of the list, and how a row is read out. Once the new shares count, or newer ones do, the first of the two isn't "now".
+    list: "Shares now and after", listPast: "Shares before and after",
     from: (before: string, after: string) => `${before} → ${after}`, same: (percent: string) => `${percent}, the same`,
+    fromSaid: (before: string, after: string) => `now ${before}, then ${after}`, fromSaidPast: (before: string, after: string) => `before ${before}, then ${after}`,
     today: nobodyPays, lose: "You won't have a share any more.", public: "People can see your share on this studio's money page.",
     yes: "Yes, that's fine", no: "No, keep it as it is", sending: "Sending", failed: didntSend,
     saidYes: (names: string) => `You said yes. Waiting for ${names}.`, saidNo: (name: string) => `You said no. The old shares stay, and ${name} sees your answer.`,
     change: "Change my answer", agreed: (day: string) => `Everyone said yes. These shares start on ${day}.`,
-    gone: (name: string) => `${name} took this ask back. The shares stay as they are.`,
+    replaced: "Newer shares took the place of these.",
+    // For everyone in it, whoever took it back. It also ends when someone in it closes their account, and then their share can change.
+    gone: "This ask is over. It changed nothing.",
   },
   // How you're paid. None of it shows while nobody can be paid.
   ways: {
@@ -183,14 +192,24 @@ export const words = {
     addBank: "Add a bank", addWallet: "Add a wallet", changeBank: "Change the bank", changeWallet: "Change the wallet",
     set: (day: string, way: string, next: string) => `${day} is already set: ${way}. A change now starts on ${next}.`,
     next: "Your next pay", inBank: (amount: string) => `${amount} in your bank`, inUsdc: (amount: string) => `${amount} in USDC`, nothing: "Nothing yet: your share waits for a bank or wallet",
+    // How a payday that is already set is made, inside `set`.
+    setBank: "cash to your bank", setWallet: "USDC to your wallet", walletSaid: "Your pay didn't get to your wallet",
     save: "Save", saving: "Saving", failed: didntSave, saved: (day: string) => `Saved. We pay you this way from ${day}.`,
   },
   add: {
     title: "Where should we pay you?", done: "Where we pay you", bank: "A bank", wallet: "A USDC wallet",
-    bankLine: "Coinflow does the paying and keeps your bank details. We keep the last 4 numbers and your bank's country.", form: "Coinflow's form for your bank", down: "Coinflow's form didn't load. " + connection,
-    checking: "Coinflow is checking", bankWrong: "Coinflow couldn't check that account. Look at the numbers, then try again.",
+    bankLine: "Coinflow does the paying and keeps your bank details. We keep the last 4 numbers and your bank's country.", form: "Coinflow's form for your bank",
+    // The bank's numbers are typed on Coinflow's own page, which opens inside ours.
+    formLine: "You type your bank details in Coinflow's form. It checks who you are there too.", open: "Open Coinflow's form", opening: "Opening", close: "Close the form", down: "Coinflow's form didn't load. " + connection,
+    checking: "Coinflow is checking", unfinished: "Coinflow's form isn't finished, so no bank was saved. Open it again when you're ready.",
+    // The form was finished, and then Coinflow couldn't be asked which bank it was.
+    notSaved: "We couldn't reach Coinflow, so your bank isn't saved yet. Try again.",
     // The form gave a bank that a pay couldn't get to. Only the press uses it again.
     refused: "That bank said no last time. Add another one, or try it again.", tryAgain: "Try this bank again",
+    walletRefused: "A pay didn't get to this wallet last time. Add another one, or try it again.", tryWallet: "Try this wallet again",
+    // The form gave a bank from before, and they chose another way after it.
+    older: (end: string) => `You had the bank ending ${end} before. Do you want us to pay there again?`, useIt: "Use this bank",
+    gone: "You're signed out, so nothing was saved. Sign in, then try again.",
     walletLine: "We keep this address so we can pay you. The people at Ruken who run payday see only the end of it.",
     usdc: "USDC is digital money. 1 USDC is made to be worth 1 US dollar.",
     twice: "Check it twice. Money sent to a wrong address can't come back.", network: (network: string) => `It has to be a USDC wallet on ${network}.`,
@@ -202,14 +221,21 @@ export const words = {
   },
   // Before a way to be paid is saved.
   sure: {
-    title: "Is it you?", line: "This changes where your money goes, so we check first.", password: "Your password", code: (end: string) => `The 6 numbers we texted to the phone ending in ${end}`,
+    title: "Is it you?", line: "This changes where your money goes, so we check first.", formLine: "This form says who gets paid, so we check first.", yoursLine: "Your yes lets us pay to this wallet, so we check first.", password: "Your password", code: (end: string) => `The 6 numbers we texted to the phone ending in ${end}`,
+    // A phone number that may have a new owner gets no code. It goes to the email they pay with, or nowhere.
+    emailCode: "The 6 numbers we sent to your email", sent: "We sent your code.", sentAgain: "We sent a new code. Use the newest one.", unsent: "We can't text you a code right now. Use your password.",
+    empty: "Type your password first.", emptyCode: "Type all 6 numbers first.", checking: "Checking", failed: "That didn't work. " + connection,
     wrongPassword: "That's not your password. Try again.", wrongCode: "Those numbers don't match. Try again.", text: "Text me a code instead", texting: "Texting you", usePassword: "Use my password instead",
     noText: "We couldn't text you. Try again, or use your password.", many: "Too many tries. Wait a little, then try again.", old: "That took a while, so we have to check again.", go: "Go on",
   },
   tax: {
     title: "Tax form", line: "The law says we need this before we pay you.", short: taxFirst, where: "Where do you pay tax?", us: "The United States", other: "Somewhere else",
-    open: "Open the form", form: "The tax form", safe: "Ruken never sees your tax number.", down: "The form didn't load. " + connection,
-    done: "Tax form done", doneOn: (day: string) => `Done on ${day}.`, doneLine: "If anything changed, change it here.", change: "Change",
+    open: "Open the form", form: "The tax form", safe: "Ruken never sees your tax number.", said: "Where you said you pay tax",
+    // The form came back, and nobody has said yet that it is done. Also when the company couldn't be asked.
+    notDone: "We haven't heard that the form is done. If you sent it, come back a little later. If you didn't, open it again.", down: "The form didn't load. " + connection,
+    done: "Tax form done", doneOn: (day: string) => `Done on ${day}.`, doneLine: "If anything changed, change it here.", change: "Change", keep: "Keep it as it is",
+    // A form that was opened to change a done one, and then closed or sent. Nobody tells Ruken which.
+    kept: "If you didn't send the new form, the old one stays.",
     goesOn: "Your pay doesn't stop while a changed form is checked.",
   },
   fans: {
@@ -235,7 +261,7 @@ export const words = {
     extra: "When you buy an extra", fees: feesFirst, ruken: "Ruken",
     play: "When members play", playLine: "Half of every membership goes into the makers' pool. Each member's part goes to the games they played, by how long they played each one.",
     fan: "A studio that brings someone new to Ruken gets half of what that member adds to the pool, for 12 months.",
-    inside: (studio: string) => `Inside ${studio}`, member: "A team member", left: "Someone who left", failed: "This page didn't load",
+    inside: (studio: string) => `Inside ${studio}`, member: "A team member",
   },
   // One line each, on pages that have words of their own.
   home: { title: "Money", none: "No money yet", soFar: (month: string, amount: string) => `${month} so far: ${amount}`, asked: "Shares wait for your answer" },
@@ -271,5 +297,13 @@ export const words = {
     cant: "We can't pay you right now. If you delete your account, you may not get this money.",
     young: "We can't pay you before you're 18. If you delete your account, we can't pay you later.",
     sharers: "People who share your studio's money stop earning from it then too.",
+  },
+  // The page that stands in for Coinflow's form where the money is pretend. Real makers never see it.
+  testForm: {
+    title: "Test form", line: "This stands in for Coinflow while the money is pretend. Don't type a real bank.",
+    end: "The last 4 numbers of a made-up bank", story: "What happens to a pay", stories: { fine: "It gets there", refused: "The bank says no", "back-late": "It comes back later" },
+    check: "The ID check", checks: { passed: "Passed", waiting: "Still checking", failed: "Didn't pass" },
+    save: "Save the bank", only: "Send the ID check only", leave: "Leave the form", wrong: "Type 4 numbers.",
+    taxLine: "This stands in for the tax form while the money is pretend. Don't type a real tax number.", tax: "What happens to the form", taxes: { done: "It's done", fix: "It needs fixing" }, send: "Send the form",
   },
 };

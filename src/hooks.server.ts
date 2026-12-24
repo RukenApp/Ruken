@@ -11,7 +11,7 @@ import { accountsOf, cookiePolicy, copyAuthCookies } from "./features/accounts/a
 import { isStaffAccount, STAFF_HEADERS, STAFF_SIGN_IN, staffOf, staffRoute } from "./features/staff/staff.ts";
 import { premiumAccess } from "./features/membership/membership.ts";
 import { systemClock } from "./lib/clock.ts";
-import { consentRoute } from "./features/shell/consent-routes.ts";
+import { machineRoute } from "./features/shell/machine-routes.ts";
 import { CONSENT_COOKIE, readConsent } from "./features/shell/consent.ts";
 import { environmentOf, cacheHandles, sentryOptions } from "./features/shell/errors.ts";
 import { httpsAddress, isPublicHost, publicAddress } from "./features/shell/host.ts";
@@ -38,7 +38,7 @@ const identify: Handle = async ({ event, resolve }) => {
   locals.consent = readConsent(rawConsent);
   // V1 set rk_consent with HttpOnly, so browser document.cookie writes are silently rejected
   // until the server expires the stale cookie on a page response.
-  const page = !url.pathname.startsWith("/api/") && consentRoute(event.route.id ?? "") !== "machine";
+  const page = !url.pathname.startsWith("/api/") && !machineRoute(event.route.id ?? "");
   if (rawConsent !== undefined && locals.consent.day === null && page) {
     cookies.delete(CONSENT_COOKIE, {
       path: "/",
