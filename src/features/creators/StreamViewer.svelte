@@ -151,7 +151,7 @@
     .person :global(.face) { display: none; }
   }
   @media (max-width: 37.5rem) {
-    [data-state="narrow"] footer a { width: 100%; min-height: var(--target); justify-content: center; background: var(--pay); color: var(--chalk); border-radius: var(--radius-button); font-weight: var(--weight-strong); text-decoration: none; }
+    [data-state="narrow"] footer a { width: 100%; padding-inline: var(--space-4); min-height: var(--target); justify-content: center; background: var(--pay); color: var(--chalk); border-radius: var(--radius-button); font-weight: var(--weight-strong); text-decoration: none; }
     header, footer { justify-content: center; gap: var(--space-2); }
     .person { flex-basis: 100%; }
     footer div { flex-basis: 100%; text-align: center; }

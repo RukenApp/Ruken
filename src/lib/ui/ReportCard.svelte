@@ -116,6 +116,7 @@
       min-height: 0; overflow: auto; padding: var(--space-2) var(--space-2) var(--space-5); margin: calc(-1 * var(--space-2));
       scroll-padding-bottom: var(--space-5); mask-image: linear-gradient(to top, transparent, var(--chalk) var(--space-5));
     }
+    :global(.card.typing .body:has(> .report:not(.solid))) { padding-bottom: var(--space-2); mask-image: none; }
     .report:not(.solid), .report:not(.solid) :global(.rk-choices) { gap: var(--space-1); }
     .report:not(.solid) .what { padding: var(--space-2); font-size: var(--text-sm); }
     .report:not(.solid) .what :global(p) { margin: 0; }

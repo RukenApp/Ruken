@@ -184,7 +184,7 @@
     {#if controls && (shown === "playing" || shown === "paused" || shown === "stalled")}
       <IconButton overClip icon={shown === "paused" ? "play" : "pause"} label={shown === "paused" ? words.viewer.play : words.viewer.pause} onclick={toggle} />
     {/if}
-    {#if sound && !(solidSound && (shown === "failed" || shown === "loading" || shown === "stalled"))}<IconButton overClip={!solidSound} icon={muted ? "muted" : "sound"} label={muted ? words.sound.turnOn : words.sound.turnOff} on={!muted} onclick={() => (muted = !muted)} />{/if}
+    {#if sound && !(solidSound && (shown === "failed" || shown === "loading"))}<IconButton overClip={!solidSound} icon={muted ? "muted" : "sound"} label={muted ? words.sound.turnOn : words.sound.turnOff} on={!muted} onclick={() => (muted = !muted)} />{/if}
   </span>
 </div>
 

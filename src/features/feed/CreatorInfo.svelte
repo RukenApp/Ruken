@@ -55,7 +55,7 @@
   {#if stream?.live}
     {@const count = stream.watching === null ? null : short(stream.watching)}
     <span class="live rk-glass" role="img" aria-label={count === null ? w.liveNow : w.watchingSaid(count)}>
-      <b>{w.live}</b>{#if count !== null} {w.watching(count)}{/if}
+      <b>{w.live}</b>{#if count !== null} <span>{w.watching(count)}</span>{/if}
     </span>
   {:else if stream}
     <div class="ended">{w.was(creator.name, words.places[stream.place])}{#if stream.endedAgoMs !== undefined} · {w.ended(ago(stream.endedAgoMs))}{/if}</div>
@@ -84,20 +84,24 @@
   a { text-decoration: none; }
   .live, .pair, .pair a { display: flex; align-items: center; gap: var(--space-2); }
   .live { background: var(--glass-tabs); padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1); border-radius: var(--radius-button); font-weight: var(--weight-strong); }
+  .live:has(> b:only-child) { padding-right: var(--space-1); }
   .live b { padding: var(--space-1) var(--space-2); background: var(--coral); color: var(--felt); border-radius: var(--radius-field); text-shadow: none; }
   .ended { overflow-wrap: anywhere; }
   .pair { flex-wrap: wrap; max-width: 100%; }
+  .info .pair :global(.play) { margin-top: 0; }
   .pair a { min-height: var(--target-small); border-radius: var(--radius-button); font-weight: var(--weight-strong); padding-inline: var(--space-3); }
   h1 { font: var(--weight-text) var(--feed-title)/1.05 var(--font-display); }
   h1 :global(.button.plain) { display: flex; min-height: var(--target-small); max-width: 100%; padding: 0; font: inherit; color: inherit; text-shadow: inherit; }
   h1:has(:focus-visible) { overflow: visible; }
   p { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; }
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-height: 31.25rem) and (orientation: landscape) {
+    .info .pair :global(.play), .info .pair :global(.button) { padding-inline: var(--space-3); min-height: var(--target-small); font-size: var(--text-md); gap: var(--space-1); }
+  }
   @media (max-width: 37.5rem), (max-height: 45rem) {
-    .info .pair :global(.play), .info .pair :global(.button) { margin: 0; padding-inline: var(--space-3); min-height: var(--target-small); font-size: var(--text-md); gap: var(--space-1); }
     .info { gap: var(--space-1); font-size: var(--text-sm); }
     .who :global(.face) { width: var(--face-small); height: var(--face-small); }
     .info :global(.follow) { padding-inline: var(--space-3); font-size: var(--text-sm); }
-    .info :global(.play) { min-height: var(--target); padding-inline: var(--space-7); font-size: var(--text-lg); }
+    .info > :where(:not(.pair)) :global(.play) { min-height: var(--target); padding-inline: var(--space-7); font-size: var(--text-lg); }
   }
   @media (orientation: landscape) and (max-height: 31.25rem) {
     p { display: none; }
@@ -108,6 +112,7 @@
     strong, .live, p { font-size: var(--text-lg); }
     .who :global(.face) { width: var(--face); height: var(--face); }
     .info :global(.follow) { padding-inline: var(--space-4); font-size: var(--text-md); }
+    .info .pair { margin-top: var(--feed-small); }
     .info :global(.play) { min-height: var(--target-big); padding-inline: var(--play-pad); margin-top: var(--feed-small); font-size: var(--play-text); }
   }
 </style>
