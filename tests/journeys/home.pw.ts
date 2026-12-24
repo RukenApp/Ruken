@@ -87,7 +87,7 @@ test("a signed-in person presses Ruken in the feed's menu, sees Home, and plays 
     await expect(home(page).getByText(w.terms, { exact: true })).toHaveCount(0);
     expect(await layoutProblems(page)).toEqual([]);
     await page.goto("/about");
-    await expect(page.locator("header.top").getByRole("link", { name: "Ruken" })).toHaveAttribute("href", "/?home");
+    await expect(page.getByRole("link", { name: "Ruken", exact: true }).filter({ visible: true })).toHaveAttribute("href", "/?home");
     await page.goto("/?home");
     await waitForState(home(page), "game");
     await link(page, w.play).click();
