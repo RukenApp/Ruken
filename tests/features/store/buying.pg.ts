@@ -268,6 +268,23 @@ it("counts one decline that two tabs saw once, and then pays with a new key", as
   expect(await press(await person(), extra.id, bank({ answer: () => ({ refused: "wallet_no" }) }), { method: "crypto" })).toEqual({ state: "wallet-no" });
 });
 
+it("keeps when Pay was last pressed for a purchase that was started before", async () => {
+  const buyer = await person(), extra = await selling(), shared = bank(), later = new TestClock(at.toISOString());
+  const pressed = async (state: string, ask: Partial<BuyAsk> = {}) => {
+    later.advance(5 * 60_000);
+    expect(await press(buyer, extra.id, shared, ask, { clock: later })).toMatchObject({ state });
+    const [checkout, ...others] = await checkouts(buyer.userId);
+    expect(others).toEqual([]);
+    expect(checkout!.openedAt).toEqual(new Date(later.epochMs()));
+    return [checkout!.state, checkout!.attempt];
+  };
+  expect(await pressed("declined", { token: "no" })).toEqual(["open", 2]);
+  expect(await pressed("declined", { token: "no" })).toEqual(["open", 3]);
+  shared.hooks.pay = lost;
+  expect(await pressed("unsure")).toEqual(["paying", 3]);
+  expect(await pressed("unsure")).toEqual(["paying", 3]);
+});
+
 it("believes a payment that landed over an older refusal", async () => {
   const buyer = await person(), extra = await selling();
   expect(await press(buyer, extra.id, bank({ pay: land, answer: () => ({ refused: "declined" }) }))).toEqual({ state: "yours" });

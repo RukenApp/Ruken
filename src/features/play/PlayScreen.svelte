@@ -56,6 +56,9 @@
   /** The finger or button that is down went down while presses rested, so letting it go presses nothing either. */
   let early = false;
   const REST_MS = 1000;
+  /** A mouse that only moves counts as steering for this long after the card opens. A hand that rests on it may never lie still. */
+  const MOVES_MS = 3000;
+  let openedAt = 0;
 
   /** Fetched with the first note, when the connection has just brought it. If it doesn't come, the next note asks again. */
   function load() {
@@ -132,6 +135,7 @@
     const free = () => now === "playing" && !!store?.there && !owned.includes(code);
     if (!await asks.take(free, async () => { await recheck(); return store!.mayOpen(code); })) return;
     buying = { code, opened: true };
+    openedAt = performance.now();
     pause();
     frame?.send({ type: "ruken:buy-card", open: true });
     hold();
@@ -140,7 +144,7 @@
   async function endBuy(bought?: OwnedExtra) {
     const { code, opened } = buying ?? {};
     buying = undefined;
-    resting = false;
+    resting = early = false;
     asks.quiet();
     if (opened) frame?.send({ type: "ruken:buy-card", open: false });
     if (bought) own([bought], true);
@@ -163,7 +167,7 @@
     if (!resting) return;
     const events = new AbortController();
     const steer = (event: Event) => {
-      if (event instanceof KeyboardEvent ? event.key === "Escape" : event instanceof PointerEvent && !event.buttons) return;
+      if (event instanceof KeyboardEvent ? event.key === "Escape" : event instanceof PointerEvent && !event.buttons && performance.now() - openedAt > MOVES_MS) return;
       hold();
     };
     for (const type of ["keydown", "pointerdown", "pointermove", "touchmove"])
@@ -175,13 +179,23 @@
     if (!resting && !(early && event.detail)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
+    // That finger has pressed. A screen reader's click can come with a `detail` and no finger before it.
+    early = false;
     if (resting) hold();
   }
-  /** A paused game is inert, and may still take the focus by itself, and the keys with it. The card on top takes it back. */
-  function reclaim() {
+  /** What had the focus last in a card. */
+  let used: HTMLElement | undefined;
+  /** A paused game is inert, and may still take the focus by itself, and the keys with it. The card on top takes it back, where it was. */
+  function reclaim({ target }: Event) {
+    if (target instanceof HTMLElement && target.closest("dialog[open]")) used = target;
+    const taken = () => now === "paused" && document.activeElement?.matches("iframe");
     // The browser says who has it only once this event is over.
     setTimeout(() => {
-      if (now === "paused" && document.activeElement?.matches("iframe")) giveFocus([...document.querySelectorAll<HTMLElement>("dialog[open]")].at(-1));
+      if (!taken()) return;
+      const card = [...document.querySelectorAll<HTMLElement>("dialog[open]")].at(-1);
+      if (used && card?.contains(used)) giveFocus(used, { preventScroll: true });
+      // It may be shut away by now.
+      if (taken()) giveFocus(card, { preventScroll: true });
     });
   }
 

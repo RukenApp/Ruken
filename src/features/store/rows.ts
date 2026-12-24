@@ -18,13 +18,13 @@ export interface Extra {
   owned: boolean;
   /** This person started a payment for it that nobody has an answer to yet, for this version at this price. */
   paying: { version: number; priceCents: number } | null;
-  /** This person pressed Pay for this version before and hasn't got it. That payment may still be about to start. */
-  pressed: boolean;
+  /** When this person last pressed Pay for this version, if they haven't got it and nothing is being taken. */
+  pressedAt: string | null;
 }
 
 export type BuyStep = "card" | "sign-in" | "join" | "age-check" | "none";
-/** `over` is a season that has ended. */
-type StoreRow = Omit<Extra, "pictureKey" | "offAt"> & { picture: string | null; over: boolean };
+/** `over` is a season that has ended. `pressed` is a press of Pay so fresh that its payment may still be about to start. */
+type StoreRow = Omit<Extra, "pictureKey" | "offAt" | "pressedAt"> & { picture: string | null; over: boolean; pressed: boolean };
 export interface Store {
   /** `paused` is buying off everywhere, and `store-off` is this game's store. */
   state: "open" | "paused" | "store-off";
