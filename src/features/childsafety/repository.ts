@@ -4,8 +4,8 @@ import { prisma } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { decided, type Decider } from "../actions/actions.ts";
-import { deleteLadderOf, fileIdOf, gameOfFile, holdGame, isClipKey, roomFor, takeFile, type GameFrom } from "../games/games.ts";
-import { appendRecord, tell, wasShown, type Press } from "../record/record.ts";
+import { deleteLadderOf, fileIdOf, gameOfFile, holdGame, isClipKey, roomFor, takeFile } from "../games/games.ts";
+import { appendRecord, tell, wasShown, type GameFrom, type Press } from "../record/record.ts";
 import { bringBack, keepLocked, quarantine } from "./move.ts";
 import type { AiLock, CaseRow, LockRoom, PostFacts, SafetyCase, SafetyFacts, SafetyKind } from "./ports.ts";
 
@@ -102,7 +102,7 @@ export async function lockedPost(caseId: string, db: Tx = prisma()) {
 
 /** The cases with a copy of this post's words whose name ends so. A case keeps that name for good, so one that was cleared counts too. */
 export const copiesOf = (post: { kind: string; id: string }, ending: string, db: Tx = prisma()) => db.childSafetyCase.findMany({
-  where: { key: wordsKey(post), lockedKey: { endsWith: ending } }, select: { lockedKey: true, wasUp: true, reportedAt: true, notHarmAt: true } });
+  where: { key: wordsKey(post), lockedKey: { endsWith: ending } }, select: { lockedKey: true, lockedById: true, wasUp: true, reportedAt: true, notHarmAt: true } });
 
 /**
  * The posts that said something else by the time their words were locked, while that case is open or reported: nothing holds one if

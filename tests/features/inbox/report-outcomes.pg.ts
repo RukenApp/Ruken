@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "bun:test";
 import { GAMES, STAFF, seed } from "../../../scripts/seed-preview.ts";
 import { sweepCommands } from "../../../src/features/actions/actions.ts";
 import { createChecks } from "../../../src/features/checks/checks.ts";
@@ -13,7 +13,7 @@ import { pressBy } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
-let database: TestDatabase;
+let seeded: TestDatabase, database: TestDatabase;
 let db: TestDatabase["prisma"];
 /** The record lines of the seed. */
 let kept: string[];
@@ -32,10 +32,14 @@ const report = { ...dates, reason: "other" as const };
 const primary = "primary-reporter", secondary = "secondary-reporter", inactive = "inactive-reporter";
 const key = () => crypto.randomUUID();
 
+beforeAll(async () => {
+  seeded = await startTestDatabase();
+  await seed(seeded.prisma as unknown as PrismaClient);
+}, 60_000);
+afterAll(async () => { await seeded?.stop(); });
 beforeEach(async () => {
-  database = await startTestDatabase();
+  database = await startTestDatabase(seeded);
   db = database.prisma;
-  await seed(db as unknown as PrismaClient);
   await db.reportOutcome.deleteMany();
   kept = (await db.staffRecord.findMany({ select: { id: true } })).map(({ id }) => id);
   for (const id of [author.userId, primary, secondary, inactive]) {

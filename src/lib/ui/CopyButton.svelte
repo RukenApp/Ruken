@@ -20,7 +20,7 @@
 </script>
 
 <button type="button" class="copy" class:main data-pad-first={main ? "" : undefined} data-state={copied ? "copied" : "rest"} onclick={copy}>
-  <Icon name={copied ? "check" : "link"} size="small" />{copied ? words.copy.copied : label}
+  <Icon name={copied ? "check" : label === words.copy.copy ? "link" : "copy"} size="small" />{copied ? words.copy.copied : label}
 </button>
 
 <style>

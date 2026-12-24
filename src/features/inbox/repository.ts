@@ -112,6 +112,8 @@ async function noticeRows(viewer: Player, { opensAt, clock }: Required<Options>)
       SELECT 'report_outcome', id, "decidedAt", NULL, NULL, NULL, jsonb_build_object('kind', kind, 'outcome', outcome), 1
       FROM "ReportOutcome" WHERE "userId" = ${me}
       UNION ALL
+      SELECT 'refund', id, at, NULL, NULL, NULL, jsonb_build_object('cents', cents), 1 FROM "MembershipRefund" WHERE "userId" = ${me}
+      UNION ALL
       -- A notice says "picture" for both. The banner's own check, decided in that moment, says which it was while it is kept.
       -- The strike given in that moment is what the person can ask us to look at again.
       SELECT 'moderation', id, at, NULL, NULL, NULL, jsonb_strip_nulls(jsonb_build_object('told', kind, 'reason', reason, 'banner',
@@ -176,7 +178,7 @@ export async function inboxNew(viewer: Player, { opensAt, clock = systemClock }:
         WHEN kind = 'playtest' THEN playtests
         WHEN kind = 'wishlist_out' THEN wishlist
         WHEN kind = 'game_update' THEN updates
-        WHEN kind IN ('parent_answer', 'report_outcome', 'talk_shared', 'moderation', 'care') THEN true
+        WHEN kind IN ('parent_answer', 'report_outcome', 'talk_shared', 'moderation', 'refund', 'care') THEN true
         ELSE likes END LIMIT 100
     ) pinging`);
   return Math.min(99, row!.n);

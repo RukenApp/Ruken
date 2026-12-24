@@ -49,7 +49,7 @@ const watched: Looker = { ...fake,
     const got = await fake.hear(sound);
     return got.got === "words" ? { ...got, words: PHONE + got.words } : got;
   } };
-const root = () => ({ looker: watched, files, looks: { saidKey: new Uint8Array(32) }, runInBackground: (task: () => Promise<void>) => { later.push(task()); } });
+const root = () => ({ looker: watched, files, looks: { saidKey: new Uint8Array(32), postLockSince: null }, runInBackground: (task: () => Promise<void>) => { later.push(task()); } });
 const sweep = () => inside(() => sweepLooks(root(), clock, noWait));
 const turn = (name: string, off: boolean) => {
   const row = { off, why: "A test", byId: "ava", at: now() };

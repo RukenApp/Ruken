@@ -13,8 +13,8 @@
   import type { Reason, Word } from "../looks/looks.browser.ts";
 
   type Phase = "rest" | "saving" | "locked" | "gone" | "limited" | "failed";
-  let { file, about, ai, lock, room, onlock, sample, children }: {
-    file: string; /** What it is, for the card. */ about: string; /** What our AI says of it. */ ai?: Word | null; lock: MayLock; room: "games" | "reports";
+  let { file, about, ai, lock, locks, room, onlock, sample, children }: {
+    file: string; /** What it is, for the card. */ about: string; /** What our AI says of it. */ ai?: Word | null; lock: MayLock; /** Staff can lock a file of a game. */ locks: boolean; room: "games" | "reports";
     onlock: (ask: LockAsk) => void; /** For the catalogue. */ sample?: Phase; children: Snippet;
   } = $props();
   const words = pickStaffWords(getWords().locale), { held: w, finding } = words;
@@ -22,7 +22,7 @@
   const says = $derived.by(() => {
     if (!ai) return finding.off;
     if ("reason" in ai) return finding.file[ai.say](why[ai.reason]);
-    return ai.say === "owner" ? finding.file.child : /\.(mp4|webm|mov)$/.test(file) ? finding.file.clip : finding.file.fine;
+    return ai.say === "owner" ? locks ? finding.file.lock : finding.file.child : /\.(mp4|webm|mov)$/.test(file) ? finding.file.clip : finding.file.fine;
   });
   let phase = $state<Phase>(untrack(() => sample ?? "rest")), said = $state<HTMLElement>();
   let opener: HTMLElement | undefined;
@@ -51,7 +51,7 @@
   {:else}
     {@render children()}
     {#if ai !== undefined}<small data-file-ai={ai?.say ?? "none"}>{says}</small>{/if}
-    {#if lock}
+    {#if lock && locks}
       {#if phase === "failed" || phase === "limited"}<PressError text={phase === "limited" ? words.shell.limited : words.failed} />{/if}
       <LockButton state={phase === "saving" ? "busy" : "rest"} onclick={ask} />
     {/if}

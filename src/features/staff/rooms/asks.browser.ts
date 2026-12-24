@@ -6,7 +6,7 @@ import type { RefundReason } from "./refunds.browser.ts";
 import type { Asked, Standing } from "./safety.browser.ts";
 
 /** The kinds of ask someone can answer. Each has its line in `KINDS` in asks.ts, and its words under the name here. */
-export const ASK_WORDS = { ban: "for_good", refund: "refund", ai_limit: "ai_limit", sign_ups: "sign_ups" } as const;
+export const ASK_WORDS = { ban: "for_good", refund: "refund", ai_limit: "ai_limit", sign_ups: "sign_ups", buying: "buying" } as const;
 export type AskKind = keyof typeof ASK_WORDS;
 /** The longest why of an ask, and of a no to one. Both go in the record. */
 export const ASK_WHY_LONGEST = 500;
@@ -27,8 +27,11 @@ export interface BanAsk extends Waiting { kind: "ban"; reason: StrikeReason }
 export interface RefundAsk extends Waiting { kind: "refund"; reason: RefundReason; cents: number }
 /** A higher AI limit, about nobody. */
 export interface LimitAsk extends Waiting { kind: "ai_limit"; cents: number }
-/** New sign-ups, back on. */
-export interface SwitchAsk extends Waiting { kind: "sign_ups" }
+/** The switches that come back on only with a second yes. Each is a kind of ask by its own name. */
+export const SECOND_YES = ["sign_ups", "buying"] as const;
+export const needsTwo = (name: string) => (SECOND_YES as readonly string[]).includes(name);
+/** One of those switches, back on. */
+export interface SwitchAsk extends Waiting { kind: (typeof SECOND_YES)[number] }
 export type AskRow = BanAsk | RefundAsk | LimitAsk | SwitchAsk;
 
 /**

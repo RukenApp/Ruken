@@ -8,10 +8,13 @@ it("keeps adult links for adults and hides 16+ from younger teens", () => {
   expect(visibleAges({ ageBand: "under18" })).toEqual(visibleAges(null));
   expect(visibleAges({ ageBand: "adult" })).toEqual([...visibleAges(null), "age_18"]);
 });
-it("withholds hidden words until earned and rarity until the 50th player", () => {
-  const row = { hidden: true, title: "Secret", description: "Find a star." };
-  expect(achievement(row, false, 3, 49)).toEqual({ title: null, description: null, percent: null, earned: false });
-  expect(achievement(row, true, 3, 50)).toEqual({ title: row.title, description: row.description, percent: 6, earned: true });
+it("withholds hidden words until earned, and rarity until the 50th player and the tenth who has it", () => {
+  const row = { hidden: true, retired: false, title: "Secret", description: "Find a star." };
+  expect(achievement(row, false, 3, 49)).toEqual({ title: null, description: null, percent: null, earned: false, retired: false });
+  expect(achievement(row, true, 3, 50)).toEqual({ title: row.title, description: row.description, percent: "few", earned: true, retired: false });
+  // Nobody can work a small group out of a percent, however many play. Nobody at all reads the same.
+  const percent = (count: number, players: number) => achievement(row, false, count, players).percent;
+  expect([percent(10, 49), percent(0, 50), percent(9, 100), percent(9, 5000), percent(10, 50), percent(50, 5000)]).toEqual([null, "few", "few", "few", 20, 1]);
 });
 it("labels the entire clip in minutes and seconds", () => {
   expect(duration(61500)).toBe("1:02");

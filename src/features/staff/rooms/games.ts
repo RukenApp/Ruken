@@ -1,12 +1,21 @@
 import { systemClock } from "../../../lib/clock.ts";
+import type { AppRoot } from "../../../lib/server/root.ts";
 import { pickMakerWords } from "../../../lib/words/maker/index.ts";
+import { pickSellingWords } from "../../../lib/words/selling/index.ts";
+import { pickStaffWords } from "../../../lib/words/staff/index.ts";
+import { empty, type Whose } from "../../actions/actions.ts";
 import { GAME_PARTS, NOTE_LETTERS, type Fix } from "../../checks/checks.ts";
 import { recordLines } from "../../record/record.ts";
 import { GameError } from "../../games/games.ts";
+import { mayLockPosts } from "../../looks/looks.ts";
+import { storePaymentsOf } from "../../store/store.ts";
 import { caseView, revision } from "../case.ts";
-import { sentAt, withWords } from "../repository.ts";
+import { may } from "../jobs.ts";
+import { sentAt, storeNow, storesOffNow, turnStore, withWords, type StoreTurn } from "../repository.ts";
+import type { GameStore, ReportQueue } from "../views.ts";
 import { findingFor, seriousFirst } from "./ai.ts";
 import { mayLock } from "./child-safety.ts";
+import { whyIn } from "./people.ts";
 import { ownFor, pressOf, restOf, TAKES_DOWN, tooMany } from "./record.ts";
 import type { Access, PressRun } from "./shell.ts";
 import type { Review } from "../views.ts";
@@ -16,14 +25,35 @@ const words = pickMakerWords("en").checks;
 export async function queue({ checks, userId }: Access) {
   const { waiting, week } = await checks.list(userId);
   const rows = await seriousFirst(waiting.filter(game => !game.decided), game => ({ purpose: "game", kind: "game", id: game.id, since: sentAt(game) }));
-  return { waiting: rows.map(({ game, name, maker, kind, since, flagged, seen }) => ({ game, name, maker, kind, since, flagged, seen })), week, now: systemClock.epochMs() };
+  return { waiting: rows.map(({ game, name, maker, kind, since, flagged, seen }) => ({ game, name, maker, kind, since, flagged, seen })),
+    listings: await checks.listings(userId), week, now: systemClock.epochMs() };
+}
+
+export type StoreRoot = Partial<Pick<AppRoot, "auth">>;
+/** Whether anybody can buy an extra here. Where nobody can, no store is there to turn off. */
+const sells = ({ auth }: StoreRoot) => !!auth && storePaymentsOf({ auth }).name !== "off";
+
+/** A game's store on its page, or on its reports, for whoever may turn it, and for the others while it is off. `whose` is who made and reported it. */
+export async function storeOf({ staff, slug }: Access, root: StoreRoot, whose: Whose): Promise<GameStore | null> {
+  if (!sells(root)) return null;
+  const { maker, extras, off } = await storeNow(slug);
+  const can = !!(extras || off) && may(staff.job, staff.ticks, "reports") && !await ownFor({ staff, power: "reports" }, whose);
+  return off || can ? { maker, off, can } : null;
+}
+
+/** The games whose store is off, for the list of reports, each only for someone who may turn it on again. */
+export async function storesOff(access: Access, root: StoreRoot): Promise<ReportQueue["stores"]> {
+  if (!sells(root)) return [];
+  const all = await Promise.all((await storesOffNow()).map(async store =>
+    await ownFor(access, (await access.checks.whoseGame(access.userId, store.slug)).down) ? [] : [store]));
+  return all.flat();
 }
 
 /** The calls on a game that its page names once nothing about it waits. A take-down is one only while the game is off: it may have been put back since. */
 const CALLS: Record<string, NonNullable<Review["decision"]>["did"]> =
   { "game.let_in": "gameIn", "game.send_back": "gameBack", "game.take_down": "tookDown", "report.game.take_down": "tookDown" };
 
-export async function review(access: Access) {
+export async function review(access: Access, root: StoreRoot) {
   const { checks, userId, slug } = access;
   const game = await checks.gameForReview(userId, slug);
   if (!["live", "waiting", "taken_off", "sent_back"].includes(game.state)) throw new GameError(words.missing, 404);
@@ -40,7 +70,8 @@ export async function review(access: Access) {
   const [last] = waits ? [] : (await recordLines({ see: "every", about: { kind: "game", id }, any: { actions: calls } }))!.lines;
   const decision = last ? { did: CALLS[last.action]!, by: { actor: last.actor, actorName: last.actorName }, at: last.at, day: day ?? null } : null;
   const lock = await mayLock(access, whose.down.writer);
-  return { ...lock ? await withWords(view) : view, ...can, decision, rest, ai, asked, lock, own: can.waiting || can.canRemove || notCopied ? null : letIn ?? down };
+  return { ...lock ? await withWords(view) : view, ...can, decision, rest, ai, asked, own: can.waiting || can.canRemove || notCopied ? null : letIn ?? down,
+    lock, locks: mayLockPosts(access.looks), store: await storeOf(access, root, whose.down) };
 }
 
 function fixes(parts: unknown) {
@@ -78,4 +109,46 @@ export const decideGame: PressRun = async (access, body) => {
     case "take-down": return Response.json(await checks.decide(press, game, { do: "take-down", reason, seen }));
     default: throw new GameError(words.action);
   }
+};
+
+/** An extra or an achievement that waits for a check, for the page. */
+export async function listingCase(access: Access, id: string) {
+  const { view, writer } = await access.checks.listing(access.userId, id);
+  return { ...view, own: await ownFor(access, { writer, reporters: [] }) };
+}
+
+/** An answer about an extra or an achievement, or "Play it yourself", which opens the game it is in. */
+export const decideListing: PressRun = async (access, body, { params }) => {
+  const { checks, userId } = access, press = pressOf(access), id = params.listing!, { version, decision, reasons, note = null } = body;
+  await checks.requireStaff(userId);
+  if (typeof version !== "number") throw new GameError(words.changed, 409);
+  const limited = await tooMany(access);
+  if (limited) return limited;
+  if (body.do === "look") return Response.json(await checks.lookListing(press, id, version));
+  if (decision === "accepted") return Response.json(await checks.decideListing(press, id, { version, decision }));
+  if (decision !== "sent_back") throw new GameError(words.action);
+  if (!Array.isArray(reasons) || !reasons.every(reason => typeof reason === "string") || note !== null && typeof note !== "string")
+    throw new GameError(pickSellingWords("en").check.reason);
+  return Response.json(await checks.decideListing(press, id, { version, decision, reasons, note }));
+};
+
+/** What a press on a store sent, or null for any other shape. */
+function turnIn({ off, why: typed, at, ...rest }: Record<string, unknown>): StoreTurn | null {
+  if (Object.keys(rest).length) return null;
+  const why = whyIn(typed);
+  if (off === true && why && at === undefined) return { off, why };
+  return off === false && typed === undefined && typeof at === "string" ? { off, at } : null;
+}
+
+/** Turns one game's store off, with a why, or back on. Players keep what they bought. The answer is the store as it is now. */
+export const pressStore: PressRun = async (access, body, { locals }) => {
+  const turn = turnIn(body);
+  if (!turn) return empty(400);
+  if (!sells(locals.root)) return empty(404);
+  const limited = await tooMany(access);
+  if (limited) return limited;
+  const no = await turnStore(pressOf(access), access.slug, turn);
+  if (no === "missing") return empty(404);
+  const now = { off: (await storeNow(access.slug)).off };
+  return no ? Response.json({ says: pickStaffWords("en").shell.fresh, now }, { status: 409 }) : Response.json(now);
 };

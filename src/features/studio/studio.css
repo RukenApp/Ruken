@@ -12,6 +12,8 @@
 .studio .panel { padding: var(--space-5); background: var(--felt-raised); border-radius: var(--radius-tile); }
 .studio :is(h1,h2,p) { margin: 0; }
 .studio h1 { font: var(--weight-text) var(--title-md) / var(--line-tight) var(--font-display); }
+/* A heading that takes the focus scrolls clear of the top row. */
+.studio h1 { scroll-margin-top: calc(var(--top-row-height) + var(--space-3)); }
 .studio h2 { font: var(--weight-strong) var(--text-lg) / var(--line-tight) var(--font-text); }
 .studio .hint { color: var(--sage); }
 .studio .split { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
@@ -20,6 +22,8 @@
 .studio .rk-pick-item, .studio .day { min-height: var(--target-small); }
 .studio .rk-choice .words { min-width: 0; }
 .studio .pill { white-space: normal; }
+/* A panel has the colour of a button, so a button on it takes the page's. */
+.studio .panel button.copy:not([data-state="copied"]) { background: var(--felt); }
 .studio .cal .grid { gap: 0; }
 .studio .cal .day.on { color: var(--chalk); }
 @media (max-width: 37.5rem) {
@@ -52,3 +56,16 @@
 .studio.social .button.quiet { background: var(--felt); }
 .studio.social .button { white-space: normal; max-width: 100%; }
 .studio.social .split { justify-content: start; }
+/* The last row of a question about an extra or an achievement. On a phone it stays at the foot of the screen, with what is wrong above the buttons. */
+.studio > .foot > :is([role="alert"], .hint) { flex: 1 0 100%; }
+@media (max-width: 37.5rem) and (orientation: portrait), (max-height: 31.25rem) and (orientation: landscape) {
+  .studio:has(> .foot) { display: flex; flex-direction: column; gap: var(--space-3); min-height: calc(100dvh - var(--top-row-height)); margin-bottom: calc(-1 * var(--menu-clear, 0rem)); padding-block: var(--space-2) 0; }
+  .studio > .foot > .button { padding-inline: var(--space-3); }
+  .studio > .foot > .hint { font-size: var(--text-sm); }
+  .studio > .foot { order: 1; position: sticky; bottom: 0; z-index: var(--layer-top); margin: auto calc(-1 * var(--space-3)) 0; padding: var(--space-3); background: var(--felt); box-shadow: 0 calc(-1 * var(--thin-line)) 0 var(--wash); }
+  :where(html:has(.studio > .foot)) { scroll-padding-bottom: calc(2 * var(--target)); }
+  :where(html:has(.studio > .foot > [role="alert"])) { scroll-padding-bottom: calc(3 * var(--target)); }
+  :where(html:has(.studio > .foot > .hint)) { scroll-padding-bottom: calc(4 * var(--target)); }
+}
+@media (max-width: 37.5rem) and (orientation: portrait) { .studio > .foot > .main { flex: 1; } }
+@media (max-height: 31.25rem) and (orientation: landscape) { .studio > .foot { justify-content: end; } }

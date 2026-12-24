@@ -34,7 +34,7 @@ function sweep(says?: string) {
   if (fake.name === "off") throw new Error("The fake one looks");
   const looker: Looker = { ...fake, look: async look => { asked.push(look); return fake.look(says === undefined ? look : { ...look, wrote: says }); },
     glance: async look => { glanced.push(look); return fake.glance(look); } };
-  return inside(() => sweepLooks({ looker, files: new MemoryFileStore(), looks: { saidKey: new Uint8Array(32) } }, clock, () => Promise.resolve()));
+  return inside(() => sweepLooks({ looker, files: new MemoryFileStore(), looks: { saidKey: new Uint8Array(32), postLockSince: null } }, clock, () => Promise.resolve()));
 }
 const turn = (name: string, off: boolean) => {
   const row = { off, why: "A test", byId: "owner", at: now() };

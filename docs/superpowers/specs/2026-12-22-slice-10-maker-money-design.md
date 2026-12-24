@@ -866,7 +866,7 @@ New powers in `jobs.ts`: `money_see` (Owner, Lead, Money, Read only), `money_hol
 
 ### 9.1 Migrations
 
-Three folders, after `20261224090200_slice9_membership_money`: the first two in Unit A, the third in A2. Each opens `BEGIN; SET LOCAL lock_timeout = '5s';` and ends `COMMIT;`. Each only creates.
+Three folders, after `20261225100200_slice9_membership_money`: the first two in Unit A, the third in A2. Each opens `BEGIN; SET LOCAL lock_timeout = '5s';` and ends `COMMIT;`. Each only creates.
 
 **Amounts are whole US cents**: `INTEGER` for one payment, `BIGINT` for sums. *Append-only* means triggers that refuse `UPDATE`, `DELETE` and `TRUNCATE`. *Forward-only* means `guard_forward_only`, plus one that refuses `TRUNCATE`.
 
@@ -917,7 +917,7 @@ Three folders, after `20261224090200_slice9_membership_money`: the first two in 
 
 `tests/scripts/slice10-migrations.pg.ts` follows `slice9-migrations.pg.ts` step by step. Unit A writes it for the first two files, and A2 adds the third to each step:
 
-1. Every migration up to `20261224090200_slice9_membership_money`, with rows in `User`, `Game`, `ExtraPurchase`, `MembershipCharge`, `MembershipRefund`, and V1's `LedgerPeriod`, `JournalEntry`, `JournalLine`, `PlayDay` and `Statement`.
+1. Every migration up to `20261225100200_slice9_membership_money`, with rows in `User`, `Game`, `ExtraPurchase`, `MembershipCharge`, `MembershipRefund`, and V1's `LedgerPeriod`, `JournalEntry`, `JournalLine`, `PlayDay` and `Statement`.
 2. The three new files. Every earlier table's columns, constraints, triggers and rows are unchanged.
 3. The statement reader passes each file: creates only, each on a table the same file makes.
 4. Each CHECK, unique key, partial index and deferred trigger refuses what it should: parts that miss by a cent, shares of 99, a second open ask, a second makers' run for a month, a second payout `sending` to one person, more sent than listed, a `reversed` on an odd turn, a way with both a token and an address.

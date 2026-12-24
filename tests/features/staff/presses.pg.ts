@@ -27,7 +27,7 @@ const origin = "https://example.test", jobs = POWERS.every_job;
 const later: Promise<void>[] = [];
 const root = { files, runInBackground: (task: () => Promise<void>) => { later.push(task()); }, auth: { baseURL: origin, secret: "test", production: false }, bans: { phoneKey: new Uint8Array(32).fill(9) }, play: {
   siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
-  ai: { decisions: createOffDecisions(), writer: createOffWriter() }, askDatabase: async () => {}, pictures: { name: "off" }, links: { name: "local" }, looker: { name: "fake" }, looks: { saidKey: new Uint8Array(32) } };
+  ai: { decisions: createOffDecisions(), writer: createOffWriter() }, askDatabase: async () => {}, pictures: { name: "off" }, links: { name: "local" }, looker: { name: "fake" }, looks: { saidKey: new Uint8Array(32), postLockSince: "2027-01-31" } };
 
 /** Every row of every table, but the counters a limit keeps, which count a refused press too. */
 async function everything(db: TestDatabase["prisma"]) {
@@ -85,7 +85,7 @@ describe("a staff press", () => {
   }
 
   it.each(drives.map((drive, n) => ({ n, name: drive.press + " writes " + drive.action, drive })))("$n $name", async ({ drive }) => {
-    const { press, action, make, again, same, alone, room, limit, status = 200, by } = drive, power = presses.find(row => row.press === press)!.lines[action] as Power;
+    const { press, action, make, again, same, alone, later, room, limit, status = 200, by } = drive, power = presses.find(row => row.press === press)!.lines[action] as Power;
     const { params, body, stale, subject, why, detail, aiCallId } = await make(db, {});
     const before = await everything(db), allowed = jobs.filter(job => may(job, [], power)), who = by ?? allowed.at(-1)!, actorId = "job-" + who;
 
@@ -101,7 +101,7 @@ describe("a staff press", () => {
     // Look up and the account page say to wait in words only.
     if (!limit) expect(Number(limited.headers.get("retry-after"))).toBeGreaterThan(0);
     await db.rateLimit.delete({ where: { key } });
-    await withoutLines(db, async () => { await expect(send(drive, params, who, body)).rejects.toThrow("no line today"); });
+    if (!later) await withoutLines(db, async () => { await expect(send(drive, params, who, body)).rejects.toThrow("no line today"); });
     expect(await everything(db)).toEqual(before);
 
     const seen = (await db.staffRecord.findMany({ select: { id: true } })).map(({ id }) => id), start = Date.now(), once = crypto.randomUUID();
@@ -175,6 +175,8 @@ describe("a staff press", () => {
 
   const cases = drives.flatMap(drive => (drive.own ?? []).map(whose => ({ drive, whose })));
   it.each(cases.map(({ drive, whose }, n) => ({ n, name: drive.action + " on their own as its " + whose, drive, whose })))("$n nobody does $name unless nobody else can", async ({ drive, whose }) => {
+    // One person makes every press here, which is more than anyone may in 10 minutes.
+    await db.rateLimit.deleteMany({ where: { key: { contains: "job-checker" } } });
     const { params, body, subject } = await drive.make(db, { [whose]: "job-checker" }), before = await everything(db);
     const refused = await send(drive, params, "checker", body);
     expect([refused.status, await refused.text()]).toEqual([404, ""]);
@@ -194,7 +196,7 @@ describe("a staff press", () => {
       const event = { params, url: new URL(origin), locals: { root, viewer: { userId: "job-checker" }, staff: { userId: "job-checker", job: "checker", ticks: [], solo: true } } };
       return (await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => Response.json(await load(event)) })).json();
     };
-    const address = { games: "games/[slug]", reports: "reports/[slug]", page: "reports/page/[handle]", posts: "reports/post/[kind=post]/[id=id]", help: "reports/help/[id=id]" };
+    const address = { games: "games/[slug]", reports: "reports/[slug]", page: "reports/page/[handle]", posts: "reports/post/[kind=post]/[id=id]", help: "reports/help/[id=id]", listings: "store/[listing=id]" };
     for (const { drive, whose } of [...cases, ...drives.filter(({ own }) => own).map(drive => ({ drive, whose: "nobody" }))]) {
       // Held is one list, and tests/features/staff/held.pg.ts reads whose each card is. The queue has no case of its own to open.
       if (drive.room === "held" || drive.alone) continue;

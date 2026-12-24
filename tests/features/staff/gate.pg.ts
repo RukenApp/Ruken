@@ -173,7 +173,7 @@ it("sends a suspended person to their one page from every other, and reads them 
     for (const id of ["/held", "/help", "/help/[article=article]", "/help/topic/[topic=topic]", "/terms", "/privacy", "/cookies", "/legal/maker-agreement", "/sign-out",
       "/api/feed", "/api/auth/[...path]", "/health", "/media/[...path]"]) {
       const { status, ran } = await visit(id, held);
-      expect([status, ran?.viewer, ran?.staff, ran?.pendingDeletion], id).toEqual([200, null, null, null]);
+      expect([status, ran?.viewer, ran?.staff, ran?.pendingDeletion, ran?.choiceOf], id).toEqual([200, null, null, null, "checker"]);
       expect(ran?.held).toEqual({ userId: "checker", sessionId: "checker-session", held: { reason: "scam", until } });
     }
     for (const id of ids.filter(id => id.startsWith("/api/"))) expect((await visit(id, { ...held, method: "POST" })).status, id).toBe(404);

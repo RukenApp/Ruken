@@ -83,6 +83,23 @@ test("18+ games return 404 to signed-out and teen viewers and run the age check 
   }
 });
 
+test("the age check goes back to the game or the extra it was asked for, and nowhere else", async ({ page, baseURL }) => {
+  const db = await connect();
+  const id = await session(page, db, true), headers = { origin: new URL(baseURL!).origin };
+  try {
+    const extra = "/g/test-store-frog/store?buy=frog-island&checked=1";
+    for (const [next, goes] of [[path + "?checked=1", true], [extra, true], [extra + "&next=/feed", false], ["/g/test-store-frog/store?checked=1", false], ["/feed", false]] as const) {
+      const start = await page.request.post("/api/accounts/age-check/start", { headers, data: { next } });
+      await expect(start).toBeOK();
+      const done = await page.request.post((await start.json()).url, { headers, form: { result: "failed" }, maxRedirects: 0 });
+      expect([done.status(), done.headers().location], next).toEqual(goes ? [303, next] : [200, undefined]);
+    }
+  } finally {
+    await db.query('DELETE FROM "User" WHERE id=$1', [id]);
+    await db.end();
+  }
+});
+
 test("the waiting age check keeps keyboard focus across a poll and shows the result in place", async ({ page, baseURL }) => {
   const db = await connect();
   const id = await session(page, db, true);

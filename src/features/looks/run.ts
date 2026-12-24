@@ -177,16 +177,23 @@ export async function reportWords(caseId: string, number: string, by: Decider, {
   return result;
 }
 
+/** Whether staff can lock a post: only once the live Privacy page says what that keeps. */
+export const mayLockPosts = ({ postLockSince }: Pick<AppRoot["looks"], "postLockSince">) => !!postLockSince;
+
 /**
  * Locks a post that could harm a child, for someone on staff who read it: it is hidden, and the Owner gets a case with a copy of its
- * words. Any answer but `done` changed nothing. After `done` nobody else can see the post, whether or not our store could keep the
- * copy yet. The hourly job tries that again.
+ * words. After `done` and `waits` nobody else can see the post. With `waits` our store couldn't keep the copy yet, so the Owner has no
+ * case, and the hourly job tries that again. Any other answer changed nothing. `off`: the Privacy page doesn't cover it yet.
  */
 export async function lockPost(seen: SeenPost, by: Decider, room: "held" | "reports", { files, looks }: Pick<AppRoot, "files" | "looks">, clock = systemClock) {
+  if (!mayLockPosts(looks)) return "off";
   const { result, more } = await keepLock(seen, by, room, { looks }, clock);
   try {
     if (more) await handOn(more.about, more.held, files, new Date(clock.epochMs()));
-  } catch { captureException(new Error("A post that a person locked has no case yet")); }
+  } catch {
+    captureException(new Error("A post that a person locked has no case yet"));
+    return "waits";
+  }
   return result;
 }
 

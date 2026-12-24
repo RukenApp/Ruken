@@ -7,13 +7,15 @@
   import Tile from "../../lib/ui/Tile.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import BlurredPicture from "./BlurredPicture.svelte";
   import LockFile from "./LockFile.svelte";
   import type { MayLock } from "./rooms/child-safety.browser.ts";
   import type { LockAsk, Media } from "./views.ts";
 
-  let { clips, pictures, ...lock }: Media & { lock: MayLock; room: "games" | "reports"; onlock: (ask: LockAsk) => void } = $props();
+  let { clips, pictures, ...lock }: Media & { lock: MayLock; locks: boolean; room: "games" | "reports"; onlock: (ask: LockAsk) => void } = $props();
   const words = getWords(), { staff: w, studio } = pickMakerWords(words.locale);
+  const { harm } = pickStaffWords(words.locale).held;
   let viewing = $state(-1);
 </script>
 
@@ -38,10 +40,12 @@
         {:else}<img src={picture.src} alt={studio.picture(i + 1)} loading="lazy" />{/if}
       </LockFile>
     {/each}
+    {#if lock.lock && !lock.locks}<p>{lock.lock === "owner" ? harm.fileOwner : harm.file}</p>{/if}
   </Tile>
 {/if}
 
 <style>
   img { width: 100%; display: block; border-radius: var(--radius-field); }
+  p { margin: 0; color: var(--coral-light); font-weight: var(--weight-strong); line-height: var(--line-tight); }
   .held { filter: var(--play-blur); transform: scale(var(--clip-blur-scale)); }
 </style>
