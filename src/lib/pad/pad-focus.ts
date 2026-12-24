@@ -406,6 +406,19 @@ export function startPad(options: PadOptions): () => void {
       way,
     );
     const target = shown[index];
+    // The next control of its own part can be below the fold, which a scroll shows. It goes first when it is nearer than one on
+    // screen that stands off to the side, or the move would go to and fro between two columns. From a pinned column taller than
+    // the window (a staff page's side), it goes before anything beside the column.
+    if (way === "up" || way === "down") {
+      const part = others.filter((control) => pinnedIn(control) === layer && scrollerOf(control) === scrollerOf(from) && !covered(control));
+      const next = part[nextBox(box, part.map(place), way)];
+      const first = target === undefined || next === undefined ? layer !== null
+        : (layer !== null && pinnedIn(target) !== layer) || (!leaves(from, target, way) && nextBox(box, [target, next].map(place), way) === 1);
+      if (next !== undefined && first) {
+        focusOn(next);
+        return;
+      }
+    }
     // A move stays in its part of the screen while that part has more that way, even scrolled out of sight: down goes
     // on through a long page before it drops to the pinned bar, and up through a list of results before the search box.
     // From one pinned part to the next one that way (the bar up to the cookie card just above it), the move goes there:
@@ -444,8 +457,7 @@ export function startPad(options: PadOptions): () => void {
     // Nothing that way on screen: the box the focus scrolls in may hold more below or above. Only that box: a result
     // scrolled up out of its list is not above the search page's Back, which scrolls in no box of its own.
     const sameBox = scrollerOf(from);
-    // A pinned column taller than the window (a staff page's side) holds more of its own below, which a scroll shows.
-    const inBox = others.filter((control) => scrollerOf(control) === sameBox && (!pinned(control) || pinnedIn(control) === layer));
+    const inBox = others.filter((control) => scrollerOf(control) === sameBox && !pinned(control));
     index = nextBox(
       box,
       inBox.map(place),
