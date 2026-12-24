@@ -8,7 +8,8 @@ import { describe, expect, it } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { isSample } from "../../src/features/creators/samples.ts";
-import { CREATORS, FAN_CLIPS } from "../../scripts/seed-creators.ts";
+import { CREATORS, CREATOR_MONTH, FAN_CLIPS, seedCreatorMoney } from "../../scripts/seed-creators.ts";
+import { monthOf } from "../../src/features/money/calendar.ts";
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
@@ -103,6 +104,12 @@ describe("where the seed may write", () => {
 });
 
 describe("what the seed puts in", () => {
+  it("keeps creator earnings historical and refuses to post the hold while it is still November in Chicago", async () => {
+    expect(CREATOR_MONTH).toBe("2026-08");
+    expect(FAN_CLIPS.every(clip => monthOf(clip.createdAt.getTime()) === CREATOR_MONTH)).toBe(true);
+    await expect(seedCreatorMoney({} as never, [], Date.parse("2026-12-01T05:59:59Z"))).rejects.toThrow("November 2026");
+  });
+
   it.each([
     // Every day of one week, at noon in Chicago, looks back at the same one.
     ...[21, 22, 23, 24, 25, 26, 27].map(day => [`2026-12-${day}T18:00:00Z`, "2026-12-14", "2026-12-16T18:00:00Z"]),
@@ -134,7 +141,7 @@ describe("what the seed puts in", () => {
   it("never updates or deletes rows through append-only Prisma delegates", () => {
     const source = ["seed-preview", "seed-store", "seed-money", "seed-creators"].map(name => readFileSync(join(ROOT, `scripts/${name}.ts`), "utf8")).join("\n");
     const delegates = [
-      "fanClipSent",
+      "fanClipSent", "poolVersion", "playerCounted", "creatorStatement", "creatorHold", "creatorHoldPlayer",
       "membershipPayment", "membershipStart", "gamePull", "playPass", "playSession", "playBeat", "gameReview",
       "makerAgreement", "wishlistMail", "journalEntry", "gameReviewPart", "textSent", "decisionDay", "decisionOutcome",
       "staffRecord", "aiCall", "staffNote", "staffLookOver", "moderationNotice", "bannedPhone",
