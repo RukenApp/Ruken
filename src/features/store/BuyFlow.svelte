@@ -230,7 +230,7 @@
   {@const about = now === "paid" ? extra : offer}
   <BuyCard bind:open name={about.name ?? extra.name} price={price(offer.priceCents)} {now} {device} checking={checking || reading} busy={sending} {form} {wallet} onevent={press} {onplay} {onclose}
     lines={{
-      ...w, back: opened ? undefined : leave, says: about.says, picture: about.picture,
+      ...w, noRefund: test ? undefined : w.noRefund, back: opened ? undefined : leave, says: about.says, picture: about.picture,
       notes: [...(test ? [w.test] : []), ...(opened ? [w.opened(game.name)] : []), ...(changed && now === "choosing" ? [w.changed] : []), ...(offer.says === undefined ? [w.older] : [])],
     }} />
 {:else if turn === "unread" && extra}

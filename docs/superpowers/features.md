@@ -721,7 +721,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 ### M3. A maker's own test
 
 - `tests/journeys/store/maker-test.pw.ts` › `a maker tries buying an extra and earning an achievement in their own game, and nothing is sent or kept`
-- What is in it, all locked, also in production while nobody can buy: `tests/features/store/store.pg.ts`. An achievement's note, once and with nothing sent: `tests/features/kit/test-reporter.test.ts`.
+- What is in it, all locked, also in production while nobody can buy, and a game that still plays when its extras or achievements can't be read: `tests/features/store/store.pg.ts`. An achievement's note, once and with nothing sent: `tests/features/kit/test-reporter.test.ts`.
 - What Extras, the card and both notes say in a test, at the four layouts: the stories of `Play/PlayScreen`, checked by `tests/stories/play-extras.pw.ts`, `play-note.pw.ts` and the catalogue.
 
 ## Public pages

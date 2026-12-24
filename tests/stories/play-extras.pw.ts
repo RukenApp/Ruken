@@ -50,6 +50,7 @@ test("Escape goes back one step at a time, and Keep playing is one press from th
   await page.keyboard.press("Enter");
   await expect(screen(page)).toHaveAttribute("data-buying", "open");
   await expect(page.getByRole("dialog", { name: "Buy Frog Island" })).toBeFocused();
+  await expect(page.getByRole("dialog", { name: "Buy Frog Island" })).toContainText("This can't be refunded.");
   // A game didn't open this one.
   await expect(page.getByText("Moss Runner opened this.")).toHaveCount(0);
   await page.keyboard.press("Escape");
@@ -81,6 +82,7 @@ test("a maker's test says so before, on and after the card, and asks Ruken for n
   await expect(button(page, "The whole store")).toHaveCount(0);
   await button(page, "Buy · $2.99").click();
   await expect(page.getByRole("dialog", { name: "Buy Frog Island" })).toContainText("This is a test. Nobody pays.");
+  await expect(page.getByText(/can't be refunded/)).toHaveCount(0);
   await button(page, "Apple Pay").click();
   await waitForState(screen(page), "playing");
   await expect(page.locator("[data-play-note]")).toContainText("Frog Island is yours");

@@ -27,7 +27,8 @@
     picture?: string | null;
     /** Said over the ways to pay: who opened the card, what changed, that it is a test. */
     notes?: string[];
-    noRefund: string;
+    /** None in a test. Nobody pays there, so nothing about Coinflow or a refund is said. */
+    noRefund?: string;
     /** The other way out once it is paid. None over a game that opened the card: Play it now goes back to it. */
     back?: string;
     unsure: string;
@@ -173,7 +174,7 @@
       {:else if ended}
         <Button wide variant="quiet" onclick={shut}>{words.common.close}</Button>
       {/if}
-      {#if lines && !ended}<p class="safe">{now.startsWith("wallet") ? b.walletSafe : `${b.safe} ${lines.noRefund}`}</p>{/if}
+      {#if lines?.noRefund && !ended}<p class="safe">{now.startsWith("wallet") ? b.walletSafe : `${b.safe} ${lines.noRefund}`}</p>{/if}
     {/snippet}
   </Card>
 {/if}
