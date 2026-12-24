@@ -9,7 +9,7 @@ const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8
 const stories = Object.values(entries).filter(entry => entry.title === "Studio/An ask for shares");
 /** Where each story stands, and its main button. */
 const SHOWS: Record<string, [at: string, main: string]> = {
-  "yours to answer": ["mine-to-answer", "Yes, that's fine"], "yours to answer, once people are paid": ["mine-to-answer", "Yes, that's fine"], "losing a share": ["mine-to-answer", "Yes, that's fine"],
+  "yours to answer": ["mine-to-answer", "Yes, that's fine"], "yours to answer, once people are paid": ["mine-to-answer", "Yes, that's fine"], "yours to answer, while shares are shut": ["mine-to-answer", "Yes, that's fine"], "losing a share": ["mine-to-answer", "Yes, that's fine"],
   "yours to answer, under 18": ["mine-to-answer", "Yes, that's fine"], "yours to answer, from someone under 18 with no game out": ["mine-to-answer", "Yes, that's fine"],
   "yours to answer, but someone is closing their account": ["mine-to-answer", "Back to Money"], "you asked, someone said no, and you have to wait": ["yes", "Back to Money"], "you asked, and someone is closing their account": ["yes", "Back to Money"],
   "ten people with long names": ["mine-to-answer", "Yes, that's fine"], "you said yes": ["yes", "Back to Money"], "you said yes, with ten people": ["yes", "Back to Money"], "you said no": ["no", "Back to Money"],
@@ -82,6 +82,9 @@ test("says who can see their name and their share, and only what is so", async (
   await expect(studio(page)).toContainText("You show there as \"A team member\", not by name.");
   await open(page, "yours to answer, from someone under 18 with no game out");
   await expect(studio(page)).toContainText("Pixel Fern gets a money page once a game is out and its own page is up. For now, only Pixel Fern's friends can see your name and your share there, but never how much.");
+  // Until shares open there is no such page, so nothing is said of who sees it.
+  await open(page, "yours to answer, while shares are shut");
+  await expect(studio(page)).not.toContainText(/can see|money page/);
 });
 
 test("says that an ask can't finish, and asks for no answer that can't count", async ({ page }) => {
