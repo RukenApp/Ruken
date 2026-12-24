@@ -212,7 +212,7 @@ async function agreedTo(tx: LedgerTx, ask: { id: string; kind: string; why: stri
   ] });
 }
 
-/** What a check answers when it could say something. The ask to make its month final keeps it, so both people saw the same. */
+/** What a check answers when it could say something. The ask to make its month final keeps it, so both people saw the same. `first` is empty: a month is nobody's own money. */
 type Checked = Extract<Awaited<ReturnType<typeof compareMonth>>, { agrees: boolean }>;
 /** Checks a month and makes it final, on its 10th, asked by one person and agreed by another. What the fake holds is what the books say, so they always agree. */
 const finish = (month: Month) => inLedger(async tx => {
@@ -226,7 +226,7 @@ const finish = (month: Month) => inLedger(async tx => {
     id, agrees: true, differences: [], oursCents: Number(held), theirsCents: Number(held), waitingCents: 0, waitingBackCents: 0, goneCents: 0, backCents: 0,
     waitingPayments: [], waitingRefunds: [], gone: [], back: [],
   };
-  await agreedTo(tx, { id: moneyId("askfinal" + month.replace("-", "")), kind: "money_final", why: "It agrees with the provider.", payload: checked, month, at: now }, "month.final", { check: id });
+  await agreedTo(tx, { id: moneyId("askfinal" + month.replace("-", "")), kind: "money_final", why: "It agrees with the provider.", payload: { ...checked, first: [] }, month, at: now }, "month.final", { check: id });
   await makeFinal(tx, month, now);
 });
 

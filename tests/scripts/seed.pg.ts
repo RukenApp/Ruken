@@ -653,7 +653,7 @@ describe("the preview seed, on Postgres", () => {
     const both = { askedById: "seed-staff-money", answer: "yes", answeredById: "seed-staff-owner", doneAlone: false }, alone = { ...both, subjectKind: null, subjectId: null };
     const checks = (await db.query(`SELECT id, period, "oursCents"::int AS cents FROM "MonthCheck" ORDER BY period`)).rows as { id: string; period: string; cents: number }[];
     const final = ({ id, period, cents }: typeof checks[number]) => ({ ...both, kind: "money_final", subjectKind: "month", subjectId: period, payload: {
-      id, agrees: true, differences: [], oursCents: cents, theirsCents: cents, waitingCents: 0, waitingBackCents: 0, goneCents: 0, backCents: 0, waitingPayments: [], waitingRefunds: [], gone: [], back: [],
+      id, agrees: true, differences: [], oursCents: cents, theirsCents: cents, waitingCents: 0, waitingBackCents: 0, goneCents: 0, backCents: 0, waitingPayments: [], waitingRefunds: [], gone: [], back: [], first: [],
     } });
     expect(checks.map(({ period }) => period)).toEqual(["2026-08", "2026-09"]);
     expect(asks).toEqual([final(checks[0]!), { ...alone, kind: "money_payday", payload: {} },
