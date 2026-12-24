@@ -208,7 +208,9 @@ export const words = {
   },
   tax: {
     title: "Tax form", line: "The law says we need this before we pay you.", short: taxFirst, where: "Where do you pay tax?", us: "The United States", other: "Somewhere else",
-    open: "Open the form", form: "The tax form", safe: "Ruken never sees your tax number.", down: "The form didn't load. " + connection,
+    open: "Open the form", form: "The tax form", safe: "Ruken never sees your tax number.", said: "Where you said you pay tax",
+    // The form came back, and nobody has said yet that it is done.
+    notDone: "The form isn't done yet. If you sent it, come back a little later. If you didn't, open it again.", down: "The form didn't load. " + connection,
     done: "Tax form done", doneOn: (day: string) => `Done on ${day}.`, doneLine: "If anything changed, change it here.", change: "Change",
     goesOn: "Your pay doesn't stop while a changed form is checked.",
   },
@@ -268,5 +270,6 @@ export const words = {
     end: "The last 4 numbers of a made-up bank", story: "What happens to a pay", stories: { fine: "It gets there", refused: "The bank says no", "back-late": "It comes back later" },
     check: "The ID check", checks: { passed: "Passed", waiting: "Still checking", failed: "Didn't pass" },
     save: "Save the bank", only: "Send the ID check only", leave: "Leave the form", wrong: "Type 4 numbers.",
+    taxLine: "This stands in for the tax form while the money is pretend. Don't type a real tax number.", tax: "What happens to the form", taxes: { done: "It's done", fix: "It needs fixing" }, send: "Send the form",
   },
 };

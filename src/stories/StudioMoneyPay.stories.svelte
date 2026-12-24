@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { AddWay, PayPage } from "../features/studio/studio.browser.ts";
+  import { AddWay, PayPage, TaxPage } from "../features/studio/studio.browser.ts";
 
   const { Story } = defineMeta({ title: "Studio/How you're paid" });
   const visit = () => undefined, reload = async () => undefined;
@@ -12,6 +12,7 @@
   const toWallet = { ...how, wallet, now: "usdc" as const, next: { day: "2027-01-15", kind: "usdc" as const, last4: "eAed" } };
   const none = { ...how, state: "no-way" as const, check: "none" as const, tax: "none" as const, bank: null, now: null, next: null };
   const page = { visit, reload }, add = { ...page, network: "Base", stands: ready };
+  const tax = { state: "none" as const, where: null, day: null }, taxDone = { state: "done" as const, where: "us" as const, day: "2026-11-03" };
   const said = (outcome: string) => ({ outcome, kind: "bank" as const, last4: "4410", way: "bank-1", from: "2027-01-15" });
 </script>
 
@@ -47,9 +48,18 @@
 <Story asChild name="add, saved"><AddWay {...add} sample={{ step: "saved", said: said("saved") }} /></Story>
 <Story asChild name="add, saved a wallet"><AddWay {...add} wallet sample={{ step: "saved", said: { ...said("saved"), kind: "usdc", last4: "eAed" } }} /></Story>
 <Story asChild name="add, saved before the tax form"><AddWay {...add} stands={{ ...ready, state: "tax", tax: "none" }} sample={{ step: "saved", said: said("saved") }} /></Story>
+<Story asChild name="add, saved before the tax form is fixed"><AddWay {...add} stands={{ ...ready, state: "tax", tax: "fix" }} sample={{ step: "saved", said: said("saved") }} /></Story>
 <Story asChild name="add, saved before the check"><AddWay {...add} wallet stands={{ ...ready, state: "check-no", check: "none" }} sample={{ step: "saved", said: { ...said("saved"), kind: "usdc", last4: "eAed" } }} /></Story>
 <Story asChild name="add, Coinflow is down"><AddWay {...add} sample={{ step: "down", said: { outcome: "down" } }} /></Story>
 <Story asChild name="add, it didn't save"><AddWay {...add} wallet sample={{ step: "failed", typed: address, said: { outcome: "offline" } }} /></Story>
 <Story asChild name="add, the form isn't finished"><AddWay {...add} sample={{ step: "failed", said: { outcome: "unfinished" } }} /></Story>
 <Story asChild name="add, a bank that said no"><AddWay {...add} sample={{ step: "failed", said: said("refused") }} /></Story>
 <Story asChild name="add, a bank from before"><AddWay {...add} sample={{ step: "failed", said: said("older") }} /></Story>
+<Story asChild name="tax form"><TaxPage {reload} form={tax} /></Story>
+<Story asChild name="tax form, somewhere else"><TaxPage {reload} form={{ ...tax, where: "other" }} /></Story>
+<Story asChild name="tax form, to fix"><TaxPage {reload} form={{ ...tax, state: "fix", where: "us" }} /></Story>
+<Story asChild name="tax form, open"><TaxPage {reload} form={tax} sample={{ url: form }} /></Story>
+<Story asChild name="tax form, not done yet"><TaxPage {reload} form={tax} sample={{ said: { outcome: "unfinished" } }} /></Story>
+<Story asChild name="tax form, it didn't load"><TaxPage {reload} form={tax} sample={{ said: { outcome: "down" } }} /></Story>
+<Story asChild name="tax form, done"><TaxPage {reload} form={taxDone} /></Story>
+<Story asChild name="tax form, changing it"><TaxPage {reload} form={taxDone} sample={{ change: true }} /></Story>

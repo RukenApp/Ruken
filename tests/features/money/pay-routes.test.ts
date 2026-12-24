@@ -5,10 +5,12 @@ import { POST as openBank, PUT as finishBank } from "../../../src/routes/api/mon
 import { PUT as saveWallet } from "../../../src/routes/api/money/pay/wallet/+server.ts";
 import { PUT as confirm } from "../../../src/routes/api/money/pay/confirm/+server.ts";
 import { PUT as again } from "../../../src/routes/api/money/pay/again/+server.ts";
+import { POST as openTax } from "../../../src/routes/api/money/tax/+server.ts";
 import { GET as done } from "../../../src/routes/studio/money/pay/done/+server.ts";
 import { GET as testForm, POST as sendTestForm } from "../../../src/routes/studio/money/pay/test-form/+server.ts";
 import { load as pay } from "../../../src/routes/studio/money/pay/+page.server.ts";
 import { load as add } from "../../../src/routes/studio/money/pay/add/+page.server.ts";
+import { load as tax } from "../../../src/routes/studio/money/tax/+page.server.ts";
 
 // Nothing here has a database: a press that is refused must be refused before it could ask for one.
 const origin = "https://test.ruken.invalid", viewer = { userId: "maker", sessionId: "session" };
@@ -20,6 +22,7 @@ const COMMANDS: [name: string, handler: Handler, good: object, wrong: object[]][
   ["wallet", saveWallet, { address: "0x", proof: "" }, [{ address: "0x" }, { address: "0x", proof: "", network: "other" }]],
   ["confirm", confirm, { way: "one", proof: "" }, [{ proof: "" }]],
   ["again", again, { way: "one", proof: "", tryAgain: true }, [{ way: "one", proof: "" }, { way: "one", proof: "", tryAgain: "true" }]],
+  ["tax", openTax, { where: "us", proof: "" }, [{ proof: "" }, { where: "Canada", proof: "" }, { where: "us", proof: "", back: "https://other.invalid" }]],
 ];
 
 function event({ path = "/api/money/press", from = origin, production = false, who = viewer as typeof viewer | null, method = "POST", body = "{}", type = "application/json" }) {
@@ -50,15 +53,15 @@ it("says that no wallet can have such an address before it asks for anything els
 });
 
 it("has no page about being paid while nobody can be, and asks others to sign in", async () => {
-  for (const load of [pay, add] as Handler[]) for (const who of [null, viewer]) expect(await statusOf(() => load(event({ path: "/studio/money/pay", method: "GET", production: true, who })))).toBe(404);
-  for (const [load, path] of [[pay, "/studio/money/pay"], [add, "/studio/money/pay/add?wallet"]] as [Handler, string][])
+  for (const load of [pay, add, tax] as Handler[]) for (const who of [null, viewer]) expect(await statusOf(() => load(event({ path: "/studio/money/pay", method: "GET", production: true, who })))).toBe(404);
+  for (const [load, path] of [[pay, "/studio/money/pay"], [add, "/studio/money/pay/add?wallet"], [tax, "/studio/money/tax"]] as [Handler, string][])
     expect(await statusOf(() => load(event({ path, method: "GET", who: null })))).toBe("/sign-in?next=" + encodeURIComponent(path));
   expect((await press(done, { path: FORM_DONE, method: "GET", production: true })).status).toBe(404);
   expect((await press(done, { path: FORM_DONE, method: "GET" })).status).toBe(200);
 });
 
 it("has the pretend form only beside the pretend provider, and goes back only to Ruken", async () => {
-  const path = (back: string) => "/studio/money/pay/test-form?" + new URLSearchParams({ form: "bank", back }), form = { type: "application/x-www-form-urlencoded", body: "press=leave" };
+  const path = (back: string, kind = "bank") => "/studio/money/pay/test-form?" + new URLSearchParams({ form: kind, back }), form = { type: "application/x-www-form-urlencoded", body: "press=leave" };
   for (const [handler, how] of [[testForm, { method: "GET" }], [sendTestForm, form]] as [Handler, object][]) {
     for (const who of [null, viewer]) expect((await press(handler, { ...how, path: path(FORM_DONE), production: true, who })).status).toBe(404);
     expect((await press(handler, { ...how, path: path(FORM_DONE), who: null })).status).toBe(401);
@@ -70,4 +73,11 @@ it("has the pretend form only beside the pretend provider, and goes back only to
   expect([left.status, left.headers.get("location")]).toEqual([303, origin + FORM_DONE]);
   for (const body of ["press=save&end=44&story=fine&check=passed", "press=save&end=4410&story=other&check=passed", "press=save&end=4410&story=fine", ""])
     expect((await press(sendTestForm, { ...form, body, path: path(FORM_DONE) })).status, body).toBe(400);
+  // The tax form is the same page with other questions, and takes no answer of the bank's.
+  const asked = await press(testForm, { path: path(FORM_DONE, "tax"), method: "GET" });
+  expect(await asked.text()).toContain("What happens to the form");
+  for (const body of ["press=send", "press=send&tax=none", "press=save&end=4410&story=fine&check=passed"])
+    expect((await press(sendTestForm, { ...form, body, path: path(FORM_DONE, "tax") })).status, body).toBe(400);
+  for (const [handler, how] of [[testForm, { method: "GET" }], [sendTestForm, form]] as [Handler, object][])
+    expect((await press(handler, { ...how, path: path(FORM_DONE, "other") })).status).toBe(404);
 });

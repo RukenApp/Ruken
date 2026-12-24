@@ -25,7 +25,7 @@
     stands: Standing;
     /** For the catalogue: the step it is at, and what the last press was answered. */ sample?: { step?: Step; typed?: string; said?: Said; sure?: Said | true };
   } = $props();
-  const { locale } = getWords(), w = pickMoneyWords(locale), { add, ways } = w, PAY = "/studio/money/pay";
+  const { locale } = getWords(), w = pickMoneyWords(locale), { add, ways } = w, PAY = "/studio/money/pay", TAX = "/studio/money/tax";
 
   let isWallet = $state(untrack(() => wallet)), step = $state<Step>(untrack(() => sample?.step ?? (wallet ? "address" : "pick")));
   let typed = $state(untrack(() => sample?.typed ?? "")), wrong = $state(false), said = $state<Said | null>(untrack(() => sample?.said ?? null));
@@ -143,8 +143,8 @@
     </div>
   {:else if step === "saved"}
     <div class="panel saved">
-      {#if stands.state === "tax"}
-        <EmptyState icon="check" title={add.saved} line={(isWallet ? add.walletTax : add.bankTax)(said?.last4 ?? "")} />
+      {#if blocked && stands.state === "tax" && stands.tax === "none"}
+        <EmptyState icon="check" title={blocked.title} line={(isWallet ? add.walletTax : add.bankTax)(said?.last4 ?? "")} />
       {:else if blocked}
         <EmptyState icon="check" title={add.saved} />
         <div class="group next">
@@ -154,7 +154,12 @@
       {:else}
         <EmptyState icon="check" title={add.saved} line={(said?.kind === "usdc" ? add.walletFrom : add.bankFrom)(payday(said?.from ?? "", locale), said?.last4 ?? "")} />
       {/if}
-      <Button onclick={() => visit(blocked ? PAY : "/studio/money")}>{add.finish}</Button>
+      {#if blocked?.go && stands.state === "tax"}
+        <Button onclick={() => visit(TAX)}>{blocked.go}</Button>
+        <Button variant="quiet" onclick={() => visit(PAY)}>{add.later}</Button>
+      {:else}
+        <Button onclick={() => visit(blocked ? PAY : "/studio/money")}>{add.finish}</Button>
+      {/if}
     </div>
   {:else}
     <div class="stack" inert={step === "checking"}>

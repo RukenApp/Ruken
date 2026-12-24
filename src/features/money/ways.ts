@@ -110,7 +110,8 @@ export function payWays(root: AppRoot, clock = systemClock, payouts = payoutsOf(
       const [known, form] = await Promise.all([payouts.person(who.userId), taxForms.state(who.userId)]);
       if (await keepChecks(who, "down" in known ? null : known.check, "down" in form ? null : form.state, clock) === "gone") return { outcome: "gone" as const };
       if ("down" in known || "down" in form) return { outcome: "down" as const };
-      return { outcome: "known" as const, ...await checksOf(who.userId) };
+      const { check, tax, taxWhere } = await checksOf(who.userId);
+      return { outcome: "known" as const, check, tax, taxWhere };
     },
 
     /** The page that stands in for the provider's bank form and the tax form. Only the fakes have one. */

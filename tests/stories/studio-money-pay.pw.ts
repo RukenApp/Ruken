@@ -8,15 +8,16 @@ import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts"
 const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as { entries: Record<string, StoryEntry> };
 const stories = Object.values(entries).filter(entry => entry.title === "Studio/How you're paid");
 const WALLET = "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed";
-/** The main button of each story. One where only the provider's form is open has none. */
+/** The main button of each story. One where only a form is open has none, and nor has a tax form that is done. */
 const MAIN: Record<string, string> = {
   "paid to a bank": "Save", "paid to a bank, with the amount": "Save", "paid to a wallet, with a payday that is set": "Save", "paid, picking the other one": "Save", "paid, picking a wallet with none added": "Add a wallet",
   "paid, nothing added yet": "Add a bank", "paid, the bank said no": "Try this bank again", "paid, the wallet said no": "Try this wallet again", "paid, is this wallet yours": "Yes, that's mine", "paid, is their first wallet theirs": "Yes, that's mine",
-  "paid, never checked": "Open the form", "paid, being checked": "Save", "paid, the check failed": "Try again", "paid, no tax form yet": "Save", "paid, the tax form needs fixing": "Save", "paid, it didn't save": "Try again", "paid, saved": "Save",
+  "paid, never checked": "Open the form", "paid, being checked": "Save", "paid, the check failed": "Try again", "paid, no tax form yet": "Fill it in", "paid, the tax form needs fixing": "Fix it", "paid, it didn't save": "Try again", "paid, saved": "Save",
   "add a bank": "Open Coinflow's form", "add a wallet": "Save", "add, is it you": "Save", "add, is it you with the wrong password": "Save", "add, is it you with a texted code": "Save", "add, is it you with a code by email": "Save",
   "add, is it you with no way to send a code": "Save", "add, the wallet a second time": "Yes, that's mine", "add, checking": "Coinflow is checking", "add, saving a wallet": "Saving", "add, saved": "Done", "add, saved a wallet": "Done",
-  "add, saved before the tax form": "Done", "add, saved before the check": "Done", "add, Coinflow is down": "Try again", "add, it didn't save": "Try again", "add, the form isn't finished": "Open Coinflow's form",
+  "add, saved before the tax form": "Fill it in", "add, saved before the tax form is fixed": "Fix it", "add, saved before the check": "Done", "add, Coinflow is down": "Try again", "add, it didn't save": "Try again", "add, the form isn't finished": "Open Coinflow's form",
   "add, a bank that said no": "Try this bank again", "add, a bank from before": "Use this bank",
+  "tax form": "Open the form", "tax form, somewhere else": "Open the form", "tax form, to fix": "Open the form", "tax form, not done yet": "Open the form", "tax form, it didn't load": "Try again", "tax form, changing it": "Open the form",
 };
 
 async function open(page: Page, name: string) {
@@ -165,4 +166,39 @@ test("saves the one they picked, confirms the wallet they were shown, and opens 
     await expect.poll(() => sent[1]).toEqual({ method, path, body });
   }
   await expect(page.getByTitle("Coinflow's form for your bank")).toBeVisible();
+});
+
+test("asks who they are before the tax form, sends where they pay tax, and keeps the proof when the form didn't load", async ({ page }) => {
+  await open(page, "tax form");
+  const tax = page.locator("[data-tax]"), form = { outcome: "form", url: "data:text/html,Tax" };
+  const sent = await answers(page, { outcome: "ok", proof: "ten" }, { outcome: "down" }, { outcome: "expired" }, { outcome: "ok", proof: "new" }, form);
+  await page.getByRole("radio", { name: "Somewhere else" }).click();
+  await button(page, "Open the form").click();
+  await expect(page.getByRole("dialog")).toContainText("This form says who gets paid, so we check first.");
+  expect(sent).toEqual([]);
+  await itsMe(page);
+  await expect(page.getByRole("alert")).toHaveText("The form didn't load. Check your Wi-Fi or data, then try again.");
+  await button(page, "Try again").click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toHaveText("That took a while, so we have to check again.");
+  await itsMe(page);
+  await expect(tax).toHaveAttribute("data-tax", "form");
+  await expect(page.getByTitle("The tax form")).toHaveAttribute("src", form.url);
+  expect(sent.filter(({ path }) => path !== "sure")).toEqual(["ten", "ten", "new"].map(proof => ({ method: "POST", path: "tax", body: { where: "other", proof } })));
+  // Escape closes the form, and what they picked is still picked.
+  await page.getByRole("heading", { level: 1 }).focus();
+  await page.keyboard.press("Escape");
+  await expect(tax).toHaveAttribute("data-tax", "none");
+  await expect(page.getByRole("radio", { name: "Somewhere else" })).toHaveAttribute("data-state", "on");
+});
+
+test("shows a done tax form with its day and no number, and opens it again only after Change", async ({ page }) => {
+  await open(page, "tax form, done");
+  const tax = page.locator("[data-tax]");
+  await expect(tax).toContainText("Done on November 3. If anything changed, change it here.");
+  await expect(tax).toContainText("The United States");
+  await expect(button(page, "Open the form")).toHaveCount(0);
+  await button(page, "Change").click();
+  await expect(tax).toHaveAttribute("data-tax", "change");
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  await expect(button(page, "Open the form")).toBeVisible();
 });

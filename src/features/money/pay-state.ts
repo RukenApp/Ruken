@@ -82,6 +82,15 @@ export interface PlaceToPay { way: string; kind: "bank" | "usdc"; last4: string;
 /** A payday, and the bank or wallet it goes to. */
 export type SetPay = Pick<PlaceToPay, "kind" | "last4"> & { day: Day };
 
+/** What the tax form's page shows its owner. The form itself, and every number in it, stays with the tax company. */
+export interface TaxForm {
+  state: Payee["tax"];
+  /** Where they last said they pay tax, which picks the form. */
+  where: "us" | "other" | null;
+  /** The day it was done. */
+  day: Day | null;
+}
+
 /** What How you're paid shows its owner. Nothing here is an amount, a token or, but for the one case below, an address. */
 export interface PayPage {
   /** What still stands in the way of a pay, were there one. */

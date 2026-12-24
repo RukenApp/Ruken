@@ -791,9 +791,10 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 
 - `tests/journeys/money/pay.pw.ts` › `a maker adds a bank after their password`
 - `tests/journeys/money/pay.pw.ts` › `a maker adds a wallet and sees it twice`
-- Every state at the four layouts with one main button, a whole wallet at 360 pixels, Coinflow down and back, `Try this bank again`, where a code went, and what each press sends: the stories of `Studio/How you're paid`, checked by `tests/stories/studio-money-pay.pw.ts` and the catalogue.
+- `tests/journeys/money/pay.pw.ts` › `a maker sends the tax form`
+- Every state at the four layouts with one main button, a whole wallet at 360 pixels, Coinflow down and back, `Try this bank again`, where a code went, the tax form from empty to done, and what each press sends: the stories of `Studio/How you're paid`, checked by `tests/stories/studio-money-pay.pw.ts` and the catalogue.
 - While nobody can be paid, every pay page and command answers `404` to everyone and sends no text: `tests/features/money/pay-routes.test.ts`. It also holds the origin, sign-in and shape of each command, and that the pretend form goes back only to Ruken.
-- A slip in a wallet's address, by its own checksum: `tests/features/money/wallet-address.test.ts`. Which payday is set, and with what: `tests/features/money/pay-page.test.ts`. A wallet is whole only for its owner, and only while staff ask about it: `tests/features/money/ways.pg.ts`.
+- A slip in a wallet's address, by its own checksum: `tests/features/money/wallet-address.test.ts`. Which payday is set, and with what: `tests/features/money/pay-page.test.ts`. A wallet is whole only for its owner, and only while staff ask about it, and a tax form keeps the day it was done: `tests/features/money/ways.pg.ts`.
 - Which way a code went, by text, by email or not at all: `tests/features/accounts/pay-proof.pg.ts`.
 - Privacy says what is kept of how someone is paid only where someone can be: `tests/features/pages/moved.test.ts`.
 

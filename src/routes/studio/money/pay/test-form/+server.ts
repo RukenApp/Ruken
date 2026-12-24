@@ -15,15 +15,22 @@ function backOf(url: URL) {
   return back?.origin === url.origin ? back.href : null;
 }
 
-export const GET: RequestHandler = ({ locals, url }) =>
-  shut(locals) ?? (backOf(url) && url.searchParams.get("form") === "bank" ? new Response(testFormPage(pickMoneyWords()), { headers: page }) : none(404));
+function kindOf(url: URL) {
+  const kind = url.searchParams.get("form");
+  return kind === "bank" || kind === "tax" ? kind : null;
+}
+
+export const GET: RequestHandler = ({ locals, url }) => {
+  const kind = kindOf(url);
+  return shut(locals) ?? (backOf(url) && kind ? new Response(testFormPage(pickMoneyWords(), kind), { headers: page }) : none(404));
+};
 
 export const POST: RequestHandler = async ({ request, url, locals }) => {
   if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
-  const no = shut(locals), back = backOf(url), { root, viewer } = locals;
-  if (no || !viewer || !back) return no ?? none(404);
-  const form = await request.formData().catch(() => null), said = form && readTestForm(form);
-  if (!said) return new Response(testFormPage(pickMoneyWords(), true), { status: 400, headers: page });
+  const no = shut(locals), back = backOf(url), kind = kindOf(url), { root, viewer } = locals;
+  if (no || !viewer || !back || !kind) return no ?? none(404);
+  const form = await request.formData().catch(() => null), said = form && readTestForm(form, kind);
+  if (!said) return new Response(testFormPage(pickMoneyWords(), kind, true), { status: 400, headers: page });
   if (said !== "leave") await payWays(root).fillTestForm({ userId: viewer.userId, sessionId: viewer.sessionId }, said);
   return new Response(null, { status: 303, headers: { ...noStore, location: back } });
 };

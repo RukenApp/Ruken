@@ -6,7 +6,7 @@ import { readPayouts, readTaxForms } from "../../../src/features/money/answers.t
 import type { Payouts, TaxForms } from "../../../src/features/money/ports.ts";
 import { toMonth } from "../../../src/features/money/calendar.ts";
 import { payState } from "../../../src/features/money/pay-state.ts";
-import { payPage } from "../../../src/features/money/pay-page.ts";
+import { payPage, taxForm } from "../../../src/features/money/pay-page.ts";
 import { markWay, waysOf } from "../../../src/features/money/store/ways.ts";
 import { payWays } from "../../../src/features/money/ways.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
@@ -399,6 +399,19 @@ it("keeps pay going while a changed tax form is checked, and stops it only for o
   for (const [says, kept] of [["none", "none"], ["done", "done"], ["none", "done"], ["fix", "fix"], ["done", "done"]] as const) {
     state = says;
     expect(await run(ways => ways.look(who)), says).toEqual({ outcome: "known", check: "none", tax: kept, taxWhere: "other" });
+  }
+});
+
+it("shows the day a tax form was done, however often it is asked about, and none before that", async () => {
+  let state: "none" | "done" | "fix" = "none";
+  const { clock, who, run } = await person("2026-11-03T18:00:00Z", { taxForms: { state: async () => ({ state }) } }), look = () => run(ways => ways.look(who)), shown = () => request(() => taxForm(who.userId));
+  expect(await shown()).toEqual({ state: "none", where: null, day: null });
+  for (const [says, days, stands] of [["none", 0, { state: "none", day: null }], ["done", 0, { state: "done", day: "2026-11-03" }], ["done", 9, { state: "done", day: "2026-11-03" }], ["none", 1, { state: "done", day: "2026-11-03" }],
+    ["fix", 1, { state: "fix", day: null }], ["done", 1, { state: "done", day: "2026-11-15" }]] as const) {
+    clock.advance(days * 24 * 60 * MINUTE);
+    state = says;
+    await look();
+    expect(await shown(), says).toEqual({ where: null, ...stands });
   }
 });
 

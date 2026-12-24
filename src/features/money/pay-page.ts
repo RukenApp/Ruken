@@ -1,6 +1,6 @@
 import { chicagoDayOf, systemClock } from "../../lib/clock.ts";
 import { addMonths, monthOf, paydayOf, waysFixedAt } from "./calendar.ts";
-import { wayFor, wayState, type Payee, type PayPage, type PlaceToPay } from "./pay-state.ts";
+import { wayFor, wayState, type Payee, type PayPage, type PlaceToPay, type TaxForm } from "./pay-state.ts";
 import { checksOf, walletOf, waysOf, type ShownWay } from "./store/ways.ts";
 import { paidFrom } from "./ways.ts";
 
@@ -16,6 +16,12 @@ export function paidHow(ways: readonly ShownWay[], { check, tax }: Pick<Payee, "
     bank: place(ways.find(way => way.kind === "bank")), wallet: place(ways.find(way => way.kind === "usdc")), now: latest?.kind ?? null,
     set, next: set ?? (latest ? { day: paidFrom(latest.addedAt, now), kind: latest.kind, last4: latest.last4 } : null),
   };
+}
+
+/** How someone's tax form stands. It asks no tax company. */
+export async function taxForm(userId: string): Promise<TaxForm> {
+  const { tax, taxAt, taxWhere } = await checksOf(userId);
+  return { state: tax, where: taxWhere, day: tax === "done" && taxAt ? chicagoDayOf(taxAt.getTime()) : null };
 }
 
 /** Everything How you're paid says to its owner. Only they may be given it: a wallet that staff ask about is whole here. */

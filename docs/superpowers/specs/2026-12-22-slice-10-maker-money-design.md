@@ -149,7 +149,10 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **The inbox line waits for K1.** `add.told` (`We told you in your Studio inbox too.`) is written and not shown, because nothing tells them yet. K1 shows it with the notice.
 - **F1 gives `PayPage` the amount** as `owed`. Without it the page names the bank and the day.
 - **The two Privacy lines are written and gated** by `moneyOn()`. The owner has not read them, and no date moves.
-- **The tax form is the next branch.** Until it is there, a missing form is said and has no button.
+- **The tax form's page asks one thing: where they pay tax.** `#s-tax` draws a name, a tax number and an address on our page. They are typed in the tax company's form, so our button is `Open the form` and a done form shows no rows of them. It is a branch of its own, `t3/slice10-e2-tax`.
+- **The place is kept when the form is opened**, before it is sent. So a done form says `Where you said you pay tax`, which is true also when a change was left half way.
+- **`taxAt` is the day the form came to stand as it does.** `look()` asks at every visit, and an answer that says the same again doesn't move it, so `Done on …` stays true.
+- **A form that came back and isn't done** says so in words that fit both reasons, because the port can't tell a form that is being read from one that was left.
 
 ### What the provider's public pages say
 

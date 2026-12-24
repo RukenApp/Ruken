@@ -22,7 +22,7 @@
     how: PayPage; /** What the next pay comes to, already written. Left out while it isn't known. */ owed?: string;
     /** For the catalogue: what they picked, and what the last press was answered. */ sample?: { picked?: Kind; said?: Said; form?: string };
   } = $props();
-  const { locale } = getWords(), w = pickMoneyWords(locale), { add, ways, pay } = w, MONEY: string = "/studio/money", ADD = "/studio/money/pay/add";
+  const { locale } = getWords(), w = pickMoneyWords(locale), { add, ways, pay } = w, MONEY: string = "/studio/money", ADD = "/studio/money/pay/add", TAX = "/studio/money/tax";
 
   let picked = $state<string>(untrack(() => sample?.picked ?? how.now ?? "bank")), said = $state<Said | null>(untrack(() => sample?.said ?? null));
   let busy = $state(false), form = $state(untrack(() => sample?.form ?? "")), heading = $state<HTMLElement>();
@@ -119,7 +119,7 @@
               <Button variant="quiet" onclick={goAdd}>{add.no}</Button>
             </div>
           {:else if standing.go}
-            <div><Button variant={lead} onclick={check}>{standing.go}</Button></div>
+            <div><Button variant={lead} onclick={() => how.state === "tax" ? visit(TAX) : check()}>{standing.go}</Button></div>
           {/if}
         </div>
       {/if}

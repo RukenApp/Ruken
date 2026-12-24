@@ -45,7 +45,8 @@ test("a maker adds a bank after their password", async ({ page }, info) => {
     await expect(page.locator("[data-way]")).toContainText("Your share goes to the bank ending 4410 once the tax form is in.");
     await checkPage(page);
     expect(await db.payoutWay.findMany({ where: { userId: id } })).toMatchObject([{ kind: "bank", token: "fake-bank-4410", last4: "4410", country: "US" }]);
-    await button(page, "Done").click();
+    await expect(button(page, "Fill it in")).toBeVisible();
+    await button(page, "Later").click();
     await expect(paid).toHaveAttribute("data-pay", "tax");
     await expect(paid).toContainText("Cash to your bank, ending 4410");
     await waitForState(pageRoot(page), "ready");
@@ -101,5 +102,48 @@ test("a maker adds a wallet and sees it twice", async ({ page }, info) => {
     await expect(paid).toHaveAttribute("data-pay", "tax");
     await expect(paid).toContainText("USDC to your wallet, ending eAed");
     expect(await db.payoutWay.count({ where: { userId: id } })).toBe(1);
+  } finally { await finish(); }
+});
+
+test("a maker sends the tax form", async ({ page }, info) => {
+  const { db, id, password, finish } = await payee(page, info, "823"), tax = page.locator("[data-tax]"), form = page.frameLocator("iframe");
+  const isIt = (state: string) => expect(tax).toHaveAttribute("data-tax", state);
+  try {
+    // They have a wallet and were checked, so the tax form is all that is missing.
+    await db.payoutWay.create({ data: { userId: id, kind: "usdc", address: WALLET, network: "Base", last4: "eAed", addedAt: new Date() } });
+    await db.payoutPerson.create({ data: { userId: id, check: "passed", checkAt: new Date() } });
+    await openApp(page, "/studio/money/pay");
+    await waitForState(pageRoot(page), "ready");
+    await button(page, "Fill it in").click();
+    await isIt("none");
+    await waitForState(pageRoot(page), "ready");
+    await checkPage(page);
+    await page.getByRole("radio", { name: "Somewhere else" }).click();
+    await button(page, "Open the form").click();
+    await page.getByLabel("Your password").fill(password);
+    await button(page, "Go on").click();
+    await isIt("form");
+    // A form that is left sends nothing.
+    await form.getByRole("button", { name: "Leave the form" }).click();
+    await isIt("none");
+    await expect(page.getByRole("alert")).toHaveText("The form isn't done yet. If you sent it, come back a little later. If you didn't, open it again.");
+    // The proof still stands, so the form opens at once.
+    await button(page, "Open the form").click();
+    await form.getByLabel("What happens to the form").selectOption("fix");
+    await form.getByRole("button", { name: "Send the form" }).click();
+    await isIt("fix");
+    await expect(tax).toContainText("Your tax form needs fixing");
+    await checkPage(page);
+    await button(page, "Open the form").click();
+    await form.getByLabel("What happens to the form").selectOption("done");
+    await form.getByRole("button", { name: "Send the form" }).click();
+    await isIt("done");
+    await expect(tax).toContainText("Somewhere else");
+    await checkPage(page);
+    expect(await db.payoutPerson.findUnique({ where: { userId: id } })).toMatchObject({ check: "passed", tax: "done", taxWhere: "other" });
+
+    // Nothing stands in the way now.
+    await openApp(page, "/studio/money/pay");
+    await expect(page.locator("[data-pay]")).toHaveAttribute("data-pay", "ready");
   } finally { await finish(); }
 });

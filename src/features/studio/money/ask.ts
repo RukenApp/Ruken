@@ -42,7 +42,7 @@ export function inTheWay({ state, check, tax }: Standing, { pay }: MoneyWords, f
     case "checking": return checking;
     // Nobody said no to someone who was never checked.
     case "check-no": return check === "none" ? { title: no.first, line: no.firstLine, go: no.firstGo } : { title: no.title, line: no.line, go: no.go };
-    case "tax": return tax === "fix" ? { title: pay.tax.fix, line: pay.tax.fixLine } : { title: pay.tax.title, line: pay.tax.line };
+    case "tax": return tax === "fix" ? { title: pay.tax.fix, line: pay.tax.fixLine, go: pay.tax.fixGo } : { title: pay.tax.title, line: pay.tax.line, go: pay.tax.go };
     default: return null;
   }
 }
