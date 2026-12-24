@@ -13,10 +13,12 @@ type Account =
   | "coinflow:held" | "bank:disputed" | "platform:costs" | "platform:drawn" | "tax:owed" | "membership:later" | "payouts:sending"
   | "platform:revenue:extras" | "platform:revenue:premium"
   | `studios:${string}` | `pool:premium:${string}` | `maker:${string}:payable` | `held:${string}`;
+/** What an entry's key begins with. A month that holds an entry with another one, which V1 may have left, never closes. */
+export const ENTRY_KEYS = ["extra", "membership", "later", "refund", "dispute", "pool", "carry", "release", "hold", "payout", "fix"] as const;
 export type LedgerLine = readonly [account: Account, cents: bigint];
 export interface LedgerEntry {
   /** What happened, by its own id. It is posted once. */
-  key: string;
+  key: `${(typeof ENTRY_KEYS)[number]}:${string}`;
   period: Month;
   kind: JournalEntryKind;
   gameId?: string | null;

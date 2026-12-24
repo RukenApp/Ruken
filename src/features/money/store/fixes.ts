@@ -51,9 +51,14 @@ export async function addFix(tx: LedgerTx, askId: string, fix: Fix, now: Date): 
 export const FIX_ASK = "money_fix";
 export const ODD_MONEY = "money_odd";
 
-/** Those of the rows that don't fit which nobody has settled yet. The yes to a fix about one is what settles it, so nothing else is written. */
+/** Which of these rows a fix settled, by the ids the daily job names them by. The yes to a fix about one is what settles it, so nothing else is written. */
+export async function settledOf(rows: readonly { id: string }[], db: LedgerTx = prisma()): Promise<Set<string>> {
+  if (!rows.length) return new Set();
+  const asks = await db.staffAsk.findMany({ where: { kind: FIX_ASK, answer: "yes", subjectKind: ODD_MONEY, subjectId: { in: rows.map(({ id }) => id) } }, select: { subjectId: true } });
+  return new Set(asks.flatMap(({ subjectId }) => subjectId ?? []));
+}
+/** Those of the rows that don't fit which nobody has settled yet. */
 export async function notSettled<Odd extends { id: string }>(odd: Odd[]): Promise<Odd[]> {
-  if (!odd.length) return odd;
-  const settled = await prisma().staffAsk.findMany({ where: { kind: FIX_ASK, answer: "yes", subjectKind: ODD_MONEY, subjectId: { in: odd.map(({ id }) => id) } }, select: { subjectId: true } });
-  return odd.filter(({ id }) => !settled.some(({ subjectId }) => subjectId === id));
+  const settled = await settledOf(odd);
+  return odd.filter(({ id }) => !settled.has(id));
 }

@@ -1,7 +1,7 @@
 import { chicagoDayOf } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import { Prisma, type MoneyIn, type MoneyInKind } from "../../../lib/server/generated/prisma/client.ts";
-import { longUntil, monthOf } from "../calendar.ts";
+import { addDays, addMonths, closesOn, longUntil, monthOf, monthOfDay, startOf, toMonth, type Month } from "../calendar.ts";
 import type { Takings } from "../ports.ts";
 import { rulesFor } from "../rules.ts";
 import { splitExtra, splitMembership } from "../sums.ts";
@@ -17,11 +17,17 @@ export interface MoneyDay {
   now: Date;
   /** Whether the run still has time to begin one more thing. */
   hasTime: () => boolean;
+  /** The payments the provider answered for in this run. One that is in neither these nor the books was left, or got no answer. */
+  answered: Set<string>;
 }
 
-/** Why something doesn't fit the books: another amount than its payment, one key for two different things, or a dispute whose payment never comes into them. */
-type Odd = "amount" | "clash" | "payment";
+/**
+ * Why something doesn't fit the books: another amount than its payment, one key for two different things, a month with an entry this
+ * feature didn't write, a payment whose month closed without it, or a dispute whose payment never comes into the books.
+ */
+type Odd = "amount" | "clash" | "stranger" | "missed" | "payment";
 export interface Counted {
+  /** Entries posted, days of play added up, or months closed. */
   posted: number;
   /** Not known yet. It is asked about again the next day. */
   waiting: number;
@@ -32,7 +38,16 @@ export interface Counted {
   left: number;
 }
 
-/** The provider took too long. Nothing is known, so nothing is posted, and it is asked again the next day. */
+export const nothingYet = (): Counted => ({ posted: 0, waiting: 0, odd: [], failed: 0, left: 0 });
+export function doesNotFit(all: Counted, id: string, why: Odd) {
+  console.error(`${id} doesn't fit the books: ${why}`);
+  all.odd.push({ id, why });
+}
+
+/**
+ * The provider took too long, failed, or said something that can't be read. Nothing is known, so nothing is posted, and it is asked again
+ * the next day.
+ */
 export class NoAnswer extends Error {
   override readonly name = "NoAnswer";
 }
@@ -40,10 +55,10 @@ export class NoAnswer extends Error {
 const MOST_UNANSWERED = 3;
 
 /** Another order each day, so that the same three payments the provider never answers about don't hold up all the others for good. */
-const shuffledBy = ({ now }: MoneyDay) => Prisma.sql`ORDER BY md5(due."id" || ${chicagoDayOf(now.getTime())}::text), due."id"`;
+const shuffledBy = ({ now }: MoneyDay, first = Prisma.empty) => Prisma.sql`ORDER BY ${first} md5(due."id" || ${chicagoDayOf(now.getTime())}::text), due."id"`;
 
 export async function countEach<Row extends { id: string }>({ hasTime }: MoneyDay, rows: readonly Row[], post: (row: Row) => Promise<"posted" | "already" | "waits" | Odd>): Promise<Counted> {
-  const all: Counted = { posted: 0, waiting: 0, odd: [], failed: 0, left: 0 };
+  const all = nothingYet();
   let unanswered = 0;
   for (const [at, row] of rows.entries()) {
     if (!hasTime() || unanswered === MOST_UNANSWERED) {
@@ -59,16 +74,13 @@ export async function countEach<Row extends { id: string }>({ hasTime }: MoneyDa
     if (did === "posted") all.posted++;
     else if (did === "waits") all.waiting++;
     else if (did === "failed" || did === "unanswered") all.failed++;
-    else if (did !== "already") {
-      console.error(`${row.id} doesn't fit the books: ${did}`);
-      all.odd.push({ id: row.id, why: did });
-    }
+    else if (did !== "already") doesNotFit(all, row.id, did);
   }
   return all;
 }
 
 /** Ruken's own account, which holds the games of makers who left. */
-const CUSTODIAN = "ruken-custodian";
+export const CUSTODIAN = "ruken-custodian";
 /** Whether a maker's account is gone, so that nobody is left to pay or to charge. */
 export const isGone = async (tx: LedgerTx, userId: string) =>
   userId === CUSTODIAN || await tx.user.count({ where: { id: userId, status: "deleted" } }) > 0;
@@ -104,7 +116,7 @@ export async function takenFrom(tx: LedgerTx, userId: string, cents: number, now
 export class OlderBooks extends Error {
   override readonly name = "OlderBooks";
 }
-async function notOlder() {
+export async function notOlder() {
   const db = prisma();
   const first = await db.ledgerPeriod.findFirst({ orderBy: { period: "asc" }, select: { period: true } });
   if (!first) return;
@@ -126,20 +138,37 @@ interface Payment {
   ends: Date | null;
 }
 
-/** Posts every sale and every membership payment that isn't in the books yet. One whose fee the provider doesn't know waits: it is never guessed. */
+/** Every sale and every membership payment that isn't in the books. */
+export const UNPOSTED = Prisma.sql`
+  SELECT 'extra' AS "kind", p."id", p."providerPaymentId" AS "paymentId", p."priceCents" AS "cents", p."boughtAt" AS "at",
+    p."gameId", p."makerUserId", NULL::timestamptz AS "starts", NULL::timestamptz AS "ends"
+  FROM "ExtraPurchase" p WHERE NOT EXISTS (SELECT 1 FROM "MoneyIn" m WHERE m."kind" = 'extra' AND m."sourceId" = p."id")
+  UNION ALL
+  SELECT 'membership', c."id", c."providerPaymentId", c."cents", c."paidAt", NULL, NULL, c."periodStart", c."periodEnd"
+  FROM "MembershipCharge" c WHERE NOT EXISTS (SELECT 1 FROM "MoneyIn" m WHERE m."kind" = 'membership' AND m."sourceId" = c."id")`;
+
+/** The month that closes next, once its 8th has come. Months close in order, also one nothing was posted into. */
+export async function nextToClose(tx: LedgerTx, now: Date): Promise<Month | null> {
+  if (!await tx.moneyIn.findFirst({ select: { id: true } })) return null;
+  const last = await tx.ledgerPeriod.findFirst({ where: { state: { not: "open" } }, orderBy: { period: "desc" }, select: { period: true } });
+  const first = last ?? await tx.ledgerPeriod.findFirstOrThrow({ orderBy: { period: "asc" }, select: { period: true } });
+  const period = last ? addMonths(toMonth(last.period), 1) : toMonth(first.period);
+  return chicagoDayOf(now.getTime()) < closesOn(period) ? null : period;
+}
+
+/**
+ * Posts every sale and every membership payment that isn't in the books yet. One whose fee the provider doesn't know waits: it is never
+ * guessed. While a month is due to close, the ones from before its end go first, because it waits for them.
+ */
 export async function postPayments(day: MoneyDay): Promise<Counted> {
   await notOlder();
-  const payments = await prisma().$queryRaw<Payment[]>(Prisma.sql`SELECT * FROM (
-    SELECT 'extra' AS "kind", p."id", p."providerPaymentId" AS "paymentId", p."priceCents" AS "cents", p."boughtAt" AS "at",
-      p."gameId", p."makerUserId", NULL::timestamptz AS "starts", NULL::timestamptz AS "ends"
-    FROM "ExtraPurchase" p WHERE NOT EXISTS (SELECT 1 FROM "MoneyIn" m WHERE m."kind" = 'extra' AND m."sourceId" = p."id")
-    UNION ALL
-    SELECT 'membership', c."id", c."providerPaymentId", c."cents", c."paidAt", NULL, NULL, c."periodStart", c."periodEnd"
-    FROM "MembershipCharge" c WHERE NOT EXISTS (SELECT 1 FROM "MoneyIn" m WHERE m."kind" = 'membership' AND m."sourceId" = c."id")
-    ) due ${shuffledBy(day)}`);
+  const month = await nextToClose(prisma(), day.now), first = month ? Prisma.sql`due."at" >= ${startOf(`${addMonths(month, 1)}-01`)},` : Prisma.empty;
+  const payments = await prisma().$queryRaw<Payment[]>(Prisma.sql`SELECT * FROM (${UNPOSTED}) due ${shuffledBy(day, first)}`);
   return countEach(day, payments, async payment => {
     const costs = await day.takings.costs({ id: payment.paymentId, cents: payment.cents });
-    return "wait" in costs ? "waits" : inLedger(tx => postPayment(tx, payment, costs));
+    const did = "wait" in costs ? "waits" : await inLedger(tx => postPayment(tx, payment, costs));
+    day.answered.add(payment.id);
+    return did;
   });
 }
 
@@ -193,7 +222,7 @@ export async function postRefunds(day: MoneyDay): Promise<Counted> {
 }
 
 async function postRefund(tx: LedgerTx, { id, at }: Refund, paid: MoneyIn, refundFeeCents: bigint, now: Date) {
-  const key = `refund:${id}`;
+  const key = `refund:${id}` as const;
   if (await tx.journalEntry.count({ where: { idempotencyKey: key } })) return "already";
   const period = await openMonth(tx, monthOf(at.getTime()));
   const last = await tx.moneyBack.findFirst({ where: { moneyInId: paid.id }, orderBy: { turn: "desc" }, select: { turn: true, kind: true } });
@@ -222,4 +251,38 @@ export async function giveBack(tx: LedgerTx, paid: MoneyIn, { kind, id, at, peri
   const rest: LedgerLine[] = waits ? [["membership:later", BigInt(makersCents + rukenCents)]]
     : [[`pool:premium:${period}`, BigInt(makersCents)], ["platform:revenue:premium", BigInt(rukenCents)]];
   return [["tax:owed", BigInt(taxCents)], ...rest, [`studios:${period}`, BigInt(fanCents)], ["platform:costs", BigInt(lostCents)]];
+}
+
+interface Later {
+  id: string;
+  sourceId: string;
+  laterUntil: Date;
+  makersCents: number;
+  rukenCents: number;
+}
+
+/**
+ * The payments for longer than 31 days whose last day has passed and that aren't split yet: not given back, also not by a refund that
+ * still waits for its fee, and with no dispute open. One whose fee was its whole price has nothing to split.
+ */
+const readyToSplit = (db: LedgerTx, now: Date, id: string | null = null) => db.$queryRaw<Later[]>(Prisma.sql`
+  SELECT m."id", m."sourceId", m."laterUntil", m."makersCents", m."rukenCents" FROM "MoneyIn" m
+  WHERE m."laterUntil" < ${chicagoDayOf(now.getTime())}::date AND m."makersCents" + m."rukenCents" <> 0 AND (${id}::text IS NULL OR m."id" = ${id})
+    AND NOT EXISTS (SELECT 1 FROM "JournalEntry" e WHERE e."idempotencyKey" = 'later:' || m."sourceId")
+    AND NOT EXISTS (SELECT 1 FROM "MembershipRefund" r WHERE r."chargeId" = m."sourceId")
+    AND NOT EXISTS (SELECT 1 FROM "MoneyDispute" d WHERE d."moneyInId" = m."id" AND d."state" IN ('open', 'answered'))
+    AND coalesce((SELECT b."kind" = 'reversed' FROM "MoneyBack" b WHERE b."moneyInId" = m."id" ORDER BY b."turn" DESC LIMIT 1), true)
+  ORDER BY m."laterUntil", m."id"`);
+
+/** Splits each of those as any other payment, by the parts it was given on the day it was paid. It runs after refunds and disputes. */
+export async function releaseLater(day: MoneyDay): Promise<Counted> {
+  return countEach(day, await readyToSplit(prisma(), day.now), ({ id }) => inLedger(async tx => {
+    const [paid] = await readyToSplit(tx, day.now, id);
+    if (!paid) return "already";
+    const { sourceId, laterUntil, makersCents, rukenCents } = paid;
+    const period = await openMonth(tx, monthOfDay(addDays(laterUntil.toISOString().slice(0, 10), 1)));
+    return postEntry(tx, { key: `later:${sourceId}`, period, kind: "payment", lines: [
+      ["membership:later", BigInt(makersCents + rukenCents)], [`pool:premium:${period}`, -BigInt(makersCents)], ["platform:revenue:premium", -BigInt(rukenCents)],
+    ] });
+  }));
 }
