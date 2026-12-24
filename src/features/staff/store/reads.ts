@@ -158,13 +158,15 @@ export const hiddenIds = (most: number) => prisma().$queryRaw<{ id: string; tota
 
 /** What waits for a person in each room, as plain counts. */
 export async function waitingCounts() {
-  const [games, pages, gameReports, reviews, talks, messages, checks, posts] = await Promise.all([
+  const unchecked = { state: "waiting" as const, game: { state: { notIn: ["taken_down" as const, "thrown_away" as const] } } };
+  const [games, extras, achievements, pages, gameReports, reviews, talks, messages, checks, posts] = await Promise.all([
     prisma().game.count({ where: { state: { in: ["waiting", "live"] }, pendingSince: { not: null }, pendingPullId: { not: null }, pullProblem: null } }),
+    prisma().extraDraft.count({ where: unchecked }), prisma().achievementDraft.count({ where: unchecked }),
     prisma().pageReport.count(), prisma().gameReport.count(), prisma().reviewReport.count({ where: active }), prisma().talkReport.count({ where: active }),
     prisma().helpReport.count({ where: active }), prisma().mediaCheck.count({ where: { state: { in: ["checking", "held"] } } }),
     hiddenIds(1),
   ]);
-  return { games, reports: pages + gameReports + reviews + talks + messages, held: checks + (posts[0]?.total ?? 0) };
+  return { games: games + extras + achievements, reports: pages + gameReports + reviews + talks + messages, held: checks + (posts[0]?.total ?? 0) };
 }
 
 /** One account in numbers: what is out, what was reported, and what was decided. */

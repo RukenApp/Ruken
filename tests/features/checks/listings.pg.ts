@@ -77,6 +77,57 @@ it("lists what waits for a check, the oldest first, for staff who check", async 
   } finally { await db.game.update({ where, data: { state: "live" } }); }
 });
 
+it("shows a checker what waits beside what players have now, and why it can't go in", async () => {
+  const { name } = await db.user.findUniqueOrThrow({ where: { id: maker } }), about = { game: { slug: "test-store-frog", name: "Test Frog Hop" }, maker: name, canPlay: true, stop: null, off: false };
+  const words = { kind: hats.kind, name: hats.name, says: hats.says, picture: "/media/" + hats.pictureKey, lastDay: null };
+  expect(await checks.listing(staff, newPrice.id)).toEqual({ writer: maker, view: { ...about, id: newPrice.id, code: "party-hats", version: 2, kind: "extra",
+    asked: { ...words, priceCents: 299 }, out: { ...words, priceCents: 199 } } });
+  const { id, code, title, description } = ACHIEVEMENT_DRAFT;
+  expect(await checks.listing(staff, id)).toEqual({ writer: maker, view: { ...about, id, code, version: 1, kind: "achievement", asked: { name: title, how: description, secret: false }, out: null } });
+  const over = await extra({ kind: "pass", lastDay: new Date("2026-12-19T00:00:00Z") }), last = await extra({ kind: "pass", lastDay: new Date("2026-12-20T00:00:00Z") });
+  expect((await checks.listing(staff, over.id)).view).toMatchObject({ stop: "over", asked: { lastDay: "2026-12-19" } });
+  expect((await checks.listing(staff, last.id)).view.stop).toBeNull();
+  await db.extraDraft.deleteMany({ where: { id: { in: [over.id, last.id] } } });
+  await expect(checks.listing(maker, sky.id)).rejects.toMatchObject(GONE);
+  // One that was sent back, and one that never was.
+  for (const gone of [EXTRA_DRAFTS[1].id, sky.id + "x"]) await expect(checks.listing(staff, gone)).rejects.toMatchObject(GONE);
+});
+
+it("opens the newest version of the game that can be played, for the one they looked at, and keeps only that they did", async () => {
+  const where = { id: gameId }, { livePullId } = await db.game.findUniqueOrThrow({ where }), next = "listing-next", players: string[] = [];
+  await db.gamePull.create({ data: { id: next, gameId, commitSha: "a".repeat(40), fileCount: 1, totalBytes: 3, connectHosts: [], pulledAt: at } });
+  const look = (by = staff, version = 1) => checks.lookListing(pressBy(by), sky.id, version);
+  /** The versions someone new to it was let into. */
+  const opened = async () => {
+    const userId = await checker();
+    players.push(userId);
+    expect((await look(userId)).look).toStartWith("https://");
+    return (await db.playPass.findMany({ where: { userId } })).map(({ pullId }) => pullId);
+  };
+  const counts = async () => [await db.extraPurchase.count(), await db.playSession.count(), await db.playerAchievement.count(), await db.listingCheck.count()], before = await counts();
+  try {
+    expect(await opened()).toEqual([livePullId!]);
+    await db.game.update({ where, data: { pendingPullId: next, pendingSince: at } });
+    expect(await opened()).toEqual([next]);
+    await db.game.update({ where, data: { pullProblem: "Add your game's files first." } });
+    expect(await opened()).toEqual([livePullId!]);
+    const line = { actor: "person", action: "game.look", room: "games", subjectKind: "game", subjectId: gameId };
+    const looks = () => db.staffRecord.findMany({ where: { actorId: { in: [...players, staff, maker] } }, orderBy: { at: "asc" } }), kept = await looks();
+    expect(kept.toSorted((a, b) => players.indexOf(a.actorId!) - players.indexOf(b.actorId!))).toMatchObject(players.map(actorId => ({ ...line, actorId })));
+    await expect(look(staff, 2)).rejects.toMatchObject(OLD);
+    await db.staffAssignment.create({ data: { userId: maker, role: "curator" } });
+    await expect(look(maker)).rejects.toMatchObject(GONE);
+    await db.game.update({ where, data: { state: "waiting", livePullId: null } });
+    expect((await checks.listing(staff, sky.id)).view).toMatchObject({ canPlay: false, stop: "no_game" });
+    await expect(look()).rejects.toMatchObject({ status: 409, message: "There's no version of this game to play, so it can't go in yet. Send it back, or wait for the game's files." });
+    expect(await looks()).toEqual(kept);
+    expect(await counts()).toEqual(before);
+  } finally {
+    await db.game.update({ where, data: { state: "live", livePullId, pendingPullId: null, pendingSince: null, pullProblem: null } });
+    await db.staffAssignment.deleteMany({ where: { userId: maker } });
+  }
+});
+
 it("puts a new extra in the store with its draft's id, so its picture and its address still work", () => inside(async () => {
   const key = pictureKey(), { id, code } = await extra({ pictureKey: key, kind: "pass", lastDay: new Date("2027-03-31T00:00:00Z"), version: 3 });
   const last = await db.gameExtra.findFirstOrThrow({ where: { gameId }, orderBy: { position: "desc" } });

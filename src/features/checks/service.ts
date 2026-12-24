@@ -158,6 +158,22 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
     return rows.waitingListings();
   }
 
+  /** One of them, for whoever answers about it, and who made it. */
+  async function listing(userId: string, id: string) {
+    await requireStaff(userId);
+    const found = await rows.waitingListing(id);
+    if (!found) throw new GameError(words.missing, 404);
+    return found;
+  }
+
+  /** Where its checker plays the game with it. */
+  async function lookListing(by: Decider, id: string, version: number) {
+    await requireStaff(by.actorId);
+    const look = await rows.lookListing(by, id, version, root.play);
+    if (!look) throw new GameError(words.unavailable, 503);
+    return { look };
+  }
+
   /** Accepts an extra or an achievement, which is out at once, or sends it back. */
   async function decideListing(by: Decider, id: string, call: ListingCall) {
     await requireStaff(by.actorId);
@@ -295,7 +311,7 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
   }
 
   return {
-    requireStaff, list, files, reports, reportQueue, reported, resolveReports, gameForReview, whoseGame, look, decide, listings, decideListing, review, sendOutDecisionDays, makerState, turnDown, askAgain,
+    requireStaff, list, files, reports, reportQueue, reported, resolveReports, gameForReview, whoseGame, look, decide, listings, listing, lookListing, decideListing, review, sendOutDecisionDays, makerState, turnDown, askAgain,
     markAcceptedSeen: rows.markAcceptedSeen, limit: rows.limit, asked: rows.asked,
     acceptance: async () => acceptanceWords(await rows.acceptance()),
     grantFirstOwner: (phone: string) => rows.grantFirstOwner(ownerPhone(phone)),

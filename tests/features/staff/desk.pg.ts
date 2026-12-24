@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, it, setDefaultTimeout } from "bun:test";
 import { GAMES, HELP_MESSAGES, MAKERS, REVIEWS, TALKS, seed } from "../../../scripts/seed-preview.ts";
+import { ACHIEVEMENT_DRAFT, EXTRA_DRAFTS } from "../../../scripts/seed-store.ts";
 import { rolesOf, type StaffJob, type Tick } from "../../../src/features/staff/jobs.ts";
 import { waitingCounts } from "../../../src/features/staff/repository.ts";
 import type { DeskView } from "../../../src/features/staff/rooms/desk.browser.ts";
@@ -23,11 +24,11 @@ function writer(answer: Written = { words: "A few are open.", looked: ["reports"
   const asked: Asked[] = [];
   return { asked, port: { name: "fake", write: async ask => { asked.push(ask); return answer; } } satisfies Writer as Writer };
 }
-async function visit(job: StaffJob, address: string, { port = createOffWriter(), ticks = [], body, userId = "job-" + job, firstWeek = false }:
-  { port?: Writer; ticks?: Tick[]; body?: object; userId?: string; firstWeek?: boolean } = {}) {
+async function visit(job: StaffJob, address: string, { port = createOffWriter(), ticks = [], body, userId = "job-" + job, firstWeek = false, params = {} }:
+  { params?: object; port?: Writer; ticks?: Tick[]; body?: object; userId?: string; firstWeek?: boolean } = {}) {
   const url = new URL(origin), root = { ai: { decisions: createFakeDecisions(), writer: port }, files: new MemoryFileStore(), play: {} };
   const request = new Request(url, body && { method: "POST", body: JSON.stringify(body), headers: { origin, "content-type": "application/json" } });
-  const event = { request, url, params: {}, locals: { root, viewer: { userId }, staff: { userId, sessionId: userId + "-staff", job, ticks, firstWeek, solo: false } } };
+  const event = { request, url, params, locals: { root, viewer: { userId }, staff: { userId, sessionId: userId + "-staff", job, ticks, firstWeek, solo: false } } };
   const route = await import(`../../../src/routes${address}/+${body ? "server" : "page.server"}.ts`);
   return databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => body ? route.POST(event) : Response.json(await route.load(event)) });
 }
@@ -62,8 +63,8 @@ it("counts each thing once, as its own room lists it, from the longest wait", as
   await db.mediaCheck.create({ data: { id: "deskpicture0000000000000", ownerId: "seed-member-one", kind: "photo", key: "photos/0123456789abcdef.jpg", state: "held", at: ago(9) } });
 
   for (const [id, address] of [["games", "/staff/games"], ["reports", "/staff/reports"], ["held", "/staff/held"]] as const) {
-    const view = ((await (await visit("owner", address)).json()) as { view: Record<"waiting" | "rows" | "posts", { since: string }[] | undefined> }).view;
-    const listed = [...view.waiting ?? [], ...view.rows ?? [], ...view.posts ?? []];
+    const view = ((await (await visit("owner", address)).json()) as { view: Record<"waiting" | "listings" | "rows" | "posts", { since: string }[] | undefined> }).view;
+    const listed = [...view.waiting ?? [], ...view.listings ?? [], ...view.rows ?? [], ...view.posts ?? []];
     expect(listed.length, id).toBeGreaterThan(0);
     expect(await row(id), id).toEqual({ id, href: address, n: listed.length, since: listed.map(({ since }) => since).sort()[0]! });
   }
@@ -83,6 +84,40 @@ it("counts no game whose newest files didn't copy, on the Desk, in To check or f
     expect(await counts()).toEqual({ desk: before.desk - 1, listed: before.listed - 1, ai: before.ai - 1 });
     expect(await list()).not.toContain(slug);
   } finally { await db.game.update({ where: { slug }, data: { pullProblem: null } }); }
+});
+
+it("counts an extra and an achievement until they are answered, on the Desk, in To check and for the staff AI", async () => {
+  const facts = async () => (await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => Response.json(await waitingCounts()) })).json();
+  const queue = async () => ((await (await visit("owner", "/staff/games")).json()) as { view: { waiting: unknown[]; listings: { id: string }[] } }).view;
+  const counts = async () => { const { waiting, listings } = await queue(); return [(await row("games"))!.n, waiting.length + listings.length, (await facts()).games]; };
+  const { waiting, listings } = await queue(), all = waiting.length + listings.length;
+  expect(listings.map(({ id }) => id)).toEqual(expect.arrayContaining([EXTRA_DRAFTS[0].id, ACHIEVEMENT_DRAFT.id]));
+  expect(await counts()).toEqual([all, all, all]);
+  await db.extraDraft.update({ where: { id: EXTRA_DRAFTS[0].id }, data: { state: "sent_back" } });
+  expect(await counts()).toEqual([all - 1, all - 1, all - 1]);
+  await db.achievementDraft.update({ where: { id: ACHIEVEMENT_DRAFT.id }, data: { state: "sent_back" } });
+  expect(await counts()).toEqual([all - 2, all - 2, all - 2]);
+  // Nobody checks one of a game that left.
+  const where = { id: EXTRA_DRAFTS[0].gameId };
+  await db.game.update({ where, data: { state: "taken_down" } });
+  try {
+    expect((await queue()).listings).toEqual([]);
+    expect(await counts()).toEqual([waiting.length, waiting.length, waiting.length]);
+  } finally {
+    await db.game.update({ where, data: { state: "live" } });
+    await db.extraDraft.update({ where: { id: EXTRA_DRAFTS[0].id }, data: { state: "waiting" } });
+    await db.achievementDraft.update({ where: { id: ACHIEVEMENT_DRAFT.id }, data: { state: "waiting" } });
+  }
+});
+
+it("answers as a missing page does, and never with an error, for someone taken off staff while they open it", async () => {
+  const userId = "job-checker", { id } = EXTRA_DRAFTS[0], gone = { status: 404 };
+  await db.staffAssignment.deleteMany({ where: { userId } });
+  try {
+    for (const address of ["/staff/desk", "/staff/games"]) await expect(visit("checker", address)).rejects.toMatchObject(gone);
+    await expect(visit("checker", "/staff/store/[listing=id]", { params: { listing: id } })).rejects.toMatchObject(gone);
+  } finally { await db.staffAssignment.createMany({ data: rolesOf("checker").map(role => ({ userId, role })) }); }
+  expect((await visit("checker", "/staff/store/[listing=id]", { params: { listing: id } })).status).toBe(200);
 });
 
 it("shows each job only what waits in rooms it may open", async () => {

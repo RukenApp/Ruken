@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { readdirSync } from "node:fs";
 import { GAMES, HELP_MESSAGES, MAKERS, REVIEWS, STUDIO_GAMES, WEEK_PERSON, seed } from "../../../scripts/seed-preview.ts";
+import { EXTRA_DRAFTS } from "../../../scripts/seed-store.ts";
 import { GAME_PARTS, NOTE_LETTERS, SOMETHING_ELSE } from "../../../src/features/checks/checks.ts";
 import { roomAddress, ROOMS, rolesOf, type Room, type Tick } from "../../../src/features/staff/jobs.ts";
 import { shellOf } from "../../../src/features/staff/staff.ts";
@@ -41,6 +42,8 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/staff/accounts/[id=id]": { params: { id: member }, ...lookers },
   "/staff/games": games,
   "/staff/games/[slug]": { params: { slug: waiting }, ...games },
+  "/staff/store/[listing=id]": { params: { listing: EXTRA_DRAFTS[0].id }, ...games },
+  "/api/staff/listings/[listing=id]": { params: { listing: EXTRA_DRAFTS[0].id }, ...games, press: { decision: "accepted" } },
   "/staff/reports": reports,
   "/staff/reports/look-again": reports,
   "/api/staff/appeals/[id=id]": { params: { id: LOOK }, ...reports, press: { do: "change", why: "Because." } },

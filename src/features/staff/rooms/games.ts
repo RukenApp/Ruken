@@ -1,5 +1,6 @@
 import { systemClock } from "../../../lib/clock.ts";
 import { pickMakerWords } from "../../../lib/words/maker/index.ts";
+import { pickSellingWords } from "../../../lib/words/selling/index.ts";
 import { GAME_PARTS, NOTE_LETTERS, type Fix } from "../../checks/checks.ts";
 import { GameError } from "../../games/games.ts";
 import { caseView, revision } from "../case.ts";
@@ -13,7 +14,8 @@ const words = pickMakerWords("en").checks;
 export async function queue({ checks, userId }: Access) {
   const { waiting, week } = await checks.list(userId);
   const rows = await seriousFirst(waiting.filter(game => !game.decided), game => ({ purpose: "game", kind: "game", id: game.id, since: sentAt(game) }));
-  return { waiting: rows.map(({ game, name, maker, kind, since, flagged, seen }) => ({ game, name, maker, kind, since, flagged, seen })), week, now: systemClock.epochMs() };
+  return { waiting: rows.map(({ game, name, maker, kind, since, flagged, seen }) => ({ game, name, maker, kind, since, flagged, seen })),
+    listings: await checks.listings(userId), week, now: systemClock.epochMs() };
 }
 
 export async function review(access: Access) {
@@ -67,4 +69,25 @@ export const decideGame: PressRun = async (access, body) => {
     case "take-down": return Response.json(await checks.decide(press, game, { do: "take-down", reason, seen }));
     default: throw new GameError(words.action);
   }
+};
+
+/** An extra or an achievement that waits for a check, for the page. */
+export async function listingCase(access: Access, id: string) {
+  const { view, writer } = await access.checks.listing(access.userId, id);
+  return { ...view, own: await ownFor(access, { writer, reporters: [] }) };
+}
+
+/** An answer about an extra or an achievement, or "Play it yourself", which opens the game it is in. */
+export const decideListing: PressRun = async (access, body, { params }) => {
+  const { checks, userId } = access, press = pressOf(access), id = params.listing!, { version, decision, reasons, note = null } = body;
+  await checks.requireStaff(userId);
+  if (typeof version !== "number") throw new GameError(words.changed, 409);
+  const limited = await tooMany(access);
+  if (limited) return limited;
+  if (body.do === "look") return Response.json(await checks.lookListing(press, id, version));
+  if (decision === "accepted") return Response.json(await checks.decideListing(press, id, { version, decision }));
+  if (decision !== "sent_back") throw new GameError(words.action);
+  if (!Array.isArray(reasons) || !reasons.every(reason => typeof reason === "string") || note !== null && typeof note !== "string")
+    throw new GameError(pickSellingWords("en").check.reason);
+  return Response.json(await checks.decideListing(press, id, { version, decision, reasons, note }));
 };

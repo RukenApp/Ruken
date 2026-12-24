@@ -3,10 +3,12 @@ import pg from "pg";
 import type { Viewer } from "../../../src/features/accounts/accounts.ts";
 import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
 import type { BuyAsk, PaidEvent, StorePayments } from "../../../src/features/store/ports.ts";
+import { checksRepository, createChecks } from "../../../src/features/checks/checks.ts";
 import { buy, settle } from "../../../src/features/store/buying.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { POST } from "../../../src/routes/api/extras/[extra=id]/buy/+server.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { pressBy } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
@@ -203,6 +205,20 @@ it("is unsure when the provider says so, or says nothing in time", async () => {
   const silent = bank({ pay: () => new Promise(() => {}) });
   expect(await press(buyer, extra.id, silent, {}, { timers: { setTimeout: run => setTimeout(run, 0), clearTimeout: id => clearTimeout(id as Timer) } })).toEqual(unsure);
   expect(await checkouts(buyer.userId)).toMatchObject([{ state: "paying", attempt: 1 }]);
+});
+
+it("sells nothing at the old price once a checker accepted a new one", async () => {
+  const buyer = await person(), { userId } = await person(), { id: extraId, gameId } = await selling(), one = bank();
+  await db.staffAssignment.create({ data: { userId, role: "curator" } });
+  const { id } = await db.extraDraft.create({ data: { gameId, extraId, code: "red-hat", kind: "keep", name: "Red hat", says: "A hat.", priceCents: 399,
+    state: "waiting", version: 2, sentAt: at } });
+  const checks = createChecks({ play: {} as never, files: new MemoryFileStore() }, clock, checksRepository(clock, db));
+  await checks.decideListing(pressBy(userId), id, { version: 2, decision: "accepted" });
+  expect(await db.gameExtra.findUnique({ where: { id: extraId } })).toMatchObject({ version: 2, priceCents: 399 });
+  expect(await press(buyer, extraId, one)).toEqual({ state: "changed", version: 2, priceCents: 399 });
+  expect([one.asked, await sales(buyer.userId)]).toEqual([[], []]);
+  expect(await press(buyer, extraId, one, { version: 2 })).toEqual({ state: "yours" });
+  expect(await sales(buyer.userId)).toMatchObject([{ extraId, priceCents: 399 }]);
 });
 
 it("never pays a checkout that another tab closed for a new price", async () => {

@@ -1,0 +1,127 @@
+<!-- One extra or achievement that waits for a check, laid out as a game's case is (staff.html): what players will see, beside what
+     they see now, then who made it, the game to try it in and the answer. -->
+<script lang="ts">
+  import { tick } from "svelte";
+  import Button from "../../lib/ui/Button.svelte";
+  import Card from "../../lib/ui/Card.svelte";
+  import Switch from "../../lib/ui/Switch.svelte";
+  import TextArea from "../../lib/ui/TextArea.svelte";
+  import Tile from "../../lib/ui/Tile.svelte";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
+  import { getWords } from "../../lib/ui/words.ts";
+  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { makeFormat } from "../../lib/words/format.ts";
+  import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import { pickSellingWords } from "../../lib/words/selling/index.ts";
+  import { pickStaffWords } from "../../lib/words/staff/index.ts";
+  import { listingReasons, NOTE_LETTERS, sendBackProblem, type ListedAchievement, type ListedExtra, type ListingCall } from "../checks/checks.browser.ts";
+  import LanguagePicker from "../shell/LanguagePicker.svelte";
+  import PlayItYourself from "./PlayItYourself.svelte";
+  import StaffPage from "./StaffPage.svelte";
+  import { dollars, visit, type Listing } from "./views.ts";
+  let { onback, view, initial = false }: { onback?: () => void; view: Listing; /** The card that sends it back is open. */ initial?: boolean } = $props();
+  const { locale } = getWords(), { staff: w } = pickMakerWords(locale), { own, notCall } = pickStaffWords(locale), s = pickSellingWords(locale);
+  // The last day is a day already, so no time zone may move it.
+  const format = makeFormat({ language: locale, timeZone: "UTC" });
+  // svelte-ignore state_referenced_locally
+  let sending = $state(initial);
+  let phase = $state("ready"), message = $state(""), note = $state(""), language = $state(false), picked = $state<Record<string, boolean>>({});
+  const address = $derived("/api/staff/listings/" + view.id), busy = $derived(phase === "deciding"), answered = $derived(phase === "decided" || phase === "conflict");
+  const reasons = $derived(listingReasons(view.kind));
+  /** What was decided. The buttons that held the focus are gone, so it takes it. */
+  let said = $state<HTMLElement>();
+
+  type Shown = { name: string; picture: string | null; lines: { title: string; value: string }[] };
+  const extra = ({ kind, name, says, priceCents, picture, lastDay }: ListedExtra, { rows } = s.extra): Shown => ({ name, picture, lines: [
+    { title: rows.kind, value: s.kinds[kind].name }, { title: rows.says, value: says }, { title: rows.price, value: dollars(priceCents, locale) },
+    ...lastDay ? [{ title: rows.lastDay, value: format.date(new Date(lastDay)) }] : [],
+  ] });
+  const award = ({ name, how, secret }: ListedAchievement, { rows, isSecret, isShown } = s.achievements): Shown =>
+    ({ name, picture: null, lines: [{ title: rows.how, value: how }, { title: rows.secret, value: secret ? isSecret : isShown }] });
+  const asked = $derived(view.kind === "extra" ? extra(view.asked) : award(view.asked));
+  const out = $derived(view.kind === "extra" ? view.out && extra(view.out) : view.out && award(view.out));
+
+  function close() {
+    sending = false;
+    if (phase === "failed") phase = "ready";
+  }
+  async function decide(decision: ListingCall["decision"]) {
+    if (busy) return;
+    const chosen = reasons.filter(({ code }) => picked[code]).map(({ code }) => code);
+    const problem = decision === "sent_back" && sendBackProblem(view.kind, chosen, note);
+    if (problem) { message = problem; phase = "failed"; return; }
+    phase = "deciding";
+    try {
+      const response = await fetch(address, { method: "POST", headers: { "content-type": "application/json" }, signal: AbortSignal.timeout(WAIT_BUDGET_MS),
+        body: JSON.stringify({ version: view.version, decision, ...decision === "sent_back" && { reasons: chosen, note } }) });
+      message = (await response.json()).says;
+      phase = response.ok ? "decided" : response.status === 409 ? "conflict" : "failed";
+      if (phase !== "failed") sending = false;
+    } catch { phase = "failed"; message = w.failed; }
+    await tick();
+    giveFocus(said);
+  }
+</script>
+
+{#snippet shown({ name, picture, lines }: Shown)}
+  <b>{name}</b>
+  {#if picture}<img src={picture} alt={name} />{/if}
+  {#each lines as { title, value } (title)}<div><small>{title}</small><p>{value}</p></div>{/each}
+{/snippet}
+
+<StaffPage {onback} blocked={sending} title={w.queue} room="games" back="/staff/games" {phase}>
+  <h1>{view.asked.name}</h1>
+  <div class="listing" data-listing="waiting">
+    <Tile title={s.check.waiting}>
+      {@render shown(asked)}
+      <div><small>{s.achievements.rows.code}</small><p><code>{view.code}</code></p></div>
+    </Tile>
+    {#if out}<Tile title={view.kind === "achievement" ? w.live : view.off ? s.state.off : s.check.now}>{@render shown(out)}</Tile>{/if}
+  </div>
+  {#snippet side()}
+    <div class="side">
+      <Tile title={s.check[view.kind]}>
+        <b>{view.game.name}</b><p>{view.maker}</p>
+        {#if view.out}<small>{s.change}</small>{/if}
+      </Tile>
+      {#if view.canPlay && !view.own && !answered}
+        <PlayItYourself title={view.asked.name} {address} version={view.version} blocked={sending}
+          extra={view.kind === "extra" ? view.code : undefined} award={view.kind === "achievement" ? { code: view.code, name: view.asked.name } : undefined} />
+      {/if}
+      <div inert={sending}><Tile title={view.own ? notCall : w.call}>
+        {#if answered}
+          <p role="status" tabindex="-1" bind:this={said}>{message}</p>
+          <Button wide onclick={() => visit("/staff/games")}>{w.queue}</Button>
+        {:else if view.own}<p>{own[view.own]}</p>
+        {:else}
+          {#if phase === "failed" && !sending}<p role="alert">{message}</p>{/if}
+          {#if view.stop}<p>{view.stop === "over" ? s.check.over : s.check.noGame}</p>
+          {:else}<Button wide state={busy ? "busy" : "rest"} onclick={() => decide("accepted")}>{s.check.accept}</Button>{/if}
+          <Button wide variant={view.stop ? "main" : "quiet"} state={busy ? "disabled" : "rest"} onclick={() => sending = true}>{s.check.sendBack}</Button>
+        {/if}
+      </Tile></div>
+    </div>
+  {/snippet}
+</StaffPage>
+{#if sending}
+  <Card open scrolls look="solid" title={s.check.sendBack} onclose={close} onlanguage={() => language = true}>
+    <div class="reasons">
+      <p>{s.check.why}</p>
+      {#each reasons as { code, staff } (code)}<Switch title={staff} bind:checked={() => !!picked[code], on => picked[code] = on} />{/each}
+      <TextArea label={s.check.note} bind:value={note} most={NOTE_LETTERS} rows={2} />
+    </div>
+    {#snippet actions()}
+      {#if phase === "failed"}<p role="alert">{message}</p>{/if}
+      <Button wide state={busy ? "busy" : "rest"} onclick={() => decide("sent_back")}>{s.check.sendBack}</Button>
+    {/snippet}
+  </Card>
+{/if}
+{#if language}<LanguagePicker bind:open={language} />{/if}
+
+<style>
+  .side, .listing { display: grid; gap: var(--space-4); min-width: 0; }
+  .listing { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); align-items: start; }
+  .reasons { display: grid; gap: var(--space-2); }
+  img { width: 100%; display: block; border-radius: var(--radius-field); }
+  code { overflow-wrap: anywhere; }
+</style>

@@ -633,6 +633,13 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - No journey changes: the case and its press come with M1b. What waits is listed the oldest first, a yes puts it out at once and a no goes back with its reasons, each with one line in the record or not at all: `tests/features/checks/listings.pg.ts`.
 - An old version, one its maker took back, a second person's answer and a person's own are refused, and nothing changes. The same file. The reasons: `tests/features/checks/listings.test.ts`. What the record says: `tests/features/staff/record-lines.test.ts`.
 
+### M1b. The check of an extra or an achievement on its page
+
+- A checker opens one from To check, plays the game with it locked and unlocked, and lets it in: `tests/journeys/staff/listings.pw.ts` › `a checker sees an extra unlock and accepts it`
+- An achievement's note shows when the game sends its code, and one that isn't right goes back with a reason: `tests/journeys/staff/listings.pw.ts` › `a checker earns an achievement in the game and sends it back with why`
+- What waits is beside what players have now, and one that can't go in says why: `tests/features/checks/listings.pg.ts` and `tests/stories/looks.pw.ts`. A buy at the old price after a yes is told the new one: `tests/features/store/buying.pg.ts`.
+- The Desk, To check and the staff AI count the same, and someone taken off staff meanwhile gets a missing page: `tests/features/staff/desk.pg.ts`.
+
 ### J. Leaving
 
 - No journey changes. Of a buyer who leaves, only their sales and what may still be paid are kept, and those name nothing but the emptied account: `tests/features/accounts/store-purge.pg.ts`.

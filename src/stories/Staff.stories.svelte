@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { Desk, StaffShell, type AskAiSample, type DeskView, type Shell, PostCase, type ReportedPost, ToCheck, CaseScreen, ReportsList, ReportCase, PageCase, type ReportedPage, type ReportQueue, type Queue, type Review, type Reported } from "../features/staff/staff.browser.ts";
+  import { Desk, StaffShell, type AskAiSample, type DeskView, type Shell, PostCase, type ReportedPost, ToCheck, CaseScreen, ListingCase, type Listing, ReportsList, ReportCase, PageCase, type ReportedPage, type ReportQueue, type Queue, type Review, type Reported } from "../features/staff/staff.browser.ts";
   import wide from "./clips/wide.mp4";
   import poster from "./clips/ladder/wide/poster.jpg";
   import shot from "../../tests/support/sample-game/0.jpg";
@@ -12,7 +12,17 @@
       { game: "soup-day", name: "Soup Day", maker: "Frog Friends", kind: "back", flagged: false, since: "2026-12-17T11:00Z" },
       { game: "rain-cats", name: "Rain Cats", maker: "Mia", kind: "update", flagged: false, since: "2026-12-17T17:30Z" },
     ],
+    listings: [
+      { id: "s".repeat(24), kind: "extra", name: "Sky levels", change: false, version: 1, game: { slug: "frog-hop", name: "Frog Hop" }, maker: "Pixel Fern", since: "2026-12-16T18:00Z" },
+      { id: "d".repeat(24), kind: "achievement", name: "Dry feet", change: true, version: 2, game: { slug: "frog-hop", name: "Frog Hop" }, maker: "Pixel Fern", since: "2026-12-17T16:00Z" },
+    ],
   };
+  const listed = { id: "s".repeat(24), version: 2, game: { slug: "frog-hop", name: "Frog Hop" }, maker: "Pixel Fern", canPlay: true, stop: null, own: null, off: false } as const;
+  const sky = { kind: "keep", name: "Sky levels", says: "Ten levels above the clouds.", priceCents: 299, picture: shot, lastDay: null } as const;
+  const extra: Listing = { ...listed, kind: "extra", code: "sky-levels", asked: sky, out: null };
+  const change: Listing = { ...extra, asked: { ...sky, priceCents: 499 }, out: sky };
+  const season: Listing = { ...extra, code: "season-2-pass", stop: "over", asked: { ...sky, kind: "pass", name: "Season 2 pass", says: "Every level added this season.", lastDay: "2026-12-14" } };
+  const award: Listing = { ...listed, kind: "achievement", code: "dry-feet", asked: { name: "Dry feet", how: "Finish a level and never touch the water.", secret: true }, out: null };
   const view: Review = {
     slug: "hop-lab", name: "Hop Lab", maker: "Pixel Fern", kind: "update", admitted: 2, version: "sample", ai: null, asked: null,
     waiting: true, decided: null, own: null, rest: null, canRemove: true, canPlay: true, parts: ["name", "one_line", "files", "about", "pictures"],
@@ -83,7 +93,17 @@
 </script>
 
 <Story asChild name="ToCheck ready"><ToCheck onback={() => {}} view={queue} /></Story>
-<Story asChild name="ToCheck empty"><ToCheck onback={() => {}} view={{ ...queue, waiting: [] }} /></Story>
+<Story asChild name="ToCheck empty"><ToCheck onback={() => {}} view={{ ...queue, waiting: [], listings: [] }} /></Story>
+<Story asChild name="ToCheck extras alone"><ToCheck onback={() => {}} view={{ ...queue, waiting: [] }} /></Story>
+<Story asChild name="ListingCase extra"><ListingCase onback={() => {}} view={extra} /></Story>
+<Story asChild name="ListingCase change"><ListingCase onback={() => {}} view={change} /></Story>
+<Story asChild name="ListingCase change out of the store"><ListingCase onback={() => {}} view={{ ...change, off: true } as Listing} /></Story>
+<Story asChild name="ListingCase season over"><ListingCase onback={() => {}} view={season} /></Story>
+<Story asChild name="ListingCase no game"><ListingCase onback={() => {}} view={{ ...extra, canPlay: false, stop: "no_game" }} /></Story>
+<Story asChild name="ListingCase achievement"><ListingCase onback={() => {}} view={award} /></Story>
+<Story asChild name="ListingCase achievement change"><ListingCase onback={() => {}} view={{ ...award, out: { name: "Dry feet", how: "Keep dry.", secret: false } } as Listing} /></Story>
+<Story asChild name="ListingCase own"><ListingCase onback={() => {}} view={{ ...extra, own: "yours" }} /></Story>
+<Story asChild name="ListingCase send back"><ListingCase onback={() => {}} view={extra} initial /></Story>
 <Story asChild name="ToCheck sorted"><ToCheck onback={() => {}} view={{ ...queue, waiting: looked(queue.waiting) }} /></Story>
 <Story asChild name="CaseScreen AI sure"><CaseScreen onback={() => {}} view={{ ...view, ai: found("sure", "no", "wont_start") }} /></Story>
 <Story asChild name="CaseScreen asked again"><CaseScreen onback={() => {}} view={{ ...view, ai: found("sure", "no", "ads"), asked: { byAi: true, words: "It has no ads. That sign in level 2 is part of the story." } }} /></Story>

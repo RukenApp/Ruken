@@ -3,6 +3,7 @@ import { pickProfileWords } from "../../lib/words/profiles/index.ts";
 import { pickStaffWords } from "../../lib/words/staff/index.ts";
 import type { StaffWords } from "../../lib/words/staff/shape.ts";
 import type { Own, Waiting } from "../actions/actions.browser.ts";
+import type { ListingToCheck, WaitingListing } from "../checks/checks.browser.ts";
 import type { Part } from "../games/games.browser.ts";
 import type { AiView, Seen } from "./finding.ts";
 import type { PutUp } from "./rooms/child-safety.browser.ts";
@@ -16,8 +17,11 @@ type Kind = "game" | "back" | "update";
 export interface Queue {
   now: number;
   waiting: { game: string; name: string; maker: string; kind: Kind; since: string; flagged: boolean; seen?: Seen }[];
+  /** The extras and achievements that wait too, after the games. */
+  listings: WaitingListing[];
   week: { day: string; taken: number; seats: number };
 }
+export type Listing = ListingToCheck & { own: Own };
 export interface Review {
   slug: string; name: string; maker: string; kind: Kind; admitted: number; version: string; own: Own; rest: Rest;
   canPlay: boolean; waiting: boolean; canRemove: boolean; decided: string | null; parts: Part[];
