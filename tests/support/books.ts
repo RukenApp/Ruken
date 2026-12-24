@@ -1,4 +1,5 @@
 import type { Takings } from "../../src/features/money/ports.ts";
+import type { MoneyDay } from "../../src/features/money/store/incoming.ts";
 import { databasePerRequest, type PrismaClient } from "../../src/lib/server/db.ts";
 import { empty } from "./empty.ts";
 
@@ -77,6 +78,9 @@ export function booksIn(db: PrismaClient) {
     },
   };
 }
+
+/** One run of the daily job, with all the time it needs. */
+export const moneyDay = (takings: Takings, now: Date): MoneyDay => ({ takings, now, hasTime: () => true });
 
 /** The fake's fee, 2.9% and 30 cents, unless a test says something else of a payment. */
 export const takingsSaying = (costs: Record<string, Awaited<ReturnType<Takings["costs"]>>> = {}, asked?: () => Promise<void>): Takings => ({
