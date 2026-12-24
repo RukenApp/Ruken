@@ -81,7 +81,7 @@ describe("a staff press", () => {
   }
 
   it.each(drives.map((drive, n) => ({ n, name: drive.press + " writes " + drive.action, drive })))("$n $name", async ({ drive }) => {
-    const { press, action, make, again, same, alone, later, room, limit, status = 200, by } = drive, power = presses.find(row => row.press === press)!.lines[action] as Power;
+    const { press, action, make, again, same, alone, later, room, limit, also = [], status = 200, by } = drive, power = presses.find(row => row.press === press)!.lines[action] as Power;
     const { params, body, stale, subject, why, detail, aiCallId } = await make(db, {});
     const before = await everything(db), allowed = jobs.filter(job => may(job, [], power)), who = by ?? allowed.at(-1)!, actorId = "job-" + who;
 
@@ -104,7 +104,8 @@ describe("a staff press", () => {
     const response = await send(drive, params, who, body, once);
     expect([response.status, response.headers.get("cache-control")]).toEqual([status, "private, no-store"]);
     const lines = () => db.staffRecord.findMany({ where: { id: { notIn: seen } } });
-    const written = await lines();
+    const all = await lines(), written = all.filter(line => line.action === action);
+    expect(all.filter(line => line.action !== action).map(line => line.action).sort()).toEqual(also.toSorted());
     expect(written).toEqual([{
       id: expect.any(String), at: expect.any(Date), actor: "person", actorId, job: who, action, room: room ?? (press.includes("/games/") ? "games" : "reports"),
       subjectKind: subject?.kind ?? null, subjectId: subject?.id ?? null, why: why ?? null, doneAlone: false, aiCallId: aiCallId ?? null, detail: detail ?? null,
@@ -116,7 +117,7 @@ describe("a staff press", () => {
     if (again) return;
     await send(drive, params, who, body, once);
     expect(same ? [status] : [404, 409]).toContain((await send(drive, params, who, body)).status);
-    expect(await lines()).toHaveLength(1);
+    expect(await lines()).toHaveLength(1 + also.length);
     expect(await everything(db)).toEqual(after);
   });
 

@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { MonthClose, RukenMoney, type AskSeat, type CloseRow, type CloseView, type ClosingMonth, type MoneySpan, type MoneyView, type MonthSeen } from "../features/staff/staff.browser.ts";
+  import { Desk, MonthClose, RukenMoney, type AskSeat, type CloseRow, type CloseView, type ClosingMonth, type MoneySpan, type MoneyView, type MonthSeen } from "../features/staff/staff.browser.ts";
   const { Story } = defineMeta({ title: "Staff" });
   const onback = () => {};
   const november: MoneySpan = { month: "2026-11", state: "final", finalOn: "2026-12-10", paidOn: "2026-12-15", percent: 30, in: 3_397_788, memberships: 1_998_000, extras: 1_399_788, sold: 2_812, back: 8_991, turned: 0, disputed: 499, earlier: 0, aside: 0, split: 0, freed: 0,
@@ -23,7 +23,7 @@
   const past: CloseView["past"] = [{ month: "2026-10", finalOn: "2026-11-10", by: { asked: "Noor", yes: "Ava", alone: false } }, { month: "2026-09", finalOn: "2026-10-12", by: { asked: "Ava", yes: "Ava", alone: true } }];
   const close = (month: Partial<ClosingMonth> | null, more: Partial<CloseView> = {}): CloseView => ({ now, month: month && { ...closing, ...month }, can: true, alone: false, past, ...more });
   const ready = close({ stop: null, check: checked(matches) });
-  const waits = (seat: AskSeat, seen = matches): Partial<ClosingMonth> => ({ stop: null, check: checked(seen), ask: { kind: "money_final", id: "ask", about: { id: "", name: null }, by: seat === "second" ? "Noor" : "Ava", mine: seat !== "second", why: "It agrees with the provider.", at: "2026-12-10T17:50:00Z", seat, month: "2026-11", seen } });
+  const waits = (seat: AskSeat, seen = matches): Partial<ClosingMonth> => ({ stop: null, check: checked(seen), ask: { kind: "money_final", id: "ask", about: { id: "", name: null }, by: seat === "own" || seat === "alone" ? "Ava" : "Noor", mine: seat === "own" || seat === "alone", why: "It agrees with Coinflow.", at: "2026-12-10T17:50:00Z", seat, month: "2026-11", seen, books: closing.books } });
 </script>
 
 <Story asChild name="RukenMoney last month"><RukenMoney {onback} {view} /></Story>
@@ -52,6 +52,8 @@
 <Story asChild name="MonthClose differs"><MonthClose {onback} {onagain} view={close({ stop: "differs", check: checked({ ...matches, theirsCents: 1_759_000 }, [
   { what: "payment", id: "pay_1", ours: null, theirs: 999 }, { what: "refund", id: "ref_1", ours: 999, theirs: null }, { what: "dispute", id: "dis_1", ours: 499, theirs: 999 },
   { what: "late_payment", id: "pay_2", cents: 999 }, { what: "sending", id: "payout1", cents: 186_200 }, { what: "held", ours: 1_809_000, theirs: 1_759_000 }, { what: "more", count: 1_200 }]) })} /></Story>
+<Story asChild name="MonthClose only waits"><MonthClose {onback} {onagain} view={close({ stop: "differs", check: checked(matches, [{ what: "sending", id: "payout1", cents: 186_200 }, { what: "late_refund", id: "pay_3", cents: 999 }]) })} /></Story>
+<Story asChild name="MonthClose found more"><MonthClose {onback} {onagain} view={close({ stop: null, check: checked(unsure) })} sample={{ says: "This check found more that waits, or that we had to guess about. Read it, then close." }} /></Story>
 <Story asChild name="MonthClose too early"><MonthClose {onback} {onagain} view={close({ stop: "early", check: checked(matches) }, { now: Date.parse("2026-12-08T18:00:00Z") })} /></Story>
 <Story asChild name="MonthClose an earlier month first"><MonthClose {onback} {onagain} view={close({ stop: "earlier", check: checked(matches) })} /></Story>
 <Story asChild name="MonthClose check too old"><MonthClose {onback} {onagain} view={close({ check: { ...checked(matches), at: "2026-12-08T17:48:00Z" } })} /></Story>
@@ -61,6 +63,9 @@
 <Story asChild name="MonthClose sending the ask"><MonthClose {onback} {onagain} view={ready} sample={{ asking: true, saving: "final" }} /></Story>
 <Story asChild name="MonthClose waits for your yes"><MonthClose {onback} {onagain} view={close(waits("second", unsure))} /></Story>
 <Story asChild name="MonthClose waits for someone else"><MonthClose {onback} {onagain} view={close(waits("own"))} /></Story>
+<Story asChild name="MonthClose waits and you can only read"><MonthClose {onback} {onagain} view={close(waits("job"), { can: false })} /></Story>
+<Story asChild name="MonthClose waits on an old check"><MonthClose {onback} {onagain} view={close({ ...waits("second"), stop: "unchecked" })} /></Story>
+<Story asChild name="Desk a month to close"><Desk view={{ name: "Ava", job: "owner", firstWeek: false, ticked: false, unreported: null, rooms: [] }} desk={{ now, rows: [], asks: [waits("second", unsure).ask!], rest: null, away: null, watch: null, solo: false }} /></Story>
 <Story asChild name="MonthClose alone"><MonthClose {onback} {onagain} view={close(waits("alone", unsure), { alone: true })} /></Story>
 <Story asChild name="MonthClose read only"><MonthClose {onback} {onagain} view={close({ stop: null, check: checked(matches) }, { can: false })} /></Story>
 <Story asChild name="MonthClose closed"><MonthClose {onback} {onagain} view={close({ state: "final", stop: null, check: checked(matches), finalOn: "2026-12-10", statements: 212, by: { asked: "Noor", yes: "Ava", alone: false } })} /></Story>

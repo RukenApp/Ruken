@@ -10,7 +10,7 @@ import { namesOf, type Detail, type NewLine } from "../../record/record.ts";
 import { may, type Power } from "../jobs.ts";
 import { aloneWith, changeLimit, memberThere, openAsks, turn, type Ask, type AskTx, type Settle, type TypedCode } from "../repository.ts";
 import { SECOND_YES, type AskKind, type AskRow, type AskSeat, type BanAsk, type CodeProblem, type FinalAsk, type LimitAsk, type RefundAsk, type SwitchAsk, type Waiting } from "./asks.browser.ts";
-import { finalSays, seenIn } from "./close.ts";
+import { booksIn, finalSays, seenIn } from "./close.ts";
 import { REFUND_REASONS, type RefundReason } from "./refunds.browser.ts";
 import type { Access } from "./shell.ts";
 
@@ -68,7 +68,7 @@ export const KINDS: Record<AskKind, Kind> = {
   [FINAL_ASK]: { ask: "money_move", yes: "money_move", money: { code: false }, room: "money", did: "month.final", detail: ({ payload }) => ({ check: String(payload.id) }),
     run: async (tx, { about, payload }, at) => {
       const month = toMonth(about), stops = await finalStops(tx, month, String(payload.id), at);
-      if (stops) throw new GameError(finalSays(month, stops), 409);
+      if (stops) throw new GameError(finalSays(month, stops, { asked: true }), 409);
       try { await makeFinal(tx, month, at); }
       catch (cause) {
         if (!(cause instanceof MonthDoesNotAddUp)) throw cause;
@@ -119,9 +119,10 @@ export const yesTo = ({ staff, userId }: Who, ask: Ask, name: AskKind, root: App
     run: (tx, at, line) => kind.run(tx, ask, at, root, userId, line) };
 };
 
-/** The asks of one kind that wait, for someone who could ask for it or answer it: all of them, or those about one account. */
+/** The asks of one kind that wait, for someone who could ask for it or answer it, or may see the money it is about: all of them, or those about one thing. */
 async function waiting<Row>({ staff, userId }: Who, kind: AskKind, about: string | undefined, more: (row: Waiting, ask: Ask) => Row): Promise<Row[]> {
-  if (![KINDS[kind].ask, KINDS[kind].yes].some(power => may(staff.job, staff.ticks, power))) return [];
+  const { ask, yes, money } = KINDS[kind], powers: Power[] = money ? [ask, yes, "money_see"] : [ask, yes];
+  if (!powers.some(power => may(staff.job, staff.ticks, power))) return [];
   // One about the person themselves is for the others.
   const asks = (await openAsks([kind], about)).filter(ask => ask.about !== userId), name = await namesOf(asks.flatMap(ask => [ask.about, ask.askedById]));
   return Promise.all(asks.map(async ask => more({ id: ask.id, about: { id: ask.subject?.kind === "account" ? ask.about : "", name: name(ask.about) }, by: name(ask.askedById), mine: ask.askedById === userId,
@@ -136,7 +137,7 @@ export const switchAsks = async (who: Who) =>
   (await Promise.all(SECOND_YES.map(kind => waiting(who, kind, undefined, (row): SwitchAsk => ({ ...row, kind }))))).flat();
 /** There are none while there is no provider. Each names the payouts and the money its check took as known, because both people have to see them. */
 export const finalAsks = async (who: Who & Pick<Access, "open">, month?: string) => !who.open("money_move") ? [] : Promise.all(
-  (await waiting(who, FINAL_ASK, month, (row, ask) => ({ row, ask }))).map(async ({ row, ask }): Promise<FinalAsk> => ({ ...row, kind: FINAL_ASK, month: ask.about, seen: await seenIn(ask.payload) })));
+  (await waiting(who, FINAL_ASK, month, (row, ask) => ({ row, ask }))).map(async ({ row, ask }): Promise<FinalAsk> => ({ ...row, kind: FINAL_ASK, month: ask.about, seen: await seenIn(ask.payload), books: await booksIn(toMonth(ask.about)) })));
 
 /** Every ask that waits for this person alone: they can answer it, and nobody else at work can. */
 export async function asksOnlyFor(who: Who & Pick<Access, "open">): Promise<AskRow[]> {

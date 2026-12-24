@@ -1,6 +1,7 @@
-import { afterAll, beforeAll, beforeEach, expect, it } from "bun:test";
+import { afterAll, beforeAll, beforeEach, expect, it, spyOn } from "bun:test";
 import { addDays, addMonths, finalFrom, type Month } from "../../../src/features/money/calendar.ts";
 import { finalStops } from "../../../src/features/money/store/desk.ts";
+import { fakeRows } from "../../../src/features/money/store/fake-rows.ts";
 import { inLedger, postEntry } from "../../../src/features/money/store/ledger.ts";
 import { closeRoom, closeRow, deskRoom, rukenMoney, staffLoad } from "../../../src/features/staff/staff.ts";
 import type { CloseView } from "../../../src/features/staff/rooms/close.browser.ts";
@@ -52,10 +53,12 @@ async function answer(who: Who, id: string, body: object, production = false) {
   const response = await inside(async () => PUT(event(who, { id }, { body, method: "PUT", production }))), raw = await response.text();
   return { status: response.status, says: raw ? (JSON.parse(raw) as { says?: string }).says : undefined };
 }
+/** What the Close press sends, for someone who isn't alone. */
+const closes = (check: unknown, saw: string[] = [], alone = false) => ({ check, saw, alone });
 /** Checks it and asks for the second yes, as the page does. */
 async function asks(who: Who) {
   const checked = await press(who, "check", { last: (await room(who)).month!.check?.id ?? null });
-  const asked = await press(who, "final", { check: checked.month!.check!.id });
+  const asked = await press(who, "final", closes(checked.month!.check!.id));
   expect([checked.status, asked.status]).toEqual([200, 200]);
   return asked.month!.ask!;
 }
@@ -63,7 +66,7 @@ const state = async () => (await db.ledgerPeriod.findUnique({ where: { period: m
 const lines = async () => (await db.staffRecord.findMany({ where: { subjectKind: "month", at: { gte: new Date(started) } }, orderBy: { at: "asc" } })).map(({ action, actorId, doneAlone }) => [action, people.find(who => idOf(who) === actorId), doneAlone]);
 let started = 0;
 beforeEach(() => { started = Date.now(); });
-const OLD = "This check is too old. Check again before you close.", SINCE = "The books changed since this check. Check again.", FRESH = "Someone changed this while you had it open. This is how it is now.";
+const OLD = "This check is too old. Check again before you close.", SINCE = "The books changed since this check. Take back the ask or say no to it, then check again.", FRESH = "Someone changed this while you had it open. This is how it is now.";
 
 it("checks a month, asks, and closes it with the second yes", async () => {
   expect((await room()).month).toMatchObject({ month, state: "closed", stop: "unchecked", check: null, ask: null, by: null, books: { in: 999, owed: 470, keeps: 470, fees: 59 } });
@@ -73,23 +76,27 @@ it("checks a month, asks, and closes it with the second yes", async () => {
   // Read again, it is what was written down, which names no payout.
   expect((await room()).month!.check).toMatchObject({ id: checked!.check!.id, oursCents: 940, payouts: null });
 
-  const { status: asked, month: waits } = await press("noor", "final", { check: checked!.check!.id });
+  const { status: asked, month: waits } = await press("noor", "final", closes(checked!.check!.id));
   expect([asked, waits!.ask!.seat, waits!.ask!.mine, await state()]).toEqual([200, "own", true, "closed"]);
   const kept = await db.staffAsk.findUniqueOrThrow({ where: { id: waits!.ask!.id } });
   // All of the newest check, with its id: what the seed writes too.
-  expect(kept).toMatchObject({ kind: "money_final", subjectKind: "month", subjectId: month, why: "It agrees with the provider.",
+  expect(kept).toMatchObject({ kind: "money_final", subjectKind: "month", subjectId: month, why: "It agrees with Coinflow.",
     payload: { id: waits!.check!.id, agrees: true, differences: [], oursCents: 940, theirsCents: 940, waitingCents: 0, goneCents: 0, backCents: 0, waitingPayments: [], waitingRefunds: [], gone: [], back: [], first: [] } });
   expect(waits!.check!.id).not.toBe(checked!.check!.id);
 
-  expect((await room("ava")).month!.ask).toMatchObject({ seat: "second", by: "noor", month, seen: { theirsCents: 940, payouts: [] } });
+  expect((await room("ava")).month!.ask).toMatchObject({ seat: "second", by: "noor", month, seen: { theirsCents: 940, payouts: [] }, books: { in: 999, owed: 470, keeps: 470, fees: 59 } });
+  // Someone who can only read sees that a yes is waited for.
+  expect((await room("lena")).month!.ask).toMatchObject({ id: kept.id, seat: "job", mine: false });
   expect([await row("ava"), await row("noor"), await row("lena")]).toEqual([{ month, state: "yours", day: null }, { month, state: "waits", day: null }, { month, state: "waits", day: null }]);
   expect((await answer("ava", kept.id, { do: "yes" })).status).toBe(200);
   // The month after it may be due by now, so this one is picked.
   const { month: final, past } = await room("lena", { wanted: month });
   expect(final).toMatchObject({ month, state: "final", ask: null, by: { asked: "noor", yes: "ava", alone: false }, statements: 0 });
   expect(past).toEqual([]);
+  // Opened again, it still names what the two of them agreed to.
+  expect(final!.check).toMatchObject({ id: waits!.check!.id, payouts: [] });
   expect(await row("lena", new TestClock(finalFrom(month) + "T18:00:00Z"))).toMatchObject({ month, state: "final", day: expect.any(String) });
-  expect(await lines()).toEqual([["month.check", "noor", false], ["ask.make", "noor", false], ["month.final", "ava", false]]);
+  expect(await lines()).toEqual([["month.check", "noor", false], ["month.check", "noor", false], ["ask.make", "noor", false], ["month.final", "ava", false]]);
 });
 
 it("puts the ask on the Desk of someone who can say yes, and on nobody else's", async () => {
@@ -111,6 +118,42 @@ it("refuses an Owner their own ask while a Money person is at work, and not when
   expect((await room("ava", { wanted: month })).month!.by).toEqual({ asked: "ava", yes: "ava", alone: true });
 });
 
+it("closes with one press for someone who is alone, and asks when somebody else is there by then", async () => {
+  await only("ava", "noor");
+  const { month: checked } = await press("ava", "check", { last: null });
+  // Their page was opened while nobody else was at work.
+  const asked = await press("ava", "final", closes(checked!.check!.id, [], true));
+  expect([asked.status, asked.month!.ask!.seat, await state()]).toEqual([200, "own", "closed"]);
+  expect((await answer("ava", asked.month!.ask!.id, { do: "take-back" })).status).toBe(200);
+  await only("ava");
+  const closed = await press("ava", "final", closes(asked.month!.check!.id, [], true));
+  expect([closed.status, closed.month!.state, closed.month!.by, await state()]).toEqual([200, "final", { asked: "ava", yes: "ava", alone: true }, "final"]);
+  expect((await lines()).slice(-3)).toEqual([["month.check", "ava", false], ["ask.make", "ava", false], ["month.final", "ava", true]]);
+});
+
+it("shows what its own check found first, when that is more than was read, and asks nothing yet", async () => {
+  const old = new Date(Date.now() - 2 * 864e5), run = await db.payRun.create({ data: { kind: "ruken", period: "1912-01", state: "approved", askId: "ask-gone", count: 1, totalCents: 200, listHash: "h", startsOn: old, createdById: "staff", createdAt: old } });
+  await db.payout.create({ data: { id: "gone", runId: run.id, wayId: "way", cents: 200, sentCents: 200, state: "sending", sendingAt: old, createdAt: old } });
+  const { month: read } = await press("noor", "check", { last: null });
+  expect(read!.check).toMatchObject({ goneCents: 0, payouts: [], differences: [] });
+  // By the time they press Close, Coinflow holds that much less.
+  const held = spyOn(fakeRows, "held").mockImplementation(async () => 740);
+  try {
+    let id = read!.check!.id;
+    // The second time they only read the sums again, so the payout still wasn't named to them.
+    for (const _ of [1, 2]) {
+      const { status, says, month: now } = await press("noor", "final", closes(id));
+      expect([status, says, now!.ask, now!.check!.payouts]).toEqual([409, "This check found more that waits, or that we had to guess about. Read it, then close.", null, [{ id: "gone", name: null, own: true, cents: 200, did: "gone" }]]);
+      id = now!.check!.id;
+    }
+    const asked = await press("noor", "final", closes(id, ["gone"]));
+    expect([asked.status, asked.month!.ask!.seen]).toMatchObject([200, { goneCents: 200, payouts: [{ id: "gone" }] }]);
+    expect((await answer("ava", asked.month!.ask!.id, { do: "yes" })).status).toBe(200);
+  } finally { held.mockRestore(); }
+  // Opened again, a final month names it from what the two of them agreed to.
+  expect((await room("lena", { wanted: month })).month!.check).toMatchObject({ goneCents: 200, payouts: [{ id: "gone", did: "gone" }] });
+});
+
 it("shows both people each payout nobody can explain, its amount, and the money that waits", async () => {
   const at = new Date(), maker = await books.person();
   const payout = async (id: string, userId: string | null, cents: number, period: string) => {
@@ -120,7 +163,7 @@ it("shows both people each payout nobody can explain, its amount, and the money 
   await payout("left", maker, 5000, "1910-01");
   await payout("own", null, 7000, "1911-01");
   const seen = await checkedMonth(db, month);
-  await db.staffAsk.create({ data: { kind: "money_final", subjectKind: "month", subjectId: month, why: "It agrees with the provider.", askedById: idOf("noor"), askedAt: at,
+  await db.staffAsk.create({ data: { kind: "money_final", subjectKind: "month", subjectId: month, why: "It agrees with Coinflow.", askedById: idOf("noor"), askedAt: at,
     payload: { ...JSON.parse(JSON.stringify(seen)), waitingCents: 999, waitingBackCents: 499, goneCents: 5025, backCents: 7000, gone: ["left"], back: ["own"] } } });
   const { name } = await db.user.findUniqueOrThrow({ where: { id: maker } });
   for (const who of ["noor", "ava"] as const) expect((await room(who)).month!.ask!.seen).toEqual({
@@ -138,8 +181,10 @@ it("closes nothing on a check that is a day old, that isn't the newest, or that 
   expect(await answer("ava", id, { do: "yes" })).toEqual({ status: 409, says: SINCE });
   expect([await state(), (await db.staffAsk.findUniqueOrThrow({ where: { id } })).answer]).toEqual(["closed", null]);
   expect((await room()).month!.stop).toBe("moved");
-  // A newer one that agrees isn't what they saw.
-  await checkedMonth(db, month);
+  // Nobody can check it again while the ask waits, and a newer check that is there all the same isn't what they saw.
+  await expect(checkedMonth(db, month)).rejects.toThrow("asked");
+  const { id: _, ...now } = kept;
+  await db.monthCheck.create({ data: { ...now, differences: [], at: new Date() } });
   expect((await answer("ava", id, { do: "yes" })).status).toBe(409);
   expect(await state()).toBe("closed");
 });
@@ -149,7 +194,7 @@ it("says that an old check is too old, and asks nothing", async () => {
   await books.clear();
   ({ month } = await closedMonth(db));
   const { id } = await db.monthCheck.create({ data: { ...now, differences: [], at: new Date(Date.now() - 864e5 - 1000) } });
-  expect(await press("noor", "final", { check: id })).toMatchObject({ status: 409, says: OLD, month: { stop: "unchecked", ask: null } });
+  expect(await press("noor", "final", closes(id))).toMatchObject({ status: 409, says: OLD, month: { stop: "unchecked", ask: null } });
   expect([await db.monthCheck.count(), await db.staffAsk.count({ where: { kind: "money_final", answer: null } })]).toEqual([1, 0]);
 });
 
@@ -166,24 +211,26 @@ it("can't close a month before the 10th of the next one, or before an older one 
 it("asks for one check at a time, and none while a yes is waited for", async () => {
   expect(await press("noor", "check", { last: "another" })).toMatchObject({ status: 409, says: FRESH });
   const { id } = await asks("noor"), check = (await room()).month!.check!.id, count = await db.monthCheck.count();
-  for (const [what, body] of [["check", { last: check }], ["final", { check }]] as const)
+  for (const [what, body] of [["check", { last: check }], ["final", closes(check)]] as const)
     expect(await press("sam", what, body)).toMatchObject({ status: 409, says: "Someone already asked for this. It waits for a second yes.", month: { ask: { id } } });
+  // Also a check that began before the ask was kept: it would be newer than the one the ask has.
+  await expect(checkedMonth(db, month)).rejects.toThrow("asked");
   expect(await db.monthCheck.count()).toBe(count);
 });
 
 it("says no to a month that is still open, to a body that isn't one, and to another origin", async () => {
   expect(await press("noor", "check", { last: null }, { month: addMonths(twoBack(), 2) })).toMatchObject({ status: 409, says: expect.stringContaining("still adding up") });
-  for (const [what, body] of [["check", {}], ["check", { last: 1 }], ["check", { last: null, more: 1 }], ["final", {}], ["final", { check: null }]] as const) expect((await press("noor", what, body)).status).toBe(400);
+  for (const [what, body] of [["check", {}], ["check", { last: 1 }], ["check", { last: null, more: 1 }], ["final", {}], ["final", closes(null)], ["final", { ...closes("any"), saw: [1] }], ["final", { check: "any", saw: [] }]] as const) expect((await press("noor", what, body)).status).toBe(400);
   expect((await press("noor", "check", { last: null }, { month: "2026-13" })).status).toBe(400);
   expect((await press("noor", "check", { last: null }, { from: "https://other.test" })).status).toBe(403);
   expect(await db.monthCheck.count()).toBe(0);
 });
 
 it("isn't there for a job without the power, or while there is no provider", async () => {
-  for (const who of ["kai", "lena"] as const) for (const what of ["check", "final"] as const) expect((await press(who, what, what === "check" ? { last: null } : { check: "any" })).status).toBe(404);
+  for (const who of ["kai", "lena"] as const) for (const what of ["check", "final"] as const) expect((await press(who, what, what === "check" ? { last: null } : { check: "any", saw: [], alone: false })).status).toBe(404);
   expect((await room("lena")).can).toBe(false);
   const { id } = await asks("noor");
-  for (const what of ["check", "final"] as const) expect((await press("noor", what, what === "check" ? { last: null } : { check: "any" }, { production: true })).status).toBe(404);
+  for (const what of ["check", "final"] as const) expect((await press("noor", what, what === "check" ? { last: null } : { check: "any", saw: [], alone: false }, { production: true })).status).toBe(404);
   expect((await answer("ava", id, { do: "yes" }, true)).status).toBe(404);
   const off = (await inside(() => staffLoad(event("ava", {}, { production: true }), "every_job", deskRoom))).asks;
   expect([off, await state()]).toEqual([[], "closed"]);
