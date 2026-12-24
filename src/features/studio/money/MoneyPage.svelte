@@ -7,6 +7,7 @@
   import EmptyState from "../../../lib/ui/EmptyState.svelte";
   import FailedState from "../../../lib/ui/FailedState.svelte";
   import Icon from "../../../lib/ui/Icon.svelte";
+  import Row from "../../../lib/ui/Row.svelte";
   import StatTile from "../../../lib/ui/StatTile.svelte";
   import { giveFocus } from "../../../lib/ui/give-focus.ts";
   import { getWords } from "../../../lib/ui/words.ts";
@@ -63,7 +64,7 @@
 {#snippet myTile()}{#if mine}<StatTile label={mine.label} value={f.price(mine.cents)} line={mine.way ? wayIn(mine.way, w) : undefined} />{/if}{/snippet}
 
 {#snippet paidHow()}
-  {#if canPay && own && !empty && own.state !== "no-way" && (own.way || !young)}
+  {#if canPay && own && (own.way || !empty && !young && own.state !== "no-way")}
     <div class="panel group">
       <h2>{w.ways.title}</h2>
       <div class="line">
@@ -73,6 +74,7 @@
         </div>
         <Button variant="quiet" onclick={() => visit(pay)}>{own.way ? w.ways.change : w.pay["no-way"].go}</Button>
       </div>
+      {#if own.taxDone && !young}<Row title={w.tax.done} href="/studio/money/tax" />{/if}
     </div>
   {/if}
 {/snippet}

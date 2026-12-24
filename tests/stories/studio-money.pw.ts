@@ -9,7 +9,7 @@ const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8
 const stories = Object.values(entries).filter(entry => entry.title === "Studio/Money"), money = (page: Page) => page.locator('[data-money="page"]');
 /** Each story that isn't in a state of its own name, and what its page says it is. */
 const STATE: Record<string, [state: string, pay: string | null]> = {
-  "nothing yet": ["nothing", "nothing"], "nothing yet, with a way to add a bank": ["nothing", "nothing"], off: ["nothing", "off"], "off, with shares and an ask": ["nothing", "off"], failed: ["failed", null], "only an ask": ["nothing", null],
+  "nothing yet": ["nothing", "nothing"], "nothing yet, with a way to add a bank": ["nothing", "nothing"], "nothing yet, with a bank": ["nothing", "nothing"], off: ["nothing", "off"], "off, with shares and an ask": ["nothing", "off"], failed: ["failed", null], "only an ask": ["nothing", null],
   coming: ["coming", "ready"], "coming on another day than the 15th": ["coming", "ready"], paid: ["owed", "nothing"], paused: ["paused", "ready"], late: ["owed", "ready"], held: ["coming", "ready"],
   "only an ask, answered": ["nothing", null], "asks, one of them answered": ["coming", "ready"], "sent, and not there after its payday": ["owed", "nothing"], "paid, but for a part that is held": ["owed", "nothing"],
   "suspended, nothing yet": ["nothing", "suspended"], "under-18, while payday is paused": ["paused", "under-18"],
@@ -117,6 +117,16 @@ test("offers a bank only when there is a page for it, and never while nobody can
     await open(page, name);
     await expect(page.getByRole("button", { name: go, exact: true }), name).toHaveCount(1);
   }
+});
+
+test("leads to the bank and the tax form also while there is no money yet", async ({ page }) => {
+  await open(page, "nothing yet, with a bank");
+  await expect(money(page)).toContainText("Cash to your bank, ending 4410");
+  await expect(page.getByRole("button", { name: "Change", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Tax form done" })).toHaveAttribute("href", "/studio/money/tax");
+  // Only a form that is done has the row. Until then the card on top leads to it.
+  await open(page, "tax");
+  await expect(page.getByRole("link", { name: "Tax form done" })).toHaveCount(0);
 });
 
 test("someone only an ask names reads no amount and no percent", async ({ page }) => {

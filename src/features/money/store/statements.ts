@@ -240,7 +240,7 @@ async function ownPay(userId: string, one: PersonOwed, payouts: Awaited<ReturnTy
       way: await wayEnd(last.wayId),
     } : null,
     refusedOn: refusedAt ? no ? paydayOf(toMonth(no.run.period)) : chicagoDayOf(refusedAt.getTime()) : null,
-    onlyWay: ways.length === 1, unchecked: one.check === "none", fixTax: one.tax === "fix",
+    onlyWay: ways.length === 1, unchecked: one.check === "none", fixTax: one.tax === "fix", taxDone: one.tax === "done",
     held: held.filter(({ hold }) => hold.state === "held").map(({ cents, hold: { id, says } }) => ({ id, says, cents })),
   };
 }

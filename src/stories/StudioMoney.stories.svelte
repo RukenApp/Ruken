@@ -16,11 +16,11 @@
       { id: "sep", month: month("2026-09"), cents: 41230, mine: "paid", paidOn: "2026-10-15" }, { id: "aug", month: month("2026-08"), cents: -500, mine: "final", paidOn: null },
     ], shares, waits: [null, null],
   };
-  const ready: OwnPay = { state: "ready", cents: 35304, way: bank, coming: "2026-12-15", days: { next: "2026-12-15", after: "2027-01-15" }, last: null, refusedOn: null, onlyWay: true, unchecked: false, fixTax: false, held: [] };
+  const ready: OwnPay = { state: "ready", cents: 35304, way: bank, coming: "2026-12-15", days: { next: "2026-12-15", after: "2027-01-15" }, last: null, refusedOn: null, onlyWay: true, unchecked: false, fixTax: false, taxDone: true, held: [] };
   const base: Page = { asks: [], studios: [fern], pay: ready, under18: false, leastCents: 2500, paused: false, late: null };
   const waits = (state: OwnPay["state"], more: Partial<OwnPay> = {}): Page => ({ ...base, pay: { ...ready, state, coming: null, ...more } });
   const alone: StudioMoney = { ...fern, year: null, statements: [], open: [{ month: month("2026-12"), cents: 0, final: "2027-01-10" }], shares: { ...shares, people: [{ ...you, percent: 100, next: 100 }] }, waits: [null] };
-  const nothing: Page = { ...waits("nothing", { cents: 0, way: null }), studios: [alone] };
+  const nothing: Page = { ...waits("nothing", { cents: 0, way: null, taxDone: false }), studios: [alone] };
   const asks: Page["asks"] = [{ id: "a".repeat(24), asker: "Kite Loft", answer: null }], held = [{ id: "held", cents: 41200, says: "Some of these plays look like one person with many accounts." }];
   const ten = ["Mia", "Bartholomew Featherstonehaugh-Quinn", "Cleo", "Dorian", "Esme", "Florian", "Greta", "Hugo", "Ines", "Wilhelmina Vandenberghe-Okonkwo-Lee-Hart"].map((name, i): StudioSharer => ({ name, you: !i, percent: 10, next: 10 }));
   const long: StudioMoney = { ...fern, id: "long", name: LONG, yours: false, year: { cents: 120_000_000, upTo: month("2026-11") }, statements: fern.statements.map(one => ({ ...one, id: one.id + "2", cents: 10_000_000 })), shares: { ...shares, id: "long", name: LONG, yours: false, people: ten }, waits: ten.map((_, i) => i % 3 === 1 ? "no-way" : i % 3 === 2 ? "waits" : null) };
@@ -29,6 +29,7 @@
 
 <Story asChild name="nothing yet"><MoneyPage {visit} page={nothing} /></Story>
 <Story asChild name="nothing yet, with a way to add a bank"><MoneyPage {visit} {pay} page={nothing} /></Story>
+<Story asChild name="nothing yet, with a bank"><MoneyPage {visit} {pay} open page={{ ...nothing, pay: { ...nothing.pay!, way: bank, taxDone: true } }} /></Story>
 <Story asChild name="off"><MoneyPage {visit} {pay} page={{ ...nothing, pay: { ...nothing.pay!, state: "off" } }} /></Story>
 <Story asChild name="off, with shares and an ask"><MoneyPage {visit} open page={{ ...nothing, asks, studios: [{ ...fern, year: null, statements: [], open: alone.open }], pay: { ...nothing.pay!, state: "off" } }} /></Story>
 <Story asChild name="failed"><MoneyPage {visit} page={null} /></Story>
@@ -58,8 +59,8 @@
 <Story asChild name="checking"><MoneyPage {visit} {pay} page={waits("checking")} /></Story>
 <Story asChild name="check-no"><MoneyPage {visit} {pay} page={waits("check-no")} /></Story>
 <Story asChild name="check-no, never checked"><MoneyPage {visit} {pay} page={waits("check-no", { unchecked: true })} /></Story>
-<Story asChild name="tax"><MoneyPage {visit} {pay} page={waits("tax")} /></Story>
-<Story asChild name="tax, needs fixing"><MoneyPage {visit} {pay} page={waits("tax", { fixTax: true })} /></Story>
+<Story asChild name="tax"><MoneyPage {visit} {pay} page={waits("tax", { taxDone: false })} /></Story>
+<Story asChild name="tax, needs fixing"><MoneyPage {visit} {pay} page={waits("tax", { fixTax: true, taxDone: false })} /></Story>
 <Story asChild name="next-time"><MoneyPage {visit} {pay} page={waits("next-time")} /></Story>
 <Story asChild name="next-time, while a statement is late"><MoneyPage {visit} {pay} page={{ ...waits("next-time", { days: { next: "2026-12-15", after: null } }), late: month("2026-11") }} /></Story>
 <Story asChild name="pay-no"><MoneyPage {visit} {pay} page={waits("pay-no")} /></Story>

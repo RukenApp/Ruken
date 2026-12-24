@@ -227,10 +227,11 @@ export interface OwnPay {
   last: { cents: number; on: Day | null; arrived: boolean; way: WayEnd | null } | null;
   /** The payday their bank or wallet said no to, or else the day that we were told. */
   refusedOn: Day | null;
-  /** The only way they ever saved, that they were never checked, and that a tax form was sent and has to be put right. */
+  /** The only way they ever saved, that they were never checked, and that a tax form was sent and has to be put right, or is done. */
   onlyWay: boolean;
   unchecked: boolean;
   fixTax: boolean;
+  taxDone: boolean;
   /** Theirs of what is held while a person looks. */
   held: { id: string; cents: number; says: string }[];
 }
