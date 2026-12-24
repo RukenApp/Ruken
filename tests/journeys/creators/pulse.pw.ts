@@ -6,7 +6,13 @@ import { completeGame, studio } from "../../support/studio.ts";
 import { waitForState } from "../../support/wait.ts";
 
 const card = (page: Page) => page.locator("[data-pulse]");
-const mark = (page: Page) => page.locator("[data-current=true] [data-pulse]");
+const mark = (page: Page) => page.locator(".info [data-pulse]");
+
+/** The feed is on this game's clip, and says nothing of how many play it. */
+async function noMark(page: Page, slug: string) {
+  await expect(page.locator(".info h1")).toHaveText(slug);
+  await expect(mark(page)).toHaveCount(0);
+}
 
 /** A maker's game that is out, with this many people who have it open. */
 async function played(page: Page, info: TestInfo, area: string, people: number) {
@@ -51,11 +57,17 @@ test("a maker turns Playing now on and the feed shows how many", async ({ page }
       expect(await mark(page).allTextContents()).toEqual(["10 playing"]);
     }).toPass();
     await expect(page.getByRole("img", { name: "About 10 people playing now", exact: true })).toBeVisible();
+    // Back brings the same clip, and no number that may be old.
+    await page.locator(".info h1 button").click();
+    await expect(page).toHaveURL("/g/" + slug);
+    await page.goBack();
+    await expect(page.locator("[data-current=true]")).toHaveAttribute("data-slug", slug);
+    await noMark(page, slug);
     await openApp(page, base);
     await card(page).getByRole("switch").click();
     await waitForState(card(page).locator(".rk-switch"), "off");
     await clip(page, slug);
-    await expect(mark(page)).toHaveCount(0);
+    await noMark(page, slug);
   } finally { await game.finish(); }
 });
 
@@ -70,6 +82,6 @@ test("with fewer than 10 the feed shows nothing and the maker reads Fewer than 1
     await expect(card(page)).toHaveAttribute("data-pulse", "few");
     await expect(card(page)).toContainText("On. Fewer than 10 playing now, so the mark hides.");
     await clip(page, slug);
-    await expect(mark(page)).toHaveCount(0);
+    await noMark(page, slug);
   } finally { await game.finish(); }
 });

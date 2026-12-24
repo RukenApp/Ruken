@@ -625,7 +625,8 @@ In `src/features/play/`, which has the beats: `playing-now.ts` and its query in 
 - **Later, one server counts for the others.** Today every server counts just after each mark. With about 10,000 people playing at once that is about 360,000 rows on each, so from there one server should save the count of a mark and the others read it. It isn't built, as nothing needs it yet.
 - **It never holds a page up.** The first page after a mark starts the count in the background and takes what is known when it is ready. The count has a connection of its own, so it takes none of the page's four, and it goes on when the page has answered. If the count isn't in by then, that page has no number and the next one does.
 - **The maker's switch is never kept.** Each page reads it with the game it already reads, so off is off on the next page anybody opens.
-- **The maker's card** is on `/make/<game>` for a game that is out or has its day, and not while the game waits or is off. The `PUT` answers `{ pulse }`, which is what the card says from then: `off`, `few`, the number, or null when it couldn't be counted.
+- **The maker's card** is on `/make/<game>` for a game that is out or has its day, and not while the game waits or is off. The `PUT` answers `{ pulse }`, which is what the card says from then: `off`, `few`, the number, or null when it couldn't be counted, or not within a second.
+- **Back shows no number.** The feed keeps its clips for Back, and not how many were playing, as that may be old or its maker may have turned it off.
 - **A journey can't wait for a mark**, so `DELETE /api/test-sink/playing-now` has the server count again. It is a `404` in production, like the texts beside it.
 - It counts for nothing: not in the ranker, not in pay, not in the maker's numbers.
 - **It stores nothing about people**, only that a game has it on, so what its gate waits for is the owner's yes to the picture and the words.
@@ -1016,7 +1017,7 @@ Each migration has a rehearsal of its own, `tests/scripts/slice10a-clips.pg.ts`,
 8. Empty, it leaves the schema equal to step 1; the migration then runs again.
 9. A held lock on `User` makes the migration fail within 5 seconds and change nothing.
 
-**Once `PULSE_SINCE` has come, `GamePulse` can hold rows in production.** From then its rollback refuses there, and undoing it is the owner's word.
+**Once `PULSE_SINCE` has come, `GamePulse` can hold rows in production.** From then its rollback refuses there, and undoing it is the owner's word. The Worker goes back before the table does, always: from B1 on, removing the account of someone with a live game names the table, and once the gate is open so does every read of the feed. While the gate is shut the feed never names it.
 
 **Rolling the app back once creator pay is open.** A month that holds an entry whose name the running release doesn't know never closes: Slice 10's books refuse it on purpose. So the order is:
 
@@ -1063,7 +1064,7 @@ The PR that opens the gate names the release of step 1 by its commit. The same h
 
 ```text
 src/params/place.ts                             new
-src/lib/ui/PlayingNow.svelte                    new: the mark. Not in creators, as the feed loads it first
+src/features/feed/ClipInfo.svelte               the mark, drawn beside the name. No component of its own, as the feed loads it first
 src/features/play/playing-now.ts, repository.ts the count, the maker's switch (GamePulse)
 src/features/creators/                          new
   creators.ts            the server barrel
@@ -1326,7 +1327,7 @@ Sizes are changed lines, estimated, tests and stories included. **None goes over
 | Unit | What | Mark; after | Size; split if larger | Proof | Owner, money or sign-in |
 |---|---|---|---|---|---|
 | **B1** | Migration `20261227090100_slice10a_playing_now` (`GamePulse`), rollback, rehearsal; `src/features/play/playing-now.ts`: the count; `PUT /api/make/[game]/playing-now` | now | 650 | `.pg.ts`: 9, 10, 19 and 20 people, two tabs, staff, the maker, looked away; testers of a free game that isn't out; two servers asked at different seconds of one five-minute stretch give one answer; a page that answers before the count's first query returns; the switch gone when the maker leaves; a limit on the rows it reads on a day of 51,000 plays and a million beats, with the time printed (45 ms measured); someone else's game; on, off, twice; turned off, it is gone from every server's next page, with the count still kept; shut in production | — |
-| **B2** | `PlayingNow.svelte`, the feed's service and overlay, `Playing now` on a game's card in the studio. `ruken set playing-now` and its MCP twin wait for the gate | now; B1 | 650 | +200 bytes on `/feed` at most, printed in the PR; `Fewer than 10` on the maker's card; stories against `#fresh.playing`; a journey that writes its own beats | **The owner sees its picture and words before `PULSE_SINCE` gets a day**: it opens for everyone then |
+| **B2** | the mark in `ClipInfo.svelte`, the feed's service, `Playing now` on a game's card in the studio. `ruken set playing-now` and its MCP twin wait for the gate | now; B1 | 650 | +200 bytes on `/feed` at most, printed in the PR; `Fewer than 10` on the maker's card; stories against `#fresh.playing`; a journey that writes its own beats | **The owner sees its picture and words before `PULSE_SINCE` gets a day**: it opens for everyone then |
 | **B3** | `words/creators/` and `words/creatordesk/` whole | now; B2 | 550 | the shape tests; no `creators` words in the feed's first load; no word promises a time | words |
 | **B4** | `feed-posts.ts`, the service's posts, `GET /api/feed/posts`, Followed's, `/c/[post=id]` | A5, B3 | 950; `/c/` apart | the ranker's page byte-equal with no posts; no post in a first page's own answer, and the first one after its fifth clip when asked; a seed or a game that was changed gives nothing a viewer can't see; the rules of 5.1 over 1,000 seeds; Back; a post the viewer can't see is `404`; `noindex` and a preview with no name under `/c/`; two queries; shut, the page doesn't say there is anything to ask | — |
 | **B5** | The Creator tile and `/studio/creator`; one clip's page, with how often it was watched and Play was tapped; delete | A6, B4 | 900 | stories of each `data-post` against `#c-home` and `#c-clip`; another's clip is `404`; both empty states; one that is being made ready again; a locked one deleted is gone for its creator | — |
@@ -1384,7 +1385,7 @@ Forty units, about 30,900 lines. A13 waits for a yes, so thirty-nine are sure. F
 | `ports.ts`, `adapters.ts`, `fake-streams.ts`, `src/params/place.ts` | A10 |
 | `channels.ts`, `StreamsPage.svelte` and its routes; `on-air.ts` and its route; `/staff/set-up` | A11; A12 |
 | `src/features/play/playing-now.ts`, `src/routes/api/make/[game]/playing-now/` | B1 |
-| `src/lib/ui/PlayingNow.svelte`; `src/lib/words/en.ts` | B2 |
+| The mark in `src/features/feed/ClipInfo.svelte`; `src/lib/words/en.ts` | B2 |
 | `GameCard.svelte`, `src/routes/make/[game]/` | B2, B8 |
 | `src/lib/words/creators/`, `creatordesk/` | B3; a later unit changes a word only with the review saying so |
 | `src/features/feed/service.ts` | B2, B4, B10 |
@@ -1660,6 +1661,7 @@ All of Slice 10's "real payouts" card, and:
 | The switch Member, Maker, Creator on a profile | Slice 7 built one page with everything on it. The switch would change that page for every maker and member | Two tabs, and no switch. It is a unit of its own, for all three kinds at once |
 | `#c-sent` and `#c-clip`: "A person looks at every fan clip" | Our AI looks (2026-12-23) | `Our AI looks at every fan clip before others see it.` (proposed) |
 | "When nobody is playing, the mark hides" | A small number tells on a person. The Privacy page says "Only friends can see what you're playing now", and the Studio hides counts under 10 | Hidden under 10, `Fewer than 10` on the maker's card |
+| The mark's green, `#a8eab3` | It isn't one of the colours in Wada's book, and the owner's rule is that every colour is | `--sage`, Glaucous Green, the nearest one the site has, with `--dim` round the dot |
 | `312 playing` | An exact number that moves by one can be watched | Whole tens, once in five minutes: `310 playing` |
 | Privacy, for under 18: "Others see just your name, address, counts and Follow" | "Any member can post", and a clip carries its creator's nickname | The line changes in the PR that opens `young`. Until then no clip of theirs shows |
 | `#live` draws one switch, "Fan clips and streams" | "a maker can turn fan clips off", "a maker decides" about each | One switch, as drawn |

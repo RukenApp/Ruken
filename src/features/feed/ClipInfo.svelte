@@ -6,7 +6,7 @@
   import Face from "../../lib/ui/Face.svelte";
   import FollowButton from "../../lib/ui/FollowButton.svelte";
   import PlayButton from "../../lib/ui/PlayButton.svelte";
-  import PlayingNow from "../../lib/ui/PlayingNow.svelte";
+  import { shortCount } from "../../lib/words/short.ts";
   import type { Pending } from "./clip-actions.svelte.ts";
   import type { FeedClip } from "./service.ts";
   const words = getWords();
@@ -34,7 +34,10 @@
       {/if}
     </div>
   {/if}
-  <h1><Button variant="plain" onclick={() => press("game")}><span>{item.name}</span>{#if item.playtestBadge}<span class="badge" role="img" aria-label={words.playtest.badge} title={words.playtest.badge}><Icon name="pad" /></span>{/if}</Button>{#if item.playing}<PlayingNow people={item.playing} />{/if}</h1>
+  <div class="title">
+    <h1><Button variant="plain" onclick={() => press("game")}><span>{item.name}</span>{#if item.playtestBadge}<span class="badge" role="img" aria-label={words.playtest.badge} title={words.playtest.badge}><Icon name="pad" /></span>{/if}</Button></h1>
+    {#if item.playing}<span role="img" aria-label={words.feed.playingNow(item.playing.toLocaleString(words.locale))} data-pulse="shown">{words.feed.playing(shortCount(words.locale)(item.playing))}</span>{/if}
+  </div>
   {#if !failed}<p>{item.oneLine}</p>{/if}
   <PlayButton activateFirst overClip {kind}
     state={item.pending?.wishlist === "failed" ? "failed" : item.pending?.wishlist ? "busy" : "rest"}
@@ -57,8 +60,12 @@
   .badge { display: inline-flex; flex: none; color: var(--pay-light); }
   h1 span:first-child { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   h1 { font: var(--weight-text) var(--feed-title)/1.05 var(--font-display); }
-  /* With a number beside it, a long name gives way. On an upright phone the number is under the name. */
-  h1:has(:global([data-pulse])) { display: flex; align-items: center; overflow: visible; }
+  /* How many are playing now (feed-a-reels.html#fresh.playing): a dot in a ring that stands still, and the number in words. A long name gives
+     way to it, and on an upright phone it is under the name. */
+  .title { gap: 0.875rem; }
+  .title h1 { min-width: 0; }
+  [data-pulse] { display: flex; flex: none; align-items: center; gap: 0.875rem; font: var(--weight-strong) var(--text-md)/1 var(--font-text); }
+  [data-pulse]::before { content: ""; width: 0.75rem; height: 0.75rem; border-radius: var(--radius-round); corner-shape: var(--corner-round); background: var(--sage); box-shadow: 0 0 0 var(--line) var(--dim); outline: var(--line) solid color-mix(in srgb, var(--sage) 70%, transparent); outline-offset: var(--space-1); }
   strong,
   p { font-size: var(--text-lg); }
   .info :global(.play) { margin-top: var(--feed-small); }
@@ -70,7 +77,9 @@
     .info :global(.play) { min-height: var(--target); padding-inline: var(--space-7); margin-top: var(--space-1); font-size: var(--text-lg); }
   }
   @media (max-width: 37.5rem) and (orientation: portrait) {
-    h1:has(:global([data-pulse])) { flex-direction: column; align-items: start; }
+    .title { flex-direction: column; align-items: start; gap: 0; }
+    [data-pulse] { margin-left: 0.375rem; font-size: 0.95rem; }
+    [data-pulse]::before { width: 0.625rem; height: 0.625rem; }
   }
   @media (orientation: landscape) and (31.25rem < height <= 38rem) {
     .info.failed { gap: var(--space-1); }

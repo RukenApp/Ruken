@@ -966,7 +966,7 @@ These have no journey on purpose, because each would change the books that every
 - `tests/journeys/creators/pulse.pw.ts` › `a maker turns Playing now on and the feed shows how many`
 - `tests/journeys/creators/pulse.pw.ts` › `with fewer than 10 the feed shows nothing and the maker reads Fewer than 10`
 - Who counts, one answer for each five-minute mark, and what the count costs: `tests/features/play/playing-now.pg.ts`. Which clips have a number: `tests/features/feed/service.test.ts` and `tests/features/feed/repository.pg.ts`.
-- The mark beside a long name, in thousands and with the playtest mark, and the maker's switch in each state, at the four layouts: the stories `PlayingNow` and `live playing now`, checked by `tests/stories/playing-now.pw.ts` and the catalogue.
+- The mark beside a long name, in thousands and with the playtest mark, and the maker's switch in each state, at the four layouts: the stories `Playing now` and `live playing now`, checked by `tests/stories/playing-now.pw.ts` and the catalogue.
 
 ## Public pages
 

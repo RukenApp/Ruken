@@ -12,6 +12,7 @@ import { ownedCodes, storeOf, tileOf } from "../../../src/features/store/store.t
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { words as w } from "../../../src/lib/words/store/en.ts";
 import { GET as extras } from "../../../src/routes/api/games/[slug]/extras/+server.ts";
+import * as buying from "../../../src/routes/api/buying.server.ts";
 import { load as gameLoad } from "../../../src/routes/g/[slug]/+page.server.ts";
 import { load as testLoad } from "../../../src/routes/make/[game]/play/+page.server.ts";
 import { load as playLoad } from "../../../src/routes/play/[slug]/+page.server.ts";
@@ -228,20 +229,16 @@ it("shows no trace of a store while buying is off, and a game is still told what
 
 it("says the store didn't load, and the rest of the game page is as it was", () => inside(async () => {
   const game = await gamePage(slug, viewer);
-  // The store is the first to ask who takes the payments here. The feed behind the page asks later, and is answered.
-  const event = () => {
-    let asked = false;
-    return { url: new URL("https://ruken.test/g/" + slug), params: { slug }, parent: async () => ({ game, languages: ["en"] }),
-      locals: { viewer, consent: { analytics: false }, root: { runInBackground: () => {}, privateFeed: () => null, get auth() {
-        if (asked) return { production: false };
-        asked = true;
-        throw new Error("no answer");
-      } } } } as never;
-  };
-  const page = await gameLoad(event()) as { storeTile: unknown; reviews: unknown };
-  expect(page.storeTile).toMatchObject({ state: "failed", heading: "The store didn't load" });
-  expect(page.reviews).not.toBeNull();
-  expect(await storeLoad(event())).toMatchObject({ store: { state: "failed" } });
+  const event = { url: new URL("https://ruken.test/g/" + slug), params: { slug }, parent: async () => ({ game, languages: ["en"] }),
+    locals: { viewer, consent: { analytics: false }, root: { auth: { production: false }, runInBackground: () => {}, privateFeed: () => null } } } as never;
+  const broken = spyOn(buying, "buyingOf").mockImplementation(() => { throw new Error("no answer"); });
+  try {
+    const page = await gameLoad(event) as { storeTile: unknown; reviews: unknown };
+    expect(page.storeTile).toMatchObject({ state: "failed", heading: "The store didn't load" });
+    expect(page.reviews).not.toBeNull();
+    expect(await storeLoad(event)).toMatchObject({ store: { state: "failed" } });
+    expect(broken).toHaveBeenCalledTimes(2);
+  } finally { broken.mockRestore(); }
 }));
 
 /** A play of a game, as its page asks for it. */

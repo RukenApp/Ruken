@@ -1,5 +1,5 @@
 import { expect, it } from "bun:test";
-import { createPulse, PULSE_SINCE, pulseCard, pulseOpen, pulseShows } from "../../../src/features/play/playing-now.ts";
+import { createPulse, PULSE_SINCE, pressedPulse, pulseCard, pulseOpen, pulseShows } from "../../../src/features/play/playing-now.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { PUT } from "../../../src/routes/api/make/[game]/playing-now/+server.ts";
 import { TestClock } from "../../support/test-clock.ts";
@@ -146,6 +146,18 @@ it("has no card for the maker while it is shut, and doesn't look for their switc
   // Outside a request the database can't be reached, so looking would fail.
   expect(await pulseCard(production, "orbit")).toBeUndefined();
   await expect(pulseCard(preview, "orbit")).rejects.toThrow();
+});
+
+it("answers a press after a second when the count is slow, and at once when it isn't", async () => {
+  const rings: { run: () => void; ms: number }[] = [];
+  let cleared = 0;
+  const timers = { setTimeout: (run: () => void, ms: number) => rings.push({ run, ms }), clearTimeout: () => { cleared++; } };
+  for (const said of [310, "few", "off", null] as const) expect(await pressedPulse(Promise.resolve(said), timers)).toBe(said);
+  const slow = pressedPulse(new Promise(() => {}), timers);
+  expect([rings.length, rings[4]!.ms, cleared]).toEqual([5, 1000, 4]);
+  rings[4]!.run();
+  expect(await slow).toBeNull();
+  expect(cleared).toBe(5);
 });
 
 it("counts anew when told to forget, which only a journey does", async () => {

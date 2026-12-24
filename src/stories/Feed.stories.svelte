@@ -46,9 +46,9 @@
 >
 
 <Story asChild name="Fresh playing"><FeedStage /></Story>
-<Story asChild name="PlayingNow"><FeedStage name="Moss Runner" playing={310} /></Story>
-<Story asChild name="PlayingNow beside a long name"><FeedStage name="The Extraordinary Adventures of Captain Marmalade" playing={990} /></Story>
-<Story asChild name="PlayingNow in thousands, with the playtest mark"><FeedStage name="Moss Runner" playing={12300} playtestBadge /></Story>
+<Story asChild name="Playing now"><FeedStage name="Moss Runner" playing={310} /></Story>
+<Story asChild name="Playing now beside a long name"><FeedStage name="The Extraordinary Adventures of Captain Marmalade" playing={990} /></Story>
+<Story asChild name="Playing now in thousands, with the playtest mark"><FeedStage name="Moss Runner" playing={12300} playtestBadge /></Story>
 <Story asChild name="Sound pulse"><FeedStage cue /></Story>
 <Story asChild name="Clip failed"><FeedStage failed /></Story>
 <Story asChild name="FeedEnd"><FeedStage end /></Story>

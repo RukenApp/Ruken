@@ -67,7 +67,6 @@ Shared cards, each built once and opened from many pages:
 | **IconButton** | round-square button with one picture: Back, Close, Search, Share, More, Sound, Gear | rest, focus, on | `.round`, `.x` |
 | **PlayButton** | the big Play; also Playtest, Start playtesting, Wishlist when the game isn't out | over a clip or solid | `.play` |
 | **FollowButton** | Follow, Following | saving, didn't save; unfollow shows a Toast with Undo | `.follow` |
-| **PlayingNow** | how many are playing a game now, beside its name over a clip; under the name on an upright phone | there from 10 people on, when the maker shows it | `.pnow` |
 | **ActionRail** | Like, Save, Repost, Share, More with their counts, down the right of a clip | each on or off; a tap that didn't save | `.rail .item` |
 | **Tabs** | 2 to 5 equal parts, one picked | picked look: felt-deep fill, pale blue words, a tick after the word; gamepad shoulders step through | feed `.tabs`, profile `.seg`, `.seg2`, type switch, staff chips |
 | **Chips** | a row of small filters or tags; one or many can be on | on, off | `.chips`, `.tags`, `.kchips`, `.tag` |

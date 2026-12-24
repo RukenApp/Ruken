@@ -9,6 +9,7 @@ import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { feedRepository } from "../../../src/features/feed/repository.ts";
 import type { RankRequest, Viewer } from "../../../src/features/feed/ranker.ts";
 import { feedOf } from "../../../src/features/feed/feed.ts";
+import { PULSE_SINCE } from "../../../src/features/play/playing-now.ts";
 import { GET as more } from "../../../src/routes/api/feed/+server.ts";
 import { GET as health } from "../../../src/routes/healthz/feed/+server.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
@@ -211,6 +212,26 @@ it("reads the maker's Playing now with the game, and only while it is open", asy
     } finally { await db.query(`DELETE FROM "GamePulse" WHERE "gameId" = $1`, [game.id]); }
     expect(await pulse(true)).toEqual([false, 0]);
   });
+});
+
+it("never names the makers' switches while that is shut, so the feed works with no table for them", async () => {
+  await db.query('ALTER TABLE "GamePulse" RENAME TO "GamePulseAway"');
+  try {
+    await request(async () => {
+      const root = { files: new MemoryFileStore(), auth: { production: true }, runInBackground: () => { throw new Error("It counted"); },
+        feedPublic: "", privateFeed: () => null, services: { sentryDsn: "", posthogKey: "" }, askDatabase: async () => {} };
+      if (PULSE_SINCE === null) {
+        const service = feedOf(root), first = await service.page(null);
+        expect(first.clips.map(clip => clip.slug)).toContain(game.slug);
+        expect(first.clips.filter(clip => "playing" in clip)).toEqual([]);
+        expect(await service.pageForSlug(game.slug)).not.toBeNull();
+      }
+      const shut = feedRepository();
+      expect((await shut.liveGames()).length).toBeGreaterThan(0);
+      await shut.soonGames();
+      await expect(feedRepository(undefined, () => true).liveGames()).rejects.toThrow("GamePulse");
+    });
+  } finally { await db.query('ALTER TABLE "GamePulseAway" RENAME TO "GamePulse"'); }
 });
 
 it("Your turn groups the seeded senders and never lists a game Fresh cannot show", async () => {

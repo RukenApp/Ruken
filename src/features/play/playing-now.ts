@@ -1,4 +1,5 @@
 import { systemClock, type Clock } from "../../lib/clock.ts";
+import { realClock } from "../../lib/machines/budget.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { peoplePlaying, pulseOn, setPulse } from "./repository.ts";
 
@@ -13,6 +14,8 @@ const COUNTED_MS = 3 * 60_000;
 const SETTLED_MS = 10_000;
 /** A count that failed, or that hasn't come in after this long, is tried again by the next page. */
 const TRY_AGAIN_MS = 5_000;
+/** How long the answer to a maker's press waits for the count. */
+const PRESS_MS = 1_000;
 /** With fewer people than this nobody is told a number, as a small one could point at someone. */
 export const PULSE_LEAST = 10;
 
@@ -98,6 +101,17 @@ export const { playingNow, makersPulse, forget: forgetPulse } = createPulse();
 
 /** What the maker's card says of a game, or nothing while this is shut, as there is no card then. */
 export const pulseCard = async (root: Root, id: string) => pulseOpen(root) ? makersPulse(root, { id, on: await pulseOn(id) }) : undefined;
+
+/** A press is saved before the count, so a slow count never makes it look as if it wasn't: after a second it is answered without one. */
+export async function pressedPulse(count: ReturnType<typeof makersPulse>, timers = realClock) {
+  let timer: unknown;
+  const late = new Promise<null>(done => { timer = timers.setTimeout(() => { done(null); }, PRESS_MS); });
+  try {
+    return await Promise.race([count, late]);
+  } finally {
+    timers.clearTimeout(timer);
+  }
+}
 
 /** The maker's switch. The same press twice changes nothing. */
 export const setPlayingNow = (gameId: string, on: boolean) => setPulse(gameId, on, new Date(systemClock.epochMs()));

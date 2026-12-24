@@ -14,9 +14,9 @@ async function open(page: Page, title: string, name: string) {
 }
 
 for (const [name, game, shown, said] of [
-  ["PlayingNow", "Moss Runner", "310 playing", "About 310 people playing now"],
-  ["PlayingNow beside a long name", "The Extraordinary Adventures of Captain Marmalade", "990 playing", "About 990 people playing now"],
-  ["PlayingNow in thousands, with the playtest mark", "Moss Runner", "12.3k playing", "About 12,300 people playing now"],
+  ["Playing now", "Moss Runner", "310 playing", "About 310 people playing now"],
+  ["Playing now beside a long name", "The Extraordinary Adventures of Captain Marmalade", "990 playing", "About 990 people playing now"],
+  ["Playing now in thousands, with the playtest mark", "Moss Runner", "12.3k playing", "About 12,300 people playing now"],
 ] as const)
   test(`${name}: the whole number is there beside the name, or under it on an upright phone`, async ({ page }) => {
     for (const [layout, { viewport }] of Object.entries(LAYOUTS)) {
@@ -25,6 +25,8 @@ for (const [name, game, shown, said] of [
       const mark = page.getByRole("img", { name: said, exact: true }), button = page.locator("h1 button"), words = page.locator("h1 button span").first();
       await expect(mark).toHaveText(shown);
       await expect(words).toHaveText(game);
+      // The heading is the game's name, and the number stands beside it.
+      await expect(page.locator(".info h1 [data-pulse]")).toHaveCount(0);
       const [at, beside, info] = [(await mark.boundingBox())!, (await button.boundingBox())!, (await page.locator(".info").boundingBox())!];
       // The number is never cut, and a name that is too long gives way to it.
       expect(await mark.evaluate(one => one.scrollWidth <= one.clientWidth), layout).toBe(true);
@@ -42,7 +44,7 @@ for (const [name, game, shown, said] of [
 
 test("a clip with no number has nothing in its place", async ({ page }) => {
   await open(page, "Clips/Feed", "Fresh playing");
-  await expect(page.locator(".info h1 > *")).toHaveCount(1);
+  await expect(page.locator(".info .title > *")).toHaveCount(1);
   await expect(page.locator("[data-pulse]")).toHaveCount(0);
 });
 

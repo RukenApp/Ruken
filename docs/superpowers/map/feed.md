@@ -76,7 +76,7 @@ A failed clip keeps the game's name, maker and Play (owner card, 2026-12-05 23:1
 | A fan clip | `#fresh.fanclip` | FanClipInfo; Follow follows the creator (`.tapped`, `.unfollowed`); long words fold (`.longcap`, `.capopen`) |
 | Live now | `#fresh.live` | LiveInfo; Watch here opens StreamViewer |
 | A stream that ended | `#fresh.live.ended` | the saved stream plays like a clip |
-| Playing now | `#fresh.playing` | PlayingNow, the count beside the name |
+| Playing now | `#fresh.playing` | the count beside the name |
 
 ### Taps on a clip (Command machine each)
 

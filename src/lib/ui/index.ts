@@ -57,7 +57,6 @@ export { default as PersonRow } from "./PersonRow.svelte";
 export { default as PhoneField } from "./PhoneField.svelte";
 export { default as PickerList } from "./PickerList.svelte";
 export { default as PlayButton } from "./PlayButton.svelte";
-export { default as PlayingNow } from "./PlayingNow.svelte";
 export { default as PriceList } from "./PriceList.svelte";
 export { default as ProgressBar } from "./ProgressBar.svelte";
 export { default as QRBox } from "./QRBox.svelte";
