@@ -18,6 +18,8 @@ export const MOST_FOR_ONE_PERCENT = 40;
  * old ones stay in this file under theirs, so that an old month can be worked out again.
  */
 export const CREATOR_RULES = 1;
+/** Even a larger payment cannot raise the $1.88 and $2.35 limits of a $9.99 month. */
+export const MOST_POOL_CENTS = 470;
 
 /** A part that is made smaller is kept in billionths of a cent, rounded down, as the pool's are. */
 const FINE = 1_000_000_000n;
@@ -172,10 +174,11 @@ export function shareCreators({ studios, deals, players, payments }: CreatorMont
   return {
     players: counted,
     studios: given.map(({ makerUserId, percent, made }) => {
-      const theirs = centsOf.get(makerUserId) ?? [], games = [...new Set([...made.keys(), ...theirs.map(({ gameId }) => gameId)])].sort(byText);
+      const theirs = centsOf.get(makerUserId) ?? [], byGame = Map.groupBy(theirs, player => player.gameId);
+      const games = [...new Set([...made.keys(), ...byGame.keys()])].sort(byText);
       return {
         makerUserId, percent, cents: sum(theirs.map(({ cents }) => cents)),
-        games: games.map(gameId => ({ gameId, madeCents: made.get(gameId) ?? 0n, cents: sum(theirs.filter(player => player.gameId === gameId).map(({ cents }) => cents)) })),
+        games: games.map(gameId => ({ gameId, madeCents: made.get(gameId) ?? 0n, cents: sum((byGame.get(gameId) ?? []).map(({ cents }) => cents)) })),
       };
     }),
   };

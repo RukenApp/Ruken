@@ -1,7 +1,7 @@
 import { CALENDAR_ZONE } from "../../../lib/clock.ts";
 import { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { addMonths, toMonth, type Month } from "../calendar.ts";
-import { CREATOR_RULES, creatorStatementOf, shareCreators, type BroughtPlayer, type CreatorShares, type PoolDeal, type TurnedPlayer } from "../creators.ts";
+import { CREATOR_RULES, MOST_POOL_CENTS, creatorStatementOf, shareCreators, type BroughtPlayer, type CreatorShares, type PoolDeal, type TurnedPlayer } from "../creators.ts";
 import { plain, sum, type StudioMonth } from "../month.ts";
 import { postCreatorLines } from "./creator-lines.ts";
 import { dealsOf } from "./creator-pool.ts";
@@ -11,8 +11,6 @@ import { COVERS, earns, REACHED, stood } from "./months.ts";
 import { splitsOf } from "./shares.ts";
 
 const SECONDS = 15 * 60, DAYS = 30;
-// Even a larger payment cannot raise the $1.88 and $2.35 limits of a $9.99 month.
-const MOST_POOL_CENTS = 470;
 
 interface Reached extends BroughtPlayer {
   period: string;
@@ -26,13 +24,21 @@ interface Reached extends BroughtPlayer {
  */
 function reachedBy(tx: LedgerTx, month: Month, makers: string[]) {
   return tx.$queryRaw<Reached[]>(Prisma.sql`
-    WITH played AS (
+    -- As in seenPosts and harmHides. Decide once per report, even if thousands played through the post.
+    WITH hidden AS MATERIALIZED (
+      SELECT o.id, o.kind, o."creatorUserId" FROM "CreatorReport" r JOIN "CreatorPost" o ON o.id = r."postId"
+      WHERE r.reason = 'child' AND r."closedAt" IS NULL
+        AND NOT EXISTS (SELECT FROM "CreatorReport" b WHERE b."postId" = r."postId" AND b.reason = 'child' AND b."closedAs" <> 'gone')
+        AND (SELECT b."closedAs" FROM "CreatorReport" b WHERE b."userId" = r."userId" AND b.reason = 'child' AND b."closedAs" <> 'gone'
+          ORDER BY b."closedAt" DESC LIMIT 1) IS DISTINCT FROM 'left_up'
+    ), played AS (
       SELECT b."gameId", b."playerUserId", b."postId", g."makerUserId" AS "studioUserId", p."creatorUserId", p."kind"::text,
         d."day", d."seconds", paid.*, sum(d."seconds") OVER (PARTITION BY b."gameId", b."playerUserId" ORDER BY d."day") AS total
       FROM "PlayerBrought" b
       JOIN "Game" g ON g."id" = b."gameId" AND g."makerUserId" = ANY(${makers})
       JOIN "CreatorPost" p ON p."id" = b."postId" AND p."gameId" = b."gameId"
       JOIN "PlayDay" d ON d."userId" = b."playerUserId" AND d."gameId" = b."gameId"
+        AND d."day" >= (SELECT min("at") AT TIME ZONE ${CALENDAR_ZONE} FROM "PlayerBrought")::date
         AND d."day" >= (b."at" AT TIME ZONE ${CALENDAR_ZONE})::date
         AND d."day" < (b."at" AT TIME ZONE ${CALENDAR_ZONE})::date + ${DAYS}::int
         AND d."day" < ${addMonths(month, 1) + "-01"}::date
@@ -41,14 +47,15 @@ function reachedBy(tx: LedgerTx, month: Month, makers: string[]) {
           m."makersCents" / CASE WHEN m."laterUntil" IS NULL THEN 1
             ELSE (m."laterUntil" - (c."periodStart" AT TIME ZONE ${CALENDAR_ZONE})::date + 30) / 31 END AS "poolCents"
         FROM "MembershipCharge" c LEFT JOIN "MoneyIn" m ON m."kind" = 'membership' AND m."sourceId" = c."id"
-        WHERE ${COVERS} AND ${stood()}
+        WHERE ${COVERS} AND ${stood()} AND ${stood(month)}
           AND NOT EXISTS (SELECT FROM "MembershipRefund" r WHERE r."chargeId" = c."id")
         ORDER BY c."periodStart", c."id" LIMIT 1
       ) paid ON true
       WHERE p."shownAt" IS NOT NULL AND p."why" IS NULL AND p."state" IN ('shown', 'deleted', 'live', 'ended')
         AND g."makerUserId" NOT IN (p."creatorUserId", b."playerUserId") AND p."creatorUserId" <> b."playerUserId"
         AND NOT EXISTS (SELECT FROM "PlayerCounted" n WHERE n."gameId" = b."gameId" AND n."playerUserId" = b."playerUserId")
-        AND NOT EXISTS (SELECT FROM "CreatorReport" r WHERE r."postId" = p."id" AND r."reason" = 'child' AND r."closedAt" IS NULL)
+        AND p.id NOT IN (SELECT id FROM hidden)
+        AND (p.kind <> 'stream' OR p."creatorUserId" NOT IN (SELECT "creatorUserId" FROM hidden WHERE kind = 'stream'))
         AND NOT EXISTS (SELECT FROM "MoneyLeaving" l WHERE l."userId" = p."creatorUserId" AND l."lastDay" < d."day")
         AND ${earns(month)}
     )
@@ -99,9 +106,15 @@ async function countPlayers(tx: LedgerTx, month: Month, studios: StudioMonth[], 
 /** One studio can get money back even in a month when it made nothing, or after its deal ended. */
 export async function payCreators(tx: LedgerTx, month: Month, studios: StudioMonth[], leftOut: ReadonlySet<string>, at: Date): Promise<StudioMonth[]> {
   const shared = await countPlayers(tx, month, studios, leftOut);
-  if (shared.players.length) await tx.playerCounted.createMany({ data: shared.players.map(player => ({
-    ...player, period: month, cents: Number(player.cents), rules: CREATOR_RULES, at,
-  })) });
+  // Eleven parameters however many players count. A bind for every field of 50,000 players would exceed the limit.
+  const players = shared.players, countedAt = at.toISOString();
+  if (players.length) await tx.$executeRaw`
+    INSERT INTO "PlayerCounted" ("gameId", "playerUserId", "creatorUserId", "studioUserId", "postId", kind, "moneyInId", period, cents, rules, at)
+    SELECT * FROM unnest(
+      ${players.map(p => p.gameId)}::text[], ${players.map(p => p.playerUserId)}::text[], ${players.map(p => p.creatorUserId)}::text[],
+      ${players.map(p => p.studioUserId)}::text[], ${players.map(p => p.postId)}::text[], ${players.map(p => p.kind)}::text[],
+      ${players.map(p => p.moneyInId)}::text[], ${players.map(() => month)}::text[], ${players.map(p => Number(p.cents))}::int[],
+      ${players.map(() => CREATOR_RULES)}::int[], ${players.map(() => countedAt)}::timestamptz[])`;
   await postCreatorLines(tx, month, at);
   // A hold already posted its own entry. Only its studio's statement needs the line.
   const lines = await tx.creatorLine.findMany({ where: { period: month, kind: { not: "fake_pool" } },

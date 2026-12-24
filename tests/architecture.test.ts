@@ -1387,7 +1387,11 @@ describe("the store, the kit, the money and creators", () => {
     function counted(all: Source[]): string[] {
       return ([["playerCounted", "store/creators.ts", 1], ["creatorLine", "store/creator-lines.ts", 2]] as const).flatMap(([table, file, most]) => {
         const writes = all.flatMap(one => uses(one, [table]).filter(({ asks, text }) => asks ? !READS.test(asks) : CHANGES.test(text)).map(({ asks, text }) => ({ path: one[0], asks, text })));
-        const wrong = writes.filter(({ path, asks }) => path !== money + file || !/^create(?:Many)?(?:AndReturn)?$/.test(asks)).map(({ path, text }) => `${path} writes what creators are owed: ${text}`);
+        // The 50,000-player insert has one array per column. Only that insert, in the same file, may use SQL.
+        const bulk = /^\s*INSERT INTO "PlayerCounted"\s*\([^()]*\)\s*SELECT \* FROM unnest\(\s*$/;
+        const wrong = writes.filter(({ path, asks, text }) => path !== money + file ||
+          !/^create(?:Many)?(?:AndReturn)?$/.test(asks) && !(table === "playerCounted" && !asks && bulk.test(text)))
+          .map(({ path, text }) => `${path} writes what creators are owed: ${text}`);
         return writes.length > most ? [...wrong, `${table} is written in too many places`] : wrong;
       });
     }
@@ -1396,7 +1400,10 @@ describe("the store, the kit, the money and creators", () => {
       expect(counted(all())).toEqual([]);
       const add = "tx.playerCounted.createMany({ data });", back = "tx.creatorLine.create({ data });", pays = money + "store/creators.ts", lines = money + "store/creator-lines.ts";
       expect(counted([[pays, add + "tx.creatorLine.findMany({});"], [lines, back + back]])).toEqual([]);
+      const bulk = 'tx.$executeRaw`INSERT INTO "PlayerCounted" (cents) SELECT * FROM unnest(${values}::int[])`;';
+      expect(counted([[pays, bulk]])).toEqual([]);
       for (const [path, source] of [
+        [posts, bulk], [pays, bulk + add], [pays, bulk + bulk], [pays, 'tx.$executeRaw`DELETE FROM "PlayerCounted"`;'],
         [payday, add], [pays, add + add], [pays, "tx.playerCounted.updateMany({});"], [pays, back], [lines, back + back + back], [lines, 'tx.$executeRaw`DELETE FROM "CreatorLine"`;'],
         [posts, 'tx.$executeRaw`INSERT INTO "PlayerCounted" DEFAULT VALUES`;'],
       ] as const) expect(counted([[path, source]]), source).not.toEqual([]);

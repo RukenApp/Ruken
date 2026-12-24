@@ -101,8 +101,19 @@ export async function makeFinal(tx: LedgerTx, month: Month, now: Date): Promise<
   const accounts = [`studios:${month}`, `pool:premium:${month}`];
   const left = await tx.journalLine.groupBy({ by: ["account"], where: { account: { in: accounts } }, _sum: { amount: true } });
   const out = await tx.journalLine.aggregate({ where: { account: accounts[0]!, entry: { idempotencyKey: { startsWith: `release:${month}:` } } }, _sum: { amount: true } });
+  // Check each creator separately. One person's missing credit must not cancel another person's missing debit.
+  const mismatch = await tx.$queryRaw<unknown[]>`
+    WITH posted AS (
+      SELECT l."makerUserId" AS who, -sum(l.amount) AS cents FROM "JournalEntry" e JOIN "JournalLine" l ON l."entryId" = e.id
+      WHERE e.period = ${month} AND e."idempotencyKey" LIKE ${`creators:${month}:%`} AND l."makerUserId" IS NOT NULL
+      GROUP BY l."makerUserId"
+    ), written AS (
+      SELECT "creatorUserId" AS who, (document->>'cents')::bigint AS cents FROM "CreatorStatement" WHERE period = ${month}
+    )
+    SELECT 1 FROM posted FULL JOIN written USING (who)
+    WHERE coalesce(posted.cents, 0) <> coalesce(written.cents, 0) LIMIT 1`;
   const all = await sharedOut(tx, month);
-  if (left.some(({ _sum }) => _sum.amount) || Number(out._sum.amount ?? 0n) !== all.cents) throw new MonthDoesNotAddUp(month);
+  if (mismatch.length || left.some(({ _sum }) => _sum.amount) || Number(out._sum.amount ?? 0n) !== all.cents) throw new MonthDoesNotAddUp(month);
   // The last thing, because the database takes no more entries for it from here on.
   await tx.ledgerPeriod.update({ where: { period: month }, data: { state: "final", finalAt: now } });
   return all;

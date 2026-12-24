@@ -30,7 +30,8 @@ const timeOf = async (tx: Reads, clock?: Clock): Promise<Date> =>
 /** What each studio gives creators in any month. A month that is being closed reads it in its own transaction. */
 export async function dealsOf(makers: readonly string[], db: Reads = prisma()): Promise<(makerUserId: string, month: Month) => PoolDeal | null> {
   const versions = await db.poolVersion.findMany({ where: { studioUserId: { in: [...makers] } }, select: { id: true, studioUserId: true, fromPeriod: true, at: true, percent: true, clips: true } });
-  return (makerUserId, month) => dealIn(month, versions.filter(({ studioUserId }) => studioUserId === makerUserId).map(({ fromPeriod, ...version }) => ({ ...version, from: toMonth(fromPeriod) })));
+  const byStudio = Map.groupBy(versions.map(({ fromPeriod, ...version }) => ({ ...version, from: toMonth(fromPeriod) })), version => version.studioUserId);
+  return (makerUserId, month) => dealIn(month, byStudio.get(makerUserId) ?? []);
 }
 
 /** Every no this studio got about its pool that is still kept. */

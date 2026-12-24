@@ -9,8 +9,9 @@ import { postDisputes } from "../../../src/features/money/store/disputes.ts";
 import { CUSTODIAN, postPayments, postRefunds, releaseLater } from "../../../src/features/money/store/incoming.ts";
 import { hashOf, inLedger } from "../../../src/features/money/store/ledger.ts";
 import { countMoves } from "../../../src/features/money/store/months.ts";
-import { makeFinal, readStatement } from "../../../src/features/money/store/statements.ts";
+import { makeFinal, MonthDoesNotAddUp, readStatement } from "../../../src/features/money/store/statements.ts";
 import { asRequest, booksIn, moneyDay, stoppingAt, takingsSaying } from "../../support/books.ts";
+import { empty } from "../../support/empty.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { liveStream, shownClip } from "../../support/posts.ts";
 import { TestClock } from "../../support/test-clock.ts";
@@ -31,6 +32,7 @@ beforeAll(async () => {
 afterAll(async () => { await database?.stop(); });
 beforeEach(async () => {
   await books.clear();
+  await empty(db, "PoolAsk", "PlayerBrought", "CreatorPost", "CreatorChannel");
   maker = await books.person();
   game = await books.game(maker);
   creator = await books.person();
@@ -139,6 +141,22 @@ it("a refund covers no days, a replacement can cover them, and a reversed loss c
   await books.close(MARCH);
   await dispute("won");
   expect(await count(APRIL)).toEqual([[lost, 188]]);
+});
+
+it("a March loss reversed in April before March's final waits for April's pool", async () => {
+  await agree();
+  const userId = await player(), id = await books.charge(paid, { userId });
+  await post();
+  const openedAt = new Date("2027-03-11T12:00:00Z");
+  const dispute = (state: "lost" | "won", now: Date) => asRequest(db, () => postDisputes(moneyDay({ ...takingsSaying(), disputes: async () => [{
+    id: "case", paymentId: "pay-" + id, cents: 999, feeCents: 0, reason: "fraudulent", openedAt, respondBy: at, state,
+  }] }, now)));
+  await dispute("lost", openedAt);
+  await books.close(MARCH);
+  await dispute("won", at);
+  expect((await db.moneyBack.findMany({ orderBy: { turn: "asc" } })).map(row => row.period)).toEqual([MARCH, APRIL]);
+  expect(await count()).toEqual([]);
+  expect(await count(APRIL)).toEqual([[userId, 188]]);
 });
 
 it("never makes up a month with no deal or one in which the creator or player shared the studio", async () => {
@@ -272,6 +290,42 @@ it("rolls back at every write and two finals give the same answer without counti
   expect(await books.accounts(`creators:${MARCH}:${maker}`)).toEqual({ [`studios:${MARCH}`]: 47, [`maker:${creator}:payable`]: -47 });
 });
 
+it("refuses a final when the studio balances but a creator's statement has no matching credit", async () => {
+  await books.charge(paid, { userId: await player() });
+  await close();
+  const document = { month: MARCH, creatorUserId: creator, cents: 1, lines: [] };
+  await db.creatorStatement.create({ data: { creatorUserId: creator, period: MARCH, document, totalsHash: hashOf(document), at } });
+  await expect(final()).rejects.toBeInstanceOf(MonthDoesNotAddUp);
+  expect(await db.statement.count()).toBe(0);
+});
+
+const harm = (postId: string, userId: string) => db.creatorReport.create({ data: { postId, userId, reason: "child", madeAt: at, changedAt: at } });
+const answered = (id: string, closedAs = "left_up", closedAt = at) => db.creatorReport.update({ where: { id }, data: { closedAt, closedAs } });
+
+it("a report on one stream waits on all of that creator's streams, leaving their clip alone", async () => {
+  await agree();
+  const a = await liveStream(posts, creator, game), b = await liveStream(posts, creator, game, "kick");
+  const host = await player(b), fan = await player();
+  for (const userId of [host, fan]) await books.charge(paid, { userId });
+  const report = await harm(a, maker);
+  await post();
+  expect(await count()).toEqual([[fan, 188]]);
+  await answered(report.id);
+  expect(await count(APRIL)).toEqual([[host, 188]]);
+});
+
+it("another child report after an answer or from a reporter whose last answer was left up does not stop pay", async () => {
+  await agree();
+  const other = await shownClip(posts, creator, game), reporter = await books.person();
+  await answered((await harm(clip, reporter)).id);
+  await answered((await harm(await shownClip(posts, creator, game), reporter)).id, "gone", new Date(+at + 1000));
+  await harm(clip, maker);
+  await harm(other, reporter);
+  for (const id of [clip, other]) await books.charge(paid, { userId: await player(id) });
+  await post();
+  expect(await count()).toHaveLength(2);
+});
+
 it("keeps an ordinary deletion, waits on harm and remembers a take-down through deletion and a lock", async () => {
   await agree();
   const removed = await shownClip(posts, creator, game), reported = await shownClip(posts, creator, game);
@@ -345,4 +399,55 @@ it("a $5 month gives 50 cents at 10% even with $20 back, and no more because one
   expect((await db.creatorStatement.findFirstOrThrow({ where: { period: APRIL } })).document).toMatchObject({
     cents: -1950, lines: [{ players: "few", cents: 50 }, { key: "players-back", players: 11, cents: -2000 }],
   });
+});
+
+it("puts a fake line on the studio's statement only, and a fake_pool line on neither statement", async () => {
+  await agree();
+  const playerUserId = await player();
+  await books.charge(paid, { userId: playerUserId });
+  await post();
+  expect(await count()).toEqual([[playerUserId, 188]]);
+  await books.final(MARCH);
+  await db.ledgerPeriod.create({ data: { period: APRIL } });
+  // The hold has already moved the money. Only its lines belong to this test of the two statements.
+  for (const [kind, cents] of [["fake", 50], ["fake_pool", 38]] as const) {
+    const { id } = await db.moneyHold.create({ data: {
+      studioUserId: creator, period: MARCH, cents, says: "plays", byId: "staff", at,
+      parts: { create: { userId: creator, cents } },
+      creator: { create: { studioUserId: maker, players: { create: { gameId: game, playerUserId, cents } } } },
+    } });
+    await db.moneyHold.update({ where: { id }, data: { state: "fake", askId: "asked-" + id, endedAt: at } });
+    await db.creatorLine.create({ data: { creatorUserId: creator, studioUserId: maker, gameId: game, playerUserId,
+      period: APRIL, refId: id, kind, cents, at } });
+  }
+  await books.close(APRIL);
+  const studios = await asRequest(db, () => inLedger(tx => payCreators(tx, APRIL, [], new Set(), at)));
+  expect(studios.map(row => row.lines)).toEqual([[{ key: "creators-back", cents: 50n }]]);
+  expect(await db.creatorStatement.count({ where: { period: APRIL } })).toBe(0);
+  expect(await books.accounts(`creators:${APRIL}:${maker}`)).toEqual({});
+});
+
+it("a player_again line debits the original studio and credits the creator after a final took the player off", async () => {
+  await agree();
+  const id = await books.charge(paid, { userId: await player() });
+  await post();
+  await count();
+  await books.final(MARCH);
+  const move = async (month: Month, state: "lost" | "won") => {
+    const now = new Date(`${month}-12T18:00:00Z`);
+    await asRequest(db, () => postDisputes(moneyDay({ ...takingsSaying(), disputes: async () => [{
+      id: "case", paymentId: "pay-" + id, cents: 999, feeCents: 0, reason: "fraudulent", openedAt: at, respondBy: now, state,
+    }] }, now)));
+    await books.close(month);
+    return asRequest(db, () => inLedger(tx => payCreators(tx, month, [], new Set(), now)));
+  };
+  await move(APRIL, "lost");
+  await books.final(APRIL);
+  const [studio] = await move(MAY, "won");
+  expect(studio?.lines).toEqual([{ key: "creators-back", cents: -188n }]);
+  expect(await db.creatorLine.findFirst({ where: { period: MAY } })).toMatchObject({ kind: "player_again", cents: 188 });
+  expect((await db.creatorStatement.findFirstOrThrow({ where: { period: MAY } })).document).toMatchObject({
+    cents: 188, lines: [{ key: "players-again", players: "few", cents: 188 }],
+  });
+  expect(await books.accounts(`creators:${MAY}:${maker}`)).toEqual({ [`studios:${MAY}`]: 188, [`maker:${creator}:payable`]: -188 });
 });

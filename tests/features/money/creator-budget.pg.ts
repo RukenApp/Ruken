@@ -42,13 +42,21 @@ it("shares 1,000 studios among the creators who brought 50,000 players in less t
     const studios = Array.from({ length: 1000 }, (_, i) => ({
       makerUserId: "maker-" + (i + 1), rules: new Set<number>(), lines: [{ key: "pool:game-" + (i + 1), gameId: "game-" + (i + 1), cents: 23_500n }],
     }));
-    const elapsed = await asRequest(db, () => inLedger(async tx => {
-      const start = performance.now();
-      await payCreators(tx, toMonth("2027-03"), studios, new Set(), new Date("2027-04-10T18:00:00Z"));
-      return performance.now() - start;
-    }));
+    const { PrismaClient } = await import("../../support/generated/prisma/client.ts"), { PrismaPg } = await import("@prisma/adapter-pg");
+    const logged = new PrismaClient({ adapter: new PrismaPg({ connectionString: database.url }), log: [{ emit: "event", level: "query" }] });
+    const asked: string[] = [];
+    logged.$on("query", ({ query }) => { asked.push(query); });
+    try {
+      const elapsed = await asRequest(logged as unknown as typeof db, () => inLedger(async tx => {
+        const start = performance.now();
+        await payCreators(tx, toMonth("2027-03"), studios, new Set(), new Date("2027-04-10T18:00:00Z"));
+        return performance.now() - start;
+      }));
+      expect(asked.filter(query => query.includes('INSERT INTO "PlayerCounted"'))).toHaveLength(1);
+      expect(asked.length).toBeLessThanOrEqual(20);
+      expect(elapsed).toBeLessThan(2000);
+    } finally { await logged.$disconnect(); }
     expect(await db.playerCounted.aggregate({ _count: true, _sum: { cents: true } })).toEqual({ _count: 50_000, _sum: { cents: 2_350_000 } });
     expect(await db.creatorStatement.count()).toBe(1000);
-    expect(elapsed).toBeLessThan(2000);
   } finally { await database.stop(); }
 }, 180_000);
