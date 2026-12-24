@@ -1,6 +1,6 @@
 import type { Choices } from "../shell/consent.ts";
 
-export const sections = ["name", "phone", "password", "devices", "cookies", "language", "delete", "feed", "video", "people", "friends"] as const;
+export const sections = ["name", "phone", "password", "devices", "membership", "cookies", "language", "delete", "feed", "video", "people", "friends"] as const;
 export type Section = typeof sections[number];
 export type Device = "phone" | "tablet" | "computer";
 export interface Devices {
@@ -18,7 +18,8 @@ export interface Settings {
   parent: "waiting" | "yes" | "no" | "none";
   date: Date;
   deleting: boolean;
-  consent: Choices;
+  /** `answered` as the record has it (`Consent`). */
+  consent: Choices & { answered?: boolean };
   country: string | null;
   devices?: Devices;
   people?: number;

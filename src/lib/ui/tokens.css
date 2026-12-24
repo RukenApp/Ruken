@@ -399,6 +399,7 @@ body { margin: 0; font-family: var(--font-text); color: var(--chalk); background
 /* Xbox Game Pass play overlay. */
 :root {
   --play-width: 440px;
+  --play-extras: 520px;
   --play-sideways: 680px;
   --play-shadow: 0 18px 50px rgb(0 0 0 / .45);
   --play-dim: rgb(0 0 0 / .4);

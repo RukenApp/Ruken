@@ -1,6 +1,6 @@
 import type { Own } from "../../actions/actions.browser.ts";
 import type { AiView } from "../finding.ts";
-import type { LabelKind, PictureKind, PostKind } from "../views.ts";
+import type { Beside, LabelKind, PictureKind, PostKind } from "../views.ts";
 import type { StaffWords } from "../../../lib/words/staff/shape.ts";
 
 export { default as Held } from "../Held.svelte";
@@ -49,10 +49,11 @@ export interface FlaggedLabel {
   since: string; version: string; ai: AiView; own: Own;
 }
 /**
- * What a post's card asks over the whole page: why it comes down, with the reason it opens with, or whether to lock it, with whose it is.
- * A link and a picture have reasons of their own, and a picture other words for what a lock does. `message` is what they are about to send.
+ * What a post's card asks over the whole page: why it comes down, with the reason it opens with and what it stands beside, or whether to
+ * lock it, with whose it is. A link and a picture have reasons of their own, and a picture other words for what a lock does. `message`
+ * is what they are about to send.
  */
-export type PostAsk = { why: string; of?: "link" | "picture" } | { lock: string; picture?: boolean } | { message: string[] };
+export type PostAsk = { why: string; beside?: Beside | "picture" } | { lock: string; picture?: boolean } | { message: string[] };
 /** Asks that. The answer is null when it was closed. */
 export type OnPostAsk = (about: PostAsk, answer: (reason: string | null) => void) => void;
 /**
@@ -80,6 +81,8 @@ export interface Flagged { posts: FlaggedPost[]; labels: FlaggedLabel[]; floods:
 export interface HeldQueue {
   /** The person looking is the Owner, who is told what to do rather than whom to tell. */
   owner: boolean;
+  /** Staff can lock a post that could harm a child. */
+  locks: boolean;
   /** Shown before all the rest. */
   care: CareQueue;
   flagged: Flagged;

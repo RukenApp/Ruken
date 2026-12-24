@@ -31,8 +31,9 @@ export async function personItems(handle: string, viewer: Visitor, tab: PersonTa
   return rows.items(page.userId, viewer, tab, offset);
 }
 
+/** `earns` is whether an achievement can be earned here. Without it "Just earned" says nothing, even to the person themselves. */
 export async function makerPage(handle: string, viewer: Visitor, clock: Clock = systemClock,
-  rows = profileRepository(clock), languages: readonly string[] = []): Promise<MakerPage | null> {
+  rows = profileRepository(clock), languages: readonly string[] = [], earns = false): Promise<MakerPage | null> {
   const page = await rows.page(handle, viewer);
   if (!page) return null;
   const { blockedMe, blocked, muted, restricted } = await rows.relationTo(viewer?.userId ?? null, page.userId);
@@ -49,7 +50,7 @@ export async function makerPage(handle: string, viewer: Visitor, clock: Clock = 
   const extra = await rows.extras(page.id);
   const order = sectionOrder(extra.sections, !!live);
   const activity = viewer && (own || relation === "friend") && order.includes("activity")
-    ? await rows.activity(page.userId, viewer) : [];
+    ? await rows.activity(page.userId, viewer, earns) : [];
   const sections = activity.length ? order : order.filter(section => section !== "activity");
   const games = sections.includes("games") ? await rows.tiles(page.userId, viewer) : [];
   if (!own && privacy === "open" && !await rows.visit(page.id)) return null;

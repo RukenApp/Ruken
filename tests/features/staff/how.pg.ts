@@ -9,7 +9,7 @@ import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 // How we do it: a page for each room, changed by hand or as our AI suggests (staff spec, section 7.7). Nothing is seeded
 // here, as nothing is on the live database.
 setDefaultTimeout(60_000);
-const origin = "https://example.test", words = pickStaffWords("en"), { first } = words.how;
+const origin = "https://example.test", words = pickStaffWords("en"), { first, harm } = words.how;
 const jobs = ["owner", "lead", "checker", "help", "money", "read_only"] as const;
 let database: TestDatabase, db: TestDatabase["prisma"];
 beforeAll(async () => {
@@ -31,8 +31,10 @@ async function inside<T>(work: () => Promise<T>) {
   return answer;
 }
 const looker = { name: "off" };
+/** The day the Privacy page covers a lock of a post, or null while it doesn't. */
+let postLockSince: string | null = null;
 const locals = (job: StaffJob, ticks: Tick[] = []) =>
-  ({ root: { auth: { production: false }, looker }, viewer: { userId: job }, staff: { userId: job, sessionId: job + "-staff", job, ticks, firstWeek: false, solo: false } });
+  ({ root: { auth: { production: false }, looker, looks: { postLockSince } }, viewer: { userId: job }, staff: { userId: job, sessionId: job + "-staff", job, ticks, firstWeek: false, solo: false } });
 const read = async (job: StaffJob, page?: string, ticks: Tick[] = []) => {
   const { load } = page === undefined ? await import("../../../src/routes/staff/how/+page.server.ts") : await import("../../../src/routes/staff/how/[page]/+page.server.ts");
   return inside(async () => ((await load({ locals: locals(job, ticks), params: { page } } as never)) as { view: HowView }).view);
@@ -60,11 +62,20 @@ const nothingMore = async (work: () => Promise<Response>, status: number) => {
   return answer;
 };
 
+it("names the lock of a post on the page about Held only once staff can lock one", async () => {
+  const held = async () => (await read("checker")).pages.find(({ slug }) => slug === "held")!.body.split("\n");
+  expect(await held()).toEqual([...first.held.steps, ...harm.closed]);
+  try {
+    postLockSince = "2027-01-31";
+    expect(await held()).toEqual([...first.held.steps, ...harm.open]);
+  } finally { postLockSince = null; }
+});
+
 it("shows everyone each page as it was first written, opened at one about their own rooms", async () => {
   for (const job of jobs) {
     const view = await read(job);
     expect(view.pages.map(({ title, body, changed }) => ({ title, steps: body.split("\n"), changed })))
-      .toEqual([first.games, first.reports, first.held, first.safety, first.set_up].map(({ title, steps }) => ({ title, steps: [...steps], changed: null })));
+      .toEqual([first.games, first.reports, first.held, first.safety, first.set_up].map(one => ({ title: one.title, steps: [...one.steps, ...one === first.held ? harm.closed : []], changed: null })));
     expect([view.open, view.mayChange, view.mayDecide]).toEqual(["to-check", may(job, [], "handbook"), job === "owner"]);
   }
   expect((await read("help", undefined, ["safety"])).open).toBe("reports");

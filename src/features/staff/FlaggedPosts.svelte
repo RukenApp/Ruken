@@ -8,8 +8,8 @@
   import LabelCard from "./LabelCard.svelte";
   import type { Flagged, OnPostAsk } from "./rooms/held.browser.ts";
 
-  let { flagged, now, owner, sample, onask }: {
-    flagged: Flagged; now: number; owner: boolean; onask: OnPostAsk;
+  let { flagged, now, owner, locks, sample, onask }: {
+    flagged: Flagged; now: number; owner: boolean; locks: boolean; onask: OnPostAsk;
     /** What the first post, the first name or line and the first person show. */
     sample?: ComponentProps<typeof FlagCard>["sample"];
   } = $props();
@@ -20,9 +20,9 @@
   <h2>{w.title}</h2>
   {#if flagged.posts.length || flagged.labels.length}<p>{w.line}</p>{/if}
   <div>
-    {#each flagged.posts as post, i (post.id)}<FlagCard {post} {now} {owner} {onask} sample={i ? undefined : sample} />{/each}
-    {#each flagged.labels as label, i (label.id)}<LabelCard {label} {now} {owner} {onask} sample={i ? undefined : sample} />{/each}
-    {#each flagged.floods as flood, i (flood.id)}<FloodCard {flood} {now} sample={i || !sample ? undefined : sample === "left" || sample === "down" || sample === "locked" ? "done" : sample} />{/each}
+    {#each flagged.posts as post, i (post.id)}<FlagCard {post} {now} {owner} {locks} {onask} sample={i ? undefined : sample} />{/each}
+    {#each flagged.labels as label, i (label.id)}<LabelCard {label} {now} {owner} {locks} {onask} sample={i ? undefined : sample} />{/each}
+    {#each flagged.floods as flood, i (flood.id)}<FloodCard {flood} {now} sample={i || !sample ? undefined : sample === "left" || sample === "down" || sample === "locked" || sample === "waits" ? "done" : sample} />{/each}
   </div>
   {#if flagged.more}<p>{w.more}</p>{/if}
 </section>

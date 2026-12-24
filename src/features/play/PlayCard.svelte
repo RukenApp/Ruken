@@ -1,6 +1,6 @@
 <!-- Xbox Game Pass pause menu, with the report and restart steps in the same modal. -->
 <script module lang="ts">
-  export type Panel = "reviews" | "open" | "restart" | "problem" | "problem.unsafe" | "problemsent" | "problemsent.unsafe";
+  export type Panel = "reviews" | "extras" | "open" | "restart" | "problem" | "problem.unsafe" | "problemsent" | "problemsent.unsafe";
 </script>
 <script lang="ts">
   import { getContext, type Snippet, onMount, untrack } from "svelte";
@@ -11,14 +11,16 @@
   import IconButton from "../../lib/ui/IconButton.svelte";
   import TextArea from "../../lib/ui/TextArea.svelte";
   import { getWords } from "../../lib/ui/words.ts";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { waitOrLeave } from "../../lib/machines/budget.ts";
   import type { GamePreview } from "./ports.ts";
 
-  let { game, side, muted, ready, offline, full, canFull, onfull, onmute, onkeep, onback, onrestart,
+  let { game, side, muted, ready, offline, full, canFull, onfull, onmute, onkeep, onback, onrestart, shop,
     initial = "open", sample }: {
     game: GamePreview; side: "left" | "right"; muted: boolean; ready: boolean; offline: boolean;
     full: boolean; canFull: boolean; onfull: () => void; onmute: () => void; onkeep: () => void;
-    onback: () => void; onrestart: () => void; initial?: Panel; sample?: "busy" | "failed" | "picked";
+    onback: () => void; onrestart: () => void;
+    /** The game's extras, when it has any for this person. */
+    shop?: { title: string; whole?: string; list: Snippet; onwhole?: () => void }; initial?: Panel; sample?: "busy" | "failed" | "picked";
   } = $props();
   const words = getWords(), w = words.playCard, r = words.report;
   const reviews = getContext<{ line: () => string; body: Snippet<[() => void, () => void]> }>("play-reviews");
@@ -32,7 +34,7 @@
   const unsafe = $derived(panel.endsWith(".unsafe"));
   const choices = $derived(unsafe ? unsafeChoices : w.broken);
   const sent = $derived(panel.startsWith("problemsent"));
-  const title = $derived(panel === "reviews" ? words.gamePage.reviews : panel === "open" ? w.paused : panel === "restart" ? w.confirm : sent ? r.thanks : w.problem);
+  const title = $derived(panel === "reviews" ? words.gamePage.reviews : panel === "extras" && shop ? shop.title : panel === "open" ? w.paused : panel === "restart" ? w.confirm : sent ? r.thanks : w.problem);
   let request: AbortController | undefined;
   onMount(() => {
     dialog.showModal();
@@ -56,7 +58,7 @@
     }
   }
   function back() {
-    if (panel === "reviews") show("open");
+    if (panel === "reviews" || panel === "extras") show("open");
     else if (panel === "problem.unsafe") show("problem");
     else if (panel === "problem") show("open");
     else onkeep();
@@ -70,7 +72,7 @@
     const result = await fetch("/api/games/" + encodeURIComponent(game.slug) + "/report", {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ reason, note: details }),
-      signal: AbortSignal.any([abort.signal, AbortSignal.timeout(WAIT_BUDGET_MS)]),
+      signal: waitOrLeave(abort.signal),
     }).catch(() => null);
     if (abort.signal.aborted) return;
     if (result?.ok) show(unsafe ? "problemsent.unsafe" : "problemsent");
@@ -83,6 +85,13 @@
   oncancel={event => { event.preventDefault(); back(); }}>
   {#if panel === "reviews" && reviews}
     {@render reviews.body(back, onkeep)}
+  {:else if panel === "extras" && shop}
+    <h2><IconButton icon="back" size="small" label={words.common.back} onclick={back} />{shop.title}</h2>
+    <div class="body">{@render shop.list()}</div>
+    <footer>
+      <Button wide data-pad-first="" onclick={onkeep}><Icon name="play" filled />{w.keep}</Button>
+      {#if shop.whole}<div class="links"><Button variant="link" onclick={shop.onwhole}>{shop.whole}</Button></div>{/if}
+    </footer>
   {:else if panel === "open"}
     <header><strong>{w.paused}</strong><h2>{game.name}</h2></header>
     <div class="body controls">
@@ -99,6 +108,9 @@
       {/if}
       {#if reviews}
         <Button variant="quiet" state={offline ? "disabled" : "rest"} onclick={() => show("reviews")}><Icon name="star" filled />{reviews.line()}</Button>
+      {/if}
+      {#if shop}
+        <Button variant="quiet" state={offline ? "disabled" : "rest"} onclick={() => show("extras")}><Icon name="bag" size="small" />{shop.title}</Button>
       {/if}
       <Button variant="quiet" state={offline ? "disabled" : "rest"} onclick={onback}><Icon name="back" size="small" />{w.back}</Button>
     </div>
@@ -183,6 +195,9 @@
   footer :global(.main) { min-height: var(--play-action); font-size: var(--play-action-text); }
   .links { display: flex; justify-content: space-evenly; }
   .links :global(.link) { font-size: var(--text-md); color: var(--pay-light); text-decoration: none; padding: 0 var(--space-1); }
+  @media (min-height: 31.3125rem) and (orientation: landscape) {
+    dialog[data-state="extras"] { width: min(var(--play-extras), 100% - 2 * var(--gap)); }
+  }
   @media (orientation: portrait) {
     dialog { width: min(var(--card-width-upright), 100% - 2 * var(--gap)); }
   }

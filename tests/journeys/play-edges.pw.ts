@@ -34,11 +34,11 @@ test("game loading handles failure, retry, Tell the maker, and offline play with
     await press(words.gameLoading.back);
     await expect(page).toHaveURL("/g/test-orbit-hop");
     await page.unroute(gate);
-    // The sample still runs when a game never announces the kit. Reserved messages cannot enable Sound.
+    // The sample still runs when it never says it is ready. Nothing else it says can enable Sound.
     await page.route(gate, async route => {
       if (route.request().method() !== "GET") return route.continue();
       const response = await route.fetch();
-      await route.fulfill({ response, body: (await response.text()).replace("ruken:ready", "ruken:achievement") });
+      await route.fulfill({ response, body: (await response.text()).replace('type: "ruken:ready"', 'type: "ruken:achievement", code: "first"') });
     });
     await openApp(page, path);
     const frame = await playing(page);

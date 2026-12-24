@@ -44,7 +44,7 @@ export async function call(action: Action, status: number, options: Options = {}
   const url = new URL(address);
   const request = new Request(url, { method, headers, body: typeof input === "string" ? input : JSON.stringify(input) });
   const result = await handlers[action]({
-    request, url, locals: { viewer: userId && { userId, ageBand }, root: { jobs: { secret: "example" } } },
+    request, url, locals: { viewer: userId && { userId, ageBand }, root: { auth: {}, jobs: { secret: "example" } } },
     params: { slug: "test-orbit-hop", handle: "test-pixel", kind: "like", chip: "a".repeat(24), id: key(), ...params },
   } as never);
   expect(result.status, action).toBe(status);

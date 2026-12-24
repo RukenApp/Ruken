@@ -7,8 +7,8 @@ import { whole } from "../../lib/whole.ts";
 import { actionLimit, decided, holdTold, ownOf, recordOutcomes, reportedSince, waitingSince, fingerprint, receipted, type Decider, type Whose, type Player, type Answer, type Result } from "../actions/actions.ts";
 import { staffRolesOf, isAdultOn } from "../accounts/accounts.ts";
 import { REPORT_LIMITS, visibleAges } from "../games/games.ts";
-import { readDecision, readReport, type AnswerCase, studioCursor, type Show, type StudioNotice, type StudioRow, type StudioPage, fiveInRow, offered, threadState, type OfferedTopic, type Thread } from "./rules.ts";
-import { mayReadReports } from "../checks/checks.ts";
+import { readDecision, readReport, type AnswerCase, studioCursor, type Show, type ListingNews, type StudioNotice, type StudioRow, type StudioPage, fiveInRow, offered, threadState, type OfferedTopic, type Thread } from "./rules.ts";
+import { listingWhy, mayReadReports, type ListingKind } from "../checks/checks.ts";
 import { appendRecord, tell } from "../record/record.ts";
 
 type Tx = Prisma.TransactionClient;
@@ -162,19 +162,43 @@ function studioRows(userId: string, now: Date) {
       (t.state = 'fixed' AND t."fixedAt" BETWEEN ${since} AND ${now}))`;
 }
 
+/** How long the Studio inbox shows what Ruken decided. */
+const newsSince = (now: Date) => new Date(now.getTime() - 90 * 24 * hour);
+
 /** What Ruken told this maker, new or not. The hourly sweep deletes what is older. */
 function studioNotices(userId: string, now: Date) {
   return sql`
     SELECT n.id, n.kind, n.at, n.at > coalesce(s."studioSeenAt", 'epoch') AS fresh
     FROM "ModerationNotice" n LEFT JOIN "InboxState" s ON s."userId" = n."userId"
-    WHERE n."userId" = ${userId} AND n.studio AND n.at BETWEEN ${new Date(now.getTime() - 90 * 24 * hour)} AND ${now}
+    WHERE n."userId" = ${userId} AND n.studio AND n.at BETWEEN ${newsSince(now)} AND ${now}
     ORDER BY n.at DESC, n.id DESC LIMIT 100`;
+}
+
+/**
+ * The answers about this maker's extras and achievements. Each is read from its check, which is kept with the decision, once and for
+ * good, so no message can be lost or come twice, and no number of them is left out: a person at Ruken made each one. Its name is
+ * the one it has now. A deleted one has only its code, also when the extra it would have changed, or a later one, has that code.
+ */
+function listingNews(userId: string, now: Date) {
+  return sql`
+    SELECT c.id, 'listing' AS kind, c.at, c.at > coalesce(s."studioSeenAt", 'epoch') AS fresh, c.kind::text AS about, g.name AS game, g.slug,
+      CASE WHEN g.state NOT IN ('taken_down', 'thrown_away') THEN CASE c.kind WHEN 'extra' THEN 'store/' || coalesce(x.id, xd."extraId", xd.id)
+        ELSE 'achievements/' || coalesce(a.id, ad."achievementId", ad.id) END END AS opens,
+      c.decision = 'accepted' AS accepted, c.reasons, c.note,
+      coalesce(xd.name, ad.title, CASE c.kind WHEN 'extra' THEN x.name ELSE a.title END, c.code) AS name
+    FROM "ListingCheck" c JOIN "Game" g ON g.id = c."gameId" LEFT JOIN "InboxState" s ON s."userId" = g."makerUserId"
+    LEFT JOIN "ExtraDraft" xd ON xd.id = c."listingId" LEFT JOIN "AchievementDraft" ad ON ad.id = c."listingId"
+    LEFT JOIN "GameExtra" x ON x."gameId" = c."gameId" AND x.code = c.code AND (x.id = c."listingId" OR c.decision = 'accepted')
+    LEFT JOIN "GameAchievement" a ON a."gameId" = c."gameId" AND a.code = c.code AND (a.id = c."listingId" OR c.decision = 'accepted')
+    WHERE g."makerUserId" = ${userId} AND c.at BETWEEN ${newsSince(now)} AND ${now}
+    ORDER BY c.at DESC, c.id DESC`;
 }
 
 export async function studioInboxCount(userId: string, clock = systemClock) {
   const now = new Date(clock.epochMs());
   const [count] = await prisma().$queryRaw<{ n: number }[]>(sql`
     SELECT (SELECT count(*)::int FROM (${studioNotices(userId, now)}) n WHERE fresh)
+      + (SELECT count(*)::int FROM (${listingNews(userId, now)}) l WHERE fresh)
       + (SELECT count(*)::int FROM (${studioRows(userId, now)}) r WHERE needs OR at > coalesce(s."studioSeenAt", 'epoch')) AS n
     FROM "User" u LEFT JOIN "InboxState" s ON s."userId" = u.id
     WHERE u.id = ${userId} AND u.status = 'active'`);
@@ -186,17 +210,23 @@ export async function forMaker(userId: string, { show = "everything", cursor, cl
   const now = new Date(clock.epochMs());
   const before = cursor ? sql`AND (at, id) < (${new Date(cursor.at)}, ${cursor.id})` : Prisma.empty;
   type Row = Omit<StudioRow, "at"> & { at: Date };
+  type News<T> = Omit<T, "at"> & { at: Date };
+  type Checked = Omit<News<ListingNews>, "why"> & { about: ListingKind; reasons: string[]; note: string | null };
   // They are news, in a panel of their own, so only the first page has them.
-  const [maker, records, told] = await Promise.all([
+  const quiet = show === "needs" || !!cursor;
+  const [maker, records, told, checked] = await Promise.all([
     prisma().user.findUniqueOrThrow({ where: { id: userId }, select: { name: true, makerPage: { select: { name: true } } } }),
     prisma().$queryRaw<Row[]>(sql`
       SELECT id, at, player, game, quote FROM (${studioRows(userId, now)}) r
       WHERE (${show === "everything"} OR needs = ${show === "needs"}) ${before}
       ORDER BY at DESC, id DESC LIMIT 21`),
-    show === "needs" || cursor ? [] : prisma().$queryRaw<(Omit<StudioNotice, "at"> & { at: Date })[]>(studioNotices(userId, now)),
+    quiet ? [] : prisma().$queryRaw<News<StudioNotice>[]>(studioNotices(userId, now)),
+    quiet ? [] : prisma().$queryRaw<Checked[]>(listingNews(userId, now)),
   ]);
   const rows = records.slice(0, 20).map(row => ({ ...row, at: row.at.toISOString() }));
-  return { notices: told.map(one => ({ ...one, at: one.at.toISOString() })), rows, next: records.length > 20 ? studioCursor(rows[19]!) : null,
+  const answered = checked.map(({ about, reasons, note, ...one }) => ({ ...one, why: one.accepted ? null : listingWhy(about, reasons, note, one.game) }));
+  const notices = [...told, ...answered].sort((a, b) => +b.at - +a.at).map(one => ({ ...one, at: one.at.toISOString() }));
+  return { notices, rows, next: records.length > 20 ? studioCursor(rows[19]!) : null,
     asOf: now.toISOString(), studio: maker.makerPage?.name ?? maker.name };
 }
 

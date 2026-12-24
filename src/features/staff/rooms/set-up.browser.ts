@@ -30,8 +30,10 @@ export interface LooksView {
 }
 export interface SetUpView {
   up: UpView; switches: SwitchRow[]; looks: LooksView;
-  /** Somebody asks for new sign-ups to come back, which takes a second yes. */
-  ask: SwitchAsk | null;
+  /** Somebody asks for a switch to come back on, which takes a second yes. */
+  asks: SwitchAsk[];
+  /** Somebody takes payments for extras here. Without that nobody can buy one, whatever the switch says. */
+  sells: boolean;
   /** Nobody else could say yes, so nothing needs a second one. */
   solo: boolean;
 }

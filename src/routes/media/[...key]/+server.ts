@@ -2,6 +2,7 @@ import type { RequestHandler } from "@sveltejs/kit";
 import { pictureAccess, isLadderKey, BANNER_KEY, PHOTO_KEY, PICTURE_KEY } from "../../../features/games/games.ts";
 import { mediaAccess } from "../../../features/profiles/profiles.ts";
 import { may } from "../../../features/staff/staff.ts";
+import { extraPicture } from "../../../features/store/store.ts";
 import { matchesEtag, parseRange } from "../../../lib/files/byte-range.ts";
 import { servedTypeFor } from "../../../lib/files/content-types.ts";
 
@@ -12,7 +13,7 @@ function missing() {
 export const GET: RequestHandler = async ({ locals, params, request }) => {
   const key = params.key ?? "";
   const { viewer, staff } = locals, isTheirs = PHOTO_KEY.test(key) || BANNER_KEY.test(key);
-  const access = PICTURE_KEY.test(key) ? await pictureAccess(key, viewer)
+  const access = PICTURE_KEY.test(key) ? await pictureAccess(key, viewer) ?? await extraPicture(key, viewer)
     // Only a staff session whose job may decide what is held. `Viewer.isStaff` is a member's own, which opens nothing here.
     : isTheirs
       ? await mediaAccess(key, viewer?.userId ?? null, !!staff && may(staff.job, staff.ticks, "reports"))

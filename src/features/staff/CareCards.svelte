@@ -7,14 +7,16 @@
   import CareCard from "./CareCard.svelte";
   import type { CareQueue, OnPostAsk } from "./rooms/held.browser.ts";
 
-  let { care, now, sample, onask }: { care: CareQueue; now: number; /** What the first card shows. */ sample?: ComponentProps<typeof CareCard>["sample"]; onask: OnPostAsk } = $props();
+  let { care, now, owner, locks, sample, onask }: {
+    care: CareQueue; now: number; owner: boolean; locks: boolean; /** What the first card shows. */ sample?: ComponentProps<typeof CareCard>["sample"]; onask: OnPostAsk;
+  } = $props();
   const { held: { care: w, flags } } = pickStaffWords(getWords().locale);
 </script>
 
 <section aria-label={w.title}>
   <h2>{w.title}</h2>
   <p>{w.line}</p>
-  <div>{#each care.cards as card, i (card.id)}<CareCard {card} {now} {onask} sample={i ? undefined : sample} />{/each}</div>
+  <div>{#each care.cards as card, i (card.id)}<CareCard {card} {now} {owner} {locks} {onask} sample={i ? undefined : sample} />{/each}</div>
   {#if care.more}<p>{flags.more}</p>{/if}
   <Tile title={w.steps}><ol>{#each care.steps as step, i (i)}<li><span>{step}</span></li>{/each}</ol></Tile>
 </section>

@@ -50,6 +50,7 @@ export const words = {
     ],
     call: "Call 988", text: "Text 988",
   },
+  refund: (price: string) => `${price} is on its way back`, refundLine: "It goes back to how you paid.",
   // What Ruken decided about them. The keys are the database's ModerationNoticeKind. `whys` is for what isn't on
   // their page: the profile words say why a page, a picture or a link went.
   told: {

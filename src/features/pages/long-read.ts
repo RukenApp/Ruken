@@ -1,6 +1,6 @@
 import type { LegalWordsShape } from "../../lib/words/legal/shape.ts";
 import { cookieList } from "./legal/cookies.ts";
-import { BEAT_EVERY_MS } from "../play/play.browser.ts";
+import { BEAT_EVERY_MS } from "../../lib/play-beat.ts";
 
 // One part of a page to read (src/features/pages/LongRead.svelte).
 export interface Part {

@@ -1,5 +1,5 @@
 <!-- Our own month grid, never the device's (components.md section 5): one day, or a run of days (Studio's sale days).
-     Days before `first` are dimmed and can't be picked. Dates are plain "YYYY-MM-DD" words, so no time zone shifts them;
+     Days before `first` and after `last` are dimmed and can't be picked. Dates are plain "YYYY-MM-DD" words, so no time zone shifts them;
      the page says the zone in the line under it. -->
 <script lang="ts">
   import Icon from "./Icon.svelte";
@@ -14,6 +14,7 @@
     to = $bindable(),
     range = false,
     first,
+    last,
     onpick,
   }: {
     label: string;
@@ -23,6 +24,7 @@
     to?: string;
     range?: boolean;
     first?: string;
+    last?: string;
     onpick?: (from: string, to?: string) => void;
   } = $props();
 
@@ -63,7 +65,7 @@
         class:run={inRun(day)}
         type="button"
         style={at === 0 ? `grid-column-start: ${lead + 1}` : undefined}
-        disabled={first !== undefined && day < first}
+        disabled={(first !== undefined && day < first) || (last !== undefined && day > last)}
         aria-pressed={day === from || day === to}
         aria-label={words.calendar.day(monthName, at + 1)}
         onclick={() => pick(day)}>{at + 1}</button>

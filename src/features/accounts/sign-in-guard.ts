@@ -14,6 +14,8 @@
 export const SIGN_IN_FAILURE_LIMIT = 10;
 export const SIGN_IN_WINDOW_MS = 60 * 60 * 1000;
 export const SIGN_IN_PAUSE_MS = 60 * 60 * 1000;
+/** How long after its last guess a number's row is kept. Much longer than a window and a pause together. */
+export const SIGN_IN_KEPT_MS = 24 * 60 * 60 * 1000;
 
 /** What is kept for one number: the same fields as a SignInGuard row. */
 export interface SignInGuardState {

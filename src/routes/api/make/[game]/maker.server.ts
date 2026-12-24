@@ -1,6 +1,7 @@
 import { json } from "@sveltejs/kit";
-import { createGames, GameError, ownGameOr404, type MakerGame } from "../../../../features/games/games.ts";
+import { createGames, GameError, mayChange, ownGameOr404, type MakerGame } from "../../../../features/games/games.ts";
 import { pickMakerWords } from "../../../../lib/words/maker/index.ts";
+import { pickSellingWords } from "../../../../lib/words/selling/index.ts";
 
 export const noStore = { "cache-control": "no-store" };
 export { noStore as makerHeaders };
@@ -24,3 +25,10 @@ export async function makerRequest(slug: string, userId: string,
     return json({ problem: error.message, question: error.question, suggestion: error.suggestion }, { status: error.status, headers: noStore });
   }
 }
+
+/** One change to what a maker's own game sells or gives, at most 60 a minute. */
+export const makerChange = (slug: string, userId: string, change: (game: MakerGame) => Promise<unknown>) =>
+  makerRequest(slug, userId, async (_, game) => {
+    if (!await mayChange(userId)) throw new GameError(pickSellingWords("en").wait, 429);
+    return change(game);
+  });

@@ -26,6 +26,8 @@ it.each([
   [{}, "Theo took Rain Cats down"],
   [{ action: "game.look" }, "Theo opened Rain Cats to play it"],
   [{ action: "game.send_back", about: { kind: "game", name: null } }, "Theo sent a game back"],
+  [{ action: "game.store_off" }, "Theo turned off the store of Rain Cats"],
+  [{ action: "game.store_on", about: { kind: "game", name: null } }, "Theo turned on the store of a game"],
   [{ action: "report.post.leave_up", about: { kind: "answer", name: "Rain Cats" } }, "Theo kept a maker's answer on Rain Cats up"],
   [{ action: "report.post.leave_up", actorName: "Ava", about: { kind: "review", name: "Bog Bash" } }, "Ava kept a review of Bog Bash up"],
   [{ action: "report.post.leave_up", about: { kind: "reply", name: null } }, "Theo kept a reply up"],
@@ -54,6 +56,9 @@ it.each([
   [{ action: "held.seen", about: { kind: "account", name: "Fern" } }, "Theo looked at how much Fern posted"],
   [{ action: "held.care_write", about: { kind: "account", name: "Fern" } }, "Theo sent Fern our message about help lines"],
   [{ action: "held.care_leave", about: { kind: "reply", name: null } }, "Theo looked at a reply and sent no message"],
+  [{ action: "listing.look", about: { kind: "extra", name: "Rain Cats" } }, "Theo opened an extra of Rain Cats to play it"],
+  [{ action: "listing.accept", about: { kind: "extra", name: "Rain Cats" } }, "Theo let an extra of Rain Cats in"],
+  [{ action: "listing.send_back", about: { kind: "achievement", name: null } }, "Theo sent an achievement back"],
   [{ action: "account.miss", about: null }, "Theo looked for a phone number nobody has"],
   [{ actorName: null, action: "sign_in", about: null }, "Someone who left signed in"],
   [{ actor: "system", actorName: null, job: null, action: "game.let_in" }, "Ruken let Rain Cats in"],
@@ -72,11 +77,14 @@ it.each([
   [{ action: "switch.on", about: { kind: "switch", name: "ai_send_back" } }, "Theo turned on: The AI sends back games with a plain problem"],
   [{ action: "switch.off", about: { kind: "switch", name: "gone_since" } }, "Theo turned off: a switch"],
   [{ action: "ask.make", room: "set_up", about: { kind: "switch", name: "sign_ups" } }, "Theo asked for a second yes: turn new sign-ups back on"],
+  [{ action: "ask.make", room: "set_up", about: { kind: "switch", name: "buying" } }, "Theo asked for a second yes: turn buying back on"],
   [{ action: "ask.make", room: "safety", about: { kind: "account", name: "Dana" } }, "Theo asked for a second yes: close the account of Dana for good"],
   [{ action: "ask.refuse", room: "safety", about: { kind: "account", name: "Dana" } }, "Theo said no: close the account of Dana for good"],
   [{ action: "ask.take_back", room: "find", about: { kind: "account", name: null } }, "Theo took back an ask: refund someone who left"],
   [{ action: "refund.ask", room: "find", about: { kind: "account", name: "Dana" } }, "Theo asked for a second yes: refund Dana"],
   [{ action: "refund.done", about: { kind: "account", name: "Dana" } }, "Theo refunded Dana"],
+  [{ action: "refund.also", about: { kind: "account", name: "Dana" } }, "Theo also pressed refund for Dana"],
+  [{ action: "refund.refused", about: { kind: "account", name: "Dana" } }, "Theo tried to refund Dana, but the payment couldn't go back"],
   [{ action: "owner.away", about: null, agreed: true }, "Theo went away"],
   [{ action: "owner.away", about: null, agreed: false }, "Theo came back"],
   [{ action: "ask.make", room: "ai", about: null, cents: 60_000 }, "Theo asked for a second yes: raise the AI limit to $600.00"],
@@ -92,7 +100,7 @@ it.each([
 });
 
 it("knows the kind of ask by the room its line is under", () => {
-  for (const [kind, { room }] of Object.entries(KINDS)) expect(ASKED_IN[room]).toBe(kind as AskKind);
+  for (const [kind, { room }] of Object.entries(KINDS)) expect(ASKED_IN[room]).toBe(room === "set_up" ? undefined : kind as AskKind);
 });
 
 it("says why, with the words of the reasons that were picked", () => {
@@ -112,6 +120,8 @@ it("says why, with the words of the reasons that were picked", () => {
   expect(why({ about: { kind: "account", name: "Dana" }, why: "Asked for a password.", reasons: [{ code: "scam" }] })).toBe("Asked for a password, A scam or stealing info");
   for (const code of STRIKE_REASONS) expect(why({ about: { kind: "account", name: "Dana" }, reasons: [{ code }] })).toBe(w.standing.reasons[code]);
   expect(why({ reasons: [{ code: "toString" }] })).toBe("toString");
+  expect(why({ about: { kind: "extra", name: "Rain Cats" }, reasons: [{ code: "rude" }, { code: "stays_locked" }, { code: "something_else" }] })).toBe("It's rude, It doesn't unlock, Something else");
+  expect(why({ about: { kind: "achievement", name: "Rain Cats" }, reasons: [{ code: "never_comes" }] })).toBe("The game doesn't send it");
   for (const code of REFUSAL_REASONS) expect(why({ reasons: [{ code }] })).toBe(w.held.reasons[code]);
 });
 
@@ -120,7 +130,7 @@ it("finds the actions and the things that words name, as a code or as a line say
   const down = ["game.take_down", "report.game.take_down", "report.post.take_down", "report.message.take_down", "report.page.take_down"];
   expect(actions("took down")).toEqual(down);
   expect(actions("  Take_DOWN ")).toEqual(down);
-  expect(actions("sent back")).toEqual(["game.send_back"]);
+  expect(actions("sent back")).toEqual(["game.send_back", "listing.send_back"]);
   expect(actions("signed in")).toEqual(["sign_in"]);
   expect([actions("agreed with the AI"), actions("disagreed with the AI")]).toEqual([["ai.spot_check"], ["ai.spot_check"]]);
   expect([kinds("review"), kinds("maker's answer"), kinds("account")]).toEqual([["review"], ["answer"], ["account"]]);

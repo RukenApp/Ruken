@@ -1,6 +1,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
+  import { loadMembershipSettings } from "../../../features/membership/membership.browser.ts";
   import { FriendsSee, PeopleList } from "../../../features/people/people.browser.ts";
   import { VideoQuality } from "../../../features/you/you.browser.ts";
   import { settingsScreen } from "../../../features/accounts/accounts.browser.ts";
@@ -21,12 +22,18 @@
         onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))} />
     {/key}
   {/await}
+{:else if data.section === "membership" && data.membership}
+  {@const membership = data.membership}
+  {#await loadMembershipSettings() then Membership}
+    <Membership {membership} onback={() => goto(resolve("/settings"))} onclose={() => goto(resolve("/feed"))}
+      onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))} onjoin={() => goto(resolve("/join"))} />
+  {/await}
 {:else if data.section === "video"}
   <VideoQuality onback={() => goto(resolve("/settings"))} onclose={() => goto(resolve("/feed"))} />
 {:else}
   {#await settingsScreen() then screen}
     {#key data.settings}
-      <screen.default settings={data.settings} section={data.section} />
+      <screen.default settings={data.settings} eventsOf={data.eventsOf} section={data.section} />
     {/key}
   {/await}
 {/if}

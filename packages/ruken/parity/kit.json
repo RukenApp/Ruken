@@ -1,0 +1,33 @@
+[
+  {
+    "id": "kit",
+    "browser": "List the stats and events a game reports for Numbers, and which ones are stopped",
+    "command": "kit",
+    "mcp": "list_signals",
+    "endpoint": "GET /api/v1/games/<game>/signals",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "kit-add",
+    "browser": "Add a stat, which is a player's best score or time, or an event, which is something that happens. Set kind to stat or event. For a stat, set better to lower or higher. Its code, like best-time, comes from its name unless you give one. Adding the code of a stopped one starts it again with its numbers. If Ruken doesn't keep stats and events yet, it says so and nothing changes",
+    "command": "kit add",
+    "mcp": "add_signal",
+    "endpoint": "POST /api/v1/games/<game>/signals",
+    "actions": [
+      "api/make/[game]/signals#POST"
+    ],
+    "built": true
+  },
+  {
+    "id": "kit-stop",
+    "browser": "Stop a stat or an event. Nothing more is kept for it, its numbers stay, and adding its code again starts it again. Set kind to stat or event, and confirm to its code",
+    "command": "kit stop",
+    "mcp": "stop_signal",
+    "endpoint": "DELETE /api/v1/games/<game>/signals/<kind>/<code>",
+    "actions": [
+      "api/make/[game]/signals/[signal=id]#DELETE"
+    ],
+    "built": true
+  }
+]
