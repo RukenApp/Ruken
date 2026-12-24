@@ -38,7 +38,8 @@ export async function encodeClips(root: Root, clock: Clock = systemClock) {
   const repo = ladderRepository(clock);
   await recordClips(root.files, undefined, repo);
   const encoder = encoderOf(root, repo);
-  const gone = await waitsToGo(root.files), keys = (await clipsToEncode(root.files, clock.epochMs())).filter(key => !gone.has(key));
+  // The notes are read after the list. So a clip that is taken out in between is in them, or its file is gone.
+  const waiting = await clipsToEncode(root.files, clock.epochMs()), gone = await waitsToGo(root.files), keys = waiting.filter(key => !gone.has(key));
   const look = await toLookAt(root, keys, repo);
   for (const key of keys) await encoder.stream(key, look.has(key));
   return keys.length;

@@ -3,7 +3,7 @@ import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
-import { deleteBut, mustStay } from "../record/record.ts";
+import { deleteOrNote, LATER } from "../record/record.ts";
 import { GameError } from "./fields.ts";
 import { deleteLadderOf, isClipKey } from "./ladders.ts";
 import { CLIPS_MOST, nextPosition, PICTURES_MOST } from "./media.ts";
@@ -17,20 +17,14 @@ type Receipt = { item: Item; state: string; held: boolean; expires: number };
 const words = pickMakerWords("en");
 const expired = () => new GameError(words.rooms.expired, 409);
 const path = (game: MakerGame, token: string) => "undo/" + game.publicId + "/" + token;
-/** Where it is written down what still has to go. No game's id is that short, and no address serves it. */
-const LATER = "undo/later/";
 
 /**
  * Deletes files and whole folders that a game has no more, and the sizes of each clip with it, as those are served to anyone. What must
- * stay for now (`mustStay`) is written down first, and the hourly job deletes it (`finishRemovals`).
+ * stay for now is written down first, and the hourly job deletes it (`finishRemovals`).
  */
 export async function deleteRemoved(files: FileStore, names: readonly string[], clock: Pick<Clock, "epochMs"> = systemClock): Promise<void> {
-  const stays = await mustStay(files, names, new Date(clock.epochMs()));
-  if (stays.size) await files.put(LATER + crypto.randomUUID(), new TextEncoder().encode(JSON.stringify([...stays])));
-  for (const name of names) {
-    await deleteBut(files, name, stays);
-    if (isClipKey(name)) await deleteLadderOf(files, name);
-  }
+  await deleteOrNote(files, names, new Date(clock.epochMs()));
+  for (const name of names) if (isClipKey(name)) await deleteLadderOf(files, name);
 }
 
 /** The files that a note says still have to go. */

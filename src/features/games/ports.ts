@@ -59,16 +59,6 @@ export type Changes = Omit<ReturnType<typeof mergedAnswers>, "contentAnswers" | 
   toFix?: Part[];
 };
 
-/** Somewhere in a game that a clip or a picture was, with all its row had. `up` is one that players had. A banner and the picture of news have no row. */
-export type GamePlace = { up: boolean } & (
-  | { as: "clip"; shape: "upright" | "wide"; position: number; contentType: string; bytes: number }
-  | { as: "picture"; position: number; contentType: string; bytes: number; width: number | null; height: number | null; alt: string }
-  | { as: "banner" }
-  | { as: "update"; id: string }
-);
-/** The game a clip or a picture was taken out of, and each place it was in. */
-export type GameFrom = { gameId: string; places: GamePlace[] };
-
 export interface GameStore extends AgreementStore {
   gameForMaker(slug: string, userId: string): Promise<MakerGame | null>;
   taken(candidates: string[]): Promise<string[]>;

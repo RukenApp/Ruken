@@ -4,8 +4,8 @@ import { prisma } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { decided, type Decider } from "../actions/actions.ts";
-import { deleteLadderOf, fileIdOf, gameOfFile, holdGame, holdGameOf, isClipKey, roomFor, takeFile, type GameFrom } from "../games/games.ts";
-import { appendRecord, tell, wasShown, type Press } from "../record/record.ts";
+import { deleteLadderOf, fileIdOf, gameOfFile, holdGame, holdGameOf, isClipKey, roomFor } from "../games/games.ts";
+import { appendRecord, takeFile, tell, wasShown, type GameFrom, type Press } from "../record/record.ts";
 import { bringBack, keepLocked, quarantine } from "./move.ts";
 import type { AiLock, CaseRow, LockRoom, PostFacts, SafetyCase, SafetyFacts, SafetyKind, Taken } from "./ports.ts";
 
@@ -363,9 +363,10 @@ export function reportFromGame(caseId: string, number: string, by: Decider, cloc
 /**
  * Puts the file of a picture that went back where it belongs when it isn't there. A lock that lost its database while the store
  * was deleting the old file can have that delete land after the return. One that was refused, removed or locked since stays gone.
+ * Its game is held for the question, as the purge of its maker holds it to delete the file.
  */
 async function putBackMissing(tx: Tx, files: FileStore, found: { key: string; lockedKey: string }) {
-  if (!await files.head(found.key) && (await tx.mediaCheck.count({ where: { key: found.key, state: { not: "refused" } } }) || await gameOfFile(found.key, tx)) && await files.head(found.lockedKey))
+  if (!await files.head(found.key) && (await tx.mediaCheck.count({ where: { key: found.key, state: { not: "refused" } } }) || await holdGameOf(tx, found.key)) && await files.head(found.lockedKey))
     await bringBack(files, found, stillHeld(tx));
 }
 

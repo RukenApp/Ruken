@@ -2,10 +2,10 @@ import { afterAll, beforeAll, beforeEach, expect, it } from "bun:test";
 import { purgeDueAccounts, requestDeletion, restoreOnSignIn } from "../../../src/features/accounts/deletion.ts";
 import { checksRepository, createChecks } from "../../../src/features/checks/checks.ts";
 import { lockGameFile, settleCase } from "../../../src/features/childsafety/repository.ts";
-import { fileIdOf } from "../../../src/features/games/games.ts";
+import { fileIdOf, finishRemovals } from "../../../src/features/games/games.ts";
 import { gamesRepository } from "../../../src/features/games/repository.ts";
 import { applyDecision, undoTakeDown } from "../../../src/features/games/service.ts";
-import type { PrismaClient } from "../../../src/lib/server/db.ts";
+import { databasePerRequest, type PrismaClient } from "../../../src/lib/server/db.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { pressBy } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
@@ -101,6 +101,17 @@ const heldRows = (gameId: string) => Promise.all([
   db.game.count({ where: { id: gameId, heldBannerKey: { not: null } } }),
 ]);
 
+/** The files that wait on a game by what its rows say, which is what the next run deletes. */
+async function waitsOn(id: string) {
+  const keyed = { select: { key: true } };
+  const { heldBannerKey, heldClips, heldPictures, updates } = await db.game.findUniqueOrThrow({ where: { id }, select: { heldBannerKey: true, heldClips: keyed, heldPictures: keyed,
+    updates: { select: { waiting: true, pictureKey: true, heldPictureKey: true } } } });
+  return [heldBannerKey, ...[...heldClips, ...heldPictures].map(({ key }) => key), ...updates.flatMap(post => [post.heldPictureKey, post.waiting ? post.pictureKey : null])]
+    .filter(key => key !== null).toSorted();
+}
+/** The part of the hourly job that deletes what had to stay. */
+const hourly = () => databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => { await finishRemovals(files, clock); return new Response(); } });
+
 const purge = () => purgeDueAccounts({ prisma: db, clock, files, secret: "test-secret-that-is-long-enough" });
 async function due(userId: string) {
   await requestDeletion({ prisma: db, clock }, userId);
@@ -140,16 +151,16 @@ it.each(["banner", "clip", "its smaller sizes", "its old pieces", "picture", "po
     const kept = files.keys().filter(key => !waited(key));
     expect(kept).toEqual(expect.arrayContaining(before.filter(key => !key.startsWith(waitingFiles(live)))));
     expect(kept).toContain(`files/${live.publicId}/${live.livePullId}/index.html`);
-    const rows = await heldRows(live.id);
-    expect(rows).toEqual([1, 1, 2, 1]);
+    expect(await heldRows(live.id)).toEqual([1, 1, 2, 1]);
     await due(maker);
 
     const broken = { ...held, ...folders }[stuck];
     files.before = path => path === broken ? Promise.reject(new Error("the bucket is down")) : Promise.resolve();
     await expect(purge()).rejects.toThrow(FAILED);
-    // The rows still name the files, so the next run can find them.
+    // The rows still name the one that failed and each that is left, so the next run finds them. What is gone isn't in the game any more.
     expect(await statusOf(maker)).toBe("pending_deletion");
-    expect(await heldRows(live.id)).toEqual(rows);
+    const failed = stuck in held ? broken : stuck === "its next version" ? null : held.clip;
+    expect(await waitsOn(live.id)).toEqual(Object.values(held).filter(key => key === failed || files.keys().includes(key)).toSorted());
     expect(files.keys().some(key => key.startsWith(broken))).toBe(true);
     // Staff can't let in what is half deleted.
     await expect(applyDecision(live.id, { state: "live", pullId: live.pendingPullId, seen: null, decision: "accepted" }, clock, gamesRepository(db)))
@@ -265,10 +276,45 @@ it("never deletes a locked clip that hasn't moved yet, and empties the rest of i
   const { id, lockedKey } = await db.childSafetyCase.create({ data: { kind: "clip", subjectId: fileIdOf(key), key, lockedKey: `locked/${off.publicId}.mp4`, wasUp: false, uploaderId: maker,
     facts: { name: "Leaving" }, lockedAt: at, lockedById: "staff" } });
   await due(maker);
+  const gone: string[] = [];
+  files.before = path => { gone.push(path); return Promise.resolve(); };
   expect(await purge()).toBe(1);
-  expect([await statusOf(maker), files.keys()]).toEqual(["deleted", [key]]);
+  // It is written down that the clip still has to go, so the encoder makes no new sizes of it.
+  expect([await statusOf(maker), files.keys()]).toEqual(["deleted", [key, expect.stringMatching(/^undo\/later\//)]]);
+  // A clip can have many sizes, and one call takes them all.
+  expect(gone.filter(path => path.includes("/mp4/"))).toEqual([`clips/${off.publicId}/mp4/`]);
+  await hourly();
+  expect(files.keys()).toContain(key);
   await settleCase(id, files, clock, db);
+  await hourly();
   expect(files.keys()).toEqual([lockedKey]);
+});
+
+it("deletes a clip that came back to waiting once the Owner found no harm in it, like all else that waits", async () => {
+  const maker = await person(), live = await game(maker, "live"), held = await holdAll(live), lockedKey = await store(`locked/${live.publicId}.mp4`);
+  const { id } = await db.childSafetyCase.create({ data: { kind: "clip", subjectId: fileIdOf(held.clip), key: held.clip, lockedKey, wasUp: false, uploaderId: maker, facts: { name: "Leaving" },
+    lockedAt: at, lockedById: "staff", settledAt: at, notHarmAt: at, notHarmById: "owner", clearsAt: new Date(+at + 30 * DAY_MS) } });
+  await due(maker);
+  expect(await purge()).toBe(1);
+  // Its sizes are served to anyone, so none of those stays either.
+  const name = held.clip.split("/").at(-1)!.replace(".mp4", "");
+  expect([await statusOf(maker), files.keys().filter(key => key.includes(`/${name}`))]).toEqual(["deleted", []]);
+  // The locked copy goes when its own time is over.
+  expect([files.keys().includes(lockedKey), await db.childSafetyCase.count({ where: { id } })]).toEqual([true, 1]);
+});
+
+it("tells a lock that waited while the purge deleted its file that the file is gone, and opens no case", async () => {
+  const maker = await person(), live = await game(maker, "live"), held = await holdAll(live);
+  await due(maker);
+  let locked!: ReturnType<typeof lockGameFile>;
+  const pressed = during(held.clip, async () => {
+    locked = lockGameFile(held.clip, { aiCallId: null }, "child_safety", clock, db);
+    void locked.catch(() => {});
+    await waits();
+  });
+  expect(await purge()).toBe(1);
+  expect([pressed(), await locked, await statusOf(maker)]).toEqual([true, { result: "gone" }, "deleted"]);
+  expect([files.keys().includes(held.clip), await db.childSafetyCase.count({ where: { key: held.clip } })]).toEqual([false, 0]);
 });
 
 it("never deletes what waited on a live game and was locked in the middle of the purge", async () => {

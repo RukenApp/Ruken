@@ -9,7 +9,7 @@ import type { Looker } from "../../lib/server/looker.ts";
 import { pickStaffWords } from "../../lib/words/staff/index.ts";
 import { aiCallRow, lineRow, noticeRow } from "./lines.ts";
 import { gatesOf, LOOK_SWITCHES, type LookSwitch } from "./look-gates.ts";
-import type { AiAbout, AiBudget, AiCallLine, AiFinding, AiHold, AiLane, AiStop, Detail, FreeAiCall, LineAsk, NewAiCall, NewLine, NewNotice, RecordLine, RecordShow, See, Sought, SpotCheck, Stopped } from "./ports.ts";
+import type { AiAbout, AiBudget, AiCallLine, AiFinding, AiHold, AiLane, AiStop, Detail, FreeAiCall, GameFrom, GamePlace, LineAsk, NewAiCall, NewLine, NewNotice, RecordLine, RecordShow, See, Sought, SpotCheck, Stopped } from "./ports.ts";
 import { stopFor } from "./stops.ts";
 
 type Tx = Prisma.TransactionClient;
@@ -486,9 +486,50 @@ export async function mustStay(files: Pick<FileStore, "list">, names: readonly s
   return new Set(keys.filter(key => looks.some(({ thingId }) => thingId === fileIdOf(key)) || moves.some(move => move.key === key)));
 }
 /** Deletes a file, or all that is in a folder, but for what stays. */
-export async function deleteBut(files: Pick<FileStore, "delete" | "deleteAll" | "list">, name: string, stays: ReadonlySet<string>): Promise<void> {
-  if (name.endsWith("/") && ![...stays].some(key => key.startsWith(name))) await files.deleteAll(name);
-  else for (const key of name.endsWith("/") ? await files.list(name) : [name]) if (!stays.has(key)) await files.delete(key);
+async function deleteBut(files: Pick<FileStore, "delete" | "deleteAll" | "list">, name: string, stays: ReadonlySet<string>): Promise<void> {
+  const isFolder = name.endsWith("/");
+  if (isFolder && ![...stays].some(key => key.startsWith(name))) {
+    await files.deleteAll(name);
+    return;
+  }
+  // The sizes of a game's clips, and the pieces older ones were cut into, are many files. None of those ever stays.
+  if (isFolder) for (const made of ["mp4", "hls"]) await files.deleteAll(`${name}${made}/`);
+  for (const key of isFolder ? await files.list(name) : [name]) if (!stays.has(key)) await files.delete(key);
+}
+/** Where it is written down which files still have to go. No game's id is that short, and no address serves it. */
+export const LATER = "undo/later/";
+/**
+ * Deletes files and whole folders that a game has no more. What must stay for now (`mustStay`) is written down first, so the hourly job
+ * deletes it once nothing needs it (`finishRemovals`), and a clip among it gets no new sizes.
+ */
+export async function deleteOrNote(files: Pick<FileStore, "delete" | "deleteAll" | "list" | "put">, names: readonly string[], now: Date, db: Tx = prisma()): Promise<void> {
+  const stays = await mustStay(files, names, now, db);
+  if (stays.size) await files.put(LATER + crypto.randomUUID(), new TextEncoder().encode(JSON.stringify([...stays])));
+  for (const name of names) await deleteBut(files, name, stays);
+}
+/**
+ * Takes a clip or a picture out of its held game, from every place it is in, and answers what is needed to put it back. The file
+ * itself stays where it is. What waits for a check still waits, as nothing is there that nobody has seen.
+ */
+export async function takeFile(tx: Tx, key: string, gameId: string) {
+  const one = { where: { key } }, inUpdate = { OR: [{ pictureKey: key }, { heldPictureKey: key }] };
+  const game = await tx.game.findUniqueOrThrow({ where: { id: gameId }, select: { name: true, slug: true, state: true, bannerKey: true, heldBannerKey: true,
+    clips: one, heldClips: one, pictures: one, heldPictures: one, updates: { where: inUpdate, select: { id: true, pictureKey: true, waiting: true } } } });
+  const live = game.state === "live", { clips, heldClips, pictures, heldPictures, updates } = game;
+  const clip = clips[0] ?? heldClips[0], picture = pictures[0] ?? heldPictures[0], places: GamePlace[] = [];
+  if (clip) places.push({ as: "clip", up: live && !!clips[0], shape: clip.shape, position: clip.position, contentType: clip.contentType, bytes: clip.bytes });
+  if (picture) places.push({ as: "picture", up: live && !!pictures[0], position: picture.position, contentType: picture.contentType, bytes: picture.bytes,
+    width: picture.width, height: picture.height, alt: picture.alt });
+  if (game.bannerKey === key || game.heldBannerKey === key) places.push({ as: "banner", up: live && game.bannerKey === key });
+  for (const { id, pictureKey, waiting } of updates) places.push({ as: "update", up: live && !waiting && pictureKey === key, id });
+  await tx.gameClip.deleteMany(one);
+  await tx.gameHeldClip.deleteMany(one);
+  await tx.gamePicture.deleteMany(one);
+  await tx.gameHeldPicture.deleteMany(one);
+  await tx.gameUpdate.updateMany({ where: { gameId, pictureKey: key }, data: { pictureKey: null } });
+  await tx.gameUpdate.updateMany({ where: { gameId, heldPictureKey: key }, data: { heldPictureKey: null } });
+  await tx.game.update({ where: { id: gameId }, data: { ...game.bannerKey === key && { bannerKey: null }, ...game.heldBannerKey === key && { heldBannerKey: null } } });
+  return { name: game.name, slug: game.slug, isUp: places.some(({ up }) => up), sentAt: (clip ?? picture)?.createdAt ?? null, from: { gameId, places } satisfies GameFrom };
 }
 
 /** How long the posts our AI hid by itself count, and how many a person must have decided before they say anything. */

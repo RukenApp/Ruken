@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
 import { STILLS, unpackStills } from "../../../src/features/childsafety/childsafety.browser.ts";
-import { clipsOf, createGames, encodeClips, factsKeyOf, fileIdOf, gamesRepository, ladderFolderOf, lookFolderOf, ownGameOr404, picturesOf, undoRemoval } from "../../../src/features/games/games.ts";
+import { clipsOf, createGames, encodeClips, factsKeyOf, fileIdOf, finishRemovals, gamesRepository, ladderFolderOf, lookFolderOf, ownGameOr404, picturesOf, undoRemoval } from "../../../src/features/games/games.ts";
 import { lookSoon, saidOfFiles, sweepLooks } from "../../../src/features/looks/looks.ts";
 import { setAiLimit, type StaffJob } from "../../../src/features/record/record.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
@@ -405,6 +405,30 @@ it.each(["clip", "game_picture"] as const)("deletes a %s that was taken out whil
   };
   await sweep();
   expect([meanwhile, left(key), await casesOf(id)]).toEqual([[key, expect.stringMatching(/^undo\/later\//)], [], []]);
+});
+
+it("makes no sizes of a clip that is taken out while the encoder lists what to do, and deletes those it had begun by then", async () => {
+  const from = await full(), { key } = await put(from, "clip", "", { says: null }), sized: string[] = [], seen: string[][] = [], list = files.list.bind(files);
+  const encoder = { stream: async (one: string) => { sized.push(one); } }, note = expect.stringMatching(/^undo\/later\//);
+  during = async () => {
+    await files.delete(factsKeyOf(key));
+    // The encoder has its list, and then its maker takes the clip out.
+    files.list = async folder => {
+      const found = await list(folder);
+      if (folder !== "clips/") return found;
+      files.list = list;
+      await (await takeOut(from, "clip", key)).timeUp();
+      return found;
+    };
+    await encodeClips({ files, encoder, auth: { production: true }, runInBackground: () => {} } as never, clock);
+    seen.push(left(key));
+    // An encoder that had begun before stores its sizes now. The file itself still stays, as our AI looks at it.
+    for (const name of sizesOf(key)) await files.put(name, plain);
+    await finishRemovals(files, clock);
+    seen.push(left(key));
+  };
+  await sweep();
+  expect([sized, seen, left(key)]).toEqual([[], [[key, note], [key, note]], []]);
 });
 
 it.each(["clip", "game_picture"] as const)("keeps for the Owner what it was sent of a %s that could harm a child, once the file itself is gone", async kind => {

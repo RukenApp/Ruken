@@ -1,4 +1,4 @@
-import type { GameFrom } from "../games/games.browser.ts";
+import type { GameFrom } from "../record/record.browser.ts";
 
 /**
  * What a locked thing was. `words` is what somebody wrote in a post, kept as a text file. `clip` and `game_picture` are a game's, whose

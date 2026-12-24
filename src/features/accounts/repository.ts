@@ -11,7 +11,7 @@ import { prisma, type PrismaClient } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import type { Clock } from "../../lib/clock.ts";
 import type { Looker } from "../../lib/server/looker.ts";
-import { aboutAccount, appendRecord, everNamed, staysHid, tell, wakeLooks, wantLabelLook, type Press } from "../record/record.ts";
+import { aboutAccount, appendRecord, everNamed, staysHid, takeFile, tell, wakeLooks, wantLabelLook, type Press } from "../record/record.ts";
 import { ageBand, hasTurned, isAdultOn } from "./age.ts";
 import type { AgeResult } from "./age-check.ts";
 import { countryOf, minAgeIn } from "./countries.ts";
@@ -996,7 +996,10 @@ const shownOn = (game: Pictured): Keys => [game.bannerKey, ...[...game.clips, ..
 const waitingOn = (game: Pictured): Keys => [game.heldBannerKey, ...[...game.heldClips, ...game.heldPictures].map(row => row.key),
   ...game.updates.flatMap(update => [update.heldPictureKey, update.waiting ? update.pictureKey : null])];
 
-/** The files that only wait on this person's live games, each with its game: nothing up, no other game and no case of a locked file names one. */
+/**
+ * The files that only wait on this person's live games, each with its game: nothing up, no other game and no case of a locked file names one.
+ * A case that the Owner closed as no harm keeps no file: what came back to waiting goes like all else that waits.
+ */
 async function heldFiles(prisma: AccountDatabase, makerUserId: string): Promise<{ key: string; gameId: string }[]> {
   const live = await prisma.game.findMany({ where: { makerUserId, state: "live" }, select: pictured });
   const held = new Map(live.flatMap(game => waitingOn(game).flatMap(key => key === null ? [] : [[key, game.id] as const])));
@@ -1007,7 +1010,7 @@ async function heldFiles(prisma: AccountDatabase, makerUserId: string): Promise<
     { updates: { some: { OR: [{ pictureKey: named }, { heldPictureKey: named }] } } },
   ] } });
   const cases = await prisma.childSafetyCase.findMany({
-    where: { OR: [{ key: named }, { lockedKey: named }] }, select: { key: true, lockedKey: true },
+    where: { notHarmAt: null, OR: [{ key: named }, { lockedKey: named }] }, select: { key: true, lockedKey: true },
   });
   const used = new Set([...live.flatMap(shownOn), ...others.flatMap(game => [...shownOn(game), ...waitingOn(game)]),
     ...cases.flatMap(found => [found.key, found.lockedKey])]);
@@ -1015,11 +1018,14 @@ async function heldFiles(prisma: AccountDatabase, makerUserId: string): Promise<
 }
 /**
  * Deletes a file that `heldFiles` found, unless it was locked since. Its game is held as a lock holds it, so none lands between the
- * question and the end of `remove`.
+ * question and the end of `remove`. The file leaves its game first, so a lock that waited finds it gone and opens no case about a file
+ * that isn't there. When `remove` fails it is back in its game, and the next run finds it again.
  */
 export const unlessLocked = (prisma: AccountDatabase, { key, gameId }: { key: string; gameId: string }, remove: () => Promise<void>) => prisma.$transaction(async tx => {
   await tx.$queryRaw`SELECT id FROM "Game" WHERE id = ${gameId} FOR UPDATE`;
-  if (!await tx.childSafetyCase.count({ where: { key } })) await remove();
+  if (await tx.childSafetyCase.count({ where: { key, notHarmAt: null } })) return;
+  await takeFile(tx, key, gameId);
+  await remove();
 }, { maxWait: 10_000, timeout: 30_000 });
 
 export async function accountFiles(prisma: AccountDatabase, userId: string) {

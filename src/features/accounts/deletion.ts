@@ -2,7 +2,7 @@ import { captureException } from "@sentry/sveltekit";
 import { DELETION_WAIT_DAYS } from "../../lib/account-rules.ts";
 import type { Clock } from "../../lib/clock.ts";
 import type { FileStore } from "../../lib/files/store.ts";
-import { deleteBut, lookGoesOn, mustStay } from "../record/record.ts";
+import { deleteOrNote, lookGoesOn } from "../record/record.ts";
 import type { AccountDatabase } from "./repository.ts";
 import {
   beginDeletion, cancelDeletion, dueDeletions, accountFiles, finishDeletion, leaveGames, stalePreviewUsers, claimPreview,
@@ -31,7 +31,7 @@ export interface DeletionDeps {
  * secret, which a number's kept sign-ups are found by (they hold only keyed hashes).
  */
 export interface PurgeDeps extends DeletionDeps {
-  readonly files: Pick<FileStore, "delete" | "deleteAll" | "list">;
+  readonly files: Pick<FileStore, "delete" | "deleteAll" | "list" | "put">;
   readonly secret: string;
 }
 
@@ -124,7 +124,7 @@ async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date):
   if (!games) return false;
   if (games === "waits") return games;
   const { removed, waiting } = games;
-  // Delete these files while the rows still hold their keys and the request is open, so the next run finishes one that fails.
+  // Delete these files while the request is open. Until a file is gone its row still holds its key, so the next run finishes one that fails.
   // A retry can safely delete a missing file.
   const { checkedKeys, photoKey, bannerKey, held } = await accountFiles(prisma, userId);
   for (const key of checkedKeys) await files.delete(key);
@@ -138,14 +138,13 @@ async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date):
       for (const made of ["mp4", "hls"]) await files.deleteAll(one.key.replace(/\/([^/]+)\.\w+$/, `/${made}/$1/`));
   });
   for (const folder of waiting) await files.deleteAll(folder);
-  // `leaveGames` took these out of their games, so none is locked from here on. One that was before keeps its file until that has moved.
+  // `leaveGames` took these out of their games, so none is locked from here on. One that was before keeps its file until that has moved, and the hourly job deletes what is left of it.
   for (const publicId of removed) {
     await files.deleteAll(`files/${publicId}/`);
     for (const mark of await files.list(`clips/${publicId}/hls/`)) {
       if (mark.endsWith("/ready")) await files.delete(mark);
     }
-    const folders = ["clips", "pictures"].map(kind => `${kind}/${publicId}/`), stays = await mustStay(files, folders, now, prisma);
-    for (const folder of folders) await deleteBut(files, folder, stays);
+    await deleteOrNote(files, [`clips/${publicId}/`, `pictures/${publicId}/`], now, prisma);
   }
 
   return finishDeletion(prisma, id, userId, now, deps.secret, removed);
