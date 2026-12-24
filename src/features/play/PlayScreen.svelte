@@ -138,14 +138,17 @@
   }
   /** The card has gone: closed, or paid. A card the game opened gives way to the game, and so does one that was paid. */
   async function endBuy(bought?: OwnedExtra) {
-    const opened = buying?.opened;
+    const { code, opened } = buying ?? {};
     buying = undefined;
     resting = false;
     asks.quiet();
     if (opened) frame?.send({ type: "ruken:buy-card", open: false });
     if (bought) own([bought], true);
     if (opened || bought) await keep();
-    if (!bought) await recheck().catch(() => {});
+    if (bought) return;
+    await recheck().catch(() => {});
+    // A payment whose answer was lost may turn out to be paid, and then it wasn't a no.
+    if (opened && !owned.includes(code!)) asks.closed();
   }
   /** A game can put the card where someone is pressing or steering already. So nothing on it can be pressed until a second has
    * passed in which no finger, key or gamepad did anything. */

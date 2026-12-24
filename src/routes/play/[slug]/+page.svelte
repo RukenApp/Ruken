@@ -84,7 +84,7 @@
       {@const extra = rows.find(row => row.code === code)}
       <!-- Whoever plays an 18+ game has been checked, so the card has no marks to name. -->
       <BuyFlow {extra} step={view?.step ?? "none"} game={{ name: data.play!.game.name, slug: data.slug!, marks: [] }} playing {opened} refresh={read}
-        onplay={onclose} onbought={() => onbought({ code, name: extra!.name })} {onclose} />
+        onplay={() => onbought({ code, name: extra!.name })} onbought={() => onbought({ code, name: extra!.name })} {onclose} />
     {:catch}<Card open title={words.buy.loadFailed} {onclose}>{@render again()}</Card>{/await}
   {/key}
 {/snippet}

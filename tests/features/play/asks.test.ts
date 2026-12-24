@@ -1,12 +1,12 @@
 import { expect, it } from "bun:test";
-import { createAsks, QUIET_MS, STALE_MS } from "../../../src/features/play/asks.ts";
+import { CLOSED_MAX, createAsks, QUIET_MS, STALE_MS } from "../../../src/features/play/asks.ts";
 
 const free = () => true, yes = async () => true;
 function asks() {
   let now = 0, looked = 0;
   const made = createAsks(() => now);
   return {
-    quiet: made.quiet, looked: () => looked, pass: (ms: number) => { now += ms; },
+    quiet: made.quiet, closed: made.closed, looked: () => looked, pass: (ms: number) => { now += ms; },
     ask: (allowed: () => Promise<boolean> = yes, page: () => boolean = free) => made.take(page, () => { looked++; return allowed(); }),
   };
 }
@@ -22,6 +22,25 @@ it("lets a game open the card, and not again until ten seconds after it went", a
   expect(looked()).toBe(1);
   pass(1);
   expect(await ask()).toBe(true);
+});
+
+it("lets a game open no more once two of its cards were closed, however long it waits", async () => {
+  const { ask, closed, looked, pass, quiet } = asks();
+  // What was bought, or opened by the person, only starts the wait.
+  for (let i = 0; i < 5; i++) {
+    expect(await ask()).toBe(true);
+    quiet();
+    pass(QUIET_MS);
+  }
+  for (let i = 0; i < CLOSED_MAX; i++) {
+    expect(await ask()).toBe(true);
+    quiet();
+    closed();
+    pass(QUIET_MS);
+  }
+  pass(3_600_000);
+  for (let i = 0; i < 5; i++) expect(await ask()).toBe(false);
+  expect(looked()).toBe(5 + CLOSED_MAX);
 });
 
 it("asks Ruken nothing while the page itself knows the answer", async () => {

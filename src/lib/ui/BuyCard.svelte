@@ -28,7 +28,8 @@
     /** Said over the ways to pay: who opened the card, what changed, that it is a test. */
     notes?: string[];
     noRefund: string;
-    back: string;
+    /** The other way out once it is paid. None over a game that opened the card: Play it now goes back to it. */
+    back?: string;
     unsure: string;
     check: string;
     checking: string;
@@ -103,7 +104,7 @@
     {#if lines?.says}<p>{lines.says}</p>{/if}
     {#snippet actions()}
       <Button wide onclick={onplay}>{b.playNow}</Button>
-      {#if lines}<Button wide variant="quiet" onclick={shut}>{lines.back}</Button>{/if}
+      {#if lines?.back}<Button wide variant="quiet" onclick={shut}>{lines.back}</Button>{/if}
     {/snippet}
   </Card>
 {:else}
