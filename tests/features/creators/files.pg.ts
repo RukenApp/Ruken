@@ -48,12 +48,11 @@ const asItWas = async (postId: string) => {
   const both = async () => ({ ...await db.creatorPost.findUniqueOrThrow({ where: { id: postId } }), clip: { ...await clipOf(postId), uploads: 0 } }), was = await both();
   return async () => expect(await both()).toEqual(was);
 };
-/** Everything a clip has once it was made and looked at. */
+/** Everything the first clip of a post has once it was made and looked at. `looked` is what our AI looks at. */
 async function filled(post: string) {
-  const files = new MemoryFileStore(), folder = `fan/${post}/1/`;
-  for (const name of ["original.mp4", "mp4/original/240.mp4", "mp4/original/poster.jpg", "mp4/original/facts.json", "mp4/original/look/001.jpg", "mp4/original/look/sound.m4a"])
-    await files.put(folder + name, video());
-  return { files, folder };
+  const files = new MemoryFileStore(), folder = `fan/${post}/1/`, looked = ["001.jpg", "sound.m4a"].map(name => `${folder}mp4/original/look/${name}`);
+  for (const key of [...["original.mp4", "mp4/original/240.mp4", "mp4/original/poster.jpg", "mp4/original/facts.json"].map(name => folder + name), ...looked]) await files.put(key, video());
+  return { files, looked };
 }
 /** Starts an upload and answers once it has its number. `end()` lets the rest of it come. */
 async function begin(files: MemoryFileStore, post: string, bytes = video()) {
@@ -162,6 +161,20 @@ it("starts five uploads of one post in a day, and counts none that was refused b
   expect(await send(files, post, { at })).toBe("taken");
 });
 
+it("takes twenty files for one post in all, and then none on any day", async () => {
+  const at = new TestClock("2027-06-01T12:00:00Z"), files = new MemoryFileStore(), post = await clipIn(db, "sent_back");
+  await db.fanClip.update({ where: { postId: post }, data: { uploads: 19 } });
+  expect(await send(files, post, { at })).toBe("taken");
+  const unchanged = await asItWas(post);
+  for (const time of ["2027-06-01T12:00:01Z", "2027-06-02T12:00:00Z", "2027-07-01T12:00:00Z"]) {
+    at.set(time);
+    expect([await send(files, post, { at }), await send(files, post, { at, who: "viewer" })]).toEqual(["most", "missing"]);
+  }
+  expect(files.keys()).toEqual([`fan/${post}/20/original.mp4`]);
+  expect((await clipOf(post)).uploads).toBe(20);
+  await unchanged();
+});
+
 it("keeps no file and changes nothing when the post was sent, locked or deleted before the upload was over", async () => {
   for (const [from, ...to] of [["draft", "making"], ["draft", "deleted"], ["sent_back", "locked"], ["failed", "locked"], ["failed", "deleted"]] as const) {
     const post = await clipIn(db, from), files = new MemoryFileStore(), upload = await begin(files, post);
@@ -184,24 +197,26 @@ it("takes a file for one's own post only, and only while that takes one", async 
   }
 });
 
-it("puts a new clip in the place of one that was sent back or failed, with its words, and leaves nothing of the old one", async () => {
+it("puts a new clip in the place of one that was sent back or failed, with its words, and leaves nothing of the old one but what our AI looked at", async () => {
   for (const state of ["sent_back", "failed"] as const) {
-    const post = await clipIn(db, state), { files } = await filled(post);
+    const post = await clipIn(db, state), { files, looked } = await filled(post);
     expect(await send(files, post, { bytes: video("mov") })).toBe("taken");
-    expect(files.keys()).toEqual([`fan/${post}/2/original.mov`]);
+    // Nobody has to look at it now: a lock of it that failed is tried again later.
+    expect(files.keys()).toEqual([...looked, `fan/${post}/2/original.mov`]);
     expect(await clipOf(post)).toEqual({ postId: post, uploads: 2, round: 2, cameAt: now, says: "Level 4", type: "video/quicktime", bytes: 200,
       failed: null, width: null, height: null, durationMs: null, sizes: [], encodedAt: null, tries: 0 });
     expect(await db.creatorPost.findUniqueOrThrow({ where: { id: post } })).toMatchObject({ state, why: state === "sent_back" ? "other" : null });
   }
 });
 
-it("keeps what our AI looks at of the old clip until that look is over, and nothing else", async () => {
-  for (const [until, stays] of [[1, true], [-1, false]] as const) {
-    const post = await clipIn(db, "failed"), { files, folder } = await filled(post);
-    await db.aiLook.create({ data: { kind: "fan_clip", thingId: post + ".1", personId: "creator", state: "waiting", dueAt: now, at: now, leaseUntil: new Date(now.getTime() + until * 60_000) } });
-    expect(await send(files, post)).toBe("taken");
-    expect(files.keys().sort()).toEqual([...stays ? [folder + "mp4/original/look/001.jpg", folder + "mp4/original/look/sound.m4a"] : [], `fan/${post}/2/original.mp4`]);
-  }
+it("leaves nothing of a clip that was never sent once another takes its place", async () => {
+  const draft = await clipIn(db, "draft"), { files } = await filled(draft);
+  expect(await send(files, draft)).toBe("taken");
+  expect(files.keys()).toEqual([`fan/${draft}/2/original.mp4`]);
+  // The first of this one was sent. The second wasn't.
+  const back = await clipIn(db, "sent_back"), more = await filled(back);
+  for (let i = 0; i < 2; i++) expect(await send(more.files, back)).toBe("taken");
+  expect(more.files.keys()).toEqual([...more.looked, `fan/${back}/3/original.mp4`]);
 });
 
 it("leaves the post, its words and its old clip as they were when an upload stops, wherever that is", async () => {
@@ -219,14 +234,19 @@ it("leaves the post, its words and its old clip as they were when an upload stop
 });
 
 it("answers that a new clip is here also when the old one can't be deleted now", async () => {
-  const post = await clipIn(db, "sent_back"), { files } = await filled(post);
-  expect(await send(Object.assign(files, { deleteAll: () => Promise.reject(new Error("Storage is down")) }), post)).toBe("taken");
-  expect(await clipOf(post)).toMatchObject({ round: 2 });
+  const down = () => Promise.reject(new Error("Storage is down"));
+  for (const state of ["draft", "sent_back"] as const) {
+    const post = await clipIn(db, state), { files } = await filled(post);
+    expect(await send(Object.assign(files, { delete: down, deleteAll: down }), post)).toBe("taken");
+    expect(await clipOf(post)).toMatchObject({ round: 2 });
+  }
 });
 
 it("deletes one clip of a post and nothing beside it", async () => {
-  const post = "c".repeat(24), { files } = await filled(post), others = [`fan/${post}/10/original.mp4`, `fan/${post}/2/original.mp4`, `fan/${"d".repeat(24)}/1/original.mp4`];
-  for (const key of others) await files.put(key, video());
-  await dropClip(files, post, 1);
-  expect(files.keys()).toEqual(others);
+  for (const sent of [false, true]) {
+    const post = "c".repeat(24), { files, looked } = await filled(post), others = [`fan/${post}/10/original.mp4`, `fan/${post}/2/original.mp4`, `fan/${"d".repeat(24)}/1/original.mp4`];
+    for (const key of others) await files.put(key, video());
+    await dropClip(files, post, 1, sent);
+    expect(files.keys()).toEqual([...sent ? looked : [], ...others]);
+  }
 });

@@ -1,5 +1,5 @@
 import { expect, it } from "bun:test";
-import { backFromPaywall, gameSlugOfNext, isBuying } from "../../../src/features/membership/next.ts";
+import { backFromPaywall, gameSlugOfNext, isBuying, playOfNext } from "../../../src/features/membership/next.ts";
 
 it("returns to the game page from either game address, and to the store from an extra in it", () => {
   expect(gameSlugOfNext("/g/orbit-hop/store?buy=red-hat")).toBe("orbit-hop");
@@ -17,6 +17,12 @@ it("rejects external addresses, extra segments, traversal and encoded separators
     expect(gameSlugOfNext(next)).toBeNull();
     expect(backFromPaywall(next)).toBe("/feed");
   }
+});
+
+it("goes back to a play address as it was, with the post in it, and to no other", () => {
+  for (const next of ["/play/orbit-hop", "/play/orbit-hop?from=abc", "/play/test-night?from=abc&checked=1"]) expect(playOfNext(next)).toBe(next);
+  for (const next of ["/g/orbit-hop", "/g/orbit-hop/store", "/feed", "/feed?next=/play/orbit-hop", "/play/", "/play/orbit-hop/more", "//play/orbit-hop", "https://example.org/play/orbit-hop"])
+    expect(playOfNext(next), next).toBeNull();
 });
 
 it("knows someone who came from an extra they were buying", () => {

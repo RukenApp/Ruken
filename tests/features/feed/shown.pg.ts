@@ -23,7 +23,7 @@ afterAll(async () => { await database?.stop(); });
 const [orbit, moss] = GAMES;
 const DAY = 86_400_000;
 let ranked = 0;
-const root = { feedPublic: "", privateFeed: () => { ranked++; return null; } };
+const root = { auth: { production: false }, feedPublic: "", privateFeed: () => { ranked++; return null; } };
 const shown = (...slugs: string[]) => request(() => feedOf(root as never).shown(slugs));
 const names = async (...slugs: string[]) => (await shown(...slugs)).map((game) => game.slug);
 const both = () => names(orbit.slug, moss.slug);

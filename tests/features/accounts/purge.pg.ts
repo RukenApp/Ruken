@@ -921,6 +921,21 @@ describe("purgeDueAccounts", () => {
     expect(await files.hasAny(`clips/${live.publicId}/`)).toBe(true);
   });
 
+  it("stops showing how many play a game that passes to Ruken, and leaves every other game's switch", async () => {
+    const leaving = await seedPerson(), staying = await seedPerson();
+    const [passes, stays] = [await seedGame(leaving.id, "live"), await seedGame(staying.id, "live")];
+    await db().gamePulse.createMany({ data: [passes, stays].map(({ id }) => ({ gameId: id, at: new Date(START) })) });
+    const clock = await askToBeDeleted(leaving.id), on = async () =>
+      (await db().gamePulse.findMany({ where: { gameId: { in: [passes.id, stays.id] } }, select: { gameId: true } })).map(({ gameId }) => gameId);
+    // They can still come back, so nothing changes yet.
+    expect((await on()).sort()).toEqual([passes.id, stays.id].sort());
+
+    clock.advance(15 * DAY_MS);
+    expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) })).toBe(1);
+    expect(await db().game.findUniqueOrThrow({ where: { id: passes.id } })).toMatchObject({ state: "live", makerUserId: "ruken-custodian" });
+    expect(await on()).toEqual([stays.id]);
+  });
+
   // Staff's yes locks the game and then its held rows. The purge takes them in the same order, so a yes that is being
   // made while a maker's account is deleted finishes first and neither waits on the other (a deadlock Postgres ends by
   // cancelling one of them).

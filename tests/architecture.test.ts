@@ -58,6 +58,11 @@ const BARRELS = [
   "kit", "store", "money", "checks", "childsafety", "profiles", "playtest", "reviews", "talks", "gethelp", "inbox", "you", "studio", "looks", "staff",
 ];
 
+/** What creators earn, and the pool a studio gives them. They are left out of `money.ts`, and whoever may use them imports them by their own path, so a rule can see which routes do. */
+const OWN_PATH = ["creators.ts", "creator-pool.ts", "store/creator-pool.ts"].map(file => "src/features/money/" + file);
+/** The money files that use those as more than types. No barrel may be here: what one takes, every route can have. */
+const POOL_USERS = ["creator-pool.ts", "store/creator-pool.ts"].map(file => "src/features/money/" + file);
+
 /** Prisma's own code, generated or not, and the one file that holds the request's client. */
 const PRISMA = /(^@prisma\/|^prisma$|generated\/prisma|server\/db(\.ts)?$|^pg$)/;
 
@@ -212,11 +217,35 @@ describe("the layer rule", () => {
       if (path.startsWith(dir)) continue;
       for (const from of imports(path)) {
         const to = target(path, from);
-        if (to?.startsWith(dir) && ![dir + name + ".ts", dir + name + ".browser.ts"].includes(to))
+        if (to?.startsWith(dir) && ![dir + name + ".ts", dir + name + ".browser.ts", ...OWN_PATH].includes(to))
           wrong.push(`${path} -> ${to}`);
       }
     }
     expect(wrong).toEqual([]);
+  });
+
+  it("only routes, and the money files named here, use what creators earn or the pool, and any other file knows their types alone", () => {
+    /** The text without what it only imports as types, which hands nobody a function. */
+    const untyped = (path: string, source: string): string => path.endsWith(".svelte")
+      ? source.replace(/(<script[^>]*>)([\s\S]*?)(<\/script>)/g, (_, open: string, script: string, close: string) => open + untyped("script.ts", script) + close)
+      : parse(path, source).statements.filter(one => ts.isImportDeclaration(one) && one.importClause?.isTypeOnly)
+        .reduceRight((rest, one) => rest.slice(0, one.getStart()) + rest.slice(one.end), source);
+    const users = ([path, source = readFileSync(path, "utf8")]: Source) => path.startsWith("src/routes/") || POOL_USERS.includes(path) ? []
+      : imports(path, untyped(path, source)).map(from => target(path, from)).filter(to => to && [to, to + ".ts"].some(file => OWN_PATH.includes(file))).map(to => `${path} -> ${to}`);
+    const barrel = "src/features/money/money.ts", month = "src/features/money/month.ts", page = "src/features/studio/money/CreatorPool.svelte";
+    proves(users, [
+      [barrel, 'export * from "./creators.ts";'], [barrel, 'import { askPool } from "./store/creator-pool.ts";\nexport { askPool };'],
+      ["src/features/money/pool-page.ts", 'import { askPool } from "./store/creator-pool.ts";\nexport const ask = () => askPool("one", deal);'],
+      ["src/features/studio/studio.ts", 'export { askPool } from "../money/store/creator-pool.ts";'], ["src/features/studio/studio.ts", 'export const ask = () => import("../money/store/creator-pool.ts");'],
+      [month, 'import { type PoolDeal, shareCreators } from "./creators";'], [month, '// import type\nimport { shareCreators } from "./creators.ts";'],
+      [page, '<script lang="ts">\n  import { isPoolDeal } from "../../money/creator-pool.ts";\n</script>'],
+    ], [
+      ["src/routes/api/money/creators/+server.ts", 'import { askPool } from "../../../../features/money/store/creator-pool.ts";'],
+      ["src/features/money/store/creator-pool.ts", 'import { dealIn } from "../creator-pool.ts";'], [month, 'import type { PoolDeal } from "./creators.ts";'],
+      [page, '<script lang="ts">\n  import type { StudioPool } from "../../money/creator-pool.ts";\n</script>'],
+    ]);
+    expect([...OWN_PATH, ...POOL_USERS].filter(path => !onDisk.has(path))).toEqual([]);
+    expect(files("src").flatMap(path => users([path]))).toEqual([]);
   });
 
   it("only the composition root reads the platform's env or names a binding", () => {
@@ -274,7 +303,7 @@ it("the feed never loads the store, the kit, the money or their words, at first 
   expect(firstLoadStrays()).toEqual([]);
   const barrel = "src/features/feed/feed.browser.ts", screen = "src/features/feed/FeedScreen.svelte";
   const banned = ["../kit/kit.browser.ts", "../store/store.browser.ts", "../../lib/words/store/index.ts", "../../lib/words/selling/index.ts",
-    "../money/money.browser.ts", "../../lib/words/money/index.ts", "../../lib/words/moneydesk/index.ts"];
+    "../money/money.browser.ts", "../../lib/words/money/index.ts", "../../lib/words/moneydesk/index.ts", "../../lib/words/creatordesk/index.ts"];
   const added = banned.flatMap(from => [plus(barrel, `export * from "${from}";`), plus(screen, `<script>import * as one from "${from}";</script>`)]);
   const tapped = banned.map(from => plus(barrel, `export const later = () => import("${from}");`));
   const harmless = plus(barrel, 'export * from "../../lib/clock.ts";');
@@ -285,12 +314,12 @@ it("the feed never loads the store, the kit, the money or their words, at first 
 
 it("the feed loads creators and their words only once a page has a post, and never the staff's words about them", () => {
   const barrel = "src/features/feed/feed.browser.ts", screen = "src/features/feed/FeedScreen.svelte", module = "../creators/creators.browser.ts";
-  // The words come with a unit of their own, and are asked about from then on.
-  const [ours, desk] = ["creators", "creatordesk"].map(name => [`../../lib/words/${name}/index.ts`].filter(from => onDisk.has(join("src/features/feed", from)))) as [string[], string[]];
-  const early = [module, ...ours, ...desk].flatMap(from => [plus(barrel, `export * from "${from}";`), plus(screen, `<script>import * as one from "${from}";</script>`)]);
-  const later = plus(barrel, `export const posts = () => import("${module}");`);
-  proves(firstLoadStrays, early, [later]);
-  proves(feedStrays, desk.map(from => plus(barrel, `export const later = () => import("${from}");`)), [later]);
+  const ours = "../../lib/words/creators/index.ts", desk = "../../lib/words/creatordesk/index.ts";
+  const early = [module, ours, desk].flatMap(from => [plus(barrel, `export * from "${from}";`), plus(screen, `<script>import * as one from "${from}";</script>`)]);
+  // Behind a tap: both of ours come with the first post, and the staff's never.
+  const behind = (from: string) => plus(barrel, `export const later = () => import("${from}");`), later = [module, ours].map(behind);
+  proves(firstLoadStrays, early, later);
+  proves(feedStrays, [behind(desk)], later);
 });
 
 /** What a file loads when it runs. A type is gone by then. */
@@ -368,9 +397,9 @@ it("only actions and accounts write User.feedPersonal and User.feedResetAt", () 
   }
 });
 
-it("keeps the id, post and limit matchers independent of feature imports during server routing", async () => {
+it("keeps the id, post, limit and place matchers independent of feature imports during server routing", async () => {
   const { params } = await import("../src/params/index.ts");
-  for (const name of ["id", "post", "limit"] as const) expect(imports(`src/params/${name}.ts`)).toEqual([]);
+  for (const name of ["id", "post", "limit", "place"] as const) expect(imports(`src/params/${name}.ts`)).toEqual([]);
   const id = "a" + "1".repeat(23);
   expect(params.id["~standard"].validate(id)).toEqual({ value: id });
   for (const bad of [id.slice(1), id + "0", id.toUpperCase(), "1" + id.slice(1), "seed-game-orbit"])
@@ -1131,7 +1160,10 @@ describe("the store, the kit, the money and creators", () => {
 
     /** The functions that find posts for nobody who looks at them, as `path name`, and why. A unit that writes one adds it here. */
     const FOR_NOBODY: Record<string, string> = {
-      "src/features/creators/store/posts.ts takesFile": "an upload, of the person's own post, which answers a number and nothing of the post",
+      [posts + " countsOf"]: "how many clips there are, for the limits", [posts + " addDraft"]: "a creator's own empty draft, given back instead of a second", [posts + " holdOwn"]: "a creator's own clip, by their id, for what they do with it",
+      [posts + " takesFile"]: "an upload, of the person's own post, which answers a number and nothing of the post",
+      [posts + " unsentSince"]: "the sweep of what nobody sent", [creators + "store/notices.ts noticesFor"]: "what a creator was told, with the id of their own post",
+      [creators + "store/brought.ts addBrought"]: "which post brought a player, once `seenPosts` said that they can see it",
     };
     const POSTS = ["creatorPost", "fanClip", "liveStream", "post", "streams"];
     /** Whether the function round this hands `canSee()` whom it was told of, and uses what that answers. One for staff is told of nobody, and says so. */
@@ -1194,16 +1226,17 @@ describe("the store, the kit, the money and creators", () => {
         [creators + "adapters.ts", 'import { fakeStreams } from "./fake-streams.ts";'], [creators + "on-air.ts", "// No fetch here.\nconst live = await streams.live([id]);"],
         ["src/features/profiles/social.ts", 'const twitch = ["twitch.tv"];'],
       ]);
-      for (const place of ["twitch", "kick"] as const) expect(streamsOf({ auth: { production: true } }, place).name).toBe("off");
+      for (const place of ["twitch", "kick"] as const) expect(streamsOf({ auth: { production: true, baseURL: "https://ruken.test" } }, place).name).toBe("off");
     });
 
     /** Addresses that belong to creators, whatever their files load. */
     const OURS = /^\/(?:c|studio\/(?:creator|money\/creators)|media\/fan|staff\/reports\/clip|api\/(?:creators|staff\/creators|money\/creators|v1\/(?:fan-clips|streams|money\/creators)))(?:\/|$)/;
-    const PARTS = /^src\/(?:features\/creators\/|features\/money\/(?:store\/)?creators?(?:-\w+)?\.ts$|lib\/words\/(?:creators|creatordesk)\/)/;
+    /** Files of creators, with the `.ts` or without it. */
+    const PARTS = /^src\/(?:features\/creators\/|features\/money\/(?:store\/)?creators?(?:-\w+)?(?:\.ts)?$|lib\/words\/(?:creators|creatordesk)\/)/;
     /** What the money barrel has of creator pay. */
     const PAY = /\b(?:askPool|answerPool|poolFor|payCreators|shareCreators|creatorStatementOf|earnedBy|holdCreator)\b/;
     /** Pages that are there without creators, each with the test that shuts its part while the gate is. A unit that adds a part adds its page. */
-    const WITHOUT_THEM: Record<string, string> = {};
+    const WITHOUT_THEM: Record<string, string> = { "src/routes/play/[slug]/+page.server.ts": "tests/features/creators/brought.pg.ts" };
 
     /**
      * Each file of a route that shows or takes something of creators and isn't in the table of `gates.ts`, each handler there that doesn't ask its own gate
@@ -1211,12 +1244,14 @@ describe("the store, the kit, the money and creators", () => {
      */
     function ungated(routes: Source[], without = WITHOUT_THEM): string[] {
       const of = new Map(routes.map(([path, source]) => [path, source]));
-      /** Whether a file has something of creators, or a file under `src/routes/` that it loads does. */
-      const has = (path: string, seen = new Set<string>()): boolean => {
-        if (seen.has(path) || !of.has(path) && !onDisk.has(path)) return false;
+      /** Whether a file has something of creators, or a file under `src/routes/` that it loads does, with its ending or without. */
+      const has = (named: string, seen = new Set<string>()): boolean => {
+        const path = [named, named + ".ts", named + "/index.ts"].find(one => of.has(one) || onDisk.has(one));
+        if (!path || seen.has(path)) return false;
         seen.add(path);
         const to = imports(path, of.get(path)).map(from => target(path, from) ?? "");
-        return PAY.test(read([path, of.get(path)])) || to.some(one => PARTS.test(one)) || to.some(one => one.startsWith("src/routes/") && has(one, seen));
+        // What a file in a folder of the table passes on is behind that folder's gate too, whatever it is.
+        return PAY.test(read([path, of.get(path)])) || to.some(one => PARTS.test(one)) || to.some(one => one.startsWith("src/routes/") && (Object.hasOwn(ROUTES, addressOf(one)) || has(one, seen)));
       };
       return routes.flatMap(([path, source]) => {
         const at = addressOf(path), file = path.slice(path.lastIndexOf("/") + 1), free: readonly string[] = Object.hasOwn(NO_GATE, at) ? NO_GATE[at as keyof typeof NO_GATE] : [];
@@ -1262,6 +1297,8 @@ describe("the store, the kit, the money and creators", () => {
         ["api/v1/games/[game]/fans/+server.ts", from("api/v1/games/[game]/fans/+server.ts", "postsOfGame") + "export const GET = () => read();"],
         ["staff/desk/+page.server.ts", from("staff/desk/+page.server.ts", "postForAddress") + "export const load = () => read();"],
         ["studio/money/pool/+page.server.ts", from("studio/money/pool/+page.server.ts", "poolFor", "money") + "export const load = () => read();"],
+        ["studio/money/pool/+page.server.ts", `import { dealsOf } from "${up("studio/money/pool/+page.server.ts")}features/money/store/creator-pool";\nexport const load = () => read();`],
+        ["studio/money/pool/+page.server.ts", 'import { ask } from "../creators/ask.server.ts";\nexport const load = () => ask();'], ["studio/money/ask.server.ts", 'export { ask } from "./creators/ask.server";'],
         ["feed/+page.svelte", `<script>import { pick } from "${up("feed/+page.svelte")}lib/words/creators/index.ts";</script>`], ["(rooms)/studio/creator/more/+page.svelte", "<h1>More</h1>"],
         ["api/v1/streams/[place=place]/+server.ts", "export const DELETE = () => read();"], ["staff/reports/clip/+page.server.ts", "export const load = () => read();"],
         ["studio/money/creators/old/+page.server.ts", "export const load = () => read();"],
@@ -1287,6 +1324,8 @@ describe("the store, the kit, the money and creators", () => {
         ["g/[slug]/+page.server.ts", from("g/[slug]/+page.server.ts", "postsOfGame") + "export const load = () => read();"],
         [own, from(own, "deletePost") + "export const DELETE: RequestHandler = async () => drop();"], [sweep, from(sweep, "sweepCreators") + "export const POST: RequestHandler = async () => sweep();"],
         ["studio/money/+page.server.ts", from("studio/money/+page.server.ts", "shareForm", "money") + "export const load = () => read();"],
+        ["studio/money/shares/+page.server.ts", 'import { shares } from "../reader.server.ts";\nexport const load = () => shares();'],
+        ["studio/money/creators/ask.server.ts", from("studio/money/creators/ask.server.ts", "inLedger", "money") + "export const ask = () => inLedger();"],
       ] as const).map(route));
       // A page is shut by its load, and not only by one beside it that has none.
       const page = route([clip.replace(".server.ts", ".svelte"), "<h1>A clip</h1>"]);
@@ -1298,6 +1337,8 @@ describe("the store, the kit, the money and creators", () => {
       for (const beside of [[route([helper, from(helper, "postsOfGame") + "export const latest = () => postsOfGame();"])],
         [route([helper, 'export { latest } from "../c/[post=id]/third.server.ts";']), route([third, from(third, "postsOfGame") + "export const latest = () => postsOfGame();"])]])
         expect(ungated([desk, ...beside]).filter(one => one.startsWith("src/routes/staff/desk/"))).not.toEqual([]);
+      const bare = route(["staff/desk/+page.server.ts", 'import { latest } from "../latest.server";\nexport const load = () => latest();']);
+      expect(ungated([bare, route([helper, from(helper, "postsOfGame") + "export const latest = () => postsOfGame();"])]).filter(one => one.startsWith("src/routes/staff/desk/"))).not.toEqual([]);
     });
 
     /** Something of creators that another feature hands on as its own. A route could use it there, and the rule above would see nothing. */

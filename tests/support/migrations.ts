@@ -61,6 +61,9 @@ export function statementsOf(source: string, separator: ";" | "," = ";"): string
   return statements;
 }
 
+/** The one trigger that a file may put on an older table. A stream is a post, and a post and its stream's rows have to agree at COMMIT. */
+const ON_OLDER = /^CREATE CONSTRAINT TRIGGER "CreatorPost_stream_whole" AFTER INSERT OR UPDATE OF "state" ON "CreatorPost"\s+DEFERRABLE INITIALLY DEFERRED\s/;
+
 /**
  * Throws on anything but one transaction that holds the lock timeout and then the seven kinds below, each on a table this
  * same file creates. `prisma migrate deploy` sends each statement on its own, so the file has to open the transaction:
@@ -76,7 +79,7 @@ export function audit(source: string) {
     const forbidden = /^(UPDATE|DELETE|INSERT|DROP|TRUNCATE|DO|ALTER\s+TYPE)\b/i.exec(statement);
     if (forbidden) throw new Error(`${forbidden[1]!.toUpperCase()} is not allowed: ${statement}`);
     if (/^CREATE TYPE "\w+" AS ENUM\s*\(/.test(statement)) continue;
-    if (/^CREATE FUNCTION "\w+"\(\) RETURNS trigger\s/.test(statement)) continue;
+    if (/^CREATE FUNCTION "\w+"\(\) RETURNS trigger\s/.test(statement) || ON_OLDER.test(statement)) continue;
     const table = /^CREATE TABLE "(\w+)"\s*\(/.exec(statement);
     if (table) {
       created.add(table[1]!);
@@ -85,7 +88,7 @@ export function audit(source: string) {
     const target = /^ALTER TABLE "(\w+)" ADD CONSTRAINT "\w+"\s+(?:CHECK|FOREIGN KEY)\s*\(/.exec(statement)
       ?? /^CREATE (?:UNIQUE )?INDEX "\w+" ON "(\w+)"\s*\(/.exec(statement)
       ?? /^CREATE TRIGGER "\w+" BEFORE (?:INSERT|UPDATE|UPDATE OR DELETE|TRUNCATE) ON "(\w+)"\s/.exec(statement)
-      ?? /^CREATE CONSTRAINT TRIGGER "\w+" AFTER INSERT ON "(\w+)"\s+DEFERRABLE INITIALLY DEFERRED\s/.exec(statement);
+      ?? /^CREATE CONSTRAINT TRIGGER "\w+" AFTER INSERT(?: OR UPDATE)? ON "(\w+)"\s+DEFERRABLE INITIALLY DEFERRED\s/.exec(statement);
     if (!target) throw new Error(`Not one of the seven kinds: ${statement}`);
     if (statement.startsWith("ALTER") && statementsOf(statement, ",").length > 1) throw new Error(`More than one action: ${statement}`);
     if (!created.has(target[1]!)) throw new Error(`"${target[1]!}" is not made by this file: ${statement}`);

@@ -15,6 +15,8 @@ export interface ListedGame {
   makerUserId: string;
   ageRating: string;
   liveSince: Date;
+  /** Its maker shows how many are playing it. Never so while the owner hasn't opened that. */
+  pulse?: boolean;
   clips: { upright: EncodedClip[]; wide: EncodedClip[] };
 }
 

@@ -87,7 +87,8 @@
     if (tab !== "fresh" || !list.items.length) return undefined;
     const clips = items.map(clip => {
       const { marks, maker, wishlisted } = actions.view(clip);
-      return { ...clip, marks, maker, wishlisted };
+      // How many are playing is only true as the page comes, so Back doesn't bring an old number.
+      return { ...clip, marks, maker, wishlisted, playing: undefined };
     });
     return { index: Math.min(index, clips.length - 1), items: clips, next: list.next, end: list.end, signedIn };
   }

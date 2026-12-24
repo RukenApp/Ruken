@@ -201,6 +201,10 @@ model Game {
   moneyHolds     MoneyHold[]
   helpThreads    HelpThread[]
 
+  // Who creators brought to a game; the tables are in creator-money.prisma.
+  playersBrought PlayerBrought[]
+  playersCounted PlayerCounted[]
+
   // The kit's and the store's tables point at a game; they are declared in kit.prisma and store.prisma.
   achievementDrafts AchievementDraft[]
   signals           GameSignal[]
@@ -209,6 +213,7 @@ model Game {
   extraPurchases    ExtraPurchase[]
   listingChecks     ListingCheck[]
   storeOff          GameStoreOff?
+  pulse             GamePulse?
 
   @@index([makerUserId])
 }
@@ -526,4 +531,12 @@ model PlayerAchievement {
 
   @@unique([achievementId, userId])
   @@index([userId])
+}
+
+/// A row while a game's maker shows how many are playing it now. No row means off, as every game starts.
+model GamePulse {
+  gameId String   @id
+  at     DateTime @db.Timestamptz
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Restrict)
 }

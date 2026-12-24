@@ -1266,7 +1266,7 @@ export function finishDeletion(
 }
 
 async function takeGamesOff(
-  tx: Pick<AccountDatabase, "game" | "gameHeldClip" | "gameHeldPicture" | "gameUpdate" | "$executeRaw" | "$queryRaw" | "user" | "makerPage">,
+  tx: Pick<AccountDatabase, "game" | "gameHeldClip" | "gameHeldPicture" | "gameUpdate" | "gamePulse" | "$executeRaw" | "$queryRaw" | "user" | "makerPage">,
   userId: string,
 ): Promise<void> {
   const live = { makerUserId: userId, state: "live" as const };
@@ -1288,6 +1288,8 @@ async function takeGamesOff(
     await tx.gameHeldClip.deleteMany({ where: { game: live } });
     await tx.gameHeldPicture.deleteMany({ where: { game: live } });
     await tx.gameUpdate.deleteMany({ where: { game: live, waiting: true } });
+    // Showing how many play now was the maker's choice, and nobody could turn it off after them.
+    await tx.gamePulse.deleteMany({ where: { game: live } });
     await tx.gameUpdate.updateMany({
       where: { game: live, OR: [{ heldTitle: { not: null } }, { heldBody: { not: null } }, { heldPictureKey: { not: null } }] },
       data: { heldTitle: null, heldBody: null, heldPictureKey: null },

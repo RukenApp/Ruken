@@ -26,22 +26,39 @@ const CUSTODIAN = "ruken-custodian";
 export const takeShareChange = async (userId: string, clock: Clock = systemClock) =>
   (await createRateLimiter(prisma(), clock).hit("api:money:shares:" + userId, SHARE_CHANGES)).allowed;
 
-/** How many whole days pass after a no before the same maker can ask that person again: none for someone who shares already, so one no doesn't hold everyone's shares still. */
+/** How many whole days pass after a no before the same maker can ask that person again: none for someone who shares already, so one no doesn't hold everyone's shares still. About the pool for creators they pass for everyone. */
 const QUIET_DAYS = 7;
 /**
  * Deletes who was asked, and what they said, in asks that were taken back, as soon as it counts for nothing any more: a no after its
- * quiet days, and the rest after the day of the ask. Someone who shares now can lose that share, so their no is kept as long.
+ * quiet days, and the rest after the day of the ask. Someone who shares now can lose that share, so their no is kept as long. Questions
+ * about the pool for creators go by the same days.
  */
 export async function forgetAsks(clock: Clock = systemClock): Promise<number> {
-  const today = chicagoDayOf(clock.epochMs()), ended = { state: "taken_back" } as const;
-  return (await prisma().sharePart.deleteMany({ where: { OR: [
-    { answer: "no", answeredAt: { lt: startOf(addDays(today, -QUIET_DAYS)) }, ask: ended },
-    { OR: [{ answer: null }, { answer: "yes" }], ask: { ...ended, askedAt: { lt: startOf(today) } } },
-  ] } })).count;
+  const now = new Date(clock.epochMs()), today = chicagoDayOf(now.getTime()), old = { no: startOf(addDays(today, -QUIET_DAYS)), rest: startOf(today) }, ended = { state: "taken_back" } as const;
+  const { count } = await prisma().sharePart.deleteMany({ where: { OR: [
+    { answer: "no", answeredAt: { lt: old.no }, ask: ended },
+    { OR: [{ answer: null }, { answer: "yes" }], ask: { ...ended, askedAt: { lt: old.rest } } },
+  ] } });
+  return count + await forgetPoolAsks(now, old);
 }
+/**
+ * The same for questions about the pool. One that is still open ends by itself when the day it was asked is 7 whole days past, whatever was
+ * answered, so its end tells nobody that someone said no. A no is never older than its question, so an open one never holds a no that may
+ * not be kept any longer. A later no keeps its own days after the end. All their rows are locked first and by their ids, as a purge does,
+ * because deleting an answer locks its question too.
+ */
+const forgetPoolAsks = (now: Date, old: { no: Date; rest: Date }): Promise<number> => prisma().$transaction(async tx => {
+  const asks = await tx.$queryRaw<{ id: string }[]>`SELECT a.id FROM "PoolAsk" a WHERE a.state = 'open' AND a."askedAt" < ${old.no} OR a.state = 'taken_back' AND EXISTS (SELECT 1 FROM "PoolAnswer" p
+    WHERE p."askId" = a.id AND (p.answer = 'no' AND p."answeredAt" < ${old.no} OR p.answer IS DISTINCT FROM 'no' AND a."askedAt" < ${old.rest})) ORDER BY a.id FOR UPDATE OF a`;
+  if (!asks.length) return 0;
+  // The last yes may have come while this waited. Postgres looks at each row again once it has the lock, and leaves that one out.
+  const which = { in: asks.map(({ id }) => id) }, no = { answer: "no", answeredAt: { lt: old.no } } as const;
+  await tx.poolAsk.updateMany({ where: { id: which, state: "open" }, data: { state: "taken_back", endedAt: now } });
+  return (await tx.poolAnswer.deleteMany({ where: { askId: which, ask: { state: "taken_back" }, OR: [no, { OR: [{ answer: null }, { answer: "yes" }], ask: { askedAt: { lt: old.rest } } }] } })).count;
+});
 
 /** The day all of these can be asked again, in Chicago, or null when they can now. `sharing` are those who share the studio's money already. */
-function againFrom(parts: readonly { userId: string; answer: string | null; answeredAt: Date | null }[], sharing: readonly string[], now: Date): Day | null {
+export function againFrom(parts: readonly { userId: string; answer: string | null; answeredAt: Date | null }[], sharing: readonly string[], now: Date): Day | null {
   const from = parts.flatMap(({ userId, answer, answeredAt }) => answer === "no" ? [addDays(chicagoDayOf(answeredAt!.getTime()), sharing.includes(userId) ? 1 : QUIET_DAYS + 1)] : []).sort().at(-1);
   return from && from > chicagoDayOf(now.getTime()) ? from : null;
 }
@@ -128,9 +145,13 @@ export function askForShares(makerUserId: string, wanted: readonly WantedShare[]
     if (!await tx.user.count({ where: { id: makerUserId, status: "active", games: makes } })) return { problem: "missing" };
     // An answer holds this row, so whatever it makes of the ask is there to read once the lock is ours.
     await tx.$queryRaw`SELECT id FROM "ShareAsk" WHERE "studioUserId" = ${makerUserId} AND state = 'open' FOR UPDATE`;
+    // The same of a question about the pool for creators, which is always taken after an ask for shares.
+    await tx.$queryRaw`SELECT id FROM "PoolAsk" WHERE "studioUserId" = ${makerUserId} AND state = 'open' FOR UPDATE`;
     const open = await tx.shareAsk.findFirst({ where: { studioUserId: makerUserId, state: "open" }, select: { id: true, parts: { select: { userId: true } } } });
     const newest = await newestAgreed(makerUserId, tx), changed = agreed !== undefined && newest !== agreed;
     if ((open?.id ?? null) !== instead || changed) return { problem: "open", id: open?.id ?? (changed ? newest : instead ?? newest) };
+    // Each question asks for a yes to a sum that the other would change.
+    if (await tx.poolAsk.count({ where: { studioUserId: makerUserId, state: "open" } })) return { problem: "pool" };
     const month = splitStarts(now.getTime()), splits = await splitsOf([makerUserId], tx), old = splits(makerUserId, month), sharing = [makerUserId, ...old.map(({ userId }) => userId)];
     const pages = await askable(tx, makerUserId, { handle: { in: lines.flatMap(({ handle }) => handle === null ? [] : [handle]) } }, sharing, now, clock);
     const byHandle = new Map(pages.map(({ handle, userId }) => [handle, userId]));
@@ -306,6 +327,8 @@ export const makes = { some: { state: { not: "thrown_away" } } } satisfies Prism
 const partsOf = { orderBy: { userId: "asc" }, select: { userId: true, percent: true, answer: true, user: { select: { status: true } } } } satisfies Prisma.ShareAsk$partsArgs;
 /** How long the maker's card says that their last ask is over. */
 const SAID_FOR = 30 * 24 * 60 * 60_000;
+/** Whether a maker's newest ask changed nothing and ended so lately that their card still says so. The same for a question about the pool. */
+export const isJustOver = (last: { state: string; endedAt: Date | null } | null, now: number) => last?.state === "taken_back" && !!last.endedAt && now - last.endedAt.getTime() < SAID_FOR;
 
 /** Who shares a studio's money now and from next month on, and who its open ask waits for. Only for its maker and for those with a share now or then. */
 export const studioShares = async (makerUserId: string, viewerId: string, clock: Clock = systemClock): Promise<StudioShares | null> => (await studioLines(makerUserId, viewerId, clock))?.shares ?? null;
@@ -327,7 +350,7 @@ async function studioLines(makerUserId: string, viewerId: string, clock: Clock):
       name: names.get(userId) ?? null, you: userId === viewerId, percent: now.get(userId) ?? 0, next: later.get(userId) ?? 0, asked: asked && (asked.get(userId) ?? 0),
     })),
     from: changes ? next : null, ask: ask && { id: ask.id, waitsFor: waits.map(userId => names.get(userId) ?? null), stuck: isStuck(ask.studio, ask.parts) },
-    ended: last?.state === "taken_back" && !!last.endedAt && clock.epochMs() - last.endedAt.getTime() < SAID_FOR,
+    ended: isJustOver(last, clock.epochMs()),
   } };
 }
 

@@ -8,6 +8,8 @@ import { pageHasSettled, waitForState } from "../support/wait.ts";
 
 const feed = (page: Page) => page.locator("[data-feed]");
 const ids = (page: Page) => page.locator("[data-id]").evaluateAll((nodes) => nodes.map((n) => n.getAttribute("data-id")));
+/** Only the seeded games, in the order given: another journey's game can come and go in Fresh at any time. */
+const seeded = (all: (string | null)[]) => all.filter((id) => id?.startsWith("seed-game-"));
 async function last(page: Page) {
   await page.locator("[data-moving]").evaluate((el) => el.scrollTo({ top: el.scrollHeight, behavior: "instant" }));
 }
@@ -23,7 +25,7 @@ test("repeated pages never reorder the list and Watch them again resets it", asy
   await openApp(page, "/feed");
   await waitForState(feed(page), "ready");
   const before = await ids(page);
-  expect(before.length).toBeGreaterThan(1);
+  expect(seeded(before).length).toBeGreaterThan(1);
   await last(page);
   await continued(page, before);
   const grown = await ids(page);
@@ -34,7 +36,7 @@ test("repeated pages never reorder the list and Watch them again resets it", asy
   await page.getByRole("button", { name: "Watch them again" }).click();
   await waitForState(feed(page), "ready");
   await waitForState(page.locator("[data-current=true] .clip"), "playing");
-  expect(await ids(page)).toEqual(before);
+  expect(seeded(await ids(page))).toEqual(seeded(before));
   await expect(page.locator("[data-id]").first()).toHaveAttribute("data-current", "true");
 });
 test("Fresh keeps playing and prefetching past a caught-up marker", async ({ page }) => {

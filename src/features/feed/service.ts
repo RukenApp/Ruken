@@ -72,6 +72,11 @@ export interface FeedServiceDeps extends Pick<FeedRepository, "liveGames" | "mem
   ): Promise<Map<string, ClipMarks>>;
   /** The viewer's friends who liked each of these games (none when signed out); left out, nobody. */
   friendLikesOf?(viewerId: string | null, gameIds: readonly string[]): Promise<Map<string, FriendLikes>>;
+  /**
+   * How many are playing now. It is called as a page begins, and what it answers is called when the page is ready: it gives the number of
+   * each game that shows one, and never waits. Left out, no clip has a number.
+   */
+  playingNow?: () => (games: { id: string; on: boolean }[]) => ReadonlyMap<string, number>;
   /** The private ranker, when this app has one bound; left out or null, the open ranker answers every page. */
   privateRanker?: () => Ranker | null;
   /** The open ranker; left out, the feed's own (public-ranker.ts). */
@@ -102,6 +107,8 @@ export interface FeedClip {
   soon?: true;
   earlyPlay?: "play" | "startPlaytesting" | "playtest";
   wishlisted?: boolean;
+  /** How many are playing it now, rounded down. Not there at all where no number shows. */
+  playing?: number;
   id: string;
   key: string;
   slug: string;
@@ -282,6 +289,16 @@ export function createFeedService(deps: FeedServiceDeps) {
     };
   }
 
+  /** Puts how many are playing on the clips whose game shows it, and nothing on the others. */
+  function withPlaying(page: FeedPage, games: readonly ListedGame[], now: ReturnType<NonNullable<FeedServiceDeps["playingNow"]>> | undefined): FeedPage {
+    const numbers = now?.(games.map(({ id, pulse }) => ({ id, on: !!pulse })));
+    for (const clip of page.clips) {
+      const people = clip.gameId && numbers?.get(clip.gameId);
+      if (people) clip.playing = people;
+    }
+    return page;
+  }
+
   // Both the dot and the tab use the full eligible catalogue, independent of the ranked page.
   async function incoming(viewerId: string, games: ListedGame[]) {
     const byId = new Map(games.map(game => [game.id, game]));
@@ -293,6 +310,7 @@ export function createFeedService(deps: FeedServiceDeps) {
   }
 
   async function yourTurnPage(viewerId: string, ageBand: ListAge = null): Promise<FeedPage> {
+    const playing = deps.playingNow?.();
     const { games, upcoming } = await candidates(ageBand);
     const rows = await incoming(viewerId, games);
     if (!rows.length) return { clips: [], next: null };
@@ -301,14 +319,14 @@ export function createFeedService(deps: FeedServiceDeps) {
     const [makers, followed, marks, friends] = await Promise.all([
       deps.makersOf(ids), deps.followedAmong?.(viewerId, ids), marksFor(viewerId, shown), friendLikesOf(viewerId, shown),
     ]);
-    return {
+    return withPlaying({
       unseen: rows.some(row => row.unseen), next: null,
       clips: rows.map(({ game, senders }) => ({
         ...clipOf(`sent-${game.publicId}`, 0, game, makers.get(game.makerUserId),
           !!followed?.has(game.makerUserId), viewerId, marks, friends, upcoming.has(game.id)),
         senders: senders.slice(0, 3).map(({ name, photoKey }) => ({ name, photo: photoKey ? deps.media(photoKey) : null })),
       })),
-    };
+    }, shown, playing);
   }
 
   async function marksFor(viewer: string | null, games: ListedGame[]) {
@@ -384,6 +402,7 @@ export function createFeedService(deps: FeedServiceDeps) {
       if (!cursor.rest) return null;
     }
 
+    const playing = deps.playingNow?.();
     const nowMs = deps.clock.epochMs();
     const [{ games, upcoming, all }, beats, found] = await Promise.all([
       candidates(ageBand, viewerId), beatsBy(nowMs), lead === undefined ? null : deps.liveGameBySlug?.(lead),
@@ -501,7 +520,7 @@ export function createFeedService(deps: FeedServiceDeps) {
           result.ask = { key: at, slug: asked.slug, name: asked.name };
       }
     }
-    return result;
+    return withPlaying(result, shownGames, playing);
   }
 
   /**
@@ -510,6 +529,7 @@ export function createFeedService(deps: FeedServiceDeps) {
    * `following` is how many makers they follow (0 says so on the screen), so the screen can say so; no game of theirs live is an empty page.
    */
   async function followedPage(viewerId: string, ageBand: ListAge = null): Promise<{ following: number; page: FeedPage }> {
+    const playing = deps.playingNow?.();
     const [makerIds, { games: offeredGames, upcoming, all }] = await Promise.all([
       deps.followedMakerIds?.(viewerId) ?? [], candidates(ageBand, viewerId),
     ]);
@@ -537,7 +557,7 @@ export function createFeedService(deps: FeedServiceDeps) {
           ]);
     return {
       following: makerIds.length,
-      page: {
+      page: withPlaying({
         ...(unseen && { unseen }),
         next: null,
         clips: games.map((game) =>
@@ -553,7 +573,7 @@ export function createFeedService(deps: FeedServiceDeps) {
             upcoming.has(game.id),
           ),
         ),
-      },
+      }, games, playing),
     };
   }
 

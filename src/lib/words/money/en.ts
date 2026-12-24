@@ -187,6 +187,7 @@ export const words = {
       today: (names: string) => `You already asked ${names} today. You can ask again tomorrow.`,
       fresh: (most: number) => `You can ask ${most} new people a day. Take someone out, or ask tomorrow.`,
       leaving: "Someone who shares is closing their account, so the shares can't change yet. Try again in two weeks.",
+      pool: "You're asking everyone about the creator pool right now. Wait for their answers, or take that back first.",
       over: "This ask is over, so your answer can't change.", changed: "Someone just changed their answer. Look again before you ask again.",
     },
   },

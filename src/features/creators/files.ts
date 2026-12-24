@@ -55,19 +55,22 @@ async function startOf(reader: ReadableStreamDefaultReader<Uint8Array>, least: n
 /** Whatever can't be deleted now, the hourly sweep finds: no row names it. */
 const orSweep = (work: Promise<unknown>) => work.catch((cause: unknown) => { console.error("A fan clip's file is left for the sweep:", cause); });
 
-/** Deletes all there is of one clip. `looked`: our AI looks at it right now, so what it looks at stays until that is over. */
-export async function dropClip(files: FileStore, post: string, round: number, looked = false) {
+/**
+ * Deletes all there is of one clip. `sent`: it was sent once, so what our AI looks at stays for the sweep. A look can still run then, or have
+ * said harm and wait for its lock, which failed and is tried again.
+ */
+export async function dropClip(files: FileStore, post: string, round: number, sent: boolean) {
   const folder = folderOf(post, round), stays = lookFolderOf(originalOf(post, round, "video/mp4"));
-  if (!looked) await files.deleteAll(folder);
+  if (!sent) await files.deleteAll(folder);
   else for (const key of await files.list(folder)) if (!key.startsWith(stays)) await files.delete(key);
 }
 
 /**
  * `missing`: no such post of theirs that takes a file, or that still took this one when it was whole, as another upload that starts ends the one
  * before it. `size`: over 95 MB, or not the size that was said. `type`: no MP4, MOV or WebM. `sample`: outside production only Ruken's own sample
- * clips are taken. `day`: five uploads of this post began today.
+ * clips are taken. `day`: five uploads of this post began today. `most`: twenty did in all, so it takes no more.
  */
-export type FileAnswer = "taken" | "missing" | "size" | "type" | "sample" | "day";
+export type FileAnswer = "taken" | "missing" | "size" | "type" | "sample" | "day" | "most";
 /**
  * Takes a clip as it comes in, the first of a post or a new one, and never holds more of it than a piece. All that can be refused is refused
  * before a byte is stored or a number is given out. One that stops half way throws, and leaves the post as it was.
@@ -117,7 +120,7 @@ export async function takeClipFile(root: Pick<AppRoot, "auth" | "files">, userId
     await orSweep(files.delete(key));
     return "missing";
   }
-  if (kept.before) await orSweep(dropClip(files, postId, kept.before, kept.looked));
+  if (kept.before) await orSweep(dropClip(files, postId, kept.before, kept.sent));
   return "taken";
 }
 

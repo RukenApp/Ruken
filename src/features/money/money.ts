@@ -1,3 +1,5 @@
+// What creators earn, and the pool a studio gives them, are behind a gate and aren't here. A route imports `creators.ts`, `creator-pool.ts`
+// and `store/creator-pool.ts` by their own path, so the rule about the gate sees which routes do.
 export type * from "./ports.ts";
 export * from "./adapters.ts";
 export * from "./sums.ts";
