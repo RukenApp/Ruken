@@ -217,16 +217,22 @@ it("counts three an hour and five a day, deleted ones too, and two tabs can't bo
 it("gives somebody their empty draft of a game again, for an hour", async () => {
   const who = await person(), first = await start(who), other = await start(who, { game: GAMES[1].slug });
   // Two more presses, one of them in another tab, and nothing of the day is used up.
-  expect(await Promise.all([start(who, { bytes: 2000 }), start(who)])).toEqual([first, first]);
+  expect(await Promise.all([start(who), start(who)])).toEqual([first, first]);
   expect(await start(who, { game: GAMES[1].slug })).toEqual(other);
   expect(await db.creatorPost.count({ where: { creatorUserId: who.userId } })).toBe(2);
   expect(await start(await person())).not.toEqual(first);
+  // Another file is another clip, and the first draft is still there for its own.
+  const large = await start(who, { bytes: 2000 });
+  expect(large).toEqual({ id: expect.any(String) });
+  expect([first, other]).not.toContainEqual(large);
+  expect(await Promise.all([start(who), start(who, { bytes: 2000 })])).toEqual([first, large]);
+  expect(await start(who, { type: "video/webm" })).toEqual({ problem: "hour" });
   // One with an upload that began is no empty one, and neither is one that lost its place.
-  await db.fanClip.update({ where: { postId: (first as { id: string }).id }, data: { uploads: 1 } });
-  const third = await start(who);
-  expect([first, other]).not.toContainEqual(third);
+  const another = await person(), began = await draft(another), next = await start(another);
+  expect(next).toEqual({ id: expect.any(String) });
+  expect(next).not.toEqual({ id: began });
   hours(1);
-  expect([first, other, third]).not.toContainEqual(await start(who));
+  expect([{ id: began }, next]).not.toContainEqual(await start(another));
 });
 
 it("has at most two of a person's being made or looked at, whichever way they come", async () => {
@@ -479,6 +485,27 @@ it("lets a Post and the clean-up of the same clip come one after the other, whic
     const said = first === "Post" ? (await meet(id, post, clear))[0] : (await meet(id, clear, post))[1];
     expect([said, await stateOf(id), files.keys().includes(file)], first).toEqual(first === "Post" ? ["sent", "making", true] : ["changed", "failed", false]);
   }
+});
+
+it("goes on with the others when the database fails for one, and takes that one the next time", async () => {
+  await inside(() => clearUnsent(files, clock));
+  const who = await person(), ids = [await draft(who), await draft(who)].sort(), said = spyOn(console, "error").mockImplementation(() => {});
+  let asked = 0;
+  const failing = new Proxy(db, { get(_, name) {
+    const value: unknown = Reflect.get(db, name);
+    if (name === "$transaction" && ++asked === 1) return () => Promise.reject(new Error("The database is down"));
+    return typeof value === "function" ? value.bind(db) : value;
+  } });
+  hours(25);
+  try {
+    await databasePerRequest(() => failing, () => {})({ event: {} as never, resolve: async () => { await clearUnsent(files, clock); return new Response(); } });
+    expect(said.mock.calls).toEqual([[`A clip that nobody sent stayed: ${ids[0]}, Error`]]);
+  } finally {
+    said.mockRestore();
+  }
+  expect(await Promise.all(ids.map(stateOf))).toEqual(["draft", "deleted"]);
+  await inside(() => clearUnsent(files, clock));
+  expect(await stateOf(ids[0]!)).toBe("deleted");
 });
 
 it("goes on with the others when the files of one can't go", async () => {

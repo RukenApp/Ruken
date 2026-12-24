@@ -15,7 +15,7 @@ export const LIMITS = {
   streamsADay: 20,
 } as const;
 
-/** Uploads into one post that can start in a day, and ever. Whoever gives one its number asks both: only what is sent counts above. */
+/** Uploads into one post that can start in a day, and ever. RateLimit counts starts by post and Chicago day, FanClip.uploads counts all starts. */
 export const UPLOADS_A_DAY = 5;
 export const UPLOADS_MOST = 20;
 

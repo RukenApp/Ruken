@@ -52,8 +52,10 @@ export async function sendClip(root: AppRoot, viewer: Viewer, postId: string, wa
   return kept === "kept" ? { problem: "break" } : kept;
 }
 
-/** A file that didn't go says only whose it is, as an error of the store can hold more. The hourly job takes what is left. */
-const stayed = (postId: string, error: unknown) => { console.error(`Files of a deleted clip stayed: ${postId}, ${error instanceof Error ? error.name : "unknown"}`); };
+/** What didn't go says only which post it is of, as an error of the store or the database can hold more. The hourly job tries it again. */
+const stayed = (what: "Files of a deleted clip" | "A clip that nobody sent", postId: string, error: unknown) => {
+  console.error(`${what} stayed: ${postId}, ${error instanceof Error ? error.name : "unknown"}`);
+};
 /** All of a post's files, or all but what our AI looked at. The sweep takes that once no look and no lock of it is open. */
 async function dropFiles(files: FileStore, postId: string, keepLook: boolean) {
   const folder = `fan/${postId}/`;
@@ -67,16 +69,17 @@ async function dropFiles(files: FileStore, postId: string, keepLook: boolean) {
  */
 export async function deletePost({ files, runInBackground }: Pick<AppRoot, "files" | "runInBackground">, userId: string, postId: string, lock: LockPost, clock: Clock = systemClock): Promise<boolean> {
   const goes = await dropOwn(userId, postId, lock, new Date(clock.epochMs()));
-  if (goes === "all" || goes === "but_look") runInBackground(() => dropFiles(files, postId, goes === "but_look").catch((error: unknown) => { stayed(postId, error); }));
+  if (goes === "all" || goes === "but_look") runInBackground(() => dropFiles(files, postId, goes === "but_look").catch((error: unknown) => { stayed("Files of a deleted clip", postId, error); }));
   return goes !== null;
 }
 /** Lets go of what nobody sent within a day: drafts, and new clips in the place of another. The hourly job calls it (unit A8). One that fails stops no other. */
 export async function clearUnsent(files: FileStore, clock: Clock = systemClock): Promise<void> {
   const before = new Date(clock.epochMs() - UNSENT_MS);
-  for (const { id, userId } of await unsentSince(before)) try {
-    const folder = await dropUnsent(userId, id, before);
-    if (folder) await files.deleteAll(folder);
-  } catch (error) { stayed(id, error); }
+  for (const { id, userId } of await unsentSince(before)) {
+    let folder: string | null = null;
+    try { folder = await dropUnsent(userId, id, before); } catch (error) { stayed("A clip that nobody sent", id, error); }
+    if (folder) await files.deleteAll(folder).catch((error: unknown) => { stayed("Files of a deleted clip", id, error); });
+  }
 }
 
 /** The maker's switch for clips and streams of a game. False when it isn't their game. Unit B8 shows it. */

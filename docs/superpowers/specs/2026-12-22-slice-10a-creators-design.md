@@ -379,12 +379,12 @@ Nobody but the creator sees a clip before this.
 | Being made or looked at, for one person | 2 | the encoder is shared |
 | New drafts, for one person | 3 an hour, 5 a day | |
 | New stream posts, for one person at one place | 20 a day | going back and forth between two games makes a new post each time. Not counted by channel, since unlinking takes that off its posts |
-| Uploads that start, for one post | 5 a day, 20 ever | one that is never sent counts in no other row here, and each can be 95 MB. Both are asked where the number is given out |
+| Uploads that start, for one post | 5 a day, 20 ever | one that is never sent counts in no other row here. A3 asks both where it gives out the number: `RateLimit` has the 5, by post and by day, and `FanClip.uploads` the 20 |
 | Kept, for one person | 100 | about 7 GB, or $0.13 a month |
 | New clips a day, for all of Ruken | 100, of which at most 50 from people who never had one shown | about $1.10 of encoding and $0.60 of looks |
 | Reports by one person | the reports' own limit | |
 
-**Twenty accounts could use up the 100 a day, so half of it is kept.** At most 50 a day come from people who have never had a clip shown. A draft with no file after an hour gives its place in Ruken's 100 back, so the day can't be used up with nothing. Until then the same person gets that draft again for the same game, not a second one. It still counts towards that person's own 3 an hour and 5 a day. One press turns uploads off. What is left: on such a day, new people wait until tomorrow.
+**Twenty accounts could use up the 100 a day, so half of it is kept.** At most 50 a day come from people who have never had a clip shown. A draft with no file after an hour gives its place in Ruken's 100 back, so the day can't be used up with nothing. Until then the same person gets that draft again for the same file and game, not a second one. It still counts towards that person's own 3 an hour and 5 a day. One press turns uploads off. What is left: on such a day, new people wait until tomorrow.
 
 A day is Chicago's, as in Slice 10. A deleted clip still counts, so deleting and posting again gives nobody more. The 3 an hour hold across midnight.
 
@@ -474,7 +474,7 @@ To go past 100, the owner raises the first two together. Past about 250, it also
 
 ### 3.9 Deleting
 
-- **The creator deletes a clip at once**, with no question and no Undo, as the owner ruled. The row stays with no words and no file, so a report, a mark or a paid line still points at something. The files go once the answer has gone. **What our AI looked at stays for the sweep**, unless nothing of the post was ever sent: a look that said harm can still wait for its lock, also of a clip that another took the place of. **The sweep (A8)** takes the folder of each `deleted` post, of each clip whose post has no `cameAt` any more, and of each clip that another took the place of, once no look and no lock of it is open.
+- **The creator deletes a clip at once**, with no question and no Undo, as the owner ruled. The row stays with no words and no file, so a report, a mark or a paid line still points at something. The files go once the answer has gone. **What our AI looked at stays for the sweep**, unless nothing of the post was ever sent: a look that said harm can still wait for its lock, also of a clip that another took the place of. **The sweep (A8)** takes the folder of each `deleted` post, of each clip whose post has no `cameAt` any more, and of each clip that another took the place of, once no look and no lock of it is open. **Keep the current upload number while the post takes a file.** Its upload may still be finishing.
 - **What nobody sent goes after 24 hours**, by the hourly sweep (`clearUnsent`): a draft whole, counted from when it was made, and of a new clip in the place of one sent back or failed only the new file, counted from when it was here. That post keeps its state and its words.
 - **A clip that is being looked at can be deleted too.** Its stills are kept until that look is over, as `keepTaken()` does for a maker's file, so harm in it still reaches the owner. The post stays `deleted` whatever the look says.
 - **A locked one can be deleted by its creator too**: it is gone for them, and the row of 3.2 keeps that they did.
@@ -980,6 +980,7 @@ A test puts a hold on a creator who also makes games and shares a third studio, 
 | A new clip in the place of one that was sent back, from two tabs | each upload has its own number and folder; the later number stays. Post takes the person's advisory lock and names `sent_back` or `failed`; the second gets `409` |
 | An upload that ends, and Post in another tab, a lock or a deletion | the post's row is locked first by each. An upload that comes second finds a post that takes no file, and deletes its own; a Post that comes second sends the clip that is here by then |
 | A lock that is answered "not harm", and its creator deleting it just then | the post's row is locked first by each. If the delete was first, its row is there and the post goes to `deleted`; if the answer was, the delete finds a post that isn't locked and deletes it |
+| Somebody on staff locking a clip, and its creator deleting it just then | the post's row, which both take before anything else of that person's, so neither waits for the other in a ring. Whichever is first, the clip is locked or deleted once, and its creator hears that it is gone |
 | A report that a clip could harm a child, and its deletion or its creator's purge | the post's row is locked first by each. A report that is there when the delete looks locks the clip; one that comes after it finds nothing |
 | Two tabs asking whether a channel is live | one update of `askedAt`, which one wins |
 | Two people linking one channel | a unique key on the place and its id |
@@ -1005,6 +1006,7 @@ A test puts a hold on a creator who also makes games and shares a third studio, 
 
 - A question's row, `PoolAsk`, taken after the ledger's lock, where `ShareAsk` is taken today. The last yes writes a version and takes nothing more.
 - A post's locks: the person's advisory lock, the day's, then `CreatorPost`, then `FanClip`, or for a stream `LiveStream` or `StreamsStopped` and then `CreatorChannel`. `letChannelOn()` takes them so: the creator's advisory lock, the post, the stop. **Whoever writes to a post and to its clip takes the post's row first**: an upload, the encoder's answer, a deletion. A change of a clip's file or words takes the post's row by itself, in its trigger, so the other way round two could wait for each other for ever. Nobody but the purge holds one with the ledger. A look holds `User` and then the post, as it does for a review.
+- **A lock of a fan clip takes the post before its creator's `MakerPage`**, and no `User` `FOR UPDATE` after the post. Today's locks hold the page first (`holdPage()`), and `deletePost` already holds the post when it calls its lock. The other way round a staff lock and a delete could wait for each other, the database would end one of them, and the creator's error would tell. So the `lock` that `deletePost` is handed takes neither of the two, every other lock of a fan clip (A7) takes the post first, and the purge (A8) takes a person's posts before their page.
 - The purge has `User` and the ledger, then takes asks back and clears posts by plain updates in id order, without either advisory lock, **and before it rewrites the account's own row**. Until that rewrite, the rows other people's presses write about this person still go in, so a last yes or a staff answer that holds a row can finish and the purge waits for it, never the other way round.
 - **Nothing on the play path, the feed or an upload takes the ledger.** No port is called while any lock is held.
 
