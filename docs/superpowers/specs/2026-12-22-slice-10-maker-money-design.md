@@ -120,7 +120,7 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 
 - **The bank form's end asks for a proof too.** `PUT /api/money/pay/bank` takes the proof that `openBank()` answered. It lasts an hour, because a form takes longer than the 10 minutes of any other proof. Without it, someone with only a stolen session could make the provider's newest bank the one that is paid.
 - **A yes about a wallet names the wallet.** `PUT /api/money/pay/confirm` takes the way's id. If another wallet was saved in between, the yes is not for that one.
-- **H1 asks the ID check again before it makes a list.** The check can end hours after the form does, and nothing tells Ruken. So `buildPayday()` first asks the provider about each person who is owed and whose check is still `waiting`, before it takes any lock. E2 asks too, with `look()`, when the page opens.
+- **H1 asks the ID check again before it makes a list.** The check can end hours after the form does, and nothing tells Ruken. So `buildPayday()` first asks the provider about each person who is owed and whose check isn't `passed`, before it takes any lock. E2 asks too, with `look()`, when the page opens.
 - **Four functions the row doesn't name**, because E2 has only screens and addresses. `useAgain()` goes back to a way saved before, as a new row, so the 10th counts for it too. `openTax()` opens the tax form and keeps which one. `look()` asks the check and the form again. `fillTestForm()` is behind the test form of the fakes, and is refused with a real provider.
 
 ### What the provider's public pages say
