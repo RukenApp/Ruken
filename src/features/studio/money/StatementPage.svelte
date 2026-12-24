@@ -10,7 +10,7 @@
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickMoneyWords } from "../../../lib/words/money/index.ts";
   import type { StatementPage } from "../../money/money.browser.ts";
-  import { lineWords, moneyFormat } from "./written.ts";
+  import { lineWords, moneyFormat, partGoes, statementLede } from "./written.ts";
   import "../studio.css";
 
   type Saved = "saved" | "failed" | null;
@@ -26,14 +26,6 @@
   const name = (person: string | null) => person ?? w.left;
   /** A game's name is only needed when there is more than one. */
   const games = $derived(new Set(statement?.lines.flatMap(({ game }) => game ?? [])).size > 1);
-  const lede = $derived(statement ? [
-    statement.finalOn && w.final(f.day(statement.finalOn)), statement.paid ? w.paid(f.day(statement.paid)) : statement.coming && w.coming(f.day(statement.coming)),
-  ].filter(Boolean).join(" ") : "");
-  /** Where someone's part went, goes, or why it waits. */
-  function goes({ name: who, way, mine, waits }: StatementPage["people"][number]) {
-    if (waits) return (waits === "no-way" ? all.others.noWay : all.others.waits)(name(who));
-    return [way && (way.kind === "bank" ? statement?.paid ? w.paidBank : w.toBank : statement?.paid ? w.paidWallet : w.toWallet)(way.last4), mine && w[mine]].filter(Boolean).join(" · ");
-  }
 
   async function save() {
     if (!statement || saving) return;
@@ -62,7 +54,7 @@
   {:else}
     <div class="group">
       <h1>{f.monthYear(statement.month)}</h1>
-      <p class="hint">{lede}</p>
+      <p class="hint">{statementLede(statement, all, f)}</p>
     </div>
     <div class="panel group">
       <h2>{w.made(name(statement.studio))}</h2>
@@ -90,7 +82,7 @@
       {#if statement.cents < 0}<p class="hint">{w.below}</p>{/if}
       <ul>
         {#each statement.people as person, at (at)}
-          {@const where = goes(person)}
+          {@const where = partGoes(person, !!statement.paid, all)}
           <li class="line">
             <div>
               <span>{w.person(person.you ? w.you(name(person.name)) : name(person.name), f.percent(person.percent))}</span>

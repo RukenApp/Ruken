@@ -843,6 +843,10 @@ Help chats come with Slice 11, so these questions have their own small room unti
 
 Slice 9's Store room gains `$389.26 to you after fees` beside each extra's count, there and on the extra's own page, and Numbers gains `You earned`, with `From extras, after fees` under it and the change over the same time before. Both come from posted sales, less what was given back, and are the reader's own part by each month's shares. Someone with no share in a month sees no amount of it, and Numbers has no `You earned` for someone who has none at all. A sale shows no amount until its money is posted, usually within a day. While nobody can be paid neither shows. When they don't load, Numbers says so and the Store room leaves them out.
 
+### 4.6 In the terminal
+
+`ruken money` says what Money says: what is in the way, what comes and when, what each studio made so far, and its statements. `ruken money statement <statement>` reads one, and `ruken money shares` says who shares. Each has an AI tool that does the same. They only read, for whoever's key it is, and answer `404` while their page does. To change something, the person signs in on the page (decision 38). `money ask` comes with F2. Bring a fan isn't in it yet.
+
 ## 5. Shares and fans
 
 Shares and Bring a fan don't wait for payouts: they open in production during the free beta, each on its own date. The owner approved both Privacy lines on 2026-12-22; Unit D3 brings the first and Unit G the second, each in the PR that first stores what it describes (decisions 43 and 44).
