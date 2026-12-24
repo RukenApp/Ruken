@@ -267,7 +267,7 @@ One machine for Join, the game page store, Extras while playing and buying in th
 
 ### Player: a clip, a video or a song
 
-`loading` → `playing` ⇄ `paused` → `ended` (Watch again); `stalled` → `failed` (Try again, or Next game in the feed); `muted` is a flag beside it, off until the first tap on Sound.
+`loading` → `playing` ⇄ `paused` → `ended` (Watch again); `stalled` → `paused`, or → `failed` (Try again, or Next game in the feed); `muted` is a flag beside it, off until the first tap on Sound.
 
 Other names the page files use for these blocks (component library spec, 2026-12-12): ShowMore is LoadMore, CodeField is CodeBoxes, CountryPicker is PickerList's country list, DayPicker is Calendar.
 

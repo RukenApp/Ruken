@@ -7,7 +7,7 @@ export const player = define("loading", {
   playing: { pause: "paused", end: "ended", stall: "stalled", reset: "ready" },
   paused: { play: "playing", reset: "ready", stall: "stalled" },
   ended: { again: "playing", reset: "ready" },
-  stalled: { play: "playing", fail: "failed", reset: "ready" },
+  stalled: { play: "playing", pause: "paused", fail: "failed", reset: "ready" },
   failed: { retry: "loading" },
 });
 

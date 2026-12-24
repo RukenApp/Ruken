@@ -38,7 +38,7 @@ test("only the public host allows crawling and names the public sitemap", async 
   expect(isPublicHost("www.ruken.io")).toBeFalse();
   const answer = await robots({ url: new URL(site) } as never);
   expect(await answer.text()).toBe([
-    "User-agent: *", "Allow: /", "Disallow: /api/", "Disallow: /jobs/", "Disallow: /webhooks/",
+    "User-agent: *", "Allow: /", "Allow: /media/", "Disallow: /api/", "Disallow: /jobs/", "Disallow: /webhooks/",
     "Disallow: /settings", "Disallow: /me", "Disallow: /inbox", "Disallow: /make", "Disallow: /studio", "Disallow: /staff",
     "Disallow: /join", "Disallow: /play/", "Sitemap: https://ruken.io/sitemap.xml", "",
   ].join("\n"));
