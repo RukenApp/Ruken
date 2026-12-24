@@ -8,10 +8,12 @@
   import ShareCard from "../lib/ui/ShareCard.svelte";
   import SignInAskCard from "../lib/ui/SignInAskCard.svelte";
   import Stage from "./Stage.svelte";
+  import CreatorInfo from "../features/feed/CreatorInfo.svelte";
   import wide from "./clips/wide.mp4";
   import tall from "./clips/ladder/tall/240.mp4";
 
-  let { tab = "fresh", end = false, failed = false, cue = false, card, name = "Orbit", playing, playtestBadge }: {
+  let { tab = "fresh", end = false, failed = false, cue = false, card, name = "Orbit", playing, playtestBadge, fan }: {
+    fan?: string;
     tab?: "fresh" | "followed" | "your-turn";
     end?: boolean;
     failed?: boolean;
@@ -30,6 +32,8 @@
   ];
   const source = (url: string) => ({ poster: "", files: [{ size: 360, url }] });
   const item = $derived({
+    post: fan ? { id: "sample", kind: "clip" as const, says: "Made it without a single hit!", stream: null,
+      creator: { name: fan, handle: "rosa", photo: null, following: false, mine: false }, by: { name: "Pixel", handle: "pixel" } } : undefined,
     id: "orbit", key: "orbit", slug: "orbit", name, playing, playtestBadge, oneLine: "Hop from moon to moon.",
     wide: source(wide), upright: source(tall),
     maker: { name: "Pixel", handle: "pixel", listed: true, mine: false, following: false, photo: null },
@@ -54,7 +58,7 @@
       <div class="video">
         <FeedClip {item} active ahead={false} next={noop} failure={noop} playing={noop} now={failed ? "failed" : undefined} />
       </div>
-      <FeedOverlay {item} {failed} {volume} press={noop} move={noop} />
+      <FeedOverlay {item} {failed} {volume} press={noop} move={noop} info={fan ? CreatorInfo : undefined} />
     {/if}
     <MenuBar current="feed" overClip />
   </div>

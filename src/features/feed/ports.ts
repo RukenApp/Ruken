@@ -60,6 +60,7 @@ export type FeedReader = { userId: string; ageBand: NonNullable<ListAge> } | nul
 
 /** What a card in the feed says of a creator's post, beside its game. */
 export interface PostInfo {
+  by?: { name: string; handle: string | null };
   id: string;
   kind: "clip" | "stream";
   /** The creator's own words, or the title of a stream while it is live. */

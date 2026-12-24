@@ -16,6 +16,8 @@
   const tabs = ["Fresh", "Followed", "Your turn"].map((label) => ({ value: label, label }));
 </script>
 
+<Story asChild name="Fan clip"><FeedStage fan="Rosa" /></Story>
+<Story asChild name="Long fan clip"><FeedStage fan="A very long creator name that still leaves room to follow" name="The longest journey to the far side of the moon" /></Story>
 <Story asChild name="ClipInfo"
   ><Stage clip
     ><ClipInfo

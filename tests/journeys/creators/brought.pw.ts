@@ -63,6 +63,25 @@ test("someone signed out opens a game from a clip, signs in, joins and plays, an
   } finally { await cleanup(); }
 });
 
+test("Play in the feed, signed out, keeps the clip through sign-in", async ({ page }, info) => {
+  const { db, play, button, state, phone, joinsAndPlays, cleanup } = await cameFrom(page, info, "607", "test-orbit-hop");
+  const post = play.split("?from=")[1]!;
+  try {
+    await page.route("**/media/fan/**/*.mp4*", route => route.fulfill({ path: "tests/support/maker-clip.mp4", contentType: "video/mp4" }));
+    await openApp(page, "/c/" + post);
+    await expect(page.locator(".info")).toHaveAttribute("data-post", post);
+    await page.keyboard.press("Enter");
+    await button(words.common.signIn).click();
+    await state("signin", "blank");
+    await expect(page).toHaveURL("/sign-in?next=" + encodeURIComponent(play));
+    await page.getByLabel(words.field.phone, { exact: true }).fill(phone);
+    await page.getByLabel(words.gettingIn.password).and(page.locator("input")).fill(password);
+    await button(words.gettingIn.signIn).click();
+    await joinsAndPlays(play);
+    expect((await db.postDay.aggregate({ where: { postId: post }, _sum: { played: true } }))._sum.played).toBe(1);
+  } finally { await cleanup(); }
+});
+
 test("an adult opens an 18+ game from a clip, passes the age check, joins and plays, and the clip counts", async ({ page }, info) => {
   const { db, id, play, joinsAndPlays, cleanup } = await cameFrom(page, info, "606", "test-night");
   const gate = page.locator("[data-age-check]"), checked = play + "&checked=1";

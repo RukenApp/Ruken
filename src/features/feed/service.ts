@@ -104,6 +104,7 @@ export interface ClipSource {
 }
 
 export interface FeedClip {
+  post?: PostInfo;
   gameId?: string;
   senders?: { name: string; photo: string | null }[];
   playtestBadge?: boolean;
