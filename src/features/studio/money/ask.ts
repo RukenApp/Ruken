@@ -14,6 +14,8 @@ export interface Said {
   kind?: "bank" | "usdc"; last4?: string; way?: string;
   /** That payday, or the day someone can be asked for shares again. */
   from?: string;
+  /** The Studio inbox says it too. */
+  told?: boolean;
   /** Who said no to shares, and can't be asked again yet. */
   names?: (string | null)[];
   /** The ask that was made, or the one to look at first. */
@@ -21,6 +23,9 @@ export interface Said {
   /** The ask for shares, as it is after the press. */
   ask?: ShareAskView;
 }
+
+/** What someone asks about: a line of a statement, or money that is held, which counts to its month's statement. */
+export interface About { statement: string; line: string; /** It in words. */ title: string; /** What the line says it is. */ amount?: string; held?: boolean }
 
 /** Money, where these pages go back to for whoever it opens for. */
 export const HOME = "/studio/money";

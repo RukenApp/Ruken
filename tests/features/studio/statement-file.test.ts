@@ -11,7 +11,8 @@ const w = pickMoneyWords(), page: StatementPage = {
     { key: "sales:one", cents: 123_456, sales: 1, gameId: "one", game: '+HYPERLINK("http://x.example")' }, { key: "ruken:one", cents: -123_455, gameId: "one", game: "Moss, Garden", percents: [30] },
     { key: "fix:one", cents: -5, says: "-1 was a test", aboutPeriod: toMonth("2026-08") },
   ],
-  people: [{ name: "@Mia", you: true, percent: 60, cents: -3, way: null, mine: null, waits: null }, { name: null, you: false, percent: 40, cents: -1, way: null, mine: null, waits: null }],
+  mayAsk: false, questions: [],
+  people: [{ key: "person:0", name: "@Mia", you: true, percent: 60, cents: -3, way: null, mine: null, waits: null }, { key: "person:1", name: null, you: false, percent: 40, cents: -1, way: null, mine: null, waits: null }],
 };
 
 it("puts every line, the total and each person in the file, to the cent, and no cell a spreadsheet would run", () => {

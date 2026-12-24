@@ -64,10 +64,12 @@ export const DID = {
   "staff.add": "added", "staff.job": "job", "staff.reset": "reset", "staff.pause": "paused", "staff.let_back": "letIn", "staff.alone": "alone", "staff.end": "tookOff",
   "staff.tick": "ticked", "staff.untick": "unticked", "staff.put_back": "returned", "staff.look_over": "agreed",
   "practice.call": "practised", "how.edit": "page", "how.take": "tookChange", "how.leave": "leftChange", "refund.done": "refund", "refund.also": "refundToo", "refund.refused": "refundNo", "refund.ask": "asked", "owner.away": "away",
-  "month.check": "monthChecked", "month.file": "savedBooks", "month.final": "monthClosed", "dispute.fight": "disputeFought", "dispute.give_back": "disputeGiven", "money.fix": "moneyFixed", "money.confirm": "walletAsked", "payday.approve": "paydayYes", "payday.stop": "paydayStopped", "payout.look": "payoutAsked", "payout.said": "payoutSaid", "hold.make": "moneyHeld", "hold.pay": "moneyLetGo", "hold.fake": "moneyFake",
+  "month.check": "monthChecked", "month.file": "savedBooks", "month.final": "monthClosed", "dispute.fight": "disputeFought", "dispute.give_back": "disputeGiven", "money.fix": "moneyFixed", "money.confirm": "walletAsked", "payday.approve": "paydayYes", "payday.stop": "paydayStopped", "payout.look": "payoutAsked", "payout.said": "payoutSaid", "hold.make": "moneyHeld", "hold.pay": "moneyLetGo", "hold.fake": "moneyFake", "question.answer": "moneyAnswered",
 } as const satisfies Record<string, keyof StaffWords["record"]["did"]>;
 /** The other sentence of an action that can be a yes or a no. */
 const DISAGREED: Partial<Record<string, keyof StaffWords["record"]["did"]>> = { "ai.spot_check": "disagreedAi", "staff.look_over": "disagreed", "owner.away": "home" };
+/** The sentence of an action that says something else when it was done in the money room. */
+const IN_MONEY: Partial<Record<string, keyof StaffWords["record"]["did"]>> = { "account.whose": "askedPayer" };
 
 type Asked = keyof StaffWords["record"]["asks"];
 /**
@@ -110,7 +112,7 @@ export function told(line: RoomLine, w: StaffWords) {
     : about?.kind === "month" && about.name ? monthOf(about.name + "-15", w.locale) : about?.kind === "payday" && about.name ? dayOf(about.name, w.locale) : about?.name ?? null;
   const amount = line.cents === undefined ? null : dollars(line.cents, w.locale);
   const subject = amount !== null && about?.kind === "hold" ? r.heldOf(amount, name ?? r.about.account(null), line.accounts ?? 0) : amount !== null ? line.action === "ai.limit" ? amount : r.limitOf(amount) : !about ? line.room === "money" ? r.about.money(null) : "" : (own(r.about, about.kind) ?? r.about.other)(name);
-  const did = line.agreed === false && DISAGREED[line.action] || own(DID, line.action), sentence = did && r.did[did];
+  const did = line.agreed === false && DISAGREED[line.action] || line.room === "money" && own(IN_MONEY, line.action) || own(DID, line.action), sentence = did && r.did[did];
   // An action with no sentence yet shows its own name, so no line is ever left out.
   const said = !sentence ? who + " · " + line.action : typeof sentence === "string" ? sentence : sentence(who, askedFor(line, about ? subject : amount ?? subject, w) ?? subject);
   const gave = line.gave && (own<{ name: string }>(w.ticks, line.gave) ?? own<{ name: string }>(w.jobs, line.gave))?.name;
@@ -134,7 +136,7 @@ export function codesFor(typed: string, w: StaffWords) {
   if (words === " " || typed.startsWith("@")) return { actions: [], kinds: [] };
   const says = (...texts: string[]) => texts.some(text => plain(text).includes(words));
   return {
-    actions: Object.entries(DID).filter(([code, key]) => says(code, ...[key, DISAGREED[code]].flatMap(one => {
+    actions: Object.entries(DID).filter(([code, key]) => says(code, ...[key, DISAGREED[code], IN_MONEY[code]].flatMap(one => {
       const said = one && did[one];
       return !said ? [] : typeof said === "string" ? said : said("", "");
     }))).map(([code]) => code),

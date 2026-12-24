@@ -305,6 +305,8 @@ model Statement {
   questions    StatementQuestion[]
 
   @@unique([makerUserId, period])
+  // Whoever it shared something out to is found by what is in it.
+  @@index([document(ops: JsonbPathOps)], type: Gin)
 }
 
 /// One line of a statement, kept as a row so a maker's lines can be searched and questioned. Added and never changed.
@@ -747,6 +749,7 @@ model Payout {
 
   @@unique([runId, userId])
   @@index([state, sendingAt])
+  @@index([userId])
 }
 
 /// One question to the provider about a payout, or an answer two people entered. A send is written before it is asked and again with its
@@ -801,6 +804,7 @@ model MoneyHoldPart {
   user User      @relation(fields: [userId], references: [id], onDelete: Restrict)
 
   @@id([holdId, userId])
+  @@index([userId])
 }
 
 /// What of its month a hold is for. It is more than the hold took when some of it was sent before, and no other hold takes it again. A hold that is the

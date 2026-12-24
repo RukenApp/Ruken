@@ -2,11 +2,11 @@ import { chicagoDayOf, systemClock, type Clock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { PayoutState, PayRunState, PayoutWayKind } from "../../../lib/server/generated/prisma/client.ts";
 import { addMonths, monthOf, paydayOf, toMonth, type Day, type Month } from "../calendar.ts";
-import { isAnother, lastSaid, movesWritten, type Asked, type Searched, type Written } from "../looks.ts";
+import { lastSaid, movesWritten, type Asked, type Searched, type Written } from "../looks.ts";
 import { rulesFor } from "../rules.ts";
 import { closedMonths, monthDue } from "./desk.ts";
 import { unexplained } from "./looks.ts";
-import { listOf, whoIsPaid, type AgreedList, type PaydayPerson } from "./payday.ts";
+import { listOf, unsettled, whoIsPaid, type AgreedList, type OnList, type PaydayPerson } from "./payday.ts";
 
 // What the staff's payday page reads. Nothing here writes, and of a bank or a wallet it reads only its kind and its last four.
 
@@ -35,6 +35,10 @@ export async function payoutsOn(runId: string): Promise<ListedPay[]> {
   const ways = await waysWith(rows.map(({ wayId }) => wayId));
   return rows.flatMap(({ id, userId, cents, sentCents, state, reason, wayId }) => userId ? [{ id, userId, cents: sentCents ?? cents, state, reason, way: ways.get(wayId) ?? null }] : []);
 }
+
+/** Who a list that was asked for would pay, and how. Things can stand otherwise by now, and a yes is about this. */
+export const agreedOn = async (runId: string): Promise<OnList[]> =>
+  (await prisma().payout.findMany({ where: { runId }, orderBy: { id: "asc" }, select: { userId: true, cents: true, wayId: true } })).flatMap(({ userId, cents, wayId }) => userId ? [{ userId, owedCents: BigInt(cents), wayId }] : []);
 
 /** What a month's payday comes to as things are now: everyone it looks at, the list it would have, and those on that. */
 export interface PaydayNow { people: PaydayPerson[]; list: AgreedList; listed: ListedPay[]; heldCents: number; leastCents: number }
@@ -76,21 +80,22 @@ export async function lostPayouts({ picked, alone }: { picked?: string; alone?: 
   });
 }
 
-/** What the search said last of each of these payouts, and the number we have for it. */
+/** What the search said last of each of these payouts, and whether we have a number for it. */
 export async function searchedOf(ids: readonly string[]): Promise<(id: string) => Searched> {
   const rows = await prisma().payout.findMany({ where: { id: { in: [...ids] } }, select: { id: true, providerId: true, calls: { orderBy: { at: "asc" }, select: { what: true, answer: true, at: true } } } });
-  const said = new Map(rows.map(({ id, providerId, calls }) => [id, { search: lastSaid(calls), held: providerId }]));
-  return id => said.get(id) ?? { search: null, held: null };
+  const said = new Map(rows.map(({ id, providerId, calls }) => [id, { search: lastSaid(calls), held: providerId !== null }]));
+  return id => said.get(id) ?? { search: null, held: false };
 }
 
 /**
  * Each payout that was refused or came back on a list of the newest final month that then stopped, with when the provider last said something about it. A new list would try the same people again.
- * When its last answer was about another payout, nobody knows what became of this one, so it has to be asked now.
+ * Those of any month whose last answer was about another payout come after them, as `unsettled`: nobody knows what became of one, so it is asked about each time.
  */
-export async function refusedBefore(): Promise<{ id: string; userId: string | null; reason: string | null; askedAt: Date | null }[]> {
+export async function refusedBefore(): Promise<{ id: string; userId: string | null; reason: string | null; askedAt: Date | null; unsettled: boolean }[]> {
   const last = await prisma().ledgerPeriod.findFirst({ where: { state: "final" }, orderBy: { period: "desc" }, select: { period: true } });
   if (!last) return [];
-  const rows = await prisma().payout.findMany({ where: { state: { in: ["failed", "returned"] }, run: { kind: "makers", period: last.period, state: "stopped" } }, orderBy: { id: "asc" },
-    select: { id: true, userId: true, reason: true, calls: { where: { what: "find", answer: { not: "down" } }, orderBy: { at: "desc" }, take: 1, select: { at: true, answer: true } } } });
-  return rows.map(({ id, userId, reason, calls: [last] }) => ({ id, userId, reason, askedAt: last && !isAnother(last.answer) ? last.at : null }));
+  const open = new Set((await unsettled()).map(({ id }) => id));
+  const rows = await prisma().payout.findMany({ where: { OR: [{ state: { in: ["failed", "returned"] }, run: { kind: "makers", period: last.period, state: "stopped" } }, { id: { in: [...open] } }] }, orderBy: { id: "asc" },
+    select: { id: true, userId: true, reason: true, calls: { where: { what: "find", answer: { not: "down" } }, orderBy: { at: "desc" }, take: 1, select: { at: true } } } });
+  return rows.map(({ id, userId, reason, calls: [last] }) => ({ id, userId, reason, askedAt: last && !open.has(id) ? last.at : null, unsettled: open.has(id) })).sort((a, b) => Number(a.unsettled) - Number(b.unsettled));
 }

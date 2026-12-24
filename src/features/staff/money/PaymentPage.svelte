@@ -1,4 +1,4 @@
-<!-- One payment (staff.html #pay1, .dwon, .dlost, .frog): what was paid and by whom, where each part of it went, its dispute, and the person who paid behind a why.
+<!-- One payment (staff.html #pay1, .dwon, .dlost, .frog): what was paid and by whom, where each part of it went, its dispute, and the name of who paid behind a why unless a dispute needs it.
      Reference: Xbox Game Pass tiles, with small labels over big answers. -->
 <script lang="ts">
   import CopyButton from "../../../lib/ui/CopyButton.svelte";
@@ -11,23 +11,26 @@
   import type { PaymentView } from "../rooms/payments.browser.ts";
   import StaffPage from "../StaffPage.svelte";
   import { dayOf, dollars, monthOf } from "../views.ts";
-  import WhyGate, { type Sample as WhySample } from "../WhyGate.svelte";
+  import WhoseIs, { type Sample as WhoseSample } from "./WhoseIs.svelte";
 
-  let { view, onback, sample }: { view: PaymentView; onback?: () => void; /** For the catalogue: how the why stands. */ sample?: WhySample } = $props();
+  let { view, onback, sample }: { view: PaymentView; onback?: () => void; /** For the catalogue: how the why stands. */ sample?: WhoseSample } = $props();
   const { locale } = getWords(), words = pickStaffWords(locale), desk = pickMoneyDeskWords(locale), w = desk.payment;
   let asking = $state(false);
   const money = (cents: number) => dollars(cents, locale), day = (at: string) => dayOf(at, locale), named = (month: string) => monthOf(month + "-15", locale);
   const { studio, back, dispute, buyer } = $derived(view), maker = $derived(studio?.name ?? words.shell.left), waits = $derived(!back && (dispute?.state === "open" || dispute?.state === "answered"));
   const gets = $derived(!studio ? "" : back ? back.studio ? w.off(money(back.studio), named(back.month)) : w.nothing : !studio.cents ? w.nothing : waits ? w.waits(money(studio.cents)) : w.on(money(studio.cents), named(studio.month)));
+  const part = (cents: number) => back ? w.nothing : waits ? w.waits(money(cents)) : money(cents);
   const parts = $derived([
     ...view.tax ? [{ id: "tax", name: w.tax, says: money(view.tax) }] : [], { id: "fee", name: w.fee, says: money(view.fee) },
-    ...studio ? [{ id: "studio", name: w.gets(maker), says: gets }] : [], ...view.pool === null ? [] : [{ id: "pool", name: w.pool, says: back ? w.nothing : money(view.pool) }],
-    { id: "ruken", name: w.keeps, says: back ? w.nothing : money(view.ruken) },
+    ...studio ? [{ id: "studio", name: w.gets(maker), says: gets }] : [], ...view.pool === null ? [] : [{ id: "pool", name: w.pool, says: part(view.pool) }],
+    { id: "ruken", name: w.keeps, says: part(view.ruken) },
   ]);
-  const about = $derived((view.thing ? w.bought : w.paid)(buyer?.name ?? words.shell.left, day(view.at)));
+  /** Whether they are here and their name is not. */
+  const hidden = $derived(!!buyer && !buyer.name);
+  const about = $derived(hidden ? (view.thing ? w.boughtOn : w.paidOn)(day(view.at)) : (view.thing ? w.bought : w.paid)(buyer?.name ?? words.shell.left, day(view.at)));
 </script>
 
-<StaffPage {onback} title={w.what(money(view.cents), view.thing ?? w.membership)} tab={w.title} room="money" back="/staff/money" phase={asking ? "asking" : "ready"}>
+<StaffPage {onback} title={w.what(money(view.cents), view.thing ?? w.membership)} tab={w.title} room="money" back={dispute ? "/staff/money/disputes/" + dispute.id : "/staff/money"} phase={asking ? "asking" : "ready"}>
   <!-- The card with the whys is in this column, so what is around it is kept from the keys one by one. -->
   <div class="tiles">
     <div inert={asking}><p>{[view.game, about].filter(Boolean).join(" · ")}</p><p class="hint">{w.number(view.id)}</p></div>
@@ -49,16 +52,12 @@
     {/if}
     <div inert={asking}>
       <Tile title={w.who}>
-        <Row icon="you" title={buyer?.name ?? words.shell.left} line={w.buyer} />
+        <Row icon="you" title={hidden ? w.hidden : buyer?.name ?? words.shell.left} line={w.buyer} href={buyer?.id ? accountAddress(buyer.id) : undefined} />
         {#if view.thing && studio}<Row icon="business" title={maker} line={w.maker} href={view.opens && studio.name ? accountAddress(studio.id) : undefined} />{/if}
         {#if view.game}<Row icon="games" title={view.game} line={w.game} />{/if}
       </Tile>
     </div>
-    {#if buyer && view.opens}
-      <WhyGate id={buyer.id} own={buyer.own} law={view.law} bought={!!view.thing} now={view.now} {sample} blocked={false} bind:asking>
-        {#snippet opened()}<Row icon="you" title={words.openAccount} href={accountAddress(buyer.id)} />{/snippet}
-      </WhyGate>
-    {/if}
+    {#if hidden && view.opens}<WhoseIs payment={view.id} law={view.law} {sample} blocked={false} bind:asking />{/if}
     {#if view.thing}<p class="hint">{w.noRefund}</p>{/if}
   </div>
 </StaffPage>

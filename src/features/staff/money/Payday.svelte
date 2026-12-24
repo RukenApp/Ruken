@@ -20,8 +20,8 @@
   import type { LostPay as Lost } from "../rooms/lost-pay.browser.ts";
   import { accountAddress } from "../rooms/find.browser.ts";
   import { playsQuery } from "../rooms/plays.browser.ts";
-  import { askWallet } from "../rooms/who-paid.browser.ts";
-  import { failedWhy, pressPayday, type LookRow, type PaydayView, type PayRow, type Short, type Some, type StartAnswer } from "../rooms/payday.browser.ts";
+  import { askWallet, askedSaid } from "../rooms/who-paid.browser.ts";
+  import { failedWhy, pressPayday, type PaydayLookRow, type PaydayView, type PayRow, type Short, type Some, type StartAnswer } from "../rooms/payday.browser.ts";
   import StaffPage from "../StaffPage.svelte";
   import { dayOf, dollars, monthOf, waited } from "../views.ts";
   import CodeBox from "./CodeBox.svelte";
@@ -91,18 +91,19 @@
     await onagain();
   }
   const PEOPLE = "/staff/money/people";
-  const lookTitle = (one: LookRow) => one.kind === "young" ? w.look.young(one.name ?? desk.plays.game, money(one.cents)) : one.kind === "big" ? w.look.big(nameOf(one.name), money(one.cents)) : (one.first ? w.look.firstWallet : w.look.wallet)(nameOf(one.name));
-  const lookLine = (one: LookRow) => one.kind === "young" ? w.look.youngLine : one.kind === "big" ? w.look.bigLine : w.look.walletLine(day(one.at));
-  const lookHref = ({ kind, id }: LookRow) => kind !== "young" ? shown.opens ? accountAddress(id) : undefined : shown.holds ? "/staff/money-held/plays?" + playsQuery({ month: shown.month, game: id }) : undefined;
+  const lookTitle = (one: PaydayLookRow) => one.kind === "own" ? w.look.own(one.n) : one.kind === "young" ? w.look.young(one.name ?? desk.plays.game, money(one.cents)) : one.kind === "big" ? w.look.big(nameOf(one.name), money(one.cents)) : (one.first ? w.look.firstWallet : w.look.wallet)(nameOf(one.name));
+  const lookLine = (one: PaydayLookRow) => one.kind === "own" ? undefined : one.kind === "young" ? w.look.youngLine : one.kind === "big" ? w.look.bigLine : w.look.walletLine(day(one.at));
+  const lookHref = ({ kind, id, name }: PaydayLookRow) => kind === "own" ? undefined : kind !== "young" ? shown.opens && name ? accountAddress(id) : undefined : shown.holds ? "/staff/money-held/plays?" + playsQuery({ month: shown.month, game: id }) : undefined;
+  const NOT = { ...desk.who.why, ...w.look.not, own: desk.who.not.own };
   /** Asks someone whether their new wallet is theirs, which takes them off the list until they say yes. */
-  async function askThem({ id, name }: LookRow) {
+  async function askThem({ id, name }: PaydayLookRow) {
     if (wallet) return;
     [wallet, says, toast] = [id, "", { message: "", bad: false }];
     const answer = await askWallet(id, words);
     await onagain();
     await tick();
-    const asked = !answer.says || !!answer.late && !shown.look?.some(one => one.kind === "wallet" && one.id === id);
-    [wallet, toast] = ["", { message: asked ? desk.who.confirmed(nameOf(name)) : answer.says!, bad: !asked }];
+    const asked = !answer.says || !!answer.late && !shown.look?.some(one => one.kind === "wallet" && one.id === id && one.not !== "confirm");
+    [wallet, toast] = ["", { message: asked ? askedSaid(nameOf(name), answer.why, desk) : answer.says!, bad: !asked }];
     await tick();
     giveFocus(top, { preventScroll: true });
   }
@@ -150,8 +151,12 @@
           <ul data-look>
             {#each shown.look.slice(0, rows) as one (one.kind + one.id)}
               <li>
-                <Row icon={one.kind === "young" ? "flag" : "coin"} title={lookTitle(one)} line={lookLine(one)} value={one.kind === "young" && shown.holds ? w.look.plays : undefined} href={lookHref(one)} />
+                <Row icon={one.kind === "own" ? "lock" : one.kind === "young" ? "flag" : "coin"} title={lookTitle(one)} line={lookLine(one)} value={one.kind === "young" && shown.holds ? w.look.plays : undefined} href={lookHref(one)} />
                 {#if one.kind === "wallet" && one.ask}<Button variant="quiet" state={wallet === one.id ? "busy" : wallet || saving || asking || answering || lostOpen ? "disabled" : "rest"} busyWord={words.shell.saving} onclick={() => askThem(one)}>{w.look.confirm}</Button>{/if}
+                {#if one.kind === "wallet" && one.not}
+                  <small data-not={one.not}>{NOT[one.not]}</small>
+                  {#if shown.holds && (one.not === "newer" || one.not === "leaving")}<Row icon="lock" title={w.holdOne} href="/staff/money-held/plays?{playsQuery({ month: shown.month, at: one.handle ?? undefined })}" />{/if}
+                {/if}
               </li>
             {/each}
           </ul>

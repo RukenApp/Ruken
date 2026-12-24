@@ -24,9 +24,9 @@ export type PayoutAnswer = { pay: LostPay | null; same?: boolean; done?: boolean
 export const saidWords = (said: CoinflowSays, { payday: { lost: w } }: MoneyDeskWords) =>
   ({ arrived: { title: w.arrived, line: w.arrivedLine }, not_sent: { title: w.never, line: w.neverLine }, came_back: { title: w.back, line: w.backLine } })[said];
 
-/** What both people hold an answer against before they enter it: what Coinflow's search said last, and for one that was never sent the number that says Coinflow had it. */
+/** What both people hold an answer against before they enter it: what Coinflow's search said last, and for one that was never sent that we have a number, which says Coinflow had it. */
 export const againstSaid = (said: string, { search, held }: Searched, { payday: { lost: w } }: MoneyDeskWords): string[] =>
-  [search && w.search[search], said === "not_sent" && held && w.held(held)].flatMap(line => line || []);
+  [search && w.search[search], said === "not_sent" && held && w.held].flatMap(line => line || []);
 
 /** Asks Coinflow about a payout again, or writes down what it answered. A refusal has the payout as it is now too. `late`: no answer came back, and it may have been kept. */
 export async function sendPayout(id: string, body: object, { shell, failed }: StaffWords): Promise<{ now?: PayoutAnswer; pay?: LostPay | null; says?: string; code?: CodeProblem; late?: true }> {

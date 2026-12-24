@@ -7,8 +7,8 @@ import { api, maker, problem } from "../api.server.ts";
 export const words = pickMoneyWords("en"), format = moneyFormat("en");
 
 /**
- * Reads the caller's own money for the terminal. Nothing under this address changes anything: for that a person signs in, because a key
- * on a computer doesn't prove who is there. While the page is shut so is this, whoever asks. Someone's computer from before money opened reads
+ * Answers for the caller's own money in the terminal. They can read it and ask about a line. Nothing under this address changes who gets money
+ * or where it goes: for that a person signs in, because a key on a computer doesn't prove who is there. While the page is shut so is this, whoever asks. Someone's computer from before money opened reads
  * none of it until they let it in again. Null is for someone it isn't there for.
  */
 export const onMoney = (open: (root: App.Locals["root"]) => boolean, read: (event: RequestEvent, userId: string) => Promise<object | null>) => api(async event => {

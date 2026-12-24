@@ -5,6 +5,7 @@ import { rowKey } from "../../../../src/features/staff/staff.ts";
 import { codeApps, numbersNow, sealKey } from "../../../support/code-app.ts";
 import { disputed } from "../../../support/dispute.ts";
 import { finalMonth, heldOf } from "../../../support/final-month.ts";
+import { aStatement } from "../../../support/statement.ts";
 import { lastMonth, listed, lostPay, owing, payee, toStart, walletOf } from "../../../support/payday.ts";
 import type { TestDatabase } from "../../accounts/database.ts";
 import type { Drive } from "./drive.ts";
@@ -104,7 +105,7 @@ export const drives: Drive[] = [
   { press: "PUT /api/staff/money/payouts/[payout=id]", action: "ask.make", room, limit: standing, later: true, make: async db => {
     const { id } = await lostPay(db, "press-lost");
     await codeApps(db, ...pressers);
-    return { params: { payout: id }, body: { coinflowSays: "not_sent", reference: null, why: words, code: await numbersNow(), alone: false }, subject: { kind: "payout", id }, why: words, detail: { said: "never-sent" } };
+    return { params: { payout: id }, body: { coinflowSays: "not_sent", reference: null, why: words, code: await numbersNow(), alone: false, search: "none" }, subject: { kind: "payout", id }, why: words, detail: { said: "never-sent" } };
   } },
   { press: "PUT /api/staff/asks/[id=id]", action: "payout.said", room, limit: standing, later: true, make: async db => {
     const payout = await lostPay(db, "press-lost"), payload = { said: "arrived", number: "co-1", stands: { state: "sending", turn: 0, search: "none" }, cents: 50_000, first: ["press-lost"] };
@@ -121,6 +122,11 @@ export const drives: Drive[] = [
     const { studio, month, game, one } = await finalMonth(db), body = { studio, month, game, account: rowKey(sealKey, month, game)(one), why: "money" };
     return { params: {}, body, stale: { ...body, account: "another" }, subject: { kind: "account", id: one }, why: "Money", detail: { why: "money" } };
   } },
+  // Read only sees a payment and opens nobody's account.
+  { press: "POST /api/staff/money/payments/[payment=id]", action: "account.whose", room, limit: "api:staff:whose:", again: true, alone: true, by: "money", make: async db => {
+    const { id, buyer } = await disputed(db), { moneyInId } = await db.moneyDispute.findUniqueOrThrow({ where: { id } });
+    return { params: { payment: moneyInId }, body: { why: "money" }, subject: { kind: "account", id: buyer }, why: "Money", detail: { why: "money" } };
+  } },
   { press: "PUT /api/staff/money/holds/[hold=id]", action: "ask.make", room: "money_held", limit: standing, make: async db => {
     const { id } = await heldOf(db, await finalMonth(db));
     await codeApps(db, ...pressers);
@@ -132,6 +138,11 @@ export const drives: Drive[] = [
     const { id } = await db.staffAsk.create({ data: { kind: end === "pay" ? "money_hold_paid" : "money_hold_fake", subjectKind: "hold", subjectId: hold.id, why: words, payload: { cents: hold.cents, first: [month.studio, month.sharer] }, askedById: "job-lead", askedAt: new Date() } });
     return { params: { id }, body: { do: "yes", code: await numbersNow() }, subject: { kind: "hold", id: hold.id }, detail: { cents: 1175, end } };
   } })),
+  { press: "PUT /api/staff/money/questions/[question=id]", action: "question.answer", room, limit: "api:staff:standing:", make: async db => {
+    const mark = crypto.randomUUID(), { id: maker } = await db.user.create({ data: { name: "Fern", email: mark + "@example.test" } }), statementId = await aStatement(db, { maker, period: "1911-01" });
+    const { id } = await db.statementQuestion.create({ data: { statementId, lineKey: "fans", userId: maker, says: "Why so few?", askedAt: new Date() } });
+    return { params: { question: id }, body: { answer: "Four fans paid that month." }, subject: { kind: "account", id: maker } };
+  } },
   // Whether a new wallet is really theirs.
   { press: "POST /api/staff/money/people/[id=id]/confirm", action: "money.confirm", room, limit: standing, make: async db => {
     const id = await payee(db, "press-wallet");

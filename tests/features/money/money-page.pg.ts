@@ -52,7 +52,8 @@ describe("what a maker and whoever shares with them see", () => {
     expect({ asks, late, paused, under18, leastCents }).toEqual({ asks: [], late: null, paused: false, under18: false, leastCents: 2500 });
     expect(pay).toEqual({
       state: "ready", cents: 8225, way: { kind: "bank", last4: "6789" }, coming: "2026-11-16", days: { next: "2026-11-16", after: "2026-12-15" }, last: null, refusedOn: null,
-      onlyWay: true, unchecked: false, fixTax: false, taxDone: true, held: [{ id: moneyId("holdcomet"), cents: 271, says: "plays" }], fake: [],
+      onlyWay: true, unchecked: false, fixTax: false, taxDone: true, held: [{ id: moneyId("holdcomet"), cents: 271, says: "plays",
+        ask: { statement: studios[0]!.statements.find(({ month }) => month === SEPTEMBER)!.id, mayAsk: true, questions: [] } }], fake: [],
     });
     expect(studios).toHaveLength(1);
     // October's three Lantern oils and three Comet trails, 658 and 1,338 each, and 235 from the fan who stayed.
@@ -134,8 +135,8 @@ describe("one statement", () => {
     expect(mine.lines.filter(({ sales }) => sales).map(({ sales, cents }) => [sales, cents]).sort()).toEqual([[3, 2997], [3, 5997]]);
     expect(mine.lines.reduce((all, { cents }) => all + cents, 0)).toBe(6684);
     expect(mine.people).toEqual([
-      { name: "Test Lantern Workshop", you: true, percent: 60, cents: 4010, way: { kind: "bank", last4: "6789" }, mine: "part", waits: null },
-      { name: "Test Wilhelmina Vandenberghe-Okonkwo-Lee", you: false, percent: 40, cents: 2674, way: null, mine: null, waits: null },
+      { key: expect.stringMatching(/^person:[01]$/), name: "Test Lantern Workshop", you: true, percent: 60, cents: 4010, way: { kind: "bank", last4: "6789" }, mine: "part", waits: null },
+      { key: expect.stringMatching(/^person:[01]$/), name: "Test Wilhelmina Vandenberghe-Okonkwo-Lee", you: false, percent: 40, cents: 2674, way: null, mine: null, waits: null },
     ]);
     expect(theirs).toEqual({ ...mine, people: mine.people.map((one, i) => ({ ...one, you: i === 1, way: i === 1 ? { kind: "usdc", last4: "a1b2" } : null, mine: i === 1 ? "part" : null })) });
   });

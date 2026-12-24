@@ -1,7 +1,7 @@
 <!-- Personal details behind a why (staff.html .whyq, .whypick, .seen). They are asked for when a reason is picked, are
      kept nowhere, and go when the page is left. Reference: Xbox Game Pass's one card with one main action. -->
 <script lang="ts">
-  import { tick, untrack, type Snippet } from "svelte";
+  import { tick, untrack } from "svelte";
   import Button from "../../lib/ui/Button.svelte";
   import Card from "../../lib/ui/Card.svelte";
   import ChoiceList from "../../lib/ui/ChoiceList.svelte";
@@ -19,9 +19,8 @@
 
   type Phase = "closed" | "asking" | "open" | "failed";
   export interface Sample { phase: Phase; why?: Why; details?: Details; busy?: boolean }
-  let { id, own, law, bought, now, sample, blocked, asking = $bindable(false), opened }: {
+  let { id, own, law, bought, now, sample, blocked, asking = $bindable(false) }: {
     id: string; own: boolean; law: boolean; /** The page has a row about extras. */ bought: boolean; now: number; /** For the catalogue. */ sample?: Sample; blocked: boolean; asking?: boolean;
-    /** What comes under the details once they show. */ opened?: Snippet;
   } = $props();
   const members = getWords(), words = pickStaffWords(members.locale), w = words.details;
   const first = untrack(() => sample);
@@ -84,7 +83,6 @@
         <div class="places"><p>{w.bought}</p>{#each details.extras as name, i (i)}<Row title={name} />{/each}</div>
       {/if}
       {#if sent}<p class="hint" role="status">{w.seen(w.why[sent])}</p>{/if}
-      {@render opened?.()}
     {:else}
       <p class="hint">{own ? (bought ? w.ownBoughtLine : w.ownLine) : bought ? w.boughtLine : w.line}</p>
       <Button wide variant="quiet" onclick={() => { why = ""; phase = "asking"; }}>{w.show}</Button>

@@ -3,6 +3,7 @@ import { chicagoDayOf } from "../../lib/clock.ts";
 import type { Day, Month } from "./calendar.ts";
 import type { HoldReason } from "./holds.ts";
 import type { PayState } from "./pay-state.ts";
+import type { HeldAsk, LineQuestion } from "./questions.ts";
 import { RULES, rulesFor, type Rules } from "./rules.ts";
 import type { SharesOnMoney } from "./shares.ts";
 import type { Share } from "./split.ts";
@@ -243,7 +244,7 @@ export interface OwnPay {
   fixTax: boolean;
   taxDone: boolean;
   /** Theirs of what is held while a person looks. */
-  held: { id: string; cents: number; says: HoldReason }[];
+  held: { id: string; cents: number; says: HoldReason; ask?: HeldAsk }[];
   /** Theirs of what turned out to be from fake plays and went back to the pool, with the month it was of, for 90 days. */
   fake: { id: string; cents: number; month: Month }[];
 }
@@ -292,8 +293,11 @@ export interface StatementPage {
   cents: number;
   /** What of the reader's own part was from fake plays and went back to the pool. */
   fake: number;
-  /** `way` and `mine` are only the reader's own. `waits`: something is in the way of their pay. `part`: some of their part is held, or was let go and hasn't gone out. */
-  people: { name: string | null; you: boolean; percent: number; cents: number; way: WayEnd | null; mine: "waits" | "part" | null; waits: Waits }[];
+  /** Whether the reader may still ask about it, and what they asked, the oldest first. */
+  mayAsk: boolean;
+  questions: LineQuestion[];
+  /** `key` is what a question calls this part. `way` and `mine` are only the reader's own. `waits`: something is in the way of their pay. `part`: some of their part is held, or was let go and hasn't gone out. */
+  people: { key: string; name: string | null; you: boolean; percent: number; cents: number; way: WayEnd | null; mine: "waits" | "part" | null; waits: Waits }[];
 }
 
 function plain(cents: bigint): number {

@@ -135,11 +135,12 @@ export const words = {
   },
   // A question about one line, or about held money.
   ask: {
-    go: "Ask", title: "Ask about this line", held: "Ask about this money", label: "Your question", hint: "Type your question",
+    go: "Ask", title: "Ask about this line", held: "Ask about this money", heldMoney: "Held money", label: "Your question", hint: "Type your question", about: (line: string) => `Ask about ${line}`, yours: (question: string) => `You asked: ${question}`,
     line: "A person at Ruken answers in your Studio inbox.", send: "Send", sending: "Sending", failed: didntSend,
     sent: "Sent. A person answers in your Studio inbox.", asked: "Asked · waiting for an answer", answered: (when: string) => `Ruken answered · ${when}`,
     empty: "Type your question first.", long: (most: number) => `Keep it to ${most} letters.`,
     many: (most: number) => `You can ask ${most} questions a day. Ask this one tomorrow.`, late: (days: number) => `You can ask for ${days} days after a statement is final. That time is over.`,
+    /** In the terminal, where each line has a number. */ which: (last: number) => `Pick a line from 1 to ${last}.`,
   },
   shares: {
     title: "Who gets a share", row: (name: string, now: string) => `${name} · now ${now}`, fresh: (name: string) => `${name} · new`, you: "You",
@@ -295,9 +296,9 @@ export const words = {
   inbox: {
     final: (month: string) => `Your ${month} statement is final`, made: (studio: string, amount: string) => `${studio} · ${amount}`,
     paid: (amount: string) => `We sent you ${amount}`, paidBank: (end: string) => `To your bank, ending ${end}. It can take your bank a while to show it.`, paidWallet: (end: string) => `To your USDC wallet, ending ${end}`,
-    bankNo: "Your bank said no", walletNo: "Your pay didn't get to your wallet", noLine: (amount: string) => `Your ${amount} is safe with us. Fix it, and it goes on the next payday.`, fix: "Fix it",
+    bankNo: "Your bank said no", walletNo: "Your pay didn't get to your wallet", noLine: (amount: string) => `Your ${amount} is safe with us. Fix it, and it goes on the next payday.`, noNext: "Fix it, so your next pay can get to you.", fix: "Fix it",
     changed: "Where we pay you changed", changedBank: (end: string) => `Now the bank ending ${end}. Not you? Change your password now, then check where your money goes.`, changedWallet: (end: string) => `Now the wallet ending ${end}. Not you? Change your password now, then check where your money goes.`,
-    confirm: isItYours, confirmLine: "Your money waits until you say yes.", tax: "Your tax form needs fixing",
+    confirm: isItYours, confirmLine: "We send nothing there until you say yes.", tax: "Your tax form needs fixing", taxLine: "We can't pay you until it's right.",
     held: (amount: string) => `${amount} waits while we look`, heldPaid: (amount: string) => `We looked. ${amount} is back in what you're owed`, heldFake: (amount: string) => `We looked. ${amount} went back to the makers' pool`,
     shares: (name: string) => `${name} wants to change shares`, sharesLine: "Everyone has to say yes", look: "Look at it",
     agreed: "Everyone said yes to the new shares", agreedLine: (studio: string, day: string) => `${studio} · from ${day}`,

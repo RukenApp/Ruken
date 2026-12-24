@@ -1,4 +1,4 @@
--- The newest of Slice 10, so it goes back before `slice10_money_out`, whose holds it names.
+-- It goes back before `slice10_money_out`, whose holds it names.
 BEGIN;
 
 SET LOCAL lock_timeout = '5s';

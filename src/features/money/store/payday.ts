@@ -18,11 +18,11 @@ import { markWay } from "./ways.ts";
 // and after each payout is sent. Nothing here sends money: `payday.ts` does, between two transactions.
 
 /**
- * `off`: there is no provider. `down`: it can't say what it holds. `odd`: asked about someone it refused, it answers about another payout. `no-month`: no month is final. `already`: this payday has a list.
+ * `off`: there is no provider. `down`: it can't say what it holds. `no-month`: no month is final. `already`: this payday has a list.
  * `nobody`: nobody can be paid. `old`: what the provider holds was heard too long ago. `short`: the list is more than it holds ready. `over`: the list isn't waiting for this any more.
  * `own`: whoever asked can't say yes too. `changed`: someone started or agreed to another list than the one there is.
  */
-export type PaydayProblem = "off" | "down" | "odd" | "no-month" | "already" | "nobody" | "old" | "short" | "over" | "own" | "changed";
+export type PaydayProblem = "off" | "down" | "no-month" | "already" | "nobody" | "old" | "short" | "over" | "own" | "changed";
 /** Nothing of the press is kept. `missingCents` comes with `short`. */
 export class PaydayRefused extends Error {
   override readonly name = "PaydayRefused";
@@ -95,16 +95,26 @@ export async function refusedTwice(only?: readonly string[], tx: LedgerTx = pris
   return new Set(rows.map(({ userId }) => userId));
 }
 
-/** Each of these people, by their id, with what they are owed. `only` says whom `refusedTwice()` has to look at. */
+/**
+ * Every payout that failed or came back and whose last answer was about another payout, of any month, or of `only` these people. Nobody knows what became of that money, so
+ * whoever it was for is on no list until the provider says something about their own payout.
+ */
+export const unsettled = (only?: readonly string[], tx: LedgerTx = prisma()) => tx.$queryRaw<{ id: string; userId: string }[]>(Prisma.sql`
+  SELECT p."id", p."userId" FROM "Payout" p JOIN LATERAL (
+    SELECT c."answer" FROM "PayoutCall" c WHERE c."payoutId" = p."id" AND c."what" = 'find' AND c."answer" <> 'down' AND c."answer" NOT LIKE 'number:%' ORDER BY c."at" DESC LIMIT 1
+  ) said ON said."answer" LIKE 'another:%'
+  WHERE p."userId" ${only === undefined ? Prisma.sql`IS NOT NULL` : Prisma.sql`= ANY(${[...only]})`} AND p."state" IN ('failed', 'returned') ORDER BY p."id"`);
+
+/** Each of these people, by their id, with what they are owed. `only` says whom `refusedTwice()` and `unsettled()` have to look at. */
 async function peopleWith(tx: LedgerTx, owed: ReadonlyMap<string, bigint>, clock: Clock, only?: readonly string[]): Promise<PersonOwed[]> {
-  const twice = await refusedTwice(only, tx);
+  const twice = await refusedTwice(only, tx), asking = new Set((await unsettled(only, tx)).map(({ userId }) => userId));
   const people = await tx.user.findMany({ where: { id: { in: [...owed.keys()] } }, orderBy: { id: "asc" }, select: {
     id: true, status: true, adultOn: true, moneyLeaving: { select: { userId: true } }, payoutPerson: { select: { check: true, tax: true } },
     holds: { where: heldAt(new Date(clock.epochMs())), take: 1, select: { id: true } }, payouts: { where: { state: "sending" }, take: 1, select: { id: true } },
     payoutWays: { orderBy: { addedAt: "desc" }, select: { id: true, kind: true, last4: true, addedAt: true, refusedAt: true, confirmAskedAt: true, confirmedAt: true } },
   } });
   return people.map(({ id, status, adultOn, moneyLeaving, payoutPerson, holds, payouts, payoutWays }) => ({
-    userId: id, off: false, onHold: holds.length > 0, inFlight: payouts.length > 0, owedCents: owed.get(id)!,
+    userId: id, off: false, onHold: holds.length > 0, inFlight: payouts.length > 0 || asking.has(id), owedCents: owed.get(id)!,
     // A deleted account has no birthday any more. What stops its pay is that it has no way.
     under18: status !== "deleted" && !isAdultOn(adultOn, clock),
     ways: payoutWays, check: payoutPerson?.check ?? "none", tax: payoutPerson?.tax ?? "none", leaving: !!moneyLeaving, refusedTwice: twice.has(id),
@@ -154,6 +164,8 @@ export async function notChecked(clock: Clock = systemClock): Promise<ToAsk[]> {
 
 /** One person on a payday's page: what they are owed, whether they are paid, and if not the reason. `pay-no` is paid, and refused twice before, so someone has to look at it first. */
 export interface PaydayPerson { userId: string; owedCents: bigint; state: PayState; wayId: string | null }
+/** The same of someone who is on a list. */
+export type OnList = Pick<PaydayPerson, "userId" | "owedCents" | "wayId">;
 /** Everyone a month's payday looks at. A page that shows it before there is a list, or again later, reads it as things are then. */
 export const whoIsPaid = async (tx: LedgerTx, month: Month, clock: Clock = systemClock): Promise<PaydayPerson[]> => (await peopleOwed(tx, clock)).map(person => {
   const state = payState(person, month);

@@ -206,18 +206,22 @@ export async function askAbout(root: Pick<AppRoot, "auth">, id: string, clock: C
 const ASKED_MS = 10 * 60_000, REFUSED_MS = 45_000;
 /**
  * Asks what became of everyone whose pay was refused or came back on a list of this payday that then stopped. It comes before a second list, right before `askForPayday()`: one the provider has after all is then
- * `sent`, and isn't paid twice. Nobody is left out of it, so it throws `PaydayRefused`: `down` when one gets no answer, `odd` when the answer is about another payout, and `old` when there wasn't time for all.
+ * `sent`, and isn't paid twice. Nobody is left out of it, so it throws `PaydayRefused`: `down` when one gets no answer, and `old` when there wasn't time for all. An answer about another payout stops nobody else's
+ * pay: whoever that is about is on no list until the provider says something about their own. They are asked about last and each time, from whatever month it is, and only as long as there is time.
  */
 export async function askAboutRefused(root: Pick<AppRoot, "auth">, clock: Clock = systemClock, payouts = payoutsOf(root), callMs?: number): Promise<void> {
   if (payouts.name === "off") throw new PaydayRefused("off");
   const now = clock.epochMs();
-  for (const { id, askedAt } of await refusedBefore()) {
+  for (const { id, askedAt, unsettled } of await refusedBefore()) {
     if (askedAt && now - askedAt.getTime() < ASKED_MS) continue;
-    if (clock.epochMs() - now >= REFUSED_MS) throw new PaydayRefused("old");
-    // One that moved meanwhile has its answer.
+    if (clock.epochMs() - now >= REFUSED_MS) {
+      if (unsettled) break;
+      throw new PaydayRefused("old");
+    }
     await askAbout(root, id, clock, payouts, callMs).catch((error: unknown) => {
       if (!(error instanceof WrittenRefused)) throw error;
-      if (error.problem !== "state") throw new PaydayRefused(error.problem === "odd" ? "odd" : "down");
+      // One that moved meanwhile has its answer.
+      if (error.problem !== "state" && error.problem !== "odd" && !unsettled) throw new PaydayRefused("down");
     });
   }
 }

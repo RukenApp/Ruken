@@ -17,3 +17,4 @@ export * from "./store/reads.ts";
 export * from "./store/ai.ts";
 export * from "./store/record.ts";
 export * from "./store/reports.ts";
+export * from "./store/questions.ts";
