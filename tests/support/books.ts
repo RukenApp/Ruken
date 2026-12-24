@@ -35,7 +35,7 @@ export function booksIn(db: PrismaClient) {
   let made = 0;
   const email = (id: string) => id + "@test.ruken.invalid";
   return {
-    clear: () => empty(db, "StudioLine", "MoneyIn", "LedgerPeriod", "ExtraPurchase", "MembershipCharge", "MoneyLeaving", "MoneyHold", "PlayPass", "PlayDay", "PlayDayRun"),
+    clear: () => empty(db, "StudioLine", "MoneyIn", "LedgerPeriod", "ExtraPurchase", "MembershipCharge", "MoneyLeaving", "MoneyHold", "PlayPass", "PlayDay", "PlayDayRun", "MonthCheck", "ShareAsk", "PayRun"),
     async person(id = "person" + ++made) {
       await db.user.upsert({ where: { id }, create: { id, name: id, email: email(id) }, update: {} });
       return id;

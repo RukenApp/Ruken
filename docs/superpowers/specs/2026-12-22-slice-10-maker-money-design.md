@@ -149,6 +149,19 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **Before a payment for longer than 31 days is sold, `PlayDay` needs an index by member and day**, because `poolOf()` then reads up to a year of one member's days. The unique key starts with the day. It is an index on a table that is already there, so it is a step of its own with the owner's yes: `CREATE INDEX "PlayDay_userId_day_idx" ON "PlayDay"("userId", "day");`
 - What asks the provider begins nothing after 6 of the 8 minutes, so play is added up and months close also when it is slow.
 
+**What Unit C3 adds to sections 3 and 7.**
+
+- **`checkMonth()` is in `daily.ts`**, because it begins with the job's own steps that post, and asks the provider with the job's own time limit. The comparing is `compareMonth()` in `store/months.ts`, under the ledger's lock, after the provider has answered. The steps get one minute, because someone waits. A payment they don't reach counts as one that waits for its fee. A check of a month that hasn't closed is refused, and nothing is written when the provider can't say.
+- **By id goes by the day it happened, in Chicago**, as our own row has it. So a real provider's own time has to be the one in `paidAt`, `boughtAt`, `at` and `openedAt`, or a payment at midnight on the last day is on one list only. A payment that is on one list twice counts twice.
+- **A payment or a refund over 14 days old with no fee stops every month**, whichever month it is of, and no longer excuses the sum.
+- **At most ten payouts nobody can explain excuse a gap.** With more, some of them add up to nearly any amount, and a real shortage could hide. The sum must then fit without them. When more than one answer fits, the one with the fewest payouts counts.
+- **The last answer of a payout is its newest `PayoutCall` that isn't `asking` or `down`.** H2 and H3 write those two words, as the fakes' tests already do: `asking` before a call, and `down` when a look got no answer.
+- The row keeps the cents of the payouts taken as gone and as back, with the fee that made them fit. Their ids, and the payments and refunds that wait, are in what `checkMonth()` answers. `differences` holds 200 at most, and then how many more there are.
+- **`makeFinal(tx, month, now)` belongs in the transaction of the second yes**, under the ledger's lock, as `addFix()` does. The asks route writes the record's line in that same transaction, so `makeFinal()` writes none. It throws `FinalRefused` with the reason, and then no yes is kept. `finalProblem()` gives the first person the same reason, before anyone is asked.
+- **A maker who is gone and is owed nothing has no statement.** What their game sold after that is Ruken's, so the lines add up to 0. A maker who is here has one, also at 0.
+- `carry:<month>` is an entry of the month that ends, though it names the next month's pool. So it never makes the next month's check too old.
+- `readStatement()` checks the hash. F1 and F2 read every statement through it.
+
 **What Unit D1 adds to sections 5, 8 and 9.**
 
 - **Asking takes the ledger's lock**, and reads the clock and the accounts after it. A purge holds the same lock, so an ask names nobody whose purge is running. An answer takes the ask's row and not the ledger's lock.
@@ -447,7 +460,7 @@ Each finished Chicago day is added up once into `PlayDay`, one row for each memb
 
   **Any other gap is a difference**: with a payout of $1,862 still `sending`, a shortage of $500 stops the month. So does a payment or a refund that has waited over 14 days for its fee. A payout `sending` for under a day stops the check too, because the next look will most likely settle it. An older one doesn't, so one payout nobody can explain never stops everyone's month.
 
-The answer is a `MonthCheck` row, kept for good, with which payouts it took as gone, which as back, and what was waiting. It `agrees` when there is no difference, and `differences` is then exactly `[]`, because the database refuses anything else. So what only waits is never in it: the price of the waiting payments is `waitingCents`, and that of the waiting refunds is a column of its own, `waitingBackCents`. The room shows our number, the provider's, and each difference. It can be asked again at any time.
+The answer is a `MonthCheck` row, kept for good, with the cents of the payouts it took as gone, of those it took as back, and of what was waiting. It `agrees` when there is no difference, and `differences` is then exactly `[]`, because the database refuses anything else. So what only waits is never in it: the price of the waiting payments is `waitingCents`, and that of the waiting refunds is a column of its own, `waitingBackCents`. The room shows our number, the provider's, and each difference. It can be asked again at any time.
 
 ### 3.5 Making it final
 
@@ -457,7 +470,7 @@ The first person presses `Close November?`, the drawn name for making it final; 
 2. Write the fan lines, share the pool, and post both.
 3. For each studio with any line this month, write its statement, and post its share-out to the people who share it.
 4. Check that `studios:<month>` and `pool:premium:<month>` are both zero, and that the statements add up to what was shared out. If not, undo everything and say so.
-5. Move the month to `final`, last, because the database then refuses any more entries in it. Write the record line.
+5. Move the month to `final`, last, because the database then refuses any more entries in it. The record line is the ask's own, in the same transaction.
 
 A second press finds the month final and answers the same thing. A crash leaves the month `closed`, and the yes can be pressed again.
 
@@ -1313,7 +1326,7 @@ Thirty-four units, about 27,000 lines.
 | `month.ts`, `split.ts`, `pay-state.ts` | B3 |
 | `store/ledger.ts` | C1 |
 | `store/incoming.ts` | C1, C2, C4 |
-| `daily.ts` | C1, C2, C4, H3 (the daily looks, and a way kept past the purge) |
+| `daily.ts` | C1, C2, C3, C4, H3 (the daily looks, and a way kept past the purge) |
 | `src/routes/jobs/money/` | C1 |
 | `cloudflare/worker.ts` (`JOBS` only) | C1, H2 |
 | `store/play-days.ts` | C2 |

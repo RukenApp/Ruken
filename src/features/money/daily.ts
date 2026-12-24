@@ -1,20 +1,22 @@
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
-import { moneyOn, takingsOf } from "./adapters.ts";
-import type { Takings } from "./ports.ts";
+import { moneyOn, payoutsOf, takingsOf } from "./adapters.ts";
+import type { Month } from "./calendar.ts";
+import type { Payouts, Takings } from "./ports.ts";
 import { NoAnswer, postPayments, postRefunds, releaseLater, type Counted, type MoneyDay } from "./store/incoming.ts";
-import { closeMonths } from "./store/months.ts";
+import { closeMonths, compareMonth, hasClosed } from "./store/months.ts";
 import { rollUpPlay } from "./store/play-days.ts";
 
+type Step = readonly [name: string, step: (day: MoneyDay) => Promise<Counted>, until: number];
+/** The ones that post what is new. A month's check begins with them too. */
+const POSTS: readonly Step[] = [["payments", postPayments, 4], ["refunds", postRefunds, 6], ["later", releaseLater, 8]];
 /**
  * What /jobs/money does each day, in this order, and the minute of the run after which a step begins nothing more. A refund waits for
  * its payment, so payments are first, and they leave refunds time of their own. The last three ask no provider, so they get their turn
  * also when it is slow, and a month closes when all that was known of it is posted. Cloudflare gives this job and the purge after it
  * 15 minutes together, so nothing begins after 8.
  */
-const STEPS: readonly (readonly [name: string, step: (day: MoneyDay) => Promise<Counted>, until: number])[] = [
-  ["payments", postPayments, 4], ["refunds", postRefunds, 6], ["later", releaseLater, 8], ["play", rollUpPlay, 8], ["months", closeMonths, 8],
-];
+const STEPS: readonly Step[] = [...POSTS, ["play", rollUpPlay, 8], ["months", closeMonths, 8]];
 
 /** How long the provider gets for one answer. This only stops waiting: a real adapter must cancel its own call by then, or the call keeps its connection. */
 const CALL_MS = 20_000;
@@ -28,18 +30,20 @@ async function within<T>(answer: Promise<T>, ms: number): Promise<T> {
   }
 }
 
+/** The provider, with so long for each answer. */
+const timed = (takings: Takings, ms: number): Takings => ({
+  ...takings, costs: payment => within(takings.costs(payment), ms), report: month => within(takings.report(month), ms),
+});
+
 /**
  * Each step runs on its own: one that fails, finds something that doesn't fit the books or leaves something for the next day is named
- * in `failed`, and the next still runs. While money is off, nothing is asked at all.
+ * in `failed`, and the next still runs.
  */
-export async function runMoneyDay(root: Pick<AppRoot, "auth">, clock: Clock = systemClock, takings: Takings = takingsOf(root), callMs = CALL_MS) {
-  if (!moneyOn(root)) return { idle: true as const };
-  const began = clock.epochMs(), now = new Date(began);
-  const asked: Takings = { ...takings, costs: payment => within(takings.costs(payment), callMs) };
-  const did: Record<string, Counted> = {}, failed: string[] = [], answered = new Set<string>();
-  for (const [name, step, until] of STEPS) {
+async function runSteps(steps: readonly Step[], day: Omit<MoneyDay, "hasTime">, hasTime: (until: number) => boolean) {
+  const did: Record<string, Counted> = {}, failed: string[] = [];
+  for (const [name, step, until] of steps) {
     try {
-      const counted = did[name] = await step({ takings: asked, now, answered, hasTime: () => clock.epochMs() - began < until * 60_000 });
+      const counted = did[name] = await step({ ...day, hasTime: () => hasTime(until) });
       if (counted.left) console.error(`The money job's ${name} left ${counted.left} for the next day`);
       if (counted.failed || counted.odd.length || counted.left) failed.push(name);
     } catch (error) {
@@ -48,4 +52,35 @@ export async function runMoneyDay(root: Pick<AppRoot, "auth">, clock: Clock = sy
     }
   }
   return { did, failed };
+}
+
+/** The whole job. While money is off, nothing is asked at all. */
+export async function runMoneyDay(root: Pick<AppRoot, "auth">, clock: Clock = systemClock, takings: Takings = takingsOf(root), callMs = CALL_MS) {
+  if (!moneyOn(root)) return { idle: true as const };
+  const began = clock.epochMs(), now = new Date(began);
+  return runSteps(STEPS, { takings: timed(takings, callMs), now, answered: new Set() }, until => clock.epochMs() - began < until * 60_000);
+}
+
+/** How long a check posts what is new, because someone waits for it. A payment it doesn't get to counts as one that waits for its fee. */
+const CHECK_MS = 60_000;
+
+/**
+ * Posts what is new, asks the provider what it has for a month that has closed, and writes down how that compares with the books.
+ * Nothing is written when the provider can't say. No lock is held while it is asked.
+ */
+export async function checkMonth(root: Pick<AppRoot, "auth">, month: Month, byId: string, {
+  clock = systemClock, takings = takingsOf(root), payouts = payoutsOf(root), callMs = CALL_MS,
+}: { clock?: Clock; takings?: Takings; payouts?: Pick<Payouts, "held">; callMs?: number } = {}) {
+  if (!moneyOn(root)) return { problem: "off" as const };
+  if (!await hasClosed(month)) return { problem: "open" as const };
+  const began = clock.epochMs(), asked = timed(takings, callMs);
+  await runSteps(POSTS, { takings: asked, now: new Date(began), answered: new Set() }, () => clock.epochMs() - began < CHECK_MS);
+  const said = await Promise.all([asked.report(month), within(payouts.held(), callMs)]).catch((error: unknown) => {
+    console.error(`The provider said nothing about a month: ${error instanceof Error ? error.name : "unknown"}`);
+    return null;
+  });
+  if (!said) return { problem: "down" as const };
+  const [report, held] = said;
+  if (!Array.isArray(report) || "down" in held) return { problem: "down" as const };
+  return compareMonth(month, { report, held }, new Date(clock.epochMs()), byId);
 }
