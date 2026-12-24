@@ -1,0 +1,407 @@
+import { afterAll, beforeAll, beforeEach, expect, it, setDefaultTimeout, spyOn } from "bun:test";
+import { GAMES, seed } from "../../../scripts/seed-preview.ts";
+import type { Viewer } from "../../../src/features/accounts/accounts.ts";
+import { CLIP_BYTES } from "../../../src/features/creators/limits.ts";
+import type { PostState, SeenPost } from "../../../src/features/creators/ports.ts";
+import { clearUnsent, countPost, deletePost, sendClip, startClip, takePosts } from "../../../src/features/creators/posts.ts";
+import { restLooks, setAiLimit, startAgain } from "../../../src/features/record/record.ts";
+import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { createFakeLooker, createOffLooker } from "../../../src/lib/server/looker.ts";
+import type { AppRoot } from "../../../src/lib/server/root.ts";
+import type { PrismaClient } from "../../support/generated/prisma/client.ts";
+import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { TestClock } from "../../support/test-clock.ts";
+import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
+
+// Posting a fan clip: who may, the limits, sending, a new clip in the place of one sent back, and deleting (sections 3.1 to 3.9 of the Slice
+// 10a spec). No post can be deleted from the database, so each test has people and a day of its own.
+setDefaultTimeout(60_000);
+const { id: gameId, slug, makerUserId: maker } = GAMES[0], file = { bytes: 1000, type: "video/mp4" };
+let database: TestDatabase, db: TestDatabase["prisma"], clock: TestClock, files: MemoryFileStore, root: AppRoot, people = 0;
+
+async function inside<T>(work: () => Promise<T>): Promise<T> {
+  let answer: T;
+  await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => { answer = await work(); return new Response(); } });
+  return answer!;
+}
+const now = () => new Date(clock.epochMs());
+const hours = (count: number) => clock.advance({ hours: count });
+
+beforeAll(async () => {
+  database = await startTestDatabase();
+  db = database.prisma;
+  clock = new TestClock("2027-01-02T18:00:00Z");
+  await seed(db as unknown as PrismaClient);
+  await db.staffSwitch.upsert({ where: { name: "ai_looks" }, create: { name: "ai_looks", off: false, why: "", byId: "owner", at: now() }, update: { off: false } });
+  // The money is a month's, and these days can run into the next one.
+  for (const at of [now(), new Date("2027-02-15T18:00:00Z")]) await db.$transaction(tx => setAiLimit(tx, { limitMicros: 25_000_000, changedById: "owner", now: at }));
+});
+afterAll(async () => { await database?.stop(); });
+beforeEach(() => {
+  // Noon in Chicago, a day later.
+  clock.set(clock.now().toZonedDateTimeISO("America/Chicago").add({ days: 1 }).with({ hour: 12, minute: 0 }).toInstant());
+  files = new MemoryFileStore();
+  root = { auth: { production: false }, looker: createFakeLooker(), files } as unknown as AppRoot;
+});
+
+async function person(ageBand: Viewer["ageBand"] = "adult", adultOn: Date | null = new Date({ adult: "2000-01-01", under18: "2028-06-01", under16: "2030-06-01" }[ageBand])): Promise<Viewer> {
+  const userId = `creator-${++people}`;
+  await db.user.create({ data: { id: userId, name: "Somebody", email: userId + "@example.test", adultOn } });
+  return { userId, sessionId: "s", name: "Somebody", handle: null, ageBand, ageVerified: false, isMember: false, isStaff: false };
+}
+const start = (who: Viewer, change: Partial<{ game: string; bytes: number; type: string }> = {}, on = root) => inside(() => startClip(on, who, { game: slug, ...file, ...change }, clock));
+const send = (who: Viewer, id: string, says: string | null = null, on = root) => inside(() => sendClip(on, who, id, { says, send: true }, clock));
+const keep = (who: Viewer, id: string, says: string | null) => inside(() => sendClip(root, who, id, { says, send: false }, clock));
+const drop = (who: Viewer, id: string, on: Pick<AppRoot, "files"> = root) => inside(() => deletePost(on, who.userId, id, clock));
+async function draft(who: Viewer): Promise<string> {
+  const made = await start(who);
+  if ("problem" in made) throw new Error("No draft: " + made.problem);
+  return made.id;
+}
+/** What an upload that is whole leaves (unit A3). */
+async function came(id: string) {
+  const { uploads: round } = await db.fanClip.update({ where: { postId: id }, data: { uploads: { increment: 1 } } });
+  await db.fanClip.update({ where: { postId: id }, data: { round, cameAt: now(), tries: 0, sizes: [], failed: null, width: null, height: null, durationMs: null, encodedAt: null } });
+  await files.put(`fan/${id}/${round}/original.mp4`, new Uint8Array(1));
+}
+const moved: Partial<Record<PostState, () => object>> = {
+  shown: () => ({ shownAt: now() }), sent_back: () => ({ why: "music" }), locked: () => ({ lockedAt: now() }), taken_down: () => ({ why: "music", downAt: now(), downById: "staff" }),
+};
+/** What the encoder, a look and staff do to it (units A4, A6, A7 and A9). */
+async function to(id: string, ...states: PostState[]) {
+  for (const state of states) await db.creatorPost.update({ where: { id }, data: { state, ...moved[state]?.() } });
+}
+async function sent(who: Viewer, ...states: PostState[]): Promise<string> {
+  const id = await draft(who);
+  await came(id);
+  expect(await send(who, id)).toBe("sent");
+  await to(id, ...states);
+  return id;
+}
+const stateOf = async (id: string) => (await db.creatorPost.findUniqueOrThrow({ where: { id } })).state;
+const clipOf = (id: string) => db.fanClip.findUniqueOrThrow({ where: { postId: id } });
+/** Drafts with a file, all of one person's, as many as are asked for. */
+async function fill(who: Viewer, count: number) {
+  const ids = Array.from({ length: count }, () => crypto.randomUUID());
+  await db.creatorPost.createMany({ data: ids.map(id => ({ id, kind: "clip" as const, state: "draft" as const, creatorUserId: who.userId, gameId, createdAt: now() })) });
+  await db.fanClip.createMany({ data: ids.map(postId => ({ postId, ...file, uploads: 1, round: 1, cameAt: now() })) });
+}
+
+it("lets each person post of what they may see, and says no more than one word", async () => {
+  const adult = await person(), teen = await person("under18"), child = await person("under16"), unknown = await person("under16", null);
+  const production = { ...root, auth: { production: true } } as AppRoot, night = { game: "test-night" }, no = (problem: string) => ({ problem });
+  expect(await start(adult)).toEqual({ id: expect.any(String) });
+  expect(await start(adult, night)).toEqual({ id: expect.any(String) });
+  // Under 18 while that is shut, and once it is open. Somebody whose age nobody knows answers that first, whatever is open.
+  for (const young of [teen, child]) {
+    expect(await start(young, {}, production)).toEqual(no("age"));
+    expect(await start(young)).toEqual({ id: expect.any(String) });
+    expect(await start(young, night)).toEqual(no("game"));
+  }
+  expect(await start(unknown)).toEqual(no("age"));
+  // A maker may post of their own game.
+  expect(await start({ ...adult, userId: maker })).toEqual({ id: expect.any(String) });
+
+  for (const game of ["test-draft", "no-such-game"]) expect(await start(adult, { game })).toEqual(no("game"));
+  const held = await person(), leaving = await person(), blocks = await person(), blocked = await person();
+  await db.accountHold.create({ data: { userId: held.userId, kind: "for_good", reason: "scam", fromAt: now(), madeById: "staff" } });
+  await db.user.update({ where: { id: leaving.userId }, data: { status: "pending_deletion" } });
+  await db.personLimit.createMany({ data: [
+    { userId: blocks.userId, otherId: maker, kind: "block", madeAt: now() }, { userId: maker, otherId: blocked.userId, kind: "block", madeAt: now() },
+  ] });
+  for (const who of [held, leaving, blocks, blocked]) expect(await start(who)).toEqual(no("game"));
+
+  for (const bytes of [0, 1.5, CLIP_BYTES + 1]) expect(await start(adult, { bytes })).toEqual(no("size"));
+  expect(await start(adult, { type: "image/png" })).toEqual(no("type"));
+  expect(await start(adult, { bytes: CLIP_BYTES })).toEqual({ id: expect.any(String) });
+});
+
+it("has a maker's switch that only that maker presses, and asks it again when a clip is sent", async () => {
+  const who = await person(), id = await draft(who), turn = (by: string, on: boolean) => inside(() => takePosts(by, gameId, on, clock));
+  await came(id);
+  expect(await turn(who.userId, false)).toBe(false);
+  expect(await db.fanClipsOff.count()).toBe(0);
+  for (const _ of [1, 2]) expect(await turn(maker, false)).toBe(true);
+  expect(await start(who)).toEqual({ problem: "off" });
+  expect(await send(who, id, "My best run")).toEqual({ problem: "off" });
+  expect([await stateOf(id), (await clipOf(id)).says]).toEqual(["draft", "My best run"]);
+  for (const _ of [1, 2]) expect(await turn(maker, true)).toBe(true);
+  expect(await send(who, id, "My best run")).toBe("sent");
+  // Nobody is told of it.
+  expect(await db.creatorNotice.count({ where: { userId: { in: [who.userId, maker] } } })).toBe(0);
+});
+
+it("takes no clip while nobody could look at it, and keeps the words", async () => {
+  const who = await person(), id = await draft(who), taken = { problem: "break" };
+  await came(id);
+  const stopped = async (on = root) => {
+    expect(await start(who, {}, on)).toEqual(taken);
+    expect(await send(who, id, "Wait for it", on)).toEqual(taken);
+    expect([await stateOf(id), (await clipOf(id)).says]).toEqual(["draft", "Wait for it"]);
+    expect(await keep(who, id, null)).toBe("kept");
+  };
+  await stopped({ ...root, looker: createOffLooker() });
+  for (const [name, on] of [["ai_looks", false], ["fan_clips", undefined]] as const) {
+    await db.staffSwitch.upsert({ where: { name }, create: { name, off: true, why: "", byId: "owner", at: now() }, update: { off: true } });
+    await stopped();
+    if (on === undefined) await db.staffSwitch.delete({ where: { name } });
+    else await db.staffSwitch.update({ where: { name }, data: { off: on } });
+  }
+  await db.$transaction(tx => restLooks(tx, "money", now()));
+  await stopped();
+  await db.$transaction(tx => startAgain(tx, "rest_money"));
+  await db.$transaction(tx => setAiLimit(tx, { limitMicros: 0, changedById: "owner", now: now() }));
+  await stopped();
+  await db.$transaction(tx => setAiLimit(tx, { limitMicros: 25_000_000, changedById: "owner", now: now() }));
+  expect(await send(who, id, "Wait for it")).toBe("sent");
+});
+
+it("counts three an hour and five a day, deleted ones too, and two tabs can't both be the fifth", async () => {
+  const who = await person(), ids = [await draft(who), await draft(who), await draft(who)];
+  expect(await start(who)).toEqual({ problem: "hour" });
+  for (const id of ids) expect(await drop(who, id)).toBe(true);
+  expect(await start(who)).toEqual({ problem: "hour" });
+  hours(1);
+  await draft(who);
+  const both = await Promise.all([start(who), start(who)]);
+  expect(both.filter(one => "id" in one)).toHaveLength(1);
+  expect(both.filter(one => "problem" in one)).toEqual([{ problem: "day" }]);
+  // Midnight in Chicago ends the day and not the hour.
+  clock.set(clock.now().toZonedDateTimeISO("America/Chicago").add({ days: 1 }).with({ hour: 23, minute: 50 }).toInstant());
+  for (const _ of [1, 2, 3]) await draft(who);
+  clock.advance({ minutes: 20 });
+  expect(await start(who)).toEqual({ problem: "hour" });
+  clock.advance({ minutes: 40 });
+  await draft(who);
+});
+
+it("has at most two of a person's being made or looked at, whichever way they come", async () => {
+  const who = await person(), third = await draft(who);
+  await came(third);
+  const first = await sent(who);
+  await sent(who, "waiting");
+  hours(1);
+  expect(await start(who)).toEqual({ problem: "at_once" });
+  expect(await send(who, third, "The third")).toEqual({ problem: "at_once" });
+  expect([await stateOf(third), (await clipOf(third)).says]).toEqual(["draft", "The third"]);
+  await to(first, "failed");
+  const beside = await draft(who);
+  await came(beside);
+  const both = await Promise.all([send(who, third), send(who, beside)]);
+  expect(both).toContain("sent");
+  expect(both).toContainEqual({ problem: "at_once" });
+});
+
+it("keeps at most a hundred of one person's", async () => {
+  const who = await person();
+  await fill(who, 100);
+  // Two days later, so none of today's limits is in the way.
+  hours(48);
+  expect(await start(who)).toEqual({ problem: "kept" });
+  const one = await db.creatorPost.findFirstOrThrow({ where: { creatorUserId: who.userId }, select: { id: true } });
+  await drop(who, one.id);
+  const id = await draft(who);
+  // One that they deleted while it was locked is gone for them, so it isn't counted either.
+  expect(await start(who)).toEqual({ problem: "kept" });
+  await came(id);
+  await send(who, id);
+  await to(id, "waiting", "locked");
+  expect(await start(who)).toEqual({ problem: "kept" });
+  await drop(who, id);
+  await draft(who);
+});
+
+it("keeps half of Ruken's day for people who had a clip shown before", async () => {
+  const known = await person(), other = await person(), crowd = await person(), late = await person(), another = await person();
+  for (const who of [known, other]) await sent(who, "waiting", "shown");
+  hours(24);
+  await fill(crowd, 49);
+  // The fiftieth place is held by an empty draft, for an hour.
+  await draft(late);
+  expect(await start(another)).toEqual({ problem: "busy" });
+  expect(await start(known)).toEqual({ id: expect.any(String) });
+  hours(1);
+  await came(await draft(another));
+  expect(await start(late)).toEqual({ problem: "busy" });
+  // Both empty drafts are past their hour, so 50 are here, and then all 100. That stops also who had one shown.
+  await fill(known, 49);
+  await came(await draft(other));
+  expect(await start(other)).toEqual({ problem: "busy" });
+  // The next day everybody can again.
+  hours(24);
+  expect(await start(late)).toEqual({ id: expect.any(String) });
+});
+
+it("takes the first that was our fault off the five, and no other", async () => {
+  const who = await person(), fault = () => db.creatorNotice.create({ data: { userId: who.userId, kind: "failed", why: "ours", at: now() } });
+  for (const _ of [1, 2, 3]) await draft(who);
+  hours(1);
+  for (const _ of [1, 2]) await draft(who);
+  hours(1);
+  expect(await start(who)).toEqual({ problem: "day" });
+  await db.creatorNotice.create({ data: { userId: who.userId, kind: "failed", why: "too_long", at: now() } });
+  expect(await start(who)).toEqual({ problem: "day" });
+  await fault();
+  await draft(who);
+  await fault();
+  expect(await start(who)).toEqual({ problem: "day" });
+});
+
+it("sends a clip once its file is here, once, and only its creator's", async () => {
+  const who = await person(), id = await draft(who);
+  expect(await keep(who, id, "First words")).toBe("kept");
+  expect(await send(who, id, "Better words")).toBe("changed");
+  expect((await clipOf(id)).says).toBe("Better words");
+  await came(id);
+  for (const other of [await person(), { ...who, userId: maker }]) expect(await send(other, id, "Mine now")).toBe("missing");
+  expect(await send(who, "no-such-post")).toBe("missing");
+  const both = await Promise.all([send(who, id, "Better words"), send(who, id, "Better words")]);
+  expect(both.sort()).toEqual(["changed", "sent"]);
+  const post = await db.creatorPost.findUniqueOrThrow({ where: { id } });
+  expect([post.state, post.sentAt, await db.fanClipSent.findMany({ where: { postId: id } })]).toEqual(["making", now(), [{ postId: id, round: 1, at: now() }]]);
+  // What is looked at is what people will read, so its words stand still from then on.
+  for (const state of [null, "waiting", "shown", "taken_down", "locked"] as const) {
+    if (state) await to(id, state);
+    expect(await keep(who, id, "Other words"), String(state)).toBe("changed");
+    expect(await send(who, id, "Other words"), String(state)).toBe("changed");
+  }
+  expect((await clipOf(id)).says).toBe("Better words");
+});
+
+it("sends a new clip in the place of one that was sent back or failed, with its words, as one of the five", async () => {
+  const who = await person(), id = await draft(who);
+  await keep(who, id, "Same words");
+  await came(id);
+  await send(who, id, "Same words");
+  await to(id, "waiting", "sent_back");
+  // Nothing new is here yet, or it stopped half way.
+  await db.fanClip.update({ where: { postId: id }, data: { uploads: { increment: 1 } } });
+  expect(await send(who, id, "Other words")).toBe("changed");
+  expect([await stateOf(id), (await clipOf(id)).says]).toEqual(["sent_back", "Same words"]);
+  await came(id);
+  // In the same moment by the clock, and it still counts as later.
+  expect(await send(who, id, "Same words")).toBe("sent");
+  const { state, why, sentAt } = await db.creatorPost.findUniqueOrThrow({ where: { id } });
+  expect([state, why, sentAt! > now(), (await clipOf(id)).says]).toEqual(["making", null, true, "Same words"]);
+  await to(id, "failed");
+  await came(id);
+  expect(await send(who, id, null)).toBe("sent");
+  expect((await db.fanClipSent.findMany({ where: { postId: id }, orderBy: { round: "asc" } })).map(({ round }) => round)).toEqual([1, 3, 4]);
+  // One post, and three of the three an hour. A fourth clip in it waits as a new post would.
+  await to(id, "failed");
+  await came(id);
+  expect(await send(who, id, "Fourth")).toEqual({ problem: "hour" });
+  expect(await start(who)).toEqual({ problem: "hour" });
+  expect([await stateOf(id), (await clipOf(id)).says]).toEqual(["failed", "Fourth"]);
+  hours(2);
+  expect(await send(who, id, "Fourth")).toBe("sent");
+  await draft(who);
+  expect(await start(who)).toEqual({ problem: "day" });
+});
+
+it("deletes a clip at once in every state, its words and its files, and what our AI still looks at goes later", async () => {
+  const states: [PostState[], boolean][] = [[[], false], [["waiting"], true], [["failed"], true], [["waiting", "sent_back"], false], [["waiting", "shown"], false], [["waiting", "shown", "taken_down"], false]];
+  for (const [path, looks] of states) {
+    const who = await person(), id = await draft(who), reporter = await person(), still = `fan/${id}/1/look/000.jpg`;
+    await came(id);
+    await send(who, id, "Gone soon");
+    await to(id, ...path);
+    for (const key of [`fan/${id}/1/480.mp4`, still, "fan/other/1/original.mp4"]) await files.put(key, new Uint8Array(1));
+    await db.creatorReport.create({ data: { userId: reporter.userId, postId: id, reason: "scam", madeAt: now(), changedAt: now() } });
+    expect(await drop(reporter, id), path.join()).toBe(false);
+    expect(await drop(who, id), path.join()).toBe(true);
+    expect([await stateOf(id), (await clipOf(id)).says], path.join()).toEqual(["deleted", null]);
+    expect(files.keys().filter(key => key.includes(id)), path.join()).toEqual(looks ? [still] : []);
+    expect(files.keys()).toContain("fan/other/1/original.mp4");
+    expect(await db.creatorReport.findFirst({ where: { postId: id } })).toMatchObject({ closedAs: "gone", closedAt: now() });
+    expect(await drop(who, id)).toBe(false);
+  }
+});
+
+it("leaves a locked one for its case, and one that may harm a child until it is locked", async () => {
+  const who = await person(), locked = await sent(who, "waiting", "locked");
+  expect(await drop(who, locked)).toBe(true);
+  expect([await stateOf(locked), await db.lockedPostDeleted.count({ where: { postId: locked } }), files.keys()]).toEqual(["locked", 1, [`fan/${locked}/1/original.mp4`]]);
+  // From then on there is no such clip for them.
+  expect(await drop(who, locked)).toBe(false);
+  expect(await send(who, locked)).toBe("missing");
+
+  const reported = await sent(who, "waiting", "shown"), before = files.keys();
+  const { id } = await db.creatorReport.create({ data: { userId: (await person()).userId, postId: reported, reason: "child", madeAt: now(), changedAt: now() } });
+  expect(await drop(who, reported)).toBe(false);
+  expect([await stateOf(reported), files.keys()]).toEqual(["shown", before]);
+  await db.creatorReport.update({ where: { id }, data: { closedAt: now(), closedAs: "left_up" } });
+  expect(await drop(who, reported)).toBe(true);
+  expect(await db.creatorReport.findUnique({ where: { id } })).toMatchObject({ closedAs: "left_up" });
+});
+
+it("is deleted for everybody when its files can't go yet, and comes after what holds the post", async () => {
+  const who = await person(), id = await sent(who, "waiting", "shown"), broken = Object.assign(new MemoryFileStore(), { deleteAll: () => Promise.reject(new Error("The store is down")) });
+  const said = spyOn(console, "error").mockImplementation(() => {});
+  try {
+    expect(await drop(who, id, { files: broken })).toBe(true);
+    expect(said.mock.calls).toEqual([[`Files of a deleted clip stayed: ${id}, Error`]]);
+  } finally {
+    said.mockRestore();
+  }
+  expect(await stateOf(id)).toBe("deleted");
+
+  // The encoder is done in the same moment. The deletion waits for it, and sees that a look can have begun.
+  const other = await sent(who), look = `fan/${other}/1/look/000.jpg`;
+  let gone: Promise<boolean> | undefined;
+  await db.$transaction(async tx => {
+    await tx.creatorPost.update({ where: { id: other }, data: { state: "waiting" } });
+    await files.put(look, new Uint8Array(1));
+    gone = drop(who, other);
+    for (const end = Date.now() + 4000; ; await Bun.sleep(10)) {
+      // Asked outside of the transaction, which would see the same answer each time.
+      const [row] = await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+      if (row!.n) break;
+      if (Date.now() > end) throw new Error("Nothing waits");
+    }
+  }, { timeout: 20_000 });
+  expect(await gone).toBe(true);
+  expect([await stateOf(other), files.keys().filter(key => key.includes(other))]).toEqual(["deleted", [look]]);
+});
+
+it("lets go of what nobody sent for a day, and of nothing else", async () => {
+  const who = await person(), old = await draft(who), back = await sent(who, "waiting", "sent_back"), shown = await sent(who, "waiting", "shown");
+  await came(old);
+  await keep(who, old, "Never sent");
+  hours(1);
+  const young = await draft(who);
+  await came(young);
+  // A new clip in the place of the one that was sent back.
+  await came(back);
+  const clear = () => inside(() => clearUnsent(files, clock)), left = () => files.keys().sort(), all = left();
+  hours(22);
+  await clear();
+  expect(left()).toEqual(all);
+  clock.advance({ hours: 1, minutes: 1 });
+  await clear();
+  expect([await stateOf(old), (await clipOf(old)).says]).toEqual(["deleted", null]);
+  expect(left()).toEqual(all.filter(key => !key.includes(old)));
+  hours(1);
+  await clear();
+  expect(await stateOf(young)).toBe("deleted");
+  // That one keeps its state and what came before, and they pick again.
+  expect([await stateOf(back), (await clipOf(back)).cameAt, (await clipOf(back)).round]).toEqual(["sent_back", null, 2]);
+  expect(left()).toEqual([`fan/${back}/1/original.mp4`, `fan/${shown}/1/original.mp4`].sort());
+  expect(await send(who, back)).toBe("changed");
+  await came(back);
+  expect(await send(who, back)).toBe("sent");
+});
+
+it("counts what happened with a post by the day in Chicago, and not its creator's own", async () => {
+  const id = await sent(await person(), "waiting", "shown"), seen = (as: SeenPost["as"]) => ({ post: id, as }) as unknown as SeenPost;
+  const count = (what: "watched" | "played", as: SeenPost["as"] = "anyone") => inside(() => countPost(seen(as), what, clock));
+  await Promise.all([count("watched"), count("watched"), count("played")]);
+  for (const as of ["creator", "staff"] as const) await count("watched", as);
+  // It is the next day in London by then, and not yet in Chicago.
+  hours(11);
+  await count("watched");
+  hours(1);
+  await count("played");
+  const days = await db.postDay.findMany({ where: { postId: id }, orderBy: { day: "asc" }, select: { watched: true, played: true } });
+  expect(days).toEqual([{ watched: 3, played: 1 }, { watched: 0, played: 1 }]);
+});

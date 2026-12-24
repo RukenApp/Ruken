@@ -17,6 +17,8 @@ export const LIMITS = {
 
 /** A draft with no file for this long gives its place among everybody's back. */
 export const EMPTY_DRAFT_MS = 60 * 60_000;
+/** A draft goes this long after it was made, and so does the file of a new clip that was never sent, after it came. It says where it was filmed. */
+export const UNSENT_MS = 24 * 60 * 60_000;
 
 // The database holds these four too. A clip may be half a second over a minute.
 export const CLIP_BYTES = 95_000_000;
