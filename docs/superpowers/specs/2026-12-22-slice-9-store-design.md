@@ -494,8 +494,8 @@ A Membership row in Settings opens `/settings/membership`.
 ## 8. Ruken's side
 
 - **The `buying` switch** joins `/staff/set-up`. Off is one press with a reason; back on needs a second person, through `StaffAsk`, as `#switches` says. The routes hand the store `paused`, which reads `switches()` (`src/routes/api/buying.server.ts`); members see `Buying is off for a bit.` It stops every purchase of an extra, a retry of an `unsure` one included; that one waits, and still pays once when buying is back. Someone who has it by then is told that it is theirs. The card stays `unsure` when a retry hears `paused`; a card that is open over a game when buying goes off says `Buying is off for a bit.` and can be closed, unless its payment is on its way or `unsure`; a store that is opened while buying is off still has that payment's button, and its card opens at `unsure`, because nobody may say that nothing was taken. No other extra has a button. Where nobody takes payments, as in production until Gate 3, the switch opens nothing: the adapter stays `off`, no route reads the switch, and Set up says `Nobody can buy extras yet, so this does nothing for now.` It does not stop joining the free beta, which buys nothing and has its own switch, `sign_ups`.
-- **One game's store off**: on the staff's page for a game, `Turn its store off` with a reason, and back on. `GameStoreOff` holds one row while it is off. Players see the extras they own; the maker's Store room says `Your store is off while we look at reports.` Power: `reports`.
-- **The account page** (Slice 8's `AccountPage.svelte`) gains two rows: how many extras the person owns, and the membership's state. The rows come from `ownedExtras()` and `premiumAccess`. The extras' names open with the other personal details, behind its WhyGate. No price or payment is shown; Slice 10's money rooms are for that.
+- **One game's store off**: on the staff's page for a game, `Turn its store off` with a typed reason, and back on with one press. `GameStoreOff` holds one row while it is off. Players see the extras they own; the maker's Store room says `Your store is off while we look at reports.` (K2's). Power: `reports`. Nobody turns the store of their own game, or of one they reported, unless nobody else can. Someone with `to_check` only sees that it is off, and has no button. The button is there for a game that has or had an extra. Of two presses at once one counts, and the other is told how the store is now. Where nobody takes payments, as in production until Gate 3, the page shows nothing of it and the address answers `404`.
+- **The account page** (Slice 8's `AccountPage.svelte`) gains two rows: how many extras the person owns, and whether they are a member now. The rows come from `ownedExtras()` and `premiumAccess`. The extras' names open with the other personal details, behind its WhyGate. Where nobody takes payments, the extras' row shows only for someone who owns one. No price or payment is shown; Slice 10's money rooms are for that.
 - Ruken turning buying off by itself when Coinflow stops answering comes with Coinflow (Gate 3).
 
 New record actions: `listing.look`, `listing.accept`, `listing.send_back` (their sentences are Unit M1a's and their press M1b's), `game.store_off`, `game.store_on`, and the switch's own two. Their rows go in `tests/features/staff/presses/store.ts` (new), joined by one line in `presses.ts`.
@@ -777,8 +777,7 @@ flowchart TD
   L2 --> M3[M3 The maker's test]
   M3 --> N[N Stats and events]
   G --> O1[O1 Buying off for everyone]
-  M3 --> O2[O2 One game's store off]
-  H --> O2
+  H --> O2[O2 One game's store off]
   O1 --> O2
   I2 --> P[P Close]
   H --> P
@@ -786,7 +785,7 @@ flowchart TD
   O2 --> P
 ```
 
-**Three lanes.** Lane 1, the player: D → E1 → E2 → G → H. Lane 2, the kit and membership: C → F → I1 → I2, and N once M3 is in. Lane 3, makers and Ruken: J → K1 → L1 → M1 → M2 → K2 → L2 → M3 → O2; O2 also waits for H, and O1 needs only G. A and C come first, then B1 and B2 side by side, and P last. At most three PRs are open at once.
+**Three lanes.** Lane 1, the player: D → E1 → E2 → G → H. Lane 2, the kit and membership: C → F → I1 → I2, and N once M3 is in. Lane 3, makers and Ruken: J → K1 → L1 → M1 → M2 → K2 → L2 → M3. O1 needs only G, and O2 needs O1 and H: it writes the row that K2's Store room reads. A and C come first, then B1 and B2 side by side, and P last. At most three PRs are open at once.
 
 **Nothing can be sent before someone can answer it.** `main` deploys by itself, so K1 and L1 ship drafts without `send`. M1 brings the check, proved on the seed's waiting items, and M2 then adds `send` to `/api/v1`, the terminal and MCP. The Studio rooms bring the browser's `send` after that, K2 for extras and L2 for achievements, so their last question works on the day they ship.
 
@@ -807,7 +806,7 @@ The table says whose Slice 8 work each unit stands on, so its builder reads that
 | **K1, L1, M2** | H, E, F | `packages/ruken/`, `src/routes/api/v1/` and the media route |
 | **M1** | C, D, E, I | the shell, the record in `checks`, `CaseScreen.svelte` and `ToCheck.svelte` |
 | **K2, L2, M3, N** | E, F | `src/features/studio/`, `src/routes/make/`, `src/routes/api/make/` |
-| **O1, O2** | G, F, L, J | `/staff/set-up` and `switches()` for O1; `AccountPage.svelte` for O2 |
+| **O1, O2** | G, F, L, J | `/staff/set-up` and `switches()` for O1; `AccountPage.svelte` and `CaseScreen.svelte` for O2 |
 | **P** | M | the seed, `plan.md` and the feature map |
 
 ### The units
@@ -843,7 +842,7 @@ Sizes are changed lines, estimated. No unit goes over about 1,000: one that woul
 | **N2** | Adding and stopping them on the kit page and with `ruken kit`; `Most earned`, `Rarest`, stats and events in Numbers; none of it offered while `reportsOpen` says no | N2a, M3 | 600 | parity; journey |
 | **N3** | Turning "Shows what people like" off deletes the person's events: `forgetEvents`, `DELETE /api/me/events`, `shell/forget-events.ts`, Cookies and Settings | N2a | 300 | twice at once; with reports on their way; achievements, best values and other people's stay; a failure is told and tried again; journey |
 | **O1** | `buying` in `/staff/set-up` with `StaffAsk`, and the routes handing it on | G | 400 | off stops a purchase already on the card and a retry; back on needs a second person; `404` without the power; a payment in doubt stays `unsure`; production stays `off` |
-| **O2** | `GameStoreOff` and its press; two rows on the account page | O1, M3, H | 300 | the maker is told; `404` without the power |
+| **O2** | `GameStoreOff` and its press; two rows on the account page | O1, H | 300 | nothing of that game is sold and what was bought stays; `404` without the power and in production; the names only after a why |
 | **P** | The Privacy, switch and Cookies lines of decision 27 with the owner's one legal version, with `COVERED_SINCE` set in the same commit; `features.md` whole; `plan.md` ticks; `map/play.md`, `map/game.md`, `map/studio.md`; the last seed pass; section 13 in full | H, I2, N, O | 500 | every journey on a line; `signed.test.ts` untouched and green; `covered.test.ts` green |
 
 ### File ownership (one owner at a time)

@@ -79,6 +79,9 @@
           <Row title={place || members.settings.unknown} line={members.settings.device[device] + " · " + waited(at, now, members.locale)} />
         {:else}<p class="hint">{w.noPlaces}</p>{/each}
       </div>
+      {#if details.extras.length}
+        <div class="places"><p>{w.bought}</p>{#each details.extras as name, i (i)}<Row title={name} />{/each}</div>
+      {/if}
       {#if sent}<p class="hint" role="status">{w.seen(w.why[sent])}</p>{/if}
     {:else}
       <p class="hint">{own ? w.ownLine : w.line}</p>

@@ -7,21 +7,22 @@
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { reasonsFor } from "../checks/checks.browser.ts";
   import AIFinding from "./AIFinding.svelte";
+  import GameStore, { type Sample as StoreSample } from "./GameStore.svelte";
   import PlayItYourself from "./PlayItYourself.svelte";
   import StaffPage from "./StaffPage.svelte";
   import YourCall from "./YourCall.svelte";
   import type { Review } from "./views.ts";
-  let { onback, view, initial }: { onback?: () => void; view: Review; initial?: "send-back" | "take-down" } = $props();
+  let { onback, view, initial, store }: { onback?: () => void; view: Review; initial?: "send-back" | "take-down"; /** For the catalogue. */ store?: StoreSample } = $props();
   const words = getWords();
   const { staff: w, gameFiles, studio } = pickMakerWords(words.locale);
   const reasons = Object.fromEntries(reasonsFor("files").map(({ code, staff }) => [code, staff]));
   // svelte-ignore state_referenced_locally
   let action = $state<"send-back" | "take-down" | "leave-up" | undefined>(initial);
-  let phase = $state("ready"), expanded = $state(false), viewing = $state(-1);
+  let phase = $state("ready"), expanded = $state(false), viewing = $state(-1), storing = $state(false);
   const opened = () => { if (phase === "failed") phase = "ready"; };
 </script>
 
-<StaffPage {onback} blocked={!!action} title={w.queue} room="games" back="/staff/games" {phase}>
+<StaffPage {onback} blocked={!!action || storing} title={w.queue} room="games" back="/staff/games" {phase}>
   <h1>{view.name}</h1>
   <Tile title={w.answers}>
     {#each view.rows as row (row.title)}
@@ -80,9 +81,10 @@
       {#if view.changes.length}<b>{w.changes}</b><p>{view.changes.join(" · ")}</p>{/if}
     </Tile>
     {#if view.canPlay && !view.own}
-      <PlayItYourself title={view.name} address={"/api/staff/games/" + view.slug} version={view.version} blocked={!!action} onopened={opened} />
+      <PlayItYourself title={view.name} address={"/api/staff/games/" + view.slug} version={view.version} blocked={!!action || storing} onopened={opened} />
     {/if}
-    <YourCall {view} bind:action bind:phase />
+    <div inert={storing}><YourCall {view} bind:action bind:phase /></div>
+    {#if view.store}<GameStore {view} store={view.store} sample={store} blocked={!!action} bind:asking={storing} />{/if}
     </div>
   {/snippet}
 </StaffPage>

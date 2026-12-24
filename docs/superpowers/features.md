@@ -724,6 +724,13 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - A press that came in before the switch starts no payment after it, and a payment nobody knows about waits and is then taken once. Nothing starts when the switch can't be read, and someone whose payment landed is told it is theirs while buying is off: `tests/features/store/buying.pg.ts`.
 - Set up with two asks at once, and what it says where nothing is sold: `tests/stories/set-up.pw.ts`. A store that is opened while buying is off keeps the card of a started payment: `tests/features/store/shop.test.ts` and `store.pg.ts`.
 
+### O2. One game's store off
+
+- `tests/journeys/staff/store-off.pw.ts` › `one game's store is turned off and on`
+- While it is off nothing of that game is sold and what was bought stays. Two presses at once, no press without a why, and nothing to press where nobody can buy, as in production: `tests/features/staff/store-off.pg.ts`.
+- A try that fails, somebody else who was first, someone who may only read it, and a gamepad: `tests/stories/game-store.pw.ts`.
+- The account page says whether someone is a member now and how many extras they bought. Which ones comes after a why: `tests/features/staff/account.pg.ts`.
+
 ### I. Membership in Settings
 
 - With keys, after a try that fails: `tests/journeys/store/membership.pw.ts` › `a member cancels and joins again`

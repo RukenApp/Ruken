@@ -39,7 +39,7 @@ export const LONGEST_SEARCH = 80;
  * their unit says what their line holds, and tests/features/staff/record-lines.test.ts fails until they do.
  */
 export const DID = {
-  "game.look": "played", "game.let_in": "gameIn", "game.send_back": "gameBack", "game.take_down": "tookDown",
+  "game.look": "played", "game.let_in": "gameIn", "game.send_back": "gameBack", "game.take_down": "tookDown", "game.store_off": "storeOff", "game.store_on": "storeOn",
   "listing.look": "played", "listing.accept": "gameIn", "listing.send_back": "gameBack",
   "report.game.leave_up": "leftUp", "report.game.take_down": "tookDown", "report.post.leave_up": "leftUp", "report.post.take_down": "tookDown",
   "report.message.leave_up": "leftUp", "report.message.take_down": "tookDown", "report.page.leave_up": "leftUp", "report.page.take_down": "tookDown",

@@ -24,6 +24,8 @@ it.each([
   [{}, "Theo took Rain Cats down"],
   [{ action: "game.look" }, "Theo opened Rain Cats to play it"],
   [{ action: "game.send_back", about: { kind: "game", name: null } }, "Theo sent a game back"],
+  [{ action: "game.store_off" }, "Theo turned off the store of Rain Cats"],
+  [{ action: "game.store_on", about: { kind: "game", name: null } }, "Theo turned on the store of a game"],
   [{ action: "report.post.leave_up", about: { kind: "answer", name: "Rain Cats" } }, "Theo kept a maker's answer on Rain Cats up"],
   [{ action: "report.post.leave_up", actorName: "Ava", about: { kind: "review", name: "Bog Bash" } }, "Ava kept a review of Bog Bash up"],
   [{ action: "report.post.leave_up", about: { kind: "reply", name: null } }, "Theo kept a reply up"],
