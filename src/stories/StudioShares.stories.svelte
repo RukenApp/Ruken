@@ -43,7 +43,7 @@
 <Story asChild name="the form, signed out"><SharesPage {...page} lines={three(10)} sample={{ outcome: "gone" }} /></Story>
 <Story asChild name="on Money, just the maker"><div class="studio rk-solid"><SharesCard {...card} studio={alone} /></div></Story>
 <Story asChild name="on Money, shared"><div class="studio rk-solid"><SharesCard {...card} {studio} under={[null, "waits until Leo adds a bank or wallet"]} /></div></Story>
-<Story asChild name="on Money, shared while nobody can ask"><div class="studio rk-solid"><SharesCard {visit} open={false} studio={{ ...alone, page: null }} /></div></Story>
+<Story asChild name="on Money, shared while nobody can ask" tags={["display"]}><div class="studio rk-solid"><SharesCard {visit} open={false} studio={{ ...alone, page: null }} /></div></Story>
 <Story asChild name="on Money, asked"><div class="studio rk-solid"><SharesCard {...card} studio={asked} /></div></Story>
 <Story asChild name="on Money, asked before agreed shares start"><div class="studio rk-solid"><SharesCard {...card} studio={{ ...asked, from: toMonth("2027-02") }} /></div></Story>
 <Story asChild name="on Money, an ask that can't finish"><div class="studio rk-solid"><SharesCard {...card} studio={{ ...asked, ask: { ...asked.ask, waitsFor: [null], stuck: true } }} /></div></Story>
