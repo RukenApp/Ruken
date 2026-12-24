@@ -154,6 +154,13 @@ it("lists, reads, answers and reports private questions through the CLI and MCP"
   } finally { server.stop(true); }
 });
 
+/** Calls every tool in one run of the MCP server, which answers them one after another. */
+async function tools(port: number, calls: readonly (readonly [name: string, args: object])[]) {
+  const output = await cli(port, "mcp", calls.map(([name, args], id) =>
+    JSON.stringify({ id, method: "tools/call", params: { name, arguments: { game: "pond", ...args } } }) + "\n").join(""));
+  return output.trimEnd().split("\n").map(line => JSON.parse(line).result);
+}
+
 it("makes extras through the CLI and MCP with the same requests, and sends none for a check yet", async () => {
   const requests: object[] = [];
   const base = "/api/v1/games/pond/extras", one = base + "/frog-island";
@@ -165,11 +172,9 @@ it("makes extras through the CLI and MCP with the same requests, and sends none 
     requests.push({ method, path, body: method === "GET" ? null : await request.json() });
     return Response.json(method === "GET" ? { extras: [{ ...row, change }] } : row);
   } });
-  const call = async (name: string, args: object) => JSON.parse(await cli(server.port!, "mcp",
-    JSON.stringify({ id: 1, method: "tools/call", params: { name, arguments: { game: "pond", ...args } } }) + "\n")).result;
   const code = "frog-island", shown = "frog-island · Frog · Something to keep · $2.99 · You get about $1.82 · No picture · In the store\n  Levels\n  3 sold";
   try {
-    for (const [command, name, args, method, path, body, text] of [
+    const cases = [
       ["extras pond", "list_extras", {}, "GET", base, null,
         shown + "\n  Your change: Big Frog · Season pass until 2027-03-31 · No price yet · No picture · Not finished\n  Levels"],
       ["extras add pond Frog --says Levels --price 2.99", "add_extra", { name: "Frog", says: "Levels", price: "2.99" }, "POST", base,
@@ -187,16 +192,15 @@ it("makes extras through the CLI and MCP with the same requests, and sends none 
       ["extras take-off pond frog-island", "take_extra_off", { code }, "POST", one + "/state", { action: "take-off" }, shown],
       ["extras put-back pond frog-island", "put_extra_back", { code }, "POST", one + "/state", { action: "put-back" }, shown],
       ["extras remove pond frog-island", "remove_extra", { code }, "DELETE", one, {}, "Deleted. What's in the store stays."],
-    ] as const) {
-      expect(await cli(server.port!, command)).toBe(text + "\n");
-      const reply = await call(name, args);
-      expect([reply.isError, reply.content[0].text]).toEqual([false, text]);
-      const expected = { method, path, body };
-      expect(requests.splice(0)).toEqual([expected, expected]);
-    }
-    for (const [name, args] of [["add_extra", {}], ["change_extra", { code }], ["send_extra", { code }]] as const)
-      expect((await call(name, args)).isError, name).toBe(true);
-    expect(requests).toEqual([]);
+    ] as const;
+    const expected = cases.map(([, , , method, path, body]) => ({ method, path, body }));
+    for (const [command, , , , , , text] of cases) expect(await cli(server.port!, command)).toBe(text + "\n");
+    expect(requests.splice(0)).toEqual(expected);
+    const wrong = [["add_extra", {}], ["change_extra", { code }], ["send_extra", { code }]] as const;
+    const replies = await tools(server.port!, [...cases.map(([, name, args]) => [name, args] as const), ...wrong]);
+    expect(replies.splice(0, cases.length).map(reply => [reply.isError, reply.content[0].text])).toEqual(cases.map(one => [false, one[6]]));
+    expect(replies.map(reply => reply.isError)).toEqual(wrong.map(() => true));
+    expect(requests).toEqual(expected);
   } finally { server.stop(true); }
   expect(rows.filter(({ command }) => command.startsWith("extras")).some(({ command, mcp }) => /send/.test(command + mcp))).toBe(false);
 });
@@ -211,11 +215,9 @@ it("makes achievements through the CLI and MCP with the same requests, asks befo
     requests.push({ method, path, body: method === "GET" ? null : await request.json() });
     return Response.json(method === "GET" ? { achievements: [{ ...row, change }] } : row);
   } });
-  const call = async (name: string, args: object) => JSON.parse(await cli(server.port!, "mcp",
-    JSON.stringify({ id: 1, method: "tools/call", params: { name, arguments: { game: "pond", ...args } } }) + "\n")).result;
   const shown = "dry-feet · Dry feet · Not a secret · Live\n  Touch no water\n  64% of players have it";
   try {
-    for (const [command, name, args, method, path, body, text] of [
+    const cases = [
       ["achievements pond", "list_achievements", {}, "GET", base, null,
         shown + "\n  Your change: Drier feet · Secret · Not finished\n  Doesn't say how to earn it yet"],
       ["achievements add pond Feet --how Jump --secret yes", "add_achievement", { name: "Feet", how: "Jump", secret: true }, "POST", base,
@@ -225,18 +227,18 @@ it("makes achievements through the CLI and MCP with the same requests, asks befo
         { name: "Feet", code: "feet", secret: false }, shown],
       ["achievements retire pond dry-feet", "retire_achievement", { code, confirm: code }, "POST", one + "/state", { action: "retire" }, shown],
       ["achievements remove pond dry-feet", "remove_achievement", { code }, "DELETE", one, {}, "Deleted. What players can earn stays."],
-    ] as const) {
-      expect(await cli(server.port!, command, code + "\n")).toBe(text + "\n");
-      const reply = await call(name, args);
-      expect([reply.isError, reply.content[0].text]).toEqual([false, text]);
-      // Retiring reads first whether it is live.
-      const expected = [...(name === "retire_achievement" ? [{ method: "GET", path: base, body: null }] : []), { method, path, body }];
-      expect(requests.splice(0)).toEqual([...expected, ...expected]);
-    }
-    for (const [name, args] of [["retire_achievement", { code }], ["retire_achievement", { code, confirm: "pond" }], ["add_achievement", {}],
-      ["add_achievement", { name: "Feet", secret: "yes" }], ["change_achievement", { code }], ["send_achievement", { code }]] as const)
-      expect((await call(name, args)).isError, name).toBe(true);
-    expect(requests).toEqual([]);
+    ] as const;
+    // Retiring reads first whether it is live.
+    const expected = cases.flatMap(([, name, , method, path, body]) =>
+      [...(name === "retire_achievement" ? [{ method: "GET", path: base, body: null }] : []), { method, path, body }]);
+    for (const [command, , , , , , text] of cases) expect(await cli(server.port!, command, code + "\n")).toBe(text + "\n");
+    expect(requests.splice(0)).toEqual(expected);
+    const wrong = [["retire_achievement", { code }], ["retire_achievement", { code, confirm: "pond" }], ["add_achievement", {}],
+      ["add_achievement", { name: "Feet", secret: "yes" }], ["change_achievement", { code }], ["send_achievement", { code }]] as const;
+    const replies = await tools(server.port!, [...cases.map(([, name, args]) => [name, args] as const), ...wrong]);
+    expect(replies.splice(0, cases.length).map(reply => [reply.isError, reply.content[0].text])).toEqual(cases.map(one => [false, one[6]]));
+    expect(replies.map(reply => reply.isError)).toEqual(wrong.map(() => true));
+    expect(requests).toEqual(expected);
   } finally { server.stop(true); }
   expect(rows.filter(({ command }) => command.startsWith("achievements")).some(({ command, mcp }) => /send/.test(command + mcp))).toBe(false);
 });

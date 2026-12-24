@@ -15,7 +15,7 @@ afterAll(async () => { await database?.stop(); });
 
 const clock = new TestClock("2026-12-20T12:00:00Z"), at = new Date(clock.epochMs());
 const handle = databasePerRequest(() => database.prisma, () => {});
-const inside = (work: () => Promise<void>) => handle({ event: {} as never, resolve: async () => { await work(); return new Response(); } });
+const inside = async (work: () => Promise<void>) => { await handle({ event: {} as never, resolve: async () => { await work(); return new Response(); } }); };
 
 let games = 0;
 /** A new game of a new maker, and what they do to its achievements. Each has a name of its own, because a name gets only so many addresses. */

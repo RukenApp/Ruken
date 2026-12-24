@@ -329,7 +329,7 @@ A maker lists what a game may report: a stat (`Best time`, lower or higher is be
 
 ### 4.5 The note
 
-`PlayNote.svelte` **(new, in `play`)**: one line at the top edge, never over the middle, never taking the focus, gone after 5 seconds, `role="status"`. An achievement: `12%` big, its name, `12% of players have it`; below 50 players `New` and `New game, so no numbers yet`. An extra just bought: `Frog Island is yours`. Two at once wait their turn, and all of them wait while the game is paused. A press on the note goes to the game under it, and Ruken's tab is drawn over it. It loads when the first note arrives, because the store's words come with it. A report the connection held back is answered only once it is back, so the note's file can come then too.
+`PlayNote.svelte` **(new, in `play`)**: one line at the top edge, never over the middle, never taking the focus, gone after 5 seconds. It is drawn inside a `role="status"` line that the play screen has, empty, from the start, because a screen reader says only what comes into a line it knows. An achievement: `12%` big, its name, `12% of players have it`; below 50 players `New` and `New game, so no numbers yet`. An extra just bought: `Frog Island is yours`. Two at once wait their turn, and all of them wait while the game is paused. A press on the note goes to the game under it, and Ruken's tab is drawn over it. It loads when the first note arrives, because the store's words come with it. A report the connection held back is answered only once it is back, so the note's file can come then too.
 
 ### 4.6 A retired achievement
 
