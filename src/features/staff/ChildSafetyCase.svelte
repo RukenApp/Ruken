@@ -117,7 +117,7 @@
 {#snippet tipNumber()}
   <TextField label={w.number} bind:value={number} autocomplete="off" error={wrong || undefined} oninput={() => wrong = ""} />
   {#if problem}<FieldError text={problem} />{/if}
-  <Button wide state={busy === "report" ? "busy" : busy ? "disabled" : "rest"} busyWord={words.shell.saving} onclick={event => open(event, "report")}>{w.done}</Button>
+  <Button wide state={busy === "report" ? "busy" : busy || !number.trim() ? "disabled" : "rest"} busyWord={words.shell.saving} onclick={event => open(event, "report")}>{w.done}</Button>
 {/snippet}
 <StaffPage title={words.rooms.child_safety} room="child_safety" back="/staff/child-safety" phase={reported ? "reported" : closed ? "closed" : "ready"} {onback} blocked={!!ask || closing}>
   <h1>{w.kinds[view.kind]}</h1>
@@ -135,11 +135,6 @@
       {/if}
     </Tile>
   {/if}
-  <Tile title={w.facts}>
-    <p class="hint">{!facts ? w.factsCleared : clears ? w.factsGo : reported || closed ? w.factsLine : w.factsOpen}</p>
-    <CopyButton {text} label={w.copy} />
-    <dl>{#each known as { name, value }, i (i)}<div><dt>{name}</dt><dd>{value}</dd></div>{/each}</dl>
-  </Tile>
   {#snippet side()}
     <div inert={!!ask || closing}><Tile title={w.report}>
       {#if reported}
@@ -155,12 +150,19 @@
         <p>{w.reportLine}</p>
         <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- The tip line's own site. -->
         <a class="go" href={TIP_LINE.address} target="_blank" rel="noopener noreferrer">{w.go}</a>
-        <p class="hint">{w.newTab} <a href="tel:+{TIP_LINE.phone.replaceAll("-", "")}">{w.call(TIP_LINE.phone)}</a></p>
+        <p class="hint">{w.newTab} <a href="tel:+{TIP_LINE.phone.replaceAll("-", "")}"><span>{w.call} <span class="phone">{TIP_LINE.phone}</span></span></a></p>
         {@render tipNumber()}
         <Button wide variant="plain" state={busy === "not-harm" ? "busy" : busy ? "disabled" : "rest"} busyWord={words.shell.saving} onclick={event => open(event, "not-harm")}>{w.wrong}</Button>
       {/if}
     </Tile></div>
     {#if reported && view.standing && facts}<CloseForGood id={view.id} account={view.uploaderId} name={facts.name} standing={view.standing} sample={start.sample?.close} bind:asking={closing} />{/if}
+  {/snippet}
+  {#snippet after()}
+    <Tile title={w.facts}>
+      <p class="hint">{!facts ? w.factsCleared : clears ? w.factsGo : reported || closed ? w.factsLine : w.factsOpen}</p>
+      <CopyButton {text} label={w.copy} />
+      <dl>{#each known as { name, value }, i (i)}<div><dt>{name}</dt><dd>{value}</dd></div>{/each}</dl>
+    </Tile>
   {/snippet}
 </StaffPage>
 {#if ask}
@@ -181,6 +183,9 @@
   dt { color: var(--sage); font-size: var(--text-sm); }
   dd { margin: 0; user-select: text; }
   a { display: inline-grid; align-items: center; min-height: var(--target); color: var(--pay-light); }
+  .phone { white-space: nowrap; }
+  /* As wide as the other buttons here, and as big. */
+  :global(.staff[data-staff-room="child_safety"] .copy) { justify-content: center; width: 100%; font-size: var(--text-lg); }
   .go { justify-items: center; padding: var(--space-2) var(--space-5); border-radius: var(--radius-button); background: var(--pay); color: var(--chalk); font: var(--weight-strong) var(--text-lg) / var(--line-tight) var(--font-text); text-align: center; text-decoration: none; }
   p:focus { outline: none; }
 </style>

@@ -84,10 +84,13 @@ test("a picture that could harm a child is locked, reported and kept", async ({ 
 
     // The rest by keys alone.
     const number = shown.getByRole("textbox", { name: "The report number they give you" }), done = press(shown, "Reported");
+    await expect(done).toBeDisabled();
+    await number.focus();
+    await owner.page.keyboard.type("none");
     await reach(owner.page, done);
     await owner.page.keyboard.press("Enter");
     await expect(shown).toContainText("Type the number as they gave it");
-    await number.focus();
+    await number.fill("");
     await owner.page.keyboard.type("123456789");
     await reach(owner.page, done);
     await owner.page.keyboard.press("Enter");

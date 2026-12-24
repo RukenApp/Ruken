@@ -9,8 +9,9 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { goBack } from "./views.ts";
-  let { title, tab, room, back, onback, phase, blocked = false, children, side }: {
+  let { title, tab, room, back, onback, phase, blocked = false, children, side, after }: {
     onback?: () => void; blocked?: boolean; title: string; /** What the tab says when the page has no room. */ tab?: string; room?: Room; /** Where Back goes when no staff page opened this one. */ back?: string; phase: string; children: Snippet; side?: Snippet;
+    /** What can wait until after the side: under it on a phone, and under the first column where the side stands beside that. */ after?: Snippet;
   } = $props();
   let language = $state(false), sideHeight = $state(0);
   /** A room itself, and not a case in one. The room list beside it says its name, and is the way back. */
@@ -33,6 +34,7 @@
   <main class:split={!!side} onfocusin={clear}>
     <div class="column" inert={blocked}>{#if list}<h1 class="unseen">{title}</h1>{/if}{@render children()}</div>
     {#if side}<aside class="column" bind:offsetHeight={sideHeight} style:--side-height={`${sideHeight / 16}rem`}>{@render side()}</aside>{/if}
+    {#if after}<div class="column" inert={blocked}>{@render after()}</div>{/if}
   </main>
 </div>
 <GamepadKeyboard />
@@ -49,7 +51,7 @@
   .unseen { position: absolute; width: var(--thin-line); height: var(--thin-line); overflow: hidden; clip-path: inset(50%); }
   .staff :global([role=status]:focus) { outline: none; }
   .staff :global(small) { font-size: var(--text-sm); color: var(--sage); }
-  .staff :global(.tile .quiet) { background: var(--felt); }
+  .staff :global(:is(.tile .quiet, .tile .copy[data-state="rest"])) { background: var(--felt); }
   /* Every staff card with a list beside its button. The list fades out at its foot, so a person sees that more follows,
      and the last line has the same room under it. */
   :global(.card.beside .scrolls) { padding-bottom: var(--space-5); scroll-padding-bottom: var(--space-5); mask-image: linear-gradient(to top, transparent, var(--chalk) var(--space-5)); }
@@ -65,6 +67,8 @@
   }
   @media (min-width: 48rem) {
     .split { max-width: var(--game-width); grid-template-columns: minmax(0, 5fr) minmax(18rem, 3fr); align-items: start; }
+    .split:has(> aside + .column) { grid-template-rows: auto 1fr; }
+    aside:has(+ .column) { grid-area: 1 / 2 / span 2; }
     /* One taller than the screen stops once its last button shows, not at its top. */
     aside { position: sticky; top: min(var(--top-row-height) + var(--space-3), 100dvh - var(--side-height) - var(--space-3)); }
   }
