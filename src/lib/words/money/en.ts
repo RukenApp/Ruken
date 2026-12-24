@@ -199,7 +199,7 @@ export const words = {
   },
   // Before a way to be paid is saved.
   sure: {
-    title: "Is it you?", line: "This changes where your money goes, so we check first.", password: "Your password", code: (end: string) => `The 6 numbers we texted to the phone ending in ${end}`,
+    title: "Is it you?", line: "This changes where your money goes, so we check first.", formLine: "This form says who gets paid, so we check first.", password: "Your password", code: (end: string) => `The 6 numbers we texted to the phone ending in ${end}`,
     // A phone number that may have a new owner gets no code. It goes to the email they pay with, or nowhere.
     emailCode: "The 6 numbers we sent to your email", unsent: "We can't text you a code right now. Use your password.",
     empty: "Type your password first.", emptyCode: "Type all 6 numbers first.", checking: "Checking", failed: "That didn't work. " + connection,

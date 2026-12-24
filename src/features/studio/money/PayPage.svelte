@@ -26,7 +26,7 @@
 
   let picked = $state<string>(untrack(() => sample?.picked ?? how.now ?? "bank")), said = $state<Said | null>(untrack(() => sample?.said ?? null));
   let busy = $state(false), form = $state(untrack(() => sample?.form ?? "")), heading = $state<HTMLElement>();
-  let asks = $state<{ go: string; old: boolean; run: (proof: string) => Promise<void> } | null>(null);
+  let asks = $state<{ go: string; form: boolean; old: boolean; run: (proof: string) => Promise<void> } | null>(null);
   // It stays in this page, for as long as it lasts.
   let proof = "", last = () => {};
 
@@ -42,10 +42,10 @@
     { value: "usdc", title: ways.usdc, line: how.wallet ? ways.toWallet(how.wallet.last4) : ways.noWallet },
   ]);
 
-  function sure(go: string, run: (proof: string) => Promise<void>) {
-    last = () => sure(go, run);
+  function sure(go: string, run: (proof: string) => Promise<void>, form = false) {
+    last = () => sure(go, run, form);
     if (proof) void run(proof);
-    else asks = { go, old: false, run };
+    else asks = { go, form, old: false, run };
   }
   function proved(fresh: string) {
     const run = asks?.run;
@@ -85,7 +85,7 @@
   }
   /** Coinflow checks who they are on the form where it asks for a bank. Here it is opened for that alone, so what it says of a bank changes nothing. */
   function check() {
-    sure(w.sure.go, sent => press("POST", "pay/bank", { proof: sent }, check));
+    sure(w.sure.go, sent => press("POST", "pay/bank", { proof: sent }, check), true);
   }
   async function shut(done: boolean) {
     form = "";
@@ -173,7 +173,7 @@
 </section>
 
 {#if asks}
-  {#key asks.old}<SureCard go={asks.go} old={asks.old} onproof={proved} onclose={() => { asks = null; void giveLostFocus(() => heading); }} />{/key}
+  {#key asks.old}<SureCard go={asks.go} form={asks.form} old={asks.old} onproof={proved} onclose={() => { asks = null; void giveLostFocus(() => heading); }} />{/key}
 {/if}
 
 <style>

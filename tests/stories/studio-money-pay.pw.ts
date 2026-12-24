@@ -152,14 +152,15 @@ test("saves the one they picked, confirms the wallet they were shown, and opens 
   await itsMe(page);
   await expect(page.getByRole("status")).toHaveText("Saved. We pay you this way from January 15.");
   expect(sent[1]!.body).toEqual({ way: "bank-1", proof: "ten", tryAgain: false });
-  for (const [name, press, method, path, body, answer] of [
-    ["paid, is this wallet yours", "Yes, that's mine", "PUT", "pay/confirm", { way: "wallet-1", proof: "ten" }, { outcome: "confirmed" }],
-    ["paid, never checked", "Open the form", "POST", "pay/bank", { proof: "ten" }, { outcome: "form", url: "data:text/html,Coinflow", proof: "hour" }],
+  for (const [name, press, line, method, path, body, answer] of [
+    ["paid, is this wallet yours", "Yes, that's mine", "This changes where your money goes, so we check first.", "PUT", "pay/confirm", { way: "wallet-1", proof: "ten" }, { outcome: "confirmed" }],
+    ["paid, never checked", "Open the form", "This form says who gets paid, so we check first.", "POST", "pay/bank", { proof: "ten" }, { outcome: "form", url: "data:text/html,Coinflow", proof: "hour" }],
   ] as const) {
     await page.unroute("**/api/money/**");
     await open(page, name);
     sent = await answers(page, { outcome: "ok", proof: "ten" }, answer);
     await button(page, press).click();
+    await expect(page.getByRole("dialog")).toContainText(line);
     await itsMe(page);
     await expect.poll(() => sent[1]).toEqual({ method, path, body });
   }

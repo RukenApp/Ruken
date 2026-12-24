@@ -10,8 +10,9 @@
   import { pickMoneyWords } from "../../../lib/words/money/index.ts";
   import { ask, type Said } from "./ask.ts";
 
-  let { go, old = false, sample, onproof, onclose }: {
+  let { go, form = false, old = false, sample, onproof, onclose }: {
     /** What the button says: Save where the next thing is the save. */ go: string;
+    /** A form about them opens next, and no bank or wallet changes. */ form?: boolean;
     /** They said it was them before, and that ran out. */ old?: boolean;
     /** For the catalogue: what a press was answered. */ sample?: Said;
     onproof: (proof: string) => void; onclose: () => void;
@@ -47,7 +48,7 @@
 
 <Card open look="solid" title={sure.title} busy={!!busy} {onclose}>
   <form {id} inert={!!busy} data-sure={sent ? "code" : "password"} data-state={busy ? "checking" : problem ? "failed" : "rest"} onsubmit={event => { event.preventDefault(); void press(); }}>
-    <p>{sure.line}</p>
+    <p>{form ? sure.formLine : sure.line}</p>
     {#if sent}
       <CodeBoxes fieldsOnly label={sent} bind:value={code} />
       <div><Button variant="link" onclick={withPassword}>{sure.usePassword}</Button></div>
