@@ -46,21 +46,21 @@ const onReports = (action: string, order: object, says: Pick<Made, "why"> = {}):
   },
 });
 
-const kinds = ["review", "answer", "talk", "reply"] as const;
-async function post(db: Db, kind: (typeof kinds)[number], { writer = someone, reporter, maker }: Whose) {
+export const kinds = ["review", "answer", "talk", "reply"] as const;
+export async function post(db: Db, kind: (typeof kinds)[number], { writer = someone, reporter, maker }: Whose, reports = by(reporter)) {
   const dates = { madeAt: at(), changedAt: at() }, said = { ...dates, words: "Words of a post" };
   // One person writes one review of a game, so each post is on a game of its own.
   const { id: gameId } = await game(db, "live", maker);
   if (kind === "talk" || kind === "reply") {
     const talk = await db.talk.create({ data: { ...dates, gameId, userId: writer, title: "Tips", body: "Words of a post" } });
     const { id } = kind === "talk" ? talk : await db.talkReply.create({ data: { ...said, talkId: talk.id, userId: writer } });
-    await db.talkReport.createMany({ data: by(reporter).map(row => ({ ...row, ...(kind === "talk" ? { talkId: id } : { replyId: id }) })) });
+    await db.talkReport.createMany({ data: reports.map(row => ({ ...row, ...(kind === "talk" ? { talkId: id } : { replyId: id }) })) });
     return { id, changedAt: dates.changedAt };
   }
   const { id: player } = await db.user.create({ data: { name: "Player", email: crypto.randomUUID() + "@example.test" } });
   const { id } = await db.playerReview.create({ data: { ...said, gameId, userId: kind === "review" ? writer : player, stars: 4, playedSeconds: 900 } });
   if (kind === "answer") await db.reviewAnswer.create({ data: { ...said, reviewId: id, userId: writer } });
-  await db.reviewReport.createMany({ data: by(reporter).map(row => ({ ...row, reviewId: id, onAnswer: kind === "answer" })) });
+  await db.reviewReport.createMany({ data: reports.map(row => ({ ...row, reviewId: id, onAnswer: kind === "answer" })) });
   return { id, changedAt: dates.changedAt };
 }
 const onPost = (kind: (typeof kinds)[number], down: boolean): Drive => ({
@@ -69,6 +69,16 @@ const onPost = (kind: (typeof kinds)[number], down: boolean): Drive => ({
     const order = { action: down ? "take-down" : "leave-up", reason: down ? "scam" : null };
     return { params: { kind, id }, body: { ...order, version: changedAt.toISOString() }, stale: { ...order, version: at().toISOString() + "0" },
       subject: { kind, id }, detail: { reports: 2, ...(down && { reason: "scam" }) } };
+  },
+});
+
+/** The same press about a post that nobody reported, and that our AI wasn't sure about. */
+const onFlag = (kind: (typeof kinds)[number], down: boolean): Drive => ({
+  ...onPost(kind, down), own: ["writer", "maker"], room: "held", make: async (db, whose) => {
+    const { id, changedAt } = await post(db, kind, whose, []), order = { action: down ? "take-down" : "leave-up", reason: down ? "scam" : null };
+    await db.aiFlag.create({ data: { kind, thingId: id, personId: whose.writer ?? someone, reason: "scam", wouldHide: down, at: at() } });
+    return { params: { kind, id }, body: { ...order, version: changedAt.toISOString() }, stale: { ...order, version: at().toISOString() + "0" },
+      subject: { kind, id }, detail: { reports: 0, ...(down && { reason: "scam" }) } };
   },
 });
 
@@ -89,10 +99,10 @@ export const drives: Drive[] = [
   { ...onGame("game.look", { do: "look" }), again: true },
   onGame("game.let_in", { do: "accept" }),
   onGame("game.send_back", { do: "send-back", parts: [{ part: "name", reason: "rude" }, { part: "about", reason: "something_else", note: "Ask sam@example.test" }] },
-    { detail: { name: "rude", about: "something_else" } }),
+    { why: "About: Ask •••", detail: { name: "rude", about: "something_else" } }),
   onGame("game.take_down", { do: "take-down", reason: " Copied. Call 312-555-0101. " }, { why: "Copied. Call •••." }, "live"),
   onReports("report.game.leave_up", { do: "leave-up" }),
   onReports("report.game.take_down", { do: "take-down", reason: "Full of ads" }, { why: "Full of ads" }),
-  ...kinds.flatMap(kind => [onPost(kind, false), onPost(kind, true)]),
+  ...kinds.flatMap(kind => [onPost(kind, false), onPost(kind, true), onFlag(kind, false), onFlag(kind, true)]),
   onMessage(false), onMessage(true), saved,
 ];

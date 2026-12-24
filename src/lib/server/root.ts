@@ -14,13 +14,14 @@ import type { FileStore } from "../files/store.ts";
 
 import { createFakeTexter, createTwilioTexter, type Texter } from "./text.ts";
 import { createResendMailer, createSinkMailer, type Mailer } from "./mail.ts";
-import { bannedPhoneKey, staffSealKey } from "./keys.ts";
+import { bannedPhoneKey, lookKey, staffSealKey } from "./keys.ts";
 import { createFakeDecisions, createOffDecisions, type Decisions } from "./ai-decisions.ts";
 import { createFakeWriter, createOffWriter, type Writer } from "./ai-writer.ts";
 import { createFakePictureChecker, createOffPictureChecker, type PictureChecker } from "./picture-check.ts";
 import { createFakeLinkChecker, createLocalLinkChecker, type LinkChecker } from "./link-check.ts";
 import { createFakeLooker, createOffLooker, type Looker } from "./looker.ts";
 import { createOpenAiLooker } from "./openai.ts";
+import { POST_LOCK_SINCE } from "./post-lock.ts";
 
 export interface Place { city: string | null; country: string | null; regionCode?: string | null }
 
@@ -104,6 +105,11 @@ export interface AppRoot extends Root {
   staff: { readonly sealKey: Uint8Array<ArrayBuffer> };
   /** The key banned phone numbers are hashed under. Reading it throws when the Worker has no auth secret. */
   bans: { readonly phoneKey: Uint8Array<ArrayBuffer> };
+  /**
+   * The key for the fingerprints of what the looker was sent. Reading it throws when the Worker has no auth secret. While `postLockSince`
+   * is null, nobody can lock a post.
+   */
+  looks: { readonly saidKey: Uint8Array<ArrayBuffer>; readonly postLockSince: string | null };
   runInBackground(task: () => Promise<void>): void;
 }
 
@@ -215,9 +221,10 @@ export function rootOf(origin = "https://ruken.io", production = true): { root: 
       pictures: production ? createOffPictureChecker() : createFakePictureChecker(),
       links: production ? createLocalLinkChecker() : createFakeLinkChecker(),
       looker: production ? env.OPENAI_API_KEY ? createOpenAiLooker({ key: env.OPENAI_API_KEY }) : createOffLooker() : createFakeLooker(),
-      // Worked out only when read: few requests need either.
+      // Worked out only when read: few requests need any of them.
       staff: { get sealKey() { return staffSealKey(secret); } },
       bans: { get phoneKey() { return bannedPhoneKey(secret); } },
+      looks: { get saidKey() { return lookKey(secret); }, postLockSince: POST_LOCK_SINCE },
       files: r2FileStore(env.GAME_FILES),
       feedPublic: env.FEED_PUBLIC ?? "",
       sendLimits: () => sendLimits(env.PRIVATE),

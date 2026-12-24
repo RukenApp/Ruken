@@ -8,6 +8,7 @@
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import AIFinding from "./AIFinding.svelte";
   import BlurredPicture from "./BlurredPicture.svelte";
+  import LockButton from "./LockButton.svelte";
   import PickBox from "./PickBox.svelte";
   import type { HeldRow } from "./rooms/held.browser.ts";
   import { waited } from "./views.ts";
@@ -53,7 +54,7 @@
       {:else}
         {#if note}<p role="alert">{note}</p>{/if}
         <p class="stop" id={stop}>{harm}</p>
-        {#if row.picture}<Button wide variant="remove" state={stateOf("lock")} busyWord={shell.saving} onclick={onlock}>{w.lock}</Button>{/if}
+        {#if row.picture}<LockButton state={stateOf("lock")} onclick={onlock} />{/if}
         <Button wide variant="quiet" aria-describedby={stop} state={!seen && row.picture ? "disabled" : stateOf("show")} busyWord={shell.saving} onclick={onshow}>{w.show}</Button>
         <Button wide state={stateOf("keep-out")} busyWord={shell.saving} onclick={onkeep}>{w.keep}</Button>
       {/if}
@@ -70,5 +71,4 @@
   a { display: inline-grid; align-items: center; min-width: var(--target); min-height: var(--target); color: var(--pay-light); }
   .stop { color: var(--coral-light); font-weight: var(--weight-strong); line-height: var(--line-tight); }
   b { font-weight: var(--weight-strong); }
-  article :global(.remove) { box-shadow: inset 0 0 0 var(--line) var(--coral-light); color: var(--coral-light); line-height: var(--line-tight); }
 </style>

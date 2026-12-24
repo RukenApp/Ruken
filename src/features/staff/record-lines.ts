@@ -5,6 +5,7 @@ import { pickGetHelpWords } from "../../lib/words/gethelp/index.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { dollars, monthOf, pageReasons } from "./views.ts";
 import type { RecordLine, RecordShow } from "../record/record.browser.ts";
+import { SECOND_YES } from "./rooms/asks.browser.ts";
 
 // What a line of the record says. The screen and the saved file are both made here, so the file can hold nothing more.
 
@@ -52,8 +53,8 @@ export const DID = {
   "appeal.change": "changedCall", "appeal.keep": "keptCall", "held.show": "letShow", "held.keep_out": "keptOut",
   "child_safety.lock": "lockedHarm", "child_safety.open": "caseOpened", "child_safety.show": "caseShown", "child_safety.report": "caseReported",
   "child_safety.not_harm": "caseWrong", "child_safety.clear": "caseCleared", "child_safety.look_change": "changedCall", "child_safety.look_keep": "keptCall",
-  "ai.decide": "aiLooked", "post.hide": "aiHid", "held.keep_hidden": "keptHidden", "held.put_back": "putBack",
-  "ai.ask": "asksAi", "ai.spot_check": "agreedAi", "ai.limit": "limit", "ai.over": "aiOver", "switch.off": "switchedOff", "switch.on": "switchedOn",
+  "ai.decide": "aiLooked", "post.hide": "aiHid", "held.keep_hidden": "keptHidden", "held.put_back": "putBack", "held.seen": "sawFlood",
+  "ai.ask": "asksAi", "ai.spot_check": "agreedAi", "ai.limit": "limit", "ai.again": "startedAi", "ai.over": "aiOver", "ai.refused": "aiRefused", "ai.stopped": "aiStopped", "switch.off": "switchedOff", "switch.on": "switchedOn",
   "staff.add": "added", "staff.job": "job", "staff.reset": "reset", "staff.pause": "paused", "staff.let_back": "letIn", "staff.alone": "alone", "staff.end": "tookOff",
   "staff.tick": "ticked", "staff.untick": "unticked", "staff.put_back": "returned", "staff.look_over": "agreed",
   "practice.call": "practised", "how.edit": "page", "how.take": "tookChange", "how.leave": "leftChange", "refund.done": "refund", "refund.also": "refundToo", "refund.refused": "refundNo", "refund.ask": "asked", "owner.away": "away",
@@ -61,6 +62,20 @@ export const DID = {
 } as const satisfies Record<string, keyof StaffWords["record"]["did"]>;
 /** The other sentence of an action that can be a yes or a no. */
 const DISAGREED: Partial<Record<string, keyof StaffWords["record"]["did"]>> = { "ai.spot_check": "disagreedAi", "staff.look_over": "disagreed", "owner.away": "home" };
+
+type Asked = keyof StaffWords["record"]["asks"];
+/**
+ * The kind of ask a line in each room is about, as `KINDS` says. An ask in Set up is about a switch, whose name is its kind. A room for money has
+ * more than one kind, so what it is about tells which.
+ */
+export const ASKED_IN: Readonly<Record<string, Asked>> = { safety: "ban", find: "refund", ai: "ai_limit" }, ASKED_ABOUT: Readonly<Record<string, Asked>> = { month: "money_final" };
+const ASKS: readonly string[] = ["ask.make", "ask.refuse", "ask.take_back", "refund.ask"];
+/** What a line about an ask says was asked for, or undefined for any other line. `about` is the person, or the amount of a limit. */
+export function askedFor({ action, room, about: thing }: Pick<RoomLine, "action" | "room"> & Partial<Pick<RoomLine, "about">>, about: string, w: StaffWords) {
+  const kind = ASKS.includes(action) ? own(ASKED_ABOUT, thing?.kind ?? "") ?? own(ASKED_IN, room) ?? SECOND_YES.find(name => thing?.kind === "switch" && thing.name === name) : undefined;
+  const asked = kind && w.record.asks[kind];
+  return typeof asked === "function" ? asked(about) : asked;
+}
 
 const own = <T>(rows: Record<string, T>, key: string): T | undefined => Object.hasOwn(rows, key) ? rows[key] : undefined;
 
@@ -84,12 +99,13 @@ export function told(line: RoomLine, w: StaffWords) {
   const r = w.record, { about } = line;
   const who = line.actor === "person" ? line.actorName ?? w.shell.left : w.shell[line.actor];
   // A switch is named by its key, and a month by its number.
-  const name = about?.kind === "switch" ? own<{ title: string }>(w.setUp.switches, about.name ?? "")?.title ?? null
+  const name = about?.kind === "switch" ? own<{ title: string }>({ ...w.setUp.switches, ...w.setUp.looks.switches }, about.name ?? "")?.title ?? null
     : about?.kind === "month" && about.name ? monthOf(about.name + "-15", w.locale) : about?.name ?? null;
-  const subject = line.cents !== undefined ? line.action === "ai.limit" ? dollars(line.cents, w.locale) : r.limitOf(dollars(line.cents, w.locale)) : !about ? "" : (own(r.about, about.kind) ?? r.about.other)(name);
+  const amount = line.cents === undefined ? null : dollars(line.cents, w.locale);
+  const subject = amount !== null ? line.action === "ai.limit" ? amount : r.limitOf(amount) : !about ? "" : (own(r.about, about.kind) ?? r.about.other)(name);
   const did = line.agreed === false && DISAGREED[line.action] || own(DID, line.action), sentence = did && r.did[did];
   // An action with no sentence yet shows its own name, so no line is ever left out.
-  const said = !sentence ? who + " · " + line.action : typeof sentence === "string" ? sentence : sentence(who, subject);
+  const said = !sentence ? who + " · " + line.action : typeof sentence === "string" ? sentence : sentence(who, askedFor(line, amount ?? subject, w) ?? subject);
   const gave = line.gave && (own<{ name: string }>(w.ticks, line.gave) ?? own<{ name: string }>(w.jobs, line.gave))?.name;
   return {
     who, about: subject,

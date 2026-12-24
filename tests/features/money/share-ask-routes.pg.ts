@@ -52,6 +52,8 @@ it("has no page and takes no answer while nobody has asked, whoever comes", asyn
   const someone = await person(), none = "a".repeat(24);
   expect(await db.shareAsk.count()).toBe(0);
   expect([await open(none, someone), await open(none, null), await press(none, someone, "yes")]).toEqual([404, 404, 404]);
+  // `press` is where shares are shut, so it didn't even count.
+  expect(await db.rateLimit.count()).toBe(0);
 });
 
 it("is there for those in the ask alone, and asks someone signed out to sign in", async () => {

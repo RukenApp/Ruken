@@ -1,7 +1,7 @@
 import type { RequestHandler } from "./$types";
 import { validHandle } from "../../../../../features/accounts/accounts.ts";
 import { actionRepository, command } from "../../../../../features/actions/actions.ts";
-import { endBlockedAsks } from "../../../../../features/money/money.ts";
+import { endBlockedAsks, sharesOpen } from "../../../../../features/money/money.ts";
 import { readLimit, type LimitKind } from "../../../../../features/people/people.ts";
 
 const noStore = { "cache-control": "private, no-store" };
@@ -14,7 +14,7 @@ export const PUT: RequestHandler = async ({ request, url, locals, params }) => {
   const answer = await command(request, readLimit, async (id, { on }) => {
     const saved = await actionRepository().save(viewer, id, { kind: "person-limit", handle: params.handle, limit: params.kind as LimitKind, on });
     // The block stands whatever happens to the ask, which the next yes to it ends too.
-    if (params.kind === "block" && on && typeof saved === "object" && "result" in saved)
+    if (params.kind === "block" && on && sharesOpen(locals.root) && typeof saved === "object" && "result" in saved)
       await endBlockedAsks(viewer.userId, params.handle).catch(error => console.error("shares:block", error instanceof Error ? error.name : typeof error));
     return saved;
   });

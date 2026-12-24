@@ -96,14 +96,14 @@ it("uses the words the spec proposed", () => {
   expect([
     money.page.late("November"), `${money.pay["under-18"].title} ${money.pay["under-18"].line}`, money.leaving.young, money.add.yes, money.pay.confirm.title,
     money.leaving.owed("$353.04"), money.leaving.noWay, money.leaving.ifNo, lines.fees, lines["fan-back"], lines.dispute, lines["dispute-back"], lines.fix("October"), lines.pool(1240), more.pool,
-    money.page.poolLater, money.answer.public, money.split.member, money.fans.beta, desk.payday.lost.title, money.pay["in-flight"].title,
+    money.page.poolLater, money.shares.seen.now(money.shares.seen.anyone, money.shares.seen.named, "Pixel Fern"), money.split.member, money.fans.beta, desk.payday.lost.title, money.pay["in-flight"].title,
   ]).toEqual([
     "November's statement is late. Your money is safe, and we'll tell you when it's final.", "Your money is safe. We can't pay people under 18 yet.",
     "We can't pay you before you're 18. If you delete your account, we can't pay you later.", "Yes, that's mine", "Is this wallet yours?",
     "We owe you $353.04. We pay it first, then delete your account.", "Add a way to be paid first, or we can't pay you.", "If your bank says no after that, we can't pay you.",
     "Tax and payment fees", "A fan got their money back", "Taken back by a card company", "A card company gave it back", "A fix to October", "Makers' pool · from members who played 1,240 hours",
     "Each member's part goes to the games they played, by their own hours. Money from members who played nothing is shared by everyone's hours.",
-    "The makers' pool is added on the 10th.", "People can see your share on this studio's money page.", "A team member", "Fans who join now count from their first payment.",
+    "The makers' pool is added on the 10th.", "Anyone can see your name and your share on Pixel Fern's money page, but never how much.", "A team member", "Fans who join now count from their first payment.",
     "We're asking Coinflow about this one.", "We're asking Coinflow about your last pay.",
   ]);
   expect(money.split.playLine).toEndWith("Each member's part goes to the games they played, by how long they played each one.");

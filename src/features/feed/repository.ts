@@ -10,10 +10,9 @@ import type { Counts, EncodedClip, FeedRepository, ListedGame, Maker, PlayDayRow
 const PLAY_SESSION_LIFE_MS = 24 * 60 * 60 * 1000;
 
 async function discovery(viewerId: string | null, ids: string[]) {
-  const { muted } = await apartOf(viewerId);
-  const rows = await prisma().user.findMany({
+  const [{ muted }, rows] = await Promise.all([apartOf(viewerId), prisma().user.findMany({
     where: { id: { in: ids }, status: "active", ...notApart(viewerId) }, select: { id: true },
-  });
+  })]);
   return { allowed: new Set(rows.map(row => row.id)), muted };
 }
 

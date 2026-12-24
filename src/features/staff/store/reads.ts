@@ -18,12 +18,14 @@ export interface OpenCase {
 }
 
 const active = { user: { status: "active" as const } };
-const up = { hiddenAt: null, ...active };
+const up = { hiddenAt: null, ...active }, live = { state: "live" as const, livePullId: { not: null } };
+/** What shows under a talk: the talk is up, and so is the reply it answers. */
+const inTalk = { talk: up, OR: [{ parentId: null }, { parent: up }] };
 const oldest = (reports: { madeAt: Date }[]) => new Date(Math.min(...reports.map(({ madeAt }) => madeAt.getTime())));
 
 async function reviews(): Promise<OpenCase[]> {
   const rows = await prisma().playerReview.findMany({
-    where: { ...up, reports: { some: active }, game: { state: "live", livePullId: { not: null } } },
+    where: { ...up, reports: { some: active }, game: live },
     select: { id: true, words: true, changedAt: true, reports: { where: active, select: { onAnswer: true, madeAt: true } },
       answer: { select: { words: true, changedAt: true, hiddenAt: true, user: { select: { status: true } } } } },
   });
@@ -48,7 +50,7 @@ async function talks(): Promise<OpenCase[]> {
 
 async function replies(): Promise<OpenCase[]> {
   const rows = await prisma().talkReply.findMany({
-    where: { ...up, OR: [{ parentId: null }, { parent: up }], talk: up, reports: { some: active } },
+    where: { ...up, ...inTalk, reports: { some: active } },
     select: { id: true, words: true, changedAt: true, reports: { where: active, select: { madeAt: true } } } });
   return rows.map(({ id, words, changedAt, reports }): OpenCase =>
     ({ purpose: "post", kind: "reply", id, since: changedAt, waitingSince: oldest(reports), words: { reply: words } }));
@@ -151,9 +153,12 @@ export async function openCases({ games }: { games: boolean }): Promise<OpenCase
 
 /**
  * The posts the AI hid that still wait for a person, the longest wait first, and how many there are in all. A row stays open when
- * its writer deletes the post, and then nothing waits.
+ * its writer deletes the post, and then nothing waits. Nor does one whose words the Owner has a case about, named as that case
+ * names it: it is theirs alone until they say that it isn't harm.
  */
-export const hiddenIds = (most: number) => prisma().$queryRaw<{ id: string; total: number }[]>`
+export async function hiddenIds(most: number) {
+  const owners = (await prisma().childSafetyCase.findMany({ where: { kind: "words", wasUp: true, notHarmAt: null }, select: { key: true } })).map(({ key }) => key);
+  return prisma().$queryRaw<{ id: string; total: number }[]>`
   SELECT h.id, count(*) OVER ()::int AS total FROM "HeldPost" h
   LEFT JOIN "PlayerReview" r ON h.kind = 'review' AND r.id = h."postId"
   LEFT JOIN "ReviewAnswer" a ON h.kind = 'answer' AND a."reviewId" = h."postId"
@@ -161,19 +166,44 @@ export const hiddenIds = (most: number) => prisma().$queryRaw<{ id: string; tota
   LEFT JOIN "TalkReply" p ON h.kind = 'reply' AND p.id = h."postId"
   WHERE h."decidedAt" IS NULL AND coalesce(r."hiddenAt", a."hiddenAt", t."hiddenAt", p."hiddenAt") IS NOT NULL
     AND coalesce(r."hiddenById", a."hiddenById", t."hiddenById", p."hiddenById") IS NULL
+    AND NOT ('words/' || h.kind::text || '/' || h."postId" || '.txt') = ANY(${owners}::text[])
   ORDER BY h."hiddenAt", h.id LIMIT ${most}`;
+}
 
-/** What waits for a person in each room, as plain counts. */
+/** The most cards one look reads. Staff who are further behind than that see the worst first all the same. */
+const MOST_FLAGS = 1000;
+/**
+ * What our AI wants a person to look at: posts that are still up, and people who posted more than it looks at in full. Those it
+ * would have hidden come first, then the longest wait. A post that is reported or hidden too waits in that list alone, and one
+ * decision there ends both.
+ */
+export async function waitingFlags() {
+  const flags = await prisma().aiFlag.findMany({ where: { decidedAt: null, person: { status: "active" } },
+    orderBy: [{ wouldHide: "desc" }, { at: "asc" }, { id: "asc" }], take: MOST_FLAGS, select: { id: true, kind: true, thingId: true, reason: true, wouldHide: true, at: true } });
+  const ids = (kind: string) => ({ in: flags.flatMap(flag => flag.kind === kind ? [flag.thingId] : []) }), quiet = { none: active };
+  const [reviews, answers, talks, replies] = await Promise.all([
+    prisma().playerReview.findMany({ where: { ...up, id: ids("review"), game: live, reports: { none: { onAnswer: false, ...active } } }, select: { id: true } }),
+    prisma().playerReview.findMany({ where: { ...up, id: ids("answer"), game: live, answer: { is: up }, reports: { none: { onAnswer: true, ...active } } }, select: { id: true } }),
+    prisma().talk.findMany({ where: { ...up, id: ids("talk"), reports: quiet }, select: { id: true } }),
+    prisma().talkReply.findMany({ where: { ...up, ...inTalk, id: ids("reply"), reports: quiet }, select: { id: true } }),
+  ]);
+  const waits = new Map(Object.entries({ review: reviews, answer: answers, talk: talks, reply: replies }).map(([kind, rows]) => [kind, new Set(rows.map(({ id }) => id))]));
+  return flags.filter(({ kind, thingId }) => kind === "person" || waits.get(kind)?.has(thingId));
+}
+
+/** What waits for a person in each room, as plain counts. A report on a post that doesn't show waits for nobody. */
 export async function waitingCounts() {
   const unchecked = { state: "waiting" as const, game: { state: { notIn: ["taken_down" as const, "thrown_away" as const] } } };
-  const [games, extras, achievements, pages, gameReports, reviews, talks, messages, checks, posts] = await Promise.all([
+  const [games, extras, achievements, pages, gameReports, reviews, talks, messages, checks, posts, flags] = await Promise.all([
     prisma().game.findMany({ where: sentIn, select: { state: true, pendingPullId: true, changedAt: true, reviews: { where: onItsDay, select: { pullId: true, decidedAt: true } } } }),
     prisma().extraDraft.count({ where: unchecked }), prisma().achievementDraft.count({ where: unchecked }),
-    prisma().pageReport.count(), prisma().gameReport.count(), prisma().reviewReport.count({ where: active }), prisma().talkReport.count({ where: active }),
+    prisma().pageReport.count(), prisma().gameReport.count(),
+    prisma().reviewReport.count({ where: { ...active, OR: [{ onAnswer: false, review: { ...up, game: live } }, { onAnswer: true, review: { ...up, game: live, answer: { is: up } } }] } }),
+    prisma().talkReport.count({ where: { ...active, OR: [{ talk: up }, { reply: { ...up, ...inTalk } }] } }),
     prisma().helpReport.count({ where: active }), prisma().mediaCheck.count({ where: { state: { in: ["checking", "held"] } } }),
-    hiddenIds(1),
+    hiddenIds(1), waitingFlags(),
   ]);
-  return { games: games.filter(game => !decided(game)).length + extras + achievements, reports: pages + gameReports + reviews + talks + messages, held: checks + (posts[0]?.total ?? 0) };
+  return { games: games.filter(game => !decided(game)).length + extras + achievements, reports: pages + gameReports + reviews + talks + messages, held: checks + (posts[0]?.total ?? 0) + flags.length };
 }
 
 /** One account in numbers: what is out, what was reported, and what was decided. */

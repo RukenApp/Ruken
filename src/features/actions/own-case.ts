@@ -17,8 +17,8 @@ export type Whose = { writer: string; reporters: string[]; maker?: string; under
  */
 export type Decider = Press & { still: (tx: Tx) => Promise<boolean>; alone: (whose: Whose, tx: Tx) => Promise<boolean> };
 
-/** What a person's decision on a hidden post came to: who wrote it, or why nothing changed. */
-export type HiddenResult = { writer: string } | "own" | "gone";
+/** What a person's decision on a hidden post came to: who wrote it and why it was hidden, or why nothing changed. */
+export type HiddenResult = { writer: string; reason: string } | "own" | "gone";
 
 export const ownOf = ({ writer, reporters, maker, under, first }: Whose, userId: string): Own =>
   writer === userId ? "yours" : reporters.includes(userId) ? "reported" : maker === userId ? "on_your_game"

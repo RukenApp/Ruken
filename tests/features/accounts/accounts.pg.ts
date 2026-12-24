@@ -187,6 +187,23 @@ it("requires the same browser and a code, accepts eight characters and narrows t
   expect(await service.restoreOnSignIn(userId)).toBe(false);
 });
 
+it("checks the code and saves the password in work that outlives a closed sheet", async () => {
+  const db = database.prisma, phone = "+13125550137", browser = newBrowserValue();
+  expect(await service.beginSignUp({ ...input, phone, browser, address: "192.0.2.37" })).toBe("sent");
+  await Promise.all(tasks);
+  const code = texter.last(phone)!.code!;
+  // The Worker keeps this work going with waitUntil. Nothing of the account may happen outside it.
+  const { promise, resolve } = Promise.withResolvers<() => Promise<void>>();
+  const slow = { ...root, runInBackground: resolve } as typeof root;
+  void accountsOf(slow, db, clock).checkSignUp(phone, browser, code, "192.0.2.37");
+  const work = await promise;
+  expect(await db.user.count({ where: { phoneNumber: phone } })).toBe(0);
+  slow.runInBackground = root.runInBackground;
+  await work();
+  expect(await db.account.count({ where: { providerId: "credential", user: { phoneNumber: phone } } })).toBe(1);
+  expect(await service.signIn(phone, input.password, "192.0.2.37")).toBeArray();
+});
+
 it("accepts only the initiating adult's attempt, rejects replay and requires ID after a borderline estimate", async () => {
   const db = database.prisma;
   const user = await db.user.create({ data: { name: "Adult", email: "one@example.test", adultOn: new Date("2010-03-15") } });
@@ -213,6 +230,10 @@ it("binds phone changes to a password and session, and resets by code without lo
       password: await (await service.auth().$context).password.hash(password) } },
     sessions: { create: [{ id, token: id, expiresAt }, { id: "another", token: "another", expiresAt }] },
   } });
+  // Both wait for Ruken to open in a country. Only the number this person leaves behind is forgotten.
+  const elsewhere = "+13125550194";
+  await db.countryWaitlist.createMany({ data: [phoneNumber, elsewhere].map(phoneNumber => ({ countryCode: "GB", phoneNumber })) });
+  const waiting = () => db.countryWaitlist.findMany({ where: { phoneNumber: { in: [phoneNumber, elsewhere] } }, select: { phoneNumber: true }, orderBy: { phoneNumber: "asc" } });
   const viewer = { userId: id, sessionId: id, name: "Dana", handle: null, ageBand: "adult",
     ageVerified: false, isMember: false, isStaff: false } as const;
   const run = (step: string, input: Record<string, string>, sessionId = id) =>
@@ -229,7 +250,9 @@ it("binds phone changes to a password and session, and resets by code without lo
   const code = texter.last(phone)?.code;
   if (!code) throw new Error("No phone code");
   expect((await run("confirm", { proof, country, phone, code: code === "000000" ? "111111" : "000000" })).outcome).toBe("wrong");
+  expect(await waiting()).toHaveLength(2);
   expect((await run("confirm", { proof, country, phone, code })).outcome).toBe("saved");
+  expect(await waiting()).toEqual([{ phoneNumber: elsewhere }]);
   await Promise.all(tasks);
   expect(texter.last(phoneNumber)?.body).toContain("phone number changed");
   expect((await run("phone", { proof, country, phone: phoneNumber })).outcome).toBe("expired");

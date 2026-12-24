@@ -1,13 +1,14 @@
 import { DELETION_WAIT_DAYS } from "../../../lib/account-rules.ts";
 import { chicagoDayOf, systemClock, type Clock } from "../../../lib/clock.ts";
 import { prisma, type PrismaClient } from "../../../lib/server/db.ts";
+import { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { heldAt, isAdultOn, startPurge, stopSelling } from "../../accounts/accounts.ts";
 import { addDays, addMonths, lastPaydayBy, monthOf, monthOfDay, startOf, toMonth, type Day } from "../calendar.ts";
 import { MOST_DAYS, type LastPay } from "../last-pay.ts";
 import { payState, unconfirmed, type PayState } from "../pay-state.ts";
 import { rulesFor } from "../rules.ts";
 import { lockLedger, type LedgerTx } from "./ledger.ts";
-import { dropWaysOfLeaver, endIfLast, refusedTwice } from "./payday.ts";
+import { dropWaysOfLeaver, endIfLast, lossesOf, refusedTwice } from "./payday.ts";
 import { OF_NOW } from "./months.ts";
 import { splitsOf } from "./shares.ts";
 
@@ -71,7 +72,7 @@ async function hasMoreComing(db: LedgerTx, userId: string, now: Date, lastDay: D
   const studios = [...new Set([userId, ...shared.map(({ studioUserId }) => studioUserId)])];
   const final = await lastFinal(db), month = monthOf(+now), { fanMonths } = rulesFor(month);
   // What was sold and isn't in the books yet goes in the month that is open then, also when it was sold after their last day.
-  const paid = await db.$queryRaw<{ studio: string; month: string }[]>`
+  const paid = await db.$queryRaw<{ studio: string; month: string }[]>(Prisma.sql`
     SELECT DISTINCT "studio", "month" FROM (
       SELECT m."makerUserId" AS "studio", m."period" AS "month" FROM "MoneyIn" m WHERE m."kind" = 'extra' AND m."makersCents" > 0
       UNION ALL
@@ -87,7 +88,7 @@ async function hasMoreComing(db: LedgerTx, userId: string, now: Date, lastDay: D
       JOIN "MembershipCharge" c ON c."userId" = s."userId"
       WHERE ${OF_NOW} AND c."paidAt" < ${startOf(addDays(lastDay, 1))} AND NOT EXISTS (SELECT 1 FROM "MembershipRefund" r WHERE r."chargeId" = c."id")
         AND c."paidAt" < (SELECT min(f."paidAt") FROM "MembershipCharge" f WHERE f."userId" = s."userId") + make_interval(months => ${fanMonths}::int)
-    ) AS "all" WHERE "studio" = ANY(${studios}) AND "month" > ${final?.period ?? ""}`;
+    ) AS "all" WHERE "studio" = ANY(${studios}) AND "month" > ${final?.period ?? ""}`);
   const earned = [...paid, ...await playedIn(db, studios, final?.period ?? "", lastDay)];
   if (!earned.length) return false;
 
@@ -120,13 +121,15 @@ export async function lastPayOf(on: boolean, userId: string, clock: Clock = syst
   const split = await db.splitVersion.findFirst({ where: { studioUserId: userId }, orderBy: [{ fromPeriod: "desc" }, { at: "desc" }], select: { shares: { select: { userId: true } } } });
   const ways = await db.payoutWay.findMany({ where: { userId, refusedAt: null }, orderBy: { addedAt: "desc" }, select: { kind: true, addedAt: true, refusedAt: true, confirmAskedAt: true, confirmedAt: true } });
   const saved = ways.find(way => !unconfirmed(way));
-  // Money that is held, and money that only pays back what they owe, may never be theirs. So the card promises neither.
-  const payable = free > 0n || free === 0n && coming;
+  // Once the 14 days are over, payday keeps back what open months already lost. One inside them pays all of it, so then the card names no sum.
+  const lost = (await lossesOf(db, [userId])).get(userId) ?? 0n;
+  // Money that is held, and money that only pays back what they owe or lost, may never be theirs. So the card promises neither.
+  const payable = lost > 0n ? free > lost : free > 0n || free === 0n && coming;
   // A check that passes doesn't help someone whose tax form isn't done.
   const first = state === "no-way" || state === "bank-no" ? "none" : state === "confirm" ? state : state === "tax" || state === "checking" && person?.tax !== "done" ? "tax"
     : state === "check-no" && (person?.check ?? "none") === "none" ? "check" : null;
   return {
-    cents: free > 0n ? Number(free) : null, sharers: !!split?.shares.some(share => share.userId !== userId),
+    cents: free > 0n && !lost ? Number(free) : null, sharers: !!split?.shares.some(share => share.userId !== userId),
     // The purge's own reasons to say no.
     late: stays || !NEVER.includes(state) && (free + held > 0n || coming),
     // While they are suspended there is nothing they can do first.
