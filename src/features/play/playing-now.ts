@@ -1,6 +1,6 @@
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
-import { peoplePlaying, setPulse } from "./repository.ts";
+import { peoplePlaying, pulseOn, setPulse } from "./repository.ts";
 
 // How many people are playing a game now, where its maker shows it. It is worked out once for each five-minute mark on the clock, from
 // beats that can't change any more, so whoever asks, wherever and however often, gets one answer until the next mark. That keeps it
@@ -87,11 +87,17 @@ export function createPulse({ count = peoplePlaying, clock = systemClock, since 
         return null;
       }
     },
+
+    /** The next one who asks has it counted anew. Only a journey needs it, as it can't wait for the next mark. */
+    forget() { known = { mark: -1, triedAt: -Infinity }; },
   };
 }
 
 /** One for the whole server, as what it keeps is the same for everyone. */
-export const { playingNow, makersPulse } = createPulse();
+export const { playingNow, makersPulse, forget: forgetPulse } = createPulse();
+
+/** What the maker's card says of a game, or nothing while this is shut, as there is no card then. */
+export const pulseCard = async (root: Root, id: string) => pulseOpen(root) ? makersPulse(root, { id, on: await pulseOn(id) }) : undefined;
 
 /** The maker's switch. The same press twice changes nothing. */
 export const setPlayingNow = (gameId: string, on: boolean) => setPulse(gameId, on, new Date(systemClock.epochMs()));

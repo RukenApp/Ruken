@@ -6,10 +6,11 @@
   import Face from "../../lib/ui/Face.svelte";
   import FollowButton from "../../lib/ui/FollowButton.svelte";
   import PlayButton from "../../lib/ui/PlayButton.svelte";
+  import PlayingNow from "../../lib/ui/PlayingNow.svelte";
   import type { Pending } from "./clip-actions.svelte.ts";
   import type { FeedClip } from "./service.ts";
   const words = getWords();
-  let { item, press, failed = false }: { failed?: boolean; item: Pick<FeedClip, "name" | "oneLine" | "maker" | "playtestBadge" | "soon" | "earlyPlay" | "wishlisted"> & { friends?: FeedClip["friends"]; pending?: Pending }; press: (kind: string) => void } = $props();
+  let { item, press, failed = false }: { failed?: boolean; item: Pick<FeedClip, "name" | "oneLine" | "maker" | "playtestBadge" | "soon" | "earlyPlay" | "wishlisted" | "playing"> & { friends?: FeedClip["friends"]; pending?: Pending }; press: (kind: string) => void } = $props();
   const wish = $derived(item.soon && !item.earlyPlay);
   const kind = $derived(wish ? item.wishlisted ? "wishlisted" : "wishlist" : item.earlyPlay ?? "play");
 </script>
@@ -33,7 +34,7 @@
       {/if}
     </div>
   {/if}
-  <h1><Button variant="plain" onclick={() => press("game")}><span>{item.name}</span>{#if item.playtestBadge}<span class="badge" role="img" aria-label={words.playtest.badge} title={words.playtest.badge}><Icon name="pad" /></span>{/if}</Button></h1>
+  <h1><Button variant="plain" onclick={() => press("game")}><span>{item.name}</span>{#if item.playtestBadge}<span class="badge" role="img" aria-label={words.playtest.badge} title={words.playtest.badge}><Icon name="pad" /></span>{/if}</Button>{#if item.playing}<PlayingNow people={item.playing} />{/if}</h1>
   {#if !failed}<p>{item.oneLine}</p>{/if}
   <PlayButton activateFirst overClip {kind}
     state={item.pending?.wishlist === "failed" ? "failed" : item.pending?.wishlist ? "busy" : "rest"}
@@ -56,6 +57,8 @@
   .badge { display: inline-flex; flex: none; color: var(--pay-light); }
   h1 span:first-child { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   h1 { font: var(--weight-text) var(--feed-title)/1.05 var(--font-display); }
+  /* With a number beside it, a long name gives way. On an upright phone the number is under the name. */
+  h1:has(:global([data-pulse])) { display: flex; align-items: center; overflow: visible; }
   strong,
   p { font-size: var(--text-lg); }
   .info :global(.play) { margin-top: var(--feed-small); }
@@ -65,6 +68,9 @@
     .info :global(.face) { width: var(--face-small); height: var(--face-small); }
     .info :global(.follow) { padding-inline: var(--space-3); font-size: var(--text-sm); }
     .info :global(.play) { min-height: var(--target); padding-inline: var(--space-7); margin-top: var(--space-1); font-size: var(--text-lg); }
+  }
+  @media (max-width: 37.5rem) and (orientation: portrait) {
+    h1:has(:global([data-pulse])) { flex-direction: column; align-items: start; }
   }
   @media (orientation: landscape) and (31.25rem < height <= 38rem) {
     .info.failed { gap: var(--space-1); }

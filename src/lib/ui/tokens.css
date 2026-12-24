@@ -125,6 +125,9 @@
   --key-on: #2a6b62;
   --drop-edge: rgb(167 212 228 / 0.5);
   --past: rgb(255 255 255 / 0.25);
+  /* Playing now, as the owner approved it (feed-a-reels.html#fresh.playing). */
+  --playing: #a8eab3;
+  --playing-edge: rgb(0 0 0 / 0.2);
 
   /* Layout: the four layouts plus 360 by 640. Card widths: 560 upright, 600 tablet, 640 sideways. */
   --opening-mark: clamp(3.5rem, 12vw, 6.5rem);

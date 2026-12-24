@@ -3,6 +3,7 @@ import { redirect } from "@sveltejs/kit";
 import { createChecks } from "../../../features/checks/checks.ts";
 import { firstUnanswered } from "../../../features/games/games.ts";
 import { makingAchievements, reportsOpen } from "../../../features/kit/kit.ts";
+import { pulseCard } from "../../../features/play/play.ts";
 import { makingExtras } from "../../../features/store/store.ts";
 import { awardTally, roomGame, tally } from "../../../features/studio/studio.ts";
 import { owned, storeClosed } from "../studio.server.ts";
@@ -21,9 +22,10 @@ export const load: PageServerLoad = async event => {
     captureException(cause);
     return null;
   };
-  const [store, awards] = await Promise.all([
+  const [store, awards, pulse] = await Promise.all([
     Promise.all([makingExtras(event.locals.root.files, game).list(), storeClosed(event.locals, game)]).then(([extras, closed]) => ({ ...tally(extras), closed }), failed),
     reportsOpen(event.locals.root) ? makingAchievements(game).list().then(awardTally, failed) : undefined,
+    game.state === "live" ? pulseCard(event.locals.root, game.id).catch(cause => { failed(cause); return undefined; }) : undefined,
   ]);
-  return { menu: false, game: roomGame(game), accepted, reason, waiting, fixes, byAi, look, store, awards };
+  return { menu: false, game: roomGame(game), accepted, reason, waiting, fixes, byAi, look, store, awards, pulse };
 };

@@ -18,7 +18,8 @@ async function discovery(viewerId: string | null, ids: string[]) {
 
 const memberRule = { max: 30, windowMs: 60_000 };
 
-export function feedRepository(clock: Clock = systemClock): FeedRepository & {
+/** `pulse` says whether a game may show how many play it. While it may not, its maker's switch isn't looked up. */
+export function feedRepository(clock: Clock = systemClock, pulse: () => boolean = () => false): FeedRepository & {
   discovery: typeof discovery;
   members: (viewerId: string, wanted: string, address: string, omit: string[], muted: string[]) => Promise<Candidate[] | null>;
 } {
@@ -39,6 +40,7 @@ export function feedRepository(clock: Clock = systemClock): FeedRepository & {
               SELECT 1 FROM "DecisionOutcome" o WHERE o."reviewId" = r.id AND o.result = 'applied'
             ))
         ), p."createdAt") AT TIME ZONE 'UTC' AS "liveSince",
+        ${pulse()}::boolean AND EXISTS (SELECT FROM "GamePulse" n WHERE n."gameId" = g.id) AS pulse,
         (SELECT jsonb_agg(jsonb_build_object('id', c.id, 'key', c.key, 'shape', c.shape, 'ladder', c.ladder)
                           ORDER BY c.position, c.id)
          FROM "GameClip" c WHERE c."gameId" = g.id AND c."encodedAt" IS NOT NULL

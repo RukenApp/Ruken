@@ -190,7 +190,7 @@ it("leaves the store out of a game page with nothing in it, but not for someone 
   const event = async (person: Viewer | null) => {
     const game = await gamePage(slug, person);
     return { url: new URL("https://ruken.test/g/" + slug), params: { slug }, parent: async () => ({ game, languages: ["en"] }),
-      locals: { viewer: person, consent: { analytics: false }, root: { auth: { production: false }, privateFeed: () => null } } } as never;
+      locals: { viewer: person, consent: { analytics: false }, root: { auth: { production: false }, runInBackground: () => {}, privateFeed: () => null } } } as never;
   };
   const offAt = new Date("2026-12-19T12:00:00Z"), extras = database.prisma.gameExtra;
   await extras.updateMany({ where: { gameId: id, offAt: null }, data: { offAt } });
@@ -205,7 +205,7 @@ it("shows no trace of a store while buying is off, and a game is still told what
   const game = await gamePage(slug, viewer);
   const event = (production: boolean) => ({
     url: new URL("https://ruken.test/g/" + slug), params: { slug }, parent: async () => ({ game, languages: ["en"] }),
-    locals: { viewer, consent: { analytics: false }, root: { auth: { production }, privateFeed: () => null } },
+    locals: { viewer, consent: { analytics: false }, root: { auth: { production }, runInBackground: () => {}, privateFeed: () => null } },
   }) as never;
   queries = [];
   expect(await read(viewer, { payments: { name: "off" }, paused: async () => { throw new Error("The switch was read"); } })).toBeNull();
@@ -228,12 +228,20 @@ it("shows no trace of a store while buying is off, and a game is still told what
 
 it("says the store didn't load, and the rest of the game page is as it was", () => inside(async () => {
   const game = await gamePage(slug, viewer);
-  const event = { url: new URL("https://ruken.test/g/" + slug), params: { slug }, parent: async () => ({ game, languages: ["en"] }),
-    locals: { viewer, consent: { analytics: false }, root: { get auth() { throw new Error("no answer"); }, privateFeed: () => null } } } as never;
-  const page = await gameLoad(event) as { storeTile: unknown; reviews: unknown };
+  // The store is the first to ask who takes the payments here. The feed behind the page asks later, and is answered.
+  const event = () => {
+    let asked = false;
+    return { url: new URL("https://ruken.test/g/" + slug), params: { slug }, parent: async () => ({ game, languages: ["en"] }),
+      locals: { viewer, consent: { analytics: false }, root: { runInBackground: () => {}, privateFeed: () => null, get auth() {
+        if (asked) return { production: false };
+        asked = true;
+        throw new Error("no answer");
+      } } } } as never;
+  };
+  const page = await gameLoad(event()) as { storeTile: unknown; reviews: unknown };
   expect(page.storeTile).toMatchObject({ state: "failed", heading: "The store didn't load" });
   expect(page.reviews).not.toBeNull();
-  expect(await storeLoad(event)).toMatchObject({ store: { state: "failed" } });
+  expect(await storeLoad(event())).toMatchObject({ store: { state: "failed" } });
 }));
 
 /** A play of a game, as its page asks for it. */

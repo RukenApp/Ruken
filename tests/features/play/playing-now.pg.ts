@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { PrismaPg } from "@prisma/adapter-pg";
 import pg from "pg";
-import { createPulse, setPlayingNow, type PulseGame } from "../../../src/features/play/playing-now.ts";
+import { createPulse, pulseCard, setPlayingNow, type PulseGame } from "../../../src/features/play/playing-now.ts";
 import type { PlayBasis } from "../../../src/features/play/play.ts";
 import { createSharedClient, databasePerRequest, poolOptions, prisma, type PrismaClient } from "../../../src/lib/server/db.ts";
 import { PUT } from "../../../src/routes/api/make/[game]/playing-now/+server.ts";
@@ -179,27 +179,30 @@ it("a maker's press is on every server's next page, with nothing counted again",
   });
 });
 
-it("PUT turns it on and off for the maker's own game, and twice is the same as once", async () => {
+it("PUT turns it on and off for the maker's own game, twice is the same as once, and it answers what the card says", async () => {
   const { id, slug, makerUserId } = await newGame(), stranger = await createUser(db);
   const put = (body: string, userId = makerUserId) => inside(async () => {
     const url = new URL(`https://ruken.test/api/make/${slug}/playing-now`);
     const answer = await (PUT as (event: never) => Promise<Response>)({ url, params: { game: slug }, locals: { viewer: { userId }, root },
       request: new Request(url, { method: "PUT", headers: { origin: url.origin }, body }) } as never);
     expect(answer.headers.get("cache-control")).toBe("no-store");
-    return answer.status;
+    if (!answer.ok) return answer.status;
+    const { pulse } = await answer.json();
+    expect(await pulseCard(root, id)).toBe(pulse);
+    return pulse;
   });
   const row = () => db.gamePulse.findUnique({ where: { gameId: id } });
   expect(await put('{"on":true}', stranger)).toBe(404);
   for (const body of ["", "[]", "{}", '{"on":"yes"}', '{"on":1}', '{"on":null}']) expect(await put(body), body).toBe(400);
   expect(await row()).toBeNull();
-  expect(await put('{"on":true}')).toBe(204);
+  expect(await put('{"on":true}')).toBe("few");
   const first = await row();
   expect(first).not.toBeNull();
-  expect([await put('{"on":true}'), await row()]).toEqual([204, first]);
+  expect([await put('{"on":true}'), await row()]).toEqual(["few", first]);
   expect([await put('{"on":false}', stranger), await row()]).toEqual([404, first]);
-  for (let time = 0; time < 2; time++) expect([await put('{"on":false}'), await row()]).toEqual([204, null]);
+  for (let time = 0; time < 2; time++) expect([await put('{"on":false}'), await row()]).toEqual(["off", null]);
   // Two at once are one.
-  expect(await Promise.all([put('{"on":true}'), put('{"on":true}')])).toEqual([204, 204]);
+  expect(await Promise.all([put('{"on":true}'), put('{"on":true}')])).toEqual(["few", "few"]);
   expect(await db.gamePulse.count({ where: { gameId: id } })).toBe(1);
 });
 

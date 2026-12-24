@@ -554,6 +554,52 @@ it("Your turn keeps send order, captions soon games, and only dots games Fresh c
   }
 });
 
+describe("how many are playing now", () => {
+  const games = [listed("on", 1, { pulse: true }), listed("quiet", 2, { pulse: true }), listed("off", 3, { pulse: false }), listed("never", 4)];
+  /** A feed whose games that are on are played by these. It keeps when it was told to begin and what it was asked. */
+  function playedBy(people: Record<string, number>) {
+    const said: unknown[] = [], { deps } = depsFor(games, { follows: { me: games.map(game => game.makerUserId) } });
+    const service = createFeedService({ ...deps,
+      liveGames: () => { said.push("reads"); return deps.liveGames(); },
+      liveGameBySlug: async slug => games.find(game => game.slug === slug) ?? null,
+      liveGamesBySlug: async () => games, unpausedAmong: async ids => new Set(ids),
+      yourTurn: async () => games.map(({ id }) => ({ gameId: id, unseen: false, senders: [] })),
+      playingNow: () => {
+        said.push("begins");
+        return asked => { said.push(asked); return new Map(asked.flatMap(({ id, on }) => on && people[id] ? [[id, people[id]] as const] : [])); };
+      } });
+    return { service, said };
+  }
+  const numbers = (clips: { slug: string; playing?: number }[]) => Object.fromEntries(clips.map(clip => [clip.slug, "playing" in clip ? clip.playing : "nothing"]));
+  const expected = { on: 310, quiet: "nothing", off: "nothing", never: "nothing" };
+
+  it("is on the clips of each tab whose game shows it, and on the others there is nothing at all", async () => {
+    const { service } = playedBy({ "id-on": 310, "id-off": 90, "id-never": 90 });
+    expect(numbers((await service.page(null)).clips)).toEqual(expected);
+    expect(numbers((await service.pageForSlug("on"))!.clips)).toEqual(expected);
+    expect(numbers((await service.followedPage("me")).page.clips)).toEqual(expected);
+    expect(numbers((await service.yourTurnPage("me")).clips)).toEqual(expected);
+  });
+
+  it("begins before the page reads anything, and is asked once, with each maker's switch as the page read it", async () => {
+    const { service, said } = playedBy({});
+    await service.page(null);
+    expect(said).toEqual(["begins", "reads", [{ id: "id-on", on: true }, { id: "id-quiet", on: true }, { id: "id-off", on: false }, { id: "id-never", on: false }]]);
+  });
+
+  it("is never in what Home shows, nor in what a ranker is told", async () => {
+    const { service, said } = playedBy({ "id-on": 310 });
+    expect(numbers(await service.shown(["on"]))).toEqual({ on: "nothing" });
+    expect(said).toEqual([]);
+    let told = "";
+    const { deps } = depsFor(games);
+    await createFeedService({ ...deps, playingNow: () => () => new Map([["id-on", 310]]),
+      openRanker: { page: async request => { told = JSON.stringify(request); return { items: [], next: null, caughtUpAt: null, ask: null }; }, notes: async () => ({}), health: async () => "defaults" } }).page(null);
+    expect(told).toContain("id-on");
+    expect(told).not.toMatch(/pulse|310/);
+  });
+});
+
 describe("shown, the games Home asks for by name", () => {
   const games = [
     listed("one", 1), listed("two", 2), listed("adult", 3, { ageRating: "age_18" }), listed("paused", 4),

@@ -118,6 +118,9 @@ export async function peoplePlaying({ from, to }: { from: Date; to: Date }, leas
     GROUP BY s."gameId" HAVING count(DISTINCT s."userId") >= ${least}::int`;
 }
 
+/** Whether a game's maker shows how many play it. */
+export const pulseOn = async (gameId: string) => await prisma().gamePulse.findUnique({ where: { gameId }, select: { gameId: true } }) !== null;
+
 /** Shows how many play a game, or stops. The same twice is the same as once. */
 export async function setPulse(gameId: string, on: boolean, at: Date) {
   if (on) await prisma().gamePulse.createMany({ data: [{ gameId, at }], skipDuplicates: true });

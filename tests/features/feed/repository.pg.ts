@@ -143,7 +143,7 @@ it("reads each repository method in one statement and serves signed-out pages", 
     };
     let bound = false;
     const root = {
-      files: new MemoryFileStore(),
+      files: new MemoryFileStore(), auth: { production: false }, runInBackground: () => {},
       feedPublic: "", privateFeed: () => bound ? privateFeed : null,
       services: { sentryDsn: "", posthogKey: "" }, askDatabase: async () => {},
     };
@@ -179,7 +179,7 @@ it("reads each repository method in one statement and serves signed-out pages", 
 
     // A private cursor is not permission to keep learning after a change of consent.
     const personal = {
-      ...root, auth: { production: false }, feedPublic: JSON.stringify({ learned: true, teenPersonal: true, windowDays: 7 }),
+      ...root, feedPublic: JSON.stringify({ learned: true, teenPersonal: true, windowDays: 7 }),
     };
     for (const analytics of [true, false]) {
       const response = await more({
@@ -192,12 +192,33 @@ it("reads each repository method in one statement and serves signed-out pages", 
   });
 });
 
+it("reads the maker's Playing now with the game, and only while it is open", async () => {
+  const pulse = async (open: boolean) => {
+    const repo = feedRepository(undefined, () => open);
+    statements = 0;
+    const games = await repo.liveGames(), one = await repo.liveGameBySlug(game.slug);
+    expect(statements).toBe(2);
+    expect(one?.pulse).toBe(games.find(row => row.id === game.id)!.pulse!);
+    return [one?.pulse, games.filter(row => row.pulse).length];
+  };
+  await request(async () => {
+    expect(await pulse(true)).toEqual([false, 0]);
+    await db.query(`INSERT INTO "GamePulse" ("gameId", at) VALUES ($1, now())`, [game.id]);
+    try {
+      expect(await pulse(true)).toEqual([true, 1]);
+      expect(await pulse(false)).toEqual([false, 0]);
+      expect((await feedRepository().liveGameBySlug(game.slug))?.pulse).toBe(false);
+    } finally { await db.query(`DELETE FROM "GamePulse" WHERE "gameId" = $1`, [game.id]); }
+    expect(await pulse(true)).toEqual([false, 0]);
+  });
+});
+
 it("Your turn groups the seeded senders and never lists a game Fresh cannot show", async () => {
   await db.query(`UPDATE "GameClip" SET ladder='{360}', "encodedAt"=now()
     WHERE "gameId" IN ('seed-game-tide', 'seed-game-night')`);
   await request(async () => {
     const service = feedOf({
-      files: new MemoryFileStore(), feedPublic: "", privateFeed: () => null,
+      files: new MemoryFileStore(), auth: { production: false }, runInBackground: () => {}, feedPublic: "", privateFeed: () => null,
       services: { sentryDsn: "", posthogKey: "" }, askDatabase: async () => {},
     });
     await client.$transaction(tx => setLimit(tx as never, {

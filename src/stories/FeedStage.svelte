@@ -11,12 +11,16 @@
   import wide from "./clips/wide.mp4";
   import tall from "./clips/ladder/tall/240.mp4";
 
-  let { tab = "fresh", end = false, failed = false, cue = false, card }: {
+  let { tab = "fresh", end = false, failed = false, cue = false, card, name = "Orbit", playing, playtestBadge }: {
     tab?: "fresh" | "followed" | "your-turn";
     end?: boolean;
     failed?: boolean;
     cue?: boolean;
     card?: "share" | "ways" | "qr" | "ask";
+    name?: string;
+    /** How many are playing it now. */
+    playing?: number;
+    playtestBadge?: boolean;
   } = $props();
   const empty = $derived(end || tab !== "fresh");
   const tabs = [
@@ -25,13 +29,13 @@
     { value: "your-turn", label: "Your turn" },
   ];
   const source = (url: string) => ({ poster: "", files: [{ size: 360, url }] });
-  const item = {
-    id: "orbit", key: "orbit", slug: "orbit", name: "Orbit", oneLine: "Hop from moon to moon.",
+  const item = $derived({
+    id: "orbit", key: "orbit", slug: "orbit", name, playing, playtestBadge, oneLine: "Hop from moon to moon.",
     wide: source(wide), upright: source(tall),
     maker: { name: "Pixel", handle: "pixel", listed: true, mine: false, following: false, photo: null },
     marks: { likes: 1200, saves: 318, reposts: 96, liked: false, saved: false, reposted: false },
     friends: { faces: [], more: 0 },
-  };
+  });
   const noop = () => {};
 </script>
 

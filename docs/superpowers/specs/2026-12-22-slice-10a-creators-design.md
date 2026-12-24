@@ -625,6 +625,8 @@ In `src/features/play/`, which has the beats: `playing-now.ts` and its query in 
 - **Later, one server counts for the others.** Today every server counts just after each mark. With about 10,000 people playing at once that is about 360,000 rows on each, so from there one server should save the count of a mark and the others read it. It isn't built, as nothing needs it yet.
 - **It never holds a page up.** The first page after a mark starts the count in the background and takes what is known when it is ready. The count has a connection of its own, so it takes none of the page's four, and it goes on when the page has answered. If the count isn't in by then, that page has no number and the next one does.
 - **The maker's switch is never kept.** Each page reads it with the game it already reads, so off is off on the next page anybody opens.
+- **The maker's card** is on `/make/<game>` for a game that is out or has its day, and not while the game waits or is off. The `PUT` answers `{ pulse }`, which is what the card says from then: `off`, `few`, the number, or null when it couldn't be counted.
+- **A journey can't wait for a mark**, so `DELETE /api/test-sink/playing-now` has the server count again. It is a `404` in production, like the texts beside it.
 - It counts for nothing: not in the ranker, not in pay, not in the maker's numbers.
 - **It stores nothing about people**, only that a game has it on, so what its gate waits for is the owner's yes to the picture and the words.
 
@@ -1163,7 +1165,7 @@ Each rule has a mutation that makes it fail.
 | `data-pool` | `off`, `on`, `asked`, `to-answer`, `changing`, `shares-asked` |
 | `data-earned` | `none`, `so-far`, `month`, `held`, `under-18`, and Slice 10's `data-pay` beside it |
 | `data-fans` | `empty`, `some`, `live`, `off-maker` |
-| `data-pulse` | `hidden`, `shown`; on the maker's card also `few` |
+| `data-pulse` | `shown` on the mark, which isn't there at all otherwise; on the maker's card `shown`, `few` and `hidden` |
 
 ### Keys, the pad, layouts and engines
 

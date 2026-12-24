@@ -8,6 +8,7 @@ import { POST as startCheck } from "../../../src/routes/api/accounts/age-check/s
 import { POST as ask, DELETE as cancelAsk } from "../../../src/routes/api/accounts/parent-ask/+server.ts";
 import { POST as purge } from "../../../src/routes/jobs/purge-accounts/+server.ts";
 import { GET as texts } from "../../../src/routes/api/test-sink/texts/+server.ts";
+import { DELETE as forget } from "../../../src/routes/api/test-sink/playing-now/+server.ts";
 import { GET as fake, POST as complete } from "../../../src/routes/api/accounts/age-check/fake/+server.ts";
 import { createFakeTexter } from "../../../src/lib/server/text.ts";
 
@@ -28,7 +29,7 @@ it("refuses direct phone verification, invalid job credentials and all productio
   const url = new URL("https://example.test/api/auth/phone-number/verify");
   const request = new Request(url, { method: "POST", headers: { origin: url.origin } });
   const event = { url, request, locals: { root: { auth: { production: true } } } } as never;
-  for (const handler of [auth, texts, fake, complete]) expect((await handler(event)).status).toBe(404);
+  for (const handler of [auth, texts, forget, fake, complete]) expect((await handler(event)).status).toBe(404);
   for (const secret of [undefined, "", "expected"]) {
     for (const authorization of ["", "Bearer wrong", "expected"]) {
       const request = new Request(url, { headers: { authorization } });

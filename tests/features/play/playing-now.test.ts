@@ -1,5 +1,5 @@
 import { expect, it } from "bun:test";
-import { createPulse, PULSE_SINCE, pulseOpen, pulseShows } from "../../../src/features/play/playing-now.ts";
+import { createPulse, PULSE_SINCE, pulseCard, pulseOpen, pulseShows } from "../../../src/features/play/playing-now.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { PUT } from "../../../src/routes/api/make/[game]/playing-now/+server.ts";
 import { TestClock } from "../../support/test-clock.ts";
@@ -139,6 +139,22 @@ it("shows no number when the count fails, says so without a name, and tries agai
 it("tells the maker whether it is off, has too few, or the number others see", async () => {
   const { makersPulse } = server({ orbit: 312 }), ask = (id: string, isOn = true) => makersPulse(preview, { id, on: isOn });
   expect([await ask("orbit"), await ask("tide"), await ask("orbit", false)]).toEqual([310, "few", "off"]);
+});
+
+it("has no card for the maker while it is shut, and doesn't look for their switch", async () => {
+  if (PULSE_SINCE !== null) return;
+  // Outside a request the database can't be reached, so looking would fail.
+  expect(await pulseCard(production, "orbit")).toBeUndefined();
+  await expect(pulseCard(preview, "orbit")).rejects.toThrow();
+});
+
+it("counts anew when told to forget, which only a journey does", async () => {
+  const people: Record<string, number> = { orbit: 312 }, { makersPulse, forget, asked } = server(people), ask = () => makersPulse(preview, { id: "orbit", on: true });
+  expect(await ask()).toBe(310);
+  people.orbit = 40;
+  expect(await ask()).toBe(310);
+  forget();
+  expect([await ask(), asked.length]).toEqual([40, 2]);
 });
 
 it("PUT playing-now looks at Origin, then at the gate, then at who asks, then for their own game, before anything they sent", async () => {
