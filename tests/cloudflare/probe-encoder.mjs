@@ -215,10 +215,16 @@ async function fanClips(port) {
     // An hour of one still picture is small, and would keep the encoder busy for long.
     assert.deepEqual(await sendFan(port, made(3600, true)), no("too_long", 0));
     // This one says 30 seconds, and holds 5 minutes.
-    const lies = made(300), at = lies.lastIndexOf("mvhd");
-    lies.writeUInt32BE(lies.readUInt32BE(at + 16) * 30, at + 20);
-    writeFileSync(source, lies);
-    assert.equal(secondsOf(source), 30);
+    // ffprobe can recover an MP4's length from its tracks. WebM has one Duration in milliseconds.
+    const webm = join(dir, "long.webm");
+    ffmpeg("-f", "lavfi", "-i", "testsrc2=size=320x180:rate=2", "-t", "300", "-c:v", "libvpx", "-deadline", "realtime", webm);
+    assert.equal(secondsOf(webm), 300);
+    const lies = readFileSync(webm), at = lies.indexOf(Buffer.from([0x44, 0x89, 0x88]));
+    assert(at > 0);
+    assert.equal(lies.readDoubleBE(at + 3), 300_000);
+    lies.writeDoubleBE(30_000, at + 3);
+    writeFileSync(webm, lies);
+    assert.equal(secondsOf(webm), 30);
     assert.deepEqual(await sendFan(port, lies), no("too_long", 1));
 
     writeFileSync(slow, "");

@@ -32,8 +32,6 @@
   const number = $derived(step === "pick" ? 1 : step === "file" ? total - 1 : total);
   const going = $derived(phase === "going" || phase === "reading");
   const picked = $derived(step === "say" || step === "file");
-  const back = $derived(start.post ? resolve("/studio/creator/clip/[post=id]", { post: start.post }) :
-    start.picked ? resolve("/g/[slug]", { slug: start.picked.slug }) : resolve("/studio/creator"));
 
   async function show(next: Step) {
     step = next;
@@ -135,7 +133,7 @@
   }
 </script>
 
-<section class="studio rk-solid" data-posting={step} data-state={step === "pick" ? looking ? "looking" : "ready" : step === "sent" ? "sent" : phase}>
+<section class="studio rk-solid" data-plain data-posting={step} data-state={step === "pick" ? looking ? "looking" : "ready" : step === "sent" ? "sent" : phase}>
   {#if step === "sent"}
     <Icon name="check" size="big" />
     <h1 bind:this={heading} tabindex="-1">{w.sent.title}</h1>
@@ -181,7 +179,7 @@
           {#if start.young}<p class="hint">{w.say.young}</p>{/if}
           {#if preview}
             <div class="preview" role="group" aria-label={w.say.preview}>
-              <div class="film"><ClipPlayer contained fixedWide wide={preview} label={words.clip.of(game.name)} /></div>
+              <div class="film"><ClipPlayer contained fixedWide solidSound wide={preview} label={words.clip.of(game.name)} /></div>
               <div class="group"><b>{start.name}</b><b>{game.name}</b><span class="hint">{words.clip.by(game.maker)}</span><span>{says}</span></div>
             </div>
           {/if}
@@ -215,7 +213,8 @@
       {:else if step === "file" && !direct}
         <Button variant="plain" onclick={() => { clear(); post = null; void show("pick"); }}>{w.back}</Button>
       {:else}
-        <a href={step === "pick" ? resolve("/studio/creator") : back}>{w.back}</a>
+        <a href={step !== "pick" && start.post ? resolve("/studio/creator/clip/[post=id]", { post: start.post }) :
+          step !== "pick" && start.picked ? resolve("/g/[slug]", { slug: start.picked.slug }) : resolve("/studio/creator")}>{w.back}</a>
       {/if}
       {#if step === "say"}
         <Button state={sending ? "busy" : phase === "ready" ? "rest" : "disabled"} busyWord={w.say.sending} onclick={send}>{sendError ? words.retry : w.say.send}</Button>

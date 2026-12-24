@@ -656,7 +656,7 @@ it("allows only the preview encoder branch to construct the fake", async () => {
   expect(files("src").filter(path => imports(path).some(name => name.includes("fake-encoder"))))
     .toEqual(["src/features/games/clips.ts"]);
   const { encoderOf } = await import("../src/features/games/clips.ts");
-  const real = { stream: async () => {} };
+  const real = { stream: async () => {}, line: async () => {} };
   const root = { auth: { production: true }, encoder: real };
   expect(encoderOf(root as never)).toBe(real);
   expect(() => encoderOf({ ...root, encoder: null } as never)).toThrow();

@@ -16,6 +16,7 @@ import { pickStaffWords } from "../../../src/lib/words/staff/index.ts";
 import { POST } from "../../../src/routes/api/staff/held/[id=id]/+server.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { oldFiles } from "../../support/old-files.ts";
 import { markedJpeg } from "../../support/picture-files.ts";
 import { atWork } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
@@ -95,6 +96,7 @@ beforeAll(async () => {
   database = await startTestDatabase();
   db = database.prisma;
   await seed(db as unknown as PrismaClient);
+  await oldFiles(db);
   // There is one Owner at a time, and here it is `ava`.
   await db.staffMember.updateMany({ where: { job: "owner" }, data: { endedAt: new Date() } });
   const at = new Date("2026-12-20T12:00:00Z");

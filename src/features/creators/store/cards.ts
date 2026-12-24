@@ -38,9 +38,7 @@ export async function cardsOf(root: Parameters<typeof factsOf>[0], asker: Asker,
   const others = Prisma.sql`p."creatorUserId" <> ALL(${left}::text[])
     AND EXISTS (SELECT FROM "User" u WHERE u."id" = p."creatorUserId" AND ${here}
       AND (p."kind" = 'clip' AND ${gate(root, "young", undefined, SINCE, clock)}::boolean OR u."adultOn" <= ${chicagoDayOf(clock.epochMs())}::date))
-    AND NOT EXISTS (SELECT FROM "PersonLimit" l WHERE l."kind" = 'block'
-      AND (l."userId" = game."makerUserId" AND l."otherId" = p."creatorUserId"
-        OR l."userId" = p."creatorUserId" AND l."otherId" = game."makerUserId"))
+    AND ${apartSql(Prisma.sql`p."creatorUserId"`, Prisma.sql`game."makerUserId"`)}
     AND NOT EXISTS (SELECT FROM harm h WHERE h."last" IS DISTINCT FROM 'left_up' AND NOT h."again"
       AND (p."kind" = 'clip' AND h."postId" = p."id"
         OR p."kind" = 'stream' AND h."kind" = 'stream' AND h."creatorUserId" = p."creatorUserId"))`;

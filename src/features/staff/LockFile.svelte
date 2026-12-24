@@ -18,7 +18,7 @@
     onlock: (ask: LockAsk) => void; /** It is out of its game. */ onlocked?: () => void; /** For the catalogue. */ sample?: Phase; children: Snippet;
   } = $props();
   const words = pickStaffWords(getWords().locale), { held: w, finding } = words;
-  const why: Record<Reason, string> = { ...words.reasons, ...w.reasons };
+  const why: Record<Reason, string> = { ...words.reasons, ...w.reasons, other_game: finding.otherGame };
   const says = $derived.by(() => {
     if (!ai) return finding.off;
     if ("reason" in ai) return finding.file[ai.say](why[ai.reason]);

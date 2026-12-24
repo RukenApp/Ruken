@@ -74,6 +74,8 @@ async function visit(path: string, who: string | null, { url = database.url, met
       // Ask Kit itself how it handles a method the endpoint doesn't export.
       const endpoint = await import("../../src/routes/media/fan/[post=id]/[round]/[file]/+server.ts");
       const kit = new URL("src/runtime/server/endpoint.js", import.meta.resolve("@sveltejs/kit/package.json"));
+      // Bun has no Vite-generated manifest. Kit needs it only to look up prerendered paths.
+      mock.module(new URL("./internal.js", kit).pathname, () => ({ manifest: { prerendered_routes: new Set() } }));
       const { render_endpoint } = await import(kit.href);
       return render_endpoint(event, {}, endpoint) as Promise<Response>;
     }

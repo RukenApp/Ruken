@@ -30,8 +30,8 @@
   } };
 </script>
 
-<Story asChild name="tile"><StudioHome count={0} creator={{ title: tile.title, line: tile.count(4), waiting: tile.waiting(1) }} /></Story>
-<Story asChild name="empty tile"><StudioHome count={0} creator={{ title: tile.title, line: tile.empty.both, waiting: null }} /></Story>
+<Story asChild name="tile"><StudioHome visit={onleave} count={0} creator={{ title: tile.title, line: tile.count(4), waiting: tile.waiting(1) }} /></Story>
+<Story asChild name="empty tile"><StudioHome visit={onleave} count={0} creator={{ title: tile.title, line: tile.empty.both, waiting: null }} /></Story>
 <Story asChild name="empty"><CreatorHome studio={empty} /></Story>
 <Story asChild name="empty under 18"><CreatorHome studio={{ ...empty, tooYoung: true }} /></Story>
 <Story asChild name="your clips"><CreatorHome studio={{ ...empty, clips: list }} /></Story>

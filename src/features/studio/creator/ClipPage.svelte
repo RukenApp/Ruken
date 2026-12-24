@@ -44,15 +44,15 @@
   }
 </script>
 
-<section class="studio rooms rk-solid" data-creator="clip" data-post={clip.state} data-state="ready">
+<section class="studio rooms rk-solid" data-plain data-creator="clip" data-post={clip.state} data-state="ready">
   <a href={resolve("/studio/creator")}><Icon name="back" />{w.back}</a>
   <div class="two" class:wide={clip.wide}>
     <div class="frame" bind:this={frame}>
       {#if playing && clip.video}
-        <ClipPlayer active={!sharing} contained controls fixedWide wide={clip.video} poster={clip.poster ?? undefined} label={title} />
+        <ClipPlayer active={!sharing} contained controls fixedWide solidSound wide={clip.video} poster={clip.poster ?? undefined} label={title} />
       {:else if clip.poster}
         <img src={clip.poster} alt="" />
-        {#if clip.video}<span class="press"><IconButton overClip icon="play" label={w.play} onclick={play} /></span>{/if}
+        {#if clip.video}<span class="press"><IconButton icon="play" label={w.play} onclick={play} /></span>{/if}
       {:else}
         <Icon name="camera" size="big" />
       {/if}
@@ -72,7 +72,7 @@
         <p class="hint">{hiddenLine(clip, words)}</p>
       {:else if clip.state === "sent-back" || clip.state === "asked-again" || clip.state === "taken-down"}
         {@const { what, fix } = reasonOf(clip, words)}
-        <div class="panel group"><h2>{clip.state === "taken-down" ? w.takenDown : w.sentBack}</h2><p>{what}{#if sentBack}{" "}{fix}{/if}</p></div>
+        <div class="panel group"><h2>{clip.state === "taken-down" ? w.takenDown : w.sentBack}</h2><p>{sentBack ? `${what} ${fix}` : what}</p></div>
         {#if clip.state === "asked-again"}<p class="hint">{w.tell}</p>{/if}
       {:else if clip.state === "shown"}
         <ul>
@@ -84,7 +84,7 @@
       {#if failed}<p class="issue" role="alert">{w.notRemoved}</p>{/if}
       <div class="presses">
         {#if sentBack || clip.state === "failed" || clip.state === "draft"}
-          <a class="again" href={resolve("/studio/creator/post") + "?post=" + clip.id}><Icon name="film" size="small" />{clip.state === "draft" ? w.goOn : w.pickAnother}</a>
+          <a class="again" href={resolve(`/studio/creator/post?post=${clip.id}`)}><Icon name="film" size="small" />{clip.state === "draft" ? w.goOn : w.pickAnother}</a>
         {/if}
         {#if clip.state === "shown"}
           <a href={resolve("/c/[post=id]", { post: clip.id })}><Icon name="play" size="small" />{w.see}</a>

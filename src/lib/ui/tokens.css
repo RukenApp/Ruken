@@ -386,6 +386,14 @@ body { margin: 0; font-family: var(--font-text); color: var(--chalk); background
   box-shadow: none;
   text-shadow: none;
 }
+/* The clip player's replay and retry buttons also stay solid in the studio. */
+.studio[data-plain] .rk-glass-pay {
+  background: var(--pay);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  text-shadow: none;
+}
 [data-plain] .rk-tabs.rk-glass .rk-tab[data-state="active"] { background: var(--chalk); color: var(--felt-deep); text-shadow: none; }
 [data-plain], .over-clip .card:not(.glass) { --glass-icon: none; --glass-ink: none; }
 [data-plain] .icon { filter: none; }

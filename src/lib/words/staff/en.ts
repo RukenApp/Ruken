@@ -245,6 +245,7 @@ export const words = {
   },
   // What our AI found, on a case. `sure` is the word for its score; people press every button.
   finding: {
+    otherGame: "It isn't this game",
     title: "What our AI found", sure: "Sure", fairly: "Fairly sure", unsure: "Not sure",
     saw: "What it saw", would: "What it would do", advice: "This is advice. You decide.", from: "In the record.",
     does: { fine: "Leave it up", no: "Take it down", unsure: "Ask a person" },
@@ -426,7 +427,7 @@ export const words = {
     // A post that is hidden while our store can't keep its words.
     lockWaits: "It's hidden. The owner gets it as soon as our file storage works. Tell them now.", lockWaitsOwner: "It's hidden. You get it in Child safety as soon as our file storage works.",
     reasons: {
-      other_game: "It isn't this game", sexual: "It shows nudity or sex", violence: "It's too gory", hateful: "It's mean or hateful", copied: "It's someone else's",
+      sexual: "It shows nudity or sex", violence: "It's too gory", hateful: "It's mean or hateful", copied: "It's someone else's",
       unsafe: "That site isn't safe", scam: "It's a scam or asks for passwords", other: "Something else",
     },
     shown: "It's showing. We told them.", kept: "Kept out. We told them why.",

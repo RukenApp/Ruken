@@ -12,6 +12,7 @@ import { createFakeLooker, createOffLooker, type Look, type Looker } from "../..
 import { POST as postTalk } from "../../../src/routes/api/games/[slug]/talks/+server.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { oldFiles } from "../../support/old-files.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 import { key } from "../actions/handlers.ts";
@@ -94,6 +95,7 @@ beforeAll(async () => {
   database = await startTestDatabase();
   db = database.prisma;
   await seed(db as unknown as PrismaClient);
+  await oldFiles(db);
   await person(undefined, writer);
   const at = new Date("2026-12-20T12:00:00Z");
   await db.talk.create({ data: { id: TALK, gameId, userId: maker, title: "Tips for the last jump", body: "What works for you?", madeAt: at, changedAt: at } });
@@ -451,7 +453,7 @@ describe("while the AI looks", () => {
 });
 
 describe("while our AI may hide what is clearly bad", () => {
-  beforeEach(() => turn("ai_look_hide", false));
+  beforeEach(async () => { await turn("ai_look_hide", false); });
 
   it.each<[string, string]>([
     ["isn't sure enough", "[scam 94] Win free coins today"], ["has fewer than four words", "[scam 99] Coins"], ["is about what happens in a game", "[scam 99] [game 50] Win free coins today"],

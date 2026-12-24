@@ -3,7 +3,7 @@
 // requests that reach this hook (spec slice 1, criterion 10: the server's own errors, nothing from the device),
 // when the Worker has Sentry's address; each report names its environment and the commit (src/features/shell/errors.ts).
 import { handleErrorWithSentry, initCloudflareSentryHandle, sentryHandle } from "@sentry/sveltekit";
-import type { Handle } from "@sveltejs/kit/hooks";
+import type { Handle, HandleServerError } from "@sveltejs/kit/hooks";
 import { sequence } from "@sveltejs/kit/hooks";
 import type { RequestEvent } from "@sveltejs/kit";
 import { version } from "$app/env";
@@ -159,7 +159,7 @@ const serve: Handle = ({ event, resolve }) => {
 };
 
 const privateTrip = (event: RequestEvent) => event.route.id === "/api/creators/streams" || signInPath(event.route.id, event.url.pathname);
-const report = handleErrorWithSentry();
+const report = handleErrorWithSentry<HandleServerError>();
 export const handleError: typeof report = async input => {
   if (privateTrip(input.event)) return;
   return report(input);
