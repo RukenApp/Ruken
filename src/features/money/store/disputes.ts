@@ -43,15 +43,28 @@ export async function postDisputes(day: MoneyDay): Promise<Counted> {
   const listed = await day.takings.disputes(await sinceWhen(day.now)).catch((): Down => ({ down: true }));
   const known = Array.isArray(listed), rows = known ? listed : [];
   const readable = rows.flatMap(row => "unread" in row ? [] : [row]), unread = rows.length - readable.length;
-  const posted = await countEach(day, readable, dispute => postDispute(day, dispute));
+  const posted = await countEach(day, readable, dispute => postDispute(dispute, day.now));
   // Also what an earlier run stopped before.
   const ended = await countEach(day, await lostDays(day.now), async ({ id, charges }) => {
     await endLostDays(id, charges, day.now);
     return "already";
   });
+  // The yes to these is kept, and the provider still waits: the call never got there, or its answer was lost. It comes after all that is
+  // posted, so a provider that doesn't answer holds up nothing else, and what it says now changes nothing.
+  const told = await countEach(day, await stillToGive(readable), async ({ id }) => {
+    await day.takings.answer(id, { giveBack: true });
+    return "waits";
+  });
   if (!known) throw new NoDisputes();
-  return { ...posted, failed: posted.failed + ended.failed + unread, left: posted.left + ended.left };
+  const all = (of: "waiting" | "failed" | "left") => posted[of] + ended[of] + told[of];
+  return { ...posted, waiting: all("waiting"), failed: all("failed") + unread, left: all("left") };
 }
+
+/** Those the provider shows as open though two people agreed to give the money back. */
+const stillToGive = async (listed: readonly ProviderDispute[]) => (await prisma().moneyDispute.findMany({
+  where: { providerDisputeId: { in: listed.filter(({ state }) => state === "open").map(({ id }) => id) }, state: "answered", answer: "give_back" },
+  orderBy: { respondBy: "asc" }, select: { providerDisputeId: true },
+})).map(({ providerDisputeId: id }) => ({ id }));
 
 /** Everyone with a lost dispute on days that aren't over, and all of their payments that were lost. */
 const lostDays = (now: Date) => prisma().$queryRaw<{ id: string; charges: string[] }[]>`
@@ -59,16 +72,11 @@ const lostDays = (now: Date) => prisma().$queryRaw<{ id: string; charges: string
   FROM "MoneyDispute" d JOIN "MoneyIn" m ON m."id" = d."moneyInId" JOIN "MembershipCharge" c ON c."id" = m."sourceId"
   WHERE d."state" = 'lost' AND m."kind" = 'membership' AND c."periodEnd" > ${now} GROUP BY c."userId" ORDER BY c."userId"`;
 
-async function postDispute({ takings, now }: MoneyDay, theirs: ProviderDispute) {
+async function postDispute(theirs: ProviderDispute, now: Date) {
   const paid = await prisma().moneyIn.findUnique({ where: { paymentId: theirs.paymentId } });
   if (!paid) return "waits";
   if (paid.cents !== theirs.cents) return "amount";
-  const did = await inLedger(tx => moveDispute(tx, theirs, paid, now));
-  if (did !== "ask") return did;
-  // The yes is kept, and the provider still waits: the call never got there, or its answer was lost. Whatever it says now, only a
-  // dispute that is decided moves money.
-  await takings.answer(theirs.id, { giveBack: true }).catch(() => "unsure");
-  return "waits";
+  return inLedger(tx => moveDispute(tx, theirs, paid, now));
 }
 
 async function moveDispute(tx: LedgerTx, theirs: ProviderDispute, paid: MoneyIn, now: Date) {
@@ -76,7 +84,7 @@ async function moveDispute(tx: LedgerTx, theirs: ProviderDispute, paid: MoneyIn,
   const ours = known && await holdDispute(tx, known.id) || await openDispute(tx, theirs, paid);
   if (ours.moneyInId !== paid.id) return "clash";
   const state = NEXT[ours.state][theirs.state];
-  if (!state) return !known ? "posted" : isGivenBack(ours) && theirs.state === "open" ? "ask" : "already";
+  if (!state) return known ? "already" : "posted";
 
   const entry = { period: await openMonth(tx, monthOf(now.getTime())), kind: "chargeback", gameId: paid.gameId } as const;
   const key = `dispute:${ours.id}`, cents = BigInt(paid.cents), at = { period: entry.period, now };

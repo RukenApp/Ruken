@@ -192,7 +192,7 @@ describe("what doesn't fit", () => {
     await run([dispute(sale)]);
     expect(await run({ down: true }).catch(error => error)).toBeInstanceOf(NoDisputes);
     const silent = { ...says([]), disputes: () => new Promise<never>(() => {}) };
-    expect(await asRequest(db, () => runMoneyDay(root, new TestClock(NOW.toISOString()), silent, { runMs: 8 * 60_000, callMs: 20 }))).toMatchObject({ failed: ["disputes"] });
+    expect(await asRequest(db, () => runMoneyDay(root, new TestClock(NOW.toISOString()), silent, 20))).toMatchObject({ failed: ["disputes"] });
     expect(await books.accounts()).toEqual(BOOKS.open);
   });
 });
@@ -400,6 +400,13 @@ describe("an answer", () => {
     // Only the provider's word moves it.
     await run([dispute(sale, "lost")]);
     expect([await books.accounts(), await ours(sale)]).toMatchObject([BOOKS.lost, { state: "lost", answer: "give_back", answeredAt: NOW }]);
+  });
+
+  it("to give back that never gets an answer shows the day as failed, and holds up no other dispute", async () => {
+    const { sale, id } = await opened(), other = await sold();
+    await yes(id);
+    const silent = { ...says([dispute(sale), dispute(other.sale)]), answer: () => new Promise<never>(() => {}) };
+    expect(await asRequest(db, () => runMoneyDay(root, clock, silent, 20))).toMatchObject({ did: { disputes: did({ posted: 1, failed: 1 }) }, failed: ["disputes"] });
   });
 
   it("to give back goes out once the yes is kept, and moves nothing by itself", async () => {

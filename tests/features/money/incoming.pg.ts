@@ -115,8 +115,10 @@ describe("payments", () => {
   it("leaves one payment that came in as two things alone, and posts the rest", async () => {
     const maker = await books.person(), sale = await books.sale(await books.game(maker), maker, "2027-03-06T12:00:00Z");
     const twice = await books.charge("2027-03-07T12:00:00Z", { paymentId: "pay-" + sale }), after = await books.charge("2027-03-08T12:00:00Z");
-    expect(await payments()).toEqual(did({ posted: 2, odd: [{ id: twice, why: "clash" }] }));
-    expect(await books.entries()).toEqual({ ["extra:" + sale]: "2027-03", ["membership:" + after]: "2027-03" });
+    const { odd, ...counted } = await payments(), sold = odd[0]?.id === twice;
+    expect([odd, counted]).toMatchObject([[{ id: sold ? twice : sale, why: "clash" }], { posted: 2, failed: 0 }]);
+    // Whichever of the two came first that day.
+    expect(await books.entries()).toEqual({ [sold ? "extra:" + sale : "membership:" + twice]: "2027-03", ["membership:" + after]: "2027-03" });
   });
 
   it("keeps all of a payment or none of it, wherever it stops", async () => {
@@ -183,17 +185,24 @@ describe("refunds", () => {
   });
 
   it("takes no more from a maker past their last day than they are still owed, and nothing from one who is gone", async () => {
-    // A fan's part of 235. It is still owed while March isn't final. After that, `owed` is all there is.
-    for (const { lastDay, status = "active", owed, taken } of [
+    // A fan's part of 235. It is still owed while March isn't final. After that, `owed` is all there is, held or not.
+    for (const { lastDay, status = "active", owed, hold, taken } of [
       { lastDay: "2027-04-12", owed: 0, taken: 235 }, { lastDay: "2027-04-11", taken: 235 }, { lastDay: "2027-04-11", owed: 100, taken: 100 },
       { lastDay: "2027-04-11", owed: 0, taken: 0 }, { status: "deleted", owed: 100, taken: 0 },
-    ] as { lastDay?: string; status?: "active" | "deleted"; owed?: number; taken: number }[]) {
+      { lastDay: "2027-04-11", owed: 100, hold: "held", taken: 100 }, { lastDay: "2027-04-11", owed: 100, hold: "paid", taken: 100 }, { lastDay: "2027-04-11", owed: 100, hold: "fake", taken: 0 },
+    ] as { lastDay?: string; status?: "active" | "deleted"; owed?: number; hold?: "held" | "paid" | "fake"; taken: number }[]) {
       await books.clear();
-      const { maker, id } = await brought(), says = `${lastDay} ${status} ${owed}`;
+      const { maker, id } = await brought(), says = `${lastDay} ${status} ${owed} ${hold}`;
       if (owed !== undefined) await db.ledgerPeriod.update({ where: { period: "2027-03" }, data: { state: "final", finalAt: NOW } });
       if (owed) await asRequest(db, () => inLedger(async tx => {
         await tx.ledgerPeriod.create({ data: { period: "2027-04" } });
         await postEntry(tx, { key: "owed", period: toMonth("2027-04"), kind: "correction", lines: [["platform:costs", BigInt(owed)], [`maker:${maker}:payable`, -BigInt(owed)]] });
+        if (!hold) return;
+        const part = BigInt(owed), entry = { period: toMonth("2027-04"), kind: "correction" as const };
+        await tx.moneyHold.create({ data: { id: "h", studioUserId: maker, period: "2027-03", cents: owed, says: "A look", state: hold, byId: "staff", at: NOW, parts: { create: { userId: maker, cents: owed } } } });
+        await postEntry(tx, { ...entry, key: "hold:h", lines: [[`maker:${maker}:payable`, part], ["held:h", -part]] });
+        if (hold === "paid") await postEntry(tx, { ...entry, key: "hold:h:paid", lines: [["held:h", part], [`maker:${maker}:payable`, -part]] });
+        if (hold === "fake") await postEntry(tx, { ...entry, key: "hold:h:fake", lines: [["held:h", part], ["pool:premium:2027-04", -part]] });
       }));
       await db.user.update({ where: { id: maker }, data: { status } });
       if (lastDay) await db.moneyLeaving.create({ data: { userId: maker, lastDay: new Date(lastDay), at: NOW } });
@@ -286,7 +295,7 @@ describe("the daily job", () => {
   });
 
   /** The job by a clock that moves only when `asked` moves it, with 20 ms for each answer. */
-  const run = (takings: Takings, clock = new TestClock("2027-04-12T09:17:00Z")) => asRequest(db, () => runMoneyDay(root as never, clock, takings, { runMs: 8 * 60_000, callMs: 20 }));
+  const run = (takings: Takings, clock = new TestClock("2027-04-12T09:17:00Z")) => asRequest(db, () => runMoneyDay(root as never, clock, takings, 20));
 
   it("still answers when the provider never does, and posts the payment the next day", async () => {
     await books.charge("2027-03-05T12:00:00Z");
@@ -295,14 +304,33 @@ describe("the daily job", () => {
     expect(await run(takingsSaying())).toMatchObject({ did: { payments: did({ posted: 1 }) }, failed: [] });
   });
 
-  it("begins nothing after 8 minutes, says how many are left, and goes on the next day", async () => {
-    const first = await books.charge("2027-03-05T12:00:00Z");
-    for (const day of ["06", "07", "08"]) await books.charge(`2027-03-${day}T12:00:00Z`);
+  it("ends a step after three calls in a row with no answer, and one with an answer begins the count again", async () => {
+    for (const day of ["05", "06", "07", "08", "09", "10", "11"]) await books.charge(`2027-03-${day}T12:00:00Z`);
+    let asked = 0;
+    // The third one is answered.
+    expect(await run(takingsSaying({}, () => ++asked === 3 ? Promise.resolve() : new Promise(() => {})))).toMatchObject({
+      did: { payments: did({ posted: 1, failed: 5, left: 1 }), refunds: did({}) }, failed: ["payments"] });
+    expect(asked).toBe(6);
+  });
+
+  it("begins elsewhere each day, so three payments that never get an answer hold up no other for long", async () => {
+    const silent = ["silent1", "silent2", "silent3"];
+    for (const id of [...silent, "answers"]) await books.charge("2027-03-05T12:00:00Z", { id });
+    const says = takingsSaying(), costs: Takings["costs"] = payment => payment.id === "pay-answers" ? says.costs(payment) : new Promise(() => {});
+    // By their hashes, `answers` is the last of the four on the 17th.
+    for (const [day, posted] of [["17", {}], ["18", { "membership:answers": "2027-03" }]] as const) {
+      await run({ ...says, costs }, new TestClock(`2027-04-${day}T09:17:00Z`));
+      expect(await books.entries(), day).toEqual(posted);
+    }
+  });
+
+  it("asks for no payment after 4 minutes and no refund after 6, says how many are left, and goes on the next day", async () => {
+    const given = [await books.charge("2027-03-05T12:00:00Z"), await books.charge("2027-03-06T12:00:00Z")];
     await run(takingsSaying(), new TestClock("2027-04-11T09:17:00Z"));
-    await books.refund(first, "2027-03-09T12:00:00Z");
+    for (const id of given) await books.refund(id, "2027-03-09T12:00:00Z");
     for (const day of ["10", "11", "12"]) await books.charge(`2027-03-${day}T12:00:00Z`);
-    const clock = new TestClock("2027-04-12T09:17:00Z"), slow = takingsSaying({}, async () => clock.advance({ minutes: 4 }));
-    expect(await run(slow, clock)).toEqual({ did: { payments: did({ posted: 2, left: 1 }), refunds: did({ left: 1 }), disputes: did({}) }, failed: [] });
+    const clock = new TestClock("2027-04-12T09:17:00Z"), slow = takingsSaying({}, async () => clock.advance({ minutes: 2 }));
+    expect(await run(slow, clock)).toEqual({ did: { payments: did({ posted: 2, left: 1 }), refunds: did({ posted: 1, left: 1 }), disputes: did({}) }, failed: ["payments", "refunds"] });
     expect(await run(takingsSaying())).toEqual({ did: { payments: did({ posted: 1 }), refunds: did({ posted: 1 }), disputes: did({}) }, failed: [] });
   });
 
@@ -310,8 +338,10 @@ describe("the daily job", () => {
     const maker = await books.person(), sale = await books.sale(await books.game(maker), maker, "2027-03-06T12:00:00Z");
     const twice = await books.charge("2027-03-07T12:00:00Z", { paymentId: "pay-" + sale }), log = spyOn(console, "error").mockImplementation(() => {});
     try {
-      expect(await run(takingsSaying())).toMatchObject({ did: { payments: did({ posted: 1, odd: [{ id: twice, why: "clash" }] }) }, failed: ["payments"] });
-      expect(log.mock.calls).toEqual([[`${twice} doesn't fit the books: clash`]]);
+      const answer = await run(takingsSaying()), odd = answer.did?.payments?.odd ?? [];
+      expect(answer).toMatchObject({ did: { payments: { posted: 1 } }, failed: ["payments"] });
+      expect([[sale], [twice]]).toContainEqual(odd.map(({ id }) => id));
+      expect(log.mock.calls).toEqual([[`${odd[0]!.id} doesn't fit the books: clash`]]);
     } finally {
       log.mockRestore();
     }
