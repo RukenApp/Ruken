@@ -67,7 +67,11 @@ test("sends a wallet's address, and keeps the card when it's a wrong one", async
   const sent = await sends(page, "way", { status: 409, json: { says: "That isn't a wallet address. Copy it again." } });
   await open(page, "CashOut another wallet");
   const card = page.getByRole("dialog");
-  await expect(card).toContainText("A cash-out that hasn't gone out yet won't go once this changes.");
+  await expect(card).toContainText("A cash-out still waits to go to the old one. It won't go once this changes.");
+  // One that goes to the bank isn't ended by another wallet.
+  await card.getByRole("radio", { name: "A bank" }).click();
+  await expect(card).not.toContainText("A cash-out still waits");
+  await card.getByRole("radio", { name: "A USDC wallet" }).click();
   await card.getByRole("button", { name: "Ask for a second yes" }).click();
   await expect(card).toContainText("That isn't a wallet address. Copy it again.");
   expect(sent).toEqual([{ kind: "usdc", address: "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed", code: "123456", alone: false }]);

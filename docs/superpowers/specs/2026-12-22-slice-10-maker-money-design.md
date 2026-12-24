@@ -435,9 +435,9 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **An answer about another payout stops every cash-out**, for whichever payout it came, until a later search explains it. The page says to write to Coinflow.
 - **A cash-out goes last in the hour**, after everyone's pay, so it never holds that up. Whatever ends the hour early leaves the cash-out for the next one.
 - **When less is ready at the yes, or the owner chose another place, the yes says so and the ask is taken back.** When that comes out only at the send, the payout is `left_out` and the page says why.
-- **There is no Stop.** Between the yes and the send, turning payouts off holds it, and the owner ends it by changing where it goes. Once it is sent nobody can call it back.
+- **There is no Stop.** Between the yes and the send, turning payouts off holds it, and the owner ends it by saving a new place of the same kind, or by keeping more back. Once it is sent nobody can call it back.
 - **Coinflow's fee for it is a cost of the month it is sent in.** The page has no estimate, because nobody knows the fee before it is sent.
-- **Ruken's bank is the one that Coinflow has for Ruken itself**, under the name `ruken`, and no form of ours asks for it. A wallet is typed, and has to pass its own checksum. The two stand beside each other, and a cash-out names one of them.
+- **Ruken's bank is the one that Coinflow has for Ruken itself**, under the name `ruken`, and no form of ours asks for it. A wallet is typed, and has to pass its own checksum. The two stand beside each other, and a cash-out names one of them. A new one of a kind ends only a cash-out that waits to go to the old one of that kind.
 - **A new place takes the owner's numbers once and a second person's yes.** That person reads the whole address. It is in the ask and in `RukenWay` and nowhere else: no page after that, no line of the Record, no log and no error has it.
 - **What is kept back is changed by the owner alone, with one press.** It can only change how much of Ruken's own money is ready. With nothing saved, nothing is kept back.
 - **Where the money goes and what is kept back are on the Cash out page**, and not in the Owner room as `#rcash` says.

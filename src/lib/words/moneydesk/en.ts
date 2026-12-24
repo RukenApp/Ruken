@@ -63,7 +63,7 @@ export const words = {
       cash_out: { ask: (who: string, amount: string) => `${who}: cash out ${amount} for Ruken?`, sure: (amount: string) => `Cash out ${amount} for Ruken?`, yes: "Yes, send it", no: "No, don't send it",
         does: "It comes out of Ruken's own share. What makers are owed can't be touched." },
       way: { ask: (who: string) => `${who}: change where Ruken's money goes?`, yes: "Yes, that's Ruken's", no: "No, don't change it",
-        does: "Every cash-out from then on goes there. One that hasn't gone out yet doesn't go at all." },
+        does: "It takes the place of the old bank, or the old wallet. A cash-out that still waits to go to the old one won't go." },
       payouts: { ask: (who: string) => `${who}: turn payouts back on?`, yes: "Yes, turn it on", no: "No, keep it off", does: runsAgain },
     },
   },
@@ -295,7 +295,7 @@ export const words = {
     returned: "It came back, so it can be cashed out again.", notEnough: `Less was ready when it was time to send it. ${nothingMoved}`, left: `The owner changed where Ruken's money goes before it was sent. ${nothingMoved}`,
     where: { title: "Where Ruken's money goes", only: "Only the owner can change where Ruken's money goes.", none: "The owner hasn't added a bank or wallet for Ruken yet.", change: "Change it", bank: "A bank", wallet: "A USDC wallet", address: "Ruken's USDC wallet address", twice: "Check it twice. Money sent to a wrong address can't come back.", yes: "Yes, that's Ruken's", saved: `Saved. ${recorded}`,
       bankLine: "It goes to the bank you gave Coinflow for Ruken.", noBank: "Coinflow has no bank for Ruken that's ready. Add it at Coinflow first.", wrong: "That isn't a wallet address. Copy it again.", asked: "Asked. Nothing changes until a second person says yes.",
-      moved: "The owner changed where Ruken's money goes. Look at it again.", ends: "A cash-out that hasn't gone out yet won't go once this changes.", why: "Where Ruken's money goes." },
+      moved: "The owner changed where Ruken's money goes. Look at it again.", ends: "A cash-out still waits to go to the old one. It won't go once this changes.", why: "Where Ruken's money goes." },
     keep: { title: "What Ruken keeps back", costs: "For running costs, in US dollars", back: "For refunds and disputes, in US dollars", save: "Save", saved: `Saved. ${recorded}`, wrong: "Type an amount of money, like 600. It can be 0." },
   },
   questions: {

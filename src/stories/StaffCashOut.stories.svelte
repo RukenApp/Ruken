@@ -37,7 +37,7 @@
 <Story asChild name="CashOut nowhere to go"><CashOut {onback} {onagain} view={cash({ owner: true, places: [] })} /></Story>
 <Story asChild name="CashOut nobody can explain it"><CashOut {onback} {onagain} view={cash({ before: [past("gone")], lost: [{ id: "payout", own: true, name: "Ruken", cents: 500_000, since: "2026-12-08T17:00:00Z", state: "asking-coinflow", reason: null, can: ["arrived", "not_sent", "came_back"], alone: false, ask: null, search: "none", held: null }] })} /></Story>
 <Story asChild name="CashOut picking a place"><CashOut {onback} {onagain} view={cash({ owner: true })} sample={{ asking: "way" }} /></Story>
-<Story asChild name="CashOut another wallet"><CashOut {onback} {onagain} view={cash({ owner: true, before: [past("next")] })} sample={{ ...moves, code: "123456" }} /></Story>
+<Story asChild name="CashOut another wallet"><CashOut {onback} {onagain} view={cash({ owner: true, places: [bank, wallet], before: [past("next", { way: wallet })] })} sample={{ ...moves, code: "123456" }} /></Story>
 <Story asChild name="CashOut a wrong address"><CashOut {onback} {onagain} view={cash({ owner: true })} sample={{ ...moves, address: "0x5aAe", says: "That isn't a wallet address. Copy it again.", of: "way" }} /></Story>
 <Story asChild name="CashOut a new place asked"><CashOut {onback} {onagain} view={cash({ owner: true, ways: [place("own")] })} /></Story>
 <Story asChild name="CashOut a new place waits for your yes"><CashOut {onback} {onagain} view={cash({ ways: [place("second"), place("second", { id: "other", way: bank, address: null })] })} /></Story>

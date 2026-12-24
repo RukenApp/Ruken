@@ -38,6 +38,8 @@
   let costs = $derived(typedOf(shown.sum.costs)), back = $derived(typedOf(shown.sum.back));
 
   const newest = $derived(shown.before[0]), waits = $derived(!!shown.ask || newest?.state === "next"), going = $derived(waits || newest?.state === "gone");
+  /** Another bank or wallet ends a cash-out that waits to go to the one before it, and none that goes to the other kind. */
+  const ends = $derived(waits && (shown.ask ?? newest)?.way?.kind === kind);
   /** Where it would go. With one place left there is nothing to pick. */
   const place = $derived(shown.places.find(({ id }) => id === to) ?? (shown.places.length === 1 ? shown.places[0] : undefined));
   const sum = $derived([{ id: "kept", name: w.kept, cents: shown.sum.kept }, ...([["lost", w.lost], ["drawn", w.drawn], ["costs", w.costs], ["back", w.back], ["less", w.under]] as const).map(([id, name]) => ({ id, name, cents: -shown.sum[id] })).filter(({ cents }) => cents)]);
@@ -216,7 +218,7 @@
       <ChoiceList label={w.where.title} choices={kinds} bind:value={() => kind, value => { kind = value; says = ""; }} />
       {#if kind === "usdc"}<TextField label={w.where.address} hint={w.where.twice} autocomplete="off" bind:value={address} oninput={() => says = ""} />{/if}
     </div>
-    {#if waits}<p>{w.where.ends}</p>{/if}
+    {#if ends}<p>{w.where.ends}</p>{/if}
     {@render numbers("way")}
     {#snippet actions()}{@render buttons("way", w.where.yes, !kind)}{/snippet}
   </Card>
