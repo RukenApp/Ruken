@@ -133,7 +133,6 @@ export const words = {
     asked: (names: string) => `Asked · waiting for ${names}`, oldStay,
     // An ask that waits for the reader. It's the first row on Money.
     wants: (name: string) => `${name} wants to change shares`, wantsLine: "Everyone has to say yes", look: "Look at it",
-    tookBack: "Ask taken back. Old shares stay.",
     edit: {
       title: "Change shares", line: (studio: string) => `Who gets what from ${studio}'s money. ${starts}`,
       now: (percent: string) => `now ${percent}`, share: (name: string) => `${name}'s share, in percent`,
@@ -144,26 +143,30 @@ export const words = {
     },
     waiting: {
       title: "Waiting for everyone", yes: "Yes", none: "Waiting", no: "Said no",
-      refused: (name: string) => `${name} said no, so the old shares stay. Talk to ${name}, then ask again.`, back: "Take it back", again: "Ask again",
+      refused: (name: string) => `${name} said no, so the old shares stay. Talk to ${name}, then ask again.`, back: "Take it back", again: "Ask again", againLine: "If you ask again, everyone else has to answer again.",
     },
     wrong: {
       whole: "Use whole numbers from 1 to 100.", nobody: "You can't add that person. Check the address.", twice: "They're already on the list.",
       full: (most: number) => `Up to ${most} people can share a studio's money.`, same: "These are the shares now. Change one first.",
       open: "An ask is already waiting. Take it back first.", many: "You've changed shares a lot this hour. Wait a little, then try again.",
-      over: "This ask is over, so your answer can't change.",
+      over: "This ask is over, so your answer can't change.", changed: "Someone just changed their answer. Look again before you ask again.",
     },
   },
   // One ask, as each person in it reads it. Some have never made a game. `today` shows while nobody can be paid.
   answer: {
-    title: (name: string) => `${name} wants to change shares`, line: (studio: string) => `${studio}'s money. ${starts} Until then, nothing changes.`,
+    title: (name: string) => `${name} wants to change shares`, line: (studio: string) => `This changes who gets a share of ${studio}'s money. The new shares start the month after everyone says yes. Until then, nothing changes.`,
     what: (studio: string) => `${studio} makes games on Ruken. A share is your part of the money those games make.`,
+    // The names of the list, and how a row is read out. Once the new shares count, or newer ones do, the first of the two isn't "now".
+    list: "Shares now and after", listPast: "Shares before and after",
     from: (before: string, after: string) => `${before} → ${after}`, same: (percent: string) => `${percent}, the same`,
+    fromSaid: (before: string, after: string) => `now ${before}, then ${after}`, fromSaidPast: (before: string, after: string) => `before ${before}, then ${after}`,
     today: nobodyPays, lose: "You won't have a share any more.", public: "People can see your share on this studio's money page.",
     yes: "Yes, that's fine", no: "No, keep it as it is", sending: "Sending", failed: didntSend,
     saidYes: (names: string) => `You said yes. Waiting for ${names}.`, saidNo: (name: string) => `You said no. The old shares stay, and ${name} sees your answer.`,
     change: "Change my answer", agreed: (day: string) => `Everyone said yes. These shares start on ${day}.`,
-    // Also when someone in it closed their account, so it names nobody.
-    gone: "This ask was taken back. The shares stay as they are.",
+    replaced: "Newer shares took the place of these.",
+    // For everyone in it, whoever took it back. It also ends when someone in it closes their account, and then their share can change.
+    gone: "This ask is over. It changed nothing.",
   },
   // How you're paid. None of it shows while nobody can be paid.
   ways: {

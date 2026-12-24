@@ -11,7 +11,7 @@ export function texts<K extends string>(fields: Fields, ...names: K[]) {
 }
 
 /** While nobody can be paid, this is like any address that doesn't exist, whoever asks. */
-export async function press<T>(request: Request, { root, viewer }: App.Locals, read: (fields: Fields) => T | null,
+export async function press<T>(request: Request, { root, viewer, held }: App.Locals, read: (fields: Fields) => T | null,
   work: (ways: ReturnType<typeof payWays>, who: Payer, said: T) => Promise<{ outcome: string }>) {
   const response = await answer();
   response.headers.set("cache-control", "private, no-store");
@@ -19,7 +19,7 @@ export async function press<T>(request: Request, { root, viewer }: App.Locals, r
 
   async function answer() {
     if (!moneyOn(root)) return empty(404);
-    if (!viewer) return empty(401);
+    if (!viewer) return empty(held ? 403 : 401);
     const fields = await fieldsOf(request);
     if (fields instanceof Response) return fields;
     const said = read(fields);

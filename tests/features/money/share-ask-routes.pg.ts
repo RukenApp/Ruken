@@ -35,11 +35,15 @@ const locals = (userId: string | null, production: boolean) => ({ viewer: userId
 const open = (ask: string, userId: string | null, production = true) => asRequest<unknown>(db, () => Promise.resolve()
   .then(() => load({ url: new URL("/studio/money/shares/" + ask, origin), request: new Request(origin), params: { ask }, setHeaders: () => {}, locals: locals(userId, production) } as never))
   .catch((thrown: { status?: number; location?: string }) => thrown.location ?? thrown.status));
-async function press(ask: string, userId: string, answer: string) {
+async function press(ask: string, userId: string, answer: string, seen = ["yes", "no"]) {
   const url = new URL("/api/money/shares/" + ask, origin);
-  const request = new Request(url, { method: "PUT", headers: { origin, "content-type": "application/json" }, body: JSON.stringify({ answer }) });
+  const request = new Request(url, { method: "PUT", headers: { origin, "content-type": "application/json" }, body: JSON.stringify({ answer, ...(answer === "again" && { seen }) }) });
   const response = await asRequest(db, () => Promise.resolve(PUT({ request, url, params: { ask }, locals: locals(userId, true) } as never)));
-  return response.ok ? (await response.json() as { outcome: string }).outcome : response.status;
+  if (!response.ok) return response.status;
+  const said = await response.json() as { outcome: string; ask: { id: string } };
+  // Every answer brings the ask as it is now, so the page never has to load again.
+  if (said.outcome !== "many") expect(said.ask).toMatchObject({ id: ask });
+  return said.outcome;
 }
 
 it("has no page and takes no answer while nobody has asked, whoever comes", async () => {
@@ -66,6 +70,14 @@ it("takes one person's answers from two devices, and none once everyone said yes
   expect([await press(id, other, "yes"), await press(id, other, "no"), await press(id, studio, "take_back")]).toEqual(["agreed", "over", "over"]);
   expect(await db.splitVersion.count({ where: { askId: id } })).toBe(1);
   expect(await open(id, other)).toMatchObject({ ask: { state: "agreed", people: [{ had: 100, percent: 60 }, { had: 0, percent: 40 }] }, begun: false });
+});
+
+it("doesn't wipe an answer that whoever asks again never saw", async () => {
+  const { id, studio, other } = await asked();
+  expect([await press(id, other, "no"), await press(id, studio, "again", ["yes", "waiting"])]).toEqual(["open", "changed"]);
+  expect(await open(id, studio)).toMatchObject({ ask: { state: "open", people: [{ says: "yes" }, { says: "no" }] } });
+  expect(await press(id, studio, "again", ["yes", "no"])).toBe("open");
+  expect(await open(id, studio)).toMatchObject({ ask: { people: [{ says: "yes" }, { says: "waiting" }] } });
 });
 
 it("says of an ask from long ago that its shares count", async () => {

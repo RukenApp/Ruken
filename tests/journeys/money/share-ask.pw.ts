@@ -43,14 +43,14 @@ test("someone says no, is asked again, and says yes on another device", async ({
       await isAt(one, "mine-to-answer");
     }
     await expect(phone.getByRole("heading", { level: 1 })).toHaveText("Pixel Fern wants to change shares");
-    await expect(phone.locator("[data-people] li")).toHaveText(["Pixel Fern100% → 60%", "You (Leo)0% → 40%"]);
+    await expect(phone.locator("[data-people] li")).toHaveText(["Pixel Fern100% → 60%now 100%, then 60%", "You (Leo)0% → 40%now 0%, then 40%"]);
     await checkPage(phone);
     await button(phone, "No, keep it as it is").click();
     await isAt(phone, "no");
     await checkPage(phone);
 
     await openApp(asker, path);
-    await expect(asker.locator("[data-waiting]")).toContainText("Leo said no, so the old shares stay. Talk to Leo, then ask again.");
+    await expect(asker.getByRole("status")).toHaveText("Leo said no, so the old shares stay. Talk to Leo, then ask again.");
     await checkPage(asker);
     await button(asker, "Ask again").click();
     await expect(asker.locator("[data-waiting] li")).toHaveText(["You (Pixel Fern)Yes", "LeoWaiting"]);
@@ -86,7 +86,7 @@ test("an ask that is taken back is gone for the person who was asked", async ({ 
     await checkPage(asker);
     await button(asked, "Yes, that's fine").click();
     await isAt(asked, "taken-back");
-    await expect(asked.getByRole("status")).toHaveText("This ask was taken back. The shares stay as they are.");
+    await expect(asked.getByRole("status")).toHaveText("This ask is over. It changed nothing.");
     await checkPage(asked);
     expect((await asked.goto(path))?.status()).toBe(404);
     expect(await db.shareAsk.findUnique({ where: { id }, include: { parts: true, split: true } })).toMatchObject({ state: "taken_back", parts: [], split: null });

@@ -4,11 +4,11 @@
   import { ShareAskPage } from "../features/studio/studio.browser.ts";
 
   const { Story } = defineMeta({ title: "Studio/An ask for shares" });
-  const page = { visit: () => undefined, reload: async () => undefined };
+  const page = { visit: () => undefined };
   const one = (name: string | null, had: number, percent: number, says: AskedSharer["says"], who: "you" | "asker" | "both" | "" = ""): AskedSharer =>
     ({ name, had, percent, says, you: who === "you" || who === "both", asker: who === "asker" || who === "both" });
   const mia = one("Pixel Fern", 60, 50, "yes", "asker"), sam = one("Sam", 0, 10, "waiting");
-  const ask: ShareAskView = { id: "a".repeat(24), state: "open", asker: "Pixel Fern", yours: false, from: toMonth("2027-02"), people: [mia, one("Leo", 40, 40, "waiting", "you"), sam] };
+  const ask: ShareAskView = { id: "a".repeat(24), state: "open", asker: "Pixel Fern", yours: false, replaced: false, from: toMonth("2027-02"), people: [mia, one("Leo", 40, 40, "waiting", "you"), sam] };
   const answered = (says: "yes" | "no") => ({ ...ask, people: [mia, one("Leo", 40, 40, says, "you"), sam] });
   const loses = { ...ask, people: [one("Pixel Fern", 60, 90, "yes", "asker"), sam, one("Leo", 40, 0, "waiting", "you")] };
   const agreed = { ...ask, state: "agreed" as const, people: [mia, one("Leo", 40, 40, "yes", "you"), one("Sam", 0, 10, "yes")] };
@@ -28,6 +28,8 @@
 <Story asChild name="changing an answer"><ShareAskPage {...page} ask={answered("yes")} sample={{ changing: true }} /></Story>
 <Story asChild name="everyone said yes"><ShareAskPage {...page} ask={agreed} /></Story>
 <Story asChild name="everyone said yes long ago"><ShareAskPage {...page} ask={{ ...agreed, asker: null, people: agreed.people.map(person => person.asker ? { ...person, name: null } : person) }} begun /></Story>
+<Story asChild name="newer shares took their place"><ShareAskPage {...page} ask={{ ...agreed, replaced: true }} /></Story>
+<Story asChild name="two people with one name"><ShareAskPage {...page} ask={{ ...mine("no"), people: [one("Pixel Fern", 60, 50, "yes", "both"), one("Sam · @sam", 40, 40, "no"), one("Sam · @sam-draws", 0, 10, "waiting")] }} /></Story>
 <Story asChild name="an answer that came too late"><ShareAskPage {...page} ask={agreed} sample={{ pressed: "no", outcome: "over" }} /></Story>
 <Story asChild name="taken back"><ShareAskPage {...page} {ask} sample={{ pressed: "yes", outcome: "missing" }} /></Story>
 <Story asChild name="a yes that didn't send"><ShareAskPage {...page} {ask} sample={{ pressed: "yes", outcome: "offline" }} /></Story>
@@ -37,6 +39,7 @@
 <Story asChild name="you asked"><ShareAskPage {...page} ask={mine("waiting")} /></Story>
 <Story asChild name="you asked, and someone said no"><ShareAskPage {...page} ask={mine("no", "yes")} /></Story>
 <Story asChild name="you asked, and two said no"><ShareAskPage {...page} ask={mine("no", "no")} /></Story>
+<Story asChild name="you asked again, and someone had changed their answer"><ShareAskPage {...page} ask={mine("no", "yes")} sample={{ pressed: "again", outcome: "changed" }} /></Story>
 <Story asChild name="you asked, and it didn't send"><ShareAskPage {...page} ask={mine("waiting")} sample={{ pressed: "take_back", outcome: "offline" }} /></Story>
 <Story asChild name="you asked, and everyone said yes"><ShareAskPage {...page} ask={{ ...mine("yes", "yes"), state: "agreed" }} /></Story>
 <Story asChild name="you took it back"><ShareAskPage {...page} ask={{ ...ask, yours: true, state: "taken_back", people: [] }} /></Story>

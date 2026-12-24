@@ -25,10 +25,10 @@ const COMMANDS: [name: string, handler: Handler, good: object, wrong: object[]][
   ["tax", openTax, { where: "us", proof: "" }, [{ proof: "" }, { where: "Canada", proof: "" }, { where: "us", proof: "", back: "https://other.invalid" }]],
 ];
 
-function event({ path = "/api/money/press", from = origin, production = false, who = viewer as typeof viewer | null, method = "POST", body = "{}", type = "application/json" }) {
+function event({ path = "/api/money/press", from = origin, production = false, who = viewer as typeof viewer | null, held = null as object | null, method = "POST", body = "{}", type = "application/json" }) {
   const url = new URL(path, origin), texts = () => { throw new Error("A text was sent"); };
   const request = new Request(url, method === "GET" ? {} : { method, headers: { origin: from, "content-type": type }, body });
-  return { request, url, params: {}, setHeaders: () => {}, getClientAddress: () => "192.0.2.1", locals: { viewer: who, root: { auth: { production }, texter: { send: texts, sendCode: texts } } } } as never;
+  return { request, url, params: {}, setHeaders: () => {}, getClientAddress: () => "192.0.2.1", locals: { viewer: who, held, root: { auth: { production }, texter: { send: texts, sendCode: texts } } } } as never;
 }
 async function press(handler: Handler, how: Parameters<typeof event>[0]) {
   const response = await handler(event(how)) as Response;
@@ -43,6 +43,8 @@ it.each(COMMANDS)("checks the origin, that anyone can be paid, who asks and what
   // Nobody can be paid in production, and its answer is the same to everyone and to every body.
   for (const who of [null, viewer]) for (const sent of [body, "{"]) expect((await press(handler, { production: true, who, body: sent })).status).toBe(404);
   expect((await press(handler, { who: null, body })).status).toBe(401);
+  // Someone on hold is signed in, so they aren't told to sign in.
+  expect((await press(handler, { who: null, held: viewer, body })).status).toBe(403);
   expect((await press(handler, { type: "text/plain", body })).status).toBe(415);
   expect((await press(handler, { body: JSON.stringify({ ...good, more: "x".repeat(9000) }) })).status).toBe(413);
   for (const sent of ["{", "[]", "{}", JSON.stringify({ ...good, more: 1 }), ...wrong.map(one => JSON.stringify(one))]) expect((await press(handler, { body: sent })).status, sent).toBe(400);

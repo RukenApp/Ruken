@@ -1,6 +1,6 @@
 import type { MoneyWords } from "../../../lib/words/money/index.ts";
 import { localeOf } from "../../../lib/words/format.ts";
-import type { PayPage } from "../../money/money.browser.ts";
+import type { PayPage, ShareAskView } from "../../money/money.browser.ts";
 
 /** What a press about someone's money was answered. `offline` never got there, `gone` is someone who is signed out by now, and `missing` isn't there for them. */
 export interface Said {
@@ -12,6 +12,8 @@ export interface Said {
   url?: string;
   /** The bank or the wallet that was saved, or that wasn't, and the first payday that uses it. */
   kind?: "bank" | "usdc"; last4?: string; way?: string; from?: string;
+  /** The ask for shares, as it is after the press. */
+  ask?: ShareAskView;
 }
 
 /** Where these pages go back to: Studio, until F1 has made Money. */
@@ -25,6 +27,11 @@ export async function ask(method: "POST" | "PUT", path: string, body: object): P
     response = await fetch("/api/money/" + path, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   } catch {
     return { outcome: "offline" };
+  }
+  // Their account went on hold while the page was open. Its own page says so, and this one stays busy until that has come.
+  if (response.status === 403) {
+    location.assign("/held");
+    return new Promise(() => {});
   }
   if (!response.ok) return { outcome: response.status === 401 ? "gone" : response.status === 404 ? "missing" : "failed" };
   return response.json().catch(() => ({ outcome: "failed" }));

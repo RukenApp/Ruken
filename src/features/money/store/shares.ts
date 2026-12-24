@@ -5,7 +5,7 @@ import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
 import { heldAt, isAdultOn } from "../../accounts/accounts.ts";
 import { monthOf, toMonth, type Month } from "../calendar.ts";
 import {
-  bySize, heard, SHARE_CHANGES, typedHandle, type AskProblem, type ShareAskNow, type ShareAskView, type Sharer, type ShareReply, type WantedShare,
+  bySize, heard, SHARE_CHANGES, typedHandle, type AskedSharer, type AskProblem, type ShareAskNow, type ShareAskView, type Sharer, type ShareReply, type WantedShare,
 } from "../shares.ts";
 import { allAgreed, askFor, MOST_PEOPLE, sharesFor, splitStarts, type Share } from "../split.ts";
 import { inLedger } from "./ledger.ts";
@@ -79,8 +79,11 @@ export function askForShares(makerUserId: string, wanted: readonly WantedShare[]
   });
 }
 
-/** What someone in an ask presses. Two presses take turns on the ask's row, so the last yes is always seen as the last. */
-export async function answerShares(askId: string, userId: string, reply: ShareReply, clock: Clock = systemClock): Promise<ShareAskNow> {
+/**
+ * What someone in an ask presses. Two presses take turns on the ask's row, so the last yes is always seen as the last. `seen` is what
+ * the asker saw everyone say: asking again wipes every answer, so it doesn't wipe one that they never saw.
+ */
+export async function answerShares(askId: string, userId: string, reply: ShareReply, clock: Clock = systemClock, seen?: readonly AskedSharer["says"][]): Promise<ShareAskNow> {
   // A stranger never waits for the row, or makes anyone else wait.
   if (!await prisma().shareAsk.count({ where: { id: askId, OR: [{ studioUserId: userId }, { parts: { some: { userId } } }] } })) return "missing";
   return prisma().$transaction(async tx => {
@@ -99,6 +102,7 @@ export async function answerShares(askId: string, userId: string, reply: ShareRe
         await tx.shareAsk.update({ where: { id: askId }, data: { state: "taken_back", endedAt: now } });
         return "taken_back";
       }
+      if (seen && seen.join() !== parts.toSorted(bySize).map(({ answer }) => heard(answer, true)).join()) return "changed";
       await tx.sharePart.updateMany({ where: { askId, userId: { not: userId } }, data: { answer: null, answeredAt: null } });
       await tx.sharePart.updateMany({ where: { askId, userId }, data: { answer: "yes", answeredAt: now } });
       return "open";
@@ -122,6 +126,15 @@ type Named = Prisma.UserGetPayload<{ select: typeof named }>;
 const nameOf = (person?: Named) => person?.status !== "active" ? null : person.makerPage?.name || person.name;
 const peopleOf = async (ids: readonly string[]) =>
   new Map((await prisma().user.findMany({ where: { id: { in: [...ids] } }, select: named })).map(person => [person.id, person]));
+/** What a screen that shows all of these people calls each of them. Two with one name are told apart by their Ruken address. */
+function called(people: Iterable<Named>): Map<string, string | null> {
+  const all = [...new Map([...people].map(person => [person.id, person])).values()], plain = (person: Named) => nameOf(person)?.trim().toLowerCase();
+  const count = Map.groupBy(all, plain);
+  return new Map(all.map(person => {
+    const name = nameOf(person), handle = person.makerPage?.handle;
+    return [person.id, name && handle && count.get(plain(person))!.length > 1 ? `${name} · @${handle}` : name];
+  }));
+}
 
 /** Whether there is such an ask at all. It tells nothing else, so it can be asked for someone who is signed out. */
 export const isShareAsk = async (askId: string) => !!await prisma().shareAsk.count({ where: { id: askId } });
@@ -136,8 +149,11 @@ export async function shareAskFor(askId: string, viewerId: string, clock: Clock 
   const { studioUserId: maker, split } = ask, yours = maker === viewerId;
   const from = split ? toMonth(split.fromPeriod) : splitStarts(clock.epochMs());
   const had = new Map((await splitsOf([maker]))(maker, from, split?.at).map(({ userId, percent }) => [userId, percent]));
-  return { id: ask.id, state: ask.state, asker: nameOf(ask.studio), yours, from, people: ask.parts.toSorted(bySize).map(({ userId, percent, answer, user }) => ({
-    name: nameOf(user), you: userId === viewerId, asker: userId === maker, had: had.get(userId) ?? 0, percent, says: heard(answer, yours || userId === viewerId),
+  const month = monthOf(clock.epochMs()), names = called([ask.studio, ...ask.parts.map(({ user }) => user)]);
+  // Until the month a newer split starts in, these still count.
+  const replaced = !!split && !!await prisma().splitVersion.count({ where: { studioUserId: maker, at: { gt: split.at }, fromPeriod: { lte: from > month ? from : month } } });
+  return { id: ask.id, state: ask.state, asker: names.get(maker) ?? null, yours, replaced, from, people: ask.parts.toSorted(bySize).map(({ userId, percent, answer }) => ({
+    name: names.get(userId) ?? null, you: userId === viewerId, asker: userId === maker, had: had.get(userId) ?? 0, percent, says: heard(answer, yours || userId === viewerId),
   })) };
 }
 
@@ -152,14 +168,14 @@ export async function studioShares(makerUserId: string, viewerId: string, clock:
   const ask = await db.shareAsk.findFirst({ where: { studioUserId: makerUserId, state: "open", ...(!yours && { parts: { some: { userId: viewerId } } }) },
     select: { id: true, parts: { orderBy: { userId: "asc" }, select: { userId: true, answer: true } } } });
   const waits = ask?.parts.filter(({ answer }) => answer !== "yes").map(({ userId }) => userId) ?? [];
-  const people = await peopleOf([...now, ...later].map(({ userId }) => userId).concat(waits));
+  const people = await peopleOf([...now, ...later].map(({ userId }) => userId).concat(waits)), names = called(people.values());
   const shown = (shares: Share[]): (Sharer & { handle: string | null })[] => shares.toSorted(bySize).map(({ userId, percent }) => ({
-    name: nameOf(people.get(userId)), you: userId === viewerId, percent, handle: yours ? people.get(userId)?.makerPage?.handle ?? null : null,
+    name: names.get(userId) ?? null, you: userId === viewerId, percent, handle: yours ? people.get(userId)?.makerPage?.handle ?? null : null,
   }));
   const same = now.length === later.length && now.every(({ userId, percent }) => later.some(share => share.userId === userId && share.percent === percent));
   return {
     now: shown(now), coming: same ? null : { from: next, people: shown(later) },
-    ask: ask && { id: ask.id, waitsFor: waits.map(userId => ({ name: nameOf(people.get(userId)), you: userId === viewerId })) },
+    ask: ask && { id: ask.id, waitsFor: waits.map(userId => ({ name: names.get(userId) ?? null, you: userId === viewerId })) },
   };
 }
 
@@ -170,9 +186,10 @@ export async function sharedWith(userId: string, clock: Clock = systemClock) {
   const makers = ever.map(({ studioUserId }) => studioUserId), splits = await splitsOf(makers);
   const asks = await db.sharePart.findMany({ where: { userId, ask: { state: "open", studioUserId: { not: userId } } }, orderBy: { ask: { askedAt: "asc" } },
     select: { askId: true, answer: true, ask: { select: { studio: { select: named } } } } });
+  const names = called(asks.map(({ ask }) => ask.studio));
   return {
     studios: makers.filter(maker => [month, next].some(at => splits(maker, at).some(share => share.userId === userId))),
-    asks: asks.map(({ askId, answer, ask: { studio } }) => ({ id: askId, asker: nameOf(studio), answer })),
+    asks: asks.map(({ askId, answer, ask: { studio } }) => ({ id: askId, asker: names.get(studio.id) ?? null, answer })),
   };
 }
 
@@ -190,7 +207,6 @@ export async function publicSplit(makerUserId: string, viewerId: string | null, 
   const open = await db.user.findMany({ where: { id: { in: shares.map(({ userId }) => userId) }, status: "active", makerPage: { listed: true }, holds: { none: heldAt(now) },
     ...(viewerId !== null && { limitsGiven: { none: { otherId: viewerId, kind: "block" } }, limitsReceived: { none: { userId: viewerId, kind: "block" } } }),
   }, select: { ...named, adultOn: true } });
-  const names = new Map(open.filter(({ adultOn }) => isAdultOn(adultOn, clock)).map(person => [person.id, nameOf(person)]));
-  return shares.toSorted(bySize).map(({ userId, percent }) =>
-    ({ name: userId === makerUserId ? nameOf(maker) : names.get(userId) ?? null, maker: userId === makerUserId, percent }));
+  const names = called([maker, ...open.filter(({ adultOn }) => isAdultOn(adultOn, clock))]);
+  return shares.toSorted(bySize).map(({ userId, percent }) => ({ name: names.get(userId) ?? null, maker: userId === makerUserId, percent }));
 }

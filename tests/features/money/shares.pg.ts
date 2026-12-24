@@ -288,7 +288,7 @@ describe("what each person sees", () => {
     const id = await asked(studio, { [studio]: 50, [second]: 30, [third]: 20 });
     await says(id, third, "no");
     const heardBy = async (who: string) => (await see(id, who))!.people.map(({ says: said }) => said);
-    expect(await see(id, studio)).toEqual({ id, state: "open", asker: "Page of " + studio, yours: true, from: toMonth("2027-04"), people: [
+    expect(await see(id, studio)).toEqual({ id, state: "open", asker: "Page of " + studio, yours: true, replaced: false, from: toMonth("2027-04"), people: [
       { name: "Page of " + studio, you: true, asker: true, had: 100, percent: 50, says: "yes" },
       { name: "Page of " + second, you: false, asker: false, had: 0, percent: 30, says: "waiting" },
       { name: "Page of " + third, you: false, asker: false, had: 0, percent: 20, says: "no" },
@@ -306,6 +306,34 @@ describe("what each person sees", () => {
       const seen = await see(id, other, later);
       expect({ from: seen?.from, changes: seen?.people.map(({ had, percent }) => [had, percent]) } as unknown).toEqual({ from, changes });
     }
+  });
+
+  it("says that newer shares took the place of an ask, once they count and not before", async () => {
+    const studio = await maker(), other = await person(), april = new TestClock("2027-04-10T12:00:00Z");
+    const first = await agreed(studio, { [studio]: 60, [other]: 40 }), replaced = async (id: string, clock = noon()) => (await see(id, other, clock))?.replaced;
+    expect(await replaced(first)).toBe(false);
+    // Agreed in the same month, so the first ones never counted.
+    const second = await agreed(studio, { [studio]: 70, [other]: 30 }, new TestClock("2027-03-11T12:00:00Z"));
+    expect([await replaced(first), await replaced(second)]).toEqual([true, false]);
+    // Agreed in April for May, so until May the second ones count.
+    const third = await agreed(studio, { [studio]: 80, [other]: 20 }, april), may = new TestClock("2027-05-01T12:00:00Z");
+    expect([await replaced(second, april), await replaced(second, may), await replaced(third, may)]).toEqual([false, true, false]);
+  });
+
+  it("tells two people with one name apart by their address, and nobody else", async () => {
+    const studio = await maker({ out: true }), [one, two] = [await person(), await person()];
+    await db.makerPage.update({ where: { userId: one }, data: { name: "Sam" } });
+    await db.makerPage.update({ where: { userId: two }, data: { name: "sam" } });
+    const id = await asked(studio, { [studio]: 50, [one]: 30, [two]: 20 }), names = ["Page of " + studio, "Sam · @" + one, "sam · @" + two];
+    expect((await see(id, two))?.people.map(({ name }) => name)).toEqual(names);
+    const waits = (await asRequest(db, () => studioShares(studio, studio, noon())))?.ask?.waitsFor.map(({ name }) => name);
+    expect(waits).toEqual(names.slice(1));
+    for (const who of [one, two]) await says(id, who, "yes");
+    const open = async (who: string | null) => (await asRequest(db, () => publicSplit(studio, who, new TestClock("2027-04-10T12:00:00Z"))))?.map(({ name }) => name);
+    expect(await open(null)).toEqual(names);
+    // One whose name isn't shown can't be found out from the other's.
+    await db.makerPage.update({ where: { userId: two }, data: { listed: false } });
+    expect(await open(null)).toEqual(["Page of " + studio, "Sam", null]);
   });
 
   it("shows a studio's shares now and next to those in them, and addresses to the maker alone", async () => {
