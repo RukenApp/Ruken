@@ -40,7 +40,7 @@
         <ReviewCard compact name={row.name} face={row.photo ? "/media/" + row.photo : undefined}
           stars={row.stars} text={row.words ?? ""} when={date.format(row.madeAt)} maker={w.maker}
           answer={answer && !answer.hidden ? { who: answer.name, text: answer.words, when: date.format(answer.changedAt) } : undefined} />
-        {#if answer?.hidden}<p class="hint">{w.takenDown}</p>{/if}
+        {#if answer?.hidden}<p class="hint">{answer.hidden === "checking" ? words.common.checking : w.takenDown}</p>{/if}
         {#if editing === row.id}
           <TextArea label={w.label} bind:value={draft} most={1000} disabled={phase === "sending"} focusNow />
           {#if phase === "failed"}<p role="alert">{words.common.didntSave}</p>{/if}

@@ -4,6 +4,7 @@ import { validHandle } from "../../accounts/accounts.ts";
 import { empty, respond } from "../../actions/actions.ts";
 import { lockedFile, safetyRows, settleCases } from "../../childsafety/childsafety.ts";
 import { GameError } from "../../games/games.ts";
+import { reportWords, returnWords, wordsCase } from "../../looks/looks.ts";
 import { lockPicture, picturesUp, reportedPage, reportLocked, returnLocked } from "../../profiles/profiles.ts";
 import { namesOf } from "../../record/record.ts";
 import { may } from "../jobs.ts";
@@ -49,12 +50,12 @@ export async function openedCase(access: Access, id: string, files: Parameters<t
   const found = await safetyRows().open(id, pressOf(access));
   if (!found) throw new GameError("", 404);
   const there = (await namesOf([found.uploaderId]))(found.uploaderId) !== null;
-  return { ...found, now: systemClock.epochMs(), standing: there ? await standingOf(access, found.uploaderId) : null };
+  return { ...found, post: await wordsCase(id), now: systemClock.epochMs(), standing: there ? await standingOf(access, found.uploaderId) : null };
 }
 
 /**
- * Shows the picture, keeps the tip line's number, or answers that it isn't harm. That last one says whether their page was
- * shown as `gone`, because it decides what happens to the picture. A tab from before it was asked for is refused.
+ * Shows the picture or the words, keeps the tip line's number, or answers that it isn't harm. That last one says whether their
+ * page, or the post, was shown as `gone`, because it decides what happens. A tab from before it was asked for is refused.
  */
 export const answerCase: PressRun = async (access, { do: action, number, gone, ...rest }, { params, locals }) => {
   const id = params.id ?? "", { files } = locals.root, cases = safetyRows(), by = pressOf(access);
@@ -64,11 +65,12 @@ export const answerCase: PressRun = async (access, { do: action, number, gone, .
   if (action === "report" && !(typeof number === "string" && REPORT_NUMBER.test(number))) return empty(400);
   const limit = await cases.limit(access.userId);
   if (!limit.allowed) return respond({ limited: limit.retryAfterSeconds });
-  if (action === "report") return empty(STATUS[await reportLocked(id, number as string, by, files)]);
+  const isWords = action !== "show" && !!await wordsCase(id);
+  if (action === "report") return empty(STATUS[isWords ? await reportWords(id, number as string, by) : await reportLocked(id, number as string, by, files)]);
   if (action === "not-harm") {
-    const result = await returnLocked(id, gone as boolean, by, files);
+    const result = isWords ? await returnWords(id, gone as boolean, by) : await returnLocked(id, gone as boolean, by, files);
     if (result === "already") return Response.json({ result }, { status: 409 });
-    return result === "back" || result === "kept" ? Response.json({ result }) : empty(STATUS[result]);
+    return result === "changed" || result === "gone" || result === "off" ? empty(STATUS[result]) : Response.json({ result });
   }
   const places = await cases.show(id, by);
   if (typeof places === "string") return empty(STATUS[places]);

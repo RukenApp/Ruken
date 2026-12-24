@@ -77,6 +77,12 @@ export async function lockWords(tx: Tx, post: {
     ...aiCallId && { aiCallId }, detail: { case: id } });
 }
 
+/** The post that a case about words is about, and when it was locked. Null for a case about a picture. */
+export async function lockedPost(caseId: string, db: Tx = prisma()) {
+  const found = await db.childSafetyCase.findUnique({ where: { id: caseId }, select: { kind: true, key: true, subjectId: true, lockedAt: true } });
+  return found?.kind === "words" ? { kind: found.key.split("/")[1]!, id: found.subjectId, lockedAt: found.lockedAt } : null;
+}
+
 /** Whether the Owner said of a copy of this post's words, one whose name ends so, that it isn't harm. A case keeps that name for good. */
 export const wasNotHarm = async (post: { kind: string; id: string }, ending: string, db = prisma()) =>
   await db.childSafetyCase.count({ where: { key: wordsKey(post), lockedKey: { endsWith: ending }, notHarmAt: { not: null } } }) > 0;
@@ -123,6 +129,19 @@ export const startReturn = (id: string, by: Decider, db = prisma()) => db.$trans
   return true;
 });
 
+/** A case that waits for an answer, held. Null once it has one. `already` is one whose file or post another case reported. */
+async function unanswered(tx: Tx, id: string) {
+  const found = await hold(tx, id);
+  if (!found || found.reportedAt || found.notHarmAt) return null;
+  return await tx.childSafetyCase.count({ where: { key: found.key, reportedAt: { not: null } } }) ? "already" : found;
+}
+/** Keeps that it isn't harm, and whether it went back where it was. */
+async function keepNotHarm(tx: Tx, id: string, press: Press, at: Date, back: boolean) {
+  await tx.childSafetyCase.update({ where: { id },
+    data: { notHarmAt: at, notHarmById: press.actorId, clearsAt: new Date(at.getTime() + CLEARS_AFTER_MS), settledAt: at } });
+  await appendRecord(tx, { ...line(press, at, "child_safety.not_harm", id), detail: { back } });
+}
+
 /**
  * Answers that it isn't harm, while nothing is reported. The locked copy is there, whole, before this answers, because a report
  * can still need it, and so is the file at its old key when there is somewhere to put it back. Nothing is cleared and the locked
@@ -130,29 +149,37 @@ export const startReturn = (id: string, by: Decider, db = prisma()) => db.$trans
  * which has to come first once more. `already` is a file that another case reported, which never goes back.
  */
 export async function closeCase(tx: Tx, id: string, files: FileStore, press: Press, at: Date, back: boolean) {
-  const found = await hold(tx, id);
-  if (!found || found.reportedAt || found.notHarmAt) return null;
-  if (await tx.childSafetyCase.count({ where: { key: found.key, reportedAt: { not: null } } })) return "already";
+  const found = await unanswered(tx, id);
+  if (!found || found === "already") return found;
   if (back && found.settledAt) return "again";
   if (back) {
     await keepLocked(files, found, stillHeld(tx));
     await bringBack(files, found, stillHeld(tx));
   } else await quarantine(files, found, stillHeld(tx));
-  await tx.childSafetyCase.update({ where: { id },
-    data: { notHarmAt: at, notHarmById: press.actorId, clearsAt: new Date(at.getTime() + CLEARS_AFTER_MS), settledAt: at } });
-  await appendRecord(tx, { ...line(press, at, "child_safety.not_harm", id), detail: { back } });
+  await keepNotHarm(tx, id, press, at, back);
   return found;
 }
 
 /**
- * Keeps the tip line's number, once. A wrong call can still get one until it is cleared. Then the case stands again, its file
- * has to move again, and nothing of it is ever cleared. Who called it a mistake stays in the record.
+ * The same for what somebody wrote. No file moves: the words never left the post, so `back` is only whether it shows again, and
+ * the locked copy stays where it is until `clearCase` takes it.
+ */
+export async function closeWords(tx: Tx, id: string, press: Press, at: Date, back: boolean) {
+  const found = await unanswered(tx, id);
+  if (!found || found === "already") return found;
+  await keepNotHarm(tx, id, press, at, back);
+  return "done";
+}
+
+/**
+ * Keeps the tip line's number, once. A wrong call can still get one until it is cleared. Then the case stands again, a picture's
+ * file has to move again, and nothing of it is ever cleared. Who called it a mistake stays in the record.
  */
 export async function reportCase(tx: Tx, id: string, reportNumber: string, press: Press, at: Date) {
   const found = await hold(tx, id), late = !!found?.notHarmAt;
   if (!found || found.reportedAt || late && !(found.clearsAt && copied(found.facts))) return null;
   await tx.childSafetyCase.update({ where: { id }, data: { reportNumber, reportedAt: at, reportedById: press.actorId,
-    ...late && { notHarmAt: null, notHarmById: null, clearsAt: null, settledAt: null } } });
+    ...late && { notHarmAt: null, notHarmById: null, clearsAt: null, ...found.kind !== "words" && { settledAt: null } } } });
   await appendRecord(tx, { ...line(press, at, "child_safety.report", id), ...late && { detail: { late } } });
   return { ...found, late };
 }
@@ -168,7 +195,16 @@ export const settleCase = (id: string, files: FileStore, clock: Clock = systemCl
 }, MOVING);
 
 /** Holds a person's page as a lock does, before any case about them, so no picture of theirs is locked or decided meanwhile. */
-export const holdPage = (tx: Tx, userId: string) => tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
+export const holdPage = (tx: Tx, userId: string) => tx.$queryRaw<{ id: string }[]>`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
+/**
+ * The same for someone who may have no page, whose words can be locked all the same: then it holds their account, and after it a
+ * page made meanwhile.
+ */
+async function holdPerson(tx: Tx, userId: string) {
+  if ((await holdPage(tx, userId)).length) return;
+  await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+  await holdPage(tx, userId);
+}
 
 /**
  * Puts the file of a picture that went back where it belongs when it isn't there. A lock that lost its database while the store
@@ -190,8 +226,9 @@ export const mendReturn = (id: string, files: FileStore, db = prisma()) => db.$t
 
 /**
  * Clears what a wrong call copied about the person once its 7 days are over, by the database's clock, and then deletes its locked
- * copy. It waits while any other case about the same person or the same file is open or reported. Their page is held first, and
- * then their cases, so none is opened or reported meanwhile: a case that isn't committed yet can't be seen, only waited for.
+ * copy. It waits while any other case about the same person or the same file is open or reported. Their page is held first, or
+ * their account when they have none, and then their cases, so none is opened or reported meanwhile: a case that isn't committed
+ * yet can't be seen, only waited for.
  *
  * The file goes after the commit, so a case that can still be reported always has it. `settledAt` is empty from that commit until
  * the file is gone, and doing this again finishes one that stopped between.
@@ -200,7 +237,7 @@ export async function clearCase(id: string, files: FileStore, clock: Clock = sys
   const lockedKey = await db.$transaction(async tx => {
     const about = await tx.childSafetyCase.findUnique({ where: { id }, select: { uploaderId: true, key: true } });
     if (!about) return null;
-    await holdPage(tx, about.uploaderId);
+    await holdPerson(tx, about.uploaderId);
     const times = await tx.$queryRaw<{ id: string; due: boolean | null }[]>`
       SELECT id, "clearsAt" <= now() AS due FROM "ChildSafetyCase" WHERE "uploaderId" = ${about.uploaderId} OR key = ${about.key} ORDER BY id FOR UPDATE`;
     const cases = await tx.childSafetyCase.findMany({ where: { OR: [{ uploaderId: about.uploaderId }, { key: about.key }] } });
@@ -291,7 +328,7 @@ export function safetyRows(clock: Clock = systemClock, db = prisma()) {
       return { ...shown(found), pageGone, clearsAt: found.clearsAt?.toISOString() ?? null, uploaderId: found.uploaderId,
         sentAt: found.sentAt?.toISOString() ?? null, wasUp: found.wasUp, facts: copied(found.facts),
         type: found.key.split(".").at(-1)!, moving: !found.settledAt, reportNumber: found.reportNumber,
-        lockedBy: nameOf(found.lockedById), reportedBy: nameOf(found.reportedById) };
+        byAi: found.lockedById === "ai", lockedBy: nameOf(found.lockedById), reportedBy: nameOf(found.reportedById) };
     },
     /** Writes down that the picture is about to be shown, and answers where it could be. `gone` once the case is a wrong call. */
     show: (id: string, by: Decider) => db.$transaction(async (tx): Promise<string[] | "gone" | "off"> => {

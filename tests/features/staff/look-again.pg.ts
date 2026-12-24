@@ -5,6 +5,7 @@ import { purgeDueAccounts } from "../../../src/features/accounts/deletion.ts";
 import { repository } from "../../../src/features/accounts/repository.ts";
 import { STRIKE_REASONS, type StrikeReason } from "../../../src/features/accounts/standing.ts";
 import { APPEAL_KINDS, type AppealKind } from "../../../src/features/actions/appeals.ts";
+import { lockWords } from "../../../src/features/childsafety/childsafety.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
 import { firstPeriod } from "../../../src/features/staff/repository.ts";
 import type { AccountView, LookView, RecordView } from "../../../src/features/staff/staff.browser.ts";
@@ -435,6 +436,18 @@ it("waits for a person first when only the AI hid a post", async () => {
   const { about, owner } = await thing("talk");
   await db.talk.update({ where: { id: about.id! }, data: { hiddenById: null } });
   expect([await state(owner, about), await ask(owner, about)]).toEqual([[404, ""], [404, ""]]);
+});
+
+it.each(["review", "answer", "talk", "reply"] as const)("shows nobody a %s that the Owner has a case about until they say it isn't harm, and its writer reads the same", async kind => {
+  const { about, owner, back, still } = await thing(kind), postId = about.id!;
+  await ask(owner, about);
+  const { id } = await lastAsk();
+  await db.$transaction(tx => lockWords(tx, { kind, id: postId, lockedKey: `locked/words/${kind}/${postId}/1.txt`, sentAt: new Date(), writerId: owner, aiCallId: null }, new Date()));
+  for (const who of ["ava", "sam", "theo"] as const) expect(await room(who), who).toEqual([]);
+  expect([await state(owner, about), await answer("sam", id), await back()]).toEqual(["asked", 409, still] as never);
+  await db.childSafetyCase.updateMany({ where: { subjectId: postId }, data: { notHarmAt: new Date(), notHarmById: staffer("ava") } });
+  expect(await room("sam")).toMatchObject([{ id, kind }]);
+  expect(await answer("sam", id)).toBe(200);
 });
 
 it("lets a post that is taken down a second time be asked about a second time", async () => {

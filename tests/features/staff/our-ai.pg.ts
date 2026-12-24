@@ -1,6 +1,7 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { afterAll, beforeAll, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
 import { GAMES, MAKERS, MEMBERS, REVIEWS, seed } from "../../../scripts/seed-preview.ts";
+import { lockWords } from "../../../src/features/childsafety/childsafety.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
 import type { OurAiView } from "../../../src/features/staff/rooms/ai.browser.ts";
 import { createFakeDecisions, createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
@@ -116,6 +117,16 @@ it("shows what each call was about as it is now, what the AI said, and where to 
   expect((await spot(about.sent)).thing).toMatchObject({ words: "Win a prize.\nWin coins.", changed: true });
   await db.makerPage.update({ where: { userId: pageUserId }, data: { oneLine: "Hello." } });
   expect((await spot(about.page)).thing).toMatchObject({ changed: true });
+});
+
+it("shows nothing of a post that the Owner has a case about, until they say it isn't harm", async () => {
+  const id = await call(), thing = async () => (await room()).spots.find(spot => spot.id === id)!.thing;
+  const { userId: writerId, changedAt: sentAt } = await db.playerReview.findUniqueOrThrow({ where: { id: review } });
+  expect(await thing()).toMatchObject({ kind: "review" });
+  await db.$transaction(tx => lockWords(tx, { kind: "review", id: review, lockedKey: `locked/words/review/${review}/1.txt`, sentAt, writerId, aiCallId: null }, new Date()));
+  expect(await thing()).toBeNull();
+  await db.childSafetyCase.updateMany({ where: { subjectId: review }, data: { notHarmAt: new Date(), notHarmById: "job-owner" } });
+  expect(await thing()).toMatchObject({ kind: "review" });
 });
 
 it("keeps one answer for each call, with its line, and counts how often people disagreed", async () => {

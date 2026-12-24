@@ -6,7 +6,7 @@ import type { Looker } from "../../lib/server/looker.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { whole } from "../../lib/whole.ts";
 import { isAdultOn } from "../accounts/accounts.ts";
-import { decided, fingerprint, holdTold, ownOf, receipted, recordOutcomes, reportedSince, waitingSince, type Decider, type HiddenResult, type Player, type Refusal, type Result, type Whose } from "../actions/actions.ts";
+import { decided, fingerprint, hiddenAs, holdTold, ownOf, receipted, recordOutcomes, reportedSince, waitingSince, type Decider, type HiddenResult, type Player, type Refusal, type Result, type Whose } from "../actions/actions.ts";
 import { mayReadReports } from "../checks/checks.ts";
 import { wordsLocked } from "../childsafety/childsafety.ts";
 import { visibleAges } from "../games/games.ts";
@@ -298,26 +298,26 @@ async function reviewPage(viewer: Player | null, slug: string, page: ReviewPage,
     const rows = await tx.playerReview.findMany({ where: { gameId, ...active, OR: [
       { id: { in: selected }, hiddenAt: null }, ...(viewer ? [{ userId: viewer.userId }] : []),
     ] }, select: {
-      id: true, userId: true, user: author, hiddenAt: true, stars: true, words: true, ...dates, tellAFriend: true,
+      id: true, userId: true, user: author, hiddenAt: true, hiddenById: true, stars: true, words: true, ...dates, tellAFriend: true,
       showsPlayed: true, playedSeconds: true, fromPlaytest: true, yesCount: true, noCount: true,
       votes: { where: { userId: viewer?.userId ?? "", ...active }, select: { helpful: true } },
-      answer: { select: { userId: true, words: true, ...dates, hiddenAt: true, user: { select: { status: true, name: true } } } },
+      answer: { select: { userId: true, words: true, ...dates, hiddenAt: true, hiddenById: true, user: { select: { status: true, name: true } } } },
     } });
     return { rows, selected, groups, ids };
   }, { isolationLevel: "RepeatableRead" }).then(async snapshot => {
     if (!snapshot) return null;
     const { rows, selected, groups, ids } = snapshot;
     const shown = answerVisibility(reader);
-    const cards = await Promise.all(rows.map(async ({ user, userId, hiddenAt, votes, answer, playedSeconds, yesCount, noCount, ...row }) => {
-      const mine = viewer?.userId === userId;
-      return { ...row, mine, hidden: Boolean(hiddenAt), name: user.name,
+    const cards = await Promise.all(rows.map(async ({ user, userId, hiddenAt, hiddenById, words, votes, answer, playedSeconds, yesCount, noCount, ...row }) => {
+      const mine = viewer?.userId === userId, hidden = hiddenAs({ hiddenAt, hiddenById }), under = answer ? hiddenAs(answer) : false;
+      return { ...row, words: hidden === "checking" ? null : words, mine, hidden, name: user.name,
         photo: user.makerPage?.listed && isAdultOn(user.adultOn, clock) ? user.makerPage.photoKey : null,
         playedSeconds: row.showsPlayed || mine ? playedSeconds : null,
         yes: yesCount, no: noCount, voted: votes[0] ? votes[0].helpful ? "yes" : "no" : null,
         answer: answer && answer.user.status === "active" && (!answer.hiddenAt || viewer?.userId === answer.userId) &&
           (studio || await shown(userId, answer.userId)) ? {
-          hidden: Boolean(answer.hiddenAt),
-          name: answer.user.name, words: answer.words, madeAt: answer.madeAt, changedAt: answer.changedAt,
+          hidden: under,
+          name: answer.user.name, words: under === "checking" ? "" : answer.words, madeAt: answer.madeAt, changedAt: answer.changedAt,
         } : null };
     }));
     return { score: reviewScore(groups), mine: cards.find(card => card.mine) ?? null,

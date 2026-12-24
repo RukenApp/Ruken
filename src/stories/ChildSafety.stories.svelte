@@ -18,7 +18,7 @@
   };
   const view: CaseView = {
     ...row, id: "first", now, standing, uploaderId: "s".repeat(24), wasUp: true, sentAt: "2026-12-22T14:41:07Z", type: "jpg", moving: false,
-    lockedBy: "Ava", reportedBy: null, reportNumber: null, facts, clearsAt: null, pageGone: false,
+    byAi: false, lockedBy: "Ava", reportedBy: null, reportNumber: null, facts, clearsAt: null, pageGone: false, post: null,
   };
   const wrong: CaseView = { ...view, notHarmAt: "2026-12-20T17:00:00Z", clearsAt: "2026-12-27T17:00:00Z" };
   const told: CaseView = { ...view, reportedAt: "2026-12-22T17:00:00Z", reportedBy: "Ava", reportNumber: "123456789" };

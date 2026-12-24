@@ -6,7 +6,7 @@ import type { Looker } from "../../lib/server/looker.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { whole } from "../../lib/whole.ts";
 import { isAdultOn, staffRolesOf } from "../accounts/accounts.ts";
-import { actionLimit, decided, fingerprint, holdTold, ownOf, receipted, recordOutcomes, reportedSince, waitingSince, type Decider, type HiddenResult, type Player, type Refusal, type Result, type Whose } from "../actions/actions.ts";
+import { actionLimit, decided, fingerprint, hiddenAs, holdTold, ownOf, receipted, recordOutcomes, reportedSince, waitingSince, type Decider, type HiddenResult, type Player, type Refusal, type Result, type Whose } from "../actions/actions.ts";
 import { mayReadReports } from "../checks/checks.ts";
 import { wordsLocked } from "../childsafety/childsafety.ts";
 import { REPORT_LIMITS, visibleAges } from "../games/games.ts";
@@ -315,17 +315,20 @@ async function apply(tx: Tx, viewer: Player, change: Change, now: Date, played: 
 
 function fields(viewer: Reader) {
   return {
-    id: true, madeAt: true, changedAt: true, hiddenAt: true, likeCount: true, userId: true,
+    id: true, madeAt: true, changedAt: true, hiddenAt: true, hiddenById: true, likeCount: true, userId: true,
     user: { select: { name: true, adultOn: true, makerPage: { select: { listed: true, name: true, handle: true, photoKey: true } } } },
     likes: { where: { userId: viewer?.userId ?? "", user: active }, select: { id: true } },
   } as const;
 }
 type Row = Prisma.TalkGetPayload<{ select: ReturnType<typeof fields> }>;
 
-function show<T extends Row>({ user, userId, likes, hiddenAt, ...row }: T, viewer: Reader, makerId: string, clock: Clock) {
-  const page = user.makerPage?.listed ? user.makerPage : null;
+/** A topic or a reply with nothing in it, for one we are still checking. */
+const unsaid = <T extends object>(row: T): T => ({ ...row, ..."title" in row && { title: "", body: null }, ..."words" in row && { words: "" } });
+
+function show<T extends Row>({ user, userId, likes, hiddenAt, hiddenById, ...row }: T, viewer: Reader, makerId: string, clock: Clock) {
+  const page = user.makerPage?.listed ? user.makerPage : null, hidden = hiddenAs({ hiddenAt, hiddenById });
   return {
-    ...row, hidden: !!hiddenAt, liked: likes.length > 0, mine: viewer?.userId === userId,
+    ...hidden === "checking" ? unsaid(row) : row, hidden, liked: likes.length > 0, mine: viewer?.userId === userId,
     writer: { name: page?.name ?? user.name, handle: page?.handle ?? null, maker: makerId === userId,
       photoKey: page && isAdultOn(user.adultOn, clock) ? page.photoKey : null },
   };

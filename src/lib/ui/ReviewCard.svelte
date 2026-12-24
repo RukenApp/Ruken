@@ -52,7 +52,7 @@
     <Stars value={stars} />
   </header>
   <p class="when">{when}</p>
-  <p class="words">{text}</p>
+  {#if text || !hidden}<p class="words">{text}</p>{/if}
   {#if hidden}<strong>{hidden}</strong>{/if}
   {#if !compact}<div class="foot" data-state={helpfulState}>
     {#if own}
@@ -69,7 +69,7 @@
     <div class="answer">
       <header class="top">{#if answer.face}<Face src={answer.face} name={answer.who} size="small" />{/if}<b>{answer.who}</b>{#if maker}<span class="maker">{maker}</span>{/if}</header>
       <p class="when">{answer.when}</p>
-      <p class="words">{answer.text}</p>
+      {#if answer.text}<p class="words">{answer.text}</p>{/if}
       {#if onanswer && !compact}<button type="button" class="report" onclick={onanswer}><Icon name="flag" size="small" />{words.review.report}</button>{/if}
     </div>
   {/if}

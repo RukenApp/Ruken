@@ -28,5 +28,7 @@ export type SafetyCase = CaseRow & {
   type: string;
   /** The move of its file isn't finished. It is tried again each time the case is opened, and every hour. */
   moving: boolean;
+  /** Our AI locked it, and nobody on staff did. */
+  byAi: boolean;
   lockedBy: string | null; reportedBy: string | null; reportNumber: string | null;
 };

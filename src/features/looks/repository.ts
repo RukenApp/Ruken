@@ -1,16 +1,17 @@
-import type { Clock } from "../../lib/clock.ts";
+import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { isOldEnough } from "../accounts/accounts.ts";
-import { holdPage, keepWords, lockWords, wasNotHarm } from "../childsafety/childsafety.ts";
+import type { Decider } from "../actions/actions.ts";
+import { closeWords, holdPage, keepWords, lockedPost, lockWords, reportCase, wasNotHarm } from "../childsafety/childsafety.ts";
 import { appendRecord, chicagoDay, lastDone, lockAiLimit, looksOn, recordAiCall, restLooks, settle, type AiHold, type FreeAiCall } from "../record/record.ts";
-import { hideReview } from "../reviews/reviews.ts";
-import { hideTalk } from "../talks/talks.ts";
+import { hideReview, undoHidden } from "../reviews/reviews.ts";
+import { hideTalk, undoHiddenPost } from "../talks/talks.ts";
 import type { Said } from "./levels.ts";
-import type { Word } from "./ports.ts";
+import type { Back, Word } from "./ports.ts";
 import type { Thing } from "./questions.ts";
 
 // The rows that wait for a look, what may be sent of a post, and what an answer does to it (AI moderation spec, sections 2 to 5).
@@ -81,10 +82,10 @@ export const isOld = ({ at }: Row, now: Date) => at <= before(now, WAITS_MS);
 
 const person = { select: { status: true, adultOn: true, countryCode: true, regionCode: true } } as const;
 const game = { select: { name: true, ageRating: true, genres: true, maker: person } } as const;
-const own = { changedAt: true, hiddenAt: true, user: person } as const;
+const own = { changedAt: true, hiddenAt: true, hiddenById: true, user: person } as const;
 type Written = { hiddenAt: Date | null; user: Prisma.UserGetPayload<typeof person> };
 type Post = Written & {
-  wrote: string; changedAt: Date; game: Prisma.GameGetPayload<typeof game>;
+  wrote: string; changedAt: Date; hiddenById: string | null; game: Prisma.GameGetPayload<typeof game>;
   /** For a reply: its talk, and the reply that it is under. */
   talk?: Written & { title: string; body: string | null };
   under?: Written & { words: string } | null;
@@ -290,6 +291,10 @@ class Undone extends Error {}
 const TABLE: Record<PostKind, Prisma.Sql> = {
   review: Prisma.sql`"PlayerReview"`, answer: Prisma.sql`"PlayerReview"`, talk: Prisma.sql`"Talk"`, reply: Prisma.sql`"TalkReply"`,
 };
+const talkOf = (kind: "talk" | "reply", id: string) => kind === "talk" ? { talkId: id } : { replyId: id };
+/** Hides a post as possible harm to a child, unless it is hidden already or was changed since. */
+const hideAsHarm = (tx: Tx, kind: PostKind, id: string, changedAt: Date, at: Date) => kind === "review" || kind === "answer"
+  ? hideReview(tx, kind, id, changedAt, "other", at, true) : hideTalk(tx, talkOf(kind, id), changedAt, "other", at, true);
 
 /**
  * Does what an answer asks for, once it holds every lock, and only when the post is as it was read. New words or a deletion always
@@ -307,8 +312,7 @@ export async function finish(row: Row, { files, looker }: Pick<AppRoot, "files" 
       await holdWriter(tx, personId);
       if (harm) {
         await holdPage(tx, personId);
-        if (kind === "review" || kind === "answer") await hideReview(tx, kind, thingId, changedAt, "other", at, true);
-        else await hideTalk(tx, kind === "talk" ? { talkId: thingId } : { replyId: thingId }, changedAt, "other", at, true);
+        await hideAsHarm(tx, kind, thingId, changedAt, at);
       }
       await tx.$queryRaw`SELECT id FROM ${TABLE[kind]} WHERE id = ${thingId} FOR UPDATE`;
       const post = await postOf(tx, kind, thingId), changed = post?.changedAt.getTime() !== changedAt.getTime();
@@ -329,6 +333,56 @@ export async function finish(row: Row, { files, looker }: Pick<AppRoot, "files" 
   }
   if (harm && !locked) await dropCopies(files, [lockedKey]);
 }
+
+/** What "not harm" does to a post now. It comes back only from the very hide that locked it, and never when staff took it down too. */
+const backOf = (post: Post | null, lockedAt: Date): Back =>
+  !post ? "kept" : !post.hiddenById && post.hiddenAt?.getTime() === lockedAt.getTime() ? "up" : "down";
+/** The post that a case about words is about, and what "not harm" would do to it. Null for a case about a picture. */
+export async function wordsCase(caseId: string): Promise<{ kind: PostKind; back: Back } | null> {
+  const db = prisma(), about = await lockedPost(caseId, db);
+  if (!about) return null;
+  const kind = about.kind as PostKind;
+  return { kind, back: backOf(await postOf(db, kind, about.id), about.lockedAt) };
+}
+/** Holds the post of a case, its talk before a reply as everywhere, and answers it as it is then. */
+async function holdPost(tx: Tx, caseId: string) {
+  const about = await lockedPost(caseId, tx);
+  if (!about) return null;
+  const kind = about.kind as PostKind, { id, lockedAt } = about;
+  if (kind === "reply") await tx.$queryRaw`SELECT id FROM "Talk" WHERE id = (SELECT "talkId" FROM "TalkReply" WHERE id = ${id}) FOR UPDATE`;
+  await tx.$queryRaw`SELECT id FROM ${TABLE[kind]} WHERE id = ${id} FOR UPDATE`;
+  return { kind, id, lockedAt, post: await postOf(tx, kind, id) };
+}
+
+/**
+ * Keeps the Owner's answer that a post isn't harm. It shows again as it was, with no page needed, unless staff took it down too.
+ * Nothing in it changes and nobody is told. `gone` says whether they were shown that the post is deleted: when that has changed,
+ * so does nothing here. The other answers are those of `returnMedia`.
+ */
+export const returnWords = (caseId: string, gone: boolean, by: Decider, clock: Clock = systemClock) =>
+  prisma().$transaction(async (tx): Promise<Back | "changed" | "gone" | "already" | "off"> => {
+    const about = await holdPost(tx, caseId);
+    if (!about) return "gone";
+    const { kind, id, post, lockedAt } = about, back = backOf(post, lockedAt);
+    if (!await by.still(tx)) return "off";
+    if (gone !== !post) return "changed";
+    const closed = await closeWords(tx, caseId, by, new Date(clock.epochMs()), back === "up");
+    if (closed !== "done") return closed ?? "gone";
+    if (back === "up") await (kind === "review" || kind === "answer" ? undoHidden(tx, kind, id) : undoHiddenPost(tx, talkOf(kind, id)));
+    return back;
+  });
+
+/** Keeps the number of a report the Owner made. After a wrong call it hides the post again, whatever it says by now. */
+export const reportWords = (caseId: string, number: string, by: Decider, clock: Clock = systemClock) =>
+  prisma().$transaction(async (tx): Promise<"done" | "gone" | "off"> => {
+    const about = await holdPost(tx, caseId), at = new Date(clock.epochMs());
+    if (!about) return "gone";
+    if (!await by.still(tx)) return "off";
+    const found = await reportCase(tx, caseId, number, by, at);
+    if (!found) return "gone";
+    if (found.late && about.post) await hideAsHarm(tx, about.kind, about.id, about.post.changedAt, at);
+    return "done";
+  });
 
 /**
  * Closes what waited too long. Nobody looked at it. One that may hold an answer stays: a run finishes it, or closes it when that
