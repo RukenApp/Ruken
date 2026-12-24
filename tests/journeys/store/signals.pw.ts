@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
+import { words } from "../../../src/lib/words/en.ts";
 import { openApp } from "../../support/phone.ts";
 import { player, playing } from "../../support/playing.ts";
+import { catchPostHog } from "../../support/stand-ins.ts";
 
 interface Kit { stat(code: string, value: number): void; event(code: string): void }
 
@@ -41,5 +43,45 @@ test("a game's stats and events go in one report, and events only with the perso
     // A no said during a play counts at once.
     expect(await report(page, { stats: [44], events: 4 }, () => choose("00"))).toMatchObject({ stats: { "best-time": [44, 44] }, events: {} });
     expect(await member.signals()).toEqual({ stats: [40], events: [3] });
+  } finally { await member.cleanup(); }
+});
+
+test("turning Shows what people like off deletes the events games told us, on Cookies and in Settings", async ({ page, baseURL }) => {
+  const member = await player(page);
+  await catchPostHog(page.context());
+  const yes = () => page.context().addCookies([{ name: "rk_consent", value: "v2.9999-12-31.01", url: baseURL! }]);
+  const likes = page.getByRole("switch", { name: words.cookies.likes.title });
+  const choice = async () => (await page.context().cookies()).find(({ name }) => name === "rk_consent")?.value;
+  try {
+    await yes();
+    await report(page, { stats: [40], events: 2 });
+    expect(await member.signals()).toEqual({ stats: [40], events: [2] });
+
+    // The no counts at once, also when the deleting fails, and the page says that it did.
+    await openApp(page, "/cookies");
+    await page.route("**/api/me/events", route => route.fulfill({ status: 503 }), { times: 1 });
+    await likes.click();
+    const failed = page.getByText(words.cookies.notDeleted);
+    await expect(failed).toBeVisible();
+    await expect(likes).not.toBeChecked();
+    expect(await choice()).toMatch(/\.00$/);
+    expect(await member.signals()).toEqual({ stats: [40], events: [2] });
+    await page.getByRole("button", { name: words.common.tryAgain }).press("Enter");
+    await expect(likes).toBeFocused();
+    await expect(failed).toBeHidden();
+    expect(await member.signals()).toEqual({ stats: [40], events: [] });
+
+    await yes();
+    await member.event();
+    await openApp(page, "/settings/cookies");
+    await page.route("**/api/me/events", route => route.fulfill({ status: 503 }), { times: 1 });
+    await likes.click();
+    const save = page.getByRole("button", { name: words.cookies.save, exact: true });
+    await save.click();
+    await expect(failed).toBeVisible();
+    await save.click();
+    await expect(page).toHaveURL(/\/settings$/);
+    expect(await choice()).toMatch(/\.00$/);
+    expect(await member.signals()).toEqual({ stats: [40], events: [] });
   } finally { await member.cleanup(); }
 });

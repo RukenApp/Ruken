@@ -404,6 +404,7 @@ export const words = {
     likes: { title: "Shows what people like", line: "Which screens people use, never who you are." },
     note: "No ads. We never sell your data.",
     save: "Save",
+    notDeleted: "It's off now, but the deleting didn't finish. Try again.",
     keep: "What always stays",
     keeps: [
       { title: "That you're signed in", line: "So you don't sign in every time." },

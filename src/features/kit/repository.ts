@@ -1,10 +1,10 @@
 import { prisma } from "../../lib/server/db.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
-import type { Clock } from "../../lib/clock.ts";
+import { chicagoDayOf, systemClock, type Clock } from "../../lib/clock.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError, gamesRepository, hasPlayable, type MakerGame } from "../games/games.ts";
-import { DAY_TIMES_MAX } from "./limits.ts";
+import { DAY_TIMES_MAX, FORGET_MS } from "./limits.ts";
 import type { SignalKind } from "./ports.ts";
 
 const w = pickMakerWords("en").questions;
@@ -35,11 +35,33 @@ export async function keepBest({ id, lowerIsBetter }: { id: string; lowerIsBette
     WHERE CASE WHEN ${lowerIsBetter} THEN EXCLUDED.best < "PlayerStat".best ELSE EXCLUDED.best > "PlayerStat".best END`;
 }
 
-/** Counts an event so many times more for a person and a day, up to a set number. */
-export async function countEvent(signalId: string, userId: string, day: string, times: number) {
-  await prisma().$executeRaw`
-    INSERT INTO "PlayerEvent" ("signalId", "userId", day, times) VALUES (${signalId}, ${userId}, ${day}::date, ${times})
-    ON CONFLICT ("signalId", "userId", day) DO UPDATE SET times = LEAST("PlayerEvent".times + EXCLUDED.times, ${DAY_TIMES_MAX}::int)`;
+/** One at a time for each person, so no event is counted while theirs are deleted. */
+const holdEvents = (tx: Prisma.TransactionClient, userId: string) =>
+  tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`events:${userId}`}, 0))`;
+/** Keeps when a person's events were last deleted. Like every row there, it goes after a day. */
+const forgottenKey = (userId: string) => `api:events-forgotten:${userId}`;
+
+/** Counts each event so many times more for a person, up to a set number a day. A report from before their last no counts nothing, however late it is. */
+export async function countEvents(userId: string, now: number, events: { signalId: string; times: number }[]) {
+  const day = chicagoDayOf(now);
+  await prisma().$transaction(async tx => {
+    await holdEvents(tx, userId);
+    if (await tx.rateLimit.count({ where: { key: forgottenKey(userId), lastRequest: { gt: now - FORGET_MS } } })) return;
+    for (const { signalId, times } of events)
+      await tx.$executeRaw`
+        INSERT INTO "PlayerEvent" ("signalId", "userId", day, times) VALUES (${signalId}, ${userId}, ${day}::date, ${times})
+        ON CONFLICT ("signalId", "userId", day) DO UPDATE SET times = LEAST("PlayerEvent".times + EXCLUDED.times, ${DAY_TIMES_MAX}::int)`;
+  });
+}
+
+/** Deletes every event of a person, in every game. What they earned and their best values stay. */
+export async function forgetEvents(userId: string, clock: Clock = systemClock) {
+  const key = forgottenKey(userId), lastRequest = clock.epochMs();
+  await prisma().$transaction(async tx => {
+    await holdEvents(tx, userId);
+    await tx.rateLimit.upsert({ where: { key }, create: { key, count: 1, lastRequest }, update: { lastRequest } });
+    await tx.playerEvent.deleteMany({ where: { userId } });
+  });
 }
 
 interface Totals { id: string; code: string; name: string; stopped: boolean; people: number }

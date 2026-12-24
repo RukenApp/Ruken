@@ -5,18 +5,19 @@ import { codeFrom, GameError, isCode, percentOf, playersOf, type MakerGame, type
 import { line } from "./making.ts";
 import { SIGNALS_MAX } from "./limits.ts";
 import type { Signals } from "./ports.ts";
-import { achievementsFor, changingSignals, countEvent, eventTotals, keepBest, listedSignals, signalsFor, statTotals, type WhichSignal } from "./repository.ts";
+import { achievementsFor, changingSignals, countEvents, eventTotals, keepBest, listedSignals, signalsFor, statTotals, type WhichSignal } from "./repository.ts";
 
 const w = pickSellingWords("en"), { few } = pickMakerWords("en").numbers;
 
 /** Keeps stats and events for the person playing. One the maker never listed, or has stopped, leaves nothing. */
 export async function keepSignals(gameId: string, userId: string, { stats, events }: Signals, clock: Clock) {
-  const now = clock.epochMs();
+  const now = clock.epochMs(), happened: { signalId: string; times: number }[] = [];
   for (const signal of await listedSignals(gameId)) {
     const range = signal.kind === "stat" && stats.get(signal.code), times = signal.kind === "event" && events.get(signal.code);
     if (range) await keepBest(signal, userId, signal.lowerIsBetter ? range[0] : range[1], new Date(now));
-    if (times) await countEvent(signal.id, userId, chicagoDayOf(now), times);
+    if (times) happened.push({ signalId: signal.id, times });
   }
+  if (happened.length) await countEvents(userId, now, happened);
 }
 
 /** What a maker lets their game report. Nobody else sees it, so nobody at Ruken checks it. While reports aren't `open` (`reportsOpen`), none is added. */

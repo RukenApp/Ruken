@@ -8,6 +8,7 @@
   import Switch from "../../lib/ui/Switch.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { consentCookie, consentValue, readConsent } from "../shell/consent.ts";
+  import { forgetEvents } from "../shell/forget-events.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import DevicesCard from "./DevicesCard.svelte";
   import AccountFields from "./AccountFields.svelte";
@@ -42,7 +43,11 @@
       if (section === "cookies") {
         document.cookie = consentCookie(consentValue({ errors, analytics }, new Date()), location.protocol === "https:");
         const saved = readConsent(undefined, document.cookie);
-        if (saved.day && saved.errors === errors && saved.analytics === analytics) return onback();
+        if (saved.day && saved.errors === errors && saved.analytics === analytics) {
+          if (analytics || !settings.consent.analytics || await forgetEvents(true)) return onback();
+          failure = words.cookies.notDeleted;
+          return;
+        }
       } else {
         const result = await change("delete");
         if (result.outcome === "deleting") return onback();
