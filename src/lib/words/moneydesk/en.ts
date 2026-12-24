@@ -189,17 +189,20 @@ export const words = {
     askedPay: "Asked for a second yes to pay it.", askedFake: "Asked for a second yes to send it back to the pool.", notYours: "Only Money people, Leads and the owner can let held money go.",
     // Unit I4's, for the owner to read. `noNames` belongs at every box for a reason in the money rooms.
     noNames: "Don't write anyone's name here.", note: "Your note, for staff only", noted: (why: string) => `Our note: "${why}"`, from: (n: number) => n ? `From ${accounts(n)}` : "All of the share",
-    already: "This money is held already.", brought: "These plays brought no money.", gone: "Someone this money goes to closed their account, so it can't be paid. It stays held.",
+    already: "This money is held already.", brought: "These plays brought no money.", gone: "This is the part of someone who closed their account, so it can't be paid. It stays held.",
+    stays: (amount: string) => `${amount} of this is the part of someone who closed their account. Paying the rest leaves that part held.`, own: "Some of this money is yours, so someone else on staff looks at it.",
     paid: `${owedAgain} ${recorded}`, faked: `It's back in the makers' pool. ${recorded}`, pool: "Money that turns out to be from fake play goes back to the makers' pool next month.",
   },
   plays: {
     title: (game: string) => `Plays behind ${game}'s share`, line: "Tick the accounts whose plays look fake. We work out what they brought.", back: "Back to Held payouts", pick: "Pick a studio, a month and a game", month: "Month", game: "Game", studio: "Studio",
     account: "Account", made: (day: string) => `Made ${day}`, hours: (n: number) => some(n, "hour", "hours"), brought: (amount: string) => `Brought ${amount}`, share: (amount: string) => `${amount} in all`,
     ticked: (n: number, amount: string) => `${accounts(n)} ticked · ${amount}`, hold: (amount: string) => `Hold ${amount}`, wholeGame: "Hold the whole game's share", none: "No plays counted for this game that month.", notFinal: "You can hold money once its month is final.",
-    differs: "The shares don't come out the same now, so nothing can be held from here. Hold the whole share, or tell the owner.",
+    differs: "The shares don't come out the same now, so you can't tick accounts here. You can still hold a whole share. Tell the owner.",
     // Unit I4's, for the owner to read.
     biggest: (n: number) => `The ${n} biggest shares are here. Type a studio's address to see its games.`, nothing: "This studio made nothing that month.", mostTicked: (n: number) => `You can tick ${accounts(n)} at a time.`,
-    whose: "Press one to see whose it is. You say why first.", held: "Held already",
+    whose: "Press one to see whose it is. You say why first.", held: "Held already", open: "See the plays behind it", gone: "This account is gone",
+    whoseIs: { title: "Whose account is it?", line: "Their name stays hidden until you say why.", show: "Show the name", question: "Why do you need to know?",
+      seen: (why: string) => `You said why: ${why}. It's in the record. The name hides again when you leave this page.` },
   },
   payday: {
     title: (day: string) => `Payday, ${day}`, line: (least: string, owed: string) => `This pays everyone owed ${least} or more: ${owed} is owed in all.`, closed: (month: string, day: string) => `${month} closed on ${day}.`,

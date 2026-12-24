@@ -55,10 +55,12 @@ async function reader(access: Access, { show, search = "" }: Ask) {
   return (cursor: string | null) => recordLines({ see, show, cursor, any });
 }
 
-/** Whose money each line about held money is about, how much it is and how many accounts brought it, by the line's id. */
+/** Whose money each line about held money is about, how much it is, how many accounts brought it and which end was asked for, by the line's id. */
 async function holdsIn(lines: RecordLine[]) {
   const about = lines.filter(({ subjectKind }) => subjectKind === "hold"), holds = await holdsNamed([...new Set(about.map(({ subjectId }) => subjectId!))]), name = await namesOf(holds.map(({ studioUserId }) => studioUserId));
-  return new Map(about.flatMap(({ id, subjectId }) => holds.filter(hold => hold.id === subjectId).map(({ studioUserId, cents, accounts }) => [id, { name: name(studioUserId), held: { cents, accounts } }] as const)));
+  // A line keeps the cents it moved, which are fewer than the hold's when some of it stayed held.
+  return new Map(about.flatMap(({ id, subjectId, detail }) => holds.filter(hold => hold.id === subjectId).map(({ studioUserId, cents, accounts }) =>
+    [id, { name: name(studioUserId), held: { cents: Number(detail?.cents ?? cents), accounts, ...(detail?.end === "pay" || detail?.end === "fake") && { end: detail.end } } }] as const)));
 }
 
 /** The lines as a screen reads them. */

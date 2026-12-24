@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test"
 import { toMonth, type Month } from "../../../src/features/money/calendar.ts";
 import { broughtCents } from "../../../src/features/money/holds.ts";
 import type { Asked } from "../../../src/features/money/looks.ts";
-import { endHold, gameMonth, HoldGone, heldMoney, holdMoney, HoldOver, holdsGo, studioMonth, type HoldEnd, type ToHold } from "../../../src/features/money/store/holds.ts";
+import { endHold, gameMonth, HoldGone, heldMoney, holdMoney, HoldOver, holdsGo, holdToEnd, studioMonth, type HoldEnd, type ToHold } from "../../../src/features/money/store/holds.ts";
 import { postPayments, postRefunds } from "../../../src/features/money/store/incoming.ts";
 import { inLedger, openMonth, postEntry, type LedgerTx } from "../../../src/features/money/store/ledger.ts";
 import { poolOf } from "../../../src/features/money/store/months.ts";
@@ -55,9 +55,15 @@ const owedOf = async (studio: string, month: Month = MARCH) => (await inTurn(tx 
 /** Holds what a page that was read just now would ask for. */
 const hold = async (studio: string, more: Partial<ToHold> = {}, now = NOW) => { const owed = await owedOf(studio, more.month); return inTurn(tx => holdMoney(tx, { studio, month: MARCH, game: null, people: null, says: "plays", owed, ...more }, "checker", new Date(now))); };
 const held = async (...args: Parameters<typeof hold>) => { const made = await hold(...args); if (typeof made === "string") throw new Error(made); return made; };
-const end = (id: string, how: HoldEnd, now = NOW) => inTurn(tx => endHold(tx, id, how, "ask", new Date(now)));
+/** Ends one as two people agreed just now, or to move `cents` as they did before something changed. */
+const end = (id: string, how: HoldEnd, now = NOW, cents?: number) => inTurn(async tx => {
+  const asked = await holdToEnd(tx, id, how);
+  await endHold(tx, id, how, { askId: "ask", cents: cents ?? (typeof asked === "string" ? 0 : asked.cents) }, new Date(now));
+});
+const heldNow = () => asRequest(db, () => heldMoney(new Date(NOW)));
 const payable = async (...people: string[]) => { const accounts = await books.accounts(); return people.map(id => 0 - (accounts[`maker:${id}:payable`] ?? 0)); };
 const partsOf = async (id: string) => Object.fromEntries((await db.moneyHoldPart.findMany({ where: { holdId: id } })).map(({ userId, cents }) => [userId, cents]));
+const coverOf = async (id: string) => (await db.moneyHoldCover.findUniqueOrThrow({ where: { holdId: id } })).cents;
 /** What it keeps of each account that was ticked. */
 const accountsOf = async (id: string) => Object.fromEntries((await db.moneyHoldAccount.findMany({ where: { holdId: id } })).map(({ userId, cents }) => [userId, cents]));
 /** Makes someone who can be paid of them: an adult with a bank, a passed check and a form that is done. */
@@ -114,7 +120,7 @@ describe("holding", () => {
     expect(await books.accounts(`hold:${id}`)).toEqual({ [`maker:${fern}:payable`]: 2750, [`maker:${friend}:payable`]: 485, [`held:${id}`]: -3235 });
     expect((await books.entries())[`hold:${id}`]).toBe("2027-04");
     expect(await db.statement.findMany()).toEqual(before);
-    expect(await asRequest(db, () => heldMoney(new Date(NOW)))).toMatchObject([{ id, studioUserId: fern, period: MARCH, game: null, cents: 3235, says: "plays", byId: "checker", until: null, gone: false, accounts: [] }]);
+    expect(await asRequest(db, () => heldMoney(new Date(NOW)))).toMatchObject([{ id, studioUserId: fern, period: MARCH, game: null, cents: 3235, says: "plays", byId: "checker", until: null, stays: 0, accounts: [] }]);
     expect(await db.moneyHoldAccount.count()).toBe(0);
   });
 
@@ -166,6 +172,30 @@ describe("holding", () => {
     await sent(fern, 2000);
     const { id, cents } = await held(fern);
     expect([cents, await partsOf(id), await payable(fern, friend)]).toEqual([1235, { [fern]: 750, [friend]: 485 }, [0, 0]]);
+  });
+
+  it("covers what was sent already, so no later press takes that from the others", async () => {
+    const { fern, friend, moss, members } = await march(), one = { game: moss, people: [members[1]!] };
+    await sent(friend, 485);
+    const first = await held(fern, one);
+    // 61 of the 404 was the friend's, who has it.
+    expect([first.cents, await partsOf(first.id), await accountsOf(first.id), await coverOf(first.id)]).toEqual([343, { [fern]: 343 }, { [members[1]!]: 404 }, 404]);
+    expect(await hold(fern, one)).toBe("held");
+    const rest = await held(fern, { game: moss });
+    expect([rest.cents, await coverOf(rest.id), await payable(fern)]).toEqual([966, 1136, [1441]]);
+    // The two are the maker's 85 percent of the game, to the cent.
+    for (const again of [{ game: moss }, one, { game: moss, people: [members[3]!] }]) expect(await hold(fern, again)).toBe("held");
+    expect(await db.moneyHold.count()).toBe(2);
+  });
+
+  it("takes nothing more once all but a cent was sent, however often it is pressed", async () => {
+    const { fern, friend, moss, members } = await march();
+    await sent(friend, 485);
+    await sent(fern, 2749);
+    const { id, cents } = await held(fern, { game: moss, people: [members[1]!] });
+    expect([cents, await accountsOf(id), await hold(fern, { game: moss, people: [members[1]!] })]).toEqual([1, { [members[1]!]: 404 }, "held"]);
+    for (let press = 0; press < 2; press++) expect(await hold(fern, { game: moss, people: [members[3]!] })).toBe("sent");
+    expect([await db.moneyHold.count(), await payable(fern, friend)]).toEqual([1, [0, 0]]);
   });
 
   it("leaves out whoever has no part in it", async () => {
@@ -275,13 +305,38 @@ describe("ending one", () => {
     for (const how of ["pay", "fake"] as const) await expect(end(id, how)).rejects.toThrow(HoldOver);
   });
 
-  it.each(["maker", "friend"] as const)("can't pay it once its %s has no account, and can still give it to the pool", async who => {
-    const all = await march(), { id } = await held(all.fern), gone = who === "maker" ? all.fern : all.friend;
+  it.each([["maker", 2750, 485], ["friend", 485, 2750]] as const)("pays whoever is still there once its %s has no account, and only that part stays held", async (who, stays, goes) => {
+    const { fern, friend } = await march(), { id } = await held(fern), [gone, still] = who === "maker" ? [fern, friend] : [friend, fern];
     await db.user.update({ where: { id: gone }, data: { status: "deleted" } });
-    await expect(end(id, "pay")).rejects.toThrow(HoldGone);
-    expect([await payable(all.fern, all.friend), (await books.accounts())[`held:${id}`], (await asRequest(db, () => heldMoney(new Date(NOW))))[0]]).toMatchObject([[0, 0], -3235, { id, gone: true }]);
+    // Two people agreed to pay all of it, before that account closed.
+    await expect(end(id, "pay", NOW, 3235)).rejects.toThrow(HoldOver);
+    expect(await heldNow()).toMatchObject([{ id, cents: 3235, stays }]);
+    await end(id, "pay");
+    const left = await heldNow(), rest = left[0]!.id;
+    expect(left).toMatchObject([{ studioUserId: fern, period: MARCH, cents: stays, stays, says: "plays", byId: "checker", at: new Date(NOW), people: [gone], heldAs: id }]);
+    expect(await books.accounts(`hold:${id}:paid`)).toEqual({ [`held:${id}`]: 3235, [`maker:${still}:payable`]: -goes, [`held:${rest}`]: -stays });
+    expect([await payable(still, gone), await db.moneyHold.findUnique({ where: { id } })]).toMatchObject([[goes, 0], { state: "paid", cents: 3235 }]);
+    // Nobody is left to pay the rest to, and it can still be called fake.
+    await expect(end(rest, "pay")).rejects.toThrow(HoldGone);
+    await end(rest, "fake");
+    expect(await books.accounts(`hold:${rest}:fake`)).toEqual({ [`held:${rest}`]: stays, "pool:premium:2027-04": -stays });
+    expect(await heldNow()).toEqual([]);
+  });
+
+  it("covers the same accounts with the part that stays, so nobody's plays are held twice", async () => {
+    const { fern, friend, moss, members } = await march(), one = { game: moss, people: [members[1]!] }, { id } = await held(fern, one);
+    await db.user.update({ where: { id: friend }, data: { status: "deleted" } });
+    await end(id, "pay");
+    const [rest] = await heldNow();
+    expect(rest).toMatchObject({ cents: 61, accounts: [{ cents: 404, seconds: 20 * HOUR }] });
+    expect([await accountsOf(rest!.id), await coverOf(rest!.id), await hold(fern, one)]).toEqual([{ [members[1]!]: 404 }, 404, "held"]);
+  });
+
+  it("gives all of it to the pool, also when somebody's account is gone", async () => {
+    const { fern, friend } = await march(), { id } = await held(fern);
+    await db.user.update({ where: { id: friend }, data: { status: "deleted" } });
     await end(id, "fake");
-    expect(await books.accounts(`hold:${id}:fake`)).toEqual({ [`held:${id}`]: 3235, "pool:premium:2027-04": -3235 });
+    expect([await books.accounts(`hold:${id}:fake`), await heldNow()]).toEqual([{ [`held:${id}`]: 3235, "pool:premium:2027-04": -3235 }, []]);
   });
 });
 

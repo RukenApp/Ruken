@@ -1,12 +1,11 @@
 import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import { send } from "../../actions/actions.browser.ts";
-import type { HoldReason } from "../../money/money.browser.ts";
-import { MONEY_WAIT_MS, type CodeProblem, type HeldAccount, type HoldAsk } from "./asks.browser.ts";
+import { MONEY_WAIT_MS, type CodeProblem, type HeldBehind, type HoldAsk } from "./asks.browser.ts";
 
 export { default as HeldMoney } from "../money/HeldMoney.svelte";
 
 /** Money that is held: one game's share of a studio's month, or all of that month. */
-export interface HoldRow {
+export interface HoldRow extends HeldBehind {
   id: string;
   /** Null when it is the whole month. */
   game: string | null;
@@ -15,12 +14,6 @@ export interface HoldRow {
   /** As 2027-03. */
   month: string;
   cents: number;
-  /** The reason that everyone it is taken from reads, and what whoever held it wrote for staff. */
-  says: HoldReason; note: string | null;
-  /** The accounts it was for, the most first. None when it is a whole share. */
-  accounts: HeldAccount[];
-  /** Someone it was taken from has no account any more, so it can't be paid. */
-  gone: boolean;
   by: string | null; at: string;
   /** When the suspension of its maker ends, while one runs. */
   until: string | null;

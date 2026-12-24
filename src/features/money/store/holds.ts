@@ -3,7 +3,7 @@ import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { heldAt } from "../../accounts/accounts.ts";
 import { monthOf, type Month } from "../calendar.ts";
 import { broughtTo, holdParts, reasonHeld, stillOwed, tickedCents, type HoldReason, type OwedLine } from "../holds.ts";
-import { anyGone, CUSTODIAN } from "./incoming.ts";
+import { CUSTODIAN, goneOf } from "./incoming.ts";
 import { monthFor, openMonth, postEntry, type LedgerLine, type LedgerTx } from "./ledger.ts";
 import { poolOf } from "./months.ts";
 import { readStatement } from "./statements.ts";
@@ -41,8 +41,8 @@ export async function studioMonth(tx: LedgerTx, studio: string, month: Month) {
 }
 
 /**
- * One game's share of a month, and what of it no other hold has. `accounts` finds all who played it, the ones who brought the most first, with what other
- * holds have of theirs, or null when the shares don't come out the same any more. A hold that was let go doesn't count. Null when that studio had no share for it that month.
+ * One game's share of a month, and what of it no other hold covers. `accounts` finds all who played it, the ones who brought the most first, with what other
+ * holds cover of theirs, or null when the shares don't come out the same any more. A hold that was let go doesn't count. Null when that studio had no share for it that month.
  */
 export async function gameMonth(tx: LedgerTx, studio: string, month: Month, gameId: string) {
   const rows = await tx.poolShare.findMany({ where: { period: month, kind: "play" }, select: { gameId: true, makerUserId: true, seconds: true, weight: true, amountCents: true } });
@@ -50,7 +50,7 @@ export async function gameMonth(tx: LedgerTx, studio: string, month: Month, game
   const at = rows.findIndex(row => row.gameId === gameId && row.makerUserId === studio), game = kept[at];
   if (!game) return null;
   const taken = { studioUserId: studio, period: month, gameId, state: { in: ["held", "fake"] } } satisfies Prisma.MoneyHoldWhereInput;
-  const { _sum: { cents } } = await tx.moneyHold.aggregate({ where: taken, _sum: { cents: true } });
+  const { _sum: { cents } } = await tx.moneyHoldCover.aggregate({ where: { hold: taken }, _sum: { cents: true } });
   const left = game.cents - BigInt(cents ?? 0);
   return { ...game, left: left > 0n ? left : 0n, accounts: async () => {
     const all = broughtTo(await poolOf(tx, month), gameId, kept);
@@ -62,6 +62,8 @@ export async function gameMonth(tx: LedgerTx, studio: string, month: Month, game
 /** A whole studio's month, one game's share of it, or the part of that share some accounts brought. */
 export interface ToHold {
   studio: string; month: Month; game: string | null; people: readonly string[] | null;
+  /** What `people` has for an account, when that isn't its id. */
+  keyOf?: (userId: string) => string;
   /** What its maker and everyone who shares it read. */
   says: HoldReason;
   /** What the page said is still owed of that month. The same press twice finds less, so it holds nothing twice. */
@@ -75,14 +77,14 @@ export interface ToHold {
 export type HoldProblem = "not-final" | "differs" | "moved" | "on-way" | "sent" | "held" | "empty" | "nothing";
 
 /**
- * Holds it, under the ledger's lock. Money that was sent is never asked back, so it can be less than what was asked for. Whoever has no part in it isn't named.
- * It keeps which accounts were ticked, and what of the money each brought. One that another hold has already is left out, so nobody's plays are held twice.
+ * Holds it, under the ledger's lock. Money that was sent is never asked back, so it can take less than what it covers. Whoever has no part in it isn't named.
+ * It keeps what it covers, with the accounts that were ticked and what each brought. What a hold covers no other one takes again, also when some of it was sent already.
  */
-export async function holdMoney(tx: LedgerTx, { studio, month, game, people, says, owed }: ToHold, byId: string, now: Date): Promise<{ id: string; cents: number } | HoldProblem> {
+export async function holdMoney(tx: LedgerTx, { studio, month, game, people, keyOf = id => id, says, owed }: ToHold, byId: string, now: Date): Promise<{ id: string; cents: number } | HoldProblem> {
   const found = await studioMonth(tx, studio, month);
   if (!found) return "not-final";
   if (found.owed !== owed) return "moved";
-  let cents = BigInt(found.cents), ticked: ReturnType<typeof tickedCents> | undefined;
+  let cents = BigInt(found.cents), ticked: ReturnType<typeof tickedCents> | undefined, hours = new Map<string, number>();
   if (game !== null) {
     const share = await gameMonth(tx, studio, month, game);
     if (!share) return "not-final";
@@ -91,9 +93,10 @@ export async function holdMoney(tx: LedgerTx, { studio, month, game, people, say
     if (people) {
       const accounts = await share.accounts();
       if (!accounts) return "differs";
-      const picked = accounts.filter(({ userId }) => people.includes(userId));
+      const picked = accounts.filter(({ userId }) => people.includes(keyOf(userId)));
       if (picked.length !== new Set(people).size) return "moved";
       ticked = tickedCents(picked, share);
+      hours = new Map(picked.map(({ userId, seconds }) => [userId, seconds]));
       if (!ticked.fresh) return "held";
       if (!ticked.cents) return "empty";
       if (ticked.cents < cents) cents = ticked.cents;
@@ -106,42 +109,60 @@ export async function holdMoney(tx: LedgerTx, { studio, month, game, people, say
     if (!found.paidBy.length) return await tx.moneyHold.count({ where: { studioUserId: studio, period: month, state: { in: ["held", "fake"] } } }) ? "held" : "nothing";
     return await tx.payout.count({ where: { id: { in: found.paidBy }, state: { in: ["sending", "sent"] } } }) ? "on-way" : "sent";
   }
-  const { id } = await tx.moneyHold.create({ data: { studioUserId: studio, period: month, gameId: game, cents: all, says, byId, at: now, parts: { create: parts },
-    accounts: { create: [...ticked?.partsOf(BigInt(all)) ?? []].map(([userId, cents]) => ({ userId, cents: Number(cents) })) } }, select: { id: true } });
+  const { id } = await tx.moneyHold.create({ data: { studioUserId: studio, period: month, gameId: game, cents: all, says, byId, at: now, parts: { create: parts }, cover: { create: { cents: Number(cents) } },
+    accounts: { create: [...ticked?.partsOf(cents) ?? []].map(([userId, cents]) => ({ userId, cents: Number(cents), seconds: hours.get(userId)! })) } }, select: { id: true } });
   await postEntry(tx, { key: `hold:${id}`, period: await openMonth(tx, monthOf(now.getTime())), kind: "correction",
     lines: [...parts.map((part): LedgerLine => [`maker:${part.userId}:payable`, BigInt(part.cents)]), [`held:${id}`, -BigInt(all)]] });
   return { id, cents: all };
 }
 
-/**
- * Whose money it is, for someone who asks to end a hold, or why nobody can ask that now: it ended, somebody asked already, or it would go to an account that
- * is gone. Under the ledger's lock, so of two who ask for different ends at once only the first does.
- */
-export async function holdToEnd(tx: LedgerTx, id: string, end: HoldEnd): Promise<{ cents: number; people: string[] } | "over" | "asked" | "gone"> {
-  const hold = await tx.moneyHold.findUnique({ where: { id }, select: { state: true, cents: true, parts: { select: { userId: true } } } });
-  if (hold?.state !== "held") return "over";
-  if (await tx.staffAsk.count({ where: { kind: { in: Object.values(HOLD_ASKS) }, subjectKind: "hold", subjectId: id, answer: null } })) return "asked";
-  const people = hold.parts.map(({ userId }) => userId);
-  return end === "pay" && await anyGone(tx, people) ? "gone" : { cents: hold.cents, people };
+const centsOf = (parts: readonly { cents: number }[]) => parts.reduce((all, { cents }) => all + cents, 0);
+
+/** A hold that isn't over, with what ending it moves now. Paying it moves what is of everyone who is still there, and what is of an account that is gone `stays`. The pool takes all of it. */
+async function endOf(tx: LedgerTx, id: string, end: HoldEnd) {
+  const hold = await tx.moneyHold.findUnique({ where: { id }, include: { parts: { select: { userId: true, cents: true } }, cover: { select: { cents: true } }, accounts: { select: { userId: true, cents: true, seconds: true } } } });
+  if (hold?.state !== "held") return null;
+  const gone = end === "pay" ? await goneOf(tx, hold.parts.map(({ userId }) => userId)) : [];
+  const goes = hold.parts.filter(({ userId }) => !gone.includes(userId)), stays = hold.parts.filter(({ userId }) => gone.includes(userId));
+  return { hold, goes, stays, cents: centsOf(goes) };
 }
 
-/** It was paid or given to the pool already. Nothing of the press is kept. */
+/**
+ * How much ending a hold would move and whose money it is, for someone who asks for it, or why nobody can ask that now: it ended, somebody asked already, or
+ * everyone it would go to is gone. Under the ledger's lock, so of two who ask for different ends at once only the first does.
+ */
+export async function holdToEnd(tx: LedgerTx, id: string, end: HoldEnd): Promise<{ cents: number; people: string[] } | "over" | "asked" | "gone"> {
+  const ends = await endOf(tx, id, end);
+  if (!ends) return "over";
+  if (await tx.staffAsk.count({ where: { kind: { in: Object.values(HOLD_ASKS) }, subjectKind: "hold", subjectId: id, answer: null } })) return "asked";
+  return ends.goes.length ? { cents: ends.cents, people: ends.hold.parts.map(({ userId }) => userId) } : "gone";
+}
+
+/** It ended already, or it would move another amount than two people agreed to, because someone closed their account since. Nothing of the press is kept. */
 export class HoldOver extends Error {
   override readonly name = "HoldOver";
 }
-/** It can't be paid, because someone it was taken from has no account any more. Nothing of the press is kept, and the money stays held. */
+/** It can't be paid, because nobody it was taken from has an account any more. Nothing of the press is kept, and the money stays held. */
 export class HoldGone extends Error {
   override readonly name = "HoldGone";
 }
-/** Ends a hold two people agreed about, in the transaction of the second yes and under the ledger's lock. Each gets back what was theirs, or the open month's pool gets all of it. */
-export async function endHold(tx: LedgerTx, id: string, end: HoldEnd, askId: string, now: Date): Promise<void> {
-  const hold = await tx.moneyHold.findUnique({ where: { id }, select: { state: true, cents: true, parts: { select: { userId: true, cents: true } } } });
-  if (hold?.state !== "held") throw new HoldOver();
-  if (end === "pay" && await anyGone(tx, hold.parts.map(({ userId }) => userId))) throw new HoldGone();
-  const period = await openMonth(tx, monthOf(now.getTime())), state = end === "pay" ? "paid" : "fake";
-  await tx.moneyHold.update({ where: { id }, data: { state, askId, endedAt: now } });
-  await postEntry(tx, { key: `hold:${id}:${state}`, period, kind: "correction", lines: [[`held:${id}`, BigInt(hold.cents)],
-    ...end === "pay" ? hold.parts.map(({ userId, cents }): LedgerLine => [`maker:${userId}:payable`, -BigInt(cents)]) : [[`pool:premium:${period}`, -BigInt(hold.cents)] as const]] });
+/**
+ * Ends a hold two people agreed about, in the transaction of the second yes and under the ledger's lock. `cents` is what they agreed to move. Each gets back what was
+ * theirs, or the open month's pool gets all of it. The part of someone whose account is gone stays held, as a hold of its own. It covers the same plays, so nobody holds those twice.
+ */
+export async function endHold(tx: LedgerTx, id: string, end: HoldEnd, agreed: { askId: string; cents: number }, now: Date): Promise<void> {
+  const ends = await endOf(tx, id, end);
+  if (!ends) throw new HoldOver();
+  const { hold: { studioUserId, period: month, gameId, says, byId, at, cents: all, cover, accounts }, goes, stays, cents } = ends;
+  if (!goes.length) throw new HoldGone();
+  if (cents !== agreed.cents) throw new HoldOver();
+  const period = await openMonth(tx, monthOf(now.getTime())), state = end === "pay" ? "paid" : "fake", left = all - cents;
+  await tx.moneyHold.update({ where: { id }, data: { state, askId: agreed.askId, endedAt: now } });
+  const rest = left ? await tx.moneyHold.create({ data: { studioUserId, period: month, gameId, says, byId, at, cents: left,
+    parts: { create: stays }, cover: { create: { cents: cover?.cents ?? all, restOfId: id } }, accounts: { create: accounts } }, select: { id: true } }) : null;
+  await postEntry(tx, { key: `hold:${id}:${state}`, period, kind: "correction", lines: [[`held:${id}`, BigInt(all)],
+    ...end === "pay" ? goes.map(({ userId, cents }): LedgerLine => [`maker:${userId}:payable`, -BigInt(cents)]) : [[`pool:premium:${period}`, -BigInt(all)] as const],
+    ...rest ? [[`held:${rest.id}`, -BigInt(left)] as const] : []] });
 }
 
 /** The month whose pool money from fake plays goes to. */
@@ -152,17 +173,18 @@ export const holdsNamed = async (ids: string[]) => !ids.length ? [] : (await pri
   .map(({ _count, ...row }) => ({ ...row, accounts: _count.accounts }));
 
 /**
- * What is held now, the oldest first. `until` is when the suspension of its maker ends, while one runs that does end. `gone`: someone it was taken from has no
- * account any more. `accounts` says when each account that was ticked was made and what it brought, the most first. It says no name or id.
+ * What is held now, the oldest first. `until` is when the suspension of its maker ends, while one runs that does end. `stays` is what of it is of accounts that are gone, so
+ * paying it leaves that held. `accounts` says when each account that was ticked was made, its hours and what it brought, the most first. It says no name or id. `heldAs` is the hold that
+ * staff wrote a note for: its own id, or that of the hold it is the rest of.
  */
 export async function heldMoney(now: Date) {
   const rows = await prisma().moneyHold.findMany({ where: { state: "held" }, orderBy: [{ at: "asc" }, { id: "asc" }],
-    select: { id: true, studioUserId: true, period: true, cents: true, says: true, byId: true, at: true, game: { select: { name: true } }, parts: { select: { userId: true, user: { select: { status: true } } } },
-      accounts: { orderBy: [{ cents: "desc" }, { userId: "asc" }], select: { cents: true, user: { select: { createdAt: true } } } }, studio: { select: { holds: { where: heldAt(now), select: { until: true } } } } } });
-  return rows.map(({ game, parts, accounts, says, studio: { holds }, ...row }) => {
+    select: { id: true, studioUserId: true, period: true, gameId: true, cents: true, says: true, byId: true, at: true, game: { select: { name: true } }, parts: { select: { userId: true, cents: true, user: { select: { status: true } } } },
+      accounts: { orderBy: [{ cents: "desc" }, { userId: "asc" }], select: { cents: true, seconds: true, user: { select: { createdAt: true } } } }, cover: { select: { restOfId: true } }, studio: { select: { makerPage: { select: { handle: true } }, holds: { where: heldAt(now), select: { until: true } } } } } });
+  return rows.map(({ game, parts, accounts, cover, says, studio: { makerPage, holds }, ...row }) => {
     const ends = holds.map(({ until }) => until?.getTime() ?? Infinity), last = Math.max(...ends);
-    return { ...row, says: reasonHeld(says), game: game?.name ?? null, people: parts.map(({ userId }) => userId), gone: parts.some(({ userId, user }) => userId === CUSTODIAN || user.status === "deleted"),
-      accounts: accounts.map(({ cents, user }) => ({ made: user.createdAt, cents })), until: ends.length && last < Infinity ? new Date(last) : null };
+    return { ...row, says: reasonHeld(says), game: game?.name ?? null, handle: makerPage?.handle ?? null, people: parts.map(({ userId }) => userId), stays: centsOf(parts.filter(({ userId, user }) => userId === CUSTODIAN || user.status === "deleted")),
+      heldAs: cover?.restOfId ?? row.id, accounts: accounts.map(({ cents, seconds, user }) => ({ made: user.createdAt, seconds, cents })), until: ends.length && last < Infinity ? new Date(last) : null };
   });
 }
 
@@ -179,11 +201,17 @@ export async function gameShares(month: Month, { studio, game, most }: { studio?
   return rows.map(({ gameId, makerUserId, amountCents, game }) => ({ id: gameId!, name: game?.name ?? null, studio: makerUserId, cents: Number(amountCents) }));
 }
 
-/** The accounts behind a game's share, up to `most` of them, the ones who brought the most first: when each was made, and never whose it is. `accounts` is null when nobody can say any more what each brought. */
+/** The accounts behind a game's share, up to `most` of them, the ones who brought the most first: when each was made, and whether it is gone. `accounts` is null when nobody can say any more what each brought. */
 export async function playsBehind(studio: string, month: Month, gameId: string, most: number) {
   const db = prisma(), share = await gameMonth(db, studio, month, gameId);
   if (!share) return null;
   const { cents, weight, left } = share, all = await share.accounts(), shown = all?.slice(0, most) ?? [];
-  const made = new Map((await db.user.findMany({ where: { id: { in: shown.map(({ userId }) => userId) } }, select: { id: true, createdAt: true } })).map(({ id, createdAt }) => [id, createdAt]));
-  return { cents, weight, left, more: (all?.length ?? 0) > most, accounts: all && shown.map(one => ({ ...one, made: made.get(one.userId)! })) };
+  const rows = new Map((await db.user.findMany({ where: { id: { in: shown.map(({ userId }) => userId) } }, select: { id: true, createdAt: true, status: true } })).map(({ id, createdAt, status }) => [id, { made: createdAt, gone: status === "deleted" }]));
+  return { cents, weight, left, more: (all?.length ?? 0) > most, accounts: all && shown.map(one => ({ ...one, ...rows.get(one.userId)! })) };
+}
+
+/** Whose account has this key among those behind a game's share, or null when none does. */
+export async function playerWith(key: string, keyOf: (userId: string) => string, studio: string, month: Month, gameId: string) {
+  const accounts = await (await gameMonth(prisma(), studio, month, gameId))?.accounts();
+  return accounts?.find(({ userId }) => keyOf(userId) === key)?.userId ?? null;
 }

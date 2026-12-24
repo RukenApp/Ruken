@@ -30,7 +30,7 @@ const CUSTODIAN = "ruken-custodian";
 const existing = { status: { not: "deleted" as const }, NOT: { id: CUSTODIAN } };
 
 /** Writes what this person did to an account, in the transaction that does it. A look that found nobody has no account. */
-const write = (tx: Tx, { userId, job }: By, subjectId: string | null, action: string, more: Pick<NewLine, "why" | "detail"> = {}) => {
+const write = (tx: Tx, { userId, job }: By, subjectId: string | null, action: string, more: Pick<NewLine, "why" | "detail"> & Partial<Pick<NewLine, "room" | "doneAlone">> = {}) => {
   const subject = subjectId ? { subjectKind: "account", subjectId } : {};
   return appendRecord(tx, { actor: "person", actorId: userId, job, at: new Date(systemClock.epochMs()), action, room: "find", ...subject, ...more });
 };
@@ -40,6 +40,9 @@ export const takeLook = (userId: string): Promise<RateLimitResult> =>
   createRateLimiter(prisma(), systemClock).hit("api:staff:look-up:" + userId, LOOKS);
 export const takeWhy = (userId: string): Promise<RateLimitResult> =>
   createRateLimiter(prisma(), systemClock).hit("api:staff:details:" + userId, DETAILS);
+/** The same for whose account played. It is no look at anyone's details, so it isn't counted as one. */
+export const takeWhose = (userId: string): Promise<RateLimitResult> =>
+  createRateLimiter(prisma(), systemClock).hit("api:staff:whose:" + userId, DETAILS);
 /** Counts one phone number against this person's hour. */
 export const takePhone = (userId: string): Promise<RateLimitResult> =>
   createRateLimiter(prisma(), systemClock).hit("api:staff:look-up-phone:" + userId, PHONES);
@@ -159,6 +162,13 @@ export const underWhy = <T>(id: string, by: Presser, why: Pick<NewLine, "why" | 
     const { phoneNumber } = await tx.user.findUniqueOrThrow({ where: { id }, select: { phoneNumber: true } });
     return read(tx, phoneNumber);
   });
+
+/** Writes why this person is about to see whose account it is, then reads the name in the same transaction. Null as for `underWhy`. */
+export const nameUnder = (id: string, by: Presser, why: Pick<NewLine, "why" | "detail" | "room" | "doneAlone">) => prisma().$transaction(async tx => {
+  if (!await stillOnStaff(tx, by) || !await tx.user.count({ where: { AND: [{ id }, existing] } })) return null;
+  await write(tx, by, id, "account.whose", why);
+  return (await tx.user.findUniqueOrThrow({ where: { id }, select: { name: true } })).name;
+});
 
 /** The newest notes on one account, and whether there are older ones. */
 async function notesOn(id: string): Promise<{ notes: Note[]; olderNotes: boolean }> {
