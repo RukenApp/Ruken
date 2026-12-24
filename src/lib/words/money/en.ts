@@ -108,6 +108,18 @@ export const words = {
     paid: (amount: string) => `We looked, and it's fine. ${amount} is back in what you're owed.`,
     fake: (amount: string) => `We looked, and the plays weren't real. ${amount} went back to the makers' pool.`,
   },
+  earned: {
+    title: "What you earned", back: "Back to What you earned", home: "Back to Creator studio", total: "What you made",
+    line: "Makers who turn on a creator pool pay you when your fan clips and streams bring them players.",
+    year: "Paid this year", payments: (n: number) => some(n, "payment", "payments"), all: "For everything you do on Ruken",
+    atLeast: (n: number) => n.toLocaleString("en-US") + " or more players",
+    from: (month: string) => "Where " + month + "'s money came from",
+    clips: "fan clips", streams: "streams", brought: (players: string) => players + " brought",
+    "players-back": (players: string) => players + " got their money back",
+    "players-again": (players: string) => players + "' payments came back after all",
+    waits: (amount: string) => amount + " waits because new players can still take their money back.",
+    held: "Held money", studio: "Studio",
+  },
   statements: {
     title: "Statements", none: "No statements yet", older: "Older months", open: "Open", openOne: (month: string) => `Open ${month}`, openOf: (month: string, studio: string) => `Open ${month} of ${studio}`,
     final: (month: string) => `${month} · final`, paid: (month: string, day: string) => `${month} · paid ${day}`, waits: (month: string) => `${month} · your share waits`, part: (month: string) => `${month} · part of your share waits`,

@@ -1,4 +1,4 @@
-import { addDays, type Day } from "./calendar.ts";
+import { addDays, type Month, type Day } from "./calendar.ts";
 import type { HoldReason } from "./holds.ts";
 import type { StatementDocument, StatementPage } from "./month.ts";
 
@@ -34,6 +34,7 @@ export interface HeldAsk { statement: string; mayAsk: boolean; questions: LineQu
 
 /** One that waits for an answer, as staff read it. `whose` has everyone whose money it is about. */
 export interface WaitingQuestion {
+  earned?: EarnedLine[];
   id: string; userId: string; name: string | null;
   line: string; says: string; askedAt: Date;
   whose: string[];
@@ -42,4 +43,20 @@ export interface WaitingQuestion {
   /** The hold it is about: the reason its people read, and all of it. */
   held: { says: HoldReason; cents: number } | null;
   statement: Pick<StatementPage, "month" | "studio" | "cents" | "lines"> & { people: { key: string; name: string | null; percent: number; cents: number }[] };
+}
+
+export interface EarnedLine {
+  key: string; cents: number; players: number | "few";
+  source: "clips" | "streams" | "players-back" | "players-again";
+  game?: string; studio?: string;
+}
+export interface EarnedHold { key: string; cents: number; reason: HoldReason }
+export interface EarnedSummary { month: Month; cents: number; paid: Day | null }
+export interface EarnedMonth extends EarnedSummary {
+  id: string; finalOn: Day; lines: EarnedLine[]; holds: EarnedHold[]; questions: LineQuestion[]; mayAsk: boolean;
+}
+export interface EarnedPage {
+  month: Month; players: number | "few"; under18: boolean; paid: number; payments: number; shared: boolean;
+  coming: { cents: number; on: Day } | null; waits: number;
+  months: EarnedSummary[]; latest: EarnedLine[]; held: (EarnedHold & { month: Month })[];
 }

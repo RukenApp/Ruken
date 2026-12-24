@@ -27,7 +27,7 @@
     outcome = says.trim() ? "" : "empty";
     if (outcome) return;
     busy = true;
-    const said = await send("POST", "questions", { statement: about.statement, line: about.line, says: says.trim() });
+    const said = await send("POST", about.earnedMonth ? "creators/questions" : "questions", { statement: about.statement, line: about.line, says: says.trim() });
     if (said.outcome === "sent") return onsent();
     busy = false;
     ({ outcome } = said);
@@ -39,7 +39,7 @@
   <TextArea label={w.label} hint={w.line} placeholder={w.hint} most={QUESTION_LONGEST} disabled={busy} bind:value={says} oninput={() => outcome = ""} />
   {#snippet actions()}
     {#if problem}<FieldError text={problem} />{/if}
-    {#if outcome === "gone"}<Button wide onclick={() => visit(signInTo(about.held ? HOME : HOME + "/statements/" + about.statement))}>{words.common.signIn}</Button>
+    {#if outcome === "gone"}<Button wide onclick={() => visit(signInTo(about.earnedMonth ? "/studio/creator/earned/" + about.earnedMonth : about.held ? HOME : HOME + "/statements/" + about.statement))}>{words.common.signIn}</Button>
     {:else}<Button wide state={busy ? "busy" : "rest"} busyWord={w.sending} onclick={press}>{w.send}</Button>{/if}
   {/snippet}
 </Card>

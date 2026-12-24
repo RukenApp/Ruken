@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, it, setDefaultTimeout } from "bun:test";
 import { GAMES, seed } from "../../../scripts/seed-preview.ts";
+import { SINCE } from "../../../src/features/creators/gates.ts";
 import { creatorStudio, creatorTile, ownClipPage } from "../../../src/features/creators/own.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { AppRoot } from "../../../src/lib/server/root.ts";
@@ -55,8 +56,15 @@ it("only its creator gets the clip, its totals across days and the reason it isn
   expect(await read()).toMatchObject({ state: "checking", why: null, maker: null, says: null, video: null, poster: null, watched: 0, played: 0 });
   expect((await inside(async () => drop(event("own", id)))).status).toBe(204);
   expect(await read()).toBeNull();
-  expect(await inside(() => creatorStudio(root(false), viewer("own"), null))).toMatchObject({ clips: [] });
+  expect(await inside(() => creatorStudio(root(false), viewer("own"), null))).toMatchObject({ clips: [], earnings: true });
   expect(await db.lockedPostDeleted.count({ where: { postId: id } })).toBe(1);
+});
+
+it("shows earnings only when the pool opens, independently of posting", async () => {
+  const since = { ...SINCE, uploads: "2020-01-01" };
+  const read = (pool: string | null) => inside(() => creatorStudio(root(true), viewer("other"), null, undefined, { ...since, pool }));
+  expect(await read(null)).not.toHaveProperty("earnings");
+  expect(await read("2020-01-01")).toMatchObject({ earnings: true });
 });
 
 it("a closed studio's 404 stays private for guests and people with nothing left", async () => {

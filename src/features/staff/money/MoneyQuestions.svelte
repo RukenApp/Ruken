@@ -69,14 +69,14 @@
           {#if one.held}<p class="hint" data-held>{one.held}</p>{/if}
           <p class="hint">{w.asked(dayOf(one.askedAt, locale))}</p>
           <details>
-            <summary>{w.statement}<Icon name="down" size="small" /></summary>
+            <summary>{one.posting ? w.posting : w.statement}<Icon name="down" size="small" /></summary>
             <h3>{one.month} · {one.statement.studio}</h3>
             <ul>{#each one.statement.lines as row, at (at)}{@render line(row)}{/each}{@render line(one.statement.total, true)}</ul>
             <ul>{#each one.statement.people as row, at (at)}{@render line(row)}{/each}</ul>
           </details>
           {#if one.own}<p>{w.own}</p>
           {:else if now.can}
-            <TextArea label={w.label} hint={w.hint} most={now.most} disabled={saving === one.id} error={wrong?.id === one.id ? wrong.says : undefined}
+            <TextArea label={w.label} hint={one.posting ? w.private : w.hint} most={now.most} disabled={saving === one.id} error={wrong?.id === one.id ? wrong.says : undefined}
               bind:value={() => typed[one.id] ?? "", value => typed[one.id] = value} oninput={() => wrong = null} />
             <div><Button variant="quiet" state={saving === one.id ? "busy" : saving ? "disabled" : "rest"} busyWord={words.shell.saving} onclick={() => press(one.id)}>{w.send}</Button></div>
           {/if}

@@ -121,6 +121,7 @@ export interface OwnClipPage extends OwnClip {
 export interface LeftClip { id: string; game: string; day: string }
 export interface LeftChannel { place: Place; name: string }
 export interface CreatorStudio {
+  earnings?: true;
   /** Null while clips aren't open. */
   clips: OwnClip[] | null;
   tooYoung: boolean;

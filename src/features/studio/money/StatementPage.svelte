@@ -2,7 +2,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { resolve } from "$app/paths";
-  import { WAIT_BUDGET_MS } from "../../../lib/machines/budget.ts";
+  import { downloadStatement } from "./download.ts";
   import Button from "../../../lib/ui/Button.svelte";
   import FailedState from "../../../lib/ui/FailedState.svelte";
   import Icon from "../../../lib/ui/Icon.svelte";
@@ -42,12 +42,7 @@
     saving = true;
     saved = null;
     try {
-      const response = await fetch(resolve("/studio/money/statements/[statement=id]/file", { statement: statement.id }), { signal: AbortSignal.timeout(WAIT_BUDGET_MS) });
-      const file = response.ok && response.headers.get("content-disposition")?.match(/filename="(.+)"/)?.[1];
-      if (!file) throw new Error(String(response.status));
-      const link = document.createElement("a"), href = URL.createObjectURL(await response.blob());
-      Object.assign(link, { href, download: file }).click();
-      setTimeout(() => URL.revokeObjectURL(href), WAIT_BUDGET_MS);
+      await downloadStatement(resolve("/studio/money/statements/[statement=id]/file", { statement: statement.id }));
       saved = "saved";
     } catch { saved = "failed"; } finally { saving = false; }
   }

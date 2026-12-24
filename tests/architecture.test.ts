@@ -59,9 +59,9 @@ const BARRELS = [
 ];
 
 /** What creators earn, and the pool a studio gives them. They are left out of `money.ts`, and whoever may use them imports them by their own path, so a rule can see which routes do. */
-const OWN_PATH = ["creators.ts", "creator-pool.ts", "store/creator-pool.ts", "store/creators.ts", "store/creator-lines.ts"].map(file => "src/features/money/" + file);
+const OWN_PATH = ["creators.ts", "creator-pool.ts", "store/creator-pool.ts", "store/creators.ts", "store/creator-lines.ts", "store/creator-earned.ts"].map(file => "src/features/money/" + file);
 /** The money files that use those as more than types. No barrel may be here: what one takes, every route can have. */
-const POOL_USERS = ["creator-pool.ts", "store/creator-pool.ts", "store/creators.ts", "store/holds.ts", "store/payday.ts", "store/statements.ts"].map(file => "src/features/money/" + file);
+const POOL_USERS = ["creator-pool.ts", "store/creator-pool.ts", "store/creators.ts", "store/holds.ts", "store/payday.ts", "store/statements.ts", "store/creator-earned.ts", "store/questions.ts"].map(file => "src/features/money/" + file);
 
 /** Prisma's own code, generated or not, the file that holds the request's client and the one that opens its connections. */
 const PRISMA = /(^@prisma\/|^prisma$|generated\/prisma|server\/(?:db|pool)(\.ts)?$|^pg$)/;
@@ -1181,7 +1181,7 @@ describe("the store, the kit, the money and creators", () => {
     const OUTSIDE: Record<string, string> = {
       "src/features/looks/repository.ts": "look at the submitted round and move only that clip when its look ends",
       "src/features/childsafety/repository.ts": "lock the submitted round when a look finds possible harm",
-      [money + "store/creators.ts"]: "the final checks the post and open harm reports before counting its players",
+      [money + "store/creators.ts"]: "the final and earnings page check the post and open harm reports before counting its players",
     };
     const outside = (may: Record<string, string>) => (one: Source): string[] => one[0].startsWith(creators + "store/") || Object.hasOwn(may, one[0]) ? []
       : uses(one, TABLES).filter(reaches(TABLES)).map(({ text }) => `${one[0]} asks a table of creators: ${text}`);

@@ -6,6 +6,7 @@ import { rowKey } from "../../../../src/features/staff/staff.ts";
 import { codeApps, numbersNow, sealKey } from "../../../support/code-app.ts";
 import { disputed } from "../../../support/dispute.ts";
 import { finalMonth, heldOf } from "../../../support/final-month.ts";
+import { creatorMonth } from "../../../support/creator-statement.ts";
 import { aStatement } from "../../../support/statement.ts";
 import { lastMonth, listed, lostPay, owing, toStart, walletOf } from "../../../support/payday.ts";
 import type { TestDatabase } from "../../accounts/database.ts";
@@ -143,6 +144,12 @@ export const drives: Drive[] = [
     const mark = crypto.randomUUID(), { id: maker } = await db.user.create({ data: { name: "Fern", email: mark + "@example.test" } }), statementId = await aStatement(db, { maker, period: "1911-01" });
     const { id } = await db.statementQuestion.create({ data: { statementId, lineKey: "fans", userId: maker, says: "Why so few?", askedAt: new Date() } });
     return { params: { question: id }, body: { answer: "Four fans paid that month." }, subject: { kind: "account", id: maker } };
+  } },
+  { press: "PUT /api/staff/money/questions/[question=id]", action: "question.answer", room, limit: standing, make: async db => {
+    const { id: userId } = await db.user.create({ data: { name: "Fern", email: crypto.randomUUID() + "@example.test" } });
+    const statementId = await creatorMonth(db, userId, null, "studio", "game");
+    const { id } = await db.creatorQuestion.create({ data: { statementId, lineKey: "players-back", userId, says: "What changed?", askedAt: new Date() } });
+    return { params: { question: id }, body: { answer: "A payment went back." }, subject: { kind: "account", id: userId } };
   } },
   // Whether a new wallet is really theirs.
   { press: "POST /api/staff/money/people/[id=id]/confirm", action: "money.confirm", room, limit: standing, make: async db => {

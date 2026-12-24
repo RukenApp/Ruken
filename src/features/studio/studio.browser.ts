@@ -28,6 +28,8 @@ export { default as MoneyPage } from "./money/MoneyPage.svelte";
 export { default as StatementPage } from "./money/StatementPage.svelte";
 /** Only for the catalogue: a statement loads its card once someone asks. */
 export const loadLineAsk = () => import("./money/LineAsk.svelte").then(module => module.default);
+export { default as EarnedPage } from "./money/EarnedPage.svelte";
+export { default as EarnedMonth } from "./money/EarnedMonth.svelte";
 export { moneyFormat } from "./money/written.ts";
 export { default as PayPage } from "./money/PayPage.svelte";
 export { default as AddWay } from "./money/AddWay.svelte";

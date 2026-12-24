@@ -110,11 +110,19 @@ export async function postCreatorLines(tx: LedgerTx, period: Month, at: Date): P
  * the books yet. A reversal never adds to pay ahead of its statement.
  */
 export async function payWaits(tx: LedgerTx, people: string[], now: Date): Promise<Map<string, bigint>> {
+  return groupedWaits(tx, people, now, "creatorUserId");
+}
+
+export function waitsByMonth(tx: LedgerTx, userId: string, now: Date) {
+  return groupedWaits(tx, [userId], now, "period");
+}
+
+async function groupedWaits(tx: LedgerTx, people: string[], now: Date, by: "creatorUserId" | "period") {
   const waits = new Map<string, bigint>();
   if (!people.length) return waits;
-  type Waiting = Omit<Player, "studioUserId" | "gameId" | "playerUserId"> & { held: number };
+  type Waiting = Omit<Player, "studioUserId" | "gameId" | "playerUserId"> & { held: number; period: string };
   const players = await tx.$queryRaw<Waiting[]>(Prisma.sql`
-    SELECT p."creatorUserId", p.cents, lines.*, holds.*
+    SELECT p."creatorUserId", p.period, p.cents, lines.*, holds.*
     FROM "PlayerCounted" p JOIN "LedgerPeriod" prior ON prior.period = p.period AND prior.state = 'final'
     JOIN "MoneyIn" m ON m.id = p."moneyInId"
     JOIN "MembershipCharge" c ON c.id = m."sourceId"
@@ -126,9 +134,9 @@ export async function payWaits(tx: LedgerTx, people: string[], now: Date): Promi
         OR EXISTS (SELECT FROM "MembershipRefundIntent" i WHERE i."chargeId" = c.id)
       )`);
   for (const player of players) {
-    const { creatorUserId, held, taken } = player;
+    const { held, taken } = player, key = player[by];
     const cents = Math.max(0, settlePlayer(player, true) - taken - held);
-    if (cents > 0) waits.set(creatorUserId, (waits.get(creatorUserId) ?? 0n) + BigInt(cents));
+    if (cents > 0) waits.set(key, (waits.get(key) ?? 0n) + BigInt(cents));
   }
   return waits;
 }

@@ -10,6 +10,7 @@
   import Toast from "../../../lib/ui/Toast.svelte";
   import { giveLostFocus } from "../../../lib/ui/give-focus.ts";
   import { getWords } from "../../../lib/ui/words.ts";
+  import { pickMoneyWords } from "../../../lib/words/money/index.ts";
   import { pickCreatorsWords } from "../../../lib/words/creators/index.ts";
   import { localeOf } from "../../../lib/words/format.ts";
   import type { CreatorStudio, LeftChannel } from "../../creators/creators.browser.ts";
@@ -46,6 +47,9 @@
 <section class="studio rk-solid" data-creator="home" data-state={!studio.clips ? "left" : studio.clips.length ? "ready" : "empty"}>
   <a href={resolve("/studio")}><Icon name="back" />{w.home.studio}</a>
   <h1 bind:this={heading} tabindex="-1">{w.home.title}</h1>
+  {#if studio.earnings}
+    <a class="panel split" href={resolve("/studio/creator/earned")}><strong>{pickMoneyWords(locale).earned.title}</strong><Icon name="next" /></a>
+  {/if}
   {#if problem && !open}<p class="issue" role="alert">{problem}</p>{/if}
   {#if studio.clips}
     {#if studio.tooYoung}

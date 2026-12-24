@@ -23,7 +23,7 @@ interface Reached extends BroughtPlayer {
  * that crossed 15 minutes do we ask whether its charge reached the pool. Otherwise a different day or payment could win.
  * PlayDay has Chicago days, so day one is the day of the tap.
  */
-function reachedBy(tx: LedgerTx, month: Month, makers: string[]) {
+function reachedBy(tx: LedgerTx, month: Month, makers: string[], creator?: string) {
   return tx.$queryRaw<Reached[]>(Prisma.sql`
     -- As in seenPosts and harmHides. Decide once per report, even if thousands played through the post.
     WITH hidden AS MATERIALIZED (
@@ -46,7 +46,7 @@ function reachedBy(tx: LedgerTx, month: Month, makers: string[]) {
       FROM "PlayerBrought" b
       JOIN "Game" g ON g."id" = b."gameId" AND g."makerUserId" = ANY(${makers})
       JOIN "CreatorPost" p ON p."id" = b."postId" AND p."gameId" = b."gameId"
-      WHERE p."shownAt" IS NOT NULL AND p."why" IS NULL AND p."state" IN ('shown', 'deleted', 'live', 'ended')
+      WHERE ${creator ? Prisma.sql`p."creatorUserId" = ${creator} AND` : Prisma.empty} p."shownAt" IS NOT NULL AND p."why" IS NULL AND p."state" IN ('shown', 'deleted', 'live', 'ended')
         AND g."makerUserId" NOT IN (p."creatorUserId", b."playerUserId") AND p."creatorUserId" <> b."playerUserId"
         AND NOT EXISTS (SELECT FROM "PlayerCounted" n WHERE n."gameId" = b."gameId" AND n."playerUserId" = b."playerUserId")
         AND p.id NOT IN (SELECT id FROM hidden)
@@ -98,19 +98,23 @@ async function paymentsOf(tx: LedgerTx, rows: Reached[]) {
   return payments;
 }
 
-/** Under the final's ledger lock. A player who had to wait still needs a deal in their own month, and no share in it. */
-async function countPlayers(tx: LedgerTx, month: Month, studios: StudioMonth[], leftOut: ReadonlySet<string>): Promise<CreatorShares> {
-  const versions = await tx.poolVersion.findMany({ where: { fromPeriod: { lte: month }, percent: { gt: 0 }, studioUserId: { not: CUSTODIAN } },
+/** The current count and the final use the same rules. A player who waited still needs a deal in their own month, and no share in it. */
+async function eligible(tx: LedgerTx, month: Month, leftOut: ReadonlySet<string>, creator?: string) {
+  const posts = creator ? await tx.creatorPost.findMany({ where: { creatorUserId: creator, shownAt: { not: null } },
+    select: { game: { select: { makerUserId: true } } }, distinct: ["gameId"] }) : null;
+  const versions = await tx.poolVersion.findMany({ where: { fromPeriod: { lte: month }, percent: { gt: 0 },
+    studioUserId: { not: CUSTODIAN, ...posts && { in: posts.map(p => p.game.makerUserId) } } },
     select: { studioUserId: true }, distinct: ["studioUserId"] });
-  if (!versions.length) return { players: [], studios: [] };
-  const deal = await dealsOf(versions.map(row => row.studioUserId), tx), deals = new Map<string, PoolDeal>();
+  const deals = new Map<string, PoolDeal>();
+  if (!versions.length) return { rows: [], deals };
+  const deal = await dealsOf(versions.map(row => row.studioUserId), tx);
   for (const { studioUserId } of versions) {
     const current = deal(studioUserId, month);
     if (current?.percent) deals.set(studioUserId, current);
   }
-  if (!deals.size) return { players: [], studios: [] };
+  if (!deals.size) return { rows: [], deals };
   const makers = [...deals.keys()], splits = await splitsOf(makers, tx), shares = new Map<string, Set<string> | null>();
-  const rows = (await reachedBy(tx, month, makers)).filter(({ gameId, studioUserId, period, creatorUserId, playerUserId }) => {
+  const rows = (await reachedBy(tx, month, makers, creator)).filter(({ gameId, studioUserId, period, creatorUserId, playerUserId }) => {
     if (leftOut.has(gameId)) return false;
     const key = studioUserId + ":" + period;
     if (!shares.has(key)) {
@@ -120,6 +124,17 @@ async function countPlayers(tx: LedgerTx, month: Month, studios: StudioMonth[], 
     const people = shares.get(key);
     return people && !people.has(creatorUserId) && !people.has(playerUserId);
   });
+  return { rows, deals };
+}
+
+export async function broughtSoFar(tx: LedgerTx, month: Month, creator: string): Promise<number | "few"> {
+  const { rows } = await eligible(tx, month, new Set(), creator);
+  return rows.length < 10 ? "few" : Math.floor(rows.length / 10) * 10;
+}
+
+async function countPlayers(tx: LedgerTx, month: Month, studios: StudioMonth[], leftOut: ReadonlySet<string>): Promise<CreatorShares> {
+  const { rows, deals } = await eligible(tx, month, leftOut);
+  if (!deals.size) return { players: [], studios: [] };
   const players = rows.map(({ gameId, playerUserId, creatorUserId, studioUserId, postId, kind, moneyInId }) =>
     ({ gameId, playerUserId, creatorUserId, studioUserId, postId, kind, moneyInId }));
   return shareCreators({ studios, deals, players, payments: await paymentsOf(tx, rows) });

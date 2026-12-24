@@ -50,7 +50,7 @@ export async function creatorStudio(root: Root, viewer: Asking, cookie: string |
   const clips = gate(root, "uploads", undefined, since, clock), streams = gate(root, "streams", undefined, since, clock);
   const [own, leftClips, channels] = await Promise.all([clips ? clipsOf(root, viewer, cookie, clock) : null, clips ? [] : clipsLeft(viewer.userId), streams ? [] : channelsOf(viewer.userId)]);
   if (!clips && !streams && !leftClips.length && !channels.length) return null;
-  return { clips: own, tooYoung: tooYoung(root, viewer, clock, since), left: { clips: leftClips, channels } };
+  return { ...gate(root, "pool", undefined, since, clock) && { earnings: true as const }, clips: own, tooYoung: tooYoung(root, viewer, clock, since), left: { clips: leftClips, channels } };
 }
 async function clipsOf(root: Root, viewer: Asking, cookie: string | null, clock: Clock): Promise<OwnClip[]> {
   const cards = (await postsOfPerson(root, asked(viewer), viewer.userId, clock)).filter(({ seen }) => seen.kind === "clip");

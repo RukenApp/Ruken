@@ -4,6 +4,7 @@ export { default as MoneyQuestions } from "../money/MoneyQuestions.svelte";
 export interface StatementRow { says: string; more?: string; cents: string; /** It is what the question is about. */ asked?: true }
 /** A question about someone's money that waits for its answer. */
 export interface QuestionRow {
+  posting?: boolean;
   id: string;
   /** Who asks. Null for someone who left. */
   name: string | null;
