@@ -51,6 +51,7 @@
 <Story asChild name="sdev"><AppShell><SettingsScreen {visit} {settings} section="devices" /></AppShell></Story>
 <Story asChild name="slang"><AppShell><SettingsScreen {visit} {settings} section="language" /></AppShell></Story>
 <Story asChild name="scook"><AppShell><SettingsScreen {visit} {settings} section="cookies" /></AppShell></Story>
+<Story asChild name="scook older yes"><AppShell><SettingsScreen {visit} settings={{...settings, consent: { errors: true, analytics: true, answered: false }}} section="cookies" /></AppShell></Story>
 <Story asChild name="sdel"><AppShell><SettingsScreen {visit} {settings} section="delete" /></AppShell></Story>
 <Story asChild name="feedme teen"><AppShell><SettingsScreen {visit} {settings} section="feed" /></AppShell></Story>
 <Story asChild name="feedme paskc"><AppShell><SettingsScreen {visit} {settings} section="feed" sample="ask" /></AppShell></Story>

@@ -237,7 +237,7 @@ it("says the store didn't load, and the rest of the game page is as it was", () 
 }));
 
 /** A play of a game, as its page asks for it. */
-const playing = (person: Viewer, production = false, of = slug, consent: { analytics: boolean; day: string | null } = { analytics: false, day: null }) => {
+const playing = (person: Viewer, production = false, of = slug, consent = { analytics: false, answered: false }) => {
   const play = { passSecret: "example", siteOrigin: "https://example.test", gameAddressPattern: "https://{name}.games.test", pathHost: "" };
   return {
     url: new URL("https://example.test/play/" + of), params: { slug: of, game: of }, parent: async () => ({ languages: ["en"] }), setHeaders() {}, getClientAddress: () => "test",
@@ -279,7 +279,7 @@ it("starts a game whose store can't be read, or is slow, and says that it doesn'
 }, 20_000);
 
 it("has a play send stats and events that count: none in a test play or while Privacy doesn't cover them, and events only after a yes", () => inside(async () => {
-  const yes = { analytics: true, day: "9999-12-31" };
+  const yes = { analytics: true, answered: true };
   const sends = async (person: Viewer, production = false, consent?: typeof yes) => (await playLoad(playing(person, production, slug, consent)) as { reports?: object }).reports;
   expect(await sends(viewer)).toEqual({ stats: true, events: false });
   expect(await sends(viewer, false, yes)).toEqual({ stats: true, events: true });

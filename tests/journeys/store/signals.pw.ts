@@ -1,10 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
+import { consentValue } from "../../../src/features/shell/consent.ts";
 import { words } from "../../../src/lib/words/en.ts";
 import { openApp } from "../../support/phone.ts";
 import { player, playing } from "../../support/playing.ts";
 import { catchPostHog } from "../../support/stand-ins.ts";
 
 interface Kit { stat(code: string, value: number): void; event(code: string): void }
+
+/** Saves an answer to "Shows what people like" as Ruken does now, so a yes is one to events also once `COVERED_SINCE` is set. */
+const choose = (page: Page, url: string, analytics: boolean) =>
+  page.context().addCookies([{ name: "rk_consent", value: consentValue({ errors: false, analytics }, new Date()), url }]);
 
 /** Plays the seeded game that has a stat and an event, says these, and gives the one report the page sends as it is hidden. */
 async function report(page: Page, said: { stats: number[]; events: number }, before?: () => Promise<void>) {
@@ -32,16 +37,15 @@ async function report(page: Page, said: { stats: number[]; events: number }, bef
 
 test("a game's stats and events go in one report, and events only with the person's yes", async ({ page, baseURL }) => {
   const member = await player(page);
-  const choose = (value: string) => page.context().addCookies([{ name: "rk_consent", value: "v2.9999-12-31." + value, url: baseURL! }]);
   try {
-    await choose("00");
+    await choose(page, baseURL!, false);
     expect(await report(page, { stats: [50, 40, 60], events: 2 })).toMatchObject({ kind: "signals", stats: { "best-time": [40, 60], "never-listed": [1, 1] }, events: {} });
     expect(await member.signals()).toEqual({ stats: [40], events: [] });
-    await choose("01");
+    await choose(page, baseURL!, true);
     expect(await report(page, { stats: [45], events: 3 })).toMatchObject({ stats: { "best-time": [45, 45] }, events: { "level-3-done": 3 } });
     expect(await member.signals()).toEqual({ stats: [40], events: [3] });
     // A no said during a play counts at once.
-    expect(await report(page, { stats: [44], events: 4 }, () => choose("00"))).toMatchObject({ stats: { "best-time": [44, 44] }, events: {} });
+    expect(await report(page, { stats: [44], events: 4 }, () => choose(page, baseURL!, false))).toMatchObject({ stats: { "best-time": [44, 44] }, events: {} });
     expect(await member.signals()).toEqual({ stats: [40], events: [3] });
   } finally { await member.cleanup(); }
 });
@@ -49,7 +53,7 @@ test("a game's stats and events go in one report, and events only with the perso
 test("turning Shows what people like off deletes the events games told us, on Cookies, in Settings and on the cookie card", async ({ page, baseURL }) => {
   const member = await player(page);
   await catchPostHog(page.context());
-  const yes = () => page.context().addCookies([{ name: "rk_consent", value: "v2.9999-12-31.01", url: baseURL! }]);
+  const yes = () => choose(page, baseURL!, true);
   const likes = page.getByRole("switch", { name: words.cookies.likes.title });
   const choice = async () => (await page.context().cookies()).find(({ name }) => name === "rk_consent")?.value;
   try {

@@ -226,10 +226,10 @@ it("sends no more codes or times than the server takes, and keeps what waited lo
 it("sends only what this play may, which is nothing in a test play", async () => {
   const real = globalThis.document;
   let listens = 0;
-  const at = { hidden: false, cookie: "rk_consent=v2.9999-12-31.01", addEventListener: () => { listens++; } };
+  const at = { hidden: false, addEventListener: () => { listens++; } };
   Object.assign(globalThis, { document: at });
   try {
-    const said = async (takes?: { stats: boolean; events: boolean }) => {
+    const said = async (takes?: { stats: boolean; events: boolean; saysYes?: () => boolean }) => {
       const sent: object[] = [], waits: (() => void)[] = [];
       const reporter = createReporter({ id: "play", token: "secret" }, () => {}, takes, {
         send: async body => { sent.push(body); return kept(); },
@@ -249,7 +249,8 @@ it("sends only what this play may, which is nothing in a test play", async () =>
     expect(await said({ stats: true, events: false })).toMatchObject([{ kind: "signals", stats: { score: [1, 1] }, events: {} }]);
     expect(await said({ stats: true, events: true })).toMatchObject([{ kind: "signals", stats: { score: [1, 1] }, events: { "level-done": 1 } }]);
     // They said no in another tab since the play began.
-    at.cookie = "rk_consent=v2.9999-12-31.00";
-    expect(await said({ stats: true, events: true })).toMatchObject([{ kind: "signals", stats: { score: [1, 1] }, events: {} }]);
+    const [body] = await said({ stats: true, events: true, saysYes: () => false });
+    expect(body).toMatchObject({ kind: "signals", stats: { score: [1, 1] } });
+    expect(body).toHaveProperty("events", {});
   } finally { Object.assign(globalThis, { document: real }); }
 });

@@ -101,10 +101,10 @@ describe("the day the words speak of games", () => {
     for (const changed of [PRIVACY_CHANGED, COOKIES_CHANGED]) expect(changed.toISOString().slice(0, 10) >= COVERED_SINCE).toBe(true);
   });
 
-  it("is the same one everywhere", () => {
+  it("is written in one place", () => {
     const days = readdirSync("src/features", { recursive: true, encoding: "utf8" })
       .filter(path => /\.(?:ts|svelte)$/.test(path))
       .flatMap(path => [...readFileSync("src/features/" + path, "utf8").matchAll(/\bconst COVERED_SINCE: string \| null = ([^;]+);/g)].map(([, day]) => day));
-    expect([...new Set(days)]).toHaveLength(1);
+    expect(days).toHaveLength(1);
   });
 });

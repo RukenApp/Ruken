@@ -4,7 +4,7 @@ import { GAMES, MEMBERS, seed, STORE_GAMES } from "../../../scripts/seed-preview
 import { gamePage, gamesRepository, ownGameOr404 } from "../../../src/features/games/games.ts";
 import { COVERED_SINCE, eventsMark, forgetEvents, FORGET_MS, makingSignals, reportedNumbers, REPORTS_A_MINUTE, SIGNALS_MAX, takeReport, type Report } from "../../../src/features/kit/kit.ts";
 import type { PlayBasis } from "../../../src/features/play/play.ts";
-import { readConsent } from "../../../src/features/shell/consent.ts";
+import { consentValue, readConsent } from "../../../src/features/shell/consent.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { DELETE } from "../../../src/routes/api/me/events/+server.ts";
 import { POST } from "../../../src/routes/api/play/report/+server.ts";
@@ -141,6 +141,9 @@ it("keeps nothing its maker didn't list, stopped, or listed for another game or 
   await nothing("stopped");
 }));
 
+/** A yes to both switches as Ruken saves it now, so it is one to events also once `COVERED_SINCE` is set. */
+const YES = consentValue({ errors: true, analytics: true }, new Date());
+
 /** What the address answers in a play that begins now, because it reads the real time. */
 async function address(production: boolean) {
   clock = new TestClock(new Date().toISOString());
@@ -163,7 +166,7 @@ it("keeps an event only with the person's own yes, which the server reads from t
   // A best value is part of the person's account, so it needs no such yes.
   expect(await post(undefined, time(12))).toBe(204);
   expect(await bests()).toMatchObject([{ userId: one, best: 12 }]);
-  expect(await post("v2.9999-12-31.01", done)).toBe(204);
+  expect(await post(YES, done)).toBe(204);
   expect(await events()).toMatchObject([{ userId: one, times: 1 }]);
 }));
 
@@ -249,10 +252,10 @@ it("keeps nothing in production, and lets no maker add one, until Privacy covers
   const { id } = await signals.add(TIME);
   await signals.add(DONE);
   const post = await address(true), open = COVERED_SINCE !== null;
-  const award = { kind: "achievement", code: "first", stats: undefined, events: undefined }, yes = "v2.9999-12-31.11";
+  const award = { kind: "achievement", code: "first", stats: undefined, events: undefined };
   // An achievement answers like a code nobody listed, so the page shows no note.
-  expect(await post(yes, award)).toBe(open ? 200 : 204);
-  for (const said of [time(12), done]) expect(await post(yes, said)).toBe(204);
+  expect(await post(YES, award)).toBe(open ? 200 : 204);
+  for (const said of [time(12), done]) expect(await post(YES, said)).toBe(204);
   expect(await bests()).toHaveLength(open ? 1 : 0);
   expect(await events()).toHaveLength(open ? 1 : 0);
   expect(await database.prisma.playerAchievement.count({ where: { userId: one, achievement: { gameId: game.id } } })).toBe(open ? 1 : 0);

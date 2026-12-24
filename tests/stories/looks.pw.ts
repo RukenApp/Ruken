@@ -4,6 +4,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { words } from "../../src/lib/words/en.ts";
 import { viewportProblems } from "../support/layout.ts";
 import { PAD, plugInPad, pressPad } from "../support/pad.ts";
 import { LAYOUTS } from "../support/phone.ts";
@@ -504,6 +505,12 @@ test("Accounts/Settings shows the same Central time for sessions and computers",
     stamp + " · Unknown location", stamp + " · Texas", stamp + " · Texas",
   ]);
   await expect(page.getByText("Last used on " + stamp, { exact: true })).toBeVisible();
+});
+
+test("Accounts/Settings starts an older yes to Shows what people like off, as the cookie card does, and keeps the other answer", async ({ page }) => {
+  await open(page, "scook older yes", LAYOUTS.phone.viewport);
+  await expect(page.getByRole("switch", { name: words.cookies.breaks.title })).toBeChecked();
+  await expect(page.getByRole("switch", { name: words.cookies.likes.title })).not.toBeChecked();
 });
 
 test("Accounts/Settings gives the link location only once and shows the command as plain text", async ({ page }) => {
