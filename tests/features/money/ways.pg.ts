@@ -245,7 +245,7 @@ it("marks every row of a bank that said no, so no later payday uses it", async (
   expect(await mark(first!.id, { refusedAt: at })).toBe(true);
   expect((await one.rows()).map(({ kind, refusedAt }) => [kind, refusedAt])).toEqual([["bank", at], ["usdc", null], ["bank", at]]);
   expect(await one.again(first!.id)).toEqual({ outcome: "refused" });
-  const payee = { off: false, onHold: false, inFlight: false, owedCents: 5000n, under18: false, check: "passed", tax: "done", leaving: false } as const;
+  const payee = { off: false, onHold: false, inFlight: false, owedCents: 5000n, under18: false, check: "passed", tax: "done", leaving: false, refusedTwice: false } as const;
   expect(payState({ ...payee, ways: await one.shown() }, toMonth("2026-12"))).toBe("bank-no");
 
   // The form changes nothing about it. "Try this bank again" starts afresh, and a second word about the old payout doesn't move the day of the first.

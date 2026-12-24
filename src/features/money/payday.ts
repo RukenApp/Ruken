@@ -4,7 +4,7 @@ import { payoutsOf, taxFormsOf } from "./adapters.ts";
 import { within } from "./daily.ts";
 import type { Down, Payouts } from "./ports.ts";
 import { keepLook, payoutsOut, standsAt, unexplained, WrittenRefused, type Stands } from "./store/looks.ts";
-import { endHour, listsToEnd, MOST_REFUSED, notChecked, PaydayRefused, payoutsDue, RUN_MS, setAside, settlePayout, tryAgain, type ToSend } from "./store/payday.ts";
+import { endHour, listsToEnd, MOST_REFUSED, notChecked, PaydayRefused, payoutsDue, refusedTwice, RUN_MS, setAside, settlePayout, tryAgain, type ToSend } from "./store/payday.ts";
 import { askAgain } from "./ways.ts";
 
 // What payday asks the provider: before a list, and once an hour to send what two people agreed to and to see what became of it. Call none of it inside a transaction.
@@ -166,7 +166,8 @@ export async function lookUpPayouts(
 /**
  * One hour of payday, in eight minutes: new payouts first, so one nobody can explain never holds up the rest, and then what became of
  * the others, for which two of them are kept. When sending stopped for anything a person should look at, nothing is sent a second time either.
- * `unexplained` is how many wait for the provider's written answer, which is no failure of the hour. Only `/jobs/payouts` calls this.
+ * `unexplained` is how many wait for the provider's written answer, and `refusedTwice` how many people were refused on two lists with no bank or wallet to blame. Neither
+ * is a failure of the hour, and a person has to look at both. Only `/jobs/payouts` calls this.
  */
 export async function payHour(root: Pick<AppRoot, "auth">, clock: Clock = systemClock, payouts = payoutsOf(root), callMs?: number) {
   if (payouts.name === "off") return { idle: true as const };
@@ -179,7 +180,9 @@ export async function payHour(root: Pick<AppRoot, "auth">, clock: Clock = system
   const looks = await lookUpPayouts(root, clock, payouts, { callMs, until, mayTry: !!sent.did && onlyErrors(stopped) });
   const { length: waiting } = await unexplained(clock);
   if (waiting) console.error(`Payouts nobody can explain: ${waiting}`);
-  return { did: { sends: sent.did ?? null, looks: looks.did ?? null, unexplained: waiting }, failed: [...stopped, ...(looks.failed ?? []).map(why => "look-" + why)] };
+  const { size: twice } = await refusedTwice();
+  if (twice) console.error(`People whose pay was refused on two lists: ${twice}`);
+  return { did: { sends: sent.did ?? null, looks: looks.did ?? null, unexplained: waiting, refusedTwice: twice }, failed: [...stopped, ...(looks.failed ?? []).map(why => "look-" + why)] };
 }
 
 /**

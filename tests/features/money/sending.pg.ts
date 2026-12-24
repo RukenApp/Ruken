@@ -4,7 +4,7 @@ import { toMonth } from "../../../src/features/money/calendar.ts";
 import { sendNext } from "../../../src/features/money/payday.ts";
 import type { Payouts } from "../../../src/features/money/ports.ts";
 import { inLedger, postEntry, type LedgerLine } from "../../../src/features/money/store/ledger.ts";
-import { approvePayday, buildPayday, type PaydayRefused, setAside, settlePayout, stopPayday } from "../../../src/features/money/store/payday.ts";
+import { approvePayday, buildPayday, type PaydayRefused, refusedTwice, setAside, settlePayout, stopPayday, whoIsPaid } from "../../../src/features/money/store/payday.ts";
 import type { PayoutState, PayRunState } from "../../../src/lib/server/generated/prisma/client.ts";
 import { asRequest, booksIn, stoppingAt } from "../../support/books.ts";
 import { empty } from "../../support/empty.ts";
@@ -146,6 +146,15 @@ describe("what may go", () => {
     expect(await runState(runId)).toBe("done");
   });
 
+  it.each(["left out at the send", "left out by a Stop"])("keeps no bank for someone whose account is deleted once they are %s", async how => {
+    const [gone, stays] = [await payee(), await payee()], { runId } = await agreed([gone, 3000], [stays, 3000]);
+    await db.user.update({ where: { id: gone }, data: { status: "deleted" } });
+    // Something else is in the way of both.
+    for (const userId of [gone, stays]) await db.payoutPerson.update({ where: { userId }, data: { check: "failed" } });
+    await (how === "left out by a Stop" ? stop(runId) : hour());
+    expect([await states(), (await db.payoutWay.findMany()).map(({ userId }) => userId)]).toEqual([["left_out", "left_out"], [stays]]);
+  });
+
   it("asks nobody and reads nothing while money is off", async () => {
     // There is no database for it here.
     expect(await sendNext({ auth: { production: true } } as never)).toEqual({ idle: true });
@@ -154,8 +163,8 @@ describe("what may go", () => {
 
 describe("what the provider answers first", () => {
   it.each<[name: string, says: () => Said | Promise<Said>, answer: string, state: PayoutState, reason: string | null, run: PayRunState, failed: string[]]>([
-    ["a bank that was refused", () => ({ refused: "bank" }), "refused:bank", "failed", "bank", "done", []],
-    ["a person who was refused", () => ({ refused: "person" }), "refused:person", "failed", "person", "done", []],
+    ["a bank that was refused", () => ({ refused: "bank" }), "refused:bank", "failed", "bank", "stopped", []],
+    ["a person who was refused", () => ({ refused: "person" }), "refused:person", "failed", "person", "stopped", []],
     ["too little money", () => ({ short: true }), "short", "failed", "short", "stopped", ["short"]],
     ["a key it had before", () => ({ seen: true }), "seen", "sending", null, "approved", ["odd"]],
     ["nothing certain", () => ({ unsure: true }), "unsure", "sending", null, "approved", []],
@@ -243,11 +252,65 @@ describe("what an hour stops at", () => {
     expect(await hour()).toEqual({ did: { ...NONE, sent: count }, failed: [] });
   });
 
-  it("isn't one person, or two with two reasons: a bad bank is marked, and they wait for the next month", async () => {
+  it("counts a bank and a wallet that were both refused as one reason, so neither is marked", async () => {
+    const [one, two] = [await payee(), await payee()], id = "way-of-" + two;
+    await db.payoutWay.delete({ where: { id } });
+    await db.payoutWay.create({ data: { id, userId: two, kind: "usdc", address: "0x" + "0".repeat(40), network: "base", last4: "0000", addedAt: EARLY } });
+    const { runId } = await agreed([one, 3000], [two, 3000]);
+    const [did] = await quietly(() => hour(({ to }) => ({ refused: "bank" in to ? "bank" : "wallet" })));
+    expect(did).toEqual({ did: { ...NONE, refused: 2 }, failed: ["refused"] });
+    expect([await refusedWays(), await runState(runId)]).toEqual([[], "stopped"]);
+    expect(await list()).toMatchObject({ count: 2 });
+  });
+
+  it("isn't one person, or two with two reasons: a bad bank is marked, and as nothing was sent the month can have a list without it", async () => {
     const [one, two] = [await payee(), await payee()], { runId } = await agreed([one, 3000], [two, 3000]);
     expect(await hour(({ person }) => ({ refused: person === one ? "bank" : "person" }))).toEqual({ did: { ...NONE, refused: 2 }, failed: [] });
-    expect([await refusedWays(), await runState(runId)]).toEqual([[one], "done"]);
+    expect([await refusedWays(), await runState(runId)]).toEqual([[one], "stopped"]);
+    const next = await list();
+    expect([next.count, next.people.find(({ userId }) => userId === two)]).toMatchObject([1, { state: "ready" }]);
+  });
+
+  it("is over for the month once one was sent, and a bad bank waits for the next", async () => {
+    const bad = await payee(), { runId } = await agreed([bad, 3000], [await payee(), 3000]);
+    await hour(({ key, person }) => person === bad ? { refused: "bank" } : { sent: "co:" + key });
+    expect([await refusedWays(), await runState(runId)]).toEqual([[bad], "done"]);
     expect(await problemOf(list())).toBe("already");
+  });
+
+  const sayNo = async (id: string, refused: "bank" | "person" = "bank") => {
+    await asRequest(db, () => setAside(id, at(PAYDAY)));
+    await settle(id, { refused });
+  };
+  it.each([[1, 1], [2, 0]])("weighs %p refusals at a Stop, when the run that sent them stopped before it could", async (count, marked) => {
+    const { runId } = await some(3), ids = (await db.payout.findMany({ orderBy: { id: "asc" } })).map(({ id }) => id);
+    for (const id of ids.slice(0, count)) await sayNo(id);
+    expect(await refusedWays()).toEqual([]);
+    await stop(runId);
+    expect([(await refusedWays()).length, await runState(runId)]).toEqual([marked, "stopped"]);
+  });
+
+  it.each<[Said, number]>([[{ refused: "bank" }, 0], [{ sent: "co" }, 1]])("waits at a Stop for the one that is being asked about, and %p decides what the refusal before it says", async (said, marked) => {
+    const { runId } = await some(3), [first, second] = (await db.payout.findMany({ orderBy: { id: "asc" } })).map(({ id }) => id);
+    await sayNo(first!);
+    await asRequest(db, () => setAside(second!, at(PAYDAY)));
+    await stop(runId);
+    expect(await refusedWays()).toEqual([]);
+    await settle(second!, said);
+    expect((await refusedWays()).length).toBe(marked);
+  });
+
+  it("says who was refused on two lists when no bank is to blame, has them on the next list, and forgets it once they were sent something", async () => {
+    const userId = await payee(), twice = () => asRequest(db, () => refusedTwice()), standing = () => asRequest(db, () => inLedger(tx => whoIsPaid(tx, MARCH, at(ELEVENTH))));
+    await agreed([userId, 3000]);
+    await hour(() => ({ refused: "person" }));
+    expect([await standing(), (await twice()).size]).toMatchObject([[{ state: "ready" }], 0]);
+    await list();
+    await hour(() => ({ refused: "other" }));
+    expect([await refusedWays(), await standing(), [...await twice()]]).toEqual([[], [{ userId, owedCents: 3000n, state: "pay-no", wayId: "way-of-" + userId }], [userId]]);
+    expect(await list()).toMatchObject({ count: 1 });
+    await hour();
+    expect([sends.length, (await twice()).size]).toEqual([3, 0]);
   });
 
   it("marks a bank that was refused on two lists, also when both were everyone's", async () => {
@@ -268,7 +331,7 @@ describe("what an hour stops at", () => {
     expect(await list()).toMatchObject({ count: 5 });
   });
 
-  it.each<[count: number, run: PayRunState, failed: string[]]>([[1, "done", []], [2, "stopped", ["refused"]]])("ends a list of %p that a run which stopped half way left with nothing on it", async (count, run, failed) => {
+  it.each<[count: number, run: PayRunState, failed: string[]]>([[1, "stopped", []], [2, "stopped", ["refused"]]])("ends a list of %p that a run which stopped half way left with nothing on it", async (count, run, failed) => {
     const { runId } = await some(count);
     for (const { id } of await db.payout.findMany({ orderBy: { id: "asc" } })) {
       await asRequest(db, () => setAside(id, at(PAYDAY)));

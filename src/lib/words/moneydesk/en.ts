@@ -204,7 +204,7 @@ export const words = {
     /** Staff read why. The keys are what `payState()` answers. */
     why: {
       off: "Payouts aren't on", suspended: "Suspended", "in-flight": "We're asking Coinflow about their last pay", owes: "Below zero", nothing: "Nothing owed", "under-18": "Under 18", "no-way": "No bank or wallet", "bank-no": "Bank or wallet said no last payday",
-      confirm: "New wallet not confirmed", checking: "Coinflow is checking them", "check-no": "Coinflow couldn't check who they are", tax: "No tax form, or one to fix", "next-time": "Bank or wallet came on or after the 10th", small: "Under the least we pay", ready: "Ready",
+      confirm: "New wallet not confirmed", checking: "Coinflow is checking them", "check-no": "Coinflow couldn't check who they are", tax: "No tax form, or one to fix", "next-time": "Bank or wallet came on or after the 10th", small: "Under the least we pay", "pay-no": "Coinflow said no twice, and not to their bank or wallet", ready: "Ready",
     },
     /** For `check-no`, when Coinflow never checked them. */
     notChecked: "Coinflow hasn't checked who they are yet",

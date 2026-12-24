@@ -71,12 +71,14 @@ describe("who is on the list", () => {
     const who: Record<Exclude<PayState, "off">, string> = {
       suspended: await payee(), "in-flight": await payee(), owes: await payee(), nothing: await payee(), "under-18": await payee({ adultOn: new Date("2027-04-13") }), "no-way": await payee({ ways: false }),
       "bank-no": await payee({ ways: false }), confirm: await payee({ ways: false }), checking: await payee({ check: "waiting" }), "check-no": await payee({ check: "failed" }), tax: await payee({ tax: "none" }),
-      "next-time": await payee({ ways: false }), small: await payee(), ready: await payee(),
+      "next-time": await payee({ ways: false }), small: await payee(), "pay-no": await payee(), ready: await payee(),
     };
     expect(Object.keys(who)).toEqual(PAY_STATES.filter(state => state !== "off"));
     await db.accountHold.create({ data: { userId: who.suspended, kind: "for_good", reason: "fraud", fromAt: EARLY, madeById: "staff" } });
     await db.payRun.create({ data: { kind: "makers", period: "2027-02", state: "approved", askId: "february", count: 1, totalCents: 100n, listHash: "h", startsOn: new Date("2027-03-15"), createdById: "staff", createdAt: EARLY,
       payouts: { create: { userId: who["in-flight"], wayId: "way", cents: 100, sentCents: 100, state: "sending", createdAt: EARLY } } } });
+    for (const [period, reason] of [["2026-12", "person"], ["2027-01", "other"]] as const) await db.payRun.create({ data: { kind: "makers", period, state: "done", askId: period, count: 1, totalCents: 100n, listHash: "h", startsOn: EARLY, createdById: "staff", createdAt: EARLY,
+      payouts: { create: { userId: who["pay-no"], wayId: "way", cents: 100, sentCents: 100, state: "failed", reason, createdAt: EARLY } } } });
     await leaves(who.nothing);
     await loses(who.nothing, 2501);
     await way(who["bank-no"], EARLY, { refusedAt: NOW });
@@ -89,12 +91,12 @@ describe("who is on the list", () => {
 
     const list = await start("ask");
     expect(Object.fromEntries(list.people.map(({ userId, state }) => [Object.entries(who).find(([, id]) => id === userId)![0], state]))).toEqual(Object.fromEntries((Object.keys(who) as PayState[]).map(state => [state, state])));
-    expect(list.people.filter(({ wayId }) => wayId).map(({ userId }) => userId)).toEqual([who.ready]);
-    expect(list).toMatchObject({ month: MARCH, startsOn: "2027-04-15", count: 1, totalCents: 2500n, closed: [] });
+    expect(list.people.filter(({ wayId }) => wayId).map(({ userId }) => userId).sort()).toEqual([who.ready, who["pay-no"]].sort());
+    expect(list).toMatchObject({ month: MARCH, startsOn: "2027-04-15", count: 2, totalCents: 5000n, closed: [] });
     // The bank they had as the 10th began, and not the one they saved since.
     const { id: wayId } = await db.payoutWay.findFirstOrThrow({ where: { userId: who.ready }, orderBy: { addedAt: "asc" } });
-    expect((await runs())[1]).toMatchObject({ id: list.runId, kind: "makers", period: MARCH, state: "asked", askId: "ask", count: 1, totalCents: 2500n, listHash: list.hash, startsOn: new Date("2027-04-15"), createdById: "staff", createdAt: NOW,
-      payouts: [{ userId: who.ready, wayId, cents: 2500, sentCents: null, state: "ready" }] });
+    expect((await runs()).at(-1)).toMatchObject({ id: list.runId, kind: "makers", period: MARCH, state: "asked", askId: "ask", count: 2, totalCents: 5000n, listHash: list.hash, startsOn: new Date("2027-04-15"), createdById: "staff", createdAt: NOW,
+      payouts: expect.arrayContaining([expect.objectContaining({ userId: who.ready, wayId, cents: 2500, sentCents: null, state: "ready" })]) });
     // The page reads the same later.
     expect(await inTurn(tx => whoIsPaid(tx, MARCH, at(NOW)))).toEqual(list.people);
   });
