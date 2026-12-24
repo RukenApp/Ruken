@@ -2,8 +2,10 @@ import { chicagoDayOf, systemClock, type Clock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { PayoutState, PayRunState, PayoutWayKind } from "../../../lib/server/generated/prisma/client.ts";
 import { addMonths, monthOf, paydayOf, toMonth, type Day, type Month } from "../calendar.ts";
+import { movesWritten, type Asked, type Written } from "../looks.ts";
 import { rulesFor } from "../rules.ts";
 import { closedMonths, monthDue } from "./desk.ts";
+import { unexplained } from "./looks.ts";
 import { listOf, whoIsPaid, type AgreedList, type PaydayPerson } from "./payday.ts";
 
 // What the staff's payday page reads. Nothing here writes, and of a bank or a wallet it reads only its kind and its last four.
@@ -23,15 +25,15 @@ export async function paydayRuns(askId?: string): Promise<PaydayRun[]> {
   }));
 }
 
-/** One person on a list. `way` is null when it was deleted with their account. */
-export interface ListedPay { userId: string; cents: number; state: PayoutState; reason: string | null; way: { kind: PayoutWayKind; last4: string } | null }
+/** One person on a list. `way` is null when it was deleted with their account, and `id` for one that has no payout yet. */
+export interface ListedPay { id: string | null; userId: string; cents: number; state: PayoutState; reason: string | null; way: { kind: PayoutWayKind; last4: string } | null }
 const waysWith = async (ids: readonly string[]) =>
   new Map((await prisma().payoutWay.findMany({ where: { id: { in: [...ids] } }, select: { id: true, kind: true, last4: true } })).map(({ id, ...way }) => [id, way]));
 /** Everyone on a list, those who get the most first. What was sent can be less than what was listed. */
 export async function payoutsOn(runId: string): Promise<ListedPay[]> {
-  const rows = await prisma().payout.findMany({ where: { runId }, orderBy: [{ cents: "desc" }, { id: "asc" }], select: { userId: true, cents: true, sentCents: true, state: true, reason: true, wayId: true } });
+  const rows = await prisma().payout.findMany({ where: { runId }, orderBy: [{ cents: "desc" }, { id: "asc" }], select: { id: true, userId: true, cents: true, sentCents: true, state: true, reason: true, wayId: true } });
   const ways = await waysWith(rows.map(({ wayId }) => wayId));
-  return rows.flatMap(({ userId, cents, sentCents, state, reason, wayId }) => userId ? [{ userId, cents: sentCents ?? cents, state, reason, way: ways.get(wayId) ?? null }] : []);
+  return rows.flatMap(({ id, userId, cents, sentCents, state, reason, wayId }) => userId ? [{ id, userId, cents: sentCents ?? cents, state, reason, way: ways.get(wayId) ?? null }] : []);
 }
 
 /** What a month's payday comes to as things are now: everyone it looks at, the list it would have, and those on that. */
@@ -41,7 +43,7 @@ export async function paydayNow(month: Month, clock: Clock = systemClock): Promi
   const held = await prisma().journalLine.aggregate({ where: { account: { startsWith: "held:" } }, _sum: { amount: true } });
   return {
     people, list: listOf(month, people), heldCents: -Number(held._sum.amount ?? 0n), leastCents: Number(rulesFor(month).leastCents),
-    listed: people.flatMap(({ userId, owedCents, wayId }): ListedPay[] => wayId ? [{ userId, cents: Number(owedCents), state: "ready", reason: null, way: ways.get(wayId) ?? null }] : []).sort((a, b) => b.cents - a.cents),
+    listed: people.flatMap(({ userId, owedCents, wayId }): ListedPay[] => wayId ? [{ id: null, userId, cents: Number(owedCents), state: "ready", reason: null, way: ways.get(wayId) ?? null }] : []).sort((a, b) => b.cents - a.cents),
   };
 }
 
@@ -52,6 +54,26 @@ export async function paydayMonth(clock: Clock = systemClock): Promise<{ final: 
     final: last ? { month: last.month, day: paydayOf(last.month), on: last.finalAt && chicagoDayOf(last.finalAt.getTime()) } : null,
     next: last ? addMonths(last.month, 1) : months.findLast(({ state }) => state === "closed")?.month ?? await monthDue(now) ?? monthOf(now.getTime()),
   };
+}
+
+/** How long one stays on the page after its written answer was entered. */
+const ENTERED_MS = 14 * 864e5;
+/** A payout that somebody asks the provider about. `lost`: nobody can explain it now. `can` has each written answer that could be entered for it. */
+export interface LostPayout { id: string; userId: string; cents: number; state: Asked; reason: string | null; sentAt: Date; lost: boolean; can: Written[] }
+/** Every payout nobody can explain, those whose written answer was entered in the last 14 days, and `picked`, the oldest first. With `alone` only `picked`. */
+export async function lostPayouts({ picked, alone }: { picked?: string; alone?: boolean }, clock: Clock = systemClock): Promise<LostPayout[]> {
+  const lost = new Set((await unexplained(clock, alone ? picked : undefined)).map(({ id }) => id)), entered = { what: "written", at: { gte: new Date(clock.epochMs() - ENTERED_MS) } } as const, one = picked === undefined ? [] : [{ id: picked }];
+  const rows = await prisma().payout.findMany({
+    where: { run: { kind: "makers" }, state: { in: ["sending", "sent", "paid", "failed", "returned"] }, OR: alone ? one : [{ id: { in: [...lost] } }, { calls: { some: entered } }, ...one] },
+    orderBy: [{ sendingAt: "asc" }, { id: "asc" }], select: { id: true, userId: true, sentCents: true, cents: true, state: true, reason: true, sendingAt: true, createdAt: true },
+  });
+  return rows.flatMap(({ id, userId, sentCents, cents, state: stands, reason, sendingAt, createdAt }): LostPayout[] => {
+    if (!userId) return [];
+    const state = stands as Asked, isLost = lost.has(id);
+    return [{ id, userId, cents: sentCents ?? cents, state, reason, sentAt: sendingAt ?? createdAt, lost: isLost,
+      // A return can be entered for a `paid` one at any time, because the search may never show it.
+      can: (["arrived", "never-sent", "came-back"] as const).filter(said => movesWritten(state, said) && (isLost || state === "paid" && said === "came-back")) }];
+  });
 }
 
 /** Each payout that was refused on a list of the newest final month that then stopped, with when the provider was last asked about it. A new list would try the same people again. */

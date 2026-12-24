@@ -70,7 +70,7 @@ Only here:
 | **PaymentPage** | one payment: who and what, dispute, notes | `#pay1` |
 | **SecondYes** | an ask that waits for a second person: "<name> asks: ...?" with Yes and No, and who can't answer it (never the asker) | `.asked`, `.yes2`, `.no2`, `.confirmask` |
 | **ReasonCard** | a question card that needs a reason picked or typed before its button works | `.backp`, `.offq`, `.outq`, `.holdq` |
-| **Payday** | this payday: how they asked to be paid, two people every time, stopped, the ones that didn't go through, all of them, and the lists before it. "Look at these first" isn't built | `#payrun` |
+| **Payday** | this payday: how they asked to be paid, two people every time, stopped, the ones that didn't go through, one that nobody can explain (ask Coinflow again, and what it answered), all of them, and the lists before it. "Look at these first" isn't built | `#payrun` |
 | **RukenMoney** | money in, what Ruken keeps, what makers are owed and where the money went, for last month, this month or the year. Its AI answers aren't built | `#rmoney` |
 | **MonthClose** | close a month: our books beside what Coinflow holds, what is known and fine, then two people. Past months are under it, and a final one saves its books as a file. What Ruken's AI says of it isn't built | `#mclose` |
 | **Disputes** and **DisputeCase** | what a bank asks back: the first to answer first, what we know of each, the answer to the bank by one person, or giving it back with two, and where that money comes from before either yes. Also this month's and last month's membership refunds. Ruken AI's draft and the play log aren't built | `#disputes` (`.dsent`, `.won`, `.lost`), `#giveq` |
@@ -170,7 +170,7 @@ stateDiagram-v2
   done --> [*]
 ```
 
-Used today by: closing an account for good, a refund that needs Money, a higher AI limit, turning new sign-ups, buying or payouts back on, closing a month, giving money back on a dispute, a fix of the books, and payday (`#payrun`: "Pay $18,931.14 to 471 people?"). The rest of the drawing waits for its slices: letting a held payout go (`#heldpay`), cashing out Ruken's share, closing many accounts for good, a notice to everyone, letting a staff member start and say yes to money, publishing the members' numbers.
+Used today by: closing an account for good, a refund that needs Money, a higher AI limit, turning new sign-ups, buying or payouts back on, closing a month, giving money back on a dispute, a fix of the books, what Coinflow answered about a payout nobody can explain, and payday (`#payrun`: "Pay $18,931.14 to 471 people?"). The rest of the drawing waits for its slices: letting a held payout go (`#heldpay`), cashing out Ruken's share, closing many accounts for good, a notice to everyone, letting a staff member start and say yes to money, publishing the members' numbers.
 
 ### A payout that looks wrong
 

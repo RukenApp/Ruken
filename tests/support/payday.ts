@@ -8,14 +8,14 @@ type Db = TestDatabase["prisma"];
 /** The month that is paid now. The staff presses go by the real clock, so its payday can be over or still to come. */
 export const lastMonth = (): Month => addMonths(monthOf(Date.now()), -1);
 
-/** An adult whose ID check and tax form were good a moment ago, with a bank from long before the 10th. */
-export async function payee(db: Db, userId: string) {
+/** `story` is one the fake provider knows, by the end of the bank's token. An adult whose ID check and tax form were good a moment ago, with a bank from long before the 10th. */
+export async function payee(db: Db, userId: string, story = "") {
   const now = new Date();
   await booksIn(db).person(userId);
   await db.user.update({ where: { id: userId }, data: { adultOn: new Date("2015-01-01") } });
   const good = { check: "passed", checkAt: now, tax: "done", taxAt: now } as const, id = "way-of-" + userId;
   await db.payoutPerson.upsert({ where: { userId }, create: { userId, ...good }, update: good });
-  if (!await db.payoutWay.count({ where: { id } })) await db.payoutWay.create({ data: { id, userId, kind: "bank", token: "fake-bank:" + userId, last4: "4417", addedAt: new Date(now.getTime() - 90 * 864e5) } });
+  if (!await db.payoutWay.count({ where: { id } })) await db.payoutWay.create({ data: { id, userId, kind: "bank", token: "fake-bank:" + userId + story, last4: "4417", addedAt: new Date(now.getTime() - 90 * 864e5) } });
   return userId;
 }
 
@@ -42,4 +42,18 @@ export async function listed(db: Db, askedById: string) {
     return built;
   }));
   return { askId, runId, day: startsOn, list: { count, cents: Number(totalCents), hash } };
+}
+
+/** Last month's pay of one person went out two days ago, and the provider doesn't find it: nobody can explain it. */
+export async function lostPay(db: Db, userId: string, cents = 50_000) {
+  await payee(db, userId, ":seen");
+  await db.payoutWay.updateMany({ where: { userId }, data: { refusedAt: null } });
+  await owing(db, [userId, cents]);
+  const { askId, runId } = await listed(db, "nobody"), sendingAt = new Date(Date.now() - 2 * 864e5), { id } = await db.payout.findFirstOrThrow({ where: { runId } });
+  await db.staffAsk.update({ where: { id: askId }, data: { answer: "yes", answeredById: "someone", answeredAt: sendingAt } });
+  await db.payRun.update({ where: { id: runId }, data: { state: "approved", approvedAt: sendingAt } });
+  await db.payout.update({ where: { id }, data: { state: "sending", sentCents: cents, sendingAt } });
+  await db.payoutCall.createMany({ data: ["asking", "seen"].map((answer, i) => ({ payoutId: id, what: "send" as const, answer, at: new Date(sendingAt.getTime() + i) })) });
+  await asRequest(db, () => inLedger(tx => postEntry(tx, { key: `payout:${id}:start`, period: monthOf(Date.now()), kind: "transfer", lines: [[`maker:${userId}:payable`, BigInt(cents)], ["payouts:sending", -BigInt(cents)]] })));
+  return { id, runId };
 }

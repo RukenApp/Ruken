@@ -32,7 +32,7 @@ export {
   approvePayday, buildPayday, HELD_TOO_LITTLE, PaydayRefused, peopleOwed, stopPayday, whoIsPaid, type AgreedList, type PaydayList, type PaydayPerson, type PaydayProblem, type PersonOwed,
 } from "./store/payday.ts";
 export {
-  coinflowSaid, unexplained, WrittenRefused, writtenProblem, type Stands, type Unexplained, type WrittenAnswer, type WrittenProblem,
+  coinflowSaid, standsAt, unexplained, WrittenRefused, writtenProblem, type Stands, type Unexplained, type WrittenAnswer, type WrittenProblem,
 } from "./store/looks.ts";
 export * from "./store/holds.ts";
 export * from "./store/desk.ts";

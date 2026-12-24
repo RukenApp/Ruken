@@ -9,7 +9,7 @@ import type { FixSeen } from "./fixes.browser.ts";
 import type { Asked, Standing } from "./safety.browser.ts";
 
 /** The kinds of ask someone can answer. Each has its line in `KINDS` in asks.ts, and its words under the name here: those about money in the words of the money rooms. A fix has three, and `fixWords()` picks. */
-export const ASK_WORDS = { ban: "for_good", refund: "refund", ai_limit: "ai_limit", sign_ups: "sign_ups", buying: "buying", payouts: "payouts", money_final: "month", money_give_back: "give_back", money_fix: "fix_books", money_payday: "payday", money_hold_paid: "hold_paid", money_hold_fake: "hold_fake" } as const;
+export const ASK_WORDS = { ban: "for_good", refund: "refund", ai_limit: "ai_limit", sign_ups: "sign_ups", buying: "buying", payouts: "payouts", money_final: "month", money_give_back: "give_back", money_fix: "fix_books", money_payday: "payday", money_hold_paid: "hold_paid", money_hold_fake: "hold_fake", money_said: "coinflow_said" } as const;
 export type AskKind = keyof typeof ASK_WORDS;
 /** The longest why of an ask, and of a no to one. Both go in the record. */
 export const ASK_WHY_LONGEST = 500;
@@ -51,7 +51,11 @@ export interface FixAsk extends Waiting { kind: "money_fix"; cents: number; fix:
 export interface PaydayAsk extends Waiting { kind: "money_payday"; day: string; n: number; cents: number; hash: string }
 /** Held money to pay after all, or to give to the makers' pool, by the hold's id. The name in `about` is its game's, or its studio's when all of a month is held. `says` is what they read. */
 export interface HoldAsk extends Waiting { kind: "money_hold_paid" | "money_hold_fake"; hold: string; cents: number; says: string }
-export type AskRow = BanAsk | RefundAsk | LimitAsk | SwitchAsk | FinalAsk | GiveBackAsk | FixAsk | PaydayAsk | HoldAsk;
+/** What Coinflow can have written about a payout nobody can explain. */
+export type CoinflowSays = "arrived" | "not_sent" | "came_back";
+/** What Coinflow wrote about a payout, by the payout's id, with Coinflow's own number for it. The name in `about` is whose pay it is. */
+export interface SaidAsk extends Waiting { kind: "money_said"; payout: string; said: CoinflowSays; number: string | null; cents: number }
+export type AskRow = BanAsk | RefundAsk | LimitAsk | SwitchAsk | FinalAsk | GiveBackAsk | FixAsk | PaydayAsk | HoldAsk | SaidAsk;
 
 /** How long an answer about money is waited for. It takes its turn in the books, which can be 10 seconds, and a month that goes final may take 60 after that. */
 export const MONEY_WAIT_MS = 75_000;

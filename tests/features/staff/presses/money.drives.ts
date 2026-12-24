@@ -4,7 +4,7 @@ import { checkedMonth, closedMonth, twoBack } from "../../../support/closed-mont
 import { codeApps, numbersNow } from "../../../support/code-app.ts";
 import { disputed } from "../../../support/dispute.ts";
 import { finalMonth, heldOf } from "../../../support/final-month.ts";
-import { lastMonth, listed, owing } from "../../../support/payday.ts";
+import { lastMonth, listed, lostPay, owing } from "../../../support/payday.ts";
 import type { TestDatabase } from "../../accounts/database.ts";
 import type { Drive } from "./drive.ts";
 
@@ -94,6 +94,22 @@ export const drives: Drive[] = [
   { press: "PUT /api/staff/money/payday/[run=id]", action: "payday.stop", room, limit: "api:staff:month:", make: async db => {
     const subject = await payable(db), { runId } = await listed(db, "job-lead");
     return { params: { run: runId }, body: { stop: true, why: words }, subject, why: words, detail: { leftOut: 1, sending: 0 } };
+  } },
+  // A payout nobody can explain. Coinflow is asked first, and what it said is kept whatever becomes of the press, so all three are `later`.
+  { press: "PUT /api/staff/money/payouts/[payout=id]", action: "payout.look", room, limit: standing, later: true, again: true, make: async db => {
+    const { id } = await lostPay(db, "press-lost");
+    return { params: { payout: id }, body: { look: true }, subject: { kind: "payout", id }, detail: { state: "sending" } };
+  } },
+  { press: "PUT /api/staff/money/payouts/[payout=id]", action: "ask.make", room, limit: standing, later: true, make: async db => {
+    const { id } = await lostPay(db, "press-lost");
+    await codeApps(db, ...pressers);
+    return { params: { payout: id }, body: { coinflowSays: "not_sent", reference: null, why: words, code: await numbersNow(), alone: false }, subject: { kind: "payout", id }, why: words, detail: { said: "never-sent" } };
+  } },
+  { press: "PUT /api/staff/asks/[id=id]", action: "payout.said", room, limit: standing, later: true, make: async db => {
+    const payout = await lostPay(db, "press-lost"), payload = { said: "arrived", number: "co-1", stands: { state: "sending", turn: 0, search: "none" }, cents: 50_000, first: ["press-lost"] };
+    await codeApps(db, ...pressers);
+    const { id } = await db.staffAsk.create({ data: { kind: "money_said", subjectKind: "payout", subjectId: payout.id, why: words, payload, askedById: "job-lead", askedAt: new Date() } });
+    return { params: { id }, body: { do: "yes", code: await numbersNow() }, subject: { kind: "payout", id: payout.id }, detail: { said: "arrived" } };
   } },
   // Held payouts. A Checker holds too, and only those who may move money end one.
   { press: "POST /api/staff/money/holds", action: "hold.make", room: "money_held", limit: standing, make: async db => {

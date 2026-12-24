@@ -245,6 +245,7 @@ export const words = {
       arrivedLine: "It counts as paid.", neverLine: owedAgain, backLine: "They're owed it again. They fix their bank or wallet first.",
       number: "Coinflow's number for this payout", noNumber: "Type Coinflow's number first.", why: "What did it write?", go: askYes, asked: "Asked for a second yes.", down: `${noAnswer} Nothing was written down.`,
       changed: "Coinflow's answer changed since this was asked, so it doesn't count. Look at it again.", done: `Written down. ${recorded}`,
+      old: "That took too long. Press again.", badNumber: "That isn't a number Coinflow gave for this payout. Check it.", gave: (number: string) => `Coinflow's number: ${number}`, open: "Open the payout",
     },
   },
   who: {

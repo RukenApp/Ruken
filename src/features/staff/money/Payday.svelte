@@ -17,19 +17,22 @@
   import LanguagePicker from "../../shell/LanguagePicker.svelte";
   import AskCard from "../AskCard.svelte";
   import { ASK_WHY_LONGEST, type AskRow, type CodeProblem } from "../rooms/asks.browser.ts";
-  import { pressPayday, type PaydayView, type PayRow, type Short, type Some, type StartAnswer } from "../rooms/payday.browser.ts";
+  import type { LostPay as Lost } from "../rooms/lost-pay.browser.ts";
+  import { failedWhy, pressPayday, type PaydayView, type PayRow, type Short, type Some, type StartAnswer } from "../rooms/payday.browser.ts";
   import StaffPage from "../StaffPage.svelte";
   import { dayOf, dollars, monthOf, waited } from "../views.ts";
   import CodeBox from "./CodeBox.svelte";
+  import LostPay, { type LostSample } from "./LostPay.svelte";
 
   type Press = "start" | "stop";
   /** For the catalogue. */
-  interface Sample { asking?: Press; code?: string; problem?: CodeProblem; why?: string; saving?: Press; says?: string; short?: Short; notAsked?: number; all?: boolean }
+  interface Sample { asking?: Press; code?: string; problem?: CodeProblem; why?: string; saving?: Press; says?: string; short?: Short; notAsked?: number; all?: boolean; /** Of the first payout nobody can explain. */ lost?: LostSample }
   let { view, onback, onagain, sample }: { view: PaydayView; onback?: () => void; /** Reads the page again. */ onagain: () => Promise<void>; sample?: Sample } = $props();
   const { locale } = getWords(), words = pickStaffWords(locale), desk = pickMoneyDeskWords(locale), w = desk.payday, start = untrack(() => sample), PAGE = 50;
   let shown = $derived(view), asking = $state(start?.asking), code = $state(start?.code ?? ""), problem = $state(start?.problem), why = $state(start?.why ?? "");
   let saving = $state(start?.saving), says = $state(start?.says ?? ""), short = $state.raw(start?.short), notAsked = $state(start?.notAsked ?? 0), answering = $state(false), language = $state(false);
   let most = $state(start?.all ? PAGE : 0), toast = $state({ message: "", bad: false }), top: HTMLElement;
+  let looked = $state.raw<Lost[]>([]), lostOpen = $state("");
   const money = (cents: number) => dollars(cents, locale), day = (at: string) => dayOf(at, locale), named = (month: string) => monthOf(month + "-15", locale), nameOf = (name: string | null) => name ?? words.shell.left;
   const run = $derived(shown.run), next = $derived(shown.next), stands = $derived(short ? "short" : shown.state), title = $derived(shown.day ? w.title(day(shown.day)) : w.name);
   const some = (rows: readonly PayRow[]): Some => ({ n: rows.length, cents: rows.reduce((all, { cents }) => all + cents, 0) }), said = ({ n, cents }: Some) => w.way(n, money(cents));
@@ -39,10 +42,10 @@
   const listed = $derived(some(shown.people)), ways = $derived((["bank", "usdc"] as const).map(kind => ({ kind, sum: some(shown.people.filter(({ way }) => way?.kind === kind)) })).filter(({ sum }) => sum.n));
   const first = $derived(stands === "done" && !of("sent").length ? w.paid : stands === "approved" || stands === "sending" || !next && !shown.ask ? w.sent : w.toPay), counted = $derived(first === w.toPay ? listed : gone);
   const stops = $derived(shown.can && !!run && !run.ended && shown.state !== "done"), amount = $derived(money(next?.cents ?? 0));
+  /** With those a press here explained, which the page doesn't list any more. */
+  const lost = $derived([...shown.lost, ...looked.filter(({ id }) => !shown.lost.some(one => one.id === id))]);
   const place = ({ way }: PayRow) => way && (way.kind === "bank" ? w.toBank : w.toWallet)(way.last4);
   const OUT: Record<string, string> = { suspended: w.leftOut.suspended, "no-way": w.leftOut.way, "bank-no": w.leftOut.way, confirm: w.leftOut.confirm, checking: w.leftOut.check, "check-no": w.leftOut.check, tax: w.leftOut.tax, nothing: w.leftOut.nothing, owes: w.leftOut.nothing };
-  const FAILED: Record<string, string> = { bank: w.why.bank, wallet: w.why.wallet, person: w.why.person, short: w.why.short, "not-sent": w.why.never };
-  const failedWhy = ({ state, reason }: PayRow) => state === "returned" && reason !== "wallet" ? w.why.returned : FAILED[reason ?? ""] ?? w.why.other;
 
   function close() {
     const was = asking;
@@ -79,6 +82,11 @@
     await tick();
     giveFocus(top, { preventScroll: true });
   }
+  async function pressed({ pay, said: message, bad }: { pay?: Lost | null; said: string; bad: boolean }) {
+    if (pay) looked = [pay, ...looked.filter(({ id }) => id !== pay.id)];
+    toast = { message, bad };
+    await onagain();
+  }
   /** Looks at the payday again when no answer to its ask came. */
   async function late({ id }: AskRow) {
     await onagain();
@@ -87,9 +95,10 @@
   }
 </script>
 
+{#snippet paid(one: PayRow)}<li><Row icon="coin" title="{nameOf(one.name)} · {money(one.cents)}" line={place(one) ?? ""} href="/staff/money/payday?{shown.owed || !run ? "" : `list=${run.id}&`}payout={one.paid}" /></li>{/snippet}
 {#snippet person(one: PayRow, line: string)}<li><span>{nameOf(one.name)} · {money(one.cents)}</span><small>{line}</small></li>{/snippet}
 
-<StaffPage {onback} {title} tab={w.name} room="money" back="/staff/money" phase={saving ? "saving" : asking || answering ? "asking" : "ready"} blocked={!!asking}>
+<StaffPage {onback} {title} tab={w.name} room="money" back="/staff/money" phase={saving ? "saving" : asking || answering || lostOpen ? "asking" : "ready"} blocked={!!asking}>
   <div class="tiles" data-payday={stands} tabindex="-1" bind:this={top}>
     {#if shown.owed}<p>{[shown.finalOn && w.closed(named(shown.month), day(shown.finalOn)), next || shown.ask ? w.line(money(shown.owed.least), money(shown.owed.all)) : ""].filter(Boolean).join(" ")}</p>{/if}
     {#if shown.waitsFor}<p data-waits>{w.notYet(named(shown.waitsFor))}</p>{/if}
@@ -108,9 +117,13 @@
       </Tile>
     {/if}
     {#if shown.ask}
-      <AskCard ask={shown.ask} now={shown.now} blocked={answering || !!saving || !!asking} bind:asking={answering} onlate={late}
+      <AskCard ask={shown.ask} now={shown.now} blocked={answering || !!saving || !!asking || !!lostOpen} bind:asking={answering} onlate={late}
         onanswered={async ({ said, done }) => { toast = { message: said, bad: !done }; await onagain(); await tick(); giveFocus(top, { preventScroll: true }); }} />
     {/if}
+    {#each lost as one, i (one.id)}
+      <LostPay pay={one} now={shown.now} can={shown.can} blocked={answering || !!saving || !!asking || !!lostOpen && lostOpen !== one.id} sample={i ? undefined : start?.lost} onpressed={pressed} {onagain}
+        bind:busy={() => lostOpen === one.id, on => { if (on) lostOpen = one.id; else if (lostOpen === one.id) lostOpen = ""; }} />
+    {/each}
     {#if stands !== "not-yet"}
       <div class="stats">
         <StatTile label={first} value={money(counted.cents)} line={w.people(counted.n)} />
@@ -134,7 +147,7 @@
     {/if}
     {#if failed.length}
       <Tile title={w.failed(failed.length, money(some(failed).cents))}>
-        <ul data-failed>{#each failed as one, i (i)}{@render person(one, [place(one), failedWhy(one)].filter(Boolean).join(" · "))}{/each}</ul>
+        <ul data-failed>{#each failed as one, i (i)}{@render person(one, [place(one), failedWhy(one, desk)].filter(Boolean).join(" · "))}{/each}</ul>
         <p class="hint">{w.failedLine}</p>
       </Tile>
     {/if}
@@ -144,7 +157,7 @@
     {#if shown.people.length}
       <Tile title={w.allTitle(shown.people.length)}>
         {#if most || shown.people.some(({ twice }) => twice)}
-          <ul data-all>{#each shown.people.filter(({ twice }, i) => twice || i < most) as one, i (i)}{@render person(one, [place(one), one.twice && w.twice].filter(Boolean).join(" · "))}{/each}</ul>
+          <ul data-all>{#each shown.people.filter(({ twice }, i) => twice || i < most) as one, i (i)}{#if one.paid && shown.can}{@render paid(one)}{:else}{@render person(one, [place(one), one.twice && w.twice].filter(Boolean).join(" · "))}{/if}{/each}</ul>
         {/if}
         {#if most < shown.people.length}<Button wide variant="quiet" onclick={() => most += PAGE}>{most ? w.more : w.all(shown.people.length)}</Button>{/if}
       </Tile>
@@ -153,9 +166,9 @@
     {#if next && !next.count}<p>{w.nobody}</p>
     {:else if next && shown.can}
       {#if next.refused}<p class="hint">{w.refused(next.refused)}</p>{/if}
-      <Button wide data-press="start" state={saving ? "disabled" : "rest"} onclick={() => { asking = "start"; says = ""; }}>{run ? w.again : w.start}</Button>
+      <Button wide data-press="start" state={saving || lostOpen ? "disabled" : "rest"} onclick={() => { asking = "start"; says = ""; }}>{run ? w.again : w.start}</Button>
     {/if}
-    {#if stops}<Button wide variant="quiet" data-press="stop" state={saving || answering ? "disabled" : "rest"} onclick={() => { asking = "stop"; says = ""; }}>{w.stop}</Button>{/if}
+    {#if stops}<Button wide variant="quiet" data-press="stop" state={saving || answering || lostOpen ? "disabled" : "rest"} onclick={() => { asking = "stop"; says = ""; }}>{w.stop}</Button>{/if}
     {#if shown.before.length}
       <Tile title={w.before}>
         <div>{#each shown.before as one (one.id)}<Row icon="coin" title={w.title(day(one.day))} line="{w.states[one.state]} · {said(one.went)}" href="/staff/money/payday?list={one.id}" />{/each}</div>

@@ -13,6 +13,7 @@ import { aloneWith, askAboutMoney, keepStop, stillHere, switches, takeMonth, yes
 import { monthOf } from "../views.ts";
 import { ASK_WHY_LONGEST } from "./asks.browser.ts";
 import { isCodeProblem, noCode, paydayAsks, typedCode, yesTo } from "./asks.ts";
+import { lostPays } from "./lost-pay.ts";
 import type { PastList, PaydayRow, PaydayState, PaydayView, PayRow, SeenList, Short, Some, StartAnswer } from "./payday.browser.ts";
 import { pressOf, refusal } from "./record.ts";
 import { only, typedIn } from "./safety.ts";
@@ -66,7 +67,7 @@ async function runSeen(run: PaydayRun, userId: string): Promise<PaydayView["run"
 }
 async function rowsOf(listed: readonly ListedPay[], people: readonly PaydayPerson[] = []): Promise<PayRow[]> {
   const name = await namesOf(listed.map(({ userId }) => userId)), twice = new Set(people.filter(({ state }) => state === "pay-no").map(({ userId }) => userId));
-  const rows = listed.map(({ userId, ...row }): PayRow => ({ ...row, name: name(userId), twice: row.state === "ready" && twice.has(userId) }));
+  const rows = listed.map(({ id, userId, ...row }): PayRow => ({ ...row, name: name(userId), twice: row.state === "ready" && twice.has(userId), ...row.state === "paid" && id && { paid: id } }));
   // Someone has to look at these before anybody says yes.
   return [...rows.filter(({ twice }) => twice), ...rows.filter(({ twice }) => !twice)];
 }
@@ -79,8 +80,8 @@ async function refusedOf(listed: readonly ListedPay[]) {
 }
 const mayStart = (state: PaydayState) => state === "ready" || state === "short" || state === "stopped";
 
-/** Payday: the one there is now, or one of the lists before it. */
-export async function paydayRoom(access: Access, wanted: string | null = null, clock: Clock = systemClock): Promise<PaydayView> {
+/** Payday: the one there is now, or one of the lists before it. `payout` is one that was picked, to ask Coinflow about. */
+export async function paydayRoom(access: Access, wanted: string | null = null, payout: string | null = null, clock: Clock = systemClock): Promise<PaydayView> {
   const { final, next, runs, run: newest, state: stands } = await standing(clock), picked = runs.find(({ id }) => id === wanted), old = !!picked, run = picked ?? newest;
   const state = picked ? stateOf(picked) : stands, can = may(access.staff.job, access.staff.ticks, "money_move");
   const now = old || !final ? null : await paydayNow(final.month, clock), owed = now?.people.filter(({ owedCents }) => owedCents > 0n) ?? [], starts = !old && mayStart(state);
@@ -94,6 +95,7 @@ export async function paydayRoom(access: Access, wanted: string | null = null, c
     // A list that stopped says who it paid, and what can be started now says who comes next.
     people: await rowsOf(starts && now ? now.listed : run ? await payoutsOn(run.id) : [], now?.people),
     ask: run?.state === "asked" ? (await paydayAsks(access)).find(({ day }) => day === run.day) ?? null : null,
+    lost: await lostPays(access, payout && /^[\w-]{1,64}$/.test(payout) ? payout : null, old),
     before: runs.filter(one => one !== run || starts).map((one): PastList => ({ id: one.id, day: one.day, state: one.state, went: went(one) })),
   };
 }

@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { Desk, DisputeCase, Disputes, FixForm, HeldMoney, MonthClose, Payday, RukenMoney, type AskSeat, type CloseRow, type CloseView, type ClosingMonth, type DisputeRow, type DisputesView, type DisputeView, type FixAsk, type FixSeen, type FixView, type GiveBackAsk, type Losing, type MoneySpan, type MoneyView, type MonthSeen, type PaydayAsk, type PaydayRow, type PaydayState, type PaydayView, type PayRow, type HoldAsk, type HoldRow, type HoldsView } from "../features/staff/staff.browser.ts";
+  import { Desk, DisputeCase, Disputes, FixForm, HeldMoney, MonthClose, Payday, RukenMoney, type AskSeat, type CloseRow, type CloseView, type ClosingMonth, type DisputeRow, type DisputesView, type DisputeView, type FixAsk, type FixSeen, type FixView, type GiveBackAsk, type Losing, type MoneySpan, type MoneyView, type MonthSeen, type PaydayAsk, type PaydayRow, type PaydayState, type PaydayView, type PayRow, type HoldAsk, type HoldRow, type HoldsView, type LostPay, type SaidAsk } from "../features/staff/staff.browser.ts";
   const { Story } = defineMeta({ title: "Staff" });
   const onback = () => {};
   const november: MoneySpan = { month: "2026-11", state: "final", finalOn: "2026-12-10", paidOn: "2026-12-15", percent: 30, in: 3_397_788, memberships: 1_998_000, extras: 1_399_788, sold: 2_812, back: 8_991, turned: 0, disputed: 499, earlier: 0, aside: 0, split: 0, freed: 0,
@@ -45,7 +45,11 @@
   const toPay = [payRow("Pixel Fern", 186_200), payRow("Marsh Co.", 94_120, { way: usdc }), payRow("Dana Marsh", 4_100)], seenList = { count: 3, cents: 284_420, hash: "a".repeat(64) };
   const owed: PaydayView["owed"] = { all: 312_000, least: 2_500, held: 12_000, small: { n: 9, cents: 9_480 }, cant: { n: 2, cents: 6_100 } };
   const payRun = (more: Partial<NonNullable<PaydayView["run"]>> = {}): NonNullable<PaydayView["run"]> => ({ id: "run", by: "Noor", mine: false, at: "2026-12-10T17:00:00Z", went: { n: 0, cents: 0 }, onWay: 0, yes: { by: "Ava", mine: true, at: "2026-12-10T17:40:00Z", alone: false }, ended: null, ...more });
-  const payday = (state: PaydayState, more: Partial<PaydayView> = {}): PaydayView => ({ now, can: true, alone: false, state, day: "2026-12-15", month: "2026-11", finalOn: "2026-12-10", waitsFor: null, off: false, owed, next: null, run: null, people: toPay, ask: null, before: [], ...more });
+  const payday = (state: PaydayState, more: Partial<PaydayView> = {}): PaydayView => ({ now, can: true, alone: false, state, day: "2026-12-15", month: "2026-11", finalOn: "2026-12-10", waitsFor: null, off: false, owed, next: null, run: null, people: toPay, ask: null, lost: [], before: [], ...more });
+  const lostOne = (more: Partial<LostPay> = {}): LostPay => ({ id: "payout", name: "Marsh Co.", cents: 94_120, since: "2026-12-15T17:00:00Z", state: "asking-coinflow", reason: null, can: ["arrived", "not_sent", "came_back"], alone: false, ask: null, ...more });
+  const saidAsk = (seat: AskSeat, more: Partial<SaidAsk> = {}): SaidAsk => ({ kind: "money_said", id: "said", about: { id: "", name: "Marsh Co." }, by: seat === "own" || seat === "alone" ? "Ava" : "Noor", mine: seat === "own" || seat === "alone", why: "It answered our letter on Monday.", at: "2026-12-10T17:00:00Z", seat, code: true, payout: "payout", said: "arrived", number: "co-4417-77", cents: 94_120, ...more });
+  const withLost = (more: Partial<LostPay> = {}) => payday("done", { run: payRun({ went: { n: 3, cents: 284_420 } }), waitsFor: "2026-12", people: toPay.map(one => ({ ...one, state: "paid" as const, paid: "payout" })), lost: [lostOne(more)] });
+  const typedIt = { asking: true, said: "arrived", number: "co-4417-77", why: "It answered our letter on Monday.", code: "123456" } as const;
   const payAsk = (seat: AskSeat): PaydayAsk => ({ kind: "money_payday", id: "ask", about: { id: "", name: null }, by: seat === "own" || seat === "alone" ? "Ava" : "Noor", mine: seat === "own" || seat === "alone", why: "November 2026's pay.", at: "2026-12-10T17:00:00Z", seat, code: true, day: "2026-12-15", n: 3, cents: 284_420, hash: seenList.hash });
   const canStart = payday("ready", { next: { ...seenList, refused: 0 } });
   const wentOut = [payRow("Pixel Fern", 186_200, { state: "paid" }), payRow("Marsh Co.", 94_120, { state: "sent", way: usdc }), payRow("Dana Marsh", 4_100)];
@@ -187,6 +191,21 @@
 <Story asChild name="Payday done"><Payday {onback} {onagain} view={payday("done", { run: payRun({ went: { n: 3, cents: 284_420 } }), waitsFor: "2026-12", people: toPay.map(one => ({ ...one, state: "paid" as const })), before: [lists[1]!] })} /></Story>
 <Story asChild name="Payday some didn't go through"><Payday {onback} {onagain} view={payday("done", { run: payRun({ went: { n: 3, cents: 284_420 }, yes: { by: "Ava", mine: true, at: "2026-12-10T17:40:00Z", alone: true } }), waitsFor: "2026-12", people: wentWrong })} sample={{ all: true }} /></Story>
 <Story asChild name="Payday a list of before"><Payday {onback} {onagain} view={payday("stopped", { finalOn: null, owed: null, can: false, run: payRun({ went: { n: 1, cents: 186_200 }, ended: stoppedBy }), people: [wentOut[0]!, payRow("Marsh Co.", 94_120, { state: "left_out", reason: "stopped", way: usdc })] })} /></Story>
+<Story asChild name="Payday a payout nobody can explain"><Payday {onback} {onagain} view={withLost()} sample={{ all: true }} /></Story>
+<Story asChild name="Payday a payout nobody can explain read only"><Payday {onback} {onagain} view={{ ...withLost({ can: [] }), can: false }} /></Story>
+<Story asChild name="Payday asking Coinflow about a payout"><Payday {onback} {onagain} view={withLost()} sample={{ lost: { saving: "look" } }} /></Story>
+<Story asChild name="Payday Coinflow is down for a payout"><Payday {onback} {onagain} view={withLost()} sample={{ lost: { says: "Coinflow didn't answer. Try again. Nothing was written down." } }} /></Story>
+<Story asChild name="Payday what Coinflow answered"><Payday {onback} {onagain} view={withLost()} sample={{ lost: { asking: true } }} /></Story>
+<Story asChild name="Payday what Coinflow answered without its number"><Payday {onback} {onagain} view={withLost()} sample={{ lost: { ...typedIt, number: "", says: "Type Coinflow's number first." } }} /></Story>
+<Story asChild name="Payday what Coinflow answered alone"><Payday {onback} {onagain} view={withLost({ alone: true })} sample={{ lost: { ...typedIt, said: "not_sent" } }} /></Story>
+<Story asChild name="Payday what Coinflow answered saving"><Payday {onback} {onagain} view={withLost()} sample={{ lost: { ...typedIt, saving: "ask" } }} /></Story>
+<Story asChild name="Payday what Coinflow answered waits for your yes"><Payday {onback} {onagain} view={withLost({ state: "asked", can: [], ask: saidAsk("second") })} /></Story>
+<Story asChild name="Payday what Coinflow answered waits for someone else"><Payday {onback} {onagain} view={withLost({ state: "asked", can: [], ask: saidAsk("own", { said: "not_sent", number: null }) })} /></Story>
+<Story asChild name="Payday Coinflow's answer changed"><Payday {onback} {onagain} view={withLost()} sample={{ lost: { changed: true } }} /></Story>
+<Story asChild name="Payday a payout arrived after all"><Payday {onback} {onagain} view={withLost({ state: "arrived", can: ["came_back"] })} /></Story>
+<Story asChild name="Payday a payout was never sent"><Payday {onback} {onagain} view={withLost({ state: "not-sent", reason: "not-sent", can: [] })} /></Story>
+<Story asChild name="Payday a payout came back"><Payday {onback} {onagain} view={withLost({ state: "came-back", reason: "bank", can: [] })} /></Story>
+<Story asChild name="Desk what Coinflow answered"><Desk view={{ name: "Ava", job: "owner", firstWeek: false, ticked: false, unreported: null, rooms: [] }} desk={{ now, rows: [], asks: [saidAsk("second")], rest: null, away: null, watch: null, solo: false }} /></Story>
 <Story asChild name="Desk a payday"><Desk view={{ name: "Ava", job: "owner", firstWeek: false, ticked: false, unreported: null, rooms: [] }} desk={{ now, rows: [], asks: [payAsk("second")], rest: null, away: null, watch: null, solo: false }} /></Story>
 
 <Story asChild name="RukenMoney held payouts"><RukenMoney {onback} {view} disputes={{ n: 0, ask: null }} held={{ n: 2, cents: 41_200, ask: null }} /></Story>

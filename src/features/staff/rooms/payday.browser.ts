@@ -1,6 +1,8 @@
+import type { MoneyDeskWords } from "../../../lib/words/moneydesk/index.ts";
 import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import { send } from "../../actions/actions.browser.ts";
 import { MONEY_WAIT_MS, type CodeProblem, type PaydayAsk } from "./asks.browser.ts";
+import type { LostPay } from "./lost-pay.browser.ts";
 
 export { default as Payday } from "../money/Payday.svelte";
 
@@ -17,6 +19,8 @@ export interface PayRow {
   way: { kind: "bank" | "usdc"; last4: string } | null;
   /** Their pay was refused on two lists before and no bank or wallet is to blame, so someone looks first. */
   twice: boolean;
+  /** The payout's id when it was paid, because it can still come back. */
+  paid?: string;
 }
 export type PaydayState = "not-yet" | "ready" | "asked" | "approved" | "sending" | "short" | "stopped" | "done";
 /** How many people, and how much in cents. */
@@ -43,6 +47,8 @@ export interface PaydayView {
   } | null;
   people: PayRow[];
   ask: PaydayAsk | null;
+  /** The payouts somebody asks Coinflow about, and one that was picked. A list of before has only that one. */
+  lost: LostPay[];
   /** The other lists there were, the newest first. */
   before: PastList[];
 }
@@ -53,6 +59,12 @@ export interface PaydayRow { day: string | null; month: string; state: PaydaySta
 export type StartAnswer = { view: PaydayView; /** Someone alone said yes with it. */ done: boolean; /** How many people nothing new was heard about. */ notAsked: number };
 /** Why a list wasn't started, for one that Coinflow holds too little for. In cents. */
 export interface Short { has: number; needs: number }
+
+/** Why a payout failed or came back. */
+export function failedWhy({ state, reason }: Pick<PayRow, "state" | "reason">, { payday: { why: w } }: MoneyDeskWords): string {
+  const said: Record<string, string> = { bank: w.bank, wallet: w.wallet, person: w.person, short: w.short, "not-sent": w.never };
+  return state === "returned" && reason !== "wallet" ? w.returned : said[reason ?? ""] ?? w.other;
+}
 
 /** Before the list is made the provider is asked about those who were refused, then about ID checks, and then what it holds. */
 export const START_WAIT_MS = 130_000 + MONEY_WAIT_MS;

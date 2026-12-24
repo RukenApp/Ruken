@@ -7,7 +7,7 @@ import { refundsOf, type Refunds } from "../../membership/membership.ts";
 import { blot, namesOf } from "../../record/record.ts";
 import { systemClock } from "../../../lib/clock.ts";
 import { may } from "../jobs.ts";
-import { askWith, closedWith, makeAsk, settleAsk, stillOnStaff, takeStanding, type AskTx } from "../repository.ts";
+import { askWith, closedWith, makeAsk, settleAsk, stillHere, stillOnStaff, takeStanding, type AskTx } from "../repository.ts";
 import { moneyOn } from "../../money/money.ts";
 import { ASK_WHY_LONGEST, type CodeProblem } from "./asks.browser.ts";
 import { banAsks, checkBan, isCodeProblem, kindOf, KINDS, noCode, seatOf, typedCode, yesTo } from "./asks.ts";
@@ -147,6 +147,12 @@ export const answerAsk: PressRun = async (access, fields, { params, locals }) =>
     : act === "no" ? { answer: "no", action: "ask.refuse", room, detail, money, seat, run }
     : { answer: "taken_back", action: "ask.take_back", room, detail, money, run, seat: async () => ask.askedById === userId && can(kind.ask) ? { doneAlone: false } : null });
   return asked(access, ask.subject?.kind === "account" ? ask.about : null, async () => {
+    // Only for someone whose yes would count. Anybody else is refused below, as ever.
+    const asks = act === "yes" && ask.answer === null && kind.before && ["second", "alone"].includes(await seatOf(staff, ask, name)) && await stillHere(staff), gone = asks ? await kind.before!(ask, locals.root) : null;
+    if (gone) {
+      await settleAsk(ask, { staff, press: { ...by.press, why: gone } }, { answer: "taken_back", action: "ask.take_back", room, detail, money, run, seat: async () => ({ doneAlone: false }) });
+      throw new GameError(gone, 409);
+    }
     const no = await settle();
     // A yes that was kept and never finished is finished by the next one, which is then told that it was answered, or that it failed.
     const said = act === "yes" && (!no || no === "answered" && (await askWith(ask.id))?.answer === "yes");
