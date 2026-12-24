@@ -7,11 +7,11 @@ import { whole } from "../../../lib/whole.ts";
 import { isAdultOn } from "../../accounts/accounts.ts";
 import { decided, type Decider, type HiddenResult, type Whose } from "../../actions/actions.ts";
 import { DECISION_MS, whoseGame, type createChecks } from "../../checks/checks.ts";
-import { lockedAmong } from "../../childsafety/childsafety.ts";
+import { lockedAmong, lockedWriter } from "../../childsafety/childsafety.ts";
 import { whoseAnswer } from "../../gethelp/gethelp.ts";
 import { holdHidden, waitingAmong, waitsForCase } from "../../looks/looks.ts";
 import { whosePage } from "../../profiles/profiles.ts";
-import { aiBudget, answerSpotCheck, appendRecord, lockAiLimit, setAiLimit, settle, startAgain, tell, type AiHold, type SpotCheck, type Stopped } from "../../record/record.ts";
+import { aiBudget, answerSpotCheck, appendRecord, lockAiLimit, newestActor, setAiLimit, settle, startAgain, tell, type AiHold, type SpotCheck, type Stopped } from "../../record/record.ts";
 import { decideHiddenReview, hideReview, whoseReview, whoseReviews } from "../../reviews/reviews.ts";
 import { decideHiddenTalk, hideTalk, whosePost, whosePosts } from "../../talks/talks.ts";
 import { hidesFor, turnsDownFor } from "../finding.ts";
@@ -102,6 +102,14 @@ export async function postsNow(posts: { kind: PostKind; id: string }[]) {
       changedAt: post.changedAt, hiddenAt: post.hiddenAt, hiddenById: post.hiddenById }] as const] : [];
   }));
 }
+
+/** Who wrote a post that only the Owner decides on: it has a case, also once it is deleted, or it waits for one, which `writer` is for. */
+export const writerOfLocked = async (post: { kind: PostKind; id: string }, writer?: string) =>
+  await lockedWriter(post) ?? (writer && await waitsForCase({ kind: post.kind, thingId: post.id }, prisma()) ? writer : undefined);
+
+/** Whether somebody on staff ever took this post down, or kept it hidden. The record says so, also once the post is deleted. */
+export const tookDown = async ({ kind, id }: { kind: PostKind; id: string }) =>
+  await newestActor(prisma(), { subjectKind: kind, subjectId: id }, ["report.post.take_down", "held.keep_hidden"]) === "person";
 
 /** The posts the AI hid and nobody has decided, the longest wait first, each with everyone it is about. One its writer has deleted since is left out. */
 export async function hiddenPosts() {

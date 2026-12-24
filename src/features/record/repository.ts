@@ -140,7 +140,7 @@ export async function namesOf(ids: (string | null)[]) {
 }
 
 const signIns = { OR: [{ action: "sign_in" }, { action: { startsWith: "sign_in." } }] };
-const lookUps = { action: { in: ["account.open", "account.miss", "account.details"] } };
+const lookUps = { action: { in: ["account.open", "account.miss", "account.details", "report.post.open"] } };
 const shown: Record<RecordShow, Prisma.StaffRecordWhereInput> = {
   presses: { actor: { not: "ai" }, NOT: [signIns, lookUps] }, ai: { actor: "ai" }, look_ups: lookUps, sign_ins: signIns,
 };

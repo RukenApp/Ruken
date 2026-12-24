@@ -32,6 +32,7 @@ it.each([
   [{ action: "report.post.leave_up", actorName: "Ava", about: { kind: "review", name: "Bog Bash" } }, "Ava kept a review of Bog Bash up"],
   [{ action: "report.post.leave_up", about: { kind: "reply", name: null } }, "Theo kept a reply up"],
   [{ action: "report.post.take_down", about: { kind: "talk", name: null } }, "Theo took a talk down"],
+  [{ action: "report.post.open", about: { kind: "review", name: "Bog Bash" } }, "Theo opened a review of Bog Bash while it was down"],
   [{ action: "report.message.take_down", about: { kind: "message", name: "Rain Cats" } }, "Theo took a help message about Rain Cats down"],
   [{ action: "report.page.take_down", about: { kind: "page", name: "Fern" } }, "Theo took the page of Fern down"],
   [{ action: "report.page.leave_up", about: { kind: "page", name: null } }, "Theo kept a page up"],

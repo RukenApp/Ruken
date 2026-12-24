@@ -127,6 +127,9 @@ export const reportedToo = async (caseId: string, post: { kind: string; id: stri
 
 /** Whether a case stands that holds this post, as it said those words when they were locked. Only the Owner decides on the post then. */
 export const wordsLocked = async (post: { kind: string; id: string }, db: Tx) => (await lockedAmong([wordsKey(post)], db)).size > 0;
+/** Who wrote a post that such a case holds, also once it is deleted. */
+export const lockedWriter = async (post: { kind: string; id: string }, db: Tx = prisma()) =>
+  (await db.childSafetyCase.findFirst({ where: { key: wordsKey(post), notHarmAt: null, wasUp: true }, select: { uploaderId: true } }))?.uploaderId;
 
 /** Whether the check with this id was ever locked. */
 export const everLocked = async (subjectId: string, db: Tx) => await db.childSafetyCase.count({ where: { subjectId } }) > 0;

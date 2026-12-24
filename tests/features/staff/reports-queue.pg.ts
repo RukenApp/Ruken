@@ -13,7 +13,7 @@ import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 // The reports queue: its order, whose each case is, who took it, and many decided at once (staff spec, section 4.1).
 setDefaultTimeout(60_000);
 const origin = "https://example.test", ana = "ana", rae = "rae", [reporter, second] = [MEMBERS[0].id, MEMBERS[1].id];
-const root = { files: new MemoryFileStore(), looks: { postLockSince: null }, play: { siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
+const root = { files: new MemoryFileStore(), looks: { postLockSince: null as string | null }, play: { siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
   ai: { decisions: createOffDecisions(), writer: createOffWriter() } };
 const review = REVIEWS[0].id, answer = HELP_MESSAGES.find(({ fromMaker }) => fromMaker)!.id, question = HELP_MESSAGES.find(({ fromMaker }) => !fromMaker)!.id, { id: gameId, slug } = GAMES[0], { id: pageUserId, handle } = MAKERS[0];
 const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000);
@@ -174,7 +174,7 @@ it("leads from a page, a post and a help message to the account of whoever wrote
   }
 });
 
-it("opens a post that staff took down for the Owner alone, and only while it is down", async () => {
+it("opens a post that staff took down for the Owner alone while nobody can lock one, and only while it is down", async () => {
   const [wrote, host] = ["wrote", "host"].map(name => name.padEnd(24, "0")) as [string, string], dates = { madeAt: ago(1), changedAt: ago(1) };
   for (const id of [wrote, host]) await db.user.create({ data: { id, name: "Pebble", email: id + "@example.test" } });
   const says = (kind: string) => `Meet me after school (${kind})`, mine = { userId: wrote, ...dates };
@@ -202,4 +202,31 @@ it("opens a post that staff took down for the Owner alone, and only while it is 
     await remove();
     await missing(["owner"], "deleted by its writer");
   }
+});
+
+it("says that a post was deleted once staff had taken it down, from the day they can lock one", async () => {
+  const wrote = "deleter".padEnd(24, "0"), dates = { madeAt: ago(1), changedAt: ago(1) }, reports = { create: { userId: reporter, reason: "other" as const, ...dates } };
+  await db.user.create({ data: { id: wrote, name: "Pebble", email: wrote + "@example.test" } });
+  const { id: talk } = await db.talk.create({ data: { gameId, userId: wrote, title: "Meet me after school", ...dates, reports } });
+  const { id: reviewed } = await db.playerReview.create({ data: { gameId, userId: wrote, stars: 1, playedSeconds: 900, words: "Meet me after school", ...dates, reports } });
+  const { id: never } = await db.talk.create({ data: { gameId, userId: wrote, title: "Tips", ...dates } });
+  const open = (kind: string, id: string, job: StaffJob) => call(ana, "staff/reports/post/[kind=post]/[id=id]/+page.server", { kind, id }, undefined, job);
+  const seen = async (kind: string, id: string, job: StaffJob) => (await (await open(kind, id, job)).json() as { view: object }).view;
+  try {
+    for (const [kind, id, remove] of [["talk", talk, () => db.talk.delete({ where: { id: talk } })], ["review", reviewed, () => db.playerReview.delete({ where: { id: reviewed } })]] as const) {
+      const press = { action: "take-down", reason: "other", version: dates.changedAt.toISOString() };
+      expect((await call(ana, "api/staff/posts/[kind=post]/[id=id]/+server", { kind, id }, press)).status, kind).toBe(200);
+      root.looks.postLockSince = "2027-01-31";
+      for (const job of ["checker", "lead", "owner"] as const) expect(await seen(kind, id, job), kind + " for " + job).toMatchObject({ down: true, locks: true, own: null, owner: job === "owner" });
+      await remove();
+      for (const job of ["checker", "lead", "owner"] as const) expect(await seen(kind, id, job), kind + " for " + job).toEqual({ kind, id, owner: job === "owner", gone: "deleted" });
+      root.looks.postLockSince = null;
+      for (const job of ["checker", "owner"] as const) await expect(open(kind, id, job), kind + " for " + job).rejects.toMatchObject({ status: 404 });
+    }
+    // One that staff never took down has nothing to say, there or not.
+    root.looks.postLockSince = "2027-01-31";
+    await expect(open("talk", never, "owner")).rejects.toMatchObject({ status: 404 });
+    await db.talk.delete({ where: { id: never } });
+    await expect(open("talk", never, "owner")).rejects.toMatchObject({ status: 404 });
+  } finally { root.looks.postLockSince = null; }
 });

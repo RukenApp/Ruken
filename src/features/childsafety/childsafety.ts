@@ -8,7 +8,7 @@ import { clearCase, isCopy, mendReturn, openTaken, reportFromGame, returnToGame,
 
 export type * from "./ports.ts";
 export { keepWords, TAKEN } from "./move.ts";
-export { closeCase, closeWords, copiesOf, everLocked, holdPage, isAi, isGameFile, isLocked, lastLock, lockedAmong, lockedPost, lockEnds, lockGameFile, lockWords, MOVING, newId, openCase, postsNotHeld, reportCase, reportedToo, safetyRows, uploaderOf, wasTaken, wordsLocked } from "./repository.ts";
+export { closeCase, closeWords, copiesOf, everLocked, holdPage, isAi, isGameFile, isLocked, lastLock, lockedAmong, lockedPost, lockedWriter, lockEnds, lockGameFile, lockWords, MOVING, newId, openCase, postsNotHeld, reportCase, reportedToo, safetyRows, uploaderOf, wasTaken, wordsLocked } from "./repository.ts";
 
 /**
  * Finishes the move of one case's file, or of every one that isn't finished. A move that fails is only tried again later: the
