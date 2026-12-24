@@ -333,16 +333,20 @@ describe("what is kept", () => {
     expect(await ask(studio, TEN, clockAt("2027-03-23T05:00:00Z"))).toMatchObject({ asked: expect.any(String) });
   });
 
-  it("keeps what the last yes agreed to when it comes just before the end, and hears none that comes after", async () => {
-    const [studio, other] = await studioOf(40), id = await asked(studio), [late, last] = await studioOf(40), over = await asked(late);
-    const end = () => forget("2027-03-18T05:00:00Z"), yes = (askId: string, who: string) => () => says(askId, who, "yes", clockAt("2027-03-18T04:59:59Z"));
-    await behind<unknown>(row(id), [yes(id, other!), end]);
-    expect([await stateOf(id), await answers(id), await versions(studio)]).toEqual(["agreed", { [studio]: "yes", [other!]: "yes" }, [{ fromPeriod: "2027-04", ...TEN, askId: id }]]);
-    // The first end has ended this one as well, so it is asked anew.
-    expect(await stateOf(over)).toBe("taken_back");
-    const next = await asked(late, TEN, clockAt("2027-03-18T06:00:00Z"));
-    const [, heard] = await behind<unknown>(row(next), [() => forget("2027-03-26T05:00:00Z"), () => says(next, last!, "yes", clockAt("2027-03-26T05:00:00Z"))]);
-    expect([heard, await stateOf(next), await versions(late)]).toEqual(["over", "taken_back", []]);
+  it.each([["yes", "agreed", "over"], ["no", "open", "over"], ["take_back", "taken_back", "taken_back"]] as const)("counts a %s that comes just before the end, and none that comes at the end", async (reply, before, after) => {
+    const presser = (studio: string, other: string) => reply === "take_back" ? studio : other;
+    const [studio, other] = await studioOf(40), id = await asked(studio), last = "2027-03-18T04:59:59Z", end = "2027-03-18T05:00:00Z";
+    const [said] = await behind<unknown>(row(id), [() => says(id, presser(studio, other!), reply, clockAt(last)), () => forget(end)]);
+    // A no keeps its own days, and the question ends all the same. The other two had ended it by then.
+    const kept = { yes: { [studio]: "yes", [other!]: "yes" }, no: { [other!]: "no" }, take_back: {} }[reply];
+    expect([said, await stateOf(id), await answers(id)]).toEqual([before, reply === "yes" ? "agreed" : "taken_back", kept]);
+    expect((await db.poolAsk.findUniqueOrThrow({ where: { id } })).endedAt).toEqual(new Date(reply === "no" ? end : last));
+    expect(await versions(studio)).toEqual(reply === "yes" ? [{ fromPeriod: "2027-04", ...TEN, askId: id }] : []);
+
+    // Asked only now, because an end takes every question of its age with it.
+    const [late, slow] = await studioOf(40), next = await asked(late, TEN, clockAt("2027-03-18T06:00:00Z")), over = "2027-03-26T05:00:00Z";
+    const [, heard] = await behind<unknown>(row(next), [() => forget(over), () => says(next, presser(late, slow!), reply, clockAt(over))]);
+    expect([heard, await stateOf(next), await answers(next), await versions(late)]).toEqual([after, "taken_back", {}, []]);
   });
 
   it("tells the maker for 30 days that their newest question is over, until another is asked", async () => {
