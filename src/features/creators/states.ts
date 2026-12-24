@@ -1,0 +1,137 @@
+import type { Viewer } from "../accounts/accounts.ts";
+import { visibleAges } from "../games/games.ts";
+import type { Apart } from "../people/people.ts";
+import type { Hidden, PostKind, PostState, SeenPost } from "./ports.ts";
+
+// The states of a post and who may see it: section 3.2 of the Slice 10a spec. Nothing here reads anything. `store/` hands it the facts.
+
+/** Where a post can go from each state. The database holds the same list, and a test compares the two. */
+export const MOVES: Record<PostKind, Partial<Record<PostState, readonly PostState[]>>> = {
+  clip: {
+    draft: ["making", "deleted"],
+    making: ["waiting", "failed", "deleted"],
+    waiting: ["shown", "sent_back", "failed", "locked", "deleted"],
+    failed: ["making", "locked", "deleted"],
+    sent_back: ["making", "shown", "locked", "deleted"],
+    shown: ["taken_down", "locked", "deleted"],
+    taken_down: ["shown", "locked", "deleted"],
+    locked: ["shown", "sent_back", "taken_down", "deleted"],
+  },
+  stream: {
+    live: ["ended", "taken_down", "locked"],
+    ended: ["taken_down", "locked"],
+    taken_down: ["ended", "locked"],
+    locked: ["ended", "taken_down"],
+  },
+};
+export const mayMove = (kind: PostKind, from: PostState, to: PostState) => !!MOVES[kind][from]?.includes(to);
+
+/**
+ * Where a locked post goes once the Owner says that it isn't harm: back to what it was, which `why` and `shownAt` say. `rest` is what its
+ * look said without the harm, and counts only for a clip that had no answer yet. The database refuses any other way.
+ */
+export function afterLock(post: { kind: PostKind; why: string | null; shownAt: Date | null; gone: boolean }, rest: "shown" | "sent_back"): PostState {
+  const clip = post.kind === "clip";
+  if (clip && post.gone) return "deleted";
+  if (post.shownAt) return post.why ? "taken_down" : clip ? "shown" : "ended";
+  return post.why ? "sent_back" : rest;
+}
+
+/** One clip of a post, for what is about that clip alone: its look, its case, and the ask about one that was sent back. */
+export const clipIdOf = (post: string, round: number) => `${post}.${round}`;
+
+// Lists that can grow. The database checks only that each word is a short one.
+/** What our AI says is wrong with a clip. `unsure` is a doubt of any kind. */
+export const LOOK_WHY = ["sexual", "violence", "hateful", "scam", "private_info", "not_for_kids", "other", "other_game", "unsure"] as const;
+/** What a person can pick. */
+export const PERSON_WHY = ["music", "other_game", "copied", "not_for_kids", "blurry", "shows_you"] as const;
+export type Why = (typeof LOOK_WHY | typeof PERSON_WHY)[number];
+/** `child`: it could harm a child. */
+export const POST_REPORTS = ["other_game", "not_for_kids", "hateful", "scam", "copied", "other", "child"] as const;
+export type PostReport = (typeof POST_REPORTS)[number];
+/** What a report came to. `gone`: its creator deleted the post, so nobody answered. */
+export const CLOSED_AS = ["left_up", "taken_down", "locked", "gone"] as const;
+export type ClosedAs = (typeof CLOSED_AS)[number];
+/** `ours`: it was no fault of the file. */
+export const CLIP_FAILED = ["too_short", "too_long", "too_slow", "unreadable", "ours"] as const;
+export type ClipFailed = (typeof CLIP_FAILED)[number];
+export const NOTICE_KINDS = ["shown", "sent_back", "failed", "taken_down", "hidden", "back", "streams_stopped", "streams_on"] as const;
+export type NoticeKind = (typeof NOTICE_KINDS)[number];
+
+/** A report with no answer yet that says a post could harm a child. */
+export interface OpenHarm {
+  /** What a person last said to any such report by the same person. Null when nobody has yet. */
+  last: Exclude<ClosedAs, "gone"> | null;
+  /** Such a report on that same post had an answer before. This one waits for a person and hides nothing. */
+  again: boolean;
+}
+/** Whether one of these hides what they are about. For streams that is all of a creator's, so the call from the play page asks it too. */
+export const harmHides = (open: readonly OpenHarm[]) => open.some(({ last, again }) => last !== "left_up" && !again);
+
+type Age = ReturnType<typeof visibleAges>[number];
+/** All that decides who sees a post. */
+export interface PostFacts {
+  id: string;
+  kind: PostKind;
+  state: PostState;
+  /** The gate of its kind. While that is shut there is no such post, for anybody. */
+  open: boolean;
+  /** Its creator deleted it while it was locked. */
+  gone: boolean;
+  /** The sizes of a clip are made. A lock takes them away, and they are made again when it was a wrong call. */
+  encoded: boolean;
+  /** For a clip the ones about it. For a stream the ones about any stream of its creator. */
+  harm: readonly OpenHarm[];
+  /** Somebody reported it, whether that has an answer or not. */
+  reported: boolean;
+  /** The switch that turns every stream off with one press. The one for clips stops new ones only, so it is never this. */
+  switchedOff: boolean;
+  /** The gate for posting by somebody under 18. */
+  young: boolean;
+  /** `here`: their account isn't on hold, closing or gone. `stopped`: a stream of theirs was wrong, and nobody let them on again. */
+  creator: { id: string; ageBand: Viewer["ageBand"]; here: boolean; stopped: boolean };
+  /** `out`: people can play it. `takesPosts`: its maker's switch. `apart`: its maker and the creator blocked each other, whoever did. */
+  game: { makerId: string; ageRating: Age; out: boolean; takesPosts: boolean; apart: boolean };
+}
+
+/** What hides a post from others, the gravest first, or null. It goes by itself when the reason does. */
+export function hiddenBy({ kind, creator, game, ...post }: PostFacts): Hidden | null {
+  const stream = kind === "stream", under18 = creator.ageBand !== "adult";
+  const reasons: [Hidden, boolean][] = [
+    ["harm", harmHides(post.harm)],
+    ["stopped", stream && creator.stopped],
+    ["switch", stream && post.switchedOff],
+    ["creator", !creator.here],
+    // Nobody can look at a stream first, so that gate is for clips alone.
+    ["young", under18 && (stream || !post.young)],
+    ["game", !game.out],
+    ["maker_off", !game.takesPosts],
+    ["apart", game.apart],
+    ["age", !visibleAges(creator).includes(game.ageRating)],
+    ["sizes", !stream && !post.encoded],
+  ];
+  return reasons.find(([, so]) => so)?.[0] ?? null;
+}
+
+/** A member. `apart` is `apartOf()` of them. */
+export type Person = Pick<Viewer, "userId" | "ageBand"> & { apart: Apart };
+/** Who asks: a member, somebody who isn't signed in, or a staff session with `reports`, which sees what was reported and nothing else. */
+export type Asker = Person | "reports" | null;
+
+/** Whether they may see this post, and as whom. Every page, answer and file asks this one function, for clips and streams alike. */
+export function canSee(asker: Asker, post: PostFacts): SeenPost | null {
+  const { creator, game, kind, state } = post;
+  if (!post.open || state === "deleted" || post.gone) return null;
+  const hidden = hiddenBy(post), up = state === "shown" || state === "live" || state === "ended";
+  const see = (as: SeenPost["as"], files: SeenPost["files"], muted = false) => ({
+    post: post.id, kind, as, state: state === "locked" ? "checking" : state, hidden, files: kind === "clip" ? files : null, muted,
+    nicknameOnly: creator.ageBand !== "adult",
+  }) as SeenPost;
+
+  if (asker === "reports") return post.reported && state !== "locked" ? see("staff", "asked") : null;
+  if (asker?.userId === creator.id) return see("creator", state === "locked" ? null : up && !hidden ? "signed" : "asked");
+  if (!up || hidden || !visibleAges(asker).includes(game.ageRating)) return null;
+  const people = [creator.id, game.makerId];
+  if (asker && people.some(id => asker.apart.apart.has(id))) return null;
+  return see("anyone", "signed", !!asker && people.some(id => asker.apart.muted.has(id)));
+}

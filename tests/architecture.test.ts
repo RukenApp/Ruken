@@ -29,6 +29,7 @@ const LAYERS = [
   "src/features/play",
   "src/features/actions",
   "src/features/sends",
+  "src/features/creators",
   "src/features/feed",
   "src/features/gamefiles",
   "src/features/kit",
@@ -51,7 +52,7 @@ const LAYERS = [
 ] as const;
 
 const BARRELS = [
-  "record", "accounts", "membership", "people", "games", "play", "actions", "sends", "feed", "gamefiles",
+  "record", "accounts", "membership", "people", "games", "play", "actions", "sends", "creators", "feed", "gamefiles",
   "kit", "store", "money", "checks", "childsafety", "profiles", "playtest", "reviews", "talks", "gethelp", "inbox", "you", "studio", "looks", "staff",
 ];
 
@@ -76,6 +77,12 @@ function proves(rule: (one: Source) => string[], refused: Source[], allowed: Sou
 
 /** A real file with one more line at its end. */
 const plus = (path: string, line: string): Source => [path, readFileSync(path, "utf8") + "\n" + line];
+
+/** What a browser's command answers to another site, letter for letter. */
+const ORIGIN = 'if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });';
+/** How a route of creators asks its gate, letter for letter, and for its own address. */
+const gateLines = (path: string) => ["event.locals", "locals"].flatMap(from => ["error(404)", "return empty(404)", "return new Response(null, { status: 404, headers: noStore })"]
+  .map(shut => `if (!gate(${from}.root, "${addressOf(path)}")) ${shut};`));
 
 /** Every file that these load, and what those load, by the imports `read` counts. `changed` stands in for one of them. */
 function reach(starts: string[], read: (path: string, source?: string) => string[], [changed, text]: Source = [""]) {
@@ -180,10 +187,10 @@ describe("the layer rule", () => {
     expect(wrong).toEqual([]);
   });
 
-  it("only feature repositories outside shell, pages and you, the store's second one and the stores of staff and money, may reach Prisma or the database client", () => {
+  it("only feature repositories outside shell, pages and you, the store's second one and the stores of staff, money and creators, may reach Prisma or the database client", () => {
     const strays = ([path, source]: Source) => imports(path, source)
       .filter((from) => PRISMA.test(from))
-      .filter((from) => !/^src\/features\/(?:(?!shell\/|pages\/|you\/|staff\/|money\/)[^/]+\/repository|store\/selling-repository|(?:staff|money)\/store\/[^/]+)\.ts$/.test(path) ||
+      .filter((from) => !/^src\/features\/(?:(?!shell\/|pages\/|you\/|staff\/|money\/|creators\/)[^/]+\/repository|store\/selling-repository|(?:staff|money|creators)\/store\/[^/]+)\.ts$/.test(path) ||
         !/(generated\/prisma|lib\/server\/db(\.ts)?$)/.test(from))
       .map((from) => `${path} -> ${from}`);
     expect([...files("src/routes"), ...files("src/features")].flatMap((path) => strays([path]))).toEqual([]);
@@ -192,7 +199,8 @@ describe("the layer rule", () => {
       ["src/features/store/buying.ts", db], ["src/features/store/other-selling-repository.ts", db], ["src/features/kit/making.ts", db],
       ["src/features/kit/selling-repository.ts", db], [selling, 'import pg from "pg";'],
       ["src/features/money/payday.ts", db], ["src/features/money/repository.ts", db], ["src/features/store/store/months.ts", db],
-    ], [[selling, db], ["src/features/money/store/months.ts", db], ["src/features/store/repository.ts", db], ["src/features/kit/repository.ts", db]]);
+      ["src/features/creators/posts.ts", db], ["src/features/creators/repository.ts", db],
+    ], [[selling, db], ["src/features/money/store/months.ts", db], ["src/features/creators/store/posts.ts", db], ["src/features/store/repository.ts", db], ["src/features/kit/repository.ts", db]]);
   });
 
   it.each(BARRELS)("other features and routes use the %s barrels", (name) => {
@@ -252,12 +260,12 @@ it.each(BARRELS)("the %s browser barrel cannot reach server code, repositories o
 
 /** What the feed loads, at once or behind a tap, that it may not. */
 const feedStrays = (changed?: Source) => reach(["src/features/feed/feed.browser.ts"], imports, changed).filter(path => outsideFeed.test(path) ||
-  /^src\/(features\/(kit|store|money|playtest|profiles|checks|studio|staff|record|pages|inbox|gethelp)|lib\/words\/(store|selling|money|moneydesk|maker|staff|site|legal|help|inbox|gethelp|public|makerpages|company))\//.test(path));
+  /^src\/(features\/(kit|store|money|playtest|profiles|checks|studio|staff|record|pages|inbox|gethelp)|lib\/words\/(store|selling|money|moneydesk|creatordesk|maker|staff|site|legal|help|inbox|gethelp|public|makerpages|company))\//.test(path));
 
 /** What a person who opens the feed waits for: nothing in it is behind a tap. */
 const FIRST_LOAD = ["src/features/feed/feed.browser.ts", "src/routes/+layout.svelte", "src/routes/feed/+layout.svelte", "src/routes/feed/+page.svelte"];
 const firstLoadStrays = (changed?: Source) => reach(FIRST_LOAD, staticImports, changed).filter(path => outsideFeed.test(path) ||
-  /^src\/(?:features\/(?:kit|store|money|sends|reviews|talks|you|pages|inbox|gethelp|staff|record)|lib\/words\/(?:store|selling|money|moneydesk|actions|sends|gamepage|reviews|talks|you|site|legal|help|inbox|gethelp|staff|public|makerpages|company))\//.test(path));
+  /^src\/(?:features\/(?:kit|store|money|creators|sends|reviews|talks|you|pages|inbox|gethelp|staff|record)|lib\/words\/(?:store|selling|money|moneydesk|creators|creatordesk|actions|sends|gamepage|reviews|talks|you|site|legal|help|inbox|gethelp|staff|public|makerpages|company))\//.test(path));
 
 it("the feed never loads the store, the kit, the money or their words, at first or behind a tap", () => {
   expect(feedStrays()).toEqual([]);
@@ -271,6 +279,16 @@ it("the feed never loads the store, the kit, the money or their words, at first 
   proves(feedStrays, [...added, ...tapped], [harmless]);
   // Behind a tap it isn't in the first load, so there only the walk above refuses it.
   proves(firstLoadStrays, added, [...tapped, harmless]);
+});
+
+it("the feed loads creators and their words only once a page has a post, and never the staff's words about them", () => {
+  const barrel = "src/features/feed/feed.browser.ts", screen = "src/features/feed/FeedScreen.svelte", module = "../creators/creators.browser.ts";
+  // The words come with a unit of their own, and are asked about from then on.
+  const [ours, desk] = ["creators", "creatordesk"].map(name => [`../../lib/words/${name}/index.ts`].filter(from => onDisk.has(join("src/features/feed", from)))) as [string[], string[]];
+  const early = [module, ...ours, ...desk].flatMap(from => [plus(barrel, `export * from "${from}";`), plus(screen, `<script>import * as one from "${from}";</script>`)]);
+  const later = plus(barrel, `export const posts = () => import("${module}");`);
+  proves(firstLoadStrays, early, [later]);
+  proves(feedStrays, desk.map(from => plus(barrel, `export const later = () => import("${from}");`)), [later]);
 });
 
 /** What a file loads when it runs. A type is gone by then. */
@@ -664,6 +682,7 @@ it("classifies every repository and tracks adoption of the people rule", () => {
     accounts: "Own account and purge",
     checks: "Staff and Studio views are unfiltered",
     childsafety: "The Owner's cases",
+    creators: "Posts through canSee; own drafts, marks and channels by person; staff by power",
     gamefiles: "Game files only",
     games: "Maker credits remain visible",
     kit: "A person's own reports; makers' totals",
@@ -679,8 +698,8 @@ it("classifies every repository and tracks adoption of the people rule", () => {
   };
   const stores = new Set(files("src/features").flatMap(path => /^src\/features\/[^/]+\/store(?=\/)/.exec(path) ?? []));
   const found = [...files("src/features", /repository\.ts$/), ...stores], classified = [
-    // Money has a folder of them and no other.
-    ...[...showing, ...Object.keys(exceptions)].map(name => "src/features/" + name + (name === "money" ? "/store" : "/repository.ts")),
+    // Money and creators have a folder of them and no other.
+    ...[...showing, ...Object.keys(exceptions)].map(name => "src/features/" + name + (name === "money" || name === "creators" ? "/store" : "/repository.ts")),
     // The store's second one, for makers and staff, and the rest of staff's.
     "src/features/store/selling-repository.ts", "src/features/staff/store",
   ];
@@ -790,7 +809,7 @@ it("keeps the record directly above the shell, with only library dependencies", 
     expect(target(path, from) ?? from, path).toMatch(/^src\/(?:lib|features\/record)\//);
 });
 
-describe("the store, the kit and the money", () => {
+describe("the store, the kit, the money and creators", () => {
   const store = "src/features/store/", players = store + "repository.ts", buying = store + "buying.ts";
   const money = "src/features/money/", ledger = money + "store/ledger.ts", payday = money + "payday.ts";
   const all = (kinds = /\.ts$/): Source[] => files("src", kinds).map(path => [path]);
@@ -826,16 +845,21 @@ describe("the store, the kit and the money", () => {
 
   it("each imports only the features named for it", () => {
     // Money asks the people rule whom a maker may ask to share, and who can open the page that shows the shares.
-    const may = { kit: "shell|record|accounts|games|play|actions|kit", store: "record|accounts|membership|games|play|actions|kit|store", money: "record|accounts|membership|people|games|play|store|money" };
+    const may = { kit: "shell|record|accounts|games|play|actions|kit", store: "record|accounts|membership|games|play|actions|kit|store", money: "record|accounts|membership|people|games|play|creators|store|money",
+      creators: "record|accounts|people|games|play|actions|creators" };
     const strays = (name: keyof typeof may) => ([path, source]: Source) => imports(path, source).map(to => target(path, to) ?? "src/lib/")
       .filter(to => !new RegExp(`^src/(?:lib|features/(?:${may[name]}))/`).test(to)).map(to => `${path} -> ${to}`);
-    for (const name of ["kit", "store", "money"] as const) expect(files("src/features/" + name).flatMap(path => strays(name)([path]))).toEqual([]);
+    for (const name of ["kit", "store", "money", "creators"] as const) expect(files("src/features/" + name).flatMap(path => strays(name)([path]))).toEqual([]);
     const kit = "src/features/kit/kit.ts", from = (path: string) => `import { one } from "${path}";`;
     proves(strays("kit"), [[kit, from("../store/store.ts")], [kit, from("../membership/membership.ts")], [kit, 'const one = await import("../studio/studio.ts");']],
       [[kit, from("../play/play.ts")], [kit, from("../shell/consent.ts")], [kit, from("../../lib/clock.ts")]]);
     proves(strays("store"), [[players, from("../checks/checks.ts")], [players, 'export { one } from "../staff/staff.ts";'], [players, from("../../routes/make/studio.server.ts")]],
       [[players, from("../kit/kit.ts")], [players, from("../membership/membership.ts")]]);
-    proves(strays("money"), [[payday, from("../staff/staff.ts")], [payday, from("../kit/kit.ts")]], [[payday, from("../store/store.ts")], [payday, from("../people/people.ts")], [payday, 'import { z } from "zod";']]);
+    proves(strays("money"), [[payday, from("../staff/staff.ts")], [payday, from("../kit/kit.ts")]], [[payday, from("../store/store.ts")], [payday, from("../people/people.ts")], [payday, from("../creators/creators.ts")], [payday, 'import { z } from "zod";']]);
+    // Nothing of creators can touch the ledger, lock a post or look at one: whoever composes them hands the function over.
+    const posts = "src/features/creators/posts.ts";
+    proves(strays("creators"), [[posts, from("../money/money.ts")], [posts, from("../childsafety/childsafety.ts")], [posts, from("../looks/looks.ts")], [posts, from("../feed/feed.ts")]],
+      [[posts, from("../games/games.ts")], [posts, from("../people/people.ts")], [posts, from("./states.ts")]]);
   });
 
   /** The functions that may read a draft, as `path name`: all for the maker, staff or the purge. A unit that writes one adds it here. */
@@ -1085,9 +1109,9 @@ describe("every staff page and press checks a power", () => {
   const DOOR = "/staff/sign-in";
   const staffAddress = (path: string) => /^\/(?:api\/)?staff(?:\/|$)/.test(addressOf(path)) && addressOf(path) !== DOOR;
 
-  /** The refusals that may come before the guard, letter for letter: the Origin check, and a handle that cannot be one. */
+  /** The refusals that may come before the guard, letter for letter: the Origin check, and a handle that cannot be one. A gate may too. */
   const REFUSALS = [
-    'if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });',
+    ORIGIN,
     "if (!validHandle(params.handle)) return new Response(null, { status: 404, headers: noStore });",
   ];
   /** The one more the layout has: the door, which it goes round as well, gets the frame and nothing in it. */
@@ -1158,7 +1182,7 @@ describe("every staff page and press checks a power", () => {
 
       const body: readonly ts.Node[] = ts.isBlock(value.body) ? value.body.statements : [value.body];
       const door = path === LAYOUT && fromBarrel(path, file, "STAFF_SIGN_IN") ? [AT_THE_DOOR] : [];
-      const first = body.find(node => ![...REFUSALS, ...door].includes(node.getText(file)) && !(ts.isVariableStatement(node) && !runs(node).length));
+      const first = body.find(node => ![...REFUSALS, ...door, ...gateLines(path)].includes(node.getText(file)) && !(ts.isVariableStatement(node) && !runs(node).length));
       const asked = first && runs(first).find((node): node is ts.CallExpression => ts.isCallExpression(node) && node.expression.getText(file) === guard);
       if (!first || !asked) throw late;
 
@@ -1220,6 +1244,7 @@ describe("every staff page and press checks a power", () => {
       [load, read('const { params } = event; const view = await staffLoad(event, "reports", read); return { view, more: await more() };'), "reports"],
       [api, press(`${origin} return ${pressed};`), "look_up"],
       [api, press(`${origin} ${handle} return ${pressed};`), "look_up"],
+      [api, press(`${origin} if (!gate(locals.root, "/api/staff/notes")) return empty(404); return ${pressed};`), "look_up"],
       [api, 'export const GET = async event => Response.json(await staffLoad(event, "look_up", read));', "look_up"],
       ["staff/+layout.server.ts", `import { STAFF_SIGN_IN } from "../../features/staff/staff.ts"; ${read(`${AT_THE_DOOR} return ${ask};`)}`, "every_job"],
       ["(rooms)/staff/desk/+server.ts", `export const GET = async function (event) { return ${ask}; };`, "every_job"],
@@ -1269,6 +1294,7 @@ describe("every staff page and press checks a power", () => {
       [load, 'export const load = event => staffLoad(event, "every_job", read(event));'],
       [load, `export const load = async (event, view = read(event)) => ${ask};`],
       [api, press(`${origin} await save(); return ${pressed};`)],
+      [api, press(`${origin} if (!gate(locals.root, "/api/staff/others")) return empty(404); return ${pressed};`)],
       [api, press(`if (save()) return new Response(null, { status: 403, headers: noStore }); return ${pressed};`)],
       // What it is handed is not what Kit gave.
       [load, 'export const load = event => staffLoad({ ...event, locals }, "every_job", read);'],

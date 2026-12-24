@@ -46,6 +46,16 @@ it("serves only public media with key-derived types and immutable headers", asyn
   }
 });
 
+it("has no file of a fan clip, whoever asks: each has an address of its own", async () => {
+  const files = new MemoryFileStore(), fan = "fan/" + "c".repeat(24) + "/1/";
+  for (const name of ["original.mp4", "240.mp4", "poster.jpg", "original/240.mp4", "original/poster.jpg"]) {
+    await files.put(fan + name, bytes);
+    for (const viewer of [null, { userId: "maker", isStaff: false }, { userId: "staff", isStaff: true }])
+      expect((await serve(files, fan + name, {}, "GET", viewer)).status, name).toBe(404);
+  }
+  expect(files.reads).toEqual([]);
+});
+
 it("keeps preview pictures private for every range, conditional request and HEAD", async () => {
   const files = new MemoryFileStore();
   const key = preview;

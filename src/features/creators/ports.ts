@@ -1,0 +1,59 @@
+// What creators post, as every other feature and the feed's own pieces may know it, and the port to Twitch and Kick. Types only.
+
+export type PostKind = "clip" | "stream";
+export type PostState = "draft" | "making" | "waiting" | "failed" | "sent_back" | "shown" | "live" | "ended" | "taken_down" | "locked" | "deleted";
+
+/** Why nobody but its creator, and staff with a report of it, sees a post that is up. It is worked out each time and never stored. */
+export type Hidden = "harm" | "stopped" | "switch" | "creator" | "young" | "game" | "maker_off" | "apart" | "age" | "sizes";
+
+declare const asked: unique symbol;
+/**
+ * What `canSee()` answered, and nothing else makes one: this person may see this post now. Whatever hands out a file, or takes a mark, a
+ * report or a count, wants one of these and not a post's id, so none of them can forget to ask.
+ */
+export interface SeenPost {
+  readonly [asked]: true;
+  readonly post: string;
+  readonly kind: PostKind;
+  readonly as: "anyone" | "creator" | "staff";
+  /** `checking` is all that a creator hears of a locked one. */
+  readonly state: Exclude<PostState, "locked" | "deleted"> | "checking";
+  /** Null for anyone else: for them a hidden post isn't there. Its creator's page never says that it is a block. */
+  readonly hidden: Hidden | null;
+  /** `signed`: an address that is good for five minutes. `asked`: each piece of the file asks again. Null when there is no file for them. */
+  readonly files: "signed" | "asked" | null;
+  /** They muted its creator or the game's maker. The feed and every list leave it out. Its own address answers, as a muted person's page does. */
+  readonly muted: boolean;
+  /** Its creator is under 18: their nickname and no picture. */
+  readonly nicknameOnly: boolean;
+}
+
+/** A post with what its card shows. */
+export interface PostCard {
+  seen: SeenPost;
+  game: { id: string; slug: string; name: string };
+  creator: { id: string; name: string; handle: string | null; photoKey: string | null };
+  /** When people could first see it. */
+  at: Date | null;
+  about: { says: string | null; round: number; durationMs: number | null; sizes: number[] } |
+    { place: Place; channel: string; startedAt: Date; endedAt: Date | null; title: string | null; watching: number | null };
+}
+/** A post in the feed. `after` is the clip it follows, and is in its key, so no other item can have the same one. */
+export interface PlacedPost {
+  key: string;
+  after: string;
+  post: PostCard;
+}
+
+export type Place = "twitch" | "kick";
+export interface Streams {
+  readonly name: "off" | "fake" | Place;
+  signIn(state: string, challenge: string): URL;
+  /** `said-no`: the person pressed no there. `stale`: the code is used, late or not ours, so they start again. */
+  who(code: string, verifier: string): Promise<{ id: string; name: string } | "said-no" | "stale" | "down">;
+  /** One answer for each id asked. `gone`: the place no longer has this channel. */
+  live(ids: readonly string[]): Promise<ReadonlyMap<string, Live | "not-live" | "gone"> | "down">;
+  /** The channel's own page, and the player for a frame on `host`. No frame: the place's player isn't used. */
+  pages(name: string, host: string): { channel: URL; frame: URL | null };
+}
+export type Live = { name: string; startedAt: Date; title: string; watching: number | null; grownUps: "yes" | "no" | "unknown" };
