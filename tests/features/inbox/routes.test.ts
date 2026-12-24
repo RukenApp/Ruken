@@ -13,7 +13,7 @@ async function call(method: "GET" | "POST", status: number, input = "", signedIn
   const url = new URL("/api/inbox" + (method === "GET" ? input : "/seen"), origin);
   const request = new Request(url, { method, headers: { origin: from, "content-type": "application/json" },
     body: method === "POST" ? input : undefined });
-  const locals = { viewer: signedIn ? { userId: "one", ageBand: "adult" } : null, root: { opensAt: null } };
+  const locals = { viewer: signedIn ? { userId: "one", ageBand: "adult" } : null, root: { opensAt: null, auth: { production: true } } };
   let writes = 0, reads = 0;
   const db = {
     $queryRaw(query: TemplateStringsArray | { text: string }, ...args: unknown[]) {

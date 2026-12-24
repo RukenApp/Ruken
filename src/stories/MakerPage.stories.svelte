@@ -124,6 +124,7 @@
 <Story asChild name="player friend long"><MakerPageScreen profile={friend(true)} following read={ready} /></Story>
 <Story asChild name="fan clips"><MakerPageScreen profile={creator} read={ready} /></Story>
 <Story asChild name="fan clips own"><MakerPageScreen profile={mine} read={ready} /></Story>
+<Story asChild name="fan clips own Wada"><PageColours {look}><MakerPageScreen profile={{ ...mine, look }} read={ready} /></PageColours></Story>
 <Story asChild name="fan clips friend"><MakerPageScreen profile={{ ...creator, relation: "friend", details: null }} following read={ready} /></Story>
 <Story asChild name="fan clips only"><MakerPageScreen profile={{ ...creator, sections: [] }} /></Story>
 <Story asChild name="teen visitor"><MakerPageScreen profile={{ ...member, privacy: "friends", details: null, signedIn: false }} /></Story>
