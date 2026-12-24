@@ -52,12 +52,12 @@ it.each([
   [{ actorName: null, action: "sign_in", about: null }, "Someone who left signed in"],
   [{ actor: "system", actorName: null, job: null, action: "game.let_in" }, "Ruken let Rain Cats in"],
   [{ actor: "system", action: "sign_in.reset", about: { kind: "account", name: "Ava" } }, "The owner's code app was reset by the reset job"],
-  [{ actor: "ai", actorName: null, job: null, action: "ai.decide", about: { kind: "review", name: "Bog Bash" } }, "Ruken AI looked at a review of Bog Bash"],
+  [{ actor: "ai", actorName: null, job: null, action: "ai.decide", about: { kind: "review", name: "Bog Bash" } }, "Our AI looked at a review of Bog Bash"],
   [{ action: "ai.spot_check", about: null, agreed: true }, "Theo agreed with the AI"],
   [{ action: "ai.spot_check", about: null, agreed: false }, "Theo disagreed with the AI"],
   [{ action: "staff.look_over", about: { kind: "account", name: "Sam" }, agreed: true }, "Theo agreed with the call of Sam"],
   [{ action: "staff.look_over", about: { kind: "account", name: "Sam" }, agreed: false }, "Theo disagreed with the call of Sam"],
-  [{ actor: "ai", actorName: null, job: null, action: "ai.over", room: "ai", about: null }, "Ruken AI cost more than expected, so that work stopped"],
+  [{ actor: "ai", actorName: null, job: null, action: "ai.over", room: "ai", about: null }, "Our AI cost more than expected, so that work stopped"],
   [{ action: "ai.limit", about: null, cents: 40_050 }, "Theo set the AI limit to $400.50"],
   [{ action: "switch.off", about: { kind: "switch", name: "sign_ups" } }, "Theo turned off: New sign-ups"],
   [{ action: "switch.on", about: { kind: "switch", name: "ai_send_back" } }, "Theo turned on: The AI sends back games with a plain problem"],
@@ -119,7 +119,7 @@ it("puts each line in the file as the screen shows it, and no id", () => {
   expect(cells(file)).toEqual([
     ["When", "Who", "Job", "What", "Room", "About", "Why", "Done alone"],
     ["2026-12-22T15:40:12.000Z", "Theo", "Checker", "Theo took Rain Cats down", "To check", "Rain Cats", 'Said "copied", then left', "done alone"],
-    ["2026-12-22T15:40:12.000Z", "Ruken AI", "", "Ruken AI took a review of Rain Cats down", "To check", "a review of Rain Cats", "", ""],
+    ["2026-12-22T15:40:12.000Z", "Our AI", "", "Our AI took a review of Rain Cats down", "To check", "a review of Rain Cats", "", ""],
   ]);
   expect(file).not.toContain("line-id");
 });

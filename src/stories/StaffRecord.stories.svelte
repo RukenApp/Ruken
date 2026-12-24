@@ -39,7 +39,7 @@
 <Story asChild name="Record ready"><Record {view} onback={() => {}} /></Story>
 <Story asChild name="Record own lines"><Record view={own} onback={() => {}} /></Story>
 <Story asChild name="Record what staff did"><Record view={only("presses", presses)} onback={() => {}} /></Story>
-<Story asChild name="Record Ruken AI"><Record view={only("ai", ai)} onback={() => {}} /></Story>
+<Story asChild name="Record our AI"><Record view={only("ai", ai)} onback={() => {}} /></Story>
 <Story asChild name="Record looked at details"><Record view={only("look_ups", looks)} onback={() => {}} /></Story>
 <Story asChild name="Record sign-ins"><Record view={only("sign_ins", signIns)} onback={() => {}} /></Story>
 <Story asChild name="Record found"><Record view={only(null, [presses[0]!, ...ai])} sample={{ search: "Hop Lab" }} onback={() => {}} /></Story>
