@@ -113,6 +113,7 @@ describe("the statement reader", () => {
       ALTER TABLE "New" ADD CONSTRAINT "c" CHECK ("id" <> 'DROP; UPDATE, (');
       ALTER TABLE "New" ADD CONSTRAINT "d" CHECK (coalesce("id", 'a') IN ('b', 'c'));
       ALTER TABLE "New" ADD CONSTRAINT "e" FOREIGN KEY ("id", "id") REFERENCES "User"("id", "id") ON DELETE RESTRICT;
+      CREATE TRIGGER "v" BEFORE INSERT ON "New" FOR EACH ROW EXECUTE FUNCTION "f"(); CREATE TRIGGER "w" BEFORE UPDATE ON "New" FOR EACH ROW EXECUTE FUNCTION "f"();
       CREATE TRIGGER "t" BEFORE UPDATE OR DELETE ON "New" FOR EACH ROW EXECUTE FUNCTION "f"(); COMMIT;`)).not.toThrow();
   });
 
@@ -130,6 +131,8 @@ describe("the statement reader", () => {
     `ALTER TABLE "User" ADD CONSTRAINT "c" CHECK (true)`,
     `ALTER TABLE "User" ADD CONSTRAINT "c" FOREIGN KEY ("id") REFERENCES "New"("id")`,
     `CREATE INDEX "i" ON "User"("name")`,
+    ...["INSERT", "UPDATE"].map(when => `CREATE TRIGGER "t" BEFORE ${when} ON "User" FOR EACH ROW EXECUTE FUNCTION "f"()`),
+    `CREATE TRIGGER "t" AFTER INSERT ON "New" FOR EACH ROW EXECUTE FUNCTION "f"()`,
     `CREATE TRIGGER "t" BEFORE UPDATE OR DELETE ON "User" FOR EACH ROW EXECUTE FUNCTION "f"()`,
     `CREATE OR REPLACE FUNCTION "f"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN END $$`,
     `CREATE TABLE "Copy" AS SELECT * FROM "User"`,
