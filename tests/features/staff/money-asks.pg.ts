@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from "bun:test";
 import { FixRefused, addFix } from "../../../src/features/money/store/fixes.ts";
 import { postPayments } from "../../../src/features/money/store/incoming.ts";
+import { inLedger } from "../../../src/features/money/store/ledger.ts";
 import { GameError } from "../../../src/features/games/games.ts";
 import { accessRows, askAboutMoney, askWith } from "../../../src/features/staff/repository.ts";
 import { seal } from "../../../src/features/staff/seal.ts";
@@ -64,13 +65,13 @@ const only = (...who: Who[]) => db.staffMember.updateMany({ where: { userId: { n
 const by = (who: Who) => ({ staff: here[who], press: { actorId: idOf(who), job: crew[who], doneAlone: false, why: "It was short." } });
 const inside = <T>(work: () => Promise<T>) => asRequest(db, work);
 /** Asks. With `alone`, their own yes goes with it when nobody else could give one. */
-const ask = (who: Who, { typed, alone = false, cents = 25 }: { typed?: string; alone?: boolean; cents?: number } = {}) => inside(() =>
-  askAboutMoney(by(who), { kind: KIND, subject: null, why: "It was short.", room: "money" }, async () => ({ cents }), {
-    ...typed !== undefined && { code: { typed, key } },
+const ask = (who: Who, { typed, at = new Date(), alone = false, cents = 25, of = [] }: { typed?: string; at?: Date; alone?: boolean; cents?: number; of?: Who[] } = {}) => inside(() =>
+  askAboutMoney(by(who), { kind: KIND, subject: null, why: "It was short.", room: "money" }, async () => ({ cents, first: of.map(idOf) }), {
+    ...typed !== undefined && { code: { typed, at, key } },
     ...alone && { alone: made => yesTo({ staff: here[who], userId: idOf(who) }, made, KIND as never, rootOf(false)) },
   }));
-async function asked(who: Who, cents = 25) {
-  const said = await ask(who, { cents });
+async function asked(who: Who, cents = 25, ...of: Who[]) {
+  const said = await ask(who, { cents, of });
   if (said.no !== null) throw new Error(said.no);
   return said.id;
 }
@@ -109,6 +110,20 @@ it("lets someone answer their own only when nobody else at work could", async ()
     }
     expect(await state(id), others.join()).toEqual(done(second ?? "ava", alone));
   }
+});
+
+it("lets nobody say yes to their own money while somebody else can", async () => {
+  await only("ava", "sam", "noor");
+  const id = await asked("ava", 25, "noor");
+  expect((await answer("noor", id, await yes())).status).toBe(404);
+  expect(await state(id)).toEqual(waits);
+  expect((await answer("sam", id, await yes())).status).toBe(200);
+  expect(await state(id)).toEqual(done("sam"));
+  // Whoever asked and whose money it is are all there are, so it says that nobody else could.
+  await only("ava", "noor");
+  const next = await asked("ava", 25, "noor");
+  expect((await answer("noor", next, await yes())).status).toBe(200);
+  expect(await state(next)).toEqual(done("noor", true));
 });
 
 it("counts someone with the money tick, and nobody who is paused", async () => {
@@ -182,6 +197,26 @@ it("locks the press and the door together after five wrong ones", async () => {
   expect((await answer("sam", next, await yes())).said).toEqual({ code: "locked" });
 });
 
+it("doesn't make a press with wrong numbers wait for the ledger, and takes numbers that were right as they came in", async () => {
+  const id = await asked("ava"), bad = await wrong();
+  let go = () => {}, begun = () => {};
+  const free = new Promise<void>(done => { go = done; }), taken = new Promise<void>(done => { begun = done; });
+  const busy = inside(() => inLedger(async () => { begun(); await free; }));
+  await taken;
+  try {
+    expect(await answer("sam", id, { do: "yes", code: bad })).toEqual({ status: 409, said: { code: "wrong" } });
+    expect(await ask("sam", { typed: bad })).toEqual({ no: "waiting" });
+  } finally { go(); }
+  await busy;
+  expect([await wrongs("sam"), await state(id)]).toEqual([1, waits]);
+
+  // They waited two minutes, so by now the app shows others.
+  expect((await answer("ava", id, { do: "take-back" })).status).toBe(200);
+  const typed = await numbers(-4);
+  expect((await ask("sam", { typed })).no).toBe("wrong");
+  expect((await ask("sam", { typed, at: new Date(Date.now() - 120_000) })).no).toBeNull();
+});
+
 it("uses up no numbers when nothing was done", async () => {
   // Its yes can't be done.
   const cant = await asked("ava", 0), right = await numbers();
@@ -232,4 +267,4 @@ it("waits for the second person who came to work meanwhile", async () => {
 });
 
 it("is never about an account", () =>
-  expect(() => askAboutMoney(by("ava"), { kind: KIND, subject: { kind: "account", id: idOf("kai") }, why: "", room: "money" }, async () => ({}))).toThrow("never about an account"));
+  expect(() => askAboutMoney(by("ava"), { kind: KIND, subject: { kind: "account", id: idOf("kai") }, why: "", room: "money" }, async () => ({ first: [] }))).toThrow("never about an account"));

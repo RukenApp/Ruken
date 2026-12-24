@@ -126,7 +126,8 @@ describe("what the provider says, against what we wrote", () => {
     for (const now of [after(3), after(5)]) {
       await quietly(async () => { await hour(now); await day(now); });
       const payout = await theOne();
-      expect([payout.state, payout.run.state]).toEqual([ends, ends === "sending" ? "approved" : "done"]);
+      // Nothing went out on a list whose only payout never got there, so its month can have another.
+      expect([payout.state, payout.run.state]).toEqual([ends, ends === "sending" ? "approved" : state === "sending" && ends === "failed" ? "stopped" : "done"]);
       expect(payout.providerId).toBe(ends === "sending" ? null : "co:" + payout.id);
       expect(await whereMoneyIs()).toBe(ends === "sending" ? "aside" : ends === "sent" || ends === "paid" ? "gone" : "owed");
       // The month's check reads the last row.
@@ -232,7 +233,7 @@ describe("one the provider doesn't find", () => {
     // The first, and one each hour from the first to the 22nd.
     expect([sends.length, new Set(sends).size, (await theOne()).state]).toEqual([23, 1, "sending"]);
     await hour(after(46.1));
-    expect(await theOne()).toMatchObject({ state: "failed", reason: "not-sent", providerId: null, turn: 0, run: { state: "done" } });
+    expect(await theOne()).toMatchObject({ state: "failed", reason: "not-sent", providerId: null, turn: 0, run: { state: "stopped", why: "Nothing on it was sent" } });
     expect([await whereMoneyIs(), await keys(), await refusedAt()]).toEqual(["owed", ["refused", "start"], null]);
   });
 
@@ -489,7 +490,7 @@ describe("what the provider answers in writing", () => {
     await lostForGood();
     expect(await write(said, after(DAY))).toBe("early");
     expect(await write(said, after(DAY + 1))).toBe(ends);
-    expect(await theOne()).toMatchObject({ state: ends, providerId: said === "never-sent" ? null : "co:written", reason: { arrived: null, "never-sent": "not-sent", "came-back": "bank" }[said], run: { state: "done" } });
+    expect(await theOne()).toMatchObject({ state: ends, providerId: said === "never-sent" ? null : "co:written", reason: { arrived: null, "never-sent": "not-sent", "came-back": "bank" }[said], run: { state: said === "never-sent" ? "stopped" : "done" } });
     expect([await whereMoneyIs(), await refusedAt()]).toEqual([where, said === "came-back" ? after(DAY + 1) : null]);
     expect((await db.payoutCall.findMany({ where: { what: "written" } })).map(({ answer }) => answer)).toEqual([said === "never-sent" ? "never-sent none" : said + " none co:written"]);
   });
@@ -630,6 +631,17 @@ describe("what the provider answers in writing", () => {
     finding("paid");
     await day(after(32 * DAY));
     expect(await listed(after(60 * DAY))).toEqual([]);
+  });
+});
+
+describe("someone refused on two lists with no bank or wallet to blame", () => {
+  it("is counted by the hour, which fails for it no more than for one nobody can explain", async () => {
+    const { people: [userId] } = await agreed();
+    onSend = () => ({ refused: "person" });
+    expect(await hour(PAYDAY)).toMatchObject({ did: { refusedTwice: 0 }, failed: [] });
+    await db.payRun.create({ data: { kind: "makers", period: "2027-02", state: "done", askId: "february", count: 1, totalCents: 100n, listHash: "h", startsOn: new Date("2027-03-15"), createdById: "staff", createdAt: EARLY,
+      payouts: { create: { userId: userId!, wayId: "way", cents: 100, sentCents: 100, state: "failed", reason: "other", createdAt: EARLY } } } });
+    expect(await quietly(async () => expect(await hour(after(1))).toMatchObject({ did: { refusedTwice: 1 }, failed: [] }))).toEqual(["People whose pay was refused on two lists: 1"]);
   });
 });
 

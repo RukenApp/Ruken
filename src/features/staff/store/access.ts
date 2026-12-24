@@ -70,8 +70,18 @@ export async function resetCodeApp(tx: Tx, userId: string, clock: Clock = system
   return count > 0;
 }
 
-/** Six numbers somebody typed, and the key that opens the secret they are checked against. */
-export type TypedCode = { typed: string; key: Key };
+/** Six numbers somebody typed, when they came in, and the key that opens the secret they are checked against. */
+export type TypedCode = { typed: string; at: Date; key: Key };
+/** Which 30 seconds the numbers are from, or null when they are wrong. It goes by when they came in, so a press that has to wait for its turn doesn't make good ones old. */
+async function stepOf(app: Parameters<typeof open>[2], userId: string, { typed, at, key }: TypedCode) {
+  const secret = await open(key, userId, app);
+  return secret && await matches(secret, typed, at.getTime(), null);
+}
+/** Whether the numbers are right, with nothing locked and nothing changed. A press asks before it waits for anyone, and `freshCode()` still has the last word. */
+export async function isRight(userId: string, code: TypedCode, db: PrismaClient = prisma()): Promise<boolean> {
+  const app = await db.staffCodeApp.findFirst({ where: { userId, confirmedAt: { not: null } }, select: { sealed: true, iv: true } });
+  return !!app && await stepOf(app, userId, code) !== null;
+}
 const isLocked = async (on: PrismaClient, userId: string, clock: Clock) => await createRateLimiter(on, clock).count(lockKey(userId), LOCK) > 0;
 
 /**
@@ -80,14 +90,14 @@ const isLocked = async (on: PrismaClient, userId: string, clock: Clock) => await
  * count and its line are all there is to keep, so the caller writes nothing more and lets its transaction end as it is.
  * `missing` is someone with no code app. Their row on staff has to be locked already.
  */
-export async function freshCode(tx: Tx, { userId, job }: Pick<Presser, "userId" | "job">, { typed, key }: TypedCode, clock: Clock = systemClock): Promise<CodeProblem | "missing" | null> {
+export async function freshCode(tx: Tx, { userId, job }: Pick<Presser, "userId" | "job">, code: TypedCode, clock: Clock = systemClock): Promise<CodeProblem | "missing" | null> {
   // Two at once take turns, so the fifth wrong one is the only one that locks.
   await tx.$queryRaw`SELECT "userId" FROM "StaffCodeApp" WHERE "userId" = ${userId} FOR UPDATE`;
   const app = await tx.staffCodeApp.findFirst({ where: { userId, confirmedAt: { not: null } }, select: { sealed: true, iv: true } });
   if (!app) return "missing";
   if (await isLocked(tx as PrismaClient, userId, clock)) return "locked";
   const at = new Date(clock.epochMs()), line = (action: string) => appendRecord(tx, doorLine(at, action, userId, job));
-  const secret = await open(key, userId, app), step = secret && await matches(secret, typed, at.getTime(), null);
+  const step = await stepOf(app, userId, code);
   // The database claims the step, so one code never opens two sessions or lets money leave twice.
   const claimed = step === null ? 0 : await tx.$executeRaw`
     UPDATE "StaffCodeApp" SET "lastStep" = ${BigInt(step)}
@@ -243,7 +253,7 @@ export function accessRows(clock: Clock = systemClock, db: PrismaClient = prisma
       const [member] = await tx.$queryRaw<{ job: StaffJob }[]>`
         SELECT job::text AS job FROM "StaffMember"
         WHERE "userId" = ${userId} AND "endedAt" IS NULL AND "pausedAt" IS NULL FOR UPDATE`;
-      const no = member ? await freshCode(tx, { userId, job: member.job }, { typed, key }, clock) : "missing";
+      const no = member ? await freshCode(tx, { userId, job: member.job }, { typed, at: now(), key }, clock) : "missing";
       if (!member || no === "missing") return { outcome: "refused" } as const;
       // Whoever is still outside isn't told that their numbers were right once.
       if (no) return { outcome: no === "locked" ? no : "wrong" } as const;

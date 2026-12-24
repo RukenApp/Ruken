@@ -34,7 +34,7 @@
   const fresh: AccountView = { ...view, name: "Pebble", handle: null, state: "member", member: false, extras: 0, reported: false, page: null, decide: null, everyones: false, standing: { ...none, bans: null }, refund: { ...refund, last: null, step: null }, strikes: false, lifts: false,
     games: [], reports: [], happened: [], notes: [] };
   /** Money opens the account a refund was asked for. */
-  /** An ask whose yes takes the six numbers. No room asks one yet, so a refund stands in for it here. A real refund takes none. */
+  /** An ask whose yes takes the six numbers. Those are about money and never on this page, so a refund's card stands in here. A real refund's yes takes none. */
   const numbers: AccountView = { ...view, standing: { ...second, bans: null }, strikes: false, lifts: false, decide: null, refund: { ...waiting, waits: { ...refundAsk, code: true } } };
   const money: AccountView = { ...view, standing: { ...second, bans: null }, strikes: false, lifts: false, decide: null, refund: { ...waiting, waits: refundAsk } };
   const long: AccountView = { ...view, name: "Bartholomew Featherstonehaugh-Cholmondeley", handle: "bartholomew-featherstonehaugh", state: "gone", page: "down", standing: closed, refund: again, extras: null,
@@ -113,6 +113,7 @@
 <Story asChild name="AskCard refund"><AccountPage onback={() => {}} view={money} /></Story>
 <Story asChild name="AskCard refund yes"><AccountPage onback={() => {}} view={money} answer={{ answer: "yes" }} /></Story>
 <Story asChild name="AskCard refund no"><AccountPage onback={() => {}} view={money} answer={{ answer: "no", typed: "They used it all month." }} /></Story>
+<Story asChild name="AskCard your own money"><AccountPage onback={() => {}} view={{ ...numbers, refund: { ...waiting, waits: { ...refundAsk, code: true, seat: "first" } } }} /></Story>
 <Story asChild name="CodeBox empty"><AccountPage onback={() => {}} view={numbers} answer={{ answer: "yes" }} /></Story>
 <Story asChild name="CodeBox typed"><AccountPage onback={() => {}} view={numbers} answer={{ answer: "yes", code: "204913" }} /></Story>
 <Story asChild name="CodeBox wrong"><AccountPage onback={() => {}} view={numbers} answer={{ answer: "yes", problem: "wrong" }} /></Story>
