@@ -128,6 +128,20 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - Books with an entry and no `MoneyIn` row are older books too (2.5). So no fix can be posted before the first payment.
 - A refund of another amount than its charge can't be written: the database's key holds both to one amount. The check is there for a payment that was posted with another one.
 
+**What Unit J adds to sections 8, 9 and 12.**
+
+- `leavers(on)` in `store/leaving.ts` gives the purge its two functions, `mayGo` and `closeMoney`. The job and `scripts/seed-preview.ts` pass them, because accounts is below money.
+- **`stopSelling()` is in `accounts/repository.ts`, not in `store`.** The purge's own transaction uses it too, and the preview seed loads `leaving.ts` with Node alone, which can't load the store's or the games' files.
+- **A no also closes the way back.** `mayGo` first runs `startPurge()`, so a sign-in that began inside the 14 days can't bring back someone whose last day is written down.
+- **A payout that is `sending` or `sent` waits for everyone**, also for someone who can't be paid, because it can still come back. It too ends at 80 days.
+- A wallet the person never said is theirs and a tax form that isn't done count as can't be paid. An ID check that still runs doesn't.
+- **While money is off no `MoneyLeaving` row is written.** Someone a `MoneyIn` or `Payout` row names still waits, and the 80 days count from the day they asked.
+- Open asks end twice: when the last day is written, and in `closeMoney()`. The maker of an ask may have no part in it, so asks are found by both, locked in id order, and read again.
+- A payout that was only listed gets the `reason` `gone`.
+- `hasMoney()` also counts a sale, a share and a saved way, so a code sent to a number's new owner doesn't open the account.
+- **The delete card** asks `lastPayOf()`. It also speaks to someone whose money is from last month and not final yet, so its line is `You earned money we haven't paid yet.` Who can be paid reads until when they can change their mind, in place of the day the account goes away, because the pay may come later. Held money, a debt, a hold, a check that isn't passed, an unconfirmed wallet and an undone tax form get `leaving.cant`, with no promise. The paused page's own delete card says the same.
+- **For the unit that joins D1 and J:** `hasMoreComing()` knows only this person's last day. D1's `splitsOf()` knows everyone's, so it should take over that read.
+
 ### What the provider's public pages say
 
 Read on 2026-12-22, with no account and nothing about Ruken sent. They shape the ports. Everything here is confirmed with Coinflow before real money (section 15).
@@ -885,7 +899,7 @@ A buyer keeps the extra: "no refunds for extras", and a dispute doesn't change w
 
 "Money owed is paid out first" (owner's card, 2026-12-06 19:29 UTC). The staff mockup shows the same: "a payout is still owed, so it waits for payday on 15 December, then deletes."
 
-- **Asking to delete.** The card says what is owed, and that it is paid first. With no way to be paid, or one the bank has refused, it says `Add a way to be paid first, or we can't pay you`. Someone with a way reads `If your bank says no after that, we can't pay you.` Someone under 18 is told we can't pay them later (proposed words). Nothing is blocked. **These lines show only to someone who is owed money or has earned some this month, and never while the provider is `off`.** Everyone else sees today's card.
+- **Asking to delete.** The card says what is owed, and that it is paid first. With no way to be paid, or one the bank has refused, it says `Add a way to be paid first, or we can't pay you`. Someone with a way reads `If your bank says no after that, we can't pay you.` Someone under 18 is told we can't pay them later (proposed words). Nothing is blocked. **These lines show only to someone who is owed money or has earned some that isn't final, and never while the provider is `off`.** Everyone else sees today's card.
 - **After 14 days** the purge asks `mayGo(userId)`, one of two functions its route is handed. **It is asked before `accountFiles()` or any file goes, and again inside `finishDeletion()` under the ledger's lock.** The second, `closeMoney(tx, userId)`, runs right after the `User` lock, takes the ledger's, asks again, and deletes what 9.3 lists; a no there undoes the whole transaction, and tomorrow's run asks again. `purgePreviewAccounts()` does the same.
 - **If money is coming**, `money` writes `MoneyLeaving` with today as the last day, takes their extras out of the store, and answers no. The account stays closed and signed out, as in the 14 days. Their games stay up and earn nothing for them from then on. **People who shared that studio's money earn nothing from it after that day either.** The owner's rule hands the games to the studio, and a studio can only outlive its maker once teams exist (slice 4b).
 - **It answers yes** when their last month is final, nothing is owed or on its way, and no checkout for one of their extras is still `paying`; or when they can't be paid, because there is no way, **their bank said no and they are signed out, so they can't fix it**, the check failed, their account is on hold or they are under 18; or after **80 days**. Money held for a look counts as owed. The longest honest wait is 79: a last month that starts today, its payday missed, and the next one.
@@ -1282,7 +1296,7 @@ Thirty-four units, about 27,000 lines.
 | `cloudflare/worker.ts` (`JOBS` only) | C1, H2 |
 | `store/play-days.ts` | C2 |
 | `store/months.ts` | C2, C3 |
-| `store/leaving.ts`; `src/features/accounts/repository.ts`, `deletion.ts`, `accounts.ts`; `src/routes/jobs/purge-accounts/`; the delete card in `src/features/accounts/` and its route; `src/features/store/selling-repository.ts`, `store.ts` | J |
+| `store/leaving.ts`; `src/features/accounts/repository.ts`, `deletion.ts`, `accounts.ts`; `src/routes/jobs/purge-accounts/`; the delete card in `src/features/accounts/`, `src/features/pages/HeldDelete.svelte` and their routes; `last-pay.ts`, `LastPayLines.svelte` | J |
 | `shares.ts`, `store/shares.ts` | D1 |
 | `store/statements.ts` | C3, F1 |
 | `ways.ts`, `store/ways.ts`, `src/features/accounts/credentials.ts` | E1 |
