@@ -53,6 +53,7 @@
 <Story asChild name="TalkThread taken down"><TalkThread {...thread} access="rest" talk={{ ...talk, mine: true, hidden: "down" }} replies={replies} /></Story>
 <Story asChild name="TalkThread being checked"><TalkThread {...thread} access="rest" talk={{ ...talk, ...checking }} replies={{ replies: [], next: null }} /></Story>
 <Story asChild name="TalkThread own reply being checked"><TalkThread {...thread} access="rest" talk={talk} replies={{ next: null, replies: [{ ...target, mine: true, hidden: "checking", words: "", next: null, children: [] }] }} /></Story>
+<Story asChild name="TalkThread own reply taken down"><TalkThread {...thread} access="rest" talk={talk} replies={{ next: null, replies: [{ ...replies.replies[0]!, mine: true, hidden: "down" }] }} /></Story>
 <Story asChild name="TalkThread own"><TalkThread {...thread} access="rest" talk={{ ...talk, mine: true }} replies={replies} /></Story>
 <Story asChild name="TalkForm blank"><TopRow title={game.name} onback={noop} onlanguage={noop} /><TalkForm {...game} access="rest" onsaved={noop}  /></Story>
 <Story asChild name="TalkForm no-title"><TopRow title={game.name} onback={noop} onlanguage={noop} /><TalkForm {...game} access="rest" onsaved={noop} initial="no-title" /></Story>

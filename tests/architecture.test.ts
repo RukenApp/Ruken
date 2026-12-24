@@ -55,8 +55,8 @@ const BARRELS = [
   "kit", "store", "money", "checks", "childsafety", "profiles", "playtest", "reviews", "talks", "gethelp", "inbox", "you", "studio", "looks", "staff",
 ];
 
-/** Prisma's own code, generated or not, and the one file that holds the request's client. */
-const PRISMA = /(^@prisma\/|^prisma$|generated\/prisma|server\/db(\.ts)?$|^pg$)/;
+/** Prisma's own code, generated or not, the file that holds the request's client and the one that opens its connections. */
+const PRISMA = /(^@prisma\/|^prisma$|generated\/prisma|server\/(?:db|pool)(\.ts)?$|^pg$)/;
 
 const staticImports = (path: string, source = readFileSync(path, "utf8")) =>
   [...source.matchAll(/import\s*["']([^"']+)["']|(?:import|export)(?!\s*\()[^"']*?from\s+["']([^"']+)["']/g)]
@@ -192,6 +192,7 @@ describe("the layer rule", () => {
       ["src/features/store/buying.ts", db], ["src/features/store/other-selling-repository.ts", db], ["src/features/kit/making.ts", db],
       ["src/features/kit/selling-repository.ts", db], [selling, 'import pg from "pg";'],
       ["src/features/money/payday.ts", db], ["src/features/money/repository.ts", db], ["src/features/store/store/months.ts", db],
+      ["src/features/store/repository.ts", 'import { connectRequest } from "../../lib/server/pool.ts";'],
     ], [[selling, db], ["src/features/money/store/months.ts", db], ["src/features/store/repository.ts", db], ["src/features/kit/repository.ts", db]]);
   });
 

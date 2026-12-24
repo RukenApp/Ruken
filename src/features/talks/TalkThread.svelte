@@ -8,7 +8,7 @@
   import Toast from "../../lib/ui/Toast.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickTalkWords } from "../../lib/words/talks/index.ts";
-  import { loadLookAgain, loadPostReport } from "../actions/actions.browser.ts";
+  import { loadPostReport, LookAgainRoom } from "../actions/actions.browser.ts";
   import { shareVia } from "../feed/feed.browser.ts";
   import { readPage, writer, type Thread, type Replies, type Answer, type Access } from "./talks.browser.ts";
   import ReplyBox from "./ReplyBox.svelte";
@@ -81,7 +81,7 @@
     onlike={() => action(item)} onreport={() => flag("reply", item.id)} ondelete={() => action(item, true)}
     onreply={() => access === "signed-out" ? onsignin() : draft = { target: item }}
     onchange={() => draft = { target: item, editing: true }} />
-  {#if item.hidden === "down" && item.mine}{#await loadLookAgain() then LookAgain}<LookAgain kind="reply" id={item.id} />{/await}{/if}
+  {#if item.hidden === "down" && item.mine}<LookAgainRoom kind="reply" id={item.id} />{/if}
 {/snippet}
 
 <main data-talk-thread data-state={view} data-command={status}>
@@ -98,7 +98,7 @@
         <span>{post.writer.name} {post.writer.maker ? words.talk.maker : ""} · {when(post)}</span>
         {#if post.body}<p>{post.body}</p>{/if}
         {#if post.hidden === "down"}<strong>{w.hidden}</strong>{/if}
-        {#if post.hidden === "down" && post.mine}{#await loadLookAgain() then LookAgain}<LookAgain kind="talk" id={post.id} />{/await}{/if}
+        {#if post.hidden === "down" && post.mine}<LookAgainRoom kind="talk" id={post.id} />{/if}
         <div class="actions">
           {#if !post.hidden}
             <Button variant="quiet" aria-pressed={post.liked} onclick={() => action(post)}><Icon name="heart" size="small" />{words.talk.like} · {post.likeCount}</Button>
