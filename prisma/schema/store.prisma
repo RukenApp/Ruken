@@ -159,6 +159,7 @@ model ListingCheck {
   game Game @relation(fields: [gameId], references: [id], onDelete: Restrict)
 
   @@unique([listingId, version])
+  @@index([gameId, at])
 }
 
 /// A row while Ruken has one game's store turned off.

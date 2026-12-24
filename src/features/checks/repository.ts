@@ -5,7 +5,7 @@ import type { Clock } from "../../lib/clock.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickSellingWords } from "../../lib/words/selling/index.ts";
 import { staffRolesOf } from "../accounts/accounts.ts";
-import { applyDecision, createReports, GameError, gamesRepository, ownGameOr404, reportRepository, sendAsIs, type Decision, type StillOpen } from "../games/games.ts";
+import { applyDecision, createReports, GameError, gamesRepository, hasPlayable, ownGameOr404, reportRepository, sendAsIs, type Decision, type StillOpen } from "../games/games.ts";
 import { actionLimit, appealLimit, decided, keepAppeal, ownOf, waitingSince, recordOutcomes, type AppealState, type Decider, type Whose } from "../actions/actions.ts";
 import { acceptAchievement } from "../kit/kit.ts";
 import { countedMs, playRepository, reviewLook } from "../play/play.ts";
@@ -279,6 +279,8 @@ export function checksRepository(clock: Clock, db = prisma()) {
       // Its maker took it back, or someone else answered first.
       if (!held.waits) throw new GameError(checks.changed, 409);
       if (call.version !== version) throw new GameError(pickSellingWords("en").check.old, 409);
+      // A person plays everything that gets in.
+      if (call.decision === "accepted" && !await hasPlayable(tx, gameId)) throw new GameError(pickSellingWords("en").check.noGame, 409);
       const reasons = call.decision === "sent_back" ? call.reasons : [], note = call.decision === "sent_back" && call.note?.trim() || null;
       const problem = call.decision === "sent_back" && sendBackProblem(kind, reasons, note);
       if (problem) throw new GameError(problem);
