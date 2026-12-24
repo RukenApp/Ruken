@@ -106,6 +106,12 @@ export async function unsettled(only?: readonly string[], tx?: LedgerTx): Promis
   return [...odd, ...await silentOnes(only ?? "makers", tx)].flatMap(({ id, userId }) => userId ? [{ id, userId }] : []);
 }
 
+/** Each payout whose silence keeps this one from going, because both are for the same person. None for a cash-out by Ruken, which `heardFirst()` asks for. */
+export async function silentBefore(id: string): Promise<string[]> {
+  const { userId } = await prisma().payout.findUniqueOrThrow({ where: { id }, select: { userId: true } });
+  return userId ? (await silentOnes([userId])).map(({ id }) => id) : [];
+}
+
 /** Each of these people, by their id, with what they are owed. `only` says whom `refusedTwice()` and `unsettled()` have to look at. */
 async function peopleWith(tx: LedgerTx, owed: ReadonlyMap<string, bigint>, clock: Clock, only?: readonly string[]): Promise<PersonOwed[]> {
   const twice = await refusedTwice(only, tx), asking = new Set((await unsettled(only, tx)).map(({ userId }) => userId));
@@ -456,7 +462,7 @@ const placeOf = (way: { token: string | null; address: string | null; network: s
 
 /**
  * Sets one payout's money aside and writes down that the provider is about to be asked. What comes back is what to send, and only one
- * run ever gets it. `waits`: it may not go now, and nothing was changed. `left_out`: this person can't be paid any more, or is owed nothing, and what
+ * run ever gets it. `waits`: it may not go now, as while nobody answers about an earlier one of theirs, and nothing was changed. `left_out`: this person can't be paid any more, or is owed nothing, and what
  * they are owed stays theirs. They get what they are still owed and never more than the list said.
  *
  * A cash-out goes whole or not at all. `asks`: the provider has to say first what it holds, and `heard` is its answer. `left_out` is also when less is ready by then, or the owner chose another place.

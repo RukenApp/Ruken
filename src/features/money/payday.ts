@@ -6,7 +6,7 @@ import { within } from "./daily.ts";
 import type { Down, Payouts } from "./ports.ts";
 import { CashOutRefused, notArrived, oddPayouts, type HeldReady } from "./store/cash-out.ts";
 import { keepLook, payoutsOut, standsAt, unexplained, WrittenRefused, type Stands } from "./store/looks.ts";
-import { endHour, listsRefused, listsToEnd, MOST_REFUSED, notChecked, PaydayRefused, payoutsDue, refusedTwice, RUN_MS, setAside, settlePayout, tryAgain, type ToSend } from "./store/payday.ts";
+import { endHour, listsRefused, listsToEnd, MOST_REFUSED, notChecked, PaydayRefused, payoutsDue, refusedTwice, RUN_MS, setAside, settlePayout, silentBefore, tryAgain, type ToSend } from "./store/payday.ts";
 import { refusedBefore } from "./store/paydays.ts";
 import { askAgain } from "./ways.ts";
 
@@ -63,6 +63,21 @@ async function heardFirst(root: Pick<AppRoot, "auth">, payouts: Payouts, clock: 
   return heldReady(payouts, clock, callMs);
 }
 
+/**
+ * Asks once more about each payout whose silence holds up this one. True once all of them have an answer, so this one can be tried again, false at the first that has none, and null when it waits for something else.
+ */
+async function askSilent(root: Pick<AppRoot, "auth">, id: string, payouts: Payouts, clock: Clock, callMs?: number): Promise<boolean | null> {
+  const silent = await silentBefore(id);
+  for (const one of silent) {
+    const problem = await askAbout(root, one, clock, payouts, callMs).then(() => null, (error: unknown) => {
+      if (!(error instanceof WrittenRefused)) throw error;
+      return error.problem;
+    });
+    if (problem === "down") return false;
+  }
+  return silent.length ? true : null;
+}
+
 /** What one hour sends at most. */
 const MOST = 100;
 /** The last two minutes of an hour are for the looks, so there are some also when a hundred are due. */
@@ -88,6 +103,9 @@ async function send(payouts: Payouts, id: string, what: ToSend, clock: Clock, ca
  * its answer is written down. Whatever stops in between leaves that payout `sending`, which is for `lookUpPayouts()`. A call gets 20 seconds.
  * This only stops waiting: a real adapter must cancel its own call by then.
  *
+ * Someone who only waits because nobody answered about an earlier payout of theirs doesn't lose a day by that: it is asked about once more here, and with an answer their pay goes on as usual.
+ * After three in a row with no answer the others who wait like that aren't asked about this hour, so that they don't take the time of those behind them.
+ *
  * `failed` says what a person should look at: `errors` of ours, `short` when the provider holds too little, `silent` when it gave no
  * clear answer three times in a row, `refused` when it refused five in a row or everyone it was asked about for one reason, `odd` when an answer can't be right, as a key it had before that we never
  * used or another payout's number, `cash-out-silent` when nobody could say in time what it holds before a cash-out, and `time` when its part of the hour was over first. Each of those but `errors` ends this at once. What was refused is only
@@ -97,7 +115,7 @@ export async function sendNext(root: Pick<AppRoot, "auth">, clock: Clock = syste
   if (payouts.name === "off") return { idle: true as const };
   const until = clock.epochMs() + SEND_MS, did = { sent: 0, refused: 0, unsure: 0, leftOut: 0, errors: 0, left: 0 }, failed: string[] = [];
   const asked: string[] = [];
-  let inRow = 0, unclear = 0, ours = 0;
+  let inRow = 0, unclear = 0, ours = 0, unheard = 0;
   const weighed = async (runs: readonly string[]) => {
     const mistakes: string[] = [];
     for (const run of runs) {
@@ -122,6 +140,11 @@ export async function sendNext(root: Pick<AppRoot, "auth">, clock: Clock = syste
     }
     try {
       let next = await setAside(id, clock);
+      if (next === "waits" && unheard < MOST_UNCLEAR) {
+        const answered = await askSilent(root, id, payouts, clock, callMs);
+        if (answered !== null) unheard = answered ? 0 : unheard + 1;
+        if (answered) next = await setAside(id, clock);
+      }
       if (next === "asks") {
         const heard = await heardFirst(root, payouts, clock, until, callMs);
         if (!heard) {

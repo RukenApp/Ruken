@@ -13,7 +13,7 @@ export interface RukenBooks {
   lost: bigint;
   /** What Ruken cashed out before, with what is on its way. */
   drawn: bigint;
-  /** What others owe Ruken: makers below zero, also on a closed account, where it may stay for good, and studios that lost money in a month that isn't final. */
+  /** What others owe Ruken: makers below zero, also on a closed account, where it may stay for good, studios that lost money in a month that isn't final, and what a maker would owe if a payout nobody answers about went after all. */
   owing: bigint;
   /** What the provider holds, by our books. */
   held: bigint;

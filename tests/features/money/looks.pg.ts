@@ -417,6 +417,97 @@ describe("the looks", () => {
     expect([(await db.payout.findUniqueOrThrow({ where: { id } })).state, (await books.accounts())[`maker:${userId}:payable`]]).toEqual(["paid", 3000]);
   });
 
+  /** It failed because of the bank in April, and they saved another one 85 days later. June is final with $40, so the next list is in July, on day 90. The daily looks are over by then. */
+  async function newBank() {
+    await agreed();
+    await hour(PAYDAY);
+    finding("failed", { reason: "bank" });
+    await hour(after(1));
+    const { id, userId, state } = await theOne();
+    expect([state, await refusedAt(), await whereMoneyIs()]).toEqual(["failed", after(1), "owed"]);
+    await books.final("2027-06", [userId!, 4000]);
+    await db.payoutWay.create({ data: { userId: userId!, kind: "bank", token: "fake-bank:new", last4: "0002", addedAt: new Date("2027-07-09T16:00:00Z") } });
+    return { id, userId: userId! };
+  }
+  /** What is asked right before a list, and the list, that two people agreed to. */
+  async function nextList(now: Date) {
+    const askId = "ask" + ++made;
+    finds = [];
+    await asRequest(db, () => askAboutRefused(root, at(now), port()));
+    return asRequest(db, () => inLedger(async tx => {
+      const list = await buildPayday(tx, askId, "staff", { readyCents: 1_000_000, heardAt: now }, at(now));
+      await approvePayday(tx, askId, list, { userId: "second", alone: false }, at(now));
+      return list.totalCents;
+    }));
+  }
+
+  it("don't have to find one that went after all on day 80: it is asked about before their next list, and isn't paid again", async () => {
+    const { id } = await newBank();
+    finding("paid");
+    // Only June's $40.00, and not the $30.00 that they have.
+    expect([await nextList(new Date("2027-07-14T16:00:00Z")), finds, (await db.payout.findUniqueOrThrow({ where: { id } })).state]).toEqual([4000n, [id], "paid"]);
+  });
+
+  it("aren't needed for one that failed long ago once its money went out again", async () => {
+    const { id, userId } = await newBank();
+    expect([await nextList(new Date("2027-07-14T16:00:00Z")), finds]).toEqual([7000n, [id]]);
+    await hour(new Date("2027-07-15T16:00:00Z"));
+    expect(await db.payout.findFirst({ where: { id: { not: id } } })).toMatchObject({ state: "sent", sentCents: 7000 });
+    await books.final("2027-07", [userId, 5000]);
+    expect([await nextList(new Date("2027-08-13T16:00:00Z")), finds]).toEqual([5000n, []]);
+  });
+
+  /** So many people were refused on March's first list, which stopped. The provider said so again, and two people agreed to a second list for the same month. */
+  async function secondList(count: number) {
+    await agreed(count);
+    onSend = () => ({ refused: "other" });
+    await quietly(() => hour(PAYDAY));
+    const first = [...sends];
+    expect((await db.payRun.findMany()).map(({ state }) => state)).toEqual(["stopped"]);
+    finding("failed");
+    expect([await nextList(after(2)), finds.toSorted()]).toEqual([BigInt(count) * 3000n, first.toSorted()]);
+    [sends, finds, onSend] = [[], [], sent];
+    return first;
+  }
+
+  it.each([["is sent once somebody does", "failed", 1], ["isn't sent when the first one went after all", "paid", 0]] as const)("hold up a second list's pay while nobody answers about the first, and it %s", async (_, says, went) => {
+    const [first] = await secondList(1);
+    finding("down");
+    await quietly(() => day(after(24)));
+    finds = [];
+    // The hour asks about it once more, and nobody answers.
+    expect(await hour(after(25))).toMatchObject({ did: { sends: { sent: 0, leftOut: 0, left: 1 } }, failed: [] });
+    expect([sends, finds]).toEqual([[], [first]]);
+    finding(says);
+    expect(await hour(after(26))).toMatchObject({ did: { sends: { sent: went, leftOut: 1 - went, left: 0 } }, failed: [] });
+    // Either way they have their thirty dollars once.
+    expect([sends.length, await whereMoneyIs()]).toEqual([went, "gone"]);
+  });
+
+  it("ask about three of those in a row that nobody answers about in an hour, and no more", async () => {
+    const first = await secondList(4);
+    await db.payoutCall.createMany({ data: first.map(payoutId => ({ payoutId, what: "find" as const, answer: "down", at: after(24) })) });
+    finding("down");
+    expect(await hour(after(25))).toMatchObject({ did: { sends: { sent: 0, left: 4 } }, failed: [] });
+    expect(finds).toHaveLength(3);
+    [finds, onFind] = [[], key => ({ id: "co:" + key, status: "failed" })];
+    expect(await hour(after(26))).toMatchObject({ did: { sends: { sent: 4, left: 0 } }, failed: [] });
+    expect(finds.toSorted()).toEqual(first.toSorted());
+  });
+
+  it("ask about those that failed or came back before those that were paid", async () => {
+    await agreed(5);
+    await hour(PAYDAY);
+    const [failed, back] = sends, ends = [failed!, back!].toSorted();
+    onFind = key => ({ id: "co:" + key, status: key === failed ? "failed" : key === back ? "returned" : "paid" });
+    await hour(after(1));
+    for (const days of [1, 2, 3, 4]) {
+      finds = [];
+      await day(after(24 * days));
+      expect([finds.length, finds.slice(0, 2).toSorted()]).toEqual([5, ends]);
+    }
+  });
+
   it("count a day's answer that didn't come as failed, and one that moved a payout as posted", async () => {
     await standing("paid");
     finding("down");
