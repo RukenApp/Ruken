@@ -378,6 +378,8 @@ export const words = {
     },
     signup: { purpose: "Keeps your sign-up going while you type the code we texted.", duration: `${pendingMinutes} minutes.` },
     welcome: { purpose: 'Says "Welcome back" once, after you undo deleting your account.', duration: `${WELCOME_BACK_MAX_AGE_SECONDS / 60} minutes.` },
+    // NOT LIVE YET (store, deleting what games told us): this row, here and in the list (src/features/pages/legal/cookies.ts)
+    owed: { purpose: "Deleting we still owe you. If deleting what games told us didn't finish, we remember to try again.", duration: "Until it's done." },
   },
   cookiePage: {
     title: "Cookies",

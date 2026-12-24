@@ -94,7 +94,12 @@ New on Privacy:
 - "A game can ask which of its own extras you have. It never gets your name or your account."
 - "Your choice is for the browser you're using. If you turn "Shows what people like" off, we stop there at once. If you're signed in, we also delete everything games told us this way about your account. What you earned and your best scores stay."
 
-New on Cookies: "Turning off "Shows what people like" while you're signed in also deletes what games told us happened while you played. What you earned and your best scores stay."
+New on Cookies, under "How long they last":
+
+- "Your choices are for this browser. Pick again on another phone or computer." This one is true today.
+- "Turning off "Shows what people like" while you're signed in also deletes what games told us happened while you played. What you earned and your best scores stay."
+
+New in the list of what Ruken keeps in the browser, on Cookies and on Privacy: "Deleting we still owe you. If deleting what games told us didn't finish, we remember to try again." We keep it "Until it's done."
 
 **Only when signed in.** What games tell us this way is kept with an account. Someone who is signed out and turns the switch off stops it in that browser, and nothing is deleted.
 

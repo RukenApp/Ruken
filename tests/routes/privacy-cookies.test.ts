@@ -16,6 +16,9 @@ function files(dir: string): string[] {
 const read = (path: string) => readFileSync(path, "utf8");
 const listed = cookieList(words);
 const names = listed.map(item => item.name).sort();
+/** Rows whose code isn't on main, by the mark above their words. Every mark is gone once the pages' dates move (legal-words.test.ts). */
+const waiting = [...read("src/lib/words/legal/en.ts").matchAll(/NOT LIVE YET \([^)]+\)[^\n]*\n\s*(\w+): \{ purpose:/g)]
+  .map(([, key]) => listed.find(({ purpose }) => purpose === words.storage[key as keyof typeof words.storage].purpose)!.name);
 
 test("Privacy and Cookies name exactly the browser writes, including ones without an rk_ prefix", () => {
   const written = new Set<string>();
@@ -58,7 +61,7 @@ test("Privacy and Cookies name exactly the browser writes, including ones withou
   }
   expect([...mentioned]).toContain("rk_session");
   expect([...mentioned].filter(name => !written.has(name))).toEqual([]);
-  expect([...written].sort()).toEqual(names);
+  expect([...written].sort()).toEqual(names.filter(name => written.has(name) || !waiting.includes(name)));
   for (const item of listed) {
     expect(item.purpose.trim()).toBeTruthy();
     expect(item.duration.trim()).toBeTruthy();
