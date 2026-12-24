@@ -1013,6 +1013,9 @@ The gates are shut in production. The journeys use preview games, channels and m
 - `tests/journeys/creators/feed.pw.ts` › `a late answer leaves the current game and the next one in place`
 - `tests/journeys/creators/feed.pw.ts` › `a failed posts module leaves the next game playable`
 - `tests/journeys/creators/game-fans.pw.ts` › `the maker keeps fan clips, hides them and brings them back from the game page`
+- `tests/journeys/creators/pages.pw.ts` › `a game shows who is live and its clips`
+- `tests/journeys/creators/pages.pw.ts` › `a creator's page has clips and streams`
+- `tests/journeys/creators/pages.pw.ts` › `a stranger sees no more of someone under 18`
 - Shut in production with the gates `uploads` and `streams`: a page says nothing of posts, and `GET /api/feed/posts` answers `404`.
 - Which post goes after which clip, over 1,000 seeds: `tests/features/creators/feed-posts.test.ts`.
 - The ranker's page and cursor stay as they are, a first page brings no post itself, and Followed: `tests/features/feed/posts.test.ts`.
@@ -1024,6 +1027,8 @@ The gates are shut in production. The journeys use preview games, channels and m
 
 ### Checks, reports and the inbox
 
+- `tests/journeys/staff/fan-clips.pw.ts` › `a clip that may harm a child goes to the owner alone and comes back when it isn't harm`
+- `tests/journeys/creators/report.pw.ts` › `a member reports a fan clip and staff takes it down`
 - The look and the lock each have a Postgres check in `tests/features/looks/fan-clips.pg.ts` and `tests/features/childsafety/fan-clips.pg.ts`. Reports, appeals and Delete with an open child report are in `tests/features/creators/reports.pg.ts`. Leaving and the sweep are in `tests/features/creators/leaving.pg.ts`.
 - Which notices go out and where they lead are in `tests/features/creators/notices.pg.ts`, `tests/features/inbox/creators.pg.ts` and `tests/stories/inbox-creators.pw.ts`.
 
@@ -1049,7 +1054,7 @@ The gates are shut in production. The journeys use preview games, channels and m
 ### What stays shut
 
 - `tests/features/creators/gates.test.ts` checks the dates and both production hosts. `tests/architecture.test.ts` checks imports, table access, route coverage and unfinished stubs. Key access has `tests/api/v1-creators.test.ts`, `tests/api/v1-creators.pg.ts` and `tests/api/v1-cli.pg.ts`.
-- The four migration and rollback rehearsals are in `tests/scripts/slice10a-*.pg.ts`. [Section 13](specs/2026-12-22-slice-10a-creators-design.md#13-verification-matrix-and-feature-map) lists the full checks still to verify, including the encoder, late scripts, accessibility and both browsers. The report, owner lock and profile checks above have no separate journey yet.
+- The four migration and rollback rehearsals are in `tests/scripts/slice10a-*.pg.ts`. [Section 13](specs/2026-12-22-slice-10a-creators-design.md#13-verification-matrix-and-feature-map) lists the full checks still to verify, including the encoder, late scripts, accessibility and both browsers.
 
 ## Public pages
 
