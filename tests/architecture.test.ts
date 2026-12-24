@@ -1299,6 +1299,9 @@ describe("the store, the kit, the money and creators", () => {
       "src/routes/g/[slug]/+page.server.ts": "tests/features/creators/game-fans.pg.ts",
       "src/routes/g/[slug]/+page.svelte": "tests/features/creators/game-fans.pg.ts",
       "src/routes/make/[game]/+page.server.ts": "tests/features/creators/game-fans.pg.ts",
+      "src/routes/play/[slug]/+page.server.ts": "tests/features/creators/brought.pg.ts",
+      "src/routes/join/+layout.server.ts": "tests/features/creators/brought.pg.ts",
+      "src/routes/[handle=at]/+page.server.ts": "tests/features/profiles/fan-clips.pg.ts",
     };
 
     /**

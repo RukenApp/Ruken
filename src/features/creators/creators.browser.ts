@@ -1,5 +1,4 @@
 // Browser exports for creator pages. The feed loads its own creator-posts module on demand.
-export type { PlacedPost, PostCard } from "./ports.ts";
 export type { ClipGame } from "./ports.ts";
 export type { FanSetting, GameFans } from "./ports.ts";
 export { default as FanTile } from "./FanTile.svelte";

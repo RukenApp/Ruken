@@ -12,10 +12,14 @@
   import LoadMore from "../../lib/ui/LoadMore.svelte";
   import ReviewCard from "../../lib/ui/ReviewCard.svelte";
   import Skeleton from "../../lib/ui/Skeleton.svelte";
+  import { getWords } from "../../lib/ui/words.ts";
+  import { pickCreatorsWords } from "../../lib/words/creators/index.ts";
   import type { PeopleWordsShape } from "../../lib/words/people/index.ts";
-  import type { PersonItem, PersonTab, PersonList } from "./ports.ts";
+  import type { FanClips, PersonItem, PersonTab, PersonList } from "./ports.ts";
+  import ClipGrid from "./ClipGrid.svelte";
 
-  let { handle, name, copy, tabs, initial, read = request }: {
+  let { handle, name, copy, tabs, initial, fanClips, read = request }: {
+    fanClips?: FanClips;
     tabs: PersonTab[]; handle: string; name: string; copy: PeopleWordsShape["page"]; initial?: PersonTab;
     read?: (tab: PersonTab, offset: number) => Promise<PersonList>;
   } = $props();
@@ -50,15 +54,26 @@
   }
 
   const lists = { reposts: list("reposts"), reviews: list("reviews") };
+  const locale = getWords().locale;
+  const creators = $derived(fanClips && pickCreatorsWords(locale));
+  const choices = $derived([
+    ...creators ? [{ value: "clips", label: creators.profile.clips }] : [],
+    ...tabs.map(value => ({ value, label: copy[value] })),
+  ]);
   // svelte-ignore state_referenced_locally
-  let value = $state<string>(initial && tabs.includes(initial) ? initial : tabs[0]!);
+  let value = $state<string>(initial && tabs.includes(initial) ? initial : choices[0]!.value);
   onMount(() => {
     for (const tab of tabs) void lists[tab].load();
   });
 </script>
 
-<section class="person">
-  <Tabs manual label={name} bind:value tabs={tabs.map(value => ({ value, label: copy[value] }))} />
+<section class="person" class:with-clips={!!fanClips}>
+  <Tabs manual label={name} bind:value tabs={choices} />
+  {#if fanClips && creators}
+    <div hidden={value !== "clips"} data-person-tab="clips" data-state="ready">
+      {#if value === "clips"}<ClipGrid {fanClips} words={creators} />{/if}
+    </div>
+  {/if}
   {#each tabs as tab (tab)}
     {@const list = tab === "reposts" ? lists.reposts : lists.reviews}
     <div hidden={value !== tab} data-person-tab={tab}
@@ -97,6 +112,7 @@
 <style>
   .person { width: min(100%, var(--reading-width)); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
   .person :global(.rk-tabs) { justify-self: center; }
+  .with-clips :global(.rk-tab span) { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
   .items { display: grid; gap: var(--space-3); }
   .games { grid-template-columns: repeat(auto-fit, min(var(--game-tile), (100% - var(--space-3)) / 2)); justify-content: center; }
   a { text-decoration: none; color: inherit; }
