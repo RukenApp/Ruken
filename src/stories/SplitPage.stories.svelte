@@ -2,7 +2,7 @@
   import { defineMeta } from "@storybook/sveltekit";
   import { SplitPage } from "../features/money/money.browser.ts";
 
-  const { Story } = defineMeta({ title: "Pages/How a studio's money is shared" });
+  const { Story } = defineMeta({ title: "Pages/How a studio's money is shared", tags: ["display"] });
   // The longest a page's name can be, with no space to break at.
   const long = "Themossyfrogsandlanternsstudioofthenorth";
   const page = { handle: "pixelfern", extraPercent: 70, split: { studio: "Pixel Fern", friends: false, shares: [{ name: "Pixel Fern", percent: 60 }, { name: "Leo", percent: 40 }] } };

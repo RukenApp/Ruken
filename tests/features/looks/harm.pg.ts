@@ -473,7 +473,7 @@ it("lets a maker answer a review again, or change their answer, once the Owner s
 });
 
 it("puts what our AI locked first in the Owner's rooms, and in nobody else's", async () => {
-  const shell = (staff: Staff) => shellOf(["/staff/desk", "/staff/child-safety", "/staff/held"])(locals(staff) as never);
+  const shell = (staff: Staff) => shellOf(["/staff/desk", "/staff/child-safety", "/staff/held"])({ ...locals(staff), open: () => true } as never);
   const row = await locked(await post("talk", await person(), words()));
   expect(await shell(ava)).toMatchObject({ unreported: { count: 1, since: row.lockedAt.toISOString() }, rooms: [{ id: "child_safety" }, { id: "desk" }, { id: "held" }] });
   for (const staff of [lena, rae]) {
