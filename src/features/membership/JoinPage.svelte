@@ -1,6 +1,6 @@
 <!-- Xbox Game Pass plan selection. -->
 <script lang="ts">
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { waitOrLeave } from "../../lib/machines/budget.ts";
   import FieldError from "../../lib/ui/FieldError.svelte";
   import { onMount, tick, untrack } from "svelte";
   import { goto } from "$app/navigation";
@@ -44,7 +44,7 @@
       const response = await fetch("/api/membership/checkout", {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ idempotencyKey: key, next }),
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(WAIT_BUDGET_MS)]),
+        signal: waitOrLeave(controller.signal),
       });
       if (controller.signal.aborted) return;
       if (response.status === 401) return location.replace("/join?next=" + encodeURIComponent(next));

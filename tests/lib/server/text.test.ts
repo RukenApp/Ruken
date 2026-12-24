@@ -3,6 +3,7 @@ import {
   createTwilioTexter,
   isMadeUpNumber,
   TextError,
+  TextNotSetUp,
   textFailureCode,
   type TwilioTexterOptions,
 } from "../../../src/lib/server/text.ts";
@@ -156,6 +157,16 @@ describe("Texter.send", () => {
     expect(error).toBeInstanceOf(TextError);
     expect(textFailureCode(error)).toBe("TWILIO 400 21610");
     expect((error as Error).message).not.toContain("3125551234");
+  });
+
+  it("says it isn't set up, and asks Twilio nothing, when a setting is missing, which Twilio's own 503 never says", async () => {
+    const message = { to: REAL_LOOKING, line: "news", body: "Hello" } as const;
+    const { fetch, calls } = stub(json(503, {}));
+    expect(await texterWith(fetch, { apiKey: "" }).send(message).catch((error: unknown) => error)).toBeInstanceOf(TextNotSetUp);
+    expect(calls).toHaveLength(0);
+    const busy: unknown = await texterWith(fetch).send(message).catch((error: unknown) => error);
+    expect(busy).toBeInstanceOf(TextError);
+    expect(busy).not.toBeInstanceOf(TextNotSetUp);
   });
 
   it("keeps a null Twilio code when the answer has none", async () => {

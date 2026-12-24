@@ -3,7 +3,7 @@
   import { onDestroy, untrack } from "svelte";
   import { startCommand } from "../../lib/machines/command.ts";
   import { send } from "../actions/actions.browser.ts";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { waitOrLeave } from "../../lib/machines/budget.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import Button from "../../lib/ui/Button.svelte";
@@ -84,7 +84,7 @@
       const method = "asking" in action ? "PATCH" : "action" in action && action.action === "stop" ? "DELETE" : "POST";
       const response = await fetch("/api/make/" + room.slug + "/playtesters", {
         method, headers: { "content-type": "application/json" }, body: JSON.stringify(action),
-        signal: AbortSignal.any([life.signal, AbortSignal.timeout(WAIT_BUDGET_MS)]),
+        signal: waitOrLeave(life.signal),
       });
       if (!response.ok) throw new Error();
       const result = await response.json();

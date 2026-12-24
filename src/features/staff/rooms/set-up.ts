@@ -6,9 +6,11 @@ import { GameError } from "../../games/games.ts";
 import { shutOut } from "../../looks/looks.ts";
 import { aiStops, LOOK_SWITCHES, looksOn, namesOf } from "../../record/record.ts";
 import { healthOf } from "../../shell/health.ts";
+import { storePaymentsOf } from "../../store/store.ts";
 import { may } from "../jobs.ts";
 import { firstPeriod, isOffNow, isSwitch, keepLook, keepSwitch, lookSwitches, makeAsk, stillHere, SWITCHES, switchedOff } from "../repository.ts";
-import { KINDS, signUpAsks } from "./asks.ts";
+import { SECOND_YES } from "./asks.browser.ts";
+import { KINDS, switchAsks } from "./asks.ts";
 import { whyIn } from "./people.ts";
 import { pressOf, tooMany } from "./record.ts";
 import { OFF_CODES, type LooksView, type ServiceState, type SetUpView, type UpView } from "./set-up.browser.ts";
@@ -18,7 +20,7 @@ export { switches } from "../repository.ts";
 
 const { shell, secondYes, setUp } = pickStaffWords("en");
 type Root = Pick<AppRoot, "askDatabase" | "ai" | "pictures" | "links">;
-type Room = Root & Pick<AppRoot, "looker">;
+type Room = Root & Pick<AppRoot, "looker" | "auth">;
 const STATES = { off: "resting", fake: "practice", local: "rules", vendor: "working" } as const satisfies Record<string, ServiceState>;
 
 /** What looks at new posts. The free checker goes on alone while the full check rests, stopped itself or has no money left. `down`: the switch is on, and nothing does. */
@@ -43,8 +45,8 @@ async function looksNow({ staff }: Access, { looker }: Room): Promise<LooksView>
 }
 
 export async function setUpRoom(access: Access, root: Room): Promise<SetUpView> {
-  const off = await switchedOff(), [ask = null] = await signUpAsks(access);
-  return { up: await upNow(root, await checksUp(root, new Date(systemClock.epochMs()))), ask, solo: access.staff.solo, looks: await looksNow(access, root), switches: SWITCHES.map(name => {
+  const off = await switchedOff(), asks = await switchAsks(access);
+  return { up: await upNow(root, await checksUp(root, new Date(systemClock.epochMs()))), asks, sells: storePaymentsOf(root).name !== "off", solo: access.staff.solo, looks: await looksNow(access, root), switches: SWITCHES.map(name => {
     const row = off.find(one => one.name === name);
     return { name, off: row ? { at: row.at, by: row.by, why: row.why } : null };
   }) };
@@ -64,18 +66,18 @@ async function roomAfter(access: Access, root: Room, no: "missing" | "changed" |
 }
 
 /**
- * Turns one thing off for everyone, with a reason, or back on. New sign-ups come back only when a second person says yes, so
- * that press asks, and nothing changes yet.
+ * Turns one thing off for everyone, with a reason, or back on. New sign-ups and buying come back only when a second person says
+ * yes, so that press asks, and nothing changes yet.
  */
 export const pressSwitch: PressRun = async (access, fields, { params, locals }) => {
   const { staff } = access, name = params.name ?? "";
   if (!isSwitch(name)) return empty(404);
-  const order = orderOf(fields, name === "sign_ups");
+  const asks = fields.off === false ? SECOND_YES.find(one => one === name) : undefined, order = orderOf(fields, !!asks);
   if (!order) return empty(400);
-  const { off, why } = order, asks = !off && name === "sign_ups", limited = await tooMany(access), by = { staff, press: pressOf(access) };
+  const { off, why } = order, limited = await tooMany(access), by = { staff, press: pressOf(access) };
   if (limited) return limited;
   const no = !asks ? await keepSwitch(by, name, off, why)
-    : await makeAsk({ ...by, press: { ...by.press, why } }, { kind: "sign_ups", subject: { kind: "switch", id: name }, why: why!, room: KINDS.sign_ups.room }, async tx => {
+    : await makeAsk({ ...by, press: { ...by.press, why } }, { kind: asks, subject: { kind: "switch", id: name }, why: why!, room: KINDS[asks].room }, async tx => {
       if (!await isOffNow(tx, name)) throw new GameError(shell.fresh, 409);
       return {};
     }).catch((cause: unknown) => {

@@ -56,6 +56,16 @@ export async function pictureAccess(key: string, viewer: Viewer | null): Promise
   return preview ? "private" : null;
 }
 
+/** How many people have played a game, ever and this week. Test plays count for nothing: its maker's, staff's and playtesters'. */
+export async function playersOf(gameId: string, now: Date) {
+  const since = new Date(now.getTime() - 7 * 86400000);
+  const [counts] = await prisma().$queryRaw<{ total: number; week: number }[]>`
+    SELECT count(DISTINCT "userId")::int AS total,
+      count(DISTINCT "userId") FILTER (WHERE "startedAt" >= ${since} AND "startedAt" <= ${now})::int AS week
+    FROM "PlaySession" WHERE "gameId" = ${gameId} AND basis IN ('member', 'free_game')`;
+  return counts!;
+}
+
 /** What the feed's answer about a live game lacks: what it plays with, and up to three of its maker's own pictures. */
 export async function glanceOf(slug: string): Promise<GameGlance | null> {
   const game = await prisma().game.findFirst({
@@ -69,6 +79,7 @@ export async function gamePage(slug: string, viewer: Viewer | null, clock: Clock
   const db = prisma();
   const now = new Date(clock.epochMs());
   const ages = visibleAges(viewer);
+  const mine = { userId: { in: viewer ? [viewer.userId] : [] } };
   const game = await db.game.findFirst({
     where: { slug, ageRating: { in: ages }, state: { in: ["live", "taken_off", "taken_down"] } },
     select: {
@@ -80,26 +91,22 @@ export async function gamePage(slug: string, viewer: Viewer | null, clock: Clock
       updates: { orderBy: [{ publishedAt: "desc" }, { id: "asc" }],
         where: { waiting: false, publishedAt: { lte: now } },
         select: { title: true, body: true, pictureKey: true, publishedAt: true } },
-      achievements: { orderBy: [{ position: "asc" }, { id: "asc" }], where: { retired: false },
-        select: { title: true, description: true, hidden: true, _count: { select: { players: true } },
-          players: { where: { userId: { in: viewer ? [viewer.userId] : [] } }, select: { earnedAt: true } } } },
+      // A retired one stays with the people who earned it, and nobody else sees it.
+      achievements: { orderBy: [{ position: "asc" }, { id: "asc" }], where: { OR: [{ retired: false }, { players: { some: mine } }] },
+        select: { title: true, description: true, hidden: true, retired: true, _count: { select: { players: true } },
+          players: { where: mine, select: { earnedAt: true } } } },
     },
   });
   if (!game?.ageRating) return { state: "missing" };
   const { name, makerUserId, ageRating: age } = game;
   const maker = makerUserId === "ruken-custodian" ? "Ruken" : game.maker.makerPage?.name ?? game.maker.name;
   if (game.state !== "live") return { state: "gone", name, maker, removed: game.state === "taken_down" };
-  const other = await db.game.findMany({
+  const [other, counts] = await Promise.all([db.game.findMany({
     where: { makerUserId, slug: { not: slug }, state: "live", ageRating: { in: ages },
       OR: [{ releasedAt: null }, { releasedAt: { lte: now } }] },
     orderBy: [{ releasedAt: "desc" }, { slug: "asc" }],
     select: { name: true, slug: true, clips: { ...clip, take: 1 } },
-  });
-  const since = new Date(now.getTime() - 7 * 86400000);
-  const [counts] = await db.$queryRaw<{ total: number; week: number }[]>`
-    SELECT count(DISTINCT "userId")::int AS total,
-      count(DISTINCT "userId") FILTER (WHERE "startedAt" >= ${since} AND "startedAt" <= ${now} AND basis IN ('member', 'free_game'))::int AS week
-    FROM "PlaySession" WHERE "gameId" = ${game.id}`;
+  }), playersOf(game.id, now)]);
   const media: Media[] = game.clips.map(({ key, ladder, durationMs }) => ({
     kind: "video", folder: folder(key), ladder, label: name, poster: folder(key) + "poster.jpg", length: duration(durationMs ?? 0),
     src: folder(key) + String(ladder.find(size => size >= 720) ?? ladder.at(-1)) + ".mp4",
@@ -116,11 +123,11 @@ export async function gamePage(slug: string, viewer: Viewer | null, clock: Clock
     languages: game.languages.map(code => languages[code as keyof typeof languages] ?? code),
     tags: [...new Set([...game.genres, ...game.moods])], released: game.releasedAt,
     bytes: Number(game.livePull?.totalBytes ?? 0),
-    week: !game.showsPlayerCount ? null : counts!.week < 10 ? words.numbers.few : counts!.week,
+    week: !game.showsPlayerCount ? null : counts.week < 10 ? words.numbers.few : counts.week,
     media, updates: game.updates.map(({ title, body, publishedAt, pictureKey }) => ({
       title, body, date: publishedAt, picture: pictureKey && "/media/" + pictureKey,
     })),
-    achievements: game.achievements.map(row => achievement(row, !!row.players.length, row._count.players, counts!.total)),
+    achievements: game.achievements.map(row => achievement(row, !!row.players.length, row._count.players, counts.total)),
     more: other.map(({ name, slug, clips }) => ({
       name, slug, poster: clips[0] ? folder(clips[0].key) + "poster.jpg" : null,
     })),
@@ -280,6 +287,10 @@ function gameStore(db: Prisma.TransactionClient): GameStore {
 
 /** Throws, with what the maker reads, when games can't be sent any more. It asks in the transaction that would send this one. */
 export type StillOpen = (tx: Prisma.TransactionClient) => Promise<void>;
+
+/** Whether a maker may change one more thing in Studio this minute. The API and the terminal count their own calls. */
+export const mayChange = async (userId: string, clock: Clock = systemClock) =>
+  (await createRateLimiter(prisma(), clock).hit("api:make:" + userId, { max: 60, windowMs: 60_000 })).allowed;
 
 export function gamesRepository(client = prisma(), transaction?: Prisma.TransactionClient): GamesRepository {
   function run<T>(work: (tx: Prisma.TransactionClient) => Promise<T>) {
@@ -453,6 +464,15 @@ export async function playerNumbers(gameId: string, start: Date, end: Date, incl
       (SELECT coalesce(json_agg(retention), '[]') FROM retention) AS retention
     FROM people`;
   return row!;
+}
+
+/**
+ * Whether a person can play a version of a game: the live one, or one that waits for a check and was copied whole. Whoever calls
+ * holds the game. An extra or an achievement is sent, and let in, only while this is so.
+ */
+export async function hasPlayable(tx: Prisma.TransactionClient, id: string) {
+  const waiting = { pendingPullId: { not: null }, pendingSince: { not: null }, pullProblem: null };
+  return !!await tx.game.count({ where: { id, OR: [{ livePullId: { not: null } }, waiting] } });
 }
 
 // The maker's list and single-game read use the same effective review, never a decision held for Friday.

@@ -1,4 +1,4 @@
 export {
   type SignInGuards, isSignInPausedFor, reserveSignInAttempt, recordWrongPassword,
-  releaseSignInAttempt, clearSignInFailures,
+  releaseSignInAttempt, clearSignInFailures, forgetOldSignInTries,
 } from "./repository.ts";

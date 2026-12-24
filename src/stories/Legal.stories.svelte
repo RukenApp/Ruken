@@ -12,5 +12,5 @@
 
 <Story asChild name="Terms"><main><PublicFrame path="/terms" signedIn={false}><Terms /></PublicFrame></main></Story>
 <Story asChild name="Privacy"><main><PublicFrame path="/privacy" signedIn={false}><Privacy /></PublicFrame></main></Story>
-<Story asChild name="Cookies"><main><PublicFrame path="/cookies" signedIn><Cookies data={{ consent: { errors: false, analytics: false, day: null } }} /></PublicFrame></main></Story>
+<Story asChild name="Cookies"><main><PublicFrame path="/cookies" signedIn><Cookies data={{ consent: { errors: false, analytics: false, day: null, answered: false } }} /></PublicFrame></main></Story>
 <Story asChild name="Maker agreement"><main><PublicFrame path="/legal/maker-agreement" signedIn={false}><MakerAgreement /></PublicFrame></main></Story>

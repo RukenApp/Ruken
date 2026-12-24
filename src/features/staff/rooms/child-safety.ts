@@ -24,7 +24,7 @@ export async function putUp(access: Pick<Access, "staff" | "power">, account: st
   return (["photo", "banner"] as const).flatMap(kind => up[kind] ? { kind, key: up[kind] } : []);
 }
 
-const STATUS = { done: 204, gone: 409, changed: 409, own: 404, off: 404, no_file: 422 } as const;
+const STATUS = { done: 204, waits: 202, gone: 409, changed: 409, own: 404, off: 404, no_file: 422 } as const;
 
 /**
  * Locks the photo or banner this person saw, wherever they saw it. One that was replaced since is `409`. An account page says
@@ -44,7 +44,7 @@ const lockPutUp: PressRun = async (access, { account, page, kind, key, room, ...
 const isWritten = (kind: unknown) => isPost(kind) || kind === "name" || kind === "line" ? kind : null;
 /**
  * Locks the post, the name or the line this person read, in Held or on a report. One whose words have changed since, that was deleted, or that the Owner has
- * already is `409`.
+ * already is `409`. `202` is one that is hidden, and that the Owner gets once our store can keep its words. `404`: nobody can lock one yet.
  */
 const lockWritten: PressRun = async (access, { kind: said, id, version, room, ...rest }, { locals }) => {
   const kind = isWritten(said);

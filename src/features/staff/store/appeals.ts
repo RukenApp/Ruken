@@ -8,6 +8,7 @@ import { keepAppeal, LOOK_KINDS, ownOf, type AppealKind, type AppealState, type 
 import { calledByNobody } from "../../checks/checks.ts";
 import { wordsLocked } from "../../childsafety/childsafety.ts";
 import { gamesRepository, undoTakeDown } from "../../games/games.ts";
+import { waitsForCase } from "../../looks/looks.ts";
 import { setLabel, undoRefusal, undoTakedown, WAITING } from "../../profiles/profiles.ts";
 import { appendRecord, blot, tell, undoFlag, type Press } from "../../record/record.ts";
 import { undoHidden } from "../../reviews/reviews.ts";
@@ -190,13 +191,14 @@ type Reader = { id: string; owner: boolean };
 const hiddenThen = Prisma.sql`floor(extract(epoch FROM p."hiddenAt") * 1000)::bigint::text = split_part(a."subjectId", '.', 2)`;
 /**
  * The asks of these kinds that wait and whose decision still stands. Asks about oneself are for the others. One about a post, a name
- * or a line that the Owner has a case about waits unseen until they say it isn't harm, as the card shows the words. Whoever asked
- * reads what they always do.
+ * or a line that the Owner has a case about, or is to get one about, waits unseen until they say it isn't harm, as the card shows the
+ * words. Whoever asked reads what they always do.
  */
 const waitingSql = (kinds: readonly LookKind[], { id: viewer, owner }: Reader, at: Date) => Prisma.sql`
   FROM "Appeal" a JOIN "User" u ON u.id = a."userId" AND u.status = 'active'
   WHERE a."decidedAt" IS NULL AND a."userId" <> ${viewer} AND a."subjectKind" = ANY(${[...kinds]}::text[])
     AND NOT EXISTS (SELECT 1 FROM "ChildSafetyCase" c WHERE c."notHarmAt" IS NULL AND c.key = 'words/' || a."subjectKind" || '/' || split_part(a."subjectId", '.', 1) || '.txt')
+    AND NOT EXISTS (SELECT 1 FROM "AiLook" l WHERE l.kind = a."subjectKind" AND l."thingId" = split_part(a."subjectId", '.', 1) AND (l.scores -> 'harm') IS NOT NULL)
     AND CASE
     WHEN a."subjectKind" = 'hold' THEN EXISTS (SELECT 1 FROM "AccountHold" h WHERE h.id = a."subjectId" AND h."liftedAt" IS NULL
       AND (h.until IS NULL OR h.until > ${at}) AND (${owner}::boolean OR h.reason <> 'child_safety'))
@@ -206,7 +208,8 @@ const waitingSql = (kinds: readonly LookKind[], { id: viewer, owner }: Reader, a
     WHEN a."subjectKind" = 'page' THEN EXISTS (SELECT 1 FROM "PageTakedown" t WHERE t.id = a."subjectId" AND t."liftedAt" IS NULL)
     WHEN a."subjectKind" IN ('photo', 'banner', 'link') THEN EXISTS (SELECT 1 FROM "MediaCheck" c WHERE c.id = a."subjectId" AND c.state = 'refused' AND c."decidedById" IS NOT NULL)
     WHEN a."subjectKind" IN ('name', 'line') THEN EXISTS (SELECT 1 FROM "AiFlag" f WHERE f.id = a."subjectId" AND f.kept IS NOT NULL AND f.decision = ANY(${TAKEN}::text[])
-      AND NOT EXISTS (SELECT 1 FROM "AiFlag" l WHERE l.kind = f.kind AND l."thingId" = f."thingId" AND l.decision = 'locked'))
+      AND NOT EXISTS (SELECT 1 FROM "AiFlag" l WHERE l.kind = f.kind AND l."thingId" = f."thingId" AND l.decision = 'locked')
+      AND NOT EXISTS (SELECT 1 FROM "AiLook" l WHERE l.kind = f.kind AND l."thingId" = f."thingId" AND (l.scores -> 'harm') IS NOT NULL))
     WHEN a."subjectKind" = 'review' THEN EXISTS (SELECT 1 FROM "PlayerReview" p WHERE p.id = split_part(a."subjectId", '.', 1) AND ${hiddenThen})
     WHEN a."subjectKind" = 'answer' THEN EXISTS (SELECT 1 FROM "ReviewAnswer" p WHERE p."reviewId" = split_part(a."subjectId", '.', 1) AND ${hiddenThen})
     WHEN a."subjectKind" = 'talk' THEN EXISTS (SELECT 1 FROM "Talk" p WHERE p.id = split_part(a."subjectId", '.', 1) AND ${hiddenThen})
@@ -280,9 +283,13 @@ async function lock(tx: Tx, kind: LookKind, userId: string, subjectId: string) {
   }
 }
 
-/** Whether the Owner has a case about what an ask is about. Nobody answers it until they say that it isn't harm. */
-const isOwners = async (tx: Tx, kind: LookKind, userId: string, subjectId: string) => isPost(kind) ? wordsLocked({ kind, id: postIn(subjectId) }, tx)
-  : isLabel(kind) && await tx.aiFlag.count({ where: { kind, thingId: userId, decision: "locked" } }) > 0;
+/** Whether the Owner has a case about what an ask is about, or is to get one. Nobody answers it until they say that it isn't harm. */
+async function isOwners(tx: Tx, kind: LookKind, userId: string, subjectId: string) {
+  const thingId = isPost(kind) ? postIn(subjectId) : isLabel(kind) ? userId : undefined;
+  if (thingId === undefined) return false;
+  return (isPost(kind) ? await wordsLocked({ kind, id: thingId }, tx) : await tx.aiFlag.count({ where: { kind, thingId, decision: "locked" } }) > 0)
+    || waitsForCase({ kind, thingId }, tx);
+}
 
 type Undo = { by: string; at: Date; phoneKey: Uint8Array };
 /** Takes the first call back, the way the feature that owns the thing does. */

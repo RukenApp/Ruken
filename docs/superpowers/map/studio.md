@@ -52,6 +52,23 @@ Only here:
 | **StreamLink** | link Twitch or Kick; unlink | `#c-link` |
 | **CreatorEarnings** and **CreatorStatement** | what you earned, where it came from, how you're paid, statements | `#c-earn`, `#c-stmt` |
 
+## What Slice 9 built
+
+The Studio lives at `/make`, not at the proposed `/studio`.
+
+| Drawn | Address | Built as |
+|---|---|---|
+| **StoreList** (`#r-store`) | `/make/<game>/store` | `StoreRoom`: each extra with its state and how many sold. It says why no player sees them: buying isn't open yet, Ruken turned this store off, or the maker took the game off Ruken |
+| `#x-kind`, `#x-more`, `#x-price` | `/make/<game>/store/new`, `/make/<game>/store/<extra>/<step>` | `ExtraQuestion`: what it is, its name, what it says and its picture, its price. The fifth step is the extra's own page. A season pass has a last day at most 365 days away |
+| **ExtraPage** (`#x-one`) | `/make/<game>/store/<extra>` | `ExtraScreen`: every answer with Change, Send for a check, take out and put back, and Delete for one players never had |
+| **AchievementList**, **AchievementPage** (`#r-ach`, `#a-new`, `#a-one`) | `/make/<game>/achievements`, `/new`, `/<achievement>`, `/<achievement>/<step>` | `AchievementsRoom`, `AchievementQuestion` and `AchievementScreen`, with Retire. In production they open and send none until the Privacy lines are live |
+| **KitPage** (`#kit`) | `/make/<game>/kit` | `KitPage`: the one script line, a guide for each thing a game can tell Ruken with the game's own codes, and `KitSignals`, which adds, stops and starts stats and events |
+| Achievements, stats and events in **NumbersPage** (`#r-numbers`) | `/make/<game>/numbers` | three cards. A group under 10 people has no number |
+
+A change to an extra or an achievement that is out waits beside it, and players keep the old one until a person at Ruken says yes. One that was sent back shows why, in the room, on its page and in the Studio inbox. The terminal, its AI tools and the API do all of it too.
+
+**Drawn, not built:** **BundleMaker**, **SaleMaker**, prices in other countries (`.ctryp`), the Godot package and every other engine's, `Saves on every device`, and what the maker earned (Slice 10). [Section 14.2 of the Slice 9 spec](../specs/2026-12-22-slice-9-store-design.md#142-scope-rulings-drawn-or-planned-and-not-built-here) says where each goes.
+
 ## State machines
 
 ### One thing sent to Ruken (a game, a change, an update, an extra, an achievement, a fan clip, a language)

@@ -8,7 +8,7 @@ A real company's back office for a very small team, which may be one person. The
 
 ## What is built
 
-Slice 8 built these rooms. The server asks who may open a room on every read and every press.
+Slice 8 built these rooms, and Slice 9 added to them. The server asks who may open a room on every read and every press.
 
 | Room | Address | Opens for |
 |---|---|---|
@@ -29,9 +29,16 @@ Slice 8 built these rooms. The server asks who may open a room on every read and
 
 A tick adds one room's powers to a job: To check, Reports and safety, Help, Money, The whole record, Set up. Reports and safety opens Look up too, because a strike is given on the account. No tick gives the Owner room or the Staff room.
 
+**What Slice 9 added:**
+
+- To check also lists extras and achievements. Each opens at `/staff/store/<id>`: what is asked beside what players have now, and Play it yourself, with the extra locked and then unlocked, or the achievement's note. A yes asks once, and needs a person who played it since it was sent. A no needs a reason, and staff can tell the maker more.
+- Set up turns buying off for everyone, with a why. Turning it back on needs a second yes.
+- One game's store can be turned off with a why and on again, on the game's case in To check and on its reports. The games whose store is off are over the list of reports, for whoever may turn one on again. What people bought stays theirs.
+- An account shows whether someone is a member and how many extras they bought. Which ones comes after a why.
+
 **Drawn, not built yet:** Money, Help, Law, Tell people, Numbers, countries, editing the rule book, fan clips, verified ticks, age checks, AccessCheck, SideBySide, the staff game page beyond the case in To check, the payment page, a text to staff (when they are added, or sign in somewhere new), and the AI's account summaries and drafted answers. Section 14.2 of the spec says where each one goes.
 
-**Built, off on the live site:** the AI (its findings, its hide, its send-backs, the Ask box and the morning brief), refunds, and the place for an outside check of pictures, which has no service behind it. Each waits for its own card or slice. Until then people decide everything. New pictures and banners show at once, and links are checked by Ruken's own rules about the address.
+**Built, off on the live site:** the AI (its findings, its hide, its send-backs, the Ask box and the morning brief), refunds (built whole, with a made-up provider on previews), buying and the store's switches, and the place for an outside check of pictures, which has no service behind it. Each waits for its own card or slice. Until then people decide everything. New pictures and banners show at once, and links are checked by Ruken's own rules about the address.
 
 ### Locks: accounts first, then the post
 
@@ -65,7 +72,7 @@ Only here:
 | **MoneyPage** (Ruken's) | money in, what Ruken keeps and why, where the money went, by month or year | `#rmoney` |
 | **MonthClose** | close a month: checked by Ruken AI, then two people | `#mclose` |
 | **CashOut** | cash out Ruken's share: how much, as cash or USDC, asked of a second person | `#rcash` |
-| **SwitchBoard** | the big off switches: fan clip uploads, new sign-ups, buying, payouts, new games, live streams, the AI helper, the AI game check; and one game or one store. Built: new sign-ups, new games, the AI game checker, the AI's send-backs, the AI's hide | `#switches` |
+| **SwitchBoard** | the big off switches: fan clip uploads, new sign-ups, buying, payouts, new games, live streams, the AI helper, the AI game check; and one game or one store. Built: one game's store (on the game's case and its reports, not in Set up), new sign-ups, buying, new games, the AI game checker, the AI's send-backs, the AI's hide | `#switches` |
 | **CountryList** | where Ruken is open, with each country's languages, texts and money | `#countries`, `.onectry` |
 | **RuleBook** | strikes, what always needs a person, and the words we send (reasons for games, fan clips, reports; Help's saved answers) | `#rulesr` |
 | **AIPage** | what the AI may do alone (quick calls), what it drafts, what it never does; its limit; this week's spot checks | `#ourai` |
@@ -134,7 +141,7 @@ stateDiagram-v2
 
 This is a game's path. The mockup lets the AI pass quick calls alone; that is not built, and the owner's rule of 2026-12-22 is that a person plays every game that gets in. With the AI off, as on the live site, every game goes straight to the queue.
 
-A picture or a banner is not in this queue: it shows at once, and waits in Held only when a picture check says no or isn't sure, or when a lock turned out to be wrong. No picture check is switched on. A link that breaks Ruken's own rules waits in Held. A person can lock a picture that could harm a child, and it then leaves Held for Child safety. They can lock a post the same way, in Held or on a report, and a name or a line in Held. Every picture there is blurred until it is tapped, and `Let it show` can't be pressed until the picture has been seen; `Keep it out` and the lock always can.
+A picture or a banner is not in this queue: it shows at once, and waits in Held only when a picture check says no or isn't sure, or when a lock turned out to be wrong. No picture check is switched on. A link that breaks Ruken's own rules waits in Held. A person can lock a picture that could harm a child, and it then leaves Held for Child safety. They can lock a post the same way, in Held or on a report, and a name or a line in Held, once the Privacy page covers it (`POST_LOCK_SINCE`). Until then they hide a post and tell the owner, and leave a name or a line as it is for the owner. Every picture there is blurred until it is tapped, and `Let it show` can't be pressed until the picture has been seen; `Keep it out` and the lock always can.
 
 An ask to look again goes to a person who did not make the first call, unless nobody else on staff may answer it. It can be asked once for each decision.
 
@@ -158,7 +165,7 @@ stateDiagram-v2
   done --> [*]
 ```
 
-Used today by: closing an account for good, a refund that needs Money, a higher AI limit, and turning new sign-ups back on. The rest of the drawing waits for its slices: payday (`#payrun`: "Pay $18,931.14 to 471 people?"), letting a held payout go (`#heldpay`), giving money back on a dispute, closing a month, cashing out Ruken's share, closing many accounts for good, turning buying or payouts back on, a notice to everyone, letting a staff member start and say yes to money, publishing the members' numbers.
+Used today by: closing an account for good, a refund that needs Money, a higher AI limit, and turning new sign-ups or buying back on. The rest of the drawing waits for its slices: payday (`#payrun`: "Pay $18,931.14 to 471 people?"), letting a held payout go (`#heldpay`), giving money back on a dispute, closing a month, cashing out Ruken's share, closing many accounts for good, turning payouts back on, a notice to everyone, letting a staff member start and say yes to money, publishing the members' numbers.
 
 ### A payout that looks wrong
 
@@ -182,7 +189,7 @@ stateDiagram-v2
 
 ### A big switch
 
-On, then "Turn <thing> off?" with a why (ReasonCard), busy, off (and every screen in the members' app that depends on it says so), then turning it back on: asked, second yes, on. Only the owner or a Lead can press one (`.locked` for others). A broken outside service can turn one off by itself and says so on Up now (`.broken`); that part is not built. Of the switches built, only new sign-ups needs the second yes to come back on. The others take one more press.
+On, then "Turn <thing> off?" with a why (ReasonCard), busy, off (and every screen in the members' app that depends on it says so), then turning it back on: asked, second yes, on. Only the owner or a Lead can press one (`.locked` for others). A broken outside service can turn one off by itself and says so on Up now (`.broken`); that part is not built. Of the switches built, only new sign-ups and buying need the second yes to come back on. The others take one more press.
 
 ### A staff member
 
