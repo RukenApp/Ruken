@@ -122,8 +122,12 @@ const shown: Record<RecordShow, Prisma.StaffRecordWhereInput> = {
   presses: { actor: { not: "ai" }, NOT: [signIns, lookUps] }, ai: { actor: "ai" }, look_ups: lookUps, sign_ins: signIns,
 };
 
-/** Only the Owner learns that someone asked us to look again at a call about harm to a child (staff spec, section 4.3). */
-const OWNERS_ALONE = ["child_safety.look_change", "child_safety.look_keep"];
+/**
+ * What only the Owner reads: that someone asked us to look again at a call about harm to a child (staff spec, section 4.3), and that
+ * our AI locked something for it, or the newer words that a late report took along. Which post that was stays with the Owner too.
+ */
+const OWNERS_ALONE: Prisma.StaffRecordWhereInput[] = [
+  { action: { in: ["child_safety.look_change", "child_safety.look_keep"] } }, { action: "child_safety.lock", actor: { not: "person" } }];
 
 const matching = ({ actions = [], kinds = [], actors = [], subjects = [] }: Sought): Prisma.StaffRecordWhereInput[] => [
   ...(actions.length ? [{ action: { in: actions } }] : []), ...(kinds.length ? [{ subjectKind: { in: kinds } }] : []),
@@ -140,7 +144,7 @@ export async function recordLines({ see, show, about, any, ids, cursor = null }:
   if (either && !either.length) return { lines: [], next: null };
   const rows = await prisma().staffRecord.findMany({
     where: { AND: [
-      own === null ? {} : { actorId: own }, see === "owner" ? {} : { action: { notIn: OWNERS_ALONE } }, show ? shown[show] : {}, older(place),
+      own === null ? {} : { actorId: own }, see === "owner" ? {} : { NOT: OWNERS_ALONE }, show ? shown[show] : {}, older(place),
       about ? { subjectKind: about.kind, subjectId: about.id } : {},
       either ? { OR: either } : {}, ids ? { id: { in: ids } } : {},
     ] },

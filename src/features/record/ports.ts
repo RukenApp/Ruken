@@ -21,7 +21,8 @@ export type Detail = Record<string, string | number | boolean>;
 /**
  * `action` is a dotted name, such as `report.page.take_down`. Two groups of names decide a chip in the Record room:
  * `sign_in` and `sign_in.*` are sign-ins, and `account.open`, `account.miss` and `account.details` are look-ups.
- * `child_safety.look_change` and `child_safety.look_keep` are for the Owner alone: they say that someone asked.
+ * `child_safety.look_change` and `child_safety.look_keep` are for the Owner alone: they say that someone asked. So is a
+ * `child_safety.lock` that no person made.
  */
 export type NewLine = Actor & Subject & {
   at: Date; action: string; room: string; why?: string; doneAlone?: boolean; aiCallId?: string; detail?: Detail;
