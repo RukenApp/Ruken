@@ -68,6 +68,7 @@ export async function staff(page: Page, info: TestInfo, area: string) {
     },
     async finish() {
       await takeOffStaff(db, id);
+      await db.commandReceipt.deleteMany({ where: { userId: id } });
       await account.finish();
     },
   };
