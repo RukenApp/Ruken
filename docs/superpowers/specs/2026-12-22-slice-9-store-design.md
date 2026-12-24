@@ -392,6 +392,7 @@ An extra or an achievement goes through the Check machine of `map/studio.md`: dr
 `decideListing()` in `src/features/checks/repository.ts` runs one transaction: lock the game, lock the draft, refuse one that is no longer `waiting` (its maker or a purge took it back) or an old `version`, add the `ListingCheck` row, and call `acceptExtra(tx, …)` or `acceptAchievement(tx, …)`, which write the accepted row, an extra's with the draft's `version`, and delete the draft; then `appendRecord(tx, …)`.
 
 - **A new one keeps its draft's id**, so its address in Studio still works. A change keeps the accepted row, with its place, its code and whether its maker took it out of the store. A picture that nothing shows any more is deleted once the answer is saved.
+- **A yes is refused** for a change whose version isn't higher than the one that is out, and for a season whose last day is before today in Chicago: `This season is already over. Send it back so its maker can pick a new last day.` (proposed words). Nothing is kept of it, and staff can still send it back.
 - A maker's list is read as it was at one moment (repeatable read), so one that is accepted meanwhile is in it once.
 - Nobody answers about their own game's, unless nobody else on staff could, as for a game (`decided`). One of a game that Ruken took down is not in the queue and can't be answered.
 - The line is about the draft's id, as an `extra` or an `achievement`, and holds the reasons' codes. `ListingCheck` names its game after the draft is deleted. In a first week it is a call to look over, as every call on a game is.
@@ -1004,6 +1005,7 @@ Under the overnight directive and the rule of 2026-12-17 05:42 UTC, each default
     - A wrong amount: `Something went wrong with this payment. Ask Help.`
     - Test: `This is a test. Nobody pays.`
     - A change while the card is open: `This extra changed since you opened it. Check it before you pay.` and `This isn't in the store any more.`
+    - A check of a season that ended while it waited: `This season is already over. Send it back so its maker can pick a new last day.`
     - Free cancel: `Your membership ends now. Everything you bought stays yours. Join again any time.`
     - Privacy: `What you buy. We keep what you bought, when, and what it cost. If you delete your account we keep the sale without your name, so the people who made it can be paid.`
     - Privacy: `Achievements and scores. A game can tell us what you earned and your best scores. Your friends may see what you earned this week.`

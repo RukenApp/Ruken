@@ -181,6 +181,36 @@ it("refuses an old version, one that doesn't wait, a person's own and half an an
   expect(await lines(waiting[0]!.id)).toMatchObject([{ actorId: maker, doneAlone: true }]);
 });
 
+it("never puts a changed price out under a version that is out, or a lower one", async () => {
+  const { id: extraId, code } = await db.gameExtra.create({ data: { gameId, code: `level-${++made}`, kind: "keep", name: "Level", says: "One more level.", priceCents: 199,
+    position: 50, version: 3, acceptedAt: at } });
+  const { id } = await extra({ extraId, code, version: 3 }), price = async () => (await db.gameExtra.findUniqueOrThrow({ where: { id: extraId } })).priceCents;
+  for (const version of [3, 2]) {
+    await db.extraDraft.update({ where: { id }, data: { version } });
+    const before = await kept();
+    await expect(decide(id, yes(version))).rejects.toThrow("higher version");
+    expect(await kept()).toBe(before);
+  }
+  await db.extraDraft.update({ where: { id }, data: { version: 4 } });
+  await decide(id, yes(4));
+  expect(await price()).toBe(299);
+});
+
+it("refuses a yes to a season that is over in Chicago, which staff can send back", async () => {
+  const season = (day: string) => extra({ kind: "pass", lastDay: new Date(day + "T00:00:00Z") });
+  const over = await season("2026-12-19"), before = await kept();
+  await expect(decide(over.id, yes())).rejects.toMatchObject({ status: 409, message: "This season is already over. Send it back so its maker can pick a new last day." });
+  expect(await kept()).toBe(before);
+  expect(await decide(over.id, no(["something_else"], "Pick a new last day."))).toEqual({ says: "Sent back. We told the maker." });
+
+  const today = await season("2026-12-20"), late = await season("2026-12-20");
+  await decide(today.id, yes());
+  // 11:30 at night in Chicago, when it is the 21st in London.
+  const night = new TestClock("2026-12-21T05:30:00Z");
+  await createChecks({ play, files }, night, checksRepository(night, db)).decideListing(pressBy(staff), late.id, yes());
+  expect(await db.gameExtra.count({ where: { id: { in: [today.id, late.id] } } })).toBe(2);
+});
+
 it("keeps nothing of an answer whose line can't be kept", async () => {
   const drafts = [await extra(), await award()], before = await kept();
   await db.$executeRaw`CREATE FUNCTION no_line() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'no line today'; END $$`;
