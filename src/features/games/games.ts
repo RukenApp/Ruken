@@ -1,4 +1,4 @@
-export { checkedLength, uploadBytes } from "./media.ts";
+export { checkedLength, fileIdOf, uploadBytes } from "./media.ts";
 export * from "./ladders.ts";
 export * from "./clips.ts";
 export * from "./pictures.ts";
@@ -26,4 +26,4 @@ export { gamesRepository, v1MakerGames, type StillOpen } from "./repository.ts";
 export * from "./numbers.ts";
 export { makerGameCount, makerGames } from "./repository.ts";
 export { undoRemoval } from "./undo.ts";
-export { gameCards } from "./repository.ts";
+export { gameCards, gameOfFile, holdGame, roomFor, takeFile } from "./repository.ts";

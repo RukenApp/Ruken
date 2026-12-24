@@ -3,6 +3,7 @@
   import { ChildSafety, ChildSafetyCase, Desk, PutUpPictures, StaffPage, StaffShell, type BanAsk, type CaseList, type CaseView, type HoldRow, type PutUp, type Shell, type Standing } from "../features/staff/staff.browser.ts";
   // A plain picture of a game stands in for the locked one, everywhere.
   import picture from "../../tests/support/sample-game/0.jpg";
+  import clip from "./clips/wide.mp4";
   const { Story } = defineMeta({ title: "Staff" });
   const now = Date.parse("2026-12-22T18:00Z"), onback = () => {};
   const row = { kind: "photo", name: "Sample Person", lockedAt: "2026-12-22T15:00:00Z", reportedAt: null, notHarmAt: null } as const;
@@ -29,6 +30,8 @@
   const label = (kind: "name" | "handle"): CaseView => ({ ...post, post: { kind, back: kind === "name" ? "up" : "stays" }, facts: { ...facts, post: { game: "", address: "/@pebble", answers: null } } });
   // It was changed before our AI could hide it.
   const older: CaseView = { ...post, wasUp: false, post: { kind: "review", back: "edited" }, facts: { ...facts, post: { ...place, address: "/g/moon-hop/reviews", answers: null } } };
+  // A game's clip, which goes back in its game and never to Held.
+  const ofGame: CaseView = { ...view, kind: "clip", type: "mp4", facts: { ...facts, post: { game: "Moon Hop", address: "/g/moon-hop", answers: null } } };
   const wrote = "I found the last coin.\nIt is behind the waterfall, on the left.";
   const ask: BanAsk = { id: "k".repeat(24), kind: "ban", about: { id: view.uploaderId, name: row.name }, by: "Ava", mine: true, reason: "child_safety",
     why: "I reported it today.", at: "2026-12-22T17:30:00Z", seat: "own" };
@@ -59,6 +62,11 @@
 <Story asChild name="ChildSafety case reported late"><ChildSafetyCase {onback} view={wrong} sample={{ ask: "report", number: "123456789" }} /></Story>
 <Story asChild name="ChildSafety case kept from before"><ChildSafetyCase {onback} view={{ ...wrong, clearsAt: null }} /></Story>
 <Story asChild name="ChildSafety case closed"><ChildSafetyCase {onback} view={{ ...wrong, name: null, facts: null, notHarmAt: "2026-12-10T17:00:00Z", clearsAt: "2026-12-17T17:00:00Z" }} /></Story>
+<Story asChild name="ChildSafety clip"><ChildSafetyCase {onback} view={ofGame} /></Story>
+<Story asChild name="ChildSafety clip shown"><ChildSafetyCase {onback} view={ofGame} sample={{ picture: clip }} /></Story>
+<Story asChild name="ChildSafety clip not harm"><ChildSafetyCase {onback} view={ofGame} sample={{ picture: clip, ask: "not-harm" }} /></Story>
+<Story asChild name="ChildSafety game picture not harm, no place"><ChildSafetyCase {onback} view={{ ...ofGame, kind: "game_picture", type: "jpg", pageGone: true }} sample={{ picture, ask: "not-harm" }} /></Story>
+<Story asChild name="ChildSafety clip reported late"><ChildSafetyCase {onback} view={{ ...ofGame, notHarmAt: wrong.notHarmAt, clearsAt: wrong.clearsAt }} sample={{ ask: "report", number: "123456789" }} /></Story>
 <Story asChild name="ChildSafety post"><ChildSafetyCase {onback} view={post} /></Story>
 <Story asChild name="ChildSafety post a person locked"><ChildSafetyCase {onback} view={{ ...post, byAi: false, lockedBy: "Rae" }} /></Story>
 <Story asChild name="ChildSafety post shown"><ChildSafetyCase {onback} view={post} sample={{ wrote }} /></Story>

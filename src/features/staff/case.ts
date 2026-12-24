@@ -37,9 +37,9 @@ function mediaOf(clips: Case["clips"], pictures: Case["pictures"], banner: strin
   return {
     clips: clips.flatMap(({ key, shape, ladder }) => {
       const size = ladder.find(n => n >= 720) ?? ladder.at(-1), folder = media(ladderFolderOf(key));
-      return size ? [{ src: folder + size + ".mp4", poster: folder + "poster.jpg", label: shape === "wide" ? studio.wide : studio.upright, held }] : [];
+      return size ? [{ key, src: folder + size + ".mp4", poster: folder + "poster.jpg", label: shape === "wide" ? studio.wide : studio.upright, held }] : [];
     }),
-    pictures: [...banner ? [banner] : [], ...pictures.map(({ key }) => key)].map(key => ({ src: media(key), held })),
+    pictures: [...banner ? [banner] : [], ...pictures.map(({ key }) => key)].map(key => ({ key, src: media(key), held })),
   };
 }
 
@@ -72,7 +72,7 @@ export function caseView(game: Case, files: { path: string; bytes: number }[]) {
   const clips = [...waiting.clips, ...live.clips], pictures = [...waiting.pictures, ...live.pictures];
   const updates = game.updates.map(u => {
     const key = u.heldPictureKey ?? u.pictureKey;
-    return { title: u.heldTitle ?? u.title, body: u.heldBody ?? u.body, picture: key && media(key), held: !!u.heldPictureKey };
+    return { title: u.heldTitle ?? u.title, body: u.heldBody ?? u.body, picture: key ? { key, src: media(key) } : null, held: !!u.heldPictureKey };
   });
   return {
     slug: game.slug, name: next.name, maker: game.maker.name, admitted: game.maker._count.games, kind, day,

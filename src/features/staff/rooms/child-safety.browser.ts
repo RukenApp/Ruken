@@ -8,6 +8,8 @@ export { default as ChildSafetyCase } from "../ChildSafetyCase.svelte";
 export { default as PutUpPictures } from "../PutUpPictures.svelte";
 
 export interface CaseList { now: number; rows: CaseRow[] }
+/** Whether someone may lock what an account put on Ruken: not at all, or as the Owner, who reports it themselves. */
+export type MayLock = "yes" | "owner" | null;
 /** A photo or banner on a person's page now. */
 export interface PutUp { kind: "photo" | "banner"; key: string }
 /**

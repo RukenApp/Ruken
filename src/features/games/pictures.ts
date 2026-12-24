@@ -4,7 +4,7 @@ import { cleanPicture } from "../../lib/files/picture.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError } from "./fields.ts";
-import { isHeld, nextPosition, randomKey, storeUpload, uploadBytes } from "./media.ts";
+import { isHeld, nextPosition, PICTURES_MOST, randomKey, storeUpload, uploadBytes } from "./media.ts";
 import type { MakerGame } from "./ports.ts";
 import { mediaRepository } from "./repository.ts";
 
@@ -73,7 +73,7 @@ export function picturesOf(files: FileStore, owner: MakerGame, clock: Clock = sy
     async upload(request: Request) {
       const bytes = await uploadBytes(request, PICTURE_MAX_BYTES, w.largePicture);
       return storePicture(files, owner, bytes, random, stored => repo.edit(owner, "pictures", clock, async (store, game) => {
-        const position = nextPosition(await store.pictures(), 10, w.picturesFull);
+        const position = nextPosition(await store.pictures(), PICTURES_MOST, w.picturesFull);
         return store.addPicture(game.state === "live", {
           ...stored, position, alt: w.alt(game.heldAnswers?.name ?? game.name, position + 1),
         });

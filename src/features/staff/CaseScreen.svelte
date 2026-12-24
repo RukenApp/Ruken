@@ -10,9 +10,11 @@
   import AIFinding from "./AIFinding.svelte";
   import BlurredPicture from "./BlurredPicture.svelte";
   import GameMedia from "./GameMedia.svelte";
+  import LockCard from "./LockCard.svelte";
+  import LockFile from "./LockFile.svelte";
   import StaffPage from "./StaffPage.svelte";
   import YourCall from "./YourCall.svelte";
-  import type { Review } from "./views.ts";
+  import type { LockAsk, Review } from "./views.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
   let { onback, view, initial }: { onback?: () => void; view: Review; initial?: "accept" | "send-back" | "take-down" } = $props();
   const words = getWords();
@@ -20,7 +22,8 @@
   const reasons = Object.fromEntries(reasonsFor("files").map(({ code, staff }) => [code, staff]));
   // svelte-ignore state_referenced_locally
   let action = $state<"accept" | "send-back" | "take-down" | "leave-up" | undefined>(initial);
-  let phase = $state("ready"), expanded = $state(false);
+  let phase = $state("ready"), expanded = $state(false), asking = $state<LockAsk>();
+  const lock = { room: "games", onlock: (ask: LockAsk) => { asking = ask; } } as const;
   let frameUrl = $state(""), playState = $state("rest");
   /** The game covers the whole screen, so what is behind it, the room list too, is shut away while it plays. */
   const covering = (dialog: HTMLDialogElement) => dialog.showModal();
@@ -46,7 +49,7 @@
   }
 </script>
 
-<StaffPage {onback} blocked={!!action} title={w.queue} room="games" back="/staff/games" {phase}>
+<StaffPage {onback} blocked={!!action || !!asking} title={w.queue} room="games" back="/staff/games" {phase}>
   <h1>{view.name}</h1>
   <Tile title={w.answers}>
     {#each view.rows as row (row.title)}
@@ -59,11 +62,15 @@
     {/each}
     {#each view.updates as update, i (i)}
       <b>{update.title}</b><p>{update.body}</p>
-      {#if update.picture && update.held}<b>{w.pending}</b><BlurredPicture src={update.picture} title={update.title} />
-      {:else if update.picture}<img src={update.picture} alt={update.title} />{/if}
+      {#if update.picture}
+        {@const { key, src } = update.picture}
+        <LockFile file={key} about={update.title} lock={view.lock} {...lock}>
+          {#if update.held}<b>{w.pending}</b><BlurredPicture {src} title={update.title} />{:else}<img {src} alt={update.title} />{/if}
+        </LockFile>
+      {/if}
     {/each}
   </Tile>
-  <GameMedia clips={view.clips} pictures={view.pictures} />
+  <GameMedia clips={view.clips} pictures={view.pictures} lock={view.lock} {...lock} />
   {#if view.size}
     <Tile title={w.files}>
       <b>{view.size}</b><p>{view.sites}</p>
@@ -80,7 +87,7 @@
     </Tile>
   {/if}
   {#snippet side()}
-    <div class="side">
+    <div class="side" inert={!!asking}>
     {#if view.asked}<div data-asked><Tile title={w.asked}>{#if view.asked.byAi}<p class="asked">{w.aiSent}</p>{/if}<p class="asked">{view.asked.words}</p></Tile></div>{/if}
     {#if view.ai}<AIFinding view={view.ai} would="game" {reasons} />{/if}
     <Tile title={w.maker}>
@@ -99,6 +106,7 @@
     </div>
   {/snippet}
 </StaffPage>
+<LockCard bind:ask={asking} lock={view.lock} />
 {#if frameUrl}
   <dialog bind:this={session} {@attach covering} class="session rk-solid" aria-label={w.playing} data-state={playState} oncancel={event => { event.preventDefault(); void stop(); }}>
     <header><b>{w.playing}</b><Button variant="quiet" onclick={stop}>{w.stop}</Button></header>

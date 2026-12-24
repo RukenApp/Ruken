@@ -4,13 +4,14 @@ import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { Prisma as values } from "../../lib/server/generated/prisma/browser.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError, languages, freeSlug, slugProblem } from "./fields.ts";
-import type { GameStore, GamesRepository, MakerGame } from "./ports.ts";
+import type { GameFrom, GamePlace, GameStore, GamesRepository, MakerGame } from "./ports.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import type { ReportInput } from "./reports.ts";
 import { prisma } from "../../lib/server/db.ts";
 import { CALENDAR_ZONE, systemClock, type Clock } from "../../lib/clock.ts";
 import type { Viewer } from "../accounts/accounts.ts";
 import { ladderFolderOf, type LadderRepository } from "./ladders.ts";
+import { CLIPS_MOST, PICTURES_MOST } from "./media.ts";
 import { achievement, duration, visibleAges, type GameGlance, type GameScreen, type Gate, type Media } from "./page.ts";
 
 const words = pickMakerWords("en");
@@ -33,24 +34,25 @@ export async function themeEditor(slug: string, makerUserId: string): Promise<Ed
     held: !!game.heldBannerKey && !rejected, rejected };
 }
 
+const publicIdOf = (key: string) => key.split("/")[1] ?? "";
+/** Where a game shows a clip or a picture to players, once it is live, and where one waits for a check or for the maker to send it. */
+const shows = (key: string) => [
+  { bannerKey: key }, { pictures: { some: { key } } }, { clips: { some: { key } } }, { updates: { some: { pictureKey: key, waiting: false } } },
+];
+const holds = (key: string) => [
+  { heldBannerKey: key }, { heldPictures: { some: { key } } }, { heldClips: { some: { key } } },
+  { updates: { some: { OR: [{ pictureKey: key }, { heldPictureKey: key }] } } },
+];
+
 // A file can exist before its transaction commits, or after a cleanup fails.
 // Only a published reference makes a picture public.
 export async function pictureAccess(key: string, viewer: Viewer | null): Promise<"public" | "private" | null> {
-  const publicId = key.split("/")[1];
-  const published = await prisma().game.findFirst({
-    where: { publicId, state: "live", OR: [
-      { bannerKey: key }, { pictures: { some: { key } } }, { updates: { some: { pictureKey: key, waiting: false } } },
-    ] },
-    select: { id: true },
-  });
+  const publicId = publicIdOf(key);
+  const published = await prisma().game.findFirst({ where: { publicId, state: "live", OR: shows(key) }, select: { id: true } });
   if (published) return "public";
   if (!viewer) return null;
   const preview = await prisma().game.findFirst({
-    where: { publicId, ...(viewer.isStaff ? {} : { makerUserId: viewer.userId }), OR: [
-      { bannerKey: key }, { heldBannerKey: key },
-      { pictures: { some: { key } } }, { heldPictures: { some: { key } } },
-      { updates: { some: { OR: [{ pictureKey: key }, { heldPictureKey: key }] } } },
-    ] },
+    where: { publicId, ...(viewer.isStaff ? {} : { makerUserId: viewer.userId }), OR: [...shows(key), ...holds(key)] },
     select: { id: true },
   });
   return preview ? "private" : null;
@@ -381,6 +383,71 @@ function mediaStore(db: Prisma.TransactionClient, gameId: string) {
     async deletePost(id: string) {
       if (!(await db.gameUpdate.deleteMany({ where: { gameId, id } })).count) throw new GameError(words.questions.missing, 404);
     },
+  };
+}
+
+/** The game that has this clip or picture now, wherever in it, and who made the game. */
+export const gameOfFile = (key: string, db: Prisma.TransactionClient = prisma()) => db.game.findFirst({
+  where: { publicId: publicIdOf(key), state: { not: "thrown_away" }, OR: [...shows(key), ...holds(key)] }, select: { id: true, makerUserId: true } });
+
+/** Holds a game until the transaction ends, so nothing in it is added, sent, let in or taken away meanwhile. */
+export const holdGame = (tx: Prisma.TransactionClient, id: string) => tx.$queryRaw`SELECT id FROM "Game" WHERE id = ${id} FOR UPDATE`;
+
+/**
+ * Takes a clip or a picture out of its held game, from every place it is in, and answers what is needed to put it back. The file
+ * itself stays where it is. What waits for a check still waits, as nothing is there that nobody has seen.
+ */
+export async function takeFile(tx: Prisma.TransactionClient, key: string, gameId: string) {
+  const one = { where: { key } }, inUpdate = { OR: [{ pictureKey: key }, { heldPictureKey: key }] };
+  const game = await tx.game.findUniqueOrThrow({ where: { id: gameId }, select: { name: true, slug: true, state: true, bannerKey: true, heldBannerKey: true,
+    clips: one, heldClips: one, pictures: one, heldPictures: one, updates: { where: inUpdate, select: { id: true, pictureKey: true, waiting: true } } } });
+  const live = game.state === "live", { clips, heldClips, pictures, heldPictures, updates } = game;
+  const clip = clips[0] ?? heldClips[0], picture = pictures[0] ?? heldPictures[0], places: GamePlace[] = [];
+  if (clip) places.push({ as: "clip", up: live && !!clips[0], shape: clip.shape, position: clip.position, contentType: clip.contentType, bytes: clip.bytes });
+  if (picture) places.push({ as: "picture", up: live && !!pictures[0], position: picture.position, contentType: picture.contentType, bytes: picture.bytes,
+    width: picture.width, height: picture.height, alt: picture.alt });
+  if (game.bannerKey === key || game.heldBannerKey === key) places.push({ as: "banner", up: live && game.bannerKey === key });
+  for (const { id, pictureKey, waiting } of updates) places.push({ as: "update", up: live && !waiting && pictureKey === key, id });
+  await tx.gameClip.deleteMany(one);
+  await tx.gameHeldClip.deleteMany(one);
+  await tx.gamePicture.deleteMany(one);
+  await tx.gameHeldPicture.deleteMany(one);
+  await tx.gameUpdate.updateMany({ where: { gameId, pictureKey: key }, data: { pictureKey: null } });
+  await tx.gameUpdate.updateMany({ where: { gameId, heldPictureKey: key }, data: { heldPictureKey: null } });
+  await tx.game.update({ where: { id: gameId }, data: { ...game.bannerKey === key && { bannerKey: null }, ...game.heldBannerKey === key && { heldBannerKey: null } } });
+  return { name: game.name, slug: game.slug, isUp: places.some(({ up }) => up), sentAt: (clip ?? picture)?.createdAt ?? null, from: { gameId, places } satisfies GameFrom };
+}
+
+/**
+ * How to put such a file back where it was, or null when its game is gone or has no place left for it. One that players had shows to them
+ * again. In a live game any other waits, as nobody has let it in. Its sizes are made again by the hourly job, since a lock deletes them.
+ * The game is held, and a check that is open says that something changed.
+ */
+export async function roomFor(tx: Prisma.TransactionClient, key: string, { gameId, places }: GameFrom, at: Date): Promise<(() => Promise<void>) | null> {
+  const game = await tx.game.findUnique({ where: { id: gameId }, select: { state: true, bannerKey: true, heldBannerKey: true, pendingSince: true, changedAt: true } });
+  if (!game || game.state === "thrown_away") return null;
+  const store = mediaStore(tx, gameId), puts: (() => Promise<unknown>)[] = [];
+  for (const place of places) {
+    const held = game.state === "live" && !place.up;
+    if (place.as === "banner") {
+      if (!(held ? game.heldBannerKey : game.bannerKey)) puts.push(() => tx.game.update({ where: { id: gameId }, data: held ? { heldBannerKey: key } : { bannerKey: key } }));
+    } else if (place.as === "update") {
+      const post = await tx.gameUpdate.findFirst({ where: { id: place.id, gameId } }), waits = held && !post?.waiting;
+      if (post && (waits ? post.heldTitle !== null && !post.heldPictureKey : !post.pictureKey))
+        puts.push(() => tx.gameUpdate.update({ where: { id: post.id }, data: waits ? { heldPictureKey: key } : { pictureKey: key } }));
+    } else {
+      const rows = place.as === "clip" ? await store.clips(place.shape) : await store.pictures(), taken = [...rows.public, ...rows.held].map(row => row.position);
+      const position = [place.position, ...Array(place.as === "clip" ? CLIPS_MOST : PICTURES_MOST).keys()].find(n => !taken.includes(n));
+      if (position === undefined) continue;
+      const { contentType, bytes } = place, file = { key, contentType, bytes, position };
+      puts.push(place.as === "clip" ? () => store.addClip(held, { ...file, shape: place.shape })
+        : () => store.addPicture(held, { ...file, width: place.width, height: place.height, alt: place.alt }));
+    }
+  }
+  if (!puts.length) return null;
+  return async () => {
+    for (const put of puts) await put();
+    if (game.pendingSince) await tx.game.update({ where: { id: gameId }, data: { changedAt: new Date(Math.max(at.getTime(), Number(game.changedAt) + 1)) } });
   };
 }
 

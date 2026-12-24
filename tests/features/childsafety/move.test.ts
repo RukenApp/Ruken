@@ -37,6 +37,21 @@ it("moves a locked file and brings it back exactly as it was stored, extra data 
   expect(await both(files)).toEqual([[...stored], [...stored]]);
 });
 
+it("moves a clip in pieces, and never holds more than one of each copy", async () => {
+  const clip = crypto.getRandomValues(new Uint8Array(65_536)), large = new Uint8Array(11_000_000).map((_, at) => clip[at % clip.length]!), files = await store(large, null);
+  const get = files.get.bind(files), put = files.put.bind(files), asked: (number | undefined)[] = [];
+  files.get = (key, range) => { asked.push(range?.length); return get(key, range); };
+  await quarantine(files, place, held);
+  // The whole of it goes across as a stream. What is compared is read piece by piece, from both.
+  expect(asked).toEqual([undefined, ...[5_000_000, 5_000_000, 1_000_000].flatMap(length => [length, length])]);
+  expect(files.keys()).toEqual([place.lockedKey]);
+  // One that differs in its last piece alone isn't the same, and neither copy goes.
+  files.get = get;
+  await put(place.key, large.with(large.length - 1, large.at(-1)! ^ 1));
+  await expect(quarantine(files, place, held)).rejects.toThrow("aren't the same");
+  expect(files.keys().sort()).toEqual([place.lockedKey, place.key].sort());
+});
+
 it("makes the locked copy when it is missing, and leaves the file where it is", async () => {
   for (const [key, locked, isThere] of [[plain, null, true], [plain, plain, true], [null, plain, false]] as const) {
     const files = await store(key, locked);

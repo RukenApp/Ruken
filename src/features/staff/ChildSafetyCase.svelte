@@ -1,5 +1,5 @@
 <!-- One child safety case (staff.html #law.child.case and .reported): what was sent, what we know, and the report, which
-     a person makes. The picture, or the words of a post, show only after a press and are dropped when the page is left.
+     a person makes. The picture, the clip or the words of a post show only after a press and are dropped when the page is left.
      Reference: Xbox Game Pass. -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
@@ -20,7 +20,7 @@
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Ask = "report" | "not-harm";
-  /** Where it is once it isn't harm: a picture is back in Held, a post is up again, still down, as it was changed, or up with the same words, and either can be gone but for our copy. */
+  /** Where it is once it isn't harm: a picture is back in Held, or in its game, a post is up again, still down, as it was changed, or up with the same words, and either can be gone but for our copy. */
   type NotHarm = "back" | "up" | "down" | "edited" | "stays" | "kept";
   let { view, onback, sample }: {
     view: CaseView; onback?: () => void; /** For the catalogue. */ sample?: { picture?: string; wrote?: string; ask?: Ask; answer?: NotHarm; number?: string; failed?: string; close?: CloseSample };
@@ -28,9 +28,10 @@
   const { locale } = getWords();
   const words = pickStaffWords(locale);
   const start = untrack(() => ({ view, sample }));
-  /** A case about words says a few things in another way. */
+  /** A case about words, or about a game's clip or picture, says a few things in another way. */
   const ofPost = words.childSafety.ofPost, isLabel = $derived(["name", "line", "handle"].some(kind => kind === view.post?.kind));
-  const w = $derived({ ...words.childSafety, ...view.post && ofPost, ...view.post && !view.wasUp && ofPost.older, ...isLabel && ofPost.label, ...view.post?.kind === "handle" && ofPost.handle });
+  const isClip = $derived(view.kind === "clip"), ofGame = $derived(isClip || view.kind === "game_picture");
+  const w = $derived({ ...words.childSafety, ...ofGame && words.childSafety.ofGame, ...isClip && words.childSafety.ofClip, ...view.post && ofPost, ...view.post && !view.wasUp && ofPost.older, ...isLabel && ofPost.label, ...view.post?.kind === "handle" && ofPost.handle });
   const thing = $derived(view.post ? words.queue.kinds[view.post.kind] : w.kinds[view.kind]);
   let picture = $state(start.sample?.picture), wrote = $state(start.sample?.wrote), number = $state(start.sample?.number ?? ""), wrong = $state("");
   /** The picture or the words were on this page since it was opened. Nobody says what a thing is that they haven't seen, and the server refuses it too. */
@@ -72,8 +73,9 @@
   }
   $effect(() => hide);
 
+  // A clip is as much as 30 MB to open or to move, so a slow connection gets longer for one.
   const post = (body: object) => send("/api/staff/child-safety/" + view.id, { method: "POST", body },
-    ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
+    ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(isClip ? 6 * WAIT_BUDGET_MS : WAIT_BUDGET_MS) })) as typeof fetch);
   const said = (status: number) => status === 409 ? words.shell.changed : status === 429 ? words.shell.limited : words.failed;
 
   /** What a refusal says: another case about the same picture was reported, or this one was never opened. Any other has no words of its own. */
@@ -93,7 +95,8 @@
       else {
         if (view.post) wrote = await response.text();
         else picture = URL.createObjectURL(await response.blob());
-        seen = true;
+        // A clip counts once it plays: not every browser can play every kind.
+        if (!isClip) seen = true;
       }
     } catch { showProblem = w.showFailed; }
     busy = undefined;
@@ -149,7 +152,10 @@
   {#if !closed}
     <Tile title={w.picture}>
       {#if picture || wrote !== undefined}
-        {#if picture}<img src={picture} alt={w.picture} draggable="false" />{:else}<p class="wrote" dir="auto">{wrote}</p>{/if}
+        {#if picture && isClip}
+          <!-- svelte-ignore a11y_media_has_caption -->
+          <video src={picture} aria-label={w.picture} controls playsinline onloadeddata={() => seen = true} onerror={() => { hide(); showProblem = words.childSafety.ofClip.cantPlay; }}></video>
+        {:else if picture}<img src={picture} alt={w.picture} draggable="false" />{:else}<p class="wrote" dir="auto">{wrote}</p>{/if}
         <Button wide variant="quiet" onclick={hide}>{w.hide}</Button>
       {:else}
         <p class="hint">{w.showLine}</p>
@@ -203,7 +209,7 @@
   :global(.staff[data-staff-room="child_safety"] main :is(button, a, input)) { scroll-margin-block: calc(var(--top-row-height) + var(--space-2)) var(--space-2); }
   .rule { color: var(--coral-light); font-weight: var(--weight-strong); }
   .hint { color: var(--sage); font-size: var(--text-sm); }
-  img { display: block; width: 100%; max-height: 70vh; border-radius: var(--radius-field); background: var(--felt); object-fit: contain; }
+  img, video { display: block; width: 100%; max-height: 70vh; border-radius: var(--radius-field); background: var(--felt); object-fit: contain; }
   .wrote { font-size: var(--text-xl); white-space: pre-wrap; overflow-wrap: anywhere; user-select: none; }
   dl { display: grid; gap: var(--space-3); margin: 0; }
   dt { color: var(--sage); font-size: var(--text-sm); }

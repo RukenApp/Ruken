@@ -6,7 +6,7 @@ import type { RecordLine } from "../record/record.browser.ts";
 import type { Own, Waiting } from "../actions/actions.browser.ts";
 import type { Part } from "../games/games.browser.ts";
 import type { AiView, Seen } from "./finding.ts";
-import type { PutUp } from "./rooms/child-safety.browser.ts";
+import type { MayLock, PutUp } from "./rooms/child-safety.browser.ts";
 import type { ServiceState } from "./rooms/set-up.browser.ts";
 
 /** The press on a game that someone else makes, and why, when this person still has the others. `not_copied`: nobody can let it in yet. */
@@ -19,9 +19,13 @@ export interface Queue {
   waiting: { game: string; name: string; maker: string; kind: Kind; since: string; flagged: boolean; seen?: Seen }[];
   week: { day: string; taken: number; seats: number };
 }
-/** What a game shows of itself. `held`: it waits for a check, so players don't see it yet. */
-export interface Media { clips: { label: string; src: string; poster: string; held: boolean }[]; pictures: { src: string; held: boolean }[] }
-export interface Review extends Media {
+/** What a game shows of itself. `key` is the file it was made from. `held`: it waits for a check, so players don't see it yet. */
+export interface Media { clips: { key: string; label: string; src: string; poster: string; held: boolean }[]; pictures: { key: string; src: string; held: boolean }[] }
+/** A game on its case, where this person may lock a clip or a picture of it, or not. */
+interface InGame extends Media { lock: MayLock }
+/** One clip or picture that somebody is about to lock, for the card that asks. `go` locks it, and `back` is the card closed. */
+export interface LockAsk { about: string; go: () => void; back: () => void }
+export interface Review extends InGame {
   slug: string; name: string; maker: string; kind: Kind; admitted: number; version: string; own: Own; rest: Rest;
   canPlay: boolean; waiting: boolean; canRemove: boolean; parts: Part[];
   /** The last call on it, while nothing about it waits. `day` is when that goes out, for one that is still to come. */
@@ -29,7 +33,7 @@ export interface Review extends Media {
   /** Why the maker says the last decision was wrong, when a person has to look again, and whether that decision was our AI's. */
   asked: { words: string; byAi: boolean } | null;
   rows: { title: string; value: string | null; before: string | null }[];
-  updates: { title: string; body: string; picture: string | null; /** The picture still waits for a check. */ held: boolean }[];
+  updates: { title: string; body: string; picture: { key: string; src: string } | null; /** The picture still waits for a check. */ held: boolean }[];
   changes: string[]; findings?: string[]; outside?: string[]; sites: string | null; size: string | null;
   files: { path: string; bytes: number }[];
   /** What the AI found. Null when nothing is waiting to be judged. */
@@ -51,7 +55,7 @@ export interface ReportedPage {
   account: Account; listed: boolean; takenDown: boolean; version: string; own: Own; ai: AiView | null; reports: Report[]; pictures: PutUp[]; /** The Owner looks. */ owner: boolean;
 }
 /** A reported game, with what players see of it now. */
-export interface Reported extends Media {
+export interface Reported extends InGame {
   slug: string; name: string; state: string; version: string; own: Own; rest: Rest; canRemove: boolean; ai: AiView | null; reports: Report[];
   maker: string; oneLine: string | null; about: string | null; /** Its own page, where anyone can play it. Null while it is off Ruken. */ href: string | null;
 }

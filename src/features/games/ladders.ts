@@ -38,6 +38,12 @@ export function isLadderKey(key: string): boolean {
   return LADDER_KEY.test(key);
 }
 
+/** The clip that a size or a poster was made from. Its address doesn't say which type of file that was, so this is each it can be. */
+export function clipsBehind(ladderKey: string): string[] {
+  const [clips, game, , name] = ladderKey.split("/");
+  return ["mp4", "webm", "mov"].map((type) => `${clips}/${game}/${name}.${type}`);
+}
+
 /** Removes a clip's ladder: the facts mark first, so nothing is served while the pieces go. */
 export async function deleteLadderOf(files: FileStore, clipKey: string): Promise<void> {
   await files.delete(factsKeyOf(clipKey));

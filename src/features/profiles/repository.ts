@@ -8,7 +8,7 @@ import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { isAdultOn } from "../accounts/accounts.ts";
 import { visibleAges, ladderFolderOf } from "../games/games.ts";
-import { closeCase, everLocked, lastLock, MOVING, newId, openCase, reportCase, uploaderOf } from "../childsafety/childsafety.ts";
+import { closeCase, everLocked, isAi, lastLock, MOVING, newId, openCase, reportCase, uploaderOf, type AiLock, type LockRoom } from "../childsafety/childsafety.ts";
 import { appendRecord, blot, closeFlag, endCards, hiddenLabels, looksOn, recordAiCall, renewCard, tell, wantLabelLook, wantLook } from "../record/record.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import type { Looker } from "../../lib/server/looker.ts";
@@ -220,11 +220,6 @@ export function decideMedia(id: string, by: Decider, reason: RefusalReason | nul
   });
 }
 
-/** Where a lock was pressed, for its line. Our AI presses nowhere, so its line is in the Owner's own room. */
-export type LockRoom = "held" | "find" | "reports" | "child_safety";
-/** Our AI, when it is what locks a picture, with the call it goes by. */
-export type AiLock = { aiCallId: string | null };
-export const isAi = (by: Decider | AiLock): by is AiLock => !("actorId" in by);
 /** A person's photo or banner, by the key of the one that was seen. A newer one in its place is not what was meant. */
 export type SeenPicture = { ownerId: string; kind: PictureKind; key: string };
 

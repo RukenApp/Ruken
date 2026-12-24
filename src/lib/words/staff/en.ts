@@ -442,10 +442,11 @@ export const words = {
     none: "Nothing to report", waiting: "Not reported yet", answered: "Reported and closed",
     waits: (n: number) => `${n} to report`,
     toReport: (n: number, age: string) => n === 1 ? `1 to report, locked ${age}` : `${n} to report, the first locked ${age}`,
-    kinds: { photo: "A picture on a profile", banner: "A banner on a profile", words: "Words in a post" },
+    kinds: { photo: "A picture on a profile", banner: "A banner on a profile", words: "Words in a post", clip: "A clip of a game", game_picture: "A picture of a game" },
     row: (name: string, said: string) => `${name} · ${said}`,
     locked: (age: string) => `locked ${age}`, reported: (age: string) => `reported ${age}`, notHarm: (age: string) => `not harm, ${age}`,
     putUp: "Pictures on their page", replaced: "This picture isn't the same now. They may have changed it, or someone on staff may have locked it. Open the page again to see what's there.",
+    notInGame: "This isn't in the game any more. Its maker may have taken it out, or someone on staff may have locked it.",
     rule: "Don't save it or send it to anyone. Don't tell the account.",
     moving: "Its file is still being moved. Nobody else can see it. We try again every hour.",
     show: "Show the picture", showing: "Opening…", hide: "Hide it", picture: "The locked picture", showLine: "Each time you open it goes in the record.",
@@ -476,6 +477,18 @@ export const words = {
     closeTitle: "The account", closeGo: "Close the account for good", closeLine: "If you close it, they read that they broke our rules. Nothing they see says what you reported.",
     closeWhy: "The second person can't open this case, so say enough for them to answer.",
     byAi: "our AI",
+    // What the same page says of a clip or a picture of a game, which goes back in its game.
+    ofGame: {
+      already: "This was already reported. Type the same number here.", sureLate: "If it's in the game, we take it out and lock it again.",
+      wrongLine: "It goes back in its game. If players could see it before, they can see it again. If it was waiting for a check, it waits again.",
+      wrongGone: "Its game is gone or has no room for it, so it can't go back. It stays locked, and we delete it with the details.",
+      back: "It's back in its game.", kept: "Closed. It couldn't go back in its game, so it stays locked until we delete it.",
+      late: "Did you report it after all? Type the number while the details are still here. If it's in the game, we take it out and lock it again, and we keep everything.",
+    },
+    ofClip: {
+      show: "Show the clip", picture: "The locked clip", readFirst: "If you think it isn't harm, show the clip first.",
+      cantPlay: "This browser can't play this kind of clip. Open this page in Safari to see it.",
+    },
     // What the same page says of a post, where it isn't a picture. `up`, `down`, `edited`, `stays` and `kept` are what became of it.
     ofPost: {
       show: "Show the words", hide: "Hide them", picture: "The locked words",
@@ -577,6 +590,7 @@ export const words = {
       reply: (game: string | null) => game === null ? "a reply" : `a reply about ${game}`,
       message: (game: string | null) => game === null ? "a help message" : `a help message about ${game}`,
       photo: (name: string | null) => name ?? "a picture", banner: (name: string | null) => name ?? "a banner", link: (name: string | null) => name ?? "a link",
+      clip: (name: string | null) => name ?? "a clip of a game", game_picture: (name: string | null) => name ?? "a picture of a game",
       name: (name: string | null) => name === null ? "a name" : `the name of ${name}`, line: (name: string | null) => name === null ? "a line about someone" : `the line about ${name}`,
       handle: (name: string | null) => name === null ? "a page's address" : `the page address of ${name}`,
       how: (page: string | null) => page ?? "a page",
@@ -882,6 +896,7 @@ export const words = {
       games: { title: "To check", steps: [
         "Start with asks to look again. Someone else said no to those, unless it's just you.", "Play the game yourself for 5 minutes.",
         "Check the age answers match what you saw.", "Check it works with a gamepad and on a phone.", "Saying no? Pick a reason. The maker sees how to fix it.",
+        "Could a clip or a picture harm a child? Press \"Lock it: it could harm a child\" under it, and tell the owner now.",
       ] },
       reports: { title: "Reports", steps: [
         "Start with the most serious one.", "Read what people said, then look at the thing itself.", "Leave it up or take it down, and say why.",

@@ -3,6 +3,8 @@ import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError } from "./fields.ts";
 
 const words = pickMakerWords("en");
+/** How many clips of one shape a game can have, and how many pictures. The database holds to both. */
+export const CLIPS_MOST = 5, PICTURES_MOST = 10;
 
 export function nextPosition(rows: { public: { position: number }[]; held: { position: number }[] }, limit: number, full: string) {
   const taken = new Set([...rows.public, ...rows.held].map(row => row.position));
@@ -17,6 +19,15 @@ export function isHeld(rows: { public: { key: string }[]; held: { key: string }[
 }
 
 export const randomKey = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, "0")).join("");
+
+/**
+ * The id of a clip or a picture of a game, from its key: the game's own id and the file's. A record refuses digits that could be a phone
+ * number, and none can start one behind the letter between the two.
+ */
+export function fileIdOf(key: string) {
+  const [, game, name] = key.split("/");
+  return game + "x" + name!.split(/[-.]/).at(-2)!;
+}
 
 export async function storeUpload<T>(files: FileStore, key: string, bytes: Uint8Array, insert: () => Promise<T>) {
   await files.put(key, bytes);

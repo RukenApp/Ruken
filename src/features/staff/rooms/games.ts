@@ -6,6 +6,7 @@ import { GameError } from "../../games/games.ts";
 import { caseView, revision } from "../case.ts";
 import { sentAt } from "../repository.ts";
 import { findingFor, seriousFirst } from "./ai.ts";
+import { mayLock } from "./child-safety.ts";
 import { ownFor, pressOf, restOf, TAKES_DOWN, tooMany } from "./record.ts";
 import type { Access, PressRun } from "./shell.ts";
 import type { Review } from "../views.ts";
@@ -38,7 +39,7 @@ export async function review(access: Access) {
   const calls = Object.keys(CALLS).filter(action => game.state === "taken_off" || CALLS[action] !== "tookDown");
   const [last] = waits ? [] : (await recordLines({ see: "every", about: { kind: "game", id }, any: { actions: calls } }))!.lines;
   const decision = last ? { did: CALLS[last.action]!, by: { actor: last.actor, actorName: last.actorName }, at: last.at, day: day ?? null } : null;
-  return { ...view, ...can, decision, rest, ai, asked, own: can.waiting || can.canRemove || notCopied ? null : letIn ?? down };
+  return { ...view, ...can, decision, rest, ai, asked, lock: await mayLock(access, whose.down.writer), own: can.waiting || can.canRemove || notCopied ? null : letIn ?? down };
 }
 
 function fixes(parts: unknown) {

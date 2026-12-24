@@ -1213,7 +1213,7 @@ it("keeps the file of an upload that is still going when it is locked", async ()
 it("stays locked and unserved when a move stops at any step, and finishes it later", async () => {
   const said = spyOn(sentry, "captureException").mockImplementation(() => "");
   try {
-    const steps = [["get", /^photos/, 0], ["put", /^locked/, 0], ["get", /^locked/, 0], ["get", /^locked/, 1], ["delete", /^photos/, 0]] as const;
+    const steps = [["head", /^locked/, 0], ["get", /^photos/, 0], ["put", /^locked/, 0], ["head", /^locked/, 1], ["get", /^locked/, 0], ["delete", /^photos/, 0]] as const;
     for (const [name, keys, after] of steps) for (const later of ["open", "sweep", "show"] as const) {
       const { id, key } = await waiting(), mend = breaks(name, keys, after);
       expect(await held(rae, id, lock)).toBe(204);
@@ -1384,7 +1384,7 @@ it("leaves a wrong call locked when its file can't be put back, and takes the lo
   const quiet = spyOn(sentry, "captureException").mockImplementation(() => "");
   try {
     const { id, key, row } = await locked();
-    for (const [name, keys, after] of [["get", /^locked/, 0], ["put", /^photos/, 0], ["get", /^photos/, 0], ["get", /^photos/, 1], ["get", /^photos/, 2]] as const) {
+    for (const [name, keys, after] of [["get", /^locked/, 0], ["put", /^photos/, 0], ["head", /^photos/, 0], ["head", /^photos/, 1], ["head", /^photos/, 2], ["get", /^photos/, 0]] as const) {
       const mend = breaks(name, keys, after);
       await expect(press(answer, ava, row.id, notHarm)).rejects.toThrow();
       mend();
@@ -1437,7 +1437,7 @@ it("takes the second copy away when a wrong call stops after the copy back, and 
       return async () => { await db.$executeRaw`ALTER TABLE "StaffRecord" DROP CONSTRAINT nothing_new`; };
     };
     // The store fails as the copy is read back, or the database as the answer is written.
-    for (const stop of [() => Promise.resolve(breaks("get", /^photos/, 2)), refuse]) {
+    for (const stop of [() => Promise.resolve(breaks("get", /^photos/)), refuse]) {
       const { id, key, row } = await locked();
       expect(row.settledAt).not.toBeNull();
       const mend = await stop();

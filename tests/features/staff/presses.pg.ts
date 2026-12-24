@@ -23,7 +23,9 @@ for (const file of readdirSync(folder).filter(name => name.endsWith(".drives.ts"
   drives.push(...(await import(new URL(file, folder).href)).drives);
 
 const origin = "https://example.test", jobs = POWERS.every_job;
-const root = { files, auth: { baseURL: origin, secret: "test", production: false }, bans: { phoneKey: new Uint8Array(32).fill(9) }, play: {
+/** What a press leaves for after its answer. Here it is over before the answer is read. */
+const later: Promise<void>[] = [];
+const root = { files, runInBackground: (task: () => Promise<void>) => { later.push(task()); }, auth: { baseURL: origin, secret: "test", production: false }, bans: { phoneKey: new Uint8Array(32).fill(9) }, play: {
   siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
   ai: { decisions: createOffDecisions(), writer: createOffWriter() }, askDatabase: async () => {}, pictures: { name: "off" }, links: { name: "local" }, looker: { name: "fake" }, looks: { saidKey: new Uint8Array(32) } };
 
@@ -77,7 +79,9 @@ describe("a staff press", () => {
       headers: { origin: from, "content-type": "application/json", "Idempotency-Key": key } });
     const event = { request, url, params, locals: { root, viewer: { userId, ageBand: "adult" },
       staff: job && { userId, sessionId: userId + "-staff", job, ticks, firstWeek: false, solo: true } } };
-    return databasePerRequest(() => db, () => {})({ event: {} as never, resolve: () => route[method](event) });
+    const said = await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: () => route[method](event) });
+    await Promise.all(later.splice(0));
+    return said;
   }
 
   it.each(drives.map((drive, n) => ({ n, name: drive.press + " writes " + drive.action, drive })))("$n $name", async ({ drive }) => {

@@ -3,7 +3,7 @@ import type { AppRoot } from "../../lib/server/root.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError } from "./fields.ts";
 import { deleteLadderOf } from "./ladders.ts";
-import { nextPosition } from "./media.ts";
+import { CLIPS_MOST, nextPosition, PICTURES_MOST } from "./media.ts";
 import type { MakerGame } from "./ports.ts";
 import { mediaRepository } from "./repository.ts";
 
@@ -49,7 +49,7 @@ export async function undoRemoval(root: Root, game: MakerGame, token: string, cl
     const items = [...rows.public, ...rows.held];
     if (items.some(row => row.key === item.key)) throw expired();
     if (items.some(row => row.position === item.position))
-      item.position = nextPosition(rows, "shape" in item ? 5 : 10, words.rooms.expired);
+      item.position = nextPosition(rows, "shape" in item ? CLIPS_MOST : PICTURES_MOST, words.rooms.expired);
     if ("shape" in item) await store.addClip(held, item);
     else await store.addPicture(held, item);
   });

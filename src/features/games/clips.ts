@@ -6,7 +6,7 @@ import { clipLength } from "./clip-length.ts";
 import { fakeEncoder } from "./fake-encoder.ts";
 import { GameError } from "./fields.ts";
 import { clipsToEncode, deleteLadderOf, failureOf, LADDER_TRIES, recordLadder } from "./ladders.ts";
-import { isHeld, nextPosition, randomKey, storeUpload, uploadBytes } from "./media.ts";
+import { CLIPS_MOST, isHeld, nextPosition, randomKey, storeUpload, uploadBytes } from "./media.ts";
 import type { MakerGame } from "./ports.ts";
 import { partOf } from "./questions.ts";
 import { ladderRepository, mediaRepository } from "./repository.ts";
@@ -83,7 +83,7 @@ export function clipsOf(root: Root, owner: MakerGame, shape: Shape, clock: Clock
       const clip = await storeUpload(files, key, bytes, () => repo.edit(owner, partOf(shape), clock, async (store, game) => {
         const rows = await store.clips(shape);
         const held = game.state === "live";
-        const position = mode === "first" ? 0 : nextPosition(rows, 5, w.clipsFull);
+        const position = mode === "first" ? 0 : nextPosition(rows, CLIPS_MOST, w.clipsFull);
         if (mode === "first") {
           replaced = (held ? rows.held : rows.public).find(row => row.position === 0)?.key;
           if (replaced) await store.removeClip(held, replaced);

@@ -461,7 +461,7 @@ stateDiagram-v2
   reported --> [*]: kept, with no way out
 ```
 
-**The row.** `ChildSafetyCase`, one for each locked thing, in a feature of its own, `src/features/childsafety/`, below `profiles` so that `profiles` and Slice 10a's fan clips can both lock into it. `kind` is text, so a clip needs no new enum. It has no foreign key: it outlives the account. This slice locks pictures and banners only.
+**The row.** `ChildSafetyCase`, one for each locked thing, in a feature of its own, `src/features/childsafety/`, below `profiles` so that `profiles` and Slice 10a's fan clips can both lock into it. `kind` is text, so a clip needs no new enum. It has no foreign key: it outlives the account. This slice locks pictures and banners only. The [AI moderation spec](2026-12-23-ai-moderation-design.md) added words, and what a maker puts in a game (below).
 
 **Up or waiting.** New pictures and banners show at once (the owner, 2026-12-22: "Profile Pics and Banners should not need approval, that's dumb"), so a harmful one is mostly found while it shows. There is one lock for both, `lockPicture` in `profiles`: it takes a person, `photo` or `banner`, and the key of the picture that was seen. A lock from a reported page names the page by its address, and the server finds the person. The key is there so that a press never locks a newer picture put up since; that press answers `409`. The button is on the held card, and in `PutUpPictures.svelte`, a tile of what a person has up that stands wherever staff look at a person. It is on their account (`/staff/accounts/[id=id]`, room `find`), under the personal details and above the notes. It is on a report on their page too (`/staff/reports/page/[handle]`, room `reports`), under `Your call`. A lock there changes the page, so its case then says so and is opened again before anyone decides on it. It shows only to someone who may decide reports, and never on their own pictures unless they are alone.
 
@@ -491,6 +491,14 @@ stateDiagram-v2
    **The trigger holds this too**, and not only the code. `clearsAt` can be set only by the change that makes the wrong call, dated now, and at least 168 hours on. Until the case is cleared it can move later, by itself, and never sooner. `facts` can change to `{}` and to nothing else, only after `clearsAt`, only while no other case about the person or the file is open or reported, and never back. A report can take a wrong call's place only while it has a `clearsAt` and its facts. **One thing it can't hold alone:** a trigger sees no case that another transaction hasn't committed. That none is opened while one is cleared rests on the page lock, which every lock and the job take first. A new way to open or clear a case has to take it too.
 
    **Asking us to look again.** Nobody is told of a lock, so there is nothing to ask about: it stays the plain `404` of section 4.3, before and after a wrong call. Once the picture is back in Held it is decided like any other, and if it is kept out, that refusal can be asked about once. The ask never opens the case and brings nothing back. A changed call about a suspension for harm to a child doesn't touch a case either: one that was reported stays whole.
+
+**A clip or a picture of a game** (the AI moderation spec, Unit J2a, 2026-12-24) is locked, reported and answered the same way, as the kinds `clip` and `game_picture`. The press is on the game's case in To check and on its report, under each clip, each picture, the banner and the picture of a piece of news. It takes the file that was seen, and `409` says that it isn't in the game any more.
+
+- **The lock** takes it out of every place it has in the game, whether players had it or it waits for a check. The game itself, its check and its version stay as they are, so someone who had the case open can still decide on it.
+- **A clip's sizes and its poster** show the same thing, so they answer `404` from the same commit, and are deleted once the clip has moved. This costs one more question to the database for each of them. When the database doesn't answer, clips don't play.
+- **The move goes piece by piece**, 5 MB at a time, as a clip can be 30 MB and the server can't hold two whole copies. It runs after the answer to the press, and the hourly job finishes one that stopped.
+- **A wrong call puts it back in its game**, and not in Held: the Owner has seen it. What players had, they have again. In a live game anything else waits for its check. When its place was taken it gets the next free one. With no free place, or no game, it stays locked and goes with the details. The hourly job makes a clip's sizes again.
+- **A clip plays in the case after a press**, and counts as seen once it plays. A browser that can't play that kind of file says so, and to try Safari.
 
 **Closing the account for good** is beside the report once there is one. It is the ask of section 4.2 with the reason `child_safety` and a typed why, sent as `POST /api/staff/asks` with the case it came from. Only the Owner can name a case, and one that isn't reported, or is about another account, is `404`. What the person is told never says what it was: they read what "something else" says.
 
@@ -669,6 +677,7 @@ export const POST: RequestHandler = ({ request, url, params, locals }) => {
 | Lock a held picture that could harm a child | `POST /api/staff/held/[id=id]`, `do: "lock"` | reports |
 | Lock a photo or banner that is up | `POST /api/staff/child-safety`, `{ room: "find", account, kind, key }`, or from a report `{ room: "reports", page, kind, key }` | reports |
 | Lock a post that could harm a child | `POST /api/staff/child-safety`, `{ room: "held", kind, id, version }`, or `room: "reports"` from a report | reports |
+| Lock a clip or a picture of a game | `POST /api/staff/child-safety`, `{ room: "games", file }`, or `room: "reports"` from a report | reports |
 | Show, report or give back a child safety case | `POST /api/staff/child-safety/[id=id]` | Owner |
 | Ask, answer or take back a second yes | `POST /api/staff/asks`, `PUT /api/staff/asks/[id=id]` | the ask's kind |
 | Decide a look again | `PUT /api/staff/appeals/[id=id]` | the subject's room |

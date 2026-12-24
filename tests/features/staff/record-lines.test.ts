@@ -43,6 +43,8 @@ it.each([
   [{ actor: "system", actorName: null, job: null, action: "post.hide", about: { kind: "review", name: "Bog Bash" } }, "Ruken hid a review of Bog Bash until a person looks"],
   [{ action: "child_safety.lock", about: { kind: "photo", name: null } }, "Theo locked a picture: it could harm a child"],
   [{ action: "child_safety.lock", about: { kind: "reply", name: null } }, "Theo locked a reply: it could harm a child"],
+  [{ action: "child_safety.lock", about: { kind: "clip", name: null } }, "Theo locked a clip of a game: it could harm a child"],
+  [{ action: "child_safety.lock", about: { kind: "game_picture", name: null } }, "Theo locked a picture of a game: it could harm a child"],
   [{ action: "child_safety.open", about: { kind: "child_safety", name: null } }, "Theo opened a child safety case"],
   [{ action: "child_safety.show", about: { kind: "child_safety", name: null } }, "Theo looked at what a child safety case holds"],
   [{ action: "child_safety.report", about: { kind: "child_safety", name: null } }, "Theo reported a child safety case"],

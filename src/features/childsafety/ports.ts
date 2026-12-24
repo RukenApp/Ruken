@@ -1,7 +1,17 @@
-/** What a locked thing was. `words` is what somebody wrote in a post, kept as a text file. Slice 10a's fan clips add theirs here. */
-export type SafetyKind = "photo" | "banner" | "words";
+import type { GameFrom } from "../games/games.browser.ts";
 
-/** Where a post was when our AI looked, or a person locked it: its game's name, its address on Ruken, and the words it answers, if it answers any. */
+/**
+ * What a locked thing was. `words` is what somebody wrote in a post, kept as a text file. `clip` and `game_picture` are a game's, whose
+ * maker put them there. Slice 10a's fan clips add theirs here.
+ */
+export type SafetyKind = "photo" | "banner" | "words" | "clip" | "game_picture";
+
+/** Where a lock was pressed, for its line. Our AI presses nowhere, so its line is in the Owner's own room. */
+export type LockRoom = "held" | "find" | "reports" | "games" | "child_safety";
+/** Our AI, when it is what locks a file, with the call it goes by. */
+export type AiLock = { aiCallId: string | null };
+
+/** Where a post was when our AI looked, or a person locked it: its game's name, its address on Ruken, and the words it answers, if it answers any. A game's clip has the game's own address. */
 export type PostFacts = { game: string; address: string; answers: string | null };
 
 /** What a report needs that we hold, copied when the thing is locked, because the account may go later. */
@@ -10,8 +20,10 @@ export type SafetyFacts = {
   /** The day they turn 18, as a date alone. Null when their age isn't known. */
   adultOn: string | null; country: string | null; region: string | null; joined: string;
   signIns: { ip: string | null; from: string; at: string; seen: string }[];
-  /** Only for words, and not for a case from before this was kept. */
+  /** Only for words and for a game's files, and not for a case from before this was kept. */
   post?: PostFacts;
+  /** For a game's file: where a wrong call puts it back. */
+  from?: GameFrom;
 };
 
 /** One row of the list. Nothing in it is personal but the name the held queue shows too, which is null once it was cleared. */
@@ -30,7 +42,7 @@ export type SafetyCase = CaseRow & {
   facts: SafetyFacts | null;
   /** When a wrong call may be cleared. Null for one from before they were, which keeps everything. */
   clearsAt: string | null;
-  /** Their page went with their account, so a wrong call has nowhere to put the picture back. */
+  /** Their page went with their account, or the game is gone or full, so a wrong call has nowhere to put the file back. */
   pageGone: boolean;
   /** The type of file, such as `jpg`. */
   type: string;

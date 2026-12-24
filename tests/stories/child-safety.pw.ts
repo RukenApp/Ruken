@@ -25,13 +25,14 @@ async function open(page: Page, name: string, size = PHONE) {
 }
 /** Answers the case's address, and keeps what was sent to it. */
 async function answers(page: Page) {
-  const at = { status: 200, refused: undefined as object | undefined, wrote: undefined as string | undefined, result: "back", sent: [] as unknown[] };
+  const at = { status: 200, refused: undefined as object | undefined, wrote: undefined as string | undefined, result: "back", sent: [] as unknown[],
+    file: { path: "tests/support/sample-game/0.jpg", contentType: "image/jpeg" } };
   await page.route("**/api/staff/child-safety/*", (route) => {
     const body = route.request().postDataJSON() as { do: string };
     at.sent.push(body);
     if (at.status !== 200) return route.fulfill({ status: at.status, ...at.refused && { json: at.refused } });
     if (body.do === "show" && at.wrote !== undefined) return route.fulfill({ body: at.wrote, contentType: "text/plain; charset=utf-8" });
-    if (body.do === "show") return route.fulfill({ path: "tests/support/sample-game/0.jpg", contentType: "image/jpeg" });
+    if (body.do === "show") return route.fulfill(at.file);
     return body.do === "report" ? route.fulfill({ status: 204 }) : route.fulfill({ json: { result: at.result } });
   });
   return at;
@@ -65,6 +66,109 @@ test("the picture shows after a press alone, and goes when it is hidden, answere
   at.status = 500;
   await button(page, "Show the picture").click();
   await expect(room(page)).toContainText("We couldn't open it. Try again.");
+});
+
+test("a clip counts as seen once it plays, and a browser that can't play it says what to do", async ({ page }) => {
+  const at = await answers(page), clip = room(page).locator("video"), wrong = button(page, "This isn't harm");
+  const cant = room(page).getByText("This browser can't play this kind of clip. Open this page in Safari to see it.", { exact: true });
+  await open(page, "ChildSafety clip");
+  await expect(room(page).getByRole("heading", { level: 1 })).toHaveText("A clip of a game");
+  await expect(room(page)).toContainText("If you think it isn't harm, show the clip first.");
+  await expect(clip).toHaveCount(0);
+  expect(at.sent).toEqual([]);
+  // No browser plays a picture as a clip.
+  await button(page, "Show the clip").click();
+  await expect(cant).toBeVisible();
+  await expect(clip).toHaveCount(0);
+  await expect(wrong).toHaveCount(0);
+  // Not every browser the tests run in can play a real one either.
+  at.file = { path: "src/stories/clips/wide.mp4", contentType: "video/mp4" };
+  await button(page, "Show the clip").click();
+  if (await page.evaluate(() => !!document.createElement("video").canPlayType('video/mp4; codecs="avc1.42E01E"'))) {
+    await expect(wrong).toBeVisible();
+    await expect(clip).toHaveAttribute("src", /^blob:/);
+    await expect(clip).toHaveJSProperty("paused", true);
+    await button(page, "Hide it").click();
+    await expect(clip).toHaveCount(0);
+    await expect(wrong).toBeVisible();
+  } else {
+    await expect(cant).toBeVisible();
+    await expect(wrong).toHaveCount(0);
+  }
+});
+
+test("a clip or a picture of a game that isn't harm goes back in its game, and never to Held", async ({ page }) => {
+  const at = await answers(page), sure = page.getByRole("dialog", { name: "Not harm?" });
+  for (const [story, result, before, after] of [
+    ["ChildSafety clip not harm", "back", "It goes back in its game. If players could see it before, they can see it again.", "It's back in its game."],
+    ["ChildSafety game picture not harm, no place", "kept", "Its game is gone or has no room for it, so it can't go back.", "Closed. It couldn't go back in its game, so it stays locked until we delete it."],
+  ] as const) {
+    await open(page, story);
+    await expect(sure.locator(".body p").first().locator("b")).toContainText(before);
+    await expect(sure).not.toContainText("Held");
+    at.result = result;
+    await sure.getByRole("button", { name: "This isn't harm", exact: true }).click();
+    await expect(room(page).locator("p:focus")).toHaveText(after);
+    expect(at.sent.at(-1)).toEqual({ do: "not-harm", gone: result === "kept" });
+    await expect(room(page)).toContainText("If it's in the game, we take it out and lock it again, and we keep everything.");
+  }
+  await open(page, "ChildSafety clip reported late");
+  await expect(page.getByRole("dialog", { name: "Is 123456789 right?" })).toContainText("If it's in the game, we take it out and lock it again.");
+  // Where it was is the game itself.
+  await open(page, "ChildSafety clip");
+  for (const said of ["Moon Hop", "ruken.io/g/moon-hop"]) await expect(room(page).locator("dl")).toContainText(said);
+});
+
+test("a clip or a picture is locked from its game's case by the file that was seen, and nothing else takes a press meanwhile", async ({ page }) => {
+  let status = 409;
+  const sent: unknown[] = [];
+  await page.route("**/api/staff/child-safety", (route) => { sent.push(route.request().postDataJSON()); return route.fulfill({ status }); });
+  const files = page.locator("[data-lock-file]"), lockOf = (n: number) => files.nth(n).getByRole("button", { name: "Lock it: it could harm a child", exact: true });
+  const sure = page.getByRole("dialog", { name: "Could it harm a child?" }), yes = sure.getByRole("button", { name: "Yes, lock it", exact: true });
+  const shutAway = () => page.locator(".staff button:not(dialog *)").evaluateAll((buttons) => buttons.every((one) => !!one.closest("[inert]")));
+  await open(page, "CaseScreen can lock");
+  await expect(files).toHaveCount(3);
+  // The picture of the news comes first, with the rest of what the maker wrote.
+  await lockOf(0).click();
+  await expect(sure).toContainText("Night pond");
+  await expect(sure).toContainText("The owner reports it.");
+  expect(await shutAway()).toBe(true);
+  await sure.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(lockOf(0)).toBeFocused();
+  expect(sent).toEqual([]);
+  await lockOf(0).click();
+  await yes.click();
+  await expect(files.nth(0).getByRole("status")).toHaveText("This isn't in the game any more. Its maker may have taken it out, or someone on staff may have locked it.");
+  await expect(files.nth(0).getByRole("status")).toBeFocused();
+  status = 500;
+  await lockOf(1).click();
+  await expect(sure).toContainText("Wide, for computers");
+  await yes.click();
+  await expect(files.nth(1).getByRole("alert")).toContainText("Try again");
+  await expect(lockOf(1)).toBeFocused();
+  status = 204;
+  await lockOf(1).click();
+  await yes.click();
+  await expect(files.nth(1).getByRole("status")).toHaveText("Locked. It's first in the owner's list. Tell them now.");
+  await expect(files.nth(1).getByRole("status")).toBeFocused();
+  await expect(files.nth(1).locator("img, video")).toHaveCount(0);
+  // The other one can still be locked, and so can the game be let in.
+  await expect(lockOf(2)).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Let it in" })).toBeEnabled();
+  expect(sent).toEqual([{ file: "news.jpg", room: "games" }, { file: "wide.mp4", room: "games" }, { file: "wide.mp4", room: "games" }]);
+
+  await open(page, "ReportCase owner can lock");
+  await lockOf(0).click();
+  await expect(sure).toContainText("You report it from Child safety.");
+  await yes.click();
+  await expect(files.nth(0).getByRole("status")).toHaveText("Locked. It's in Child safety, ready to report.");
+  expect(sent.at(-1)).toEqual({ file: "wide.mp4", room: "reports" });
+  // Someone who may not lock has no such button.
+  for (const name of ["CaseScreen ready", "ReportCase ready"]) {
+    await open(page, name);
+    await expect(files.first()).toBeVisible();
+    await expect(lockOf(0)).toHaveCount(0);
+  }
 });
 
 test("the words of a post show after a press alone, as nothing but text, and go as a picture does", async ({ page }) => {

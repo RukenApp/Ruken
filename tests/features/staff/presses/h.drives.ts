@@ -51,6 +51,20 @@ const onWords = (kind: (typeof kinds)[number], room: "held" | "reports"): Drive 
     return { params: {}, body, stale: { ...body, version: new Date(+changedAt - 1).toISOString() }, subject: { kind, id }, detail: itsCase };
   },
 });
+/** The same for a clip or a picture of a game, in To check or on a report. */
+const inGame = (kind: "clip" | "game_picture", room: "games" | "reports"): Drive => ({
+  press: "POST /api/staff/child-safety", action: "child_safety.lock", own: ["writer"], room, limit: "api:staff:child-safety:", status: 204, make: async (db, { writer }) => {
+    const n = ++made, publicId = "lockgame" + String.fromCharCode(97 + Math.floor(n / 26), 97 + n % 26), name = "ab" + String(n).padStart(14, "0");
+    const makerUserId = writer ?? (await db.user.create({ data: { name: "Fern", email: publicId + "@example.test" } })).id;
+    const { id: gameId } = await db.game.create({ data: { name: "Waves", publicId, slug: publicId, makerUserId } });
+    const file = kind === "clip" ? `clips/${publicId}/wide-${name}.mp4` : `pictures/${publicId}/${name}.jpg`, row = { gameId, key: file, bytes: 3 };
+    await files.put(file, new Uint8Array([255, 216, 255]));
+    if (kind === "clip") await db.gameHeldClip.create({ data: { ...row, shape: "wide", contentType: "video/mp4" } });
+    else await db.gamePicture.create({ data: { ...row, position: 0, contentType: "image/jpeg", alt: "Waves" } });
+    const body = { room, file };
+    return { params: {}, body, stale: { ...body, file: file.replace(name, "f".repeat(16)) }, subject: { kind, id: `${publicId}x${name}` }, detail: itsCase };
+  },
+});
 /**
  * The Owner's answer to a case that is open. Its move isn't marked as finished: a wrong call marks that first, in a commit of its
  * own, which would stay when the line can't be kept. `looked` is one whose picture the Owner has opened, as a wrong call needs.
@@ -111,6 +125,6 @@ const care = [onCare("held.care_write", "care-write", "writer", { own: ["writer"
   onCare("account.details", "care-details", "writer", { room: "find", limit: "api:staff:details:", status: 200, alone: true, again: true }, { why: "Someone may be in danger", detail: { why: "danger" } })];
 
 /** Unit H's presses. */
-export const drives: Drive[] = [...locks, ...names, ...care, ...kinds.flatMap(kind => [onWords(kind, "held"), onWords(kind, "reports")]), flood, answer("child_safety.show", { do: "show" }, { again: true, alone: true }),
+export const drives: Drive[] = [...locks, inGame("clip", "games"), inGame("game_picture", "reports"), ...names, ...care, ...kinds.flatMap(kind => [onWords(kind, "held"), onWords(kind, "reports")]), flood, answer("child_safety.show", { do: "show" }, { again: true, alone: true }),
   answer("child_safety.report", { do: "report", number: "12345" }, { status: 204 }), answer("child_safety.not_harm", { do: "not-harm", gone: false }, {}, { detail: { back: true } }, true),
   held("held.show", { do: "show" }), held("held.keep_out", { do: "keep-out", reason: "scam" }, "scam")];

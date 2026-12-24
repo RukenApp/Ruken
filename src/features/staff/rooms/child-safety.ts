@@ -2,24 +2,30 @@ import { systemClock } from "../../../lib/clock.ts";
 import { servedTypeFor } from "../../../lib/files/content-types.ts";
 import { validHandle } from "../../accounts/accounts.ts";
 import { empty, respond } from "../../actions/actions.ts";
-import { lockedFile, safetyRows, settleCases } from "../../childsafety/childsafety.ts";
-import { GameError } from "../../games/games.ts";
+import { isGameFile, lockedFile, lockGameFile, reportGameFile, returnGameFile, safetyRows, settleCases } from "../../childsafety/childsafety.ts";
+import { GameError, isClipKey, PICTURE_KEY } from "../../games/games.ts";
 import { isPost, lockPost, reportWords, returnWords, wordsCase } from "../../looks/looks.ts";
 import { lockPicture, picturesUp, reportedPage, reportLocked, returnLocked } from "../../profiles/profiles.ts";
 import { namesOf } from "../../record/record.ts";
 import { may } from "../jobs.ts";
-import { REPORT_NUMBER, type CaseList, type CaseView, type PutUp } from "./child-safety.browser.ts";
+import { REPORT_NUMBER, type CaseList, type CaseView, type MayLock, type PutUp } from "./child-safety.browser.ts";
 import { ownFor, pressOf } from "./record.ts";
 import { standingOf } from "./safety.ts";
 import type { Access, PressRun } from "./shell.ts";
 
 // Child safety (staff spec, section 5.5). The room is the Owner's: its routes ask for the `owner` power, so for anyone else
-// none of its addresses exist. Anyone who may decide can lock what a person has up, and what they wrote in a post.
+// none of its addresses exist. Anyone who may decide can lock what a person has up, what they wrote in a post, and what is in their game.
 
-/** The photo and banner a person has up, for someone who may lock them. Their own only with nobody else to ask. */
-export async function putUp(access: Pick<Access, "staff" | "power">, account: string): Promise<PutUp[]> {
+/** Whether someone may lock what this account put on Ruken. Their own only with nobody else to ask. */
+export async function mayLock(access: Pick<Access, "staff" | "power">, account: string): Promise<MayLock> {
   const { job, ticks } = access.staff;
-  if (!may(job, ticks, "reports") || await ownFor(access, { writer: account, reporters: [] }, ["reports"])) return [];
+  if (!may(job, ticks, "reports") || await ownFor(access, { writer: account, reporters: [] }, ["reports"])) return null;
+  return job === "owner" ? "owner" : "yes";
+}
+
+/** The photo and banner a person has up, for someone who may lock them. */
+export async function putUp(access: Pick<Access, "staff" | "power">, account: string): Promise<PutUp[]> {
+  if (!await mayLock(access, account)) return [];
   const up = await picturesUp(account);
   return (["photo", "banner"] as const).flatMap(kind => up[kind] ? { kind, key: up[kind] } : []);
 }
@@ -54,8 +60,21 @@ const lockWritten: PressRun = async (access, { kind: said, id, version, room, ..
   return empty(STATUS[await lockPost({ kind, thingId: id, version }, pressOf(access), room, locals.root)]);
 };
 
-/** Locks what could harm a child where this person saw it: what somebody has up, or what they wrote. */
-export const lockSeen: PressRun = (access, fields, event) => (isWritten(fields.kind) ? lockWritten : lockPutUp)(access, fields, event);
+/**
+ * Locks the clip or the picture this person saw in a game, in To check or on a report. One that isn't in the game any more is `409`.
+ * A clip can take a while to move, and nobody is served it meanwhile, so that is done after the answer.
+ */
+const lockInGame: PressRun = async (access, { file, room, ...rest }, { locals }) => {
+  if (Object.keys(rest).length || typeof file !== "string" || !isClipKey(file) && !PICTURE_KEY.test(file) || room !== "games" && room !== "reports") return empty(400);
+  const limit = await safetyRows().limit(access.userId);
+  if (!limit.allowed) return respond({ limited: limit.retryAfterSeconds });
+  const locked = await lockGameFile(file, pressOf(access), room);
+  if (locked.result === "done") locals.root.runInBackground(() => settleCases(locals.root.files, locked.caseId));
+  return empty(STATUS[locked.result]);
+};
+
+/** Locks what could harm a child where this person saw it: what somebody has up, what they wrote, or what is in their game. */
+export const lockSeen: PressRun = (access, fields, event) => ("file" in fields ? lockInGame : isWritten(fields.kind) ? lockWritten : lockPutUp)(access, fields, event);
 
 export async function caseList(): Promise<CaseList> {
   return { now: systemClock.epochMs(), rows: await safetyRows().all() };
@@ -71,9 +90,9 @@ export async function openedCase(access: Access, id: string, root: Pick<App.Loca
 }
 
 /**
- * Shows the picture or the words, keeps the tip line's number, or answers that it isn't harm. That last one says whether their
- * page, or the post, was shown as `gone`, because it decides what happens. A tab from before it was asked for is refused, and so is
- * someone who never opened the picture or the words they answer about.
+ * Shows the picture, the clip or the words, keeps the tip line's number, or answers that it isn't harm. That last one says whether
+ * their page, the post, or its place in the game was shown as `gone`, because it decides what happens. A tab from before it was asked
+ * for is refused, and so is someone who never opened what they answer about.
  */
 export const answerCase: PressRun = async (access, { do: action, number, gone, ...rest }, { params, locals }) => {
   const id = params.id ?? "", { files } = locals.root, cases = safetyRows(), by = pressOf(access);
@@ -83,10 +102,11 @@ export const answerCase: PressRun = async (access, { do: action, number, gone, .
   if (action === "report" && !(typeof number === "string" && REPORT_NUMBER.test(number))) return empty(400);
   const limit = await cases.limit(access.userId);
   if (!limit.allowed) return respond({ limited: limit.retryAfterSeconds });
-  const isWords = action !== "show" && !!await wordsCase(id, locals.root);
-  if (action === "report") return empty(STATUS[isWords ? await reportWords(id, number as string, by, locals.root) : await reportLocked(id, number as string, by, files)]);
+  const about = action === "show" ? null : await cases.kind(id);
+  if (action === "report") return empty(STATUS[about === "words" ? await reportWords(id, number as string, by, locals.root)
+    : await (isGameFile(about) ? reportGameFile : reportLocked)(id, number as string, by, files)]);
   if (action === "not-harm") {
-    const result = isWords ? await returnWords(id, gone as boolean, by, locals.root) : await returnLocked(id, gone as boolean, by, files);
+    const result = about === "words" ? await returnWords(id, gone as boolean, by, locals.root) : await (isGameFile(about) ? returnGameFile : returnLocked)(id, gone as boolean, by, files);
     if (result === "already" || result === "unseen") return Response.json({ result }, { status: 409 });
     return result === "changed" || result === "gone" || result === "off" ? empty(STATUS[result]) : Response.json({ result });
   }
