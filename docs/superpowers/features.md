@@ -611,6 +611,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/store/buy.pw.ts` › `a payment goes on when Back leaves its page, and the extra is there`
 - `tests/journeys/store/buy.pw.ts` › `a second tab pays while the first one's press is on its way, and it is paid once`
 - `tests/journeys/store/buy.pw.ts` › `a declined card takes nothing and can be tried again`
+- `tests/journeys/store/buy.pw.ts` › `a card stays when the store behind it doesn't load, and pays once it does`
 - `tests/journeys/store/buy.pw.ts` › `a signed-out person signs in and comes back to the store`
 - `tests/journeys/store/buy.pw.ts` › `an extra is bought with keys alone`
 - `tests/journeys/store/buy.pw.ts` › `an extra is bought with a gamepad`

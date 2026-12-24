@@ -20,9 +20,11 @@
   import type { BuyStep, ShownRow } from "./rows.ts";
 
   type Gate = ComponentProps<typeof GrownUpGate>;
-  let { extra, step, game, test = false, opened, result, from, refresh, onplay, onbought, onclose }: {
+  let { extra, failed = false, step, game, test = false, opened, result, from, refresh, onplay, onbought, onclose }: {
     /** The extra as its store shows it, or nothing when it isn't in there. */
     extra?: ShownRow;
+    /** The store didn't load, so nobody knows whether the extra is in there. */
+    failed?: boolean;
     step: BuyStep;
     game: { name: string; slug: string; marks: Gate["marks"] };
     /** The maker's own test (section 6.4): nothing is sent, and nobody pays. */
@@ -56,9 +58,9 @@
   let doubt = false;
   /** The press on its way finishes that earlier one. */
   let checking = $state(false);
-  /** What the server said instead of taking a payment. `unread` is a newer version that couldn't be read. */
+  /** What the server said instead of taking a payment. `unread` is a store, or a newer version, that couldn't be read. */
   let said = $state<Exclude<BuyStep, "card" | "none"> | "gone" | "paused" | "unread">();
-  const turn = $derived(said ?? (!extra ? "gone" : test || extra.owned || extra.paying ? "card" : step));
+  const turn = $derived(failed ? "unread" : said ?? (!extra ? "gone" : test || extra.owned || extra.paying ? "card" : step));
 
   let machine: ReturnType<typeof payment.create>;
   let now = $state<PaymentState>("choosing");
@@ -165,7 +167,7 @@
     await reread();
     if (!here) return;
     sending = false;
-    if (extra && !extra.owned && !extra.paying && extra.version < newest) {
+    if (failed || extra && !extra.owned && !extra.paying && extra.version < newest) {
       said = "unread";
       return;
     }
@@ -227,8 +229,8 @@
       ...w, says: about.says, picture: about.picture,
       notes: [...(test ? [w.test] : []), ...(opened ? [w.opened(game.name)] : []), ...(changed && now === "choosing" ? [w.changed] : []), ...(offer.says === undefined ? [w.older] : [])],
     }} />
-{:else if turn === "unread" && extra}
-  <Card open title={extra.name} {onclose}>
+{:else if turn === "unread"}
+  <Card open title={extra?.name ?? store.title} {onclose}>
     <p role="alert" data-state={turn}>{store.page.failed}. {store.page.failedLine}</p>
     {#snippet actions()}<Button wide state={sending ? "busy" : "rest"} busyWord={words.common.loading} onclick={renew}>{store.page.retry}</Button>{/snippet}
   </Card>
