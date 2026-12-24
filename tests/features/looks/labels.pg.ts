@@ -155,6 +155,13 @@ describe.each(KINDS)("a new %s", kind => {
     expect((await lines(id)).at(-1)).toEqual(["person", call.do === "take-down" ? "report.post.take_down" : "held.keep_hidden", "held", kind, { reason }]);
     // It is decided, so nobody decides on it again.
     expect(await decide(card, { do: "put-back" })).toBe("gone");
+    // The same words picked again stay down, however they are typed.
+    const before = [await reads(kind, id), await cards(id)];
+    for (const again of [words, ` ${words.toUpperCase()} `, words.replace(" ", " \u200B")]) {
+      await save(kind, id, again);
+      await sweep();
+      expect([[await reads(kind, id), await cards(id)], await hid(kind, id), asked.length], again).toEqual([before, "down", 1]);
+    }
     await save(kind, id, "Moss");
     expect([await reads(kind, id), await hid(kind, id), (await cards(id))[0]!.kept]).toEqual(["Moss", null, null]);
   });

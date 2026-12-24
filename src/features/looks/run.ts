@@ -4,7 +4,7 @@ import { mostOf } from "../../lib/server/ai-cost.ts";
 import type { Looker } from "../../lib/server/looker.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import type { Answer, Decider } from "../actions/actions.ts";
-import { lookAtGrown } from "../profiles/profiles.ts";
+import { dropTaken, lookAtGrown } from "../profiles/profiles.ts";
 import { looksOn, setAside } from "../record/record.ts";
 import { wordOf, wordWithoutChild, type Said } from "./levels.ts";
 import type { Word } from "./ports.ts";
@@ -66,7 +66,7 @@ async function lookAtRow({ looker, looks, files, clock, wait, until }: Run, row:
     const word = (before.notHarm ? wordWithoutChild : wordOf)(...answer);
     return before.leftUp && word.say !== "owner" ? { say: "fine" } : word;
   };
-  const about = <K extends Pick<Kept, "scores">>(kept: K) => ({ changedAt: post.changedAt, wrote: post.wrote, place: post.place, print, plain, words, word: judged(row.kind, look.wrote, kept.scores), kept });
+  const about = <K extends Pick<Kept, "scores">>(kept: K) => ({ changedAt: post.changedAt, wrote: post.wrote, place: post.place, was: post.was, sent: post.thing.pictures, print, plain, words, word: judged(row.kind, look.wrote, kept.scores), kept });
   if (before.kept) {
     const answer = about(before.kept);
     await keep(row, answer, now());
@@ -125,6 +125,7 @@ async function lookAtRows(run: Run, most: number, whose?: { personId?: string; l
     if (!row) break;
     try {
       await lookAtRow(run, row, how);
+      if (isPicture(row.kind)) await dropTaken(run.files, new Date(run.clock.epochMs()), row.thingId);
     } catch {
       // The row is free again once its time is over. What went wrong stays out of the error, which could hold somebody's words.
       captureException(new Error(`A look at a ${row.kind} isn't finished`));
@@ -192,7 +193,8 @@ export async function lockPost(seen: SeenPost, by: Decider, room: "held" | "repo
 
 /**
  * The hourly job: hides what came back, closes what waited too long, has what someone put up before they turned 18 and what is new in a
- * game wait, looks at what waits for a minute, and tidies up. Answers how many it took.
+ * game wait, looks at what waits for a minute, deletes the pictures that were taken away during a look which never ended, and tidies up.
+ * Answers how many it took.
  */
 export async function sweepLooks({ looker, looks, files }: LookRoot, clock = systemClock, wait = pause): Promise<number> {
   const now = () => new Date(clock.epochMs()), run = { looker, looks, files, clock, wait, until: clock.epochMs() + SWEEP_MS };
@@ -205,6 +207,7 @@ export async function sweepLooks({ looker, looks, files }: LookRoot, clock = sys
     await wantFiles(looker, clock);
   } catch { captureException(new Error("What is new in a game doesn't wait for a look yet")); }
   const taken = await lookAtRows(run, Infinity);
+  await dropTaken(files, now());
   await tidy(files, now());
   return taken;
 }

@@ -103,7 +103,7 @@ it("hides unapproved banners, handles rejection, and returns the old public key 
     expect(await gamePage(slug, null)).toMatchObject({ banner: "/media/" + next.heldBannerKey });
     const published = await media(next.heldBannerKey!);
     expect(published.status).toBe(200);
-    expect(published.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    expect(published.headers.get("cache-control")).toBe("public, max-age=3600");
   });
 });
 

@@ -1,6 +1,7 @@
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
+import { notMoved } from "../record/record.ts";
 import { GameError } from "./fields.ts";
 import { deleteLadderOf } from "./ladders.ts";
 import { CLIPS_MOST, nextPosition, PICTURES_MOST } from "./media.ts";
@@ -27,7 +28,8 @@ export async function keepForUndo(root: Root, game: MakerGame, item: Item, held:
       await new Promise(resolve => setTimeout(resolve, receipt.expires - clock.epochMs()));
     }
     // Wait for a concurrent restore to commit before deciding which bytes are unused.
-    if (!await mediaRepository().inUse(game.id, item.key)) {
+    // One that was put back and then locked isn't in its game either. Until it has moved, this is the only copy its case has.
+    if (!await mediaRepository().inUse(game.id, item.key) && !(await notMoved(item.key)).length) {
       await root.files.delete(item.key);
       if ("shape" in item) await deleteLadderOf(root.files, item.key);
     }
@@ -44,7 +46,8 @@ export async function undoRemoval(root: Root, game: MakerGame, token: string, cl
   const { item, state, held, expires }: Receipt = await new Response(file.body).json();
   const part = "shape" in item ? item.shape === "wide" ? "wide_video" : "upright_video" : "pictures";
   await mediaRepository().edit(game, part, clock, async (store, current) => {
-    if (current.id !== item.gameId || current.state !== state || clock.epochMs() >= expires) throw expired();
+    // Our AI can have found possible harm to a child in it since. Then the Owner has it.
+    if (current.id !== item.gameId || current.state !== state || clock.epochMs() >= expires || await store.wasLocked(item.key)) throw expired();
     const rows = "shape" in item ? await store.clips(item.shape) : await store.pictures();
     const items = [...rows.public, ...rows.held];
     if (items.some(row => row.key === item.key)) throw expired();

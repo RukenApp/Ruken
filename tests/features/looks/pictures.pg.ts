@@ -58,6 +58,7 @@ const up = async (kind: Kind, id: string) => (await picturesUp(id, db))[kind];
 /** Whether everybody else is served it. */
 const served = async (key: string) => await inside(() => mediaAccess(key, null, false)) === "public";
 const check = (id: string) => db.mediaCheck.findUniqueOrThrow({ where: { id } });
+const bytesOf = async (key: string) => new Uint8Array(await new Response((await files.get(key))!.body).arrayBuffer());
 const cards = (thingId: string) => db.aiFlag.findMany({ where: { thingId }, orderBy: { at: "asc" } });
 const told = async (userId: string) => (await db.moderationNotice.findMany({ where: { userId }, orderBy: { at: "asc" } })).map(({ kind, reason }) => [kind, reason]);
 const lines = async (subjectId: string) => (await db.staffRecord.findMany({ where: { subjectId }, orderBy: { at: "asc" } })).map(({ actor, action, room, subjectKind, detail }) => [actor, action, room, subjectKind, detail]);
@@ -168,14 +169,57 @@ describe.each(KINDS)("a new %s", kind => {
     expect([await decide((await cards(id))[0]!.id, { do: "leave-up" }), await up(kind, "rae")]).toEqual(["own", (await check(id)).key]);
   });
 
-  it("that was taken off or replaced while our AI looked has nothing done to it", async () => {
-    const userId = await person(), first = await pick(kind, userId, BAD);
-    await sweep(() => inside(() => editor(userId)[kind](null)));
-    const harm = await pick(kind, userId, "[child 90]");
+  it("that was taken off or replaced while our AI looked shows to nobody, and is deleted once the look is over", async () => {
+    const userId = await person(), first = await pick(kind, userId, BAD), during: unknown[] = [];
+    await sweep(async () => {
+      await inside(() => editor(userId)[kind](null));
+      during.push([files.keys(), await served(first.key)]);
+    });
+    expect([during, files.keys()]).toEqual([[[[first.key], false]], []]);
+    const second = await pick(kind, userId, UNSURE);
     let next: { id: string; key: string } | undefined;
-    await sweep(async () => { next ??= await pick(kind, userId, FINE); });
-    expect([asked.length, await up(kind, userId), await told(userId), await cards(first.id), await cards(harm.id)]).toEqual([3, next!.key, [], [], []]);
+    await sweep(async () => {
+      if (next) return;
+      next = await pick(kind, userId, FINE);
+      during.push([files.keys(), await served(second.key)]);
+    });
+    expect(during[1]).toEqual([[second.key, next!.key], false]);
+    expect([asked.length, await up(kind, userId), await told(userId), await cards(first.id), await cards(second.id)]).toEqual([3, next!.key, [], [], []]);
     expect([await db.childSafetyCase.count({ where: { uploaderId: userId } }), files.keys(), await sweep()]).toEqual([0, [next!.key], 0]);
+    expect(await db.mediaCheck.findMany({ where: { ownerId: userId }, select: { id: true } })).toEqual([{ id: next!.id }]);
+  });
+
+  it.each(["taken off", "replaced"])("that could harm a child and was %s while our AI looked still goes to the Owner, with its file", async how => {
+    const userId = await person(), { id, key, at } = await pick(kind, userId, "[child 90]"), before = await bytesOf(key);
+    let next: string | undefined, over = false;
+    await sweep(async () => {
+      if (over) return;
+      over = true;
+      if (how === "replaced") next = (await pick(kind, userId, FINE)).key;
+      else await inside(() => editor(userId)[kind](null));
+    });
+    const [row, ...more] = await db.childSafetyCase.findMany({ where: { uploaderId: userId } });
+    expect([more, row]).toMatchObject([[], { kind, subjectId: id, key, lockedKey: `locked/taken/${kind}/${id}.jpg`, sentAt: at, wasUp: true, lockedById: "ai",
+      facts: { taken: "kept" }, settledAt: expect.any(Date), notHarmAt: null }]);
+    expect(files.keys().sort()).toEqual([row!.lockedKey, ...next ? [next] : []].sort());
+    expect(await bytesOf(row!.lockedKey)).toEqual(before);
+    // They took it away themselves, so nothing tells them, and nobody else on staff sees it.
+    const { rows, flagged } = await held();
+    expect([await up(kind, userId), await inside(() => mediaAccess(key, "rae", true)), await inside(() => mediaAccess(key, userId, false))]).toEqual([next ?? null, null, null]);
+    expect([await told(userId), await cards(id), rows, flagged.labels, await sweep()]).toEqual([[], [], [], [], 0]);
+    expect(await db.childSafetyCase.count({ where: { uploaderId: userId } })).toBe(1);
+  });
+
+  it("that was taken off during a look which never ended keeps its file until that look's time is over", async () => {
+    const userId = await person(), { id, key } = await pick(kind, userId, UNSURE);
+    // The run that had it stopped halfway.
+    await db.aiLook.update({ where: { kind_thingId: { kind, thingId: id } }, data: { leaseUntil: new Date(clock.epochMs() + 120_000) } });
+    await inside(() => editor(userId)[kind](null));
+    await sweep();
+    expect([files.keys(), await served(key)]).toEqual([[key], false]);
+    clock.advance(HOUR);
+    await sweep();
+    expect([asked, files.keys(), await db.mediaCheck.count({ where: { id } })]).toEqual([[], [], 0]);
   });
 
   it("that could harm a child goes to the Owner alone, also while our AI may only list", async () => {

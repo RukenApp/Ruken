@@ -1,12 +1,14 @@
 import { captureException } from "@sentry/sveltekit";
-import { systemClock } from "../../lib/clock.ts";
+import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import type { Decider } from "../actions/actions.ts";
-import { clearCase, mendReturn, reportFromGame, returnToGame, safetyRows, settleCase, startReturn } from "./repository.ts";
+import { keepTaken } from "./move.ts";
+import type { AiLock, Taken } from "./ports.ts";
+import { clearCase, isCopy, mendReturn, openTaken, reportFromGame, returnToGame, safetyRows, settleCase, startReturn } from "./repository.ts";
 
 export type * from "./ports.ts";
 export { keepWords } from "./move.ts";
-export { closeCase, closeWords, copiesOf, everLocked, holdPage, isAi, isGameFile, isLocked, lastLock, lockedAmong, lockedPost, lockEnds, lockGameFile, lockWords, MOVING, newId, openCase, postsNotHeld, reportCase, reportedToo, safetyRows, uploaderOf, wordsLocked } from "./repository.ts";
+export { closeCase, closeWords, copiesOf, everLocked, holdPage, isAi, isGameFile, isLocked, lastLock, lockedAmong, lockedPost, lockEnds, lockGameFile, lockWords, MOVING, newId, openCase, postsNotHeld, reportCase, reportedToo, safetyRows, uploaderOf, wasTaken, wordsLocked } from "./repository.ts";
 
 /**
  * Finishes the move of one case's file, or of every one that isn't finished. A move that fails is only tried again later: the
@@ -18,6 +20,17 @@ export async function settleCases(files: FileStore, only?: string) {
       await settleCase(id, files);
     } catch { captureException(new Error("The move of a locked file isn't finished")); }
   }
+}
+
+/**
+ * Opens a case about what its owner took away before our AI could lock it, so nothing they do in time keeps it from the Owner. `sent` is
+ * what our AI was sent of it. `known` is one that has a case, and `back` one that is in its game again, to be locked as any other.
+ */
+export async function lockTaken(taken: Taken, by: AiLock, sent: readonly Uint8Array[], files: FileStore, clock: Pick<Clock, "epochMs"> = systemClock): Promise<"done" | "known" | "back"> {
+  const copy = await keepTaken(files, taken, sent), { result, caseId } = await openTaken(taken, by, copy, clock);
+  if (caseId) await settleCases(files, caseId);
+  else if (copy && !await isCopy(copy)) await files.delete(copy);
+  return result;
 }
 
 /**

@@ -4,10 +4,10 @@ import { prisma } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { decided, type Decider } from "../actions/actions.ts";
-import { deleteLadderOf, fileIdOf, gameOfFile, holdGame, isClipKey, roomFor, takeFile, type GameFrom } from "../games/games.ts";
+import { deleteLadderOf, fileIdOf, gameOfFile, holdGame, holdGameOf, isClipKey, roomFor, takeFile, type GameFrom } from "../games/games.ts";
 import { appendRecord, tell, wasShown, type Press } from "../record/record.ts";
 import { bringBack, keepLocked, quarantine } from "./move.ts";
-import type { AiLock, CaseRow, LockRoom, PostFacts, SafetyCase, SafetyFacts, SafetyKind } from "./ports.ts";
+import type { AiLock, CaseRow, LockRoom, PostFacts, SafetyCase, SafetyFacts, SafetyKind, Taken } from "./ports.ts";
 
 // The cases of what could harm a child (staff spec, section 5.5). Nothing here deletes one, and the database refuses to. What
 // was copied about the person is cleared 7 days after a wrong call, and the database refuses that any sooner or for another case.
@@ -53,6 +53,10 @@ async function factsOf(tx: Tx, userId: string): Promise<SafetyFacts> {
 
 /** What a case still holds about the person: null once it was cleared. */
 const copied = (facts: Prisma.JsonValue) => Object.keys(facts as SafetyFacts).length ? facts as SafetyFacts : null;
+/** Whether there is no file to move, open or put back (`openTaken`). */
+const isLost = ({ facts }: { facts: Prisma.JsonValue }) => copied(facts)?.taken === "lost";
+/** Whether its owner took this away before it was locked. */
+export const wasTaken = async (id: string, db: Tx) => !!copied((await db.childSafetyCase.findUnique({ where: { id }, select: { facts: true } }))?.facts ?? {})?.taken;
 
 /**
  * An id of our own making, for a thing or a case that needs one before its row is there. It has no digits, as the record refuses an
@@ -61,13 +65,13 @@ const copied = (facts: Prisma.JsonValue) => Object.keys(facts as SafetyFacts).le
 export const newId = () => crypto.randomUUID().replaceAll("-", "").slice(0, 24).replace(/\d/g, digit => "ghijklmnop"[Number(digit)]!);
 
 /** Writes the case, in the transaction that takes the thing out of every other press's reach. */
-export async function openCase(tx: Tx, { post, from, ...locked }: {
+export async function openCase(tx: Tx, { post, from, taken, ...locked }: {
   id?: string; kind: SafetyKind; subjectId: string; key: string; sentAt: Date | null; why: string | null; aiCallId: string | null; wasUp: boolean; uploaderId: string;
-  lockedAt: Date; lockedById: string; lockedKey?: string; settledAt?: Date; post?: PostFacts; from?: GameFrom;
+  lockedAt: Date; lockedById: string; lockedKey?: string; settledAt?: Date; post?: PostFacts; from?: GameFrom; taken?: SafetyFacts["taken"];
 }): Promise<string> {
   const lockedKey = locked.lockedKey ?? `locked/${crypto.randomUUID().replaceAll("-", "")}.${locked.key.split(".").at(-1)}`;
   const { id } = await tx.childSafetyCase.create({ select: { id: true },
-    data: { ...locked, lockedKey, facts: { ...await factsOf(tx, locked.uploaderId), ...post && { post }, ...from && { from } } } });
+    data: { ...locked, lockedKey, facts: { ...await factsOf(tx, locked.uploaderId), ...post && { post }, ...from && { from }, ...taken && { taken } } } });
   return id;
 }
 
@@ -164,12 +168,15 @@ const stillHeld = (tx: Tx) => async () => { await tx.$queryRaw`SELECT 1`; };
 /**
  * Says that an open case's file is on the move, in a commit of its own, before it is copied back. Whatever then stops the
  * answer, the hourly job finds the case and takes the second copy away. Nothing is written for someone taken off staff (`off`), or
- * for someone who never opened the picture of a case that waits, so they can't know that it isn't harm (`unseen`).
+ * for someone who never opened the picture of a case that waits, so they can't know that it isn't harm (`unseen`). With no file left
+ * there is nothing to open, and the case has to end all the same.
  */
 export const startReturn = (id: string, by: Decider, db = prisma()) => db.$transaction(async (tx): Promise<"done" | "off" | "unseen"> => {
   if (!await by.still(tx)) return "off";
   // One that has an answer says so itself, after this.
-  if (await tx.childSafetyCase.count({ where: { id, ...open } }) && !await wasShown(tx, id, by.actorId)) return "unseen";
+  const waits = await tx.childSafetyCase.findFirst({ where: { id, ...open }, select: { facts: true } });
+  if (waits && isLost(waits)) return "done";
+  if (waits && !await wasShown(tx, id, by.actorId)) return "unseen";
   await tx.childSafetyCase.updateMany({ where: { id, ...open, settledAt: { not: null } }, data: { settledAt: null } });
   return "done";
 });
@@ -209,7 +216,7 @@ export async function closeCase(tx: Tx, id: string, files: FileStore, press: Pre
   if (back) {
     await keepLocked(files, found, stillHeld(tx));
     await bringBack(files, found, stillHeld(tx));
-  } else await takeAway(files, found, tx);
+  } else if (!isLost(found)) await takeAway(files, found, tx);
   await keepNotHarm(tx, id, press, at, back);
   return found;
 }
@@ -233,7 +240,7 @@ export async function reportCase(tx: Tx, id: string, reportNumber: string, press
   const found = await hold(tx, id), late = !!found?.notHarmAt;
   if (!found || found.reportedAt || late && !(found.clearsAt && copied(found.facts))) return null;
   await tx.childSafetyCase.update({ where: { id }, data: { reportNumber, reportedAt: at, reportedById: press.actorId,
-    ...late && { notHarmAt: null, notHarmById: null, clearsAt: null, ...found.kind !== "words" && { settledAt: null } } } });
+    ...late && { notHarmAt: null, notHarmById: null, clearsAt: null, ...found.kind !== "words" && !isLost(found) && { settledAt: null } } } });
   await appendRecord(tx, { ...line(press, at, "child_safety.report", id), ...late && { detail: { late } } });
   return { ...found, late };
 }
@@ -293,6 +300,25 @@ export function lockGameFile(key: string, by: Decider | AiLock, room: LockRoom, 
     return { result: "done", caseId };
   });
 }
+
+/**
+ * Writes the case of something its owner took away before it was locked, with the copy that `keepTaken` made, or none. The maker is held,
+ * and the game after them, so nobody puts it back or locks it meanwhile. They hear nothing: they took it away.
+ */
+export function openTaken({ kind, key, subjectId, uploaderId, sentAt, wasUp, post }: Taken, { aiCallId }: AiLock, copy: string | null, clock: Pick<Clock, "epochMs">, db = prisma()) {
+  return db.$transaction(async (tx): Promise<{ result: "done"; caseId: string } | { result: "known" | "back"; caseId?: undefined }> => {
+    await holdMaker(tx, uploaderId);
+    if (isGameFile(kind) && await holdGameOf(tx, key)) return { result: "back" };
+    if (await tx.childSafetyCase.count({ where: { key } })) return { result: "known" };
+    const at = new Date(clock.epochMs());
+    const caseId = await openCase(tx, { kind, subjectId, key, sentAt, why: null, aiCallId, wasUp, uploaderId, lockedAt: at, lockedById: "ai", post,
+      ...copy ? { lockedKey: copy, taken: "kept" as const } : { settledAt: at, taken: "lost" as const } });
+    await appendRecord(tx, { actor: "ai", at, action: "child_safety.lock", room: "child_safety", subjectKind: kind, subjectId, ...aiCallId && { aiCallId }, detail: { case: caseId } });
+    return { result: "done", caseId };
+  });
+}
+/** Whether a case has this copy. */
+export const isCopy = async (lockedKey: string, db = prisma()) => await db.childSafetyCase.count({ where: { lockedKey } }) > 0;
 
 /**
  * Puts a game's file that was locked by mistake back in its game (`roomFor`). `kept` is one with no place to go back to. The other
@@ -455,10 +481,10 @@ export function safetyRows(clock: Clock = systemClock, db = prisma()) {
       const names = await db.user.findMany({ where: { id: { in: [found.lockedById, found.reportedById ?? found.lockedById] } }, select: { id: true, name: true } });
       const nameOf = (userId: string | null) => names.find(({ id }) => id === userId)?.name ?? null;
       const from = copied(found.facts)?.from;
-      const pageGone = isGameFile(found.kind) ? !(from && await roomFor(db, found.key, from, at())) : !await db.makerPage.count({ where: { userId: found.uploaderId } });
+      const pageGone = !!copied(found.facts)?.taken || (isGameFile(found.kind) ? !(from && await roomFor(db, found.key, from, at())) : !await db.makerPage.count({ where: { userId: found.uploaderId } }));
       return { ...shown(found), pageGone, clearsAt: found.clearsAt?.toISOString() ?? null, uploaderId: found.uploaderId,
         sentAt: found.sentAt?.toISOString() ?? null, wasUp: found.wasUp, facts: copied(found.facts),
-        type: found.key.split(".").at(-1)!, moving: !found.settledAt, reportNumber: found.reportNumber,
+        type: found.lockedKey.split(".").at(-1)!, moving: !found.settledAt, reportNumber: found.reportNumber,
         byAi: found.lockedById === "ai", lockedBy: nameOf(found.lockedById), reportedBy: nameOf(found.reportedById) };
     },
     /** Where what this case holds could be, or null once the case is a wrong call. */

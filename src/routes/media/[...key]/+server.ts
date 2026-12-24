@@ -27,8 +27,8 @@ export const GET: RequestHandler = async ({ locals, params, request }) => {
   const { size, etag } = stored;
   const headers = new Headers({
     "accept-ranges": "bytes",
-    // A person's own picture can be hidden after it was up, so a browser asks for it again after an hour. The rest never change.
-    "cache-control": access === "private" ? "private, no-store" : isTheirs ? "public, max-age=3600" : "public, max-age=31536000, immutable",
+    // None of these ever changes, but each can be hidden or locked after it was up, a clip's sizes too. So a browser asks for it again after an hour.
+    "cache-control": access === "private" ? "private, no-store" : "public, max-age=3600",
     "content-type": servedTypeFor(key).contentType,
     "x-content-type-options": "nosniff",
     etag,

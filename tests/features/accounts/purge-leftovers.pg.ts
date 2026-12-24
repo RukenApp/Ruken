@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from "bun:test";
 import { purgeDueAccounts, requestDeletion, restoreOnSignIn } from "../../../src/features/accounts/deletion.ts";
 import { checksRepository, createChecks } from "../../../src/features/checks/checks.ts";
+import { settleCase } from "../../../src/features/childsafety/repository.ts";
+import { fileIdOf } from "../../../src/features/games/games.ts";
 import { gamesRepository } from "../../../src/features/games/repository.ts";
 import { applyDecision, undoTakeDown } from "../../../src/features/games/service.ts";
 import type { PrismaClient } from "../../../src/lib/server/db.ts";
@@ -254,6 +256,32 @@ it("keeps a waiting file that is also up, on another game, held by another game,
   expect(await statusOf(maker)).toBe("deleted");
   expect(files.keys()).toEqual(kept);
   expect(await db.childSafetyCase.findMany()).toEqual(cases);
+});
+
+it("never deletes a locked clip that hasn't moved yet, and empties the rest of its game's folders", async () => {
+  const maker = await person(), off = await game(maker, "taken_off"), { key } = await db.gameClip.findFirstOrThrow({ where: { gameId: off.id } });
+  // The lock took it out of its game, and stopped before its file moved.
+  await db.gameClip.delete({ where: { key } });
+  const { id, lockedKey } = await db.childSafetyCase.create({ data: { kind: "clip", subjectId: fileIdOf(key), key, lockedKey: `locked/${off.publicId}.mp4`, wasUp: false, uploaderId: maker,
+    facts: { name: "Leaving" }, lockedAt: at, lockedById: "staff" } });
+  await due(maker);
+  expect(await purge()).toBe(1);
+  expect([await statusOf(maker), files.keys()]).toEqual(["deleted", [key]]);
+  await settleCase(id, files, clock, db);
+  expect(files.keys()).toEqual([lockedKey]);
+});
+
+it("deletes nothing while our AI looks at something of theirs, or found possible harm to a child in it and the Owner hasn't it yet", async () => {
+  for (const goesOn of ["look", "harm"]) {
+    const maker = await person(), off = await game(maker, "taken_off"), { key } = await db.gamePicture.findFirstOrThrow({ where: { gameId: off.id } });
+    const kept = files.keys(), one = { kind: "game_picture", thingId: fileIdOf(key) };
+    await due(maker);
+    await db.aiLook.create({ data: { ...one, personId: maker, state: "waiting", dueAt: at, at,
+      ...goesOn === "look" ? { leaseUntil: new Date(clock.epochMs() + 120_000) } : { scores: { harm: [{}] } } } });
+    expect([await purge(), await statusOf(maker), files.keys()], goesOn).toEqual([0, "pending_deletion", kept]);
+    await db.aiLook.update({ where: { kind_thingId: one }, data: { state: "done" } });
+    expect([await purge(), await statusOf(maker), files.keys()], goesOn).toEqual([1, "deleted", []]);
+  }
 });
 
 /** A sign-in that began an hour before the wait was over. */

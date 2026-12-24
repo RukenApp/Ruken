@@ -1,5 +1,6 @@
 import type { RequestEvent } from "@sveltejs/kit";
 import { createGames, ownGameOr404, type MakerGame } from "../../../../features/games/games.ts";
+import { emptyFolder } from "../../../../features/record/record.ts";
 import { api, maker } from "../api.server.ts";
 import { gameSlug, gameView, readGame } from "./game-view.server.ts";
 
@@ -28,7 +29,7 @@ export function onGame(run: (call: GameCall) => Promise<Response | { slug: strin
 
 export async function cleanUp(files: App.Locals["root"]["files"], keys: string[]) {
   for (const key of keys) {
-    if (key.endsWith("/")) await files.deleteAll(key);
+    if (key.endsWith("/")) await emptyFolder(files, key);
     else await files.delete(key);
   }
 }

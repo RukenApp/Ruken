@@ -24,7 +24,15 @@ export type SafetyFacts = {
   post?: PostFacts;
   /** For a game's file: where a wrong call puts it back. */
   from?: GameFrom;
+  /**
+   * Its owner took it away before it was locked, while our AI looked at it, so a wrong call never puts it back. `lost` is one whose file was
+   * gone by then too, with nothing of it left to keep: the Owner reads who and when, and has nothing to open.
+   */
+  taken?: "kept" | "lost";
 };
+
+/** What our AI found possible harm in and its owner took away before it could be locked. */
+export type Taken = { kind: Exclude<SafetyKind, "words">; key: string; subjectId: string; uploaderId: string; sentAt: Date | null; wasUp: boolean; post?: PostFacts };
 
 /** One row of the list. Nothing in it is personal but the name the held queue shows too, which is null once it was cleared. */
 export type CaseRow = { id: string; kind: SafetyKind; name: string | null; lockedAt: string; reportedAt: string | null; notHarmAt: string | null };
@@ -42,9 +50,9 @@ export type SafetyCase = CaseRow & {
   facts: SafetyFacts | null;
   /** When a wrong call may be cleared. Null for one from before they were, which keeps everything. */
   clearsAt: string | null;
-  /** Their page went with their account, or the game is gone or full, so a wrong call has nowhere to put the file back. */
+  /** Their page went with their account, the game is gone or full, or they took it away themselves, so a wrong call has nowhere to put the file back. */
   pageGone: boolean;
-  /** The type of file, such as `jpg`. */
+  /** The type of file, such as `jpg`. `stills` is what our AI was sent of a clip that was gone (`unpackStills`). */
   type: string;
   /** The move of its file isn't finished. It is tried again each time the case is opened, and every hour. */
   moving: boolean;

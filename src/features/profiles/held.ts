@@ -5,7 +5,7 @@ import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { Decider } from "../actions/actions.ts";
 import { isAi, lockEnds, returning, settleCases, type AiLock, type LockRoom } from "../childsafety/childsafety.ts";
 import type { HeldResult, RefusalReason } from "./ports.ts";
-import { decideMedia, forgetPictures, lockMedia, mediaAccess as accessByCheck, pictureNow, pressOn, reportMedia, returnMedia, waitingPicture, type SeenPicture } from "./repository.ts";
+import { decideMedia, forgetPictures, lockMedia, mediaAccess as accessByCheck, pictureNow, pressOn, reportMedia, returnMedia, takenPictures, waitingPicture, type SeenPicture } from "./repository.ts";
 
 /** Lets a waiting picture, banner or link show. Anything but `done` changed nothing. */
 export function showHeld(id: string, by: Decider, files: FileStore, clock: Clock = systemClock) {
@@ -64,6 +64,16 @@ export async function mediaAccess(key: string, viewerId: string | null, isStaffS
   const ends = await lockEnds(key);
   if (ends.includes(null)) return null;
   return ends.length ? accessByCheck(key, viewerId, isStaffSession, true) : access;
+}
+
+/** Deletes what its owner took away while our AI looked at it, once that look is over: one, by its check, or each that is left. */
+export async function dropTaken(files: FileStore, now: Date, id?: string): Promise<void> {
+  for (const picture of await takenPictures(now, id)) {
+    try {
+      await files.delete(picture.key);
+      await forgetPictures([picture]);
+    } catch { captureException(new Error("A picture that was taken away isn't deleted yet")); }
+  }
 }
 
 async function decide(id: string, by: Decider, reason: RefusalReason | null, files: FileStore, clock: Clock): Promise<HeldResult> {

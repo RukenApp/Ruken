@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
-import { factsKeyOf, fileIdOf, ladderFolderOf, lookFolderOf } from "../../../src/features/games/games.ts";
+import { STILLS, unpackStills } from "../../../src/features/childsafety/childsafety.browser.ts";
+import { clipsOf, createGames, factsKeyOf, fileIdOf, gamesRepository, ladderFolderOf, lookFolderOf, ownGameOr404, picturesOf, undoRemoval } from "../../../src/features/games/games.ts";
 import { lookSoon, saidOfFiles, sweepLooks } from "../../../src/features/looks/looks.ts";
 import { setAiLimit, type StaffJob } from "../../../src/features/record/record.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
@@ -8,6 +9,7 @@ import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { createFakeLooker, type Look, type Looker, type Sound } from "../../../src/lib/server/looker.ts";
+import { POST as changeState } from "../../../src/routes/api/make/[game]/state/+server.ts";
 import { POST as answerCase } from "../../../src/routes/api/staff/child-safety/[id=id]/+server.ts";
 import { POST as decide } from "../../../src/routes/api/staff/games/[slug]/+server.ts";
 import { GET as media } from "../../../src/routes/media/[...key]/+server.ts";
@@ -40,9 +42,17 @@ async function inside<T>(work: () => Promise<T>): Promise<T> {
   return answer!;
 }
 const now = () => new Date(clock.epochMs()), noWait = () => Promise.resolve();
+/** What somebody does while our AI looks at the next one, once. */
+let during: () => Promise<unknown> = noWait;
 /** The fake, which keeps what it was sent. Somebody gives their phone number in every clip that anything is said in. */
 const watched: Looker = { ...fake,
-  look: look => { asked.push(look); return fake.look(look); },
+  look: async look => {
+    asked.push(look);
+    const meanwhile = during;
+    during = noWait;
+    await meanwhile();
+    return fake.look(look);
+  },
   glance: look => { glanced.push(look); return fake.glance(look); },
   hear: async sound => {
     heard.push(sound);
@@ -86,6 +96,29 @@ async function put({ id: gameId, publicId }: Game, kind: Kind, shows: string, { 
   return { key, id: fileIdOf(key) };
 }
 const sizesOf = (key: string) => ["240.mp4", "poster.jpg"].map(name => ladderFolderOf(key) + name);
+const bytesOf = async (key: string) => new Uint8Array(await new Response((await files.get(key))!.body).arrayBuffer());
+/** A game with enough in it that a clip or a picture more can be taken out, and nothing left to look at. */
+async function full() {
+  const from = await game();
+  await put(from, "clip", "", { says: null });
+  for (let i = 0; i < 3; i++) await put(from, "game_picture", "");
+  await sweep();
+  [asked, heard] = [[], []];
+  return from;
+}
+/** Its maker takes one out, with the button that undoes that for ten seconds. `undo` presses it, and `timeUp` is what happens after them. */
+async function takeOut({ slug, maker }: Game, kind: Kind, key: string) {
+  const owner = await ownGameOr404(createGames(gamesRepository(), clock), slug, maker), tasks: (() => Promise<void>)[] = [];
+  const store = { files, runInBackground: (task: () => Promise<void>) => { tasks.push(task); } } as never;
+  const taken = await (kind === "clip" ? clipsOf(store, owner, "wide", clock).remove(key, true) : picturesOf(files, owner, clock).remove(key, store));
+  return { undo: () => undoRemoval(store, owner, taken!.token, clock), timeUp: async () => { for (const task of tasks.splice(0)) await task(); } };
+}
+/** Its maker throws a game away that players don't have. */
+async function throwAway({ slug, maker }: Game) {
+  const request = new Request(origin, { method: "POST", body: JSON.stringify({ action: "throw-away" }), headers: { origin, "content-type": "application/json" } });
+  expect((await changeState({ request, url: new URL(origin), params: { game: slug }, locals: { root: root(), viewer: { userId: maker } } } as never)).status).toBe(204);
+}
+const casesOf = (subjectId: string) => db.childSafetyCase.findMany({ where: { subjectId } });
 /** What our AI says beside each of these. Nothing is one it wasn't asked about. */
 async function said(...of: { key: string }[]) {
   const words = await inside(() => saidOfFiles(of.map(({ key }) => key)));
@@ -116,7 +149,7 @@ afterAll(async () => { await database?.stop(); });
 beforeEach(async () => {
   clock = new TestClock("2026-12-23T18:00:00Z");
   files = new MemoryFileStore();
-  [asked, glanced, heard, games] = [[], [], [], 0];
+  [asked, glanced, heard, games, during] = [[], [], [], 0, noWait];
   const kept = ["StaffRecord", "ChildSafetyCase", "AiCall"];
   for (const table of kept) await db.$executeRawUnsafe(`ALTER TABLE "${table}" DISABLE TRIGGER USER`);
   await db.$executeRaw`TRUNCATE "User", "Game", "StaffRecord", "ChildSafetyCase", "AiCall", "AiLook", "AiFlag", "AiHold", "AiBudget", "StaffSwitch", "RateLimit" CASCADE`;
@@ -266,6 +299,86 @@ it.each<[string, Kind, { shows?: string; says?: string; waits?: boolean }, objec
   clock.advance(HOUR);
   await sweep();
   expect([asked.length + heard.length, await db.childSafetyCase.count(), await said({ key })]).toEqual([before, 1, [rest]]);
+});
+
+it.each(["clip", "game_picture"] as const)("gives the Owner a %s that could harm a child and was taken out while our AI looked, and its maker can't undo that", async kind => {
+  const from = await full(), { key, id } = await put(from, kind, "[child 90]", { says: null }), before = await bytesOf(key);
+  let taken: Awaited<ReturnType<typeof takeOut>> | undefined;
+  during = async () => { taken = await takeOut(from, kind, key); };
+  await sweep();
+  const [found, ...more] = await casesOf(id);
+  expect([more, found]).toMatchObject([[], { kind, key, lockedKey: `locked/taken/${kind}/${id}.${key.split(".").at(-1)}`, uploaderId: from.maker, wasUp: true, lockedById: "ai",
+    sentAt: now(), settledAt: expect.any(Date), notHarmAt: null, facts: { taken: "kept", post: { game: "Moon Hop", address: "/g/" + from.slug } } }]);
+  expect([await bytesOf(found!.lockedKey), files.keys().filter(name => name === key || name.startsWith(ladderFolderOf(key)))]).toEqual([before, []]);
+  await expect(inside(() => taken!.undo())).rejects.toMatchObject({ status: 409 });
+  await inside(() => taken!.timeUp());
+  expect(files.keys()).toContain(found!.lockedKey);
+  // It never goes back into the game by itself, not after a wrong call either. Its maker hears nothing, as they took it out.
+  expect(await press(answerCase, ava, { id: found!.id }, { do: "show" })).toBe(200);
+  expect(await press(answerCase, ava, { id: found!.id }, { do: "not-harm", gone: false })).toBe(409);
+  expect(await press(answerCase, ava, { id: found!.id }, { do: "not-harm", gone: true })).toBe(200);
+  clock.advance(HOUR);
+  await sweep();
+  expect([asked.length, (await casesOf(id)).length, files.keys().includes(found!.lockedKey), await db.moderationNotice.count()]).toEqual([1, 1, true, 0]);
+  expect([await db.gameClip.count({ where: { key } }), await db.gamePicture.count({ where: { key } })]).toEqual([0, 0]);
+});
+
+it.each(["clip", "game_picture"] as const)("keeps for the Owner what it was sent of a %s that could harm a child when its game is thrown away meanwhile", async kind => {
+  const from = await game(), { key, id } = await put(from, kind, "[child 90]", { says: null });
+  await db.game.update({ where: { id: from.id }, data: { state: "taken_off" } });
+  during = () => throwAway(from);
+  await sweep();
+  const [found, ...more] = await casesOf(id);
+  expect([more, found]).toMatchObject([[], { kind, key, lockedKey: `locked/taken/${kind}/${id}.${kind === "clip" ? STILLS : "jpg"}`, uploaderId: from.maker, wasUp: false,
+    settledAt: expect.any(Date), facts: { taken: "kept" } }]);
+  const kept = await bytesOf(found!.lockedKey);
+  expect(kind === "clip" ? unpackStills(kept.buffer) : [kept]).toEqual([markedJpeg("[child 90]")]);
+  expect(files.keys()).toEqual([found!.lockedKey]);
+  expect(await press(answerCase, ava, { id: found!.id }, { do: "show" })).toBe(200);
+});
+
+it("still tells the Owner who and when once nothing is left of a clip that could harm a child", async () => {
+  const from = await game(), { key, id } = await put(from, "clip", "[child 90]", { says: null }), sentAt = now(), store = files.put.bind(files);
+  await db.game.update({ where: { id: from.id }, data: { state: "taken_off" } });
+  // Our store is down when it answers, so what it was sent is gone with that run.
+  during = async () => {
+    await throwAway(from);
+    files.put = () => Promise.reject(new Error("The store is down"));
+  };
+  await sweep();
+  expect(await casesOf(id)).toEqual([]);
+  files.put = store;
+  clock.advance(HOUR);
+  await sweep();
+  const [found, ...more] = await casesOf(id);
+  expect([more, found]).toMatchObject([[], { kind: "clip", key, uploaderId: from.maker, sentAt, lockedAt: now(), settledAt: now(), facts: { taken: "lost", post: { game: "Moon Hop" } } }]);
+  expect([asked.length, files.keys()]).toEqual([1, []]);
+  // There is nothing to open first.
+  expect(await press(answerCase, ava, { id: found!.id }, { do: "not-harm", gone: true })).toBe(200);
+});
+
+it("locks a clip that was taken out and put back while our AI looked as it does any other", async () => {
+  const from = await full(), { key, id } = await put(from, "clip", "[child 90]", { says: null });
+  during = async () => { await (await takeOut(from, "clip", key)).undo(); };
+  await sweep();
+  const [found, ...more] = await casesOf(id);
+  expect([more, found]).toMatchObject([[], { kind: "clip", key, wasUp: true, settledAt: expect.any(Date), facts: { from: { gameId: from.id } } }]);
+  expect(found!.facts).not.toHaveProperty("taken");
+  expect([await db.gameClip.count({ where: { key } }), files.keys().includes(key), (await db.moderationNotice.findMany()).map(({ userId, kind }) => [userId, kind])])
+    .toEqual([0, false, [[from.maker, "post_hidden"]]]);
+});
+
+it("looks once at a picture that only news has, and at a banner that was let in before the hourly job ran", async () => {
+  const from = await game(), news = { key: `pictures/${from.publicId}/00000000000000c1.jpg` }, banner = { key: `pictures/${from.publicId}/00000000000000c2.jpg` };
+  await db.gameUpdate.create({ data: { gameId: from.id, title: "Night pond", body: "A new pond.", pictureKey: news.key, publishedAt: now() } });
+  await db.game.update({ where: { id: from.id }, data: { bannerKey: banner.key } });
+  await files.put(news.key, markedJpeg("[gore 97]"));
+  await files.put(banner.key, markedJpeg("[private 60]"));
+  await sweep();
+  expect([asked.length, await said(news, banner)]).toEqual([2, [bad("violence"), unsure("private_info")]]);
+  clock.advance(HOUR);
+  await sweep();
+  expect(asked).toHaveLength(2);
 });
 
 it("stands beside each one for whoever checks the game, which can be let in with no answer", async () => {

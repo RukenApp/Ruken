@@ -1,4 +1,5 @@
 import { createChecks } from "../../../../../features/checks/checks.ts";
+import { emptyFolder } from "../../../../../features/record/record.ts";
 import { canPutBack, GameError, setShowsPlayerCount, text, undoRemoval } from "../../../../../features/games/games.ts";
 import { pickMakerWords } from "../../../../../lib/words/maker/index.ts";
 import type { RequestHandler } from "./$types";
@@ -35,7 +36,7 @@ export const POST: RequestHandler = async ({ request, url, locals, params }) => 
       default: throw new GameError(words.questions.invalid);
     }
     for (const key of keys) {
-      if (key.endsWith("/")) await locals.root.files.deleteAll(key);
+      if (key.endsWith("/")) await emptyFolder(locals.root.files, key);
       else await locals.root.files.delete(key);
     }
   });

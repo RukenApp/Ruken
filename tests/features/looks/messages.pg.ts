@@ -213,6 +213,16 @@ it("can be locked from its card, waits for the Owner alone then, and is back wit
   expect([await press(card!.id, "put-back"), await reads(thread, id)]).toEqual([204, [[UP, SCAM], [UP, SCAM]]]);
 });
 
+it("can be locked by its id only once somebody reported it, as staff see no other that our AI didn't flag", async () => {
+  const { thread, id } = await asks("Send me your password"), { madeAt } = await db.helpMessage.findUniqueOrThrow({ where: { id } });
+  await sweep();
+  const lock = async () => (await send(lockIt, "rae", undefined, { room: "reports", kind: "message", id, version: madeAt.toISOString() })).status;
+  const after = async () => [await db.childSafetyCase.count({ where: { subjectId: id } }), (await reads(thread, id)).map(([how]) => how)];
+  expect([await lock(), await after()]).toEqual([409, [0, [UP, UP]]]);
+  await inside(() => report({ userId: maker, gameId, threadId: thread }, key(), id, "scam", "They want my password", clock));
+  expect([await lock(), await after()]).toEqual([204, [1, [CHECKING, CHECKING]]]);
+});
+
 it("sends nothing of someone too young to be here, and closes the card of a message that is gone", async () => {
   const young = await asks(SCAM, { adultOn: new Date("2033-01-01") });
   await sweep();

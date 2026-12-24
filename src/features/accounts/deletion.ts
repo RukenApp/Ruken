@@ -2,6 +2,7 @@ import { captureException } from "@sentry/sveltekit";
 import { DELETION_WAIT_DAYS } from "../../lib/account-rules.ts";
 import type { Clock } from "../../lib/clock.ts";
 import type { FileStore } from "../../lib/files/store.ts";
+import { emptyFolder, lookGoesOn } from "../record/record.ts";
 import type { AccountDatabase } from "./repository.ts";
 import {
   beginDeletion, cancelDeletion, dueDeletions, accountFiles, finishDeletion, leaveGames, stalePreviewUsers, claimPreview,
@@ -71,7 +72,7 @@ export async function restoreOnSignIn(prisma: AccountDatabase, clock: Clock, use
  * account. The `User` row stays, as a tombstone with nothing of the person in it, so the payment rows that point
  * at it stay true. A later slice that stores more of a person adds its own removal here, with a test.
  *
- * One that waits for a case about harm to a child (`finishDeletion`) is no failure: the hourly job opens it within the hour.
+ * One that waits for a case about harm to a child is no failure: the hourly job opens it within the hour. Nothing of theirs is deleted before.
  * More than a day late, counted from the ask, something is wrong. So each run says so, and never whose account it is. The Owner's
  * Desk says it too.
  */
@@ -102,7 +103,7 @@ export async function purgeDueAccounts(deps: PurgeDeps): Promise<number> {
   return finished;
 }
 
-/** Finishes one person's deletion. Answers false when another run claimed it first or the person came back just before, and "waits" when a later run has to (`finishDeletion`). */
+/** Finishes one person's deletion. Answers false when another run claimed it first or the person came back just before, and "waits" when a later run has to, as something of theirs may have to go to the Owner first. */
 async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date): Promise<boolean | "waits"> {
   const { prisma, files } = deps;
   // Nothing is deleted before this ends, and nobody can undo the request after it.
@@ -111,6 +112,8 @@ async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date):
   const games = await prisma.$transaction(async tx => {
     if (!await startPurge(tx, id, now)) return null;
     await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
+    // What our AI still looks at, or found possible harm to a child in, keeps its file until the Owner has it.
+    if (await lookGoesOn(tx, userId, now)) return "waits" as const;
     const page = await tx.makerPage.findUnique({ where: { userId }, select: { photoKey: true, extra: { select: { bannerKey: true } } } });
     const up = [{ kind: "photo" as const, key: page?.photoKey }, { kind: "banner" as const, key: page?.extra?.bannerKey }];
     await tx.mediaCheck.createMany({ skipDuplicates: true,
@@ -119,6 +122,7 @@ async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date):
     return leaveGames(tx, userId);
   });
   if (!games) return false;
+  if (games === "waits") return games;
   const { removed, waiting } = games;
   // Delete these files while the rows still hold their keys and the request is open, so the next run finishes one that fails.
   // A retry can safely delete a missing file.
@@ -133,13 +137,13 @@ async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date):
       for (const made of ["mp4", "hls"]) await files.deleteAll(key.replace(/\/([^/]+)\.\w+$/, `/${made}/$1/`));
   }
   for (const folder of waiting) await files.deleteAll(folder);
+  // `leaveGames` took these out of their games, so none is locked from here on. One that was before keeps its file until that has moved.
   for (const publicId of removed) {
     await files.deleteAll(`files/${publicId}/`);
     for (const mark of await files.list(`clips/${publicId}/hls/`)) {
       if (mark.endsWith("/ready")) await files.delete(mark);
     }
-    await files.deleteAll(`clips/${publicId}/`);
-    await files.deleteAll(`pictures/${publicId}/`);
+    for (const kind of ["clips", "pictures"]) await emptyFolder(files, `${kind}/${publicId}/`, prisma);
   }
 
   return finishDeletion(prisma, id, userId, now, deps.secret, removed);

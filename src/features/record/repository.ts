@@ -2,6 +2,7 @@ import { Temporal } from "@js-temporal/polyfill";
 import { CALENDAR_ZONE, chicagoDayOf } from "../../lib/clock.ts";
 import { seededNumber } from "../../lib/random.ts";
 import { prisma } from "../../lib/server/db.ts";
+import type { FileStore } from "../../lib/files/store.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import type { Looker } from "../../lib/server/looker.ts";
 import { pickStaffWords } from "../../lib/words/staff/index.ts";
@@ -437,8 +438,46 @@ export async function wantLabelLook(tx: Tx, looker: Pick<Looker, "name"> | undef
  */
 export const hiddenLabels = (personId: string, db: Tx = prisma()) => db.aiFlag.findMany({ where: { personId, kept: { not: null } }, orderBy: [{ at: "desc" }, { id: "desc" }],
   select: { kind: true, kept: true, at: true, decision: true, decidedById: true } });
+/**
+ * Whether somebody types the name or the line again that is hidden now. It then stays hidden, with what stands in for it and all that was
+ * decided, so nobody undoes a take-down by saving the same words. Other words end the hide (`endCards`). The page is held before this.
+ */
+export async function staysHid(tx: Tx, personId: string, kind: "name" | "line", typed: string): Promise<boolean> {
+  const plain = (words: string) => words.replace(/[\u200B-\u200D\u2060\uFEFF]/g, "").trim().toLowerCase();
+  return (await hiddenLabels(personId, tx)).some(({ kind: of, kept }) => of === kind && kept !== null && plain(kept) === plain(typed));
+}
 /** Ends what a lock left on a name, a line or a link: the mark that only the Owner decides on it, and the words it kept. */
 export const endLock = (tx: Tx, about: { kind: string; thingId: string }) => tx.aiFlag.updateMany({ where: { ...about, decision: "locked" }, data: { decision: "changed", kept: null } });
+
+/**
+ * This person's things of these kinds that our AI looks at right now, or that hold possible harm to a child with no case yet, by their ids.
+ * The file of one must stay until that is over. Their rows are held until the transaction ends, in the order the hourly job takes them in,
+ * so no look begins meanwhile. The page is held before this.
+ */
+export async function lookedAtNow(tx: Tx, personId: string, kinds: readonly string[], now: Date): Promise<Set<string>> {
+  const rows = await tx.$queryRaw<{ thingId: string; busy: boolean | null }[]>`
+    SELECT "thingId", ("scores" -> 'harm') IS NOT NULL OR "leaseUntil" > ${now}::timestamptz AS busy FROM "AiLook"
+    WHERE "personId" = ${personId} AND "state" = 'waiting' AND "kind" = ANY(${[...kinds]}::text[]) ORDER BY "kind", "thingId" FOR UPDATE`;
+  return new Set(rows.flatMap(({ thingId, busy }) => busy ? thingId : []));
+}
+/** Whether that is so of anything of theirs. Nothing holds the rows, as nothing of someone who is leaving is sent any more. */
+export async function lookGoesOn(tx: Tx, personId: string, now: Date): Promise<boolean> {
+  const [row] = await tx.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM "AiLook" WHERE "personId" = ${personId} AND "state" = 'waiting'
+    AND (("scores" -> 'harm') IS NOT NULL OR "leaseUntil" > ${now}::timestamptz)`;
+  return row!.n > 0;
+}
+/** The locked files whose name starts so and whose move isn't over. Each can be the only copy that its case has. */
+export const notMoved = async (start: string, db: Tx = prisma()) => (await db.childSafetyCase.findMany({
+  where: { key: { startsWith: start }, settledAt: null, notHarmAt: null }, select: { key: true } })).map(({ key }) => key);
+/**
+ * Empties a folder of a game that is gone, but for a locked file whose move isn't over: that move takes it away itself, now or in the
+ * hourly job. Call it once nothing in the game can be locked any more, so none is locked after this asks.
+ */
+export async function emptyFolder(files: Pick<FileStore, "delete" | "deleteAll" | "list">, folder: string, db: Tx = prisma()): Promise<void> {
+  const keep = await notMoved(folder, db);
+  if (!keep.length) await files.deleteAll(folder);
+  else for (const key of await files.list(folder)) if (!keep.includes(key)) await files.delete(key);
+}
 
 /** How long the posts our AI hid by itself count, and how many a person must have decided before they say anything. */
 const HID_MS = 30 * 86_400_000, HID_LEAST = 20;

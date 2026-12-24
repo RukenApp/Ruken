@@ -11,7 +11,7 @@ import { prisma, type PrismaClient } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import type { Clock } from "../../lib/clock.ts";
 import type { Looker } from "../../lib/server/looker.ts";
-import { aboutAccount, appendRecord, everNamed, tell, wakeLooks, wantLabelLook, type Press } from "../record/record.ts";
+import { aboutAccount, appendRecord, everNamed, staysHid, tell, wakeLooks, wantLabelLook, type Press } from "../record/record.ts";
 import { ageBand, hasTurned, isAdultOn } from "./age.ts";
 import type { AgeResult } from "./age-check.ts";
 import { countryOf, minAgeIn } from "./countries.ts";
@@ -167,15 +167,19 @@ export function repository(db: AccountDatabase, clock: Clock) {
       return { handle: user.makerPage?.handle ?? null, phoneEnding: user.phoneNumber?.slice(-4) ?? null };
     },
 
-    /** With a `looker`, a new name and a new address each wait for a look. The same ones again don't, so a name that is hidden stays so. */
+    /**
+     * With a `looker`, a new name and a new address each wait for a look. The same ones again don't, so a name that is hidden stays so. So
+     * does one that says the hidden words again: what stands in for them is kept.
+     */
     async saveName(userId: string, typed: string, handle: string, looker?: Pick<Looker, "name">) {
-      const name = typed.trim();
-      if (!name || [...name].length > 40 || !validHandle(handle)) return { status: "invalid" } as const;
+      const wanted = typed.trim();
+      if (!wanted || [...wanted].length > 40 || !validHandle(handle)) return { status: "invalid" } as const;
       const reserved = RESERVED_HANDLES.has(handle);
       try {
         await db.$transaction(async tx => {
           // The page before the account, the order `removeNewAccount` locks them in.
           const [before] = await tx.$queryRaw<{ name: string; handle: string }[]>`SELECT name, handle FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
+          const name = before && await staysHid(tx, userId, "name", wanted) ? before.name : wanted;
           // A reserved address is never written: only the page that already has it matches, and just its name changes.
           await (reserved
             ? tx.makerPage.update({ where: { userId, handle }, data: { name } })
@@ -954,14 +958,20 @@ function removedGames(makerUserId: string) {
 
 /**
  * Marks this person's games as leaving, under their locks and before any file is deleted, and answers the public id of each that is
- * off Ruken. One of those has no live files from now on, so taking back its take-down can't put it up again. And nothing that waits
+ * off Ruken. One of those has no live files from now on, so taking back its take-down can't put it up again. Its clips and pictures are
+ * out of it, so nobody can lock one as possible harm to a child while its folder is emptied. And nothing that waits
  * for staff can be let in, so `waiting` answers the folder of each version that only waits on a live game.
  */
 export async function leaveGames(tx: Prisma.TransactionClient, userId: string) {
   // In the order a decision day takes them.
   await tx.$queryRaw`SELECT id FROM "Game" WHERE "makerUserId" = ${userId} ORDER BY id FOR UPDATE`;
   const removed = removedGames(userId);
-  await tx.game.updateMany({ where: removed, data: { livePullId: null } });
+  await tx.game.updateMany({ where: removed, data: { livePullId: null, bannerKey: null, heldBannerKey: null } });
+  await tx.gameUpdate.updateMany({ where: { game: removed }, data: { pictureKey: null, heldPictureKey: null } });
+  await tx.gameClip.deleteMany({ where: { game: removed } });
+  await tx.gameHeldClip.deleteMany({ where: { game: removed } });
+  await tx.gamePicture.deleteMany({ where: { game: removed } });
+  await tx.gameHeldPicture.deleteMany({ where: { game: removed } });
   await tx.game.updateMany({ where: { makerUserId: userId, pendingSince: { not: null } }, data: { pendingSince: null } });
   const games = await tx.game.findMany({
     where: { makerUserId: userId }, select: { state: true, publicId: true, livePullId: true, pendingPullId: true },

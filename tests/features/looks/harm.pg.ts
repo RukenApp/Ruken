@@ -300,6 +300,19 @@ for (const kind of KINDS) it(`asks staff about all else our AI said of a ${kind}
   expect((await casesOf(id)).length).toBe(1);
 });
 
+it("still leaves words alone that staff let stay after that, once our AI no longer asks who may need help", async () => {
+  await db.staffSwitch.create({ data: { name: "ai_look_care", off: false, why: "A test", byId: "ava", at: new Date() } });
+  const wrote = `[child 90] [scam 97] Free coins ${++made} for all of you`, id = await post("reply", await person(), wrote), row = await locked(id);
+  expect(await said(row.id, notHarm)).toEqual([200, { result: "up" }]);
+  const card = await db.aiFlag.findFirstOrThrow({ where: { thingId: id } });
+  expect((await send(decide, rae, { id: card.id }, { do: "leave-up" })).status).toBe(204);
+  await db.staffSwitch.deleteMany({ where: { name: "ai_look_care" } });
+  // Someone else writes the same under a talk that says the same.
+  const again = await post("reply", await person(), wrote);
+  await sweep();
+  expect([await casesOf(again), await db.aiFlag.count({ where: { thingId: again } }), (await now("reply", again)).hiddenAt]).toEqual([[], 0, null]);
+});
+
 for (const kind of KINDS) it(`keeps only our copy of a ${kind} that its writer deleted, and says so before the Owner answers`, async () => {
   const wrote = words(), id = await post(kind, await person(), wrote), row = await locked(id);
   expect(await said(row.id, notHarmGone)).toEqual([409, null]);

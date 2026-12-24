@@ -1,4 +1,6 @@
 import type { FileStore } from "../../lib/files/store.ts";
+import type { Taken } from "./ports.ts";
+import { packStills, STILLS } from "./stills.ts";
 
 // Moves a locked file. A file store has no move of its own, so each is a copy that is read back and compared before the
 // other one goes. Whatever stops one halfway, a whole copy is left, and doing it again finishes it. A clip can be 30 MB, so no more
@@ -66,6 +68,20 @@ export async function keepWords(files: Files, lockedKey: string, words: string) 
   if (await isThere()) return;
   await files.put(lockedKey, bytes);
   if (!await isThere()) throw new Error("A copy isn't the same as the words");
+}
+
+/**
+ * Keeps a copy of what its owner took away: the file, which can go at any moment, or what our AI was sent of it once that is gone. The copy
+ * has one name for each thing, so when a run stopped before its case was written, the next one finds it. Null when nothing is left.
+ */
+export async function keepTaken(files: Files, { kind, key, subjectId }: Taken, sent: readonly Uint8Array[]): Promise<string | null> {
+  const name = `locked/taken/${kind}/${subjectId}.`, whole = name + key.split(".").at(-1), stills = name + STILLS;
+  for (const copy of [whole, stills]) if (await files.head(copy)) return copy;
+  // It can go while it is copied. A store keeps no half of a file.
+  if (await files.head(key) && await write(files, key, whole).then(() => true, () => false)) return whole;
+  if (!sent.length) return null;
+  await (kind === "clip" ? files.put(stills, packStills(sent)) : files.put(whole, sent[0]!));
+  return kind === "clip" ? stills : whole;
 }
 
 /** Makes sure the locked copy is there, whole, and answers whether the file is still at its old key too. */

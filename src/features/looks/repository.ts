@@ -11,7 +11,7 @@ import type { Look, Looker, Sound } from "../../lib/server/looker.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { isAdultOn, isOldEnough } from "../accounts/accounts.ts";
 import { decided, type Decider, type Whose } from "../actions/actions.ts";
-import { closeWords, copiesOf, everLocked, holdPage, keepWords, lockedPost, lockGameFile, lockWords, newId, postsNotHeld, reportCase, reportedToo, settleCases, wordsLocked, type PostFacts } from "../childsafety/childsafety.ts";
+import { closeWords, copiesOf, everLocked, holdPage, keepWords, lockedPost, lockGameFile, lockTaken, lockWords, newId, postsNotHeld, reportCase, reportedToo, settleCases, wordsLocked, type PostFacts } from "../childsafety/childsafety.ts";
 import { clipLook, clipsWithLook, dropClipLook, fileById, fileIdOf, isClipKey, newFiles } from "../games/games.ts";
 import { hideMessage, undoHiddenMessage, whoseMessage } from "../gethelp/gethelp.ts";
 import { clearLabel, lockPicture, recheckLink, setLabel, takeDownPicture } from "../profiles/profiles.ts";
@@ -20,7 +20,7 @@ import { hideReview, undoHidden, whoseReviews } from "../reviews/reviews.ts";
 import { hideTalk, undoHiddenPost, whosePosts, type Reason as PostReason } from "../talks/talks.ts";
 import { mayNeedHelp, wordOf, wordWithoutChild, type Said } from "./levels.ts";
 import type { Back, FileKind, LabelKind, PictureKind, Reason, Shut, Word } from "./ports.ts";
-import type { Thing } from "./questions.ts";
+import { lookAt, type Thing } from "./questions.ts";
 
 // The rows that wait for a look, what may be sent of a post, and what an answer does to it (AI moderation spec, sections 2 to 5).
 // Locks are taken in one order: accounts, the writer's page, the post, its `AiLook`, its flag. Money is counted in transactions of
@@ -75,7 +75,9 @@ export type Kept = { said: string | null; scores: Said; aiCallId: string | null 
  * edit or a deletion never loses it. `hidAt` is when the post was hidden for it. `by` is a person, with no answer: the Owner, whose
  * report took it along, or whoever on staff locked the post. `caseId` is the case that such a lock named in the record already.
  */
-type Held = { words: string; wrote: string; changedAt: string; place: PostFacts; kept: Kept | null; hidAt?: string; by?: string; caseId?: string };
+type Held = { words: string; wrote: string; changedAt: string; place: PostFacts; kept: Kept | null; hidAt?: string; by?: string; caseId?: string; was?: Was };
+/** When a picture or a clip came, or null when nothing says, and whether others had it when our AI looked. Its owner can take it away before it is locked. */
+type Was = { sentAt: string | null; isUp: boolean };
 /** What a row has: an answer, or what is still to be handed to the Owner, the first of it first. A row with that always waits. */
 type Scores = Said | { harm: Held[] };
 const harmOf = (scores: Scores | null | undefined): Held[] => scores && "harm" in scores ? scores.harm : [];
@@ -140,6 +142,8 @@ type Post = Written & {
   wrote: string; changedAt: Date; hiddenById: string | null; place: PostFacts; /** A label and a picture have none. */ game?: Prisma.GameGetPayload<typeof game>;
   /** When a name, a line or a link was locked, while only the Owner may decide on it. A post is asked for that itself. */
   lockedAt?: Date;
+  /** For a picture or a game's file. */
+  was?: Was;
   /** For a reply: its talk, and the reply that it is under. */
   talk?: Written & { title: string; body: string | null };
   under?: Written & { words: string } | null;
@@ -174,16 +178,20 @@ export async function labelOf(db: Tx, kind: LabelKind, id: string): Promise<Post
   return { user: page.user, wrote: hide?.kept ?? { name: page.name, line: page.oneLine, handle: page.handle }[kind], changedAt: await changedOf(db, kind, id),
     hiddenAt: hide?.at ?? null, hiddenById: hide?.decidedById ?? null, lockedAt: lock?.at, place: { game: "", address: "/@" + page.handle, answers: null } };
 }
-/** A photo or a banner, by its check. Each one that is picked has a check and a key of its own, so it never changes. */
+/**
+ * A photo or a banner, by its check. Each one that is picked has a check and a key of its own, so it never changes. One that its owner took
+ * away is gone, though its file can still be there (`dropTaken`).
+ */
 async function pictureOf(db: Tx, kind: PictureKind, id: string): Promise<Post | null> {
-  const check = await db.mediaCheck.findFirst({ where: { id, kind }, select: { key: true, state: true, at: true, decidedAt: true, decidedById: true, owner: person } });
+  const check = await db.mediaCheck.findFirst({ where: { id, kind, NOT: { state: "refused", decidedById: null } }, select: { key: true, state: true, at: true, decidedAt: true, decidedById: true, owner: person } });
   return check && { user: check.owner, wrote: check.key, changedAt: check.at, hiddenAt: check.state === "shown" ? null : check.decidedAt ?? check.at,
-    hiddenById: check.decidedById, place: { game: "", address: "", answers: null } };
+    hiddenById: check.decidedById, place: { game: "", address: "", answers: null }, was: { sentAt: check.at.toISOString(), isUp: true } };
 }
 /** A clip or a picture in a game. Nobody can change one, only put another in its place. */
 async function fileOf(db: Tx, id: string): Promise<Post | null> {
   const file = await fileById(id, db), row = file && await db.game.findUnique({ where: { id: file.gameId }, ...game });
-  return row && { user: row.maker, game: row, wrote: file.key, changedAt: new Date(0), hiddenAt: null, hiddenById: null, place: { game: row.name, address: "/g/" + row.slug, answers: null } };
+  return row && { user: row.maker, game: row, wrote: file.key, changedAt: new Date(0), hiddenAt: null, hiddenById: null, place: { game: row.name, address: "/g/" + row.slug, answers: null },
+    was: { sentAt: file.sentAt?.toISOString() ?? null, isUp: file.isUp } };
 }
 /** A post, a label, a picture or a game's file as it is now, with whoever wrote each part of what would be sent. */
 export async function postOf(db: Tx, kind: Looked, id: string): Promise<Post | null> {
@@ -243,32 +251,38 @@ async function copyFor(files: FileStore, key: string) {
   return bytes ? { bytes, contentType: servedTypeFor(key).contentType } : "unclean";
 }
 
+const mayGo = ({ hiddenAt, user }: Written, clock: Clock) => !hiddenAt && user.status === "active" && isOldEnough(user, clock);
+/** The game that something is in, as it may be sent: with this name, or with none. */
+const aboutGame = ({ ageRating, genres }: NonNullable<Post["game"]>, name: string) =>
+  ({ name, ages: ageRating ? ageRating.replace("age_", "") + " and up" : "", kinds: genres.map(genre => genre.replaceAll("_", " ")) });
+/** Somebody's words, and what goes with them (`read`). */
+function wordsOf(kind: Worded, { wrote, game: made, talk, under }: Post, clock: Clock): Thing {
+  // Nothing goes with a label, not even whose it is.
+  if (!made) return { kind, wrote };
+  const around = talk && mayGo(talk, clock) ? talk : null;
+  return { kind, wrote, game: aboutGame(made, isOldEnough(made.maker, clock) ? made.name : ""),
+    ...talk && { talk: { title: around?.title ?? "", answers: (under ? mayGo(under, clock) && under.words : around?.body) || "" } } };
+}
+
 /**
  * What to send about a post, or null when nothing may be: it is gone, hidden or empty, a person left it up, or its writer left or
  * is below the lowest age where they live. A link, a picture and what is in a game go only while their owner is an adult. A reply goes
  * without the talk's or the other reply's words when that is true of those, and a game's name stays out when its maker is too young. With
  * a clip or a picture of a game goes which kind of game it is, and not its name. `unclean` is a clip too, when not all of it is there.
  */
-export async function read(row: Row, files: FileStore, clock: Clock): Promise<{ thing: Thing; sound?: Sound | null; wrote: string; changedAt: Date; place: PostFacts } | "unclean" | null> {
+export async function read(row: Row, files: FileStore, clock: Clock): Promise<{ thing: Thing; sound?: Sound | null; wrote: string; changedAt: Date; place: PostFacts; was?: Was } | "unclean" | null> {
   const db = prisma(), post = await postOf(db, row.kind, row.thingId), adultsOnly = row.kind === "link" || isPicture(row.kind) || isFile(row.kind);
-  const mayGo = ({ hiddenAt, user }: Written) => !hiddenAt && user.status === "active" && isOldEnough(user, clock);
-  if (!post || !post.wrote.trim() || !mayGo(post) || adultsOnly && !isAdultOn(post.user.adultOn, clock) || await letStay(db, row, post.changedAt) === "now") return null;
-  const { wrote, changedAt, place, talk, under } = post, around = talk && mayGo(talk) ? talk : null;
-  const about = (name: string) => post.game && { name, ages: post.game.ageRating ? post.game.ageRating.replace("age_", "") + " and up" : "", kinds: post.game.genres.map(genre => genre.replaceAll("_", " ")) };
+  if (!post || !post.wrote.trim() || !mayGo(post, clock) || adultsOnly && !isAdultOn(post.user.adultOn, clock) || await letStay(db, row, post.changedAt) === "now") return null;
+  const { wrote, changedAt, place, was } = post, unnamed = post.game && aboutGame(post.game, "");
   if (row.kind === "clip") {
     const clip = await clipLook(files, wrote);
-    return clip ? { changedAt, wrote, place, sound: clip.sound, thing: { kind: row.kind, pictures: clip.stills, game: about("") } } : "unclean";
+    return clip ? { changedAt, wrote, place, was, sound: clip.sound, thing: { kind: row.kind, pictures: clip.stills, game: unnamed } } : "unclean";
   }
   if (isPicture(row.kind) || isFile(row.kind)) {
     const picture = await copyFor(files, wrote);
-    return picture && (picture === "unclean" ? picture : { changedAt, wrote, place, thing: { kind: row.kind, pictures: [picture], game: about("") } });
+    return picture && (picture === "unclean" ? picture : { changedAt, wrote, place, was, thing: { kind: row.kind, pictures: [picture], game: unnamed } });
   }
-  // Nothing goes with a label, not even whose it is.
-  if (!post.game) return { changedAt, wrote, place, thing: { kind: row.kind, wrote } };
-  return { changedAt, wrote, place, thing: {
-    kind: row.kind, wrote, game: about(isOldEnough(post.game.maker, clock) ? post.game.name : ""),
-    ...talk && { talk: { title: around?.title ?? "", answers: (under ? mayGo(under) && under.words : around?.body) || "" } },
-  } };
+  return { changedAt, wrote, place, thing: wordsOf(row.kind, post, clock) };
 }
 
 /** How the name of a locked copy ends. It tells which words the copy is of, even when the copy is gone. */
@@ -314,9 +328,9 @@ export async function saidBefore({ kind, thingId }: Row, { print, plain, words }
   return { leftUp, notHarm, kept: !found ? null : { said: found.kind === kind && found.thingId === thingId ? print : null, scores: found.scores as unknown as Said, aiCallId: found.aiCallId } };
 }
 
-/** An answer to act on, and the words it is about. */
-export type Answered = Prints & { changedAt: Date; wrote: string; place: PostFacts; word: Word; kept: Kept };
-const heldOf = ({ words, wrote, changedAt, place, kept }: Answered): Held => ({ words, wrote, changedAt: changedAt.toISOString(), place, kept });
+/** An answer to act on, and the words it is about. `sent` is the pictures that went with it, which no row keeps. */
+export type Answered = Prints & { changedAt: Date; wrote: string; place: PostFacts; was?: Was; sent?: Look["pictures"]; word: Word; kept: Kept };
+const heldOf = ({ words, wrote, changedAt, place, was, kept }: Answered): Held => ({ words, wrote, changedAt: changedAt.toISOString(), place, kept, was });
 /**
  * Puts possible harm to a child on the row of its post, whatever became of the post or its row since it was read. It counts as a
  * change of the row, so whoever has it by now throws away what they are at, and the post waits for another look when it says
@@ -541,10 +555,10 @@ async function holdHeld(tx: Tx, { kind, thingId }: { kind: string; thingId: stri
  * hidden first, so a store that is slow or down never leaves it up. Then the copy is made, and then the case, locked at the time of
  * that hide. The case always gets the copy, unless a case has these words of this post already. What else the post says by now stays
  * up and waits for a look of its own. When a person locked these words too, the case is the one that their line names. A picture has no
- * words, nor has what is in a game: its case takes the file itself (`lockSeen`).
+ * words, nor has what is in a game: its case takes the file itself (`lockSeen`), or what was `sent` of it.
  */
-export async function handOn({ kind, thingId, personId }: About, held: Held, files: FileStore, now: Date): Promise<void> {
-  if (isPicture(kind) || isFile(kind)) return lockSeen({ kind, thingId, personId }, held, files, now);
+export async function handOn({ kind, thingId, personId }: About, held: Held, files: FileStore, now: Date, sent: Look["pictures"] = []): Promise<void> {
+  if (isPicture(kind) || isFile(kind)) return lockSeen({ kind, thingId, personId }, held, files, now, sent);
   const about = { kind, thingId }, subject = { kind, id: thingId }, lockedKey = copyOf(about, held);
   /** Hides the post, and once there is a copy opens the case. Answers whether it did, or null when another run handed the words on meanwhile. */
   const step = (copied: boolean) => prisma().$transaction(async tx => {
@@ -576,17 +590,28 @@ export async function handOn({ kind, thingId, personId }: About, held: Held, fil
   if (!await step(true)) await dropCopies(files, [lockedKey]);
 }
 
+/** How often a file is tried whose maker takes it out and puts it back meanwhile. After that it waits for the hourly job. */
+const LOCK_TRIES = 3;
 /**
  * The same for a picture, or a clip or a picture in a game, through the lock that a person has for one. With one that was replaced, removed
- * or locked since, that does nothing: its file is gone, or the Owner has it. Only then does the harm come off the row, so a lock that fails
- * is tried again every hour. A clip can be big, so its file moves last: nobody is served it from the lock on.
+ * or thrown away since, that does nothing. Then the Owner gets a case all the same, with the file when it is still there, else what was
+ * `sent` of it, and else only who and when (`lockTaken`). So nobody makes it go unheard by taking it away in time. One that has a case
+ * needs no other. Only then does the harm come off the row, so a lock that fails is tried again every hour. A clip can be big, so its file
+ * moves last: nobody is served it from the lock on.
  */
-async function lockSeen({ kind, thingId, personId: ownerId }: About & { kind: PictureKind | FileKind }, { wrote: key, kept }: Held, files: FileStore, now: Date) {
+async function lockSeen({ kind, thingId, personId: ownerId }: About & { kind: PictureKind | FileKind }, { wrote: key, place, kept, was }: Held, files: FileStore, now: Date, sent: Look["pictures"]) {
   const by = { aiCallId: kept?.aiCallId ?? null }, clock = { epochMs: () => now.getTime() }, room = "child_safety";
-  const locked = isFile(kind) ? await lockGameFile(key, by, room, clock) : null;
-  if (!isFile(kind)) await lockPicture({ ownerId, kind, key }, by, room, files, clock);
+  const lock = async () => isFile(kind) ? lockGameFile(key, by, room, clock) : { result: await lockPicture({ ownerId, kind, key }, by, room, files, clock) };
+  const taken = { kind, key, subjectId: thingId, uploaderId: ownerId, sentAt: was?.sentAt ? new Date(was.sentAt) : null, wasUp: was?.isUp ?? true,
+    post: isFile(kind) ? place : undefined };
+  let locked = await lock();
+  for (let tries = 1; locked.result !== "done"; tries++) {
+    if (await lockTaken(taken, by, sent.map(({ bytes }) => bytes), files, clock) !== "back") break;
+    if (tries === LOCK_TRIES) throw new Error("A file that could harm a child comes and goes, and isn't locked yet");
+    locked = await lock();
+  }
   await prisma().aiLook.updateMany({ where: { kind, thingId }, data: { scores: Prisma.DbNull, ...kept, state: "done", doneAt: now, leaseUntil: null } });
-  if (locked?.result === "done") await settleCases(files, locked.caseId);
+  if ("caseId" in locked) await settleCases(files, locked.caseId);
 }
 
 /** Undoes all that its transaction did. The row still waits then, and is read again. */
@@ -638,7 +663,7 @@ export async function finish(row: Row, { files, looker }: Pick<AppRoot, "files" 
     try {
       if (needsHelp && (await looksOn(looker)).care) await askCare(prisma(), row, answer, now);
     } catch { captureException(new Error("Someone who may need help has no card yet")); }
-    return handOn(row, heldOf(answer), files, now);
+    return handOn(row, heldOf(answer), files, now, answer.sent);
   }
   try {
     await prisma().$transaction(async tx => {
@@ -678,7 +703,7 @@ export async function giveUp(row: Row, looker: Looker, now: Date): Promise<unkno
 /**
  * Has what adults put in their games wait for a look: each clip once it has its sizes, and each picture. It is done every hour, and not as
  * they are saved: our AI's word on one is advice, for whoever checks the game. Each is asked about once, as nobody can change one, and never
- * after the Owner had it.
+ * after the Owner had it, while its answer is kept.
  */
 export async function wantFiles(looker: Pick<Looker, "name">, clock: Clock): Promise<void> {
   const db = prisma(), now = new Date(clock.epochMs());
@@ -773,9 +798,10 @@ export const returnWords = (caseId: string, gone: boolean, by: Decider, { looks 
     else if (kind !== "handle") await undoHiddenPost(tx, talkOf(kind, id));
     await tell(tx, { userId: writerId, kind: "post_back", at: now });
     // A link can get another title while it is hidden, and nothing has looked at that one.
-    const look = aiCallId === null || !saysIt(post, about, looks) ? null : await tx.aiLook.findFirst({ where: { kind, thingId: id, aiCallId, state: "done" }, select: { said: true, scores: true } });
+    const look = aiCallId === null || !saysIt(post, about, looks) ? null : await tx.aiLook.findFirst({ where: { kind, thingId: id, aiCallId, state: "done" }, select: { scores: true } });
+    // Whether its writer needs help can have been asked too. The card goes by the words alone, so what staff say of it holds with that off.
     if (look?.scores) await askStaff(tx, { kind, thingId: id, personId: writerId }, post.changedAt,
-      wordWithoutChild(kind, blot(post.wrote, now), look.scores as unknown as Said), { said: look.said, aiCallId }, now);
+      wordWithoutChild(kind, blot(post.wrote, now), look.scores as unknown as Said), { said: printWith(looks)(allOf(lookAt(wordsOf(kind, post, clock), now))), aiCallId }, now);
     else await tx.aiLook.updateMany({ where: { kind, thingId: id, state: { not: "waiting" } },
       data: { state: "waiting", round: { increment: 1 }, tries: 0, dueAt: now, at: now, leaseUntil: null, doneAt: null, said: null, scores: Prisma.DbNull, aiCallId: null } });
     return back;
@@ -829,6 +855,8 @@ export const keepLock = ({ kind, thingId, version }: SeenPost, by: Decider, room
     await holdPage(tx, writer);
     const post = await holdPost(tx, kind, thingId), whose = await whoseOf(tx, kind, thingId), now = new Date(clock.epochMs());
     if (!post || !whose) return { result: "gone" };
+    // Staff see a private message once somebody reports it or our AI flags it, so nobody can lock another by its id.
+    if (kind === "message" && !whose.reporters.length && !await tx.aiFlag.count({ where: { OR: [{ kind, thingId }, { kind: "care", thingId: "message/" + thingId }] } })) return { result: "gone" };
     const press = await decided(tx, by, whose);
     if (!press) return { result: "own" };
     if (post.changedAt.toISOString() !== version) return { result: "changed" };

@@ -1,5 +1,7 @@
 import { expect, it } from "bun:test";
-import { bringBack, keepLocked, keepWords, quarantine } from "../../../src/features/childsafety/move.ts";
+import { bringBack, keepLocked, keepTaken, keepWords, quarantine } from "../../../src/features/childsafety/move.ts";
+import type { Taken } from "../../../src/features/childsafety/ports.ts";
+import { packStills, unpackStills } from "../../../src/features/childsafety/stills.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { cameraNotes, join, jpegFile, segment } from "../../support/picture-files.ts";
 
@@ -67,6 +69,36 @@ it("never writes over a file that is already there, and deletes neither when the
     expect(await both(files)).toEqual([[...other], [...plain]]);
     await expect(move(await store(null, null), place, held)).rejects.toThrow("isn't there");
   }
+});
+
+it("keeps the pictures of a clip in one file, and takes them apart again as they were", () => {
+  for (const pictures of [[plain, new Uint8Array(), other], [plain], []]) expect(unpackStills(new Uint8Array(packStills(pictures)).buffer)).toEqual(pictures);
+});
+
+it("keeps what somebody took away: its file, or what our AI was sent of it once that is gone", async () => {
+  const clip: Taken = { kind: "clip", key: "clips/one.mp4", subjectId: "one", uploaderId: "leo", sentAt: null, wasUp: true }, photo: Taken = { ...clip, kind: "photo", key: place.key };
+  const read = async (files: MemoryFileStore, key: string) => new Uint8Array(await new Response((await files.get(key))!.body).arrayBuffer());
+  const there = new MemoryFileStore();
+  await there.put(clip.key, plain);
+  expect(await keepTaken(there, clip, [other])).toBe("locked/taken/clip/one.mp4");
+  // The file itself goes when its case has the copy, as any locked file does.
+  expect([await read(there, "locked/taken/clip/one.mp4"), await read(there, clip.key)]).toEqual([plain, plain]);
+
+  for (const [taken, copy, kept] of [[clip, "locked/taken/clip/one.stills", packStills([plain, other])], [photo, "locked/taken/photo/one.jpg", plain]] as const) {
+    const files = new MemoryFileStore();
+    expect(await keepTaken(files, taken, [])).toBeNull();
+    expect(await keepTaken(files, taken, [plain, other])).toBe(copy);
+    // A run that stopped before it wrote the case leaves the copy to the next, which was sent nothing.
+    expect(await keepTaken(files, taken, [])).toBe(copy);
+    expect([files.keys(), await read(files, copy)]).toEqual([[copy], kept]);
+  }
+
+  // It goes just as it is copied.
+  const going = await store(other, null), get = going.get.bind(going);
+  going.get = async (key, range) => { await going.delete(key); return get(key, range); };
+  expect(await keepTaken(going, photo, [plain])).toBe("locked/taken/photo/one.jpg");
+  going.get = get;
+  expect([going.keys(), await read(going, "locked/taken/photo/one.jpg")]).toEqual([["locked/taken/photo/one.jpg"], plain]);
 });
 
 it("keeps what somebody wrote as it was, and says so when the copy isn't the same", async () => {
