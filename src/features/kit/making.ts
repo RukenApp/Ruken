@@ -4,6 +4,8 @@ import { codeFrom, GameError, isCode, percentOf, playersOf, text, type MakerGame
 import { achievementsFor, changingAchievements, type AchievementAnswers, type AchievementStore, type WhichAchievement } from "./repository.ts";
 
 const w = pickSellingWords("en");
+/** The most a game has at once. Retired ones don't count. */
+export const ACHIEVEMENTS_MAX = 100;
 const missing = () => new GameError(w.missing, 404);
 
 /** One line that a maker typed. Broken letters are refused, and so are control characters, except the white space among them. */
@@ -94,7 +96,10 @@ export function makingAchievements(owner: MakerGame, clock: Clock = systemClock)
       // The table keeps none without a name, and its code comes from the name.
       if (input.name === undefined) throw new GameError(w.wrong.name);
       const said = answersIn(input);
-      return save(async kept => kept.addDraft({ ...said, title: said.title!, code: await codeFor(kept, said) }));
+      return save(async kept => {
+        if (await kept.inUse() >= ACHIEVEMENTS_MAX) throw new GameError(w.achievements.full);
+        return kept.addDraft({ ...said, title: said.title!, code: await codeFor(kept, said) });
+      });
     },
     async change(which: WhichAchievement, input: Record<string, unknown>) {
       const said = answersIn(input);

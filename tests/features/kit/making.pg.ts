@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { createGames, gamesRepository, ownGameOr404, type MakerGame } from "../../../src/features/games/games.ts";
-import { listedAchievement, makingAchievements } from "../../../src/features/kit/kit.ts";
+import { ACHIEVEMENTS_MAX, listedAchievement, makingAchievements } from "../../../src/features/kit/kit.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { createUser } from "../accounts/create-user.ts";
@@ -99,6 +99,23 @@ it("gives a code to one achievement of a game, whether a draft, one that is out 
   expect((await drafts(owner)).map(({ code }) => code).sort()).toEqual(["deep-dig", "lamp-out"]);
   // Another game may use the same codes.
   expect(await (await studio()).making.add({ name: "Coin keeper" })).toMatchObject({ code: "coin-keeper" });
+}));
+
+it("holds 100 at once: live, waiting and unfinished ones count, and retired ones don't", () => inside(async () => {
+  const { owner, making } = await studio(), { id } = await accepted(owner, "coin-keeper"), full = { status: 400, message: "A game can have 100 achievements. Retired ones don't count." };
+  await accepted(owner, "first-coin", { retired: true });
+  await sent((await making.add({ name: "Deep dig", how: "Dig." })).id);
+  await database.prisma.achievementDraft.createMany({ data: Array.from({ length: ACHIEVEMENTS_MAX - 3 }, (_, n) => ({ gameId: owner.id, code: `level-${n}`, title: `Level ${n}` })) });
+  // One place is left, and their terminal and an AI tool ask for it at once.
+  const both = await Promise.allSettled([making.add({ name: "Last" }), making.add({ name: "One more" })]);
+  expect(both.flatMap(one => one.status === "rejected" ? [(one.reason as Error).message] : [])).toEqual([full.message]);
+  expect(await making.list()).toHaveLength(ACHIEVEMENTS_MAX + 1);
+  // A change takes no room, and a retired one makes some.
+  await making.change({ id }, { secret: true });
+  await expect(making.add({ name: "Too many" })).rejects.toMatchObject(full);
+  await making.retire({ id });
+  await making.add({ name: "Room again" });
+  await expect(making.add({ name: "Too many" })).rejects.toMatchObject(full);
 }));
 
 it("changes one that is out beside it, and nothing players see", () => inside(async () => {

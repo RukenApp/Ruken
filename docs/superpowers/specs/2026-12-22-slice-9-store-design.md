@@ -372,7 +372,7 @@ Not shown: `$… to you` totals (Slice 10's), and the buttons `Put things on sal
 
 ### 6.2 An achievement, and the kit page
 
-The Achievements room: `64%` or `New`, name, how to earn it, its code with Copy, and `Live`, `Waiting for a check`, `Not finished` or `Retired`. Three questions: name (with its code), how to earn it (80 letters), and whether it is a secret. One achievement: change its words, or `Retire`. No icons (owner's rule). Its code follows the rules of an extra's (section 6.1), and a retired one keeps its code. Its name comes first, because the table keeps no draft without one. Retiring is for good, so the terminal asks for its code first and the AI tool wants the code in `confirm`. It deletes a change beside it, also one that waits, which could not go out any more; a retired one can't be changed. One that is out is never deleted, and a draft is never retired.
+The Achievements room: `64%` or `New`, name, how to earn it, its code with Copy, and `Live`, `Waiting for a check`, `Not finished` or `Retired`. Three questions: name (with its code), how to earn it (80 letters), and whether it is a secret. One achievement: change its words, or `Retire`. No icons (owner's rule). Its code follows the rules of an extra's (section 6.1), and a retired one keeps its code. Its name comes first, because the table keeps no draft without one. Retiring is for good, so the terminal asks for its code first and the AI tool wants the code in `confirm`. It deletes a change beside it, also one that waits, which could not go out any more; a retired one can't be changed. One that is out is never deleted, and a draft is never retired. A game has at most 100 at once: live, waiting and unfinished ones count, a change beside one takes no more room, and retired ones don't count.
 
 `/make/[game]/kit`: the script line with Copy, then a row each for Achievements, The buy card and Events for Numbers, saying how many of each the maker has set up, as the drawn `12 set up` does. It does not say whether the game uses them: nothing records that, so the drawn "Not used yet" is left out. `Guide` opens the one line of code for it in place, with Copy. `Saves on every device` and the engine packages are not shown (section 14.2).
 
@@ -985,7 +985,7 @@ Under the overnight directive and the rule of 2026-12-17 05:42 UTC, each default
 18. **Putting an extra back needs no check.** V1 asked for one; the mockup shows none, and what goes back is what was accepted.
 19. **Every change is checked, the price too**, as `#x-one` says.
 20. **A decision on an extra works at once**, not on decision day.
-21. **Twenty extras a game; a season of at most 365 days, in Chicago time**, sold until the end of its last day.
+21. **Twenty extras and a hundred achievements a game, not counting retired ones; a season of at most 365 days, in Chicago time**, sold until the end of its last day.
 22. **`You get about` is `68% − 21¢`, rounded.** It gives all twelve drawn numbers exactly. The true fee is Coinflow's; one constant changes it.
 23. **`Most of what you pay goes to Pixel Fern` is left out.** It is false for a 99¢ extra, where the maker gets 46¢. If the owner wants the line, it can show from $1.99 up.
 24. **Buying off doesn't stop joining the free beta.** `sign_ups` does that.

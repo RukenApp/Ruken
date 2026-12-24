@@ -45,6 +45,10 @@ function achievementStore(tx: Prisma.TransactionClient, gameId: string) {
       const draft = await tx.achievementDraft.findFirst({ where: listed ? { achievementId: listed.id } : { gameId, achievementId: null, ...which }, select: drafted });
       return { listed, draft };
     },
+    /** How many players can earn or may come to earn. A change to one that is out takes no more room, and a retired one takes none. */
+    async inUse() {
+      return await tx.gameAchievement.count({ where: { gameId, retired: false } }) + await tx.achievementDraft.count({ where: { gameId, achievementId: null } });
+    },
     async addDraft(data: Partial<AchievementAnswers> & Pick<AchievementAnswers, "code" | "title"> & { achievementId?: string }) {
       return (await tx.achievementDraft.create({ data: { ...data, gameId }, select: { id: true } })).id;
     },
