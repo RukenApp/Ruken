@@ -118,6 +118,8 @@
     {@const { details, signedIn, handle } = profile}
     {@const blocked = profile.relation === "blocked"}
     {@const muted = profile.relation === "muted"}
+    {@const firstTabs = profile.sections.findIndex(section => section === "reposts" || section === "reviews")}
+    {@const fanClips = profile.privacy !== "friends" ? profile.fanClips : undefined}
     <main class="maker rk-solid" data-themed={!!profile.look} inert={!!sheet || !!list}>
       <header>
         <IconButton icon="back" label={words.common.back} onclick={() => frame?.back()} />
@@ -230,11 +232,17 @@
             {@const previous = profile.sections[index - 1]}
             {@const next = profile.sections[index + 1]}
             {#if previous !== "reposts" && previous !== "reviews"}
-              <PersonTabs {handle} name={profile.name} copy={people.page} initial={tab} {read}
-                tabs={next === "reposts" || next === "reviews" ? [section, next] : [section]} />
+              {#key index === firstTabs && !!fanClips}
+                <PersonTabs {handle} name={profile.name} copy={people.page} initial={tab} {read}
+                  fanClips={index === firstTabs ? fanClips : undefined}
+                  tabs={next === "reposts" || next === "reviews" ? [section, next] : [section]} />
+              {/key}
             {/if}
           {/if}
         {/each}
+        {#if firstTabs === -1 && fanClips}
+          <PersonTabs {handle} name={profile.name} copy={people.page} {fanClips} tabs={[]} />
+        {/if}
       {/if}
       {#if !profile.own}
         <Button variant="plain" onclick={() => sheet = signedIn ? "report" : "ask"}>

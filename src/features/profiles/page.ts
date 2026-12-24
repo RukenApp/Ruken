@@ -1,6 +1,9 @@
 import { pickProfileWords } from "../../lib/words/profiles/index.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { isAdultOn } from "../accounts/accounts.ts";
+import type { AppRoot } from "../../lib/server/root.ts";
+import { creatorStudio, fileAddress, postsOfPerson, watchedOf } from "../creators/creators.ts";
+import { apartOf } from "../people/people.ts";
 import { cleanLinkUrl, siteNameOf } from "./links.ts";
 import { bannerUrl } from "./banner.ts";
 import { ownPictures } from "./checks.ts";
@@ -9,7 +12,7 @@ import { isPhotoKey, photoUrl } from "./photo.ts";
 import { socialSiteOf } from "./social.ts";
 import { pageLook } from "./themes.ts";
 import { profileRepository } from "./repository.ts";
-import type { FollowCursor, FollowPage, FollowTab, MakerPage, PersonTab, Visitor } from "./ports.ts";
+import type { FanClips, FollowCursor, FollowPage, FollowTab, MakerPage, PersonTab, Visitor } from "./ports.ts";
 
 type Audience = NonNullable<Awaited<ReturnType<ReturnType<typeof profileRepository>["audience"]>>>;
 
@@ -36,9 +39,32 @@ export async function personItems(handle: string, viewer: Visitor, tab: PersonTa
   return userId === null ? null : rows.items(userId, viewer, tab, offset);
 }
 
+type Reader = Pick<AppRoot, "auth"> & { cookie(): string | null };
+
+/** The page has already checked friendship and blocks. Only a creator gets studio states, never the reason or their private numbers. */
+async function clipsFor(reader: Reader, userId: string, viewer: Visitor, friend: boolean, clock: Clock): Promise<FanClips | null> {
+  if (viewer?.userId === userId) {
+    const studio = await creatorStudio(reader, viewer, reader.cookie(), clock);
+    if (!studio?.clips?.some(clip => clip.state !== "draft")) return null;
+    return { own: true, canPost: !studio.tooYoung, clips: studio.clips.map(({ id, game, state, poster }) => ({
+      id, name: game.name, state, poster,
+    })) };
+  }
+  const asker = viewer && { ...viewer, apart: await apartOf(viewer.userId) };
+  const cards = await postsOfPerson(reader, asker, userId, clock);
+  const visible = cards.flatMap(({ seen, game }) =>
+    seen.kind === "clip" && seen.as === "anyone" && seen.files === "signed" && (!seen.nicknameOnly || friend)
+      ? [{ seen, name: game.name }] : []);
+  if (!visible.length) return null;
+  const watched = await watchedOf(visible.map(card => card.seen)), cookie = reader.cookie();
+  return { own: false, canPost: false, clips: visible.map(({ seen, name }) => ({
+    id: seen.post, name, state: null, poster: fileAddress(reader, seen, "poster.jpg", cookie, clock), watched: watched.get(seen.post) ?? 0,
+  })) };
+}
+
 /** `earns` is whether an achievement can be earned here. Without it "Just earned" says nothing, even to the person themselves. */
 export async function makerPage(handle: string, viewer: Visitor, clock: Clock = systemClock,
-  rows = profileRepository(clock), languages: readonly string[] = [], earns = false): Promise<MakerPage | null> {
+  rows = profileRepository(clock), languages: readonly string[] = [], earns = false, reader?: Reader): Promise<MakerPage | null> {
   const page = await rows.page(handle, viewer);
   if (!page) return null;
   const { blockedMe, blocked, muted, restricted } = await rows.relationTo(viewer?.userId ?? null, page.userId);
@@ -78,7 +104,8 @@ export async function makerPage(handle: string, viewer: Visitor, clock: Clock = 
       if (site) details.social.push({ id, title, site });
     } else details.links.push({ id, title, gameOn: kind === "game_elsewhere" ? siteNameOf(url, sites) : null });
   }
-  return { ...top, sections, details, games, ...activity.length ? { activity } : {}, ...takenDown ? { takenDown } : {} };
+  const fanClips = reader && privacy !== "friends" && relation !== "muted" && await clipsFor(reader, page.userId, viewer, relation === "friend", clock);
+  return { ...top, sections, details, games, ...activity.length ? { activity } : {}, ...takenDown ? { takenDown } : {}, ...fanClips ? { fanClips } : {} };
 }
 
 export async function outgoing(id: string, viewer: Visitor, clock: Clock = systemClock, rows = profileRepository(clock)) {

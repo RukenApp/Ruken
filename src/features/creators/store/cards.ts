@@ -4,7 +4,7 @@ import { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { ageBand } from "../../accounts/accounts.ts";
 import { gate, SINCE } from "../gates.ts";
 import { LIMITS, LIVE_FOR_MS } from "../limits.ts";
-import type { Place, PostCard, PostKind, PostState } from "../ports.ts";
+import type { Place, PostCard, PostKind, PostState, SignedPost } from "../ports.ts";
 import { canSee, factsOf, type Asker, type OpenHarm, type PostRows } from "../states.ts";
 import { STREAMS_SWITCH } from "./settings.ts";
 
@@ -15,6 +15,15 @@ import { STREAMS_SWITCH } from "./settings.ts";
 type Wanted = { posts: readonly string[] } | { games: readonly string[]; most: number } | { people: readonly string[]; since: Date; most: number } | { person: string };
 /** The newest streams of one creator that are read. They can have 20 a day. */
 const STREAMS_OF_ONE = 50;
+
+/** How often the clips on a profile were watched. Only the posts this reader can open reach the count. */
+export async function watchedOf(clips: readonly SignedPost[]): Promise<ReadonlyMap<string, number>> {
+  if (!clips.length) return new Map();
+  const days = await prisma().postDay.groupBy({
+    by: ["postId"], where: { postId: { in: clips.map(clip => clip.post) } }, _sum: { watched: true },
+  });
+  return new Map(days.map(day => [day.postId, day._sum.watched ?? 0]));
+}
 
 type Row = Pick<PostRows, "id" | "gone" | "round" | "seenAt" | "encoded" | "reported" | "switchedOff"> & Pick<PostRows["game"], "makerId" | "ageRating" | "out" | "takesPosts" | "apart"> & {
   kind: PostKind; state: PostState; shownAt: Date | null; harm: OpenHarm[];

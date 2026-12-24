@@ -33,6 +33,15 @@
   const longName = "PixelFernTheGreatGameMaker2026";
   const member: MakerPage = { ...profile, kinds: ["member"], games: [], noindex: true, name: "Fern", handle: "fern",
     details: { ...details, links: [], social: [] } };
+  // profile.html#player.creator.tclips, with Slice 7's single page.
+  const clips = ["Moss Runner", "Frog Inn", "Neon Drift", "Moss Runner"].map((name, i) => ({
+    id: ("clip" + i).padEnd(24, "x"), name, poster: i % 2 ? poster : shot, state: null, watched: [2310, 840, 1100, 310][i]!,
+  }));
+  const creator: MakerPage = { ...member, fanClips: { own: false, canPost: false, clips } };
+  const mine: MakerPage = { ...member, own: true, relation: "self", fanClips: { own: true, canPost: true, clips: [
+    { ...clips[0]!, state: "shown" }, { ...clips[1]!, state: "waiting", poster: null },
+    { ...clips[2]!, state: "checking", poster: null }, { ...clips[3]!, state: "hidden" },
+  ] } };
   function friend(long: boolean): MakerPage {
     const name = long ? "MossRunner".repeat(6) : "Moss Runner";
     return { ...member, relation: "friend", activity: [
@@ -113,3 +122,8 @@
 <Story asChild name="report mute too"><MakerPageScreen profile={member} read={empty} initial="report" phase="rest" /></Story>
 <Story asChild name="player friend"><MakerPageScreen profile={friend(false)} following read={ready} /></Story>
 <Story asChild name="player friend long"><MakerPageScreen profile={friend(true)} following read={ready} /></Story>
+<Story asChild name="fan clips"><MakerPageScreen profile={creator} read={ready} /></Story>
+<Story asChild name="fan clips own"><MakerPageScreen profile={mine} read={ready} /></Story>
+<Story asChild name="fan clips friend"><MakerPageScreen profile={{ ...creator, relation: "friend", details: null }} following read={ready} /></Story>
+<Story asChild name="fan clips only"><MakerPageScreen profile={{ ...creator, sections: [] }} /></Story>
+<Story asChild name="teen visitor"><MakerPageScreen profile={{ ...member, privacy: "friends", details: null, signedIn: false }} /></Story>
