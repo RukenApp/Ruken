@@ -1,0 +1,221 @@
+// What creators are paid: who a post brought to a game, what a studio agreed to give, whom it was paid for, what was taken back or held, and
+// questions about it. Amounts are whole cents. Migration 20261227090300_slice10a_creator_money. Prisma cannot express the CHECK rules, the
+// triggers or the partial indexes, so each model names its own, and tests/scripts/slice10a-creator-money.pg.ts tries them all.
+
+enum PoolAskState {
+  open
+  agreed
+  taken_back
+}
+
+enum PoolReply {
+  yes
+  no
+}
+
+/// `player_back` takes from the creator, because a payment was given back, and `player_again` gives it back to them. `fake` and `fake_pool`
+/// are what a hold found fake and the creator didn't get back: it went to the studio, or to the makers' pool.
+enum CreatorLineKind {
+  player_back
+  player_again
+  fake
+  fake_pool
+}
+
+/// The first post a player came to a game from, until it is too old to count or either account goes. SQL: a trigger refuses UPDATE.
+model PlayerBrought {
+  gameId       String
+  playerUserId String
+  /// Not a relation: a post's row outlives this one, and nothing should depend on that.
+  postId       String
+  at           DateTime @db.Timestamptz
+
+  game   Game @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  player User @relation(fields: [playerUserId], references: [id], onDelete: Restrict)
+
+  @@id([gameId, playerUserId])
+  @@index([playerUserId])
+  @@index([postId])
+  @@index([at])
+}
+
+/// A question to everyone who shares a studio's money: give creators this percent of what its games make, and of that, this percent for fan
+/// clips? 0 is off. Another percent is another question.
+/// SQL: CHECKs "PoolAsk_deal_check" (the percents that are drawn) and "PoolAsk_ended_check" (`endedAt` exactly once it isn't open); unique
+/// index "PoolAsk_open_key" (one open question for a studio); triggers let it change only when `state` leaves `open`, and then `endedAt`
+/// with it, and refuse DELETE and TRUNCATE.
+model PoolAsk {
+  id           String       @id @default(cuid(2))
+  studioUserId String
+  percent      Int
+  clips        Int
+  state        PoolAskState @default(open)
+  askedAt      DateTime     @db.Timestamptz
+  endedAt      DateTime?    @db.Timestamptz
+
+  studio  User         @relation(fields: [studioUserId], references: [id], onDelete: Restrict)
+  answers PoolAnswer[]
+  version PoolVersion?
+
+  @@index([studioUserId, askedAt])
+}
+
+/// One person who is asked, and what they said. SQL: CHECK "PoolAnswer_answered_check" (an answer has its time); triggers "PoolAnswer_open"
+/// and "PoolAnswer_open_change" let only the answer and its time change, and only while the question is open. Once it is agreed they stay.
+/// Once it is taken back they can only be deleted.
+model PoolAnswer {
+  askId      String
+  userId     String
+  answer     PoolReply?
+  answeredAt DateTime?  @db.Timestamptz
+
+  ask  PoolAsk @relation(fields: [askId], references: [id], onDelete: Restrict)
+  user User    @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([askId, userId])
+  @@index([userId])
+}
+
+/// What a studio gives creators from a month on. Added, never changed or deleted. SQL: CHECKs "PoolVersion_deal_check" and
+/// "PoolVersion_fromPeriod_check"; "PoolVersion_whole" checks at COMMIT that its question was agreed to, by everyone, for exactly this.
+model PoolVersion {
+  id           String   @id @default(cuid(2))
+  studioUserId String
+  fromPeriod   String
+  percent      Int
+  clips        Int
+  askId        String   @unique
+  at           DateTime @db.Timestamptz
+
+  studio User    @relation(fields: [studioUserId], references: [id], onDelete: Restrict)
+  ask    PoolAsk @relation(fields: [askId], references: [id], onDelete: Restrict)
+
+  @@index([studioUserId, fromPeriod])
+}
+
+/// A player that a creator was paid for, with their cents, which can be 0. The key makes them count once for a game, ever. Added, never
+/// changed or deleted, and never into a final month.
+/// SQL: CHECKs "PlayerCounted_people_check" (creator, player and maker are three people), "PlayerCounted_kind_check" (a short word),
+/// "PlayerCounted_period_check" and "PlayerCounted_cents_check".
+model PlayerCounted {
+  gameId        String
+  playerUserId  String
+  creatorUserId String
+  studioUserId  String
+  postId        String
+  /// `clip` or `stream`. Text, so another kind of post needs no change here.
+  kind          String
+  /// The payment that covered the day they had played long enough.
+  moneyInId     String
+  /// The month whose final paid for them.
+  period        String
+  cents         Int
+  at            DateTime @db.Timestamptz
+
+  game    Game                @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  player  User                @relation("CountedPlayer", fields: [playerUserId], references: [id], onDelete: Restrict)
+  creator User                @relation("CountedCreator", fields: [creatorUserId], references: [id], onDelete: Restrict)
+  studio  User                @relation("CountedStudio", fields: [studioUserId], references: [id], onDelete: Restrict)
+  moneyIn MoneyIn             @relation(fields: [moneyInId], references: [id], onDelete: Restrict)
+  lines   CreatorLine[]
+  holds   CreatorHoldPlayer[]
+
+  @@id([gameId, playerUserId])
+  @@index([moneyInId])
+  @@index([creatorUserId, period])
+  @@index([studioUserId, period])
+}
+
+/// What happened to a counted player's cents later. No page shows a creator the player, or which game it was. Added, never changed or
+/// deleted, and never into a final month. The unique key makes one refund or one hold count once.
+/// SQL: CHECKs "CreatorLine_period_check" and "CreatorLine_cents_check" (above zero, and the kind says which way); "CreatorLine_fits" checks
+/// that the creator, the studio and `refId` are that player's, and that all their lines together are never below zero or above their cents.
+model CreatorLine {
+  id            String          @id @default(cuid(2))
+  creatorUserId String
+  studioUserId  String
+  gameId        String
+  playerUserId  String
+  period        String
+  kind          CreatorLineKind
+  /// A `MoneyBack` for a player who turned, and a `MoneyHold` for what was fake.
+  refId         String
+  cents         Int
+  at            DateTime        @db.Timestamptz
+
+  creator User          @relation("CreatorLineCreator", fields: [creatorUserId], references: [id], onDelete: Restrict)
+  studio  User          @relation("CreatorLineStudio", fields: [studioUserId], references: [id], onDelete: Restrict)
+  counted PlayerCounted @relation(fields: [gameId, playerUserId], references: [gameId, playerUserId], onDelete: Restrict)
+
+  @@unique([kind, refId, gameId, playerUserId])
+  @@index([gameId, playerUserId])
+  @@index([creatorUserId, period])
+  @@index([studioUserId, period])
+}
+
+/// One creator's month, as they read it. It is added just before that month is final, and never after, and is never changed or deleted.
+model CreatorStatement {
+  id            String   @id @default(cuid(2))
+  creatorUserId String
+  period        String
+  document      Json
+  totalsHash    String
+  at            DateTime @db.Timestamptz
+
+  creator      User              @relation(fields: [creatorUserId], references: [id], onDelete: Restrict)
+  ledgerPeriod LedgerPeriod      @relation(fields: [period], references: [period], onDelete: Restrict)
+  questions    CreatorQuestion[]
+
+  @@unique([creatorUserId, period])
+}
+
+/// Says that a hold is about creator pay. The hold's own `studioUserId` is the creator, and this one is the studio the pay came from. Added,
+/// never changed or deleted. SQL: "CreatorHold_whole" checks at COMMIT that the hold is that creator's alone, names no game, isn't about
+/// their own studio, and is what its players add up to.
+model CreatorHold {
+  holdId       String @id
+  studioUserId String
+
+  hold    MoneyHold           @relation(fields: [holdId], references: [id], onDelete: Restrict)
+  studio  User                @relation(fields: [studioUserId], references: [id], onDelete: Restrict)
+  players CreatorHoldPlayer[]
+
+  @@index([studioUserId])
+}
+
+/// One player's part of a hold on creator pay. Added, never changed or deleted. SQL: CHECK "CreatorHoldPlayer_cents_check";
+/// "CreatorHoldPlayer_fits" checks that they were counted for that creator, studio and month, are in no other open hold, and that no more
+/// than their cents is ever found fake; "CreatorHoldPlayer_whole" is the hold's own check.
+model CreatorHoldPlayer {
+  holdId       String
+  gameId       String
+  playerUserId String
+  cents        Int
+
+  hold    CreatorHold   @relation(fields: [holdId], references: [holdId], onDelete: Restrict)
+  counted PlayerCounted @relation(fields: [gameId, playerUserId], references: [gameId, playerUserId], onDelete: Restrict)
+
+  @@id([holdId, gameId, playerUserId])
+  @@index([gameId, playerUserId])
+}
+
+/// A creator's question about one line of a final month, or about held money (`held:<hold id>`), and Ruken's one answer. It goes with the
+/// account that asked.
+/// SQL: CHECKs "CreatorQuestion_words_check" (500 and 1,000) and "CreatorQuestion_answered_check" (the three answer columns together); index
+/// "CreatorQuestion_waiting_idx" on those with no answer; trigger "CreatorQuestion_answered" lets only those three change, once.
+model CreatorQuestion {
+  id           String    @id @default(cuid(2))
+  statementId  String
+  lineKey      String
+  userId       String
+  says         String
+  askedAt      DateTime  @db.Timestamptz
+  answer       String?
+  answeredById String?
+  answeredAt   DateTime? @db.Timestamptz
+
+  statement CreatorStatement @relation(fields: [statementId], references: [id], onDelete: Restrict)
+  user      User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, askedAt])
+}

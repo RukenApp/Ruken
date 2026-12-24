@@ -189,6 +189,20 @@ model User {
   moneyHoldParts     MoneyHoldPart[]
   moneyHoldAccounts  MoneyHoldAccount[]
   moneyLeaving       MoneyLeaving?
+
+  // What creators are paid; the tables are in creator-money.prisma.
+  playersBrought     PlayerBrought[]
+  poolAsks           PoolAsk[]
+  poolAnswers        PoolAnswer[]
+  poolVersions       PoolVersion[]
+  countedAsPlayer    PlayerCounted[]    @relation("CountedPlayer")
+  countedAsCreator   PlayerCounted[]    @relation("CountedCreator")
+  countedAsStudio    PlayerCounted[]    @relation("CountedStudio")
+  creatorLines       CreatorLine[]      @relation("CreatorLineCreator")
+  studioCreatorLines CreatorLine[]      @relation("CreatorLineStudio")
+  creatorStatements  CreatorStatement[]
+  creatorHolds       CreatorHold[]
+  creatorQuestions   CreatorQuestion[]
 }
 
 model Session {
