@@ -162,6 +162,7 @@ What stays about what we decided: what we did about your account and why, and wh
 What our AI answered about your posts stays too, with a code for each post.
 If you made games: each game's name, what you wrote about it, the GitHub repository it came from, and staff notes about it. A repository's name often holds your GitHub name.
 If we closed your account for good, we also keep a scrambled copy of your phone number.
+If you asked us to tell you when Ruken opens in your country, the phone number you left stays on that list. The list has the number and the country, but not whose account it is.
 If something you put up could harm a child, we also keep what this page lists under "Harm to a child". That has your name and phone number on it.
 Twilio keeps its own records under its own rules.
 Changes

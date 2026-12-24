@@ -299,6 +299,7 @@ test("Privacy and Terms say what Ruken keeps when it acts, and what stays after 
     "what we did about your account and why, and what staff wrote about it",
     "the ones that are out stay on Ruken, and Ruken looks after them",
     "If we closed your account for good, we also keep a scrambled copy of your phone number.",
+    "the phone number you left stays on that list",
     "That has your name and phone number on it.",
   ]) await expect(article.getByText(phrase)).toBeVisible();
   await openApp(page, "/terms");

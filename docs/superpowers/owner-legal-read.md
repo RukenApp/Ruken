@@ -10,7 +10,7 @@ Written on 2026-12-23. Every change that was waiting for you is here, once. Noth
 |---|---|---|
 | 1 | Are the words below right? | Say yes, or which number to change |
 | 2 | Some people already said yes to "Shows what people like". That yes was about screens, not games. Ask them once more? | Yes. The cookie card opens for them one more time |
-| 3 | People in closed countries leave a phone number so we can text them when Ruken opens there. Nothing deletes it today. Delete it after that one text? | Yes |
+| 3 | Where Ruken isn't open yet, people can leave a phone number, so we can text them when it opens. Nothing deletes that number today, not even deleting an account. Delete it with the account, and after that one text? | Yes to both. The list doesn't say whose number it is, so deleting an account can only clear the same number as the account's. The rest go after the text, which isn't built yet |
 | 4 | After a wrong password we keep a scrambled copy of that phone number. The right password clears it. Nothing else does, not even deleting the account. Clear it after a day? | Yes |
 | 5 | A lawyer hasn't read any of this. Have one read it before the public launch? | Yes. Ask first about teens and the AI, and about Quebec |
 
@@ -39,12 +39,13 @@ The page now lists them all:
 - What we decided about the account and why, and what staff wrote about it
 - For makers: each game's name, what they wrote about it, where its files came from, and staff notes
 - A scrambled phone number, if we closed the account for good
+- The phone number they left on the "tell me when Ruken opens" list, not scrambled. This line changes if you say yes to question 3
 - The harm to a child records in 5, with name and phone number
 - **Waits:** what our AI answered about their posts
 
 It also says that reviews, answers, talks and replies go, and where they live.
 
-**Why:** The old list left out what we decided, what staff wrote, the scrambled number and the harm to a child records. It also said we keep a note of each text we send. We don't, so that is gone from the page.
+**Why:** The old list left out what we decided, what staff wrote, the two phone numbers and the harm to a child records. It also said we keep a note of each text we send. We don't, so that is gone from the page.
 
 ## 4. An AI checks posts (waits)
 
@@ -115,7 +116,7 @@ Cookies says the same about the browser and the deleting.
 | New line | Why |
 |---|---|
 | "Where you live. We keep your country, and your state or province. It tells us how old you must be to join." | We keep it, and the page didn't say so |
-| "If Ruken isn't open in your country yet. You can ask us to tell you when it opens. Then we keep your phone number and your country, to send you one text." | The same |
+| "If Ruken isn't open in your country yet. You can ask us to tell you when it opens. Then we keep your phone number and your country, to send you one text." | The same. See question 3 |
 | **Waits:** "What you buy. We keep what you bought, when, and what it cost. If you delete your account, we keep the sale without your name, so the people who made it can be paid." | It comes with the store. The day real payments start, the page must also name the payment company |
 
 ## 10. On the page already, and not read by you yet
