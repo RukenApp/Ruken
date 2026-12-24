@@ -204,7 +204,7 @@ A tick here means written and joined on one branch. **Nothing of Slice 9 is on `
 
 A tick here means built, and shut. **No money moves anywhere: nothing of Slice 10 is on `main`, and in production Coinflow's three doors are `off` in the code, so every money page there answers `404`.** What still waits:
 - **The tests:** the whole suite on the joined branch, in both browsers and at the four layouts, with axe, and then the design reviews of the new screens.
-- **The owner:** the words in `docs/superpowers/owner-money-read.md` and the questions at its end. The Privacy lines there are proposals until then, and no legal date moves before.
+- **The owner:** the first page of `docs/superpowers/owner-money-read.md`, and the questions and words behind it. The Privacy lines there are proposals until then, and no legal date moves before.
 - **Real money:** the contract with Coinflow, who files the tax forms, and a first small payout, each with the owner's own yes (section 15 of the spec).
 - **The Slice 10 end:** the fresh walk, the design round and the owner's own walk.
 

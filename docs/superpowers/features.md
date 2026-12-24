@@ -819,7 +819,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 
 ## Maker money (slice 10)
 
-All of it is built and shut. In production the three outside services are `off` in the code, so every page and command below answers `404` there, both jobs do nothing, and no row about money is written: `tests/features/money/shut.pg.ts` walks them all with production's own settings. Sharing and Bring a fan have a gate of their own each, below. Previews run on made-up money, from `scripts/seed-money.ts`.
+All of it is built and shut. In production the three outside services are `off` in the code, so every page and command that is only about money answers `404` there, both jobs do nothing, and no row about money is written. Settings, Numbers, the Store room, the Studio's home and inbox, the delete card and Privacy are live, and only their lines about pay are hidden there: `tests/features/money/shut.pg.ts` walks them all with production's own settings. Sharing and Bring a fan have a gate of their own each, below. Previews run on made-up money, from `scripts/seed-money.ts`.
 
 These have no journey on purpose, because each would change the books that every other journey reads: closing a month, holding money, a payday, a fix, answering a bank, Ruken's cash-out and the `payouts` switch. The tests in `tests/features/staff` press each of them on a database of their own.
 
@@ -831,7 +831,7 @@ These have no journey on purpose, because each would change the books that every
 
 ### B1 to B3. The rules of the money
 
-- Who may send money and who may settle it, that nothing else posts in the books, and that no outside service is reached from anywhere but its own file, each with a change that breaks it: `tests/architecture.test.ts`. Which services run where: `tests/features/money/adapters.test.ts` and `tests/lib/server/root.test.ts`.
+- Who may send money and who may settle it, that nothing else posts in the books, and that no outside service is reached from anywhere but its own file, each with a change that breaks it: `tests/architecture.test.ts`. That all three are `off` in production and throw when asked: `tests/features/money/adapters.test.ts`.
 - How a payment is split to the cent, months and days in Chicago with both clock changes, the promised percents and when they can change: `tests/features/money/sums.test.ts`, `calendar.test.ts` and `rules.test.ts` beside it.
 - How the members' pool goes by each member's own play, what fans, refunds and longer payments do to it, and a statement: `tests/features/money/month.test.ts`. Ten thousand made-up months lose no cent: `tests/features/money/made-up-months.test.ts`.
 - Whether someone can be paid, or the first reason why not: `tests/features/money/pay-state.test.ts`. Whose share counts from when: `tests/features/money/split.test.ts`.
@@ -848,7 +848,7 @@ These have no journey on purpose, because each would change the books that every
 ### H1 to H3. Paying people
 
 - The list, the second yes and Stop: `tests/features/money/payday.pg.ts`. Sending each person's once, also when two runs meet or one stops half way, and stopping by itself when something looks wrong: `tests/features/money/sending.pg.ts`.
-- What became of a payout, asked again until it is known, and the answer that two people enter when nobody can explain it: `tests/features/money/looks.pg.ts` and `looks.test.ts` beside it. A thousand random orders of crash, retry, late answer, stop, pause and hold pay nobody twice and lose nobody's money: the same file.
+- What became of a payout, asked again until it is known, and the answer that two people enter when nobody can explain it: `tests/features/money/looks.pg.ts` and `looks.test.ts` beside it. A thousand random orders of crash, retry, late answer, stop, pause and hold, and then the next month's list for the same people, lose nobody's money and send one payout only once: the same file. One that counted as lost, was paid again and arrived after all comes off what that person earns next, and is asked about for 30 days.
 
 ### J. Closing an account with money
 
