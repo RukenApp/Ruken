@@ -364,8 +364,8 @@ export async function moneyPage(userId: string, { on, open: mayAsk }: { on: bool
       }),
     };
   });
-  const asks = await asksOfHeld(userId, held, clock), own = await ownPay(userId, me, payouts, held, payday, clock);
-  const pay = { ...own, held: own.held.map(one => ({ ...one, ...asks.has(one.id) && { ask: asks.get(one.id)! } })) }, theirs = studios.flatMap(studio => studio.open).filter(one => one.final === null).map(one => one.month).sort()[0];
+  const heldAsks = await asksOfHeld(userId, held, clock), own = await ownPay(userId, me, payouts, held, payday, clock);
+  const pay = { ...own, held: own.held.map(one => ({ ...one, ...heldAsks.has(one.id) && { ask: heldAsks.get(one.id)! } })) }, theirs = studios.flatMap(studio => studio.open).filter(one => one.final === null).map(one => one.month).sort()[0];
   // A month they made nothing in is why their pay waits too.
   const late = theirs ?? (pay.state === "ready" || pay.state === "next-time" ? payday.late : null);
   return { ...page, studios, pay, under18: me.under18, paused: on && payday.paused, late: on ? late : null };
