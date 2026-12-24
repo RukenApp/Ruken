@@ -63,10 +63,10 @@ export function tickedCents<One extends Tickable & { userId: string }>(ticked: r
 }
 
 /** Someone who shares a studio's month: their percent on its statement, and what they are still owed of it, in cents. */
-export interface Sharer { percent: number; owed: number }
+export interface HoldSharer { percent: number; owed: number }
 
 /** What a hold takes from each of them: their percent of it, and never more than they are still owed. They have to come in the order of their ids, as a statement shares. */
-export function holdParts(cents: bigint, people: readonly Sharer[]): bigint[] {
+export function holdParts(cents: bigint, people: readonly HoldSharer[]): bigint[] {
   if (cents <= 0n) return people.map(() => 0n);
   const keyOf = (at: number) => String(at).padStart(6, "0"), parts = shareOut(cents, new Map(people.map(({ percent }, at) => [keyOf(at), BigInt(percent)])));
   return people.map(({ owed }, at) => least(parts.get(keyOf(at))!, BigInt(owed)));
