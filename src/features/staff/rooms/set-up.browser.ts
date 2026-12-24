@@ -1,4 +1,5 @@
 import type { MoneyDeskWords } from "../../../lib/words/moneydesk/index.ts";
+import { pickCreatorDeskWords } from "../../../lib/words/creatordesk/index.ts";
 import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import type { SwitchAsk } from "./asks.browser.ts";
 
@@ -17,7 +18,8 @@ export interface UpView { checkedAt: number; services: Record<(typeof SERVICES)[
 /** Why something is turned off. `other` is typed. */
 export const OFF_CODES = ["flood", "broken", "other"] as const;
 /** The words of every switch. Those of payouts are with the money rooms' own. */
-export const switchWords = ({ setUp }: StaffWords, { payouts }: MoneyDeskWords) => ({ ...setUp.switches, payouts });
+export const switchWords = ({ setUp, locale }: StaffWords, { payouts }: MoneyDeskWords) =>
+  ({ ...setUp.switches, payouts, live_streams: pickCreatorDeskWords(locale).switches.live_streams });
 export type SwitchKey = keyof ReturnType<typeof switchWords>;
 export interface SwitchRow { name: SwitchKey; /** Who turned it off, when and why, or null while it is on. */ off: { at: string; by: string | null; why: string } | null }
 type LookWords = StaffWords["setUp"]["looks"];

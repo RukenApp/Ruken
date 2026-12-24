@@ -89,4 +89,15 @@ test("redirects before reading cookies and sends HSTS only on public HTTPS", asy
   const moved = await handle({ event } as never);
   expect(moved.headers.get("location")).toBe(site + path);
   expect(event.request.url).toBe("http://ruken.io" + path);
+  for (const encoded of ["/%73tudio/creator/streams/back/kick", "/studio/creator/streams/fake/%73ign-in", "/studio/creator/streams/back/%zz"]) {
+    const url = new URL("http://ruken.io" + encoded + "?state=private&code=private");
+    const request = { url, locals: {}, request: new Request(url) };
+    const answer = await handle({ event: request } as never);
+    expect(answer.headers.get("location")).toBe(site + encoded);
+    expect(answer.headers.get("cache-control")).toBe("private, no-store");
+    expect(request.request.url).toBe("http://ruken.io" + encoded);
+  }
+  for (const path of ["/studio/creator", "/studio/creator/", "/studio/creator/streams"])
+    expect((await visit("http://ruken.io" + path)).headers.get("cache-control")).toBe("private, no-store");
+  expect((await visit("http://ruken.io/studio/creators")).headers.has("cache-control")).toBeFalse();
 });

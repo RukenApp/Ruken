@@ -4,7 +4,8 @@ import * as sentry from "@sentry/sveltekit";
 import { finishLink, hideSignIn, linkChannel, myChannels, signInQuery, streamsHidden, streamsOf, unlinkChannel, type Place } from "../../../src/features/creators/creators.ts";
 import { POST } from "../../../src/routes/api/creators/streams/+server.ts";
 import { DELETE } from "../../../src/routes/api/creators/streams/[place=place]/+server.ts";
-import { load as signIn } from "../../../src/routes/studio/creator/streams/fake/[page]/+page.server.ts";
+import { GET as signIn } from "../../../src/routes/studio/creator/streams/fake/[page]/+server.ts";
+import { load as streamsPage } from "../../../src/routes/studio/creator/streams/+page.server.ts";
 import { GET } from "../../../src/routes/studio/creator/streams/back/[place=place]/+server.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { creatorWorld } from "../../support/fan-clips.ts";
@@ -109,7 +110,7 @@ it("strips the request and referrer before reporting, and redirects without any 
   expect(response.status).toBe(303);
   expect(response.headers.get("location")).toBe("/studio/creator/streams?place=twitch&result=down");
   expect(response.headers.get("referrer-policy")).toBe("no-referrer");
-  expect(response.headers.get("cache-control")).toBe("no-store");
+  expect(response.headers.get("cache-control")).toBe("private, no-store");
   expect(await response.text()).toBe("");
   expect(signInQuery(event.locals).size).toBe(0);
   expect(await db.channelAsk.count()).toBe(0);
@@ -129,25 +130,63 @@ it("keeps the fake shut in production, and a preview can make the whole trip wit
   const url = new URL("/api/creators/streams", root.auth.baseURL);
   const headers = { origin: url.origin, "content-type": "application/json" };
   const start = (who: object) => POST({ url, locals: who, request: new Request(url, { method: "POST", headers, body: JSON.stringify({ place: "kick" }) }) } as never);
-  expect((await start(production)).status).toBe(404);
+  const missing = await start(production);
+  expect(missing.status).toBe(404);
+  expect(missing.headers.get("cache-control")).toBe("private, no-store");
   expect((await start({ root, viewer: { ...viewer, ageBand: "under18" } })).status).toBe(403);
   const { go } = await (await start(locals)).json() as { go: string };
   const form = async (who: object) => {
-    const event = { locals: who, url: new URL(go), request: new Request(go), params: { page: "sign-in" }, setHeaders() {} };
+    const event = { locals: who, url: new URL(go), request: new Request(go), params: { page: "sign-in" } };
     hideSignIn(event);
     return signIn(event as never);
   };
-  await expect(form(production)).rejects.toMatchObject({ status: 404 });
-  const { state, choices } = await form(locals) as { state: string; choices: { code: string }[] };
+  const closed = await form(production);
+  expect(closed.status).toBe(404);
+  expect(closed.headers.get("cache-control")).toBe("private, no-store");
+  const page = await form(locals);
+  expect(page.status).toBe(200);
+  expect(page.headers.get("cache-control")).toBe("private, no-store");
+  expect(page.headers.get("referrer-policy")).toBe("no-referrer");
+  expect(page.headers.get("content-security-policy")).toBe("default-src 'none'; style-src 'unsafe-inline'; form-action 'self'");
+  const html = await page.text();
+  expect(html).not.toMatch(/<script|\binert\b/i);
+  expect(html).toContain('action="/studio/creator/streams/back/kick"');
+  const state = /name="state" value="([^"]+)"/.exec(html)![1]!, code = /name="code" value="([^"]+)"/.exec(html)![1]!;
   const callback = new URL("/studio/creator/streams/back/kick", root.auth.baseURL);
-  callback.search = new URLSearchParams({ state, code: choices[0]!.code }).toString();
+  callback.search = new URLSearchParams({ state, code }).toString();
   const event = { locals, url: callback, request: new Request(callback), params: { place: "kick" } };
   hideSignIn(event);
+  const shut = await GET({ ...event, locals: production } as never);
+  expect(shut.status).toBe(404);
+  expect(shut.headers.get("cache-control")).toBe("private, no-store");
   expect((await GET(event as never)).headers.get("location")).toBe("/studio/creator/streams?place=kick&result=linked");
   expect(await myChannels(viewer.userId)).toEqual({ twitch: null, kick: { name: "rosa", gone: false } });
+  const rival = { viewer: other, root };
+  const trip = new URL((await (await start(rival)).json() as { go: string }).go);
+  const back = new URL(callback);
+  back.search = new URLSearchParams({ state: trip.searchParams.get("state")!, code: "rosa." + trip.searchParams.get("challenge") }).toString();
+  const taken = { ...event, locals: rival, url: back, request: new Request(back) };
+  hideSignIn(taken);
+  expect((await GET(taken as never)).headers.get("location")).toBe("/studio/creator/streams?place=kick&result=kept");
   const remove = () => DELETE({ url, locals: production, params: { place: "kick" }, request: new Request(url, { method: "DELETE", headers }) } as never);
   expect((await remove()).status).toBe(204);
   expect((await remove()).status).toBe(404);
+});
+
+it("the streams page asks the gate first, never caches and only accepts known results for real places", async () => {
+  const load = async (query: string, production = false) => {
+    const url = new URL("/studio/creator/streams?" + query, root.auth.baseURL);
+    const headers = new Headers(), locals = { root: { auth: { ...root.auth, production } }, viewer: other };
+    const result = await streamsPage({ locals, url, request: new Request(url), setHeaders(values: Record<string, string>) {
+      for (const [name, value] of Object.entries(values)) headers.set(name, value);
+    } } as never);
+    expect(headers.get("cache-control")).toBe("private, no-store");
+    return result;
+  };
+  await expect(load("", true)).rejects.toMatchObject({ status: 404 });
+  expect(await load("place=twitch&result=down")).toMatchObject({ answer: { place: "twitch", result: "down" } });
+  for (const query of ["place=unknown&result=down", "place=twitch&result=linked", "place=kick&result=taken", "place=kick&result=__proto__"])
+    expect(await load(query)).toMatchObject({ answer: null });
 });
 
 it("ends live, keeps a lock and its stop, and only the same member can link the retained channel again", async () => {

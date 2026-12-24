@@ -30,6 +30,14 @@ export function createAttention(): { look(now: Look): void; report(): boolean; t
   };
 }
 
+/** Only a committed beat redirects. A failure at the next address says nothing about the play session. */
+export function beatResult(response: Pick<Response, "redirected" | "status"> | null) {
+  return {
+    stopped: !response?.redirected && (response?.status === 404 || response?.status === 410),
+    taken: !!response && (response.redirected || response.status === 204),
+  };
+}
+
 // The screen samples once a second and on visibility/pause changes. Keep sampling
 // during a send so a pause while the request is in flight belongs to the next beat.
 export function createBeatReporter(startedMs: number, send: (attentive: boolean) => Promise<boolean>) {

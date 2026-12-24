@@ -459,7 +459,23 @@ it("imports UI components directly, never through the folder or index", () => {
 it("checks address shapes before queries and requires a strict Origin check on each browser API mutation", () => {
   // sendBeacon authenticates a beat only with the play token in its body.
   const beat = "src/routes/api/play/beat/+server.ts";
-  expect(readFileSync(beat, "utf8")).not.toMatch(/\b(locals|cookies)\b/);
+  // Only the optional stream follow-up may read the viewer, inside the same-origin branch.
+  function safeBeat(source: string) {
+    const file = parse(beat, source);
+    function unsafe(node: ts.Node): boolean {
+      if (ts.isIfStatement(node) && node.expression.getText(file) === 'request.headers.get("origin") === url.origin')
+        return !!node.elseStatement && unsafe(node.elseStatement);
+      if (ts.isIdentifier(node) || ts.isStringLiteralLike(node)) return node.text === "locals";
+      return !!ts.forEachChild(node, unsafe);
+    }
+    return !/\bcookies\b/.test(source) && !unsafe(file);
+  }
+  expect(safeBeat(readFileSync(beat, "utf8"))).toBe(true);
+  const same = 'if (request.headers.get("origin") === url.origin)';
+  expect(safeBeat(`${same} use(event.locals);`)).toBe(true);
+  for (const bad of [`${same} use(event.cookies);`, `${same} ok(); else use(event.locals);`,
+    `${same} ok(); use(event["locals"]);`, 'if (request.headers.get("origin")) use(event.locals);',
+    `const { locals } = event; ${same} ok();`]) expect(safeBeat(bad), bad).toBe(false);
   const handler = /^(GET|HEAD|OPTIONS|POST|PUT|PATCH|DELETE|fallback)$/;
   const mutation = /^(POST|PUT|PATCH|DELETE|fallback)$/;
   function hasCallAwaitOrNew(node: ts.Node): boolean {
@@ -1197,6 +1213,9 @@ describe("the store, the kit, the money and creators", () => {
       [creators + "store/encoding.ts toMake"]: "sent rounds that still need sizes, for the hourly job",
       [creators + "store/encoding.ts releaseRebuilt"]: "release playback after the sizes commit unless another lock won",
       [creators + "store/encoding.ts recordEncoding"]: "hold the post to record its sizes or tell its creator of a failure",
+      [creators + "store/on-air.ts eligible"]: "check for harm reports on all of the player's streams before posting",
+      [creators + "store/on-air.ts current"]: "hold a channel's live post before ending or refreshing it",
+      [creators + "store/on-air.ts show"]: "count this person's posts today at this place before adding one",
       [creators + "store/channels.ts unlink"]: "end the creator's own live stream and remember an unlink beside a lock, without returning a post",
       [posts + " countsOf"]: "how many clips there are, for the limits", [posts + " addDraft"]: "a creator's own empty draft, given back instead of a second", [posts + " holdOwn"]: "a creator's own clip, by their id, for what they do with it",
       [posts + " takesFile"]: "an upload, of the person's own post, which answers a number and nothing of the post",
@@ -1276,6 +1295,7 @@ describe("the store, the kit, the money and creators", () => {
     /** Pages that are there without creators, each with the test that shuts its part while the gate is. A unit that adds a part adds its page. */
     const WITHOUT_THEM: Record<string, string> = {
       "src/routes/studio/+page.server.ts": "tests/features/creators/own.pg.ts",
+      "src/routes/api/play/beat/+server.ts": "tests/features/creators/on-air.pg.ts",
       "src/routes/play/[slug]/+page.server.ts": "tests/features/creators/brought.pg.ts", "src/routes/join/+layout.server.ts": "tests/features/creators/brought.pg.ts",
     };
 

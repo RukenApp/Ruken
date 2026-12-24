@@ -81,7 +81,7 @@ beforeEach(async () => {
 });
 
 it("has every switch on until someone turns it off, and says who did, when and why", async () => {
-  expect((await room()).switches).toEqual((["sign_ups", "buying", "payouts", "new_games", "ai_game_check", "ai_send_back", "ai_auto_hide"] as const).map(name => ({ name, off: null })));
+  expect((await room()).switches).toEqual((["sign_ups", "buying", "payouts", "new_games", "ai_game_check", "ai_send_back", "ai_auto_hide", "live_streams"] as const).map(name => ({ name, off: null })));
   for (const [name, body, why] of [["ai_send_back", { off: true, reason: "broken" }, "Something is broken"], ["ai_auto_hide", { off: true, reason: "other", why: " It hid a joke. " }, "It hid a joke."]] as const) {
     const { switches } = await (await press(name, body)).json() as SetUpView;
     expect(switches.find(one => one.name === name)!.off).toEqual({ at: expect.any(String), by: "lead", why });
@@ -373,6 +373,19 @@ it("keeps payouts off when whoever asked for them was paused since, and joining 
   await db.staffMember.update({ where: { userId: "job-lead" }, data: { pausedAt: null } });
   expect((await answer(paying, { do: "yes" }, "owner")).status).toBe(409);
   expect([(await answer(await asks("payouts"), { do: "yes" }, "owner")).status, await off()]).toEqual([200, []]);
+});
+
+it("one staff member can stop and restore streams, but the room and the command both wait for the streams gate", async () => {
+  const name = "live_streams";
+  expect((await press(name, { off: true, reason: "broken" })).status).toBe(200);
+  expect((await room()).switches.find(row => row.name === name)?.off?.by).toBe("lead");
+  expect((await press(name, { off: false })).status).toBe(200);
+  expect((await room()).switches.find(row => row.name === name)?.off).toBeNull();
+  root.auth.production = true;
+  try {
+    expect((await room()).switches.some(row => row.name === name)).toBe(false);
+    expect((await press(name, { off: true, reason: "broken" })).status).toBe(404);
+  } finally { root.auth.production = false; }
 });
 
 it("has no switch for payouts where nobody can be paid, and nobody asks for it there", async () => {

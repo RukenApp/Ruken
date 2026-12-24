@@ -17,6 +17,7 @@
 <Story asChild name="stopped"><StreamsPage {...page} channels={one} stopped /></Story>
 <Story asChild name="gone"><StreamsPage {...page} channels={{ ...empty, kick: { name: "leo", gone: true } }} /></Story>
 <Story asChild name="under 18"><StreamsPage {...page} adult={false} /></Story>
+<Story asChild name="under 18 with streams off"><StreamsPage {...page} adult={false} stopped /></Story>
 <Story asChild name="taken or retained"><StreamsPage {...page} answer={{ place: "twitch", result: "kept" }} /></Story>
 <Story asChild name="refused"><StreamsPage {...page} answer={{ place: "kick", result: "said-no" }} /></Story>
 <Story asChild name="expired"><StreamsPage {...page} answer={{ place: "kick", result: "stale" }} /></Story>

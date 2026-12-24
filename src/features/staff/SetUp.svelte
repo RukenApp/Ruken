@@ -43,6 +43,7 @@
   /** What doesn't answer comes first. */
   const parts = $derived([...SERVICES].sort((a, b) => Number(now.up.services[b] === "down") - Number(now.up.services[a] === "down")));
   const SEES: Partial<Record<SwitchKey, string>> = $derived({ sign_ups: w.theySee.sign_ups(closed.signUps),
+    live_streams: named.live_streams.theySee,
     // Where nobody takes payments, nobody sees a store.
     ...now.sells && { buying: w.theySee.buying(closed.buying) }, payouts: desk.payouts.theySee(closed.payouts), new_games: w.theySee.new_games(closed.newGames) });
 

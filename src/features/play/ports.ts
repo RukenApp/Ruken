@@ -66,7 +66,7 @@ export interface PlayRepository {
     tokenHash: string; startedAt: Date; gameId: string; userId: string | null; basis: PlayBasis;
   } | null>;
   /** `over` when the player was suspended after the session began. */
-  appendBeat(row: { sessionId: string; receivedAt: Date; attentive: boolean }, minimumGapMs: number): Promise<"recorded" | "too_soon" | "over">;
+  appendBeat(row: { sessionId: string; receivedAt: Date; attentive: boolean }, minimumGapMs: number): Promise<"recorded" | "follow" | "too_soon" | "over">;
   reportBroken(viewer: Pick<PlayViewer, "userId" | "ageBand">, gameId: string, now: Date): Promise<boolean>;
 }
 

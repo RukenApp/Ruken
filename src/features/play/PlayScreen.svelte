@@ -4,7 +4,7 @@
   import { PAD_MENU } from "../../lib/pad/pad-focus.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
   import { createAsks } from "./asks.ts";
-  import { createBeatReporter } from "./attention.ts";
+  import { beatResult, createBeatReporter } from "./attention.ts";
   import { FIRST_PLACE, type TabPlace } from "./menu-tab.ts";
   import type { GameNote, GamePreview, MakeReporter, OwnedExtra, PlayFrom, PlayStore } from "./ports.ts";
   import EdgeTab from "./EdgeTab.svelte";
@@ -265,8 +265,9 @@
         method: "POST", keepalive: true, headers: { "content-type": "application/json" },
         body: JSON.stringify({ session: session.id, token: session.token, attentive }),
       }).catch(() => null);
-      stopped = response?.status === 404 || response?.status === 410;
-      return response?.status === 204;
+      const result = beatResult(response);
+      stopped = result.stopped;
+      return result.taken;
     });
     look = () => {
       if (stopped) return;

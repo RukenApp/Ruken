@@ -38,6 +38,10 @@
     return result === "linked" ? w.linked(places[place]) : w.wrong[result === "said-no" ? "said_no" : result](places[place]);
   }
   let message = $state(untrack(returned)), wrong = $state(untrack(() => answer?.result !== "linked"));
+  const showStop = $derived(stopped && (adult || !!mine.twitch || !!mine.kick));
+  let problem = $state(untrack(() => answer?.result === "kept" ? "taken" : answer?.result === "down" ? "down" : ""));
+  const channel = $derived(waiting ? "asking" : message && wrong && problem ? problem : showStop ? "stopped"
+    : mine.twitch || mine.kick ? "linked" : "none");
 
   function cancel() {
     pending?.abort();
@@ -51,6 +55,7 @@
   async function link(place: Place) {
     if (waiting || busy || !adult || sample) return;
     message = "";
+    problem = "";
     waiting = place;
     void giveLostFocus(() => notice);
     const request = new AbortController();
@@ -65,6 +70,7 @@
         return;
       }
       message = body.problem === "age" ? w.young : body.problem === "down" ? w.wrong.down(places[place]) : w.wrong.failed(places[place]);
+      if (body.problem === "down") problem = "down";
     } catch {
       if (pending !== request) return;
       message = w.wrong.failed(places[place]);
@@ -105,7 +111,7 @@
   }
 </script>
 
-<section class="rk-solid" data-state={confirm ? "confirm" : waiting ? "waiting" : !adult ? "young" : message && wrong ? "failed" : "ready"}>
+<section class="rk-solid" data-channel={channel} data-state={confirm ? "confirm" : waiting ? "waiting" : !adult ? "young" : message && wrong ? "failed" : "ready"}>
   <header><IconButton icon="back" label={home.back} onclick={() => visit("/studio/creator")} />{home.title}</header>
   <h1 bind:this={heading} tabindex="-1">{w.title}</h1>
   {#if adult}
@@ -114,7 +120,7 @@
   {:else}
     <p>{w.young}</p>
   {/if}
-  {#if stopped}<p class="note">{w.off}</p>{/if}
+  {#if showStop}<p class="note">{w.off}</p>{/if}
   {#if waiting}
     <p class="note" role="status" tabindex="-1" bind:this={notice}><Spinner />{w.asking(places[waiting])}</p>
     <Button variant="plain" onclick={cancel}>{w.cancel}</Button>
@@ -136,7 +142,7 @@
       {@const name = places[place]}
       {@const one = mine[place]}
       {#if one}
-        <div class="row" data-place={place} data-state="linked">
+        <div class="row" data-place={place} data-channel={stopped ? "stopped" : "linked"}>
           <span class="pill">{name}</span>
           <span><bdi>{one.name}</bdi><small>{one.gone ? w.gone(name) : stopped ? w.is.stopped : w.is.linked}</small></span>
           {#if !one.gone}<Icon name="check" />{/if}

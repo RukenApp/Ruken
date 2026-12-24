@@ -200,17 +200,17 @@ it("reads the maker's Playing now with the game, and only while it is open", asy
     const games = await repo.liveGames(), one = await repo.liveGameBySlug(game.slug);
     expect(statements).toBe(2);
     expect(one?.pulse).toBe(games.find(row => row.id === game.id)!.pulse!);
-    return [one?.pulse, games.filter(row => row.pulse).length];
+    return [one?.pulse, games.filter(row => row.pulse).map(row => row.id).sort()];
   };
   await request(async () => {
-    expect(await pulse(true)).toEqual([false, 0]);
+    expect(await pulse(true)).toEqual([false, ["seed-money-lantern"]]);
     await db.query(`INSERT INTO "GamePulse" ("gameId", at) VALUES ($1, now())`, [game.id]);
     try {
-      expect(await pulse(true)).toEqual([true, 1]);
-      expect(await pulse(false)).toEqual([false, 0]);
+      expect(await pulse(true)).toEqual([true, [game.id, "seed-money-lantern"].sort()]);
+      expect(await pulse(false)).toEqual([false, []]);
       expect((await feedRepository().liveGameBySlug(game.slug))?.pulse).toBe(false);
     } finally { await db.query(`DELETE FROM "GamePulse" WHERE "gameId" = $1`, [game.id]); }
-    expect(await pulse(true)).toEqual([false, 0]);
+    expect(await pulse(true)).toEqual([false, ["seed-money-lantern"]]);
   });
 });
 

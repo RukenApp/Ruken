@@ -31,7 +31,11 @@ test("before leaving, the permission is visible and a young member gets no link 
   await open(page, "under 18");
   await expect(page.getByText("You can link a stream when you're 18.")).toBeVisible();
   await expect(page.getByRole("button", { name: /Link (Twitch|Kick)/ })).toHaveCount(0);
+  await open(page, "under 18 with streams off");
+  await expect(page.locator("section[data-channel]")).toHaveAttribute("data-channel", "none");
+  await expect(page.getByText("Your streams don't show on Ruken right now.")).toHaveCount(0);
   await open(page, "taken or retained");
+  await expect(page.locator("section[data-channel]")).toHaveAttribute("data-channel", "taken");
   await expect(page.getByRole("alert")).toHaveText("You can't link that Twitch right now.");
 });
 

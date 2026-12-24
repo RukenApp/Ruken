@@ -31,6 +31,12 @@ type Poster = Pick<Viewer, "userId" | "ageBand"> & { young: boolean };
 const OPEN: readonly PostState[] = ["draft", "sent_back", "failed"];
 
 type Row = Omit<PostRows, "creator" | "game"> & PostRows["game"] & { creatorId: string; adultOn: Date | null; here: boolean; stopped: boolean };
+/** Both showing and starting a post apply the same rule about a reporter's last answer and repeats. */
+export const openHarmOn = (ids: Prisma.Sql) => Prisma.sql`coalesce((SELECT json_agg(json_build_object(
+    'last', (SELECT b."closedAs" FROM "CreatorReport" b WHERE b."userId" = r."userId" AND b.reason = 'child' AND b."closedAs" <> 'gone'
+      ORDER BY b."closedAt" DESC, b."id" DESC LIMIT 1),
+    'again', EXISTS (SELECT 1 FROM "CreatorReport" b WHERE b."postId" = r."postId" AND b.reason = 'child' AND b."closedAs" <> 'gone')))
+  FROM "CreatorReport" r WHERE r.reason = 'child' AND r."closedAt" IS NULL AND r."postId" = ANY(${ids})), '[]')`;
 /**
  * These posts as whoever asks may see them. One that isn't in the answer isn't there for them. All that says so is read here, in one question, for
  * clips and streams alike, as a clip that plays longer than its address is good asks it for each piece.
@@ -52,12 +58,8 @@ export async function seenPosts(root: Parameters<typeof factsOf>[0], asker: Aske
       -- Only staff see a post for this, so it is asked for them alone.
       ${asker === "reports"}::boolean AND EXISTS (SELECT 1 FROM "CreatorReport" r WHERE r."postId" = p.id) AS reported,
       -- One about any stream of theirs hides them all.
-      coalesce((SELECT json_agg(json_build_object(
-          'last', (SELECT b."closedAs" FROM "CreatorReport" b WHERE b."userId" = r."userId" AND b.reason = 'child' AND b."closedAs" <> 'gone'
-            ORDER BY b."closedAt" DESC LIMIT 1),
-          'again', EXISTS (SELECT 1 FROM "CreatorReport" b WHERE b."postId" = r."postId" AND b.reason = 'child' AND b."closedAs" <> 'gone')))
-        FROM "CreatorReport" r WHERE r.reason = 'child' AND r."closedAt" IS NULL AND r."postId" = ANY(CASE WHEN p.kind = 'stream'
-          THEN ARRAY(SELECT o.id FROM "CreatorPost" o WHERE o."creatorUserId" = p."creatorUserId" AND o.kind = 'stream') ELSE ARRAY[p.id] END)), '[]') AS harm
+      ${openHarmOn(Prisma.sql`CASE WHEN p.kind = 'stream'
+          THEN ARRAY(SELECT o.id FROM "CreatorPost" o WHERE o."creatorUserId" = p."creatorUserId" AND o.kind = 'stream') ELSE ARRAY[p.id] END`)} AS harm
     FROM "CreatorPost" p JOIN "User" u ON u.id = p."creatorUserId" JOIN "Game" g ON g.id = p."gameId"
       LEFT JOIN "FanClip" c ON c."postId" = p.id LEFT JOIN "LiveStream" l ON l."postId" = p.id
     WHERE p.id = ANY(${[...ids]}::text[])`);

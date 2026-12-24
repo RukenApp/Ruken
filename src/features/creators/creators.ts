@@ -17,6 +17,7 @@ export { hideSignIn, signInPath, signInQuery } from "./sign-in.ts";
 export * from "./states.ts";
 export { closeCreator } from "./store/leaving.ts";
 export { tellCreator } from "./store/notices.ts";
+export { onAirAtBeat } from "./store/on-air.ts";
 export { myChannels, streamsHidden } from "./store/channels.ts";
 export { fromLock, postForCase, seenPosts, toLock, type LockPost, type RestOfLook } from "./store/posts.ts";
 export { sweepCreators } from "./sweep.ts";

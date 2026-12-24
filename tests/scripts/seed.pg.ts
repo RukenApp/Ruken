@@ -15,8 +15,11 @@ import { verifyPassword } from "better-auth/crypto";
 import {
   CLIPS, HELD_CLIP, FIXTURE_PASSWORD, CODE_APP_SECRET, seed, uploadSamples, PHOTO, GAMES, STUDIO_GAMES, STAFF,
   STAFF_PEOPLE, MOD_PEOPLE, CASE_PEOPLE, WEEK_PERSON, MAKERS, MEMBERS, MONEY_GAMES, MONEY_PEOPLE, MONEY_PLAYERS, STORE_GAMES, STORE_PEOPLE,
-  STORE_PLAYERS, TEST_EMAIL_DOMAIN,
+  STORE_PLAYERS, TEST_EMAIL_DOMAIN, CREATOR_PEOPLE,
 } from "../../scripts/seed-preview.ts";
+import { FAN_CLIPS, unchangedClips } from "../../scripts/seed-creators.ts";
+import { match } from "../../src/params/id.ts";
+import { fakeStreams } from "../../src/features/creators/fake-streams.ts";
 import { MONEY_DISPUTE, MONEY_LOGINS, moneyId } from "../../scripts/seed-money.ts";
 import { takingsOf } from "../../src/features/money/adapters.ts";
 import { toMonth } from "../../src/features/money/calendar.ts";
@@ -59,6 +62,8 @@ const MONEY_TABLES = [
 // The tables the seed writes, and the test-data mark each row carries.
 const TABLES = [
   ...STORE_TABLES, ...MONEY_TABLES,
+  "CreatorPost", "FanClip", "FanClipSent", "CreatorNotice", "CreatorMark", "FanClipsOff", "GamePulse",
+  "CreatorChannel", "LiveStream", "StreamsStopped",
   "PersonLimit", "FriendSettings", "PageExtra", "PlayerAchievement",
   "PlayPass", "PlaySession", "PlayBeat", "MakerFollow", "GameMark", "FeedTaste", "Wishlist", "GameSend",
   "GameFollow", "YourTurnRemoval", "PlayerReview", "ReviewVote", "ReviewAnswer", "ReviewReport",
@@ -106,6 +111,8 @@ const run = (command: string, args: string[]) => {
 const snapshot = async (client = db) => {
   const shot: Record<string, string[]> = {};
   const keys: Partial<Record<typeof TABLES[number], string[]>> = {
+    FanClip: ["postId"], FanClipSent: ["postId", "round"], CreatorMark: ["userId", "postId", "kind"],
+    FanClipsOff: ["gameId"], GamePulse: ["gameId"], LiveStream: ["postId"], StreamsStopped: ["postId", "at"],
     PersonLimit: ["userId", "otherId", "kind"], FriendSettings: ["userId"], PageExtra: ["pageId"],
     InboxState: ["userId"], UpdateTell: ["updateId"],
     GamePullScan: ["pullId"], YourTurnRemoval: ["userId", "gameId"],
@@ -206,7 +213,7 @@ describe("the preview seed, on Postgres", () => {
       { handle: "ruken", listed: false, photoKey: null },
       ...Array.from({ length: 23 }, (_, i) => ({ handle: "seed-fan-" + i, listed: true, photoKey: null }))
         .sort((a, b) => a.handle.localeCompare(b.handle)),
-      ...MOD_PEOPLE.map(({ handle, listed }) => ({ handle, listed, photoKey: null })).sort((a, b) => a.handle.localeCompare(b.handle)),
+      ...[...MOD_PEOPLE, ...CREATOR_PEOPLE].map(({ handle, listed }) => ({ handle, listed, photoKey: null })).sort((a, b) => a.handle.localeCompare(b.handle)),
       ...[...MONEY_PEOPLE, ...MONEY_PLAYERS].map(({ handle, listed }) => ({ handle, listed, photoKey: null })).sort((a, b) => a.handle.localeCompare(b.handle)),
       { handle: "test-moss", listed: false, photoKey: null },
       { handle: "test-pixel", listed: true, photoKey: PHOTO },
@@ -219,7 +226,7 @@ describe("the preview seed, on Postgres", () => {
       "adultOn"::text, "ageVerifiedAt", "ageCheckTier", a."providerId", a."accountId", a.password, p.handle
       FROM "User" u JOIN "Account" a ON a."userId"=u.id JOIN "MakerPage" p ON p."userId"=u.id`)).rows;
     const eight = [...MEMBERS.slice(0, 3), ...MAKERS, STAFF, ...MEMBERS.slice(3)];
-    const added = [...STAFF_PEOPLE, ...MOD_PEOPLE, WEEK_PERSON, ...STORE_PEOPLE, ...MONEY_PEOPLE.slice(0, MONEY_LOGINS)];
+    const added = [...STAFF_PEOPLE, ...MOD_PEOPLE, WEEK_PERSON, ...STORE_PEOPLE, ...MONEY_PEOPLE.slice(0, MONEY_LOGINS), ...CREATOR_PEOPLE];
     expect(eight).toHaveLength(8);
     expect(accounts).toHaveLength(eight.length + added.length);
     for (const [index, person] of [...eight, ...added].entries()) {
@@ -763,12 +770,74 @@ describe("the preview seed, on Postgres", () => {
     }]);
   });
 
+  it("has two adult creators, one aged 15 and all eight clip states outside a lock", async () => {
+    const people = CREATOR_PEOPLE.map(person => person.id);
+    expect((await db.query(`SELECT "adultOn"::text AS day FROM "User" WHERE id = ANY($1) ORDER BY 1`, [people])).rows)
+      .toEqual([{ day: "2000-01-01" }, { day: "2000-01-01" }, { day: "2029-10-01" }]);
+    const clips = (await db.query(`SELECT p.*, c.*, s.at AS sent FROM "CreatorPost" p JOIN "FanClip" c ON c."postId"=p.id
+      LEFT JOIN "FanClipSent" s ON s."postId"=p.id AND s.round=c.round WHERE p.kind='clip' ORDER BY p.state::text`)).rows;
+    expect(clips.map(row => row.state)).toEqual(["deleted", "draft", "failed", "making", "sent_back", "shown", "taken_down", "waiting"]);
+    expect(new Set(clips.map(row => row.creatorUserId))).toEqual(new Set(people));
+    const uploads = new Map<string, Buffer>();
+    await uploadSamples(async (_, key, file) => { if (key.startsWith("fan/")) uploads.set(key, readFileSync(file)); });
+    for (const clip of clips) {
+      const root = `fan/${clip.id}/${clip.round}/`;
+      expect(clip.gameId).toBe("seed-money-lantern");
+      expect(clip.round).toBe(clip.state === "deleted" ? 0 : 1);
+      expect(clip.sent).toEqual(clip.sentAt);
+      expect(Boolean(clip.sentAt)).toBe(!["draft", "deleted"].includes(clip.state));
+      if (clip.round) expect(uploads.get(root + "original.mp4")?.length).toBe(clip.bytes);
+      const facts = uploads.get(root + "mp4/original/facts.json");
+      expect(Boolean(facts)).toBe(Boolean(clip.encodedAt));
+      if (facts) {
+        const { width, height, durationMs, sizes } = clip;
+        expect(JSON.parse(facts.toString())).toMatchObject({ width, height, durationMs, sizes });
+      }
+    }
+    expect((await db.query(`SELECT m.kind::text FROM "CreatorMark" m JOIN "CreatorPost" p ON p.id=m."postId"
+      WHERE p.state='shown' AND m."userId" <> p."creatorUserId" ORDER BY 1`)).rows)
+      .toEqual([{ kind: "like" }, { kind: "repost" }, { kind: "save" }]);
+    expect((await db.query('SELECT "gameId" FROM "FanClipsOff"')).rows).toEqual([{ gameId: "seed-money-comet" }]);
+    expect((await db.query('SELECT "gameId" FROM "GamePulse"')).rows).toEqual([{ gameId: "seed-money-lantern" }]);
+  });
+
+  it("leaves both channels linked and offline, with one stop and no live post", async () => {
+    const streams = (await db.query(`SELECT p.id, p.state, c.id AS channel, c.place, c."placeUserId", t.at IS NOT NULL AS stopped
+      FROM "CreatorChannel" c JOIN "LiveStream" s ON s."channelId"=c.id JOIN "CreatorPost" p ON p.id=s."postId"
+      LEFT JOIN "StreamsStopped" t ON t."postId"=p.id AND t."endedAt" IS NULL
+      WHERE c."unlinkedAt" IS NULL AND s."endedAt" IS NOT NULL AND s.title IS NULL AND s.watching IS NULL ORDER BY c.place`)).rows;
+    expect(streams.map(row => [row.place, row.state, row.stopped])).toEqual([["kick", "taken_down", true], ["twitch", "ended", false]]);
+    expect((await db.query(`SELECT id FROM "CreatorPost" WHERE state IN ('live','locked')`)).rows).toEqual([]);
+    for (const row of streams) {
+      expect(match(row.id) && match(row.channel)).toBe(true);
+      const fake = fakeStreams(row.place, "https://example.test", at("2027-02-01T12:00:00Z"));
+      expect((await fake.live([row.placeUserId])).get(row.placeUserId)).toBe("not-live");
+    }
+  });
+
   it("preserves every row including updatedAt when it runs again", async () => {
     run("pnpm", ["seed:preview"]);
     const second = await snapshot();
     expect(second).toEqual(first);
     for (const table of TABLES) expect(second[table]!.length).toBeGreaterThan(0);
   }, 60_000);
+
+  it("leaves a deleted draft, a removed mark and a changed switch alone on a shared preview", () => inOwn(async prisma => {
+    await seed(prisma);
+    const draft = FAN_CLIPS.find(clip => clip.state === "draft")!;
+    expect(await unchangedClips(prisma)).toHaveLength(7);
+    await prisma.creatorPost.update({ where: { id: draft.id }, data: { state: "deleted" } });
+    await prisma.creatorMark.deleteMany({ where: { kind: "save" } });
+    await prisma.gamePulse.delete({ where: { gameId: "seed-money-lantern" } });
+    await seed(prisma);
+    const clips = await unchangedClips(prisma);
+    expect(clips).toHaveLength(6);
+    const keys: string[] = [];
+    await uploadSamples(async (_, key) => { keys.push(key); }, clips);
+    expect(keys.some(key => key.startsWith(`fan/${draft.id}/`))).toBe(false);
+    expect(await prisma.creatorMark.count()).toBe(2);
+    expect(await prisma.gamePulse.count()).toBe(0);
+  }), 120_000);
 
   it("preserves an append-only legacy pull across two seed runs", async () => {
     const legacy = await startTestDatabase();

@@ -6,6 +6,7 @@ import { FOLLOWED_BACK_MS, FOLLOWED_MOST, LIVE_FOR_MS } from "../../../src/featu
 import type { PostCard } from "../../../src/features/creators/ports.ts";
 import { postForAddress, postsOfGame, postsOfPeople, postsOfPerson } from "../../../src/features/creators/posts.ts";
 import type { Person } from "../../../src/features/creators/states.ts";
+import { seenPosts } from "../../../src/features/creators/store/posts.ts";
 import { STREAMS_SWITCH } from "../../../src/features/creators/store/settings.ts";
 import { feedPosts } from "../../../src/features/feed/posts.ts";
 import { apartOf } from "../../../src/features/people/people.ts";
@@ -205,6 +206,18 @@ it("shows a stream while its place says that it is live, and after that when it 
   // Unlinked, it keeps its place and says no name.
   await db.creatorChannel.updateMany({ where: { userId: creator }, data: { unlinkedAt: now(), answer: null } });
   expect((await open(fan, id))!.about).toMatchObject({ place: "twitch", channel: null, startedAt: null, endedAt: now() });
+});
+
+it("uses the same last answer for cards and files when two reports closed together", async () => {
+  const creator = await person(), userId = await person(), postId = await clip(creator);
+  const report = { userId, reason: "child", madeAt: now(), changedAt: now() };
+  await db.creatorReport.createMany({ data: [
+    { ...report, postId: await clip(creator), id: "answer-a", closedAt: now(), closedAs: "taken_down" },
+    { ...report, postId: await clip(creator), id: "answer-b", closedAt: now(), closedAs: "left_up" },
+    { ...report, postId },
+  ] });
+  expect(await open(null, postId)).not.toBeNull();
+  expect((await inside(() => seenPosts(preview, null, [postId], clock))).has(postId)).toBe(true);
 });
 
 it("hides every stream with one switch, all of somebody's once one was wrong, and all of theirs at a report of harm", async () => {
