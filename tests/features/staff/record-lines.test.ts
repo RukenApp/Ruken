@@ -78,6 +78,7 @@ it.each([
   [{ action: "switch.off", about: { kind: "switch", name: "sign_ups" } }, "Theo turned off: New sign-ups"],
   [{ action: "switch.on", about: { kind: "switch", name: "ai_send_back" } }, "Theo turned on: The AI sends back games with a plain problem"],
   [{ action: "switch.off", about: { kind: "switch", name: "payouts" } }, "Theo turned off: Payouts"],
+  [{ action: "switch.off", about: { kind: "switch", name: "live_streams" } }, "Theo turned off: Live streams"],
   [{ action: "switch.off", about: { kind: "switch", name: "gone_since" } }, "Theo turned off: a switch"],
   [{ action: "ask.make", room: "set_up", about: { kind: "switch", name: "sign_ups" } }, "Theo asked for a second yes: turn new sign-ups back on"],
   [{ action: "ask.make", room: "set_up", about: { kind: "switch", name: "buying" } }, "Theo asked for a second yes: turn buying back on"],

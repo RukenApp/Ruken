@@ -37,7 +37,7 @@ export async function myChannels(userId: string) {
   return { twitch: at("twitch"), kick: at("kick") };
 }
 
-const turn = (tx: Prisma.TransactionClient, userId: string) =>
+export const turn = (tx: Prisma.TransactionClient, userId: string) =>
   tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`fan-clips:${userId}`}, 0))`;
 
 export function keepChannel(userId: string, place: Place, who: { id: string; name: string }, clock: Clock) {

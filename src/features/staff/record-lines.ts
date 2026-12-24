@@ -2,6 +2,7 @@ import { listingReasons, reasonsFor, type Fix } from "../checks/checks.browser.t
 import { csvCell, csvFile } from "../../lib/csv.ts";
 import type { StaffWords } from "../../lib/words/staff/index.ts";
 import { pickGetHelpWords } from "../../lib/words/gethelp/index.ts";
+import { pickCreatorDeskWords } from "../../lib/words/creatordesk/index.ts";
 import { pickMoneyDeskWords } from "../../lib/words/moneydesk/index.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickMoneyWords } from "../../lib/words/money/index.ts";
@@ -109,7 +110,7 @@ export function told(line: RoomLine, w: StaffWords) {
   const r = w.record, { about } = line;
   const who = line.actor === "person" ? line.actorName ?? w.shell.left : w.shell[line.actor];
   // A switch is named by its key, and a month by its number.
-  const name = about?.kind === "switch" ? own<{ title: string }>({ ...w.setUp.switches, ...w.setUp.looks.switches, payouts: pickMoneyDeskWords(w.locale).payouts }, about.name ?? "")?.title ?? null
+  const name = about?.kind === "switch" ? own<{ title: string }>({ ...w.setUp.switches, ...w.setUp.looks.switches, live_streams: pickCreatorDeskWords(w.locale).switches.live_streams, payouts: pickMoneyDeskWords(w.locale).payouts }, about.name ?? "")?.title ?? null
     : about?.kind === "month" && about.name ? monthOf(about.name + "-15", w.locale) : about?.kind === "payday" && about.name ? dayOf(about.name, w.locale) : about?.name ?? null;
   const amount = line.cents === undefined ? null : dollars(line.cents, w.locale);
   const subject = amount !== null && about?.kind === "hold" ? r.heldOf(amount, name ?? r.about.account(null), line.accounts ?? 0) : amount !== null ? line.action === "ai.limit" ? amount : r.limitOf(amount) : !about ? line.room === "money" ? r.about.money(null) : "" : (own(r.about, about.kind) ?? r.about.other)(name);
