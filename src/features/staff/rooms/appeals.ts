@@ -76,7 +76,7 @@ export async function lookAgainRoom(access: Access): Promise<LookView> {
   const name = await namesOf(asks.flatMap(({ userId, decision }) => [userId, ...decision.first]));
   const rows = await Promise.all(asks.map(async ({ id, kind, userId, words: says, askedAt, decision }): Promise<LookRow[]> => {
     const seat = await lookSeat(access.staff, decision);
-    return seat ? [{ id, kind, who: { id: userId, name: name(userId) }, handle: decision.handle ?? null, says, at: askedAt.toISOString(),
+    return seat ? [{ id, kind, who: { id: userId, name: name(userId) }, handle: decision.handle ?? null, ...kind === "fan_clip" && { clip: decision.subject.subjectId }, says, at: askedAt.toISOString(),
       reason: decision.reason, note: decision.note, shown: decision.shown, wasOff: decision.wasOff, strike: decision.strike, first: { names: decision.first.map(name), at: decision.at.toISOString() }, seat }] : [];
   }));
   return { now: systemClock.epochMs(), rows: rows.flat() };
@@ -87,7 +87,8 @@ export const answerLook: PressRun = async (access, fields, { params, locals }) =
   if (!kindsFor(access).length) return empty(404);
   const { do: act } = fields, why = typed(fields.why, LOOK_WHY_LONGEST);
   if (act !== "change" && act !== "keep" || !why || Object.keys(fields).length !== 2) return empty(400);
-  if (!(await takeSecondLook(access.userId)).allowed) throw new GameError(words.limited, 429);
+  const limit = await takeSecondLook(access.userId);
+  if (!limit.allowed) return new Response(null, { status: 429, headers: { ...noStore, "retry-after": String(limit.retryAfterSeconds) } });
   const no = await answerAppeal(params.id ?? "", { staff: access.staff, press: pressOf(access) }, { change: act === "change", why, phoneKey: locals.root.bans.phoneKey });
   if (no === "missing") return empty(404);
   if (no) throw new GameError(words.changed, 409);

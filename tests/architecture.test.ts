@@ -1201,6 +1201,10 @@ describe("the store, the kit, the money and creators", () => {
 
     /** The functions that find posts for nobody who looks at them, as `path name`, and why. A unit that writes one adds it here. */
     const FOR_NOBODY: Record<string, string> = {
+      [creators + "store/reports.ts creatorCases"]: "queue of reported game names and outstanding stops, including after gates shut",
+      [creators + "store/reports.ts priorHides"]: "count earlier harm hides without returning another post",
+      [creators + "store/reports.ts fanDecisionSql"]: "check whether the appealed takedown still stands",
+      [creators + "store/reports.ts fanMakerSql"]: "exclude the game's maker from answering their own appeal",
       [creators + "store/settings.ts takesFans"]: "read only the maker's switch for this game",
       [creators + "store/cards.ts watchedOf"]: "aggregate views only for posts already signed for this viewer",
       [posts + " fromLock"]: "apply the Owner's decision to the locked post and its reports",

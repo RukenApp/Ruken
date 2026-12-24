@@ -70,8 +70,8 @@ export async function reportGameFile(caseId: string, number: string, by: Decider
 }
 
 /** A press waits for the move. A failed move stays on the hourly list. */
-export async function lockFanPost(id: string, round: number | null, by: Decider, root: Pick<AppRoot, "auth" | "looks" | "files">, clock = systemClock) {
-  const locked = await lockCreatorPost(id, round, by, root.looks.postLockSince, clock);
+export async function lockFanPost(id: string, round: number | null, by: Decider, root: Pick<AppRoot, "auth" | "looks" | "files">, clock = systemClock, requireReport = false) {
+  const locked = await lockCreatorPost(id, round, by, root.looks.postLockSince, clock, requireReport);
   if (locked.result === "done") return settleOne(root.files, locked.caseId);
   return locked.result;
 }

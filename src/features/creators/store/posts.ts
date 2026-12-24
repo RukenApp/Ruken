@@ -249,10 +249,10 @@ export async function addToDay(postId: string, what: "watched" | "played", now: 
 export async function postForCase(tx: Tx, id: string, hold = true) {
   if (hold) await tx.$queryRaw`SELECT id FROM "CreatorPost" WHERE id = ${id} FOR NO KEY UPDATE`;
   return tx.creatorPost.findUnique({ where: { id }, select: {
-    id: true, state: true, kind: true, creatorUserId: true, why: true, shownAt: true, sentAt: true, lockedAt: true,
+    id: true, state: true, kind: true, creatorUserId: true, why: true, shownAt: true, sentAt: true, lockedAt: true, downAt: true, downById: true,
     game: { select: { name: true, makerUserId: true } }, deletedWhileLocked: { select: { at: true } },
     reports: { where: { closedAt: null }, select: { userId: true, reason: true } },
-    clip: { select: { type: true, round: true, encodedAt: true } },
+    clip: { select: { type: true, round: true, encodedAt: true, sizes: true, says: true } },
     stream: { select: { place: true, startedAt: true, seenAt: true, endedAt: true, channel: { select: { name: true, placeUserId: true } } } },
   } });
 }

@@ -15,6 +15,7 @@
   import { send } from "../actions/actions.browser.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import KeepClear from "./KeepClear.svelte";
+  import { pickCreatorDeskWords } from "../../lib/words/creatordesk/index.ts";
   import { LOOK_WHY_LONGEST, type LookRow, type LookView } from "./rooms/appeals.browser.ts";
   import { accountAddress } from "./rooms/find.browser.ts";
   import StaffPage from "./StaffPage.svelte";
@@ -32,12 +33,13 @@
   let typed = $state(first?.typed ?? ""), saving = $state(!!first?.saving), says = $state(first?.says ?? ""), said = $state(""), language = $state(false);
   let list: HTMLElement, news = $state<HTMLElement>();
 
-  const kinds: Record<LookRow["kind"], string> = { ...words.queue.kinds, ...w.kinds };
+  const kinds: Record<LookRow["kind"], string> = { ...words.queue.kinds, ...w.kinds, fan_clip: pickCreatorDeskWords(locale).lookAgain.kind };
   /** A suspension with no end is an account that is closed. */
   const kind = ({ kind, shown }: LookRow) => kind === "hold" && !shown ? w.closed : kinds[kind];
   const who = (name: string | null) => name ?? shell.left;
   const firsts = ({ first }: LookRow) => first.names.length ? new Intl.ListFormat(locale).format(first.names.map(who)) : shell.system;
   function reason({ kind, reason: code }: LookRow) {
+    if (kind === "fan_clip") return Object.entries(pickCreatorDeskWords(locale).report.why).find(([key]) => key === code)?.[1].label ?? shell.other;
     if (kind === "game") return code || shell.other;
     const said: Record<string, string> = kind === "hold" || kind === "strike" ? words.standing.reasons : kind === "page" ? pageReasons(locale)
       : kind === "photo" || kind === "banner" || kind === "link" ? words.held.reasons : words.reasons;
@@ -110,6 +112,7 @@
             {#if row.first.names.length}<p class="hint">{row.seat === "alone" ? w.solo : w.last(firsts(row))}</p>{/if}
           {/if}
           <div>
+            {#if row.clip}<Row icon="flag" title={kind(row)} href={"/staff/reports/clip/" + row.clip} />{/if}
             {#if row.handle}<Row icon="you" title={words.pageCase.page} line={shell.address(row.handle)} href={"/staff/reports/page/" + row.handle} />{/if}
             {#if accountAddress(row.who.id)}<Row icon="you" title={words.safety.open} href={accountAddress(row.who.id)} />{/if}
           </div>

@@ -9,6 +9,7 @@ export const words = {
   locale: "en",
   // One reported clip or stream.
   report: {
+    lookAgain: "Look again", found: "What our AI found", fine: "Our AI found nothing wrong.", unsure: "Our AI wasn't sure.", no: "Our AI found a problem.", none: "No AI result.",
     kinds: { clip: "A fan clip", stream: "A live stream" }, title: { clip: (game: string) => `A fan clip of ${game}`, stream: (game: string) => `A live stream of ${game}` },
     by: (name: string, watched: string) => `By ${name} · watched ${watched === "1" ? "once" : `${watched} times`}`, streamBy: (name: string, place: string) => `By ${name}, on ${place}`,
     reported: (n: number) => `Reported by ${accounts(n)}`, waiting: (n: number) => n === 1 ? "1 fan clip or stream reported" : `${n} fan clips and streams reported`,

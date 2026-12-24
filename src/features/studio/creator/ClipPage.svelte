@@ -14,6 +14,7 @@
   import { localeOf } from "../../../lib/words/format.ts";
   import { pickTalkWords } from "../../../lib/words/talks/index.ts";
   import type { OwnClipPage } from "../../creators/creators.browser.ts";
+  import { LookAgainRoom } from "../../actions/actions.browser.ts";
   import { shareVia } from "../../feed/feed.browser.ts";
   import { brokeBy, hiddenLine, PILL, reasonOf, takeBack } from "./lines.ts";
   import "../studio.css";
@@ -73,6 +74,7 @@
       {:else if clip.state === "sent-back" || clip.state === "asked-again" || clip.state === "taken-down"}
         {@const { what, fix } = reasonOf(clip, words)}
         <div class="panel group"><h2>{clip.state === "taken-down" ? w.takenDown : w.sentBack}</h2><p>{sentBack ? `${what} ${fix}` : what}</p></div>
+        {#if clip.state === "taken-down"}<LookAgainRoom kind="fan_clip" id={clip.id} />{/if}
         {#if clip.state === "asked-again"}<p class="hint">{w.tell}</p>{/if}
       {:else if clip.state === "shown"}
         <ul>

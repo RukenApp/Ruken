@@ -50,12 +50,12 @@ export async function lockReported(tx: Tx, postId: string, at: Date) {
 }
 
 /** A staff press must name the upload they saw and an open report. The owner can act directly. */
-export function lockCreatorPost(id: string, round: number | null, by: Decider, postLockSince: string | null, clock: Clock = systemClock) {
+export function lockCreatorPost(id: string, round: number | null, by: Decider, postLockSince: string | null, clock: Clock = systemClock, requireReport = false) {
   return creatorTransaction(async (tx): Promise<{ result: "done"; caseId: string } | { result: "off" | "gone" | "own" }> => {
     if (by.job !== "owner" && !postLockSince) return { result: "off" };
     const post = await postForCase(tx, id);
     if (!post || post.kind === "clip" && !post.clip || (post.clip?.round ?? null) !== round) return { result: "gone" };
-    if (!["shown", "sent_back", "taken_down", "live", "ended"].includes(post.state) || by.job !== "owner" && !post.reports.length)
+    if (!["shown", "sent_back", "taken_down", "live", "ended"].includes(post.state) || (requireReport || by.job !== "owner") && !post.reports.length)
       return { result: "gone" };
     const press = await decided(tx, by, { writer: post.creatorUserId, maker: post.game.makerUserId, reporters: post.reports.map(one => one.userId) });
     if (!press) return { result: "own" };

@@ -54,6 +54,7 @@ export const DID = {
   "listing.look": "played", "listing.accept": "gameIn", "listing.send_back": "gameBack",
   "report.game.leave_up": "leftUp", "report.game.take_down": "tookDown", "report.post.leave_up": "leftUp", "report.post.take_down": "tookDown", "report.post.open": "openedDown",
   "report.message.leave_up": "leftUp", "report.message.take_down": "tookDown", "report.page.leave_up": "leftUp", "report.page.take_down": "tookDown",
+  "report.leave_up": "leftUp", "report.take_down": "tookDown", "report.put_back": "letShow", "streams.on": "letShow",
   "report.take": "took", "record.save": "file",
   sign_in: "signedIn", "sign_in.sign_out": "signedOut", "sign_in.wrong_code": "wrongCode", "sign_in.locked": "locked",
   "sign_in.lost_phone": "lostPhone", "sign_in.set_up": "setUp", "sign_in.reset": "ownerReset",
@@ -118,10 +119,11 @@ export function told(line: RoomLine, w: StaffWords) {
   const amount = line.cents === undefined ? null : dollars(line.cents, w.locale);
   const hold = pickMoneyDeskWords(w.locale).hold;
   const heldFor = line.source === undefined ? name : `${name ?? w.shell.left} · ${hold.source(line.source ?? w.shell.left)}`;
-  const subject = amount !== null && about?.kind === "hold" ? r.heldOf(amount, heldFor ?? r.about.account(null), line.accounts ?? 0) : amount !== null ? line.action === "ai.limit" ? amount : r.limitOf(amount) : !about ? line.room === "money" ? r.about.money(null) : "" : (own(r.about, about.kind) ?? r.about.other)(name);
+  const creator = pickCreatorDeskWords(w.locale).record;
+  const subject = about?.kind === "fan_clip" ? creator.about.clip(name) : about?.kind === "stream" ? creator.about.stream(name) : amount !== null && about?.kind === "hold" ? r.heldOf(amount, heldFor ?? r.about.account(null), line.accounts ?? 0) : amount !== null ? line.action === "ai.limit" ? amount : r.limitOf(amount) : !about ? line.room === "money" ? r.about.money(null) : "" : (own(r.about, about.kind) ?? r.about.other)(name);
   const did = line.agreed === false && DISAGREED[line.action] || line.room === "money" && own(IN_MONEY, line.action) || own(DID, line.action), sentence = did && r.did[did];
   // An action with no sentence yet shows its own name, so no line is ever left out.
-  const said = line.action === "hold.fake" && line.source !== undefined ? hold.markedFake(who, subject) : !sentence ? who + " · " + line.action : typeof sentence === "string" ? sentence : sentence(who, askedFor(line, about ? subject : amount ?? subject, w) ?? subject);
+  const said = line.action === "streams.on" ? creator.streamsOn(who, creator.about.streams(null)) : line.action === "hold.fake" && line.source !== undefined ? hold.markedFake(who, subject) : !sentence ? who + " · " + line.action : typeof sentence === "string" ? sentence : sentence(who, askedFor(line, about ? subject : amount ?? subject, w) ?? subject);
   const gave = line.gave && (own<{ name: string }>(w.ticks, line.gave) ?? own<{ name: string }>(w.jobs, line.gave))?.name;
   return {
     who, about: subject,
