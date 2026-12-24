@@ -13,7 +13,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   await mendReturns(locals.root.files);
   await clearCases(locals.root.files);
   const removed = await sweepCommands();
-  // Who was asked for shares, and said no, in an ask that was taken back 9 days ago.
+  // Who was asked for shares, and said no, in an ask that was taken back, once that counts for nothing any more.
   await forgetAsks();
   // Refunds whose answer was lost. Last, so one that still has none stops nothing else.
   await finishRefunds(refundsOf(locals.root));

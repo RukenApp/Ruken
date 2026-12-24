@@ -36,7 +36,7 @@ async function open(handle: string, viewer: string | null = null, production = f
   const got = await asRequest<unknown>(db, () => Promise.resolve()
     .then(() => load({ params: { handle: "@" + handle }, locals, parent: () => Promise.resolve({ languages: ["en"] }), setHeaders: (set: object) => Object.assign(headers, set) } as never))
     .catch((thrown: { status?: number }) => { if (!thrown.status) throw thrown; return thrown.status; }));
-  expect(headers).toEqual({ "cache-control": "no-store" });
+  expect(headers).toEqual({ "cache-control": "no-store", "x-robots-tag": "noindex" });
   return got;
 }
 
@@ -46,7 +46,7 @@ it("shows anyone the shares, and holds nothing else about anyone", async () => {
   if (!("asked" in said)) throw new Error(said.problem);
   expect(await asRequest(db, () => answerShares(said.asked, other, "yes", then()))).toBe("agreed");
   // The whole of it, so an amount, an id or a sharer's address could not slip in.
-  const page = { handle: studio, split: { studio: "Page of " + studio, shares: [{ name: "Page of " + studio, percent: 60 }, { name: "Page of " + other, percent: 40 }] },
+  const page = { handle: studio, split: { studio: "Page of " + studio, friends: false, shares: [{ name: "Page of " + studio, percent: 60 }, { name: "Page of " + other, percent: 40 }] },
     extraPercent: 70, paid: true, title: "Money", backTo: "/@" + studio };
   for (const viewer of [null, studio, other]) expect(await open(studio, viewer)).toEqual(page);
 });
@@ -69,5 +69,6 @@ it("follows the profile's own rules for who sees whom", async () => {
   await db.personLimit.create({ data: { userId: reader, otherId: studio, kind: "block", madeAt: new Date() } });
   expect([await open(studio, reader), await open(studio)]).toEqual([404, expect.objectContaining({ handle: studio })]);
   // The page of someone under 18 is for their friends and themselves.
-  expect([await open(young), await open(young, reader), await open(young, young)]).toEqual([404, 404, expect.objectContaining({ handle: young })]);
+  expect([await open(young), await open(young, reader)]).toEqual([404, 404]);
+  expect(await open(young, young)).toMatchObject({ handle: young, split: { friends: true } });
 });

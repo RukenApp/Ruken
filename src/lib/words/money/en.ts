@@ -170,7 +170,7 @@ export const words = {
     waiting: {
       title: "Waiting for everyone", yes: "Yes", none: "Waiting", no: "Said no",
       refused: (name: string) => `${name} said no, so the old shares stay. Talk to ${name}, then ask again.`, back: "Take it back", again: "Ask again",
-      // For 7 days after a no.
+      // Until the person who said no can be asked again.
       wait: (names: string, day: string) => `${names} said no, so the old shares stay. You can ask again on ${day}.`,
       againLine: "If you ask again, everyone else has to answer again.",
     },

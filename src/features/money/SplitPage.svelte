@@ -25,7 +25,7 @@
 <section class="shared rk-solid" data-split>
   <div class="group">
     <h1>{w.title(split.studio)}</h1>
-    <p>{w.line(w.address(handle))}</p>
+    <p>{split.friends ? w.lineFriends(split.studio, w.address(handle)) : w.line(w.address(handle))}</p>
     {#if !paid}<p class="hint">{w.today}</p>{/if}
   </div>
   <div class="panel"><h2>{w.extra}</h2>{@render rows(sale)}<p class="hint">{w.fees}</p></div>

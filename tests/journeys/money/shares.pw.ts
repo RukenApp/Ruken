@@ -106,7 +106,7 @@ test("one no keeps the old shares", async ({ page, browser }, info) => {
     await asker.getByLabel("Leo's share, in percent").fill("45");
     await asker.getByLabel("Pixel Fern's share, in percent").fill("55");
     await button(asker, "Ask everyone").click();
-    // Leo hears nothing from the maker for 7 days, whatever the percents are.
+    // Leo doesn't share yet, so they hear nothing from the maker for 7 days, whatever the percents are.
     await expect(asker.getByRole("alert")).toHaveText(/^Leo said no\. You can ask again on [A-Z][a-z]+ \d+\.$/);
     await checkPage(asker);
     await db.sharePart.updateMany({ where: { userId: leo, answer: "no" }, data: { answeredAt: new Date(Date.now() - 9 * 24 * 3600_000) } });
