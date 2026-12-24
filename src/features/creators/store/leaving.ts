@@ -21,6 +21,7 @@ export async function closeCreator(tx: Prisma.TransactionClient, userId: string,
     where: { ...own, state: { notIn: ["locked", "deleted"] }, reports: { some: { reason: "child", closedAt: null } } },
     select: { id: true }, orderBy: { id: "asc" },
   });
+  // Purge commits the cases here. /jobs/sweep-commands settles their files after the transaction.
   for (const { id } of reported) await lock(tx, id, now);
 
   // Read again after locking. Include previously deleted clips so a failed file deletion is retried.
@@ -85,8 +86,9 @@ export async function endOldStops(now: Date) {
   await prisma().$executeRaw`
     WITH due AS MATERIALIZED (
       SELECT p.id FROM "CreatorPost" p JOIN "StreamsStopped" s ON s."postId" = p.id
-      JOIN "DeletionRequest" d ON d."userId" = s."userId"
-      WHERE s."endedAt" IS NULL AND d."purgedAt" <= ${new Date(+now - STOP_KEPT_MS)}::timestamptz AND p.state <> 'locked'
+      WHERE s."endedAt" IS NULL AND p.state <> 'locked'
+        AND EXISTS (SELECT 1 FROM "DeletionRequest" d WHERE d."userId" = s."userId"
+          AND d."purgedAt" <= ${new Date(+now - STOP_KEPT_MS)}::timestamptz)
       ORDER BY p.id LIMIT 1000 FOR UPDATE OF p SKIP LOCKED
     )
     UPDATE "StreamsStopped" SET "endedAt" = ${now}, "endedById" = ${STOP_ENDED_BY}

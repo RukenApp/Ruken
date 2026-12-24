@@ -119,9 +119,11 @@ export async function fanClipsToEncode(files: FileStore, clock: Clock = systemCl
       if (facts) {
         if (await recordEncoding(clip, tries, facts, now) && clip.state !== "making") {
           // Back from a lock. Its owner already answered and no look needs the original.
-          await releaseRebuilt(clip, async () => {
+          await releaseRebuilt(clip, async stillHeld => {
             await dropClipLook(files, key);
+            await stillHeld();
             await files.delete(key);
+            await stillHeld();
             await files.delete(fanHoldOf(key));
           });
         }
