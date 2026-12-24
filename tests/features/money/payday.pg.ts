@@ -2,7 +2,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from "bu
 import { payoutsOf, taxFormsOf } from "../../../src/features/money/adapters.ts";
 import { toMonth } from "../../../src/features/money/calendar.ts";
 import { PAY_STATES, type PayState } from "../../../src/features/money/pay-state.ts";
-import type { PayState } from "../../../src/features/money/pay-state.ts";
 import { askForPayday } from "../../../src/features/money/payday.ts";
 import type { Payouts, TaxForms } from "../../../src/features/money/ports.ts";
 import { inLedger, postEntry, type LedgerLine, type LedgerTx } from "../../../src/features/money/store/ledger.ts";
