@@ -12,13 +12,14 @@
   const noop = () => {};
   const now = Date.UTC(2026, 11, 19);
   const post = { id: "first", writer: { name: "Leo", maker: false }, madeAt: new Date(now - 3600000),
-    changedAt: new Date(now - 3600000), liked: false, likeCount: 3, hidden: false, mine: false };
+    changedAt: new Date(now - 3600000), liked: false, likeCount: 3, hidden: false as const, mine: false };
   const game = { slug: "orbit-hop", name: "Orbit Hop" };
   const talk = { ...post, game, title: "How do you reach the moon?", body: "I keep landing on the purple planet.",
     pinnedAt: null, closedAt: null, replyCount: 4, lastReplyAt: new Date(now) };
   const target = { ...post, id: "jump", parentId: null, words: "Jump from the highest planet." };
   const replies = { next: null, replies: [{ ...target, next: null, children: ["That worked!", "Thanks!", "Me too!"].map((words, i) =>
     ({ ...target, parentId: target.id, id: String(i), words, mine: i === 0, liked: i === 1 })) }] };
+  const checking = { mine: true, hidden: "checking" as const, title: "", body: null };
   const list = { talks: [talk], total: 1, next: null };
   const empty = { talks: [], total: 0, next: null };
   const tile = { now, onstart: noop, onopen: noop };
@@ -41,14 +42,18 @@
 <Story asChild name="TalkList loadingMore"><TalkList name={game.name} {...tile} slug={game.slug} sort="busy" onsort={noop} list={{ ...list, next: "MjA=" }} phase="loadingMore" /></Story>
 <Story asChild name="TalkList moreFailed"><TalkList name={game.name} {...tile} slug={game.slug} sort="busy" onsort={noop} list={{ ...list, next: "MjA=" }} phase="moreFailed" /></Story>
 <Story asChild name="TalkList end"><TalkList name={game.name} {...tile} slug={game.slug} sort="busy" onsort={noop} list={list} phase="end" /></Story>
-<Story asChild name="TalkList own taken down"><TalkList name={game.name} {...tile} slug={game.slug} sort="busy" onsort={noop} list={{ ...list, talks: [{ ...talk, mine: true, hidden: true, replyCount: 0, lastReplyAt: null }] }} phase="ready" /></Story>
+<Story asChild name="TalkList own taken down"><TalkList name={game.name} {...tile} slug={game.slug} sort="busy" onsort={noop} list={{ ...list, talks: [{ ...talk, mine: true, hidden: "down", replyCount: 0, lastReplyAt: null }] }} phase="ready" /></Story>
+<Story asChild name="TalkList own being checked"><TalkList name={game.name} {...tile} slug={game.slug} sort="busy" onsort={noop} list={{ ...list, talks: [{ ...talk, ...checking, replyCount: 0, lastReplyAt: null }] }} phase="ready" /></Story>
 <Story asChild name="TalkThread ready"><TalkThread {...thread} access="rest" talk={talk} replies={replies} /></Story>
 <Story asChild name="TalkThread closed"><TalkThread {...thread} access="rest" talk={{ ...talk, closedAt: new Date(now) }} replies={replies} /></Story>
 <Story asChild name="TalkThread no-replies"><TalkThread {...thread} access="rest" talk={{ ...talk, replyCount: 0 }} replies={{ replies: [], next: null }} /></Story>
 <Story asChild name="TalkThread gone" tags={["display"]}><TalkThread {...thread} access="rest" talk={null} replies={replies} /></Story>
 <Story asChild name="TalkThread loading" tags={["display"]}><TalkThread {...thread} access="rest" talk={talk} replies={replies} phase="loading" /></Story>
 <Story asChild name="TalkThread failed"><TalkThread {...thread} access="rest" talk={talk} replies={replies} phase="failed" /></Story>
-<Story asChild name="TalkThread taken down"><TalkThread {...thread} access="rest" talk={{ ...talk, mine: true, hidden: true }} replies={replies} /></Story>
+<Story asChild name="TalkThread taken down"><TalkThread {...thread} access="rest" talk={{ ...talk, mine: true, hidden: "down" }} replies={replies} /></Story>
+<Story asChild name="TalkThread being checked"><TalkThread {...thread} access="rest" talk={{ ...talk, ...checking }} replies={{ replies: [], next: null }} /></Story>
+<Story asChild name="TalkThread own reply being checked"><TalkThread {...thread} access="rest" talk={talk} replies={{ next: null, replies: [{ ...target, mine: true, hidden: "checking", words: "", next: null, children: [] }] }} /></Story>
+<Story asChild name="TalkThread own reply taken down"><TalkThread {...thread} access="rest" talk={talk} replies={{ next: null, replies: [{ ...replies.replies[0]!, mine: true, hidden: "down" }] }} /></Story>
 <Story asChild name="TalkThread own"><TalkThread {...thread} access="rest" talk={{ ...talk, mine: true }} replies={replies} /></Story>
 <Story asChild name="TalkForm blank"><TopRow title={game.name} onback={noop} onlanguage={noop} /><TalkForm {...game} access="rest" onsaved={noop}  /></Story>
 <Story asChild name="TalkForm no-title"><TopRow title={game.name} onback={noop} onlanguage={noop} /><TalkForm {...game} access="rest" onsaved={noop} initial="no-title" /></Story>

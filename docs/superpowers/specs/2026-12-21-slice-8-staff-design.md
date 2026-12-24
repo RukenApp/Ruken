@@ -249,6 +249,8 @@ Setting, changing or ending a job writes `StaffMember` and replaces that account
 
 A line holds: `at`; `actor` (`person`, `ai` or `system`); `actorId` and the job held at that moment; `action` (a dotted name such as `report.page.take_down`); `room`; `subjectKind` and `subjectId`; `why`; `doneAlone`; `aiCallId`; and `detail`, a small JSON object.
 
+A game that is sent back keeps what staff typed about each part as its `why`, blotted as every other `why` is. One line holds 500 letters, so longer notes are cut there, and the review keeps them whole. A line about a second yes says what was asked for, such as "Theo asked for a second yes: refund Dana".
+
 **What a line never holds:** a phone number, an email, a birth date, an address, a picture, the words of a post, or a reporter's id. `subjectId` is an opaque id. A unit test builds each line this slice writes and fails on any of those shapes in `detail`.
 
 ### 3.2 Where it lives, and why it cannot be skipped
@@ -263,7 +265,7 @@ A line holds: `at`; `actor` (`person`, `ai` or `system`); `actorId` and the job 
 
 `/staff/record` (`#record` with `.bymoney`, `.byai`, `.bylook`, `.signins`, `.found`, `.rnone`, `.rempty`, `.exported`): the lines, newest first, 50 at a time with `LoadMore`; `Chips` for presses, AI, look-ups and sign-ins; a `SearchField` that finds a staff member by name, a game by its whole name or address, a member by `@address`, and what was done by its words (`took down`), each through an index; `Save as a file`, which answers a CSV of the lines on the screen and writes its own line. The save sends the first and last line it holds, and answers `409` when the lines between are no longer the same.
 
-"The owner, Leads and Read only see the whole record; everyone else sees only their own lines" (owner's card, 2026-12-12 05:42 UTC). The rule is applied in the repository's `where`, and tested on the response. One kind of line is the Owner's alone, even for the person who wrote it: an answer to an ask to look again at harm to a child (section 4.3).
+"The owner, Leads and Read only see the whole record; everyone else sees only their own lines" (owner's card, 2026-12-12 05:42 UTC). The rule is applied in the repository's `where`, and tested on the response. Two kinds of line are the Owner's alone, on the screen and in the file: an answer to an ask to look again at harm to a child (section 4.3), even for the person who wrote it, and a lock for harm to a child that no person made. Both are always written.
 
 Not built: `By money` has nothing to show before Slice 10. The members' numbers to publish (`.pubq`, `.published`) wait for Numbers (section 14.2).
 
@@ -357,8 +359,8 @@ The Studio inbox is carried by `packages/ruken/parity/inbox.json`, whose three r
 | `page_report_left_up`, `page_report_taken_down` | each reporter | false |
 | `page_taken_down`, `page_back` | the page's owner | false |
 | `picture_refused`, `picture_back`, `link_refused`, `link_back` | the owner of the picture or link | false |
-| `post_hidden`, `post_back` | the writer of the post | false |
-| `message_taken_down` | the player or the maker who wrote a help message; the writer of a review, a maker's answer, a talk or a reply that a person took down | false |
+| `post_hidden`, `post_back` | the writer of the post. `post_hidden` never has a reason, because a person hasn't decided yet | false |
+| `message_taken_down` | the player or the maker who wrote a help message; the writer of a review, a maker's answer, a talk or a reply that a person took down, or kept hidden after the AI hid it | false |
 | `strike`, `hold`, `hold_lifted` | the person | false |
 | `message_report_left_up`, `message_report_taken_down` | the maker who reported | **true** |
 | `appeal_changed`, `appeal_kept` | the person who asked | **true** when the appeal's subject is a game; false for every other subject |
@@ -439,7 +441,7 @@ export interface LinkChecker {
 
 `/staff/held` (`#holdp` with `.picked`, `.keptout`, `.keptone`, `.shown`, `.shownok`, `.none`, `.mine`): cards of held pictures, banners, links and AI-hidden posts (section 6.3), each with what the check said and its own `Let it show` and `Keep it out`, the second behind a `ReasonCard`. **A held picture is blurred until it is tapped** ("Pictures stay blurred until you tap one"): the card opens blurred, a tap clears it (`.shown`), and `Blur it again` puts the blur back. The blur is on the staff screen only; nothing is recorded for a tap. Rows can be picked many at once. Each decision is made in `profiles`, in one transaction that writes the record line and the notice through `appendRecord` and `tell`, both of which Unit A lands. The card's `It could harm a child` link opens the Law desk, which this slice does not build (section 14.2); it is left off.
 
-**A picture that could harm a child has a press of its own.** `Keep it out` deletes the file at once, so a press would destroy what must be kept and reported. A held picture's or banner's card says so and has `Lock it: it could harm a child`, which locks it (section 5.5). The `ReasonCard` for `Keep it out`, for one and for many, says it again beside its button. A link has no file and nothing to lock: its card says not to open it, to keep it out and to tell the Owner.
+**A picture that could harm a child has a press of its own.** `Keep it out` deletes the file at once, so a press would destroy what must be kept and reported. A held picture's or banner's card says so and has `Lock it: it could harm a child`, which locks it (section 5.5). The `ReasonCard` for `Keep it out`, for one and for many, says it again beside its button. A link has no file and nothing to lock: its card says not to open it, to keep it out and to tell the Owner. A post has the same press since the [AI moderation spec](2026-12-23-ai-moderation-design.md) (its sections 5 and 11): it hides the post and keeps its words.
 
 ### 5.4 Where the code goes
 
@@ -479,6 +481,8 @@ stateDiagram-v2
    **It waits for the person's other cases.** Nothing is cleared or deleted while another case with the same `uploaderId` or the same `key` is open or reported. The job looks again each hour. It holds their page, as a lock does, and then their cases in the order of their ids, so none is opened or reported meanwhile. A lock whose case is written and not committed yet holds the page, so the job waits for it and then sees the case.
 
    **A report can still come.** The report is made outside Ruken, so the card asks first: `Only if you haven't reported it. If you have, go back and type the number.` It doesn't open while the number box has text. Until the case is cleared, the Owner can also type the number on a case called a mistake. Then the wrong call leaves the row, the case stands as reported and is never cleared, the picture comes off the page or out of Held, and its file is locked again. The `child_safety.not_harm` line stays in the Record. A picture that one case reported can't go back to Held by another.
+
+   **Only someone who opened the picture can say it isn't harm.** Until then the page has no button for it and says `If you think it isn't harm, show the picture first.` The server asks the Record for that person's own `child_safety.show` line on the case, before anything moves. Without one the answer is `409` and `unseen`, and nothing changes.
 
    **The press says what was shown.** `not-harm` is sent with `gone`, whether their page was gone when the case was opened. Without it the answer is `400`, and when it is no longer so, `409` inside the transaction, so an old tab changes nothing.
 
@@ -531,7 +535,7 @@ The map leaves these to this spec. `sure` is 0 to 100.
 |---|---|---|
 | 90 to 100 | `Sure` | on a reported post with verdict `no`, at 95 or over: an AI hide (6.3) |
 | 60 to 89 | `Fairly sure` | sorts the queue; nothing else |
-| 0 to 59 | `Not sure` | the case reads `AI wasn't sure` |
+| 0 to 59 | `Not sure` | a person decides, and no button stands out |
 
 `AIFinding` shows on a case: what it saw, the word, and what it would do. It is advice. On a report and a held picture, **a person presses every button**. On a game the AI may only turn down an obvious no (6.3.1).
 
@@ -539,9 +543,9 @@ The map leaves these to this spec. `sure` is 0 to 100.
 
 "On reports the staff AI acts alone only in the safe direction: it may hide a clearly bad post until a person looks, never ban, delete or give strikes" (owner's card, 2026-12-12 04:41 UTC).
 
-All of these must hold: the switch `ai_auto_hide` is on; the post is a review, an answer, a talk or a reply; it has at least one open report; `Decisions` answered `no` with `sure` of 95 or more; the post is not already hidden. Then the post's own repository hides it with `hiddenById` null, which its CHECK allows, and a `HeldPost` row and an `AiCall` line are written in the same transaction. The writer of the post is told `post_hidden`, through `tell` in that transaction.
+All of these must hold: the switch `ai_auto_hide` is on; the post is a review, an answer, a talk or a reply; it has at least one open report; `Decisions` answered `no` with `sure` of 95 or more; the post is not already hidden. Then the post's own repository hides it with `hiddenById` null, which its CHECK allows, and a `HeldPost` row and an `AiCall` line are written in the same transaction. The writer of the post is told `post_hidden`, with no reason, through `tell` in that transaction.
 
-The post then waits in `/staff/held`. A person presses `Keep it hidden`, which is the ordinary take-down with its outcomes, or `Put it back`, a new `restore` in `reviews` and `talks` that clears the three `hidden` columns and is allowed only for a post with an open `HeldPost`.
+The post then waits in `/staff/held`. A person presses `Keep it hidden`, which is the ordinary take-down with its outcomes and tells the writer `message_taken_down` with the reason, or `Put it back`, a new `restore` in `reviews` and `talks` that clears the three `hidden` columns and is allowed only for a post with an open `HeldPost`.
 
 With the `off` adapter this never happens: `off` answers `unsure`. It is built and proved with the `fake`.
 
@@ -664,6 +668,7 @@ export const POST: RequestHandler = ({ request, url, params, locals }) => {
 | Show or keep out a held thing | `POST /api/staff/held/[id=id]` | reports |
 | Lock a held picture that could harm a child | `POST /api/staff/held/[id=id]`, `do: "lock"` | reports |
 | Lock a photo or banner that is up | `POST /api/staff/child-safety`, `{ room: "find", account, kind, key }`, or from a report `{ room: "reports", page, kind, key }` | reports |
+| Lock a post that could harm a child | `POST /api/staff/child-safety`, `{ room: "held", kind, id, version }`, or `room: "reports"` from a report | reports |
 | Show, report or give back a child safety case | `POST /api/staff/child-safety/[id=id]` | Owner |
 | Ask, answer or take back a second yes | `POST /api/staff/asks`, `PUT /api/staff/asks/[id=id]` | the ask's kind |
 | Decide a look again | `PUT /api/staff/appeals/[id=id]` | the subject's room |
@@ -1147,7 +1152,7 @@ Under `## Staff (slice 8)`:
 - look again: `tests/journeys/staff/look-again.pw.ts` › `a different person looks again`, `a maker asks once about a sent-back game`
 - look up: `tests/journeys/staff/look-up.pw.ts` › `look up finds a member and opens their account`, `personal details wait for a why`, `a staff note is kept`
 - checks: `tests/journeys/staff/held.pw.ts` › `a new picture is checked before anyone else sees it`, `a held picture is blurred until tapped`, `a refused picture tells its owner`, `a held link is let in`
-- child safety: `tests/journeys/staff/child-safety.pw.ts` › `a picture that could harm a child is locked, reported and kept`, `a picture on someone's page is locked from their account`, `a picture on a reported page is locked from its report`, `a wrong call goes back to Held`, `a wrong call about a picture with no check goes back to Held`
+- child safety: `tests/journeys/staff/child-safety.pw.ts` › `a picture that could harm a child is locked, reported and kept`, `a picture on someone's page is locked from their account`, `a picture on a reported page is locked from its report`, `a post that could harm a child is locked, and the owner reads its words`, `a wrong call goes back to Held`, `a wrong call about a picture with no check goes back to Held`
 - the AI: `tests/journeys/staff/ai.pw.ts` › `a clearly bad reported post is hidden until a person looks`, `a person puts a hidden post back`, `five calls are checked this week`
 - the Desk: `tests/journeys/staff/desk.pw.ts` › `the Desk says what needs a person`, `the Ask box answers with where it looked`, `the Ask box says when the AI is resting`
 - the Owner room and Set up: `tests/journeys/staff/set-up.pw.ts` › `a Lead turns the AI game checker off and on again`, `the owner sets away mode`. Turning `sign_ups` off and asking for it back is proved in `tests/features/staff/switches.pg.ts`, on a database of its own, and in a story: a journey that closed sign-ups on the shared preview database would fail every sign-up journey running beside it

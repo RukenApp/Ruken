@@ -29,7 +29,7 @@ async function inside<T>(work: () => Promise<T>, client: () => typeof db = () =>
 }
 const it = (title: string, body: () => Promise<void>) => test(title, () => inside(body), 60_000);
 const locals = (staff: Staff | null) => ({
-  root: { files, play: {}, auth: {} }, viewer: { userId: staff?.userId ?? "leo", ageBand: "adult", isStaff: true },
+  root: { files, looks: { postLockSince: null }, play: {}, auth: {} }, viewer: { userId: staff?.userId ?? "leo", ageBand: "adult", isStaff: true },
   staff: staff && { ...staff, firstWeek: false, solo: false, sessionId: staff.userId + "-staff" } });
 const thrown = (cause: { status?: number }) => {
   if (!cause.status) throw cause;

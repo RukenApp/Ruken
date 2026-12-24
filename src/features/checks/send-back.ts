@@ -71,6 +71,20 @@ export function noteProblem(note: string) {
   if ([...note.trim()].length > NOTE_LETTERS) return words.long;
 }
 
+/** The most letters the why of a line in the record can be. */
+const WHY_LETTERS = 500;
+/**
+ * What staff typed about the parts they send back, each with the part it is about, as the record keeps it. `blot` takes out
+ * what is personal, before anything is cut: half a phone number is no longer known as one. When it is too long for one line,
+ * each part keeps an equal share.
+ */
+export function typedReasons(parts: Fix[], blot: (note: string) => string): string | undefined {
+  const typed = parts.flatMap(({ part, reason, note }) => note?.trim() && asksForNote(part, reason) ? [[...`${words.parts[part][0]}: ${blot(note.trim())}`]] : []);
+  const whole = typed.map(letters => letters.join("")).join(" "), share = Math.floor((WHY_LETTERS + 1) / typed.length) - 1;
+  return [...whole].length <= WHY_LETTERS ? whole || undefined
+    : typed.map(letters => letters.length > share ? letters.slice(0, share - 1).join("") + "…" : letters.join("")).join(" ");
+}
+
 export function partsProblem(parts: Fix[]) {
   if (!parts.length) return words.tick;
   const chosen = new Set<GamePart>();

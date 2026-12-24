@@ -63,17 +63,20 @@ function marksIn({ wrote, pictures }: Look) {
   };
 }
 
-/** Answers from the marker words alone, and nothing is wrong with the rest. For previews and tests; production never gets it. */
-export function createFakeLooker(): Looker {
+/**
+ * Answers from the marker words alone, and nothing is wrong with the rest. For previews and tests; production never gets it. With
+ * `shut` its key is bad or its credit is gone. The free checker has the same key, so then neither call answers, whatever was written.
+ */
+export function createFakeLooker(shut?: "money" | "key"): Looker {
   return {
     name: "fake",
     async look(look) {
-      const { whole, marks } = marksIn(look);
+      const { whole = shut, marks } = marksIn(look);
       if (whole) return { got: whole, costMicros: 0 };
       return { got: "answers", answers: Object.fromEntries(look.questions.map(({ name }) => [name, marks.get(name) ?? 3])), costMicros: 0 };
     },
     async glance(look) {
-      const { whole, marks } = marksIn(look);
+      const { whole = shut, marks } = marksIn(look);
       if (whole) return { got: whole };
       return { got: "flags", flags: FLAGS.filter(flag => Number(marks.get(flag)) >= 50) };
     },

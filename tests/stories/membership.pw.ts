@@ -54,6 +54,27 @@ test("a double click on Cancel asks once, sends once, and never reaches Keep", a
   expect(sent).toEqual(["cancel {}"]);
 });
 
+test("the second click of a double one leaves the focus on the words when the answer came before it", async ({ page }) => {
+  const sent = await open(page, "smem paid", [canceling]);
+  await button(page, "Cancel membership").click();
+  await waitForState(screen(page), "asking-cancel");
+  // Hovering waits until the card stands still.
+  await button(page, "Cancel membership").hover();
+  const { x, y, width, height } = (await button(page, "Cancel membership").boundingBox())!;
+  await button(page, "Cancel membership").click();
+  await waitForState(screen(page), "canceling");
+  await expect(page.getByRole("status")).toBeFocused();
+  // Wherever it lands: where Cancel was, and on Keep.
+  const keep = (await button(page, "Keep my membership").boundingBox())!;
+  for (const at of [{ x: x + width / 2, y: y + height / 2 }, { x: keep.x + keep.width / 2, y: keep.y + keep.height / 2 }]) {
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down({ clickCount: 2 });
+    await page.mouse.up({ clickCount: 2 });
+    await expect(page.getByRole("status")).toBeFocused();
+  }
+  expect(sent).toEqual(["cancel {}"]);
+});
+
 test("a Keep that fails says so and can be tried again", async ({ page }) => {
   const sent = await open(page, "smem canceling", [404, 429, { state: "paid", cents: 999, until: canceling.until, renews: true }]);
   await button(page, "Keep my membership").click();

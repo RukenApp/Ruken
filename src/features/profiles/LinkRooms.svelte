@@ -12,7 +12,7 @@
   import TextField from "../../lib/ui/TextField.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickProfileWords } from "../../lib/words/profiles/index.ts";
-  import { loadLookAgain } from "../actions/actions.browser.ts";
+  import { LookAgainRoom } from "../actions/actions.browser.ts";
   import { LINK_TITLE_MAX, LINK_URL_MAX, linkTitleProblem } from "./links.ts";
   import EditorForm from "./EditorForm.svelte";
   import type { EditorPage, EditorProblem } from "./ports.ts";
@@ -60,7 +60,7 @@
             <div class="news"><StatePill kind="waiting" word={c.held} /></div>
           {:else if check}
             <p class="news"><b>{c.link}.</b> {c.linkReasons[check.reason]}</p>
-            <div class="news">{#await loadLookAgain() then LookAgain}<LookAgain kind="link" id={row.id} />{/await}</div>
+            <div class="news"><LookAgainRoom kind="link" id={row.id} /></div>
           {/if}
           <div class="controls">
             <a href={resolve("/make/page/links/[link]", { link: row.id })}>{w.change}</a>

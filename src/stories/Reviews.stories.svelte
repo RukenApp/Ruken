@@ -10,8 +10,8 @@
   const { Story } = defineMeta({ title: "Games/Reviews" });
   const date = new Date("2026-12-01");
   const row = { id: "a", mine: false, name: "Fern", photo: null, stars: 4, words: "I loved the last jump.",
-    hidden: false, yes: 3, no: 0, voted: null, showsPlayed: true, playedSeconds: 7200, tellAFriend: true,
-    fromPlaytest: false, madeAt: date, changedAt: date, answer: { hidden: false, name: "Pixel", words: "Thanks for playing!", madeAt: date, changedAt: date } };
+    hidden: false as const, yes: 3, no: 0, voted: null, showsPlayed: true, playedSeconds: 7200, tellAFriend: true,
+    fromPlaytest: false, madeAt: date, changedAt: date, answer: { hidden: false as const, name: "Pixel", words: "Thanks for playing!", madeAt: date, changedAt: date } };
   const sample = (count: number): Summary => ({
     slug: "moss", maker: false, seconds: 7200, signedIn: true, mine: null, cursor: null,
     reviews: count ? [row] : [], score: reviewScore([{ stars: 4, tellAFriend: true, fromPlaytest: false, _count: count }]),
@@ -44,10 +44,13 @@
 <Story asChild name="failed"><ReviewForm {data} initial="failed" ondone={noop} /></Story>
 <Story asChild name="changing"><ReviewForm data={changing} ondone={noop} /></Story>
 <Story asChild name="deleting"><ReviewForm data={changing} initial="deleting" ondone={noop} /></Story>
+<Story asChild name="taken-down form"><ReviewForm data={{ ...data, mine: { ...changing.mine, hidden: "down" } }} ondone={noop} /></Story>
 <Story asChild name="none"><ReviewsTile data={sample(0)} /></Story>
 <Story asChild name="short"><ReviewsTile {data} /></Story>
 <Story asChild name="scored"><ReviewsTile data={sample(3)} /></Story>
-<Story asChild name="taken-down review"><ReviewsTile data={{ ...sample(0), mine: { ...changing.mine, hidden: true } }} /></Story>
+<Story asChild name="taken-down review"><ReviewsTile data={{ ...sample(0), mine: { ...changing.mine, hidden: "down" } }} /></Story>
+<Story asChild name="taken-down answer"><ReviewsTile data={{ ...data, maker: true, reviews: [{ ...row, answer: { ...row.answer, hidden: "down" } }] }} /></Story>
+<Story asChild name="review being checked"><ReviewsTile data={{ ...sample(0), mine: { ...changing.mine, hidden: "checking", words: null, answer: null } }} /></Story>
 <Story asChild name="list"><ReviewsTile full data={sample(3)} /></Story>
 <Story asChild name="loading" tags={["display"]}><ReviewsTile data={undefined} /></Story>
 <Story asChild name="load failed"><ReviewsTile data={null} /></Story>

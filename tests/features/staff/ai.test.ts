@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { isReasonFor, OBVIOUS_NOES, reasonsFor } from "../../../src/features/checks/checks.ts";
 import { askOf, decide } from "../../../src/features/staff/ai/decisions.ts";
 import { write, WRITE_BUDGET_MS } from "../../../src/features/staff/ai/writer.ts";
-import { bySeen, hidesFor, seenAs, sortedBy, turnsDownFor, viewOf, type Seen } from "../../../src/features/staff/finding.ts";
+import { bySeen, hidesFor, leadOf, seenAs, sortedBy, turnsDownFor, viewOf, type AiView, type Seen } from "../../../src/features/staff/finding.ts";
 import type { Clock } from "../../../src/lib/machines/budget.ts";
 import type { Decisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createFakeWriter, createOffWriter, SEEDED_QUESTIONS, type Writer } from "../../../src/lib/server/ai-writer.ts";
@@ -98,6 +98,13 @@ describe("what a finding says", () => {
     expect(viewOf(said)).toEqual({ state, verdict, saw: "scam" });
     expect(seenAs(said)).toBe(seen);
   });
+
+  const sureNo: AiView = { state: "sure", verdict: "no", saw: "scam" }, fairNo: AiView = { ...sureNo, state: "fairly" }, sureFine: AiView = { ...sureNo, verdict: "fine" }, unsure: AiView = { state: "unsure", verdict: "unsure", saw: "" };
+  it.each([
+    ["a sure no", sureNo, null, "down"], ["a fairly sure no", fairNo, null, null], ["not sure", unsure, null, null], ["a sure yes", sureFine, null, "leave"], ["no answer", null, null, null],
+    ["no answer while it rests", { state: "off" }, null, null], ["no answer yet", { state: "none" }, null, null], ["a sure no when it went up, and nothing since", { state: "none" }, sureNo, "down"], ["not sure when it went up", null, unsure, null],
+    ["a sure no after the report", sureNo, sureFine, "down"], ["a sure yes after the report, over one it wasn't sure of", sureFine, unsure, "leave"], ["a sure yes after a sure no", sureFine, sureNo, null], ["not sure after a sure no", unsure, sureNo, null],
+  ] as const)("on a post opens a person's call by what it said: %s", (_, ai, went, lead) => { expect(leadOf(ai, went)).toBe(lead); });
 
   it("puts the most serious first and keeps the order of those alike", () => {
     const rows = (["fine", undefined, "look", "serious", undefined, "lookOver", "serious"] as (Seen | undefined)[]).map((seen, id) => ({ id, seen }));

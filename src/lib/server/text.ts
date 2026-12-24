@@ -64,6 +64,14 @@ export class TextError extends Error {
   }
 }
 
+/** Twilio was never asked, because this Worker has no Twilio settings. It reads as Twilio's own 503 to anyone who doesn't look. */
+export class TextNotSetUp extends TextError {
+  constructor() {
+    super(503, null);
+    this.name = "TextNotSetUp";
+  }
+}
+
 /**
  * What a failed send is logged as, like "TWILIO 400 21610". Never an error's message: it can name the number
  * or hold the code. Logs carry no phone numbers and no codes.
@@ -110,7 +118,7 @@ export function createTwilioTexter(options: TwilioTexterOptions): Texter {
   // another object ("Illegal invocation").
   const call = (url: string, init: RequestInit) => {
     if (!options.accountSid || !options.apiKey || !options.apiSecret || !options.verifyService ||
-        !options.services.account || !options.services.news) throw new TextError(503, null);
+        !options.services.account || !options.services.news) throw new TextNotSetUp();
     return (options.fetch ?? fetch)(url, init);
   };
   const apiBase = options.apiBase ?? "https://api.twilio.com";

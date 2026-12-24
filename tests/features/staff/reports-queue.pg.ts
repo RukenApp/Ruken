@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, it, setDefaultTimeout } from "bun:test";
 import { GAMES, HELP_MESSAGES, MAKERS, MEMBERS, REVIEWS, seed } from "../../../scripts/seed-preview.ts";
-import { rolesOf } from "../../../src/features/staff/jobs.ts";
+import { rolesOf, type StaffJob } from "../../../src/features/staff/jobs.ts";
 import type { Reported, ReportQueue, ReportRow } from "../../../src/features/staff/views.ts";
 import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
@@ -13,17 +13,17 @@ import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 // The reports queue: its order, whose each case is, who took it, and many decided at once (staff spec, section 4.1).
 setDefaultTimeout(60_000);
 const origin = "https://example.test", ana = "ana", rae = "rae", [reporter, second] = [MEMBERS[0].id, MEMBERS[1].id];
-const root = { files: new MemoryFileStore(), play: { siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
+const root = { files: new MemoryFileStore(), looks: { postLockSince: null }, play: { siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
   ai: { decisions: createOffDecisions(), writer: createOffWriter() } };
 const review = REVIEWS[0].id, answer = HELP_MESSAGES.find(({ fromMaker }) => fromMaker)!.id, question = HELP_MESSAGES.find(({ fromMaker }) => !fromMaker)!.id, { id: gameId, slug } = GAMES[0], { id: pageUserId, handle } = MAKERS[0];
 const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000);
 let database: TestDatabase, db: TestDatabase["prisma"], talkId: string;
 
-async function call(userId: string, path: string, params: object, body?: object) {
+async function call(userId: string, path: string, params: object, body?: object, job: StaffJob = "checker") {
   const route = await import(`../../../src/routes/${path}.ts`), url = new URL(origin);
   const request = new Request(url, body && { method: "POST", body: JSON.stringify(body),
     headers: { origin, "content-type": "application/json", "Idempotency-Key": crypto.randomUUID() } });
-  const event = { request, url, params, locals: { root, viewer: { userId, ageBand: "adult" }, staff: { userId, sessionId: userId + "-staff", job: "checker", ticks: [], firstWeek: false, solo: false } } };
+  const event = { request, url, params, locals: { root, viewer: { userId, ageBand: "adult" }, staff: { userId, sessionId: userId + "-staff", job, ticks: [], firstWeek: false, solo: false } } };
   return databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => body ? route.POST(event) : Response.json(await route.load(event)) });
 }
 const queue = async (userId: string) => (await (await call(userId, "staff/reports/+page.server", {})).json() as { view: ReportQueue }).view.rows;
@@ -171,5 +171,35 @@ it("leads from a page, a post and a help message to the account of whoever wrote
     const { view } = await (await call(ana, `staff/reports/${path}/+page.server`, params)).json() as { view: { account: string | null } };
     expect(view.account, path).toBe("/staff/accounts/" + dana);
     expect(JSON.stringify(view), path).not.toContain(tess);
+  }
+});
+
+it("opens a post that staff took down for the Owner alone, and only while it is down", async () => {
+  const [wrote, host] = ["wrote", "host"].map(name => name.padEnd(24, "0")) as [string, string], dates = { madeAt: ago(1), changedAt: ago(1) };
+  for (const id of [wrote, host]) await db.user.create({ data: { id, name: "Pebble", email: id + "@example.test" } });
+  const says = (kind: string) => `Meet me after school (${kind})`, mine = { userId: wrote, ...dates };
+  const { id: under } = await db.talk.create({ data: { gameId, userId: host, title: "Tips", ...dates } });
+  const { id: talk } = await db.talk.create({ data: { gameId, ...mine, title: says("talk") } });
+  const { id: reply } = await db.talkReply.create({ data: { talkId: under, ...mine, words: says("reply") } });
+  const { id: reviewed } = await db.playerReview.create({ data: { gameId, ...mine, stars: 1, playedSeconds: 900, words: says("review") } });
+  const { id: answered } = await db.playerReview.create({ data: { gameId, userId: host, ...dates, stars: 1, playedSeconds: 900, words: "Too hard", answer: { create: { ...mine, words: says("answer") } } } });
+  const kinds = [
+    { kind: "talk", id: talk, mark: (data: object) => db.talk.update({ where: { id: talk }, data }), remove: () => db.talk.delete({ where: { id: talk } }) },
+    { kind: "reply", id: reply, mark: (data: object) => db.talkReply.update({ where: { id: reply }, data }), remove: () => db.talkReply.delete({ where: { id: reply } }) },
+    { kind: "review", id: reviewed, mark: (data: object) => db.playerReview.update({ where: { id: reviewed }, data }), remove: () => db.playerReview.delete({ where: { id: reviewed } }) },
+    { kind: "answer", id: answered, mark: (data: object) => db.reviewAnswer.update({ where: { reviewId: answered }, data }), remove: () => db.reviewAnswer.delete({ where: { reviewId: answered } }) },
+  ];
+  for (const { kind, id, mark, remove } of kinds) {
+    const open = (job: StaffJob) => call(ana, "staff/reports/post/[kind=post]/[id=id]/+page.server", { kind, id }, undefined, job);
+    const missing = async (jobs: StaffJob[], when: string) => { for (const job of jobs) await expect(open(job), `${kind} for ${job}, ${when}`).rejects.toMatchObject({ status: 404 }); };
+    await missing(["owner"], "up and not reported");
+    await mark({ hiddenAt: ago(0), hiddenById: null, hiddenReason: "other" });
+    await missing(["owner"], "hidden by our AI, which waits in Held");
+    await mark({ hiddenById: rae });
+    const { view } = await (await open("owner")).json() as { view: object };
+    expect(view, kind).toMatchObject({ kind, id, down: true, owner: true, writer: "Pebble", account: "/staff/accounts/" + wrote, reports: [], [kind === "talk" ? "title" : "words"]: says(kind) });
+    await missing(["lead", "checker"], "down");
+    await remove();
+    await missing(["owner"], "deleted by its writer");
   }
 });

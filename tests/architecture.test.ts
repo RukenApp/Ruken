@@ -384,6 +384,16 @@ it("the accounts country table is the only country list", () => {
   })).toEqual([]);
 });
 
+it("never uses AbortSignal.any, which the oldest browsers Ruken is built for don't have: waitOrLeave does the same", () => {
+  expect(sourceFiles.filter(path => /AbortSignal\s*\.\s*any\s*\(/.test(readFileSync(path, "utf8")))).toEqual([]);
+});
+
+it("asks what is drawn, and shows things over everything, only through the helpers that also work in Safari 16.4", () => {
+  const helpers = ["src/lib/is-shown.ts", "src/lib/ui/on-top.ts"];
+  expect(sourceFiles.filter(path => !helpers.includes(path) &&
+    /\b(?:checkVisibility|showPopover|hidePopover|togglePopover)\b|matches\(\s*["'`]:popover-open/.test(readFileSync(path, "utf8")))).toEqual([]);
+});
+
 it("imports UI components directly, never through the folder or index", () => {
   const wrong: string[] = [];
   for (const path of sourceFiles) {
@@ -495,6 +505,15 @@ it("stores a picture a person sends only from the two places that clean it", () 
     "src/features/childsafety/move.ts", "src/features/gamefiles/pull.ts", "src/features/games/fake-encoder.ts",
     "src/features/games/ladders.ts", "src/features/games/media.ts", "src/features/games/undo.ts", "src/features/profiles/editor.ts",
   ]);
+});
+
+it("every route that saves what people post writes down its look, and has it looked at", () => {
+  // Taking a review away saves no words.
+  const saves = files("src/routes").flatMap(path => [...readFileSync(path, "utf8")
+    .matchAll(/^.*\b(?:saveReview|answerReview|startTalk|editTalk|reply|editReply)\((?:review|talk)Repository\(.*$/gm)]
+    .filter(([line]) => !line.includes("params.slug, null)")).map(([line]) => [path, line.trim()] as const));
+  expect(saves).toHaveLength(8);
+  for (const [path, line] of saves) expect(line, path).toMatch(/\bandLook\(.*Repository\((?:undefined, ){1,2}(?:event\.locals\.|locals\.)?root\.looker\)/);
 });
 
 it("keeps SvelteKit's origin protection for form actions", () => {
@@ -648,6 +667,7 @@ it("classifies every repository and tracks adoption of the people rule", () => {
     gamefiles: "Game files only",
     games: "Maker credits remain visible",
     kit: "A person's own reports; makers' totals",
+    looks: "What the AI reads of a post, whoever limited whom",
     membership: "Own membership",
     money: "Own money by who shares it; staff by power; the split page has shares and no amounts",
     people: "Owns the rule",
@@ -692,6 +712,19 @@ it("keeps the video choice on device and the reverse block private", () => {
     if (path.startsWith("src/routes/") || path.endsWith(".svelte"))
       expect(source.includes("blockedMe"), path).toBe(false);
   }
+});
+
+/** The queries that take a piece of SQL for a value. Prisma puts pieces together only inside its own `sql`, and sends any other as text. */
+function piecesAsValues(source: string): string[] {
+  const pieces = [...source.matchAll(/\b(?:const|let) (\w+)[^=\n]*= (?:Prisma\.)?sql`|\b(?:const|let) (\w+)[^=\n]*= \{[^;]*?Prisma\.sql`/g)].map(([, one, many]) => one ?? many);
+  return [...source.matchAll(/\$(?:queryRaw|executeRaw)(?:<(?:[^`(])*>)?`([^`]*)`/g)].flatMap(([, query]) =>
+    [...query!.matchAll(/\$\{(\w+)/g)].map(([, name]) => name!).filter(name => pieces.includes(name)));
+}
+it("puts pieces of SQL together only inside Prisma's own sql", () => {
+  for (const path of files("src", /\.ts$/)) expect(piecesAsValues(readFileSync(path, "utf8")), path).toEqual([]);
+  expect(piecesAsValues("const OLD = Prisma.sql`x`; db.$queryRaw<Row[]>`SELECT 1 WHERE ${OLD}`")).toEqual(["OLD"]);
+  expect(piecesAsValues("const TABLE: Of = {\n a: Prisma.sql`x` }; tx.$executeRaw`SELECT 1 FROM ${TABLE[kind]}`")).toEqual(["TABLE"]);
+  expect(piecesAsValues("const OLD = Prisma.sql`x`; db.$queryRaw(Prisma.sql`SELECT 1 WHERE ${OLD} AND id = ${id}`)")).toEqual([]);
 });
 
 it("keeps the record directly above the shell, with only library dependencies", () => {

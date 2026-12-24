@@ -162,7 +162,7 @@ it("checks each source against its reader and removes inaccessible rows from bot
   }
   await db.game.update({ where: game, data: { ageRating: "age_3" } });
   await db.talk.update({ where: { id: talkId }, data: hidden });
-  expect((await topic())?.hidden).toBe(true);
+  expect((await topic())?.hidden).toBe("checking");
   await check(["talk_reply", "talk_liked"]);
   await db.talk.update({ where: { id: talkId }, data: shown });
   for (const { id } of [parent, child]) {

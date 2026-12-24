@@ -2,12 +2,13 @@ import { systemClock } from "../../../lib/clock.ts";
 import { mostOf } from "../../../lib/server/ai-cost.ts";
 import type { Written } from "../../../lib/server/ai-writer.ts";
 import { empty } from "../../actions/actions.ts";
-import { blot, lanesOver, setAside, type AiHold } from "../../record/record.ts";
+import { shutOut } from "../../looks/looks.ts";
+import { blot, setAside, stoppedNow, type AiHold } from "../../record/record.ts";
 import { askOf, write } from "../ai/writer.ts";
 import { shutRoom } from "../ask-rooms.ts";
 import { may, roomsOf, type Power } from "../jobs.ts";
-import { askLimit, countOf, heldWaiting, keepQuestion, linesSince, MANY_LOOKS, notLookedOver, ownerAway, reportsWaiting, stillHere, team, type Count } from "../repository.ts";
-import { resting, spotsLeft } from "./ai.ts";
+import { askLimit, countOf, heldWaiting, keepQuestion, linesSince, MANY_LOOKS, notLookedOver, ownerAway, purgeWaits, reportsWaiting, stillHere, team, type Count } from "../repository.ts";
+import { resting, restAfter, spotsLeft } from "./ai.ts";
 import { looksToAnswer } from "./appeals.ts";
 import { banAsks, limitAsks, refundAsks, switchAsks } from "./asks.ts";
 import { QUESTION_LONGEST, type AskAnswer, type DeskRow, type DeskView } from "./desk.browser.ts";
@@ -49,13 +50,22 @@ async function awayFor({ userId }: Access, now: Date): Promise<DeskView["away"]>
   return who === "other" && !away.cover ? null : { who, owner: away.name, until: away.until.toISOString(), cover: away.cover?.name ?? null };
 }
 
-async function watchFor({ staff }: Access, now: Date): Promise<DeskView["watch"]> {
+async function watchFor({ staff, looker }: Access, now: Date): Promise<DeskView["watch"]> {
   if (!may(staff.job, staff.ticks, "owner")) return null;
-  const lines = await linesSince(["sign_in", "sign_in.locked"], new Date(now.getTime() - 86_400_000)), people = new Map<string | null, { name: string | null; at: string[] }>();
+  const lines = await linesSince(["sign_in", "sign_in.locked", "ai.refused"], new Date(now.getTime() - 86_400_000)), people = new Map<string | null, { name: string | null; at: string[] }>();
   for (const { action, actorId, actorName, at } of lines)
     if (action === "sign_in") people.set(actorId, { name: actorName, at: [...people.get(actorId)?.at ?? [], at] });
-  return { stopped: await lanesOver(), signIns: [...people.values()], locked: lines.filter(({ action }) => action === "sign_in.locked").map(({ actorName, at }) => ({ name: actorName, at })),
+  const shut = await shutOut(looker, now);
+  // While nothing checks new posts, the red line says it all, and leads to Our AI, which says what to press.
+  const stopped = [...(await stoppedNow()).filter(what => !shut || what !== "words" && !what.startsWith("rest_")), ...!shut && lines.some(({ action }) => action === "ai.refused") ? ["refused" as const] : [], ...await purgeWaits(now) ? ["purge" as const] : []];
+  return { shut, stopped, signIns: [...people.values()], locked: lines.filter(({ action }) => action === "sign_in.locked").map(({ actorName, at }) => ({ name: actorName, at })),
     looks: (await looksLately(now)).filter(({ n }) => n >= MANY_LOOKS) };
+}
+
+/** Why the Ask box waits. One that can't pay for even the shortest question waits too. */
+async function askRests(access: Access, now: Date) {
+  const { ai: { writer }, staff } = access;
+  return resting(access, now, "writer", writer.name === "vendor" ? mostOf(writer, await askOf("ask", "", roomsOf(staff.job, staff.ticks))) : 0);
 }
 
 /** Everyone on staff has a Desk. Money has no Safety room, and Read only with the Money tick can't open an account either. */
@@ -63,7 +73,7 @@ export async function deskRoom(access: Access): Promise<DeskView> {
   const { staff } = access, now = new Date(systemClock.epochMs());
   const rows = await Promise.all(COUNTS.filter(({ power }) => may(staff.job, staff.ticks, power))
     .map(async ({ id, href, count }): Promise<DeskRow> => ({ id, href, ...await count(access, now) })));
-  return { now: now.getTime(), rows: rows.filter(({ n }) => n), asks: answers([...await switchAsks(access), ...await refundAsks(access)]), rest: await resting(access, now, "writer"),
+  return { now: now.getTime(), rows: rows.filter(({ n }) => n), asks: answers([...await switchAsks(access), ...await refundAsks(access)]), rest: await askRests(access, now),
     away: await awayFor(access, now), watch: await watchFor(access, now), solo: staff.solo };
 }
 
@@ -82,7 +92,7 @@ export const askOurAi: PressRun = async (access, { question: typed, ...rest }) =
   let rests = room ? null : await resting(access, at, "writer"), hold: AiHold | null = null, written: Written | null = null;
   if (!room && !rests) {
     const ask = await askOf("ask", question, open), held = await setAside({ lane: "staff", micros: mostOf(ai.writer, ask), at });
-    if (typeof held === "string") rests = "limit";
+    if (typeof held === "string") rests = restAfter(held);
     else {
       hold = held;
       written = await write(ai.writer, ask);

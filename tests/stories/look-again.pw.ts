@@ -1,6 +1,6 @@
 // Asking to be looked at again, and the second look, where the journeys can't go: answers that are lost, late or refused.
 // The catalogue has no server, so they are made up here. tests/features/staff/look-again.pg.ts holds what the server does.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
@@ -90,6 +90,30 @@ test("a refusal about the words can be sent again with other words", async ({ pa
   await expect(send).toBeEnabled();
   await expect(card.getByRole("button", { name: "Try again" })).toHaveCount(0);
 });
+
+// A refused picture and a refused link are in tests/journeys/people/checks.pw.ts.
+for (const [title, name, under] of [
+  ["Profiles/MakerPage", "own page taken down by Ruken", page => page.getByRole("heading", { level: 1 })],
+  ["Profiles/PageEditor", "taken down by Ruken", page => page.locator("[data-page-down] ~ *").first()],
+  ["Games/Reviews", "taken-down form", page => page.getByRole("button", { name: "Delete my review" })],
+  ["Games/Reviews", "taken-down review", page => page.locator("[data-review-list] ~ *").first()],
+  ["Games/Reviews", "taken-down answer", page => page.locator("[data-review-list] ~ *").first()],
+  ["Games/Talks", "TalkThread taken down", page => page.getByRole("button", { name: "Delete" })],
+  ["Games/Talks", "TalkThread own reply taken down", page => page.getByText("That worked!")],
+] as [string, string, (page: Page) => Locator][]) {
+  test(`what is under Ask us to look again stays where it is when the button comes: ${title}, ${name}`, async ({ page }) => {
+    let answer = () => {};
+    const waits = new Promise<void>((resolve) => { answer = resolve; }), button = page.getByRole("button", { name: "Ask us to look again" });
+    await page.route("**/api/appeals?*", async (route) => { await waits; await route.fulfill({ json: { state: "open" } }); });
+    await open(page, title, name);
+    const before = await under(page).boundingBox();
+    expect(before).not.toBeNull();
+    await expect(button).toHaveCount(0);
+    answer();
+    await expect(button).toBeVisible();
+    expect(await under(page).boundingBox()).toEqual(before);
+  });
+}
 
 test("a second look leaves the list once it is answered, and the focus is on what happened", async ({ page }) => {
   const sent: string[] = [];

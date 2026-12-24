@@ -1,3 +1,4 @@
+import { DELETION_WAIT_DAYS } from "../../../lib/account-rules.ts";
 import { systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import { createRateLimiter, type RateLimitResult } from "../../../lib/server/rate-limit.ts";
@@ -6,6 +7,7 @@ import { WAITING } from "../../profiles/profiles.ts";
 import { appendRecord, recordAiCall, recordLines, settle, type AiHold, type FreeAiCall, type RecordLine } from "../../record/record.ts";
 import { stillOnStaff, type Presser } from "./access.ts";
 import { hiddenPosts } from "./ai.ts";
+import { waitingFlags } from "./reads.ts";
 
 // What the Desk says waits (staff spec, section 7.1), and what somebody asked the staff AI there (section 6.4).
 
@@ -32,10 +34,10 @@ export async function reportsWaiting(): Promise<Count> {
   return countOf(things.flat().map(({ _min: { madeAt } }) => madeAt!));
 }
 
-/** The pictures, banners and links that wait for a person, and the posts the AI hid until one looks. */
+/** The pictures, banners and links that wait for a person, the posts the AI hid until one looks, and what it isn't sure about. */
 export async function heldWaiting(): Promise<Count> {
   const { _count, _min } = await prisma().mediaCheck.aggregate({ where: { state: { in: [...WAITING] } }, _count: true, _min: { at: true } });
-  const posts = countOf((await hiddenPosts()).map(({ hiddenAt }) => hiddenAt)), dates = [_min.at, posts.since].filter(at => at !== null);
+  const posts = countOf([...(await hiddenPosts()).map(({ hiddenAt }) => hiddenAt), ...(await waitingFlags()).map(({ at }) => at)]), dates = [_min.at, posts.since].filter(at => at !== null);
   return { n: _count + posts.n, since: countOf(dates).since };
 }
 
@@ -73,6 +75,11 @@ export async function linesSince(actions: string[], from: Date): Promise<RecordL
     if (!cursor || page!.lines.at(-1)!.at < start) return lines;
   }
 }
+
+/** Whether an account should have been gone for over a day, and waits because something they wrote could harm a child and has no case yet. */
+export const purgeWaits = async (now: Date) => (await prisma().$queryRaw<unknown[]>`SELECT 1 FROM "DeletionRequest" r
+  JOIN "AiLook" l ON l."personId" = r."userId" AND (l."scores" -> 'harm') IS NOT NULL
+  WHERE r."cancelledAt" IS NULL AND r."purgedAt" IS NULL AND r."purgeAfter" <= ${now} AND r."requestedAt" < ${new Date(+now - (DELETION_WAIT_DAYS + 1) * 86_400_000)} LIMIT 1`).length > 0;
 
 const LEAD = { job: "lead", endedAt: null, pausedAt: null } as const;
 /** The Owner's time away, unless it is over. `cover` is null once that person is no longer a Lead at work. */
