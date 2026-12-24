@@ -11,6 +11,6 @@ export const GET: RequestHandler = async ({ locals, url }) => {
   const raw = params.get("cursor");
   const cursor = raw === null ? null : decodeCursor(raw);
   if (raw !== null && !cursor) return empty(400);
-  const page = await inboxPage(locals.viewer, { opensAt: locals.root.opensAt }, filter, cursor);
+  const page = await inboxPage(locals.viewer, { opensAt: locals.root.opensAt, production: locals.root.auth.production }, filter, cursor);
   return Response.json(page, { headers: noStore });
 };

@@ -5,27 +5,29 @@
   import Icon from "../../lib/ui/Icon.svelte";
   import Row from "../../lib/ui/Row.svelte";
   import { getWords } from "../../lib/ui/words.ts";
-  import type { CreatorsWords } from "../../lib/words/creators/index.ts";
+  import { pickCreatorsWords } from "../../lib/words/creators/index.ts";
   import { localeOf } from "../../lib/words/format.ts";
   import type { FanClips } from "./ports.ts";
 
-  let { fanClips, words }: { fanClips: FanClips; words: CreatorsWords } = $props();
-  const counts = new Intl.NumberFormat(localeOf({ language: getWords().locale, country: "US" }));
+  let { fanClips, languages }: { fanClips: FanClips; languages?: readonly string[] } = $props();
+  const words = getWords();
+  const creators = $derived(pickCreatorsWords(languages ?? words.locale));
+  const counts = $derived(new Intl.NumberFormat(localeOf({ language: creators.locale })));
 </script>
 
 <div class="clips" data-state={fanClips.own ? "own" : "public"}>
   {#if fanClips.own}
-    <Row icon="lock" title={words.profile.own.row} line={words.profile.own.rowLine} href={resolve("/studio/creator")} />
+    <Row icon="lock" title={creators.profile.own.row} line={creators.profile.own.rowLine} href={resolve("/studio/creator")} />
   {/if}
   <div class="grid">
     {#if fanClips.canPost}
       <a class="add" href={resolve("/studio/creator/post")} data-state="post">
-        <span><Icon name="camera" /></span>{words.home.post}
+        <span><Icon name="camera" /></span>{creators.home.post}
       </a>
     {/if}
     {#each fanClips.clips as clip (clip.id)}
       {@const href = clip.state === null ? resolve("/c/[post=id]", { post: clip.id }) : resolve("/studio/creator/clip/[post=id]", { post: clip.id })}
-      {@const line = clip.state === null ? words.clip.watched(counts.format(clip.watched)) : words.state[clip.state]}
+      {@const line = clip.state === null ? creators.clip.watched(counts.format(clip.watched)) : creators.state[clip.state]}
       <div data-post={clip.state ?? "shown"}>
         <GameTile shape="tall" name={clip.name} maker={line} {href}>
           {#snippet picture()}

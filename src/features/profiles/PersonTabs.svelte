@@ -18,8 +18,9 @@
   import type { FanClips, PersonItem, PersonTab, PersonList } from "./ports.ts";
   import ClipGrid from "./ClipGrid.svelte";
 
-  let { handle, name, copy, tabs, initial, fanClips, read = request }: {
+  let { handle, name, copy, tabs, initial, fanClips, languages, read = request }: {
     fanClips?: FanClips;
+    languages?: readonly string[];
     tabs: PersonTab[]; handle: string; name: string; copy: PeopleWordsShape["page"]; initial?: PersonTab;
     read?: (tab: PersonTab, offset: number) => Promise<PersonList>;
   } = $props();
@@ -54,8 +55,8 @@
   }
 
   const lists = { reposts: list("reposts"), reviews: list("reviews") };
-  const locale = getWords().locale;
-  const creators = $derived(fanClips && pickCreatorsWords(locale));
+  const words = getWords();
+  const creators = $derived(fanClips && pickCreatorsWords(languages ?? words.locale));
   const choices = $derived([
     ...creators ? [{ value: "clips", label: creators.profile.clips }] : [],
     ...tabs.map(value => ({ value, label: copy[value] })),
@@ -71,7 +72,7 @@
   <Tabs manual label={name} bind:value tabs={choices} />
   {#if fanClips && creators}
     <div hidden={value !== "clips"} data-person-tab="clips" data-state="ready">
-      {#if value === "clips"}<ClipGrid {fanClips} words={creators} />{/if}
+      {#if value === "clips"}<ClipGrid {fanClips} {languages} />{/if}
     </div>
   {/if}
   {#each tabs as tab (tab)}

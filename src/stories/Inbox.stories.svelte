@@ -25,6 +25,16 @@
   ];
   const inbox = { rows, asOf: at(0), seenAt: at(1440), next: "next" };
   const flat = { name: null, game: null, slug: null, targetId: null };
+  const clip = { name: null, targetId: "a".repeat(24) };
+  const creators = [
+    row("creator", 1, { ...clip, extra: { event: "shown" } }),
+    row("creator", 2, { ...flat, extra: { event: "streams_on" } }),
+    row("creator", 3, { ...clip, extra: { event: "sent_back", reason: "other_game" } }),
+    row("creator", 4, { ...clip, extra: { event: "failed", reason: "ours" } }),
+    rows[1]!,
+    row("creator", 1500, { ...flat, game: "Night Lap", extra: { event: "taken_down", reason: "copied" } }),
+    row("creator", 1800, { ...flat, extra: { event: "streams_stopped" } }),
+  ];
   const outcomes = [
     row("report_outcome", 5, { ...flat, extra: { kind: "talk", outcome: "taken_down" } }),
     row("refund", 10, { ...flat, extra: { cents: 999 } }),
@@ -61,6 +71,7 @@
 <Story asChild name="InboxScreen Show more loading">{@render frame({ state: "ready", inbox, more: "loading" })}</Story>
 <Story asChild name="InboxScreen Show more failed">{@render frame({ state: "ready", inbox, more: "failed" })}</Story>
 <Story asChild name="InboxScreen pad">{@render frame({ state: "ready", inbox }, true)}</Story>
+<Story asChild name="InboxRow creators">{@render frame({ state: "ready", inbox: { ...inbox, rows: creators, next: null } })}</Story>
 <Story asChild name="InboxRow report outcomes">{@render frame({ state: "ready", inbox: { ...inbox, rows: outcomes, next: null } })}</Story>
 <Story asChild name="InboxRow what Ruken decided">{@render frame({ state: "ready", inbox: { ...inbox, rows: told, next: null } })}</Story>
 <Story asChild name="InboxRow our message about help lines">{@render frame({ state: "ready", inbox: care(false) })}</Story>

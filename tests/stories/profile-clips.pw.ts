@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { PAD, plugInPad, pressPad } from "../support/pad.ts";
+import { checkAxe } from "../journeys/inbox/check-page.ts";
+import { PAD, padReachesEverything, plugInPad, pressPad } from "../support/pad.ts";
 import { LAYOUTS } from "../support/phone.ts";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
 
@@ -13,6 +14,16 @@ async function open(page: Page, name: string) {
 }
 
 for (const { viewport } of Object.values(LAYOUTS)) {
+  for (const name of ["fan clips", "fan clips own"]) {
+    test(`${name} accessibility and pad at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await plugInPad(page);
+      await open(page, name);
+      await checkAxe(page);
+      await padReachesEverything(page);
+    });
+  }
+
   test(`fan clips on a profile at ${viewport.width}x${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     const tab = page.getByRole("tab", { name: "Fan clips" }), panel = page.locator('[data-person-tab="clips"]');
