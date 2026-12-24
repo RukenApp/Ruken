@@ -6,8 +6,8 @@ import { addDays, addMonths, lastPaydayBy, monthOf, monthOfDay, startOf, toMonth
 import { MOST_DAYS, type LastPay } from "../last-pay.ts";
 import { payState, unconfirmed, type PayState } from "../pay-state.ts";
 import { rulesFor } from "../rules.ts";
-import { sharesFor, type Split } from "../split.ts";
 import { lockLedger, type LedgerTx } from "./ledger.ts";
+import { splitsOf } from "./shares.ts";
 
 // Leaving. "Money owed is paid out first", so an account whose 14 days are over stays closed, and whole, until its last pay is out.
 // Accounts is below money, so its purge is handed these functions by the job that runs it. scripts/seed-preview.ts loads this file
@@ -48,14 +48,6 @@ const playedIn = (db: LedgerTx, studios: string[], final: string, lastDay: Day) 
     AND d."day" BETWEEN (c."periodStart" AT TIME ZONE 'America/Chicago')::date AND (c."periodEnd" AT TIME ZONE 'America/Chicago')::date
     AND NOT EXISTS (SELECT 1 FROM "MembershipRefund" r WHERE r."chargeId" = c."id"))`;
 
-/** Every split of some studios, as `sharesFor` takes one studio's. */
-async function splitsIn(db: LedgerTx, studios: string[]) {
-  const versions = await db.splitVersion.findMany({ where: { studioUserId: { in: studios } },
-    select: { id: true, studioUserId: true, fromPeriod: true, at: true, shares: { select: { userId: true, percent: true } } } });
-  return (studio: string): Split[] => versions.filter(({ studioUserId }) => studioUserId === studio)
-    .map(({ id, fromPeriod, at, shares }) => ({ id, from: toMonth(fromPeriod), at, shares }));
-}
-
 /**
  * Whether a month up to someone's last day isn't final yet, and in it their own studio was shared or a member who paid played its games.
  * Such a month still needs them as its maker: Ruken holds the games of someone who is gone, and those earn nothing for anyone.
@@ -63,11 +55,11 @@ async function splitsIn(db: LedgerTx, studios: string[]) {
 async function monthNeeds(db: LedgerTx, userId: string, lastDay: Day): Promise<boolean> {
   const final = await lastFinal(db), last = monthOfDay(lastDay);
   if ((await playedIn(db, [userId], final?.period ?? "", lastDay)).length) return true;
-  const splits = (await splitsIn(db, [userId]))(userId), first = splits.map(({ from }) => from).sort()[0];
-  if (!first) return false;
-  const next = final && addMonths(toMonth(final.period), 1);
+  const oldest = await db.splitVersion.findFirst({ where: { studioUserId: userId }, orderBy: { fromPeriod: "asc" }, select: { fromPeriod: true } });
+  if (!oldest) return false;
+  const splits = await splitsOf([userId], db), first = toMonth(oldest.fromPeriod), next = final && addMonths(toMonth(final.period), 1);
   for (let month = next && next > first ? next : first; month <= last; month = addMonths(month, 1))
-    if (sharesFor(userId, month, splits).some(share => share.userId !== userId)) return true;
+    if (splits(userId, month).some(share => share.userId !== userId)) return true;
   return false;
 }
 
@@ -97,8 +89,8 @@ async function hasMoreComing(db: LedgerTx, userId: string, now: Date, lastDay: D
   const earned = [...paid, ...await playedIn(db, studios, final?.period ?? "", lastDay)];
   if (!earned.length) return false;
 
-  const splitsOf = await splitsIn(db, studios);
-  return earned.some(from => sharesFor(from.studio, toMonth(from.month), splitsOf(from.studio), [{ userId, lastDay }]).some(share => share.userId === userId));
+  const splits = await splitsOf(studios, db, [{ userId, lastDay }]);
+  return earned.some(from => splits(from.studio, toMonth(from.month)).some(share => share.userId === userId));
 }
 
 /**

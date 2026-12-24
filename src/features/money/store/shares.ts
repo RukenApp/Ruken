@@ -3,7 +3,7 @@ import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
 import { heldAt, isAdultOn } from "../../accounts/accounts.ts";
-import { monthOf, toMonth, type Month } from "../calendar.ts";
+import { monthOf, toMonth, type Day, type Month } from "../calendar.ts";
 import {
   bySize, heard, SHARE_CHANGES, typedHandle, type AskProblem, type ShareAskNow, type ShareAskView, type Sharer, type ShareReply, type WantedShare,
 } from "../shares.ts";
@@ -33,16 +33,17 @@ function lastDayOf({ status, moneyLeaving, deletionRequests: [purge] }: Prisma.U
 
 /**
  * Who shares each studio's money in any month. `before` leaves out the splits agreed from that moment on, which is what a split took
- * the place of. A month that is being closed reads it in its own transaction.
+ * the place of. A month that is being closed reads it in its own transaction. `leaves` is whoever would leave on a day that isn't
+ * written down yet.
  */
-export async function splitsOf(makers: readonly string[], db: Reads = prisma()): Promise<(makerUserId: string, month: Month, before?: Date) => Share[]> {
+export async function splitsOf(makers: readonly string[], db: Reads = prisma(), leaves: readonly { userId: string; lastDay: Day }[] = []): Promise<(makerUserId: string, month: Month, before?: Date) => Share[]> {
   const versions = await db.splitVersion.findMany({ where: { studioUserId: { in: [...makers] } }, select: {
     id: true, studioUserId: true, fromPeriod: true, at: true, shares: { select: { userId: true, percent: true, user: { select: leaving } } },
   } });
-  const left = versions.flatMap(({ shares }) => shares).flatMap(({ userId, user }) => {
+  const left = [...leaves, ...versions.flatMap(({ shares }) => shares).flatMap(({ userId, user }) => {
     const lastDay = lastDayOf(user);
     return lastDay ? [{ userId, lastDay }] : [];
-  });
+  })];
   return (makerUserId, month, before) => sharesFor(makerUserId, month, versions.filter(({ studioUserId, at }) => studioUserId === makerUserId && (!before || at < before))
     .map(({ id, fromPeriod, at, shares }) => ({ id, from: toMonth(fromPeriod), at, shares })), left);
 }

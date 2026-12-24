@@ -692,3 +692,19 @@ it("a preview's old accounts wait for their money too", async () => {
   await clean();
   expect(await whole(one)).toEqual(GONE);
 }, 60_000);
+
+it("a sharer who is gone keeps no maker waiting, and their part is the maker's", async () => {
+  // Neither can be paid, so only the month they share could hold the maker.
+  const [one, gone, other] = [await maker(), await maker(), await maker()];
+  await refuse(one);
+  await shares(one.id, { [one.id]: 60, [gone.id]: 40 });
+  // All of the other studio's money goes to someone who is gone, so it is its maker's again.
+  await shares(other.id, { [gone.id]: 100 });
+  await books.sale(other.game, other.id, "2027-03-02T12:00:00Z");
+  await db.user.update({ where: { id: gone.id }, data: { status: "deleted" } });
+  await db.moneyLeaving.create({ data: { userId: gone.id, lastDay: new Date("2027-02-10"), at } });
+  await due(one);
+  await due(other);
+  expect(await purge()).toBe(1);
+  expect([await whole(one), await whole(other)]).toEqual([GONE, kept(other)]);
+}, 60_000);
