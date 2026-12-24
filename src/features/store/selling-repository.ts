@@ -1,6 +1,8 @@
+import { chicagoDayOf } from "../../lib/clock.ts";
 import { prisma } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
+import { pickSellingWords } from "../../lib/words/selling/index.ts";
 import type { Viewer } from "../accounts/accounts.ts";
 import { GameError, gamesRepository, type MakerGame } from "../games/games.ts";
 
@@ -96,11 +98,13 @@ export function changingExtras<T>(owner: MakerGame, work: (extras: ExtraStore) =
 /**
  * Puts a draft that a person at Ruken accepted in the store, and deletes it. Whoever calls holds its game and has checked it. A new
  * extra keeps the draft's id, so its address stays. A changed one stays where it is, also when its maker took it out of the store.
- * Answers the picture nothing shows any more, whose file can go once this is saved.
+ * It refuses a season that is over, and a change whose version isn't higher than the one that is out: a page still open on the old
+ * price buys by that number. Answers the picture nothing shows any more, whose file can go once this is saved.
  */
 export async function acceptExtra(tx: Prisma.TransactionClient, id: string, acceptedAt: Date): Promise<string | null> {
   const { gameId, extraId, code, kind, name, says, priceCents, pictureKey, lastDay, version } = await tx.extraDraft.findUniqueOrThrow({ where: { id } });
   if (code === null || name === null || says === null || priceCents === null) throw new Error("An extra that was sent is whole");
+  if (lastDay && lastDay.toISOString().slice(0, 10) < chicagoDayOf(+acceptedAt)) throw new GameError(pickSellingWords("en").check.over, 409);
   const data = { kind, name, says, priceCents, pictureKey, lastDay, version, acceptedAt }, where = { gameId };
   await tx.extraDraft.delete({ where: { id } });
   if (!extraId) {
@@ -108,7 +112,8 @@ export async function acceptExtra(tx: Prisma.TransactionClient, id: string, acce
     await tx.gameExtra.create({ data: { ...data, id, gameId, code, position: (position ?? -1) + 1 } });
     return null;
   }
-  const { pictureKey: old } = await tx.gameExtra.findUniqueOrThrow({ where: { id: extraId }, select: { pictureKey: true } });
+  const { pictureKey: old, version: out } = await tx.gameExtra.findUniqueOrThrow({ where: { id: extraId }, select: { pictureKey: true, version: true } });
+  if (version <= out) throw new Error("A change to an extra has a higher version than the one that is out");
   await tx.gameExtra.update({ where: { id: extraId }, data });
   return old && old !== pictureKey && await extraStore(tx, gameId).pictureIsFree(old) ? old : null;
 }

@@ -350,14 +350,17 @@ describe("a maker leaves", () => {
 
   it("keeps every row when a picture can't be deleted, lets nobody accept it meanwhile, and the next run finishes", async () => {
     const { gameId, id, pictureKey } = await waiting();
+    const award = await db.achievementDraft.create({ data: { gameId, code: "dry-feet", title: "Dry feet", description: "Cross the river.", state: "waiting", version: 1, sentAt: at } });
     const remove = files.delete.bind(files);
     files.delete = () => Promise.reject(new Error("the bucket is down"));
     await expect(purge()).rejects.toThrow("1 account(s) could not be deleted; 0 were.");
     expect(await db.extraDraft.findUnique({ where: { id } })).toMatchObject({ pictureKey, state: "draft" });
+    expect(await db.achievementDraft.findUnique({ where: { id: award.id } })).toMatchObject({ title: "Dry feet", state: "draft" });
     expect(await accept(gameId, id)).toBe(false);
 
     files.delete = remove;
     expect(await purge()).toBe(1);
     expect([files.keys(), await db.extraDraft.count({ where: { gameId } }), await db.gameExtra.count({ where: { gameId } })]).toEqual([[], 0, 0]);
+    expect(await db.achievementDraft.count({ where: { gameId } })).toBe(0);
   }, 60_000);
 });

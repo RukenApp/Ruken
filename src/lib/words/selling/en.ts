@@ -95,6 +95,7 @@ export const words = {
     play: "Play it with the extra locked, then unlocked.", earn: "Earn it in the game. A note shows when the game sends the code.",
     accept: "Accept", sendBack: "Send back", why: "Why send it back?", note: "Say more", accepted: "Accepted. It's out now.",
     returned: "Sent back. We told the maker.", reason: "Pick a reason.", old: "The maker changed this. Look at the new one.",
+    over: "This season is already over. Send it back so its maker can pick a new last day.",
   },
   off: {
     title: "Store", go: "Turn its store off", ask: (game: string) => `Turn ${game}'s store off?`,
