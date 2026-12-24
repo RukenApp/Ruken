@@ -8,6 +8,12 @@ Written on 2026-12-23. Every change that was waiting for you is here, once. Noth
 
 **Are the words below right?** Say yes, or say which number to change.
 
+**When staff took a post down because it may show harm to a child, may its writer still delete it?** Say "keep it" or "let them delete it".
+
+- **We recommend "keep it".** Staff then lock the post instead of only taking it down, and we keep a locked copy for your report and after it. If the writer deletes the post or the account, our copy stays. You said "we lock the file, quarantine, and report" about a picture, and that it is never deleted. This is the same rule for a post.
+- **Until that lock opens, it stays as it is today.** A writer can delete a review, a talk or a reply that staff took down, and then it's gone. So report one as soon as staff tell you.
+- **The lock opens with the line that waits in 5.** That line already says we keep the words when someone deletes them, so "keep it" needs no new words. "Let them delete it" changes that line, and the lock too.
+
 ## Already decided
 
 You said yes to these three. Each one is being built. The words about them wait for that.
@@ -119,7 +125,7 @@ New in the list of what Ruken keeps in the browser, on Cookies and on Privacy: "
 
 | Before | After | Why |
 |---|---|---|
-| Staff read a question to a maker "only if an answer is reported" | "only if you or the maker report something in it". **Waits:** "or if our AI hides it" | A maker can report a message too |
+| Staff read a question to a maker "only if an answer is reported" | "only if you or the maker report something in it". **Waits:** "or if our AI hides it" | The page was wrong. A maker can report a player's message too, and then staff read it |
 | Nothing on what we decide | What we did, when and why is kept, also after the account is deleted. Staff can write notes. Our message about it stays 90 days | We do this today |
 | Nothing on closing an account for good | We keep a scrambled copy of its phone number, so it can't join again | We do this today |
 | Nothing on who looks at pictures and links | Pictures show at once, and nobody looks first. We check a link's address against our own rules first | True today. Until the AI is on, it also says we send them to nobody |
