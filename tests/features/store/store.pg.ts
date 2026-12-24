@@ -91,6 +91,12 @@ it("says when a press of Pay hasn't ended, to that person and for the version it
   try {
     expect(await row(viewer)).toMatchObject({ pressed: true, paying: null });
     expect(await row(null)).toMatchObject({ pressed: false });
+    // After a minute it has started or never will, so a card that was turned down leaves no doubt behind.
+    const pressedAgo = (ms: number) => database.prisma.extraCheckout.update({ where: { id: checkout }, data: { openedAt: new Date(clock.epochMs() - ms) } });
+    await pressedAgo(60_000);
+    expect(await row(viewer)).toMatchObject({ pressed: false });
+    await pressedAgo(59_000);
+    expect(await row(viewer)).toMatchObject({ pressed: true });
     // A checkout for an older version never starts, so it can take nothing.
     await database.prisma.gameExtra.update({ where: hats, data: { version: 2 } });
     expect(await row(viewer)).toMatchObject({ pressed: false });

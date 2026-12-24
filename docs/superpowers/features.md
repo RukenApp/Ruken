@@ -603,6 +603,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/store/buy.pw.ts` › `a payment goes on when Back leaves its page, and the extra is there`
 - `tests/journeys/store/buy.pw.ts` › `a second tab pays while the first one's press is on its way, and it is paid once`
 - `tests/journeys/store/buy.pw.ts` › `a declined card takes nothing and can be tried again`
+- `tests/journeys/store/buy.pw.ts` › `a card stays when the store behind it doesn't load, and pays once it does`
 - `tests/journeys/store/buy.pw.ts` › `a signed-out person signs in and comes back to the store`
 - `tests/journeys/store/buy.pw.ts` › `an extra is bought with keys alone`
 - `tests/journeys/store/buy.pw.ts` › `an extra is bought with a gamepad`
@@ -666,6 +667,9 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/store/extras-playing.pw.ts` › `a paused game that fills the screen is taken out of it, and a press on the card starts nothing`
 - `tests/journeys/store/extras-playing.pw.ts` › `a card that a game opened can't be pressed while someone still steers`
 - `tests/journeys/store/extras-playing.pw.ts` › `a paused game that takes the focus gives it back to the card on top`
+- `tests/journeys/store/extras-playing.pw.ts` › `someone can tab to Close while a paused game keeps taking the focus`
+- `tests/journeys/store/extras-playing.pw.ts` › `a mouse that only moves keeps a card that a game opened from being pressed for three seconds at most`
+- `tests/journeys/store/extras-playing.pw.ts` › `a screen reader's press is heard after a finger that went down too early`
 - `tests/journeys/store/extras-playing.pw.ts` › `a game isn't told that someone owns nothing when nobody could read it`
 - `tests/journeys/store/extras-playing.pw.ts` › `someone who has to join first is told that the game closes, and can stay`
 - `tests/journeys/store/extras-playing.pw.ts` › `a game that asks for what this person can't buy opens nothing and hears nothing`
