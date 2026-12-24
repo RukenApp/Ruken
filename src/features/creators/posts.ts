@@ -1,10 +1,15 @@
-import type { Clock } from "../../lib/clock.ts";
+import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import type { Viewer } from "../accounts/accounts.ts";
+import { aiStops, looksOn } from "../record/record.ts";
+import { gate, SINCE } from "./gates.ts";
+import { CLIP_BYTES, UNSENT_MS } from "./limits.ts";
 import { notBuilt } from "./not-built.ts";
 import type { PostCard, SeenPost } from "./ports.ts";
 import type { Asker } from "./states.ts";
+import { addDraft, addToDay, dropOwn, dropUnsent, saveClip, unsentSince, type LockPost } from "./store/posts.ts";
+import { saveTaking, uploadsStopped } from "./store/settings.ts";
 
 // Posting a fan clip, and reading posts for a page. Unit A5, and B4 the reads.
 
@@ -13,22 +18,80 @@ import type { Asker } from "./states.ts";
  * why. `off`: it isn't taking any. `at_once`, `hour`, `day`, `kept`: their own limits. `busy`: Ruken's own. `break`: nobody could look at it.
  */
 export type NoClip = "age" | "game" | "off" | "size" | "type" | "at_once" | "hour" | "day" | "kept" | "busy" | "break";
-/** Makes the draft, and counts it. */
-export const startClip: (root: AppRoot, viewer: Viewer, wanted: { game: string; bytes: number; type: string }, clock?: Clock) =>
-  Promise<{ id: string } | { problem: NoClip }> = notBuilt;
-/** Keeps the words, and with `send` sends the clip to be made and looked at. `changed`: it isn't in a state that can be sent. */
-export const sendClip: (root: AppRoot, viewer: Viewer, postId: string, wanted: { says: string | null; send: boolean }, clock?: Clock) =>
-  Promise<"kept" | "sent" | "missing" | "changed" | { problem: NoClip }> = notBuilt;
+const TYPES = ["video/mp4", "video/quicktime", "video/webm"];
+
+const mayYoung = (root: AppRoot, clock: Clock) => gate(root, "young", undefined, SINCE, clock);
+/** Whether a clip that is sent now would be looked at: nobody sees one that wasn't. Clips may use the part of the month's money that words may not. */
+async function canBeLookedAt({ looker }: Pick<AppRoot, "looker">, now: Date): Promise<boolean> {
+  if (looker.name === "off" || await uploadsStopped()) return false;
+  const { looks, rests } = await looksOn(looker);
+  return looks && !rests && !(await aiStops(now)).stopOf("pictures");
+}
+
+/** Makes the draft, and counts it. `game` is the game's name in its address. */
+export async function startClip(root: AppRoot, viewer: Viewer, { game, bytes, type }: { game: string; bytes: number; type: string },
+  clock: Clock = systemClock): Promise<{ id: string } | { problem: NoClip }> {
+  const now = new Date(clock.epochMs()), young = mayYoung(root, clock);
+  if (viewer.ageBand !== "adult" && !young) return { problem: "age" };
+  if (!await canBeLookedAt(root, now)) return { problem: "break" };
+  if (!TYPES.includes(type)) return { problem: "type" };
+  if (!Number.isSafeInteger(bytes) || bytes < 1 || bytes > CLIP_BYTES) return { problem: "size" };
+  return addDraft({ ...viewer, young }, { game, bytes, type }, now);
+}
+/**
+ * Keeps the words, and with `send` sends the clip to be made and looked at. `changed`: it isn't in a state that can be sent, its file isn't
+ * here yet, or it was sent already and no new one came. The words of a clip that can still change are kept whatever stops it. Whoever
+ * calls it has read them: 1 to 100 letters, or none.
+ */
+export async function sendClip(root: AppRoot, viewer: Viewer, postId: string, wanted: { says: string | null; send: boolean },
+  clock: Clock = systemClock): Promise<"kept" | "sent" | "missing" | "changed" | { problem: NoClip }> {
+  const now = new Date(clock.epochMs()), poster = { ...viewer, young: mayYoung(root, clock) };
+  if (!wanted.send || await canBeLookedAt(root, now)) return saveClip(poster, postId, wanted, now);
+  const kept = await saveClip(poster, postId, { ...wanted, send: false }, now);
+  return kept === "kept" ? { problem: "break" } : kept;
+}
+
+/** All of a post's files, or all but what our AI looks at. That goes when its look is over. */
+async function dropFiles(files: FileStore, postId: string, keepLook: boolean) {
+  const folder = `fan/${postId}/`;
+  if (!keepLook) await files.deleteAll(folder);
+  else for (const key of await files.list(folder)) if (!key.includes("/look/")) await files.delete(key);
+}
 /**
  * Deletes a clip of theirs at once: the row first, then its files. A locked one is gone for them and stays for its case. False when there is no
- * such clip of theirs. It asks no gate, so it works also once that is shut again.
+ * such clip of theirs. It asks no gate, so it works also once that is shut again. One that somebody reported as possible harm to a child, with
+ * no answer yet, is locked first by `lock`, in the same commit. Its creator hears the same true, and nothing of that.
  */
-export const deletePost: (root: Pick<AppRoot, "files">, userId: string, postId: string, clock?: Clock) => Promise<boolean> = notBuilt;
-/** The maker's switch for clips and streams of a game. False when it isn't their game. Unit B8 shows it. */
-export const takePosts: (makerId: string, gameId: string, on: boolean, clock?: Clock) => Promise<boolean> = notBuilt;
+export async function deletePost({ files }: Pick<AppRoot, "files">, userId: string, postId: string, lock: LockPost, clock: Clock = systemClock): Promise<boolean> {
+  const goes = await dropOwn(userId, postId, lock, new Date(clock.epochMs()));
+  if (goes === "all" || goes === "but_look") try {
+    await dropFiles(files, postId, goes === "but_look");
+  } catch (error) {
+    // It is gone for everybody by now. The hourly job takes the files that are left.
+    console.error(`Files of a deleted clip stayed: ${postId}, ${error instanceof Error ? error.name : "unknown"}`);
+  }
+  return goes !== null;
+}
+/** Lets go of what nobody sent within a day: drafts, and new clips in the place of another. The hourly job calls it (unit A8). */
+export async function clearUnsent(files: FileStore, clock: Clock = systemClock): Promise<void> {
+  const before = new Date(clock.epochMs() - UNSENT_MS);
+  for (const { id, userId } of await unsentSince(before)) {
+    const folder = await dropUnsent(userId, id, before);
+    if (folder) await files.deleteAll(folder);
+  }
+}
 
-/** Adds one to what happened with a post today: it played for 3 seconds, or Play was tapped on it. It never says who. */
-export const countPost: (seen: SeenPost, what: "watched" | "played", clock?: Clock) => Promise<void> = notBuilt;
+/** The maker's switch for clips and streams of a game. False when it isn't their game. Unit B8 shows it. */
+export const takePosts = (makerId: string, gameId: string, on: boolean, clock: Clock = systemClock): Promise<boolean> =>
+  saveTaking(makerId, gameId, on, new Date(clock.epochMs()));
+
+/**
+ * Adds one to what happened with a post today: it played for 3 seconds, or Play was tapped on it. It never says who. Its creator's own and
+ * staff's don't count.
+ */
+export async function countPost(seen: SeenPost, what: "watched" | "played", clock: Clock = systemClock): Promise<void> {
+  if (seen.as === "anyone") await addToDay(seen.post, what, new Date(clock.epochMs()));
+}
 
 /** The clips whose sizes aren't made, as the hourly job puts them on their line. */
 export const fanClipsToEncode: (files: FileStore, clock?: Clock) => Promise<string[]> = notBuilt;
