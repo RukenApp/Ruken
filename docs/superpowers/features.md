@@ -12,6 +12,7 @@ One line per journey: what a person does, and the test that proves it, written `
 - A card gives the focus back in Safari's first seconds too: `tests/journeys/give-focus.pw.ts` › `a card gives the focus back to the button that opened it while styles are on their way`. After a change to the page the focus goes through `giveFocus`, which `pnpm lint` checks
 - So do the picture viewer and a card over it: `tests/journeys/give-focus.pw.ts` › `a card over the picture viewer, then the viewer, give the focus back while styles are on their way`
 - The gamepad reaches every control: `tests/journeys/frame.pw.ts` › `the stand-in gamepad reaches every control`
+- In Safari 16.4, the oldest Ruken is built for, the gamepad finds the controls, a list opens over its card and the gamepad keyboard types: `tests/stories/older-browsers.pw.ts`
 - Leaving while it loads, then coming back: `tests/journeys/frame.pw.ts` › `a page closed while it loads opens ready next time`
 - Fonts come from Ruken itself: `tests/journeys/frame.pw.ts` › `fonts come from the app's own address`
 - The first load stays small: `tests/journeys/frame.pw.ts` › `the app's own script on first load is under 125 KB compressed`
@@ -714,6 +715,8 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/store/extras-playing.pw.ts` › `someone can tab to Close while a paused game keeps taking the focus`
 - `tests/journeys/store/extras-playing.pw.ts` › `a mouse that only moves keeps a card that a game opened from being pressed for three seconds at most`
 - `tests/journeys/store/extras-playing.pw.ts` › `a screen reader's press is heard after a finger that went down too early`
+- `tests/journeys/store/extras-playing.pw.ts` › `a finger that went down too early presses nothing, though a second one came and went`
+- `tests/journeys/store/extras-playing.pw.ts` › `a screen reader's press is heard after a finger on a button that is switched off`
 - `tests/journeys/store/extras-playing.pw.ts` › `a game isn't told that someone owns nothing when nobody could read it`
 - `tests/journeys/store/extras-playing.pw.ts` › `someone who has to join first is told that the game closes, and can stay`
 - `tests/journeys/store/extras-playing.pw.ts` › `a game that asks for what this person can't buy opens nothing and hears nothing`

@@ -39,7 +39,7 @@ beforeEach(async () => {
 
 const event = (who: Who, params: object, { body, method = "POST", production = false, from = origin }: { body?: object; method?: string; production?: boolean; from?: string } = {}) => ({
   params, url: new URL(origin), request: new Request(origin, { method: body ? method : "GET", body: body && JSON.stringify(body), headers: { origin: from, "content-type": "application/json" } }),
-  locals: { root: { auth: { baseURL: origin, secret: "test", production }, ai: { decisions: createOffDecisions(), writer: createOffWriter() }, runInBackground: (task: () => Promise<void>) => void task() }, viewer: { userId: idOf(who), name: who }, staff: here[who] },
+  locals: { root: { auth: { baseURL: origin, secret: "test", production }, ai: { decisions: createOffDecisions(), writer: createOffWriter() }, pictures: { name: "off" }, looker: { name: "off" }, looks: { postLockSince: null }, runInBackground: (task: () => Promise<void>) => void task() }, viewer: { userId: idOf(who), name: who }, staff: here[who] },
 }) as never;
 const only = (...who: Who[]) => db.staffMember.updateMany({ where: { userId: { notIn: who.map(idOf) } }, data: { pausedAt: new Date() } });
 const inside = <T>(work: () => Promise<T>) => asRequest(db, work);

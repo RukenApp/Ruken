@@ -233,6 +233,10 @@ body { margin: 0; font-family: var(--font-text); color: var(--chalk); background
 .rk-glass-heavy { background: var(--glass-heavy); -webkit-backdrop-filter: var(--glass-heavy-filter); backdrop-filter: var(--glass-heavy-filter); box-shadow: var(--glass-edge); }
 .rk-glass-pay { background: var(--glass-pay); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); box-shadow: var(--glass-edge); text-shadow: var(--glass-ink); }
 
+/* What holds an element over everything where the browser has no popover (src/lib/ui/on-top.ts). It draws nothing itself. */
+.rk-on-top { width: 0; height: 0; margin: 0; padding: 0; border: 0; overflow: visible; background: none; color: inherit; }
+.rk-on-top::backdrop { background: none; }
+
 /* The focus ring (components.md section 8, FocusRing): one thick white ring with a pale blue glow, for keys and the
    gamepad only, never for a tap. On a solid card it is a plain white line that hugs the thing (owner, 2026-12-05). */
 :focus { outline: none; }
