@@ -14,7 +14,7 @@
   import { pickMoneyDeskWords } from "../../../lib/words/moneydesk/index.ts";
   import { pickStaffWords } from "../../../lib/words/staff/index.ts";
   import { accountAddress } from "../rooms/find.browser.ts";
-  import { askWallet, WHO_TABS, type WhoRow, type WhoTab, type WhoView } from "../rooms/who-paid.browser.ts";
+  import { askWallet, askedSaid, WHO_TABS, type WhoRow, type WhoTab, type WhoView } from "../rooms/who-paid.browser.ts";
   import StaffPage from "../StaffPage.svelte";
   import { dollars, monthOf } from "../views.ts";
 
@@ -32,7 +32,7 @@
   const titleOf = (one: WhoTab) => one === "small" ? w.tabs.small(money(view.least)) : w.tabs[one];
   /** One with nobody in it is left out, but for the two that say how it stands and the one that is open. */
   const chips = $derived(WHO_TABS.filter(one => tabs[one].length || one === "cant" || one === "ready" || one === picked).map(value => ({ value, label: `${titleOf(value)} · ${tabs[value].length.toLocaleString(locale)}` })));
-  const whyOf = ({ why, unchecked }: WhoRow) => picked === "held" || picked === "gone" ? w.tabs[picked] : why === "check-no" && unchecked ? w.notChecked : w.why[why];
+  const whyOf = ({ why, unchecked }: WhoRow) => picked === "gone" ? w.tabs.gone : why === "check-no" && unchecked ? w.notChecked : w.why[why];
 
   function pick(next: string) {
     if (isTab(next)) [picked, search, most, says] = [next, "", PAGE, ""];
@@ -45,7 +45,7 @@
     await tick();
     // With no answer they may have been asked all the same, and then the page says so.
     const asked = !answer.says || !!answer.late && view.tabs.cant.some(({ id, why }) => id === one.id && why === "confirm");
-    [saving, says, toast] = ["", asked ? "" : answer.says ?? "", asked ? w.confirmed(nameOf(one)) : ""];
+    [saving, says, toast] = ["", asked ? "" : answer.says ?? "", asked ? askedSaid(nameOf(one), answer.why, desk) : ""];
     await tick();
     giveFocus(top, { preventScroll: true });
   }
@@ -66,7 +66,8 @@
           <ul>
             {#each found.slice(0, most) as one (one.id)}
               <li data-person={one.id}>
-                <Row icon={picked === "held" ? "lock" : "you"} title={nameOf(one)} line={w.row(whyOf(one), money(one.cents))} href={view.opens && picked !== "gone" ? accountAddress(one.id) : undefined} />
+                <Row icon={picked === "held" ? "lock" : "you"} title={nameOf(one)} line={picked === "held" ? w.heldRow(money(one.cents)) : w.row(whyOf(one), money(one.cents))} href={view.opens && one.name && picked !== "gone" ? accountAddress(one.id) : undefined} />
+                {#if one.not}<p class="hint" data-not={one.not}>{w.not[one.not]}</p>{/if}
                 {#if one.ask && picked !== "held"}<Button variant="quiet" state={saving === one.id ? "busy" : saving ? "disabled" : "rest"} busyWord={words.shell.saving} onclick={() => ask(one)}>{w.confirm}</Button>{/if}
               </li>
             {:else}<li class="hint">{w.nobody}</li>{/each}

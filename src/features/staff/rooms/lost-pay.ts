@@ -62,13 +62,14 @@ async function cardsOf(access: Access, rows: readonly LostPayout[]): Promise<Los
 export const lostPays = async (access: Access, picked: string | null, alone = false): Promise<LostPay[]> => alone && !picked ? [] : cardsOf(access, await lostPayouts({ picked: picked ?? undefined, alone }));
 
 /**
- * Asks Coinflow about a payout again, `{ look: true }`, or enters what it wrote, `{ coinflowSays, reference, why, code, alone }`, which asks for a second yes. `reference` is Coinflow's own number
- * for the payout, and null for one that was never sent. Someone alone says yes with the same press. Either way Coinflow is asked first, and what it says is written down and can move the payout.
+ * Asks Coinflow about a payout again, `{ look: true }`, or enters what it wrote, `{ coinflowSays, reference, why, code, alone, search }`, which asks for a second yes. `reference` is Coinflow's own number
+ * for the payout, and null for one that was never sent and that we have no number of. `search` is what the page said of Coinflow's search. When a new look says something else, nothing is written down, because
+ * nobody read that yet. Someone alone says yes with the same press. Either way Coinflow is asked first, and what it says is written down and can move the payout.
  */
 export const pressPayout: PressRun = async (access, fields, { params: { payout: id = "" }, locals: { root } }) => {
-  const { staff, userId } = access, { coinflowSays: says, alone } = fields, look = fields.look === true && only(fields, "look");
-  const why = typedIn(fields.why, ASK_WHY_LONGEST), code = typedCode(fields.code, root), number = says === "not_sent" ? null : typedIn(fields.reference, 200);
-  if (!look && (!isSays(says) || !why || !code || typeof alone !== "boolean" || (says === "not_sent" ? fields.reference !== null : !number) || !only(fields, "coinflowSays", "reference", "why", "code", "alone"))) return empty(400);
+  const { staff, userId } = access, { coinflowSays: says, alone, search } = fields, look = fields.look === true && only(fields, "look");
+  const why = typedIn(fields.why, ASK_WHY_LONGEST), code = typedCode(fields.code, root), number = fields.reference === null ? null : typedIn(fields.reference, 200);
+  if (!look && (!isSays(says) || !why || !code || typeof alone !== "boolean" || !number && (says !== "not_sent" || fields.reference !== null) || search !== null && typeof search !== "string" || !only(fields, "coinflowSays", "reference", "why", "code", "alone", "search"))) return empty(400);
   const no = refusal(await takeStanding(userId));
   if (no) return no;
   const before = await standsAt(id), pay = async () => (await lostPays(access, id, true))[0] ?? null;
@@ -82,8 +83,8 @@ export const pressPayout: PressRun = async (access, fields, { params: { payout: 
       const line = { actor: "person", actorId: userId, job: staff.job, doneAlone: false, at: new Date(systemClock.epochMs()), action: "payout.look", room: "money", subjectKind: "payout", subjectId: id, detail: { state: stands.state } } as const;
       return await keepSaved(staff, line) ? Response.json({ pay: await pay(), same: isSame({ ...before, ...before.search === "down" && { search: stands.search } }, stands) } satisfies PayoutAnswer) : empty(404);
     }
-    // That explained it, so there is nothing left to write down.
-    if (before.state !== stands.state) return refused(w.changed);
+    // That explained it, or it isn't what they read any more.
+    if (before.state !== stands.state || search !== stands.search) return refused(w.changed);
     const [row] = await lostPayouts({ picked: id, alone: true }), answer: WrittenAnswer = { payoutId: id, said: SAID[says as CoinflowSays], number };
     if (!row) return empty(404);
     const made = await askAboutMoney({ staff, press: { ...pressOf(access), why: why! } }, { kind: SAID_ASK, subject: { kind: "payout", id }, why: why!, room: "money", detail: { said: answer.said } }, async tx => {

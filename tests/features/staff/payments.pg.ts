@@ -26,15 +26,22 @@ beforeEach(async () => {
   for (const who of people) here[who] = await atWork(db, idOf(who), crew[who]);
 });
 
-const event = (who: Who) => ({ params: {}, url: new URL(origin), locals: { root, viewer: { userId: idOf(who), name: who }, staff: here[who] }, request: new Request(origin) }) as never;
+const event = (who: Who, params: object = {}, body?: object, from = origin) => ({ params, url: new URL(origin), locals: { root, viewer: { userId: idOf(who), name: who }, staff: here[who] },
+  request: new Request(origin, { method: body ? "POST" : "GET", body: body && JSON.stringify(body), headers: { origin: from, "content-type": "application/json" } }) }) as never;
 const page = (who: Who, id: string) => asRequest(db, () => staffLoad(event(who), "money_see", access => paymentRoom(access, id)));
+/** Says why, to read who paid. */
+async function whose(who: Who, payment: string, body: object = { why: "money" }, from?: string) {
+  const { POST } = await import("../../../src/routes/api/staff/money/payments/[payment=id]/+server.ts");
+  const response = await asRequest(db, async () => POST(event(who, { payment }, body, from))), raw = await response.text();
+  return { status: response.status, ...raw ? JSON.parse(raw) as object : {} };
+}
 /** Its row in the books. */
 const paid = (payment: string) => db.moneyIn.findUniqueOrThrow({ where: { paymentId: "pay-" + payment }, select: { id: true, period: true } });
 const day = () => moneyDay(takingsSaying(), new Date());
 
 it("says where each part of an extra went, and what its dispute did to that", async () => {
   const { id: dispute, payment, buyer, studio } = await disputed(db), { id, period } = await paid(payment);
-  const sold = { id, number: "pay-" + payment, thing: "Hat", game: "A game", cents: 499, tax: 0, fee: 44, ruken: 136, pool: null, aside: false, studio: { id: studio, name: studio, cents: 319, month: period }, buyer: { id: buyer, name: buyer, own: false } };
+  const sold = { id, number: "pay-" + payment, thing: "Hat", game: "A game", cents: 499, tax: 0, fee: 44, ruken: 136, pool: null, aside: false, studio: { id: studio, name: studio, cents: 319, month: period }, buyer: { id: buyer, name: buyer } };
   expect(await page("noor", id)).toMatchObject({ ...sold, back: null, dispute: { id: dispute, state: "open" }, opens: true });
   await hears(db, bankSays(payment, "lost"));
   const lost = await page("noor", id);
@@ -68,13 +75,33 @@ it("says that a refund went back, and that a year's payment waits for its last d
   expect(waits.cents - waits.tax - waits.fee).toBe(waits.ruken + waits.pool!);
 });
 
-it("keeps everything about who paid but their name behind a why", async () => {
+it("names who paid only when there is a dispute, and otherwise once somebody says why", async () => {
+  const books = booksIn(db), payer = "payer".padEnd(24, "0");
+  await books.clear();
+  const { id } = await books.charge(new Date(Date.now() - 5 * 864e5).toISOString(), { userId: payer }).then(async payment => { await asRequest(db, () => postPayments(day())); return paid(payment); });
+  await db.user.update({ where: { id: payer }, data: { name: "Night Owl", email: "owl@secret.test" } });
+  for (const who of ["noor", "lena"] as const) {
+    const view = await page(who, id);
+    expect(view.buyer).toEqual({ id: null, name: null });
+    expect(JSON.stringify(view)).not.toMatch(/Night Owl|payer|secret/);
+  }
+  // Read only opens no accounts, and nobody without a money room is told that there is a payment.
+  expect([await whose("lena", id), await whose("kai", id), await whose("noor", id, { why: "law" }), await whose("noor", "nopayment".padEnd(24, "0"))]).toEqual(Array(4).fill({ status: 404 }));
+  expect([(await whose("noor", id, { why: "nosy" })).status, (await whose("noor", id, { why: "money", more: true })).status, (await whose("noor", id, undefined, "https://other.test")).status]).toEqual([400, 400, 403]);
+  expect(await db.staffRecord.count()).toBe(0);
+  expect(await whose("noor", id)).toEqual({ status: 200, name: "Night Owl", href: "/staff/accounts/" + payer });
+  expect(await db.staffRecord.findMany({ select: { actorId: true, action: true, room: true, subjectKind: true, subjectId: true, why: true, detail: true, doneAlone: true } }))
+    .toEqual([{ actorId: idOf("noor"), action: "account.whose", room: "money", subjectKind: "account", subjectId: payer, why: "Money", detail: { why: "money" }, doneAlone: false }]);
+});
+
+it("says nothing about who made a dispute but their name", async () => {
   const { payment, buyer } = await disputed(db, { buyer: "payer" }), { id } = await paid(payment);
   await db.user.update({ where: { id: buyer }, data: { email: "payer@secret.test", phoneNumber: "+13125550199" } });
   const view = await page("noor", id);
   expect(JSON.stringify(view)).not.toMatch(/secret|5550199/);
-  // Read only opens no accounts, so there is no why to pick.
-  expect([view.opens, (await page("lena", id)).opens]).toEqual([true, false]);
+  // Read only opens no accounts, so its page has nothing to open one with.
+  const read = await page("lena", id);
+  expect([view.opens, view.buyer, read.opens, read.buyer]).toEqual([true, { id: buyer, name: buyer }, false, { id: null, name: buyer }]);
   await db.user.update({ where: { id: buyer }, data: { status: "deleted" } });
   expect((await page("noor", id)).buyer).toBeNull();
 });

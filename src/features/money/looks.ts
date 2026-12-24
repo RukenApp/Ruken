@@ -70,8 +70,8 @@ export const lastSearch = (calls: readonly Call[]) => calls.filter(({ what, answ
 const SAYS = ["none", "sent", "paid", "failed", "returned", "stuck"] as const;
 /** An answer that says something about a payout. `none`: the provider doesn't find it. */
 export type SearchSays = (typeof SAYS)[number];
-/** What a written answer has to be held against: the last thing the search said about the payout, and the provider's own number for it, which it gives to one it took. */
-export interface Searched { search: SearchSays | null; held: string | null }
+/** What a written answer has to be held against: the last thing the search said about the payout, and whether we have the provider's own number for it, which it gives to one it took. The number itself is on no page: whoever enters an answer reads it in that. */
+export interface Searched { search: SearchSays | null; held: boolean }
 /** The last thing the search said about this payout. No answer, and another payout's number, say nothing about it. */
 export const lastSaid = (calls: readonly Call[]): SearchSays | null =>
   calls.flatMap(({ what, answer }) => what === "find" ? SAYS.find(one => one === answer) ?? [] : []).at(-1) ?? null;

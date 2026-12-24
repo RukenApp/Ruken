@@ -27,9 +27,11 @@ export type PaydayState = "not-yet" | "ready" | "asked" | "approved" | "sending"
 export interface Some { n: number; cents: number }
 /**
  * Something to look at before a list is agreed to. `young`: over half of a game's paid hours came from new accounts, and `id` is the game's. `wallet`: someone on the list saved
- * a wallet just before the 10th, their `first` one or another, and `ask` says whether this person may ask them about it. `big`: someone gets over five times their last pay.
+ * a wallet just before the 10th, their `first` one or another. `ask` says whether this person may ask them about it, and `not` why nobody does, with their page's address to hold their money by.
+ * `big`: someone gets over five times their last pay. `own`: `n` games' shares that are partly the reader's own, so somebody else looks at them.
  */
-export type PaydayLookRow = { id: string; /** Null when they left. */ name: string | null } & ({ kind: "young" | "big"; cents: number } | { kind: "wallet"; at: string; first: boolean; ask: boolean });
+export type PaydayLookRow = { id: string; /** Null when they left. */ name: string | null } & ({ kind: "young" | "big"; cents: number } | { kind: "own"; n: number }
+  | { kind: "wallet"; at: string; first: boolean; ask: boolean; not: "newer" | "leaving" | "own" | "confirm" | "suspended" | "under-18" | null; handle: string | null });
 export interface PaydayView {
   now: number;
   /** Whether this person may start and stop one, and whether nobody else can say yes to theirs. */

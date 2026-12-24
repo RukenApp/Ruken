@@ -474,7 +474,7 @@ describe("what the provider answers in writing", () => {
       const asked = await ask(id, now);
       await between();
       await ask(id, now);
-      return await asRequest(db, () => inLedger(tx => coinflowSaid(tx, { payoutId: id, said, number: said === "never-sent" ? null : number ?? providerId ?? "co:written" }, asked, at(now))));
+      return await asRequest(db, () => inLedger(tx => coinflowSaid(tx, { payoutId: id, said, number: number ?? providerId ?? (said === "never-sent" ? null : "co:written") }, asked, at(now))));
     } catch (error) {
       return refusal(error);
     }
@@ -508,7 +508,7 @@ describe("what the provider answers in writing", () => {
     await standing("sent");
     const now = after(14 * DAY + 1), { id } = await theOne();
     finding("sent");
-    for (const said of ["arrived", "came-back"] as const) expect(await write(said, now, { number: "co:written" })).toBe("number");
+    for (const said of ["arrived", "came-back", "never-sent"] as const) expect(await write(said, now, { number: "co:written" })).toBe("number");
     expect([(await theOne()).state, await db.payoutCall.count({ where: { what: "written" } })]).toEqual(["sent", 0]);
     onFind = () => ({ id: "co:second", status: "sent" });
     await hour(after(14 * DAY + 2));

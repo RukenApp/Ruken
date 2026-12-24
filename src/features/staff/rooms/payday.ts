@@ -5,14 +5,15 @@ import { empty } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
 import {
   anyPaid, askAboutRefused, askForPayday, buildPayday, HELD_TOO_LITTLE, isListed, PAYDAY_ASK, paydayMonth, paydayNow, paydayOf, PaydayRefused, paydayRuns, payoutsOn, refusedBefore, stopPayday, toMonth,
-  bigPays, leftOf, newWallets, youngShares, type AgreedList, type Heard, type ListedPay, type Month, type PaydayPerson, type PaydayRun,
+  agreedOn, bigPays, leftOf, newWallets, studioNow, youngShares, type AgreedList, type Heard, type ListedPay, type Month, type OnList, type PaydayPerson, type PaydayRun,
 } from "../../money/money.ts";
 import { appendRecord, blot, namesOf, recordLines } from "../../record/record.ts";
 import { may, type Power } from "../jobs.ts";
-import { aloneWith, askAboutMoney, keepStop, stillHere, switches, takeMonth, yesOn, type Ask, type AskTx } from "../repository.ts";
+import { aloneWith, askAboutMoney, atWork, keepStop, stillHere, switches, takeMonth, yesOn, type Ask, type AskTx } from "../repository.ts";
 import { monthOf } from "../views.ts";
 import { ASK_WHY_LONGEST } from "./asks.browser.ts";
 import { isCodeProblem, noCode, paydayAsks, typedCode, yesTo } from "./asks.ts";
+import { forOthers } from "./holds.ts";
 import { lostPays } from "./lost-pay.ts";
 import type { PaydayLookRow, PastList, PaydayRow, PaydayState, PaydayView, PayRow, SeenList, Short, Some, StartAnswer } from "./payday.browser.ts";
 import { pressOf, refusal } from "./record.ts";
@@ -22,7 +23,7 @@ import type { Access, PressRun } from "./shell.ts";
 const { shell } = pickStaffWords("en"), { payday: w, two } = pickMoneyDeskWords("en");
 /** Why a press about a payday was refused. */
 const saysOf = ({ problem }: PaydayRefused) => ({
-  off: w.wrong.coinflow, down: w.wrong.coinflow, odd: w.wrong.odd, "no-month": w.wrong.month, already: w.wrong.open, nobody: w.nobody, old: w.wrong.old, short: w.short, over: two.moved, own: w.mine, changed: w.wrong.changed,
+  off: w.wrong.coinflow, down: w.wrong.coinflow, "no-month": w.wrong.month, already: w.wrong.open, nobody: w.nobody, old: w.wrong.old, short: w.short, over: two.moved, own: w.mine, changed: w.wrong.changed,
 })[problem];
 /** Says why a yes to a payday doesn't count any more. */
 export function paydayOver(cause: unknown): never {
@@ -78,12 +79,20 @@ async function refusedOf(listed: readonly ListedPay[]) {
   const before = new Set((await refusedBefore()).flatMap(({ userId, reason }) => userId && (reason === "bank" || reason === "wallet") ? [userId] : []));
   return listed.filter(({ userId }) => before.has(userId)).length;
 }
-/** What somebody should look at before a list is agreed to: plain counts, and no AI. They only point, and a person decides. */
-async function lookRows(month: Month, people: readonly PaydayPerson[], asks: boolean, clock: Clock): Promise<PaydayLookRow[]> {
-  const [young, wallets, big] = await Promise.all([youngShares(month), newWallets(month, people, clock), bigPays(people)]), name = await namesOf([...wallets, ...big].map(({ userId }) => userId));
+/** What somebody should look at before a list is agreed to: plain counts, and no AI. They only point, and a person decides. A game's share that is partly their own is only counted, while somebody else can look. */
+async function lookRows({ staff, userId: me }: Access, month: Month, people: readonly OnList[], clock: Clock): Promise<PaydayLookRow[]> {
+  const [shares, wallets, big, can] = await Promise.all([youngShares(month), newWallets(month, people, clock), bigPays(people), atWork()]), name = await namesOf([...wallets, ...big].map(({ userId }) => userId));
+  const asks = may(staff.job, staff.ticks, "money_move"), others = can("money_move").some(one => one !== me);
+  const own = new Set((await Promise.all([...new Set(shares.map(({ studio }) => studio))].map(async studio =>
+    forOthers(can, me, [studio, ...(await studioNow(studio, month))?.sharers.map(({ userId }) => userId) ?? []]) ? [studio] : []))).flat());
+  const young = shares.filter(({ studio }) => !own.has(studio)), n = shares.length - young.length;
   return [
+    ...n ? [{ kind: "own", id: "own", name: null, n } satisfies PaydayLookRow] : [],
     ...young.map(({ gameId, name, cents }): PaydayLookRow => ({ kind: "young", id: gameId, name, cents: Number(cents) })),
-    ...wallets.map(({ userId, addedAt, first, ask }): PaydayLookRow => ({ kind: "wallet", id: userId, name: name(userId), at: addedAt.toISOString(), first, ask: asks && ask })),
+    ...wallets.map(({ userId, handle, addedAt, first, not: no }): PaydayLookRow => {
+      const not = !no && userId === me && others ? "own" : no;
+      return { kind: "wallet", id: userId, name: name(userId), handle, at: addedAt.toISOString(), first, not, ask: asks && !not };
+    }),
     ...big.map(({ userId, cents }): PaydayLookRow => ({ kind: "big", id: userId, name: name(userId), cents })),
   ];
 }
@@ -101,7 +110,7 @@ export async function paydayRoom(access: Access, wanted: string | null = null, p
     day: old ? run!.day : final?.day ?? null, month: old ? run!.month : final?.month ?? next, finalOn: old ? null : final?.on ?? null, waitsFor: !old && (state === "not-yet" || state === "done") ? next : null,
     off: !(await switches()).payouts,
     owed: now && { all: sumOf(owed).cents, least: now.leastCents, held: now.heldCents, small: sumOf(owed.filter(({ state }) => state === "small")), cant: sumOf(cant) },
-    look: final && now && (starts ? now.list.count : state === "asked") ? await lookRows(final.month, now.people, can, clock) : null, opens: mays("look_up"), holds: mays("money_hold"),
+    look: final && now && (starts ? now.list.count : state === "asked") ? await lookRows(access, final.month, state === "asked" ? await agreedOn(run!.id) : now.people, clock) : null, opens: mays("look_up"), holds: mays("money_hold"),
     next: starts && now ? { ...seenOf(now.list), refused: await refusedOf(now.listed) } : null,
     run: run && await runSeen(run, access.userId),
     // A list that stopped says who it paid, and what can be started now says who comes next.

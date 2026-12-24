@@ -273,8 +273,8 @@ const covered = (month: Month, only: Prisma.Sql) => Prisma.sql`EXISTS (SELECT 1 
  * Each game's share of a final month that came mostly from new accounts: over half of its paid hours are of accounts made less than 30 days before the month ended. One that
  * somebody held, or held and let go, was looked at. A payment for longer than a month reaches a pool only after that, so none of its hours can be a new account's.
  */
-export const youngShares = (month: Month) => prisma().$queryRaw<{ gameId: string; name: string; cents: bigint }[]>(Prisma.sql`
-  SELECT p."gameId", g."name", p."amountCents" AS "cents" FROM "PoolShare" p JOIN "Game" g ON g."id" = p."gameId"
+export const youngShares = (month: Month) => prisma().$queryRaw<{ gameId: string; studio: string; name: string; cents: bigint }[]>(Prisma.sql`
+  SELECT p."gameId", p."makerUserId" AS "studio", g."name", p."amountCents" AS "cents" FROM "PoolShare" p JOIN "Game" g ON g."id" = p."gameId"
   JOIN (SELECT d."gameId", sum(d."seconds") AS "young" FROM "PlayDay" d JOIN "User" u ON u."id" = d."userId"
     WHERE d."day" >= ${month + "-01"}::date AND d."day" < ${addMonths(month, 1) + "-01"}::date AND u."createdAt" > ${startOf(addDays(addMonths(month, 1) + "-01", -30))} AND ${earns(month)}
       AND ${covered(month, Prisma.sql`m."laterUntil" IS NULL`)} AND NOT ${covered(month, Prisma.sql`m."laterUntil" IS NOT NULL`)}
