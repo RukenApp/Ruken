@@ -72,7 +72,7 @@ it("says when a maker is paid only where somebody can be", async () => {
   const said = words.answers.mpaid.lines.join(" "), october = toMonth("2026-10");
   expect(said).toContain("owed $" + rulesFor(october).leastCents / 100n + ".");
   expect([paydayOf(toMonth("2026-09")), finalFrom(toMonth("2026-09"))].map(String)).toEqual(["2026-10-15", "2026-10-10"]);
-  for (const day of ["on the 15th", "before the 10th"]) expect(said).toContain(day);
+  for (const day of ["from the 15th", "before the 10th"]) expect(said).toContain(day);
 });
 
 it("keeps private contacts and deferred answers out of public Help", () => {

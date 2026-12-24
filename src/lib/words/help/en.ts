@@ -36,7 +36,7 @@ export const words = {
     ], action: studio },
     // Only where somebody can be paid (src/features/pages/help/articles.ts).
     mpaid: { title: "When do I get paid?", lines: [
-      "Once a month, on the 15th, for the month before. If banks are closed that day, we pay on the next day they're open.",
+      "Once a month, from the 15th, for the month before. If banks are closed that day, we pay from the next day they're open.",
       "Add a bank or a USDC wallet before the 10th, in Studio, under Money. The first time, there's an ID check and a tax form too.",
       "We pay once you're owed $25. Until then, your money waits and adds up.",
       "Your statement shows where the money came from, line by line.",

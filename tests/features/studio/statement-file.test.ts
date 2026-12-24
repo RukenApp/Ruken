@@ -6,7 +6,7 @@ import { moneyFormat } from "../../../src/features/studio/money/written.ts";
 import { pickMoneyWords } from "../../../src/lib/words/money/index.ts";
 
 const w = pickMoneyWords(), page: StatementPage = {
-  id: "statement", month: toMonth("2026-09"), studio: "=Fern", finalOn: "2026-10-10", paid: null, coming: null, cents: -4, fake: 0,
+  id: "statement", month: toMonth("2026-09"), studio: "=Fern", finalOn: "2026-10-10", paid: null, coming: null, overdue: false, cents: -4, fake: 0,
   lines: [
     { key: "sales:one", cents: 123_456, sales: 1, gameId: "one", game: '+HYPERLINK("http://x.example")' }, { key: "ruken:one", cents: -123_455, gameId: "one", game: "Moss, Garden", percents: [30] },
     { key: "fix:one", cents: -5, says: "-1 was a test", aboutPeriod: toMonth("2026-08") },
