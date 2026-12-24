@@ -26,6 +26,13 @@
     { ...checked, id: "back", name: "Dry feet", extra: null, accepted: false, fresh: false,
       why: "Your words don't say how to earn it. Say what a player has to do. Say which level it is in." },
   ];
+  const few = "Fewer than 10";
+  const figures = {
+    state: "ready" as const, period: "7d", showsPlayerCount: true, peoplePlayed: 1240, newPlayers: 812, cameBack: 428,
+    timePerPlayerMs: 900000, newWishlists: 86, retention: { nextDay: 38, afterWeek: 21, afterMonth: 9 },
+    change: { peoplePlayed: 18, newPlayers: 22, cameBack: null, timePerPlayerMs: 120000, newWishlists: 4 },
+    daily: [110, 140, 165, 145, 180, 251, 195].map((people, i) => ({ day: "2027-02-0" + (i + 1), people })),
+  };
   const socialPost = { id: "abc", name: "Sam", madeAt: date, changedAt: date, hidden: false, mine: false };
   const review = { ...socialPost, stars: 4, words: "I love the windy cliffs. Could you add an easy mode?", photo: null,
     yes: 0, no: 0, voted: null, showsPlayed: true, playedSeconds: 900, fromPlaytest: false, tellAFriend: true };
@@ -86,12 +93,19 @@
 <Story asChild name="r-post"><UpdatePost {game} studio={maker.name} post={null} pictures={[]} /></Story>
 <Story asChild name="r-post telling followers"><UpdatePost {game} studio={maker.name} {post} pictures={[{ key: "moss", src: wide }, { key: "hill", src: upright }]} /></Story>
 <Story asChild name="clips"><ClipsRoom {game} hint sample={{ upright, wide, pictures: wide }} /></Story>
-<Story asChild name="r-numbers"><NumbersRoom {game} figures={{
-  state: "ready", period: "7d", showsPlayerCount: true, peoplePlayed: 1240, newPlayers: 812, cameBack: 428,
-  timePerPlayerMs: 900000, newWishlists: 86, retention: { nextDay: 38, afterWeek: 21, afterMonth: 9 },
-  change: { peoplePlayed: 18, newPlayers: 22, cameBack: null, timePerPlayerMs: 120000, newWishlists: 4 },
-  daily: [110, 140, 165, 145, 180, 251, 195].map((people, i) => ({ day: "2027-02-0" + (i + 1), people })),
+<Story asChild name="r-numbers"><NumbersRoom {game} {figures} /></Story>
+<Story asChild name="r-numbers with what the game reported"><NumbersRoom {game} {figures} reported={{
+  most: { name: "Coin Keeper", percent: 64 }, rarest: { name: "Moon Jump", percent: 2 },
+  stats: [{ id: "time", name: "Best time", lowerIsBetter: true, stopped: false, people: 1104, middle: 2155 },
+    { id: "score", name: "Coins", lowerIsBetter: false, stopped: true, people: 640, middle: 48 }],
+  events: [{ id: "done", name: "Level 3 done", stopped: false, people: 512, times: 1890 }, { id: "boat", name: "Took the boat", stopped: true, people: 31, times: 44 }],
 }} /></Story>
+<Story asChild name="r-numbers small groups"><NumbersRoom {game} {figures} reported={{
+  most: { name: "The Keeper of Every Single Coin There Is", percent: null }, rarest: { name: "Moon Jump", percent: few },
+  stats: [{ id: "time", name: "Thelongestnameastatcanhaveisfortyletters", lowerIsBetter: true, stopped: false, people: few, middle: null }],
+  events: [{ id: "done", name: "Level 3 done", stopped: false, people: few, times: null }, { id: "boat", name: "Took the boat", stopped: true, people: few, times: null }],
+}} /></Story>
+<Story asChild name="r-numbers nothing reported yet"><NumbersRoom {game} {figures} reported={{ most: null, rarest: null, stats: [], events: [] }} /></Story>
 <Story asChild name="takeoffp"><GameHome {game} confirm="take-off" /></Story>
 <Story asChild name="throwq"><GameHome game={{ ...game, state: "taken_off" }} confirm="throw-away" /></Story>
 <Story asChild name="ReviewsRoom ready"><ReviewsRoom {...room} reviews={[fresh]} /></Story>
