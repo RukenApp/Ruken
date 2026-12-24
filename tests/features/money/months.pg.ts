@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { toMonth } from "../../../src/features/money/calendar.ts";
 import { sharePool } from "../../../src/features/money/month.ts";
+import type { Takings } from "../../../src/features/money/ports.ts";
 import { postPayments, postRefunds, releaseLater } from "../../../src/features/money/store/incoming.ts";
 import { inLedger, postEntry } from "../../../src/features/money/store/ledger.ts";
 import { closeMonths, poolOf } from "../../../src/features/money/store/months.ts";
@@ -63,6 +64,44 @@ describe("closing a month", () => {
     await db.playDayRun.create({ data: { day: new Date("2027-03-17"), rolledAt: new Date(now) } });
     expect(await run(closeMonths, now)).toEqual(did({ posted: 2 }));
     expect(await states()).toEqual({ "2027-03": "closed", "2027-04": "closed" });
+  });
+
+  it("waits until the 10th for a payment the run left or got no answer for, and not for one whose fee isn't known", async () => {
+    const says = (unsure: string, ...silent: string[]): Takings => {
+      const known = takingsSaying({ ["pay-" + unsure]: { wait: true } });
+      return { ...known, costs: paid => silent.some(id => paid.id === "pay-" + id) ? Promise.reject(new Error("down")) : known.costs(paid) };
+    };
+    /** Payments and then closing, as one run of the job has them. */
+    async function job(now: string, takings: Takings, time = true) {
+      const day = moneyDay(takings, new Date(now));
+      await asRequest(db, () => postPayments({ ...day, hasTime: () => time }));
+      return asRequest(db, () => closeMonths(day));
+    }
+    await member("2027-03-05");
+    const unsure = (await member("2027-03-06")).id, silent = (await member("2027-03-31")).id, next = (await member("2027-04-01")).id;
+    await books.addedUp(["2027-03"]);
+    expect(await job("2027-04-08T09:17:00Z", says(unsure, silent, next))).toEqual(did({ waiting: 1 }));
+    // Out of time before the first payment, and still the 9th in Chicago.
+    expect(await job("2027-04-10T04:59:59Z", says(unsure), false)).toEqual(did({ waiting: 1 }));
+    expect(await states()).toEqual({ "2027-03": "open" });
+    expect(await job("2027-04-10T05:00:00Z", says(unsure, silent, next))).toEqual(did({ posted: 1, odd: [{ id: silent, why: "missed" }] }));
+    await run(postPayments, NOW);
+    expect(await books.entries()).toMatchObject({ ["membership:" + silent]: "2027-04", ["membership:" + unsure]: "2027-04" });
+
+    await books.clear();
+    await member("2027-03-05");
+    const alone = (await member("2027-03-06")).id;
+    await books.addedUp(["2027-03"]);
+    expect(await job("2027-04-08T09:17:00Z", says(alone))).toEqual(did({ posted: 1 }));
+  });
+
+  it("says when there was no time to close a month that is due", async () => {
+    await member("2027-03-05");
+    await run(postPayments, NOW);
+    await books.addedUp(["2027-03"]);
+    const late = (now: string) => asRequest(db, () => closeMonths({ ...moneyDay(takingsSaying(), new Date(now)), hasTime: () => false }));
+    expect([await late("2027-04-07T09:17:00Z"), await late("2027-04-08T09:17:00Z")]).toEqual([did({}), did({ left: 1 })]);
+    expect(await states()).toEqual({ "2027-03": "open" });
   });
 
   it("closes no month that holds an entry this feature didn't write, and says which", async () => {
@@ -161,6 +200,15 @@ describe("what a month's pool is shared by", () => {
     for (let day = 6, left = all; left > 0; day++, left -= 3) await books.played(userId, gameId, `2027-03-${String(day).padStart(2, "0")}`, Math.min(left, 3) * HOUR);
   }
 
+  /** What going final writes down of March's pool, with each game's maker as they are then. */
+  async function wentFinal({ fans, games }: ReturnType<typeof sharePool>, poolCents: bigint) {
+    const period = "2027-03", at = new Date(NOW), makerOf = new Map((await db.game.findMany()).map(({ id, makerUserId }) => [id, makerUserId]));
+    for (const { paymentId, makerUserId, cents } of fans) await db.studioLine.create({ data: { makerUserId, period, kind: "fan", refId: paymentId, cents: Number(cents), at } });
+    await db.poolRun.create({ data: { period, poolCents, carryCents: 0n, members: 2, inputsHash: "h", sharedAt: at,
+      shares: { create: games.map(({ gameId, seconds, weight, cents }) => ({ kind: "play" as const, makerUserId: makerOf.get(gameId)!, gameId, weight, amountCents: cents, seconds })) } } });
+    await asRequest(db, () => inLedger(tx => postEntry(tx, { key: "pool:2027-03", period: toMonth(period), kind: "pool_share", lines: [["pool:premium:2027-03", poolCents], ["studios:2027-03", -poolCents]] })));
+  }
+
   it("gives the month of section 2.4 to the cent, from its rows, whatever a free member played", async () => {
     const fern = await books.person(), other = await books.person(), [moss, bog, hop] = [await books.game(fern), await books.game(fern), await books.game(other)];
     const played = [[6, 2, 0], [20, 10, 0], [12, 0, 4], [12, 0, 0], [0, 18, 0], [0, 0, 2], [0, 0, 3], [0, 0, 5], [0, 0, 9], [0, 0, 0]] as const, members: string[] = [];
@@ -243,18 +291,29 @@ describe("what a month's pool is shared by", () => {
     await books.played(plain.userId, two, "2027-03-06", HOUR);
     await run(postPayments, NOW);
     await books.close("2027-03");
-    const shares = sharePool(await pool("2027-03")), at = new Date(NOW), period = "2027-03";
+    const shares = sharePool(await pool("2027-03"));
     expect([got(shares), shares.fans.length]).toEqual([{ [one]: 235, [two]: 470 }, 1]);
-    // What going final writes down.
-    await db.studioLine.create({ data: { makerUserId: maker, period, kind: "fan", refId: (await moneyIn(fan.id)).id, cents: 235, at } });
-    await db.poolRun.create({ data: { period, poolCents: 940n, carryCents: 0n, members: 2, inputsHash: "h", sharedAt: at,
-      shares: { create: shares.games.map(({ gameId, seconds, weight, cents }) => ({ kind: "play" as const, makerUserId: maker, gameId, weight, amountCents: cents, seconds })) } } });
-    await asRequest(db, () => inLedger(tx => postEntry(tx, { key: "pool:2027-03", period: toMonth(period), kind: "pool_share", lines: [["pool:premium:2027-03", 940n], ["studios:2027-03", -940n]] })));
+    await wentFinal(shares, 940n);
     // Then the fan's money goes back, their maker leaves, and Ruken holds a game.
     await books.refund(fan.id, "2027-04-10T12:00:00Z");
     await run(postRefunds, NOW);
-    await db.moneyLeaving.create({ data: { userId: maker, lastDay: new Date("2027-04-11"), at } });
+    await db.moneyLeaving.create({ data: { userId: maker, lastDay: new Date("2027-04-11"), at: new Date(NOW) } });
     await db.game.update({ where: { id: two }, data: { makerUserId: await books.person("ruken-custodian") } });
+    expect(sharePool(await pool("2027-03"))).toEqual(shares);
+  });
+
+  it("answers the same for a shared month whose maker left in the middle of it, once they are gone and Ruken holds their game", async () => {
+    const leaving = await books.person(), [theirs, other] = [await books.game(leaving), await books.game(await books.person())], { userId } = await member("2027-03-05");
+    await db.moneyLeaving.create({ data: { userId: leaving, lastDay: new Date("2027-03-10"), at: new Date(NOW) } });
+    // The second hour on their game is after their last day.
+    for (const [game, day] of [[theirs, "2027-03-10"], [theirs, "2027-03-11"], [other, "2027-03-11"]] as const) await books.played(userId, game, day, HOUR);
+    await run(postPayments, NOW);
+    await books.close("2027-03");
+    const shares = sharePool(await pool("2027-03"));
+    expect(got(shares)).toEqual({ [theirs]: 235, [other]: 235 });
+    await wentFinal(shares, 470n);
+    await db.game.update({ where: { id: theirs }, data: { makerUserId: await books.person("ruken-custodian") } });
+    await db.user.update({ where: { id: leaving }, data: { status: "deleted" } });
     expect(sharePool(await pool("2027-03"))).toEqual(shares);
   });
 });

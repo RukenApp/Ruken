@@ -307,8 +307,8 @@ describe("the daily job", () => {
     for (const day of ["05", "06", "07", "08", "09", "10", "11"]) await books.charge(`2027-03-${day}T12:00:00Z`);
     let asked = 0;
     // The third one is answered.
-    expect(await run(takingsSaying({}, () => ++asked === 3 ? Promise.resolve() : new Promise(() => {})))).toMatchObject({
-      did: { payments: did({ posted: 1, failed: 5, left: 1 }), refunds: did({}) }, failed: ["payments"] });
+    expect(await run(takingsSaying({}, () => ++asked === 3 ? Promise.resolve() : new Promise(() => {})), new TestClock("2027-04-09T09:17:00Z"))).toMatchObject({
+      did: { payments: did({ posted: 1, failed: 5, left: 1 }), refunds: did({}), months: did({ waiting: 1 }) }, failed: ["payments"] });
     expect(asked).toBe(6);
   });
 

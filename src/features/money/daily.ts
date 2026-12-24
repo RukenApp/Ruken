@@ -36,10 +36,10 @@ export async function runMoneyDay(root: Pick<AppRoot, "auth">, clock: Clock = sy
   if (!moneyOn(root)) return { idle: true as const };
   const began = clock.epochMs(), now = new Date(began);
   const asked: Takings = { ...takings, costs: payment => within(takings.costs(payment), callMs) };
-  const did: Record<string, Counted> = {}, failed: string[] = [];
+  const did: Record<string, Counted> = {}, failed: string[] = [], answered = new Set<string>();
   for (const [name, step, until] of STEPS) {
     try {
-      const counted = did[name] = await step({ takings: asked, now, hasTime: () => clock.epochMs() - began < until * 60_000 });
+      const counted = did[name] = await step({ takings: asked, now, answered, hasTime: () => clock.epochMs() - began < until * 60_000 });
       if (counted.left) console.error(`The money job's ${name} left ${counted.left} for the next day`);
       if (counted.failed || counted.odd.length || counted.left) failed.push(name);
     } catch (error) {

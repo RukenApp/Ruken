@@ -140,7 +140,13 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - A payment for longer than 31 days whose fee was its whole price has nothing to split. It is told by its parts, so it is never looked at again and needs no mark. One with a refund that still waits for its fee is not split either.
 - Such a payment goes into the month of the day after its last day, or the earliest open one after that, also when the job is late. A day that two of someone's longer payments touch belongs to the first.
 - A maker who brought a member gets the fan's part of a payment made, or split, on or before their own last day.
-- Play is added up in the database, so no beat is loaded into the job. Whoever is on staff on a day plays for Ruken that day, whatever the play says. A run adds up 40 days at most.
+- Play is added up in the database, so no beat is loaded into the job. Whoever is on staff on a day plays for Ruken that day, whatever the play says. A run adds up 40 days at most. A day is read before the ledger is locked, because nothing about a finished day changes, and the lock is held only to write its rows. A day that fails ends the step, and the days after it wait.
+- **A month waits for its payments until the 10th.** While a sale or a membership payment of that month, or of an earlier one, was left or got no answer in this run, the month stays open. From the 10th on it closes without them. The run says which they are, shows as failed, and they count in the next month. A payment the provider answered `wait` for holds up nothing.
+- **A call that fails looks like one answered `wait`**, because `answers.ts` turns it into that word (Unit B1). So today only a call that ran out of time, a payment the run didn't reach and one that couldn't be written hold a month open. Before a real provider is turned on, `costs()` has to say which of the two it was.
+- **A shared month's makers are the ones its `PoolShare` rows name.** C3 writes there who made each game as the month went final. `poolOf()` reads a leaver's last day by that row, so it gives the same cents after they are purged and Ruken holds the game.
+- **J holds the purge of someone who can't be paid until their last month is final.** Otherwise the people who share their studio would lose their part of it.
+- **C4 runs disputes before `later`**, and splits no payment for longer than 31 days on a day the disputes couldn't be read.
+- **Before a payment for longer than 31 days is sold, `PlayDay` needs an index by member and day**, because `poolOf()` then reads up to a year of one member's days. The unique key starts with the day. It is an index on a table that is already there, so it is a step of its own with the owner's yes: `CREATE INDEX "PlayDay_userId_day_idx" ON "PlayDay"("userId", "day");`
 - What asks the provider begins nothing after 6 of the 8 minutes, so play is added up and months close also when it is slow.
 
 ### What the provider's public pages say
@@ -384,14 +390,14 @@ What it costs makers is time, not money. The other way, an equal part each month
 | After final | The payday list is made, and a second person says yes | two people |
 | **The 15th**, or the next working day when that is a weekend or a US bank holiday | Payouts go out | the hourly job |
 
-If the 10th comes and a month isn't final, the Money page says so (proposed words: `November's statement is late. Your money is safe, and we'll tell you when it's final.`). No one is paid from a month that isn't final. Months close and go final in order, and a month closes only when every one of its days has been added up.
+If the 10th comes and a month isn't final, the Money page says so (proposed words: `November's statement is late. Your money is safe, and we'll tell you when it's final.`). No one is paid from a month that isn't final. Months close and go final in order, and a month closes only when every one of its days has been added up. Until the 10th it also waits for a payment the job couldn't ask about.
 
 ### 3.2 Adding up play
 
 Each finished Chicago day is added up once into `PlayDay`, one row for each member and game. Carried from V1:
 
 - Only `member` plays, by someone with no staff role. A free game played free, a maker's own play, a playtest and staff play count for nothing.
-- Two tabs open at once count once. At most 3 hours a day for each game.
+- **A moment counts once for each member**, whatever tabs and games they have open. It goes to the play that began to count first, and then to the lower game id, so nobody has more hours in a day than the day has. V1 did this only for two tabs of one game, and counted two games open at once in full. At most 3 hours a day for each game.
 - A day is 23 or 25 hours long when the clocks change, and a play that crosses midnight is cut there.
 - It starts on the day of the first membership charge. Beta play counts for no money, as there is none.
 
@@ -1424,7 +1430,7 @@ Closing a month, a hold, payday, a fix, a cash-out and the `payouts` switch have
 | An unsure payout hides a real difference | it explains only its own whole amount and fee, never a part of it | a gap of exactly that amount, until the payout is explained |
 | Our books and Coinflow's differ | the month can't go final | a difference nobody can explain stops everyone's pay until it is fixed. That is on purpose |
 | A mistake on a final statement | a fix line, two people | it shows a month late |
-| Adding up a day reads every play of that day, and no index on `PlaySession` starts with the time | it runs once a day, at a quiet hour, and Unit C2 times it on a full table | an index on that live table is a change to an existing table, so it would be its own step with the owner's yes |
+| Adding up a day reads every play of that day, and no index on `PlaySession` starts with the time | it asks each game for its plays, by the index on the game and the time, before the ledger is locked. `play-days.pg.ts` times it on 100,000 plays and a million beats | an index on that live table is a change to an existing table, so it would be its own step with the owner's yes |
 | The final transaction grows too long | a time budget in the tests | past it, split by studio under one asked month |
 | The fee in the fake is not the real one | the port gives the number; nothing else knows it | `You get about` in Slice 9 may need its constant changed |
 | A solo owner can pay alone, themselves too | the owner's own rule; a fresh code; the record says `done alone` | one person really can. It ends the moment someone who could say yes is added. An owner who pauses that person is alone again, and the record shows both |

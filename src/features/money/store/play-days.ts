@@ -23,7 +23,10 @@ export async function daysMissing(tx: LedgerTx, start: Day | null, end: Day): Pr
   return missing;
 }
 
-/** Adds up every finished day that wasn't yet, oldest first, also one nobody played on. A closed month gets no more days. */
+/**
+ * Adds up every finished day that wasn't yet, oldest first, also one nobody played on. A closed month gets no more days. A day that
+ * fails ends the step, which the run then names in `failed`. The days after it wait for the next run, and so does their month.
+ */
 export async function rollUpPlay({ now, hasTime }: MoneyDay): Promise<Counted> {
   const db = prisma(), all = nothingYet();
   const closed = await db.ledgerPeriod.findFirst({ where: { state: { not: "open" } }, orderBy: { period: "desc" }, select: { period: true } });
@@ -31,7 +34,7 @@ export async function rollUpPlay({ now, hasTime }: MoneyDay): Promise<Counted> {
   all.left = days.length;
   for (const day of days.slice(0, MOST_DAYS)) {
     if (!hasTime()) break;
-    if (await inLedger(tx => addUp(tx, day, now))) all.posted++;
+    if (await addUp(day, now)) all.posted++;
     all.left--;
   }
   return all;
@@ -39,19 +42,27 @@ export async function rollUpPlay({ now, hasTime }: MoneyDay): Promise<Counted> {
 
 /**
  * One day. An attentive beat counts the time since the beat before it, 45 seconds at most, as `countedMs` does. Each such part is cut
- * to the day, and two tabs of one game that cover the same moment count it once. A play takes beats for 24 hours, so one that began
- * up to that long before the day can still reach into it. Whoever is on staff plays for Ruken, whatever the play says.
+ * to the day. A moment counts once for a member, whatever they have open: it goes to the play that began to count first, and then to
+ * the lower game id. So nobody has more hours than the day. A play takes beats for 24 hours, so one that began up to that long before
+ * the day can still reach into it. Whoever is on staff plays for Ruken, whatever the play says.
+ *
+ * It is read before the ledger is locked, as nothing about a finished day changes any more. `OFFSET 0` keeps each game's plays, and
+ * each play's beats, a look-up of their own, so both go by an index and no table is read through.
  */
-async function addUp(tx: LedgerTx, day: Day, now: Date): Promise<boolean> {
+async function addUp(day: Day, now: Date): Promise<boolean> {
   const begins = startOf(day), ends = startOf(addDays(day, 1)), opened = new Date(begins.getTime() - PLAY_SESSION_LIFE_MS);
-  if (await tx.playDayRun.findUnique({ where: { day: new Date(day) } })) return false;
-  await tx.$executeRaw`
+  // A beat further out counts nothing in the day, and neither does the time before it.
+  const from = new Date(begins.getTime() - LONGEST_COUNTED_GAP_MS), to = new Date(ends.getTime() + LONGEST_COUNTED_GAP_MS);
+  const played = await prisma().$queryRaw<{ userId: string; gameId: string; seconds: number }[]>`
     WITH beat AS (
-      SELECT s."userId", s."gameId", b."attentive", b."receivedAt" AS "till",
+      SELECT s."userId", g."id" AS "gameId", b."attentive", b."receivedAt" AS "till",
         lag(b."receivedAt", 1, s."startedAt") OVER (PARTITION BY s."id" ORDER BY b."receivedAt", b."id") AS "before"
-      FROM "PlaySession" s JOIN "PlayBeat" b ON b."sessionId" = s."id"
-      WHERE s."basis" = 'member' AND s."startedAt" >= ${opened} AND s."startedAt" < ${ends}
-        AND NOT EXISTS (SELECT 1 FROM "StaffAssignment" a WHERE a."userId" = s."userId")
+      FROM "Game" g
+      CROSS JOIN LATERAL (SELECT p."id", p."userId", p."startedAt" FROM "PlaySession" p
+        WHERE p."gameId" = g."id" AND p."startedAt" >= ${opened} AND p."startedAt" < ${ends} AND p."basis" = 'member' OFFSET 0) s
+      CROSS JOIN LATERAL (SELECT q."id", q."receivedAt", q."attentive" FROM "PlayBeat" q
+        WHERE q."sessionId" = s."id" AND q."receivedAt" BETWEEN ${from} AND ${to} OFFSET 0) b
+      WHERE NOT EXISTS (SELECT 1 FROM "StaffAssignment" a WHERE a."userId" = s."userId")
         AND NOT EXISTS (SELECT 1 FROM "StaffMember" t WHERE t."userId" = s."userId" AND t."addedAt" < ${ends} AND (t."endedAt" IS NULL OR t."endedAt" > ${begins}))
     ), part AS (
       SELECT "userId", "gameId", least("till", ${ends}::timestamptz) AS "till",
@@ -59,13 +70,19 @@ async function addUp(tx: LedgerTx, day: Day, now: Date): Promise<boolean> {
       FROM beat WHERE "attentive"
     ), fresh AS (
       SELECT "userId", "gameId", "till", greatest("since",
-        max("till") OVER (PARTITION BY "userId", "gameId" ORDER BY "since", "till" ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING)) AS "since"
+        max("till") OVER (PARTITION BY "userId" ORDER BY "since", "till", "gameId" ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING)) AS "since"
       FROM part WHERE "since" < "till"
     ), played AS (
       SELECT "userId", "gameId", floor(extract(epoch FROM sum("till" - "since")))::int AS "seconds" FROM fresh WHERE "since" < "till" GROUP BY "userId", "gameId"
     )
-    INSERT INTO "PlayDay" ("id", "day", "userId", "gameId", "seconds")
-    SELECT gen_random_uuid()::text, ${day}::date, "userId", "gameId", least("seconds", ${rulesFor(monthOfDay(day)).mostSecondsADay}::int) FROM played WHERE "seconds" > 0`;
-  await tx.playDayRun.create({ data: { day: new Date(day), rolledAt: now } });
-  return true;
+    SELECT "userId", "gameId", least("seconds", ${rulesFor(monthOfDay(day)).mostSecondsADay}::int) AS "seconds" FROM played WHERE "seconds" > 0`;
+  return inLedger(async tx => {
+    if (await tx.playDayRun.findUnique({ where: { day: new Date(day) } })) return false;
+    await tx.$executeRaw`
+      INSERT INTO "PlayDay" ("id", "day", "userId", "gameId", "seconds")
+      SELECT gen_random_uuid()::text, ${day}::date, r."userId", r."gameId", r."seconds"
+      FROM unnest(${played.map(({ userId }) => userId)}::text[], ${played.map(({ gameId }) => gameId)}::text[], ${played.map(({ seconds }) => seconds)}::int[]) r("userId", "gameId", "seconds")`;
+    await tx.playDayRun.create({ data: { day: new Date(day), rolledAt: now } });
+    return true;
+  });
 }
