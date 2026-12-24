@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { purgeDueAccounts, purgePreviewAccounts, requestDeletion, restoreOnSignIn, type LeaverMoney } from "../../../src/features/accounts/deletion.ts";
 import { toMonth } from "../../../src/features/money/calendar.ts";
+import type { LastPay } from "../../../src/features/money/last-pay.ts";
 import { postPayments } from "../../../src/features/money/store/incoming.ts";
 import { lastPayOf, leavers } from "../../../src/features/money/store/leaving.ts";
 import { inLedger, lockLedger, postEntry } from "../../../src/features/money/store/ledger.ts";
-import { setAside } from "../../../src/features/money/store/payday.ts";
+import { payeesOf, setAside } from "../../../src/features/money/store/payday.ts";
 import type { PayoutState } from "../../../src/lib/server/generated/prisma/client.ts";
 import { asRequest, booksIn, moneyDay, takingsSaying } from "../../support/books.ts";
 import { empty } from "../../support/empty.ts";
@@ -708,6 +709,27 @@ describe("the delete card", () => {
     await owe(owes, -500);
     await books.sale(owes.game, owes.id, "2027-03-02T12:00:00Z");
     expect([await card(held), await card(owes)]).toEqual([{ cents: null, way: "cant", sharers: true, late: true }, { cents: null, way: "cant", sharers: false, late: true }]);
+  }, 60_000);
+
+  it.each<[string, number, number, LastPay | null, number]>([
+    ["nothing", 10_000, 0, { cents: 10_000, way: "bank", sharers: false, late: true }, 10_000],
+    ["some of it", 10_000, 4000, { cents: null, way: "bank", sharers: false, late: true }, 6000],
+    ["all but a cent", 10_000, 9999, { cents: null, way: "bank", sharers: false, late: true }, 1],
+    ["all of it", 10_000, 10_000, { cents: null, way: "cant", sharers: false, late: true }, 0],
+    ["more than that", 10_000, 12_000, { cents: null, way: "cant", sharers: false, late: true }, 0],
+  ])("names no more than payday pays once a month that isn't final took %s", async (_, owed, lost, said, paid) => {
+    const one = await maker();
+    await owe(one, owed);
+    await db.ledgerPeriod.createMany({ data: { period: "2027-03" }, skipDuplicates: true });
+    if (lost) await db.studioLine.create({ data: { makerUserId: one.id, period: "2027-03", kind: "dispute", refId: "lost-" + one.id, cents: -lost, gameId: one.game, at } });
+    expect(await card(one)).toEqual(said);
+    const listed = async () => Number((await asRequest(db, () => payeesOf([one.id], clock))).get(one.id)!.owedCents);
+    // A payday inside the 14 days still pays all of it, so no lower sum is named as if it were the whole.
+    await requestDeletion({ prisma: db, clock }, one.id);
+    expect([await card(one), await listed()]).toEqual([said, owed]);
+    clock.advance(15 * DAY);
+    await purge();
+    expect(await listed()).toBe(paid);
   }, 60_000);
 });
 

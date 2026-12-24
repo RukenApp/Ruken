@@ -18,8 +18,8 @@
   import "../studio.css";
 
   type Kind = "bank" | "usdc";
-  let { visit = (path: string) => location.assign(path), reload = invalidateAll, how, down = false, sample }: {
-    visit?: (path: string) => void; reload?: () => Promise<void>;
+  let { visit = (path: string) => location.assign(path), reload = invalidateAll, home = HOME, how, down = false, sample }: {
+    visit?: (path: string) => void; reload?: () => Promise<void>; /** Where it goes back to. Money doesn't open for everyone who can be paid. */ home?: typeof HOME | "/studio";
     how: PayPage; /** Coinflow couldn't be asked about their check just now, so `how` has what it said last. */ down?: boolean;
     /** For the catalogue: what they picked, and what the last press was answered, the form that is open, and that they finished it. */ sample?: { picked?: Kind; said?: Said; form?: string; finished?: boolean };
   } = $props();
@@ -93,7 +93,7 @@
   function save(tryAgain = false) {
     const way = place?.way;
     if (!way) return;
-    if (isNow && !tryAgain) return visit(HOME);
+    if (isNow && !tryAgain) return visit(home);
     sure(ways.save, sent => press("PUT", "pay/again", { way, proof: sent, tryAgain }, () => save(tryAgain)));
   }
   function confirm() {
@@ -122,7 +122,7 @@
 {#snippet change()}{#if !(young && bank)}<Button variant="quiet" onclick={goAdd}>{bank ? ways.changeBank : ways.changeWallet}</Button>{/if}{/snippet}
 
 <section class="studio rk-solid" data-pay={how.state} data-state={busy ? "busy" : problem ? "failed" : saved ? "saved" : "ready"}>
-  <a href={resolve(HOME)}><Icon name="back" />{w.back}</a>
+  <a href={resolve(home)}><Icon name="back" />{home === HOME ? w.back : w.studio}</a>
   <div class="group">
     <h1 bind:this={heading} tabindex="-1">{ways.title}</h1>
     {#if !young}<p class="hint">{ways.line}</p>{/if}

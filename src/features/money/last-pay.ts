@@ -5,7 +5,7 @@ export const MOST_DAYS = 80;
 
 /** What the delete card says to someone who is owed money, has earned some that isn't final, whose last pay is on its way, or whose studio others still earn from. Everyone else has today's card. */
 export interface LastPay {
-  /** What can be paid of it now. Null when it is all still to come. */
+  /** What can be paid of it now. Null when it is all still to come, or when a month that isn't final already takes some of it. */
   cents: number | null;
   /**
    * Where it would go, or what is in the way. They can still put right `none` (no way to be paid, or a bank that said no), `tax`,
