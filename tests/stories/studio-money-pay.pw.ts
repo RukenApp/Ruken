@@ -1,6 +1,7 @@
 // How someone is paid, where the catalogue test cannot see: one main action a screen, a whole wallet at every size, and what each answer leads to.
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { PAD, plugInPad, pressPad } from "../support/pad.ts";
 import { LAYOUTS } from "../support/phone.ts";
 import { checkAxe } from "../journeys/inbox/check-page.ts";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
@@ -104,6 +105,21 @@ test("asks for the password before Coinflow's form opens, and goes back to it wh
   await expect(way(page)).toHaveAttribute("data-pay-way", "pick");
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   expect(sent).toHaveLength(3);
+});
+
+test("says that a gamepad can't be used in Coinflow's form, and brings whoever is in it out with B before B closes it", async ({ page }) => {
+  await plugInPad(page);
+  await page.setViewportSize(LAYOUTS.sideways.viewport);
+  await open(page, "add, the form");
+  const line = page.getByText("You can't use a gamepad in this form. Use touch, a mouse or a keyboard.");
+  await expect(line).toBeHidden();
+  await page.getByTitle("Coinflow's form for your bank").focus();
+  await pressPad(page, PAD.b);
+  await expect(button(page, "Close the form")).toBeFocused();
+  await expect(line).toBeVisible();
+  await expect(way(page)).toHaveAttribute("data-pay-way", "form");
+  await pressPad(page, PAD.b);
+  await expect(way(page)).toHaveAttribute("data-pay-way", "pick");
 });
 
 test("says that a bank isn't saved yet when Coinflow can't be asked about a finished form, and asks again", async ({ page }) => {

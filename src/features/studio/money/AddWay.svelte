@@ -141,7 +141,7 @@
     {#if step !== "saved"}<p class="hint">{isWallet ? add.walletLine : add.bankLine}</p>{/if}
   </div>
   {#if step === "form"}
-    <FormFrame {url} title={add.form} close={add.close} ondone={finish} onclose={() => show(first)} ondown={() => show("down")} />
+    <FormFrame {url} title={add.form} ondone={finish} onclose={() => show(first)} ondown={() => show("down")} />
   {:else if step === "twice"}
     <div class="panel group">
       <h2 bind:this={yours} tabindex="-1">{add.yours}</h2>
