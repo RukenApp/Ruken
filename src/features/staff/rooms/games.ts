@@ -18,7 +18,7 @@ import { mayLock } from "./child-safety.ts";
 import { whyIn } from "./people.ts";
 import { ownFor, pressOf, restOf, TAKES_DOWN, tooMany } from "./record.ts";
 import type { Access, PressRun } from "./shell.ts";
-import type { Review } from "../views.ts";
+import type { Listing, Review } from "../views.ts";
 
 const words = pickMakerWords("en").checks;
 
@@ -112,9 +112,12 @@ export const decideGame: PressRun = async (access, body) => {
 };
 
 /** An extra or an achievement that waits for a check, for the page. */
-export async function listingCase(access: Access, id: string) {
-  const { view, writer } = await access.checks.listing(access.userId, id);
-  return { ...view, own: await ownFor(access, { writer, reporters: [] }) };
+export async function listingCase(access: Access, id: string): Promise<Listing> {
+  const { view, writer } = await access.checks.listing(access.userId, id), lock = await mayLock(access, writer);
+  const inStore = view.kind === "extra" ? view.out?.picture : null, shown = view.kind === "extra" ? [...new Set([view.asked.picture, inStore])] : [];
+  const pictures = shown.flatMap(src => src ? [{ key: src.slice("/media/".length), src, held: src !== inStore }] : []);
+  return { ...view, own: await ownFor(access, { writer, reporters: [] }), lock, locks: mayLockPosts(access.looks),
+    pictures: lock ? (await withWords({ clips: [], pictures })).pictures : pictures };
 }
 
 /** An answer about an extra or an achievement, or "Play it yourself", which opens the game it is in. */

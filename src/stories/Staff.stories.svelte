@@ -17,12 +17,15 @@
       { id: "d".repeat(24), kind: "achievement", name: "Dry feet", change: true, version: 2, game: { slug: "frog-hop", name: "Frog Hop" }, maker: "Pixel Fern", since: "2026-12-17T16:00Z" },
     ],
   };
-  const listed = { id: "s".repeat(24), version: 2, game: { slug: "frog-hop", name: "Frog Hop" }, maker: "Pixel Fern", plays: "live", stop: null, own: null, off: false } as const;
+  const listed = { id: "s".repeat(24), version: 2, game: { slug: "frog-hop", name: "Frog Hop" }, maker: "Pixel Fern", plays: "live", stop: null, own: null, off: false, lock: null, locks: true } as const;
   const clouds = { kind: "keep", name: "Sky levels", says: "Ten levels above the clouds.", priceCents: 299, picture: shot, lastDay: null } as const;
-  const extra: Listing = { ...listed, kind: "extra", code: "sky-levels", asked: clouds, out: null };
-  const change: Listing = { ...extra, asked: { ...clouds, priceCents: 499, picture: poster }, out: clouds };
+  const extra: Listing = { ...listed, kind: "extra", code: "sky-levels", asked: clouds, out: null, pictures: [{ key: "sky.jpg", src: shot, held: true }] };
+  const change: Listing = { ...extra, asked: { ...clouds, priceCents: 499, picture: poster }, out: clouds,
+    pictures: [{ key: "new.jpg", src: poster, held: true }, { key: "sky.jpg", src: shot, held: false }] };
+  const besidePictures: Listing = { ...change, lock: "yes", pictures: [{ key: "new.jpg", src: poster, held: true, ai: { say: "owner" } }, { key: "sky.jpg", src: shot, held: false, ai: { say: "fine" } }] };
+  const samePicture: Listing = { ...extra, asked: { ...clouds, priceCents: 499 }, out: clouds, lock: "owner", pictures: [{ key: "sky.jpg", src: shot, held: false, ai: null }] };
   const season: Listing = { ...extra, code: "season-2-pass", stop: "over", asked: { ...clouds, kind: "pass", name: "Season 2 pass", says: "Every level added this season.", lastDay: "2026-12-14" } };
-  const award: Listing = { ...listed, kind: "achievement", code: "dry-feet", asked: { name: "Dry feet", how: "Finish a level and never touch the water.", secret: true }, out: null };
+  const award: Listing = { ...listed, kind: "achievement", code: "dry-feet", asked: { name: "Dry feet", how: "Finish a level and never touch the water.", secret: true }, out: null, pictures: [] };
   const view: Review = {
     slug: "hop-lab", name: "Hop Lab", maker: "Pixel Fern", kind: "update", admitted: 2, version: "sample", ai: null, asked: null, lock: null, locks: true, store: null,
     waiting: true, decision: null, own: null, rest: null, canRemove: true, canPlay: true, parts: ["name", "one_line", "files", "about", "pictures"],
@@ -40,7 +43,7 @@
   const besideFiles: Review = { ...view, lock: "yes",
     clips: [{ ...view.clips[0]!, ai: { say: "fine" } }, { ...view.clips[0]!, key: "two.mp4", src: wide + "#two", held: true, ai: { say: "unsure", reason: "other" } }],
     pictures: [{ key: "one.jpg", src: shot, held: false, ai: { say: "fine" } }, { key: "two.jpg", src: shot, held: true, ai: { say: "owner" } },
-      { key: "three.jpg", src: shot, held: true, ai: null }, { key: "four.jpg", src: shot, held: false }],
+      { key: "three.jpg", src: shot, held: true, ai: null }, { key: "four.jpg", src: shot, held: false }, { key: "sky.jpg", src: shot, held: false, extra: "Sky levels", ai: { say: "unsure", reason: "sexual" } }],
     updates: [{ title: "Night pond", body: "A new pond, lit by fireflies.", picture: { key: "news.jpg", src: shot, ai: { say: "bad", reason: "violence" } }, held: true }] };
   const over = { waiting: false, canRemove: false, canPlay: false };
   const storeOff = { by: "Theo", at: "2026-12-17T16:12Z", why: "Six people say the season pass never unlocks." };
@@ -116,6 +119,9 @@
 <Story asChild name="ListingCase game not out"><ListingCase onback={() => {}} view={{ ...extra, plays: "waiting" }} /></Story>
 <Story asChild name="ListingCase achievement"><ListingCase onback={() => {}} view={award} /></Story>
 <Story asChild name="ListingCase achievement change"><ListingCase onback={() => {}} view={{ ...award, out: { name: "Dry feet", how: "Keep dry.", secret: false } } as Listing} /></Story>
+<Story asChild name="ListingCase our AI beside pictures"><ListingCase onback={() => {}} view={besidePictures} /></Story>
+<Story asChild name="ListingCase same picture"><ListingCase onback={() => {}} view={samePicture} /></Story>
+<Story asChild name="ListingCase no lock yet"><ListingCase onback={() => {}} view={{ ...besidePictures, locks: false }} /></Story>
 <Story asChild name="ListingCase own"><ListingCase onback={() => {}} view={{ ...extra, own: "yours" }} /></Story>
 <Story asChild name="ListingCase send back"><ListingCase onback={() => {}} view={extra} initial="sent_back" /></Story>
 <Story asChild name="ListingCase let in"><ListingCase onback={() => {}} view={extra} initial="accepted" /></Story>

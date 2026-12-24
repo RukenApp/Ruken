@@ -13,9 +13,9 @@
   import type { Reason, Word } from "../looks/looks.browser.ts";
 
   type Phase = "rest" | "saving" | "locked" | "gone" | "limited" | "failed";
-  let { file, about, ai, lock, locks, room, onlock, sample, children }: {
+  let { file, about, ai, lock, locks, room, onlock, onlocked, sample, children }: {
     file: string; /** What it is, for the card. */ about: string; /** What our AI says of it. */ ai?: Word | null; lock: MayLock; /** Staff can lock a file of a game. */ locks: boolean; room: "games" | "reports";
-    onlock: (ask: LockAsk) => void; /** For the catalogue. */ sample?: Phase; children: Snippet;
+    onlock: (ask: LockAsk) => void; /** It is out of its game. */ onlocked?: () => void; /** For the catalogue. */ sample?: Phase; children: Snippet;
   } = $props();
   const words = pickStaffWords(getWords().locale), { held: w, finding } = words;
   const why: Record<Reason, string> = { ...words.reasons, ...w.reasons };
@@ -30,6 +30,7 @@
   async function go() {
     phase = "saving";
     phase = await lockFile(file, room);
+    if (phase === "locked" || phase === "gone") onlocked?.();
     await tick();
     giveFocus(said ?? opener);
   }

@@ -204,7 +204,7 @@ it("lets nobody lock a post, a message or what is in a game until the live Priva
 
   const waiting = readFileSync("src/lib/words/legal/en.ts", "utf8").includes("NOT LIVE YET (words that could harm a child)");
   // It has to name everything that staff can lock then.
-  const all = /other things that could harm a child, [^"]*: a review, an answer, a talk, a reply, a message to a maker, your name, your line, a link, or a clip or picture in your game\b/;
+  const all = /other things that could harm a child, [^"]*: a review, an answer, a talk, a reply, a message to a maker, your name, your line, a link, or a clip or picture in your game or in its store\b/;
   expect(POST_LOCK_SINCE !== null).toBe(!waiting && all.test(JSON.stringify(pickLegalWords("en").privacy)));
   if (POST_LOCK_SINCE === null) return;
   expect(new Date(POST_LOCK_SINCE).toISOString().slice(0, 10)).toBe(POST_LOCK_SINCE);

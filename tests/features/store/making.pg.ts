@@ -414,12 +414,15 @@ it("cleans every picture, shows a waiting one to its maker and staff only, and a
 it("leaves a picture alone that a child-safety case names", () => inside(async () => {
   const { owner, making } = await shop(), { id } = await making.add({ name: "Frog Island" });
   const upTo = async () => keyOf((await making.picture({ id }, upload())).picture);
-  const locks = (key: string, lockedKey: string) => database.prisma.childSafetyCase.create({ data: { kind: "picture", subjectId: id, key, lockedKey, wasUp: false,
-    uploaderId: owner.makerUserId, facts: {}, lockedAt: new Date(clock.epochMs()), lockedById: "lead" } });
+  const at = new Date(clock.epochMs()), locks = (key: string, lockedKey: string, more: object = {}) => database.prisma.childSafetyCase.create({ data: { kind: "picture", subjectId: id, key, lockedKey,
+    wasUp: false, uploaderId: owner.makerUserId, facts: {}, lockedAt: at, lockedById: "lead", ...more } });
   const first = await upTo();
   await locks(first, `locked/${owner.publicId}.png`);
   const second = await upTo();
   await locks(`pictures/${owner.publicId}/gone.png`, second);
+  // The Owner said that this one isn't harm and it came back, so it goes like any other.
+  const third = await upTo();
+  await locks(third, `locked/${owner.publicId}-third.png`, { settledAt: at, notHarmAt: at, notHarmById: "owner", clearsAt: at });
   await making.remove({ id });
   expect((await stored(owner)).sort()).toEqual([first, second].sort());
 }));

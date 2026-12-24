@@ -1,5 +1,5 @@
-<!-- A game's clips and pictures on its case, in To check and in Reports. A clip plays after a press, and what still waits
-     for a check is blurred until one. Reference: Xbox Game Pass tiles. -->
+<!-- A game's clips and pictures on its case, in To check and in Reports, and after them the pictures in its store. A clip plays after
+     a press, and what still waits for a check is blurred until one. Reference: Xbox Game Pass tiles. -->
 <script lang="ts">
   import Button from "../../lib/ui/Button.svelte";
   import ClipPlayer from "../../lib/ui/ClipPlayer.svelte";
@@ -7,6 +7,7 @@
   import Tile from "../../lib/ui/Tile.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import { pickSellingWords } from "../../lib/words/selling/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import BlurredPicture from "./BlurredPicture.svelte";
   import LockFile from "./LockFile.svelte";
@@ -15,7 +16,7 @@
 
   let { clips, pictures, ...lock }: Media & { lock: MayLock; locks: boolean; room: "games" | "reports"; onlock: (ask: LockAsk) => void } = $props();
   const words = getWords(), { staff: w, studio } = pickMakerWords(words.locale);
-  const { harm } = pickStaffWords(words.locale).held;
+  const { harm } = pickStaffWords(words.locale).held, { store } = pickSellingWords(words.locale);
   let viewing = $state(-1);
 </script>
 
@@ -35,9 +36,11 @@
       </LockFile>
     {/each}
     {#each pictures as picture, i (i)}
-      <LockFile file={picture.key} about={studio.picture(i + 1)} ai={picture.ai} {...lock}>
-        {#if picture.held}<b>{w.pending}</b><BlurredPicture src={picture.src} title={studio.picture(i + 1)} />
-        {:else}<img src={picture.src} alt={studio.picture(i + 1)} loading="lazy" />{/if}
+      {@const title = picture.extra === undefined ? studio.picture(i + 1) : store.title + " · " + picture.extra}
+      <LockFile file={picture.key} about={title} ai={picture.ai} {...lock}>
+        {#if picture.extra !== undefined}<small>{title}</small>{/if}
+        {#if picture.held}<b>{w.pending}</b><BlurredPicture src={picture.src} {title} />
+        {:else}<img src={picture.src} alt={title} loading="lazy" />{/if}
       </LockFile>
     {/each}
     {#if lock.lock && !lock.locks}<p>{lock.lock === "owner" ? harm.fileOwner : harm.file}</p>{/if}

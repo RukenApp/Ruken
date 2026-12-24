@@ -4,7 +4,8 @@ import { clipsOf, createGames, encodeClips, factsKeyOf, fileIdOf, finishRemovals
 import { lookSoon, saidOfFiles, sweepLooks } from "../../../src/features/looks/looks.ts";
 import { setAiLimit, type StaffJob } from "../../../src/features/record/record.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
-import type { Review } from "../../../src/features/staff/views.ts";
+import type { Listing, Review } from "../../../src/features/staff/views.ts";
+import { makingExtras } from "../../../src/features/store/store.ts";
 import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
@@ -12,11 +13,13 @@ import { createFakeLooker, type Look, type Looker, type Sound } from "../../../s
 import { POST as changeState } from "../../../src/routes/api/make/[game]/state/+server.ts";
 import { POST as answerCase } from "../../../src/routes/api/staff/child-safety/[id=id]/+server.ts";
 import { POST as decide } from "../../../src/routes/api/staff/games/[slug]/+server.ts";
+import { POST as decideExtra } from "../../../src/routes/api/staff/listings/[listing=id]/+server.ts";
 import { GET as media } from "../../../src/routes/media/[...key]/+server.ts";
 import { load as inCheck } from "../../../src/routes/staff/games/[slug]/+page.server.ts";
+import { load as extraWaits } from "../../../src/routes/staff/store/[listing=id]/+page.server.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
-import { markedJpeg } from "../../support/picture-files.ts";
-import { atWork } from "../../support/press.ts";
+import { markedJpeg, pngFile } from "../../support/picture-files.ts";
+import { atWork, played } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
@@ -94,6 +97,15 @@ async function put({ id: gameId, publicId }: Game, kind: Kind, shows: string, { 
   if (waits) await db.gameHeldPicture.create({ data }); else await db.gamePicture.create({ data });
   await files.put(key, markedJpeg(shows));
   return { key, id: fileIdOf(key) };
+}
+/** Puts a picture on an extra that its maker works on, or on one in the store. */
+async function draw({ id: gameId, publicId }: Game, shows: string, { inStore = false, waits = false } = {}) {
+  const hex = String(++made).padStart(16, "0"), key = `pictures/${publicId}/${hex}.jpg`, extra = "extra" + hex.slice(-3);
+  const row = { id: extra, gameId, code: extra, kind: "keep" as const, name: "Moon boots", says: "Boots for the moon.", priceCents: 299, pictureKey: key };
+  if (inStore) await db.gameExtra.create({ data: { ...row, version: 1, position: made, acceptedAt: now() } });
+  else await db.extraDraft.create({ data: { ...row, updatedAt: now(), ...waits && { state: "waiting" as const, version: 1, sentAt: now() } } });
+  await files.put(key, markedJpeg(shows));
+  return { key, id: fileIdOf(key), extra };
 }
 const sizesOf = (key: string) => ["240.mp4", "poster.jpg"].map(name => ladderFolderOf(key) + name);
 const bytesOf = async (key: string) => new Uint8Array(await new Response((await files.get(key))!.body).arrayBuffer());
@@ -514,4 +526,68 @@ it("stands beside each one for whoever checks the game, which can be let in with
   // Whoever may not lock what is in a game, as it is their own, reads nothing of what our AI says of it.
   await db.game.update({ where: { id: from.id }, data: { makerUserId: rae.userId } });
   expect(await beside()).toEqual([undefined, undefined, undefined]);
+});
+
+it("looks once at the picture of an extra, on what its maker works on and in the store, and never at one by a maker under 18", async () => {
+  await turn("ai_looks", true);
+  const from = await game(), drawn = await draw(from, "[gore 97]"), sold = await draw(from, "[private 60]", { inStore: true }), young = await draw(await game("2030-01-01"), "[gore 97]");
+  await sweep();
+  expect([asked, await said(drawn, sold, young)]).toEqual([[], [undefined, undefined, undefined]]);
+  await turn("ai_looks", false);
+  await sweep();
+  expect([asked.length, await said(drawn, sold, young)]).toEqual([2, [bad("violence"), unsure("private_info"), undefined]]);
+  // A person reads its name and what players get, so neither is sent.
+  for (const words of ["Moon Hop", "Moon boots", "Boots for the moon"]) expect(JSON.stringify(asked)).not.toContain(words);
+  expect([await db.aiFlag.count(), await db.extraDraft.count({ where: { pictureKey: drawn.key } }), await db.gameExtra.count({ where: { pictureKey: sold.key } })]).toEqual([0, 1, 1]);
+  clock.advance(HOUR);
+  await sweep();
+  expect(asked).toHaveLength(2);
+});
+
+type Lets = "puts another in its place" | "takes it away" | "deletes the extra";
+/** What a maker does with the picture of an extra that they work on. */
+const letGo: Record<Lets, (making: ReturnType<typeof makingExtras>, id: string) => Promise<unknown>> = {
+  "puts another in its place": (making, id) => {
+    const png = pngFile();
+    return making.picture({ id }, new Request(origin, { method: "PUT", body: png as BodyInit, headers: { "content-length": String(png.length) } }));
+  },
+  "takes it away": (making, id) => making.change({ id }, { picture: null }),
+  "deletes the extra": (making, id) => making.remove({ id }),
+};
+it.each<[Lets, "" | "[child 90]"]>([
+  ["puts another in its place", "[child 90]"], ["takes it away", "[child 90]"], ["deletes the extra", "[child 90]"], ["puts another in its place", ""], ["takes it away", ""], ["deletes the extra", ""],
+])("keeps the picture of an extra while our AI looks when its maker %s, and after that for the Owner alone when it could harm a child: %p", async (how, shows) => {
+  const from = await game(), { key, id, extra } = await draw(from, shows), before = await bytesOf(key);
+  let meanwhile: string[] = [];
+  during = async () => {
+    await letGo[how](makingExtras(files, await ownGameOr404(createGames(gamesRepository(), clock), from.slug, from.maker), clock), extra);
+    meanwhile = left(key);
+  };
+  await sweep();
+  expect(meanwhile).toEqual([key, expect.stringMatching(/^undo\/later\//)]);
+  expect([left(key), await db.extraDraft.count({ where: { pictureKey: key } }), await db.moderationNotice.count()]).toEqual([[], 0, 0]);
+  const cases = await casesOf(id);
+  expect(cases).toMatchObject(!shows ? [] : [{ kind: "game_picture", key, lockedKey: `locked/taken/game_picture/${id}.jpg`, uploaderId: from.maker, wasUp: false, lockedById: "ai",
+    settledAt: expect.any(Date), facts: { taken: "kept", post: { game: "Moon Hop" } } }]);
+  for (const { lockedKey } of cases) expect(await bytesOf(lockedKey)).toEqual(before);
+});
+
+it("stands beside the picture of an extra that waits, which can be let in with no answer, and locks one in the store that could harm a child", async () => {
+  const from = await game(), late = await draw(from, "[checker later]", { waits: true }), seen = await draw(from, "[gore 97]", { waits: true });
+  const beside = ({ extra }: typeof late) => inside(async () => (await extraWaits(event(rae, { listing: extra })) as { view: Listing }).view.pictures.map(({ key, ai }) => [key, ai]));
+  expect(await beside(late)).toEqual([[late.key, undefined]]);
+  await sweep();
+  expect([await beside(late), await beside(seen)]).toEqual([[[late.key, null]], [[seen.key, bad("violence")]]]);
+  await played(db, { kind: "extra", id: late.extra }, [rae.userId], now());
+  expect(await press(decideExtra, rae, { listing: late.extra }, { version: 1, decision: "accepted" })).toBe(200);
+  expect(await press(decideExtra, rae, { listing: seen.extra }, { version: 1, decision: "sent_back", reasons: ["something_else"], note: "Use a picture of the boots." })).toBe(200);
+  expect((await db.gameExtra.findUniqueOrThrow({ where: { id: late.extra } })).pictureKey).toBe(late.key);
+  // The answer comes after that, and players have it by then.
+  await files.put(late.key, markedJpeg("[child 90]"));
+  clock.advance(HOUR);
+  await sweep();
+  expect(await casesOf(late.id)).toMatchObject([{ kind: "game_picture", key: late.key, wasUp: true, lockedById: "ai", settledAt: expect.any(Date),
+    facts: { from: { gameId: from.id, places: [{ as: "extra", id: late.extra, up: true }] } } }]);
+  expect([await db.gameExtra.findUniqueOrThrow({ where: { id: late.extra } }), files.keys().includes(late.key)]).toMatchObject([{ pictureKey: null, offAt: null, name: "Moon boots" }, false]);
+  expect((await db.moderationNotice.findMany()).filter(({ kind }) => kind === "post_hidden").map(({ userId }) => userId)).toEqual([from.maker]);
 });

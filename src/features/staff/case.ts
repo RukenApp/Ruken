@@ -43,10 +43,15 @@ function mediaOf(clips: Case["clips"], pictures: Case["pictures"], banner: strin
   };
 }
 
+/** What players see of a game: its clips, its pictures and those of the extras in its store. Whoever bought one that was taken out sees it still. */
+function upNow({ clips, pictures, bannerKey, extras }: Case): Media {
+  const own = mediaOf(clips, pictures, bannerKey, false);
+  return { ...own, pictures: [...own.pictures, ...extras.flatMap(({ name, pictureKey: key }) => key ? [{ key, src: media(key), held: false, extra: name }] : [])] };
+}
+
 /** What players see of a game now. What still waits for a check is in To check. */
 export const shownOf = (game: Case) => ({
-  maker: game.maker.name, oneLine: game.oneLine, about: game.about, href: game.state === "live" ? "/g/" + game.slug : null,
-  ...mediaOf(game.clips, game.pictures, game.bannerKey, false),
+  maker: game.maker.name, oneLine: game.oneLine, about: game.about, href: game.state === "live" ? "/g/" + game.slug : null, ...upNow(game),
 });
 
 export function caseView(game: Case, files: { path: string; bytes: number }[]) {
@@ -68,7 +73,7 @@ export function caseView(game: Case, files: { path: string; bytes: number }[]) {
   });
   const changes = GAME_PARTS.filter(part => held.has(part)).map(part => checks.parts[part][0]);
   if (game.livePullId && pull && game.livePullId !== pull.id) changes.push(staff.newFiles);
-  const waiting = mediaOf(game.heldClips, game.heldPictures, game.heldBannerKey, true), live = mediaOf(game.clips, game.pictures, game.bannerKey, false);
+  const waiting = mediaOf(game.heldClips, game.heldPictures, game.heldBannerKey, true), live = upNow(game);
   const clips = [...waiting.clips, ...live.clips], pictures = [...waiting.pictures, ...live.pictures];
   const updates = game.updates.map(u => {
     const key = u.heldPictureKey ?? u.pictureKey;

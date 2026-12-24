@@ -235,11 +235,13 @@ test("our AI's word stands under each clip and picture of a game, and goes once 
   await page.route("**/api/staff/child-safety", (route) => route.fulfill({ status: 204 }));
   const files = page.locator("[data-lock-file]"), word = (n: number) => files.nth(n).locator("[data-file-ai]");
   const inGame = ["Our AI: Looks fine. It can't hear music, so listen to it.", "Our AI: Not sure · Something else", "Our AI: Looks fine",
-    "Our AI: This could harm a child. Lock it now.", "Our AI hasn't looked.", null];
+    "Our AI: This could harm a child. Lock it now.", "Our AI hasn't looked.", null, "Our AI: Not sure · It shows nudity or sex"];
   for (const [name, said] of [["CaseScreen", ["Our AI: Breaks a rule · It's too gory", ...inGame]], ["ReportCase", inGame]] as const) {
     await open(page, name + " our AI beside files");
     await expect(files).toHaveCount(said.length);
     for (const [n, words] of said.entries()) await (words ? expect(word(n)).toHaveText(words) : expect(word(n)).toHaveCount(0));
+    // The last one is in its store, and says of what.
+    await expect(files.last()).toContainText("Store · Sky levels");
     const child = said.findIndex((words) => words?.includes("harm a child"));
     await files.nth(child).getByRole("button", { name: "Lock it: it could harm a child", exact: true }).click();
     await page.getByRole("dialog", { name: "Could it harm a child?" }).getByRole("button", { name: "Yes, lock it", exact: true }).click();
@@ -250,6 +252,44 @@ test("our AI's word stands under each clip and picture of a game, and goes once 
   await open(page, "CaseScreen can lock");
   await expect(files).toHaveCount(3);
   await expect(page.locator("[data-file-ai]")).toHaveCount(0);
+});
+
+test("the picture of an extra is locked where it waits for a check, and a change that keeps its picture shows it nowhere after that", async ({ page }) => {
+  const sent: unknown[] = [];
+  await page.route("**/api/staff/child-safety", (route) => { sent.push(route.request().postDataJSON()); return route.fulfill({ status: 204 }); });
+  const files = page.locator("[data-lock-file]"), lock = page.getByRole("button", { name: "Lock it: it could harm a child", exact: true }), pictures = page.locator("[data-listing] img");
+  const sure = page.getByRole("dialog", { name: "Could it harm a child?" }), yes = sure.getByRole("button", { name: "Yes, lock it", exact: true });
+  await open(page, "ListingCase our AI beside pictures");
+  await expect(page.locator("[data-file-ai]")).toHaveText(["Our AI: This could harm a child. Lock it now.", "Our AI: Looks fine"]);
+  await files.first().getByRole("button", { name: "Lock it: it could harm a child", exact: true }).click();
+  await expect(sure).toContainText("Sky levels");
+  expect(await page.locator(".staff button:not(dialog *)").evaluateAll((buttons) => buttons.every((one) => !!one.closest("[inert]")))).toBe(true);
+  await yes.click();
+  await expect(files.first().getByRole("status")).toHaveText("Locked. It's first in the owner's list. Tell them now.");
+  await expect(files.first().getByRole("status")).toBeFocused();
+  // The one in the store is another picture, and the extra still waits for its answer.
+  await expect(pictures).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Let it in" })).toBeEnabled();
+
+  await open(page, "ListingCase same picture");
+  await expect(pictures).toHaveCount(2);
+  await expect(lock).toHaveCount(1);
+  await lock.click();
+  await yes.click();
+  await expect(page.locator("[data-lock-file]").getByRole("status")).toHaveText("Locked. It's in Child safety, ready to report.");
+  await expect(pictures).toHaveCount(0);
+  expect(sent).toEqual([{ file: "new.jpg", room: "games" }, { file: "sky.jpg", room: "games" }]);
+
+  // Until staff can lock one, it says once what to do, and our AI sends nobody to a lock that isn't there.
+  await open(page, "ListingCase no lock yet");
+  await expect(page.getByText("Could a clip or a picture harm a child? Don't press anything here. Tell the owner now.", { exact: true })).toHaveCount(1);
+  await expect(page.getByText("Our AI: This could harm a child.", { exact: true })).toHaveCount(1);
+  await expect(lock).toHaveCount(0);
+  // Someone who may not lock one reads nothing of that.
+  await open(page, "ListingCase change");
+  await expect(files).toHaveCount(2);
+  await expect(lock).toHaveCount(0);
+  await expect(page.getByText("harm a child")).toHaveCount(0);
 });
 
 test("the words of a post show after a press alone, as nothing but text, and go as a picture does", async ({ page }) => {

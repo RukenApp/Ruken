@@ -23,13 +23,19 @@ export interface Queue {
   listings: WaitingListing[];
   week: { day: string; taken: number; seats: number };
 }
-export type Listing = ListingToCheck & { own: Own };
 /** What our AI says beside a clip or a picture of a game. Null is one it was asked about with no answer, and nothing is one it wasn't asked about. */
 interface Said { ai?: Word | null }
-/** What a game shows of itself. `key` is the file it was made from. `held`: it waits for a check, so players don't see it yet. */
-export interface Media { clips: ({ key: string; label: string; src: string; poster: string; held: boolean } & Said)[]; pictures: ({ key: string; src: string; held: boolean } & Said)[] }
+/**
+ * What a game shows of itself. `key` is the file it was made from. `held`: it waits for a check, so players don't see it yet. `extra` is the
+ * name of what a picture sells, for one in the game's store.
+ */
+export interface Media {
+  clips: ({ key: string; label: string; src: string; poster: string; held: boolean } & Said)[]; pictures: ({ key: string; src: string; held: boolean; extra?: string } & Said)[];
+}
 /** A game on its case, where this person may lock a clip or a picture of it, or not. `locks`: staff can lock those at all. */
 interface InGame extends Media { lock: MayLock; locks: boolean }
+/** An extra or an achievement that waits. `pictures` has each picture of the extra once, though a change can keep the one it has. */
+export type Listing = ListingToCheck & Omit<InGame, "clips"> & { own: Own };
 /** One clip or picture that somebody is about to lock, for the card that asks. `go` locks it, and `back` is the card closed. */
 export interface LockAsk { about: string; go: () => void; back: () => void }
 export interface Review extends InGame {

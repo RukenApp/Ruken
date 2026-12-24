@@ -519,12 +519,14 @@ export async function deleteOrNote(files: Pick<FileStore, "delete" | "deleteAll"
 }
 /**
  * Takes a clip or a picture out of its held game, from every place it is in, and answers what is needed to put it back. The file
- * itself stays where it is. What waits for a check still waits, as nothing is there that nobody has seen.
+ * itself stays where it is. What waits for a check still waits, as nothing is there that nobody has seen. An extra stays in the store
+ * with no picture, and whoever bought it keeps it.
  */
 export async function takeFile(tx: Tx, key: string, gameId: string) {
-  const one = { where: { key } }, inUpdate = { OR: [{ pictureKey: key }, { heldPictureKey: key }] };
+  const one = { where: { key } }, inUpdate = { OR: [{ pictureKey: key }, { heldPictureKey: key }] }, inStore = { gameId, pictureKey: key };
   const game = await tx.game.findUniqueOrThrow({ where: { id: gameId }, select: { name: true, slug: true, state: true, bannerKey: true, heldBannerKey: true,
-    clips: one, heldClips: one, pictures: one, heldPictures: one, updates: { where: inUpdate, select: { id: true, pictureKey: true, waiting: true } } } });
+    clips: one, heldClips: one, pictures: one, heldPictures: one, updates: { where: inUpdate, select: { id: true, pictureKey: true, waiting: true } },
+    extras: { where: inStore, select: { id: true } }, extraDrafts: { where: inStore, select: { id: true } } } });
   const live = game.state === "live", { clips, heldClips, pictures, heldPictures, updates } = game;
   const clip = clips[0] ?? heldClips[0], picture = pictures[0] ?? heldPictures[0], places: GamePlace[] = [];
   if (clip) places.push({ as: "clip", up: live && !!clips[0], shape: clip.shape, position: clip.position, contentType: clip.contentType, bytes: clip.bytes });
@@ -532,12 +534,16 @@ export async function takeFile(tx: Tx, key: string, gameId: string) {
     width: picture.width, height: picture.height, alt: picture.alt });
   if (game.bannerKey === key || game.heldBannerKey === key) places.push({ as: "banner", up: live && game.bannerKey === key });
   for (const { id, pictureKey, waiting } of updates) places.push({ as: "update", up: live && !waiting && pictureKey === key, id });
+  for (const { id } of game.extras) places.push({ as: "extra", up: live, id });
+  for (const { id } of game.extraDrafts) places.push({ as: "extra_draft", up: false, id });
   await tx.gameClip.deleteMany(one);
   await tx.gameHeldClip.deleteMany(one);
   await tx.gamePicture.deleteMany(one);
   await tx.gameHeldPicture.deleteMany(one);
   await tx.gameUpdate.updateMany({ where: { gameId, pictureKey: key }, data: { pictureKey: null } });
   await tx.gameUpdate.updateMany({ where: { gameId, heldPictureKey: key }, data: { heldPictureKey: null } });
+  await tx.gameExtra.updateMany({ where: inStore, data: { pictureKey: null } });
+  await tx.extraDraft.updateMany({ where: inStore, data: { pictureKey: null } });
   await tx.game.update({ where: { id: gameId }, data: { ...game.bannerKey === key && { bannerKey: null }, ...game.heldBannerKey === key && { heldBannerKey: null } } });
   return { name: game.name, slug: game.slug, isUp: places.some(({ up }) => up), sentAt: (clip ?? picture)?.createdAt ?? null, from: { gameId, places } satisfies GameFrom };
 }

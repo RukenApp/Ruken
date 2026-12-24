@@ -4,7 +4,8 @@ import { clipsOf, createGames, fileIdOf, finishRemovals, ladderFolderOf, ownGame
 import type { StaffJob } from "../../../src/features/record/record.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
 import type { CaseView } from "../../../src/features/staff/rooms/child-safety.browser.ts";
-import type { Reported, Review } from "../../../src/features/staff/views.ts";
+import type { Listing, Reported, Review } from "../../../src/features/staff/views.ts";
+import { storeOf } from "../../../src/features/store/store.ts";
 import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
@@ -16,6 +17,7 @@ import { GET as media } from "../../../src/routes/media/[...key]/+server.ts";
 import { load as opened } from "../../../src/routes/staff/child-safety/[id=id]/+page.server.ts";
 import { load as inCheck } from "../../../src/routes/staff/games/[slug]/+page.server.ts";
 import { load as onReport } from "../../../src/routes/staff/reports/[slug]/+page.server.ts";
+import { load as extraWaits } from "../../../src/routes/staff/store/[listing=id]/+page.server.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { atWork } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
@@ -27,6 +29,8 @@ type Staff = { userId: string; job: StaffJob };
 const rae: Staff = { userId: "rae", job: "checker" }, ava: Staff = { userId: "ava", job: "owner" }, helper: Staff = { userId: "help", job: "help" };
 const CLIP = `clips/${publicId}/wide-00000000000000a1.mp4`, WAITS = `clips/${publicId}/upright-00000000000000a2.mov`;
 const PICTURE = `pictures/${publicId}/00000000000000b1.jpg`, BANNER = `pictures/${publicId}/00000000000000b2.jpg`, NEWS = `pictures/${publicId}/00000000000000b3.jpg`;
+/** The pictures of three extras: one in the store, one that waits for its first check, and one that a waiting change keeps. */
+const SOLD = `pictures/${publicId}/00000000000000b4.jpg`, DRAWN = `pictures/${publicId}/00000000000000b5.jpg`, KEPT = `pictures/${publicId}/00000000000000b6.jpg`;
 let database: TestDatabase, db: TestDatabase["prisma"], files: MemoryFileStore;
 const later: Promise<void>[] = [];
 
@@ -69,6 +73,24 @@ const stored = (key: string) => files.keys().filter(name => name === key || name
 const sizesOf = (key: string) => ["240.mp4", "poster.jpg"].map(name => ladderFolderOf(key) + name);
 const game = () => db.game.findUniqueOrThrow({ where: { id: "moonhop" }, include: { clips: true, heldClips: true, pictures: true, heldPictures: true, updates: true } });
 const notices = async () => (await db.moderationNotice.findMany({ orderBy: { at: "asc" } })).map(({ userId, kind }) => [userId, kind]);
+const made = new Date("2026-12-20T10:00:00Z"), boots = { gameId: "moonhop", kind: "keep" as const, name: "Moon boots", says: "Boots for the moon.", priceCents: 299 };
+const accepted = { ...boots, version: 1, acceptedAt: made }, sent = { ...boots, state: "waiting" as const, sentAt: made };
+/** Opens its store. Help bought the boots. */
+async function sells() {
+  await db.gameExtra.create({ data: { ...accepted, id: "boots", code: "boots", position: 0, pictureKey: SOLD } });
+  await db.gameExtra.create({ data: { ...accepted, id: "hats", code: "hats", position: 1, pictureKey: KEPT } });
+  await db.extraDraft.create({ data: { ...sent, id: "hatsnext", extraId: "hats", code: "hats", version: 2, priceCents: 399, pictureKey: KEPT } });
+  await db.extraDraft.create({ data: { ...sent, id: "flags", code: "flags", version: 1, pictureKey: DRAWN } });
+  const paid = { userId: "help", extraId: "boots", provider: "fake", priceCents: 299 };
+  const { id: checkoutId } = await db.extraCheckout.create({ data: { ...paid, extraVersion: 1, state: "paid", openedAt: made, paidAt: made, providerSessionId: "paid-boots" } });
+  await db.extraPurchase.create({ data: { ...paid, gameId: "moonhop", makerUserId: "leo", checkoutId, providerPaymentId: "payment-boots", boughtAt: made } });
+  for (const key of [SOLD, DRAWN, KEPT]) await files.put(key, plain);
+}
+/** Which picture each extra has now, and each one that waits. */
+async function pictured() {
+  const each = { select: { id: true, pictureKey: true } };
+  return Object.fromEntries([...await db.gameExtra.findMany(each), ...await db.extraDraft.findMany(each)].map(({ id, pictureKey }) => [id, pictureKey]));
+}
 
 beforeAll(async () => {
   database = await startTestDatabase();
@@ -268,6 +290,74 @@ it("locks for our AI with its own line, and tells the maker only about what play
     ({ actor: "ai", actorId: null, room: "child_safety", subjectId: fileIdOf(key), aiCallId })));
   expect(await notices()).toEqual([["leo", "post_hidden"]]);
   expect(await lockGameFile(PICTURE, { aiCallId }, "child_safety")).toEqual({ result: "gone" });
+});
+
+it("takes the picture of an extra out of the store and off what waits for a check, and leaves the extra to buy and with whoever bought it", async () => {
+  await sells();
+  // One that nobody let in yet is only for its maker and staff.
+  expect([await serves(SOLD), await serves(KEPT), await serves(DRAWN)]).toEqual([[200], [200], [404, 200]]);
+  for (const [key, isUp] of [[SOLD, true], [KEPT, true], [DRAWN, false]] as const) {
+    expect(await lock(key), key).toBe(204);
+    const row = await caseOf(key);
+    expect(row, key).toMatchObject({ kind: "game_picture", subjectId: fileIdOf(key), wasUp: isUp, uploaderId: "leo", settledAt: expect.any(Date), facts: { post: { game: "Moon Hop" } } });
+    expect([await serves(key), await serves(row.lockedKey), stored(key), files.keys().includes(row.lockedKey)], key).toEqual([[404], [404], [], true]);
+    expect(await lock(key), key).toBe(409);
+  }
+  expect(await pictured()).toEqual({ boots: null, hats: null, flags: null, hatsnext: null });
+  const buyer = { userId: "help", sessionId: "test", name: "Help", handle: null, ageBand: "adult" as const, ageVerified: true, isMember: true, isStaff: false };
+  const store = await storeOf(slug, buyer, { payments: { name: "fake" }, paused: async () => false }, new TestClock("2026-12-21T12:00:00Z"));
+  expect([store?.state, store?.step, store?.rows.map(({ id, owned, picture }) => [id, owned, picture])]).toEqual(["open", "card", [["boots", true, null], ["hats", false, null]]]);
+  // What waits still waits, and its maker hears nothing.
+  expect([await db.extraDraft.count({ where: { state: "waiting" } }), await db.extraPurchase.count(), await notices()]).toEqual([2, 1, []]);
+});
+
+it("puts the picture of an extra back in each place it was in, and never in the store when nobody let it in there", async () => {
+  await sells();
+  for (const key of [SOLD, KEPT, DRAWN]) {
+    await lock(key);
+    await looked(key);
+    expect((await opens(key)).pageGone, key).toBe(false);
+    expect(await (await notHarm(key)).json(), key).toEqual({ result: "back" });
+  }
+  expect(await pictured()).toEqual({ boots: SOLD, hats: KEPT, flags: DRAWN, hatsnext: KEPT });
+  expect([await serves(SOLD), await serves(KEPT), await serves(DRAWN)]).toEqual([[200], [200], [404, 200]]);
+  // Whoever has the check of one open saw no picture there, so their answer isn't about this one.
+  const versions = await db.extraDraft.findMany({ select: { id: true, version: true }, orderBy: { id: "asc" } });
+  expect(versions).toEqual([{ id: "flags", version: 2 }, { id: "hatsnext", version: 3 }]);
+  // One was let in without its picture meanwhile, and one has another picture by now.
+  await lock(DRAWN);
+  await lock(SOLD);
+  await db.extraDraft.delete({ where: { id: "flags" } });
+  await db.gameExtra.create({ data: { ...accepted, id: "flags", code: "flags", position: 2 } });
+  await db.gameExtra.update({ where: { id: "boots" }, data: { pictureKey: PICTURE } });
+  for (const key of [DRAWN, SOLD]) {
+    await looked(key);
+    expect((await opens(key)).pageGone, key).toBe(true);
+    expect((await notHarm(key)).status, key).toBe(409);
+    expect(await (await notHarm(key, true)).json(), key).toEqual({ result: "kept" });
+    expect([files.keys().includes(key), files.keys().includes((await caseOf(key)).lockedKey)], key).toEqual([false, true]);
+  }
+  expect(await pictured()).toEqual({ boots: PICTURE, hats: KEPT, flags: null, hatsnext: KEPT });
+});
+
+it("shows staff the pictures of what a game sells, on its pages and where one waits, with the lock that the game's own have", async () => {
+  await sells();
+  await db.gameReport.create({ data: { gameId: "moonhop", userId: "help", reason: "other", madeAt: new Date(), changedAt: new Date() } });
+  const waits = (listing: string, staff = rae) => view<Listing>(extraWaits, staff, { listing });
+  for (const load of [inCheck, onReport]) expect((await view<Review | Reported>(load, rae, { slug })).pictures.filter(({ extra }) => extra))
+    .toMatchObject([{ key: SOLD, extra: "Moon boots", held: false }, { key: KEPT, extra: "Moon boots", held: false }]);
+  expect(await waits("flags")).toMatchObject({ lock: "yes", locks: true, pictures: [{ key: DRAWN, src: "/media/" + DRAWN, held: true }] });
+  // A change that keeps its picture has it once.
+  expect(await waits("hatsnext", ava)).toMatchObject({ lock: "owner", pictures: [{ key: KEPT, held: false }] });
+  await lock(KEPT);
+  expect((await waits("hatsnext")).pictures).toEqual([]);
+  postLockSince = null;
+  expect((await waits("flags")).locks).toBe(false);
+  expect([await lock(DRAWN), await lock(SOLD, ava, "reports"), (await pictured()).flags]).toEqual([404, 404, DRAWN]);
+  postLockSince = "2027-01-31";
+  await db.game.update({ where: { id: "moonhop" }, data: { makerUserId: "rae" } });
+  expect(await waits("flags")).toMatchObject({ lock: null, own: "yours", pictures: [{ key: DRAWN }] });
+  expect(await lock(DRAWN)).toBe(404);
 });
 
 it("goes one way when a lock and a wrong call or another lock land at once", async () => {

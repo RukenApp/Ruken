@@ -179,7 +179,7 @@ export function createChecks(root: Pick<AppRoot, "play" | "files"> & Partial<Pic
   async function decideListing(by: Decider, id: string, call: ListingCall) {
     await requireStaff(by.actorId);
     const { check } = pickSellingWords("en"), { auth } = root;
-    await dropPicture(root.files, await rows.decideListing(by, id, call, !!auth && reportsOpen({ auth })));
+    await dropPicture(root.files, await rows.decideListing(by, id, call, !!auth && reportsOpen({ auth })), clock);
     return { says: call.decision === "accepted" ? check.accepted : check.returned };
   }
 

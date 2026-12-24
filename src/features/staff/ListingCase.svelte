@@ -16,14 +16,17 @@
   import { listingReasons, NOTE_LETTERS, sendBackProblem, type ListedAchievement, type ListedExtra, type ListingCall } from "../checks/checks.browser.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import BlurredPicture from "./BlurredPicture.svelte";
+  import LockCard from "./LockCard.svelte";
+  import LockFile from "./LockFile.svelte";
   import PlayItYourself from "./PlayItYourself.svelte";
   import StaffPage from "./StaffPage.svelte";
-  import { dayOf, dollars, visit, type Listing } from "./views.ts";
+  import { dayOf, dollars, visit, type Listing, type LockAsk } from "./views.ts";
   let { onback, view, initial }: { onback?: () => void; view: Listing; /** The answer whose card is open. */ initial?: ListingCall["decision"] } = $props();
-  const { locale } = getWords(), { staff: w } = pickMakerWords(locale), { own, notCall, shell } = pickStaffWords(locale), s = pickSellingWords(locale);
+  const { locale } = getWords(), { staff: w } = pickMakerWords(locale), { held: { harm }, own, notCall, shell } = pickStaffWords(locale), s = pickSellingWords(locale);
   // svelte-ignore state_referenced_locally
   let asking = $state(initial);
   let phase = $state("ready"), message = $state(""), note = $state(""), language = $state(false), picked = $state<Record<string, boolean>>({});
+  let locking = $state<LockAsk>(), locked = $state(false);
   const address = $derived("/api/staff/listings/" + view.id), busy = $derived(phase === "deciding"), answered = $derived(phase === "decided" || phase === "conflict");
   const reasons = $derived(listingReasons(view.kind));
   /** What was decided. The buttons that held the focus are gone, so it takes it. */
@@ -69,23 +72,30 @@
   }
 </script>
 
-{#snippet shown({ name, picture, lines }: Shown, held = false)}
+<!-- A change that keeps its picture shows it twice. The lock is under the first, and once it is pressed neither shows. -->
+{#snippet shown({ name, picture, lines }: Shown, again = false)}
+  {@const file = view.pictures.find(({ src }) => src === picture)}
   <b>{name}</b>
-  {#if picture && held}<BlurredPicture src={picture} title={name} />{:else if picture}<img src={picture} alt={name} />{/if}
+  {#if file && !again}
+    <LockFile file={file.key} about={name} ai={file.ai} lock={view.lock} locks={view.locks} room="games" onlock={ask => locking = ask} onlocked={() => locked = true}>
+      {#if file.held}<BlurredPicture src={file.src} title={name} />{:else}<img src={file.src} alt={name} />{/if}
+    </LockFile>
+  {:else if file && !locked}<img src={file.src} alt={name} />{/if}
   {#each lines as { title, value } (title)}<div><small>{title}</small><p>{value}</p></div>{/each}
 {/snippet}
 
-<StaffPage {onback} blocked={!!asking} title={w.queue} room="games" back="/staff/games" {phase}>
+<StaffPage {onback} blocked={!!asking || !!locking} title={w.queue} room="games" back="/staff/games" {phase}>
   <h1>{view.asked.name}</h1>
   <div class="listing" data-listing="waiting">
     <Tile title={s.check.waiting}>
-      {@render shown(asked, asked.picture !== out?.picture)}
+      {@render shown(asked)}
       <div><small>{s.achievements.rows.code}</small><p><code>{view.code}</code></p></div>
+      {#if view.pictures.length && view.lock && !view.locks}<p class="harm">{view.lock === "owner" ? harm.fileOwner : harm.file}</p>{/if}
     </Tile>
-    {#if out}<Tile title={view.kind === "achievement" ? w.live : view.off ? s.state.off : s.check.now}>{@render shown(out)}</Tile>{/if}
+    {#if out}<Tile title={view.kind === "achievement" ? w.live : view.off ? s.state.off : s.check.now}>{@render shown(out, out.picture === asked.picture)}</Tile>{/if}
   </div>
   {#snippet side()}
-    <div class="side">
+    <div class="side" inert={!!locking}>
       <Tile title={s.check[view.kind]}>
         <b>{view.game.name}</b><p>{view.maker}</p>
         {#if changes.length}<b>{w.changes}</b><p>{changes.join(" · ")}</p>{/if}
@@ -109,6 +119,7 @@
     </div>
   {/snippet}
 </StaffPage>
+<LockCard bind:ask={locking} lock={view.lock} />
 {#if asking === "accepted"}
   <Card open scrolls look="solid" title={shell.sure} onclose={close} onlanguage={() => language = true}>
     <p>{s.check.letIn[out ? "change" : "new"](view.asked.name)}</p>
@@ -138,4 +149,5 @@
   .reasons { display: grid; gap: var(--space-2); }
   img { width: 100%; display: block; border-radius: var(--radius-field); }
   code { overflow-wrap: anywhere; }
+  .harm { margin: 0; color: var(--coral-light); font-weight: var(--weight-strong); line-height: var(--line-tight); }
 </style>
