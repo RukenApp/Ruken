@@ -11,7 +11,7 @@ const step = (now: number, all: number) => `Question ${now} of ${all}`;
 
 export const words = {
   copy, copied, change, retry, connection, back: "Back", next: "Next", later: "Finish later", send, letters, step,
-  failed: "That didn't work. Try again.", undo: "Undo", missing: "This isn't here.",
+  failed: "That didn't work. Try again.", undo: "Undo", missing: "This isn't here.", wait: "Wait a minute and try again.",
   state: {
     draft: "Not finished", waiting: "Waiting for a check", sent_back: "Sent back", live: "Live", retired: "Retired",
     in_store: "In the store", over: "Season over", off: "Out of the store",
@@ -24,7 +24,8 @@ export const words = {
     tile: (selling: number, waiting: number) => `${selling} in the store${waiting ? ` · ${waiting} waiting for a check` : ""}`,
     noRefunds: "Players can't get refunds on extras, so we check each one before it goes in the store.",
     notOpen: "Players will see your store when buying opens.", ruken: "Your store is off while we look at reports.",
-    failed: "Your store didn't load", sold: (count: string) => `${count} sold`, fresh: "new", full: "A game can have 20 extras.",
+    gameOff: "Your game is off Ruken, so its store is too. Put the game back first.",
+    failed: "Your store didn't load", sold: (count: string) => `${count} sold`, fresh: "new", unnamed: "No name yet", full: "A game can have 20 extras.",
     until: (day: string) => `until ${day}`,
   },
   kinds: {
@@ -35,21 +36,21 @@ export const words = {
     kind: "What are you selling?", untilWhen: "Until which day?", otherDay: "Another day",
     passLine: (day: string) => `Everything you add until ${day} is in the pass. After that day, people who bought it keep it all.`,
     name: "What's it called?", nameHint: "Players see this name in your store.", code: "Its code:",
-    says: "What do players get?", picture: "Add a picture", newPicture: "Change the picture", noPicture: "Remove the picture",
+    says: "What do players get?", picture: "Add a picture", newPicture: "Change the picture", noPicture: "Remove the picture", none: "No picture",
     price: (name: string) => `How much is ${name}?`, youGet: (cut: string) => `You get about ${cut}`,
     cut: (cut: string, price: string) =>
       `You get about ${cut} from each ${price} sale. Card fees and tax come off first, then you keep 70%. You can change the price later.`,
     last: "Check it, then send", lastLine: "Players can't get refunds on extras, so a person checks it works before it goes in the store.",
     rows: { kind: "Kind", name: "Name", says: "What players get", picture: "Picture", price: "Price", lastDay: "Last day" },
-    waiting: (name: string) => `${name} is waiting for a check`, asked, toStore: "Back to Store", checked, sentBack: "Why we sent it back",
+    waiting: (name: string) => `${name} is waiting for a check`, asked, toStore: "Back to Store", checked, sentBack: "Why we sent it back", change: "Your change",
     off: "Take it out of the store", offAsk: (name: string) => `Take ${name} out of the store?`, offYes: "Take it out", offNo: "Keep it in",
     offLine: (count: number) => "Nobody new can buy it. " +
-      (count === 1 ? "The person who bought it keeps it." : `The ${count} people who bought it keep it.`) + " You can put it back any time.",
+      (count === 0 ? "" : count === 1 ? "The person who bought it keeps it. " : `The ${count} people who bought it keep it. `) + "You can put it back any time.",
     offDone: (name: string) => `${name} is out of the store.`, on: "Put it back in the store",
-    remove: "Delete this extra",
+    remove: "Delete this extra", removeChange: "Delete this change",
   },
   wrong: {
-    kind: "Pick what you're selling.", lastDay: "Pick a day from tomorrow to a year from now.", name: "Give it a name of 1 to 40 letters.",
+    kind: "Pick what you're selling.", lastDay: "Pick a day from today to a year from now.", name: "Give it a name of 1 to 40 letters.",
     code: "A code has small letters, numbers and dashes, up to 40.", codeUsed: "Your game already uses that code. Pick another name or code.",
     noCode: "This name has no letter from A to Z and no number to make a code from. Give it a code yourself, like frog-island.",
     codeSent: "Its code can't change after you send it for a check, because your game may use it.",

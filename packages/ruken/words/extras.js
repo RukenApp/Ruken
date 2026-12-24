@@ -1,3 +1,4 @@
+import { making } from "./making.js";
 import { PREFIX } from "./prefix.js";
 
 /** @param {number} cents */
@@ -19,7 +20,7 @@ export const extras = {
   summary: "List, add, change or send for a check what players can buy in your game.",
   empty: "Nothing in the store yet.",
   removed: "Deleted. What's in the store stays.",
-  /** @param {Said & { code: string | null, sold: number, change: Said | null }} extra */
+  /** @param {Said & { code: string | null, sold: number, change: Said | null, why?: string | null }} extra */
   row: extra => `${extra.code ?? "No code yet"} · ${said(extra)}` + (extra.sold ? `\n  ${extra.sold} sold` : "") +
-    (extra.change ? `\n  Your change: ${said(extra.change)}` : ""),
+    (extra.change ? `\n  Your change: ${said(extra.change)}` : "") + making.why(extra.why),
 };

@@ -8,3 +8,4 @@ export { default as ExtraRow } from "./ExtraRow.svelte";
 // These two load on the tap that opens them.
 export const loadBuyFlow = () => import("./BuyFlow.svelte").then(module => module.default);
 export const loadExtrasList = () => import("./ExtrasList.svelte").then(module => module.default);
+export { lastSeasonDay } from "./season.ts";

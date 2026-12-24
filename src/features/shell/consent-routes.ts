@@ -6,6 +6,7 @@ const show = new Set([
   "/studio", "/make", "/make/new", "/make/[game]/playtesters", "/make/[game]/[question=question]",
   "/make/[game]/agreement", "/make/[game]", "/make/[game]/play", "/make/[game]/report",
   "/make/[game]/check", "/make/[game]/page", "/make/[game]/page/post", "/make/[game]/clips", "/make/[game]/numbers",
+  "/make/[game]/store", "/make/[game]/store/new", "/make/[game]/store/[extra=id]", "/make/[game]/store/[extra=id]/[step=extrastep]",
   "/legal/maker-agreement", "/", "/[handle=at]",
   "/feed", "/feed/followed", "/feed/your-turn", "/g/[slug]",
   "/me", "/search", "/sign-in",

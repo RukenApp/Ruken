@@ -48,6 +48,8 @@ function extraStore(tx: Prisma.TransactionClient, gameId: string) {
       return await tx.gameExtra.count({ where: { gameId, offAt: null } }) + await tx.extraDraft.count({ where: { gameId, extraId: null } });
     },
     canPlay: () => hasPlayable(tx, gameId),
+    /** Whether its maker took the game off Ruken. It keeps its last version, but there is no game to sell something in. */
+    gameIsOff: async () => await tx.game.count({ where: { id: gameId, state: "taken_off" } }) > 0,
     async addDraft(data: Partial<ExtraAnswers> & Pick<ExtraAnswers, "kind"> & { extraId?: string; version?: number }) {
       return (await tx.extraDraft.create({ data: { ...data, gameId }, select: { id: true } })).id;
     },
