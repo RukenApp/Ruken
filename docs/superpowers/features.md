@@ -694,6 +694,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 ### K2a. The Store room and one extra
 
 - `tests/journeys/studio/extras.pw.ts` › `a maker takes an extra out and puts it back`
+- `tests/journeys/studio/extras.pw.ts` › `a sent-back extra tells its maker why`
 - Every state at the four layouts, with one main button at most: the stories of `Studio/Store`, checked by `tests/stories/studio-store.pw.ts` and the catalogue. What each row says: `tests/features/studio/extras.test.ts`.
 - Studio's commands ask for the page's own address, a signed-in maker and their own game before they read anything, and stop at 60 a minute: `tests/features/store/maker-api.test.ts` and `tests/features/store/making.pg.ts`.
 - A season can be picked and sent until its last day ends in Chicago: `tests/features/store/making.pg.ts`.

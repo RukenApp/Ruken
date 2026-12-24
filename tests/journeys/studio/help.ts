@@ -1,5 +1,14 @@
-import type { Page, TestInfo } from "@playwright/test";
+import { expect, type Page, type TestInfo } from "@playwright/test";
+import { waitForState } from "../../support/wait.ts";
 import { member } from "../inbox/member.ts";
+
+/** Opens the Studio inbox and waits until what was seen is saved: a save still on its way would outlive the account. */
+export async function seen(page: Page, open: () => Promise<unknown>, state = "ready") {
+  const mark = page.waitForResponse(r => r.url().endsWith("/api/inbox/seen") && r.request().postDataJSON().studio);
+  await open();
+  await waitForState(page.locator("[data-studio-inbox]"), state);
+  expect((await mark).status()).toBe(204);
+}
 
 export async function question(page: Page, info: TestInfo, reader?: Page, areas = reader ? ["865", "866"] : ["864"]) {
   const maker = await member(page, info, areas[0]!);

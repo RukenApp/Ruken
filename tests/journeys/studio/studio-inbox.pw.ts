@@ -1,17 +1,9 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { openApp } from "../../support/phone.ts";
 import { waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
 import { member } from "../inbox/member.ts";
-import { question } from "./help.ts";
-
-/** Opens the inbox and waits until what was seen is saved: a save still on its way would outlive the account. */
-async function seen(page: Page, open: () => Promise<unknown>, state = "ready") {
-  const mark = page.waitForResponse(r => r.url().endsWith("/api/inbox/seen") && r.request().postDataJSON().studio);
-  await open();
-  await waitForState(page.locator("[data-studio-inbox]"), state);
-  expect((await mark).status()).toBe(204);
-}
+import { question, seen } from "./help.ts";
 
 test("a maker finds what needs them", async ({ page }, info) => {
   const { db, base, finish } = await question(page, info);

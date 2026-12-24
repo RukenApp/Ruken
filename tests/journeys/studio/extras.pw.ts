@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { player } from "../../support/feed-actions.ts";
 import { openApp, pageRoot } from "../../support/phone.ts";
+import { passStaffDoor, takeOffStaff } from "../../support/staff.ts";
 import { waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
-import { question } from "./help.ts";
+import { question, seen } from "./help.ts";
 
 test("a maker adds a season pass and sends it for a check", async ({ page }, info) => {
   const { db, base: { gameId }, finish } = await question(page, info, undefined, ["907"]);
@@ -61,6 +63,68 @@ test("a maker adds a season pass and sends it for a check", async ({ page }, inf
     await expect(room.locator("[data-listing]")).toHaveAttribute("data-listing", "waiting");
   } finally {
     await db.extraDraft.deleteMany({ where: { gameId } });
+    await finish();
+  }
+});
+
+test("a sent-back extra tells its maker why", async ({ page, browser }, info) => {
+  const { db, base: { gameId }, finish } = await question(page, info, undefined, ["916"]);
+  const desk = await browser.newPage({ baseURL: info.project.use.baseURL! }), checker = await player(desk, info, "917");
+  const button = (name: string) => page.getByRole("button", { name, exact: true }), room = page.locator("[data-store-room]"), one = page.locator("[data-extra-screen]");
+  const why = "What players get isn't what you wrote. Change the words or your game. I counted eight levels.";
+  try {
+    await passStaffDoor(db, desk.context(), checker.id, { id: checker.sessionId });
+    const { slug } = await db.game.findUniqueOrThrow({ where: { id: gameId } });
+    const { id } = await db.extraDraft.create({ data: { gameId, code: "moon-island", kind: "keep", name: "Moon Island", says: "Ten levels on the far side.", priceCents: 299,
+      state: "waiting", version: 1, sentAt: new Date(Date.now() - 60_000) } });
+
+    // A checker sends it back.
+    await openApp(desk, "/staff/store/" + id);
+    const staff = desk.locator(".staff"), card = desk.getByRole("dialog");
+    await waitForState(staff, "ready");
+    await desk.getByRole("button", { name: "Send it back", exact: true }).click();
+    await card.getByRole("switch", { name: "It isn't what the words say." }).click();
+    await card.getByRole("textbox", { name: "Tell the maker more" }).fill("I counted eight levels.");
+    await card.getByRole("button", { name: "Send it back", exact: true }).click();
+    await waitForState(staff, "decided");
+    await expect(staff.getByRole("status")).toHaveText("Sent back. We told the maker.");
+
+    // Its maker hears why in the Studio inbox, beside the question a player asked, and the row opens the extra.
+    await openApp(page, "/studio");
+    await seen(page, () => page.getByRole("link", { name: "2 new in your Studio inbox" }).click());
+    const news = page.locator("[data-news]").getByRole("link", { name: /We sent Moon Island back/ });
+    await expect(news).toContainText(why);
+    await checkPage(page);
+    await news.click();
+    await expect(page).toHaveURL(`/make/${slug}/store/${id}?inbox`);
+    await waitForState(one, "ready");
+    await expect(one).toHaveAttribute("data-listing", "sent-back");
+    await expect(one.getByRole("heading", { name: "Why we sent it back" })).toBeVisible();
+    await expect(one.locator("[data-why]")).toContainText(why);
+    await checkPage(page);
+
+    // The reason stands while they change it, and goes once they send it again.
+    await one.getByRole("link", { name: "Change What players get" }).click();
+    await waitForState(page.locator('[data-extra-question="says"]'), "ready");
+    await waitForState(pageRoot(page), "ready");
+    await page.getByRole("textbox").fill("Eight levels on the far side.");
+    await button("Save").click();
+    await expect(one.locator("[data-part=says]")).toContainText("Eight levels on the far side.");
+    await waitForState(pageRoot(page), "ready");
+    await expect(one.locator("[data-why]")).toContainText(why);
+    await button("Send for a check").click();
+    await expect(one.getByRole("heading", { name: "Moon Island is waiting for a check" })).toBeVisible();
+    await expect(one.locator("[data-why]")).toHaveCount(0);
+    expect(await db.extraDraft.findUniqueOrThrow({ where: { id } })).toMatchObject({ state: "waiting", version: 2, says: "Eight levels on the far side." });
+    await button("Back to Store").click();
+    await waitForState(room, "ready");
+    await expect(room.locator("[data-listing]")).toHaveAttribute("data-listing", "waiting");
+    await expect(room.locator("[data-why]")).toHaveCount(0);
+  } finally {
+    await db.extraDraft.deleteMany({ where: { gameId } });
+    await takeOffStaff(db, checker.id);
+    await desk.close();
+    await checker.finish();
     await finish();
   }
 });

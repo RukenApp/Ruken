@@ -958,7 +958,7 @@ Under `## Store (slice 9)`:
 - achievements: `tests/journeys/store/achievements.pw.ts` › `a game reports an achievement and the note shows once`, `a retired achievement stays with those who earned it`
 - what you own: `tests/journeys/you/owned.pw.ts` › `what you own stays after a game leaves Ruken`
 - membership: `tests/journeys/store/membership.pw.ts` › `a member cancels and joins again`, `a paid member keeps their membership`, `a membership payment is refunded and extras stay`
-- making: `tests/journeys/studio/extras.pw.ts` › `a maker adds a season pass and sends it for a check`, `a maker takes an extra out and puts it back`, `a maker tries an extra and nobody pays`, `a sent-back extra tells its maker why`; `tests/journeys/studio/achievements.pw.ts` › `a maker adds a secret achievement`, `a maker copies the kit's line`
+- making: `tests/journeys/studio/extras.pw.ts` › `a maker adds a season pass and sends it for a check`, `a maker takes an extra out and puts it back`, `a sent-back extra tells its maker why`, `a maker reads why no player sees their store, and only reads it while their game is off Ruken`; `tests/journeys/studio/achievements.pw.ts` › `a maker adds an achievement, sends it for a check, and retires one that is live`; `tests/journeys/store/maker-test.pw.ts` › `a maker tries buying an extra and earning an achievement in their own game, and nothing is sent or kept`
 - numbers: `tests/journeys/studio/signals.pw.ts` › `a maker sees how many people finished a level`
 - Ruken: `tests/journeys/staff/listings.pw.ts` › `a checker sees an extra unlock and accepts it`, `a checker earns an achievement in the game and sends it back with why`; `tests/journeys/staff/store-off.pw.ts` › `one game's store is turned off and on`
 
