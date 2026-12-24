@@ -11,7 +11,7 @@ import type { Looks, OwnerView, ServiceUse } from "./owner.browser.ts";
 import { tooMany } from "./record.ts";
 import type { Access, PressRun } from "./shell.ts";
 
-type Root = Pick<AppRoot, "uses" | "ai" | "pictures" | "links">;
+type Root = Pick<AppRoot, "uses" | "ai" | "pictures" | "links" | "looker">;
 const HOUR = 3_600_000;
 
 /** Who lost their phone and has only the Owner to reset their code app: a Lead, and everyone while no Lead is at work. */
@@ -31,12 +31,12 @@ export async function looksLately(now: Date): Promise<Looks[]> {
 }
 
 /** Every outside service, and whether it is set up. The free ones are on plans the owner picked. No vendor is asked what it costs. */
-function servicesOf({ uses, ai, pictures, links }: Root): OwnerView["services"] {
+function servicesOf({ uses, ai, pictures, links, looker }: Root): OwnerView["services"] {
   const outside = ({ name }: { name: string }) => !["off", "fake", "local"].includes(name);
   const own = (used: boolean): ServiceUse => used ? "own" : "notUsed", free = (used: boolean): ServiceUse => used ? "free" : "notUsed";
   return Object.entries({
     cloudflare: "own", neon: "own", twilio: own(uses.twilio), resend: own(uses.resend), github: free(uses.github), sentry: free(uses.sentry), posthog: free(uses.posthog),
-    didit: free(uses.didit), coinflow: own(uses.coinflow), decisions: own(outside(ai.decisions)), writer: own(outside(ai.writer)), pictures: own(outside(pictures)), links: own(outside(links)), domain: "own",
+    didit: free(uses.didit), coinflow: own(uses.coinflow), decisions: own(outside(ai.decisions)), writer: own(outside(ai.writer)), openai: own(outside(looker)), pictures: own(outside(pictures)), links: own(outside(links)), domain: "own",
   } satisfies Record<OwnerView["services"][number]["name"], ServiceUse>).map(([name, use]) => ({ name, use }) as OwnerView["services"][number]);
 }
 

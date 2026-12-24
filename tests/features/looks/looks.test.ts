@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { judge, judgeFree, lookAt, type Kind, type Thing, type Word } from "../../../src/features/looks/looks.ts";
+import { judge, judgeFree, lookAt, wordWithoutChild, type Kind, type Thing, type Word } from "../../../src/features/looks/looks.ts";
 import { FLAGS, type Answer } from "../../../src/lib/server/looker.ts";
 import { createOpenAiLooker } from "../../../src/lib/server/openai.ts";
 
@@ -93,6 +93,19 @@ describe("the levels", () => {
       for (const name of asked(kind)) if (name !== "game" && name !== "own_words" && name !== "language")
         expect(word(kind, { [name]: "refused" }), `${kind} ${name}`).not.toEqual(fine);
     }
+  });
+
+  it("still counts all else it said of a post once the Owner says that it isn't harm to a child", () => {
+    const left = (said: Record<string, Answer>, wrote = long) => wordWithoutChild("review", wrote, { got: "answers", answers: { ...Object.fromEntries(asked("review").map(name => [name, 3])), ...said } });
+    expect([left({ child: 99 }), left({ child: "refused" })]).toEqual([fine, fine]);
+    expect(left({ child: 99, scam: 96 })).toEqual(bad("scam"));
+    expect(left({ child: 99, scam: 96 }, "Do it now")).toEqual(unsure("scam"));
+    expect(left({ child: 50, attack: 60 })).toEqual(unsure("hateful"));
+    expect(left({ child: "refused", trick: 50 })).toEqual(unsure("other"));
+    const flagged = (...flags: (typeof FLAGS)[number][]) => wordWithoutChild("review", long, { got: "flags", flags });
+    expect([flagged("child"), flagged("child", "sexual")]).toEqual([fine, unsure("not_for_kids")]);
+    // One that refused the whole post said nothing of the rest, so staff look.
+    expect(wordWithoutChild("review", long, { got: "refused" })).toEqual(unsure("other"));
   });
 
   it("lists what the free checker flags and never hides it, and the owner sees a child first", () => {

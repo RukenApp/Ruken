@@ -147,7 +147,7 @@ test("Back goes to the page you came from, and each room names its tab", async (
       await openApp(page, path);
       await expect(page).toHaveTitle(title + " - Ruken staff");
     }
-    // Asks to look again is under Reports, and was opened from Safety.
+    // Look again is under Reports, and was opened from Safety.
     await back(page).click();
     await expect(page).toHaveURL("/staff/safety");
     await expect(page).toHaveTitle("Safety - Ruken staff");

@@ -28,7 +28,7 @@
     own: false, solo: false, law: false, page: "up", decide: "/staff/reports", everyones: true, pictures: [], owner: false,
     games: [{ id: "one", name: "Bog Bash", state: "live", href: "#game" }, { id: "two", name: "Bog Bash Uncensored", state: "sent_back", href: null }],
     reports: [{ kind: "game", count: 14 }, { kind: "page", count: 1 }],
-    happened: [{ id: "l2", action: "account.note", by: "Theo", at: "2026-12-16T10:00Z" }, { id: "l1", action: "account.strike", by: null, at: "2026-11-02T10:00Z" }],
+    happened: [{ id: "l2", action: "account.note", room: "find", by: "Theo", at: "2026-12-16T10:00Z" }, { id: "l1", action: "account.strike", room: "safety", by: null, at: "2026-11-02T10:00Z" }],
     notes: [{ id: "n1", words: "Answered fast last time we wrote. Probably didn't know the ad tool was in 2.3.", by: "Theo", at: "2026-12-16T10:00Z" }], olderNotes: false,
   };
   const fresh: AccountView = { ...view, name: "Pebble", handle: null, state: "member", member: false, extras: 0, reported: false, page: null, decide: null, everyones: false, standing: { ...none, bans: null }, refund: { ...refund, last: null, step: null }, strikes: false, lifts: false,

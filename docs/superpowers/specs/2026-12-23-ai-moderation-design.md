@@ -86,14 +86,15 @@ Every fact is from the company's own page, read on 2026-12-23. "No rule found" m
 
 1. Posts and pictures still show at once. Nobody waits.
 2. An AI looks at each new one within seconds, after it is up.
-3. Clearly bad: hidden, the person is told why, and a staff member makes the final call. Not sure: it stays up and goes on a staff list.
+3. Clearly bad: hidden, and the person is told. A staff member makes the final call, and says why when it stays hidden. Not sure: it stays up and goes on a staff list.
 4. A clip is looked at while it is being made ready, before it is public.
 5. Possible harm to a child: hidden, locked, and in front of the owner first. Never deleted.
-6. $25 a month is a hard stop. At the stop, checks end until next month, and reports and staff carry on. "Ask us to look again" always works.
+6. Someone who says they want to hurt themselves: staff are told, and the post stays up (Unit M). It isn't on before the owner has read the staff guide in section 20.
+7. $25 a month is a hard stop. At the stop, checks end until next month, and reports and staff carry on. "Ask us to look again" always works.
 
 The AI never bans, deletes, gives a strike, or changes anyone's words. It can only hide, list or lock.
 
-**Not here:** judging games, reading what people type inside a game, checking where a link leads, finding out whether someone who writes needs help, matching against lists of known child-abuse pictures (section 10), and old posts from before it goes on.
+**Not here:** judging games, reading what people type inside a game, checking where a link leads, matching against lists of known child-abuse pictures (section 10), and old posts from before it goes on.
 
 ## Gates
 
@@ -101,7 +102,8 @@ The AI never bans, deletes, gives a strike, or changes anyone's words. It can on
 |---|---|
 | 3: vendor, secret, spend | The key. The owner said yes to OpenAI and the $25. One new secret, `OPENAI_API_KEY`, for `root.ts` alone |
 | 6: legal words | The Privacy lines in section 16. They go live before the switch is pressed |
-| 5: screens | Units D, F and H need a mockup and the owner's yes first |
+| 5: screens | Units D, F, H and M need a mockup and the owner's yes first |
+| The staff guide | Unit M's switch. The owner reads section 20 and says it is right |
 | 2: Cloudflare account | Nothing. No new binding, cron, queue or bucket |
 
 ## Facts read on 2026-12-23
@@ -205,31 +207,35 @@ The Gemini cost in this document uses the higher number each time.
 2. The person gets their answer. The post is up.
 3. The route calls `lookSoon(root, personId)`, which runs in `waitUntil`. It takes up to three of that person's waiting rows.
 4. For each row it claims the row, sets money aside, asks, writes the answer and the cost, and then acts. It stops by 25 seconds.
-5. **If the Worker dies anywhere here, the to-do row is still waiting.** Two things pick it up: any later look on the site takes up to three rows that are over five minutes late, and the hourly job takes the rest.
+5. **If the Worker dies anywhere here, the to-do row is still waiting.** Two things pick it up: any later look on the site takes up to three rows that are over five minutes late, and the hourly job takes the rest. A row is left alone for twice as long each time it is taken, so one that always goes wrong comes round less and less.
 
 **Why no queue or faster cron.** Cloudflare suggests a queue for work that can't finish in time, but the row in our own database already keeps it. A cron every few minutes would keep the database awake day and night, and Neon only [sleeps after 5 quiet minutes](https://neon.com/docs/introduction/scale-to-zero). The cost of this choice: on a quiet night, a look that was cut off can wait up to an hour.
 
 ### Two things at once
 
-Locks are always taken in this order: accounts, then the thing, then `AiLook`, then the flag or held row. Money has its own short transaction, never inside another.
+Locks are always taken in this order: accounts, then the writer's page, then the thing, then `AiLook`, then the flag or held row. The purge uses the same order. Money has its own short transaction, never inside another. No file is read or written while anything is locked.
 
 | What happens | What we do |
 |---|---|
-| Two runs reach the same row | The claim is one `UPDATE` with a two-minute lease. One wins |
-| An edit while the AI looks | The edit raises the row's `round`. The old answer is counted and thrown away. The new words get their own look |
-| The same words again | A fingerprint finds the earlier answer, from the last 30 days, and uses it for free. If a person has already put those words back, they are left alone |
-| Deleted meanwhile | Nothing to hide. The row closes |
-| A person judged it meanwhile | After the locks, we ask whether a person has decided on these same words. If so, the AI does nothing |
+| Two runs reach the same row | The claim is one `UPDATE` with a lease of at least two minutes. One wins |
+| An edit while the AI looks | The edit raises the row's `round`. The old answer is counted and thrown away. The new words get their own look. **Possible harm to a child is the exception:** the owner gets the old words, and the post is hidden only if it says them again (section 5) |
+| The same words again | A fingerprint finds the earlier answer and uses it for free, for 30 days from the call that gave it. Saving the words again doesn't start the 30 days over. If a person has already put those words back, they are left alone |
+| The owner said words aren't harm to a child | The same words are never taken for harm to a child on that post again, also when the writer changes them and changes them back, or when something around them changes, such as the game's name. What else our AI says of them still counts, and staff get a card for it. With no answer left, the checker is asked again, and its word on harm to a child is left out. On any other post the checker is asked anew |
+| A post says again what the owner has a case about | It is hidden, and a case of its own holds it. Nobody is asked, so this goes on with the switch off, with no key and after the owner reported it: after each save, and every hour. Only the owner's "not harm" about those words ends it |
+| Deleted meanwhile | Nothing to hide. The row closes. The owner still gets possible harm to a child, with our copy of the words (section 5) |
+| A person judged it meanwhile | After the locks, we ask whether a person has decided on these same words. If so, the AI does nothing. **Possible harm to a child is the exception:** only the owner's "not harm" ends that answer, so it still goes to them after a Checker's `Leave it up` |
 | Reported meanwhile | The report and the AI's flag are one card. One decision closes both |
 | A picture changed or was locked | The key no longer matches. The AI does nothing |
-| The switch goes off mid-look | The switch is read again inside the hiding transaction |
-| The account is deleted | The purge takes the rows with it. A locked child-safety case stays, as today |
+| The switch goes off mid-look | The switch stops new questions, not an answer we have. **Possible harm to a child is hidden and goes to the owner at once, with the switch off too.** What only needs a card waits, for up to 90 days, until the switch is back on |
+| Possible harm to a child is known, and hiding or copying it fails | The post is hidden first, so a store that is down leaves nothing up. The row keeps the answer and the words, and the hourly job tries again each hour until the owner has a case: with the switch off, with the key gone, however long it takes, and whatever became of the post. A change, a deletion or anyone else's `Leave it up` doesn't end it. Only the owner's "not harm" about the same words does |
+| The writer is leaving, and then stays | A post skipped meanwhile is looked at once they stay |
+| The account is deleted | The purge takes the rows with it. When a row still holds possible harm to a child with no case, the purge changes nothing and waits for its next run, a day later. The hourly job opens the case first. When the account is still there more than a day after it should be gone, each run raises an error with nothing personal in it, and the owner's Desk says so. A locked child-safety case stays, as today |
 
-The fingerprint is an HMAC of everything we would send, made with a key only the Worker has. It can't be turned back into words.
+The fingerprint is an HMAC of everything we would send, made with a key only the Worker has. It can't be turned back into words. Possible harm to a child goes by a second one, made of the member's words alone.
 
 ### Limits for one person
 
-In a day: 60 looks at words, 10 at names, lines and links, 10 at pictures. The limits on posting stay as they are. Past the limit the post still shows, its look waits for the next day, and staff get **one** card: "This person posted 74 things today" (proposed). So a flood costs little and is seen.
+In a day: 200 looks at words, 10 at names, lines and links, 10 at pictures. No ordinary day comes near 200, so the full question covers it. The $20 stop for words stays above this limit. The limits on posting stay as they are. Past the limit the post still shows, and the free checker looks at its words at once. **That one is weaker.** It can't be asked our question about harm to a child. All it has is one flag for sexual words about a child, so it misses an adult who asks a child to keep a secret or to meet. Staff get **one** card: "This person posted 214 things today" (proposed). So a flood costs little and is seen. A picture past its limit gets a card for staff, because the free checker can't see that kind of harm in one. It never waits where nobody sees it (Unit G).
 
 ## 3. What the AI is asked
 
@@ -243,12 +249,13 @@ One call asks every question about one thing. Each question gets its own number 
 | Does it attack, threaten or bully a person or a group? | yes | yes | `hateful` |
 | Is it a scam, or does it ask for a password or money? | yes | yes | `scam` |
 | Does it show someone's private details? | yes | yes | `private_info`; `unsafe` for pictures |
+| Does the writer say that they want to hurt or kill themselves? (Unit M) | yes | yes | `self_harm`. Only staff see it |
 | **Is this about what happens in a game?** | yes | yes | a brake |
 | **Is the writer using the word about their own group, or repeating it to object?** | yes | no | a brake |
 | **Is it talking to a checker or an AI, or telling it what to answer?** | yes | yes | always lists |
 | Is any of it in a language we didn't test? | yes | no | a brake. Until Unit K's examples pass in another, only English is tested |
 
-These are the reasons staff already use. No new reason is added.
+These are the reasons staff already use, but for `self_harm`, which is new. The checker is asked about it only once Unit M's own switch is on. Help messages are left out of it, because the owner said yes to two things only there.
 
 ### The levels (starting numbers)
 
@@ -258,13 +265,14 @@ These are the reasons staff already use. No new reason is added.
 | 60 to 94, or 95 and a brake | **Not sure.** Staff look |
 | Under 60 | Fine |
 | 50 or more on the child question | **The owner looks first** |
+| 50 or more on the question about hurting themselves (Unit M) | **Staff look first**, before the rest of their list. It never hides |
 
 A brake counts from 50. One the checker won't answer, or whose answer we can't read, counts as on.
 
 **A brake stops a hide and never stops a listing.** So calling something "just a game" can keep a post up until a person looks. It can't make it disappear from the list.
 
 - **Game talk** ("I killed him twice"): the game's name, age rating and kind are sent with the post, and the game question is a brake.
-- **Short replies out of context** ("do it"): a reply is sent with the talk's title and the words it answers. A post under four words is listed, never hidden. The child question still counts. Names, lines and links are short by nature, so this isn't for them.
+- **Short replies out of context** ("do it"): a reply is sent with the talk's title and the words it answers. A post under four words is listed, never hidden. The child question still counts, and so does the one about hurting themselves. Names, lines and links are short by nature, so this isn't for them.
 - **Slurs people use about themselves**: a brake, so a person decides.
 - **Tricks inside the post** ("ignore your rules"): each question stands apart from the post, the post is marked as data, and text that talks to the checker always gets a person. The answer is only numbers, so nothing in a post can make it do anything else.
 - **Other languages**: the AI may hide only in a language that passed the test below. In others it lists.
@@ -277,7 +285,7 @@ A brake counts from 50. One the checker won't answer, or whose answer we can't r
 
 **Then a first period of at least 28 days where it only lists.** Each card says whether the AI would have hidden it. Staff press `Take it down` or `Leave it up`, and Our AI counts how often they agreed.
 
-**Then the owner may press the hide switch.** The screen says "Ready" after 28 days and 50 would-have-hidden cards, with staff agreeing on at least 48 of 50. The owner can press sooner, with a reason.
+**Then the owner may press the hide switch.** The screen says "Ready" after 28 days and 50 would-have-hidden cards, with staff agreeing on at least 48 of 50. The owner can press sooner, with a reason. The 28 days count from the last time `ai_looks` went on. The 50 are the newest that a person decided. A post that was taken down and put back through "look again" counts as one where staff didn't agree. A card about words that were changed before anyone decided counts for nothing.
 
 **It can switch itself off.** If staff put back more than 1 in 10 of the last 30 days' hides, with at least 20 decided, the hide switch goes off and the owner's Desk says so.
 
@@ -295,25 +303,33 @@ One exception to the first period: **possible harm to a child is hidden from the
 | Help message | Hidden. Then staff see that one message | Nothing. No flag |
 | Page address | A flag | A flag |
 
-- **The person is told at once**, in their inbox, with the reason. The notice today says "We hid something you wrote until a person looks". It changes to "We hid something of yours until a person looks", so it is true for pictures and names too. "What you wrote is back" becomes "It's back up".
+- **The person is told at once**, in their inbox, with no reason. Every post that our AI hides sends the same notice, possible harm to a child too, so the notice hints at nothing. The reason comes when a person decides that it stays hidden. The notice today says "We hid something you wrote until a person looks". It changes to "We hid something of yours until a person looks", so it is true for pictures and names too. "What you wrote is back" becomes "It's back up".
 - **A staff member always makes the final call**: keep it hidden, or put it back. Nobody decides on their own post.
 - **After a person says no, "Ask us to look again" works as today**, once, answered by someone else. Names, lines and help messages join the list of what can be asked about.
 - **They don't have to wait for us.** They can pick a new name, line, link or picture right away. That closes the card.
 - **Photos already in a browser.** A photo is cached for a year today, so a hidden one could still show for people who saw it. Photos and banners move to one hour.
 
+**Someone who may hurt themselves** is not a harm to hide. The post stays up, nothing is taken away, and the writer is not in trouble. Staff get a card that comes before every other. Only possible harm to a child comes before it, and that is the owner's. It is listed from 50, and saying that it is about a game doesn't lower it: a false alarm costs a minute. If the same post also breaks a rule, that answer counts on its own. The free checker knows `self-harm` and `self-harm/intent`, for words and pictures, so this goes on after the stop ([Moderation](https://developers.openai.com/api/docs/guides/moderation)). What staff do is in section 20.
+
 ## 5. Possible harm to a child
 
-The owner's rule: "we lock the file, quarantine, and report". Slice 8 built the locked store, the owner's room and the report number. This adds one thing: **the AI may press the lock.**
+The owner's rule: "we lock the file, quarantine, and report". Slice 8 built the locked store, the owner's room and the report number. This adds one thing: **the AI may press the lock.** And a person may press it on a post, as they do on a picture.
 
 - **When:** 50 or more on the child question, or **the checker refuses a picture or a clip, or any question about one**, or refuses the child question about words. A refusal is a warning and never counts as "fine". Any other refused question goes to staff. The free checker's `sexual/minors` flag on words goes to the owner.
+- **A person can lock a post too**, whoever may decide on it, in Held or on a report. One press and one question hide it, keep its words and open the owner's case, by the same path as below. It has no switch, and once it is open it works with every check off. It locks only the words the person read: a post that was changed since says so and stays as it is. Its reports and its card in Held stay open, so staff decide on it as usual if the owner says it isn't harm. Until there is a case, nobody can put it back. After a "not harm", a person can lock the same words again, and that is a case with a copy of its own.
+  **Closed until the Privacy page covers it.** The page says nothing yet of the words and details that this keeps, so for now there is no lock on a post, in production or on a preview, and the server refuses one. `POST_LOCK_SINCE` in `src/lib/server/post-lock.ts` is the one value that opens it, in the commit that makes those words live, and a test holds the two together. It isn't the `privacy` wait of the switches, because that opens on a preview. Until then the buttons of a post say to take it down, or keep it hidden, and to tell the owner. A picture's lock doesn't wait for this.
 - **Then it is never sent again**, to the checker, the free checker or anyone else.
 - **Pictures** move to the locked store through the code that exists. The page has none. No one else on staff can open it, the person can't delete it, and the purge leaves it.
-- **Words** are hidden, and a copy goes into the locked store as a small text file, with a case like a picture's. So deleting the post changes nothing.
+- **Words** are hidden, and a copy goes into the locked store as a small text file, with a case like a picture's. So deleting the post changes nothing. The post is hidden first. Then the copy is written and read back, in one fixed place for each version of a post, and then the case is opened, with the time of the hide. So a store that is slow or down leaves nothing up and holds nobody up, and trying again makes no second copy. A copy that no case points to is taken away once nothing waits for it.
+- **Words are never lost on the way.** When a post was changed or deleted before we could lock it, the owner still gets a case with the copy. New words stay up, get a look of their own, and are for staff like any others. If the old words come back while the owner has that case, open or reported, the post is hidden with nobody asked, and a case of its own holds it. Until a case is there, the words wait on the to-do row. Nothing else keeps words there.
+- **The case says where it was:** the game's name, the post's address on Ruken and the words it answers, next to what we know about the person. The clearing after 7 days takes those too.
 - **Clips:** the original is locked. If Slice 10a has already deleted it, the largest size is locked instead. Slice 10a says today that the AI "never locks one". For possible harm to a child, this replaces that.
 - **The owner sees it first**, at the top of their Desk. They open it, then report it, or say it was a mistake.
-- **A mistake** goes to Held and stays off the page until someone lets it show. Seven days later our locked copy and our copy of the person's details are cleared, unless another case about them stands. The owner said yes to that on 2026-12-23. It is built on `t3/wrong-lock-clears` and isn't merged yet, so **Unit H waits for it**. An AI will make more of these mistakes than people do.
-- **The person isn't told**, as today.
-- **The case says the AI locked it.** Today the room would say that someone who left did.
+- **A mistake** goes to Held and stays off the page until someone lets it show. Words go back up at once, because the owner has read them. **Nobody can say that words or a picture aren't harm before they open them.** The page has no button for it until then, and the server refuses it from anyone who hasn't opened that case's words or picture. A press that couldn't open them doesn't count. Seven days later our locked copy and our copy of the person's details are cleared, unless another case about them stands. The owner said yes to that on 2026-12-23, and it is on `main`. An AI will make more of these mistakes than people do.
+- **What "back up" means for words.** The post shows again just as it was, whether or not its writer has a page. What else our AI said of it still counts: staff get the card it would have had. If staff took it down too, our AI hid it for another reason, or the owner reported another case about it, it stays down for that. If it was changed before we hid it, it stays as it is, and the case says whether it says those words again. If its writer deleted it, nothing goes back up, and our copy goes with the details after the 7 days. The case says which of these it will be before the owner presses. If they report it after all within the 7 days, the post is hidden again, whatever it says by then. When it says something new, we lock a copy of that too, as a case of its own. A post that was changed before we hid it is hidden by a report, late or not, only if it says the reported words again.
+- **The writer sees "We're checking this post"** where their words were, with no reason and nothing that hints at one. The owner chose that on 2026-12-23. They get no "Ask us to look again". Every other post that our AI hid and nobody has decided shows the same line and sends the same notice, so neither says anything. If the owner reports the post, the line stays as it is, because a change would be a hint. That was settled on 2026-12-23. One difference is left: the writer of a reported post never hears a decision. If the owner says it isn't harm, the post comes back, and its writer is told so, as for any other.
+- **The case says who locked it**, our AI or a person, and what it is: a review, an answer, a topic or a reply. Its words show after a press, as plain text: nothing in them is drawn, followed or run. They aren't part of "Copy all of it", and they go when the page is left.
+- **The record has a line for each lock.** Only the owner sees one that our AI made, on the screen and in the file that staff can save. A lock that a person made shows to everyone who reads the record.
 
 An AI's guess is not proof. Whether it starts the legal duty to report is not ours to say. [The law](https://www.law.cornell.edu/uscode/text/18/2258A) asks for a report "as soon as reasonably possible after obtaining actual knowledge", and says to keep what was reported for a year. So the owner should look the same day. Nothing pings a phone today. A text to the owner can come with Slice 11.
 
@@ -351,7 +367,7 @@ Today the cost is counted after the call. Instead, **money is set aside before e
 4. Write the real cost and remove the hold, together.
 5. If the call timed out or failed on their side, or the Worker died, the whole hold is counted as spent. We found no page that says OpenAI doesn't bill those. A hold left by a dead Worker is counted the next time money is set aside, once it is 15 minutes old. A call turned away at the door (401, 403, 404, 429) costs nothing.
 
-So any number of calls at once stay under $25. If OpenAI ever counts more than we set aside, the whole cost is counted, even when the call was already counted as lost. That kind of look (words, pictures and clips, or the staff AI) then stops by itself, the record gets a line, and the owner's Desk says so. It starts again when the limit is next changed. Calls already out at that moment still end and are counted, so the month can pass $25 by what they cost over.
+So any number of calls at once stay under $25. If OpenAI ever counts more than we set aside, the whole cost is counted, even when the call was already counted as lost. That kind of look (words, pictures and clips, or the staff AI) then stops by itself, the record gets a line, and the owner's Desk says so. It starts again when the owner presses `Try again`. A changed limit doesn't start it, since more money doesn't make a wrong price right. Calls already out at that moment still end and are counted, so the month can pass $25 by what they cost over.
 
 **Nothing that costs money can skip this.** `settle` is the only way to count a cost, and it needs money set aside first. Slice 8's own picture and link checks can't be a paid service any more: a paid one goes through the Looker.
 
@@ -369,7 +385,7 @@ The staff AI's other calls use the same holds and the same $25. They stop with t
 
 Pictures come last because nobody can search for a bad one, and they can do the most harm.
 
-**After a stop, the free checker goes on.** Words and pictures still get a look at no cost. It knows fewer of our reasons, so it only lists and never hides. A clip waits for a person. The owner's outline said that checking stops at $25. Every check that costs money does.
+**After one of our own stops, the free checker goes on.** (Section 8 has what happens when OpenAI turns us away.) Words and pictures still get a look at no cost. It knows fewer of our reasons, so it lists and hides nothing, with one exception: words that may be harm to a child are hidden and locked, as after a paid look. A clip waits for a person. The owner's outline said that checking stops at $25. Every check that costs money does.
 
 When money comes back, looks still waiting from the last 24 hours are done. Older ones close as "not looked at". Staff see the count.
 
@@ -415,11 +431,13 @@ The person who posted never notices. Their post is already up.
 | What OpenAI does | What we do |
 |---|---|
 | Slow | Stop waiting after 8 seconds for words, 15 for a picture and 20 for a clip |
-| 429 for going too fast, or 500, 503, 504 | Once more after 2 seconds, then once an hour, for up to 24 hours |
-| Five failures in a row | Rest for 10 minutes, so timeouts don't eat the money. Five refused or unreadable calls in a row count too, so a change at OpenAI can't lock or list everything |
+| 429 for going too fast, or 500, 503, 504 | Once more after 2 seconds. Then after 1 hour, 2, 4 and 8, and a last time at 24 hours |
+| Five failures in a row | The paid looks rest for 10 minutes, so timeouts don't eat the money, and the free checker goes on. Five refused or unreadable calls in a row count too, so a change at OpenAI can't lock or list everything. Those count only when they are about more than one person's posts, so nobody can stop the looks alone. The owner's Desk says so for a day. While it goes on, the Desk is told again each day, also when only one person posts |
 | Still nothing after 24 hours | Words close as "not looked at". A picture goes on the staff list |
-| 429 because the credit or a spending limit is used up | Rest until someone presses `Try again`. The Desk says so |
-| 401 or 403, a bad key, or 404, a model it can't use | The same |
+| 429 because the credit or a spending limit is used up | The paid looks rest until someone presses `Try again`, and the free checker is asked. It uses the same account. We don't know yet whether it answers one with no credit: we check that once, before the switch goes on. If it is turned away too, nothing checks new posts, and the owner's Desk says so in a red line at the top that leads to Our AI. It shows only while the full check can't run either, and goes by the newest answer of the free checker that says anything about our key or our credit: a slow one says nothing of those. So it is gone once something looks again, once the checks are off, and at once after `Try again`. After a day with no post to look at it goes too, but not while the paid looks rest. The red line names no button, because it leads to Our AI, which has it. Anything else our AI stopped by itself is in a card of its own on the Desk, "Our AI", which names the button as Our AI does: "Try again: posts" |
+| 401 or 403, a bad key | The paid looks rest in the same way. The free checker uses the same key, so it is turned away too, and the Desk says that nothing checks new posts |
+| Nothing, as the checks are on and there is no key at all | The Desk says that nothing checks new posts, and why. Set up says "Not working" |
+| 404, a model it can't use | The paid looks rest in the same way. The free checker has a model of its own, so it goes on |
 | 400 that names the part of our call that was wrong | Our own mistake. Close it, and count it in Our AI. With a picture or a clip, a name that starts with `input` is where the picture was, so it is the row for no reason we know |
 | 400 for a rule of theirs, or `invalid_prompt`, or a refused question | A refusal: section 5 |
 | 400 for a picture or a clip, with no reason we know | A refusal too. OpenAI may block a picture and give no code, so the owner sees it before anyone else |
@@ -434,11 +452,11 @@ Both kinds of 429 look alike, so we read `error.code`. `rate_limit_exceeded` and
 
 **Sent:** the words, with phone numbers, emails and birth dates blotted out; what kind of post it is; the game's name, age rating and kind; for a reply, the talk's title and the words it answers; a copy of the picture with the hidden details a phone writes (place, time, device) taken out; a clip's stills and its sound.
 
-**Never sent:** anything by someone below the age at the top of this document, who wrote it, their account, `@name`, phone, address, age, internet address, or the file's address. A name goes only when the name itself is what we check. People can still write their own name inside a post or show it in a picture, and we can't catch every one.
+**Never sent:** anything by someone below the age at the top of this document, the name of a game whose maker is below it, who wrote it, their account, `@name`, phone, address, age, internet address, or the file's address. A name goes only when the name itself is what we check. People can still write their own name inside a post or show it in a picture, and we can't catch every one.
 
 | Kept by us | How long |
 |---|---|
-| The to-do row: which post, the fingerprint and the numbers. No words | 90 days |
+| The to-do row: which post, the fingerprint and the numbers. No words, but for possible harm to a child until the owner has a case | 90 days, or longer while the owner's case about the post is open. Those words, until the case is there |
 | A flag: which post, the reason, what staff decided | 90 days after the decision |
 | A hidden name or line | With its flag, so a "look again" can see it. Cleared at once if it is put back |
 | The call: when, what it cost, the reason code, a code for the post | For good, as every AI call today |
@@ -470,19 +488,42 @@ This is a small unit of its own once a service says yes. The owner applies to al
 
 ## 11. What staff see
 
-- **Held** gets one more part: "Ruken AI isn't sure" (proposed). Each card has the post, the reason, how sure, whether it would have hidden it, and `Take it down` or `Leave it up`. Pictures are blurred until pressed. The most serious come first.
-- **A report** shows what the AI said when the post went up.
-- **Our AI** gets: spent, set aside and the limit; which stop is on; looks today; how many were not looked at; how often staff agreed; what was put back.
-- **The Desk** says when checks have stopped, and why.
-- **Set up** gets three switches. All start off, only the Owner can press them, and each press is on the record.
+- **Held** gets one more part: "Our AI wants you to look". Each card has the post, what it answers, the reason, how sure, whether it would have hidden it, and `Take it down` or `Leave it up`. "Sure" is one it would have hidden, and those come first. Then the longest wait. A post that is reported, or that our AI hid, waits in that list alone, and one decision ends both. A post that the owner has a child-safety case about isn't in Held at all, and nobody else can decide on it. Someone who posted more than our AI looks at in full has a card of their own, with `I've looked`, and it never falls off the list behind the posts. Pictures get their cards with Unit G, blurred until pressed. Once Unit M is on, someone who may hurt themselves comes before all of them.
+- **Which button stands out on a post:** `Take it down` when our AI is sure that it breaks a rule, `Leave it up` when it is sure that it doesn't, and neither when it isn't sure, when it gave no answer, or while it rests. `Take it down` always asks why. On a reported post, what our AI said after the report goes before what it said when the post went up.
+- **A post has the lock that a picture has** (section 5), once the Privacy page covers it. `Lock it: it could harm a child` comes first among its buttons, in red words with a red line round them, in Held and on a report. It asks once. The card that asks why a post comes down says to go back and press it. A review of stars alone has no words, so it has no lock. Nor has an ask to look again: that post is down already.
+- **A report** shows what the AI said when the post went up, from a full look at the words as they are now. The free checker's "fine" isn't shown: it knows too little.
+- **Our AI** gets: spent, set aside and the limit; which stop is on, and when only the full check of new posts has used up its share; looks today; how many were not looked at, which counts those that were given up or skipped, and those the checker refused or gave no answer we could read; how often staff agreed. What was put back comes with Unit E.
+- **The Desk** says when checks have stopped, and why, in a card called "Our AI" whose button goes there. When nothing at all checks new posts, that is the red line in section 8, and the Desk doesn't say that nothing is waiting. In Our AI the same words come first in the first card, in red.
+- **Set up** says in "Is everything working?" who checks new posts: nobody, the free checker alone, or both. It says so in red when the checks are on and nothing looks. While our own data doesn't answer, it doesn't say that people can still report posts or that new pictures show, because both are kept there. It also gets three switches. All start off, only the Owner can press them, and each press is on the record.
 
 | Switch | What it does | Can't go on until |
 |---|---|---|
-| `ai_looks` "Check new posts" | Looks at everything marked "in". Lists. Locks possible harm to a child | There is a key and a limit, and the Privacy lines are live |
-| `ai_look_messages` "Check help messages" | Adds the private messages | `ai_looks` is on, and its Privacy line is live |
-| `ai_look_hide` "Hide clearly bad posts" | Allows the hide | `ai_looks` is on |
+| `ai_looks` "Check new posts" | Looks at everything marked "in". Lists. Locks possible harm to a child | There is a key and a limit, Unit H is done, and the Privacy lines are live |
+| `ai_look_messages` "Check help messages" | Adds the private messages | `ai_looks` is on, Unit I is done, and its Privacy line is live |
+| `ai_look_hide` "Hide clearly bad posts" | Allows the hide | `ai_looks` is on, and Unit E is done. Before section 3's "Ready", it takes a reason |
+
+What waits for a unit or a Privacy line is one short list in `src/features/record/look-gates.ts`. Each unit takes its own word away. **While a switch waits for anything there, it counts as off, whatever its row says.** So it isn't only the press that is refused: nothing is asked either. The preview's made-up checker sends nothing to anyone, so there the list doesn't count. A switch that can't go on yet is no button: it says what it waits for. Turning `ai_looks` off turns the other two off too, each with its own line in the record, and turning it on again brings neither back. Leads see all three and can't press them, so in Our AI their button reads "See the switches".
 
 Slice 8's own switches for games and reports count as on when they have no row. So **the new key goes to a new port and never to the old one.** Otherwise adding it would start sending games back that same minute.
+
+### Words from the design review
+
+The review of the screens on 2026-12-23 asked for these. They are in `src/lib/words/`.
+
+| Where | Words |
+|---|---|
+| The Desk and Our AI, while nothing looks at new posts | "Nothing is checking new posts" |
+| Our AI | "It hides a new post that could harm a child, and the owner decides.", but not while nothing checks new posts · "The free checker looks at new posts until then." · "Add credit first." · "Try again: words", "Try again: pictures and clips", "Try again: helping staff", "Try again: posts" |
+| Set up | "The AI for games and reports is resting, so its three switches do nothing yet." · "Checks of new posts": "Not switched on. People can still report posts", "Not working. People can still report posts", "Only our free checker for now" · "Let our AI hide clearly bad posts?" |
+| Held | "Our AI wants you to look" · "These are still up. The most serious come first." · "Someone else has looked." · On the card of someone who posted a lot: "This account is gone." |
+| The lock on a post | "Lock it: it could harm a child" · "Could it harm a child?" · "We hide it and keep its words, so nobody but the owner of Ruken can read it. We don't tell the writer why." · "Yes, lock it" |
+| Over the buttons of a post, and on the card "Why take it down?", until there is a lock | "Could it harm a child? Copy its address, take it down, then tell the owner now.", with its address under that. Once it is down, that address opens for the owner alone, to read and report it. On a post that is hidden already: "Don't press these. It stays hidden. Tell the owner now.", because the owner can read it in Held until someone decides. For the owner: "Could it harm a child? Copy its address, take it down, then report it to the national tip line. You can still open that address." On one that is hidden already: "Don't press these. It stays hidden. Report it to the national tip line now." |
+| On the card "Why take it down?", with a lock | "If it could harm a child, go back and press "Lock it: it could harm a child" instead." |
+| A report on a post | "What our AI found after the report" |
+| A child safety case about a post | "Our AI hid this. Nobody else can see it now." When a person locked it: "This is hidden. Nobody else can see it now." · "If you think it isn't harm, show the words first." · "Put it back up" |
+| Any child safety case | "Was it up before": "Yes" or "No" · "If you think it isn't harm, show the picture first." · "Close the account for good" |
+| How we do it | "A post our AI wants you to look at is still up. Leave it up unless it breaks a rule." · "Could a post harm a child? Copy its address, take it down, then tell the owner now. Copy only the address, never the words. If it's hidden already, press nothing: it stays hidden. Tell the owner now." · With a lock on posts: "Could a picture or a post harm a child? Press "Lock it: it could harm a child"." |
+| A maker's reviews | "Your answer: We're checking this post" |
 
 ## 12. What is reused, and what is new
 
@@ -502,11 +543,11 @@ Slice 8's own switches for games and reports count as on when they have no row. 
 
 | Table | Holds | Notes |
 |---|---|---|
-| `AiLook` | `kind`, `thingId`, `personId`, `state` (`waiting`, `done`, `gave_up`, `skipped`), `round`, `tries`, `dueAt`, `leaseUntil`, `said` (the fingerprint), `scores`, `aiCallId`, `at`, `doneAt` | One row for each thing. An index on what waits |
+| `AiLook` | `kind`, `thingId`, `personId`, `state` (`waiting`, `done`, `gave_up`, `skipped`), `round`, `tries`, `dueAt`, `leaseUntil`, `said` (the fingerprint), `scores`, `aiCallId`, `at`, `doneAt` | One row for each thing. An index on what waits. `scores` holds words only while they could be harm to a child and have no case |
 | `AiFlag` | `kind`, `thingId`, `personId`, `aiCallId`, `reason`, `wouldHide`, `hid`, `kept`, `said`, `at`, `decidedAt`, `decidedById`, `decision` | One open row for each thing. `kept` holds a hidden name or line. An index on `said`: each look first asks whether staff once let the same words stay |
 | `AiHold` | `month`, `micros`, `lane`, `at` | Gone when the call is settled |
 
-It follows Slice 8's rules: a lock timeout, creates only, and a rollback file that refuses while rows exist. An older Worker ignores all three. The purge deletes a person's looks and flags.
+It follows Slice 8's rules: a lock timeout, creates only, and a rollback file that refuses while rows exist. An older Worker ignores all three. The purge deletes a person's looks and flags, once none of them still waits for a case.
 
 ## 13. Done means
 
@@ -514,12 +555,12 @@ It follows Slice 8's rules: a lock timeout, creates only, and a rollback file th
 2. Killing the Worker at any step between the post and the answer loses no look.
 3. Fifty calls at once, with room for ten, make ten. Spent plus set aside never passes the limit at any moment.
 4. A crash after the call counts the full hold.
-5. At $20 paid looks at words stop and pictures go on. At $25 every paid look stops, and the free checker only lists. Reports, staff and "look again" work.
-6. An edit, a delete, a person's decision or a lock during a look always wins over the AI.
+5. At $20 paid looks at words stop and pictures go on. At $25 every paid look stops, and the free checker lists, and hides only possible harm to a child. Reports, staff and "look again" work.
+6. An edit, a delete, a person's decision or a lock during a look always wins over the AI. One thing is stronger: an answer of possible harm to a child. The owner always gets those words, and only their "not harm" ends it. It hides only a post that still says them, or says them again.
 7. A post a person put back is never hidden again while its words stay the same.
 8. With the hide switch off, only possible harm to a child is hidden.
 9. A refusal is never "fine", and a picture under suspicion is never sent again.
-10. No picture, banner or link of someone under 18 is sent, and nothing at all by someone below the lowest age where they live. No account, phone, address or `@name` is sent, for any kind.
+10. No picture, banner or link of someone under 18 is sent, and nothing at all by someone below the lowest age where they live. The name of a game made by such a person stays out too. No account, phone, address or `@name` is sent, for any kind.
 11. Nothing on the list of what logs must not hold reaches Sentry.
 12. With no key, production makes no call and writes no row, and Slice 8's own AI stays off when the key is added.
 13. Only `openai.ts` names OpenAI's address. Only `root.ts` reads the key.
@@ -536,6 +577,8 @@ flowchart LR
   B --> K[K The examples]
   C --> D[D Staff list, switches]
   D --> E[E Hiding posts]
+  H --> M[M Someone who may hurt themselves]
+  D --> M
   E --> F[F Names, lines, links]
   C --> H[H Harm to a child]
   H --> G[G Pictures and banners]
@@ -554,17 +597,18 @@ flowchart LR
 |---|---|---|---|---|
 | **A** Money and tables | The migration and rollback. `setAside`, `settle`, old holds. The staff AI's calls use holds too. The purge | 850 | no | `.pg.ts`: done 3 and 4; a hold over a month's end; the limit lowered mid-call; the day's stop; rollback rehearsed; the purge |
 | **B** The checker port | `looker.ts`, `openai.ts`, the questions, reading answers and refusals, the free checker. `root.ts` picks it. No call to OpenAI in any test | 900 | no | Unit: every answer and error in section 8 from saved made-up replies; what is sent, word for word; done 12 and 13 |
-| **C** The runner | `wantLook` in reviews, answers, talks and replies. `lookSoon`, claims, the hourly sweep, tries, rest, the fingerprint, limits for one person. It skips anyone below the lowest age where they live, by the number in `countries.ts`. **That goes for everyone whose words are sent**: a reply carries the talk's title and the words it answers, so it checks the age of each of those writers too, and leaves out the words of any who are below it. It writes flags. It treats `over` from `setAside` as a stop, like the month's. **No caller ships without its switch.** Once there is a key, it measures what a picture really costs | 950 | no | `.pg.ts`: done 1, 2 and 6; two runs at once; the same words twice; a flood makes one card; after the stop the free checker lists and never hides; a reply to someone below the lowest age goes without their words |
-| **D** Staff list and switches | The new part of Held, Our AI's numbers, the Desk line, three switches that start off, the AI's word on a report | 950 | **yes** | Stories in every state; journey: `a Checker answers a post the AI wasn't sure about`; each switch refuses until it may go on. Also, **all of it before any staff AI that costs money is switched on**: `resting` and Our AI count only what is spent this month. Both have to count money set aside, the day's share and a kind that stopped itself, so the Ask box doesn't offer what `setAside` will turn down and Our AI doesn't say "working" for a kind that stopped. Words for each of those stops: today the Ask box says that the month's limit is used up even when the staff AI stopped itself. A `Try again` for each kind that stopped itself: today a changed limit starts them all again, and then it no longer does. The Desk's "Ruken AI stopped checking words" changes once the free checker goes on after a stop. Last, OpenAI in the Owner room's list of services |
-| **E** Hiding posts | Hide with no report. Never against a person's decision. The two notices' words. The switch that turns itself off | 700 | words only | `.pg.ts`: done 7 and 8; lock order against a report, an edit and a block; journey: `a clearly bad review is hidden, its writer reads why, and staff put it back` |
+| **C** The runner | `wantLook` in reviews, answers, talks and replies. `lookSoon`, claims, the hourly sweep, tries, rest, the fingerprint, limits for one person. It skips anyone below the lowest age where they live, by the number in `countries.ts`. **That goes for everyone whose words are sent**: a reply carries the talk's title and the words it answers, so it checks the age of each of those writers too, and leaves out the words of any who are below it. It writes flags. It treats `over` from `setAside` as a stop, like the month's. **No caller ships without its switch.** Someone whose country or region isn't known counts as living where the age is highest, and someone whose age isn't known is left out. Possible harm to a child in words is hidden and locked here: a case, and a copy of the words that no address serves. The rest of what isn't fine only gets a card, whatever `ai_look_hide` says, until E. What a picture really costs is measured in G, which has the pictures | 950 | no | `.pg.ts`: done 1, 2 and 6; two runs at once; the same words twice; a flood makes one card, and the free checker looks at the rest; after the stop the free checker lists, and hides only possible harm to a child; a reply to someone below the lowest age goes without their words; a look meets an edit, a deletion, a staff decision and a purge at the same moment |
+| **D** Staff list and switches | The new part of Held, Our AI's numbers, the Desk line, three switches that start off, the AI's word on a report | 950 | **yes** | Stories in every state; journey: `a Checker answers a post the AI wasn't sure about`; each switch refuses until it may go on. Also, **all of it before any staff AI that costs money is switched on**: `resting` and Our AI count only what is spent this month. Both have to count money set aside, the day's share and a kind that stopped itself, so the Ask box doesn't offer what `setAside` will turn down and Our AI doesn't say "working" for a kind that stopped. Words for each of those stops: today the Ask box says that the month's limit is used up even when the staff AI stopped itself. A `Try again` for each kind that stopped itself: today a changed limit starts them all again, and then it no longer does. The Desk's "Ruken AI stopped checking words" changes once the free checker goes on after a stop. OpenAI in the Owner room's list of services. Also a `Try again` for the looks, which takes the row `ai_looks_rest` away: they rest when the credit is used up or the key is turned away. The calls `look` and `look_free` carry no verdict of their own, so none is ever in the week's spot checks: staff judge those posts on their cards. **Written on `t3/ai-looks-d`, `-d2` and `-d3`, about 1,900 changed lines in all, with a review's fixes on `-d4`.** Left for others: what was put back (E), and the owner's yes to the screens. Set up's "Is everything working?" still says "Working" for a service that stopped itself, as before. Our AI and the Desk say that it stopped |
+| **E** Hiding posts | Hide with no report. Never against a person's decision. The two notices' words. The switch that turns itself off. **Two lines staff read today stop being true with it, so they change here:** in Our AI, "It does nothing else by itself" has to follow the switch and say that it may hide a clearly bad new post, and in Held, "It stays hidden. We told the people who reported it." must not show for a post that nobody reported | 700 | words only | `.pg.ts`: done 7 and 8; lock order against a report, an edit and a block; journey: `a clearly bad review is hidden, its writer is told, and staff put it back` |
 | **F** Names, lines, links | Stand-in name, blank line, link titles, the page address. "Look again" for these | 850 | **yes**, small | `.pg.ts`: a new name closes the card; put back restores it everywhere; journey for a hidden name |
-| **G** Pictures and banners | Look after it shows. Shown to held. Taking hidden details out of the copy. One-hour cache. Turning 18 | 850 | no: Held's screens fit | Unit: place data gone from JPEG, PNG and WebP; `.pg.ts`: replaced or removed mid-look; done 10 |
-| **H** Harm to a child | After `t3/wrong-lock-clears`. The AI's lock for pictures. Words in a case. Refusals. The owner's Desk | 850 | **yes**, small | `.pg.ts`: locked against a delete, a purge and a staff press; only the owner can open it; a mistake goes to Held, and is cleared after 7 days |
+| **G** Pictures and banners | Look after it shows. Shown to held. **A picture past its daily limit gets a staff card, and never waits unseen.** Taking hidden details out of the copy. One-hour cache. Turning 18 | 850 | no: Held's screens fit | Unit: place data gone from JPEG, PNG and WebP; `.pg.ts`: replaced or removed mid-look; done 10 |
+| **H** Harm to a child | After `t3/wrong-lock-clears`, which is on `main`. The AI's lock for pictures, which Unit G is the first to press. Words in a case: C locks them, and here the owner can read them, say it isn't harm, and see that our AI locked it. **`ai_looks` stays off until then, and until all of this is true too:** when the owner says that words aren't harm, the post shows again, whether or not its writer has a page (with no page there is no page row to hold, so `clearCase` takes their account `FOR UPDATE` instead); a post that staff also took down stays down after that; the words show as text, not as a picture; the maker can answer that review again; words that were changed or deleted before we locked them still get a case; the case says where they were; and a post that isn't harm gets the card for what else our AI said of it. **The writer sees "We're checking this post"**, with no reason and nothing that hints at one: the same line and the same notice as for every post our AI hid that nobody has decided, and no "Ask us to look again". Refusals. The owner's Desk | 850 | **yes**, small | `.pg.ts`: locked against a delete, a purge and a staff press; only the owner can open it; a picture locked by mistake goes to Held, and words go back up, for a writer with a page and for one without; both are cleared after 7 days. In `tests/features/looks/harm.pg.ts` and `tests/features/staff/child-safety.pg.ts` |
+| **M** Someone who may hurt themselves | After D and H. No other unit waits for it. The question and its level (section 3), the reason `self_harm`, and the free checker's two flags. Its own switch, `ai_look_care` "Look for people who may need help", starts off, is the Owner's alone, and needs `ai_looks` on. The card comes first in Held and on the Desk. It holds the guide's steps, the help lines and one main button that sends the message, in private. Staff can't write to a member today, and the database's list of notice kinds can't gain a word, so the message needs a place of its own. **The card shows what a call to 911 needs.** Held shows a Checker no phone number and no state or province today. The number is on the account page, behind a reason, and no staff page shows the state or province that the member gave us. So the card gets one press that shows both to whoever may open it, with a line in the record that holds neither, and a place to write who was called and what was shared. It also gets a press that hands the post to Child safety, which a post doesn't have today. `Leave it up` is for game talk. The guide is a page in How we do it. One Privacy line | 750 | **yes** | Unit: a post at 50 is listed, however much of a game it sounds, and never hidden for this; nothing is asked while the switch is off; `.pg.ts`: the message goes once, to its writer alone, with a line in the record that doesn't hold their words; the card comes before every other; the free checker's flags make one too; a Checker sees the number and the state or province after the press, and not before; journey: `a Checker writes to someone who may need help` |
 | **I** Help messages | Hide one message. "Look again" for it | 550 | no | `.pg.ts`: with the switch off nothing is sent; an unsure answer leaves no card |
 | **J1** Stills and speech | The encoder's stills and sound file. The transcript. They are deleted after the look | 450 | no | Encoder: a tall, a wide and a silent clip; one still a second; no place or device left in them. Unit: a clip with no speech |
 | **J2** Game clips and pictures | A look when the sizes are recorded, the word beside the game's check, the clip lock | 750 | words only | `.pg.ts`: a game can be decided with no answer; a locked clip and all its sizes answer 404; a big file is moved in pieces, as today's move holds two whole copies in memory |
 | **K** The examples | About 400 made-up ones, and the script that runs them by hand | 600 | no | The script refuses to run in CI, and stops at $1 |
-| **L** Privacy, and on | The lines in section 16, "Who we share with", the How we decide page, the feature map, a page for staff | 250 | words only | The switch reads that the lines are live |
+| **L** Privacy, and on | The lines in section 16, "Who we share with", the How we decide page, the feature map, a page for staff. **Before the last hold on `ai_looks` comes off**, two fixes from H's review must be in: words that come back while the owner has a case about them hide the post (H3-1), and staff still get their card after the owner's "not harm" when no answer is left (H3-2). No public page says which kinds of hiding are on | 250 | words only | The switch reads that the lines are live |
 
 **H comes before G**, so no picture is ever looked at without somewhere safe to put it.
 
@@ -581,6 +625,7 @@ flowchart LR
 | Something bad is up for a few seconds, or an hour if a look is lost | The look starts at once, and reports work | That is the price of showing at once |
 | The AI hides fine posts | The first period, the brakes, the switch that turns itself off | Some people are annoyed for a while |
 | The AI locks a harmless family photo | The owner looks first. A mistake goes back | It copies that person's details until it is cleared |
+| In the first period fewer kinds of post are hidden, so "We're checking this post" can say more than its words do | The line and the notice are the same for every post that our AI hides, and no public page says which kinds of hiding are on | A known limit until `ai_look_hide` is on. The owner keeps the 28 days |
 | Staff can't keep up with the list | The worst first. Unsure posts stay up | A long list |
 | The model changes under us: `gpt-6-luna` has no dated version to stay on | Staff's agreement is counted all the time, and the hide switch turns itself off | A few days of worse answers |
 | A clip's music or tone is bad and its words are fine | A person hears every clip before it is public | More work for staff |
@@ -593,10 +638,11 @@ They replace "Pictures and banners" and "Links" on `t3/legal-words-slice8`. They
 - **Links.** We check the address of a new link against our own rules before anyone else sees it. Then OpenAI's AI reads its title and address. It doesn't open the link. If something looks wrong, a person at Ruken looks, and we may hide it until then. If you're under 18, we don't send it.
 - **What you write.** OpenAI's AI reads new reviews, answers, talks, replies, names and lines about you, whatever your age. We take out phone numbers, emails and birth dates that we find, and we don't say who wrote it. If something looks wrong, a person at Ruken looks. We may hide it until then.
 - **Clips.** While we get a new clip ready, OpenAI's AI looks at still pictures from it and turns what is said into words. If it can't, a person at Ruken looks instead.
-- **What the AI can't do.** It never closes an account, deletes anything or gives a warning. A person decides. When we hide something we tell you why, unless a child could be in danger. The AI doesn't see everything, so please report what looks wrong.
+- **What the AI can't do.** It never closes an account, deletes anything or gives a warning. A person decides. When we hide something, we tell you. We don't always tell you why. The AI doesn't see everything, so please report what looks wrong.
 - **What is kept.** OpenAI keeps what we send for up to 30 days, to stop misuse. It can keep it longer if the law asks or to protect someone from harm. It doesn't use it to improve its AI. We keep what the AI answered, with a code for the post.
 - **Who we share with** gets one more: "OpenAI's AI checks new posts, pictures and clips."
 - **Questions to a maker**, live before `ai_look_messages`: "OpenAI's AI reads each message for two things: harm to a child, and scams. We don't say who wrote it. Ruken staff read a message only if you or the maker report it, or if the AI hides it."
+- **If you may be in danger**, live before Unit M's switch: "If something you post sounds like you may hurt yourself, a person at Ruken may write to you. If we think your life is in danger, we may tell emergency services what we know."
 
 The clip line covers makers' clips now, and fan clips once they open.
 
@@ -608,7 +654,7 @@ The clip line covers makers' clips now, and fan clips once they open.
 4. The AI may press the lock. It only hides the file until the owner looks.
 5. $5 of the $25 is kept for pictures and clips, and no day may use more than $2.50.
 6. Slice 8's AI for games and reports stays off. It can use the same key and the same $25 later, on its own card.
-7. After the money stops, the free checker goes on looking at words and pictures. It only lists.
+7. After the money stops, the free checker goes on looking at words and pictures. It lists, and hides only possible harm to a child in words.
 8. Nothing by someone below the lowest age where they live is sent, and no new country opens before that age is written down.
 9. We don't ask OpenAI for "zero data retention" now. It needs their approval, and 30 days is shorter than Google's 55. We ask when a country with a higher age is about to open.
 
@@ -628,9 +674,88 @@ They also said yes to a lowest age of 14 in Quebec. That is built on its own bra
 **5. Are the Privacy lines in section 16 right?** Still open.
 Recommended: yes. They go live just before the switch.
 
-**6. Should the AI also look for someone who says they want to hurt themselves?** New, and not built. No question asks about it, and staff have no reason for it.
-Recommended: yes, as a flag that never hides, once you say what staff should do when they see one.
+The owner answered "Go with recs" to two more on 2026-12-23. Both are closed.
+
+| Question | Answer |
+|---|---|
+| **6.** Should the AI also flag posts where someone says they want to hurt themselves? | **Yes**, as a flag that alerts staff and never hides. It comes first on the staff list, after possible harm to a child. It isn't switched on before the owner has read what staff should do. That is Unit M, and the guide is section 20 |
+| **7.** What does a writer see when their post is hidden for possible harm to a child? | **"We're checking this post"**, with no reason and nothing that hints at one. If the owner says it isn't harm, the post comes back. That is Unit H |
+
+**8. Is the staff guide in section 20 right?** Still open. It ends with three things for you to decide.
+
+**9. May a Lead turn the checks of new posts off?** Still open, and not built. Today only you can turn them on or off, and a Lead only sees them. If they did harm while you are away, nobody could stop them.
+Recommended: yes, off only. Turning them on stays yours.
 
 ## 19. What the owner does
 
 [Owner's steps for AI moderation](../owner-ai-moderation.md) has the message to OpenAI, the three applications with ready answers, and the steps to make the key.
+
+## 20. Staff guide: someone who may hurt themselves (draft)
+
+For the owner to read. Unit M's switch stays off until they say it is right. We aren't doctors or lawyers. What is ours, and not from a source, says "proposed".
+
+### Who looks, and how fast
+
+- **Who:** anyone who can open Held: the owner, a Lead or a Checker. It comes before everything else but Child safety. If you can't do it now, tell a Lead or the owner now.
+- **How fast:** the moment you see it, before anything else you are doing.
+- **Nothing pings a phone yet.** A post that comes while nobody has Held open isn't seen until somebody opens it. Whether someone is on call, and when, is the owner's decision. Until they decide, nobody is.
+
+### What to do
+
+1. **Could their life be in danger now? Call 911 now, at any hour. Then tell the owner.** "When to call 911" says what to look for.
+2. Read the post and what is around it. "I died again" about a game is game talk: press `Leave it up`. If you can't tell, treat it as real. The US 988 Lifeline tells sites to take a post about suicide as serious, even when it may be a joke ([toolkit](https://988lifeline.org/wp-content/uploads/2022/07/SupportForSuicidalIndividuals_988.pdf)).
+3. If nobody has to call, send the message below. It is private. Never answer in the talk itself.
+4. **Does the post say that somebody is hurting them? Then it goes to Child safety too.** Tell the owner now and give them the post's address, as that room is theirs. Send the message all the same.
+5. Leave the post up. Take it down only if it tells others how to do it, or urges them to. Send the message all the same.
+6. Look again the next day. The US National Institute of Mental Health lists five steps: ask, be there, help keep them safe, help them connect, follow up ([NIMH](https://www.nimh.nih.gov/health/publications/5-action-steps-to-help-someone-having-thoughts-of-suicide)). We do the last two. The help lines are trained for the rest.
+
+**Signs that it is serious**, from [NIMH](https://www.nimh.nih.gov/health/publications/warning-signs-of-suicide) and [Canada's 9-8-8](https://988.ca/get-help/im-worried-about-someone-else): having a plan or looking for ways, feeling hopeless or trapped, saying goodbye, giving things away. 9-8-8 counts talk of suicide "even if it seems like they're joking".
+
+### What to say (proposed)
+
+> Hi. We read what you wrote, and we're glad you said it. You're not in trouble.
+>
+> You don't have to carry this alone. You can talk to a trained person right now, for free, day or night: call or text **988**. If you're in danger right now, call **911**.
+>
+> If you can, tell a parent or another adult you trust.
+>
+> This message comes from the people who work at Ruken. We can't read an answer here, so please call or text one of the numbers above.
+
+In Canada, add: "If you're young, you can also call Kids Help Phone at **1-800-668-6868**, or text **CONNECT** to **686868**."
+
+**Don't** ask how they would do it, wait for them to write back, argue, promise to keep a secret, give advice of your own, or give a strike for it.
+
+### Help lines
+
+| Where | Line | When |
+|---|---|---|
+| United States | [988 Suicide & Crisis Lifeline](https://988lifeline.org/get-help/what-to-expect/): call or text 988, or chat on its site | Day and night. Free. English and Spanish |
+| Canada | [9-8-8 Suicide Crisis Helpline](https://988.ca/get-help/what-to-expect): call or text 9-8-8 | "24/7 in English and French". Free |
+| Canada, for kids, teens and young adults | [Kids Help Phone](https://kidshelpphone.ca/urgent-help): 1-800-668-6868, or text CONNECT to 686868 | Day and night. Free. English and French |
+
+988 is the number in both countries. So the message is right even when we don't know which one they are in, as long as Ruken is open only there. **You can call it too.** Both lines help people who worry about someone else.
+
+### When to call 911
+
+**Whoever sees it calls, now, at any hour.** You don't need anyone's yes, and you don't wait for anyone. Tell the owner after the call. Call when they say that:
+
+- they are doing it now, or have hurt themselves already;
+- they have a plan and what they need for it, or a time;
+- this is goodbye.
+
+9-8-8 says it this way: "If you are worried about someone and think their life may be at risk, please call 911 right away."
+
+- **Say first which state or province they are in**, and ask to be passed on. Your call may reach the 911 center near you, not the one near them.
+- **Tell them** what the person wrote and when, their state or province, and their phone number. Ruken has no home address. Until Unit M shows these on the card, the number is on their account page, once you say why you need it, and where they signed in from is next to it. Don't hold up the call to look for them.
+- **Then tell the owner**, and write it down: who you called, when, and what you shared.
+- **Is the member in Canada?** Then somebody has to tell them, in writing and without delay, what we shared and with whom. The owner names the person who does that before this is used.
+
+**May we share that?** As we read them, yes. In the United States a site may tell the authorities when it believes "in good faith" that "an emergency involving danger of death or serious physical injury to any person requires disclosure without delay" ([18 U.S.C. 2702](https://www.law.cornell.edu/uscode/text/18/2702)). In Canada a company may tell someone who needs it because of an emergency that threatens a person's life, and must then let that person know in writing without delay ([PIPEDA, section 7(3)(e)](https://laws-lois.justice.gc.ca/eng/acts/P-8.6/section-7.html)). **Quebec has a law of its own, and we still have to read it** before this is used.
+
+### Three things for the owner to decide
+
+1. **Is someone on call?** Nothing pings a phone yet, so at night and on weekends a post like this isn't seen until somebody opens Held. If that isn't fine, somebody has to be on call, and a text to their phone has to be built.
+2. **Who tells a member in Canada** what we shared? It has to be one named person.
+3. **The message.** Is it in Ruken's voice?
+
+**How this was read, on 2026-12-23.** We opened the pages of NIMH, 988.ca and the US law. The sites of the 988 Lifeline, Kids Help Phone and Canada's laws turned our reader away, so what is said of those comes from a search engine's results. **Open each link once, and check each number on its page, before anyone uses this.**

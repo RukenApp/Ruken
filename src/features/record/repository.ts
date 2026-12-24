@@ -3,8 +3,10 @@ import { CALENDAR_ZONE, chicagoDayOf } from "../../lib/clock.ts";
 import { seededNumber } from "../../lib/random.ts";
 import { prisma } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
+import type { Looker } from "../../lib/server/looker.ts";
 import { aiCallRow, lineRow, noticeRow } from "./lines.ts";
-import type { AiAbout, AiBudget, AiCallLine, AiFinding, AiHold, AiLane, AiStop, Detail, FreeAiCall, LineAsk, NewAiCall, NewLine, NewNotice, RecordLine, RecordShow, See, Sought, SpotCheck } from "./ports.ts";
+import { gatesOf, LOOK_SWITCHES, type LookSwitch } from "./look-gates.ts";
+import type { AiAbout, AiBudget, AiCallLine, AiFinding, AiHold, AiLane, AiStop, Detail, FreeAiCall, LineAsk, NewAiCall, NewLine, NewNotice, RecordLine, RecordShow, See, Sought, SpotCheck, Stopped } from "./ports.ts";
 import { stopFor } from "./stops.ts";
 
 type Tx = Prisma.TransactionClient;
@@ -14,9 +16,10 @@ export async function appendRecord(tx: Tx, line: NewLine): Promise<void> {
   await tx.staffRecord.create({ data: lineRow(line) });
 }
 
-/** When this was last done to one subject, or null. It reads in the press's own transaction. */
-export async function lastDone(tx: Tx, action: string, { kind, id }: { kind: string; id: string }): Promise<Date | null> {
-  return (await tx.staffRecord.findFirst({ where: { action, subjectKind: kind, subjectId: id }, orderBy: { at: "desc" }, select: { at: true } }))?.at ?? null;
+/** When this was last done, to one subject or at all, or null. It reads in the press's own transaction. */
+export async function lastDone(tx: Tx, action: string, about?: { kind: string; id: string }): Promise<Date | null> {
+  const where = { action, ...about && { subjectKind: about.kind, subjectId: about.id } };
+  return (await tx.staffRecord.findFirst({ where, orderBy: { at: "desc" }, select: { at: true } }))?.at ?? null;
 }
 /** Which lines about these actions these people have, and when: enough to count them without reading what they say. */
 export const linesBy = (people: string[], actions: readonly string[]) =>
@@ -24,6 +27,21 @@ export const linesBy = (people: string[], actions: readonly string[]) =>
 /** Who wrote the newest of these lines about a thing, or null when there is none. */
 export const newestActor = async (db: Tx, subject: { subjectKind: string; subjectId: string }, actions: string[]) =>
   (await db.staffRecord.findFirst({ where: { ...subject, action: { in: actions } }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { actor: true } }))?.actor ?? null;
+
+/** The newest calls made for this, the newest first: when each was, what it came to, and what it was about. `but` leaves out those that came to one of these. */
+export const lastCalls = (db: Tx, purpose: string, take: number, but?: string[]) =>
+  db.aiCall.findMany({ where: { purpose, ...but && { answer: { notIn: but } } }, orderBy: [{ at: "desc" }, { id: "desc" }], take, select: { at: true, answer: true, subjectKind: true, subjectId: true } });
+/** The newest of these calls that came after `since`, or null. */
+export const newestCall = async (ids: string[], since: Date): Promise<string | null> =>
+  (await prisma().aiCall.findFirst({ where: { id: { in: ids }, at: { gt: since } }, orderBy: { at: "desc" }, select: { id: true } }))?.id ?? null;
+
+/** How many calls made for this since then came to something other than these. */
+export const otherSince = (db: Tx, purpose: string, since: { gt: Date } | { gte: Date }, answers: string[]) =>
+  db.aiCall.count({ where: { purpose, at: since, answer: { notIn: answers } } });
+
+/** Which of these calls came to one of these answers. */
+export const cameTo = async (db: Tx, ids: string[], answers: string[]): Promise<Set<string>> =>
+  new Set((await db.aiCall.findMany({ where: { id: { in: ids }, answer: { in: answers } }, select: { id: true } })).map(({ id }) => id));
 
 /** Writes one AI call that cost nothing, and answers its id. One that can cost money starts at `setAside` and ends in `settle`. */
 export const recordAiCall = (tx: Tx, call: FreeAiCall): Promise<string> => countCall(tx, { ...call, costMicros: 0 }, monthDay(call.at));
@@ -54,6 +72,10 @@ async function countCall(tx: Tx, call: NewAiCall, month: string): Promise<string
 /** Whether somebody opened a game to play it since then, so it is theirs to decide. */
 export const openedSince = async (db: Tx, gameId: string, since: Date) =>
   !!await db.staffRecord.count({ where: { action: "game.look", subjectKind: "game", subjectId: gameId, at: { gte: since } } });
+
+/** Whether this person was shown what this child safety case holds. */
+export const wasShown = async (db: Tx, caseId: string, actorId: string) =>
+  !!await db.staffRecord.count({ where: { action: "child_safety.show", subjectKind: "child_safety", subjectId: caseId, actorId } });
 
 /**
  * Whether this person opened a game to play it since then, or opened it from one `listing` that waits in it. A game that isn't
@@ -120,8 +142,12 @@ const shown: Record<RecordShow, Prisma.StaffRecordWhereInput> = {
   presses: { actor: { not: "ai" }, NOT: [signIns, lookUps] }, ai: { actor: "ai" }, look_ups: lookUps, sign_ins: signIns,
 };
 
-/** Only the Owner learns that someone asked us to look again at a call about harm to a child (staff spec, section 4.3). */
-const OWNERS_ALONE = ["child_safety.look_change", "child_safety.look_keep"];
+/**
+ * What only the Owner reads: that someone asked us to look again at a call about harm to a child (staff spec, section 4.3), and that
+ * our AI locked something for it, or the newer words that a late report took along. Which post that was stays with the Owner too.
+ */
+const OWNERS_ALONE: Prisma.StaffRecordWhereInput[] = [
+  { action: { in: ["child_safety.look_change", "child_safety.look_keep"] } }, { action: "child_safety.lock", actor: { not: "person" } }];
 
 const matching = ({ actions = [], kinds = [], actors = [], subjects = [] }: Sought): Prisma.StaffRecordWhereInput[] => [
   ...(actions.length ? [{ action: { in: actions } }] : []), ...(kinds.length ? [{ subjectKind: { in: kinds } }] : []),
@@ -138,7 +164,7 @@ export async function recordLines({ see, show, about, any, ids, cursor = null }:
   if (either && !either.length) return { lines: [], next: null };
   const rows = await prisma().staffRecord.findMany({
     where: { AND: [
-      own === null ? {} : { actorId: own }, see === "owner" ? {} : { action: { notIn: OWNERS_ALONE } }, show ? shown[show] : {}, older(place),
+      own === null ? {} : { actorId: own }, see === "owner" ? {} : { NOT: OWNERS_ALONE }, show ? shown[show] : {}, older(place),
       about ? { subjectKind: about.kind, subjectId: about.id } : {},
       either ? { OR: either } : {}, ids ? { id: { in: ids } } : {},
     ] },
@@ -193,6 +219,9 @@ export async function findingsOf(callIds: string[]): Promise<AiFinding[]> {
   return callIds.length ? findingsIn(await prisma().aiCall.findMany({ where: { id: { in: callIds }, adapter: { not: "off" } }, select: found })) : [];
 }
 
+/** Whether this call was a full look since then that found nothing. The free checker knows too little to say so. */
+export const wasFine = async (id: string, since: Date) => !!await prisma().aiCall.count({ where: { id, purpose: "look", answer: "fine", at: { gte: since } } });
+
 const A_WEEK = 5;
 const LAST_CHECKED = 60;
 const dateOf = (day: string) => new Date(day + "T00:00:00Z");
@@ -201,6 +230,11 @@ const monthDay = (at: Date) => chicagoDayOf(at.getTime()).slice(0, 8) + "01";
 const monthOf = (at: Date) => dateOf(monthDay(at));
 /** When a day starts in Chicago. */
 const startOf = (day: Temporal.PlainDate) => new Date(day.toZonedDateTime(CALENDAR_ZONE).epochMilliseconds);
+/** The Chicago day that this is in, when it starts, and when the next one does. */
+export function chicagoDay(at: Date) {
+  const day = Temporal.PlainDate.from(chicagoDayOf(at.getTime()));
+  return { day: day.toString(), from: startOf(day), to: startOf(day.add({ days: 1 })) };
+}
 
 /** The last full Chicago week, Monday to Monday. It is over, so no new call can join it. */
 function lastWeek(now: Date) {
@@ -245,38 +279,44 @@ export async function disagreeRate() {
   return { checked: last.length, disagreed: last.filter(({ agreed }) => !agreed).length };
 }
 
-/** The newest limit set, this month or before, and what this month has spent. At the limit every port answers as `off` does. */
+/** The newest limit set, this month or before, and what this month has spent. */
 export async function aiBudget(now: Date, db: Tx = prisma()): Promise<AiBudget> {
   const month = monthOf(now);
   const row = await db.aiBudget.findFirst({ where: { month: { lte: month } }, orderBy: { month: "desc" } });
-  const limitMicros = Number(row?.limitMicros ?? 0);
-  const spentMicros = row?.month.getTime() === month.getTime() ? Number(row.spentMicros) : 0;
-  return { limitMicros, spentMicros, reached: spentMicros >= limitMicros };
+  return { limitMicros: Number(row?.limitMicros ?? 0), spentMicros: row?.month.getTime() === month.getTime() ? Number(row.spentMicros) : 0 };
 }
 
-/** Sets the limit from this month on, and leaves what is spent. A lane that stopped itself starts again: the Owner was told why. */
+/** Sets the limit from this month on, and leaves what is spent. What stopped itself stays so: more money doesn't make a wrong price right. */
 export async function setAiLimit(tx: Tx, input: { limitMicros: number; changedById: string; now: Date }): Promise<void> {
   const { limitMicros, changedById, now } = input;
   const month = monthOf(now), update = { limitMicros, changedById, changedAt: now };
   await tx.aiBudget.upsert({ where: { month }, create: { month, ...update }, update });
-  await tx.staffSwitch.deleteMany({ where: { name: { in: LANES.map(overName) } } });
 }
 
 /** Takes a turn at the month's money, so a change to the limit and a call that starts never see half of each other. */
 export const lockAiLimit = (tx: Tx) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('staff:ai-limit', 0))`;
 
-const LANES: readonly AiLane[] = ["words", "pictures", "staff"];
-/** The switch a lane turns off by itself. It isn't in Set up: only a new limit turns it on again. */
-const overName = (lane: AiLane) => "ai_over_" + lane;
-/** The lanes that stopped themselves, because a call cost more than was set aside for it. */
-export async function lanesOver(db: Tx = prisma()): Promise<AiLane[]> {
-  const off = new Set((await db.staffSwitch.findMany({ where: { name: { in: LANES.map(overName) }, off: true }, select: { name: true } })).map(({ name }) => name));
-  return LANES.filter(lane => off.has(overName(lane)));
+export const STOPS: readonly Stopped[] = ["words", "pictures", "staff", "rest_money", "rest_key"];
+/** The switch each turns off by itself, and why. They aren't in Set up: only `startAgain` turns one on again. */
+const switchOf = (what: Stopped): { name: string; why?: string } => what === "rest_money" ? { name: LOOKS_REST, why: "money" }
+  : what === "rest_key" ? { name: LOOKS_REST, why: "key" } : { name: "ai_over_" + what };
+/** What stopped itself. A lane did because a call cost more than was set aside for it. */
+export async function stoppedNow(db: Tx = prisma()): Promise<Stopped[]> {
+  const off = await db.staffSwitch.findMany({ where: { off: true, name: { in: STOPS.map(what => switchOf(what).name) } }, select: { name: true, why: true } });
+  return STOPS.filter(what => {
+    const { name, why } = switchOf(what);
+    return off.some(row => row.name === name && (!why || row.why === why));
+  });
+}
+/** Lets what stopped itself go on, and answers whether it had stopped for that. */
+export const startAgain = async (tx: Tx, what: Stopped): Promise<boolean> => (await tx.staffSwitch.deleteMany({ where: switchOf(what) })).count > 0;
+async function turnOff(tx: Tx, name: string, why: string, at: Date) {
+  const row = { off: true, why, byId: "system", at };
+  await tx.staffSwitch.upsert({ where: { name }, create: { name, ...row }, update: row });
 }
 /** Stops a lane whose call cost more than was set aside, with a line for each such call. What it says it can cost is wrong, so the limit no longer holds. */
 async function stopLane(tx: Tx, lane: AiLane, aiCallId: string, at: Date) {
-  const row = { off: true, why: "A call cost more than was set aside for it", byId: "system", at };
-  await tx.staffSwitch.upsert({ where: { name: overName(lane) }, create: { name: overName(lane), ...row }, update: row });
+  await turnOff(tx, switchOf(lane).name, "A call cost more than was set aside for it", at);
   await appendRecord(tx, { actor: "ai", at, action: "ai.over", room: "ai", aiCallId, detail: { lane } });
 }
 
@@ -290,6 +330,29 @@ async function countLost(tx: Tx, now: Date) {
     await countCall(tx, { at, port: "decisions", adapter: "lost", purpose: lane, costMicros: Number(micros) }, month);
 }
 
+/** The limit, what the month has spent, what is set aside for calls that aren't over, and what the day has used of both. In micros. */
+async function moneyAt(db: Tx, at: Date) {
+  const month = monthDay(at), today = chicagoDay(at).from;
+  // One statement, so a call that ends in this moment is seen as held or as spent, and never as neither.
+  const [used] = await db.$queryRaw<Record<"limit" | "spent" | "held" | "day", bigint>[]>`
+    SELECT coalesce((SELECT "limitMicros" FROM "AiBudget" WHERE "month" <= ${month}::date ORDER BY "month" DESC LIMIT 1), 0)::bigint AS "limit",
+      coalesce((SELECT "spentMicros" FROM "AiBudget" WHERE "month" = ${month}::date), 0)::bigint AS "spent",
+      coalesce((SELECT sum("micros") FROM "AiHold" WHERE "month" = ${month}::date), 0)::bigint AS "held",
+      coalesce((SELECT sum("micros") FROM "AiHold" WHERE "at" >= ${today}::timestamptz), 0)::bigint AS "day"`;
+  // Read after the holds, so here one that ends in between counts twice, and never not at all.
+  const { _sum } = await db.aiCall.aggregate({ where: { at: { gte: today } }, _sum: { costMicros: true } });
+  return { limit: Number(used!.limit), spent: Number(used!.spent), held: Number(used!.held), day: Number(used!.day) + Number(_sum.costMicros ?? 0) };
+}
+/**
+ * What stops each kind of call at this moment, and the money behind it. `short` is about the money alone, and `stopOf` knows of a
+ * lane that stopped itself too. Neither sets anything aside, so `setAside` can still say no to a call that costs more than is left.
+ */
+export async function aiStops(at: Date, db: Tx = prisma()) {
+  const { limit, spent, held, day } = await moneyAt(db, at), stopped = await stoppedNow(db);
+  const short = (lane: AiLane, micros = 0) => stopFor({ limit, month: spent + held, day }, lane, micros);
+  return { limit, spent, held, stopped, short, stopOf: (lane: AiLane, micros = 0): AiStop | null => stopped.includes(lane) ? "over" : short(lane, micros) };
+}
+
 /**
  * Sets aside the most one call can cost, before it is made, or answers what stops it. Every call that costs money starts here
  * and ends in `settle`, so any number at once stay within the limit. It is a transaction of its own: never call it inside another.
@@ -297,17 +360,7 @@ async function countLost(tx: Tx, now: Date) {
 export const setAside = ({ lane, micros, at }: { lane: AiLane; micros: number; at: Date }): Promise<AiHold | AiStop> => prisma().$transaction(async tx => {
   await lockAiLimit(tx);
   await countLost(tx, at);
-  if ((await lanesOver(tx)).includes(lane)) return "over";
-  const month = monthDay(at), today = startOf(Temporal.PlainDate.from(chicagoDayOf(at.getTime())));
-  // One statement, so a call that ends in this moment is seen as held or as spent, and never as neither.
-  const [used] = await tx.$queryRaw<{ limit: bigint; month: bigint; day: bigint }[]>`
-    SELECT coalesce((SELECT "limitMicros" FROM "AiBudget" WHERE "month" <= ${month}::date ORDER BY "month" DESC LIMIT 1), 0)::bigint AS "limit",
-      (coalesce((SELECT "spentMicros" FROM "AiBudget" WHERE "month" = ${month}::date), 0)
-        + coalesce((SELECT sum("micros") FROM "AiHold" WHERE "month" = ${month}::date), 0))::bigint AS "month",
-      coalesce((SELECT sum("micros") FROM "AiHold" WHERE "at" >= ${today}::timestamptz), 0)::bigint AS "day"`;
-  // Read after the holds, so here one that ends in between counts twice, and never not at all.
-  const { _sum } = await tx.aiCall.aggregate({ where: { at: { gte: today } }, _sum: { costMicros: true } });
-  const stop = stopFor({ limit: Number(used!.limit), month: Number(used!.month), day: Number(used!.day) + Number(_sum.costMicros ?? 0) }, lane, micros);
+  const month = monthDay(at), stop = (await aiStops(at, tx)).stopOf(lane, micros);
   if (stop) return stop;
   const { id } = await tx.aiHold.create({ data: { month: dateOf(month), micros, lane, at }, select: { id: true } });
   return { id, micros, lane, month };
@@ -325,3 +378,65 @@ export async function settle(tx: Tx, hold: AiHold, call: NewAiCall): Promise<str
   if (call.costMicros > hold.micros) await stopLane(tx, hold.lane, id, call.at);
   return id;
 }
+
+const [LOOKS, LOOK_MESSAGES, LOOK_HIDE] = LOOK_SWITCHES, LOOKS_REST = "ai_looks_rest";
+/**
+ * What the AI may do with what people post. All of it starts off: no row means off here, and Slice 8's switches are on with none.
+ * One that still waits for something (`gatesOf`) is off too. With no checker nothing can be sent, so there only the switch counts: one
+ * that is on then does nothing, and the Owner has to read that. `rests` stops what costs money until a person ends it.
+ */
+export async function looksOn(looker: Pick<Looker, "name">, db: Tx = prisma()) {
+  const rows = await db.staffSwitch.findMany({ where: { name: { in: [...LOOK_SWITCHES, LOOKS_REST] } }, select: { name: true, off: true } });
+  const on = (name: LookSwitch) => (looker.name === "off" || !gatesOf(name, looker.name).length) && rows.some(row => row.name === name && !row.off), looks = on(LOOKS);
+  return { looks, messages: looks && on(LOOK_MESSAGES), hide: looks && on(LOOK_HIDE), rests: rows.some(row => row.name === LOOKS_REST && row.off) };
+}
+/** Stops the paid looks: the company's credit is used up, or it turns our key away. Only `startAgain` ends it. */
+export const restLooks = (tx: Tx, why: "money" | "key", at: Date) => turnOff(tx, LOOKS_REST, why, at);
+
+/**
+ * Writes down that a post has new words to look at, in the transaction that saves them. An edit starts the row again: its `round`
+ * goes up, so an answer about the old words is thrown away, and what staff had to decide about those closes. Possible harm to a
+ * child that is still to be handed to the Owner stays on the row. Nothing is written with no checker or while the looks are off, and
+ * then what staff had to decide still waits for them. The post is locked before this, and never after.
+ */
+export async function wantLook(tx: Tx, looker: Pick<Looker, "name">, post: { kind: string; thingId: string; personId: string; at: Date }): Promise<void> {
+  if (looker.name === "off" || gatesOf(LOOKS, looker.name).length) return;
+  const { kind, thingId, personId, at } = post;
+  const queued = await tx.$executeRaw`
+    INSERT INTO "AiLook" ("kind", "thingId", "personId", "state", "dueAt", "at")
+    SELECT ${kind}::text, ${thingId}::text, ${personId}::text, 'waiting', ${at}::timestamptz, ${at}::timestamptz
+    FROM "StaffSwitch" WHERE "name" = ${LOOKS} AND NOT "off"
+    ON CONFLICT ("kind", "thingId") DO UPDATE SET "personId" = EXCLUDED."personId", "state" = 'waiting', "round" = "AiLook"."round" + 1, "tries" = 0,
+      "dueAt" = EXCLUDED."dueAt", "at" = EXCLUDED."at", "leaseUntil" = NULL, "doneAt" = NULL`;
+  if (queued) await tx.aiFlag.updateMany({ where: { kind, thingId, decidedAt: null }, data: { decision: "changed", decidedAt: at } });
+}
+
+/**
+ * Closes what our AI asked staff about a post, in the transaction of their decision on it, so one decision ends its reports and this.
+ * A card from before the post's `changedAt` was about other words, which nobody decided on, so it only closes as `changed`. Answers
+ * whether anything was asked. The post is locked before this, and never after.
+ */
+export async function closeFlag(tx: Tx, { changedAt, ...about }: { kind: string; thingId: string; changedAt: Date }, decision: "taken_down" | "left_up" | "kept_hidden" | "put_back", decidedById: string, at: Date) {
+  const open = { ...about, decidedAt: null };
+  const old = await tx.aiFlag.updateMany({ where: { ...open, at: { lt: changedAt } }, data: { decision: "changed", decidedAt: at } });
+  const now = await tx.aiFlag.updateMany({ where: open, data: { decision, decidedAt: at, decidedById } });
+  return old.count + now.count > 0;
+}
+/**
+ * Turns round what staff said on the card of a post that was hidden at `hiddenAt`, in the transaction of the second look that shows
+ * it again. So it counts as one where staff didn't agree with our AI, and the same words are left alone. The post is locked before this.
+ */
+export const undoFlag = (tx: Tx, about: { kind: string; thingId: string }, hiddenAt: Date, decidedById: string, at: Date) => tx.aiFlag.updateMany({
+  where: { ...about, decision: { in: ["taken_down", "kept_hidden"] }, decidedAt: { gte: hiddenAt } }, data: { decision: "put_back", decidedAt: at, decidedById } });
+
+/**
+ * Someone who was leaving stays, so what was skipped meanwhile waits for a look again. One being skipped right now is read again.
+ * The rows are taken in the order the hourly job takes them in to close them, so neither can hold one that the other waits for.
+ */
+export const wakeLooks = (tx: Pick<Tx, "$executeRaw">, personId: string, at: Date) => tx.$executeRaw`
+  WITH theirs AS (
+    SELECT "kind", "thingId" FROM "AiLook" WHERE "personId" = ${personId} AND "state" IN ('skipped', 'waiting')
+    ORDER BY "kind", "thingId" FOR UPDATE)
+  UPDATE "AiLook" look SET "state" = 'waiting', "round" = look."round" + 1, "tries" = 0, "dueAt" = ${at}::timestamptz, "at" = ${at}::timestamptz,
+    "leaseUntil" = NULL, "doneAt" = NULL
+  FROM theirs WHERE look."kind" = theirs."kind" AND look."thingId" = theirs."thingId"`;

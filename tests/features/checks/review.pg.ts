@@ -123,7 +123,7 @@ it("lists, opens a staff pass, checks seen, holds the yes and send-back and runs
   const by = { actor: "system", actorId: null, job: null, room: "games", subjectKind: "game" } as const;
   expect(await db.staffRecord.findMany({ orderBy: { action: "asc" } })).toMatchObject([
     { ...by, action: "game.let_in", subjectId: id }, { ...by, action: "game.look", subjectId: id },
-    { ...by, action: "game.send_back", subjectId: second.id, detail: { about: "something_else" } },
+    { ...by, action: "game.send_back", subjectId: second.id, why: "About: Show more.", detail: { about: "something_else" } },
   ]);
 });
 
@@ -153,10 +153,10 @@ it("serializes the last seat, frees it on a change and applies each due day once
     { part: "kind", reason: "wrong_kind" }, { part: "facts", reason: "something_else", note: "  Show more. " },
   ] });
   expect(await checks.makerState(maker, another.slug)).toMatchObject({ fixes: [], state: "waiting",
-    waiting: "We tell everyone on Fridays at noon New York time. The next one is Friday 27 November." });
+    waiting: "We tell everyone on Fridays at noon New York time. The next one is Friday, November 27." });
   clock.set("2026-11-27T17:00Z");
   expect(await checks.sendOutDecisionDays()).toEqual([
-    "Friday 20 November went out: 10 got in, 0 went back.", "Friday 27 November went out: 0 got in, 1 went back.",
+    "Friday, November 20 went out: 10 got in, 0 went back.", "Friday, November 27 went out: 0 got in, 1 went back.",
   ]);
   expect(await checks.sendOutDecisionDays()).toEqual([]);
   expect(await db.decisionDay.count({ where: { seats: 10 } })).toBe(2);
@@ -301,7 +301,7 @@ it("sends out a day while a maker with two decisions on it is deleted", async ()
     void both.catch(() => {});
     await waits(2);
   }, { timeout: 20_000 });
-  expect(await both).toEqual([[expect.stringContaining("Friday 20 November went out")], true]);
+  expect(await both).toEqual([[expect.stringContaining("Friday, November 20 went out")], true]);
 });
 
 it("keeps earlier days committed when a later day fails and retries just the missing day", async () => {
@@ -317,7 +317,7 @@ it("keeps earlier days committed when a later day fails and retries just the mis
   expect((await checks.makerState(maker, game.slug)).state).toBe("waiting");
   await db.$executeRaw`ALTER TABLE "DecisionDay" DROP CONSTRAINT stop_second`;
   const sent = await Promise.all([checks.sendOutDecisionDays(), checks.sendOutDecisionDays()]);
-  expect(sent.flat()).toEqual(["Friday 27 November went out: 1 got in, 0 went back."]);
+  expect(sent.flat()).toEqual(["Friday, November 27 went out: 1 got in, 0 went back."]);
   expect(await db.decisionOutcome.count()).toBe(1);
 });
 

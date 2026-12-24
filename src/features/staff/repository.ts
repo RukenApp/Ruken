@@ -11,6 +11,7 @@ export * from "./store/switches.ts";
 export * from "./store/store-off.ts";
 export * from "./store/notes.ts";
 export * from "./store/held.ts";
+export * from "./store/flags.ts";
 export * from "./store/reads.ts";
 export * from "./store/ai.ts";
 export * from "./store/record.ts";

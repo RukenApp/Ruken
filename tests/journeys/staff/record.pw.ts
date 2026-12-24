@@ -67,7 +67,7 @@ test("every press shows in the Record", async ({ page }, info) => {
     await search(name);
     await expect(row("")).toHaveCount(2);
     await expect(row(`Theo sent ${name} back`)).toContainText("Reason: It's rude (Name) · Checker · To check");
-    await expect(row(`Ruken AI opened ${name} to play it`)).toHaveCount(1);
+    await expect(row(`Our AI opened ${name} to play it`)).toHaveCount(1);
     await checkPage(page);
     // The pad picks a filter, and the lines follow it.
     const chip = (label: string) => room.getByRole("radio", { name: label, exact: true });
@@ -79,14 +79,14 @@ test("every press shows in the Record", async ({ page }, info) => {
     await expect(chip("What staff did")).toBeChecked();
     await expect(row("")).toHaveCount(1);
     await expect(row(`Theo sent ${name} back`)).toHaveCount(1);
-    await chip("Ruken AI").click();
-    await expect(row("Ruken AI opened")).toHaveCount(1);
+    await chip("Our AI").click();
+    await expect(row("Our AI opened")).toHaveCount(1);
     await expect(row("")).toHaveCount(1);
     await room.getByRole("searchbox").fill("");
     await chip("Sign-ins").click();
     await expect(row("Theo signed in").first()).toContainText("Staff sign-in");
     await expect(row(name)).toHaveCount(0);
-    await chip("Ruken AI").click();
+    await chip("Our AI").click();
     await search("no such thing " + slug);
     await waitForState(room, "empty");
     await expect(room.getByRole("status").filter({ hasText: "No lines for that. Type a staff member's name" })).toBeVisible();

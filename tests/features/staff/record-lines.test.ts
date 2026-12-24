@@ -1,7 +1,9 @@
 import { expect, it } from "bun:test";
 import { STRIKE_REASONS } from "../../../src/features/accounts/accounts.browser.ts";
 import { REFUSAL_REASONS } from "../../../src/features/profiles/checks.ts";
-import { codesFor, DID, fileOf, told, type RoomLine } from "../../../src/features/staff/record-lines.ts";
+import type { AskKind } from "../../../src/features/staff/rooms/asks.browser.ts";
+import { KINDS } from "../../../src/features/staff/rooms/asks.ts";
+import { ASKED_IN, codesFor, DID, fileOf, told, type RoomLine } from "../../../src/features/staff/record-lines.ts";
 import { pickStaffWords } from "../../../src/lib/words/staff/index.ts";
 import { pickProfileWords } from "../../../src/lib/words/profiles/index.ts";
 import { presses } from "./presses.ts";
@@ -42,14 +44,16 @@ it.each([
   [{ action: "held.put_back", about: { kind: "review", name: "Bog Bash" } }, "Theo put a review of Bog Bash back"],
   [{ actor: "system", actorName: null, job: null, action: "post.hide", about: { kind: "review", name: "Bog Bash" } }, "Ruken hid a review of Bog Bash until a person looks"],
   [{ action: "child_safety.lock", about: { kind: "photo", name: null } }, "Theo locked a picture: it could harm a child"],
+  [{ action: "child_safety.lock", about: { kind: "reply", name: null } }, "Theo locked a reply: it could harm a child"],
   [{ action: "child_safety.open", about: { kind: "child_safety", name: null } }, "Theo opened a child safety case"],
-  [{ action: "child_safety.show", about: { kind: "child_safety", name: null } }, "Theo looked at a locked picture"],
+  [{ action: "child_safety.show", about: { kind: "child_safety", name: null } }, "Theo looked at what a child safety case holds"],
   [{ action: "child_safety.report", about: { kind: "child_safety", name: null } }, "Theo reported a child safety case"],
-  [{ action: "child_safety.not_harm", about: { kind: "child_safety", name: null } }, "Theo said a locked picture isn't harm"],
+  [{ action: "child_safety.not_harm", about: { kind: "child_safety", name: null } }, "Theo said a child safety case isn't harm"],
   [{ actor: "system", actorName: null, job: null, action: "child_safety.clear", about: { kind: "child_safety", name: null } }, "Ruken cleared the details of a child safety case that wasn't harm"],
   [{ action: "held.keep_hidden", about: { kind: "reply", name: null } }, "Theo kept a reply hidden"],
   [{ action: "held.put_back", about: { kind: "review", name: "Bog Bash" } }, "Theo put a review of Bog Bash back"],
   [{ actor: "system", actorName: null, job: null, action: "post.hide", about: { kind: "review", name: "Bog Bash" } }, "Ruken hid a review of Bog Bash until a person looks"],
+  [{ action: "held.seen", about: { kind: "account", name: "Fern" } }, "Theo looked at how much Fern posted"],
   [{ action: "listing.look", about: { kind: "extra", name: "Rain Cats" } }, "Theo opened an extra of Rain Cats to play it"],
   [{ action: "listing.accept", about: { kind: "extra", name: "Rain Cats" } }, "Theo let an extra of Rain Cats in"],
   [{ action: "listing.send_back", about: { kind: "achievement", name: null } }, "Theo sent an achievement back"],
@@ -57,24 +61,31 @@ it.each([
   [{ actorName: null, action: "sign_in", about: null }, "Someone who left signed in"],
   [{ actor: "system", actorName: null, job: null, action: "game.let_in" }, "Ruken let Rain Cats in"],
   [{ actor: "system", action: "sign_in.reset", about: { kind: "account", name: "Ava" } }, "The owner's code app was reset by the reset job"],
-  [{ actor: "ai", actorName: null, job: null, action: "ai.decide", about: { kind: "review", name: "Bog Bash" } }, "Ruken AI looked at a review of Bog Bash"],
+  [{ actor: "ai", actorName: null, job: null, action: "ai.decide", about: { kind: "review", name: "Bog Bash" } }, "Our AI looked at a review of Bog Bash"],
   [{ action: "ai.spot_check", about: null, agreed: true }, "Theo agreed with the AI"],
   [{ action: "ai.spot_check", about: null, agreed: false }, "Theo disagreed with the AI"],
   [{ action: "staff.look_over", about: { kind: "account", name: "Sam" }, agreed: true }, "Theo agreed with the call of Sam"],
   [{ action: "staff.look_over", about: { kind: "account", name: "Sam" }, agreed: false }, "Theo disagreed with the call of Sam"],
-  [{ actor: "ai", actorName: null, job: null, action: "ai.over", room: "ai", about: null }, "Ruken AI cost more than expected, so that work stopped"],
+  [{ actor: "ai", actorName: null, job: null, action: "ai.over", room: "ai", about: null }, "Our AI cost more than expected, so that work stopped"],
+  [{ actor: "ai", actorName: null, job: null, action: "ai.refused", room: "ai", about: null }, "Our AI gave no answer we could use 5 times in a row"],
+  [{ actor: "ai", actorName: null, job: null, action: "ai.stopped", room: "ai", about: null }, "Our AI and our free checker were turned away, so nothing checked new posts"],
   [{ action: "ai.limit", about: null, cents: 40_050 }, "Theo set the AI limit to $400.50"],
+  [{ action: "ai.again", room: "ai", about: null }, "Theo started the AI again"],
   [{ action: "switch.off", about: { kind: "switch", name: "sign_ups" } }, "Theo turned off: New sign-ups"],
   [{ action: "switch.on", about: { kind: "switch", name: "ai_send_back" } }, "Theo turned on: The AI sends back games with a plain problem"],
   [{ action: "switch.off", about: { kind: "switch", name: "gone_since" } }, "Theo turned off: a switch"],
-  [{ action: "ask.make", about: { kind: "switch", name: "sign_ups" } }, "Theo asked for a second yes: New sign-ups"],
-  [{ action: "ask.refuse", about: { kind: "account", name: "Dana" } }, "Theo said no: Dana"],
+  [{ action: "ask.make", room: "set_up", about: { kind: "switch", name: "sign_ups" } }, "Theo asked for a second yes: turn new sign-ups back on"],
+  [{ action: "ask.make", room: "set_up", about: { kind: "switch", name: "buying" } }, "Theo asked for a second yes: turn buying back on"],
+  [{ action: "ask.make", room: "safety", about: { kind: "account", name: "Dana" } }, "Theo asked for a second yes: close the account of Dana for good"],
+  [{ action: "ask.refuse", room: "safety", about: { kind: "account", name: "Dana" } }, "Theo said no: close the account of Dana for good"],
+  [{ action: "ask.take_back", room: "find", about: { kind: "account", name: null } }, "Theo took back an ask: refund someone who left"],
+  [{ action: "refund.ask", room: "find", about: { kind: "account", name: "Dana" } }, "Theo asked for a second yes: refund Dana"],
   [{ action: "refund.done", about: { kind: "account", name: "Dana" } }, "Theo refunded Dana"],
   [{ action: "refund.also", about: { kind: "account", name: "Dana" } }, "Theo also pressed refund for Dana"],
   [{ action: "refund.refused", about: { kind: "account", name: "Dana" } }, "Theo tried to refund Dana, but the payment couldn't go back"],
   [{ action: "owner.away", about: null, agreed: true }, "Theo went away"],
   [{ action: "owner.away", about: null, agreed: false }, "Theo came back"],
-  [{ action: "ask.make", about: null, cents: 60_000 }, "Theo asked for a second yes: an AI limit of $600.00"],
+  [{ action: "ask.make", room: "ai", about: null, cents: 60_000 }, "Theo asked for a second yes: raise the AI limit to $600.00"],
   [{ action: "account.open", about: { kind: "account", name: null } }, "Theo opened the account of someone who left"],
   [{ action: "account.details", about: { kind: "account", name: null } }, "Theo looked at the details of someone who left"],
   [{ action: "account.ban", about: { kind: "account", name: "Dana" } }, "Theo closed the account of Dana for good"],
@@ -84,6 +95,10 @@ it.each([
   [{ action: "constructor", about: { kind: "toString", name: null } }, "Theo · constructor"],
 ] as [Partial<RoomLine>, string][])("says %j", (rest, said) => {
   expect(told(line(rest), w).said).toBe(said);
+});
+
+it("knows the kind of ask by the room its line is under", () => {
+  for (const [kind, { room }] of Object.entries(KINDS)) expect(ASKED_IN[room]).toBe(room === "set_up" ? undefined : kind as AskKind);
 });
 
 it("says why, with the words of the reasons that were picked", () => {
@@ -97,6 +112,7 @@ it("says why, with the words of the reasons that were picked", () => {
   // A page's reasons are the ones members pick from.
   for (const [code, said] of Object.entries(pickProfileWords().pageReport.reasons)) expect(why({ about: { kind: "page", name: "Fern" }, reasons: [{ code }] })).toBe(said);
   expect(why({ reasons: [{ part: "name", code: "rude" }, { part: "about", code: "something_else" }] })).toBe("It's rude (Name), Something else (About)");
+  expect(why({ why: "About: Show more.", reasons: [{ part: "about", code: "something_else" }] })).toBe("About: Show more, Something else (About)");
   expect(why({ reasons: [{ part: "name", code: "rude" }] })).not.toBe("rude");
   // The list for strikes has words of its own for the same codes.
   expect(why({ about: { kind: "account", name: "Dana" }, why: "Asked for a password.", reasons: [{ code: "scam" }] })).toBe("Asked for a password, A scam or stealing info");
@@ -128,7 +144,7 @@ it("puts each line in the file as the screen shows it, and no id", () => {
   expect(cells(file)).toEqual([
     ["When", "Who", "Job", "What", "Room", "About", "Why", "Done alone"],
     ["2026-12-22T15:40:12.000Z", "Theo", "Checker", "Theo took Rain Cats down", "To check", "Rain Cats", 'Said "copied", then left', "done alone"],
-    ["2026-12-22T15:40:12.000Z", "Ruken AI", "", "Ruken AI took a review of Rain Cats down", "To check", "a review of Rain Cats", "", ""],
+    ["2026-12-22T15:40:12.000Z", "Our AI", "", "Our AI took a review of Rain Cats down", "To check", "a review of Rain Cats", "", ""],
   ]);
   expect(file).not.toContain("line-id");
 });
