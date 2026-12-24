@@ -20,7 +20,7 @@ it("names the next payday and the newest bank and wallet, and pays the newest of
 });
 
 it("says a payday is already set from the 10th until it is over, and with which way", () => {
-  const before = bank("2026-11-20T12:00:00Z"), after = wallet("2026-12-11T12:00:00Z"), set = { day: "2026-12-15", kind: "bank", last4: "4410", from: "2027-01-15" };
+  const before = bank("2026-11-20T12:00:00Z"), after = wallet("2026-12-11T12:00:00Z"), set = { day: "2026-12-15", kind: "bank", last4: "4410", from: "2027-01-15" } as const;
   // The 10th begins in Chicago at 06:00 in UTC.
   expect(paidHow([before], done, at("2026-12-10T05:59:59Z")).set).toBeNull();
   expect(paidHow([before], done, at("2026-12-10T06:00:00Z")).set).toEqual(set);
