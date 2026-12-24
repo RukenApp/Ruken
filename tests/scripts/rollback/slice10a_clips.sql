@@ -4,7 +4,7 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 
 -- Held until COMMIT, so no row can arrive between the check and the drops.
-LOCK TABLE "PostDay", "FanClipsOff", "CreatorNotice", "CreatorReport", "CreatorMark", "FanClip", "LockedPostDeleted", "CreatorPost" IN ACCESS EXCLUSIVE MODE;
+LOCK TABLE "PostDay", "FanClipsOff", "CreatorNotice", "CreatorReport", "CreatorMark", "FanClipSent", "FanClip", "LockedPostDeleted", "CreatorPost" IN ACCESS EXCLUSIVE MODE;
 
 DO $$
 BEGIN
@@ -23,6 +23,9 @@ BEGIN
   IF EXISTS (SELECT FROM "CreatorMark") THEN
     RAISE EXCEPTION 'slice10a rollback refused: "CreatorMark" holds rows';
   END IF;
+  IF EXISTS (SELECT FROM "FanClipSent") THEN
+    RAISE EXCEPTION 'slice10a rollback refused: "FanClipSent" holds rows';
+  END IF;
   IF EXISTS (SELECT FROM "FanClip") THEN
     RAISE EXCEPTION 'slice10a rollback refused: "FanClip" holds rows';
   END IF;
@@ -39,13 +42,14 @@ DROP TABLE "FanClipsOff";
 DROP TABLE "CreatorNotice";
 DROP TABLE "CreatorReport";
 DROP TABLE "CreatorMark";
+DROP TABLE "FanClipSent";
 DROP TABLE "FanClip";
 DROP TABLE "LockedPostDeleted";
 DROP TABLE "CreatorPost";
+DROP FUNCTION "FanClip_of_clip"();
 DROP FUNCTION "LockedPostDeleted_locked"();
 DROP FUNCTION "CreatorPost_moves"();
-DROP TYPE "CreatorNoticeKind";
-DROP TYPE "FanClipFailure";
+DROP FUNCTION "CreatorPost_starts"();
 DROP TYPE "CreatorPostState";
 DROP TYPE "CreatorPostKind";
 
