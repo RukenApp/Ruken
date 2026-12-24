@@ -632,7 +632,7 @@ describe("the preview seed, on Postgres", () => {
     const accounts = Object.fromEntries((await db.query(`SELECT account, sum(amount)::int AS cents FROM "JournalLine" GROUP BY account HAVING sum(amount) <> 0`)).rows
       .map(({ account, cents }) => [account, cents]));
     expect(accounts).toMatchObject({ "studios:2026-10": -11_340, "pool:premium:2026-10": -2350, "payouts:sending": -4445, "bank:disputed": 1999, [`held:${moneyId("holdcomet")}`]: -452 });
-    const owed = (code: string) => -(accounts[`maker:${moneyId(code)}:payable`] ?? 0);
+    const owed = (code: string) => 0 - (accounts[`maker:${moneyId(code)}:payable`] ?? 0);
     expect(Object.fromEntries(MONEY_PEOPLE.map(({ handle }) => handle.slice("test-money-".length)).map(code => [code, owed(code)]))).toEqual({
       lantern: 8225, wilhelmina: 5483, kite: 3059, harbor: 2749, acorn: -362, pebble: 0, ansel: 1375, bartholomew: 1375, cleo: 1374, dorian: 1374, esme: 1374,
       florian: 1374, greta: 1100, hugo: 1099, ines: 550,
