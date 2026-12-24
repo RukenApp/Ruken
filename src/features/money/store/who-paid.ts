@@ -2,7 +2,7 @@ import { systemClock, type Clock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import { addDays, finalFrom, startOf, type Month } from "../calendar.ts";
 import { asksAbout, payState, type PayState } from "../pay-state.ts";
-import { CUSTODIAN } from "./incoming.ts";
+import { goneOf } from "./incoming.ts";
 import type { LedgerTx } from "./ledger.ts";
 import { payeesOf, peopleOwed, type PaydayPerson } from "./payday.ts";
 import { markWay } from "./ways.ts";
@@ -25,14 +25,11 @@ export interface OwedPerson {
 }
 
 /** Which of these accounts are gone. What they were owed is still owed. */
-export async function goneOf(ids: readonly string[]): Promise<Set<string>> {
-  const rows = await prisma().user.findMany({ where: { id: { in: [...ids] }, status: "deleted" }, select: { id: true } });
-  return new Set([...rows.map(({ id }) => id), ...ids.filter(id => id === CUSTODIAN)]);
-}
+export const leftOf = async (ids: readonly string[]): Promise<Set<string>> => new Set(await goneOf(prisma(), ids));
 
 /** Everyone who is owed money from final months or owes it, those with the most first, as a month's payday finds them now. */
 export async function everyoneOwed(month: Month, clock: Clock = systemClock): Promise<OwedPerson[]> {
-  const people = (await peopleOwed(prisma(), clock)).filter(({ owedCents }) => owedCents), gone = await goneOf(people.map(({ userId }) => userId)), since = newSince(month);
+  const people = (await peopleOwed(prisma(), clock)).filter(({ owedCents }) => owedCents), gone = await leftOf(people.map(({ userId }) => userId)), since = newSince(month);
   return people.map((person): OwedPerson => ({
     userId: person.userId, cents: Number(person.owedCents), state: payState(person, month), unchecked: person.check === "none", gone: gone.has(person.userId), ask: (asksAbout(person)?.addedAt ?? new Date(0)) >= since,
   })).sort((a, b) => b.cents - a.cents || (a.userId < b.userId ? -1 : 1));

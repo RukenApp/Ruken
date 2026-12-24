@@ -1,11 +1,12 @@
+import { createHmac } from "node:crypto";
 import { systemClock, type Clock } from "../../../lib/clock.ts";
 import { pickMoneyDeskWords } from "../../../lib/words/moneydesk/index.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { empty } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
-import { anyPaid, heldMoney, HOLD_ASKS, HoldGone, holdMoney, HoldOver, holdsGo, holdToEnd, inLedger, isHoldReason, isMonth, type HoldProblem } from "../../money/money.ts";
+import { anyPaid, heldMoney, HOLD_ASKS, HoldGone, holdMoney, HoldOver, holdsGo, holdToEnd, inLedger, isHoldReason, isMonth, studioMonth, type HoldProblem } from "../../money/money.ts";
 import { appendRecord, namesOf, whysOf } from "../../record/record.ts";
-import { may } from "../jobs.ts";
+import { may, type Power } from "../jobs.ts";
 import { askAboutMoney, atWork, openAsks, stillOnStaff, takeStanding } from "../repository.ts";
 import { ASK_WHY_LONGEST } from "./asks.browser.ts";
 import { holdAsks, isCodeProblem, noCode, typedCode, yesTo } from "./asks.ts";
@@ -21,21 +22,31 @@ const ROOM = "money_held", KINDS = Object.values(HOLD_ASKS);
 export const takesTwo = (movers: readonly string[], people: readonly string[] = []) => movers.filter(one => !people.includes(one)).length > 1;
 
 type Held = Awaited<ReturnType<typeof heldMoney>>[number];
-/** What both the hold and the ask to end it say of the accounts it was for. */
-export const behindHold = ({ accounts }: Pick<Held, "accounts">) => accounts.map(({ made, cents }) => ({ made: made.toISOString(), cents }));
-/** What whoever held each of these wrote for staff. It is the why of that line in the record, and is kept nowhere else. */
-export const heldNotes = (ids: string[]) => whysOf("hold.make", "hold", ids);
+const LOOKS: readonly Power[] = ["money_hold", "money_move"];
+/**
+ * Whether some of this money is their own while someone else at work could look at it. Then they read nothing of who is behind it, and hold none of it. `can` is what
+ * `atWork()` answered. Someone truly alone does both, and the record says that their hold was done alone.
+ */
+export const forOthers = (can: (power: Power) => string[], userId: string, people: readonly string[]) =>
+  people.includes(userId) && LOOKS.some(power => can(power).some(one => !people.includes(one)));
+
+/** What someone reads of who is behind held money: whoever held it wrote the note for staff, and it is the why of that line in the record and kept nowhere else. */
+export async function behindHolds(userId: string, holds: readonly Held[]) {
+  const notes = await whysOf("hold.make", "hold", holds.map(({ heldAs }) => heldAs)), can = await atWork();
+  return ({ heldAs, people, accounts }: Held) => forOthers(can, userId, people) ? { own: true, note: null, accounts: [] }
+    : { own: false, note: notes.get(heldAs) ?? null, accounts: accounts.map(({ made, seconds, cents }) => ({ made: made.toISOString(), seconds, cents })) };
+}
 
 /** Held payouts. */
 export async function holdsRoom(access: Access, clock: Clock = systemClock): Promise<HoldsView> {
-  const { staff, userId } = access, now = new Date(clock.epochMs()), rows = await heldMoney(now), notes = await heldNotes(rows.map(({ id }) => id));
+  const { staff, userId } = access, now = new Date(clock.epochMs()), rows = await heldMoney(now), behind = await behindHolds(userId, rows);
   const asks = await holdAsks(access), waits = await openAsks(KINDS), name = await namesOf(rows.flatMap(({ studioUserId, byId }) => [studioUserId, byId])), movers = (await atWork())("money_move"), others = movers.filter(one => one !== userId);
   const isAlone = (people: readonly string[]) => !others.some(one => !people.includes(one));
   return {
     now: now.getTime(), two: takesTwo(movers) && rows.every(({ people }) => takesTwo(movers, people)), can: may(staff.job, staff.ticks, "money_move"), pool: await holdsGo(now),
-    rows: rows.map(({ id, game, studioUserId, period, cents, says, byId, at, until, people, gone, accounts }) => ({
-      id, game, studio: name(studioUserId), month: period, cents, says, note: notes.get(id) ?? null, accounts: behindHold({ accounts }), gone, by: name(byId), at: at.toISOString(), until: until?.toISOString() ?? null,
-      ask: asks.find(({ hold }) => hold === id) ?? null, asked: waits.some(({ about }) => about === id), alone: isAlone(people),
+    rows: rows.map(hold => ({
+      id: hold.id, game: hold.game, studio: name(hold.studioUserId), month: hold.period, cents: hold.cents, stays: hold.stays, says: hold.says, ...behind(hold), by: name(hold.byId), at: hold.at.toISOString(), until: hold.until?.toISOString() ?? null,
+      ask: asks.find(ask => ask.hold === hold.id) ?? null, asked: waits.some(({ about }) => about === hold.id), alone: isAlone(hold.people),
     })),
   };
 }
@@ -48,10 +59,12 @@ export async function holdsRow(access: Access): Promise<HoldsRow | null> {
 }
 
 const WHY_NOT: Record<HoldProblem, string> = { "not-final": plays.notFinal, differs: plays.differs, moved: shell.fresh, "on-way": w.onWay, sent: w.sent, held: w.already, empty: w.brought, nothing: w.most("$0.00") };
-const isId = (value: unknown): value is string => typeof value === "string" && /^[\w-]{1,64}$/.test(value);
+/** What the plays page has for an account behind a game's share, in place of its id. It is of that game and month alone, so it says nothing anywhere else. */
+export const rowKey = (key: Uint8Array, month: string, game: string) => (userId: string) => createHmac("sha256", key).update(`plays:${month}:${game}:${userId}`).digest("base64url");
+export const isId = (value: unknown): value is string => typeof value === "string" && /^[\w-]{1,64}$/.test(value);
 
-/** Holds money, by one person: `{ studio, month, game?, people?, reason, note, owed }`. They read the `reason`, and only staff the `note`. `owed` is what their page said is still owed of that month. */
-export const holdPay: PressRun = async (access, fields) => {
+/** Holds money, by one person: `{ studio, month, game?, people?, reason, note, owed }`. `people` has the keys of the rows that are ticked. They read the `reason`, and only staff the `note`. `owed` is what their page said is still owed of that month. */
+export const holdPay: PressRun = async (access, fields, { locals: { root } }) => {
   const { studio, month, game, people, reason, owed } = fields, note = typedIn(fields.note, HOLD_NOTE_LONGEST), { staff, userId } = access;
   if (!only(fields, "studio", "month", "reason", "note", "owed", ...game === undefined ? [] : ["game"], ...people === undefined ? [] : ["people"]) || !note || !isHoldReason(reason) || !isId(studio) || typeof month !== "string" || !isMonth(month)
     || game !== undefined && !isId(game) || typeof owed !== "number" || !Number.isSafeInteger(owed) || owed < 0) return empty(400);
@@ -61,16 +74,17 @@ export const holdPay: PressRun = async (access, fields) => {
   if (no) return no;
   const held = await inLedger(async tx => {
     if (!await stillOnStaff(tx, staff)) return "missing" as const;
-    const at = new Date(systemClock.epochMs());
-    const made = await holdMoney(tx, { studio, month, game: game ?? null, people: ticked, says: reason, owed }, userId, at);
-    if (typeof made !== "string") await appendRecord(tx, { actor: "person", actorId: userId, job: staff.job, doneAlone: false, why: note, at, action: "hold.make", room: ROOM, subjectKind: "hold", subjectId: made.id, detail: { cents: made.cents, reason } });
+    const at = new Date(systemClock.epochMs()), sharers = (await studioMonth(tx, studio, month))?.sharers.map(({ userId }) => userId) ?? [];
+    if (forOthers(await atWork(tx), userId, sharers)) return "own" as const;
+    const made = await holdMoney(tx, { studio, month, game: game ?? null, people: ticked, ...game !== undefined && { keyOf: rowKey(root.staff.sealKey, month, game) }, says: reason, owed }, userId, at);
+    if (typeof made !== "string") await appendRecord(tx, { actor: "person", actorId: userId, job: staff.job, doneAlone: sharers.includes(userId), why: note, at, action: "hold.make", room: ROOM, subjectKind: "hold", subjectId: made.id, detail: { cents: made.cents, reason } });
     return made;
   });
   if (held === "missing") return empty(404);
-  return typeof held === "string" ? Response.json({ says: WHY_NOT[held] }, { status: 409 }) : Response.json({ cents: held.cents });
+  return typeof held === "string" ? Response.json({ says: held === "own" ? w.own : WHY_NOT[held] }, { status: 409 }) : Response.json({ cents: held.cents });
 };
 
-/** Says that a hold ended already, or that nobody is there to pay it to. */
+/** Says that a hold isn't as it was asked about any more, or that nobody is there to pay it to. */
 export function holdOver(cause: unknown): never {
   throw cause instanceof HoldOver ? new GameError(two.moved, 409) : cause instanceof HoldGone ? new GameError(w.gone, 409) : cause;
 }
@@ -85,7 +99,7 @@ export const endHeld: PressRun = async (access, fields, { params: { hold: id = "
   const no = refusal(await takeStanding(access.userId)), kind = HOLD_ASKS[end];
   if (no) return no;
   try {
-    const made = await askAboutMoney({ staff: access.staff, press: { ...pressOf(access), why } }, { kind, subject: { kind: "hold", id }, why, room: ROOM }, async tx => {
+    const made = await askAboutMoney({ staff: access.staff, press: { ...pressOf(access), why } }, { kind, subject: { kind: "hold", id }, why, room: ROOM, detail: ({ cents }) => ({ cents: Number(cents), end }) }, async tx => {
       const hold = await holdToEnd(tx, id, end);
       if (typeof hold === "string") throw new GameError({ over: two.moved, asked: secondYes.already, gone: w.gone }[hold], 409);
       return { cents: hold.cents, first: hold.people };

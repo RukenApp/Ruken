@@ -109,7 +109,9 @@ async function isUnderWay(db: LedgerTx, userId: string): Promise<boolean> {
 export async function lastPayOf(on: boolean, userId: string, clock: Clock = systemClock, db: PrismaClient = prisma()): Promise<LastPay | null> {
   if (!on) return null;
   const now = new Date(clock.epochMs()), { free, held } = await owedTo(db, userId);
-  const coming = free <= 0n && await hasMoreComing(db, userId, now, chicagoDayOf(+now));
+  // Once the 14 days are over, payday keeps back what open months already lost. One inside them pays all of it, so then the card names no sum.
+  const lost = (await lossesOf(db, [userId])).get(userId) ?? 0n;
+  const coming = free <= lost && await hasMoreComing(db, userId, now, chicagoDayOf(+now));
   const request = await db.deletionRequest.findFirst({ where: { userId, cancelledAt: null, purgedAt: null }, select: { purgeAfter: true } });
   const lastDay = request ? chicagoDayOf(+request.purgeAfter) : addDays(chicagoDayOf(+now), DELETION_WAIT_DAYS);
   const stays = await monthNeeds(db, userId, lastDay) || await isUnderWay(db, userId), none = free <= 0n && held <= 0n && !coming;
@@ -121,10 +123,8 @@ export async function lastPayOf(on: boolean, userId: string, clock: Clock = syst
   const split = await db.splitVersion.findFirst({ where: { studioUserId: userId }, orderBy: [{ fromPeriod: "desc" }, { at: "desc" }], select: { shares: { select: { userId: true } } } });
   const ways = await db.payoutWay.findMany({ where: { userId, refusedAt: null }, orderBy: { addedAt: "desc" }, select: { kind: true, addedAt: true, refusedAt: true, confirmAskedAt: true, confirmedAt: true } });
   const saved = ways.find(way => !unconfirmed(way));
-  // Once the 14 days are over, payday keeps back what open months already lost. One inside them pays all of it, so then the card names no sum.
-  const lost = (await lossesOf(db, [userId])).get(userId) ?? 0n;
-  // Money that is held, and money that only pays back what they owe or lost, may never be theirs. So the card promises neither.
-  const payable = lost > 0n ? free > lost : free > 0n || free === 0n && coming;
+  // Money that is held, and money that only pays back what they owe or lost, may never be theirs. So the card promises neither. More that comes may still be, after a loss too.
+  const payable = free > lost || free >= 0n && coming;
   // A check that passes doesn't help someone whose tax form isn't done.
   const first = state === "no-way" || state === "bank-no" ? "none" : state === "confirm" ? state : state === "tax" || state === "checking" && person?.tax !== "done" ? "tax"
     : state === "check-no" && (person?.check ?? "none") === "none" ? "check" : null;

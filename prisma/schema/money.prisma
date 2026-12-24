@@ -783,6 +783,8 @@ model MoneyHold {
   game     Game?              @relation(fields: [gameId], references: [id], onDelete: Restrict)
   parts    MoneyHoldPart[]
   accounts MoneyHoldAccount[]
+  cover    MoneyHoldCover?    @relation("HoldCover")
+  rest     MoneyHoldCover?    @relation("HoldRest")
 
   @@index([state])
   @@index([studioUserId, period])
@@ -801,12 +803,26 @@ model MoneyHoldPart {
   @@id([holdId, userId])
 }
 
-/// What a hold took of what one account brought to the game. None when the hold is of a whole share. No page of a maker reads it. Added, never
-/// changed or deleted. SQL: CHECK "MoneyHoldAccount_cents_check", and "MoneyHoldAccount_whole" checks at COMMIT that they add up to the hold.
+/// What of its month a hold is for. It is more than the hold took when some of it was sent before, and no other hold takes it again. A hold that is the
+/// rest of another, for someone whose account is gone, covers the same and names the other. Added, never changed or deleted.
+/// SQL: CHECK "MoneyHoldCover_cents_check".
+model MoneyHoldCover {
+  holdId   String  @id
+  cents    Int
+  restOfId String? @unique
+
+  hold   MoneyHold  @relation("HoldCover", fields: [holdId], references: [id], onDelete: Restrict)
+  restOf MoneyHold? @relation("HoldRest", fields: [restOfId], references: [id], onDelete: Restrict)
+}
+
+/// An account that was ticked: what it brought to the game, as far as the hold covers it, and how long it played there that month. None when the hold is of
+/// a whole share. No page of a maker reads it. Added, never changed or deleted. SQL: CHECK "MoneyHoldAccount_cents_check" and
+/// "MoneyHoldAccount_seconds_check", and "MoneyHoldAccount_whole" checks at COMMIT that they add up to what the hold covers.
 model MoneyHoldAccount {
-  holdId String
-  userId String
-  cents  Int
+  holdId  String
+  userId  String
+  cents   Int
+  seconds Int
 
   hold MoneyHold @relation(fields: [holdId], references: [id], onDelete: Restrict)
   user User      @relation(fields: [userId], references: [id], onDelete: Restrict)

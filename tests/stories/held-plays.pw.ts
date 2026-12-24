@@ -42,12 +42,45 @@ test("adds up what the ticked accounts brought, and leaves out one that is held"
 
 test("says whose an account is only behind a why", async ({ page }) => {
   await open(page, "a game");
-  await expect(page.locator("[data-why-gate]")).toHaveCount(0);
+  await expect(page.locator("[data-whose]")).toHaveCount(0);
   await account(page, "b").getByRole("button", { name: /Made/ }).click();
-  await expect(page.locator("[data-why-gate]")).toHaveAttribute("data-state", "closed");
+  await expect(page.locator("[data-whose]")).toHaveAttribute("data-state", "closed");
   await expect(page.getByRole("link", { name: "Open their account" })).toHaveCount(0);
-  await open(page, "after the why");
-  await expect(page.getByRole("link", { name: "Open their account" })).toHaveAttribute("href", "/staff/accounts/" + long("b"));
+  const sent: unknown[] = [];
+  await page.route("**/api/staff/money/plays", route => {
+    sent.push(route.request().postDataJSON());
+    return route.fulfill(sent.length === 1 ? { status: 409, json: { says: "Not now." } } : { json: { name: "tomtom", href: "/staff/accounts/" + long("t") } });
+  });
+  await page.getByRole("button", { name: "Show the name" }).click();
+  await card(page).getByRole("radio", { name: "Money" }).click();
+  // A refusal is said on the card, and the same press is made again from there.
+  await card(page).getByRole("button", { name: "Show the name" }).click();
+  await expect(card(page)).toContainText("Not now.");
+  await card(page).getByRole("button", { name: "Show the name" }).click();
+  await expect(card(page)).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /tomtom/ })).toHaveAttribute("href", "/staff/accounts/" + long("t"));
+  expect(sent).toEqual(Array(2).fill({ studio: "fern", month: "2026-11", game: "jump", account: long("b"), why: "money" }));
+  await page.getByRole("button", { name: "Hide again" }).click();
+  await expect(page.locator("main")).not.toContainText("tomtom");
+});
+
+test("has no press for an account that is gone, and still lets it be ticked", async ({ page }) => {
+  await open(page, "someone left");
+  await expect(account(page, "a")).toContainText("This account is gone");
+  await expect(account(page, "a").getByRole("button", { name: /Made/ })).toHaveCount(0);
+  await expect(pick(page, "a")).toBeEnabled();
+});
+
+test("says nothing of a studio whose money is partly the reader's own", async ({ page }) => {
+  await open(page, "money of your own");
+  await expect(page.getByRole("alert")).toHaveText("Some of this money is yours, so someone else on staff looks at it.");
+  await expect(page.locator("[data-hold], [data-account]")).toHaveCount(0);
+});
+
+test("never says that nothing can be held above a press that holds", async ({ page }) => {
+  await open(page, "shares that differ");
+  await expect(page.getByRole("alert")).toContainText("you can't tick accounts here. You can still hold a whole share.");
+  await expect(page.locator('[data-hold="game"]')).toBeEnabled();
 });
 
 test("sends the reason a maker reads apart from staff's own note, and nothing before both are there", async ({ page }) => {

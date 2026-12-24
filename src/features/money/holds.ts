@@ -49,7 +49,7 @@ export function broughtTo(month: PoolMonth, gameId: string, kept: readonly Share
 export const broughtCents = (weights: readonly bigint[], game: Pick<SharedGame, "weight" | "cents">) =>
   game.weight > 0n ? weights.reduce((all, weight) => all + weight, 0n) * game.cents / game.weight : 0n;
 
-/** An account that can be ticked. `held` is what other holds of that game and month have of what it brought, in cents, and null when none names it. */
+/** An account that can be ticked. `held` is what other holds of that game and month cover of what it brought, in cents, and null when none names it. */
 export interface Tickable { weight: bigint; held: number | null }
 /** What no hold has yet of what one brought, in cents times the game's weight, so that nothing is rounded. */
 const restOf = ({ weight, held }: Tickable, game: Pick<SharedGame, "weight" | "cents">) => weight * game.cents - BigInt(held ?? 0) * game.weight;

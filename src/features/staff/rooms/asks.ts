@@ -13,9 +13,10 @@ import { SECOND_YES, type AskKind, type AskRow, type AskSeat, type BanAsk, type 
 import { booksIn, finalSays, seenIn } from "./close.ts";
 import { giveBackOver, losingNow, tellToGiveBack, whoseDispute } from "./disputes.ts";
 import { fixOf, fixOver, fixSeen, mustNotFit, whoseFix } from "./fixes.ts";
-import { behindHold, holdOver, heldNotes } from "./holds.ts";
+import { behindHolds, holdOver } from "./holds.ts";
 import { enterSaid, saidOf, saidOver } from "./lost-pay.ts";
 import { dropPayday, paydayOver } from "./payday.ts";
+import { playsQuery } from "./plays.browser.ts";
 import { REFUND_REASONS, type RefundReason } from "./refunds.browser.ts";
 import type { Access } from "./shell.ts";
 
@@ -61,8 +62,8 @@ const backOn = (name: SwitchAsk["kind"]): Kind => ({ ask: "set_up", yes: "set_up
   } });
 
 /** A hold that ends with a second yes. Letting it go can let money leave, and so can the pool's. */
-const holdEnds = (end: keyof typeof HOLD_ASKS): Kind => ({ ask: "money_move", yes: "money_move", money: { code: true }, room: "money_held", did: "hold." + end, detail: ({ payload }) => ({ cents: Number(payload.cents) }),
-  run: (tx, { id, about }, at) => endHold(tx, about, end, id, at).catch(holdOver) });
+const holdEnds = (end: keyof typeof HOLD_ASKS): Kind => ({ ask: "money_move", yes: "money_move", money: { code: true }, room: "money_held", did: "hold." + end, detail: ({ payload }) => ({ cents: Number(payload.cents), end }),
+  run: (tx, { id, about, payload }, at) => endHold(tx, about, end, { askId: id, cents: Number(payload.cents) }, at).catch(holdOver) });
 
 /** Every kind of ask. A new one is a line here, its words, and a press that calls `makeAsk`. */
 export const KINDS: Record<AskKind, Kind> = {
@@ -211,10 +212,11 @@ export async function holdAsks(who: Who & Pick<Access, "open">): Promise<HoldAsk
   if (!who.open("money_move")) return [];
   const asks = (await Promise.all(Object.values(HOLD_ASKS).map(kind => waiting(who, kind, undefined, (row, ask) => ({ row, ask, kind }))))).flat();
   if (!asks.length) return [];
-  const held = await heldMoney(new Date(systemClock.epochMs())), name = await namesOf(held.map(({ studioUserId }) => studioUserId)), notes = await heldNotes(asks.map(({ ask }) => ask.about));
+  const held = await heldMoney(new Date(systemClock.epochMs())), name = await namesOf(held.map(({ studioUserId }) => studioUserId)), behind = await behindHolds(who.userId, held), looks = may(who.staff.job, who.staff.ticks, "money_hold");
   return asks.map(({ row, ask, kind }) => {
-    const hold = held.find(({ id }) => id === ask.about);
-    return { ...row, kind, about: { id: "", name: hold ? hold.game ?? name(hold.studioUserId) : null }, hold: ask.about, cents: Number(ask.payload.cents), says: hold?.says ?? null, note: notes.get(ask.about) ?? null, accounts: hold ? behindHold(hold) : [] };
+    const hold = held.find(({ id }) => id === ask.about), studio = hold ? name(hold.studioUserId) : null, seen = hold && behind(hold);
+    const plays = hold && !seen!.own && looks && (hold.gameId || hold.handle) ? "/staff/money-held/plays?" + playsQuery({ month: hold.period, ...hold.gameId ? { game: hold.gameId } : { at: hold.handle! } }) : null;
+    return { ...row, kind, about: { id: "", name: hold?.game ?? studio }, hold: ask.about, cents: Number(ask.payload.cents), held: hold ? { studio, month: hold.period, plays, stays: hold.stays, says: hold.says, ...seen! } : null };
   });
 }
 

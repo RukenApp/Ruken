@@ -81,7 +81,8 @@ export const keepStop = ({ staff, press }: By, { id, day, why }: { id: string; d
   return true;
 });
 type By = { staff: Presser; press: Press };
-type NewAsk = { kind: string; subject: Subject; why: string; room: string; detail?: Detail };
+/** `detail` is what its line keeps, and can come from what the ask itself remembers. */
+type NewAsk = { kind: string; subject: Subject; why: string; room: string; detail?: Detail | ((payload: Prisma.InputJsonObject) => Detail) };
 /** Locks what the ask is about, says what it has to remember, and throws when it can't be asked. `id` is the ask's own. */
 type Check = (tx: AskTx, at: Date, id: string) => Promise<Prisma.InputJsonObject>;
 /** What an ask about money remembers. `first` is everyone whose money it is, so that nobody says yes to their own while someone else can. It is empty for a whole month, a payday's list and Ruken's own. */
@@ -103,7 +104,7 @@ async function askIn<No extends string = never>(tx: AskTx, by: By, ask: NewAsk, 
   const payload = await check(tx, at, id);
   if (await waits()) return "waiting" as const;
   const made = askOf(await tx.staffAsk.create({ data: { id, ...about, why: blot(why, at), payload, askedById: by.staff.userId, askedAt: at }, select: COLUMNS }));
-  await appendRecord(tx, lineOf(by, at, subject, { action: "ask.make", room, detail }));
+  await appendRecord(tx, lineOf(by, at, subject, { action: "ask.make", room, detail: typeof detail === "function" ? detail(payload) : detail }));
   return made;
 }
 /** Asks for a second yes. One thing has one open ask of a kind, so the same press sent twice is one ask. */

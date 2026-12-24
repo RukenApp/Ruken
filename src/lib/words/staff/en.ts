@@ -574,12 +574,12 @@ export const words = {
     limitOf: (amount: string) => `an AI limit of ${amount}`,
     /** Held money. `n` is how many accounts brought it, and 0 is a whole share. */
     heldOf: (amount: string, name: string, n: number) => n ? `${amount} that ${n === 1 ? "1 account" : `${n.toLocaleString("en-US")} accounts`} brought to ${name}` : `${amount} of ${name}`,
-    // What a second yes was asked for. The keys are the kinds of ask, and `money_hold` is both of held money.
+    // What a second yes was asked for. The keys are the kinds of ask, and `money_hold` is for held money when the line doesn't say which.
     asks: {
       ban: (about: string) => `close the account of ${about} for good`, refund: (about: string) => `refund ${about}`,
       ai_limit: (amount: string) => `raise the AI limit to ${amount}`, sign_ups: "turn new sign-ups back on", buying: "turn buying back on",
       money_final: (month: string) => `close ${month}`, payouts: "turn payouts back on", money_give_back: (dispute: string) => `give back the money of ${dispute}`,
-      money_payday: (payday: string) => `start ${payday}`, money_said: (payout: string) => `write down what Coinflow said about ${payout}`, money_hold: (about: string) => `end the hold on ${about}`,
+      money_payday: (payday: string) => `start ${payday}`, money_said: (payout: string) => `write down what Coinflow said about ${payout}`, money_hold: (about: string) => `end the hold on ${about}`, money_hold_paid: (about: string) => `pay ${about}`, money_hold_fake: (about: string) => `send ${about} back to the pool`,
     },
     // One sentence for each kind of line. `who` is the person, and `about` is the thing or person the line is about. `about` can be
     // "someone who left", so nothing is said to be its own with an 's.
@@ -601,7 +601,7 @@ export const words = {
       keptCall: (who: string, about: string) => `${who} looked again at ${about} and kept the call`,
       opened: (who: string, about: string) => `${who} opened the account of ${about}`,
       missed: (who: string) => `${who} looked for a phone number nobody has`,
-      looked: (who: string, about: string) => `${who} looked at the details of ${about}`,
+      looked: (who: string, about: string) => `${who} looked at the details of ${about}`, askedWho: (who: string, about: string) => `${who} asked whose plays they were: ${about}`,
       note: (who: string, about: string) => `${who} wrote a note on ${about}`, refund: (who: string, about: string) => `${who} refunded ${about}`,
       refundToo: (who: string, about: string) => `${who} also pressed refund for ${about}`,
       refundNo: (who: string, about: string) => `${who} tried to refund ${about}, but the payment couldn't go back`,

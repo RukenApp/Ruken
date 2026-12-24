@@ -23,6 +23,8 @@ export type RoomLine = Pick<RecordLine, "id" | "at" | "actor" | "actorName" | "j
   cents?: number;
   /** How many accounts brought held money, or 0 for a whole share. */
   accounts?: number;
+  /** Which end of a hold was asked for. */
+  end?: "pay" | "fake";
   /** The codes picked as reasons, each with the part of a game it is about when it was sent back. */
   reasons: { code: string; part?: string }[];
 };
@@ -52,7 +54,7 @@ export const DID = {
   "report.take": "took", "record.save": "file",
   sign_in: "signedIn", "sign_in.sign_out": "signedOut", "sign_in.wrong_code": "wrongCode", "sign_in.locked": "locked",
   "sign_in.lost_phone": "lostPhone", "sign_in.set_up": "setUp", "sign_in.reset": "ownerReset",
-  "account.open": "opened", "account.miss": "missed", "account.details": "looked", "account.note": "note", "account.strike": "strike", "account.hold": "suspended", "account.lift": "lifted", "account.ban": "gone",
+  "account.open": "opened", "account.miss": "missed", "account.details": "looked", "account.whose": "askedWho", "account.note": "note", "account.strike": "strike", "account.hold": "suspended", "account.lift": "lifted", "account.ban": "gone",
   "ask.make": "asked", "ask.refuse": "saidNo", "ask.take_back": "tookBack",
   "appeal.change": "changedCall", "appeal.keep": "keptCall", "held.show": "letShow", "held.keep_out": "keptOut",
   "child_safety.lock": "lockedHarm", "child_safety.open": "caseOpened", "child_safety.show": "caseShown", "child_safety.report": "caseReported",
@@ -70,13 +72,14 @@ const DISAGREED: Partial<Record<string, keyof StaffWords["record"]["did"]>> = { 
 type Asked = keyof StaffWords["record"]["asks"];
 /**
  * The kind of ask a line in each room is about, as `KINDS` says. An ask in Set up is about a switch, whose name is its kind. A room for money has
- * more than one kind, so what it is about tells which. A fix has the same words in every line, and held money has two kinds of ask with one sentence.
+ * more than one kind, so what it is about tells which. A fix has the same words in every line. Held money has two, and the line itself says which. `money_hold` is for one that doesn't.
  */
 export const ASKED_IN: Readonly<Record<string, Asked>> = { safety: "ban", find: "refund", ai: "ai_limit" }, ASKED_ABOUT: Readonly<Record<string, Asked>> = { month: "money_final", dispute: "money_give_back", payday: "money_payday", payout: "money_said", hold: "money_hold" };
+const HOLD_ENDS = { pay: "money_hold_paid", fake: "money_hold_fake" } as const satisfies Record<string, Asked>;
 const ASKS: readonly string[] = ["ask.make", "ask.refuse", "ask.take_back", "refund.ask"];
 /** What a line about an ask says was asked for, or undefined for any other line. `about` is the person, or the amount of a limit. */
-export function askedFor({ action, room, about: thing }: Pick<RoomLine, "action" | "room"> & Partial<Pick<RoomLine, "about">>, about: string, w: StaffWords) {
-  const kind = ASKS.includes(action) ? own(ASKED_ABOUT, thing?.kind ?? "") ?? own(ASKED_IN, room) ?? SECOND_YES.find(name => thing?.kind === "switch" && thing.name === name) : undefined;
+export function askedFor({ action, room, about: thing, end }: Pick<RoomLine, "action" | "room" | "end"> & Partial<Pick<RoomLine, "about">>, about: string, w: StaffWords) {
+  const kind = ASKS.includes(action) ? (end && HOLD_ENDS[end]) ?? own(ASKED_ABOUT, thing?.kind ?? "") ?? own(ASKED_IN, room) ?? SECOND_YES.find(name => thing?.kind === "switch" && thing.name === name) : undefined;
   const asked = kind && w.record.asks[kind];
   return typeof asked === "function" ? asked(about) : asked;
 }

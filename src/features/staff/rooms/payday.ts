@@ -5,7 +5,7 @@ import { empty } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
 import {
   anyPaid, askAboutRefused, askForPayday, buildPayday, HELD_TOO_LITTLE, isListed, PAYDAY_ASK, paydayMonth, paydayNow, paydayOf, PaydayRefused, paydayRuns, payoutsOn, refusedBefore, stopPayday, toMonth,
-  bigPays, goneOf, newWallets, youngShares, type AgreedList, type Heard, type ListedPay, type Month, type PaydayPerson, type PaydayRun,
+  bigPays, leftOf, newWallets, youngShares, type AgreedList, type Heard, type ListedPay, type Month, type PaydayPerson, type PaydayRun,
 } from "../../money/money.ts";
 import { appendRecord, blot, namesOf, recordLines } from "../../record/record.ts";
 import { may, type Power } from "../jobs.ts";
@@ -95,7 +95,7 @@ export async function paydayRoom(access: Access, wanted: string | null = null, p
   const state = picked ? stateOf(picked) : stands, mays = (power: Power) => may(access.staff.job, access.staff.ticks, power), can = mays("money_move");
   const now = old || !final ? null : await paydayNow(final.month, clock), owed = now?.people.filter(({ owedCents }) => owedCents > 0n) ?? [], starts = !old && mayStart(state);
   // Nobody can put those right, so they aren't among the ones who can't be paid yet. Who can be paid has them apart.
-  const gone = await goneOf(owed.map(({ userId }) => userId)), cant = owed.filter(({ userId, state }) => !gone.has(userId) && state !== "small" && !isListed(state));
+  const gone = await leftOf(owed.map(({ userId }) => userId)), cant = owed.filter(({ userId, state }) => !gone.has(userId) && state !== "small" && !isListed(state));
   return {
     now: clock.epochMs(), can, alone: can && await aloneWith(["money_move"], { writer: access.userId, reporters: [] }), state,
     day: old ? run!.day : final?.day ?? null, month: old ? run!.month : final?.month ?? next, finalOn: old ? null : final?.on ?? null, waitsFor: !old && (state === "not-yet" || state === "done") ? next : null,

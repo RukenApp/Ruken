@@ -26,13 +26,13 @@ const tablesOf: Record<string, string[]> = {
   [shares]: ["ShareAsk", "SharePart", "SplitVersion", "SplitShare", "StatementQuestion"],
   [moneyOut]: ["PayoutWay", "PayoutPerson", "PayRun", "Payout", "PayoutCall", "MoneyHold", "MoneyHoldPart", "RukenReserve", "RukenWay", "MoneyLeaving"],
   [fight]: ["DisputeFight"],
-  [heldAccounts]: ["MoneyHoldAccount"],
+  [heldAccounts]: ["MoneyHoldCover", "MoneyHoldAccount"],
 };
 /** The one older table each file points at that somebody else can hold. `dispute_fight` only points at a dispute. */
 const heldBy = (unit: string) => unit === fight ? "MoneyDispute" : "User";
 const tables = units.flatMap(unit => tablesOf[unit]!);
 const appendOnly = ["MoneyIn", "MoneyBack", "StudioLine", "MonthCheck", "SplitVersion", "SplitShare", "PayoutCall", "MoneyHoldPart", "RukenReserve",
-  "RukenWay", "MoneyLeaving", "MoneyHoldAccount"];
+  "RukenWay", "MoneyLeaving", "MoneyHoldCover", "MoneyHoldAccount"];
 /** What a month's statement is made of, so a final month takes no more of it. */
 const untilFinal = ["MoneyIn", "MoneyBack", "StudioLine"];
 /** The functions these files add, each a guard that names its trigger when it refuses. */
@@ -136,7 +136,8 @@ const good: Record<string, Record<string, string>> = {
   MoneyHold: { id: "'h'", studioUserId: "'maker'", period: "'2027-03'", gameId: "'g'", cents: "41200", says: "'We look at some plays.'", state: "'held'",
     byId: "'staff'", askId: "'ask'", at: "now()", endedAt: "now()" },
   MoneyHoldPart: { holdId: "'h'", userId: "'maker'", cents: "41200" },
-  MoneyHoldAccount: { holdId: "'h'", userId: "'player'", cents: "41200" },
+  MoneyHoldCover: { holdId: "'h'", cents: "41200", restOfId: "NULL" },
+  MoneyHoldAccount: { holdId: "'h'", userId: "'player'", cents: "41200", seconds: "3600" },
   RukenReserve: { id: "'k'", costsCents: "0", backCents: "0", byId: "'staff'", at: "now()" },
   RukenWay: { id: "'y'", kind: "'usdc'", address: "'So1ana'", network: "'solana'", last4: "'1ana'", byId: "'staff'", at: "now()" },
   MoneyLeaving: { userId: "'maker'", lastDay: "'2027-04-02'", at: "now()" },
@@ -144,7 +145,7 @@ const good: Record<string, Record<string, string>> = {
 /** The new table a row can't go in without. */
 const needs: Record<string, string> = {
   MoneyBack: "MoneyIn", MoneyDispute: "MoneyIn", DisputeFight: "MoneyDispute", SharePart: "ShareAsk", SplitVersion: "ShareAsk", SplitShare: "SplitVersion",
-  Payout: "PayRun", PayoutCall: "Payout", MoneyHoldPart: "MoneyHold", MoneyHoldAccount: "MoneyHold",
+  Payout: "PayRun", PayoutCall: "Payout", MoneyHoldPart: "MoneyHold", MoneyHoldCover: "MoneyHold", MoneyHoldAccount: "MoneyHoldCover",
 };
 type Change = Record<string, string>;
 const row = (table: string, change: Change = {}) => {
@@ -197,6 +198,9 @@ function rules(): Rule[] {
     row("MoneyHoldPart", { userId: ["'maker'", "'player'"][i]!, cents: String(cents) })).join("") + "SET CONSTRAINTS ALL IMMEDIATE;";
   /** The accounts of a hold that is there, checked as COMMIT does. */
   const brought = (...parts: number[]) => parts.map((cents, i) => row("MoneyHoldAccount", { userId: ["'player'", "'older'"][i]!, cents: String(cents) })).join("") + "SET CONSTRAINTS ALL IMMEDIATE;";
+  const covers = hold(41200) + row("MoneyHoldCover", { cents: "41300" }) + "SET CONSTRAINTS ALL DEFERRED;";
+  /** Two holds that each are the rest of one. */
+  const rests = (second: string) => withNeeds("MoneyHoldCover", { restOfId: "'h'" }) + row("MoneyHold", { id: "'h2'" }) + row("MoneyHoldCover", { holdId: "'h2'", restOfId: second });
   /** A row that went in, and then a change to it. */
   const changed = (table: string, from: Change, to: Change) => `${withNeeds(table, from)} UPDATE "${table}" SET ${set(to)};`;
   const edits: Change[] = [{ id: "'w-2'" }, { userId: "'player'" }, { kind: "'usdc'", token: "NULL", address: "'a'", network: "'solana'" }, { token: "'t-2'" },
@@ -271,8 +275,8 @@ function rules(): Rule[] {
     ...["sending", "sent", "paid", "failed", "returned"].map(state => check("Payout", "sentCents", { state: `'${state}'`, sentCents: "NULL" }, { state: `'${state}'` })),
     ...["sent", "paid", "returned"].map(state => check("Payout", "providerId", { state: `'${state}'`, providerId: "NULL" }, { state: `'${state}'` })),
     ...["sending", "failed"].map(state => check("Payout", "providerId", { state: "'sent'", providerId: "NULL" }, { state: `'${state}'`, providerId: "NULL" })),
-    ...["MoneyHold", "MoneyHoldPart"].flatMap(table => ["0", "-1"].map(cents => check(table, "cents", { cents }, { cents: "1" }))),
-    check("MoneyHoldAccount", "cents", { cents: "-1" }, { cents: "0" }),
+    ...["MoneyHold", "MoneyHoldPart", "MoneyHoldCover"].flatMap(table => ["0", "-1"].map(cents => check(table, "cents", { cents }, { cents: "1" }))),
+    ...["cents", "seconds"].map(column => check("MoneyHoldAccount", column, { [column]: "-1" }, { [column]: "0" })),
     ...["costsCents", "backCents"].map(column => check("RukenReserve", "cents", { [column]: "-1" })),
 
     ...["asked", "approved", "done"].map(state => twice("PayRun", "makers_key", { id: "'2'", state: `'${state}'` }, { id: "'2'", state: "'stopped'" })),
@@ -297,14 +301,17 @@ function rules(): Rule[] {
     twice("Payout", "providerId_key", { id: "'2'", userId: "'player'" }, { id: "'2'", userId: "'player'", providerId: "'p-2'" }),
     twice("PayoutPerson", "pkey", {}, { userId: "'player'" }),
     twice("MoneyHoldPart", "pkey", {}, { userId: "'player'" }),
+    ["MoneyHoldCover_pkey", beside("MoneyHoldCover", {}), rests("NULL")],
+    ["MoneyHoldCover_restOfId_key", rests("'h'"), rests("NULL")],
     twice("MoneyHoldAccount", "pkey", {}, { userId: "'older'" }),
     twice("MoneyLeaving", "pkey", {}, { userId: "'player'" }),
     // 99, 101, and a split that nobody shares. The first and the last are caught at the split, the first row that was added.
     ["MoneyHold_whole", hold(41199), hold(41200)],
     ["MoneyHold_whole", hold(41199, 2), hold(41199, 1)],
     ["MoneyHold_whole", hold(), hold(41200)],
-    // A hold of a whole share names no account, and the hold itself is whole either way.
-    ["MoneyHoldAccount_whole", hold(41200) + "SET CONSTRAINTS ALL DEFERRED;" + brought(41199), hold(41200) + "SET CONSTRAINTS ALL DEFERRED;" + brought(41199, 1)],
+    // A hold of a whole share names no account. Those it names add up to what it covers, which is more than it took when some was sent.
+    ["MoneyHoldAccount_whole", covers + brought(41200), covers + brought(41200, 100)],
+    ["MoneyHoldAccount_whole", hold(41200) + "SET CONSTRAINTS ALL DEFERRED;" + brought(41200), covers + brought(41300)],
     ["SplitVersion_whole", split(60, 39), split(60, 40)],
     ["SplitVersion_whole", split(60, 41), split(60, 39, 1)],
     ["SplitVersion_whole", split(), split(100)],

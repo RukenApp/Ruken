@@ -11,6 +11,7 @@ export const presses: PressRow[] = [
   { press: "PUT /api/staff/money/payday/[run=id]", lines: { "payday.stop": "money_move" } },
   { press: "PUT /api/staff/money/payouts/[payout=id]", lines: { "payout.look": "money_move", "ask.make": "money_move" } },
   { press: "POST /api/staff/money/holds", lines: { "hold.make": "money_hold" } },
+  { press: "POST /api/staff/money/plays", lines: { "account.whose": "money_hold" } },
   { press: "PUT /api/staff/money/holds/[hold=id]", lines: { "ask.make": "money_move" } },
   { press: "POST /api/staff/money/people/[id=id]/confirm", lines: { "money.confirm": "money_move" } },
 ];

@@ -51,7 +51,7 @@ const STORE_TABLES = [
 const MONEY_TABLES = [
   "LedgerPeriod", "JournalEntry", "JournalLine", "PlayDayRun", "PlayDay", "PoolRun", "PoolShare", "Statement", "MoneyIn", "MoneyBack", "StudioLine",
   "MoneyDispute", "MonthCheck", "ShareAsk", "SharePart", "SplitVersion", "SplitShare", "PayoutWay", "PayoutPerson", "PayRun", "Payout", "PayoutCall",
-  "MoneyHold", "MoneyHoldPart",
+  "MoneyHold", "MoneyHoldPart", "MoneyHoldCover",
 ] as const;
 // The tables the seed writes, and the test-data mark each row carries.
 const TABLES = [
@@ -110,7 +110,7 @@ const snapshot = async (client = db) => {
     StaffMember: ["userId"], StaffTick: ["userId", "room"], StaffCodeApp: ["userId"], AiSpotCheck: ["aiCallId"],
     AiBudget: ["month"], BannedPhone: ["phoneHash"], PlayerStat: ["signalId", "userId"], PlayerEvent: ["signalId", "userId", "day"], GameStoreOff: ["gameId"], StaffSwitch: ["name"], StaffLookOver: ["recordId"], StaffPractice: ["userId", "caseRef"],
     LedgerPeriod: ["period"], PlayDayRun: ["day"], PoolRun: ["period"], SharePart: ["askId", "userId"], SplitShare: ["versionId", "userId"],
-    PayoutPerson: ["userId"], MoneyHoldPart: ["holdId", "userId"],
+    PayoutPerson: ["userId"], MoneyHoldPart: ["holdId", "userId"], MoneyHoldCover: ["holdId"],
   };
   for (const table of TABLES) {
     const key = (keys[table] ?? ["id"]).map(column => `"${column}"`).join(", ");
@@ -718,8 +718,8 @@ describe("the preview seed, on Postgres", () => {
   it("has one dispute to answer, one held part, one payout nobody can find and one ask about shares", async () => {
     expect((await db.query(`SELECT d.state::text, d.cents, d."feeCents", m."gameId", m."cents" AS paid FROM "MoneyDispute" d JOIN "MoneyIn" m ON m.id=d."moneyInId"`)).rows)
       .toEqual([{ state: "open", cents: 1999, feeCents: 1500, gameId: "seed-money-kite", paid: 1999 }]);
-    expect((await db.query(`SELECT h.state::text, h.period, h."gameId", h.cents, array_agg(p.cents ORDER BY p.cents) AS parts FROM "MoneyHold" h JOIN "MoneyHoldPart" p ON p."holdId"=h.id GROUP BY h.id`)).rows)
-      .toEqual([{ state: "held", period: "2026-09", gameId: "seed-money-comet", cents: 452, parts: [181, 271] }]);
+    expect((await db.query(`SELECT h.state::text, h.period, h."gameId", h.cents, c.cents AS covered, array_agg(p.cents ORDER BY p.cents) AS parts FROM "MoneyHold" h JOIN "MoneyHoldPart" p ON p."holdId"=h.id JOIN "MoneyHoldCover" c ON c."holdId"=h.id GROUP BY h.id, c.cents`)).rows)
+      .toEqual([{ state: "held", period: "2026-09", gameId: "seed-money-comet", cents: 452, covered: 452, parts: [181, 271] }]);
     expect((await db.query(`SELECT p.state::text, p."userId", p.cents, r.state::text AS run, r."startsOn"::text AS day, (SELECT array_agg(c.answer ORDER BY c.at) FROM "PayoutCall" c WHERE c."payoutId"=p.id) AS answers
       FROM "Payout" p JOIN "PayRun" r ON r.id=p."runId"`)).rows)
       .toEqual([{ state: "sending", userId: moneyId("kite"), cents: 4445, run: "approved", day: "2026-09-15", answers: ["asking", "seen"] }]);

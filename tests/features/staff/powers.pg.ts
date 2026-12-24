@@ -90,6 +90,7 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/staff/money-held": { jobs: ["owner", "lead", "checker", "money"] },
   "/staff/money-held/plays": { jobs: ["owner", "lead", "checker", "money"] },
   "/api/staff/money/holds": { jobs: ["owner", "lead", "checker", "money"], press: { studio: member, month: "2026-11", reason: "check", note: "Because.", owed: 0 } },
+  "/api/staff/money/plays": { jobs: ["owner", "lead", "checker", "money"], press: { studio: member, month: "2026-11", game: "any", account: "any", why: "money" } },
   "/api/staff/money/holds/[hold=id]": { params: held, jobs: ["owner", "lead", "money"], tick: "money", press: { end: "pay", why: "Because.", code: "123456", alone: false } },
   "/staff/owner": owner,
   "/api/staff/owner/away": { ...owner, press: { do: "away", from: "2030-01-01", until: "2030-01-08", cover: "job-lead" } },

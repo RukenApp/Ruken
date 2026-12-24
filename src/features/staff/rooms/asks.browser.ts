@@ -50,10 +50,21 @@ export interface GiveBackAsk extends Waiting { kind: "money_give_back"; dispute:
 export interface FixAsk extends Waiting { kind: "money_fix"; cents: number; fix: FixSeen }
 /** A payday, by the first day any of it is sent: how many people get how much. The yes sends these back, with the hash of the list. */
 export interface PaydayAsk extends Waiting { kind: "money_payday"; day: string; n: number; cents: number; hash: string }
-/** Held money to pay after all, or to give to the makers' pool, by the hold's id. The name in `about` is its game's, or its studio's when all of a month is held. `says` is the reason they read, and null once it isn't held. `note` is what whoever held it wrote for staff. */
-export interface HoldAsk extends Waiting { kind: "money_hold_paid" | "money_hold_fake"; hold: string; cents: number; says: HoldReason | null; note: string | null; accounts: HeldAccount[] }
-/** An account a hold was for, without its name: when it was made, and what it brought. */
-export interface HeldAccount { made: string; cents: number }
+/** Held money to pay after all, or to give to the makers' pool, by the hold's id. The name in `about` is its game's, or its studio's when all of a month is held. `held` is null once it isn't held any more. */
+export interface HoldAsk extends Waiting { kind: "money_hold_paid" | "money_hold_fake"; hold: string; cents: number; held: { studio: string | null; /** As 2027-03. */ month: string; /** Where the plays behind it are, for someone who may open those. */ plays: string | null } & HeldBehind | null }
+/** What both the hold and the ask to end it say of the money. */
+export interface HeldBehind {
+  /** What of it is of someone who closed their account. Paying the rest leaves this held. */
+  stays: number;
+  /** The reason that everyone it is taken from reads, and what whoever held it wrote for staff. */
+  says: HoldReason; note: string | null;
+  /** The accounts it was for, the most first. None when it is a whole share. */
+  accounts: HeldAccount[];
+  /** Some of it is the reader's own and somebody else can look, so `note` and `accounts` are left out. */
+  own: boolean;
+}
+/** An account a hold was for, without its name: when it was made, how long it played and what it brought. */
+export interface HeldAccount { made: string; seconds: number; cents: number }
 /** What Coinflow can have written about a payout nobody can explain. */
 export type CoinflowSays = "arrived" | "not_sent" | "came_back";
 /** What Coinflow wrote about a payout, by the payout's id, with Coinflow's own number for it. The name in `about` is whose pay it is. */
