@@ -20,6 +20,6 @@
 <Story asChild name="no stats or events yet"><KitPage {...game} kit={{ ...kit, signals: [], codes: {} }} shows="events" /></Story>
 <Story asChild name="adding a stat or event"><KitPage {...game} {kit} shows="events" ask="add" /></Story>
 <Story asChild name="stopping one"><KitPage {...game} {kit} shows="events" ask="stop" /></Story>
-<Story asChild name="20 stats and events, long"><KitPage {...game} kit={{ ...kit, signals: Array.from({ length: 20 }, (_, i) => ({ ...boss, id: "one" + i, code: long.slice(0, 37) + "-" + (i + 10), name: "Finished the seventeenth level all alone", stopped: i % 4 === 3 })) }} shows="events" /></Story>
+<Story asChild name="long, 20 stats and events"><KitPage {...game} kit={{ ...kit, signals: Array.from({ length: 20 }, (_, i) => ({ ...boss, id: "one" + i, code: long.slice(0, 37) + "-" + (i + 10), name: "Finished the seventeenth level all alone", stopped: i % 4 === 3 })) }} shows="events" /></Story>
 <Story asChild name="guide for pause and sound"><KitPage {...game} {kit} shows="pause" /></Story>
 <Story asChild name="failed"><KitPage {...game} kit={null} /></Story>

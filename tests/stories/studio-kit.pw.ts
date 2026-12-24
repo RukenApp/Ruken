@@ -145,7 +145,7 @@ test("stops one only on a second press that says what happens to its numbers, an
 });
 
 test("offers no more than 20, and one that is stopped can still start again", async ({ page }) => {
-  await open(page, "20 stats and events, long");
+  await open(page, "long, 20 stats and events");
   await expect(page.locator("[data-full]")).toHaveText("A game can have 20 stats and events, with the ones you stopped.");
   await expect(button(page, "Add one")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Start it again/ })).toHaveCount(5);
