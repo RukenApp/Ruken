@@ -253,11 +253,11 @@ it("tells its maker in their Studio inbox, once for each answer, with why it cam
   const news = async (...names: string[]) => (await forMaker(maker, { clock })).notices.flatMap(one => one.kind === "listing" && names.includes(one.name) ? [one] : []);
   await decide(hats.id, no(["not_as_said", "something_else"], "  The hats are blue. "));
   await decide(cloud.id, no(["not_this_game"]));
-  const told = { id: expect.any(String), at: at.toISOString(), kind: "listing", fresh: true, game: "Test Frog Hop", slug: "test-store-frog", extra: null, accepted: false };
+  const told = { id: expect.any(String), at: at.toISOString(), kind: "listing", fresh: true, game: "Test Frog Hop", slug: "test-store-frog", accepted: false };
   // Nothing here says who answered.
-  const back = { ...told, extra: hats.id, name: "Cloud hats", why: "What players get isn't what you wrote. Change the words or your game. The hats are blue." };
+  const back = { ...told, opens: "store/" + hats.id, name: "Cloud hats", why: "What players get isn't what you wrote. Change the words or your game. The hats are blue." };
   expect(await news("Cloud hats")).toEqual([back] as never);
-  expect(await news("High cloud")).toEqual([{ ...told, name: "High cloud", why: "This isn't about Test Frog Hop. Say what it is in your game." }] as never);
+  expect(await news("High cloud")).toEqual([{ ...told, opens: "achievements/" + cloud.id, name: "High cloud", why: "This isn't about Test Frog Hop. Say what it is in your game." }] as never);
 
   // Sent again as it is. An answer that is refused says nothing, and one that is kept says so once.
   await makingExtras(files, await own(), clock).send({ id: hats.id });
@@ -268,7 +268,7 @@ it("tells its maker in their Studio inbox, once for each answer, with why it cam
   expect(await studioInboxCount(maker, clock)).toBe(before + 3);
   // One its maker deletes has only its code left.
   await makingAchievements(await own(), { clock }).remove({ id: cloud.id });
-  expect(await news("High cloud", cloud.code)).toMatchObject([{ name: cloud.code }]);
+  expect(await news("High cloud", cloud.code)).toMatchObject([{ name: cloud.code, opens: null }]);
 
   expect((await forMaker(maker, { clock, show: "needs" })).notices).toEqual([]);
   expect((await forMaker(staff, { clock })).notices).toEqual([]);
@@ -287,11 +287,11 @@ it("tells a maker every answer, and never gives a deleted one the name of anothe
   const first = await extra({ name: "Rude pond" });
   for (const [id, version] of [[change.id, 2], [other.id, 1], [first.id, 1]] as const) await decide(id, no(["rude"], undefined, version));
   expect(await names()).toEqual(expect.arrayContaining(["Rude cave", "Rude climb", "Rude pond"]));
-  // A change opens the extra it is to, and a new one opens itself, as long as it is there.
-  const opens = async () => (await forMaker(maker, { clock })).notices.flatMap(one => one.kind === "listing" && ["Rude cave", "Rude climb", "Rude pond", code].includes(one.name) ? [one.extra] : []);
-  expect((await opens()).sort()).toEqual([extraId, first.id, null].sort());
+  // A change opens the one it is to, and a new one opens itself, as long as it is there.
+  const opens = async () => (await forMaker(maker, { clock })).notices.flatMap(one => one.kind === "listing" && ["Rude cave", "Rude climb", "Rude pond", code].includes(one.name) ? [one.opens] : []);
+  expect((await opens()).sort()).toEqual(["store/" + extraId, "store/" + first.id, "achievements/" + out.id].sort());
   await db.extraDraft.deleteMany({ where: { id: { in: [change.id, first.id] } } });
-  expect(await opens()).toEqual([null]);
+  expect(await opens()).toEqual(["achievements/" + out.id]);
   await db.achievementDraft.delete({ where: { id: other.id } });
   await decide((await extra({ code: first.code, name: "Kind pond" })).id, yes());
   const now = await names();

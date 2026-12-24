@@ -113,6 +113,7 @@ function achievementStore(tx: Prisma.TransactionClient, gameId: string) {
     async inUse() {
       return await tx.gameAchievement.count({ where: { gameId, retired: false } }) + await tx.achievementDraft.count({ where: { gameId, achievementId: null } });
     },
+    gameIsOff: async () => await tx.game.count({ where: { id: gameId, state: "taken_off" } }) > 0,
     canPlay: () => hasPlayable(tx, gameId),
     async addDraft(data: Partial<AchievementAnswers> & Pick<AchievementAnswers, "code" | "title"> & { achievementId?: string }) {
       return (await tx.achievementDraft.create({ data: { ...data, gameId }, select: { id: true } })).id;

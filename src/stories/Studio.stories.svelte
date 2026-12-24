@@ -22,8 +22,8 @@
     .map((kind, i) => ({ id: kind, kind, at: new Date(+date - (i + 1) * 5_000_000).toISOString(), fresh: i < 2 }));
   const checked = { kind: "listing" as const, at: notices[0]!.at, fresh: true, game: game.name, slug: game.slug };
   const listings = [
-    { ...checked, id: "passed", name: "Moss Pass", extra: "a".repeat(24), accepted: true, why: null },
-    { ...checked, id: "back", name: "Dry feet", extra: null, accepted: false, fresh: false,
+    { ...checked, id: "passed", name: "Moss Pass", opens: "store/" + "a".repeat(24), accepted: true, why: null },
+    { ...checked, id: "back", name: "Dry feet", opens: "achievements/" + "b".repeat(24), accepted: false, fresh: false,
       why: "Your words don't say how to earn it. Say what a player has to do. Say which level it is in." },
   ];
   const socialPost = { id: "abc", name: "Sam", madeAt: date, changedAt: date, hidden: false, mine: false };
@@ -81,7 +81,7 @@
 <Story asChild name="down can ask"><GameHome game={{ ...game, state: "taken_down" }} reason="It copies another game's art." look="open" /></Story>
 <Story asChild name="down kept"><GameHome game={{ ...game, state: "taken_down" }} reason="It copies another game's art." look="kept" /></Story>
 <Story asChild name="golive"><AcceptedScreen {game} count={8} sample /></Story>
-<Story asChild name="live"><GameHome {game} store={{ selling: 3, waiting: 1, closed: null }} /></Story>
+<Story asChild name="live"><GameHome {game} store={{ selling: 3, waiting: 1, closed: null }} awards={{ live: 12, waiting: 2 }} /></Story>
 <Story asChild name="r-page"><GamePageRoom game={{ ...game, parts: ["about"] }} {answers} posts={[post]} /></Story>
 <Story asChild name="r-post"><UpdatePost {game} studio={maker.name} post={null} pictures={[]} /></Story>
 <Story asChild name="r-post telling followers"><UpdatePost {game} studio={maker.name} {post} pictures={[{ key: "moss", src: wide }, { key: "hill", src: upright }]} /></Story>

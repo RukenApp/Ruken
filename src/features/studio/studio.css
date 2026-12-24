@@ -52,7 +52,7 @@
 .studio.social .button.quiet { background: var(--felt); }
 .studio.social .button { white-space: normal; max-width: 100%; }
 .studio.social .split { justify-content: start; }
-/* The last row of an extra's question. On a phone it stays at the foot of the screen, with what is wrong above the buttons. */
+/* The last row of a question about an extra or an achievement. On a phone it stays at the foot of the screen, with what is wrong above the buttons. */
 .studio > .foot > [role="alert"] { flex: 1 0 100%; }
 @media (max-width: 37.5rem) and (orientation: portrait), (max-height: 31.25rem) and (orientation: landscape) {
   .studio:has(> .foot) { display: flex; flex-direction: column; min-height: calc(100dvh - var(--top-row-height)); margin-bottom: calc(-1 * var(--menu-clear, 0rem)); padding-bottom: 0; }
