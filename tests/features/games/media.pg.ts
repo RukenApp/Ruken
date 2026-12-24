@@ -38,7 +38,7 @@ video.writeUInt32BE(15000, video.indexOf("mvhd") + 20);
 const picture = Buffer.from(pngFile({ width: 640, height: 768 }));
 const files = new MemoryFileStore();
 const tasks: (() => Promise<void>)[] = [];
-const root = { files, encoder: null, auth: { production: false, secret: "", baseURL: "" },
+const root = { files, looks: { postLockSince: null }, encoder: null, auth: { production: false, secret: "", baseURL: "" },
   runInBackground: (task: () => Promise<void>) => tasks.push(task) };
 
 it("allocates distinct positions under contention and serves the fake ladder after the upload returns", async () => {

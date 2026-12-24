@@ -174,7 +174,7 @@
     if (!scrolls || !box) return;
     // While saving, controls inside an inert group cannot take focus to scroll the card.
     const look = () => {
-      reads = box.scrollHeight > box.clientHeight + 1 && [...box.querySelectorAll(CONTROLS)].every(one => one.matches("textarea") || one.closest("[inert]"));
+      reads = box.scrollHeight > box.clientHeight + 1 && [...box.querySelectorAll(CONTROLS)].every(one => one.matches("textarea, :disabled") || one.closest("[inert]"));
     };
     const sizes = new ResizeObserver(look);
     const watch = () => {

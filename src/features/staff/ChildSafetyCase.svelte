@@ -9,6 +9,7 @@
   import FieldError from "../../lib/ui/FieldError.svelte";
   import TextField from "../../lib/ui/TextField.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
+  import { playClip } from "../../lib/machines/player.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickCreatorDeskWords } from "../../lib/words/creatordesk/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
@@ -139,6 +140,12 @@
     await tick();
     giveFocus(problem ? opener : outcome ?? opener);
   }
+  /** The browser's own buttons on a clip don't hear a gamepad, whose press comes as a click that no person's pointer made. */
+  function pressedByPad({ isTrusted, currentTarget: clip }: MouseEvent & { currentTarget: HTMLVideoElement }) {
+    if (isTrusted) return;
+    if (clip.paused) void playClip(clip, () => clip.isConnected, () => {}).catch(() => {});
+    else clip.pause();
+  }
 </script>
 
 <!-- A browser can keep a left page to show again on Back, so it is left with no picture and no words on it. -->
@@ -165,7 +172,7 @@
       {#if pictures.length || wrote !== undefined}
         {#if pictures.length && isClip && !isStills}
           <!-- svelte-ignore a11y_media_has_caption -->
-          <video src={pictures[0]} aria-label={w.picture} controls playsinline onloadeddata={() => seen = true} onerror={() => { hide(); showProblem = words.childSafety.ofClip.cantPlay; }}></video>
+          <video src={pictures[0]} aria-label={w.picture} controls tabindex="0" playsinline onclick={pressedByPad} onloadeddata={() => seen = true} onerror={() => { hide(); showProblem = words.childSafety.ofClip.cantPlay; }}></video>
         {:else}{#each pictures as src, i (i)}<img {src} alt={isStills ? words.childSafety.ofStills.still(i + 1) : w.picture} draggable="false" />{/each}{/if}
         {#if wrote !== undefined}<p class="wrote" dir="auto">{wrote}</p>{/if}
         <Button wide variant="quiet" onclick={hide}>{w.hide}</Button>

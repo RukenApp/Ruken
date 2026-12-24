@@ -36,7 +36,7 @@ const seeded = (name: string) => ({ bytes: new Uint8Array(readFileSync(`tests/su
 const fine: Finding = { verdict: "fine", sure: 97, saw: "" };
 const kinds = ["photo", "banner"] as const;
 /** How a browser keeps one that is up. */
-const KEPT = "public, max-age=3600, stale-while-revalidate=86400";
+const KEPT = "public, max-age=31536000, immutable";
 type Kind = typeof kinds[number];
 
 function it(title: string, body: () => Promise<void>) {
@@ -57,7 +57,7 @@ async function up(kind: Kind) {
 }
 async function serve(key: string, userId: string | null, method = GET, headers: Record<string, string> = {}) {
   const answer = await method({ request: new Request("https://example.test/media/" + key, { headers, method: method === HEAD ? "HEAD" : "GET" }),
-    params: { key }, locals: { viewer: userId ? { userId, isStaff: userId === "checker" } : null, root: { files } } } as never);
+    params: { key }, locals: { viewer: userId ? { userId, isStaff: userId === "checker" } : null, root: { files, looks: { postLockSince: null } } } } as never);
   return [answer.status, answer.headers.get("cache-control"), answer.headers.get("vary")];
 }
 

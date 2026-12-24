@@ -119,6 +119,7 @@ beforeEach(async () => {
   await db.game.update({ where: { id: "moonhop" }, data: { state: "live", livePullId: "firstpull", releasedAt: at } });
   for (const key of [CLIP, WAITS]) for (const name of [key, ...sizesOf(key)]) await files.put(name, plain);
   for (const key of [PICTURE, BANNER, NEWS]) await files.put(key, plain);
+  // The hourly job has been running.
   await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => { await clearCases(files); return new Response(); } });
 });
 
@@ -148,6 +149,22 @@ it("serves no size of a clip from the moment it is locked, while the file is sti
   for (const one of [CLIP, ...sizesOf(CLIP)]) expect(await serves(one), one).toEqual([404]);
   // The other clip of the game plays on.
   for (const one of sizesOf(WAITS)) expect(await serves(one), one).toEqual([200]);
+});
+
+it("deletes the sizes of a clip that our AI locked before the file moves, also while no lock of a person's is open and the store fails", async () => {
+  postLockSince = null;
+  const locked = await lockGameFile(CLIP, { aiCallId: null }, "child_safety");
+  if (locked.result !== "done") throw new Error("The clip isn't locked");
+  const { put } = files;
+  files.put = () => Promise.reject(new Error("The store is down"));
+  await settleCases(files, locked.caseId);
+  files.put = put;
+  // The only copy of the file stays where it is until it can move, and no address serves it.
+  expect([stored(CLIP), (await caseOf(CLIP)).settledAt]).toEqual([[CLIP], null]);
+  for (const one of [CLIP, ...sizesOf(CLIP)]) expect(await serves(one), one).toEqual([404]);
+  for (const one of sizesOf(WAITS)) expect(await serves(one), one).toEqual([200]);
+  await settleCases(files, locked.caseId);
+  expect([stored(CLIP), files.keys().includes((await caseOf(CLIP)).lockedKey)]).toEqual([[], true]);
 });
 
 /** The maker throws the game away, on Ruken or with a tool of their own. */

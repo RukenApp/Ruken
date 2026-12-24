@@ -85,7 +85,7 @@ test("a maker with nothing yet sees no money, and can add a bank or share alread
     await waitForState(pageRoot(page), "ready");
     await expect(money(page)).toContainText("When members buy your extras or play your games, the money shows up here.");
     await expect(page.locator("[data-shares]")).toHaveAttribute("data-shares", "alone");
-    await expect(money(page).locator("button")).toHaveText(["Add a bank", "Share the money"]);
+    await expect(money(page).locator("button")).toHaveText(["Add a bank", "Share the money", "Your link"]);
     await expect(money(page).locator("input, form")).toHaveCount(0);
     await checkPage(page);
   } finally {

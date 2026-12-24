@@ -11,7 +11,7 @@ async function open(page: Page, name: string, width = 360, height = 640) {
   await page.goto(storyPath(story.id));
   await storyHasSettled(page);
 }
-const NAMES = ["sign_ups", "buying", "new_games", "ai_game_check", "ai_send_back", "ai_auto_hide"];
+const NAMES = ["sign_ups", "buying", "payouts", "new_games", "ai_game_check", "ai_send_back", "ai_auto_hide"];
 const off = { at: "2026-12-17T16:10:00Z", by: "Theo", why: "Too much at once" }, own = { id: "ask", kind: "sign_ups", about: { id: "", name: null }, by: "Theo", mine: true, why: "It is quiet again.", at: off.at, seat: "own" };
 const services = { site: "working", database: "working", decisions: "resting", writer: "resting", pictures: "unchecked", links: "rules", looks: "unchecked" };
 /** The switches for new posts, for the owner, with nothing left to wait for but the first of them. */

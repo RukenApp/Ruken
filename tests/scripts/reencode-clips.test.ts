@@ -154,7 +154,7 @@ it("plans, encodes both shapes once, probes and serves the ladder, then deletes 
     if (request.headers.get("range") === "bytes=0-1") ranges.push(key);
     // No clip here was ever locked.
     return databasePerRequest(() => ({ childSafetyCase: { findMany: async () => [] } }) as never, () => {})({ event: {} as never,
-      resolve: async () => GET({ request, params: { key }, locals: { root: { files } } } as never) });
+      resolve: async () => GET({ request, params: { key }, locals: { root: { files, looks: { postLockSince: null } } } } as never) });
   }) as unknown as typeof fetch;
   const job = (...steps: string[]) => run([...steps, ...args], local, { connect, encode, http });
   try {

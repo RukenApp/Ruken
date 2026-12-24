@@ -49,7 +49,7 @@ const drafts = (owner: MakerGame) => database.prisma.extraDraft.findMany({ where
 const photo = pngFile({ before: [chunk("tEXt", PLACE)] });
 const upload = (bytes: Uint8Array = photo) => new Request("https://ruken.test", { method: "PUT", body: bytes as BodyInit, headers: { "content-length": String(bytes.length) } });
 const load = (address: string, viewer: { userId: string; isStaff: boolean } | null) =>
-  media({ request: new Request("https://ruken.test" + address), params: { key: address.slice("/media/".length) }, locals: { viewer, root: { files } } } as never);
+  media({ request: new Request("https://ruken.test" + address), params: { key: address.slice("/media/".length) }, locals: { viewer, root: { files, looks: { postLockSince: null } } } } as never);
 const keyOf = (address: string | null) => address!.slice("/media/".length);
 const stored = ({ publicId }: MakerGame) => files.list(`pictures/${publicId}/`);
 

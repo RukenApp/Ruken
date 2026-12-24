@@ -97,18 +97,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # WebKit is slower, so it is cut finer: on a slow machine one of six pieces met the 30 minutes.
+        # WebKit hit the 30-minute timeout with 8 shards, so split it into 12.
         engine: [chromium, webkit]
-        piece: [1/6, 2/6, 3/6, 4/6, 5/6, 6/6, 1/8, 2/8, 3/8, 4/8, 5/8, 6/8, 7/8, 8/8]
+        piece: [1/6, 2/6, 3/6, 4/6, 5/6, 6/6, 1/12, 2/12, 3/12, 4/12, 5/12, 6/12, 7/12, 8/12, 9/12, 10/12, 11/12, 12/12]
         exclude:
-          - { engine: chromium, piece: 1/8 }
-          - { engine: chromium, piece: 2/8 }
-          - { engine: chromium, piece: 3/8 }
-          - { engine: chromium, piece: 4/8 }
-          - { engine: chromium, piece: 5/8 }
-          - { engine: chromium, piece: 6/8 }
-          - { engine: chromium, piece: 7/8 }
-          - { engine: chromium, piece: 8/8 }
+          - { engine: chromium, piece: 1/12 }
+          - { engine: chromium, piece: 2/12 }
+          - { engine: chromium, piece: 3/12 }
+          - { engine: chromium, piece: 4/12 }
+          - { engine: chromium, piece: 5/12 }
+          - { engine: chromium, piece: 6/12 }
+          - { engine: chromium, piece: 7/12 }
+          - { engine: chromium, piece: 8/12 }
+          - { engine: chromium, piece: 9/12 }
+          - { engine: chromium, piece: 10/12 }
+          - { engine: chromium, piece: 11/12 }
+          - { engine: chromium, piece: 12/12 }
           - { engine: webkit, piece: 1/6 }
           - { engine: webkit, piece: 2/6 }
           - { engine: webkit, piece: 3/6 }
