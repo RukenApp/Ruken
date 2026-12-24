@@ -8,7 +8,8 @@ const pendingMinutes = PENDING_MS / 60000;
 // line goes. tests/features/pages/legal-words.test.ts holds the two together. What a mark waits for:
 // - AI checks: Units A to D and H of the AI moderation spec, and its switch. Names and links are Unit F, pictures G, clips J1 and J2,
 //   questions to a maker I, hiding posts E, someone in danger M.
-// - store: Slice 9's spec, decision 27. COVERED_SINCE is set in the same commit. Deleting what games told us is its Unit N3.
+// - store: Slice 9's spec, decision 27. COVERED_SINCE is set in the same commit. Deleting what games told us is its Unit N3. If the
+//   owner agrees, that commit also asks people with an older yes to "Shows what people like" once more. An older no stays a no.
 // - deleting an account, leftovers: the purge that also clears a live game's waiting version.
 export const words = {
   locale: "en",

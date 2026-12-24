@@ -9,7 +9,7 @@ Written on 2026-12-23. Every change that was waiting for you is here, once. Noth
 | | Question | My advice |
 |---|---|---|
 | 1 | Are the words below right? | Say yes, or which number to change |
-| 2 | Some people already said yes to "Shows what people like". That yes was about screens, not games. Ask them once more? | Yes. The cookie card opens for them one more time |
+| 2 | Some people already said yes to "Shows what people like". That yes was about screens, not games. Ask them once more when these words change? | Yes. The cookie card opens for them one more time. Someone who said no isn't asked: a no stays a no. If we don't ask, the switch looks on for people with an older yes, but we keep nothing from their games |
 | 3 | Where Ruken isn't open yet, people can leave a phone number, so we can text them when it opens. Nothing deletes that number today, not even deleting an account. Delete it with the account, and after that one text? | Yes to both. The list doesn't say whose number it is, so deleting an account can only clear the same number as the account's. The rest go after the text, which isn't built yet |
 | 4 | After a wrong password we keep a scrambled copy of that phone number. The right password clears it. Nothing else does, not even deleting the account. Clear it after a day? | Yes |
 | 5 | A lawyer hasn't read any of this. Have one read it before the public launch? | Yes. Ask first about teens and the AI, and about Quebec |
@@ -92,7 +92,11 @@ New on Privacy:
 - "A game can ask which of its own extras you have. It never gets your name or your account."
 - "Your choice is for the browser you're using. If you turn "Shows what people like" off, we stop there at once. If you're signed in, we also delete everything games told us this way about your account."
 
-Cookies says the same about the browser and the deleting.
+New on Cookies: "Turning off "Shows what people like" while you're signed in also deletes what games told us happened while you played."
+
+**Only when signed in.** What games tell us this way is kept with an account. Someone who is signed out and turns the switch off stops it in that browser, and nothing is deleted.
+
+**Who is asked again:** people with an older yes, once, if you say yes to question 2. An older no stays a no.
 
 **Why:** What happens in a game is kept with the account, so "never who you are" would stop being true.
 
