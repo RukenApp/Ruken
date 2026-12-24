@@ -9,7 +9,7 @@ type Tx = Prisma.TransactionClient;
 /** Whether Ruken has buying turned off now. With a transaction, it is read in there. */
 export type Paused = (tx?: Tx) => Promise<boolean>;
 
-/** A game with every extra a person at Ruken accepted for it. `owned`, `paying` and `pressed` are about the one person asking. */
+/** A game with every extra a person at Ruken accepted for it. `owned`, `paying` and `pressedAt` are about the one person asking. */
 export interface Shelf extends PlayGame {
   /** Ruken has this game's store turned off. */
   storeOff: boolean;
@@ -32,7 +32,7 @@ async function shelf(db: Tx, which: Prisma.Sql, userId: string | null): Promise<
           'owned', EXISTS (SELECT 1 FROM "ExtraPurchase" p WHERE p."extraId" = e.id AND p."userId" = ${userId}),
           'paying', (SELECT json_build_object('version', c."extraVersion", 'priceCents', c."priceCents") FROM "ExtraCheckout" c
             WHERE c."extraId" = e.id AND c."userId" = ${userId} AND c.state = 'paying'),
-          'pressed', EXISTS (SELECT 1 FROM "ExtraCheckout" c
+          'pressedAt', (SELECT c."openedAt" FROM "ExtraCheckout" c
             WHERE c."extraId" = e.id AND c."userId" = ${userId} AND c.state = 'open' AND c."extraVersion" = e.version))
           ORDER BY e.position, e.id)
         FROM "GameExtra" e WHERE e."gameId" = g.id), '[]') AS extras
@@ -82,6 +82,8 @@ export const owns = async (tx: Tx, userId: string, extraId: string) => await tx.
 /** The one purchase this person has started of this extra. The database allows no second. */
 export const startedCheckout = (tx: Tx, userId: string, extraId: string) =>
   tx.extraCheckout.findFirst({ where: { userId, extraId, state: { in: ["open", "paying"] } } });
+/** Pay was pressed again for a purchase that was started before. `openedAt` is the last press, so the store knows how fresh it is. */
+export const pressAgain = (tx: Tx, id: string, openedAt: Date) => tx.extraCheckout.update({ where: { id }, data: { openedAt } });
 export const checkoutOf = (tx: Tx, id: string) => tx.extraCheckout.findUnique({ where: { id } });
 export const checkoutOfSession = (tx: Tx, providerSessionId: string) =>
   tx.extraCheckout.findUnique({ where: { providerSessionId }, include: { extra: { select: { gameId: true } } } });

@@ -7,7 +7,7 @@ import { keepPaymentEvent, takePaymentEvent } from "../membership/membership.ts"
 import type { Bought, BuyAsk, PaidEvent, StorePayments } from "./ports.ts";
 import {
   addSale, buyLimiter, checkoutOf, checkoutOfSession, closeCheckout, dropCheckout, holdBuyer, holdMaker, holdPayer, inOneGo, openCheckout, owns,
-  reopenCheckout, saleBefore, saveSession, shelfWith, startCheckout, startedCheckout, type Paused, type Shelf,
+  pressAgain, reopenCheckout, saleBefore, saveSession, shelfWith, startCheckout, startedCheckout, type Paused, type Shelf,
 } from "./repository.ts";
 import type { Extra } from "./rows.ts";
 import { buyStep, onSale } from "./shop.ts";
@@ -61,11 +61,11 @@ export async function buy(viewer: Viewer, extraId: string, ask: BuyAsk, { paymen
     if (await owns(tx, userId, extraId)) return say("yours");
     const started = await startedCheckout(tx, userId, extraId);
     // A payment that was started is finished first, whatever has changed since. The card must have shown its price.
-    if (started?.state === "paying") return started.extraVersion === ask.version ? { go: started } : { say: unsure(started) };
+    if (started?.state === "paying") return started.extraVersion === ask.version ? { go: await pressAgain(tx, started.id, now()) } : { say: unsure(started) };
     const extra = today(await shelfWith(tx, extraId, userId), extraId, viewer, now());
     if (typeof extra === "string") return say(extra);
     if (extra.version !== ask.version) return changed(extra);
-    if (started?.extraVersion === ask.version) return { go: started };
+    if (started?.extraVersion === ask.version) return { go: await pressAgain(tx, started.id, now()) };
     if (started) await closeCheckout(tx, started.id);
     return { go: await openCheckout(tx, extra, userId, provider, now()) };
   });

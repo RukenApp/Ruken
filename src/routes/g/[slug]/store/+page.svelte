@@ -16,7 +16,8 @@
   // The address says which extra is being bought, so a reload, a sign-in and a shared link all open the same card.
   const code = $derived((page.shallow?.url ?? page.url).searchParams.get("buy"));
   const extra = $derived(code ? [data.store.pass, ...data.store.extras].find(row => row?.code === code) : undefined);
-  const buying = $derived(!!code && (extra ? extra.state === "buy" || extra.owned : data.store.state === "ready"));
+  // A store that didn't load may still sell it, so the card stays and offers to try again.
+  const buying = $derived(!!code && (extra ? extra.state === "buy" || extra.owned : data.store.state === "ready" || data.store.state === "failed"));
   let flow = $derived(buying ? loadBuyFlow() : undefined);
 
   async function close() {
@@ -40,7 +41,7 @@
       {#if flow}
         {#key code}
           {#await flow then BuyFlow}
-            <BuyFlow {extra} step={data.store.step} game={data.game} result={data.result} refresh={invalidateAll} onclose={close}
+            <BuyFlow {extra} failed={data.store.state === "failed"} step={data.store.step} game={data.game} result={data.result} refresh={invalidateAll} onclose={close}
               onplay={() => goto(resolve("/play/[slug]", { slug: params.slug }))} />
           {:catch}
             <Card open title={words.buy.loadFailed} onclose={close}>
