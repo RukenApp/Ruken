@@ -1,4 +1,4 @@
-import type { MoneyWords } from "../../../lib/words/money/index.ts";
+import type { MoneyPageWords } from "../../../lib/words/moneypages/index.ts";
 
 // The page behind the fakes' bank form and tax form: what the company would ask, and what it would then say. It opens in the frame
 // where the real form goes, so it has a look of its own and none of ours.
@@ -13,7 +13,7 @@ const safe = (text: string) => text.replace(/[&<>"]/g, sign => attributes[sign]!
 const picker = <T extends string>(name: string, label: string, choices: readonly T[], said: Record<T, string>) =>
   `<p><label>${safe(label)}<br><select name="${name}">${choices.map(one => `<option value="${one}">${safe(said[one])}</option>`).join("")}</select></label></p>`;
 
-export function testFormPage({ locale, testForm: w }: MoneyWords, kind: TestForm, wrong = false) {
+export function testFormPage({ locale, testForm: w }: MoneyPageWords, kind: TestForm, wrong = false) {
   const press = (name: string, label: string) => `<p><button name="press" value="${name}">${safe(label)}</button></p>`;
   const fields = kind === "tax" ? picker("tax", w.tax, TAXES, w.taxes) + press("send", w.send)
     : `<p><label>${safe(w.end)}<br><input name="end" inputmode="numeric" autocomplete="off" maxlength="4"></label></p>

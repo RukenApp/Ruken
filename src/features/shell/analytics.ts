@@ -1,9 +1,9 @@
 // Analytics (spec slice 1, criterion 9; owner cards 2026-12-04 22:23 and 22:24 UTC): PostHog's EU cloud, started only
 // after "Shows what people like" is on. The six events are one typed list here; slice 1 sends none, because no
 // feature that makes them exists yet. PostHog comes in by a dynamic import, so it is never in the first load.
+import type { CaptureResult, PostHogConfig } from "posthog-js";
 import { session } from "./analytics-storage.ts";
 export { forgetAnalytics, isPostHogName } from "./analytics-storage.ts";
-import type { CaptureResult, PostHogConfig } from "posthog-js";
 
 /** The owner's six events, in the funnel's order (clip, Play, played). */
 export const ANALYTICS_EVENTS = ["clip viewed", "Play tapped", "play started", "signed up", "followed", "sent"] as const;

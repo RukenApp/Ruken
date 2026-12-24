@@ -3,11 +3,11 @@ import { toMonth } from "../../../src/features/money/calendar.ts";
 import type { MoneyNews } from "../../../src/features/money/news.ts";
 import { moneyNotice, shownUnder } from "../../../src/features/studio/money/notices.ts";
 import { moneyFormat } from "../../../src/features/studio/money/written.ts";
-import { pickMoneyWords } from "../../../src/lib/words/money/index.ts";
+import { pickMoneyPageWords } from "../../../src/lib/words/moneypages/index.ts";
 
 // What the Studio inbox says about money: each row's words, where it leads, and which ones wait for the reader.
 
-const w = pickMoneyWords(), f = moneyFormat("en"), at = new Date("2026-11-10T18:00:00Z"), NOVEMBER = toMonth("2026-11"), row = { id: "one", at, fresh: false };
+const w = pickMoneyPageWords(), f = moneyFormat("en"), at = new Date("2026-11-10T18:00:00Z"), NOVEMBER = toMonth("2026-11"), row = { id: "one", at, fresh: false };
 const written = (one: MoneyNews) => { const { title, line, needs, href } = moneyNotice(one, w, f); return [title, line, needs, href]; };
 
 it("says each thing in its own words, and leads to where it is", () => {

@@ -1,4 +1,5 @@
 import type { MoneyWords } from "../../../lib/words/money/index.ts";
+import type { MoneyPageWords } from "../../../lib/words/moneypages/index.ts";
 import type { LineQuestion, MoneyPage, SharesOnMoney, SharesWaiting, StatementPage } from "../../money/money.browser.ts";
 import {
   lineTitle, moneyLede, moneyNotes, nothingYet, ownPart, partGoes, payCard, sharesStand, shareWaits, statementLede, statementSays, wayIn, type MoneyFormat,
@@ -55,7 +56,7 @@ export function statementTold(page: StatementPage, w: MoneyWords, f: MoneyFormat
 }
 
 /** Who shares each studio's money, why anyone's share waits, and every ask that names the reader. No amount. */
-export function sharesTold({ asks, studios }: SharesWaiting, w: MoneyWords, f: MoneyFormat) {
+export function sharesTold({ asks, studios }: SharesWaiting, w: MoneyPageWords, f: MoneyFormat) {
   const { shares, statement: { left }, answer } = w;
   return {
     asks: asks.map(ask => askSays(ask, w)),

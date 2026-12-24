@@ -6,6 +6,7 @@
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickStoreWords } from "../../lib/words/store/index.ts";
   import { settingsScreen } from "../../features/accounts/accounts.browser.ts";
+  import { loadLastPayLines } from "../../features/money/money.browser.ts";
   import type { PageProps } from "./$types";
   let { data }: PageProps = $props();
   let fromPeople = $state(false);
@@ -15,7 +16,6 @@
   const video = $derived(pickPeopleWords(data.languages).video);
   const membership = $derived(pickStoreWords(data.languages).membership);
   const known = $derived(data.lastPay);
-  const loadMoney = () => import("../../features/money/money.browser.ts");
   function visit(path: string) {
     // Keep a storage-disabled visit alive between the choice, Settings and playback.
     if (path === "/settings/video") void goto(resolve("/settings/[section]", { section: "video" }));
@@ -27,8 +27,8 @@
   }
 </script>
 
-{#await Promise.all([settingsScreen(), known ? loadMoney() : null]) then [screen, money]}
-  {#snippet lastPay(day: string)}{#if known && money}<money.LastPayLines lastPay={known} {day} asked />{/if}{/snippet}
+{#await Promise.all([settingsScreen(), known ? loadLastPayLines() : null]) then [screen, LastPayLines]}
+  {#snippet lastPay(day: string)}{#if known && LastPayLines}<LastPayLines lastPay={known} {day} asked />{/if}{/snippet}
   {#key data.settings}
     <screen.default settings={data.settings} games={data.games} gamesLabel={data.games ? studio.mine : studio.add}
       {visit} {fromPeople} membershipLabel={membership.title} membershipValue={data.free ? membership.now : undefined} peopleLabel={list.title} peopleValue={list.count(data.settings.people ?? 0)}

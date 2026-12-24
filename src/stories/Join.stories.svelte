@@ -1,7 +1,7 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
   import { JoinPage, PayPage, DonePage } from "../features/membership/membership.browser.ts";
-  import { pickMoneyWords } from "../lib/words/money/index.ts";
+  import { pickMoneyPageWords } from "../lib/words/moneypages/index.ts";
   import wide from "./clips/wide.mp4";
   import tall from "./clips/ladder/tall/240.mp4";
   import small from "./clips/small.mp4";
@@ -11,7 +11,7 @@
   const onback = () => {};
   const onlaunch = (event: MouseEvent) => event.preventDefault();
   const next = "/play/" + game.slug;
-  const { join } = pickMoneyWords("en"), from = (handle: string, name: string) => ({ handle, line: join.from(name), pays: join.line(name) });
+  const { join } = pickMoneyPageWords("en"), from = (handle: string, name: string) => ({ handle, line: join.from(name), pays: join.line(name) });
 </script>
 
 <Story asChild name="join"><JoinPage {onback} {next} {clips} /></Story>

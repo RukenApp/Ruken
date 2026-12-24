@@ -253,19 +253,19 @@ it.each(BARRELS)("the %s browser barrel cannot reach server code, repositories o
 
 /** What the feed loads, at once or behind a tap, that it may not. */
 const feedStrays = (changed?: Source) => reach(["src/features/feed/feed.browser.ts"], imports, changed).filter(path => outsideFeed.test(path) ||
-  /^src\/(features\/(kit|store|money|playtest|profiles|checks|studio|staff|record|pages|inbox|gethelp)|lib\/words\/(store|selling|money|moneydesk|maker|staff|site|legal|help|inbox|gethelp|public|makerpages|company))\//.test(path));
+  /^src\/(features\/(kit|store|money|playtest|profiles|checks|studio|staff|record|pages|inbox|gethelp)|lib\/words\/(store|selling|money|moneypages|moneydesk|maker|staff|site|legal|help|inbox|gethelp|public|makerpages|company))\//.test(path));
 
 /** What a person who opens the feed waits for: nothing in it is behind a tap. */
 const FIRST_LOAD = ["src/features/feed/feed.browser.ts", "src/routes/+layout.svelte", "src/routes/feed/+layout.svelte", "src/routes/feed/+page.svelte"];
 const firstLoadStrays = (changed?: Source) => reach(FIRST_LOAD, staticImports, changed).filter(path => outsideFeed.test(path) ||
-  /^src\/(?:features\/(?:kit|store|money|sends|reviews|talks|you|pages|inbox|gethelp|staff|record)|lib\/words\/(?:store|selling|money|moneydesk|actions|sends|gamepage|reviews|talks|you|site|legal|help|inbox|gethelp|staff|public|makerpages|company))\//.test(path));
+  /^src\/(?:features\/(?:kit|store|money|sends|reviews|talks|you|pages|inbox|gethelp|staff|record)|lib\/words\/(?:store|selling|money|moneypages|moneydesk|actions|sends|gamepage|reviews|talks|you|site|legal|help|inbox|gethelp|staff|public|makerpages|company))\//.test(path));
 
 it("the feed never loads the store, the kit, the money or their words, at first or behind a tap", () => {
   expect(feedStrays()).toEqual([]);
   expect(firstLoadStrays()).toEqual([]);
   const barrel = "src/features/feed/feed.browser.ts", screen = "src/features/feed/FeedScreen.svelte";
   const banned = ["../kit/kit.browser.ts", "../store/store.browser.ts", "../../lib/words/store/index.ts", "../../lib/words/selling/index.ts",
-    "../money/money.browser.ts", "../../lib/words/money/index.ts", "../../lib/words/moneydesk/index.ts"];
+    "../money/money.browser.ts", "../../lib/words/money/index.ts", "../../lib/words/moneypages/index.ts", "../../lib/words/moneydesk/index.ts"];
   const added = banned.flatMap(from => [plus(barrel, `export * from "${from}";`), plus(screen, `<script>import * as one from "${from}";</script>`)]);
   const tapped = banned.map(from => plus(barrel, `export const later = () => import("${from}");`));
   const harmless = plus(barrel, 'export * from "../../lib/clock.ts";');

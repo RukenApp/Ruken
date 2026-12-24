@@ -11,7 +11,7 @@
   import TextArea from "../../../lib/ui/TextArea.svelte";
   import { giveFocus, giveLostFocus } from "../../../lib/ui/give-focus.ts";
   import { getWords } from "../../../lib/ui/words.ts";
-  import { pickMoneyWords } from "../../../lib/words/money/index.ts";
+  import { pickMoneyPageWords } from "../../../lib/words/moneypages/index.ts";
   import { ask, HOME, inTheWay, payday, reasonOf, signInTo, type Said, type Standing } from "./ask.ts";
   import FormFrame from "./FormFrame.svelte";
   import SureCard from "./SureCard.svelte";
@@ -25,7 +25,7 @@
     stands: Standing;
     /** For the catalogue: the step it is at, and what the last press was answered. */ sample?: { step?: Step; typed?: string; said?: Said; sure?: Said | true };
   } = $props();
-  const words = getWords(), { locale } = words, w = pickMoneyWords(locale), { add, ways } = w, PAY = "/studio/money/pay", TAX = "/studio/money/tax";
+  const words = getWords(), { locale } = words, w = pickMoneyPageWords(locale), { add, ways } = w, PAY = "/studio/money/pay", TAX = "/studio/money/tax";
 
   let isWallet = $state(untrack(() => wallet)), step = $state<Step>(untrack(() => sample?.step ?? (wallet ? "address" : "pick")));
   let typed = $state(untrack(() => sample?.typed ?? "")), wrong = $state(false), said = $state<Said | null>(untrack(() => sample?.said ?? null));

@@ -3,7 +3,7 @@
   import Button from "../../../lib/ui/Button.svelte";
   import Skeleton from "../../../lib/ui/Skeleton.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
-  import { pickMoneyWords } from "../../../lib/words/money/index.ts";
+  import { pickMoneyPageWords } from "../../../lib/words/moneypages/index.ts";
   import { FORM_DONE } from "./form.ts";
 
   let { url, title, ondone, onclose, ondown }: {
@@ -12,7 +12,7 @@
     /** The form came back to a page of ours. */ ondone: () => void;
     onclose: () => void; /** Nothing came in time. */ ondown: () => void;
   } = $props();
-  const { add } = pickMoneyWords(getWords().locale);
+  const { add } = pickMoneyPageWords(getWords().locale);
   /** A frame says that it loaded also when it couldn't, but one that hangs says nothing. */
   const MOST_MS = 20_000;
   /** It may do all a form needs, but not take our page away. What else the real one asks for is settled with its adapter. */

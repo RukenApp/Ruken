@@ -1,8 +1,8 @@
 import { expect, it } from "bun:test";
 import { lastPayLines, MOST_DAYS, type LastPay } from "../../../src/features/money/last-pay.ts";
-import { pickMoneyWords } from "../../../src/lib/words/money/index.ts";
+import { pickMoneyPageWords } from "../../../src/lib/words/moneypages/index.ts";
 
-const w = pickMoneyWords().leaving, GOES = "It goes away on January 5.";
+const w = pickMoneyPageWords().leaving, GOES = "It goes away on January 5.";
 const lines = (way: LastPay["way"], { cents = 35304, sharers = false, late = false, asked = false }: { cents?: number | null; sharers?: boolean; late?: boolean; asked?: boolean } = {}) =>
   lastPayLines({ cents, way, sharers, late }, "January 5", GOES, amount => `${amount} cents`, w, asked);
 const OWED = "We owe you 35304 cents. We pay it first, then delete your account.", MONEY = "There's money here that we haven't paid you.";

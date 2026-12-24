@@ -5,9 +5,9 @@
   import { FriendsSee, PeopleList } from "../../../features/people/people.browser.ts";
   import { VideoQuality } from "../../../features/you/you.browser.ts";
   import { settingsScreen } from "../../../features/accounts/accounts.browser.ts";
+  import { loadLastPayLines } from "../../../features/money/money.browser.ts";
   import type { PageProps } from "./$types";
   let { data }: PageProps = $props();
-  const loadMoney = () => import("../../../features/money/money.browser.ts");
 </script>
 
 {#if data.section === "people"}
@@ -33,9 +33,9 @@
   <VideoQuality onback={() => goto(resolve("/settings"))} onclose={() => goto(resolve("/feed"))} />
 {:else}
   {@const known = data.lastPay}
-  {#await Promise.all([settingsScreen(), known ? loadMoney() : null]) then [screen, money]}
+  {#await Promise.all([settingsScreen(), known ? loadLastPayLines() : null]) then [screen, LastPayLines]}
     {#snippet lastPay(day: string)}
-      {#if known && money}<money.LastPayLines lastPay={known} {day} onfirst={path => location.assign(path)} />{/if}
+      {#if known && LastPayLines}<LastPayLines lastPay={known} {day} onfirst={path => location.assign(path)} />{/if}
     {/snippet}
     {#key data.settings}
       <screen.default settings={data.settings} eventsOf={data.eventsOf} section={data.section} lastPay={known ? lastPay : undefined} />
