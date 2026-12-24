@@ -3,7 +3,7 @@ import { expect, test, type Browser, type Page, type TestInfo } from "@playwrigh
 import { hashPassword } from "better-auth/crypto";
 import { words } from "../../../src/lib/words/en.ts";
 import { accountFixture, secret } from "../../support/accounts.ts";
-import { openApp } from "../../support/phone.ts";
+import { openApp, pageRoot } from "../../support/phone.ts";
 import { waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
 
@@ -45,7 +45,16 @@ test("a fan joins from a maker's link and the maker sees one more", async ({ pag
   const { db, maker, fan, phone, button, state, on, finish } = await makerAndFan(browser, page, info, "829");
   try {
     const studio = await on(maker), fans = studio.locator("[data-fans]"), link = "/join/@" + maker, screen = page.locator("[data-join]");
-    await openApp(studio, "/studio/money/fans");
+    // From the Studio's home, over Money.
+    await openApp(studio, "/studio");
+    await studio.locator('[data-money="row"]').click();
+    await waitForState(studio.locator('[data-money="page"]'), "nothing");
+    await waitForState(pageRoot(studio), "ready");
+    await expect(fans).toHaveAttribute("data-fans", "none");
+    await checkPage(studio);
+    await fans.getByRole("button", { name: "Your link", exact: true }).click();
+    await expect(studio).toHaveURL("/studio/money/fans");
+    await waitForState(pageRoot(studio), "ready");
     await expect(fans).toHaveAttribute("data-fans", "none");
     await expect(fans).toContainText("ruken.io" + link);
     await checkPage(studio);
@@ -81,6 +90,8 @@ test("a fan joins from a maker's link and the maker sees one more", async ({ pag
     // How many, and never who.
     const [html, data] = await Promise.all(["", "/__data.json"].map(async end => (await studio.request.get("/studio/money/fans" + end)).text()));
     for (const sent of [html!, data!]) for (const secret of [fan, "Dana"]) expect(sent).not.toContain(secret);
+    await studio.getByRole("link", { name: "Back to Money", exact: true }).click();
+    await expect(studio.locator('[data-money="page"] [data-fans]')).toContainText(/Fans you brought\s*1\s*Your link/);
   } finally { await finish(); }
 });
 

@@ -15,7 +15,7 @@ export function moneyFormat(language: string) {
     price: dollars,
     /** A round amount: "$25". */
     round: (cents: number) => dollars(cents).replace(/\.00$/, ""),
-    day: date({ month: "long", day: "numeric" }), month: date({ month: "long" }), monthYear: date({ month: "long", year: "numeric" }),
+    day: date({ month: "long", day: "numeric" }), dayYear: date({ dateStyle: "long" }), month: date({ month: "long" }), monthYear: date({ month: "long", year: "numeric" }),
     percent: (percent: number) => new Intl.NumberFormat(locale, { style: "percent" }).format(percent / 100),
     list: (names: readonly string[]) => new Intl.ListFormat(locale).format(names),
   };

@@ -12,18 +12,20 @@
   import { giveFocus } from "../../../lib/ui/give-focus.ts";
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickMoneyWords } from "../../../lib/words/money/index.ts";
-  import type { MoneyPage, StudioMoney } from "../../money/money.browser.ts";
+  import type { Fans, MoneyPage, StudioMoney } from "../../money/money.browser.ts";
+  import FansCard from "./FansCard.svelte";
   import ShareAsks from "./ShareAsks.svelte";
   import SharesCard from "./SharesCard.svelte";
   import { isEmpty, moneyFormat, moneyState, payCard, wayIn } from "./written.ts";
   import "../studio.css";
 
-  let { page, visit = (path: string) => location.assign(path), pay = "", open = false, trying = false, onretry }: {
+  let { page, visit = (path: string) => location.assign(path), pay = "", open = false, fans = null, trying = false, onretry }: {
     /** Null when it didn't load. */
     page: MoneyPage | null; visit?: (path: string) => void;
     /** Where How you're paid is, once there is such a page. Without it nothing here offers a bank. */
     pay?: string;
     /** A maker may ask for new shares. */ open?: boolean;
+    /** The fans the maker brought. Null while no maker has a link, and for someone who makes no games. */ fans?: Fans | null;
     trying?: boolean; onretry?: () => void;
   } = $props();
   const { locale } = getWords(), w = pickMoneyWords(locale), f = moneyFormat(locale);
@@ -134,6 +136,7 @@
         {/if}
         {#if studio.shares}<SharesCard {visit} studio={studio.shares} {open} small={many} under={under(studio)} />{/if}
         {#if !many}{@render paidHow()}{/if}
+        {#if studio.yours && fans}<FansCard {visit} {fans} small={many} />{/if}
         {#if !empty}
           <div class="panel group" data-statements>
             <svelte:element this={many ? "h3" : "h2"}>{w.statements.title}</svelte:element>

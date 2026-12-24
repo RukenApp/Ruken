@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import type { MoneyPage as Page, OwnPay, StudioMoney, StudioSharer, WayEnd } from "../features/money/money.browser.ts";
+  import type { Fans, MoneyPage as Page, OwnPay, StudioMoney, StudioSharer, WayEnd } from "../features/money/money.browser.ts";
   import { MoneyPage, StudioHome } from "../features/studio/studio.browser.ts";
 
   const { Story } = defineMeta({ title: "Studio/Money" });
@@ -25,6 +25,7 @@
   const ten = ["Mia", "Bartholomew Featherstonehaugh-Quinn", "Cleo", "Dorian", "Esme", "Florian", "Greta", "Hugo", "Ines", "Wilhelmina Vandenberghe-Okonkwo-Lee-Hart"].map((name, i): StudioSharer => ({ name, you: !i, percent: 10, next: 10, asked: null }));
   const long: StudioMoney = { ...fern, name: LONG, yours: false, year: { cents: 120_000_000, upTo: month("2026-11") }, statements: fern.statements.map(one => ({ ...one, id: one.id + "2", cents: 10_000_000 })), shares: { ...shares, name: LONG, handle: "longfern", yours: false, people: ten }, waits: ten.map((_, i) => i % 3 === 1 ? "no-way" : i % 3 === 2 ? "waits" : null) };
   const pay = "/studio/money/pay";
+  const none: Fans = { studio: "Pixel Fern", handle: "pixelfern", count: 0, months: [], ends: null, ended: 0 }, fans: Fans = { ...none, count: 4, months: [{ month: month("2026-11"), cents: 880 }], ends: "2027-08-04" };
 </script>
 
 <Story asChild name="nothing yet"><MoneyPage {visit} page={nothing} /></Story>
@@ -68,5 +69,8 @@
 <Story asChild name="shares asked"><MoneyPage {visit} {pay} open page={{ ...base, studios: [{ ...fern, shares: { ...shares, people: [{ ...you, asked: 50 }, { ...leo, asked: 40 }, { name: "Sam", you: false, percent: 0, next: 0, asked: 10 }], ask: { id: "c".repeat(24), waitsFor: ["Leo", "Sam"], stuck: false } }, waits: [null, null, null] }] }} /></Story>
 <Story asChild name="shares that start next month"><MoneyPage {visit} {pay} page={{ ...base, studios: [{ ...fern, shares: { ...shares, people: [{ ...you, next: 50 }, leo, { name: "Sam", you: false, percent: 0, next: 10, asked: null }], from: month("2027-01") }, waits: [null, "no-way", null] }] }} /></Story>
 <Story asChild name="two studios, long names and ten people"><MoneyPage {visit} {pay} page={{ ...base, pay: { ...ready, cents: 10_000_000 }, studios: [fern, long] }} /></Story>
+<Story asChild name="nothing yet, with a link for fans"><MoneyPage {visit} {pay} fans={none} page={nothing} /></Story>
+<Story asChild name="with fans"><MoneyPage {visit} {pay} open {fans} page={base} /></Story>
+<Story asChild name="with fans, and a share in someone else's studio"><MoneyPage {visit} {pay} {fans} page={{ ...base, studios: [fern, { ...long, name: "Kite Loft" }] }} /></Story>
 <Story asChild name="the Studio's home"><StudioHome {visit} count={3} name="Pixel Fern" money={{ title: "Money", line: "December so far: $214.60" }} /></Story>
 <Story asChild name="the Studio's home, for someone an ask names"><StudioHome {visit} count={0} money={{ title: "Money", line: "Shares wait for your answer" }} /></Story>

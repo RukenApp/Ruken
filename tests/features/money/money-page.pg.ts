@@ -4,8 +4,10 @@ import { seed } from "../../../scripts/seed-preview.ts";
 import { addMonths, toMonth } from "../../../src/features/money/calendar.ts";
 import type { MoneyPage } from "../../../src/features/money/month.ts";
 import { inLedger, openMonth, postEntry } from "../../../src/features/money/store/ledger.ts";
+import { fansOf } from "../../../src/features/money/store/fans.ts";
 import { answerShares, askForShares } from "../../../src/features/money/store/shares.ts";
 import { moneyPage, moneyRow, nextPay, statementPage } from "../../../src/features/money/store/statements.ts";
+import { load } from "../../../src/routes/studio/money/+page.server.ts";
 import { asRequest } from "../../support/books.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { TestClock } from "../../support/test-clock.ts";
@@ -101,6 +103,19 @@ describe("what a maker and whoever shares with them see", () => {
     for (const word of ["suspended", "under-18", "bank-no", "confirm", "check", "tax", "refused", "last4", "adultOn"]) expect(all).not.toContain(word);
     for (const code of ["harbor", "ansel", "greta", "hugo"]) expect(all).not.toContain(moneyId(code));
   });
+});
+
+it("tells a maker how many fans they brought and what those made, and whoever shares with them nothing of it", async () => {
+  const at = (day: string) => asRequest(db, () => fansOf(moneyId("lantern"), new TestClock(day + "T18:00:00Z")));
+  // Two paid in August, on the 3rd and the 20th. September took back what the second one's payment had brought.
+  const fans = { studio: "Test Lantern Workshop", handle: "test-money-lantern", count: 2, months: [{ month: SEPTEMBER, cents: 0 }, { month: toMonth("2026-08"), cents: 470 }], ends: "2027-08-03", ended: 0 };
+  expect(await at("2026-11-09")).toEqual(fans);
+  expect(await at("2027-08-03")).toEqual({ ...fans, ends: "2027-08-20", ended: 1 });
+  const url = new URL("https://test.ruken.invalid/studio/money"), opened = (code: string) => asRequest(db, async () => load({
+    url, request: new Request(url), setHeaders: () => {}, depends: () => {}, locals: { viewer: { userId: moneyId(code), sessionId: "session" }, held: null, root: { auth: { production: false } } },
+  } as never));
+  expect(await opened("lantern")).toMatchObject({ page: { studios: [{ yours: true }] }, fans: { count: 2, handle: "test-money-lantern" } });
+  expect(await opened("wilhelmina")).toMatchObject({ page: { studios: [{ yours: false }] }, fans: null });
 });
 
 describe("one statement", () => {

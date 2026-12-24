@@ -21,10 +21,10 @@ export async function bringing(handle: string, visitorId: string | null, clock: 
   return { userId: maker.id, name: maker.makerPage!.name };
 }
 
-/** What one maker sees of their fans. Null for someone who makes no games and brought nobody. */
+/** What one maker sees of their fans. Null for someone who makes no games: Money, where this is, doesn't open for them as a maker. */
 export async function fansOf(makerUserId: string, clock: Clock = systemClock): Promise<Fans | null> {
   const db = prisma();
-  const maker = await db.user.findFirst({ where: { id: makerUserId, status: "active", OR: [{ games: makes }, { broughtMembershipStarts: { some: {} } }] },
+  const maker = await db.user.findFirst({ where: { id: makerUserId, status: "active", games: makes },
     select: { name: true, makerPage: { select: { name: true, handle: true } } } });
   if (!maker) return null;
   const works = await db.user.count({ where: { ...hasSplitPage(clock), id: makerUserId } });

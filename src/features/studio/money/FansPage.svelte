@@ -13,21 +13,21 @@
   import { shareVia } from "../../feed/feed.browser.ts";
   import type { Fans } from "../../money/money.browser.ts";
   import { HOME } from "./ask.ts";
-  import { fanFormat } from "./fans.ts";
+  import { moneyFormat } from "./written.ts";
   import "../studio.css";
 
   let { fans, origin, paid = false, sample }: {
     fans: Fans; /** Where Ruken is, as the link starts. */ origin: string; /** Someone can be paid by now. */ paid?: boolean;
     /** For the catalogue. */ sample?: { sharing?: boolean };
   } = $props();
-  const { locale } = getWords(), words = pickMoneyWords(locale), { fans: w } = words, { dollars, month, day } = fanFormat(locale);
+  const { locale } = getWords(), words = pickMoneyWords(locale), { fans: w } = words, f = moneyFormat(locale);
   let sharing = $state(untrack(() => !!sample?.sharing));
 
   const link = $derived(fans.handle && origin + "/join/@" + fans.handle), newest = $derived(fans.months[0]);
 </script>
 
 <section class="studio rk-solid" data-fans={fans.count ? "some" : "none"} data-state="ready">
-  <a href={resolve(HOME)}><Icon name="back" />{words.studio}</a>
+  <a href={resolve(HOME)}><Icon name="back" />{words.back}</a>
   <div class="group">
     <h1>{w.title}</h1>
     <p>{w.line(fans.studio)}</p>
@@ -50,17 +50,17 @@
   {#if fans.count}
     <div class="panel group" data-brought>
       <h2>{w.brought}</h2>
-      <p><span class="hint">{w.count(fans.count)} · {w.from}</span>{#if newest}<br /><strong>{w.inMonth(dollars(newest.cents), month(newest.month))}</strong>{/if}</p>
+      <p><span class="hint">{w.count(fans.count)} · {w.from}</span>{#if newest}<br /><strong>{w.inMonth(f.price(newest.cents), f.monthYear(newest.month))}</strong>{/if}</p>
       {#if fans.ended}
         <p><span class="hint">{w.ended(fans.ended)}</span><br /><strong>{w.count(fans.count - fans.ended)}</strong></p>
       {:else if fans.ends}
-        <p><span class="hint">{w.ends}</span><br /><strong>{day(fans.ends)}</strong></p>
+        <p><span class="hint">{w.ends}</span><br /><strong>{f.dayYear(fans.ends)}</strong></p>
       {/if}
     </div>
     {#if fans.months.length > 1}
       <div class="panel group" data-months>
         <h2>{w.months}</h2>
-        <ul>{#each fans.months as made (made.month)}<li class="row"><span>{month(made.month)}</span><strong>{dollars(made.cents)}</strong></li>{/each}</ul>
+        <ul>{#each fans.months as made (made.month)}<li class="row"><span>{f.monthYear(made.month)}</span><strong>{f.price(made.cents)}</strong></li>{/each}</ul>
       </div>
     {/if}
   {/if}
