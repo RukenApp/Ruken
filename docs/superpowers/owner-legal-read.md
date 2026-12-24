@@ -80,7 +80,7 @@ A new part, "How we check what you post", says:
 - **Before:** nothing.
 - **After:** "If a picture or banner could harm a child, we lock it away and may report it to the CyberTipline, as the law asks." Then it lists what we keep: the picture, and the person's name, address on Ruken, phone number, the day they turn 18, country and region, when they joined, the email they pay with, and up to 50 sign-ins. "We keep this after the account is deleted."
 - **After, for a mistake:** "If we locked something by mistake and reported nothing, we clear those details about the person, and our locked copy, 7 days after we find the mistake. We wait longer while something else of theirs, or the same picture, is locked or was reported."
-- **Waits:** the same for a review, an answer, a talk or a reply, when our AI finds it or someone on staff locks it. What our AI finds counts also when it was changed or deleted first. With the words we keep which game they're about, where they were, and what they answered, without the name of whoever wrote that.
+- **Waits:** the same for a review, an answer, a talk, a reply, a message to a maker, a name, a line about someone, a link, or a clip or picture in a game, when our AI finds it or someone on staff locks it. What our AI finds counts also when it was changed or deleted first. We keep the words or the file, which game it's about, where it was, and what it answered, without the name of whoever wrote that. Until this line is live, staff can't lock these on ruken.io.
 - **Why:** We do this today, and the page doesn't say it. The 7 days are your own answer.
 
 ## 6. What games tell us, and the switch (waits)
