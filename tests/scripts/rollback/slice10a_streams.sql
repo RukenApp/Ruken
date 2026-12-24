@@ -4,7 +4,7 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 
 -- Held until COMMIT, so no row can arrive between the check and the drops.
-LOCK TABLE "StreamsStopped", "LiveStream", "ChannelAsk", "CreatorChannel" IN ACCESS EXCLUSIVE MODE;
+LOCK TABLE "CreatorPost", "StreamsStopped", "LiveStream", "ChannelAsk", "CreatorChannel" IN ACCESS EXCLUSIVE MODE;
 
 DO $$
 BEGIN
@@ -22,6 +22,8 @@ BEGIN
   END IF;
 END $$;
 
+DROP TRIGGER "CreatorPost_stream_whole" ON "CreatorPost";
+DROP FUNCTION "CreatorPost_stream_whole"();
 DROP TABLE "StreamsStopped";
 DROP TABLE "LiveStream";
 DROP TABLE "ChannelAsk";

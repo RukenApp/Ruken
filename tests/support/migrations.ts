@@ -61,6 +61,9 @@ export function statementsOf(source: string, separator: ";" | "," = ";"): string
   return statements;
 }
 
+/** The one trigger that a file may put on an older table. A stream is a post, and a post and its stream's rows have to agree at COMMIT. */
+const ON_OLDER = /^CREATE CONSTRAINT TRIGGER "CreatorPost_stream_whole" AFTER INSERT OR UPDATE OF "state" ON "CreatorPost"\s+DEFERRABLE INITIALLY DEFERRED\s/;
+
 /**
  * Throws on anything but one transaction that holds the lock timeout and then the seven kinds below, each on a table this
  * same file creates. `prisma migrate deploy` sends each statement on its own, so the file has to open the transaction:
@@ -76,7 +79,7 @@ export function audit(source: string) {
     const forbidden = /^(UPDATE|DELETE|INSERT|DROP|TRUNCATE|DO|ALTER\s+TYPE)\b/i.exec(statement);
     if (forbidden) throw new Error(`${forbidden[1]!.toUpperCase()} is not allowed: ${statement}`);
     if (/^CREATE TYPE "\w+" AS ENUM\s*\(/.test(statement)) continue;
-    if (/^CREATE FUNCTION "\w+"\(\) RETURNS trigger\s/.test(statement)) continue;
+    if (/^CREATE FUNCTION "\w+"\(\) RETURNS trigger\s/.test(statement) || ON_OLDER.test(statement)) continue;
     const table = /^CREATE TABLE "(\w+)"\s*\(/.exec(statement);
     if (table) {
       created.add(table[1]!);
