@@ -1002,6 +1002,11 @@ it("makes an extra from the terminal and sends it until it is on sale, and only 
     await db.prisma.gameStoreOff.create({ data: { gameId, why: "Too many reports", byId: owner, at: new Date() } });
     expect(await closed()).toBe("Your store is off while we look at reports.");
     expect(await cli(0, "lily-pond")).toBe("Your store is off while we look at reports.\n" + now);
+    // None of these is why, once Ruken took the game down.
+    const { state } = await db.prisma.game.findUniqueOrThrow({ where: { id: gameId } });
+    await db.prisma.game.update({ where: { id: gameId }, data: { state: "taken_down" } });
+    expect(await closed()).toBeNull();
+    await db.prisma.game.update({ where: { id: gameId }, data: { state } });
     await db.prisma.gameStoreOff.delete({ where: { gameId } });
     Object.assign(root.auth, { production: true });
     try { expect(await closed()).toBe("Players will see your store when buying opens."); } finally { Object.assign(root.auth, { production: false }); }
