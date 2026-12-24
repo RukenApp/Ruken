@@ -171,6 +171,27 @@ test("a clip or a picture is locked from its game's case by the file that was se
   }
 });
 
+test("our AI's word stands under each clip and picture of a game, and goes once that one is locked", async ({ page }) => {
+  await page.route("**/api/staff/child-safety", (route) => route.fulfill({ status: 204 }));
+  const files = page.locator("[data-lock-file]"), word = (n: number) => files.nth(n).locator("[data-file-ai]");
+  const inGame = ["Our AI: Looks fine. It can't hear music, so listen to it.", "Our AI: Not sure · Something else", "Our AI: Looks fine",
+    "Our AI: This could harm a child. Lock it now.", "Our AI hasn't looked.", null];
+  for (const [name, said] of [["CaseScreen", ["Our AI: Breaks a rule · It's too gory", ...inGame]], ["ReportCase", inGame]] as const) {
+    await open(page, name + " our AI beside files");
+    await expect(files).toHaveCount(said.length);
+    for (const [n, words] of said.entries()) await (words ? expect(word(n)).toHaveText(words) : expect(word(n)).toHaveCount(0));
+    const child = said.findIndex((words) => words?.includes("harm a child"));
+    await files.nth(child).getByRole("button", { name: "Lock it: it could harm a child", exact: true }).click();
+    await page.getByRole("dialog", { name: "Could it harm a child?" }).getByRole("button", { name: "Yes, lock it", exact: true }).click();
+    await expect(files.nth(child).getByRole("status")).toBeFocused();
+    await expect(word(child)).toHaveCount(0);
+  }
+  // A game that nobody asked our AI about says nothing of it.
+  await open(page, "CaseScreen can lock");
+  await expect(files).toHaveCount(3);
+  await expect(page.locator("[data-file-ai]")).toHaveCount(0);
+});
+
 test("the words of a post show after a press alone, as nothing but text, and go as a picture does", async ({ page }) => {
   const at = await answers(page), tile = room(page).locator(".wrote");
   at.wrote = "First line\n<img src=x onerror=\"document.title = 'ran'\"> <a href=\"https://example.test\">here</a>";

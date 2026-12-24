@@ -1,5 +1,5 @@
-<!-- A clip or a picture of a game on its case, with the press that locks one that could harm a child. The page itself opens the card
-     that asks, as none can open from a column that is shut away. Reference: Xbox Game Pass tiles. -->
+<!-- A clip or a picture of a game on its case, with what our AI says of it and the press that locks one that could harm a child. The
+     page itself opens the card that asks, as none can open from a column that is shut away. Reference: Xbox Game Pass tiles. -->
 <script lang="ts">
   import { tick, untrack, type Snippet } from "svelte";
   import { getWords } from "../../lib/ui/words.ts";
@@ -10,13 +10,20 @@
   import type { MayLock } from "./rooms/child-safety.browser.ts";
   import type { LockAsk } from "./views.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
+  import type { Reason, Word } from "../looks/looks.browser.ts";
 
   type Phase = "rest" | "saving" | "locked" | "gone" | "limited" | "failed";
-  let { file, about, lock, room, onlock, sample, children }: {
-    file: string; /** What it is, for the card. */ about: string; lock: MayLock; room: "games" | "reports";
+  let { file, about, ai, lock, room, onlock, sample, children }: {
+    file: string; /** What it is, for the card. */ about: string; /** What our AI says of it. */ ai?: Word | null; lock: MayLock; room: "games" | "reports";
     onlock: (ask: LockAsk) => void; /** For the catalogue. */ sample?: Phase; children: Snippet;
   } = $props();
-  const words = pickStaffWords(getWords().locale), { held: w } = words;
+  const words = pickStaffWords(getWords().locale), { held: w, finding } = words;
+  const why: Record<Reason, string> = { ...words.reasons, ...w.reasons };
+  const says = $derived.by(() => {
+    if (!ai) return finding.off;
+    if ("reason" in ai) return finding.file[ai.say](why[ai.reason]);
+    return ai.say === "owner" ? finding.file.child : /\.(mp4|webm|mov)$/.test(file) ? finding.file.clip : finding.file.fine;
+  });
   let phase = $state<Phase>(untrack(() => sample ?? "rest")), said = $state<HTMLElement>();
   let opener: HTMLElement | undefined;
 
@@ -43,6 +50,7 @@
     <p role="status" tabindex="-1" bind:this={said}>{phase === "gone" ? words.childSafety.notInGame : lock === "owner" ? w.lockedOwner : w.locked}</p>
   {:else}
     {@render children()}
+    {#if ai !== undefined}<small data-file-ai={ai?.say ?? "none"}>{says}</small>{/if}
     {#if lock}
       {#if phase === "failed" || phase === "limited"}<PressError text={phase === "limited" ? words.shell.limited : words.failed} />{/if}
       <LockButton state={phase === "saving" ? "busy" : "rest"} onclick={ask} />

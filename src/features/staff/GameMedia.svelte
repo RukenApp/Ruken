@@ -20,7 +20,7 @@
 {#if clips.length || pictures.length}
   <Tile title={words.gamePage.media}>
     {#each clips as clip, i (clip.src)}
-      <LockFile file={clip.key} about={`${clip.label} · ${i + 1}`} {...lock}>
+      <LockFile file={clip.key} about={`${clip.label} · ${i + 1}`} ai={clip.ai} {...lock}>
         <small>{clip.label} · {i + 1}{clip.held ? " · " + w.pending : ""}</small>
         {#if viewing === i}
           <ClipPlayer wide={clip.src} poster={clip.poster} label={clip.label} framed contained fixedWide controls solidSound loop />
@@ -33,7 +33,7 @@
       </LockFile>
     {/each}
     {#each pictures as picture, i (i)}
-      <LockFile file={picture.key} about={studio.picture(i + 1)} {...lock}>
+      <LockFile file={picture.key} about={studio.picture(i + 1)} ai={picture.ai} {...lock}>
         {#if picture.held}<b>{w.pending}</b><BlurredPicture src={picture.src} title={studio.picture(i + 1)} />
         {:else}<img src={picture.src} alt={studio.picture(i + 1)} loading="lazy" />{/if}
       </LockFile>

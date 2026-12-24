@@ -5,6 +5,7 @@ import type { StaffWords } from "../../lib/words/staff/shape.ts";
 import type { RecordLine } from "../record/record.browser.ts";
 import type { Own, Waiting } from "../actions/actions.browser.ts";
 import type { Part } from "../games/games.browser.ts";
+import type { Word } from "../looks/looks.browser.ts";
 import type { AiView, Seen } from "./finding.ts";
 import type { MayLock, PutUp } from "./rooms/child-safety.browser.ts";
 import type { ServiceState } from "./rooms/set-up.browser.ts";
@@ -19,8 +20,10 @@ export interface Queue {
   waiting: { game: string; name: string; maker: string; kind: Kind; since: string; flagged: boolean; seen?: Seen }[];
   week: { day: string; taken: number; seats: number };
 }
+/** What our AI says beside a clip or a picture of a game. Null is one it was asked about with no answer, and nothing is one it wasn't asked about. */
+interface Said { ai?: Word | null }
 /** What a game shows of itself. `key` is the file it was made from. `held`: it waits for a check, so players don't see it yet. */
-export interface Media { clips: { key: string; label: string; src: string; poster: string; held: boolean }[]; pictures: { key: string; src: string; held: boolean }[] }
+export interface Media { clips: ({ key: string; label: string; src: string; poster: string; held: boolean } & Said)[]; pictures: ({ key: string; src: string; held: boolean } & Said)[] }
 /** A game on its case, where this person may lock a clip or a picture of it, or not. */
 interface InGame extends Media { lock: MayLock }
 /** One clip or picture that somebody is about to lock, for the card that asks. `go` locks it, and `back` is the card closed. */
@@ -33,7 +36,7 @@ export interface Review extends InGame {
   /** Why the maker says the last decision was wrong, when a person has to look again, and whether that decision was our AI's. */
   asked: { words: string; byAi: boolean } | null;
   rows: { title: string; value: string | null; before: string | null }[];
-  updates: { title: string; body: string; picture: { key: string; src: string } | null; /** The picture still waits for a check. */ held: boolean }[];
+  updates: { title: string; body: string; picture: { key: string; src: string } & Said | null; /** The picture still waits for a check. */ held: boolean }[];
   changes: string[]; findings?: string[]; outside?: string[]; sites: string | null; size: string | null;
   files: { path: string; bytes: number }[];
   /** What the AI found. Null when nothing is waiting to be judged. */

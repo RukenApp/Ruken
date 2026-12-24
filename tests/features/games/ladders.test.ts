@@ -5,6 +5,7 @@ import {
   LADDER_TRIES,
   clipLook,
   clipsToEncode,
+  clipsWithLook,
   deleteLadderOf,
   dropClipLook,
   encoderOver,
@@ -268,9 +269,9 @@ describe("what our AI looks at in a clip", () => {
 
   test("is kept in order beside the sizes, and goes alone or with them", async () => {
     const files = await made({ hasAudio: true }, LOOK);
-    expect(await read(files)).toEqual({ stills, sound: ["words", 5000] });
+    expect([await read(files), await clipsWithLook(files)]).toEqual([{ stills, sound: ["words", 5000] }, [CLIP]]);
     await dropClipLook(files, CLIP);
-    expect(await read(files)).toBeNull();
+    expect([await read(files), await clipsWithLook(files)]).toEqual([null, []]);
     expect(files.keys().sort()).toEqual([CLIP, ...Object.keys(LADDER).map(name => FOLDER + name)].sort());
     const other = await made({ hasAudio: true }, LOOK);
     await deleteLadderOf(other, CLIP);

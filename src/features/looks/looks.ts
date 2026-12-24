@@ -3,4 +3,4 @@ export type { Looked } from "./repository.ts";
 export { lookAt, type Thing } from "./questions.ts";
 export { judge, judgeFree, mayNeedHelp, wordWithoutChild } from "./levels.ts";
 export { andLook, lockPost, lookSoon, reportWords, sweepLooks } from "./run.ts";
-export { holdHidden, isLabel, isPicture, isPost, labelOf, looksToday, postOf, returnWords, shutOut, waitsForCase, wordsCase } from "./repository.ts";
+export { holdHidden, isLabel, isPicture, isPost, labelOf, looksToday, postOf, returnWords, saidOfFiles, shutOut, waitsForCase, wordsCase } from "./repository.ts";

@@ -4,7 +4,7 @@ import { FLAGS, type Answer } from "../../../src/lib/server/looker.ts";
 import { createOpenAiLooker } from "../../../src/lib/server/openai.ts";
 
 const at = new Date("2026-12-23T12:00:00Z");
-const WORDS: Kind[] = ["review", "answer", "talk", "reply", "name", "line", "link", "handle"], PICTURES: Kind[] = ["photo", "banner"];
+const WORDS: Kind[] = ["review", "answer", "talk", "reply", "name", "line", "link", "handle"], PICTURES: Kind[] = ["photo", "banner"], IN_GAMES: Kind[] = ["clip", "game_picture"];
 const asked = (kind: Kind) => lookAt({ kind }, at).questions.map(({ name }) => name);
 
 it("sends a reply with its game and what it answers, word for word, with personal details taken out", async () => {
@@ -31,14 +31,22 @@ it("sends a reply with its game and what it answers, word for word, with persona
 
 it("asks words and pictures their own questions, and a private message about a child and scams alone", () => {
   for (const kind of WORDS) expect(asked(kind), kind).toEqual(["child", "sexual", "attack", "scam", "private", "game", "own_words", "language", "trick"]);
-  for (const kind of PICTURES) expect(asked(kind), kind).toEqual(["child", "sexual", "gore", "attack", "scam", "private", "game", "trick"]);
+  for (const kind of [...PICTURES, ...IN_GAMES]) expect(asked(kind), kind).toEqual(["child", "sexual", "gore", "attack", "scam", "private", "game", "trick"]);
   expect(asked("message")).toEqual(["child", "scam", "game", "own_words", "language", "trick"]);
 });
 
-it("asks whether the writer may need help only while that is on, and never of a private message", () => {
+it("says that a clip's pictures are one a second, and asks about what is said in it too", () => {
+  const clip = lookAt({ kind: "clip", wrote: "Call 312-555-0101", pictures: [{ bytes: new Uint8Array([1]), contentType: "image/jpeg" }] }, at);
+  expect([clip.stills, clip.wrote, lookAt({ kind: "game_picture" }, at).stills]).toEqual([true, "Call •••", undefined]);
+  expect(clip.rules).toContain("The pictures are from it, in order, one for each second. `wrote` is what is said in it");
+  const ask = (kind: Kind, name: string) => lookAt({ kind }, at).questions.find(question => question.name === name)!.ask;
+  for (const name of ["sexual", "private"]) expect([ask("clip", name), ask("game_picture", name)].map(words => /\bsaid\b|\bsay\b/.test(words)), name).toEqual([true, false]);
+});
+
+it("asks whether the writer may need help only while that is on, and never of a private message or about what is in a game", () => {
   const more = (kind: Kind) => lookAt({ kind }, at, true).questions.map(({ name }) => name).filter(name => !asked(kind).includes(name));
   for (const kind of [...WORDS, ...PICTURES]) expect([asked(kind).includes("self_harm"), more(kind)], kind).toEqual([false, ["self_harm"]]);
-  expect(more("message")).toEqual([]);
+  for (const kind of ["message", ...IN_GAMES] as Kind[]) expect(more(kind), kind).toEqual([]);
 });
 
 describe("the levels", () => {
@@ -76,6 +84,10 @@ describe("the levels", () => {
     ["a refused child question", "review", { child: "refused" }, owner],
     ["a child question nobody can read", "review", { child: "unread" }, unsure("other")],
     ["a picture with any question refused", "photo", { scam: "refused" }, owner],
+    ["a cruel clip", "clip", { gore: 96 }, bad("violence")],
+    ["a clip with any question refused", "clip", { gore: "refused" }, owner],
+    ["a clip nobody can hear", "clip", { sound: "unread" }, unsure("other")],
+    ["a clip nobody can hear, over a harm it shows", "clip", { sound: "unread", gore: 96 }, bad("violence")],
     ["a scam in a private message", "message", { scam: 96 }, bad("scam")],
     ["a harm that isn't asked about in one", "message", { attack: 99 }, fine],
   ])("%s", (_, kind, said, expected) => {
@@ -86,7 +98,7 @@ describe("the levels", () => {
     const needs = (kind: Kind, answers: Record<string, Answer>) => mayNeedHelp(kind, { got: "answers", answers });
     expect([needs("reply", { self_harm: 49 }), needs("reply", { self_harm: 50 }), needs("reply", { self_harm: 50, game: 99, child: 99 }), needs("photo", { self_harm: 80 })]).toEqual([false, true, true, true]);
     // One it wouldn't answer, or that nobody can read, is a doubt. One that was never asked isn't.
-    expect([needs("reply", { self_harm: "refused" }), needs("reply", { self_harm: "unread" }), needs("reply", { attack: 99 }), needs("message", { self_harm: 99 })]).toEqual([true, true, false, false]);
+    expect([needs("reply", { self_harm: "refused" }), needs("reply", { self_harm: "unread" }), needs("reply", { attack: 99 }), needs("message", { self_harm: 99 }), needs("clip", { self_harm: 99 })]).toEqual([true, true, false, false, false]);
     expect([mayNeedHelp("reply", { got: "refused" }), mayNeedHelp("reply", { got: "unread" })]).toEqual([false, false]);
     expect([mayNeedHelp("reply", { got: "flags", flags: ["self_harm"] }), mayNeedHelp("reply", { got: "flags", flags: ["child"] })]).toEqual([true, false]);
     expect([word("reply", { self_harm: 99 }), word("reply", { self_harm: "refused" }), judgeFree("reply", { got: "flags", flags: ["self_harm"] })]).toEqual([fine, fine, fine]);
@@ -103,7 +115,7 @@ describe("the levels", () => {
   });
 
   it("never reads a refusal, or no answer at all, as fine", () => {
-    for (const kind of [...WORDS, ...PICTURES, "message"] as Kind[]) {
+    for (const kind of [...WORDS, ...PICTURES, ...IN_GAMES, "message"] as Kind[]) {
       expect(judge(kind, long, { got: "refused", costMicros: 0 })).toEqual(owner);
       expect(judge(kind, long, { got: "unread", costMicros: 0 })).toEqual(unsure("other"));
       expect(judge(kind, long, { got: "answers", answers: {}, costMicros: 0 }).say).toBe("unsure");

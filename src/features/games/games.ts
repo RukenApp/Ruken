@@ -26,4 +26,4 @@ export { gamesRepository, v1MakerGames, type StillOpen } from "./repository.ts";
 export * from "./numbers.ts";
 export { makerGameCount, makerGames } from "./repository.ts";
 export { undoRemoval } from "./undo.ts";
-export { gameCards, gameOfFile, holdGame, roomFor, takeFile } from "./repository.ts";
+export { fileById, gameCards, gameOfFile, holdGame, newFiles, roomFor, takeFile } from "./repository.ts";

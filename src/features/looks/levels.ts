@@ -1,7 +1,7 @@
 // What the numbers mean (AI moderation spec, section 3). It only says so: hiding, listing and locking are done elsewhere.
 import type { Answer, Flag, Glanced, Looked } from "../../lib/server/looker.ts";
 import type { Kind, Word } from "./ports.ts";
-import { isA, rowsFor } from "./questions.ts";
+import { isA, mayAskCare, rowsFor } from "./questions.ts";
 
 /** Clearly bad, not sure, and enough for the owner to look, or for a brake or a trick to count. */
 const CLEAR = 95, DOUBT = 60, HALF = 50;
@@ -27,7 +27,8 @@ export function judge(kind: Kind, wrote: string, looked: Told): Word {
   const short = isA(kind, "post") && wrote.trim().split(/\s+/).length < 4;
   if (worst && worst.n >= CLEAR && !short && !likely("brake")) return { say: "bad", reason: worst.reason };
   if (worst && worst.n >= DOUBT) return { say: "unsure", reason: worst.reason };
-  return child === "unread" || likely("trick") ? { say: "unsure", reason: "other" } : { say: "fine" };
+  // `sound` is no question: with it, nobody could make out what is said in a clip, so a person listens.
+  return child === "unread" || looked.answers.sound === "unread" || likely("trick") ? { say: "unsure", reason: "other" } : { say: "fine" };
 }
 
 /** What the free checker's word comes to. It knows fewer harms, so it is never more than not sure, unless it is about a child. */
@@ -52,7 +53,7 @@ export const wordOf = (kind: Kind, wrote: string, said: Said): Word =>
  * An answer to nothing at all says nothing here, as staff or the Owner get the whole post then.
  */
 export function mayNeedHelp(kind: Kind, said: Said): boolean {
-  if (kind === "message" || said.got === "refused" || said.got === "unread") return false;
+  if (!mayAskCare(kind) || said.got === "refused" || said.got === "unread") return false;
   return said.got === "flags" ? said.flags.includes("self_harm") : said.answers.self_harm !== undefined && numberOf(said.answers.self_harm) >= HALF;
 }
 /** What the rest of an answer comes to once the Owner said that it isn't harm to a child. An answer that said nothing else leaves the rest to staff. */

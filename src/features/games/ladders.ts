@@ -233,6 +233,15 @@ export async function dropClipLook(files: FileStore, clipKey: string): Promise<v
   await files.deleteAll(lookFolderOf(clipKey));
 }
 
+/** The clips that have it now. Its folder doesn't say which type of file each was, so all are called mp4 here: the folder and the id are the same. */
+export async function clipsWithLook(files: FileStore): Promise<string[]> {
+  const names = (await files.list("clips/")).flatMap((key) => {
+    const found = /^clips\/([a-z2-7]{10})\/mp4\/((?:upright|wide)-[0-9a-f]{16})\/look\//.exec(key);
+    return found ? [`clips/${found[1]!}/${found[2]!}.mp4`] : [];
+  });
+  return [...new Set(names)];
+}
+
 export interface LadderRepository {
   /** Set encodedAt with the repository clock in the same update, matching only this original key. */
   updateGameClip(clipKey: string, data: { width: number; height: number; durationMs: number; ladder: number[] }): Promise<void>;

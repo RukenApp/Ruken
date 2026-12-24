@@ -26,6 +26,12 @@
     files: [{ path: "index.html", bytes: 256 }, { path: "game.js", bytes: 8192 }],
     findings: ["Says it plays without internet, but its files name play.example.com."],
   };
+  /** Our AI's word under each clip and picture: fine, not sure, breaks a rule, harm to a child, none yet, and one it wasn't asked about. */
+  const besideFiles: Review = { ...view, lock: "yes",
+    clips: [{ ...view.clips[0]!, ai: { say: "fine" } }, { ...view.clips[0]!, key: "two.mp4", src: wide + "#two", held: true, ai: { say: "unsure", reason: "other" } }],
+    pictures: [{ key: "one.jpg", src: shot, held: false, ai: { say: "fine" } }, { key: "two.jpg", src: shot, held: true, ai: { say: "owner" } },
+      { key: "three.jpg", src: shot, held: true, ai: null }, { key: "four.jpg", src: shot, held: false }],
+    updates: [{ title: "Night pond", body: "A new pond, lit by fireflies.", picture: { key: "news.jpg", src: shot, ai: { say: "bad", reason: "violence" } }, held: true }] };
   const over = { waiting: false, canRemove: false, canPlay: false };
   const reported: Reported = {
     name: "Bog Bash", slug: "bog-bash", state: "live", maker: "Pixel Fern", oneLine: "Everyone jumps in the bog.", about: "A party game for one pond and up to eight frogs.", href: "#bog-bash",
@@ -107,6 +113,7 @@
 <Story asChild name="CaseScreen let in"><CaseScreen onback={() => {}} view={{ ...view, kind: "game", canRemove: false }} initial="accept" /></Story>
 <Story asChild name="CaseScreen picture on news"><CaseScreen onback={() => {}} view={{ ...view, updates: [{ title: "Night pond", body: "A new pond, lit by fireflies.", picture: { key: "news.jpg", src: shot }, held: true }] }} /></Story>
 <Story asChild name="CaseScreen can lock"><CaseScreen onback={() => {}} view={{ ...view, lock: "yes", updates: [{ title: "Night pond", body: "A new pond, lit by fireflies.", picture: { key: "news.jpg", src: shot }, held: true }] }} /></Story>
+<Story asChild name="CaseScreen our AI beside files"><CaseScreen onback={() => {}} view={besideFiles} /></Story>
 <Story asChild name="CaseScreen own"><CaseScreen onback={() => {}} view={{ ...view, own: "yours" }} /></Story>
 <Story asChild name="CaseScreen send back"><CaseScreen onback={() => {}} {view} initial="send-back" /></Story>
 <Story asChild name="CaseScreen reported by them"><CaseScreen onback={() => {}} view={{ ...view, canRemove: false, rest: "down_reported" }} /></Story>
@@ -140,6 +147,7 @@
 <Story asChild name="ReportCase ready"><ReportCase onback={() => {}} view={reported} /></Story>
 <Story asChild name="ReportCase off Ruken"><ReportCase onback={() => {}} view={{ ...reported, state: "taken_off", href: null, clips: [], pictures: [], about: null }} /></Story>
 <Story asChild name="ReportCase owner can lock"><ReportCase onback={() => {}} view={{ ...reported, lock: "owner" }} /></Story>
+<Story asChild name="ReportCase our AI beside files"><ReportCase onback={() => {}} view={{ ...reported, lock: "owner", clips: besideFiles.clips, pictures: besideFiles.pictures }} /></Story>
 <Story asChild name="ReportCase own"><ReportCase onback={() => {}} view={{ ...reported, own: "reported" }} /></Story>
 <Story asChild name="ReportCase only leave up"><ReportCase onback={() => {}} view={{ ...reported, canRemove: false, rest: "down_reported" }} /></Story>
 <Story asChild name="ReportCase take down"><ReportCase onback={() => {}} view={reported} initial="take-down" /></Story>

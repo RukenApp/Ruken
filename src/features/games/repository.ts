@@ -9,9 +9,9 @@ import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import type { ReportInput } from "./reports.ts";
 import { prisma } from "../../lib/server/db.ts";
 import { CALENDAR_ZONE, systemClock, type Clock } from "../../lib/clock.ts";
-import type { Viewer } from "../accounts/accounts.ts";
+import { isAdultOn, type Viewer } from "../accounts/accounts.ts";
 import { ladderFolderOf, type LadderRepository } from "./ladders.ts";
-import { CLIPS_MOST, PICTURES_MOST } from "./media.ts";
+import { CLIPS_MOST, fileIdOf, PICTURES_MOST } from "./media.ts";
 import { achievement, duration, visibleAges, type GameGlance, type GameScreen, type Gate, type Media } from "./page.ts";
 
 const words = pickMakerWords("en");
@@ -322,7 +322,13 @@ export function ladderRepository(clock: Clock = systemClock, db = prisma()) {
       if (!(await db.gameHeldClip.updateMany({ where, data })).count)
         await db.gameClip.updateMany({ where, data });
     },
-  } satisfies LadderRepository & { unrecorded(gameId?: string): Promise<{ key: string }[]> };
+    /** Those of these clips that are in a game by an adult. */
+    async byAdults(keys: string[]) {
+      const games = await db.game.findMany({ where: { publicId: { in: keys.map(publicIdOf) } }, select: { publicId: true, maker: { select: { adultOn: true } } } });
+      const adults = games.flatMap(({ publicId, maker }) => isAdultOn(maker.adultOn, clock) ? publicId : []);
+      return keys.filter(key => adults.includes(publicIdOf(key)));
+    },
+  } satisfies LadderRepository & { unrecorded(gameId?: string): Promise<{ key: string }[]>; byAdults(keys: string[]): Promise<string[]> };
 }
 
 type Shape = "upright" | "wide";
@@ -389,6 +395,35 @@ function mediaStore(db: Prisma.TransactionClient, gameId: string) {
 /** The game that has this clip or picture now, wherever in it, and who made the game. */
 export const gameOfFile = (key: string, db: Prisma.TransactionClient = prisma()) => db.game.findFirst({
   where: { publicId: publicIdOf(key), state: { not: "thrown_away" }, OR: [...shows(key), ...holds(key)] }, select: { id: true, makerUserId: true } });
+
+/** The key of the clip or picture with this id (`fileIdOf`) and its game, or null when no game has it any more. */
+export async function fileById(id: string, db: Prisma.TransactionClient = prisma()): Promise<{ key: string; gameId: string } | null> {
+  const key = { contains: id.slice(11) }, file = { where: { key }, select: { key: true } };
+  const game = await db.game.findFirst({ where: { publicId: id.slice(0, 10), state: { not: "thrown_away" } }, select: { id: true, bannerKey: true, heldBannerKey: true,
+    clips: file, heldClips: file, pictures: file, heldPictures: file,
+    updates: { where: { OR: [{ pictureKey: key }, { heldPictureKey: key }] }, select: { pictureKey: true, heldPictureKey: true } } } });
+  if (!game) return null;
+  const { clips, heldClips, pictures, heldPictures, updates } = game;
+  const found = [game.bannerKey, game.heldBannerKey, ...updates.flatMap(post => [post.pictureKey, post.heldPictureKey]),
+    ...[...clips, ...heldClips, ...pictures, ...heldPictures].map(row => row.key)].find(one => one && fileIdOf(one) === id);
+  return found ? { key: found, gameId: game.id } : null;
+}
+
+/**
+ * What makers put in their games since then, and whose each is. `ready` is false for a clip that has no sizes yet, however long ago it came.
+ * A banner that waits for a check has no time of its own, so it is always among them.
+ */
+export async function newFiles(since: Date, db = prisma()) {
+  const made = { OR: [{ encodedAt: null }, { encodedAt: { gte: since } }] }, added = { createdAt: { gte: since } };
+  const clip = { where: made, select: { key: true, encodedAt: true } }, picture = { where: added, select: { key: true } };
+  const games = await db.game.findMany({ where: { state: { not: "thrown_away" }, OR: [{ clips: { some: made } }, { heldClips: { some: made } },
+    { pictures: { some: added } }, { heldPictures: { some: added } }, { heldBannerKey: { not: null } }] },
+  select: { heldBannerKey: true, maker: { select: { id: true, adultOn: true } }, clips: clip, heldClips: clip, pictures: picture, heldPictures: picture } });
+  return games.flatMap(({ heldBannerKey, maker, clips, heldClips, pictures, heldPictures }) => [
+    ...[...clips, ...heldClips].map(({ key, encodedAt }) => ({ key, maker, ready: !!encodedAt })),
+    ...[...pictures, ...heldPictures, ...heldBannerKey ? [{ key: heldBannerKey }] : []].map(({ key }) => ({ key, maker, ready: true })),
+  ]);
+}
 
 /** Holds a game until the transaction ends, so nothing in it is added, sent, let in or taken away meanwhile. */
 export const holdGame = (tx: Prisma.TransactionClient, id: string) => tx.$queryRaw`SELECT id FROM "Game" WHERE id = ${id} FOR UPDATE`;

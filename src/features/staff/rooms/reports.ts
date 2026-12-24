@@ -11,7 +11,7 @@ import { moderateReview, readDecision, reportedReviews, reviewCase, reviewReposi
 import { moderatePost, postCase, reportedTalks, talkRepository, whosePost } from "../../talks/talks.ts";
 import { shownOf } from "../case.ts";
 import { may } from "../jobs.ts";
-import { keepTaken, lastChanges, latest, saidAtFirst, stillHere } from "../repository.ts";
+import { keepTaken, lastChanges, latest, saidAtFirst, stillHere, withWords } from "../repository.ts";
 import type { ReportedPage, ReportedPost, ReportQueue, ReportRow } from "../views.ts";
 import { findingFor, seriousFirst } from "./ai.ts";
 import { mayLock, putUp } from "./child-safety.ts";
@@ -165,7 +165,8 @@ export async function reportedPost(access: Access, kind: string, id: string): Pr
 export async function report(access: Access) {
   const { checks, userId, slug } = access, { id, page, ...found } = await checks.reported(userId, slug), { down: whose } = await checks.whoseGame(userId, slug);
   const own = await ownFor(access, whose), down = await ownFor(access, whose, TAKES_DOWN), up = found.state !== "taken_down";
-  return { ...found, ...shownOf(page), lock: await mayLock(access, whose.writer), reports: found.reports.map(({ reason, note, changedAt }) => ({ reason, note, changedAt })), own,
+  const lock = await mayLock(access, whose.writer), view = shownOf(page);
+  return { ...found, ...lock ? await withWords(view) : view, lock, reports: found.reports.map(({ reason, note, changedAt }) => ({ reason, note, changedAt })), own,
     ai: await foundOn(access, { kind: "game", subject: id }, found.reports), rest: up && !own ? restOf(down) : null, canRemove: up && !down };
 }
 

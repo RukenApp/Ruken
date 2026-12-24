@@ -63,8 +63,8 @@
     {#each view.updates as update, i (i)}
       <b>{update.title}</b><p>{update.body}</p>
       {#if update.picture}
-        {@const { key, src } = update.picture}
-        <LockFile file={key} about={update.title} lock={view.lock} {...lock}>
+        {@const { key, src, ai } = update.picture}
+        <LockFile file={key} about={update.title} {ai} lock={view.lock} {...lock}>
           {#if update.held}<b>{w.pending}</b><BlurredPicture {src} title={update.title} />{:else}<img {src} alt={update.title} />{/if}
         </LockFile>
       {/if}

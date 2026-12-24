@@ -4,11 +4,11 @@ import { prisma } from "../../../lib/server/db.ts";
 import { decided, type Decider, type Whose } from "../../actions/actions.ts";
 import { holdPage } from "../../childsafety/childsafety.ts";
 import { decideHiddenMessage, holdMessage, whoseMessage } from "../../gethelp/gethelp.ts";
-import { isLabel, isPicture, labelOf, postOf, waitsForCase } from "../../looks/looks.ts";
+import { isLabel, isPicture, labelOf, postOf, saidOfFiles, waitsForCase } from "../../looks/looks.ts";
 import { clearLabel, recheckLink, REFUSAL_REASONS, setLabel, takeDownPicture } from "../../profiles/profiles.ts";
 import { appendRecord, chicagoDay, closeFlag, tell, wasFine } from "../../record/record.ts";
 import { REPORT_REASONS, type AiView } from "../finding.ts";
-import type { LabelKind, PictureKind, PostKind } from "../views.ts";
+import type { LabelKind, Media, PictureKind, PostKind, Review } from "../views.ts";
 import { MOST_POSTS, postsNow } from "./ai.ts";
 import { waitingFlags } from "./reads.ts";
 
@@ -22,6 +22,14 @@ const flagView = ({ wouldHide, reason: saw }: { wouldHide: boolean; reason: stri
 export async function sawHidden(things: { kind: PostKind | PictureKind; id: string }[]): Promise<Map<string, { ai: AiView; at: Date }>> {
   const cards = await prisma().aiFlag.findMany({ where: { hid: true, decidedAt: null, thingId: { in: things.map(({ id }) => id) } }, select: { kind: true, thingId: true, wouldHide: true, reason: true, at: true } });
   return new Map(cards.map(({ kind, thingId, at, ...card }) => [kind + " " + thingId, { ai: flagView(card), at }]));
+}
+
+/** A game's clips and pictures, with what our AI says beside each. It is advice: a person decides, with it or without. */
+export async function withWords<View extends Media & Partial<Pick<Review, "updates">>>(view: View): Promise<View> {
+  const { clips, pictures, updates } = view, ofNews = updates?.flatMap(({ picture }) => picture ?? []) ?? [];
+  const said = await saidOfFiles([...clips, ...pictures, ...ofNews].map(({ key }) => key));
+  const ai = <File extends { key: string }>(file: File) => ({ ...file, ai: said.get(file.key) });
+  return { ...view, clips: clips.map(ai), pictures: pictures.map(ai), ...updates && { updates: updates.map(post => ({ ...post, picture: post.picture && ai(post.picture) })) } };
 }
 
 /**

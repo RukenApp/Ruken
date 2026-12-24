@@ -250,6 +250,11 @@ export const words = {
     game: { fine: "Let it in", no: "Send it back", unsure: "Ask a person" },
     media: { fine: "Let it show", no: "Keep it out", unsure: "Ask a person" },
     off: "Our AI hasn't looked.",
+    // Under one clip or picture of a game. A person sees each of them before players do.
+    file: {
+      fine: "Our AI: Looks fine", clip: "Our AI: Looks fine. It can't hear music, so listen to it.", child: "Our AI: This could harm a child. Lock it now.",
+      bad: (why: string) => `Our AI: Breaks a rule · ${why}`, unsure: (why: string) => `Our AI: Not sure · ${why}`,
+    },
     rests: {
       off: "Our AI is resting, so this one is yours to decide.", limit: "Our AI is resting until the owner raises this month's limit. This one is yours to decide.",
       day: "Our AI is resting until tomorrow. This one is yours to decide.", over: "Our AI stopped itself until the owner starts it again. This one is yours to decide.",
@@ -778,7 +783,7 @@ export const words = {
         ai_looks: {
           title: "Check new posts", line: "Our AI looks at each review, answer, talk, reply, name, line, page address, link and picture, and lists what it isn't sure about in Held", ask: "Turn checking new posts off?",
           off: "Nothing checks new posts. People can still report them. The other three go off too.",
-          back: "Turn checking new posts on?", on: "Our AI looks at each new post, name, line, page address, link and picture, and lists what it isn't sure about in Held. It hides one only when it could harm a child, and that goes to you first. It can't hide an address. It never gets the links and pictures of people under 18.",
+          back: "Turn checking new posts on?", on: "Our AI looks at each new post, name, line, page address, link and picture, and lists what it isn't sure about in Held. It hides one only when it could harm a child, and that goes to you first. It can't hide an address. It also looks at the clips and pictures in a game, and what it says is under each one in To check. It never gets the links, clips and pictures of people under 18.",
         },
         ai_look_messages: {
           title: "Check help messages", line: "It reads the private messages between players and makers too, only for harm to a child and scams", ask: "Turn checking help messages off?",

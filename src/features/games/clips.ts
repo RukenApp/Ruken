@@ -1,6 +1,7 @@
 import { keepForUndo } from "./undo.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
+import { looksOn } from "../record/record.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { clipLength } from "./clip-length.ts";
 import { fakeEncoder } from "./fake-encoder.ts";
@@ -15,7 +16,7 @@ const words = pickMakerWords("en");
 const w = words.media;
 export const CLIP_MAX_BYTES = 30_000_000;
 type Shape = "upright" | "wide";
-type Root = Pick<AppRoot, "files" | "encoder" | "auth" | "runInBackground">;
+type Root = Pick<AppRoot, "files" | "encoder" | "auth" | "runInBackground"> & Partial<Pick<AppRoot, "looker">>;
 
 export function encoderOf(root: Root, repo = ladderRepository()) {
   if (!root.auth.production) return fakeEncoder(root.files, repo);
@@ -27,12 +28,18 @@ export async function recordClips(files: Root["files"], gameId?: string, repo = 
   for (const { key } of await repo.unrecorded(gameId)) await recordLadder(repo, files, key);
 }
 
+/** Which of these clips our AI is to look at, so the encoder keeps what it needs beside their sizes. None while the looks are off, or by someone under 18. */
+async function toLookAt({ looker }: Root, keys: string[], repo: ReturnType<typeof ladderRepository>): Promise<Set<string>> {
+  const looks = keys.length > 0 && !!looker && looker.name !== "off" && (await looksOn(looker)).looks;
+  return new Set(looks ? await repo.byAdults(keys) : []);
+}
+
 export async function encodeClips(root: Root, clock: Clock = systemClock) {
   const repo = ladderRepository(clock);
   await recordClips(root.files, undefined, repo);
   const encoder = encoderOf(root, repo);
-  const keys = await clipsToEncode(root.files, clock.epochMs());
-  for (const key of keys) await encoder.stream(key);
+  const keys = await clipsToEncode(root.files, clock.epochMs()), look = await toLookAt(root, keys, repo);
+  for (const key of keys) await encoder.stream(key, look.has(key));
   return keys.length;
 }
 
@@ -77,7 +84,7 @@ export function clipsOf(root: Root, owner: MakerGame, shape: Shape, clock: Clock
     async upload(request: Request, mode: "add" | "first" = "add") {
       const bytes = await uploadBytes(request, CLIP_MAX_BYTES, w.largeVideo);
       const { contentType, extension: ext } = clipInfo(request.headers.get("content-type") ?? "", bytes);
-      const encoder = encoderOf(root, ladderRepository(clock));
+      const ladders = ladderRepository(clock), encoder = encoderOf(root, ladders);
       const key = `clips/${owner.publicId}/${shape}-${random()}.${ext}`;
       let replaced: string | undefined;
       const clip = await storeUpload(files, key, bytes, () => repo.edit(owner, partOf(shape), clock, async (store, game) => {
@@ -90,7 +97,7 @@ export function clipsOf(root: Root, owner: MakerGame, shape: Shape, clock: Clock
         }
         return store.addClip(held, { key, shape, contentType, bytes: bytes.length, position });
       }));
-      root.runInBackground(() => encoder.stream(key));
+      root.runInBackground(async () => encoder.stream(key, (await toLookAt(root, [key], ladders)).has(key)));
       if (replaced) {
         await files.delete(replaced);
         await deleteLadderOf(files, replaced);

@@ -189,7 +189,7 @@ The Gemini cost in this document uses the higher number each time.
 | A photo or banner | In, 18 and up | Public. Under 18 nobody else sees it, so it isn't sent. It is looked at when they turn 18 |
 | A page's address (`@name`) | In, lists only | Public. The AI can't change it, as links to the page would break |
 | Help messages between a player and a maker | In, for two things only | Private. The owner said yes, for harm to a child and scams |
-| A game's clips and pictures | In, as advice | A person sees them before players do. The AI's word sits beside them. Possible harm to a child is locked before anyone opens it |
+| A game's clips and pictures | In, 18 and up, as advice | A person sees them before players do. The AI's word sits beside them. Possible harm to a child is locked as soon as our AI has looked |
 | Fan clips and their words | In, with Slice 10a | Public, and checked before they show |
 | A game's name, line, description, updates and content note | Out | A person reads them before players do |
 | Achievement names | Out | Nothing writes them yet. They come with the game, so a person sees them |
@@ -207,6 +207,7 @@ The Gemini cost in this document uses the higher number each time.
 2. The person gets their answer. The post is up.
 3. The route calls `lookSoon(root, personId)`, which runs in `waitUntil`. It takes up to three of that person's waiting rows.
 4. For each row it claims the row, sets money aside, asks, writes the answer and the cost, and then acts. It stops by 25 seconds.
+   **What is in a game starts another way** (section 6): the hourly job adds those rows, and it alone looks at clips.
 5. **If the Worker dies anywhere here, the to-do row is still waiting.** Two things pick it up: any later look on the site takes up to three rows that are over five minutes late, and the hourly job takes the rest. A row is left alone for twice as long each time it is taken, so one that always goes wrong comes round less and less.
 
 **Why no queue or faster cron.** Cloudflare suggests a queue for work that can't finish in time, but the row in our own database already keeps it. A cron every few minutes would keep the database awake day and night, and Neon only [sleeps after 5 quiet minutes](https://neon.com/docs/introduction/scale-to-zero). The cost of this choice: on a quiet night, a look that was cut off can wait up to an hour.
@@ -235,7 +236,7 @@ The fingerprint is an HMAC of everything we would send, made with a key only the
 
 ### Limits for one person
 
-In a day: 200 looks at words, 10 at names, lines and links, 10 at pictures. No ordinary day comes near 200, so the full question covers it. The $20 stop for words stays above this limit. The limits on posting stay as they are. Past the limit the post still shows, and the free checker looks at its words at once. **That one is weaker.** It can't be asked our question about harm to a child. All it has is one flag for sexual words about a child, so it misses an adult who asks a child to keep a secret or to meet. Staff get **one** card: "This person posted 214 things today" (proposed). Names, lines and addresses have none, as only the last one of each shows. So a flood costs little and is seen. A picture past its limit gets a card for staff, because the free checker can't see that kind of harm in one. It never waits where nobody sees it (Unit G).
+In a day: 200 looks at words, 10 at names, lines and links, 10 at pictures, 30 at what is in their games. No ordinary day comes near 200, so the full question covers it. The $20 stop for words stays above this limit. The limits on posting stay as they are. Past the limit the post still shows, and the free checker looks at its words at once. **That one is weaker.** It can't be asked our question about harm to a child. All it has is one flag for sexual words about a child, so it misses an adult who asks a child to keep a secret or to meet. Staff get **one** card: "This person posted 214 things today" (proposed). Names, lines and addresses have none, as only the last one of each shows. So a flood costs little and is seen. A picture past its limit gets a card for staff, because the free checker can't see that kind of harm in one. It never waits where nobody sees it (Unit G). A game's clip or picture past its limit gets no card, as a person sees it anyway.
 
 ## 3. What the AI is asked
 
@@ -255,7 +256,7 @@ One call asks every question about one thing. Each question gets its own number 
 | **Is it talking to a checker or an AI, or telling it what to answer?** | yes | yes | always lists |
 | Is any of it in a language we didn't test? | yes | no | a brake. Until Unit K's examples pass in another, only English is tested |
 
-These are the reasons staff already use, but for `self_harm`, which is new. The checker is asked about it only once Unit M's own switch is on. Help messages are left out of it, because the owner said yes to two things only there.
+These are the reasons staff already use, but for `self_harm`, which is new. The checker is asked about it only once Unit M's own switch is on. Help messages are left out of it, because the owner said yes to two things only there. So are a game's clips and pictures: they show a game, and a person sees each one.
 
 ### The levels (starting numbers)
 
@@ -340,9 +341,9 @@ An AI's guess is not proof. Whether it starts the legal duty to report is not ou
 No video model is needed. **A clip is looked at as still pictures and as words.**
 
 1. The clip is uploaded and the encoder makes its sizes, as now. It already runs `ffmpeg`. While the looks are on, it then also makes **one still a second**, up to 432 pixels on the long side, and a small sound file. It does that by itself after the sizes, so a clip whose stills can't be made still plays.
-2. When the sizes are recorded, the same transaction adds a to-do row. The stills and the sound are kept privately until the look is over, then deleted.
-3. The sound becomes words, with `gpt-transcribe`. Then one call sends all the stills in order, with the words, and asks the questions. Nothing is given a public address.
-4. **A maker's clip** already waits for a person. The AI's word sits beside it. If the AI hasn't answered, the person decides without it.
+2. The hourly job adds a to-do row for each new clip that has its sizes, and for each new picture in a game, while the looks are on and its maker is an adult. It isn't done as the sizes are recorded: many places record them, and the word is only advice. So it can take an hour or two to be there. Each file is asked about once, and never after a lock. The stills and the sound are kept privately until the look is over, then deleted, and after a day when nobody asked for them.
+3. The sound becomes words, with `gpt-transcribe`. Then one call sends all the stills in order, with the words, and asks the questions. Nothing is given a public address. Those are two calls, of up to 10 and 20 seconds, which is too long for what runs after an answer. So only the hourly job looks at clips. The words are kept nowhere. When the sound is refused, that is a refused clip (section 5). When nobody can make it out, our AI is never more than not sure.
+4. **A maker's clip** already waits for a person. The AI's word sits beside it. If the AI hasn't answered, the person decides without it. The same goes for a picture of a game. Our AI hides neither, and makes no card about one: its lock for possible harm to a child is the only thing it does by itself.
 5. **A fan clip** stays private until its check ends. With no answer, a person looks. Slice 10a's rules hold: the AI passes only clear ones, and a person sees a creator's first clip, every unsure one, every look again, and everyone under 18.
 
 **Is that as good as a video model?** For what is seen, about the same: Gemini also takes [one frame a second](https://aistudio.google.com/docs/video-understanding) unless told otherwise. For what is heard, it is weaker:
@@ -387,7 +388,7 @@ The staff AI's other calls use the same holds and the same $25. They stop with t
 
 Pictures come last because nobody can search for a bad one, and they can do the most harm.
 
-**After one of our own stops, the free checker goes on.** (Section 8 has what happens when OpenAI turns us away.) Words and pictures still get a look at no cost. It knows fewer of our reasons, so it lists and hides nothing, with one exception: words that may be harm to a child are hidden and locked, as after a paid look. A clip waits for a person. The owner's outline said that checking stops at $25. Every check that costs money does.
+**After one of our own stops, the free checker goes on.** (Section 8 has what happens when OpenAI turns us away.) Words and pictures still get a look at no cost. It knows fewer of our reasons, so it lists and hides nothing, with one exception: words that may be harm to a child are hidden and locked, as after a paid look. A clip waits a day for money, and a person decides without our AI. The owner's outline said that checking stops at $25. Every check that costs money does.
 
 When money comes back, looks still waiting from the last 24 hours are done. Older ones close as "not looked at". Staff see the count.
 
@@ -435,7 +436,7 @@ The person who posted never notices. Their post is already up.
 | Slow | Stop waiting after 8 seconds for words, 15 for a picture and 20 for a clip |
 | 429 for going too fast, or 500, 503, 504 | Once more after 2 seconds. Then after 1 hour, 2, 4 and 8, and a last time at 24 hours |
 | Five failures in a row | The paid looks rest for 10 minutes, so timeouts don't eat the money, and the free checker goes on. Five refused or unreadable calls in a row count too, so a change at OpenAI can't lock or list everything. Those count only when they are about more than one person's posts, so nobody can stop the looks alone. The owner's Desk says so for a day. While it goes on, the Desk is told again each day, also when only one person posts |
-| Still nothing after 24 hours | Words close as "not looked at". A picture goes on the staff list |
+| Still nothing after 24 hours | Words close as "not looked at", and so does what is in a game. A picture on someone's page goes on the staff list |
 | 429 because the credit or a spending limit is used up | The paid looks rest until someone presses `Try again`, and the free checker is asked. It uses the same account. We don't know yet whether it answers one with no credit: we check that once, before the switch goes on. If it is turned away too, nothing checks new posts, and the owner's Desk says so in a red line at the top that leads to Our AI. It shows only while the full check can't run either, and goes by the newest answer of the free checker that says anything about our key or our credit: a slow one says nothing of those. So it is gone once something looks again, once the checks are off, and at once after `Try again`. After a day with no post to look at it goes too, but not while the paid looks rest. The red line names no button, because it leads to Our AI, which has it. Anything else our AI stopped by itself is in a card of its own on the Desk, "Our AI", which names the button as Our AI does: "Try again: posts" |
 | 401 or 403, a bad key | The paid looks rest in the same way. The free checker uses the same key, so it is turned away too, and the Desk says that nothing checks new posts |
 | Nothing, as the checks are on and there is no key at all | The Desk says that nothing checks new posts, and why. Set up says "Not working" |
@@ -452,7 +453,7 @@ Both kinds of 429 look alike, so we read `error.code`. `rate_limit_exceeded` and
 
 ## 9. What is sent, kept and logged
 
-**Sent:** the words, with phone numbers, emails and birth dates blotted out; what kind of post it is; the game's name, age rating and kind; for a reply, the talk's title and the words it answers; a copy of the picture with the hidden details a phone writes (place, time, device) taken out; a clip's stills and its sound.
+**Sent:** the words, with phone numbers, emails and birth dates blotted out; what kind of post it is; the game's name, age rating and kind; for a reply, the talk's title and the words it answers; a copy of the picture with the hidden details a phone writes (place, time, device) taken out; a clip's stills and its sound. With a game's clip or picture go the game's age rating and kind, and not its name.
 
 **Never sent:** anything by someone below the age at the top of this document, the name of a game whose maker is below it, who wrote it, their account, `@name`, phone, address, age, internet address, or the file's address. A name goes only when the name itself is what we check. People can still write their own name inside a post or show it in a picture, and we can't catch every one.
 
@@ -493,6 +494,7 @@ This is a small unit of its own once a service says yes. The owner applies to al
 - **Held** gets one more part: "Our AI wants you to look". Each card has the post, what it answers, the reason, how sure, whether it would have hidden it, and `Take it down` or `Leave it up`. "Sure" is one it would have hidden, and those come first. Then the longest wait. A post that is reported, or that our AI hid, waits in that list alone, and one decision ends both. A post that the owner has a child-safety case about isn't in Held at all, and nobody else can decide on it. Someone who posted more than our AI looks at in full has a card of their own, with `I've looked`, and it never falls off the list behind the posts. A name, a line or an address has a card in the same part, also when our AI hid it: `Leave it up` or `Take it down`, `Put it back` or `Keep it hidden`, and for an address `I've looked`. A person who decides that a name or a line stays down leaves its words on the card for 90 days. After that only what stands in for it is left. A picture that is up has a card there too, blurred until pressed, and one that our AI hid waits among those a check held. Once Unit M is on, someone who may hurt themselves comes before all of them.
 - **Which button stands out on a post:** `Take it down` when our AI is sure that it breaks a rule, `Leave it up` when it is sure that it doesn't, and neither when it isn't sure, when it gave no answer, or while it rests. `Take it down` always asks why. On a reported post, what our AI said after the report goes before what it said when the post went up.
 - **A post has the lock that a picture has** (section 5). `Lock it: it could harm a child` comes first among its buttons, in red words with a red line round them, in Held and on a report. It asks once. The card that asks why a post comes down says to go back and press it. A review of stars alone has no words, so it has no lock. Nor has an ask to look again: that post is down already.
+- **A game's case**, in To check and on its report, has our AI's word under each clip and picture, above the lock: "Our AI: Looks fine", "Our AI: Not sure · Something else", "Our AI: Breaks a rule · It's too gory" or "Our AI hasn't looked." A clip that looks fine says too that our AI can't hear music. While possible harm to a child still waits for its lock, it says "Our AI: This could harm a child. Lock it now." Whoever may not lock there, as it is their own game, sees no word. One our AI wasn't asked about has none.
 - **A report** shows what the AI said when the post went up, from a full look at the words as they are now. The free checker's "fine" isn't shown: it knows too little.
 - **Our AI** gets: spent, set aside and the limit; which stop is on, and when only the full check of new posts has used up its share; looks today; how many were not looked at, which counts those that were given up or skipped, and those the checker refused or gave no answer we could read; how often staff agreed; and, while it may hide or once it has, how many it hid in the last 30 days and how many of those staff put back.
 - **The Desk** says when checks have stopped, and why, in a card called "Our AI" whose button goes there. When nothing at all checks new posts, that is the red line in section 8, and the Desk doesn't say that nothing is waiting. In Our AI the same words come first in the first card, in red.
@@ -574,7 +576,7 @@ It follows Slice 8's rules: a lock timeout, creates only, and a rollback file th
 7. A post a person put back is never hidden again while its words stay the same.
 8. With the hide switch off, only possible harm to a child is hidden.
 9. A refusal is never "fine", and a picture under suspicion is never sent again.
-10. No picture, banner or link of someone under 18 is sent, and nothing at all by someone below the lowest age where they live. The name of a game made by such a person stays out too. No account, phone, address or `@name` is sent, for any kind.
+10. No picture, banner or link of someone under 18 is sent, nor what is in their games, and nothing at all by someone below the lowest age where they live. The name of a game made by such a person stays out too. No account, phone, address or `@name` is sent, for any kind.
 11. Nothing on the list of what logs must not hold reaches Sentry.
 12. With no key, production makes no call and writes no row, and Slice 8's own AI stays off when the key is added.
 13. Only `openai.ts` names OpenAI's address. Only `root.ts` reads the key.
@@ -622,7 +624,7 @@ flowchart LR
 | **I** Help messages | Hide one message. "Look again" for it. **Written on `t3/ai-looks-h13`.** A message that stays up gets no card, also when our AI wasn't sure or couldn't read it, so nobody reads it. The two exceptions are possible harm to a child, which is locked and the Owner's, and a clearly bad one that is hidden. While nobody has decided, both sides read "We're checking this message." "Look again" is there for one that staff took down after a report too | 550 | no | `.pg.ts`: with the switch off nothing is sent; an unsure answer leaves no card |
 | **J1** Stills and speech | The encoder's stills and sound file. The transcript. They are deleted after the look. **Written on `t3/ai-looks-h14`.** Nothing asks for them until J2b. A clip that goes on after 61 seconds, or that has a part missing, counts as one our AI can't look at | 450 | no | Encoder: a tall, a wide and a silent clip; one still a second; no place or device left in them. Unit: a clip with no speech |
 | **J2a** The lock for game clips and pictures | The lock, the case and the way back for what a maker puts in a game. A person can press it. **Written on `t3/ai-looks-h15`.** It has no switch | 900 | words only | `.pg.ts`: a locked clip and all its sizes answer 404, and a wrong one goes back where it was. Unit: a big file is moved in pieces |
-| **J2b** Looking at game clips and pictures | A look when the sizes are recorded, the word beside the game's check, and our AI's press of that lock | 750 | words only | `.pg.ts`: a game can be decided with no answer |
+| **J2b** Looking at game clips and pictures | A look in the hourly job, the word beside the game's check, and our AI's press of that lock. **Written on `t3/ai-looks-h16`.** A clip whose sizes were made while the looks were off has no stills, so it says that our AI hasn't looked | 1,000 | words only | `.pg.ts`: a game can be decided with no answer |
 | **K** The examples | About 400 made-up ones, and the script that runs them by hand | 600 | no | The script refuses to run in CI, and stops at $1 |
 | **L** Privacy, and on | The lines in section 16, "Who we share with", the How we decide page, the feature map, a page for staff. **Before the last hold on `ai_looks` comes off**, two fixes from H's review must be in: words that come back while the owner has a case about them hide the post (H3-1), and staff still get their card after the owner's "not harm" when no answer is left (H3-2). No public page says which kinds of hiding are on | 250 | words only | The switch reads that the lines are live |
 
