@@ -34,6 +34,8 @@ interface Kind {
   why?: (ask: Ask) => string;
   /** It is about money: there is no such ask while there is no provider, and `code` says whether a yes takes the six numbers. With `list` it also takes the list that the person's page showed. It is never about an account. */
   money?: { code: boolean; list?: true };
+  /** It ends with whoever asked, as each one with `money` does. For the two others that let money leave: a refund is about an account and payouts are a switch, so neither can go by the other rules of `money`. */
+  withAsker?: boolean;
   /** Whose money it is now, for one that isn't a whole month or Ruken's own. Someone can have got a share since it was asked. */
   whose?: (ask: Pick<Ask, "about" | "payload">, now: Date, tx?: AskTx) => Promise<string[]>;
   /** Throws a `GameError` that says why when it can't be done any more, before a yes uses up any numbers. A no needs none of it. */
@@ -58,7 +60,7 @@ function stop(refusal: keyof typeof STOPS | null) {
 }
 
 /** A switch that comes back on with a second yes. */
-const backOn = (name: SwitchAsk["kind"]): Kind => ({ ask: "set_up", yes: "set_up", room: "set_up", did: "switch.on",
+const backOn = (name: SwitchAsk["kind"]): Kind => ({ ask: "set_up", yes: "set_up", withAsker: name === "payouts", room: "set_up", did: "switch.on",
   run: async (tx, { why }, at, _root, by) => {
     if (!await turn(tx, name, by, { off: false, why, at })) throw new GameError(shell.fresh, 409);
   } });
@@ -71,7 +73,7 @@ const holdEnds = (end: keyof typeof HOLD_ASKS): Kind => ({ ask: "money_move", ye
 export const KINDS: Record<AskKind, Kind> = {
   ban: { ask: "ban_ask", yes: "ban_yes", room: "safety", did: "account.ban", detail: ask => ({ reason: strikeReason(ask) }), lock: lockComputers,
     run: async (tx, ask, at, root) => stop(await closeForGood(tx, ask.about, { reason: strikeReason(ask), calledById: ask.askedById, at, phoneKey: root.bans.phoneKey })) },
-  refund: { ask: "refund", yes: "refund_yes", room: "find", did: "refund.done", detail: ask => ({ cents: Number(ask.payload.cents), why: refundReason(ask) }), why: ask => ask.why,
+  refund: { ask: "refund", yes: "refund_yes", withAsker: true, room: "find", did: "refund.done", detail: ask => ({ cents: Number(ask.payload.cents), why: refundReason(ask) }), why: ask => ask.why,
     run: async (tx, ask, _at, root, _by, line) => {
       if (refundsOf(root).name === "off") throw new GameError(refund.off, 409);
       // The answer has their account locked, so it can't go between this and the refund.
@@ -162,13 +164,11 @@ export async function seatOf({ userId, job, ticks }: Access["staff"], ask: Pick<
   return await aloneWith([yes], whose, tx) ? "alone" : mine ? "own" : "first";
 }
 
-/**
- * Why no yes to an ask about money counts any more, or null: whoever asked was ended or paused, or has another job that can't ask for it. What they wrote down is worth no more than they are, and a
- * yes can send money. Someone at work can ask for it again. Any other ask outlives whoever made it.
- */
+/** Whether an ask of this kind counts only while whoever made it could still make it. What they wrote down is worth no more than they are, and a yes can send money. Any other ask outlives them. */
+export const endsWithAsker = (name: AskKind) => !!KINDS[name].money || !!KINDS[name].withAsker;
+/** Why no yes to such an ask counts any more, or null: whoever asked was ended or paused, or has another job that can't ask for it. Someone at work can ask for it again. */
 export async function askerGone({ askedById }: Pick<Ask, "askedById">, name: AskKind, tx?: AskTx): Promise<string | null> {
-  const { ask, money } = KINDS[name];
-  return !money || (await atWork(tx))(ask).includes(askedById) ? null : two.left;
+  return !endsWithAsker(name) || (await atWork(tx))(KINDS[name].ask).includes(askedById) ? null : two.left;
 }
 
 /** What a yes to an ask does, when this person may give it. `saw` is the list their page showed, for a payday. */

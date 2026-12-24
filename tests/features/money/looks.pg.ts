@@ -3,11 +3,12 @@ import { payoutsOf } from "../../../src/features/money/adapters.ts";
 import { toMonth } from "../../../src/features/money/calendar.ts";
 import { runMoneyDay } from "../../../src/features/money/daily.ts";
 import type { Asked, Says, Written } from "../../../src/features/money/looks.ts";
-import { askAbout, payHour } from "../../../src/features/money/payday.ts";
+import { askAbout, askAboutRefused, payHour } from "../../../src/features/money/payday.ts";
 import type { Found, Payouts } from "../../../src/features/money/ports.ts";
 import { inLedger } from "../../../src/features/money/store/ledger.ts";
 import { coinflowSaid, standsAt, unexplained, WrittenRefused } from "../../../src/features/money/store/looks.ts";
 import { approvePayday, buildPayday, stopPayday, unsettled } from "../../../src/features/money/store/payday.ts";
+import { lostPayouts } from "../../../src/features/money/store/paydays.ts";
 import { asRequest, booksIn, stoppingAt, takingsSaying } from "../../support/books.ts";
 import { empty } from "../../support/empty.ts";
 import { TestClock } from "../../support/test-clock.ts";
@@ -368,13 +369,45 @@ describe("the looks", () => {
     expect(seen).toEqual([[{ ledger: true, payouts: 1 }], [{ ledger: true, payouts: 1 }]]);
   });
 
-  it("go on each day for thirty days after a payout ended, and no longer", async () => {
+  it("go on each day for thirty days after one was paid, and no longer", async () => {
     await standing("paid");
     finds = [];
     expect(await day(after(24 * 30))).toMatchObject({ did: { payouts: { posted: 0, failed: 0 } } });
     expect(finds).toHaveLength(1);
     await day(after(24 * 30 + 2));
     expect(finds).toHaveLength(1);
+  });
+
+  it.each(["failed", "returned"] as const)("go on each day for 75 days after one ended that is %s, and after that until somebody answers", async state => {
+    await standing(state);
+    const asked = async (days: number) => { finds = []; await quietly(() => day(after(24 * days))); return finds.length; };
+    const waits = async () => (await asRequest(db, () => unsettled())).length;
+    expect([await asked(31), await waits()]).toEqual([1, 0]);
+    // On the last of them nobody answers. So it is asked about again, and its person is on no list meanwhile.
+    finding("down");
+    expect([await asked(75), await waits(), await asked(77)]).toEqual([1, 1, 1]);
+    finding(state);
+    expect([await asked(78), await waits(), await asked(79)]).toEqual([1, 0, 0]);
+  });
+
+  it("hear of one that was lost and is found on day 40, after their pay went a second time", async () => {
+    await standing("sending");
+    await hour(after(24.1));
+    const { id, userId, state } = await theOne(), APRIL = toMonth("2027-04"), EVE = new Date("2027-05-14T16:00:00Z"), askId = "ask" + ++made;
+    expect([state, await whereMoneyIs()]).toEqual(["failed", "owed"]);
+    await books.final(APRIL, [userId!, 1000]);
+    // It is asked about once more right before the next list, and still nobody finds it.
+    finds = [];
+    await asRequest(db, () => askAboutRefused(root, at(EVE), port()));
+    expect(finds).toEqual([id]);
+    await asRequest(db, () => inLedger(async tx => approvePayday(tx, askId, await buildPayday(tx, askId, "staff", { readyCents: 1_000_000, heardAt: EVE }, at(EVE)), { userId: "second", alone: false }, at(EVE))));
+    onSend = sent;
+    await hour(new Date("2027-05-17T16:00:00Z"));
+    expect(await db.payout.findFirst({ where: { id: { not: id } } })).toMatchObject({ userId, state: "sent", sentCents: 4000 });
+    // Lost on 16 April, found on 26 May: they owe the first thirty dollars back, and the next payday keeps them.
+    finding("paid");
+    expect((await day(new Date("2027-05-26T16:00:00Z"))).did.payouts).toMatchObject({ posted: 1, failed: 0 });
+    expect([(await db.payout.findUniqueOrThrow({ where: { id } })).state, (await books.accounts())[`maker:${userId}:payable`]]).toEqual(["paid", 3000]);
   });
 
   it("count a day's answer that didn't come as failed, and one that moved a payout as posted", async () => {
@@ -638,6 +671,45 @@ describe("what the provider answers in writing", () => {
     onFind = key => ({ id: "co:" + key, status: "returned" });
     await ask(id, after(41 * DAY));
     expect([(await theOnly(id)).state, await whereMoneyIs()]).toEqual(["returned", "owed"]);
+  });
+
+  it.each(["failed", "returned"] as const)("takes a later letter that says one that is %s arrived over an older one, while the search answers about the same other payout", async state => {
+    await standing(state);
+    const { id } = await theOne(), own = "co:" + id, now = after(2 * DAY);
+    const can = () => asRequest(db, async () => (await lostPayouts({ picked: id, alone: true }, at(now))).map(({ lost, can }) => [lost, can]));
+    await another("co:other");
+    expect([await enter(id, "never-sent", own, after(DAY)), await can()]).toEqual([state, [[false, ["arrived"]]]]);
+    for (const said of ["never-sent", "came-back"] as const) expect(await enter(id, said, own, now), said).toBe("state");
+    expect(await enter(id, "arrived", "co:other", now)).toBe("number");
+    expect([await enter(id, "arrived", own, now), await whereMoneyIs(), await waits(id, now)]).toEqual(["paid", "gone", [[], []]]);
+    // The newest one counts, whatever it says.
+    expect([await enter(id, "came-back", own, now), await whereMoneyIs(), await waits(id, now)]).toEqual(["returned", "owed", [[], []]]);
+    // Once the search says something about this one, that counts and no letter.
+    finding("failed");
+    expect([await enter(id, "arrived", own, now), await can()]).toEqual(["state", [[false, []]]]);
+  });
+
+  it("is asked about for 75 days from its letter, however long ago it ended, and after that until somebody answers", async () => {
+    await standing("failed");
+    const { id } = await theOne(), asked = async (days: number) => { finds = []; await quietly(() => day(after(days * DAY))); return finds; };
+    await another("co:other");
+    expect(await enter(id, "never-sent", "co:" + id, after(90 * DAY))).toBe("failed");
+    expect([await asked(164), await asked(166)]).toEqual([[id], []]);
+    // While nobody answers, nobody knows whether they can be paid again. It isn't on the list for the provider once more.
+    onFind = () => DOWN;
+    expect(await ask(id, after(167 * DAY)).catch(refusal)).toBe("down");
+    expect([await waits(id, after(167 * DAY)), await asked(168)]).toEqual([[[], [id]], [id]]);
+    finding("paid");
+    expect([await asked(169), (await theOnly(id)).state, await whereMoneyIs(), await waits(id, after(169 * DAY))]).toEqual([[id], "paid", "gone", [[], []]]);
+  });
+
+  it("says nothing about a bank that was saved again after the money came back", async () => {
+    await standing("returned");
+    const { id, userId } = await theOne();
+    await db.payoutWay.create({ data: { id: "again", userId: userId!, kind: "bank", token: "fake-bank:" + userId, last4: "4417", addedAt: after(30) } });
+    await another("co:other");
+    expect(await enter(id, "came-back", "co:" + id, after(2 * DAY))).toBe("returned");
+    expect((await db.payoutWay.findMany({ orderBy: { addedAt: "asc" } })).map(({ refusedAt }) => refusedAt)).toEqual([after(2 * DAY), null]);
   });
 
   it("takes the letter at once for one that is sent or paid, when the search answers about another payout", async () => {

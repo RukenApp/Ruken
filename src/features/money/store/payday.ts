@@ -10,7 +10,7 @@ import { isListed, payState, unconfirmed, wayFor, type Payee, type PayState, typ
 import { isAmount, RUKEN } from "../cash-out.ts";
 import type { Payouts, Way } from "../ports.ts";
 import { shareOut } from "../sums.ts";
-import { CashOutRefused, cashOutStops, oddOnes, oddPayouts, readyNow, rukenWay, type HeldReady } from "./cash-out.ts";
+import { CashOutRefused, cashOutStops, cashOutWaits, oddOnes, readyNow, rukenWay, silentOnes, type HeldReady } from "./cash-out.ts";
 import { inLedger, openMonth, postEntry, type LedgerLine, type LedgerTx } from "./ledger.ts";
 import { splitsOf } from "./shares.ts";
 import { markWay } from "./ways.ts";
@@ -98,11 +98,13 @@ export async function refusedTwice(only?: readonly string[], tx: LedgerTx = pris
 }
 
 /**
- * Every payout that failed or came back and whose last answer was about another payout, of any month, or of `only` these people. Nobody knows what became of that money, so
- * whoever it was for is on no list until the provider says something about their own payout, or two people enter what it wrote.
+ * Every payout that failed or came back and whose last answer was about another payout, of any month, or of `only` these people, and each of `silentOnes()`.
+ * Nobody knows what became of that money, so whoever it was for is on no list until the provider says something about their own payout, or two people enter what it wrote.
  */
-export const unsettled = async (only?: readonly string[], tx?: LedgerTx): Promise<{ id: string; userId: string }[]> =>
-  (await oddOnes(tx, only)).flatMap(({ id, userId, state }) => userId && (state === "failed" || state === "returned") ? [{ id, userId }] : []);
+export async function unsettled(only?: readonly string[], tx?: LedgerTx): Promise<{ id: string; userId: string }[]> {
+  const odd = (await oddOnes(tx, { people: only })).filter(({ state }) => state === "failed" || state === "returned");
+  return [...odd, ...await silentOnes(only ?? "makers", tx)].flatMap(({ id, userId }) => userId ? [{ id, userId }] : []);
+}
 
 /** Each of these people, by their id, with what they are owed. `only` says whom `refusedTwice()` and `unsettled()` have to look at. */
 async function peopleWith(tx: LedgerTx, owed: ReadonlyMap<string, bigint>, clock: Clock, only?: readonly string[]): Promise<PersonOwed[]> {
@@ -458,7 +460,7 @@ const placeOf = (way: { token: string | null; address: string | null; network: s
  * they are owed stays theirs. They get what they are still owed and never more than the list said.
  *
  * A cash-out goes whole or not at all. `asks`: the provider has to say first what it holds, and `heard` is its answer. `left_out` is also when less is ready by then, or the owner chose another place.
- * It `waits` for as long as the provider answers about another payout and nobody entered what it wrote about that.
+ * It `waits` for as long as `cashOutWaits()` says so.
  */
 export const setAside = (id: string, clock: Clock = systemClock, heard?: HeldReady): Promise<ToSend | "waits" | "left_out" | "asks"> => inLedger(async tx => {
   const { userId, wayId, state, cents: listed, run } = await holdPayout(tx, id), now = new Date(clock.epochMs());
@@ -479,7 +481,7 @@ export const setAside = (id: string, clock: Clock = systemClock, heard?: HeldRea
   if (!userId) {
     if (!heard || now.getTime() - heard.heardAt.getTime() > HEARD_MS) return "asks";
     const stops = await cashOutStops(tx, { cents: listed, wayId }, BigInt(heard.readyCents)), to = await rukenWay(tx, wayId);
-    return stops?.problem === "odd" ? "waits" : stops || !to ? leaveOut(stops?.problem === "less" ? "less" : "no-way") : start(RUKEN, to, listed);
+    return stops?.problem === "odd" || stops?.problem === "down" ? "waits" : stops || !to ? leaveOut(stops?.problem === "less" ? "less" : "no-way") : start(RUKEN, to, listed);
   }
 
   const [person] = await peopleOwed(tx, clock, userId);
@@ -494,7 +496,7 @@ export const setAside = (id: string, clock: Clock = systemClock, heard?: HeldRea
 
 /** Where one goes that may be sent again, or null when it may go there no more. */
 async function placeAgain(tx: LedgerTx, userId: string | null, wayId: string): Promise<Way | null> {
-  if (!userId) return (await oddPayouts(tx)).length ? null : rukenWay(tx, wayId);
+  if (!userId) return await cashOutWaits(tx) ? null : rukenWay(tx, wayId);
   const way = await tx.payoutWay.findFirst({ where: { id: wayId, userId }, select: { token: true, address: true, network: true, refusedAt: true, confirmAskedAt: true, confirmedAt: true } });
   return way && !way.refusedAt && !unconfirmed(way) ? placeOf(way) : null;
 }

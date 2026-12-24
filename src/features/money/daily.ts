@@ -64,7 +64,7 @@ async function runSteps(steps: readonly Step[], day: Omit<MoneyDay, "hasTime">, 
 }
 
 /**
- * Asks once more about each payout that ended in the last 30 days, because a bank can send money back days later and one that failed can turn out to
+ * Asks once more about each payout that ended, for as many days as `LOOK_DAYS` says, because a bank can send money back days later and one that failed can turn out to
  * have gone. This is the last step, as nothing in the books waits for it. `posted` counts those that moved.
  */
 const lookAtEnded = (payouts: Pick<Payouts, "find">, clock: Clock, callMs: number) => async (day: MoneyDay): Promise<Counted> =>

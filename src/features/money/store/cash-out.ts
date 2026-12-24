@@ -1,6 +1,8 @@
+import { systemClock, type Clock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import { Prisma, type PayRunState, type PayoutState, type PayoutWayKind } from "../../../lib/server/generated/prisma/client.ts";
 import { FIRST_FEE_CENTS, rukenReady, type RukenBooks, type RukenReady, type Reserve } from "../cash-out.ts";
+import { LOOK_DAYS } from "../looks.ts";
 import type { Way } from "../ports.ts";
 import type { LedgerTx } from "./ledger.ts";
 import { notSaved } from "./ways.ts";
@@ -91,7 +93,7 @@ export async function changePlace(tx: LedgerTx, place: NewPlace, byId: string, n
 }
 
 /**
- * `off`: there is no provider. `down`: it doesn't answer. `odd`: it answered about another payout, so nobody knows what it sent. `old`: what it holds was heard too long ago.
+ * `off`: there is no provider. `down`: it doesn't answer, or didn't when it was last asked about a cash-out that never arrived. `odd`: it answered about another payout, so nobody knows what it sent. `old`: what it holds was heard too long ago.
  * `open`: a cash-out waits or is on its way. `way`: the owner chose another place, or there is none. `less`: less is ready. `over`: it isn't waiting for this any more. `own`: whoever asked can't say yes too.
  */
 export type CashOutProblem = "off" | "down" | "odd" | "old" | "open" | "way" | "less" | "over" | "own";
@@ -112,13 +114,13 @@ export class CashOutRefused extends Error {
 export interface HeldReady { readyCents: number; heardAt: Date }
 
 /**
- * Each payout the provider answered about with another payout's number, the oldest first, or those of `only` these people. Until a search explains it, or two people enter what the provider wrote about that very
+ * Each payout the provider answered about with another payout's number, the oldest first, or those of these `people`, or only the one with this `id`. Until a search explains it, or two people enter what the provider wrote about that very
  * answer, nobody knows what it sent and to whom. For one that is `sending` that can be the answer to a send or to a search, and whatever explains it moves it on, so while it is `sending` it isn't explained. For any
  * other the last search counts. What was written counts as `stillWritten()` has it: until the search says anything else than that same number.
  */
-export const oddOnes = (tx: LedgerTx = prisma(), only?: readonly string[]) => tx.$queryRaw<{ id: string; userId: string | null; state: PayoutState }[]>(Prisma.sql`
+export const oddOnes = (tx: LedgerTx = prisma(), { people, id }: { people?: readonly string[]; id?: string } = {}) => tx.$queryRaw<{ id: string; userId: string | null; state: PayoutState }[]>(Prisma.sql`
   SELECT p."id", p."userId", p."state" FROM "Payout" p
-  WHERE ${only === undefined ? Prisma.sql`TRUE` : Prisma.sql`p."userId" = ANY(${[...only]})`} AND (
+  WHERE ${people === undefined ? Prisma.sql`TRUE` : Prisma.sql`p."userId" = ANY(${[...people]})`} AND ${id === undefined ? Prisma.sql`TRUE` : Prisma.sql`p."id" = ${id}`} AND (
     EXISTS (SELECT 1 FROM "PayoutCall" was WHERE was."payoutId" = p."id" AND was."what" = 'find' AND was."answer" LIKE 'another:%' AND NOT EXISTS (
       SELECT 1 FROM "PayoutCall" later WHERE later."payoutId" = p."id" AND later."what" = 'find' AND later."answer" <> 'down' AND later."answer" NOT LIKE 'number:%' AND later."at" > was."at"
     ) AND NOT EXISTS (
@@ -131,15 +133,47 @@ export const oddOnes = (tx: LedgerTx = prisma(), only?: readonly string[]) => tx
   ORDER BY p."createdAt", p."id"`);
 /** The same, as a page names them. `own` is a cash-out by Ruken. */
 export const oddPayouts = async (tx?: LedgerTx): Promise<{ id: string; own: boolean }[]> => (await oddOnes(tx)).map(({ id, userId }) => ({ id, own: userId === null }));
+
+/** Whose payouts: Ruken's own cash-outs, every maker's, or these people's. */
+type Whose = "ruken" | "makers" | readonly string[];
 /**
- * What stops this much from going there, or null. It is asked before a cash-out is asked for, with the yes, and right before it is sent. An odd answer comes last: one that couldn't go
+ * Each payout that failed or came back and about which nobody answered the last time, the oldest first. For now nobody knows whether its money is really back, so its person, or the next cash-out, waits until somebody
+ * says. Not one that was refused on a list of the newest final month that then stopped, unless something was written about it: no new list starts before there is an answer about that.
+ */
+export const silentOnes = (whose: Whose, tx: LedgerTx = prisma()) => tx.$queryRaw<{ id: string; userId: string | null }[]>(Prisma.sql`
+  SELECT p."id", p."userId" FROM "Payout" p JOIN "PayRun" r ON r."id" = p."runId"
+  WHERE ${whose === "ruken" ? Prisma.sql`p."userId" IS NULL` : whose === "makers" ? Prisma.sql`p."userId" IS NOT NULL` : Prisma.sql`p."userId" = ANY(${[...whose]})`} AND p."state" IN ('failed', 'returned')
+    AND (SELECT c."answer" FROM "PayoutCall" c WHERE c."payoutId" = p."id" AND c."what" = 'find' ORDER BY c."at" DESC LIMIT 1) = 'down'
+    AND (r."kind" <> 'makers' OR r."state" <> 'stopped' OR r."period" IS DISTINCT FROM (SELECT max(m."period") FROM "LedgerPeriod" m WHERE m."state" = 'final')
+      OR EXISTS (SELECT 1 FROM "PayoutCall" wrote WHERE wrote."payoutId" = p."id" AND wrote."what" = 'written'))
+  ORDER BY p."createdAt", p."id"`);
+/**
+ * Each payout that never arrived and that the provider can still find, the oldest first: it is asked about once more right before its person's next list, and one of Ruken's own before the next cash-out. That is one that
+ * ended in the last `LOOK_DAYS.back` days, one with a written answer, however old, and one that nobody answered about.
+ */
+export async function notArrived(whose: "ruken" | "makers", clock: Clock = systemClock): Promise<string[]> {
+  const silent = await silentOnes(whose), since = new Date(clock.epochMs() - LOOK_DAYS.back * 86_400_000);
+  const rows = await prisma().payout.findMany({
+    where: { userId: whose === "ruken" ? null : { not: null }, state: { in: ["failed", "returned"] }, OR: [{ endedAt: { gte: since } }, { calls: { some: { what: "written" } } }, { id: { in: silent.map(({ id }) => id) } }] },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true },
+  });
+  return rows.map(({ id }) => id);
+}
+/** Why every cash-out has to wait for the provider, or null: an odd answer, or none about one of Ruken's own that never arrived. What goes to a maker only makes less ready, so silence about that stops none. */
+export async function cashOutWaits(tx: LedgerTx): Promise<"odd" | "down" | null> {
+  if ((await oddPayouts(tx)).length) return "odd";
+  return (await silentOnes("ruken", tx)).length ? "down" : null;
+}
+/**
+ * What stops this much from going there, or null. It is asked before a cash-out is asked for, with the yes, and right before it is sent. What only has to wait comes last: one that couldn't go
  * anyway ends at once, and doesn't wait for the provider to explain itself.
  */
 export async function cashOutStops(tx: LedgerTx, { cents, wayId }: { cents: number; wayId: string }, heardCents: bigint | null): Promise<CashOutRefused | null> {
   if (!await rukenWay(tx, wayId)) return new CashOutRefused("way");
   const { ready: { readyCents } } = await readyNow(tx, heardCents);
   if (readyCents < BigInt(cents)) return new CashOutRefused("less", readyCents);
-  return (await oddPayouts(tx)).length ? new CashOutRefused("odd") : null;
+  const waits = await cashOutWaits(tx);
+  return waits && new CashOutRefused(waits);
 }
 
 /** The same of the one that waits for its second yes or to be sent, by its ask. A page has no answer of the provider's. */
@@ -168,5 +202,3 @@ export async function cashOuts(askId?: string, most = 50): Promise<CashOut[]> {
       way: way ? { kind: way.kind, last4: way.last4 } : null, sentAt: payout.sentAt, endedAt, feeCents: fee ? Number(fee.amount) : null }];
   });
 }
-/** Each cash-out that failed or came back since then. The provider can have it after all, and then it isn't Ruken's to take again. */
-export const cashOutsBack = (since: Date): Promise<{ id: string }[]> => prisma().payout.findMany({ where: { run: { kind: "ruken" }, state: { in: ["failed", "returned"] }, endedAt: { gte: since } }, orderBy: { id: "asc" }, select: { id: true } });

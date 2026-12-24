@@ -4,7 +4,7 @@ import { payoutsOf, taxFormsOf } from "./adapters.ts";
 import { RUKEN } from "./cash-out.ts";
 import { within } from "./daily.ts";
 import type { Down, Payouts } from "./ports.ts";
-import { CashOutRefused, cashOutsBack, oddPayouts, type HeldReady } from "./store/cash-out.ts";
+import { CashOutRefused, notArrived, oddPayouts, type HeldReady } from "./store/cash-out.ts";
 import { keepLook, payoutsOut, standsAt, unexplained, WrittenRefused, type Stands } from "./store/looks.ts";
 import { endHour, listsRefused, listsToEnd, MOST_REFUSED, notChecked, PaydayRefused, payoutsDue, refusedTwice, RUN_MS, setAside, settlePayout, tryAgain, type ToSend } from "./store/payday.ts";
 import { refusedBefore } from "./store/paydays.ts";
@@ -27,16 +27,14 @@ export async function askForPayday(root: Pick<AppRoot, "auth">, clock: Clock = s
   return { readyCents: held.readyCents, heardAt: new Date(clock.epochMs()), notAsked };
 }
 
-/** For how long one that failed or came back can still turn out to have gone, as the daily looks have it. */
-const BACK_MS = 30 * 86_400_000;
 /**
- * Asks what only the provider can say before a cash-out is asked for, and again before its yes: what became of each one that failed or came back, because one it has after all is out of what's ready
+ * Asks what only the provider can say before a cash-out is asked for, and again before its yes: what became of each one of `notArrived()`, because one it has after all is out of what's ready
  * then, and what it holds ready. What it will still bill Ruken for isn't Ruken's to take. Each payout with an odd answer is asked about too, however long ago that was, so an old one can explain itself. One that
  * doesn't, and that nobody entered a written answer for, is for `cashOutStops()`, once it is sure that the rest is right.
  */
 export async function askForCashOut(root: Pick<AppRoot, "auth">, clock: Clock = systemClock, payouts = payoutsOf(root), callMs?: number): Promise<HeldReady> {
   if (payouts.name === "off") throw new CashOutRefused("off");
-  for (const id of new Set([...await cashOutsBack(new Date(clock.epochMs() - BACK_MS)), ...await oddPayouts()].map(({ id }) => id))) {
+  for (const id of new Set([...await notArrived("ruken", clock), ...(await oddPayouts()).map(({ id }) => id)])) {
     await askAbout(root, id, clock, payouts, callMs).catch((error: unknown) => {
       if (!(error instanceof WrittenRefused)) throw error;
       if (error.problem !== "state") throw new CashOutRefused("down");
@@ -51,10 +49,13 @@ async function heldReady(payouts: Payouts, clock: Clock, callMs?: number): Promi
   const held = await within(payouts.held(), callMs).catch((): Down => ({ down: true }));
   return "down" in held ? null : { readyCents: held.readyCents - held.owedCents, heardAt: new Date(clock.epochMs()) };
 }
-/** The same right before one is sent, once each payout with an odd answer was asked about, as long as there is time: no daily look asks about an old one any more. One that still doesn't explain itself holds up the cash-out and nothing else. */
+/**
+ * The same right before one is sent, once each payout with an odd answer was asked about, and each cash-out before it that never arrived. One that still doesn't
+ * explain itself, or that nobody answers about, holds up the cash-out and nothing else. It is null too when the time is over before all of them were asked about.
+ */
 async function heardFirst(root: Pick<AppRoot, "auth">, payouts: Payouts, clock: Clock, until: number, callMs?: number): Promise<HeldReady | null> {
-  for (const { id } of await oddPayouts()) {
-    if (clock.epochMs() >= until) break;
+  for (const id of new Set([...(await oddPayouts()).map(({ id }) => id), ...await notArrived("ruken", clock)])) {
+    if (clock.epochMs() >= until) return null;
     await askAbout(root, id, clock, payouts, callMs).catch((error: unknown) => {
       if (!(error instanceof WrittenRefused)) throw error;
     });
@@ -69,9 +70,9 @@ const SEND_MS = RUN_MS - 2 * 60_000;
 /** After this many in a row with no clear answer the provider isn't there, and asking on would only leave more people waiting. */
 const MOST_UNCLEAR = 3;
 
-/** What went wrong with Ruken's cash-out has its own words. It comes after everyone's pay and says nothing about that, so nobody waits for it. */
+/** What only says that Ruken's cash-out has to wait has its own words, and nobody waits for that. An answer to a send is no such thing: too little for one is too little for the next, and one that can't be right can mean that the provider mixes up keys. */
 const OWN = "cash-out-";
-/** Whether nothing went wrong but with one payout or another, or with a cash-out. */
+/** Whether nothing went wrong but with one payout or another, or that a cash-out waits. */
 const onlyErrors = (failed: readonly string[]) => failed.every(why => why === "errors" || why.startsWith(OWN));
 const nameOf = (error: unknown) => error instanceof Error ? error.name : "unknown";
 
@@ -89,7 +90,7 @@ async function send(payouts: Payouts, id: string, what: ToSend, clock: Clock, ca
  *
  * `failed` says what a person should look at: `errors` of ours, `short` when the provider holds too little, `silent` when it gave no
  * clear answer three times in a row, `refused` when it refused five in a row or everyone it was asked about for one reason, `odd` when an answer can't be right, as a key it had before that we never
- * used or another payout's number, `cash-out-silent` when it doesn't say what it holds before a cash-out, `cash-out-short` and `cash-out-odd` when that is what came of one, and `time` when its part of the hour was over first. Each of those but `errors` ends this at once. What was refused is only
+ * used or another payout's number, `cash-out-silent` when nobody could say in time what it holds before a cash-out, and `time` when its part of the hour was over first. Each of those but `errors` ends this at once. What was refused is only
  * weighed once the hour is over, and so is whether a list has ended: `endHour()`. Only `payHour()` calls it.
  */
 export async function sendNext(root: Pick<AppRoot, "auth">, clock: Clock = systemClock, payouts = payoutsOf(root), callMs?: number) {
@@ -136,7 +137,7 @@ export async function sendNext(root: Pick<AppRoot, "auth">, clock: Clock = syste
       }
       asked.push(id);
       // A cash-out counts for none of what is told by several in a row.
-      const own = next.person === RUKEN, trouble = (why: string) => own ? OWN + why : why;
+      const own = next.person === RUKEN;
       // An answer that couldn't be written down is no clear answer either.
       if (!own) unclear++;
       const { said, became } = await send(payouts, id, next, clock, callMs);
@@ -146,9 +147,9 @@ export async function sendNext(root: Pick<AppRoot, "auth">, clock: Clock = syste
         inRow = 0;
       } else if (became === "failed") did.refused++;
       else did.unsure++;
-      if ("short" in said) failed.push(trouble("short"));
+      if ("short" in said) failed.push("short");
       else if (became === "failed" && !own && ++inRow === MOST_REFUSED) failed.push("refused");
-      else if (became === "kept" && !("unsure" in said)) failed.push(trouble("odd"));
+      else if (became === "kept" && !("unsure" in said)) failed.push("odd");
     } catch (error) {
       did.errors++;
       console.error(`Payout ${id} stopped: ${nameOf(error)}`);
@@ -170,7 +171,7 @@ export async function sendNext(root: Pick<AppRoot, "auth">, clock: Clock = syste
  * Asks what became of each payout that is `sending` or `sent`, and writes it down. One the provider doesn't find may be sent again, with
  * the same key and so at most once, unless `mayTry` is false. `failed` holds `silent` after three looks in a row with no answer and `time`, which end it, and
  * `odd`, `short` and `errors` as in `sendNext()`, and `silent` too after three second tries in a row with no clear answer. After any of these but `errors` nothing is sent
- * again this hour, and the looks go on: what goes wrong with one payout holds up no other. What goes wrong with a cash-out is `cash-out-odd` or `cash-out-short`, and stops nobody's second try.
+ * again this hour, and the looks go on: what goes wrong with one payout holds up no other. A search that answers about another payout for a cash-out is `cash-out-odd`, and stops nobody's second try.
  */
 export async function lookUpPayouts(
   root: Pick<AppRoot, "auth">, clock: Clock = systemClock, payouts = payoutsOf(root),
@@ -186,12 +187,11 @@ export async function lookUpPayouts(
       failed.add("time");
       break;
     }
-    const trouble = (why: string) => failed.add(own ? OWN + why : why);
     try {
       const looked = await keepLook(id, await within(payouts.find(id), callMs).catch((): Down => ({ down: true })), clock);
       did[looked]++;
       silent = looked === "down" ? silent + 1 : 0;
-      if (looked === "odd") trouble("odd");
+      if (looked === "odd") failed.add(own ? OWN + "odd" : "odd");
       if (silent === MOST_UNCLEAR) {
         did.left = out.length - at - 1;
         failed.add("silent");
@@ -204,8 +204,8 @@ export async function lookUpPayouts(
       const { said, became } = await send(payouts, id, again, clock, callMs);
       if (!("unsure" in said)) unclear = 0;
       // That a second try is refused, or that its key was there before, says nothing is wrong. Too little for one is too little for the next.
-      if ("short" in said) trouble("short");
-      if ("sent" in said && became === "kept") trouble("odd");
+      if ("short" in said) failed.add("short");
+      if ("sent" in said && became === "kept") failed.add("odd");
     } catch (error) {
       did.errors++;
       failed.add("errors");
@@ -219,7 +219,7 @@ export async function lookUpPayouts(
 
 /**
  * One hour of payday, in eight minutes: new payouts first, so one nobody can explain never holds up the rest, and then what became of
- * the others, for which two of them are kept. When sending stopped for anything a person should look at, nothing is sent a second time either, but for what went wrong with a cash-out.
+ * the others, for which two of them are kept. When sending stopped for anything a person should look at, nothing is sent a second time either, also when that was the answer to a cash-out. One that only waits stops nothing.
  * `unexplained` is how many wait for the provider's written answer, and `refusedTwice` how many people were refused on two lists with no bank or wallet to blame. Neither
  * is a failure of the hour, and a person has to look at both. Only `/jobs/payouts` calls this.
  */
@@ -256,14 +256,14 @@ export async function askAbout(root: Pick<AppRoot, "auth">, id: string, clock: C
 /** Someone the provider was asked about this long ago isn't asked about again, so a press that ran out of time goes on where it stopped. */
 const ASKED_MS = 10 * 60_000, REFUSED_MS = 45_000;
 /**
- * Asks what became of everyone whose pay was refused or came back on a list of this payday that then stopped. It comes before a second list, right before `askForPayday()`: one the provider has after all is then
- * `sent`, and isn't paid twice. Nobody is left out of it, so it throws `PaydayRefused`: `down` when one gets no answer, and `old` when there wasn't time for all. An answer about another payout stops nobody else's
- * pay: whoever that is about is on no list until the provider says something about their own, or two people enter what it wrote. They are asked about last and each time, from whatever month it is, and only as long as there is time.
+ * Asks what became of everyone whose pay was refused or came back on a list of this payday that then stopped, and of each payout of another payday that never arrived, as `notArrived()` has it. It comes before each list, right before `askForPayday()`: one the provider has after all is then
+ * `sent`, and isn't paid twice. Nobody is left out of it, so it throws `PaydayRefused`: `down` when one of this payday gets no answer, and `old` when there wasn't time for all. An answer about another payout stops nobody else's
+ * pay, and neither does no answer about one of another payday or one with a written answer: whoever that is about is on no list until the provider says something about their own, or two people enter what it wrote. They are asked about last and each time, from whatever month it is, and only as long as there is time.
  */
 export async function askAboutRefused(root: Pick<AppRoot, "auth">, clock: Clock = systemClock, payouts = payoutsOf(root), callMs?: number): Promise<void> {
   if (payouts.name === "off") throw new PaydayRefused("off");
   const now = clock.epochMs();
-  for (const { id, askedAt, unsettled } of await refusedBefore()) {
+  for (const { id, askedAt, alone, unsettled } of await refusedBefore(clock)) {
     if (askedAt && now - askedAt.getTime() < ASKED_MS) continue;
     if (clock.epochMs() - now >= REFUSED_MS) {
       if (unsettled) break;
@@ -272,7 +272,7 @@ export async function askAboutRefused(root: Pick<AppRoot, "auth">, clock: Clock 
     await askAbout(root, id, clock, payouts, callMs).catch((error: unknown) => {
       if (!(error instanceof WrittenRefused)) throw error;
       // One that moved meanwhile has its answer.
-      if (error.problem !== "state" && !unsettled) throw new PaydayRefused("down");
+      if (error.problem !== "state" && !alone && !unsettled) throw new PaydayRefused("down");
     });
   }
 }

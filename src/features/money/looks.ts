@@ -29,9 +29,11 @@ const WRITTEN: Record<Written, Partial<Record<Asked, readonly Asked[]>>> = {
 };
 /** For one that failed or came back, while the search answers about another payout. Its money is back already, so only that it arrived moves anything. */
 const WRITTEN_BACK: Record<Written, readonly Asked[]> = { arrived: BACK.paid, "never-sent": [], "came-back": [] };
+/** Its money is back, or was never gone. */
+export const isBack = (state: Asked) => state === "failed" || state === "returned";
 /** Each move a written answer makes, or null when it can't be entered for a payout that stands there. `odd`: the search answers about another payout. */
 export const movesWritten = (state: Asked, said: Written, odd = false): readonly Asked[] | null =>
-  WRITTEN[said][state] ?? (odd && (state === "failed" || state === "returned") ? WRITTEN_BACK[said] : null);
+  WRITTEN[said][state] ?? (odd && isBack(state) ? WRITTEN_BACK[said] : null);
 
 /** One row of what was asked and answered about a payout. */
 export interface Call { what: "send" | "find" | "written"; answer: string; at: Date }
@@ -93,6 +95,18 @@ export function stillWritten(calls: readonly Call[], says: string): boolean {
   const search = entered.answer.split(" ")[1];
   return says === search && calls.slice(calls.indexOf(entered) + 1).every(({ what, answer }) => what !== "find" || answer === search || answer === "down" || answer.startsWith("number:"));
 }
+
+/**
+ * Whether `arrived` can be entered for one that failed or came back, also after something else was written about the same answer. While the search answers about another payout it
+ * never says that this one went, so only a newer letter can. The newest one counts.
+ */
+export const mayHaveArrived = (state: Asked, calls: readonly Call[]) => isBack(state) && lastSaid(calls) === "another";
+
+/**
+ * For how many days one that ended is asked about daily. `paid`: a bank can send money back days later. `back`, for one that failed or came back, from its end and from what was written about it: it can turn out to have
+ * gone. The next payday pays it again a month later, and with this many one that is found after that is heard of too. There are few of those, so each is asked about each day until then.
+ */
+export const LOOK_DAYS = { paid: 30, back: 75 } as const;
 
 /** How long one may be `paid` and `stuck`, or `sent`, before nobody can explain it. */
 export const DOUBT_MS = 14 * 24 * HOUR_MS;
