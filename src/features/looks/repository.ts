@@ -6,7 +6,7 @@ import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { isOldEnough } from "../accounts/accounts.ts";
 import { holdPage, keepWords, lockWords, wasNotHarm } from "../childsafety/childsafety.ts";
-import { appendRecord, chicagoDay, lastDone, lockAiLimit, looksOn, recordAiCall, restLooks, settle, type AiHold, type FreeAiCall } from "../record/record.ts";
+import { appendRecord, cameTo, chicagoDay, lastCalls, lastDone, lockAiLimit, looksOn, newestCall, otherSince, recordAiCall, restLooks, settle, type AiHold, type FreeAiCall } from "../record/record.ts";
 import { hideReview } from "../reviews/reviews.ts";
 import { hideTalk } from "../talks/talks.ts";
 import type { Said } from "./levels.ts";
@@ -64,7 +64,7 @@ const still = ({ kind, thingId, round }: { kind: string; thingId: string; round:
  * `harmOnly` takes no other.
  */
 export async function claim(now: Date, { personId = null, lateMs = 0, harmOnly = false }: { personId?: string | null; lateMs?: number; harmOnly?: boolean } = {}): Promise<Row | null> {
-  const [row] = await prisma().$queryRaw<Row[]>`
+  const [row] = await prisma().$queryRaw<Row[]>(Prisma.sql`
     UPDATE "AiLook" SET "tries" = "tries" + 1,
       "leaseUntil" = ${now}::timestamptz + make_interval(mins => least((2 ^ least("tries" + 1, 10))::int, CASE WHEN ${HARM} THEN 50 ELSE 1024 END))
     WHERE ("kind", "thingId") = (
@@ -73,7 +73,7 @@ export async function claim(now: Date, { personId = null, lateMs = 0, harmOnly =
         AND (${HARM} OR NOT ${harmOnly}::boolean) AND ("leaseUntil" IS NULL OR "leaseUntil" <= ${now}::timestamptz) AND "kind" = ANY(${[...POSTS]}::text[])
         AND (${personId}::text IS NULL OR "personId" = ${personId}::text)
       ORDER BY "dueAt" LIMIT 1 FOR UPDATE SKIP LOCKED)
-    RETURNING "kind", "thingId", "personId", "round", "at", "tries", "said", "scores", "aiCallId"`;
+    RETURNING "kind", "thingId", "personId", "round", "at", "tries", "said", "scores", "aiCallId"`);
   return row ?? null;
 }
 /** Whether a row waited so long that nobody is asked about it any more. */
@@ -152,9 +152,8 @@ export async function saidBefore({ kind, thingId }: Row, { print, words }: About
   const rows = await db.aiLook.findMany({ where: { said: print }, select: { kind: true, thingId: true, scores: true, aiCallId: true } });
   const ids = rows.flatMap(({ aiCallId }) => aiCallId ?? []);
   const wrong = await db.childSafetyCase.findMany({ where: { aiCallId: { in: ids }, notHarmAt: { not: null } }, select: { aiCallId: true } });
-  const call = await db.aiCall.findFirst({ where: { id: { in: ids, notIn: wrong.flatMap(({ aiCallId }) => aiCallId ?? []) }, at: { gt: before(now, LASTS_MS) } },
-    orderBy: { at: "desc" }, select: { id: true } });
-  const found = call && rows.find(({ aiCallId }) => aiCallId === call.id);
+  const call = await newestCall(ids.filter(id => !wrong.some(({ aiCallId }) => aiCallId === id)), before(now, LASTS_MS));
+  const found = call && rows.find(({ aiCallId }) => aiCallId === call);
   // The fingerprint stays on the row whose look it was.
   return found ? { said: found.kind === kind && found.thingId === thingId ? print : null, scores: { ...found.scores as unknown as Scores, harm: undefined }, aiCallId: found.aiCallId } : null;
 }
@@ -212,10 +211,13 @@ export const rest = (row: Row, why: "money" | "key", now: Date) => prisma().$tra
 
 type Paid = { at: Date; answer: string | null; personId: string | null };
 /** The newest paid looks, the newest first, and whose post each was about. */
-const lastPaid = (db: Tx, take: number) => db.$queryRaw<Paid[]>`
-  SELECT asked."at", asked."answer", look."personId" FROM "AiCall" asked
-  LEFT JOIN "AiLook" look ON look."kind" = asked."subjectKind" AND look."thingId" = asked."subjectId"
-  WHERE asked."purpose" = ${PAID} ORDER BY asked."at" DESC, asked."id" DESC LIMIT ${take}`;
+async function lastPaid(db: Tx, take: number): Promise<Paid[]> {
+  const calls = await lastCalls(db, PAID, take);
+  const looks = await db.aiLook.findMany({ where: { OR: calls.map(({ subjectKind, subjectId }) => ({ kind: subjectKind ?? "", thingId: subjectId ?? "" })) },
+    select: { kind: true, thingId: true, personId: true } });
+  return calls.map(({ at, answer, subjectKind, subjectId }) =>
+    ({ at, answer, personId: looks.find(({ kind, thingId }) => kind === subjectKind && thingId === subjectId)?.personId ?? null }));
+}
 /** What the checker said about a post, and not that it was slow or down. */
 const abouts = (calls: Paid[]) => calls.filter(({ answer }) => answer !== "later");
 /** Five in a row that gave us nothing. */
@@ -228,14 +230,18 @@ export async function isResting(now: Date) {
   return failing(last) && now.getTime() - last[0]!.at.getTime() < REST_MS;
 }
 
+/** How many looks since then came to nothing. One that is over can have done so too: the checker refused, or we couldn't read what it said. */
+async function lookedInVain(since: Date) {
+  const over = await prisma().aiLook.findMany({ where: { doneAt: { gte: since }, state: { in: ["gave_up", "skipped", "done"] } }, select: { state: true, aiCallId: true } });
+  const nothing = await cameTo(prisma(), over.flatMap(({ state, aiCallId }) => state === "done" && aiCallId ? aiCallId : []), ["refused", "unread"]);
+  return over.filter(({ state, aiCallId }) => state !== "done" || aiCallId && nothing.has(aiCallId)).length;
+}
+
 /** The looks since this day began in Chicago that gave an answer, in full or by the free checker, and the posts that nothing looked at. */
 export async function looksToday(now: Date) {
-  const { from } = chicagoDay(now), looks = (purpose: string) => prisma().aiCall.count({ where: { purpose, at: { gte: from }, answer: { notIn: [...FAILED, ...SHUT] } } });
-  // A look that is over can have come to nothing too: the checker refused, or we couldn't read what it said.
-  const nothing = prisma().$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM "AiLook" look LEFT JOIN "AiCall" asked ON asked."id" = look."aiCallId"
-    WHERE look."doneAt" >= ${from}::timestamptz AND (look."state" IN ('gave_up', 'skipped') OR look."state" = 'done' AND asked."answer" IN ('refused', 'unread'))`;
-  const [paid, free, [missed]] = await Promise.all([looks(PAID), looks(FREE), nothing]);
-  return { paid, free, missed: missed!.n };
+  const { from } = chicagoDay(now), looks = (purpose: string) => otherSince(prisma(), purpose, { gte: from }, [...FAILED, ...SHUT]);
+  const [paid, free, missed] = await Promise.all([looks(PAID), looks(FREE), lookedInVain(from)]);
+  return { paid, free, missed };
 }
 
 /** Ends a look that found nothing to act on. */
@@ -251,7 +257,7 @@ async function tellOwner(tx: Tx, { at, answer }: FreeAiCall, aiCallId: string, p
   if (last && last > before(at, DAY)) return;
   if (paid) {
     const five = await lastPaid(tx, IN_A_ROW);
-    const goesOn = last && !await tx.aiCall.count({ where: { purpose: PAID, at: { gt: last }, answer: { notIn: [...FAILED, ...SHUT] } } });
+    const goesOn = last && !await otherSince(tx, PAID, { gt: last }, [...FAILED, ...SHUT]);
     if (!useless(five) || !abouts(five).length || !failing(five) && !goesOn) return;
   }
   await appendRecord(tx, { actor: "ai", at, action, room: "ai", aiCallId, ...!paid && { detail: { why: answer! } } });
@@ -310,7 +316,7 @@ export async function finish(row: Row, { files, looker }: Pick<AppRoot, "files" 
         if (kind === "review" || kind === "answer") await hideReview(tx, kind, thingId, changedAt, "other", at, true);
         else await hideTalk(tx, kind === "talk" ? { talkId: thingId } : { replyId: thingId }, changedAt, "other", at, true);
       }
-      await tx.$queryRaw`SELECT id FROM ${TABLE[kind]} WHERE id = ${thingId} FOR UPDATE`;
+      await tx.$queryRaw(Prisma.sql`SELECT id FROM ${TABLE[kind]} WHERE id = ${thingId} FOR UPDATE`);
       const post = await postOf(tx, kind, thingId), changed = post?.changedAt.getTime() !== changedAt.getTime();
       const { count } = await tx.aiLook.updateMany({ where: still(row), data: { ...kept, state: "done", doneAt: at, leaseUntil: null } });
       // The hide above came before anyone could know these, so it goes too.
@@ -335,14 +341,14 @@ export async function finish(row: Row, { files, looker }: Pick<AppRoot, "files" 
  * answer was about other words. While the looks are off no run does, so it closes after 90 days. One that holds possible harm to a
  * child never closes here. `wakeLooks` takes the rows in the same order.
  */
-export const closeOld = (now: Date) => prisma().$executeRaw`
+export const closeOld = (now: Date) => prisma().$executeRaw(Prisma.sql`
   WITH old AS (
     SELECT "kind", "thingId" FROM "AiLook"
     WHERE "state" = 'waiting' AND "kind" = ANY(${[...POSTS]}::text[]) AND ("leaseUntil" IS NULL OR "leaseUntil" <= ${now}::timestamptz) AND NOT (${HARM})
       AND ("said" IS NULL AND "at" <= ${before(now, WAITS_MS)}::timestamptz OR "at" <= ${before(now, KEPT_MS)}::timestamptz)
     ORDER BY "kind", "thingId" FOR UPDATE)
   UPDATE "AiLook" look SET "state" = 'gave_up', "doneAt" = ${now}::timestamptz, "leaseUntil" = NULL
-  FROM old WHERE look."kind" = old."kind" AND look."thingId" = old."thingId"`;
+  FROM old WHERE look."kind" = old."kind" AND look."thingId" = old."thingId"`);
 
 /** Deletes what is past its 90 days, closes the cards of posts that are gone, and takes away the copies that a look left behind. */
 export async function tidy(files: FileStore, now: Date) {

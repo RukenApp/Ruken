@@ -28,6 +28,21 @@ export const linesBy = (people: string[], actions: readonly string[]) =>
 export const newestActor = async (db: Tx, subject: { subjectKind: string; subjectId: string }, actions: string[]) =>
   (await db.staffRecord.findFirst({ where: { ...subject, action: { in: actions } }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { actor: true } }))?.actor ?? null;
 
+/** The newest calls made for this, the newest first: when each was, what it came to, and what it was about. */
+export const lastCalls = (db: Tx, purpose: string, take: number) =>
+  db.aiCall.findMany({ where: { purpose }, orderBy: [{ at: "desc" }, { id: "desc" }], take, select: { at: true, answer: true, subjectKind: true, subjectId: true } });
+/** The newest of these calls that came after `since`, or null. */
+export const newestCall = async (ids: string[], since: Date): Promise<string | null> =>
+  (await prisma().aiCall.findFirst({ where: { id: { in: ids }, at: { gt: since } }, orderBy: { at: "desc" }, select: { id: true } }))?.id ?? null;
+
+/** How many calls made for this since then came to something other than these. */
+export const otherSince = (db: Tx, purpose: string, since: { gt: Date } | { gte: Date }, answers: string[]) =>
+  db.aiCall.count({ where: { purpose, at: since, answer: { notIn: answers } } });
+
+/** Which of these calls came to one of these answers. */
+export const cameTo = async (db: Tx, ids: string[], answers: string[]): Promise<Set<string>> =>
+  new Set((await db.aiCall.findMany({ where: { id: { in: ids }, answer: { in: answers } }, select: { id: true } })).map(({ id }) => id));
+
 /** Writes one AI call that cost nothing, and answers its id. One that can cost money starts at `setAside` and ends in `settle`. */
 export const recordAiCall = (tx: Tx, call: FreeAiCall): Promise<string> => countCall(tx, { ...call, costMicros: 0 }, monthDay(call.at));
 

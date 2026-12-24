@@ -53,9 +53,9 @@ function sideways(from: Box, to: Box, way: Way): number {
   return 0;
 }
 
-/** How much of their height two boxes share. */
-function shared(from: Box, to: Box): number {
-  return Math.min(from.bottom, to.bottom) - Math.max(from.top, to.top);
+/** Whether two boxes stand in one row. Lines that only touch (one ends where the next starts) do not. */
+export function inRow(from: Box, to: Box): boolean {
+  return Math.min(from.bottom, to.bottom) - Math.max(from.top, to.top) > TOUCHING;
 }
 
 /**
@@ -73,11 +73,7 @@ export function nextBox(from: Box, boxes: readonly Box[], way: Way): number {
     const on = ahead(from, box, way);
     if (on === null) return;
     const off = sideways(from, box, way);
-    // Lines that only touch (one ends where the next starts) are not one row.
-    const rank: [number, number] = [
-      keepToRow && (off > 0 || shared(from, box) <= TOUCHING) ? 1 : 0,
-      on + SIDEWAYS_COST * off,
-    ];
+    const rank: [number, number] = [keepToRow && !inRow(from, box) ? 1 : 0, on + SIDEWAYS_COST * off];
     if (rank[0] < bestRank[0] || (rank[0] === bestRank[0] && rank[1] < bestRank[1])) {
       best = index;
       bestRank = rank;

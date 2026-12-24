@@ -7,7 +7,7 @@ import { askOf, write } from "../ai/writer.ts";
 import { shutRoom } from "../ask-rooms.ts";
 import { may, roomsOf, type Power } from "../jobs.ts";
 import { askLimit, countOf, heldWaiting, keepQuestion, linesSince, MANY_LOOKS, notLookedOver, ownerAway, reportsWaiting, stillHere, team, type Count } from "../repository.ts";
-import { resting, restOf, spotsLeft } from "./ai.ts";
+import { resting, restAfter, spotsLeft } from "./ai.ts";
 import { looksToAnswer } from "./appeals.ts";
 import { banAsks, limitAsks, refundAsks, signUpAsks } from "./asks.ts";
 import { QUESTION_LONGEST, type AskAnswer, type DeskRow, type DeskView } from "./desk.browser.ts";
@@ -56,7 +56,8 @@ async function watchFor({ staff }: Access, now: Date): Promise<DeskView["watch"]
   const newest = (action: string) => lines.find(line => line.action === action), why = newest("ai.stopped")?.detail?.why;
   const refused = newest("ai.refused") ? ["refused" as const] : [], all = await stoppedNow(), rests = all.some(what => what.startsWith("rest_"));
   // With the free checker turned away too, that line says it all. Our AI has a Try again only while the full check rests.
-  const shut = why === "key" || why === "money" ? [rests ? `${why}_again` as const : why] : [], stopped = all.filter(what => !shut.length || !what.startsWith("rest_"));
+  const shut = (["key", "money"] as const).filter(what => what === why).map(what => rests ? `${what}_again` as const : what);
+  const stopped = all.filter(what => !shut.length || !what.startsWith("rest_"));
   return { stopped: [...stopped, ...refused, ...shut], signIns: [...people.values()], locked: lines.filter(({ action }) => action === "sign_in.locked").map(({ actorName, at }) => ({ name: actorName, at })),
     looks: (await looksLately(now)).filter(({ n }) => n >= MANY_LOOKS) };
 }
@@ -91,7 +92,7 @@ export const askOurAi: PressRun = async (access, { question: typed, ...rest }) =
   let rests = room ? null : await resting(access, at, "writer"), hold: AiHold | null = null, written: Written | null = null;
   if (!room && !rests) {
     const ask = await askOf("ask", question, open), held = await setAside({ lane: "staff", micros: mostOf(ai.writer, ask), at });
-    if (typeof held === "string") rests = restOf(held);
+    if (typeof held === "string") rests = restAfter(held);
     else {
       hold = held;
       written = await write(ai.writer, ask);
