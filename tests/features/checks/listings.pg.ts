@@ -211,6 +211,27 @@ it("refuses a yes to a season that is over in Chicago, which staff can send back
   expect(await db.gameExtra.count({ where: { id: { in: [today.id, late.id] } } })).toBe(2);
 });
 
+it("lets nothing in that nobody can play, and still sends it back", async () => {
+  const where = { id: gameId }, { state, livePullId, pendingPullId, pendingSince, pullProblem } = await db.game.findUniqueOrThrow({ where });
+  const waiting = { state: "waiting", livePullId: null, pendingPullId: livePullId, pendingSince: at, pullProblem: null } as const;
+  const refused = { status: 409, message: "There's no version of this game to play, so it can't go in yet. Send it back, or wait for the game's files." };
+  const drafts = [await extra(), await award()], back = [await extra(), await award()];
+  try {
+    for (const nothing of [{ pendingPullId: null }, { pendingSince: null }, { pullProblem: "Add your game's files first." }]) {
+      await db.game.update({ where, data: { ...waiting, ...nothing } });
+      const before = await kept();
+      for (const { id } of drafts) await expect(decide(id, yes())).rejects.toMatchObject(refused);
+      expect(await kept()).toBe(before);
+    }
+    for (const { id } of back) await decide(id, no(["rude"]));
+    // The one that waits is enough, and so is the live one, whatever its next version is like.
+    await db.game.update({ where, data: waiting });
+    await decide(drafts[0]!.id, yes());
+    await db.game.update({ where, data: { state, livePullId, pendingPullId: null, pullProblem: "Add your game's files first." } });
+    await decide(drafts[1]!.id, yes());
+  } finally { await db.game.update({ where, data: { state, livePullId, pendingPullId, pendingSince, pullProblem } }); }
+});
+
 it("keeps nothing of an answer whose line can't be kept", async () => {
   const drafts = [await extra(), await award()], before = await kept();
   await db.$executeRaw`CREATE FUNCTION no_line() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'no line today'; END $$`;

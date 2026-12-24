@@ -134,6 +134,8 @@ CREATE INDEX "ExtraPurchase_gameId_boughtAt_idx" ON "ExtraPurchase"("gameId", "b
 
 CREATE UNIQUE INDEX "ExtraPurchase_userId_extraId_key" ON "ExtraPurchase"("userId", "extraId");
 
+CREATE INDEX "ListingCheck_gameId_at_idx" ON "ListingCheck"("gameId", "at");
+
 CREATE UNIQUE INDEX "ListingCheck_listingId_version_key" ON "ListingCheck"("listingId", "version");
 
 ALTER TABLE "GameExtra" ADD CONSTRAINT "GameExtra_gameId_fkey" FOREIGN KEY ("gameId") REFERENCES "Game"("id") ON DELETE RESTRICT ON UPDATE CASCADE;

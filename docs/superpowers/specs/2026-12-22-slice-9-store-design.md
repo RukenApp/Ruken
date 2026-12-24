@@ -400,6 +400,7 @@ An extra or an achievement goes through the Check machine of `map/studio.md`: dr
 `decideListing()` in `src/features/checks/repository.ts` runs one transaction: lock the game, lock the draft, refuse one that is no longer `waiting` (its maker or a purge took it back) or an old `version`, add the `ListingCheck` row, and call `acceptExtra(tx, …)` or `acceptAchievement(tx, …)`, which write the accepted row, an extra's with the draft's `version`, and delete the draft; then `appendRecord(tx, …)`.
 
 - **A new one keeps its draft's id**, so its address in Studio still works. A change keeps the accepted row, with its place, its code and whether its maker took it out of the store. A picture that nothing shows any more is deleted once the answer is saved.
+- **A yes is refused while there is nothing to play**: `hasPlayable()` in `src/features/games/repository.ts` wants the live version, or one that waits for a check and whose files were copied. Sending asks the same. `There's no version of this game to play, so it can't go in yet. Send it back, or wait for the game's files.` (proposed words). Sending back always works.
 - **A yes is refused** for a change whose version isn't higher than the one that is out, and for a season whose last day is before today in Chicago: `This season is already over. Send it back so its maker can pick a new last day.` (proposed words). Nothing is kept of it, and staff can still send it back.
 - A maker's list is read as it was at one moment (repeatable read), so one that is accepted meanwhile is in it once.
 - Nobody answers about their own game's, unless nobody else on staff could, as for a game (`decided`). One of a game that Ruken took down is not in the queue and can't be answered.
@@ -494,7 +495,7 @@ Each opens `BEGIN; SET LOCAL lock_timeout = '5s';` and ends `COMMIT;`. Each only
 | `ExtraDraft` | `id`, `gameId`, `extraId?`, `code?`, `kind`, `name?`, `says?`, `priceCents?`, `pictureKey?`, `lastDay?`, `state`, `version`, `sentAt?`, `createdAt`, `updatedAt` | unique `(gameId, code)`; unique `extraId`; the same CHECKs on what is there; CHECK a sent one has every part |
 | `ExtraCheckout` | `id`, `userId`, `extraId`, `extraVersion`, `priceCents`, `provider`, `providerSessionId?`, `attempt` (starts at 1), `state` (`ExtraCheckoutState`: `open`, `paying`, `paid`, `closed`), `openedAt`, `paidAt?` | unique `providerSessionId`; unique `(userId, extraId)` where `state IN ('open', 'paying')`; CHECK `providerSessionId` set unless `open` or `closed`; CHECK `paidAt` set exactly when `paid`; CHECK `attempt > 0` and `priceCents > 0`; CHECK `provider` in `coinflow`, `fake`; index `userId` |
 | `ExtraPurchase` | `id`, `userId`, `extraId`, `gameId`, `makerUserId`, `checkoutId`, `provider`, `providerPaymentId`, `priceCents`, `boughtAt` | unique `(userId, extraId)`, `checkoutId`, `providerPaymentId`; foreign keys `(checkoutId, userId, extraId, priceCents)` to `ExtraCheckout` and `(extraId, gameId)` to `GameExtra`; CHECK `provider` and `priceCents > 0`; triggers refuse `UPDATE`, `DELETE` and `TRUNCATE`; index `(gameId, boughtAt)` |
-| `ListingCheck` | `id`, `gameId`, `kind` (`ListingKind`: `extra`, `achievement`), `listingId`, `code`, `version`, `decision` (`ListingDecision`: `accepted`, `sent_back`), `reasons`, `note?`, `byId`, `at` | unique `(listingId, version)`; the same triggers; CHECK `note` 500 |
+| `ListingCheck` | `id`, `gameId`, `kind` (`ListingKind`: `extra`, `achievement`), `listingId`, `code`, `version`, `decision` (`ListingDecision`: `accepted`, `sent_back`), `reasons`, `note?`, `byId`, `at` | unique `(listingId, version)`; the same triggers; CHECK `note` 500; index `(gameId, at)`, for the maker's Studio inbox |
 | `GameStoreOff` | `gameId`, `why`, `byId`, `at` | primary key `gameId` |
 
 **`slice9_membership_money`**
@@ -1020,6 +1021,7 @@ Under the overnight directive and the rule of 2026-12-17 05:42 UTC, each default
     - Joining first, over a game: `You have to join Ruken to buy this. Joining closes Moss Runner.` and `Stay in the game`
     - A started payment for an older version: `This extra changed after you started to pay. You pay the price from then.`
     - A check of a season that ended while it waited: `This season is already over. Send it back so its maker can pick a new last day.`
+    - A check with nothing to play: `There's no version of this game to play, so it can't go in yet. Send it back, or wait for the game's files.`
     - Free cancel: `Your membership ends now. Everything you bought stays yours. Join again any time.`
     - Privacy: `What you buy. We keep what you bought, when, and what it cost. If you delete your account we keep the sale without your name, so the people who made it can be paid.`
     - Privacy: `Achievements and scores. A game can tell us what you earned and your best scores. Your friends may see what you earned this week.`
