@@ -61,6 +61,7 @@
 <Story asChild name="tax, needs fixing"><MoneyPage {visit} {pay} page={waits("tax", { fixTax: true })} /></Story>
 <Story asChild name="next-time"><MoneyPage {visit} {pay} page={waits("next-time")} /></Story>
 <Story asChild name="next-time, while a statement is late"><MoneyPage {visit} {pay} page={{ ...waits("next-time", { days: { next: "2026-12-15", after: null } }), late: month("2026-11") }} /></Story>
+<Story asChild name="pay-no"><MoneyPage {visit} {pay} page={waits("pay-no")} /></Story>
 <Story asChild name="small"><MoneyPage {visit} {pay} page={waits("small", { cents: 1900 })} /></Story>
 <Story asChild name="shares asked"><MoneyPage {visit} {pay} page={{ ...base, studios: [{ ...fern, shares: { ...fern.shares!, asked: ["Leo", "Sam"] } }] }} /></Story>
 <Story asChild name="shares that start next month"><MoneyPage {visit} {pay} page={{ ...base, studios: [{ ...fern, shares: { people: [{ ...you, next: 50 }, { ...leo, next: 40, waits: "no-way" }, { name: "Sam", you: false, percent: 0, next: 10, waits: null }], from: month("2027-01"), asked: null } }] }} /></Story>

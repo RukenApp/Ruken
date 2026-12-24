@@ -5,6 +5,7 @@ import { Prisma, type Payout, type PayRun } from "../../../lib/server/generated/
 import { heldAt, isAdultOn } from "../../accounts/accounts.ts";
 import { monthOf, paydayOf, toMonth, type Day, type Month } from "../calendar.ts";
 import { mayGoAgain, notFound, type Asked } from "../looks.ts";
+import type { WayEnd } from "../month.ts";
 import { isListed, payState, unconfirmed, wayFor, type Payee, type PayState, type SavedWay } from "../pay-state.ts";
 import type { Payouts, Way } from "../ports.ts";
 import { shareOut } from "../sums.ts";
@@ -65,8 +66,8 @@ async function lossesOf(tx: LedgerTx, people: readonly string[]): Promise<Map<st
  * What each person can be paid from final months, below zero when they owe it. Money that is held and money that is on its way have
  * left this account already. Someone who is leaving isn't paid what open months take from them. Nobody at 0 is in it, but for them.
  */
-async function owedNow(tx: LedgerTx, only?: string): Promise<Map<string, bigint>> {
-  const sums = await tx.journalLine.groupBy({ by: ["account"], where: { account: only === undefined ? PAYABLE : `maker:${only}:payable` }, _sum: { amount: true } });
+async function owedNow(tx: LedgerTx, only?: readonly string[]): Promise<Map<string, bigint>> {
+  const sums = await tx.journalLine.groupBy({ by: ["account"], where: { account: only ? { in: only.map(id => `maker:${id}:payable`) } : PAYABLE }, _sum: { amount: true } });
   const owed = new Map(sums.map(({ account, _sum }) => [account.slice(PAYABLE.startsWith.length, -PAYABLE.endsWith.length), -(_sum.amount ?? 0n)] as const).filter(([, cents]) => cents));
   const leaving = await tx.moneyLeaving.findMany({ where: { userId: { in: [...owed].filter(([, cents]) => cents > 0n).map(([userId]) => userId) } }, select: { userId: true } });
   for (const [userId, lost] of await lossesOf(tx, leaving.map(({ userId }) => userId))) {
@@ -76,10 +77,10 @@ async function owedNow(tx: LedgerTx, only?: string): Promise<Map<string, bigint>
   return owed;
 }
 
-/** Someone who is owed money or owes it, with everything `payState()` asks about them. */
+/** Someone with everything `payState()` asks about them, and what their own page says of each way, the newest first. */
 export interface PersonOwed extends Payee {
   userId: string;
-  ways: (SavedWay & { id: string })[];
+  ways: (SavedWay & WayEnd & { id: string })[];
 }
 
 /**
@@ -94,16 +95,13 @@ export async function refusedTwice(only?: readonly string[], tx: LedgerTx = pris
   return new Set(rows.map(({ userId }) => userId));
 }
 
-/**
- * Everyone who is owed money or owes it, by their id, or `only` one person. The list and the send both read this, so both leave out the
- * same money. The send asks again about the one way it was listed with, so it puts that in place of `ways`.
- */
-export async function peopleOwed(tx: LedgerTx, clock: Clock = systemClock, only?: string): Promise<PersonOwed[]> {
-  const owed = await owedNow(tx, only), twice = await refusedTwice(only === undefined ? only : [only], tx);
+/** Each of these people, by their id, with what they are owed. `only` says whom `refusedTwice()` has to look at. */
+async function peopleWith(tx: LedgerTx, owed: ReadonlyMap<string, bigint>, clock: Clock, only?: readonly string[]): Promise<PersonOwed[]> {
+  const twice = await refusedTwice(only, tx);
   const people = await tx.user.findMany({ where: { id: { in: [...owed.keys()] } }, orderBy: { id: "asc" }, select: {
     id: true, status: true, adultOn: true, moneyLeaving: { select: { userId: true } }, payoutPerson: { select: { check: true, tax: true } },
     holds: { where: heldAt(new Date(clock.epochMs())), take: 1, select: { id: true } }, payouts: { where: { state: "sending" }, take: 1, select: { id: true } },
-    payoutWays: { select: { id: true, addedAt: true, refusedAt: true, confirmAskedAt: true, confirmedAt: true } },
+    payoutWays: { orderBy: { addedAt: "desc" }, select: { id: true, kind: true, last4: true, addedAt: true, refusedAt: true, confirmAskedAt: true, confirmedAt: true } },
   } });
   return people.map(({ id, status, adultOn, moneyLeaving, payoutPerson, holds, payouts, payoutWays }) => ({
     userId: id, off: false, onHold: holds.length > 0, inFlight: payouts.length > 0, owedCents: owed.get(id)!,
@@ -111,6 +109,20 @@ export async function peopleOwed(tx: LedgerTx, clock: Clock = systemClock, only?
     under18: status !== "deleted" && !isAdultOn(adultOn, clock),
     ways: payoutWays, check: payoutPerson?.check ?? "none", tax: payoutPerson?.tax ?? "none", leaving: !!moneyLeaving, refusedTwice: twice.has(id),
   }));
+}
+
+/**
+ * Everyone who is owed money or owes it, by their id, or `only` one person. The list and the send both read this, so both leave out the
+ * same money. The send asks again about the one way it was listed with, so it puts that in place of `ways`.
+ */
+export async function peopleOwed(tx: LedgerTx, clock: Clock = systemClock, only?: string): Promise<PersonOwed[]> {
+  const ids = only === undefined ? only : [only];
+  return peopleWith(tx, await owedNow(tx, ids), clock, ids);
+}
+/** The same of each of these people, also of those who are owed nothing. Money and a statement read it, so nobody is told another amount than payday pays. */
+export async function payeesOf(ids: readonly string[], clock: Clock = systemClock, tx: LedgerTx = prisma()): Promise<Map<string, PersonOwed>> {
+  const owed = await owedNow(tx, ids);
+  return new Map((await peopleWith(tx, new Map(ids.map(id => [id, owed.get(id) ?? 0n])), clock, ids)).map(person => [person.userId, person]));
 }
 
 /** The newest final month, which is the one that is paid next. */
@@ -236,7 +248,7 @@ async function endRun(tx: LedgerTx, { id, askId }: PayRun, why: string, byId: st
 }
 
 /** Whether staff paused payday. No row means that nobody ever did. */
-const isPaused = async (db: LedgerTx) => !!(await db.staffSwitch.findUnique({ where: { name: "payouts" }, select: { off: true } }))?.off;
+export const isPaused = async (db: LedgerTx) => !!(await db.staffSwitch.findUnique({ where: { name: "payouts" }, select: { off: true } }))?.off;
 /** Today in Chicago, as a column that holds a day reads back. */
 const today = (clock: Clock) => new Date(chicagoDayOf(clock.epochMs()));
 

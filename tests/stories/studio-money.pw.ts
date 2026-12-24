@@ -15,7 +15,7 @@ const STATE: Record<string, [state: string, pay: string | null]> = {
   "suspended, nothing yet": ["nothing", "suspended"], "under-18, while payday is paused": ["paused", "under-18"],
   "under-18, nothing yet": ["nothing", "nothing"], "shares asked": ["coming", "ready"], "shares that start next month": ["coming", "ready"], "two studios, long names and ten people": ["coming", "ready"],
 };
-const PAY = ["suspended", "in-flight", "owes", "under-18", "no-way", "bank-no", "confirm", "checking", "check-no", "tax", "next-time", "small"];
+const PAY = ["suspended", "in-flight", "owes", "under-18", "no-way", "bank-no", "confirm", "checking", "check-no", "tax", "next-time", "small", "pay-no"];
 
 async function open(page: Page, name: string) {
   await page.goto(storyPath(stories.find(story => story.name === name)!.id));

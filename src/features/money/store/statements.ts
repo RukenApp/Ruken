@@ -2,17 +2,17 @@ import { createHash } from "node:crypto";
 import { chicagoDayOf, systemClock, type Clock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
-import { heldAt, isAdultOn } from "../../accounts/accounts.ts";
 import { addMonths, finalFrom, monthOf, paidNext, paydayOf, toMonth, type Day, type Month } from "../calendar.ts";
 import {
   sharePool, statementOf, studioTotals, type MoneyPage, type MonthFacts, type OwnPay, type PaidPerson, type StatementDocument, type StatementPage, type StudioMoney, type StudioMonth, type WayEnd,
 } from "../month.ts";
-import { payState, wayFor, type Payee, type PayState, type SavedWay } from "../pay-state.ts";
+import { payState, wayFor, type PayState } from "../pay-state.ts";
 import { rulesFor } from "../rules.ts";
 import { bySize } from "../shares.ts";
 import { CUSTODIAN } from "./incoming.ts";
 import { postEntries, postEntry, type LedgerEntry, type LedgerLine, type LedgerTx } from "./ledger.ts";
 import { fansSoFar, poolOf } from "./months.ts";
+import { isPaused, payeesOf, type PersonOwed } from "./payday.ts";
 import { namesOf, sharedWith, splitsOf } from "./shares.ts";
 
 // A month goes final: its pool is shared, each studio gets its statement, and each person is owed their part. All of it is kept, or none.
@@ -140,28 +140,6 @@ async function shareOutStudios(tx: LedgerTx, month: Month, studios: readonly Stu
   ] })));
 }
 
-type Paid = Payee & { ways: (SavedWay & WayEnd)[] };
-/** What `payState()` asks about each of these people, as our own rows have it. */
-async function payeesOf(ids: readonly string[], clock: Clock): Promise<Map<string, Paid>> {
-  const db = prisma(), payable = (id: string) => `maker:${id}:payable`;
-  const sums = await db.journalLine.groupBy({ by: ["account"], where: { account: { in: ids.map(payable) } }, _sum: { amount: true } });
-  const owed = new Map(sums.map(({ account, _sum }) => [account, -(_sum.amount ?? 0n)]));
-  const people = await db.user.findMany({ where: { id: { in: [...ids] } }, select: {
-    id: true, status: true, adultOn: true, moneyLeaving: { select: { userId: true } }, payoutPerson: { select: { check: true, tax: true } },
-    holds: { where: heldAt(new Date(clock.epochMs())), take: 1, select: { id: true } }, payouts: { where: { state: "sending" }, take: 1, select: { id: true } },
-    payoutWays: { orderBy: { addedAt: "desc" }, select: { kind: true, last4: true, addedAt: true, refusedAt: true, confirmAskedAt: true, confirmedAt: true } },
-  } });
-  return new Map(people.map(({ id, status, adultOn, moneyLeaving, payoutPerson, holds, payouts, payoutWays }) => [id, {
-    off: false, onHold: holds.length > 0, inFlight: payouts.length > 0, owedCents: owed.get(payable(id)) ?? 0n,
-    // A deleted account has no birthday any more. What stops its pay is that it has no way.
-    under18: status !== "deleted" && !isAdultOn(adultOn, clock),
-    ways: payoutWays, check: payoutPerson?.check ?? "none", tax: payoutPerson?.tax ?? "none", leaving: !!moneyLeaving,
-  }]));
-}
-
-/** Whether staff stopped every payday. */
-const isPaused = async () => (await prisma().staffSwitch.findUnique({ where: { name: "payouts" }, select: { off: true } }))?.off ?? false;
-
 /** What a day can be promised by: the month that is paid next, its list when there is one, whether payday is paused, and the oldest month whose statement is late. */
 interface Payday { month: Month; listId: string | null; paused: boolean; late: Month | null }
 async function paydayNow(clock: Clock): Promise<Payday> {
@@ -169,14 +147,14 @@ async function paydayNow(clock: Clock): Promise<Payday> {
   const due = chicagoDayOf(now) > finalFrom(before) ? before : addMonths(before, -1);
   const late = await db.ledgerPeriod.findFirst({ where: { period: { lte: due }, state: { not: "final" } }, orderBy: { period: "asc" }, select: { period: true } });
   const list = await db.payRun.findFirst({ where: { kind: "makers", period: month, state: { not: "stopped" } }, select: { id: true } });
-  return { month, listId: list?.id ?? null, paused: await isPaused(), late: late && toMonth(late.period) };
+  return { month, listId: list?.id ?? null, paused: await isPaused(db), late: late && toMonth(late.period) };
 }
 
 /**
  * The month whose payday pays someone, or null when no day can be promised: something is in the way of their pay, payday is paused, or a
  * statement is late, and no later month can go final before that one. Once a payday has its list, whoever isn't on it is paid on the next one.
  */
-async function paidWith(userId: string, one: Paid, { month, listId, paused, late }: Payday): Promise<Month | null> {
+async function paidWith(userId: string, one: PersonOwed, { month, listId, paused, late }: Payday): Promise<Month | null> {
   if (paused || late || payState(one, month) !== "ready") return null;
   return !listId || await prisma().payout.count({ where: { runId: listId, userId, state: "ready" } }) ? month : addMonths(month, 1);
 }
@@ -188,9 +166,9 @@ export async function nextPay(userId: string, clock: Clock = systemClock): Promi
 }
 
 /** The states someone has to wait in until something is put right. Money that only isn't due yet doesn't wait for anything. */
-const STUCK: readonly PayState[] = ["suspended", "in-flight", "under-18", "no-way", "bank-no", "confirm", "checking", "check-no", "tax"];
+const STUCK: readonly PayState[] = ["suspended", "in-flight", "under-18", "no-way", "bank-no", "confirm", "checking", "check-no", "tax", "pay-no"];
 /** All that anyone else is told of what is in the way of someone's pay: one of two words, and only while they are owed something. */
-function waitsOf(one: Paid | undefined, month: Month): PaidPerson["waits"] {
+function waitsOf(one: PersonOwed | undefined, month: Month): PaidPerson["waits"] {
   const state = one && one.owedCents > 0n ? payState(one, month) : "nothing";
   return state === "no-way" ? "no-way" : STUCK.includes(state) ? "waits" : null;
 }
@@ -245,7 +223,7 @@ const partWaits = (parts: Awaited<ReturnType<typeof heldFor>>, paid: readonly { 
   parts.some(({ hold }) => hold.studioUserId === maker && hold.period === month && (hold.state === "held" || !paid.some(({ createdAt }) => hold.endedAt && createdAt >= hold.endedAt)));
 const wayEnd = (id: string) => prisma().payoutWay.findUnique({ where: { id }, select: { kind: true, last4: true } });
 
-async function ownPay(userId: string, one: Paid, payouts: Awaited<ReturnType<typeof payoutsOf>>, held: Awaited<ReturnType<typeof heldFor>>, payday: Payday, clock: Clock): Promise<OwnPay> {
+async function ownPay(userId: string, one: PersonOwed, payouts: Awaited<ReturnType<typeof payoutsOf>>, held: Awaited<ReturnType<typeof heldFor>>, payday: Payday, clock: Clock): Promise<OwnPay> {
   const { month } = payday, pays = await paidWith(userId, one, payday), today = chicagoDayOf(clock.epochMs());
   const state = payState(one, month), { ways, owedCents, under18 } = one, end = (way?: WayEnd | null) => way ? { kind: way.kind, last4: way.last4 } : null;
   const last = owedCents === 0n ? payouts.find(({ state }) => state === "sending" || state === "sent" || state === "paid") : undefined;
