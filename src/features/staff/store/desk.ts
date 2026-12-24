@@ -7,7 +7,7 @@ import { WAITING } from "../../profiles/profiles.ts";
 import { appendRecord, recordAiCall, recordLines, settle, type AiHold, type FreeAiCall, type RecordLine } from "../../record/record.ts";
 import { stillOnStaff, type Presser } from "./access.ts";
 import { hiddenPosts } from "./ai.ts";
-import { waitingFlags } from "./reads.ts";
+import { notOnCards, waitingFlags } from "./reads.ts";
 
 // What the Desk says waits (staff spec, section 7.1), and what somebody asked the staff AI there (section 6.4).
 
@@ -36,7 +36,7 @@ export async function reportsWaiting(): Promise<Count> {
 
 /** The pictures, banners and links that wait for a person, the posts the AI hid until one looks, and what it isn't sure about. */
 export async function heldWaiting(): Promise<Count> {
-  const { _count, _min } = await prisma().mediaCheck.aggregate({ where: { state: { in: [...WAITING] } }, _count: true, _min: { at: true } });
+  const { _count, _min } = await prisma().mediaCheck.aggregate({ where: { state: { in: [...WAITING] }, ...await notOnCards() }, _count: true, _min: { at: true } });
   const posts = countOf([...(await hiddenPosts()).map(({ hiddenAt }) => hiddenAt), ...(await waitingFlags()).map(({ at }) => at)]), dates = [_min.at, posts.since].filter(at => at !== null);
   return { n: _count + posts.n, since: countOf(dates).since };
 }

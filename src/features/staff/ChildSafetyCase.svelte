@@ -48,7 +48,7 @@
   const { facts } = $derived(view);
   const known = $derived([
     [w.fact.what, thing], ...view.post ? [] : [[w.fact.file, view.type]], [w.fact.sent, view.sentAt && at(view.sentAt)], [w.fact.seen, view.wasUp ? w.wasUp : w.wasHeld],
-    ...facts?.post ? [...isLabel ? [] : [[w.fact.game, facts.post.game]], [w.fact.post, w.postAt(facts.post.address)], ...facts.post.answers ? [[w.fact.answers, facts.post.answers]] : []] : [],
+    ...facts?.post ? [...facts.post.game ? [[w.fact.game, facts.post.game]] : [], [w.fact.post, w.postAt(facts.post.address)], ...facts.post.answers ? [[w.fact.answers, facts.post.answers]] : []] : [],
     [w.fact.locked, w.lockedBy(at(view.lockedAt), view.byAi ? w.byAi : view.lockedBy ?? words.shell.left)], [w.fact.account, view.uploaderId],
     ...facts ? [
       [w.fact.name, facts.name], [w.fact.address, facts.handle && words.shell.address(facts.handle)], [w.fact.phone, facts.phone], [w.fact.paidWith, facts.paidWith],

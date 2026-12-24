@@ -6,9 +6,10 @@ import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { prisma } from "../../lib/server/db.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
+import { isAdultOn } from "../accounts/accounts.ts";
 import { visibleAges, ladderFolderOf } from "../games/games.ts";
 import { closeCase, everLocked, lastLock, MOVING, newId, openCase, reportCase, uploaderOf } from "../childsafety/childsafety.ts";
-import { appendRecord, blot, hiddenLabels, recordAiCall, tell, wantLabelLook } from "../record/record.ts";
+import { appendRecord, blot, endCards, hiddenLabels, recordAiCall, renewCard, tell, wantLabelLook, wantLook } from "../record/record.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import type { Looker } from "../../lib/server/looker.ts";
 import type { Finding } from "../../lib/server/picture-check.ts";
@@ -539,6 +540,16 @@ export async function undoRefusal(tx: Prisma.TransactionClient, id: string, by: 
   return (await tx.mediaCheck.updateMany({ where: no, data: { ...retired, decidedAt: null } })).count > 0;
 }
 
+/**
+ * Gives a link a new check, with its page held: hidden until a person says, refused or shown. The old one goes, and its id with it, so
+ * nobody decides on the link from a list they opened before.
+ */
+export async function recheckLink(tx: Prisma.TransactionClient, { id: key, ownerId }: { id: string; ownerId: string },
+  { state, at, ...rest }: { state: "held" | "refused" | "shown"; at: Date; why?: RefusalReason; aiCallId?: string | null; decidedById?: string }): Promise<void> {
+  await tx.mediaCheck.deleteMany({ where: { kind: "link", key } });
+  await tx.mediaCheck.create({ data: { ownerId, kind: "link", key, state, at, decidedAt: state === "held" ? null : at, ...rest } });
+}
+
 /** Puts these words where a person's name or their line is, with their page held. */
 export async function setLabel(tx: Prisma.TransactionClient, userId: string, kind: "name" | "line", words: string): Promise<void> {
   await tx.makerPage.update({ where: { userId }, data: kind === "name" ? { name: words } : { oneLine: words } });
@@ -559,6 +570,11 @@ async function labelsHid(userId: string, db: Prisma.TransactionClient): Promise<
 const LABELS = [["name", "name"], ["line", "oneLine"], ["handle", "handle"]] as const;
 
 export function editorRepository(userId: string, db = prisma(), clock = systemClock) {
+  /** Has a link that is up wait for a look, when its owner is an adult: the links of anyone younger never go to our AI. */
+  async function lookAtLink(tx: Prisma.TransactionClient, thingId: string, looker: Pick<Looker, "name"> | undefined, at: Date) {
+    const user = looker && await tx.user.findUnique({ where: { id: userId }, select: { adultOn: true } });
+    if (looker && user && isAdultOn(user.adultOn, clock)) await wantLook(tx, looker, { kind: "link", thingId, personId: userId, at });
+  }
   return {
     async read() {
       const { user, ...page } = await db.makerPage.findUniqueOrThrow({ where: { userId }, include: {
@@ -603,9 +619,9 @@ export function editorRepository(userId: string, db = prisma(), clock = systemCl
     /**
      * Keeps what a check answered, and shows the thing only when it is fine. Answers the pictures it takes the place of.
      * When a newer picture or address, a removal or a person got there first, only the call is kept, and `lost` says a
-     * picture's own file is unused too.
+     * picture's own file is unused too. With a `looker`, a link that shows waits for a look. One that is held waits for a person.
      */
-    settle: (id: string, kind: PictureKind | "link", adapter: string, found: Finding) => db.$transaction(async tx => {
+    settle: (id: string, kind: PictureKind | "link", adapter: string, found: Finding, looker?: Pick<Looker, "name">) => db.$transaction(async tx => {
       // The account may have been deleted since, and its page with it.
       const pageId = await lockAnyPage(tx, userId);
       const at = new Date(clock.epochMs());
@@ -616,7 +632,11 @@ export function editorRepository(userId: string, db = prisma(), clock = systemCl
       const state: CheckState = fine ? "shown" : "held";
       const { count } = await tx.mediaCheck.updateMany({ where: { id, state: "checking" },
         data: { state, aiCallId, why: saw || null, decidedAt: fine ? at : null } });
-      if (kind === "link") return { lost: false, unused: [] };
+      if (kind === "link") {
+        const link = count && fine ? await tx.mediaCheck.findUnique({ where: { id }, select: { key: true } }) : null;
+        if (link) await lookAtLink(tx, link.key, looker, at);
+        return { lost: false, unused: [] };
+      }
       if (!count || !pageId) {
         // Someone decided before the check answered. The call still says that this upload has ended.
         await tx.mediaCheck.updateMany({ where: { id, aiCallId: null }, data: { aiCallId } });
@@ -655,14 +675,19 @@ export function editorRepository(userId: string, db = prisma(), clock = systemCl
     remove: (id: string) => db.$transaction(async tx => {
       await lockPage(tx, userId);
       const removed = await tx.pageLink.deleteMany({ where: { id, page: { userId } } });
-      if (removed.count) await tx.mediaCheck.deleteMany({ where: { kind: "link", key: id } });
+      if (removed.count) {
+        await tx.mediaCheck.deleteMany({ where: { kind: "link", key: id } });
+        await endCards(tx, { kind: "link", thingId: id }, new Date(clock.epochMs()));
+      }
       return removed;
     }),
     /**
      * Adds a link, or changes the one with this id. A new address starts a check of its own, so an answer about the last
-     * address can't show this one. Answers that check, or null when the address is the same and what was decided stands.
+     * address can't show this one, and ends what our AI and staff said of the last one. Answers that check, or null when the address
+     * is the same and what was decided stands. With a `looker`, a new title of a link that is up waits for a look. One that is held
+     * gets another id, so nobody shows a title they never read.
      */
-    saveLink: (link: LinkInput, id?: string) => db.$transaction(async tx => {
+    saveLink: (link: LinkInput, id?: string, looker?: Pick<Looker, "name">) => db.$transaction(async tx => {
       // The lock serializes inserts and reorders, so concurrent tabs cannot add a 31st link.
       const pageId = await lockPage(tx, userId);
       const links = await tx.pageLink.findMany({ where: { pageId }, orderBy: [...orderBy] });
@@ -670,10 +695,17 @@ export function editorRepository(userId: string, db = prisma(), clock = systemCl
       if (id === undefined ? links.length >= MAX_LINKS : !before) return { saved: false, check: null } as const;
       const { id: key } = before ? await tx.pageLink.update({ where: { id: before.id }, data: link })
         : await tx.pageLink.create({ data: { pageId, ...link, position: (links.at(-1)?.position ?? -1) + 1 } });
-      if (before?.url === link.url) return { saved: true, check: null } as const;
+      const about = { kind: "link", thingId: key } as const, at = new Date(clock.epochMs());
+      if (before?.url === link.url) {
+        if (before.title === link.title) return { saved: true, check: null } as const;
+        if (!(await heldLinks(tx, [key])).size) await lookAtLink(tx, key, looker, at);
+        await tx.mediaCheck.updateMany({ where: { kind: "link", key, state: "held" }, data: { id: newId() } });
+        await renewCard(tx, about, newId(), at);
+        return { saved: true, check: null } as const;
+      }
       await tx.mediaCheck.deleteMany({ where: { kind: "link", key } });
-      const check = await tx.mediaCheck.create({
-        data: { ownerId: userId, kind: "link", key, state: "checking", at: new Date(clock.epochMs()) }, select: { id: true } });
+      if (before) await endCards(tx, about, at);
+      const check = await tx.mediaCheck.create({ data: { ownerId: userId, kind: "link", key, state: "checking", at }, select: { id: true } });
       return { saved: true, check: check.id } as const;
     }),
     move: (id: string, direction: "up" | "down") => db.$transaction(async tx => {

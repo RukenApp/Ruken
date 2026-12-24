@@ -2,7 +2,7 @@ import { prisma } from "../../../lib/server/db.ts";
 import { decided, type Decider } from "../../actions/actions.ts";
 import { holdPage } from "../../childsafety/childsafety.ts";
 import { isLabel, labelOf, waitsForCase } from "../../looks/looks.ts";
-import { clearLabel, setLabel } from "../../profiles/profiles.ts";
+import { clearLabel, recheckLink, REFUSAL_REASONS, setLabel } from "../../profiles/profiles.ts";
 import { appendRecord, chicagoDay, closeFlag, tell, wasFine } from "../../record/record.ts";
 import { REPORT_REASONS, type AiView } from "../finding.ts";
 import type { LabelKind, PostKind } from "../views.ts";
@@ -29,9 +29,9 @@ export async function flagged() {
   const all = await waitingFlags(), people = all.filter(({ kind }) => kind === "person").slice(0, MOST_POSTS);
   const first = all.filter(({ kind }) => kind !== "person").slice(0, MOST_POSTS - people.length);
   const about = first.flatMap(({ kind, thingId, ...flag }) => isLabel(kind) ? [] : [{ ...flag, kind: kind as PostKind, id: thingId }]), labels = [];
-  for (const { id, kind, thingId: userId, at, ...flag } of first) {
-    const label = isLabel(kind) && await labelOf(prisma(), kind, userId);
-    if (label) labels.push({ id, kind: kind as LabelKind, userId, words: label.wrote, hidden: !!label.hiddenAt, changedAt: label.changedAt, at, ai: flagView(flag) });
+  for (const { id, kind, thingId, personId, at, ...flag } of first) {
+    const label = isLabel(kind) && await labelOf(prisma(), kind, thingId);
+    if (label) labels.push({ id, kind: kind as LabelKind, thingId, personId, words: label.wrote, hidden: !!label.hiddenAt, changedAt: label.changedAt, at, ai: flagView(flag) });
   }
   const posts = await postsNow(about);
   const names = await prisma().user.findMany({ where: { id: { in: people.map(({ thingId }) => thingId) } }, select: { id: true, name: true } });
@@ -48,34 +48,48 @@ export async function flagged() {
   }) };
 }
 
-export type LabelCall = { do: "leave-up" | "put-back" | "keep-hidden" } | { do: "take-down"; reason: (typeof REPORT_REASONS)[number] };
+/** Why a name or a line comes down, as for a post, and why a link does, as for one that a check held. */
+export const DOWN_REASONS = [...REPORT_REASONS, ...REFUSAL_REASONS] as const;
+export type LabelCall = { do: "leave-up" | "put-back" | "keep-hidden" } | { do: "take-down"; reason: (typeof DOWN_REASONS)[number] };
 const CALLS = {
   "leave-up": { decision: "left_up", action: "report.post.leave_up" }, "take-down": { decision: "taken_down", action: "report.post.take_down" },
   "put-back": { decision: "put_back", action: "held.put_back" }, "keep-hidden": { decision: "kept_hidden", action: "held.keep_hidden" },
 } as const;
+/** The reason a link stays out, from what a person picked or our AI saw. */
+const whyOut = (code: string) => REFUSAL_REASONS.find(one => one === (code === "not_for_kids" ? "sexual" : code)) ?? "other";
 /**
- * A person's decision on a name or a line that our AI asked about, up or hidden. One that stays down leaves its words and the reason on
- * the card, for a second look, until its writer picks a new one. They are told, unless it only stays up. `gone` is one that changed
- * since, or that the Owner has. Null when this is no such card.
+ * A person's decision on a name, a line or a link that our AI asked about, up or hidden. A name or a line that stays down leaves its
+ * words and the reason on the card, for a second look, until its writer picks a new one. A link has both of its own, with its check. They
+ * are told, unless it only stays up. `gone` is one that changed since, or that the Owner has. Null when this is no such card.
  */
 export const decideLabel = (id: string, by: Decider, call: LabelCall, at: Date) => prisma().$transaction(async (tx): Promise<"done" | "own" | "gone" | null> => {
-  const about = await tx.aiFlag.findUnique({ where: { id }, select: { kind: true, thingId: true } });
-  if (!about || about.kind !== "name" && about.kind !== "line") return null;
-  const kind = about.kind, userId = about.thingId, onHidden = call.do === "put-back" || call.do === "keep-hidden";
+  const found = await tx.aiFlag.findUnique({ where: { id }, select: { kind: true, thingId: true, personId: true } }), kind = found?.kind;
+  if (!found || kind !== "name" && kind !== "line" && kind !== "link") return null;
+  const { thingId, personId: userId } = found, about = { kind, thingId }, onHidden = call.do === "put-back" || call.do === "keep-hidden";
   // The page first, as in every change of what it says. A new name closes the card there.
   await holdPage(tx, userId);
-  const label = await labelOf(tx, kind, userId), card = await tx.aiFlag.findFirst({ where: { id, decidedAt: null }, select: { reason: true } });
+  const label = await labelOf(tx, kind, thingId), card = await tx.aiFlag.findFirst({ where: { id, decidedAt: null }, select: { reason: true } });
   if (!label || !card || label.lockedAt || !!label.hiddenAt !== onHidden || await waitsForCase(about, tx)) return "gone";
   const press = await decided(tx, by, { writer: userId, reporters: [] });
   if (!press) return "own";
-  const { decision, action } = CALLS[call.do];
-  const reason = call.do === "take-down" ? call.reason : call.do === "keep-hidden" ? REPORT_REASONS.find(one => one === card.reason) ?? "other" : null;
-  if (call.do === "take-down") await clearLabel(tx, userId, kind);
-  if (call.do === "put-back") await setLabel(tx, userId, kind, label.wrote);
-  await tx.aiFlag.update({ where: { id }, data: { kept: reason ? label.wrote : null, ...reason && { reason } } });
-  await appendRecord(tx, { actor: "person", ...press, at, action, room: "held", subjectKind: kind, subjectId: userId, ...reason && { detail: { reason } } });
-  if (reason) await tell(tx, { userId, at, kind: "message_taken_down", reason });
-  else if (onHidden) await tell(tx, { userId, at, kind: "post_back" });
+  const { decision, action } = CALLS[call.do], code = call.do === "take-down" ? call.reason : call.do === "keep-hidden" ? card.reason : null;
+  const line = (reason?: string) => appendRecord(tx, { actor: "person", ...press, at, action, room: "held", subjectKind: kind, subjectId: thingId, ...reason && { detail: { reason } } });
+  if (kind === "link") {
+    const why = code === null ? undefined : whyOut(code), link = { id: thingId, ownerId: userId }, decidedById = press.actorId;
+    if (why) await recheckLink(tx, link, { state: "refused", why, at, decidedById });
+    else if (onHidden) await recheckLink(tx, link, { state: "shown", at, decidedById });
+    await line(why);
+    if (why) await tell(tx, { userId, at, kind: "link_refused", reason: why });
+    else if (onHidden) await tell(tx, { userId, at, kind: "link_back" });
+  } else {
+    const reason = code === null ? undefined : REPORT_REASONS.find(one => one === code) ?? "other";
+    if (call.do === "take-down") await clearLabel(tx, userId, kind);
+    if (call.do === "put-back") await setLabel(tx, userId, kind, label.wrote);
+    await tx.aiFlag.update({ where: { id }, data: { kept: reason ? label.wrote : null, ...reason && { reason } } });
+    await line(reason);
+    if (reason) await tell(tx, { userId, at, kind: "message_taken_down", reason });
+    else if (onHidden) await tell(tx, { userId, at, kind: "post_back" });
+  }
   // It is never about older words, as new ones have closed it.
   await closeFlag(tx, { ...about, changedAt: new Date(0) }, decision, press.actorId, at);
   return "done";

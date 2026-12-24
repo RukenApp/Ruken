@@ -32,7 +32,7 @@ export function finish(problem: EditorProblem | null, path = "/make/page") {
 }
 
 /** The same for words of theirs. Once those are saved, they are looked at. */
-export function finishWords({ locals: { root, viewer } }: RequestEvent, problem: EditorProblem | null) {
+export function finishWords({ locals: { root, viewer } }: RequestEvent, problem: EditorProblem | null, path?: string) {
   if (!problem && viewer) lookSoon(root, viewer.userId);
-  return finish(problem);
+  return finish(problem, path);
 }

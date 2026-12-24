@@ -19,11 +19,12 @@
   const flag: FlaggedPost = { id: "flag", kind: "talk", name: "Pebble", game: "Moss Runner", title: "Free coins here", words: "Send me your password.", to: null,
     since: "2026-12-17T15:00Z", version: "sample", ai: { state: "sure", verdict: "no", saw: "scam" }, own: null };
   const flood: Flood = { id: "flood", name: "Fast Frog", account: "/staff/accounts/ck12345678901234567890ab", n: 214, since: "2026-12-17T14:00Z", own: null };
-  const label: FlaggedLabel = { id: "name", kind: "name", userId: "sample", words: "Free Coins Here", hidden: false, account: flood.account, since: "2026-12-17T13:00Z", version: "sample",
+  const label: FlaggedLabel = { id: "name", kind: "name", thingId: "sample", words: "Free Coins Here", hidden: false, account: flood.account, since: "2026-12-17T13:00Z", version: "sample",
     ai: { state: "unsure", verdict: "unsure", saw: "scam" }, own: null };
   const labels: FlaggedLabel[] = [{ ...label, id: "name-hidden", words: "Send Me Your Password", hidden: true, ai: { state: "sure", verdict: "no", saw: "scam" } }, label,
     { ...label, id: "line", kind: "line", words: "Ask me for free coins. I only need your password, and I give it back to you the next day.", account: null },
-    { ...label, id: "handle", kind: "handle", words: "free-coins-here" }, { ...label, id: "line-own", kind: "line", words: "I beat everyone.", own: "yours" }];
+    { ...label, id: "handle", kind: "handle", words: "free-coins-here" }, { ...label, id: "line-own", kind: "line", words: "I beat everyone.", own: "yours" },
+    { ...label, id: "link", kind: "link", thingId: "samplelink", words: "Free coins for everyone\nhttps://example.com/free-coins" }];
   const flagged: Flagged = { more: true, labels: [], posts: [flag,
     { ...flag, id: "flag-reply", kind: "reply", title: null, words: "You're the worst player ever.", to: "I keep falling on the second level.", ai: { state: "unsure", verdict: "unsure", saw: "hateful" } },
     { ...flag, id: "flag-own", kind: "review", title: null, words: "Too hard for me.", ai: { state: "unsure", verdict: "unsure", saw: "other" }, own: "on_your_game" }],

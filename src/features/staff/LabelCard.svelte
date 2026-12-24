@@ -1,4 +1,4 @@
-<!-- Xbox Game Pass tile, staff.html #holdp. A name, a line or an address our AI asks about, and a person's call. One it hid says so. -->
+<!-- Xbox Game Pass tile, staff.html #holdp. A name, a line, an address or a link our AI asks about, and a person's call. One it hid says so. -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
@@ -46,7 +46,7 @@
     if (phase === "saving" || label.kind === "handle") return;
     going = "lock";
     phase = "saving";
-    phase = await lockPost({ kind: label.kind, id: label.userId, version: label.version }, "held");
+    phase = await lockPost({ kind: label.kind, id: label.thingId, version: label.version }, "held");
     await tick();
     giveFocus(said ?? opener);
   }
@@ -61,8 +61,9 @@
   }
   const at = (action: Action) => (event: MouseEvent) => { opener = event.currentTarget as HTMLElement; decide(action); };
   function take(event: MouseEvent) {
-    const saw = "saw" in label.ai ? label.ai.saw : "";
-    ask(event, { why: Object.hasOwn(staff.reasons, saw) ? saw : "" }, reason => decide("take-down", reason));
+    // A link comes down for the reasons a check of one has, which call the first of these something else.
+    const link = label.kind === "link", code = "saw" in label.ai ? label.ai.saw : "", saw = link && code === "not_for_kids" ? "sexual" : code;
+    ask(event, { why: Object.hasOwn(link ? w.reasons : staff.reasons, saw) ? saw : "", link }, reason => decide("take-down", reason));
   }
 </script>
 
@@ -78,7 +79,7 @@
       {#if label.hidden}<small>{w.hiddenBy}</small>{/if}
       <AIFinding view={label.ai} would={label.hidden ? "does" : "looks"} reasons={w.reasons} flat />
       <small><time datetime={label.since}>{w.flags.looked(waited(label.since, now, locale))}</time></small>
-      {#if label.kind === "handle"}<p>{w.flags.address}</p>{/if}
+      {#if label.kind === "handle"}<p>{w.flags.address}</p>{:else if label.kind === "link"}<p>{w.flags.link}</p>{/if}
       {#if label.account}<div><Row icon="you" title={staff.openAccount} href={label.account} /></div>{/if}
       {#if label.own}<p>{staff.own[label.own]}</p>
       {:else}

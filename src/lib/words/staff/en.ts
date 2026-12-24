@@ -270,7 +270,7 @@ export const words = {
     kinds: {
       page: "A page", game: "A game", review: "A review", talk: "A talk", reply: "A reply", answer: "A maker's answer to a review",
       maker: "A maker's answer to a player", player: "A player's message",
-      name: "A name", line: "A line about themselves", handle: "A page's address",
+      name: "A name", line: "A line about themselves", handle: "A page's address", link: "A link",
     },
   },
   pageCase: {
@@ -415,7 +415,7 @@ export const words = {
       today: (name: string, n: string) => `${name} posted ${n} things today`, on: (name: string, n: string, day: string) => `${name} posted ${n} things on ${day}`,
       floodLine: "That's more than our AI looks at in full. The free checker looks at the rest, and it can miss things.",
       // On a name, a line or an address. Our AI never hides an address.
-      address: "We don't hide an address. If it breaks a rule, act on the account.", backUp: "It's back up. We told them.", kept: "It stays hidden. We told them why.",
+      address: "We don't hide an address. If it breaks a rule, act on the account.", link: "Don't open it if it could harm a child. Lock it instead.", backUp: "It's back up. We told them.", kept: "It stays hidden. We told them why.",
       noAccount: "This account is gone.", seen: "I've looked", done: "Done. It's in the record.", seenBy: "Someone else has looked.",
     },
   },
@@ -469,8 +469,8 @@ export const words = {
       address: "We can't hide an address, so everyone can still see it.",
       handle: { sureLate: "We can't hide an address, so everyone can still see it.", late: "Did you report it after all? Type the number while the details are still here. We keep everything." },
       hidden: "Our AI hid this. Nobody else can see it now.", byStaff: "This is hidden. Nobody else can see it now.", readFirst: "If you think it isn't harm, show the words first.", putBack: "Put it back up",
-      sureLate: "If the post is up, we hide it again, whatever it says now. If it says something new, we lock a copy of that too, as a case of its own.",
-      late: "Did you report it after all? Type the number while the details are still here. If the post is up, we hide it again, and we keep everything.",
+      sureLate: "If it's up, we hide it again, whatever it says now. If it says something new, we lock a copy of that too, as a case of its own.",
+      late: "Did you report it after all? Type the number while the details are still here. If it's up, we hide it again, and we keep everything.",
       up: "It's back up.", down: "Closed. It stays hidden for another reason.", kept: "Closed. It was deleted, so our copy stays locked until we delete it.",
       edited: "Closed. It says something else now, so it stays as it is.", stays: "Closed. It says these words now, and it stays up.",
       after: {

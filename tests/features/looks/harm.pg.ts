@@ -4,17 +4,21 @@ import { GAMES, MEMBERS, seed } from "../../../scripts/seed-preview.ts";
 import { beginDeletion, finishDeletion } from "../../../src/features/accounts/repository.ts";
 import { clearCases, lockWords, wordsLocked, type SafetyFacts } from "../../../src/features/childsafety/childsafety.ts";
 import { reportWords, returnWords, sweepLooks } from "../../../src/features/looks/looks.ts";
+import { pageEditor } from "../../../src/features/profiles/profiles.ts";
 import { editorRepository } from "../../../src/features/profiles/repository.ts";
 import { appendRecord, setAiLimit, wantLook, type StaffJob } from "../../../src/features/record/record.ts";
 import { answerReview, makerReviews, reviewRepository, reviewsOf } from "../../../src/features/reviews/reviews.ts";
 import type { CaseView } from "../../../src/features/staff/rooms/child-safety.browser.ts";
+import { heldRows } from "../../../src/features/staff/repository.ts";
 import { shellOf } from "../../../src/features/staff/staff.ts";
 import { repliesOf, thread } from "../../../src/features/talks/talks.ts";
 import { systemClock } from "../../../src/lib/clock.ts";
 import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { createFakeLinkChecker } from "../../../src/lib/server/link-check.ts";
 import { createFakeLooker, type Look, type Looker } from "../../../src/lib/server/looker.ts";
+import { createFakePictureChecker } from "../../../src/lib/server/picture-check.ts";
 import { POST as lockIt } from "../../../src/routes/api/staff/child-safety/+server.ts";
 import { POST as answer } from "../../../src/routes/api/staff/child-safety/[id=id]/+server.ts";
 import { POST as decide } from "../../../src/routes/api/staff/held/[id=id]/+server.ts";
@@ -533,6 +537,50 @@ it("leaves a name to the Owner alone when our AI finds harm in it after staff to
   expect([await owners(), await copyOf(row), await told(by)]).toEqual([1, wrote, [["message_taken_down", "scam"]]]);
   expect(await said(row.id, notHarm)).toEqual([200, { result: "down" }]);
   expect([await owners(), (await editorRepository(by, db).read()).hid.name, (await db.aiFlag.findUniqueOrThrow({ where: { id: card.id } })).kept]).toEqual([0, "down", wrote]);
+});
+
+/** A page's own editor, with every checker that saving goes through. */
+const editorOf = (by: string) => pageEditor(by, files, { pictures: createFakePictureChecker(), links: createFakeLinkChecker(), looker: fake });
+const linkOf = async (by: string) => (await db.pageLink.findFirstOrThrow({ where: { page: { userId: by } } })).id;
+
+it("hides a link that could harm a child for the Owner alone, brings it back after a wrong call, and after a report hides it under any title", async () => {
+  const by = await person(), wrote = words(), url = "https://example.com/meet";
+  const save = async (title: string, at = url, id?: string) => expect(await editorOf(by).link({ kind: "link", title, url: at }, id)).toBeNull();
+  await save(wrote);
+  const id = await linkOf(by), row = await locked(id);
+  /** Whether it is up, and whether Held has it among what our checks stopped. */
+  const reads = async () => [(await db.mediaCheck.findUniqueOrThrow({ where: { kind_key: { kind: "link", key: id } } })).state, (await heldRows().waiting(["link"], null)).rows.some(one => one.key === id)];
+  expect([await reads(), await told(by), await copyOf(row), await db.aiFlag.count({ where: { decidedAt: null } })]).toEqual([["held", false], [HID], `${wrote}\n${url}`, 0]);
+  expect(await open(row.id)).toMatchObject({ kind: "words", uploaderId: by, wasUp: true, post: { kind: "link", back: "up" }, facts: { post: { game: "", address: "/@" + by, answers: null } } });
+  // It gets another title while it is hidden. Nothing looked at that one, so it waits for a look once it is up.
+  await save("Oak", url, id);
+  expect(await said(row.id, notHarm)).toEqual([200, { result: "up" }]);
+  expect([await reads(), await told(by)]).toEqual([["shown", false], [HID, BACK]]);
+  expect(await db.aiLook.findUniqueOrThrow({ where: { kind_thingId: { kind: "link", thingId: id } } })).toMatchObject({ state: "waiting", scores: null });
+  // The harm can be in the address, so another title doesn't keep it up. What it says now gets a case of its own.
+  await save("Moss", url, id);
+  expect(await said(row.id, report)).toEqual([204, null]);
+  expect([await reads(), (await casesOf(id)).length]).toEqual([["held", false], 2]);
+  // A new address ends that. The old one with those words is locked again when it comes back.
+  await save("Moss", "https://example.com/moss", id);
+  expect(await reads()).toEqual(["shown", false]);
+  await save(wrote, url, id);
+  await sweep();
+  expect(await reads()).toEqual(["held", false]);
+});
+
+for (const kind of ["name", "link"] as const) it(`locks a ${kind} only as it was read, with the looks off by then too`, async () => {
+  const by = await person(), url = "https://example.com/moss", own = kind === "name" ? by : undefined;
+  const save = async (said: string, id?: string) => expect(await (kind === "name" ? editorOf(by).name(said) : editorOf(by).link({ kind, title: said, url }, id))).toBeNull();
+  await save("Moss");
+  const id = own ?? await linkOf(by), version = async () => (await db.aiLook.findUniqueOrThrow({ where: { kind_thingId: { kind, thingId: id } } })).at.toISOString();
+  const lockAt = async (seen: string) => (await send(lockIt, rae, {}, { room: "held", kind, id, version: seen })).status, read = await version();
+  await db.staffSwitch.deleteMany();
+  await Bun.sleep(5);
+  await save("Fern", id);
+  expect([await lockAt(read), await lockAt(await version())]).toEqual([409, 204]);
+  const [row] = await casesOf(id);
+  expect([await copyOf(row!), await told(by)]).toEqual([kind === "name" ? "Fern" : `Fern\n${url}`, [HID]]);
 });
 
 /** What the record says of locks, the first of them first. */

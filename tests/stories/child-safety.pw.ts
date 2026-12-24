@@ -151,11 +151,11 @@ test("a post that isn't harm says what becomes of it before and after, and sends
     await expect(room(page).locator("p:focus")).toHaveText(after);
     expect(at.sent.at(-1)).toEqual({ do: "not-harm", gone: result === "kept" });
     // A report can still take its place, and says what that does to a post.
-    await expect(room(page)).toContainText(result === "edited" || result === "stays" ? "It was changed or deleted before we locked this. We hide it only if it says these words again." : "If the post is up, we hide it again, and we keep everything.");
+    await expect(room(page)).toContainText(result === "edited" || result === "stays" ? "It was changed or deleted before we locked this. We hide it only if it says these words again." : "If it's up, we hide it again, and we keep everything.");
   }
   const late = page.getByRole("dialog", { name: "Is 123456789 right?" });
   await open(page, "ChildSafety post reported late");
-  await expect(late).toContainText("If the post is up, we hide it again, whatever it says now. If it says something new, we lock a copy of that too, as a case of its own.");
+  await expect(late).toContainText("If it's up, we hide it again, whatever it says now. If it says something new, we lock a copy of that too, as a case of its own.");
   await open(page, "ChildSafety post reported late, changed");
   await expect(late).toContainText("It was changed or deleted before we locked this. We hide it only if it says these words again.");
 });

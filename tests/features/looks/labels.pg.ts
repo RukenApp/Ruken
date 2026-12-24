@@ -1,19 +1,22 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, setDefaultTimeout } from "bun:test";
 import { repository as accountRows } from "../../../src/features/accounts/repository.ts";
 import { sweepLooks } from "../../../src/features/looks/looks.ts";
+import { pageEditor, showHeld } from "../../../src/features/profiles/profiles.ts";
 import { editorRepository } from "../../../src/features/profiles/repository.ts";
 import { setAiLimit } from "../../../src/features/record/record.ts";
-import { decideLabel, keepSeen, type LabelCall } from "../../../src/features/staff/repository.ts";
+import { decideLabel, heldWaiting, keepSeen, waitingCounts, type LabelCall } from "../../../src/features/staff/repository.ts";
 import { heldQueue, staffLoad } from "../../../src/features/staff/staff.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { createFakeLinkChecker } from "../../../src/lib/server/link-check.ts";
 import { createFakeLooker, type Look, type Looker } from "../../../src/lib/server/looker.ts";
+import { createFakePictureChecker } from "../../../src/lib/server/picture-check.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { atWork, pressBy } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
-// What our AI and staff do with a name, a line and a page's address (AI moderation spec, sections 4 and 11). A hidden one leaves its
-// words on its card, and something stands in for it. harm.pg.ts has possible harm to a child in one, and run.pg.ts all else about a look.
+// What our AI and staff do with a name, a line, a page's address and a link (AI moderation spec, sections 4 and 11). A hidden name or
+// line leaves its words on its card, and something stands in for it. A hidden link has a check that waits. harm.pg.ts has possible harm to a child in one, and run.pg.ts all else about a look.
 setDefaultTimeout(60_000);
 const KINDS = ["name", "line"] as const, BAD = "[scam 99] Free coins", UNSURE = "[scam 70] Free coins", STANDS_IN = expect.stringMatching(/^Player [1-9]\d{3}$/) as unknown;
 type Kind = (typeof KINDS)[number];
@@ -65,6 +68,20 @@ const decide = (id: string, call: LabelCall, by = "rae") => {
   clock.advance(1000);
   return inside(() => decideLabel(id, pressBy(by), call, now()));
 };
+const GOOD = "https://example.com/free";
+/** Saves someone's only link as their editor does, the first time or again, and answers its id. */
+async function link(userId: string, title: string, url = GOOD, id?: string) {
+  const checkers = { pictures: createFakePictureChecker(), links: createFakeLinkChecker(), looker: fake };
+  expect(await inside(() => pageEditor(userId, new MemoryFileStore(), checkers, editorRepository(userId, db, clock)).link({ kind: "link", title, url }, id))).toBeNull();
+  return (await db.pageLink.findFirstOrThrow({ where: { page: { userId } } })).id;
+}
+/** What says whether a link is up. */
+const check = (key: string) => db.mediaCheck.findUniqueOrThrow({ where: { kind_key: { kind: "link", key } } });
+/** Held, as a checker opens it. */
+const held = (show = "everything") => {
+  const event = { params: {}, locals: { root: { files: new MemoryFileStore(), play: {} }, viewer: { userId: "rae" }, staff: { userId: "rae", job: "checker", ticks: [] } } } as never;
+  return inside(() => staffLoad(event, "reports", access => heldQueue(access, new URL("https://example.test/staff/held?show=" + show))));
+};
 /** Someone whose name or line has a card, up or hidden by our AI. */
 async function carded(kind: Kind, words: string) {
   const id = await person();
@@ -79,14 +96,14 @@ async function carded(kind: Kind, words: string) {
 beforeAll(async () => {
   database = await startTestDatabase();
   db = database.prisma;
-  await db.user.create({ data: { id: "rae", name: "Rae", email: "rae@example.test", makerPage: { create: { name: "Rae", handle: "rae", listed: true } } } });
+  await db.user.create({ data: { id: "rae", name: "Rae", email: "rae@example.test", adultOn: new Date("2000-01-01"), countryCode: "US", regionCode: "IL", makerPage: { create: { name: "Rae", handle: "rae", listed: true } } } });
   await atWork(db, "rae", "checker");
 });
 afterAll(async () => { await database?.stop(); });
 beforeEach(async () => {
   clock = new TestClock("2026-12-23T18:00:00Z");
   [asked, glanced] = [[], []];
-  for (const table of [db.aiLook, db.aiFlag, db.aiHold, db.aiBudget, db.rateLimit, db.staffSwitch, db.moderationNotice] as { deleteMany(): Promise<unknown> }[]) await table.deleteMany();
+  for (const table of [db.aiLook, db.aiFlag, db.aiHold, db.aiBudget, db.rateLimit, db.staffSwitch, db.moderationNotice, db.mediaCheck] as { deleteMany(): Promise<unknown> }[]) await table.deleteMany();
   for (const name of ["ai_looks", "ai_look_hide"]) await turn(name, false);
   await db.$transaction(tx => setAiLimit(tx, { limitMicros: 25_000_000, changedById: "owner", now: now() }));
 });
@@ -190,6 +207,79 @@ it("keeps the words of a hidden one for 90 days, and for as long as somebody wai
   expect([await cards(id), await reads("name", id)]).toEqual([[], STANDS_IN]);
 });
 
+describe("a new link", () => {
+  it("goes to our AI alone, its title over its address, when its owner is an adult and our own rules let it show", async () => {
+    const [adult, young, younger] = [await person(), await person(), await person()], born = { adultOn: new Date("2030-01-01") };
+    await db.user.update({ where: { id: young }, data: born });
+    const id = await link(adult, UNSURE);
+    for (const userId of [young, younger]) await link(userId, BAD);
+    // Their birthday was put right before our AI got to it.
+    await db.user.update({ where: { id: younger }, data: born });
+    expect(await db.aiLook.count({ where: { personId: { in: [young, younger] } } })).toBe(1);
+    await sweep();
+    expect([asked.map(({ wrote }) => wrote), glanced]).toEqual([[`${UNSURE}\n${GOOD}`], []]);
+    expect(JSON.stringify(asked)).not.toContain((await pageOf(adult)).handle);
+    expect([await cards(id), (await check(id)).state, await told(adult)]).toMatchObject([[{ kind: "link", personId: adult, hid: false, decidedAt: null }], "shown", []]);
+    // Saved as it was, it isn't new. One that a rule of ours holds waits for a person instead.
+    await link(adult, UNSURE, GOOD, id);
+    expect([await sweep(), (await cards(id))[0]!.decision]).toEqual([0, null]);
+    await link(adult, UNSURE, "https://bit.ly/free", id);
+    expect([await sweep(), (await check(id)).state, (await cards(id))[0]!.decision]).toEqual([0, "held", "changed"]);
+  });
+
+  it("that is clearly bad is hidden and listed once, and a list from before its new title can do nothing about it", async () => {
+    const userId = await person(), id = await link(userId, BAD);
+    await sweep();
+    const [card] = await cards(id), { id: old, ...hidden } = await check(id);
+    expect([card, hidden, await told(userId), await lines(id)]).toMatchObject([{ hid: true, kept: null, decidedAt: null }, { state: "held", decidedById: null },
+      [["post_hidden", null]], [["system", "post.hide", "held", "link", { reason: "scam" }]]]);
+    const listed = { id: card!.id, kind: "link", thingId: id, words: `${BAD}\n${GOOD}`, hidden: true, account: "/staff/accounts/" + userId, own: null };
+    for (const [show, labels] of [["everything", [listed]], ["links", [listed]], ["posts", []], ["pictures", []]] as const) {
+      const { rows, posts, flagged } = await held(show);
+      expect([rows, posts, flagged.labels], show).toMatchObject([[], [], labels]);
+    }
+    expect([(await inside(waitingCounts)).held, (await inside(heldWaiting)).n]).toEqual([1, 1]);
+    await link(userId, "Moss", GOOD, id);
+    expect([await decide(card!.id, { do: "put-back" }), await inside(() => showHeld(old, pressBy("rae"), new MemoryFileStore(), clock))]).toEqual(["gone", "gone"]);
+    expect([(await check(id)).state, (await held()).flagged.labels]).toMatchObject(["held", [{ thingId: id, words: "Moss\n" + GOOD, hidden: true }]]);
+    // A new address ends all of that, and is looked at.
+    await link(userId, "Moss", GOOD + "/moss", id);
+    expect([(await check(id)).state, (await held()).flagged.labels, (await cards(id)).map(({ decision }) => decision)]).toEqual(["shown", [], ["changed"]]);
+    await sweep();
+    expect(asked.map(({ wrote }) => wrote)).toEqual([`${BAD}\n${GOOD}`, `Moss\n${GOOD}/moss`]);
+  });
+
+  it.each<[string, string, LabelCall, object, unknown[], string]>([
+    ["put back", BAD, { do: "put-back" }, { state: "shown", why: null }, ["link_back", null], "held.put_back"],
+    ["kept hidden", "[sexual 99] Free pictures", { do: "keep-hidden" }, { state: "refused", why: "sexual" }, ["link_refused", "sexual"], "held.keep_hidden"],
+    ["taken down", UNSURE, { do: "take-down", reason: "unsafe" }, { state: "refused", why: "unsafe" }, ["link_refused", "unsafe"], "report.post.take_down"],
+  ])("that is %s has that in its check, and its owner is told", async (_, title, call, after, notice, action) => {
+    const userId = await person(), id = await link(userId, title);
+    await sweep();
+    const [card] = await cards(id);
+    expect(await decide(card!.id, call)).toBe("done");
+    expect([await check(id), (await told(userId)).at(-1), (await lines(id)).at(-1)!.slice(0, 4)]).toMatchObject([{ ...after, decidedById: "rae" }, notice, ["person", action, "held", "link"]]);
+    expect([(await cards(id)).map(({ decidedById }) => decidedById), await decide(card!.id, { do: "put-back" }), (await held()).flagged.labels]).toEqual([["rae"], "gone", []]);
+  });
+
+  it("that a person left up is left alone when it comes back, and one that is removed leaves no card behind", async () => {
+    const userId = await person(), id = await link(userId, UNSURE);
+    await sweep();
+    expect(await decide((await cards(id))[0]!.id, { do: "leave-up" })).toBe("done");
+    clock.advance(1000);
+    await link(userId, "Moss", GOOD + "/moss", id);
+    await link(userId, UNSURE, GOOD, id);
+    await sweep();
+    expect([asked.length, (await check(id)).state, await told(userId), (await cards(id)).map(({ decision }) => decision)]).toEqual([1, "shown", [], ["left_up"]]);
+    const mine = await link("rae", UNSURE);
+    await sweep();
+    const [card] = await cards(mine);
+    expect(await decide(card!.id, { do: "leave-up" })).toBe("own");
+    await inside(() => editorRepository("rae", db, clock).remove(mine));
+    expect([await decide(card!.id, { do: "leave-up" }), (await cards(mine))[0]!.decision, (await held()).flagged.labels]).toEqual(["gone", "changed", []]);
+  });
+});
+
 it("gives one person ten paid looks a day at these and the free checker for the rest, with no card about them", async () => {
   const id = await person();
   await db.rateLimit.create({ data: { id: "labels-of-today", key: "api:look:label:2026-12-23:" + id, count: 9, lastRequest: BigInt(clock.epochMs()) } });
@@ -201,12 +291,10 @@ it("gives one person ten paid looks a day at these and the free checker for the 
 });
 
 it("lists each of them in Held with its own words, those our AI is sure of first", async () => {
-  const line = await carded("line", UNSURE), name = await carded("name", BAD);
-  const event = { params: {}, locals: { root: { files: new MemoryFileStore(), play: {} }, viewer: { userId: "rae" }, staff: { userId: "rae", job: "checker", ticks: [] } } } as never;
-  const { flagged } = await inside(() => staffLoad(event, "reports", access => heldQueue(access, new URL("https://example.test/staff/held"))));
+  const line = await carded("line", UNSURE), name = await carded("name", BAD), { flagged } = await held();
   const account = "/staff/accounts/";
   expect(flagged).toMatchObject({ posts: [], floods: [], more: false, labels: [
-    { id: name.card, kind: "name", userId: name.id, words: BAD, hidden: true, account: account + name.id, ai: { state: "sure", saw: "scam" }, own: null },
-    { id: line.card, kind: "line", userId: line.id, words: UNSURE, hidden: false, account: account + line.id, ai: { state: "unsure", saw: "scam" }, own: null },
+    { id: name.card, kind: "name", thingId: name.id, words: BAD, hidden: true, account: account + name.id, ai: { state: "sure", saw: "scam" }, own: null },
+    { id: line.card, kind: "line", thingId: line.id, words: UNSURE, hidden: false, account: account + line.id, ai: { state: "unsure", saw: "scam" }, own: null },
   ] });
 });

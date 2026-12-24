@@ -1,4 +1,4 @@
-import { finish, submission } from "../../../editor.server.ts";
+import { finish, finishWords, submission } from "../../../editor.server.ts";
 import type { Actions } from "./$types";
 
 export const actions: Actions = {
@@ -7,6 +7,6 @@ export const actions: Actions = {
     const kind = text("kind");
     if (kind !== "link" && kind !== "social" && kind !== "game_elsewhere") return finish({ problem: words.kind });
     const id = event.params.link === "add" ? undefined : event.params.link;
-    return finish(await edit.link({ kind, title: text("title"), url: text("url") }, id), "/make/page/links");
+    return finishWords(event, await edit.link({ kind, title: text("title"), url: text("url") }, id), "/make/page/links");
   },
 };

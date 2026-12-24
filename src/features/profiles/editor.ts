@@ -111,9 +111,9 @@ export function pageEditor(userId: string, files: FileStore, checkers: Checkers,
     async link(input: LinkInput, id?: string): Promise<Result> {
       const link = readLink(input, words);
       if ("problem" in link) return link;
-      const { saved, check } = await rows.saveLink(link, id);
+      const { saved, check } = await rows.saveLink(link, id, checkers.looker);
       if (!saved) return id === undefined ? { problem: words.limit } : missing;
-      if (check) await rows.settle(check, "link", checkers.links.name, await askCheck(() => checkers.links.check({ url: link.url })));
+      if (check) await rows.settle(check, "link", checkers.links.name, await askCheck(() => checkers.links.check({ url: link.url })), checkers.looker);
       return null;
     },
     async hidden(id: string, hidden: boolean): Promise<Result> {

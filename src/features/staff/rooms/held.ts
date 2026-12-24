@@ -4,8 +4,8 @@ import { empty, respond } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
 import { lockHeld, REFUSAL_REASONS, refuseHeld, showHeld } from "../../profiles/profiles.ts";
 import { findingsOf } from "../../record/record.ts";
-import { REPORT_REASONS, viewOf } from "../finding.ts";
-import { decideHidden, decideLabel, flagged, heldRows, keepSeen, type HeldKind, type LabelCall } from "../repository.ts";
+import { viewOf } from "../finding.ts";
+import { decideHidden, decideLabel, DOWN_REASONS, flagged, heldRows, keepSeen, type HeldKind, type LabelCall } from "../repository.ts";
 import type { Flagged, HeldQueue, HeldSaid, HeldShow } from "./held.browser.ts";
 import { hiddenQueue } from "./ai.ts";
 import { ownFor, pressOf } from "./record.ts";
@@ -29,13 +29,14 @@ function placeOf(cursor: string | null) {
   return { at, id };
 }
 
-/** What our AI asks a person, the most serious first. */
-async function flaggedQueue(access: Access): Promise<Flagged> {
-  const { posts, labels, floods, more } = await flagged();
+/** What our AI asks a person, the most serious first. The links have a filter of their own, and the rest go with the posts. */
+async function flaggedQueue(access: Access, show: HeldShow): Promise<Flagged> {
+  const all = await flagged(), { more } = all, { posts, floods } = show === "links" ? { posts: [], floods: [] } : all;
+  const labels = all.labels.filter(({ kind }) => show === "everything" || (kind === "link") === (show === "links"));
   return { more,
     posts: await Promise.all(posts.map(async ({ at, changedAt, whose, ...post }) => ({ ...post, since: at.toISOString(), version: changedAt.toISOString(), own: await ownFor(access, whose) }))),
-    labels: await Promise.all(labels.map(async ({ at, changedAt, ...card }) => ({ ...card, since: at.toISOString(), version: changedAt.toISOString(),
-      account: accountOf(access, { writer: card.userId }), own: await ownFor(access, { writer: card.userId, reporters: [] }) }))),
+    labels: await Promise.all(labels.map(async ({ at, changedAt, personId: writer, ...card }) => ({ ...card, since: at.toISOString(), version: changedAt.toISOString(),
+      account: accountOf(access, { writer }), own: await ownFor(access, { writer, reporters: [] }) }))),
     floods: await Promise.all(floods.map(async ({ at, userId: writer, ...card }) =>
       ({ ...card, since: at.toISOString(), account: accountOf(access, { writer }), own: await ownFor(access, { writer, reporters: [] }) }))) };
 }
@@ -44,14 +45,14 @@ async function flaggedQueue(access: Access): Promise<Flagged> {
 export async function heldQueue(access: Access, { searchParams }: URL): Promise<HeldQueue> {
   const { userId, staff } = access, asked = searchParams.get("show"), after = searchParams.get("after");
   const show = asked === "pictures" || asked === "links" || asked === "posts" ? asked : "everything";
-  const held = heldRows(), withPosts = after === null && (show === "everything" || show === "posts");
+  const held = heldRows(), withCards = after === null && show !== "pictures";
   const { rows, more } = await held.waiting(KINDS[show], placeOf(after));
   const own = rows.some(({ ownerId }) => ownerId === userId) && (await ownFor(access, { writer: userId, reporters: [] }) ? "other" : "alone");
   const last = rows.at(-1);
   // Every row here still waits, so none is a picture somebody locked.
   const found = new Map((await findingsOf(rows.flatMap(({ kind, aiCallId }) => kind !== "link" && aiCallId ? aiCallId : []))).map(said => [said.callId, viewOf(said)]));
   return {
-    posts: withPosts ? await hiddenQueue(access) : [], flagged: withPosts ? await flaggedQueue(access) : { posts: [], labels: [], floods: [], more: false },
+    posts: withCards && show !== "links" ? await hiddenQueue(access) : [], flagged: withCards ? await flaggedQueue(access, show) : { posts: [], labels: [], floods: [], more: false },
     owner: staff.job === "owner", now: systemClock.epochMs(), show, next: more && last ? last.at.toISOString() + "_" + last.id : null,
     rows: rows.map(({ id, kind, key, state, why, aiCallId, at, ownerId, owner, link }) => ({
       id, kind, name: owner.name, handle: owner.makerPage?.handle ?? null, since: at.toISOString(),
@@ -66,7 +67,7 @@ export async function heldQueue(access: Access, { searchParams }: URL): Promise<
 /** `gone` is no longer what they saw, and `own` reads as a missing address does (staff spec, section 2.4). */
 const STATUS = { done: 204, gone: 409, own: 404, no_file: 422 } as const;
 
-/** One decision on a post the AI hid, or on a name or a line, up or hidden. The id says which: each has a row of its own. */
+/** One decision on a post the AI hid, or on a name, a line or a link, up or hidden. The id says which: each has a row of its own. */
 async function decidePost(access: Access, id: string, call: LabelCall) {
   const limit = await heldRows().limit(access.userId);
   if (!limit.allowed) return respond({ limited: limit.retryAfterSeconds });
@@ -80,7 +81,7 @@ export const decideHeld: PressRun = async (access, { do: action, reason: said },
   const { userId } = access, id = params.id ?? "", { files } = locals.root;
   if (action === "keep-hidden" || action === "put-back" || action === "leave-up") return decidePost(access, id, { do: action });
   if (action === "take-down") {
-    const why = REPORT_REASONS.find(known => known === said);
+    const why = DOWN_REASONS.find(known => known === said);
     return why ? decidePost(access, id, { do: action, reason: why }) : empty(400);
   }
   const reason = action === "keep-out" ? REFUSAL_REASONS.find(known => known === said) : null;

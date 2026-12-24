@@ -2,7 +2,7 @@
 export type Kind = "review" | "answer" | "talk" | "reply" | "help" | "name" | "line" | "link" | "handle" | "photo" | "banner";
 
 /** The short words on somebody's page that are looked at by themselves. */
-export type LabelKind = Extract<Kind, "name" | "line" | "handle">;
+export type LabelKind = Extract<Kind, "name" | "line" | "handle" | "link">;
 
 /** Why, in the codes staff and people already have words for. */
 export type Reason = "not_for_kids" | "sexual" | "violence" | "hateful" | "scam" | "private_info" | "unsafe" | "other";

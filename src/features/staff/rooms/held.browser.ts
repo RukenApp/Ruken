@@ -37,15 +37,18 @@ export interface FlaggedPost {
   since: string; version: string; ai: AiView; own: Own;
 }
 /**
- * A name, a line or an address that our AI wants a person to look at. `id` is its card, `userId` is whose it is, and `hidden` is one that
- * our AI hid until then. An address is never hidden.
+ * A name, a line, a link or a page's address that our AI wants a person to look at. `id` is its card, `thingId` is what a lock of it goes
+ * by, and `hidden` is one that our AI hid until then. A page's address is never hidden.
  */
 export interface FlaggedLabel {
-  id: string; kind: LabelKind; userId: string; words: string; hidden: boolean; account: string | null;
+  id: string; kind: LabelKind; thingId: string; words: string; hidden: boolean; account: string | null;
   since: string; version: string; ai: AiView; own: Own;
 }
-/** What a post's card asks over the whole page: why it comes down, with the reason it opens with, or whether to lock it, with whose it is. */
-export type PostAsk = { why: string } | { lock: string };
+/**
+ * What a post's card asks over the whole page: why it comes down, with the reason it opens with, or whether to lock it, with whose it is.
+ * A `link` has the reasons of a link.
+ */
+export type PostAsk = { why: string; link?: boolean } | { lock: string };
 /** Asks that. The answer is null when it was closed. */
 export type OnPostAsk = (about: PostAsk, answer: (reason: string | null) => void) => void;
 /**

@@ -6,10 +6,10 @@ import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import type { Looker } from "../../lib/server/looker.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
-import { isOldEnough } from "../accounts/accounts.ts";
-import { decided, type Decider } from "../actions/actions.ts";
+import { isAdultOn, isOldEnough } from "../accounts/accounts.ts";
+import { decided, type Decider, type Whose } from "../actions/actions.ts";
 import { closeWords, copiesOf, holdPage, keepWords, lockedPost, lockWords, newId, postsNotHeld, reportCase, reportedToo, wordsLocked, type PostFacts } from "../childsafety/childsafety.ts";
-import { clearLabel, setLabel } from "../profiles/profiles.ts";
+import { clearLabel, recheckLink, setLabel } from "../profiles/profiles.ts";
 import { aiStops, appendRecord, blot, cameTo, chicagoDay, endLock, hiddenLabels, lastCalls, lastDone, lockAiLimit, looksOn, newestCall, otherSince, recordAiCall, restLooks, settle, tell, wasShown, type AiHold, type FreeAiCall } from "../record/record.ts";
 import { hideReview, undoHidden, whoseReviews } from "../reviews/reviews.ts";
 import { hideTalk, undoHiddenPost, whosePosts, type Reason as PostReason } from "../talks/talks.ts";
@@ -28,8 +28,11 @@ export const printWith = ({ saidKey }: AppRoot["looks"]) => (words: string) => c
 const POSTS = ["review", "answer", "talk", "reply"] as const;
 export type PostKind = (typeof POSTS)[number];
 export const isPost = (kind: unknown): kind is PostKind => POSTS.some(one => one === kind);
-/** The short words on somebody's page, which go by that person's id. Nothing can stand in for an address, so that one is only listed. */
-const LABELS = ["name", "line", "handle"] as const satisfies readonly LabelKind[];
+/**
+ * The short words on somebody's page. A link goes by its own id, and the others by that person's. Nothing can stand in for a page's
+ * address, so that one is only listed. What hides a link is its check, as when a rule of ours holds one.
+ */
+const LABELS = ["name", "line", "handle", "link"] as const satisfies readonly LabelKind[];
 export const isLabel = (kind: unknown): kind is LabelKind => LABELS.some(one => one === kind);
 /** What is looked at. The other kinds come with their own units, and nothing takes a row of theirs before that. */
 export type Looked = PostKind | LabelKind;
@@ -112,13 +115,13 @@ export async function claim(now: Date, { personId = null, lateMs = 0, harmOnly =
 /** Whether a row waited so long that nobody is asked about it any more. */
 export const isOld = ({ at }: Row, now: Date) => at <= before(now, WAITS_MS);
 
-const person = { select: { status: true, adultOn: true, countryCode: true, regionCode: true } } as const;
+const person = { select: { id: true, status: true, adultOn: true, countryCode: true, regionCode: true } } as const;
 const game = { select: { name: true, slug: true, ageRating: true, genres: true, maker: person } } as const;
 const own = { changedAt: true, hiddenAt: true, hiddenById: true, user: person } as const;
 type Written = { hiddenAt: Date | null; user: Prisma.UserGetPayload<typeof person> };
 type Post = Written & {
   wrote: string; changedAt: Date; hiddenById: string | null; place: PostFacts; /** A label has none. */ game?: Prisma.GameGetPayload<typeof game>;
-  /** When a name or a line was locked, while only the Owner may decide on it. A post is asked for that itself. */
+  /** When a name, a line or a link was locked, while only the Owner may decide on it. A post is asked for that itself. */
   lockedAt?: Date;
   /** For a reply: its talk, and the reply that it is under. */
   talk?: Written & { title: string; body: string | null };
@@ -127,16 +130,31 @@ type Post = Written & {
 
 const placeOf = ({ name, slug }: { name: string; slug: string }, path: string, answers: string | null = null): PostFacts => ({ game: name, address: `/g/${slug}/${path}`, answers });
 const inFull = ({ title, body }: { title: string; body: string | null }) => [title, body ?? ""].join("\n").trim();
+/** When a label last began to wait for a look, or was changed with nothing to look at it. */
+const changedOf = async (db: Tx, kind: LabelKind, thingId: string) => (await db.aiLook.findUnique({ where: { kind_thingId: { kind, thingId } }, select: { at: true } }))?.at ?? new Date(0);
+/** A link: its title, and its address on a line of its own. Its words stay where they are while it is hidden, so no card keeps them. */
+async function linkOf(db: Tx, id: string): Promise<Post | null> {
+  const link = await db.pageLink.findUnique({ where: { id }, select: { title: true, url: true, page: { select: { handle: true, user: person } } } });
+  if (!link) return null;
+  const check = await db.mediaCheck.findFirst({ where: { kind: "link", key: id, state: { not: "shown" } }, select: { at: true, decidedAt: true, decidedById: true } });
+  const lock = await db.aiFlag.findFirst({ where: { kind: "link", thingId: id, decision: "locked" }, orderBy: { at: "desc" }, select: { at: true } });
+  return { user: link.page.user, wrote: `${link.title}\n${link.url}`, changedAt: await changedOf(db, "link", id), hiddenAt: check && (check.decidedAt ?? check.at),
+    hiddenById: check?.decidedById ?? null, lockedAt: lock?.at, place: { game: "", address: "/@" + link.page.handle, answers: null } };
+}
+/** Whose page a label is on, or undefined when it is a link that is gone. */
+const ownerOf = async (db: Tx, kind: LabelKind, id: string) =>
+  kind === "link" ? (await db.pageLink.findUnique({ where: { id }, select: { page: { select: { userId: true } } } }))?.page.userId : id;
 /**
- * The same of a name, a line or an address. The words of a hidden one are those that its card keeps, not what stands in for them. It
- * was last changed when it last began to wait for a look.
+ * The same of any of the short words on a page, by that person's id or a link's own. The words of a hidden name or line are those that
+ * its card keeps, not what stands in for them.
  */
-export async function labelOf(db: Tx, kind: LabelKind, personId: string): Promise<Post | null> {
-  const page = await db.makerPage.findUnique({ where: { userId: personId }, select: { name: true, oneLine: true, handle: true, user: person } });
+export async function labelOf(db: Tx, kind: LabelKind, id: string): Promise<Post | null> {
+  if (kind === "link") return linkOf(db, id);
+  const page = await db.makerPage.findUnique({ where: { userId: id }, select: { name: true, oneLine: true, handle: true, user: person } });
   if (!page) return null;
-  const hides = (await hiddenLabels(personId, db)).filter(one => one.kind === kind), lock = hides.find(({ decision }) => decision === "locked");
-  const hide = hides.find(one => one !== lock) ?? lock, look = await db.aiLook.findUnique({ where: { kind_thingId: { kind, thingId: personId } }, select: { at: true } });
-  return { user: page.user, wrote: hide?.kept ?? { name: page.name, line: page.oneLine, handle: page.handle }[kind], changedAt: look?.at ?? new Date(0),
+  const hides = (await hiddenLabels(id, db)).filter(one => one.kind === kind), lock = hides.find(({ decision }) => decision === "locked");
+  const hide = hides.find(one => one !== lock) ?? lock;
+  return { user: page.user, wrote: hide?.kept ?? { name: page.name, line: page.oneLine, handle: page.handle }[kind], changedAt: await changedOf(db, kind, id),
     hiddenAt: hide?.at ?? null, hiddenById: hide?.decidedById ?? null, lockedAt: lock?.at, place: { game: "", address: "/@" + page.handle, answers: null } };
 }
 /** A post or a label as it is now, with whoever wrote each part of what would be sent. */
@@ -181,13 +199,13 @@ async function letStay(db: Tx, { kind, thingId: id }: About, changedAt: Date): P
 
 /**
  * What to send about a post, or null when nothing may be: it is gone, hidden or empty, a person left it up, or its writer left or
- * is below the lowest age where they live. A reply goes without the talk's or the other reply's words when that is true of those,
- * and a game's name stays out when its maker is too young.
+ * is below the lowest age where they live. A link goes only while its owner is an adult. A reply goes without the talk's or the other
+ * reply's words when that is true of those, and a game's name stays out when its maker is too young.
  */
 export async function read(row: Row, clock: Clock): Promise<{ thing: Thing; wrote: string; changedAt: Date; place: PostFacts } | null> {
   const db = prisma(), post = await postOf(db, row.kind, row.thingId);
   const mayGo = ({ hiddenAt, user }: Written) => !hiddenAt && user.status === "active" && isOldEnough(user, clock);
-  if (!post || !post.wrote.trim() || !mayGo(post) || await letStay(db, row, post.changedAt) === "now") return null;
+  if (!post || !post.wrote.trim() || !mayGo(post) || row.kind === "link" && !isAdultOn(post.user.adultOn, clock) || await letStay(db, row, post.changedAt) === "now") return null;
   const { wrote, changedAt, place, talk, under } = post, around = talk && mayGo(talk) ? talk : null;
   // Nothing goes with a label, not even whose it is.
   if (!post.game) return { changedAt, wrote, place, thing: { kind: row.kind, wrote } };
@@ -400,7 +418,8 @@ const talkOf = (kind: "talk" | "reply", id: string) => kind === "talk" ? { talkI
 /** Holds a post, its talk before a reply as everywhere, or the page a label is on, and answers it as it is then. */
 async function holdPost(tx: Tx, kind: Looked, id: string) {
   if (isLabel(kind)) {
-    await holdPage(tx, id);
+    const owner = await ownerOf(tx, kind, id);
+    if (owner) await holdPage(tx, owner);
     return labelOf(tx, kind, id);
   }
   if (kind === "reply") await tx.$queryRaw`SELECT id FROM "Talk" WHERE id = (SELECT "talkId" FROM "TalkReply" WHERE id = ${id}) FOR UPDATE`;
@@ -410,23 +429,27 @@ async function holdPost(tx: Tx, kind: Looked, id: string) {
 /** Hides a held post that nobody has to have reported, unless it is hidden already. Answers who wrote it, or null when it hid nothing. */
 const hidePost = (tx: Tx, kind: PostKind, id: string, changedAt: Date, reason: PostReason, at: Date) =>
   isReview(kind) ? hideReview(tx, kind, id, changedAt, reason, at, true) : hideTalk(tx, talkOf(kind, id), changedAt, reason, at, true);
-/** Takes a held name or line off, and answers the words it had for the card to keep. Null when it took nothing off. */
-async function takeOff(tx: Tx, kind: LabelKind, personId: string): Promise<string | null> {
-  const label = await labelOf(tx, kind, personId);
+/**
+ * Takes a held name, line or link off, and answers what its card is to keep: the words of the first two, as others stand in for them.
+ * Null when it took nothing off. A hidden link gets a check that waits for a person.
+ */
+async function takeOff(tx: Tx, kind: LabelKind, id: string, aiCallId: string | null, at: Date): Promise<{ kept: string | null } | null> {
+  const label = await labelOf(tx, kind, id);
   if (kind === "handle" || !label?.wrote || label.hiddenAt) return null;
-  await clearLabel(tx, personId, kind);
-  return label.wrote;
+  if (kind === "link") await recheckLink(tx, { id, ownerId: label.user.id }, { state: "held", aiCallId, at });
+  else await clearLabel(tx, id, kind);
+  return { kept: kind === "link" ? null : label.wrote };
 }
 /**
- * Hides a post for possible harm to a child. Its writer reads what they do of any post our AI hides. A name or a line gets a card that
- * is closed from the start and keeps the words, also when it was hidden before: until the Owner answers, or a new one is picked,
- * nobody else decides on it. An address stays, as nothing can stand in for it.
+ * Hides a post for possible harm to a child. Its writer reads what they do of any post our AI hides. A name, a line or a link gets a
+ * card that is closed from the start, also when it was hidden before: until the Owner answers, or a new one is picked, nobody else
+ * decides on it. That of a name or a line keeps the words. A page's address stays, as nothing can stand in for it.
  */
-async function hideAsHarm(tx: Tx, kind: Looked, id: string, { changedAt, wrote, hiddenAt, lockedAt }: Post, at: Date) {
+async function hideAsHarm(tx: Tx, kind: Looked, id: string, { changedAt, wrote, hiddenAt, lockedAt, user }: Post, at: Date) {
   if (isLabel(kind)) {
     if (kind === "handle" || lockedAt) return;
-    if (await takeOff(tx, kind, id) !== null) await tell(tx, { userId: id, kind: "post_hidden", at });
-    await tx.aiFlag.create({ data: { kind, thingId: id, personId: id, reason: "other", wouldHide: false, kept: wrote, at, decision: "locked", decidedAt: at } });
+    if (await takeOff(tx, kind, id, null, at)) await tell(tx, { userId: user.id, kind: "post_hidden", at });
+    await tx.aiFlag.create({ data: { kind, thingId: id, personId: user.id, reason: "other", wouldHide: false, kept: kind === "link" ? null : wrote, at, decision: "locked", decidedAt: at } });
     return;
   }
   if (hiddenAt) return;
@@ -501,10 +524,11 @@ async function askStaff(tx: Tx, about: About, changedAt: Date, word: Word, { sai
   const card = { aiCallId, reason: word.reason, wouldHide: word.say === "bad", said, at: now };
   await tx.aiFlag.createMany({ skipDuplicates: true, data: { ...about, ...card } });
   if (!mayHide || !card.wouldHide || stayed || !aiCallId) return;
-  const reason = forPost(word.reason), kept = isLabel(kind) ? await takeOff(tx, kind, thingId) : null;
-  if (isLabel(kind) ? kept === null : !await hidePost(tx, kind, thingId, changedAt, reason, now)) return;
+  const reason = forPost(word.reason);
+  const took = isLabel(kind) ? await takeOff(tx, kind, thingId, aiCallId, now) : await hidePost(tx, kind, thingId, changedAt, reason, now) ? { kept: null } : null;
+  if (!took) return;
   // One that was open already is about this now.
-  await tx.aiFlag.updateMany({ where: { kind, thingId, decidedAt: null }, data: { ...card, hid: true, kept } });
+  await tx.aiFlag.updateMany({ where: { kind, thingId, decidedAt: null }, data: { ...card, hid: true, ...took } });
   await holdHidden(tx, about, reason, aiCallId, now);
 }
 /**
@@ -575,14 +599,16 @@ export const returnWords = (caseId: string, gone: boolean, by: Decider, { looks 
     if (gone !== !post) return "changed";
     if (!await wasShown(tx, caseId, by.actorId)) return "unseen";
     if (!await closeWords(tx, caseId, by, now, back === "up")) return "gone";
-    // Staff may decide on a name or a line again once its own lock is over, unless its words were reported in another case.
+    // Staff may decide on a name, a line or a link again once its own lock is over, unless its words were reported in another case.
     if (post?.lockedAt?.getTime() === about.lockedAt.getTime() && !await reportedToo(caseId, about, sameWords(about), tx)) await endLock(tx, { kind, thingId: id });
     if (!post || back !== "up") return back;
     if (kind === "name" || kind === "line") await setLabel(tx, id, kind, post.wrote);
+    else if (kind === "link") await recheckLink(tx, { id, ownerId: writerId }, { state: "shown", at: now });
     else if (isReview(kind)) await undoHidden(tx, kind, id);
     else if (kind !== "handle") await undoHiddenPost(tx, talkOf(kind, id));
     await tell(tx, { userId: writerId, kind: "post_back", at: now });
-    const look = aiCallId === null ? null : await tx.aiLook.findFirst({ where: { kind, thingId: id, aiCallId, state: "done" }, select: { said: true, scores: true } });
+    // A link can get another title while it is hidden, and nothing has looked at that one.
+    const look = aiCallId === null || !saysIt(post, about, looks) ? null : await tx.aiLook.findFirst({ where: { kind, thingId: id, aiCallId, state: "done" }, select: { said: true, scores: true } });
     if (look?.scores) await askStaff(tx, { kind, thingId: id, personId: writerId }, post.changedAt,
       wordWithoutChild(kind, blot(post.wrote, now), look.scores as unknown as Said), { said: look.said, aiCallId }, now);
     else await tx.aiLook.updateMany({ where: { kind, thingId: id, state: { not: "waiting" } },
@@ -592,9 +618,9 @@ export const returnWords = (caseId: string, gone: boolean, by: Decider, { looks 
 
 /**
  * Keeps the number of a report the Owner made. It hides the post when that says the reported words by now, and after a wrong call
- * whatever it says, unless the case never held it. A name or a line only ever goes by its words, as a new one ends the
- * hide. When no case holds the post with those words they are held for one, which `handOn` makes: a case keeps the one copy it was made
- * with. `more` is what is to be handed on.
+ * whatever it says, unless the case never held it. A name or a line only ever goes by its words, as a new one ends the hide. A link goes
+ * as a post does, since its title can change with the harm still in its address. When no case holds the post with those words they are
+ * held for one, which `handOn` makes: a case keeps the one copy it was made with. `more` is what is to be handed on.
  */
 export const keepReport = (caseId: string, number: string, by: Decider, { looks }: Pick<AppRoot, "looks">, clock: Clock) =>
   prisma().$transaction(async (tx): Promise<{ result: "done" | "gone" | "off"; more?: { about: About; held: Held } }> => {
@@ -603,7 +629,7 @@ export const keepReport = (caseId: string, number: string, by: Decider, { looks 
     if (!await by.still(tx)) return { result: "off" };
     const found = await reportCase(tx, caseId, number, by, now), { kind, id, writerId, post } = about;
     if (!found) return { result: "gone" };
-    if (!post || !(found.late && found.wasUp && isPost(kind)) && !saysIt(post, about, looks)) return { result: "done" };
+    if (!post || !(found.late && found.wasUp && (isPost(kind) || kind === "link")) && !saysIt(post, about, looks)) return { result: "done" };
     await hideAsHarm(tx, kind, id, post, now);
     const words = printWith(looks)(post.wrote);
     if (!post.wrote || (await copiesOf(about, endOf(words), tx)).some(({ wasUp }) => wasUp)) return { result: "done" };
@@ -612,11 +638,14 @@ export const keepReport = (caseId: string, number: string, by: Decider, { looks 
     return { result: "done", more };
   });
 
-/** A post, a name or a line that somebody on staff read. `version` is when its words last changed. */
+/** A post, a name, a line or a link that somebody on staff read. `version` is when its words last changed. */
 export type SeenPost = { kind: Exclude<Looked, "handle">; thingId: string; version: string };
 /** Everyone a post is about, or undefined when it is gone. */
-const whoseOf = async (tx: Tx, kind: Looked, id: string) => isLabel(kind) ? { writer: id, reporters: [] }
-  : (isReview(kind) ? await whoseReviews([{ kind, id }], tx) : await whosePosts([{ kind, id }], tx)).get(kind + " " + id);
+async function whoseOf(tx: Tx, kind: Looked, id: string): Promise<Whose | undefined> {
+  if (!isLabel(kind)) return (isReview(kind) ? await whoseReviews([{ kind, id }], tx) : await whosePosts([{ kind, id }], tx)).get(kind + " " + id);
+  const writer = await ownerOf(tx, kind, id);
+  return writer === undefined ? undefined : { writer, reporters: [] };
+}
 
 /**
  * Keeps a person's lock of a post that could harm a child. In one commit it is hidden, if it wasn't, its words wait on its row for the

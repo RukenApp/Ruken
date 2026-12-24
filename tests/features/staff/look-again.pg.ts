@@ -473,6 +473,20 @@ it.each(["name", "line"] as const)("shows nobody a %s that the Owner has a case 
   expect(await answer("sam", id)).toBe(200);
 });
 
+it("shows nobody a link that the Owner has a case about until they say it isn't harm, and a changed call counts on our AI's card", async () => {
+  const { about, owner, back, still, undone } = await thing("link"), at = new Date(), card = { kind: "link", thingId: about.id!, personId: owner, at, decidedAt: at };
+  const kept = await db.aiFlag.create({ data: { ...card, reason: "scam", wouldHide: true, hid: true, decision: "kept_hidden", decidedById: staffer("theo") } });
+  await ask(owner, about);
+  const { id } = await lastAsk();
+  await db.aiFlag.create({ data: { ...card, reason: "other", wouldHide: false, decision: "locked" } });
+  for (const who of ["ava", "sam", "theo"] as const) expect(await room(who), who).toEqual([]);
+  expect([await state(owner, about), await answer("sam", id), await back()]).toEqual(["asked", 409, still] as never);
+  await db.$transaction(tx => endLock(tx, { kind: "link", thingId: about.id! }));
+  expect(await room("sam")).toMatchObject([{ id, kind: "link", reason: "copied", shown: "My shop\nhttps://shop.example/" }]);
+  expect([await answer("sam", id), await back()]).toEqual([200, undone] as never);
+  expect(await db.aiFlag.findUniqueOrThrow({ where: { id: kept.id } })).toMatchObject({ decision: "put_back", decidedById: staffer("sam") });
+});
+
 it("lets a post that is taken down a second time be asked about a second time", async () => {
   const { about, owner } = await thing("review");
   await ask(owner, about);

@@ -189,8 +189,8 @@ type Reader = { id: string; owner: boolean };
 /** `postDecision` for a post `p`: it was hidden at the moment the ask names, and not again since. */
 const hiddenThen = Prisma.sql`floor(extract(epoch FROM p."hiddenAt") * 1000)::bigint::text = split_part(a."subjectId", '.', 2)`;
 /**
- * The asks of these kinds that wait and whose decision still stands. Asks about oneself are for the others. One about a post, a name
- * or a line that the Owner has a case about waits unseen until they say it isn't harm, as the card shows the words. Whoever asked
+ * The asks of these kinds that wait and whose decision still stands. Asks about oneself are for the others. One about a post, a name, a
+ * line or a link that the Owner has a case about waits unseen until they say it isn't harm, as the card shows the words. Whoever asked
  * reads what they always do.
  */
 const waitingSql = (kinds: readonly LookKind[], { id: viewer, owner }: Reader, at: Date) => Prisma.sql`
@@ -204,7 +204,8 @@ const waitingSql = (kinds: readonly LookKind[], { id: viewer, owner }: Reader, a
       AND (${owner}::boolean OR s.reason <> 'child_safety')
       AND NOT EXISTS (SELECT 1 FROM "AccountHold" h WHERE h."strikeId" = s.id AND h."liftedAt" IS NULL AND (h.until IS NULL OR h.until > ${at})))
     WHEN a."subjectKind" = 'page' THEN EXISTS (SELECT 1 FROM "PageTakedown" t WHERE t.id = a."subjectId" AND t."liftedAt" IS NULL)
-    WHEN a."subjectKind" IN ('photo', 'banner', 'link') THEN EXISTS (SELECT 1 FROM "MediaCheck" c WHERE c.id = a."subjectId" AND c.state = 'refused' AND c."decidedById" IS NOT NULL)
+    WHEN a."subjectKind" IN ('photo', 'banner', 'link') THEN EXISTS (SELECT 1 FROM "MediaCheck" c WHERE c.id = a."subjectId" AND c.state = 'refused' AND c."decidedById" IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM "AiFlag" l WHERE l.kind = 'link' AND l."thingId" = c.key AND l.decision = 'locked'))
     WHEN a."subjectKind" IN ('name', 'line') THEN EXISTS (SELECT 1 FROM "AiFlag" f WHERE f.id = a."subjectId" AND f.kept IS NOT NULL AND f.decision = ANY(${TAKEN}::text[])
       AND NOT EXISTS (SELECT 1 FROM "AiFlag" l WHERE l.kind = f.kind AND l."thingId" = f."thingId" AND l.decision = 'locked'))
     WHEN a."subjectKind" = 'review' THEN EXISTS (SELECT 1 FROM "PlayerReview" p WHERE p.id = split_part(a."subjectId", '.', 1) AND ${hiddenThen})
@@ -280,9 +281,14 @@ async function lock(tx: Tx, kind: LookKind, userId: string, subjectId: string) {
   }
 }
 
+/** The link a check is about. */
+const linkOf = async (tx: Tx, id: string) => (await tx.mediaCheck.findUnique({ where: { id }, select: { key: true } }))?.key;
 /** Whether the Owner has a case about what an ask is about. Nobody answers it until they say that it isn't harm. */
-const isOwners = async (tx: Tx, kind: LookKind, userId: string, subjectId: string) => isPost(kind) ? wordsLocked({ kind, id: postIn(subjectId) }, tx)
-  : isLabel(kind) && await tx.aiFlag.count({ where: { kind, thingId: userId, decision: "locked" } }) > 0;
+async function isOwners(tx: Tx, kind: LookKind, userId: string, subjectId: string) {
+  if (isPost(kind)) return wordsLocked({ kind, id: postIn(subjectId) }, tx);
+  const thingId = isLabel(kind) ? userId : kind === "link" ? await linkOf(tx, subjectId) : undefined;
+  return thingId !== undefined && await tx.aiFlag.count({ where: { kind, thingId, decision: "locked" } }) > 0;
+}
 
 type Undo = { by: string; at: Date; phoneKey: Uint8Array };
 /** Takes the first call back, the way the feature that owns the thing does. */
@@ -299,7 +305,11 @@ async function undo(tx: Tx, kind: LookKind, subjectId: string, decision: Decisio
   } else if (isLabel(kind)) {
     await setLabel(tx, decision.owner, kind, decision.shown!);
     await undoFlag(tx, { kind, thingId: decision.owner }, decision.at, by, at);
-  } else await undoRefusal(tx, id, by, at);
+  } else {
+    await undoRefusal(tx, id, by, at);
+    const thingId = kind === "link" ? await linkOf(tx, id) : undefined;
+    if (thingId) await undoFlag(tx, { kind, thingId }, decision.at, by, at);
+  }
 }
 
 /**

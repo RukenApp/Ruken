@@ -200,7 +200,7 @@ test("a post somebody else decided says so, and a flood is closed with one press
   await expect(flood.getByRole("status")).toBeFocused();
 });
 
-test("a name or a line our AI asks about has the calls it needs, and an address is only looked at", async ({ page }) => {
+test("a name, a line or a link our AI asks about has the calls it needs, and an address is only looked at", async ({ page }) => {
   const sent: unknown[] = [], label = (id: string) => page.locator(`[data-flagged-label="${id}"]`);
   await page.route("**/api/staff/held/*", (route) => { sent.push([route.request().url().split("/").at(-1), route.request().postDataJSON()]); return route.fulfill({ status: 204 }); });
   const says = async (id: string, text: string) => {
@@ -224,7 +224,16 @@ test("a name or a line our AI asks about has the calls it needs, and an address 
   await says("handle", "Done. It's in the record.");
   await expect(label("line-own")).toContainText("This is yours, so someone else decides.");
   await expect(label("line-own").getByRole("button")).toHaveCount(0);
-  expect(sent).toEqual([["name", { do: "leave-up" }], ["line", { do: "take-down", reason: "scam" }], ["name-hidden", { do: "put-back" }], ["handle", { do: "seen" }]]);
+  // A link has the reasons of a link, and nobody has to open it.
+  await expect(label("link")).toContainText("Don't open it if it could harm a child. Lock it instead.");
+  await expect(label("link").getByRole("link", { name: "example.com" })).toHaveCount(0);
+  await button(label("link"), "Take it down").click();
+  await expect(page.getByRole("dialog").getByRole("radio", { name: "It's a scam or asks for passwords" })).toBeChecked();
+  await page.getByRole("dialog").getByRole("radio", { name: "That site isn't safe" }).click();
+  await button(page.getByRole("dialog"), "Take it down").click();
+  await says("link", "Taken down. We told them why.");
+  expect(sent).toEqual([["name", { do: "leave-up" }], ["line", { do: "take-down", reason: "scam" }], ["name-hidden", { do: "put-back" }], ["handle", { do: "seen" }],
+    ["link", { do: "take-down", reason: "unsafe" }]]);
 });
 
 test("someone whose name or line is hidden reads that in their editor, and what they can do", async ({ page }) => {
@@ -299,6 +308,7 @@ const LOCKS = [
   ["Held AI isn't sure", "[data-hidden-post=post]", { room: "held", kind: "review", id: "hiddenreview", version: "sample" }, "Written by Pebble"],
   ["PostCase review ready", "[data-staff-room=reports] aside", { room: "reports", kind: "review", id: "sample", version: "sample" }, "Written by Pebble"],
   ["Held names and lines", "[data-flagged-label=name]", { room: "held", kind: "name", id: "sample", version: "sample" }, "A name"],
+  ["Held names and lines", "[data-flagged-label=link]", { room: "held", kind: "link", id: "samplelink", version: "sample" }, "A link"],
 ] as const;
 for (const [story, where, body, about] of LOCKS) test(`a post is locked after one question, and a press that fails goes back to its button: ${story} ${where}`, async ({ page }) => {
   let status = 500;

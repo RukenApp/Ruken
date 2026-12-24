@@ -389,13 +389,16 @@ it("lets a held link in, or keeps it out and says why, with no file touched", as
 
 it("checks an address again only when it changes, and drops a decision about the old one", async () => {
   const id = await addLink(short);
-  const first = await linkCheck();
+  const read = await linkCheck();
   await linkEditor().link(input(short, "New name"), id);
   await linkEditor().hidden(id, true);
   await linkEditor().hidden(id, false);
   await linkEditor().move(id, "down");
-  expect(await linkCheck()).toEqual(first);
+  const first = await linkCheck();
+  expect(first).toEqual({ ...read, id: first.id });
   expect(await asks()).toBe(1);
+  // Whoever has the old title in front of them can't let the new one show.
+  expect(await showHeld(read.id, press, files, clock)).toBe("gone");
   await linkEditor().link(input("https://tinyurl.com/fern"), id);
   expect((await linkCheck()).id).not.toBe(first.id);
   // The person was looking at the address before.

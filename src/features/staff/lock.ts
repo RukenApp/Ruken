@@ -3,7 +3,7 @@ import { send } from "../actions/actions.browser.ts";
 import type { LabelKind, PostKind } from "./views.ts";
 
 /**
- * Locks a post, a name or a line that could harm a child, as it read when it was opened. `gone` is one that changed since, that was deleted, that the Owner
+ * Locks a post, a name, a line or a link that could harm a child, as it read when it was opened. `gone` is one that changed since, that was deleted, that the Owner
  * has already, or that somebody else decides on.
  */
 export async function lockPost(post: { kind: PostKind | LabelKind; id: string; version: string }, room: "held" | "reports"): Promise<"locked" | "gone" | "limited" | "failed"> {

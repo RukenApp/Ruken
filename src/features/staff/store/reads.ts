@@ -164,39 +164,49 @@ export async function hiddenIds(most: number) {
   ORDER BY h."hiddenAt", h.id LIMIT ${most}`;
 }
 
-/** The short words on somebody's page. A card about one goes by that person's id. */
-const isLabel = (kind: string) => kind === "name" || kind === "line" || kind === "handle";
+/** The short words on somebody's page. */
+const isLabel = (kind: string) => kind === "name" || kind === "line" || kind === "handle" || kind === "link";
 /** The most cards one look reads. Staff who are further behind than that see the worst first all the same. */
 const MOST_FLAGS = 1000;
 /**
- * What our AI wants a person to look at: posts that are still up, names, lines and addresses, up or hidden by it, and people who posted
- * more than it looks at in full. Those it would have hidden come first, then the longest wait. A post that is reported or hidden too
- * waits in that list alone, and one decision there ends both. A name or a line that was locked is the Owner's alone.
+ * What our AI wants a person to look at: posts that are still up, names, lines, addresses and links, up or hidden by it, and people who
+ * posted more than it looks at in full. Those it would have hidden come first, then the longest wait. A post that is reported or hidden too
+ * waits in that list alone, and one decision there ends both. A name, a line or a link that was locked is the Owner's alone.
  */
 export async function waitingFlags() {
   const flags = await prisma().aiFlag.findMany({ where: { decidedAt: null, person: { status: "active" } },
-    orderBy: [{ wouldHide: "desc" }, { at: "asc" }, { id: "asc" }], take: MOST_FLAGS, select: { id: true, kind: true, thingId: true, reason: true, wouldHide: true, at: true } });
+    orderBy: [{ wouldHide: "desc" }, { at: "asc" }, { id: "asc" }], take: MOST_FLAGS, select: { id: true, kind: true, thingId: true, personId: true, reason: true, wouldHide: true, at: true } });
   const ids = (kind: string) => ({ in: flags.flatMap(flag => flag.kind === kind ? [flag.thingId] : []) }), quiet = { none: active };
   const [reviews, answers, talks, replies, locked] = await Promise.all([
     prisma().playerReview.findMany({ where: { ...up, id: ids("review"), game: live, reports: { none: { onAnswer: false, ...active } } }, select: { id: true } }),
     prisma().playerReview.findMany({ where: { ...up, id: ids("answer"), game: live, answer: { is: up }, reports: { none: { onAnswer: true, ...active } } }, select: { id: true } }),
     prisma().talk.findMany({ where: { ...up, id: ids("talk"), reports: quiet }, select: { id: true } }),
     prisma().talkReply.findMany({ where: { ...up, ...inTalk, id: ids("reply"), reports: quiet }, select: { id: true } }),
-    prisma().aiFlag.findMany({ where: { decision: "locked", personId: { in: flags.flatMap(({ kind, thingId }) => isLabel(kind) ? [thingId] : []) } }, select: { kind: true, thingId: true } }),
+    prisma().aiFlag.findMany({ where: { decision: "locked", personId: { in: flags.flatMap(({ kind, personId }) => isLabel(kind) ? [personId] : []) } }, select: { kind: true, thingId: true } }),
   ]);
   const waits = new Map(Object.entries({ review: reviews, answer: answers, talk: talks, reply: replies }).map(([kind, rows]) => [kind, new Set(rows.map(({ id }) => id))]));
   return flags.filter(({ kind, thingId }) => kind === "person" || waits.get(kind)?.has(thingId)
     || isLabel(kind) && !locked.some(one => one.kind === kind && one.thingId === thingId));
 }
 
+/**
+ * Leaves out the check of each link that has a card of our AI, or that the Owner has a case about. A check hides it, and it is listed
+ * once: on that card, or for nobody but the Owner.
+ */
+export async function notOnCards() {
+  const cards = await prisma().aiFlag.findMany({ where: { kind: "link", OR: [{ decidedAt: null }, { decision: "locked" }] }, select: { thingId: true } });
+  return { NOT: { kind: "link" as const, key: { in: cards.map(({ thingId }) => thingId) } } };
+}
+
 /** What waits for a person in each room, as plain counts. A report on a post that doesn't show waits for nobody. */
 export async function waitingCounts() {
+  const listed = await notOnCards();
   const [games, pages, gameReports, reviews, talks, messages, checks, posts, flags] = await Promise.all([
     prisma().game.count({ where: { state: { in: ["waiting", "live"] }, pendingSince: { not: null }, pendingPullId: { not: null }, pullProblem: null } }),
     prisma().pageReport.count(), prisma().gameReport.count(),
     prisma().reviewReport.count({ where: { ...active, OR: [{ onAnswer: false, review: { ...up, game: live } }, { onAnswer: true, review: { ...up, game: live, answer: { is: up } } }] } }),
     prisma().talkReport.count({ where: { ...active, OR: [{ talk: up }, { reply: { ...up, ...inTalk } }] } }),
-    prisma().helpReport.count({ where: active }), prisma().mediaCheck.count({ where: { state: { in: ["checking", "held"] } } }),
+    prisma().helpReport.count({ where: active }), prisma().mediaCheck.count({ where: { state: { in: ["checking", "held"] }, ...listed } }),
     hiddenIds(1), waitingFlags(),
   ]);
   return { games, reports: pages + gameReports + reviews + talks + messages, held: checks + (posts[0]?.total ?? 0) + flags.length };

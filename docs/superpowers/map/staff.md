@@ -134,7 +134,7 @@ stateDiagram-v2
 
 This is a game's path. The mockup lets the AI pass quick calls alone; that is not built, and the owner's rule of 2026-12-22 is that a person plays every game that gets in. With the AI off, as on the live site, every game goes straight to the queue.
 
-A picture or a banner is not in this queue: it shows at once, and waits in Held only when a picture check says no or isn't sure, or when a lock turned out to be wrong. No picture check is switched on. A link that breaks Ruken's own rules waits in Held. A person can lock a picture that could harm a child, and it then leaves Held for Child safety. They can lock a post the same way, in Held or on a report, and a name or a line in Held. Every picture there is blurred until it is tapped, and `Let it show` can't be pressed until the picture has been seen; `Keep it out` and the lock always can.
+A picture or a banner is not in this queue: it shows at once, and waits in Held only when a picture check says no or isn't sure, or when a lock turned out to be wrong. No picture check is switched on. A link that breaks Ruken's own rules waits in Held. A person can lock a picture that could harm a child, and it then leaves Held for Child safety. They can lock a post the same way, in Held or on a report, and a name, a line or a link that our AI has a card about in Held. Every picture there is blurred until it is tapped, and `Let it show` can't be pressed until the picture has been seen; `Keep it out` and the lock always can.
 
 An ask to look again goes to a person who did not make the first call, unless nobody else on staff may answer it. It can be asked once for each decision.
 

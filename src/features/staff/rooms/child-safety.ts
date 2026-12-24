@@ -40,10 +40,10 @@ const lockPutUp: PressRun = async (access, { account, page, kind, key, room, ...
   return empty(STATUS[ownerId === undefined ? "gone" : await lockPicture({ ownerId, kind, key }, pressOf(access), room, locals.root.files)]);
 };
 
-/** What a person can lock by its words. An address can't be hidden, so it has no such press. */
-const isWritten = (kind: unknown) => isPost(kind) || kind === "name" || kind === "line" ? kind : null;
+/** What a person can lock by its words. A page's address can't be hidden, so it has no such press. */
+const isWritten = (kind: unknown) => isPost(kind) || kind === "name" || kind === "line" || kind === "link" ? kind : null;
 /**
- * Locks the post, the name or the line this person read, in Held or on a report. One whose words have changed since, that was deleted, or that the Owner has
+ * Locks the post, the name, the line or the link this person read, in Held or on a report. One whose words have changed since, that was deleted, or that the Owner has
  * already is `409`.
  */
 const lockWritten: PressRun = async (access, { kind: said, id, version, room, ...rest }, { locals }) => {

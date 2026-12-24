@@ -216,7 +216,7 @@
   {#if "lock" in postAsk.about}
     <ReasonCard title={w.locking} lines={[postAsk.about.lock, w.lockPost, view.owner ? w.lockNextOwner : w.lockNext]} go={w.lockYes} onpick={answerPost} onclose={() => answerPost(null)} />
   {:else}
-    <ReasonCard title={whyDown} lines={[w.flags.tell]} warning={w.harm.post} go={down} reasons={Object.entries(reasons).map(([value, title]) => ({ value, title }))} bind:reason={why} onpick={answerPost} onclose={() => answerPost(null)} />
+    <ReasonCard title={whyDown} lines={[w.flags.tell]} warning={w.harm.post} go={down} reasons={Object.entries(postAsk.about.link ? w.reasons : reasons).map(([value, title]) => ({ value, title }))} bind:reason={why} onpick={answerPost} onclose={() => answerPost(null)} />
   {/if}
 {/if}
 {#key toast}{#if toast}<Toast message={toast.message} kind={toast.kind} place={cards.length ? "top" : "bottom"} onretry={toast.retry} stays={!!start.sample?.said} />{/if}{/key}

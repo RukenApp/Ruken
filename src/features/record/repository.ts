@@ -403,16 +403,32 @@ export async function wantLook(tx: Tx, looker: Pick<Looker, "name">, post: { kin
 }
 
 /**
- * The same for the short words on somebody's page: their name, their line, its address. Those are one each, so the person's own id says
- * whose. Call it only when they really changed, with the page held. The words of a hidden one are kept on its card, as others stand in
- * for them. New ones end that, and every card about the old ones, while the looks are off too.
+ * Ends all that was asked, hidden or locked about short words that their writer changed or took away, while the looks are off too. The
+ * words of a hidden name or line are kept on its card, as others stand in for them, so that ends as well. The row's own time moves, so
+ * nobody can lock words they never read. The page is held before this.
+ */
+export async function endCards(tx: Tx, about: { kind: string; thingId: string }, at: Date): Promise<void> {
+  await tx.aiLook.updateMany({ where: about, data: { at } });
+  await tx.aiFlag.updateMany({ where: { ...about, decidedAt: null }, data: { decision: "changed", decidedAt: at } });
+  await tx.aiFlag.updateMany({ where: { ...about, kept: { not: null } }, data: { kept: null } });
+  await endLock(tx, about);
+}
+/**
+ * Gives the open card about a link another id, once its title changed and its address didn't. What was asked still stands, and a list from
+ * before that can't decide on a title that nobody read. The page is held before this.
+ */
+export async function renewCard(tx: Tx, about: { kind: string; thingId: string }, id: string, at: Date): Promise<void> {
+  await tx.aiLook.updateMany({ where: about, data: { at } });
+  await tx.aiFlag.updateMany({ where: { ...about, decidedAt: null }, data: { id } });
+}
+/**
+ * The same as `wantLook` for the short words on somebody's page: their name, their line, its address. Those are one each, so the person's
+ * own id says whose. Call it only when they really changed, with the page held. New ones end every card about the old ones.
  */
 export async function wantLabelLook(tx: Tx, looker: Pick<Looker, "name"> | undefined, { kind, personId, at }: { kind: "name" | "line" | "handle"; personId: string; at: Date }): Promise<void> {
   const about = { kind, thingId: personId };
   if (looker) await wantLook(tx, looker, { ...about, personId, at });
-  await tx.aiFlag.updateMany({ where: { ...about, decidedAt: null }, data: { decision: "changed", decidedAt: at } });
-  await tx.aiFlag.updateMany({ where: { ...about, kept: { not: null } }, data: { kept: null } });
-  await endLock(tx, about);
+  await endCards(tx, about, at);
 }
 /**
  * What hides a person's name or line now, the newest first, each with the words it keeps. `locked` is one that the Owner has a case about.
@@ -420,7 +436,7 @@ export async function wantLabelLook(tx: Tx, looker: Pick<Looker, "name"> | undef
  */
 export const hiddenLabels = (personId: string, db: Tx = prisma()) => db.aiFlag.findMany({ where: { personId, kept: { not: null } }, orderBy: [{ at: "desc" }, { id: "desc" }],
   select: { kind: true, kept: true, at: true, decision: true, decidedById: true } });
-/** Ends what a lock left on a name or a line: the mark that only the Owner decides on it, and the words it kept. */
+/** Ends what a lock left on a name, a line or a link: the mark that only the Owner decides on it, and the words it kept. */
 export const endLock = (tx: Tx, about: { kind: string; thingId: string }) => tx.aiFlag.updateMany({ where: { ...about, decision: "locked" }, data: { decision: "changed", kept: null } });
 
 /** How long the posts our AI hid by itself count, and how many a person must have decided before they say anything. */

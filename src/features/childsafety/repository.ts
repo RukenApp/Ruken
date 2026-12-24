@@ -101,11 +101,11 @@ export const copiesOf = (post: { kind: string; id: string }, ending: string, db:
 
 /**
  * The posts that said something else by the time their words were locked, while that case is open or reported: nothing holds one if
- * it says those words again. Nor does anything hold a name or a line, as whoever picks a new one is free to pick the old one after
- * it. An address is never hidden, so there is nothing to do for one. By one writer, or by everyone.
+ * it says those words again. Nor does anything hold a name, a line or a link, as whoever picks a new one is free to pick the old one
+ * after it. A page's address is never hidden, so there is nothing to do for one. By one writer, or by everyone.
  */
 export const postsNotHeld = async (writerId?: string) => (await prisma().childSafetyCase.findMany({ distinct: ["key"],
-  where: { kind: "words", notHarmAt: null, uploaderId: writerId, OR: [{ wasUp: false }, { key: { startsWith: "words/name/" } }, { key: { startsWith: "words/line/" } }],
+  where: { kind: "words", notHarmAt: null, uploaderId: writerId, OR: [{ wasUp: false }, ...["name", "line", "link"].map(kind => ({ key: { startsWith: `words/${kind}/` } }))],
     NOT: { key: { startsWith: "words/handle/" } } }, select: { key: true, subjectId: true, uploaderId: true } }))
   .map(({ key, subjectId, uploaderId }) => ({ kind: kindIn(key), id: subjectId, writerId: uploaderId }));
 
