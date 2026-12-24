@@ -46,7 +46,7 @@ describe("typedWords (criterion 9)", () => {
 
 describe("checksWords (slice 1 criterion 5: the words rule covers routes, features and the shell)", () => {
   it("checks the library's blocks, every route and every feature's Svelte files", () => {
-    for (const file of ["src/lib/ui/Button.svelte", "src/routes/+layout.svelte", "src/routes/privacy/+page.svelte",
+    for (const file of ["src/lib/ui/Button.svelte", "src/routes/+layout.svelte", "src/routes/(public)/privacy/+page.svelte",
       "src/features/shell/NoConnection.svelte", "src/features/pages/LongRead.svelte"])
       expect(checksWords(file)).toBe(true);
   });

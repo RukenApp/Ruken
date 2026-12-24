@@ -6,7 +6,6 @@
   import Icon from "../../../lib/ui/Icon.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickHelpWords } from "../../../lib/words/help/index.ts";
-  import SiteFoot from "../SiteFoot.svelte";
   import AnswerLinks from "./AnswerLinks.svelte";
   import { topics, featured } from "./articles.ts";
   import { search } from "./search.ts";
@@ -29,12 +28,12 @@
     <!-- Chips are destinations here. Keep native links so they work before hydration and in a new tab. -->
     <div class="topics rk-chips">
       {#each topics as topic (topic)}
-        <a class="rk-chip" href={resolve("/help/topic/[topic=topic]", { topic })}><span><Icon name={icons[topic]} /></span>{w.topics[topic]}</a>
+        <a class="rk-chip" href={resolve("/(public)/help/topic/[topic=topic]", { topic })}><span><Icon name={icons[topic]} /></span>{w.topics[topic]}</a>
       {/each}
     </div>
     <h2>{w.often}</h2>
     <AnswerLinks ids={featured} />
-    <a href={resolve("/about")}>{about}</a>
+    <a href={resolve("/(public)/about")}>{about}</a>
   {:else if resultState === "some"}
     <AnswerLinks ids={results} preview />
   {:else}
@@ -42,7 +41,6 @@
     <Button onclick={() => { query = ""; field.querySelector("input")?.focus(); }}>{w.reset}</Button>
   {/if}
 </div>
-<SiteFoot helpHome />
 
 <style>
   .help .topics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-3); }
