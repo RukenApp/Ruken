@@ -106,7 +106,7 @@ test("the maker hears in the Studio inbox", async ({ page, browser }, info) => {
     await waitForState(staffCase, "ready");
     await staffCase.getByRole("button", { name: "Leave it up", exact: true }).click();
     await waitForState(staffCase, "decided");
-    await expect(staffCase.getByRole("status")).toHaveText("Left up. We told the maker who reported it.");
+    await expect(staffCase.getByRole("status")).toHaveText("Left up. We told the maker, who reported it.");
 
     const mark = page.waitForResponse(response => response.url().endsWith("/api/inbox/seen"));
     await openApp(page, "/make/inbox");

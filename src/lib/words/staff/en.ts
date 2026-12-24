@@ -258,7 +258,7 @@ export const words = {
   messageCase: {
     player: "A player's message", maker: "A maker's answer", playerBy: (name: string) => `${name} wrote this to the maker`,
     downLine: "The player sees your reason.",
-    left: "Left up. We told the maker who reported it.", removed: "Taken down. We told the player why and the maker who reported it.",
+    left: "Left up. We told the maker, who reported it.", removed: "Taken down. We told the player why, and the maker, who reported it.",
   },
   // Strikes and suspensions. The reason keys are the database's StrikeReason.
   standing: {
@@ -629,9 +629,9 @@ export const words = {
     firstLine: "Until then, your one yes is enough for every step that needs two people. Each asks \"Sure?\" and the record marks it \"done alone\".",
     you: (name: string) => `${name} (you)`, left: "Left staff", leftOn: (job: string, date: string) => `${job} · left ${date} · what they did stays in the record`,
     notYet: "Hasn't set up a code app yet", paused: "Paused", lost: "Lost their phone",
+    calls: (n: number) => n === 1 ? "1 call to look over" : `${n} calls to look over`,
     adding: {
       title: "Add someone to staff", label: "Their ruken.io address", since: (date: string) => `Member since ${date} · not on staff`,
-    calls: (n: number) => n === 1 ? "1 call to look over" : `${n} calls to look over`,
       none: "No one has that address. They need a Ruken account first: send them ruken.io/join.", job: "What will they do?",
       lead: "Only the owner can make a Lead", hint: "You can tick more for them after they join. They set up a code app on their phone first. " + inRecord,
       go: "Add them", added: (name: string) => `${name} is on staff. Tell them to sign in at ruken.io/staff/sign-in.`,
@@ -673,7 +673,7 @@ export const words = {
       app: "Set up a code app on your phone", read: (page: string) => `Read "${page}"`,
       practice: (done: number, of: number) => `Practice on ${of} past cases: ${done} done`, live: "First live week: someone looks over each of your calls",
     },
-    same: (n: number, of: number) => `${n} of ${of} the same as the team`, finished: "Done", notYet: "Not yet", go: "Keep practising",
+    same: (n: number, of: number) => `${n} of ${of} the same as the team`, finished: "Done", notYet: "Not yet", go: "Keep practicing",
     stuck: "Stuck?", stuckLine: "Ask a Lead anything.",
     calls: (n: number, changed: number) => n === 1 ? `1 call looked over, ${changed} not agreed` : `${n} calls looked over, ${changed} not agreed`,
     answers: (name: string) => `${name}'s practice answers`, theirs: (call: string, team: string) => `They said: ${call} · the team: ${team}`, noAnswers: "No practice answers yet.",
@@ -693,7 +693,7 @@ export const words = {
     game: (name: string) => `Would you let ${name} in?`, report: "Would you leave this up?",
     calls: { accept: "Let it in", send_back: "Send it back", leave: "Leave it up", take_down: "Take it down" },
     same: "Same as the team", other: "Not the same as the team", team: (call: string) => `The team said: ${call}`, next: "Next one", rule: "See the rule",
-    done: "Practice done", score: (n: number, of: number) => `${n} of ${of} the same as the team.`, back: "Back to my week", none: "No past cases to practise on yet.",
+    done: "Practice done", score: (n: number, of: number) => `${n} of ${of} the same as the team.`, back: "Back to my week", none: "No past cases to practice on yet.",
   },
   how: {
     title: "How we do it", line: "One page for each room. New people read theirs first.",
