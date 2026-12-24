@@ -87,8 +87,10 @@ test("the age check goes back to the game or the extra it was asked for, and now
   const db = await connect();
   const id = await session(page, db, true), headers = { origin: new URL(baseURL!).origin };
   try {
-    const extra = "/g/test-store-frog/store?buy=frog-island&checked=1";
-    for (const [next, goes] of [[path + "?checked=1", true], [extra, true], [extra + "&next=/feed", false], ["/g/test-store-frog/store?checked=1", false], ["/feed", false]] as const) {
+    const extra = "/g/test-store-frog/store?buy=frog-island&checked=1", play = "/play/test-night", from = play + "?from=" + "c".repeat(24);
+    for (const [next, goes] of [[path + "?checked=1", true], [extra, true], [extra + "&next=/feed", false], ["/g/test-store-frog/store?checked=1", false], ["/feed", false],
+      [play + "?checked=1", true], [from + "&checked=1", true], [play, false], [from, false], [from + "&checked=1&next=/feed", false], [play + "?from=/feed&checked=1", false], [play + "/more?checked=1", false],
+      ["//example.org/play/test-night?checked=1", false], ["https://example.org/play/test-night?checked=1", false]] as const) {
       const start = await page.request.post("/api/accounts/age-check/start", { headers, data: { next } });
       await expect(start).toBeOK();
       const done = await page.request.post((await start.json()).url, { headers, form: { result: "failed" }, maxRedirects: 0 });

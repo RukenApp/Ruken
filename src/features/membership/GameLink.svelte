@@ -1,6 +1,7 @@
 <!-- Game Pass launch action. -->
 <script module lang="ts">
-  export type Game = { name: string; slug: string } | null;
+  /** `href`: the play address they came to join from, when it was one. */
+  export type Game = { name: string; slug: string; href?: string } | null;
 </script>
 <script lang="ts">
   import { Button } from "bits-ui";
@@ -10,7 +11,7 @@
   const w = getWords().join;
 </script>
 
-<Button.Root class="rk-launch" {onclick} data-pad-first="" href={game ? "/play/" + game.slug : "/feed"}>
+<Button.Root class="rk-launch" {onclick} data-pad-first="" href={game ? game.href ?? "/play/" + game.slug : "/feed"}>
   {#if game}<Icon name="play" filled />{w.play(game.name)}{:else}{w.feed}{/if}
 </Button.Root>
 

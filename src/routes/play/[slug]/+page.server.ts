@@ -51,7 +51,8 @@ export const load: PageServerLoad = async ({ locals, params, url, parent, setHea
   switch (play.refused) {
     case "sign-in":
     case "join":
-      return redirect(303, "/" + play.refused + "?next=" + encodeURIComponent(url.pathname));
+      // The whole address, so a post that somebody came from is still in it once they are in.
+      return redirect(303, "/" + play.refused + "?next=" + encodeURIComponent(url.pathname + url.search));
     case "age-check": {
       const game = await gamePage(slug, viewer);
       if (game.state !== "ready" || !viewer) error(404);
