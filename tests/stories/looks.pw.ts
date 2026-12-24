@@ -314,6 +314,14 @@ test("the Record's filters stay where they are while lines load", async ({ page 
   expect(new Set(tops).size, String(tops)).toBe(1);
 });
 
+test("a line of the Record from an earlier day says the day in full, and fits a small phone", async ({ page }) => {
+  await open(page, "Record ready", { width: 360, height: 640 });
+  const line = page.locator("li[data-line]", { hasText: "Sam took Bog Bash down" });
+  await expect(line).toContainText("December 21, 2026 · 4:30 PM CST");
+  expect(await line.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await expect(page.locator("li[data-line]").first()).not.toContainText("2026");
+});
+
 test("a small phone shows a whole line of the Record, and says who sees what under the lines", async ({ page }) => {
   await open(page, "Record ready", { width: 360, height: 640 });
   await expect(page.locator("li[data-line]").first()).toBeInViewport({ ratio: 1 });

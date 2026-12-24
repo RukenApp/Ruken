@@ -20,6 +20,7 @@
   import { send } from "../actions/actions.browser.ts";
   import { LONGEST_SEARCH, MOST_SAVED, told, type RecordView, type RoomLine } from "./record-lines.ts";
   import StaffPage from "./StaffPage.svelte";
+  import { dayOf, timeOf } from "./views.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Said = { saved: string } | { failed: string };
@@ -30,12 +31,7 @@
   const w = pickStaffWords(locale), r = w.record, everything = "everything";
   const filters = [[everything, r.filters.everything], ["presses", r.filters.presses], ["ai", r.filters.ai],
     ["look_ups", r.filters.looks], ["sign_ins", r.filters.signIns]].map(([value, label]) => ({ value: value!, label: label! }));
-  const timeZone = "America/Chicago", clock = { hour: "numeric", minute: "2-digit", timeZoneName: "short", timeZone } as const;
-  const today = new Intl.DateTimeFormat(locale, clock);
-  const earlier = new Intl.DateTimeFormat(locale, { year: "numeric", month: "short", day: "numeric", ...clock });
-  // The spaces hold, so a time never breaks over two lines.
-  const timeOf = (time: Intl.DateTimeFormat, at: string) => time.format(new Date(at)).replace(/ /g, "\u00a0");
-  const day = new Intl.DateTimeFormat("en-CA", { timeZone });
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" });
 
   const opened = untrack(() => view), shown = untrack(() => sample);
   let lines = $state.raw(opened.lines), next = $state(opened.next), show = $state<string | null>(opened.show);
@@ -47,8 +43,8 @@
   const tooMany = $derived(lines.length > MOST_SAVED), uid = $props.id();
   const listed = $derived(lines.length > 0 && !["loading", "failed", "empty"].includes(now));
   const groups = $derived([
-    { title: r.today, lines: lines.filter(({ at }) => day.format(new Date(at)) >= view.today), time: today },
-    { title: r.earlier, lines: lines.filter(({ at }) => day.format(new Date(at)) < view.today), time: earlier },
+    { title: r.today, lines: lines.filter(({ at }) => day.format(new Date(at)) >= view.today) },
+    { title: r.earlier, lines: lines.filter(({ at }) => day.format(new Date(at)) < view.today), dated: true },
   ].filter(group => group.lines.length));
 
   let turn = 0, wait: ReturnType<typeof setTimeout> | undefined;
@@ -114,9 +110,11 @@
     } catch { said = { failed: r.noFile }; } finally { saving = false; }
   }
 
-  function under(line: RoomLine, time: Intl.DateTimeFormat) {
+  function under(line: RoomLine, dated = false) {
     const { why, job, room, alone } = told(line, w);
-    return [why && r.why(why), job, room, alone, timeOf(time, line.at)].filter(Boolean).join(" · ");
+    // The spaces hold, so neither a day nor a time breaks over two lines.
+    const at = [dated && dayOf(line.at, locale), timeOf(line.at, locale)].map(part => part && part.replace(/ /g, "\u00a0"));
+    return [why && r.why(why), job, room, alone, ...at].filter(Boolean).join(" · ");
   }
 </script>
 
@@ -151,8 +149,8 @@
               {@const { said: title, who } = told(line, w)}
               <li data-line={line.id} tabindex="-1">
                 {#if line.actor === "person"}
-                  <Row {title} line={under(line, group.time)}>{#snippet picture()}<span aria-hidden="true"><Face name={who} /></span>{/snippet}</Row>
-                {:else}<Row {title} line={under(line, group.time)} icon="info" />{/if}
+                  <Row {title} line={under(line, group.dated)}>{#snippet picture()}<span aria-hidden="true"><Face name={who} /></span>{/snippet}</Row>
+                {:else}<Row {title} line={under(line, group.dated)} icon="info" />{/if}
               </li>
             {/each}
           </ul>
