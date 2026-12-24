@@ -4,7 +4,7 @@ import { pickMoneyDeskWords } from "../../../lib/words/moneydesk/index.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { empty } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
-import { askAbout, coinflowSaid, lostPayouts, SAID_ASK, searchedOf, standsAt, WrittenRefused, writtenProblem, type LostPayout, type Stands, type WrittenAnswer, type WrittenProblem } from "../../money/money.ts";
+import { askAbout, coinflowSaid, isAnother, lostPayouts, SAID_ASK, searchedOf, searchWord, standsAt, WrittenRefused, writtenProblem, type LostPayout, type Stands, type WrittenAnswer, type WrittenProblem } from "../../money/money.ts";
 import { namesOf } from "../../record/record.ts";
 import { may } from "../jobs.ts";
 import { aloneWith, askAboutMoney, keepSaved, openAsks, stillHere, takeStanding, type Ask, type AskTx } from "../repository.ts";
@@ -23,7 +23,7 @@ const SAID: Record<CoinflowSays, WrittenAnswer["said"]> = { arrived: "arrived", 
 const saysOf = (said: unknown) => (Object.keys(SAID) as CoinflowSays[]).filter(one => SAID[one] === said);
 const isSays = (typed: unknown): typed is CoinflowSays => typeof typed === "string" && Object.hasOwn(SAID, typed);
 
-const WHY: Record<WrittenProblem, string> = { off: w.down, down: w.down, odd: w.odd, state: shell.fresh, early: shell.fresh, number: w.badNumber, old: w.old, changed: w.changed };
+const WHY: Record<WrittenProblem, string> = { off: w.down, down: w.down, state: shell.fresh, early: shell.fresh, number: w.badNumber, old: w.old, changed: w.changed };
 function writtenOver(cause: unknown): never {
   throw cause instanceof WrittenRefused ? new GameError(WHY[cause.problem], 409) : cause;
 }
@@ -84,8 +84,8 @@ export const pressPayout: PressRun = async (access, fields, { params: { payout: 
       const line = { actor: "person", actorId: userId, job: staff.job, doneAlone: false, at: new Date(systemClock.epochMs()), action: "payout.look", room: "money", subjectKind: "payout", subjectId: id, detail: { state: stands.state } } as const;
       return await keepSaved(staff, line) ? Response.json({ pay: await pay(), same: isSame({ ...before, ...before.search === "down" && { search: stands.search } }, stands) } satisfies PayoutAnswer) : empty(404);
     }
-    // That explained it, or it isn't what they read any more.
-    if (before.state !== stands.state || search !== stands.search) return refused(w.changed);
+    // That explained it, or it isn't what they read any more. A page doesn't say which other payout it is about, so a new one counts too.
+    if (before.state !== stands.state || search !== searchWord(stands.search) || isAnother(stands.search) && before.search !== stands.search) return refused(w.changed);
     const [row] = await lostPayouts({ picked: id, alone: true }), answer: WrittenAnswer = { payoutId: id, said: SAID[says as CoinflowSays], number };
     if (!row) return empty(404);
     const made = await askAboutMoney({ staff, press: { ...pressOf(access), why: why! } }, { kind: SAID_ASK, subject: { kind: "payout", id }, why: why!, room: "money", detail: { said: answer.said } }, async tx => {

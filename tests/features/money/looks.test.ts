@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { doubtsPaid, mayGoAgain, notFound, stillWritten, type Call } from "../../../src/features/money/looks.ts";
+import { doubtsPaid, lastSaid, mayGoAgain, movesWritten, notFound, stillWritten, type Asked, type Call, type Written } from "../../../src/features/money/looks.ts";
 
 // A payout the provider doesn't find, by what it was asked and answered before. `15.5` is half past three in the afternoon of the first day.
 
@@ -44,9 +44,26 @@ describe("a written answer", () => {
     ["ends when the search says something else", written([3, "find", "sent"]), "paid", false],
     ["doesn't begin again when the search goes back to that", written([3, "find", "stuck"]), "sent", false],
     ["isn't ended by a look with no answer, or another number", written([3, "find", "down"], [4, "find", "number:co"]), "sent", true],
+    ["counts while the search answers about the same other payout", first([1, "find", "another:co"], [2, "written", "never-sent another:co"], [3, "find", "another:co"], [4, "find", "down"]), "another:co", true],
+    ["ends when that is about one more", first([1, "find", "another:co"], [2, "written", "never-sent another:co"]), "another:co-2", false],
     ["is the last one", written([3, "find", "stuck"], [3, "written", "came-back stuck co"]), "stuck", true],
   ])("%s", (_, calls, says, stands) => {
     expect(stillWritten(calls, says)).toBe(stands);
+  });
+
+  // Where each answer takes it, by what Coinflow's search says: something about this payout, or about another one.
+  it.each<[state: Asked, said: Written, moves: readonly Asked[] | null, odd: readonly Asked[] | null]>([
+    ["sending", "never-sent", ["failed"], ["failed"]], ["sent", "arrived", ["paid"], ["paid"]], ["paid", "arrived", [], []], ["paid", "never-sent", null, null], ["paid", "came-back", ["returned"], ["returned"]],
+    ["failed", "arrived", null, ["sent", "paid"]], ["failed", "never-sent", null, []], ["failed", "came-back", null, []],
+    ["returned", "arrived", null, ["sent", "paid"]], ["returned", "never-sent", null, []], ["returned", "came-back", null, []],
+  ])("for one that is %s and %s", (state, said, moves, odd) => {
+    expect([movesWritten(state, said), movesWritten(state, said, true)]).toEqual([moves, odd]);
+  });
+
+  it("is held against the last thing the search said, and never against whose number that was", () => {
+    expect(lastSaid(first([1, "find", "sent"], [2, "find", "another:co"], [3, "find", "down"]))).toBe("another");
+    expect(lastSaid(first([1, "find", "another:co"], [2, "find", "number:co"], [2, "find", "paid"]))).toBe("paid");
+    expect(lastSaid(first([1, "find", "down"]))).toBeNull();
   });
 });
 

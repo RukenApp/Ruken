@@ -114,6 +114,15 @@ test("says who paid only after a why, and at once when there is a dispute", asyn
   await expect(page.getByRole("link", { name: "tomtom" })).toHaveCount(0);
 });
 
+test("says that Coinflow's search answers about another payout, and takes the letter all the same", async ({ page }) => {
+  const odd = Object.values(entries).find(({ name }) => name === "Payday Coinflow answers about another payout")!;
+  await page.goto(storyPath(odd.id));
+  await storyHasSettled(page);
+  const card = page.getByRole("dialog", { name: "What did Coinflow answer?" });
+  await expect(card).toContainText("Coinflow's search answers about another payout.");
+  await expect(card.getByRole("textbox", { name: "Coinflow's number for this payout" })).toBeVisible();
+});
+
 test("asks for the number in Coinflow's letter before never sent, when we have one, and never shows ours", async ({ page }) => {
   const never = Object.values(entries).find(({ name }) => name === "Payday never sent while Coinflow still says it was")!;
   const sent: unknown[] = [];

@@ -9,7 +9,7 @@ import { finishRefund, refundsOf, startRefund } from "../../membership/membershi
 import { addFix, agreeToGiveBack, approveCashOut, approvePayday, CASH_ASK, cashOuts, changePlace, disputeCase, endHold, FINAL_ASK, finalStops, FIX_ASK, GIVE_BACK_ASK, heldMoney, HOLD_ASKS, makeFinal, MonthDoesNotAddUp, PAYDAY_ASK, paydayRuns, SAID_ASK, searchedOf, toMonth, WAY_ASK, type AgreedList } from "../../money/money.ts";
 import { appendRecord, namesOf, type Detail, type NewLine } from "../../record/record.ts";
 import { may, type Power } from "../jobs.ts";
-import { aloneWith, changeLimit, memberThere, openAsks, turn, type Ask, type AskTx, type Settle, type TypedCode } from "../repository.ts";
+import { aloneWith, atWork, changeLimit, memberThere, openAsks, turn, type Ask, type AskTx, type Settle, type TypedCode } from "../repository.ts";
 import { SECOND_YES, type AskKind, type AskRow, type AskSeat, type BanAsk, type CashOutAsk, type CodeProblem, type FinalAsk, type FixAsk, type GiveBackAsk, type HoldAsk, type LimitAsk, type PaydayAsk, type RefundAsk, type SaidAsk, type SwitchAsk, type Waiting, type WayAsk } from "./asks.browser.ts";
 import { cashOutEnds, cashOutOver, placeIn, placeSeen } from "./cash-out.ts";
 import { booksIn, finalSays, seenIn } from "./close.ts";
@@ -22,7 +22,7 @@ import { playsQuery } from "./plays.browser.ts";
 import { REFUND_REASONS, type RefundReason } from "./refunds.browser.ts";
 import type { Access } from "./shell.ts";
 
-const { account, standing: w, secondYes, refund, ai, shell } = pickStaffWords("en"), { close: { fine: { ruken } } } = pickMoneyDeskWords("en");
+const { account, standing: w, secondYes, refund, ai, shell } = pickStaffWords("en"), { two, close: { fine: { ruken } } } = pickMoneyDeskWords("en");
 
 /** What a press that needs two people is. */
 interface Kind {
@@ -162,6 +162,15 @@ export async function seatOf({ userId, job, ticks }: Access["staff"], ask: Pick<
   return await aloneWith([yes], whose, tx) ? "alone" : mine ? "own" : "first";
 }
 
+/**
+ * Why no yes to an ask about money counts any more, or null: whoever asked was ended or paused, or has another job that can't ask for it. What they wrote down is worth no more than they are, and a
+ * yes can send money. Someone at work can ask for it again. Any other ask outlives whoever made it.
+ */
+export async function askerGone({ askedById }: Pick<Ask, "askedById">, name: AskKind, tx?: AskTx): Promise<string | null> {
+  const { ask, money } = KINDS[name];
+  return !money || (await atWork(tx))(ask).includes(askedById) ? null : two.left;
+}
+
 /** What a yes to an ask does, when this person may give it. `saw` is the list their page showed, for a payday. */
 export const yesTo = ({ staff, userId }: Who, ask: Ask, name: AskKind, root: AppRoot, saw?: AgreedList): Settle => {
   const kind = KINDS[name];
@@ -170,7 +179,12 @@ export const yesTo = ({ staff, userId }: Who, ask: Ask, name: AskKind, root: App
       const seat = await seatOf(staff, ask, name, tx);
       return seat === "second" || seat === "alone" ? { doneAlone: seat === "alone" } : null;
     },
-    still: async tx => { await kind.still?.(tx, ask); },
+    still: async tx => {
+      // `answerAsk` looked already, and took the ask back. This is for whoever stopped working here since.
+      const gone = ask.answer === null && await askerGone(ask, name, tx);
+      if (gone) throw new GameError(gone, 409);
+      await kind.still?.(tx, ask);
+    },
     run: (tx, at, line) => kind.run(tx, ask, at, root, userId, line, saw) };
 };
 
