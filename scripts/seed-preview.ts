@@ -243,7 +243,7 @@ const games = [...GAMES.map(game => ({ ...game, state: "live" as const })), ...S
 const BANNER = `pictures/${GAMES[0].publicId}/5eed00000000face.png`;
 
 // Key: clips/<publicId>/<shape>-<16 hex>.mp4, as every clip's (GameClip.key).
-const clip = (game: { id: string; publicId: string }, shape: "upright" | "wide", hex: string, position = 0) => {
+export const clip = (game: { id: string; publicId: string }, shape: "upright" | "wide", hex: string, position = 0) => {
   const sample = shape === "upright" ? "tall" : "wide";
   const folder = join(ROOT, "src/stories/clips/ladder", sample);
   const facts = JSON.parse(readFileSync(join(folder, "facts.json"), "utf8")) as {
@@ -484,7 +484,7 @@ const POSTS = [
   { title: "A faster fall", body: "Each star you catch makes the next one fall faster.", publishedAt: new Date("2026-12-08T12:00:00Z") },
 ];
 
-function pictures(publicId: string) {
+export function pictures(publicId: string) {
   return ["right", "left", "middle"].map((side, position) => ({
     file: join(SAMPLE, `${position}.jpg`),
     key: `pictures/${publicId}/5eed00000000000${position}.jpg`,

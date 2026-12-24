@@ -4,6 +4,7 @@ import type { FileStore } from "../../lib/files/store.ts";
 import type { AccountDatabase } from "./repository.ts";
 import {
   beginDeletion, cancelDeletion, dueDeletions, accountFiles, finishDeletion, leaveGames, stalePreviewUsers, claimPreview,
+  startPurge,
 } from "./repository.ts";
 
 // "Delete my account".
@@ -93,12 +94,14 @@ export async function purgeDueAccounts(deps: PurgeDeps): Promise<number> {
   return finished;
 }
 
-/** Finishes one person's deletion. Answers false when another run claimed it first. */
+/** Finishes one person's deletion. Answers false when another run claimed it first, or the person came back just before. */
 async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date): Promise<boolean> {
   const { prisma, files } = deps;
+  // Nothing is deleted before this ends, and nobody can undo the request after it.
   // A picture can be locked as a danger to a child, and then its file must stay. So each is first refused,
   // up or not, under the lock that press takes: one locked before this isn't among the keys below, and none is after.
-  const removed = await prisma.$transaction(async tx => {
+  const games = await prisma.$transaction(async tx => {
+    if (!await startPurge(tx, id, now)) return null;
     await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
     const page = await tx.makerPage.findUnique({ where: { userId }, select: { photoKey: true, extra: { select: { bannerKey: true } } } });
     const up = [{ kind: "photo" as const, key: page?.photoKey }, { kind: "banner" as const, key: page?.extra?.bannerKey }];
@@ -107,6 +110,8 @@ async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date):
     await tx.mediaCheck.updateMany({ where: { ownerId: userId, kind: { in: ["photo", "banner"] } }, data: { state: "refused" } });
     return leaveGames(tx, userId);
   });
+  if (!games) return false;
+  const { removed, waiting } = games;
   // Delete these files while the rows still hold their keys and the request is open, so the next run finishes one that fails.
   // A retry can safely delete a missing file.
   const { checkedKeys, photoKey, bannerKey, heldKeys, draftKeys } = await accountFiles(prisma, userId);
@@ -115,9 +120,12 @@ async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date):
   if (bannerKey) await files.delete(bannerKey);
   for (const key of heldKeys) {
     await files.delete(key);
-    if (key.startsWith("clips/")) await files.deleteAll(key.replace(/\/([^/]+)\.\w+$/, "/mp4/$1/"));
+    // Its smaller sizes, and the pieces an older clip was once cut into.
+    if (key.startsWith("clips/"))
+      for (const made of ["mp4", "hls"]) await files.deleteAll(key.replace(/\/([^/]+)\.\w+$/, `/${made}/$1/`));
   }
   for (const key of draftKeys) await files.delete(key);
+  for (const folder of waiting) await files.deleteAll(folder);
   for (const publicId of removed) {
     await files.deleteAll(`files/${publicId}/`);
     for (const mark of await files.list(`clips/${publicId}/hls/`)) {

@@ -45,3 +45,19 @@ it("fetches nothing for a page the person has left", () => {
   look();
   expect(fetched()).toBe(0);
 });
+
+it("says on the page that something is still to come, until the last of it is asked for or left", () => {
+  const real = globalThis.document, marked: boolean[] = [];
+  globalThis.document = { documentElement: { toggleAttribute: (_: string, on: boolean) => marked.push(on) } } as unknown as Document;
+  try {
+    const one = start(), other = start();
+    one.page.busy = false;
+    one.look();
+    expect(marked).toEqual([true, true, true]);
+    other.stop();
+    other.stop();
+    expect(marked).toEqual([true, true, true, false]);
+  } finally {
+    globalThis.document = real;
+  }
+});

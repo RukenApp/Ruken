@@ -2,12 +2,13 @@ import { expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { match as article } from "../../../src/params/article.ts";
+import { match as story } from "../../../src/params/story.ts";
 import { match as topic } from "../../../src/params/topic.ts";
 import { createFeedService } from "../../../src/features/feed/service.ts";
 import { wall } from "../../../src/features/pages/landing/wall.ts";
 import { TestClock } from "../../support/test-clock.ts";
 
-const folders = ["site", "legal", "help", "public"].map(name => "src/lib/words/" + name);
+const folders = ["site", "legal", "help", "public", "makerpages", "company"].map(name => "src/lib/words/" + name);
 function sources(dir: string) {
   return readdirSync(dir, { recursive: true, encoding: "utf8" })
     .filter(file => /\.(ts|svelte)$/.test(file))
@@ -29,7 +30,8 @@ test("every public page link has a destination, including Help's matched routes"
     expect(path).not.toMatch(/^\/(?:help\/chat|texts|apps|how-we-decide|inbox)(?:\/|$)/);
     const id = path.split("/").at(-1)!;
     const route = path.startsWith("/help/topic/") && topic(id) ? "/help/topic/[topic=topic]"
-      : path.startsWith("/help/") && article(id) ? "/help/[article=article]" : path;
+      : path.startsWith("/help/") && article(id) ? "/help/[article=article]"
+      : path.startsWith("/news/") && story(id) ? "/news/[story=story]" : path;
     expect(["src/routes", "src/routes/(public)"].some(dir => existsSync(join(dir, route, "+page.svelte"))), path).toBe(true);
   }
 });
@@ -43,9 +45,11 @@ test("public words contain no contact details or private hosts", () => {
   }
 });
 
-test("the landing artwork stays within the individual image budget", () => {
-  const dir = "src/features/pages/landing/art";
-  for (const name of readdirSync(dir)) expect(statSync(join(dir, name)).size, name).toBeLessThanOrEqual(120000);
+test("each picture on a public page stays within the individual image budget", () => {
+  const dir = "src/features/pages";
+  const pictures = readdirSync(dir, { recursive: true, encoding: "utf8" }).filter(file => /\.(?:jpg|png|svg|webp|avif)$/.test(file));
+  for (const folder of ["landing", "makerpages", "company"]) expect(pictures.some(file => file.startsWith(folder)), folder).toBe(true);
+  for (const name of pictures) expect(statSync(join(dir, name)).size, name).toBeLessThanOrEqual(120000);
 });
 
 test("the anonymous feed filters adult games and the wall leaves out upcoming games and playtests", async () => {
