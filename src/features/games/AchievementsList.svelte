@@ -18,7 +18,7 @@
 {#each rows as row, i (i)}
   <div class="award" class:earned={row.earned}>
     <b>{#if row.percent === null}{w.fresh}{:else}{percent.format(row.percent / 100)}<small>{w.have}</small>{/if}</b>
-    <span><strong>{row.title ?? w.hidden}{#if row.retired}{" "}<span class="retired">{copy.retired}</span>{/if}</strong>{#if row.description}<small>{row.description}</small>{/if}</span>
+    <span><strong>{row.title ?? w.hidden} {#if row.retired}<span class="retired">{copy.retired}</span>{/if}</strong>{#if row.description}<small>{row.description}</small>{/if}</span>
     {#if row.earned}<strong>{w.earned}</strong>{/if}
   </div>
 {:else}
