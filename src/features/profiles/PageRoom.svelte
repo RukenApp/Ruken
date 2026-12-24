@@ -15,6 +15,7 @@
   import { resolve } from "$app/paths";
   import FilePicker from "../../lib/ui/FilePicker.svelte";
   import Switch from "../../lib/ui/Switch.svelte";
+  import { loadLookAgain } from "../actions/actions.browser.ts";
   import { sectionOrder } from "./sections.ts";
   import { cropBanner, cropPhoto } from "./crop.ts";
   import EditorForm from "./EditorForm.svelte";
@@ -130,7 +131,12 @@
     {:else if check}
       <RefusedPicture kind={room === "banner" ? "banner" : "photo"} reason={check.reason} keeps={!!photo} />
     {/if}
-    {#if label && hidden}<div data-check={hidden}><StatePill kind={hidden === "waits" ? "waiting" : "held"} word={hid[hidden].row} /><Note>{hid[hidden][label]}</Note></div>{/if}
+    {#if label && hidden}
+      <div data-check={hidden}>
+        <StatePill kind={hidden === "waits" ? "waiting" : "held"} word={hid[hidden].row} /><Note>{hid[hidden][label]}</Note>
+        {#if hidden === "down"}{#await loadLookAgain() then LookAgain}<LookAgain kind={label} />{/await}{/if}
+      </div>
+    {/if}
     {#if room === "sections"}
       <input type="submit" hidden bind:this={trigger} />
       {#each order as id, index (id)}

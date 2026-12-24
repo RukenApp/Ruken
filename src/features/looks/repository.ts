@@ -464,7 +464,7 @@ export async function handOn({ kind, thingId, personId }: About, held: Held, fil
     const post = await holdPost(tx, kind, thingId), says = post?.wrote === held.wrote;
     const all = await holdHeld(tx, about), mine = all.filter(({ words }) => words === held.words), rest = all.filter(({ words }) => words !== held.words);
     if (!mine.length) return null;
-    const cases = await copiesOf(subject, endOf(held.words), tx), fine = says && ruled(cases) === "fine", hides = !!post && says && !post.hiddenAt && !fine && kind !== "handle";
+    const cases = await copiesOf(subject, endOf(held.words), tx), fine = says && ruled(cases) === "fine", hides = !!post && says && !fine && kind !== "handle" && (isLabel(kind) ? !post.lockedAt : !post.hiddenAt);
     const hidAt = hides ? now.toISOString() : mine.find(one => one.hidAt)?.hidAt, pressed = mine.find(one => one.caseId);
     if (hides) await hideAsHarm(tx, kind, thingId, post, now);
     if (!copied) {
@@ -666,14 +666,17 @@ export const closeOld = (now: Date) => prisma().$executeRaw(Prisma.sql`
 /**
  * Deletes what is past its 90 days, closes the cards of posts that are gone, and takes away the copies that a look left behind. An
  * answer stays while the Owner's case about its post is open: "not harm" gives staff a card for the rest of it. So does the card of a
- * locked name or line, which has the words to put back. Once the card of any other hidden one goes, what stands in for it is all there is.
+ * locked name or line, which has the words to put back, and one that somebody waits for a second look at. Once the card of any other
+ * hidden one goes, what stands in for it is all there is.
  */
 export async function tidy(files: FileStore, now: Date) {
   const old = before(now, KEPT_MS);
   await prisma().$executeRaw`
     DELETE FROM "AiLook" look WHERE "doneAt" < ${old}::timestamptz AND NOT EXISTS (
       SELECT 1 FROM "ChildSafetyCase" locked WHERE locked."kind" = 'words' AND locked."subjectId" = look."thingId" AND locked."notHarmAt" IS NULL AND locked."reportedAt" IS NULL)`;
-  await prisma().aiFlag.deleteMany({ where: { decidedAt: { lt: old }, decision: { not: "locked" } } });
+  await prisma().$executeRaw`
+    DELETE FROM "AiFlag" flag WHERE "decidedAt" < ${old}::timestamptz AND "decision" <> 'locked' AND NOT EXISTS (
+      SELECT 1 FROM "Appeal" ask WHERE ask."decidedAt" IS NULL AND ask."subjectKind" = flag."kind" AND ask."subjectId" = flag."id")`;
   await prisma().$executeRaw`
     UPDATE "AiFlag" flag SET "decision" = 'changed', "decidedAt" = ${now}::timestamptz WHERE "decidedAt" IS NULL AND (
       "kind" = 'review' AND NOT EXISTS (SELECT 1 FROM "PlayerReview" post WHERE post."id" = flag."thingId")

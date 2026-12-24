@@ -1,7 +1,7 @@
 // Ask us to look again (staff spec, section 4.3), as the person who asks and the server both read it.
 
 /** What a player can ask about. A maker asks about a game in the Studio. */
-export const APPEAL_KINDS = ["hold", "strike", "page", "photo", "banner", "link", "review", "answer", "talk", "reply"] as const;
+export const APPEAL_KINDS = ["hold", "strike", "page", "photo", "banner", "link", "name", "line", "review", "answer", "talk", "reply"] as const;
 export type AppealKind = (typeof APPEAL_KINDS)[number];
 /** Every kind staff look at again. */
 export const LOOK_KINDS = [...APPEAL_KINDS, "game"] as const;

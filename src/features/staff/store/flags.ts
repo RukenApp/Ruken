@@ -54,9 +54,9 @@ const CALLS = {
   "put-back": { decision: "put_back", action: "held.put_back" }, "keep-hidden": { decision: "kept_hidden", action: "held.keep_hidden" },
 } as const;
 /**
- * A person's decision on a name or a line that our AI asked about, up or hidden. One that stays down leaves its words on the card, so it
- * can still be put back, until its writer picks a new one. They are told, unless it only stays up. `gone` is one that changed since, or
- * that the Owner has. Null when this is no such card.
+ * A person's decision on a name or a line that our AI asked about, up or hidden. One that stays down leaves its words and the reason on
+ * the card, for a second look, until its writer picks a new one. They are told, unless it only stays up. `gone` is one that changed
+ * since, or that the Owner has. Null when this is no such card.
  */
 export const decideLabel = (id: string, by: Decider, call: LabelCall, at: Date) => prisma().$transaction(async (tx): Promise<"done" | "own" | "gone" | null> => {
   const about = await tx.aiFlag.findUnique({ where: { id }, select: { kind: true, thingId: true } });
@@ -72,7 +72,7 @@ export const decideLabel = (id: string, by: Decider, call: LabelCall, at: Date) 
   const reason = call.do === "take-down" ? call.reason : call.do === "keep-hidden" ? REPORT_REASONS.find(one => one === card.reason) ?? "other" : null;
   if (call.do === "take-down") await clearLabel(tx, userId, kind);
   if (call.do === "put-back") await setLabel(tx, userId, kind, label.wrote);
-  await tx.aiFlag.update({ where: { id }, data: { kept: reason ? label.wrote : null } });
+  await tx.aiFlag.update({ where: { id }, data: { kept: reason ? label.wrote : null, ...reason && { reason } } });
   await appendRecord(tx, { actor: "person", ...press, at, action, room: "held", subjectKind: kind, subjectId: userId, ...reason && { detail: { reason } } });
   if (reason) await tell(tx, { userId, at, kind: "message_taken_down", reason });
   else if (onHidden) await tell(tx, { userId, at, kind: "post_back" });

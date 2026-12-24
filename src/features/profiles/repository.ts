@@ -547,12 +547,12 @@ export async function setLabel(tx: Prisma.TransactionClient, userId: string, kin
 /** Takes a name or a line off everywhere. A line is empty then, and a name is `Player` and four digits, as everyone has one. */
 export const clearLabel = (tx: Prisma.TransactionClient, userId: string, kind: "name" | "line") =>
   setLabel(tx, userId, kind, kind === "line" ? "" : pickProfileWords("en").standIn(1000 + crypto.getRandomValues(new Uint32Array(1))[0]! % 9000));
-/** Whether a person's name and their line are hidden, as they read it. One that the Owner has a case about reads as one that waits. */
+/** Whether a person's name and their line are hidden, as they read it. A case of the Owner's changes nothing: one that waited still does, and one that staff took down stays down. */
 async function labelsHid(userId: string, db: Prisma.TransactionClient): Promise<{ name: HidWords; line: HidWords }> {
   const hidden = await hiddenLabels(userId, db);
   const of = (kind: string) => {
     const mine = hidden.filter(label => label.kind === kind);
-    return !mine.length ? null : mine.some(({ decision }) => decision === null || decision === "locked") ? "waits" : "down";
+    return !mine.length ? null : mine.some(({ decidedById }) => decidedById) ? "down" : "waits";
   };
   return { name: of("name"), line: of("line") };
 }

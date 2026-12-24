@@ -525,6 +525,16 @@ for (const kind of ["name", "line"] as const) it(`hides a ${kind} that could har
   expect([await reads(), (await casesOf(by)).length]).toEqual([away, 2]);
 });
 
+it("leaves a name to the Owner alone when our AI finds harm in it after staff took it down, and staff's call stands after a wrong one", async () => {
+  const by = await person(), wrote = words(), about = { kind: "name", thingId: by }, owners = () => db.aiFlag.count({ where: { ...about, decision: "locked" } });
+  await editorRepository(by, db).update({ name: wrote }, undefined, { name: "fake" });
+  const card = await db.aiFlag.create({ data: { ...about, personId: by, reason: "scam", wouldHide: false, at: new Date() } });
+  const row = await locked(by, once(async () => { expect((await send(decide, rae, { id: card.id }, { do: "take-down", reason: "scam" })).status).toBe(204); }));
+  expect([await owners(), await copyOf(row), await told(by)]).toEqual([1, wrote, [["message_taken_down", "scam"]]]);
+  expect(await said(row.id, notHarm)).toEqual([200, { result: "down" }]);
+  expect([await owners(), (await editorRepository(by, db).read()).hid.name, (await db.aiFlag.findUniqueOrThrow({ where: { id: card.id } })).kept]).toEqual([0, "down", wrote]);
+});
+
 /** What the record says of locks, the first of them first. */
 const locks = () => db.staffRecord.findMany({ where: { action: "child_safety.lock" }, orderBy: { at: "asc" } });
 

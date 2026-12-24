@@ -466,11 +466,12 @@ export async function closeFlag(tx: Tx, { changedAt, ...about }: { kind: string;
 }
 /**
  * Turns round what staff said on the card of a post that was hidden at `hiddenAt`, in the transaction of the second look that shows
- * it again. So it counts as one where staff didn't agree with our AI, and the same words are left alone. The post is locked before this.
+ * it again. So it counts as one where staff didn't agree with our AI, and the same words are left alone. The words that the card of a
+ * name or a line kept are up again, so they go. The post is locked before this.
  */
 export async function undoFlag(tx: Tx, about: { kind: string; thingId: string }, hiddenAt: Date, decidedById: string, at: Date): Promise<void> {
   const { count } = await tx.aiFlag.updateMany({
-    where: { ...about, decision: { in: ["taken_down", "kept_hidden"] }, decidedAt: { gte: hiddenAt } }, data: { decision: "put_back", decidedAt: at, decidedById } });
+    where: { ...about, decision: { in: ["taken_down", "kept_hidden"] }, decidedAt: { gte: hiddenAt } }, data: { decision: "put_back", decidedAt: at, decidedById, kept: null } });
   if (count) await checkHides(tx, at);
 }
 

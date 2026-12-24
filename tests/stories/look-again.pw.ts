@@ -172,8 +172,11 @@ test("each answer says what it does to that one, and the way to look at it is ab
   const link = (await asks.nth(1).getByRole("link").first().boundingBox())!, go = (await asks.nth(1).locator("[data-go=change]").boundingBox())!;
   expect(link.y + link.height).toBeLessThanOrEqual(go.y);
   await open(page, "Staff", "Appeals about the rest");
-  expect(await Promise.all([0, 1, 2, 3].map(said))).toEqual([["Take the strike away", "Keep the strike"], ["Put it back up", "Keep it down"],
-    ["Let them put it back up", "Keep it down"], ["Let them put it back up", "Keep it down"]]);
+  expect(await Promise.all([0, 1, 2, 3, 4].map(said))).toEqual([["Take the strike away", "Keep the strike"], ["Put it back up", "Keep it down"],
+    ["Let them put it back up", "Keep it down"], ["Let them put it back up", "Keep it down"], ["Put it back up", "Keep it down"]]);
+  // A name shows the words it had, and why it came down.
+  await expect(asks.nth(4)).toContainText("Free Coins Here");
+  await expect(asks.nth(4)).toContainText("A name · Player 4821");
   // The card's own button says the same.
   await asks.nth(2).locator("[data-go=change]").click();
   await expect(page.getByRole("dialog")).toContainText("It was already off Ruken when we took it down, so it stays off until they put it back.");

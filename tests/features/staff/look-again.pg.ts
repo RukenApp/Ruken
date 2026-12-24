@@ -6,6 +6,8 @@ import { repository } from "../../../src/features/accounts/repository.ts";
 import { STRIKE_REASONS, type StrikeReason } from "../../../src/features/accounts/standing.ts";
 import { APPEAL_KINDS, type AppealKind } from "../../../src/features/actions/appeals.ts";
 import { lockWords } from "../../../src/features/childsafety/childsafety.ts";
+import { editorRepository } from "../../../src/features/profiles/repository.ts";
+import { endLock } from "../../../src/features/record/record.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
 import { firstPeriod } from "../../../src/features/staff/repository.ts";
 import type { AccountView, LookView, RecordView } from "../../../src/features/staff/staff.browser.ts";
@@ -136,6 +138,14 @@ async function thing(kind: AppealKind, by: Who = "theo"): Promise<Thing> {
         // The file went with the no, so nothing can show it. Its row stays, out of use, so a file that wasn't deleted stays private.
         undone: kind === "link" ? { state: "shown", why: null, decidedAt: expect.any(Date), decidedById: staffer("sam") } : { state: "refused", why: null, decidedAt: null, decidedById: null },
         reason: kind === "link" ? undefined : "pick_again" };
+    }
+    case "name": case "line": {
+      // What the page says now stands in for the words that the card keeps.
+      const { id } = await db.aiFlag.create({ data: { kind, thingId: owner, personId: owner, reason: "hateful", wouldHide: true, kept: "Free Coins", at, decision: "taken_down", decidedAt: at, decidedById: byId } });
+      return { about: { kind }, owner, subject: { kind, id: owner }, room: "held", still: [kind === "name" ? "Dana" : "", "Free Coins", "taken_down"], undone: ["Free Coins", null, "put_back"], back: async () => {
+        const { name, oneLine } = await db.makerPage.findUniqueOrThrow({ where: { userId: owner } }), { kept, decision } = await db.aiFlag.findUniqueOrThrow({ where: { id } });
+        return [kind === "name" ? name : oneLine, kept, decision];
+      } };
     }
     case "review": {
       const { id } = await db.playerReview.create({ data: { gameId: game.id, userId: owner, stars: 2, words: "Too slow for me.", playedSeconds: 900, ...dates, ...hidden } });
@@ -450,6 +460,19 @@ it.each(["review", "answer", "talk", "reply"] as const)("shows nobody a %s that 
   expect(await answer("sam", id)).toBe(200);
 });
 
+it.each(["name", "line"] as const)("shows nobody a %s that the Owner has a case about until they say it isn't harm, and its owner reads the same", async kind => {
+  const { about, owner, back, still } = await thing(kind), reads = async () => [await state(owner, about), (await inside(() => editorRepository(owner, db).read())).hid[kind]];
+  await ask(owner, about);
+  const { id } = await lastAsk(), at = new Date();
+  // As a lock leaves it, on top of the card that staff decided.
+  await db.aiFlag.create({ data: { kind, thingId: owner, personId: owner, reason: "other", wouldHide: false, kept: "Free Coins", at, decision: "locked", decidedAt: at } });
+  for (const who of ["ava", "sam", "theo"] as const) expect(await room(who), who).toEqual([]);
+  expect([await reads(), await answer("sam", id), await back()]).toEqual([["asked", "down"], 409, still] as never);
+  await db.$transaction(tx => endLock(tx, { kind, thingId: owner }));
+  expect([await room("sam"), await reads()]).toMatchObject([[{ id, kind, reason: "hateful", shown: "Free Coins" }], ["asked", "down"]]);
+  expect(await answer("sam", id)).toBe(200);
+});
+
 it("lets a post that is taken down a second time be asked about a second time", async () => {
   const { about, owner } = await thing("review");
   await ask(owner, about);
@@ -542,6 +565,9 @@ it("takes an ask off the list once there is nothing left to look at, and never c
     photo: ({ subject }) => db.mediaCheck.delete({ where: { id: subject.id } }),
     banner: ({ subject }) => db.mediaCheck.update({ where: { id: subject.id }, data: { why: null, decidedAt: null, decidedById: null } }),
     link: ({ subject }) => db.mediaCheck.delete({ where: { id: subject.id } }),
+    // They picked a new one.
+    name: ({ owner }) => editorRepository(owner, db).update({ name: "Moss" }),
+    line: ({ owner }) => editorRepository(owner, db).update({ oneLine: "I like moss" }),
     review: ({ subject }) => db.playerReview.delete({ where: { id: subject.id } }),
     answer: ({ subject }) => db.reviewAnswer.update({ where: { reviewId: subject.id }, data: { hiddenAt: null, hiddenReason: null, hiddenById: null } }),
     talk: ({ subject }) => db.talk.delete({ where: { id: subject.id } }),

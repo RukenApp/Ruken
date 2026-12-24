@@ -228,15 +228,19 @@ test("a name or a line our AI asks about has the calls it needs, and an address 
 });
 
 test("someone whose name or line is hidden reads that in their editor, and what they can do", async ({ page }) => {
-  const editor = "Profiles/PageEditor";
+  const editor = "Profiles/PageEditor", again = page.getByRole("button", { name: "Ask us to look again" });
+  await page.route(/\/api\/appeals\?/, (route) => route.fulfill({ json: { state: "open" } }));
   await open(page, "name and line hidden", PHONE, editor);
   await expect(page.getByRole("link", { name: "Name. Hidden until a person looks" })).toContainText("Hidden until a person looks");
   await expect(page.locator('[data-check="down"]')).toContainText("Taken down");
   await expect(page.locator("[data-check]")).toHaveCount(2);
   await open(page, "name hidden", PHONE, editor);
   await expect(page.locator('[data-check="waits"]')).toContainText("We hid your name until a person looks. You can pick a new one now.");
+  await expect(again).toHaveCount(0);
   await open(page, "line taken down", PHONE, editor);
   await expect(page.locator('[data-check="down"]')).toContainText("We took your line down. You can write a new one now.");
+  // A person decided this one, so another can look.
+  await expect(again).toBeVisible();
   await open(page, "name", PHONE, editor);
   await expect(page.locator("[data-check]")).toHaveCount(0);
 });

@@ -8,7 +8,7 @@ import { keepAppeal, LOOK_KINDS, ownOf, type AppealKind, type AppealState, type 
 import { calledByNobody } from "../../checks/checks.ts";
 import { wordsLocked } from "../../childsafety/childsafety.ts";
 import { gamesRepository, undoTakeDown } from "../../games/games.ts";
-import { undoRefusal, undoTakedown, WAITING } from "../../profiles/profiles.ts";
+import { setLabel, undoRefusal, undoTakedown, WAITING } from "../../profiles/profiles.ts";
 import { appendRecord, blot, tell, undoFlag, type Press } from "../../record/record.ts";
 import { undoHidden } from "../../reviews/reviews.ts";
 import { undoHiddenPost } from "../../talks/talks.ts";
@@ -51,6 +51,9 @@ export interface Decision {
 const POSTS = ["review", "answer", "talk", "reply"] as const;
 type PostKind = (typeof POSTS)[number];
 const isPost = (kind: LookKind): kind is PostKind => POSTS.some(one => one === kind);
+/** A person's name or their line, once staff took it down. What was decided is the card that keeps its words, until there is a new one. */
+const isLabel = (kind: LookKind): kind is "name" | "line" => kind === "name" || kind === "line";
+const TAKEN = ["taken_down", "kept_hidden"];
 /** A post can be taken down again after it came back, which is another decision. */
 const postDecision = (id: string, hiddenAt: Date) => id + "." + hiddenAt.getTime();
 const postIn = (subjectId: string) => subjectId.split(".")[0]!;
@@ -122,6 +125,12 @@ async function decisionOf(db: Tx, kind: LookKind, id: string, at: Date): Promise
     return { owner: row.userId, first: [row.hiddenById], at: row.hiddenAt, reason: row.hiddenReason ?? "other", note: null, maker: row.game.makerUserId,
       power: "reports", room: "reports", subject: { subjectKind: kind, subjectId: thing }, shown: row.words };
   }
+  if (isLabel(kind)) {
+    const row = await db.aiFlag.findFirst({ where: { id, kind, kept: { not: null }, decision: { in: TAKEN } }, select: { personId: true, kept: true, reason: true, decidedAt: true, decidedById: true } });
+    if (!row?.decidedById || !row.decidedAt) return null;
+    return { owner: row.personId, first: [row.decidedById], at: row.decidedAt, reason: row.reason, note: null, power: "reports", room: "held",
+      subject: { subjectKind: kind, subjectId: row.personId }, shown: row.kept };
+  }
   const row = await db.mediaCheck.findFirst({ where: { id, kind, state: "refused", decidedById: { not: null } }, select: { ownerId: true, key: true, why: true, decidedAt: true, decidedById: true } });
   if (!row?.decidedById || !row.decidedAt) return null;
   const link = kind === "link" ? await db.pageLink.findUnique({ where: { id: row.key }, select: { title: true, url: true } }) : null;
@@ -138,6 +147,7 @@ async function decisionAbout(userId: string, kind: AppealKind, thing: string | n
     if (kind === "strike") return { id: thing! };
     if (kind === "page") return db.pageTakedown.findFirst({ where: { pageUserId: userId, liftedAt: null }, select: { id: true } });
     if (kind === "link") return db.mediaCheck.findFirst({ where: { ownerId: userId, kind, key: thing! }, select: { id: true } });
+    if (isLabel(kind)) return db.aiFlag.findFirst({ where: { thingId: userId, kind, kept: { not: null }, decision: { in: TAKEN } }, select: { id: true } });
     if (isPost(kind)) {
       const post = await postOf(db, kind, thing!);
       return post?.hiddenAt && { id: postDecision(thing!, post.hiddenAt) };
@@ -179,9 +189,9 @@ type Reader = { id: string; owner: boolean };
 /** `postDecision` for a post `p`: it was hidden at the moment the ask names, and not again since. */
 const hiddenThen = Prisma.sql`floor(extract(epoch FROM p."hiddenAt") * 1000)::bigint::text = split_part(a."subjectId", '.', 2)`;
 /**
- * The asks of these kinds that wait and whose decision still stands. Asks about oneself are for the others. One about a post whose
- * words the Owner has a case about waits unseen until they say it isn't harm, as the card shows the words. Whoever asked reads
- * what they always do.
+ * The asks of these kinds that wait and whose decision still stands. Asks about oneself are for the others. One about a post, a name
+ * or a line that the Owner has a case about waits unseen until they say it isn't harm, as the card shows the words. Whoever asked
+ * reads what they always do.
  */
 const waitingSql = (kinds: readonly LookKind[], { id: viewer, owner }: Reader, at: Date) => Prisma.sql`
   FROM "Appeal" a JOIN "User" u ON u.id = a."userId" AND u.status = 'active'
@@ -195,6 +205,8 @@ const waitingSql = (kinds: readonly LookKind[], { id: viewer, owner }: Reader, a
       AND NOT EXISTS (SELECT 1 FROM "AccountHold" h WHERE h."strikeId" = s.id AND h."liftedAt" IS NULL AND (h.until IS NULL OR h.until > ${at})))
     WHEN a."subjectKind" = 'page' THEN EXISTS (SELECT 1 FROM "PageTakedown" t WHERE t.id = a."subjectId" AND t."liftedAt" IS NULL)
     WHEN a."subjectKind" IN ('photo', 'banner', 'link') THEN EXISTS (SELECT 1 FROM "MediaCheck" c WHERE c.id = a."subjectId" AND c.state = 'refused' AND c."decidedById" IS NOT NULL)
+    WHEN a."subjectKind" IN ('name', 'line') THEN EXISTS (SELECT 1 FROM "AiFlag" f WHERE f.id = a."subjectId" AND f.kept IS NOT NULL AND f.decision = ANY(${TAKEN}::text[])
+      AND NOT EXISTS (SELECT 1 FROM "AiFlag" l WHERE l.kind = f.kind AND l."thingId" = f."thingId" AND l.decision = 'locked'))
     WHEN a."subjectKind" = 'review' THEN EXISTS (SELECT 1 FROM "PlayerReview" p WHERE p.id = split_part(a."subjectId", '.', 1) AND ${hiddenThen})
     WHEN a."subjectKind" = 'answer' THEN EXISTS (SELECT 1 FROM "ReviewAnswer" p WHERE p."reviewId" = split_part(a."subjectId", '.', 1) AND ${hiddenThen})
     WHEN a."subjectKind" = 'talk' THEN EXISTS (SELECT 1 FROM "Talk" p WHERE p.id = split_part(a."subjectId", '.', 1) AND ${hiddenThen})
@@ -258,7 +270,7 @@ export const takeSecondLook = (userId: string) => createRateLimiter(prisma(), sy
 /** Holds the thing an ask is about, in the order the feature that owns it takes its own rows. The accounts come before it, with `stillOnStaff`. */
 async function lock(tx: Tx, kind: LookKind, userId: string, subjectId: string) {
   const id = postIn(subjectId);
-  if (kind === "page" || kind === "photo" || kind === "banner" || kind === "link") await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
+  if (kind === "page" || kind === "photo" || kind === "banner" || kind === "link" || isLabel(kind)) await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
   if (kind === "game") await tx.$queryRaw`SELECT id FROM "Game" WHERE id = (SELECT "gameId" FROM "GameReview" WHERE id = ${id}) FOR UPDATE`;
   if (kind === "review" || kind === "answer") await tx.$queryRaw`SELECT id FROM "PlayerReview" WHERE id = ${id} FOR UPDATE`;
   if (kind === "talk") await tx.$queryRaw`SELECT id FROM "Talk" WHERE id = ${id} FOR UPDATE`;
@@ -267,6 +279,10 @@ async function lock(tx: Tx, kind: LookKind, userId: string, subjectId: string) {
     await tx.$queryRaw`SELECT id FROM "TalkReply" WHERE id = ${id} FOR UPDATE`;
   }
 }
+
+/** Whether the Owner has a case about what an ask is about. Nobody answers it until they say that it isn't harm. */
+const isOwners = async (tx: Tx, kind: LookKind, userId: string, subjectId: string) => isPost(kind) ? wordsLocked({ kind, id: postIn(subjectId) }, tx)
+  : isLabel(kind) && await tx.aiFlag.count({ where: { kind, thingId: userId, decision: "locked" } }) > 0;
 
 type Undo = { by: string; at: Date; phoneKey: Uint8Array };
 /** Takes the first call back, the way the feature that owns the thing does. */
@@ -280,6 +296,9 @@ async function undo(tx: Tx, kind: LookKind, subjectId: string, decision: Decisio
     if (kind === "review" || kind === "answer") await undoHidden(tx, kind, id);
     else await undoHiddenPost(tx, kind === "talk" ? { talkId: id } : { replyId: id });
     await undoFlag(tx, { kind, thingId: id }, decision.at, by, at);
+  } else if (isLabel(kind)) {
+    await setLabel(tx, decision.owner, kind, decision.shown!);
+    await undoFlag(tx, { kind, thingId: decision.owner }, decision.at, by, at);
   } else await undoRefusal(tx, id, by, at);
 }
 
@@ -294,8 +313,7 @@ export const answerAppeal = (id: string, { staff, press }: { staff: Presser; pre
     // Deleting an account takes the account first and then what is on it, asks included. Both take turns there.
     if (!await stillOnStaff(tx, staff, ask.userId)) return "missing";
     await lock(tx, kind, ask.userId, ask.subjectId);
-    const at = now(), locked = isPost(kind) && await wordsLocked({ kind, id: postIn(ask.subjectId) }, tx);
-    const decision = locked ? null : await decisionOf(tx, kind, ask.subjectId, at);
+    const at = now(), decision = await isOwners(tx, kind, ask.userId, ask.subjectId) ? null : await decisionOf(tx, kind, ask.subjectId, at);
     // Someone who could never have answered it learns nothing from one that is over.
     if (!decision) return may(staff.job, staff.ticks, await powerOver(tx, kind, ask.subjectId)) ? "changed" : "missing";
     const seat = await lookSeat(staff, decision, tx);

@@ -130,12 +130,12 @@ describe.each(KINDS)("a new %s", kind => {
     expect([asked.length, await reads(kind, id), (await cards(id)).length]).toEqual([1, BAD, 1]);
   });
 
-  it.each<[string, string, LabelCall]>([["kept hidden", BAD, { do: "keep-hidden" }], ["taken down", UNSURE, { do: "take-down", reason: "scam" }]])("that is %s keeps its words until the next one", async (_, words, call) => {
+  it.each<[string, string, LabelCall, string]>([["kept hidden", BAD, { do: "keep-hidden" }, "scam"], ["taken down", UNSURE, { do: "take-down", reason: "hateful" }, "hateful"]])("that is %s keeps its words and why until the next one", async (_, words, call, reason) => {
     const { id, card } = await carded(kind, words);
     expect(await decide(card, call)).toBe("done");
-    expect([await reads(kind, id), await hid(kind, id), (await told(id)).at(-1)]).toEqual([kind === "name" ? STANDS_IN : "", "down", ["message_taken_down", "scam"]]);
-    expect(await cards(id)).toMatchObject([{ kept: words, decidedById: "rae" }]);
-    expect((await lines(id)).at(-1)).toEqual(["person", call.do === "take-down" ? "report.post.take_down" : "held.keep_hidden", "held", kind, { reason: "scam" }]);
+    expect([await reads(kind, id), await hid(kind, id), (await told(id)).at(-1)]).toEqual([kind === "name" ? STANDS_IN : "", "down", ["message_taken_down", reason]]);
+    expect(await cards(id)).toMatchObject([{ kept: words, reason, decidedById: "rae" }]);
+    expect((await lines(id)).at(-1)).toEqual(["person", call.do === "take-down" ? "report.post.take_down" : "held.keep_hidden", "held", kind, { reason }]);
     // It is decided, so nobody decides on it again.
     expect(await decide(card, { do: "put-back" })).toBe("gone");
     await save(kind, id, "Moss");
@@ -176,6 +176,18 @@ it("never hides an address, and closes its card once a person has looked or ther
   await sweep("[child 90] Meet me");
   await sweep();
   expect([await db.childSafetyCase.count({ where: { subjectId: id } }), (await pageOf(id)).handle, await told(id)]).toEqual([1, "moss", []]);
+});
+
+it("keeps the words of a hidden one for 90 days, and for as long as somebody waits for a second look at it", async () => {
+  const { id, card } = await carded("name", UNSURE);
+  expect(await decide(card, { do: "take-down", reason: "scam" })).toBe("done");
+  const ask = await db.appeal.create({ data: { userId: id, subjectKind: "name", subjectId: card, words: "It's my real name.", askedAt: now() } });
+  clock.advance(91 * 86_400_000);
+  await sweep();
+  expect(await cards(id)).toMatchObject([{ kept: UNSURE }]);
+  await db.appeal.update({ where: { id: ask.id }, data: { decision: "kept", decidedAt: now(), decidedById: "rae", why: "It sells something." } });
+  await sweep();
+  expect([await cards(id), await reads("name", id)]).toEqual([[], STANDS_IN]);
 });
 
 it("gives one person ten paid looks a day at these and the free checker for the rest, with no card about them", async () => {
