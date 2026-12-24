@@ -35,7 +35,7 @@
 </script>
 
 <Card open look="solid" title={about.held ? w.held : w.title} {busy} holdsWords={!!says.trim()} {onclose}>
-  <p>{about.title}</p>
+  <p class="about"><span>{about.title}</span>{#if about.amount}<strong>{about.amount}</strong>{/if}</p>
   <TextArea label={w.label} hint={w.line} placeholder={w.hint} most={QUESTION_LONGEST} disabled={busy} focusNow bind:value={says} oninput={() => outcome = ""} />
   {#snippet actions()}
     {#if problem}<FieldError text={problem} />{/if}
@@ -43,3 +43,8 @@
     {:else}<Button wide state={busy ? "busy" : "rest"} busyWord={w.sending} onclick={press}>{w.send}</Button>{/if}
   {/snippet}
 </Card>
+
+<style>
+  .about { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: var(--space-3); margin: 0; overflow-wrap: anywhere; }
+  .about strong { font-variant-numeric: tabular-nums; }
+</style>

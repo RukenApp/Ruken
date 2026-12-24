@@ -12,7 +12,7 @@ import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 const origin = "http://localhost:5173", crew = { ava: "owner", noor: "money", lena: "read_only" } as const;
 type Who = keyof typeof crew;
 const people = Object.keys(crew) as Who[], idOf = (who: string) => ("asks" + who).padEnd(24, "0"), [maker, leo] = [idOf("fern"), idOf("leo")];
-let database: TestDatabase, db: TestDatabase["prisma"], here: Record<Who, Awaited<ReturnType<typeof atWork>>>, statementId: string, noors: string;
+let database: TestDatabase, db: TestDatabase["prisma"], here: Record<Who, Awaited<ReturnType<typeof atWork>>>, statementId: string, noors: string, started = 0;
 beforeAll(async () => {
   database = await startTestDatabase();
   db = database.prisma;
@@ -22,19 +22,20 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(async () => { await database?.stop(); });
 beforeEach(async () => {
+  started = Date.now();
   await db.rateLimit.deleteMany();
   await db.statementQuestion.deleteMany();
   here = {} as typeof here;
   for (const who of people) here[who] = await atWork(db, idOf(who), crew[who]);
 });
 
-const event = (who: Who, params: object, body?: object) => ({
+const event = (who: Who, params: object, body?: object, production = false) => ({
   params, url: new URL(origin), request: new Request(origin, { method: body ? "PUT" : "GET", body: body && JSON.stringify(body), headers: { origin, "content-type": "application/json", "Idempotency-Key": crypto.randomUUID() } }),
-  locals: { root: { auth: { baseURL: origin, secret: "test", production: false } }, viewer: { userId: idOf(who), name: who }, staff: here[who] },
+  locals: { root: { auth: { baseURL: origin, secret: "test", production } }, viewer: { userId: idOf(who), name: who }, staff: here[who] },
 }) as never;
 const room = (who: Who) => asRequest(db, () => staffLoad(event(who, {}), "money_see", questionsRoom));
-async function press(who: Who, question: string, answer: string) {
-  const response = await asRequest(db, async () => PUT(event(who, { question }, { answer }))), raw = await response.text();
+async function press(who: Who, question: string, answer: string, production = false) {
+  const response = await asRequest(db, async () => PUT(event(who, { question }, { answer }, production))), raw = await response.text();
   return { status: response.status, said: raw ? JSON.parse(raw) as { says?: string; now?: QuestionsView } & Partial<QuestionsView> : null };
 }
 const asks = async (says: string, more: { userId?: string; statementId?: string; lineKey?: string; askedAt?: Date } = {}) =>
@@ -44,11 +45,11 @@ it("shows the longest wait first, with the line in words and the statement as it
   const late = await asks("Is this mine?", { userId: leo, lineKey: "person:1" }), first = await asks("Why so few?", { askedAt: new Date("2026-12-01T18:00:00Z") });
   const { rows, n, can, most } = await room("noor");
   expect([rows.map(({ id }) => id), n, can, most]).toEqual([[first, late], 2, true, 1000]);
-  expect(rows[0]).toEqual({ id: first, name: "Fern", month: "January 1911", about: "Bring a fan · 4 fans", says: "Why so few?", askedAt: "2026-12-01T18:00:00.000Z", held: null, own: false, statement: {
+  expect(rows[0]).toEqual({ id: first, name: "Fern", studio: null, month: "January 1911", about: "Bring a fan · 4 fans", says: "Why so few?", askedAt: "2026-12-01T18:00:00.000Z", held: null, own: false, statement: {
     studio: "Fern", total: { says: "Fern's money", cents: "$7.80" },
-    lines: [{ says: "Bring a fan · 4 fans", more: expect.any(String), cents: "$8.80" }, { says: "A fix to January 1911", more: "Counted twice", cents: "−$1.00" }],
+    lines: [{ says: "Bring a fan · 4 fans", more: expect.any(String), cents: "$8.80", asked: true }, { says: "A fix to January 1911", more: "Counted twice", cents: "−$1.00" }],
     people: [{ says: "Fern · 60%", cents: "$4.68" }, { says: "Leo · 40%", cents: "$3.12" }] } });
-  expect(rows[1]).toMatchObject({ name: "Leo", about: "Leo · 40%" });
+  expect(rows[1]).toMatchObject({ name: "Leo", studio: "Fern", about: "Leo · 40%", statement: { people: [{ says: "Fern · 60%" }, { says: "Leo · 40%", asked: true }] } });
   const { id: holdId } = await db.moneyHold.create({ data: { studioUserId: maker, period: "1911-01", cents: 300, says: "We are looking.", byId: idOf("noor"), at: new Date(), parts: { create: { userId: maker, cents: 300 } } } });
   await asks("Which plays?", { lineKey: "held:" + holdId, askedAt: new Date("2026-11-30T18:00:00Z") });
   expect((await room("noor")).rows[0]).toMatchObject({ about: "Held money", held: "$3.00 · We are looking." });
@@ -56,6 +57,33 @@ it("shows the longest wait first, with the line in words and the statement as it
   expect((await room("lena")).can).toBe(false);
   // Nobody ever paid here, so Money has no row for them.
   expect(await asRequest(db, questionsRow)).toBeNull();
+});
+
+it("says which of two lines with one name is asked about", async () => {
+  const [moss, pond] = await Promise.all(([["asksmossaa", "Moss Garden"], ["askspondaa", "Pond"]] as const).map(([publicId, name]) => db.game.create({
+    data: { publicId, slug: publicId, makerUserId: maker, name, oneLine: "A game about a thing.", playsOn: "phone_and_computer", repoFullName: "acme/" + publicId, ageRating: "age_12" }, select: { id: true } })));
+  const two = await aStatement(db, { maker, other: leo, period: "1911-02", games: [moss!.id, pond!.id] });
+  await asks("Why this much?", { statementId: two, lineKey: "fees:" + pond!.id });
+  const { rows: [row] } = await room("noor");
+  expect(row!.about).toBe("Tax and payment fees · Pond");
+  expect(row!.statement.lines.map(({ says, asked }) => [says, asked])).toEqual([["Extras sold · 1 sale · Moss Garden", undefined], ["Tax and payment fees · Moss Garden", undefined], ["Extras sold · 1 sale · Pond", undefined], ["Tax and payment fees · Pond", true],
+    ["Bring a fan · 4 fans", undefined], ["A fix to February 1911", undefined]]);
+});
+
+it("keeps the answer of one of two who press at once", async () => {
+  const id = await asks("Why so few?"), both = await Promise.all([press("noor", id, "Four fans paid."), press("ava", id, "Ask again later.")]);
+  expect(both.map(({ status }) => status).sort()).toEqual([200, 409]);
+  expect(both.find(({ status }) => status === 409)!.said!.says).toBe("Someone already answered this.");
+  const won = both[0]!.status === 200 ? { answer: "Four fans paid.", answeredById: idOf("noor") } : { answer: "Ask again later.", answeredById: idOf("ava") };
+  expect(await db.statementQuestion.findUnique({ where: { id } })).toMatchObject(won);
+  expect(await db.staffRecord.count({ where: { action: "question.answer", at: { gte: new Date(started) } } })).toBe(1);
+});
+
+it("isn't there in production, where nobody is paid yet", async () => {
+  const id = await asks("Why so few?");
+  await expect(asRequest(db, () => staffLoad(event("noor", {}, undefined, true), "money_see", questionsRoom))).rejects.toMatchObject({ status: 404 });
+  expect((await press("noor", id, "Four fans paid.", true)).status).toBe(404);
+  expect(await db.statementQuestion.findUnique({ where: { id } })).toMatchObject({ answer: null, answeredAt: null });
 });
 
 it("answers once, and the record has neither the question nor the answer", async () => {
@@ -67,7 +95,7 @@ it("answers once, and the record has neither the question nor the answer", async
   const again = await press("ava", id, "Another one.");
   expect([again.status, again.said!.says, again.said!.now!.n]).toEqual([409, "Someone already answered this.", 0]);
   expect((await press("ava", "a".repeat(24), "Hello.")).status).toBe(404);
-  const lines = await db.staffRecord.findMany({ where: { action: "question.answer" } });
+  const lines = await db.staffRecord.findMany({ where: { action: "question.answer", at: { gte: new Date(started) } } });
   expect(lines).toMatchObject([{ actorId: idOf("noor"), job: "money", room: "money", subjectKind: "account", subjectId: maker, why: null, detail: null, doneAlone: false }]);
   expect(JSON.stringify(lines)).not.toMatch(/so few|Four fans/);
 });

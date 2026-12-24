@@ -36,6 +36,8 @@ export interface WaitingQuestion {
   id: string; userId: string; name: string | null;
   line: string; says: string; askedAt: Date;
   whose: string[];
+  /** Whoever asks is the one whose statement it is. */
+  theirs: boolean;
   /** The hold it is about: why, in the words its people read, and all of it. */
   held: { says: string; cents: number } | null;
   statement: Pick<StatementPage, "month" | "studio" | "cents" | "lines"> & { people: { key: string; name: string | null; percent: number; cents: number }[] };

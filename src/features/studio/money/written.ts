@@ -40,6 +40,9 @@ export function lineWords({ key, sales = 0, seconds = 0, fans = 0, says, aboutPe
   }
 }
 
+/** A line with its game. Two games can each have a line of the same name, so whoever asks about one, answers or reads the answer sees which. */
+export const lineTitle = (line: StatementPage["lines"][number], words: MoneyWords, f: MoneyFormat) => [lineWords(line, words, f).title, line.game].filter(Boolean).join(" · ");
+
 /** The one card on top: what is in the way of someone's pay, and the word on the button that helps. Null when nothing is. */
 export function payCard({ pay, leastCents }: Pick<MoneyPage, "pay" | "leastCents">, { pay: w }: MoneyWords, { price, round, day }: MoneyFormat): { title: string; line: string; go?: string } | null {
   if (!pay) return null;
