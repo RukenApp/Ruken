@@ -1,6 +1,5 @@
-import { Temporal } from "@js-temporal/polyfill";
-import { chicagoDayOf } from "../../lib/clock.ts";
-import type { Day, Month } from "./calendar.ts";
+import type { Day, Month } from "./month-text.ts";
+export * from "./month-text.ts";
 import type { HoldReason } from "./holds.ts";
 import type { PayState } from "./pay-state.ts";
 import type { HeldAsk, LineQuestion } from "./questions.ts";
@@ -131,19 +130,6 @@ export function sharePool({ poolCents, payments, play, carriedCents, cameBackCen
     })).sort((a, b) => byText(a.gameId, b.gameId)),
     carryCents: poolCents > 0n ? shares.get(CARRY) ?? 0n : poolCents,
   };
-}
-
-/**
- * The maker a payment's fan part goes to, or null. Only the link a member's first membership ever started from counts, never
- * their own, and only for a payment less than `months` months after their first one, by Chicago days. `months` is the
- * `Rules.fanMonths` the payment keeps.
- */
-export function bringerOf(member: { userId: string; starts: readonly { startedAt: Date; broughtBy: string | null }[]; firstPaidAt: Date },
-  paidAt: Date, months: number): string | null {
-  const [first] = member.starts.toSorted((a, b) => a.startedAt.getTime() - b.startedAt.getTime());
-  if (!first?.broughtBy || first.broughtBy === member.userId) return null;
-  const ends = Temporal.PlainDate.from(chicagoDayOf(member.firstPaidAt.getTime())).add({ months }).toString();
-  return chicagoDayOf(paidAt.getTime()) < ends ? first.broughtBy : null;
 }
 
 /** One line of a studio's month. The lines a game made have its id. */

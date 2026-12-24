@@ -47,6 +47,22 @@ it("ignores both imports after revocation and keeps the frame off", async () => 
   expect(states).toEqual(["starting", "off"]);
 });
 
+it("revokes consent before the analytics module loads and drops queued events", async () => {
+  const load = mock(async () => ({ default: {} }) as never);
+  const states: string[] = [];
+  const tell = (service: string, state: string) => {
+    if (service === "analytics") states.push(state);
+  };
+  startTelemetry({ ...off, analytics: true }, { ...config, analyticsKey: "test" }, tell, undefined, load);
+  capture("Play tapped", "orbit");
+  startTelemetry(off, config, tell);
+  await import("../../../src/features/shell/analytics.ts");
+  await Promise.resolve();
+  expect(load).not.toHaveBeenCalled();
+  expect(states).toEqual(["starting", "off"]);
+  expect(sessionStorage.removeItem).toHaveBeenCalledWith("ph_key");
+});
+
 it("closes a running Sentry client on the same page and drops further reports", async () => {
   const close = mock(async () => true);
   const captureException = mock(() => "");
@@ -67,15 +83,20 @@ it("sends one view per game and each Play tap only with Shows what people like e
   events.playing("unanswered");
   events.play("unanswered");
   events.followed();
-  startTelemetry({ ...off, analytics: true }, { ...config, analyticsKey: "test" }, undefined, undefined,
-    async () => ({ default: client }) as never);
+  const ready = new Promise<void>((done, fail) => {
+    startTelemetry({ ...off, analytics: true }, { ...config, analyticsKey: "test" }, (service, state) => {
+      if (service !== "analytics") return;
+      if (state === "on") done();
+      if (state === "failed") fail(new Error("Analytics failed to start"));
+    }, undefined, async () => ({ default: client }) as never);
+  });
   events.playing("orbit");
   events.playing("tide");
   events.playing("orbit");
   events.play("orbit");
   events.play("orbit");
   events.followed();
-  await new Promise<void>((done) => queueMicrotask(done));
+  await ready;
   startTelemetry(off, config);
   events.playing("off");
   events.play("off");

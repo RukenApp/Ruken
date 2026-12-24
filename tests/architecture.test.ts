@@ -292,6 +292,37 @@ function inBrowser([changed, text]: Source = [""]) {
   return loaded;
 }
 
+it("the money browser barrel and studio money pages keep Temporal out of their first load", () => {
+  const barrel = "src/features/money/money.browser.ts";
+  const pages = ["src/routes/studio/money/+page.svelte", "src/routes/studio/money/statements/[statement=id]/+page.svelte"];
+  const cache = new Map<string, string[]>();
+  function strays(changed?: Source) {
+    const wrong: string[] = [];
+    reach([barrel, ...pages], (path, source) => {
+      let from = cache.get(path);
+      if (!from || source !== undefined) {
+        const text = source ?? readFileSync(path, "utf8");
+        const scripts = path.endsWith(".svelte") ? [...text.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]!) : [text];
+        from = scripts.flatMap(script => parse(path, script).statements.flatMap(node => {
+          if (!ts.isImportDeclaration(node) && !ts.isExportDeclaration(node)) return [];
+          if (ts.isImportDeclaration(node) ? node.importClause?.isTypeOnly : node.isTypeOnly) return [];
+          return node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier) ? [node.moduleSpecifier.text] : [];
+        }));
+        if (source === undefined) cache.set(path, from);
+      }
+      if (from.includes("@js-temporal/polyfill")) wrong.push(path);
+      return from;
+    }, changed);
+    return wrong;
+  }
+  expect(strays()).toEqual([]);
+  proves(strays, [
+    plus(barrel, 'export * from "./calendar.ts";'),
+    plus("src/features/money/questions.ts", 'import { addDays } from "./calendar.ts";'),
+    ...pages.map(path => plus(path, '<script>import { Temporal } from "@js-temporal/polyfill";</script>')),
+  ], [plus(barrel, 'export type { Day } from "./calendar.ts";')]);
+});
+
 it("zod, which reads what comes from outside, stays on the server", () => {
   const strays = (changed?: Source) => [...inBrowser(changed)].filter(([, from]) => from.some(name => /^zod(?:\/|$)/.test(name))).map(([path]) => path);
   expect(strays()).toEqual([]);

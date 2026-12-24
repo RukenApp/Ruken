@@ -1,4 +1,4 @@
-import { toMonth, type Month } from "./calendar.ts";
+import { toMonth, type Month } from "./month-text.ts";
 
 /** The rates of a month. Each is a promise to makers or members, so it is the owner's to change. */
 export interface Rules {

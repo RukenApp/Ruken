@@ -7,6 +7,7 @@ import type { reviewScore } from "./score.ts";
 export { default as ReviewShell } from "./ReviewShell.svelte";
 export { default as ReviewsTile } from "./ReviewsTile.svelte";
 export { default as ReviewsGlance } from "./ReviewsGlance.svelte";
+export const loadReviewsGlance = () => import("./ReviewsGlance.svelte").then(module => module.default);
 export { default as ReviewForm } from "./ReviewForm.svelte";
 export { default as ReviewList } from "./ReviewList.svelte";
 export type { ReviewInput };

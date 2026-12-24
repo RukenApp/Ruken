@@ -4,6 +4,7 @@ export const loadThemeEditor = () => import("./ThemeEditor.svelte").then(module 
 export * from "./ladders.ts";
 export { default as GamePageScreen } from "./GamePageScreen.svelte";
 export { default as GrownUpGate } from "./GrownUpGate.svelte";
+export const loadGrownUpGate = () => import("./GrownUpGate.svelte").then(module => module.default);
 export type { GamePage, GameScreen, Gate } from "./page.ts";
 export * from "./questions.ts";
 export * from "./fields.ts";
@@ -11,7 +12,6 @@ export * from "./codes.ts";
 export * from "./content.ts";
 export * from "./kinds.ts";
 export { rukenGameTiles } from "./ruken-games.ts";
-export * from "./release.ts";
 export * from "./held.ts";
 export * from "./live-send.ts";
 export * from "./test-play.ts";

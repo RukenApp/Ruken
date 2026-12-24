@@ -1,4 +1,5 @@
 import { addMonths, monthOf, monthOfDay, type Day, type Month } from "./calendar.ts";
+import { MOST_PEOPLE } from "./share-form.ts";
 
 // Who shares a studio's money, in whole percents that add up to 100, and who must say yes before that changes.
 
@@ -33,7 +34,7 @@ export function sharesFor(makerUserId: string, month: Month, splits: readonly Sp
   return [...percents].map(([userId, percent]) => ({ userId, percent })).sort(byPerson);
 }
 
-export const MOST_PEOPLE = 10;
+export { MOST_PEOPLE };
 
 /** One person a change touches: what they have, what they would have (0 when they lose it), and what they said. */
 export interface AskPart extends Share {

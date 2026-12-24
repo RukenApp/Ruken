@@ -1,6 +1,6 @@
 <script lang="ts">
   import { setContext } from "svelte";
-  import { ReviewsGlance, type Summary } from "../../../features/reviews/reviews.browser.ts";
+  import type { Summary } from "../../../features/reviews/reviews.browser.ts";
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickReviewWords } from "../../../lib/words/reviews/index.ts";
   import { goto, invalidateAll, preloadData } from "$app/navigation";
@@ -9,7 +9,6 @@
   import { PlayScreen, type MakeReporter, type PlayStore } from "../../../features/play/play.browser.ts";
   import { createReporter, saidYesToEvents } from "../../../features/kit/kit.browser.ts";
   import { readConsent } from "../../../features/shell/consent.ts";
-  import { GrownUpGate } from "../../../features/games/games.browser.ts";
   import type { pageOf } from "../../../features/store/store.browser.ts";
   import { WAIT_BUDGET_MS } from "../../../lib/machines/budget.ts";
   import Button from "../../../lib/ui/Button.svelte";
@@ -67,8 +66,16 @@
 </script>
 
 {#snippet glance(onback: () => void, onkeep: () => void)}
-  <ReviewsGlance {refresh} {onback} {onkeep}
-    onall={() => goto(resolve("/g/[slug]/reviews", { slug: data.slug! }), { state: { fromPlay: true } })} />
+  {#key tries}
+    {#await import("../../../features/reviews/reviews.browser.ts").then(m => m.loadReviewsGlance())}<Spinner />
+    {:then ReviewsGlance}
+      <ReviewsGlance {refresh} {onback} {onkeep}
+        onall={() => goto(resolve("/g/[slug]/reviews", { slug: data.slug! }), { state: { fromPlay: true } })} />
+    {:catch}
+      {@render again()}
+      <Button wide onclick={onback}>{words.common.back}</Button>
+    {/await}
+  {/key}
 {/snippet}
 {#snippet again()}
   <p role="alert">{words.buy.loadFailedLine}</p>
@@ -92,7 +99,12 @@
   {/key}
 {/snippet}
 {#if data.gate}
-  <GrownUpGate {...data.gate} onclose={back} onplay={() => invalidateAll()} />
+  {#key tries}
+    {#await import("../../../features/games/games.browser.ts").then(m => m.loadGrownUpGate())}<Spinner />
+    {:then GrownUpGate}
+      <GrownUpGate {...data.gate} onclose={back} onplay={() => invalidateAll()} />
+    {:catch}<Card open title={words.ageCheck.title} onclose={back}>{@render again()}</Card>{/await}
+  {/key}
 {:else if data.play}
   {#key data.play.session.id}<PlayScreen {...data.play} {reporter} playFrom={page.state.playFrom} onback={back} />{/key}
 {/if}
