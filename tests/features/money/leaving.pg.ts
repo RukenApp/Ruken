@@ -712,6 +712,21 @@ describe("the delete card", () => {
     expect([await card(held), await card(owes)]).toEqual([{ cents: null, way: "cant", sharers: true, late: true }, { cents: null, way: "cant", sharers: false, late: true }]);
   }, 60_000);
 
+  it("still says what to do first when one open month lost money and a later one brings more", async () => {
+    clock = new TestClock("2027-04-12T18:00:00Z");
+    const [none, some, only] = [await maker(), await maker(), await maker()];
+    await db.ledgerPeriod.createMany({ data: { period: "2027-03" }, skipDuplicates: true });
+    for (const { id, game } of [none, some, only]) {
+      await db.studioLine.create({ data: { makerUserId: id, period: "2027-03", kind: "dispute", refId: "lost-" + id, cents: -4000, gameId: game, at } });
+      await db.payoutWay.deleteMany({ where: { userId: id } });
+    }
+    await owe(some, 1000);
+    for (const { id, game } of [none, some]) await books.sale(game, id, "2027-04-02T12:00:00Z");
+    // Without a way to be paid it can't come, so the card says to add one. The last has only the loss, so there is nothing to add one for.
+    const first = { cents: null, way: "none", sharers: false, late: false };
+    expect([await card(none), await card(some), await card(only)]).toEqual([first, first, null]);
+  }, 60_000);
+
   it.each<[string, number, number, LastPay | null, number]>([
     ["nothing", 10_000, 0, { cents: 10_000, way: "bank", sharers: false, late: true }, 10_000],
     ["some of it", 10_000, 4000, { cents: null, way: "bank", sharers: false, late: true }, 6000],
