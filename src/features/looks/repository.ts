@@ -224,7 +224,7 @@ export async function isResting(now: Date) {
 
 /** The looks since this day began in Chicago that gave an answer, in full or by the free checker, and the posts that nothing looked at. */
 export async function looksToday(now: Date) {
-  const { from } = chicagoDay(now), looks = (purpose: string) => prisma().aiCall.count({ where: { purpose, at: { gte: from }, answer: { notIn: [...FAILED, ...SHUT] } } });
+  const { from } = chicagoDay(now), looks = (purpose: string) => otherSince(prisma(), purpose, { gte: from }, [...FAILED, ...SHUT]);
   const [paid, free, missed] = await Promise.all([looks(PAID), looks(FREE), prisma().aiLook.count({ where: { state: "gave_up", doneAt: { gte: from } } })]);
   return { paid, free, missed };
 }
@@ -242,7 +242,7 @@ async function tellOwner(tx: Tx, { at, answer }: FreeAiCall, aiCallId: string, p
   if (last && last > before(at, DAY)) return;
   if (paid) {
     const five = await lastPaid(tx, IN_A_ROW);
-    const goesOn = last && !await otherSince(tx, PAID, last, [...FAILED, ...SHUT]);
+    const goesOn = last && !await otherSince(tx, PAID, { gt: last }, [...FAILED, ...SHUT]);
     if (!useless(five) || !abouts(five).length || !failing(five) && !goesOn) return;
   }
   await appendRecord(tx, { actor: "ai", at, action, room: "ai", aiCallId, ...!paid && { detail: { why: answer! } } });
