@@ -14,6 +14,8 @@ export const achievements = {
   removed: "Deleted. What players can earn stays.",
   /** @param {string} code */
   sure: code => `Players who have it keep it. Nobody new can earn it, and you can't bring it back. Type its code (${code}) to go on:`,
+  missing: "Your game has no achievement with that code, so nothing was changed.",
+  notOut: "Nobody can earn this one yet, so nothing was changed. Use remove to delete it.",
   kept: "That wasn't its code, so nothing was changed.",
   /** @param {Said & { code: string, state: string, percent: number | null, change: Said | null }} award */
   row: award => `${award.code} · ${said(award)}` +

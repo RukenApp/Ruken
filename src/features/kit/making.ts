@@ -48,7 +48,7 @@ async function change(kept: AchievementStore, which: WhichAchievement, said: Par
   const { listed, draft } = await kept.achievementBy(which), was = listed ?? draft;
   if (!was) throw missing();
   if (listed?.retired) throw new GameError(w.wrong.retired, 409);
-  // Once one is sent, the game's own code may use its code. Until then it follows the name, unless the maker gave another.
+  // Once one is sent, the game's own code may use its code. Until then the one its name makes follows the name, typed or not. Any other stays.
   const unsent = draft && !listed && !draft.version;
   if (said.code && said.code !== was.code && !unsent) throw new GameError(w.wrong.codeSent, 409);
   const next = unsent && (said.code || (said.title && draft.code === codeFrom(draft.title)))

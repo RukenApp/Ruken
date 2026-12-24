@@ -1011,6 +1011,12 @@ it("makes an achievement from the terminal, and retires it only when its code is
     expect(await cli(1, "add", "coin-cave", "カエル")).toContain("Give it a code yourself, like frog-island.");
     expect(await cli(1, "change", "coin-cave", "coin-keeper", "--secret", "maybe")).toContain("Say yes or no.");
     expect(await cli(1, "send", "coin-cave", "coin-keeper")).toContain("npx ruken achievements");
+    expect(await cli(0, "change", "coin-cave", "coin-keeper", "--name", "Gold keeper"))
+      .toBe(`gold-keeper · Gold keeper · Not a secret · Not finished\n  ${how}\nIts code changed from coin-keeper to gold-keeper.\n`);
+    // A new one and a code that isn't there are refused at once, even with the code typed, and nothing says it can't be brought back.
+    typed = "gold-keeper\n";
+    expect(await cli(1, "retire", "coin-cave", "gold-keeper")).toBe("Nobody can earn this one yet, so nothing was changed. Use remove to delete it.\n");
+    expect(await cli(1, "retire", "coin-cave", "gold-keepr")).toBe("Your game has no achievement with that code, so nothing was changed.\n");
     // A person at Ruken accepts it, which the check does from a later unit.
     await db.prisma.achievementDraft.deleteMany({ where: { gameId } });
     await db.prisma.gameAchievement.create({ data: { gameId, code: "coin-keeper", title: "Coin keeper", description: how, position: 0 } });
@@ -1021,6 +1027,9 @@ it("makes an achievement from the terminal, and retires it only when its code is
     for (typed of ["", "yes\n"]) expect(await cli(1, "retire", "coin-cave", "coin-keeper")).toContain("nothing was changed");
     expect(await cli(0, "coin-cave")).toBe(out);
     typed = "coin-keeper\n";
+    expect(await cli(0, "retire", "coin-cave", "coin-keeper")).toBe(out.replace("Live", "Retired"));
+    // Once more asks nothing and changes nothing.
+    typed = "";
     expect(await cli(0, "retire", "coin-cave", "coin-keeper")).toBe(out.replace("Live", "Retired"));
   } finally { await server.stop(true); }
   for (const action of ["send", "put-back", undefined])
