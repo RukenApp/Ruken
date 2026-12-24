@@ -113,7 +113,9 @@ const SILENT = ["later", "mistake"];
 const FAILED = ["later", "refused", "unread", "mistake"], SHUT = ["key", "money"], IN_A_ROW = 5, REST_MS = 10 * 60_000;
 const after = (now: Date, ms: number) => new Date(now.getTime() + ms), before = (now: Date, ms: number) => after(now, -ms);
 /** The row as it was taken: not changed since, and not closed by another run. */
-const still = ({ kind, thingId, round }: { kind: string; thingId: string; round: number }) => ({ kind, thingId, round, state: "waiting" });
+const still = ({ kind, thingId, round, tries }: Row) => ({
+  kind, thingId, round, state: "waiting", ...kind === "fan_clip" && { tries },
+});
 
 /**
  * Takes the row that has waited longest, and never one that another run has. `lateMs` keeps to those that late. It is taken for two
@@ -344,9 +346,13 @@ export async function holdReturned({ kind, thingId, personId }: About, { looks }
  * said that they aren't harm on this very post, whatever it said in between and whatever is around them now. All else that an answer
  * says still counts then, and with none left the checker is asked again. On any other post the Owner's word only ends that answer.
  */
-export async function saidBefore({ kind, thingId }: Row, { print, plain, words }: Prints, now: Date): Promise<{ kept: Kept | null; notHarm: boolean; leftUp: boolean }> {
+export async function saidBefore({ kind, thingId, said, scores, aiCallId }: Row, { print, plain, words }: Prints, now: Date): Promise<{ kept: Kept | null; notHarm: boolean; leftUp: boolean }> {
   // A prior round, a flag about words or a different creator's answer cannot clear a fan clip.
-  if (kind === "fan_clip") return { kept: null, notHarm: false, leftUp: false };
+  if (kind === "fan_clip") {
+    // A stop between recording the paid answer and publishing it need not pay twice for this exact submission.
+    const kept = said === print && aiCallId && scores && "got" in scores && scores.got === "answers" ? { said, scores, aiCallId } : null;
+    return { kept, notHarm: false, leftUp: false };
+  }
   const db = prisma(), leftUp = await db.aiFlag.count({ where: { said: { in: [print, plain] }, decision: { in: ["left_up", "put_back"] } } }) > 0;
   const notHarm = ruled(await copiesOf({ kind, id: thingId }, endOf(words), db)) === "fine";
   const rows = await db.aiLook.findMany({ where: { said: print }, select: { kind: true, thingId: true, scores: true, aiCallId: true } });
@@ -714,13 +720,13 @@ export async function finish(row: Row, { files, looker }: Pick<AppRoot, "files" 
     } catch { captureException(new Error("Someone who may need help has no card yet")); }
     return handOn(row, heldOf(answer), files, now, answer.sent);
   }
+  if (kind === "fan_clip" && isOld(row, now)) return failFan(row, now);
   try {
     await prisma().$transaction(async tx => {
       if (kind === "fan_clip") {
         const post = await holdPost(tx, kind, thingId);
         const { count } = await tx.aiLook.updateMany({ where: still(row), data: { ...kept, state: "done", doneAt: now, leaseUntil: null } });
-        if (!count || !(await looksOn(looker, tx)).looks || isOld(row, now())) throw new Undone();
-        if (!post) return;
+        if (!count || !post || !(await looksOn(looker, tx)).looks) throw new Undone();
         if (post.user.id !== personId || post.changedAt.getTime() !== changedAt.getTime() || post.wrote !== wrote) throw new Undone();
         const [postId, round] = thingId.split(".") as [string, string];
         const where = { id: postId, state: "waiting" as const, clip: { round: Number(round) } };
@@ -748,11 +754,11 @@ export async function finish(row: Row, { files, looker }: Pick<AppRoot, "files" 
 }
 
 /** A late answer may still report harm. A normal answer can no longer take this round out of failed. */
-async function failFan(row: Pick<Row, "thingId" | "round">, now: Date) {
+async function failFan(row: Pick<Row, "thingId" | "round"> & Partial<Pick<Row, "tries">>, now: Date) {
   const { thingId, round } = row, [id, upload] = thingId.split(".") as [string, string];
   await prisma().$transaction(async tx => {
     await holdFan(tx, thingId);
-    const { count } = await tx.aiLook.updateMany({ where: { kind: "fan_clip", thingId, round, state: "waiting" },
+    const { count } = await tx.aiLook.updateMany({ where: { kind: "fan_clip", thingId, round, state: "waiting", ...row.tries !== undefined && { tries: row.tries } },
       data: { state: "gave_up", doneAt: now, leaseUntil: null } });
     if (!count) return;
     const post = await tx.creatorPost.findFirst({ where: { id, state: "waiting", clip: { round: Number(upload) } }, select: { creatorUserId: true } });

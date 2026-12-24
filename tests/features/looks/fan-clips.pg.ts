@@ -3,8 +3,9 @@ import { unpackStills } from "../../../src/features/childsafety/childsafety.brow
 import { clipIdOf, originalOf } from "../../../src/features/creators/creators.ts";
 import { factsKeyOf, lookFolderOf } from "../../../src/features/games/games.ts";
 import { lookAtClip, sweepLooks } from "../../../src/features/looks/looks.ts";
-import { closeOld, mayPayFor, read, type Row } from "../../../src/features/looks/repository.ts";
+import { claim, closeOld, mayPayFor, read, type Row } from "../../../src/features/looks/repository.ts";
 import { setAiLimit } from "../../../src/features/record/record.ts";
+import { systemClock } from "../../../src/lib/clock.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { createFakeLooker, type Look, type Looker } from "../../../src/lib/server/looker.ts";
 import { POST } from "../../../src/routes/jobs/look-clip/+server.ts";
@@ -83,6 +84,24 @@ async function waiting(says = "Look here", sound?: string, making = false) {
   return { id, key, folder, thingId, row: { ...row, round: 1, tries: 1, said: null, scores: null, aiCallId: null } satisfies Row };
 }
 
+it("records and looks at the encoder's round alone, and ignores a repeated alarm", async () => {
+  clock = new TestClock(systemClock.now());
+  await limit(25_000_000);
+  const other = await waiting("Good game", undefined, true), clip = await waiting("Good game", undefined, true);
+  const send = () => inside(async () => {
+    const request = new Request("http://ruken.internal/jobs/look-clip", {
+      method: "POST", headers: { authorization: "Bearer test", "content-type": "application/json" },
+      body: JSON.stringify({ post: clip.id, round: 1 }),
+    });
+    return (await POST({ request, locals: { root: { ...root(), jobs: { secret: "test" } } } } as never)).json();
+  });
+  expect(await send()).toEqual({ taken: 1 });
+  expect(await send()).toEqual({ taken: 0 });
+  expect(asked).toHaveLength(1);
+  expect((await post(clip.id)).state).toBe("shown");
+  expect((await post(other.id)).state).toBe("making");
+});
+
 it("recovers an encoded round when the alarm never reached the app", async () => {
   const clip = await waiting("Good game", undefined, true);
   expect(await db.aiLook.count()).toBe(0);
@@ -121,6 +140,7 @@ it.each([
 it("never clears a clip with unheard sound or missing stills", async () => {
   const unheard = await waiting("A goal", "[sound unread]"), missing = await waiting();
   await files.delete(missing.folder + "004.jpg");
+  await files.put(missing.folder + "016.jpg", bytes("extra"));
   await sweep();
   expect(await post(unheard.id)).toMatchObject({ state: "sent_back", why: "unsure" });
   expect(await post(missing.id)).toMatchObject({ state: "failed", clip: { failed: "ours" } });
@@ -174,6 +194,40 @@ it("retries a broken request on the hour and never substitutes the free checker 
   clock.advance({ hours: 25 });
   await sweep();
   expect((await post(refused.id)).state).toBe("failed");
+});
+
+it("cannot publish after another worker takes the expired lease", async () => {
+  const clip = await waiting();
+  let second: Row | null = null;
+  during = async () => {
+    clock.advance({ minutes: 3 });
+    second = await claim(now(), { clips: true, fans: true, only: clip.thingId });
+  };
+  await one(clip.thingId);
+  expect(second).toMatchObject({ tries: 2 });
+  expect((await post(clip.id)).state).toBe("waiting");
+  during = noWait;
+  clock.advance({ hours: 1 });
+  await sweep();
+  expect((await post(clip.id)).state).toBe("shown");
+  expect(asked).toHaveLength(2);
+});
+
+it("resumes a saved answer after the switch comes back, for this round alone", async () => {
+  const clip = await waiting();
+  const switchTo = (off: boolean) => db.staffSwitch.update({ where: { name: "ai_looks" }, data: { off } });
+  during = () => switchTo(true);
+  await one(clip.thingId);
+  expect((await post(clip.id)).state).toBe("waiting");
+  during = noWait;
+  await switchTo(false);
+  clock.advance({ hours: 1 });
+  await sweep();
+  expect((await post(clip.id)).state).toBe("shown");
+  expect(asked).toHaveLength(1);
+  const copy = await waiting();
+  await one(copy.thingId);
+  expect(asked).toHaveLength(2);
 });
 
 it("keeps a late warning for the owner even after the round timed out", async () => {
