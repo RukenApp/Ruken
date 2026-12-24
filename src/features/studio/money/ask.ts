@@ -22,7 +22,7 @@ export interface Said {
   ask?: ShareAskView;
 }
 
-/** Where these pages go back to: Money. */
+/** Money, where these pages go back to for whoever it opens for. */
 export const HOME = "/studio/money";
 /** Where someone signs in again, to come back to this page of theirs. */
 export const signInTo = (path: string) => "/sign-in?next=" + encodeURIComponent(path);

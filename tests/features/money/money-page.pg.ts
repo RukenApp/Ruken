@@ -5,7 +5,7 @@ import { addMonths, toMonth } from "../../../src/features/money/calendar.ts";
 import type { MoneyPage } from "../../../src/features/money/month.ts";
 import { inLedger, openMonth, postEntry } from "../../../src/features/money/store/ledger.ts";
 import { answerShares, askForShares } from "../../../src/features/money/store/shares.ts";
-import { moneyPage, moneyRow, nextPay, statementPage } from "../../../src/features/money/store/statements.ts";
+import { moneyOpens, moneyPage, moneyRow, nextPay, statementPage } from "../../../src/features/money/store/statements.ts";
 import { asRequest } from "../../support/books.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { TestClock } from "../../support/test-clock.ts";
@@ -32,7 +32,7 @@ async function page(code: string, at = EARLY): Promise<MoneyPage> {
   return seen;
 }
 const pay = async (code: string, at = EARLY) => (await page(code, at)).pay!;
-const row = (code: string, at = EARLY) => asRequest(db, () => moneyRow(moneyId(code), new TestClock(at)));
+const row = (code: string, at = EARLY) => asRequest(db, () => moneyRow(moneyId(code), true, new TestClock(at)));
 const next = (code: string) => asRequest(db, () => nextPay(moneyId(code), new TestClock(EARLY)));
 /** What a studio's page says of the pay of each who shares it, by their name. */
 const waitsIn = ({ shares, waits }: MoneyPage["studios"][number]) => Object.fromEntries(shares!.people.map(({ name }, at) => [name, waits[at]]));
@@ -174,12 +174,47 @@ it("gives the Studio's home one line, and none to someone Money doesn't open for
   expect([await row("lantern", "2026-10-20T18:00:00Z"), await row("lantern"), await row("pebble")])
     .toEqual([{ asked: false, soFar: { month: OCTOBER, cents: 6223 } }, { asked: false, soFar: { month: NOVEMBER, cents: 0 } }, { asked: true, soFar: null }]);
   await db.user.create({ data: { id: "money-nobody", name: "Nobody", email: "nobody@test.ruken.invalid" } });
-  const nobody = () => asRequest(db, () => Promise.all([moneyRow("money-nobody", new TestClock(EARLY)), moneyPage("money-nobody", GATES, new TestClock(EARLY))]));
+  const nobody = () => asRequest(db, () => Promise.all([moneyRow("money-nobody", true, new TestClock(EARLY)), moneyPage("money-nobody", GATES, new TestClock(EARLY))]));
   expect(await nobody()).toEqual([null, null]);
+  // So the pages about how they are paid lead back to the Studio.
+  expect(await asRequest(db, () => Promise.all(["money-nobody", moneyId("lantern"), moneyId("pebble")].map(id => moneyOpens(id, new TestClock(EARLY)))))).toEqual([false, true, true]);
+});
+
+it("reads no statement and no balance that V1 left while nobody can be paid", async () => {
+  const id = "money-old", other = "money-old-too", shares = { create: [{ userId: id, percent: 60 }, { userId: other, percent: 40 }] }, at = new Date("2026-10-20T18:00:00Z"), clock = new TestClock(EARLY);
+  for (const one of [id, other]) await db.user.create({ data: { id: one, name: "Private name", email: one + "@test.ruken.invalid", adultOn: new Date("2015-01-01") } });
+  await db.game.create({ data: { publicId: "oldbooksaa", slug: "oldbooksaa", makerUserId: id, name: "A game", oneLine: "A game about a thing.", playsOn: "phone_and_computer", repoFullName: "acme/old", ageRating: "age_12" } });
+  const { id: askId } = await db.shareAsk.create({ data: { studioUserId: id, state: "agreed", askedAt: at, endedAt: at, parts: { create: [{ userId: id, percent: 60, answer: "yes", answeredAt: at }, { userId: other, percent: 40, answer: "yes", answeredAt: at }] } } });
+  await db.splitVersion.create({ data: { studioUserId: id, fromPeriod: NOVEMBER, askId, at, shares } });
+  await asRequest(db, () => inLedger(async tx => postEntry(tx, { key: "fix:money-old", period: await openMonth(tx, NOVEMBER), kind: "correction", lines: [["platform:costs", 5000n], [`maker:${id}:payable`, -2500n], [`maker:${other}:payable`, -2500n]] })));
+  const seen = (on: boolean) => asRequest(db, () => moneyPage(id, { on, open: true }, clock)), line = (who: string, on: boolean) => asRequest(db, () => moneyRow(who, on, clock));
+  expect(await seen(true)).toMatchObject({ pay: { state: "no-way", cents: 2500 }, studios: [{ waits: [null, "no-way"] }] });
+  // V1's hash isn't one of ours, so nothing may even look at such a statement. It names someone who has nothing else here.
+  const reader = "money-old-reader";
+  await db.user.create({ data: { id: reader, name: "Private name", email: reader + "@test.ruken.invalid" } });
+  await db.statement.create({ data: { makerUserId: id, period: "2026-08", document: { people: [{ userId: reader }] }, totalsHash: "v1" } });
+  expect(await seen(false)).toMatchObject({ pay: { state: "off", cents: 0, last: null, held: [] }, studios: [{ statements: [], year: null, waits: [null, null], shares: { people: [{ percent: 60 }, { percent: 40 }] } }] });
+  expect([await line(reader, true), await line(reader, false)]).toEqual([{ asked: false, soFar: null }, null]);
+});
+
+it("stays open to someone whose share ended, until every month they shared is final", async () => {
+  // The acorn studio shared with nobody till now. This person shares October and November, and nothing from December on.
+  const id = "money-before", maker = moneyId("acorn"), clock = (at: string) => new TestClock(at);
+  await db.user.create({ data: { id, name: "Private name", email: id + "@test.ruken.invalid", adultOn: new Date("2015-01-01") } });
+  const split = async (fromPeriod: string, at: string, shares: { userId: string; percent: number }[]) => {
+    const when = new Date(at), { id: askId } = await db.shareAsk.create({ data: { studioUserId: maker, state: "agreed", askedAt: when, endedAt: when, parts: { create: shares.map(share => ({ ...share, answer: "yes" as const, answeredAt: when })) } } });
+    await db.splitVersion.create({ data: { studioUserId: maker, fromPeriod, askId, at: when, shares: { create: shares } } });
+  };
+  await split(OCTOBER, "2026-09-20T18:00:00Z", [{ userId: maker, percent: 50 }, { userId: id, percent: 50 }]);
+  await split(addMonths(NOVEMBER, 1), "2026-11-20T18:00:00Z", [{ userId: maker, percent: 100 }]);
+  const after = clock("2026-12-02T18:00:00Z"), seen = await asRequest(db, () => moneyPage(id, GATES, after));
+  expect(seen).toMatchObject({ asks: [], studios: [{ yours: false, statements: [], shares: null, waits: [] }], pay: { state: "nothing" } });
+  expect(seen!.studios[0]!.open.map(({ month }) => month)).not.toContain(addMonths(NOVEMBER, 1));
+  expect(await asRequest(db, () => Promise.all([moneyOpens(id, after), moneyRow(id, true, after)]))).toEqual([true, { asked: false, soFar: null }]);
 });
 
 it("lets in someone only an ask names, with no amount, until it is taken back", async () => {
-  const id = "money-asked", clock = new TestClock(EARLY), mine = () => asRequest(db, () => moneyPage(id, GATES, clock)), line = () => asRequest(db, () => moneyRow(id, clock));
+  const id = "money-asked", clock = new TestClock(EARLY), mine = () => asRequest(db, () => moneyPage(id, GATES, clock)), line = () => asRequest(db, () => moneyRow(id, true, clock));
   await db.user.create({ data: { id, name: "Private name", email: id + "@test.ruken.invalid", adultOn: new Date("2015-01-01"), makerPage: { create: { handle: id, name: "Asked", listed: true } } } });
   expect([await mine(), await line()]).toEqual([null, null]);
   const ask = await asRequest(db, () => askForShares(moneyId("lantern"), [{ handle: null, percent: 50 }, { handle: "test-money-wilhelmina", percent: 40 }, { handle: id, percent: 10 }], clock));

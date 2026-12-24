@@ -7,4 +7,4 @@
   let { data }: PageProps = $props();
 </script>
 <svelte:head><title>{pickMoneyWords(getWords().locale).ways.title}</title></svelte:head>
-<PayPage how={data.how} down={data.down} />
+<PayPage how={data.how} down={data.down} home={data.home} />

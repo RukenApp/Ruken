@@ -32,8 +32,8 @@ it("says a payday is already set from the 10th until it is over, and with which 
 it("calls no payday set for someone who is paid on the next one, and names no day while none is sure", () => {
   const ways = [bank("2026-11-20T12:00:00Z")], now = at("2026-12-12T12:00:00Z");
   expect(paidHow(ways, done, now, pay("2027-01-15", "bank"))).toMatchObject({ set: null, next: { day: "2027-01-15" } });
-  // A late statement or a pause moves nothing about the way that was fixed.
-  expect(paidHow(ways, done, now, null)).toMatchObject({ state: "ready", now: "bank", set: { day: "2026-12-15" }, next: null });
+  // Nothing is owed, a statement is late or payday is paused, so nobody can say that this day pays them.
+  expect(paidHow(ways, done, now, null)).toMatchObject({ state: "ready", now: "bank", set: null, next: null });
 });
 
 it("calls no payday set that would pay nothing", () => {
