@@ -38,6 +38,8 @@ export interface ShownRow extends StoreRow {
   kicker?: string;
   note?: string;
   action?: string;
+  /** What it costs, as the person's language writes it. */
+  price: string;
 }
 
 function shownRow(row: StoreRow, step: BuyStep, w: StoreWords, language: string): ShownRow {
@@ -47,7 +49,7 @@ function shownRow(row: StoreRow, step: BuyStep, w: StoreWords, language: string)
   const state = row.owned ? "owned" : row.paying ? "buy" : row.over ? "season-over" : step === "none" ? "price-only" : "buy";
   const actions = { owned: w.owned, "season-over": undefined, "price-only": price, buy: row.kind === "pass" ? w.buyPass(row.name, price) : w.buy(price) };
   return {
-    ...row, state, action: actions[state],
+    ...row, state, price, action: actions[state],
     kicker: row.kind === "pass" ? w.pass : undefined,
     note: row.over ? w.over : row.lastDay ? w.until(format.date(new Date(row.lastDay))) : undefined,
   };

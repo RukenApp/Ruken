@@ -33,7 +33,9 @@ for (const name of Object.keys(states))
 
 test("Extras sells what can be bought, and says what is theirs", async ({ page }) => {
   await open(page, "extras");
-  await expect(paused(page).locator(".act")).toHaveText(["Buy Moss Pass · $4.99", "Buy · $2.99", "You have this"]);
+  await expect(paused(page).locator(".act")).toHaveText(["Buy · $4.99", "Buy · $2.99", "You have this"]);
+  // The pass says only its price here, so a screen reader hears which one it is from its name.
+  await expect(button(page, "Buy · $4.99")).toHaveAccessibleDescription(/Moss Pass/);
   await open(page, "extras buying off");
   await expect(paused(page)).toContainText("Buying is off for a bit.");
   await expect(paused(page).locator(".act button")).toHaveCount(0);

@@ -55,6 +55,7 @@
   .strip .art { background: var(--pg-card); }
   :is(.big, .strip) .act { grid-column: 1; justify-self: stretch; }
   :is(.big, .strip) b { font: var(--pg-title-weight) var(--title-sm) / var(--line-tight) var(--pg-font); }
+  @media (max-width: 37.5rem) and (orientation: portrait) { :is(.big, .strip) .act :global(.button) { padding-inline: var(--space-3); } }
   @media (min-width: 37.5625rem), (orientation: landscape) {
     .card { grid-template: auto 1fr auto / minmax(0, 1fr); }
     .card .act { grid-column: 1; }
