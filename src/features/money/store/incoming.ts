@@ -129,14 +129,14 @@ interface Payment {
 /** Posts every sale and every membership payment that isn't in the books yet. One whose fee the provider doesn't know waits: it is never guessed. */
 export async function postPayments(day: MoneyDay): Promise<Counted> {
   await notOlder();
-  const payments = await prisma().$queryRaw<Payment[]>`SELECT * FROM (
+  const payments = await prisma().$queryRaw<Payment[]>(Prisma.sql`SELECT * FROM (
     SELECT 'extra' AS "kind", p."id", p."providerPaymentId" AS "paymentId", p."priceCents" AS "cents", p."boughtAt" AS "at",
       p."gameId", p."makerUserId", NULL::timestamptz AS "starts", NULL::timestamptz AS "ends"
     FROM "ExtraPurchase" p WHERE NOT EXISTS (SELECT 1 FROM "MoneyIn" m WHERE m."kind" = 'extra' AND m."sourceId" = p."id")
     UNION ALL
     SELECT 'membership', c."id", c."providerPaymentId", c."cents", c."paidAt", NULL, NULL, c."periodStart", c."periodEnd"
     FROM "MembershipCharge" c WHERE NOT EXISTS (SELECT 1 FROM "MoneyIn" m WHERE m."kind" = 'membership' AND m."sourceId" = c."id")
-    ) due ${shuffledBy(day)}`;
+    ) due ${shuffledBy(day)}`);
   return countEach(day, payments, async payment => {
     const costs = await day.takings.costs({ id: payment.paymentId, cents: payment.cents });
     return "wait" in costs ? "waits" : inLedger(tx => postPayment(tx, payment, costs));
@@ -178,9 +178,9 @@ interface Refund {
 
 /** Posts every membership payment that went back. It waits for its payment, and for what giving it back cost. */
 export async function postRefunds(day: MoneyDay): Promise<Counted> {
-  const refunds = await prisma().$queryRaw<Refund[]>`
+  const refunds = await prisma().$queryRaw<Refund[]>(Prisma.sql`
     SELECT due."id", due."chargeId", due."cents", due."at" FROM "MembershipRefund" due
-    WHERE NOT EXISTS (SELECT 1 FROM "JournalEntry" e WHERE e."idempotencyKey" = 'refund:' || due."id") ${shuffledBy(day)}`;
+    WHERE NOT EXISTS (SELECT 1 FROM "JournalEntry" e WHERE e."idempotencyKey" = 'refund:' || due."id") ${shuffledBy(day)}`);
   return countEach(day, refunds, async refund => {
     const paid = await prisma().moneyIn.findUnique({ where: { kind_sourceId: { kind: "membership", sourceId: refund.chargeId } } });
     if (!paid) return "waits";
