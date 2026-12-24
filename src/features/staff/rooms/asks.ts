@@ -7,7 +7,7 @@ import { finishRefund, refundsOf, startRefund } from "../../membership/membershi
 import { namesOf, type Detail, type NewLine } from "../../record/record.ts";
 import { may, type Power } from "../jobs.ts";
 import { aloneWith, changeLimit, memberThere, openAsks, turn, type Ask, type AskTx } from "../repository.ts";
-import type { AskKind, AskSeat, BanAsk, LimitAsk, RefundAsk, SwitchAsk, Waiting } from "./asks.browser.ts";
+import { SECOND_YES, type AskKind, type AskSeat, type BanAsk, type LimitAsk, type RefundAsk, type SwitchAsk, type Waiting } from "./asks.browser.ts";
 import { REFUND_REASONS, type RefundReason } from "./refunds.browser.ts";
 import type { Access } from "./shell.ts";
 
@@ -36,6 +36,12 @@ function stop(refusal: keyof typeof STOPS | null) {
   if (refusal) throw new GameError(STOPS[refusal], 409);
 }
 
+/** A switch that comes back on with a second yes. */
+const backOn = (name: SwitchAsk["kind"]): Kind => ({ ask: "set_up", yes: "set_up", room: "set_up", did: "switch.on",
+  run: async (tx, { why }, at, _root, by) => {
+    if (!await turn(tx, name, by, { off: false, why, at })) throw new GameError(shell.fresh, 409);
+  } });
+
 /** Every kind of ask. A new one is a line here, its words, and a press that calls `makeAsk`. */
 export const KINDS: Record<AskKind, Kind> = {
   ban: { ask: "ban_ask", yes: "ban_yes", room: "safety", did: "account.ban", detail: ask => ({ reason: strikeReason(ask) }), lock: lockComputers,
@@ -53,10 +59,7 @@ export const KINDS: Record<AskKind, Kind> = {
     run: async (tx, { payload }, at, _root, by) => {
       if (!await changeLimit(tx, by, { cents: Number(payload.cents), was: Number(payload.was), at })) throw new GameError(ai.limit.moved, 409);
     } },
-  sign_ups: { ask: "set_up", yes: "set_up", room: "set_up", did: "switch.on",
-    run: async (tx, { why }, at, _root, by) => {
-      if (!await turn(tx, "sign_ups", by, { off: false, why, at })) throw new GameError(shell.fresh, 409);
-    } },
+  sign_ups: backOn("sign_ups"), buying: backOn("buying"),
 };
 export const kindOf = (kind: string) => Object.hasOwn(KINDS, kind) ? kind as AskKind : null;
 
@@ -92,4 +95,5 @@ export const banAsks = (who: Who, about?: string) => waiting(who, "ban", about, 
 export const refundAsks = (who: Who, about?: string) =>
   waiting(who, "refund", about, (row, ask): RefundAsk => ({ ...row, kind: "refund", reason: refundReason(ask), cents: Number(ask.payload.cents) }));
 export const limitAsks = (who: Who) => waiting(who, "ai_limit", undefined, (row, { payload }): LimitAsk => ({ ...row, kind: "ai_limit", cents: Number(payload.cents) }));
-export const signUpAsks = (who: Who) => waiting(who, "sign_ups", undefined, (row): SwitchAsk => ({ ...row, kind: "sign_ups" }));
+export const switchAsks = async (who: Who) =>
+  (await Promise.all(SECOND_YES.map(kind => waiting(who, kind, undefined, (row): SwitchAsk => ({ ...row, kind }))))).flat();

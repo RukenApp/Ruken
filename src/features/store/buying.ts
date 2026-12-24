@@ -7,7 +7,7 @@ import { keepPaymentEvent, takePaymentEvent } from "../membership/membership.ts"
 import type { Bought, BuyAsk, PaidEvent, StorePayments } from "./ports.ts";
 import {
   addSale, buyLimiter, checkoutOf, checkoutOfSession, closeCheckout, dropCheckout, holdBuyer, holdMaker, holdPayer, inOneGo, openCheckout, owns,
-  reopenCheckout, saleBefore, saveSession, shelfWith, startCheckout, startedCheckout, type Shelf,
+  reopenCheckout, saleBefore, saveSession, shelfWith, startCheckout, startedCheckout, type Paused, type Shelf,
 } from "./repository.ts";
 import type { Extra } from "./rows.ts";
 import { buyStep, onSale } from "./shop.ts";
@@ -24,8 +24,7 @@ export function readBuy({ method, token, version, ...rest }: Record<string, unkn
 
 interface Buying {
   payments: StorePayments;
-  /** Ruken has buying turned off. */
-  paused: boolean;
+  paused: Paused;
   clock?: Clock;
   timers?: Timers;
 }
@@ -51,7 +50,7 @@ function today(shelf: Shelf | null, extraId: string, viewer: Viewer, now: Date) 
  */
 export async function buy(viewer: Viewer, extraId: string, ask: BuyAsk, { payments, paused, clock = systemClock, timers = realClock }: Buying): Promise<Answer> {
   if (payments.name === "off") return 404;
-  if (paused) return { result: { state: "paused" } satisfies Bought };
+  if (await paused()) return { result: { state: "paused" } satisfies Bought };
   const { userId } = viewer, provider = payments.name, now = () => new Date(clock.epochMs());
   const limit = await buyLimiter().hit("api:buy:" + userId, LIMIT);
   if (!limit.allowed) return { limited: limit.retryAfterSeconds };
@@ -87,6 +86,8 @@ export async function buy(viewer: Viewer, extraId: string, ask: BuyAsk, { paymen
       if (!await holdBuyer(tx, userId)) return say("sign-in");
       if (await owns(tx, userId, extraId)) return say("yours");
       const checkout = await checkoutOf(tx, id);
+      // Buying may have been turned off meanwhile. Then nothing starts, and a payment that did start waits.
+      if (await paused(tx)) return checkout?.state === "paying" ? { say: unsure(checkout) } : say("paused");
       if (checkout?.state === "paying") return { go: checkout };
       // Nothing is being taken, so it starts only if this person could still buy it at the price on the card.
       const extra = today(await shelfWith(tx, extraId, userId), extraId, viewer, now());

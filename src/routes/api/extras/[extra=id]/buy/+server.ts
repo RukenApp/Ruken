@@ -1,6 +1,7 @@
 import type { RequestHandler } from "./$types";
 import { empty, fieldsOf, respond } from "../../../../../features/actions/actions.ts";
-import { buy, readBuy, storePaymentsOf } from "../../../../../features/store/store.ts";
+import { buy, readBuy } from "../../../../../features/store/store.ts";
+import { buyingOf } from "../../../buying.server.ts";
 
 const noStore = { "cache-control": "private, no-store" };
 
@@ -12,13 +13,12 @@ export const POST: RequestHandler = async ({ request, url, locals, params }) => 
 };
 
 async function answer(request: Request, { root, viewer }: App.Locals, extra: string) {
-  const payments = storePaymentsOf(root);
+  const buying = buyingOf(root);
   // While buying isn't open, this is like any other address that doesn't exist.
-  if (payments.name === "off") return empty(404);
+  if (buying.payments.name === "off") return empty(404);
   if (!viewer) return empty(401);
   const fields = await fieldsOf(request);
   if (fields instanceof Response) return fields;
   const ask = readBuy(fields);
-  // Ruken's own switch for buying comes with Unit O.
-  return ask ? respond(await buy(viewer, extra, ask, { payments, paused: false })) : empty(400);
+  return ask ? respond(await buy(viewer, extra, ask, buying)) : empty(400);
 }

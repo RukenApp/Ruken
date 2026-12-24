@@ -6,6 +6,8 @@ import type { PlayGame } from "../play/play.ts";
 import type { Extra } from "./rows.ts";
 
 type Tx = Prisma.TransactionClient;
+/** Whether Ruken has buying turned off now. With a transaction, it is read in there. */
+export type Paused = (tx?: Tx) => Promise<boolean>;
 
 /** A game with every extra a person at Ruken accepted for it. `owned`, `paying` and `pressed` are about the one person asking. */
 export interface Shelf extends PlayGame {

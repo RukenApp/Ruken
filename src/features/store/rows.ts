@@ -43,7 +43,7 @@ export interface ShownRow extends StoreRow {
 function shownRow(row: StoreRow, step: BuyStep, w: StoreWords, language: string): ShownRow {
   // The last day is a day already, so no time zone may move it.
   const format = makeFormat({ language, timeZone: "UTC" }), price = format.price((row.paying ?? row).priceCents, "USD");
-  // A payment that was started can be finished, whatever has changed since.
+  // A payment that was started can be finished, whatever has changed since. While buying is off its card says that it isn't known.
   const state = row.owned ? "owned" : row.paying ? "buy" : row.over ? "season-over" : step === "none" ? "price-only" : "buy";
   const actions = { owned: w.owned, "season-over": undefined, "price-only": price, buy: row.kind === "pass" ? w.buyPass(row.name, price) : w.buy(price) };
   return {
