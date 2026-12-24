@@ -18,7 +18,8 @@ async function discovery(viewerId: string | null, ids: string[]) {
 
 const memberRule = { max: 30, windowMs: 60_000 };
 
-export function feedRepository(clock: Clock = systemClock): FeedRepository & {
+/** `pulse` says whether a game may show how many play it. While it may not, no read names the table of the makers' switches, so the feed works without it. */
+export function feedRepository(clock: Clock = systemClock, pulse: () => boolean = () => false): FeedRepository & {
   discovery: typeof discovery;
   members: (viewerId: string, wanted: string, address: string, omit: string[], muted: string[]) => Promise<Candidate[] | null>;
 } {
@@ -28,7 +29,8 @@ export function feedRepository(clock: Clock = systemClock): FeedRepository & {
     const now = new Date(clock.epochMs());
     const wanted = slugs && [...slugs];
     type Row = Omit<ListedGame, "clips"> & { clips: (EncodedClip & { shape: "upright" | "wide" })[] | null };
-    const rows = await db.$queryRaw<Row[]>`
+    const shows = pulse() ? Prisma.sql`EXISTS (SELECT FROM "GamePulse" n WHERE n."gameId" = g.id)` : Prisma.sql`false`;
+    const rows = await db.$queryRaw<Row[]>(Prisma.sql`
       SELECT g.id, g."publicId", g.slug, g.name, g."oneLine", g."makerUserId", g."ageRating"::text,
         COALESCE((
           SELECT MIN(COALESCE(d."wentOutAt", r."decidedAt"))
@@ -39,6 +41,7 @@ export function feedRepository(clock: Clock = systemClock): FeedRepository & {
               SELECT 1 FROM "DecisionOutcome" o WHERE o."reviewId" = r.id AND o.result = 'applied'
             ))
         ), p."createdAt") AT TIME ZONE 'UTC' AS "liveSince",
+        ${shows} AS pulse,
         (SELECT jsonb_agg(jsonb_build_object('id', c.id, 'key', c.key, 'shape', c.shape, 'ladder', c.ladder)
                           ORDER BY c.position, c.id)
          FROM "GameClip" c WHERE c."gameId" = g.id AND c."encodedAt" IS NOT NULL
@@ -48,7 +51,7 @@ export function feedRepository(clock: Clock = systemClock): FeedRepository & {
         AND CASE WHEN ${soon} THEN g."releasedAt" > ${now}
                  ELSE (g."releasedAt" IS NULL OR g."releasedAt" <= ${now}) END
         AND (${wanted}::text[] IS NULL OR g.slug = ANY(${wanted}::text[]))
-      ORDER BY g.id`;
+      ORDER BY g.id`);
     return rows.map(({ clips, ...game }) => {
       const byShape: ListedGame["clips"] = { upright: [], wide: [] };
       for (const { shape, ...clip } of clips ?? []) byShape[shape].push(clip);

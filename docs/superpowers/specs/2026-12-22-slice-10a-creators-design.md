@@ -17,7 +17,7 @@ Roadmap "Slice 10a: Creators" in `docs/superpowers/plan.md` (lines 205–217; qu
 
 The slice has five parts. **Fan clips**: a member uploads a clip, our AI looks at it, and then others see it. **Streams**: a creator links Twitch or Kick, and Ruken shows that they are live while they play a Ruken game. **Where they show**: the feed, the game page, a profile, and one address for each. **Creator pay**: a maker may give part of what their games make to the creators who bring new players, on Slice 10's ledger and payouts. **The pulse**: how many people are playing a game now, when its maker wants it shown.
 
-**What opens in production when this merges: the pulse, and nothing else.** Its screens merge only after the owner has seen their picture and words. Fan clips, streams, the record of who brought a player, and creator pay each sit behind a gate that is shut there. The addresses answer `404`, no button leads to them, and no row is written. Each gate opens by the owner's word, in a small PR of its own (section 2). Fan clips have the longest list, because children may be in them.
+**Nothing opens in production when this merges.** The pulse has a gate of its own, `PULSE_SINCE`, and opens first, once the owner has seen its picture and its words, in the feed and on the maker's card. Fan clips, streams, the record of who brought a player, and creator pay each sit behind a gate that is shut there. The addresses answer `404`, no button leads to them, and no row is written. Each gate opens by the owner's word, in a small PR of its own (section 2). Fan clips have the longest list, because children may be in them.
 
 **No money moves anywhere in this slice.** It adds no way to pay anyone. Creator pay is lines on Slice 10's ledger, paid by Slice 10's payday, whose provider is `off` in production and a fake elsewhere.
 
@@ -219,7 +219,7 @@ One file, `src/features/creators/gates.ts`, holds six values in the shape Slice 
 | `/studio/creator/earned…` and its file; `/studio/money/creators…`; `/api/money/creators…`, its questions among them; `/api/v1/money/creators` | `pool` |
 | `/jobs/creators` | `uploads`, `streams` or `brings`: it sweeps what each of them keeps |
 | `/play/<game>` | always, as today. The post's id in it is read, and who came is written, only while `brings` is; its on-air call is made only while `streams` is |
-| `PUT /api/make/[game]/playing-now` and the terminal's `set playing-now` | always |
+| `PUT /api/make/[game]/playing-now` and the terminal's `set playing-now`; the pulse on every page | `PULSE_SINCE` in `src/features/play/playing-now.ts` is a day that has come |
 | `/studio/creator/streams/fake/…` | never in production |
 | What this slice adds to pages that exist: `/feed`, `/g/…`, `/@…`, `/me`, `/inbox`, `/make/inbox`, `/make/<game>`, `/studio/money`, `/@…/money`, `/staff` with its nav and counts, Held money, Payday and the questions room | the page answers as before and leaves the part out while its gate is shut |
 | `/help/…`, `/sitemap.xml`, the terminal's other commands and their MCP twins | nothing of this slice is there until the PR that opens the gate brings it |
@@ -231,7 +231,7 @@ One file, `src/features/creators/gates.ts`, holds six values in the shape Slice 
 - **Shut means shut on the server.** Every address and command above answers `404` before it reads a body, asks a query or takes a limit, and no job touches a row. The one exception: with one of `uploads` and `streams` open, an address both use reads the post's kind first.
 - **Opening order.** `streams` and `uploads` don't need each other. `brings` can open before `pool`, but then it keeps something nothing uses, so it shouldn't. `pool` never opens before `brings`.
 - **Outside production, only the repository's own sample clips can be sent**: `tests/support/maker-clip.mp4`, 16 seconds, and the two of 3 seconds in `src/stories/clips/`, known by size and SHA-256 in `samples.ts`. A preview's address and its test sign-ins are public, and its encoder keeps a file as it came, so any other rule would let anyone put anything there. Another file is refused before it is stored: `Only Ruken's sample clips can be sent here.` (proposed, never seen in production). A test works the numbers out again from the files, and reads that they hold no place or time.
-- **The pulse has no gate.** It keeps one new thing, a maker's switch, and shows a number that names nobody (section 6).
+- **The pulse's gate is its own**, `PULSE_SINCE`, in `play` and not in `gates.ts`, as it isn't of `creators`. It is null until the owner has seen the picture and the words of B2 and said yes. While it is shut the switch is a `404` in production, nothing is counted and no page is given a number. The terminal's `set playing-now` ships in the PR that opens it.
 - **What a gate's own PR brings**, so nothing in public speaks of a shut door:
 
 | The PR that opens | Its value, the approved words and the dates, and |
@@ -673,20 +673,26 @@ Twitch and Kick let 13 to 17 stream with a parent. Ruken's rule is that nobody s
 
 `#live`'s `In the feed` card, on `/make/<game>`: **`Fan clips and streams`**, one switch for both, as drawn. Off asks once (`#fanq`), then hides at once every clip and stream of that game; `Off. The 12 clips are hidden and streams don't show. Turn it on and they show again.` Clips that wait for a look stay there and pass into hiding. Creators are told once a day at most, in one row for each game. **`Playing now`** is the second switch, off at first.
 
-The game's maker can press either, and the last press wins. Each switch is one row or none, `FanClipsOff` and `GamePulse`, and says nothing of who pressed.
+The game's maker can press either, and the last press wins. Each switch is one row or none, `FanClipsOff` and `GamePulse`, and says nothing of who pressed. When a maker leaves and a live game passes to Ruken, its `GamePulse` row is deleted in the same transaction, as nobody could turn it off after them.
 
 ## 6. Playing now
 
 In `src/features/play/`, which has the beats: `playing-now.ts` and its query in `repository.ts`.
 
-- **The number**: different people with an attentive beat in the 3 minutes that end 10 seconds before the last five-minute mark on the clock (12:00, 12:05 and so on), in this game. The 10 seconds are for a beat that was on its way at the mark: it can't change an answer already given. Staff, the game's own maker and testers don't count (`PlayBasis`). Everyone who plays is signed in today; once Ruken's own games are played with no account, those plays have no person and don't count here until somebody decides how.
+- **The number**: different people with an attentive beat in the 3 minutes that end 10 seconds before the last five-minute mark on the clock (12:00, 12:05 and so on), in this game. The 10 seconds are for a beat that was on its way at the mark: it can't change an answer already given. Staff, the game's own maker and testers don't count (`PlayBasis`). A tester's play of a free game is saved as `free_game`, so a play that began before the game was out doesn't count either. Everyone who plays is signed in today; once Ruken's own games are played with no account, those plays have no person and don't count here until somebody decides how.
 - **It is rounded down**: to ten, and from 1,000 to a hundred. So 312 people show as `310 playing`, read as `About 310 people playing now` (proposed).
 - **Off until the maker turns it on.** Then it shows beside the game's name in the feed, on a clip, a fan clip or a stream: a small mark and the number.
 - **It hides under 10, for everyone.** The mockup hides it when nobody plays. A small number tells on people: a game with one regular would say when that person is playing, and the Privacy page says "Only friends can see what you're playing now". **The maker's own card says `Fewer than 10` there**, in the Studio's own words for it, and the same rounded number above.
 - **Watching it can't follow one person.** Beats are only ever added, so the count at a mark is the same whoever asks, from whichever server and however often: there is no fresher number to compare with. It moves at most once in 5 minutes, by whole tens. When it does cross from 9 to 10 and back, it says that somebody came or went among ten people and not who. What is left is in the risks.
-- **One query for each page**, over the games on it that have it on, through the indexes that exist: sessions of the last 24 hours for each game, then their newest beat before those 10 seconds. **Only the count is kept** in the Worker's memory, until the next mark. **Whether a game's pulse is on is read each time**, with the page's games, so a maker who turns it off is obeyed at once and not at the next mark. Unit B1 times the query on a full table, and full means: 10,000 sessions in the last 24 hours, with 1,200,000 beats, on 50 games, one of them with half of it all. That is ten thousand people who each play an hour. Past 20 milliseconds the page doesn't wait for it: the mark comes in after. That makes the page fast and not the query, so past 100 milliseconds B1 stops and says so. What would help then is an index on a table that exists, which is the owner's to allow.
+- **One count for each Worker at each mark, for every game at once**, kept in its memory until the next. It reads back from the newest beat by the primary key, so it costs what was played in the last 4 to 9 minutes and not in the day, and then looks up each open play. No new index is made. Measured on a busy Mac at its worst moment, a second before the next mark, on a day of 51,105 plays and 1,025,420 beats: 48,941 beats and 1,442 plays read, in 45 ms. That is more people at once than ten thousand who each play an hour in a day. It was before each play also looked up its game, by its primary key, to leave out testers of a free game. The test holds the rows to a limit and only prints the time, as no page in the feed waits for it. Never waiting makes a page fast and not the query, so if that day ever takes more than 100 milliseconds on the Mac, B1 stops and says so. What would help then is an index on a table that exists, which is the owner's to allow.
+- **Later, one server counts for the others.** Today every server counts just after each mark. With about 10,000 people playing at once that is about 360,000 rows on each, so from there one server should save the count of a mark and the others read it. It isn't built, as nothing needs it yet.
+- **It never holds a page up.** The first page after a mark starts the count in the background and takes what is known when it is ready. The count has a connection of its own, so it takes none of the page's four, and it goes on when the page has answered. If the count isn't in by then, that page has no number and the next one does.
+- **The maker's switch is never kept.** Each page reads it with the game it already reads, so off is off on the next page anybody opens.
+- **The maker's card** is on `/make/<game>` for a game that is out or has its day, and not while the game waits or is off. The `PUT` answers `{ pulse }`, which is what the card says from then: `off`, `few`, the number, or null when it couldn't be counted, or not within a second.
+- **Back shows no number.** The feed keeps its clips for Back, and not how many were playing, as that may be old or its maker may have turned it off.
+- **A journey can't wait for a mark**, so `DELETE /api/test-sink/playing-now` has the server count again. It is a `404` in production, like the texts beside it.
 - It counts for nothing: not in the ranker, not in pay, not in the maker's numbers.
-- **It stores nothing about people**, only that a game has it on, so it opens in production when it merges.
+- **It stores nothing about people**, only that a game has it on, so what its gate waits for is the owner's yes to the picture and the words.
 
 ## 7. Creator pay
 
@@ -999,7 +1005,7 @@ A test puts a hold on a creator who also makes games and shares a third studio, 
 
 ### 9.1 Migrations
 
-Four folders, after `20261226090500_slice10_money_reads`, in Units A1, B1, A10 and C2, each with a schema file of its own but B1's, so three authors never write in one. Only A10's needs a table of another, A1's `CreatorPost`. Each opens `BEGIN; SET LOCAL lock_timeout = '5s';`, ends `COMMIT;`, and only creates. *Append-only* and *forward-only* are Slice 10's, by the same two SQL functions.
+Four folders, after `20261226090500_slice10_money_reads`, in Units A1, B1, A10 and C2, each with a schema file of its own but B1's, whose table is in `games.prisma`, so three authors never write in one. Only A10's needs a table of another, A1's `CreatorPost`. Each opens `BEGIN; SET LOCAL lock_timeout = '5s';`, ends `COMMIT;`, and only creates. *Append-only* and *forward-only* are Slice 10's, by the same two SQL functions.
 
 **`20261227090000_slice10a_clips`** (A1)
 
@@ -1102,7 +1108,7 @@ Each migration has a rehearsal of its own, `tests/scripts/slice10a-clips.pg.ts`,
 8. Empty, it leaves the schema equal to step 1; the migration then runs again.
 9. A held lock on `User` makes the migration fail within 5 seconds and change nothing.
 
-**After Unit B2 merges, `GamePulse` can hold rows in production.** From then its rollback refuses there, and undoing it is the owner's word.
+**Once `PULSE_SINCE` has come, `GamePulse` can hold rows in production.** From then its rollback refuses there, and undoing it is the owner's word. The Worker goes back before the table does, always: from B1 on, removing the account of someone with a live game names the table, and once the gate is open so does every read of the feed. While the gate is shut the feed never names it.
 
 **From Unit C3 on, the app reads the pool's tables with the gate shut.** `askForShares()` locks a studio's open `PoolAsk`, and the hourly job looks for old ones. So a release from before C3 has to be live before `slice10a_creator_money.sql` runs, or nobody can ask for new shares.
 
@@ -1153,7 +1159,7 @@ The PR that opens the gate names the release of step 1 by its commit. The same h
 
 ```text
 src/params/place.ts                             new
-src/lib/ui/PlayingNow.svelte                    new: the mark. Not in creators, as the feed loads it first
+src/features/feed/ClipInfo.svelte               the mark, drawn beside the name. No component of its own, as the feed loads it first
 src/features/play/playing-now.ts, repository.ts the count, the maker's switch (GamePulse)
 src/features/creators/                          new
   creators.ts            the server barrel
@@ -1255,7 +1261,7 @@ Each rule has a mutation that makes it fail.
 | `data-pool` | `off`, `on`, `asked`, `to-answer`, `changing`, `shares-asked` |
 | `data-earned` | `none`, `so-far`, `month`, `held`, `under-18`, and Slice 10's `data-pay` beside it |
 | `data-fans` | `empty`, `some`, `live`, `off-maker` |
-| `data-pulse` | `hidden`, `shown`; on the maker's card also `few` |
+| `data-pulse` | `shown` on the mark, which isn't there at all otherwise; on the maker's card `shown`, `few` and `hidden` |
 
 ### Keys, the pad, layouts and engines
 
@@ -1273,7 +1279,7 @@ Every page works by keys, by the pad and by touch, at 820 by 1180, 360 by 640, 8
 
 ## 11. Acceptance criteria
 
-1. In production's `root`, every address and command of section 1 but `PUT /api/make/[game]/playing-now` answers `404` with no query, `/jobs/creators` touches no row, and no page, row, switch, help answer, sitemap line or terminal command names one. The Privacy, Cookies and Terms pages are unchanged.
+1. In production's `root`, every address and command of section 1 answers `404` with no query, `/jobs/creators` touches no row, and no page, row, switch, help answer, sitemap line or terminal command names one. The Privacy, Cookies and Terms pages are unchanged.
 2. A member of 13 can post a clip of any game out that takes clips. Someone signed out, with no age, on hold, blocked by the maker, or too young for the game can't, and reads why.
 3. A clip that no look found fine can't be reached by anyone but its creator, by any address there is, its file's among them, whoever asks and whatever they send.
 4. 14 seconds, 61 seconds, 95,000,001 bytes, a picture named `.mp4`, a file that lies about its size, a stopped upload and a sixth clip in a day each end plainly, and leave no file behind.
@@ -1369,8 +1375,8 @@ flowchart TD
 
 **Nothing reaches people half built.** `main` deploys by itself, so:
 
-- **Everything but the pulse is behind a gate that is shut in production**, from A2's first line. A unit that merges changes nothing there.
-- **The pulse is two units**: B1 has no address that a page calls and no number that shows; B2 turns both on, for everyone, the moment it merges. **So B2 waits, ready on its branch, until the owner has seen its picture and its words**, in the feed and on the maker's card.
+- **Everything is behind a gate that is shut in production**, from A2's first line. A unit that merges changes nothing there.
+- **The pulse is two units**: B1 has no address that a page calls and no number that shows; B2 makes both. Neither is there in production until `PULSE_SINCE` has a day.
 - **In previews too, the order protects people.** Nobody can send a clip (B6) before the look (A6), the lock (A7) and the purge (A8) are there, and no post shows in the feed (B7) before it can be reported (A9). A stream can't be linked before that either (A11).
 - A server unit with no screen exports functions and no address.
 - **A gate opens in a PR of its own after this slice**, with its line on the Privacy page and the owner's date. That PR holds the gate's value, the approved words, the dates, and the help answer and terminal commands of section 2's last table, and nothing else.
@@ -1415,8 +1421,8 @@ Sizes are changed lines, estimated, tests and stories included. **None goes over
 
 | Unit | What | Mark; after | Size; split if larger | Proof | Owner, money or sign-in |
 |---|---|---|---|---|---|
-| **B1** | Migration `20261227090100_slice10a_playing_now` (`GamePulse`), rollback, rehearsal; `src/features/play/playing-now.ts`: the count; `PUT /api/make/[game]/playing-now` | now | 650 | `.pg.ts`: 9, 10, 19 and 20 people, two tabs, staff, the maker, looked away; two servers asked at different seconds of one five-minute stretch give one answer; **turned off, it is gone from the next page, with the count still kept**; the time on the full table of section 6; someone else's game; on, off, twice | — |
-| **B2** | `PlayingNow.svelte`, the feed's service and overlay, `Playing now` on a game's card in the studio, `ruken set playing-now` with its MCP twin | now; B1 | 650 | +200 bytes on `/feed` at most, printed in the PR; `Fewer than 10` on the maker's card; stories against `#fresh.playing`; a journey that writes its own beats | **The owner sees its picture and words before it merges**: it opens for everyone then |
+| **B1** | Migration `20261227090100_slice10a_playing_now` (`GamePulse`), rollback, rehearsal; `src/features/play/playing-now.ts`: the count; `PUT /api/make/[game]/playing-now` | now | 650 | `.pg.ts`: 9, 10, 19 and 20 people, two tabs, staff, the maker, looked away; testers of a free game that isn't out; two servers asked at different seconds of one five-minute stretch give one answer; a page that answers before the count's first query returns; the switch gone when the maker leaves; a limit on the rows it reads on a day of 51,000 plays and a million beats, with the time printed (45 ms measured); someone else's game; on, off, twice; turned off, it is gone from every server's next page, with the count still kept; shut in production | — |
+| **B2** | the mark in `ClipInfo.svelte`, the feed's service, `Playing now` on a game's card in the studio. `ruken set playing-now` and its MCP twin wait for the gate | now; B1 | 650 | +200 bytes on `/feed` at most, printed in the PR; `Fewer than 10` on the maker's card; stories against `#fresh.playing`; a journey that writes its own beats | **The owner sees its picture and words before `PULSE_SINCE` gets a day**: it opens for everyone then |
 | **B3** | `words/creators/` and `words/creatordesk/` whole | now; B2 | 550 | the shape tests; no `creators` words in the feed's first load; no word promises a time | words |
 | **B4** | `feed-posts.ts`, the service's posts, `GET /api/feed/posts`, Followed's, `/c/[post=id]` | A5, B3 | 950; `/c/` apart | the ranker's page byte-equal with no posts; no post in a first page's own answer, and the first one after its fifth clip when asked; a seed or a game that was changed gives nothing a viewer can't see; the rules of 5.1 over 1,000 seeds; Back; a post the viewer can't see is `404`; `noindex` and a preview with no name under `/c/`; two queries; shut, the page doesn't say there is anything to ask | — |
 | **B5** | The Creator tile and `/studio/creator`; one clip's page, with how often it was watched and Play was tapped; delete | A6, B4 | 900 | stories of each `data-post` against `#c-home` and `#c-clip`; another's clip is `404`; both empty states; one that is being made ready again; a locked one deleted is gone for its creator | — |
@@ -1461,7 +1467,7 @@ Forty units, about 30,900 lines. A13 waits for a yes, so thirty-nine are sure. F
 
 | File or folder | Units, in order |
 |---|---|
-| `prisma/schema/creators.prisma`, `streams.prisma`, `creator-money.prisma`, each with its migration, rollback and rehearsal | A1; A10; C2. Lines in `games.prisma`, `accounts.prisma`, `play.prisma`, `money.prisma`: whoever's migration needs them |
+| `prisma/schema/creators.prisma`, `streams.prisma`, `creator-money.prisma`, each with its migration, rollback and rehearsal | A1; A10; C2. Lines in `games.prisma`, `accounts.prisma`, `money.prisma`: whoever's migration needs them. `play.prisma` is held byte for byte by `tests/v1-copies.test.ts`, so nobody adds to it |
 | `tests/architecture.test.ts` | A2; A13 (rule 11) |
 | both barrels, `gates.ts`; `states.ts`, `limits.ts` | A2. A unit adds its own routes to the table |
 | `files.ts`, `samples.ts`; `src/routes/media/`; `src/hooks.server.ts` | A3 |
@@ -1474,7 +1480,7 @@ Forty units, about 30,900 lines. A13 waits for a yes, so thirty-nine are sure. F
 | `ports.ts`, `adapters.ts`, `fake-streams.ts`, `src/params/place.ts` | A10 |
 | `channels.ts`, `StreamsPage.svelte` and its routes; `on-air.ts` and its route; `/staff/set-up` | A11; A12 |
 | `src/features/play/playing-now.ts`, `src/routes/api/make/[game]/playing-now/` | B1 |
-| `src/lib/ui/PlayingNow.svelte`; `src/lib/words/en.ts` | B2 |
+| The mark in `src/features/feed/ClipInfo.svelte`; `src/lib/words/en.ts` | B2 |
 | `GameCard.svelte`, `src/routes/make/[game]/` | B2, B8 |
 | `src/lib/words/creators/`, `creatordesk/` | B3; a later unit changes a word only with the review saying so |
 | `src/features/feed/service.ts` | B2, B4, B10 |
@@ -1609,7 +1615,7 @@ Under `## Creators (slice 10a)`:
 | A maker's clip finds no container | one fan line, and it starts nothing while a maker's clip waits | three makers in the same minutes, as today |
 | Opening fan clips makes every month dearer than the last | the 100 a day, and the number on the owner's card | nothing deletes an old clip. About $47 a month after a year |
 | The app is rolled back too far after a gate opened | the order of 9.2, and the release named in the gate's PR | months stay open until the newer release is back. No money moves wrongly |
-| The pulse is slow on a busy game | one count for five minutes, a test timed on a table of a set size, a later request past 20 ms, and B1 stops past 100 | up to five minutes old |
+| The pulse is slow on a busy day | one count for five minutes, a timed test on a day of a million beats, no page in the feed waits for it, and B1 stops past 100 ms | a page right after a mark may have no number |
 
 ## 14. Plan coverage
 
@@ -1628,7 +1634,7 @@ Under `## Creators (slice 10a)`:
 | The game page shows both (214) | 5.2; B8, B12 |
 | Creators paid from the maker's cut, when allowed (215) | 7; lane C |
 | The pulse (217) | 6; B1, B2 |
-| `set fan-clips`, `set playing-now`, `fan-clips…`, `streams…` in the terminal (697) | B2 has `set playing-now`; Z1 has every address. The other commands come with the PR that opens their gate, because the npm package can't know a gate |
+| `set fan-clips`, `set playing-now`, `fan-clips…`, `streams…` in the terminal (697) | Z1 has every address. The commands come with the PR that opens their gate, because the npm package can't know a gate |
 
 ### 14.2 Scope rulings: drawn or planned, and not built here
 
@@ -1751,6 +1757,7 @@ All of Slice 10's "real payouts" card, and:
 | The switch Member, Maker, Creator on a profile | Slice 7 built one page with everything on it. The switch would change that page for every maker and member | Two tabs, and no switch. It is a unit of its own, for all three kinds at once |
 | `#c-sent` and `#c-clip`: "A person looks at every fan clip" | Our AI looks (2026-12-23) | `Our AI looks at every fan clip before others see it.` (proposed) |
 | "When nobody is playing, the mark hides" | A small number tells on a person. The Privacy page says "Only friends can see what you're playing now", and the Studio hides counts under 10 | Hidden under 10, `Fewer than 10` on the maker's card |
+| The mark's green, `#a8eab3` | It isn't one of the colours in Wada's book, and the owner's rule is that every colour is | `--sage`, Glaucous Green, the nearest one the site has, with `--dim` round the dot |
 | `312 playing` | An exact number that moves by one can be watched | Whole tens, once in five minutes: `310 playing` |
 | Privacy, for under 18: "Others see just your name, address, counts and Follow" | "Any member can post", and a clip carries its creator's nickname | The line changes in the PR that opens `young`. Until then no clip of theirs shows |
 | `#live` draws one switch, "Fan clips and streams" | "a maker can turn fan clips off", "a maker decides" about each | One switch, as drawn |
@@ -1778,7 +1785,7 @@ Besides what 15.1 and 15.4 say:
 4. **The feed never plays a stream.** Watch here does, on Twitch only, after a press, at 400 by 300 or more.
 5. **The first page of a visit loads without posts. They are asked for at the person's first move**, and then there is at most one after every fifth clip, from a game on the same page, and none twice in a visit. It keeps what loads first as it is, and somebody still meets their first post after five clips.
 6. **Limits**: 2 on their way, 3 an hour, 5 a day and 100 kept for each person; 100 a day for all of Ruken, half of it kept for people who have had a clip shown. One is made at a time, and makers' clips go first.
-7. **The pulse** counts the 3 minutes that end 10 seconds before each five-minute mark, rounds down to ten, and is the same for whoever asks until the next mark. It opens with this slice, off for every game.
+7. **The pulse** counts the 3 minutes that end 10 seconds before each five-minute mark, rounds down to ten, and is the same for whoever asks until the next mark. It opens by the owner's word, off for every game.
 8. **Report counts never hide a clip.** One harm report does, until a person has answered, once for each post. On a stream it holds all that creator's streams. Once one of a person's harm reports is answered `Leave it up`, none of theirs hides anything, until one is found right.
 9. **A player counts once for a game, ever**, if they reach 15 minutes within 30 days of the tap, at the final of that month or, if later, of the month their payment reached the pool. If the clip was down or the payment given back just then, a later final can still count them, for 90 days.
 10. **Only paying members count**, as for the makers' pool. Nobody in a studio's split earns from its creator pool, and a maker earns nothing by clips of their own game.
@@ -1788,7 +1795,7 @@ Besides what 15.1 and 15.4 say:
 14. **Clips start on for every game**, and makers are told before `uploads` opens.
 15. **Posting needs no membership and no play first.**
 16. **Saved and shared streams show the game's clip**, since a still from Twitch may be kept 24 hours at most.
-17. **From the terminal you can post, list and delete clips, unlink a channel and read your pay**, and set both switches. Only `set playing-now` ships in this slice; each other command ships with the gate it needs. Linking opens the browser. The pool and a bank can't be changed there, as Slice 10 has it.
+17. **From the terminal you can post, list and delete clips, unlink a channel and read your pay**, and set both switches. Each command ships with the gate it needs. Linking opens the browser. The pool and a bank can't be changed there, as Slice 10 has it.
 18. **Slice 10a stays after Slice 10 and before 11.** Public launch doesn't wait for its gates.
 19. **Outside production only the repository's sample clips can be sent**, because a preview's address and test sign-ins are public.
 20. **Nothing under `/c/` is for search engines**, whoever posted it.

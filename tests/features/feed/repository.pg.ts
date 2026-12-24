@@ -9,6 +9,7 @@ import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { feedRepository } from "../../../src/features/feed/repository.ts";
 import type { RankRequest, Viewer } from "../../../src/features/feed/ranker.ts";
 import { feedOf } from "../../../src/features/feed/feed.ts";
+import { PULSE_SINCE } from "../../../src/features/play/playing-now.ts";
 import { GET as more } from "../../../src/routes/api/feed/+server.ts";
 import { GET as health } from "../../../src/routes/healthz/feed/+server.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
@@ -143,7 +144,7 @@ it("reads each repository method in one statement and serves signed-out pages", 
     };
     let bound = false;
     const root = {
-      files: new MemoryFileStore(),
+      files: new MemoryFileStore(), auth: { production: false }, runInBackground: () => {},
       feedPublic: "", privateFeed: () => bound ? privateFeed : null,
       services: { sentryDsn: "", posthogKey: "" }, askDatabase: async () => {},
     };
@@ -179,7 +180,7 @@ it("reads each repository method in one statement and serves signed-out pages", 
 
     // A private cursor is not permission to keep learning after a change of consent.
     const personal = {
-      ...root, auth: { production: false }, feedPublic: JSON.stringify({ learned: true, teenPersonal: true, windowDays: 7 }),
+      ...root, feedPublic: JSON.stringify({ learned: true, teenPersonal: true, windowDays: 7 }),
     };
     for (const analytics of [true, false]) {
       const response = await more({
@@ -192,12 +193,53 @@ it("reads each repository method in one statement and serves signed-out pages", 
   });
 });
 
+it("reads the maker's Playing now with the game, and only while it is open", async () => {
+  const pulse = async (open: boolean) => {
+    const repo = feedRepository(undefined, () => open);
+    statements = 0;
+    const games = await repo.liveGames(), one = await repo.liveGameBySlug(game.slug);
+    expect(statements).toBe(2);
+    expect(one?.pulse).toBe(games.find(row => row.id === game.id)!.pulse!);
+    return [one?.pulse, games.filter(row => row.pulse).length];
+  };
+  await request(async () => {
+    expect(await pulse(true)).toEqual([false, 0]);
+    await db.query(`INSERT INTO "GamePulse" ("gameId", at) VALUES ($1, now())`, [game.id]);
+    try {
+      expect(await pulse(true)).toEqual([true, 1]);
+      expect(await pulse(false)).toEqual([false, 0]);
+      expect((await feedRepository().liveGameBySlug(game.slug))?.pulse).toBe(false);
+    } finally { await db.query(`DELETE FROM "GamePulse" WHERE "gameId" = $1`, [game.id]); }
+    expect(await pulse(true)).toEqual([false, 0]);
+  });
+});
+
+it("never names the makers' switches while that is shut, so the feed works with no table for them", async () => {
+  await db.query('ALTER TABLE "GamePulse" RENAME TO "GamePulseAway"');
+  try {
+    await request(async () => {
+      const root = { files: new MemoryFileStore(), auth: { production: true }, runInBackground: () => { throw new Error("It counted"); },
+        feedPublic: "", privateFeed: () => null, services: { sentryDsn: "", posthogKey: "" }, askDatabase: async () => {} };
+      if (PULSE_SINCE === null) {
+        const service = feedOf(root), first = await service.page(null);
+        expect(first.clips.map(clip => clip.slug)).toContain(game.slug);
+        expect(first.clips.filter(clip => "playing" in clip)).toEqual([]);
+        expect(await service.pageForSlug(game.slug)).not.toBeNull();
+      }
+      const shut = feedRepository();
+      expect((await shut.liveGames()).length).toBeGreaterThan(0);
+      await shut.soonGames();
+      await expect(feedRepository(undefined, () => true).liveGames()).rejects.toThrow("GamePulse");
+    });
+  } finally { await db.query('ALTER TABLE "GamePulseAway" RENAME TO "GamePulse"'); }
+});
+
 it("Your turn groups the seeded senders and never lists a game Fresh cannot show", async () => {
   await db.query(`UPDATE "GameClip" SET ladder='{360}', "encodedAt"=now()
     WHERE "gameId" IN ('seed-game-tide', 'seed-game-night')`);
   await request(async () => {
     const service = feedOf({
-      files: new MemoryFileStore(), feedPublic: "", privateFeed: () => null,
+      files: new MemoryFileStore(), auth: { production: false }, runInBackground: () => {}, feedPublic: "", privateFeed: () => null,
       services: { sentryDsn: "", posthogKey: "" }, askDatabase: async () => {},
     });
     await client.$transaction(tx => setLimit(tx as never, {

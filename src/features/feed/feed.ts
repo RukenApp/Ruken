@@ -1,5 +1,6 @@
 import { hasUnseen, yourTurn } from "../sends/sends.ts";
 import { followedAmong, followedMakerIds, marksOf, friendLikesOf, markCounts } from "../actions/actions.ts";
+import { playingNow, pulseOpen } from "../play/play.ts";
 export { earlyButtons } from "./repository.ts";
 import type { ListAge } from "./list-age.ts";
 import { createSearch } from "./search.ts";
@@ -38,9 +39,10 @@ function rankerOf(root: Root): Ranker | null {
   };
 }
 
-export function feedOf(root: Root) {
+export function feedOf(root: Root & Parameters<typeof playingNow>[0]) {
   return createFeedService({
-    ...feedRepository(), hasUnseen, yourTurn, followedAmong, followedMakerIds, marksOf, friendLikesOf, markCounts,
+    ...feedRepository(systemClock, () => pulseOpen(root)), hasUnseen, yourTurn, followedAmong, followedMakerIds, marksOf, friendLikesOf, markCounts,
+    playingNow: () => playingNow(root),
     clock: systemClock,
     media,
     logMissing: true,
