@@ -20,10 +20,10 @@
   let { start, sample }: { start: Start; sample?: { step: Step; phase: State; preview?: string } } = $props();
   const words = pickCreatorsWords(getWords().locale), { post: w } = words, { file: f } = w;
   const initial = untrack(() => start), story = untrack(() => sample);
-  let step = $state<Step>(story?.step ?? (initial.picked ? "file" : "pick")), heading = $state<HTMLElement>();
+  let step = $state<Step>(story?.step ?? (initial.uploaded ? "say" : initial.picked ? "file" : "pick")), heading = $state<HTMLElement>();
   let query = $state(""), results = $state.raw(initial.games), looking = $state(false), missed = $state(false);
   let game = $state.raw<ClipGame | null>(initial.picked), post = $state(initial.post), says = $state(initial.says);
-  let input = $state<HTMLInputElement>(), phase = $state<State>(story?.phase ?? "empty"), progress = $state(story ? 0.64 : 0), problem = $state("");
+  let input = $state<HTMLInputElement>(), phase = $state<State>(story?.phase ?? (initial.uploaded ? "ready" : "empty")), progress = $state(story ? 0.64 : 0), problem = $state("");
   let preview = $state(story?.preview ?? ""), info = $state(""), sending = $state(false), sendError = $state("");
   let file: File | undefined, search: AbortController | undefined, attempt: AbortController | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -92,7 +92,8 @@
       if (signal.aborted) return;
       // The preview encoder treats the repository's short samples as full length. It checks the exact bytes on upload.
       const short = ms < bounds.least && !(start.preview && isSampleSize(next.size));
-      const seconds = Math.round(ms / 1000), minutes = Math.floor(seconds / 60);
+      const round = short ? Math.floor : ms > bounds.most ? Math.ceil : Math.round;
+      const seconds = round(ms / 1000), minutes = Math.floor(seconds / 60);
       if (short || ms > bounds.most) {
         problem = f.is(minutes, seconds % 60) + ". " + (short ? f.tooShort : f.tooLong);
         phase = "refused";
@@ -191,7 +192,7 @@
             <Button variant="plain" onclick={stop}>{f.stop}</Button>
           </div>
         {:else}
-          {#if phase === "ready" && step === "file"}<p role="status">{f.ready} · {info}</p>{/if}
+          {#if phase === "ready" && step === "file"}<p role="status">{f.ready}{#if info} · {info}{/if}</p>{/if}
           {#if phase === "stopped"}<p role="status">{f.stopped}</p>{/if}
           {#if problem}<p role="alert" class="issue">{problem}</p>{/if}
           {#if phase === "failed"}<Button onclick={() => file && pick(file)}>{words.retry}</Button>{/if}

@@ -95,7 +95,7 @@ export const words = {
   post: {
     title: "Post a fan clip", at: (n: number, of: number) => `${n} of ${of}`, back: "Back", next: "Next",
     signIn: "Sign in to post a fan clip", age: "Tell us your birthday first", young: "You can post fan clips when you're 18.",
-    // The switch is off, and then: no look can run. Neither says until when, because we don't know.
+    // A staff pause and an unavailable check. Say when to try again without promising a reopening date.
     closed: "Posting fan clips is off for a bit.", rest: "Fan clips are taking a break. Try again tomorrow.",
     limit: {
       going: (n: number) => n === 1 ? "You have 1 clip on the way. Wait until it's done, then post the next one." : `You have ${n} clips on the way. Wait until one is done, then post the next one.`,
@@ -234,6 +234,7 @@ export const words = {
     both: {
       title: "Fan clips and streams", on: (game: string) => `Members can post clips of ${game} and stream it. Our AI checks each clip first.`,
       isOff: "Off. Fan clips are hidden and streams don't show. Turn it on and they show again.", ask: "Turn fan clips and streams off?",
+      hidden: (n: number) => `Off. The ${n === 1 ? "clip is" : n + " clips are"} hidden and streams don't show. Turn it on and they show again.`,
       line: (game: string) => `Nobody can post new clips of ${game}, the ones already up are hidden, and streams of it stop showing. Turn it back on any time and they show again.`,
     },
     clips: {

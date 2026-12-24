@@ -13,7 +13,7 @@
 
   let language = $state(false);
   const w = words();
-  let { load, tab, games }: { load?: "loading" | "failed"; tab: keyof typeof w.lists; games: { name: string; slug: string; poster: string | null; friends: number }[] } = $props();
+  let { load, tab, games }: { load?: "loading" | "failed"; tab: keyof typeof w.lists; games: { name: string; slug: string; poster: string | null; friends: number; post?: string; creator?: string }[] } = $props();
   let limit = $state(12);
   const tabs = Object.entries(w.lists).map(([value, label]) => ({ value, label }));
 </script>
@@ -28,8 +28,8 @@
       <FailedState onretry={() => { load = "loading"; location.reload(); }} />
     {:else if games.length}
       <div class="grid">
-        {#each games.slice(0, limit) as game (game.slug)}
-          <GameTile name={game.name} href={"/g/" + game.slug} maker={game.friends ? w.friends(game.friends) : undefined}>
+        {#each games.slice(0, limit) as game (game.post ? "/c/" + game.post : game.slug)}
+          <GameTile name={game.name} href={game.post ? "/c/" + game.post : "/g/" + game.slug} maker={game.creator ?? (game.friends ? w.friends(game.friends) : undefined)}>
             {#snippet picture()}{#if game.poster}<img src={game.poster} alt="" />{/if}{/snippet}
           </GameTile>
         {/each}

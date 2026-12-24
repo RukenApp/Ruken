@@ -99,6 +99,10 @@
 <Story asChild name="golive"><AcceptedScreen {game} count={8} sample /></Story>
 <Story asChild name="live"><GameHome {game} store={{ selling: 3, waiting: 1, closed: null }} awards={{ live: 12, waiting: 2 }} /></Story>
 <Story asChild name="live playing now off"><GameHome {game} pulse="off" /></Story>
+<Story asChild name="live fans"><GameHome {game} fans={{ kind: "both", on: true, count: 12 }} pulse="off" /></Story>
+<Story asChild name="live fans off"><GameHome {game} fans={{ kind: "both", on: false, count: 12 }} pulse={310} /></Story>
+<Story asChild name="live fans question"><GameHome {game} fans={{ kind: "both", on: true, count: 12 }} fanQuestion pulse="off" /></Story>
+<Story asChild name="live clips alone"><GameHome {game} fans={{ kind: "clips", on: true, count: 0 }} /></Story>
 <Story asChild name="live playing now on"><GameHome {game} pulse={310} /></Story>
 <Story asChild name="live playing now with few"><GameHome {game} pulse="few" /></Story>
 <Story asChild name="live playing now not counted"><GameHome {game} pulse={null} /></Story>

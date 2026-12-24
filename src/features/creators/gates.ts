@@ -32,6 +32,7 @@ export const ROUTES = {
   "/studio/creator": posts,
   "/c/[post=id]": posts,
   "/api/feed/posts": posts,
+  "/api/games/[slug]/fan-clips": clips,
   "/api/creators/watched": posts,
   "/api/creators/posts/[post=id]/mark": posts,
   "/api/creators/posts/[post=id]/report": posts,

@@ -83,6 +83,15 @@ test("account links continue Play once and discard presses from another page", (
   expect(takePress()).toBeNull();
 });
 
+test("a signed-out Play carries its clip once, and a Save returns to that post", () => {
+  rememberPress("orbit", "play", "/feed", "clip");
+  expect(destination("/feed")).toBe("/play/orbit?from=clip");
+  expect(takePress()).toBeNull();
+  rememberPress("orbit", "save", "/feed", "clip");
+  expect(destination("/feed")).toBe("/c/clip");
+  expect(takePress()).toEqual({ game: "orbit", kind: "save", address: "/c/clip", post: "clip" });
+});
+
 test("You returns to /me once, only on the page where it was pressed", () => {
   rememberPress("", "you", "/feed?tab=fresh");
   expect(destination("/feed?tab=fresh")).toBe("/me");

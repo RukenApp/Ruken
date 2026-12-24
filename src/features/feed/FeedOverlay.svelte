@@ -12,7 +12,8 @@
   import type { TabWords } from "./FeedEnd.svelte";
   import ClipInfo from "./ClipInfo.svelte";
 
-  let { item, failed, volume, press, move, tabWords, removing }: {
+  let { item, failed, volume, press, move, tabWords, removing, info: Info = ClipInfo }: {
+    info?: import("svelte").Component<{ item: FeedClip & { pending?: Pending }; press: (kind: string) => void; failed: boolean }>;
     tabWords?: TabWords;
     removing?: boolean;
     item?: FeedClip & { pending?: Pending };
@@ -35,7 +36,7 @@
       <span><Icon name="share" size="small" /></span>
     </div>
   {/if}
-  <div class="caption"><ClipInfo {item} {press} {failed} /></div>
+  <div class="caption"><Info {item} {press} {failed} /></div>
   {#if !failed}
     <div class="actions">
       <ActionRail

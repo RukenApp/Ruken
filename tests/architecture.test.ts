@@ -1296,7 +1296,9 @@ describe("the store, the kit, the money and creators", () => {
     const WITHOUT_THEM: Record<string, string> = {
       "src/routes/studio/+page.server.ts": "tests/features/creators/own.pg.ts",
       "src/routes/api/play/beat/+server.ts": "tests/features/creators/on-air.pg.ts",
-      "src/routes/play/[slug]/+page.server.ts": "tests/features/creators/brought.pg.ts", "src/routes/join/+layout.server.ts": "tests/features/creators/brought.pg.ts",
+      "src/routes/g/[slug]/+page.server.ts": "tests/features/creators/game-fans.pg.ts",
+      "src/routes/g/[slug]/+page.svelte": "tests/features/creators/game-fans.pg.ts",
+      "src/routes/make/[game]/+page.server.ts": "tests/features/creators/game-fans.pg.ts",
     };
 
     /**

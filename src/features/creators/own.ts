@@ -72,6 +72,7 @@ export async function ownClipPage(root: Root, viewer: Asking, postId: string, co
   const sizes = about.sizes.toSorted((a, b) => a - b), size = sizes.filter(one => one <= 720).at(-1) ?? sizes[0];
   return {
     ...clip, says: checking ? null : about.says, wide: !checking && about.wide, maker: checking ? null : facts.maker,
+    ...(clip.state === "draft" && seen.round !== null && { uploaded: true as const }),
     // A game that doesn't show the clip has no page for its creator either, or none that this may tell of.
     opens: !checking && (seen.hidden === null || seen.hidden === "sizes"),
     sentAt: clip.state === "making" || clip.state === "waiting" ? facts.sentAt?.toISOString() ?? null : null,

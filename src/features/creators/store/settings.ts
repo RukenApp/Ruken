@@ -1,5 +1,16 @@
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
+import { visibleAges } from "../../games/games.ts";
+import type { Viewer } from "../../accounts/accounts.ts";
+import { notApart } from "../../people/people.ts";
+
+export const takesFans = async (gameId: string) => !await prisma().fanClipsOff.findUnique({ where: { gameId } });
+
+export const fanGame = (slug: string, viewer: Viewer | null, now: Date) => prisma().game.findFirst({
+  where: { slug, state: "live", livePullId: { not: null }, ageRating: { in: visibleAges(viewer) }, maker: notApart(viewer?.userId ?? null),
+    OR: [{ releasedAt: null }, { releasedAt: { lte: now } }] },
+  select: { id: true, makerUserId: true, fanClipsOff: { select: { gameId: true } } },
+});
 
 // The switches of creators: a maker's for one game, and staff's for every new fan clip.
 

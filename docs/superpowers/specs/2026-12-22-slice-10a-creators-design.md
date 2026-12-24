@@ -183,6 +183,7 @@ Read on 2026-12-22, and not read again since. No account was made and nothing ab
 | `PUT /api/creators/posts/[post=id]/mark` | `{ kind: "like" \| "save" \| "repost", on }` | B7 |
 | `POST /api/creators/watched` | `{ posts }`, up to 10 ids that played for 3 seconds; or `{ played }`, the one whose Play was tapped | B7 |
 | `GET /api/feed/posts` | the seed and the games of the page that is on the screen; answers the posts for it (section 5.1) | B4 |
+| `GET /api/games/[slug]/fan-clips` | The tile after the game opens, with up to 12 signed posters. Behind uploads until B12 adds streams. | B8 |
 | `POST /api/creators/posts/[post=id]/report` | `{ reason, note? }` | A9 |
 | `POST /api/creators/streams`; `DELETE /api/creators/streams/[place]` | `{ place }`, answers where to go; unlink | A11 |
 | `POST /api/creators/on-air` | `{ session, token }`, from the play page | A12 |

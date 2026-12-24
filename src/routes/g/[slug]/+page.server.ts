@@ -1,4 +1,5 @@
 import { openThreadId } from "../../../features/gethelp/gethelp.ts";
+import { gate } from "../../../features/creators/creators.ts";
 import { checksMessages } from "../../../features/looks/looks.ts";
 import { pageActions } from "../../../features/actions/actions.ts";
 import { pickSendWords } from "../../../lib/words/sends/index.ts";
@@ -34,5 +35,6 @@ export const load: PageServerLoad = async ({ locals, params, parent, url }) => {
   ]);
   const unseenLabel = behind?.unseen ? pickSendWords(languages).yourTurn.unseenLabel : undefined;
   const asks = !!actions && !actions.own;
-  return { openHelpThreadId: asks ? thread : null, aiChecksHelp: asks ? aiChecks : null, editor, first: behind, unseenLabel, result, look, soon, now, actions, reviews, talks, storeTile: store, staff: !!locals.viewer?.isStaff };
+  const fans = game.state === "ready" && !editor && !soon && gate(locals.root, "/api/games/[slug]/fan-clips");
+  return { ...(fans && { fans: params.slug }), openHelpThreadId: asks ? thread : null, aiChecksHelp: asks ? aiChecks : null, editor, first: behind, unseenLabel, result, look, soon, now, actions, reviews, talks, storeTile: store, staff: !!locals.viewer?.isStaff };
 };

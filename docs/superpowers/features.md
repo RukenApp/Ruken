@@ -983,6 +983,8 @@ These have no journey on purpose, because each would change the books that every
 
 - Shut in production until the owner's day, `PULSE_SINCE` in `src/features/play/playing-now.ts`: no card in the Studio, nothing counted, and nothing more in the feed. Checked by `tests/features/play/playing-now.test.ts`.
 - `tests/journeys/creators/pulse.pw.ts` › `a maker turns Playing now on and the feed shows how many`
+- `tests/journeys/creators/game-fans.pw.ts` › `the maker keeps fan clips, hides them and brings them back from the game page`
+- The gated game tile, its newest twelve signed posters and the maker's switch for both clips and streams are covered by `tests/features/creators/game-fans.pg.ts` and `tests/stories/game-fans.pw.ts`.
 - `tests/journeys/creators/pulse.pw.ts` › `with fewer than 10 the feed shows nothing and the maker reads Fewer than 10`
 - Who counts, one answer for each five-minute mark, and what the count costs: `tests/features/play/playing-now.pg.ts`. Which clips have a number: `tests/features/feed/service.test.ts` and `tests/features/feed/repository.pg.ts`.
 - The mark beside a long name, in thousands and with the playtest mark, and the maker's switch in each state, at the four layouts: the stories `Playing now` and `live playing now`, checked by `tests/stories/playing-now.pw.ts` and the catalogue.
@@ -999,6 +1001,10 @@ These have no journey on purpose, because each would change the books that every
 
 - Shut in production until the owner's day, `BRINGS_SINCE` in `src/features/creators/gates.ts`: which post somebody came from isn't read. Checked by `tests/features/creators/brought.pg.ts`.
 - `tests/journeys/creators/brought.pw.ts` › `someone signed out opens a game from a clip, signs in, joins and plays, and the clip counts`
+- `tests/journeys/creators/brought.pw.ts` › `Play in the feed, signed out, keeps the clip through sign-in`
+- `tests/journeys/creators/feed.pw.ts` › `no creator script or question before moving, then one fan clip after five games`
+- `tests/journeys/creators/feed.pw.ts` › `a late answer leaves the current game and the next one in place`
+- `tests/journeys/creators/feed.pw.ts` › `a failed posts module leaves the next game playable`
 - `tests/journeys/creators/brought.pw.ts` › `an adult opens an 18+ game from a clip, passes the age check, joins and plays, and the clip counts`
 - Who counts as new, two posts at once, and that the game opens before it is kept and when it can't be: `tests/features/creators/brought.pg.ts`.
 - The age check goes back to a play address as it goes back to a game's page, and nowhere else: `tests/journeys/age-check.pw.ts` › `the age check goes back to the game or the extra it was asked for, and nowhere else`
@@ -1065,6 +1071,7 @@ These have no journey on purpose, because each would change the books that every
 - The Studio tile, private clip totals, Delete and Unlink after the gates close are covered by `tests/features/creators/own.pg.ts`.
 - Each clip state, empty lists, long names, keyboard and gamepad are covered by `tests/stories/creator-studio.pw.ts`.
 - `tests/journeys/creators/post.pw.ts` › `keys only: pick a game, write during upload and see the checked clip`
+- `tests/journeys/creators/post.pw.ts` › `Go on resumes an uploaded draft without another upload`
 - `tests/journeys/creators/post.pw.ts` › `pad only: replace a sent-back clip on the same post and keep its words`
 - `tests/journeys/creators/post.pw.ts` › `a break is visible before a game or a file can be picked`
 - `tests/journeys/creators/post.pw.ts` › `reject size and length before upload, stop, then retry after losing the connection`

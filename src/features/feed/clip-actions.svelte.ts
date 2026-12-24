@@ -25,7 +25,7 @@ export function clipActions(locale: string, failure: string, followed: () => voi
   const commands = new SvelteMap<string, ReturnType<typeof startCommand>>();
   let notice = $state.raw<Notice>();
   let latest = 0;
-  const key = (clip: FeedClip, kind: Action) => kind + "/" + (kind === "follow" ? clip.maker?.handle : clip.slug);
+  const key = (clip: FeedClip, kind: Action) => kind + "/" + (kind === "follow" ? clip.maker?.handle : clip.post ? clip.id : clip.slug);
 
   function view(clip: FeedClip) {
     const marks = { ...clip.marks };
@@ -44,7 +44,7 @@ export function clipActions(locale: string, failure: string, followed: () => voi
     return { ...clip, marks, pending, wishlisted, maker: clip.maker && { ...clip.maker, following } };
   }
 
-  function tap(clip: FeedClip, kind: Action, setOn = false) {
+  function tap(clip: FeedClip, kind: Action, setOn = false, write = mark) {
     const id = key(clip, kind);
     const existing = commands.get(id);
     if (existing) {
@@ -62,7 +62,7 @@ export function clipActions(locale: string, failure: string, followed: () => voi
     const command = startCommand(async token => {
       if (kind === "wishlist" || (kind === "follow" && !on)) words = messages(locale);
       const response = await (kind === "follow" ? followMaker(maker!.handle, token, on)
-        : kind === "wishlist" ? wishlist(slug, token, on) : mark(slug, kind, token, on));
+        : kind === "wishlist" ? wishlist(slug, token, on) : write(clip.post?.id ?? slug, kind, token, on));
       if (!response.ok) return false;
       saved = await response.json();
       return saved.on === on;
