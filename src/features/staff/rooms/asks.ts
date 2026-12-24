@@ -3,8 +3,8 @@ import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { closable, closeForGood, lockComputers, STRIKE_REASONS, type StrikeReason } from "../../accounts/accounts.ts";
 import { ownOf } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
-import { refundsOf } from "../../membership/membership.ts";
-import { namesOf, type Detail } from "../../record/record.ts";
+import { finishRefund, refundsOf, startRefund } from "../../membership/membership.ts";
+import { namesOf, type Detail, type NewLine } from "../../record/record.ts";
 import { may, type Power } from "../jobs.ts";
 import { aloneWith, changeLimit, memberThere, openAsks, turn, type Ask, type AskTx } from "../repository.ts";
 import type { AskKind, AskSeat, BanAsk, LimitAsk, RefundAsk, SwitchAsk, Waiting } from "./asks.browser.ts";
@@ -24,7 +24,9 @@ interface Kind {
   /** What a yes locks before any account. */
   lock?: (tx: AskTx, about: string) => Promise<void>;
   /** Does what was asked, last in the answer's transaction. `by` said yes. It throws a `GameError` that says why when it can't. */
-  run: (tx: AskTx, ask: Ask, at: Date, root: AppRoot, by: string) => Promise<void>;
+  run: (tx: AskTx, ask: Ask, at: Date, root: AppRoot, by: string, line: NewLine) => Promise<void>;
+  /** The part that waits for somebody outside, after the yes is kept and with nothing locked. Then `run` keeps the line. It says why when it couldn't be done. */
+  finish?: (ask: Ask, root: AppRoot) => Promise<string | null>;
 }
 
 const strikeReason = ({ payload }: Pick<Ask, "payload">): StrikeReason => STRIKE_REASONS.find(one => one === payload.reason) ?? "other";
@@ -39,15 +41,14 @@ export const KINDS: Record<AskKind, Kind> = {
   ban: { ask: "ban_ask", yes: "ban_yes", room: "safety", did: "account.ban", detail: ask => ({ reason: strikeReason(ask) }), lock: lockComputers,
     run: async (tx, ask, at, root) => stop(await closeForGood(tx, ask.about, { reason: strikeReason(ask), calledById: ask.askedById, at, phoneKey: root.bans.phoneKey })) },
   refund: { ask: "refund", yes: "refund_yes", room: "find", did: "refund.done", detail: ask => ({ cents: Number(ask.payload.cents), why: refundReason(ask) }), why: ask => ask.why,
-    // The ask's own id is the key, so a yes whose answer was lost gives it back once.
-    run: async (tx, ask, _at, root) => {
-      const refunds = refundsOf(root);
-      if (refunds.name === "off") throw new GameError(refund.off, 409);
+    run: async (tx, ask, _at, root, _by, line) => {
+      if (refundsOf(root).name === "off") throw new GameError(refund.off, 409);
       // The answer has their account locked, so it can't go between this and the refund.
       if (!await memberThere(tx, ask.about)) throw new GameError(refund.deleted, 409);
-      const gone = await refunds.refund(String(ask.payload.payment), ask.id);
-      if (gone !== "refunded") throw new GameError(gone === "already" ? refund.already : refund.failed, 409);
-    } },
+      const no = await startRefund(tx, { userId: ask.about, chargeId: String(ask.payload.payment), line });
+      if (no) throw new GameError(no === "already" ? refund.already : refund.failed, 409);
+    },
+    finish: async (ask, root) => await finishRefund(refundsOf(root), String(ask.payload.payment)) === "refused" ? refund.refused : null },
   ai_limit: { ask: "set_up", yes: "owner", room: "ai", did: "ai.limit", detail: ({ payload }) => ({ cents: Number(payload.cents), was: Number(payload.was) }),
     run: async (tx, { payload }, at, _root, by) => {
       if (!await changeLimit(tx, by, { cents: Number(payload.cents), was: Number(payload.was), at })) throw new GameError(ai.limit.moved, 409);

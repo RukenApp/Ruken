@@ -1,20 +1,28 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
   import { settingsScreen, linkComputerPage, type Settings } from "../features/accounts/accounts.browser.ts";
+  import { loadMembershipSettings, type Mine } from "../features/membership/membership.browser.ts";
   import { FriendsSee as friendsSeeScreen } from "../features/people/people.browser.ts";
   import { VideoQuality } from "../features/you/you.browser.ts";
   import { pickPeopleWords } from "../lib/words/people/index.ts";
   import { pickMakerWords } from "../lib/words/maker/index.ts";
+  import { pickStoreWords } from "../lib/words/store/index.ts";
   import { words } from "../lib/words/en.ts";
   import AppShell from "../lib/ui/AppShell.svelte";
   const { Story } = defineMeta({ title: "Accounts/Settings" });
   const SettingsScreen = (await settingsScreen()).default;
   const LinkComputerPage = (await linkComputerPage()).default;
+  const Membership = await loadMembershipSettings();
   const FriendsSee = await friendsSeeScreen();
   const values = { playing: true, played: true, earned: true };
   const { video, list, friendsSee } = pickPeopleWords();
   const { studio } = pickMakerWords();
+  const { membership } = pickStoreWords();
   const visit = () => undefined;
+  const leave = { onback: visit, onclose: visit, onlanguage: visit, onjoin: visit };
+  const until = "2027-01-11T12:00:00Z";
+  const free: Mine = { state: "free" }, paid: Mine = { state: "paid", cents: 999, until, renews: true, back: 0 }, refundable: Mine = { ...paid, back: 999 }, canceling: Mine = { state: "canceling", until };
+  const failing: Mine = { state: "paid", cents: 0, until, renews: false, back: 0 };
   const date = new Date("2026-12-19T15:30:00Z");
   const settings: Settings = {
     name: "Pixel Fern", handle: "pixelfern", ending: "0142", count: 3, maker: true,
@@ -32,7 +40,7 @@
   const ask = { name: "Studio laptop", code: "ABCD-EFGH", seconds: 14, from: "Lisbon, Portugal", warning: null };
 </script>
 
-<Story asChild name="settings"><AppShell><SettingsScreen {visit} {settings} peopleLabel={list.title} peopleValue={list.count(4)} games={3} gamesLabel={studio.mine} friendsLabel={friendsSee.title} videoLabel={video.title} videoValue={video.auto} /></AppShell></Story>
+<Story asChild name="settings"><AppShell><SettingsScreen {visit} {settings} membershipLabel={membership.title} membershipValue={membership.now} peopleLabel={list.title} peopleValue={list.count(4)} games={3} gamesLabel={studio.mine} friendsLabel={friendsSee.title} videoLabel={video.title} videoValue={video.auto} /></AppShell></Story>
 <Story asChild name="settings deleting"><AppShell><SettingsScreen {visit} settings={{...settings, deleting: true}} /></AppShell></Story>
 <Story asChild name="settings kept"><AppShell><SettingsScreen {visit} {settings} gamesLabel={studio.add} kept /></AppShell></Story>
 <Story asChild name="sname"><AppShell><SettingsScreen {visit} {settings} section="name" /></AppShell></Story>
@@ -62,3 +70,24 @@
 <Story asChild name="sfriends rest"><AppShell><FriendsSee {values} initial="rest" onback={visit} onclose={visit} onlanguage={visit} /></AppShell></Story>
 <Story asChild name="sfriends saving"><AppShell><FriendsSee values={{ ...values, playing: false }} initial="saving" onback={visit} onclose={visit} onlanguage={visit} /></AppShell></Story>
 <Story asChild name="sfriends failed"><AppShell><FriendsSee {values} initial="failed" onback={visit} onclose={visit} onlanguage={visit} /></AppShell></Story>
+<Story asChild name="smem free"><AppShell><Membership membership={free} {...leave} /></AppShell></Story>
+<Story asChild name="smem paid"><AppShell><Membership membership={paid} {...leave} /></AppShell></Story>
+<Story asChild name="smem paid no payment"><AppShell><Membership membership={failing} {...leave} /></AppShell></Story>
+<Story asChild name="smem canceling"><AppShell><Membership membership={canceling} {...leave} /></AppShell></Story>
+<Story asChild name="smem keep busy"><AppShell><Membership membership={canceling} sample={{ phase: "busy" }} {...leave} /></AppShell></Story>
+<Story asChild name="smem keep failed"><AppShell><Membership membership={canceling} sample={{ phase: "failed" }} {...leave} /></AppShell></Story>
+<Story asChild name="smem none"><AppShell><Membership membership={{ state: "none", before: false }} {...leave} /></AppShell></Story>
+<Story asChild name="smem ended"><AppShell><Membership membership={{ state: "none", before: true }} {...leave} /></AppShell></Story>
+<Story asChild name="smem cancelq free"><AppShell><Membership membership={free} sample={{ asking: "cancel" }} {...leave} /></AppShell></Story>
+<Story asChild name="smem cancelq paid"><AppShell><Membership membership={paid} sample={{ asking: "cancel" }} {...leave} /></AppShell></Story>
+<Story asChild name="smem cancelq busy"><AppShell><Membership membership={paid} sample={{ asking: "cancel", phase: "busy" }} {...leave} /></AppShell></Story>
+<Story asChild name="smem cancelq failed"><AppShell><Membership membership={paid} sample={{ asking: "cancel", phase: "failed" }} {...leave} /></AppShell></Story>
+<Story asChild name="smem refund"><AppShell><Membership membership={refundable} {...leave} /></AppShell></Story>
+<Story asChild name="smem refundq"><AppShell><Membership membership={refundable} sample={{ asking: "refund" }} {...leave} /></AppShell></Story>
+<Story asChild name="smem refundq busy"><AppShell><Membership membership={refundable} sample={{ asking: "refund", phase: "busy" }} {...leave} /></AppShell></Story>
+<Story asChild name="smem refundq failed"><AppShell><Membership membership={refundable} sample={{ asking: "refund", phase: "failed" }} {...leave} /></AppShell></Story>
+<Story asChild name="smem refund started"><AppShell><Membership membership={{ ...refundable, started: true }} {...leave} /></AppShell></Story>
+<Story asChild name="smem canceling, refund started"><AppShell><Membership membership={{ state: "canceling", until, started: true }} {...leave} /></AppShell></Story>
+<Story asChild name="smem refund, paid twice"><AppShell><Membership membership={{ ...refundable, stays: true }} {...leave} /></AppShell></Story>
+<Story asChild name="smem refunded, still a member"><AppShell><Membership membership={{ state: "refunded", cents: 999, stays: true }} {...leave} /></AppShell></Story>
+<Story asChild name="smem refunded"><AppShell><Membership membership={{ state: "refunded", cents: 999 }} {...leave} /></AppShell></Story>

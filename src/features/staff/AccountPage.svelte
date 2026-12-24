@@ -40,7 +40,7 @@
   /** The sentence for each line there is about an account itself. The Record room has every other kind. */
   const did = words.record.did;
   const sentences: Record<string, (who: string, about: string) => string> = {
-    "account.note": did.note, "account.strike": did.strike, "account.hold": did.suspended, "account.lift": did.lifted, "refund.done": did.refund, "refund.ask": did.asked,
+    "account.note": did.note, "account.strike": did.strike, "account.hold": did.suspended, "account.lift": did.lifted, "refund.done": did.refund, "refund.also": did.refundToo, "refund.refused": did.refundNo, "refund.ask": did.asked,
     "account.ban": did.gone, "ask.make": did.asked, "ask.refuse": did.saidNo, "ask.take_back": did.tookBack,
   };
   const happened = $derived(view.happened.flatMap(({ id, action, by, at }) =>

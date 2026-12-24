@@ -81,7 +81,7 @@ describe("a staff press", () => {
   }
 
   it.each(drives.map((drive, n) => ({ n, name: drive.press + " writes " + drive.action, drive })))("$n $name", async ({ drive }) => {
-    const { press, action, make, again, same, alone, room, limit, status = 200, by } = drive, power = presses.find(row => row.press === press)!.lines[action] as Power;
+    const { press, action, make, again, same, alone, later, room, limit, status = 200, by } = drive, power = presses.find(row => row.press === press)!.lines[action] as Power;
     const { params, body, stale, subject, why, detail, aiCallId } = await make(db, {});
     const before = await everything(db), allowed = jobs.filter(job => may(job, [], power)), who = by ?? allowed.at(-1)!, actorId = "job-" + who;
 
@@ -97,7 +97,7 @@ describe("a staff press", () => {
     // Look up and the account page say to wait in words only.
     if (!limit) expect(Number(limited.headers.get("retry-after"))).toBeGreaterThan(0);
     await db.rateLimit.delete({ where: { key } });
-    await withoutLines(db, async () => { await expect(send(drive, params, who, body)).rejects.toThrow("no line today"); });
+    if (!later) await withoutLines(db, async () => { await expect(send(drive, params, who, body)).rejects.toThrow("no line today"); });
     expect(await everything(db)).toEqual(before);
 
     const seen = (await db.staffRecord.findMany({ select: { id: true } })).map(({ id }) => id), start = Date.now(), once = crypto.randomUUID();

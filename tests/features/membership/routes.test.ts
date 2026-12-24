@@ -1,6 +1,9 @@
 import { expect, it } from "bun:test";
 import { createHmac } from "node:crypto";
 import { POST as checkout } from "../../../src/routes/api/membership/checkout/+server.ts";
+import { POST as cancel } from "../../../src/routes/api/membership/cancel/+server.ts";
+import { POST as keep } from "../../../src/routes/api/membership/keep/+server.ts";
+import { POST as refund } from "../../../src/routes/api/membership/refund/+server.ts";
 import { POST as webhook } from "../../../src/routes/webhooks/coinflow/+server.ts";
 import { load } from "../../../src/routes/join/+layout.server.ts";
 
@@ -16,6 +19,21 @@ it("checks origin and session before parsing a beta join", async () => {
     const request = new Request(url, { method: "POST", headers: from ? { origin: from } : {}, body });
     const locals = { root, viewer: signedIn ? { userId: "test" } : null };
     const response = await checkout({ request, url, locals } as Parameters<typeof checkout>[0]);
+    expect(response.status).toBe(status);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+  }
+});
+
+it.each([["cancel", cancel], ["keep", keep], ["refund", refund]] as const)("%s checks origin, session and shape before anything is read", async (name, POST) => {
+  const url = new URL("/api/membership/" + name, origin), json = "application/json", key = crypto.randomUUID();
+  for (const [from, signedIn, type, body, id, status] of [
+    [null, true, json, "{}", key, 403], ["https://other.invalid", true, json, "{}", key, 403], [origin, false, json, "{}", key, 401],
+    [origin, true, "text/plain", "{}", key, 415], [origin, true, json, "[]", key, 400], [origin, true, json, '{"userId":"other"}', key, 400],
+    [origin, true, json, "{}", "", 400],
+  ] as const) {
+    const headers = { "content-type": type, "Idempotency-Key": id, ...from && { origin: from } };
+    const request = new Request(url, { method: "POST", headers, body });
+    const response = await POST({ request, url, locals: { root, viewer: signedIn ? { userId: "test" } : null } } as never);
     expect(response.status).toBe(status);
     expect(response.headers.get("cache-control")).toBe("private, no-store");
   }

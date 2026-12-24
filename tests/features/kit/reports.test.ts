@@ -20,9 +20,15 @@ it("refuses another origin, a wrong shape, a long one and a signed-out person be
 });
 
 it("reads a report of one shape only: never a person, a game or a price", () => {
-  expect(readPlayReport(good)).toEqual({ session: "play", token: "secret", code: "coin-keeper" });
+  expect(readPlayReport(good)).toEqual(good);
+  expect(readPlayReport({ ...good, kind: "event" })).toEqual({ ...good, kind: "event" });
   for (const wrong of [{ session: 1 }, { session: "a\0" }, { token: null }, { kind: "stat" }, { kind: "purchase" }, { code: "a--b" },
     { code: "a".repeat(41) }, { userId: "someone" }, { gameId: "another" }, { value: 1 }])
     expect(readPlayReport({ ...good, ...wrong }), JSON.stringify(wrong)).toBeNull();
+  const stat = { ...good, kind: "stat", value: -1_000_000_000 };
+  expect(readPlayReport(stat)).toEqual(stat);
+  for (const value of [undefined, null, "7", 1.5, 1_000_000_001, Infinity]) expect(readPlayReport({ ...stat, value }), String(value)).toBeNull();
+  for (const wrong of [{ analytics: true }, { day: "2030-01-01" }]) for (const said of [stat, { ...good, kind: "event" }])
+    expect(readPlayReport({ ...said, ...wrong }), JSON.stringify(wrong)).toBeNull();
   for (const key of Object.keys(good)) expect(readPlayReport({ ...good, [key]: undefined }), key).toBeNull();
 });
