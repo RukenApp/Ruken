@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { payoutsOf } from "../../../src/features/money/adapters.ts";
 import { toMonth } from "../../../src/features/money/calendar.ts";
-import { sendNext } from "../../../src/features/money/payday.ts";
+import { payHour, sendNext } from "../../../src/features/money/payday.ts";
 import type { Payouts } from "../../../src/features/money/ports.ts";
 import { inLedger, postEntry, type LedgerLine } from "../../../src/features/money/store/ledger.ts";
 import { approvePayday, buildPayday, type PaydayRefused, refusedTwice, setAside, settlePayout, stopPayday, whoIsPaid } from "../../../src/features/money/store/payday.ts";
@@ -407,9 +407,10 @@ describe("what happens meanwhile", () => {
     expect([sends.length, await states(), await runState(runId)]).toEqual([2, ["sent", "sent"], "done"]);
   });
 
-  // Rows 1 to 3 are the month, the entry and the call of the first transaction, and 4 to 6 the call, the month and the entry of the second.
-  it.each([1, 2, 3, 4, 5, 6])("asks the provider once, also when a run stops before row %p", async nth => {
-    const userId = await payee(), before = nth < 4;
+  // Writes 1 to 4 are the month, the entry, its lines and the call of the first transaction, and 5 to 8 the call, the month, the entry and its
+  // lines of the second. So 5 is a stop between the provider's yes and the first thing we write of it.
+  it.each([1, 2, 3, 4, 5, 6, 7, 8])("asks the provider once, also when a run stops before write %p, and finds later that it was sent", async nth => {
+    const userId = await payee(), before = nth < 5;
     await agreed([userId, 3000]);
     const { id } = await payoutOf(userId);
     const [did, logged] = await quietly(() => hour(undefined, { on: stoppingAt(db, nth, Infinity) }));
@@ -419,9 +420,15 @@ describe("what happens meanwhile", () => {
     expect(await books.accounts()).toEqual({ "studios:2027-03": 3000, [before ? `maker:${userId}:payable` : "payouts:sending"]: -3000 });
     await hour();
     expect([sends.length, (await payoutOf(userId)).state]).toEqual([1, before ? "sent" : "sending"]);
+
+    // An hour later the search finds it, and nothing is sent again.
+    const port: Payouts = { ...payoutsOf(root), send: async one => { sends.push(one); return { sent: "co:" + one.key }; }, find: async key => ({ id: "co:" + key, status: "sent" }) };
+    expect(await asRequest(db, () => payHour(root, at(NEXT_HOUR), port))).toMatchObject({ did: { looks: { moved: before ? 0 : 1, tried: 0 } }, failed: [] });
+    expect(await payoutOf(userId)).toMatchObject({ state: "sent", providerId: "co:" + id });
+    expect([sends.length, await books.accounts()]).toEqual([1, { "studios:2027-03": 3000, "coinflow:held": -3000 }]);
   });
 
-  it.each([4, 5, 6])("writes the answer down at a second try when the first one stops before row %p", async nth => {
+  it.each([5, 6, 7, 8])("writes the answer down at a second try when the first one stops before write %p", async nth => {
     const userId = await payee();
     await agreed([userId, 3000]);
     expect(await hour(undefined, { on: stoppingAt(db, nth) })).toEqual({ did: { ...NONE, sent: 1 }, failed: [] });
