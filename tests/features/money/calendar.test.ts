@@ -11,7 +11,7 @@ describe("months and days", () => {
     expect(String(toMonth(text))).toBe(text);
   });
 
-  it.each(["2026-13", "2026-00", "2026-1", "26-11", "2026-11-01", ""])("refuses "%s" as a month", text => {
+  it.each(["2026-13", "2026-00", "2026-1", "26-11", "2026-11-01", ""])('refuses "%s" as a month', text => {
     expect(isMonth(text)).toBe(false);
     expect(() => toMonth(text)).toThrow(RangeError);
   });
@@ -96,6 +96,14 @@ describe("a payment for longer than a month", () => {
     expect(longUntil(starts, ends)).toBeNull();
     // 32 days less one hour, as they go forward on 14 March.
     expect(longUntil(startOf("2027-03-01"), startOf("2027-04-02"))).toBe("2027-04-02");
+  });
+
+  it("is an ordinary one at exactly 31 times 24 hours, though the clocks going forward end it a day later", () => {
+    // From 23:30 on 4 March there to 00:30 on 5 April, which are 32 days apart.
+    const starts = at("2027-03-05T05:30:00Z"), ends = at("2027-04-05T05:30:00Z");
+    expect(ends.getTime() - starts.getTime()).toBe(31 * 24 * 3_600_000);
+    expect(longUntil(starts, ends)).toBeNull();
+    expect(longUntil(starts, new Date(ends.getTime() + 60_000))).toBe("2027-04-05");
   });
 
   it("reads both days in Chicago", () => {

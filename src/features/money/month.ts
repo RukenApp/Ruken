@@ -28,6 +28,9 @@ export interface PoolPayment {
   userId: string;
   /** What it put into the pool. */
   cents: bigint;
+  /** The row of `Rules` it keeps, of the month it was paid in, and that row's percent for the fan's part. */
+  rules: number;
+  fanPercent: number;
   /** The maker who brought this member, when this payment counts for them and they are still here (`bringerOf`). */
   broughtBy: string | null;
   /** Only for a payment for longer than 31 days: what the member played on all its days. That play is in nobody's `play`. */
@@ -42,25 +45,30 @@ export interface PoolMonth {
   play: readonly (Hours & { userId: string })[];
   /** What the month before carried in. Below zero, it only makes every share smaller. */
   carriedCents: bigint;
-  /** What came back with no payment of this month behind it: fake-play money, and an earlier payment's reversed dispute. */
+  /** What came back with no payment of this month behind it: fake-play money, and `cameBackOf` the earlier payments. */
   cameBackCents: bigint;
   /** Games that count for nothing here: the ones Ruken itself publishes, and the ones it holds for a maker who left. */
   leftOut: ReadonlySet<string>;
-  /** The month's `Rules.fanPercent`. */
-  fanPercent: number;
 }
 
 export interface PoolShares {
   /** One for each payment whose fan part is above zero. */
-  fans: { paymentId: string; userId: string; makerUserId: string; cents: bigint }[];
+  fans: { paymentId: string; userId: string; makerUserId: string; cents: bigint; rules: number }[];
   /** Every game that counted, by id, also at 0 cents. `weight` is its sum in billionths of a cent. */
   games: { gameId: string; seconds: number; weight: bigint; cents: bigint }[];
   /** What moves to the next month's pool. */
   carryCents: bigint;
 }
 
+/**
+ * What came back to the pool from payments of final months. One counts only when it was given back as the month began and isn't
+ * as the month ends. Lost and won back inside one month, it moved nothing, and counting it would move other members' money.
+ */
+export const cameBackOf = (earlier: readonly { poolCents: bigint; backAtStart: boolean; backAtEnd: boolean }[]) =>
+  sum(earlier.filter(({ backAtStart, backAtEnd }) => backAtStart && !backAtEnd).map(({ poolCents }) => poolCents));
+
 /** Shares one month's pool. The fans', the games' and what carries always add up to the pool. */
-export function sharePool({ poolCents, payments, play, carriedCents, cameBackCents, leftOut, fanPercent }: PoolMonth): PoolShares {
+export function sharePool({ poolCents, payments, play, carriedCents, cameBackCents, leftOut }: PoolMonth): PoolShares {
   if (cameBackCents < 0n || payments.some(({ cents }) => cents < 0n)) throw new RangeError("Money that reached the pool can't be below zero");
   if (new Set(payments.map(({ id }) => id)).size < payments.length) throw new RangeError("A payment is in the pool twice");
   if ([...play, ...payments.flatMap(({ longPlay }) => longPlay ?? [])].some(({ seconds }) => !Number.isSafeInteger(seconds) || seconds < 0))
@@ -84,7 +92,7 @@ export function sharePool({ poolCents, payments, play, carriedCents, cameBackCen
 
   let loose = ((carriedCents > 0n ? carriedCents : 0n) + cameBackCents) * FINE;
   const fanParts = new Map<string, bigint>(), own = new Map<string, bigint>();
-  for (const { id, userId, cents, broughtBy, longPlay } of payments) {
+  for (const { id, userId, cents, broughtBy, fanPercent, longPlay } of payments) {
     const fan = broughtBy === null ? 0n : partOf(cents, fanPercent), rest = (cents - fan) * FINE;
     if (fan) fanParts.set(id, fan);
     if (!longPlay) { add(own, userId, rest); continue; }
@@ -103,9 +111,9 @@ export function sharePool({ poolCents, payments, play, carriedCents, cameBackCen
   const shares = left && sum(weights.values()) ? shareOut(left, weights) : new Map([[CARRY, left]]);
 
   return {
-    fans: payments.flatMap(({ id, userId, broughtBy }) => {
+    fans: payments.flatMap(({ id, userId, broughtBy, rules }) => {
       const cents = fans.get(id) ?? 0n;
-      return broughtBy !== null && cents ? [{ paymentId: id, userId, makerUserId: broughtBy, cents }] : [];
+      return broughtBy !== null && cents ? [{ paymentId: id, userId, makerUserId: broughtBy, cents, rules }] : [];
     }).sort((a, b) => byText(a.paymentId, b.paymentId)),
     games: [...seconds].map(([gameId, played]) => ({
       gameId, seconds: Number(played), weight: weights.get(gameId) ?? 0n, cents: shares.get(gameId) ?? 0n,
@@ -116,7 +124,8 @@ export function sharePool({ poolCents, payments, play, carriedCents, cameBackCen
 
 /**
  * The maker a payment's fan part goes to, or null. Only the link a member's first membership ever started from counts, never
- * their own, and only for a payment less than `months` months after their first one, by Chicago days.
+ * their own, and only for a payment less than `months` months after their first one, by Chicago days. `months` is the
+ * `Rules.fanMonths` the payment keeps.
  */
 export function bringerOf(member: { userId: string; starts: readonly { startedAt: Date; broughtBy: string | null }[]; firstPaidAt: Date },
   paidAt: Date, months: number): string | null {
@@ -135,14 +144,15 @@ export interface MoneyLine<Cents = bigint> {
   sales?: number;
   seconds?: number;
   fans?: number;
-  /** Why, on a fix. */
+  /** Why, on a fix, and the month it puts right. */
   says?: string;
+  aboutPeriod?: Month;
 }
 
 export interface StudioMonth {
   makerUserId: string;
   lines: MoneyLine[];
-  /** The rows of rates its sales were split by. */
+  /** The rows of rates its sales and its fans' payments keep. */
   rules: ReadonlySet<number>;
 }
 
@@ -151,10 +161,14 @@ export interface MonthFacts {
   sales: readonly { makerUserId: string; gameId: string; cents: bigint; taxCents: bigint; feeCents: bigint; rukenCents: bigint; rules: number }[];
   /** The games' shares of the pool, each with its maker. */
   pool: readonly { makerUserId: string; gameId: string; seconds: number; cents: bigint }[];
-  fans: readonly { makerUserId: string; userId: string; cents: bigint }[];
+  fans: readonly { makerUserId: string; userId: string; cents: bigint; rules: number }[];
   /** The other lines, each already above or below zero. */
-  others: readonly { makerUserId: string; kind: keyof typeof OTHERS; refId: string; cents: bigint; gameId?: string; says?: string }[];
+  others: readonly OtherLine[];
 }
+
+/** Only a fix is about another month, and every fix says which. */
+type OtherLine = { makerUserId: string; refId: string; cents: bigint; gameId?: string; says?: string }
+  & ({ kind: "fix"; aboutPeriod: Month } | { kind: Exclude<keyof typeof OTHERS, "fix">; aboutPeriod?: undefined });
 
 /** The key each other line starts with, in the order a statement has them. */
 const OTHERS = { fan_back: "fan-back", dispute: "dispute", dispute_back: "dispute-back", fix: "fix" } as const;
@@ -176,9 +190,9 @@ export function studioTotals({ sales, pool, fans, others }: MonthFacts): StudioM
       lines.push({ key: `pool:${gameId}`, gameId, cents, seconds });
     if (brought.length) lines.push({ key: "fans", cents: sum(brought.map(({ cents }) => cents)), fans: new Set(brought.map(({ userId }) => userId)).size });
     for (const kind of Object.keys(OTHERS) as (keyof typeof OTHERS)[])
-      for (const { refId, cents, gameId, says } of (lineOf.get(makerUserId) ?? []).filter(line => line.kind === kind).sort((a, b) => byText(a.refId, b.refId)))
-        lines.push({ key: `${OTHERS[kind]}:${refId}`, cents, ...(gameId && { gameId }), ...(says && { says }) });
-    return { makerUserId, lines, rules: new Set(sold.map(({ rules }) => rules)) };
+      for (const { refId, cents, gameId, says, aboutPeriod } of (lineOf.get(makerUserId) ?? []).filter(line => line.kind === kind).sort((a, b) => byText(a.refId, b.refId)))
+        lines.push({ key: `${OTHERS[kind]}:${refId}`, cents, ...(gameId && { gameId }), ...(says && { says }), ...(aboutPeriod && { aboutPeriod }) });
+    return { makerUserId, lines, rules: new Set([...sold, ...brought].map(({ rules }) => rules)) };
   });
 }
 
@@ -198,15 +212,15 @@ function plain(cents: bigint): number {
 }
 
 /** One studio's statement. The people's cents add up to the lines', and a total below zero comes off what each earns later. */
-export function statementOf({ makerUserId, lines, rules }: StudioMonth, month: Month, shares: readonly Share[]): StatementDocument {
+export function statementOf({ makerUserId, lines, rules }: StudioMonth, month: Month, shares: readonly Share[], rows = RULES): StatementDocument {
   if (shares.reduce((all, { percent }) => all + percent, 0) !== 100) throw new RangeError("A studio's shares must add up to 100");
-  const total = sum(lines.map(({ cents }) => cents)), now = rulesFor(month).number;
+  const total = sum(lines.map(({ cents }) => cents)), now = rulesFor(month, rows).number;
   const parts = shareOut(total, new Map(shares.map(({ userId, percent }) => [userId, BigInt(percent)])));
   return {
     month, makerUserId, cents: plain(total),
     lines: lines.map(line => ({ ...line, cents: plain(line.cents) })),
     people: shares.map(({ userId, percent }) => ({ userId, percent, cents: plain(parts.get(userId)!) })),
-    rates: RULES.filter(({ number }) => number === now || rules.has(number))
+    rates: rows.filter(({ number }) => number === now || rules.has(number))
       .map(({ number, extraPercent, poolPercent, fanPercent }) => ({ number, extraPercent, poolPercent, fanPercent })),
   };
 }

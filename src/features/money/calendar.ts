@@ -85,9 +85,11 @@ export function paydayOf(month: Month): Day {
 
 /**
  * The last day of a payment that is for more than 31 days, or null when it is for 31 or fewer. Such a payment is split only
- * once that day has passed. Days are counted, not hours, because a clock change adds one.
+ * once that day has passed. It is longer only when both its Chicago days and its hours are, because a clock change can add an
+ * hour to 31 days, or carry their end past midnight into one more.
  */
 export function longUntil(starts: Date, ends: Date): Day | null {
   const last = chicagoDayOf(ends.getTime());
-  return date(chicagoDayOf(starts.getTime())).until(last).days > 31 ? last : null;
+  const days = date(chicagoDayOf(starts.getTime())).until(last).days;
+  return days > 31 && ends.getTime() - starts.getTime() > 31 * 86_400_000 ? last : null;
 }
