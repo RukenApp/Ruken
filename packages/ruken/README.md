@@ -64,6 +64,24 @@ sending with `set moon-run address new-address`. For online play choose
   `playtesters off moon-run`, then `playtesters invite moon-run` to copy a link.
   Add `--new` to replace it. Use `playtesters yes moon-run handle`, `no` or `remove`.
 
+- Run `extras moon-run` to see what your game sells and about how much you get from
+  each sale. Add one with `extras add moon-run "Crater pack" --says "Ten new levels" --price 2.99`.
+  Add `--until 2027-03-31` to make it a season pass. `extras change moon-run crater-pack`
+  takes the same flags. Players keep the one in the store until we've checked the change.
+  An extra's code comes from its name, or give your own with `--code crater-pack`. A name with no
+  letter from A to Z and no number needs one. If you rename an extra you never sent for a check, a
+  code that matches its old name changes too, even one you typed. The answer says so. Once you've sent it, its code can't change.
+  Add a picture with `extras picture moon-run crater-pack crater.png`. Use `extras take-off`
+  to take one out of the store at once, `extras put-back` to put it back and `extras remove`
+  to delete a new one or a change.
+
+- Run `achievements moon-run` to see what players can earn and how many of them have each one. Add one with
+  `achievements add moon-run "Coin keeper" --how "Finish a level with every coin"`. Add `--secret yes` to hide it
+  until a player earns it. Its code works as an extra's does. `achievements change moon-run coin-keeper` takes the
+  same flags, and players keep the one that is out until we've checked the change. Use `achievements remove` to
+  delete a new one or a change. `achievements retire` is for a live one, and asks for its code
+  first: players who have it keep it, nobody new can earn it, and you can't bring it back.
+
 - If we send a game back or take it down and you think we got it wrong, run
   `look-again moon-run "Why you think so"`. We'll look at it again. You can ask once for each decision.
 
@@ -92,4 +110,5 @@ For `set_answer`, supply the game address in `game`, the answer name in
 
 You must run `npx ruken agree <game>`, `npx ruken throw-away <game>` and
 `npx ruken page take-down` yourself. The tools `take_off` and
-`delete_left_files` require `confirm` to match `game` exactly.
+`delete_left_files` require `confirm` to match `game` exactly, and
+`retire_achievement` requires it to match `code`.

@@ -367,12 +367,12 @@ The Store room lists what a game sells: name, kind, sold count, price, and `In t
 Five questions, one screen each, saved at every step, `Finish later` on each:
 
 1. **Kind**: `Something to keep`, or a season pass with `Until which day?` (31 January, 31 March, 30 June, another day; at most 365 days ahead).
-2. **Name**, 40 letters. Its code is made from the name, shown to copy, and fixed once sent. A new extra may not take a code that any other extra of the game has, accepted or not, on sale or not: `ExtraDraft` and `GameExtra` are both looked at under the game's row lock. Achievements follow the same rule with their two tables.
+2. **Name**, 40 letters. Its code is made from the name, shown to copy, and fixed once sent. A maker may give one instead, of the same shape: `--code` in the terminal, `code` in the API, and in the AI tools `code` to add and `newCode` to change. A name in another alphabet, with no letter from A to Z and no number, makes none, and the answer says to give one, so Studio (K2) asks for it then. Until the first send, a code equal to the one its name makes follows a new name, typed or not, because nothing marks who gave it. Any other code stays. When a code changes, the terminal and the AI tools say so, from what to what. Until there is a name there is no code, so Studio says an extra's id and the API and the terminal, which ask for the name first, its code. A new extra may not take a code that any other extra of the game has, accepted or not, on sale or not: `ExtraDraft` and `GameExtra` are both looked at under the game's row lock. Achievements follow the same rule with their two tables.
 3. **What do players get?**, 300 letters, and a picture. The picture uses the path pictures use today: `pictureInfo`, `storeUpload`, `PICTURE_MAX_BYTES`, a random key. The media route asks `extraPicture(key, viewer)` in `store` when `pictureAccess()` knows no such key, so `games` learns nothing of extras.
-4. **How much?**, picked from twelve prices, each with `You get about`. Nobody types a price. `takeHome(cents)` in `src/features/store/take-home.ts` is worked out, never stored.
+4. **How much?**, picked from twelve prices, each with `You get about`. Nobody types a price here. The terminal sends the one it was given, and the server answers any other with the twelve, so an old version of it never refuses a new price. `takeHome(cents)` in `src/features/store/take-home.ts` is worked out, never stored.
 5. **Check it, then send**: `Send for a check`.
 
-One extra's screen: what is in the store now, its code with Copy, how many sold, `Change` for each part, and `Take it out of the store`, which works at once with an Undo; buyers keep it. `Put it back in the store` needs no check, because what goes back is what was accepted. A change is a new draft beside the accepted row: players keep seeing and buying the accepted one until a person accepts the change. At most 20 extras in a game's store, counted under the game's row lock. An extra can be sent once its game has been sent, so there is a version to play; changing one that is waiting takes it back to `Not finished`, and each send adds one to its `version`.
+One extra's screen: what is in the store now, its code with Copy, how many sold, `Change` for each part, and `Take it out of the store`, which works at once with an Undo; buyers keep it. `Put it back in the store` needs no check, because what goes back is what was accepted. A change is a new draft beside the accepted row: players keep seeing and buying the accepted one until a person accepts the change. At most 20 extras in a game's store, counted under the game's row lock. An extra can be sent once its game has been sent, so there is a version to play; changing one that is waiting or was sent back takes it back to `Not finished`, and each send adds one to its `version`.
 
 **An accepted change always has a higher version than the one it replaces.** A new extra's draft starts at 0. A change starts from the accepted row's `version`. Accepting copies the draft's `version` to the row. The purchase tells an old page from a new one by that number alone (section 3.4), so without this a changed price could go out under the number the old page still sends. An achievement's draft always starts at 0: nothing is bought by its version.
 
@@ -380,7 +380,7 @@ Not shown: `$… to you` totals (Slice 10's), and the buttons `Put things on sal
 
 ### 6.2 An achievement, and the kit page
 
-The Achievements room: `64%` or `New`, name, how to earn it, its code with Copy, and `Live`, `Waiting for a check`, `Not finished` or `Retired`. Three questions: name (with its code), how to earn it (80 letters), and whether it is a secret. One achievement: change its words, or `Retire`. No icons (owner's rule).
+The Achievements room: `64%` or `New`, name, how to earn it, its code with Copy, and `Live`, `Waiting for a check`, `Not finished` or `Retired`. Three questions: name (with its code), how to earn it (80 letters), and whether it is a secret. One achievement: change its words, or `Retire`. No icons (owner's rule). Its code follows the rules of an extra's (section 6.1), and a retired one keeps its code. Its name comes first, because the table keeps no draft without one. Retiring is for good, so the terminal asks for its code first, once it has read that the achievement is live, and the AI tool wants the code in `confirm`. It deletes a change beside it, also one that waits, which could not go out any more; a retired one can't be changed. One that is out is never deleted, and a draft is never retired. A game has at most 100 at once: live, waiting and unfinished ones count, a change beside one takes no more room, and retired ones don't count.
 
 `/make/[game]/kit`: the script line with Copy, then a row each for Achievements, The buy card and Events for Numbers, saying how many of each the maker has set up, as the drawn `12 set up` does. It does not say whether the game uses them: nothing records that, so the drawn "Not used yet" is left out. `Guide` opens the one line of code for it in place, with Copy. `Saves on every device` and the engine packages are not shown (section 14.2).
 
@@ -390,7 +390,7 @@ Both rooms are tiles on `GameHome.svelte`.
 
 An extra or an achievement goes through the Check machine of `map/studio.md`: draft, waiting, accepted or sent back.
 
-- Rows join the queue in `/staff/games`, after games. `/staff/store/[listing=id]` shows the name, picture, words, price and kind, beside the version that is out when it is a change.
+- Rows join the queue in `/staff/games`, after games, the oldest first. `/staff/store/[listing=id]` shows the name, picture, words, price and kind, beside the version that is out when it is a change.
 - **The checker plays it.** The game runs in the frame the game case uses (`GameFrame.svelte`, with an address from `reviewLook`), with a control for `Locked` and `Unlocked`. Ruken sends the game `ruken:owned` without and then with the code, so the checker sees it unlock and lock. For an achievement, the note shows when the game reports the code. Nothing is bought and nothing is kept.
 - The version played is the newest one waiting for a check, or the live one.
 - **Accept** or **Send back** with reasons from a fixed list (`src/features/checks/library/listing-reasons.json`, new) and a note of up to 500 letters. Either works at once; there is no decision day, as for a change to a live game.
@@ -398,6 +398,13 @@ An extra or an achievement goes through the Check machine of `map/studio.md`: dr
 - The maker sees the state and the reason on the row and on the extra's screen.
 
 `decideListing()` in `src/features/checks/repository.ts` runs one transaction: lock the game, lock the draft, refuse one that is no longer `waiting` (its maker or a purge took it back) or an old `version`, add the `ListingCheck` row, and call `acceptExtra(tx, …)` or `acceptAchievement(tx, …)`, which write the accepted row, an extra's with the draft's `version`, and delete the draft; then `appendRecord(tx, …)`.
+
+- **A new one keeps its draft's id**, so its address in Studio still works. A change keeps the accepted row, with its place, its code and whether its maker took it out of the store. A picture that nothing shows any more is deleted once the answer is saved.
+- **A yes is refused** for a change whose version isn't higher than the one that is out, and for a season whose last day is before today in Chicago: `This season is already over. Send it back so its maker can pick a new last day.` (proposed words). Nothing is kept of it, and staff can still send it back.
+- A maker's list is read as it was at one moment (repeatable read), so one that is accepted meanwhile is in it once.
+- Nobody answers about their own game's, unless nobody else on staff could, as for a game (`decided`). One of a game that Ruken took down is not in the queue and can't be answered.
+- The line is about the draft's id, as an `extra` or an `achievement`, and holds the reasons' codes. `ListingCheck` names its game after the draft is deleted. In a first week it is a call to look over, as every call on a game is.
+- Something else needs staff's own line. Any other reason can have one.
 
 ### 6.4 The maker's own test
 
@@ -407,7 +414,7 @@ An extra or an achievement goes through the Check machine of `map/studio.md`: dr
 
 As `plan.md` lines 667 and 668 name them, plus what the screens can do:
 
-`ruken achievements`, `achievements add`, `achievements change`, `achievements send`, `achievements retire`; `ruken extras`, `extras add`, `extras change`, `extras picture`, `extras send`, `extras take-off`, `extras put-back`; and `ruken kit`, `kit add` and `kit stop` for stats and events. `extras` prints `You get about $1.82` beside each price. Each has its MCP tool and parity row.
+`ruken achievements`, `achievements add`, `achievements change`, `achievements send`, `achievements retire`, `achievements remove` for a new one or a change; `ruken extras`, `extras add`, `extras change`, `extras picture`, `extras send`, `extras take-off`, `extras put-back`, `extras remove`; and `ruken kit`, `kit add` and `kit stop` for stats and events. `extras` prints `You get about $1.82` beside each price. Each has its MCP tool and parity row.
 
 ## 7. What a person has
 
@@ -458,7 +465,7 @@ A Membership row in Settings opens `/settings/membership`.
 - **The account page** (Slice 8's `AccountPage.svelte`) gains two rows: how many extras the person owns, and the membership's state. The rows come from `ownedExtras()` and `premiumAccess`. The extras' names open with the other personal details, behind its WhyGate. No price or payment is shown; Slice 10's money rooms are for that.
 - Ruken turning buying off by itself when Coinflow stops answering comes with Coinflow (Gate 3).
 
-New record actions: `listing.accept`, `listing.send_back`, `game.store_off`, `game.store_on`, and the switch's own two. Their rows go in `tests/features/staff/presses/store.ts` (new), joined by one line in `presses.ts`.
+New record actions: `listing.accept`, `listing.send_back` (their sentences are Unit M1a's and their press M1b's), `game.store_off`, `game.store_on`, and the switch's own two. Their rows go in `tests/features/staff/presses/store.ts` (new), joined by one line in `presses.ts`.
 
 ## 9. Database migrations, rollback, purge and the preview seed
 
@@ -538,7 +545,7 @@ Each opens `BEGIN; SET LOCAL lock_timeout = '5s';` and ends `COMMIT;`. Each only
 | `GameSignal` | — | `stopped` is set |
 | `ListingCheck`, `GameStoreOff`, `MembershipCharge`, `MembershipRefundIntent`, `MembershipRefund` | stay | stay |
 
-Pictures: `accountFiles()` learns the keys on `GameExtra` and `ExtraDraft`, so a waiting picture on a handed-over game goes and an accepted one stays. A change that keeps its picture has the accepted extra's key on its draft, so a draft's key goes only when nothing still up, no other game and no child-safety case uses it. `heldFiles()` there checks it with the files that wait on a live game itself, its held clips and pictures. A removed game's folder goes whole, as today; What you own shows no picture. These objects are deleted before their rows, so a run that fails is finished by the next one. For that the purge first marks the maker's games under their locks (`leaveGames()`): the `waiting` extras go back to `draft` and nothing waits for staff any more, so staff can't accept one whose picture is about to go. A game off Ruken loses its `livePullId`, so taking back its take-down can't put it up empty. One that staff take down after that stops the run, and the next one deletes its files.
+Pictures: `accountFiles()` learns the keys on `GameExtra` and `ExtraDraft`, so a waiting picture on a handed-over game goes and an accepted one stays. A change that keeps its picture has the accepted extra's key on its draft, so a draft's key goes only when nothing still up, no other game and no child-safety case uses it. `heldFiles()` there checks it with the files that wait on a live game itself, its held clips and pictures. A removed game's folder goes whole, as today; What you own shows no picture. These objects are deleted before their rows, so a run that fails is finished by the next one. For that the purge first marks the maker's games under their locks (`leaveGames()`): the `waiting` extras and achievements go back to `draft` and nothing waits for staff any more, so staff can't accept one whose picture is about to go. A game off Ruken loses its `livePullId`, so taking back its take-down can't put it up empty. One that staff take down after that stops the run, and the next one deletes its files.
 
 **The purge takes the `User` lock before any checkout**, as buying does: `finishDeletion()` locks the row right after it claims the request, with `FOR NO KEY UPDATE`, and has done since Slice 8. Without it, a purge that deletes a checkout and a press that holds the `User` row could each wait for the other. After the claim, because `cancelDeletion()` takes the request before the `User` row. Not `FOR UPDATE`, because that would also stop every insert that names the person, and an edit to their page makes one while it holds the page's lock, which Slice 8's Unit H has the purge take next.
 
@@ -788,6 +795,7 @@ Sizes are changed lines, estimated. No unit goes over about 1,000: one that woul
 | **K1** | `store/making.ts` and `selling-repository.ts` without `send`; `extraPicture` and its line in the media route; `/api/v1/games/[game]/extras…`; the CLI, MCP and parity rows; `code` in `api.server.ts` | J, D | 850; service / terminal | `.pg.ts`: another's game, 20 extras, a code used by a draft and by an accepted extra, two drafts at once with one code, a change beside the accepted row that starts from its version; a waiting picture private, an accepted one public; the parity and pack tests; no command, route or tool named `send` |
 | **L1** | `kit/making.ts` without `send`; `/api/v1/…/achievements…`; the CLI, MCP and parity rows | K1, F | 650 | `.pg.ts`: change beside the live one; a code in both tables; retire keeps earners; parity |
 | **M1** | `checks/listings.ts`, `decideListing`, `acceptExtra`, `acceptAchievement`; the queue rows; `/staff/store/[listing=id]` with Locked and Unlocked; the press and its manifest file; the reasons | L1, G | 950; decide / case | on the seed's waiting items, `.pg.ts`: an old version refused, and a draft that is no longer `waiting` (section 6.3); accept writes one row and one record line, a failed line rolls back; an accepted price change raises `GameExtra.version`, and a buy with the old one answers `changed`; a job without `to_check` gets `404`; journey |
+| **M1a, M1b** | M1 in two parts. **M1a**: all of it that needs no screen, which is the reasons, the rows of the queue as `checks.listings`, `checks.decideListing` and the record's sentences. **M1b**: the queue on the page, the case, its press and the manifest file, and the buy with an old version, which needs E1's buying | M1a: L1. M1b: M1a, G, E1 | 700; 400 | M1a: `tests/features/checks/listings.pg.ts`. M1b: the rest of M1's |
 | **M2** | `send` for extras and achievements: the two services, their `/api/v1` routes, `extras send`, `achievements send`, the MCP tools and parity rows; a change to a waiting one taking it back | M1 | 500 | `.pg.ts`: a game never sent, an unfinished draft, sent twice, changed while waiting; sent, checked and on sale from the terminal alone; parity and pack tests |
 | **K2** | The Store room, with one store off and the line of 2.3; the five questions, one extra, `/api/make/[game]/extras…` with `send`; the tile on `GameHome.svelte`; consent routes | M2 | 950; room / questions | stories of every state; a season's last day in Chicago; the journey on 360x640 |
 | **L2** | The Achievements room, three questions, one achievement, the kit page, their browser commands with `send` | K2 | 850; rooms / kit page | stories; the code copied is the code the server takes; every guide line runs with no kit loaded; journey |
@@ -945,6 +953,7 @@ From Slice 8's section 14.2: the `buying` switch and one game's store off (Unit 
 | `Saves on every device` on the kit page | Out: planned nowhere, and it needs its own design. A game's saves stay in the browser, as now |
 | Kit packages for Unity, Godot, Unreal, GameMaker and Bevy (`owner-rules.md` lines 133 and 135) | Out: five packages to publish on other companies' stores, each an account and a release. The script line works for any web export. Proposed after this slice |
 | V1's protected file folder for each extra, and a signed note for a game's own server | Out: the games Worker has no database (decision 12) |
+| A sweep for pictures nothing names | Later. An extra's old picture is deleted after its change is saved; when that fails, it is logged, the change stands and the file stays, which no address serves. A job would list each game's `pictures/<id>/` and delete what no row and no child-safety case names, but nothing from the last day, because an upload is stored before its row. A removed game's folder goes whole already |
 | Leaderboards | After public launch (`plan.md` line 680) |
 | Per-player rows under a made-up name | Out until drawn (decision 11) |
 | `New DLC` notices to followers | Slice 11, with the others |
@@ -994,7 +1003,7 @@ Under the overnight directive and the rule of 2026-12-17 05:42 UTC, each default
 18. **Putting an extra back needs no check.** V1 asked for one; the mockup shows none, and what goes back is what was accepted.
 19. **Every change is checked, the price too**, as `#x-one` says.
 20. **A decision on an extra works at once**, not on decision day.
-21. **Twenty extras a game; a season of at most 365 days, in Chicago time**, sold until the end of its last day.
+21. **Twenty extras and a hundred achievements a game, not counting retired ones; a season of at most 365 days, in Chicago time**, sold until the end of its last day.
 22. **`You get about` is `68% − 21¢`, rounded.** It gives all twelve drawn numbers exactly. The true fee is Coinflow's; one constant changes it.
 23. **`Most of what you pay goes to Pixel Fern` is left out.** It is false for a 99¢ extra, where the maker gets 46¢. If the owner wants the line, it can show from $1.99 up.
 24. **Buying off doesn't stop joining the free beta.** `sign_ups` does that.
@@ -1010,6 +1019,7 @@ Under the overnight directive and the rule of 2026-12-17 05:42 UTC, each default
     - A change while the card is open: `This extra changed since you opened it. Check it before you pay.` and `This isn't in the store any more.`
     - Joining first, over a game: `You have to join Ruken to buy this. Joining closes Moss Runner.` and `Stay in the game`
     - A started payment for an older version: `This extra changed after you started to pay. You pay the price from then.`
+    - A check of a season that ended while it waited: `This season is already over. Send it back so its maker can pick a new last day.`
     - Free cancel: `Your membership ends now. Everything you bought stays yours. Join again any time.`
     - Privacy: `What you buy. We keep what you bought, when, and what it cost. If you delete your account we keep the sale without your name, so the people who made it can be paid.`
     - Privacy: `Achievements and scores. A game can tell us what you earned and your best scores. Your friends may see what you earned this week.`

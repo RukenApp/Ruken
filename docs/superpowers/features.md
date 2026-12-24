@@ -617,6 +617,22 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - Every state at the four layouts, a double press, a lost or refused answer, a new price that is read slowly or not at all, Back, crypto on this device and by scan, the maker's test, and the age check's way back: the stories of `Games/Buy`, checked by `tests/stories/buy.pw.ts` and the catalogue.
 - The machine against its drawing: `tests/lib/machines/arrows.test.ts`. A payment that was started or pressed, as the store reads it, and what an age check that came back said: `tests/features/store/store.pg.ts`. Join's way back: `tests/features/membership/routes.test.ts` and `next.test.ts`.
 
+### K1. Making extras in the terminal and the API
+
+- No journey changes: Studio's room comes with K2. A maker lists, adds, changes, takes out, puts back and deletes extras with `npx ruken extras`, its AI tools and the API. Nothing is sent for a check yet: `tests/api/v1-cli.pg.ts` and `tests/packages/ruken-parity.test.ts`.
+- Only for their own game, 20 at most, one code each also when two are added at once, and a change stays beside what players see: `tests/features/store/making.pg.ts`.
+- Every picture is cleaned. One that waits is for its maker and staff only, and an accepted one is for all. The same file.
+
+### L1. Making achievements in the terminal and the API
+
+- No journey changes: Studio's room comes with L2. A maker lists, adds, changes, retires and deletes achievements with `npx ruken achievements`, its AI tools and the API. Retiring asks for its code first, and nothing is sent for a check yet: `tests/api/v1-cli.pg.ts` and `tests/packages/ruken-parity.test.ts`.
+- Only for their own game, 100 at most besides retired ones, one code each among new, live and retired ones, and a change stays beside what players see. Whoever earned a retired one keeps it, and nobody new can earn it: `tests/features/kit/making.pg.ts`.
+
+### M1a. The answer about an extra or an achievement
+
+- No journey changes: the case and its press come with M1b. What waits is listed the oldest first, a yes puts it out at once and a no goes back with its reasons, each with one line in the record or not at all: `tests/features/checks/listings.pg.ts`.
+- An old version, one its maker took back, a second person's answer and a person's own are refused, and nothing changes. The same file. The reasons: `tests/features/checks/listings.test.ts`. What the record says: `tests/features/staff/record-lines.test.ts`.
+
 ### J. Leaving
 
 - No journey changes. Of a buyer who leaves, only their sales and what may still be paid are kept, and those name nothing but the emptied account: `tests/features/accounts/store-purge.pg.ts`.
