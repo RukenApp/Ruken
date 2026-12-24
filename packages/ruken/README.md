@@ -105,7 +105,8 @@ sending with `set moon-run address new-address`. For online play choose
 ## See your money
 
 - Run `money` to see what you earned, when it's paid and your statements. Read one with `money statement` and the
-  letters at the end of its line. `money shares` says who shares your studio's money.
+  code at the end of its line. `money shares` says who shares your studio's money, and why someone's share waits.
+- A computer you let in before Ruken started paying can't see your money. Ruken tells you, and you run `sign-in` again.
 - You can only read here. To change your shares, how you're paid or your tax form, sign in on
   ruken.io/studio/money. While that page isn't open yet, Ruken answers `This isn't here.`
 
@@ -116,6 +117,7 @@ Use `page`, `page set name "Studio name"`, `page set address my-studio` or
 `page set colours 0` for the original colours. Use `page photo me.jpg` or
 `page photo remove`. The command `page take-down` asks for your address.
 Use `page put-back` to show the page again.
+If your Bring a fan link changes with your address, `page set address` says so. Share the new link.
 A new photo, banner or link says `being checked` until players can see it.
 
 Use `links add "Home" https://example.org` and `links` to find the link ID.

@@ -33,6 +33,8 @@ export interface ComputerAsk {
   from: string;
   seconds: number;
   warning: string | null;
+  /** What it can read that is private, while there is any. */
+  reads: string | null;
 }
 
 export async function change(step: string, values: Record<string, string> = {}, signal?: AbortSignal) {

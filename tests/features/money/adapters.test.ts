@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn, type Mock } from "bun:test";
-import { moneyOn, payoutsOf, takingsOf, taxFormsOf } from "../../../src/features/money/adapters.ts";
+import { keyReadsMoney, MONEY_SINCE, moneyOn, payoutsOf, takingsOf, taxFormsOf } from "../../../src/features/money/adapters.ts";
 import { readPayouts, readTakings, readTaxForms } from "../../../src/features/money/answers.ts";
 import { toMonth } from "../../../src/features/money/calendar.ts";
 import { fakePayouts } from "../../../src/features/money/fake-payouts.ts";
@@ -23,6 +23,17 @@ describe("in production", () => {
       () => payouts.send({ key: "one", person: "one", to: { bank: "fake-bank" }, cents: 499 }), () => taxForms.form("one", "us", "/"), () => taxForms.state("one"),
     ]) await expect(ask()).rejects.toThrow("Money is off");
   });
+});
+
+it("reads money for a computer only when it was let in since money opened", () => {
+  const production = rootOf(true), since = "2027-06-01T15:00:00Z", before = new Date("2027-06-01T14:59:59Z"), after = new Date(since);
+  expect([before, after].map(at => keyReadsMoney(production, at, since, true))).toEqual([false, true]);
+  // On, and nobody said since when: no computer reads any.
+  expect(keyReadsMoney(production, after, null, true)).toBe(false);
+  // While nobody is paid there is no amount to read, and in a preview nobody real is there.
+  expect([keyReadsMoney(production, before, null, false), keyReadsMoney(rootOf(false), before, since)]).toEqual([true, true]);
+  // The commit that turns money on says since when.
+  expect(moneyOn(production)).toBe(MONEY_SINCE !== null);
 });
 
 it("is the fakes everywhere else", () => {

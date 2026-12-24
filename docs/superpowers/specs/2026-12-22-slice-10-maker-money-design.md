@@ -845,7 +845,9 @@ Slice 9's Store room gains `$389.26 to you after fees` beside each extra's count
 
 ### 4.6 In the terminal
 
-`ruken money` says what Money says: what is in the way, what comes and when, what each studio made so far, and its statements. `ruken money statement <statement>` reads one, and `ruken money shares` says who shares. Each has an AI tool that does the same. They only read, for whoever's key it is, and answer `404` while their page does. To change something, the person signs in on the page (decision 38). `money ask` comes with F2. Bring a fan isn't in it yet.
+`ruken money` says what Money says: what is in the way, what comes and when, what each studio made so far, and its statements. `ruken money statement <statement>` reads one, and `ruken money shares` says who shares. Each has an AI tool that does the same. They only read, for whoever's key it is, and answer `404` while their page does. `money shares` says why someone else's share waits, in the two ways Money does. To change something, the person signs in on the page (decision 38). `money ask` comes with F2. Bring a fan isn't in it yet.
+
+**An older computer can't read pay.** While money is on, the page that lets a computer in says `It can see what you earn too.` One that was let in before `MONEY_SINCE` reads nothing of money, and is told to run `npx ruken sign-in` again. The key's own `createdAt` says when that was, so there is no new column. The unit that turns money on in production sets `MONEY_SINCE` in the same commit, to at least ten minutes after it is live: with no date there, no computer reads any.
 
 ## 5. Shares and fans
 

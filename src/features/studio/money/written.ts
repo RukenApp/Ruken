@@ -1,6 +1,6 @@
 import { localeOf, makeFormat } from "../../../lib/words/format.ts";
 import type { MoneyWords } from "../../../lib/words/money/index.ts";
-import type { MoneyPage, SharesOnMoney, StatementPage, StudioMoney, WayEnd } from "../../money/money.browser.ts";
+import type { MoneyPage, SharesOnMoney, StatementPage, StudioMoney, Waits, WayEnd } from "../../money/money.browser.ts";
 
 /** Amounts, days and months as the money pages write them. A payday is a day already, so no time zone may move it. */
 export function moneyFormat(language: string) {
@@ -100,9 +100,13 @@ export const statementSays = ({ month, mine, paidOn }: StudioMoney["statements"]
 export const statementLede = ({ finalOn, paid, coming }: StatementPage, { statement: w }: MoneyWords, { day }: MoneyFormat) =>
   [finalOn && w.final(day(finalOn)), paid ? w.paid(day(paid)) : coming && w.coming(day(coming))].filter(Boolean).join(" ");
 
+/** Why the share of someone else waits. */
+export const shareWaits = (why: NonNullable<Waits>, name: string | null, { others, statement: { left } }: MoneyWords) => (why === "no-way" ? others.noWay : others.waits)(name ?? left);
+
 /** Where someone's part of a statement went, goes, or why it waits. */
-export function partGoes({ name, way, mine, waits }: StatementPage["people"][number], paid: boolean, { statement: w, others }: MoneyWords): string {
-  if (waits) return (waits === "no-way" ? others.noWay : others.waits)(name ?? w.left);
+export function partGoes({ name, way, mine, waits }: StatementPage["people"][number], paid: boolean, words: MoneyWords): string {
+  const { statement: w } = words;
+  if (waits) return shareWaits(waits, name, words);
   return [way && (way.kind === "bank" ? paid ? w.paidBank : w.toBank : paid ? w.paidWallet : w.toWallet)(way.last4), mine && w[mine]].filter(Boolean).join(" · ");
 }
 

@@ -212,6 +212,8 @@ export interface StatementDocument {
 export interface WayEnd { kind: "bank" | "usdc"; last4: string }
 /** All that the others in a split are told of what is in the way of someone's pay. */
 export type Waits = "no-way" | "waits" | null;
+/** The rows about shares, with that for each person in each studio, in the order they are in. */
+export type SharesWaiting = Pick<SharesOnMoney, "asks"> & { studios: (SharesOnMoney["studios"][number] & Pick<StudioMoney, "waits">)[] };
 
 /** What someone is paid, as only they see it. */
 export interface OwnPay {

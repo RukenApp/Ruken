@@ -16,7 +16,7 @@
   import FansCard from "./FansCard.svelte";
   import ShareAsks from "./ShareAsks.svelte";
   import SharesCard from "./SharesCard.svelte";
-  import { moneyFormat, moneyLede, moneyNotes, moneyState, nothingYet, ownPart, payCard, statementSays, wayIn } from "./written.ts";
+  import { moneyFormat, moneyLede, moneyNotes, moneyState, nothingYet, ownPart, payCard, shareWaits, statementSays, wayIn } from "./written.ts";
   import "../studio.css";
 
   let { page, visit = (path: string) => location.assign(path), pay = "", open = false, fans = null, trying = false, onretry }: {
@@ -40,7 +40,7 @@
   const mine = $derived(page && ownPart(page, w, f));
   const name = (person: string | null) => person ?? w.statement.left;
   /** A line under each name in a studio's shares. */
-  const under = ({ shares, waits }: StudioMoney) => waits.map((why, at) => why && (why === "no-way" ? w.others.noWay : w.others.waits)(name(shares?.people[at]?.name ?? null)));
+  const under = ({ shares, waits }: StudioMoney) => waits.map((why, at) => why && shareWaits(why, shares?.people[at]?.name ?? null, w));
   /** An ask that waits for them stands first. One they answered is the last thing on the page. */
   const asks = $derived((page?.asks ?? []).filter(({ answer }) => answer === null)), answered = $derived((page?.asks ?? []).filter(({ answer }) => answer !== null));
   /** Shows the rest of a studio's statements, and goes on at the first of them. */

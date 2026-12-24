@@ -68,6 +68,14 @@ it("reads who shares, and no amount", async () => {
   expect(body.studios).toMatchObject([{ name: LANTERN, people: ["You · 60%", WILHELMINA + " · 40%"] }]);
   expect((await ask(shares, moneyId("wilhelmina"))).body.studios).toMatchObject([{ name: LANTERN, people: [LANTERN + " · 60%", "You · 40%"] }]);
   expect(JSON.stringify(body)).not.toContain("$");
+
+  // Why someone else's share waits, in the one word Money has for it, and never their own reason.
+  const theirs = { where: { userId: moneyId("wilhelmina") } }, { confirmedAt } = await db.payoutWay.findFirstOrThrow({ ...theirs, select: { confirmedAt: true } });
+  await db.payoutWay.updateMany({ ...theirs, data: { confirmedAt: null } });
+  try {
+    expect((await ask(shares, moneyId("lantern"))).body.studios[0].people).toEqual(["You · 60%", `${WILHELMINA} · 40% · ${WILHELMINA}'s share waits`]);
+    expect((await ask(shares, moneyId("wilhelmina"))).body.studios[0].people).toEqual([LANTERN + " · 60%", "You · 40%"]);
+  } finally { await db.payoutWay.updateMany({ ...theirs, data: { confirmedAt } }); }
 });
 
 it("has nothing for someone who makes and shares nothing, and asks for a key first", async () => {

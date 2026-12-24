@@ -4,11 +4,11 @@ import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { addMonths, finalFrom, monthOf, paidNext, paydayOf, toMonth, type Day, type Month } from "../calendar.ts";
 import {
-  sharePool, statementOf, studioTotals, type MoneyPage, type MonthFacts, type OwnPay, type StatementDocument, type StatementPage, type StudioMoney, type StudioMonth, type Waits, type WayEnd,
+  sharePool, statementOf, studioTotals, type MoneyPage, type MonthFacts, type OwnPay, type SharesWaiting, type StatementDocument, type StatementPage, type StudioMoney, type StudioMonth, type Waits, type WayEnd,
 } from "../month.ts";
 import { payState, wayFor, type PayState } from "../pay-state.ts";
 import { rulesFor } from "../rules.ts";
-import { bySize } from "../shares.ts";
+import { bySize, type SharesOnMoney } from "../shares.ts";
 import { CUSTODIAN } from "./incoming.ts";
 import { postEntries, postEntry, type LedgerEntry, type LedgerLine, type LedgerTx } from "./ledger.ts";
 import { fansSoFar, poolOf } from "./months.ts";
@@ -175,6 +175,21 @@ function waitsOf(one: PersonOwed | undefined, month: Month): Waits {
   return state === "no-way" ? "no-way" : STUCK.includes(state) ? "waits" : null;
 }
 
+/**
+ * What is in the way of the pay of each of the others in a studio, whose lines `ids` are. Nothing is said of someone who left, or of someone
+ * who is only asked: they have no part yet.
+ */
+const waitsIn = (ids: readonly string[], { people }: SharesOnMoney["studios"][number], userId: string, payees: ReadonlyMap<string, PersonOwed>, month: Month): Waits[] => ids.map((one, at) => {
+  const person = people[at];
+  return one === userId || !person?.name || !person.percent && !person.next ? null : waitsOf(payees.get(one), month);
+});
+
+/** Who shares each studio's money, and why the others' shares wait. `on` and `open` are as in `moneyPage`: while nobody can be paid, nothing waits. */
+export async function sharesWaiting(userId: string, { on, open }: { on: boolean; open: boolean }, clock: Clock = systemClock): Promise<SharesWaiting> {
+  const { asks, studios, whose } = await sharesOnMoney(userId, open, clock), payees = on ? await payeesOf([...new Set(whose.flatMap(({ ids }) => ids))], clock) : null;
+  return { asks, studios: studios.map((studio, at) => ({ ...studio, waits: payees ? waitsIn(whose[at]!.ids, studio, userId, payees, paidNext(clock.epochMs())) : [] })) };
+}
+
 /** The statements someone may read: their own studio's, and any that shared something out to them. */
 const readableBy = (userId: string) => ({ OR: [{ makerUserId: userId }, { document: { path: ["people"], array_contains: [{ userId }] } }] }) satisfies Prisma.StatementWhereInput;
 
@@ -267,11 +282,7 @@ export async function moneyPage(userId: string, { on, open: mayAsk }: { on: bool
     const statements = written.get(id) ?? [], seen = sharesOf.get(id), shares = seen?.shares ?? null, these = statements.filter(one => one.month.startsWith(year));
     return {
       name: names.get(id) ?? null, yours: id === userId, open: open(id), shares,
-      // Nothing is said of the pay of someone who left, or of someone who is only asked: they have no part yet.
-      waits: (seen?.ids ?? []).map((one, at) => {
-        const person = shares?.people[at];
-        return one === userId || !person?.name || !person.percent && !person.next ? null : waitsOf(payees.get(one), pays);
-      }),
+      waits: seen ? waitsIn(seen.ids, seen.shares, userId, payees, pays) : [],
       // Someone who came later in the year doesn't see what the studio made before that, and so not the sum either.
       year: these[0] && these.length === inYear.find(({ makerUserId }) => makerUserId === id)?._count._all ? { cents: these.reduce((all, { cents }) => all + cents, 0), upTo: these[0].month } : null,
       statements: statements.map(one => {

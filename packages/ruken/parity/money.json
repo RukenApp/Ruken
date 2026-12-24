@@ -10,7 +10,7 @@
   },
   {
     "id": "money-statement",
-    "browser": "Read one month's statement, by its letters in show_money. Changes nothing",
+    "browser": "Read one month's statement, by the code at the end of its line in show_money. Changes nothing",
     "command": "money statement",
     "mcp": "show_statement",
     "endpoint": "GET /api/v1/money/statements/<statement>",

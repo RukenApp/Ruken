@@ -1,7 +1,7 @@
 import type { MoneyWords } from "../../../lib/words/money/index.ts";
-import type { MoneyPage, SharesOnMoney, StatementPage } from "../../money/money.browser.ts";
+import type { MoneyPage, SharesOnMoney, SharesWaiting, StatementPage } from "../../money/money.browser.ts";
 import {
-  lineWords, moneyLede, moneyNotes, nothingYet, ownPart, partGoes, payCard, sharesStand, statementLede, statementSays, wayIn, type MoneyFormat,
+  lineWords, moneyLede, moneyNotes, nothingYet, ownPart, partGoes, payCard, sharesStand, shareWaits, statementLede, statementSays, wayIn, type MoneyFormat,
 } from "./written.ts";
 
 // Money for the terminal: what the pages say, with every amount and day written out. Nothing here is anyone's id but a statement's.
@@ -44,16 +44,16 @@ export function statementTold(page: StatementPage, w: MoneyWords, f: MoneyFormat
   };
 }
 
-/** Who shares each studio's money, and every ask that names the reader. No amount. */
-export function sharesTold({ asks, studios }: SharesOnMoney, w: MoneyWords, f: MoneyFormat) {
+/** Who shares each studio's money, why anyone's share waits, and every ask that names the reader. No amount. */
+export function sharesTold({ asks, studios }: SharesWaiting, w: MoneyWords, f: MoneyFormat) {
   const { shares, statement: { left }, answer } = w;
   return {
     asks: asks.map(ask => askSays(ask, w)),
     studios: studios.map(studio => ({
       name: studio.name ?? left,
-      people: studio.people.map(({ name, you, percent, next, asked }) => {
-        const after = asked ?? next, who = you ? shares.you : name ?? left;
-        return joined(percent || !after ? who : shares.fresh(who), percent && percent !== after ? answer.from(f.percent(percent), f.percent(after)) : f.percent(after));
+      people: studio.people.map(({ name, you, percent, next, asked }, at) => {
+        const after = asked ?? next, who = you ? shares.you : name ?? left, why = studio.waits[at];
+        return joined(percent || !after ? who : shares.fresh(who), percent && percent !== after ? answer.from(f.percent(percent), f.percent(after)) : f.percent(after), why && shareWaits(why, name, w));
       }),
       says: [
         ...studio.ask ? [shares.asked(f.list(studio.ask.waitsFor.map(name => name ?? left))), ...studio.ask.stuck ? [answer.stuck] : []] : [],

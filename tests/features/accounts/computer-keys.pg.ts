@@ -307,7 +307,10 @@ describe("reading a key", () => {
     const d = deps();
     const userId = await createUser(db());
     const { key } = await letIn(d, userId);
-    expect(await readKey(d, `Bearer ${key}`)).toMatchObject({ userId });
+    // Also since when, because a computer from before money opened reads none of it.
+    const letInAt = new Date(d.clock.epochMs());
+    d.clock.advance({ hours: 72 });
+    expect(await readKey(d, `Bearer ${key}`)).toMatchObject({ userId, letInAt });
     expect(await readKey(d, null)).toBeNull();
     expect(await readKey(d, key)).toBeNull();
     expect(await readKey(d, `Bearer ${key}x`)).toBeNull();

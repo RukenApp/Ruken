@@ -5,6 +5,7 @@
   import { LastPayLines } from "../features/money/money.browser.ts";
   import { FriendsSee as friendsSeeScreen } from "../features/people/people.browser.ts";
   import { VideoQuality } from "../features/you/you.browser.ts";
+  import { pickMoneyWords } from "../lib/words/money/index.ts";
   import { pickPeopleWords } from "../lib/words/people/index.ts";
   import { pickMakerWords } from "../lib/words/maker/index.ts";
   import { pickProfileWords } from "../lib/words/profiles/index.ts";
@@ -39,7 +40,7 @@
       computers: [{ id: "desk", name: "Studio laptop", lastUsedAt: date }],
     },
   };
-  const ask = { name: "Studio laptop", code: "ABCD-EFGH", seconds: 14, from: "Lisbon, Portugal", warning: null };
+  const ask = { name: "Studio laptop", code: "ABCD-EFGH", seconds: 14, from: "Lisbon, Portugal", warning: null, reads: null };
 </script>
 
 <Story asChild name="settings"><AppShell><SettingsScreen {visit} {settings} membershipLabel={membership.title} membershipValue={membership.now} peopleLabel={list.title} peopleValue={list.count(4)} games={3} gamesLabel={studio.mine} friendsLabel={friendsSee.title} videoLabel={video.title} videoValue={video.auto} /></AppShell></Story>
@@ -77,6 +78,7 @@
 <Story asChild name="feedme pnope"><AppShell><SettingsScreen {visit} settings={{...settings, parent:"no"}} section="feed" /></AppShell></Story>
 <Story asChild name="LinkComputerPage"><AppShell><LinkComputerPage {ask} /></AppShell></Story>
 <Story asChild name="LinkComputerPage warning"><AppShell><LinkComputerPage ask={{...ask, warning: words.linkComputer.warning("Texas, US")}} /></AppShell></Story>
+<Story asChild name="LinkComputerPage reads money, warning"><AppShell><LinkComputerPage ask={{...ask, warning: words.linkComputer.warning("Texas, US"), reads: pickMoneyWords().computer.reads}} /></AppShell></Story>
 <Story asChild name="LinkComputerPage manual"><AppShell><LinkComputerPage ask={null} /></AppShell></Story>
 <Story asChild name="LinkComputerPage approved"><AppShell><LinkComputerPage {ask} result="yes" /></AppShell></Story>
 <Story asChild name="LinkComputerPage refused"><AppShell><LinkComputerPage {ask} result="no" /></AppShell></Story>

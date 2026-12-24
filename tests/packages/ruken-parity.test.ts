@@ -181,7 +181,7 @@ it("reads money through the CLI and MCP with the same requests, and nothing ther
   const change = `\nYou can only read here. To change something, go to http://localhost:${server.port}/studio/money.`;
   const cases = [
     ["money", "show_money", {}, base, `Payday is paused. Your money is safe.\nWaiting · $82.25\n\nFern\n  October so far · $62.23\n  Statements\n    September 2026 · final · $66.84 · ${id}\n\nMoss\n  No statements yet\n\n` +
-      "To read one, type npx ruken money statement and the letters at the end of its line." + change],
+      "To read one, type npx ruken money statement and the code at the end of its line." + change],
     ["money shares", "show_shares", {}, base + "/shares", "Moss wants to change shares · You said yes\nFern\n  You · 60%\n  Mia · 40%\n  Everyone said yes.\n" + change],
     ["money statement " + id, "show_statement", { statement: id }, base + "/statements/" + id, "September 2026 · Fern\nFinal on October 10.\n\nWhat Fern made\n  Extras sold · 1 sale · $4.99\n  A fix to August 2026 · −$5.04\n    Counted twice\n" +
       "  Fern's money · −$0.05\n\nShared out\nIt comes off later.\n  You (Fern) · 100% · −$0.05"],
