@@ -397,6 +397,14 @@ describe("an answer that comes later", () => {
     expect([await calls(id), await books.accounts()]).toEqual([["send asking", "send refused:bank", "send sent:co", "send sent:other", "send short", "send unsure"], accounts]);
   });
 
+  it.each<[Said, "sent" | "failed"]>([[{ sent: "co" }, "sent"], [{ refused: "bank" }, "failed"], [{ short: true }, "failed"]])("is the same answer when %p comes a second time, and is kept once", async (said, became) => {
+    await agreed([await payee(), 3000]);
+    const { id } = await db.payout.findFirstOrThrow();
+    await asRequest(db, () => setAside(id, at(PAYDAY)));
+    expect([await settle(id, said), await settle(id, said)]).toEqual([became, became]);
+    expect(await calls(id)).toHaveLength(2);
+  });
+
   it("isn't taken when it has the number of another payout", async () => {
     const [one, two] = [await payee(), await payee()];
     await agreed([one, 3000], [two, 3000]);

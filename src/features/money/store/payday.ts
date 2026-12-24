@@ -322,13 +322,17 @@ const wordOf = (said: Said) => "sent" in said ? "sent:" + said.sent : "refused" 
 /**
  * Writes down what the provider answered a send, and moves the payout only when that says for sure what became of the money. Otherwise it
  * stays as it is until a look finds out, and that is `kept`. Only a first call is believed when it says no: about a later one it says nothing of the calls before it.
+ * The same answer a second time, as when it was kept and the connection broke right after, is what came of it the first time.
  * What a refusal says about the bank or the wallet, and that nothing is left on the list, is for `endHour()`, once it is known whether the provider refuses everyone.
  */
 export const settlePayout = (id: string, said: Said, clock: Clock = systemClock): Promise<"sent" | "failed" | "kept"> => inLedger(async tx => {
-  const { userId, state, sentCents, run } = await holdPayout(tx, id), now = new Date(clock.epochMs());
+  const { userId, state, sentCents, providerId, reason, run } = await holdPayout(tx, id), now = new Date(clock.epochMs());
   const calls = await tx.payoutCall.count({ where: { payoutId: id, what: "send", answer: "asking" } });
-  // Kept whatever comes of it, also the provider's own number for a payout that has one already.
-  await noteSend(tx, id, wordOf(said), now);
+  // Kept whatever comes of it, also the provider's own number for a payout that has one already. One that settled it already is there.
+  const word = wordOf(said), settled = state !== "sending";
+  if (!settled || !await tx.payoutCall.count({ where: { payoutId: id, what: "send", answer: word } })) await noteSend(tx, id, word, now);
+  if (settled && "sent" in said && said.sent === providerId) return "sent";
+  if (state === "failed" && reason === ("refused" in said ? said.refused : "short" in said ? "short" : null)) return "failed";
   if (state !== "sending" || sentCents === null || "seen" in said || "unsure" in said) return "kept";
 
   const entry = { period: await openMonth(tx, monthOf(now.getTime())), kind: "transfer" } as const, cents = BigInt(sentCents);
