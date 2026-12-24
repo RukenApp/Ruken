@@ -46,3 +46,41 @@ for (const [layout, { viewport }] of Object.entries(LAYOUTS))
       await expect(page.locator("[data-flagged]")).toHaveCount(0);
     }
   });
+
+for (const [layout, { viewport }] of Object.entries(LAYOUTS)) {
+  test(`a card's title has the first line but for the globe and Close on a ${layout}`, async ({ page }) => {
+    for (const story of ["PageCase take down", "CaseScreen send back", "AccountCall strike asking"]) {
+      await open(page, story, viewport);
+      const card = page.getByRole("dialog"), globe = card.getByRole("button", { name: "Language English" });
+      const small = viewport.width <= 600 || viewport.height <= 500;
+      await expect(globe.locator(".word")).toBeVisible({ visible: !small });
+      const [title, lang, close] = [(await card.getByRole("heading").first().boundingBox())!, (await globe.boundingBox())!, (await card.getByRole("button", { name: "Close", exact: true }).boundingBox())!];
+      if (!small) continue;
+      expect(title.x + title.width, story).toBeLessThanOrEqual(lang.x);
+      expect(lang.x + lang.width, story).toBeLessThanOrEqual(close.x);
+      // One line, two at most, level with the buttons.
+      expect(Math.abs(title.y + title.height / 2 - (close.y + close.height / 2)), story).toBeLessThan(12);
+      // The language still opens from it.
+      await globe.click();
+      await expect(page.getByRole("dialog", { name: "Language" })).toBeVisible();
+    }
+  });
+
+  test(`a strike asks why before it says what happens on a ${layout}`, async ({ page }) => {
+    await open(page, "AccountCall strike asking", viewport);
+    const card = page.getByRole("dialog"), y = async (name: string) => (await card.getByRole("heading", { name, exact: true }).boundingBox())!.y;
+    expect(await y("Why?")).toBeLessThan(await y("What happens"));
+    await expect(card.getByRole("radio").first()).toBeInViewport({ ratio: 1 });
+  });
+
+  test(`the parts to send back stand close, and fade out where more follow, on a ${layout}`, async ({ page }) => {
+    await open(page, "CaseScreen send back", viewport);
+    const card = page.getByRole("dialog"), parts = card.getByRole("switch");
+    const [first, second] = [(await parts.nth(0).boundingBox())!, (await parts.nth(1).boundingBox())!];
+    expect(second.y - first.y).toBeLessThanOrEqual(56);
+    expect(await card.locator(".scrolls").evaluate((el) => getComputedStyle(el).maskImage)).toContain("gradient");
+    await parts.last().focus();
+    await expect(parts.last()).toBeInViewport({ ratio: 1 });
+    await expect(card.getByRole("button", { name: "Send it back" })).toBeInViewport({ ratio: 1 });
+  });
+}

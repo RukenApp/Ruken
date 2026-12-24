@@ -56,6 +56,14 @@
      and the last line has the same room under it. */
   :global(.card.beside .scrolls) { padding-bottom: var(--space-5); scroll-padding-bottom: var(--space-5); mask-image: linear-gradient(to top, transparent, var(--chalk) var(--space-5)); }
   :global(.card.beside.typing .scrolls) { padding-bottom: var(--space-2); mask-image: none; }
+  /* Where a card is narrow or low, its globe alone gives the title the rest of the first line. */
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-height: 31.25rem) and (orientation: landscape) {
+    :global(body:has(.staff) .card.solid .top) { flex-wrap: nowrap; }
+    :global(body:has(.staff) .card.solid .title) { order: 0; flex-basis: 0; }
+    :global(body:has(.staff) .card.solid .top > .lang) { order: 1; width: var(--target); min-height: var(--target); padding: 0; border-radius: var(--radius-round); }
+    :global(body:has(.staff) .card.solid .top > .lang .word) { display: none; }
+    :global(body:has(.staff) .card.solid .top > .lang ~ .round) { order: 2; }
+  }
   /* Wide enough that a warning and the gamepad's hints stay under Close and inside the card. */
   :global(.card.beside:has(.scrolls)) { --card-beside-actions: 18.75rem; }
   /* A sideways phone has room for a low box. Under a keyboard it has room for that box and the button beside it. */

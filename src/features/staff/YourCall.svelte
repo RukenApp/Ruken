@@ -91,7 +91,7 @@
   {/if}
 </Tile></div>
 {#if action}
-  <Card open scrolls look="solid" title={titles[action]} onclose={close} onlanguage={() => language = true}>
+  <Card open scrolls beside={action === "send-back" || action === "take-down"} look="solid" title={titles[action]} onclose={close} onlanguage={() => language = true}>
     <div class="decision" data-state={action}>
       {#if action === "send-back"}
         <p>{w.fix}</p>
@@ -119,5 +119,8 @@
 {#if language}<LanguagePicker bind:open={language} />{/if}
 <style>
   .decision, .flagged { display: grid; gap: var(--space-2); }
+  /* The parts of a game are a list to look down, so they stand close. */
+  .decision[data-state="send-back"] { gap: 0; }
+  .decision :global(.rk-switch-row) { min-height: var(--target); padding: 0; }
   .flagged b { color: var(--coral-light); font-weight: var(--weight-strong); }
 </style>

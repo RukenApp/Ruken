@@ -136,6 +136,18 @@
   <Card open scrolls beside look="solid" title={titles[call]} busy={saving} holdsWords={!!typed.trim()} onlanguage={() => language = true}
     onclose={() => { if (phase !== "done") close(); }}>
     <div class="ask" inert={saving}>
+      {#if call === "hold"}
+        <p>{w.suspendLine}</p>
+        <section><h3>{w.howLong}</h3><ChoiceList label={w.howLong} choices={SUSPEND_DAYS.map(n => ({ value: String(n), title: w.days(n) }))} bind:value={days} /></section>
+      {:else if call === "ban"}
+        <p>{alone ? w.banSolo : w.banLine}</p>
+      {:else}
+        {#each running as { id, reason, at, until } (id)}
+          {#if until}<p>{w.strike(w.reasons[reason], dayOf(at, locale))}<br />{w.suspended(dayOf(until, locale))}</p>{/if}
+        {/each}
+        <p>{w.liftLine}</p>
+      {/if}
+      {#if call !== "lift"}<section bind:this={needed}><h3>{w.reason}</h3><ChoiceList label={w.reason} choices={reasons} bind:value={reason} /></section>{/if}
       {#if call === "strike"}
         <section>
           <h3>{w.next}</h3>
@@ -148,18 +160,7 @@
           </ol>
         </section>
         <p>{w.giveLine}</p>
-      {:else if call === "hold"}
-        <p>{w.suspendLine}</p>
-        <section><h3>{w.howLong}</h3><ChoiceList label={w.howLong} choices={SUSPEND_DAYS.map(n => ({ value: String(n), title: w.days(n) }))} bind:value={days} /></section>
-      {:else if call === "ban"}
-        <p>{alone ? w.banSolo : w.banLine}</p>
-      {:else}
-        {#each running as { id, reason, at, until } (id)}
-          {#if until}<p>{w.strike(w.reasons[reason], dayOf(at, locale))}<br />{w.suspended(dayOf(until, locale))}</p>{/if}
-        {/each}
-        <p>{w.liftLine}</p>
       {/if}
-      {#if call !== "lift"}<section bind:this={needed}><h3>{w.reason}</h3><ChoiceList label={w.reason} choices={reasons} bind:value={reason} /></section>{/if}
       <div class="typed"><TextArea label={call === "lift" ? w.reason : call === "ban" ? w.banWhy : w.note} most={call === "lift" ? LIFT_WHY_LONGEST : call === "ban" ? ASK_WHY_LONGEST : STRIKE_NOTE_LONGEST} bind:value={typed}
         oninput={() => { if (phase === "failed") phase = "asking"; }} /></div>
     </div>
@@ -190,13 +191,6 @@
   .hint { color: var(--sage); font-size: var(--text-sm); }
   /* While a keyboard is up, the box being typed in is all the card has room for. */
   :global(.typing) .ask > :not(.typed) { display: none; }
-  /* On a small phone the other steps would push every reason out of sight. */
+  /* On a small phone the other steps would push the box to type in far down. */
   @media (max-height: 45rem) { li:not([aria-current]) { display: none; } }
-  /* On a short sideways phone the reasons still show under what happens, so a person sees that they follow. */
-  @media (max-height: 22.5rem) and (orientation: landscape) {
-    .ask { gap: var(--space-2); }
-    li[aria-current] { padding-block: var(--space-1); }
-    ol { gap: 0; }
-    section:has(ol) h3 { display: none; }
-  }
 </style>
