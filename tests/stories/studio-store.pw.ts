@@ -78,7 +78,10 @@ test("on a phone the last row of a question stays at its foot, with what is wron
       const foot = page.locator(".foot"), pinned = layout === "phone" || layout === "sideways";
       await expect(foot).toHaveCSS("position", pinned ? "sticky" : "static");
       if (!pinned) continue;
-      await expect(foot).toBeInViewport({ ratio: 1 });
+      // Chromium counts a whole bar as 99.9% in view when the page under it isn't a whole number of pixels tall, so its edges are measured.
+      const { y: top, height: tall } = (await foot.boundingBox())!;
+      expect(top).toBeGreaterThanOrEqual(0);
+      expect(Math.round(top + tall)).toBeLessThanOrEqual(viewport.height);
       // Twelve prices are longer than any phone.
       if (name === "question price") {
         await foot.getByRole("button", { name: "Next" }).click();
