@@ -48,10 +48,16 @@ export interface Earned {
   change: number | null;
 }
 
-/** What a game's extras made this person in these days. Null for someone who has no share in it, in those days or now. */
+/**
+ * What a game's extras made this person in these days. Null for someone who has no share in it, in those days or now, and for a game
+ * whose first sale isn't counted yet. A month is shared once, as its statement does it: an extra at a time, one person would get every odd cent.
+ */
 export async function earnedIn(game: Game, userId: string, { start, end, before }: Days & { before: Date | null }): Promise<Earned | null> {
-  const [now, then, part] = await Promise.all([madeBy(game, { start, end }), before ? madeBy(game, { start: before, end: start }) : [], shareIn(game.makerUserId, userId)]);
-  const mine = (made: typeof now) => made.map(({ period, cents }) => part(toMonth(period), cents)).filter(cents => cents !== null);
+  const [now, then, part, sold] = await Promise.all([madeBy(game, { start, end }), before ? madeBy(game, { start: before, end: start }) : [], shareIn(game.makerUserId, userId),
+    prisma().moneyIn.findFirst({ where: { kind: "extra", gameId: game.id, makerUserId: game.makerUserId }, select: { id: true } })]);
+  if (!sold) return null;
+  const mine = (made: typeof now) => [...Map.groupBy(made, ({ period }) => period)]
+    .map(([period, extras]) => part(toMonth(period), extras.reduce((all, { cents }) => all + cents, 0n))).filter(cents => cents !== null);
   const [parts, earlier] = [mine(now), mine(then)], sum = (all: number[]) => all.reduce((a, b) => a + b, 0);
   if (!parts.length && part(monthOf(end.getTime()), 0n) === null) return null;
   const cents = sum(parts), was = sum(earlier);

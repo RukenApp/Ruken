@@ -3,6 +3,8 @@ import * as sentry from "@sentry/sveltekit";
 import { MONEY_EXTRAS, moneyGame, moneyId } from "../../../scripts/seed-money.ts";
 import { seed } from "../../../scripts/seed-preview.ts";
 import { daysOf, type NumbersPeriod } from "../../../src/features/games/games.ts";
+import { toMonth } from "../../../src/features/money/calendar.ts";
+import { statementOf, studioTotals } from "../../../src/features/money/month.ts";
 import { earnedByExtra, earnedIn } from "../../../src/features/money/store/earned.ts";
 import { load as numbers } from "../../../src/routes/make/[game]/numbers/+page.server.ts";
 import { load as room } from "../../../src/routes/make/[game]/store/+page.server.ts";
@@ -80,6 +82,35 @@ it("takes a lost dispute off in the month it was lost, and gives it back when it
   expect(await within(game, maker, "28d", at)).toEqual({ cents: 319, change: 0 });
 });
 
+it("shares a month once in Numbers, as its statement does, however many extras sold", async () => {
+  const { maker, friend, game } = await shop(), at = new Date("2026-12-20T18:00:00Z"), other = game.id + "x";
+  const shares = [{ userId: maker, percent: 50 }, { userId: friend, percent: 50 }];
+  const ask = await db.shareAsk.create({ data: { studioUserId: maker, state: "agreed", askedAt: at, endedAt: at } });
+  await db.splitVersion.create({ data: { studioUserId: maker, fromPeriod: "2027-01", askId: ask.id, at, shares: { create: shares } } });
+  // A second extra sells once in February too, also for $3.19.
+  await db.gameExtra.create({ data: { id: other, gameId: game.id, code: "cape", kind: "keep", name: "Cape", says: "A cape.", priceCents: 499, version: 1, position: 1, acceptedAt: new Date(0) } });
+  const sale = await books.sale(game.id, maker, "2027-02-10T18:00:00Z", undefined, other);
+  const first = await db.moneyIn.findFirstOrThrow({ where: { gameId: game.id, period: "2027-02" } });
+  await db.moneyIn.create({ data: { ...first, id: "in" + sale, sourceId: sale, paymentId: "in-" + sale } });
+
+  const sales = (await db.moneyIn.findMany({ where: { gameId: game.id, period: "2027-02" } })).map(({ cents, taxCents, feeCents, rukenCents, rules }) => ({
+    makerUserId: maker, gameId: game.id, cents: BigInt(cents), taxCents: BigInt(taxCents), feeCents: BigInt(feeCents), rukenCents: BigInt(rukenCents), rules }));
+  const [studio] = studioTotals({ sales, pool: [], fans: [], others: [] }), { people } = statementOf(studio!, toMonth("2027-02"), shares);
+  expect(people.map(({ cents }) => cents)).toEqual([319, 319]);
+  for (const { userId, cents } of people) expect(await within(game, userId, "28d", "2027-03-05T18:00:00Z")).toMatchObject({ cents });
+  // Each extra has its own odd cent to give, so these may be a cent off.
+  const rows = await Promise.all([maker, friend].map(async id => (await each(game, id))[other]!));
+  expect(rows.toSorted()).toEqual([159, 160]);
+});
+
+it("has nothing to say in Numbers of a game that never sold anything", async () => {
+  const maker = await books.person(), game = { id: await books.game(maker), makerUserId: maker };
+  for (const period of ["7d", "all"] as const) expect(await within(game, maker, period, "2027-03-05T18:00:00Z")).toBeNull();
+  // Nor of one whose first sale isn't counted yet.
+  await books.sale(game.id, maker, "2027-03-05T17:00:00Z");
+  expect(await within(game, maker, "7d", "2027-03-05T18:00:00Z")).toBeNull();
+});
+
 it("shows a maker who gave their whole share away only what they made before", async () => {
   const { maker, friend, game } = await shop(), at = new Date("2027-01-20T18:00:00Z");
   const ask = await db.shareAsk.create({ data: { studioUserId: maker, state: "agreed", askedAt: at, endedAt: at } });
@@ -100,6 +131,11 @@ it("puts them in both rooms, shut in production, and shows the rooms without the
     return { sold: store!.extras?.map(({ sold }) => sold), store: store!.yours, one: one!.yours, numbers: all!.earned };
   });
   expect(await see()).toEqual({ sold: [9], store: { [OIL]: 3552 }, one: 3552, numbers: { cents: 3552, change: null } });
+  // A game that was taken off and came back has a new first day, and still all that it earned.
+  const { releasedAt } = await db.game.findUniqueOrThrow({ where: { id: LANTERN.id }, select: { releasedAt: true } });
+  await db.game.update({ where: { id: LANTERN.id }, data: { releasedAt: new Date() } });
+  expect((await see()).numbers).toEqual({ cents: 3552, change: null });
+  await db.game.update({ where: { id: LANTERN.id }, data: { releasedAt } });
   expect(await see(true)).toEqual({ sold: [9], store: {}, one: undefined, numbers: null });
 
   const heard = spyOn(sentry, "captureException").mockImplementation(() => "");
