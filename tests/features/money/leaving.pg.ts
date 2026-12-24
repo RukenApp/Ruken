@@ -600,7 +600,7 @@ describe("the delete card", () => {
     await owe(paid, 4200);
     await owe(paid, -4200);
     expect(await Promise.all([owed, earned, neither, paid].map(one => card(one)))).toEqual([
-      { cents: 35304, way: "bank", sharers: false }, { cents: null, way: "bank", sharers: false }, null, null]);
+      { cents: 35304, way: "bank", sharers: false, late: true }, { cents: null, way: "bank", sharers: false, late: true }, null, null]);
     expect(await Promise.all([owed, earned, neither, paid].map(one => card(one, false)))).toEqual([null, null, null, null]);
   }, 60_000);
 
@@ -629,7 +629,7 @@ describe("the delete card", () => {
     const one = await maker();
     await owe(one, 4200);
     await but(one);
-    expect(await card(one)).toEqual({ cents: 4200, way, sharers: false } as never);
+    expect(await card(one)).toMatchObject({ cents: 4200, way, sharers: false });
   }, 60_000);
 
   // Asked on the 13th, the 80 days run from 27 March to 14 June, so the last payday in them is 17 May. A day later it is 15 June.
@@ -646,13 +646,29 @@ describe("the delete card", () => {
     expect([(await card(one))?.way, (await card(late))?.way]).toEqual(["bank", "young"]);
   }, 60_000);
 
+  it("says the account may stay for the people who share, also when nothing is owed, before and after they ask", async () => {
+    const owed = await maker(), gave = await maker(), alone = await maker(), other = await books.person();
+    for (const one of [owed, alone]) { await owe(one, 4200); await refuse(one); }
+    await shares(owed.id, { [owed.id]: 60, [other]: 40 });
+    await shares(gave.id, { [other]: 100 });
+    const cards = () => Promise.all([owed, gave, alone].map(one => card(one))), said: Awaited<ReturnType<typeof cards>> = [
+      { cents: 4200, way: "none", sharers: true, late: true }, { cents: null, way: "nothing", sharers: true, late: true }, { cents: 4200, way: "none", sharers: false, late: false }];
+    expect(await cards()).toEqual(said);
+    expect(await card(gave, false)).toBeNull();
+    for (const { id } of [owed, gave, alone]) await requestDeletion({ prisma: db, clock }, id);
+    expect(await cards()).toEqual(said);
+    clock.advance(15 * DAY);
+    expect(await purge()).toBe(1);
+    expect([await whole(owed), await whole(gave), await whole(alone)]).toEqual([kept(owed), kept(gave), GONE]);
+  }, 60_000);
+
   it("promises no money that is held or only pays back a debt, and names the people who share", async () => {
     const held = await maker(), owes = await maker();
     await db.moneyHold.create({ data: { studioUserId: held.id, period: "2027-02", cents: 900, says: "We are looking.", byId: "staff", at, parts: { create: { userId: held.id, cents: 900 } } } });
     await shares(held.id, { [held.id]: 60, [owes.id]: 40 });
     await owe(owes, -500);
     await books.sale(owes.game, owes.id, "2027-03-02T12:00:00Z");
-    expect([await card(held), await card(owes)]).toEqual([{ cents: null, way: "cant", sharers: true }, { cents: null, way: "cant", sharers: false }]);
+    expect([await card(held), await card(owes)]).toEqual([{ cents: null, way: "cant", sharers: true, late: true }, { cents: null, way: "cant", sharers: false, late: true }]);
   }, 60_000);
 });
 

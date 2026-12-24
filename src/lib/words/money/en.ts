@@ -20,6 +20,8 @@ const fans = (n: number) => some(n, "fan", "fans");
 
 export const words = {
   locale: "en",
+  /** What every amount is in, as Intl calls it. The same in every language. */
+  currency: "USD",
   title: "Money", back: "Back to Money", studio: "Back to Studio", connection, retry, failed: "Your money didn't load", loading: "Loading",
   limited: "You've done that a lot. Wait a little, then try again.", missing: "This isn't here.",
   page: {
@@ -252,6 +254,8 @@ export const words = {
     keepFirst: "To do that, keep your account.",
     checking: "Coinflow is checking who you are. If the check passes, we pay you first, then delete your account.",
     wait: (days: number) => `Paying you can take up to ${days} more days.`,
+    // For someone who is promised no pay, whose account still stays a while: for the people who share, or for money we look at.
+    late: (days: number) => `It can take up to ${days} more days.`,
     money: "There's money here that we haven't paid you.",
     cant: "We can't pay you right now. If you delete your account, you may not get this money.",
     young: "We can't pay you before you're 18. If you delete your account, we can't pay you later.",

@@ -101,15 +101,17 @@ async function hasMoreComing(db: LedgerTx, userId: string, now: Date, lastDay: D
   return earned.some(from => sharesFor(from.studio, toMonth(from.month), splitsOf(from.studio), [{ userId, lastDay }]).some(share => share.userId === userId));
 }
 
-/** What the delete card says about someone's last pay. Null is today's card: money is off, or nothing is owed or still to come. */
+/** What the delete card says about someone's last pay. Null is today's card: money is off, or nothing is owed or still to come, and no month needs them. */
 export async function lastPayOf(on: boolean, userId: string, clock: Clock = systemClock, db: PrismaClient = prisma()): Promise<LastPay | null> {
   if (!on) return null;
   const now = new Date(clock.epochMs()), { free, held } = await owedTo(db, userId);
   const coming = free <= 0n && await hasMoreComing(db, userId, now, chicagoDayOf(+now));
-  if (free <= 0n && held <= 0n && !coming) return null;
-
   const request = await db.deletionRequest.findFirst({ where: { userId, cancelledAt: null, purgedAt: null }, select: { purgeAfter: true } });
-  const state = await stateBy(db, userId, clock, request ? chicagoDayOf(+request.purgeAfter) : addDays(chicagoDayOf(+now), DELETION_WAIT_DAYS));
+  const lastDay = request ? chicagoDayOf(+request.purgeAfter) : addDays(chicagoDayOf(+now), DELETION_WAIT_DAYS);
+  const needed = await monthNeeds(db, userId, lastDay), none = free <= 0n && held <= 0n && !coming;
+  if (none && !needed) return null;
+
+  const state = await stateBy(db, userId, clock, lastDay);
   const onHold = await db.accountHold.count({ where: { userId, ...heldAt(now) } }) > 0;
   const person = await db.payoutPerson.findUnique({ where: { userId }, select: { check: true, tax: true } });
   const split = await db.splitVersion.findFirst({ where: { studioUserId: userId }, orderBy: [{ fromPeriod: "desc" }, { at: "desc" }], select: { shares: { select: { userId: true } } } });
@@ -122,8 +124,10 @@ export async function lastPayOf(on: boolean, userId: string, clock: Clock = syst
     : state === "check-no" && (person?.check ?? "none") === "none" ? "check" : null;
   return {
     cents: free > 0n ? Number(free) : null, sharers: !!split?.shares.some(share => share.userId !== userId),
+    // The purge's own two reasons to say no.
+    late: needed || !NEVER.includes(state) && (free + held > 0n || coming),
     // While they are suspended there is nothing they can do first.
-    way: state === "under-18" ? "young" : !payable || first && onHold ? "cant" : first ?? (state === "checking" ? state
+    way: none ? "nothing" : state === "under-18" ? "young" : !payable || first && onHold ? "cant" : first ?? (state === "checking" ? state
       : state === "ready" || state === "next-time" ? saved?.kind ?? "none" : "cant"),
   };
 }
