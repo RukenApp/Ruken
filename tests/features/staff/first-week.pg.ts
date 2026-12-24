@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, it, setDefaultTimeout } from "bun:test";
-import { GAMES, seed, WEEK_PERSON } from "../../../scripts/seed-preview.ts";
+import { GAMES, seed, STORE_GAMES, WEEK_PERSON } from "../../../scripts/seed-preview.ts";
 import type { StaffJob, Tick } from "../../../src/features/staff/jobs.ts";
 import reasons from "../../../src/features/checks/library/send-back-reasons.json" with { type: "json" };
 import { CALLS, pastCases } from "../../../src/features/staff/repository.ts";
@@ -7,7 +7,7 @@ import type { PracticeAnswer, PracticeView, WeekView } from "../../../src/featur
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
-import { atWork } from "../../support/press.ts";
+import { atWork, played } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 import { callBy, onStaff, versionOf } from "./presses/k.drives.ts";
 import { presses } from "./presses.ts";
@@ -89,7 +89,7 @@ async function everything(...but: string[]) {
 it("knows for every line a press writes whether it is a call to look over", () => {
   // Work on the team, the door, the record, the queue and the settings. Nobody looks those over. An ask waits for a second
   // person's answer, and that answer is the call. Only the Owner sees what is locked, so nobody looks over a lock.
-  const others = [/^sign_in/, /^staff\./, /^how\./, /^switch\./, /^ai\./, /^ask\.(?:make|take_back)$/, /^account\.(?:open|miss|details|note)$/, /^record\.save$/, /^practice\.call$/, /^game\.look$/, /^report\.take$/, /^child_safety\./, /^refund\.ask$/, /^owner\./];
+  const others = [/^sign_in/, /^staff\./, /^how\./, /^switch\./, /^ai\./, /^ask\.(?:make|take_back)$/, /^account\.(?:open|miss|details|note)$/, /^record\.save$/, /^practice\.call$/, /^(?:game|listing)\.look$/, /^report\.take$/, /^child_safety\./, /^refund\.ask$/, /^owner\./];
   const actions = [...new Set(presses.flatMap(({ lines }) => Object.keys(lines)))];
   expect(actions.filter(action => CALLS.includes(action) === others.some(other => other.test(action)))).toEqual([]);
 });
@@ -359,6 +359,46 @@ it("shows a help message and a link on the card, and the page a picture is still
   for (const hidden of [message.words, "media.example", "/@" + owner.handle]) expect(mine).not.toContain(hidden);
 });
 
+it("shows the extra or achievement a call was about, and what its maker was told", async () => {
+  const { POST } = await import("../../../src/routes/api/staff/listings/[listing=id]/+server.ts"), { id: gameId, name: game, makerUserId } = STORE_GAMES[0]!;
+  const kai = await learner(), sent = { gameId, state: "waiting", version: 1, sentAt: before } as const, yes = { version: 1, decision: "accepted" }, no = { version: 1, decision: "sent_back", reasons: ["rude"] };
+  const extra = async (more: object = {}) => (await db.extraDraft.create({ data: { ...sent, id: ref(), code: ref(), kind: "keep", name: "Rain boots", says: "Boots for your frog.", priceCents: 199, ...more } })).id;
+  const award = async () => (await db.achievementDraft.create({ data: { ...sent, id: ref(), code: ref(), title: "Dry boots", description: "Keep your boots dry." } })).id;
+  /** Answers one as a checker does, and gives the line of that call. */
+  const decide = async (listing: string, body: { version: number; decision: string; reasons?: string[]; note?: string }) => {
+    if (body.decision === "accepted") await played(db, { kind: "extra", id: listing }, [kai.id]);
+    expect((await inside(async () => POST(event(kai, "POST", { listing }, body)))).status).toBe(200);
+    return (await db.staffRecord.findFirstOrThrow({ where: { subjectId: listing, actorId: kai.id, action: { in: ["listing.accept", "listing.send_back"] } }, orderBy: { at: "desc" } })).id;
+  };
+  const shown = async (call: string) => (await weekOf(leader, kai.id)).calls.find(({ id }) => id === call)!.post;
+  const boots = { kind: "extra" as const, game, title: "Rain boots", words: "Boots for your frog." }, dry = { kind: "achievement" as const, game, title: "Dry boots", words: "Keep your boots dry." };
+
+  // A yes deletes what the line names, and a no leaves it with its maker.
+  const kept = await extra(), back = await extra(), note = "Say what the boots do.";
+  const calls = [await decide(kept, yes), await decide(back, { ...no, note }), await decide(await award(), yes), await decide(await award(), { ...no, note })] as const;
+  expect(await db.extraDraft.count({ where: { id: kept } })).toBe(0);
+  expect(await Promise.all(calls.map(shown))).toEqual([boots, { ...boots, note }, dry, { ...dry, note }]);
+  const mine = JSON.stringify((await myWeek(kai)).calls);
+  for (const hidden of ["boots", note]) expect(mine).not.toContain(hidden);
+
+  // Someone who is leaving.
+  await db.user.update({ where: { id: makerUserId }, data: { status: "pending_deletion" } });
+  try { expect(await Promise.all(calls.map(shown))).toEqual([undefined, undefined, undefined, undefined]); } finally { await db.user.update({ where: { id: makerUserId }, data: { status: "active" } }); }
+
+  // A change that was let in is what its own call was about, and the first call's words are gone.
+  const { code } = await db.gameExtra.findUniqueOrThrow({ where: { id: kept } });
+  const change = await decide(await extra({ extraId: kept, code, name: "Red boots", version: 2 }), { ...yes, version: 2 });
+  expect([await shown(change), await shown(calls[0])]).toEqual([{ ...boots, title: "Red boots" }, undefined]);
+
+  // One its maker works on again, sends again, and gets back again.
+  for (const data of [{ state: "draft", name: "Blue boots" }, { state: "waiting", version: 2 }] as const) {
+    await db.extraDraft.update({ where: { id: back }, data });
+    expect(await shown(calls[1])).toBeUndefined();
+  }
+  const again = await decide(back, { ...no, version: 2 });
+  expect([await shown(again), await shown(calls[1])]).toEqual([{ ...boots, title: "Blue boots" }, undefined]);
+});
+
 it("links a call about an account to that account", async () => {
   const kai = await learner(), about = await writer(), call = await callBy(db, kai.id, { action: "report.page.take_down", subjectKind: "page", subjectId: about });
   expect((await weekOf(leader, kai.id)).calls.map(({ id, href }) => [id, href])).toEqual([[call, "/staff/accounts/" + about]]);
@@ -369,7 +409,7 @@ const locked = async (about: { subjectId?: string; key?: string; uploaderId?: st
   const { id } = await db.childSafetyCase.create({ data: { kind: "photo", subjectId: ref(), key: "photos/" + ref() + ".jpg", lockedKey: "locked/" + ref() + ".jpg", wasUp: true, uploaderId: ref(), facts: {}, lockedAt: new Date(), lockedById: lead, ...about } });
   return () => db.childSafetyCase.update({ where: { id }, data: { notHarmAt: new Date(), notHarmById: owner.id } });
 };
-/** One of each kind of thing a call can be about, all by one person, and a call about each by `by`. */
+/** One of each kind of thing a call can be about, all by one person but the store's, and a call about each by `by`. */
 async function oneOfEach(by: string, at = new Date(Date.now() - 1000)) {
   const ownerId = await writer(), name = () => crypto.randomUUID().replaceAll("-", "").slice(0, 16), [photoKey, bannerKey] = ["photos/" + name() + ".jpg", "pages/banners/" + name() + ".png"], handle = "mo-" + ref().slice(0, 12);
   const page = await db.makerPage.create({ data: { id: ref(), userId: ownerId, handle, name: "Mo", photoKey, extra: { create: { bannerKey, changedAt: before } } } as never });
@@ -378,10 +418,19 @@ async function oneOfEach(by: string, at = new Date(Date.now() - 1000)) {
   const review = async (words: string, more: object = {}) => (await db.playerReview.create({ data: { id: ref(), gameId: GAMES[1].id, userId: await writer(), stars: 2, words, playedSeconds: 1200, ...written, ...more } as never })).id;
   const answered = await review("Fine."), thread = await db.helpThread.findFirstOrThrow();
   await db.reviewAnswer.create({ data: { reviewId: answered, userId: ownerId, words: "Thanks.", ...written } as never });
+  const listing = async (kind: "extra" | "achievement", pictureKey?: string) => {
+    const id = ref(), about = { gameId: STORE_GAMES[0]!.id, code: id, version: 1 }, draft = { ...about, id, state: "sent_back", sentAt: at } as const;
+    await (kind === "extra" ? db.extraDraft.create({ data: { ...draft, kind: "keep", name: "Boots", says: "Boots for your frog.", priceCents: 199, pictureKey } })
+      : db.achievementDraft.create({ data: { ...draft, title: "Dry boots", description: "Keep your boots dry." } }));
+    await db.listingCheck.create({ data: { ...about, kind, listingId: id, decision: "sent_back", reasons: ["rude"], byId: by, at } });
+    return id;
+  };
+  const extraKey = "pictures/" + STORE_GAMES[0]!.publicId + "/" + name() + ".png";
   const things = [["talk", await talkBy(ownerId)], ["reply", await replyBy(await talkBy(), ownerId)], ["review", await review("Slow.", { userId: ownerId })], ["answer", answered],
     ["message", (await db.helpMessage.create({ data: { id: ref(), threadId: thread.id, userId: ownerId, words: "It won't start.", fromMaker: false, madeAt: at } as never })).id],
-    ["link", await check("link", linkId), linkId], ["photo", await check("photo", photoKey), photoKey], ["banner", await check("banner", bannerKey), bannerKey], ["game", "seed-game-soon"]] as const;
-  const action = (kind: string) => kind === "message" ? "report.message.leave_up" : kind === "game" ? "game.let_in" : ["link", "photo", "banner"].includes(kind) ? "held.show" : "report.post.leave_up";
+    ["link", await check("link", linkId), linkId], ["photo", await check("photo", photoKey), photoKey], ["banner", await check("banner", bannerKey), bannerKey], ["game", "seed-game-soon"],
+    ["extra", await listing("extra", extraKey), extraKey], ["achievement", await listing("achievement")]] as const;
+  const action = (kind: string) => kind === "message" ? "report.message.leave_up" : kind === "game" ? "game.let_in" : ["extra", "achievement"].includes(kind) ? "listing.send_back" : ["link", "photo", "banner"].includes(kind) ? "held.show" : "report.post.leave_up";
   const calls = [];
   for (const [kind, id, key] of things) calls.push({ kind, id, key, call: await callBy(db, by, { action: action(kind), subjectKind: kind, subjectId: id, at }) });
   return { ownerId, photoKey, handle, calls };

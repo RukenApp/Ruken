@@ -28,11 +28,12 @@ async function measureControls(page: Page, viewport: boolean): Promise<string[]>
       }
       return false;
     };
-    // Nothing behind an open card takes a press: the browser itself shuts off all that is outside a modal dialog.
-    const card = document.querySelector("dialog:modal") !== null;
+    // Nothing behind an open card takes a press: the browser itself shuts off all that is outside the top modal dialog,
+    // another card under it too. The top one is the last, as in src/lib/pad/pad-focus.ts.
+    const card = [...document.querySelectorAll("dialog:modal")].at(-1);
     const shown = [...document.querySelectorAll(selector)].filter(
       (el) => (el as HTMLElement).checkVisibility({ visibilityProperty: true, opacityProperty: true }) && el.closest("[inert]") === null
-        && (!card || el.closest("dialog:modal") !== null),
+        && (!card || card.contains(el)),
     );
     // A box counts only for the part a scrolling or clipping parent lets show: a field scrolled under a card's footer
     // is hidden by the card body, not overlapping the footer's button.

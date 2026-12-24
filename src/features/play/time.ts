@@ -1,8 +1,6 @@
 // What counts as time played. The server's own clock decides, never the page's: a page says only "still here", and
 // the server adds up the time between those messages. Nobody types a time.
 
-/** A page tells the server it is still being played this often. */
-export const BEAT_EVERY_MS = 30_000;
 /** A beat closer than this to the one before is dropped. */
 export const BEAT_TOO_SOON_MS = 5_000;
 /** The most one beat may add: V1's cap, independent of the reporting interval. */

@@ -19,8 +19,8 @@
 
   type Phase = "closed" | "asking" | "open" | "failed";
   export interface Sample { phase: Phase; why?: Why; details?: Details; busy?: boolean }
-  let { id, own, law, now, sample, blocked, asking = $bindable(false) }: {
-    id: string; own: boolean; law: boolean; now: number; /** For the catalogue. */ sample?: Sample; blocked: boolean; asking?: boolean;
+  let { id, own, law, bought, now, sample, blocked, asking = $bindable(false) }: {
+    id: string; own: boolean; law: boolean; /** The page has a row about extras. */ bought: boolean; now: number; /** For the catalogue. */ sample?: Sample; blocked: boolean; asking?: boolean;
   } = $props();
   const members = getWords(), words = pickStaffWords(members.locale), w = words.details;
   const first = untrack(() => sample);
@@ -79,9 +79,12 @@
           <Row title={place || members.settings.unknown} line={members.settings.device[device] + " · " + waited(at, now, members.locale)} />
         {:else}<p class="hint">{w.noPlaces}</p>{/each}
       </div>
+      {#if details.extras.length}
+        <div class="places"><p>{w.bought}</p>{#each details.extras as name, i (i)}<Row title={name} />{/each}</div>
+      {/if}
       {#if sent}<p class="hint" role="status">{w.seen(w.why[sent])}</p>{/if}
     {:else}
-      <p class="hint">{own ? w.ownLine : w.line}</p>
+      <p class="hint">{own ? (bought ? w.ownBoughtLine : w.ownLine) : bought ? w.boughtLine : w.line}</p>
       <Button wide variant="quiet" onclick={() => { why = ""; phase = "asking"; }}>{w.show}</Button>
     {/if}
   </Tile>

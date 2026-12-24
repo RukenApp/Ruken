@@ -28,7 +28,7 @@ async function inside<T>(work: () => Promise<T>): Promise<T> {
   await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => { answer = await work(); return new Response(); } });
   return answer!;
 }
-const eventBy = (job: "checker" | "owner") => ({ params: {}, locals: { root: { files: new MemoryFileStore(), play: {}, ai: { decisions: createOffDecisions(), writer: createOffWriter() } },
+const eventBy = (job: "checker" | "owner") => ({ params: {}, locals: { root: { files: new MemoryFileStore(), looks: { postLockSince: null }, play: {}, ai: { decisions: createOffDecisions(), writer: createOffWriter() } },
   viewer: { userId: rae }, staff: { userId: rae, job, ticks: [] } } }) as never, event = eventBy("checker");
 const queue = (query = "") => inside(() => staffLoad(event, "reports", access => heldQueue(access, new URL("https://example.test/staff/held" + query))));
 const inReports = ({ kind, id }: Post, by = event) => inside(() => staffLoad(by, "reports", access => reportedPost(access, kind, id)));

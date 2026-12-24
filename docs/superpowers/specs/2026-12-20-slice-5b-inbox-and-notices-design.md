@@ -324,7 +324,7 @@ A new feature, `gethelp`, owns the three help tables, the game page's card, the 
 The `Good to know` `<Tile>` in `src/features/games/GamePageScreen.svelte` gains `Get help from <maker>` beside `Report this game`, as `game.html` draws it: the button goes in the tile's `actions` snippet, which `Tile.svelte` already draws in the foot before the `more` button that is `Report this game`. `GoodToKnow.svelte` is the `<dl>` of facts inside the tile and does not change. `games` sits below `gethelp` in the layers, so `GamePageScreen` takes the button as an optional `help` snippet, as it takes `reviews`, `talks`, and `sendCard`, and `src/routes/g/[slug]/+page.svelte` fills it; the card (`HelpCard.svelte`) and its words load on first press.
 
 - Shown to everyone who can see the page. Signed out, pressing it asks to sign in and returns to the page. The game's own maker does not see it.
-- The card, from `#helpp`: `Get help from <maker>`, `Only their team sees it. Their answer comes to your inbox.`, the topic chips, `What happened?`, and one button whose label says what is missing: `Pick what it's about`, then `Say what happened`, then `Send to <maker>`; `Sending` while busy; `Try again` after `That didn't send. Check your Wi‑Fi or data, then try again.`, with the words kept in the box. Sent: `Sent to <maker>` / `Their answer will come to your inbox.` / `Done`.
+- The card, from `#helpp`: `Get help from <maker>`, `Their team sees it. Ruken staff see it if one of you reports it. Their answer comes to your inbox.`, the topic chips, `What happened?`, and one button whose label says what is missing: `Pick what it's about`, then `Say what happened`, then `Send to <maker>`; `Sending` while busy; `Try again` after `That didn't send. Check your Wi‑Fi or data, then try again.`, with the words kept in the box. Sent: `Sent to <maker>` / `Their answer will come to your inbox.` / `Done`.
 - Topics: `It won't start` (`wont_start`), `My save` (`save`), `Something else` (`other`). `Something I bought` (`bought`) is in the enum and not offered until Slice 9 gives a member something to buy inside a game (decision 10).
 - Words: 1 to 1,000 characters after trimming; counted in code points; held as plain text and always shown as text.
 - **One open question per game.** If the member already has an open thread for this game, the button goes to that thread instead of opening the card (decision 11). The database holds this with a partial unique index.
@@ -348,8 +348,8 @@ The `Good to know` `<Tile>` in `src/features/games/GamePageScreen.svelte` gains 
 
 `/inbox/help/[id=id]`, `HelpThread.svelte`, from `#helpthread`. Only the member who asked may load it; for anyone else, and for a game no longer in view for that member, the answer is `404`.
 
-- Head: `Your question`, `Only you and <maker>'s team see this.`, the game's row, and the topic.
-- Messages in time order. The member's are theirs; the maker's carry the **studio's** name, never the name of the person who typed (the team rule: `Only their team sees it`).
+- Head: `Your question`, `You and <maker>'s team see this. Ruken staff see it if one of you reports it.`, the game's row, and the topic.
+- Messages in time order. The member's are theirs; the maker's carry the **studio's** name, never the name of the person who typed (the team rule: `Their team sees it`).
 - An answer taken down by staff shows in its place `This answer was taken down.` (proposed, decision 15) and none of its words.
 
 The state shown is worked out from the rows, not stored, except `fixed`:
@@ -396,7 +396,7 @@ Empty: `Nothing new` / `Checks, reports, reviews and team news show up here.` Th
 
 ### 7.2 Answering
 
-`/make/inbox/help/[id=id]`, `HelpAnswer.svelte`, from `#helpans`: `<player> needs help` / `Only <player> and your team see this. Your answer goes to <player>'s inbox.`, a card `<game> · <topic> · <time>`, the messages, `Write to <player>`, `Send to <player>` / `Sending…` / `Try again`, and on failure `It didn't send. Check your Wi-Fi or data, then try again.` After sending: `It's in <player>'s inbox.`, `If <player> writes back, it shows in your Studio inbox.`, and `Back to Studio inbox`.
+`/make/inbox/help/[id=id]`, `HelpAnswer.svelte`, from `#helpans`: `<player> needs help` / `<player> and your team see this. Ruken staff see it if one of you reports it. Your answer goes to <player>'s inbox.`, a card `<game> · <topic> · <time>`, the messages, `Write to <player>`, `Send to <player>` / `Sending…` / `Try again`, and on failure `It didn't send. Check your Wi-Fi or data, then try again.` After sending: `It's in <player>'s inbox.`, `If <player> writes back, it shows in your Studio inbox.`, and `Back to Studio inbox`.
 
 - The picture's `Undo` on that toast is not built (decision 12): an answer is in the player's inbox the moment it is sent, and taking back words someone may have read is a different promise from undoing a like.
 - `Something you can't fix? Pass it to Ruken` is Slice 11's and is not drawn.

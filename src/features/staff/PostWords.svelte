@@ -14,6 +14,7 @@
   {#if post.stars}<b>{words.stars(post.stars)}</b>{/if}
   {#if post.title}<b>{post.title}</b>{/if}
   {#if post.words}<p class="words">{post.words}</p>{/if}
+  {#if post.note}<p class="words">{words.lookOver.note(post.note)}</p>{/if}
 </Tile>
 
 <style>

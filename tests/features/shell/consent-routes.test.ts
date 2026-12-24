@@ -16,7 +16,8 @@ it("classifies every page and endpoint, including server-only routes", () => {
   expect(consentRoute("/p/[token]")).toBe("machine");
   for (const id of ["/staff", "/staff/games", "/staff/games/[slug]", "/staff/reports", "/staff/reports/[slug]",
     "/studio", "/make", "/make/new", "/make/[game]/[question=question]", "/make/[game]/agreement", "/make/[game]", "/make/[game]/play", "/make/[game]/report",
-    "/make/[game]/check", "/make/[game]/page", "/make/[game]/page/post", "/make/[game]/clips", "/make/[game]/numbers", "/legal/maker-agreement",
+    "/make/[game]/check", "/make/[game]/page", "/make/[game]/page/post", "/make/[game]/clips", "/make/[game]/numbers", "/make/[game]/store", "/make/[game]/store/new", "/make/[game]/store/[extra=id]", "/make/[game]/store/[extra=id]/[step=extrastep]",
+    "/make/[game]/achievements", "/make/[game]/achievements/new", "/make/[game]/achievements/[award=id]", "/make/[game]/achievements/[award=id]/[step=awardstep]", "/make/[game]/kit", "/legal/maker-agreement",
     "/make/page", "/make/page/[room]", "/make/page/links", "/make/page/links/[link]",
     "/make/page/links/[link]/where", "/make/page/take-down"]) {
     expect(routes.has(id), id).toBe(true);
@@ -56,13 +57,14 @@ it.each([
   expect(consentRoute(id)).toBe("show");
 });
 
-it("only analytics and the video setting touch device storage", () => {
+it("only analytics, the video setting and a delete still owed touch device storage", () => {
   const sources = readdirSync("src", { recursive: true, encoding: "utf8" })
     .map(path => slashed(path))
     .filter((file) => !file.includes("generated/") && /\.(?:[tj]s|svelte|html)$/.test(file));
   expect(sources.sort().filter((file) => /\b(localStorage|sessionStorage|indexedDB|caches)\b/.test(readFileSync("src/" + file, "utf8"))))
     // Video quality is an explicit device preference, like language, independent of analytics consent.
-    .toEqual(["features/shell/analytics.ts", "lib/files/video-quality.ts"]);
+    // A delete that didn't finish is remembered only until it has.
+    .toEqual(["features/shell/analytics.ts", "features/shell/forget-events.ts", "lib/files/video-quality.ts"]);
 });
 
 it.each([

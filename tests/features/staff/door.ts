@@ -6,6 +6,7 @@ import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { staffSealKey } from "../../../src/lib/server/keys.ts";
 import { createSinkMailer } from "../../../src/lib/server/mail.ts";
 import { createFakeTexter } from "../../../src/lib/server/text.ts";
+import { empty } from "../../support/empty.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import type { TestDatabase } from "../accounts/database.ts";
 
@@ -17,10 +18,7 @@ export const secret = new TextEncoder().encode("a secret of 20 bytes");
 
 /** The door on an empty database, and people to stand at it. */
 export async function openDoor({ prisma: db }: TestDatabase) {
-  // The record refuses to be emptied, which is what its triggers are for, so they step aside between two tests.
-  await db.$executeRaw`ALTER TABLE "StaffRecord" DISABLE TRIGGER USER`;
-  await db.$executeRaw`TRUNCATE "User", "StaffRecord", "RateLimit", "SignInGuard" CASCADE`;
-  await db.$executeRaw`ALTER TABLE "StaffRecord" ENABLE TRIGGER USER`;
+  await empty(db, "User", "StaffRecord", "RateLimit", "SignInGuard");
   // The routes read the real clock, so the test's own starts there too.
   const clock = new TestClock(new Date().toISOString());
   const rows = accessRows(clock, db);
