@@ -3,6 +3,7 @@
 // consent record: save, read back, change and take back. Every layout.
 import { expect, test, type Page } from "@playwright/test";
 import { cookieList } from "../../src/features/pages/legal/cookies.ts";
+import { COVERED_SINCE } from "../../src/features/shell/consent.ts";
 import { LAWYER_READ } from "../../src/features/pages/legal/signed.ts";
 import { TERMS_CHANGED, PRIVACY_CHANGED } from "../../src/features/pages/changed.ts";
 import { makeFormat } from "../../src/lib/words/format.ts";
@@ -149,7 +150,7 @@ test("the Cookies page saves a choice, reads it back, changes it and takes it ba
     const row = await breaks(page).boundingBox();
     expect(saved.x + saved.width).toBeLessThanOrEqual(row?.x ?? 0);
   }
-  expect(await consentNow(page)).toMatch(/^v2\.\d{4}-\d{2}-\d{2}\.10$/);
+  expect(await consentNow(page)).toMatch(COVERED_SINCE === null ? /^v2\.\d{4}-\d{2}-\d{2}\.10$/ : /^v3\.\d{4}-\d{2}-\d{2}\.10$/);
   await expect(pageRoot(page)).toHaveAttribute("data-errors", "on");
 
   // Read back: the next visit draws what was saved.

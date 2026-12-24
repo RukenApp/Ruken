@@ -140,6 +140,8 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - Returning visitors can save both choices in the notice — `tests/journeys/consent-notice.pw.ts` › `Save replaces V1 HttpOnly consent and keeps both services on across reload`
 - Returning visitors can change their choices on Cookies — `tests/journeys/consent-notice.pw.ts` › `a direct Cookies visit can replace V1 HttpOnly consent`
 - Search files and machine requests leave consent alone — `tests/journeys/consent-notice.pw.ts` › `only page visits with stale consent expire the cookie`
+- An older yes to "Shows what people like" is asked about once more, from the day that switch speaks of games: `tests/journeys/consent-notice.pw.ts` › `an older yes to Shows what people like is asked about once more when that switch speaks of games`. Until it is answered it counts for screens and not for games, and that day is the one the live words use: `tests/features/shell/consent.test.ts`.
+- An older no stays a no: `tests/journeys/consent-notice.pw.ts` › `an older no to Shows what people like is never asked about again`
 - A teen asks a parent by texted link and the parent says yes or turns it off: `tests/journeys/parent-yes.pw.ts` › `a teen texts a parent link, the parent says yes to unlock the learned feed, and Change to no turns it off`
 
 ## Slice 3 game pages and age check

@@ -18,7 +18,8 @@ export interface Settings {
   parent: "waiting" | "yes" | "no" | "none";
   date: Date;
   deleting: boolean;
-  consent: Choices;
+  /** `answered` as the record has it (`Consent`). */
+  consent: Choices & { answered?: boolean };
   country: string | null;
   devices?: Devices;
   people?: number;

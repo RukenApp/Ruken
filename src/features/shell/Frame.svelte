@@ -114,7 +114,7 @@
     }
   }
   afterNavigate((navigation) => {
-    needsConsent = currentConsent().day === null;
+    needsConsent = !currentConsent().answered;
     // Kit keeps the index unchanged when a search replaces its history entry.
     const index = history.state?.["sveltekit:metadata"]?.historyIndex;
     if (navigation.type === "enter") depth = 0;
@@ -163,7 +163,7 @@
     const consent = currentConsent();
     if (consent.day !== null)
       startTelemetry(consent, page.data.telemetry as Telemetry, (service, state) => (services[service] = state));
-    needsConsent = consent.day === null;
+    needsConsent = !consent.answered;
     started = true;
     return () => {
       stopWatching();
@@ -220,7 +220,7 @@
   {#if started && !notice && account}{@render account()}{/if}
   {#if notice}
     <!-- The address, not the route's id: the id is longer, and the feed loads this file first. -->
-    <ConsentDialog onsaved={saved} onwhole={() => goto(resolve("cookies"))} />
+    <ConsentDialog errors={currentConsent().errors} onsaved={saved} onwhole={() => goto(resolve("cookies"))} />
   {/if}
 </div>
 <style>

@@ -30,7 +30,8 @@
   const onclose = () => visit("/feed");
   const navigate = (path: string) => settings.deleting ? undefined : () => visit(path);
   let errors = $state(untrack(() => settings.consent.errors));
-  let analytics = $state(untrack(() => settings.consent.analytics));
+  // Save answers both switches, so a yes the cookie card still has to ask about starts off here, as it does there.
+  let analytics = $state(untrack(() => settings.consent.analytics && settings.consent.answered !== false));
   let busy = $state(false);
   let failure = $state("");
   const status = $derived(busy ? "saving" : failure ? "failed" : settings.deleting ? "deleting" : kept ? "saved" : "rest");
