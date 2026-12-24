@@ -220,7 +220,7 @@ it.each([["owner", "owner"], ["head_curator", "lead"], ["curator", "checker"], [
     // What the room list shows them, against every room that has a page.
     const pages = Object.keys(ADDRESSES);
     let listed: string[] = [], alone: string[] = [];
-    const list = async (firstWeek: boolean) => (await shellOf(pages)({ staff: { ...staff, firstWeek }, viewer: { name: id } } as never)).rooms.map(({ href }) => href);
+    const list = async (firstWeek: boolean) => (await shellOf(pages)({ staff: { ...staff, firstWeek }, viewer: { name: id }, open: () => true } as never)).rooms.map(({ href }) => href);
     await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => {
       listed = await list(true);
       alone = await list(false);

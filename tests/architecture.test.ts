@@ -1106,6 +1106,8 @@ describe("every staff page and press checks a power", () => {
       const room = name === "load" && roomAt(addressOf(path));
       if (room && Object.hasOwn(ROOMS, room)) expect(power, path + " and its room").toBe(ROOMS[room as keyof typeof ROOMS]);
     }
+    // A money power is closed while there is no provider, so asking for one is what keeps these addresses shut there.
+    for (const path of routes) if (/^\/(?:api\/)?staff\/money(?:-|\/|$)/.test(addressOf(path))) for (const power of Object.values(powersOf(path))) expect(power, path).toStartWith("money_");
     // A page with no load of its own would be drawn for anyone with a staff session.
     for (const path of files("src/routes", /^\+page(?:@[^.]*)?\.svelte$/)) if (staffAddress(path)) {
       const beside = path.replace(/\+page(?:@[^.]*)?\.svelte$/, "+page.server.ts");

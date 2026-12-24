@@ -47,6 +47,8 @@ export async function addFix(tx: LedgerTx, askId: string, fix: Fix, now: Date): 
   } });
 }
 
+/** The ask for a payday. */
+export const PAYDAY_ASK = "money_payday";
 /** The ask for a fix. One about a payment, a refund or a dispute that doesn't fit the books has it as its subject: this kind, and the id the daily job named. */
 export const FIX_ASK = "money_fix";
 export const ODD_MONEY = "money_odd";

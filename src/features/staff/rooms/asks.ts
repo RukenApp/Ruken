@@ -6,8 +6,8 @@ import { GameError } from "../../games/games.ts";
 import { finishRefund, refundsOf, startRefund } from "../../membership/membership.ts";
 import { namesOf, type Detail, type NewLine } from "../../record/record.ts";
 import { may, type Power } from "../jobs.ts";
-import { aloneWith, changeLimit, memberThere, openAsks, turn, type Ask, type AskTx } from "../repository.ts";
-import { SECOND_YES, type AskKind, type AskRow, type AskSeat, type BanAsk, type LimitAsk, type RefundAsk, type SwitchAsk, type Waiting } from "./asks.browser.ts";
+import { aloneWith, changeLimit, memberThere, openAsks, turn, type Ask, type AskTx, type Settle, type TypedCode } from "../repository.ts";
+import { SECOND_YES, type AskKind, type AskRow, type AskSeat, type BanAsk, type CodeProblem, type LimitAsk, type RefundAsk, type SwitchAsk, type Waiting } from "./asks.browser.ts";
 import { REFUND_REASONS, type RefundReason } from "./refunds.browser.ts";
 import type { Access } from "./shell.ts";
 
@@ -21,6 +21,8 @@ interface Kind {
   room: string; did: string; detail?: (ask: Ask) => Detail;
   /** The why of that line, when the ask's own says it. */
   why?: (ask: Ask) => string;
+  /** It is about money: there is no such ask while there is no provider, and `code` says whether a yes takes the six numbers. It is never about an account. */
+  money?: { code: boolean };
   /** What a yes locks before any account. */
   lock?: (tx: AskTx, about: string) => Promise<void>;
   /** Does what was asked, last in the answer's transaction. `by` said yes. It throws a `GameError` that says why when it can't. */
@@ -63,6 +65,13 @@ export const KINDS: Record<AskKind, Kind> = {
 };
 export const kindOf = (kind: string) => Object.hasOwn(KINDS, kind) ? kind as AskKind : null;
 
+/** The six numbers a press brought, or null when they aren't six numbers. */
+export const typedCode = (typed: unknown, root: Pick<AppRoot, "staff">): TypedCode | null =>
+  typeof typed === "string" && /^\d{6}$/.test(typed) ? { typed, key: root.staff.sealKey } : null;
+/** Says why the numbers didn't count, and the page has the words. Nothing was asked or answered, so the card stays as it is. */
+export const noCode = (code: CodeProblem) => Response.json({ code }, { status: 409 });
+export const isCodeProblem = (no: string | null): no is CodeProblem => no === "wrong" || no === "used" || no === "locked";
+
 /** Asked before a ban is asked for, with the account locked. Everyone whose suspension runs made a first call, so someone else says yes. */
 export async function checkBan(tx: AskTx, about: string, at: Date, reason: StrikeReason) {
   const { refusal, heldBy } = await closable(tx, about, at);
@@ -84,13 +93,24 @@ export async function seatOf({ userId, job, ticks }: Access["staff"], ask: Pick<
   return await aloneWith([yes], whose, tx) ? "alone" : mine ? "own" : "first";
 }
 
+/** What a yes to an ask does, when this person may give it. */
+export const yesTo = ({ staff, userId }: Who, ask: Ask, name: AskKind, root: AppRoot): Settle => {
+  const kind = KINDS[name];
+  return { answer: "yes", action: kind.did, room: kind.room, detail: kind.detail?.(ask), money: !!kind.money, lock: kind.lock, lineLater: !!kind.finish,
+    seat: async tx => {
+      const seat = await seatOf(staff, ask, name, tx);
+      return seat === "second" || seat === "alone" ? { doneAlone: seat === "alone" } : null;
+    },
+    run: (tx, at, line) => kind.run(tx, ask, at, root, userId, line) };
+};
+
 /** The asks of one kind that wait, for someone who could ask for it or answer it: all of them, or those about one account. */
 async function waiting<Row>({ staff, userId }: Who, kind: AskKind, about: string | undefined, more: (row: Waiting, ask: Ask) => Row): Promise<Row[]> {
   if (![KINDS[kind].ask, KINDS[kind].yes].some(power => may(staff.job, staff.ticks, power))) return [];
   // One about the person themselves is for the others.
   const asks = (await openAsks([kind], about)).filter(ask => ask.about !== userId), name = await namesOf(asks.flatMap(ask => [ask.about, ask.askedById]));
   return Promise.all(asks.map(async ask => more({ id: ask.id, about: { id: ask.subject?.kind === "account" ? ask.about : "", name: name(ask.about) }, by: name(ask.askedById), mine: ask.askedById === userId,
-    why: ask.why, at: ask.askedAt.toISOString(), seat: await seatOf(staff, ask, kind) }, ask)));
+    why: ask.why, at: ask.askedAt.toISOString(), seat: await seatOf(staff, ask, kind), ...KINDS[kind].money?.code && { code: true } }, ask)));
 }
 type Who = Pick<Access, "staff" | "userId">;
 export const banAsks = (who: Who, about?: string) => waiting(who, "ban", about, (row, ask): BanAsk => ({ ...row, kind: "ban", reason: strikeReason(ask) }));

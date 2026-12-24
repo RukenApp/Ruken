@@ -58,7 +58,8 @@ export const words = {
   },
   // One name per room: the room list, the page's title and the Record's Room column all use it.
   rooms: {
-    desk: "Desk", find: "Look up", owner: "Owner", child_safety: "Child safety", games: "To check", reports: "Reports", held: "Held", safety: "Safety",
+    desk: "Desk", find: "Look up", owner: "Owner", child_safety: "Child safety", games: "To check", money: "Money", money_held: "Held payouts",
+    reports: "Reports", held: "Held", safety: "Safety",
     set_up: "Set up", ai: "Our AI", people: "Staff", first_week: "My first week", practice: "Practice", how: "How we do it",
     record: "Record", sign_in: "Staff sign-in",
   },

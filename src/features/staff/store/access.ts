@@ -7,6 +7,7 @@ import { createRateLimiter, type RateLimitRule } from "../../../lib/server/rate-
 import { whole } from "../../../lib/whole.ts";
 import { appendRecord, type NewLine, type StaffJob } from "../../record/record.ts";
 import { rolesOf, type Tick } from "../jobs.ts";
+import type { CodeProblem } from "../rooms/asks.browser.ts";
 import { open, seal } from "../seal.ts";
 import { matches } from "../totp.ts";
 
@@ -57,14 +58,53 @@ export async function endStaffSessions(tx: Tx, userId: string, clock: Clock = sy
 }
 
 /**
- * Deletes an account's code app, so it sets up again, and ends its staff sessions. Answers whether it had one. The app
- * goes first: a sign-in under way holds that row, so its new session is there to be ended.
+ * Deletes an account's code app, so it sets up again, and ends its staff sessions. Answers whether it had one. Their row on
+ * staff is locked before both: a press with six numbers holds that, then its session, then the app. The app goes before the
+ * sessions: a sign-in under way holds that row, so its new session is there to be ended.
  */
 export async function resetCodeApp(tx: Tx, userId: string, clock: Clock = systemClock): Promise<boolean> {
+  await tx.$queryRaw`SELECT job::text FROM "StaffMember" WHERE "userId" = ${userId} FOR UPDATE`;
   const { count } = await tx.staffCodeApp.deleteMany({ where: { userId } });
   await endStaffSessions(tx, userId, clock);
   await tx.rateLimit.deleteMany({ where: { key: { in: [wrongKey(userId), lockKey(userId)] } } });
   return count > 0;
+}
+
+/** Six numbers somebody typed, and the key that opens the secret they are checked against. */
+export type TypedCode = { typed: string; key: Key };
+const isLocked = async (on: PrismaClient, userId: string, clock: Clock) => await createRateLimiter(on, clock).count(lockKey(userId), LOCK) > 0;
+
+/**
+ * Checks six numbers against the code app of someone on staff, and uses them up. The door asks this, and so does each press that
+ * can let money leave, so five wrong ones in 15 minutes lock both. Null means they were right. After a wrong one the
+ * count and its line are all there is to keep, so the caller writes nothing more and lets its transaction end as it is.
+ * `missing` is someone with no code app. Their row on staff has to be locked already.
+ */
+export async function freshCode(tx: Tx, { userId, job }: Pick<Presser, "userId" | "job">, { typed, key }: TypedCode, clock: Clock = systemClock): Promise<CodeProblem | "missing" | null> {
+  // Two at once take turns, so the fifth wrong one is the only one that locks.
+  await tx.$queryRaw`SELECT "userId" FROM "StaffCodeApp" WHERE "userId" = ${userId} FOR UPDATE`;
+  const app = await tx.staffCodeApp.findFirst({ where: { userId, confirmedAt: { not: null } }, select: { sealed: true, iv: true } });
+  if (!app) return "missing";
+  if (await isLocked(tx as PrismaClient, userId, clock)) return "locked";
+  const at = new Date(clock.epochMs()), line = (action: string) => appendRecord(tx, doorLine(at, action, userId, job));
+  const secret = await open(key, userId, app), step = secret && await matches(secret, typed, at.getTime(), null);
+  // The database claims the step, so one code never opens two sessions or lets money leave twice.
+  const claimed = step === null ? 0 : await tx.$executeRaw`
+    UPDATE "StaffCodeApp" SET "lastStep" = ${BigInt(step)}
+    WHERE "userId" = ${userId} AND ("lastStep" IS NULL OR "lastStep" < ${BigInt(step)})`;
+  if (claimed === 1) {
+    await tx.rateLimit.deleteMany({ where: { key: wrongKey(userId) } });
+    return null;
+  }
+  const limiter = createRateLimiter(tx as PrismaClient, clock);
+  await limiter.hit(wrongKey(userId), WRONG);
+  if (await limiter.count(wrongKey(userId), WRONG) < WRONG.max) {
+    await line("sign_in.wrong_code");
+    return step === null ? "wrong" : "used";
+  }
+  await limiter.hit(lockKey(userId), LOCK);
+  await line("sign_in.locked");
+  return "locked";
 }
 
 /** Who pressed, as their request came in: the job, the ticks and the staff session their press relies on. */
@@ -97,8 +137,6 @@ export async function stillOnStaff(tx: Tx, { userId, sessionId, job, ticks }: Pr
 
 export function accessRows(clock: Clock = systemClock, db: PrismaClient = prisma()) {
   const now = () => new Date(clock.epochMs());
-  const isLocked = async (on: PrismaClient, userId: string) =>
-    await createRateLimiter(on, clock).count(lockKey(userId), LOCK) > 0;
 
   async function startSession(tx: Tx, userId: string, memberSessionId: string, at: Date) {
     const token = randomBytes(32).toString("base64url");
@@ -150,7 +188,7 @@ export function accessRows(clock: Clock = systemClock, db: PrismaClient = prisma
       return {
         job, member: !!staffMember, ended: !!staffMember?.endedAt, paused: !!staffMember?.pausedAt, fresh: user.sessions.length > 0,
         hasApp: !!staffCodeApp?.confirmedAt, asked: !!staffCodeApp?.lostAskedAt,
-        locked: await isLocked(db, userId), ask: await lostPhoneAsk(db, userId, job),
+        locked: await isLocked(db, userId, clock), ask: await lostPhoneAsk(db, userId, job),
       };
     },
 
@@ -205,34 +243,14 @@ export function accessRows(clock: Clock = systemClock, db: PrismaClient = prisma
       const [member] = await tx.$queryRaw<{ job: StaffJob }[]>`
         SELECT job::text AS job FROM "StaffMember"
         WHERE "userId" = ${userId} AND "endedAt" IS NULL AND "pausedAt" IS NULL FOR UPDATE`;
-      const app = member && await tx.staffCodeApp.findFirst({
-        where: { userId, confirmedAt: { not: null } }, select: { sealed: true, iv: true, lastStep: true },
-      });
-      if (!app) return { outcome: "refused" } as const;
-      if (await isLocked(tx as PrismaClient, userId)) return { outcome: "locked" } as const;
+      const no = member ? await freshCode(tx, { userId, job: member.job }, { typed, key }, clock) : "missing";
+      if (!member || no === "missing") return { outcome: "refused" } as const;
+      // Whoever is still outside isn't told that their numbers were right once.
+      if (no) return { outcome: no === "locked" ? no : "wrong" } as const;
       const at = now();
-      const line = (action: string) => appendRecord(tx, doorLine(at, action, userId, member.job));
-      const secret = await open(key, userId, app);
-      const step = secret && await matches(secret, typed, at.getTime(), app.lastStep === null ? null : Number(app.lastStep));
-      // The database claims the step, so one code never opens two sessions.
-      const claimed = step === null ? 0 : await tx.$executeRaw`
-        UPDATE "StaffCodeApp" SET "lastStep" = ${BigInt(step)}
-        WHERE "userId" = ${userId} AND ("lastStep" IS NULL OR "lastStep" < ${BigInt(step)})`;
-      if (claimed !== 1) {
-        const limiter = createRateLimiter(tx as PrismaClient, clock);
-        await limiter.hit(wrongKey(userId), WRONG);
-        if (await limiter.count(wrongKey(userId), WRONG) < WRONG.max) {
-          await line("sign_in.wrong_code");
-          return { outcome: "wrong" } as const;
-        }
-        await limiter.hit(lockKey(userId), LOCK);
-        await line("sign_in.locked");
-        return { outcome: "locked" } as const;
-      }
-      await tx.rateLimit.deleteMany({ where: { key: wrongKey(userId) } });
       await tx.staffCodeApp.update({ where: { userId }, data: { lostAskedAt: null } });
       const token = await startSession(tx, userId, memberSessionId, at);
-      await line("sign_in");
+      await appendRecord(tx, doorLine(at, "sign_in", userId, member.job));
       return { outcome: "in", token } as const;
     }),
 

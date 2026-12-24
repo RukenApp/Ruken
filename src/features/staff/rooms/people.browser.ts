@@ -41,6 +41,8 @@ export interface PersonView extends TeamRow {
   /** Why the person looking can change nothing here, or null when they can. */
   shut: "own" | "owner" | "lead" | null;
   makesLeads: boolean;
+  /** There is a provider, so the Money tick lets them start a payday and say yes to one. Without one it is about refunds alone. */
+  pays?: true;
   /** Null for someone with a role from before the staff pages who hasn't set up yet. */
   since: string | null;
   pausedAt: string | null;

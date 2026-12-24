@@ -1,6 +1,6 @@
 <!-- One ask that waits for a second yes (staff.html #heldpay .yes2): who asks for what and why, then yes or no, or taking
      back one's own. It is on the account it is about, in the Safety room for a ban, on the Desk for a refund, in Our AI and the Owner room for the AI limit, and in Set up and
-     on the Desk for new sign-ups and buying. Reference: Xbox Game Pass's one card with one
+     on the Desk for new sign-ups and buying. A yes that can let money leave takes the six numbers too. Reference: Xbox Game Pass's one card with one
      main action. -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
@@ -13,7 +13,8 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
-  import { ASK_WHY_LONGEST, ASK_WORDS, sendAsk, type AskRow } from "./rooms/asks.browser.ts";
+  import CodeBox from "./money/CodeBox.svelte";
+  import { ASK_WHY_LONGEST, ASK_WORDS, sendAsk, type AskRow, type CodeProblem } from "./rooms/asks.browser.ts";
   import { accountAddress } from "./rooms/find.browser.ts";
   import type { RefundView } from "./rooms/refunds.browser.ts";
   import type { Standing } from "./rooms/safety.browser.ts";
@@ -21,7 +22,7 @@
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Answer = "yes" | "no" | "take-back";
-  export interface Sample { answer: Answer; typed?: string; saving?: boolean; says?: string }
+  export interface Sample { answer: Answer; typed?: string; saving?: boolean; says?: string; code?: string; problem?: CodeProblem }
   let { ask, now, linked = false, sample, blocked, asking = $bindable(false), onanswered }: {
     ask: AskRow; now: number; /** Shows the way to the account, where this isn't its page. */ linked?: boolean;
     /** For the catalogue. */ sample?: Sample; blocked: boolean; asking?: boolean;
@@ -32,10 +33,12 @@
   const words = pickStaffWords(locale), w = words.secondYes;
   const first = untrack(() => sample);
   let answer = $state<Answer | undefined>(first?.answer), typed = $state(first?.typed ?? ""), saving = $state(!!first?.saving), says = $state(first?.says ?? ""), language = $state(false);
+  let code = $state(first?.code ?? ""), problem = $state(first?.problem);
   let tile: HTMLElement;
   $effect.pre(() => { asking = !!answer; });
 
   const k = $derived(w.asks[ASK_WORDS[ask.kind]]), decides = $derived(ask.seat === "second" || ask.seat === "alone");
+  const numbers = $derived(!!ask.code && answer === "yes");
   const amount = $derived("cents" in ask ? dollars(ask.cents, locale) : ""), strong = $derived(ask.kind === "ban" ? "danger" : "main");
   const title = $derived.by(() => {
     const by = ask.mine ? w.mine : w.by(ask.by ?? words.shell.left), about = ask.about.name ?? words.shell.left;
@@ -53,28 +56,31 @@
   function close() {
     const was = answer;
     answer = undefined;
-    typed = says = "";
+    typed = says = code = "";
+    problem = undefined;
     void tick().then(() => giveFocus(tile?.querySelector<HTMLElement>(`[data-answer=${was}]`), { preventScroll: true }));
   }
   async function press() {
-    if (saving || !answer) return;
+    if (saving || !answer || numbers && code.length < 6) return;
     if (answer === "no" && !typed.trim()) {
       says = words.shell.noWhy;
       return;
     }
     const done = answer, about = ask;
     saving = true;
-    const { now: standing, refund, says: problem = "" } = await sendAsk(about.id, done === "no" ? { do: done, why: typed.trim() } : { do: done }, words);
+    const { now: standing, refund, code: no, says: why = "" } = await sendAsk(about.id, done === "no" ? { do: done, why: typed.trim() } : numbers ? { do: done, code } : { do: done }, words);
     saving = false;
-    says = problem;
+    problem = no;
+    if (no) code = "";
+    says = why;
     // No answer, or one to try again. Any other refusal is how things are now, so the page is read again.
     if (standing === undefined) return;
     answer = undefined;
-    typed = says = "";
+    typed = says = code = "";
     // The page takes this away with the ask, before the effect above could say the card has gone.
     asking = false;
-    onanswered({ ask: about, standing, refund, done: problem ? null : done,
-      said: problem || { yes: about.kind === "refund" ? words.refund.done(dollars(about.cents, locale)) : about.kind === "ai_limit" ? words.ai.limit.saved : about.kind === "ban" ? words.standing.banned : words.setUp.isOn(words.setUp.switches[about.kind].title), no: w.refused, "take-back": w.takenBack }[done] });
+    onanswered({ ask: about, standing, refund, done: why ? null : done,
+      said: why || { yes: about.kind === "refund" ? words.refund.done(dollars(about.cents, locale)) : about.kind === "ai_limit" ? words.ai.limit.saved : about.kind === "ban" ? words.standing.banned : words.setUp.isOn(words.setUp.switches[about.kind].title), no: w.refused, "take-back": w.takenBack }[done] });
   }
 </script>
 
@@ -99,10 +105,11 @@
     {#if answer === "no"}
       <TextArea label={w.sayWhy} most={ASK_WHY_LONGEST} disabled={saving} bind:value={typed} oninput={() => says = ""} />
     {/if}
+    {#if numbers}<CodeBox bind:value={code} {problem} busy={saving} />{/if}
     {#snippet actions()}
       {#if answer === "yes"}<p class="hint">{seat}</p>{:else if answer === "no"}<p class="hint">{words.shell.inRecord}</p>{/if}
       {#if says}<FieldError text={says} />{/if}
-      <Button wide variant={answer === "yes" ? strong : "main"} state={saving ? "busy" : "rest"} busyWord={words.shell.saving} onclick={press}>{card[answer!].go}</Button>
+      <Button wide variant={answer === "yes" ? strong : "main"} state={saving ? "busy" : numbers && code.length < 6 ? "disabled" : "rest"} busyWord={words.shell.saving} onclick={press}>{card[answer!].go}</Button>
     {/snippet}
   </Card>
 {/if}

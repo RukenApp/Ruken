@@ -23,6 +23,12 @@ export const POWERS = {
   /** One membership payment, alone. A second one is an ask, which `refund_yes` answers. */
   refund: ["owner", "lead", "help", "money"],
   refund_yes: ["owner", "lead", "money"],
+  /** The money rooms: what came in, what is owed and what was paid. */
+  money_see: ["owner", "lead", "money", "read_only"],
+  /** Money that is held back: what is held and why, and holding more. */
+  money_hold: ["owner", "lead", "checker", "money"],
+  /** Every press that can let money leave, and the second yes to one. */
+  money_move: ["owner", "lead", "money"],
   /** Everyone's lines in the Record. */
   record_all: ["owner", "lead", "read_only"],
   set_up: leads,
@@ -37,13 +43,16 @@ export type Power = keyof typeof POWERS;
 
 /** Each room and the power that opens it, in the room list's order. `/staff/<room>` is its address, with dashes. */
 export const ROOMS = {
-  desk: "every_job", find: "look_up", owner: "owner", child_safety: "owner", games: "to_check", reports: "reports", held: "reports", safety: "reports",
+  desk: "every_job", find: "look_up", owner: "owner", child_safety: "owner", games: "to_check",
+  money: "money_see", money_held: "money_hold", reports: "reports", held: "reports", safety: "reports",
   set_up: "set_up", ai: "spot_checks", people: "staff_room", first_week: "every_job", practice: "every_job", how: "every_job",
   record: "every_job",
 } as const satisfies Record<string, Power>;
 export type Room = keyof typeof ROOMS;
 export const roomsOf = (job: StaffJob, ticks: readonly Tick[]) =>
   (Object.keys(ROOMS) as Room[]).filter(room => may(job, ticks, ROOMS[room]));
+/** The powers over Ruken's and the makers' money. Whoever has one still finds none of its rooms or presses while there is no provider. */
+export const isMoney = (power: Power) => power.startsWith("money_");
 export const roomAddress = (room: Room) => "/staff/" + room.replaceAll("_", "-");
 
 /** What each tick adds. None gives the Owner room or the Staff room. */
@@ -52,7 +61,7 @@ const TICKS = {
   /** A strike is given on the account it is for, so this opens accounts too. */
   safety: ["reports", "look_up"],
   help: ["look_up", "refund"],
-  money: ["refund_yes"],
+  money: ["refund_yes", "money_see", "money_move"],
   record: ["record_all"],
   set_up: ["set_up"],
 } as const satisfies Record<string, readonly Power[]>;
