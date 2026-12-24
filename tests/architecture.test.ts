@@ -261,7 +261,7 @@ it("the legal pages bring no code of a game, its page or its store", () => {
       if (next) visit(next);
     }
   }
-  for (const page of ["privacy", "terms", "cookies"]) visit(`src/routes/${page}/+page.svelte`);
+  for (const page of ["privacy", "terms", "cookies"]) visit(`src/routes/(public)/${page}/+page.svelte`);
   expect([...visited]).toContain("src/features/pages/long-read.ts");
 });
 
