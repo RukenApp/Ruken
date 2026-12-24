@@ -74,8 +74,8 @@ export function payState(payee: Payee, month: Month, at: "list" | "send" = "list
  * What still stands in the way of a pay, were there one: the same rule, for the pages where a person puts it right. At `list` it asks
  * about that month's payday, and at `send` about the newest way whenever it was saved.
  */
-export const wayState = (one: Pick<Payee, "ways" | "check" | "tax">, month: Month, at: "list" | "send" = "send") =>
-  payState({ ...one, off: false, onHold: false, inFlight: false, owedCents: 1n, under18: false, leaving: true }, month, at);
+export const wayState = (one: Pick<Payee, "under18" | "ways" | "check" | "tax">, month: Month, at: "list" | "send" = "send") =>
+  payState({ ...one, off: false, onHold: false, inFlight: false, owedCents: 1n, leaving: true }, month, at);
 
 /** The newest bank or the newest wallet. `refused` is one that a pay couldn't get to. */
 export interface PlaceToPay { way: string; kind: "bank" | "usdc"; last4: string; refused: boolean }
@@ -99,7 +99,7 @@ export interface PayPage {
   wallet: PlaceToPay | null;
   /** Where their money goes now. */
   now: "bank" | "usdc" | null;
-  /** The next payday that would pay them, once nothing stands in the way. */
+  /** The next payday that would pay them, once nothing stands in the way. Nobody under 18 has one. */
   next: SetPay | null;
   /** Between the 10th and payday: that payday is made with the way it was fixed with, and a change now starts on `from`. */
   set: SetPay & { from: Day } | null;

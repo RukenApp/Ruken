@@ -2,6 +2,7 @@ import type { Clock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
+import { isAdultOn } from "../../accounts/accounts.ts";
 import type { SavedWay } from "../pay-state.ts";
 import type { Payouts, TaxForms, Way } from "../ports.ts";
 
@@ -36,6 +37,12 @@ export const waysOf = (userId: string): Promise<ShownWay[]> => prisma().payoutWa
 /** The whole address of one wallet, for nobody but its owner: staff ask them whether it is theirs, so they have to see it. */
 export const walletOf = async (userId: string, id: string) =>
   (await prisma().payoutWay.findFirst({ where: { id, userId, kind: "usdc" }, select: { address: true } }))?.address ?? null;
+
+/** Whether someone is under 18, or never said when they were born. Nobody pays them yet, so nobody asks them who they are either. */
+export async function isYoung(userId: string, clock: Clock) {
+  const user = await prisma().user.findUnique({ where: { id: userId }, select: { adultOn: true } });
+  return !isAdultOn(user?.adultOn ?? null, clock);
+}
 
 /** What is known of someone's ID check and tax form. */
 export async function checksOf(userId: string) {

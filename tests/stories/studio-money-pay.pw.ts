@@ -8,12 +8,14 @@ import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts"
 const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as { entries: Record<string, StoryEntry> };
 const stories = Object.values(entries).filter(entry => entry.title === "Studio/How you're paid");
 const WALLET = "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed";
-/** The main button of each story. One where only a form is open has none, and nor has a tax form that is done. */
+/** The main button of each story. One where only a form is open has none, nor has one where someone under 18 can only wait, nor a tax form that is done. */
 const MAIN: Record<string, string> = {
   "paid to a bank": "Save", "paid to a bank, with the amount": "Save", "paid to a wallet, with a payday that is set": "Save", "paid, picking the other one": "Save", "paid, picking a wallet with none added": "Add a wallet",
   "paid, nothing added yet": "Add a bank", "paid, the bank said no": "Try this bank again", "paid, the wallet said no": "Try this wallet again", "paid, is this wallet yours": "Yes, that's mine", "paid, is their first wallet theirs": "Yes, that's mine",
+  "paid, picking the bank while a wallet is asked about": "Save", "paid, under 18 with a wallet": "Save", "paid, signed out": "Sign in",
   "paid, never checked": "Open the form", "paid, being checked": "Save", "paid, the check failed": "Try again", "paid, no tax form yet": "Fill it in", "paid, the tax form needs fixing": "Fix it", "paid, it didn't save": "Try again", "paid, saved": "Save",
   "add a bank": "Open Coinflow's form", "add a wallet": "Save", "add, is it you": "Save", "add, is it you with the wrong password": "Save", "add, is it you with a texted code": "Save", "add, is it you with a code by email": "Save",
+  "add, is it you, signed out": "Sign in", "add, signed out": "Sign in", "add, saved a wallet, under 18": "Done", "add, the bank isn't saved yet": "Try again",
   "add, is it you with no way to send a code": "Save", "add, the wallet a second time": "Yes, that's mine", "add, checking": "Coinflow is checking", "add, saving a wallet": "Saving", "add, saved": "Done", "add, saved a wallet": "Done",
   "add, saved before the tax form": "Fill it in", "add, saved before the tax form is fixed": "Fix it", "add, saved before the check": "Done", "add, Coinflow is down": "Try again", "add, it didn't save": "Try again", "add, the form isn't finished": "Open Coinflow's form",
   "add, a bank that said no": "Try this bank again", "add, a bank from before": "Use this bank",
@@ -80,11 +82,64 @@ test("asks for the password before Coinflow's form opens, and goes back to it wh
   await expect(way(page)).toHaveAttribute("data-way", "form");
   await expect(page.getByTitle("Coinflow's form for your bank")).toHaveAttribute("src", form.url);
   expect(sent.map(({ method, path, body }) => [method, path, body])).toEqual([["POST", "sure", { password: "eight123" }], ["POST", "pay/bank", { proof: "ten" }], ["POST", "pay/bank", { proof: "ten" }]]);
-  // Escape closes the form and nothing else, and saves nothing.
+  // Escape never gets out of a frame, so it does nothing outside it either. The button closes the form, and saves nothing.
   await page.getByRole("heading", { level: 1 }).focus();
   await page.keyboard.press("Escape");
+  await expect(way(page)).toHaveAttribute("data-way", "form");
+  await button(page, "Close the form").click();
   await expect(way(page)).toHaveAttribute("data-way", "pick");
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   expect(sent).toHaveLength(3);
+});
+
+test("says that a bank isn't saved yet when Coinflow can't be asked about a finished form, and asks again", async ({ page }) => {
+  await open(page, "add a bank");
+  await page.route("**/studio/money/pay/done", route => route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Done</title>" }));
+  const sent = await answers(page, { outcome: "ok", proof: "ten" }, { outcome: "form", url: "/studio/money/pay/done", proof: "hour" }, { outcome: "down" }, { outcome: "saved", kind: "bank", last4: "4410", from: "2027-01-15" });
+  await button(page, "Open Coinflow's form").click();
+  await itsMe(page);
+  await expect(page.getByRole("alert")).toHaveText("We couldn't reach Coinflow, so your bank isn't saved yet. Try again.");
+  await button(page, "Try again").click();
+  await expect(way(page)).toHaveAttribute("data-way", "saved");
+  expect(sent.slice(2)).toEqual(Array(2).fill({ method: "PUT", path: "pay/bank", body: { proof: "hour" } }));
+});
+
+test("tells someone under 18 that their money is safe, names no day and opens no form", async ({ page }) => {
+  for (const name of ["paid, under 18", "paid, under 18 with a wallet", "add a bank, under 18", "add, saved a wallet, under 18"]) {
+    await open(page, name);
+    const studio = page.locator(".studio");
+    await expect(studio, name).toContainText("Your money is safe.");
+    await expect(studio, name).toContainText("We can't pay people under 18 yet.");
+    await expect(studio, name).not.toContainText(/January|10th|Your next pay|Open/);
+    await expect(page.getByRole("button", { name: /form|add a bank|change the bank/i }), name).toHaveCount(0);
+  }
+});
+
+test("saves the one on the screen after a save of the other one failed", async ({ page }) => {
+  await open(page, "paid, the wallet said no");
+  const sent = await answers(page, { outcome: "ok", proof: "ten" }, "offline", { outcome: "saved", kind: "bank", last4: "4410", from: "2027-01-15" });
+  await button(page, "Try this wallet again").click();
+  await itsMe(page);
+  await expect(page.getByRole("alert")).toHaveText("It didn't save. Check your Wi-Fi or data, then try again.");
+  await page.getByRole("radio", { name: /^Cash/ }).click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(button(page, "Try again")).toHaveCount(0);
+  await button(page, "Save").click();
+  await expect(page.getByRole("status")).toHaveText("Saved");
+  expect(sent.slice(1).map(({ body }) => body)).toEqual([{ way: "wallet-1", proof: "ten", tryAgain: true }, { way: "bank-1", proof: "ten", tryAgain: false }]);
+  // What was saved was the bank, so the line goes with it.
+  await page.getByRole("radio", { name: /^USDC/ }).click();
+  await expect(page.getByRole("status")).toHaveCount(0);
+});
+
+test("offers to sign in, not to try again, once someone is signed out", async ({ page }) => {
+  await open(page, "add a bank");
+  await answers(page, { outcome: "gone" });
+  await button(page, "Open Coinflow's form").click();
+  await itsMe(page);
+  const card = page.getByRole("dialog");
+  await expect(card.getByRole("alert")).toHaveText("You're signed out, so nothing was saved. Sign in, then try again.");
+  await expect(card.locator(".button.main")).toHaveText(["Sign in"]);
 });
 
 test("uses a bank that said no again only with its own press", async ({ page }) => {
@@ -102,6 +157,8 @@ test("shows a wallet a second time, and sends nothing to be saved before the yes
   await open(page, "add a wallet");
   const sent = await answers(page, { outcome: "address" }, { outcome: "expired" }, { outcome: "ok", proof: "ten" }, { outcome: "expired" }, { outcome: "ok", proof: "new" }, "offline", { outcome: "saved", kind: "usdc", last4: "eAed", from: "2027-01-15" });
   const field = page.getByLabel("Your USDC wallet address");
+  // Nothing may change a letter of it.
+  for (const [name, value] of [["spellcheck", "false"], ["autocorrect", "off"], ["autocapitalize", "off"], ["autocomplete", "off"]] as const) await expect(field).toHaveAttribute(name, value);
   await button(page, "Save").click();
   await expect(page.getByRole("alert")).toHaveText("That wallet address doesn't look right. Check it, then try again.");
   expect(sent).toEqual([]);
@@ -113,7 +170,7 @@ test("shows a wallet a second time, and sends nothing to be saved before the yes
   await field.fill(` ${WALLET.slice(0, 20)} ${WALLET.slice(20)}\n`);
   await button(page, "Save").click();
   await expect(way(page)).toHaveAttribute("data-way", "twice");
-  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Is this wallet yours?" })).toBeFocused();
   await button(page, "Yes, that's mine").click();
   await expect(way(page)).toHaveAttribute("data-way", "is-it-you");
   await itsMe(page);
@@ -134,13 +191,18 @@ test("says where a code went, and takes the password when none could be sent", a
   await answers(page, { outcome: "sent", end: "0142" }, { outcome: "emailed" }, { outcome: "wrong" }, { outcome: "unsent" });
   await button(page, "Open Coinflow's form").click();
   await button(page, "Text me a code instead").click();
-  await page.getByLabel("The 6 numbers we texted to the phone ending in 0142").waitFor();
+  // The boxes have the focus, so someone can type at once, and hears that the code is on its way.
+  await expect(page.getByLabel("The 6 numbers we texted to the phone ending in 0142")).toBeFocused();
+  await expect(page.getByRole("status")).toHaveText("We sent your code.");
   await button(page, "Send me a new code").click();
   const boxes = page.getByLabel("The 6 numbers we sent to your email");
+  await expect(boxes).toBeFocused();
+  await expect(page.getByRole("status")).toHaveText("We sent a new code. Use the newest one.");
   await boxes.fill("000000");
   await button(page, "Go on").click();
   await expect(page.getByRole("dialog").getByRole("alert")).toHaveText("Those numbers don't match. Try again.");
   await button(page, "Use my password instead").click();
+  await expect(page.getByLabel("Your password")).toBeFocused();
   await button(page, "Text me a code instead").click();
   await expect(page.getByRole("dialog").getByRole("alert")).toHaveText("We can't text you a code right now. Use your password.");
   await expect(page.getByLabel("Your password")).toBeVisible();
@@ -154,7 +216,7 @@ test("saves the one they picked, confirms the wallet they were shown, and opens 
   await expect(page.getByRole("status")).toHaveText("Saved. We pay you this way from January 15.");
   expect(sent[1]!.body).toEqual({ way: "bank-1", proof: "ten", tryAgain: false });
   for (const [name, press, line, method, path, body, answer] of [
-    ["paid, is this wallet yours", "Yes, that's mine", "This changes where your money goes, so we check first.", "PUT", "pay/confirm", { way: "wallet-1", proof: "ten" }, { outcome: "confirmed" }],
+    ["paid, is this wallet yours", "Yes, that's mine", "Your yes lets us pay to this wallet, so we check first.", "PUT", "pay/confirm", { way: "wallet-1", proof: "ten" }, { outcome: "confirmed" }],
     ["paid, never checked", "Open the form", "This form says who gets paid, so we check first.", "POST", "pay/bank", { proof: "ten" }, { outcome: "form", url: "data:text/html,Coinflow", proof: "hour" }],
   ] as const) {
     await page.unroute("**/api/money/**");

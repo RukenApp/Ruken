@@ -11,21 +11,22 @@
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickMoneyWords } from "../../../lib/words/money/index.ts";
   import type { TaxForm } from "../../money/money.browser.ts";
-  import { ask, reasonOf, type Said } from "./ask.ts";
+  import { ask, HOME, reasonOf, signInTo, type Said } from "./ask.ts";
   import FormFrame from "./FormFrame.svelte";
   import SureCard from "./SureCard.svelte";
   import "../studio.css";
 
-  let { reload = invalidateAll, form, sample }: {
-    reload?: () => Promise<void>;
+  let { visit = (path: string) => location.assign(path), reload = invalidateAll, form, sample }: {
+    visit?: (path: string) => void; reload?: () => Promise<void>;
     form: TaxForm;
     /** For the catalogue: a done form that they change, the form that is open, and what the last press was answered. */ sample?: { change?: boolean; url?: string; said?: Said };
   } = $props();
-  const w = pickMoneyWords(getWords().locale), { tax } = w, MONEY: string = "/studio/money";
+  const words = getWords(), w = pickMoneyWords(words.locale), { tax } = w;
 
   let where = $state<string>(untrack(() => form.where ?? "us")), changing = $state(untrack(() => !!sample?.change));
   let url = $state(untrack(() => sample?.url ?? "")), said = $state<Said | null>(untrack(() => sample?.said ?? null));
   let busy = $state(false), asks = $state<"" | "first" | "again">(""), heading = $state<HTMLElement>();
+  const signIn = () => visit(signInTo("/studio/money/tax"));
   // It stays in this page, for as long as it lasts.
   let proof = "";
 
@@ -82,7 +83,7 @@
 </script>
 
 <section class="studio rk-solid" data-tax={step} data-state={busy ? "busy" : problem ? "failed" : "ready"}>
-  <a href={resolve(MONEY)}><Icon name="back" />{w.title}</a>
+  <a href={resolve(HOME)}><Icon name="back" />{w.studio}</a>
   <div class="group">
     <h1 bind:this={heading} tabindex="-1">{step === "done" ? tax.done : tax.title}</h1>
     <p class="hint">{step === "done" ? tax.doneLine : tax.line}</p>
@@ -123,7 +124,7 @@
 </section>
 
 {#if asks}
-  {#key asks}<SureCard go={w.sure.go} form old={asks === "again"} onproof={proved} onclose={() => { asks = ""; void giveLostFocus(() => heading); }} />{/key}
+  {#key asks}<SureCard go={w.sure.go} line={w.sure.formLine} old={asks === "again"} onproof={proved} onsignin={signIn} onclose={() => { asks = ""; void giveLostFocus(() => heading); }} />{/key}
 {/if}
 
 <style>

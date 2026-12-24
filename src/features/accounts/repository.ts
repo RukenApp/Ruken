@@ -21,9 +21,17 @@ export type AccountDatabase = PrismaClient;
 export const database = prisma;
 export const authAdapter = (db: AccountDatabase) => prismaAdapter(db, { provider: "postgresql" });
 
+/**
+ * Whether money hangs on an account: they paid, they earned or are owed, a pay of theirs was listed or sent, they saved a way to be paid, or
+ * they have a share in someone else's studio. Then a text alone never opens it to a number's new owner. The money feature is above this one
+ * and loads it, so its rows are asked for here, and all at once: someone with none of them costs no more than before there were any.
+ */
 export async function hasMoney(db: AccountDatabase, userId: string) {
-  return !!await db.billingCustomer.findUnique({ where: { userId }, select: { id: true } }) ||
-    await db.journalLine.count({ where: { makerUserId: userId } }) > 0;
+  const any = { some: {} };
+  return !!await db.billingCustomer.findUnique({ where: { userId }, select: { id: true } }) || await db.user.count({ where: { id: userId, OR: [
+    { journalLines: any }, { moneyIn: any }, { studioLines: any }, { moneyHoldParts: any }, { payouts: any }, { payoutWays: any },
+    { splitShares: { some: { version: { studioUserId: { not: userId } } } } },
+  ] } }) > 0;
 }
 
 /** The suspensions running at `now`: not lifted, and for good or with an end still to come. */

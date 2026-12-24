@@ -182,6 +182,8 @@ export const words = {
     // The bank's numbers are typed on Coinflow's own page, which opens inside ours.
     formLine: "You type your bank details in Coinflow's form. It checks who you are there too.", open: "Open Coinflow's form", opening: "Opening", close: "Close the form", down: "Coinflow's form didn't load. " + connection,
     checking: "Coinflow is checking", unfinished: "Coinflow's form isn't finished, so no bank was saved. Open it again when you're ready.",
+    // The form was finished, and then Coinflow couldn't be asked which bank it was.
+    notSaved: "We couldn't reach Coinflow, so your bank isn't saved yet. Try again.",
     // The form gave a bank that a pay couldn't get to. Only the press uses it again.
     refused: "That bank said no last time. Add another one, or try it again.", tryAgain: "Try this bank again",
     walletRefused: "A pay didn't get to this wallet last time. Add another one, or try it again.", tryWallet: "Try this wallet again",
@@ -199,9 +201,9 @@ export const words = {
   },
   // Before a way to be paid is saved.
   sure: {
-    title: "Is it you?", line: "This changes where your money goes, so we check first.", formLine: "This form says who gets paid, so we check first.", password: "Your password", code: (end: string) => `The 6 numbers we texted to the phone ending in ${end}`,
+    title: "Is it you?", line: "This changes where your money goes, so we check first.", formLine: "This form says who gets paid, so we check first.", yoursLine: "Your yes lets us pay to this wallet, so we check first.", password: "Your password", code: (end: string) => `The 6 numbers we texted to the phone ending in ${end}`,
     // A phone number that may have a new owner gets no code. It goes to the email they pay with, or nowhere.
-    emailCode: "The 6 numbers we sent to your email", unsent: "We can't text you a code right now. Use your password.",
+    emailCode: "The 6 numbers we sent to your email", sent: "We sent your code.", sentAgain: "We sent a new code. Use the newest one.", unsent: "We can't text you a code right now. Use your password.",
     empty: "Type your password first.", emptyCode: "Type all 6 numbers first.", checking: "Checking", failed: "That didn't work. " + connection,
     wrongPassword: "That's not your password. Try again.", wrongCode: "Those numbers don't match. Try again.", text: "Text me a code instead", texting: "Texting you", usePassword: "Use my password instead",
     noText: "We couldn't text you. Try again, or use your password.", many: "Too many tries. Wait a little, then try again.", old: "That took a while, so we have to check again.", go: "Go on",

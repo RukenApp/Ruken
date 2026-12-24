@@ -43,6 +43,6 @@ export function resetCodeMessage(to: string, code: string): MailMessage {
   return {
     to,
     subject: "Your Ruken code",
-    text: `Your Ruken code is ${code}. It shows us it's you, and it works for 10 minutes. Don't give it to anyone.`,
+    text: `Your Ruken code is ${code}. It shows us it's you, and it works for 10 minutes. Don't give it to anyone. If you didn't ask for it, you don't have to do anything.`,
   };
 }

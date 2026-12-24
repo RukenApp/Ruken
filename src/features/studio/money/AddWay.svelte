@@ -12,7 +12,7 @@
   import { giveLostFocus } from "../../../lib/ui/give-focus.ts";
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickMoneyWords } from "../../../lib/words/money/index.ts";
-  import { ask, inTheWay, payday, reasonOf, type Said, type Standing } from "./ask.ts";
+  import { ask, HOME, inTheWay, payday, reasonOf, signInTo, type Said, type Standing } from "./ask.ts";
   import FormFrame from "./FormFrame.svelte";
   import SureCard from "./SureCard.svelte";
   import "../studio.css";
@@ -25,26 +25,31 @@
     stands: Standing;
     /** For the catalogue: the step it is at, and what the last press was answered. */ sample?: { step?: Step; typed?: string; said?: Said; sure?: Said | true };
   } = $props();
-  const { locale } = getWords(), w = pickMoneyWords(locale), { add, ways } = w, PAY = "/studio/money/pay", TAX = "/studio/money/tax";
+  const words = getWords(), { locale } = words, w = pickMoneyWords(locale), { add, ways } = w, PAY = "/studio/money/pay", TAX = "/studio/money/tax";
 
   let isWallet = $state(untrack(() => wallet)), step = $state<Step>(untrack(() => sample?.step ?? (wallet ? "address" : "pick")));
   let typed = $state(untrack(() => sample?.typed ?? "")), wrong = $state(false), said = $state<Said | null>(untrack(() => sample?.said ?? null));
   /** What the button says while something is on its way. */
   let doing = $state<string>(untrack(() => wallet ? ways.saving : add.checking));
-  let url = $state(untrack(() => sample?.said?.url ?? "")), heading = $state<HTMLElement>();
+  let url = $state(untrack(() => sample?.said?.url ?? "")), heading = $state<HTMLElement>(), yours = $state<HTMLElement>();
   /** What waits for "Is it you?", and whether they were asked before. */
   let asks = $state<{ go: string; old: boolean; run: (proof: string) => Promise<void> } | null>(untrack(() => sample?.sure ? { go: ways.save, old: false, run: async () => undefined } : null));
   // Both proofs stay in this page. The second one ends the form and does nothing else.
   let proof = "", finishing = "", last = () => {};
   /** An address is often copied with a space or a line end in it. */
   const address = $derived(typed.replace(/\s/g, "")), first = $derived<Step>(isWallet ? "address" : "pick"), blocked = $derived(inTheWay(stands, w));
+  /** Coinflow asks who they are on the form for a bank, and nobody pays anyone under 18 yet, so it doesn't open for them. */
+  const barred = $derived(!isWallet && stands.state === "under-18");
   const refused = $derived(step === "failed" && said?.outcome === "refused"), older = $derived(step === "failed" && said?.outcome === "older");
-  const problem = $derived(step === "down" ? add.down : step !== "failed" || !said ? "" : refused ? add.refused : older ? add.older(said.last4 ?? "")
+  const problem = $derived(step === "down" ? said?.outcome === "unsaved" ? add.notSaved : add.down : step !== "failed" || !said ? "" : refused ? add.refused : older ? add.older(said.last4 ?? "")
     : said.outcome === "unfinished" ? add.unfinished : reasonOf(said, w));
 
+  const signIn = () => visit(signInTo(PAY + "/add" + (isWallet ? "?wallet" : "")));
+  /** What a new step is about. */
+  const top = () => step === "twice" ? yours : heading;
   function show(next: Step) {
     step = next;
-    void giveLostFocus(() => heading);
+    void giveLostFocus(top);
   }
   function pick(id: string) {
     isWallet = id === "wallet";
@@ -88,7 +93,14 @@
       case "address":
         wrong = true;
         return show("address");
-      case "down": return show("down");
+      case "young":
+        await reload();
+        said = null;
+        return show(first);
+      case "down":
+        // The form was finished already. Only what it says of the bank is missing.
+        if (method === "PUT") said = { outcome: "unsaved" };
+        return show("down");
       default: return show("failed");
     }
   }
@@ -132,7 +144,7 @@
     <FormFrame {url} title={add.form} close={add.close} ondone={finish} onclose={() => show(first)} ondown={() => show("down")} />
   {:else if step === "twice"}
     <div class="panel group">
-      <h2>{add.yours}</h2>
+      <h2 bind:this={yours} tabindex="-1">{add.yours}</h2>
       <p class="address" data-address>{#each address.match(/.{1,4}/g) ?? [] as part, at (at)}<span>{part}</span>{/each}</p>
       <p>{add.twice}</p>
       <p class="hint">{add.network(network)}</p>
@@ -158,7 +170,7 @@
         <Button onclick={() => visit(TAX)}>{blocked.go}</Button>
         <Button variant="quiet" onclick={() => visit(PAY)}>{add.later}</Button>
       {:else}
-        <Button onclick={() => visit(blocked ? PAY : "/studio/money")}>{add.finish}</Button>
+        <Button onclick={() => visit(blocked ? PAY : HOME)}>{add.finish}</Button>
       {/if}
     </div>
   {:else}
@@ -170,27 +182,36 @@
           <p>{add.network(network)}</p>
           <p class="hint">{add.usdc}</p>
         </div>
-        <TextArea label={add.address} bind:value={typed} rows={2} error={wrong ? add.walletWrong : undefined} oninput={() => { wrong = false; if (step === "failed") step = "address"; }} />
+        <TextArea label={add.address} bind:value={typed} rows={2} exact error={wrong ? add.walletWrong : undefined} oninput={() => { wrong = false; if (step === "failed") step = "address"; }} />
+      {:else if barred && blocked}
+        <div class="panel group">
+          <h2>{blocked.title}</h2>
+          <p>{blocked.line}</p>
+        </div>
       {:else}
         <p class="panel">{add.formLine}</p>
       {/if}
     </div>
-    <div class="split foot">
-      {#if problem}<FieldError text={problem} />{/if}
-      {#if refused || older}
-        <Button variant="quiet" onclick={open}>{add.open}</Button>
-        <Button onclick={() => again(refused)}>{refused ? add.tryAgain : add.useIt}</Button>
-      {:else if problem && said?.outcome !== "unfinished"}
-        <Button onclick={() => last()}><Icon name="restart" size="small" />{w.retry}</Button>
-      {:else}
-        <Button state={step === "checking" ? "busy" : "rest"} busyWord={doing} onclick={isWallet ? look : open}>{isWallet ? ways.save : add.open}</Button>
-      {/if}
-    </div>
+    {#if !barred}
+      <div class="split foot">
+        {#if problem}<FieldError text={problem} />{/if}
+        {#if refused || older}
+          <Button variant="quiet" onclick={open}>{add.open}</Button>
+          <Button onclick={() => again(refused)}>{refused ? add.tryAgain : add.useIt}</Button>
+        {:else if problem && said?.outcome === "gone"}
+          <Button onclick={signIn}>{words.common.signIn}</Button>
+        {:else if problem && said?.outcome !== "unfinished"}
+          <Button onclick={() => last()}><Icon name="restart" size="small" />{w.retry}</Button>
+        {:else}
+          <Button state={step === "checking" ? "busy" : "rest"} busyWord={doing} onclick={isWallet ? look : open}>{isWallet ? ways.save : add.open}</Button>
+        {/if}
+      </div>
+    {/if}
   {/if}
 </section>
 
 {#if asks}
-  {#key asks.old}<SureCard go={asks.go} old={asks.old} sample={sample?.sure === true ? undefined : sample?.sure} onproof={proved} onclose={() => { asks = null; void giveLostFocus(() => heading); }} />{/key}
+  {#key asks.old}<SureCard go={asks.go} line={w.sure.line} old={asks.old} sample={sample?.sure === true ? undefined : sample?.sure} onproof={proved} onsignin={signIn} onclose={() => { asks = null; void giveLostFocus(top); }} />{/key}
 {/if}
 
 <style>

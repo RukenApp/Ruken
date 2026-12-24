@@ -3,7 +3,7 @@ import type { AppRoot } from "../../lib/server/root.ts";
 import { accountsOf } from "../accounts/accounts.ts";
 import { payoutsOf, taxFormsOf } from "./adapters.ts";
 import { addMonths, monthOf, paydayOf, waysFixedAt, type Day } from "./calendar.ts";
-import { addBank, addWallet, checksOf, confirmWay, keepChecks, keepTaxPlace, keepTestForm, useAgain, wayLimiter, type KeptWay, type Payer } from "./store/ways.ts";
+import { addBank, addWallet, checksOf, confirmWay, isYoung, keepChecks, keepTaxPlace, keepTestForm, useAgain, wayLimiter, type KeptWay, type Payer } from "./store/ways.ts";
 import { isWallet } from "./wallet-address.ts";
 
 // How a person says where their money goes (section 6.3): is it you, then a bank on the provider's own form or a wallet they
@@ -32,7 +32,7 @@ const saved = (kept: KeptWay) => typeof kept === "string" ? { outcome: kept } : 
 
 /**
  * Everything a person can do about how they are paid. While there is no provider each answers `off`, before any query and before
- * any text is sent. A proof comes from `sure`, in the same session, and `expired` means it has to be asked again. `gone` is an account that is leaving.
+ * any text is sent. A proof comes from `sure`, in the same session, and `expired` means it has to be asked again. `gone` is an account that is leaving, and `young` is someone under 18: no form that asks who they are opens for them, until the owner says how they are paid.
  */
 export function payWays(root: AppRoot, clock = systemClock, payouts = payoutsOf(root), taxForms = taxFormsOf(root)) {
   const off = payouts.name === "off";
@@ -63,6 +63,7 @@ export function payWays(root: AppRoot, clock = systemClock, payouts = payoutsOf(
 
     /** Opens the provider's bank form. The proof that comes back is for `finishBank` and nothing else. A form is no change until it saves a bank. */
     openBank: (who: Payer, { back, proof }: { back: string; proof: unknown }) => proven(who, proof, "forms", async () => {
+      if (await isYoung(who.userId, clock)) return { outcome: "young" as const };
       if (!await changesLeft(who)) return { outcome: "many" as const };
       const finish = await isYou().forBank(who, said(proof));
       if (!finish) return { outcome: "expired" as const };
@@ -98,6 +99,7 @@ export function payWays(root: AppRoot, clock = systemClock, payouts = payoutsOf(
 
     /** Opens the tax form. It says who earns the money, so a session someone took must not open it in their name. */
     openTax: (who: Payer, { where, back, proof }: { where: "us" | "other"; back: string; proof: unknown }) => proven(who, proof, "taxes", async () => {
+      if (await isYoung(who.userId, clock)) return { outcome: "young" as const };
       const form = await taxForms.form(who.userId, where, back);
       if ("down" in form) return { outcome: "down" as const };
       return await keepTaxPlace(who, where, clock) === "gone" ? { outcome: "gone" as const } : { outcome: "form" as const, url: form.url };

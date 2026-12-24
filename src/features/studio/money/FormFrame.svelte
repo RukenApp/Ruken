@@ -26,14 +26,7 @@
       if (frame?.contentWindow?.location.pathname === FORM_DONE) ondone();
     } catch { /* The provider's own page, which nobody else may read. */ }
   }
-  function key(event: KeyboardEvent) {
-    if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]")) return;
-    event.preventDefault();
-    onclose();
-  }
 </script>
-
-<svelte:window onkeydown={key} />
 
 <div class="form" data-state={ready ? "ready" : "loading"}>
   <iframe bind:this={frame} src={url} {title} onload={loaded} referrerpolicy="strict-origin" allow="camera" sandbox={MAY}></iframe>
