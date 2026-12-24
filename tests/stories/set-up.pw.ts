@@ -112,7 +112,7 @@ test("a switch for new posts that waits can't be pressed, and says what for", as
   await open(page, "SetUp new posts wait");
   const row = page.locator('[data-look="ai_looks"]');
   await expect(row).toHaveAttribute("data-state", "waits");
-  await expect(row).toContainText("Not yet. There's no key for the AI that checks posts. Our AI has no monthly limit. Set one in Our AI. The Privacy page doesn't tell people yet.");
+  await expect(row).toContainText("Not yet. There's no key for the AI that checks posts. Our AI has no monthly limit. Set one in Our AI. We're still building this part. The Privacy page doesn't tell people yet.");
   await expect(page.locator("[data-look]").getByRole("switch")).toHaveCount(0);
   // Nor by anyone but the owner, whatever it waits for.
   await open(page, "SetUp up now");

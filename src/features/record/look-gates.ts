@@ -9,8 +9,8 @@ export type LookSwitch = (typeof LOOK_SWITCHES)[number];
 /** `built`: what it needs isn't built. `privacy`: the Privacy page doesn't say it yet. */
 export type LookGate = "built" | "privacy";
 const LOOK_GATES: Readonly<Record<LookSwitch, readonly LookGate[]>> = {
-  // The lines of Unit L.
-  ai_looks: ["privacy"],
+  // Unit H, so the owner can undo a wrong call about harm to a child, and the lines of Unit L.
+  ai_looks: ["built", "privacy"],
   // Unit I, and a line of its own.
   ai_look_messages: ["built", "privacy"],
   // Unit E.

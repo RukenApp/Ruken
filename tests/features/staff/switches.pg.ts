@@ -124,19 +124,19 @@ describe("the switches for new posts", () => {
   it("start off, and none goes on before what it waits for is there", async () => {
     root.looker.name = "off";
     expect((await room("owner")).looks).toEqual({ owner: true, first: { days: 0, agreed: 0, of: 0, ready: false }, rows: [
-      { name: "ai_looks", on: false, last: null, waits: ["checker", "limit", "privacy"] },
+      { name: "ai_looks", on: false, last: null, waits: ["checker", "limit", "built", "privacy"] },
       { name: "ai_look_messages", on: false, last: null, waits: ["first", "built", "privacy"] },
       { name: "ai_look_hide", on: false, last: null, waits: ["first", "built"] }] });
     const every = all.map((name): [string, object] => [name, { off: false, ...name === "ai_look_hide" && { why: "I read them all." } }]);
     expect(await statuses(...every)).toEqual([409, 409, 409]);
-    // With a key and a limit, it still waits for the Privacy page.
+    // With a key and a limit, it still waits for its unit and the Privacy page.
     root.looker.name = "vendor";
     await limit();
-    expect(await waits()).toMatchObject({ ai_looks: ["privacy"] });
+    expect(await waits()).toMatchObject({ ai_looks: ["built", "privacy"] });
     expect(await statuses(...every)).toEqual([409, 409, 409]);
     // A row that says on changes nothing while that isn't there.
     await checkedFor(30 * DAY);
-    expect(await waits()).toEqual({ ai_looks: ["privacy"], ai_look_messages: ["first", "built", "privacy"], ai_look_hide: ["first", "built"] });
+    expect(await waits()).toEqual({ ai_looks: ["built", "privacy"], ai_look_messages: ["first", "built", "privacy"], ai_look_hide: ["first", "built"] });
     expect(await statuses(...every)).toEqual([409, 409, 409]);
     expect([await on(), await lines()]).toEqual([[], []]);
   });
