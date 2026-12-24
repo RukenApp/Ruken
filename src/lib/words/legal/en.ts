@@ -12,7 +12,7 @@ const pendingMinutes = PENDING_MS / 60000;
 // - words that could harm a child: Unit H of that spec, the lock button for posts (t3/ai-looks-h6), and the one for messages, names,
 //   lines, links and what is in a game (t3/ai-looks-h17) or in its store (t3/ai-looks-h18). They wait for no switch: a person can lock
 //   these while the AI is off. On ruken.io that lock stays shut until this line is live. So does asking us to look again at a private
-//   message, whose own line has the same mark. Both marks go in one commit, which also sets the day in src/lib/server/post-lock.ts.
+//   message, whose own line has the same mark. All three marks go in one commit, which also sets the day in src/lib/server/post-lock.ts.
 // - store: Slice 9's spec, decision 27. COVERED_SINCE is set in the same commit. Deleting what games told us is its Unit N3. From that
 //   day people with an older yes to "Shows what people like" are asked once more (t3/ask-again). An older no stays a no.
 // - deleting an account, leftovers: the purge that also clears a live game's waiting version.
