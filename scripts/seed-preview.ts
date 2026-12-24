@@ -32,6 +32,7 @@ import { r2FileStore, type R2Bucket } from "../src/lib/files/r2-store.ts";
 import { servedTypeFor } from "../src/lib/files/content-types.ts";
 import { MONEY_GAME_LIST, MONEY_LOGINS, MONEY_NAMES, moneyGame, moneyId, seedMoney } from "./seed-money.ts";
 import { seedRace, seedStore, storeId } from "./seed-store.ts";
+import { CREATORS, FAN_CLIPS, seedCreators, unchangedClips, uploadCreatorSamples } from "./seed-creators.ts";
 
 export const TEST_EMAIL_DOMAIN = "test.ruken.invalid";
 export const PREVIEW_BUCKET = "ruken-preview-games";
@@ -141,6 +142,9 @@ export const MONEY_PEOPLE = MONEY_NAMES.map(({ code, ...person }, i) => {
   return { ...known, ...person, id: moneyId(code), phoneNumber: i < MONEY_LOGINS ? phoneNumber : null };
 });
 export const MONEY_PLAYERS = Array.from({ length: 12 }, (_, i) => ({ ...newPerson(`money-player-${i + 1}`, 0), phoneNumber: null }));
+export const CREATOR_PEOPLE = CREATORS.map(({ code, ...person }, i) => ({
+  ...newPerson("creator-" + code, 136 + MONEY_LOGINS + i, code !== "wren"), ...person,
+}));
 
 /** Staff may act on these, so the seed writes their account and page once and leaves them as they are after. */
 const WRITTEN_ONCE = new Set<string>([...STAFF_PEOPLE, ...MOD_PEOPLE, WEEK_PERSON].map(person => person.id));
@@ -299,7 +303,7 @@ export const CLIPS = [
 export type Upload = (bucket: string, key: string, file: string, contentType: string) => Promise<void>;
 
 /** Puts the sample clips, pictures and games into the preview bucket. A put of the same key replaces it, so a second run is the same. */
-export async function uploadSamples(upload: Upload) {
+export async function uploadSamples(upload: Upload, fanClips = FAN_CLIPS) {
   const put = (key: string, file: string) => upload(PREVIEW_BUCKET, key, file, servedTypeFor(key).contentType);
   for (const one of [...CLIPS, HELD_CLIP]) {
     await put(one.key, join(ROOT, one.file));
@@ -312,6 +316,7 @@ export async function uploadSamples(upload: Upload) {
   await put(PHOTO, join(ROOT, "src/stories/clips/ladder/maker-photo.jpg"));
   await put(PAGE_BANNER, join(ROOT, "docs/mockups/player/img/landing/friends-playing.png"));
   await put(BANNER, join(ROOT, "docs/mockups/player/img/landing/friends-playing.png"));
+  await uploadCreatorSamples(put, fanClips);
   for (const game of games) {
     for (const shot of pictures(game.publicId)) await put(shot.key, shot.file);
     const { path, bytes } = previewFile(repoFor(game));
@@ -330,9 +335,9 @@ export async function uploadSamples(upload: Upload) {
  * Uploads the sample files, and says what went wrong instead of stopping when it cannot: a preview without its files is still a
  * preview, so a key that may not write to the bucket is told loudly in the run, never by a failed preview.
  */
-export async function putSamples(upload: Upload): Promise<{ ok: true } | { ok: false; why: string }> {
+export async function putSamples(upload: Upload, fanClips = FAN_CLIPS): Promise<{ ok: true } | { ok: false; why: string }> {
   try {
-    await uploadSamples(upload);
+    await uploadSamples(upload, fanClips);
     return { ok: true };
   } catch (error) {
     const said = error instanceof Error ? error.message : String(error);
@@ -390,7 +395,7 @@ async function seedMembership(db: PrismaClient, userId: string) {
 
 /** A preview's visitor may have signed up with a number the seed needs. They keep the account and lose the number. */
 async function freeNumbers(db: PrismaClient) {
-  const numbers = [...MEMBERS, ...MAKERS, STAFF, ...STAFF_PEOPLE, ...MOD_PEOPLE, WEEK_PERSON, ...STORE_PEOPLE, ...MONEY_PEOPLE].flatMap(person => person.phoneNumber ?? []);
+  const numbers = [...MEMBERS, ...MAKERS, STAFF, ...STAFF_PEOPLE, ...MOD_PEOPLE, WEEK_PERSON, ...STORE_PEOPLE, ...MONEY_PEOPLE, ...CREATOR_PEOPLE].flatMap(person => person.phoneNumber ?? []);
   await db.user.updateMany({
     where: { phoneNumber: { in: numbers }, email: { endsWith: VISITORS } },
     data: { phoneNumber: null, phoneNumberVerified: false, phoneConfirmedAt: null },
@@ -399,7 +404,7 @@ async function freeNumbers(db: PrismaClient) {
 
 async function seedAccounts(db: PrismaClient) {
   const { hashPassword } = await import("better-auth/crypto");
-  for (const person of [...MEMBERS, ...MAKERS, STAFF, ...STAFF_PEOPLE, ...MOD_PEOPLE, WEEK_PERSON, ...STORE_PEOPLE, ...STORE_PLAYERS, ...MONEY_PEOPLE, ...MONEY_PLAYERS, CUSTODIAN]) {
+  for (const person of [...MEMBERS, ...MAKERS, STAFF, ...STAFF_PEOPLE, ...MOD_PEOPLE, WEEK_PERSON, ...STORE_PEOPLE, ...STORE_PLAYERS, ...MONEY_PEOPLE, ...MONEY_PLAYERS, ...CREATOR_PEOPLE, CUSTODIAN]) {
     const { id, name, email, handle, listed, photoKey } = person;
     const login = person.phoneNumber !== null;
     const verified = id === "seed-member-one";
@@ -1360,6 +1365,7 @@ export async function seed(db: PrismaClient, remote = false, clock: Clock = syst
   await seedStore(db, STORE_PLAYERS);
   await seedRace(db, STORE_PLAYERS);
   await seedMoney(db, MONEY_PLAYERS);
+  await seedCreators(db, moneyGame("lantern"), moneyGame("comet"));
   const { gameId, shape, id, key, file, metadata } = HELD_CLIP;
   await db.gameHeldClip.upsert({
     where: { id }, update: {},
@@ -1398,8 +1404,11 @@ async function main() {
   const { PrismaPg } = await import("@prisma/adapter-pg");
   const { PrismaClient } = await import("../tests/support/generated/prisma/client.ts");
   const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: target.url }) });
+  const uploads = shouldUpload(target.local, process.env.CLOUDFLARE_API_TOKEN);
+  let fanClips: typeof FAN_CLIPS = [];
   try {
     await seed(prisma, !target.local);
+    if (uploads) fanClips = await unchangedClips(prisma);
   } catch (error) {
     if (error instanceof RealAccountsFound) {
       console.error(`Refused: ${error.message}`);
@@ -1409,8 +1418,8 @@ async function main() {
   } finally {
     await prisma.$disconnect();
   }
-  if (shouldUpload(target.local, process.env.CLOUDFLARE_API_TOKEN)) {
-    const put = await putSamples(wranglerUpload);
+  if (uploads) {
+    const put = await putSamples(wranglerUpload, fanClips);
     if (put.ok) console.log(`Put sample clips, pictures and games in ${PREVIEW_BUCKET}.`);
     else console.log(`::warning::The sample rows are written, but the files could not be put in ${PREVIEW_BUCKET}: ${put.why}`);
   } else if (!target.local) {

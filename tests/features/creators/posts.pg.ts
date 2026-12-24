@@ -159,7 +159,7 @@ it("has a maker's switch that only that maker presses, and asks it again when a 
   const who = await person(), id = await draft(who), turn = (by: string, on: boolean) => inside(() => takePosts(by, gameId, on, clock));
   await came(id);
   expect(await turn(who.userId, false)).toBe(false);
-  expect(await db.fanClipsOff.count()).toBe(0);
+  expect(await db.fanClipsOff.findMany({ select: { gameId: true } })).toEqual([{ gameId: "seed-money-comet" }]);
   for (const _ of [1, 2]) expect(await turn(maker, false)).toBe(true);
   expect(await start(who)).toEqual({ problem: "off" });
   expect(await send(who, id, "My best run")).toEqual({ problem: "off" });
