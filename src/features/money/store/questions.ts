@@ -1,7 +1,6 @@
 import { chicagoDayOf, systemClock, type Clock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
-import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
 import { creatorFields, earnedLines, readCreator } from "./creator-earned.ts";
 import { startOf } from "../calendar.ts";
 import { reasonHeld } from "../holds.ts";
@@ -12,31 +11,9 @@ import { linesOf, readableBy, readEach, readStatement, StatementChanged, type Ch
 
 type Tx = Prisma.TransactionClient;
 
-export const takeCreatorQuestion = (userId: string, clock: Clock = systemClock) =>
-  createRateLimiter(prisma(), clock).hit("api:money:creator-questions:" + userId, { max: 20, windowMs: 60 * 60_000 });
-
-async function usedToday(tx: Tx, userId: string, today: string) {
+export async function usedToday(tx: Tx, userId: string, today: string) {
   const where = { userId, askedAt: { gte: startOf(today) } };
   return await tx.statementQuestion.count({ where }) + await tx.creatorQuestion.count({ where }) >= QUESTIONS_A_DAY;
-}
-
-export function askCreator(userId: string, statementId: string, lineKey: string, says: string, clock: Clock = systemClock) {
-  return prisma().$transaction(async (tx): Promise<AskedLine | null> => {
-    const [there] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "User" WHERE id = ${userId} AND status = 'active' FOR NO KEY UPDATE`;
-    const row = there && await tx.creatorStatement.findFirst({ where: { id: statementId, creatorUserId: userId, ledgerPeriod: { state: "final" } },
-      select: { ...creatorFields, ledgerPeriod: { select: { finalAt: true } } } });
-    if (!row?.ledgerPeriod.finalAt) return null;
-    const doc = readCreator(row), id = heldId(lineKey);
-    if (id === null ? !doc.lines.some(line => line.key === lineKey) :
-      !await tx.moneyHold.count({ where: { id, studioUserId: userId, period: row.period, state: "held", creator: { isNot: null } } })) return null;
-    const waits = await tx.creatorQuestion.findFirst({ where: { statementId, lineKey, userId, answeredAt: null }, select: { says: true } });
-    if (waits) return waits.says === says ? "sent" : "asked";
-    const now = new Date(clock.epochMs()), today = chicagoDayOf(+now);
-    if (today > asksUntil(chicagoDayOf(+row.ledgerPeriod.finalAt))) return "late";
-    if (await usedToday(tx, userId, today)) return "many";
-    await tx.creatorQuestion.create({ data: { statementId, lineKey, userId, says, askedAt: now } });
-    return "sent";
-  });
 }
 
 /**

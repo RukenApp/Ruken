@@ -16,7 +16,7 @@ for (const hand of ["keys", "pad"] as const) test("read and ask about posting by
     if (hand === "pad") await plugInPad(phone);
     await openApp(phone, "/studio/creator");
     await at.press(phone.getByRole("link", { name: "What you earned" }));
-    await waitForState(phone.locator("[data-earned=home]"), "ready");
+    await waitForState(phone.locator("[data-earned=so-far]"), "ready");
     await checkPage(phone);
     await at.press(phone.getByRole("link", { name: /Lantern Frog/ }));
     await waitForState(phone.locator("[data-earned=month]"), "ready");

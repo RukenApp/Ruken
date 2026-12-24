@@ -1,7 +1,8 @@
 import type { RequestHandler } from "./$types";
 import { empty, fieldsOf } from "../../../../../features/actions/actions.ts";
 import { gate } from "../../../../../features/creators/creators.ts";
-import { addDays, askCreator, questionIn, startOf, takeCreatorQuestion } from "../../../../../features/money/money.ts";
+import { askCreator, takeCreatorQuestion } from "../../../../../features/money/store/creator-questions.ts";
+import { addDays, questionIn, startOf } from "../../../../../features/money/money.ts";
 import { chicagoDayOf, systemClock } from "../../../../../lib/clock.ts";
 import { match } from "../../../../../params/id.ts";
 

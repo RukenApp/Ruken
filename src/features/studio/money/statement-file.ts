@@ -28,7 +28,7 @@ export function earnedFile(page: EarnedMonth, w: MoneyWords) {
     [columns.line, columns.game, w.earned.studio, columns.amount].map(csvCell),
     ...page.lines.map(line => line.source === "players-back" || line.source === "players-again"
       ? row(earnedTitle(line, w), line.cents)
-      : row(w.earned[line.source] + " · " + w.earned.brought(line.players === "few" ? w.pool.few : w.pool.players(line.players)), line.cents, line.game, line.studio)),
+      : row(w.earned[line.source] + " · " + w.earned.brought(line.players === "few" ? w.pool.few : w.pool.players(line.players)), line.cents, line.game ?? w.pool.game, line.studio ?? w.statement.left)),
     row(w.earned.total, page.cents),
     ...page.holds.map(hold => row(w.held.reasons[hold.reason], hold.cents)),
   ]) };

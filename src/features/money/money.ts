@@ -46,7 +46,7 @@ export * from "./store/cases.ts";
 export {
   askStops, CashOutRefused, cashOuts, changePlace, keepBack, oddPayouts, readyNow, reserveNow, rukenPlaces, type CashOut, type CashOutProblem, type HeldReady, type NewPlace, type RukenPlace,
 } from "./store/cash-out.ts";
-export * from "./store/questions.ts";
+export { askAboutLine, keepAnswer, moneyQuestions, questionsToAnswer, questionToAnswer } from "./store/questions.ts";
 export * from "./store/news.ts";
 export * from "./store/fans.ts";
 export * from "./store/earned.ts";

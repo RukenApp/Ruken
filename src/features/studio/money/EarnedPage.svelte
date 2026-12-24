@@ -12,10 +12,12 @@
 
   let { page, on, onretry }: { page: EarnedPage | null; on: boolean; onretry?: () => void } = $props();
   const { locale } = getWords(), w = pickMoneyWords(locale), e = w.earned, f = moneyFormat(locale), young = w.pay["under-18"];
-  const open = (month: string) => "/studio/creator/earned/" + month;
+  const open = (month: string) => resolve("/studio/creator/earned/[month=month]", { month });
+  const empty = $derived(page && !page.months.length && !page.payments && !page.coming && !page.held.length && page.players === "few");
+  const earned = $derived(page?.under18 ? "under-18" : page?.held.length ? "held" : !page || empty ? "none" : "so-far");
 </script>
 
-<section class="studio rk-solid" data-earned="home" data-state={!page ? "failed" : page.months.length ? "ready" : "empty"}>
+<section class="studio rk-solid" data-earned={earned} data-state={!page ? "failed" : empty ? "empty" : "ready"}>
   <a href={resolve("/studio/creator")}><Icon name="back" />{e.home}</a>
   <div class="group"><h1>{e.title}</h1><p>{e.line}</p></div>
   {#if !page}
@@ -52,7 +54,7 @@
         {/each}
       </div>
     {/if}
-    {#if on}<Row title={w.ways.title} href="/studio/money/pay" />{/if}
+    {#if on}<Row title={w.ways.title} href={resolve("/studio/money/pay")} />{/if}
     <div class="panel group">
       <h2>{w.statements.title}</h2>
       {#each page.months as one (one.month)}

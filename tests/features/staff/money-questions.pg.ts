@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, beforeEach, expect, it, spyOn } from "bun:test";
 import { appendRecord } from "../../../src/features/record/record.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
-import { questionsRoom, questionsRow, staffLoad } from "../../../src/features/staff/staff.ts";
+import { gate } from "../../../src/features/creators/creators.ts";
+import { answerMoneyQuestion, questionsRoom, questionsRow, staffLoad } from "../../../src/features/staff/staff.ts";
 import type { QuestionsView } from "../../../src/features/staff/rooms/questions.browser.ts";
 import { PUT } from "../../../src/routes/api/staff/money/questions/[question=id]/+server.ts";
 import { asRequest } from "../../support/books.ts";
@@ -120,8 +121,25 @@ it("answers once, and the record has neither the question nor the answer", async
   expect(JSON.stringify(lines)).not.toMatch(/so few|Four fans/);
 });
 
+it("keeps maker questions open but omits creator counts, rows and answers when the pool gate is shut", async () => {
+  const userId = idOf("noor"), statementId = await creatorMonth(db, userId, "1911-04", maker, "game");
+  const { id } = await db.creatorQuestion.create({ data: { statementId, userId, lineKey: "players-back", says: "What changed?", askedAt: new Date() } });
+  const other = await asks("Which month?");
+  const request = event("ava", { question: id }, { answer: "A refund." });
+  await asRequest(db, () => staffLoad(request, "money_move", async access => {
+    const pool = gate({ auth: { production: true } }, "pool");
+    expect(pool).toBe(false);
+    const shut = { ...access, pool };
+    expect(await questionsRoom(shut)).toMatchObject({ n: 1, rows: [{ id: other }] });
+    expect(await questionsRow(pool)).toBeNull();
+    expect(await questionsRow(true)).toBe(2);
+    expect((await answerMoneyQuestion(shut, { answer: "A refund." }, request)).status).toBe(404);
+  }));
+  expect((await db.creatorQuestion.findUniqueOrThrow({ where: { id } })).answer).toBeNull();
+});
+
 it("merges both queues and takes only one answer from somebody else for posting", async () => {
-  const userId = idOf("noor"), statementId = await creatorMonth(db, userId, "1911-02", maker, "game");
+  const userId = idOf("noor"), statementId = await creatorMonth(db, userId, "1911-05", maker, "game");
   const { id } = await db.creatorQuestion.create({ data: { statementId, userId, lineKey: "players-back", says: "Why did this change?", askedAt: new Date(0) } });
   const other = await asks("How much?");
   expect(await room("noor")).toMatchObject({ n: 2, rows: [{ id: other }, { id, own: true, posting: true }] });

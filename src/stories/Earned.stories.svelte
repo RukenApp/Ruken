@@ -19,6 +19,8 @@
 
 <Story asChild name="c-earn"><EarnedPage page={home} on /></Story>
 <Story asChild name="off"><EarnedPage page={{ ...home, months: [], latest: [], coming: null, players: "few" }} on={false} /></Story>
+<Story asChild name="so-far"><EarnedPage page={{ ...home, months: [], latest: [], coming: null }} on /></Story>
+<Story asChild name="held"><EarnedPage page={{ ...home, months: [], latest: [], coming: null, players: "few", held: [{ key: "held:one", month: november, cents: 700, reason: "plays" }] }} on /></Story>
 <Story asChild name="young"><EarnedPage page={{ ...home, coming: null, under18: true }} on /></Story>
 <Story asChild name="paid"><EarnedPage page={{ ...home, shared: true, coming: null, payments: 1, paid: 3007, months: home.months.map(m => ({ ...m, paid: "2026-12-15" })) }} on /></Story>
 <Story asChild name="c-stmt"><EarnedMonth page={statement} /></Story>

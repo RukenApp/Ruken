@@ -36,15 +36,27 @@ export async function earnedLines(docs: CreatorStatementDocument[]) {
 }
 
 async function holdsOf(userId: string, period?: Month) {
-  const rows = await prisma().moneyHold.findMany({ where: { studioUserId: userId, creator: { isNot: null }, state: "held", ...period && { period } },
-    orderBy: { at: "asc" }, select: { id: true, period: true, cents: true, says: true } });
-  return rows.map(row => ({ key: heldKey(row.id), month: toMonth(row.period), cents: row.cents, reason: reasonHeld(row.says) }));
+  return prisma().moneyHold.findMany({ where: { studioUserId: userId, creator: { isNot: null }, ...period && { period } },
+    orderBy: { at: "asc" }, select: { id: true, period: true, cents: true, says: true, state: true, at: true, endedAt: true } });
+}
+type CreatorHolds = Awaited<ReturnType<typeof holdsOf>>;
+function stillHeld(rows: CreatorHolds) {
+  return rows.filter(row => row.state === "held").map(row => ({ key: heldKey(row.id), month: toMonth(row.period), cents: row.cents, reason: reasonHeld(row.says) }));
 }
 
 const final = (creatorUserId: string) => ({ creatorUserId, ledgerPeriod: { state: "final" as const } });
-const paidOn = (doc: CreatorStatementDocument, payouts: Awaited<ReturnType<typeof statementPayouts>>, held: { month: Month }[], waits: Map<string, bigint>) => {
-  const paid = doc.cents > 0 && !waits.has(doc.month) && !held.some(one => one.month === doc.month) && paidWithin(payouts, doc.month);
-  return paid && paid.paidAt ? chicagoDayOf(+paid.paidAt) : null;
+const paidOn = (doc: CreatorStatementDocument, payouts: Awaited<ReturnType<typeof statementPayouts>>, holds: CreatorHolds, waits: Map<string, bigint>) => {
+  if (doc.cents <= 0 || waits.has(doc.month)) return null;
+  let paid = paidWithin(payouts, doc.month)?.paidAt;
+  if (!paid) return null;
+  for (const hold of holds) {
+    if (hold.period !== doc.month) continue;
+    if (hold.state !== "paid") return null;
+    const arrived = paidWithin(payouts, doc.month, hold)?.paidAt;
+    if (!arrived) return null;
+    if (arrived > paid) paid = arrived;
+  }
+  return chicagoDayOf(+paid);
 };
 const waiting = (id: string, clock: Clock) => waitsByMonth(prisma(), id, new Date(clock.epochMs()));
 
@@ -54,12 +66,12 @@ export async function earnedBy(userId: string, on: boolean, clock: Clock = syste
     db.user.findUniqueOrThrow({ where: { id: userId }, select: { adultOn: true, games: { where: makes.some, take: 1, select: { id: true } } } }),
     broughtSoFar(db, month, userId),
     db.creatorStatement.findMany({ where: final(userId), orderBy: { period: "desc" }, select: creatorFields }),
-    statementPayouts(userId), holdsOf(userId), on ? nextPay(userId, clock) : null, waiting(userId, clock),
+    on ? statementPayouts(userId) : [], holdsOf(userId), on ? nextPay(userId, clock) : null, waiting(userId, clock),
   ]);
   const arrived = payouts.filter(p => p.state === "paid" && p.paidAt && +p.paidAt <= now && chicagoDayOf(+p.paidAt).slice(0, 4) === month.slice(0, 4));
   const docs = rows.map(readCreator), shared = !!user.games.length || !!await db.splitShare.count({ where: { userId } });
   return {
-    month, players, under18: !isAdultOn(user.adultOn, clock), shared, held, waits: [...waits.values()].reduce((all, cents) => all + Number(cents), 0),
+    month, players, under18: !isAdultOn(user.adultOn, clock), shared, held: stillHeld(held), waits: [...waits.values()].reduce((all, cents) => all + Number(cents), 0),
     paid: arrived.reduce((n, p) => n + (p.sentCents ?? p.cents), 0), payments: arrived.length,
     coming: coming && { on: coming.on, cents: coming.cents },
     latest: docs[0] ? (await earnedLines([docs[0]]))(docs[0]) : [],
@@ -67,13 +79,13 @@ export async function earnedBy(userId: string, on: boolean, clock: Clock = syste
   };
 }
 
-export async function earnedMonth(userId: string, period: Month, clock: Clock = systemClock): Promise<EarnedMonth | null> {
+export async function earnedMonth(userId: string, period: Month, on: boolean, clock: Clock = systemClock): Promise<EarnedMonth | null> {
   const row = await prisma().creatorStatement.findFirst({ where: { ...final(userId), period }, select: { ...creatorFields,
     ledgerPeriod: { select: { finalAt: true } }, questions: { where: { userId }, orderBy: { askedAt: "asc" }, select: { lineKey: true, says: true, answer: true, answeredAt: true } } } });
   const at = row?.ledgerPeriod.finalAt;
   if (!row || !at) return null;
   const doc = readCreator(row);
-  const [lines, holds, payouts, waits] = await Promise.all([earnedLines([doc]), holdsOf(userId, period), statementPayouts(userId), waiting(userId, clock)]);
-  return { id: row.id, month: period, finalOn: chicagoDayOf(+at), paid: paidOn(doc, payouts, holds, waits), cents: doc.cents, lines: lines(doc), holds,
+  const [lines, holds, payouts, waits] = await Promise.all([earnedLines([doc]), holdsOf(userId, period), on ? statementPayouts(userId) : [], waiting(userId, clock)]);
+  return { id: row.id, month: period, finalOn: chicagoDayOf(+at), paid: paidOn(doc, payouts, holds, waits), cents: doc.cents, lines: lines(doc), holds: stillHeld(holds),
     mayAsk: stillAsks(at, clock), questions: row.questions.map(asRead) };
 }

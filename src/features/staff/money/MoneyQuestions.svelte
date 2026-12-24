@@ -72,7 +72,7 @@
             <summary>{one.posting ? w.posting : w.statement}<Icon name="down" size="small" /></summary>
             <h3>{one.month} · {one.statement.studio}</h3>
             <ul>{#each one.statement.lines as row, at (at)}{@render line(row)}{/each}{@render line(one.statement.total, true)}</ul>
-            <ul>{#each one.statement.people as row, at (at)}{@render line(row)}{/each}</ul>
+            {#if one.statement.people.length}<ul>{#each one.statement.people as row, at (at)}{@render line(row)}{/each}</ul>{/if}
           </details>
           {#if one.own}<p>{w.own}</p>
           {:else if now.can}

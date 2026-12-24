@@ -15,6 +15,8 @@ for (const story of stories) test("What you earned / " + story.name, async ({ pa
   await storyHasSettled(page);
   const pool = page.locator("section[data-earned]");
   await expect(pool).toHaveAttribute("data-state", story.name === "failed" ? "failed" : story.name === "off" ? "empty" : "ready");
+  const state = ({ off: "none", young: "under-18", held: "held", "so-far": "so-far", "c-earn": "so-far", paid: "so-far" } as Record<string, string>)[story.name];
+  if (state) await expect(pool).toHaveAttribute("data-earned", state);
   if (story.name === "off") await expect(pool.getByRole("link", { name: "How you're paid" })).toHaveCount(0);
   if (story.name === "young") await expect(pool).toContainText("Your money is safe. We can't pay people under 18 yet.");
   if (story.name === "paid") await expect(pool).toContainText("For everything you do on Ruken");

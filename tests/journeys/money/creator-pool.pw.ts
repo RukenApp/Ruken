@@ -17,15 +17,15 @@ async function ask({ db, maker, leo, on }: Awaited<ReturnType<typeof twoPeople>>
   await db.splitVersion.create({ data: { studioUserId: maker, fromPeriod, askId, at, shares: { create: [{ userId: maker, percent: 60 }, { userId: leo, percent: 40 }] } } });
   const asker = await on(maker), other = await on(leo);
   for (const page of [asker, other]) await plugInPad(page);
-  const at = handOn(asker, "pad");
+  const hand = handOn(asker, "pad");
   await openApp(asker, "/studio/money");
-  await at.press(asker.getByRole("link", { name: "Change creator pool" }));
+  await hand.press(asker.getByRole("link", { name: "Change creator pool" }));
   await waitForState(pool(asker), "ready");
   await expect(pool(asker)).toHaveAttribute("data-pool", "off");
   await asker.locator(".rk-chip").filter({ hasText: /^10%$/ }).press("Space");
   await asker.getByRole("radio", { name: "Half and half" }).press("Space");
   await checkPage(asker);
-  await at.press(button(asker, "Ask everyone"));
+  await hand.press(button(asker, "Ask everyone"));
   await expect(asker).toHaveURL(/\/studio\/money\/creators\/[a-z][a-z0-9]{23}$/);
   await waitForState(pool(asker), "ready");
   await openApp(other, "/studio/money");

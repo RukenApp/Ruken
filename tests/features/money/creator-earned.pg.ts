@@ -1,15 +1,18 @@
-import { afterAll, beforeAll, expect, it } from "bun:test";
+import { afterAll, beforeAll, expect, it, spyOn } from "bun:test";
 import { toMonth } from "../../../src/features/money/calendar.ts";
 import type { EarnedMonth } from "../../../src/features/money/questions.ts";
-import { earnedBy } from "../../../src/features/money/store/creator-earned.ts";
+import { earnedBy, earnedMonth } from "../../../src/features/money/store/creator-earned.ts";
 import { askPool } from "../../../src/features/money/store/creator-pool.ts";
+import { endHold, HOLD_ASKS, holdCreator } from "../../../src/features/money/store/holds.ts";
+import { inLedger } from "../../../src/features/money/store/ledger.ts";
 import { postPayments } from "../../../src/features/money/store/incoming.ts";
-import { askCreator } from "../../../src/features/money/store/questions.ts";
+import { askCreator } from "../../../src/features/money/store/creator-questions.ts";
 import { POST } from "../../../src/routes/api/money/creators/questions/+server.ts";
 import { load as home } from "../../../src/routes/studio/creator/earned/+page.server.ts";
 import { load } from "../../../src/routes/studio/creator/earned/[month=month]/+page.server.ts";
 import { GET } from "../../../src/routes/studio/creator/earned/[month=month]/file/+server.ts";
 import { asRequest, booksIn, moneyDay, takingsSaying } from "../../support/books.ts";
+import { goesFinal } from "../../support/final-month.ts";
 import { creatorMonth } from "../../support/creator-statement.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { shownClip } from "../../support/posts.ts";
@@ -62,6 +65,74 @@ it("counts eligible players in tens before serializing, including zero, and keep
     expect(page).toMatchObject({ players, under18: true, coming: null, latest: [] });
     expect(JSON.stringify(page)).not.toMatch(/privateplayer|playerUserId|postId/);
   }
+}, 60_000);
+
+it("reports a changed creator statement without sending a file or caching the failure", async () => {
+  const userId = await books.person(), period = "2024-10", at = new Date();
+  await db.ledgerPeriod.create({ data: { period, state: "closed", closedAt: at } });
+  const { id } = await db.creatorStatement.create({ data: { creatorUserId: userId, period, at, totalsHash: "changed", document: {} } });
+  await db.ledgerPeriod.update({ where: { period }, data: { state: "final", finalAt: at } });
+  const logged = spyOn(console, "error").mockImplementation(() => {});
+  try {
+    const failed = await file(userId, period);
+    expect(failed.status).toBe(503);
+    expect(await failed.text()).toBe("");
+    expect(logged.mock.calls.flat().join(" ")).toContain(id);
+  } finally { logged.mockRestore(); }
+});
+
+it("isolates months and waits for a released hold's payout, while a fake part never reads as paid", async () => {
+  const isolated = await startTestDatabase();
+  try {
+    const db = isolated.prisma, books = booksIn(db), studio = await books.person(), period = toMonth("2027-03");
+    const april = (day: number) => new Date(`2027-04-${day}T18:00:00Z`);
+    const paid = "2027-03-12T18:00:00Z", later = new TestClock(april(17).toISOString());
+    const released = await books.person(), fake = await books.person();
+    for (const creator of [released, fake]) {
+      const gameId = await books.game(studio), playerUserId = await books.person();
+      const postId = await shownClip(db as unknown as PrismaClient, creator, gameId);
+      await books.charge(paid, { userId: playerUserId });
+      await db.playerBrought.create({ data: { gameId, playerUserId, postId, at: new Date(paid) } });
+      await books.played(playerUserId, gameId, "2027-03-13", 900);
+      if (creator === released) await creatorMonth(db, creator, "2027-02", studio, gameId, new Date("2027-03-10T18:00:00Z"));
+    }
+    await asRequest(db, () => askPool(studio, { percent: 20, clips: 70 }, new TestClock("2027-02-01T18:00:00Z")));
+    await asRequest(db, () => postPayments(moneyDay(takingsSaying(), april(10))));
+    await goesFinal(db, period, april(10));
+    const pay = async (userId: string, at: Date, month: string) => {
+      const id = crypto.randomUUID(), cents = 3000;
+      const { id: runId } = await db.payRun.create({ data: { kind: "makers", period: month, state: "stopped", askId: id, count: 1, totalCents: 3000n, listHash: "h", startsOn: at, createdById: "staff", createdAt: at } });
+      await db.payout.create({ data: { runId, userId, wayId: "way", cents, sentCents: cents, state: "paid", providerId: id, sendingAt: at, paidAt: at, createdAt: at } });
+    };
+    await pay(released, new Date("2027-03-15T18:00:00Z"), "2027-02");
+    const early = await asRequest(db, () => earnedBy(released, true, new TestClock(april(10).toISOString())));
+    expect(early.waits).toBeGreaterThan(0);
+    expect(early.months).toMatchObject([{ month: period, paid: null }, { month: "2027-02", paid: "2027-03-15" }]);
+    for (const [creator, how] of [[released, "pay"], [fake, "fake"]] as const) {
+      const { cents } = await db.playerCounted.findFirstOrThrow({ where: { creatorUserId: creator } });
+      const hold = await asRequest(db, () => inLedger(tx => holdCreator(tx, { studio, creator, month: period, people: null, says: "plays", owed: cents }, "staff", april(12))));
+      if (typeof hold === "string") throw new Error(hold);
+      const detail = (on = true) => asRequest(db, () => earnedMonth(creator, period, on, later));
+      await pay(creator, april(13), period);
+      expect(await detail()).toMatchObject({ paid: null, holds: [{ cents }] });
+      await asRequest(db, () => inLedger(async tx => {
+        const ask = await tx.staffAsk.create({ data: { kind: HOLD_ASKS[how], subjectKind: "hold", subjectId: hold.id, why: "Checked the plays",
+          payload: { cents }, askedById: "first", askedAt: april(14), answer: "yes", answeredById: "second", answeredAt: april(14) } });
+        await endHold(tx, hold.id, how, { askId: ask.id, cents }, april(14));
+      }));
+      expect(await detail()).toMatchObject({ paid: null, holds: [] });
+      await pay(creator, april(16), period);
+      const date = how === "pay" ? "2027-04-16" : null;
+      expect(await detail()).toMatchObject({ paid: date, holds: [] });
+      const page = await asRequest(db, () => earnedBy(creator, true, later));
+      expect(page.held).toEqual([]);
+      expect(page.months[0]?.paid).toBe(date);
+      expect(await detail(false)).toMatchObject({ paid: null });
+      const off = await asRequest(db, () => earnedBy(creator, false, later));
+      expect(off).toMatchObject({ paid: 0, payments: 0, coming: null });
+      expect(off.months.every(month => month.paid === null)).toBe(true);
+    }
+  } finally { await isolated.stop(); }
 }, 60_000);
 
 it("counts arrived payments once across both roles and resets at Chicago midnight", async () => {
