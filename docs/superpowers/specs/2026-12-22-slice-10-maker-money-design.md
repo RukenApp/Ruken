@@ -116,6 +116,13 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - Rule 8 lets `store/fake-rows.ts` read a token and an address too, and rule 4 lets `answers.ts` hand `send` on.
 - B1 has Units B2, B3 and W joined into it, so it is the one place the next units start from.
 
+**What Unit E1 adds to sections 4, 6 and 7.**
+
+- **The bank form's end asks for a proof too.** `PUT /api/money/pay/bank` takes the proof that `openBank()` answered. It lasts an hour, because a form takes longer than the 10 minutes of any other proof. Without it, someone with only a stolen session could make the provider's newest bank the one that is paid.
+- **A yes about a wallet names the wallet.** `PUT /api/money/pay/confirm` takes the way's id. If another wallet was saved in between, the yes is not for that one.
+- **H1 asks the ID check again before it makes a list.** The check can end hours after the form does, and nothing tells Ruken. So `buildPayday()` first asks the provider about each person who is owed and whose check is still `waiting`, before it takes any lock. E2 asks too, with `look()`, when the page opens.
+- **Four functions the row doesn't name**, because E2 has only screens and addresses. `useAgain()` goes back to a way saved before, as a new row, so the 10th counts for it too. `openTax()` opens the tax form and keeps which one. `look()` asks the check and the form again. `fillTestForm()` is behind the test form of the fakes, and is refused with a real provider.
+
 ### What the provider's public pages say
 
 Read on 2026-12-22, with no account and nothing about Ruken sent. They shape the ports. Everything here is confirmed with Coinflow before real money (section 15).
@@ -173,8 +180,8 @@ US rules moved after the mockup was drawn: the $600 line on the staff screen is 
 |---|---|---|
 | `PUT /api/money/shares/[ask=id]`; `POST /api/money/shares` | `{ answer: "yes" \| "no" \| "again" \| "take_back" }`; `{ people: [{ handle, percent }] }` | D2; D3 |
 | `POST /api/money/sure` | `{ password }`, or `{ text: true }`, or `{ code }`; answers a ten-minute proof | E2 |
-| `POST /api/money/pay/bank`; `PUT /api/money/pay/bank` | `{ proof }`, answers the form's address; `{}` when the form is done | E2 |
-| `PUT /api/money/pay/wallet`; `PUT /api/money/pay/confirm` | `{ address, proof }`; `{ proof }` | E2 |
+| `POST /api/money/pay/bank`; `PUT /api/money/pay/bank` | `{ proof }`, answers the form's address and an hour-long proof; `{ proof }` with that one, when the form is done | E2 |
+| `PUT /api/money/pay/wallet`; `PUT /api/money/pay/confirm` | `{ address, proof }`; `{ way, proof }` | E2 |
 | `POST /api/money/tax` | `{ where: "us" \| "other" }`, answers the form's address | E2 |
 | `POST /api/money/questions` | `{ statement, line, says }` | F2 |
 | `POST /api/membership/checkout` (on `main`) | gains `from?`, a maker's address | G |
