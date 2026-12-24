@@ -24,6 +24,7 @@
     hide,
     hidden = $bindable(false),
     now = "rest",
+    failure,
     gone,
     what,
     solid = false,
@@ -43,6 +44,7 @@
     hidden?: boolean;
     now?: "rest" | "sending" | "failed" | "thanks";
     /** What the Thanks card adds when the switch was on: "You won't see anything from Rosa again." */
+    failure?: string;
     gone?: string;
     what?: Snippet;
     solid?: boolean;
@@ -87,7 +89,7 @@
       <ChoiceList label={r.question} {choices} bind:value={picked} />
       {#if details || otherOpen || picked === r.other}<TextArea label={details?.note ?? r.otherLabel} bind:value={other} rows={2} most={solid ? 500 : undefined} />{/if}
       {#if hide}<Switch title={hide.title} line={hide.line} checked={hidden} onchange={(on) => (hidden = on)} />{/if}
-      {#if now === "failed"}<FieldError text={r.didntSend} />{/if}
+      {#if now === "failed"}<FieldError text={failure ?? r.didntSend} />{/if}
     </div>
     {#snippet actions()}
       {#if edit}<Button variant="quiet" wide state={now === "sending" ? "disabled" : "rest"} onclick={edit.onwithdraw}>{edit.withdraw}</Button>{/if}

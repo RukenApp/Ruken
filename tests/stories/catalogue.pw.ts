@@ -30,8 +30,9 @@ const stories = inOrder.map((story, at) => ({ story, at: place(at) })).sort((a, 
 
 for (const story of stories) {
   async function settled(page: Page) {
-    // The lazy card arrives after its background feed has already drawn a state.
-    if (story.name.startsWith("FeedScreen TasteCard")) await expect(page.getByRole("dialog")).toBeVisible();
+    // Lazy cards can arrive after the screen behind them has already drawn a state.
+    if (story.name.startsWith("FeedScreen TasteCard") || story.name === "Sent back ask to look again")
+      await expect(page.getByRole("dialog")).toBeVisible();
     if (story.title === "Profiles/MakerPage") {
       const states = new Map([
         ["pmenu open", "rest"], ["person member menu", "rest"], ["person restrict", "asking"],

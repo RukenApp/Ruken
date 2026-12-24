@@ -27,8 +27,8 @@ type Sizes = { width: number; height: number; durationMs: number; sizes: number[
  * A restored post keeps its state, even on failure. It stays hidden until it has its sizes. */
 export const recordEncoding = ({ postId, round, state }: Pending, tries: number, result: Sizes | ClipFailed | null, now: Date) =>
   prisma().$transaction(async tx => {
-    const [post] = await tx.$queryRaw<{ creatorUserId: string }[]>`
-      SELECT "creatorUserId" FROM "CreatorPost" WHERE id = ${postId} AND state = ${state}::"CreatorPostState" FOR NO KEY UPDATE`;
+    const [post] = await tx.$queryRaw<{ creatorUserId: string; gameId: string }[]>`
+      SELECT "creatorUserId", "gameId" FROM "CreatorPost" WHERE id = ${postId} AND state = ${state}::"CreatorPostState" FOR NO KEY UPDATE`;
     if (!post) return false;
     const where = { postId, round, encodedAt: null, failed: null };
     if (result === null) {
@@ -40,7 +40,7 @@ export const recordEncoding = ({ postId, round, state }: Pending, tries: number,
       const { count } = await tx.fanClip.updateMany({ where, data: { tries, failed: result } });
       if (count) {
         await tx.creatorPost.update({ where: { id: postId }, data: { state: "failed" } });
-        await tellCreator(tx, post.creatorUserId, { kind: "failed", postId, why: result }, now);
+        await tellCreator(tx, post.creatorUserId, { kind: "failed", postId, gameId: post.gameId, why: result }, now);
       }
       return count === 1;
     }
@@ -54,10 +54,10 @@ export const recordEncoding = ({ postId, round, state }: Pending, tries: number,
   });
 
 /** A new lock can win between committing the sizes and releasing playback. Never remove its marker or its source. */
-export const releaseRebuilt = ({ postId, round }: Pending, release: () => Promise<void>) => prisma().$transaction(async tx => {
+export const releaseRebuilt = ({ postId, round }: Pending, release: (stillHeld: () => Promise<unknown>) => Promise<void>) => prisma().$transaction(async tx => {
   const held = await tx.$queryRaw<{ id: string }[]>`
     SELECT p.id FROM "CreatorPost" p JOIN "FanClip" c ON c."postId" = p.id
     WHERE p.id = ${postId} AND p.state IN ('shown', 'sent_back', 'taken_down')
       AND c.round = ${round} AND c."encodedAt" IS NOT NULL FOR NO KEY UPDATE OF p`;
-  if (held.length) await release();
-});
+  if (held.length) await release(() => tx.$queryRaw`SELECT 1`);
+}, { maxWait: 10_000, timeout: 60_000 });

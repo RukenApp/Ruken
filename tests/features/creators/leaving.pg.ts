@@ -3,7 +3,7 @@ import { purgeDueAccounts, requestDeletion } from "../../../src/features/account
 import type { Decider } from "../../../src/features/actions/actions.ts";
 import { lockFanPost, lockReportedPost, lockTaken, returnFanClip, safetyRows, settleCases } from "../../../src/features/childsafety/childsafety.ts";
 import { clipIdOf, closeCreator, deletePost, gate, originalOf, sweepCreators } from "../../../src/features/creators/creators.ts";
-import { dueChannels, sweepChannel, unlink } from "../../../src/features/creators/store/leaving.ts";
+import { dueChannels, forgetOld, sweepChannel, unlink } from "../../../src/features/creators/store/leaving.ts";
 import { keepUpload, startUpload } from "../../../src/features/creators/store/posts.ts";
 import { lookFolderOf } from "../../../src/features/games/games.ts";
 import { cleanFan } from "../../../src/features/looks/repository.ts";
@@ -206,6 +206,32 @@ it("sweeps and deletes with uploads shut without sending a pending clip to the l
   expect((await post(shown)).state).toBe("deleted");
   expect(await files.list("fan/")).toEqual([key(making)]);
   expect(calls).toBe(0);
+});
+
+it("forgets a deleted reporter's row only after it closes", async () => {
+  const id = await clipIn(db, "shown"), pending = await report(id);
+  await requestDeletion({ prisma: db, clock }, "viewer");
+  clock.advance(14 * day);
+  expect(await purge()).toBe(1);
+  await forgetOld(now());
+  const where = { id: pending.id };
+  expect(await db.creatorReport.findUnique({ where })).toMatchObject({ closedAt: null });
+  await db.creatorReport.update({ where, data: { closedAt: now(), closedAs: "left_up" } });
+  await db.creatorReport.create({ data: { postId: id, userId: "maker", reason: "other", madeAt: now(), changedAt: now(), closedAt: now(), closedAs: "left_up" } });
+  await forgetOld(now());
+  expect(await db.creatorReport.findUnique({ where })).toBeNull();
+  expect(await db.creatorReport.count({ where: { postId: id, userId: "maker" } })).toBe(1);
+});
+
+it("returns only the replacement folder for purge when the earlier round still has an open case", async () => {
+  const id = await clipIn(db, "sent_back"), subjectId = clipIdOf(id, 1), at = now();
+  expect(await startUpload(userId, id, clock)).toBe(2);
+  await keepUpload(userId, id, { round: 2, type: "video/mp4", bytes: 1000 }, now());
+  expect(await lockTaken({ kind: "fan_clip", subjectId, key: key(id), uploaderId: userId, wasUp: false, sentAt: at },
+    { aiCallId: null }, [bytes], files, clock)).toBe("done");
+  expect(await issue(subjectId)).toMatchObject({ notHarmAt: null, reportedAt: null });
+  const folders = await db.$transaction(tx => closeCreator(tx, userId, now(), lockReportedPost));
+  expect(folders).toEqual([`fan/${id}/2/`]);
 });
 
 it("keeps the latest in-flight upload, expires the unsent replacement and retains only an open look or case", async () => {

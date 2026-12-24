@@ -5,6 +5,7 @@ import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
 import { whole } from "../../../lib/whole.ts";
 import { heldAt, undoHold, undoStrike } from "../../accounts/accounts.ts";
 import { keepAppeal, LOOK_KINDS, ownOf, type AppealKind, type AppealState, type LookKind, type Whose } from "../../actions/actions.ts";
+import { allowSentBack, clipIdOf, fanDecisionSql, fanMakerSql, postForCase, putBack } from "../../creators/creators.ts";
 import { calledByNobody } from "../../checks/checks.ts";
 import { wordsLocked } from "../../childsafety/childsafety.ts";
 import { gamesRepository, undoTakeDown } from "../../games/games.ts";
@@ -30,6 +31,7 @@ export interface Decision {
   owner: string;
   /** Everyone who made the first call. Closing an account for good takes two, and the review job is nobody. */
   first: string[];
+  sentBack?: { video: string; caption: string | null };
   at: Date;
   /** Its code. For a game, the words the maker was told. */
   reason: string;
@@ -126,6 +128,20 @@ async function decisionOf(db: Tx, kind: LookKind, id: string, at: Date): Promise
     return { owner: row.game.makerUserId, first: await calledByNobody(db, row.game.id) ? [] : [row.staffUserId], at: row.decidedAt, reason: row.game.stateReason ?? "", note: null, power: "reports", room: "games",
       subject: { subjectKind: "game", subjectId: row.game.id }, shown: row.game.name, wasOff: row.wasUp === false };
   }
+  if (kind === "fan_clip") {
+    const thing = postIn(id), row = await postForCase(db, thing, false);
+    if (row?.state === "sent_back" && row.sentAt && row.clip?.encodedAt && row.clip.sizes[0] && clipIdOf(thing, row.clip.round) === id) {
+      const flag = await db.aiFlag.findFirst({ where: { kind, thingId: id, decision: "sent_back", decidedById: { not: null } },
+        select: { decidedById: true, decidedAt: true } });
+      return { owner: row.creatorUserId, first: flag?.decidedById ? [flag.decidedById] : [], at: flag?.decidedAt ?? row.sentAt,
+        reason: row.why ?? "", note: null, power: "reports", room: "reports",
+        subject: { subjectKind: kind, subjectId: thing }, shown: row.game.name,
+        sentBack: { video: `/media/fan/${thing}/${row.clip.round}/${row.clip.sizes[0]}.mp4`, caption: row.clip.says } };
+    }
+    if (row?.kind !== "clip" || row.state !== "taken_down" || !row.downAt || !row.downById || postDecision(thing, row.downAt) !== id) return null;
+    return { owner: row.creatorUserId, first: [row.downById], maker: row.game.makerUserId, at: row.downAt, reason: row.why ?? "", note: null,
+      power: "reports", room: "reports", subject: { subjectKind: kind, subjectId: thing }, shown: row.game.name };
+  }
   if (isPost(kind)) {
     const thing = postIn(id), row = await postOf(db, kind, thing);
     if (!row?.hiddenAt || !row.hiddenById || postDecision(thing, row.hiddenAt) !== id) return null;
@@ -155,6 +171,11 @@ async function decisionAbout(userId: string, kind: AppealKind, thing: string | n
     if (kind === "page") return db.pageTakedown.findFirst({ where: { pageUserId: userId, liftedAt: null }, select: { id: true } });
     if (kind === "link") return db.mediaCheck.findFirst({ where: { ownerId: userId, kind, key: thing! }, select: { id: true } });
     if (isLabel(kind)) return db.aiFlag.findFirst({ where: { thingId: userId, kind, kept: { not: null }, decision: { in: TAKEN } }, select: { id: true } });
+    if (kind === "fan_clip") {
+      if (thing?.includes(".")) return { id: thing };
+      const post = await postForCase(db, thing!, false);
+      return post?.downAt && { id: postDecision(thing!, post.downAt) };
+    }
     if (isPost(kind)) {
       const post = await postOf(db, kind, thing!);
       return post?.hiddenAt && { id: postDecision(thing!, post.hiddenAt) };
@@ -183,6 +204,12 @@ export async function appealState(userId: string, kind: AppealKind, thing: strin
 export async function askAbout(userId: string, kind: AppealKind, thing: string | null, words: string): Promise<"missing" | "asked" | null> {
   const askedAt = now(), found = await decisionAbout(userId, kind, thing, askedAt);
   if (!found) return "missing";
+  if (found.decision.sentBack) return prisma().$transaction(async (tx): Promise<"missing" | "asked" | null> => {
+    await postForCase(tx, postIn(found.id));
+    const current = await decisionOf(tx, kind, found.id, askedAt);
+    if (!current?.sentBack || current.owner !== userId) return "missing";
+    return await keepAppeal(tx, { userId, subjectKind: kind, subjectId: found.id, words, firstCallById: current.first[0] ?? null, askedAt }) ? null : "asked";
+  });
   return await keepAppeal(prisma(), { userId, subjectKind: kind, subjectId: found.id, words, firstCallById: found.decision.first[0] ?? null, askedAt }) ? null : "asked";
 }
 
@@ -219,6 +246,7 @@ const waitingSql = (kinds: readonly LookKind[], { id: viewer, owner }: Reader, a
     WHEN a."subjectKind" IN ('name', 'line') THEN EXISTS (SELECT 1 FROM "AiFlag" f WHERE f.id = a."subjectId" AND f.kept IS NOT NULL AND f.decision = ANY(${TAKEN}::text[])
       AND NOT EXISTS (SELECT 1 FROM "AiFlag" l WHERE l.kind = f.kind AND l."thingId" = f."thingId" AND l.decision = 'locked')
       AND NOT EXISTS (SELECT 1 FROM "AiLook" l WHERE l.kind = f.kind AND l."thingId" = f."thingId" AND (l.scores -> 'harm') IS NOT NULL))
+    WHEN a."subjectKind" = 'fan_clip' THEN ${fanDecisionSql()}
     WHEN a."subjectKind" = 'review' THEN EXISTS (SELECT 1 FROM "PlayerReview" p WHERE p.id = split_part(a."subjectId", '.', 1) AND ${hiddenThen})
     WHEN a."subjectKind" = 'answer' THEN EXISTS (SELECT 1 FROM "ReviewAnswer" p WHERE p."reviewId" = split_part(a."subjectId", '.', 1) AND ${hiddenThen})
     WHEN a."subjectKind" = 'talk' THEN EXISTS (SELECT 1 FROM "Talk" p WHERE p.id = split_part(a."subjectId", '.', 1) AND ${hiddenThen})
@@ -236,6 +264,7 @@ export async function appealsWaiting(kinds: readonly LookKind[], viewer: Reader)
 
 /** Whose case each ask is, as `lookSeat` reads it: who asked, who made the first call or said the second yes, and the maker of the game a post is on, or the other one in a chat. */
 const whoseSql = Prisma.sql`ARRAY[a."userId", a."firstCallById", CASE
+    WHEN a."subjectKind" = 'fan_clip' THEN ${fanMakerSql()}
     WHEN a."subjectKind" = 'hold' THEN (SELECT s."answeredById" FROM "AccountHold" h JOIN "StaffAsk" s ON s."subjectId" = h."userId"
       WHERE h.id = a."subjectId" AND h.until IS NULL AND s.kind = 'ban' AND s.answer = 'yes' AND s."subjectKind" = 'account' ORDER BY s."answeredAt" DESC LIMIT 1)
     WHEN a."subjectKind" IN ('review', 'answer') THEN (SELECT g."makerUserId" FROM "PlayerReview" p JOIN "Game" g ON g.id = p."gameId" WHERE p.id = split_part(a."subjectId", '.', 1))
@@ -247,11 +276,11 @@ const whoseSql = Prisma.sql`ARRAY[a."userId", a."firstCallById", CASE
 /** How many of them this person can answer. One that is their own case waits for someone else, unless nobody else could: `lookSeat`, for all of them at once. */
 export async function appealsToAnswer(kinds: readonly LookKind[], viewer: Reader): Promise<number> {
   const can = await atWork();
-  const [row] = await prisma().$queryRaw<{ n: number }[]>(Prisma.sql`SELECT count(*)::int AS n FROM (SELECT ${whoseSql} AS whose, CASE
+  const [row] = await prisma().$queryRaw<{ n: number }[]>(Prisma.sql`SELECT count(*)::int AS n FROM (SELECT a."subjectKind" AS kind, ${whoseSql} AS whose, CASE
       WHEN a."subjectKind" = 'hold' AND EXISTS (SELECT 1 FROM "AccountHold" h WHERE h.id = a."subjectId" AND h.reason = 'child_safety')
         OR a."subjectKind" = 'strike' AND EXISTS (SELECT 1 FROM "AccountStrike" s WHERE s.id = a."subjectId" AND s.reason = 'child_safety') THEN ${can("owner")}::text[]
       WHEN a."subjectKind" IN ('hold', 'strike') THEN ${can("lift")}::text[] ELSE ${can("reports")}::text[] END AS able
-    ${waitingSql(kinds, viewer, now())}) asks WHERE NOT whose @> ARRAY[${viewer.id}] OR able <@ whose`);
+    ${waitingSql(kinds, viewer, now())}) asks WHERE NOT whose @> ARRAY[${viewer.id}] OR (kind <> 'fan_clip' OR ${viewer.owner}::boolean) AND able <@ whose`);
   return row?.n ?? 0;
 }
 
@@ -271,10 +300,11 @@ export async function openAppeals(kinds: readonly LookKind[], viewer: Reader): P
  * else could, and `first` leaves it to someone else. Null is no answer at all: it is their own ask, or their job can't.
  */
 export type LookSeat = "second" | "alone" | "first";
-export async function lookSeat({ userId, job, ticks }: Pick<Presser, "userId" | "job" | "ticks">, { owner, first, maker, power }: Decision, tx?: Tx): Promise<LookSeat | null> {
+export async function lookSeat({ userId, job, ticks }: Pick<Presser, "userId" | "job" | "ticks">, { owner, first, maker, power, subject: { subjectKind: decisionKind } }: Decision, tx?: Tx): Promise<LookSeat | null> {
   if (owner === userId || !may(job, ticks, power)) return null;
   const whose: Whose = { writer: owner, reporters: first, maker };
   if (!ownOf(whose, userId)) return "second";
+  if (decisionKind === "fan_clip" && job !== "owner") return "first";
   return await aloneWith([power], whose, tx) ? "alone" : "first";
 }
 
@@ -285,6 +315,7 @@ export const takeSecondLook = (userId: string) => createRateLimiter(prisma(), sy
 /** Holds the thing an ask is about, in the order the feature that owns it takes its own rows. The accounts come before it, with `stillOnStaff`. */
 async function lock(tx: Tx, kind: LookKind, userId: string, subjectId: string) {
   const id = postIn(subjectId);
+  if (kind === "fan_clip") await postForCase(tx, id);
   if (kind === "page" || kind === "photo" || kind === "banner" || kind === "link" || isLabel(kind)) await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
   if (kind === "game") await tx.$queryRaw`SELECT id FROM "Game" WHERE id = (SELECT "gameId" FROM "GameReview" WHERE id = ${id}) FOR UPDATE`;
   if (kind === "review" || kind === "answer") await tx.$queryRaw`SELECT id FROM "PlayerReview" WHERE id = ${id} FOR UPDATE`;
@@ -312,6 +343,8 @@ async function undo(tx: Tx, kind: LookKind, subjectId: string, decision: Decisio
   const id = postIn(subjectId);
   if (kind === "hold") await undoHold(tx, id, { by, at, phoneKey });
   else if (kind === "strike") await undoStrike(tx, id, { by, at });
+  else if (kind === "fan_clip" && decision.sentBack) await allowSentBack(tx, subjectId, at);
+  else if (kind === "fan_clip") await putBack(tx, id, decision.at, at);
   else if (kind === "page") await undoTakedown(tx, id, by, at);
   else if (kind === "game") await undoTakeDown(decision.subject.subjectId, !decision.wasOff, gamesRepository(prisma(), tx));
   else if (isPost(kind)) {

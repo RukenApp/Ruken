@@ -19,6 +19,33 @@ async function open(page: Page, name: string, size: { width: number; height: num
   await page.goto(storyPath(story.id));
   await storyHasSettled(page);
 }
+for (const size of [PHONE, { width: 844, height: 390 }, { width: 820, height: 1180 }, { width: 1440, height: 900 }]) {
+  test(`#report1.fclip stays blurred and silent until opened at ${size.width}x${size.height}`, async ({ page }) => {
+    const story = entries.find(entry => entry.type === "story" && entry.title === "Staff/Creator reports" && entry.name === "Reported fan clip");
+    if (!story) throw new Error("Missing fan clip case");
+    await page.setViewportSize(size);
+    await page.goto(storyPath(story.id));
+    await storyHasSettled(page);
+    const media = page.locator('[data-state="blurred"]');
+    await expect(media).toBeVisible();
+    await expect(media.locator("img")).not.toHaveCSS("filter", "none");
+    await expect(page.locator("video")).toHaveCount(0);
+    await expect(page.getByText("9 of them come from one internet address.", { exact: false })).toBeVisible();
+    const show = page.getByRole("button", { name: "Show the clip", exact: true });
+    await show.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator('[data-state="playing"] video').first()).toBeVisible();
+    await plugInPad(page);
+    await page.getByRole("button", { name: "Hide it", exact: true }).focus();
+    await pressPad(page, PAD.a);
+    await expect(media).toBeVisible();
+    await expect(page.locator("video")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Leave it up" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "This could harm a child" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
+  });
+}
+
 const row = (page: Page, key: string) => page.locator(`[data-report-row="${key}"]`);
 const button = (where: Page | Locator, name: string) => where.getByRole("button", { name, exact: true });
 const pick = (page: Page, key: string) => button(row(page, key), "Pick");

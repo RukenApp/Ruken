@@ -10,10 +10,12 @@ import { recordLines } from "../../record/record.ts";
 import { moderateReview, readDecision, reportedReviews, reviewCase, reviewRepository, whoseReview } from "../../reviews/reviews.ts";
 import { mayLockPosts } from "../../looks/looks.ts";
 import { moderatePost, postCase, reportedTalks, talkRepository, whosePost } from "../../talks/talks.ts";
+import { answerReport, creatorCase, creatorCases, letChannelOn, PERSON_WHY, streamsOf, type ReportAnswer } from "../../creators/creators.ts";
+import { lockFanPost } from "../../childsafety/childsafety.ts";
 import { shownOf } from "../case.ts";
 import { may } from "../jobs.ts";
 import { keepOpened, keepTaken, lastChanges, latest, postsNow, saidAtFirst, stillHere, tookDown, withWords, writerOfLocked } from "../repository.ts";
-import type { GonePost, PostKind, ReportedPage, ReportedPost, ReportQueue, ReportRow } from "../views.ts";
+import type { GonePost, PostKind, ReportedCreator, ReportedPage, ReportedPost, ReportQueue, ReportRow } from "../views.ts";
 import { findingFor, seriousFirst } from "./ai.ts";
 import { mayLock, putUp } from "./child-safety.ts";
 import { accountAddress } from "./find.browser.ts";
@@ -100,12 +102,53 @@ async function takers(rows: Open[]) {
 export async function reportList(access: Access, root: StoreRoot): Promise<ReportQueue> {
   const found = await open(access), since = await judgedSince(found);
   const rows = await seriousFirst(found, row => aboutOf(row, since(row))), taker = await takers(rows);
-  return { now: systemClock.epochMs(), stores: await storesOff(access, root), rows: await Promise.all(rows.map(async ({ subject, ...row }) => {
+  return { now: systemClock.epochMs(), creators: await creatorCases(), stores: await storesOff(access, root), rows: await Promise.all(rows.map(async ({ subject, ...row }) => {
     const open = { subject, ...row }, take = taker(open);
     // Only for a case of their own does it matter who else could decide it.
     return { ...row, own: row.own && await ownFor(access, await whoseOf(access, open)), taken: take && (take.actorId === access.userId ? { you: true } : { you: false, name: take.name }) };
   })) };
 }
+
+export async function reportedCreator(access: Access, locals: App.Locals, id: string): Promise<ReportedCreator> {
+  const view = await creatorCase(locals.root, id);
+  if (!view) throw new GameError(words.missing, 404);
+  const { whose, stream, ...safe } = view;
+  const place = view.place === "kick" ? "kick" : "twitch";
+  const provider = stream && streamsOf(locals.root, place);
+  const channel = provider && provider.name !== "off" ? provider.pages(stream!, new URL(locals.root.auth.baseURL).host).channel.href : null;
+  const own = access.staff.job !== "owner" && whose.writer === access.userId ? "yours" as const : await ownFor(access, whose);
+  return { ...safe, place: view.place ? place : null, channel, own, account: accountOf(access, whose), mayLock: access.staff.job === "owner" || mayLockPosts(locals.root.looks) };
+}
+
+function creatorAnswer(body: Record<string, unknown>): ReportAnswer | { letOn: true } | { lock: true; round: number | null } | null {
+  const keys = Object.keys(body).length, round = body.round;
+  if (body.lock === true && keys === 2 && (round === null || typeof round === "number" && Number.isSafeInteger(round) && round > 0))
+    return { lock: true, round } as const;
+  if (keys !== 1) return null;
+  if (body.letOn === true) return { letOn: true } as const;
+  if (body.leaveUp === true) return { leaveUp: true } as const;
+  if (body.putBack === true) return { putBack: true } as const;
+  const takeDown = PERSON_WHY.find(value => value === body.takeDown);
+  return takeDown ? { takeDown } : null;
+}
+
+export const decideCreator: PressRun = async (access, body, { locals, params }) => {
+  const id = params.post!, answer = creatorAnswer(body);
+  if (!answer) return empty(400);
+  const limited = await tooMany(access);
+  if (limited) return limited;
+  const by = pressOf(access);
+  if ("letOn" in answer) {
+    const result = await letChannelOn(by, id);
+    return result === "none" ? empty(404) : result === "locked" ? empty(409) : Response.json({ result });
+  }
+  if ("lock" in answer) {
+    const result = await lockFanPost(id, answer.round, by, locals.root, systemClock, true);
+    return empty(({ done: 204, waits: 202, gone: 409, own: 404, off: 404 } as const)[result]);
+  }
+  const result = await answerReport(by, id, answer);
+  return empty(({ missing: 404, own: 404, changed: 409, done: 204 } as const)[result]);
+};
 
 /** Marks a report as this person's to look at. It stops nobody: whoever takes it last has it, and anyone may still decide. */
 export const takeReport: PressRun = async (access, { kind, id }) => {

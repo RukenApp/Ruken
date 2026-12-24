@@ -43,6 +43,7 @@
 <Story asChild name="waiting"><ClipPage clip={clip("waiting")} {origin} {asOf} {onleave} /></Story>
 <Story asChild name="shown"><ClipPage clip={clip("shown")} {origin} {asOf} {onleave} /></Story>
 <Story asChild name="sent-back"><ClipPage clip={clip("sent-back")} {origin} {asOf} {onleave} /></Story>
+<Story asChild name="Sent back ask to look again"><ClipPage clip={{ ...clip("sent-back"), appealClip: "sentback.1" }} {origin} {asOf} {onleave} sample={{ appeal: "The song is mine. I made it for this clip." }} /></Story>
 <Story asChild name="asked-again"><ClipPage clip={clip("asked-again")} {origin} {asOf} {onleave} /></Story>
 <Story asChild name="taken-down"><ClipPage clip={clip("taken-down")} {origin} {asOf} {onleave} /></Story>
 <Story asChild name="hidden"><ClipPage clip={clip("hidden")} {origin} {asOf} {onleave} /></Story>

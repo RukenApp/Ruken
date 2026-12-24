@@ -1,10 +1,11 @@
 import { createHash, randomBytes } from "node:crypto";
-import { systemClock, type Clock } from "../../lib/clock.ts";
+import { systemClock } from "../../lib/clock.ts";
 import type { Viewer } from "../accounts/accounts.ts";
 import { streamsOf } from "./adapters.ts";
-import { notBuilt } from "./not-built.ts";
 import type { Place, Streams } from "./ports.ts";
 import { consume, keepChannel, linked, remember, unlink } from "./store/channels.ts";
+
+export { letChannelOn } from "./store/reports.ts";
 
 // A creator's own channel on Twitch or Kick: section 4.1 of the Slice 10a spec. Unit A11.
 
@@ -50,9 +51,3 @@ export async function finishLink(root: Root, viewer: Person | null, place: Place
 }
 /** Ends any stream of it and hides the channel. The sweep deletes it once `CHANNEL_KEPT_MS` have passed and nothing about a stream of it is open. False when there was none. It asks no gate, so it works also once that is shut again. */
 export const unlinkChannel = (userId: string, place: Place, clock = systemClock) => unlink(userId, place, clock);
-/**
- * Ends the stop that one stream brought, `postId`. It takes the creator's own lock, then the post and then the stop, so of two people who end the
- * last two, one sees that none is left. `on`: their streams show again, and only then does `streams_on` go out. `others`: another stream still
- * stops them. `locked`: the Owner answers first. `none`: this one doesn't stop them. Unit A9.
- */
-export const letChannelOn: (staffId: string, postId: string, clock?: Clock) => Promise<"on" | "others" | "locked" | "none"> = notBuilt;

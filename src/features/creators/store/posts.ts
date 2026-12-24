@@ -11,7 +11,7 @@ import type { ClipType } from "../files.ts";
 import { EMPTY_DRAFT_MS, LIMITS, STOP_ENDED_BY, UPLOADS_A_DAY, UPLOADS_MOST } from "../limits.ts";
 import type { PostState, SeenPost } from "../ports.ts";
 import type { NoClip } from "../posts.ts";
-import { afterLock, canSee, factsOf, type Asker, type PostRows, type Why } from "../states.ts";
+import { afterLock, canSee, clipIdOf, factsOf, type Asker, type PostRows, type Why } from "../states.ts";
 import { STREAMS_SWITCH } from "./settings.ts";
 
 type Tx = Prisma.TransactionClient;
@@ -56,7 +56,9 @@ export async function seenPosts(root: Parameters<typeof factsOf>[0], asker: Aske
       NOT EXISTS (SELECT 1 FROM "FanClipsOff" f WHERE f."gameId" = g.id) AS "takesPosts",
       NOT ${apartSql(Prisma.sql`p."creatorUserId"`, Prisma.sql`g."makerUserId"`)} AS apart,
       -- Only staff see a post for this, so it is asked for them alone.
-      ${asker === "reports"}::boolean AND EXISTS (SELECT 1 FROM "CreatorReport" r WHERE r."postId" = p.id) AS reported,
+      ${asker === "reports"}::boolean AND (EXISTS (SELECT 1 FROM "CreatorReport" r WHERE r."postId" = p.id)
+        OR p.state = 'waiting' AND EXISTS (SELECT 1 FROM "AiFlag" f WHERE f.kind = 'fan_clip' AND f."decidedAt" IS NULL AND f."thingId" = p.id || '.' || c.round)
+        OR p.state = 'sent_back' AND EXISTS (SELECT 1 FROM "Appeal" a WHERE a."subjectKind" = 'fan_clip' AND a."decidedAt" IS NULL AND a."subjectId" = p.id || '.' || c.round)) AS reported,
       -- One about any stream of theirs hides them all.
       ${openHarmOn(Prisma.sql`CASE WHEN p.kind = 'stream'
           THEN ARRAY(SELECT o.id FROM "CreatorPost" o WHERE o."creatorUserId" = p."creatorUserId" AND o.kind = 'stream') ELSE ARRAY[p.id] END`)} AS harm
@@ -207,6 +209,8 @@ export const dropOwn = (userId: string, postId: string, lock: LockPost, now: Dat
   }
   await tx.creatorPost.update({ where: { id: postId }, data: { state: "deleted" } });
   await tx.fanClip.update({ where: { postId }, data: { says: null } });
+  if (own.state === "waiting") await tx.aiFlag.updateMany({ where: { kind: "fan_clip", thingId: clipIdOf(postId, own.round), decidedAt: null },
+    data: { decision: "gone", decidedAt: now } });
   await tx.creatorReport.updateMany({ where: open, data: { closedAt: now, closedAs: "gone" } });
   // Once anything of it was sent, a look or a lock can still be open, also of a clip that another took the place of. The sweep knows when none is.
   return own.state === "draft" ? "all" : "but_look";
@@ -249,10 +253,10 @@ export async function addToDay(postId: string, what: "watched" | "played", now: 
 export async function postForCase(tx: Tx, id: string, hold = true) {
   if (hold) await tx.$queryRaw`SELECT id FROM "CreatorPost" WHERE id = ${id} FOR NO KEY UPDATE`;
   return tx.creatorPost.findUnique({ where: { id }, select: {
-    id: true, state: true, kind: true, creatorUserId: true, why: true, shownAt: true, sentAt: true, lockedAt: true,
+    id: true, state: true, kind: true, gameId: true, creatorUserId: true, why: true, shownAt: true, sentAt: true, lockedAt: true, downAt: true, downById: true,
     game: { select: { name: true, makerUserId: true } }, deletedWhileLocked: { select: { at: true } },
     reports: { where: { closedAt: null }, select: { userId: true, reason: true } },
-    clip: { select: { type: true, round: true, encodedAt: true } },
+    clip: { select: { type: true, round: true, encodedAt: true, sizes: true, says: true } },
     stream: { select: { place: true, startedAt: true, seenAt: true, endedAt: true, channel: { select: { name: true, placeUserId: true } } } },
   } });
 }
@@ -265,6 +269,8 @@ export async function toLock(tx: Tx, post: HeldPost, now: Date) {
   await tx.creatorPost.update({ where: { id: postId }, data: { state: "locked", lockedAt: now } });
   if (post.kind === "clip") {
     await tx.fanClip.update({ where: { postId }, data: { encodedAt: null } });
+    if (post.clip) await tx.aiFlag.updateMany({ where: { kind: "fan_clip", thingId: clipIdOf(postId, post.clip.round), decidedAt: null },
+      data: { decision: "locked", decidedAt: now } });
   } else {
     await tx.liveStream.updateMany({ where: { postId, endedAt: null }, data: { endedAt: now } });
     if (!await tx.streamsStopped.count({ where: { postId, endedAt: null } }))

@@ -202,7 +202,7 @@ describe("a staff press", () => {
       const event = { params, url: new URL(origin), locals: { root, viewer: { userId: "jobchecker" }, staff: { userId: "jobchecker", job: "checker", ticks: [], solo: true } } };
       return (await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => Response.json(await load(event)) })).json();
     };
-    const address = { games: "games/[slug]", reports: "reports/[slug]", page: "reports/page/[handle]", posts: "reports/post/[kind=post]/[id=id]", help: "reports/help/[id=id]", listings: "store/[listing=id]" };
+    const address = { creators: "reports/clip/[post=id]", games: "games/[slug]", reports: "reports/[slug]", page: "reports/page/[handle]", posts: "reports/post/[kind=post]/[id=id]", help: "reports/help/[id=id]", listings: "store/[listing=id]" };
     for (const { drive, whose } of [...cases, ...drives.filter(({ own }) => own).map(drive => ({ drive, whose: "nobody" }))]) {
       // Held is one list, and tests/features/staff/held.pg.ts reads whose each card is. The queue has no case of its own to open.
       if (drive.room === "held" || drive.alone) continue;

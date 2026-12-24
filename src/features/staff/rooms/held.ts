@@ -2,6 +2,7 @@ import { systemClock } from "../../../lib/clock.ts";
 import type { FileStore } from "../../../lib/files/store.ts";
 import { pickMakerWords } from "../../../lib/words/maker/index.ts";
 import { empty, respond } from "../../actions/actions.ts";
+import { answerHeldClip, heldClips, PERSON_WHY } from "../../creators/creators.ts";
 import { GameError } from "../../games/games.ts";
 import { mayLockPosts } from "../../looks/looks.ts";
 import { lockHeld, REFUSAL_REASONS, refuseHeld, showHeld } from "../../profiles/profiles.ts";
@@ -56,6 +57,8 @@ export async function heldQueue(access: Access, { searchParams }: URL): Promise<
   // Every row here still waits, so none is a picture somebody locked.
   const found = new Map((await findingsOf(rows.flatMap(({ kind, aiCallId }) => kind !== "link" && aiCallId ? aiCallId : []))).map(said => [said.callId, viewOf(said)]));
   return {
+    clips: withCards && (show === "everything" || show === "posts")
+      ? (await heldClips()).flatMap(({ creator, id, game, name, caption, video }) => creator === userId ? [] : [{ id, game, name, caption, video }]) : [],
     // Someone who may need help is there whatever is picked.
     care: withCards ? await careQueue(access) : { steps: [], cards: [], more: false },
     posts: withCards && (show === "everything" || show === "posts") ? await hiddenQueue(access) : [], flagged: withCards ? await flaggedQueue(access, show) : { posts: [], labels: [], floods: [], more: false },
@@ -89,9 +92,17 @@ async function decidePost(access: Access, id: string, call: LabelCall, files: Fi
   return empty(typeof result === "string" ? STATUS[result] : STATUS.done);
 }
 
-/** One decision on one thing, or its lock. The change, its line and its notice are one transaction, in `profiles`. */
-export const decideHeld: PressRun = async (access, { do: action, reason: said }, { params, locals }) => {
+/** One decision on one thing, or its lock. The owning feature commits the change, its record and its notice together. */
+export const decideHeld: PressRun = async (access, { do: action, reason: said, state, ...extra }, { params, locals }) => {
   const { userId } = access, id = params.id ?? "", { files } = locals.root;
+  if (action === "show-clip" || action === "send-back") {
+    if (Object.keys(extra).length || action === "show-clip" && said !== undefined && said !== "") return empty(400);
+    const why = action === "send-back" ? PERSON_WHY.find(one => one === said) : null;
+    if (state !== "waiting" || why === undefined) return empty(400);
+    const limit = await heldRows().limit(userId);
+    if (!limit.allowed) return respond({ limited: limit.retryAfterSeconds });
+    return empty(STATUS[await answerHeldClip(id, { by: pressOf(access), why }, new Date(systemClock.epochMs()))]);
+  }
   if (action === "care-write" || action === "care-leave" || action === "care-details") return decideCare(access, id, action);
   if (action === "keep-hidden" || action === "put-back" || action === "leave-up") return decidePost(access, id, { do: action }, files);
   if (action === "take-down") {

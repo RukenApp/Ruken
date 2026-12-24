@@ -2,6 +2,7 @@ import type { RequestEvent } from "@sveltejs/kit";
 import { systemClock } from "../../../lib/clock.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { APPEAL_KINDS, APPEAL_LONGEST, appealLimit, APPEALS_BY_ID, empty, fieldsOf, LOOK_KINDS, noStore, type LookKind } from "../../actions/actions.ts";
+import { gate } from "../../creators/creators.ts";
 import { GameError } from "../../games/games.ts";
 import { mayLockPosts } from "../../looks/looks.ts";
 import { namesOf } from "../../record/record.ts";
@@ -25,6 +26,8 @@ function asking({ viewer, held, root }: App.Locals, { kind: named, id }: { kind?
   const userId = (held ?? viewer)?.userId, kind = APPEAL_KINDS.find(one => one === named);
   if (!userId || !kind || !!held !== (kind === "hold") || kind === "message" && !mayLockPosts(root.looks)) return null;
   if (!APPEALS_BY_ID.includes(kind)) return id == null ? { userId, kind, thing: null } : null;
+  if (kind === "fan_clip" && typeof id === "string" && /^[\w-]{1,64}\.[1-9]\d{0,8}$/.test(id))
+    return gate(root, "peopleLook") && gate(root, "uploads") ? { userId, kind, thing: id } : null;
   return typeof id === "string" && /^[\w-]{1,64}$/.test(id) ? { userId, kind, thing: id } : null;
 }
 
@@ -76,7 +79,7 @@ export async function lookAgainRoom(access: Access): Promise<LookView> {
   const name = await namesOf(asks.flatMap(({ userId, decision }) => [userId, ...decision.first]));
   const rows = await Promise.all(asks.map(async ({ id, kind, userId, words: says, askedAt, decision }): Promise<LookRow[]> => {
     const seat = await lookSeat(access.staff, decision);
-    return seat ? [{ id, kind, who: { id: userId, name: name(userId) }, handle: decision.handle ?? null, says, at: askedAt.toISOString(),
+    return seat ? [{ id, kind, who: { id: userId, name: name(userId) }, handle: decision.handle ?? null, ...kind === "fan_clip" && (decision.sentBack ? { sentBack: decision.sentBack } : { clip: decision.subject.subjectId }), says, at: askedAt.toISOString(),
       reason: decision.reason, note: decision.note, shown: decision.shown, wasOff: decision.wasOff, strike: decision.strike, first: { names: decision.first.map(name), at: decision.at.toISOString() }, seat }] : [];
   }));
   return { now: systemClock.epochMs(), rows: rows.flat() };
@@ -87,7 +90,8 @@ export const answerLook: PressRun = async (access, fields, { params, locals }) =
   if (!kindsFor(access).length) return empty(404);
   const { do: act } = fields, why = typed(fields.why, LOOK_WHY_LONGEST);
   if (act !== "change" && act !== "keep" || !why || Object.keys(fields).length !== 2) return empty(400);
-  if (!(await takeSecondLook(access.userId)).allowed) throw new GameError(words.limited, 429);
+  const limit = await takeSecondLook(access.userId);
+  if (!limit.allowed) return new Response(null, { status: 429, headers: { ...noStore, "retry-after": String(limit.retryAfterSeconds) } });
   const no = await answerAppeal(params.id ?? "", { staff: access.staff, press: pressOf(access) }, { change: act === "change", why, phoneKey: locals.root.bans.phoneKey });
   if (no === "missing") return empty(404);
   if (no) throw new GameError(words.changed, 409);

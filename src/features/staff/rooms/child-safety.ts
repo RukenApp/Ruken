@@ -130,20 +130,25 @@ export const answerCase: PressRun = async (access, { do: action, number, gone, .
   // Only what opens is written down as shown: nobody may say "not harm" about what they couldn't see.
   const file = await lockedFile(files, places);
   if (!file) return empty(STATUS.no_file);
-  // A .webm or .mov upload may have only its largest MP4 left when it was locked.
-  let type = servedTypeFor(file.key).contentType;
-  if (about === "fan_clip" && /\.(mov|webm)$/.test(file.key)) {
-    const header = await files.get(file.key, { offset: 0, length: 12 });
-    if (header) {
-      const brand = new TextDecoder().decode(await new Response(header.body).arrayBuffer()).slice(4, 12);
-      if (brand.startsWith("ftyp") && brand !== "ftypqt  ") type = "video/mp4";
+  try {
+    // A .webm or .mov upload may have only its largest MP4 left when it was locked.
+    let type = servedTypeFor(file.key).contentType;
+    if (about === "fan_clip" && /\.(mov|webm)$/.test(file.key)) {
+      const header = await files.get(file.key, { offset: 0, length: 12 });
+      if (header) {
+        const brand = new TextDecoder().decode(await new Response(header.body).arrayBuffer()).slice(4, 12);
+        if (brand.startsWith("ftyp") && brand !== "ftypqt  ") type = "video/mp4";
+      }
     }
+    const shown = await cases.show(id, by);
+    if (shown !== "done") {
+      await file.body.cancel().catch(() => {});
+      return empty(STATUS[shown]);
+    }
+    // `staffPress` makes every answer `private, no-store`.
+    return new Response(file.body, { headers: { "content-type": type, "x-content-type-options": "nosniff" } });
+  } catch (error) {
+    await file.body.cancel().catch(() => {});
+    throw error;
   }
-  const shown = await cases.show(id, by);
-  if (shown !== "done") {
-    void file.body.cancel().catch(() => {});
-    return empty(STATUS[shown]);
-  }
-  // `staffPress` makes every answer `private, no-store`.
-  return new Response(file.body, { headers: { "content-type": type, "x-content-type-options": "nosniff" } });
 };

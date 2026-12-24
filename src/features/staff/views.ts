@@ -66,7 +66,16 @@ export type ReportRow = Waiting & {
   seen?: Seen;
 };
 /** `stores` are the games whose store is off, for whoever may turn it on again: each opens with no report left too. */
-export interface ReportQueue { now: number; rows: ReportRow[]; stores: { slug: string; name: string; by: string | null; at: string }[] }
+export interface ReportQueue {
+  creators?: { id: string; kind: "clip" | "stream"; game: string; since: Date; count: number; harm: boolean }[];
+  now: number; rows: ReportRow[]; stores: { slug: string; name: string; by: string | null; at: string }[] }
+/** Only the case and aggregate counts reach the screen. Reporters stay private. */
+export interface ReportedCreator {
+  id: string; kind: "clip" | "stream"; state: string; name: string; game: string; watched: number;
+  video: string | null; caption: string | null; round: number | null; place: "twitch" | "kick" | null; channel: string | null;
+  open: boolean; appealed: boolean; stopped: boolean; hiding: boolean; prior: number; today: number; accounts: number; same: number;
+  own: Own; account: Account; mayLock: boolean; ai: string | null; reports: { reason: string; note: string | null }[];
+}
 /** A reported page as a visitor sees it. `takenDown`: Ruken did it, and not its owner. `pictures`: what this person may lock on it. */
 export interface ReportedPage {
   handle: string; name: string; oneLine: string; photo: string | null; banner: string | null; links: { title: string; url: string }[];

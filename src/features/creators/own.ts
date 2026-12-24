@@ -5,7 +5,7 @@ import { fileAddress } from "./files.ts";
 import { gate, SINCE } from "./gates.ts";
 import type { CreatorStudio, CreatorTile, Hidden, OwnClip, OwnClipPage, OwnState, PostCard, SeenPost } from "./ports.ts";
 import { postForAddress, postsOfPerson } from "./posts.ts";
-import type { Person } from "./states.ts";
+import { clipIdOf, type Person } from "./states.ts";
 import { channelsOf, clipsLeft, countClips, countWaiting, ownFacts, type OwnFacts } from "./store/own.ts";
 
 // The Creator studio: what somebody posted themselves, and what they hear of it (sections 2 and 3.2 of the Slice 10a spec). Unit B5.
@@ -71,7 +71,9 @@ export async function ownClipPage(root: Root, viewer: Asking, postId: string, co
   // Big enough for a part of a screen, and small enough for a phone's data.
   const sizes = about.sizes.toSorted((a, b) => a - b), size = sizes.filter(one => one <= 720).at(-1) ?? sizes[0];
   return {
-    ...clip, says: checking ? null : about.says, wide: !checking && about.wide, maker: checking ? null : facts.maker,
+    ...clip,
+    ...(clip.state === "sent-back" && facts.encoded && seen.round && gate(root, "peopleLook", undefined, SINCE, clock) && { appealClip: clipIdOf(postId, seen.round) }),
+    says: checking ? null : about.says, wide: !checking && about.wide, maker: checking ? null : facts.maker,
     ...(clip.state === "draft" && seen.round !== null && { uploaded: true as const }),
     // A game that doesn't show the clip has no page for its creator either, or none that this may tell of.
     opens: !checking && (seen.hidden === null || seen.hidden === "sizes"),

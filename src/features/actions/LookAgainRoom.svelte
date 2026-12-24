@@ -3,10 +3,10 @@
 <script lang="ts">
   import type { AppealKind } from "./appeals.ts";
 
-  let { kind, id }: { kind: AppealKind; id?: string } = $props();
+  let { kind, id, label, sample }: { kind: AppealKind; id?: string; label?: string; sample?: string } = $props();
 </script>
 
-<div>{#await import("./LookAgain.svelte") then { default: LookAgain }}<LookAgain {kind} {id} />{/await}</div>
+<div>{#await import("./LookAgain.svelte") then { default: LookAgain }}<LookAgain {kind} {id} {label} known={sample ? "open" : undefined} sample={sample ? { open: true, typed: sample } : undefined} />{/await}</div>
 
 <style>
   div { min-height: var(--target-small); }

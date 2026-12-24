@@ -14,6 +14,7 @@
   import { localeOf } from "../../../lib/words/format.ts";
   import { pickTalkWords } from "../../../lib/words/talks/index.ts";
   import type { OwnClipPage } from "../../creators/creators.browser.ts";
+  import { LookAgainRoom } from "../../actions/actions.browser.ts";
   import { shareVia } from "../../feed/feed.browser.ts";
   import { brokeBy, hiddenLine, PILL, reasonOf, takeBack } from "./lines.ts";
   import "../studio.css";
@@ -21,7 +22,7 @@
   let { clip, asOf, origin, onleave, sample }: {
     clip: OwnClipPage; /** When the page was read. */ asOf: number; /** Where Ruken is, as a link starts. */ origin: string;
     /** The clip isn't there any more, and whether they just deleted it. */ onleave: (deleted: boolean) => void;
-    /** For the catalogue. */ sample?: { failed?: boolean; sharing?: boolean };
+    /** For the catalogue. */ sample?: { failed?: boolean; sharing?: boolean; appeal?: string };
   } = $props();
   const { locale } = getWords(), words = pickCreatorsWords(locale), { clip: w } = words, { ago } = pickTalkWords(locale), counts = new Intl.NumberFormat(localeOf({ language: locale, country: "US" }));
   let playing = $state(false), busy = $state(false), failed = $state(untrack(() => !!sample?.failed)), sharing = $state(untrack(() => !!sample?.sharing)), frame = $state<HTMLElement>();
@@ -73,6 +74,10 @@
       {:else if clip.state === "sent-back" || clip.state === "asked-again" || clip.state === "taken-down"}
         {@const { what, fix } = reasonOf(clip, words)}
         <div class="panel group"><h2>{clip.state === "taken-down" ? w.takenDown : w.sentBack}</h2><p>{sentBack ? `${what} ${fix}` : what}</p></div>
+        {#if sentBack && clip.appealClip}
+          {#key clip.appealClip}<LookAgainRoom kind="fan_clip" id={clip.appealClip} label={w.askAgain} sample={sample?.appeal} />{/key}
+        {/if}
+        {#if clip.state === "taken-down"}<LookAgainRoom kind="fan_clip" id={clip.id} />{/if}
         {#if clip.state === "asked-again"}<p class="hint">{w.tell}</p>{/if}
       {:else if clip.state === "shown"}
         <ul>
