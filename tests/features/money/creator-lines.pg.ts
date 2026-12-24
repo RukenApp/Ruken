@@ -4,6 +4,7 @@ import { addMonths, toMonth, type Month } from "../../../src/features/money/cale
 import { sendNext } from "../../../src/features/money/payday.ts";
 import { askPool } from "../../../src/features/money/store/creator-pool.ts";
 import { postDisputes } from "../../../src/features/money/store/disputes.ts";
+import { gameMonth, gameShares, holdMoney, studioMonth } from "../../../src/features/money/store/holds.ts";
 import { postPayments, postRefunds } from "../../../src/features/money/store/incoming.ts";
 import { inLedger, openMonth, postEntry, type LedgerLine, type LedgerTx } from "../../../src/features/money/store/ledger.ts";
 import { approvePayday, buildPayday, listOf, payeesOf, whoIsPaid } from "../../../src/features/money/store/payday.ts";
@@ -82,6 +83,22 @@ async function turn(state: "lost" | "won", month = APRIL, extra = false) {
   }] }, at(month))));
   expect(answer.posted).toBe(1);
 }
+
+it("a studio hold can take only the game's share less what its final gave creators, even after a change of deal", async () => {
+  await earned();
+  await asRequest(db, () => askPool(maker, { percent: 0, clips: 70 }, clockAt(12)));
+  expect(await asRequest(db, () => gameShares(MARCH, { studio: maker, most: 1 }))).toMatchObject([{ cents: 282 }]);
+  await ledger(async tx => {
+    const share = await gameMonth(tx, maker, MARCH, game);
+    expect(share).toMatchObject({ cents: 282n, left: 282n });
+    expect(await share?.accounts()).toMatchObject([{ userId: player }]);
+    const taken = await holdMoney(tx, { studio: maker, month: MARCH, game, people: [player], says: "plays", owed: 920 }, "staff", at(APRIL));
+    expect(taken).toMatchObject({ cents: 282 });
+    expect((await gameMonth(tx, maker, MARCH, game))?.left).toBe(0n);
+    expect((await studioMonth(tx, maker, MARCH))?.owed).toBe(638);
+  });
+  expect(await owed(creator)).toBe(188);
+});
 
 it("writes one difference at each final through four turns, and no line while the month is open", async () => {
   await earned();

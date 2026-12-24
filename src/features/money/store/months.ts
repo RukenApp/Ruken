@@ -280,7 +280,8 @@ export const youngShares = (month: Month) => prisma().$queryRaw<{ gameId: string
       AND ${covered(month, Prisma.sql`m."laterUntil" IS NULL`)} AND NOT ${covered(month, Prisma.sql`m."laterUntil" IS NOT NULL`)}
     GROUP BY d."gameId") y ON y."gameId" = p."gameId"
   WHERE p."period" = ${month} AND p."kind" = 'play' AND p."amountCents" > 0 AND 2 * y."young" > p."seconds"
-    AND NOT EXISTS (SELECT 1 FROM "MoneyHold" h WHERE h."studioUserId" = p."makerUserId" AND h."period" = p."period" AND (h."gameId" IS NULL OR h."gameId" = p."gameId"))
+    AND NOT EXISTS (SELECT 1 FROM "MoneyHold" h WHERE h."studioUserId" = p."makerUserId" AND h."period" = p."period" AND (h."gameId" IS NULL OR h."gameId" = p."gameId")
+      AND NOT EXISTS (SELECT FROM "CreatorHold" c WHERE c."holdId" = h.id))
   ORDER BY p."amountCents" DESC, p."gameId"`);
 
 interface Reached {
