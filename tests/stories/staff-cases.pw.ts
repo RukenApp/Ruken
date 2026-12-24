@@ -123,7 +123,9 @@ for (const [name, said] of [["CaseScreen AI resting", "Ruken AI is resting, so t
 test("no screen counts reports there are none of", async ({ page }) => {
   await open(page, "ReportCase nothing left");
   await expect(page.locator("main")).not.toContainText("0 reports");
-  await expect(page.getByRole("heading", { name: "Your call" })).toBeVisible();
+  // Its store can still be turned off here, but there is nothing to decide.
+  await expect(page.locator("main")).toContainText("No reports.");
+  await expect(page.getByRole("heading", { name: "Your call" })).toHaveCount(0);
   await open(page, "HelpCase ready", PHONE, "GetHelp");
   await expect(page.locator("main")).toContainText("1 report");
   await expect(page.locator("main")).not.toContainText("0 reports");

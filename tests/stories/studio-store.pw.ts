@@ -2,6 +2,7 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { LAYOUTS } from "../support/phone.ts";
+import { waitForState } from "../support/wait.ts";
 import { checkAxe } from "../journeys/inbox/check-page.ts";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
 
@@ -168,8 +169,12 @@ test("finishing later keeps a season pass whose day isn't picked yet", async ({ 
 });
 
 test("once a picture is saved or removed there is nothing to cancel, so the button says Back", async ({ page }) => {
-  await page.route("**/api/make/moss-runner/extras/**", route => route.fulfill({ json: { id: "island", state: "in_store",
-    change: { state: "draft", picture: route.request().method() === "PUT" ? "/media/pictures/moss/1.png" : null } } }));
+  const uploaded = Promise.withResolvers<void>();
+  await page.route("**/api/make/moss-runner/extras/**", async route => {
+    const put = route.request().method() === "PUT";
+    if (put) await uploaded.promise;
+    await route.fulfill({ json: { id: "island", state: "in_store", change: { state: "draft", picture: put ? "/media/pictures/moss/1.png" : null } } });
+  });
   const leave = page.locator(".foot .button").first(), heading = page.getByRole("heading", { level: 1 });
   await open(page, "question what players get, changing it");
   await expect(leave).toHaveText("Cancel");
@@ -181,6 +186,10 @@ test("once a picture is saved or removed there is nothing to cancel, so the butt
   await open(page, "question what players get, changing it");
   await page.getByRole("button", { name: "Change the picture" }).focus();
   await page.locator("input[type=file]").setInputFiles({ name: "moss.png", mimeType: "image/png", buffer: Buffer.from("moss") });
+  // A browser takes the focus from what is shut away only when it next draws, so an answer before that would lose none.
+  await waitForState(page.locator("[data-extra-question]"), "saving");
+  await page.evaluate(() => new Promise<void>(done => { requestAnimationFrame(() => requestAnimationFrame(() => done())); }));
+  uploaded.resolve();
   await expect(leave).toHaveText("Back");
   // The button is still there, but it was shut away while the picture was on its way.
   await expect(heading).toBeFocused();
