@@ -617,13 +617,13 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 
 ### K1. Making extras in the terminal and the API
 
-- No journey changes: Studio's room comes with K2. A maker lists, adds, changes, takes out, puts back and deletes extras with `npx ruken extras`, its AI tools and the API. Nothing is sent for a check yet: `tests/api/v1-cli.pg.ts` and `tests/packages/ruken-parity.test.ts`.
+- No journey changes: Studio's room comes with K2. A maker lists, adds, changes, takes out, puts back and deletes extras, and sends them for a check, with `npx ruken extras`, its AI tools and the API: `tests/api/v1-cli.pg.ts` and `tests/packages/ruken-parity.test.ts`.
 - Only for their own game, 20 at most, one code each also when two are added at once, and a change stays beside what players see: `tests/features/store/making.pg.ts`.
 - Every picture is cleaned. One that waits is for its maker and staff only, and an accepted one is for all. The same file.
 
 ### L1. Making achievements in the terminal and the API
 
-- No journey changes: Studio's room comes with L2. A maker lists, adds, changes, retires and deletes achievements with `npx ruken achievements`, its AI tools and the API. Retiring asks for its code first, and nothing is sent for a check yet: `tests/api/v1-cli.pg.ts` and `tests/packages/ruken-parity.test.ts`.
+- No journey changes: Studio's room comes with L2. A maker lists, adds, changes, retires and deletes achievements, and sends them for a check, with `npx ruken achievements`, its AI tools and the API. Retiring asks for its code first. In production none is sent until Privacy covers what players earn, and Ruken says so: `tests/api/v1-cli.pg.ts` and `tests/packages/ruken-parity.test.ts`.
 - Only for their own game, 100 at most besides retired ones, one code each among new, live and retired ones, and a change stays beside what players see. Whoever earned a retired one keeps it, and nobody new can earn it: `tests/features/kit/making.pg.ts`.
 
 ### M1a. The answer about an extra or an achievement

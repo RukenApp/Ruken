@@ -125,13 +125,13 @@ it("puts out a new achievement and changes one that is out, and whoever earned i
   expect(await db.gameAchievement.findMany({ where: { gameId, code } })).toMatchObject([{ id, title: "Dry socks", description: "Jump over a tree.", hidden: true, position: last.position + 1 }]);
   expect(await db.playerAchievement.count({ where: { achievementId: id } })).toBe(1);
   expect(await db.achievementDraft.count({ where: { id: { in: [id, change.id] } } })).toBe(0);
-  expect((await makingAchievements(await own(), clock).list()).find(row => row.id === id)).toMatchObject({ state: "live", change: null });
+  expect((await makingAchievements(await own(), { clock }).list()).find(row => row.id === id)).toMatchObject({ state: "live", change: null });
   expect(await lines(change.id)).toMatchObject([{ action: "listing.accept", subjectKind: "achievement" }]);
 }));
 
 it("keeps one that is accepted while its maker reads their list in it, once", () => inside(async () => {
   type Tx = Parameters<typeof acceptExtra>[0];
-  const owner = await own(), extras = makingExtras(files, owner, clock), awards = makingAchievements(owner, clock), { id } = await extra(), { id: awardId } = await award();
+  const owner = await own(), extras = makingExtras(files, owner, clock), awards = makingAchievements(owner, { clock }), { id } = await extra(), { id: awardId } = await award();
   const cases: [string, string, () => Promise<{ id: string }[]>, (tx: Tx) => Promise<unknown>][] = [
     ["ExtraDraft", id, extras.list, tx => acceptExtra(tx, id, at)], ["AchievementDraft", awardId, awards.list, tx => acceptAchievement(tx, awardId)]];
   for (const [table, draft, list, accept] of cases) {
@@ -154,7 +154,7 @@ it("sends one back with its reasons and staff's line, and takes the next version
     expect(await decide(id, no(["rude", "something_else"], "  Call it something kind. "))).toEqual({ says: "Sent back. We told the maker." });
     expect(await state()).toBe("sent_back");
     expect(await lines(id)).toMatchObject([{ action: "listing.send_back", subjectKind: kind, why: null, detail: { rude: true, something_else: true } }]);
-    await inside(async () => { await (kind === "extra" ? makingExtras(files, await own(), clock) : makingAchievements(await own(), clock)).send({ id }); });
+    await inside(async () => { await (kind === "extra" ? makingExtras(files, await own(), clock) : makingAchievements(await own(), { open: true, clock })).send({ id }); });
     await decide(id, yes(2));
     expect(await state()).toBeUndefined();
     expect(await answers(id)).toMatchObject([{ kind, version: 1, decision: "sent_back", reasons: ["rude", "something_else"], note: "Call it something kind." }, { version: 2, decision: "accepted" }]);
@@ -180,7 +180,7 @@ it("tells its maker in their Studio inbox, once for each answer, with why it cam
   expect((await news("Cloud hats")).sort((a, b) => +a.accepted - +b.accepted)).toEqual([back, { ...back, accepted: true, why: null }] as never);
   expect(await studioInboxCount(maker, clock)).toBe(before + 3);
   // One its maker deletes has only its code left.
-  await makingAchievements(await own(), clock).remove({ id: cloud.id });
+  await makingAchievements(await own(), { clock }).remove({ id: cloud.id });
   expect(await news("High cloud", cloud.code)).toMatchObject([{ name: cloud.code }]);
 
   expect((await forMaker(maker, { clock, show: "needs" })).notices).toEqual([]);

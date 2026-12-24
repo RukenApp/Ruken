@@ -32,7 +32,7 @@
   },
   {
     "id": "achievements-send",
-    "browser": "Send a new achievement, or the change to one that is out, for a check by a person at Ruken. It needs how to earn it, and its game sent first. Changing it while it waits takes it back",
+    "browser": "Send a new achievement, or the change to one that is out, for a check by a person at Ruken. It needs how to earn it, and its game sent first. Changing it while it waits takes it back. If Ruken doesn't take achievements yet, it says so and nothing changes",
     "command": "achievements send",
     "mcp": "send_achievement",
     "endpoint": "POST /api/v1/games/<game>/achievements/<code>/state",
