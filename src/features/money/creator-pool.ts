@@ -80,3 +80,24 @@ export interface PoolAskPage {
   again: Day | null;
   shares: { name: string | null; percent: number }[];
 }
+
+/** Only these fields may reach the page. A missing side is withheld even when it has ten, to protect the other side. */
+export interface PoolGame {
+  game: string;
+  month: Month;
+  cents: number;
+  players?: number;
+  clips?: number | "few";
+  streams?: number | "few";
+  creators: { name: string | null; players: number | "few"; cents?: number }[];
+}
+export interface PoolPage extends StudioPool {
+  shared: boolean;
+  games: PoolGame[];
+}
+export interface PoolsOnMoney {
+  asks: { id: string; asker: string | null; answer: "yes" | "no" | null }[];
+  own: (Pick<StudioPool, "now" | "next" | "from" | "ended"> & {
+    games: (Omit<PoolGame, "creators" | "clips" | "streams"> & { creators: number })[];
+  }) | null;
+}

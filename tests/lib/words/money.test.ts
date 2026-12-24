@@ -134,6 +134,13 @@ it("leaves out what the owner cut, what isn't approved, and any amount or time w
   for (const { at, text } of makers) expect(text, at).not.toMatch(/\b(in|within) (\d|an? )/i);
 });
 
-it("names creators in one line only, which nobody meets before a studio can ask about its creator pool", () => {
-  expect([...makers, ...staff].filter(({ text }) => /\bcreators?\b/i.test(text)).map(({ at }) => at)).toEqual(["money.shares.wrong.pool"]);
+it("names creators only in the pool, its statements and questions, the split and creator holds", () => {
+  expect([...makers, ...staff].filter(({ text }) => /\bcreators?\b/i.test(text)).map(({ at }) => at)).toEqual([
+    "money.held.creator", "money.statement.lines.creators", "money.statement.lines.creators-back",
+    "money.statement.more.creators", "money.statement.more.creators-back",
+    ...["line", "change", "paid", "payout", "who", "limited", "title", "wants", "before", "stops"].map(key => "money.pool." + key),
+    "money.shares.wrong.pool", "money.split.pool", "moneydesk.hold.creators", "moneydesk.hold.source", "moneydesk.hold.creatorTwo",
+  ]);
+  expect(money.pool.paid("$1.88", 1)).toBe("$1.88 to 1 creator");
+  expect(money.pool.ended).not.toMatch(/said no|refused|rejected/i);
 });

@@ -355,7 +355,7 @@ async function ownPay(userId: string, one: PersonOwed, payouts: Awaited<ReturnTy
  * `moneyOn(root)`, whether anyone can be paid, and `open` is `sharesOpen(root)`. While nobody can be paid only the shares are read: a statement
  * or a balance that is there then is V1's, and says nothing about anyone's pay.
  */
-export async function moneyPage(userId: string, { on, open: mayAsk }: { on: boolean; open: boolean }, clock: Clock = systemClock): Promise<MoneyPage | null> {
+export async function moneyPage(userId: string, { on, open: mayAsk, invited = false }: { on: boolean; open: boolean; invited?: boolean }, clock: Clock = systemClock): Promise<MoneyPage | null> {
   const db = prisma(), now = clock.epochMs(), month = monthOf(now), pays = paidNext(now), year = month.slice(0, 5);
   const { asks, studios: shared, whose } = await sharesOnMoney(userId, mayAsk, clock), sharesOf = new Map(whose.map(({ id, ids }, at) => [id, { ids, shares: shared[at]! }]));
   const rows = !on ? [] : await db.statement.findMany({ where: { id: { in: (await statementsFor(userId)).map(({ id }) => id) } }, orderBy: { period: "desc" }, select: { id: true, makerUserId: true, document: true, totalsHash: true } });
@@ -363,7 +363,9 @@ export async function moneyPage(userId: string, { on, open: mayAsk }: { on: bool
   const changed: Changed = new Map(), written = Map.groupBy(readEach(rows, changed), ({ makerUserId }) => makerUserId);
   const makers = [...new Set([...sharesOf.keys(), ...on ? await sharedBefore(userId, clock) : [], ...rows.map(({ makerUserId }) => makerUserId)])].sort((a, b) => Number(b === userId) - Number(a === userId));
   const page = { asks, studios: [], pay: null, under18: false, leastCents: Number(rulesFor(month).leastCents), paused: false, late: null, missing: [...changed.keys()] };
-  if (!makers.length) return asks.length ? page : null;
+  if (!makers.length) return asks.length || invited ? page : null;
+  // Someone only in next month's shares can answer the question today, before they have any money to read.
+  if (invited && !rows.length && makers.every(id => id !== userId && !sharesOf.get(id)?.shares.people.some(person => person.you && person.percent))) return page;
 
   const splits = await splitsOf(makers), open = await soFarOf(makers, userId, splits, clock), payouts = on ? await payoutsOf(userId) : [];
   const inYear = await db.statement.groupBy({ by: ["makerUserId"], where: { makerUserId: { in: makers }, period: { startsWith: year } }, _count: { _all: true } });
@@ -405,7 +407,7 @@ export async function linesOf(statements: readonly StatementDocument[]): Promise
 }
 
 /** One statement, for its maker and everyone it shared something out to. Null for anyone else, as if there were none. */
-export async function statementPage(id: string, userId: string, clock: Clock = systemClock): Promise<StatementPage | null> {
+export async function statementPage(id: string, userId: string, clock: Clock = systemClock, showPool = false): Promise<StatementPage | null> {
   const db = prisma(), pays = paidNext(clock.epochMs());
   const row = await db.statement.findFirst({ where: { id, ...readableBy(userId) }, select: { id: true, document: true, totalsHash: true, ledgerPeriod: { select: { finalAt: true } }, questions: askedBy(userId) } });
   if (!row) return null;
@@ -418,10 +420,11 @@ export async function statementPage(id: string, userId: string, clock: Clock = s
   const held = await heldFor(userId), me = payees.get(userId)!, own = await ownPay(userId, me, [], held, await paydayNow(clock), clock), mine = people.find(person => person.userId === userId)?.cents ?? 0;
   const { paid, ...gone } = partsOf(mine, held, sentTo(userId), makerUserId, month), coming = mine > gone.waits + gone.fake && !paid ? own.coming : null;
   const finalOn = finalAt && chicagoDayOf(finalAt.getTime());
+  const visible = (key: string) => showPool || key !== "creators" && key !== "creators-back";
   return {
     id, month, studio: names.get(makerUserId) ?? null, finalOn, paid: paid?.paidAt ? chicagoDayOf(paid.paidAt.getTime()) : null, coming,
-    lines: (await linesOf([written]))[0]!, cents, fake: gone.fake,
-    mayAsk: stillAsks(finalAt, clock), questions: row.questions.map(asRead),
+    lines: (await linesOf([written]))[0]!.filter(line => visible(line.key)), cents, fake: gone.fake,
+    mayAsk: stillAsks(finalAt, clock), questions: row.questions.map(asRead).filter(question => visible(question.line)),
     people: await Promise.all(people.map((person, at) => ({ ...person, key: personKey(at) })).sort(bySize).map(async ({ key, userId: one, percent, cents }) => {
       const you = one === userId, open = (you ? mine > gone.fake : cents > 0) && !(you ? paid : paidWithin(sentTo(one), month)), waits = open && (you || shares && names.get(one)) ? waitsOf(payees.get(one), pays) : null;
       return { key, name: names.get(one) ?? null, you, percent, cents, way: !you ? null : paid ? await wayEnd(paid.wayId) : coming ? own.way : null, mine: !you ? null : waits ? "waits" : gone.waits ? "part" : null, waits: you ? null : waits };

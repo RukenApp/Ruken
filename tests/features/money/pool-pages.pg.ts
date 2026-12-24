@@ -1,13 +1,26 @@
 import { afterAll, beforeAll, expect, it } from "bun:test";
-import { monthOf } from "../../../src/features/money/calendar.ts";
+import { addMonths, monthOf } from "../../../src/features/money/calendar.ts";
+import type { PoolPage, PoolsOnMoney } from "../../../src/features/money/creator-pool.ts";
+import { askPool, poolFor } from "../../../src/features/money/store/creator-pool.ts";
+import { postPayments } from "../../../src/features/money/store/incoming.ts";
+import { statementPage } from "../../../src/features/money/store/statements.ts";
 import { splitStarts } from "../../../src/features/money/split.ts";
 import { askForShares } from "../../../src/features/money/store/shares.ts";
 import { POST } from "../../../src/routes/api/money/creators/+server.ts";
 import { PUT } from "../../../src/routes/api/money/creators/[ask=id]/+server.ts";
 import { load as question } from "../../../src/routes/studio/money/creators/[ask=id]/+page.server.ts";
 import { load as shares } from "../../../src/routes/studio/money/shares/[ask=id]/+page.server.ts";
-import { asRequest, booksIn } from "../../support/books.ts";
-import { shared } from "../../support/final-month.ts";
+import { load as money } from "../../../src/routes/studio/money/+page.server.ts";
+import { load as pool } from "../../../src/routes/studio/money/creators/+page.server.ts";
+import { load as split } from "../../../src/routes/[handle=at]/money/+page.server.ts";
+import { load as statement } from "../../../src/routes/studio/money/statements/[statement=id]/+page.server.ts";
+import { GET as file } from "../../../src/routes/studio/money/statements/[statement=id]/file/+server.ts";
+import { asRequest, booksIn, moneyDay, takingsSaying } from "../../support/books.ts";
+import { twoBack } from "../../support/closed-month.ts";
+import { goesFinal, shared } from "../../support/final-month.ts";
+import type { PrismaClient } from "../../support/generated/prisma/client.ts";
+import { liveStream, shownClip } from "../../support/posts.ts";
+import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
 let database: TestDatabase, db: TestDatabase["prisma"], books: ReturnType<typeof booksIn>;
@@ -77,3 +90,88 @@ it("checks origin and gate before validation, and admits only the drawn choices"
   for (const fields of [{ ...deal, clips: 25 }, { ...deal, percent: 7 }, { ...deal, userId: maker }]) expect((await press(maker, fields)).status).toBe(400);
   expect((await press(leo, { answer: "again" }, id)).status).toBe(400);
 });
+
+it("opens Money before the first share with only the question and shows its end only to the maker for 30 days", async () => {
+  const { maker, leo, id } = await askTwo();
+  expect(await read(money, leo)).toMatchObject({ page: { pay: null, studios: [] }, pools: { own: null, asks: [{ id }] } });
+  expect(await (await press(leo, { answer: "no" }, id)).json()).toEqual({ outcome: "open" });
+  expect(await (await press(maker, { answer: "take_back" }, id)).json()).toEqual({ outcome: "taken_back" });
+  const { endedAt } = await db.poolAsk.findUniqueOrThrow({ where: { id } });
+  const after = (days: number) => new TestClock(new Date(+endedAt! + days * 864e5).toISOString());
+  expect(await read(pool, maker)).toMatchObject({ page: { ended: true, again: expect.any(String), ask: null } });
+  expect(await asRequest(db, () => poolFor(maker, leo))).toMatchObject({ ended: false, again: null });
+  expect((await asRequest(db, () => poolFor(maker, maker, after(29))))?.ended).toBe(true);
+  expect((await asRequest(db, () => poolFor(maker, maker, after(30))))?.ended).toBe(false);
+  await expect(read(question, leo, id)).rejects.toMatchObject({ status: 404 });
+  await expect(read(pool, maker, "", true)).rejects.toMatchObject({ status: 404 });
+  await expect(read(money, maker, "", true)).rejects.toMatchObject({ status: 404 });
+});
+
+it("the public page shows the running percent alone, never an amount or next month's deal", async () => {
+  const maker = await books.person(), gameId = await books.game(maker);
+  await db.user.update({ where: { id: maker }, data: { adultOn: new Date("2000-01-01"), makerPage: { create: { name: "Pixel Fern", listed: true, handle: maker } } } });
+  const pull = await db.gamePull.create({ data: { gameId, id: crypto.randomUUID(), commitSha: "a".repeat(40), fileCount: 1, totalBytes: 10n, connectHosts: [], pulledAt: new Date() } });
+  await db.game.update({ where: { id: gameId }, data: { state: "live", livePullId: pull.id, ageRating: "age_12" } });
+  const page = (production = false) => asRequest(db, async () => split({ ...event(maker, "", production), params: { handle: "@" + maker },
+    parent: async () => ({ languages: ["en"] }), locals: { viewer: null, root: { auth: { production } } } } as never));
+  const before = await page() as object;
+  await asRequest(db, () => askPool(maker, deal, new TestClock(twoBack() + "-10T18:00:00Z")));
+  await press(maker, { ...deal, percent: 15 });
+  expect(await page()).toEqual({ ...before, pool: 10 });
+  await expect(page(true)).rejects.toMatchObject({ status: 404 });
+});
+
+it("withholds totals, sides and individual amounts before serialization, on the pool and Money", async () => {
+  const maker = await books.person(), month = twoBack(), paid = month + "-05T18:00:00Z";
+  const posts = db as unknown as PrismaClient;
+  // Each pair is one creator's clips and streams. Keep each game's numbers independent.
+  async function game(name: string, counts: [number, number][]) {
+    const gameId = await books.game(maker);
+    await db.game.update({ where: { id: gameId }, data: { name } });
+    for (const [clips, streams] of counts) {
+      const creator = await books.person();
+      for (const [n, create] of [[clips, shownClip], [streams, liveStream]] as const) {
+        if (!n) continue;
+        const postId = await create(posts, creator, gameId);
+        for (let i = 0; i < n; i++) {
+          const userId = await books.person();
+          await books.charge(paid, { userId });
+          await db.playerBrought.create({ data: { gameId, playerUserId: userId, postId, at: new Date(paid) } });
+          await books.played(userId, gameId, month + "-06", 900);
+        }
+      }
+    }
+  }
+  await game("Two small", [[36, 0], [0, 1], [1, 0]]);
+  await game("One small", [[15, 0], [0, 14], [9, 0]]);
+  await game("Nine clips", [[9, 10]]);
+  await game("Nine streams", [[10, 9]]);
+  await game("Ten each", [[10, 0], [0, 10]]);
+  await asRequest(db, () => askPool(maker, deal, new TestClock(addMonths(month, -1) + "-10T18:00:00Z")));
+  await asRequest(db, () => postPayments(moneyDay(takingsSaying(), new Date())));
+  await goesFinal(db, month);
+  const { page } = await read(pool, maker) as { page: PoolPage };
+  const { pools } = await read(money, maker) as { pools: PoolsOnMoney };
+  const card = (name: string) => page.games.find(row => row.game === name)!;
+  for (const [name, counts] of [["Two small", [36, "few", "few"]], ["One small", [15, 14, "few"]]] as const) {
+    const row = card(name);
+    expect(Object.keys(row).sort()).toEqual(["cents", "creators", "game", "month"]);
+    expect(row.creators.map(c => c.players)).toEqual(counts);
+    for (const person of row.creators) expect(Object.keys(person).sort()).toEqual(["name", "players"]);
+    expect(pools.own!.games.find(g => g.game === name)).toEqual({ game: name, month, cents: row.cents, creators: 3 });
+  }
+  expect(card("Nine clips")).toMatchObject({ players: 19, clips: "few" });
+  expect(card("Nine clips")).not.toHaveProperty("streams");
+  expect(card("Nine streams")).toMatchObject({ players: 19, streams: "few" });
+  expect(card("Nine streams")).not.toHaveProperty("clips");
+  expect(card("Ten each")).toMatchObject({ players: 20, clips: 10, streams: 10 });
+  for (const person of card("Ten each").creators) expect(person).toMatchObject({ players: 10, cents: expect.any(Number) });
+
+  const { id } = await db.statement.findFirstOrThrow({ where: { makerUserId: maker, period: month } });
+  const one = (production: boolean) => ({ ...event(maker, "", production), params: { statement: id }, cookies: { get: () => "en" } }) as never;
+  expect(await asRequest(db, async () => statement(one(false)))).toMatchObject({ statement: { lines: expect.arrayContaining([expect.objectContaining({ key: "creators" })]) } });
+  expect(await (await asRequest(db, async () => file(one(false)))).text()).toContain("Creator pool");
+  expect((await asRequest(db, () => statementPage(id, maker)))?.lines.some(line => line.key.startsWith("creators"))).toBe(false);
+  await expect(asRequest(db, async () => statement(one(true)))).rejects.toMatchObject({ status: 404 });
+  await expect(asRequest(db, async () => file(one(true)))).rejects.toMatchObject({ status: 404 });
+}, 60_000);
