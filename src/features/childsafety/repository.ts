@@ -29,8 +29,8 @@ const LAST_RUN = "job:child-safety", AHEAD_MS = 100n * 365n * 86400_000n;
 const open = { reportedAt: null, notHarmAt: null };
 export const isAi = (by: Decider | AiLock): by is AiLock => !("actorId" in by);
 /** What a game's file is called in its case. */
-const GAME_FILES = ["clip", "game_picture"] as const satisfies readonly SafetyKind[];
-export const isGameFile = (kind: string | null) => GAME_FILES.some(one => one === kind);
+const GAME_KINDS = ["clip", "game_picture"] as const satisfies readonly SafetyKind[];
+export const isGameFile = (kind: string | null) => GAME_KINDS.some(one => one === kind);
 const line = ({ actorId, job, doneAlone }: Press, at: Date, action: string, id: string) =>
   ({ actor: "person" as const, actorId, job, doneAlone, at, action, room: "child_safety", subjectKind: "child_safety", subjectId: id });
 
@@ -437,7 +437,7 @@ export function safetyRows(clock: Clock = systemClock, db = prisma()) {
     /** Wrong calls that aren't cleared yet and whose picture went back and is still up or waiting, for `mendReturn`. A game's file is asked for in its game then. */
     returned: () => db.$queryRaw<{ id: string; key: string }[]>`
       SELECT c.id, c.key FROM "ChildSafetyCase" c LEFT JOIN "MediaCheck" m ON m.key = c.key AND m.kind::text = c.kind AND m.state <> 'refused'
-      WHERE c."clearsAt" IS NOT NULL AND c.facts <> '{}'::jsonb AND (m.id IS NOT NULL OR c.kind = ANY(${GAME_FILES}::text[]))`,
+      WHERE c."clearsAt" IS NOT NULL AND c.facts <> '{}'::jsonb AND (m.id IS NOT NULL OR c.kind = ANY(${GAME_KINDS}::text[]))`,
     /** What a case is about, or null when there is none. */
     kind: async (id: string) => (await db.childSafetyCase.findUnique({ where: { id }, select: { kind: true } }))?.kind ?? null,
     /** Those `clearCase` cleared and whose locked copy it didn't see gone. */

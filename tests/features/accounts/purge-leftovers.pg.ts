@@ -344,7 +344,7 @@ it("deletes nothing while our AI looks at something of theirs, or found possible
       ...goesOn === "look" ? { leaseUntil: new Date(clock.epochMs() + 120_000) } : { scores: { harm: [{}] } } } });
     expect([await purge(), await statusOf(maker), files.keys()], goesOn).toEqual([0, "pending_deletion", kept]);
     // The Owner has it by then, or our AI found nothing.
-    await db.aiLook.update({ where: { kind_thingId: one }, data: { state: "done", leaseUntil: null, scores: {} } });
+    await db.aiLook.update({ where: { kind_thingId: one }, data: { state: "done", doneAt: at, leaseUntil: null, scores: {} } });
     expect([await purge(), await statusOf(maker), files.keys()], goesOn).toEqual([1, "deleted", []]);
   }
 });

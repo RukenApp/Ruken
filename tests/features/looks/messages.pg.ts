@@ -13,6 +13,7 @@ import { load as askerSees } from "../../../src/routes/inbox/help/[id=id]/+page.
 import { load as makerSees } from "../../../src/routes/make/inbox/help/[id=id]/+page.server.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { oldFiles } from "../../support/old-files.ts";
 import { atWork } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
@@ -89,6 +90,7 @@ beforeAll(async () => {
   database = await startTestDatabase();
   db = database.prisma;
   await seed(db as unknown as PrismaClient);
+  await oldFiles(db);
   // There is one Owner at a time, and here it is `ava`.
   await db.staffMember.updateMany({ where: { job: "owner" }, data: { endedAt: new Date() } });
   for (const [id, job] of [["rae", "checker"], ["ava", "owner"]] as const) {
@@ -205,7 +207,7 @@ it("says why once a person keeps it hidden, and closes the reports on it with th
   expect([await reads(thread, id), (await reads(thread, answered)).map(([how]) => how)]).toEqual([[[DOWN, SCAM], [DOWN, null]], [UP, UP]]);
   expect(await db.helpMessage.findUniqueOrThrow({ where: { id } })).toMatchObject({ hiddenById: "rae", hiddenReason: "scam" });
   expect([await told(writer), await told(maker)]).toEqual([["message_taken_down scam", "post_hidden"], ["message_report_taken_down", "post_back", "post_hidden"]]);
-  expect([await db.helpReport.count(), await db.reportOutcome.findMany({ select: { userId: true, outcome: true } })]).toEqual([0, [{ userId: writer, outcome: "left_up" }]]);
+  expect([await db.helpReport.count({ where: { messageId: { in: [id, answered] } } }), await db.reportOutcome.findMany({ select: { userId: true, outcome: true } })]).toEqual([0, [{ userId: writer, outcome: "left_up" }]]);
 });
 
 it("lets neither the player nor the maker of a chat decide on what is in it", async () => {

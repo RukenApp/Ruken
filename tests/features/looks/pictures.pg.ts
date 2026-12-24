@@ -199,10 +199,11 @@ describe.each(KINDS)("a new %s", kind => {
       else await inside(() => editor(userId)[kind](null));
     });
     const [row, ...more] = await db.childSafetyCase.findMany({ where: { uploaderId: userId } });
-    expect([more, row]).toMatchObject([[], { kind, subjectId: id, key, lockedKey: `locked/taken/${kind}/${id}.jpg`, sentAt: at, wasUp: true, lockedById: "ai",
+    const { lockedKey } = row!;
+    expect([more, row]).toMatchObject([[], { kind, subjectId: id, key, lockedKey: expect.stringMatching(/^locked\/[0-9a-f]{32}\.jpg$/), sentAt: at, wasUp: true, lockedById: "ai",
       facts: { taken: "kept" }, settledAt: expect.any(Date), notHarmAt: null }]);
-    expect(files.keys().sort()).toEqual([row!.lockedKey, ...next ? [next] : []].sort());
-    expect(await bytesOf(row!.lockedKey)).toEqual(before);
+    expect(files.keys().sort()).toEqual([lockedKey, ...next ? [next] : []].sort());
+    expect(await bytesOf(lockedKey)).toEqual(before);
     // They took it away themselves, so nothing tells them, and nobody else on staff sees it.
     const { rows, flagged } = await held();
     expect([await up(kind, userId), await inside(() => mediaAccess(key, "rae", true)), await inside(() => mediaAccess(key, userId, false))]).toEqual([next ?? null, null, null]);

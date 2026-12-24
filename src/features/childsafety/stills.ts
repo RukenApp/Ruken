@@ -3,7 +3,7 @@
 /** How the name of such a file ends. */
 export const STILLS = "stills";
 
-export function packStills(pictures: readonly Uint8Array[]): Uint8Array {
+export function packStills(pictures: readonly Uint8Array[]): Uint8Array<ArrayBuffer> {
   const packed = new Uint8Array(pictures.reduce((sum, { length }) => sum + 4 + length, 0)), view = new DataView(packed.buffer);
   let at = 0;
   for (const picture of pictures) {

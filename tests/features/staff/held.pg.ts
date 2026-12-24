@@ -279,8 +279,9 @@ it("pages through 10,000 that wait from the index, without reading or sorting th
       expect((await queue(rae, "?after=" + encodeURIComponent(deep))).rows[0]!.id).toBe("w" + String(4900).padStart(23, "0"));
     }, () => logged as unknown as typeof db);
   } finally { await logged.$disconnect(); }
-  const reads = seen.filter(({ query }) => query.includes('FROM "public"."MediaCheck"'));
-  expect(reads).toHaveLength(12);
+  const all = seen.filter(({ query }) => query.includes('FROM "public"."MediaCheck"')), reads = all.filter(({ query }) => query.includes("ORDER BY"));
+  // The first page also asks once, by their ids, which pictures of the cards above the list are still up.
+  expect([reads.length, all.length]).toEqual([12, 13]);
   const client = new pg.Client({ connectionString: database.url });
   await client.connect();
   try {

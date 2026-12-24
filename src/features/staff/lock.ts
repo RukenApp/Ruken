@@ -11,8 +11,11 @@ export const lockPost = ({ kind, id, version }: { kind: PostKind | LabelKind | "
   press("/api/staff/child-safety", { kind, id, version, room });
 /** The same for a picture that is up, by its check. */
 export const lockPicture = (id: string) => press("/api/staff/held/" + id, { do: "lock" });
-/** The same for a clip or a picture of a game, by its file. `gone` is one that isn't in the game any more. */
-export const lockFile = (file: string, room: "games" | "reports") => press("/api/staff/child-safety", { file, room });
+/** The same for a clip or a picture of a game, by its file. `gone` is one that isn't in the game any more. It never `waits`: it is out of the game at once. */
+export async function lockFile(file: string, room: "games" | "reports") {
+  const result = await press("/api/staff/child-safety", { file, room });
+  return result === "waits" ? "locked" : result;
+}
 
 async function press(path: string, body: Record<string, string>): Promise<"locked" | "waits" | "gone" | "limited" | "failed"> {
   try {

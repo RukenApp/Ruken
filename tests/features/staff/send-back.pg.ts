@@ -19,7 +19,7 @@ setDefaultTimeout(120_000);
 const rae = "rae", kim = "kim", waiting = STUDIO_GAMES.find(({ state }) => state === "waiting")!, live = GAMES[0], maker = waiting.makerUserId;
 const DAY = 86_400_000, ADS = "Catch stars. [clearly bad: ads]", NEW_FILES = "seed-pull-new-files";
 let seeded: TestDatabase, database: TestDatabase, db: TestDatabase["prisma"], clock: TestClock;
-const root = (decisions: Decisions) => ({ ai: { decisions, writer: createOffWriter() }, files: new MemoryFileStore(),
+const root = (decisions: Decisions) => ({ ai: { decisions, writer: createOffWriter() }, files: new MemoryFileStore(), looks: { postLockSince: null },
   play: { siteOrigin: "https://example.test", gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" } });
 
 async function inside<T>(work: () => Promise<T>, client: unknown = db): Promise<T> {

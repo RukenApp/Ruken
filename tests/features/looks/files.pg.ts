@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
 import { STILLS, unpackStills } from "../../../src/features/childsafety/childsafety.browser.ts";
 import { clipsOf, createGames, encodeClips, factsKeyOf, fileIdOf, finishRemovals, gamesRepository, ladderFolderOf, lookFolderOf, ownGameOr404, picturesOf, undoRemoval } from "../../../src/features/games/games.ts";
+import type { Reason, Word } from "../../../src/features/looks/looks.browser.ts";
 import { lookSoon, saidOfFiles, sweepLooks } from "../../../src/features/looks/looks.ts";
 import { setAiLimit, type StaffJob } from "../../../src/features/record/record.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
@@ -17,6 +18,7 @@ import { POST as decideExtra } from "../../../src/routes/api/staff/listings/[lis
 import { GET as media } from "../../../src/routes/media/[...key]/+server.ts";
 import { load as inCheck } from "../../../src/routes/staff/games/[slug]/+page.server.ts";
 import { load as extraWaits } from "../../../src/routes/staff/store/[listing=id]/+page.server.ts";
+import { empty } from "../../support/empty.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { markedJpeg, pngFile } from "../../support/picture-files.ts";
 import { atWork, played } from "../../support/press.ts";
@@ -109,11 +111,11 @@ async function draw({ id: gameId, publicId }: Game, shows: string, { inStore = f
 }
 const sizesOf = (key: string) => ["240.mp4", "poster.jpg"].map(name => ladderFolderOf(key) + name);
 const bytesOf = async (key: string) => new Uint8Array(await new Response((await files.get(key))!.body).arrayBuffer());
-/** A game with enough in it that a clip or a picture more can be taken out, and nothing left to look at. */
+/** A game with enough in it that a clip or a picture more can be taken out, and nothing left to look at. Nothing else shows the same, as our AI is asked about that once. */
 async function full() {
   const from = await game();
-  await put(from, "clip", "", { says: null });
-  for (let i = 0; i < 3; i++) await put(from, "game_picture", "");
+  await put(from, "clip", "[gore 1]", { says: null });
+  for (let i = 0; i < 3; i++) await put(from, "game_picture", "[gore 1]");
   await sweep();
   [asked, heard] = [[], []];
   return from;
@@ -140,7 +142,7 @@ async function said(...of: { key: string }[]) {
 const left = (key: string) => files.keys().filter(name => name === key || key.startsWith("clips/") && name.startsWith(ladderFolderOf(key)) || name.startsWith("undo/"));
 /** The stills and the sounds that are kept now, of any clip. */
 const looks = () => files.keys().filter(key => key.includes("/look/"));
-const fine = { say: "fine" }, unsure = (reason: string) => ({ say: "unsure", reason }), bad = (reason: string) => ({ say: "bad", reason });
+const fine: Word = { say: "fine" }, unsure = (reason: Reason): Word => ({ say: "unsure", reason }), bad = (reason: Reason): Word => ({ say: "bad", reason });
 
 /** The request that staff send to an address. */
 const event = ({ userId, job }: Staff, params: object, body: object = {}) => ({ url: new URL(origin), params,
@@ -148,7 +150,7 @@ const event = ({ userId, job }: Staff, params: object, body: object = {}) => ({ 
   locals: { viewer: { userId, name: userId, ageBand: "adult", isStaff: true }, staff: { userId, job, ticks: [], firstWeek: false, solo: false, sessionId: userId + "-staff" },
     root: { ...root(), auth: {}, bans: { phoneKey: new Uint8Array(32) }, ai: { decisions: createOffDecisions(), writer: createOffWriter() },
       play: { siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" } } } }) as never;
-async function press(route: typeof decide | typeof answerCase, staff: Staff, params: object, body: object) {
+async function press(route: typeof decide | typeof decideExtra | typeof answerCase, staff: Staff, params: object, body: object) {
   const status = await inside(async () => (await route(event(staff, params, body))).status);
   await Promise.all(later.splice(0));
   return status;
@@ -164,10 +166,7 @@ beforeEach(async () => {
   clock = new TestClock("2026-12-23T18:00:00Z");
   files = new MemoryFileStore();
   [asked, glanced, heard, games, during] = [[], [], [], 0, noWait];
-  const kept = ["StaffRecord", "ChildSafetyCase", "AiCall"];
-  for (const table of kept) await db.$executeRawUnsafe(`ALTER TABLE "${table}" DISABLE TRIGGER USER`);
-  await db.$executeRaw`TRUNCATE "User", "Game", "StaffRecord", "ChildSafetyCase", "AiCall", "AiLook", "AiFlag", "AiHold", "AiBudget", "StaffSwitch", "RateLimit" CASCADE`;
-  for (const table of kept) await db.$executeRawUnsafe(`ALTER TABLE "${table}" ENABLE TRIGGER USER`);
+  await empty(db, "User", "Game", "StaffRecord", "ChildSafetyCase", "AiCall", "AiLook", "AiFlag", "AiHold", "AiBudget", "StaffSwitch", "RateLimit");
   for (const { userId, job } of [rae, ava]) {
     await db.user.create({ data: { id: userId, name: userId, email: userId + "@example.test" } });
     await db.staffAssignment.createMany({ data: rolesOf(job).map(role => ({ userId, role })) });
@@ -249,6 +248,8 @@ it("leaves a clip to the hourly job, as one takes longer than there is after an 
     await Promise.all(later.splice(0));
   });
   expect([asked.length > 0, asked.some(({ stills }) => stills), heard]).toEqual([true, false, []]);
+  // So many answers of "later" in a row rest the paid looks for ten minutes.
+  clock.advance(HOUR);
   await sweep();
   expect([asked.some(({ stills }) => stills), heard.length]).toEqual([true, 1]);
 });
@@ -264,7 +265,7 @@ it("has a clip wait up to a day for money, while the free checker looks at pictu
   await sweep();
   expect([heard.length, await said(clip)]).toEqual([1, [bad("violence")]]);
   await limit(0);
-  const late = await put(from, "clip", "[gore 97]");
+  const late = await put(from, "clip", "[gore 96]");
   await sweep();
   expect(looks()).toHaveLength(2);
   clock.advance(26 * HOUR);
@@ -285,7 +286,7 @@ it("is never sure of a clip it can't hear, and says nothing of one it can't read
   expect([asked.length, glanced, (await said(...last)).filter(word => word === null), await db.aiFlag.count()]).toEqual([2, [], [null], 0]);
 });
 
-it.each<[string, Kind, { shows?: string; says?: string; waits?: boolean }, object]>([
+it.each<[string, Kind, { shows?: string; says?: string; waits?: boolean }, Word]>([
   ["a clip that shows it", "clip", { shows: "[child 90][gore 70]" }, unsure("violence")],
   ["a clip where it is said", "clip", { says: "[child 90]" }, fine],
   ["a clip whose words it refuses", "clip", { says: "[sound refused]", waits: true }, unsure("other")],
@@ -516,6 +517,7 @@ it("stands beside each one for whoever checks the game, which can be let in with
   expect(await beside()).toEqual([undefined, undefined, undefined]);
   await sweep();
   expect(await beside()).toEqual([fine, null, bad("sexual")]);
+  await played(db, { kind: "game", id: from.id }, [rae.userId], now());
   expect(await press(decide, rae, { slug: from.slug }, { do: "accept", version: (await opened(from)).version })).toBe(200);
   expect((await db.gameClip.findMany({ where: { gameId: from.id }, orderBy: { position: "asc" } })).map(({ key }) => key)).toEqual([clip.key, late.key]);
   // The answer still comes after that, when there is one.

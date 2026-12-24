@@ -18,6 +18,7 @@ import { load as opened } from "../../../src/routes/staff/child-safety/[id=id]/+
 import { load as inCheck } from "../../../src/routes/staff/games/[slug]/+page.server.ts";
 import { load as onReport } from "../../../src/routes/staff/reports/[slug]/+page.server.ts";
 import { load as extraWaits } from "../../../src/routes/staff/store/[listing=id]/+page.server.ts";
+import { empty } from "../../support/empty.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { atWork } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
@@ -99,9 +100,7 @@ beforeAll(async () => {
 afterAll(async () => { await database?.stop(); });
 /** A game that is live, with a clip, a picture, a banner and news that players have, and another clip that waits for a check. */
 beforeEach(async () => {
-  for (const table of ["StaffRecord", "ChildSafetyCase", "AiCall"]) await db.$executeRawUnsafe(`ALTER TABLE "${table}" DISABLE TRIGGER USER`);
-  await db.$executeRaw`TRUNCATE "User", "Game", "StaffRecord", "ChildSafetyCase", "AiCall", "RateLimit" CASCADE`;
-  for (const table of ["StaffRecord", "ChildSafetyCase", "AiCall"]) await db.$executeRawUnsafe(`ALTER TABLE "${table}" ENABLE TRIGGER USER`);
+  await empty(db, "User", "Game", "StaffRecord", "ChildSafetyCase", "AiCall", "RateLimit");
   files = new MemoryFileStore();
   postLockSince = "2027-01-31";
   for (const id of ["leo", "rae", "ava", "help"]) await db.user.create({ data: { id, name: "Name of " + id, email: id + "@example.test" } });
@@ -120,7 +119,8 @@ beforeEach(async () => {
   await db.game.update({ where: { id: "moonhop" }, data: { state: "live", livePullId: "firstpull", releasedAt: at } });
   for (const key of [CLIP, WAITS]) for (const name of [key, ...sizesOf(key)]) await files.put(name, plain);
   for (const key of [PICTURE, BANNER, NEWS]) await files.put(key, plain);
-  await clearCases(files);
+  // The hourly job has been running.
+  await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => { await clearCases(files); return new Response(); } });
 });
 
 it("takes what was seen out of its game, and serves nobody the file or any size of it", async () => {

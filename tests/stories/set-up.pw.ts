@@ -191,7 +191,7 @@ test("while our own data doesn't answer, nothing says that a report or a new pic
 test("a Lead reads the switches for new posts as they are, and has none to press", async ({ page }) => {
   await open(page, "SetUp new posts on, lead");
   await expect(page.locator('[data-look="ai_looks"]')).toHaveAttribute("data-state", "on");
-  await expect(page.locator("[data-look]")).toHaveCount(3);
+  await expect(page.locator("[data-look]")).toHaveCount(4);
   await expect(page.getByText("Only the owner can turn these on or off.")).toBeVisible();
   await expect(page.locator("[data-look]").getByRole("switch")).toHaveCount(0);
 });

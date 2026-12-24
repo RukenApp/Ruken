@@ -40,7 +40,7 @@ const onReports = (action: string, order: object, says: Pick<Made, "why"> = {}):
   press: "POST /api/staff/reports/[slug]", action, own: ["writer", "reporter"], make: async (db, { writer, reporter }) => {
     const { id, slug } = await game(db, "live", writer);
     await db.gameReport.createMany({ data: by(reporter).map(row => ({ ...row, gameId: id })) });
-    const { version } = await createChecks({} as never, systemClock, checksRepository(systemClock, db)).reported("job-checker", slug);
+    const { version } = await createChecks({} as never, systemClock, checksRepository(systemClock, db)).reported("jobchecker", slug);
     return { params: { slug }, body: { ...order, version }, stale: { ...order, version: "old" }, subject: { kind: "game", id },
       detail: { reports: 2 }, ...says };
   },

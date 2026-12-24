@@ -24,7 +24,7 @@ let checks: ReturnType<typeof createChecks>;
 const start = "2026-11-20T16:00:00.000Z";
 const root = {
   play: { siteOrigin: "https://example.test", gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
-  files: new MemoryFileStore(), jobs: { secret: "example" }, ai: { decisions: createOffDecisions(), writer: createOffWriter() },
+  files: new MemoryFileStore(), looks: { postLockSince: null }, jobs: { secret: "example" }, ai: { decisions: createOffDecisions(), writer: createOffWriter() },
 };
 
 beforeEach(async () => {

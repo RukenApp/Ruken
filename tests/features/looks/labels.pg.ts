@@ -18,7 +18,7 @@ import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 // What our AI and staff do with a name, a line, a page's address and a link (AI moderation spec, sections 4 and 11). A hidden name or
 // line leaves its words on its card, and something stands in for it. A hidden link has a check that waits. harm.pg.ts has possible harm to a child in one, and run.pg.ts all else about a look.
 setDefaultTimeout(60_000);
-const KINDS = ["name", "line"] as const, BAD = "[scam 99] Free coins", UNSURE = "[scam 70] Free coins", STANDS_IN = expect.stringMatching(/^Player [1-9]\d{3}$/) as unknown;
+const KINDS = ["name", "line"] as const, BAD = "[scam 99] Free coins", UNSURE = "[scam 70] Free coins", STANDS_IN = expect.stringMatching(/^Player [1-9]\d{3}$/) as string;
 type Kind = (typeof KINDS)[number];
 const fake = createFakeLooker();
 let database: TestDatabase, db: TestDatabase["prisma"], clock: TestClock, asked: Look[], glanced: Look[], made = 0;
@@ -79,7 +79,7 @@ async function link(userId: string, title: string, url = GOOD, id?: string) {
 const check = (key: string) => db.mediaCheck.findUniqueOrThrow({ where: { kind_key: { kind: "link", key } } });
 /** Held, as a checker opens it. */
 const held = (show = "everything") => {
-  const event = { params: {}, locals: { root: { files: new MemoryFileStore(), play: {} }, viewer: { userId: "rae" }, staff: { userId: "rae", job: "checker", ticks: [] } } } as never;
+  const event = { params: {}, locals: { root: { files: new MemoryFileStore(), looks: { postLockSince: null }, play: {} }, viewer: { userId: "rae" }, staff: { userId: "rae", job: "checker", ticks: [] } } } as never;
   return inside(() => staffLoad(event, "reports", access => heldQueue(access, new URL("https://example.test/staff/held?show=" + show))));
 };
 /** Someone whose name or line has a card, up or hidden by our AI. */
@@ -247,7 +247,8 @@ describe("a new link", () => {
     }
     expect([(await inside(waitingCounts)).held, (await inside(heldWaiting)).n]).toEqual([1, 1]);
     await link(userId, "Moss", GOOD, id);
-    expect([await decide(card!.id, { do: "put-back" }), await inside(() => showHeld(old, pressBy("rae"), new MemoryFileStore(), clock))]).toEqual(["gone", "gone"]);
+    // Its card has another id by now, so the older one is no card at all.
+    expect([await decide(card!.id, { do: "put-back" }), await inside(() => showHeld(old, pressBy("rae"), new MemoryFileStore(), clock))]).toEqual([null, "gone"]);
     expect([(await check(id)).state, (await held()).flagged.labels]).toMatchObject(["held", [{ thingId: id, words: "Moss\n" + GOOD, hidden: true }]]);
     // A new address ends all of that, and is looked at.
     await link(userId, "Moss", GOOD + "/moss", id);
@@ -278,7 +279,8 @@ describe("a new link", () => {
     await link(userId, UNSURE, GOOD, id);
     await sweep();
     expect([asked.length, (await check(id)).state, await told(userId), (await cards(id)).map(({ decision }) => decision)]).toEqual([1, "shown", [], ["left_up"]]);
-    const mine = await link("rae", UNSURE);
+    // One that says the same would be left alone too.
+    const mine = await link("rae", "[scam 71] Free coins");
     await sweep();
     const [card] = await cards(mine);
     expect(await decide(card!.id, { do: "leave-up" })).toBe("own");

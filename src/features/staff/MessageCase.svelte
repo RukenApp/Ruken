@@ -11,7 +11,8 @@
   import LockButton from "./LockButton.svelte";
   import ReasonCard from "./ReasonCard.svelte";
   import RoomsButton from "./RoomsButton.svelte";
-  import { harmOfPost, postAddress, type AiView } from "./views.ts";
+  import type { AiView } from "./finding.ts";
+  import { harmOfPost, postAddress } from "./views.ts";
 
   type Case = ComponentProps<typeof HelpCase>;
   let { view, initial, onback }: {

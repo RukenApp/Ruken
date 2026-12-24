@@ -478,7 +478,7 @@ export async function lookGoesOn(tx: Tx, personId: string, now: Date): Promise<b
   return row!.n > 0;
 }
 /** A clip or a picture of a game, or the folder that all of either are in. A clip's sizes are deeper. */
-const GAME_FILES = /^(?:clips|pictures)\/[^/]+\/[^/]*$/;
+const OF_A_GAME = /^(?:clips|pictures)\/[^/]+\/[^/]*$/;
 /**
  * Which clips and pictures among these files and folders must stay, though they left their game: one that our AI looks at now, one that
  * holds possible harm to a child with no case yet, and a locked one whose move isn't over. Each can be the only copy the Owner will get.
@@ -487,7 +487,7 @@ const GAME_FILES = /^(?:clips|pictures)\/[^/]+\/[^/]*$/;
  */
 export async function mustStay(files: Pick<FileStore, "list">, names: readonly string[], now: Date, db: Tx = prisma()): Promise<Set<string>> {
   const keys: string[] = [];
-  for (const name of names) if (GAME_FILES.test(name)) keys.push(...name.endsWith("/") ? (await files.list(name)).filter(key => GAME_FILES.test(key)) : [name]);
+  for (const name of names) if (OF_A_GAME.test(name)) keys.push(...name.endsWith("/") ? (await files.list(name)).filter(key => OF_A_GAME.test(key)) : [name]);
   if (!keys.length) return new Set();
   const looks = await db.$queryRaw<{ thingId: string }[]>`
     SELECT "thingId" FROM "AiLook" WHERE "kind" IN ('clip', 'game_picture') AND "thingId" = ANY(${keys.map(fileIdOf)}::text[]) AND "state" = 'waiting'

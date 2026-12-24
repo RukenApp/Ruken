@@ -500,7 +500,7 @@ test("a post that is hidden while our file storage is down says so, and never th
   const staff = "It's hidden. The owner gets it as soon as our file storage works. Tell them now.", owner = "It's hidden. You get it in Child safety as soon as our file storage works.";
   for (const [story, where, says] of [...LOCKS.map(([story, where]) => [story, where, staff] as const),
     ["Held AI isn't sure owner", LOCKS[0][1], owner], ["Held AI isn't sure owner", LOCKS[1][1], owner], ["PostCase owner", LOCKS[2][1], owner]] as const) {
-    await open(page, story);
+    await openLock(page, story);
     await button(page.locator(where), "Lock it: it could harm a child").click();
     await button(page.getByRole("dialog"), "Yes, lock it").click();
     await expect(page.locator(where).getByRole("status")).toHaveText(says);

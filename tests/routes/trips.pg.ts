@@ -41,7 +41,7 @@ afterAll(async () => {
 
 const root = {
   feedPublic: "", privateFeed: () => null, opensAt: null, auth: { production: false, baseURL, secret },
-  ageCheck: {}, services: { sentryDsn: "", posthogKey: "" }, texter: {}, mailer: {}, runInBackground: () => {},
+  ageCheck: {}, services: { sentryDsn: "", posthogKey: "" }, texter: {}, mailer: {}, looker: { name: "off" }, runInBackground: () => {},
   placeOf: () => ({ city: null, country: "US", regionCode: "IL" }),
 };
 

@@ -74,8 +74,8 @@ const answer = (action: string, body: object, rest: Partial<Drive> = {}, says: P
     const { id: subjectId, key, ownerId: uploaderId } = await picture(db, "held"), lockedKey = `locked/${subjectId}.jpg`, at = new Date();
     await db.mediaCheck.delete({ where: { id: subjectId } });
     await files.put(lockedKey, new Uint8Array([255, 216, 255]));
-    const { id } = await db.childSafetyCase.create({ data: { kind: "photo", subjectId, key, lockedKey, wasUp: false, uploaderId, facts: {}, lockedAt: at, lockedById: "job-checker" } });
-    if (looked) await db.staffRecord.create({ data: { at, actor: "person", actorId: "job-owner", job: "owner", action: "child_safety.show", room: "child_safety", subjectKind: "child_safety", subjectId: id } });
+    const { id } = await db.childSafetyCase.create({ data: { kind: "photo", subjectId, key, lockedKey, wasUp: false, uploaderId, facts: {}, lockedAt: at, lockedById: "jobchecker" } });
+    if (looked) await db.staffRecord.create({ data: { at, actor: "person", actorId: "jobowner", job: "owner", action: "child_safety.show", room: "child_safety", subjectKind: "child_safety", subjectId: id } });
     return { params: { id }, body, subject: { kind: "child_safety", id }, ...says };
   },
 });
