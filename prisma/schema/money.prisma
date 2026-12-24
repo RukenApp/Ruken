@@ -514,7 +514,8 @@ model ShareAsk {
 }
 
 /// One person an ask touches, with the share they would have and their answer. 0 percent is someone who loses theirs. Deleted when
-/// the ask is taken back. SQL: CHECK "SharePart_percent_check" (0 to 100).
+/// the ask is taken back. SQL: CHECKs "SharePart_percent_check" (0 to 100)
+/// and "SharePart_answered_check" (an answer has its time).
 model SharePart {
   askId      String
   userId     String

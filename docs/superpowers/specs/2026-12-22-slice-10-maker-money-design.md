@@ -906,7 +906,7 @@ Three folders, after `20261225100200_slice9_membership_money`: the first two in 
 | Table | Columns | Rules in SQL |
 |---|---|---|
 | `ShareAsk` | `id`, `studioUserId`, `state` (`open`, `agreed`, `taken_back`), `askedAt`, `endedAt?` | forward-only; partial unique `studioUserId` where `open` |
-| `SharePart` | `askId`, `userId`, `percent`, `answer?` (`yes`, `no`), `answeredAt?` | primary key `(askId, userId)`; CHECK 0 to 100, where 0 is someone losing their share; index `userId` |
+| `SharePart` | `askId`, `userId`, `percent`, `answer?` (`yes`, `no`), `answeredAt?` | primary key `(askId, userId)`; CHECK 0 to 100, where 0 is someone losing their share; CHECK that an answer has its time; index `userId` |
 | `SplitVersion` | `id`, `studioUserId`, `fromPeriod`, `askId`, `at` | append-only; unique `askId`; index `(studioUserId, fromPeriod)` |
 | `SplitShare` | `versionId`, `userId`, `percent` | append-only; primary key `(versionId, userId)`; CHECK 1 to 100; a deferred trigger that a version's percents add up to 100; index `userId` |
 | `StatementQuestion` | `id`, `statementId`, `lineKey`, `userId`, `says`, `askedAt`, `answer?`, `answeredById?`, `answeredAt?` | CHECK lengths; CHECK the three answer columns set together; index `(userId, askedAt)`; partial index where unanswered |

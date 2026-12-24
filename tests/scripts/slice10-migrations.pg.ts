@@ -169,6 +169,8 @@ function rules(): Rule[] {
     check("StudioLine", "aboutPeriod", { aboutPeriod: "'2027-02'" }),
     check("SharePart", "percent", { percent: "-1" }, { percent: "0" }),
     check("SharePart", "percent", { percent: "101" }, { percent: "100" }),
+    check("SharePart", "answered", { answer: "'yes'" }, { answer: "'yes'", answeredAt: "now()" }),
+    check("SharePart", "answered", { answeredAt: "now()" }, { answer: "'no'", answeredAt: "now()" }),
     check("SplitShare", "percent", { percent: "0" }, { percent: "1" }),
     check("SplitShare", "percent", { percent: "101" }, { percent: "100" }),
     ...["says", "lineKey"].map(column => check("StatementQuestion", "words", { [column]: "''" }, { [column]: "'a'" })),
