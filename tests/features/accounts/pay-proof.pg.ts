@@ -30,7 +30,7 @@ async function person(ports: Partial<typeof root> = {}, paperEmail: string | nul
   const viewer = { userId, sessionId: userId, name: "Dana", handle: null, ageBand: "adult", ageVerified: false, isMember: false, isStaff: false } as const;
   const { pay } = service.credentials;
   return {
-    clock, phoneNumber, viewer, pay, other: { ...viewer, sessionId: userId + "-other" },
+    clock, phoneNumber, viewer, pay, forgot: service.forgot, other: { ...viewer, sessionId: userId + "-other" },
     step: (step: string, fields: Record<string, string>) => service.credentials(viewer, address, step, key => fields[key] ?? ""),
   };
 }
@@ -93,14 +93,19 @@ it("says which way a code went, only to the one who is signed in", async () => {
   // The number has a new owner, so nothing is texted to it.
   const moved = { texter: { ...texter, changedHands: async () => "yes" as const }, mailer };
   const paid = await person(moved, "pay@example.test"), unpaid = await person(moved);
-  expect(await paid.pay.sure(paid.viewer, address, { text: true })).toEqual({ outcome: "emailed" });
-  expect(await unpaid.pay.sure(unpaid.viewer, address, { text: true })).toEqual({ outcome: "unsent" });
+  expect(await paid.pay.sure(paid.viewer, "198.51.100.9", { text: true })).toEqual({ outcome: "emailed" });
+  expect(await unpaid.pay.sure(unpaid.viewer, "198.51.100.9", { text: true })).toEqual({ outcome: "unsent" });
   expect([texter.last(paid.phoneNumber), texter.last(unpaid.phoneNumber)]).toEqual([null, null]);
   const code = /\b\d{6}\b/.exec(mailed[0]?.text ?? "")?.[0] ?? "";
   expect(mailed).toEqual([{ to: "pay@example.test", subject: "Your Ruken code", text: `Your Ruken code is ${code}. It shows us it's you, and it works for 10 minutes. Don't give it to anyone. If you didn't ask for it, you don't have to do anything.` }] as never);
   expect(await paid.pay.sure(paid.viewer, address, { code })).toHaveProperty("proof");
-  // Picking a new password says the same for everyone, as it always did.
-  for (const { step } of [paid, unpaid]) expect(await step("forgot", {})).toEqual({ outcome: "sent" });
+  // Picking a new password says the same for everyone, as it always did, signed out or in Settings.
+  for (const { clock, phoneNumber, forgot, step } of [paid, unpaid]) {
+    expect(await forgot(phoneNumber, "198.51.100.7")).toBe("sent");
+    clock.advance(MINUTE);
+    expect(await step("forgot", {})).toEqual({ outcome: "sent" });
+  }
+  await Promise.all(tasks);
 });
 
 it("says so when no code could be sent", async () => {
@@ -109,6 +114,19 @@ it("says so when no code could be sent", async () => {
     const { viewer, pay } = await person(ports);
     expect(await pay.sure(viewer, address, { text: true })).toEqual({ outcome: "failed" });
   }
+  await Promise.all(tasks);
+});
+
+it("tells nobody at forgot-password that someone here asked for a code", async () => {
+  const { clock, phoneNumber, viewer, pay, step, forgot } = await person(), own = "198.51.100.8", stranger = "198.51.100.7";
+  expect(await pay.sure(viewer, own, { text: true })).toMatchObject({ outcome: "sent" });
+  // A number with an account and one without answer the same, also straight after its owner asked.
+  for (const number of [phoneNumber, "+13125550198"]) expect(await forgot(number, stranger)).toBe("sent");
+  // Their own next one still has to wait, and Settings counts it too.
+  expect(await pay.sure(viewer, own, { text: true })).toMatchObject({ outcome: "many" });
+  expect(await step("forgot", {})).toEqual({ outcome: "many" });
+  clock.advance(MINUTE);
+  expect(await step("forgot", {})).toEqual({ outcome: "sent" });
   await Promise.all(tasks);
 });
 

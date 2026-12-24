@@ -182,7 +182,7 @@ it("doesn't use a refused bank again until they say to try it again, whatever a 
   await db.payoutWay.update({ where: { id: first.id }, data: { refusedAt: new Date(one.clock.epochMs()) } });
   one.clock.advance(MINUTE);
   // It says which one, so the press that tries it again can name it.
-  const no = { outcome: "refused", kind: "bank", last4: "4410", way: first.id };
+  const no = { outcome: "refused", kind: "bank", last4: "4410", way: first.id } as const;
   expect(await one.again(first.id)).toEqual(no);
   // The form was left unfinished, so the provider answers with the bank it has. The wallet stays their choice.
   expect(await one.finish(await one.form())).toEqual(no);
@@ -225,7 +225,7 @@ it("never lets a bank form that is finished late, or left unfinished, undo a lat
   one.clock.advance(MINUTE);
   await one.wallet(WALLET);
   one.clock.advance(MINUTE);
-  const [old] = await one.rows(), older = { outcome: "older", kind: "bank", last4: "4410", way: old!.id };
+  const [old] = await one.rows(), older = { outcome: "older", kind: "bank", last4: "4410", way: old!.id } as const;
   expect(await one.finish(first)).toEqual(older);
   const unfinished = await one.form();
   expect(await one.finish(unfinished)).toEqual(older);

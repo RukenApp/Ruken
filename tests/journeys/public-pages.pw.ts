@@ -62,14 +62,15 @@ test("Help and the legal pages open in the public frame for a member, with the w
 });
 
 test("the legal pages say every word they said before they moved", async ({ page }) => {
+  const paid: readonly string[] = legal.privacy.paid;
   for (const [path, name] of [["/terms", "terms"], ["/privacy", "privacy"], ["/cookies", "cookies"],
     ["/legal/maker-agreement", "maker-agreement"]] as const) {
     const answer = await page.request.get(path);
     expect(answer.status(), path).toBe(200);
     const said = articleOf(await answer.text());
     // The money here is pretend, so Privacy also says what is kept of how someone is paid. Production has neither line.
-    if (name === "privacy") expect(said.filter(line => legal.privacy.paid.includes(line)), path).toEqual(legal.privacy.paid);
-    expect(said.filter(line => !legal.privacy.paid.includes(line)), path).toEqual(legalText(name));
+    if (name === "privacy") expect(said.filter(line => paid.includes(line)), path).toEqual(paid);
+    expect(said.filter(line => !paid.includes(line)), path).toEqual(legalText(name));
   }
 });
 
