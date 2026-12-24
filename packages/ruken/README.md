@@ -70,7 +70,7 @@ sending with `set moon-run address new-address`. For online play choose
   takes the same flags. Players keep the one in the store until we've checked the change.
   An extra's code comes from its name, or give your own with `--code crater-pack`. A name with no
   letter from A to Z and no number needs one. If you rename an extra you never sent for a check, a
-  code that came from its name changes too. Once you've sent it, its code can't change.
+  code that matches its old name changes too, even one you typed. The answer says so. Once you've sent it, its code can't change.
   Add a picture with `extras picture moon-run crater-pack crater.png`. Use `extras take-off`
   to take one out of the store at once, `extras put-back` to put it back and `extras remove`
   to delete a new one or a change.
