@@ -89,9 +89,9 @@ async function lookRows({ staff, userId: me, pool }: Access, month: Month, peopl
   return [
     ...n ? [{ kind: "own", id: "own", name: null, n } satisfies PaydayLookRow] : [],
     ...young.map(({ gameId, name, cents }): PaydayLookRow => ({ kind: "young", id: gameId, name, cents: Number(cents) })),
-    ...othersToCheck.flatMap(({ id, few, games, people, young, refunded }): PaydayLookRow[] => [
-      ...young || refunded ? [{ kind: "players", id, name: null, young, refunded } satisfies PaydayLookRow] : [],
-      ...few ? [{ kind: "few", id, name: null, games, people } satisfies PaydayLookRow] : [],
+    ...othersToCheck.flatMap(({ id, open, few, games, people, young, refunded }): PaydayLookRow[] => [
+      ...young || refunded ? [{ kind: "players", id, open, name: null, young, refunded } satisfies PaydayLookRow] : [],
+      ...few ? [{ kind: "few", id, open, name: null, games, people } satisfies PaydayLookRow] : [],
     ]),
     ...wallets.map(({ userId, handle, addedAt, first, not: no }): PaydayLookRow => {
       const not = !no && userId === me && others ? "own" : no;

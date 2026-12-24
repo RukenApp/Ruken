@@ -87,13 +87,14 @@ it("isolates months and waits for a released hold's payout, while a fake part ne
     const db = isolated.prisma, books = booksIn(db), studio = await books.person(), period = toMonth("2027-03");
     const april = (day: number) => new Date(`2027-04-${day}T18:00:00Z`);
     const paid = "2027-03-12T18:00:00Z", later = new TestClock(april(17).toISOString());
-    const released = await books.person(), fake = await books.person();
-    for (const creator of [released, fake]) {
+    const released = await books.person(), fake = await books.person(), delayed = await books.person();
+    for (const creator of [released, fake, delayed]) {
       const gameId = await books.game(studio), playerUserId = await books.person();
       const postId = await shownClip(db as unknown as PrismaClient, creator, gameId);
-      await books.charge(paid, { userId: playerUserId });
-      await db.playerBrought.create({ data: { gameId, playerUserId, postId, at: new Date(paid) } });
-      await books.played(playerUserId, gameId, "2027-03-13", 900);
+      const starts = creator === delayed ? "2027-03-21T18:00:00Z" : paid;
+      await books.charge(starts, { userId: playerUserId });
+      await db.playerBrought.create({ data: { gameId, playerUserId, postId, at: new Date(starts) } });
+      await books.played(playerUserId, gameId, creator === delayed ? "2027-03-22" : "2027-03-13", 900);
       if (creator === released) await creatorMonth(db, creator, "2027-02", studio, gameId, new Date("2027-03-10T18:00:00Z"));
     }
     await asRequest(db, () => askPool(studio, { percent: 20, clips: 70 }, new TestClock("2027-02-01T18:00:00Z")));
@@ -104,6 +105,16 @@ it("isolates months and waits for a released hold's payout, while a fake part ne
       const { id: runId } = await db.payRun.create({ data: { kind: "makers", period: month, state: "stopped", askId: id, count: 1, totalCents: 3000n, listHash: "h", startsOn: at, createdById: "staff", createdAt: at } });
       await db.payout.create({ data: { runId, userId, wayId: "way", cents, sentCents: cents, state: "paid", providerId: id, sendingAt: at, paidAt: at, createdAt: at } });
     };
+    await pay(delayed, april(15), period);
+    const after = new TestClock(april(23).toISOString());
+    const delayedPage = () => asRequest(db, () => earnedBy(delayed, true, after));
+    const delayedMonth = () => asRequest(db, () => earnedMonth(delayed, period, true, after));
+    expect((await asRequest(db, () => earnedBy(delayed, true, later))).waits).toBeGreaterThan(0);
+    expect(await delayedPage()).toMatchObject({ waits: 0, months: [{ month: period, paid: null }] });
+    expect(await delayedMonth()).toMatchObject({ paid: null });
+    await pay(delayed, april(22), period);
+    expect((await delayedPage()).months[0]?.paid).toBe("2027-04-22");
+    expect(await delayedMonth()).toMatchObject({ paid: "2027-04-22" });
     await pay(released, new Date("2027-03-15T18:00:00Z"), "2027-02");
     const early = await asRequest(db, () => earnedBy(released, true, new TestClock(april(10).toISOString())));
     expect(early.waits).toBeGreaterThan(0);

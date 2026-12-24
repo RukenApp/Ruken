@@ -1294,7 +1294,7 @@ describe("the store, the kit, the money and creators", () => {
     /** Files of creators, with the `.ts` or without it. */
     const PARTS = /^src\/(?:features\/creators\/|features\/money\/(?:store\/)?creators?(?:-\w+)?(?:\.ts)?$|lib\/words\/(?:creators|creatordesk)\/)/;
     /** What the money barrel has of creator pay. */
-    const PAY = /\b(?:askCreator|takeCreatorQuestion|askPool|answerPool|poolFor|payCreators|shareCreators|creatorStatementOf|earnedBy|holdCreator)\b/;
+    const PAY = /\b(?:askCreator|takeCreatorQuestion|askPool|answerPool|poolFor|payCreators|shareCreators|creatorStatementOf|earnedBy|holdCreator|creatorLooks|paidCreators)\b/;
     /** Pages that are there without creators, each with the test that shuts its part while the gate is. A unit that adds a part adds its page. */
     const WITHOUT_THEM: Record<string, string> = {
       "src/routes/studio/+page.server.ts": "tests/features/creators/own.pg.ts",

@@ -31,8 +31,8 @@ export interface Some { n: number; cents: number }
  * `big`: someone gets over five times their last pay. `own`: `n` games' shares that are partly the reader's own, so somebody else looks at them.
  */
 export type PaydayLookRow = { id: string; /** Null when they left. */ name: string | null } & ({ kind: "young" | "big"; cents: number } | { kind: "own"; n: number }
-  | { kind: "few"; people: number; games: number }
-  | { kind: "players"; young: boolean; refunded: boolean }
+  | { kind: "few"; open: boolean; people: number; games: number }
+  | { kind: "players"; open: boolean; young: boolean; refunded: boolean }
   | { kind: "wallet"; at: string; first: boolean; ask: boolean; not: "newer" | "leaving" | "own" | "confirm" | "suspended" | "under-18" | null; handle: string | null });
 export interface PaydayView {
   now: number;

@@ -53,8 +53,8 @@
   const payAsk = (seat: AskSeat): PaydayAsk => ({ kind: "money_payday", id: "ask", about: { id: "", name: null }, by: seat === "own" || seat === "alone" ? "Ava" : "Noor", mine: seat === "own" || seat === "alone", why: "November 2026's pay.", at: "2026-12-10T17:00:00Z", seat, code: true, day: "2026-12-15", n: 3, cents: 284_420, hash: seenList.hash });
   const canStart = payday("ready", { next: { ...seenList, refused: 0 } });
   const creatorPayday: PaydayView = { ...canStart, creators: { listed: 1, sent: 0 }, look: [
-    { kind: "few", id: "dana", name: null, people: 1, games: 3 },
-    { kind: "players", id: "dana", name: null, young: true, refunded: true },
+    { kind: "few", id: "dana", open: true, name: null, people: 1, games: 3 },
+    { kind: "players", id: "dana", open: true, name: null, young: true, refunded: true },
   ] };
   const wentOut = [payRow("Pixel Fern", 186_200, { state: "paid" }), payRow("Marsh Co.", 94_120, { state: "sent", way: usdc }), payRow("Dana Marsh", 4_100)];
   const wentWrong = [payRow("Pixel Fern", 186_200, { state: "paid" }), payRow("Marsh Co.", 94_120, { state: "failed", reason: "wallet", way: usdc }), payRow("Dana Marsh", 4_100, { state: "returned", reason: "bank" }), payRow(null, 3_000, { state: "left_out", reason: "no-way", way: null }), payRow("Reed", 2_900, { state: "left_out", reason: "tax" })];

@@ -193,21 +193,22 @@ export async function paidCreators(ids: string[], month: Month): Promise<Set<str
 
 /** Only aggregate counts leave the store. Refunds count people, even when a payment covered several games. */
 export async function creatorLooks(month: Month) {
-  return prisma().$queryRaw<{ id: string; people: number; games: number; few: boolean; young: boolean; refunded: boolean }[]>`
+  return prisma().$queryRaw<{ id: string; open: boolean; people: number; games: number; few: boolean; young: boolean; refunded: boolean }[]>`
     WITH recent AS (
       SELECT period FROM "LedgerPeriod" WHERE state = 'final' AND period <= ${month} ORDER BY period DESC LIMIT 3
     ), counts AS (
       SELECT p."creatorUserId" AS id, count(*) AS n, count(DISTINCT p."playerUserId")::int AS people,
         count(DISTINCT p."gameId")::int AS games,
-        count(*) FILTER (WHERE p.period = ${month} AND u."createdAt" > p.at - interval '30 days') * 2
-          > count(*) FILTER (WHERE p.period = ${month}) AS young,
+        count(DISTINCT p."playerUserId") FILTER (WHERE p.period = ${month} AND u."createdAt" > p.at - interval '30 days') * 2
+          > count(DISTINCT p."playerUserId") FILTER (WHERE p.period = ${month}) AS young,
         count(DISTINCT p."playerUserId") FILTER (WHERE p.period = ${month} AND EXISTS (
           SELECT FROM "MoneyBack" b WHERE b."moneyInId" = p."moneyInId" AND b.kind = 'refund'
         )) >= 3 AS refunded
       FROM "PlayerCounted" p JOIN recent USING (period) JOIN "User" u ON u.id = p."playerUserId"
       GROUP BY p."creatorUserId"
     )
-    SELECT id, people, games, n >= 3 AND people * 2 <= n AS few, young, refunded
+    SELECT id, EXISTS (SELECT FROM "User" creator WHERE creator.id = counts.id AND creator.status <> 'deleted') AS open,
+      people, games, n >= 3 AND people * 2 <= n AS few, young, refunded
     FROM counts WHERE young OR refunded OR (n >= 3 AND people * 2 <= n) ORDER BY id`;
 }
 

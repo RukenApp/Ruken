@@ -110,7 +110,7 @@ export async function postCreatorLines(tx: LedgerTx, period: Month, at: Date): P
  * the books yet. A reversal never adds to pay ahead of its statement.
  */
 export async function payWaits(tx: LedgerTx, people: string[], now: Date): Promise<Map<string, bigint>> {
-  return groupedWaits(tx, people, now, "creatorUserId");
+  return (await groupedWaits(tx, people, now, "creatorUserId")).waits;
 }
 
 export function waitsByMonth(tx: LedgerTx, userId: string, now: Date) {
@@ -118,25 +118,30 @@ export function waitsByMonth(tx: LedgerTx, userId: string, now: Date) {
 }
 
 async function groupedWaits(tx: LedgerTx, people: string[], now: Date, by: "creatorUserId" | "period") {
-  const waits = new Map<string, bigint>();
-  if (!people.length) return waits;
-  type Waiting = Omit<Player, "studioUserId" | "gameId" | "playerUserId"> & { held: number; period: string };
+  const waits = new Map<string, bigint>(), ends = new Map<string, Date>();
+  if (!people.length) return { waits, ends };
+  type Waiting = Omit<Player, "studioUserId" | "gameId" | "playerUserId"> & { held: number; period: string; periodEnd: Date; waiting: boolean };
+  const waiting = Prisma.sql`(c."periodEnd" > ${now} OR NOT ${stood()}
+    OR EXISTS (SELECT FROM "MembershipRefund" r WHERE r."chargeId" = c.id)
+    OR EXISTS (SELECT FROM "MembershipRefundIntent" i WHERE i."chargeId" = c.id))`;
   const players = await tx.$queryRaw<Waiting[]>(Prisma.sql`
-    SELECT p."creatorUserId", p.period, p.cents, lines.*, holds.*
+    SELECT p."creatorUserId", p.period, p.cents, lines.*, holds.*, c."periodEnd",
+      ${by === "period" ? waiting : Prisma.sql`true`} AS waiting
     FROM "PlayerCounted" p JOIN "LedgerPeriod" prior ON prior.period = p.period AND prior.state = 'final'
     JOIN "MoneyIn" m ON m.id = p."moneyInId"
     JOIN "MembershipCharge" c ON c.id = m."sourceId"
     ${PARTS}
     WHERE p."creatorUserId" = ANY(${people}) AND p.cents > 0
       AND p.cents - lines.elsewhere - lines.taken > 0 AND ${HERE}
-      AND (c."periodEnd" > ${now} OR NOT ${stood()}
-        OR EXISTS (SELECT FROM "MembershipRefund" r WHERE r."chargeId" = c.id)
-        OR EXISTS (SELECT FROM "MembershipRefundIntent" i WHERE i."chargeId" = c.id)
-      )`);
+      AND ${by === "period" ? Prisma.sql`true` : waiting}`);
   for (const player of players) {
     const { held, taken } = player, key = player[by];
+    // Once the wait ends, a list made before it ended still cannot have included this money.
+    if (by === "period" && player.cents > player.fake && (!ends.has(key) || player.periodEnd > ends.get(key)!))
+      ends.set(key, player.periodEnd);
+    if (!player.waiting) continue;
     const cents = Math.max(0, settlePlayer(player, true) - taken - held);
     if (cents > 0) waits.set(key, (waits.get(key) ?? 0n) + BigInt(cents));
   }
-  return waits;
+  return { waits, ends };
 }

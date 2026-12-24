@@ -13,7 +13,7 @@
   let { page, on, onretry }: { page: EarnedPage | null; on: boolean; onretry?: () => void } = $props();
   const { locale } = getWords(), w = pickMoneyWords(locale), e = w.earned, f = moneyFormat(locale), young = w.pay["under-18"];
   const open = (month: string) => resolve("/studio/creator/earned/[month=month]", { month });
-  const empty = $derived(page && !page.months.length && !page.payments && !page.coming && !page.held.length && page.players === "few");
+  const empty = $derived(page && !page.months.length && !page.payments && !page.coming && !page.waits && !page.held.length && page.players === "few");
   const earned = $derived(page?.under18 ? "under-18" : page?.held.length ? "held" : !page || empty ? "none" : "so-far");
 </script>
 

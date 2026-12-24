@@ -96,7 +96,12 @@
   const lookLine = (one: PaydayLookRow) => one.kind === "few" ? w.look.same(one.people, one.games)
     : one.kind === "players" ? [one.young && w.look.newPlayers, one.refunded && w.look.refunds].filter(Boolean).join(" ")
     : one.kind === "own" ? undefined : one.kind === "wallet" ? w.look.walletLine(day(one.at)) : one.kind === "young" ? w.look.youngLine : w.look.bigLine;
-  const lookHref = ({ kind, id, name }: PaydayLookRow) => kind === "own" ? undefined : kind !== "young" ? shown.opens && (name || kind === "few" || kind === "players") ? accountAddress(id) : undefined : shown.holds ? "/staff/money-held/plays?" + playsQuery({ month: shown.month, game: id }) : undefined;
+  function lookHref(one: PaydayLookRow) {
+    if (one.kind === "own") return undefined;
+    if (one.kind === "young") return shown.holds ? "/staff/money-held/plays?" + playsQuery({ month: shown.month, game: one.id }) : undefined;
+    const open = one.kind === "few" || one.kind === "players" ? one.open : one.name;
+    return shown.opens && open ? accountAddress(one.id) : undefined;
+  }
   const NOT = { ...desk.who.why, ...w.look.not, own: desk.who.not.own };
   /** Asks someone whether their new wallet is theirs, which takes them off the list until they say yes. */
   async function askThem({ id, name }: PaydayLookRow) {

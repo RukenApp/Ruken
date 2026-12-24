@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
 import { payoutsOf } from "../../../src/features/money/adapters.ts";
+import { gate } from "../../../src/features/creators/creators.ts";
 import { addMonths, toMonth, type Month } from "../../../src/features/money/calendar.ts";
 import { sendNext } from "../../../src/features/money/payday.ts";
 import { askPool } from "../../../src/features/money/store/creator-pool.ts";
@@ -573,7 +574,7 @@ it("flags one person in three games, and drops the counts after three more final
   await asRequest(db, () => postPayments(moneyDay(takingsSaying(), at(APRIL, 10))));
   await finish(MARCH);
   const looks = (month: Month) => asRequest(db, () => creatorLooks(month));
-  expect(await looks(MARCH)).toEqual([{ id: creator, people: 1, games: 3, few: true, young: false, refunded: false }]);
+  expect(await looks(MARCH)).toEqual([{ id: creator, open: true, people: 1, games: 3, few: true, young: false, refunded: false }]);
   await finish(APRIL);
   await finish(MAY);
   expect(await looks(MAY)).toHaveLength(1);
@@ -592,7 +593,36 @@ it("leaves eleven people in one game alone until three different players get ref
   expect(await looks()).toEqual([]);
   await books.refund(charges[2]!, back);
   await postBack();
-  expect(await looks()).toEqual([{ id: creator, people: 11, games: 1, few: false, young: false, refunded: true }]);
+  expect(await looks()).toEqual([{ id: creator, open: true, people: 11, games: 1, few: false, young: false, refunded: true }]);
+});
+
+it("keeps a deleted creator's flag without a name or an account link", async () => {
+  await earned();
+  await ready(3000, maker);
+  await db.user.update({ where: { id: player }, data: { createdAt: new Date(paid) } });
+  await db.user.update({ where: { id: creator }, data: { status: "deleted" } });
+  const userId = await books.person(), staff = await atWork(db, userId, "money");
+  const event = { params: {}, locals: { viewer: { userId }, staff, root: { auth: { production: false }, staff: {} } } } as never;
+  const room = await asRequest(db, () => staffLoad(event, "money_see", access => paydayRoom({ ...access, pool: true }, null, null, clockAt(12))));
+  expect(room.look?.find(row => row.kind === "players")).toEqual({ kind: "players", id: creator, open: false, name: null, young: true, refunded: false });
+});
+
+it("counts a new player in three games once alongside two older accounts", async () => {
+  const games = [game, await books.game(maker), await books.game(maker)];
+  for (const recent of [true, false, false]) {
+    const userId = await books.person();
+    await db.user.update({ where: { id: userId }, data: { createdAt: new Date(recent ? paid : "2026-01-01") } });
+    await books.charge(paid, { userId });
+    for (const gameId of recent ? games : [game]) {
+      const postId = gameId === game ? clip : await shownClip(db as unknown as PrismaClient, creator, gameId);
+      await db.playerBrought.create({ data: { playerUserId: userId, gameId, postId, at: new Date(paid) } });
+      await books.played(userId, gameId, "2027-03-13", 900);
+    }
+  }
+  await asRequest(db, () => postPayments(moneyDay(takingsSaying(), at(APRIL, 10))));
+  await finish(MARCH);
+  expect(await db.playerCounted.count({ where: { creatorUserId: creator } })).toBe(5);
+  expect(await asRequest(db, () => creatorLooks(MARCH))).toEqual([]);
 });
 
 it("needs strictly more than half under 30 days at the final", async () => {
@@ -606,6 +636,7 @@ it("needs strictly more than half under 30 days at the final", async () => {
 });
 
 it("shows each pool ask and final creator month once, even with payouts off, and neither behind a shut gate", async () => {
+  expect(gate({ auth: { production: true } }, "pool")).toBe(false);
   await earned();
   const studio = await books.person(), clock = clockAt(13);
   await books.game(studio);
