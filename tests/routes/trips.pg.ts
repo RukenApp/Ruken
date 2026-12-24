@@ -1,0 +1,91 @@
+// How many times a page goes to the database and back. Trips add up: a page that asks one thing at a time is slow for
+// everybody and slower the further away the database is. The limits here are what the pages make now.
+import { afterAll, beforeAll, expect, mock, test } from "bun:test";
+import { makeSignature } from "better-auth/crypto";
+import { seed } from "../../scripts/seed-preview.ts";
+import { accountsOf, cookiePolicy } from "../../src/features/accounts/accounts.ts";
+import { readConsent } from "../../src/features/shell/consent.ts";
+import { staffOf } from "../../src/features/staff/staff.ts";
+import { createSharedClient, databasePerRequest } from "../../src/lib/server/db.ts";
+import { openConnection } from "../../src/lib/server/pool.ts";
+import { load as feed } from "../../src/routes/feed/+page.server.ts";
+import { load as gameFrame } from "../../src/routes/g/[slug]/+layout.server.ts";
+import { load as gamePage } from "../../src/routes/g/[slug]/+page.server.ts";
+import { startTestDatabase, type TestDatabase } from "../features/accounts/database.ts";
+import { farDatabase } from "../support/far-database.ts";
+import { PrismaClient } from "../support/generated/prisma/client.ts";
+
+// SvelteKit makes this module when it builds the app.
+mock.module("$app/env", () => ({ version: "test" }));
+const { load: everyPage } = await import("../../src/routes/+layout.server.ts");
+
+const baseURL = "http://localhost:4173", secret = "trips-test-secret-trips-test-secret";
+const token = "trips-session";
+let database: TestDatabase, far: Awaited<ReturnType<typeof farDatabase>>;
+let client: ReturnType<typeof createSharedClient>;
+
+beforeAll(async () => {
+  database = await startTestDatabase();
+  await seed(database.prisma as unknown as PrismaClient);
+  const now = Date.now();
+  await database.prisma.session.create({ data: {
+    id: token, token, userId: "seed-member-one", createdAt: new Date(now), updatedAt: new Date(now), expiresAt: new Date(now + 6e7),
+  } });
+  far = await farDatabase(database.url);
+  client = createSharedClient(() => openConnection(far.url), PrismaClient as never);
+}, 60_000);
+afterAll(async () => {
+  far?.stop();
+  await database?.stop();
+});
+
+const root = {
+  feedPublic: "", privateFeed: () => null, opensAt: null, auth: { production: false, baseURL, secret },
+  ageCheck: {}, services: { sentryDsn: "", posthogKey: "" }, texter: {}, mailer: {}, runInBackground: () => {},
+  placeOf: () => ({ city: null, country: "US", regionCode: "IL" }),
+};
+
+type Load = (event: never) => unknown;
+
+/** Opens a page as SvelteKit does: who is asking first, then every part of the page side by side. */
+async function open(path: string, signedIn: boolean, frames: Load[], page: Load, params = {}) {
+  const jar = new Map<string, string>();
+  if (signedIn) jar.set(cookiePolicy(baseURL).sessionCookieName, encodeURIComponent(token + "." + await makeSignature(token, secret)));
+  const headers = new Headers({ cookie: [...jar].map((pair) => pair.join("=")).join("; "), "accept-language": "en" });
+  const cookies = { get: (name: string) => jar.get(name), set() {}, delete() {} };
+  const closing: Promise<unknown>[] = [];
+  let answer: Record<string, unknown> = {};
+  const trips = await far.during(() => databasePerRequest(() => client, (work) => closing.push(work))({
+    event: {} as never,
+    resolve: async () => {
+      const identity = signedIn ? (await accountsOf(root as never).session(headers))?.identity : null;
+      if (signedIn && !identity) throw new Error("not signed in");
+      const locals = { root, viewer: identity && { ...identity, isMember: false }, staff: null, consent: readConsent(undefined) };
+      locals.staff = await staffOf(locals.viewer as never, cookies, false) as never;
+      const event = { locals, params, cookies, request: new Request(baseURL + path, { headers }), url: new URL(baseURL + path),
+        depends() {}, setHeaders() {}, isDataRequest: true };
+      const above = frames.map((frame) => Promise.resolve(frame(event as never)));
+      const parent = async () => Object.assign({}, ...await Promise.all(above));
+      answer = { ...await parent(), ...await page({ ...event, parent } as never) as object };
+      return new Response();
+    },
+  }) as Promise<unknown>);
+  await Promise.all(closing);
+  return { trips, answer };
+}
+
+const openFeed = (signedIn: boolean) => open("/feed", signedIn, [everyPage as Load], feed as Load);
+const openGame = (signedIn: boolean) =>
+  open("/g/test-bloom", signedIn, [everyPage as Load, gameFrame as Load], gamePage as Load, { slug: "test-bloom" });
+
+test.each([["signed out", false, 4], ["signed in", true, 14]] as const)("the feed, %s", async (_, signedIn, most) => {
+  const { trips, answer } = await openFeed(signedIn);
+  expect(answer).toMatchObject({ signedIn, first: { clips: expect.arrayContaining([expect.objectContaining({ slug: "test-mossy-maze" })]) } });
+  expect(trips).toBe(most);
+});
+
+test.each([["signed out", false, 19], ["signed in", true, 25]] as const)("a game page, %s", async (_, signedIn, most) => {
+  const { trips, answer } = await openGame(signedIn);
+  expect(answer).toMatchObject({ signedIn, game: { state: "ready", slug: "test-bloom" }, reviews: { slug: "test-bloom" }, talks: { slug: "test-bloom" } });
+  expect(trips).toBe(most);
+});

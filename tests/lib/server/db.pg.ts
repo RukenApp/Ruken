@@ -2,10 +2,10 @@
 // open while it runs and closed once it ends, failed or not, so no request leaves a connection behind (spec slice 1,
 // edge case "leaving mid-request"). Run with `pnpm test:pg`.
 import { afterAll, describe, expect, it } from "bun:test";
-import { PrismaPg } from "@prisma/adapter-pg";
 import pg from "pg";
 import { WAIT_BUDGET_MS } from "../../../src/lib/machines/budget.ts";
-import { createSharedClient, databasePerRequest, poolOptions, prisma } from "../../../src/lib/server/db.ts";
+import { createSharedClient, databasePerRequest, prisma } from "../../../src/lib/server/db.ts";
+import { openConnection } from "../../../src/lib/server/pool.ts";
 import { PrismaClient } from "../../support/generated/prisma/client.ts";
 
 const DATABASE = process.env.TEST_DATABASE_URL;
@@ -31,7 +31,7 @@ const openConnections = async (expected = 0) => {
   return count;
 };
 
-const client = createSharedClient(() => new PrismaPg(poolOptions(marked)).connect(), PrismaClient as never);
+const client = createSharedClient(() => openConnection(marked), PrismaClient as never);
 // What the Worker finishes after the answer has gone (its waitUntil): the closes, awaited before each count.
 let after: Promise<unknown>[] = [];
 const closing = async () => {
