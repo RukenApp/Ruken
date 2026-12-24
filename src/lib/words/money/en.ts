@@ -24,6 +24,8 @@ export const words = {
   limited: "You've done that a lot. Wait a little, then try again.", missing: "This isn't here.",
   page: {
     line: (least: string) => `Statements are final on the 10th. We pay on the 15th, once you're owed ${least}. Only you and people with a share see this.`,
+    // For someone under 18, whom nobody pays yet, so it promises no payday.
+    young: "Statements are final on the 10th. Only you and people with a share see this.",
     // While nobody can pay or be paid. Nothing here speaks of a bank, a wallet or a tax form, because none can be added.
     off: (least: string) => `${nobodyPays} From launch, statements are final on the 10th, and we pay on the 15th, once you're owed ${least}. Only you and people with a share see this.`,
     // While payouts are off, `pay.off` says it instead.

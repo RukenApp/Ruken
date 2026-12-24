@@ -83,6 +83,12 @@ export function paydayOf(month: Month): Day {
   return day;
 }
 
+/** The month whose payday comes next, today's too: the last one until it was paid, and then this one. */
+export function paidNext(epochMs: number): Month {
+  const month = monthOf(epochMs), before = addMonths(month, -1);
+  return chicagoDayOf(epochMs) <= paydayOf(before) ? before : month;
+}
+
 /**
  * The last day of a payment that is for more than 31 days, or null when it is for 31 or fewer. Such a payment is split only
  * once that day has passed. It is longer only when both its Chicago days and its hours are, because a clock change can add an

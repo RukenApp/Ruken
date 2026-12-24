@@ -5,6 +5,7 @@ import { addDays, addMonths, finalFrom, startOf, type Day, type Month } from "..
 import { bringerOf, cameBackOf, type PoolMonth } from "../month.ts";
 import type { Down, Payouts, Takings } from "../ports.ts";
 import { RULES } from "../rules.ts";
+import { partOf } from "../sums.ts";
 import { settledOf } from "./fixes.ts";
 import { CUSTODIAN, doesNotFit, nextToClose, notOlder, nothingYet, UNPOSTED, type Counted, type MoneyDay } from "./incoming.ts";
 import { ENTRY_KEYS, inLedger, type LedgerTx } from "./ledger.ts";
@@ -283,6 +284,37 @@ interface Reached {
 
 const dayOf = (date: Date): Day => date.toISOString().slice(0, 10);
 
+/** The payments that reached a month's pool and stood as it ended, each with the maker who brought its member. */
+const reachedIn = (tx: LedgerTx, month: Month, only = Prisma.empty) => tx.$queryRaw<Reached[]>(Prisma.sql`
+  SELECT m."id", c."userId", m."makersCents" AS "cents", m."rules", m."at", m."laterUntil", ${stood()} AS "stands",
+    s."startedAt", u."id" AS "broughtBy", l."lastDay", f."makerUserId" AS "fanOf",
+    (SELECT min(p."paidAt") FROM "MembershipCharge" p WHERE p."userId" = c."userId") AS "firstPaidAt"
+  FROM "MoneyIn" m JOIN "MembershipCharge" c ON c."id" = m."sourceId"
+  LEFT JOIN LATERAL (SELECT * FROM "MembershipStart" t WHERE t."userId" = c."userId" ORDER BY t."startedAt", t."id" LIMIT 1) s ON true
+  LEFT JOIN "User" u ON u."id" = s."broughtByUserId" AND u."status" <> 'deleted' AND u."id" <> ${CUSTODIAN}
+  LEFT JOIN "MoneyLeaving" l ON l."userId" = u."id"
+  LEFT JOIN "StudioLine" f ON f."kind" = 'fan' AND f."refId" = m."id"
+  WHERE m."kind" = 'membership' AND ${REACHED} = ${month} AND ${stood(month)} ${only} ORDER BY m."id"`);
+
+/** The maker a payment counts for. They earned it when they were still here on the day it was paid, or was split. */
+function bringerFor({ userId, at, laterUntil, stands, startedAt, broughtBy: maker, lastDay, firstPaidAt }: Reached, months: number) {
+  const earned = laterUntil ? addDays(dayOf(laterUntil), 1) : chicagoDayOf(at.getTime());
+  if (!stands || !startedAt || lastDay && dayOf(lastDay) < earned) return null;
+  return bringerOf({ userId, starts: [{ startedAt, broughtBy: maker }], firstPaidAt }, at, months);
+}
+
+const rulesOf = (paid: Pick<Reached, "rules">) => RULES.find(({ number }) => number === paid.rules)!;
+
+/** What the fans these makers brought have put aside for them so far in a month that isn't final. */
+export async function fansSoFar(tx: LedgerTx, month: Month, makers: readonly string[]): Promise<Map<string, bigint>> {
+  const all = new Map<string, bigint>();
+  for (const paid of makers.length ? await reachedIn(tx, month, Prisma.sql`AND u."id" IN (${Prisma.join([...makers])})`) : []) {
+    const { fanMonths, fanPercent } = rulesOf(paid), maker = bringerFor(paid, fanMonths);
+    if (maker) all.set(maker, (all.get(maker) ?? 0n) + partOf(BigInt(paid.cents), fanPercent));
+  }
+  return all;
+}
+
 /**
  * What a month's pool is shared by, as `sharePool` takes it. It writes nothing. A payment counts by how it stood as the month ended,
  * but one given back since then makes no fan part, because the refund already took all of it from the pool.
@@ -296,16 +328,7 @@ export async function poolOf(tx: LedgerTx, month: Month): Promise<PoolMonth> {
   const carried = await tx.poolRun.findUnique({ where: { period: before }, select: { carryCents: true } });
   const fake = await tx.journalLine.aggregate({ where: { account, entry: { idempotencyKey: { startsWith: "hold:", endsWith: ":fake" } } }, _sum: { amount: true } });
 
-  const reached = await tx.$queryRaw<Reached[]>(Prisma.sql`
-    SELECT m."id", c."userId", m."makersCents" AS "cents", m."rules", m."at", m."laterUntil", ${stood()} AS "stands",
-      s."startedAt", u."id" AS "broughtBy", l."lastDay", f."makerUserId" AS "fanOf",
-      (SELECT min(p."paidAt") FROM "MembershipCharge" p WHERE p."userId" = c."userId") AS "firstPaidAt"
-    FROM "MoneyIn" m JOIN "MembershipCharge" c ON c."id" = m."sourceId"
-    LEFT JOIN LATERAL (SELECT * FROM "MembershipStart" t WHERE t."userId" = c."userId" ORDER BY t."startedAt", t."id" LIMIT 1) s ON true
-    LEFT JOIN "User" u ON u."id" = s."broughtByUserId" AND u."status" <> 'deleted' AND u."id" <> ${CUSTODIAN}
-    LEFT JOIN "MoneyLeaving" l ON l."userId" = u."id"
-    LEFT JOIN "StudioLine" f ON f."kind" = 'fan' AND f."refId" = m."id"
-    WHERE m."kind" = 'membership' AND ${REACHED} = ${month} AND ${stood(month)} ORDER BY m."id"`);
+  const reached = await reachedIn(tx, month);
   // A day two of someone's longer payments touch is the first one's.
   const longPlay = await tx.$queryRaw<{ id: string; gameId: string; seconds: number }[]>(Prisma.sql`
     SELECT y."id", d."gameId", sum(d."seconds")::int AS "seconds"
@@ -329,19 +352,13 @@ export async function poolOf(tx: LedgerTx, month: Month): Promise<PoolMonth> {
     : await tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT g."id" FROM "Game" g LEFT JOIN "MoneyLeaving" l ON l."userId" = g."makerUserId"
         WHERE g."makerUserId" = ${CUSTODIAN} OR l."lastDay" < ${begins}::date`);
 
-  /** The maker a payment counts for. They earned it when they were still here on the day it was paid, or was split. */
-  function broughtBy({ userId, at, laterUntil, stands, startedAt, broughtBy: maker, lastDay, firstPaidAt }: Reached, months: number) {
-    const earned = laterUntil ? addDays(dayOf(laterUntil), 1) : chicagoDayOf(at.getTime());
-    if (!stands || !startedAt || lastDay && dayOf(lastDay) < earned) return null;
-    return bringerOf({ userId, starts: [{ startedAt, broughtBy: maker }], firstPaidAt }, at, months);
-  }
   const hours = Map.groupBy(longPlay, ({ id }) => id);
   return {
     poolCents: run ? run.poolCents : -(holds._sum.amount ?? 0n),
     payments: reached.map(paid => {
-      const { fanPercent, fanMonths } = RULES.find(({ number }) => number === paid.rules)!;
+      const { fanPercent, fanMonths } = rulesOf(paid);
       return {
-        id: paid.id, userId: paid.userId, cents: BigInt(paid.cents), rules: paid.rules, fanPercent, broughtBy: run ? paid.fanOf : broughtBy(paid, fanMonths),
+        id: paid.id, userId: paid.userId, cents: BigInt(paid.cents), rules: paid.rules, fanPercent, broughtBy: run ? paid.fanOf : bringerFor(paid, fanMonths),
         ...(paid.laterUntil && { longPlay: (hours.get(paid.id) ?? []).map(({ gameId, seconds }) => ({ gameId, seconds })) }),
       };
     }),

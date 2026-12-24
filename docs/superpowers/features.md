@@ -785,6 +785,18 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `ruken kit`, `kit add` and `kit stop`, which asks for the code first, and the API: `tests/api/v1-cli.pg.ts`. The AI tools send the same: `tests/packages/ruken-parity.test.ts`.
 - None can be added in production until Privacy covers it, two at once, and another maker's game: `tests/features/kit/signals.pg.ts` and `making.pg.ts`. Studio's commands ask for the page's own address, a signed-in maker and their own game first: `tests/features/kit/maker-api.test.ts`.
 
+## Maker money (slice 10)
+
+### F1. Money
+
+- `tests/journeys/money/money.pw.ts` › `a maker sees what they earned and when it's paid`
+- `tests/journeys/money/money.pw.ts` › `someone who shares a studio's money sees the studio's and only their own pay`
+- `tests/journeys/money/money.pw.ts` › `a maker with nothing yet sees no money and nothing to fill in`
+- `tests/journeys/site/money-budget.pw.ts` › `Money's script stays within its limit over the Studio's home`
+- Who gets in, what each of them reads to the cent, the two words that are all anyone is told of someone else's pay, someone only an ask names, a late statement, a paused payday and the last pay: `tests/features/money/money-page.pg.ts`.
+- Every state of the page and of a pay at the four layouts, that no day is promised while something is in the way or to someone under 18, and no bank offered before there is a page for it: the stories of `Studio/Money`, checked by `tests/stories/studio-money.pw.ts` and the catalogue.
+- While nobody can be paid, `/studio/money` answers `404` to everyone: `tests/features/money/money-routes.test.ts`.
+
 ## Public pages
 
 - The frame round every public page: `src/features/pages/frame/`, drawn by `src/routes/(public)/+layout.svelte`. Its stories: `tests/stories/public.pw.ts`.

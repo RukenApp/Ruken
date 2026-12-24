@@ -1,6 +1,7 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { chicagoDayOf } from "../../lib/clock.ts";
-import type { Month } from "./calendar.ts";
+import type { Day, Month } from "./calendar.ts";
+import type { PayState } from "./pay-state.ts";
 import { RULES, rulesFor, type Rules } from "./rules.ts";
 import type { Share } from "./split.ts";
 import { partOf, shareOut } from "./sums.ts";
@@ -204,6 +205,76 @@ export interface StatementDocument {
   cents: number;
   people: (Share & { cents: number })[];
   rates: Pick<Rules, "number" | "extraPercent" | "poolPercent" | "fanPercent">[];
+}
+
+/** A bank or a wallet, by its end. */
+export interface WayEnd { kind: "bank" | "usdc"; last4: string }
+/** Someone in a split, as the others see them. `waits` is all these are told of what is in the way of that person's pay. */
+export interface PaidPerson {
+  /** None for someone who left. */
+  name: string | null;
+  you: boolean;
+  /** Their share this month and next month. 0 for someone who has none then. */
+  percent: number;
+  next: number;
+  waits: "no-way" | "waits" | null;
+}
+
+/** What someone is paid, as only they see it. */
+export interface OwnPay {
+  state: PayState;
+  /** From final months. Below zero when they owe it back. */
+  cents: number;
+  way: WayEnd | null;
+  /** The day it comes. Null while something is in the way of that. */
+  coming: Day | null;
+  /** The payday that comes next, and the one after it. Nobody under 18 is given either. */
+  days: { next: Day; after: Day } | null;
+  /** The last pay that left, while nothing newer is owed. `on` is the day it arrived, or the payday it is on its way for, while that isn't over. */
+  last: { cents: number; on: Day | null; arrived: boolean; way: WayEnd | null } | null;
+  /** The payday the way said no to. */
+  refusedOn: Day | null;
+  /** The only way they ever saved, that they were never checked, and that a tax form was sent and has to be put right. */
+  onlyWay: boolean;
+  unchecked: boolean;
+  fixTax: boolean;
+  /** Theirs of what is held while a person looks. */
+  held: { id: string; cents: number; says: string }[];
+}
+
+/** One studio's money, for its maker and whoever shares it. */
+export interface StudioMoney {
+  id: string;
+  name: string | null;
+  yours: boolean;
+  /** Months that aren't final, the newest first: extras and fans, without the pool. `final` is the day its statement is due, once that has passed null. */
+  open: { month: Month; cents: number; final: Day | null }[];
+  /** All of this year's statements together, when the reader may see every one of them. */
+  year: { cents: number; upTo: Month } | null;
+  statements: { id: string; month: Month; cents: number; mine: "paid" | "waits" | "final"; paidOn: Day | null }[];
+  /** None for someone who shares it no more. */
+  shares: {
+    people: PaidPerson[];
+    /** The month other shares start, when everyone agreed to some. */
+    from: Month | null;
+    /** The others an open ask waits for. */
+    asked: (string | null)[] | null;
+  } | null;
+}
+
+/** What Money shows one person. */
+export interface MoneyPage {
+  /** Asks of others that name them. For someone with nothing else here, this is the whole page. */
+  asks: { id: string; name: string | null }[];
+  studios: StudioMoney[];
+  /** None for someone only an ask names. */
+  pay: OwnPay | null;
+  under18: boolean;
+  leastCents: number;
+  /** Staff paused payday. */
+  paused: boolean;
+  /** The oldest month whose statement should have been final by now. */
+  late: Month | null;
 }
 
 function plain(cents: bigint): number {

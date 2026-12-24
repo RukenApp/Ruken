@@ -15,7 +15,7 @@ it("classifies every page and endpoint, including server-only routes", () => {
   expect(consentRoute("/make/[game]/playtesters")).toBe("show");
   expect(consentRoute("/p/[token]")).toBe("machine");
   for (const id of ["/staff", "/staff/games", "/staff/games/[slug]", "/staff/reports", "/staff/reports/[slug]",
-    "/studio", "/make", "/make/new", "/make/[game]/[question=question]", "/make/[game]/agreement", "/make/[game]", "/make/[game]/play", "/make/[game]/report",
+    "/studio", "/studio/money", "/make", "/make/new", "/make/[game]/[question=question]", "/make/[game]/agreement", "/make/[game]", "/make/[game]/play", "/make/[game]/report",
     "/make/[game]/check", "/make/[game]/page", "/make/[game]/page/post", "/make/[game]/clips", "/make/[game]/numbers", "/make/[game]/store", "/make/[game]/store/new", "/make/[game]/store/[extra=id]", "/make/[game]/store/[extra=id]/[step=extrastep]",
     "/make/[game]/achievements", "/make/[game]/achievements/new", "/make/[game]/achievements/[award=id]", "/make/[game]/achievements/[award=id]/[step=awardstep]", "/make/[game]/kit", "/legal/maker-agreement",
     "/make/page", "/make/page/[room]", "/make/page/links", "/make/page/links/[link]",
@@ -87,7 +87,7 @@ it.each([
   "/staff/people/[id=id]", "/staff/first-week", "/staff/practice", "/staff/how", "/staff/how/[page]",
 ])("shows the consent choice in %s", id => expect(consentRoute(id)).toBe("show"));
 
-it.each(["/staffing", "/held/other"])("does not know %s, which only starts like a staff or held page", id => {
+it.each(["/staffing", "/studios", "/newsroom", "/held/other"])("does not know %s, which only starts like a page it knows", id => {
   expect(consentRoute(id)).toBeUndefined();
 });
 

@@ -122,6 +122,8 @@ type Named = Prisma.UserGetPayload<{ select: typeof named }>;
 const nameOf = (person?: Named) => person?.status !== "active" ? null : person.makerPage?.name || person.name;
 const peopleOf = async (ids: readonly string[]) =>
   new Map((await prisma().user.findMany({ where: { id: { in: [...ids] } }, select: named })).map(person => [person.id, person]));
+/** What others in a split call each of these people. */
+export const namesOf = async (ids: readonly string[]) => new Map([...await peopleOf(ids)].map(([id, person]) => [id, nameOf(person)]));
 
 /** One ask, for its maker and everyone in it. Null for anyone else, as if there were none. */
 export async function shareAskFor(askId: string, viewerId: string, clock: Clock = systemClock): Promise<ShareAskView | null> {

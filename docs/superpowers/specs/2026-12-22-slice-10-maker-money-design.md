@@ -219,6 +219,19 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **The email says what the code is for.** It reads `Your code to choose a new password is …` now, and the same code also says it's you before a change to how you're paid. E2 changes the line so it is true for both.
 - **A wallet's own checksum catches most typing slips.** An address with both small and capital letters carries one in its letters (EIP-55), so E2 checks it on the server, before anything is saved, and a wrong one answers `address`. One written all in small letters or all in capitals has none and is taken, so it is still shown again in full. The check needs Keccak-256, which is not the SHA3-256 that Node and Workers have. E2 writes that small hash itself, with no new dependency, and tests it on the published values of both. The addresses in `ways.pg.ts` are made up and don't pass, so they change with it. The two in `scripts/seed-money.ts` are written all in small letters, so there is no checksum in them, and E2's form would take them.
 
+**What Unit F1 adds to sections 1, 4 and 12.**
+
+- **While payouts are `off`, `/studio/money` is `404` to everyone and the Studio's home shows no row**, as the pay addresses do. Section 4.1 and criterion 22 say that production shows `No money yet`; the coordinator of this slice chose the `404`. The page still has its `off` state, with its story, so a change of that is one line in the route.
+- **`moneyPage()` in `store/statements.ts` is all that the page is given**, and it answers null for someone Money doesn't open for. Besides those of 4.1, it opens for someone who shares a studio's money no more but has a statement that names them: what they earned stays theirs to read. Such a person sees no open month and no shares.
+- **`nextPay()` is what the next payday pays someone**, or null. E2 writes `Your next pay` from it after the join. H2's `peopleOwed()` answers the same facts and leaves out what a leaver's open months lose, so whoever joins the two puts it in place of `payeesOf()`.
+- **What others are told of someone is worked out on the server**: `no-way`, `waits` or nothing, and nothing at all while they are owed nothing. The page's data has no id of anyone else, and a sharer who came later in the year gets no sum for the year.
+- **An open month shows only to those who share that month**, and every month that isn't final has a tile, not only this one. `This month so far` is the studio's extras and fans together, before it is shared out.
+- **A day is promised only when it can be kept.** `Coming on` needs a `ready` pay, a payday that isn't paused, and that month's statement not late. Until then the tile says `Waiting`. `Paid on` is the last pay, while nothing newer is owed. Someone under 18 is given no payday at all, and their page has a line of its own without one.
+- **Nothing here offers a bank until the page is given E2's address** (`pay` on `MoneyPage`). The join gives it in `src/routes/studio/money/+page.svelte`, and then the card's button and `How you're paid` appear. The tax form's row comes with E2 too.
+- **`paused` reads the `payouts` switch** that I3 will write, as H2 does.
+- **`/studio` and all under it ask for consent by one rule** in `consent-routes.ts`, which every page loads. So later units only add their addresses to its test.
+- The statement and its file are a branch of their own, on top of this one. Until then a statement's row has no `Open`.
+
 **What Unit L adds to sections 9 and 10.**
 
 - **The seed is one transaction, written once.** The first payment is the mark that it is all in, because nothing can delete that row. **A preview whose books began without it gets none of it**, with a `::warning::` in the job, because nothing may go into a month from before its first. The rest of the seed goes on. So the preview has to be seeded before `/jobs/money` first runs there.
