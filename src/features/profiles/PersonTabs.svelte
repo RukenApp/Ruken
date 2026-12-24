@@ -123,7 +123,7 @@
 <style>
   .person { width: min(100%, var(--reading-width)); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
   .person :global(.rk-tabs) { justify-self: center; }
-  :global([data-themed="true"]) .person :global(.rk-tab[data-state="active"]) { background: var(--pg-text); color: var(--pg-bg); --chalk: var(--pg-bg); }
+  :global([data-themed="true"]) .person :global(.rk-tab[data-state="active"]) { background: var(--pg-text); color: var(--pg-bg); --chalk: var(--pg-bg); --felt-raised: var(--pg-text); }
   @media (max-width: 37.5rem) and (orientation: portrait) {
     .with-clips :global(.rk-tabs) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: auto; }
     .with-clips :global(.rk-tab) { padding-inline: var(--space-1); font-size: var(--text-xs); }

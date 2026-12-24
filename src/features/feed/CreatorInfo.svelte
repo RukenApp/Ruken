@@ -101,7 +101,7 @@
     .info { gap: var(--space-1); font-size: var(--text-sm); }
     .who :global(.face) { width: var(--face-small); height: var(--face-small); }
     .info :global(.follow) { padding-inline: var(--space-3); font-size: var(--text-sm); }
-    .info > :where(:not(.pair)) :global(.play) { min-height: var(--target); padding-inline: var(--space-7); font-size: var(--text-lg); }
+    .info :global(.play) { min-height: var(--target); padding-inline: var(--space-7); font-size: var(--text-lg); }
   }
   @media (orientation: landscape) and (max-height: 31.25rem) {
     p { display: none; }
