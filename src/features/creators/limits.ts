@@ -23,6 +23,8 @@ export const CLIP_BYTES = 95_000_000;
 export const CLIP_LEAST_MS = 15_000;
 export const CLIP_MOST_MS = 60_500;
 export const SAYS_MOST = 100;
+/** How long the address of a clip's file is good for, and the longest that a browser keeps one. So that long after a clip is hidden nobody can play it. */
+export const ADDRESS_MS = 5 * 60_000;
 
 /** A stream is live while it was seen on the air within this long. */
 export const LIVE_FOR_MS = 5 * 60_000;

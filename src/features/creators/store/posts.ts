@@ -1,9 +1,45 @@
+import { systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
-import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
+import { Prisma } from "../../../lib/server/generated/prisma/client.ts";
+import { ageBand } from "../../accounts/accounts.ts";
+import { apartSql } from "../../people/people.ts";
 import { lookedAtNow } from "../../record/record.ts";
 import { notBuilt } from "../not-built.ts";
-import type { PostState } from "../ports.ts";
-import { clipIdOf, type Why } from "../states.ts";
+import type { PostState, SeenPost } from "../ports.ts";
+import { canSee, clipIdOf, factsOf, type Asker, type PostRows, type Why } from "../states.ts";
+
+type Row = Pick<PostRows, "id" | "state" | "gone" | "round" | "encoded" | "harm" | "reported">
+  & Pick<PostRows["game"], "makerId" | "ageRating" | "out" | "takesPosts" | "apart"> & { creatorId: string; adultOn: Date | null; here: boolean };
+/**
+ * These posts as whoever asks may see them. One that isn't in the answer isn't there for them. All that says so is read here, in one question, as
+ * a clip that plays longer than its address is good asks it for each piece. Unit A10 adds the streams.
+ */
+export async function seenPosts(root: Parameters<typeof factsOf>[0], asker: Asker, ids: readonly string[], clock = systemClock): Promise<ReadonlyMap<string, SeenPost>> {
+  const now = new Date(clock.epochMs());
+  const rows = await prisma().$queryRaw<Row[]>`
+    SELECT p.id, p.state, p."creatorUserId" AS "creatorId", u."adultOn", g."makerUserId" AS "makerId", coalesce(g."ageRating", 'age_18') AS "ageRating",
+      EXISTS (SELECT 1 FROM "LockedPostDeleted" d WHERE d."postId" = p.id) AS gone,
+      CASE WHEN c."cameAt" IS NOT NULL THEN c.round END AS round, c."encodedAt" IS NOT NULL AS encoded,
+      u.status = 'active' AND NOT EXISTS (SELECT 1 FROM "AccountHold" h WHERE h."userId" = u.id AND h."liftedAt" IS NULL
+        AND (h.until IS NULL OR h.until > ${now}::timestamptz)) AS here,
+      g.state = 'live' AND g."livePullId" IS NOT NULL AS out,
+      NOT EXISTS (SELECT 1 FROM "FanClipsOff" f WHERE f."gameId" = g.id) AS "takesPosts",
+      NOT ${apartSql(Prisma.sql`p."creatorUserId"`, Prisma.sql`g."makerUserId"`)} AS apart,
+      -- Only staff see a post for this, so it is asked for them alone.
+      ${asker === "reports"}::boolean AND EXISTS (SELECT 1 FROM "CreatorReport" r WHERE r."postId" = p.id) AS reported,
+      coalesce((SELECT json_agg(json_build_object(
+          'last', (SELECT b."closedAs" FROM "CreatorReport" b WHERE b."userId" = r."userId" AND b.reason = 'child' AND b."closedAs" <> 'gone'
+            ORDER BY b."closedAt" DESC LIMIT 1),
+          'again', EXISTS (SELECT 1 FROM "CreatorReport" b WHERE b."postId" = r."postId" AND b.reason = 'child' AND b."closedAs" <> 'gone')))
+        FROM "CreatorReport" r WHERE r."postId" = p.id AND r.reason = 'child' AND r."closedAt" IS NULL), '[]') AS harm
+    FROM "CreatorPost" p JOIN "FanClip" c ON c."postId" = p.id JOIN "User" u ON u.id = p."creatorUserId" JOIN "Game" g ON g.id = p."gameId"
+    WHERE p.id = ANY(${[...ids]}::text[])`;
+  return new Map(rows.flatMap(({ creatorId, adultOn, here, makerId, ageRating, out, takesPosts, apart, ...post }) => {
+    const seen = canSee(asker, factsOf(root, { ...post, kind: "clip", seenAt: null, switchedOff: false,
+      creator: { id: creatorId, ageBand: ageBand(adultOn, clock), here, stopped: false }, game: { makerId, ageRating, out, takesPosts, apart } }, clock));
+    return seen ? [[post.id, seen] as const] : [];
+  }));
+}
 
 /**
  * Puts a locked post where `afterLock()` says, and answers that, or null when it isn't locked any more. `rest` is what its look said without the
