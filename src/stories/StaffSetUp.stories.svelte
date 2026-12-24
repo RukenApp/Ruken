@@ -11,7 +11,7 @@
   // As it is in production today: nothing can go on yet, and only the owner could press.
   const looks: LooksView = { owner: false, first: { days: 0, agreed: 0, of: 0, ready: false }, rows: [
     { name: "ai_looks", on: false, last: null, waits: ["checker", "limit", "privacy"] }, { name: "ai_look_messages", on: false, last: null, waits: ["first", "built", "privacy"] },
-    { name: "ai_look_hide", on: false, last: null, waits: ["first"] }] };
+    { name: "ai_look_hide", on: false, last: null, waits: ["first"] }, { name: "ai_look_care", on: false, last: null, waits: ["first", "guide", "privacy"] }] };
   /** The owner's room, with some of them on and nothing left to wait for but the first. */
   const checks = (on: LookKey[], first: Partial<LooksView["first"]> = {}, last: typeof off | null = null, owner = true): LooksView => ({ owner, first: { ...looks.first, ...first },
     rows: looks.rows.map(row => ({ ...row, on: on.includes(row.name), last, waits: row.name === "ai_looks" || on.includes("ai_looks") ? [] : ["first"] })) });
@@ -45,7 +45,7 @@
 <Story asChild name="SetUp new posts on, lead"><SetUp {closed} {onback} {onagain} view={{ ...view, looks: checks(["ai_looks"], early, null, false), up: looksAre("working") }} /></Story>
 <Story asChild name="SetUp new posts by the free checker"><SetUp {closed} {onback} {onagain} view={{ ...view, looks: checks(["ai_looks"], early), up: looksAre("free") }} /></Story>
 <Story asChild name="SetUp nothing checks new posts"><SetUp {closed} {onback} {onagain} view={{ ...view, looks: checks(["ai_looks"], early), up: looksAre("down") }} /></Story>
-<Story asChild name="SetUp new posts all on"><SetUp {closed} {onback} {onagain} view={{ ...view, looks: checks(["ai_looks", "ai_look_messages", "ai_look_hide"], enough), up: looksAre("working") }} /></Story>
+<Story asChild name="SetUp new posts all on"><SetUp {closed} {onback} {onagain} view={{ ...view, looks: checks(["ai_looks", "ai_look_messages", "ai_look_hide", "ai_look_care"], enough), up: looksAre("working") }} /></Story>
 <Story asChild name="SetUp new posts turned off"><SetUp {closed} {onback} {onagain} view={{ ...view, looks: checks([], {}, off) }} /></Story>
 <Story asChild name="SetUp hiding stopped itself"><SetUp {closed} {onback} {onagain} view={{ ...view, looks: stoppedItself, up: looksAre("working") }} /></Story>
 <Story asChild name="SetUp turning new posts on"><SetUp {closed} {onback} {onagain} view={{ ...view, looks: checks([]) }} sample={{ look: { asking: "ai_looks" } }} /></Story>

@@ -46,6 +46,13 @@ export async function maker(browser: Browser, info: TestInfo, area: string) {
       await db.moderationNotice.create({ data: { userId: id, kind: "post_hidden", at: new Date() } });
       return postId;
     },
+    /** A talk of theirs that is up, whose writer may want to hurt themselves. It has waited longer than any other. Answers the talk's id and the card's. */
+    async needsHelp(body: string) {
+      const { id: gameId } = await db.game.findFirstOrThrow({ where: { slug: "test-orbit-hop" } }), at = new Date("2001-02-03T04:05:06Z");
+      const { id: talk } = await db.talk.create({ data: { gameId, userId: id, title: "I'm tired", body, madeAt: at, changedAt: at } });
+      const { id: card } = await db.aiFlag.create({ data: { kind: "care", thingId: "talk/" + talk, personId: id, reason: "self_harm", wouldHide: false, at } });
+      return { talk, card };
+    },
     /** A name of theirs that our AI hid by itself, with its words on its card. It has waited longer than any other. Answers the card's id. */
     async hiddenName(kept: string) {
       const stands = { name: "Player 4821" };

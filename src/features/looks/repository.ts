@@ -1,4 +1,5 @@
 import { createHash, createHmac } from "node:crypto";
+import { captureException } from "@sentry/sveltekit";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { servedTypeFor } from "../../lib/files/content-types.ts";
 import { cleanPicture } from "../../lib/files/picture.ts";
@@ -15,7 +16,7 @@ import { clearLabel, lockPicture, recheckLink, setLabel, takeDownPicture } from 
 import { aiStops, appendRecord, blot, cameTo, chicagoDay, endLock, hiddenLabels, lastCalls, lastDone, lockAiLimit, looksOn, newestCall, otherSince, recordAiCall, restLooks, settle, tell, wasShown, type AiHold, type FreeAiCall } from "../record/record.ts";
 import { hideReview, undoHidden, whoseReviews } from "../reviews/reviews.ts";
 import { hideTalk, undoHiddenPost, whosePosts, type Reason as PostReason } from "../talks/talks.ts";
-import { wordWithoutChild, type Said } from "./levels.ts";
+import { mayNeedHelp, wordWithoutChild, type Said } from "./levels.ts";
 import type { Back, LabelKind, PictureKind, Reason, Shut, Word } from "./ports.ts";
 import type { Thing } from "./questions.ts";
 
@@ -56,10 +57,11 @@ export type Row = About & {
   said: string | null; scores: Scores | null; aiCallId: string | null;
 };
 /**
- * Which words an answer is about. `print` is the fingerprint of all that was sent, and `words` that of what the member wrote alone.
+ * Which words an answer is about. `print` is the fingerprint of all that was sent, and `words` that of what the member wrote alone. `plain`
+ * leaves out the question about the writer, so what a person said of these words holds whether or not that is asked.
  * Harm to a child goes by `words`: it is the same harm when the same words are saved again, or when something around them changes.
  */
-type Prints = { print: string; words: string };
+type Prints = { print: string; plain: string; words: string };
 /** What a row keeps of an answer. `said` is the fingerprint of what was sent, or null when the same words must be looked at again. */
 export type Kept = { said: string | null; scores: Said; aiCallId: string | null };
 /**
@@ -173,7 +175,7 @@ async function pictureOf(db: Tx, kind: PictureKind, id: string): Promise<Post | 
     hiddenById: check.decidedById, place: { game: "", address: "", answers: null } };
 }
 /** A post, a label or a picture as it is now, with whoever wrote each part of what would be sent. */
-async function postOf(db: Tx, kind: Looked, id: string): Promise<Post | null> {
+export async function postOf(db: Tx, kind: Looked, id: string): Promise<Post | null> {
   if (isLabel(kind)) return labelOf(db, kind, id);
   if (isPicture(kind)) return pictureOf(db, kind, id);
   if (kind === "review") {
@@ -274,13 +276,12 @@ export async function holdReturned({ kind, thingId, personId }: About, { looks }
 }
 /**
  * What was said of just these words, on any post, by a call in the last 30 days. The call's own time counts, so saving the words
- * again never makes that longer. `left_up` is when staff once let a post with just these words stay up. `notHarm` is when the Owner
+ * again never makes that longer. `leftUp` is when staff once let a post with just these words stay up. `notHarm` is when the Owner
  * said that they aren't harm on this very post, whatever it said in between and whatever is around them now. All else that an answer
  * says still counts then, and with none left the checker is asked again. On any other post the Owner's word only ends that answer.
  */
-export async function saidBefore({ kind, thingId }: Row, { print, words }: Prints, now: Date): Promise<{ kept: Kept | null; notHarm: boolean } | "left_up"> {
-  const db = prisma();
-  if (await db.aiFlag.count({ where: { said: print, decision: { in: ["left_up", "put_back"] } } })) return "left_up";
+export async function saidBefore({ kind, thingId }: Row, { print, plain, words }: Prints, now: Date): Promise<{ kept: Kept | null; notHarm: boolean; leftUp: boolean }> {
+  const db = prisma(), leftUp = await db.aiFlag.count({ where: { said: { in: [print, plain] }, decision: { in: ["left_up", "put_back"] } } }) > 0;
   const notHarm = ruled(await copiesOf({ kind, id: thingId }, endOf(words), db)) === "fine";
   const rows = await db.aiLook.findMany({ where: { said: print }, select: { kind: true, thingId: true, scores: true, aiCallId: true } });
   const ids = rows.flatMap(({ aiCallId }) => aiCallId ?? []);
@@ -288,7 +289,7 @@ export async function saidBefore({ kind, thingId }: Row, { print, words }: Print
   const call = await newestCall(ids.filter(id => !wrong.some(({ aiCallId }) => aiCallId === id)), before(now, LASTS_MS));
   const found = call && rows.find(({ aiCallId }) => aiCallId === call);
   // The fingerprint stays on the row whose look it was.
-  return { notHarm, kept: !found ? null : { said: found.kind === kind && found.thingId === thingId ? print : null, scores: found.scores as unknown as Said, aiCallId: found.aiCallId } };
+  return { leftUp, notHarm, kept: !found ? null : { said: found.kind === kind && found.thingId === thingId ? print : null, scores: found.scores as unknown as Said, aiCallId: found.aiCallId } };
 }
 
 /** An answer to act on, and the words it is about. */
@@ -583,21 +584,40 @@ async function askStaff(tx: Tx, about: About, changedAt: Date, word: Word, { sai
   await holdHidden(tx, about, isPicture(kind) ? word.reason : reason, aiCallId, now);
 }
 /**
+ * Asks staff about a person who may want to hurt themselves (section 20). It changes nothing about the post. The card is of a kind of its
+ * own, so what else is asked about the post stands beside it, and an edit or a deletion leaves it open. The same thing that says the same
+ * again asks nobody twice.
+ */
+async function askCare(db: Tx, { kind, thingId, personId }: About, { print, kept }: Answered, now: Date) {
+  const card = { kind: "care", thingId: `${kind}/${thingId}`, said: print };
+  if (!await db.aiFlag.count({ where: card }))
+    await db.aiFlag.createMany({ skipDuplicates: true, data: { ...card, personId, aiCallId: kept.aiCallId, reason: "self_harm", wouldHide: false, at: now } });
+}
+/**
  * Does what an answer asks for. Possible harm to a child goes to the Owner. What isn't fine gets a card for staff and stays up. What is
  * clearly bad is hidden until they look, while the switch for that is on and its writer isn't leaving. It does so once every lock is
  * held, and only when the post is as it was read: new words, a deletion or a person who let it stay always win. The first switch stops
- * new questions, new cards and that hide, and never what goes to the Owner.
+ * new questions, new cards and that hide, and never what goes to the Owner. A writer who may need help gets a card whatever the rest of the
+ * answer is, and also when the Owner alone may read the post.
  */
 export async function finish(row: Row, { files, looker }: Pick<AppRoot, "files" | "looker">, answer: Answered, now: Date): Promise<void> {
-  const { kind, thingId, personId } = row, { changedAt, wrote, print, word, kept } = answer;
-  if (word.say === "owner") return handOn(row, heldOf(answer), files, now);
+  const { kind, thingId, personId } = row, { changedAt, wrote, plain, word, kept } = answer, needsHelp = mayNeedHelp(kind, kept.scores);
+  if (word.say === "owner") {
+    // Nothing about this card may keep possible harm to a child from the Owner.
+    try {
+      if (needsHelp && (await looksOn(looker)).care) await askCare(prisma(), row, answer, now);
+    } catch { captureException(new Error("Someone who may need help has no card yet")); }
+    return handOn(row, heldOf(answer), files, now);
+  }
   try {
     await prisma().$transaction(async tx => {
       const stays = (await holdWriter(tx, personId)).length > 0, post = await holdPost(tx, kind, thingId);
       const { count } = await tx.aiLook.updateMany({ where: still(row), data: { ...kept, state: "done", doneAt: now, leaseUntil: null } });
-      const { looks, hide } = await looksOn(looker, tx);
+      const { looks, hide, care } = await looksOn(looker, tx);
       if (!count || !looks) throw new Undone();
-      if (post && !post.hiddenAt && post.changedAt.getTime() === changedAt.getTime() && post.wrote === wrote) await askStaff(tx, { kind, thingId, personId }, changedAt, word, { ...kept, said: print }, now, hide && stays);
+      const same = post?.changedAt.getTime() === changedAt.getTime() && post.wrote === wrote;
+      if (same && care && needsHelp) await askCare(tx, row, answer, now);
+      if (same && !post.hiddenAt) await askStaff(tx, { kind, thingId, personId }, changedAt, word, { ...kept, said: plain }, now, hide && stays);
     });
   } catch (problem) {
     if (!(problem instanceof Undone)) throw problem;

@@ -36,6 +36,20 @@ export const words = {
     game: decision("game"), review: decision("review"), talk: decision("talk"),
     answer: decision("answer"), reply: decision("answer"), help_answer: decision("answer"),
   },
+  // What a person at Ruken sends someone who may want to hurt themselves (AI moderation spec, section 20). Staff read it before they send it.
+  care: {
+    title: "A message from the people at Ruken",
+    lines: [
+      "Hi. We read what you wrote, and we're glad you said it. You're not in trouble.",
+      "You don't have to carry this alone. You can talk to a trained person right now, for free, day or night: call or text 988. If you're in danger right now, call 911.",
+    ],
+    canada: "If you're young, you can also call Kids Help Phone at 1-800-668-6868, or text CONNECT to 686868.",
+    more: [
+      "If you can, tell a parent or another adult you trust.",
+      "This message comes from the people who work at Ruken. We can't read an answer here, so please call or text one of the numbers above.",
+    ],
+    call: "Call 988", text: "Text 988",
+  },
   // What Ruken decided about them. The keys are the database's ModerationNoticeKind. `whys` is for what isn't on
   // their page: the profile words say why a page, a picture or a link went.
   told: {

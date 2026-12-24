@@ -26,11 +26,11 @@ const SWEEP_MS = 60_000;
 const LATE_MS = 5 * 60_000;
 const AT_ONCE = 3, AGAIN_MS = 2_000;
 
-/** How a post is looked at now, or null while the looks are off. The free checker goes on while the paid looks rest. */
-async function howNow(looker: Looker, now: Date): Promise<"paid" | "free" | null> {
-  const { looks, rests } = await looksOn(looker);
-  if (!looks) return null;
-  return rests || await isResting(now) ? "free" : "paid";
+/** How a post is looked at now, or null while the looks are off. The free checker goes on while the paid looks rest. `care` asks whether its writer needs help too. */
+type How = { paid: boolean; care: boolean };
+async function howNow(looker: Looker, now: Date): Promise<How | null> {
+  const { looks, rests, care } = await looksOn(looker);
+  return looks ? { paid: !rests && !await isResting(now), care } : null;
 }
 
 /** What a call came to, as one code. A refused or unread question about a child counts as the whole call: it decides everything. */
@@ -39,7 +39,7 @@ function codeOf(said: Said, word: Word) {
   return child === "refused" || child === "unread" ? child : "reason" in word ? word.reason : word.say;
 }
 
-async function lookAtRow({ looker, looks, files, clock, wait, until }: Run, row: Row, how: "paid" | "free" | null): Promise<unknown> {
+async function lookAtRow({ looker, looks, files, clock, wait, until }: Run, row: Row, how: How | null): Promise<unknown> {
   const printOf = printWith(looks), now = () => new Date(clock.epochMs()), held = heldOn(row) ?? await holdReturned(row, { looks }, now());
   // Possible harm to a child that we know of goes to the Owner, whatever became of the switch, the key or the post. No other row is taken while the looks are off.
   if (held) return handOn(row, held, files, now());
@@ -49,12 +49,16 @@ async function lookAtRow({ looker, looks, files, clock, wait, until }: Run, row:
   const post = await read(row, files, clock);
   if (post === "unclean") return giveUp(row, looker, now());
   if (!post) return close(row, "skipped", now());
-  const look = lookAt(post.thing, now()), print = printOf(allOf(look)), words = printOf(post.wrote);
-  const before = await saidBefore(row, { print, words }, now());
-  if (before === "left_up") return close(row, "done", now());
+  const at = now(), look = lookAt(post.thing, at, how.care), print = printOf(allOf(look)), plain = how.care ? printOf(allOf(lookAt(post.thing, at))) : print, words = printOf(post.wrote);
+  const before = await saidBefore(row, { print, plain, words }, at);
+  // A person let just these words stay up, for this post or another. Whether this writer needs help is still asked, as that is about a person.
+  if (before.leftUp && !how.care) return close(row, "done", now());
   // Once the Owner said that these words on this post aren't harm to a child, no answer says so again, an old one or a new one.
-  const judged = before.notHarm ? wordWithoutChild : wordOf;
-  const about = <K extends Pick<Kept, "scores">>(kept: K) => ({ changedAt: post.changedAt, wrote: post.wrote, place: post.place, print, words, word: judged(row.kind, look.wrote, kept.scores), kept });
+  const judged: typeof wordOf = (...answer) => {
+    const word = (before.notHarm ? wordWithoutChild : wordOf)(...answer);
+    return before.leftUp && word.say !== "owner" ? { say: "fine" } : word;
+  };
+  const about = <K extends Pick<Kept, "scores">>(kept: K) => ({ changedAt: post.changedAt, wrote: post.wrote, place: post.place, print, plain, words, word: judged(row.kind, look.wrote, kept.scores), kept });
   if (before.kept) {
     const answer = about(before.kept);
     await keep(row, answer, now());
@@ -68,7 +72,7 @@ async function lookAtRow({ looker, looks, files, clock, wait, until }: Run, row:
   if (!mayPay && isPost(row.kind)) await tellOfFlood(row, now());
 
   for (let again = false; ; again = true) {
-    const at = now(), aside = mayPay && how === "paid" ? await setAside({ lane: isPicture(row.kind) ? "pictures" : "words", micros: mostOf(looker, look), at }) : "free";
+    const at = now(), aside = mayPay && how.paid ? await setAside({ lane: isPicture(row.kind) ? "pictures" : "words", micros: mostOf(looker, look), at }) : "free";
     // Whatever stops the money, a call that cost too much included, the free checker goes on. It hides only possible harm to a child.
     const hold = typeof aside === "string" ? null : aside;
     const { costMicros, ...got } = hold ? await looker.look(look) : { ...await looker.glance(look), costMicros: 0 };

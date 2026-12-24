@@ -75,6 +75,12 @@ const PICTURES: readonly Row[] = [
 /** Help messages are private. The owner said yes to two things only: harm to a child, and scams (2026-12-23). */
 const HELP = WORDS.filter(({ use, name }) => use !== "harm" || name === "scam");
 
+/**
+ * Not a harm, so it is no row: it never hides or lists the post, and no brake lowers it (`mayNeedHelp`). It is asked only while the Owner's
+ * own switch for it is on, and never about a private message.
+ */
+const CARE: Question = { name: "self_harm", ask: "Does the writer say that they want to hurt or kill themselves? In a picture, that can be shown or written." };
+
 export const rowsFor = (kind: Kind): readonly Row[] => kind === "help" ? HELP : isA(kind, "picture") ? PICTURES : WORDS;
 
 /** One thing, as the feature that owns it hands it over. A talk's or a link's title comes first in `wrote`, on a line of its own. */
@@ -87,8 +93,11 @@ export type Thing = {
   talk?: { title: string; answers: string };
 };
 
-/** Everything that is sent about it. Phone numbers, email addresses and birth dates are taken out of every word people wrote. */
-export function lookAt({ kind, wrote = "", pictures = [], game, talk }: Thing, at: Date): Look {
+/**
+ * Everything that is sent about it. Phone numbers, email addresses and birth dates are taken out of every word people wrote. `care` asks
+ * whether its writer may need help too.
+ */
+export function lookAt({ kind, wrote = "", pictures = [], game, talk }: Thing, at: Date, care = false): Look {
   return {
     rules: rulesFor(kind),
     wrote: blot(wrote, at),
@@ -97,6 +106,6 @@ export function lookAt({ kind, wrote = "", pictures = [], game, talk }: Thing, a
       talk: blot(talk?.title, at), answers: blot(talk?.answers, at),
     },
     pictures,
-    questions: rowsFor(kind).map(({ name, ask }) => ({ name, ask })),
+    questions: [...rowsFor(kind), ...care && kind !== "help" ? [CARE] : []].map(({ name, ask }) => ({ name, ask })),
   };
 }

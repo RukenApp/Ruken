@@ -31,8 +31,8 @@ export type Looked =
   | { readonly got: "refused" | "unread"; readonly costMicros: number }
   | { readonly got: Stopped; readonly costMicros: number };
 
-/** The harms a free checker knows, by the names of our questions. */
-export const FLAGS = ["child", "sexual", "attack", "gore"] as const;
+/** What a free checker knows, by the names of our questions. */
+export const FLAGS = ["child", "sexual", "attack", "gore", "self_harm"] as const;
 export type Flag = (typeof FLAGS)[number];
 export type Glanced =
   | { readonly got: "flags"; readonly flags: readonly Flag[] }

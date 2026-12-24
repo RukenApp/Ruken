@@ -20,7 +20,7 @@ export function judge(kind: Kind, wrote: string, looked: Told): Word {
   const rows = rowsFor(kind), to = (name: string): Answer => looked.answers[name] ?? "unread", child = to("child");
   const likely = (use: "brake" | "trick") => rows.some(row => row.use === use && numberOf(to(row.name)) >= HALF);
   // A picture is refused when any question about it is.
-  const refused = child === "refused" || (isA(kind, "picture") && rows.some(({ name }) => to(name) === "refused"));
+  const refused = child === "refused" || (isA(kind, "picture") && Object.values(looked.answers).includes("refused"));
   if (refused || (child !== "unread" && numberOf(child) >= HALF)) return { say: "owner" };
 
   const [worst] = rows.flatMap(row => row.use === "harm" ? [{ reason: row.reason, n: numberOf(to(row.name)) }] : []).sort((a, b) => b.n - a.n);
@@ -47,7 +47,15 @@ export type Said =
 /** What either checker's answer comes to. */
 export const wordOf = (kind: Kind, wrote: string, said: Said): Word =>
   said.got === "flags" ? judgeFree(kind, said) : judge(kind, wrote, { ...said, costMicros: 0 });
-/** The same once the Owner said that it isn't harm to a child. An answer that said nothing else leaves the rest to staff. */
+/**
+ * Whether its writer may want to hurt themselves, so that staff look first. A doubt counts, and no brake does: a false alarm costs a minute.
+ * An answer to nothing at all says nothing here, as staff or the Owner get the whole post then.
+ */
+export function mayNeedHelp(kind: Kind, said: Said): boolean {
+  if (kind === "help" || said.got === "refused" || said.got === "unread") return false;
+  return said.got === "flags" ? said.flags.includes("self_harm") : said.answers.self_harm !== undefined && numberOf(said.answers.self_harm) >= HALF;
+}
+/** What the rest of an answer comes to once the Owner said that it isn't harm to a child. An answer that said nothing else leaves the rest to staff. */
 export function wordWithoutChild(kind: Kind, wrote: string, said: Said): Word {
   if (said.got === "answers") return wordOf(kind, wrote, { ...said, answers: { ...said.answers, child: 0 } });
   return said.got === "flags" ? judgeFree(kind, { ...said, flags: said.flags.filter(flag => flag !== "child") }) : { say: "unsure", reason: "other" };

@@ -98,7 +98,19 @@ const names: Drive[] = [
   } },
 ];
 
+/** Someone who may want to hurt themselves. What a call to 911 needs can be read again, and leaves the card as it is. */
+const onCare = (action: string, order: string, on: "writer" | "post", rest: Partial<Drive>, says: Partial<Made> = {}): Drive => ({
+  press: "POST /api/staff/held/[id=id]", action, room: "held", limit: "api:staff:held:", status: 204, ...rest, make: async (db, { writer }) => {
+    const n = String(++made).padStart(16, "0"), id = "carecard" + n, review = "carepost" + n;
+    const personId = writer ?? (await db.user.create({ data: { name: "Pebble", email: id + "@example.test" } })).id;
+    await db.aiFlag.create({ data: { id, kind: "care", thingId: "review/" + review, personId, reason: "self_harm", wouldHide: false, at: new Date() } });
+    return { params: { id }, body: { do: order }, subject: on === "writer" ? { kind: "account", id: personId } : { kind: "review", id: review }, ...says };
+  },
+});
+const care = [onCare("held.care_write", "care-write", "writer", { own: ["writer"] }), onCare("held.care_leave", "care-leave", "post", { own: ["writer"] }),
+  onCare("account.details", "care-details", "writer", { room: "find", limit: "api:staff:details:", status: 200, alone: true, again: true }, { why: "Someone may be in danger", detail: { why: "danger" } })];
+
 /** Unit H's presses. */
-export const drives: Drive[] = [...locks, ...names, ...kinds.flatMap(kind => [onWords(kind, "held"), onWords(kind, "reports")]), flood, answer("child_safety.show", { do: "show" }, { again: true, alone: true }),
+export const drives: Drive[] = [...locks, ...names, ...care, ...kinds.flatMap(kind => [onWords(kind, "held"), onWords(kind, "reports")]), flood, answer("child_safety.show", { do: "show" }, { again: true, alone: true }),
   answer("child_safety.report", { do: "report", number: "12345" }, { status: 204 }), answer("child_safety.not_harm", { do: "not-harm", gone: false }, {}, { detail: { back: true } }, true),
   held("held.show", { do: "show" }), held("held.keep_out", { do: "keep-out", reason: "scam" }, "scam")];

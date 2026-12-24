@@ -12,6 +12,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
+  import CareCards from "./CareCards.svelte";
   import FlaggedPosts from "./FlaggedPosts.svelte";
   import HeldCard from "./HeldCard.svelte";
   import HiddenPosts from "./HiddenPosts.svelte";
@@ -39,8 +40,8 @@
   const harmOf = ({ kind }: HeldRow) => kind !== "link" ? w.harm.card : view.owner ? w.harm.linkOwner : w.harm.link;
   const start = untrack(() => ({ view, sample }));
   /** The posts that wait, over the pictures and links. */
-  let top = $state.raw<Pick<HeldQueue, "posts" | "flagged">>(start.view);
-  const flags = $derived(top.flagged.posts.length + top.flagged.labels.length + top.flagged.floods.length), onTop = $derived(top.posts.length + flags > 0);
+  let top = $state.raw<Pick<HeldQueue, "care" | "posts" | "flagged">>(start.view);
+  const flags = $derived(top.flagged.posts.length + top.flagged.labels.length + top.flagged.floods.length), onTop = $derived(top.care.cards.length + top.posts.length + flags > 0);
   /** A post that is taken down or locked asks first, on a card over the whole page, and is answered here. */
   let postAsk = $state.raw<{ about: PostAsk; answer: (reason: string | null) => void } | undefined>(start.sample?.post && { about: start.sample.post, answer: () => {} });
   let why = $state(start.sample?.post && "why" in start.sample.post ? start.sample.post.why : "");
@@ -171,6 +172,7 @@
   <Chips label={w.title} chips={shows} bind:value={() => [show], ([value]) => { if (value) show = value; }} onpick={() => load()} />
   <div class="list" tabindex="-1" bind:this={list} onfocusin={clearOfBar} style:--bar-height={cards.length ? `${barHeight / 16}rem` : undefined}>
     {#if phase !== "loading" && phase !== "failed"}
+      {#if top.care.cards.length}<CareCards care={top.care} {now} {onask} />{/if}
       {#if top.posts.length}<HiddenPosts posts={top.posts} {now} owner={view.owner} {onask} />{/if}
       {#if flags}<FlaggedPosts flagged={top.flagged} {now} owner={view.owner} {onask} />{/if}
     {/if}
@@ -215,6 +217,8 @@
 {#if postAsk}
   {#if "lock" in postAsk.about}
     <ReasonCard title={w.locking} lines={[postAsk.about.lock, postAsk.about.picture ? w.lockLine : w.lockPost, view.owner ? w.lockNextOwner : w.lockNext]} go={w.lockYes} onpick={answerPost} onclose={() => answerPost(null)} />
+  {:else if "message" in postAsk.about}
+    <ReasonCard title={w.care.sending} lead={w.care.private} lines={postAsk.about.message} go={w.care.send} onpick={answerPost} onclose={() => answerPost(null)} />
   {:else}
     {@const { of } = postAsk.about}
     <ReasonCard title={whyDown} lines={[w.flags.tell]} warning={of === "picture" ? w.harm.one : w.harm.post} go={down}

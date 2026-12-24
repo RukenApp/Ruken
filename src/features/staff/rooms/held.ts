@@ -9,6 +9,7 @@ import { viewOf } from "../finding.ts";
 import { decideHidden, decideLabel, decidePicture, DOWN_REASONS, flagged, heldRows, keepSeen, sawHidden, type HeldKind, type LabelCall } from "../repository.ts";
 import type { Flagged, HeldQueue, HeldSaid, HeldShow } from "./held.browser.ts";
 import { hiddenQueue } from "./ai.ts";
+import { careQueue, decideCare } from "./care.ts";
 import { ownFor, pressOf } from "./record.ts";
 import { accountOf } from "./reports.ts";
 import type { Access, PressRun } from "./shell.ts";
@@ -54,6 +55,8 @@ export async function heldQueue(access: Access, { searchParams }: URL): Promise<
   // Every row here still waits, so none is a picture somebody locked.
   const found = new Map((await findingsOf(rows.flatMap(({ kind, aiCallId }) => kind !== "link" && aiCallId ? aiCallId : []))).map(said => [said.callId, viewOf(said)]));
   return {
+    // Someone who may need help is there whatever is picked.
+    care: withCards ? await careQueue(access) : { steps: [], cards: [], more: false },
     posts: withCards && (show === "everything" || show === "posts") ? await hiddenQueue(access) : [], flagged: withCards ? await flaggedQueue(access, show) : { posts: [], labels: [], floods: [], more: false },
     owner: staff.job === "owner", now: systemClock.epochMs(), show, next: more && last ? last.at.toISOString() + "_" + last.id : null,
     rows: rows.map(({ id, kind, key, state, why, aiCallId, at, ownerId, owner, link }) => {
@@ -88,6 +91,7 @@ async function decidePost(access: Access, id: string, call: LabelCall, files: Fi
 /** One decision on one thing, or its lock. The change, its line and its notice are one transaction, in `profiles`. */
 export const decideHeld: PressRun = async (access, { do: action, reason: said }, { params, locals }) => {
   const { userId } = access, id = params.id ?? "", { files } = locals.root;
+  if (action === "care-write" || action === "care-leave" || action === "care-details") return decideCare(access, id, action);
   if (action === "keep-hidden" || action === "put-back" || action === "leave-up") return decidePost(access, id, { do: action }, files);
   if (action === "take-down") {
     const why = DOWN_REASONS.find(known => known === said);

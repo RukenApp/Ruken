@@ -1,6 +1,8 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { FlaggedPosts, Held, HiddenPosts, LabelCard, StaffPage, type Flagged, type FlaggedLabel, type FlaggedPost, type Flood, type HeldQueue, type HeldRow, type HiddenPost } from "../features/staff/staff.browser.ts";
+  import { CareCards, FlaggedPosts, Held, HiddenPosts, LabelCard, StaffPage, type CareCard, type CareQueue, type Flagged, type FlaggedLabel, type FlaggedPost, type Flood, type HeldQueue, type HeldRow, type HiddenPost } from "../features/staff/staff.browser.ts";
+  import { careLines, pickInboxWords } from "../lib/words/inbox/index.ts";
+  import { pickStaffWords } from "../lib/words/staff/index.ts";
   import photo from "./clips/ladder/maker-photo.jpg";
   import wide from "./clips/ladder/wide/poster.jpg";
   const { Story } = defineMeta({ title: "Staff" });
@@ -10,7 +12,7 @@
     { ...row, id: "photo", kind: "photo", name: "Pixel Fern", handle: "pixelfern", since: "2026-12-17T08:00Z", picture: photo, said: "slow" },
     { ...row, id: "link", kind: "link", since: "2026-12-17T16:00Z", said: "short", link: { title: "My shop", url: "https://bit.ly/fastfrog" } },
   ];
-  const view: HeldQueue = { owner: false, now: Date.parse("2026-12-17T18:00Z"), show: "everything", rows, next: null, posts: [], flagged: { posts: [], labels: [], floods: [], more: false } };
+  const view: HeldQueue = { owner: false, now: Date.parse("2026-12-17T18:00Z"), show: "everything", rows, next: null, posts: [], flagged: { posts: [], labels: [], floods: [], more: false }, care: { steps: [], cards: [], more: false } };
   const long: HeldRow = { ...rows[2]!, id: "long", name: "Bartholomew Featherstonehaugh-Cholmondeley", handle: "bartholomew-featherstonehaugh",
     said: "letters", link: { title: "Every game I have ever made, all in one place", url: "https://xn--rken-1ra.example/" + "all-of-my-games/".repeat(12) } };
   const post: HiddenPost = { id: "post", postId: "hiddenreview", version: "sample", kind: "review", name: "Pebble", game: "Moss Runner", title: null, words: "Send me your password for free coins.", since: "2026-12-17T17:00Z",
@@ -33,10 +35,31 @@
     { ...flag, id: "flag-reply", kind: "reply", title: null, words: "You're the worst player ever.", to: "I keep falling on the second level.", ai: { state: "unsure", verdict: "unsure", saw: "hateful" } },
     { ...flag, id: "flag-own", kind: "review", title: null, words: "Too hard for me.", ai: { state: "unsure", verdict: "unsure", saw: "other" }, own: "on_your_game" }],
     floods: [flood, { ...flood, id: "flood-old", name: "Bartholomew Featherstonehaugh-Cholmondeley", account: null, n: 1214, since: "2026-12-15T14:00Z" }] };
+  const said: CareCard = { id: "care", name: "Pebble", kind: "reply", thingId: "carereply", canada: false, since: "2026-12-17T17:20Z", wroteAt: null, account: flood.account, own: null,
+    post: { words: "I don't want to be here any more.", picture: null, game: "Moss Runner", to: "Are you coming back to play?", address: "/g/moss-runner/talks/sample", version: "sample", up: true, changed: false } };
+  const careOf = (...cards: CareCard[]): CareQueue => ({ steps: [...pickStaffWords("en").how.first.care.steps], cards, more: false });
+  const needy: CareQueue = { ...careOf(said, { ...said, id: "care-picture", kind: "photo", name: "Fast Frog", since: "2026-12-17T15:00Z", wroteAt: "2026-12-14T15:00Z", post: { ...said.post!, words: null, picture: photo, to: null, address: "/@fastfrog", changed: true } },
+    { ...said, id: "care-gone", kind: "talk", post: null, account: null }, { ...said, id: "care-hidden", post: { ...said.post!, to: null, up: false } }, { ...said, id: "care-own", own: "yours" }), more: true };
   const own = (kind: "other" | "alone"): HeldQueue => ({ ...view, rows: [{ ...rows[1]!, own: kind }, rows[2]!] });
   const onback = () => {};
 </script>
 
+{#snippet needs(sample: import("svelte").ComponentProps<typeof CareCards>["sample"])}<StaffPage title="Held" room="held" back="/staff/desk" phase="ready" {onback}><CareCards care={careOf(said)} now={view.now} {sample} onask={() => {}} /></StaffPage>{/snippet}
+<Story asChild name="Held someone may need help"><Held {onback} view={{ ...view, posts: [post], care: needy }} /></Story>
+<Story asChild name="Held only someone who may need help"><Held {onback} view={{ ...view, rows: [], care: careOf(said) }} /></Story>
+<Story asChild name="Held send our message"><Held {onback} view={{ ...view, rows: [], care: careOf(said) }} sample={{ post: { message: careLines(pickInboxWords("en"), false) } }} /></Story>
+<Story asChild name="Held send our message to Canada"><Held {onback} view={{ ...view, rows: [], care: careOf({ ...said, canada: true }) }} sample={{ post: { message: careLines(pickInboxWords("en"), true) } }} /></Story>
+<Story asChild name="CareCards what 911 needs">{@render needs({ details: { phone: "(312) 555-0100", place: "Illinois, United States" } })}</Story>
+<Story asChild name="CareCards nothing for 911">{@render needs({ details: { phone: null, place: null } })}</Story>
+<Story asChild name="CareCards saving">{@render needs({ phase: "saving" })}</Story>
+<Story asChild name="CareCards failed">{@render needs({ phase: "failed" })}</Story>
+<Story asChild name="CareCards limited">{@render needs({ phase: "limited" })}</Story>
+<Story asChild name="CareCards sent">{@render needs({ phase: "sent" })}</Story>
+<Story asChild name="CareCards no message needed">{@render needs({ phase: "left" })}</Story>
+<Story asChild name="CareCards somebody else answered">{@render needs({ phase: "done" })}</Story>
+<Story asChild name="CareCards taken down">{@render needs({ phase: "took" })}</Story>
+<Story asChild name="CareCards locked">{@render needs({ phase: "locked" })}</Story>
+<Story asChild name="CareCards post moved on">{@render needs({ phase: "stale" })}</Story>
 {#snippet hidden(sample: "saving" | "failed" | "kept" | "back" | "locked" | "gone")}<StaffPage title="Held" room="held" back="/staff/desk" phase="ready" {onback}><HiddenPosts {posts} now={view.now} owner={false} {sample} onask={() => {}} /></StaffPage>{/snippet}
 <Story asChild name="Held ready"><Held {onback} view={{ ...view, next: "more" }} /></Story>
 <Story asChild name="Held AI fairly sure"><Held {onback} view={{ ...view, rows: rows.map(row => row.picture ? { ...row, ai: { state: "fairly", verdict: "no", saw: "" } } : row) }} /></Story>

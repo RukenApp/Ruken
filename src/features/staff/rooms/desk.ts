@@ -7,7 +7,7 @@ import { blot, hidLately, looksOn, setAside, stoppedNow, type AiHold } from "../
 import { askOf, write } from "../ai/writer.ts";
 import { shutRoom } from "../ask-rooms.ts";
 import { may, roomsOf, type Power } from "../jobs.ts";
-import { askLimit, countOf, heldWaiting, keepQuestion, linesSince, MANY_LOOKS, notLookedOver, ownerAway, purgeWaits, reportsWaiting, stillHere, team, type Count } from "../repository.ts";
+import { askLimit, careWaiting, countOf, heldWaiting, keepQuestion, linesSince, MANY_LOOKS, notLookedOver, ownerAway, purgeWaits, reportsWaiting, stillHere, team, type Count } from "../repository.ts";
 import { resting, restAfter, spotsLeft } from "./ai.ts";
 import { looksToAnswer } from "./appeals.ts";
 import { banAsks, limitAsks, refundAsks, signUpAsks } from "./asks.ts";
@@ -23,6 +23,7 @@ const mine = async ({ staff, userId }: Access) =>
 
 /** What Waiting now counts, in the order it shows, each for someone with its power. */
 const COUNTS: { id: DeskRow["id"]; power: Power; href: string; count: (access: Access, now: Date) => Promise<Omit<DeskRow, "id" | "href">> }[] = [
+  { id: "care", power: "reports", href: "/staff/held", count: careWaiting },
   { id: "owner", power: "owner", href: "/staff/owner", count: async access =>
     ({ n: (await limitAsks(access)).length + lostToOwner(await team()).length, since: null }) },
   { id: "asks", power: "ban_yes", href: "/staff/safety", count: async access => countOf(answers(await banAsks(access)).map(({ at }) => at)) },

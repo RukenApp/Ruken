@@ -78,6 +78,15 @@ it("links a shared talk to the thread and accepts its cursor", () => {
   });
 });
 
+it("reads our message about help lines whole, with one more line for Canada, and says nothing of what it is about", () => {
+  const { care } = pickInboxWords(), cursor = { key: "care:card-1", at: sample.at };
+  expect(decodeCursor(encodeCursor(cursor))).toEqual(cursor);
+  const read = (canada: boolean) => view({ kind: "care", name: null, game: null, slug: null, targetId: null, extra: { canada } });
+  expect(read(false)).toMatchObject({ title: care.title, line: undefined, quote: undefined, href: null, icon: "heart", care: [...care.lines, ...care.more] });
+  expect(read(true).care).toEqual([...care.lines, care.canada, ...care.more]);
+  expect(read(false).care!.join(" ")).toContain("call or text 988");
+});
+
 it("links a studio answer to the private question", () => {
   expect(view({ kind: "help_answer", extra: { quote: "Try again" } })).toMatchObject({
     title: "Leo answered your question", line: "Moss Runner", quote: "Try again", href: "/inbox/help/jump",

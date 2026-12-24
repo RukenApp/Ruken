@@ -370,7 +370,7 @@ export async function settle(tx: Tx, hold: AiHold, call: NewAiCall): Promise<str
   return id;
 }
 
-const [LOOKS, LOOK_MESSAGES, LOOK_HIDE] = LOOK_SWITCHES, LOOKS_REST = "ai_looks_rest";
+const [LOOKS, LOOK_MESSAGES, LOOK_HIDE, LOOK_CARE] = LOOK_SWITCHES, LOOKS_REST = "ai_looks_rest";
 /**
  * What the AI may do with what people post. All of it starts off: no row means off here, and Slice 8's switches are on with none.
  * One that still waits for something (`gatesOf`) is off too. With no checker nothing can be sent, so there only the switch counts: one
@@ -379,7 +379,7 @@ const [LOOKS, LOOK_MESSAGES, LOOK_HIDE] = LOOK_SWITCHES, LOOKS_REST = "ai_looks_
 export async function looksOn(looker: Pick<Looker, "name">, db: Tx = prisma()) {
   const rows = await db.staffSwitch.findMany({ where: { name: { in: [...LOOK_SWITCHES, LOOKS_REST] } }, select: { name: true, off: true } });
   const on = (name: LookSwitch) => (looker.name === "off" || !gatesOf(name, looker.name).length) && rows.some(row => row.name === name && !row.off), looks = on(LOOKS);
-  return { looks, messages: looks && on(LOOK_MESSAGES), hide: looks && on(LOOK_HIDE), rests: rows.some(row => row.name === LOOKS_REST && row.off) };
+  return { looks, messages: looks && on(LOOK_MESSAGES), hide: looks && on(LOOK_HIDE), care: looks && on(LOOK_CARE), rests: rows.some(row => row.name === LOOKS_REST && row.off) };
 }
 /** Stops the paid looks: the company's credit is used up, or it turns our key away. Only `startAgain` ends it. */
 export const restLooks = (tx: Tx, why: "money" | "key", at: Date) => turnOff(tx, LOOKS_REST, why, at);

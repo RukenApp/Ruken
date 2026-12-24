@@ -210,6 +210,7 @@ describe("the free checker", () => {
   it.each([
     [["sexual/minors", "sexual"], ["child", "sexual"]], [["harassment"], ["attack"]], [["harassment/threatening"], ["attack"]], [["hate"], ["attack"]],
     [["hate/threatening"], ["attack"]], [["violence/graphic", "violence"], ["gore"]], [["violence"], []], [[], []],
+    [["self-harm"], ["self_harm"]], [["self-harm/intent"], ["self_harm"]], [["self-harm/instructions"], []],
   ])("knows %p as %p", async (names, flags) => {
     const { looker } = openAi(() => flagged(...names));
     expect(await looker.glance(words)).toEqual({ got: "flags", flags: flags as never });

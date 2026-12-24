@@ -188,6 +188,46 @@ test("a Checker answers a post the AI wasn't sure about", async ({ page, browser
   }
 });
 
+test("a Checker writes to someone who may need help", async ({ page, browser }, info) => {
+  const fern = await maker(browser, info, "949"), { db, id, room, open, finish } = await staff(page, info, "950");
+  try {
+    // tests/features/looks/care.pg.ts has our AI find one.
+    const words = "I don't want to be here any more, says " + fern.name, { talk, card } = await fern.needsHelp(words), one = room.locator(`[data-care="${card}"]`);
+    await open();
+    await expect(one).toContainText(words);
+    await expect(room.locator("article").first()).toHaveAttribute("data-care", /.+/);
+    await check(page);
+    await one.getByRole("button", { name: "Show what 911 needs" }).click();
+    await expect(one.locator("dl")).toBeFocused();
+    await expect(one.locator("dl")).toContainText("Lives in");
+    expect(await db.staffRecord.findMany({ where: { actorId: id }, select: { action: true, subjectId: true, why: true } })).toContainEqual({ action: "account.details", subjectId: fern.id, why: "Someone may be in danger" });
+    await one.getByRole("button", { name: "Send them our message" }).click();
+    const sure = page.getByRole("dialog", { name: "Send this message?" });
+    await expect(sure).toContainText("call or text 988");
+    await pageHasSettled(page, "dialog[open]");
+    await check(page);
+    await sure.getByRole("button", { name: "Send them our message" }).click();
+    await waitForState(one, "sent");
+    await expect(one.getByRole("status")).toBeFocused();
+    expect(await fern.flag("talk/" + talk)).toEqual({ decision: "wrote", decidedById: id });
+    // Their talk stays up, and they alone read our message, which doesn't say again what they wrote.
+    expect((await page.request.get("/g/test-orbit-hop/talks/" + talk)).status()).toBe(200);
+    await openApp(fern.page, "/inbox");
+    const row = fern.page.locator("[data-inbox]").getByRole("listitem").filter({ hasText: "A message from the people at Ruken" });
+    await expect(row).toContainText("You're not in trouble.");
+    await expect(row).not.toContainText(words);
+    await expect(row.getByRole("link", { name: "Call 988" })).toHaveAttribute("href", "tel:988");
+    await expect(row.getByRole("link", { name: "Text 988" })).toHaveAttribute("href", "sms:988");
+    await check(fern.page);
+    await openApp(page, "/staff/held");
+    await expect(room).toHaveAttribute("data-state", /^(ready|empty)$/);
+    await expect(one).toHaveCount(0);
+  } finally {
+    await fern.finish();
+    await finish();
+  }
+});
+
 test("a clearly bad review is hidden, its writer is told, and staff put it back", async ({ page, browser }, info) => {
   const fern = await maker(browser, info, "945"), { id, room, open, finish } = await staff(page, info, "946");
   try {

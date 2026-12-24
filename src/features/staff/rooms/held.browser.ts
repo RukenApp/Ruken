@@ -7,6 +7,7 @@ export { default as Held } from "../Held.svelte";
 export { default as HiddenPosts } from "../HiddenPosts.svelte";
 export { default as FlaggedPosts } from "../FlaggedPosts.svelte";
 export { default as LabelCard } from "../LabelCard.svelte";
+export { default as CareCards } from "../CareCards.svelte";
 
 export type HeldShow = "everything" | "pictures" | "links" | "posts";
 /** What a check answered, as far as there are words for it. */
@@ -49,9 +50,9 @@ export interface FlaggedLabel {
 }
 /**
  * What a post's card asks over the whole page: why it comes down, with the reason it opens with, or whether to lock it, with whose it is.
- * A link and a picture have reasons of their own, and a picture other words for what a lock does.
+ * A link and a picture have reasons of their own, and a picture other words for what a lock does. `message` is what they are about to send.
  */
-export type PostAsk = { why: string; of?: "link" | "picture" } | { lock: string; picture?: boolean };
+export type PostAsk = { why: string; of?: "link" | "picture" } | { lock: string; picture?: boolean } | { message: string[] };
 /** Asks that. The answer is null when it was closed. */
 export type OnPostAsk = (about: PostAsk, answer: (reason: string | null) => void) => void;
 /**
@@ -59,11 +60,28 @@ export type OnPostAsk = (about: PostAsk, answer: (reason: string | null) => void
  * so null is an account that is gone.
  */
 export interface Flood { id: string; name: string; account: string | null; n: number; since: string; own: Own }
+/**
+ * Someone who may want to hurt themselves, and what they put up as it is now. `post` is null once it was deleted, or while only the Owner may
+ * see it. `up`: it still shows. `changed`: it was changed after our AI saw it. `wroteAt` is when we last sent them the message, and `canada`
+ * is whether that has the line for Canada.
+ */
+export interface CareCard {
+  id: string; name: string; kind: PostKind | LabelKind | PictureKind; thingId: string; canada: boolean;
+  post: { words: string | null; picture: string | null; game: string; to: string | null; address: string | null; version: string; up: boolean; changed: boolean } | null;
+  since: string; wroteAt: string | null; account: string | null; own: Own;
+}
+/** `steps` is what the page in How we do it says. */
+export interface CareQueue { steps: string[]; cards: CareCard[]; more: boolean }
+export type CareAction = "care-write" | "care-leave" | "care-details";
+/** What a call to 911 needs. */
+export interface CareDetails { phone: string | null; place: string | null }
 /** What our AI asks a person, shown before the first page of the rest too. `more`: there are more than fit. */
 export interface Flagged { posts: FlaggedPost[]; labels: FlaggedLabel[]; floods: Flood[]; more: boolean }
 export interface HeldQueue {
   /** The person looking is the Owner, who is told what to do rather than whom to tell. */
   owner: boolean;
+  /** Shown before all the rest. */
+  care: CareQueue;
   flagged: Flagged;
   /** Shown whole, before the first page of the rest. */
   posts: HiddenPost[];

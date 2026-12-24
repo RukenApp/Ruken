@@ -187,6 +187,77 @@ test("a post is taken down for the reason a person picks, and the card says so",
   expect(sent[0]!.key).toBe(sent[1]!.key);
 });
 
+const needs = (page: Page, id = "care") => page.locator(`[data-care="${id}"]`);
+
+test("our message to someone who may need help is read before it goes, and a press that fails goes back to its button", async ({ page }) => {
+  let status = 500;
+  const sent: unknown[] = [];
+  await page.route("**/api/staff/held/care", (route) => { sent.push(route.request().postDataJSON()); return route.fulfill({ status }); });
+  await open(page, "Held someone may need help");
+  const one = needs(page), send = button(one, "Send them our message"), sure = page.getByRole("dialog", { name: "Send this message?" });
+  await expect(page.locator("article").first()).toHaveAttribute("data-care", "care");
+  await send.click();
+  await expect(sure).toContainText("It goes to their inbox. Only they can read it.");
+  await expect(sure).toContainText("call or text 988");
+  await expect(sure).not.toContainText("Kids Help Phone");
+  await button(sure, "Close").click();
+  await expect(send).toBeFocused();
+  expect(sent).toEqual([]);
+  const yes = async () => { await send.click(); await button(sure, "Send them our message").click(); };
+  await yes();
+  await expect(one.getByRole("alert")).toHaveText("We couldn’t confirm your decision. Try again.");
+  await expect(send).toBeFocused();
+  status = 204;
+  await yes();
+  await expect(one).toHaveAttribute("data-state", "sent");
+  await expect(one.getByRole("status")).toHaveText("Sent. It's in their inbox. Look again tomorrow.");
+  await expect(one.getByRole("status")).toBeFocused();
+  await expect(one.getByRole("button")).toHaveCount(0);
+  expect(sent).toEqual(Array(2).fill({ do: "care-write" }));
+});
+
+test("what a call to 911 needs shows only after a press, and goes when the page is left", async ({ page }) => {
+  await page.route("**/api/staff/held/care", (route) => route.fulfill({ json: { phone: "+1 312 555 0142", place: null } }));
+  await open(page, "Held someone may need help");
+  const one = needs(page), show = button(one, "Show what 911 needs"), facts = one.locator("dl");
+  await expect(facts).toHaveCount(0);
+  await show.click();
+  await expect(facts).toBeFocused();
+  await expect(facts).toContainText("+1 312 555 0142");
+  await expect(facts).toContainText("Not known");
+  await expect(button(one, "Send them our message")).toBeEnabled();
+  await page.evaluate(() => dispatchEvent(new PageTransitionEvent("pagehide")));
+  await expect(facts).toHaveCount(0);
+  await expect(show).toBeVisible();
+});
+
+test("a post of someone who may need help can come down, and our message can still go", async ({ page }) => {
+  await page.route("**/api/staff/posts/reply/carereply", (route) => route.fulfill({ json: { hidden: true } }));
+  await open(page, "Held someone may need help");
+  const one = needs(page), why = page.getByRole("dialog", { name: "Why take it down?" });
+  await expect(button(one, "Leave it up")).toBeVisible();
+  await button(one, "Take it down").click();
+  // Our AI saw nothing wrong with the post, so no reason is picked.
+  await expect(why.getByRole("radio", { checked: true })).toHaveCount(0);
+  await why.getByRole("radio", { name: "Something else" }).click();
+  await button(why, "Take it down").click();
+  await expect(one.getByRole("status")).toHaveText("Taken down. We told them why. You can still send the message.");
+  await expect(one.getByRole("status")).toBeFocused();
+  for (const name of ["Take it down", "Leave it up", "Lock it: it could harm a child"]) await expect(button(one, name)).toHaveCount(0);
+  for (const name of ["Send them our message", "No message needed"]) await expect(button(one, name)).toBeEnabled();
+});
+
+test("a card about someone who may need help says what became of the post, and their own is for somebody else", async ({ page }) => {
+  await open(page, "Held someone may need help");
+  await expect(needs(page, "care-gone")).toContainText("We can't show it here.");
+  await expect(needs(page, "care-hidden")).toContainText("It doesn't show on Ruken now.");
+  for (const id of ["care-gone", "care-hidden"]) await expect(button(needs(page, id), "Leave it up")).toHaveCount(0);
+  await expect(needs(page, "care-picture")).toContainText("It was changed after our AI saw it.");
+  await expect(needs(page, "care-picture")).toContainText("We sent them our message");
+  await expect(needs(page, "care-picture").locator("[data-blur=on]")).toHaveCount(1);
+  await expect(needs(page, "care-own").getByRole("button")).toHaveCount(0);
+});
+
 test("a post somebody else decided says so, and a flood is closed with one press", async ({ page }) => {
   await page.route("**/api/staff/posts/talk/flag", (route) => route.fulfill({ status: 409 }));
   await page.route("**/api/staff/held/flood", (route) => route.fulfill({ status: 204 }));

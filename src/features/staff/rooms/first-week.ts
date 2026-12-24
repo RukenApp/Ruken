@@ -33,7 +33,7 @@ export async function weekRoom(access: Access, id: string): Promise<WeekView> {
   const { staff } = access, looks = person.firstWeek && !person.shut && may(staff.job, staff.ticks, "reports");
   const things = await thingsOf(looks ? calls.flatMap(({ line, look }) => look ? [] : [line]) : []);
   return {
-    person, practice: score, pages: person.own ? pagesFor(found) : [],
+    person, practice: score, pages: person.own ? pagesFor(found, access) : [],
     answers: person.own ? [] : answers.map(({ caseRef, call, teamCall }) => ({ id: caseRef, call, team: teamCall, about: abouts.find(line => line.id === caseRef)?.about ?? null })),
     calls: calls.map(({ line: { id }, look }, i) => ({ id, look, line: lines[i]!, href: cases.get(id) ?? null, ...things.get(id) })),
   };

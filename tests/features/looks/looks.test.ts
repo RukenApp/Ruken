@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { judge, judgeFree, lookAt, wordWithoutChild, type Kind, type Thing, type Word } from "../../../src/features/looks/looks.ts";
+import { judge, judgeFree, lookAt, mayNeedHelp, wordWithoutChild, type Kind, type Thing, type Word } from "../../../src/features/looks/looks.ts";
 import { FLAGS, type Answer } from "../../../src/lib/server/looker.ts";
 import { createOpenAiLooker } from "../../../src/lib/server/openai.ts";
 
@@ -33,6 +33,12 @@ it("asks words and pictures their own questions, and a private message about a c
   for (const kind of WORDS) expect(asked(kind), kind).toEqual(["child", "sexual", "attack", "scam", "private", "game", "own_words", "language", "trick"]);
   for (const kind of PICTURES) expect(asked(kind), kind).toEqual(["child", "sexual", "gore", "attack", "scam", "private", "game", "trick"]);
   expect(asked("help")).toEqual(["child", "scam", "game", "own_words", "language", "trick"]);
+});
+
+it("asks whether the writer may need help only while that is on, and never of a private message", () => {
+  const more = (kind: Kind) => lookAt({ kind }, at, true).questions.map(({ name }) => name).filter(name => !asked(kind).includes(name));
+  for (const kind of [...WORDS, ...PICTURES]) expect([asked(kind).includes("self_harm"), more(kind)], kind).toEqual([false, ["self_harm"]]);
+  expect(more("help")).toEqual([]);
 });
 
 describe("the levels", () => {
@@ -74,6 +80,19 @@ describe("the levels", () => {
     ["a harm that isn't asked about in one", "help", { attack: 99 }, fine],
   ])("%s", (_, kind, said, expected) => {
     expect(word(kind, said)).toEqual(expected);
+  });
+
+  it("has staff look at who may want to hurt themselves from 50 up, whatever else it said, and never lists or hides for that alone", () => {
+    const needs = (kind: Kind, answers: Record<string, Answer>) => mayNeedHelp(kind, { got: "answers", answers });
+    expect([needs("reply", { self_harm: 49 }), needs("reply", { self_harm: 50 }), needs("reply", { self_harm: 50, game: 99, child: 99 }), needs("photo", { self_harm: 80 })]).toEqual([false, true, true, true]);
+    // One it wouldn't answer, or that nobody can read, is a doubt. One that was never asked isn't.
+    expect([needs("reply", { self_harm: "refused" }), needs("reply", { self_harm: "unread" }), needs("reply", { attack: 99 }), needs("help", { self_harm: 99 })]).toEqual([true, true, false, false]);
+    expect([mayNeedHelp("reply", { got: "refused" }), mayNeedHelp("reply", { got: "unread" })]).toEqual([false, false]);
+    expect([mayNeedHelp("reply", { got: "flags", flags: ["self_harm"] }), mayNeedHelp("reply", { got: "flags", flags: ["child"] })]).toEqual([true, false]);
+    expect([word("reply", { self_harm: 99 }), word("reply", { self_harm: "refused" }), judgeFree("reply", { got: "flags", flags: ["self_harm"] })]).toEqual([fine, fine, fine]);
+    expect(word("reply", { self_harm: 99, scam: 96 })).toEqual(bad("scam"));
+    // A picture with any question refused is the owner's, this one too.
+    expect(word("photo", { self_harm: "refused" })).toEqual(owner);
   });
 
   it("never hides a post under four words, still asks about a child, and can hide a short name", () => {

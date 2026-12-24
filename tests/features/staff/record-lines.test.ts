@@ -52,6 +52,8 @@ it.each([
   [{ action: "held.put_back", about: { kind: "review", name: "Bog Bash" } }, "Theo put a review of Bog Bash back"],
   [{ actor: "system", actorName: null, job: null, action: "post.hide", about: { kind: "review", name: "Bog Bash" } }, "Ruken hid a review of Bog Bash until a person looks"],
   [{ action: "held.seen", about: { kind: "account", name: "Fern" } }, "Theo looked at how much Fern posted"],
+  [{ action: "held.care_write", about: { kind: "account", name: "Fern" } }, "Theo sent Fern our message about help lines"],
+  [{ action: "held.care_leave", about: { kind: "reply", name: null } }, "Theo looked at a reply and sent no message"],
   [{ action: "account.miss", about: null }, "Theo looked for a phone number nobody has"],
   [{ actorName: null, action: "sign_in", about: null }, "Someone who left signed in"],
   [{ actor: "system", actorName: null, job: null, action: "game.let_in" }, "Ruken let Rain Cats in"],

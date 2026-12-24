@@ -15,7 +15,7 @@ const NAMES = ["sign_ups", "new_games", "ai_game_check", "ai_send_back", "ai_aut
 const off = { at: "2026-12-17T16:10:00Z", by: "Theo", why: "Too much at once" }, own = { id: "ask", kind: "sign_ups", about: { id: "", name: null }, by: "Theo", mine: true, why: "It is quiet again.", at: off.at, seat: "own" };
 const services = { site: "working", database: "working", decisions: "resting", writer: "resting", pictures: "unchecked", links: "rules", looks: "unchecked" };
 /** The switches for new posts, for the owner, with nothing left to wait for but the first of them. */
-const looks = (on: string[] = []) => ({ owner: true, first: { days: 12, agreed: 20, of: 24, ready: false }, rows: ["ai_looks", "ai_look_messages", "ai_look_hide"].map((name) =>
+const looks = (on: string[] = []) => ({ owner: true, first: { days: 12, agreed: 20, of: 24, ready: false }, rows: ["ai_looks", "ai_look_messages", "ai_look_hide", "ai_look_care"].map((name) =>
   ({ name, on: on.includes(name), last: null, waits: name === "ai_looks" || on.includes("ai_looks") ? [] : ["first"] })) });
 const room = (stopped: string[], ask: object | null = null, on: string[] = []) => ({ looks: looks(on), up: { checkedAt: Date.parse("2026-12-17T18:00Z"), services }, ask, solo: false, switches: NAMES.map((name) => ({ name, off: stopped.includes(name) ? off : null })) });
 
@@ -205,7 +205,7 @@ test("closing the card of a switch for new posts changes nothing, and gives it t
   await open(page, "SetUp new posts on");
   const press = page.locator('[data-look="ai_looks"]').getByRole("switch"), card = page.getByRole("dialog");
   await press.click();
-  await expect(card).toContainText("The other two go off too.");
+  await expect(card).toContainText("The other three go off too.");
   await expect(card.getByRole("button", { name: "Turn it off" })).toBeDisabled();
   await card.getByRole("button", { name: "Close" }).click();
   await expect(card).toHaveCount(0);

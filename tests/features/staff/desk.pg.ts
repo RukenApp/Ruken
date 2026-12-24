@@ -92,6 +92,19 @@ it("counts each thing once, as its own room lists it, from the longest wait", as
   expect((await row("reports"))!.n).toBe(before);
 });
 
+it("puts someone who may need help before all else, for whoever may open Held", async () => {
+  /** What the staff AI is told waits in Held. */
+  const told = async () => (await (await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => Response.json(await waitingCounts()) })).json() as { held: number }).held;
+  const before = await row("held"), n = await told();
+  await db.aiFlag.create({ data: { id: "deskcare", kind: "care", thingId: "review/" + REVIEWS[0].id, personId: "seed-member-one", reason: "self_harm", wouldHide: false, at: ago(2) } });
+  try {
+    for (const job of ["owner", "lead", "checker"] as const) expect((await desk(job)).rows[0], job).toMatchObject({ id: "care", href: "/staff/held", n: 1 });
+    for (const job of ["help", "money", "read_only"] as const) expect((await desk(job)).rows.map(({ id }) => id), job).not.toContain("care");
+    // Held's own row counts the rest of the room, and the staff AI hears of it all.
+    expect([await row("held"), await told()]).toEqual([before, n + 1]);
+  } finally { await db.aiFlag.delete({ where: { id: "deskcare" } }); }
+});
+
 it("counts no game whose newest files didn't copy, on the Desk, in To check or for the staff AI", async () => {
   const list = async () => ((await (await visit("owner", "/staff/games")).json()) as { view: { waiting: { game: string }[] } }).view.waiting.map(({ game }) => game);
   const facts = async () => (await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => Response.json(await waitingCounts()) })).json();

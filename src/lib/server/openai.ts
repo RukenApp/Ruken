@@ -40,12 +40,14 @@ function most(look: Look): number {
   return microsOf(Buffer.byteLength(askedOf({ ...look, pictures: [] })) + look.pictures.length * PICTURE_TOKENS);
 }
 
-/** What OpenAI's free checker calls each harm. It has no word for a scam or for private details. */
+/** What OpenAI's free checker calls each of them. It has no word for a scam or for private details. */
 const CATEGORIES: Readonly<Record<Flag, readonly string[]>> = {
   child: ["sexual/minors"],
   sexual: ["sexual"],
   attack: ["harassment", "harassment/threatening", "hate", "hate/threatening"],
   gore: ["violence/graphic"],
+  // Telling others how to do it is another one, and says nothing about who wrote it.
+  self_harm: ["self-harm", "self-harm/intent"],
 };
 
 const field = (value: unknown, name: string): unknown =>

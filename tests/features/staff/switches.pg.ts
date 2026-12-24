@@ -106,7 +106,7 @@ it("refuses a press with no reason, a reason nobody offered, or a switch there i
 });
 
 describe("the switches for new posts", () => {
-  const all = ["ai_looks", "ai_look_messages", "ai_look_hide"], DAY = 86_400_000, waits = async () => Object.fromEntries((await room("owner")).looks.rows.map(({ name, waits }) => [name, waits]));
+  const all = ["ai_looks", "ai_look_messages", "ai_look_hide", "ai_look_care"], DAY = 86_400_000, waits = async () => Object.fromEntries((await room("owner")).looks.rows.map(({ name, waits }) => [name, waits]));
   const look = (name: string, body: object, job: Job = "owner") => as(job, "/api/staff/ai/switches/[name]", { params: { name }, body });
   const on = async () => (await room("owner")).looks.rows.flatMap(row => row.on ? [row.name] : []);
   const statuses = async (...presses: [string, object][]) => { const said = []; for (const [name, body] of presses) said.push((await look(name, body)).status); return said; };
@@ -127,34 +127,36 @@ describe("the switches for new posts", () => {
     expect((await room("owner")).looks).toEqual({ owner: true, first: { days: 0, agreed: 0, of: 0, ready: false }, rows: [
       { name: "ai_looks", on: false, last: null, waits: ["checker", "limit", "privacy"] },
       { name: "ai_look_messages", on: false, last: null, waits: ["first", "built", "privacy"] },
-      { name: "ai_look_hide", on: false, last: null, waits: ["first"] }] });
-    const every = all.map((name): [string, object] => [name, { off: false, ...name === "ai_look_hide" && { why: "I read them all." } }]);
-    expect(await statuses(...every)).toEqual([409, 409, 409]);
+      { name: "ai_look_hide", on: false, last: null, waits: ["first"] },
+      { name: "ai_look_care", on: false, last: null, waits: ["first", "guide", "privacy"] }] });
+    const every = all.map((name): [string, object] => [name, { off: false, ...name === "ai_look_hide" && { why: "I read them all." } }]), none = all.map(() => 409);
+    expect(await statuses(...every)).toEqual(none);
     // With a key and a limit, it still waits for the Privacy page.
     root.looker.name = "vendor";
     await limit();
     expect(await waits()).toMatchObject({ ai_looks: ["privacy"] });
-    expect(await statuses(...every)).toEqual([409, 409, 409]);
+    expect(await statuses(...every)).toEqual(none);
     // A row that says on changes nothing while that isn't there.
     await checkedFor(30 * DAY);
-    expect(await waits()).toEqual({ ai_looks: ["privacy"], ai_look_messages: ["first", "built", "privacy"], ai_look_hide: ["first"] });
-    expect(await statuses(...every)).toEqual([409, 409, 409]);
+    expect(await waits()).toEqual({ ai_looks: ["privacy"], ai_look_messages: ["first", "built", "privacy"], ai_look_hide: ["first"], ai_look_care: ["first", "guide", "privacy"] });
+    expect(await statuses(...every)).toEqual(none);
     expect([await on(), await lines()]).toEqual([[], []]);
   });
 
   it("go on in order, and all go off with the first, each with its own line", async () => {
-    expect(await waits()).toEqual({ ai_looks: ["limit"], ai_look_messages: ["first"], ai_look_hide: ["first"] });
+    expect(await waits()).toEqual({ ai_looks: ["limit"], ai_look_messages: ["first"], ai_look_hide: ["first"], ai_look_care: ["first"] });
     await limit();
-    expect(await statuses(["ai_look_messages", { off: false }], ["ai_looks", { off: false }], ["ai_looks", { off: false }], ["ai_look_messages", { off: false }], ["ai_look_hide", { off: false, why: "I read them all." }]))
-      .toEqual([409, 200, 409, 200, 200]);
+    expect(await statuses(["ai_look_messages", { off: false }], ["ai_looks", { off: false }], ["ai_looks", { off: false }], ["ai_look_messages", { off: false }], ["ai_look_hide", { off: false, why: "I read them all." }],
+      ["ai_look_care", { off: false }])).toEqual([409, 200, 409, 200, 200, 200]);
     expect(await on()).toEqual(all as never);
     const { looks } = await (await look("ai_looks", { off: true, reason: "flood" })).json() as SetUpView;
-    expect(looks.rows.map(({ on, last }) => [on, last?.why])).toEqual(Array(3).fill([false, "Too much at once"]));
+    expect(looks.rows.map(({ on, last }) => [on, last?.why])).toEqual(all.map(() => [false, "Too much at once"]));
     const said = await lines();
-    expect(said.slice(0, 3)).toEqual([["switch.on", "job-owner", "ai_looks", null, false], ["switch.on", "job-owner", "ai_look_messages", null, false], ["switch.on", "job-owner", "ai_look_hide", "I read them all.", false]]);
+    expect(said.slice(0, 4)).toEqual([["switch.on", "job-owner", "ai_looks", null, false], ["switch.on", "job-owner", "ai_look_messages", null, false], ["switch.on", "job-owner", "ai_look_hide", "I read them all.", false],
+      ["switch.on", "job-owner", "ai_look_care", null, false]]);
     // One press wrote these, at one moment.
-    expect(said.slice(3).sort()).toEqual(all.map(name => ["switch.off", "job-owner", name, "Too much at once", false]).sort());
-    // On again, it brings neither of the others back.
+    expect(said.slice(4).sort()).toEqual(all.map(name => ["switch.off", "job-owner", name, "Too much at once", false]).sort());
+    // On again, it brings none of the others back.
     expect(await statuses(["ai_looks", { off: false }])).toEqual([200]);
     expect(await on()).toEqual(["ai_looks"]);
   });

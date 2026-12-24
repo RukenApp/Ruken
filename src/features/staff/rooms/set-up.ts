@@ -35,7 +35,7 @@ export async function upNow({ askDatabase, ai, pictures, links }: Root, looks: S
     decisions: of(ai.decisions), writer: of(ai.writer), pictures: pictures.name === "off" ? "unchecked" : of(pictures), links: of(links), looks } };
 }
 
-/** The three switches for new posts, what each still waits for, and how the time before hiding goes. */
+/** The switches for new posts, what each still waits for, and how the time before hiding goes. */
 async function looksNow({ staff }: Access, { looker }: Room): Promise<LooksView> {
   const at = new Date(systemClock.epochMs()), rows = await lookSwitches(looker, at), nameOf = await namesOf(rows.flatMap(({ row }) => row?.byId ?? []));
   return { owner: may(staff.job, staff.ticks, "owner"), first: await firstPeriod(at), rows: rows.map(({ row, ...one }) =>

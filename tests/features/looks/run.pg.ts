@@ -111,21 +111,21 @@ beforeEach(async () => {
 });
 
 describe("the switches", () => {
-  it("start off, and the other two need the first", async () => {
+  it("start off, and the others need the first", async () => {
     await db.staffSwitch.deleteMany();
-    const off = { looks: false, messages: false, hide: false, rests: false };
+    const off = { looks: false, messages: false, hide: false, care: false, rests: false };
     expect(await inside(() => looksOn(fake))).toEqual(off);
-    for (const name of ["ai_look_messages", "ai_look_hide"]) await turn(name, false);
+    for (const name of ["ai_look_messages", "ai_look_hide", "ai_look_care"]) await turn(name, false);
     expect(await inside(() => looksOn(fake))).toEqual(off);
     await turn("ai_looks", false);
-    expect(await inside(() => looksOn(fake))).toEqual({ looks: true, messages: true, hide: true, rests: false });
+    expect(await inside(() => looksOn(fake))).toEqual({ looks: true, messages: true, hide: true, care: true, rests: false });
   });
 
   const start = (looker: Looker) => inside(() => startTalk(talkRepository(clock, undefined, looker), { userId: maker, ageBand: "adult" }, key(), slug, { title: "Hi", body: null }));
   it("count as off with a real checker while they wait for something, whatever their rows say", async () => {
     const real = { ...watched(), name: "vendor" } as Looker;
-    for (const name of ["ai_looks", "ai_look_messages", "ai_look_hide"]) await turn(name, false);
-    expect(await inside(() => looksOn(real))).toEqual({ looks: false, messages: false, hide: false, rests: false });
+    for (const name of ["ai_looks", "ai_look_messages", "ai_look_hide", "ai_look_care"]) await turn(name, false);
+    expect(await inside(() => looksOn(real))).toEqual({ looks: false, messages: false, hide: false, care: false, rests: false });
     expect([await start(real), await db.aiLook.count()]).toMatchObject([{ result: {} }, 0]);
     const left = await post("Hello");
     expect([await sweep(real), (await row(left)).state, asked, glanced]).toEqual([0, "waiting", [], []]);

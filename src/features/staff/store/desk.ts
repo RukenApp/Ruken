@@ -7,7 +7,7 @@ import { WAITING } from "../../profiles/profiles.ts";
 import { appendRecord, recordAiCall, recordLines, settle, type AiHold, type FreeAiCall, type RecordLine } from "../../record/record.ts";
 import { stillOnStaff, type Presser } from "./access.ts";
 import { hiddenPosts } from "./ai.ts";
-import { notOnCards, waitingFlags } from "./reads.ts";
+import { notOnCards, waitingCare, waitingFlags } from "./reads.ts";
 
 // What the Desk says waits (staff spec, section 7.1), and what somebody asked the staff AI there (section 6.4).
 
@@ -40,6 +40,9 @@ export async function heldWaiting(): Promise<Count> {
   const posts = countOf([...(await hiddenPosts()).map(({ hiddenAt }) => hiddenAt), ...(await waitingFlags()).map(({ at }) => at)]), dates = [_min.at, posts.since].filter(at => at !== null);
   return { n: _count + posts.n, since: countOf(dates).since };
 }
+
+/** Who may want to hurt themselves. They come before all the rest, so they have a row of their own. */
+export const careWaiting = async (): Promise<Count> => countOf((await waitingCare()).map(({ at }) => at));
 
 /** Each question can cost money, so a person asks 30 in an hour (staff spec, decision 19). */
 export const askLimit = (userId: string): Promise<RateLimitResult> =>

@@ -145,12 +145,12 @@ export const words = {
     },
     waiting: (n: number) => n === 1 ? "1 waiting" : `${n} waiting`, oldest: (age: string) => `Oldest: ${age}`,
     rows: {
-      owner: "Things only you can do", asks: "Needs a second yes", games: "Games to check", reports: "Reports",
+      care: "Someone may need help", owner: "Things only you can do", asks: "Needs a second yes", games: "Games to check", reports: "Reports",
       held: "Held pictures, links and posts", appeals: "Look again", lookOver: "Calls to look over", ai: "Check the AI",
       lostPhones: "Lost phones", suggestions: "Changes to How we do it",
     },
     none: {
-      owner: "Nothing needs you", asks: "Nobody is asking", games: "All done", reports: "All done", held: "Nothing is held",
+      care: "Nobody", owner: "Nothing needs you", asks: "Nobody is asking", games: "All done", reports: "All done", held: "Nothing is held",
       appeals: "Nobody is asking", lookOver: "All looked over", ai: "All checked this week", lostPhones: "Nobody", suggestions: "None",
     },
     checkLeft: (n: number, of: number) => `${n} of ${of} left this week`,
@@ -229,7 +229,7 @@ export const words = {
     title: "Personal details", line: "Their phone number and where they sign in stay hidden until you say why.", show: "Show them",
     ownLine: "Your phone number and where you sign in stay hidden until you say why.",
     question: "Why do you need to see them?", hint: "Pick one. This look goes in the record with your reason.",
-    why: { help: "A help chat", report: "A report", money: "Money", law: "The law", lead: "Owner and Leads" },
+    why: { help: "A help chat", report: "A report", money: "Money", law: "The law", lead: "Owner and Leads", danger: "Someone may be in danger" },
     phone: "Phone", noPhone: "No phone number", signsIn: "Signs in from", noPlaces: "Not signed in anywhere",
     seen: (why: string) => `You said why: ${why}. This look is in the record. They hide again when you leave this page.`,
     hide: "Hide again", failed: "We couldn't show them. Try again.",
@@ -419,6 +419,20 @@ export const words = {
       noAccount: "This account is gone.", seen: "I've looked", done: "Done. It's in the record.", seenBy: "Someone else has looked.",
       // On a picture our AI didn't get to. The free checker can't see harm to a child in one, so a person has to.
       notLooked: "Our AI didn't look at this one, so a person has to.",
+    },
+    // Somebody who may want to hurt themselves (AI moderation spec, section 20). The message itself is in the inbox words, as they read it.
+    care: {
+      title: "Someone may need help", line: "Look at these now, before anything else. Their posts stay up, and nobody is told until you press a button.",
+      who: (name: string) => `${name} may need help`, open: "Open it on Ruken", saw: (age: string) => `Our AI saw this ${age}`, wrote: (age: string) => `We sent them our message ${age}`,
+      changed: "It was changed after our AI saw it. This is what it says now.", hidden: "It doesn't show on Ruken now.",
+      gone: "We can't show it here. It was deleted, or only the owner can see it now. You can still send the message.",
+      danger: "In danger now? Call 911.", show: "Show what 911 needs", showing: "Opening…", phone: "Phone", noPhone: "No phone number", place: "Lives in", noPlace: "Not known",
+      after: "Say first where they live, and ask to be passed on. After the call, tell the owner. Then add a note to their account: who you called, when, and what you shared.",
+      send: "Send them our message", sending: "Send this message?", private: "It goes to their inbox. Only they can read it.", close: "No message needed",
+      sent: "Sent. It's in their inbox. Look again tomorrow.", left: "Done. We sent no message.",
+      took: "Taken down. We told them why. You can still send the message.", locked: "Locked. Tell the owner now. You can still send the message.",
+      stale: "It changed, or someone decided on it. Open Held again to see it as it is now. You can still send the message.",
+      done: "Someone else has answered this one.", steps: "What to do",
     },
   },
   // The Owner's own room. Ruken sends no report: a person makes it.
@@ -617,6 +631,7 @@ export const words = {
       checked: (about: string) => `Ruken checked ${about}`, aiOver: "Our AI cost more than expected, so that work stopped",
       aiRefused: "Our AI gave no answer we could use 5 times in a row", aiStopped: "Our AI and our free checker were turned away, so nothing checked new posts",
       startedAi: (who: string) => `${who} started the AI again`, sawFlood: (who: string, about: string) => `${who} looked at how much ${about} posted`,
+      wroteCare: (who: string, about: string) => `${who} sent ${about} our message about help lines`, leftCare: (who: string, about: string) => `${who} looked at ${about} and sent no message`,
     },
   },
   ai: {
@@ -737,6 +752,7 @@ export const words = {
       waits: {
         checker: "There's no key for the AI that checks posts.", limit: "Our AI has no monthly limit. Set one in Our AI.", first: "\"Check new posts\" goes on first.",
         built: "We're still building this part.", privacy: "The Privacy page doesn't tell people yet.",
+        guide: "The owner hasn't said yes to the guide for staff yet.",
       },
       soFar: (days: string, agreed: string, of: string) => `For now it only lists posts. Days so far: ${days}. Staff agreed with ${agreed} of ${of} it would have hidden. It's ready after 28 days, when staff agreed with 48 of the last 50.`,
       ready: (agreed: string, of: string) => `It's ready. The 28 days are over, and staff agreed with ${agreed} of the last ${of} it would have hidden.`,
@@ -746,7 +762,7 @@ export const words = {
       switches: {
         ai_looks: {
           title: "Check new posts", line: "Our AI looks at each review, answer, talk, reply, name, line, page address, link and picture, and lists what it isn't sure about in Held", ask: "Turn checking new posts off?",
-          off: "Nothing checks new posts. People can still report them. The other two go off too.",
+          off: "Nothing checks new posts. People can still report them. The other three go off too.",
           back: "Turn checking new posts on?", on: "Our AI looks at each new post, name, line, page address, link and picture, and lists what it isn't sure about in Held. It hides one only when it could harm a child, and that goes to you first. It can't hide an address. It never gets the links and pictures of people under 18.",
         },
         ai_look_messages: {
@@ -758,6 +774,11 @@ export const words = {
           title: "Hide clearly bad posts", line: "It may hide a new post, name, line, link or picture until a person looks", ask: "Turn hiding new posts off?",
           off: "New posts stay up until a person looks. What's hidden now stays hidden until someone decides.",
           back: "Let our AI hide clearly bad posts?", on: "Our AI may hide a clearly bad new post, name, line, link or picture until a person looks. We tell whoever put it up.",
+        },
+        ai_look_care: {
+          title: "Look for people who may need help", line: "It puts someone who may want to hurt themselves first in Held", ask: "Turn looking for people who may need help off?",
+          off: "Our AI doesn't look for them. Who is in Held now stays there until someone answers.",
+          back: "Look for people who may need help?", on: "Our AI also asks if whoever wrote a post may want to hurt themselves, and puts them first in Held. It never hides a post for that. Read \"Someone in danger\" in How we do it first.",
         },
       },
     },
@@ -869,6 +890,21 @@ export const words = {
         "Nobody but its owner can see a held thing. Start with the oldest.", "Tap a picture to see it.", "Fine? Let it show. Not fine? Keep it out and pick a reason.",
         "For a hidden post, put it back unless it breaks a rule.", "A post or a picture our AI wants you to look at is still up. Leave it up unless it breaks a rule.", "A hidden name shows as Player and four digits until someone decides, or they pick a new one.", "Could a picture or a post harm a child? Press \"Lock it: it could harm a child\". It's locked, not deleted, and it's first in the owner's list, so tell them now. Don't save it or send it to anyone, and don't tell the account.",
         "Could a link harm a child? Don't open it. Send its address to the owner, then keep it out.",
+      ] },
+      // Section 20 of the AI moderation spec. It shows here once the owner has said yes to it.
+      care: { title: "Someone in danger", steps: [
+        "Look now, before anything but Child safety. Can't do it now? Tell a Lead or the owner at once.",
+        "Could their life be in danger now? Call 911 at once, at any hour. You don't need anyone's yes.",
+        "That is when they say that they're doing it now or have hurt themselves, that they have a plan and what they need for it or a time, or that this is goodbye.",
+        "On the call, say first which state or province they live in, and ask to be passed on. Say what they wrote and when, and give their phone number. We have no home address.",
+        "Then tell the owner, and add a note to their account: who you called, when, and what you shared. Someone in Canada must be told in writing what we shared, and the owner says who does that.",
+        "Nobody has to call? Send them our message. Never answer under the post.",
+        "\"I died again\" about a game is game talk. Leave it up. If you can't tell, treat it as real, even when it sounds like a joke.",
+        "Signs that it's serious: a plan, looking for ways, no hope, feeling trapped, saying goodbye, giving things away.",
+        "Does it say that somebody is hurting them? Tell the owner now, and give them the post's address. If they may be a child, lock it too. Send the message all the same.",
+        "Leave the post up. Take it down only if it tells others how to do it, or urges them to.",
+        "Look again the next day. Don't ask how, argue, promise to keep a secret, give advice of your own or give a strike for it.",
+        "You can call 988 too. They help people who worry about someone else.",
       ] },
       safety: { title: "Safety", steps: [
         "Strikes go in order: a warning, 7 days off, 30 days off, then gone for good.", "Strikes fade after 12 months.",

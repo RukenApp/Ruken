@@ -171,6 +171,7 @@
 <Story asChild name="StaffShell read only">{@render desk(shell("read_only", "Lena"))}</Story>
 <Story asChild name="StaffShell no rooms yet">{@render desk({ ...shell("help", "Kai"), rooms: [{ id: "desk", href: "#desk" }] })}</Story>
 <Story asChild name="Desk morning">{@render desk({ ...shell("owner"), unreported: { count: 1, since: "2026-12-17T14:00Z", now: queue.now } }, { rows: morning, solo: true })}</Story>
+<Story asChild name="Desk someone may need help">{@render desk(shell("checker", "Theo"), { rows: [due("care", 1, "2026-12-17T17:20Z"), ...morning.filter(({ id }) => !["asks", "lookOver", "lostPhones"].includes(id))] })}</Story>
 <Story asChild name="Desk owner away">{@render desk(shell("owner"), { rows: [due("owner", 2)], away: { who: "own", owner: "Ava", until: "2026-12-28T06:00Z", cover: "Sam" }, watch: { shut: null, stopped: ["pictures", "refused"],
   signIns: [{ name: "Sam", at: ["2026-12-17T15:02Z", "2026-12-16T21:40Z"] }, { name: null, at: ["2026-12-17T14:00Z"] }], locked: [{ name: "Rae", at: "2026-12-17T16:12Z" }], looks: [{ id: "k", name: "Kai", n: 34 }] } })}</Story>
 <Story asChild name="Desk nothing checks new posts">{@render desk(shell("owner"), { watch: { shut: "key", stopped: [], signIns: [], locked: [], looks: [] } })}</Story>

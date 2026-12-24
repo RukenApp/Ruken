@@ -1,10 +1,10 @@
-import type { InboxWordsShape } from "../../lib/words/inbox/index.ts";
+import { careLines, type InboxWordsShape } from "../../lib/words/inbox/index.ts";
 import type { ProfileWords } from "../../lib/words/profiles/index.ts";
 import type { IconName } from "../../lib/ui/icons.ts";
 
 export type InboxFilter = "everything" | "answers" | "games";
 const kinds = ["help_answer", "talk_shared", "talk_reply", "review_answer", "review_liked", "talk_liked", "follower",
-  "playtest", "wishlist_out", "game_update", "parent_answer", "report_outcome", "moderation"] as const;
+  "playtest", "wishlist_out", "game_update", "parent_answer", "report_outcome", "moderation", "care"] as const;
 export type NoticeKind = typeof kinds[number];
 /** What Ruken decided about them, by the database's own names. The Studio inbox shows the rest. */
 type Told = keyof InboxWordsShape["told"];
@@ -47,6 +47,8 @@ export interface InboxRow {
     banner?: boolean;
     /** The strike it is about, to ask us to look again. */
     strike?: string;
+    /** They live in Canada, which has one more help line. */
+    canada?: boolean;
   };
 }
 
@@ -95,8 +97,8 @@ export function notice(row: InboxRow, asOf: string, w: InboxWordsShape, own: Pro
   const base = "/g/" + row.slug;
   const talk = base + "/talks/" + row.targetId;
   const time = ago(Date.parse(asOf) - Date.parse(row.at));
-  function item(title: string, line: string | undefined, link: string | null, icon?: IconName, quote?: string, strike?: string) {
-    return { title, line, href: link, icon, quote, time, name, strike,
+  function item(title: string, line: string | undefined, link: string | null, icon?: IconName, quote?: string, strike?: string, care?: string[]) {
+    return { title, line, href: link, icon, quote, time, name, strike, care,
       photo: row.photoKey ? "/media/" + row.photoKey : undefined };
   }
   switch (row.kind) {
@@ -119,6 +121,7 @@ export function notice(row: InboxRow, asOf: string, w: InboxWordsShape, own: Pro
       return item((extra.banner ? w.toldBanner[about as keyof typeof w.toldBanner] : undefined) ?? w.told[about],
         [about === "appeal_changed" ? extra.reason && w.pickAgain : extra.reason && whyOf(about, extra.reason, w, own), more].filter(Boolean).join(" ") || undefined, link, icon, undefined, extra.strike);
     }
+    case "care": return item(w.care.title, undefined, null, "heart", undefined, undefined, careLines(w, !!extra.canada));
     case "parent_answer": return extra.answer === "yes"
       ? item(w.parentAgreed, w.learns, "/me/feed", "check")
       : item(w.parentDeclined, w.same, "/me/feed", "bell");
