@@ -8,6 +8,8 @@ const pendingMinutes = PENDING_MS / 60000;
 // line goes. tests/features/pages/legal-words.test.ts holds the two together. What a mark waits for:
 // - AI checks: Units A to D and H of the AI moderation spec, and its switch. Names and links are Unit F, pictures G, clips J1 and J2,
 //   questions to a maker I, someone in danger M. No line says which posts we hide so far, so a hidden one hints at nothing.
+// - words that could harm a child: Unit H of that spec and the lock button for posts (t3/ai-looks-h6). They wait for no switch: a
+//   person can lock a post while the AI is off.
 // - store: Slice 9's spec, decision 27. COVERED_SINCE is set in the same commit. Deleting what games told us is its Unit N3. From that
 //   day people with an older yes to "Shows what people like" are asked once more (t3/ask-again). An older no stays a no.
 // - deleting an account, leftovers: the purge that also clears a live game's waiting version.
@@ -96,7 +98,7 @@ export const words = {
       text: "Before you send your first game, you agree to the maker agreement. It says what you let Ruken do with your game and how makers are paid. Where this page and the agreement differ, the agreement wins.",
     },
     lawyer: {
-      title: "Waiting for a lawyer",
+      title: "Still to be written",
       text: "These parts aren't written yet: refunds, what Ruken answers for if something goes wrong, which law applies, and how a disagreement is settled. They'll be here before Ruken's public launch.",
     },
     changes: {
@@ -150,8 +152,8 @@ export const words = {
         "If we tell you about something we decided, the message stays in your inbox for 90 days. If you ask us to look again, we delete your words with your account.",
         "If we close an account for good, we keep a scrambled copy of its phone number, so it can't be used to join again. We keep it after the account is deleted.",
         `Harm to a child. If a picture or banner could harm a child, we lock it away and may report it to the CyberTipline, as the law asks. We keep the picture and who put it up, with their name, address on Ruken, phone number, the day they turn ${ADULT_AGE}, country and region, when they joined, the email they pay with if there is one, and up to 50 sign-ins with the internet address, the kind of device and roughly where. We keep this after the account is deleted.`,
-        // NOT LIVE YET (AI checks)
-        "We do the same with a review, an answer, a talk or a reply that our AI finds could harm a child, even if you change or delete it first. We keep the words, which game they're about, where they were, and what they answered, without the name of whoever wrote that.",
+        // NOT LIVE YET (words that could harm a child)
+        "We do the same with a review, an answer, a talk or a reply that could harm a child, even if you change or delete it first. We keep the words, which game they're about, where they were, and what they answered, without the name of whoever wrote that.",
         "If we locked something by mistake and reported nothing, we clear those details about the person, and our locked copy, 7 days after we find the mistake. We wait longer while something else of theirs, or the same picture, is locked or was reported. After that we keep only a note that it was locked, with a code for the account.",
         // NOT LIVE YET (store)
         "What you buy. We keep what you bought, when, and what it cost. If you delete your account, we keep the sale without your name, so the people who made it can be paid.",
@@ -352,7 +354,7 @@ export const words = {
         // NOT LIVE YET (old numbers, t3/clear-old-numbers): until then "the phone number you left stays on that list. The list has the number"
         "If you asked us to tell you when Ruken opens in your country, we delete the phone number you left if it's your account's. Another number stays on the list until we send it the text. The list has the number and the country, but not whose account it is.",
         "If something you put up could harm a child, we also keep what this page lists under \"Harm to a child\". That has your name and phone number on it.",
-        // NOT LIVE YET (AI checks)
+        // NOT LIVE YET (words that could harm a child)
         "If someone answers you with words that could harm a child, we keep what you wrote with theirs, without your name.",
         "Twilio keeps its own records under its own rules.",
       ],

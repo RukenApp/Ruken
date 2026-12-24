@@ -80,7 +80,7 @@ A new part, "How we check what you post", says:
 - **Before:** nothing.
 - **After:** "If a picture or banner could harm a child, we lock it away and may report it to the CyberTipline, as the law asks." Then it lists what we keep: the picture, and the person's name, address on Ruken, phone number, the day they turn 18, country and region, when they joined, the email they pay with, and up to 50 sign-ins. "We keep this after the account is deleted."
 - **After, for a mistake:** "If we locked something by mistake and reported nothing, we clear those details about the person, and our locked copy, 7 days after we find the mistake. We wait longer while something else of theirs, or the same picture, is locked or was reported."
-- **Waits:** the same for a review, an answer, a talk or a reply that our AI finds, also when it was changed or deleted first. With the words we keep which game they're about, where they were, and what they answered, without the name of whoever wrote that.
+- **Waits:** the same for a review, an answer, a talk or a reply, when our AI finds it or someone on staff locks it. What our AI finds counts also when it was changed or deleted first. With the words we keep which game they're about, where they were, and what they answered, without the name of whoever wrote that.
 - **Why:** We do this today, and the page doesn't say it. The 7 days are your own answer.
 
 ## 6. What games tell us, and the switch (waits)
@@ -134,7 +134,13 @@ New in the list of what Ruken keeps in the browser, on Cookies and on Privacy: "
 | On too many wrong passwords, after "We keep the number scrambled for this": **Waits:** "and clear it a day after the last wrong try." | Your answer |
 | **Waits:** "What you buy. We keep what you bought, when, and what it cost. If you delete your account, we keep the sale without your name, so the people who made it can be paid." | It comes with the store. The day real payments start, the page must also name the payment company |
 
-## 10. On the page already, and not read by you yet
+## 10. Terms: the parts we haven't written
+
+- **Before:** the title "Waiting for a lawyer".
+- **After:** "Still to be written". The words under it stay the same: refunds, what Ruken answers for, which law applies, and how a disagreement is settled "aren't written yet".
+- **Why:** You decided there is no lawyer, so nobody is waiting for one.
+
+## 11. On the page already, and not read by you yet
 
 These went live after your yes on 2026-12-20. Please read them on [Privacy](https://ruken.io/privacy) and [Cookies](https://ruken.io/cookies).
 
