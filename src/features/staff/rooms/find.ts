@@ -77,12 +77,18 @@ export async function accountRoom(access: Access, id: string, refunds: Refunds):
     standing: await standingOf(access, id), strikes: can("reports"), lifts: can("lift"),
     refund: await refundRoom(access, id, refunds),
     decide: can("reports") ? roomAddress("reports") : null, pictures: await putUp(access, id), owner: staff.job === "owner",
-    happened: record!.lines.map(({ id, action, actorName, at }) => ({ id, action, by: actorName, at })),
+    happened: await happenedTo(access, id),
   };
 }
 
 /** Shows a member's phone number and where they sign in, once it is written down why. */
 export const showDetails: PressRun = async (access, fields, { locals, params }) => {
+/** What staff did about an account, newest first. Its page reads it again after a press, which opens nothing, so no look is written down. */
+export async function happenedTo(access: Access, id: string): Promise<AccountView["happened"]> {
+  const record = await recordLines({ see: seeing(access), show: "presses", about: { kind: "account", id } });
+  return record!.lines.map(({ id, action, actorName, at }) => ({ id, action, by: actorName, at }));
+}
+
   const why = WHYS.find(one => one === fields.why), id = params.id ?? "";
   if (!why || Object.keys(fields).length !== 1) return empty(400);
   if (why === "law" && !lawful(access)) return empty(404);

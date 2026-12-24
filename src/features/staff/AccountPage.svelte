@@ -1,10 +1,11 @@
 <!-- One account (staff.html #acct): who they are, their page and games, what was reported and what staff did, with the
      personal details behind a why. Reference: Xbox Game Pass tiles. -->
 <script lang="ts">
-  import { tick, type ComponentProps } from "svelte";
+  import { tick, untrack, type ComponentProps } from "svelte";
   import Row from "../../lib/ui/Row.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import Toast from "../../lib/ui/Toast.svelte";
+  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
@@ -43,7 +44,16 @@
     "account.note": did.note, "account.strike": did.strike, "account.hold": did.suspended, "account.lift": did.lifted, "refund.done": did.refund, "refund.ask": did.asked,
     "account.ban": did.gone, "ask.make": did.asked, "ask.refuse": did.saidNo, "ask.take_back": did.tookBack,
   };
-  const happened = $derived(view.happened.flatMap(({ id, action, by, at }) =>
+  /** As it came, until a press here adds a line. */
+  let lines = $derived(view.happened);
+  async function reread() {
+    try {
+      const response = await fetch(`/api/staff/accounts/${view.id}/happened`, { signal: AbortSignal.timeout(WAIT_BUDGET_MS) });
+      if (response.ok) lines = await response.json() as AccountView["happened"];
+    } catch { /* The press was kept, and the line is here the next time the page opens. */ }
+  }
+  $effect(() => { if (standing !== view.standing || payments !== view.refund) void untrack(reread); });
+  const happened = $derived(lines.flatMap(({ id, action, by, at }) =>
     sentences[action] ? [{ id, at, title: sentences[action](by ?? words.shell.left, view.name) }] : []));
 
   let said = $state("");
@@ -106,7 +116,7 @@
     <PutUpPictures at={{ room: "find", account: view.id }} name={view.name} pictures={view.pictures} owner={view.owner} sample={lock} {blocked} bind:asking={locking} />
     {#if standing.ask}<AskCard ask={standing.ask} now={view.now} sample={answer} {blocked} bind:asking={answering} onanswered={answered} />{/if}
     {#if payments.waits}<AskCard ask={payments.waits} now={view.now} sample={standing.ask ? undefined : answer} {blocked} bind:asking={paying} onanswered={answered} />{/if}
-    <StaffNote id={view.id} own={view.own} notes={view.notes} older={view.olderNotes} now={view.now} sample={note} {blocked} bind:asking={noting} />
+    <StaffNote id={view.id} own={view.own} notes={view.notes} older={view.olderNotes} now={view.now} sample={note} {blocked} bind:asking={noting} onadded={reread} />
     <AccountCall {view} bind:standing sample={call} {blocked} bind:asking={calling} />
   {/snippet}
 </StaffPage>
