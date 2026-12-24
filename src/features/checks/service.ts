@@ -1,11 +1,14 @@
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
+import { pickSellingWords } from "../../lib/words/selling/index.ts";
 import { GameError, type Decision, type StillOpen } from "../games/games.ts";
 import type { AppealState, Decider } from "../actions/actions.ts";
 import type { NewLine, Press } from "../record/record.ts";
+import { dropPicture } from "../store/store.ts";
 import { acceptanceWords } from "./acceptance.ts";
 import { sendDay } from "./decision-day.ts";
+import type { ListingCall } from "./listings.ts";
 import type { Call, ReviewSnapshot } from "./ports.ts";
 import { askable, checksRepository, type Tx } from "./repository.ts";
 import { heldParts, lookAnswer, standing, type Case } from "./review.ts";
@@ -149,6 +152,20 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
     return commit(by.actorId, by, before, call);
   }
 
+  /** The extras and achievements that wait for a check, for the queue after the games. */
+  async function listings(userId: string) {
+    await requireStaff(userId);
+    return rows.waitingListings();
+  }
+
+  /** Accepts an extra or an achievement, which is out at once, or sends it back. */
+  async function decideListing(by: Decider, id: string, call: ListingCall) {
+    await requireStaff(by.actorId);
+    const { check } = pickSellingWords("en");
+    await dropPicture(root.files, await rows.decideListing(by, id, call));
+    return { says: call.decision === "accepted" ? check.accepted : check.returned };
+  }
+
   async function commit(userId: string, by: Decider | null, before: ReviewSnapshot, call: Call | Resolution, reports?: { slug: string; version: string },
     ai?: { tx: Tx; aiCallId: string }) {
     const { says, removed } = await rows.locked(async tx => {
@@ -278,7 +295,7 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
   }
 
   return {
-    requireStaff, list, files, reports, reportQueue, reported, resolveReports, gameForReview, whoseGame, look, decide, review, sendOutDecisionDays, makerState, turnDown, askAgain,
+    requireStaff, list, files, reports, reportQueue, reported, resolveReports, gameForReview, whoseGame, look, decide, listings, decideListing, review, sendOutDecisionDays, makerState, turnDown, askAgain,
     markAcceptedSeen: rows.markAcceptedSeen, limit: rows.limit, asked: rows.asked,
     acceptance: async () => acceptanceWords(await rows.acceptance()),
     grantFirstOwner: (phone: string) => rows.grantFirstOwner(ownerPhone(phone)),

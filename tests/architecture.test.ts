@@ -690,8 +690,9 @@ describe("the store and the kit", () => {
   /** The functions that may read a draft, as `path name`: all for the maker, staff or the purge. A unit that writes one adds it here. */
   const DRAFT_READERS = [
     "src/features/accounts/repository.ts leaveGames", "src/features/accounts/repository.ts heldFiles", "src/features/accounts/repository.ts finishDeletion",
-    ...["extrasFor", "extraBy", "inStore", "addDraft", "saveDraft", "dropDraft", "pictureIsFree", "extraPicture"].map(name => `src/features/store/selling-repository.ts ${name}`),
-    ...["achievementsFor", "achievementBy", "inUse", "addDraft", "saveDraft", "dropDraft"].map(name => `src/features/kit/repository.ts ${name}`),
+    ...["extrasFor", "extraBy", "inStore", "addDraft", "saveDraft", "dropDraft", "pictureIsFree", "extraPicture", "acceptExtra"].map(name => `src/features/store/selling-repository.ts ${name}`),
+    ...["achievementsFor", "achievementBy", "inUse", "addDraft", "saveDraft", "dropDraft", "acceptAchievement"].map(name => `src/features/kit/repository.ts ${name}`),
+    ...["holdListing", "waitingListings", "decideListing"].map(name => `src/features/checks/repository.ts ${name}`),
   ];
   const drafts = (readers: string[]) => (one: Source) => uses(one, ["extraDraft", "achievementDraft"])
     .filter(({ home }) => one[0] === players || !readers.includes(`${one[0]} ${home}`)).map(({ text }) => `${one[0]} reads a draft: ${text}`);

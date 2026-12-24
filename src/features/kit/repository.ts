@@ -79,3 +79,19 @@ export async function changingAchievements<T>(owner: MakerGame, work: (kept: Ach
     return work(achievementStore(tx, id));
   });
 }
+
+/**
+ * Puts out a draft that a person at Ruken accepted, and deletes it. Whoever calls holds its game and has checked it. A new
+ * achievement keeps the draft's id, so its address stays. A changed one keeps its place, and whoever earned it keeps it.
+ */
+export async function acceptAchievement(tx: Prisma.TransactionClient, id: string) {
+  const { gameId, achievementId, code, title, description, hidden } = await tx.achievementDraft.findUniqueOrThrow({ where: { id } });
+  if (description === null) throw new Error("An achievement that was sent is whole");
+  await tx.achievementDraft.delete({ where: { id } });
+  if (achievementId) {
+    await tx.gameAchievement.update({ where: { id: achievementId }, data: { title, description, hidden } });
+    return;
+  }
+  const { _max: { position } } = await tx.gameAchievement.aggregate({ where: { gameId }, _max: { position: true } });
+  await tx.gameAchievement.create({ data: { id, gameId, code, title, description, hidden, position: (position ?? -1) + 1 } });
+}

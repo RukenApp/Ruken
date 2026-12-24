@@ -110,6 +110,19 @@ function view({ accepted, fresh }: Awaited<ReturnType<typeof extrasFor>>, clock:
   ];
 }
 
+/**
+ * Deletes a picture nothing names any more, only once that is saved, and outside an upload, so a failure here can't take the new
+ * one too. Then the file stays where nobody can load it, and whoever pressed still hears that it was saved.
+ */
+export async function dropPicture(files: FileStore, key: string | null) {
+  if (!key) return;
+  try {
+    await files.delete(key);
+  } catch (error) {
+    console.error(`${key} is unused and could not be deleted: ${error instanceof Error ? error.name : "unknown"}`);
+  }
+}
+
 /** Everything a maker does to their game's extras but send one. `owner` is their own game, and every change looks again under its lock. */
 export function makingExtras(files: FileStore, owner: MakerGame, clock: Clock = systemClock, random = randomKey) {
   const read = async (extras: ExtraStore, id: string) => view(await extras.all(), clock).find(row => row.id === id)!;
@@ -117,20 +130,8 @@ export function makingExtras(files: FileStore, owner: MakerGame, clock: Clock = 
     const done = await change(extras, which, said);
     return { row: await read(extras, done.id), unused: done.unused };
   });
-  /**
-   * Deletes a picture nothing names any more, only once that is saved, and outside an upload, so a failure here can't take the new
-   * one too. Then the file stays where nobody can load it, and the maker still hears that their change was saved.
-   */
-  async function drop(key: string | null) {
-    if (!key) return;
-    try {
-      await files.delete(key);
-    } catch (error) {
-      console.error(`${key} is unused and could not be deleted: ${error instanceof Error ? error.name : "unknown"}`);
-    }
-  }
   async function tidy({ row, unused }: Awaited<ReturnType<typeof save>>) {
-    await drop(unused);
+    await dropPicture(files, unused);
     return row;
   }
 
@@ -152,7 +153,7 @@ export function makingExtras(files: FileStore, owner: MakerGame, clock: Clock = 
     },
     /** Deletes what the maker is working on: a new extra, or the change beside an accepted one, which stays as it is. */
     async remove(which: Which) {
-      await drop(await changingExtras(owner, async extras => {
+      await dropPicture(files, await changingExtras(owner, async extras => {
         const { extra, draft } = await extras.extraBy(which);
         if (!draft) throw extra ? new GameError(w.wrong.noChange, 409) : missing();
         await extras.dropDraft(draft.id);

@@ -83,6 +83,26 @@ export function changingExtras<T>(owner: MakerGame, work: (extras: ExtraStore) =
 }
 
 /**
+ * Puts a draft that a person at Ruken accepted in the store, and deletes it. Whoever calls holds its game and has checked it. A new
+ * extra keeps the draft's id, so its address stays. A changed one stays where it is, also when its maker took it out of the store.
+ * Answers the picture nothing shows any more, whose file can go once this is saved.
+ */
+export async function acceptExtra(tx: Prisma.TransactionClient, id: string, acceptedAt: Date): Promise<string | null> {
+  const { gameId, extraId, code, kind, name, says, priceCents, pictureKey, lastDay, version } = await tx.extraDraft.findUniqueOrThrow({ where: { id } });
+  if (code === null || name === null || says === null || priceCents === null) throw new Error("An extra that was sent is whole");
+  const data = { kind, name, says, priceCents, pictureKey, lastDay, version, acceptedAt }, where = { gameId };
+  await tx.extraDraft.delete({ where: { id } });
+  if (!extraId) {
+    const { _max: { position } } = await tx.gameExtra.aggregate({ where, _max: { position: true } });
+    await tx.gameExtra.create({ data: { ...data, id, gameId, code, position: (position ?? -1) + 1 } });
+    return null;
+  }
+  const { pictureKey: old } = await tx.gameExtra.findUniqueOrThrow({ where: { id: extraId }, select: { pictureKey: true } });
+  await tx.gameExtra.update({ where: { id: extraId }, data });
+  return old && old !== pictureKey && await extraStore(tx, gameId).pictureIsFree(old) ? old : null;
+}
+
+/**
  * Who may load an extra's picture. An accepted one is public, also after its maker took it out, because buyers keep it. One that
  * waits, and any of a game Ruken took down, is for its maker and staff.
  */

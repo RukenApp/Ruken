@@ -66,7 +66,7 @@ export interface Fix { part: GamePart; reason: string; note?: string | null }
 export const NOTE_LETTERS = 500;
 
 export function noteProblem(note: string) {
-  if (!note.trim() || note.includes("\0")) return words.missingNote;
+  if (!note.trim() || note.includes("\0") || !note.isWellFormed()) return words.missingNote;
   if ([...note.trim()].length > NOTE_LETTERS) return words.long;
 }
 

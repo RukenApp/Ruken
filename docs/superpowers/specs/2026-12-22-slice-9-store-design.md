@@ -382,7 +382,7 @@ Both rooms are tiles on `GameHome.svelte`.
 
 An extra or an achievement goes through the Check machine of `map/studio.md`: draft, waiting, accepted or sent back.
 
-- Rows join the queue in `/staff/games`, after games. `/staff/store/[listing=id]` shows the name, picture, words, price and kind, beside the version that is out when it is a change.
+- Rows join the queue in `/staff/games`, after games, the oldest first. `/staff/store/[listing=id]` shows the name, picture, words, price and kind, beside the version that is out when it is a change.
 - **The checker plays it.** The game runs in the frame the game case uses (`GameFrame.svelte`, with an address from `reviewLook`), with a control for `Locked` and `Unlocked`. Ruken sends the game `ruken:owned` without and then with the code, so the checker sees it unlock and lock. For an achievement, the note shows when the game reports the code. Nothing is bought and nothing is kept.
 - The version played is the newest one waiting for a check, or the live one.
 - **Accept** or **Send back** with reasons from a fixed list (`src/features/checks/library/listing-reasons.json`, new) and a note of up to 500 letters. Either works at once; there is no decision day, as for a change to a live game.
@@ -390,6 +390,11 @@ An extra or an achievement goes through the Check machine of `map/studio.md`: dr
 - The maker sees the state and the reason on the row and on the extra's screen.
 
 `decideListing()` in `src/features/checks/repository.ts` runs one transaction: lock the game, lock the draft, refuse one that is no longer `waiting` (its maker or a purge took it back) or an old `version`, add the `ListingCheck` row, and call `acceptExtra(tx, …)` or `acceptAchievement(tx, …)`, which write the accepted row, an extra's with the draft's `version`, and delete the draft; then `appendRecord(tx, …)`.
+
+- **A new one keeps its draft's id**, so its address in Studio still works. A change keeps the accepted row, with its place, its code and whether its maker took it out of the store. A picture that nothing shows any more is deleted once the answer is saved.
+- Nobody answers about their own game's, unless nobody else on staff could, as for a game (`decided`). One of a game that Ruken took down is not in the queue and can't be answered.
+- The line is about the draft's id, as an `extra` or an `achievement`, and holds the reasons' codes. `ListingCheck` names its game after the draft is deleted. In a first week it is a call to look over, as every call on a game is.
+- Something else needs staff's own line. Any other reason can have one.
 
 ### 6.4 The maker's own test
 
@@ -450,7 +455,7 @@ A Membership row in Settings opens `/settings/membership`.
 - **The account page** (Slice 8's `AccountPage.svelte`) gains two rows: how many extras the person owns, and the membership's state. The rows come from `ownedExtras()` and `premiumAccess`. The extras' names open with the other personal details, behind its WhyGate. No price or payment is shown; Slice 10's money rooms are for that.
 - Ruken turning buying off by itself when Coinflow stops answering comes with Coinflow (Gate 3).
 
-New record actions: `listing.accept`, `listing.send_back`, `game.store_off`, `game.store_on`, and the switch's own two. Their rows go in `tests/features/staff/presses/store.ts` (new), joined by one line in `presses.ts`.
+New record actions: `listing.accept`, `listing.send_back` (their sentences are Unit M1a's and their press M1b's), `game.store_off`, `game.store_on`, and the switch's own two. Their rows go in `tests/features/staff/presses/store.ts` (new), joined by one line in `presses.ts`.
 
 ## 9. Database migrations, rollback, purge and the preview seed
 
@@ -778,6 +783,7 @@ Sizes are changed lines, estimated. No unit goes over about 1,000: one that woul
 | **K1** | `store/making.ts` and `selling-repository.ts` without `send`; `extraPicture` and its line in the media route; `/api/v1/games/[game]/extras…`; the CLI, MCP and parity rows; `code` in `api.server.ts` | J, D | 850; service / terminal | `.pg.ts`: another's game, 20 extras, a code used by a draft and by an accepted extra, two drafts at once with one code, a change beside the accepted row that starts from its version; a waiting picture private, an accepted one public; the parity and pack tests; no command, route or tool named `send` |
 | **L1** | `kit/making.ts` without `send`; `/api/v1/…/achievements…`; the CLI, MCP and parity rows | K1, F | 650 | `.pg.ts`: change beside the live one; a code in both tables; retire keeps earners; parity |
 | **M1** | `checks/listings.ts`, `decideListing`, `acceptExtra`, `acceptAchievement`; the queue rows; `/staff/store/[listing=id]` with Locked and Unlocked; the press and its manifest file; the reasons | L1, G | 950; decide / case | on the seed's waiting items, `.pg.ts`: an old version refused, and a draft that is no longer `waiting` (section 6.3); accept writes one row and one record line, a failed line rolls back; an accepted price change raises `GameExtra.version`, and a buy with the old one answers `changed`; a job without `to_check` gets `404`; journey |
+| **M1a, M1b** | M1 in two parts. **M1a**: all of it that needs no screen, which is the reasons, the rows of the queue as `checks.listings`, `checks.decideListing` and the record's sentences. **M1b**: the queue on the page, the case, its press and the manifest file, and the buy with an old version, which needs E1's buying | M1a: L1. M1b: M1a, G, E1 | 700; 400 | M1a: `tests/features/checks/listings.pg.ts`. M1b: the rest of M1's |
 | **M2** | `send` for extras and achievements: the two services, their `/api/v1` routes, `extras send`, `achievements send`, the MCP tools and parity rows; a change to a waiting one taking it back | M1 | 500 | `.pg.ts`: a game never sent, an unfinished draft, sent twice, changed while waiting; sent, checked and on sale from the terminal alone; parity and pack tests |
 | **K2** | The Store room, with one store off and the line of 2.3; the five questions, one extra, `/api/make/[game]/extras…` with `send`; the tile on `GameHome.svelte`; consent routes | M2 | 950; room / questions | stories of every state; a season's last day in Chicago; the journey on 360x640 |
 | **L2** | The Achievements room, three questions, one achievement, the kit page, their browser commands with `send` | K2 | 850; rooms / kit page | stories; the code copied is the code the server takes; every guide line runs with no kit loaded; journey |
