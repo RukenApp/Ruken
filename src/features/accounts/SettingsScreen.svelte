@@ -17,7 +17,7 @@
 
   let { settings, eventsOf, games = 0, gamesLabel, fromPeople = false, membershipLabel, membershipValue, peopleLabel, peopleValue, friendsLabel, videoLabel, videoValue, section, kept = false, visit = (path: string) => location.assign(path), sample, lastPay }: {
     settings: Settings; /** Whose events a no deletes, as the page has it. */ eventsOf?: string | null; games?: number; gamesLabel?: string; fromPeople?: boolean; membershipLabel?: string; membershipValue?: string; peopleLabel?: string; peopleValue?: string; friendsLabel?: string; videoLabel?: string; videoValue?: string; visit?: (path: string) => void; section?: Section; kept?: boolean; sample?: "phone" | "confirm" | "ask";
-    /** On the delete card, for someone who is owed money: when it goes and what is paid first, in place of the first line. */ lastPay?: Snippet<[day: string]>;
+    /** For someone who is owed money, on the delete card and while the 14 days run: when it goes and what is paid first, in place of the first line. */ lastPay?: Snippet<[day: string]>;
   } = $props();
   let peopleRow = $state<HTMLDivElement>();
   $effect(() => {
@@ -75,7 +75,7 @@
   <Card open look="solid" title={words.feed.settings} {onclose} {onlanguage}>
     <div data-state={status} data-settings="settings" class="list">
       {#if settings.deleting}
-        <div role="status" class="banner"><strong>{w.goes(date)}</strong> {w.until}</div>
+        <div role="status" class="banner">{#if lastPay}{@render lastPay(date)}{:else}<strong>{w.goes(date)}</strong> {w.until}{/if}</div>
       {:else if kept}<p role="status">{w.kept}</p>{/if}
       <div class="rows">
         <Row title={w.name} value={settings.name} onclick={navigate("/settings/name")} />

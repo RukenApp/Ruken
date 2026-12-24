@@ -22,11 +22,19 @@ export type AccountTx = Prisma.TransactionClient;
 export const database = prisma;
 export const authAdapter = (db: AccountDatabase) => prismaAdapter(db, { provider: "postgresql" });
 
-/** Whether money hangs on an account: what it paid, earned or shares, or a way to be paid. Then a text alone never opens it to a number's new owner. */
+/**
+ * Whether money hangs on an account: what it paid or earned, a share in a studio that has earned, or a way to be paid. Then a text alone
+ * never opens it to a number's new owner. A share in a studio with no money yet isn't any, or its people would lose the texted code for nothing.
+ */
 export async function hasMoney(db: AccountDatabase, userId: string) {
   return !!await db.billingCustomer.findUnique({ where: { userId }, select: { id: true } }) ||
     await db.journalLine.count({ where: { makerUserId: userId } }) > 0 || await db.moneyIn.count({ where: { makerUserId: userId } }) > 0 ||
-    await db.splitShare.count({ where: { userId } }) > 0 || await db.payoutWay.count({ where: { userId } }) > 0;
+    await db.payoutWay.count({ where: { userId } }) > 0 || await sharesMoney(db, userId);
+}
+
+async function sharesMoney(db: AccountDatabase, userId: string) {
+  const studios = await db.splitVersion.findMany({ where: { shares: { some: { userId } } }, distinct: ["studioUserId"], select: { studioUserId: true } });
+  return await db.moneyIn.count({ where: { makerUserId: { in: studios.map(({ studioUserId }) => studioUserId) } } }) > 0;
 }
 
 /** The suspensions running at `now`: not lifted, and for good or with an end still to come. */
@@ -1035,8 +1043,8 @@ class MoneyMoved extends Error {}
  * It answers false, and keeps nothing either, if `closeMoney` says they have to wait for money after all.
  */
 export function finishDeletion(
-  prisma: AccountDatabase, id: string, userId: string, now: Date, secret: string, cleared: readonly string[] = [],
-  closeMoney?: (tx: AccountTx, userId: string) => Promise<boolean>,
+  prisma: AccountDatabase, id: string, userId: string, now: Date, secret: string, cleared: readonly string[],
+  closeMoney: (tx: AccountTx, userId: string) => Promise<boolean>,
 ) {
   const removed = removedGames(userId);
   return prisma.$transaction(async (tx) => {
@@ -1051,7 +1059,7 @@ export function finishDeletion(
     await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;
     // Whoever posts money holds the ledger and then names people and games. So its lock comes before every other here but the account's.
     // This also has to come before the account's email and phone change. They are unique, so changing them locks the row as FOR UPDATE does.
-    if (closeMoney && !await closeMoney(tx, userId)) throw new MoneyMoved();
+    if (!await closeMoney(tx, userId)) throw new MoneyMoved();
     // Every change to a page's pictures and links locks the page before its checks. Keep that order here.
     await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
 

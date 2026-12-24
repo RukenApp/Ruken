@@ -2,6 +2,7 @@ import { expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import pg from "pg";
 import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
+import { leavers } from "../../../src/features/money/store/leaving.ts";
 import type { PrismaClient } from "../../../src/lib/server/db.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { TestClock } from "../../support/test-clock.ts";
@@ -60,7 +61,7 @@ it("purges a person's staff and moderation rows, and keeps the ban, the record a
   const db = new pg.Client({ connectionString: url });
   const clock = new TestClock(at.toISOString());
   const files = new MemoryFileStore();
-  const deps = { prisma, clock, files, secret: "test-secret-that-is-long-enough" };
+  const deps = { prisma, clock, files, secret: "test-secret-that-is-long-enough", money: leavers(false, clock, prisma) };
   const all = async (table: string) => (await db.query(`SELECT to_jsonb(t) AS row FROM "${table}" t ORDER BY to_jsonb(t)::text`)).rows.map(r => r.row);
   try {
     await db.connect();
@@ -128,7 +129,7 @@ async function dueMember() {
   const { prisma, stop } = await startTestDatabase();
   const clock = new TestClock(at.toISOString());
   const files = new MemoryFileStore();
-  const deps = { prisma, clock, files, secret: "test-secret-that-is-long-enough" };
+  const deps = { prisma, clock, files, secret: "test-secret-that-is-long-enough", money: leavers(false, clock, prisma) };
   try {
     await prisma.user.createMany({ data: ["member", "other"].map(id => ({ id, name: id, email: id + "@test.ruken.invalid" })) });
     for (const id of ["member", "other"]) {

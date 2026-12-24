@@ -1,8 +1,9 @@
+import { DELETION_WAIT_DAYS } from "../../../lib/account-rules.ts";
 import { chicagoDayOf, systemClock, type Clock } from "../../../lib/clock.ts";
 import { prisma, type PrismaClient } from "../../../lib/server/db.ts";
 import { heldAt, isAdultOn, startPurge, stopSelling } from "../../accounts/accounts.ts";
 import { addDays, monthOf, startOf, toMonth, type Day } from "../calendar.ts";
-import type { LastPay } from "../last-pay.ts";
+import { MOST_DAYS, type LastPay } from "../last-pay.ts";
 import { payState, type PayState } from "../pay-state.ts";
 import { rulesFor } from "../rules.ts";
 import { sharesFor, type Split } from "../split.ts";
@@ -12,23 +13,23 @@ import { lockLedger, type LedgerTx } from "./ledger.ts";
 // Accounts is below money, so its purge is handed these functions by the job that runs it. scripts/seed-preview.ts loads this file
 // with Node alone, so it may load nothing of the store or the games.
 
-/** The longest honest wait is 79 days: a last month that began on the last day, its payday missed, and the next one. */
-const MOST_DAYS = 80;
-
-/** What nobody can put right once they are signed out. An ID check that still runs isn't one: it can pass by itself. */
+/**
+ * What nobody can put right once they are signed out. An ID check that still runs isn't one: it can pass by itself. Nor is a suspension that
+ * ends, or an 18th birthday, while the wait still runs: `stateBy` looks at both as they will be.
+ */
 const NEVER: readonly PayState[] = ["suspended", "under-18", "no-way", "bank-no", "confirm", "check-no", "tax"];
 
-/** Whether someone can be paid as things are now, from the newest way they saved. */
-async function stateNow(db: LedgerTx, userId: string, clock: Clock): Promise<PayState> {
-  const now = new Date(clock.epochMs()), person = await db.payoutPerson.findUnique({ where: { userId }, select: { check: true, tax: true } });
+/** Whether someone whose last day is `lastDay` can be paid before their wait is over, from the ways they have now. */
+async function stateBy(db: LedgerTx, userId: string, clock: Clock, lastDay: Day): Promise<PayState> {
+  const end = startOf(addDays(lastDay, MOST_DAYS - 1)), person = await db.payoutPerson.findUnique({ where: { userId }, select: { check: true, tax: true } });
   const { adultOn } = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { adultOn: true } });
   return payState({
     // What is owed, what is on its way and the switch are asked apart.
     off: false, inFlight: false, owedCents: 1n, leaving: true,
-    onHold: await db.accountHold.count({ where: { userId, ...heldAt(now) } }) > 0, under18: !isAdultOn(adultOn, clock),
+    onHold: await db.accountHold.count({ where: { userId, ...heldAt(end) } }) > 0, under18: !isAdultOn(adultOn, { ...clock, epochMs: () => +end }),
     ways: await db.payoutWay.findMany({ where: { userId }, select: { addedAt: true, refusedAt: true, confirmAskedAt: true, confirmedAt: true } }),
     check: person?.check ?? "none", tax: person?.tax ?? "none",
-  }, monthOf(+now));
+  }, monthOf(clock.epochMs()));
 }
 
 /** What someone is owed from final months: what can be paid, below zero when they owe it back, and what is held while a person looks. */
@@ -83,15 +84,20 @@ export async function lastPayOf(on: boolean, userId: string, clock: Clock = syst
   const coming = free <= 0n && await hasMoreComing(db, userId, now, chicagoDayOf(+now));
   if (free <= 0n && held <= 0n && !coming) return null;
 
-  const state = await stateNow(db, userId, clock);
+  const request = await db.deletionRequest.findFirst({ where: { userId, cancelledAt: null, purgedAt: null }, select: { purgeAfter: true } });
+  const state = await stateBy(db, userId, clock, request ? chicagoDayOf(+request.purgeAfter) : addDays(chicagoDayOf(+now), DELETION_WAIT_DAYS));
+  const onHold = await db.accountHold.count({ where: { userId, ...heldAt(now) } }) > 0, taxDone = await db.payoutPerson.count({ where: { userId, tax: "done" } }) > 0;
   const split = await db.splitVersion.findFirst({ where: { studioUserId: userId }, orderBy: [{ fromPeriod: "desc" }, { at: "desc" }], select: { shares: { select: { userId: true } } } });
   const saved = await db.payoutWay.findFirst({ where: { userId, refusedAt: null, OR: [{ confirmAskedAt: null }, { confirmedAt: { not: null } }] }, orderBy: { addedAt: "desc" }, select: { kind: true } });
   // Money that is held, and money that only pays back what they owe, may never be theirs. So the card promises neither.
   const payable = free > 0n || free === 0n && coming;
+  // A check that passes doesn't help someone whose tax form isn't done.
+  const first = state === "no-way" || state === "bank-no" ? "none" : state === "confirm" ? state : state === "tax" || state === "checking" && !taxDone ? "tax" : null;
   return {
     cents: free > 0n ? Number(free) : null, sharers: !!split?.shares.some(share => share.userId !== userId),
-    way: state === "under-18" ? "young" : !payable ? "cant" : state === "no-way" || state === "bank-no" ? "none"
-      : state === "ready" || state === "next-time" ? saved?.kind ?? "none" : "cant",
+    // While they are suspended there is nothing they can do first.
+    way: state === "under-18" ? "young" : !payable || first && onHold ? "cant" : first ?? (state === "checking" ? state
+      : state === "ready" || state === "next-time" ? saved?.kind ?? "none" : "cant"),
   };
 }
 
@@ -113,10 +119,13 @@ const dayOf = (date: Date): Day => date.toISOString().slice(0, 10);
 export function leavers(on: boolean, clock: Clock = systemClock, db: PrismaClient = prisma()) {
   const now = () => new Date(clock.epochMs());
 
+  /** With no provider and nothing that names them, there is nothing to wait for. So it is in production until the owner turns one on. */
+  const nothing = async (tx: LedgerTx, userId: string) =>
+    !on && !await tx.moneyIn.count({ where: { makerUserId: userId } }) && !await tx.payout.count({ where: { userId } });
+
   /** Whether someone has to wait for money that is owed, on its way or still to come. */
   async function waits(tx: LedgerTx, userId: string): Promise<boolean> {
-    // With no provider and nothing that names them, there is nothing to wait for. So it is in production until the owner turns one on.
-    if (!on && !await tx.moneyIn.count({ where: { makerUserId: userId } }) && !await tx.payout.count({ where: { userId } })) return false;
+    if (await nothing(tx, userId)) return false;
     const today = chicagoDayOf(+now()), left = await tx.moneyLeaving.findUnique({ where: { userId }, select: { lastDay: true } });
     // Nobody's last day is written down while money is off. The wait still ends, counted from the day they asked to leave.
     const asked = left || on ? null : await tx.deletionRequest.findFirst({ where: { userId }, orderBy: { requestedAt: "desc" }, select: { requestedAt: true } });
@@ -124,27 +133,48 @@ export function leavers(on: boolean, clock: Clock = systemClock, db: PrismaClien
     if (today >= addDays(from, MOST_DAYS)) return false;
     // Money that has left may still come back, whatever else is true of them.
     if (await tx.payout.count({ where: { userId, state: { in: ["sending", "sent"] } } })) return true;
-    if (NEVER.includes(await stateNow(tx, userId, clock))) return false;
+    if (NEVER.includes(await stateBy(tx, userId, clock, from))) return false;
     const { free, held } = await owedTo(tx, userId);
     return free + held > 0n || hasMoreComing(tx, userId, now(), left ? from : today);
   }
 
+  /** Leaves out what was only listed, and deletes how they are paid and what they asked. From here on nobody can pay them. */
+  async function finish(tx: LedgerTx, userId: string, endedAt: Date) {
+    const runs = await tx.$queryRaw<{ id: string }[]>`SELECT r."id" FROM "PayRun" r
+      WHERE EXISTS (SELECT 1 FROM "Payout" p WHERE p."runId" = r."id" AND p."userId" = ${userId} AND p."state" = 'ready') ORDER BY r."id" FOR UPDATE OF r`;
+    await tx.payout.updateMany({ where: { userId, state: "ready" }, data: { state: "left_out", reason: "gone", endedAt } });
+    await tx.payRun.updateMany({
+      where: { id: { in: runs.map(({ id }) => id) }, state: "approved", payouts: { none: { state: { in: ["ready", "sending"] } } } }, data: { state: "done", endedAt },
+    });
+
+    // A payout nobody has an answer about needs its way until it has. The daily job deletes that way then.
+    const sending = await tx.payout.findMany({ where: { userId, state: "sending" }, select: { wayId: true } });
+    await tx.payoutWay.deleteMany({ where: { userId, id: { notIn: sending.map(({ wayId }) => wayId) } } });
+    await tx.payoutPerson.deleteMany({ where: { userId } });
+    await tx.statementQuestion.deleteMany({ where: { userId } });
+  }
+
   return {
     /**
-     * Whether a person whose 14 days are over can be deleted now. It is asked before anything of theirs goes. A no writes down their last
-     * day, ends the asks that name them and takes their extras out of the store, and the next day's run asks again.
+     * Whether a person whose 14 days are over can be deleted now. It is asked before anything of theirs goes. Either answer ends the asks that
+     * name them and takes their extras out of the store. A no writes down their last day, and the next day's run asks again. A yes closes
+     * their money here and now, before a file goes: with no way to be paid, a sale that still lands can't turn it into a no, today or on
+     * the run that comes back for a file that failed.
      */
     mayGo: (userId: string): Promise<boolean> => db.$transaction(async tx => {
-      if (!await waits(tx, userId)) return true;
-      // The last day is kept for good, so nobody may come back after it, not even by a sign-in that began while the 14 days still
+      if (await nothing(tx, userId)) return true;
+      // Either answer is for good, so nobody may come back after it, not even by a sign-in that began while the 14 days still
       // ran. The purge holds the request before the ledger, and so does this.
       const request = await tx.deletionRequest.findFirst({ where: { userId, cancelledAt: null, purgedAt: null }, select: { id: true } });
       if (!request || !await startPurge(tx, request.id, now())) return false;
       await lockLedger(tx);
-      if (!await waits(tx, userId)) return true;
-      if (on) await tx.moneyLeaving.createMany({ data: { userId, lastDay: new Date(chicagoDayOf(+now())), at: now() }, skipDuplicates: true });
       await endAsks(tx, userId, now());
       await stopSelling(tx, userId, now());
+      if (!await waits(tx, userId)) {
+        await finish(tx, userId, now());
+        return true;
+      }
+      if (on) await tx.moneyLeaving.createMany({ data: { userId, lastDay: new Date(chicagoDayOf(+now())), at: now() }, skipDuplicates: true });
       return false;
     }, { maxWait: 10_000, timeout: 60_000 }),
 
@@ -156,22 +186,8 @@ export function leavers(on: boolean, clock: Clock = systemClock, db: PrismaClien
     async closeMoney(tx: LedgerTx, userId: string): Promise<boolean> {
       await lockLedger(tx);
       if (await waits(tx, userId)) return false;
-      const endedAt = now();
-
-      await endAsks(tx, userId, endedAt);
-
-      const runs = await tx.$queryRaw<{ id: string }[]>`SELECT r."id" FROM "PayRun" r
-        WHERE EXISTS (SELECT 1 FROM "Payout" p WHERE p."runId" = r."id" AND p."userId" = ${userId} AND p."state" = 'ready') ORDER BY r."id" FOR UPDATE OF r`;
-      await tx.payout.updateMany({ where: { userId, state: "ready" }, data: { state: "left_out", reason: "gone", endedAt } });
-      await tx.payRun.updateMany({
-        where: { id: { in: runs.map(({ id }) => id) }, state: "approved", payouts: { none: { state: { in: ["ready", "sending"] } } } }, data: { state: "done", endedAt },
-      });
-
-      // A payout nobody has an answer about needs its way until it has. The daily job deletes that way then.
-      const sending = await tx.payout.findMany({ where: { userId, state: "sending" }, select: { wayId: true } });
-      await tx.payoutWay.deleteMany({ where: { userId, id: { notIn: sending.map(({ wayId }) => wayId) } } });
-      await tx.payoutPerson.deleteMany({ where: { userId } });
-      await tx.statementQuestion.deleteMany({ where: { userId } });
+      await endAsks(tx, userId, now());
+      await finish(tx, userId, now());
       return true;
     },
   };

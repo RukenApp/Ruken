@@ -239,12 +239,19 @@ export const words = {
     agreed: "Everyone said yes to the new shares", agreedLine: (studio: string, day: string) => `${studio} · from ${day}`,
     answer: "Ruken answered your money question", about: (month: string, line: string) => `${month} statement · ${line}`,
   },
-  /** On the delete card, for someone who is owed money or has earned some that isn't final. Never while nobody can be paid. `cant` stands alone, in
-   *  place of every line that promises a pay: for an account on hold, held money, a check that isn't passed, a wallet nobody said is theirs, or a tax form that isn't done. */
+  /** On the delete card, for someone who is owed money or has earned some that isn't final. Never while nobody can be paid.
+   *  `money` and `cant` promise no pay: for an account on hold, held money, a debt, and a check that failed or never happened. */
   leaving: {
     owed: (amount: string) => `We owe you ${amount}. We pay it first, then delete your account.`, earned: "You earned money we haven't paid yet. We pay it first, then delete your account.",
     after: (day: string) => `You can change your mind before ${day}. After that, your saves, reviews and anything you bought are gone for good.`, noWay: "Add a way to be paid first, or we can't pay you.", add: "Add a way to be paid",
     ifNo: "If your bank says no after that, we can't pay you.", ifWalletNo: "If your wallet's address is wrong, we can't pay you.",
+    taxFirst: "Do your tax form first, or we can't pay you.", tax: "Open the tax form",
+    yoursFirst: "Say your wallet is yours first, or we can't pay you.", yours: "Look at your wallet",
+    // Once they have asked, only an account they keep can do any of the three.
+    keepFirst: "To do that, keep your account.",
+    checking: "Coinflow is checking who you are. If the check passes, we pay you first, then delete your account.",
+    wait: (days: number) => `Paying you can take up to ${days} more days.`,
+    money: "There's money here that we haven't paid you.",
     cant: "We can't pay you right now. If you delete your account, you may not get this money.",
     young: "We can't pay you before you're 18. If you delete your account, we can't pay you later.",
     sharers: "People who share your studio's money stop earning from it then too.",

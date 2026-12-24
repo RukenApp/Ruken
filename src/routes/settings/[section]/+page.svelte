@@ -35,7 +35,7 @@
   {@const known = data.lastPay}
   {#await Promise.all([settingsScreen(), known ? loadMoney() : null]) then [screen, money]}
     {#snippet lastPay(day: string)}
-      {#if known && money}<money.LastPayLines lastPay={known} {day} onadd={() => location.assign("/studio/money/pay")} />{/if}
+      {#if known && money}<money.LastPayLines lastPay={known} {day} onfirst={path => location.assign(path)} />{/if}
     {/snippet}
     {#key data.settings}
       <screen.default settings={data.settings} eventsOf={data.eventsOf} section={data.section} lastPay={known ? lastPay : undefined} />

@@ -26,9 +26,9 @@ export interface DeletionDeps {
 
 /** What the purge asks about someone's money. The money feature is above this one, so whoever runs the purge hands it in. */
 export interface LeaverMoney {
-  /** Whether nothing is owed to them or on its way. Asked before anything of theirs is deleted. */
+  /** Whether nothing is owed to them or on its way. Asked before anything of theirs is deleted, and a yes is for good: it closes their money. */
   mayGo(userId: string): Promise<boolean>;
-  /** Asks again with the books held, and deletes what is personal. False undoes the end of the purge. */
+  /** Asks again with the books held, and deletes what is personal of their money. False undoes the end of the purge. */
   closeMoney(tx: AccountTx, userId: string): Promise<boolean>;
 }
 
@@ -39,7 +39,7 @@ export interface LeaverMoney {
 export interface PurgeDeps extends DeletionDeps {
   readonly files: Pick<FileStore, "delete" | "deleteAll" | "list">;
   readonly secret: string;
-  readonly money?: LeaverMoney;
+  readonly money: LeaverMoney;
 }
 
 /**
@@ -106,7 +106,7 @@ export async function purgeDueAccounts(deps: PurgeDeps): Promise<number> {
 /** Finishes one person's deletion. Answers false when another run claimed it first, the person came back just before, or money has to be paid first. */
 async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date): Promise<boolean> {
   const { prisma, files, money } = deps;
-  if (money && !await money.mayGo(userId)) return false;
+  if (!await money.mayGo(userId)) return false;
   // Nothing is deleted before this ends, and nobody can undo the request after it.
   // A picture can be locked as a danger to a child, and then its file must stay. So each is first refused,
   // up or not, under the lock that press takes: one locked before this isn't among the keys below, and none is after.
@@ -145,12 +145,12 @@ async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date):
     await files.deleteAll(`pictures/${publicId}/`);
   }
 
-  return finishDeletion(prisma, id, userId, now, deps.secret, removed, money?.closeMoney);
+  return finishDeletion(prisma, id, userId, now, deps.secret, removed, money.closeMoney);
 }
 
 // The seed has already checked every account. Restrict each claim again, so unrelated
 // requests on a shared preview can never be swept up by this job.
-export async function purgePreviewAccounts(deps: PurgeDeps & { money: LeaverMoney }) {
+export async function purgePreviewAccounts(deps: PurgeDeps) {
   if (!deps.secret) throw new Error("Authentication unavailable");
   const { prisma, clock } = deps;
   const now = new Date(clock.epochMs());

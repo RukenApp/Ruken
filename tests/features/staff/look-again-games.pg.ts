@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
 import { GAMES, seed, STUDIO_GAMES } from "../../../scripts/seed-preview.ts";
 import { purgeDueAccounts } from "../../../src/features/accounts/deletion.ts";
+import { leavers } from "../../../src/features/money/store/leaving.ts";
 import { createChecks } from "../../../src/features/checks/checks.ts";
 import { createGames } from "../../../src/features/games/games.ts";
 import { revision } from "../../../src/features/staff/case.ts";
@@ -296,7 +297,7 @@ it("takes turns with the deletion of its maker's account", async () => {
     await tx.$queryRaw`SELECT job::text FROM "StaffMember" WHERE "userId" = 'rae' FOR UPDATE`;
     decided = decide("rae", live.slug, { do: "accept" });
     await waiting(1);
-    purged = purgeDueAccounts({ prisma: db, clock: systemClock, files: new MemoryFileStore(), secret: "test" });
+    purged = purgeDueAccounts({ prisma: db, clock: systemClock, files: new MemoryFileStore(), secret: "test", money: leavers(false, systemClock, db) });
     await waiting(2);
   }, { timeout: 20_000 });
   expect(await Promise.all([decided, purged])).toEqual([200, 1]);

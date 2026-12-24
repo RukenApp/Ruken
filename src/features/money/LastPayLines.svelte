@@ -1,4 +1,5 @@
-<!-- What "Delete my account" says about someone's last pay, in place of the card's own first line. Reference: the card it is on (SettingsScreen). -->
+<!-- What "Delete my account" says about someone's last pay, in place of the card's own first line, and Settings while the 14 days run.
+     Reference: the card it is on (SettingsScreen). -->
 <script lang="ts">
   import Button from "../../lib/ui/Button.svelte";
   import { getWords } from "../../lib/ui/words.ts";
@@ -6,14 +7,23 @@
   import { pickMoneyWords } from "../../lib/words/money/index.ts";
   import { lastPayLines, type LastPay } from "./last-pay.ts";
 
-  let { lastPay, day, onadd }: { lastPay: LastPay; /** When the 14 days end, as the card writes it. */ day: string; onadd?: () => void } = $props();
+  let { lastPay, day, asked = false, onfirst }: {
+    lastPay: LastPay; /** When the 14 days end, as the card writes it. */ day: string; /** The 14 days run already. */ asked?: boolean; /** Goes to what they can do first. */ onfirst?: (path: string) => void;
+  } = $props();
   const words = getWords(), w = pickMoneyWords(words.locale).leaving, format = makeFormat({ language: words.locale });
   const goes = $derived(`${words.settings.goes(day)} ${words.settings.lost}`);
+  const presses: Partial<Record<LastPay["way"], { text: string; path: string }>> = {
+    none: { text: w.add, path: "/studio/money/pay" }, tax: { text: w.tax, path: "/studio/money/tax" }, confirm: { text: w.yours, path: "/studio/money/pay" },
+  };
+  const press = $derived(asked ? undefined : presses[lastPay.way]);
 </script>
 
-{#each lastPayLines(lastPay, day, goes, cents => format.price(cents, "USD"), w) as line (line)}<p>{line}</p>{/each}
-{#if lastPay.way === "none" && onadd}<Button wide variant="quiet" onclick={onadd}>{w.add}</Button>{/if}
+<div class="lines">
+  {#each lastPayLines(lastPay, day, goes, cents => format.price(cents, "USD"), w, asked) as line (line)}<p>{line}</p>{/each}
+  {#if press && onfirst}<Button wide variant="quiet" onclick={() => onfirst(press.path)}>{press.text}</Button>{/if}
+</div>
 
 <style>
+  .lines { display: grid; gap: var(--space-2); }
   p { margin: 0; }
 </style>
