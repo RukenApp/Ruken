@@ -1,5 +1,6 @@
 // Payment: one machine for Join, the game page store, Extras while playing and buying in the apps (components.md
-// section 9). `payNow` is a saved card, Apple Pay or Google Pay.
+// section 9). `payNow` is a saved card, Apple Pay or Google Pay. `unsure` is a payment that may have been taken: its `retry` finishes
+// that one and never starts another. `askHelp` is one that went wrong, and nothing more can be done here.
 import { define } from "./machine.ts";
 
 export const payment = define("choosing", {
@@ -8,13 +9,15 @@ export const payment = define("choosing", {
   formFailed: { retry: "formLoading" },
   filling: { complete: "ready" },
   ready: { pay: "paying" },
-  paying: { paid: "paid", declined: "declined", offline: "offline" },
+  paying: { paid: "paid", declined: "declined", no: "walletNo", offline: "offline", unsure: "unsure", askHelp: "askHelp" },
   declined: { retry: "paying", otherCard: "filling" },
-  offline: {},
+  offline: { retry: "paying", otherCard: "filling" },
+  unsure: { retry: "paying" },
+  askHelp: {},
   walletPick: { thisDevice: "walletWaiting", otherPhone: "walletScan" },
-  walletWaiting: { paid: "paid", no: "walletNo" },
-  walletScan: { paid: "paid" },
-  walletNo: {},
+  walletWaiting: { paid: "paid", no: "walletNo", offline: "offline", unsure: "unsure", askHelp: "askHelp" },
+  walletScan: { paid: "paid", no: "walletNo", offline: "offline", unsure: "unsure", askHelp: "askHelp" },
+  walletNo: { retry: "walletPick", otherCard: "formLoading" },
   storeSheet: { confirm: "storeWaiting", cancel: "storeCancelled" },
   storeWaiting: { paid: "paid", failed: "storeFailed" },
   storeCancelled: {},

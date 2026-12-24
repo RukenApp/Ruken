@@ -1,11 +1,12 @@
 <!-- Xbox Game Pass full-screen player, entered from the Reels clip. -->
 <script lang="ts">
-  import { onMount, tick, untrack } from "svelte";
+  import { getContext, onMount, tick, untrack } from "svelte";
   import { PAD_MENU } from "../../lib/pad/pad-focus.ts";
   import GamepadKeyboard from "../../lib/ui/GamepadKeyboard.svelte";
+  import { createAsks } from "./asks.ts";
   import { createBeatReporter } from "./attention.ts";
   import { FIRST_PLACE, type TabPlace } from "./menu-tab.ts";
-  import type { GameNote, GamePreview, MakeReporter, PlayFrom } from "./ports.ts";
+  import type { GameNote, GamePreview, MakeReporter, OwnedExtra, PlayFrom, PlayStore } from "./ports.ts";
   import EdgeTab from "./EdgeTab.svelte";
   import GameFrame from "./GameFrame.svelte";
   import GameLoadingCard, { type Loading } from "./GameLoadingCard.svelte";
@@ -36,7 +37,22 @@
   let notes = $state.raw<GameNote[]>(untrack(() => sample?.note ? [sample.note] : []));
   const note = $derived(now === "playing" ? notes[0] : undefined);
   let PlayNote = $state.raw<typeof import("./PlayNote.svelte").default>();
-  const reports = untrack(() => reporter?.(session, next => { notes = [...notes, next]; load(); }));
+  const tell = (...next: GameNote[]) => { notes = [...notes, ...next]; load(); };
+  const reports = untrack(() => reporter?.(session, next => tell(next)));
+
+  const store = getContext<PlayStore | undefined>("play-store");
+  const asks = createAsks();
+  /** What the game is told. Nothing bought is ever taken away, so it only grows. */
+  let owned = untrack(() => store?.owned ?? []);
+  /** Whether that was read. If not, what turns up later wasn't bought just now. */
+  let known = untrack(() => !!store?.owned);
+  /** The kit has said it is ready. A game made without it is told nothing it doesn't know. */
+  let kit = false;
+  let buying = $state.raw<{ code: string; opened: boolean }>();
+  /** While this holds, a press does nothing: it was meant for the game. */
+  let resting = $state(false);
+  let rest: ReturnType<typeof setTimeout> | undefined;
+  const REST_MS = 1000;
 
   /** Fetched with the first note, when the connection has just brought it. If it doesn't come, the next note asks again. */
   function load() {
@@ -56,7 +72,7 @@
   }
   function retry() {
     attempt++;
-    loaded = ready = false;
+    loaded = ready = kit = false;
     now = "getting-ready";
   }
   function restart() {
@@ -68,18 +84,23 @@
     // The kit always says whether its game takes sound, and keeps what the game reports until it is answered. A ready
     // without `sound` comes from a game made without the kit: it takes sound, and is told only what has changed.
     ready ||= sound ?? true;
+    kit ||= sound !== undefined;
     if (muted || sound !== undefined) frame?.send({ type: "ruken:mute", muted });
+    if (store && sound !== undefined) frame?.send({ type: "ruken:owned", codes: owned });
     if (now === "paused") frame?.send({ type: "ruken:pause" });
   }
   function mute() {
     muted = !muted;
     frame?.send({ type: "ruken:mute", muted });
   }
-  function open(place: TabPlace) {
-    side = place.side;
+  function pause() {
     now = "paused";
     look();
     frame?.send({ type: "ruken:pause" });
+  }
+  function open(place: TabPlace) {
+    side = place.side;
+    pause();
   }
   async function keep() {
     now = "playing";
@@ -87,8 +108,56 @@
     await tick();
     frame?.takeFocus();
   }
+  // --- Buying (spec slice 9, section 5) ---
+
+  function own(extras: OwnedExtra[], isNew: boolean) {
+    const fresh = extras.filter(({ code }) => !owned.includes(code));
+    if (!fresh.length) return;
+    owned = [...owned, ...fresh.map(({ code }) => code)];
+    if (kit) frame?.send({ type: "ruken:owned", codes: owned });
+    if (isNew) tell(...fresh.map(({ name }) => ({ kind: "owned", name }) as const));
+  }
+  /** Reads what this person owns again. It finds a payment whose answer was lost. */
+  async function recheck() {
+    if (!store?.words) return;
+    own(await store.read(), known);
+    known = true;
+  }
+  async function ask(code: string) {
+    const free = () => now === "playing" && !!store?.words && !owned.includes(code);
+    if (!await asks.take(free, async () => { await recheck(); return store!.mayOpen(code); })) return;
+    buying = { code, opened: true };
+    pause();
+    frame?.send({ type: "ruken:buy-card", open: true });
+    hold();
+  }
+  /** The card has gone: closed, or paid. A card the game opened gives way to the game, and so does one that was paid. */
+  async function endBuy(bought?: OwnedExtra) {
+    const opened = buying?.opened;
+    buying = undefined;
+    resting = false;
+    asks.quiet();
+    if (opened) frame?.send({ type: "ruken:buy-card", open: false });
+    if (bought) own([bought], true);
+    if (opened || bought) await keep();
+    if (!bought) await recheck().catch(() => {});
+  }
+  /** A game can put the card where someone is pressing already. So nothing on it can be pressed until a second has passed
+   * without a press, by finger, key or gamepad. */
+  function hold() {
+    resting = true;
+    clearTimeout(rest);
+    rest = setTimeout(() => { resting = false; }, REST_MS);
+  }
+  function press(event: MouseEvent) {
+    if (!resting) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    hold();
+  }
+
   function menu() {
-    if (document.documentElement.dataset.padKeys) return;
+    if (buying || document.documentElement.dataset.padKeys) return;
     if (now === "playing" && tab) open(tab.position());
     else if (now === "paused") void keep();
   }
@@ -104,8 +173,17 @@
 
   onMount(() => {
     if (sample?.note) load();
-    const connection = () => offline = !navigator.onLine;
-    const screen = () => full = !!document.fullscreenElement;
+    const connection = () => {
+      offline = !navigator.onLine;
+      if (!offline) void recheck().catch(() => {});
+    };
+    const screen = () => {
+      full = !!document.fullscreenElement;
+      // A paused game that fills the screen would lie over the card, and a press on it would go through to the card.
+      if (now !== "paused" || !document.fullscreenElement?.matches("iframe")) return;
+      hold();
+      void document.exitFullscreen().catch(() => {});
+    };
     canFull = sample ? !sample.noControls : !!document.fullscreenEnabled;
     full = sample?.full ?? !!document.fullscreenElement;
     offline = sample?.offline ?? !navigator.onLine;
@@ -144,13 +222,18 @@
   });
 </script>
 
-<main data-play-screen="" data-pad-menu="" data-state={now} data-moving={moving ? "yes" : "no"}>
+<svelte:window onclickcapture={press} />
+{#snippet extras()}
+  {@render store?.list({ read: recheck, onbuy: code => { buying = { code, opened: false }; } })}
+{/snippet}
+<main data-play-screen="" data-pad-menu="" data-state={now} data-moving={moving ? "yes" : "no"}
+  data-buying={buying && (resting ? "resting" : "open")}>
   {#if sample && active}
     <video muted autoplay playsinline loop src={game.clips[0]?.src} aria-hidden="true"></video>
   {:else if !sample && (active || now === "getting-ready")}
     {#key attempt}
       <GameFrame bind:this={frame} {frameUrl} title={game.name} paused={now === "paused"}
-        {onready} onearn={reports?.earn} onloaded={() => { loaded = true; start(); }} onfailed={fail} />
+        {onready} onearn={reports?.earn} onbuy={ask} onloaded={() => { loaded = true; start(); }} onfailed={fail} />
     {/key}
   {/if}
   <!-- Here from the start and empty: a screen reader says only what comes into a line it knows. It stands before the tab, which is
@@ -161,8 +244,11 @@
   {#if now === "playing"}
     <EdgeTab bind:this={tab} initial={sample?.place} dragging={sample?.dragging} onopen={open} />
   {:else if now === "paused"}
-    <PlayCard {game} {side} {muted} {ready} {offline} {canFull} {full} initial={sample?.panel} sample={sample?.report}
-      onfull={fullscreen} onmute={mute} onkeep={keep} {onback} onrestart={restart} />
+    {#if !buying?.opened}
+      <PlayCard {game} {side} {muted} {ready} {offline} {canFull} {full} initial={sample?.panel} sample={sample?.report}
+        shop={store?.words && { ...store.words, list: extras, onwhole: store.whole }}
+        onfull={fullscreen} onmute={mute} onkeep={keep} {onback} onrestart={restart} />
+    {/if}
     <GamepadKeyboard />
   {:else}
     {#key now}
@@ -173,11 +259,14 @@
       </div>
     {/key}
   {/if}
+  {#if buying && store}{@render store.card({ ...buying, onbought: endBuy, onclose: () => endBuy() })}{/if}
 </main>
 <style>
   main, .entry, video { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
   main { position: fixed; background: var(--felt-deep); }
   video { object-fit: cover; }
+  /* Looks as dead as it is, for the second in which a press does nothing. */
+  main[data-buying="resting"] :global(dialog .button) { opacity: .45; }
   .moving { animation: grow var(--move-card) var(--move-ease); }
   .clip { transform-origin: top left; }
   @keyframes grow { from { transform: var(--from, scale(.85)); border-radius: var(--radius-card); } }

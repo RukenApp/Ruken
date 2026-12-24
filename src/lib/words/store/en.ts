@@ -24,10 +24,14 @@ export const words = {
   // What the buy card says besides its own words.
   card: {
     opened: (game: string) => `${game} opened this.`, noRefund: "This can't be refunded.", back,
-    unsure: "We couldn't tell if that went through. Try again: you won't pay twice.", retry,
+    unsure: "We couldn't tell if that went through. Check again to finish it: you won't pay twice.", check: "Check again", checking: "Checking",
     askHelp: "Something went wrong with this payment. Ask Help.",
     changed: "This extra changed since you opened it. Check it before you pay.", gone: "This isn't in the store any more.",
     test: "This is a test. Nobody pays.",
+    signIn: (name: string) => `Then ${name} stays with your account. After you sign in, you go straight back to buying it.`,
+    // Until real payments are in, a test card and a test wallet stand where Coinflow's own form will be.
+    testCard: "Pick a test card", works: "A card that works", turnedDown: "A card that's turned down",
+    walletYes: "Say yes", walletNo: "Say no",
   },
   // The paused card in a game.
   playing: {

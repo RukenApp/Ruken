@@ -20,7 +20,7 @@ export const POST: RequestHandler = async ({ locals, request, url }) => {
   }, viewer.userId)) return new Response(null, { status: 404 });
   if (outcome === "borderline") return new Response(null, { status: 303, headers: { location: url.pathname + url.search } });
   const next = url.searchParams.get("next");
-  if (next && /^\/g\/[a-z0-9-]+\?checked=1$/.test(next))
+  if (next && /^\/g\/[a-z0-9-]+(?:\/store\?buy=[a-z0-9-]+&checked=1|\?checked=1)$/.test(next))
     return new Response(null, { status: 303, headers: { location: next } });
   return Response.json({ passed: outcome === "passed" });
 };

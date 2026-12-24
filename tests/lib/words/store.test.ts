@@ -33,7 +33,7 @@ it("counts one thing as one", () => {
 });
 
 it("never says nothing was taken when nobody knows, and never offers a refund for an extra", () => {
-  expect(store.card.unsure).toBe("We couldn't tell if that went through. Try again: you won't pay twice.");
+  expect(store.card.unsure).toBe("We couldn't tell if that went through. Check again to finish it: you won't pay twice.");
   expect([store.card.noRefund, store.page.noRefunds, store.membership.refund.only]).toEqual([
     "This can't be refunded.", "Extras can't be refunded, so check before you buy.", "Only membership can be refunded. Extras and season passes can't.",
   ]);

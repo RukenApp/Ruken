@@ -9,7 +9,7 @@ import type { PaymentProvider } from "./payment.ts";
 import type { Refunds } from "./ports.ts";
 import { membershipRepository } from "./repository.ts";
 
-export { backFromPaywall, gameSlugOfNext } from "./next.ts";
+export { backFromPaywall, gameSlugOfNext, isBuying } from "./next.ts";
 export { premiumAccess } from "./access.ts";
 export type { PaymentProvider } from "./payment.ts";
 export type { Refunds } from "./ports.ts";

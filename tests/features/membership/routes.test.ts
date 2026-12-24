@@ -61,3 +61,11 @@ it("redirects every visitor away from Pay with a safe destination", async () => 
     }
   }
 });
+
+it("sends a member who was buying an extra straight back to it, before and after joining", async () => {
+  const next = "/g/test-frog/store?buy=red-hat";
+  for (const path of ["/join", "/join/done"]) {
+    const event = { url: new URL(path + "?next=" + encodeURIComponent(next), origin), route: { id: path }, locals: { viewer: { isMember: true } }, setHeaders() {} };
+    await expect(load(event as unknown as Parameters<typeof load>[0])).rejects.toMatchObject({ status: 303, location: next });
+  }
+});

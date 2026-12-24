@@ -596,6 +596,24 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - Age, a block, a game that left, one query, and no trace of a store while buying is off: `tests/features/store/store.pg.ts`.
 - Every state at the four layouts: the stories of `Games/Store`, checked by `tests/stories/store.pw.ts` and the catalogue.
 
+### E1. Buying: the server
+
+- Nobody is charged twice, or charged without the extra, or given it unpaid, whatever the provider answers and in which order, with two tabs, a new price, a leaving buyer or maker, and two makers buying from each other at once: `tests/features/store/buying.pg.ts`.
+- No lock is held while the provider is asked, and nothing at all is written while buying is off. The same file.
+- Whatever ends or changes between opening a checkout and starting its payment stops it, and a payment already started is finished. The same file.
+- Who may ask, from where and in what shape, and that no price is taken: `tests/features/store/buy-route.test.ts`.
+
+### E2. Buying: the card
+
+- `tests/journeys/store/buy.pw.ts` › `a member buys an extra once`
+- `tests/journeys/store/buy.pw.ts` › `a payment whose answer was lost is there after a reload, and is paid once`
+- `tests/journeys/store/buy.pw.ts` › `a declined card takes nothing and can be tried again`
+- `tests/journeys/store/buy.pw.ts` › `a signed-out person signs in and comes back to the store`
+- `tests/journeys/store/buy.pw.ts` › `an extra is bought with keys alone`
+- `tests/journeys/store/buy.pw.ts` › `an extra is bought with a gamepad`
+- Every state at the four layouts, a double press, a lost or refused answer, a new price, crypto on this device and by scan, the maker's test, and the age check's way back: the stories of `Games/Buy`, checked by `tests/stories/buy.pw.ts` and the catalogue.
+- The machine against its drawing: `tests/lib/machines/arrows.test.ts`. A payment that was started, as the store reads it: `tests/features/store/store.pg.ts`. Join's way back: `tests/features/membership/routes.test.ts`.
+
 ### K1. Making extras in the terminal and the API
 
 - No journey changes: Studio's room comes with K2. A maker lists, adds, changes, takes out, puts back and deletes extras with `npx ruken extras`, its AI tools and the API. Nothing is sent for a check yet: `tests/api/v1-cli.pg.ts` and `tests/packages/ruken-parity.test.ts`.
@@ -633,6 +651,18 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - The Studio's own play page: `tests/journeys/store/achievements.pw.ts` › `a maker who tries their own game sees the note, and nothing is kept`
 - Whose play it is, what is kept, and the number from the 50th player on: `tests/features/kit/reports.pg.ts`. What the address refuses: `tests/features/kit/reports.test.ts`.
 - What the page sends, keeps and sends again: `tests/features/kit/reporter.test.ts`. Where the note stands, the empty line the first one comes into, two in turn, and one that waits while the game is paused: `tests/stories/play-note.pw.ts`.
+
+### G. Buying from inside a game
+
+- `tests/journeys/store/extras-playing.pw.ts` › `an extra bought while playing unlocks in the game`
+- `tests/journeys/store/extras-playing.pw.ts` › `a game opens the buy card and only the person can pay`
+- `tests/journeys/store/extras-playing.pw.ts` › `a game that asks for what this person can't buy opens nothing and hears nothing`
+- `tests/journeys/store/extras-playing.pw.ts` › `a payment whose answer was lost while playing is told in the game`
+- `tests/journeys/store/extras-playing.pw.ts` › `an extra is bought while playing with keys alone, and Extras rests with no connection`
+- `tests/journeys/store/extras-playing.pw.ts` › `an extra is bought while playing with a gamepad`
+- The ten seconds, one ask at a time, and an answer that comes too late: `tests/features/play/asks.test.ts`.
+- What a play is told, who has Extras, and no trace of a store while buying is off: `tests/features/store/store.pg.ts` and `extras-route.test.ts`.
+- Extras at the four layouts, loading and failed, and one press back to the game: the stories of `Play/PlayScreen`, checked by `tests/stories/play-extras.pw.ts` and the catalogue.
 
 ### N1. Stats and events a game reports
 
