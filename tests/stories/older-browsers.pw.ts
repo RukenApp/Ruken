@@ -18,10 +18,10 @@ async function openOld(page: Page, name: string) {
     Reflect.deleteProperty(Element.prototype, "checkVisibility");
     for (const one of ["popover", "showPopover", "hidePopover", "togglePopover"]) Reflect.deleteProperty(HTMLElement.prototype, one);
     const matches = Element.prototype.matches;
-    Element.prototype.matches = function (selector: string) {
+    Element.prototype.matches = function (this: Element, selector: string) {
       if (selector.includes(":popover-open")) throw new DOMException("This browser doesn't know it", "SyntaxError");
       return matches.call(this, selector);
-    };
+    } as typeof matches;
   });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(storyPath(story.id));

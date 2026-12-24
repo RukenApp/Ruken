@@ -189,9 +189,10 @@
   .words { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .quiet { color: var(--field-quiet); }
   .rk-pick-list { position: fixed; inset: auto; margin: var(--space-1) 0 0; display: none; flex-direction: column; overflow: auto; padding: var(--space-1); border: 0; border-radius: var(--radius-field); background: var(--felt-raised); color: var(--chalk); box-shadow: var(--card-shadow); }
-  /* Two rules: a browser that doesn't know the first drops it whole. */
+  /* Two rules: a browser that doesn't know the first drops it whole. The second is all `:global`, or Svelte takes it out: here the list
+     never lies in that layer, only `showOnTop` puts it there. */
   .rk-pick-list:popover-open { display: flex; }
-  :global(.rk-on-top) > .rk-pick-list { display: flex; }
+  :global(.rk-on-top > .rk-pick-list.rk-pick-list) { display: flex; }
   .up { translate: 0 -100%; margin: calc(var(--space-1) * -1) 0 0; }
   .rk-pick-item { display: flex; flex: none; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--target-small); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-chip); background: none; color: var(--chalk); font: var(--weight-strong) var(--text-md) / 1 var(--font-text); text-align: left; cursor: pointer; }
   /* The lit choice is drawn by its fill, for keys, the pad and a finger alike, so no ring on top of it. */
